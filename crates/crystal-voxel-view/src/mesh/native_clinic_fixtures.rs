@@ -2,7 +2,7 @@
 use super::*;
 
 fn lobby(map: &str) -> bool {
-    kanto_native_floor_map(map) && map.ends_with("Pokecenter1F")
+    kanto_native_floor_map(map) && crate::pokecenter::is_lobby(map)
 }
 
 fn station_cell(s: &VisualTileSource) -> Option<(u8, u8)> {

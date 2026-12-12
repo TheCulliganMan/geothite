@@ -1,0 +1,149 @@
+//! Sunlight shared by the connected Minnesota landscape.
+use bevy::math::{Vec2, Vec3, Vec4};
+use crystal_render_api::{VisualActorId, VisualWorldFrame};
+
+use crate::{cave_water, footing, minnesota};
+
+/// Reserved vertex role for rooted Minnesota trees. Y carries maximum flex.
+pub(super) const CROWN_UV: f32 = 86_300.;
+
+/// Keep the sun off the camera axis most of the day. In the afternoon the
+/// low western key rakes across the fronts of the buildings and the paths.
+pub(super) fn direction(second: u32) -> Vec3 {
+    let hour = (second % 86_400) as f32 / 3600.0;
+    let phase = (hour - 12.0) * std::f32::consts::PI / 14.;
+    let (west, altitude) = phase.sin_cos();
+    let daylight = Vec3::new(
+        28. - 410. * west,
+        144. + 211. * altitude.max(0.),
+        118. + 48. * altitude.max(0.),
+    );
+    // The moon keeps the existing night direction, including at midnight.
+    let blend = ((hour - 4.).min(20. - hour) * 0.5).clamp(0., 1.);
+    Vec3::new(-180., 260., 220.).lerp(daylight, blend * blend * (3. - 2. * blend))
+}
+
+/// Only the small region table is retained. The source atlas and actor list
+/// never enter this cache. A connected edge changes local coordinates but
+/// must leave a passing patch of sunlight in the same place.
+#[derive(Default)]
+pub(super) struct SunPlane {
+    previous: VisualWorldFrame,
+    offset: Vec2,
+}
+
+impl SunPlane {
+    pub(super) fn sample(&mut self, frame: &VisualWorldFrame, still: bool) -> Vec4 {
+        if !frame.active || !minnesota::outdoors(&frame.map_id) || frame.tile_size.x <= 0. {
+            self.offset = Vec2::ZERO;
+            if !self.previous.map_id.is_empty() {
+                self.previous = VisualWorldFrame::default();
+            }
+            return Vec4::ZERO;
+        }
+        if self.previous.map_id != frame.map_id {
+            self.offset = self
+                .previous
+                .connected_source_shift(frame)
+                .map_or(Vec2::ZERO, |shift| self.offset - shift.as_vec2());
+            self.previous.map_id.clone_from(&frame.map_id);
+            self.previous
+                .source_regions
+                .clone_from(&frame.source_regions);
+        }
+        let grid = cave_water::registration(frame);
+        let origin = Vec2::new(grid.z, grid.w) / grid.y + self.offset;
+        Vec4::new(
+            origin.x,
+            origin.y,
+            grid.y.recip(),
+            if still { 0. } else { 1. },
+        )
+    }
+}
+
+pub(super) const MAX_CONTACTS: usize = 8;
+
+/// A small, height-limited umbra at the actual feet keeps actors grounded
+/// where the light is too soft for a directional shadow. Select the closest
+/// actors without sorting or rebuilding the world mesh.
+pub(super) fn contacts(frame: &VisualWorldFrame, heights: &[f32]) -> [Vec4; MAX_CONTACTS] {
+    let mut result = [Vec4::ZERO; MAX_CONTACTS];
+    if !frame.active || !frame.map_id.starts_with("Mn") || frame.tile_size.x <= 0. {
+        return result;
+    }
+    let mut distances = [f32::INFINITY; MAX_CONTACTS];
+    for actor in &frame.actors {
+        if matches!(
+            actor.id,
+            VisualActorId::Effect(_) | VisualActorId::SurfMount
+        ) {
+            continue;
+        }
+        let foot = footing::actor_ground_point(frame, actor);
+        let distance = foot.distance_squared(frame.view_center);
+        let Some(slot) = distances.iter().position(|&d| d > distance) else {
+            continue;
+        };
+        let Some(height) = footing::resolved_footing_height(frame, foot, heights) else {
+            continue;
+        };
+        distances[slot..].rotate_right(1);
+        result[slot..].rotate_right(1);
+        distances[slot] = distance;
+        let radius = actor
+            .size
+            .x
+            .clamp(frame.tile_size.x, 2.4 * frame.tile_size.x)
+            * 0.39;
+        result[slot] = footing::visual_point_to_voxel(foot, height).extend(radius);
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::math::{IVec2, UVec2, Vec2, Vec4};
+    use crystal_render_api::{VisualSourceRegion, VisualWorldFrame};
+
+    use super::{SunPlane, direction};
+
+    #[test]
+    fn afternoon_light_clears_the_default_camera() {
+        let morning = direction(9 * 3600);
+        let afternoon = direction(15 * 3600);
+        assert!(morning.x > 0.7 * morning.y);
+        assert!(afternoon.x < -0.7 * afternoon.y);
+        assert!(afternoon.z > 0. && afternoon.y > 0.);
+        assert_eq!(morning, direction(33 * 3600));
+    }
+
+    #[test]
+    fn cloud_plane_tracks_connected_sources_and_never_enters_a_room() {
+        let region = |map: &str, x| VisualSourceRegion {
+            map_id: map.into(),
+            origin: IVec2::new(x, 0),
+            size: UVec2::splat(64),
+        };
+        let mut frame = VisualWorldFrame {
+            active: true,
+            map_id: "MnWinona".into(),
+            source_regions: vec![region("MnWinona", 0), region("MnR01C00R00", 64)].into(),
+            grid_size: UVec2::splat(64),
+            tile_size: Vec2::splat(8.),
+            ..Default::default()
+        };
+        let mut plane = SunPlane::default();
+        let initial = plane.sample(&frame, false);
+        frame.view_center.x += 10.;
+        assert_eq!(plane.sample(&frame, false), initial);
+        frame.map_id = "MnR01C00R00".into();
+        frame.source_regions = vec![region("MnR01C00R00", 0), region("MnWinona", -64)].into();
+        frame.grid_origin.x -= 64;
+        let still = plane.sample(&frame, true);
+        assert_eq!(still.truncate(), initial.truncate());
+        assert_eq!(still.w, 0.);
+        frame.map_id = "MnWinonaHome1F".into();
+        assert_eq!(plane.sample(&frame, false), Vec4::ZERO);
+    }
+}

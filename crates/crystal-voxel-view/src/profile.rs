@@ -271,6 +271,14 @@ fn jump_ledge_top_tile(source: &VisualTileSource) -> Option<u16> {
 }
 
 pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
+    if crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
+        return CellShape::Water;
+    }
+    if source.tileset_id.starts_with("mn_")
+        && let Some(shape) = crate::minnesota::fixtures::shape(source)
+    {
+        return shape;
+    }
     if let Some(shape) = lab_shape(source) {
         return shape;
     }
@@ -857,6 +865,14 @@ pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
 /// interiors reuse an atlas for unrelated objects (notably Game Corners and
 /// Vermilion Gym), so tileset identity alone is not sufficient evidence.
 pub(crate) fn shape_for_source_on_map(map_id: &str, source: &VisualTileSource) -> CellShape {
+    // The discharge changes color during containment. Both native animation
+    // slots need the same lowered waterline and the same dry bank above it.
+    if map_id == "MnBoundaryIntake"
+        && source.tileset_id.as_ref() == "mn_verdigrim_intake"
+        && matches!(source.metatile_id, 0x40 | 0x43)
+    {
+        return CellShape::Water;
+    }
     if crate::mesh::traditional_tatami_floor_source(map_id, source) {
         // Mixed cushion/table drawings retain zero-height tatami. The generic
         // atlas relief rule otherwise mistakes their weave for prop geometry.
@@ -1164,6 +1180,26 @@ mod tests {
         let mut unknown = source(0xbeef, 0, 0);
         unknown.tile_index = 0x1e;
         assert_eq!(shape_for_source(&unknown), CellShape::Flat);
+    }
+
+    #[test]
+    fn intake_outflow_keeps_the_waterline_through_the_release() {
+        for (block, glyph) in [(0x40, 0x5a), (0x43, 0x85)] {
+            let water = source_for_tileset("mn_verdigrim_intake", block, 1, 2, glyph);
+            assert_eq!(
+                shape_for_source_on_map("MnBoundaryIntake", &water),
+                CellShape::Water
+            );
+            assert_eq!(
+                shape_for_source_on_map("PowerPlant", &water),
+                CellShape::Flat
+            );
+        }
+        let pad = source_for_tileset("mn_verdigrim_intake", 0x46, 2, 2, 0x02);
+        assert_eq!(
+            shape_for_source_on_map("MnBoundaryIntake", &pad),
+            CellShape::Flat
+        );
     }
 
     #[test]

@@ -48,6 +48,26 @@ function mount(saved, savedCamera = {}, startIn2D = false, startIn3D = false, su
   return { pointer, dom, controller, cameraCalls, button, attributes, values, calls, click: () => click(), focused: () => focused };
 }
 
+test('Northstar uses the same 3D campaign controls on a fresh start and continue', () => {
+  for (const saved of [null, '3']) {
+    const dom = new JSDOM('<canvas></canvas><button></button>');
+    const poses = [];
+    const controls = mountViewToggle({
+      crystal_voxel_view_default: () => true,
+      crystal_set_voxel_camera_pose: (...args) => poses.push(args),
+    }, {
+      button: dom.window.document.querySelector('button'),
+      canvas: dom.window.document.querySelector('canvas'),
+      storage: { getItem: () => saved, setItem: () => {} },
+      startIn3D: true,
+    });
+    assert.deepEqual(poses[0], saved ? [3, 3, 34, false] : [0, 7.5, 34, false]);
+    controls.resetCamera();
+    assert.deepEqual(poses.at(-1), [0, 7.5, 34, false]);
+    dom.window.close();
+  }
+});
+
 test('starts in 2D, toggles the renderer both ways, and returns keyboard focus to the game', () => {
   const ui = mount();
   assert.deepEqual(ui.calls, [false]);
@@ -78,6 +98,27 @@ test('camera preferences survive reload and invalid saved values are sanitized',
   assert.deepEqual(ui.cameraCalls, [[4, 6]]);
   const invalid = mount('true', { 'crystal.display.zoom': 'NaN', 'crystal.display.rotation': '-1' });
   assert.deepEqual(invalid.cameraCalls, [[1, 0]]);
+});
+
+test('reset leaves first person, clears a drag and saves the default camera without switching view', () => {
+  const ui = mount('true', { 'crystal.display.zoom': '4', 'crystal.display.rotation': '6' }, false, false, true);
+  ui.controller.cycleCamera();
+  ui.pointer('pointerdown', 0, 100);
+  ui.pointer('pointermove', 100, 0);
+  assert.equal(ui.cameraCalls.at(-1)[3], true);
+  ui.controller.resetCamera();
+  ui.pointer('pointermove', 200, 50);
+  assert.deepEqual(ui.cameraCalls.at(-1), [1, 0, 45, false]);
+  assert.equal(ui.values.get('crystal.display.zoom'), '1');
+  assert.equal(ui.values.get('crystal.display.rotation'), '0');
+  assert.deepEqual(ui.calls, [true]);
+  ui.click();
+  const count = ui.cameraCalls.length;
+  ui.controller.resetCamera();
+  assert.equal(ui.cameraCalls.length, count);
+  const preview = mount(undefined, { 'crystal.display.rotation': '5' }, false, true);
+  preview.controller.resetCamera();
+  assert.deepEqual(preview.cameraCalls.at(-1), [0, 7.5]);
 });
 
 test('analog camera integrates elapsed time and keeps fractional angles without stepping', () => {

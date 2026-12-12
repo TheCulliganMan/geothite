@@ -9,9 +9,9 @@ use crate::grand_marais_modpack::authoring::{self, command as c};
 use crate::{CompiledGamePack, LoadedCompiledGamePack};
 use crate::{authored_route_surface, northstar_lair_authoring as events, northstar_story_revision};
 
-const CEDAR: &str = "MnMaraisCedarApproach";
-const HALL: &str = "MnMothlightLodge";
-const LOFT: &str = "MnMothlightLoft";
+pub(super) const CEDAR: &str = "MnMaraisCedarApproach";
+pub(super) const HALL: &str = "MnMothlightLodge";
+pub(super) const LOFT: &str = "MnMothlightLoft";
 const FOUND: &str = "EVENT_MN_MOTHLIGHT_CAKE_FOUND";
 const PAID: &str = "EVENT_MN_MOTHLIGHT_CAKE_REWARD";
 const TILESET: &str = "mn_mothlight";
@@ -28,6 +28,37 @@ struct Edit {
     blocks: String,
 }
 
+fn design() -> Result<Design> {
+    Ok(serde_json::from_str(include_str!(
+        "../../../planning/minnesota/landmarks/mothlight-lodge/layout.json"
+    ))?)
+}
+
+/// Apply only the new room surfaces, keeping the live café and quest scripts.
+pub(super) fn refresh_interiors(pack: &mut CompiledGamePack) -> Result<()> {
+    let design = design()?;
+    for (name, rows) in [(HALL, design.hall_rows), (LOFT, design.loft_rows)] {
+        let mut room = pack
+            .data
+            .maps
+            .get(name)
+            .context("installed lodge room")?
+            .clone();
+        let width = room.attributes.width;
+        let height = room.attributes.height;
+        ensure!(
+            rows.len() == usize::from(height)
+                && rows
+                    .iter()
+                    .all(|row| row.split_whitespace().count() == usize::from(width)),
+            "incorrect dimensions for {name}"
+        );
+        authoring::blocks(&mut room, width, height, &rows.join("\n"))?;
+        crate::authored_town_publication::replace(pack, room)?;
+    }
+    Ok(())
+}
+
 /// Adds Mothlight Lodge to the verified Crossings parent without changing saves.
 ///
 /// # Errors
@@ -40,9 +71,7 @@ pub fn build_mothlight_lodge(base: &LoadedCompiledGamePack) -> Result<CompiledGa
         "Mothlight requires the selected Crossings parent"
     );
     let mut pack = base.pack().clone();
-    let design: Design = serde_json::from_str(include_str!(
-        "../../../planning/minnesota/landmarks/mothlight-lodge/layout.json"
-    ))?;
+    let design = design()?;
     crate::mothlight_art::install(&mut pack)?;
     for flag in [FOUND, PAID] {
         events::flag(&mut pack, flag)?;

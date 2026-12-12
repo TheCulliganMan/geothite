@@ -121,6 +121,7 @@ pub(crate) fn traversal_height(
         actor.id == crystal_render_api::VisualActorId::Player
             && !actor.source_id.ends_with("_bike")
             && !actor.source_id.starts_with("surf")
+            && !crate::new_bark_actors::is_canoe(actor)
     }) else {
         return Some((ground, 0.0));
     };

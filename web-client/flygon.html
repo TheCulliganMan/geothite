@@ -8,36 +8,51 @@
       name="description"
       content="Explore a fruit fly connectome in 3D and watch its simulated neural activity control Pokémon Crystal, locally in your browser."
     />
-    <meta name="theme-color" content="#080f16" />
+    <meta name="theme-color" content="#080f1b" />
     <title>Flygon</title>
     <link rel="stylesheet" href="./flygon.css" />
     <link rel="stylesheet" href="./loading-progress.css" />
   </head>
   <body>
     <header class="app-header">
-      <span class="brand" aria-label="Flygon"
-        >FLYGON</span
-      >
-      <div class="header-actions">
-        <span class="status-dot" aria-hidden="true"></span
-        ><span id="phase" role="status">LOADING</span
-        ><button id="fullscreen">Full screen</button>
-      </div>
+      <h1 class="brand">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <path d="M16 7v18M16 18 5 13v-8l11 5 11-5v8l-11 5M6 24l10-6 10 6"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <g fill="currentColor"><circle cx="16" cy="5" r="3"/><circle cx="6" cy="24" r="3"/><circle cx="26" cy="24" r="3"/></g>
+          <circle cx="16" cy="26" r="3" fill="#ff907a"/>
+        </svg>
+        Flygon
+        <small>Fruit fly connectome</small>
+      </h1>
+      <span id="phase" role="status">LOADING</span>
+      <button id="fullscreen" aria-label="Toggle full screen" title="Toggle full screen">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+          <path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/>
+        </svg>
+        <span>Full screen</span>
+      </button>
     </header>
-    <section class="controls" aria-label="Simulation controls">
-      <button id="load" hidden>Retry loading</button
-      ><button id="run" class="primary" disabled>Run brain</button
-      ><button id="step" disabled>One neural decision</button>
-      <span id="speed">Runs on your device</span>
-    </section>
-    <nav class="workspace-nav" aria-label="Workspace views">
-      <a href="/flygon#game-panel">Game</a>
-      <a href="/flygon#brain-panel">Brain</a>
-    </nav>
+    <div class="workspace-actions">
+      <section class="controls" aria-label="Simulation controls">
+        <button id="run" class="primary" disabled>Run brain</button>
+        <button id="step" disabled>One neural decision</button>
+      </section>
+      <nav class="workspace-nav" aria-label="Workspace views">
+        <a href="/flygon#game-panel">Game</a>
+        <a href="/flygon#brain-panel">Brain</a>
+        <a href="/flygon#neurons">Neurons</a>
+        <a href="/flygon#research">Tools</a>
+      </nav>
+    </div>
+    <div class="recovery">
+      <p id="status-detail" role="alert" hidden></p>
+      <button id="load" hidden>Retry loading</button>
+    </div>
     <main>
       <section id="game-panel" class="game" aria-label="Pokémon game">
         <div class="panel-title">
-          <span>GAME</span><span id="game-state">Waiting for game</span>
+          <h2>Game</h2><span id="game-state">Waiting for game</span>
         </div>
         <iframe
           id="game"
@@ -52,7 +67,11 @@
       </section>
       <section id="brain-panel" class="brain" aria-label="Interactive connectome">
         <div class="panel-title">
-          <span>BRAIN</span><span class="badge">MaleCNS v1.0</span>
+          <h2>Brain</h2>
+          <span class="badge">MaleCNS v1.0</span>
+          <span id="view-scale">1.0×</span>
+          <button id="open-neurons" aria-controls="neurons" aria-keyshortcuts="/">Neurons <kbd>/</kbd></button>
+          <button id="reset-view" title="Reset camera (0)">Reset view</button>
         </div>
         <div class="brain-stage">
           <canvas
@@ -65,22 +84,19 @@
             aria-describedby="view-help"
           ></canvas>
           <div id="view-empty">
-            <div class="loading-card" role="status"><h1>Loading brain</h1><div id="brain-loading-assets"></div></div>
+            <div class="loading-card" role="status"><h2>Loading brain</h2><div id="brain-loading-assets"></div></div>
           </div>
-          <div class="view-tools">
-            <button id="reset-view" title="Reset camera (0)">Reset view</button
-            ><span id="view-scale">1.0×</span>
-          </div>
-          <aside id="selection" hidden aria-label="Selected neuron">
+          <aside id="selection" hidden aria-label="Selected neuron" aria-live="polite">
             <button id="clear-selection" aria-label="Clear selected neuron">
               ×
             </button>
             <strong id="selected-name"></strong><span id="selected-id"></span
             ><span id="selected-links"></span>
           </aside>
-          <span id="view-help"
-            >Drag to orbit · Scroll to zoom · Click to explore</span
-          >
+          <div id="view-help">
+            <span>Drag to orbit · Scroll to zoom · Click a neuron</span>
+            <span>Drag to orbit · Pinch to zoom · Tap a neuron</span>
+          </div>
         </div>
         <div class="brain-toolbar">
           <label>Color <select id="brain-color"><option value="anatomy">Cell populations</option><option value="activity">Spike activity</option></select></label>
@@ -109,34 +125,95 @@
         </div>
         <div class="legend">
           <span class="spike">● Spiking</span
-          ><span style="color:#50dfe3">● Sensory input</span
-          ><span style="color:#ffab65">● Descending readout</span
+          ><span class="sensory">● Sensory input</span
+          ><span class="readout">● Descending readout</span
           ><span class="incoming">↗ Incoming</span
           ><span class="outgoing">↗ Outgoing</span>
         </div>
         <p id="connection-note" class="connection-note">
-          Select a neuron to see its strongest connections. All activity comes
-          from the simulation.
+          Select a neuron to see its strongest incoming and outgoing connections.
         </p>
-        <p class="connection-note">
-          Flashes replay each neuron's last spike in window order over 0.8 seconds;
-          brightness summarizes its spike count. Link travel is illustrative.
-        </p>
+        <details class="activity-help">
+          <summary>How to read the activity</summary>
+          <p>
+            The simulation replays each neuron's last spike in order over
+            0.8 seconds. Brighter cells spiked more often. Pulses along links
+            illustrate the direction of travel.
+          </p>
+        </details>
       </section>
     </main>
-    <section class="workspace-notes">
-      <p id="status-detail" role="alert" hidden></p>
-      <p id="metrics">
-        Loading the full connectome automatically. The verified download is
-        cached on this device when storage is available.
-      </p>
-      <p id="story-state">Story progress: waiting for gameplay.</p>
+    <dl class="workspace-notes">
+      <div>
+        <dt>Simulation</dt>
+        <dd id="metrics">Loading the full connectome. This device caches the verified download when space is available.</dd>
+      </div>
+      <div>
+        <dt>Timing</dt>
+        <dd id="speed">Runs on your device</dd>
+      </div>
+      <div>
+        <dt>Story</dt>
+        <dd id="story-state">Waiting for gameplay.</dd>
+      </div>
+    </dl>
+    <section id="neurons" aria-label="Neuron explorer">
+      <section class="neuron-search" aria-labelledby="search-title">
+        <h2 id="search-title">Find a neuron</h2>
+        <form id="cell-search" role="search">
+          <label for="cell-query">Cell type or full source ID</label>
+          <input id="cell-query" type="search" maxlength="96" enterkeyhint="search"
+            autocapitalize="off" spellcheck="false" autocomplete="off"
+            placeholder="PAM01, MBON01…" required />
+          <button class="primary" id="find" disabled>Find</button>
+        </form>
+        <div class="cell-shortcuts">
+          <span id="suggestion-label">Try</span>
+          <div id="suggestions"></div>
+          <button type="button" id="forget-queries" hidden>Clear history</button>
+        </div>
+        <p id="cell-count" class="note" role="status">Waiting for the connectome.</p>
+        <label id="refine" hidden>Filter results
+          <input id="cell-filter" type="search" placeholder="Side, transmitter, ID or index"
+            autocapitalize="off" spellcheck="false" autocomplete="off" />
+        </label>
+        <div id="cell-results" class="neuron-list" role="group" aria-label="Matching neurons" hidden></div>
+      </section>
+      <section id="neighborhood" aria-labelledby="neighborhood-title">
+        <div class="neighborhood-heading">
+          <h2 id="neighborhood-title" tabindex="-1">Connections</h2>
+          <button type="button" id="previous-cell" aria-label="Previous neuron" hidden>Previous</button>
+          <button type="button" id="back-to-results" aria-label="Back to results" hidden>Results</button>
+        </div>
+        <form id="inspect-index">
+          <label for="neuron">Simulation index</label>
+          <input id="neuron" type="number" inputmode="numeric" min="0" required placeholder="0" />
+          <button id="inspect" disabled>Inspect</button>
+        </form>
+        <p id="neuron-message" class="note" role="status">Select a search result or tap a neuron in the 3D view.</p>
+        <div id="cell-details" hidden>
+          <div class="source-identity">
+            <div><strong id="cell-name"></strong><span id="cell-metadata"></span></div>
+            <button id="show-brain" type="button">View in 3D</button>
+          </div>
+          <div class="directions" role="group" aria-label="Connection direction">
+            <button type="button" id="incoming" aria-pressed="true">Incoming</button>
+            <button type="button" id="outgoing" aria-pressed="false">Outgoing</button>
+          </div>
+          <p id="edge-count" class="note" role="status"></p>
+          <div id="edge-results" class="neuron-list" role="group" aria-label="Linked neurons"></div>
+        </div>
+      </section>
+      <details id="source-data" hidden>
+        <summary>Source data <span>JSON from the latest search or selection</span></summary>
+        <pre id="inspection"></pre>
+      </details>
     </section>
-    <section class="advanced" aria-label="Research and session controls">
+    <section class="advanced" id="research" aria-label="Research and session controls">
       <details>
         <summary>
           Session &amp; research tools
-          <span>Checkpoints, learning, source neurons</span>
+          <span>Checkpoints, learning and activity</span>
         </summary>
         <div class="advanced-grid">
           <section>
@@ -145,7 +222,7 @@
               >Experiment
               <select
                 id="mode"
-                title="Changing experiment can reset brain and game. Save both first."
+                aria-describedby="experiment-help"
               >
                 <option value="operant">Story · Sensory circuit</option>
                 <option value="reference">Reference · 0.1 ms</option>
@@ -156,6 +233,7 @@
                 <option value="lab-fast">Conditioning lab · 0.5 ms</option>
               </select></label
             >
+            <p class="note" id="experiment-help">Save the brain and game before switching experiments. Both can reset.</p>
             <div class="button-row">
               <button id="save-brain" disabled>Save brain</button
               ><button id="save-record" disabled>Export run record</button>
@@ -164,10 +242,7 @@
               >Restore brain
               <input id="restore-brain" type="file" accept=".json" disabled
             /></label>
-            <p class="note">
-              Brain checkpoints retain learned synapses. Save Pokémon separately
-              with the game's save controls.
-            </p>
+            <p class="note">Brain checkpoints retain learned synapses. Save game progress separately in the game menu.</p>
             <p id="integration" class="note"></p>
             <p id="clock-note" class="note"></p>
           </section>
@@ -316,7 +391,7 @@
             <p id="operant-note" class="note">
               Story mode routes observations through sensory neurons and the
               connectome into descending neurons. Their activity feeds a learned
-              action readout; outcomes train that readout after each action.
+              action readout. Outcomes train that readout after each action.
             </p>
             <div class="button-row">
               <button id="reload" disabled>Reload tuning</button
@@ -327,24 +402,6 @@
               Manual stimulation is recorded as assistance. Pulse controls apply
               to the reference and lab experiments.
             </p>
-          </section>
-          <section>
-            <h2>Source neurons</h2>
-            <label class="field"
-              >Find a cell type or source ID<input
-                id="cell-query"
-                type="search"
-                placeholder="PAM01, MBON01…" /></label
-            ><button id="find" disabled>Find</button>
-            <div class="button-row">
-              <label
-                >Simulation index
-                <input id="neuron" type="number" min="0" value="0" /></label
-              ><button id="inspect" disabled>Show connections</button>
-            </div>
-            <pre id="inspection">
-Select a soma in the 3D view to inspect its source identity.</pre
-            >
           </section>
           <section>
             <h2>View &amp; activity</h2>

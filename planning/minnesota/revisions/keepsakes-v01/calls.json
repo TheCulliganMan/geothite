@@ -1,0 +1,901 @@
+[
+  {
+    "name": "Mom",
+    "place": "Winona",
+    "scene": 13,
+    "updates": [
+      {
+        "when": "EVENT_MN_HOME_INTRO",
+        "title": "Kitchen test",
+        "hello": "{name}? If you can hear that whistle, I've got this thing the right way up.",
+        "topics": [
+          [
+            "Loud and clear.",
+            "Good. That's the kettle. It'll be on again when I hear your boots."
+          ],
+          [
+            "It's awfully loud.",
+            "There. How's that? I've moved the kettle. I should've moved the phone."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_STARTER_RECEIVED",
+        "title": "An extra towel",
+        "hello": "I'm in the towel aisle. How big is a wet {pal}?",
+        "topics": [
+          [
+            "Bigger than you'd think.",
+            "Two big towels, then. One to dry off with and one to stand on."
+          ],
+          [
+            "Fits in my pocket.",
+            "Well, empty that pocket before you put your pants in the wash."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
+        "title": "First night",
+        "hello": "I know you made it to Ivy's. I keep switching the hall light on anyway.",
+        "topics": [
+          [
+            "Leave it on.",
+            "I will. Look across the river when you get close. Ours is the little square of yellow."
+          ],
+          [
+            "I'm all right.",
+            "I know. Stay on a bit. I want to hear what it sounds like where you are."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_ICE_CAPTIVE_RESCUED",
+        "title": "On hold",
+        "hello": "Jo rang. We sat there at either end of the line listening to Ellis eat.",
+        "topics": [
+          [
+            "What did he have?",
+            "Tomato soup. One hand round the mug, the other holding Jo's."
+          ],
+          [
+            "Were you crying?",
+            "Onions. Jo was cutting them in Minneapolis. They're awfully strong this year."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_BRAINERD_REPORT",
+        "title": "Laundry",
+        "hello": "Found a flat little stone in your old shirt. Stripes all the way round.",
+        "topics": [
+          [
+            "How far can it skip?",
+            "Three skips. Your cousin saw four. We'll go with four."
+          ],
+          [
+            "Save it for me.",
+            "It's in the sugar bowl with that key of yours. The one you never lost."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_MINE_INSTRUMENT_RECOVERED",
+        "title": "The quiet end",
+        "hello": "You don't have to tell me about it. Want to hear what I did today?",
+        "topics": [
+          [
+            "Tell me everything.",
+            "I cut lilacs. Ran out of vases. You'll smell them three houses down."
+          ],
+          [
+            "Just stay there.",
+            "I'm here. Hear my chair? You used to fall asleep about the third creak."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SURVEY_RESTORED",
+        "title": "The waterline",
+        "hello": "The back step got its feet wet this morning.",
+        "topics": [
+          [
+            "Get a picture!",
+            "Your cousin got one. Mostly the toes of two very wet boots."
+          ],
+          [
+            "Is the house safe?",
+            "Plenty of room yet. You can stop being in charge of the whole river now."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_LEAGUE_CHAMPION",
+        "title": "The broadcast",
+        "hello": "They got your name right on the radio! Mind you, we did practice.",
+        "topics": [
+          [
+            "You called Ely?",
+            "Three times. On the third call he put me on the air. Did you hear me?"
+          ],
+          [
+            "What's for supper?",
+            "Stew. Your cousin wants to know if everyone eats out of a bowl."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_WINONA_CHAMPION_SUPPER",
+        "title": "Leftovers",
+        "hello": "That was a week's worth of lunches. Someone licked the pot clean.",
+        "topics": [
+          [
+            "Was it my team?",
+            "I asked. Every face under that table looked straight up at me."
+          ],
+          [
+            "Was it you?",
+            "I thought we'd agreed to keep that between us, {name}."
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Cousin",
+    "place": "Winona",
+    "scene": 0,
+    "updates": [
+      {
+        "when": "EVENT_MN_HOME_INTRO",
+        "title": "Hold still",
+        "hello": "I'm drawing your back. I know the front. It's the leaving part I keep getting wrong.",
+        "topics": [
+          [
+            "Give me a wave!",
+            "Oh! Now you're coming home. I'm keeping this one."
+          ],
+          [
+            "Draw the road too.",
+            "It goes right off the page. I'll finish the road in chalk on the walk."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_WINONA_CHIKORITA",
+        "title": "Green thumb",
+        "hello": "I found a seed in your boot. Does Pouchid want it back?",
+        "topics": [
+          [
+            "Plant it.",
+            "I did! When it's taller than me, will you help me get it out of the cup?"
+          ],
+          [
+            "It was a present.",
+            "I'll plant a button for Pouchid. How long till I get a shirt?"
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_WINONA_CYNDAQUIL",
+        "title": "Warm paper",
+        "hello": "I left Kindlit on the radiator. The PICTURE, I mean. All the red ran!",
+        "topics": [
+          [
+            "Draw the heat.",
+            "Wiggly lines! Now the whole room smells like hot crayons."
+          ],
+          [
+            "Save that page.",
+            "Keep it next to the snow page. I want to see which one wins."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_WINONA_TOTODILE",
+        "title": "Blue pencil",
+        "hello": "I've got one blue pencil. How do I draw Birchit under all that water?",
+        "topics": [
+          [
+            "Leave a little white.",
+            "A bubble! Right on Birchit's nose. I'm going to do a whole string of those."
+          ],
+          [
+            "Turn the page over.",
+            "I can see it through the paper. That's like looking down through the ice."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SAT_WITH_CROOKIT",
+        "title": "Space on the bench",
+        "hello": "I drew you and Crookit on that bench. There's so much blank paper.",
+        "topics": [
+          [
+            "That's the quiet.",
+            "Oh. Then I'm done. Wait till I show you."
+          ],
+          [
+            "Draw one more thing.",
+            "A leaf by your boot. Now you can tell how long you sat there."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_HEADWATERS_READING",
+        "title": "How wide?",
+        "hello": "Can you jump the river at Itasca? How far apart do I draw your feet?",
+        "topics": [
+          [
+            "Draw a huge leap.",
+            "Two pages, then. The staple's going right through the seat of your pants."
+          ],
+          [
+            "Draw the bridge.",
+            "I put a little you on it. I can fit the river under my thumb."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SURVEY_RESTORED",
+        "title": "An open page",
+        "hello": "I drew Kettlurk going through the gate. All I've got left is the tail.",
+        "topics": [
+          [
+            "Let it go.",
+            "There. You can still see the water where I rubbed it out."
+          ],
+          [
+            "Turn the page.",
+            "Oh! There's room for a whole lake on the back."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_ANSWERED_KETTLURK",
+        "title": "Knock knock",
+        "hello": "I'm trying something. Put your ear up close. Tap tap.",
+        "topics": [
+          [
+            "Tap tap.",
+            "It worked! Mom, it worked! I can tell them goodnight from here!"
+          ],
+          [
+            "What does that mean?",
+            "Goodnight. You're supposed to tap twice back. Come on, I'm waiting."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_LEAGUE_CHAMPION",
+        "title": "The last page",
+        "hello": "One sheet left in the whole book. What should I draw?",
+        "topics": [
+          [
+            "The first morning.",
+            "Same boots. A lot more scuffs. Can I give you two different colored laces?"
+          ],
+          [
+            "A blank map.",
+            "Just one dot for home, then. Promise you'll fill in the rest?"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Tamarack",
+    "place": "Field stn.",
+    "scene": 1,
+    "updates": [
+      {
+        "when": "EVENT_MN_HOME_INTRO",
+        "title": "Footsteps",
+        "hello": "Hold the phone down by your feet. Do I hear a loose board?",
+        "topics": [
+          [
+            "It's the stairs.",
+            "Third one up. I fixed it once. Your mom said she missed the warning."
+          ],
+          [
+            "I'm ready.",
+            "Come down to the Field Station. I've got three noses pressed to the phone."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_STARTER_RECEIVED",
+        "title": "A field note",
+        "hello": "First field question. When you stop walking, what does {pal} do?",
+        "topics": [
+          [
+            "Looks back.",
+            "Stay still a little longer. Let your partner pick the way for once."
+          ],
+          [
+            "Stops too.",
+            "Put that on the first page. In ten years, you'll be glad you did."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_REED_FIRST_MET",
+        "title": "The case",
+        "hello": "There was cloth under the egg. Reed cut the lining right out of his coat.",
+        "topics": [
+          [
+            "Did it keep it warm?",
+            "All the way from the mine. I could feel the tapping through the cloth."
+          ],
+          [
+            "Why didn't you pay him?",
+            "If I buy one egg, he'll bring me ten. Who'll be left in that nest?"
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
+        "title": "Two gauges",
+        "hello": "Ivy and I used to race sticks down this river. She owes me a nickel.",
+        "topics": [
+          [
+            "Who usually won?",
+            "Ivy. She'd drop hers on the outside of the bend. Faster water. I caught on eventually."
+          ],
+          [
+            "Why compare readings?",
+            "It rained here. Not a drop there. Yet both rivers fell at the same hour."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_HEADWATERS_REPORT",
+        "title": "The signature",
+        "hello": "Did you see how long the officer held that pen before signing?",
+        "topics": [
+          [
+            "Why hesitate?",
+            "That signature says the director lied. That's quite a thing to put in writing."
+          ],
+          [
+            "What do I do now?",
+            "Put the date on your own copy too. Right next to that signature."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_LIGHTHOUSE_SIGNAL",
+        "title": "What to hear",
+        "hello": "At the intake, keep listening when the tapping stops.",
+        "topics": [
+          [
+            "What am I listening for?",
+            "A pump keeps time. A living thing waits to hear what you do next."
+          ],
+          [
+            "Remind me how to get in.",
+            "From Duluth take Route 11 to Grand Marais, then 12 to Boundary. Find Hale in the survey shelter."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SURVEY_RESTORED",
+        "title": "New tenant",
+        "hello": "I paddled out to the old nest today. One fresh twig right on top.",
+        "topics": [
+          [
+            "Just one?",
+            "Two by the time I got back to shore. I think we can leave them to it."
+          ],
+          [
+            "Mark the date.",
+            "I did. With what's left of your pencil. Another week and I'll need tweezers."
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Ivy",
+    "place": "Rochester",
+    "scene": 2,
+    "updates": [
+      {
+        "when": "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
+        "title": "The envelope",
+        "hello": "You and Tamarack write on the same slant. Downhill.",
+        "topics": [
+          [
+            "Is my writing that bad?",
+            "I got to the bottom of the page. Then I followed your little arrow up the side."
+          ],
+          [
+            "Where do I train?",
+            "Try the grass by the bluff on Route 1. Rest up at Nelson Farm between bouts."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_ICE_CAPTIVE_RESCUED",
+        "title": "The long walk",
+        "hello": "I told Ellis to take ten steps. He tried to walk all the way to Jo's.",
+        "topics": [
+          [
+            "How many did he get?",
+            "Nine. Jo met him on the tenth. I counted it."
+          ],
+          [
+            "Does he need anything?",
+            "A chair by the door. And five minutes without me asking him that."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_BRAINERD_REPORT",
+        "title": "Pier marks",
+        "hello": "Did the ranger show you the line on the pier post?",
+        "topics": [
+          [
+            "The old waterline?",
+            "Right. Take her date to Itasca. Find out where the water was that morning."
+          ],
+          [
+            "How do I get there?",
+            "North through Leech Lake to Bemidji. Route 14 west to Itasca. Read the gauge by the footbridge."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_LIGHTHOUSE_SIGNAL",
+        "title": "The landing",
+        "hello": "We're on the steps, passing the lamp hand to hand. Everyone's soaked.",
+        "topics": [
+          [
+            "What do you need?",
+            "Call the skipper on the shelter radio. Read out both pump times. Tell them I'm here."
+          ],
+          [
+            "Tell them I'm here.",
+            "You're on speaker. Hear that? They all stamped their boots at once."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SURVEY_RESTORED",
+        "title": "Dry socks",
+        "hello": "We got forty pairs of dry socks today. And one shoe.",
+        "topics": [
+          [
+            "What size?",
+            "Your size. Remind me how you got home."
+          ],
+          [
+            "Send some to Sera.",
+            "I did. She sent the box right back. Forty pairs of gloves."
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Jo",
+    "place": "Minneapolis",
+    "scene": 4,
+    "updates": [
+      {
+        "when": "EVENT_MN_REED_JOINED_ICE",
+        "title": "The line is busy",
+        "hello": "I've got to keep this line free for Ellis. Tell me what you need.",
+        "topics": [
+          [
+            "A way inside.",
+            "Try Ada in Records at ICE headquarters. She's got a card for those doors."
+          ],
+          [
+            "A message for Ellis.",
+            "Tell him the pot's still on. He'll know who sent you."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SLIP_DECIDED",
+        "unless": "EVENT_MN_SLIP_RETURNED",
+        "title": "A folded corner",
+        "hello": "You kept Reed's slip? Look at that corner. Folded up like a little sail.",
+        "topics": [
+          [
+            "Will it prove anything?",
+            "It's what Voss promised him. Show Mina at Union Depot. She can check who got paid."
+          ],
+          [
+            "What about Reed?",
+            "He'll need that paper come payday. Keep it dry, will you?"
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SLIP_RETURNED",
+        "title": "His own copy",
+        "hello": "You gave Reed his slip back. He'll need it if they short him.",
+        "topics": [
+          [
+            "You're worried for him?",
+            "Yes. Ellis and I count every penny on payday too."
+          ],
+          [
+            "How do I prove it now?",
+            "Mina can check the number against her list. Union Depot, St. Paul."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_ICE_CAPTIVE_RESCUED",
+        "title": "A familiar sound",
+        "hello": "That squeak's Ellis leaning back in his chair. I nearly fixed it yesterday.",
+        "topics": [
+          [
+            "Don't fix it.",
+            "I won't. Did you sketch the stamp on the broken ring at his Dispatch desk? Mina needs it."
+          ],
+          [
+            "Do it again.",
+            "Hear that? He can get a whole tune out of it if he tries."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SURVEY_RESTORED",
+        "title": "One last errand",
+        "hello": "Ellis has my recorder. He's rewound that tape thirty times now.",
+        "topics": [
+          [
+            "Can I come over?",
+            "Please. Come to the house in Minneapolis. Ellis wants you to hear it first."
+          ],
+          [
+            "What's on it?",
+            "The roll call at the intake. Listen for the second voice when they get to twelve."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_TAPE_DECIDED",
+        "unless": "EVENT_MN_TAPE_AIRED",
+        "title": "A private copy",
+        "hello": "The tape's in the spoon drawer. Ellis keeps reaching for it at breakfast.",
+        "topics": [
+          [
+            "Is it safe there?",
+            "Very. I'm the only one who puts the spoons away. The crew can listen here any time."
+          ],
+          [
+            "Who came first?",
+            "Iver. He played his part twice, then rolled up his sleeves and did the dishes."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_TAPE_AIRED",
+        "title": "After the broadcast",
+        "hello": "After the broadcast we had to take the phone off the hook.",
+        "topics": [
+          [
+            "How did I get through?",
+            "You're on my other line. The one for people who know how I take my coffee."
+          ],
+          [
+            "Is everyone all right?",
+            "Some. A woman heard her brother on that tape. She'd been ringing the wrong mine."
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Mina",
+    "place": "Union Depot",
+    "scene": 5,
+    "updates": [
+      {
+        "when": "EVENT_MN_COURIER_DEFEATED",
+        "title": "Carbon paper",
+        "hello": "People keep pointing at my cheek. Have I got blue on my face again?",
+        "topics": [
+          [
+            "Just the left.",
+            "Carbon paper. Every time I answer this phone. Come see me at Union Depot for that date."
+          ],
+          [
+            "Both of them.",
+            "Well, that rules out switching ears. Have you faced Reed at Union Depot yet?"
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_DEEP_BORE_MANIFEST_READ",
+        "title": "The other copy",
+        "hello": "Keep that date dry. I can make you a new copy, but it's a long walk.",
+        "topics": [
+          [
+            "Who needs it?",
+            "Take it to the ranger at the Brainerd fishing pier. Ask her where her boat sat that day."
+          ],
+          [
+            "How's the station?",
+            "Hear that high note? Empty freight cars coming in. A whole train of them."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_ROLL_DECIDED",
+        "unless": "EVENT_MN_ROLL_NAMES",
+        "title": "Twelve A and B",
+        "hello": "Twelve A. One answer. Twelve B. Another. Two men on one pay envelope.",
+        "topics": [
+          [
+            "Did Iver mind being B?",
+            "He said I could go clear to Z as long as the check had his name on it."
+          ],
+          [
+            "Keep the list.",
+            "It's up my sleeve. Remind me before wash day."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_ROLL_NAMES",
+        "title": "Names on the air",
+        "hello": "I called Iver's name. Long pause. Then a voice asked me to spell it.",
+        "topics": [
+          [
+            "Who was it?",
+            "Payroll. I went one letter at a time. I could hear the pencil."
+          ],
+          [
+            "What about Reed?",
+            "First to answer. Asked when his check would clear."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_TAPE_AIRED",
+        "title": "The second wage",
+        "hello": "A second pay envelope came through for twelve. I walked it over myself.",
+        "topics": [
+          [
+            "All the way to his door?",
+            "Right to his door. He signed for it. I let him keep my pen."
+          ],
+          [
+            "What did he say?",
+            "Asked when he could go back. That was one date I couldn't give him."
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Sera",
+    "place": "St. Cloud",
+    "scene": 6,
+    "updates": [
+      {
+        "when": "EVENT_MN_REED_WORKER_RELEASED",
+        "title": "Brass handle",
+        "hello": "There's an F on the brass handle. I can feel it through my glove.",
+        "topics": [
+          [
+            "For Finn?",
+            "He scratched it in with a nail when we were kids. I said it stood for firefly."
+          ],
+          [
+            "Any word?",
+            "Lift's still stuck, but I can get a message out now. I'll take it."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_HEADWATERS_REPORT",
+        "title": "Down below",
+        "hello": "Your report came through. Have you got your Pine Badge?",
+        "topics": [
+          [
+            "Where's the mine?",
+            "Take Route 9 out of Bemidji. Show the foreman your report and the Pine Badge."
+          ],
+          [
+            "I'm nervous.",
+            "Hold the lamp low. Just light the edge of the next step. That's enough."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_DRILL_STOPPED",
+        "title": "No hum",
+        "hello": "The drill went quiet. Then somebody coughed. I nearly bent the railing.",
+        "topics": [
+          [
+            "Is it Finn?",
+            "I'd know that cough anywhere. Try the east aisle of the Drill Core."
+          ],
+          [
+            "Easy there.",
+            "That's Finn talking. He says it right before he does something stupid."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_MINE_INSTRUMENT_RECOVERED",
+        "title": "A borrowed lamp",
+        "hello": "Finn wants his lamp back. Insists the F stands for Finn.",
+        "topics": [
+          [
+            "He's got a point.",
+            "He can come up those steps and tell me that himself."
+          ],
+          [
+            "Tell him firefly.",
+            "Hear him? Wait. I'll hold the phone closer while he's still laughing."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SURVEY_RESTORED",
+        "title": "Thin walls",
+        "hello": "Almost asleep and there it was. Two taps through the wall.",
+        "topics": [
+          [
+            "Did you answer?",
+            "Two back, with my heel. Then he started snoring. I lay there grinning."
+          ],
+          [
+            "Tell Finn hello.",
+            "He says hello. And that it's his lamp. We're still discussing that part."
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Finn",
+    "place": "Iron Range",
+    "scene": 8,
+    "updates": [
+      {
+        "when": "EVENT_MN_MINE_INSTRUMENT_RECOVERED",
+        "title": "Off the clock",
+        "hello": "Feel the nick beside the seven on that meter? My thumb covers it exactly.",
+        "topics": [
+          [
+            "Why seven?",
+            "Seven shuts the mine. Costs a shift. Get that meter to the survey depot in Grand Rapids."
+          ],
+          [
+            "What's a six worth?",
+            "A day's pay. For a while that was the biggest number I could imagine."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_DEPOT_CLEARED",
+        "title": "Both times",
+        "hello": "Every time the clock ticks I hear those two pump times again.",
+        "topics": [
+          [
+            "Who can check them?",
+            "Route 10 to Duluth. Ask the engineer in the harbor workshop."
+          ],
+          [
+            "Try to sleep.",
+            "Sera shut the clock in the icebox. It's working. I have to strain to hear it."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_TAPE_DECIDED",
+        "unless": "EVENT_MN_TAPE_AIRED",
+        "title": "In the drawer",
+        "hello": "I went over to Jo's. Ellis pulled the tape out of the spoon drawer.",
+        "topics": [
+          [
+            "What did you hear?",
+            "Everybody talking at once. And one boot on that bottom step. I'd know that sound anywhere."
+          ],
+          [
+            "Did you stay?",
+            "Long enough for coffee. Three cups. Jo starts pouring before you can say no."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_TAPE_AIRED",
+        "title": "The chorus",
+        "hello": "They played the tape at the diner. Every fork stopped halfway up.",
+        "topics": [
+          [
+            "Even Sera's?",
+            "She climbed on her chair. Said she'd always wanted to look the foreman in the eye."
+          ],
+          [
+            "What about you?",
+            "I was naming the voices. Got them all, even with the cook scraping the grill."
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Elsie",
+    "place": "Glacier Line",
+    "scene": 5,
+    "updates": [
+      {
+        "when": "EVENT_MN_LAST_POST_BALLS",
+        "title": "First delivery",
+        "hello": "Ma taught me to stamp a letter straight on a train doing sixty.",
+        "topics": [
+          [
+            "What's the trick?",
+            "Brace your elbow against the window frame. If you feel a sneeze coming, put down the stamp."
+          ],
+          [
+            "Which box is next?",
+            "Any red station box. Last Post in your Journal shows which ones you missed."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_LAST_POST_DELIVERED",
+        "title": "Third light",
+        "hello": "I asked Ma what she'd do if the night train quit running.",
+        "topics": [
+          [
+            "What did she say?",
+            "Sleep. Then she set the alarm for ten minutes before the train goes by."
+          ],
+          [
+            "Tell her thanks.",
+            "I will. Watch for her. She can wave with both hands now."
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Fair Line",
+    "place": "Grandstand",
+    "scene": 17,
+    "updates": [
+      {
+        "when": "EVENT_MN_FAIR_ENCORE",
+        "title": "On the air",
+        "hello": "Dad says the whole fair can hear me when I push this. Give me a line!",
+        "topics": [
+          [
+            "Sing it back!",
+            "Somebody over by the milk booth took the high part! Dad, push it again!"
+          ],
+          [
+            "Is my ride here?",
+            "Would the driver of the blue truck please... Dad says I just called half the fair."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_FAIR_FAMILY",
+        "title": "Ten seconds",
+        "hello": "Dad framed our fair picture. Guess who keeps visiting it?",
+        "topics": [
+          [
+            "Is it Oatlet?",
+            "Yes! She touches noses with herself. There is a clean spot on the glass."
+          ],
+          [
+            "Same time next year?",
+            "Meet me under the wheel. You can hold the balloon. I can hold the camera."
+          ]
+        ]
+      }
+    ]
+  }
+]

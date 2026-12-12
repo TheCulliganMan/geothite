@@ -36,7 +36,9 @@ const GLYPHS: [(&str, &str, &str); 24] = [
     ("WAKE", "SPEED_LINE", "BLUE"),
     ("SHARD", "HORN", "BLUE"),
     ("FROST", "ICE", "BLUE"),
-    ("ORB", "ABSORB_CENTER", "GREEN"),
+    // ABSORB_CENTER starts with a 20-tick wait. The traveling orb changes
+    // position every few ticks and would restart that wait at every step.
+    ("ORB", "SHADOW_BALL", "GREEN"),
     ("LEAF", "RAZOR_LEAF", "GREEN"),
     ("MOTE", "ABSORB", "GREEN"),
     ("FIST", "PUNCH", "GRAY"),
@@ -110,7 +112,7 @@ pub fn build_northwoods_animations_modpack(base: &CompiledGamePack) -> Result<Co
     Ok(pack)
 }
 
-fn install(data: &mut GameDataSet) -> Result<()> {
+pub(crate) fn install(data: &mut GameDataSet) -> Result<()> {
     let mut bundle: Value = serde_json::from_str(&data.battle_anim_bundle)
         .context("decode native animation object bank")?;
     for (name, donor, palette) in GLYPHS {
@@ -165,13 +167,22 @@ mod tests {
         for ((id, commands), expected) in scripts.iter().zip(IMPORTED_MOVES) {
             assert_eq!(*id, expected);
             assert!(unique.insert(commands));
+            let mut frames = 0;
+            let mut poses = std::collections::BTreeSet::new();
+            for command in commands {
+                if let Some(wait) = command.strip_prefix("anim_wait ") {
+                    frames += wait.parse::<u16>().expect("numeric frame count") + 1;
+                }
+                if let Some(spawn) = command.strip_prefix("anim_obj BATTLE_ANIM_OBJ_MN_IMPORT_") {
+                    let (name, _) = spawn.split_once(',').expect("pose coordinates");
+                    assert!(GLYPHS.iter().any(|glyph| glyph.0 == name), "{id}: {name}");
+                    poses.insert(spawn);
+                }
+            }
+            assert!((45..=120).contains(&frames), "{id}: {frames} frames");
+            assert!(poses.len() >= 8, "{id}: attack needs distinct poses");
             assert_eq!(commands.last().map(String::as_str), Some("anim_ret"));
             assert_eq!(commands[commands.len() - 3], "anim_clearobjs");
-            assert!(
-                commands
-                    .iter()
-                    .any(|command| command.starts_with("anim_obj BATTLE_ANIM_OBJ_MN_IMPORT_"))
-            );
         }
     }
 

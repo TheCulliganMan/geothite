@@ -12,9 +12,9 @@ use crystal_core::world::map::Direction;
 use crystal_runtime::RuntimeShellSnapshot;
 
 use super::{
-    BattleCommandMarker, BattleHpSide, BevyRuntimeShell, PLAYER_GENDER_FEMALE, PLAYFIELD_HEIGHT,
-    PLAYFIELD_LEFT, PLAYFIELD_TOP, PLAYFIELD_WIDTH, RenderedTilesetArt, SOURCE_TILE_SIZE,
-    TILE_SIZE, load_pc_pokemon_picture, mark_runtime_snapshot_dirty, require_bitmap_font_art,
+    BattleCommandMarker, BattleHpSide, BevyRuntimeShell, PLAYFIELD_HEIGHT, PLAYFIELD_LEFT,
+    PLAYFIELD_TOP, PLAYFIELD_WIDTH, RenderedTilesetArt, SOURCE_TILE_SIZE, TILE_SIZE,
+    mark_runtime_snapshot_dirty, menu_pokemon, require_bitmap_font_art,
     spawn_battle_command_bitmap_text, spawn_battle_hud_borders, spawn_battle_hud_side,
     spawn_battle_trainer_marker, spawn_battle_window, visible_pc_pokemon_info,
 };
@@ -31,14 +31,6 @@ pub(super) fn battle_active(shell: &BevyRuntimeShell) -> bool {
                     SafariPhase::Encounter(_) | SafariPhase::Presenting { .. }
                 )
             })
-}
-
-fn trainer_back_asset_id(snapshot: &RuntimeShellSnapshot) -> &'static str {
-    if snapshot.trainer.player_gender == PLAYER_GENDER_FEMALE {
-        "battle-player:kris_back"
-    } else {
-        "battle-player:chris_back"
-    }
 }
 
 pub(super) fn render_key(snapshot: &RuntimeShellSnapshot, base: u64) -> u64 {
@@ -60,12 +52,16 @@ pub(super) fn render_key(snapshot: &RuntimeShellSnapshot, base: u64) -> u64 {
     }
     if let Some(active) = capture {
         snapshot.trainer.player_gender.hash(&mut key);
+        snapshot.trainer.player_appearance.hash(&mut key);
         active.command_cursor.hash(&mut key);
         active.balls_remaining.hash(&mut key);
         active.steps_remaining.hash(&mut key);
         std::mem::discriminant(&active.phase).hash(&mut key);
         let wild = match &active.phase {
-            SafariPhase::Encounter(wild) => Some(wild),
+            SafariPhase::Encounter(wild) => {
+                crystal_runtime::safari_disposition_line(wild.disposition).hash(&mut key);
+                Some(wild)
+            }
             SafariPhase::Presenting { encounter, result } => {
                 crystal_runtime::safari_result_lines(encounter, result).hash(&mut key);
                 Some(encounter)
@@ -388,12 +384,13 @@ pub(super) fn render(
     ));
     // InitBattleDisplay's native 6x6 trainer slot remains occupied throughout
     // a Safari encounter: the trainer throws, rather than sending out a partner.
+    let player_id = super::player_creator::battle_id(art, images, snapshot);
     spawn_battle_trainer_marker(
         commands,
         art,
         root,
         images,
-        trainer_back_asset_id(snapshot),
+        player_id,
         Vec3::new(
             PLAYFIELD_LEFT + 2.0 * TILE_SIZE,
             PLAYFIELD_TOP - 6.0 * TILE_SIZE,
@@ -419,7 +416,8 @@ pub(super) fn render(
             None,
         )?;
         spawn_battle_hud_borders(commands, art, root, images, true, false, false)?;
-        let frame = load_pc_pokemon_picture(
+        let frame = menu_pokemon::storage_picture(
+            art,
             root,
             Some(&visible_pc_pokemon_info(&wild.pokemon)),
             true,
@@ -436,6 +434,7 @@ pub(super) fn render(
                 PLAYFIELD_TOP - 3.5 * TILE_SIZE,
                 Z + 0.1,
             ),
+            menu_pokemon::Portrait,
             BattleCommandMarker,
         ));
     }
@@ -478,7 +477,16 @@ pub(super) fn render(
         }
     } else {
         match &capture.phase {
-            SafariPhase::Encounter(_) => {
+            SafariPhase::Encounter(wild) => {
+                text(
+                    commands,
+                    art,
+                    root,
+                    images,
+                    &crystal_runtime::safari_disposition_line(wild.disposition),
+                    (1.0, 13.0),
+                    Z + 0.3,
+                );
                 for (index, label) in ["BALL", "BAIT", "ROCK", "RUN"].iter().enumerate() {
                     text(
                         commands,
@@ -495,7 +503,7 @@ pub(super) fn render(
                         ),
                         (
                             1.0 + (index % 2) as f32 * 10.0,
-                            13.0 + (index / 2) as f32 * 2.0,
+                            14.5 + (index / 2) as f32 * 1.5,
                         ),
                         Z + 0.3,
                     );

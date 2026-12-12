@@ -1,0 +1,235 @@
+--- a/crates/crystal-voxel-view/src/northstar_people/designs.rs
++++ b/crates/crystal-voxel-view/src/northstar_people/designs.rs
+@@ -59,6 +59,7 @@
+     Blazer,
+     Gi,
+     Police,
++    Sweater,
+ }
+ 
+ #[derive(Clone, Copy, PartialEq, Eq)]
+@@ -103,6 +104,7 @@
+     Radio,
+     Medic,
+     Game,
++    Plain,
+ }
+ pub(super) struct Design {
+     pub source: &'static str,
+@@ -878,4 +880,23 @@
+         ],
+         (Hair::Pony, Hat::Knit, Cut::Track, Mark::Pack),
+     ),
++    // Append the cabin residents to preserve the existing model indices.
++    look(
++        "mn_cabin_ryan",
++        false,
++        [1.44, 0.98],
++        [
++            0xf1b086, 0x553526, 0x205047, 0x292f39, 0xe5cfaa, 0xa86a39, 0x53382b,
++        ],
++        (Hair::Crop, Hat::None, Cut::Shirt, Mark::Plain),
++    ),
++    look(
++        "mn_cabin_adena",
++        true,
++        [1.38, 0.95],
++        [
++            0xefaf84, 0x452519, 0x9e2847, 0x292a3a, 0x731e39, 0xbd4359, 0x563228,
++        ],
++        (Hair::Mane, Hat::None, Cut::Sweater, Mark::Plain),
++    ),
+ ];
+--- a/crates/crystal-voxel-view/src/northstar_people/clothes.rs
++++ b/crates/crystal-voxel-view/src/northstar_people/clothes.rs
+@@ -179,6 +179,13 @@
+ }
+ 
+ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
++    if d.cut == Cut::Sweater {
++        // The hem and crew neck follow the torso's joint weights.
++        b.band(m, d.trim, 1.39, 0.058, 0.012);
++        b.band(m, d.accent, 1.46, 0.011, 0.009);
++        b.band(m, d.trim, 2.47, 0.038, 0.014);
++        return;
++    }
+     let varel = d.mark == Mark::Whistle;
+     let lapel = matches!(d.cut, Cut::Peacoat | Cut::Formal | Cut::Coat | Cut::Blazer);
+     let strap = matches!(d.mark, Mark::Pack | Mark::Rescue) || d.cut == Cut::Work;
+--- a/crates/crystal-voxel-view/src/northstar_people/face/expression.rs
++++ b/crates/crystal-voxel-view/src/northstar_people/face/expression.rs
+@@ -130,6 +130,8 @@
+             "mn_resident_mom" => (Kind, Smile, HONEY, 217, -6),
+             "mn_player_m" => (Bold, Smile, LAKE, 209, 18),
+             "mn_player_f" => (Bright, Smirk, TEAL, 215, 13),
++            "mn_cabin_ryan" => (Kind, Smile, COCOA, 223, 4),
++            "mn_cabin_adena" => (Bright, Smile, COCOA, 216, 10),
+             _ => (Kind, Smile, COCOA, 215, 0),
+         };
+         Self {
+--- a/crates/crystal-voxel-view/src/northstar_people.rs
++++ b/crates/crystal-voxel-view/src/northstar_people.rs
+@@ -135,7 +135,9 @@
+     fn cast_has_distinct_indexed_skins_and_shared_portrait_identities() {
+         let mut sources = HashSet::new();
+         let mut meshes = HashSet::new();
+-        assert_eq!(CAST.len(), 80);
++        assert_eq!(CAST.len(), 82);
++        assert_eq!(CAST[80].source, "mn_cabin_ryan");
++        assert_eq!(CAST[81].source, "mn_cabin_adena");
+         for d in CAST {
+             assert!(sources.insert(d.source));
+             let model = Model::find(d.source).expect("canonical field identity");
+--- a/crates/crystal-bevy/src/bevy_shell/northstar_models.rs
++++ b/crates/crystal-bevy/src/bevy_shell/northstar_models.rs
+@@ -144,6 +144,13 @@
+             .is_some_and(|name| name.eq_ignore_ascii_case(bitmap))
+     {
+         return source;
++    }
++    if map == "MnRyansHouse" {
++        match (object.script.as_str(), bitmap) {
++            ("MN_RYAN", "fisher") => return "mn_cabin_ryan".into(),
++            ("MN_SMALL_INTERIOR_RYAN_CABIN_GUEST", "pokefan_m") => return "mn_cabin_adena".into(),
++            _ => {}
++        }
+     }
+     let shared = resident(bitmap);
+     if (shared || matches!(bitmap, "bug_catcher" | "falkner" | "lance" | "rocket"))
+@@ -319,9 +326,10 @@
+             })
+             .count();
+         assert!(matches!(masters, 0 | 8));
++        assert!(humans.contains("mn_cabin_ryan") && humans.contains("mn_cabin_adena"));
+         assert_eq!(
+             (placements, humans.len(), battles),
+-            (1235, 78, 337 + masters)
++            (1235, 80, 337 + masters)
+         );
+         Ok(())
+     }
+--- a/crates/crystal-bevy/src/bevy_shell/menu_rendering.rs
++++ b/crates/crystal-bevy/src/bevy_shell/menu_rendering.rs
+@@ -7363,7 +7363,10 @@
+                 );
+                 return;
+             };
+-            let render_sprite_id = sprite_id.clone();
++            let render_sprite_id = match model_source_id.as_str() {
++                "mn_cabin_ryan" | "mn_cabin_adena" => model_source_id.clone(),
++                _ => sprite_id.clone(),
++            };
+             let sprite_frame = sprite_frame_for_art(
+                 &mut tileset_art,
+                 &runtime_shell.asset_root,
+--- a/crates/crystal-bevy/src/bevy_shell/northstar_cast.rs
++++ b/crates/crystal-bevy/src/bevy_shell/northstar_cast.rs
+@@ -104,6 +104,59 @@
+     Ok(Some(upload(read(&path, (56, 56))?, 1., images)))
+ }
+ 
++// A legacy cabin can have the new room drawings and still carry the two generic sprites.
++// Keep the native down/up/left order and let moving_sprite_art handle right-facing mirrors.
++fn cabin_sheet(name: &str) -> Result<RgbaImage> {
++    #[derive(serde::Deserialize)]
++    struct Frame {
++        pose: String,
++        rows: [String; 16],
++    }
++    #[derive(serde::Deserialize)]
++    struct Person {
++        palette_rgb555: [u16; 4],
++        frames: [Frame; 6],
++    }
++    let mut people: HashMap<String, Person> = serde_json::from_str(include_str!(
++        "../../../../planning/minnesota/revisions/ryans-cabin-timber-v01/residents.json"
++    ))?;
++    let person = people.remove(name).context("missing cabin sprite")?;
++    let colors = person.palette_rgb555.map(|ink| {
++        let [r, g, b] = [0, 5, 10].map(|shift| {
++            let channel = ((ink >> shift) & 31) as u8;
++            (channel << 3) | (channel >> 2)
++        });
++        image::Rgba([r, g, b, 255])
++    });
++    let mut sheet = RgbaImage::new(16, 96);
++    let poses = [
++        "down_idle",
++        "up_idle",
++        "left_idle",
++        "down_step",
++        "up_step",
++        "left_step",
++    ];
++    for (i, frame) in person.frames.iter().enumerate() {
++        ensure!(frame.pose == poses[i], "wrong cabin pose");
++        for (y, row) in frame.rows.iter().enumerate() {
++            ensure!(row.len() == 16, "invalid cabin sprite width");
++            for (x, ink) in row.bytes().enumerate() {
++                if ink == b'.' {
++                    continue;
++                }
++                ensure!(matches!(ink, b'1'..=b'3'), "invalid cabin sprite ink");
++                sheet.put_pixel(
++                    x as u32,
++                    (16 * i + y) as u32,
++                    colors[usize::from(ink - b'0')],
++                );
++            }
++        }
++    }
++    Ok(sheet)
++}
++
+ pub(super) fn field(
+     root: &AssetRoot,
+     sprite_id: &str,
+@@ -115,10 +168,19 @@
+     let path = root
+         .runtime_assets()
+         .join(format!("gfx/sprites/{sprite_id}.color.png"));
+-    if !crate::runtime_asset_exists(&path) {
++    let sheet = if crate::runtime_asset_exists(&path) {
++        read(&path, (16, 96))?
++    } else if matches!(sprite_id, "mn_cabin_ryan" | "mn_cabin_adena")
++        && !crate::runtime_asset_exists(
++            &root
++                .runtime_assets()
++                .join(format!("gfx/sprites/{sprite_id}.png")),
++        )
++    {
++        cabin_sheet(sprite_id.trim_start_matches("mn_cabin_"))?
++    } else {
+         return Ok(None);
+-    }
+-    let sheet = read(&path, (16, 96))?;
++    };
+     let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
+     Ok(Some(super::moving_sprite_art(|frame, mirror| {
+         let mut pixels = imageops::crop_imm(&sheet, 0, frame as u32 * 16, 16, 16).to_image();
+@@ -152,3 +214,25 @@
+         assert!(!super::show_portrait(&frame, &status));
+     }
+ }
++
++#[cfg(test)]
++mod cabin_tests {
++    use super::cabin_sheet;
++    use anyhow::Result;
++
++    #[test]
++    fn cabin_field_sheets_are_distinct_and_directional() -> Result<()> {
++        let ryan = cabin_sheet("ryan")?;
++        let adena = cabin_sheet("adena")?;
++        assert_ne!(ryan, adena);
++        for sheet in [ryan, adena] {
++            assert_eq!(sheet.dimensions(), (16, 96));
++            let poses = sheet
++                .as_raw()
++                .chunks_exact(16 * 16 * 4)
++                .collect::<std::collections::HashSet<_>>();
++            assert_eq!(poses.len(), 6);
++        }
++        Ok(())
++    }
++}

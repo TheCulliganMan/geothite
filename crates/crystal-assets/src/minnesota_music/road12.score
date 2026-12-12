@@ -1,0 +1,43 @@
+// Raven Rock • Gunflint Trail • 13 frames per tick • 5/4
+// Two calls over the bog. Let the second sound smaller.
+@master 4
+@pulse 2 0
+@mix 8 6 3 3
+F#4:2 B4:2 C#5:3~ -:3 | -:4 F#3:2 B3:2 C#4:2~ | -:2 B2:4 F#2:3 - | ......b..c
+@loop
+@pulse 2 0
+@mix 9 7 3 3
+// Two steps under the trees and three across the clearing.
+- B4 D5:2 C#5:4= -:2 | -:4 F#4:3 E4 D4:2 | - B2:3 F#3:3 - D3:2 | .u..b.....
+A4:2 B4 C#5 F#4:4 -:2 | E4:3 - C#4:2 E4:2 A4:2~ | A2:4 E3:3 - A2:2 | ....b...c.
+- B4 D5:2 E5:4= -:2 | -:4 B4:3 A4 G4:2 | G2:4 D3:3 - B2:2 | u...b.....
+F#5:5 - A4:2 C#5:2 | A3:3 - D4:3 F#4:3 | F#2:4 A2:4 D3:2 | ....b..c..
+- B4 D5:2 C#5:4= -:2 | -:4 F#4:3 E4 D4:2 | B2:4 F#3:3 - D3:2 | u...b.....
+A4:2 B4 C#5 F#4:4 E4:2 | E4:3 - C#4:2 A3:2 C#4:2 | A2:4 E3:3 - A2:2 | ....b...c.
+G4:4 B4:2 D5:2 C#5:2 | B3:3 E4 G4:2 F#4:2 A#3:2 | E2:4 B2:2 F#2:4 | u...b...g.
+B4:4 -:6 | D4:3 F#4 B4:2~ F#4:2~ D4:2~ | B2:4 F#3:3 -:3 | u.......c.
+
+// The low call drifts ahead. Three beats now, then two.
+@pulse 1 2
+@mix 7 9 3 0
+-:3 F#5:2~ -:3 D5:2~ | B3:3 D4:2 E4 F#4:4= | G2:5 - D3:4 | b.....c...
+-:3 E5:2~ -:3 C#5:2~ | A3:3 C#4:2 D4 E4:4= | F#2:5 - C#3:4 | b.....c...
+-:3 B4:2~ -:3 G4:2~ | G3:3 B3:2 C#4 D4:4= | E2:5 - B2:4 | b.....c...
+-:3 A#4:2~ -:3 F#4:2~ | F#3:3 A#3:2 B3 C#4:4= | F#2:5 - A#2:4 | b.....c..g
+@mix 9 6 3 0
+C5:3 G4 E4:2 G4:4 | E3:3 G3 C4:2 E4:2 D4:2 | C3:5 - G2:4 | u.....b...
+B4:3 F#4 D4:2 F#4:4 | D3:3 F#3 B3:2 D4:2 C#4:2 | B2:5 - F#2:4 | u.....b...
+A4:3 E4 C4:2 E4:4 | C3:3 E3 A3:2 C4:2 B3:2 | A2:5 - E3:4 | u.....b...
+A#4:5^ -:5 | C#4:3 E4 F#4:2 E4:2 C#4:2 | F#2:4 C#3:2 A#2:3 - | u...b...cc
+
+// The frost breaks. Trade the long call from one pulse to the other.
+@pulse 2 1
+@mix 9 7 3 3
+- B4 D5:2 C#5:4= -:2 | F#4:3 - A3:3 E4 F#4:2 | B2:4 F#3:3 - D3:2 | u...b.....
+A4:2 B4 C#5 F#4:4 -:2 | E4:3 - C#4:2 E4:2 A4:2~ | A2:4 E3:3 - A2:2 | ....b...c.
+- B4 D5:2 -:4 E5:2~ | -:4 E4:4= G4:2 | G2:4 D3:3 - B2:2 | u...b.....
+F#5:5 - A4:2 C#5:2 | A3:3 - D4:3 F#4:3 | F#2:4 A2:4 D3:2 | ....b..c..
+D5:3 B4 G4:4 -:2 | B3:3 - D4:3 E4 B3:2 | G2:4 D3:3 - B2:2 | u...b.....
+C#5:3 A4 F#4:4 E4:2 | A3:3 - C#4:2 A3:2 C#4:2 | F#2:4 C#3:3 - F#2:2 | ....b...c.
+G4:4 B4:2 D5:2 C#5:2 | B3:3 E4 G4:2 F#4:2 A#3:2 | E2:4 B2:2 F#2:4 | u...b...g.
+B4:5 - F#4:2 A4~ - | D4:2 F#4:2 E4:2 C#4:4~ | B2:4 G2:2 F#2:3 - | u.....b..c

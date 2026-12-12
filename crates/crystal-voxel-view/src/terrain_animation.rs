@@ -1,6 +1,8 @@
 //! Authenticated sparse texture phases and selected prop poses; terrain stays cached.
 use super::*;
-use crystal_render_api::VisualTileAnimationFrame;
+use bevy::asset::AssetId;
+use crystal_render_api::{TileEdits, VisualTileAnimationFrame};
+use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Change {
@@ -9,99 +11,176 @@ enum Change {
     Geometry,
 }
 
+/// A terrain publication validates the whole batch before writing. The water
+/// pass can also run on its own and accepts each available swatch independently.
+#[derive(Clone, Copy)]
+enum Scope<'a> {
+    Terrain(&'a [[usize; 2]]),
+    Water,
+}
+
+struct Swatch {
+    tile: usize,
+    pixels: [u8; 256],
+}
+
+#[derive(Default)]
+pub(super) struct AtlasUpdates {
+    slots: Vec<(usize, usize)>,
+    swatches: Vec<Swatch>,
+    by_texture: HashMap<AssetId<Image>, Option<usize>>,
+}
+
+impl AtlasUpdates {
+    pub(super) fn refresh_water(
+        &mut self,
+        built: &mut VisualWorldFrame,
+        live: &VisualTileAnimationFrame,
+        images: &mut Assets<Image>,
+        edits: Option<&mut Messages<TileEdits>>,
+    ) {
+        // An absent/invalid atlas cannot be repaired by the optical pass.
+        let _ = self.refresh(built, live, Scope::Water, images, edits);
+    }
+
+    fn refresh(
+        &mut self,
+        built: &mut VisualWorldFrame,
+        live: &VisualTileAnimationFrame,
+        scope: Scope<'_>,
+        images: &mut Assets<Image>,
+        edits: Option<&mut Messages<TileEdits>>,
+    ) -> Result<Change, ()> {
+        if built.map_id != live.map_id {
+            return Ok(Change::None);
+        }
+        let width = built.grid_size.x as usize;
+        let height = built.grid_size.y as usize;
+        if matches!(scope, Scope::Terrain(_))
+            && width.checked_mul(height) != Some(built.tiles.len())
+        {
+            return Err(());
+        }
+        let delta = live.grid_origin - built.grid_origin;
+        self.slots.clear();
+        self.swatches.clear();
+        self.by_texture.clear();
+        let mut geometry_changed = false;
+        let mut previous = None;
+        for (tile_index, tile) in live.tiles.iter().enumerate() {
+            let slot = IVec2::new(tile.column as i32, tile.row as i32) + delta;
+            let [x, y] = [slot.x as usize, slot.y as usize];
+            if x >= width || y >= height {
+                continue;
+            }
+            let index = y * width + x;
+            let Some(old) = built.tiles.get(index) else {
+                continue;
+            };
+            // The water pass normally follows terrain animation. Confirm
+            // matching handles before any source, family or shape lookup.
+            if old.texture == tile.texture
+                || old.source != tile.source
+                || old.animation_frames != tile.animation_frames
+            {
+                continue;
+            }
+            match scope {
+                Scope::Terrain(selected) => {
+                    if !old
+                        .animation_frames
+                        .as_ref()
+                        .is_some_and(|family| family.contains(&tile.texture))
+                    {
+                        continue;
+                    }
+                    geometry_changed |= !selected.is_empty()
+                        && mesh::animated_pillar_source(&built.map_id, &tile.source)
+                        && selected
+                            .iter()
+                            .any(|&[a, b]| x >= a && x - a < 4 && y >= b && y - b < 6);
+                }
+                Scope::Water if cave_water::role_for_map(tile, &live.map_id) == [0, 0] => continue,
+                Scope::Water => {}
+            }
+
+            // Most adjacent water slots share a single handle. Snapshot once
+            // per image before any atlas mutation, without retaining handles.
+            let id = tile.texture.id();
+            let sample = match previous {
+                Some((last, sample)) if last == id => sample,
+                _ => {
+                    let sample = *self.by_texture.entry(id).or_insert_with(|| {
+                        let source = images.get(id)?;
+                        if source.width() != 8 || source.height() != 8 {
+                            return None;
+                        }
+                        let pixels = source.data.as_deref()?.try_into().ok()?;
+                        let sample = self.swatches.len();
+                        self.swatches.push(Swatch {
+                            tile: tile_index,
+                            pixels,
+                        });
+                        Some(sample)
+                    });
+                    previous = Some((id, sample));
+                    sample
+                }
+            };
+            if let Some(sample) = sample {
+                self.slots.push((index, sample));
+            } else if matches!(scope, Scope::Terrain(_)) {
+                return Err(());
+            }
+        }
+        if self.slots.is_empty() {
+            return Ok(Change::None);
+        }
+        let mut atlas = images.get_mut(&built.map_texture).ok_or(())?;
+        if atlas.width() != built.grid_size.x * 8
+            || atlas.height() != built.grid_size.y * 8
+            || atlas
+                .data
+                .as_ref()
+                .is_none_or(|pixels| pixels.len() != width * height * 256)
+        {
+            return Err(());
+        }
+        let pixels = atlas.data.as_mut().expect("validated atlas pixels");
+        let mut patch = TileEdits::new(built.map_texture.id(), built.grid_size);
+        for &(index, sample) in &self.slots {
+            let swatch = &self.swatches[sample];
+            patch.include((index % width) as u32, (index / width) as u32);
+            let x = index % width * 8;
+            let y = index / width * 8;
+            for row in 0..8 {
+                let start = ((y + row) * width * 8 + x) * 4;
+                pixels[start..start + 32].copy_from_slice(&swatch.pixels[row * 32..row * 32 + 32]);
+            }
+            built.tiles[index]
+                .texture
+                .clone_from(&live.tiles[swatch.tile].texture);
+        }
+        if let Some(edits) = edits {
+            edits.write(patch);
+        }
+        Ok(if geometry_changed {
+            Change::Geometry
+        } else {
+            Change::Atlas
+        })
+    }
+}
+
+#[cfg(test)]
 fn refresh(
     built: &mut VisualWorldFrame,
     live: &VisualTileAnimationFrame,
     selected: &[[usize; 2]],
     images: &mut Assets<Image>,
 ) -> Result<Change, ()> {
-    if built.map_id != live.map_id {
-        return Ok(Change::None);
-    }
-    let width = built.grid_size.x as usize;
-    let height = built.grid_size.y as usize;
-    if width.checked_mul(height) != Some(built.tiles.len()) {
-        return Err(());
-    }
-    let delta = live.grid_origin - built.grid_origin;
-    let mut updates = Vec::new();
-    // A water/flower phase repeats a handful of images across many atlas
-    // slots. Retain one validated snapshot per image, not a heap allocation
-    // and 256-byte copy for every occurrence. Snapshot before atlas mutation
-    // also preserves the existing all-or-nothing source validation.
-    let mut source_slots = std::collections::HashMap::new();
-    let mut sources: Vec<[u8; 256]> = Vec::new();
-    let mut geometry_changed = false;
-    for tile in &live.tiles {
-        let slot = IVec2::new(tile.column as i32, tile.row as i32) + delta;
-        if slot.x < 0 || slot.y < 0 || slot.x as usize >= width || slot.y as usize >= height {
-            continue;
-        }
-        let [x, y] = [slot.x as usize, slot.y as usize];
-        let index = y * width + x;
-        let old = &built.tiles[index];
-        if old.source != tile.source
-            || old.animation_frames != tile.animation_frames
-            || old.texture == tile.texture
-        {
-            continue;
-        }
-        let Some(family) = old.animation_frames.as_ref() else {
-            continue;
-        };
-        if !family.contains(&tile.texture) {
-            continue;
-        }
-        let source_slot = if let Some(&slot) = source_slots.get(&tile.texture.id()) {
-            slot
-        } else {
-            let source = images.get(&tile.texture).ok_or(())?;
-            let pixels = source.data.as_ref().ok_or(())?;
-            if source.width() != 8 || source.height() != 8 || pixels.len() != 256 {
-                return Err(());
-            }
-            let slot = sources.len();
-            sources.push(pixels.as_slice().try_into().map_err(|_| ())?);
-            source_slots.insert(tile.texture.id(), slot);
-            slot
-        };
-        // Native blooms persist across source animation phases; only authored
-        // pillar poses need a geometry upload.
-        geometry_changed |= mesh::animated_pillar_source(&built.map_id, &tile.source)
-            && selected
-                .iter()
-                .any(|&[a, b]| x >= a && x - a < 4 && y >= b && y - b < 6);
-        updates.push((index, tile.texture.clone(), source_slot));
-    }
-    if updates.is_empty() {
-        return Ok(Change::None);
-    }
-    let mut atlas = images.get_mut(&built.map_texture).ok_or(())?;
-    if atlas.width() != built.grid_size.x * 8 || atlas.height() != built.grid_size.y * 8 {
-        return Err(());
-    }
-    let pixels = atlas.data.as_mut().ok_or(())?;
-    if pixels.len() != width * height * 256 {
-        return Err(());
-    }
-    for (index, handle, source_slot) in updates {
-        let source = &sources[source_slot];
-        let x = index % width * 8;
-        let y = index / width * 8;
-        for row in 0..8 {
-            let start = ((y + row) * width * 8 + x) * 4;
-            pixels[start..start + 32].copy_from_slice(&source[row * 32..row * 32 + 32]);
-        }
-        built.tiles[index].texture = handle;
-    }
-    // Sparse phases never advance simulation or invalidate the terrain key.
-    Ok(if geometry_changed {
-        Change::Geometry
-    } else {
-        Change::Atlas
-    })
+    AtlasUpdates::default().refresh(built, live, Scope::Terrain(selected), images, None)
 }
-
 fn update_domain(meshes: &mut Assets<Mesh>, cached: &mut Option<Handle<Mesh>>, next: Mesh) {
     // Keep an empty domain empty without repeatedly uploading it. A domain
     // that was previously populated still receives its clearing revision.
@@ -124,7 +203,9 @@ pub(super) fn sync(
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<VoxelMaterial>>,
-    mut applied: Local<Option<(Option<TerrainCacheKey>, bevy::asset::AssetId<Image>)>>,
+    mut applied: Local<Option<(Option<TerrainCacheKey>, AssetId<Image>)>>,
+    mut atlas_updates: Local<AtlasUpdates>,
+    mut edits: Option<ResMut<Messages<TileEdits>>>,
 ) {
     if !status.active || !frame.active {
         *applied = None;
@@ -159,7 +240,13 @@ pub(super) fn sync(
         .as_deref()
         .filter(|p| refresh_needed && p.map_id == frame.map_id && !p.tiles.is_empty())
     {
-        match refresh(built, phases, &selected, &mut images) {
+        match atlas_updates.refresh(
+            built,
+            phases,
+            Scope::Terrain(&selected),
+            &mut images,
+            edits.as_deref_mut(),
+        ) {
             Ok(change) => change,
             Err(()) => {
                 status.active = false;
@@ -696,6 +783,127 @@ mod tests {
             &[30, 80, 100, 255],
             "re-entering 3D must catch up with the source clock"
         );
+    }
+
+    #[test]
+    fn sparse_water_writes_once_in_either_order_and_rebinds_a_replacement_mask() {
+        let render = |terrain_first: bool| {
+            let (mut frame, mut images) = fixture();
+            frame.map_id = "MnMinneapolis".into();
+            for tile in &mut frame.tiles {
+                tile.source.tileset_id = "johto".into();
+                tile.source.metatile_id = 0x35;
+                tile.source.tile_index = if tile.animation_frames.is_some() {
+                    0x14
+                } else {
+                    0x05
+                };
+            }
+            let atlas = frame.map_texture.clone();
+            crystal_render_api::stream_composed_image(&mut images.get_mut(&atlas).expect("atlas"));
+            let initial = cave_water::mask(&frame).expect("authenticated water");
+            let first = images.add(initial.clone());
+            let replacement = images.add(initial);
+            let mut material = textured_terrain_material(atlas.clone());
+            material.extension.water_mask = Some(first.clone());
+            material.extension.water_enabled = cave_water::registration(&frame);
+            let mut materials = Assets::<VoxelMaterial>::default();
+            let handle = materials.add(material);
+            let mut app = App::new();
+            app.insert_resource(frame.clone())
+                .insert_resource(Time::<()>::default())
+                .insert_resource(images)
+                .insert_resource(materials)
+                .init_resource::<Assets<Mesh>>()
+                .init_resource::<Messages<TileEdits>>()
+                .insert_resource(VoxelViewStatus {
+                    active: true,
+                    ..default()
+                })
+                .insert_resource(TerrainRevisionCache {
+                    built_frame: Some(frame.clone()),
+                    textured_material: Some(handle.clone()),
+                    ..default()
+                });
+            if terrain_first {
+                app.add_systems(Update, (sync, crate::sync_cave_water_phases).chain());
+            } else {
+                app.add_systems(Update, (crate::sync_cave_water_phases, sync).chain());
+            }
+            let mut live = phases(&frame);
+            for (slot, count) in [(3, 2), (4, 2), (4, 0)] {
+                for tile in &mut live.tiles {
+                    tile.texture = tile.animation_frames.as_ref().expect("family")[slot].clone();
+                }
+                app.insert_resource(live.clone());
+                app.update();
+                let patches = app
+                    .world_mut()
+                    .resource_mut::<Messages<TileEdits>>()
+                    .drain()
+                    .count();
+                assert_eq!(patches, count, "one hint per changed atlas/mask");
+                let built = app
+                    .world()
+                    .resource::<TerrainRevisionCache>()
+                    .built_frame
+                    .as_ref()
+                    .expect("retained frame");
+                let images = app.world().resource::<Assets<Image>>();
+                assert_eq!(
+                    images.get(&first).expect("mask").data,
+                    cave_water::mask(built).expect("rebuild").data
+                );
+                let pixels = images
+                    .get(&atlas)
+                    .expect("atlas")
+                    .data
+                    .as_deref()
+                    .expect("pixels");
+                for tile in &built.tiles {
+                    let shade = if tile.animation_frames.is_some() {
+                        slot as u8 * 30
+                    } else {
+                        50
+                    };
+                    for y in 0..8 {
+                        for x in 0..8 {
+                            let start =
+                                (((tile.row * 8 + y) * 32 + tile.column * 8 + x) * 4) as usize;
+                            assert_eq!(&pixels[start..start + 4], &[shade, 80, 100, 255]);
+                        }
+                    }
+                }
+            }
+            app.world_mut()
+                .resource_mut::<Assets<VoxelMaterial>>()
+                .get_mut(&handle)
+                .expect("material")
+                .extension
+                .water_mask = Some(replacement.clone());
+            app.update();
+            assert_eq!(
+                app.world().resource::<Messages<TileEdits>>().len(),
+                1,
+                "new mask receives the current phase without a new atlas edit"
+            );
+            let images = app.world().resource::<Assets<Image>>();
+            assert_eq!(
+                images.get(&first).expect("first mask").data,
+                images.get(&replacement).expect("replacement mask").data
+            );
+            let material = app
+                .world()
+                .resource::<Assets<VoxelMaterial>>()
+                .get(&handle)
+                .expect("water material");
+            (
+                material.extension.water_motion,
+                material.extension.water_phase,
+                material.extension.water_deep,
+            )
+        };
+        assert_eq!(render(true), render(false));
     }
 
     #[test]

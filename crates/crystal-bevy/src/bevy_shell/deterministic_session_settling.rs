@@ -361,6 +361,9 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     }
     if runtime_shell.pokegear_exit.is_some() { return Ok(()); }
     if runtime_shell.pokegear_menu_open && runtime_shell.pokegear_page == PokegearPage::Radio {
+        if northstar_gear::active(runtime_shell) {
+            return inspect_visible_pokegear_selection(runtime_shell);
+        }
         // PokegearRadio_Joypad ignores A. PlayRadio instead stops on A/B
         // after its initial DelayFrames, independent of the broadcast line.
         return if runtime_shell.pokegear_map_radio_delay == Some(0) {
@@ -2387,6 +2390,12 @@ fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
         return decline_visible_pending_yes_no(runtime_shell);
     }
     if runtime_shell.pokegear_menu_open {
+        if northstar_gear::back(runtime_shell) {
+            return Ok(());
+        }
+        if keepsakes_phone::input(runtime_shell, keepsakes_phone::Input::Cancel)? {
+            return Ok(());
+        }
         if let Some(menu) = runtime_shell.pokegear_phone_menu.take() {
             // B from YesNoBox returns through .CancelDelete without printing;
             // B from the contact submenu executes .Cancel and prints AskWhoCall.
@@ -2746,6 +2755,9 @@ fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
         return Ok(());
     }
     if runtime_shell.trainer_card_open {
+        if afterglow::handle(runtime_shell, GameButton::B)? {
+            return Ok(());
+        }
         record_visible_runtime_action(runtime_shell, "trainer_card:close")?;
         close_visible_trainer_card(runtime_shell);
         continue_visible_script_after_prompt(runtime_shell)?;
@@ -3178,6 +3190,9 @@ fn move_visible_mom_bank(runtime_shell: &mut BevyRuntimeShell, delta: isize, hor
 }
 
 fn press_visible_select_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if player_creator::can_open(runtime_shell) {
+        return player_creator::open(runtime_shell);
+    }
     if safari_visible::press(runtime_shell, GameButton::Select)? {
         return Ok(());
     }
@@ -3307,6 +3322,10 @@ fn press_visible_select_button(runtime_shell: &mut BevyRuntimeShell) -> Result<(
         return Ok(());
     }
     if runtime_shell.pokegear_menu_open {
+        if northstar_gear::active(runtime_shell) && runtime_shell.pokegear_page == PokegearPage::Map {
+            northstar_gear::filter(runtime_shell);
+            return Ok(());
+        }
         if runtime_shell.pokegear_page == PokegearPage::Clock {
             return request_visible_pokegear_exit(runtime_shell);
         }
@@ -3672,6 +3691,9 @@ fn has_visible_shell_b_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
 }
 
 fn has_visible_shell_select_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
+    if player_creator::can_open(runtime_shell) {
+        return true;
+    }
     if runtime_shell.bill_pc_move_save.is_some()
         || runtime_shell.pc_release_sequence.is_some()
         || runtime_shell.pc_transfer_sequence.is_some()
@@ -5582,6 +5604,12 @@ fn select_visible_start_menu_option(runtime_shell: &mut BevyRuntimeShell) -> Res
         }
         StartMenuOption::Pokegear => {
             open_visible_pokegear_menu(runtime_shell)?;
+        }
+        StartMenuOption::Journal => {
+            open_visible_trainer_card(runtime_shell)?;
+            runtime_shell.trainer_card_page =
+                VisibleTrainerCardPage::Journal(first_journal_section(runtime_shell));
+            set_shell_action_status(runtime_shell, "JOURNAL");
         }
         StartMenuOption::TrainerCard => {
             open_visible_trainer_card(runtime_shell)?;

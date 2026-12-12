@@ -1,11 +1,18 @@
 # The Northstar Survey
 
-A trainer from Winona takes Dr Tamarack's water readings to Ivy in Rochester.
-Ellis, who was bringing their survey meters, has gone missing. Looking for him
-leads the player to Team ICE, stolen equipment and Team Lode's plan to drain
-the Boundary Waters for copper and nickel. Lode has trapped Kettlurk to power
-the pumps. The player helps the crews stop the operation while earning eight
-badges on the journey to the Ely League.
+Yesterday Dr Tamarack had to paddle out to a nest on the river. Today she can
+walk to it. She gives a new trainer in Winona a sealed reading and a question
+for Ivy in Rochester. What time did her river drop?
+
+In [Roll Call](revisions/roll-call-v01/README.md), the answer is dawn. Ivy
+heard a man on the mine phone say “Count us again” before the line went dead.
+By the time the trainer reaches St. Paul, two men have the same number on the
+rescue list. When one of them answers, who will know the other is missing?
+
+The search for the missing dispatcher leads to Team ICE and to Team Lode's
+plan to drain the Boundary Waters for copper and nickel. Lode has trapped
+Kettlurk to power the pumps. The trainer helps the crews stop the operation
+while earning eight badges on the journey to the Ely League.
 
 This is the story profile. [Progression](PROGRESSION.md) describes the route and
 quest gates; [gym profiles](GYMS.md) describe the eight courses. Build commands,
@@ -50,6 +57,56 @@ test result as a recorded result tied to its pack. Do not turn a screenshot,
 structural audit, boosted party or chapter fixture into a claim of a completed
 campaign. Keep historical commands and saves attached to their original version.
 
+### Dialogue edition
+
+The dialogue edition uses the two existing Keepsakes archives. The
+[page selection](../../crates/crystal-assets/src/northstar_dialogue_pages.rs)
+applies later versions of a conversation in order, including the
+[Echoes scenes](revisions/echoes-v01/story.json) and
+[Keepsakes choices](revisions/keepsakes-v01/story.json). When changing a
+station conversation, keep the answer to its [Last Post card](revisions/echoes-v01/last-post.json)
+readable in the hall. The graphical client compiles the [phone calls](revisions/keepsakes-v01/calls.json)
+separately, so rebuild the client to pick up phone edits.
+
+From the repository root, use fresh ignored output names. The builder checks
+both parents, compares the hosted result with an independent application of
+the dialogue and reads both files back.
+
+```sh
+cargo build --locked -p crystal-assets --bin pack_northstar_dialogue_revision
+"${CARGO_TARGET_DIR:-target}/debug/pack_northstar_dialogue_revision" \
+  content-packs/minnesota-keepsakes-v01.crystalpack \
+  content-packs/minnesota-keepsakes-v01.hosted.crystalpack \
+  content-packs/minnesota-dialogue-v01.crystalpack \
+  content-packs/minnesota-dialogue-v01.hosted.crystalpack
+```
+
+### Return conversations
+
+Dialogue v2 continues from the two dialogue v1 archives. Mom remembers the
+partner who went up the hill with you. Reed remembers who kept his pay slip.
+When you replay the rescue tape, Iver still asks whether you made it out.
+Ellis can tell you what else he heard in the room.
+
+In [story.json](story.json), `return_scenes` revises existing passages.
+`return_conversations` names a map, a talk script and the original text label.
+The [builder](../../crates/crystal-assets/src/northstar_dialogue_visits.rs)
+checks each speaker's `visits` in order just before that line. Put a specific
+choice such as airing the tape above the broader event of deciding its fate.
+If no condition applies, the speaker gives the original reply. Both answers
+to an optional question return to the same scene exit. These exchanges read
+existing milestones and leave the original healing, gifts and battles in place.
+
+Use the same builder with fresh output paths.
+
+```sh
+"${CARGO_TARGET_DIR:-target}/debug/pack_northstar_dialogue_revision" --visits \
+  content-packs/minnesota-dialogue-v01.crystalpack \
+  content-packs/minnesota-dialogue-v01.hosted.crystalpack \
+  content-packs/minnesota-dialogue-v02.crystalpack \
+  content-packs/minnesota-dialogue-v02.hosted.crystalpack
+```
+
 ## People and their roles
 
 | Character | What the source establishes | Role in the journey |
@@ -92,14 +149,49 @@ through the region:
 Reed remains resentful after the operation fails. His optional station return
 is an aftermath scene, not a redemption or a League appointment.
 
+### Reed dialogue edition
+
+The [Reed script](revisions/reed-v01/dialogue.json) applies to the two Gyms
+archives. It follows Crookit from the clinic bench to the platform in St. Cloud.
+Reed gives his partner the minute he denies Finn. The roll call, the recording
+and the station visits keep their existing choice flags. Reed still guards
+the drive until the player defeats him. The player must shut it down separately.
+
+Build from the repository root with fresh output names. The publisher checks
+both parents and reads both new archives back. Use a client built from this
+revision for the Gyms checkpoint import.
+
+```sh
+cargo run --locked -p crystal-assets --bin pack_northstar_reed -- \
+  content-packs/minnesota-gyms-v01.crystalpack \
+  content-packs/minnesota-gyms-v01.hosted.crystalpack \
+  content-packs/minnesota-reed-v01.crystalpack \
+  content-packs/minnesota-reed-v01.hosted.crystalpack
+cargo run --locked --release -p crystal-bevy --features desktop-app \
+  --bin crystal-bevy -- --pack content-packs/minnesota-reed-v01.crystalpack
+```
+
+The fixture checks below use temporary checkpoints. Run each against the
+matching standard or hosted pair.
+
+```sh
+cargo test --locked -p crystal-assets --lib reed_pages_fit
+for ext in "" ".hosted"
+do
+  export CRYSTAL_REED_PARENT="$PWD/content-packs/minnesota-gyms-v01$ext.crystalpack"
+  export CRYSTAL_REED_PACK="$PWD/content-packs/minnesota-reed-v01$ext.crystalpack"
+  cargo test --locked -p crystal-assets --lib reed_archive_changes -- --ignored
+  cargo test --locked -p crystal-runtime --lib northstar_reed_preserves -- --ignored
+done
+```
+
 ## Team Lode and Team ICE
 
-The [Verdigrim addition](pokemon/sprites/mn-f145/DESIGN.md) authors a copper
-Steel/Poison legendary exposed by Team Lode's excavation. Its green discharge
-and channel-sealing tail oppose Kettlurk's returning current. The reveal,
-containment actions and optional encounter are specified in
-[the story contract](pokemon/verdigrim-story.json); they are not yet installed
-in the playable chapter sequence below.
+Lode exposes [Verdigrim](pokemon/sprites/mn-f145/DESIGN.md) during excavation.
+In the Battles and Roll Call editions the joint splits and green water pours
+out. Finn directs the player to stop the drill drive, shut the sump outlet
+and open the clean bypass. The [encounter](pokemon/verdigrim-story.json) is
+optional. The crew can get out without the player catching Verdigrim.
 
 Lode's leaders want the ore beneath the lakes. They divert survey equipment,
 falsify readings, continue dangerous tests and pay ICE to keep people away.
@@ -127,7 +219,7 @@ workers whose safety it disregards.
 | Boundary Waters | A warning becomes a coordinated rescue | Defeat the chief, acknowledge the live link, reach the intake, defeat Reed, stop the local drive and witness Kettlurk and the crew move clear |
 | Ely and return visits | The crews can assess the damage; the gym journey ends in the League | Complete the League and Hall of Fame; revisit allies who react to the outcome |
 
-The optional Loobit egg, Mankato notebook, Fair, fishing, cabin visits and
+The optional egg, Mankato notebook, Fair, fishing, cabin visits and
 Safari expedition provide reasons to explore. They cannot replace required
 rescues or make paid admission a condition of finishing the story.
 

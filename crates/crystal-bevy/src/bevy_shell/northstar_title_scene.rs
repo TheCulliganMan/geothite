@@ -4,7 +4,8 @@ use image::{Rgba, RgbaImage};
 
 use super::northstar_opening::REVEAL_FRAMES;
 use super::northstar_title_creature::{Creature, is_creature_pixel};
-use super::{northstar_title_stage, northstar_title_water};
+use super::northstar_volume::View;
+use super::{northstar_shore, northstar_title_stage, northstar_title_water};
 
 const WIDTH: u32 = 160;
 const HEIGHT: u32 = 144;
@@ -15,38 +16,61 @@ pub(super) struct Scene {
     title: RgbaImage,
     background: RgbaImage,
     creature: Creature,
+    pub(super) view: View,
 }
 
 impl Scene {
-    pub(super) fn new(title: RgbaImage) -> Result<Self> {
+    pub(super) fn new(title: RgbaImage, view: View) -> Result<Self> {
         ensure!(
             title.dimensions() == (WIDTH, HEIGHT),
             "native Northstar title dimensions"
         );
-        let creature = Creature::from_title(&title);
+        let creature = Creature::from_title(&title, view);
         let background = scene_backing(&title);
         Ok(Self {
             title,
             background,
             creature,
+            view,
         })
     }
 
     pub(super) fn compose(&self, frame: u32) -> RgbaImage {
         let ambient = frame.saturating_sub(REVEAL_FRAMES);
         let mut out = self.background.clone();
+        if self.view == View::Modeled {
+            northstar_shore::falls(&mut out, frame);
+        }
         // Water never freezes during the entrance. Wrapping back by 480 frames
         // preserves its phase when the one-shot choreography becomes idle.
         northstar_title_water::draw(&mut out, &self.title, frame);
         northstar_title_stage::draw(&mut out, &self.title, frame);
-        if frame < REVEAL_FRAMES {
+        if self.view == View::Modeled {
+            northstar_title_stage::spray(&mut out, frame);
+        }
+        if self.view == View::Modeled && frame < 64 {
+            // Fade the lit model as a whole, including its newly visible sides.
+            let mut layer = RgbaImage::new(WIDTH, HEIGHT);
+            self.creature.draw_entrance(&mut layer, frame);
+            let exposure = frame as u16 * frame as u16 / 64;
+            for (pixel, surface) in out.pixels_mut().zip(layer.pixels()) {
+                if surface[3] != 0 {
+                    for channel in 0..3 {
+                        let dark = [12, 24, 46][channel];
+                        pixel[channel] = ((dark * (64 - exposure)
+                            + u16::from(surface[channel]) * exposure)
+                            / 64) as u8;
+                    }
+                }
+            }
+        } else if frame < REVEAL_FRAMES {
             self.creature.draw_entrance(&mut out, frame);
         } else {
             self.creature.draw(&mut out, ambient);
         }
         // Native palette steps bring the complete silhouette out of the dark;
         // no horizontal wipe cuts across the face or separates the limbs.
-        if frame < 64 {
+        if self.view == View::Classic && frame < 64 {
             for y in 44..132 {
                 for x in 24..136 {
                     let source = *out.get_pixel(x, y);
@@ -58,6 +82,20 @@ impl Scene {
         }
         self.draw_lettering(&mut out, frame, ambient);
         out
+    }
+
+    /// The movie dissolves into this exact pose before input belongs to
+    /// the title. Preserve the flag underneath the still-hidden prompt.
+    pub(super) fn landing(&self) -> RgbaImage {
+        let mut image = self.compose(0);
+        for y in 133..140 {
+            for x in 0..WIDTH {
+                if *self.title.get_pixel(x, y) == GOLD {
+                    image.put_pixel(x, y, *self.background.get_pixel(x, y));
+                }
+            }
+        }
+        image
     }
 
     fn draw_lettering(&self, out: &mut RgbaImage, frame: u32, ambient: u32) {
@@ -91,8 +129,13 @@ impl Scene {
                     if *self.title.get_pixel(x, y) != MIST {
                         continue;
                     }
-                    let pixel = if (x as i32 - sweep).abs() < 3 {
+                    // The reveal moves twelve LCD pixels per cel. A diagonal
+                    // shoulder keeps every letter within a lit band for a beat.
+                    let distance = (x as i32 - sweep + (y as i32 - 34) / 2).abs();
+                    let pixel = if distance < 3 {
                         Rgba([240, 250, 238, 255])
+                    } else if frame < REVEAL_FRAMES && distance <= 7 {
+                        Rgba([222, 247, 239, 255])
                     } else if frame < 96 {
                         Rgba([123, 190, 198, 255])
                     } else {

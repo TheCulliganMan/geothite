@@ -166,6 +166,84 @@ fn verdigrim_controller_exposure_cry_green_water_dialogue_and_continue() {
     assert!(!event(&c, RESTORED));
 }
 
+fn assert_crew_staging(c: &mut VisibleShellController) {
+    at(c, "MnBoundaryIntake", (13, 15));
+    let scene = c.snapshot().expect("crew at the foot of the bypass");
+    for (id, x) in [("MN_ARC_INTAKE_IVY", 9), ("MN_ARC_INTAKE_FINN", 11)] {
+        assert!(
+            scene
+                .visible_objects
+                .iter()
+                .any(|actor| actor.object_identifier.as_deref() == Some(id)),
+            "{id} must be visible to the player"
+        );
+        let tile = c
+            .shell
+            .shell
+            .session()
+            .overworld()
+            .object_runtime_tile_by_id(id)
+            .expect("rescued crew member");
+        assert_eq!((tile.x, tile.y), (x, 15), "{id} stopped short");
+    }
+    assert!(event(c, "EVENT_MN_KETTLURK_RELEASED"));
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with two usable faces on each intake control"]
+fn verdigrim_controller_left_faces_preserve_crew_staging() {
+    let (root, runtime, mut c) = setup(true);
+    enter(&mut c);
+    settle(&mut c, "complete exposure");
+    let green = water(&c)[0];
+    for (locked, ready, flag) in [((20, 20), (16, 12), DRILL), ((12, 12), (20, 20), OUTLET)] {
+        walk(&mut c, &runtime, locked);
+        talk(&mut c, GameButton::Up, &[]);
+        at(&mut c, "MnBoundaryIntake", locked);
+        assert!(!event(&c, OUTLET) && !event(&c, BYPASS));
+        walk(&mut c, &runtime, ready);
+        talk(&mut c, GameButton::Up, &[false]);
+        at(&mut c, "MnBoundaryIntake", ready);
+        assert!(!event(&c, flag));
+        talk(&mut c, GameButton::Up, &[true]);
+        assert!(event(&c, flag));
+        assert!(!event(&c, BYPASS) && !event(&c, RESTORED));
+        assert_eq!(water(&c), vec![green; 5]);
+    }
+    walk(&mut c, &runtime, (12, 12));
+    talk(&mut c, GameButton::Up, &[false]);
+    at(&mut c, "MnBoundaryIntake", (12, 12));
+    assert!(!event(&c, BYPASS));
+
+    // Only accepting the left-hand bypass may align the player with the
+    // original camera walk. A one-tile offset would move the entire rescue.
+    press(&mut c, GameButton::Up);
+    press(&mut c, GameButton::A);
+    super::northstar_ice_lair::choice(&mut c, true);
+    page(&mut c, "MnVerdigrimBypassDoneText");
+    at(&mut c, "MnBoundaryIntake", (19, 11));
+    assert!(event(&c, BYPASS));
+    assert_eq!(water(&c), vec![0x40, 0x40, 0x40, green, green]);
+    page(&mut c, "MnArcIntakeCrewText");
+    assert_crew_staging(&mut c);
+    page(&mut c, "MnArcIntakeDoneText");
+    assert!(!event(&c, CONTAINED) && !event(&c, RESTORED));
+    settle(&mut c, "acknowledge crew clearance");
+    c = continue_save(root, runtime.clone(), &mut c);
+    assert_crew_staging(&mut c);
+    assert!(event(&c, CONTAINED) && event(&c, RESTORED));
+    assert_eq!(water(&c), vec![0x40, 0x40, 0x40, green, green]);
+    walk(&mut c, &runtime, (4, 18));
+    travel(
+        &mut c,
+        GameButton::Right,
+        "MnBoundaryWatersSurveyShelter",
+        (12, 7),
+    );
+    assert!(!event(&c, "EVENT_MN_VERDIGRIM_CAUGHT"));
+    assert!(event(&c, RESTORED));
+}
+
 #[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Verdigrim intake scene"]
 fn verdigrim_controller_three_controls_refusal_order_and_acknowledged_crew() {

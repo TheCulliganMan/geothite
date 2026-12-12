@@ -1,0 +1,44 @@
+// Long Shadows • Red River Prairie • 12 frames per tick, rocking in six.
+// A rail fence, a low sun. A single C hangs over the changing ground.
+@master 3
+@pulse 1 2
+@mix 11 8 2 0
+C5:8= G4:4                              | -:3 A3:3 D4:3 E4:3                   | F2:3 E2:3 D2:3 C3:3           | ......b..c..
+@loop
+
+// Milky sun
+@pulse 1 2
+@mix 11 8 2 0
+A4:3 G4 F4:2 C5:6=                      | -:3 A3:2 C4 F4:3 A4:3                | F2:6 A2:3 C3:3                | u.....g..c..
+-:3 A4:2 G4 F4:4 -:2                    | D4:3 E4:2 F4 D4:3 A#3:3              | A#2:5 - F3:3 D3:3             | u..c..b.....
+A4:3 G4 F4:2 C5:6=                      | -:3 A3:2 C4 F4:3 A4:3                | A2:6 C3:3 F3:3                | u.....g..c..
+-:3 A4:2 G4 E4:4 -:2                    | E4:3 F4:2 G4 E4:3 C4:3               | G2:5 - C3:3 A#2:3             | u..c..b....c
+D4:3 F4:2 A4 A#4:4 A4:2                 | A#3:4 -:2 D4:3 F4:3                  | A#2:6 F3:3 D3:3               | u.....g..c..
+G4:3 F4:2 D4 F4:6~                      | A#3:4 -:2 C#4:3 G3:3                 | A#2:6 F3:3 C#3:3              | u.....b.....
+C4:3 D4:2 F4 G4:3 E4:3                  | A3:4 -:2 C4:3 A#3:3                  | A2:5 - G2:3 C3:3              | u.....g....b
+F4:7= - C4:2 D4:2                       | A3:3 C4:3 F4:2 E4:2 C4:2             | F2:6 C3:3 -:3                 | u..c..b.....
+
+// Cut through the long grass • a minor verse in even twos.
+@pulse 2 1
+@mix 9 10 2 2
+F4:6~ -:6                               | D4:4 A3:2 D4:4 E4:2                  | D3:3 A2:3 D3:3 E3:3           | k...c...g...
+E4:6~ -:6                               | C4:4 G3:2 C4:4 D4:2                  | C3:3 G2:3 C3:3 A2:3           | u...c...g..c
+D4:6~ -:6                               | A#3:4 F3:2 A#3:4 C4:2                | A#2:3 F3:3 D3:3 A#2:3         | k...c...g...
+C#4:6= -:2 E4:2 G4:2                    | A3:4 E3:2 A3:4 C#4:2                 | A2:3 E3:3 C#3:3 A2:3          | u...c...g..c
+@mix 11 8 2 0
+A4:4 F4:2 D4:4 A4:2                     | F4:4 D4:2 A3:4 F4:2                  | D3:4 C3:2 A#2:4 A2:2          | d...c...g...
+G4:4 E4:2 C4:4 G4:2                     | E4:4 C4:2 G3:4 E4:2                  | C3:4 A#2:2 A2:4 G2:2          | u...c...g...
+F4:3 D4:2 F4 A#4:4 A4:2                 | D4:3 A#3:3 F4:3 D4:3                 | A#2:6 D3:3 F3:3               | u.....b..c..
+G4:6= C4:2 F4:2 G4:2                    | C4:3 E4:3 G3:3 C4:3                  | C3:3 G2:3 C3:3 -:3            | u..c..g....c
+
+// Homeward • the long note reaches D before dropping back to C.
+@pulse 1 2
+@mix 11 8 2 0
+A4:3 G4 F4:2 C5:6=                      | -:3 A3:2 C4 F4:3 A4:3                | F2:6 A2:3 C3:3                | u.....g..c..
+-:3 A4:2 G4 F4:4 -:2                    | D4:3 E4:2 F4 D4:3 A#3:3              | A#2:5 - F3:3 D3:3             | u..c..b.....
+A4:3 G4 F4:2 D5:6=                      | -:3 A3:2 C4 F4:3 A4:3                | D3:6 F3:3 D3:3                | u.....g..c..
+C5:4 G4:2 E4:4 -:2                      | E4:3 F4:2 G4 E4:3 C4:3               | G2:5 - C3:3 A#2:3             | u..c..b....c
+D4:3 F4:2 A4 A#4:4 A4:2                 | A#3:4 -:2 D4:3 F4:3                  | A#2:6 F3:3 D3:3               | u.....g..c..
+G4:3 F4:2 D4 F4:6~                      | A#3:4 -:2 C#4:3 G3:3                 | A#2:6 F3:3 C#3:3              | u.....b.....
+C4:3 D4:2 F4 G4:3 E4:3                  | A3:4 -:2 C4:3 A#3:3                  | A2:5 - G2:3 C3:3              | u.....g....b
+F4:3 A4:3 C5:3 G4:3                     | A3:3 C4:3 D4:3 E4:3                  | F2:3 E2:3 D2:3 C3:3           | u.....b..c..

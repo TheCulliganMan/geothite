@@ -18,6 +18,25 @@ impl GroundBlend {
     pub(super) fn material_at(&self, p: [f32; 3], g: &GridGeometry) -> Option<GroundMaterial> {
         cell_at(g, p[0], p[2]).and_then(|i| self.materials.get(i).copied().flatten())
     }
+    /// Return the path's west, east, north and south level lawn boundaries.
+    pub(super) fn lawn_sides(&self, [w, e, n, s]: [f32; 4], g: &GridGeometry) -> [bool; 4] {
+        let mut sides = [false; 4];
+        let Some(i) = cell_at(g, (w + e) * 0.5, (n + s) * 0.5) else {
+            return sides;
+        };
+        if self.materials.get(i) != Some(&Some(GroundMaterial::Path)) {
+            return sides;
+        }
+        for &index in &self.cells[i] {
+            let edge = &self.edges[index];
+            let side = edge.axis + usize::from(!edge.path_positive);
+            let from = if edge.axis == 0 { n } else { w };
+            if (edge.line - [w, e, n, s][side]).abs() < 0.001 && (edge.from - from).abs() < 0.001 {
+                sides[side] = true;
+            }
+        }
+        sides
+    }
     #[cfg(test)]
     pub(super) fn new(materials: &[Option<GroundMaterial>], g: &GridGeometry) -> Self {
         Self::build(materials, None, g)
@@ -117,6 +136,7 @@ impl GroundBlend {
             .and_then(|i| self.cells.get(i))
             .is_some_and(|v| !v.is_empty())
     }
+    #[cfg(test)]
     pub(super) fn color(
         &self,
         p: [f32; 3],
@@ -130,7 +150,7 @@ impl GroundBlend {
         p: [f32; 3],
         g: &GridGeometry,
         origin: [i32; 2],
-        path_palette: Option<[f32; 3]>,
+        path_palette: Option<Palette>,
     ) -> Option<[f32; 4]> {
         let cell = cell_at(g, p[0], p[2])?;
         let material = self.materials.get(cell).copied().flatten()?;
@@ -183,7 +203,7 @@ impl GroundBlend {
             return None;
         }
         let t = path_weight / total_weight;
-        let lawn = ground_color(GroundMaterial::Lawn, map_p, g);
+        let lawn = ground_color_with_path_palette(GroundMaterial::Lawn, map_p, g, path_palette);
         let path = ground_color_with_path_palette(GroundMaterial::Path, map_p, g, path_palette);
         let base = ground_color_with_path_palette(material, map_p, g, path_palette);
         // Wobble can retain mixed color at the geometric cutoff. Feather the
@@ -213,7 +233,11 @@ mod tests {
         let materials = [Some(GroundMaterial::Lawn), Some(GroundMaterial::Path)];
         let blend = GroundBlend::new(&materials, &g);
         let width = g.tile_width * 0.65;
-        for palette in [None, Some([0.50, 0.54, 0.46])] {
+        for palette in [
+            None,
+            Palette::for_map("NewBarkTown"),
+            Palette::for_map("MnR08C00R01"),
+        ] {
             for origin in [[0, 0], [-31, -7], [17, 43], [64, -32]] {
                 for (sign, material) in [(-1., GroundMaterial::Lawn), (1., GroundMaterial::Path)] {
                     let at = |distance| [8. + sign * distance, 0., 4.];

@@ -1,24 +1,43 @@
 # Glacier Line
 
-Current native status: the protected interior branch contains five public halls
-with real entrances: Detroit Lakes, Staples, St. Cloud, St. Paul and Winona.
-Staples and Winona have visit callbacks; the other three callbacks and passenger
-service remain unfinished. Red Wing is excluded by user direction; its rejected
-source and renders are retained only as history. See the
-[current correction](../interior-life/RAIL-STOP-CORRECTION.md).
-
-The new [Rust service candidate](GLACIER-SERVICE.md) contains all five visit
-callbacks and 20 guarded native ride branches. Geometry, typed/raw script
-reconstruction, menu definitions, pack serialization, preservation, unsafe-input
-rejection and all 377 audio checks pass. Actual controller journeys and native
-LCD acceptance are still pending; the verified city/interior union remains
-selected. This candidate does not reintroduce Red Wing.
-
 The approved line connects **Detroit Lakes — Staples — St. Cloud — St. Paul —
 Winona** in both directions. Glacier Line is this mod's fictional service.
 Moorhead connects to Detroit Lakes by the existing prairie route; Minneapolis
 connects through St. Paul. Staples is a rail outpost, separate from the nineteen
 main hub reservations and eight gyms.
+
+## Current passenger service
+
+The [rear-edge depot maps](glacier-rear-rail-v01/README.md) locate the public
+doors and return porches. Both graphical views and the ride use the same
+[regional rail alignment](../../../crates/crystal-render-api/src/glacier_line.rs).
+It runs from the west buffer at Detroit Lakes, past Staples and Brainerd,
+down Route 6 to St. Cloud, then along the upper and lower Mississippi woods
+via Union Depot to the east buffer at Winona. Both views clear whole tree
+blocks along the same curves, including across map boundaries. Seven wooded
+stretches run on low gravel beds. Bridges carry the line over roads and water.
+The verges retain their original collision and the Route 9 ore siding is separate.
+Bridge supports follow the same surveyed positions in all three views. In the
+classic view, people passing under a bridge show through the gaps between
+ties. In 3D, the girders taper over the Detroit Lakes gate to clear its roof.
+
+In packs with the public roads and Northstar Fieldwork revisions, conductors
+offer previously visited destinations in line order. The passenger boards
+through the nearer door (`other_train_door_core` in the
+[hall geometry](glacier-current-v01/service.json)). At Union Depot this is
+the door straight ahead at (17, 5). The conductor returns to the gate before
+departure. The ride camera follows the train from one stationary platform
+to the next using distance along the line. The woods and gravel shoulder
+rise into view on the low stretches and fall away at crossings. Intermediate
+stations pass in order without changing their visit flags. Only Detroit
+Lakes and Winona have end stops. The native script loads the destination
+hall once the train has stopped.
+
+## Earlier service and depot designs
+
+The [original Rust service](GLACIER-SERVICE.md) added all five visit callbacks
+and 20 guarded ride branches. The exterior coordinates, courier prerequisite,
+ticket labels and left-door directions below describe earlier revisions.
 
 The source of truth is [glacier-line.json](glacier-line.json). The first complete
 station interior is [MnStPaulUnionDepot.json](MnStPaulUnionDepot.json), a hand-set

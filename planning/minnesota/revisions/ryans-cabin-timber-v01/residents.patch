@@ -1,0 +1,152 @@
+--- a/crates/crystal-assets/src/northstar_trainers_revision.rs
++++ b/crates/crystal-assets/src/northstar_trainers_revision.rs
+@@ -218,7 +218,12 @@
+     Ok(())
+ }
+ 
+-fn rebind(room: &mut MapModule, script: &str, tile: [u16; 2], sprite: &str) -> Result<()> {
++pub(super) fn rebind(
++    room: &mut MapModule,
++    script: &str,
++    tile: [u16; 2],
++    sprite: &str,
++) -> Result<()> {
+     let actor = room
+         .objects
+         .iter_mut()
+--- a/crates/crystal-assets/src/northstar_mothlight_revision.rs
++++ b/crates/crystal-assets/src/northstar_mothlight_revision.rs
+@@ -10,6 +10,8 @@
+     CompiledGamePack, LoadedCompiledGamePack, authored_route_surface, authored_town_geometry,
+     mothlight_art, northstar_cave_overhaul, northstar_journey_revision,
+ };
++
++mod cabin;
+ 
+ const KEEPSAKES: [(&str, &str); 2] = [
+     (
+@@ -42,6 +44,7 @@
+             mothlight_art::refresh(pack)?;
+             mothlight_lodge::refresh_interiors(pack)?;
+             crate::northstar_home_art::install(pack)?;
++            cabin::install(pack)?;
+             crate::northstar_service_art::install(pack)?;
+             trails.install(pack)?;
+             crate::northstar_town_art::install(pack)?;
+@@ -122,6 +125,9 @@
+             continue;
+         }
+         let mut expected = before.clone();
++        if name == cabin::HOUSE && after.objects != before.objects {
++            cabin::bind(&mut expected)?;
++        }
+         if name != CEDAR {
+             ensure!(
+                 before.blocks != after.blocks
+--- /dev/null
++++ b/crates/crystal-assets/src/northstar_mothlight_revision/cabin.rs
+@@ -0,0 +1,104 @@
++//! Replace just the two field appearances in the existing Baptism River room.
++use anyhow::{Context, Result, ensure};
++use serde::Deserialize;
++
++use crate::northstar_trainers_revision;
++use crate::{CompiledGamePack, MapModule, authored_town_publication, minnesota_native_npc};
++
++pub(super) const HOUSE: &str = "MnRyansHouse";
++const SOURCE: &str =
++    include_str!("../../../../planning/minnesota/revisions/ryans-cabin-timber-v01/residents.json");
++
++#[derive(Deserialize)]
++#[serde(deny_unknown_fields)]
++struct Resident {
++    palette_rgb555: [u16; 4],
++    frames: serde_json::Value,
++}
++
++#[derive(Deserialize)]
++#[serde(deny_unknown_fields)]
++struct Residents {
++    ryan: Resident,
++    adena: Resident,
++}
++
++const RYAN: &str = "SPRITE_MN_CABIN_RYAN";
++const ADENA: &str = "SPRITE_MN_CABIN_ADENA";
++
++pub(super) fn bind(room: &mut MapModule) -> Result<()> {
++    ensure!(
++        room.id == HOUSE && room.objects.len() == 2,
++        "unexpected cabin occupants"
++    );
++    for (script, at, original, token) in [
++        ("MN_RYAN", [6, 3], "SPRITE_FISHER", RYAN),
++        (
++            "MN_SMALL_INTERIOR_RYAN_CABIN_GUEST",
++            [3, 5],
++            "SPRITE_POKEFAN_M",
++            ADENA,
++        ),
++    ] {
++        ensure!(
++            room.objects
++                .iter()
++                .any(|actor| actor.script == script && actor.sprite == original),
++            "unexpected cabin sprite for {script}"
++        );
++        northstar_trainers_revision::rebind(room, script, at, token)?;
++    }
++    Ok(())
++}
++
++fn drawings() -> Result<[(String, Resident); 2]> {
++    let residents: Residents = serde_json::from_str(SOURCE)?;
++    Ok([
++        (RYAN.to_owned(), residents.ryan),
++        (ADENA.to_owned(), residents.adena),
++    ])
++}
++
++pub(super) fn install(pack: &mut CompiledGamePack) -> Result<()> {
++    let mut room = pack.data.maps.get(HOUSE).context("missing cabin")?.clone();
++    bind(&mut room)?;
++    for (token, resident) in drawings()? {
++        let stem = token.trim_start_matches("SPRITE_").to_ascii_lowercase();
++        let art = minnesota_native_npc::compile_field(
++            &stem,
++            &resident.palette_rgb555,
++            &resident.frames.to_string(),
++        )?;
++        ensure!(
++            !pack.data.sprite_palette_defaults.contains_key(&token)
++                && art
++                    .keys()
++                    .all(|path| !pack.runtime_files.contains_key(path)),
++            "existing field art for {token}"
++        );
++        pack.data.sprite_palette_defaults.insert(token, 0);
++        pack.runtime_files.extend(art);
++    }
++    authored_town_publication::replace(pack, room)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::drawings;
++    use crate::minnesota_native_npc;
++    use anyhow::Result;
++
++    #[test]
++    fn cabin_residents_have_six_native_poses() -> Result<()> {
++        for (token, resident) in drawings()? {
++            let stem = token.trim_start_matches("SPRITE_").to_ascii_lowercase();
++            let art = minnesota_native_npc::compile_field(
++                &stem,
++                &resident.palette_rgb555,
++                &resident.frames.to_string(),
++            )?;
++            assert_eq!(art[&format!("gfx/sprites/{stem}.2bpp")].len(), 384);
++        }
++        Ok(())
++    }
++}

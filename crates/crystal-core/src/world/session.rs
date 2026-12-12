@@ -612,10 +612,11 @@ impl OverworldSession {
     pub fn with_events_and_objects(
         map: OverworldMapData,
         map_events: MapEvents,
-        objects: Vec<ObjectEvent>,
+        mut objects: Vec<ObjectEvent>,
         tileset: TilesetCollision,
         player_tile: TilePosition,
     ) -> Self {
+        super::resident_walk::assign(&map, &tileset, &map_events, &mut objects);
         let (object_facings, fixed_facing_object_identifiers, sliding_object_identifiers) =
             initial_object_runtime_state(&objects);
         let mut session = Self {
@@ -1946,11 +1947,17 @@ impl OverworldSession {
             {
                 continue;
             }
+            let errand = super::resident_walk::active(&self.map.name, object);
             let mut direction = *self
                 .object_facings
                 .get(object_id)
                 .expect("autonomous object facing initialized from SpriteMovementData");
-            if movement == "SPRITEMOVEDATA_SPINCLOCKWISE"
+            if let Some(walk) = errand {
+                let Some(next) = walk.next(self.frame, current, self.player.tile) else {
+                    continue;
+                };
+                direction = next;
+            } else if movement == "SPRITEMOVEDATA_SPINCLOCKWISE"
                 || movement == "SPRITEMOVEDATA_SPINCOUNTERCLOCKWISE"
             {
                 if self
@@ -2190,6 +2197,12 @@ impl OverworldSession {
                 && !occupied
                 && !blocked_leaving
                 && walkable;
+            let stride_frames: u8 =
+                if errand.is_some() || movement == "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW" {
+                    16
+                } else {
+                    8
+                };
             if moved {
                 self.object_runtime_tiles
                     .insert(object_id.to_string(), target);
@@ -2197,31 +2210,19 @@ impl OverworldSession {
                     .insert(object_id.to_string(), current);
                 self.object_last_tiles_occupied_until_frame.insert(
                     object_id.to_string(),
-                    self.frame.saturating_add(
-                        if movement == "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW" {
-                            16
-                        } else {
-                            8
-                        },
-                    ),
+                    self.frame.saturating_add(u64::from(stride_frames)),
                 );
                 vacated_tiles.push((current, index));
-            }
-            if moved {
-                self.object_step_durations.insert(
-                    object_id.to_string(),
-                    if movement == "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW" {
-                        16
-                    } else {
-                        8
-                    },
-                );
+                self.object_step_durations
+                    .insert(object_id.to_string(), stride_frames);
                 // Authored fair circuits are continuous walks/runs. Native
                 // wandering objects retain their source random rest cadence.
-                if !matches!(
-                    movement,
-                    "SPRITEMOVEDATA_PATROL_CLOCKWISE" | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
-                ) {
+                if errand.is_none()
+                    && !matches!(
+                        movement,
+                        "SPRITEMOVEDATA_PATROL_CLOCKWISE" | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
+                    )
+                {
                     self.object_pending_random_wait
                         .insert(object_id.to_string());
                 }
@@ -2247,6 +2248,8 @@ impl OverworldSession {
                     }
                 }
                 self.update_follow_after_entity_move(&moved_object_id, current, target);
+            } else if errand.is_some() {
+                self.object_step_durations.insert(object_id.to_string(), 16);
             } else if let Some(random_add) = random_add.as_mut() {
                 let duration_roll =
                     random_add(false).map_err(AutonomousObjectAdvanceError::Divider)?;
@@ -4492,11 +4495,12 @@ impl WarpTransition {
         &self,
         map: OverworldMapData,
         map_events: MapEvents,
-        objects: Vec<ObjectEvent>,
+        mut objects: Vec<ObjectEvent>,
         tileset: TilesetCollision,
         frame: u64,
         mode: MovementMode,
     ) -> OverworldSession {
+        super::resident_walk::assign(&map, &tileset, &map_events, &mut objects);
         let (object_facings, fixed_facing_object_identifiers, sliding_object_identifiers) =
             initial_object_runtime_state(&objects);
         OverworldSession {
@@ -4551,11 +4555,12 @@ impl ConnectionTransition {
         &self,
         map: OverworldMapData,
         map_events: MapEvents,
-        objects: Vec<ObjectEvent>,
+        mut objects: Vec<ObjectEvent>,
         tileset: TilesetCollision,
         frame: u64,
         mode: MovementMode,
     ) -> OverworldSession {
+        super::resident_walk::assign(&map, &tileset, &map_events, &mut objects);
         let (object_facings, fixed_facing_object_identifiers, sliding_object_identifiers) =
             initial_object_runtime_state(&objects);
         OverworldSession {
@@ -4918,6 +4923,127 @@ mod tests {
                 "next step has no random rest"
             );
         }
+    }
+
+    #[test]
+    fn resident_walks_pause_at_both_stops_without_drawing_random_numbers() {
+        let id = "MN_W_TRAIL_GUIDE";
+        let mut guide = object(id, 10, 17, "-1");
+        guide.spritemovedata = "SPRITEMOVEDATA_STANDING_LEFT".into();
+        let mut map = map_with_blocks(16, 14, vec![0; 16 * 14]);
+        map.name = "MnWinona".into();
+        let mut session = OverworldSession::with_events_and_objects(
+            map,
+            MapEvents::default(),
+            vec![guide],
+            tileset(),
+            TilePosition::new(11, 15),
+        );
+        let mut divider = crate::random::ReplayDivider::new([]);
+        let mut rng = CrystalRandom::new(CrystalRandomState::default(), &mut divider);
+        let mut frames = [0; 4];
+        for tick in 0..1400 {
+            session.frame = tick;
+            session
+                .advance_autonomous_objects_exact(&mut rng)
+                .expect("resident step");
+            let tile = session
+                .object_runtime_tile_by_id(id)
+                .expect("guide in view");
+            assert_eq!(tile.y, 17);
+            assert!((10..=13).contains(&tile.x));
+            frames[(tile.x - 10) as usize] += 1;
+        }
+        assert!(frames[0] > 200 && frames[3] > 200, "{frames:?}");
+        assert!(frames[1] >= 32 && frames[2] >= 32);
+        assert!(session.object_pending_random_wait.is_empty());
+
+        let stop = session
+            .object_runtime_tile_by_id(id)
+            .expect("last position");
+        session.player.tile = stop.moved(Direction::Up);
+        session.player.facing = Direction::Down;
+        for tick in 1400..2100 {
+            session.frame = tick;
+            session
+                .advance_autonomous_objects_exact(&mut rng)
+                .expect("approach");
+        }
+        let interaction = session
+            .check_interaction_checked(1)
+            .expect("check")
+            .expect("guide");
+        assert_eq!(interaction.script, "TestScript");
+        assert_eq!(interaction.target_tile, stop);
+    }
+
+    #[test]
+    fn resident_walks_require_the_whole_clear_lane_and_the_original_resident() {
+        let mut guide = object("MN_W_TRAIL_GUIDE", 10, 17, "-1");
+        guide.spritemovedata = "SPRITEMOVEDATA_STANDING_LEFT".into();
+        let mut map = map_with_blocks(16, 14, vec![0; 16 * 14]);
+        map.name = "MnWinona".into();
+        let session = |map: OverworldMapData, events, actor, tiles| {
+            OverworldSession::with_events_and_objects(
+                map,
+                events,
+                vec![actor],
+                tiles,
+                TilePosition::new(11, 15),
+            )
+        };
+        let mut events = MapEvents::default();
+        events.coord_events.push(CoordEvent {
+            x: 12,
+            y: 16,
+            scene_id: "-1".into(),
+            script_name: "Cutscene".into(),
+        });
+        assert_eq!(
+            session(map.clone(), events, guide.clone(), tileset()).objects[0],
+            guide
+        );
+        // The anchor is clear of the lane, but the far side of this cycling
+        // circuit uses the northern bypass. A fixed guide leaves more room.
+        let mut rider = object("CYCLIST", 11, 14, "-1");
+        rider.spritemovedata = "SPRITEMOVEDATA_PATROL_CLOCKWISE".into();
+        rider.move_range_x = 2;
+        rider.move_range_y = 2;
+        let traffic = OverworldSession::with_events_and_objects(
+            map.clone(),
+            MapEvents::default(),
+            vec![guide.clone(), rider],
+            tileset(),
+            TilePosition::new(11, 15),
+        );
+        assert_eq!(traffic.objects[0], guide);
+        assert_eq!(
+            session(
+                map.clone(),
+                MapEvents::default(),
+                guide.clone(),
+                grass_tileset()
+            )
+            .objects[0],
+            guide
+        );
+        let mut replaced = guide.clone();
+        replaced.object_type = "OBJECTTYPE_TRAINER".into();
+        assert_eq!(
+            session(
+                map.clone(),
+                MapEvents::default(),
+                replaced.clone(),
+                tileset()
+            )
+            .objects[0],
+            replaced
+        );
+        map.name = "OtherTown".into();
+        assert_eq!(
+            session(map, MapEvents::default(), guide.clone(), tileset()).objects[0],
+            guide
+        );
     }
 
     #[test]

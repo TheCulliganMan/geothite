@@ -40,15 +40,79 @@ const ROUTE_3_BANK: (i16, i16) = (17, 32);
 const ROUTE_3_LAUNCH_WATER: (i16, i16) = (18, 32);
 const ROUTE_3_CAST_WATER: (i16, i16) = (18, 33);
 
+#[cfg(feature = "voxel-view")]
 #[test]
-#[ignore = "requires CRYSTAL_CANOE_TEST_PACK"]
-fn canoe_fishing_controller_registered_rod_catch_and_continue_afloat() {
+#[ignore = "requires CRYSTAL_CANOE_TEST_PACK with continuous movement"]
+fn canoe_continuous_keyboard_launch_power_stroke_and_portage() {
+    use bevy::prelude::{ButtonInput, KeyCode};
+    use crystal_voxel_view::{VoxelCameraControls, VoxelViewSettings};
+
+    use super::super::BevyRuntimeShell;
+
+    let (root, runtime) = load();
+    let mut c = fixture(&root, &runtime, "MnR03C00R00", ROUTE_3_BANK);
+    let state = c.shell.shell.session_mut().state_mut();
+    assert!(
+        state
+            .bag
+            .add_item(&runtime.data().items[CANOE_ITEM], 1)
+            .expect("canoe fixture")
+    );
+    state
+        .flags
+        .set_engine_flag("STATUSFLAGS_NO_WILD_ENCOUNTERS_F", true)
+        .expect("isolate paddling from encounters");
+    let mut app = super::menu_render_test_app(c.shell);
+    app.insert_resource(VoxelViewSettings {
+        enabled: true,
+        camera: VoxelCameraControls::with_pose(1., 0., 45., false),
+        ..Default::default()
+    });
+    app.update();
+    for (key, power, ticks, destination) in [
+        (KeyCode::ArrowRight, false, 8, ROUTE_3_LAUNCH_WATER),
+        (KeyCode::ArrowDown, true, 4, ROUTE_3_CAST_WATER),
+        (KeyCode::ArrowUp, false, 8, ROUTE_3_LAUNCH_WATER),
+        (KeyCode::ArrowLeft, false, 8, ROUTE_3_BANK),
+    ] {
+        let mut keys = ButtonInput::default();
+        keys.press(key);
+        if power {
+            keys.press(KeyCode::KeyX);
+        }
+        app.insert_resource(keys);
+        for _ in 0..ticks {
+            app.update();
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .clear();
+        }
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        let session = shell.shell.session();
+        let world = session.overworld();
+        let player = world.player;
+        assert_eq!(shell.last_error, None, "held {key:?}");
+        assert!(shell.natural_movement.enabled);
+        assert_eq!((player.tile.x, player.tile.y), destination, "held {key:?}");
+        assert_eq!(
+            runtime
+                .data()
+                .is_canoe_mounted(session.state(), &world.map.name, player.mode),
+            destination != ROUTE_3_BANK
+        );
+    }
+}
+
+fn canoe_angler(
+    root: &AssetRoot,
+    runtime: &CrystalRuntime,
+    items: &[&str],
+    registered: Option<&str>,
+) -> VisibleShellController {
     use crystal_core::models::Dv;
-    use crystal_runtime::RuntimeBattleKind;
 
     const MAP: &str = "MnR03C00R00";
-    let (root, runtime) = load();
-    let mut c = fixture(&root, &runtime, MAP, ROUTE_3_BANK);
+    let mut c = fixture(root, runtime, MAP, ROUTE_3_BANK);
     let state = c.shell.shell.session_mut().state_mut();
     let partner = runtime
         .data()
@@ -56,7 +120,7 @@ fn canoe_fishing_controller_registered_rod_catch_and_continue_afloat() {
         .expect("Minnesota fishing partner");
     assert!(state.storage.party.add_pokemon(partner));
     state.sync_party_from_storage();
-    for item in [CANOE_ITEM, "GOOD_ROD", "MASTER_BALL"] {
+    for &item in items {
         assert!(
             state
                 .bag
@@ -64,7 +128,7 @@ fn canoe_fishing_controller_registered_rod_catch_and_continue_afloat() {
                 .expect("field fixture item")
         );
     }
-    state.registered_key_item = Some("GOOD_ROD".into());
+    state.registered_key_item = registered.map(str::to_owned);
     // Isolate the rod encounter from unrelated encounters on the launch step.
     state
         .flags
@@ -74,6 +138,62 @@ fn canoe_fishing_controller_registered_rod_catch_and_continue_afloat() {
     press(&mut c, GameButton::Right);
     press(&mut c, GameButton::Down);
     super::winona::at(&mut c, MAP, ROUTE_3_LAUNCH_WATER);
+    c
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_CANOE_TEST_PACK"]
+fn canoe_fishing_controller_a_prefers_registered_then_best_carried_rod() {
+    use super::super::canoe_cast::selected_rod;
+
+    let (root, runtime) = load();
+    for (registered, expected) in [(Some("OLD_ROD"), "OLD_ROD"), (None, "SUPER_ROD")] {
+        let mut c = canoe_angler(
+            &root,
+            &runtime,
+            &[CANOE_ITEM, "GOOD_ROD", "OLD_ROD", "SUPER_ROD"],
+            registered,
+        );
+        let afloat = c.snapshot().expect("afloat");
+        assert_eq!(
+            afloat.item_description(CANOE_ITEM),
+            Some("Hold B for speed.\nA casts your rod.")
+        );
+        press(&mut c, GameButton::Left);
+        press(&mut c, GameButton::A);
+        assert!(c.shell.visible_fishing_animation.is_none(), "facing land");
+        assert!(c.shell.field_notice.is_none());
+        press(&mut c, GameButton::Down);
+        assert_eq!(selected_rod(&c.shell).expect("local rod"), Some(expected));
+        press(&mut c, GameButton::A);
+        assert!(c.shell.visible_fishing_animation.is_some(), "facing water");
+        let state = c.shell.shell.session().state();
+        assert_eq!(state.registered_key_item.as_deref(), registered);
+        assert!(state.bag.has_item(&runtime.data().items[expected]));
+        press(&mut c, GameButton::Down);
+        super::winona::at(&mut c, "MnR03C00R00", ROUTE_3_LAUNCH_WATER);
+    }
+
+    let mut no_rod = canoe_angler(&root, &runtime, &[CANOE_ITEM], None);
+    assert_eq!(selected_rod(&no_rod.shell).expect("no rod"), None);
+    press(&mut no_rod, GameButton::A);
+    assert!(no_rod.shell.visible_fishing_animation.is_none());
+    assert!(no_rod.shell.field_notice.is_none());
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_CANOE_TEST_PACK"]
+fn canoe_fishing_controller_registered_rod_catch_and_continue_afloat() {
+    use crystal_runtime::RuntimeBattleKind;
+
+    const MAP: &str = "MnR03C00R00";
+    let (root, runtime) = load();
+    let mut c = canoe_angler(
+        &root,
+        &runtime,
+        &[CANOE_ITEM, "GOOD_ROD", "MASTER_BALL"],
+        Some("GOOD_ROD"),
+    );
     let position = c.snapshot().expect("afloat").overworld.tile;
 
     for attempt in 0..64 {

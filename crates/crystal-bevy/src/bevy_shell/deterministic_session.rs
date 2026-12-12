@@ -3938,17 +3938,17 @@ fn apply_runtime_hotkeys(
         return;
     }
     if runtime_shell.pending_gender_selection.is_some() {
-        if keys.just_pressed(KeyCode::ArrowUp) {
+        if player_creator::active(&runtime_shell) {
+            player_creator::apply_keys(&keys, &mut runtime_shell);
+        } else if keys.just_pressed(KeyCode::ArrowUp) {
             run_bevy_action(&mut runtime_shell, |shell| {
                 move_visible_gender_selection(shell, -1)
             });
-        }
-        if keys.just_pressed(KeyCode::ArrowDown) {
+        } else if keys.just_pressed(KeyCode::ArrowDown) {
             run_bevy_action(&mut runtime_shell, |shell| {
                 move_visible_gender_selection(shell, 1)
             });
-        }
-        if keys.just_pressed(KeyCode::KeyZ) {
+        } else if keys.just_pressed(KeyCode::KeyZ) {
             run_bevy_action(&mut runtime_shell, confirm_visible_gender_selection);
         }
         for _ in 0..elapsed_input_ticks {
@@ -4171,6 +4171,10 @@ fn apply_runtime_hotkeys(
         return;
     }
     if runtime_shell.trainer_card_open {
+        if player_creator::active(&runtime_shell) {
+            player_creator::apply_keys(&keys, &mut runtime_shell);
+            return;
+        }
         apply_visible_runtime_controls(&keys, &mut runtime_shell, elapsed_input_ticks > 0);
         if runtime_shell.trainer_card_open {
             for _ in 0..elapsed_input_ticks {

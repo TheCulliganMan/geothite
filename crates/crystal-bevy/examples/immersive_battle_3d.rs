@@ -41,6 +41,7 @@ fn main() -> Result<()> {
     let mut enemy_gust = false;
     let mut wild_species = false;
     let mut starter = None;
+    let mut study_move = None;
     let mut shiny = false;
     let mut unown_form = None;
     let mut poke_ball_failure = false;
@@ -48,6 +49,13 @@ fn main() -> Result<()> {
     let mut reduced_flashes = false;
     while let Some(flag) = args.next() {
         match flag.as_str() {
+            "--study-move" => {
+                study_move = Some(
+                    args.next()
+                        .context("--study-move MOVE_ID")?
+                        .to_ascii_uppercase(),
+                );
+            }
             "--live" => live = true,
             "--catalog" => catalog_only = true,
             "--record-on-move" => record_on_move = true,
@@ -104,7 +112,8 @@ fn main() -> Result<()> {
                     .to_ascii_uppercase();
                 anyhow::ensure!(starter.is_none(), "choose only one --starter or --species");
                 anyhow::ensure!(
-                    crystal_voxel_view::has_authored_battle_species(&name),
+                    crystal_voxel_view::has_authored_battle_species(&name)
+                        || (wild_species && crystal_voxel_view::is_regional_species(&name)),
                     "--species requires an authored battle model"
                 );
                 starter = Some(name);
@@ -200,6 +209,26 @@ fn main() -> Result<()> {
         .context("find compatible external Crystalpack")?;
     let root = AssetRoot::new(pack.parent().context("pack directory")?);
     let loaded = read_loaded_verified_compiled_game_pack(&pack)?;
+    if catalog_only && loaded.pack().data().maps.contains_key("MnDevilsKettle") {
+        let bank = loaded.pack().runtime_files();
+        let mut count = 0;
+        for name in loaded
+            .pack()
+            .data()
+            .pokemon
+            .keys()
+            .filter(|name| crystal_voxel_view::is_regional_species(name))
+        {
+            anyhow::ensure!(
+                crystal_voxel_view::prepare_regional_species(name, |key| bank.get(key).cloned()),
+                "missing or invalid regional skin for {name}"
+            );
+            count += 1;
+        }
+        anyhow::ensure!(count > 0, "no active regional species found");
+        println!("{count} regional species with pack-backed articulated models");
+        return Ok(());
+    }
     let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
     if catalog_only {
         let missing: Vec<_> = runtime
@@ -219,7 +248,60 @@ fn main() -> Result<()> {
         return Ok(());
     }
     let spawn_identifier = runtime.title_new_game_spawn_identifier()?;
-    let (map_name, tile_x, tile_y) = if rival_encounter {
+    let regional = runtime.data().maps.contains_key("MnDevilsKettle");
+    if let Some(id) = &study_move {
+        anyhow::ensure!(
+            enabled
+                && record.is_some()
+                && !record_on_capture
+                && screenshot.is_none()
+                && walk.is_none(),
+            "--study-move requires a 3D --record without screenshots, walking or capture triggers"
+        );
+        let user = starter
+            .as_deref()
+            .context("specify --wild-species for a move study")?;
+        anyhow::ensure!(
+            regional
+                && wild_species
+                && runtime
+                    .data()
+                    .learnsets
+                    .get(user)
+                    .is_some_and(|moves| moves.iter().any(|entry| entry.0 <= 60 && &entry.1 == id)),
+            "use --wild-species and a move the Minnesota lead learns by level 60"
+        );
+    }
+    let (map_name, tile_x, tile_y) = if regional {
+        let lead = starter.get_or_insert_with(|| "KINDLIT".into());
+        anyhow::ensure!(
+            crystal_voxel_view::is_regional_species(lead)
+                && runtime.data().pokemon.contains_key(lead.as_str())
+                && ![
+                    route36_encounter,
+                    fishing_encounter,
+                    walking_encounter,
+                    surf_encounter,
+                    cave_encounter,
+                    gym_encounter,
+                    falkner_encounter,
+                    rival_encounter,
+                    ice_encounter,
+                    shadow_ball,
+                    psychic,
+                    hyper_beam,
+                    surf,
+                    size_comparison,
+                    pidgeotto,
+                    enemy_gust,
+                    poke_ball_failure
+                ]
+                .into_iter()
+                .any(|active| active),
+            "Minnesota battle preview supports --wild-species with an active regional species"
+        );
+        ("MnDevilsKettle", 21, 12)
+    } else if rival_encounter {
         ("CherrygroveCity", 32, 7)
     } else if surf_encounter {
         ("Route44", 38, 3)
@@ -317,6 +399,7 @@ fn main() -> Result<()> {
             render_test_pidgeotto: pidgeotto,
             render_test_enemy_gust: enemy_gust,
             render_test_battle_starter: starter,
+            render_test_study_move: study_move,
             render_test_battle_shiny: shiny,
             render_test_unown_form: unown_form,
             render_test_poke_ball_failure: poke_ball_failure,

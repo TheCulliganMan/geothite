@@ -2,12 +2,16 @@
 use crate::mesh::SurfaceMeshData;
 use bevy::prelude::*;
 use std::f32::consts::TAU;
+mod limb;
+mod paddle_stroke;
 mod steering_arm_roll;
+
+pub(crate) use paddle_stroke::PaddleStroke;
 
 // Outer tyre radius, including its tube cross-section, rests on y=0.
 const WHEEL_HEIGHT: f32 = 0.205 + 0.025;
 
-fn tube(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, radius: f32, color: [f32; 4]) {
+pub(crate) fn tube(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, radius: f32, color: [f32; 4]) {
     let axis = (b - a).normalize();
     let u = axis
         .cross(if axis.x.abs() < 0.8 { Vec3::X } else { Vec3::Y })
@@ -158,9 +162,16 @@ fn pedal_center(phase: f32, side: usize) -> Vec3 {
 pub(crate) struct Pedals {
     crank: Entity,
     platforms: [Entity; 2],
+    phase: Option<f32>,
 }
 impl Pedals {
-    pub(crate) fn set_phase(&self, commands: &mut Commands, phase: f32) {
+    pub(crate) fn set_phase(&mut self, commands: &mut Commands, phase: f32) {
+        // The bicycle root owns every translation and turn. Only distance
+        // travelled can change the three local crank and platform transforms.
+        if self.phase == Some(phase) {
+            return;
+        }
+        self.phase = Some(phase);
         commands.entity(self.crank).insert(
             Transform::from_xyz(0., 0.265, -0.015).with_rotation(Quat::from_rotation_x(-phase)),
         );
@@ -232,7 +243,11 @@ pub(crate) fn spawn_pedals(
     commands
         .entity(root)
         .add_children(&[crank, platforms[0], platforms[1]]);
-    let pedals = Pedals { crank, platforms };
+    let mut pedals = Pedals {
+        crank,
+        platforms,
+        phase: None,
+    };
     pedals.set_phase(commands, phase);
     pedals
 }
@@ -280,9 +295,14 @@ mod tests {
         let mut commands = Commands::new(&mut queue, &world);
         let root_a = commands.spawn(Transform::default()).id();
         let root_b = commands.spawn(Transform::default()).id();
-        let a = spawn_pedals(&mut commands, &mut meshes, Handle::default(), root_a, 0.);
+        let mut a = spawn_pedals(&mut commands, &mut meshes, Handle::default(), root_a, 0.);
         let b = spawn_pedals(&mut commands, &mut meshes, Handle::default(), root_b, 0.73);
         queue.apply(&mut world);
+        a.set_phase(&mut Commands::new(&mut queue, &world), 0.);
+        assert!(
+            queue.is_empty(),
+            "a stationary bicycle retains the pedal transforms"
+        );
         let other = *world.get::<Transform>(b.crank).unwrap();
         for step in 0..32 {
             let mut commands = Commands::new(&mut queue, &world);
@@ -523,6 +543,14 @@ fn solve_limb(
     end: usize,
     target: Vec3,
 ) {
+    if rig.parents[lower] == Some(upper) && rig.parents[end] == Some(lower) {
+        let parent = rig.parents[upper]
+            .map(|node| joint_world(rig, pose, node))
+            .unwrap_or(Mat4::IDENTITY);
+        limb::solve(pose, [upper, lower, end], parent, target);
+        return;
+    }
+    // Retain the complete hierarchy for imported limbs with helper nodes.
     for _ in 0..48 {
         let endpoint = joint_world(rig, pose, end).transform_point3(Vec3::ZERO);
         if endpoint.distance_squared(target) < 1e-10 {
@@ -886,6 +914,23 @@ pub(crate) fn seat_pose(
     scale: Vec3,
     height: f32,
 ) {
+    let lap = seat_legs(rig, transforms, scale, height);
+    for (side, rest) in lap.into_iter().enumerate() {
+        let wrist = wrist_node(rig, side);
+        let lower = rig.parents[wrist].expect("seated wrist requires a forearm");
+        let upper = rig.parents[lower].expect("seated forearm requires an upper arm");
+        solve_limb(rig, transforms, upper, lower, wrist, rest);
+    }
+    crate::hand_pose::relax(rig, transforms);
+}
+
+// Return lap targets separately so a paddler can reach for the shaft directly.
+fn seat_legs(
+    rig: &crate::open_people::PersonRig,
+    transforms: &mut [Transform],
+    scale: Vec3,
+    height: f32,
+) -> [Vec3; 2] {
     let target = |point: Vec3| point / scale + Vec3::Y * rig.floor;
     let hips = rig.skin_nodes[rig.hips_joint];
     let parent = rig.parents[hips]
@@ -894,7 +939,7 @@ pub(crate) fn seat_pose(
     transforms[hips].translation = parent
         .inverse()
         .transform_point3(target(Vec3::new(0., 0.08, 0.)));
-    for side in 0..2 {
+    std::array::from_fn(|side| {
         let thigh = rig.skin_nodes[rig.leg_joints[side][0]];
         let shin = rig.skin_nodes[rig.leg_joints[side][1]];
         let foot = foot_node(rig, side);
@@ -931,23 +976,12 @@ pub(crate) fn seat_pose(
             .to_scale_rotation_translation()
             .1;
         rotate_world(rig, transforms, foot, level * current.inverse());
-        let wrist = wrist_node(rig, side);
-        let lower = rig.parents[wrist].unwrap();
-        let upper = rig.parents[lower].unwrap();
-        solve_limb(
-            rig,
-            transforms,
-            upper,
-            lower,
-            wrist,
-            target(Vec3::new(
-                thigh_position.x,
-                thigh_position.y + 0.10,
-                thigh_position.z + upper_length * 0.7,
-            )),
-        );
-    }
-    crate::hand_pose::relax(rig, transforms);
+        target(Vec3::new(
+            thigh_position.x,
+            thigh_position.y + 0.10,
+            thigh_position.z + upper_length * 0.7,
+        ))
+    })
 }
 
 #[cfg(test)]

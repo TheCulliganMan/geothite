@@ -11,6 +11,8 @@ import bevy_pbr::render::{
 // in depth/shadow prepass views. Wind must use the same clock in every pass.
 @if(PREPASS_PIPELINE)
 import bevy_render::globals::Globals;
+@else
+import bevy_pbr::render::mesh_view_bindings;
 @if(PREPASS_PIPELINE)
 import bevy_pbr::prepass::io::{Vertex, UncompressedVertex, VertexOutput, decompress_vertex};
 @else
@@ -22,11 +24,25 @@ import bevy_pbr::render::forward_io::{Vertex, UncompressedVertex, VertexOutput, 
 struct GrassUniform {
     contact: vec4<f32>, // world X/Z, radius, signed spring amplitude
     height_scale: vec4<f32>,
+    wind: vec4<f32>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var<uniform> grass: GrassUniform;
 
 fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32) -> vec4<f32> {
     var point = world;
+    if abs(uv.x - 86300.0) < 0.5 && grass.wind.w > 0.0 {
+@if(PREPASS_PIPELINE)
+        let time = prepass_globals.time;
+@else
+        let time = mesh_view_bindings::globals.time;
+        let map = world.xz * grass.wind.z + grass.wind.xy;
+        let wave = dot(map, vec2<f32>(0.29, -0.23)) - time * 0.523598776;
+        let swell = 0.64 + 0.36 * sin(wave);
+        let phase = dot(map, vec2<f32>(0.48, 0.27)) - time * 1.570796327;
+        let tip = uv.y * world_scale * swell;
+        point.x += tip * (0.78 * sin(phase) + 0.22 * sin(phase * 3.0 + wave));
+        point.z += tip * (0.34 * cos(phase) + 0.13 * sin(wave));
+    }
     if abs(uv.x - 84000.0) < 0.5 {
         // Walking views keep the trainer's upper body clear. Retained battle
         // scenery supplies its own source-height normalization, unchanged.

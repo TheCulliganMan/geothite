@@ -43,6 +43,8 @@ export function mountSaveManagement(wasm, { document, window }) {
   const status = dialog.querySelector('[role="status"]');
   const summary = dialog.querySelector('[data-summary]');
   const confirm = dialog.querySelector('[data-confirmation]');
+  const proceed = confirm.querySelector('[data-confirm]');
+  const cancel = confirm.querySelector('[data-cancel]');
   const linkBox = dialog.querySelector('[data-link-box]');
   const link = dialog.querySelector('[data-link]');
   const file = dialog.querySelector('input[type=file]');
@@ -77,9 +79,14 @@ export function mountSaveManagement(wasm, { document, window }) {
   };
   const run = async action => {
     if (busy) return;
+    const previousConfirmation = pending;
     busy = true; render(); status.textContent = 'Working…';
     try { await action(); } catch (error) { status.textContent = message(error); }
-    finally { busy = false; render(); }
+    finally {
+      busy = false;
+      render();
+      if (pending && pending !== previousConfirmation) cancel.focus({ preventScroll: true });
+    }
   };
   const refresh = async () => {
     current = await request('status');
@@ -103,6 +110,7 @@ export function mountSaveManagement(wasm, { document, window }) {
     if (!bytes.length || bytes.length > MAX_SAVE) throw new Error('Choose a save file smaller than 4 MB.');
     const preview = await request('inspect', bytes);
     pending = { action: 'import', bytes };
+    proceed.textContent = 'Restore & restart';
     confirm.querySelector('p').textContent = `Restore ${preview.save.trainer} (ID ${preview.save.trainer_id})? This replaces your current saved progress and restarts the game. Download a backup first if you want to keep it.`;
     confirm.hidden = false; confirm.scrollIntoView?.({ block: 'nearest' }); status.textContent = 'Ready to restore.';
   };
@@ -137,11 +145,19 @@ export function mountSaveManagement(wasm, { document, window }) {
   }));
   dialog.querySelector('[data-action=delete]').addEventListener('click', () => {
     pending = { action: 'delete' }; confirm.hidden = false;
+    proceed.textContent = 'Delete & restart';
     confirm.querySelector('p').textContent = 'Delete this player’s saved game and its recovery copy? The game will restart. Download a backup first if you want to keep your progress.';
     confirm.scrollIntoView?.({ block: 'nearest' }); status.textContent = '';
+    cancel.focus({ preventScroll: true });
   });
-  dialog.querySelector('[data-cancel]').addEventListener('click', () => { pending = null; confirm.hidden = true; status.textContent = 'Cancelled. Your save is unchanged.'; });
-  dialog.querySelector('[data-confirm]').addEventListener('click', () => run(async () => {
+  cancel.addEventListener('click', () => {
+    const source = pending?.action === 'delete' ? dialog.querySelector('[data-action=delete]') : file;
+    pending = null;
+    confirm.hidden = true;
+    status.textContent = 'Cancelled. Your save is unchanged.';
+    source.focus();
+  });
+  proceed.addEventListener('click', () => run(async () => {
     if (!pending) return;
     const result = await request(pending.action, pending.bytes);
     if (result.reload) { status.textContent = 'Restarting…'; window.location.reload(); }

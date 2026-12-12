@@ -1,3 +1,24 @@
+## Link Club and private chat
+
+Link Club is an opt-in directory on the hosted world's existing authenticated
+connection. A listing contains the trainer's ID, display name and one mode.
+Only a matching, unexpired listing allows a remote invitation. The server checks
+again on acceptance, then starts the same unranked link session as a nearby
+invitation. Withdrawing cancels pending invitations to that listing. Disconnect,
+matchmaking and starting a session clear listings. Reconnecting never reposts one.
+
+Run the isolated multiplayer checks without a pack or a player save.
+
+```sh
+node --test web-client/social-chat.test.mjs web-client/whisper.test.mjs
+cargo test --locked -p crystal-net hosted
+cargo test --locked -p crystal-web-server --lib
+cargo test --locked -p crystal-web-server --bin crystal-web-server real_sockets
+cargo test --locked -p crystal-bevy --lib social_bridge_tests
+```
+
+## Hosted overworld fixtures
+
 Hosted overworld regression checks use the real Rust server, fresh browser WASM,
 and three independent authenticated Chrome profiles. They require the external
 `content-packs/core-modular.browser.crystalpack`, npm dependencies, installed

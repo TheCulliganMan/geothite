@@ -1,10 +1,13 @@
 //! Source-aware stationary body and separately posed plug/slide doors.
 //! Native door drawings, rail backing and the gate/platform aisle survive.
-use super::*;
-#[path = "train_station_source.rs"]
-mod source;
+use crystal_render_api::{VisualActorId, VisualTile, VisualTileSource, VisualWorldFrame};
+
+use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_top, live};
 use crate::live_profiles::Document;
-use source::Identity;
+use crate::profile::SOURCE_TILE_HEIGHT;
+use crate::train_station::source::Identity;
+use crate::train_station::{self, source};
+
 pub(super) struct Placement {
     resolved: source::Match,
 }
@@ -13,7 +16,7 @@ impl Placement {
         self.resolved.indices(width)
     }
 }
-fn identity(s: &crystal_render_api::VisualTileSource) -> Identity<'_> {
+fn identity(s: &VisualTileSource) -> Identity<'_> {
     Identity {
         tileset: &s.tileset_id,
         metatile: s.metatile_id,
@@ -30,7 +33,7 @@ pub(super) fn resolve(
     profiles: Option<&Document>,
     reserved: &[bool],
 ) -> Vec<Placement> {
-    if !source::is_map(map)
+    if !train_station::supports_map(map)
         || !crate::train_station_models::train().has_native_train_doors()
         || g.width.checked_mul(g.height) != Some(cells.len())
         || cells.len() != reserved.len()
@@ -113,19 +116,20 @@ pub(super) fn append(
     // pass. No footing height, collision, actor, warp or controller changes.
     true
 }
-// Source-authored officer path: (9,9) -> UP UP RIGHT -> (10,7).
-// Arrival reverses it. Observe the published pose; never advance a timer or game state.
+/// Follow the published officer through both legs of the boarding path.
+/// His return closes the doors in reverse, without a separate clock.
 pub(super) fn door_openness(frame: &VisualWorldFrame) -> f32 {
-    if !source::is_map(&frame.map_id)
-        || !frame.active
-        || !frame.tile_size.is_finite()
-        || frame.tile_size.min_element() <= 0.
-    {
+    let Some(layout) = source::layout(&frame.map_id) else {
+        return 1.;
+    };
+    if !frame.active || !frame.tile_size.is_finite() || frame.tile_size.min_element() <= 0. {
         return 1.;
     }
-    let Some(actor) = frame.actors.iter().find(|a| {
-        a.id == crystal_render_api::VisualActorId::Object(0) && a.source_id.as_ref() == "officer"
-    }) else {
+    let Some(actor) = frame
+        .actors
+        .iter()
+        .find(|a| a.id == VisualActorId::Object(0) && a.source_id.as_ref() == "officer")
+    else {
         return 1.;
     };
     let point = crate::footing::actor_ground_point(frame, actor);
@@ -139,14 +143,17 @@ pub(super) fn door_openness(frame: &VisualWorldFrame) -> f32 {
     if !x.is_finite() || !y.is_finite() {
         return 1.;
     }
+    let east = x - layout.conductor_center;
+    let north = 19. - y;
     let epsilon = 0.025;
-    let up = (x - 19.).abs() < epsilon && (15. - epsilon..=19. + epsilon).contains(&y);
-    let right = (y - 15.).abs() < epsilon && (19. - epsilon..=21. + epsilon).contains(&x);
+    let up = east.abs() < epsilon && (-epsilon..=4. + epsilon).contains(&north);
+    let right = (north - 4.).abs() < epsilon
+        && (-epsilon..=layout.eastward_travel + epsilon).contains(&east);
     // An unknown/custom driver keeps the reference open boarding pose.
     if !up && !right {
         return 1.;
     }
-    (((x - 19.) + (19. - y)) / 6.).clamp(0., 1.) + 0.
+    ((north + east) / (4. + layout.eastward_travel)).clamp(0., 1.) + 0.
 }
 fn append_doors(
     out: &mut SurfaceMeshData,
@@ -263,15 +270,66 @@ mod tests {
         (tiles, g)
     }
     #[test]
+    fn glacier_line_body_and_doors_share_the_authored_anchor_at_every_stop() {
+        use bevy::prelude::IVec2;
+
+        let (tiles, g) = fixture();
+        let cells = tiles.iter().collect::<Vec<_>>();
+        for (map, origin_x) in [
+            ("MnDetroitLakesStation", 0),
+            ("MnStaplesStation", 0),
+            ("MnStCloudStation", 0),
+            ("MnStPaulUnionDepot", 12),
+            ("MnWinonaStation", 0),
+        ] {
+            // This crop places the train at column 8. Union Depot has three
+            // additional 4-tile track blocks to its west in the full hall.
+            let origin = [origin_x, 0];
+            let mut claimed = vec![false; cells.len()];
+            let placements = resolve(map, &cells, &g, origin, None, &claimed);
+            assert_eq!(placements.len(), 1, "{map}");
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; cells.len()],
+                ..Default::default()
+            };
+            assert!(append(&mut mesh, &cells, &g, &placements[0], &mut claimed));
+            assert_eq!(claimed.iter().filter(|&&cell| cell).count(), 60);
+            assert!(mesh.animated_train_doors);
+            let frame = VisualWorldFrame {
+                map_id: map.into(),
+                grid_origin: IVec2::from_array(origin),
+                ..Default::default()
+            };
+            let mut doors = SurfaceMeshData::default();
+            assert!(append_selected_doors(&mut doors, &frame, &cells, &g, 1.));
+            assert_eq!(doors, mesh.animated_textured);
+            for x in [12, 13, 22, 23] {
+                assert!(!claimed[10 * g.width + x] && !claimed[11 * g.width + x]);
+            }
+            claimed.fill(false);
+            claimed[10 * g.width + 22] = true;
+            assert!(resolve(map, &cells, &g, origin, None, &claimed).is_empty());
+        }
+    }
+
+    #[test]
     fn station_doors_observe_interpolated_officer_route_in_map_coordinates() {
         use bevy::prelude::{IVec2, UVec2, Vec2};
         use crystal_render_api::{VisualActor, VisualActorId};
-        for map in ["GoldenrodMagnetTrainStation", "SaffronMagnetTrainStation"] {
+        for (map, gate, parked) in [
+            ("GoldenrodMagnetTrainStation", 19., 21.),
+            ("SaffronMagnetTrainStation", 19., 21.),
+            ("MnDetroitLakesStation", 27., 31.),
+            ("MnStaplesStation", 23., 27.),
+            ("MnStCloudStation", 23., 27.),
+            ("MnStPaulUnionDepot", 35., 39.),
+            ("MnWinonaStation", 23., 27.),
+        ] {
             for (origin, size, center, tile) in [
                 (IVec2::ZERO, UVec2::new(40, 36), Vec2::ZERO, Vec2::splat(8.)),
                 (
                     IVec2::new(8, 10),
-                    UVec2::new(24, 20),
+                    UVec2::new(32, 20),
                     Vec2::new(120., -70.),
                     Vec2::new(12., 6.),
                 ),
@@ -287,17 +345,18 @@ mod tests {
                 };
                 let northwest =
                     center + Vec2::new(-(size.x as f32) * tile.x / 2., size.y as f32 * tile.y / 2.);
+                let distance = if map.starts_with("Mn") { 8. } else { 6. };
                 for (x, y, expected) in [
-                    (19., 19., 0.),
-                    (19., 18., 1. / 6.),
-                    (19., 17., 1. / 3.),
-                    (19., 15., 2. / 3.),
-                    (20., 15., 5. / 6.),
-                    (21., 15., 1.),
-                    (20., 15., 5. / 6.),
-                    (19., 15., 2. / 3.),
-                    (19., 17., 1. / 3.),
-                    (19., 19., 0.),
+                    (gate, 19., 0.),
+                    (gate, 18., 1. / distance),
+                    (gate, 17., 2. / distance),
+                    (gate, 15., 4. / distance),
+                    (gate + 1., 15., 5. / distance),
+                    (parked, 15., 1.),
+                    (parked - 1., 15., 1. - 1. / distance),
+                    (gate, 15., 4. / distance),
+                    (gate, 17., 2. / distance),
+                    (gate, 19., 0.),
                 ] {
                     let ground = northwest
                         + Vec2::new(
@@ -321,6 +380,8 @@ mod tests {
                     );
                 }
                 frame.actors[0].id = VisualActorId::Player;
+                assert_eq!(door_openness(&frame), 1.);
+                frame.actors[0].id = VisualActorId::Object(1);
                 assert_eq!(door_openness(&frame), 1.);
                 frame.actors[0].id = VisualActorId::Object(0);
                 frame.actors[0].source_id = "custom".into();

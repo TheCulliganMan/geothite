@@ -1,0 +1,328 @@
+//! Minnesota model identities shared by field publication and destination preload.
+//! Keep the classic sprite sheets, movement frames and palettes untouched.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use crystal_core::map::ObjectEvent;
+use crystal_runtime::CrystalRuntime;
+
+pub(super) fn player<'a>(map: &str, sprite: &'a str) -> &'a str {
+    if !map.starts_with("Mn") {
+        return sprite;
+    }
+    match sprite {
+        "chris" => "mn_player_m",
+        "kris" => "mn_player_f",
+        "chris_bike" => "mn_player_m_bike",
+        "kris_bike" => "mn_player_f_bike",
+        "mn_canoe_chris" => "mn_player_m_canoe",
+        "mn_canoe_kris" => "mn_player_f_canoe",
+        _ => sprite,
+    }
+}
+
+pub(super) fn player_actor(map: &str, sprite: &Arc<str>) -> Arc<str> {
+    let model = player(map, sprite);
+    if model == sprite.as_ref() {
+        Arc::clone(sprite)
+    } else {
+        Arc::from(model)
+    }
+}
+
+// The first eighteen Minneapolis riders used the Camper and Picnicker banks
+// until the cast revision gave them dedicated portraits.
+pub(super) fn opponent<'a>(trainer_id: &str, portrait: &'a str) -> &'a str {
+    if trainer_id.starts_with("MN_EXTRA_MPLS_CYCLE_") {
+        match portrait {
+            "mn_portrait_camper" => return "mn_portrait_city_cyclist_m",
+            "mn_portrait_picnicker" => return "mn_portrait_city_cyclist_f",
+            _ => {}
+        }
+    }
+    portrait
+}
+
+fn field_portrait(portrait: &str) -> &str {
+    match portrait {
+        "mn_portrait_champion" => "mn_casey",
+        "mn_portrait_city_cyclist_m" => "mn_city_cyclist_m",
+        "mn_portrait_city_cyclist_f" => "mn_city_cyclist_f",
+        _ => portrait,
+    }
+}
+
+// Older editions still use shared field sheets. Follow the same compiled
+// requests and two story bindings as northstar_trainers_revision::bind_fields.
+fn legacy_trainer(runtime: &CrystalRuntime, map: &str, script: &str) -> Option<String> {
+    let room = runtime.data().maps.get(map)?;
+    let id = match (map, script) {
+        ("MnLeagueChampion", "MnLeagueChampionChallenge") => "MN_CHAMPION",
+        ("MnBoundaryIntake", "MN_VERDIGRIM_FOREMAN") => "MN_LODE_FOREMAN",
+        _ => {
+            let request = room.trainer_scripts.get(script).or_else(|| {
+                room.scripted_trainer_battles
+                    .iter()
+                    .find(|battle| battle.source_script == script)
+                    .map(|battle| &battle.request)
+            })?;
+            &request.trainer_id
+        }
+    };
+    if !id.starts_with("MN_") {
+        return None;
+    }
+    let trainer = runtime.data().trainers.get(id)?;
+    let portrait = runtime.trainer_portrait(id, &trainer.trainer_class);
+    let name = field_portrait(opponent(id, &portrait));
+    name.starts_with("mn_").then(|| name.to_owned())
+}
+
+// The 27 shared human sheets still used on Minnesota maps. Other sheets
+// include regional creatures, obstacles and map props.
+fn resident(sprite: &str) -> bool {
+    matches!(
+        sprite,
+        "beauty"
+            | "black_belt"
+            | "clerk"
+            | "cooltrainer_f"
+            | "cooltrainer_m"
+            | "fisher"
+            | "fishing_guru"
+            | "gameboy_kid"
+            | "gentleman"
+            | "gramps"
+            | "granny"
+            | "gym_guide"
+            | "kimono_girl"
+            | "lass"
+            | "mom"
+            | "nurse"
+            | "officer"
+            | "pokefan_f"
+            | "pokefan_m"
+            | "receptionist"
+            | "rocker"
+            | "sailor"
+            | "scientist"
+            | "super_nerd"
+            | "teacher"
+            | "twin"
+            | "youngster"
+    )
+}
+
+pub(super) fn field(
+    runtime: &CrystalRuntime,
+    map: &str,
+    object: &ObjectEvent,
+    visible_sprite: &str,
+    bitmap: &str,
+    variables: &BTreeMap<String, String>,
+    icons: &BTreeMap<String, String>,
+) -> String {
+    let source = super::visible_map_object_model_source_from_data(
+        runtime.data(),
+        map,
+        object,
+        visible_sprite,
+        bitmap,
+        variables,
+        icons,
+    );
+    // Regional sheets are already canonical. A replaced sheet, icon or
+    // creature must keep its own visible identity even on a trainer slot.
+    if !map.starts_with("Mn")
+        || source != bitmap
+        || bitmap.starts_with("mn_")
+        || object.sprite != visible_sprite
+        || variables.contains_key(visible_sprite)
+        || !visible_sprite
+            .strip_prefix("SPRITE_")
+            .is_some_and(|name| name.eq_ignore_ascii_case(bitmap))
+    {
+        return source;
+    }
+    let shared = resident(bitmap);
+    if (shared || matches!(bitmap, "bug_catcher" | "falkner" | "lance" | "rocket"))
+        && let Some(model) = legacy_trainer(runtime, map, &object.script)
+    {
+        return model;
+    }
+    if shared {
+        format!("mn_resident_{bitmap}")
+    } else {
+        source
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    use anyhow::{Context, Result};
+    use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+    use crystal_runtime::CrystalRuntime;
+
+    #[test]
+    fn regional_models_preserve_classic_sources_and_mounts() {
+        for (sprite, model) in [
+            ("chris", "mn_player_m"),
+            ("kris", "mn_player_f"),
+            ("chris_bike", "mn_player_m_bike"),
+            ("kris_bike", "mn_player_f_bike"),
+            ("mn_canoe_chris", "mn_player_m_canoe"),
+            ("mn_canoe_kris", "mn_player_f_canoe"),
+            ("surf", "surf"),
+        ] {
+            let original = Arc::from(sprite);
+            assert_eq!(super::player_actor("MnBrainerd", &original).as_ref(), model);
+            #[cfg(feature = "voxel-view")]
+            if model.starts_with("mn_player_") {
+                assert!(
+                    crystal_voxel_view::authored_actor_source(model).is_some(),
+                    "{model}"
+                );
+            }
+            assert!(Arc::ptr_eq(
+                &super::player_actor("NewBarkTown", &original),
+                &original
+            ));
+        }
+        assert_eq!(
+            super::opponent("MN_EXTRA_MPLS_CYCLE_02", "mn_portrait_picnicker"),
+            "mn_portrait_city_cyclist_f"
+        );
+        assert_eq!(
+            super::opponent("MN_R10_T03", "mn_portrait_picnicker"),
+            "mn_portrait_picnicker"
+        );
+        assert_eq!(
+            super::opponent("MN_EXTRA_MPLS_CYCLE_01", "custom"),
+            "custom"
+        );
+        assert_eq!(super::field_portrait("mn_portrait_champion"), "mn_casey");
+    }
+
+    #[test]
+    #[ignore = "requires CRYSTAL_CAST_PACK with the Minnesota trainer portrait bindings"]
+    fn regional_models_cover_compiled_field_and_battle_cast() -> Result<()> {
+        let path = PathBuf::from(std::env::var_os("CRYSTAL_CAST_PACK").context("cast pack")?);
+        let root = AssetRoot::new(path.parent().context("pack directory")?);
+        let loaded = read_loaded_verified_compiled_game_pack(&path)?;
+        let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
+        let empty = BTreeMap::new();
+        let mut humans = BTreeSet::new();
+        let mut placements = 0;
+        let mut battles = 0;
+        for room in runtime
+            .data()
+            .maps
+            .values()
+            .filter(|room| room.id.starts_with("Mn"))
+        {
+            for object in &room.objects {
+                let Some(sheet) = object.sprite.strip_prefix("SPRITE_") else {
+                    continue;
+                };
+                let bitmap = sheet.to_ascii_lowercase();
+                if !(bitmap.starts_with("mn_") && bitmap != "mn_canoe_rack"
+                    || super::resident(&bitmap)
+                    || matches!(
+                        bitmap.as_str(),
+                        "bug_catcher" | "falkner" | "lance" | "rocket"
+                    ))
+                {
+                    continue;
+                }
+                let source = super::field(
+                    &runtime,
+                    &room.id,
+                    object,
+                    &object.sprite,
+                    &bitmap,
+                    &empty,
+                    &empty,
+                );
+                assert!(
+                    source.starts_with("mn_"),
+                    "{} on {}",
+                    object.script,
+                    room.id
+                );
+                #[cfg(feature = "voxel-view")]
+                assert_eq!(
+                    crystal_voxel_view::authored_actor_source(&source),
+                    Some(source.as_str()),
+                    "{} on {}",
+                    object.script,
+                    room.id
+                );
+                assert_eq!(
+                    super::field(
+                        &runtime,
+                        "NewBarkTown",
+                        object,
+                        &object.sprite,
+                        &bitmap,
+                        &empty,
+                        &empty
+                    ),
+                    bitmap
+                );
+                let replacement =
+                    BTreeMap::from([(object.sprite.clone(), "SPRITE_TEACHER".into())]);
+                assert_eq!(
+                    super::field(
+                        &runtime,
+                        &room.id,
+                        object,
+                        &object.sprite,
+                        "teacher",
+                        &replacement,
+                        &empty
+                    ),
+                    "teacher"
+                );
+                humans.insert(source);
+                placements += 1;
+            }
+        }
+        for (id, trainer) in &runtime.data().trainers.trainers {
+            if !id.starts_with("MN_") {
+                continue;
+            }
+            let portrait = runtime.trainer_portrait(id, &trainer.trainer_class);
+            let model = super::opponent(id, &portrait);
+            #[cfg(feature = "voxel-view")]
+            assert!(
+                crystal_voxel_view::has_modeled_battle_trainer(model),
+                "{id} uses {model}"
+            );
+            let field = super::field_portrait(model);
+            assert!(humans.contains(field), "{id} uses {field}");
+            battles += 1;
+        }
+        // The Masters edition adds another battle for each of the eight
+        // existing gym leaders without adding any new field identities.
+        let masters = (1..=8)
+            .filter(|n| {
+                runtime
+                    .data()
+                    .trainers
+                    .get(&format!("MN_GYM_{n}_MASTER"))
+                    .is_some()
+            })
+            .count();
+        assert!(matches!(masters, 0 | 8));
+        assert_eq!(
+            (placements, humans.len(), battles),
+            (1235, 78, 337 + masters)
+        );
+        Ok(())
+    }
+}

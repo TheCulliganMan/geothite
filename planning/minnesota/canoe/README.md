@@ -6,6 +6,24 @@ land dismounts the canoe for portages. No party move or PP is required. Native
 Surf remains available; explicit Surf retains its actual Pokémon rider identity.
 Johto and Kanto keep their original water-travel requirements.
 
+## On the water
+
+- Walk into open water to launch. Hold **B** (keyboard **X**) to paddle
+  twice as fast between water tiles. Release it for precise turns near shore.
+  Each stroke still checks the next tile for obstacles and encounters.
+- Face open water and press **A** (keyboard **Z**) to cast. The canoe uses
+  your registered rod first. Otherwise it picks the strongest rod in your
+  bag that works in the area. Talking, inspecting a tile and using field
+  moves take priority. You can still choose a rod in the Pack or use Select.
+- Paddle onto land to get out. The canoe stays in Key Items. Its Pack help
+  changes while you're afloat.
+
+In 3D, the red canoe has a cedar interior, ash trim and a bladed paddle.
+The trainer sits on the center bench. Both hands follow the paddle through
+the pull and recovery. Reduced motion keeps the paddle at rest and hides
+the wake. The classic view uses the existing directional sprites.
+These changes work with canoe-equipped packs and require no new save.
+
 St. Paul's existing `MnStPaulAnglerHouse` becomes the canoe shop. Its owner at
 `(5,3)` gives a free canoe after the Capitol Badge (`ENGINE_FOGBADGE`), explains
 launching and portages, then resumes the existing angler/HM/story program. The
@@ -18,12 +36,10 @@ walking and the other three quadrants remain floor.
 Water travel continues through the existing movement transaction and production
 `VisibleShellController`. Collision, occupied tiles, shore walls, bridge layers,
 water obstacles, encounters, connections and ordinary dismount stay authoritative.
-Face water while seated in the canoe to use a rod from the Pack or with Select
-if the rod is registered. Fishing uses the local rod tables and leaves you
-afloat after the encounter. The canoe cannot launch from an elevated bridge
-deck. Boundary Waters admission
-accepts canoe ownership as an alternative to native Surf permission and keeps
-its normal money, storage and expedition checks. Fishing there uses the
+Fishing uses the local rod tables and leaves you afloat after the encounter.
+The canoe cannot launch from an elevated bridge deck. Boundary Waters accepts
+canoe ownership as an alternative to native Surf permission and keeps its
+normal money, storage and expedition checks. Fishing there uses the
 expedition’s capture rules and does not spend movement steps.
 
 `canoe_sprites.rs` authors six native frames for Chris and Kris using the local
@@ -99,7 +115,8 @@ export CRYSTAL_CANOE_TEST_PACK="$PWD/content-packs/minnesota-region-ecology-red-
 export CRYSTAL_SAFARI_TEST_PACK="$CRYSTAL_CANOE_TEST_PACK"
 cargo test --locked -p crystal-assets --lib canoe -- --include-ignored --test-threads=1
 cargo test --locked -p crystal-bevy --lib -- --include-ignored --test-threads=1 \
-  canoe_controller canoe_fishing_controller
+  canoe_controller canoe_fishing_controller canoe_continuous_keyboard
+cargo test --locked -p crystal-voxel-view --lib canoe -- --include-ignored --test-threads=1
 cargo test --locked -p crystal-tui-view painted_canoe_hull -- --include-ignored
 ```
 

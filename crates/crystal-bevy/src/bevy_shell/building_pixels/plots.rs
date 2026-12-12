@@ -1,0 +1,547 @@
+//! Minnesota street elevations are measured in 16px walking squares, relative
+//! to the live door. Never use a glyph by itself to identify a building: tree
+//! crowns, paving and several indoor sheets reuse the same addresses.
+
+use super::super::{seasonal_palette, tileset_collision_tokens};
+use crate::{RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kind {
+    House,
+    Lodge,
+    Clinic,
+    Market,
+    Shop,
+    Arena,
+    Books,
+    Station,
+    Civic,
+    Harbor,
+    Inn,
+    Fair,
+    Barn,
+    Hall,
+    Beacon,
+    Pavilion,
+    Stall,
+    Mothlight,
+    Bakery,
+    Glasshouse,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Plot {
+    // Map-local bounds in 8px render tiles.
+    pub(super) x: i32,
+    pub(super) y: i32,
+    pub(super) width: i32,
+    pub(super) height: i32,
+    // Drawing coordinates in pixels, including the off-map part of split sprites.
+    pub(super) full_height: i32,
+    pub(super) crop: i32,
+    pub(super) door: i32,
+    pub(super) double: bool,
+    pub(super) seed: usize,
+    pub(super) snow: bool,
+    pub(super) kind: Kind,
+}
+
+impl Plot {
+    /// The breakwater mural includes the entire tower, down to the live
+    /// door. Older harbor packs leave the two original roof blocks in
+    /// place and still need the complete classic beacon over them.
+    pub(super) fn has_breakwater_mural(self, map: &RuntimeMapCatalogSnapshot) -> bool {
+        if self.kind != Kind::Beacon
+            || map.map_name != "MnGrandMarais"
+            || (self.x, self.y, self.width, self.height) != (28, 36, 8, 20)
+        {
+            return false;
+        }
+        // The shore sheet has 142 base drawings. Require every course
+        // to be repainted, including the cap at the northern waterline.
+        let width = usize::from(map.attributes.width);
+        (9..14).all(|y| {
+            let left = y * width + 7;
+            map.blocks
+                .get(left..left + 2)
+                .is_some_and(|row| row.iter().all(|&block| block >= 142))
+        })
+    }
+
+    /// At a fair stand the vendor and their floor occupy the opening between
+    /// the two posts. Leave those tiles in the original scrolling layer.
+    pub(super) fn covers(self, x: i32, y: i32) -> bool {
+        self.kind != Kind::Stall
+            || y >= self.y + 2
+            || x < self.x + 2
+            || x >= self.x + self.width - 2
+    }
+}
+
+// Keep the same design when a door moves or another house is added nearby.
+// Only appearance uses the seed. Collision and placement use the map itself.
+pub(super) fn facade_seed(target: &str) -> usize {
+    target
+        .bytes()
+        .fold(37u32, |v, c| v.wrapping_mul(31).wrapping_add(u32::from(c))) as usize
+}
+
+fn purpose(target: &str) -> Kind {
+    use Kind::*;
+    let has = |words: &[&str]| words.iter().any(|word| target.contains(word));
+    if has(&["POKECENTER", "CLINIC", "CARE_CABIN"]) {
+        Clinic
+    } else if has(&["MART", "MARKET", "DEPARTMENT_STORE"]) {
+        Market
+    } else if has(&["_GYM", "LEAGUE_LOBBY", "ARENA", "BATTLE_CLUB"]) {
+        Arena
+    } else if target.contains("LIGHTHOUSE") {
+        Beacon
+    } else if target.contains("MOTHLIGHT") {
+        Mothlight
+    } else if has(&["RANGER_STATION", "FIELD_STATION"]) {
+        Lodge
+    } else if has(&["STATION", "DEPOT", "DISPATCH_OFFICE"]) {
+        Station
+    } else if has(&[
+        "BOOK",
+        "LIBRARY",
+        "ARCHIVE",
+        "READING",
+        "PRESS_HOUSE",
+        "PRINT_SHOP",
+    ]) {
+        Books
+    } else if has(&["CAPITOL", "MUSEUM", "GRAIN_EXCHANGE", "LOWERTOWN_EXCHANGE"]) {
+        Civic
+    } else if has(&["BARN", "DAIRY", "Farmhouse"]) {
+        Barn
+    } else if has(&["GREENHOUSE", "GARDEN_SHOP", "GARDEN_STAND"]) {
+        Glasshouse
+    } else if has(&[
+        "BAKERY",
+        "CAFE",
+        "KITCHEN",
+        "PIE_SHOP",
+        "FAIR_FOOD",
+        "BERRY_SNACK",
+    ]) {
+        Bakery
+    } else if target.contains("FAIR_") {
+        Fair
+    } else if has(&[
+        "SUPPL", "SHOP", "OUTFIT", "TOOL", "CRAFTS", "EXCHANGE", "ToolShed",
+    ]) {
+        Shop
+    } else if has(&[
+        "FISH",
+        "ANGLER",
+        "HARBOR",
+        "LAKESIDE",
+        "BOAT",
+        "SAILOR",
+        "CANOE",
+        "MARITIME",
+        "SLIPHOUSE",
+        "RIVER_NATURALIST",
+    ]) {
+        Harbor
+    } else if has(&["_INN", "HOSTEL", "LODGE", "ROOT_BEER"]) {
+        Inn
+    } else if has(&[
+        "CABIN",
+        "HUT",
+        "Hut",
+        "Cabin",
+        "SHELTER",
+        "RANGER",
+        "NORTH_HOUSE",
+        "RYANS_HOUSE",
+        "SMOKEHOUSE",
+        "GATE",
+    ]) {
+        Lodge
+    } else if has(&[
+        "HALL",
+        "WAREHOUSE",
+        "OFFICE",
+        "STUDY",
+        "FOSSIL_LAB",
+        "STUDIO",
+        "COURIER",
+        "MUSIC",
+        "COMMUNITY",
+        "_CLUB",
+        "_SURVEY",
+        "_ANNEX",
+        "QUARRYPRACTICE",
+    ]) {
+        Hall
+    } else {
+        House
+    }
+}
+
+// (Distance from the west wall to the door, frontage, depth). These are
+// dimensions of complete drawings, not connected runs of impassable tiles.
+// Joined row houses, stepped hillside blocks and back-to-back roofs touch.
+fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
+    match (map, door) {
+        ("MnBemidji", (10, 9))
+        | ("MnBrainerd", (12, 35))
+        | (
+            "MnDuluth",
+            (48, 31)
+            | (72, 41)
+            | (30, 9)
+            | (86, 9)
+            | (74, 19)
+            | (116, 21)
+            | (102, 25)
+            | (24, 43)
+            | (8, 65)
+            | (12, 77)
+            | (90, 77),
+        )
+        | ("MnGrandMarais", (6, 7))
+        | ("MnMankato", (10, 11))
+        | ("MnMinneapolis", (24, 17))
+        | ("MnR02C00R00", (52, 33))
+        | ("MnRochester", (26, 17))
+        | ("MnStCloud", (8, 27))
+        | ("MnWinona", (18, 19)) => (2, 6, 4),
+        ("MnBoundarySafariC01R01", (7, 7))
+        | ("MnBoundaryWaters", (43, 19))
+        | ("MnDetroitLakes", (41, 27))
+        | ("MnLeechLake", (11, 13) | (9, 35))
+        | ("MnR02C00R00", (11, 11))
+        | ("MnR11C00R00", (23, 21))
+        | ("MnR11C00R03", (35, 7)) => (1, 4, 3),
+        ("MnBrainerd", (51, 23))
+        | ("MnDuluth", (51, 49) | (19, 9) | (53, 15) | (23, 81) | (99, 77) | (97, 83))
+        | ("MnR15C00R00", (53, 11))
+        | (
+            "MnStPaul",
+            (5, 11)
+            | (17, 13)
+            | (17, 25)
+            | (11, 9)
+            | (11, 13)
+            | (21, 19)
+            | (59, 17)
+            | (5, 39)
+            | (11, 63)
+            | (45, 61),
+        ) => (1, 4, 2),
+        ("MnDetroitLakes", (11, 5))
+        | ("MnGrandRapids", (21, 23))
+        | ("MnStCloud", (37, 5))
+        | ("MnStaplesRailJunction", (13, 7)) => (1, 6, 4),
+        ("MnDuluth", (8, 9) | (100, 9))
+        | ("MnMinneapolis", (64, 33))
+        | ("MnStPaul", (34, 9) | (6, 35)) => (2, 6, 6),
+        ("MnDuluth", (46, 9) | (72, 9) | (20, 69) | (106, 83))
+        | (
+            "MnStPaul",
+            (22, 27) | (48, 23) | (66, 11) | (38, 23) | (46, 39) | (60, 39) | (30, 61) | (60, 61),
+        ) => (2, 8, 6),
+        ("MnDuluth", (102, 37) | (6, 51)) => (2, 8, 4),
+        ("MnDuluth", (6, 29)) | ("MnStPaul", (18, 9) | (60, 31) | (18, 61)) => (2, 10, 6),
+        ("MnDuluth", (18, 37)) | ("MnStPaul", (6, 23)) => (2, 12, 6),
+        ("MnDuluth", (106, 57)) => (2, 12, 12),
+        ("MnEly", (25, 13)) => (3, 8, 6),
+        ("MnGrandMarais", (15, 27)) | ("MnR11C00R02", (51, 3)) => (1, 4, 10),
+        ("MnMaraisCedarApproach", (30, 9)) => (8, 16, 8),
+        ("MnMinneapolis", (25, 33)) => (3, 6, 6),
+        (
+            "MnMinneapolis",
+            (9, 11) | (47, 9) | (19, 21) | (47, 17) | (7, 45) | (63, 51) | (71, 59),
+        ) => (3, 6, 4),
+        ("MnMinneapolis", (22, 9) | (66, 9) | (70, 45)) => (4, 10, 8),
+        ("MnMinneapolis", (10, 21)) => (4, 10, 6),
+        ("MnMinneapolis", (57, 9) | (9, 29) | (73, 53) | (17, 51) | (53, 59)) => (5, 8, 6),
+        ("MnMinneapolis", (74, 9) | (76, 59) | (74, 17) | (44, 51) | (60, 17) | (60, 45)) => {
+            (2, 4, 4)
+        }
+        ("MnMinneapolis", (25, 55)) => (5, 8, 4),
+        ("MnMinneapolis", (54, 35)) => (4, 10, 14),
+        ("MnMinneapolis", (62, 59)) => (4, 8, 6),
+        ("MnMinneapolis", (56, 51)) | ("MnStPaul", (48, 31)) => (4, 6, 4),
+        ("MnR12C00R00", (49, 45))
+        | ("MnR17C00R01", (45, 1))
+        | ("MnRainyRiverIcefields", (9, 27)) => (1, 6, 6),
+        ("MnStPaul", (8, 7)) => (6, 14, 6),
+        ("MnStPaul", (40, 11)) => (2, 8, 8),
+        ("MnStPaul", (50, 11)) => (2, 8, 10),
+        ("MnStPaul", (15, 33)) => (1, 2, 2),
+        ("MnStPaul", (32, 39)) => (2, 10, 12),
+        ("MnStateFairgrounds", (11, 17)) => (1, 14, 4),
+        ("MnStateFairgrounds", (7, 51)) => (1, 10, 4),
+        ("MnStateFairgrounds", (75, 51)) => (1, 12, 4),
+        _ => (1, 4, 4),
+    }
+}
+
+pub(super) fn build(
+    map: &RuntimeMapCatalogSnapshot,
+    tileset: &RuntimeTilesetCatalogSnapshot,
+) -> Vec<Plot> {
+    let id = map.map_name.as_str();
+    let environment = map
+        .attributes
+        .environment
+        .as_deref()
+        .or_else(|| map.metadata.as_ref().map(|meta| meta.environment.as_str()));
+    if !id.starts_with("Mn")
+        || !environment.is_some_and(|name| {
+            ["town", "route", "forest"]
+                .iter()
+                .any(|kind| name.eq_ignore_ascii_case(kind))
+        })
+    {
+        return Vec::new();
+    }
+    let stride = i32::from(map.attributes.width);
+    let get = |x: i32, y: i32| {
+        if x < 0 || y < 0 || x >= stride * 2 {
+            return None;
+        }
+        map.blocks.get(((y / 2) * stride + x / 2) as usize).copied()
+    };
+    let terrain = |x: i32, y: i32| {
+        let cells = tileset_collision_tokens(tileset, get(x, y)?)?;
+        Some(cells.get((y % 2 * 2 + x % 2) as usize)?.as_str())
+    };
+    let snow = seasonal_palette::is_winter(&tileset.tileset_id);
+    let mut plots = Vec::new();
+    for warp in &map.events.warps {
+        let x = i32::from(warp.x);
+        let y = i32::from(warp.y);
+        if terrain(x, y) != Some("DOOR") || terrain(x - 1, y) == Some("DOOR") {
+            continue;
+        }
+        let double = terrain(x + 1, y) == Some("DOOR");
+        let (offset, width, height) = elevation(id, (x, y));
+        let left = x - offset;
+        let top = y + 1 - height;
+        let split = matches!((id, x, y), ("MnR11C00R02", 51, 3) | ("MnR17C00R01", 45, 1));
+        if top < 0 && !split {
+            continue;
+        }
+        // Reject a changed footprint as a unit. This also skips the companion
+        // floor warps, caves and the headbutt trees behind the log cabins.
+        let fits = (top.max(0)..=y).all(|ty| {
+            (left..left + width).all(|tx| {
+                let entrance = ty == y && (tx == x || double && tx == x + 1);
+                terrain(tx, ty) == Some(if entrance { "DOOR" } else { "WALL" })
+            })
+        });
+        if !fits {
+            continue;
+        }
+        let seed = if split {
+            0
+        } else {
+            facade_seed(&warp.target_map)
+        };
+        plots.push(Plot {
+            x: left * 2,
+            y: top.max(0) * 2,
+            width: width * 2,
+            height: height.min(y + 1) * 2,
+            full_height: height * 16,
+            crop: (-top).max(0) * 16,
+            door: offset * 16 + if double { 16 } else { 8 },
+            double,
+            seed,
+            snow,
+            kind: purpose(&warp.target_map),
+        });
+    }
+    // Blank walls, side gates and fair canopies have no south-facing door.
+    // Authenticate these separately, including the north halves of Split
+    // Rock Light and the ranger cabin that cross map joins.
+    let mut add = |x, y, w, h, first, last, kind, door, full_height| {
+        if get(x, y) == Some(first)
+            && get(x + w - 1, y + h - 1) == Some(last)
+            && (y..y + h).all(|ty| (x..x + w).all(|tx| terrain(tx, ty) == Some("WALL")))
+        {
+            plots.push(Plot {
+                x: x * 2,
+                y: y * 2,
+                width: w * 2,
+                height: h * 2,
+                full_height,
+                crop: 0,
+                door,
+                double: false,
+                seed: 0,
+                snow,
+                kind,
+            });
+        }
+    };
+    match id {
+        "MnR11C00R01" => add(50, 42, 4, 6, 8, 0x0f, Kind::Beacon, 24, 160),
+        "MnR17C00R00" => add(44, 44, 6, 4, 0x1d, 0x23, Kind::Lodge, 24, 96),
+        "MnDuluth" => add(10, 30, 6, 6, 0x82, 0x88, Kind::Hall, -1, 96),
+        "MnLakeItasca" => add(44, 22, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
+        "MnR14C00R00" => add(0, 40, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
+        "MnMaraisCedarApproach" => add(20, 12, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
+        "MnR19C00R01" => add(24, 10, 4, 2, 8, 9, Kind::Pavilion, -1, 32),
+        "MnStateFairgrounds" => {
+            add(54, 8, 32, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);
+            add(36, 60, 12, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);
+            add(52, 60, 14, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);
+            add(28, 14, 16, 2, 0x88, 0x8a, Kind::Pavilion, -1, 32);
+        }
+        _ => {}
+    }
+    if id == "MnStateFairgrounds" && tileset.tileset_id == "mn_state_fair_native" {
+        for (at, &block) in map.blocks.iter().enumerate() {
+            if block != 0x80 || stride == 0 {
+                continue;
+            }
+            let x = (at as i32 % stride) * 2;
+            let y = (at as i32 / stride) * 2;
+            let mut right = x + 2;
+            while get(right, y) == Some(0x82) {
+                right += 2;
+            }
+            if get(right, y) != Some(0x81) {
+                continue;
+            }
+            let width = right + 2 - x;
+            if !(x..x + width).all(|tx| {
+                let post = tx == x || tx == x + width - 1;
+                terrain(tx, y) == Some(if post { "COUNTER" } else { "FLOOR" })
+                    && terrain(tx, y + 1) == Some("COUNTER")
+            }) {
+                continue;
+            }
+            plots.push(Plot {
+                x: x * 2,
+                y: y * 2,
+                width: width * 2,
+                height: 4,
+                full_height: 32,
+                crop: 0,
+                door: -1,
+                double: false,
+                seed: (x / 8 + y / 3) as usize,
+                snow: false,
+                kind: Kind::Stall,
+            });
+        }
+    }
+    plots
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Kind, RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot, build, purpose,
+        tileset_collision_tokens,
+    };
+
+    #[test]
+    fn services_follow_the_destination_instead_of_the_city_prefix() {
+        for (destination, kind) in [
+            ("MN_MINNEAPOLIS_CEDAR_HOME", Kind::House),
+            ("MN_MINNEAPOLIS_RIVER_INN", Kind::Inn),
+            ("MN_MINNEAPOLIS_LAKE_CABIN", Kind::Lodge),
+            ("MN_LEAGUE_LOBBY", Kind::Arena),
+            ("MN_LEECH_LAKE_CARE_CABIN", Kind::Clinic),
+            ("MN_MOTHLIGHT_LODGE", Kind::Mothlight),
+            ("MN_ST_PAUL_UNION_DEPOT", Kind::Station),
+            ("MN_BRAINERD_MART", Kind::Market),
+            ("MN_GRAND_MARAIS_FIELD_STATION", Kind::Lodge),
+            ("MN_MINNEAPOLIS_GARDEN_SHOP", Kind::Glasshouse),
+            ("MN_NORTH_SHORE_PIE_SHOP", Kind::Bakery),
+            ("MN_MINNEAPOLIS_MILL_WORKERS_HOUSE", Kind::House),
+        ] {
+            assert_eq!(purpose(destination), kind, "{destination}");
+        }
+    }
+
+    #[test]
+    #[ignore = "set CRYSTAL_INTERIOR_PACK to a locally installed Minnesota pack"]
+    fn outdoor_entries_match_their_painted_thresholds() -> anyhow::Result<()> {
+        use crystal_assets::{self, AssetRoot};
+        use crystal_runtime::CrystalRuntime;
+        use std::path::PathBuf;
+
+        let path = PathBuf::from(std::env::var("CRYSTAL_INTERIOR_PACK")?);
+        let root = AssetRoot::new(path.parent().expect("directory of local pack"));
+        let pack = crystal_assets::read_loaded_verified_compiled_game_pack(&path)?;
+        let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, pack)?;
+        let mut count = 0;
+        for source in runtime.data().maps.values() {
+            if !source.id.starts_with("Mn")
+                || !matches!(
+                    source.attributes.environment.as_deref(),
+                    Some("TOWN" | "ROUTE" | "FOREST")
+                )
+            {
+                continue;
+            }
+            let name = &source.attributes.tileset_name;
+            let sheet = &runtime.data().tilesets[name];
+            let tileset = RuntimeTilesetCatalogSnapshot {
+                tileset_id: name.clone(),
+                collision: sheet.collision.clone(),
+                palette_map: sheet.palette_map.clone(),
+            };
+            let map = RuntimeMapCatalogSnapshot {
+                map_name: source.id.clone(),
+                id: source.id.clone(),
+                attributes: source.attributes.clone(),
+                metadata: None,
+                scenes: Default::default(),
+                events: source.events.clone(),
+                objects: Vec::new(),
+                blocks: source.blocks.clone(),
+            };
+            let plots = build(&map, &tileset);
+            let mut occupied = std::collections::BTreeSet::new();
+            for plot in &plots {
+                // Exercise the actual art for every extent, including short
+                // kiosks, very wide tents, and clipped cross-map buildings.
+                for light in ["morn", "day", "nite"] {
+                    let pixels = super::super::art::draw(*plot, light);
+                    assert_eq!(pixels.len(), (plot.width * plot.height * 64) as usize);
+                }
+                for y in plot.y..plot.y + plot.height {
+                    for x in plot.x..plot.x + plot.width {
+                        assert!(
+                            occupied.insert((x, y)),
+                            "{} overlapping sprites at {x},{y}",
+                            source.id
+                        );
+                    }
+                }
+            }
+            for warp in &map.events.warps {
+                let (x, y) = (warp.x, warp.y);
+                let block = map.blocks
+                    [usize::from(y / 2) * usize::from(map.attributes.width) + usize::from(x / 2)];
+                let cells = tileset_collision_tokens(&tileset, block).expect("door collision");
+                if cells[usize::from(y % 2 * 2 + x % 2)] != "DOOR" {
+                    continue;
+                }
+                let matches = plots
+                    .iter()
+                    .filter(|plot| {
+                        let dx = (plot.x * 8 + plot.door - (i32::from(x) * 16 + 8)).abs();
+                        plot.y + plot.height == i32::from(y + 1) * 2
+                            && dx == if plot.double { 8 } else { 0 }
+                    })
+                    .count();
+                assert_eq!(matches, 1, "{} door at {x},{y}", source.id);
+                count += 1;
+            }
+        }
+        assert!(count > 0, "expected Minnesota outdoor doors");
+        Ok(())
+    }
+}

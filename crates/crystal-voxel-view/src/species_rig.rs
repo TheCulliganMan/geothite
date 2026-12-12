@@ -8420,6 +8420,9 @@ pub(crate) struct SpeciesClip {
     times: Vec<f32>,
     /// Joint zero stays at identity; all other joints have authored rotations.
     rotations: Vec<Vec<Quat>>,
+    /// The regional spline's uniformly spaced translation controls, relative
+    /// to each bind pivot. Authored rotation-only clips leave this empty.
+    offsets: Vec<Vec<Vec3>>,
 }
 
 #[derive(Debug, Clone)]
@@ -9754,6 +9757,9 @@ pub(crate) fn for_species(species: &str) -> Option<&'static SpeciesRig> {
 }
 
 pub(crate) fn authored_for_species(species: &str) -> Option<&'static SpeciesRig> {
+    if let Some(rig) = regional_species::rig(species) {
+        return Some(rig);
+    }
     if species.len() == 7 && species.as_bytes()[..6].eq_ignore_ascii_case(b"UNOWN_") {
         let letter = species.as_bytes()[6].to_ascii_lowercase();
         return letter
@@ -10486,7 +10492,8 @@ impl SpeciesRig {
         if !seconds.is_finite() || pose.len() != self.joints.len() {
             return Err("species sample needs finite time and exact joint storage");
         }
-        let clip = self.clip(clip);
+        let cue = clip;
+        let clip = self.clip(cue);
         let time = match playback {
             Playback::Loop => seconds.rem_euclid(clip.duration),
             Playback::Clamp => seconds.clamp(0.0, clip.duration),
@@ -10505,6 +10512,10 @@ impl SpeciesRig {
         } else {
             ((time - clip.times[left]) / (clip.times[right] - clip.times[left])).clamp(0.0, 1.0)
         };
+        if !clip.offsets.is_empty() {
+            regional_species::sample_gesture(clip, cue, left, fraction, pose);
+            return Ok(());
+        }
         for (local, keys) in pose[1..].iter_mut().zip(&clip.rotations) {
             local.rotation = keys[left]
                 .normalize()
@@ -10714,7 +10725,7 @@ fn read_extras<T: serde::de::DeserializeOwned>(extras: &gltf::json::Extras) -> R
         .map_err(|e| e.to_string())
 }
 
-fn point_bounds(points: impl Iterator<Item = Vec3>) -> (Vec3, Vec3) {
+pub(super) fn point_bounds(points: impl Iterator<Item = Vec3>) -> (Vec3, Vec3) {
     points.fold(
         (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
         |(lo, hi), p| (lo.min(p), hi.max(p)),
@@ -11083,6 +11094,7 @@ fn read_clips(
             duration: *times.last().ok_or("empty species clip")?,
             times,
             rotations,
+            offsets: Vec::new(),
             loop_suggested: metadata.loop_suggested,
             cue_relative: metadata.cue_relative,
             extras: animation.extras().as_ref().unwrap().get().to_owned(),
@@ -11099,3 +11111,6 @@ mod tests;
 
 #[path = "pokemon_motion.rs"]
 pub(crate) mod motion;
+
+#[path = "regional_species.rs"]
+pub(crate) mod regional_species;

@@ -212,6 +212,21 @@ impl VoxelCameraControls {
                 pose.eye = eye;
             }
         }
+        // Pull the widest orbit back to keep the lighthouse lantern and bridge
+        // trusses inside the frame. Ease back to the regular walking camera on
+        // zoom-in. The camera pivot still tracks the trainer, including ledges.
+        if !self.first_person && self.zoom_step < 1.0 {
+            let (distance, lift) = match frame.map_id.as_ref() {
+                "MnGrandMarais" => (0.34, 1.1),
+                "MnDuluth" => (0.23, 0.72),
+                "MnWinona" => (0.13, 0.32),
+                _ => (0., 0.),
+            };
+            let wide = 1. - self.zoom_step.clamp(0., 1.);
+            let offset = (pose.eye - pose.target) * (1. + wide * distance);
+            pose.target.y += frame.tile_size.y * lift * wide;
+            pose.eye = pose.target + offset;
+        }
         if crate::summit_vista::enabled(frame) {
             pose.far = pose
                 .far

@@ -7,13 +7,13 @@ use super::*;
 #[path = "cave_boulder_fields.rs"]
 mod cave_boulder_fields;
 #[path = "cave_hatch.rs"]
-mod cave_hatch;
+pub(super) mod cave_hatch;
 #[path = "cave_rim.rs"]
 mod cave_rim;
 #[path = "cave_sill.rs"]
 mod cave_sill;
 #[path = "cave_stones.rs"]
-mod cave_stones;
+pub(super) mod cave_stones;
 #[path = "rocket_wall_reveal.rs"]
 mod rocket_wall_reveal;
 pub(super) use rocket_wall_reveal::append_all;
@@ -69,6 +69,8 @@ mod lighthouse_chamber;
 mod lighthouse_pit;
 #[path = "lighthouse_stairs.rs"]
 mod lighthouse_stairs;
+#[path = "mine_shafts.rs"]
+mod mine_shafts;
 #[path = "rocket_persian.rs"]
 mod rocket_persian;
 #[path = "special_rooms.rs"]
@@ -106,10 +108,13 @@ enum Form {
     CaveCorner(crate::cave::DiagonalCorner),
     CaveHatch,
     CaveShaft,
+    MineLadder,
+    MineShaft,
     CavePortal,
     CaveSill,
     CaveRim,
     IceHatch,
+    IceShaft,
     IceSill,
     FrozenWall,
     IcePit,
@@ -198,7 +203,7 @@ impl Placement {
     pub(super) fn cuts_foundation(&self) -> bool {
         matches!(
             self.form,
-            Form::IcePit | Form::CaveShaft | Form::LighthousePit
+            Form::IcePit | Form::IceShaft | Form::CaveShaft | Form::MineShaft | Form::LighthousePit
         )
     }
     pub(super) fn floor_sample_and_label(&self) -> (usize, &'static str) {
@@ -227,10 +232,12 @@ impl Placement {
             Form::LighthousePit => "lighthouse:recessed-pit",
             Form::CaveCorner(_) => "dungeon:cave-diagonal-corner",
             Form::CaveHatch | Form::CaveShaft => "dungeon:cave-floor-hatch",
+            Form::MineLadder => "dungeon:mine-ladder-up",
+            Form::MineShaft => "dungeon:mine-shaft-down",
             Form::CavePortal => "dungeon:cave-daylight-exit",
             Form::CaveSill => "dungeon:cave-exit-sill",
             Form::CaveRim => "dungeon:cave-rock-rim",
-            Form::IceHatch => "dungeon:ice-floor-hatch",
+            Form::IceHatch | Form::IceShaft => "dungeon:ice-floor-hatch",
             Form::IceSill => "dungeon:ice-exit-sill",
             Form::FrozenWall => "dungeon:connected-frozen-enclosure",
             Form::IcePit => "dungeon:ice-floor-pit",
@@ -445,6 +452,16 @@ pub(super) fn resolve(
     g: &GridGeometry,
     profiles: Option<&Document>,
 ) -> Vec<Placement> {
+    resolve_at(map, cells, g, profiles, [0, 0])
+}
+
+pub(super) fn resolve_at(
+    map: &str,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    profiles: Option<&Document>,
+    origin: [i32; 2],
+) -> Vec<Placement> {
     let mut r = Resolver {
         map,
         cells,
@@ -452,6 +469,7 @@ pub(super) fn resolve(
         claimed: vec![false; cells.len()],
         out: Vec::new(),
     };
+    mine_shafts::reserve(&mut r, origin);
     // Complete 2x2 drawings, not collision-derived boulder fields. The light
     // and dark atlases retain separate authored materials.
     for (tileset, kind) in [
@@ -528,14 +546,7 @@ pub(super) fn resolve(
             width: 2,
             height: 2,
             ground,
-            form: if matches!(
-                cells[p.row * g.width + p.column].source.metatile_id,
-                0x0b | 0x15 | 0x1f
-            ) {
-                Form::CaveShaft
-            } else {
-                Form::CaveHatch
-            },
+            form: cave_hatch::flight(map, cells[p.row * g.width + p.column], origin),
             rise_pixels: 0.0,
             depth_pixels: 16.0,
             front_rows: 2.0,
@@ -584,7 +595,7 @@ pub(super) fn resolve(
                 width: 2,
                 height: 2,
                 ground,
-                form: Form::IceHatch,
+                form: cave_hatch::flight(map, cells[p.row * g.width + p.column], origin),
                 rise_pixels: 0.0,
                 depth_pixels: 16.0,
                 front_rows: 2.0,
@@ -646,9 +657,11 @@ pub(super) fn resolve(
     });
     r.groups(Kind::IceMass, 0x19, 16.0, 16.0, groups);
     for p in &mut r.out[before..] {
-        if map.starts_with("IcePath") {
+        let voyageurs = matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F");
+        if map.starts_with("IcePath") || voyageurs {
             p.form = Form::FrozenWall;
-            p.rise_pixels = 48.0;
+            // Voyageurs uses the free-standing masses as glide stops.
+            p.rise_pixels = if voyageurs { 14. } else { 48. };
             p.depth_pixels = 32.0;
             p.front_rows = 4.0;
         } else {
@@ -1295,14 +1308,22 @@ fn append_internal(
         cave_hatch::append_portal(mesh, g, p, cells, origin);
         return;
     }
-    if matches!(p.form, Form::CaveHatch | Form::CaveShaft | Form::IceHatch) {
+    if matches!(p.form, Form::MineLadder | Form::MineShaft) {
+        mine_shafts::append(mesh, g, p, cells, origin);
+        return;
+    }
+    if matches!(
+        p.form,
+        Form::CaveHatch | Form::CaveShaft | Form::IceHatch | Form::IceShaft
+    ) {
         let datum = crate::cave::cave_shape(&cells[p.row * g.width + p.column].source)
             .map(|shape| shape.surface_height(g.tile_height))
             .unwrap_or(0.);
-        for i in p
-            .indices(g.width)
-            .filter(|_| !matches!(p.form, Form::CaveShaft))
-        {
+        if p.cuts_foundation() {
+            cave_hatch::append_shaft(mesh, g, p, cells, datum, origin);
+            return;
+        }
+        for i in p.indices(g.width) {
             let (w, e, n, s) = g.bounds(i % g.width, i / g.width);
             let floor = [[w, datum, n], [w, datum, s], [e, datum, s], [e, datum, n]];
             if matches!(p.form, Form::IceHatch) {
@@ -1317,10 +1338,6 @@ fn append_internal(
                     origin,
                 );
             }
-        }
-        if matches!(p.form, Form::CaveShaft) {
-            cave_hatch::append_shaft(mesh, g, p, cells, datum, origin);
-            return;
         }
         let first = mesh.solid.positions.len();
         cave_hatch::append(
@@ -1457,9 +1474,14 @@ fn append_internal(
             matches!(p.form, Form::IceSill),
             origin,
         ),
-        Form::CaveHatch | Form::CaveShaft | Form::CavePortal | Form::IceHatch | Form::IcePit => {
-            unreachable!("floor recesses handled above")
-        }
+        Form::CaveHatch
+        | Form::CaveShaft
+        | Form::MineLadder
+        | Form::MineShaft
+        | Form::CavePortal
+        | Form::IceHatch
+        | Form::IceShaft
+        | Form::IcePit => unreachable!("floor recesses handled above"),
         Form::Room(..) => unreachable!("room placements handled above"),
         Form::Special(_) => unreachable!("special placements handled above"),
         Form::FrozenWall => frozen_wall::append(&mut mesh.solid, cells, g, p, origin),

@@ -1,9 +1,11 @@
 //! Crystal palette variants of immutable authored geometry. Palette anchors
 //! arrive from the local pack; no duplicate species palette catalog lives here.
 use crate::mesh::SurfaceMeshData;
+use crate::regional_species;
+use crate::species_rig::SpeciesRig;
 use crystal_render_api::VisualPokemonModelPalette;
 
-fn linear(value: u8) -> f32 {
+pub(crate) fn linear(value: u8) -> f32 {
     let value = f32::from(value) / 255.;
     if value <= 0.04045 {
         value / 12.92
@@ -45,9 +47,33 @@ pub(crate) fn color(color: [f32; 4], palette: VisualPokemonModelPalette) -> [f32
     ]
 }
 
-pub(crate) fn mesh(data: &SurfaceMeshData, palette: VisualPokemonModelPalette) -> SurfaceMeshData {
+/// Paint a private upload buffer. Minnesota skins retain the original
+/// pigment mixtures even at seams, on shaded surfaces and in irises.
+pub(crate) fn apply_palette(
+    colors: &mut [[f32; 4]],
+    palette: VisualPokemonModelPalette,
+    rig: Option<&SpeciesRig>,
+) {
+    if let Some(rig) = rig
+        && regional_species::apply_palette(rig, palette.appearance, colors)
+    {
+        return;
+    }
+    if palette.normal == palette.appearance {
+        return;
+    }
+    for rgba in colors {
+        *rgba = color(*rgba, palette);
+    }
+}
+
+pub(crate) fn mesh(
+    data: &SurfaceMeshData,
+    palette: VisualPokemonModelPalette,
+    rig: Option<&SpeciesRig>,
+) -> SurfaceMeshData {
     let mut variant = data.clone();
-    variant.colors = data.colors.iter().map(|c| color(*c, palette)).collect();
+    apply_palette(&mut variant.colors, palette, rig);
     variant
 }
 
@@ -78,7 +104,7 @@ mod tests {
                 .unwrap(),
         ];
         let original = source.clone();
-        let variant = mesh(&source, palette());
+        let variant = mesh(&source, palette(), None);
         assert_eq!(source, original);
         assert_eq!(variant.positions, source.positions);
         assert_eq!(variant.normals, source.normals);
@@ -88,6 +114,6 @@ mod tests {
         assert_eq!(variant.colors[0][3], 0.5);
         let mut neutral = palette();
         neutral.appearance = neutral.normal;
-        assert_eq!(mesh(&source, neutral), source);
+        assert_eq!(mesh(&source, neutral, None), source);
     }
 }

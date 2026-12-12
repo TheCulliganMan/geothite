@@ -7,4 +7,5 @@ pub mod map;
 pub mod movement;
 pub mod object_capacity;
 mod object_patrol;
+mod resident_walk;
 pub mod session;

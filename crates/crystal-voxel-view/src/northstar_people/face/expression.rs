@@ -1,0 +1,143 @@
+//! Per-character portrait direction. Eye opening, mouth pose and gaze are
+//! independent so two members of a trainer class can express different moods.
+use super::Design;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Gaze {
+    Bright,
+    Kind,
+    Sharp,
+    Level,
+    Wise,
+    Bold,
+    Closed,
+    Wink,
+    Curious,
+    Quiet,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Mouth {
+    Smile,
+    Grin,
+    Laugh,
+    Smirk,
+    Calm,
+    Set,
+    Scowl,
+    Call,
+    Pout,
+    Wonder,
+}
+pub(super) struct Expression {
+    pub gaze: Gaze,
+    pub mouth: Mouth,
+    pub iris: u32,
+    pub spacing: f32,
+    pub tilt: f32,
+}
+impl Expression {
+    pub fn for_design(d: &Design) -> Self {
+        use Gaze::*;
+        use Mouth::*;
+        const LAKE: u32 = 0x186688;
+        const BLUE: u32 = 0x4053a7;
+        const MOSS: u32 = 0x327054;
+        const TEAL: u32 = 0x198085;
+        const PLUM: u32 = 0x864799;
+        const HONEY: u32 = 0xad5c23;
+        const COCOA: u32 = 0x714028;
+        const RUSSET: u32 = 0x9a4033;
+        const SLATE: u32 = 0x4b5a72;
+        // The final two columns control eye spacing and cant in thousandths of a bind unit.
+        let (gaze, mouth, iris, spacing, tilt) = match d.source {
+            "mn_leader_varel" => (Sharp, Calm, 0x086a86, 209, 25),
+            "mn_leader_torven" => (Closed, Grin, MOSS, 215, 6),
+            "mn_leader_avrin" => (Sharp, Smirk, PLUM, 214, 31),
+            "mn_leader_brannic" => (Wise, Scowl, HONEY, 227, 16),
+            "mn_leader_saven" => (Bright, Laugh, TEAL, 212, 7),
+            "mn_leader_sivren" => (Bold, Call, COCOA, 207, 21),
+            "mn_leader_orlis" => (Kind, Smile, MOSS, 222, 8),
+            "mn_leader_norek" => (Level, Set, LAKE, 230, 18),
+            "mn_elite_fern" => (Kind, Smile, PLUM, 219, 16),
+            "mn_elite_flint" => (Sharp, Grin, RUSSET, 211, 23),
+            "mn_elite_veil" => (Wise, Smirk, SLATE, 204, -12),
+            "mn_elite_halden" => (Level, Calm, TEAL, 222, 27),
+            "mn_casey" => (Sharp, Smirk, BLUE, 211, 27),
+            "mn_prof_tamarack" => (Kind, Laugh, TEAL, 215, -6),
+            "mn_rival_reed" => (Curious, Smirk, HONEY, 227, 19),
+            "mn_timekeeper" => (Bold, Laugh, LAKE, 211, 17),
+            "mn_portrait_bug_catcher" => (Bright, Laugh, HONEY, 215, -4),
+            "mn_portrait_camper" => (Bold, Grin, MOSS, 213, 14),
+            "mn_portrait_picnicker" => (Bright, Call, COCOA, 219, 2),
+            "mn_portrait_hiker" => (Bold, Grin, HONEY, 227, 13),
+            "mn_portrait_fisher" => (Sharp, Set, MOSS, 219, 15),
+            "mn_portrait_bird_keeper" => (Sharp, Smile, LAKE, 202, 20),
+            "mn_portrait_sailor" => (Bold, Grin, COCOA, 221, 17),
+            "mn_portrait_swimmer_f" => (Bright, Laugh, TEAL, 217, 7),
+            "mn_portrait_beauty" => (Quiet, Smirk, PLUM, 217, 27),
+            "mn_portrait_lass" => (Bright, Laugh, PLUM, 217, 14),
+            "mn_portrait_youngster" => (Bold, Grin, LAKE, 210, 16),
+            "mn_portrait_schoolboy" => (Curious, Calm, HONEY, 216, 7),
+            "mn_portrait_teacher" => (Sharp, Laugh, COCOA, 210, 15),
+            "mn_portrait_scientist" => (Curious, Wonder, COCOA, 218, 8),
+            "mn_portrait_super_nerd" => (Bright, Call, BLUE, 215, 5),
+            "mn_portrait_gentleman" => (Closed, Smile, BLUE, 220, 2),
+            "mn_portrait_blackbelt_t" => (Sharp, Call, COCOA, 205, 30),
+            "mn_portrait_boarder" => (Bold, Grin, PLUM, 222, 13),
+            "mn_portrait_skier" => (Bright, Laugh, PLUM, 210, 8),
+            "mn_portrait_cooltrainer_f" => (Sharp, Laugh, TEAL, 213, 25),
+            "mn_portrait_cooltrainer_m" => (Wink, Grin, BLUE, 219, 21),
+            "mn_city_cyclist_f" => (Bright, Laugh, MOSS, 213, 10),
+            "mn_city_cyclist_m" => (Bold, Smile, HONEY, 212, 19),
+            "mn_portrait_guitarist" => (Sharp, Laugh, RUSSET, 222, 27),
+            "mn_portrait_pokefan_f" => (Wink, Laugh, PLUM, 221, 14),
+            "mn_portrait_pokefan_m" => (Closed, Grin, COCOA, 230, 6),
+            "mn_portrait_pokemaniac" => (Bright, Call, PLUM, 208, 19),
+            "mn_portrait_juggler" => (Kind, Laugh, HONEY, 224, 9),
+            "mn_portrait_firebreather" => (Bold, Grin, COCOA, 226, 28),
+            "mn_portrait_officer" => (Level, Smile, BLUE, 214, 15),
+            "mn_portrait_lode" => (Bold, Smirk, HONEY, 216, 12),
+            "mn_portrait_executive_m" => (Wise, Scowl, SLATE, 219, 22),
+            "mn_portrait_ice_agent" => (Bold, Call, BLUE, 215, 8),
+            "mn_portrait_ice_operative" => (Sharp, Call, LAKE, 206, 24),
+            "mn_portrait_ice_enforcer" => (Level, Scowl, SLATE, 228, 26),
+            "mn_resident_officer" => (Level, Calm, HONEY, 222, 10),
+            "mn_resident_fisher" => (Kind, Smirk, SLATE, 229, -6),
+            "mn_resident_gramps" => (Closed, Smile, BLUE, 230, -4),
+            "mn_resident_teacher" => (Kind, Smile, MOSS, 216, 4),
+            "mn_resident_pokefan_m" => (Kind, Grin, TEAL, 223, 9),
+            "mn_resident_gym_guide" => (Bright, Smile, LAKE, 217, 0),
+            "mn_resident_black_belt" => (Sharp, Set, COCOA, 206, 27),
+            "mn_resident_clerk" => (Curious, Smile, RUSSET, 216, 4),
+            "mn_resident_gentleman" => (Wise, Smile, TEAL, 221, -5),
+            "mn_resident_pokefan_f" => (Bright, Grin, LAKE, 222, 7),
+            "mn_resident_lass" => (Curious, Wonder, COCOA, 208, -3),
+            "mn_resident_nurse" => (Kind, Smile, MOSS, 214, -3),
+            "mn_resident_granny" => (Wise, Smile, TEAL, 205, -6),
+            "mn_resident_scientist" => (Curious, Smirk, HONEY, 222, 13),
+            "mn_resident_youngster" => (Bright, Wonder, TEAL, 224, 0),
+            "mn_resident_fishing_guru" => (Wise, Calm, MOSS, 226, -9),
+            "mn_resident_sailor" => (Wink, Smile, LAKE, 221, 13),
+            "mn_resident_twin" => (Closed, Laugh, COCOA, 227, 3),
+            "mn_resident_cooltrainer_f" => (Quiet, Smile, TEAL, 216, 16),
+            "mn_resident_cooltrainer_m" => (Bold, Smirk, LAKE, 210, 20),
+            "mn_resident_rocker" => (Sharp, Smirk, SLATE, 225, 23),
+            "mn_resident_beauty" => (Quiet, Smile, MOSS, 210, 22),
+            "mn_resident_receptionist" => (Kind, Smile, BLUE, 215, 7),
+            "mn_resident_kimono_girl" => (Quiet, Calm, PLUM, 209, 10),
+            "mn_resident_super_nerd" => (Level, Pout, SLATE, 220, -2),
+            "mn_resident_gameboy_kid" => (Bold, Pout, BLUE, 206, 14),
+            "mn_resident_mom" => (Kind, Smile, HONEY, 217, -6),
+            "mn_player_m" => (Bold, Smile, LAKE, 209, 18),
+            "mn_player_f" => (Bright, Smirk, TEAL, 215, 13),
+            _ => (Kind, Smile, COCOA, 215, 0),
+        };
+        Self {
+            gaze,
+            mouth,
+            iris,
+            spacing: spacing as f32 * 0.001,
+            tilt: tilt as f32 * 0.001,
+        }
+    }
+}

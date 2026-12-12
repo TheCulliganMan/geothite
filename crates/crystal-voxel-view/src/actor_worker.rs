@@ -31,11 +31,15 @@ pub(crate) struct Key {
 pub(crate) fn key_for_source(source: &str) -> Result<Key, String> {
     let kind = crate::new_bark_actors::worker_kind_for_source(source)
         .ok_or("unsupported actor worker source")?;
-    let canonical = SOURCE_KINDS
-        .iter()
-        .find_map(|&(name, candidate)| (candidate == kind).then_some(name))
-        .or_else(|| (kind == CharacterKind::Outdoorsman).then_some("outdoorsman"))
-        .ok_or("actor source has no canonical identity")?;
+    let canonical = if let CharacterKind::Northstar(model) = kind {
+        model.source()
+    } else {
+        SOURCE_KINDS
+            .iter()
+            .find_map(|&(name, candidate)| (candidate == kind).then_some(name))
+            .or_else(|| (kind == CharacterKind::Outdoorsman).then_some("outdoorsman"))
+            .ok_or("actor source has no canonical identity")?
+    };
     let base = crate::npc_appearance::look(kind).base;
     if !matches!(base, "human-male" | "human-female") {
         return Err("actor worker encountered an unbounded production rig base".into());

@@ -47,19 +47,66 @@ export function mountPlayerCustomization(wasm, { document, window }) {
   const name = form.elements.namedItem('name');
   const handle = form.elements.namedItem('handle');
   const sprite = form.elements.namedItem('sprite');
+  const preview = () => {
+    dialog.querySelector('[data-trainer-name]').textContent = name.value.trim() || 'Trainer';
+    dialog.querySelector('[data-trainer-handle]').textContent = handle.value ? '@' + handle.value : '';
+  };
   const save = dialog.querySelector('[type="submit"]');
   const status = dialog.querySelector('[role="status"]');
   const chatKey = form.elements.namedItem('chat-key');
   const startKey = form.elements.namedItem('start-key');
   const selectKey = form.elements.namedItem('select-key');
   const bindingStatus = dialog.querySelector('#key-bindings-status');
-  for (const select of [chatKey, startKey, selectKey]) {
+  const keySelects = [chatKey, startKey, selectKey];
+  const assignKey = (select, code) => {
+    const other = keySelects.find(item => item !== select && item.value === code);
+    if (other) other.value = select.dataset.previous;
+    select.value = code;
+    for (const item of keySelects) item.dataset.previous = item.value;
+    bindingStatus.textContent = (other ? 'Keys swapped. ' : '') + 'Save key bindings to apply.';
+  };
+  for (const select of keySelects) {
     for (const code of BINDABLE_KEYS) {
       const option = document.createElement('option');
       option.value = code; option.textContent = keyLabel(code); select.append(option);
     }
+    select.addEventListener('change', () => assignKey(select, select.value));
   }
-  const fillBindings = bindings => { chatKey.value = bindings.chat; startKey.value = bindings.start; selectKey.value = bindings.select; };
+  for (const record of dialog.querySelectorAll('[data-record]')) {
+    const select = form.elements.namedItem(record.dataset.record);
+    const listening = () => record.getAttribute('aria-pressed') === 'true';
+    const stop = () => {
+      if (!listening()) return;
+      record.setAttribute('aria-pressed', 'false');
+      record.textContent = 'Record';
+      bindingStatus.textContent = '';
+    };
+    record.addEventListener('click', () => {
+      if (listening()) return stop();
+      record.focus({ preventScroll: true });
+      record.setAttribute('aria-pressed', 'true');
+      record.textContent = 'Press key';
+      bindingStatus.textContent = 'Press a key or Escape to cancel.';
+    });
+    record.addEventListener('blur', stop);
+    record.addEventListener('keydown', event => {
+      if (!listening() || event.key === 'Tab') return;
+      event.preventDefault();
+      if (event.repeat || event.isComposing) return;
+      if (event.key === 'Escape') return stop();
+      if (!BINDABLE_KEYS.includes(event.code) || event.ctrlKey || event.metaKey || event.altKey) {
+        bindingStatus.textContent = 'That key is unavailable. Try another key or press Escape.';
+        return;
+      }
+      stop();
+      assignKey(select, event.code);
+      select.focus();
+    });
+  }
+  const fillBindings = bindings => {
+    chatKey.value = bindings.chat; startKey.value = bindings.start; selectKey.value = bindings.select;
+    for (const select of keySelects) select.dataset.previous = select.value;
+  };
   dialog.querySelector('[data-save-bindings]').addEventListener('click', () => {
     try {
       saveKeyBindings(window, { chat: chatKey.value, start: startKey.value, select: selectKey.value });
@@ -84,6 +131,7 @@ export function mountPlayerCustomization(wasm, { document, window }) {
   // Keep text entry and Escape inside the modal, including game hotkeys.
   for (const type of ['keydown', 'keyup']) dialog.addEventListener(type, event => event.stopPropagation());
   name.addEventListener('input', () => { const pos = name.selectionStart; name.value = name.value.toUpperCase(); name.setSelectionRange(pos, pos); });
+  form.addEventListener('input', preview);
   form.addEventListener('submit', event => {
     event.preventDefault();
     const profile = { name: name.value, handle: handle.value, sprite: Number(sprite.value) };
@@ -103,16 +151,20 @@ export function mountPlayerCustomization(wasm, { document, window }) {
     button.title = state.can_edit ? 'Personalize your trainer' : 'Available after returning to the overworld';
     if (state.open && !dialog.open) {
       previousFocus = document.activeElement;
+      dialog.querySelector('.keyboard-settings').open = Boolean(window.matchMedia?.('(min-width: 880px)').matches);
       fillBindings(loadKeyBindings(window));
       bindingStatus.textContent = '';
       name.value = state.profile.name;
       handle.value = state.profile.handle;
       sprite.value = String(state.profile.sprite);
+      preview();
       status.textContent = '';
       save.disabled = false;
       document.querySelector('#player-options').open = false;
       dialog.showModal();
-      name.focus();
+      dialog.scrollTop = 0;
+      // Let touch users inspect their card without covering it with a keyboard.
+      if (!document.documentElement.classList.contains('touch-device')) name.focus();
     }
     if (state.error) {
       if (dialog.open) status.textContent = state.error;

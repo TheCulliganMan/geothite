@@ -32,6 +32,19 @@ fn changed_source_and_exhausted_coverage_still_require_new_work() {
 }
 
 #[test]
+fn connected_handoff_requires_the_retained_slot_to_match_its_coordinates() {
+    let (mut built, live) = connected_frames(IVec2::new(40, 0));
+    let slot = 14 * 28 + 14;
+    built.tiles[slot].column += 1;
+    built.tiles[slot + 1].column -= 1;
+    assert!(built.validate().is_ok());
+    assert_eq!(
+        super::connected_frame_shift(&built, &live),
+        Err("connected source slot differs")
+    );
+}
+
+#[test]
 fn connected_retention_requires_the_same_mineral_walking_ownership() {
     let shift = IVec2::new(40, 0);
     let (mut built, mut live) = connected_frames(shift);

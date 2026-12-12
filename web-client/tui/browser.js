@@ -12,6 +12,14 @@ const viewToggle = document.getElementById('view-toggle');
 mountGameGestures({ document, surfaces: '#screen, #touch-controls, #view-toggle' });
 let painted = true;
 try { painted = localStorage.getItem('geothite.tui.view') !== 'text'; } catch {}
+// Honor the web player's layout preference within the existing terminal rows.
+// Only the control elements change. The Rust buffer and palette stay intact.
+try {
+  const display = JSON.parse(localStorage.getItem('geothite.display.v1'));
+  if (display?.pad === 'right') controls.dataset.pad = 'right';
+  if (['dusk', 'contrast'].includes(display?.theme)) controls.dataset.theme = display.theme;
+  if (['large', 'compact'].includes(display?.size)) controls.dataset.size = display.size;
+} catch {}
 let stopPainting;
 let game, observation, registration;
 let session, releaseSession;

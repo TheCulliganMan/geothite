@@ -1,15 +1,79 @@
-#view-navigation { position: fixed; top: max(5px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); z-index: 20; display: flex; padding: 3px; gap: 2px; border: 1px solid #ffffff26; border-radius: 10px; background: #11121bed; font: 600 14px system-ui, sans-serif; }
-#view-navigation a { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0 10px; color: #b9bdca; text-decoration: none; border-radius: 7px; touch-action: manipulation; }
-#view-navigation a:hover { color: white; background: #ffffff16; }
-#view-navigation a[aria-current="page"] { color: #fff; background: #32465c; }
-#view-navigation a:focus-visible { outline: 2px solid #f6c271; outline-offset: 2px; }
-.flygon-embedded #view-navigation { display: none; }
-#view-navigation a { box-sizing: border-box; padding: 0 6px; }
-#view-navigation button { height: 44px; font: inherit; padding: 0 8px; min-width: 44px; border: 0; }
-#view-navigation [hidden] { display: none; }
-#tui-surface { pointer-events: none; position: fixed; inset: 62px 0 0; z-index: 2; background: #030312; display: grid; place-items: center; overflow: hidden; }
-#tui-surface[hidden] { display: none; }
-#tui-screen { position: absolute; inset: 0; opacity: 0; white-space: pre; font: 14px/1.25 ui-monospace, monospace; margin: 0; pointer-events: none; }
-#game-stage #tui-canvas { width: auto !important; height: auto !important; max-width: 100%; max-height: 100%; pointer-events: none; }
+#view-navigation {
+  position: fixed;
+  z-index: 10;
+  top: calc(var(--bar-top) - 3px);
+  left: var(--edge-left);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+#view-navigation :is(a, button) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 clamp(6px, 2vw, 16px);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 9px;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+#view-navigation svg {
+  display: none;
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#view-navigation button { color: var(--ink); border: 0; }
+#view-navigation a:hover { color: var(--ink); background: var(--raised); }
+#view-navigation a[aria-current=page] {
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: inset 0 2px #fff4, inset 0 -2px #0002;
+}
+@media (min-width: 500px) {
+  #view-navigation svg { display: block; }
+}
+@media (min-width: 850px) {
+  #view-navigation { left: 50%; transform: translateX(-50%); }
+}
+#tui-surface {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #030312;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+#tui-screen {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  white-space: pre;
+  font: 14px/1.25 ui-monospace, monospace;
+  margin: 0;
+  pointer-events: none;
+}
+#game-stage #tui-canvas {
+  width: var(--tui-width, 100%) !important;
+  height: auto !important;
+  max-width: 100%;
+  max-height: 100%;
+  pointer-events: none;
+  image-rendering: auto;
+}
 body[data-view="tui"] #crystal-canvas { opacity: 0; }
-#game-stage #tui-canvas { width: var(--tui-width, 100%) !important; image-rendering: auto; }

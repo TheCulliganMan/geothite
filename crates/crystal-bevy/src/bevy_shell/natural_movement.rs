@@ -1,6 +1,7 @@
 //! Continuous field locomotion; all cell entries use the existing gameplay loop.
 use super::*;
 use crate::core::world::free_movement::FreeMovement;
+use crate::core::world::movement::{self, PlayerMovementState, StepOptions};
 
 #[derive(Default)]
 pub(super) struct NaturalMovement {
@@ -165,38 +166,52 @@ pub(super) fn prepare(
             object_identifier: None,
         }
     }));
-    let mut open = [false; 4];
-    for (index, direction) in [
-        Direction::Left,
-        Direction::Right,
-        Direction::Up,
-        Direction::Down,
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let mut player = world.player;
-        let result = crate::core::world::movement::attempt_step_with_occupied_tiles(
-            &mut player,
+    // Probe the same launch as the cell transaction. A walking-only probe
+    // would clamp the player short of the bank before a launch can commit.
+    let data = shell.shell.runtime().data();
+    let state = shell.shell.session().state();
+    let probe = |player: &mut PlayerMovementState, direction| -> Result<StepOutcome> {
+        if data.can_launch_canoe(state, &world.map, &world.tileset, *player, direction)? {
+            player.mode = MovementMode::Surf;
+        }
+        Ok(movement::attempt_step_with_occupied_tiles(
+            player,
             direction,
             &world.map,
             &world.tileset,
-            crate::core::world::movement::StepOptions {
+            StepOptions {
                 force_step_after_turn: true,
                 ..Default::default()
             },
             &occupied,
-        );
-        open[index] = matches!(result, StepOutcome::Moved { .. });
+        ))
+    };
+    let directions = [
+        Direction::Left,
+        Direction::Right,
+        Direction::Up,
+        Direction::Down,
+    ];
+    let mut open = [false; 4];
+    let mut adjacent_modes = [world.player.mode; 4];
+    let forward = vector_direction(vector);
+    let mut forward_mode = world.player.mode;
+    for (index, direction) in directions.into_iter().enumerate() {
+        let mut player = world.player;
+        let result = probe(&mut player, direction)?;
+        if matches!(result, StepOutcome::Moved { .. }) {
+            open[index] = true;
+            adjacent_modes[index] = player.mode;
+            if Some(direction) == forward {
+                forward_mode = player.mode;
+            }
+        }
         if let StepOutcome::BlockedByObject {
             object_identifier: Some(ref id),
             ..
         } = result
         {
-            let strength = shell
-                .shell
-                .session()
-                .state()
+            let strength = state
                 .flags
                 .is_engine_flag_set("ENGINE_STRENGTH_ACTIVE")
                 .unwrap_or(false);
@@ -211,12 +226,12 @@ pub(super) fn prepare(
         if !open[index] {
             let mut player = world.player;
             open[index] = matches!(
-                crate::core::world::movement::attempt_ledge_jump_with_occupied_tiles(
+                movement::attempt_ledge_jump_with_occupied_tiles(
                     &mut player,
                     direction,
                     &world.map,
                     &world.tileset,
-                    crate::core::world::movement::StepOptions {
+                    StepOptions {
                         force_step_after_turn: true,
                         ..Default::default()
                     },
@@ -227,8 +242,9 @@ pub(super) fn prepare(
         }
     }
     let speed = if buttons.contains(&GameButton::B)
-        && shell.shell.runtime().data().running_shoes != Some(false)
-        && world.player.mode == MovementMode::Normal
+        && forward_mode == world.player.mode
+        && ((world.player.mode == MovementMode::Normal && data.running_shoes != Some(false))
+            || data.is_canoe_mounted(state, &world.map.name, world.player.mode))
     {
         0.25
     } else {
@@ -269,40 +285,16 @@ pub(super) fn prepare(
             resolved[axis] = projected[axis];
             continue;
         }
-        let side = if other == 0 {
-            if offset < 0.0 {
-                Direction::Left
-            } else {
-                Direction::Right
-            }
-        } else if offset < 0.0 {
-            Direction::Up
-        } else {
-            Direction::Down
-        };
+        let side = other * 2 + usize::from(offset > 0.0);
         for sign in 0..2 {
-            let direction = [
-                Direction::Left,
-                Direction::Right,
-                Direction::Up,
-                Direction::Down,
-            ][axis * 2 + sign];
+            let direction = directions[axis * 2 + sign];
             let mut player = world.player;
-            if let Some(tile) =
-                crate::core::world::movement::checked_move_by_stride(player.tile, side, 1)
-            {
+            if let Some(tile) = movement::checked_move_by_stride(player.tile, directions[side], 1) {
+                // A diagonal footprint may straddle a bank. Probe its second
+                // leg from the mode on that side, including a launch or landing.
                 player.tile = tile;
-                let outcome = crate::core::world::movement::attempt_step_with_occupied_tiles(
-                    &mut player,
-                    direction,
-                    &world.map,
-                    &world.tileset,
-                    crate::core::world::movement::StepOptions {
-                        force_step_after_turn: true,
-                        ..Default::default()
-                    },
-                    &occupied,
-                );
+                player.mode = adjacent_modes[side];
+                let outcome = probe(&mut player, direction)?;
                 open[axis * 2 + sign] &= matches!(outcome, StepOutcome::Moved { .. });
             } else {
                 open[axis * 2 + sign] = false;
@@ -322,7 +314,7 @@ pub(super) fn prepare(
         .advance(vector.to_array(), speed, open);
     shell.natural_movement.pending = next;
     buttons.retain(|button| !is_direction_button(*button));
-    let turn = vector_direction(vector).filter(|direction| *direction != world.player.facing);
+    let turn = forward.filter(|direction| *direction != world.player.facing);
     // A turn-only production frame keeps A interactions aligned with the
     // direction shown by the body, including movement within a single cell.
     if let Some(direction) = next.or(turn) {

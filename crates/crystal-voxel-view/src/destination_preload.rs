@@ -42,6 +42,15 @@ pub(super) struct PreparedDestination {
     source_compatibility: Option<(TerrainCacheKey, AssetId<Image>, bool)>,
     live_compatibility: Option<(TerrainCacheKey, AssetId<Image>, bool)>,
     settled_key: Option<(TerrainCacheKey, VoxelCameraControls, Option<Vec3>, u32)>,
+    missing_ground: Option<(TerrainCacheKey, AssetId<Image>)>,
+}
+
+impl PreparedDestination {
+    fn missing_sample(&self, key: &TerrainCacheKey, texture: AssetId<Image>) -> bool {
+        self.missing_ground
+            .as_ref()
+            .is_some_and(|(failed, source)| failed == key && *source == texture)
+    }
 }
 
 #[derive(Resource, Default)]
@@ -422,6 +431,13 @@ pub(super) fn prepare(
         let frame = retained.as_deref().unwrap_or(requested);
         let mut key = TerrainCacheKey::from_frame(frame);
         key.profiles_revision = profiles.revision;
+        // A missing floor sample is deterministic for this source window.
+        // Retrying full geometry each frame can starve the visible scene.
+        // Any map, drawing, profile or source texture change permits a retry.
+        if destination.missing_sample(&key, frame.map_texture.id()) {
+            continue;
+        }
+        destination.missing_ground = None;
         let sunlight = sun.iter().find_map(|(light, transform)| {
             (light.shadow_maps_enabled && light.illuminance > 0.)
                 .then(|| -transform.forward().as_vec3())
@@ -431,6 +447,7 @@ pub(super) fn prepare(
             builds,
             ready_frames,
             settled_key,
+            missing_ground,
             source_frame,
             source_compatibility,
             live_compatibility,
@@ -559,7 +576,20 @@ pub(super) fn prepare(
             Ok(TerrainSyncState::Pending) => *ready_frames = 0,
             Err(error) => {
                 *ready_frames = 0;
-                bevy::log::warn!("destination terrain preload failed: {error:?}");
+                if matches!(
+                    error,
+                    TerrainSyncError::Mesh(TerrainMeshError::MissingGroundSample { .. })
+                ) {
+                    *missing_ground = Some((next.0.clone(), frame.map_texture.id()));
+                    // Do not admit failed speculative work as a pending bridge.
+                    *source_frame = None;
+                    *source_compatibility = None;
+                    *live_compatibility = None;
+                }
+                bevy::log::warn!(
+                    "destination terrain preload failed for {}: {error:?}",
+                    frame.map_id
+                );
             }
         }
         *settled_key = (*ready_frames >= 3).then_some(next);
@@ -598,6 +628,29 @@ pub(super) fn pending_destination_covers(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_ground_is_scoped_to_one_preload_revision() {
+        let mut images = Assets::<Image>::default();
+        let source = images.add(Image::default());
+        let frame = VisualWorldFrame {
+            map_id: "MnWinonaHome1F".into(),
+            map_texture: source.clone(),
+            ..default()
+        };
+        let mut key = TerrainCacheKey::from_frame(&frame);
+        let destination = PreparedDestination {
+            missing_ground: Some((key.clone(), source.id())),
+            ..default()
+        };
+        assert!(destination.missing_sample(&key, source.id()));
+        assert!(!destination.missing_sample(&key, images.add(Image::default()).id()));
+        key.profiles_revision += 1;
+        assert!(!destination.missing_sample(&key, source.id()));
+        key.profiles_revision -= 1;
+        key.revision += 1;
+        assert!(!destination.missing_sample(&key, source.id()));
+    }
     include!("world_stream_residency_tests.rs");
     #[test]
     fn destination_rejects_recolored_source_even_when_geometry_is_reusable() {

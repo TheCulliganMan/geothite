@@ -42,6 +42,9 @@ pub(crate) fn locomotion(name: &str) -> Locomotion {
 /// Intrinsic aquatic presentation for living map actors. Surf mounts select
 /// water motion explicitly, including species that normally travel on land.
 pub(crate) fn swims_in_water(name: &str) -> bool {
+    if regional_species::is_regional_species(name) {
+        return regional_species::aquatic(name);
+    }
     matches!(
         travel::style(name),
         travel::Style::Swim | travel::Style::Flop
@@ -94,6 +97,10 @@ fn rests_on_tentacles(name: &str) -> bool {
 /// Swimming locomotion does not imply hovering during a battle. Lapras's
 /// authored belly is seated; its flippers and neck supply the swimming motion.
 pub(crate) fn battle_hovers(name: &str) -> bool {
+    use regional_species::Gait;
+    if let Some(mode) = regional_species::gait(name) {
+        return matches!(mode, Gait::Wing | Gait::Hover | Gait::Swim);
+    }
     // Aerodactyl and Fearow's captured battle idles are airborne. World Fly
     // alone does not describe the resting battle stance of other flyers.
     name.eq_ignore_ascii_case("aerodactyl")
@@ -541,6 +548,7 @@ pub(crate) fn from_mesh(
             extras: String::new(),
             times,
             rotations,
+            offsets: Vec::new(),
         }
     });
     let mut rig = SpeciesRig {
@@ -768,7 +776,11 @@ impl SpeciesRig {
     /// Tiny prolegs must not turn map-speed travel into a strobing 30 Hz gait.
     /// Slow travel remains distance driven; faster travel uses a readable trot.
     pub(crate) fn locomotion_phase_delta(&self, distance: f32, delta: f32) -> f32 {
-        let frequency = travel::style(self.species.name()).frequency();
+        let frequency = if regional_species::is_regional_species(self.species.name()) {
+            2.8
+        } else {
+            travel::style(self.species.name()).frequency()
+        };
         (distance / self.walk_cycle).min(delta.clamp(0., 0.25) * frequency) * TAU
     }
 
@@ -783,6 +795,10 @@ impl SpeciesRig {
     ) {
         self.sample_into(Clip::Idle, seconds, Playback::Loop, pose)
             .expect("finite locomotion clock");
+        if let Some(mode) = regional_species::gait(self.species.name()) {
+            regional_species::travel(mode, self.walk_cycle, phase, weight, pose);
+            return;
+        }
         let mode = locomotion(self.species.name());
         let height = self.neutral_bounds.1.y - self.neutral_bounds.0.y;
         let stride = phase.sin() * weight;
@@ -881,6 +897,11 @@ impl SpeciesRig {
     ) {
         self.sample_into(Clip::Idle, seconds, Playback::Loop, pose)
             .expect("finite swimming clock");
+        if let Some(mode) = regional_species::gait(self.species.name()) {
+            let breath = seconds / self.clip(Clip::Idle).duration;
+            regional_species::swim(self.species.name(), mode, breath, phase, weight, pose);
+            return;
+        }
         travel::swim_strokes(self, phase, weight.clamp(0., 1.), pose);
         travel::water_tentacles(self, phase, weight.clamp(0., 1.), pose);
         if matches!(self.species.name(), "staryu" | "starmie") {
@@ -930,6 +951,9 @@ impl SpeciesRig {
 /// named supports independent hinges for travelling, without changing battle
 /// geometry, ownership, clips, or the canonical GLB reader.
 pub(crate) fn world_rig(canonical: &'static SpeciesRig) -> &'static SpeciesRig {
+    if regional_species::is_regional_species(canonical.species.name()) {
+        return canonical;
+    }
     use std::sync::Mutex;
     static RIGS: OnceLock<Mutex<std::collections::HashMap<&'static str, &'static SpeciesRig>>> =
         OnceLock::new();

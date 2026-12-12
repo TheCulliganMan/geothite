@@ -1,13 +1,16 @@
 //! Read Saven's first-match tip after opening the upper crossing at the far bank.
 use std::path::PathBuf;
 
-use crystal_core::input::GameButton::{A, Left, Up};
+use crystal_core::input::GameButton::{A, Left, Right, Up};
 use crystal_core::models::Dv;
 use crystal_runtime::RuntimeBattleKind;
 
 use super::super::brainerd_guide::capture;
 use super::super::duluth_story::press;
-use super::{FANS, at, choose_fan, event, expect_page, fixture, load, set_earned, settle, travel};
+use super::{
+    FANS, at, choose_fan, event, expect_page, face_and_read, fixture, load, puzzle_gyms,
+    set_earned, settle, travel,
+};
 use crate::bevy_shell::{
     RuntimeBadgeRegion, mark_runtime_snapshot_dirty, visible_field_dialog_pages,
 };
@@ -19,6 +22,7 @@ const SEEN: &str = "MnStCloudGymLeaderSeenText";
 #[ignore = "requires Saven's revised court conversation in MN_BADGE_TRAILS_PACK"]
 fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
     let (root, runtime) = load();
+    let puzzles = puzzle_gyms(&runtime);
     // Start beside Saven solely to exercise her guard when the fans are unqualified.
     let mut blocked = fixture(&root, &runtime, FANS, (4, 3));
     blocked
@@ -39,13 +43,18 @@ fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
     assert_eq!(denial.label, "MnStCloudGymRequirementsText");
     assert_eq!(
         denial.asm_text.as_deref(),
-        Some("Show your CAPITOL\nBADGE, then beat")
+        Some(if puzzles {
+            "Bring the CAPITOL\nBADGE. Beat WYREL."
+        } else {
+            "Show your CAPITOL\nBADGE, then beat"
+        })
     );
     settle(&mut blocked, "leader leaves the match closed");
 
     // Wyrel is beaten and the lower fan was turned east to reach this bank.
-    // Operate the upper dial, ride it back west and speak to Saven without fighting Hallen.
-    let mut c = fixture(&root, &runtime, FANS, (15, 4));
+    // Reverse the upper fan and ride it back without fighting Hallen.
+    let start = if puzzles { (16, 10) } else { (15, 4) };
+    let mut c = fixture(&root, &runtime, FANS, start);
     for slot in 0..4 {
         c.shell
             .shell
@@ -76,12 +85,24 @@ fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
         .expect("restore eastbound fans");
     c.wait_frames(2).expect("arrive on the far bank");
     assert!(!event(&c, COURT));
-    choose_fan(&mut c, true);
-    expect_page(
-        &mut c,
-        "MnStCloudGymUPPER_EAST_BANKRoutingWESTSuccessText",
-        "Both fans: WEST.\nFollow the arrows.",
-    );
+    if puzzles {
+        face_and_read(&mut c, Right);
+        expect_page(
+            &mut c,
+            "MnStCloudGymPuzzleBeltText",
+            "The belt twists!\nThe upper fan now",
+        );
+        assert!(event(&c, "EVENT_MN_GYM_5_CROSSED"));
+        assert!(event(&c, "EVENT_MN_GYM_5_V2_RELAY_EAST"));
+        travel(&mut c, Up, FANS, (16, 4));
+    } else {
+        choose_fan(&mut c, true);
+        expect_page(
+            &mut c,
+            "MnStCloudGymUPPER_EAST_BANKRoutingWESTSuccessText",
+            "Both fans: WEST.\nFollow the arrows.",
+        );
+    }
     assert!(event(&c, COURT));
     assert!(!event(&c, "EVENT_MN_GYM_5_TRAINER_2_DEFEATED"));
     travel(&mut c, Left, FANS, (12, 4));

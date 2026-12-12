@@ -1,0 +1,249 @@
+//! In Northstar the dust above a cliff drawing is a walking lane. Only
+//! the face belongs to the wall. A whole raised block would put a walker
+//! forty pixels above the adjoining ladder or the next step.
+use crystal_render_api::{VisualTile, VisualTileSource};
+
+use super::{GridGeometry, cave_shore};
+use crate::cave::CAVE_SHELF_HEIGHT;
+use crate::profile::{CellShape, SolidKind};
+
+// A single dark course at a ledge is a waist-high obstacle. In particular
+// the narrow piers beside the stairs must not look like part of the ceiling.
+fn course(s: &VisualTileSource) -> bool {
+    matches!(s.metatile_id, 0x0c..=0x0e | 0x12 | 0x30 | 0x36 | 0x44 | 0x4b | 0x4c |
+        0x4e | 0x57 | 0x5a..=0x5c)
+        && matches!(s.tile_index, 0x15 | 0x17 | 0x25..=0x27 | 0x0b)
+}
+
+/// Private sheets leave some floor cells in the live atlas between
+/// instruments. Only finish the stone, rail beds and plain ledge faces.
+pub(super) fn mineral_surface(s: &VisualTileSource) -> bool {
+    match s.tileset_id.as_ref() {
+        "cave" => course(s),
+        "mn_iron_haulage_rock" | "mn_iron_sump_rock" | "mn_iron_core_rock"
+            if matches!(s.metatile_id, 0x44 | 0x4c..=0x4e | 0x61)
+                && matches!(s.tile_index, 0x0c | 0x0d | 0x1c | 0x1d) =>
+        {
+            true
+        }
+        "mn_r05_rock_cut" => matches!(s.tile_index, 0x01 | 0x15..=0x17 | 0x26 | 0x36 | 0x37),
+        "mn_iron_core_rock"
+        | "mn_iron_haulage_rock"
+        | "mn_iron_vent_rock"
+        | "mn_iron_sump_rock" => {
+            matches!(s.tile_index, 0x01 | 0x15..=0x17 | 0x24 | 0x26) && s.metatile_id != 0x40
+        }
+        _ => false,
+    }
+}
+
+// The ceiling field and its inlaid variants occupy different slots on
+// each private sheet. The mine sheets can also resolve to a cave donor.
+pub(super) fn ceiling(map: &str, s: &VisualTileSource) -> Option<[u16; 16]> {
+    if !crate::minnesota::cave(map) {
+        return None;
+    }
+    let ice = matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F");
+    let (base, inset) = match (s.tileset_id.as_ref(), s.metatile_id) {
+        ("cave", 0x50) => return Some([0x16; 16]),
+        ("ice_path", 0x47) if ice => {
+            let mut field = [0x3c; 16];
+            field[7] = 0x3d;
+            return Some(field);
+        }
+        ("ice_path", 0x48..=0x49) if ice => (0xfe, (s.metatile_id == 0x49).then_some(0xfa)),
+        ("cave", 0x5e) => (0xfe, None),
+        ("cave", 0x5f) => {
+            return Some([
+                0xfa, 0xf9, 0xf8, 0xfa, 0xfa, 0xf7, 0xf6, 0xfa, 0xfa, 0xf5, 0xf4, 0xfa, 0xfa, 0xf3,
+                0xf3, 0xfa,
+            ]);
+        }
+        ("cave", 0x60..=0x62) => (0xfe, Some(0xf2 - 4 * (s.metatile_id - 0x60))),
+        ("mn_iron_haulage_rock", 0x64..=0x65) | ("mn_iron_core_rock", 0x55..=0x56) => {
+            (0xf2, matches!(s.metatile_id, 0x65 | 0x56).then_some(0xee))
+        }
+        ("mn_iron_sump_rock", 0x54..=0x55)
+        | ("mn_iron_vent_rock", 0x4e..=0x4f)
+        | ("mn_r05_rock_cut", 0x66..=0x67) => (0xfe, (s.metatile_id % 2 == 1).then_some(0xfa)),
+        _ => return None,
+    };
+    let mut field = std::array::from_fn(|i| base - (i % 2 + 2 * (i / 4 % 2)) as u16);
+    if let Some(first) = inset {
+        for (offset, index) in [5, 6, 9, 10].into_iter().enumerate() {
+            field[index] = first - offset as u16;
+        }
+    }
+    Some(field)
+}
+
+pub(super) fn resolve(cells: &[&VisualTile], shapes: &mut [CellShape], g: &GridGeometry) {
+    for (i, cell) in cells.iter().enumerate() {
+        let s = &cell.source;
+        if s.tileset_id.as_ref() != "cave" {
+            continue;
+        }
+        if course(s) {
+            shapes[i] = CellShape::RaisedTop {
+                height: 2. * CAVE_SHELF_HEIGHT,
+                solid: SolidKind::Bank,
+            };
+            continue;
+        }
+        if cave_shore::is_water_edge(s)
+            || (s.subtile_row < 2
+                && s.tile_index == 0x16
+                && matches!(s.metatile_id, 0x0c..=0x0e | 0x36))
+        {
+            shapes[i] = CellShape::Flat;
+        }
+        let left = match s.metatile_id {
+            0x12 => 2,
+            0x30 | 0x36 => 0,
+            _ => continue,
+        };
+        if s.subtile_column != left
+            || s.subtile_row != 2
+            || i % g.width + 1 >= g.width
+            || i / g.width + 1 >= g.height
+        {
+            continue;
+        }
+        // Some flights end at water or turn back into dust. Preserve their
+        // native treads on level ground unless both landing cells rise.
+        let complete = (0..4).all(|j| {
+            let q = &cells[i + j / 2 * g.width + j % 2].source;
+            q.tileset_id == s.tileset_id
+                && q.metatile_id == s.metatile_id
+                && q.subtile_column == left + (j % 2) as u8
+                && q.subtile_row == 2 + (j / 2) as u8
+                && q.tile_index == 0x36 + (j % 2) as u16
+        });
+        if !complete {
+            continue;
+        }
+        let shelf = i / g.width + 2 < g.height
+            && (0..2).all(|dx| {
+                let q = &cells[i + 2 * g.width + dx].source;
+                q.tileset_id == s.tileset_id && q.tile_index == 1
+            });
+        for row in 0..2 {
+            let start = i + row * g.width;
+            let half = CAVE_SHELF_HEIGHT * 0.5;
+            shapes[start..start + 2].fill(if shelf {
+                CellShape::RampNorth {
+                    north_height: row as f32 * half,
+                    south_height: (row + 1) as f32 * half,
+                }
+            } else {
+                CellShape::Flat
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::tests::frame;
+    use crate::profile::shape_for_source;
+
+    #[test]
+    fn upper_lanes_stay_level_and_complete_flights_meet_their_landing() {
+        let grid = GridGeometry {
+            width: 4,
+            height: 5,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for (block, left) in [(0x12, 2), (0x30, 0), (0x36, 0)] {
+            let mut room = frame(
+                4,
+                5,
+                (0..20)
+                    .map(|i| {
+                        let x = i % 4;
+                        let y = i / 4;
+                        VisualTileSource {
+                            tileset_id: "cave".into(),
+                            metatile_id: if y == 4 { 2 } else { block },
+                            subtile_column: x as u8,
+                            subtile_row: (y % 4) as u8,
+                            tile_index: if y == 4 {
+                                1
+                            } else if y < 2 {
+                                0x16
+                            } else if x / 2 == left / 2 {
+                                0x36 + (x % 2) as u16
+                            } else {
+                                0x26
+                            },
+                        }
+                    })
+                    .collect(),
+            );
+            let check = |room: &crystal_render_api::VisualWorldFrame| {
+                let cells = room.tiles.iter().collect::<Vec<_>>();
+                let mut shapes = cells
+                    .iter()
+                    .map(|c| shape_for_source(&c.source))
+                    .collect::<Vec<_>>();
+                resolve(&cells, &mut shapes, &grid);
+                shapes
+            };
+            let shapes = check(&room);
+            assert_eq!(shapes[left], CellShape::Flat);
+            for i in 0..2 {
+                assert_eq!(
+                    shapes[8 + left + i],
+                    CellShape::RampNorth {
+                        north_height: 0.,
+                        south_height: 3.
+                    }
+                );
+                assert_eq!(
+                    shapes[12 + left + i],
+                    CellShape::RampNorth {
+                        north_height: 3.,
+                        south_height: 6.
+                    }
+                );
+                assert_eq!(shapes[8 + (2 - left) + i].surface_height(8.), 12.);
+            }
+            room.tiles[16 + left].source.tile_index = 0x14;
+            assert_eq!(check(&room)[8 + left], CellShape::Flat);
+            room.tiles[13 + left].source.tile_index = 0x16;
+            assert_eq!(
+                check(&room)[8 + left],
+                shape_for_source(&room.tiles[8 + left].source)
+            );
+        }
+    }
+
+    #[test]
+    fn ceiling_variants_keep_their_own_sheet_and_inset() {
+        let mut source = VisualTileSource {
+            tileset_id: "cave".into(),
+            metatile_id: 0x60,
+            tile_index: 0xfe,
+            subtile_column: 0,
+            subtile_row: 0,
+        };
+        let field = ceiling("MnR01Cave1F", &source).expect("inlaid rock");
+        assert_eq!(
+            [field[5], field[6], field[9], field[10]],
+            [0xf2, 0xf1, 0xf0, 0xef]
+        );
+        assert!(ceiling("UnionCave1F", &source).is_none());
+        source.tileset_id = "mn_iron_haulage_rock".into();
+        assert!(ceiling("MnIronHaulage", &source).is_none());
+        source.metatile_id = 0x65;
+        let mine = ceiling("MnIronHaulage", &source).expect("iron inlay");
+        assert_eq!(
+            [mine[0], mine[5], mine[10], mine[15]],
+            [0xf2, 0xee, 0xeb, 0xef]
+        );
+    }
+}

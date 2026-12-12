@@ -56,6 +56,8 @@ struct VoxelSurfaceUniform {
     battle_grass_contact: array<vec4<f32>, 2>,
     battle_contact_shape: array<vec4<f32>, 2>,
     battle_grass_mask_info: vec4<f32>,
+    sun_plane: vec4<f32>,
+    ground_contacts: array<vec4<f32>, 8>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> terrain: VoxelSurfaceUniform;
 @group(constants::MATERIAL_BIND_GROUP) @binding(101) var water_mask: texture_2d<f32>;
@@ -113,9 +115,14 @@ fn player_reveal_strength(world: vec4<f32>, aperture_only: bool, radius_scale: f
     // Keep a clear body-sized center, then dissolve foreground rock over a
     // broad shoulder. Screen-door coverage preserves opaque depth ordering
     // and the unchanged shadow mesh while reading as gradual transparency.
-    let radius = terrain.cutaway.bottom_radius.w * radius_scale;
-    let feather = max(terrain.cutaway.top_feather.w, radius * 0.70);
-    let distance = length(p - mix(b, t, along));
+    // Minnesota's enclosing rock also runs between adjacent paths. Open
+    // more of the lane beside the trainer, with a short feather at its sides.
+    // Measure in projected coordinates so orbiting never opens a rear wall.
+    let passage = terrain.cave_reveal.w > 1.5;
+    let radius = terrain.cutaway.bottom_radius.w * radius_scale * select(1.0, 1.4, passage);
+    let feather = max(terrain.cutaway.top_feather.w, radius * select(0.70, 0.36, passage));
+    let offset = p - mix(b, t, along);
+    let distance = length(offset * vec2<f32>(select(1.0, 0.64, passage), 1.0));
     let shoulder = 1.0 - smoothstep(radius - feather, radius, distance);
     let depth = fragment.z - mix(bottom.z, top.z, body_along);
     // Fade the full foreground wall, not only a hole around the trainer.
@@ -165,6 +172,14 @@ fn reveal_player(world: vec4<f32>, pixel: vec2<f32>, aperture_only: bool, radius
 
 fn reveal_cave_player(world: vec4<f32>, pixel: vec2<f32>, aperture_only: bool, radius_scale: f32) {
     if terrain.cave_reveal.x < 0.5 || terrain.cutaway.bottom_radius.w <= 0.0 { return; }
+    if terrain.cave_reveal.z < -0.5 {
+        // Trim foreground rock down to its ledge. Leave the rear walls,
+        // pillars and mineral faces solid instead of stippling the whole
+        // screen through multiple layers of enclosing stone.
+        let cut = player_reveal_strength(world, aperture_only, radius_scale, true);
+        if cut > 0.52 { discard; }
+        return;
+    }
     reveal_player(world, pixel, aperture_only, radius_scale, false);
 }
 
@@ -183,6 +198,35 @@ fn town_grain(p: vec2<f32>) -> f32 {
         mineral_hash(vec3<f32>(cell+vec2<f32>(1.0,0.0),17.0)),f.x),
         mix(mineral_hash(vec3<f32>(cell+vec2<f32>(0.0,1.0),17.0)),
         mineral_hash(vec3<f32>(cell+vec2<f32>(1.0),17.0)),f.x),f.y);
+}
+
+// Project the same sky through tree tops, eaves, stairs and water onto the
+// ground. The three different wave directions travel smoothly through the
+// engine's hourly elapsed-time wrap. Reduced motion holds the sky still.
+fn sun_breaks(world: vec3<f32>, sun: vec3<f32>) -> f32 {
+    let plane = terrain.sun_plane;
+    let map = plane.xy + (world.xz - world.y * sun.xz / max(sun.y, 0.32)) * plane.z;
+    let time = mesh_view_bindings::globals.time * plane.w;
+    let billow = sin(dot(map, vec2<f32>(0.29, -0.23)) - time * 0.523598776);
+    let drift = sin(dot(map, vec2<f32>(0.16, 0.38)) - time * 0.41887902 + billow * 1.25);
+    let fringe = sin(dot(map, vec2<f32>(0.61, 0.14)) - time * 1.04719755 + drift);
+    return smoothstep(-0.65, 0.45, billow + drift * 0.76 + fringe * 0.32 + 0.27);
+}
+
+// Local occlusion stays on the supporting surface. The height gate excludes
+// tabletops, stairs on other levels and walls behind the trainer.
+fn ground_occlusion(world: vec3<f32>) -> f32 {
+    var shade = 0.0;
+    for (var i = 0u; i < 8u; i += 1u) {
+        let foot = terrain.ground_contacts[i];
+        if foot.w <= 0.0 { break; }
+        let d = (world - foot.xyz) / foot.w;
+        let r = dot(d, d * vec3<f32>(0.86, 7.5, 1.38));
+        let umbra = max(1.0 - r, 0.0);
+        let edge = max(1.0 - r * 0.38, 0.0);
+        shade = max(shade, 0.42 * umbra * umbra + 0.23 * edge * edge);
+    }
+    return shade;
 }
 
 // Soft overlapping splash clusters avoid the square interpolation pattern
@@ -216,6 +260,35 @@ fn mineral_field(p: vec3<f32>) -> f32 {
     let c = mix(mineral_hash(cell + vec3<f32>(0.0, 0.0, 1.0)), mineral_hash(cell + vec3<f32>(1.0, 0.0, 1.0)), f.x);
     let d = mix(mineral_hash(cell + vec3<f32>(0.0, 1.0, 1.0)), mineral_hash(cell + vec3<f32>(1.0, 1.0, 1.0)), f.x);
     return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
+}
+
+// The tide line, rock bands and alluvial fans stay registered to the source
+// map when the camera or the retained terrain window moves. The cap uses the
+// same folded beds as the vertical face, including its irregular crest.
+fn cave_strata(rock: vec3<f32>, normal: vec3<f32>, base: vec3<f32>,
+    floor_paint: bool, footprint: f32) -> vec3<f32> {
+    let p = rock * 0.125;
+    let fold = mineral_field(p * vec3<f32>(0.28, 0.32, 0.28));
+    let scree = mineral_field(p * vec3<f32>(1.75, 2.9, 1.75) + vec3<f32>(13.7));
+    let fine = 1.0 - smoothstep(0.48, 1.65, footprint);
+    if floor_paint && normal.y > 0.62 {
+        let plume = smoothstep(0.34, 0.83, fold + (scree - 0.5) * 0.36);
+        let grain = mineral_field(p * vec3<f32>(4.6, 0.0, 7.1));
+        let chips = smoothstep(0.72, 0.81, grain) * plume * fine;
+        let fleck = smoothstep(0.19, 0.24, grain) - 1.0;
+        return base * (0.80 + plume * 0.27 + scree * 0.12 + fine * fleck * 0.16)
+            + (base + vec3<f32>(0.08)) * chips * 0.41;
+    }
+    let height = p.y + dot(p.xz, vec2<f32>(0.105,-0.061))
+        + 1.35 * fold + 0.14 * scree;
+    let layer = fract(height * 0.94);
+    let cut = 1.0 - smoothstep(0.015, 0.115, abs(layer - 0.20));
+    let lip = 1.0 - smoothstep(0.016, 0.062, abs(layer - 0.33));
+    let contrast = (0.43 + 0.57 * fine) * (1.0 - 0.48 * abs(normal.y));
+    let strata = 0.86 + fold * 0.16 + scree * 0.18
+        + contrast * (0.23 * layer - 0.32 * cut + 0.42 * lip - 0.11);
+    let vein = smoothstep(0.47, 0.76, fold) * lip * fine;
+    return base * strata + vec3<f32>(0.101, 0.083, 0.069) * vein;
 }
 
 struct WaterOptics {
@@ -340,6 +413,37 @@ fn coastal_wave_packet(p: vec2<f32>, direction: vec2<f32>, frequency: f32,
     return vec3<f32>(envelope*sin(carrier),gradient)*filtered;
 }
 
+// The broad shelf follows real land, not every rock foot. Sample it along
+// the refracted view ray so gravel stays on the bed as the surface bends.
+// Alpha carries the focused sunlight, applied after the scene shadow test.
+fn lake_shelf(map: vec2<f32>, path: f32, refracted: vec3<f32>, swell: f32,
+    ripple: f32, pixel: f32) -> vec4<f32> {
+    let deep = terrain.water_deep.rgb * 0.72;
+    let silver = terrain.water_foam.rgb;
+    let bed = map + refracted.xz * min(path * 0.22, 0.7);
+    let axis = vec2<f32>(bed.x * 0.8 - bed.y * 0.6, bed.x * 0.6 + bed.y * 0.8);
+    let bar = town_grain(axis * vec2<f32>(0.26, 0.52));
+    let depth = path * (0.65 + bar * 0.83);
+    let transmission = exp(-depth * 0.54);
+    let turquoise = deep * vec3<f32>(1.1, 1.28, 0.69) + silver * vec3<f32>(0.06, 0.37, 0.23);
+    var body = mix(deep, turquoise, transmission);
+    body *= 0.87 + bar * 0.22 + swell * 0.19;
+    var focus = 0.0;
+    if depth < 3.6 {
+        let resolved = 1.0 - smoothstep(0.07, 0.25, pixel);
+        let gravel = town_grain(axis * vec2<f32>(3.8, 6.2));
+        let sand = silver * vec3<f32>(0.55, 0.56, 0.33);
+        let fringe = 1.0 - smoothstep(0.0, 0.46 + bar * 0.43, depth);
+        body = mix(body, sand, fringe * (0.53 + (gravel - 0.5) * resolved * 0.54));
+        // The two wave groups compress a broken ribbon of light across
+        // the gravel. Let pixel footprint soften the narrowest filaments.
+        let fold = abs(gravel - 0.5 + swell * 0.16 - ripple * 0.20);
+        let thread = 1.0 - smoothstep(0.015, 0.07 + pixel * 0.85, fold);
+        focus = thread * resolved * transmission * (1.0 - smoothstep(2.4, 3.6, depth)) * 0.29;
+    }
+    return vec4<f32>(body, focus);
+}
+
 fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase: f32, pixel: f32, blend: f32,
     deep: vec3<f32>, shallow: vec3<f32>, crest: vec3<f32>,
     style: vec4<f32>, view: vec3<f32>) -> WaterOptics {
@@ -398,39 +502,59 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     // Short broken silver crests leave broad quiet areas between wavelets.
     // Periodic drift stays continuous when the retained motion wraps at TAU.
     let breakup = town_grain(p * 0.72 + vec2<f32>(sin(phase), cos(phase)) * 0.22);
-    let ridge = smoothstep(0.72, 0.97, crest_field);
+    let lake = terrain.water_deep.w > 3.5;
+    let silver_crests = lake && terrain.water_motion.w >= 0.0;
+    let ridge = smoothstep(select(0.72, 0.26, silver_crests), select(0.97, 0.65, silver_crests), crest_field);
     let glint = ridge * smoothstep(0.38, 0.75, breakup) * fine;
-    color = mix(color, crest, glint * style.y * 0.60);
-    // Refracted light makes a soft moving network in the shallow margin.
-    // It disappears into blue absorption offshore instead of covering the
-    // whole sea with a repeated bright pattern.
-    let caustic_field = sin(c + sin(a)) + sin(b + sin(c));
-    var caustic = pow(1.0 - min(abs(caustic_field), 1.0), 5.0) * fine;
-    if style.w > 0.25 && style.w < 0.39 {
-        // A narrow outdoor pond must not magnify two continuous carriers
-        // into silver ribbons. Rotated, gently warped contours form a soft
-        // broken light network; indoor pools retain their existing caustics.
-        let q=vec2<f32>(p.x*0.82-p.y*0.57,p.x*0.57+p.y*0.82)*2.4
-            +vec2<f32>(sin(phase),cos(phase))*0.24
-            +vec2<f32>(breakup-0.5,long0.x)*0.24;
-        let contour=abs(town_grain(q)-0.5)*5.0;
-        caustic=pow(1.0-min(contour,1.0),6.0)*fine*0.35;
-    }
-    // Open coastal water has no authored visible bed to receive pool-floor
-    // caustics. Pools and sheltered water retain their existing treatment.
-    color += shallow * caustic * shallows * select(0.24, 0.0,
-        style.w > 0.39 || terrain.water_motion.z > 0.0);
-    // One feathered, broken wash follows banks; no repeated contour bands or
-    // foam at the unknown edge of a streamed region. Live phase drives its lap.
-    // A small sea-rock foot carries a thin broken wash, not the broad bright
-    // beach margin of a real bank. Dense native rows must not merge into a
-    // lattice of pale square islands beneath the unchanged rocks.
     let rock_contact = smoothstep(0.05, 0.75, depth_distance - distance);
-    let wash_width = mix(0.16, 0.06, rock_contact)
-        + mix(0.10, 0.03, rock_contact) * sin(phase * 2.0 + breakup * 5.0);
-    let wash = (1.0 - smoothstep(wash_width, wash_width + mix(0.22, 0.10, rock_contact), distance))
-        * smoothstep(0.20, 0.64, breakup);
-    color = mix(color, crest, wash * style.z * 0.65 * mix(1.0, 0.45, rock_contact));
+    var lake_focus = 0.0;
+    if lake {
+        let shelf = lake_shelf(map, optical_path, refracted, swell, ripple, pixel);
+        lake_focus = shelf.w * bank_damping;
+        // Wet shadow at the actual bank, then a thin line of surf on the
+        // lake side. The incoming swell pushes the line up the shoal.
+        let lip = mix(0.24, 0.11, rock_contact);
+        let lap = lip + (breakup - 0.5) * 0.19 - swell * lip * 0.59;
+        let feather = clamp(pixel * 1.3, 0.065, 0.24);
+        let lace = 1.0 - smoothstep(0.025, feather + 0.065, abs(distance - lap));
+        let wash = lace * smoothstep(0.22, 0.62, breakup + ripple * 0.22)
+            * (1.0 - rock_contact * 0.79);
+        color = shelf.rgb * mix(0.49, 1.0, smoothstep(0.0, lip, distance));
+        color = mix(color, crest, wash * style.z * 1.20);
+        let silver = select(0.06, 0.17 + style.y, silver_crests);
+        color = mix(color, crest, glint * bank_damping * silver);
+    } else {
+        color = mix(color, crest, glint * style.y * 0.60);
+        // Refracted light makes a soft moving network in the shallow margin.
+        // It disappears into blue absorption offshore instead of covering the
+        // whole sea with a repeated bright pattern.
+        let caustic_field = sin(c + sin(a)) + sin(b + sin(c));
+        var caustic = pow(1.0 - min(abs(caustic_field), 1.0), 5.0) * fine;
+        if style.w > 0.25 && style.w < 0.39 {
+            // A narrow outdoor pond must not magnify two continuous carriers
+            // into silver ribbons. Rotated, gently warped contours form a soft
+            // broken light network; indoor pools retain their existing caustics.
+            let q=vec2<f32>(p.x*0.82-p.y*0.57,p.x*0.57+p.y*0.82)*2.4
+                +vec2<f32>(sin(phase),cos(phase))*0.24
+                +vec2<f32>(breakup-0.5,long0.x)*0.24;
+            let contour=abs(town_grain(q)-0.5)*5.0;
+            caustic=pow(1.0-min(contour,1.0),6.0)*fine*0.35;
+        }
+        // Open coastal water has no authored visible bed to receive pool-floor
+        // caustics. Pools and sheltered water retain their existing treatment.
+        color += shallow * caustic * shallows * select(0.24, 0.0,
+            style.w > 0.39 || terrain.water_motion.z > 0.0);
+        // One feathered, broken wash follows banks; no repeated contour bands or
+        // foam at the unknown edge of a streamed region. Live phase drives its lap.
+        // A small sea-rock foot carries a thin broken wash, not the broad bright
+        // beach margin of a real bank. Dense native rows must not merge into a
+        // lattice of pale square islands beneath the unchanged rocks.
+        let wash_width = mix(0.16, 0.06, rock_contact)
+            + mix(0.10, 0.03, rock_contact) * sin(phase * 2.0 + breakup * 5.0);
+        let wash = (1.0 - smoothstep(wash_width, wash_width + mix(0.22, 0.10, rock_contact), distance))
+            * smoothstep(0.20, 0.64, breakup);
+        color = mix(color, crest, wash * style.z * 0.65 * mix(1.0, 0.45, rock_contact));
+    }
     // The incoming swell spreads against the fitted rock foot, then thins
     // around its shoulders. Use the contact gradient rather than a circular
     // decal: adjacent rocks retain their own outlines and quiet lee sides.
@@ -463,8 +587,27 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     result.fresnel = (0.02 + 0.98 * pow(1.0 - clamp(dot(result.normal, view), 0.0, 1.0), 5.0))
         * (1.0 - rock_foam * 0.75);
     result.glint = glint;
-    result.caustic = (field.z-1.0)*shallows*bank_damping*0.30;
+    result.caustic = (field.z-1.0)*shallows*bank_damping*0.30 + lake_focus;
     return result;
+}
+
+// Water tumbles down the two authored channels of Devil's Kettle and over
+// the falls in Minneapolis. Different integer phase rates let the main
+// current overtake individual curls without a jump when motion wraps.
+fn river_froth(map: vec2<f32>, phase: f32, pixel: f32, impact: f32) -> f32 {
+    let eddy = town_grain(map * vec2<f32>(0.68, 0.56)
+        + vec2<f32>(cos(phase * 2.0), sin(phase * 2.0)) * 0.31);
+    let channel = map.x + (eddy - 0.5) * 1.15;
+    let finger = town_grain(vec2<f32>(channel * 2.6, map.y * 0.59));
+    let surge = sin(map.y * 2.8 - phase * 9.0 + eddy * 7.0 + finger * 2.0);
+    let drift = sin(map.y * 6.4 - phase * 15.0 + channel * 1.7);
+    let crest = smoothstep(0.31, 0.95, surge * 0.71 + drift * 0.31);
+    let fleck = town_grain(map * vec2<f32>(5.4, 4.7)
+        + vec2<f32>(surge * 0.37, drift * 0.58));
+    let fine = 1.0 - smoothstep(0.09, 0.26, pixel);
+    let froth = smoothstep(0.32, 0.88, finger + crest * 0.35 + (fleck - 0.5) * fine);
+    let feather = smoothstep(0.0, 1.0, impact + (eddy - 0.5) * 0.72 * impact);
+    return feather * (0.13 + froth * 0.53 + crest * 0.26);
 }
 
 @fragment
@@ -785,7 +928,16 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
 @if(VOXEL_COVERAGE_FADE) {
     if masked_cutaway {
         let coverage = fract(52.9829189 * fract(dot(floor(in.position.xy), vec2<f32>(0.06711056, 0.00583715))));
-        if terrain.cutaway.fade.w < -1.5 && terrain.cutaway.bottom_radius.w > 0.0 {
+        if terrain.sun_plane.z > 0.0 && terrain.cutaway.bottom_radius.w > 0.0 {
+            // A roof or tree in front of a Minnesota street opens around
+            // the trainer. Keep its far silhouette opaque. Only a thin
+            // boundary needs coverage, even when many leaves overlap.
+            let foliage = terrain.cutaway.fade.w < -1.5;
+            let opening = smoothstep(0.0, 0.82, terrain.cutaway.fade.x);
+            let size = mix(1.12, select(2.15, 1.68, foliage), opening);
+            let body = player_reveal_strength(surface.world_position, true, size, false);
+            if coverage < smoothstep(0.20, 0.40, body) { discard; }
+        } else if terrain.cutaway.fade.w < -1.5 && terrain.cutaway.bottom_radius.w > 0.0 {
             // A blocking trunk must not dissolve its crown into the skybox.
             // Open only the real body and a soft surrounding shoulder; leaves
             // above or beside it retain their complete volume and depth.
@@ -1176,6 +1328,12 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         }
         surface.material.base_color = vec4<f32>(surface.material.base_color.rgb
             * mix(vec3<f32>(1.0), blended_pigment, paint_amount), surface.material.base_color.a);
+        if terrain.cave_reveal.z < -0.5 && !frozen {
+            let footprint = max(length(rock_dx), length(rock_dy));
+            let bed = cave_strata(rock, surface.world_normal, surface.material.base_color.rgb,
+                floor_paint, footprint);
+            surface.material.base_color = vec4<f32>(bed, surface.material.base_color.a);
+        }
         if sliding_ice {
             // Fine fractured plates sit beneath irregular frost clouds. The
             // field is world registered and has no time term: ice stays still
@@ -1245,6 +1403,15 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let shallow_color = mix(depth_color, terrain.water_foam.rgb, 0.22);
                 optics = rippled_pool_optics(map, distance, depth_distance, pool_phase, water_pixel, blend,
                     depth_color, shallow_color, crest, terrain.water_style, surface.V);
+            } else if terrain.cave_reveal.z < -0.5 && palette_current {
+                // Only the authenticated pool consumes the live wave phase.
+                // The shallows pick up the local lamp colour around islands
+                // and piers as well as along the outer wall.
+                optics = rippled_pool_optics(map, distance, depth_distance, pool_phase, water_pixel, blend,
+                    deep, mix(deep, crest, 0.34), crest, terrain.water_style, surface.V);
+                let caustic = optics.caustic * exp(-depth_distance * 0.52);
+                let meniscus = 1.0 - smoothstep(0.04, 0.16, distance);
+                optics.color += crest * (0.52 * caustic + 0.13 * meniscus);
             } else if tohjo_water && palette_current {
                 optics = rippled_pool_optics(map, distance, depth_distance, pool_phase, water_pixel, blend,
                     deep * 0.88, mix(deep, crest, 0.10), crest, terrain.water_style, surface.V);
@@ -1281,8 +1448,23 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             water_caustic = crest*optics.caustic;
             water_reflection = vec4<f32>(optics.fresnel, optics.glint,
                 terrain.water_style.w, select(1.0, 0.0, kind.y > 0.75));
-            let pool_impact = water_impact(in.uv);
-            var receiving_pool = rippled;
+            var pool_impact = 0.0;
+            if terrain.water_foam.w > 4.5 {
+                // The local atlas sample may supply a neighboring clock.
+                // Locate the actual falls by the water's retained position.
+                let uv = (map - terrain.water_bounds.xy) / max(terrain.water_bounds.zw, vec2<f32>(1.0));
+                let aeration = water_impact(uv);
+                if aeration > 0.001 {
+                    let bubbles = river_froth(map, pool_phase, water_pixel, aeration);
+                    let whitewater = mix(crest * vec3<f32>(0.52, 0.91, 1.0), crest, bubbles);
+                    pool = mix(pool, whitewater, bubbles);
+                }
+            } else if terrain.water_deep.w <= 3.5 {
+                // Other Minnesota lakes have constant opaque mask alpha.
+                // Preserve the original impact sample on cave and legacy art.
+                pool_impact = water_impact(in.uv);
+            }
+            var receiving_pool = pool;
             var falling = rippled;
             // Lake fragments skip the cascade's turbulence and nine-cell foam
             // neighborhood. The richer pool optics do not add a waterfall pass
@@ -1572,6 +1754,29 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             sky = mix(vec3<f32>(0.42, 0.64, 0.78), vec3<f32>(0.16, 0.38, 0.68), sky_height);
             sky = mix(sky, vec3<f32>(0.80, 0.88, 0.94), cloud * 0.22);
             sky_response = 0.08 + water_reflection.x * 1.1 + water_reflection.y * 0.20;
+            if terrain.water_deep.w > 3.5 {
+                // A pale strip of horizon catches the far faces of the swell.
+                // Keep the high sky a richer blue and let shallows show through.
+                let horizon = 1.0 - smoothstep(0.03, 0.55, reflected.y);
+                sky = mix(vec3<f32>(0.105, 0.37, 0.78), vec3<f32>(0.82, 0.91, 0.96),
+                    horizon * 0.82 + cloud * 0.18);
+                sky_response += horizon * 0.24 + cloud * 0.05;
+            }
+            if terrain.water_motion.w != 0.0 && sun_gain < 0.68 {
+                // Reflect the sky arc, softened by the wind. The rippled normal
+                // already accounts for wave motion and the viewer's position.
+                let phase = mesh_view_bindings::globals.time * 0.251327412
+                    * max(0.0, terrain.water_motion.w);
+                let along = dot(reflected.xz, vec2<f32>(0.86, 0.51));
+                let arc = 0.19 + 0.09 * sin(5.0 * along + phase);
+                let height = reflected.y - arc;
+                let glow = smoothstep(-0.075, 0.04, height)
+                    * (1.0 - smoothstep(0.04, 0.34, height));
+                let night = 1.0 - smoothstep(0.40, 0.68, sun_gain);
+                let tint = mix(vec3<f32>(0.016, 0.21, 0.13), vec3<f32>(0.12, 0.04, 0.22),
+                    smoothstep(0.015, 0.19, height));
+                shaded += tint * glow * night * (1.0 - cloud * 0.65) * water_reflection.z;
+            }
         }
         let sky_weight = clamp(sky_response
             * water_reflection.z, 0.0, 0.35);
@@ -1649,6 +1854,25 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
 }
     }
 }
+    if terrain.sun_plane.z > 0.0 {
+        // Let sky fill cool a cast shadow, while the low sun picks out
+        // bevels and the sunward tips of foliage. Preserve source pigments
+        // under the moon and leave luminous windows to the emission pass.
+        let day = smoothstep(0.43, 0.91, sun_gain);
+        let gap = sun_breaks(surface.world_position.xyz, sun_direction);
+        let face = smoothstep(0.0, 0.9, sunlight_facing);
+        let open_sky = clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0);
+        let fill = mix(vec3<f32>(0.62, 0.65, 0.75), vec3<f32>(0.84, 0.91, 1.08), open_sky);
+        let beam = mix(vec3<f32>(0.69, 0.81, 0.99), vec3<f32>(1.20, 1.09, 0.93), gap);
+        let light = mix(fill, beam, visibility * (0.27 + 0.73 * face));
+        shaded *= mix(vec3<f32>(1.0), light, day);
+        // Resolve sky occlusion even on flat painted surfaces that receive
+        // direct light. Avoid applying a second directional shadow.
+        shaded *= mix(vec3<f32>(1.0), indirect_occlusion, 0.6 * day);
+    }
+    if terrain.ground_contacts[0].w > 0.0 && surface.world_normal.y > 0.35 && water_reflection.w < 0.5 {
+        shaded *= 1.0 - ground_occlusion(surface.world_position.xyz);
+    }
     // Outdoor mouths admit soft sky light along the approach. Descending
     // shafts remain occluded; neither ladders nor pits become light sources.
     var exit_fill = 0.0;

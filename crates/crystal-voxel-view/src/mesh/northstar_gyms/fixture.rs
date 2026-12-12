@@ -1,0 +1,175 @@
+//! One authenticated sixteen-pixel footprint. All modeling coordinates are
+//! local to the drawing, including its live (possibly animated) atlas UVs.
+
+use bevy::prelude::Vec3;
+
+use crate::mesh::{self, GridGeometry, TerrainMeshData, modeled_interiors};
+use crate::profile::SOURCE_TILE_HEIGHT;
+
+pub(super) type Pigment = [f32; 3];
+pub(super) const INK: Pigment = [0.025, 0.036, 0.084];
+pub(super) const STEEL: Pigment = [0.105, 0.165, 0.255];
+pub(super) const BRASS: Pigment = [0.94, 0.49, 0.095];
+pub(super) const CREAM: Pigment = [1., 0.84, 0.46];
+pub(super) const CEDAR: Pigment = [0.42, 0.135, 0.059];
+pub(super) const WALNUT: Pigment = [0.145, 0.042, 0.04];
+
+pub(super) struct Fixture<'a> {
+    mesh: &'a mut TerrainMeshData,
+    origin: Vec3,
+    scale: Vec3,
+    atlas: [f32; 4],
+    pub(super) at: [i32; 2],
+}
+
+impl<'a> Fixture<'a> {
+    pub(super) fn new(
+        mesh: &'a mut TerrainMeshData,
+        grid: &GridGeometry,
+        i: usize,
+        at: [i32; 2],
+    ) -> Self {
+        let x = i % grid.width;
+        let z = i / grid.width;
+        let (west, _, north, _) = grid.bounds(x, z);
+        let (u, _, v, _) = grid.uv(x, z);
+        let (_, right, _, bottom) = grid.uv(x + 1, z + 1);
+        Self {
+            mesh,
+            origin: Vec3::new(west, 0., north),
+            scale: Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height)
+                / SOURCE_TILE_HEIGHT,
+            atlas: [u, v, right, bottom],
+            at,
+        }
+    }
+
+    pub(super) fn furnish(&mut self, name: &str, room: &str, height: f32) {
+        // A fading prop always reveals the native motif. Group the whole
+        // object, including its frame, so the body aperture has no stray bars.
+        self.picture([0., 16.], [0., 0.], [0., 16.]);
+        let paint = self.mesh.textured.positions.len();
+        let solid = self.mesh.solid.positions.len();
+        match name {
+            // Keep the fir directly in front of the northern Star below
+            // the dial at the default 45-degree pitch.
+            "spruce" if room == "MnBemidjiGym" && self.at == [8, 3] => self.evergreen(height / 2.),
+            "spruce" | "shore" => self.evergreen(height),
+            "birch" => self.birch(height),
+            "archive_arch" | "archive_door" => self.archive(name),
+            "cut" | "bush" => self.coppice(name == "cut"),
+            "logs" => self.log_barricade(),
+            "crag" | "geode" | "frost" => self.outcrop(name, height),
+            "bluff" => self.bluff(height),
+            "arc" => self.electrodes(height),
+            "canoe" => self.canoe_rack(),
+            "lamp" | "spire" | "lake_post" => self.lantern(height),
+            "sun" | "moon" | "star" => self.astrolabe(name, height),
+            "care" | "prairie" | "current" | "capitol" | "wind" | "lake" | "pine" | "harbor" => {
+                self.crest(name, height);
+            }
+            "glass" | "window" | "library" | "pennant" => self.bay(name, room, height),
+            "gear" | "fan" | "coil" | "breaker" | "control" => self.machine(name, height),
+            _ => self.fittings(name, room, height),
+        }
+        if height >= SOURCE_TILE_HEIGHT {
+            for (surface, start) in [
+                (&mut self.mesh.textured, paint),
+                (&mut self.mesh.solid, solid),
+            ] {
+                let end = surface.positions.len();
+                if start < end {
+                    surface.cutaway_ranges.push(start..end);
+                }
+            }
+        }
+    }
+
+    fn point(&self, point: [f32; 3]) -> [f32; 3] {
+        (self.origin + self.scale * Vec3::from_array(point)).to_array()
+    }
+
+    pub(super) fn block(&mut self, [w, e, low, high, n, s]: [f32; 6], color: Pigment) {
+        let [a, b, c] = self.point([w, low, n]);
+        let [d, e, f] = self.point([e, high, s]);
+        modeled_interiors::architecture_box(&mut self.mesh.solid, [a, d, b, e, c, f], color);
+    }
+
+    pub(super) fn face(&mut self, points: [[f32; 3]; 4], color: Pigment) {
+        let vertices = points.map(|p| self.point(p));
+        let normal = normal(vertices);
+        let [r, g, b] = color;
+        mesh::append_solid_quad(&mut self.mesh.solid, vertices, normal, [r, g, b, 1.]);
+    }
+
+    // Sloped panels keep the north edge at the top of the native picture.
+    pub(super) fn picture(&mut self, width: [f32; 2], rear: [f32; 2], front: [f32; 2]) {
+        self.inlay(width, rear, front, [0., 0., 16., 16.]);
+    }
+
+    pub(super) fn inlay(
+        &mut self,
+        [w, e]: [f32; 2],
+        [high, n]: [f32; 2],
+        [low, s]: [f32; 2],
+        [left, top, right, bottom]: [f32; 4],
+    ) {
+        let vertices =
+            [[w, high, n], [w, low, s], [e, low, s], [e, high, n]].map(|p| self.point(p));
+        let [u, v, end_u, end_v] = self.atlas;
+        let uv = [[left, top], [left, bottom], [right, bottom], [right, top]]
+            .map(|[x, z]| [u + (end_u - u) * x / 16., v + (end_v - v) * z / 16.]);
+        mesh::append_quad(
+            &mut self.mesh.textured,
+            vertices,
+            normal(vertices),
+            uv,
+            [1.; 4],
+        );
+    }
+
+    // An octagonal frustum with a three-quad cap. Keep all eight flat facets
+    // for hard lighting on cut stone, turned metal and the tiers of a fir.
+    pub(super) fn drum(
+        &mut self,
+        [x, z]: [f32; 2],
+        [base, top]: [f32; 2],
+        [radius, crown]: [f32; 2],
+        pigment: Pigment,
+    ) {
+        let ring = |y: f32, r: f32| {
+            let d = 0.414 * r;
+            [
+                [-d, -r],
+                [-r, -d],
+                [-r, d],
+                [-d, r],
+                [d, r],
+                [r, d],
+                [r, -d],
+                [d, -r],
+            ]
+            .map(|[dx, dz]| [x + dx, y, z + dz])
+        };
+        let lower = ring(base, radius);
+        let upper = ring(top, crown);
+        for (i, gain) in [0.7, 0.77, 0.9, 0.82, 0.97, 0.85, 0.74, 0.62]
+            .into_iter()
+            .enumerate()
+        {
+            let j = (i + 1) % 8;
+            self.face(
+                [lower[i], lower[j], upper[j], upper[i]],
+                pigment.map(|value| value * gain),
+            );
+        }
+        for cap in [[0, 1, 2, 3], [0, 3, 4, 7], [7, 4, 5, 6]] {
+            self.face(cap.map(|i| upper[i]), pigment);
+        }
+    }
+}
+
+fn normal(vertices: [[f32; 3]; 4]) -> [f32; 3] {
+    let [a, b, c, _] = vertices.map(Vec3::from_array);
+    (b - a).cross(c - a).normalize().to_array()
+}

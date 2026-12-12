@@ -14,12 +14,20 @@ pub(crate) fn lighthouse_stair_support(
 #[path = "terrain_worker/mesh_wire.rs"]
 pub(super) mod worker_wire;
 
+pub(crate) mod atlas_art;
+pub(crate) mod atlas_groves;
+pub(crate) mod atlas_harbor;
+mod atlas_houses;
+mod atlas_promenade;
 #[path = "mesh/house_shell.rs"]
 mod house_shell;
 #[path = "mesh/hull.rs"]
 mod hull;
 #[path = "mesh/live.rs"]
 mod live;
+#[path = "mesh/northstar.rs"]
+mod northstar;
+mod northstar_gyms;
 
 #[path = "mesh/buoy_course.rs"]
 mod buoy_course;
@@ -35,6 +43,7 @@ pub(crate) fn pier_over_water(
 mod beach_banks;
 #[path = "mesh/enclosed_ponds.rs"]
 mod enclosed_ponds;
+mod expedition;
 #[path = "mesh/johto_shore.rs"]
 mod johto_shore;
 #[path = "mesh/kanto_paving.rs"]
@@ -42,6 +51,14 @@ mod kanto_paving;
 #[path = "mesh/kanto_shore.rs"]
 mod kanto_shore;
 mod mineral_paint;
+mod minnesota_architecture;
+mod minnesota_banks;
+mod minnesota_fair;
+mod minnesota_gardens;
+mod minnesota_places;
+mod minnesota_skyline;
+mod minnesota_streets;
+mod mothlight;
 mod mountain_flanks;
 mod outdoor_water;
 #[path = "mesh/pebbles.rs"]
@@ -52,11 +69,16 @@ mod shore_ecology;
 
 #[path = "mesh/background.rs"]
 mod background;
+mod basin_fixtures;
 #[path = "mesh/cable_club.rs"]
 mod cable_club;
 mod cave_crowns;
 #[path = "mesh/cave_enclosure.rs"]
 mod cave_enclosure;
+mod cave_formations;
+pub(super) mod cave_landmarks;
+mod cave_relics;
+mod cave_reliefs;
 mod den_platform;
 mod den_water_boundary;
 mod den_whirlpool;
@@ -69,10 +91,13 @@ mod facility_radio;
 mod facility_tables;
 #[path = "mesh/gate_counters.rs"]
 mod gate_counters;
+mod glacier;
+mod mine_fixtures;
 #[path = "mesh/modeled_dungeons.rs"]
 mod modeled_dungeons;
 #[path = "mesh/native_ground_bindings.rs"]
 mod native_ground_bindings;
+mod northstar_terrain;
 #[path = "mesh/olivine_stage.rs"]
 mod olivine_stage;
 #[path = "mesh/outdoor_signs.rs"]
@@ -109,6 +134,8 @@ mod cave_shore;
 mod city_gardens;
 #[path = "mesh/city_railway.rs"]
 mod city_railway;
+#[path = "mesh/glacier_clearing.rs"]
+mod glacier_clearing;
 #[path = "mesh/gym_scenery.rs"]
 mod gym_scenery;
 #[path = "mesh/hall_machine.rs"]
@@ -176,7 +203,7 @@ pub(crate) fn native_healing_owner_allows(
     modeled_interiors::native_healing_owner_allows(&frame.map_id, &cells, &g, profiles, column, row)
 }
 pub(crate) fn native_clinic_map(map: &str) -> bool {
-    modeled_interiors::kanto_native_floor_map(map) && map.ends_with("Pokecenter1F")
+    modeled_interiors::kanto_native_floor_map(map) && crate::pokecenter::is_lobby(map)
 }
 pub(crate) fn traditional_tabletop_height(
     frame: &VisualWorldFrame,
@@ -530,12 +557,17 @@ pub struct TerrainMeshData {
     /// Authored structures translate at their doorway support; terrain grades
     /// must not bend roof decks through independently tessellated tiles.
     pub(crate) rigid_buildings: Vec<rigid_buildings::Building>,
+    /// Painted roof and front ranges sharing the shell's doorway datum.
+    pub(crate) rigid_paint: Vec<rigid_buildings::Building>,
     pub(crate) scenery: Vec<crate::scenery_surfaces::ScenerySurface>,
     pub(crate) background: Option<RepeatingBackground>,
     pub(crate) tree_instances: Vec<TreeMeshInstance>,
     tree_cache: Option<HashMap<TreeMeshKey, usize>>,
     /// Temporary source-plot occupancy, shared by all trees in one build.
     tree_neighborhood: Option<Vec<bool>>,
+    /// Complete source drawings, keyed by the connected plot's map. Only
+    /// used while assembling the grove recipes for this terrain build.
+    understory_coverage: HashMap<String, Vec<bool>>,
     /// Temporary authored cap ownership, retained through mineral deformation.
     /// Cleared after hidden backing is built; never uploaded to the renderer.
     mineral_cap_ranges: Option<Vec<std::ops::Range<usize>>>,
@@ -4441,6 +4473,7 @@ pub fn audit_cell_coverage_on_map(
             }
         }
     }
+    minnesota_architecture::audit(map_id, &cells, &geometry, &mut coverage);
     for placement in complete_tree_placements(&cells, &geometry) {
         for row in placement.row..placement.row + placement.height {
             for column in placement.column..placement.column + placement.width {
@@ -4933,7 +4966,15 @@ fn outdoor_building_placements(
             crate::building_style::native_structure_tileset(tile.source.tileset_id.as_ref());
         if !matches!(
             model_tileset,
-            "johto" | "johto_modern" | "kanto" | "forest" | "battle_tower_outside"
+            "johto"
+                | "johto_modern"
+                | "kanto"
+                | "forest"
+                | "battle_tower_outside"
+                | "johto_glacier_rail"
+                | "mn_outdoor_johto_stairs"
+                | "mn_outdoor_modern_stairs_glacier_rail"
+                | "mn_detroit_lakes_glacier_rail"
         ) {
             continue;
         }
@@ -5793,28 +5834,16 @@ fn append_grouped_tree_scaled_inner(
         }
     }
 
-    let surface_index = if cells[placement.row * geometry.width + placement.column]
-        .source
-        .tileset_id
-        .as_ref()
-        == "players_house"
-        && placement.ground_tile_index == 0x11
-    {
-        authored_surface_cell(
-            cells,
-            shapes,
-            crate::players_house::FLOOR_TILE,
-            None,
-            placement.base_height,
-            geometry.tile_height,
-        )
-        .ok_or(TerrainMeshError::MissingGroundSample {
-            column: placement.column as u32,
-            row: placement.row as u32,
-            tile_index: crate::players_house::FLOOR_TILE,
-        })?
+    let surface = if object_tileset == "players_house" && placement.ground_tile_index == 0x11 {
+        players_house::fixture_floor(cells, shapes, geometry, placement.base_height).ok_or(
+            TerrainMeshError::MissingGroundSample {
+                column: placement.column as u32,
+                row: placement.row as u32,
+                tile_index: crate::players_house::FLOOR_TILE,
+            },
+        )?
     } else {
-        ground_index
+        [ground_index; 4]
     };
     for local_row in 0..placement.height {
         for local_column in 0..placement.width {
@@ -5824,6 +5853,7 @@ fn append_grouped_tree_scaled_inner(
             if replace_source_surface {
                 claimed[index] = true;
                 let (x0, x1, z0, z1) = geometry.bounds(column, row);
+                let surface_index = surface[(row % 2) * 2 + column % 2];
                 append_top(
                     &mut mesh.textured,
                     [x0, x1, z0, z1],

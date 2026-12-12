@@ -1,0 +1,263 @@
+//! Street fittings in the original Fair footprints. The long avenue is
+//! entirely walkable, including where it turns in front of the grandstand.
+
+use crystal_render_api::{VisualTile, VisualWorldFrame};
+
+use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_solid_quad, modeled_interiors};
+
+mod star_garden;
+
+type Paint = [f32; 3];
+const IRON: Paint = [0.055, 0.106, 0.129];
+const CEDAR: Paint = [0.54, 0.235, 0.071];
+const CREAM: Paint = [0.896, 0.777, 0.485];
+const SPRUCE: Paint = [0.038, 0.264, 0.179];
+
+struct Lot<'a> {
+    surface: &'a mut SurfaceMeshData,
+    x: f32,
+    z: f32,
+    unit: f32,
+}
+
+impl Lot<'_> {
+    fn block(&mut self, [x, y, z]: [f32; 3], [w, h, d]: [f32; 3], color: Paint) {
+        let [cx, cy, cz] = [
+            self.x + x * self.unit,
+            y * self.unit,
+            self.z + z * self.unit,
+        ];
+        let [a, b, c] = [w, h, d].map(|size| size * self.unit * 0.5);
+        modeled_interiors::architecture_box(
+            self.surface,
+            [cx - a, cx + a, cy - b, cy + b, cz - c, cz + c],
+            color,
+        );
+    }
+
+    fn bench(&mut self) {
+        for x in [0.52, 3.48] {
+            for z in [0.47, 1.48] {
+                self.block([x, 0.35, z], [0.16, 0.70, 0.16], IRON);
+            }
+            self.block([x, 0.69, 1.], [0.18, 0.13, 1.39], IRON);
+            self.block([x, 1.10, 0.42], [0.16, 1.30, 0.16], IRON);
+            self.block([x, 0.95, 1.47], [0.14, 0.43, 0.14], IRON);
+            self.block([x, 1.18, 1.], [0.2, 0.12, 1.2], SPRUCE);
+        }
+        for i in 0..4 {
+            self.block([2., 0.8, 0.58 + i as f32 * 0.31], [3.84, 0.14, 0.28], CEDAR);
+        }
+        for y in [1.15, 1.54] {
+            self.block([2., y, 0.57], [3.84, 0.30, 0.14], SPRUCE);
+        }
+        self.block([2., 1.74, 0.53], [3.9, 0.092, 0.23], CREAM);
+    }
+
+    fn planter(&mut self) {
+        self.block([3., 0.31, 2.], [1.51, 0.62, 3.7], CEDAR);
+        self.block([3., 0.60, 2.], [1.63, 0.13, 3.82], CREAM);
+        self.block([3., 0.68, 2.], [1.43, 0.12, 3.64], [0.18, 0.09, 0.032]);
+        for i in 0..7 {
+            let x = if i % 2 == 0 { 2.78 } else { 3.21 };
+            let z = 0.52 + 0.49 * i as f32;
+            let h = 1.15 + 0.09 * (i % 3) as f32;
+            self.block([x, 0.85, z], [0.67, 0.26, 0.57], SPRUCE);
+            self.block([x, 1.05, z], [0.12, 0.62, 0.12], [0.19, 0.47, 0.049]);
+            self.block(
+                [x, h, z],
+                [0.37, 0.26, 0.35],
+                if i % 2 == 0 {
+                    [0.92, 0.087, 0.054]
+                } else {
+                    [1., 0.6, 0.03]
+                },
+            );
+            self.block([x, h + 0.14, z], [0.17, 0.047, 0.16], CREAM);
+        }
+    }
+
+    fn fountain(&mut self) {
+        self.block([1., 0.1, 1.], [1.43, 0.2, 1.43], IRON);
+        self.block([1., 0.75, 1.], [0.9, 1.24, 0.9], SPRUCE);
+        self.block([1., 1.37, 1.], [1.58, 0.28, 1.5], CREAM);
+        self.block([1., 1.52, 1.], [1.25, 0.025, 1.17], [0.09, 0.46, 0.69]);
+        self.block([1., 1.66, 0.42], [0.21, 0.41, 0.22], IRON);
+        self.block([1., 1.86, 0.65], [0.22, 0.17, 0.65], IRON);
+    }
+}
+
+pub(super) fn append(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    claimed: &mut [bool],
+    reserved: &[bool],
+) {
+    for (i, tile) in cells.iter().enumerate() {
+        let source = &tile.source;
+        if source.tileset_id.as_ref() != "mn_state_fair_native"
+            || !matches!(source.metatile_id, 0x71 | 0x85..=0x87)
+            || source.subtile_column != 0
+            || source.subtile_row != 0
+            || frame.scenery_map_at(tile.column, tile.row) != "MnStateFairgrounds"
+        {
+            continue;
+        }
+        let x = i % grid.width;
+        let z = i / grid.width;
+        if x + 4 > grid.width || z + 4 > grid.height {
+            continue;
+        }
+        let indices = (0..4).flat_map(|row| (0..4).map(move |col| i + row * grid.width + col));
+        if indices.clone().any(|j| {
+            let s = &cells[j].source;
+            claimed[j]
+                || reserved[j]
+                || mesh.authored_cells[j].is_some()
+                || s.tileset_id != source.tileset_id
+                || s.metatile_id != source.metatile_id
+                || usize::from(s.subtile_column) != j % grid.width - x
+                || usize::from(s.subtile_row) != j / grid.width - z
+        }) {
+            continue;
+        }
+        let avenue = source.metatile_id == 0x71;
+        let origin = frame.scenery_grid_origin_at(tile.column, tile.row);
+        for j in indices {
+            let (w, e, n, s) = grid.bounds(j % grid.width, j / grid.width);
+            let points = [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]];
+            if avenue {
+                super::new_bark::city_paving::append(
+                    &mut mesh.solid,
+                    points,
+                    grid,
+                    origin.to_array(),
+                    super::new_bark::GroundMaterial::Pavers,
+                    0,
+                );
+            } else {
+                append_solid_quad(
+                    &mut mesh.solid,
+                    points,
+                    [0., 1., 0.],
+                    [0.767, 0.599, 0.364, 1.],
+                );
+            }
+            claimed[j] = true;
+            mesh.authored_cells[j] = Some(if avenue {
+                "northstar/fair-avenue"
+            } else {
+                "northstar/fair-furniture"
+            });
+        }
+        let (west, _, north, _) = grid.bounds(x, z);
+        let mut lot = Lot {
+            surface: &mut mesh.solid,
+            x: west,
+            z: north,
+            unit: grid.tile_height,
+        };
+        let address = [
+            (origin.x + tile.column as i32).div_euclid(2),
+            (origin.y + tile.row as i32).div_euclid(2),
+        ];
+        match (source.metatile_id, address) {
+            (0x85, _) => lot.planter(),
+            (0x86, _) => {
+                lot.bench();
+                if address == [92, 6] {
+                    lot.lemonade();
+                }
+            }
+            (0x87, [14, 4]) => lot.star_fountain(),
+            (0x87, _) => lot.fountain(),
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GridGeometry, TerrainMeshData, append};
+    use crate::mesh::tests::{frame, source_with_tile};
+    use crate::profile::{CellShape, shape_for_source_on_map};
+
+    #[test]
+    fn avenue_and_furniture_respect_the_fair_walking_squares() {
+        let grid = GridGeometry {
+            width: 4,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for (block, address) in [
+            (0x71, [0, 0]),
+            (0x85, [0, 0]),
+            (0x86, [0, 0]),
+            (0x87, [42, 48]),
+            (0x87, [14, 4]),
+            (0x86, [92, 6]),
+        ] {
+            let mut view = frame(
+                4,
+                4,
+                (0..16)
+                    .map(|i| {
+                        let mut s = source_with_tile(block, i % 4, i / 4, 0x3c);
+                        s.tileset_id = "mn_state_fair_native".into();
+                        s
+                    })
+                    .collect(),
+            );
+            view.map_id = "MnStateFairgrounds".into();
+            view.grid_origin = bevy::prelude::IVec2::from_array(address) * 2;
+            if block == 0x71 {
+                for t in &view.tiles {
+                    assert_eq!(
+                        shape_for_source_on_map(&view.map_id, &t.source),
+                        CellShape::Flat
+                    );
+                }
+            }
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; 16],
+                ..Default::default()
+            };
+            let mut claimed = [false; 16];
+            let mut reserved = [false; 16];
+            let cells = view.tiles.iter().collect::<Vec<_>>();
+            reserved[11] = true;
+            append(&mut mesh, &view, &cells, &grid, &mut claimed, &reserved);
+            assert!(!claimed.contains(&true));
+            reserved[11] = false;
+            append(&mut mesh, &view, &cells, &grid, &mut claimed, &reserved);
+            assert!(!claimed.contains(&false));
+            let mut raised = false;
+            for &[x, y, z] in &mesh.solid.positions {
+                if y < 0.001 {
+                    continue;
+                }
+                raised = true;
+                assert!(match block {
+                    0x85 => x > 16.,
+                    0x86 => z < 16.,
+                    0x87 => x < 16. && z < 16.,
+                    _ => false,
+                });
+            }
+            assert_eq!(raised, block != 0x71);
+            assert!(mesh.solid.normals.iter().flatten().all(|n| n.is_finite()));
+            let peak = mesh.solid.positions.iter().map(|p| p[1]).fold(0., f32::max);
+            if block == 0x87 {
+                assert_eq!(peak > 16., address == [14, 4]);
+            }
+            if block == 0x86 {
+                assert_eq!(peak > 14.5, address == [92, 6]);
+            }
+        }
+    }
+}

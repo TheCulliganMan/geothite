@@ -183,15 +183,20 @@ mod tests {
             std::env::var_os("CRYSTAL_RENDER_TEST_PACK").expect("external verified pack"),
         )
         .unwrap();
-        assert!(
-            loaded
-                .pack()
-                .data()
-                .maps
-                .values()
-                .all(|m| m.objects.len() <= 16),
-            "the bound must not omit an original map object"
-        );
+        // Keep the original map budget and check every Minnesota interior.
+        // Large outdoor crowds must bypass the furniture ray budget entirely.
+        for (map, data) in &loaded.pack().data().maps {
+            if data.objects.len() <= rays.len() {
+                continue;
+            }
+            assert!(
+                crate::minnesota::outdoors(map),
+                "{map} exceeds the indoor reveal budget with {} objects",
+                data.objects.len()
+            );
+            f.map_id = map.as_str().into();
+            assert!(targets(&f, &[0.; 256], camera()).is_empty(), "{map}");
+        }
     }
     #[test]
     fn furniture_reveal_uses_npc_only_rays_and_restores_after_the_character_moves() {

@@ -11,12 +11,14 @@ pub(super) struct Member(pub(super) Entity);
 pub(super) struct Region {
     pub(super) members: Vec<Entity>,
     bounds: Option<Bounds>,
+    world_bounds: Option<(Affine3A, Bounds)>,
     unbounded: bool,
     awake: bool,
     selected: bool,
 }
 impl Region {
     pub(super) fn include(&mut self, bounds: Option<Bounds>) {
+        self.world_bounds = None;
         match bounds {
             Some(next) => {
                 if let Some(bounds) = &mut self.bounds {
@@ -28,6 +30,22 @@ impl Region {
             }
             None => self.unbounded = true,
         }
+    }
+
+    fn world_bounds(&mut self, pose: Affine3A) -> Option<Bounds> {
+        if self.unbounded {
+            return None;
+        }
+        // Selection may be suspended across a change of view. Compare the
+        // actual transform even if the ECS change tick has already passed.
+        if let Some((cached_pose, bounds)) = self.world_bounds
+            && cached_pose == pose
+        {
+            return Some(bounds);
+        }
+        let world = transformed(self.bounds?, pose)?;
+        self.world_bounds = Some((pose, world));
+        Some(world)
     }
 }
 
@@ -67,10 +85,10 @@ impl Regions<'_, '_> {
         mut bounds_for: impl FnMut(Entity, Affine3A) -> Option<Bounds>,
     ) -> Selection {
         for entity in self.lost_parents.read() {
-            if let Ok((_, member)) = self.members.get(entity) {
-                if let Ok((_, mut region)) = self.roots.get_mut(member.0) {
-                    region.unbounded = true;
-                }
+            if let Ok((_, member)) = self.members.get(entity)
+                && let Ok((_, mut region)) = self.roots.get_mut(member.0)
+            {
+                region.include(None);
             }
         }
         let lost: EntityHashSet = self.lost_regions.read().collect();
@@ -94,7 +112,7 @@ impl Regions<'_, '_> {
                 if parent.parent() != member.0 {
                     // A reparented member no longer satisfies direct ownership.
                     // Keep its region on the original exact processing path.
-                    region.unbounded = true;
+                    region.include(None);
                 } else {
                     region.include(bounds_for(entity, root.affine().inverse() * world.affine()));
                 }
@@ -109,14 +127,13 @@ impl Regions<'_, '_> {
         };
         selected.entities.extend(self.orphans.iter().copied());
         for (pose, mut region) in &mut self.roots {
-            let bounds = if region.unbounded {
-                None
-            } else {
-                region
-                    .bounds
-                    .and_then(|bounds| transformed(bounds, pose.affine()))
-            };
-            let included = region.awake || conservative_overlap(bounds, rays);
+            // A moving camera changes the rays, not the world-space boxes.
+            // The member pass invalidates a box when its local extent grows.
+            let included = region.awake
+                || conservative_overlap(
+                    region.bypass_change_detection().world_bounds(pose.affine()),
+                    rays,
+                );
             if included != region.selected {
                 selected.changed = true;
                 if included {
@@ -140,7 +157,10 @@ impl Regions<'_, '_> {
             if region.selected {
                 // A formerly intersecting region must finish all visible fades
                 // before sleeping. Hidden fades retain their original state.
-                region.awake = region.members.iter().copied().any(&mut unsettled);
+                let awake = region.members.iter().copied().any(&mut unsettled);
+                if awake != region.awake {
+                    region.awake = awake;
+                }
             }
         }
     }
@@ -183,6 +203,35 @@ fn transformed(bounds: Bounds, pose: Affine3A) -> Option<Bounds> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stationary_bounds_follow_root_motion_and_new_members() {
+        let source = Bounds {
+            min: Vec3::ZERO,
+            max: Vec3::ONE,
+        };
+        let mut region = Region::default();
+        region.include(Some(source));
+        for _ in 0..2 {
+            assert!(
+                region
+                    .world_bounds(Affine3A::IDENTITY)
+                    .expect("initial bounds")
+                    .max
+                    .x
+                    < 2.
+            );
+        }
+        let moved = Affine3A::from_translation(Vec3::X * 6.);
+        assert!(region.world_bounds(moved).expect("translated bounds").min.x > 5.);
+        region.include(Some(Bounds {
+            min: Vec3::ZERO,
+            max: Vec3::splat(5.),
+        }));
+        assert!(region.world_bounds(moved).expect("expanded bounds").max.x >= 11.);
+        region.include(None);
+        assert!(region.world_bounds(moved).is_none());
+    }
 
     #[test]
     fn transformed_region_encloses_rotated_scaled_and_large_coordinate_points() {

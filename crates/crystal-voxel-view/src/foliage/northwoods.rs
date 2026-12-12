@@ -1,0 +1,641 @@
+//! Minnesota tree silhouettes. Each crown grows from the source plot's trunk
+//! and shares its reveal group. The forest library instances the same geometry
+//! as the direct mesher, including blossom sprays and winter boughs.
+
+use std::f32::consts::TAU;
+
+use bevy::prelude::Vec3;
+
+use super::GroveFamily;
+use crate::mesh::SurfaceMeshData;
+use crate::minnesota;
+use crate::minnesota::habitat::{self, Habitat};
+
+mod bole;
+mod broadleaf;
+mod crowns;
+mod fringe;
+mod spray;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub(crate) enum Tree {
+    Spruce,
+    SnowSpruce,
+    Birch,
+    Maple,
+    Crabapple,
+    Oak,
+    WhitePine,
+    SnowPine,
+    Willow,
+    Tamarack,
+    AtlasSpruce,
+    AtlasCedar,
+    AtlasAspen,
+    AtlasMaple,
+    AtlasElm,
+    AtlasOak,
+}
+
+impl Tree {
+    // Append new families at the end. This order is the worker wire format.
+    pub(super) const ALL: [Self; 16] = [
+        Self::Spruce,
+        Self::SnowSpruce,
+        Self::Birch,
+        Self::Maple,
+        Self::Crabapple,
+        Self::Oak,
+        Self::WhitePine,
+        Self::SnowPine,
+        Self::Willow,
+        Self::Tamarack,
+        Self::AtlasSpruce,
+        Self::AtlasCedar,
+        Self::AtlasAspen,
+        Self::AtlasMaple,
+        Self::AtlasElm,
+        Self::AtlasOak,
+    ];
+
+    pub(super) fn at(map: &str, [x, z]: [i32; 2], native: GroveFamily) -> Self {
+        // Paint small stands rather than alternating species in a checkerboard.
+        // An independent seed breaks the edge of each stand.
+        let point = [x as f32 + 1., z as f32 + 1.];
+        let area = Habitat::at(map, point);
+        let [left, top] = habitat::origin(map);
+        let stand = super::variation(
+            (x + left as i32).div_euclid(11),
+            (z + top as i32).div_euclid(9),
+        )
+        .offset[1];
+        let seed = super::variation(x ^ 179, z ^ 43).offset[0];
+        let mix = stand * 0.67 + seed * 0.33;
+        if native == GroveFamily::WinterPine || minnesota::snow_cover(map, point) >= 0.5 {
+            return match area {
+                Habitat::Granite | Habitat::Tamarack if mix > -0.25 => Self::SnowPine,
+                Habitat::Iron | Habitat::Lakes | Habitat::Fen if mix > 0.27 => Self::SnowPine,
+                _ => Self::SnowSpruce,
+            };
+        }
+        crate::mesh::atlas_groves::pick(map, area, seed, mix)
+    }
+
+    pub(super) fn height(self, at: [i32; 2]) -> f32 {
+        let age = super::non_ancient_height_factor(at) - 0.5;
+        match self {
+            Self::Spruce | Self::SnowSpruce => 5.75 + 3.4 * age,
+            Self::Birch => 5.20 + 2.6 * age,
+            Self::Maple => 4.55 + 2.5 * age,
+            Self::Crabapple => 3.85 + 1.6 * age,
+            Self::Oak => 4.20 + 1.8 * age,
+            Self::WhitePine | Self::SnowPine => 5.58 + 2.78 * age,
+            Self::Willow => 4.31 + 1.84 * age,
+            Self::Tamarack => 5.25 + 2.26 * age,
+            // Keep street trees below the roof peaks and broad enough to
+            // retain the silhouettes of the six Atlas models.
+            Self::AtlasSpruce => 4.30 + 1.72 * age,
+            Self::AtlasCedar => 4.05 + 1.83 * age,
+            Self::AtlasAspen => 4.38 + 1.54 * age,
+            Self::AtlasMaple | Self::AtlasElm | Self::AtlasOak => 3.95 + 1.38 * age,
+        }
+    }
+
+    pub(super) fn append(
+        self,
+        mesh: &mut SurfaceMeshData,
+        bounds: [f32; 4],
+        base: f32,
+        tile: f32,
+        at: [i32; 2],
+    ) {
+        let [west, east, north, south] = bounds;
+        let spacing = (east - west).min(south - north);
+        let offset = super::grove_trunk_offset(at, spacing);
+        let root = Vec3::new(
+            (west + east) * 0.5 + offset.x,
+            base,
+            (north + south) * 0.5 + offset.y,
+        );
+        let shape = super::variation(at[0], at[1]);
+        let tree = Canopy {
+            root,
+            width: spacing * shape.width,
+            height: tile * self.height(at),
+            phase: shape.turn + shape.height * 6.8,
+        };
+        let first = mesh.positions.len();
+        self.append_tree(mesh, &tree, spacing);
+        // A cantilever bends most at the tip. All coincident branch and
+        // leaf vertices receive the same flex, including prototype seams.
+        let stiffness = match self {
+            Self::Willow | Self::Birch => 0.047,
+            Self::SnowPine | Self::SnowSpruce | Self::Oak => 0.023,
+            _ => 0.036,
+        };
+        for (position, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
+            let t = ((position[1] - base) / tree.height.max(0.001)).clamp(0., 1.);
+            *uv = [
+                crate::north_light::CROWN_UV,
+                tree.height * stiffness * t * t,
+            ];
+        }
+    }
+
+    fn append_tree(self, mesh: &mut SurfaceMeshData, tree: &Canopy, spacing: f32) {
+        let root = tree.root;
+        tree.roots(mesh, self, spacing);
+        let first = mesh.positions.len();
+        if crate::mesh::atlas_groves::append(mesh, self, root, tree.width, tree.height, tree.phase)
+        {
+            tree.fringe(mesh, first, self);
+            return;
+        }
+        match self {
+            Self::WhitePine | Self::SnowPine => {
+                return tree.white_pine(mesh, self == Self::SnowPine);
+            }
+            Self::Willow => return tree.willow(mesh),
+            Self::Tamarack => return tree.tamarack(mesh),
+            Self::Birch => {
+                tree.birch_trunk(mesh, spacing);
+                return tree.broadleaf(mesh, self, Vec3::new(0.81, 0.72, 0.58));
+            }
+            _ => {}
+        }
+        let bark = Vec3::new(0.245, 0.122, 0.051);
+        let evergreen = matches!(self, Self::Spruce | Self::SnowSpruce);
+        let trunk = if evergreen { 0.92 } else { 0.73 };
+        branch(
+            mesh,
+            root,
+            root + Vec3::Y * tree.height * trunk,
+            spacing * 0.097,
+            bark,
+        );
+        if evergreen {
+            tree.spruce(mesh, self == Self::SnowSpruce);
+        } else {
+            tree.broadleaf(mesh, self, bark);
+        }
+    }
+}
+
+struct Canopy {
+    root: Vec3,
+    width: f32,
+    height: f32,
+    phase: f32,
+}
+
+fn radial(angle: f32) -> Vec3 {
+    let (s, c) = angle.sin_cos();
+    Vec3::new(s, 0., c)
+}
+
+fn vertex(mesh: &mut SurfaceMeshData, p: Vec3, normal: Vec3, color: Vec3) {
+    mesh.positions.push(p.to_array());
+    mesh.normals.push(normal.to_array());
+    mesh.colors.push(color.min(Vec3::ONE).extend(1.).to_array());
+    mesh.uvs.push([0., 0.]);
+}
+
+fn join(mesh: &mut SurfaceMeshData, start: u32, sides: u32) {
+    for i in 0..sides {
+        let a = start + i;
+        let b = start + (i + 1) % sides;
+        mesh.indices
+            .extend([a, b, a + sides, b, b + sides, a + sides]);
+    }
+}
+
+// The first and last vertices are the poles of a closed run of rings.
+fn caps(mesh: &mut SurfaceMeshData, first: u32, last: u32, sides: u32) {
+    for i in 0..sides {
+        let next = (i + 1) % sides;
+        mesh.indices.extend([
+            first,
+            first + 1 + next,
+            first + 1 + i,
+            last,
+            last - sides + i,
+            last - sides + next,
+        ]);
+    }
+}
+
+fn branch(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, radius: f32, bark: Vec3) {
+    let axis = (b - a).normalize();
+    let side = axis.cross(Vec3::X).normalize();
+    let across = side.cross(axis);
+    let sides = if a.x == b.x && a.z == b.z { 8 } else { 6 };
+    for (t, width) in [(0., 1.40), (0.15, 0.91), (0.5, 0.68), (1., 0.23)] {
+        let start = mesh.positions.len() as u32;
+        for i in 0..sides {
+            let (s, c) = (TAU * i as f32 / sides as f32).sin_cos();
+            let n = side * s + across * c;
+            let p = a.lerp(b, t) + n * (radius * width);
+            vertex(mesh, p, n, bark * (0.69 + 0.12 * s + 0.14 * c));
+        }
+        if t > 0. {
+            join(mesh, start - sides, sides);
+        }
+    }
+}
+
+struct Bough {
+    center: Vec3,
+    radius: Vec3,
+    tilt: Vec3,
+    phase: f32,
+    pigment: Vec3,
+}
+
+impl Bough {
+    // Offset three courses around a branch. The outer leaves droop
+    // between folds of new growth. Upward facets hold the snow.
+    fn append(&self, mesh: &mut SurfaceMeshData, snow: bool) {
+        const SIDES: u32 = 8;
+        let first = mesh.positions.len() as u32;
+        vertex(
+            mesh,
+            self.center - Vec3::Y * self.radius.y,
+            Vec3::NEG_Y,
+            self.pigment * 0.37,
+        );
+        for (height, width) in [(-0.46, 0.83), (0.03, 1.), (0.62, 0.76)] {
+            let start = mesh.positions.len() as u32;
+            for i in 0..SIDES {
+                let angle = self.phase + TAU * i as f32 / SIDES as f32 + height * 0.42;
+                let d = radial(angle);
+                let fold = (angle * 3. + self.phase + height).sin() * 0.19
+                    + (angle * 5. - height).cos() * 0.115;
+                let y = height - fold * 0.54 - self.tilt.dot(d) * width;
+                let at = self.center + (d * width * (1. + fold) + Vec3::Y * y) * self.radius;
+                let normal = ((d * width + Vec3::Y * (height + fold) + self.tilt * height)
+                    / self.radius)
+                    .normalize();
+                let light = (0.50 + height * 0.38 + d.z * 0.12 - d.x * 0.07 + fold).clamp(0., 1.);
+                let leaf = self.pigment * (0.31 + light * 0.93)
+                    + Vec3::new(0.085, 0.045, 0.) * light * light;
+                let color = if snow {
+                    let ice = Vec3::new(0.44, 0.66, 0.81).lerp(Vec3::new(0.98, 0.99, 1.), light);
+                    leaf.lerp(ice, ((height + fold + 0.1) * 2.6).clamp(0., 1.))
+                } else {
+                    leaf
+                };
+                vertex(mesh, at, normal, color);
+            }
+            if start > first + 1 {
+                join(mesh, start - SIDES, SIDES);
+            }
+        }
+        let top = mesh.positions.len() as u32;
+        let sun = if snow {
+            Vec3::new(0.92, 0.98, 1.)
+        } else {
+            self.pigment * 1.25
+        };
+        vertex(mesh, self.center + Vec3::Y * self.radius.y, Vec3::Y, sun);
+        caps(mesh, first, top, SIDES);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GroveFamily, SurfaceMeshData, Tree};
+    use crate::foliage;
+    use crate::mesh::TerrainMeshData;
+    use bevy::prelude::Vec3;
+
+    #[test]
+    fn stands_follow_climate_only_in_minnesota_exteriors() {
+        let native = GroveFamily::JohtoPine;
+        let mut spring = false;
+        let mut prairie = false;
+        let mut shore = false;
+        for x in 0..48 {
+            let at = [x * 2, 12];
+            let pick = |map| Tree::at(map, at, native);
+            assert_eq!(native.regional("NewBarkTown", at), native);
+            assert_eq!(native.regional("MnWinonaGym", at), native);
+            assert_eq!(pick("MnEly"), Tree::SnowSpruce);
+            spring |= pick("MnWinona") == Tree::Crabapple;
+            prairie |= pick("MnR02C00R00") == Tree::Oak;
+            shore |= pick("MnR11C00R03") == Tree::Spruce;
+        }
+        assert!(spring && prairie && shore);
+    }
+
+    #[test]
+    fn stands_change_with_the_authored_habitat_and_keep_worker_ids() {
+        for (map, expected) in [
+            ("MnR03C00R00", Tree::Willow),
+            ("MnR11C00R03", Tree::WhitePine),
+            ("MnLayeredFen", Tree::Tamarack),
+            ("MnR12C00R00", Tree::SnowPine),
+        ] {
+            let mut count = 0;
+            for x in (0..64).step_by(2) {
+                for z in (0..48).step_by(2) {
+                    let tree = Tree::at(map, [x, z], GroveFamily::JohtoPine);
+                    count += usize::from(tree == expected);
+                    if map == "MnR12C00R00" {
+                        assert_eq!(
+                            GroveFamily::Minnesota { tree, kanto: false }.label(),
+                            "winter/pine"
+                        );
+                    }
+                }
+            }
+            assert!(count > 96, "{map} lost its {expected:?} stands");
+        }
+        let legacy = [
+            Tree::Spruce,
+            Tree::SnowSpruce,
+            Tree::Birch,
+            Tree::Maple,
+            Tree::Crabapple,
+            Tree::Oak,
+        ];
+        for (ordinal, tree) in legacy.into_iter().enumerate() {
+            assert_eq!(
+                GroveFamily::Minnesota { tree, kanto: false }.code(),
+                5 + ordinal as u8 * 2
+            );
+        }
+        let tree = |map, at| Tree::at(map, at, GroveFamily::JohtoPine);
+        assert_eq!(tree("MnBoundarySafariC00R00", [14, 66]), Tree::Spruce);
+        assert!(matches!(
+            tree("MnR19C00R01", [48, 4]),
+            Tree::Oak | Tree::Crabapple
+        ));
+    }
+
+    #[test]
+    fn campaign_plots_use_atlas_canopies_and_keep_the_snow_line() {
+        // Probe the regional recipe used by both the direct and instanced
+        // meshers. These coordinates sample the landscape, never add trees.
+        let check = |map: &str| {
+            let mut clear = 0;
+            let mut atlas = 0;
+            for x in (0..128).step_by(2) {
+                for z in (0..96).step_by(2) {
+                    let plot = [x, z];
+                    let family = GroveFamily::JohtoPine.regional(map, plot);
+                    let GroveFamily::Minnesota { tree, .. } = family else {
+                        panic!("{map} did not receive a regional canopy");
+                    };
+                    let point = [x as f32 + 1., z as f32 + 1.];
+                    let snowy = crate::minnesota::snow_cover(map, point) >= 0.5;
+                    assert_eq!(
+                        matches!(tree, Tree::SnowSpruce | Tree::SnowPine),
+                        snowy,
+                        "{map} {plot:?}"
+                    );
+                    clear += usize::from(!snowy);
+                    atlas += usize::from(matches!(
+                        tree,
+                        Tree::AtlasSpruce
+                            | Tree::AtlasCedar
+                            | Tree::AtlasAspen
+                            | Tree::AtlasMaple
+                            | Tree::AtlasElm
+                            | Tree::AtlasOak
+                    ));
+                }
+            }
+            if clear > 0 {
+                assert!(
+                    atlas * 2 >= clear,
+                    "{map} used Atlas trees on {atlas}/{clear} clear plots"
+                );
+            }
+        };
+        for route in 1..=20 {
+            check(&format!("MnR{route:02}C00R00"));
+        }
+        for column in 0..2 {
+            for row in 0..3 {
+                check(&format!("MnBoundarySafariC0{column}R0{row}"));
+            }
+        }
+        for map in [
+            "MnBemidji",
+            "MnBemidjiNorthwoods",
+            "MnBoundaryWaters",
+            "MnBrainerd",
+            "MnDetroitLakes",
+            "MnDetroitLakesApproach",
+            "MnDevilsKettle",
+            "MnDuluth",
+            "MnEly",
+            "MnElyShorePass",
+            "MnFieldMargin",
+            "MnFormerShores",
+            "MnGrandMarais",
+            "MnGrandRapids",
+            "MnInternationalFalls",
+            "MnLakeItasca",
+            "MnLayeredFen",
+            "MnLeechLake",
+            "MnMankato",
+            "MnMaraisCedarApproach",
+            "MnMilleLacs",
+            "MnMinneapolis",
+            "MnMississippiConfluenceC00R00",
+            "MnMississippiLowerWoodsC00R00",
+            "MnMississippiUpstreamWoodsC00R00",
+            "MnMississippiWinonaMouth",
+            "MnMoorhead",
+            "MnPreservePineEntry",
+            "MnR08C00R01",
+            "MnR19C00R01",
+            "MnR20C01R00",
+            "MnRainyRiverIcefields",
+            "MnRochester",
+            "MnStCloud",
+            "MnStPaul",
+            "MnStaplesRailJunction",
+            "MnStateFairgrounds",
+            "MnTallTaleTrail",
+            "MnWinona",
+        ] {
+            check(map);
+        }
+    }
+
+    #[test]
+    fn worker_preserves_species_and_source_terraces() {
+        for code in 0..5 {
+            assert_eq!(
+                GroveFamily::from_code(code).expect("legacy family").code(),
+                code
+            );
+        }
+        for tree in Tree::ALL {
+            for kanto in [true, false] {
+                let family = GroveFamily::Minnesota { tree, kanto };
+                assert_eq!(GroveFamily::from_code(family.code()), Some(family));
+            }
+        }
+        assert_eq!(GroveFamily::from_code(u8::MAX), None);
+    }
+
+    #[test]
+    fn crown_flex_is_scaled_and_rooted_on_each_planted_terrace() {
+        for tree in Tree::ALL {
+            let mut mesh = SurfaceMeshData::default();
+            tree.append(&mut mesh, [-1., 1., -1., 1.], 7., 1., [4, 6]);
+            let mut maximum = 0.0_f32;
+            for (v, uv) in mesh.positions.iter().zip(&mesh.uvs) {
+                assert_eq!(uv[0], crate::north_light::CROWN_UV);
+                if v[1] <= 7. {
+                    assert_eq!(uv[1], 0.);
+                }
+                maximum = maximum.max(uv[1]);
+            }
+            assert!((0.05..0.48).contains(&maximum), "{tree:?}: {maximum}");
+        }
+    }
+
+    #[test]
+    fn crowns_are_full_with_trunks_inside_the_blocked_square() {
+        for tree in Tree::ALL {
+            for at in [[0, 0], [42, 16], [-6, 32]] {
+                let mut mesh = SurfaceMeshData::default();
+                tree.append(&mut mesh, [-1., 1., -1., 1.], 0., 1., at);
+                assert!(mesh.positions.len() < 3000);
+                assert_eq!(mesh.colors.len(), mesh.positions.len());
+                assert!(
+                    mesh.normals
+                        .iter()
+                        .all(|&n| Vec3::from_array(n).is_normalized())
+                );
+                let mut low = Vec3::splat(f32::INFINITY);
+                let mut high = Vec3::splat(f32::NEG_INFINITY);
+                for &p in &mesh.positions {
+                    let p = Vec3::from_array(p);
+                    assert!(p.is_finite() && p.y >= 0.);
+                    if p.y == 0. {
+                        assert!(p.abs().max_element() < 1.);
+                    }
+                    low = low.min(p);
+                    high = high.max(p);
+                }
+                let size = high - low;
+                assert!(size.x > 1.65 && size.z > 1.65, "{tree:?} {size:?}");
+                assert!(size.y > 3.7 && size.y < 10.);
+            }
+        }
+    }
+
+    #[test]
+    fn winona_blossoms_and_kettle_pines_have_distinct_visible_profiles() {
+        let crown = |map, at, expected| {
+            let family = GroveFamily::JohtoPine.regional(map, at);
+            assert_eq!(
+                family,
+                GroveFamily::Minnesota {
+                    tree: expected,
+                    kanto: false
+                }
+            );
+            let mut mesh = TerrainMeshData::default();
+            foliage::append_family_canopy(
+                &mut mesh,
+                [-1., 1., -1., 1.],
+                0.,
+                1.,
+                at,
+                [false; 4],
+                family,
+            );
+            let mesh = mesh.solid;
+            assert_eq!(mesh.cutaway_ranges.len(), 1);
+            assert_eq!(mesh.cutaway_ranges[0], 0..mesh.positions.len());
+            let root = foliage::grove_trunk_offset(at, 2.);
+            let mut low = 0.0_f32;
+            let mut high = 0.0_f32;
+            for &[x, y, z] in &mesh.positions {
+                let radius = (x - root.x).hypot(z - root.y);
+                if y < expected.height(at) * 0.32 {
+                    low = low.max(radius);
+                }
+                if y > expected.height(at) * 0.8 {
+                    high = high.max(radius);
+                }
+            }
+            let pink = mesh
+                .colors
+                .iter()
+                .filter(|c| c[0] > 0.83 && c[1] < 0.82 && c[2] > 0.20)
+                .count();
+            (low, high, pink)
+        };
+        let (_, _, flowers) = crown("MnWinona", [28, 28], Tree::Crabapple);
+        assert!(
+            flowers > 80,
+            "the blossoms should show against their leaves"
+        );
+        let (low, high, _) = crown("MnDevilsKettle", [50, 20], Tree::Spruce);
+        assert!(
+            low > 1. && low > 1.5 * high,
+            "spruce should taper from low whorls"
+        );
+        let (low, high, _) = crown("MnDevilsKettle", [48, 20], Tree::WhitePine);
+        assert!(
+            low < 0.4 && high > 0.8,
+            "white pine should have an open trunk"
+        );
+    }
+
+    #[test]
+    fn rooted_crowns_keep_their_footprint_and_detail_when_a_chunk_moves() {
+        for tree in Tree::ALL {
+            for at in [[0, 0], [-27, 6], [41, 15]] {
+                let mut near = SurfaceMeshData::default();
+                let mut far = SurfaceMeshData::default();
+                tree.append(&mut near, [0., 16., 0., 16.], 0., 8., at);
+                let delta = Vec3::new(-32., 7., 16.);
+                tree.append(&mut far, [-32., -16., 16., 32.], 7., 8., at);
+                assert_eq!(near.indices, far.indices);
+                assert_eq!(near.colors, far.colors);
+                assert_eq!(near.positions.len(), far.positions.len());
+                assert!(
+                    near.indices.len() <= 5200 * 3,
+                    "{tree:?} exceeded its triangle budget"
+                );
+                let offset = foliage::grove_trunk_offset(at, 16.);
+                let mut contacts = 0;
+                for (&p, &q) in near.positions.iter().zip(&far.positions) {
+                    let moved = Vec3::from_array(p) + delta;
+                    assert!(
+                        moved.abs_diff_eq(Vec3::from_array(q), 0.00004),
+                        "{tree:?} at {at:?}"
+                    );
+                    if p[1] == 0. {
+                        let radius = (p[0] - 8. - offset.x).hypot(p[2] - 8. - offset.y);
+                        assert!(
+                            radius < 16. * 0.175,
+                            "roots must leave the crown room to turn"
+                        );
+                        contacts += 1;
+                    }
+                }
+                assert!(
+                    contacts >= 20,
+                    "{tree:?} should meet the ground around the whole trunk"
+                );
+                for face in near.indices.as_chunks::<3>().0 {
+                    let [a, b, c] = face.map(|i| Vec3::from_array(near.positions[i as usize]));
+                    assert!(
+                        (b - a).cross(c - a).length_squared() > 0.,
+                        "{tree:?} has a flat triangle"
+                    );
+                }
+            }
+        }
+    }
+}

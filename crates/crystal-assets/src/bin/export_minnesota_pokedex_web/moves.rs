@@ -11,7 +11,12 @@ use super::{array, badge, esc, href, read, string, title};
 
 pub(super) fn load(root: &Path, moves: &BTreeMap<String, Move>) -> Result<Value> {
     let mut catalog = read(&root.join("northwoods-moves.json"))?;
-    for filename in ["fairy-moves.json", "starter-signature-moves.json"] {
+    for filename in [
+        "fairy-moves.json",
+        "starter-signature-moves.json",
+        "northstar-moves.json",
+        "lakelight-moves.json",
+    ] {
         let path = root.join(filename);
         if path.try_exists()? {
             let supplement = read(&path)?;
@@ -50,10 +55,27 @@ fn merge_supplement(
     if additions.is_empty() {
         return Ok(());
     }
-    catalog["moves"]
+    let entries = catalog["moves"]
         .as_array_mut()
-        .context("missing move definitions")?
-        .extend(additions);
+        .context("missing move definitions")?;
+    entries.extend(additions);
+    if let Some(training) = supplement["training"].as_array() {
+        for lesson in training {
+            if let Some(entry) = entries
+                .iter_mut()
+                .find(|entry| entry["id"] == lesson["move_id"])
+            {
+                entry["learners"]
+                    .as_array_mut()
+                    .context("move learners")?
+                    .push(serde_json::json!({
+                        "species_id": lesson["species_id"],
+                        "runtime_name": lesson["runtime_name"],
+                        "level": lesson["level"]
+                    }));
+            }
+        }
+    }
     if let Some(rules) = supplement["rules"]
         .as_str()
         .filter(|rules| !rules.is_empty())
@@ -270,6 +292,35 @@ mod tests {
         let signatures = animation_cards(&catalog, &[], "/pokedex", Some("signature"), None);
         assert!(signatures.contains("bog_siphon"));
         assert!(!signatures.contains("fairy_wind"));
+    }
+
+    #[test]
+    fn campaign_training_applies_only_when_the_new_moves_are_installed() {
+        let supplement: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../../planning/minnesota/pokemon/northstar-moves.json"
+        ))
+        .expect("Northstar move supplement");
+        let mut catalog = json!({"moves":[{"id":"TIP_UP_STRIKE","learners":[]}],"rules":"Base."});
+        let original = catalog.clone();
+        merge_supplement(&mut catalog, &supplement, &BTreeMap::new()).expect("earlier edition");
+        assert_eq!(catalog, original);
+        let moves = supplement["moves"]
+            .as_array()
+            .expect("new battle moves")
+            .iter()
+            .map(|entry| {
+                let battle: Move = serde_json::from_value(entry["battle"].clone()).expect("move");
+                (battle.name.clone(), battle)
+            })
+            .collect();
+        merge_supplement(&mut catalog, &supplement, &moves).expect("Battles edition");
+        assert_eq!(
+            catalog["moves"][0]["learners"],
+            json!([{
+                "species_id":"MN_318", "runtime_name":"CRAPPELLER", "level":46
+            }])
+        );
+        assert_eq!(catalog["moves"].as_array().expect("merged moves").len(), 8);
     }
 
     #[test]

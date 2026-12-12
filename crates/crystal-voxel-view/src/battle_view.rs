@@ -121,6 +121,7 @@ impl Plugin for BattleViewPlugin {
             Shader::from_wesl
         );
         aura::register(app);
+        app.add_systems(Update, shore::drift);
         app.init_resource::<VisualBattleFrame>()
             .init_resource::<crystal_render_api::BattleLocationFrame>()
             .init_resource::<EncounterTerrain>()
@@ -439,7 +440,7 @@ fn resolve_battle_profile(
 #[derive(Component)]
 struct BattleLight;
 #[derive(Component)]
-struct BattleArena;
+struct BattleArena(VisualBattleEnvironment);
 #[derive(Component)]
 struct BattleContactShadow(VisualBattleSide, GroundShade);
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -687,15 +688,14 @@ fn low_body_shadow_bounds(
 
 #[derive(Resource, Default)]
 struct BattleScene {
-    // Actor/material unit tests run without a world producer. Production
-    // admission always requires the witnessed encounter map.
+    // Actor/material unit tests run without a world producer.
     #[cfg(test)]
     isolated_renderer_test: bool,
     #[cfg(test)]
     layout_fits: u64,
     surface_white_strength: Option<f32>,
     actors: [Option<ActorInstance>; 2],
-    species_meshes: HashMap<Arc<str>, Option<Arc<SurfaceMeshData>>>,
+    species_meshes: HashMap<Arc<str>, Option<&'static SurfaceMeshData>>,
     species_bounds: HashMap<Arc<str>, BattleModelBounds>,
     skin_inverse_binds: HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
     surface_material: Handle<StandardMaterial>,
@@ -872,6 +872,22 @@ fn layout_uses_species_model(frame: &VisualBattleFrame, battler: &VisualBattleBa
     battler.allow_species_model || normal_send_out_envelope(frame, battler)
 }
 
+impl BattleScene {
+    /// Keep one neutral mesh per immutable rig. Only palette variants and GPU
+    /// uploads need their own storage, even after many different encounters.
+    fn cache_species(&mut self, id: &str) {
+        if self.species_meshes.contains_key(id) {
+            return;
+        }
+        let mesh = crate::battle_species_models::rig(id).map(|rig| &rig.neutral);
+        if let Some(data) = mesh {
+            self.species_bounds
+                .insert(Arc::from(id), BattleModelBounds::from_surface(data));
+        }
+        self.species_meshes.insert(Arc::from(id), mesh);
+    }
+}
+
 fn modeled_layout_body(
     scene: &mut BattleScene,
     battler: &VisualBattleBattler,
@@ -879,18 +895,7 @@ fn modeled_layout_body(
     battler
         .pokedex_size_m
         .filter(|v| v.is_finite() && *v > 0.0)?;
-    if !scene.species_meshes.contains_key(battler.model_id()) {
-        let mesh = crate::battle_species_models::mesh(battler.model_id()).map(Arc::new);
-        if let Some(data) = &mesh {
-            scene.species_bounds.insert(
-                Arc::from(battler.model_id()),
-                BattleModelBounds::from_surface(data),
-            );
-        }
-        scene
-            .species_meshes
-            .insert(Arc::from(battler.model_id()), mesh);
-    }
+    scene.cache_species(battler.model_id());
     if let Some(bounds) = scene.species_bounds.get(battler.model_id()) {
         if let Some(scale) = crate::battle_layout::model_scale(
             &battler.species_id,
@@ -931,6 +936,7 @@ struct PendingBattleCameraFit {
 
 fn sync_battle_layout(
     frame: Res<VisualBattleFrame>,
+    reduced: Option<Res<crate::ReducedMotion>>,
     canvas: Res<VisualBattleCanvas>,
     ui_bounds: Res<BattleUiBounds>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
@@ -1192,8 +1198,11 @@ fn sync_battle_layout(
         } else {
             bodies
         };
-        let next = if shot_bodies.iter().flatten().any(|body| body.glyph_plane)
-            && let Some(mut readable) = next.readable_glyphs(shot_bodies)
+        let next = if shot_bodies
+            .iter()
+            .flatten()
+            .any(|body| body.glyph_plane || body.regional && scenery.accepted())
+            && let Some(mut readable) = next.readable_portraits(shot_bodies)
         {
             if !scenery.accepted() || scenery.constrain_layout(&mut readable, shot_bodies, viewport)
             {
@@ -1216,7 +1225,11 @@ fn sync_battle_layout(
         } else {
             bodies
         };
-        let next = battle_camera::shot(base, shot_bodies, &frame);
+        let next = if frame.map_id.starts_with("Mn") && reduced.as_deref().is_some_and(|v| v.0) {
+            base.clone()
+        } else {
+            battle_camera::shot(base, shot_bodies, &frame)
+        };
         if next.camera == layout.camera {
             return;
         }
@@ -1490,18 +1503,14 @@ fn setup_battle_scene(
         ..default()
     });
     scene.fallback_mesh = meshes.add(Rectangle::new(FALLBACK_CARD_HEIGHT, FALLBACK_CARD_HEIGHT));
-    scene.particle_mesh = meshes.add(
-        Sphere::new(1.0)
-            .mesh()
-            .ico(1)
-            .expect("valid low-poly particle"),
-    );
+    scene.particle_mesh = meshes.add(flourish::crystal());
     for element in [
         "NORMAL", "FIRE", "WATER", "GRASS", "ELECTRIC", "ICE", "PSYCHIC", "POISON", "FAIRY",
     ] {
         let color = element_color(element);
         let material = materials.add(StandardMaterial {
             base_color: rgb(color),
+            alpha_mode: AlphaMode::Blend,
             unlit: true,
             ..default()
         });
@@ -1929,6 +1938,7 @@ fn sync_battle_scene(
         ResMut<Assets<SkinnedMeshInverseBindposes>>,
         Res<EncounterTerrain>,
         Res<trainers::BattleTrainers>,
+        Option<Res<crate::ReducedMotion>>,
     ),
     flash_mode: Res<BattleFlashMode>,
     time: Res<Time>,
@@ -1961,7 +1971,7 @@ fn sync_battle_scene(
         ),
     >,
     mut arenas: Query<
-        (&mut Visibility, &mut Transform),
+        (Entity, &BattleArena, &mut Visibility, &mut Transform),
         (
             With<BattleArena>,
             Without<BattleCamera>,
@@ -2020,7 +2030,7 @@ fn sync_battle_scene(
         ),
     >,
 ) {
-    let (settings, layout, captures, capture_bridge, mut inverse_binds, scenery, trainers) =
+    let (settings, layout, captures, capture_bridge, mut inverse_binds, scenery, trainers, reduced) =
         presentation;
     #[cfg(feature = "operation-trace")]
     let _span = bevy::log::info_span!("crystal_battle_render_sync").entered();
@@ -2041,14 +2051,19 @@ fn sync_battle_scene(
         }
     }
     let ground_clearance = scenery.permits_displacements(&layout, support_offsets);
-    let map_ready = scenery.accepted();
+    // Scripted encounters, restored battles and some tight indoor spaces
+    // have no safe field-camera solution. Keep Northstar in the 3D battle
+    // pipeline, without inventing a witnessed location or altering combat.
+    // Give pending field work its normal transition budget first.
+    let regional_stage = !scenery.accepted()
+        && frame.map_id.starts_with("Mn")
+        && (!frame.preparing || !scenery.preparation_pending());
+    let map_ready = scenery.accepted() || regional_stage;
     #[cfg(test)]
     let map_ready = map_ready || scene.isolated_renderer_test;
     let active = settings.enabled
         && frame.active
         && !frame.use_source_scene
-        // Only the retained encounter map can supply a battle background.
-        // Keep original presentation while it prepares; never substitute an arena.
         && map_ready
         && valid.is_ok()
         && capture_bridge.allows_scene()
@@ -2111,6 +2126,9 @@ fn sync_battle_scene(
             // Dedicated forests retain the existing authored atmosphere.
             let fog_color = if frame.map_id.starts_with("Route") {
                 sky.with_alpha(0.12)
+            } else if regional_stage {
+                // Keep the distant shoreline visible through the lake haze.
+                sky.with_alpha(0.38)
             } else {
                 sky
             };
@@ -2126,8 +2144,39 @@ fn sync_battle_scene(
             Visibility::Hidden
         });
     }
-    for (mut visibility, _) in &mut arenas {
-        visibility.set_if_neq(Visibility::Hidden);
+    // Keep one stage and its moving parts. Camera changes and party swaps
+    // can adjust the spacing without rebuilding scenery.
+    let mut create_stage = active && regional_stage;
+    let stage_pose = Transform::from_scale(Vec3::new(layout.arena_scale, 1., layout.arena_scale));
+    for (entity, stage, mut visibility, mut transform) in &mut arenas {
+        if !create_stage {
+            visibility.set_if_neq(Visibility::Hidden);
+        } else if stage.0 == frame.environment {
+            visibility.set_if_neq(Visibility::Visible);
+            transform.set_if_neq(stage_pose);
+            create_stage = false;
+        } else {
+            commands.entity(entity).despawn();
+        }
+    }
+    if create_stage {
+        let mut geometry = arena_mesh(frame.environment);
+        if scene.vertex_lighting {
+            geometry.colors = vertex_lit_colors(&geometry, Quat::IDENTITY);
+        }
+        let stage = commands
+            .spawn((
+                BattleArena(frame.environment),
+                Mesh3d(meshes.add(geometry.into_mesh())),
+                MeshMaterial3d(scene.surface_material.clone()),
+                stage_pose,
+                Visibility::Visible,
+                RenderLayers::layer(BATTLE_LAYER),
+            ))
+            .id();
+        if frame.environment == VisualBattleEnvironment::Water {
+            shore::populate(&mut commands, &mut meshes, &scene.surface_material, stage);
+        }
     }
     if !active {
         for (_, mut visibility, _) in &mut actors {
@@ -2204,17 +2253,8 @@ fn sync_battle_scene(
             }
             continue;
         };
-        if battler.allow_species_model && !scene.species_meshes.contains_key(battler.model_id()) {
-            let mesh = crate::battle_species_models::mesh(battler.model_id()).map(Arc::new);
-            if let Some(data) = &mesh {
-                scene.species_bounds.insert(
-                    Arc::from(battler.model_id()),
-                    BattleModelBounds::from_surface(data),
-                );
-            }
-            scene
-                .species_meshes
-                .insert(Arc::from(battler.model_id()), mesh);
+        if battler.allow_species_model {
+            scene.cache_species(battler.model_id());
         }
         let modeled_data = if layout_uses_species_model(&frame, battler)
             && !uses_source_picture(&frame, battler)
@@ -2226,7 +2266,7 @@ fn sync_battle_scene(
             scene
                 .species_meshes
                 .get(battler.model_id())
-                .cloned()
+                .copied()
                 .flatten()
         } else {
             None
@@ -2235,7 +2275,7 @@ fn sync_battle_scene(
         let skin_rig = modeled
             .then(|| crate::species_rig::for_species(battler.model_id()))
             .flatten();
-        let root_data = modeled_data.as_deref();
+        let root_data = modeled_data;
         let modeled_bounds = modeled_data
             .as_ref()
             .and_then(|_| scene.species_bounds.get(battler.model_id()))
@@ -2309,9 +2349,9 @@ fn sync_battle_scene(
                     .and_then(|(data, bounds)| low_body_shadow_bounds(data, bounds))
             });
             let appearance_data = root_data.and_then(|data| {
-                battler
-                    .model_palette
-                    .map(|palette| Arc::new(crate::pokemon_appearance::mesh(data, palette)))
+                battler.model_palette.map(|palette| {
+                    Arc::new(crate::pokemon_appearance::mesh(data, palette, skin_rig))
+                })
             });
             let (mesh, neutral_colors) =
                 appearance_data
@@ -2572,10 +2612,23 @@ fn sync_battle_scene(
         }
         visibility.set_if_neq(Visibility::Visible);
     }
-    // HP loss is a HUD tween, not permission to invent impact sparks. Capture
-    // and reveal sequences retain their actual source renderer until modeled.
-    for (_, mut visibility, _) in &mut effects {
-        visibility.set_if_neq(Visibility::Hidden);
+    // Only the move program emits these. The HP tween, capture and reveal
+    // sequences own no trail, even when they overlap a previous move.
+    let trail =
+        flourish::Trail::from_frame(&frame, &layout, reduced.as_deref().is_some_and(|v| v.0));
+    for (i, &entity) in scene.particles.iter().enumerate() {
+        let Ok((mut transform, mut visibility, mut material)) = effects.get_mut(entity) else {
+            continue;
+        };
+        if let Some((pose, color)) = trail.as_ref().and_then(|trail| trail.sample(i)) {
+            transform.set_if_neq(pose);
+            if material.0 != scene.particle_materials[color] {
+                material.0 = scene.particle_materials[color].clone();
+            }
+            visibility.set_if_neq(Visibility::Visible);
+        } else {
+            visibility.set_if_neq(Visibility::Hidden);
+        }
     }
     for (_, mut visibility) in &mut balls {
         visibility.set_if_neq(Visibility::Hidden);
@@ -2704,7 +2757,7 @@ fn sync_battle_source_registration(
             .as_ref()
             .filter(|actor| actor.key.modeled)
             .and_then(|actor| scene.species_meshes.get(&actor.key.species))
-            .cloned()
+            .copied()
             .flatten()?;
         let actor = scene.actors[index].as_mut()?;
         let view = if let Some((_, _, _, bounds)) =
@@ -2750,7 +2803,7 @@ fn register_battle_row_actors(
         let data = scene.actors[index]
             .as_ref()
             .and_then(|actor| scene.species_meshes.get(&actor.key.species))
-            .cloned()
+            .copied()
             .flatten();
         let Some(actor) = scene.actors[index].as_mut() else {
             continue;
@@ -3231,74 +3284,12 @@ fn element_color(element: &str) -> [f32; 4] {
         _ => [1.0, 0.85, 0.59, 1.0],
     }
 }
-fn particle_pose(cues: &[VisualBattleCue], i: usize, elapsed: f32) -> Option<(Vec3, f32, usize)> {
-    let cue = cues
-        .iter()
-        .find(|cue| cue.kind == VisualBattleCueKind::Impact)
-        .or_else(|| {
-            cues.iter().find(|cue| {
-                matches!(
-                    cue.kind,
-                    VisualBattleCueKind::Move | VisualBattleCueKind::SendOut
-                )
-            })
-        })?;
-    let angle = i as f32 * 2.399_963;
-    let origin = side_position(cue.side) + Vec3::Y;
-    match cue.kind {
-        VisualBattleCueKind::Impact => {
-            let phase = (elapsed * 3.0 + i as f32 / PARTICLES as f32).fract();
-            let vector = Vec3::new(angle.cos(), 0.4 + (i % 4) as f32 * 0.25, angle.sin());
-            Some((origin + vector * phase * 0.9, 0.065 * (1.0 - phase), 0))
-        }
-        VisualBattleCueKind::SendOut => {
-            if cue.progress > 0.65 {
-                return None;
-            }
-            let radius = cue.progress * 2.4;
-            Some((
-                origin
-                    + Vec3::new(
-                        angle.cos() * radius,
-                        angle.sin() * radius,
-                        (angle * 0.7).sin() * radius,
-                    ),
-                0.045,
-                4,
-            ))
-        }
-        VisualBattleCueKind::Move => {
-            if cue.progress < 0.12 || cue.progress > 0.88 {
-                return None;
-            }
-            let phase = ((cue.progress - 0.12) / 0.76 - i as f32 * 0.018).clamp(0.0, 1.0);
-            if phase == 0.0 {
-                return None;
-            }
-            if cue.damaging && element_index(&cue.element) != 0 {
-                let target = side_position(cue.side.opposite()) + Vec3::Y;
-                let drift = Vec3::new(angle.cos(), angle.sin(), (angle * 0.8).sin()) * 0.13;
-                Some((
-                    origin.lerp(target, phase) + drift,
-                    0.07 + (i % 3) as f32 * 0.023,
-                    element_index(&cue.element),
-                ))
-            } else if !cue.damaging {
-                let a = angle + elapsed * 2.3;
-                Some((
-                    origin + Vec3::new(a.cos() * 0.55, phase * 1.4 - 0.5, a.sin() * 0.55),
-                    0.055,
-                    element_index(&cue.element),
-                ))
-            } else {
-                None
-            }
-        }
-        _ => None,
-    }
-}
 
-#[cfg(test)]
+#[path = "battle_flourish.rs"]
+mod flourish;
+#[path = "battle_shore.rs"]
+mod shore;
+
 fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
     let p = palette(environment);
     let mut mesh = SurfaceMeshData::default();
@@ -3310,7 +3301,14 @@ fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
         96,
         p.ground,
     );
-    append_cylinder(&mut mesh, Vec3::new(0.0, -0.02, 0.0), 5.4, 0.10, 64, p.edge);
+    append_cylinder(
+        &mut mesh,
+        Vec3::new(0.0, -0.02, 0.0),
+        5.4,
+        0.082,
+        64,
+        p.edge,
+    );
     append_cylinder(
         &mut mesh,
         Vec3::new(0.0, 0.035, 0.0),
@@ -3323,6 +3321,11 @@ fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
         let center = side_position(side) - Vec3::Y * 0.036;
         append_ring(&mut mesh, center, 1.48, 1.53, p.accent);
         append_ring(&mut mesh, center, 1.56, 1.59, p.edge);
+    }
+    shore::inlay(&mut mesh, p);
+    if environment == VisualBattleEnvironment::Water {
+        shore::append(&mut mesh);
+        return mesh;
     }
     let interior = environment == VisualBattleEnvironment::Interior;
     for i in 0..28 {
@@ -3398,8 +3401,6 @@ fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
                     );
                 }
             }
-        } else if i % 2 == 0 {
-            append_ring(&mut mesh, center + Vec3::Y * 0.01, 1.1, 1.12, p.accent);
         }
     }
     if interior {
@@ -3499,7 +3500,6 @@ fn append_cone(
         );
     }
 }
-#[cfg(test)]
 fn append_ring(mesh: &mut SurfaceMeshData, center: Vec3, inner: f32, outer: f32, color: [f32; 4]) {
     for i in 0..64 {
         let a = i as f32 / 64.0 * TAU;
@@ -4648,7 +4648,7 @@ pub(super) mod tests {
             progress: 0.5,
             damaging: true,
         };
-        assert!(particle_pose(&[cue], 0, 0.5).is_none());
+        assert!(flourish::tests::sample(cue).is_none());
     }
     #[test]
     fn fairy_cues_use_the_registered_rose_material() {
@@ -4662,7 +4662,7 @@ pub(super) mod tests {
             progress: 0.5,
             damaging: true,
         };
-        assert_eq!(particle_pose(&[cue], 0, 0.5).map(|pose| pose.2), Some(8));
+        assert_eq!(flourish::tests::sample(cue).map(|pose| pose.1), Some(8));
     }
     #[test]
     fn faint_and_switch_poses_never_produce_invalid_transforms() {
@@ -4774,7 +4774,7 @@ pub(super) mod tests {
         }
     }
 
-    pub(super) fn headless_battle_app() -> App {
+    pub(crate) fn headless_battle_app() -> App {
         headless_battle_app_with_asset_setup(false)
     }
 
@@ -5791,7 +5791,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn production_scene_requires_the_witnessed_map_and_never_allocates_an_arena() {
+    fn nonregional_scene_requires_the_witnessed_map_and_never_allocates_an_arena() {
         let mut app = headless_battle_app();
         app.world_mut()
             .resource_mut::<BattleScene>()
@@ -5823,6 +5823,43 @@ pub(super) mod tests {
                 .resource::<BattleViewStatus>()
                 .map_scenery_id
                 .is_none()
+        );
+    }
+
+    #[test]
+    fn minnesota_unwitnessed_battle_reuses_one_3d_stage_and_hides_it_on_exit() {
+        let mut app = headless_battle_app();
+        app.world_mut()
+            .resource_mut::<BattleScene>()
+            .isolated_renderer_test = false;
+        {
+            let mut frame = app.world_mut().resource_mut::<VisualBattleFrame>();
+            frame.map_id = "MnVoyageursIce1F".into();
+            frame.environment = VisualBattleEnvironment::Ice;
+        }
+        app.update();
+        let world = app.world_mut();
+        assert!(world.resource::<BattleViewStatus>().active);
+        assert!(
+            world
+                .resource::<BattleViewStatus>()
+                .map_scenery_id
+                .is_none()
+        );
+        let mut query = world.query::<(Entity, &BattleArena, &Mesh3d, &Visibility)>();
+        let (first, arena, mesh, visible) = query.single(world).expect("single regional stage");
+        let mesh = mesh.0.id();
+        assert_eq!(arena.0, VisualBattleEnvironment::Ice);
+        assert_eq!(*visible, Visibility::Visible);
+        app.update();
+        let (second, _, reused, _) = query.single(app.world()).expect("retained stage");
+        assert_eq!(first, second);
+        assert_eq!(reused.0.id(), mesh);
+        app.world_mut().resource_mut::<VisualBattleFrame>().active = false;
+        app.update();
+        assert_eq!(
+            *query.single(app.world()).expect("idle stage").3,
+            Visibility::Hidden
         );
     }
 

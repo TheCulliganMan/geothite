@@ -1,0 +1,134 @@
+//! Shared native LCD and text-only rendering primitives for the Minnesota menus.
+use anyhow::{Result, ensure};
+
+use super::{keepsakes_illustrations, northstar_journal::glyph};
+
+pub(super) type Ink = [u8; 3];
+pub(super) const NIGHT: Ink = [23, 34, 59];
+pub(super) const LAKE: Ink = [30, 67, 81];
+pub(super) const CREAM: Ink = [255, 244, 211];
+pub(super) const MINT: Ink = [130, 231, 203];
+pub(super) const GOLD: Ink = [255, 195, 90];
+pub(super) const CINNAMON: Ink = [136, 46, 40];
+
+pub(super) struct Screen {
+    pub(super) pixels: Vec<u8>,
+    pub(super) labels: Vec<String>,
+}
+
+impl Screen {
+    pub(super) fn new(paint: bool) -> Self {
+        Self {
+            pixels: if paint {
+                vec![0; 160 * 144 * 4]
+            } else {
+                Vec::new()
+            },
+            labels: Vec::new(),
+        }
+    }
+
+    pub(super) fn pixels(self) -> Vec<u8> {
+        self.pixels
+    }
+
+    pub(super) fn rect(&mut self, x: usize, y: usize, w: usize, h: usize, ink: Ink) {
+        if self.pixels.is_empty() {
+            return;
+        }
+        for row in y..y + h {
+            for col in x..x + w {
+                let start = (160 * row + col) * 4;
+                self.pixels[start..start + 4].copy_from_slice(&[ink[0], ink[1], ink[2], 255]);
+            }
+        }
+    }
+
+    pub(super) fn photo(&mut self, scene: usize, top: usize, height: usize) {
+        if self.pixels.is_empty() {
+            return;
+        }
+        let src = keepsakes_illustrations::render(scene);
+        let offset = (96 - height) / 2;
+        self.pixels[640 * top..640 * (top + height)]
+            .copy_from_slice(&src[640 * offset..640 * (offset + height)]);
+    }
+
+    pub(super) fn text(&mut self, x: usize, y: usize, s: &str, color: Ink) -> Result<()> {
+        self.scaled_text(x, y, s, color, 1)
+    }
+
+    pub(super) fn scaled_text(
+        &mut self,
+        x: usize,
+        y: usize,
+        s: &str,
+        color: Ink,
+        scale: usize,
+    ) -> Result<()> {
+        ensure!(
+            s.is_ascii() && x + scale * 6 * s.len() <= 160 && y + 7 * scale <= 144,
+            "text outside LCD: {s}"
+        );
+        if self.pixels.is_empty() {
+            self.labels.push(s.to_owned());
+            return Ok(());
+        }
+        for (i, c) in s.bytes().enumerate() {
+            for (row, bits) in glyph(c).into_iter().enumerate() {
+                for col in 0..5 {
+                    if bits & (16 >> col) != 0 {
+                        self.rect(
+                            x + (i * 6 + col) * scale,
+                            y + row * scale,
+                            scale,
+                            scale,
+                            color,
+                        );
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn prose(&mut self, y: usize, max: usize, s: &str) -> Result<()> {
+        let mut buf = String::new();
+        let mut row = 0;
+        for word in s.split_ascii_whitespace() {
+            if !buf.is_empty() && buf.len() + word.len() + 1 > 24 {
+                self.text(7, y + row * 10, &buf, NIGHT)?;
+                buf.clear();
+                row += 1;
+            }
+            if !buf.is_empty() {
+                buf.push(' ')
+            }
+            buf.push_str(word);
+        }
+        ensure!(row < max, "text too tall: {s}");
+        self.text(7, y + row * 10, &buf, NIGHT)
+    }
+
+    pub(super) fn header(&mut self, title: &str, status: &str, signal: bool) -> Result<()> {
+        self.rect(0, 0, 160, 14, NIGHT);
+        self.rect(0, 14, 160, 1, GOLD);
+        for k in 0..4 {
+            self.rect(
+                5 + k * 3,
+                10 - k * 2,
+                2,
+                k * 2 + 1,
+                if signal { MINT } else { CINNAMON },
+            );
+        }
+        self.text(22, 4, title, CREAM)?;
+        self.text(155 - status.len() * 6, 4, status, GOLD)
+    }
+
+    pub(super) fn footer(&mut self, leading: &str, back: &str) -> Result<()> {
+        self.rect(0, 129, 160, 15, NIGHT);
+        self.text(5, 133, leading, MINT)?;
+        self.text(155 - back.len() * 6, 133, back, GOLD)
+    }
+}

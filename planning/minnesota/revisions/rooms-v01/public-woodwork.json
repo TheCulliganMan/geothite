@@ -1,0 +1,1172 @@
+{
+  "palettes": {
+    "mapleChintz": [
+      [30, 21, 12, 23, 13, 7, 15, 7, 4, 6, 3, 3],
+      [31, 24, 15, 26, 16, 9, 22, 13, 7, 17, 9, 5],
+      [31, 30, 26, 31, 15, 14, 24, 5, 7, 9, 3, 7],
+      [31, 31, 28, 28, 24, 18, 18, 12, 11, 6, 4, 5],
+      [31, 31, 25, 16, 24, 21, 8, 14, 14, 4, 6, 8],
+      [31, 31, 23, 31, 24, 9, 29, 10, 2, 10, 4, 3],
+      [31, 30, 21, 29, 21, 13, 19, 10, 11, 9, 5, 7],
+      [31, 29, 19, 25, 19, 12, 19, 11, 8, 7, 5, 6]
+    ],
+    "balsamChintz": [
+      [30, 21, 12, 23, 13, 7, 15, 7, 4, 6, 3, 3],
+      [31, 24, 15, 26, 16, 9, 22, 13, 7, 17, 9, 5],
+      [30, 31, 24, 18, 27, 18, 6, 16, 13, 3, 7, 8],
+      [31, 31, 28, 28, 24, 18, 18, 12, 11, 6, 4, 5],
+      [31, 31, 25, 16, 24, 21, 8, 14, 14, 4, 6, 8],
+      [31, 31, 23, 31, 24, 9, 29, 10, 2, 10, 4, 3],
+      [29, 30, 20, 18, 23, 11, 7, 14, 9, 3, 6, 6],
+      [31, 29, 19, 25, 19, 12, 19, 11, 8, 7, 5, 6]
+    ],
+    "lakeChintz": [
+      [30, 21, 12, 23, 13, 7, 15, 7, 4, 6, 3, 3],
+      [31, 24, 15, 26, 16, 9, 22, 13, 7, 17, 9, 5],
+      [30, 31, 26, 13, 26, 28, 4, 14, 21, 3, 6, 11],
+      [31, 31, 28, 28, 24, 18, 18, 12, 11, 6, 4, 5],
+      [31, 31, 25, 16, 24, 21, 8, 14, 14, 4, 6, 8],
+      [31, 31, 23, 31, 24, 9, 29, 10, 2, 10, 4, 3],
+      [31, 31, 23, 16, 25, 27, 6, 15, 19, 3, 7, 11],
+      [31, 29, 19, 25, 19, 12, 19, 11, 8, 7, 5, 6]
+    ],
+    "lilacChintz": [
+      [30, 21, 12, 23, 13, 7, 15, 7, 4, 6, 3, 3],
+      [31, 24, 15, 26, 16, 9, 22, 13, 7, 17, 9, 5],
+      [31, 30, 27, 22, 19, 29, 15, 10, 23, 6, 5, 12],
+      [31, 31, 28, 28, 24, 18, 18, 12, 11, 6, 4, 5],
+      [31, 31, 25, 16, 24, 21, 8, 14, 14, 4, 6, 8],
+      [31, 31, 23, 31, 24, 9, 29, 10, 2, 10, 4, 3],
+      [31, 27, 21, 25, 20, 28, 12, 11, 19, 5, 6, 10],
+      [31, 29, 19, 25, 19, 12, 19, 11, 8, 7, 5, 6]
+    ],
+    "maizeChintz": [
+      [30, 21, 12, 23, 13, 7, 15, 7, 4, 6, 3, 3],
+      [31, 24, 15, 26, 16, 9, 22, 13, 7, 17, 9, 5],
+      [31, 31, 23, 31, 23, 7, 21, 11, 5, 8, 4, 6],
+      [31, 31, 28, 28, 24, 18, 18, 12, 11, 6, 4, 5],
+      [31, 31, 25, 16, 24, 21, 8, 14, 14, 4, 6, 8],
+      [31, 31, 23, 31, 24, 9, 29, 10, 2, 10, 4, 3],
+      [31, 30, 21, 29, 20, 10, 15, 11, 8, 6, 5, 6],
+      [31, 29, 19, 25, 19, 12, 19, 11, 8, 7, 5, 6]
+    ]
+  },
+  "tiles": {
+    "chairTowel": {
+      "inks": "3220",
+      "rows": ["3333333333333333", "3011111130000013", "3000000031111113", "3030330131222223", "3012220131222223", "3002220131222223", "3030330132222223", "3000000133333333", "3011111130000013", "3000000131111113", "3111111131111113", "3222222232222223", "3333333333333333", "3012233333322013", "3023333333333203", "3333333333333333"]
+    },
+    "chairCushion": {
+      "inks": "2200",
+      "rows": ["3333333333333333", "3100000000000013", "3111111111111113", "3112222222222113", "3122222222222213", "3122222222222213", "3122222222222213", "3222222222222223", "3111111111111113", "3000000000000003", "3111111111111113", "3222222222222223", "3333333333333333", "3012233333322013", "3023333333333203", "3333333333333333"]
+    },
+    "chairCaned": {
+      "inks": "7700",
+      "rows": ["3333333333333333", "3000000000000003", "3122222222222213", "3121212121212113", "3112121212121213", "3121212121212113", "3112121212121213", "3222222222222223", "3333333333333333", "3000000000000003", "3111111111111113", "3222222222222223", "3333333333333333", "3012233333322013", "3023333333333203", "3333333333333333"]
+    },
+    "chairBlanket": {
+      "inks": "2220",
+      "rows": ["3333333333333333", "3100000000000013", "3111111111111113", "3111222112222113", "3122222112222213", "3033333333322213", "3010101010322213", "3101010101322223", "3010101010333333", "3101010101300003", "3010101010311113", "3111111111322223", "3303030303333333", "3012233333322013", "3023333333333203", "3333333333333333"]
+    },
+    "chairBolster": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3100000000000013", "3111111111111113", "3112222222222113", "3122222112222213", "3122221001222213", "3122222112222213", "3222222222222223", "3333333333333333", "3100000000000013", "3111111111111113", "3222222222222223", "3333333333333333", "3012233333322013", "3023333333333203", "3333333333333333"]
+    },
+    "chairPaper": {
+      "inks": "2233",
+      "rows": ["3333333333333333", "3100000000000013", "3111111111111113", "3112222222222113", "3122222112222213", "3133333223333313", "3300000330000033", "3301111001111033", "3300001001000033", "3301111001111033", "3301101001011033", "3311111331111133", "3333333333333333", "3012111111112103", "3023333333333203", "3333333333333333"]
+    },
+    "studyCedarBough": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000001000323", "3130000022000323", "3130000123210323", "3130001222230323", "3130010222300323", "3130122202220323", "3131022230023323", "3131202220300323", "3132000013000323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyCycleWheel": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130001111000323", "3130123113210323", "3131212112121323", "3131301221031323", "3131102332011323", "3131102332011323", "3131301221031323", "3131212112121323", "3130123113210323", "3130001111000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyHarborSloop": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000030000323", "3130000131000323", "3130001132100323", "3130011132200323", "3130111132210323", "3131111132221323", "3130000030000323", "3133333333333323", "3130112222230323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyWaterLily": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000000323", "3130000110000323", "3130100220010323", "3130220220220323", "3130022222200323", "3130001221000323", "3130000000000323", "3130222212220323", "3131122222211323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studySailingGull": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000000323", "3130000000000323", "3130100000010323", "3131221001221323", "3130012222100323", "3130001221000323", "3130000110000323", "3130000000000323", "3130000000000323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyCampTent": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000000323", "3130001010000323", "3130001210000323", "3130012221000323", "3130121222100323", "3130123322100323", "3131213322210323", "3132223322221323", "3130000000000323", "3131111111111323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyRainDrops": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000100000323", "3130001200000323", "3130012210000323", "3130012221000323", "3130122222100323", "3131212222210323", "3131220112220323", "3131222222210323", "3130112221100323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyWinterStar": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000200000323", "3130200200020323", "3130020200200323", "3130002122000323", "3132221012222323", "3130002122000323", "3130020200200323", "3130200200020323", "3130000200000323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyFieldKit": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000000323", "3130001221000323", "3130002002000323", "3131222222221323", "3132211001122323", "3132210000122323", "3132211001122323", "3132222222222323", "3131222222221323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyGrainStalk": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000100323", "3130000101300323", "3130000123100323", "3130001013000323", "3130012132000323", "3130101201100323", "3130123200000323", "3130012000000323", "3130120100000323", "3130100000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyTulipBud": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000000323", "3130210110120323", "3130221221220323", "3130222222220323", "3130122222210323", "3130001221000323", "3130000110000323", "3130110110110323", "3130121111200323", "3130001221000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "deskBoxes": {
+      "inks": "7000",
+      "rows": ["3333333333333333", "3000000000000003", "3333333333333333", "3000000300000003", "3110011311111113", "3113311311030113", "3222222322222223", "3333333333333333", "3000000300000003", "3110011311111113", "3113311311030113", "3222222322222223", "3333333333333333", "3000000000000003", "3111111111111113", "3333333333333333"]
+    },
+    "deskVolumes": {
+      "inks": "4200",
+      "rows": ["3333333333333333", "3000000000000003", "3333333333333333", "3333033333331233", "3123133313132233", "3013133313031133", "3123130323132233", "3123131323132233", "3123131323132233", "3013030323031133", "3123131323132233", "3223232323232233", "3333333333333333", "3000000000000003", "3111111111111113", "3333333333333333"]
+    },
+    "studyConeFlower": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130001221000323", "3130012222100323", "3130023113200323", "3130121001210323", "3130221001220323", "3130023113200323", "3130001221000323", "3130010110110323", "3130001222200323", "3130000010000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyCabinetKey": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000000323", "3130000001221323", "3130000012002323", "3130000012002323", "3130000112221323", "3130001210000323", "3130012100000323", "3130121200000323", "3131210100000323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyPicnicBasket": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000000323", "3130001221000323", "3130012002100323", "3130020000200323", "3131222222221323", "3131201010121323", "3130210101200323", "3130201010200323", "3130122222100323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyBakersLoaf": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000000323", "3130000000000323", "3130012222210323", "3130121121122323", "3131202102122323", "3132001211123323", "3132111111223323", "3130222222330323", "3130000000000323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studySpoolThread": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000000323", "3130222222200323", "3130030133000323", "3130031223001323", "3130032213010323", "3130031123100323", "3130032213000323", "3130031133000323", "3130222222200323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyLetterSeal": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000000323", "3130000000000323", "3133333333333323", "3133100000013323", "3133010000103323", "3133001221003323", "3133010220103323", "3133100000013323", "3133333333333323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyPostHorn": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000000010323", "3130000000120323", "3130022211220323", "3130211122220323", "3131200012220323", "3132200012120323", "3131210120010323", "3130122210000323", "3130000000000323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyStrawberry": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130000210200323", "3130010122100323", "3130001222100323", "3130122112210323", "3130222222220323", "3130220220220323", "3130122222210323", "3130022112200323", "3130001221000323", "3130000000000323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "studyShelfTea": {
+      "inks": "2222",
+      "rows": ["3333333333333333", "3111111111111113", "3103333333333013", "3130001001000323", "3130010010000323", "3130001001000323", "3130000000000323", "3132222222220323", "3132111112012323", "3132111112020323", "3130222222200323", "3130000000000323", "3131222222210323", "3103333333333013", "3222222222222223", "3333333333333333"]
+    },
+    "liftLantern": {
+      "inks": "5555",
+      "rows": ["3333333333333333", "2111111221111112", "2111133333311112", "2111131221311112", "2113333333333112", "2113200000023112", "2113200110023112", "2113211001123112", "2113200110023112", "2113200000023112", "2113333333333112", "2111131221311112", "2111133333311112", "2222222112222222", "1111111111111111", "3333333333333333"]
+    },
+    "fieldJournals": {
+      "inks": "2300",
+      "rows": ["3333333333333333", "3000000000000003", "3333333333333333", "3301333333333333", "3121321300000013", "3021333311111123", "3121321333333333", "3121301300000113", "3121321311111223", "3021321333333333", "3121321310011113", "3222321322222223", "3333333333333333", "3000000000000003", "3111111111111113", "3333333333333333"]
+    },
+    "readingLamp": {
+      "inks": "5500",
+      "rows": ["3333333333333333", "3000000000000000", "3111111111111111", "3111111111111111", "3111133003311111", "3111122002211111", "3111220110221111", "3112210000122111", "3113333333333111", "3111133003311111", "3111113003111111", "3111113003111111", "3111133003311111", "3111333333332111", "3111122222221111", "3121111111111111"]
+    },
+    "readingBundle": {
+      "inks": "3200",
+      "rows": ["3333333333333333", "0000000000000003", "1111111111111113", "1111111111112113", "1113333333333113", "1130000010033113", "1130111010033113", "1130000010033113", "1130110010033113", "1130000010033113", "1133333333333113", "1131111111133113", "1113333333333113", "1112222222222113", "1111111111111113", "1111111111111113"]
+    },
+    "readingLedgerL": {
+      "inks": "0303",
+      "rows": ["3111111111111111", "3111111111111111", "3111133333333331", "3111300000000003", "3111301110111103", "3111300000000003", "3111301101111103", "3111300000000003", "3111301110111103", "3111300000000003", "3111311111111113", "3111333333333333", "3222222222222222", "3333333333333333", "3000000000000000", "3333333333333333"]
+    },
+    "readingLedgerR": {
+      "inks": "3030",
+      "rows": ["1111111111111113", "1111111111111113", "1333333333311113", "3000000000031113", "3011011111031113", "3000000000031113", "3011101110031113", "3000000000031113", "3011111000031113", "3000000000031113", "3111111111131113", "3333333333331113", "2222222222222223", "3333333333333333", "0000000000000003", "3333333333333333"]
+    },
+    "fossilTray": {
+      "inks": "4400",
+      "rows": ["3333333333333333", "3000000000000003", "3333333333333333", "3333322112233333", "3332200000022333", "3320022112201233", "3320223333211233", "3320230023311233", "3320233112211233", "3321022222102233", "3332100001022333", "3333222222233333", "3333333333333333", "3000000000000003", "3111111111111113", "3333333333333333"]
+    }
+  },
+  "rooms": {
+    "MnBemidjiPokecenter1F": {
+      "source": "mn_clinic_bemidjipokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "balsamChintz",
+      "details": [
+        [7, 5, "44/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairCaned"],
+        [8, 7, "2f", "chairBlanket"]
+      ]
+    },
+    "MnBrainerdPokecenter1F": {
+      "source": "mn_clinic_brainerdpokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "maizeChintz",
+      "details": [
+        [7, 5, "44/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBlanket"],
+        [8, 7, "2f", "chairBolster"]
+      ]
+    },
+    "MnDetroitLakesPokecenter1F": {
+      "source": "mn_clinic_detroitlakespokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "lakeChintz",
+      "details": [
+        [7, 5, "44/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBlanket"],
+        [8, 7, "2f", "chairBolster"]
+      ]
+    },
+    "MnDuluthFieldClinic": {
+      "source": "mn_clinic_duluthfieldclinic",
+      "legacy": "pokecenter",
+      "palette": "lakeChintz",
+      "details": [
+        [7, 5, "48/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairCaned"],
+        [8, 7, "2f", "chairBlanket"]
+      ]
+    },
+    "MnDuluthPokecenter1F": {
+      "source": "mn_clinic_duluthpokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "mapleChintz",
+      "details": [
+        [7, 5, "45/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBlanket"],
+        [8, 7, "2f", "chairBolster"]
+      ]
+    },
+    "MnElyPokecenter1F": {
+      "source": "mn_clinic_elypokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "balsamChintz",
+      "details": [
+        [7, 5, "48/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairCaned"],
+        [8, 7, "2f", "chairBlanket"]
+      ]
+    },
+    "MnGrandMaraisPokecenter": {
+      "source": "mn_clinic_grandmaraispokecenter",
+      "legacy": "pokecenter",
+      "palette": "lilacChintz",
+      "details": [
+        [7, 5, "44/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairCaned"],
+        [8, 7, "2f", "chairBlanket"]
+      ]
+    },
+    "MnGrandRapidsPokecenter1F": {
+      "source": "mn_clinic_grandrapidspokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "maizeChintz",
+      "details": [
+        [7, 5, "45/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBlanket"],
+        [8, 7, "2f", "chairBolster"]
+      ]
+    },
+    "MnInternationalFallsPokecenter1F": {
+      "source": "mn_clinic_internationalfallspokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "lilacChintz",
+      "details": [
+        [7, 5, "48/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBlanket"],
+        [8, 7, "2f", "chairBolster"]
+      ]
+    },
+    "MnLeechLakeCareCabin": {
+      "source": "mn_clinic_leechlakecarecabin",
+      "legacy": "pokecenter",
+      "palette": "balsamChintz",
+      "details": [
+        [7, 5, "48/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairCaned"],
+        [8, 7, "2f", "chairBlanket"]
+      ]
+    },
+    "MnMankatoPokecenter1F": {
+      "source": "mn_clinic_mankatopokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "mapleChintz",
+      "details": [
+        [7, 5, "44/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBolster"],
+        [8, 7, "2f", "chairPaper"]
+      ]
+    },
+    "MnMinneapolisPokecenter1F": {
+      "source": "mn_clinic_minneapolispokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "lilacChintz",
+      "details": [
+        [7, 5, "44/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBolster"],
+        [8, 7, "2f", "chairPaper"]
+      ]
+    },
+    "MnMoorheadPokecenter1F": {
+      "source": "mn_clinic_moorheadpokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "maizeChintz",
+      "details": [
+        [7, 5, "45/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBlanket"],
+        [8, 7, "2f", "chairBolster"]
+      ]
+    },
+    "MnRochesterPokecenter1F": {
+      "source": "mn_clinic_rochesterpokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "mapleChintz",
+      "details": [
+        [7, 5, "44/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBolster"],
+        [8, 7, "2f", "chairPaper"]
+      ]
+    },
+    "MnSplitRockPokecenter1F": {
+      "source": "mn_clinic_splitrockpokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "lakeChintz",
+      "details": [
+        [7, 5, "44/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBlanket"],
+        [8, 7, "2f", "chairBolster"]
+      ]
+    },
+    "MnStCloudPokecenter1F": {
+      "source": "mn_clinic_stcloudpokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "balsamChintz",
+      "details": [
+        [7, 5, "45/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBolster"],
+        [8, 7, "2f", "chairPaper"]
+      ]
+    },
+    "MnStPaulEastAidClinic": {
+      "source": "mn_clinic_stpauleastaidclinic",
+      "legacy": "pokecenter",
+      "palette": "balsamChintz",
+      "details": [
+        [7, 5, "45/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBolster"],
+        [8, 7, "2f", "chairPaper"]
+      ]
+    },
+    "MnStPaulPokecenter1F": {
+      "source": "mn_clinic_stpaulpokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "lakeChintz",
+      "details": [
+        [7, 5, "44/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBolster"],
+        [8, 7, "2f", "chairPaper"]
+      ]
+    },
+    "MnWinonaPokecenter1F": {
+      "source": "mn_clinic_winonapokecenter1f",
+      "legacy": "pokecenter",
+      "palette": "mapleChintz",
+      "details": [
+        [7, 5, "44/2e", "chairTowel"],
+        [8, 5, "2f", "chairCushion"],
+        [7, 7, "2e", "chairBlanket"],
+        [8, 7, "2f", "chairBolster"]
+      ]
+    },
+    "MnBemidjiMart": {
+      "source": "mn_shop_bemidjimart",
+      "legacy": "mart",
+      "palette": "balsamChintz",
+      "details": [
+        [5, 0, "44/13", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4c/13", "windowSeatSE"],
+        [5, 4, "4c/13", "studyCedarBough"]
+      ]
+    },
+    "MnBrainerdMart": {
+      "source": "mn_shop_brainerdmart",
+      "legacy": "mart",
+      "palette": "maizeChintz",
+      "details": [
+        [5, 0, "44/13", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4c/13", "windowSeatSE"],
+        [5, 4, "4c/13", "studyCycleWheel"]
+      ]
+    },
+    "MnDetroitLakesMart": {
+      "source": "mn_shop_detroitlakesmart",
+      "legacy": "mart",
+      "palette": "lakeChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4a/13", "windowSeatSE"],
+        [5, 4, "4a/13", "studyHarborSloop"],
+        [8, 4, "4c/13", "studyWaterLily"],
+        [9, 4, "4c/13", "windowSeatSW"]
+      ]
+    },
+    "MnDuluthMart": {
+      "source": "mn_shop_duluthmart",
+      "legacy": "mart",
+      "palette": "mapleChintz",
+      "details": [
+        [5, 0, "44/14", "studySailingGull"],
+        [7, 0, "45/13", "chandelierNW"],
+        [8, 0, "46/13", "chandelierNE"],
+        [9, 0, "46/13", "studyHarborSloop"],
+        [4, 4, "4a/13", "windowSeatSE"],
+        [5, 4, "4a/13", "studySailingGull"],
+        [8, 4, "4b/13", "studyHarborSloop"],
+        [9, 4, "4b/13", "windowSeatSW"]
+      ]
+    },
+    "MnElyMart": {
+      "source": "mn_shop_elymart",
+      "legacy": "mart",
+      "palette": "balsamChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4a/13", "windowSeatSE"],
+        [5, 4, "4a/13", "studyCampTent"],
+        [8, 4, "4c/13", "studyCedarBough"],
+        [9, 4, "4c/13", "windowSeatSW"]
+      ]
+    },
+    "MnGrandMaraisMart": {
+      "source": "mn_shop_grandmaraismart",
+      "legacy": "mart",
+      "palette": "lilacChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4a/13", "windowSeatSE"],
+        [5, 4, "4a/13", "studyHarborSloop"],
+        [8, 4, "4c/13", "studySailingGull"],
+        [9, 4, "4c/13", "windowSeatSW"]
+      ]
+    },
+    "MnGrandRapidsMart": {
+      "source": "mn_shop_grandrapidsmart",
+      "legacy": "mart",
+      "palette": "maizeChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4a/13", "windowSeatSE"],
+        [5, 4, "4a/13", "studyRainDrops"],
+        [8, 4, "4b/13", "studyCedarBough"],
+        [9, 4, "4b/13", "windowSeatSW"]
+      ]
+    },
+    "MnInternationalFallsMart": {
+      "source": "mn_shop_internationalfallsmart",
+      "legacy": "mart",
+      "palette": "lilacChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4a/13", "windowSeatSE"],
+        [5, 4, "4a/13", "studyWinterStar"],
+        [8, 4, "4c/13", "studyFieldKit"],
+        [9, 4, "4c/13", "windowSeatSW"]
+      ]
+    },
+    "MnMankatoMart": {
+      "source": "mn_shop_mankatomart",
+      "legacy": "mart",
+      "palette": "mapleChintz",
+      "details": [
+        [5, 0, "44/14", "studyGrainStalk"],
+        [7, 0, "45/13", "chandelierNW"],
+        [8, 0, "46/13", "chandelierNE"],
+        [9, 0, "46/13", "studyTulipBud"],
+        [4, 4, "4a/13", "windowSeatSE"],
+        [5, 4, "4a/13", "deskBoxes"],
+        [8, 4, "4b/13", "deskVolumes"],
+        [9, 4, "4b/13", "windowSeatSW"]
+      ]
+    },
+    "MnMinneapolisGardenShop": {
+      "source": "mn_shop_minneapolisgardenshop",
+      "legacy": "mart",
+      "palette": "balsamChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4a/13", "deskVolumes"],
+        [5, 4, "4a/13", "studyConeFlower"],
+        [8, 4, "4b/13", "studyTulipBud"],
+        [9, 4, "4b/13", "windowSeatSW"]
+      ]
+    },
+    "MnMinneapolisMart": {
+      "source": "mn_shop_minneapolismart",
+      "legacy": "mart",
+      "palette": "lilacChintz",
+      "details": [
+        [5, 0, "44/14", "studyCycleWheel"],
+        [7, 0, "45/13", "chandelierNW"],
+        [8, 0, "46/13", "chandelierNE"],
+        [9, 0, "46/13", "studyCabinetKey"],
+        [4, 4, "4a/13", "deskVolumes"],
+        [5, 4, "4a/13", "deskBoxes"],
+        [8, 4, "4b/13", "deskVolumes"],
+        [9, 4, "4b/13", "windowSeatSW"]
+      ]
+    },
+    "MnMinneapolisSouthMarket": {
+      "source": "mn_shop_minneapolissouthmarket",
+      "legacy": "mart",
+      "palette": "maizeChintz",
+      "details": [
+        [5, 0, "44/14", "studyPicnicBasket"],
+        [7, 0, "45/13", "chandelierNW"],
+        [8, 0, "46/13", "chandelierNE"],
+        [9, 0, "46/13", "studyBakersLoaf"],
+        [4, 4, "4a/13", "deskVolumes"],
+        [5, 4, "4a/13", "deskBoxes"],
+        [8, 4, "4b/13", "deskVolumes"],
+        [9, 4, "4b/13", "windowSeatSW"]
+      ]
+    },
+    "MnMinneapolisSupplyCoop": {
+      "source": "mn_shop_minneapolissupplycoop",
+      "legacy": "mart",
+      "palette": "lakeChintz",
+      "details": [
+        [5, 0, "44/14", "studySpoolThread"],
+        [7, 0, "45/13", "chandelierNW"],
+        [8, 0, "46/13", "chandelierNE"],
+        [9, 0, "46/13", "studyCycleWheel"],
+        [4, 4, "4a/13", "deskVolumes"],
+        [5, 4, "4a/13", "deskBoxes"],
+        [8, 4, "4b/13", "deskVolumes"],
+        [9, 4, "4b/13", "windowSeatSW"]
+      ]
+    },
+    "MnMoorheadMart": {
+      "source": "mn_shop_moorheadmart",
+      "legacy": "mart",
+      "palette": "maizeChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4a/13", "windowSeatSE"],
+        [5, 4, "4a/13", "studyGrainStalk"],
+        [8, 4, "4c/13", "studyConeFlower"],
+        [9, 4, "4c/13", "windowSeatSW"]
+      ]
+    },
+    "MnRochesterMart": {
+      "source": "mn_shop_rochestermart",
+      "legacy": "mart",
+      "palette": "mapleChintz",
+      "details": [
+        [5, 0, "44/14", "studyFieldKit"],
+        [7, 0, "45/13", "chandelierNW"],
+        [8, 0, "46/13", "chandelierNE"],
+        [9, 0, "46/13", "studyTulipBud"],
+        [4, 4, "4a/13", "deskVolumes"],
+        [5, 4, "4a/13", "deskBoxes"],
+        [8, 4, "4b/13", "deskVolumes"],
+        [9, 4, "4b/13", "windowSeatSW"]
+      ]
+    },
+    "MnStCloudMart": {
+      "source": "mn_shop_stcloudmart",
+      "legacy": "mart",
+      "palette": "balsamChintz",
+      "details": [
+        [5, 0, "44/13", "studyLetterSeal"],
+        [7, 0, "45/13", "chandelierNW"],
+        [8, 0, "46/13", "chandelierNE"],
+        [9, 0, "46/13", "studyCedarBough"],
+        [4, 4, "4c/13", "deskVolumes"],
+        [5, 4, "4c/13", "deskBoxes"]
+      ]
+    },
+    "MnStPaulMart": {
+      "source": "mn_shop_stpaulmart",
+      "legacy": "mart",
+      "palette": "lakeChintz",
+      "details": [
+        [5, 0, "44/14", "studyPostHorn"],
+        [7, 0, "45/13", "chandelierNW"],
+        [8, 0, "46/13", "chandelierNE"],
+        [9, 0, "46/13", "studyCabinetKey"],
+        [4, 4, "4a/13", "deskVolumes"],
+        [5, 4, "4a/13", "deskBoxes"],
+        [8, 4, "4c/13", "deskVolumes"],
+        [9, 4, "4c/13", "windowSeatSW"]
+      ]
+    },
+    "MnStPaulRiversideSupplies": {
+      "source": "mn_shop_stpaulriversidesupplies",
+      "legacy": "mart",
+      "palette": "lakeChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4a/13", "deskVolumes"],
+        [5, 4, "4a/13", "studyHarborSloop"],
+        [8, 4, "4c/13", "studyRainDrops"],
+        [9, 4, "4c/13", "windowSeatSW"]
+      ]
+    },
+    "MnWinonaMart": {
+      "source": "mn_shop_winonamart",
+      "legacy": "mart",
+      "palette": "mapleChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "windowSeatNE"],
+        [7, 0, "45/13", "morningLightNW"],
+        [8, 0, "46/13", "morningLightNE"],
+        [4, 4, "4a/13", "windowSeatSE"],
+        [5, 4, "4a/13", "studyWinterStar"],
+        [8, 4, "4b/13", "studySailingGull"],
+        [9, 4, "4b/13", "windowSeatSW"]
+      ]
+    },
+    "MnStPaulFairBerrySnack": {
+      "source": "mn_shop_stpaulfairberrysnack",
+      "legacy": "mart",
+      "palette": "mapleChintz",
+      "details": [
+        [6, 0, "45/13", "chandelierNW"],
+        [7, 0, "45/13", "chandelierNE"],
+        [8, 0, "46/13", "studyStrawberry"],
+        [4, 4, "4a/13", "windowSeatSW"],
+        [5, 4, "4a/13", "windowSeatSE"],
+        [7, 4, "4b/13", "studyPicnicBasket"],
+        [8, 4, "4c/13", "deskBoxes"]
+      ]
+    },
+    "MnStPaulFairFestivalMail": {
+      "source": "mn_shop_stpaulfairfestivalmail",
+      "legacy": "mart",
+      "palette": "lilacChintz",
+      "details": [
+        [6, 0, "45/13", "chandelierNW"],
+        [7, 0, "45/13", "chandelierNE"],
+        [8, 0, "46/13", "studyLetterSeal"],
+        [4, 4, "4a/13", "windowSeatSW"],
+        [5, 4, "4a/13", "windowSeatSE"],
+        [7, 4, "4b/13", "studyPostHorn"],
+        [8, 4, "4c/13", "deskBoxes"]
+      ]
+    },
+    "MnStPaulFairFoodHall": {
+      "source": "mn_shop_stpaulfairfoodhall",
+      "legacy": "mart",
+      "palette": "maizeChintz",
+      "details": [
+        [6, 0, "45/13", "chandelierNW"],
+        [7, 0, "45/13", "chandelierNE"],
+        [8, 0, "46/13", "studyPicnicBasket"],
+        [4, 4, "4a/13", "windowSeatSW"],
+        [5, 4, "4a/13", "windowSeatSE"],
+        [7, 4, "4b/13", "studyShelfTea"],
+        [8, 4, "4c/13", "deskBoxes"]
+      ]
+    },
+    "MnStPaulFairGardenStand": {
+      "source": "mn_shop_stpaulfairgardenstand",
+      "legacy": "mart",
+      "palette": "balsamChintz",
+      "details": [
+        [6, 0, "45/13", "chandelierNW"],
+        [7, 0, "45/13", "chandelierNE"],
+        [8, 0, "46/13", "studyTulipBud"],
+        [4, 4, "4a/13", "windowSeatSW"],
+        [5, 4, "4a/13", "windowSeatSE"],
+        [7, 4, "4b/13", "studyConeFlower"],
+        [8, 4, "4c/13", "deskBoxes"]
+      ]
+    },
+    "MnStPaulLowertownCafe": {
+      "source": "mn_shop_stpaullowertowncafe",
+      "legacy": "mart",
+      "palette": "lilacChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "morningLightNE"],
+        [8, 0, "46/13", "chandelierNW"],
+        [9, 0, "46/13", "chandelierNE"],
+        [4, 4, "4a/13", "windowSeatSW"],
+        [5, 4, "4a/13", "windowSeatSE"],
+        [7, 4, "4b/13", "studyBakersLoaf"],
+        [8, 4, "4c/13", "deskBoxes"]
+      ]
+    },
+    "MnStPaulLowertownCrafts": {
+      "source": "mn_shop_stpaullowertowncrafts",
+      "legacy": "mart",
+      "palette": "mapleChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "morningLightNE"],
+        [8, 0, "46/13", "chandelierNW"],
+        [9, 0, "46/13", "chandelierNE"],
+        [4, 4, "4a/13", "deskVolumes"],
+        [5, 4, "4a/13", "studySpoolThread"],
+        [8, 4, "4c/13", "studyTulipBud"],
+        [9, 4, "4c/13", "windowSeatSW"]
+      ]
+    },
+    "MnStPaulWestSeventhBakery": {
+      "source": "mn_shop_stpaulwestseventhbakery",
+      "legacy": "mart",
+      "palette": "maizeChintz",
+      "details": [
+        [5, 0, "44/14", "windowSeatNW"],
+        [6, 0, "45/13", "morningLightNE"],
+        [8, 0, "46/13", "chandelierNW"],
+        [9, 0, "46/13", "chandelierNE"],
+        [4, 4, "4a/13", "windowSeatSW"],
+        [5, 4, "4a/13", "windowSeatSE"],
+        [7, 4, "4b/13", "studyGrainStalk"],
+        [8, 4, "4c/13", "deskBoxes"]
+      ]
+    },
+    "MnDuluthDockSupplies": {
+      "source": "mn_shop_duluthdocksupplies",
+      "legacy": "mart",
+      "palette": "lakeChintz",
+      "details": [
+        [7, 2, "44/13", "windowSeatNW"],
+        [8, 2, "45/13", "morningLightNE"],
+        [9, 2, "45/13", "studySailingGull"]
+      ]
+    },
+    "MnDuluthHillSupplies": {
+      "source": "mn_shop_duluthhillsupplies",
+      "legacy": "mart",
+      "palette": "balsamChintz",
+      "details": [
+        [7, 2, "44/13", "windowSeatNW"],
+        [8, 2, "45/13", "morningLightNE"],
+        [9, 2, "45/13", "studyCampTent"]
+      ]
+    },
+    "MnDuluthLakeOutfitter": {
+      "source": "mn_shop_duluthlakeoutfitter",
+      "legacy": "mart",
+      "palette": "maizeChintz",
+      "details": [
+        [7, 2, "44/13", "windowSeatNW"],
+        [8, 2, "45/13", "morningLightNE"],
+        [9, 2, "45/13", "studyRainDrops"]
+      ]
+    },
+    "MnDuluthPointOutfitter": {
+      "source": "mn_shop_duluthpointoutfitter",
+      "legacy": "mart",
+      "palette": "mapleChintz",
+      "details": [
+        [7, 2, "44/13", "chandelierNW"],
+        [8, 2, "45/13", "chandelierNE"],
+        [9, 2, "45/13", "studyHarborSloop"]
+      ]
+    },
+    "MnDuluthToolExchange": {
+      "source": "mn_shop_duluthtoolexchange",
+      "legacy": "mart",
+      "palette": "lilacChintz",
+      "details": [
+        [7, 2, "44/13", "chandelierNW"],
+        [8, 2, "45/13", "chandelierNE"],
+        [9, 2, "45/13", "studyCycleWheel"]
+      ]
+    },
+    "MnDuluthMaritimeCoop1F": {
+      "source": "mn_shop_duluthmaritimecoop1f",
+      "legacy": "mart",
+      "palette": "lakeChintz",
+      "details": [
+        [7, 2, "44/13", "windowSeatNW"],
+        [8, 2, "45/13", "windowSeatNE"],
+        [9, 2, "45/13", "morningLightNW"],
+        [10, 2, "46/13", "morningLightNE"]
+      ]
+    },
+    "MnDuluthMaritimeCoop2F": {
+      "source": "mn_shop_duluthmaritimecoop2f",
+      "legacy": "mart",
+      "palette": "mapleChintz",
+      "details": [
+        [6, 2, "44/13", "chandelierNW"],
+        [7, 2, "44/13", "chandelierNE"],
+        [10, 2, "45/13", "studyFieldKit"],
+        [11, 2, "45/13", "deskVolumes"]
+      ]
+    },
+    "MnMinneapolisDepartmentStore1F": {
+      "source": "mn_shop_minneapolisdepartmentstore1f",
+      "legacy": "mart",
+      "palette": "lilacChintz",
+      "details": [
+        [0, 0, "03", "studyCabinetKey"],
+        [1, 0, "03", "deskVolumes"]
+      ]
+    },
+    "MnMinneapolisDepartmentStore2F": {
+      "source": "mn_shop_minneapolisdepartmentstore2f",
+      "legacy": "mart",
+      "palette": "lakeChintz",
+      "details": [
+        [0, 0, "03", "studyFieldKit"],
+        [1, 0, "03", "deskVolumes"]
+      ]
+    },
+    "MnMinneapolisDepartmentStore3F": {
+      "source": "mn_shop_minneapolisdepartmentstore3f",
+      "legacy": "mart",
+      "palette": "balsamChintz",
+      "details": [
+        [0, 0, "03", "studyCycleWheel"],
+        [1, 0, "03", "deskVolumes"]
+      ]
+    },
+    "MnMinneapolisDepartmentStore4F": {
+      "source": "mn_shop_minneapolisdepartmentstore4f",
+      "legacy": "mart",
+      "palette": "mapleChintz",
+      "details": [
+        [0, 0, "03", "studyPicnicBasket"],
+        [1, 0, "03", "deskVolumes"],
+        [4, 0, "03", "chandelierNW"],
+        [5, 0, "03", "chandelierNE"]
+      ]
+    },
+    "MnMinneapolisDepartmentStore5F": {
+      "source": "mn_shop_minneapolisdepartmentstore5f",
+      "legacy": "mart",
+      "palette": "maizeChintz",
+      "details": [
+        [0, 0, "03", "studyWinterStar"],
+        [1, 0, "03", "deskVolumes"],
+        [4, 0, "03", "chandelierNW"],
+        [5, 0, "03", "chandelierNE"]
+      ]
+    },
+    "MnStPaulLowertownExchange": {
+      "source": "mn_shop_stpaullowertownexchange",
+      "legacy": "mart",
+      "palette": "mapleChintz",
+      "details": [
+        [0, 0, "03", "chandelierNW"],
+        [1, 0, "03", "chandelierNE"],
+        [2, 0, "03", "studyPostHorn"],
+        [3, 0, "03", "deskVolumes"]
+      ]
+    },
+    "MnStPaulLowertownExchange2F": {
+      "source": "mn_shop_stpaullowertownexchange2f",
+      "legacy": "mart",
+      "palette": "maizeChintz",
+      "details": [
+        [0, 0, "03", "chandelierNW"],
+        [1, 0, "03", "chandelierNE"],
+        [2, 0, "03", "studyLetterSeal"],
+        [3, 0, "03", "deskVolumes"],
+        [10, 0, "03", "windowSeatNW"],
+        [11, 0, "03", "morningLightNE"]
+      ]
+    },
+    "MnStPaulLowertownExchange3F": {
+      "source": "mn_shop_stpaullowertownexchange3f",
+      "legacy": "mart",
+      "palette": "lakeChintz",
+      "details": [
+        [0, 0, "03", "chandelierNW"],
+        [1, 0, "03", "chandelierNE"],
+        [2, 0, "03", "studyCycleWheel"],
+        [3, 0, "03", "deskVolumes"],
+        [10, 0, "03", "windowSeatNW"],
+        [11, 0, "03", "morningLightNE"]
+      ]
+    },
+    "MnMinneapolisStoreElevator": {
+      "source": "mn_shop_minneapolisstoreelevator",
+      "legacy": "mart",
+      "palette": "lilacChintz",
+      "details": [
+        [0, 0, "42/03", "liftLantern"],
+        [2, 0, "26", "liftLantern"]
+      ]
+    },
+    "MnStPaulCapitolLibrary": {
+      "source": "mn_capitol_library",
+      "palette": "lilacChintz",
+      "details": [
+        [4, 0, "42/0a", "chandelierNW"],
+        [5, 0, "42/0a", "chandelierNE"],
+        [10, 0, "42/0a", "chandelierNW"],
+        [11, 0, "42/0a", "chandelierNE"],
+        [4, 1, "42/0a", "deskVolumes"],
+        [5, 1, "42/0a", "deskBoxes"],
+        [10, 1, "42/0a", "deskBoxes"],
+        [11, 1, "42/0a", "deskVolumes"],
+        [2, 2, "04", "deskVolumes"],
+        [3, 2, "04", "fieldJournals"],
+        [8, 2, "04", "deskVolumes"],
+        [9, 2, "04", "deskVolumes"],
+        [12, 2, "04", "deskBoxes"],
+        [13, 2, "04", "deskVolumes"],
+        [2, 4, "04", "fieldJournals"],
+        [3, 4, "04", "deskBoxes"],
+        [8, 4, "04", "deskBoxes"],
+        [9, 4, "04", "deskVolumes"],
+        [12, 4, "04", "fieldJournals"],
+        [13, 4, "04", "deskVolumes"],
+        [8, 6, "04", "deskVolumes"],
+        [9, 6, "04", "fieldJournals"],
+        [12, 6, "04", "deskVolumes"],
+        [13, 6, "04", "deskBoxes"],
+        [3, 7, "4b/01/49", "readingLamp"],
+        [4, 7, "4c/02/4a", "readingBundle"],
+        [3, 8, "4d/0c/4b", "readingLedgerL"],
+        [4, 8, "4e/0d/4c", "readingLedgerR"]
+      ]
+    },
+    "MnStPaulCapitolHall": {
+      "source": "facility",
+      "palette": "lakeChintz",
+      "details": [
+        [1, 0, "6d/35/60", "chandelierNW"],
+        [2, 0, "6d/35/60", "chandelierNE"],
+        [10, 0, "71/01/62", "windowSeatNW"],
+        [11, 0, "71/01/62", "windowSeatNE"],
+        [12, 0, "71/01/62", "morningLightNW"],
+        [13, 0, "71/01/62", "morningLightNE"],
+        [8, 2, "75/2d/66", "chairCushion"],
+        [9, 2, "75/2d/66", "chairPaper"],
+        [10, 2, "75/2d/66", "chairCushion"],
+        [11, 2, "75/2d/66", "chairBolster"],
+        [8, 4, "75/2d/66", "chairBolster"],
+        [9, 4, "75/2d/66", "chairCushion"]
+      ]
+    },
+    "MnBoundaryWatersSurveyShelter": {
+      "source": "mn_echo_shelter",
+      "legacy": "mn_arc_shelter_gate",
+      "palette": "lakeChintz",
+      "details": [
+        [2, 4, "08/1f", "fieldJournals"],
+        [3, 4, "08/1f", "deskBoxes"],
+        [0, 4, "16/00", "windowSeatNW"],
+        [1, 4, "16/00", "morningLightNE"],
+        [0, 5, "16/00", "studyHarborSloop"],
+        [1, 5, "16/00", "studyCedarBough"]
+      ]
+    },
+    "MnBrainerdRangerStation": {
+      "source": "mn_echo_ranger",
+      "legacy": "lab",
+      "palette": "balsamChintz",
+      "details": [
+        [2, 4, "14", "deskVolumes"],
+        [3, 4, "14", "fieldJournals"],
+        [12, 8, "14", "deskBoxes"],
+        [13, 8, "14", "fieldJournals"],
+        [14, 2, "4a/00", "windowSeatNW"],
+        [15, 2, "4a/00", "morningLightNE"],
+        [14, 3, "4a/00", "studyCampTent"],
+        [15, 3, "4a/00", "studyCedarBough"]
+      ]
+    },
+    "MnGrandRapidsSurveyDepot": {
+      "source": "mn_echo_depot",
+      "legacy": "lab",
+      "palette": "maizeChintz",
+      "details": [
+        [4, 0, "4c/00", "windowSeatNW"],
+        [5, 0, "4c/00", "windowSeatNE"],
+        [6, 0, "4c/00", "morningLightNW"],
+        [7, 0, "4c/00", "morningLightNE"],
+        [16, 0, "4c/00", "windowSeatNW"],
+        [17, 0, "4c/00", "windowSeatNE"],
+        [18, 0, "4c/00", "morningLightNW"],
+        [19, 0, "4c/00", "morningLightNE"],
+        [6, 2, "04", "fieldJournals"],
+        [7, 2, "04", "deskBoxes"],
+        [16, 2, "04", "deskBoxes"],
+        [17, 2, "04", "deskVolumes"],
+        [6, 8, "04", "deskVolumes"],
+        [7, 8, "04", "fieldJournals"],
+        [16, 8, "04", "fieldJournals"],
+        [17, 8, "04", "deskBoxes"],
+        [6, 12, "04", "deskVolumes"],
+        [7, 12, "04", "fieldJournals"],
+        [16, 12, "04", "deskBoxes"],
+        [17, 12, "04", "deskVolumes"]
+      ]
+    },
+    "MnDuluthBoatBuilder": {
+      "source": "facility",
+      "palette": "lakeChintz",
+      "details": [
+        [4, 2, "06", "fieldJournals"],
+        [5, 2, "06", "deskBoxes"],
+        [6, 2, "06", "deskVolumes"],
+        [7, 2, "06", "studyHarborSloop"],
+        [14, 6, "40/17", "windowSeatNW"],
+        [15, 6, "40/17", "morningLightNE"],
+        [14, 7, "40/17", "studySailingGull"],
+        [15, 7, "40/17", "studyHarborSloop"]
+      ]
+    },
+    "MnDuluthHarborWorkshop": {
+      "source": "mn_echo_harbor",
+      "legacy": "mn_arc_harbor",
+      "palette": "lakeChintz",
+      "details": [
+        [2, 2, "04", "deskBoxes"],
+        [3, 2, "04", "fieldJournals"],
+        [12, 2, "04", "deskVolumes"],
+        [13, 2, "04", "studyHarborSloop"],
+        [12, 6, "50/1a", "deskBoxes"],
+        [13, 6, "50/1a", "deskVolumes"]
+      ]
+    },
+    "MnDuluthMaritimeCoop3F": {
+      "source": "facility",
+      "palette": "lakeChintz",
+      "details": [
+        [4, 2, "01", "studyHarborSloop"],
+        [5, 2, "01", "studySailingGull"],
+        [10, 2, "01", "windowSeatNW"],
+        [11, 2, "01", "windowSeatNE"],
+        [12, 2, "01", "morningLightNW"],
+        [13, 2, "01", "morningLightNE"]
+      ]
+    },
+    "MnDuluthTrainingAnnex": {
+      "source": "facility",
+      "palette": "mapleChintz",
+      "details": [
+        [3, 2, "01", "studyCycleWheel"],
+        [4, 2, "01", "studyWinterStar"],
+        [10, 2, "01", "studyFieldKit"],
+        [11, 2, "01", "studyWaterLily"]
+      ]
+    },
+    "MnDuluthOreWarehouse1F": {
+      "source": "facility",
+      "palette": "maizeChintz",
+      "details": [
+        [6, 2, "06", "deskBoxes"],
+        [7, 2, "06", "fieldJournals"],
+        [8, 2, "06", "deskVolumes"],
+        [9, 2, "06", "deskBoxes"],
+        [4, 6, "06", "deskVolumes"],
+        [5, 6, "06", "deskBoxes"],
+        [12, 6, "06", "deskBoxes"],
+        [13, 6, "06", "fieldJournals"]
+      ]
+    },
+    "MnDuluthOreWarehouse2F": {
+      "source": "facility",
+      "palette": "lilacChintz",
+      "details": [
+        [8, 2, "06", "deskVolumes"],
+        [9, 2, "06", "deskBoxes"],
+        [12, 6, "06", "deskBoxes"],
+        [13, 6, "06", "fieldJournals"],
+        [4, 8, "06", "fieldJournals"],
+        [5, 8, "06", "deskBoxes"]
+      ]
+    },
+    "MnRochesterFossilLab": {
+      "source": "mn_echo_fossil",
+      "legacy": "lab",
+      "palette": "maizeChintz",
+      "details": [
+        [8, 0, "4a/04", "fossilTray"],
+        [9, 0, "4a/04", "fieldJournals"],
+        [0, 6, "04", "deskVolumes"],
+        [1, 6, "04", "fossilTray"],
+        [8, 6, "04", "fossilTray"],
+        [9, 6, "04", "deskBoxes"]
+      ]
+    },
+    "MnNorthShorePieShop": {
+      "source": "mn_shore_bakery",
+      "palette": "mapleChintz",
+      "details": [
+        [0, 0, "41/02", "studyBakersLoaf"],
+        [1, 0, "41/02", "studyStrawberry"],
+        [6, 0, "44/13/42", "studyShelfTea"],
+        [7, 0, "44/13/42", "studyGrainStalk"]
+      ]
+    },
+    "MnStPaulGym": {
+      "source": "mn_gym_4",
+      "legacy": "mn_gym_4_spotlight",
+      "palette": "maizeChintz",
+      "details": [
+        [5, 0, "1a/00", "chandelierNW"],
+        [6, 0, "1a/00", "chandelierNE"],
+        [2, 4, "07", "deskVolumes"],
+        [3, 4, "07", "fieldJournals"],
+        [6, 4, "07", "fieldJournals"],
+        [7, 4, "07", "deskVolumes"]
+      ]
+    }
+  }
+}

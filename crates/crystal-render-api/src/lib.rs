@@ -10,10 +10,18 @@
 
 mod battle;
 mod battle_location;
+pub mod glacier_line;
+pub mod minnesota_places;
+mod player_style;
 mod streamed_images;
+pub mod timber;
 pub use battle::*;
 pub use battle_location::*;
-pub use streamed_images::{is_streamed_image, stream_composed_image};
+pub use player_style::{
+    PlayerBag, PlayerBottoms, PlayerBuild, PlayerEmblem, PlayerExpression, PlayerEyes, PlayerGlasses,
+    PlayerHair, PlayerHeadwear, PlayerJacket, PlayerMarks, PlayerStyle, VisualPlayerAppearance,
+};
+pub use streamed_images::{TileEdits, is_streamed_image, stream_composed_image};
 
 use std::{collections::HashSet, sync::Arc};
 
@@ -55,6 +63,7 @@ pub struct VisualWorldRenderPlugin;
 impl Plugin for VisualWorldRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<VisualWorldFrame>()
+            .init_resource::<VisualPlayerAppearance>()
             .init_resource::<VisualSurfRider>()
             .init_resource::<VisualPokemonDimensions>()
             .init_resource::<VisualPlayerTraversal>()
@@ -410,12 +419,20 @@ pub struct VisualWorldFrame {
 }
 
 impl VisualWorldFrame {
+    const MAX_SOURCE_REGIONS: usize = 512;
+
     /// Translate source-cell coordinates into a reciprocally placed connected
     /// map. This proves a coordinate basis only, not retained geometry coverage.
     pub fn connected_source_shift(&self, next: &Self) -> Option<bevy::prelude::IVec2> {
         use bevy::prelude::IVec2;
         if self.map_id == next.map_id {
             return Some(IVec2::ZERO);
+        }
+        // The fast handoff check may run before full frame validation.
+        if self.source_regions.len() > Self::MAX_SOURCE_REGIONS
+            || next.source_regions.len() > Self::MAX_SOURCE_REGIONS
+        {
+            return None;
         }
         let a = self.source_regions.first()?;
         let b = next.source_regions.first()?;
@@ -542,7 +559,7 @@ impl VisualWorldFrame {
         if !self.active {
             return Ok(());
         }
-        if self.source_regions.len() > 512
+        if self.source_regions.len() > Self::MAX_SOURCE_REGIONS
             || self.source_regions.first().is_some_and(|base| {
                 base.map_id != self.map_id || base.origin != bevy::prelude::IVec2::ZERO
             })
@@ -606,19 +623,29 @@ impl VisualWorldFrame {
             });
         }
 
-        let mut tile_coordinates = HashSet::with_capacity(self.tiles.len());
-        for tile in &self.tiles {
+        // Normal atlases are published in row order, so the index itself
+        // proves uniqueness. Only an unordered input needs a coverage map.
+        let mut tile_coordinates = None;
+        for (index, tile) in self.tiles.iter().enumerate() {
             if tile.column >= self.grid_size.x || tile.row >= self.grid_size.y {
                 return Err(VisualWorldFrameError::TileOutsideGrid {
                     column: tile.column,
                     row: tile.row,
                 });
             }
-            if !tile_coordinates.insert((tile.column, tile.row)) {
-                return Err(VisualWorldFrameError::DuplicateTile {
-                    column: tile.column,
-                    row: tile.row,
+            let slot = tile.row as usize * self.grid_size.x as usize + tile.column as usize;
+            if index != slot || tile_coordinates.is_some() {
+                let visited = tile_coordinates.get_or_insert_with(|| {
+                    let mut coverage = vec![false; self.tiles.len()];
+                    coverage[..index].fill(true);
+                    coverage
                 });
+                if std::mem::replace(&mut visited[slot], true) {
+                    return Err(VisualWorldFrameError::DuplicateTile {
+                        column: tile.column,
+                        row: tile.row,
+                    });
+                }
             }
             if tile.texture == Handle::<Image>::default() {
                 return Err(VisualWorldFrameError::MissingTileTexture {
@@ -774,6 +801,12 @@ mod tests {
         let mut inconsistent = after.clone();
         Arc::make_mut(&mut inconsistent.source_regions)[1].origin.x += 1;
         assert_eq!(before.connected_source_shift(&inconsistent), None);
+        let mut oversized = after.clone();
+        let mut regions = oversized.source_regions.to_vec();
+        regions.resize(VisualWorldFrame::MAX_SOURCE_REGIONS + 1, regions[0].clone());
+        oversized.source_regions = regions.into();
+        assert_eq!(before.connected_source_shift(&oversized), None);
+        assert_eq!(oversized.connected_source_shift(&before), None);
         assert_eq!(
             before.source_map_at(1000, 1000),
             "Route29",
@@ -965,6 +998,27 @@ mod tests {
         assert_eq!(
             frame.validate(),
             Err(VisualWorldFrameError::TileOutsideGrid { column: 2, row: 0 })
+        );
+    }
+
+    #[test]
+    fn active_frame_accepts_permutations_and_checks_the_ordered_prefix() {
+        let mut frame = active_frame();
+        frame.grid_size = UVec2::new(2, 2);
+        frame.tiles.push(visual_tile(0, 1, 8));
+        frame.tiles.push(visual_tile(1, 1, 9));
+        frame.tiles.swap(1, 3);
+        assert_eq!(frame.validate(), Ok(()));
+        frame.tiles[3].column = 0;
+        assert_eq!(
+            frame.validate(),
+            Err(VisualWorldFrameError::DuplicateTile { column: 0, row: 0 })
+        );
+        frame.tiles[3].column = 1;
+        frame.tiles[3].row = 1;
+        assert_eq!(
+            frame.validate(),
+            Err(VisualWorldFrameError::DuplicateTile { column: 1, row: 1 })
         );
     }
 

@@ -2896,6 +2896,10 @@ pub enum RuntimeMutationCommand {
     CompleteBattleLoss,
     /// Recover after the overworld poison script, without consuming a battle result.
     ResolvePoisonBlackoutToLastSpawn,
+    /// Commit a custom player design or return to the original pack artwork.
+    SetPlayerAppearance {
+        appearance: Option<crystal_core::player_appearance::PlayerAppearance>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -3985,6 +3989,8 @@ pub enum RuntimeMutationResult {
     PokegearPhoneNumberDeleted(bool),
     PokegearPhoneCallStarted(RuntimePokegearPhoneCallOutcome),
     BattleLossCompleted,
+    /// The selected appearance was committed to the player's save state.
+    PlayerAppearanceSet,
 }
 
 impl RuntimeMutationResult {
@@ -4216,6 +4222,7 @@ impl RuntimeMutationResult {
             Self::PartyPokemonFullHealed(_) => "party_pokemon_full_healed",
             Self::WholePartyFullHealed(_) => "whole_party_full_healed",
             Self::BattleLossCompleted => "battle_loss_completed",
+            Self::PlayerAppearanceSet => "player_appearance_set",
             Self::BlackoutResolved(_) => "blackout_resolved",
             Self::PartyPokemonSwapped(_) => "party_pokemon_swapped",
             Self::PartyPokemonMovesSwapped(_) => "party_pokemon_moves_swapped",

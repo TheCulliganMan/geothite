@@ -1,0 +1,37 @@
+// Green Line Express • Minneapolis, E minor, 4/4, sixteenths
+// The closing-door chime becomes a syncopated hook.
+B5:2~ -:2 G5:3~ -:5 E4 F#4 G4 A4           | -:3 B3:2. -:2 B4:2~ - G4:3~ -:3        | -:4 E2:3 - B2:2 D3:2 B2:2 D#3 -    | ....t...K..rS.s.
+@loop
+// A • wheels catch. The bass jumps the downbeat on the second half.
+B4:3! E5 -:2 D5:2 B4:3= G4 -:2 A4:2        | -:2 G4:2. -:3 E4 -:2 G4:2. -:2 E4:2    | E2:3 - E3:2 - B2:3 - D3:2 - B2:2   | K.t.S.tk..tkS.t.
+B4:2 D5:2 E5:3 - -:4 E4 F#4 G4 A4          | -:2 E4:2 -:2 G4:2 B4:3! A4 G4:2 -:2    | C3:3 - C3:2 - G2:3 - B2:2 - G2:2   | K.t.S.tk..t.S.to
+B4:3! G5 -:2 F#5:2 D5:3 B4 -:2 G4:2        | -:2 D4:2. -:3 B3 -:2 D4:2. -:2 B3:2    | G2:3 - G3:2 - D3:3 - B2:2 - A2:2   | K.t.S.tk..tkS.t.
+A4:2 B4:2 D5:3 - C5:2 B4:2 A4:2 F#4:2      | -:2 F#4:2 -:2 A4:2 D4:3 - A3:3 -       | D3:3 - A2:2 - D3:3 - C3:2 - A2:2   | K.t.S.tk.t.kr.rs
+G4:3! B4 -:2 A4:2 G4:3 E4 -:2 F#4:2 | -:2 E4:2 -:3 G4 -:2 E4:2 -:2 D4:2| C3:3 - C3:2 - G2:3 - D3:2 - E3:2 | K.t.S.tk..tkS.t.
+G4:2 B4:2 E5:3 - -:4 G5:2 E5:2      | -:2 G4:2 -:2 B4:2 A4:2 G4:2 E4:3 -| A2:3 - E3:2 - G3:3 - E3:2 - C3:2 | K.t.S.tk..t.S.tt
+F#5:3! E5 D#5:2 B4:2 A4:3 F#4 D#4:2 B3:2| B3:3 - F#4:2 - A4:3 - F#4:2 - D#4:2| B2:3 - B3:2 - F#3:3 - D#3:2 - B2:2 | K.t.S.tk..tkS.t.
+E4:4! -:4 B5:2~ -:2 G5:3~ -                | -:2 G4:2 B4:3 E5 -:8                   | E2:3 - B2:2 - E3:3 -:6             | K...S.tk..t...t.
+
+// B • over the river. The bell becomes a longer tune above the tracks.
+@pulse 2 1
+-:4 E5:4^ D5:2 C5:2 B4:4=                  | G4:3! C5 -:2 B4:2 G4:3 E4 -:2 D4:2     | C3:6 G2:2 -:2 C3:4 -:2             | k...b..k..t.s...
+A4:6= -:2 F#4:2 A4:2 D5:4                  | F#4:2 A4:2 D5:3 - -:4 D4 E4 F#4 A4     | D3:6 A2:2 -:2 D3:4 -:2             | k...b..k..t.s.t.
+B4:3 D5 -:2 F#5:2 A5:4^ F#5:2 D5:2         | -:2 F#4:2 -:2 A4:2 D5:4 A4:4           | B2:6 F#3:2 -:2 D3:4 -:2            | k.t.s..k..t.s...
+G5:6= F#5:2 E5:4 -:4                       | B4:4 G4:2 B4:2 G4:3 E4 D4:2 E4:2       | E3:6 B2:2 -:2 G2:4 -:2             | k...s..k..t.s.ro
+C5:3 E5 -:2 D5:2 C5:4 B4:2 A4:2     | -:2 A3:2 C4:3 E4 G4:3 - E4:4     | A2:6 E3:2 -:2 C3:4 -:2      | K.t.S..k..t.S...
+G4:2 B4:2 D5:4 -:2 B4:2 A4:2 G4:2   | -:2 B3:2 D4:3 G4 B4:3 - D4:4     | G2:6 D3:2 -:2 B2:4 -:2      | K...S..k..t.S.t.
+@pulse 0 2
+F#4:4^ A4:4 C5:4 E5:4!                     | C4:2 -:2 F#4:2 -:2 A4:2 -:2 C5:2 -:2   | F#2:4 A2:4 C3:4 E3:4               | K.t.S.t.K.trS.t.
+D#5:6= B4:2 -:4 E4 F#4 G4 A4               | B3:3 - F#4:3 - A4:3 - D#4:3 -          | B2:3 - B2:3 - B2:2 -:6             | K...S...r..rr.sS
+
+// A' • a running second line slips between the original accents.
+@pulse 1 2
+B4:3! E5 -:2 D5:2 B4:3 G4 -:2 A4:2         | E4:2 G4:2 -:2 B4:2 E4:2 G4:2 B4:2 D5:2 | E2:3 - E3:2 - B2:3 - D3:2 - B2:2   | K.t.S.tk..tkS.to
+B4:2 D5:2 E5:3 - -:4 E4 F#4 G4 A4   | C4:2 E4:2 -:2 G4:2 B4:2 C5:2 E5:3 -| C3:3 - C3:2 - G2:3 - B2:2 - G2:2 | K.t.S.tk..t.S.tt
+B4:3! G5 -:2 F#5:2 D5:3 B4 -:2 G4:2 | G4:2 B4:2 -:2 D5:2 B4:2 G4:2 D4:2 B3:2| G2:3 - G3:2 - D3:3 - B2:2 - A2:2| K.t.S.tk..tkS.t.
+A4:2 B4:2 D5:3 - -:2 D5:2 E5:2 F#5:2| F#4:2 A4:2 -:2 D5:2 A4:2 F#4:2 D4:3 -| D3:3 - A2:2 - D3:3 - C3:2 - A2:2| K.t.S.tk.t.ks.ss
+@pulse 1 0
+G5:3! E5 -:2 D5:2 B4:3= G4 -:2 C5:2        | -:2 E4:2 -:2 G4:2 -:2 E4:2 -:2 G4:2    | C3:3 - C3:2 - G2:3 - D3:2 - E3:2   | K.t.S.tk..tkS.t.
+A4:3 C5 -:2 E5:2 G5:3 E5 -:2 C5:2   | -:2 C4:2 -:2 E4:2 -:2 G4:2 -:2 E4:2| A2:3 - E3:2 - G3:3 - E3:2 - C3:2| K.t.S.tk..t.S.tt
+B4:2 F#5:2 D#5:3 - B4:2 A4:2 F#4:2 D#4:2| F#4:3 - A4:3 - D#4:3 - B3:3 - | B2:3 - B3:2 - F#3:3 - D#3:2 - B2:2| K.t.S.tk..tkS.t.
+E4:5! -:3 G4:2. -:2 E4 F#4 G4 A4           | G4:3 - B5:2~ -:2 G5:3~ -:5             | E2:4 - B2:2 - E3:3 - D3:2 B2:2     | K...t...k...S.t.

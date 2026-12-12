@@ -4,10 +4,11 @@ use super::*;
 use crystal_render_api::VisualJumpLedge;
 
 #[cfg(feature = "voxel-view")]
-pub(super) fn datum(
-    sources: &[ResolvedRenderSource<'_>],
+pub(super) fn datum<'a>(
+    sources: &[ResolvedRenderSource<'a>],
     runtime: &CrystalRuntime,
     edges: &[VisualJumpLedge],
+    projection: &mut authored_visual_sources::Projection<'a>,
 ) -> anyhow::Result<Option<std::sync::Arc<crystal_render_api::VisualTerraceDatum>>> {
     let Some(primary) = sources.first() else {
         return Ok(None);
@@ -43,13 +44,7 @@ pub(super) fn datum(
                     .any(|d| crystal_core::world::collision::allows_ledge_direction(permission, d));
                 cells.push((
                     IVec2::new(source.origin_x + x, source.origin_y + y),
-                    crystal_render_api::VisualTileSource {
-                        tileset_id: atlas.as_str().into(),
-                        metatile_id: block,
-                        subtile_column: (x % 4) as u8,
-                        subtile_row: (y % 4) as u8,
-                        tile_index: u16::from(tile),
-                    },
+                    projection.tile(atlas, block, x as usize % 4, y as usize % 4, tile),
                     land,
                 ));
             }
@@ -124,13 +119,7 @@ pub(super) fn datum(
             let tile = *layout
                 .get(block as usize * 16 + row * 4 + column)
                 .ok_or_else(|| anyhow::anyhow!("missing border terrace source metatile {block}"))?;
-            let cell = crystal_render_api::VisualTileSource {
-                tileset_id: atlas.as_str().into(),
-                metatile_id: block,
-                subtile_column: column as u8,
-                subtile_row: row as u8,
-                tile_index: u16::from(tile),
-            };
+            let cell = projection.tile(atlas, block, column, row, tile);
             if crystal_voxel_view::shape_for_source(&cell) == crystal_voxel_view::CellShape::Water {
                 border_water.push((IVec2::new(x, y), cell, false));
             }

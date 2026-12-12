@@ -3932,6 +3932,14 @@ impl GameDataSet {
                     player_gender_after: state.player_gender,
                 })
             }
+            RuntimeMutationCommand::SetPlayerAppearance { appearance } => {
+                anyhow::ensure!(
+                    appearance.is_none_or(|design| design.is_valid()),
+                    "invalid player appearance"
+                );
+                state.player_appearance = appearance;
+                RuntimeMutationResult::PlayerAppearanceSet
+            }
             RuntimeMutationCommand::RenamePartyPokemon(command) => {
                 let pokemon = state
                     .storage

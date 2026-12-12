@@ -220,7 +220,12 @@ pub(super) fn source_maps_budgeted(
             })
             .collect::<Vec<_>>();
         let ledges = terrain_ledges::collect(&relative, runtime.shell.runtime().data())?;
-        let datum = terrain_ledges::datum(&relative, runtime.shell.runtime(), &ledges)?;
+        let datum = terrain_ledges::datum(
+            &relative,
+            runtime.shell.runtime(),
+            &ledges,
+            &mut authored_visual_sources::Projection::default(),
+        )?;
         let texture = compose_visual_world_tiles(&handles, w, h, None, images);
         let visual = crystal_render_api::VisualWorldFrame {
             active: true,

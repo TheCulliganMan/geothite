@@ -676,7 +676,11 @@ pub(crate) fn build_with_uniform(
             if sailor {
                 navy
             } else if captain {
-                [234, 233, 220]
+                if uniform.is_some() {
+                    [226, 230, 242]
+                } else {
+                    [234, 233, 220]
+                }
             } else {
                 uniform
                     .map(|rgb| rgb.map(|v| (f32::from(v) * 1.18).round().min(255.) as u8))

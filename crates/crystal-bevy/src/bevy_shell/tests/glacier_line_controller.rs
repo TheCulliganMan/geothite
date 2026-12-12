@@ -30,6 +30,16 @@ fn service_fixture(runtime: &CrystalRuntime) -> bool {
         .contains_key("MnPublicRoadsMinneapolisOpen")
 }
 
+// Fieldwork changed both the ticket list and the boarding door. Use the
+// release identity so a regression in either cannot change our expectations.
+fn fieldwork_service(runtime: &CrystalRuntime) -> bool {
+    runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == "northstar-fieldwork-v1")
+}
+
 fn load() -> (AssetRoot, CrystalRuntime, Vec<Value>) {
     static LOADED: OnceLock<(AssetRoot, CrystalRuntime, Vec<Value>)> = OnceLock::new();
     LOADED
@@ -259,6 +269,27 @@ fn ride(c: &mut VisibleShellController, origin: &Value, destination: &Value) {
                     )
                 });
             let at = point(&origin["conductor_core"]);
+            let door = if fieldwork_service(c.shell.shell.runtime()) {
+                point(&origin["other_train_door_core"])
+            } else {
+                point(&origin["train_door_core"])
+            };
+            let approach = point(&origin["approach_core"]);
+            let steps = approach.0.abs_diff(door.0) + approach.1.abs_diff(door.1);
+            let board = format!(
+                "script movement PLAYER MnGlacier{}PlayerBoard ({},{})->({},{}) steps={steps} facing=Up ",
+                origin["id"].as_str().expect("source station"),
+                approach.0,
+                approach.1,
+                door.0,
+                door.1
+            );
+            let boarded = events[..train]
+                .iter()
+                .position(|event| event.starts_with(&board))
+                .unwrap_or_else(|| {
+                    panic!("expected boarding at {door:?} before departure: {events:?}")
+                });
             let reset = format!(
                 "script movement {} MnGlacier{}ConductorReset ",
                 origin["conductor_script"].as_str().expect("conductor"),
@@ -266,9 +297,11 @@ fn ride(c: &mut VisibleShellController, origin: &Value, destination: &Value) {
             );
             let home = format!("->({},{}) steps=", at.0, at.1);
             assert!(
-                events[..train].iter().any(|e| e.starts_with(&reset)
-                    && e.contains(&home)
-                    && (e.contains("steps=4 facing=Down") || e.contains("steps=0 "))),
+                events[boarded + 1..train]
+                    .iter()
+                    .any(|e| e.starts_with(&reset)
+                        && e.contains(&home)
+                        && (e.contains("steps=4 facing=Down") || e.contains("steps=0 "))),
                 "source conductor must return home, including native offscreen map-memory reset: {events:?}"
             );
             assert!(
@@ -391,6 +424,7 @@ fn glacier_line_controller_five_real_foot_entries_set_only_their_visit_and_conti
 fn glacier_line_controller_denials_twenty_locked_rows_and_both_cancel_paths_release_input() {
     let (root, r, stops) = load();
     let service = service_fixture(&r);
+    let visited_only = fieldwork_service(&r);
     for (origin, stop) in stops.iter().enumerate() {
         for (service, mask) in [(false, 1 << origin), (true, 1 << origin)] {
             let mut c = setup(&r, &root, &stops, origin, service, mask);
@@ -402,24 +436,45 @@ fn glacier_line_controller_denials_twenty_locked_rows_and_both_cancel_paths_rele
             assert_eq!(location(&mut c).1, point(&stop["ride_arrival_core"]));
         }
         let destinations: Vec<_> = (0..5).filter(|i| *i != origin).collect();
-        for (row, destination) in destinations.iter().enumerate() {
-            let unlocked = destinations
-                .iter()
-                .find(|d| *d != destination)
-                .expect("another stop");
-            let mask = (1 << origin) | (1 << unlocked);
+        for (row, &destination) in destinations.iter().enumerate() {
+            let unlocked = destinations[(row + 1) % destinations.len()];
+            let mut mask = (1 << origin) | (1 << unlocked);
+            if visited_only {
+                mask |= 1 << destination;
+            }
             let mut c = setup(&r, &root, &stops, origin, service, mask);
-            let state = c.shell.shell.session().state().clone();
-            let (options, _) = ticket(&mut c, &r, stop);
-            assert!(options.expect("native marked choices")[row].ends_with(" X"));
-            choose(&mut c, row);
+            let money = c.shell.shell.session().state().money;
+            let options = ticket(&mut c, &r, stop).0.expect("native choices");
+            let label = stops[destination]["menu_label"]
+                .as_str()
+                .expect("stop name");
+            let selected = if visited_only {
+                let compact_row = usize::from(destination > unlocked);
+                assert_eq!(options[compact_row], label);
+                // Simulate a stale ticket after the menu opens. Even a valid
+                // row must recheck this destination while another stays open.
+                c.shell
+                    .shell
+                    .session_mut()
+                    .state_mut()
+                    .flags
+                    .set_event_flag(visited(&stops[destination]), false)
+                    .expect("revoke only the selected stop in this fixture");
+                mark_runtime_snapshot_dirty(&mut c.shell);
+                compact_row
+            } else {
+                assert_eq!(options[row], format!("{label} X"));
+                row
+            };
+            let flags = c.shell.shell.session().state().flags.clone();
+            choose(&mut c, selected);
             drain(&mut c);
             assert_eq!(
                 location(&mut c),
                 (name(stop).into(), point(&stop["approach_core"]))
             );
-            assert_eq!(c.shell.shell.session().state().flags, state.flags);
-            assert_eq!(c.shell.shell.session().state().money, state.money);
+            assert_eq!(c.shell.shell.session().state().flags, flags);
+            assert_eq!(c.shell.shell.session().state().money, money);
             assert!(c.shell.visible_magnet_train.is_none());
         }
         for explicit_cancel in [false, true] {
@@ -445,7 +500,9 @@ fn glacier_line_controller_denials_twenty_locked_rows_and_both_cancel_paths_rele
 fn glacier_line_controller_every_visit_mask_has_correct_native_labels_and_cancels() {
     let (root, r, stops) = load();
     let service = service_fixture(&r);
+    let visited_only = fieldwork_service(&r);
     for (origin, stop) in stops.iter().enumerate() {
+        let prefix = format!("MnGlacier{}", stop["id"].as_str().expect("source station"));
         let destinations: Vec<_> = stops
             .iter()
             .enumerate()
@@ -467,22 +524,43 @@ fn glacier_line_controller_every_visit_mask_has_correct_native_labels_and_cancel
                     "no usable destinations must explain the foot-visit rule"
                 );
             } else {
-                let expected: Vec<_> = destinations
+                let menu = format!("{prefix}Menu{mask}");
+                let mut branches = r.data().maps[name(stop)]
+                    .script_control_commands
                     .iter()
-                    .enumerate()
-                    .map(|(row, (_, dest))| {
-                        format!(
-                            "{}{}",
-                            dest["menu_label"].as_str().expect("label"),
-                            if mask & (1 << row) == 0 { " X" } else { "" }
-                        )
-                    })
-                    .chain(std::iter::once("CANCEL".into()))
-                    .collect();
+                    .filter(|cmd| cmd.source_script == menu && cmd.command == "ifequal");
+                let mut expected = Vec::new();
+                for (bit, (index, dest)) in destinations.iter().enumerate() {
+                    let locked = mask & (1 << bit) == 0;
+                    if visited_only && locked {
+                        continue;
+                    }
+                    let label = dest["menu_label"].as_str().expect("destination label");
+                    expected.push(if locked {
+                        format!("{label} X")
+                    } else {
+                        label.to_owned()
+                    });
+                    let branch = branches.next().expect("each destination has a ride");
+                    let row = expected.len().to_string();
+                    let ride = format!("{prefix}Ride{index}");
+                    assert_eq!(
+                        branch.compare_value.as_deref(),
+                        Some(row.as_str()),
+                        "{menu}"
+                    );
+                    assert_eq!(
+                        branch.resolved_target_script.as_deref(),
+                        Some(ride.as_str()),
+                        "{menu} row {row}"
+                    );
+                }
+                assert!(branches.next().is_none(), "{menu}: CANCEL must not board");
+                expected.push("CANCEL".into());
                 assert_eq!(
                     options.expect("actual native menu for this mask"),
                     expected,
-                    "{origin}/{mask}: decision tree must preserve all four destination identities"
+                    "{origin}/{mask}: ticket choices must follow the line in station order"
                 );
                 press(&mut c, GameButton::B);
                 drain(&mut c);
@@ -648,8 +726,10 @@ fn glacier_line_controller_actual_courier_win_unlocks_a_guarded_ride_without_gra
     assert!(!event(&c, "EVENT_MN_DEEP_BORE_MANIFEST_READ"));
     assert!(!event(&c, "EVENT_MN_DEPOT_CLEARED"));
     let before_ride = c.snapshot().expect("actual courier battle resources");
-    assert!(ticket(&mut c, &r, stop).0.is_some());
-    choose(&mut c, 2);
+    let options = ticket(&mut c, &r, stop).0.expect("post-courier ticket");
+    let row = if fieldwork_service(&r) { 0 } else { 2 };
+    assert_eq!(options[row], "ST CLOUD");
+    choose(&mut c, row);
     ride(&mut c, stop, &stops[2]);
     let after_ride = c
         .snapshot()

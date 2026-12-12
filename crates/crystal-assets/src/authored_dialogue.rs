@@ -80,14 +80,47 @@ mod tests {
         let source: serde_json::Value =
             serde_json::from_str(include_str!("../../../planning/minnesota/story.json"))
                 .expect("canonical story JSON");
-        let maps = source["dialogue_overhaul"]["texts"]
+        for dialogue in [
+            &source["dialogue_overhaul"]["texts"],
+            &source["boundary_calls_dialogue"],
+            &source["journey_revision_dialogue"],
+            &source["gym_challenge_revision"]["dialogue"],
+            &source["fieldwork_route_dialogue"],
+            &source["journey_aftermath_dialogue"],
+            &source["journey_reminder_dialogue"],
+            &source["gym_course_dialogue"],
+            &source["gym_spotlight_dialogue"],
+            &source["gym_masters_dialogue"],
+            &source["gym_puzzle_dialogue"],
+            &source["grandstand_dialogue"],
+            &source["afterglow_dialogue"],
+        ] {
+            for (map, labels) in dialogue.as_object().expect("authored dialogue maps") {
+                for (label, raw_pages) in labels.as_object().expect("dialogue labels") {
+                    let pages: Vec<AuthoredDialoguePage> =
+                        serde_json::from_value(raw_pages.clone())
+                            .unwrap_or_else(|error| panic!("{map}/{label}: {error}"));
+                    compile(&pages).unwrap_or_else(|error| panic!("{map}/{label}: {error}"));
+                }
+            }
+        }
+        for (label, raw_pages) in source["fieldwork_farm_dialogue"]
             .as_object()
-            .expect("authored dialogue maps");
-        for (map, labels) in maps {
-            for (label, raw_pages) in labels.as_object().expect("dialogue labels") {
-                let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(raw_pages.clone())
-                    .unwrap_or_else(|error| panic!("{map}/{label}: {error}"));
-                compile(&pages).unwrap_or_else(|error| panic!("{map}/{label}: {error}"));
+            .expect("farm replies")
+        {
+            let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(raw_pages.clone())
+                .unwrap_or_else(|error| panic!("{label}: {error}"));
+            compile(&pages).unwrap_or_else(|error| panic!("{label}: {error}"));
+        }
+        for (map, replies) in source["journey_town_aftermath"]
+            .as_object()
+            .expect("aftermath towns")
+        {
+            for (resident, reply) in replies.as_object().expect("aftermath residents") {
+                let pages: Vec<AuthoredDialoguePage> =
+                    serde_json::from_value(reply["pages"].clone())
+                        .unwrap_or_else(|error| panic!("{map}/{resident}: {error}"));
+                compile(&pages).unwrap_or_else(|error| panic!("{map}/{resident}: {error}"));
             }
         }
     }

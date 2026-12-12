@@ -1,0 +1,218 @@
+{
+  "MnBemidji": [
+    [10, 9, "NorthwoodsArena"],
+    [7, 15, "LogCabin"],
+    [31, 9, "IceHouseClinic"],
+    [33, 17, "ForestCabin"],
+    [41, 19, "IceHouseMarket"],
+    [9, 37, "LumberClock"]
+  ],
+  "MnBoundaryWaters": [
+    [43, 19, "SurveyorsCabin"]
+  ],
+  "MnBrainerd": [
+    [9, 21, "LumberClinic"],
+    [19, 21, "LumberMarket"],
+    [12, 35, "LumberArena"],
+    [23, 15, "LumberPost"],
+    [51, 23, "porchGoods"]
+  ],
+  "MnDetroitLakes": [
+    [33, 9, "DetroitLakesClinic"],
+    [39, 17, "DetroitLakesMarket"],
+    [33, 27, "BoatClub"],
+    [41, 27, "CanoePost"],
+    [25, 3, "LakeHouse"]
+  ],
+  "MnDuluth": [
+    [41, 31, "slatePorchPlain"],
+    [48, 31, "HarborArena"],
+    [69, 31, "slateClinic"],
+    [79, 39, "slateMarket"],
+    [39, 51, "slatePorchHarbor"],
+    [51, 49, "HarborglassBooth"],
+    [72, 41, "quayGoods"],
+    [8, 9, "HarborLofts"],
+    [19, 9, "HarborglassBooth"],
+    [30, 9, "SteelLofts"],
+    [39, 7, "Traders"],
+    [53, 15, "HarborglassBooth"],
+    [9, 19, "Traders"],
+    [46, 9, "WharfBank"],
+    [72, 9, "WharfBank"],
+    [86, 9, "Courtyard"],
+    [74, 19, "SteelLofts"],
+    [100, 9, "HarborLofts"],
+    [111, 9, "Pilots"],
+    [116, 21, "Courtyard"],
+    [102, 25, "quayCare"],
+    [102, 37, "ShoreLoft"],
+    [6, 29, "ShoreRise"],
+    [18, 37, "ShoreCivic"],
+    [24, 43, "ShoreStore"],
+    [6, 51, "ShoreHouse"],
+    [23, 57, "slatePorchPlain"],
+    [106, 57, "MaritimeBridge"],
+    [8, 65, "Mariners"],
+    [20, 69, "MarinerBank"],
+    [12, 77, "Courtyard"],
+    [23, 81, "HarborsailBooth"],
+    [81, 71, "Pilots"],
+    [90, 77, "Courtyard"],
+    [99, 77, "HarborglassBooth"],
+    [106, 83, "MarinerBank"],
+    [117, 85, "Pilots"],
+    [97, 83, "HarborspruceBooth"]
+  ],
+  "MnEly": [
+    [11, 21, "ElyInfirmary"],
+    [27, 27, "ElyProvisions"],
+    [25, 13, "HallOfIce"],
+    [26, 13, "HallOfIceEast"]
+  ],
+  "MnGrandMarais": [
+    [6, 7, "SailLoft"],
+    [15, 9, "slateClinic"],
+    [21, 9, "slateMarket"],
+    [9, 15, "Granary"],
+    [27, 15, "Fishmonger"],
+    [15, 27, "beaconKeeper"]
+  ],
+  "MnGrandRapids": [
+    [9, 21, "GrandRapidsInfirmary"],
+    [29, 29, "GrandRapidsProvisions"],
+    [21, 23, "WaterWheelDepot"]
+  ],
+  "MnInternationalFalls": [
+    [9, 7, "WeatherClinic"],
+    [23, 9, "BorderClock"]
+  ],
+  "MnLeechLake": [
+    [11, 13, "PineInfirmary"],
+    [9, 35, "CedarTrading"]
+  ],
+  "MnMankato": [
+    [21, 11, "BluffClinic"],
+    [33, 21, "RiverMarket"],
+    [10, 11, "TournamentHall"]
+  ],
+  "MnMinneapolis": [
+    [63, 25, "slateClinic"],
+    [64, 33, "ExchangeArena"],
+    [71, 25, "slateMarket"],
+    [25, 33, "porchPlain"],
+    [23, 41, "MillFlat"],
+    [9, 11, "millGoods"],
+    [22, 9, "GrainHall"],
+    [24, 17, "MillStore"],
+    [47, 9, "millBook"],
+    [10, 21, "MillInn"],
+    [19, 21, "millPlain"],
+    [57, 9, "CyanOffice"],
+    [66, 9, "MainLibrary"],
+    [74, 9, "OldMill"],
+    [47, 17, "millGoods"],
+    [53, 17, "MillBungalow"],
+    [9, 29, "MillWharf"],
+    [17, 29, "SailChalet"],
+    [7, 45, "porchHarbor"],
+    [25, 55, "MillPines"],
+    [25, 23, "MillFlat"],
+    [54, 35, "DepartmentHall"],
+    [70, 45, "MillInn"],
+    [63, 51, "millCabin"],
+    [73, 53, "CyanOffice"],
+    [76, 59, "OldMill"],
+    [17, 51, "MillHotel"],
+    [5, 57, "MillBungalow"],
+    [43, 59, "MillFlat"],
+    [53, 59, "MillHotel"],
+    [62, 59, "CornerStore"],
+    [71, 59, "millPlain"],
+    [74, 17, "BookMill"],
+    [44, 51, "OldMill"],
+    [49, 51, "MillFlat"],
+    [56, 51, "WindowEast"],
+    [15, 11, "MillFlat"],
+    [60, 17, "GreenMill"],
+    [65, 17, "MillFlat"],
+    [60, 45, "OldMill"]
+  ],
+  "MnMoorhead": [
+    [17, 7, "MoorheadClinic"],
+    [25, 11, "MoorheadMarket"]
+  ],
+  "MnRochester": [
+    [15, 7, "RochesterClinic"],
+    [29, 9, "RochesterMarket"],
+    [26, 17, "ClinicDistrictGym"],
+    [7, 7, "pinePorchPlain"],
+    [7, 17, "pinePorchPlain"],
+    [23, 9, "pinePorchInn"]
+  ],
+  "MnStCloud": [
+    [7, 9, "StCloudClinic"],
+    [15, 9, "StCloudMarket"],
+    [8, 27, "GraniteClock"]
+  ],
+  "MnStPaul": [
+    [13, 41, "lakeClinic"],
+    [21, 33, "lakeMarket"],
+    [40, 11, "Capitol"],
+    [48, 31, "CathedralArena"],
+    [5, 11, "CheeseCounter"],
+    [17, 13, "TicketCounter"],
+    [18, 9, "FestivalRow"],
+    [6, 23, "FestivalHall"],
+    [17, 25, "TicketCounter"],
+    [25, 15, "HighStreetFair"],
+    [11, 9, "TicketCounter"],
+    [22, 27, "FestivalTrade"],
+    [11, 13, "TicketCounter"],
+    [21, 19, "TicketCounter"],
+    [34, 9, "BooksArcade"],
+    [50, 11, "BooksTower"],
+    [48, 23, "FestivalStage"],
+    [59, 9, "HighStreetBook"],
+    [66, 11, "FestivalStage"],
+    [59, 17, "HighStreetBook"],
+    [6, 35, "BooksArcade"],
+    [5, 39, "MainCounter"],
+    [15, 33, "porchCabin"],
+    [32, 39, "MarketTower"],
+    [38, 23, "BooksHall"],
+    [23, 41, "HighStreetPlain"],
+    [53, 31, "HighStreetCare"],
+    [46, 39, "StreetShop"],
+    [60, 31, "BrickArcade"],
+    [57, 45, "HighStreetInn"],
+    [60, 39, "BrickCorner"],
+    [55, 39, "HighStreetPlain"],
+    [11, 63, "FishCounter"],
+    [7, 59, "porchGoods"],
+    [18, 61, "BrickArcade"],
+    [30, 61, "BrickCorner"],
+    [45, 61, "HighStreetHarbor"],
+    [51, 61, "HighStreetInn"],
+    [60, 61, "PineHall"]
+  ],
+  "MnStateFairgrounds": [
+    [11, 17, "BigTop"],
+    [7, 51, "Barn"],
+    [75, 51, "MilkHall"]
+  ],
+  "MnWinona": [
+    [7, 7, "inn"],
+    [17, 7, "BluffInfirmary"],
+    [7, 23, "BluffStore"],
+    [18, 19, "StarStation"]
+  ],
+  "MnLakeItasca": [
+    [38, 24, "evergreen"],
+    [4, 24, "park"]
+  ],
+  "MnMilleLacs": [
+    [2, 10, "park"],
+    [24, 6, "windward"]
+  ]
+}

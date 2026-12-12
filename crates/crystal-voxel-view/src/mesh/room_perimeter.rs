@@ -16,6 +16,10 @@ mod tin_north_outline;
 mod tin_room_bounds;
 #[path = "vermilion_room.rs"]
 mod vermilion_room;
+#[path = "winona_field_station.rs"]
+mod winona_field_station;
+#[path = "winona_home.rs"]
+mod winona_home;
 pub(super) use home_stair_recess::append as append_home_stair_recess;
 #[path = "cerulean_room.rs"]
 mod cerulean_room;
@@ -497,6 +501,10 @@ pub(in crate::mesh) fn append(
     images: Option<&TerrainImageSamples>,
     profiles: Option<&Document>,
 ) {
+    winona_field_station::append(mesh, frame, cells, g);
+    if winona_home::append(mesh, frame, cells, g) {
+        return;
+    }
     if super::super::lance_terraces::owns_perimeter(frame, cells, g, profiles) {
         return;
     }

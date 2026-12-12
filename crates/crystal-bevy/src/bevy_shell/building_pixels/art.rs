@@ -1,0 +1,334 @@
+//! Northstar streets. Draw in building-local pixels, including the four-tile
+//! scroll margin. The same Sprite is sampled on either side of a connection.
+
+use super::plots::{Kind, Plot, facade_seed};
+
+mod backdrop;
+mod details;
+mod downtown;
+mod fair;
+mod fronts;
+mod gardens;
+mod homes;
+mod landmarks;
+mod light;
+mod marais;
+mod roofs;
+mod services;
+mod signs;
+mod storefronts;
+mod streets;
+mod trades;
+mod waterfront;
+
+type Ink = u32;
+type Ramp = [Ink; 5];
+
+const CLEAR: Ink = 0;
+const LINE: Ink = 0x282137;
+const BEAM: Ink = 0x563346;
+const BRASS: Ink = 0xe59741;
+const GOLD: Ink = 0xffcf60;
+const LIGHT: Ink = 0xfff4c4;
+const SNOW: Ink = 0xf6fffb;
+const ICE: Ink = 0xa1d6eb;
+const PINE: Ramp = [0x16304a, 0x1e5059, 0x258779, 0x4fbc94, 0x95e3af];
+const LAKE: Ramp = [0x282750, 0x324686, 0x366fbe, 0x47a8e3, 0x97e5f5];
+const BERRY: Ramp = [0x4b1c3a, 0x942745, 0xdd3d48, 0xf97556, 0xffaf70];
+const PLUM: Ramp = [0x2c1f48, 0x59336f, 0x965293, 0xc47dad, 0xffbdba];
+const SLATE: Ramp = [0x21253c, 0x364462, 0x4f6784, 0x7093a7, 0xbcd8cf];
+const COPPER: Ramp = [0x202b46, 0x24516c, 0x248195, 0x41b9b3, 0x9ce7cb];
+const CLAY: Ramp = [0x48243b, 0x8e3940, 0xc45a39, 0xe68842, 0xffc568];
+const CEDAR: Ramp = [0x48273a, 0x864236, 0xb9673d, 0xdf9651, 0xffca76];
+const IVORY: Ramp = [0x503549, 0xa16557, 0xdaa66b, 0xf7d997, 0xfff4c9];
+const STONE: Ramp = [0x353047, 0x68617b, 0xb19b9c, 0xe1c8aa, 0xffedcb];
+const BRICK: Ramp = [0x46283b, 0x804044, 0xaf5445, 0xd47856, 0xf1aa6e];
+
+/// Luminous glass and lamps retain their warm highlights under blue night light.
+const LIT: Ink = 1 << 24;
+// Scenery already sampled in the map's nighttime palette. Unlike glass
+// and lamps, this should never become a source of light.
+const AMBIENT: Ink = 1 << 25;
+
+// The upper six bits carry relief only until the sprite is lit.
+// Values are in pixels towards the viewer. The street is at zero.
+// Sampled paving keeps the map palette under the building's cast shadow.
+const PAVING: Ink = AMBIENT | (1 << 26);
+const WALL: Ink = 3 << 26;
+const TRIM: Ink = 5 << 26;
+const EAVE: Ink = 8 << 26;
+const PORCH: Ink = 10 << 26;
+
+struct Sprite {
+    depth: Ink,
+    w: i32,
+    h: i32,
+    door: i32,
+    kind: Kind,
+    double: bool,
+    seed: usize,
+    snow: bool,
+    night: bool,
+    roof: Ramp,
+    wall: Ramp,
+    pixels: Vec<Ink>,
+}
+
+#[cfg(test)]
+pub(super) fn draw(plot: Plot, time: &str) -> Vec<[u8; 3]> {
+    render(plot, time, marais::front(plot), true, None)
+}
+
+pub(super) fn on_street(plot: Plot, time: &str, street: &super::Street<'_>) -> Vec<[u8; 3]> {
+    render(plot, time, marais::front(plot), true, Some(street))
+}
+
+#[cfg(feature = "voxel-view")]
+pub(super) fn waterfront(plot: Plot, time: &str) -> Option<Vec<[u8; 3]>> {
+    let front = marais::front(plot)?;
+    Some(render(plot, time, Some(front), false, None))
+}
+
+fn render(
+    plot: Plot,
+    time: &str,
+    front: Option<marais::Front>,
+    fixtures: bool,
+    street: Option<&super::Street<'_>>,
+) -> Vec<[u8; 3]> {
+    use Kind::*;
+    let w = plot.width * 8;
+    let h = plot.full_height;
+    let seed = plot.seed;
+    let night = time.eq_ignore_ascii_case("nite") || time.eq_ignore_ascii_case("night");
+    let morning = time.eq_ignore_ascii_case("morn") || time.eq_ignore_ascii_case("morning");
+    let (roof, wall) = match plot.kind {
+        Clinic => (BERRY, IVORY),
+        Market => (LAKE, IVORY),
+        Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
+        Station => (COPPER, [BRICK, IVORY][seed % 2]),
+        Civic => (COPPER, STONE),
+        Fair => ([BERRY, COPPER, PLUM, CLAY][seed % 4], IVORY),
+        Pavilion => ([BERRY, PLUM, PINE, LAKE][(w / 32) as usize % 4], IVORY),
+        Stall => ([PINE, BERRY, PLUM, LAKE, CLAY][seed % 5], CEDAR),
+        Mothlight => (SLATE, CEDAR),
+        Beacon => (BERRY, STONE),
+        Barn => (SLATE, BERRY),
+        Lodge => ([PINE, CLAY, SLATE][seed % 3], CEDAR),
+        Harbor => (LAKE, [IVORY, CEDAR][seed % 2]),
+        Books => (PINE, BRICK),
+        Inn => (PLUM, IVORY),
+        Bakery => ([BERRY, CLAY, PLUM][seed % 3], IVORY),
+        Glasshouse => (COPPER, PINE),
+        Shop => (
+            [PINE, LAKE, CLAY, BERRY][seed % 4],
+            [BRICK, IVORY][seed / 4 % 2],
+        ),
+        Hall => (
+            [SLATE, COPPER, PINE][seed % 3],
+            [BRICK, STONE, BRICK][seed / 3 % 3],
+        ),
+        House => (
+            [PINE, CLAY, SLATE, PLUM, COPPER, BERRY, LAKE][seed % 7],
+            [IVORY, CEDAR, STONE, BRICK, IVORY][seed / 7 % 5],
+        ),
+    };
+    let mut sprite = Sprite {
+        depth: 0,
+        w,
+        h,
+        door: plot.door,
+        kind: plot.kind,
+        double: plot.double,
+        seed,
+        night,
+        snow: plot.snow,
+        roof,
+        wall,
+        pixels: vec![CLEAR; (w * h) as usize],
+    };
+    // Joined elevations and open vendor stalls carry their own background.
+    // Every other classic facade leaves gaps for the surrounding ground.
+    let edges = street
+        .filter(|_| !matches!(plot.kind, Beacon | Stall) && plot.height * 8 == h)
+        .map(|street| street.edges(plot))
+        .unwrap_or_default();
+    if edges.is_empty() {
+        sprite.street();
+    }
+    if let Some(front) = front {
+        front.paint(&mut sprite, fixtures);
+    } else if plot.kind == Stall {
+        // A stand has no door destination. The counter's address identifies its wares.
+        sprite.depth = EAVE;
+        sprite.stand(plot.x / 2, plot.y / 2);
+    } else {
+        sprite.depth = EAVE;
+        if !sprite.service() && !sprite.landmark() {
+            sprite.neighborhood();
+        }
+        sprite.forecourt();
+    }
+    if !edges.is_empty() {
+        sprite.paving(&edges);
+    }
+    sprite.finish(
+        morning,
+        (plot.crop * w) as usize,
+        (plot.height * 8 * w) as usize,
+    )
+}
+
+impl Sprite {
+    fn is_site(&self, destination: &str) -> bool {
+        self.seed == facade_seed(destination)
+    }
+
+    fn dot(&mut self, x: i32, y: i32, ink: Ink) {
+        if (0..self.w).contains(&x) && (0..self.h).contains(&y) {
+            self.pixels[(y * self.w + x) as usize] = ink | self.depth;
+        }
+    }
+
+    fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, ink: Ink) {
+        let start = x.max(0);
+        let end = (x + w).min(self.w);
+        if start >= end {
+            return;
+        }
+        for row in y.max(0)..(y + h).min(self.h) {
+            let i = row * self.w;
+            self.pixels[(i + start) as usize..(i + end) as usize].fill(ink | self.depth);
+        }
+    }
+
+    fn courses(&mut self, x: i32, y: i32, w: i32, inks: &[Ink]) {
+        for (i, &ink) in inks.iter().enumerate() {
+            self.rect(x, y + i as i32, w, 1, ink);
+        }
+    }
+
+    fn street(&mut self) {
+        let (ground, shadow, pebble) = match (self.night, self.snow) {
+            (true, snow) => (
+                (if snow { 0x8473e3 } else { 0x7b73c6 }) | AMBIENT,
+                0x849697,
+                0x5a5a9c | AMBIENT,
+            ),
+            (false, true) => (0xefffff, 0x8ba6cd, 0xcee7ef),
+            (false, false) => (0xdeffde, 0x849697, 0xadadad),
+        };
+        self.rect(0, 0, self.w, self.h, ground);
+        for y in 0..self.h {
+            for x in 0..self.w {
+                if matches!(
+                    (x % 8, y % 8),
+                    (1 | 7, 1) | (4, 2) | (0, 4) | (7, 5) | (1, 7)
+                ) {
+                    self.dot(x, y, pebble);
+                }
+            }
+        }
+        self.rect(3, self.h - 6, self.w - 3, 6, shadow);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Kind, Plot, draw};
+
+    #[test]
+    fn booth_art_follows_the_vendor_even_when_two_stands_share_a_seed() {
+        let booth = Plot {
+            kind: Kind::Stall,
+            width: 8,
+            height: 4,
+            x: 64,
+            y: 48,
+            seed: 12,
+            door: -1,
+            double: false,
+            snow: false,
+            full_height: 32,
+            crop: 0,
+        };
+        let other = Plot {
+            x: 12,
+            y: 76,
+            ..booth
+        };
+        for time in ["day", "nite"] {
+            let a = draw(booth, time);
+            let b = draw(other, time);
+            assert_ne!(a, b);
+            for row in 0..16 {
+                let opening = row * 64 + 16..row * 64 + 48;
+                assert_eq!(a[opening.clone()], b[opening]);
+            }
+        }
+    }
+
+    #[test]
+    fn illuminated_threshold_follows_the_door_on_both_sides_of_the_street() {
+        for (kind, door) in [(Kind::House, 24), (Kind::Shop, 40), (Kind::Books, 56)] {
+            let plot = Plot {
+                kind,
+                width: 12,
+                height: 8,
+                x: 0,
+                y: 0,
+                seed: 2,
+                door,
+                double: false,
+                snow: false,
+                full_height: 64,
+                crop: 0,
+            };
+            let night = draw(plot, "nite");
+            let center = 62 * 96 + door as usize;
+            assert!(
+                night[center - 2..center + 2]
+                    .iter()
+                    .all(|&pixel| pixel == [255, 207, 96])
+            );
+            assert_ne!(night[center + 2], night[center]);
+            assert_ne!(night[center - 3], night[center]);
+        }
+    }
+
+    #[test]
+    fn both_map_joins_match_the_complete_elevation_in_every_light() {
+        for (kind, width, height, cut) in [(Kind::Beacon, 8, 20, 12), (Kind::Lodge, 12, 12, 8)] {
+            let whole = Plot {
+                kind,
+                width,
+                height,
+                x: 0,
+                y: 0,
+                seed: 0,
+                door: 24,
+                double: false,
+                snow: kind == Kind::Lodge,
+                full_height: height * 8,
+                crop: 0,
+            };
+            let north = Plot {
+                height: cut,
+                ..whole
+            };
+            let south = Plot {
+                height: height - cut,
+                crop: cut * 8,
+                ..whole
+            };
+            for time in ["day", "morn", "nite"] {
+                let mut pixels = draw(north, time);
+                pixels.extend(draw(south, time));
+                assert_eq!(pixels.len(), (width * height * 64) as usize);
+                assert_eq!(pixels, draw(whole, time));
+            }
+            assert_ne!(draw(whole, "day"), draw(whole, "nite"));
+            assert_eq!(draw(whole, "NITE"), draw(whole, "nite"));
+        }
+    }
+}

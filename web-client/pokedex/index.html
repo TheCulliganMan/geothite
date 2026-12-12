@@ -13,26 +13,35 @@
   {{HEADER}}
   <main>
     <section id="guide" class="guide wrap" aria-labelledby="guide-title">
-      <div class="dex-heading"><div><span class="eyebrow">GEOTHITE / MINNESOTA REGION</span><h1 id="guide-title">NORTHWOODS POKÉDEX</h1></div><div class="dex-register"><span>REGIONAL INDEX</span><strong>001—{{SPECIES_COUNT}}</strong><small>{{SPECIES_COUNT}} POKÉMON · {{FAMILY_COUNT}} EVOLUTION LINES</small></div></div>
+      <div class="dex-heading"><div><span class="eyebrow">Minnesota region</span><h1 id="guide-title">Northwoods Pokédex</h1></div><div class="dex-register"><span><strong>{{SPECIES_COUNT}}</strong> Pokémon</span><span><strong>{{FAMILY_COUNT}}</strong> Evolution lines</span></div></div>
       <div class="guide-toolbar">
-        <div class="search"><span aria-hidden="true">⌕</span><label class="sr-only" for="dex-search">Search Pokémon, types, themes or moves</label><input id="dex-search" type="search" placeholder="Search Pokémon, type, or move…" autocomplete="off"><kbd>/</kbd></div>
-        <div class="view-switch" aria-label="Pokédex view"><button type="button" data-view="species" aria-pressed="true">Pokémon</button><button type="button" data-view="families" aria-pressed="false">Evolution lines</button></div>
-        <button class="notebook-filter" type="button" aria-pressed="false" id="notebook-filter">☆ <span>Favorites</span> <b data-saved-count>0</b></button>
+        <div class="search"><label class="sr-only" for="dex-search">Search Pokémon, numbers, types, places or moves</label><input id="dex-search" type="search" placeholder="Name, #, type, place or move" autocomplete="off" aria-keyshortcuts="/"><kbd>/</kbd></div>
+        <div class="view-switch" role="group" aria-label="Pokédex view"><button type="button" data-view="species" aria-pressed="true">Pokémon</button><button type="button" data-view="families" aria-pressed="false">Evolution lines</button></div>
+        <button class="notebook-filter" type="button" aria-pressed="false" id="notebook-filter"><span aria-hidden="true">★</span> <span class="notebook-label">Favorites</span> <b data-saved-count>0</b></button>
       </div>
       <div class="guide-layout">
         <details class="filter-pane" open>
-          <summary>Filters <span>＋</span></summary>
+          <summary>Filters <span id="filter-summary"></span><span aria-hidden="true">＋</span></summary>
           <div class="filter-body">
             <div class="filter-heading"><h3>Filters</h3><button type="button" id="clear-filters">Reset</button></div>
-            <label class="cut-toggle"><input type="checkbox" role="switch" id="cut-filter"><span>Show cut proposals</span></label>
             <fieldset><legend>TYPE <span>CHOOSE UP TO TWO</span></legend><div class="type-options">{{TYPE_FILTERS}}</div></fieldset>
             <label class="filter-label" for="region-filter">HABITAT</label><select id="region-filter"><option value="">All habitats</option>{{REGIONS}}</select>
             <label class="filter-label" for="rarity-filter">CLASSIFICATION</label><select id="rarity-filter"><option value="">All species</option><option value="rare">Legends &amp; mythicals</option><option value="legendary">Legendary</option><option value="mythical">Mythical</option><option value="pseudo">Pseudo-legendary</option><option value="ordinary">Non-legendary</option></select>
+            <label class="cut-toggle"><input type="checkbox" role="switch" id="cut-filter"><span>Show cut proposals</span></label>
+            <button class="solid-button" id="show-results" type="button">Show results</button>
             <a class="data-download" href="{{ASSET_BASE}}/pokedex.json" download>Download Pokédex JSON ↓</a>
           </div>
         </details>
         <div class="results-area">
-          <div class="results-heading"><p id="result-count" aria-live="polite">{{SPECIES_COUNT}} Pokémon indexed</p>{{MOTION_CONTROL}}<label>ORDER <select id="sort-filter" aria-label="Pokédex order"><option value="number">Pokédex number ↑</option></select></label></div>
+          <div class="results-heading">
+            <p id="result-count" aria-live="polite">{{SPECIES_COUNT}} Pokémon indexed</p>
+            <data id="sort-filter" value="number">Pokédex order</data>
+            <button id="compare-open" class="compare-button" aria-haspopup="dialog" aria-controls="comparison" type="button" hidden>
+              <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true" fill="currentColor"><path d="M9 1h2v18H9zM1 4h6v3H1zm12 0h4v3h-4zM3 9h4v3H3zm10 0h6v3h-6zM1 14h6v3H1zm12 0h5v3h-5z"/></svg>
+              Compare
+            </button>
+            {{MOTION_CONTROL}}
+          </div>
           <div class="species-grid" id="species-grid">{{CARDS}}</div>
           <div class="family-grid" id="family-grid" hidden>{{FAMILIES}}</div>
           <div id="empty-state" class="empty-state" hidden><span>⌕</span><h3>No matching Pokémon.</h3><p>Change your search or clear the filters.</p><button type="button" class="solid-button" data-reset>Clear filters</button></div>
@@ -40,6 +49,50 @@
       </div>
     </section>
   </main>
+  <dialog id="comparison" aria-labelledby="compare-title">
+    <header>
+      <h2 id="compare-title">Compare Pokémon</h2>
+      <form method="dialog"><button type="submit" aria-label="Close comparison" autofocus>×</button></form>
+    </header>
+    <div class="comparison-body">
+      <p id="compare-status" role="status"></p>
+      <button type="button" class="solid-button" id="compare-retry" hidden>Try again</button>
+      <div id="compare-sheet" hidden>
+        <div class="compare-pair">
+          <div>
+            <select aria-label="First Pokémon"></select>
+            <a class="compare-profile"><span></span><img alt="" width="112" height="112"><div></div></a>
+          </div>
+          <div>
+            <select aria-label="Second Pokémon"></select>
+            <a class="compare-profile"><span></span><img alt="" width="112" height="112"><div></div></a>
+          </div>
+          <button type="button" id="compare-swap" aria-label="Swap Pokémon" title="Swap Pokémon">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>
+          </button>
+        </div>
+        <table class="comparison-stats">
+          <caption class="sr-only">Base stats and differences</caption>
+          <thead class="sr-only"><tr><th scope="col"></th><th scope="col">Stat</th><th scope="col"></th></tr></thead>
+          <tbody>
+            <tr data-stat="hp"><th scope="row">HP</th></tr>
+            <tr data-stat="attack"><th scope="row">Attack</th></tr>
+            <tr data-stat="defense"><th scope="row">Defense</th></tr>
+            <tr data-stat="special_attack"><th scope="row"><abbr title="Special Attack">Sp. Atk</abbr></th></tr>
+            <tr data-stat="special_defense"><th scope="row"><abbr title="Special Defense">Sp. Def</abbr></th></tr>
+            <tr data-stat="speed"><th scope="row">Speed</th></tr>
+          </tbody>
+          <tfoot><tr><th scope="row">Total</th></tr></tfoot>
+        </table>
+        <footer>
+          <p id="compare-scale"></p>
+          <button type="button" id="compare-copy" class="solid-button">Copy link</button>
+          <input type="text" id="compare-link" aria-label="Comparison link" readonly hidden>
+          <span class="sr-only" role="status" id="compare-feedback"></span>
+        </footer>
+      </div>
+    </div>
+  </dialog>
   {{FOOTER}}
 </body>
 </html>

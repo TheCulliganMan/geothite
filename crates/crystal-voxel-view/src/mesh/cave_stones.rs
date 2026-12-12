@@ -306,7 +306,7 @@ fn fractured_mass(
     }
 }
 
-pub(super) fn append(
+pub(in crate::mesh) fn append(
     out: &mut SurfaceMeshData,
     bounds: [f32; 4],
     base: f32,

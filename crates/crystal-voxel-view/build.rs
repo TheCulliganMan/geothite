@@ -3,7 +3,7 @@
 use flate2::{Compression, GzBuilder};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashMap, HashSet},
     env, fs,
     io::Write,
     path::{Path, PathBuf},
@@ -30,6 +30,196 @@ fn write_changed(path: &Path, bytes: &[u8]) {
         fs::create_dir_all(path.parent().expect("output parent")).expect("create output directory");
         fs::write(path, bytes).expect("write generated model");
     }
+}
+
+// Reserve one lazy rig slot per active species and pair it with its menu icon.
+// The sculpt uses the installed pack's palette when the species first appears.
+fn regional_species(out: &Path) {
+    let roster: serde_json::Value =
+        serde_json::from_str(include_str!("../../planning/minnesota/pokemon/roster.json"))
+            .expect("Minnesota roster");
+    let curation: serde_json::Value = serde_json::from_str(include_str!(
+        "../../planning/minnesota/pokemon/roster-curation.json"
+    ))
+    .expect("Minnesota roster curation");
+    let profiles: serde_json::Value = serde_json::from_str(include_str!(
+        "../../planning/minnesota/pokemon/species-profiles.json"
+    ))
+    .expect("Minnesota species profiles");
+    let mut icons = HashMap::new();
+    for profile in profiles["species"].as_array().expect("regional profiles") {
+        let id = profile["id"].as_str().expect("profile ID");
+        icons.insert(id, &profile["menu_icon"]);
+    }
+    let excluded = |key: &str, id: &serde_json::Value| {
+        curation[key]
+            .as_array()
+            .expect("curated exclusions")
+            .iter()
+            .any(|entry| entry["id"] == *id)
+    };
+    let mut entries = BTreeMap::new();
+    for family in roster["families"].as_array().expect("regional families") {
+        if excluded("retired_families", &family["id"]) {
+            continue;
+        }
+        for member in family["members"].as_array().expect("family members") {
+            if !excluded("removed_evolutions", &member["id"]) {
+                let name = member["name"].as_str().expect("species name");
+                assert!(name.bytes().all(|byte| byte.is_ascii_alphanumeric()));
+                let id = member["id"].as_str().expect("species ID");
+                let icon = icons
+                    .get(id)
+                    .and_then(|icon| icon.as_str())
+                    .unwrap_or_else(|| panic!("missing menu icon for {name}"));
+                assert!(icon.starts_with("ICON_"), "invalid menu icon for {name}");
+                entries.insert(
+                    (name.to_ascii_uppercase(), name.to_ascii_lowercase()),
+                    icon.to_ascii_lowercase(),
+                );
+            }
+        }
+    }
+    let (names, icons): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
+    assert_eq!(curation["active_species_count"], names.len());
+    write_changed(
+        &out.join("regional_species.rs"),
+        format!(
+            "const ROSTER: &[(&str, &str)] = &{names:?};\n\
+             const MENU_ICONS: [&str; ROSTER.len()] = {icons:?};\n"
+        )
+        .as_bytes(),
+    );
+}
+
+// Retain only source signatures. The map atlas always supplies the pixels.
+// Equal 8px drawings in one palette share a glyph, in first-use order, just
+// like Sheet::glyph in the pack author. The four glint letters have distinct
+// phases, so the source characters uniquely identify the full animation.
+fn gym_drawings(out: &Path) {
+    let source = "../../planning/minnesota/gyms/spotlight.json";
+    let trials = "../../planning/minnesota/gyms/trials.json";
+    let panels = "../../planning/minnesota/gyms/interior-art.json";
+    println!("cargo:rerun-if-changed={source}");
+    println!("cargo:rerun-if-changed={trials}");
+    println!("cargo:rerun-if-changed={panels}");
+    let gallery: serde_json::Value =
+        serde_json::from_slice(&fs::read(source).expect("Gym art")).expect("Gym motifs");
+    let trials: serde_json::Value =
+        serde_json::from_slice(&fs::read(trials).expect("Gym trials")).expect("Gym stations");
+    let panels: serde_json::Value =
+        serde_json::from_slice(&fs::read(panels).expect("Gym interiors")).expect("Gym panels");
+    let mut replacements = Vec::new();
+    let mut profiles = String::from("const COURSES: &[Course] = &[\n");
+    // Original wall IDs at the three station locations, in physical order.
+    for (slot, map, walls) in [
+        (1, "MnRochesterGym", [0x08, 0x08, 0x18]),
+        (2, "MnMankatoGym", [0x00, 0x0b, 0x0e]),
+        (3, "MnMinneapolisGym", [0x07, 0x09, 0x10]),
+        (4, "MnStPaulGym", [0x19, 0x0c, 0x0e]),
+        (5, "MnStCloudGym", [0x09, 0x0a, 0x0e]),
+        (6, "MnBrainerdGym", [0x20; 3]),
+        (7, "MnBemidjiGym", [0x05; 3]),
+        (8, "MnDuluthGym", [0x13, 0x06, 0x06]),
+    ] {
+        let room = &gallery["rooms"][map];
+        let base = room["blocks"].as_object().expect("Gym blocks");
+        let mut recipes: Vec<_> = (0..base.len())
+            .map(|i| {
+                base.get(&format!("{i:02x}"))
+                    .expect("consecutive Gym blocks")
+            })
+            .collect();
+        if slot != 6 {
+            for placement in room["placements"].as_array().expect("Gym placements") {
+                recipes.push(&placement["tiles"]);
+                if let Some(signal) = placement.get("signal") {
+                    recipes.push(&signal["lit"]);
+                }
+            }
+        }
+        let mut glyphs = HashMap::new();
+        let mut blocks = Vec::new();
+        for recipe in recipes {
+            let mut tokens = recipe
+                .as_str()
+                .expect("Gym recipe")
+                .split_ascii_whitespace();
+            let block: [_; 4] = std::array::from_fn(|_| {
+                let token = tokens.next().expect("Gym quadrant");
+                let (name, palette) = token.split_once(':').expect("explicit Gym motif");
+                let palette = palette.parse::<u8>().expect("Gym palette");
+                let rows = &gallery["motifs"][name]["rows"];
+                let mut ids = [0_u8; 4];
+                for (part, id) in ids.iter_mut().enumerate() {
+                    let x = part % 2 * 8;
+                    let y = part / 2 * 8;
+                    let pixels: [&str; 8] = std::array::from_fn(|dy| {
+                        &rows[y + dy].as_str().expect("Gym scanline")[x..x + 8]
+                    });
+                    let next = glyphs.len();
+                    *id = *glyphs
+                        .entry((palette, pixels))
+                        .or_insert_with(|| u8::try_from(next).expect("Gym glyph limit"));
+                }
+                (name, ids)
+            });
+            assert!(tokens.next().is_none(), "extra Gym quadrant");
+            blocks.push(block);
+        }
+        // Brainerd keeps its original lake atlas. Its existing buildings,
+        // water and beacons are handled by the Minnesota fixture renderer.
+        let (bank, first_block, mut next) = if slot == 6 {
+            ("mn_gym_6".to_owned(), 0x3c, 206_u8)
+        } else {
+            let next = u8::try_from(glyphs.len()).expect("Gym glyph limit");
+            (format!("mn_gym_{slot}_spotlight"), 0, next)
+        };
+        for (i, name) in ["sun", "moon", "star"].into_iter().enumerate() {
+            let point = &trials[map]["stations"][i];
+            let x = point[0].as_u64().expect("station column");
+            let y = point[1].as_u64().expect("station row");
+            let quadrant = (y % 2 * 2 + x % 2) as usize;
+            let mut block = if slot == 6 {
+                // Only the two halves of shoreline wall 20 are reused.
+                let upper = ("shore", [0, 1, 2, 3]);
+                let lower = ("shore", [2, 3, 4, 5]);
+                [upper, upper, lower, lower]
+            } else {
+                blocks[walls[i]]
+            };
+            // Each emblem reserves four fresh glyphs per palette. The
+            // two variants differ only in the station's own quadrant.
+            for _ in 0..2 {
+                block[quadrant] = (name, [next, next + 1, next + 2, next + 3]);
+                next = next.checked_add(4).expect("trial glyph limit");
+                blocks.push(block);
+            }
+        }
+        profiles.push_str(&format!(
+            "Course {{ map: {map:?}, bank: {bank:?}, first_block: {first_block}, blocks: &{blocks:?} }},\n"
+        ));
+        // Panel drawings append after the trial marks. Match the complete
+        // replacement quadrant just as strictly as the original signature.
+        for panel in panels[map]["panels"].as_array().expect("room panels") {
+            for (key, quadrants) in panel["targets"].as_object().expect("panel blocks") {
+                let id = u16::from_str_radix(key, 16).expect("panel block id");
+                for (offset, q) in quadrants.as_array().expect("quadrants").iter().enumerate() {
+                    let q = q.as_u64().expect("quadrant") as usize;
+                    let start = next + offset as u8 * 4;
+                    replacements.push((map, id, q, [start, start + 1, start + 2, start + 3]));
+                }
+            }
+            next = next
+                .checked_add(4 * panel["inks"].as_array().expect("panel palettes").len() as u8)
+                .expect("gym glyph budget");
+        }
+    }
+    profiles.push_str("];\n");
+    profiles.push_str(&format!(
+        "const INTERIOR_PANELS: &[(&str, u16, usize, [u8; 4])] = &{replacements:?};\n"
+    ));
+    write_changed(&out.join("gym_drawings.rs"), profiles.as_bytes());
 }
 // A removed or renamed source must fail just like a clean build; an old Cargo
 // output must never satisfy a now-invalid include_model! reference.
@@ -88,6 +278,11 @@ fn finish_kernel_identity(root: &Path, out: &Path, mut identity: Sha256) {
         workspace.join("assets/terrain/painted-sandstone.png"),
         workspace.join("assets/terrain/painted-bedrock.png"),
         workspace.join("art/battles/arena-palettes.json"),
+        workspace.join("planning/minnesota/pokemon/roster.json"),
+        workspace.join("planning/minnesota/pokemon/roster-curation.json"),
+        workspace.join("planning/minnesota/gyms/spotlight.json"),
+        workspace.join("planning/minnesota/gyms/interior-art.json"),
+        workspace.join("planning/minnesota/gyms/trials.json"),
     ];
     println!("cargo:rerun-if-changed={}", root.join("src").display());
     println!(
@@ -151,6 +346,8 @@ fn finish_kernel_identity(root: &Path, out: &Path, mut identity: Sha256) {
 fn main() {
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("crate root"));
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
+    regional_species(&out);
+    gym_drawings(&out);
     println!("cargo:rerun-if-changed=models");
     let mut terrain_identity = env::var_os("CARGO_FEATURE_TERRAIN_WORKER").map(|_| {
         let mut identity = Sha256::new();

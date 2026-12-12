@@ -1214,18 +1214,18 @@ fn title_main_menu_draws_immediately_without_a_host_fade() {
 fn title_scene_spawns_real_art_entities_from_compiled_pack() {
     fn spawn_title_scene_once(
         mut commands: Commands,
-        mut runtime_shell: ResMut<BevyRuntimeShell>,
+        runtime_shell: Res<BevyRuntimeShell>,
         mut rendered_art: ResMut<RenderedTilesetArt>,
         mut images: ResMut<Assets<Image>>,
     ) {
         let title = runtime_shell
             .title_menu
-            .clone()
+            .as_ref()
             .expect("title menu is active");
         spawn_title_screen(
             &mut commands,
-            &mut runtime_shell,
-            &title,
+            &runtime_shell,
+            title,
             &mut rendered_art,
             &mut images,
         )

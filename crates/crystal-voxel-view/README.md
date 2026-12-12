@@ -17,7 +17,8 @@ relief profile covering New Bark's Johto artwork:
 - terrain meshing runs on Bevy's asynchronous compute pool and is keyed by the
   complete visual revision; stale jobs are replaced while the last complete
   2.5D terrain remains active;
-- player and NPC textures are vertical cards anchored at their feet;
+- modeled people and creatures use foot-anchored rigs, with the original
+  paintings retained for actors without a matching model;
 - tall-grass rustle is exported as a foot-anchored world card, so it follows
   the pitched scene instead of forcing a switch back to screen-space 2D;
 - authored walls and roofs that block the player fade as coherent source-owned
@@ -33,12 +34,71 @@ relief profile covering New Bark's Johto artwork:
 - renderer readiness never changes presentation mode: startup configuration
   and the manual `F3` toggle are the only 2D/2.5D switches, and an unavailable
   2.5D frame cannot reveal the classic overworld;
-- the normal launch remains the unchanged 2D presentation even when the
-  optional code is compiled; the tester or an explicit setting must enable
-  2.5D, and disabling the Cargo feature removes it entirely.
+- Minnesota graphical clients start in 3D and respect explicit view choices.
+  Classic pixel art remains available through F3.
 
 The renderer cannot mutate movement, collision, scripts, RNG, saves, replay
 journals, or checksums. It consumes only `crystal-render-api` snapshots.
+
+## Minnesota characters
+
+The 225 active species share their models between the field, companions,
+Surf and battles. The build reads active identities from the curated roster.
+Each species has a sculpt in [regional_mesh](src/regional_mesh.rs), with
+closed shapes attached to the head, crests, limbs, feet and tips. The first
+appearance checks the installed portrait banks and builds the model with
+that pack's palette. Shiny colors reuse the same geometry and joints.
+
+Sculpts use Y for height and +Z for forward. Author the figure in its own
+proportions. The builder places the sole at zero and normalizes height once.
+Use `Model::eyes` for paired eyes or `Model::eye_joints` for custom lids
+and pupils. Mount each pair on the joint of the face or stalk that carries
+it. The iris stays with the socket while the pupil tracks a target.
+The curved upper edge follows its own arc as the eye closes. Mount
+catchlights on the pupil so they disappear under the lid during a blink.
+Use `Model::jaw` for the hinge below the snout and `Model::brow` for
+independent brows. These parts follow the head. Attach a mammal's tail
+to the pelvis with `Model::brush` so it can swing while both paws move.
+Supply the hinge positions in the same coordinates as the sculpt.
+
+Use `Model::surface` for folded petals and hollow forms. Its sampler
+returns a point and a mix of portrait pigments. Use `Model::pigment`
+and interpolate between slots. For example, Pouchid's gold pouch and
+its white hood share a gold stripe. Slipperina uses lavender in that
+slot, while Cyprielle uses pink. Slot order follows the pack even when
+the first pigment is darker than the second.
+
+The builder bakes contact shadows into the mix. Each vertex stores three
+bytes for white and the two species pigments, with ink filling the rest.
+The field and battle renderers apply the selected palette to these same
+weights, preserving the gradients on shiny forms.
+
+Overlap limbs into the torso at the shoulder or hip. Separate hind feet
+let quadrupeds plant diagonal pairs. Swimming species can place tail
+hinges along the spine so the stroke reaches the fin after the body.
+For fliers the shoulder and wrist rotations drive lift. Keep the wing
+roots on the shoulders and the folding feathers on the tip joints.
+The animation clock samples breathing and gestures while distance traveled
+sets the step phase. Human stride playback smooths sparse position updates
+using only distance the actor has already moved. During a standing turn,
+the next pivot inherits the previous foot placement. Residents look toward
+a passerby before their shoulders turn. The 17 gesture families in
+[regional_gestures](src/regional_gestures.rs) pair an idle with a
+[strike](src/regional_strikes.rs). Keep the movement on the shared
+battle timeline when adding anticipation, contact and recovery poses.
+The battle renderer continues to sample an outgoing idle as the attack
+or recoil begins. If a cue interrupts a blend, the next transition
+starts from the pose that was on screen.
+
+Run `cargo test --locked -p crystal-voxel-view --lib -- regional_species:: regional_mesh::`
+for geometry and motion checks. Run the same command with the filters
+`regional_wingbeats_continue` and `trainer_motion::` separately for
+the battle transition and human motion checks. To check the normal and
+shiny species banks, field identities and a headless battle, set
+`CRYSTAL_RENDER_TEST_PACK` to an
+absolute path to a local Minnesota pack and run
+`cargo test --locked -p crystal-voxel-view --lib active_pack_species_share_live_battle_and_field_skins -- --ignored`.
+These tests don't open a player save.
 
 ## Clean-room scope
 

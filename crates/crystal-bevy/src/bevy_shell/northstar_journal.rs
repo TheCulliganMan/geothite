@@ -1,0 +1,1570 @@
+//! Echoes field journal. Every page is derived from the current checkpoint.
+//! No new quest state, save fields, or input loop are needed.
+
+#[path = "northstar_journal_art.rs"]
+mod art;
+#[path = "northstar_journal_masters.rs"]
+mod masters;
+#[path = "northstar_medals.rs"]
+mod medals;
+#[path = "northstar_journal_puzzles.rs"]
+mod puzzles;
+#[path = "northstar_journal_waters.rs"]
+mod waters;
+pub(super) use art::{fair_ticket, glyph};
+
+use std::collections::BTreeSet;
+
+use super::{RuntimeShellSnapshot, afterglow};
+use Landscape::{Bluffs, City, Farm, Harbor, Mine, Pines, Rail, Stars};
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(super) enum Section {
+    Waters(usize),
+    Passport,
+    Midway(afterglow::Game),
+    Trail,
+    Gyms,
+    Masters(usize),
+    Mail,
+    Detours(usize),
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum Landscape {
+    Lakes { player: Option<[u8; 2]> },
+    Midway { encore: bool },
+    Bluffs,
+    Farm,
+    City,
+    Pines,
+    Mine,
+    Harbor,
+    Stars,
+    Rail,
+}
+
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub(super) struct Entry {
+    section: Section,
+    view: Landscape,
+    heading: String,
+    body: [String; 4],
+    marks: Vec<bool>,
+    circuit: Option<[GymRecord; 8]>,
+    trial: Option<masters::Record>,
+    trip: Option<(usize, bool)>,
+}
+
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+struct GymRecord {
+    trainers: Vec<bool>,
+    rematch: bool,
+}
+
+impl Entry {
+    /// A compact reminder for the clock, without journal navigation or stamp rows.
+    pub(super) fn reminder(&self) -> (&str, &[String; 4]) {
+        (&self.heading, &self.body)
+    }
+
+    /// Returns each stop and its stamp state for a fair passport.
+    pub(super) fn passport_stops(&self) -> impl Iterator<Item = (&'static str, bool)> {
+        FAIR_STOPS
+            .iter()
+            .zip(&self.marks)
+            .map(|(&(stop, _), &stamped)| (stop, stamped))
+    }
+
+    pub(super) fn lines(&self) -> Vec<String> {
+        if let Section::Midway(game) = self.section {
+            return game.lines(&self.marks);
+        }
+        let mut lines = vec![self.section.title().to_owned(), self.heading.clone()];
+        if matches!(self.section, Section::Waters(_)) {
+            waters::append_camps(self, &mut lines);
+        }
+        if self.section == Section::Passport {
+            for (stop, stamped) in self.passport_stops() {
+                let state = if stamped { "STAMPED" } else { "NEEDED" };
+                lines.push(format!("{stop} / {state}"));
+            }
+        }
+        lines.extend(self.body.iter().filter(|line| !line.is_empty()).cloned());
+        if let Some(trial) = self.trial {
+            trial.append_status(&mut lines);
+        }
+        if let Some(circuit) = &self.circuit {
+            for (i, record) in circuit.iter().enumerate() {
+                let results: String = record
+                    .trainers
+                    .iter()
+                    .map(|&win| if win { '+' } else { '-' })
+                    .collect();
+                let star = if record.rematch { " STAR" } else { "" };
+                lines.push(format!("GYM {} TRAINERS {results}{star}", i + 1));
+            }
+        }
+        if let Some((index, done)) = self.trip {
+            lines.push(format!(
+                "UP/DOWN {index}/{}{}",
+                TRIPS.len(),
+                if done { " DONE" } else { "" }
+            ));
+        }
+        lines.push(
+            if self.section == Section::Passport && self.marks.len() > FAIR_STOPS.len() {
+                "UP MAP  DOWN GAMES  LEFT/RIGHT PAGE  B BACK".into()
+            } else if self.section == Section::Passport {
+                "LEFT/RIGHT A NEXT B BACK".into()
+            } else {
+                "LEFT/RIGHT   B BACK".into()
+            },
+        );
+        lines
+    }
+
+    pub(super) fn render(&self) -> Vec<u8> {
+        if let Some(trial) = self.trial {
+            return trial.render(&self.heading, &self.body);
+        }
+        art::render(self)
+    }
+}
+
+impl Section {
+    pub(super) fn first(modpack: &str, map: &str) -> Self {
+        if waters::local(modpack, map) {
+            return Self::Waters(0);
+        }
+        if matches!(
+            map,
+            "MnStateFairgrounds" | "MnFairGrandstand" | "MnFairBarn" | "MnFairDairy"
+        ) && modpack
+            .split('+')
+            .any(|part| part == "northstar-grandstand-v1")
+        {
+            Self::Passport
+        } else {
+            Self::Trail
+        }
+    }
+
+    pub(super) fn next(self, first: Self, modpack: &str) -> Self {
+        match self {
+            Self::Passport | Self::Waters(_) => Self::Trail,
+            Self::Midway(_) => Self::Passport,
+            Self::Trail => Self::Gyms,
+            Self::Gyms if masters::enabled(modpack) => Self::Masters(0),
+            Self::Gyms | Self::Masters(_) => Self::Mail,
+            Self::Mail => Self::Detours(0),
+            Self::Detours(_) => first,
+        }
+    }
+
+    pub(super) fn browse(self, delta: isize) -> Option<Self> {
+        let wrap = |offset: usize, count: usize| {
+            (offset as isize + delta).rem_euclid(count as isize) as usize
+        };
+        match self {
+            Self::Detours(offset) => Some(Self::Detours(wrap(offset, TRIPS.len()))),
+            Self::Waters(index) => Some(Self::Waters(wrap(
+                index,
+                1 + crystal_assets::boundary_calls::CAMPS.len(),
+            ))),
+            Self::Masters(gym) => Some(Self::Masters(wrap(gym, GYM_TOWNS.len()))),
+            _ => None,
+        }
+    }
+
+    pub(super) fn previous(self, first: Self, modpack: &str) -> Self {
+        match self {
+            Self::Passport | Self::Waters(_) => Self::Detours(0),
+            Self::Midway(_) => Self::Passport,
+            Self::Trail if matches!(first, Self::Passport | Self::Waters(_)) => first,
+            Self::Trail => Self::Detours(0),
+            Self::Gyms => Self::Trail,
+            Self::Mail if masters::enabled(modpack) => Self::Masters(0),
+            Self::Mail | Self::Masters(_) => Self::Gyms,
+            Self::Detours(_) => Self::Mail,
+        }
+    }
+
+    pub(super) fn title(self) -> &'static str {
+        match self {
+            Self::Passport => "FAIR PASSPORT",
+            Self::Waters(_) => "BOUNDARY WATERS",
+            Self::Midway(_) => "MIDWAY GAMES",
+            Self::Trail => "FIELD NOTES",
+            Self::Gyms => "GYM CIRCUIT",
+            Self::Masters(_) => "MASTER TRIALS",
+            Self::Mail => "LAST POST",
+            Self::Detours(_) => "SIDE TRIPS",
+        }
+    }
+
+    pub(super) fn entry(self, snapshot: &RuntimeShellSnapshot) -> Entry {
+        let flags = &snapshot.progression.active_event_flags;
+        let badges = &snapshot.progression.badges.johto;
+        match self {
+            Self::Passport => {
+                let mut page = passport(flags);
+                if afterglow::enabled(&snapshot.boot.modpack_id) {
+                    page.marks.extend(afterglow::marks(flags));
+                }
+                page
+            }
+            Self::Midway(_) => {
+                let mut page = passport(flags);
+                page.section = self;
+                page.marks = afterglow::marks(flags);
+                page
+            }
+            Self::Trail => trail(flags, badges),
+            Self::Waters(index) => waters::entry(snapshot, index),
+            Self::Gyms => gym_circuit(flags, badges, &snapshot.boot.modpack_id),
+            Self::Masters(gym) => masters::page(gym, flags),
+            Self::Mail => mail(flags),
+            Self::Detours(offset) => detours(flags, badges, offset),
+        }
+    }
+}
+
+pub(super) fn at_fair_gate(snapshot: &RuntimeShellSnapshot) -> bool {
+    snapshot.overworld.map_name == "MnStateFairgrounds"
+        && Section::first(&snapshot.boot.modpack_id, &snapshot.overworld.map_name)
+            == Section::Passport
+}
+
+// Directions refer to quadrants of the grounds, including when read indoors.
+const FAIR_STOPS: [(&str, &str); 3] = [
+    ("BARN SW", "EVENT_MN_FAIR_BARN_STAMP"),
+    ("DAIRY SE", "EVENT_MN_FAIR_DAIRY_STAMP"),
+    ("QUIZ NW", "EVENT_MN_FAIR_MIDWAY_STAMP"),
+];
+
+fn passport(flags: &BTreeSet<String>) -> Entry {
+    let marks: Vec<_> = FAIR_STOPS
+        .iter()
+        .map(|(_, flag)| flags.contains(*flag))
+        .collect();
+    let count = marks.iter().filter(|&&done| done).count();
+    let prize = if flags.contains("EVENT_MN_FAIR_PRIZE_CLAIMED") {
+        "POSTCARD AND CANDY WON!"
+    } else if count == FAIR_STOPS.len() {
+        "CLAIM AT SW PRIZE DESK!"
+    } else {
+        "3 STAMPS / SW PRIZE DESK"
+    };
+    let encore = flags.contains("EVENT_MN_FAIR_ENCORE");
+    let show = match (
+        encore,
+        flags.contains("EVENT_MN_FAIR_FIDDLE"),
+        flags.contains("EVENT_MN_FAIR_CHORUS"),
+    ) {
+        (true, _, _) => ["THE LAST NOTE / ENCORE!", "ASK THE HOST TO REPLAY."],
+        (_, true, true) => ["BOTH READY! ASK THE HOST", "TO START THE LAST NOTE."],
+        (_, true, false) => ["FIDDLE READY. FIND THE", "CHOIR ON THE RIGHT."],
+        (_, false, true) => ["CHOIR READY. FIND THE", "FIDDLER ON THE LEFT."],
+        (_, false, false) => ["MEET BOTH PERFORMERS.", "FIDDLE LEFT, CHOIR RIGHT."],
+    };
+    Entry {
+        section: Section::Passport,
+        view: Landscape::Midway { encore },
+        heading: format!("STAMPS {count}/3"),
+        body: [prize, "GRANDSTAND / NORTHWEST", show[0], show[1]].map(str::to_owned),
+        marks,
+        circuit: None,
+        trial: None,
+        trip: None,
+    }
+}
+
+fn note(view: Landscape, heading: &str, lines: [&str; 4]) -> Entry {
+    Entry {
+        section: Section::Trail,
+        view,
+        heading: heading.to_owned(),
+        body: lines.map(str::to_owned),
+        marks: vec![],
+        circuit: None,
+        trial: None,
+        trip: None,
+    }
+}
+
+// Read back from the furthest actual evidence. A public-road visit is never
+// treated as proof that the player spoke to someone, or finished a Gym.
+fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
+    let has = |flag: &str| flags.contains(flag);
+    if has("EVENT_MN_LEAGUE_RUN_ACTIVE") {
+        return note(
+            Stars,
+            "ELY LEAGUE",
+            [
+                "THE RUN IS LIVE.",
+                "CHECK YOUR PARTY AND PP",
+                "BEFORE THE NEXT DOOR.",
+                "A LOSS RESETS THIS RUN.",
+            ],
+        );
+    }
+    if has("EVENT_MN_LEAGUE_CHAMPION") {
+        return if !has("EVENT_MN_WINONA_CHAMPION_SUPPER") {
+            note(
+                Bluffs,
+                "THE LONG WAY HOME",
+                [
+                    "YOU MADE THE HALL.",
+                    "GO HOME TO WINONA.",
+                    "MOM HAS A PLACE SET",
+                    "FOR YOU.",
+                ],
+            )
+        } else if !has("EVENT_MN_REED_CHAMPION_DEFEATED") {
+            note(
+                Rail,
+                "ONE MORE TICKET",
+                [
+                    "FIND REED IN ST. CLOUD",
+                    "AT THE STATION. BRING",
+                    "YOUR BEST TEAM FOR",
+                    "ANOTHER CHALLENGE.",
+                ],
+            )
+        } else {
+            note(
+                Stars,
+                "CHAMPION",
+                [
+                    "THE GYMS ARE OPEN FOR",
+                    "REMATCHES. VISIT ELY",
+                    "TO SEE YOUR TEAM IN",
+                    "THE HALL OF FAME.",
+                ],
+            )
+        };
+    }
+    if has("EVENT_MN_SURVEY_RESTORED") {
+        return if badges.iter().all(|&b| b) {
+            note(
+                Stars,
+                "ROAD TO ELY",
+                [
+                    "FOLLOW ROUTE 13 TO ELY.",
+                    "HEAL AND STOCK UP.",
+                    "REGISTER IN THE LOBBY",
+                    "FOR THE LEAGUE.",
+                ],
+            )
+        } else {
+            note(
+                Stars,
+                "A SEAT AT ELY",
+                [
+                    "THE WATER IS MOVING.",
+                    "ELY STILL NEEDS ALL",
+                    "EIGHT BADGES. TURN TO",
+                    "THE GYM PAGE FOR HELP.",
+                ],
+            )
+        };
+    }
+    if has("EVENT_MN_LIGHTHOUSE_SIGNAL") {
+        return intake(flags);
+    }
+    if has("EVENT_MN_DEPOT_CLEARED") {
+        return note(
+            Harbor,
+            "THE TWO TIMES",
+            [
+                "TAKE ROUTE 10 TO DULUTH.",
+                "SHOW THE DEPOT TIMES TO",
+                "THE ENGINEER INSIDE THE",
+                "HARBOR WORKSHOP.",
+            ],
+        );
+    }
+    if has("EVENT_MN_MINE_INSTRUMENT_RECOVERED") {
+        return note(
+            Mine,
+            "A METER FOR TWO",
+            [
+                "FINN GAVE YOU THE METER.",
+                "BRING IT TO THE SURVEY",
+                "DEPOT IN GRAND RAPIDS.",
+                "ASK FOR THE LOG.",
+            ],
+        );
+    }
+    if has("EVENT_MN_DEPOT_FOREMAN_DEFEATED") {
+        return mine(flags);
+    }
+    if has("EVENT_MN_HEADWATERS_REPORT") {
+        return if !badges[6] {
+            note(
+                Pines,
+                "THE SIGNED REPORT",
+                [
+                    "THE FOREMAN ALSO NEEDS",
+                    "THE PINE BADGE. OPEN",
+                    "THE GYM PAGE TO FIND",
+                    "YOUR NEXT LEADER.",
+                ],
+            )
+        } else {
+            note(
+                Mine,
+                "IRON RANGE",
+                [
+                    "TAKE ROUTE 9 OUT OF",
+                    "BEMIDJI. SHOW THE PINE",
+                    "BADGE AND THE REPORT",
+                    "TO THE MINE FOREMAN.",
+                ],
+            )
+        };
+    }
+    if has("EVENT_MN_HEADWATERS_READING") {
+        return note(
+            Pines,
+            "AN INDEPENDENT DATE",
+            [
+                "ITASCA IS IN YOUR LOG.",
+                "BRING YOUR READING TO",
+                "THE BEMIDJI OFFICER.",
+                "RETURN VIA ROUTE 14.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BRAINERD_REPORT") {
+        return note(
+            Pines,
+            "AT THE HEADWATERS",
+            [
+                "VIA LEECH LAKE, FOLLOW",
+                "ROUTES 7 AND 8 TO BEMIDJI",
+                "THEN 14 TO ITASCA. READ",
+                "THE FOOTBRIDGE GAUGE.",
+            ],
+        );
+    }
+    if has("EVENT_MN_REED_WORKER_RELEASED") || has("EVENT_MN_DEEP_BORE_MANIFEST_READ") {
+        if !has("EVENT_MN_DEEP_BORE_MANIFEST_READ") && has("EVENT_MN_REED_STPAUL_DEFEATED") {
+            return note(
+                City,
+                "MINA'S DATE",
+                [
+                    "RETURN TO ST. PAUL.",
+                    "MINA IS AT UNION DEPOT.",
+                    "ASK AGAIN FOR THE DATE",
+                    "ON HER RECORD.",
+                ],
+            );
+        }
+        if !has("EVENT_MN_REED_WORKER_RELEASED") && has("EVENT_MN_REED_STPAUL_DEFEATED") {
+            return note(
+                Rail,
+                "THE TRANSFER",
+                [
+                    "BACK TO MINNEAPOLIS,",
+                    "THEN ROUTE 5 TO ST.",
+                    "CLOUD. LOOK FOR SERA",
+                    "NEAR THE STATION.",
+                ],
+            );
+        }
+        return note(
+            Pines,
+            "TWO REPORTS",
+            [
+                "TAKE ROUTE 6 NORTH TO",
+                "BRAINERD. TALK TO THE",
+                "RANGER BY THE FISHING",
+                "PIER ON THE BANK.",
+            ],
+        );
+    }
+    if has("EVENT_MN_COURIER_DEFEATED") {
+        return note(
+            City,
+            "UNION DEPOT",
+            [
+                "FIND MINA IN ST. PAUL.",
+                "SETTLE THINGS WITH REED",
+                "AND ACCEPT HER OFFER",
+                "TO COPY THE DATE.",
+            ],
+        );
+    }
+    if has("EVENT_MN_DISPATCH_NOTE") {
+        return note(
+            City,
+            "THE RING STAMP",
+            [
+                "TAKE ROUTE 4 FROM",
+                "MINNEAPOLIS TO ST. PAUL.",
+                "SHOW YOUR SKETCH TO THE",
+                "COURIER AT UNION DEPOT.",
+            ],
+        );
+    }
+    if has("EVENT_MN_REED_JOINED_ICE") || has("EVENT_MN_ICE_HOLDING_POWER_OFF") {
+        return dispatch(flags);
+    }
+    if has("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") {
+        return if !badges[0] {
+            note(
+                Bluffs,
+                "THE CARE BADGE",
+                [
+                    "IVY HAS THE ORIGINALS.",
+                    "TRY THE ROCHESTER GYM.",
+                    "OPEN THE GYM PAGE FOR",
+                    "A TIP ON THE COURSE.",
+                ],
+            )
+        } else if !badges[1] {
+            note(
+                Bluffs,
+                "ACROSS THE PRAIRIE",
+                [
+                    "TAKE ROUTE 2 TO MANKATO.",
+                    "TORVEN RUNS THE GYM.",
+                    "ASK THE GARDENER ABOUT",
+                    "THE NOTEBOOK.",
+                ],
+            )
+        } else {
+            note(
+                City,
+                "WHERE IS ELLIS?",
+                [
+                    "ROUTE 3 GOES TO",
+                    "MINNEAPOLIS. FIND JO",
+                    "AT THE DISPATCH OFFICE.",
+                    "ASK ABOUT ELLIS.",
+                ],
+            )
+        };
+    }
+    if has("EVENT_MN_R01_PARCEL_RECEIVED") {
+        return note(
+            Bluffs,
+            "IVY'S ENVELOPE",
+            [
+                "TAKE ROUTE 1 TO THE",
+                "ROCHESTER CLINIC. GIVE",
+                "IVY THE ORIGINALS. REST",
+                "AT NELSON FARM EN ROUTE.",
+            ],
+        );
+    }
+    if has("EVENT_MN_STARTER_RECEIVED") {
+        return note(
+            Bluffs,
+            "THE ORIGINALS",
+            [
+                "SPEAK TO TAMARACK IN",
+                "THE FIELD STATION FOR",
+                "IVY'S ENVELOPE BEFORE",
+                "LEAVING WINONA.",
+            ],
+        );
+    }
+    if has("EVENT_MN_HOME_INTRO") {
+        return note(
+            Bluffs,
+            "A FIELD PARTNER",
+            [
+                "VISIT TAMARACK AT THE",
+                "WINONA FIELD STATION.",
+                "CHOOSE A PARTNER FOR",
+                "YOUR FIRST TRIP.",
+            ],
+        );
+    }
+    note(
+        Bluffs,
+        "FIRST MORNING",
+        [
+            "GO DOWNSTAIRS AND",
+            "TALK TO MOM. TAMARACK",
+            "IS WAITING AT WINONA'S",
+            "FIELD STATION.",
+        ],
+    )
+}
+
+fn dispatch(flags: &BTreeSet<String>) -> Entry {
+    let (heading, body) = if flags.contains("EVENT_MN_ICE_CAPTIVE_RESCUED") {
+        (
+            "A BROKEN RING",
+            [
+                "BACK IN DISPATCH, LOOK",
+                "AT THE DESK. SKETCH THE",
+                "STAMP ELLIS SAW ON THE",
+                "BROKEN PUMP RING.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_ICE_HOLDING_POWER_OFF") {
+        (
+            "NO POWER",
+            [
+                "BACK AT THE DISPATCH",
+                "OFFICE, GET PAST THE",
+                "ENFORCER. CHECK THE",
+                "CELL LATCH FOR ELLIS.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_ICE_CARGO_FEED_OFF") {
+        (
+            "THE RELAY",
+            [
+                "BEAT REED ON THE RELAY",
+                "FLOOR. SHUT DOWN THE",
+                "HOLDING POWER BEFORE",
+                "RETURNING TO DISPATCH.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_ICE_HQ_CARD_RECEIVED") {
+        (
+            "THE CARGO FEED",
+            [
+                "FIND THE BREAKER IN",
+                "THE CARGO BASEMENT.",
+                "CUT THE FEED BEFORE",
+                "TRYING THE RELAY.",
+            ],
+        )
+    } else {
+        (
+            "BEHIND DISPATCH",
+            [
+                "FIND ADA IN RECORDS",
+                "AT ICE HEADQUARTERS.",
+                "HER CARD CAN GET YOU",
+                "THROUGH THE DOORS.",
+            ],
+        )
+    };
+    note(City, heading, body)
+}
+
+fn mine(flags: &BTreeSet<String>) -> Entry {
+    let (heading, body) = if flags.contains("EVENT_MN_DRILL_STOPPED") {
+        (
+            "THE EMPTY CASE",
+            [
+                "FINN HAS THE METER.",
+                "TALK TO HIM IN THE EAST",
+                "AISLE OF THE DRILL CORE",
+                "AND ACCEPT HIS OFFER.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_DRILL_FEED_ISOLATED") {
+        (
+            "THE DRILL CORE",
+            [
+                "THE FEED IS OFF.",
+                "GET PAST REED IN THE",
+                "CORE. USE THE CONTROL",
+                "TO STOP THE DRIVE.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_IRON_VENT_PRESSURE_OFF") {
+        (
+            "THE RED PIPE",
+            [
+                "FOLLOW THE RED PIPE TO",
+                "THE PUMP GALLERY. CUT",
+                "THE FEED BEFORE YOU",
+                "ENTER THE DRILL CORE.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_IRON_HAUL_PRESSURE_OFF") {
+        (
+            "VENTILATION",
+            [
+                "PASS THROUGH THE SUMP",
+                "TO VENTILATION. FIND",
+                "THE SECOND PRESSURE",
+                "CONTROL THERE.",
+            ],
+        )
+    } else {
+        (
+            "DOWN THE SHAFT",
+            [
+                "FOLLOW THE MINE RAILS",
+                "INTO HAULAGE. FIND THE",
+                "PRESSURE CONTROL ON",
+                "THE WAY TO THE SUMP.",
+            ],
+        )
+    };
+    note(Mine, heading, body)
+}
+
+fn intake(flags: &BTreeSet<String>) -> Entry {
+    let (heading, body) = if flags.contains("EVENT_MN_VERDIGRIM_OUTLET_CLOSED") {
+        (
+            "CLEAN WATER",
+            [
+                "THE SUMP IS CLOSED.",
+                "OPEN THE CLEAN BYPASS",
+                "AT THE INTAKE. STAY",
+                "UNTIL THE CREW IS SAFE.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_VERDIGRIM_DRILL_STOPPED") {
+        (
+            "THE SUMP",
+            [
+                "THE DRIVE HAS STOPPED.",
+                "CLOSE THE SUMP OUTLET",
+                "BEFORE OPENING THE",
+                "CLEAN WATER BYPASS.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_REED_BOUNDARY_DEFEATED") {
+        (
+            "THE DRIVE",
+            [
+                "REED HAS STEPPED ASIDE.",
+                "FIND THE DRIVE CONTROL",
+                "AT THE INTAKE. STOP IT",
+                "BEFORE THE SUMP.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_ARC_LINK_SENT") {
+        (
+            "THE INTAKE",
+            [
+                "GO INSIDE THE BOUNDARY",
+                "INTAKE. CHECK THE",
+                "LANDING AND CONFRONT",
+                "REED.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_SURVEY_CHIEF_DEFEATED") {
+        (
+            "OPEN THE LINK",
+            [
+                "FIND THE SKIPPER IN",
+                "THE SURVEY SHELTER.",
+                "READ THE TWO PUMP TIMES",
+                "OVER THE RADIO.",
+            ],
+        )
+    } else {
+        (
+            "IVY'S CALL",
+            [
+                "ROUTE 11 TO GRAND MARAIS,",
+                "THEN 12 TO BOUNDARY.",
+                "FIND HALE AT THE SURVEY",
+                "SHELTER. ENTRY IS FREE.",
+            ],
+        )
+    };
+    note(Harbor, heading, body)
+}
+
+const GYM_TOWNS: [&str; 8] = [
+    "ROCHESTER",
+    "MANKATO",
+    "MINNEAPOLIS",
+    "ST. PAUL",
+    "ST. CLOUD",
+    "BRAINERD",
+    "BEMIDJI",
+    "DULUTH",
+];
+
+fn gym_record(flags: &BTreeSet<String>, gym: usize) -> GymRecord {
+    let count = if gym < 7 { 2 } else { 3 };
+    GymRecord {
+        trainers: (1..=count)
+            .map(|n| flags.contains(&format!("EVENT_MN_GYM_{gym}_TRAINER_{n}_DEFEATED")))
+            .collect(),
+        rematch: flags.contains(&format!("EVENT_MN_GYM_{gym}_REMATCH_WON")),
+    }
+}
+
+fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entry {
+    let mut page = gyms(flags, badges);
+    let edition = |name: &str| pack.split('+').any(|part| part == name);
+    let puzzle_gyms = edition("northstar-puzzle-gyms-v1");
+    if !puzzle_gyms && !edition("northstar-gyms-v1") {
+        return page;
+    }
+    let records: [GymRecord; 8] = std::array::from_fn(|i| gym_record(flags, i + 1));
+    let wins = records
+        .iter()
+        .flat_map(|r| &r.trainers)
+        .filter(|&&won| won)
+        .count();
+    let stars = records.iter().filter(|r| r.rematch).count();
+    // An uncollected machine takes priority over the totals.
+    if page.body[1].is_empty() {
+        page.body[1] = format!("TRAINERS {wins}/18  STARS {stars}/8");
+    }
+    if let Some(slot) = badges.iter().position(|&earned| !earned) {
+        page.view = [City, Bluffs, City, City, Rail, Harbor, Pines, Harbor][slot];
+        let hint = if puzzle_gyms {
+            puzzles::hint(flags, slot + 1)
+        } else {
+            course_hint(flags, slot + 1)
+        };
+        if let Some([first, second]) = hint {
+            page.body[2] = first.into();
+            page.body[3] = second.into();
+        }
+    } else if flags.contains("EVENT_MN_LEAGUE_CHAMPION") {
+        page.view = Stars;
+        page.body[0] = "CHAMPION CIRCUIT".into();
+        if let Some(i) = records.iter().position(|r| !r.rematch) {
+            page.body[2] = "REMATCH FOR A GOLD STAR.".into();
+            page.body[3] = format!("GYM {} / {}", i + 1, GYM_TOWNS[i]);
+        } else if let Some(i) = records.iter().position(|r| r.trainers.contains(&false)) {
+            page.body[2] = "TRAINER STILL WAITING!".into();
+            page.body[3] = format!("GYM {} / {}", i + 1, GYM_TOWNS[i]);
+        } else {
+            page.body[2] = "ALL EIGHT STARS!".into();
+            page.body[3] = "EVERY TRAINER DEFEATED.".into();
+        }
+    }
+    page.circuit = Some(records);
+    page
+}
+
+// Use the same receipts that drive the gates. A visit alone cannot complete
+// a lesson, and toggling a feeder back off must also change the hint.
+fn course_hint(flags: &BTreeSet<String>, gym: usize) -> Option<[&'static str; 2]> {
+    let has = |suffix: &str| flags.contains(&format!("EVENT_MN_GYM_{gym}_{suffix}"));
+    let first = has("TRAINER_1_DEFEATED");
+    let second = has("TRAINER_2_DEFEATED");
+    Some(match gym {
+        1 if first && flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") => {
+            if second {
+                ["BOTH RUNNERS BEATEN.", "TAKE EITHER STAIRCASE."]
+            } else {
+                ["WEST STAIRS TO VAREL.", "EAST FOR ELVIK'S MATCH."]
+            }
+        }
+        2 if first && second => ["EAST STAIRS TO TORVEN.", "FLYERS DODGE DIG."],
+        2 if first => ["DROP INTO THE QUARRY.", "BEAT JOREL BY THE STEPS."],
+        3 if has("V2_WEST_FEED_ON") && has("V2_EAST_FEED_ON") => {
+            ["BOTH FEEDERS LIVE.", "CROSS NORTH TO AVRIN."]
+        }
+        3 if first && !has("V2_WEST_FEED_ON") => ["WEST POWER OFF.", "USE LENVI'S SWITCH."],
+        3 if second => ["EAST POWER OFF.", "USE JOSSA'S SWITCH."],
+        3 if first => ["WEST POWER ON.", "CROSS TO JOSSA."],
+        4 if first || second => ["BACK LIFT TO BRANNIC.", "CENTER HALL OPEN, TOO."],
+        5 if first && second => ["CATWALK OPEN.", "CROSS TO SAVEN'S DECK."],
+        5 if first && has("V2_RELAY_WEST") => ["HIGH LANE TO SAVEN.", "RIDE WEST FROM FAR BANK."],
+        5 if first && has("V2_RELAY_EAST") => ["RIDE THE LOW LANE EAST.", "SET THE HIGH FAN WEST."],
+        5 if first => ["LOW LANE EAST, HIGH WEST.", "OR WIN HALLEN'S MATCH."],
+        6 if first && second => ["BOTH BUOYS LIT. ASK THE", "GUIDE FOR A HEAL."],
+        6 if first || second => ["WADE NORTH TO SIVREN.", "WIN BOTH FOR A HEAL."],
+        6 => ["WIN ON EITHER SHORE.", "LIGHT ONE BUOY TO ENTER."],
+        7 if first && second => ["BOTH KEEPERS BEATEN.", "FIND ORLIS UP NORTH."],
+        7 if first => ["CUT THE NORTH HEDGE.", "FIND ELVREN BEYOND IT."],
+        7 if second => ["CUT THE SOUTH HEDGE.", "FIND MOSLEN TO THE WEST."],
+        8 if first && second => ["EAST WALL, THEN SOUTH.", "TURN WEST AND GO NORTH."],
+        8 if first => ["EAST ICE OPEN. SLIDE", "NORTH TO REACH TORDEL."],
+        _ => return None,
+    })
+}
+
+fn gyms(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
+    let next = badges.iter().position(|&b| !b);
+    let (place, detail, clues) = match next {
+        Some(0) if !flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") => (
+            GYM_TOWNS[0],
+            "VAREL / NORMAL LV.12",
+            ["DELIVER THE ENVELOPE TO", "IVY BEFORE THE MATCH."],
+        ),
+        Some(0) => (
+            GYM_TOWNS[0],
+            "VAREL / NORMAL LV.12",
+            ["BEAT TAVEL. THE WEST", "STAIRS LEAD TO VAREL."],
+        ),
+        Some(1) => (
+            GYM_TOWNS[1],
+            "TORVEN / GROUND LV.16",
+            ["CLIMB WEST. DROP INTO", "THE PIT TO FIND JOREL."],
+        ),
+        Some(2) => (
+            GYM_TOWNS[2],
+            "AVRIN / ELECTRIC LV.22",
+            ["WEST FEEDER FIRST. KEEP", "BOTH BRIDGES POWERED."],
+        ),
+        Some(3) => (
+            GYM_TOWNS[3],
+            "BRANNIC / STEEL LV.25",
+            ["TAKE EITHER LIFT. ONE", "WIN OPENS THE CENTER."],
+        ),
+        Some(4) => (
+            GYM_TOWNS[4],
+            "SAVEN / FLYING LV.30",
+            ["BEAT WYREL. RIDE EAST", "BELOW, THEN WEST ABOVE."],
+        ),
+        Some(5) => (
+            GYM_TOWNS[5],
+            "SIVREN / WATER LV.35",
+            ["WADE EIGHT STEPS NORTH", "BETWEEN THE TWO POSTS."],
+        ),
+        Some(6) => (
+            GYM_TOWNS[6],
+            "ORLIS / GRASS LV.40",
+            ["ASK FOR CUT. FIND BOTH", "KEEPERS PAST THE TREES."],
+        ),
+        Some(7) => (
+            GYM_TOWNS[7],
+            "NOREK / ICE LV.45",
+            ["BEAT LIVRA, THEN TORDEL.", "ROUGH ICE STOPS A SLIDE."],
+        ),
+        _ => (
+            "ALL EIGHT BADGES",
+            "ELY LEAGUE",
+            ["CHECK YOUR FIELD NOTES", "FOR THE NEXT STEP."],
+        ),
+    };
+    let mut page = note(City, place, [detail, "", clues[0], clues[1]]);
+    page.section = Section::Gyms;
+    page.marks = badges.to_vec();
+    for (i, earned) in badges.iter().enumerate() {
+        if *earned && !flags.contains(&format!("EVENT_MN_GYM_{}_TM_RECEIVED", i + 1)) {
+            page.body[1] = format!("GYM {} STILL HAS YOUR TM.", i + 1);
+            break;
+        }
+    }
+    page
+}
+
+fn mail(flags: &BTreeSet<String>) -> Entry {
+    let stops = [
+        "WINONA",
+        "ST. PAUL",
+        "ST. CLOUD",
+        "STAPLES",
+        "DETROIT LAKES",
+    ];
+    let marks: Vec<_> = ["WINONA", "ST_PAUL", "ST_CLOUD", "STAPLES", "DETROIT_LAKES"]
+        .iter()
+        .map(|id| flags.contains(&format!("EVENT_MN_LAST_POST_{id}")))
+        .collect();
+    let missing: Vec<_> = stops
+        .into_iter()
+        .zip(&marks)
+        .filter_map(|(name, done)| (!done).then_some(name))
+        .collect();
+    let mut page = if flags.contains("EVENT_MN_LAST_POST_DELIVERED") {
+        note(
+            Rail,
+            "DELIVERED",
+            [
+                "FIVE STAMPS, ONE LETTER.",
+                "THE LAST POST MADE IT",
+                "ALL THE WAY ALONG THE",
+                "GLACIER LINE.",
+            ],
+        )
+    } else if missing.is_empty() {
+        note(
+            Rail,
+            "READY TO SEND",
+            [
+                "YOU HAVE ALL FIVE MARKS.",
+                "RETURN TO ANY RED BOX.",
+                "MAKE ROOM IN YOUR PACK",
+                "FOR THE FINAL THANKS.",
+            ],
+        )
+    } else {
+        let mut lines = [
+            "RED BOXES LEFT TO FIND".into(),
+            String::new(),
+            String::new(),
+            "ANY ORDER.".into(),
+        ];
+        for (row, pair) in missing.chunks(2).enumerate() {
+            lines[row + 1] = pair.join(", ");
+        }
+        Entry {
+            section: Section::Mail,
+            view: Rail,
+            heading: format!("{}/5 STATION STAMPS", 5 - missing.len()),
+            body: lines,
+            marks: vec![],
+            circuit: None,
+            trial: None,
+            trip: None,
+        }
+    };
+    if marks.iter().any(|&mark| mark) && !flags.contains("EVENT_MN_LAST_POST_BALLS") {
+        page.body[0] = "MAKE ROOM FOR TWO BALLS.".into();
+        if missing.is_empty() {
+            page.body[1..].clone_from_slice(&[
+                "YOUR FIRST GIFT IS AT".into(),
+                "ANY STAMPED BOX ON THE".into(),
+                "GLACIER LINE.".into(),
+            ]);
+        }
+    }
+    page.section = Section::Mail;
+    page.marks = marks;
+    page
+}
+
+// Use the same flags as each local activity. The recommended trip is offset
+// zero. Keep the complete list available, including past stops and unclaimed
+// rewards, when the player browses with Up or Down.
+struct Trip {
+    view: Landscape,
+    title: &'static str,
+    flag: Option<&'static str>,
+    clues: [&'static str; 4],
+}
+
+const TRIPS: &[Trip] = &[
+    Trip {
+        view: Farm,
+        title: "DRIFTLESS TRAIL",
+        flag: None,
+        clues: [
+            "THE GRASS BY THE BLUFF",
+            "HAS STRONGER PARTNERS.",
+            "LOOK FOR DRIPTIP. REST",
+            "FOR FREE AT NELSON FARM.",
+        ],
+    },
+    Trip {
+        view: Rail,
+        title: "THE ICY STEP",
+        flag: Some("EVENT_MN_WINONA_DEPOT_DRY_KIT_GIVEN"),
+        clues: [
+            "IN WINONA STATION, READ",
+            "THE LOG. HEAR WHAT",
+            "MASON SAW. TALK TO THE",
+            "PORTER ABOUT THE STEP.",
+        ],
+    },
+    Trip {
+        view: Bluffs,
+        title: "FIRST STEPS",
+        flag: Some("EVENT_MN_PIPULSE_COMPANION_RECEIVED"),
+        clues: [
+            "AFTER VISITING IVY, ASK",
+            "THE ROCHESTER PATIENT",
+            "ABOUT PIPULSE. LEAVE A",
+            "SPACE ON YOUR TEAM.",
+        ],
+    },
+    Trip {
+        view: Farm,
+        title: "THE GARDEN",
+        flag: Some("EVENT_MN_PRAIRIE_NOTEBOOK"),
+        clues: [
+            "MANKATO'S GARDENER HAS",
+            "A NOTEBOOK. ASK TO SEE",
+            "THE NUMBERS COPIED",
+            "ONTO ITS PAGES.",
+        ],
+    },
+    Trip {
+        view: City,
+        title: "TWO WHEELS",
+        flag: Some("EVENT_MN_BICYCLE_RECEIVED"),
+        clues: [
+            "TAKE YOUR FIRST BADGE",
+            "TO THE TOOL WORKSHOP IN",
+            "MINNEAPOLIS. ASK ABOUT",
+            "THE REBUILT BICYCLE.",
+        ],
+    },
+    Trip {
+        view: City,
+        title: "THE WRONG DOOR",
+        flag: Some("EVENT_MN_MP_PRINT_MAIL_DELIVERED"),
+        clues: [
+            "OFFER TO CARRY MAIL",
+            "FROM THE MINNEAPOLIS",
+            "GRAIN EXCHANGE TO THE",
+            "PRINT SHOP.",
+        ],
+    },
+    Trip {
+        view: Farm,
+        title: "FAIR QUIZ",
+        flag: Some("EVENT_MN_SPX_QUIZ_REWARDED"),
+        clues: [
+            "TAKE THE WOODED PATH",
+            "OFF ROUTE 5. ANSWER",
+            "THREE QUESTIONS AT THE",
+            "FAIR QUIZ PAVILION.",
+        ],
+    },
+    Trip {
+        view: Rail,
+        title: "A CALL FOR SERA",
+        flag: Some("EVENT_MN_SERA_RADIO_REPORTED"),
+        clues: [
+            "AFTER HELPING SERA, ASK",
+            "THE ST. CLOUD CLERK TO",
+            "RADIO NELL. FIND SERA",
+            "EAST OF THE STATION.",
+        ],
+    },
+    Trip {
+        view: Pines,
+        title: "A CROOKED ARROW",
+        flag: Some("EVENT_MN_LAKE_OBSERVATIONS_REWARDED"),
+        clues: [
+            "BRING THE LAKE BADGE",
+            "TO THE RANGER CABIN IN",
+            "DETROIT LAKES. COMPARE",
+            "THREE SITES ON ROUTE 19.",
+        ],
+    },
+    Trip {
+        view: Pines,
+        title: "TALL TALES",
+        flag: Some("EVENT_MN_TALL_TALE_OX_REVEALED"),
+        clues: [
+            "IN BEMIDJI'S NORTHWOODS",
+            "FIND THE ROAD WORKER.",
+            "CHECK THE PIPE, PRINT",
+            "AND FALLEN WOOD.",
+        ],
+    },
+    Trip {
+        view: Harbor,
+        title: "THE NIGHT SHIFT",
+        flag: Some("EVENT_MN_INTERIOR_UNION_REWARD"),
+        clues: [
+            "ASK THE TALLY KEEPER AT",
+            "DULUTH'S ORE WAREHOUSE.",
+            "BRING THE NAMES TO THE",
+            "UNION HALL UPSTAIRS.",
+        ],
+    },
+    Trip {
+        view: Stars,
+        title: "THE MISSING CAKE",
+        flag: Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD"),
+        clues: [
+            "AT MOTHLIGHT LODGE ON",
+            "THE NORTH SHORE, ASK",
+            "ABOUT THE MISSING CAKE.",
+            "CHECK BEHIND THE BOOKS.",
+        ],
+    },
+    Trip {
+        view: Harbor,
+        title: "DEVIL'S KETTLE",
+        flag: None,
+        clues: [
+            "AFTER THE RESCUE, CHECK",
+            "THE QUIET POOL AT THE",
+            "KETTLE. YOU CAN LEAVE",
+            "ITS VISITOR IN THE WILD.",
+        ],
+    },
+];
+
+fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize) -> Entry {
+    let preferred = if flags.contains("EVENT_MN_SURVEY_RESTORED") {
+        12
+    } else if badges[7] {
+        11
+    } else if flags.contains("EVENT_MN_DEPOT_CLEARED") {
+        10
+    } else if badges[6] {
+        9
+    } else if badges[5] {
+        8
+    } else if flags.contains("EVENT_MN_REED_WORKER_RELEASED")
+        && !flags.contains("EVENT_MN_DRILL_STOPPED")
+    {
+        7
+    } else if badges[2] {
+        6
+    } else if badges[1] {
+        4
+    } else if badges[0] {
+        3
+    } else if flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") {
+        2
+    } else if flags.contains("EVENT_MN_STARTER_RECEIVED") {
+        1
+    } else {
+        0
+    };
+    let completed = |trip: &Trip| trip.flag.is_some_and(|flag| flags.contains(flag));
+    let start = (0..=preferred)
+        .rev()
+        .find(|&i| !completed(&TRIPS[i]))
+        .unwrap_or(0);
+    let i = (start + offset) % TRIPS.len();
+    let trip = &TRIPS[i];
+    let mut page = note(trip.view, trip.title, trip.clues);
+    if trip.title == "A CALL FOR SERA" && flags.contains("EVENT_MN_DRILL_STOPPED") {
+        page.body = [
+            "THE DRILL HAS STOPPED.",
+            "VISIT SERA JUST EAST",
+            "OF ST. CLOUD STATION",
+            "TO SHARE THE NEWS.",
+        ]
+        .map(str::to_owned);
+    }
+    page.section = Section::Detours(offset);
+    page.trip = Some((i + 1, completed(trip)));
+    page
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Entry, FAIR_STOPS, Section, TRIPS, course_hint, detours, gyms, mail, passport, trail,
+    };
+    use std::collections::BTreeSet;
+    use std::path::PathBuf;
+
+    fn native(entry: &Entry) {
+        assert!(
+            entry.heading.len() <= 25 && entry.body.iter().all(|s| s.len() <= 25),
+            "{entry:?}"
+        );
+        assert_eq!(entry.render().len(), 160 * 144 * 4);
+    }
+
+    #[test]
+    fn fair_passport_is_a_local_insert_and_wraps_both_ways() {
+        use Section::{Detours, Gyms, Mail, Passport, Trail};
+
+        let new = "minnesota+northstar-grandstand-v1+realtime-clock+player-customization";
+        for map in [
+            "MnStateFairgrounds",
+            "MnFairBarn",
+            "MnFairDairy",
+            "MnFairGrandstand",
+        ] {
+            assert_eq!(Section::first(new, map), Passport);
+            assert_eq!(
+                Section::first("minnesota+northstar-keepsakes-v1", map),
+                Trail
+            );
+            assert_eq!(
+                Section::first("minnesota+northstar-grandstand-v10", map),
+                Trail
+            );
+        }
+        for map in ["MnR05C00R02", "MnStPaulFairQuizPavilion", "MnWinonaHome1F"] {
+            assert_eq!(Section::first(new, map), Trail);
+        }
+        let pages = [Passport, Trail, Gyms, Mail, Detours(0)];
+        for sequence in [&pages[..], &pages[1..]] {
+            let first = sequence[0];
+            for (i, page) in sequence.iter().enumerate() {
+                let next = sequence[(i + 1) % sequence.len()];
+                assert_eq!(page.next(first, new), next);
+                assert_eq!(next.previous(first, new), *page);
+            }
+            assert_eq!(Detours(3).next(first, new), first);
+        }
+    }
+
+    #[test]
+    fn fair_passport_progress() {
+        for mask in 0u8..8 {
+            let mut flags = BTreeSet::new();
+            for (i, (_, flag)) in FAIR_STOPS.iter().enumerate() {
+                if mask & (1 << i) != 0 {
+                    flags.insert((*flag).to_owned());
+                }
+            }
+            let page = passport(&flags);
+            native(&page);
+            assert_eq!(page.heading, format!("STAMPS {}/3", mask.count_ones()));
+            assert_eq!(page.body[0].contains("CLAIM"), mask == 7);
+            for (i, line) in page.lines()[2..5].iter().enumerate() {
+                assert_eq!(line.ends_with("STAMPED"), mask & (1 << i) != 0);
+            }
+        }
+
+        let flags = BTreeSet::from(["EVENT_MN_FAIR_CHORUS".to_owned()]);
+        assert!(
+            passport(&flags)
+                .lines()
+                .join(" ")
+                .contains("FIDDLER ON THE LEFT")
+        );
+        let mut flags = BTreeSet::new();
+        for (stage, additions, expected) in [
+            ("open", &[][..], "MEET BOTH"),
+            ("half", &["DAIRY_STAMP", "FIDDLE"], "CHOIR ON THE RIGHT"),
+            (
+                "ready",
+                &["BARN_STAMP", "MIDWAY_STAMP", "CHORUS"],
+                "ASK THE HOST",
+            ),
+            ("encore", &["PRIZE_CLAIMED", "ENCORE"], "REPLAY"),
+        ] {
+            flags.extend(additions.iter().map(|s| format!("EVENT_MN_FAIR_{s}")));
+            let page = passport(&flags);
+            native(&page);
+            let text = page.lines().join(" ");
+            assert!(text.contains(expected), "{text}");
+            assert_eq!(text.contains("POSTCARD"), stage == "encore");
+            if let Some(dir) = std::env::var_os("CRYSTAL_GRANDSTAND_CAPTURE") {
+                image::save_buffer(
+                    PathBuf::from(dir).join(format!("passport-{stage}.png")),
+                    &page.render(),
+                    160,
+                    144,
+                    image::ColorType::Rgba8,
+                )
+                .expect("write the optional native passport frame");
+            }
+        }
+    }
+
+    #[test]
+    fn journal_all_mail_subsets_and_pending_rewards_fit() {
+        for mask in 0u8..32 {
+            let mut flags = BTreeSet::new();
+            for (i, stop) in ["WINONA", "ST_PAUL", "ST_CLOUD", "STAPLES", "DETROIT_LAKES"]
+                .iter()
+                .enumerate()
+            {
+                if mask & (1 << i) != 0 {
+                    flags.insert(format!("EVENT_MN_LAST_POST_{stop}"));
+                }
+            }
+            for gift in [
+                "",
+                "EVENT_MN_LAST_POST_BALLS",
+                "EVENT_MN_LAST_POST_DELIVERED",
+            ] {
+                flags.insert(gift.to_owned());
+                let page = mail(&flags);
+                native(&page);
+                assert_eq!(
+                    page.marks.iter().filter(|&&v| v).count(),
+                    mask.count_ones() as usize
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn gym_circuit_marks_optional_trainers_and_rematches_independently() {
+        let badges = [true; 8];
+        let mut flags = BTreeSet::from(["EVENT_MN_LEAGUE_CHAMPION".to_owned()]);
+        let journal = |flags: &BTreeSet<String>| {
+            let page = super::gym_circuit(flags, &badges, "northstar-gyms-v1");
+            native(&page);
+            page
+        };
+        assert!(journal(&flags).body[1].contains("YOUR TM"));
+        for gym in 1..=8 {
+            flags.insert(format!("EVENT_MN_GYM_{gym}_TM_RECEIVED"));
+            flags.insert(format!("EVENT_MN_GYM_{gym}_REMATCH_WON"));
+            for n in 1..=if gym < 7 { 2 } else { 3 } {
+                flags.insert(format!("EVENT_MN_GYM_{gym}_TRAINER_{n}_DEFEATED"));
+            }
+        }
+        let complete = journal(&flags);
+        assert_eq!(complete.body[1], "TRAINERS 18/18  STARS 8/8");
+        assert!(
+            complete
+                .lines()
+                .iter()
+                .any(|line| line == "GYM 8 TRAINERS +++ STAR")
+        );
+        flags.remove("EVENT_MN_GYM_8_TRAINER_3_DEFEATED");
+        let missing = journal(&flags);
+        assert_eq!(missing.body[3], "GYM 8 / DULUTH");
+        assert_ne!(complete.render(), missing.render());
+        flags.remove("EVENT_MN_GYM_6_REMATCH_WON");
+        let rematch = journal(&flags);
+        assert_eq!(rematch.body[1], "TRAINERS 17/18  STARS 7/8");
+        assert_eq!(rematch.body[3], "GYM 6 / BRAINERD");
+        if let Some(dir) = std::env::var_os("CRYSTAL_GYM_CAPTURE") {
+            let first = super::gym_circuit(&BTreeSet::new(), &[false; 8], "northstar-gyms-v1");
+            for (name, page) in [
+                ("first", first),
+                ("rematch", rematch),
+                ("complete", complete),
+            ] {
+                image::save_buffer(
+                    PathBuf::from(&dir).join(format!("circuit-{name}.png")),
+                    &page.render(),
+                    160,
+                    144,
+                    image::ColorType::Rgba8,
+                )
+                .expect("write optional Gym Circuit frame");
+            }
+        }
+    }
+
+    #[test]
+    fn puzzle_gym_journal_follows_the_installed_edition_and_live_switches() {
+        const PACK: &str = "mn+northstar-gyms-v1+northstar-puzzle-gyms-v1+realtime-clock";
+        const FIRST: &str = "TRAINER_1_DEFEATED";
+        const SECOND: &str = "TRAINER_2_DEFEATED";
+        let page = |gym: usize, keys: &[&str], pack: &str| {
+            let badges = std::array::from_fn(|i| i + 1 < gym);
+            let mut flags = BTreeSet::from(["EVENT_MN_DELIVERED_ROCHESTER_PARCEL".to_owned()]);
+            flags.extend(
+                keys.iter()
+                    .map(|suffix| format!("EVENT_MN_GYM_{gym}_{suffix}")),
+            );
+            let entry = super::gym_circuit(&flags, &badges, pack);
+            native(&entry);
+            entry
+        };
+        for older in [
+            "mn+northstar-gyms-v1",
+            "mn+northstar-gyms-v1+northstar-puzzle-gyms-v10",
+        ] {
+            assert_eq!(page(1, &[FIRST], older).body[2], "WEST STAIRS TO VAREL.");
+        }
+        let before = super::gym_circuit(&BTreeSet::new(), &[false; 8], PACK);
+        assert!(before.body[2].contains("ENVELOPE"));
+        let lap = page(1, &[FIRST, "CLOCK"], PACK);
+        assert_eq!(lap.body[1], "TRAINERS 1/18  STARS 0/8");
+        assert!(lap.body[2].contains("MOON"));
+        let pit = page(2, &[FIRST, "LOADED", "HEAVY"], PACK);
+        assert!(pit.body[1].contains("YOUR TM"));
+        assert!(pit.body[2].contains("THREE"));
+        let clue = |gym, keys: &[&str]| page(gym, keys, PACK).body[2..].join(" ");
+        assert!(clue(2, &[FIRST, "LOADED"]).contains("ONE IN"));
+        assert!(clue(3, &[FIRST, SECOND, "ISOLATED"]).contains("POWER EAST"));
+        assert!(clue(3, &[FIRST, SECOND, "ISOLATED", "V2_WEST_FEED_ON"]).contains("CUT POWER"));
+        assert!(clue(3, &[FIRST, SECOND, "ISOLATED", "V2_EAST_FEED_ON"]).contains("JOIN"));
+        assert!(clue(4, &[SECOND, "BLANK"]).contains("ARCHIVE"));
+        assert!(clue(4, &[FIRST, "DIE", "BLANK"]).contains("STAMP"));
+        assert!(clue(5, &[FIRST, SECOND, "V2_RELAY_EAST"]).contains("MOON"));
+        assert!(clue(5, &[FIRST, "CROSSED", "V2_RELAY_EAST"]).contains("WEST"));
+        assert!(clue(6, &[FIRST]).contains("EAST STAR"));
+        assert!(clue(6, &[SECOND]).contains("WEST MOON"));
+        assert!(clue(7, &[FIRST, SECOND, "SUN", "STAR"]).contains("WEST MOON"));
+        assert!(clue(7, &[FIRST, SECOND, "MOON", "STAR"]).contains("LOBBY SUN"));
+        assert!(clue(8, &[FIRST]).contains("FACE UP"));
+        assert!(clue(8, &[FIRST, "BEACON"]).contains("TORDEL"));
+    }
+
+    #[test]
+    fn gym_hints_follow_the_switches_and_shore_choice() {
+        for (relay, expected) in [("EAST", "LOW LANE"), ("WEST", "HIGH LANE")] {
+            let flags = BTreeSet::from([
+                "EVENT_MN_GYM_5_TRAINER_1_DEFEATED".into(),
+                format!("EVENT_MN_GYM_5_V2_RELAY_{relay}"),
+            ]);
+            let lines = course_hint(&flags, 5).expect("relay directions");
+            assert!(lines[0].contains(expected));
+            assert!(lines.iter().all(|line| line.len() <= 25));
+        }
+        for gym in 1..=8 {
+            for mask in 0..16 {
+                let mut flags = BTreeSet::from(["EVENT_MN_DELIVERED_ROCHESTER_PARCEL".into()]);
+                for (i, suffix) in [
+                    "TRAINER_1_DEFEATED",
+                    "TRAINER_2_DEFEATED",
+                    "V2_WEST_FEED_ON",
+                    "V2_EAST_FEED_ON",
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    if mask & (1 << i) != 0 {
+                        flags.insert(format!("EVENT_MN_GYM_{gym}_{suffix}"));
+                    }
+                }
+                if let Some(lines) = course_hint(&flags, gym) {
+                    assert!(lines.iter().all(|s| s.len() <= 25), "{lines:?}");
+                    if gym == 6 {
+                        let key = match mask & 3 {
+                            0 => "EITHER",
+                            3 => "BOTH",
+                            _ => "SIVREN",
+                        };
+                        assert!(lines[0].contains(key));
+                    }
+                    if gym == 3 && mask == 11 {
+                        assert!(lines[0].contains("WEST POWER OFF"));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn journal_adapts_to_incomplete_badges_and_evidence_out_of_order() {
+        let mut flags = BTreeSet::new();
+        let mut badges = [false; 8];
+        for i in 0..8 {
+            let page = gyms(&flags, &badges);
+            native(&page);
+            assert!(page.body[0].contains("LV."));
+            flags.insert("EVENT_MN_DELIVERED_ROCHESTER_PARCEL".into());
+            badges[i] = true;
+        }
+        native(&gyms(&flags, &badges));
+        for (milestone, expected) in [
+            ("HEADWATERS_READING", "AN INDEPENDENT DATE"),
+            ("HEADWATERS_REPORT", "IRON RANGE"),
+            ("DEPOT_FOREMAN_DEFEATED", "DOWN THE SHAFT"),
+            ("DRILL_STOPPED", "THE EMPTY CASE"),
+            ("MINE_INSTRUMENT_RECOVERED", "A METER FOR TWO"),
+            ("DEPOT_CLEARED", "THE TWO TIMES"),
+            ("LIGHTHOUSE_SIGNAL", "IVY'S CALL"),
+            ("SURVEY_CHIEF_DEFEATED", "OPEN THE LINK"),
+            ("ARC_LINK_SENT", "THE INTAKE"),
+            ("REED_BOUNDARY_DEFEATED", "THE DRIVE"),
+            ("VERDIGRIM_DRILL_STOPPED", "THE SUMP"),
+            ("VERDIGRIM_OUTLET_CLOSED", "CLEAN WATER"),
+            ("SURVEY_RESTORED", "ROAD TO ELY"),
+            ("LEAGUE_CHAMPION", "THE LONG WAY HOME"),
+        ] {
+            flags.insert(format!("EVENT_MN_{milestone}"));
+            let entry = trail(&flags, &badges);
+            assert_eq!(entry.heading, expected);
+            native(&entry);
+            if milestone == "HEADWATERS_REPORT" {
+                assert_eq!(trail(&flags, &[false; 8]).heading, "THE SIGNED REPORT");
+            }
+        }
+    }
+
+    #[test]
+    fn journal_every_optional_stop_is_browsable_before_and_after_awards() {
+        let mut flags = BTreeSet::new();
+        for done in [false, true] {
+            if done {
+                flags.extend(TRIPS.iter().filter_map(|trip| trip.flag).map(str::to_owned));
+            }
+            let mut found = BTreeSet::new();
+            for offset in 0..TRIPS.len() {
+                let entry = detours(&flags, &[done; 8], offset);
+                native(&entry);
+                let (number, marked) = entry.trip.expect("trip number");
+                assert_eq!(marked, done && TRIPS[number - 1].flag.is_some());
+                assert!(found.insert(number));
+            }
+        }
+        assert_eq!(
+            Section::Detours(0).browse(-1),
+            Some(Section::Detours(TRIPS.len() - 1))
+        );
+        assert_eq!(
+            Section::Detours(TRIPS.len() - 1).browse(1),
+            Some(Section::Detours(0))
+        );
+    }
+}

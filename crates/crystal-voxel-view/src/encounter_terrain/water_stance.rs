@@ -20,6 +20,13 @@ pub(super) fn supported_bodies(
             "TOTODILE" => 0.218_493 / 1.02,
             "POLIWAG" => 0.36,
             "REMORAID" => 0.34,
+            name if crate::regional_species::rig(name).is_some() => {
+                if crate::species_rig::motion::battle_hovers(name) {
+                    0.0
+                } else {
+                    0.22
+                }
+            }
             _ => return None,
         };
         body.support_y = body.min.y + (body.max.y - body.min.y) * fraction;

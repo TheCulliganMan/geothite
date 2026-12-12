@@ -1,6 +1,6 @@
 import { mountAssetProgress } from "./asset-progress.js";
 const reportAsset = mountAssetProgress(document.getElementById("brain-loading-assets"), ["Brain engine", "Connectome", "Neuron metadata", "3D renderer"]);
-import { createViewer } from "./flygon-view.js";
+import { createViewer, mountNeuronExplorer } from "./flygon-view.js";
 // Browser lifecycle and UI transport; all neural computations live in Rust.
 const $ = (id) => document.getElementById(id);
 // The document base is /; keep workspace jumps on the current experiment.
@@ -197,12 +197,14 @@ function profileSelected(observation) {
     (entry) => typeof entry === "string" && /^>\s*PROFILE\s*$/i.test(entry),
   );
 }
+const neurons = mountNeuronExplorer(document, {
+  find: query => command("find", { query }),
+  select: index => viewer.select(index),
+});
 const viewer = createViewer($("brain"), {
   onProgress: reportAsset,
   command,
-  inspect: (r) => {
-    $("inspection").textContent = JSON.stringify(r, null, 2);
-  },
+  inspect: neurons.inspect,
   report: (message) => error(Error(message)),
 });
 async function render() {
@@ -356,6 +358,7 @@ let loadingBrain = false;
 async function loadBrain() {
   if (loadingBrain) return;
   loadingBrain = true;
+  neurons.reset();
   try {
     $("status-detail").hidden = true;
     running = false;
@@ -376,8 +379,6 @@ async function loadBrain() {
       "save-brain",
       "restore-brain",
       "save-record",
-      "find",
-      "inspect",
       "probe-a",
       "probe-b",
       "teach-a",
@@ -396,7 +397,7 @@ async function loadBrain() {
     showMetrics(r);
     $("action").textContent = "No neural action";
     $("readouts").textContent = "No activity yet";
-    $("inspection").textContent = "";
+    neurons.reset(r.neurons);
     $("story-state").textContent = "Story progress: waiting for gameplay.";
     $("lab-result").textContent =
       "Naive brain; probes freeze learning and apply no reward.";
@@ -412,8 +413,6 @@ async function loadBrain() {
       "save-brain",
       "restore-brain",
       "save-record",
-      "find",
-      "inspect",
       ...(laboratory
         ? ["probe-a", "probe-b", "teach-a", "teach-b", "erase"]
         : []),
@@ -511,8 +510,6 @@ $("save-record").onclick = async () => {
   }
 };
 
-$("inspect").onclick = () =>
-  viewer.select(Number($("neuron").value)).catch(error);
 $("fullscreen").onclick = () => {
   const action = document.fullscreenElement
     ? document.exitFullscreen()
@@ -633,11 +630,6 @@ $("game").addEventListener("load", () => {
   frame.addEventListener("keydown", takeover, { capture: true });
   frame.addEventListener("pointerdown", takeover, { capture: true });
 });
-
-$("find").onclick = () =>
-  command("find", { query: $("cell-query").value })
-    .then((r) => ($("inspection").textContent = JSON.stringify(r, null, 2)))
-    .catch(error);
 
 async function reloadView() {
   const response = await fetch("./flygon-view.json", { cache: "no-store" });

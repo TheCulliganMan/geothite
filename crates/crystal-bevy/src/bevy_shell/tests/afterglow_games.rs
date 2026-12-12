@@ -1,0 +1,192 @@
+//! Controller checks for the passport games. Only the local fair fixture is touched.
+use std::path::PathBuf;
+
+use anyhow::Result;
+use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_core::input::GameButton;
+use crystal_runtime::CrystalRuntime;
+
+use super::super::afterglow::{Booth, FLAGS, Game, Round};
+use super::super::northstar_journal::Section;
+use super::super::{
+    StartMenuOption, VisibleShellController, VisibleTrainerCardPage, keepsakes_album,
+    visible_start_menu_options, visible_trainer_card_entries,
+};
+use super::interior_life;
+use super::northstar_ice_lair::event;
+use super::r10_gallery::continue_save;
+use super::winona::press;
+
+fn open(c: &mut VisibleShellController) -> Result<()> {
+    use GameButton::{A, B, Down, Left, Start, Up};
+    press(c, Start);
+    let snapshot = c.snapshot()?;
+    let row = visible_start_menu_options(&c.shell, &snapshot)
+        .iter()
+        .position(|o| *o == StartMenuOption::Journal)
+        .expect("journal");
+    for _ in 0..row {
+        press(c, Down);
+    }
+    press(c, A);
+    assert_eq!(
+        c.shell.trainer_card_page,
+        VisibleTrainerCardPage::Journal(Section::Passport)
+    );
+    let lines = visible_trainer_card_entries(&c.snapshot()?, &c.shell);
+    assert!(lines.iter().any(|s| s.contains("DOWN GAMES")));
+    press(c, Up);
+    assert_eq!(
+        current(c).round,
+        Round::Guide {
+            here: (11, 17),
+            stop: 0
+        }
+    );
+    press(c, Left);
+    assert_eq!(
+        current(c).round,
+        Round::Guide {
+            here: (11, 17),
+            stop: 10
+        }
+    );
+    check_frame(c, "guide")?;
+    buttons(c, &[A, B]);
+    assert_eq!(
+        c.shell.trainer_card_page,
+        VisibleTrainerCardPage::Journal(Section::Passport)
+    );
+    press(c, Down);
+    assert_eq!(current(c).round, Round::Menu);
+    Ok(())
+}
+
+fn current(c: &VisibleShellController) -> Game {
+    let VisibleTrainerCardPage::Journal(Section::Midway(game)) = c.shell.trainer_card_page else {
+        panic!(
+            "expected a midway page, got {:?}",
+            c.shell.trainer_card_page
+        );
+    };
+    game
+}
+
+fn check_frame(c: &mut VisibleShellController, tag: &str) -> Result<()> {
+    let entry = Section::Midway(current(c)).entry(&c.snapshot()?);
+    let data = entry.render();
+    assert_eq!(data.len(), 160 * 144 * 4);
+    assert!(data.as_chunks::<4>().0.iter().all(|px| px[3] == 255));
+    assert!(entry.lines().iter().any(|s| s.contains("BACK")));
+    if let Some(dir) = std::env::var_os("CRYSTAL_AFTERGLOW_CAPTURE") {
+        image::save_buffer(
+            PathBuf::from(dir).join(format!("{tag}.png")),
+            &data,
+            160,
+            144,
+            image::ColorType::Rgba8,
+        )?;
+    }
+    Ok(())
+}
+
+fn buttons(c: &mut VisibleShellController, keys: &[GameButton]) {
+    for &key in keys {
+        press(c, key);
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_AFTERGLOW_PACK"]
+fn afterglow_controller_plays_each_booth_and_remembers_the_photos() -> Result<()> {
+    use GameButton::{A, B, Down, Left, Right, Up};
+    let path = PathBuf::from(std::env::var("CRYSTAL_AFTERGLOW_PACK")?);
+    let root = AssetRoot::new(path.parent().expect("pack directory"));
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(
+        &root,
+        read_loaded_verified_compiled_game_pack(&path)?,
+    )?;
+    let mut c = interior_life::fixture(&root, &runtime, "MnFairGrandstand", (5, 10));
+    let initial = c.snapshot()?;
+    open(&mut c)?;
+    check_frame(&mut c, "menu")?;
+    buttons(&mut c, &[A, A, B]);
+    assert_eq!(current(&c).round, Round::Menu);
+    assert!(!event(&c, FLAGS[0]));
+    press(&mut c, A);
+    check_frame(&mut c, "grill")?;
+    buttons(&mut c, &[Up, A, Up, A]);
+    assert_eq!(current(&c).round, Round::Photo);
+    assert!(event(&c, FLAGS[0]));
+    check_frame(&mut c, "win")?;
+    buttons(&mut c, &[A, Down, A]);
+    assert_eq!(current(&c).booth, Booth::Herd);
+    check_frame(&mut c, "barn")?;
+    let start = current(&c);
+    buttons(&mut c, &[Down, Right, A]);
+    assert_eq!(start, current(&c));
+    buttons(&mut c, &[Right, Down, Right, Up, Right, Up, Right, Down]);
+    assert_eq!(current(&c).round, Round::Photo);
+    assert!(event(&c, FLAGS[1]));
+    buttons(&mut c, &[B, Down, A, A]);
+    assert!(matches!(
+        current(&c).round,
+        Round::Lens {
+            taken: 0,
+            miss: true,
+            ..
+        }
+    ));
+    check_frame(&mut c, "wheel")?;
+    for (x, y) in [(112, 48), (272, 112), (200, 64)] {
+        let Round::Lens { x: px, y: py, .. } = current(&c).round else {
+            panic!("wheel camera");
+        };
+        for _ in 0..(px - x).abs() / 8 {
+            press(&mut c, if px < x { Right } else { Left });
+        }
+        for _ in 0..(py - y).abs() / 8 {
+            press(&mut c, if py < y { Down } else { Up });
+        }
+        check_frame(&mut c, &format!("focus{x}"))?;
+        press(&mut c, A);
+    }
+    assert_eq!(current(&c).round, Round::Photo);
+    assert!(event(&c, FLAGS[2]));
+    buttons(&mut c, &[B, Right, Up, A]);
+    assert!(current(&c).gold);
+    check_frame(&mut c, "hard")?;
+    buttons(
+        &mut c,
+        &[
+            Down, Right, Down, Left, Right, Up, Left, Up, Right, Up, Right, Down, Left, Down,
+            Right, Down, Right,
+        ],
+    );
+    assert_eq!(current(&c).round, Round::Photo);
+    assert!(event(&c, FLAGS[4]));
+    press(&mut c, B);
+    check_frame(&mut c, "complete")?;
+    buttons(&mut c, &[B, B, B]);
+    assert!(!c.shell.trainer_card_open);
+    // Closing Start advances the field clock by one frame.
+    let returned = c.snapshot()?;
+    assert_eq!(initial.overworld.map_name, returned.overworld.map_name);
+    assert_eq!(initial.overworld.tile, returned.overworld.tile);
+    assert_eq!(initial.overworld.facing, returned.overworld.facing);
+    assert_eq!(initial.overworld.mode, returned.overworld.mode);
+    assert_eq!(initial.bag, returned.bag);
+    c = continue_save(root, runtime, &mut c);
+    for flag in [FLAGS[0], FLAGS[1], FLAGS[2], FLAGS[4]] {
+        assert!(event(&c, flag));
+    }
+    let saved = c.snapshot()?;
+    let scenes: Vec<_> = keepsakes_album::unlocked(&saved)
+        .into_iter()
+        .map(|m| m.scene)
+        .collect();
+    assert_eq!(scenes, [18, 19, 20]);
+    open(&mut c)?;
+    check_frame(&mut c, "return")?;
+    Ok(())
+}

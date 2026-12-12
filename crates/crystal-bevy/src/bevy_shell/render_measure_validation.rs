@@ -8,6 +8,8 @@ use std::sync::{
 
 const DRAIN_FRAMES: usize = 30;
 
+mod orbit;
+
 #[derive(Resource, Clone, Default)]
 struct GpuCompletions {
     submitted: Arc<AtomicU64>,
@@ -104,6 +106,7 @@ impl TimingValidation {
 }
 
 pub(super) fn install(app: &mut App, directory: &Path) -> Result<()> {
+    orbit::install(app, directory)?;
     let image_target_mode = match std::env::var("CRYSTAL_RENDER_TEST_CAPTURE_TARGET") {
         Err(std::env::VarError::NotPresent) => false,
         Ok(value) if value == "window" => false,
@@ -202,6 +205,7 @@ fn selected_screenshot(
 fn validate(
     mut validation: ResMut<TimingValidation>,
     status: Res<crystal_voxel_view::VoxelViewStatus>,
+    battle: Option<Res<crystal_voxel_view::BattleViewStatus>>,
     windows: Query<(Entity, &Window), With<PrimaryWindow>>,
     settings: Res<WinitSettings>,
     mut commands: Commands,
@@ -252,11 +256,13 @@ fn validate(
         return;
     }
     validation.drain_frames += 1;
+    // A direct 3D battle fixture has its own camera and no field frame.
+    // Require the same warmup and actual GPU readback from either producer.
+    let field_ready = status.active && !status.profiles_pending && status.active_frames >= 30;
+    let battle_ready = battle.is_some_and(|view| view.active && view.active_frames >= 30);
     if validation.requested
         || validation.drain_frames < DRAIN_FRAMES
-        || !status.active
-        || status.profiles_pending
-        || status.active_frames < 30
+        || !(field_ready || battle_ready)
     {
         return;
     }

@@ -105,7 +105,13 @@ const catalog = JSON.parse(fs.readFileSync(path.join(root, 'pokedex.json'), 'utf
 await import('./cut-proposals.test.mjs');
 const starterAdditions = catalog.moves.filter(move => ['RIMEBRAND', 'PADDLE_SWEEP'].includes(move.id));
 assert.ok(starterAdditions.length === 0 || starterAdditions.length === 2, 'starter signatures must be published together');
-assert.equal(catalog.moves.length, 19 + starterAdditions.length);
+const regionalAdditions = catalog.moves.filter(move => move.battle.source_index >= 273);
+if (regionalAdditions.length) {
+ const supplement = JSON.parse(fs.readFileSync('planning/minnesota/pokemon/northstar-moves.json', 'utf8'));
+ assert.deepEqual(regionalAdditions, supplement.moves);
+ assert.equal(starterAdditions.length, 2);
+}
+assert.equal(catalog.moves.length, 19 + starterAdditions.length + regionalAdditions.length);
 if (process.env.POKEDEX_STARTER_SIGNATURES === '1') {
  assert.equal(starterAdditions.length, 2, 'current publication requires both added starter signatures');
  for (const [speciesId, moveId, type, power, pp, chance, category] of [
@@ -534,7 +540,7 @@ for (const [id, category, power, effect] of [
  assert.equal(move.battle.effect, effect);
 }
 const movePage = page('moves.html'); const md = movePage.window.document;
-assert.equal(md.querySelectorAll('.signature-card').length, 5 + starterAdditions.length);
+assert.equal(md.querySelectorAll('.signature-card').length, 5 + starterAdditions.length + regionalAdditions.length);
 assert.equal(md.querySelectorAll('.imported-animation-card').length, 14);
 assert.equal(md.querySelectorAll('.move-animation-card').length, catalog.moves.length);
 assert.equal(md.querySelectorAll('.move-index a').length, catalog.moves.length);
@@ -563,7 +569,7 @@ for (const preview of md.querySelectorAll('[data-animation-base]')) {
  assert.ok(preview.querySelector('[data-animation-play]').getAttribute('aria-label').includes(preview.dataset.moveName));
  preview.querySelector('[data-animation-play]').click(); assert.match(img.src, /enemy-shiny-still.png$/);
 }
-assert.equal(fs.readdirSync(path.join(root, 'animations')).length, 152 + starterAdditions.length * 8);
+assert.equal(fs.readdirSync(path.join(root, 'animations')).length, catalog.moves.length * 8);
 for (const move of catalog.moves) {
  const id = move.id.toLowerCase();
  const card = md.getElementById(id);

@@ -1,0 +1,333 @@
+//! Isolated Fair fixtures. No campaign or player save is needed.
+use std::path::PathBuf;
+use std::sync::OnceLock;
+
+use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_core::input::GameButton;
+use crystal_runtime::CrystalRuntime;
+
+use super::super::{
+    StartMenuOption, VisibleShellController, keepsakes_album, keepsakes_phone,
+    mark_runtime_snapshot_dirty, visible_start_menu_options,
+};
+use super::interior_life;
+use super::northstar_ice_lair::{choice, event, page, talk, walk};
+use super::r10_gallery::{continue_save, settle};
+use super::winona::press;
+
+const SHOW: &str = "MnFairGrandstand";
+const GROUNDS: &str = "MnStateFairgrounds";
+const FIDDLE: &str = "EVENT_MN_FAIR_FIDDLE";
+const CHORUS: &str = "EVENT_MN_FAIR_CHORUS";
+const ENCORE: &str = "EVENT_MN_FAIR_ENCORE";
+const DUET: &str = "EVENT_MN_FAIR_DUET";
+const CARD: &str = "EVENT_MN_FAIR_PRIZE_CLAIMED";
+const STAMPS: [&str; 3] = [
+    "EVENT_MN_FAIR_BARN_STAMP",
+    "EVENT_MN_FAIR_DAIRY_STAMP",
+    "EVENT_MN_FAIR_MIDWAY_STAMP",
+];
+
+fn load() -> &'static (AssetRoot, CrystalRuntime) {
+    static INPUT: OnceLock<(AssetRoot, CrystalRuntime)> = OnceLock::new();
+    INPUT.get_or_init(|| {
+        let path = PathBuf::from(std::env::var_os("CRYSTAL_GRANDSTAND_PACK").expect("Fair pack"));
+        let root = AssetRoot::new(path.parent().expect("parent directory"));
+        let runtime = CrystalRuntime::from_loaded_compiled_pack(
+            &root,
+            read_loaded_verified_compiled_game_pack(&path).expect("verified Grandstand pack"),
+        )
+        .expect("Grandstand runtime");
+        (root, runtime)
+    })
+}
+
+#[cfg(not(feature = "voxel-view"))]
+#[test]
+#[ignore = "requires CRYSTAL_GRANDSTAND_PACK"]
+fn grandstand_keeps_the_native_view_with_any_saved_preference() {
+    use super::super::renderer_policy::RendererPolicy;
+
+    let (_, runtime) = load();
+    let policy = RendererPolicy::for_runtime(runtime);
+    assert!(!policy.voxel_allowed);
+    for preference in [None, Some(false), Some(true)] {
+        assert!(!policy.initial_view(preference));
+    }
+}
+
+fn setup(map: &str, tile: (i16, i16), events: &[&str]) -> VisibleShellController {
+    let (root, runtime) = load();
+    let mut c = interior_life::fixture(root, runtime, map, tile);
+    let flags = &mut c.shell.shell.session_mut().state_mut().flags;
+    for key in events {
+        flags.set_event_flag(key, true).expect("fixture flag");
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    c
+}
+
+fn photo(c: &mut VisibleShellController, expected: Option<usize>) {
+    let snapshot = c.snapshot().expect("dialogue");
+    assert_eq!(
+        keepsakes_album::visible_scene(&snapshot, &c.shell),
+        expected
+    );
+}
+
+fn answer(c: &mut VisibleShellController, label: &str, yes: bool) {
+    page(c, label);
+    choice(c, yes);
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_GRANDSTAND_PACK"]
+fn grandstand_rehearsal_in_either_order_and_decline() {
+    let (root, runtime) = load();
+    for fiddle_first in [true, false] {
+        let mut c = setup(SHOW, (5, 10), &[]);
+        talk(&mut c, GameButton::Up);
+        page(&mut c, "MnFairShowHostText");
+        settle(&mut c, "host");
+        for fiddle in [fiddle_first, !fiddle_first] {
+            let (x, text, flag) = if fiddle {
+                (4, "MnFairFolkPerformerText", FIDDLE)
+            } else {
+                (8, "MnFairRangeChorusText", CHORUS)
+            };
+            walk(&mut c, runtime, (x, 6));
+            talk(&mut c, GameButton::Up);
+            page(&mut c, text);
+            photo(&mut c, fiddle.then_some(16));
+            settle(&mut c, text);
+            assert!(event(&c, flag));
+            photo(&mut c, None);
+            walk(&mut c, runtime, (5, 10));
+            talk(&mut c, GameButton::Up);
+            if fiddle == fiddle_first {
+                page(
+                    &mut c,
+                    if fiddle {
+                        "MnGrandFindChoirText"
+                    } else {
+                        "MnGrandFindFiddleText"
+                    },
+                );
+                c = continue_save(root.clone(), runtime.clone(), &mut c);
+                assert!(event(&c, flag));
+            } else {
+                answer(&mut c, "MnGrandStartText", false);
+                page(&mut c, "MnGrandLaterText");
+                settle(&mut c, "decline");
+            }
+        }
+        assert!(event(&c, FIDDLE) && event(&c, CHORUS));
+        assert!(!event(&c, ENCORE));
+        walk(&mut c, runtime, (5, 11));
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_GRANDSTAND_PACK"]
+fn grandstand_missed_cues_duet_continue_and_solo_replay() {
+    let (root, runtime) = load();
+    let mut c = setup(SHOW, (5, 10), &[FIDDLE, CHORUS]);
+    let bag = c.snapshot().expect("initial").bag;
+    for duet in [true, false] {
+        talk(&mut c, GameButton::Up);
+        answer(
+            &mut c,
+            if duet {
+                "MnGrandStartText"
+            } else {
+                "MnGrandReplayText"
+            },
+            true,
+        );
+        if duet {
+            answer(&mut c, "MnGrandFirstText", true);
+            answer(&mut c, "MnGrandEarlyText", true);
+            answer(&mut c, "MnGrandFirstText", false);
+            answer(&mut c, "MnGrandSecondText", false);
+            answer(&mut c, "MnGrandLateText", true);
+            assert!(!event(&c, ENCORE));
+        }
+        answer(&mut c, "MnGrandFirstText", false);
+        answer(&mut c, "MnGrandSecondText", true);
+        page(&mut c, "MnGrandBowText");
+        photo(&mut c, Some(16));
+        if duet {
+            answer(&mut c, "MnGrandHoldText", false);
+            answer(&mut c, "MnGrandHumText", true);
+        }
+        answer(&mut c, "MnGrandHoldText", true);
+        answer(&mut c, "MnGrandSilenceText", duet);
+        page(
+            &mut c,
+            if duet {
+                "MnGrandDuetText"
+            } else {
+                "MnGrandSoloText"
+            },
+        );
+        page(&mut c, "MnGrandSkyText");
+        photo(&mut c, Some(17));
+        page(&mut c, "MnGrandDadText");
+        photo(&mut c, None);
+        c = continue_save(root.clone(), runtime.clone(), &mut c);
+        assert!(event(&c, ENCORE));
+        assert_eq!(event(&c, DUET), duet);
+        assert!(!event(&c, CARD));
+        let saved = c.snapshot().expect("after encore");
+        assert_eq!(saved.bag, bag);
+        let photos: Vec<_> = keepsakes_album::unlocked(&saved)
+            .iter()
+            .map(|p| p.scene)
+            .collect();
+        assert_eq!(photos, [16, 17]);
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_GRANDSTAND_PACK"]
+fn grandstand_midway_print_and_balloon_kid_remember_the_performance() {
+    let mut c = setup(GROUNDS, (21, 66), &STAMPS);
+    talk(&mut c, GameButton::Up);
+    page(&mut c, "MnFairPrizeGotText");
+    photo(&mut c, Some(15));
+    settle(&mut c, "prize");
+    assert!(event(&c, CARD));
+    let saved = c.snapshot().expect("stamped");
+    assert_eq!(keepsakes_album::unlocked(&saved)[0].scene, 15);
+    talk(&mut c, GameButton::Up);
+    page(&mut c, "MnFairPrizeRepeatText");
+    settle(&mut c, "no double prize");
+    assert_eq!(saved.bag, c.snapshot().expect("second visit").bag);
+    for (flags, response) in [
+        (&[][..], "MnFairBalloonKidText"),
+        (&[ENCORE][..], "MnGrandKidSoloText"),
+        (&[ENCORE, DUET][..], "MnGrandKidDuetText"),
+    ] {
+        let mut kid = setup(GROUNDS, (24, 43), flags);
+        talk(&mut kid, GameButton::Up);
+        page(&mut kid, response);
+        settle(&mut kid, response);
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_GRANDSTAND_PACK"]
+fn grandstand_signed_card_and_fair_line() {
+    use GameButton::{A, Down, Start, Up};
+    let mut c = setup(
+        SHOW,
+        (5, 10),
+        &[FIDDLE, CHORUS, CARD, "EVENT_MN_HOME_INTRO"],
+    );
+    let flags = &mut c.shell.shell.session_mut().state_mut().flags;
+    for name in STAMPS {
+        flags.set_event_flag(name, true).expect("stamp");
+    }
+    for name in ["ENGINE_POKEGEAR", "ENGINE_PHONE_CARD"] {
+        flags.set_engine_flag(name, true).expect("gear");
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    talk(&mut c, Up);
+    for yes in [true, false, true, true, false] {
+        choice(&mut c, yes);
+    }
+    page(&mut c, "MnGrandCardText");
+    settle(&mut c, "signed card");
+    press(&mut c, Start);
+    let snapshot = c.snapshot().expect("menu");
+    let expanded = super::super::afterglow::enabled(&snapshot.boot.modpack_id);
+    assert_eq!(
+        keepsakes_album::total(&snapshot),
+        if expanded { 22 } else { 18 }
+    );
+    let position = visible_start_menu_options(&c.shell, &snapshot)
+        .iter()
+        .position(|o| *o == StartMenuOption::Pokegear)
+        .expect("Gear");
+    for _ in 0..position {
+        press(&mut c, Down);
+    }
+    press(&mut c, A);
+    let screen = |c: &mut VisibleShellController| {
+        let s = c.snapshot().expect("Gear snapshot");
+        let line = keepsakes_phone::active(&c.shell).expect("field line");
+        line.render(&s).expect("native phone");
+        line.lines(&s).expect("phone labels").join(" ")
+    };
+    assert!(screen(&mut c).contains("FAIR LINE"));
+    press(&mut c, Down);
+    press(&mut c, A);
+    assert!(screen(&mut c).contains("THE LAST NOTE"));
+    if let Some(dir) = std::env::var_os("CRYSTAL_GRANDSTAND_CAPTURE") {
+        let album = keepsakes_phone::active(&c.shell).expect("photo album");
+        image::save_buffer(
+            PathBuf::from(dir).join("encore-album.png"),
+            &album
+                .render(&c.snapshot().expect("photo"))
+                .expect("picture"),
+            160,
+            144,
+            image::ColorType::Rgba8,
+        )
+        .expect("save native album frame");
+    }
+    press(&mut c, GameButton::B);
+    // Mom, Cousin and Tamarack all unlock with the home introduction.
+    for _ in 0..3 {
+        press(&mut c, Down);
+    }
+    assert!(screen(&mut c).contains(">FAIR LINE"));
+    press(&mut c, A);
+    assert!(screen(&mut c).contains("ON THE AIR"));
+    press(&mut c, Down);
+    press(&mut c, A);
+    assert!(screen(&mut c).contains("HALF THE FAIR"));
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_GRANDSTAND_PACK"]
+fn grandstand_both_gate_lanes_offer_the_passport_without_stopping_walkers() {
+    for y in [8, 9] {
+        let mut c = setup("MnR05C00R02", (0, y), &[]);
+        // Sample the transition before advancing another released input frame.
+        for _ in 0..4 {
+            c.press(GameButton::Left).expect("enter fair");
+            if c.snapshot().expect("gate step").overworld.map_name == GROUNDS {
+                break;
+            }
+        }
+        let arrival = c.snapshot().expect("Fair gate");
+        assert_eq!(arrival.overworld.map_name, GROUNDS);
+        assert_eq!(
+            (arrival.overworld.tile.x, arrival.overworld.tile.y),
+            (95, y + 56)
+        );
+        super::super::sync_visible_map_name_sign(&mut c.shell, &arrival);
+        let sign = c.shell.visible_map_name_sign.as_ref().expect("gate sign");
+        assert_eq!(sign.label, "STATE FAIR");
+        assert_eq!(sign.landmark, "LANDMARK_MN_TWIN_CITIES");
+        super::winona::travel(&mut c, GameButton::Left, GROUNDS, (94, y + 56));
+    }
+}
+
+#[test]
+fn fair_passport_arrival_ticket_fits_the_map_sign() {
+    let ticket = super::super::northstar_journal::fair_ticket();
+    assert_eq!(ticket.len(), 160 * 32 * 4);
+    assert!(ticket.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
+    if let Some(dir) = std::env::var_os("CRYSTAL_GRANDSTAND_CAPTURE") {
+        image::save_buffer(
+            PathBuf::from(dir).join("ticket.png"),
+            &ticket,
+            160,
+            32,
+            image::ColorType::Rgba8,
+        )
+        .expect("save native ticket");
+    }
+}

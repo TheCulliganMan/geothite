@@ -28,3 +28,23 @@ A physical iPhone was not used for that check.
 The website's thin worker loads Rust WASM and transfers PCM. Docker builds it
 with Rust and wasm-bindgen, with TypeScript output disabled. The module and
 worker use content-addressed URLs to keep cached versions consistent.
+
+## Northstar Cry & Music Explorer
+
+The `crystal-assets` example `sound_explorer` takes a local Minnesota pack and
+a new HTML filename outside the checkout. The destination directory must exist.
+An optional final argument names an earlier pack. Only active cries whose
+recordings differ get **Before** and **After** controls. See the
+[Chorus listening notes](../planning/minnesota/pokemon/CRIES.md#chorus)
+for a comparison build.
+
+```sh
+cargo run --locked -p crystal-assets --example sound_explorer -- content-packs/minnesota-wildrice-v04.crystalpack ../Northstar.html
+```
+
+Open the HTML file in a browser. It works offline and includes the active
+regional cries in Pokédex order and every music track in the supplied pack.
+Wild Rice v04 includes the twelve Minnesota themes. Search music by place,
+select **Play line** to hear a family's calls in order, or use the download
+button for the original stereo WAV. Repeat plays the introduction once when
+the pack supplies a loop. Favorites stay in the browser on this device.

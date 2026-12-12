@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchAsset, loadWasm } from './asset-progress.js';
+import { JSDOM } from 'jsdom';
+import { fetchAsset, loadWasm, mountAssetProgress } from './asset-progress.js';
+
+test('startup announces phases once and retains measured progress while the pack initializes', t => {
+  const { window } = new JSDOM('<p></p><div></div>');
+  t.after(() => window.close());
+  const status = window.document.querySelector('p');
+  const assets = window.document.querySelector('div');
+  const label = 'Game data';
+  const report = mountAssetProgress(assets, [label, 'Game engine'], status);
+  const bar = assets.querySelector('progress');
+  assert.equal(status.textContent, 'Connecting…');
+  report({ label, loaded: 1, phase: 'downloading' });
+  assert.equal(bar.hasAttribute('value'), false);
+  assert.equal(status.textContent, 'Downloading game…');
+  const announcement = status.firstChild;
+  report({ label, loaded: 3, total: 4, phase: 'downloading' });
+  assert.equal(status.firstChild, announcement);
+  assert.equal(bar.value, 0.75);
+  report({ label: 'Game engine', loaded: 2, total: 2, phase: 'ready' });
+  assert.equal(status.firstChild, announcement);
+  report({ label, loaded: 4, total: 4, phase: 'initializing' });
+  assert.equal(bar.value, 1);
+  assert.equal(status.textContent, 'Starting game…');
+  assert.match(assets.querySelector('span').textContent, /Initializing/);
+});
 
 test('Wasm compiles from the original response before the download finishes', async (t) => {
   const original = globalThis.fetch;

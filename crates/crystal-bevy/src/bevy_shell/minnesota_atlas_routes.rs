@@ -188,6 +188,30 @@ pub(super) fn stops(catalog: &PokegearLandmarksPayload) -> Vec<Stop> {
 }
 
 pub(super) fn player_cursor(stops: &[Stop], map: &str, constant: &str) -> Option<usize> {
+    // Some branch maps borrow a town's caught-location ID even though the
+    // entrance is on a different road. Keep dedicated landmarks in older
+    // packs, and fall back to the catalog if the feeder road is absent.
+    let branch = match (map, constant) {
+        (
+            "MnStateFairgrounds" | "MnFairGrandstand" | "MnFairBarn" | "MnFairDairy",
+            "LANDMARK_MN_TWIN_CITIES",
+        ) => Some(5),
+        (map, "LANDMARK_MN_RIVER_BLUFFS") if map.starts_with("MnMississippiUpstreamWoods") => {
+            Some(5)
+        }
+        ("MnSplitRockPokecenter1F", "LANDMARK_MN_LEAGUE_APPROACH") => Some(11),
+        ("MnStaplesRailJunction" | "MnStaplesStation", "LANDMARK_MN_CENTRAL_LAKES") => Some(15),
+        ("MnDetroitLakesApproach", "LANDMARK_MN_BRAINERD")
+        | ("MnFieldMargin" | "MnFormerShores" | "MnInnerBasin", "LANDMARK_MN_RED_RIVER_PRAIRIE") => {
+            Some(16)
+        }
+        _ => None,
+    };
+    if let Some(number) = branch
+        && let Some(stop) = stops.iter().find(|s| s.route == Some(number))
+    {
+        return Some(stop.cursor);
+    }
     // Route interiors and continuation chunks inherit their road's position.
     let number = map
         .strip_prefix("MnR")
@@ -272,6 +296,48 @@ mod tests {
                     && destination_footer(number, b).len() <= 18
             );
         }
+    }
+
+    #[test]
+    fn side_trails_use_their_road_without_moving_the_shared_town() {
+        let mut catalog = PokegearLandmarksPayload {
+            landmarks: Vec::new(),
+            map_to_landmark: BTreeMap::new(),
+        };
+        for (map, id) in [
+            ("MnStPaul", "LANDMARK_MN_TWIN_CITIES"),
+            ("MnR05C00R00", "LANDMARK_MN_RIVER_BLUFFS"),
+            ("MnFairBarn", "LANDMARK_MN_TWIN_CITIES"),
+            ("MnEly", "LANDMARK_MN_LEAGUE_APPROACH"),
+            ("MnR11C00R00", "LANDMARK_MN_NORTH_SHORE"),
+            ("MnSplitRockPokecenter1F", "LANDMARK_MN_LEAGUE_APPROACH"),
+        ] {
+            catalog.map_to_landmark.insert(map.into(), id.into());
+            if !catalog.landmarks.iter().any(|l| l.constant == id) {
+                catalog.landmarks.push(PokegearLandmark {
+                    id: 100,
+                    constant: id.into(),
+                    label: id.into(),
+                    name: id.into(),
+                    x: 48,
+                    y: 50,
+                    region: "JOHTO".into(),
+                });
+            }
+        }
+        let cursor = |stops: &[Stop], map: &str| {
+            player_cursor(stops, map, &catalog.map_to_landmark[map]).expect("known map")
+        };
+        let mut all = stops(&catalog);
+        for (branch, town, road) in [
+            ("MnFairBarn", "MnStPaul", "MnR05C00R00"),
+            ("MnSplitRockPokecenter1F", "MnEly", "MnR11C00R00"),
+        ] {
+            assert_ne!(cursor(&all, branch), cursor(&all, town));
+            assert_eq!(cursor(&all, branch), cursor(&all, road));
+        }
+        all.retain(|stop| stop.route.is_none());
+        assert_eq!(cursor(&all, "MnFairBarn"), cursor(&all, "MnStPaul"));
     }
 
     #[test]

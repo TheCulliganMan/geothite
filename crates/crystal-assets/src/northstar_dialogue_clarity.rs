@@ -61,9 +61,49 @@ pub fn revise_northstar_dialogue_clarity(
     );
     let mut pack = base.clone();
     separate_wardens(&mut pack)?;
-    let texts = &source["dialogue_overhaul"]["texts"];
+    install_map_dialogue(
+        &mut pack,
+        &source["dialogue_overhaul"]["texts"],
+        &revision.dialogue_labels,
+    )?;
+    for label in &revision.welcome_labels {
+        ensure!(
+            matches!(
+                label.as_str(),
+                "OakText1"
+                    | "OakText2"
+                    | "OakText3"
+                    | "OakText4"
+                    | "OakText5"
+                    | "OakText6"
+                    | "OakText7"
+            ),
+            "unknown welcome label: {label}"
+        );
+        let pages: Vec<AuthoredDialoguePage> =
+            serde_json::from_value(source["intro_revision"]["welcome"][label].clone())?;
+        let text = pack
+            .data
+            .runtime_title_screen
+            .program
+            .text
+            .iter_mut()
+            .find(|text| &text.id == label)
+            .context("installed welcome text")?;
+        crate::northstar_intro_polish::replace_welcome(text, &pages)?;
+    }
+    // A review identity must not inherit a migration policy addressed to the
+    // public Fair release. Existing saves remain attached to their original pack.
+    finish_review(pack, MANIFEST)
+}
+
+pub(crate) fn install_map_dialogue(
+    pack: &mut CompiledGamePack,
+    texts: &Value,
+    dialogue_labels: &BTreeMap<String, Vec<String>>,
+) -> Result<()> {
     let mut selected = BTreeSet::new();
-    for (map, labels) in &revision.dialogue_labels {
+    for (map, labels) in dialogue_labels {
         ensure!(
             map.starts_with("Mn") && !labels.is_empty(),
             "invalid map selection: {map}"
@@ -100,37 +140,9 @@ pub fn revise_northstar_dialogue_clarity(
     for (map, label) in selected {
         let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(texts[map][label].clone())
             .with_context(|| format!("authored pages {map}/{label}"))?;
-        replace_text(&mut pack, map, label, &pages)?;
+        replace_text(pack, map, label, &pages)?;
     }
-    for label in &revision.welcome_labels {
-        ensure!(
-            matches!(
-                label.as_str(),
-                "OakText1"
-                    | "OakText2"
-                    | "OakText3"
-                    | "OakText4"
-                    | "OakText5"
-                    | "OakText6"
-                    | "OakText7"
-            ),
-            "unknown welcome label: {label}"
-        );
-        let pages: Vec<AuthoredDialoguePage> =
-            serde_json::from_value(source["intro_revision"]["welcome"][label].clone())?;
-        let text = pack
-            .data
-            .runtime_title_screen
-            .program
-            .text
-            .iter_mut()
-            .find(|text| &text.id == label)
-            .context("installed welcome text")?;
-        crate::northstar_intro_polish::replace_welcome(text, &pages)?;
-    }
-    // A review identity must not inherit a migration policy addressed to the
-    // public Fair release. Existing saves remain attached to their original pack.
-    finish_review(pack, MANIFEST)
+    Ok(())
 }
 
 /// Adds optional team advice to the Ely registrar's existing registration.
@@ -196,7 +208,7 @@ fn finish_review(mut pack: CompiledGamePack, manifest: &str) -> Result<CompiledG
     Ok(pack)
 }
 
-fn replace_text(
+pub(super) fn replace_text(
     pack: &mut CompiledGamePack,
     map_name: &str,
     label: &str,

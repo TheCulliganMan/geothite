@@ -1,3 +1,7 @@
+mod fair_paving {
+    include!("fair_paving.rs");
+}
+
 /// Join only source-authored grass at the same rendered elevation.
 fn connected_grass_neighbors(
     cells: &[&VisualTile],
@@ -221,6 +225,8 @@ fn build_terrain_mesh_internal_with_background(
         return Err(TerrainMeshError::InactiveFrame);
     }
 
+    let lake = authored_enabled.then(|| atlas_harbor::expand_lake(frame)).flatten();
+    let frame = lake.as_ref().unwrap_or(frame);
     let width = usize::try_from(frame.grid_size.x).map_err(|_| TerrainMeshError::GridTooLarge)?;
     let height = usize::try_from(frame.grid_size.y).map_err(|_| TerrainMeshError::GridTooLarge)?;
     let cell_count = width
@@ -271,6 +277,10 @@ fn build_terrain_mesh_internal_with_background(
         .map(|tile| shape_for_source_on_map(frame.scenery_map_at(tile.column, tile.row), &tile.source))
         .collect();
     cave_crowns::resolve(frame, &original_cells, &mut source_shapes, &geometry);
+    let northstar_cave = crate::minnesota::cave(&frame.map_id);
+    if northstar_cave {
+        northstar_terrain::resolve(&original_cells, &mut source_shapes, &geometry);
+    }
     resolve_rock_platform_tiers(&original_cells, &mut source_shapes, width);
     resolve_authored_mountain_tiers(&mut source_shapes, width, height);
     if jump_ledges.is_empty() {
@@ -282,6 +292,11 @@ fn build_terrain_mesh_internal_with_background(
         Vec::new()
     };
     let mut authored_reserved = vec![false; cell_count];
+    let clearing = if images.is_some() && authored_enabled {
+        glacier_clearing::reserve(frame, &original_cells, &mut authored_reserved)
+    } else {
+        Vec::new()
+    };
     let olivine_stage_placement = if images.is_some() && authored_enabled {
         olivine_stage::resolve(&frame.map_id, &original_cells, &geometry,
             frame.grid_origin.to_array(), profiles, &authored_reserved)
@@ -575,7 +590,13 @@ fn build_terrain_mesh_internal_with_background(
         }
     }
     let mut dungeon_placements = if images.is_some() && authored_enabled {
-        modeled_dungeons::resolve(&frame.map_id, &original_cells, &geometry, profiles)
+        modeled_dungeons::resolve_at(
+            &frame.map_id,
+            &original_cells,
+            &geometry,
+            profiles,
+            frame.grid_origin.to_array(),
+        )
     } else {
         Vec::new()
     };
@@ -679,7 +700,9 @@ fn build_terrain_mesh_internal_with_background(
         .map(|tile| shape_for_source_on_map(frame.scenery_map_at(tile.column, tile.row), &tile.source))
         .collect();
     for (i, shape) in shapes.iter_mut().enumerate() {
-        if cells[i].source == original_cells[i].source
+        if northstar_cave && cells[i].source == original_cells[i].source {
+            *shape = source_shapes[i];
+        } else if cells[i].source == original_cells[i].source
             && (original_cells[i].source.tile_index == 0x16
                 || (cave_crowns::enabled(frame.map_id.as_ref()) && source_shapes[i]!=shape_for_source_on_map(frame.map_id.as_ref(), &original_cells[i].source)))
             && matches!(original_cells[i].source.tileset_id.as_ref(), "cave" | "dark_cave") {
@@ -788,15 +811,17 @@ fn build_terrain_mesh_internal_with_background(
                 &mut mesh, &geometry, &original_cells, &source_shapes, &frame.map_id);
         }
     }
-    mesh.cave_enclosure = cave_enclosure::build(frame, &geometry);
+    mesh.cave_enclosure =
+        cave_enclosure::build(frame, &geometry, northstar_cave.then_some(&source_shapes));
     // Close the foundation beneath folded cave volumes. Repeating the full
     // source drawing here paints wall/ladder art onto the floor when a tall
     // foreground wall is cut away. The authenticated cave profile supplies
     // stone beneath those volumes; live authored surfaces remain above it.
-    let mut cave_pool_underlays=vec![None;cell_count];
-    if cells
-        .iter()
-        .all(|tile| matches!(tile.source.tileset_id.as_ref(), "cave" | "dark_cave"))
+    let mut cave_pool_underlays = vec![None; cell_count];
+    if crate::minnesota::mine(&frame.map_id)
+        || cells
+            .iter()
+            .all(|tile| matches!(tile.source.tileset_id.as_ref(), "cave" | "dark_cave"))
     {
         // Model matching masks its source cells. Water ownership must instead
         // observe the immutable source, including water beneath native banks.
@@ -847,6 +872,7 @@ fn build_terrain_mesh_internal_with_background(
     crate::loading_trace::phase(&mut trace_phase, "region.append_authored_assets");
     let mut claimed_by_building = vec![false; cell_count];
     let mut claimed_by_tree = live_claimed;
+    glacier_clearing::append(&mut mesh, &geometry, &clearing, &mut claimed_by_tree);
     if authored_enabled && crate::cave_water::outdoor(frame.map_id.as_ref()) {
         // Exterior Johto seas share the Den's exact complete whirlpool art.
         // Native funnels retain the local water phase and authoritative tiles.
@@ -905,11 +931,11 @@ fn build_terrain_mesh_internal_with_background(
     if authored_enabled && images.is_some() {
         city_railway::append(
             &mut mesh,
-            &frame.map_id,
+            frame,
             &original_cells,
             &geometry,
-            frame.grid_origin.to_array(),
             &mut claimed_by_tree,
+            &authored_reserved,
         );
     }
     for placement in &facility_radio_placements {
@@ -977,6 +1003,16 @@ fn build_terrain_mesh_internal_with_background(
             &mut claimed_by_tree,
         );
         debug_assert!(appended, "validated station train reservation must append");
+        if appended && frame.map_id.starts_with("Mn") {
+            city_railway::append_platform_track(
+                &mut mesh,
+                frame,
+                &original_cells,
+                &geometry,
+                &mut claimed_by_tree,
+                &authored_reserved,
+            );
+        }
     }
     for placement in &outdoor_sign_placements {
         let appended = outdoor_signs::append(
@@ -1191,7 +1227,43 @@ fn build_terrain_mesh_internal_with_background(
             &mut claimed_by_building,
         )?;
     }
+    let mut paintings = northstar::Paintings::default();
+    if authored_enabled {
+        expedition::append(
+            &mut mesh,
+            frame,
+            &original_cells,
+            &geometry,
+            &mut claimed_by_building,
+            &claimed_by_tree,
+        );
+        mothlight::append(
+            &mut mesh,
+            &frame.map_id,
+            &original_cells,
+            &geometry,
+            &mut claimed_by_building,
+            &claimed_by_tree,
+        );
+    }
+    let minnesota = crate::minnesota::outdoors(&frame.map_id);
     if let Some(images) = images {
+        if minnesota {
+            fair_paving::append(
+                &mut mesh,
+                frame,
+                &original_cells,
+                &geometry,
+                &mut claimed_by_building,
+                &claimed_by_tree,
+            );
+            minnesota_fair::append(&mut mesh, frame, &cells, &geometry, &mut claimed_by_building, &claimed_by_tree);
+            minnesota_gardens::append_nursery(&mut mesh, frame, &cells, &geometry, &mut claimed_by_building, &claimed_by_tree);
+            minnesota_architecture::append_facades(
+                &mut mesh, frame, &cells, &shapes, &geometry,
+                &mut claimed_by_building, &claimed_by_tree, &mut paintings,
+            );
+        }
         let placements = if authored_enabled {
             crate::loading_trace::phase(&mut trace_phase, "region.append_outdoor_objects");
             modeled_exteriors::building_placements(frame.map_id.as_ref(), &cells, &geometry)
@@ -1199,8 +1271,24 @@ fn build_terrain_mesh_internal_with_background(
             new_bark::building_placements(frame.map_id.as_ref(), &cells, &geometry)
         };
         for placement in &placements {
+            if minnesota && (placement.row..placement.row + placement.height).any(|y| {
+                let start = y * width + placement.column;
+                claimed_by_building[start..start + placement.width].contains(&true)
+            }) {
+                continue;
+            }
             let owner = frame.scenery_map_at(placement.column as u32, placement.row as u32);
             let owner_origin = frame.scenery_grid_origin_at(placement.column as u32, placement.row as u32).to_array();
+            let landmark = northstar::Landmark {
+                owner,
+                origin: owner_origin,
+                placement: *placement,
+            };
+            if northstar::append_landmark(
+                &mut mesh, &cells, &shapes, &geometry, landmark, &mut claimed_by_building, &mut paintings,
+            ) {
+                continue;
+            }
             if new_bark::append_building_with_samples(
                 &mut mesh,
                 &cells,
@@ -1256,6 +1344,11 @@ fn build_terrain_mesh_internal_with_background(
             }
         }
 
+        if authored_enabled && minnesota {
+            minnesota_streets::boundary::reserve(
+                &mut mesh, frame, &cells, &geometry, &mut claimed_by_tree,
+            );
+        }
         // Missing 3D trees retain exact source tiles. Never substitute the
         // legacy voxel hull for unavailable canonical tree assets.
         for placement in new_bark::tree_placements(frame.map_id.as_ref(), &cells, &geometry) {
@@ -2301,6 +2394,13 @@ fn build_terrain_mesh_internal_with_background(
     // Resolve scenery first: sky may retire only unowned border/blank cells,
     // never a roof, prop, custom floor, or an authored part spanning a blank.
     if authored_enabled {
+        northstar_gyms::append(
+            &mut mesh,
+            frame,
+            &original_cells,
+            &geometry,
+            &mut claimed_by_tree,
+        );
         for i in rooftop_sky::void_cells(frame,&geometry,&original_cells,images) {
             if !claimed_by_building[i] && !claimed_by_tree[i]
                 && !claimed_by_casino_stool[i] && !claimed_by_house_furniture[i]
@@ -2356,9 +2456,18 @@ fn build_terrain_mesh_internal_with_background(
                 // Existing shaft cuts above explicitly opt out of this sheet.
                 if donor==index || mesh.authored_cells[index].is_some() {continue;}
                 if source_shapes[index].surface_height(geometry.tile_height).abs()<0.001
-                    && cave_shore::append_over_water_at(&mut mesh,
-                    [[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]],[0.,1.,0.],
-                    &original_cells,&geometry,index,frame.grid_origin.to_array(),level) {continue;}
+                    && cave_shore::append_over_water_at(
+                        &mut mesh,
+                        &original_cells,
+                        &geometry,
+                        index,
+                        frame.grid_origin.to_array(),
+                        level,
+                        northstar_cave.then_some(&cave_pool_underlays),
+                    )
+                {
+                    continue;
+                }
             }
             if claimed_by_building[index]
                 || claimed_by_tree[index]
@@ -2406,6 +2515,14 @@ fn build_terrain_mesh_internal_with_background(
                 continue;
             }
             let grass_start = mesh.solid.positions.len();
+            let (grass_owner, grass_origin) = if minnesota
+                && matches!(shapes[index], CellShape::Cutout { solid: SolidKind::Grass, .. })
+            {
+                (frame.scenery_map_at(column as u32, row as u32),
+                 frame.scenery_grid_origin_at(column as u32, row as u32))
+            } else {
+                (frame.map_id.as_ref(), frame.grid_origin)
+            };
             if images.is_some()
                 && let CellShape::Cutout {
                     ground_tile_index,
@@ -2414,20 +2531,20 @@ fn build_terrain_mesh_internal_with_background(
                 && let Some(ground) = authored_ground_for_source(&cells, &shapes, ground_tile_index,&cells[index].source)
                 && (new_bark::append_connected_grass(
                     &mut mesh.solid,
-                    frame.map_id.as_ref(),
+                    grass_owner,
                     cells[index],
                     &geometry,
                     shapes[ground].surface_height(geometry.tile_height),
-                    frame.grid_origin.to_array(),
+                    grass_origin.to_array(),
                     connected_grass_neighbors(&cells, &shapes, &geometry, column, row),
                 ) || (authored_enabled
                     && modeled_exteriors::append_connected_grass(
                         &mut mesh.solid,
-                        frame.map_id.as_ref(),
+                        grass_owner,
                         cells[index],
                         &geometry,
                         shapes[ground].surface_height(geometry.tile_height),
-                        frame.grid_origin.to_array(),
+                        grass_origin.to_array(),
                         connected_grass_neighbors(&cells, &shapes, &geometry, column, row),
                     )))
             {
@@ -2438,6 +2555,12 @@ fn build_terrain_mesh_internal_with_background(
                     shapes[ground].surface_height(geometry.tile_height),
                     geometry.uv(ground % width, ground / width),
                 );
+                if minnesota && crate::minnesota::outdoors(grass_owner) {
+                    let cell = [grass_origin.x + column as i32, grass_origin.y + row as i32];
+                    new_bark::minnesota_landscape::blades(
+                        &mut mesh.solid, grass_start, grass_owner, cell, geometry.tile_height,
+                    );
+                }
                 new_bark::ledge_finish::clear_grass_at_ledges(&mut mesh.solid, grass_start,
                     shapes[ground].surface_height(geometry.tile_height), jump_ledges,
                     &geometry, frame.grid_origin.to_array());
@@ -2502,8 +2625,8 @@ fn build_terrain_mesh_internal_with_background(
     }
 
     if authored_enabled && let Some(images) = images {
-        kanto_paving::finish_at_origin(&mut mesh, &original_cells, &source_shapes, &geometry,
-            images,frame.grid_origin.to_array());
+        kanto_paving::finish_in_frame(&mut mesh, &original_cells, &source_shapes, &geometry,
+            images, frame);
         kanto_shore::finish(&mut mesh, &original_cells, &source_shapes, &geometry,
             frame.grid_origin.to_array(), images);
         johto_shore::finish(&mut mesh, &frame.map_id, &original_cells, &source_shapes,
@@ -2575,9 +2698,15 @@ fn build_terrain_mesh_internal_with_background(
     }
     {
         let _trace = crate::loading_trace::span("region.finish_shore_ecology", || serde_json::json!({}));
-        shore_ecology::append(&mut mesh, &frame.map_id, &original_cells,
-            &shapes, &geometry, frame.grid_origin.to_array());
+        if minnesota {
+            minnesota_gardens::append(&mut mesh, frame, &original_cells, &geometry);
+            minnesota_banks::append(&mut mesh, frame, &original_cells, &shapes, &geometry);
+        } else {
+            shore_ecology::append(&mut mesh, &frame.map_id, &original_cells,
+                &shapes, &geometry, frame.grid_origin.to_array());
+        }
     }
+    paintings.finish(&mut mesh);
     let terrace_edges=jump_ledges.iter().filter(|edge|!traditional_room_placements.iter()
         .any(|p|p.owns_jump_edge(edge,frame.grid_origin.to_array())))
         .cloned().collect::<Vec<_>>();
@@ -2618,15 +2747,39 @@ fn build_terrain_mesh_internal_with_background(
         new_bark::ledge_finish::continue_shore_cap_ground(&mut mesh,&original_cells,&geometry,frame.grid_origin.to_array());
     }
     background::finish_water_apron(&mut mesh, coastal_apron);
+    if authored_enabled && (northstar_cave || frame.map_id.as_ref() == "MnBoundaryIntake") {
+        mine_fixtures::append(&mut mesh, frame, &original_cells, &geometry);
+    }
+    if authored_enabled && northstar_cave {
+        cave_landmarks::finish(&mut mesh, frame, &geometry);
+        glacier::finish(&mut mesh, frame, &original_cells, &geometry);
+        basin_fixtures::append(&mut mesh, frame, &original_cells, &geometry);
+        cave_relics::append(&mut mesh, frame, &original_cells, &geometry);
+    }
     if authored_enabled {
         outdoor_water::finish(&mut mesh, &frame.map_id, &original_cells, &geometry);
         beach_banks::finish(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
+        atlas_harbor::append(&mut mesh, frame, &geometry);
         if outdoor_mountains::enabled(&frame.map_id) {
             mineral_paint::finish(&mut mesh.solid,&geometry,frame.grid_origin.to_array(),&frame.source_regions);
         }
     }
     mesh.mineral_cap_ranges=None;
     mesh.mountain_portals.clear();
+    if authored_enabled && minnesota {
+        minnesota_streets::append(&mut mesh, frame, &original_cells, &geometry);
+        atlas_promenade::append(&mut mesh, frame, &original_cells, &geometry);
+    }
+    if authored_enabled && frame.map_id.starts_with("Mn") {
+        minnesota_places::append(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
+        modeled_interiors::room_light::bake(
+            &mut mesh,
+            frame,
+            &original_cells,
+            &geometry,
+            &interior_placements,
+        );
+    }
     if let Some(deferred) = deferred_groves {
         deferred.terrace_datum=frame.terrace_datum.clone();
         deferred.recipes = detached_groves.into();
@@ -2756,5 +2909,6 @@ fn build_terrain_mesh_internal_with_background(
 
     trace_phase.take();
     mesh.tree_neighborhood = None;
+    mesh.understory_coverage = HashMap::new();
     Ok(mesh)
 }

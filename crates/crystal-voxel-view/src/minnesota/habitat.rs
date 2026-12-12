@@ -1,0 +1,123 @@
+//! Shared provenance for forest stands, ground cover and water margins.
+//! Positions are measured in 8-pixel cells in the owning exterior.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Habitat {
+    Town,
+    Prairie,
+    Bluffs,
+    Bottomland,
+    Pine,
+    Thicket,
+    Fen,
+    Granite,
+    Superior,
+    Lakes,
+    Iron,
+    Tamarack,
+}
+
+/// R19 enters at the northeast pines, bends at the oak fingers and
+/// reaches the open meadow on the southwest.
+pub(crate) fn prairie_weight([x, z]: [f32; 2]) -> f32 {
+    (z - x * 0.5 + 16.) / 75.
+}
+
+/// Preserve habitat boundaries bisect two of its six chunks. The four
+/// main habitats meet at core x=64, y=72 (west) and y=56 (east). The
+/// thicket covers x=0..16, y=30..38. One core square is two cells.
+pub(crate) struct Preserve {
+    pub east: f32,
+    pub thicket: f32,
+    pub marsh: f32,
+    pub quiet: f32,
+}
+
+impl Preserve {
+    pub(crate) fn at([x, z]: [f32; 2]) -> Self {
+        Self {
+            east: (x - 116.) / 24.,
+            thicket: ((36. - x) / 8.).min((12. - (z - 68.).abs()) / 8.),
+            marsh: (z - 132.) / 24.,
+            quiet: (z - 100.) / 24.,
+        }
+    }
+}
+
+/// Offset into the two multi-map landscapes with internal habitat changes.
+pub(crate) fn origin(map: &str) -> [f32; 2] {
+    match map {
+        "MnBoundarySafariC01R00" => [128., 0.],
+        "MnBoundarySafariC00R01" | "MnR19C00R01" => [0., 96.],
+        "MnBoundarySafariC01R01" => [128., 96.],
+        "MnBoundarySafariC00R02" => [0., 192.],
+        "MnBoundarySafariC01R02" => [128., 192.],
+        _ => [0.; 2],
+    }
+}
+
+impl Habitat {
+    pub(crate) fn at(map: &str, [x, z]: [f32; 2]) -> Self {
+        if super::prairie(map) {
+            return Self::Prairie;
+        }
+        match super::chunk(map).unwrap_or(map) {
+            "MnR01" | "MnR04" | "MnR05" | "MnTallTaleTrail" => Self::Bluffs,
+            "MnMoorhead" | "MnMankato" => Self::Prairie,
+            "MnR03"
+            | "MnMississippiWinonaMouth"
+            | "MnMississippiConfluence"
+            | "MnMississippiLowerWoods"
+            | "MnMississippiUpstreamWoods" => Self::Bottomland,
+            "MnLayeredFen" | "MnR14" | "MnLakeItasca" => Self::Fen,
+            "MnR09" | "MnR10" => Self::Iron,
+            "MnR11"
+            | "MnDevilsKettle"
+            | "MnGrandMarais"
+            | "MnDuluth"
+            | "MnMaraisCedarApproach"
+            | "MnElyShorePass" => Self::Superior,
+            "MnR12" | "MnR13" => Self::Granite,
+            "MnR07"
+            | "MnR08"
+            | "MnR15"
+            | "MnR18"
+            | "MnMilleLacs"
+            | "MnLeechLake"
+            | "MnBrainerd"
+            | "MnDetroitLakesApproach"
+            | "MnDetroitLakes" => Self::Lakes,
+            "MnR19" => {
+                let meadow = prairie_weight([x, z + origin(map)[1]]);
+                if meadow > 0.70 {
+                    Self::Prairie
+                } else if meadow > 0.23 {
+                    Self::Bluffs
+                } else {
+                    Self::Pine
+                }
+            }
+            "MnR20" | "MnRainyRiverIcefields" => Self::Tamarack,
+            "MnBoundarySafari" => {
+                let [left, top] = origin(map);
+                let part = Preserve::at([x + left, z + top]);
+                if part.east >= 0.5 {
+                    if part.quiet >= 0.5 {
+                        Self::Lakes
+                    } else {
+                        Self::Granite
+                    }
+                } else if part.marsh >= 0.5 {
+                    Self::Fen
+                } else if part.thicket >= 0.5 {
+                    Self::Thicket
+                } else {
+                    Self::Pine
+                }
+            }
+            "MnWinona" | "MnRochester" | "MnMinneapolis" | "MnStPaul" | "MnStCloud"
+            | "MnStateFairgrounds" => Self::Town,
+            _ => Self::Pine,
+        }
+    }
+}

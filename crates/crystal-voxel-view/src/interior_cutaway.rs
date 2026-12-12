@@ -28,6 +28,9 @@ impl CutawayUniform {
 
 /// The ice atlas is also used by an unrelated ceremonial room.
 pub(super) fn is_cave(frame: &crystal_render_api::VisualWorldFrame) -> bool {
+    if frame.map_id.starts_with("Mn") {
+        return crate::minnesota::cave(&frame.map_id);
+    }
     frame.map_id.as_ref() != "HallOfFame"
         && frame.tiles.first().is_some_and(|tile| {
             matches!(

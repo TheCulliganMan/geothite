@@ -1,7 +1,7 @@
 //! Source-clocked presentation heightfield, inspired by Evan Wallace's water
 //! demo. Heights never move gameplay geometry. The retained shore image keeps
 //! its RG distances and carries current/previous optical heights in BA.
-use bevy::{prelude::*, render::render_resource::TextureFormat};
+use bevy::{asset::AssetId, prelude::*, render::render_resource::TextureFormat};
 use crystal_render_api::VisualWorldFrame;
 
 const SAMPLES: usize = 4;
@@ -13,6 +13,15 @@ const PHYSICS_PHASE: f32 = std::f32::consts::TAU / 6.0;
 #[derive(Default)]
 pub(super) struct WaterRipples {
     field: Option<Field>,
+    shore: Option<AssetId<Image>>,
+}
+
+// MAX_CELLS bounds every index. Five u32s halve the neighbor traffic on
+// native 64-bit builds without changing the order of any floating-point work.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct WetSample {
+    index: u32,
+    neighbors: [u32; 4],
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -22,7 +31,7 @@ struct Field {
     width: usize,
     height: usize,
     wet: Vec<bool>,
-    stencil: Vec<(usize, [usize; 4])>,
+    stencil: Vec<WetSample>,
     heights: Vec<f32>,
     previous: Vec<f32>,
     velocity: Vec<f32>,
@@ -33,15 +42,40 @@ struct Field {
 }
 
 impl WaterRipples {
-    /// Advance only when an authenticated water frame advances. A zero or
-    /// invalid step can register/reproject a new grid, but cannot create motion.
-    pub(super) fn update(
+    /// Validate the read-only image before requesting a mutable asset. A
+    /// rejected or stationary field must not trigger a GPU texture upload.
+    pub(super) fn update_asset(
         &mut self,
         frame: &VisualWorldFrame,
         contact: Vec4,
         steps: Vec2,
-        shore: &mut Image,
+        handle: &Handle<Image>,
+        images: &mut Assets<Image>,
     ) -> bool {
+        let id = handle.id();
+        let Some(shore) = images.get(id) else {
+            return false;
+        };
+        let Some(retained) = self.prepare(frame, shore, Some(id)) else {
+            return false;
+        };
+        if retained && (!steps.x.is_finite() || steps.x <= 0.) {
+            return true;
+        }
+        let mut shore = images.get_mut(id).expect("validated shore asset");
+        self.advance(contact, steps, &mut shore, retained);
+        true
+    }
+
+    /// A published shore owns immutable RG distances and occupancy. Terrain
+    /// builds allocate a fresh asset even if grid bounds stay the same.
+    /// Unregistered, directly edited test images must always be rechecked.
+    fn prepare(
+        &mut self,
+        frame: &VisualWorldFrame,
+        shore: &Image,
+        id: Option<AssetId<Image>>,
+    ) -> Option<bool> {
         let width = shore.texture_descriptor.size.width as usize;
         let height = shore.texture_descriptor.size.height as usize;
         let count = width.checked_mul(height);
@@ -58,33 +92,33 @@ impl WaterRipples {
                 .as_ref()
                 .is_some_and(|data| Some(data.len()) == count.and_then(|n| n.checked_mul(4)));
         if !valid {
-            self.field = None;
-            return false;
+            *self = Self::default();
+            return None;
         }
-        let _update = crate::loading_trace::span("water.ripples.update", || {
-            serde_json::json!({"map":frame.map_id.as_ref(),"grid":[width,height],
-                "source_step":steps.x,"contact":contact.to_array()})
-        });
-        let count = count.unwrap();
-        let mut known = vec![false; count / (SAMPLES * SAMPLES)];
-        for tile in &frame.tiles {
-            if tile.column < frame.grid_size.x && tile.row < frame.grid_size.y {
-                known[tile.row as usize * frame.grid_size.x as usize + tile.column as usize] = true;
-            }
-        }
-        let data = shore.data.as_mut().unwrap();
-        let wet = shore_wet_mask(width, frame.grid_size.x as usize, &known, data);
         let needs_grid = self.field.as_ref().is_none_or(|field| {
             field.map != frame.map_id
                 || field.origin != frame.grid_origin
                 || field.width != width
                 || field.height != height
         });
+        if !needs_grid && id.is_some() && self.shore == id {
+            return Some(true);
+        }
+        self.shore = id;
+        let count = count.expect("validated shore dimensions");
+        let mut known = vec![false; count / (SAMPLES * SAMPLES)];
+        for tile in &frame.tiles {
+            if tile.column < frame.grid_size.x && tile.row < frame.grid_size.y {
+                known[tile.row as usize * frame.grid_size.x as usize + tile.column as usize] = true;
+            }
+        }
+        let data = shore.data.as_ref().expect("validated shore pixels");
+        let wet = shore_wet_mask(width, frame.grid_size.x as usize, &known, data);
         if needs_grid {
             let old = self.field.take();
             self.field = Some(Field::new(frame, width, height, wet, old.as_ref()));
         } else {
-            let field = self.field.as_mut().unwrap();
+            let field = self.field.as_mut().expect("existing grid");
             if field.wet != wet {
                 field.stencil = wet_stencil(width, height, &wet);
                 field.wet = wet;
@@ -98,7 +132,31 @@ impl WaterRipples {
                 }
             }
         }
-        let field = self.field.as_mut().unwrap();
+        Some(false)
+    }
+
+    #[cfg(test)]
+    fn update(
+        &mut self,
+        frame: &VisualWorldFrame,
+        contact: Vec4,
+        steps: Vec2,
+        shore: &mut Image,
+    ) -> bool {
+        if self.prepare(frame, shore, None).is_none() {
+            return false;
+        }
+        self.advance(contact, steps, shore, false);
+        true
+    }
+
+    fn advance(&mut self, contact: Vec4, steps: Vec2, shore: &mut Image, retained: bool) {
+        let field = self.field.as_mut().expect("prepared ripple field");
+        let (width, height) = (field.width, field.height);
+        let _update = crate::loading_trace::span("water.ripples.update", || {
+            serde_json::json!({"map":field.map.as_ref(),"grid":[width,height],
+                "source_step":steps.x,"contact":contact.to_array(), "retained":retained})
+        });
         if steps.x.is_finite() && steps.x > 0.0 {
             // Native water drawings have different frame counts and encode
             // their phases in bytes. Carry the fractional phase instead of
@@ -106,7 +164,15 @@ impl WaterRipples {
             let budget = field.phase_remainder + steps.x.min(std::f32::consts::TAU);
             let advances = (budget / PHYSICS_PHASE + 0.00001).floor() as usize;
             field.phase_remainder = (budget - advances as f32 * PHYSICS_PHASE).max(0.0);
-            field.previous.copy_from_slice(&field.heights);
+            if field.stencil.len() < field.heights.len() / 8 {
+                // Both grids are already zero outside the current wet mask.
+                for sample in &field.stencil {
+                    let i = sample.index as usize;
+                    field.previous[i] = field.heights[i];
+                }
+            } else {
+                field.previous.copy_from_slice(&field.heights);
+            }
             field.move_contact(contact);
             for _ in 0..advances {
                 if field.tick & 1 == 0 {
@@ -122,13 +188,30 @@ impl WaterRipples {
             serde_json::json!({"tick":field.tick,"grid":[width,height],
                 "height_peak":field.heights.iter().fold(0.0_f32, |peak,h| peak.max(h.abs()))})
         });
-        for (i, pixel) in data.chunks_exact_mut(4).enumerate() {
-            let encode =
-                |value: f32| ((value / HEIGHT_RANGE + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
-            pixel[2] = encode(field.heights[i]);
-            pixel[3] = encode(field.previous[i]);
+        let data = shore.data.as_mut().expect("validated shore pixels");
+        let encode =
+            |value: f32| ((value / HEIGHT_RANGE + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
+        if retained && field.stencil.len() < field.heights.len() / 2 {
+            // Dry samples were initialized at registration. Avoid touching
+            // most of the texture on maps with only a narrow stream.
+            for sample in &field.stencil {
+                let i = sample.index as usize;
+                data[i * 4 + 3] = data[i * 4 + 2];
+                data[i * 4 + 2] = encode(field.heights[i]);
+            }
+        } else if retained {
+            // The published B byte is exactly the previous height, already
+            // quantized. Fresh/rebased shores still encode both channels.
+            for (pixel, &height) in data.as_chunks_mut::<4>().0.iter_mut().zip(&field.heights) {
+                pixel[3] = pixel[2];
+                pixel[2] = encode(height);
+            }
+        } else {
+            for (i, pixel) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                pixel[2] = encode(field.heights[i]);
+                pixel[3] = encode(field.previous[i]);
+            }
         }
-        true
     }
 }
 
@@ -254,7 +337,9 @@ impl Field {
     fn step(&mut self) {
         // Dry samples stay zero. Resolve the no-flux bank neighbors only
         // when the wet mask changes, retaining the original addition order.
-        for &(i, [left, right, above, below]) in &self.stencil {
+        for sample in &self.stencil {
+            let i = sample.index as usize;
+            let [left, right, above, below] = sample.neighbors.map(|index| index as usize);
             let height = self.heights[i];
             let laplacian = self.heights[left]
                 + self.heights[right]
@@ -290,7 +375,8 @@ fn shore_wet_mask(width: usize, grid_width: usize, known: &[bool], data: &[u8]) 
 }
 
 /// A dry neighbor reflects the current sample; an outer edge clamps to it.
-fn wet_stencil(width: usize, height: usize, wet: &[bool]) -> Vec<(usize, [usize; 4])> {
+fn wet_stencil(width: usize, height: usize, wet: &[bool]) -> Vec<WetSample> {
+    debug_assert!(wet.len() <= MAX_CELLS);
     let mut stencil = Vec::new();
     for y in 0..height {
         for x in 0..width {
@@ -305,7 +391,10 @@ fn wet_stencil(width: usize, height: usize, wet: &[bool]) -> Vec<(usize, [usize;
                 (y + 1).min(height - 1) * width + x,
             ]
             .map(|j| if wet[j] { j } else { i });
-            stencil.push((i, neighbors));
+            stencil.push(WetSample {
+                index: i as u32,
+                neighbors: neighbors.map(|j| j as u32),
+            });
         }
     }
     stencil
@@ -411,6 +500,82 @@ mod tests {
                     assert_eq!(fast.scratch, original.scratch);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn retained_shore_matches_full_registration_on_every_step_and_replacement() {
+        let mut frame = frame();
+        frame.map_id = "MnDuluth".into();
+        let mut images = Assets::<Image>::default();
+        let mut cached = WaterRipples::default();
+        let mut reference = WaterRipples::default();
+        for columns in [4..8, 1..11, 5..7, 5..6] {
+            for tile in &mut frame.tiles {
+                tile.source.tile_index = if columns.contains(&tile.column) {
+                    0x14
+                } else {
+                    0x05
+                };
+            }
+            let mut direct = crate::water_surface::shoreline(&frame).expect("shore");
+            let handle = images.add(direct.clone());
+            for step in [
+                Vec2::ZERO,
+                steps(),
+                steps() * 0.125,
+                steps(),
+                Vec2::ZERO,
+                steps() * 2.,
+            ] {
+                let contact = Vec4::new(5.5, 3.5, 1., 1.);
+                assert!(cached.update_asset(&frame, contact, step, &handle, &mut images));
+                assert!(reference.update(&frame, contact, step, &mut direct));
+                assert_eq!(cached.field, reference.field);
+                assert_eq!(
+                    images.get(&handle).expect("registered shore").data,
+                    direct.data
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn paused_or_unsupported_shores_emit_no_image_modifications() {
+        use bevy::asset::{AssetApp, AssetEvent, AssetPlugin};
+
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Image>();
+        let mut frame = frame();
+        let mut ripple = WaterRipples::default();
+        let shore = crate::water_surface::shoreline(&frame).expect("shore");
+        let handle = app.world_mut().resource_mut::<Assets<Image>>().add(shore);
+        app.update();
+        for (map, step, supported, writes) in [
+            ("Route6", steps(), true, true),
+            ("Route6", Vec2::ZERO, true, false),
+            ("Route6", Vec2::splat(f32::NAN), true, false),
+            ("CeruleanGym", steps(), false, false),
+        ] {
+            frame.map_id = map.into();
+            let world = app.world_mut();
+            world.resource_mut::<Messages<AssetEvent<Image>>>().clear();
+            let mut images = world.resource_mut::<Assets<Image>>();
+            assert_eq!(
+                ripple.update_asset(&frame, Vec4::ZERO, step, &handle, &mut images),
+                supported
+            );
+            app.update();
+            let mut events = app
+                .world_mut()
+                .resource_mut::<Messages<AssetEvent<Image>>>();
+            assert_eq!(
+                events
+                    .drain()
+                    .any(|event| matches!(event, AssetEvent::Modified { id } if id == handle.id())),
+                writes
+            );
         }
     }
 

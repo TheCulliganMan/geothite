@@ -1,5 +1,7 @@
 //! Explicit local setup; ranger, travel, wildlife and commands use real input.
 
+#[path = "safari_camp_calls.rs"]
+mod camp_calls;
 #[path = "safari_capture_delivery.rs"]
 mod capture_delivery;
 #[path = "safari_fishing_controller.rs"]

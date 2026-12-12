@@ -12,6 +12,7 @@ use crate::models::{
     Bag, LearnedMove, MAX_PC_BOXES, PARTY_SIZE, PcBox, PokedexState, Pokemon, PokemonSpecies,
     PokemonStorage, Trainer,
 };
+use crate::player_appearance::PlayerAppearance;
 use crate::random::{
     CrystalRandom, CrystalRandomState, DividerSource, LinkBattleRandom, LinkBattleRandomState,
 };
@@ -80,6 +81,12 @@ pub struct GameState {
     pub player_id: u16,
     pub secret_id: u16,
     pub player_gender: u8,
+    /// A custom design, or the pack's original player sprite when absent.
+    #[serde(
+        skip_serializing_if = "crate::save::omit_legacy_appearance",
+        serialize_with = "crate::save::serialize_appearance"
+    )]
+    pub player_appearance: Option<PlayerAppearance>,
     pub party: PartyState,
     pub storage: PokemonStorage,
     pub mailbox: Vec<MailboxMail>,
@@ -193,6 +200,8 @@ impl<'de> Deserialize<'de> for GameState {
             player_id: u16,
             secret_id: u16,
             player_gender: u8,
+            #[serde(default, deserialize_with = "crate::save::deserialize_appearance")]
+            player_appearance: Option<PlayerAppearance>,
             party: PartyState,
             storage: PokemonStorage,
             mailbox: Vec<MailboxMail>,
@@ -289,6 +298,7 @@ impl<'de> Deserialize<'de> for GameState {
             player_id: raw.player_id,
             secret_id: raw.secret_id,
             player_gender: raw.player_gender,
+            player_appearance: raw.player_appearance,
             party: raw.party,
             storage: raw.storage,
             mailbox: raw.mailbox,
@@ -431,6 +441,7 @@ impl GameState {
             player_id: 0,
             secret_id: 0,
             player_gender: PLAYER_GENDER_MALE,
+            player_appearance: None,
             party: PartyState::default(),
             storage: PokemonStorage {
                 party: crate::models::Party::default(),
@@ -8687,6 +8698,12 @@ impl GameState {
         crate::systems::safari::validate_saved_session(self).map_err(|error| error.to_string())?;
         crate::systems::safari_prompt::prompt(self).map_err(|error| error.to_string())?;
         validate_saved_player_gender(self.player_gender)?;
+        if self
+            .player_appearance
+            .is_some_and(|design| !design.is_valid())
+        {
+            return Err("player_appearance contains an invalid style or color".to_string());
+        }
         if self.blue_card_balance > 30 {
             return Err(format!(
                 "blue_card_balance {} exceeds Crystal's 30-point cap",

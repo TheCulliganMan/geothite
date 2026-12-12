@@ -388,6 +388,17 @@ mod tests {
             "NationalParkBugContest",
         ]
         .into_iter()
+        .chain(
+            [
+                "MnDetroitLakesStation",
+                "MnStaplesStation",
+                "MnStCloudStation",
+                "MnStPaulUnionDepot",
+                "MnWinonaStation",
+            ]
+            .into_iter()
+            .filter(|map| pack.data().maps.contains_key(*map)),
+        )
         .enumerate()
         {
             if selected_map
@@ -544,10 +555,7 @@ mod tests {
             );
             assert_eq!(
                 direct.train_doors,
-                matches!(
-                    map_name,
-                    "GoldenrodMagnetTrainStation" | "SaffronMagnetTrainStation"
-                ),
+                crate::train_station::supports_map(map_name),
                 "{map_name}: selected train metadata"
             );
             let direct_ms = started.elapsed().as_secs_f64() * 1000.;

@@ -1,0 +1,49 @@
+// Lake Street Saturday • D major, 6/8
+// The bell over the market door sounds twice.
+@mix 9 7 3 0
+D5:2. - A4:2. - F#4:3 E4:2 -     | -:2 F#4:2. -:2 D4:2. - A3:3       | -:3 D3:2 - A2:3 C#3 -:2     | b..b..u..c..
+@loop
+// Up the street • the fiddle climbs four steps while the bass walks down
+@pulse 1 2
+@mix 10 7 2 0
+- D4 F#4:2 A4:2 F#4:3 E4 D4:2    | -:3 A3:2. - D4:2. - A3:2. -       | - D3:4 - A2:3 D3:2 -        | .u...cg.....
+E4:2 G4:2 B4:2 A4:4= -:2         | -:3 A3:2. - E4:2. - G4 F#4 E4     | C#3:5 - A2:3 C#3:2 -        | u..c..b..c..
+F#4:2 A4:2 D5:2 B4:3 A4 F#4:2    | D4:2 - F#4:2. - D4:2. - F#4:2. -  | B2:5 - F#3:3 B2:2 -         | u....cg.....
+G4:2 B4:2 E5:2 C#5:4= -:2        | E4:2 - A4:2. - G4:2. - E4 F#4 G4  | A2:5 - E3:3 A2:2 -          | u..c..b..c..
+D5:3 C#5 B4:2 A4 G4 F#4:2 E4:2   | G4:2 B4:2 G4:2 D4:2 B3:2 D4:2     | G2:3 D3:3 G3:3 D3:3         | u..b..g..c..
+A4:4^ G4:2 F#4:2 D4:4            | F#4:2 A4:2 F#4:2 C#4:2 A3:2 C#4:2 | F#2:3 A2:3 D3:3 A2:3        | u..b..g..c..
+B3:2 D4:2 G4:2 A4:2 E4:2 C#4:2   | G3:3 B3:3 C#4:3 A3:3              | E2:3 B2:3 A2:3 E3:3         | d....cg..u..
+D4:5= - -:2 A3:2 C#4:2           | F#3:2 A3:2 D4:2 F#4:3 E4 D4:2     | D3:5 - A2:3 C#3:2 -         | u.....b...cc
+// Across the square • a concertina takes the low part, the fiddle skips over it
+@pulse 0 2
+@mix 8 10 3 0
+-:3 D5:2. - -:2 A4:2. -:2        | D4:2 F#4:2 A4:2 F#4:3 E4 D4:2     | D3:3 A2:3 F#2:3 A2:3        | u....cg..c..
+C#5:3 B4:2 A4 -:3 E4:2 A4        | E4:2 G4:2 B4:2 A4:4= -:2          | C#3:3 A2:3 E2:3 A2:3        | u..c..b..c..
+-:3 F#5:2. - -:2 D5:2. -:2       | F#4:2 A4:2 D5:2 B4:3 A4 F#4:2     | B2:3 F#3:3 D3:3 F#3:3       | u....cg..c..
+E5:3 D5:2 C#5 -:3 A4:2 C#5       | G4:2 B4:2 E5:2 C#5:4= -:2         | A2:3 E3:3 C#3:3 E3:3        | u..c..b..c..
+D5:2 C#5 B4:2 A4 G4:3 E4:3       | B4:2 A4 G4:2 F#4 E4:3 B3:3        | G2:3 B2:3 E3:3 B2:3         | d....cg.....
+C#5:2 B4 A4:2 G4 F#4:3 D4:3      | A4:2 G4 F#4:2 E4 D4:3 A3:3        | F#2:3 A2:3 D3:3 A2:3        | u....cg.....
+B4:3 A4:3 G#4:2 F#4 E4 D4:2      | G#4:3 F#4:3 E4:2 D4 B3 G#3:2      | E2:3 B2:3 D3:3 E3:3         | d..c..g..u..
+C#4:4= E4:2 A4:4 -:2             | A3:3 E4:3 C#4:3 A3:3              | A2:3 E3:3 C#3:3 B2:3        | u.....g....c
+// Under the awning • a long line above three plucked pairs
+@pulse 2 1
+@mix 10 7 3 0
+C5:5^ B4 A4:4 G4:2               | E4:2 A4:2 E4:2 C4:2 A3:2 C4:2     | A2:6 E3:3 -:3               | u.....b.....
+A4:6= -:2 E4:2 G4:2              | D4:2 F#4:2 D4:2 B3:2 G3:2 B3:2    | G2:6 D3:3 -:3               | .....cb.....
+B4:5^ A4 G4:4 F#4:2              | D4:2 G4:2 D4:2 B3:2 G3:2 B3:2     | E2:6 B2:3 -:3               | u.....b.....
+G4:6= -:2 D4:2 F#4:2             | A3:2 D4:2 A3:2 F#3:2 A3:2 C4:2    | D3:6 A2:3 -:3               | .....cb..c..
+B4:3 D5:3 G5:4~ F#5:2            | G3:2 B3:2 D4:2 G4:2 B4:2 D5:2     | G2:4 D3:4 B2:4              | u..b..g..c..
+E5:3 D5 C#5:2 B4:3 A4 G4:2       | C#4:2 E4:2 G4:2 C#5:2 B4:2 G4:2   | A2:4 C#3:4 E3:4             | u..b..g..c..
+F#4:2 A4:2 D5:2 C#5:2 B4:2 A4:2  | D4:3 F#4:3 A4:3 E4:3              | D3:3 A2:3 B2:3 E3:3         | d....cg..u..
+G4:2 F#4 E4 C#4:2 -:2 A3:2 C#4:2 | E4:2 D4 C#4 A3:2 C#4:3 A3:3       | A2:5 - E3:3 C#3:2 -         | u..c..b...cc
+// Saturday crowd • a third voice in the bass now answers the fiddle
+@pulse 1 2
+@mix 10 8 2 0
+D4:2 F#4:2 A4:2 F#4:3 E4 D4:2    | A3:3 D4:3 A3:3 F#3:3              | D3:3 A2:3 D2:2 F#2:2 A2:2   | u....cg..c..
+E4:2 G4:2 B4:2 A4:4= -:2         | B3:3 E4:3 C#4:3 A3:3              | C#3:3 A2:3 E2:2 G2:2 B2:2   | u..c..b..c..
+F#4:2 A4:2 D5:2 B4:3 A4 F#4:2    | D4:3 F#4:3 D4:3 B3:3              | B2:3 F#3:3 F#2:2 A2:2 D3:2  | u....cg..c..
+G4:2 B4:2 E5:2 C#5:4= -:2        | E4:3 G4:3 E4:3 C#4:3              | A2:3 E3:3 G2:2 B2:2 E3:2    | u..c..b..c..
+D5:3 C#5 B4:2 A4 G4 F#4:2 E4:2   | B4:3 A4 G4:2 F#4 E4 D4:2 C#4:2    | G2:3 D3:3 G3:3 D3:3         | u..b..g..c..
+A4:4^ G4:2 F#4:2 D4:4            | F#4:2 A4:2 F#4:2 C#4:2 A3:2 C#4:2 | F#2:3 A2:3 D3:3 A2:3        | u..b..g..c..
+B3:2 D4:2 G4:2 A4:2 E4:2 C#4:2   | G3:3 B3:3 C#4:3 A3:3              | E2:3 B2:3 A2:3 E3:3         | d....cg..u..
+D5:4 -:2 A4:2 F#4 E4:2 -         | F#4:2 A4:3 - D4:2 C#4 A3:3        | D3:3 C#3:3 B2:3 A2:2 -      | u.....b..c..

@@ -312,3 +312,608 @@ fn cave_audit_migrates_all_rebuilt_rooms_and_exact_outside_checkpoints() -> Resu
     std::fs::remove_dir_all(&root)?;
     result
 }
+
+#[test]
+#[ignore = "requires CRYSTAL_JOURNEY_PARENT and CRYSTAL_JOURNEY_TARGET external archives"]
+fn journey_preserves_cave_checkpoints_except_the_repaired_drill_room() -> Result<()> {
+    let parent_path = PathBuf::from(std::env::var_os("CRYSTAL_JOURNEY_PARENT").context("parent")?);
+    let target_path = PathBuf::from(std::env::var_os("CRYSTAL_JOURNEY_TARGET").context("target")?);
+    let (parent_assets, parent) = load(&parent_path)?;
+    let (_, target) = load(&target_path)?;
+    let sources = crate::compatible_save_sources(&target)?;
+    let inherited = crate::compatible_save_sources(&parent)?;
+    let successors = if target
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == "northstar-fieldwork-v1")
+    {
+        2
+    } else {
+        0
+    };
+    let sources = &sources[successors..];
+    assert_eq!(sources.len(), inherited.len() + 2);
+    assert!(
+        sources[..2]
+            .iter()
+            .any(|source| source.modpack_hash == parent.modpack().hash())
+    );
+    assert!(
+        sources[2..]
+            .iter()
+            .zip(&inherited)
+            .all(|(a, b)| a.modpack_id == b.modpack_id
+                && a.modpack_hash == b.modpack_hash
+                && a.content_hash == b.content_hash)
+    );
+
+    let root = std::env::temp_dir().join(format!(
+        "northstar-journey-save-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos(),
+    ));
+    std::fs::create_dir(&root)?;
+    let result = (|| -> Result<()> {
+        let mut shell = RuntimeGameShell::new_game_at_runtime_tile(
+            parent_assets,
+            parent.clone(),
+            parent.title_new_game_spawn_identifier()?,
+            "MnStateFairgrounds",
+            36,
+            28,
+        )?;
+        let initial = root.join("initial.crystalsave");
+        shell.save(&initial)?;
+        let mut base = parent.load_save(&initial)?;
+        base.script_runtime = Default::default();
+        base.money = 2923;
+        for (index, room) in [BASIN, "MnIronDrillCore"].into_iter().enumerate() {
+            let fixture = checkpoint(&parent, base.clone(), room, MovementMode::Normal)?;
+            let path = root.join(format!("source-{index}.crystalsave"));
+            let destination = root.join(format!("target-{index}.crystalsave"));
+            parent.save_game(&path, fixture.clone())?;
+            let original_bytes = std::fs::read(&path)?;
+            assert!(crate::prepare_runtime_save_slot(
+                &target,
+                &destination,
+                |source| {
+                    if source.modpack_hash == parent.modpack().hash() {
+                        path.clone()
+                    } else {
+                        root.join("absent.crystalsave")
+                    }
+                }
+            )?);
+            assert_eq!(std::fs::read(&path)?, original_bytes);
+            let upgraded = target.load_save(&destination)?;
+            if room == BASIN {
+                assert_eq!(upgraded, fixture);
+                continue;
+            }
+            assert_eq!(upgraded.flags, fixture.flags);
+            assert_eq!(upgraded.money, fixture.money);
+            assert_eq!(
+                upgraded.overworld.snapshot_identity(),
+                Some((
+                    room,
+                    TilePosition::new(12, 25),
+                    Direction::Up,
+                    MovementMode::Normal,
+                ))
+            );
+            let finn = &upgraded.map_object_overrides[room].objects["MN_NDRILL_FINN"];
+            assert_eq!((finn.x, finn.y), (17, 9));
+        }
+        Ok(())
+    })();
+    std::fs::remove_dir_all(root)?;
+    result
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_FIELDWORK_PARENT and CRYSTAL_FIELDWORK_TARGET external archives"]
+fn fieldwork_preserves_idle_journey_checkpoints_and_inherited_sources() -> Result<()> {
+    let parent_path =
+        PathBuf::from(std::env::var_os("CRYSTAL_FIELDWORK_PARENT").context("parent")?);
+    let target_path =
+        PathBuf::from(std::env::var_os("CRYSTAL_FIELDWORK_TARGET").context("target")?);
+    preserves_successor_checkpoints(&parent_path, &target_path)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_ECHOES_PARENT and CRYSTAL_ECHOES_PACK external archives"]
+fn echoes_preserves_fieldwork_checkpoints_and_inherited_sources() -> Result<()> {
+    let parent = PathBuf::from(std::env::var_os("CRYSTAL_ECHOES_PARENT").context("parent")?);
+    let target = PathBuf::from(std::env::var_os("CRYSTAL_ECHOES_PACK").context("target")?);
+    preserves_successor_checkpoints(&parent, &target)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PARENT and CRYSTAL_KEEPSAKES_PACK external archives"]
+fn keepsakes_preserves_echoes_checkpoints_and_inherited_sources() -> Result<()> {
+    let parent = PathBuf::from(std::env::var_os("CRYSTAL_KEEPSAKES_PARENT").context("parent")?);
+    let target = PathBuf::from(std::env::var_os("CRYSTAL_KEEPSAKES_PACK").context("target")?);
+    preserves_successor_checkpoints(&parent, &target)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_MOTHLIGHT_PARENT and CRYSTAL_MOTHLIGHT_PACK external archives"]
+fn mothlight_preserves_lodge_checkpoints_and_unclaimed_cafe_prize() -> Result<()> {
+    let parent_path =
+        PathBuf::from(std::env::var_os("CRYSTAL_MOTHLIGHT_PARENT").context("parent")?);
+    let target_path = PathBuf::from(std::env::var_os("CRYSTAL_MOTHLIGHT_PACK").context("target")?);
+    let (assets, parent) = load(&parent_path)?;
+    let (_, target) = load(&target_path)?;
+    let sources = crate::compatible_save_sources(&target)?;
+    assert_eq!(
+        sources.len(),
+        crate::compatible_save_sources(&parent)?.len() + 2
+    );
+    let root = std::env::temp_dir().join(format!(
+        "mothlight-save-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos(),
+    ));
+    std::fs::create_dir(&root)?;
+    let result = (|| -> Result<()> {
+        for (room, x, y) in [("MnMothlightLodge", 13, 28), ("MnMothlightLoft", 13, 8)] {
+            let mut shell = RuntimeGameShell::new_game_at_runtime_tile(
+                assets.clone(),
+                parent.clone(),
+                parent.title_new_game_spawn_identifier()?,
+                room,
+                x,
+                y,
+            )?;
+            let initial = root.join(format!("{room}-initial.crystalsave"));
+            shell.save(&initial)?;
+            let mut state = parent.load_save(&initial)?;
+            // The fixture represents an idle save between visits to the cook.
+            state.script_runtime = Default::default();
+            for flag in [
+                "EVENT_MN_MOTHLIGHT_CAKE_FOUND",
+                "EVENT_MN_MOTHLIGHT_CAFE_PRIZE_PENDING",
+            ] {
+                state.flags.set_event_flag(flag, true)?;
+            }
+            let source = root.join(format!("{room}-source.crystalsave"));
+            let destination = root.join(format!("{room}-target.crystalsave"));
+            parent.save_game(&source, state.clone())?;
+            let original = std::fs::read(&source)?;
+            ensure!(
+                crate::prepare_runtime_save_slot(&target, &destination, |candidate| {
+                    if candidate.modpack_hash == parent.modpack().hash() {
+                        source.clone()
+                    } else {
+                        root.join("absent.crystalsave")
+                    }
+                })?,
+                "missing {room} checkpoint"
+            );
+            ensure!(std::fs::read(&source)? == original, "source was changed");
+            ensure!(
+                target.load_save(&destination)? == state,
+                "{room} checkpoint changed"
+            );
+        }
+        Ok(())
+    })();
+    std::fs::remove_dir_all(root)?;
+    result
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_GRANDSTAND_PARENT and CRYSTAL_GRANDSTAND_PACK external archives"]
+fn grandstand_preserves_fair_stamps_keepsakes_checkpoints_and_inherited_sources() -> Result<()> {
+    let parent = PathBuf::from(std::env::var_os("CRYSTAL_GRANDSTAND_PARENT").context("parent")?);
+    let target = PathBuf::from(std::env::var_os("CRYSTAL_GRANDSTAND_PACK").context("target")?);
+    preserves_successor_checkpoints(&parent, &target)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_AFTERGLOW_PARENT and CRYSTAL_AFTERGLOW_PACK external archives"]
+fn afterglow_preserves_grandstand_duet_stamps_and_inherited_sources() -> Result<()> {
+    let parent = PathBuf::from(std::env::var_os("CRYSTAL_AFTERGLOW_PARENT").context("parent")?);
+    let target = PathBuf::from(std::env::var_os("CRYSTAL_AFTERGLOW_PACK").context("target")?);
+    preserves_successor_checkpoints(&parent, &target)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_GYMS_PARENT and MN_GYM_TACTICS_PACK external archives"]
+fn gym_spotlight_restores_all_eight_halls_and_rechecks_the_old_open_shoal() -> Result<()> {
+    let old = PathBuf::from(std::env::var_os("CRYSTAL_GYMS_PARENT").context("Battles pack")?);
+    let new = PathBuf::from(std::env::var_os("MN_GYM_TACTICS_PACK").context("Gym pack")?);
+    preserves_gym_checkpoints(&old, &new)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_CAST_PARENT and CRYSTAL_CAST_PACK external archives"]
+fn northstar_cast_preserves_all_eight_gym_checkpoints() -> Result<()> {
+    let old = PathBuf::from(std::env::var_os("CRYSTAL_CAST_PARENT").context("Gyms pack")?);
+    let new = PathBuf::from(std::env::var_os("CRYSTAL_CAST_PACK").context("Cast pack")?);
+    preserves_gym_checkpoints(&old, &new)
+}
+
+#[test]
+#[ignore = "requires MN_MASTERS_PARENT and MN_MASTERS_PACK external archives"]
+fn northstar_masters_preserves_all_eight_gym_checkpoints() -> Result<()> {
+    let old = PathBuf::from(std::env::var_os("MN_MASTERS_PARENT").context("Gyms pack")?);
+    let new = PathBuf::from(std::env::var_os("MN_MASTERS_PACK").context("Masters pack")?);
+    preserves_gym_checkpoints(&old, &new)
+}
+
+#[test]
+#[ignore = "requires MN_PUZZLE_GYMS_PARENT and MN_PUZZLE_GYMS_PACK external archives"]
+fn puzzle_gyms_reenter_each_foyer_and_keep_wins() -> Result<()> {
+    let old = PathBuf::from(std::env::var_os("MN_PUZZLE_GYMS_PARENT").context("Masters pack")?);
+    let new = PathBuf::from(std::env::var_os("MN_PUZZLE_GYMS_PACK").context("Puzzle Gyms pack")?);
+    preserves_gym_checkpoints(&old, &new)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_REED_PARENT and CRYSTAL_REED_PACK external archives"]
+fn northstar_reed_preserves_all_eight_gym_checkpoints() -> Result<()> {
+    let old = PathBuf::from(std::env::var_os("CRYSTAL_REED_PARENT").context("Gyms pack")?);
+    let new = PathBuf::from(std::env::var_os("CRYSTAL_REED_PACK").context("Reed pack")?);
+    preserves_gym_checkpoints(&old, &new)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_BOUNDARY_PARENT and CRYSTAL_BOUNDARY_PACK external archives"]
+fn northstar_boundary_preserves_gyms_and_inherited_sources() -> Result<()> {
+    let old = PathBuf::from(std::env::var_os("CRYSTAL_BOUNDARY_PARENT").context("Gyms pack")?);
+    let new = PathBuf::from(std::env::var_os("CRYSTAL_BOUNDARY_PACK").context("Boundary pack")?);
+    preserves_gym_checkpoints(&old, &new)
+}
+
+fn preserves_gym_checkpoints(old: &Path, new: &Path) -> Result<()> {
+    let (assets, parent) = load(old)?;
+    let (updated_assets, updated) = load(new)?;
+    let approved = crate::compatible_save_sources(&updated)?;
+    assert_eq!(
+        approved.len(),
+        crate::compatible_save_sources(&parent)?.len() + 2
+    );
+    let root = std::env::temp_dir().join(format!(
+        "northstar-gym-save-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos(),
+    ));
+    std::fs::create_dir(&root)?;
+    let result = (|| -> Result<()> {
+        let mut shell = RuntimeGameShell::new_game_at_runtime_tile(
+            assets,
+            parent.clone(),
+            parent.title_new_game_spawn_identifier()?,
+            "MnBrainerdGym",
+            8,
+            4,
+        )?;
+        let initial = root.join("initial.crystalsave");
+        shell.save(&initial)?;
+        let mut base = parent.load_save(&initial)?;
+        base.script_runtime = Default::default();
+        for (slot, city) in [
+            "Rochester",
+            "Mankato",
+            "Minneapolis",
+            "StPaul",
+            "StCloud",
+            "Brainerd",
+            "Bemidji",
+            "Duluth",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let room = format!("Mn{city}Gym");
+            let mut fixture = checkpoint(&parent, base.clone(), &room, MovementMode::Normal)?;
+            let won = format!("EVENT_MN_GYM_{}_DEFEATED", slot + 1);
+            if city == "Brainerd" {
+                fixture
+                    .flags
+                    .set_event_flag("EVENT_MN_GYM_6_COURT_OPEN", true)?;
+            } else {
+                fixture.flags.set_event_flag(&won, true)?;
+            }
+            let path = root.join(format!("{city}.crystalsave"));
+            let dest = root.join(format!("{city}-copy.crystalsave"));
+            parent.save_game(&path, fixture.clone())?;
+            let before = std::fs::read(&path)?;
+            assert!(
+                crate::prepare_runtime_save_slot(&updated, &dest, |source| {
+                    if source.modpack_hash == parent.modpack().hash() {
+                        path.clone()
+                    } else {
+                        root.join("absent.crystalsave")
+                    }
+                })?,
+                "{city} checkpoint"
+            );
+            assert_eq!(before, std::fs::read(&path)?);
+            if updated
+                .modpack()
+                .id()
+                .split('+')
+                .any(|part| part == "northstar-puzzle-gyms-v1")
+            {
+                let arrival = &updated.data().maps[&room].events.warps[2];
+                fixture.overworld = OverworldMemory::Active {
+                    map_name: room.clone(),
+                    tile: TilePosition::new(i16::try_from(arrival.x)?, i16::try_from(arrival.y)?),
+                    facing: Direction::Down,
+                    mode: MovementMode::Normal,
+                };
+                fixture.map_block_overrides.remove(&room);
+                fixture.map_object_overrides.remove(&room);
+            }
+            assert_eq!(updated.load_save(&dest)?, fixture);
+            let resumed =
+                RuntimeGameShell::resume_from_save(updated_assets.clone(), updated.clone(), &dest)?;
+            let state = resumed.session().state();
+            assert_eq!(state.overworld, fixture.overworld);
+            if city == "Brainerd" {
+                assert!(!state.flags.is_event_flag_set("EVENT_MN_GYM_6_COURT_OPEN")?);
+            } else {
+                assert!(state.flags.is_event_flag_set(&won)?);
+                let map = &updated.data().maps[&room];
+                let check = map
+                    .script_flag_commands
+                    .iter()
+                    .find(|f| {
+                        // Puzzle switches also check the badge, then branch
+                        // to a trial lamp. Only the crest lights on victory.
+                        f.flag_id == won
+                            && f.source_script.starts_with(&format!("{room}Signal"))
+                            && map.scripts[&f.source_script][1]["args"][0]
+                                == format!("{}Lit", f.source_script)
+                    })
+                    .context("badge callback")?;
+                let crest = map
+                    .script_block_changes
+                    .iter()
+                    .find(|b| b.source_script == format!("{}Lit", check.source_script))
+                    .context("victory crest")?;
+                assert_eq!(
+                    state.map_block_overrides[&room].get(&(crest.x / 2, crest.y / 2)),
+                    Some(&crest.block_id),
+                    "{room}"
+                );
+            }
+        }
+        Ok(())
+    })();
+    std::fs::remove_dir_all(root)?;
+    result
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_BATTLES_PARENT and CRYSTAL_BATTLES_PACK external archives"]
+fn battles_preserves_keepsakes_checkpoints_and_inherited_sources() -> Result<()> {
+    let parent = PathBuf::from(std::env::var_os("CRYSTAL_BATTLES_PARENT").context("parent")?);
+    let target = PathBuf::from(std::env::var_os("CRYSTAL_BATTLES_PACK").context("target")?);
+    preserves_successor_checkpoints(&parent, &target)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_LAKELIGHT_PARENT and CRYSTAL_LAKELIGHT_PACK archives"]
+fn lakelight_preserves_learned_moves_spent_pp_and_prior_checkpoints() -> Result<()> {
+    let parent = PathBuf::from(std::env::var_os("CRYSTAL_LAKELIGHT_PARENT").context("parent")?);
+    let target = PathBuf::from(std::env::var_os("CRYSTAL_LAKELIGHT_PACK").context("target")?);
+    preserves_successor_checkpoints(&parent, &target)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_TRAINERS_PARENT and CRYSTAL_TRAINERS_PACK external archives"]
+fn trainers_preserves_keepsakes_checkpoints_and_inherited_sources() -> Result<()> {
+    let parent = PathBuf::from(std::env::var_os("CRYSTAL_TRAINERS_PARENT").context("parent")?);
+    let target = PathBuf::from(std::env::var_os("CRYSTAL_TRAINERS_PACK").context("target")?);
+    preserves_successor_checkpoints(&parent, &target)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_DIALOGUE_PARENT and CRYSTAL_DIALOGUE_PACK external archives"]
+fn dialogue_preserves_keepsakes_checkpoints_and_inherited_sources() -> Result<()> {
+    let parent = PathBuf::from(std::env::var_os("CRYSTAL_DIALOGUE_PARENT").context("parent")?);
+    let target = PathBuf::from(std::env::var_os("CRYSTAL_DIALOGUE_PACK").context("target")?);
+    preserves_successor_checkpoints(&parent, &target)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_ROLL_CALL_PARENT and CRYSTAL_ROLL_CALL_PACK external archives"]
+fn roll_call_preserves_battles_checkpoints_and_inherited_sources() -> Result<()> {
+    let parent = PathBuf::from(std::env::var_os("CRYSTAL_ROLL_CALL_PARENT").context("parent")?);
+    let target = PathBuf::from(std::env::var_os("CRYSTAL_ROLL_CALL_PACK").context("target")?);
+    preserves_successor_checkpoints(&parent, &target)
+}
+
+fn preserves_successor_checkpoints(
+    parent_path: &std::path::Path,
+    target_path: &std::path::Path,
+) -> Result<()> {
+    const BARN: &str = "EVENT_MN_FAIR_BARN_STAMP";
+    const DAIRY: &str = "EVENT_MN_FAIR_DAIRY_STAMP";
+    const MIDWAY: &str = "EVENT_MN_FAIR_MIDWAY_STAMP";
+
+    let (parent_assets, parent) = load(parent_path)?;
+    let (target_assets, target) = load(target_path)?;
+    let sources = crate::compatible_save_sources(&target)?;
+    let inherited = crate::compatible_save_sources(&parent)?;
+    assert_eq!(sources.len(), inherited.len() + 2);
+    let identity = parent.modpack();
+    assert!(
+        sources[..2]
+            .iter()
+            .any(|source| source.modpack_hash == identity.hash())
+    );
+    assert!(
+        sources[2..]
+            .iter()
+            .zip(&inherited)
+            .all(|(a, b)| a.modpack_id == b.modpack_id
+                && a.modpack_hash == b.modpack_hash
+                && a.content_hash == b.content_hash)
+    );
+
+    let root = std::env::temp_dir().join(format!(
+        "northstar-fieldwork-save-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos(),
+    ));
+    std::fs::create_dir(&root)?;
+    let result = (|| -> Result<()> {
+        let mut shell = RuntimeGameShell::new_game_at_runtime_tile(
+            parent_assets,
+            parent.clone(),
+            parent.title_new_game_spawn_identifier()?,
+            "MnStateFairgrounds",
+            36,
+            28,
+        )?;
+        let initial = root.join("initial.crystalsave");
+        shell.save(&initial)?;
+        let mut base = parent.load_save(&initial)?;
+        base.script_runtime = Default::default();
+        base.money = 605;
+        let lakelight = target.modpack().id().contains("+northstar-lakelight-v1");
+        let battles = lakelight || target.modpack().id().contains("+northstar-battles-v1");
+        if battles {
+            for (index, species) in ["HISSIP", "CROSSPOUT", "CONTRAKETT"].iter().enumerate() {
+                let mut member = parent
+                    .data()
+                    .create_pokemon(
+                        species,
+                        50,
+                        crystal_core::models::Dv::from_non_hp(9, 10, 10, 10),
+                    )
+                    .context("parent turtle")?;
+                member.moves[0].current_pp -= 1;
+                base.storage.party.pokemon[index] = Some(member);
+            }
+            if lakelight {
+                let mut member = parent.data().create_pokemon(
+                    "REVERLOON",
+                    44,
+                    crystal_core::models::Dv::default(),
+                )?;
+                member.moves[0].current_pp -= 1;
+                assert!(member.moves.iter().all(|m| m.name != "LOON_ECHO"));
+                assert!(
+                    crystal_core::systems::move_reminder::relearnable_moves(
+                        &target.data().learnsets,
+                        &member,
+                    )?
+                    .iter()
+                    .any(|id| id == "LOON_ECHO")
+                );
+                base.storage.party.pokemon[3] = Some(member);
+            }
+            base.sync_party_from_storage();
+        }
+        let rooms = [
+            "MnIronDrillCore",
+            "MnStCloudGym",
+            "MnStCloudStation",
+            "MnStateFairgrounds",
+        ];
+        for (index, room) in rooms.into_iter().enumerate() {
+            let mut fixture = if room == "MnStateFairgrounds" {
+                // Keep the original position and the player's partially stamped card.
+                let mut fair = base.clone();
+                fair.flags.set_event_flag(BARN, true)?;
+                fair.flags.set_event_flag(DAIRY, true)?;
+                if identity
+                    .id()
+                    .split('+')
+                    .any(|part| part == "northstar-grandstand-v1")
+                {
+                    for flag in [
+                        "EVENT_MN_FAIR_FIDDLE",
+                        "EVENT_MN_FAIR_CHORUS",
+                        "EVENT_MN_FAIR_DUET",
+                        "EVENT_MN_FAIR_ENCORE",
+                    ] {
+                        fair.flags.set_event_flag(flag, true)?;
+                    }
+                }
+                fair
+            } else {
+                checkpoint(&parent, base.clone(), room, MovementMode::Normal)?
+            };
+            let catwalk = [(2, 3), (3, 3), (4, 3), (5, 3)];
+            if room == "MnStCloudGym" {
+                // The previous edition could save all four gates closed after Saven.
+                fixture
+                    .flags
+                    .set_event_flag("EVENT_MN_GYM_5_DEFEATED", true)?;
+                fixture
+                    .map_block_overrides
+                    .entry(room.into())
+                    .or_default()
+                    .extend(catwalk.map(|tile| (tile, 5)));
+            }
+            let path = root.join(format!("source-{index}.crystalsave"));
+            let destination = root.join(format!("target-{index}.crystalsave"));
+            parent.save_game(&path, fixture.clone())?;
+            let original = std::fs::read(&path)?;
+            assert!(
+                crate::prepare_runtime_save_slot(&target, &destination, |source| {
+                    if source.modpack_hash == identity.hash() {
+                        path.clone()
+                    } else {
+                        root.join("absent.crystalsave")
+                    }
+                })?,
+                "failed to preserve the {room} checkpoint"
+            );
+            assert_eq!(std::fs::read(&path)?, original);
+            if battles {
+                let already_migrated = identity
+                    .id()
+                    .split('+')
+                    .any(|part| part == "northstar-battles-v1");
+                for member in fixture.storage.party.pokemon.iter_mut().flatten().take(3) {
+                    // Direct Battles checkpoints already have the new typing.
+                    // A later story update must leave their party unchanged.
+                    if already_migrated {
+                        assert_eq!(member.species.type2, "WATER");
+                    } else {
+                        assert_ne!(member.species.type2, "WATER");
+                        member.species.type2 = "WATER".into();
+                    }
+                }
+            }
+            assert_eq!(target.load_save(&destination)?, fixture);
+            if matches!(room, "MnStCloudGym" | "MnStateFairgrounds") {
+                let shell = RuntimeGameShell::resume_from_save(
+                    target_assets.clone(),
+                    target.clone(),
+                    &destination,
+                )?;
+                let resumed = shell.session().state();
+                assert_eq!(resumed.overworld, fixture.overworld);
+                if room == "MnStateFairgrounds" {
+                    assert!(resumed.flags.is_event_flag_set(BARN)?);
+                    assert!(resumed.flags.is_event_flag_set(DAIRY)?);
+                    assert!(!resumed.flags.is_event_flag_set(MIDWAY)?);
+                } else {
+                    for tile in catwalk {
+                        assert_eq!(resumed.map_block_overrides[room].get(&tile), Some(&15));
+                    }
+                }
+            }
+        }
+        Ok(())
+    })();
+    std::fs::remove_dir_all(root)?;
+    result
+}

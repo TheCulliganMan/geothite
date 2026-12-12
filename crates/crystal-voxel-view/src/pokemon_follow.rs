@@ -12,7 +12,13 @@ pub fn pokemon_following_distance(
     species: &str,
     dimensions: &VisualPokemonDimensions,
 ) -> Option<f32> {
-    let meters = *dimensions.meters.get(species)?;
+    // Individual glyphs have distinct geometry but share one Pokédex entry.
+    let entry = if species.starts_with("UNOWN_") {
+        "UNOWN"
+    } else {
+        species
+    };
+    let meters = *dimensions.meters.get(entry)?;
     let canonical = crate::battle_species_models::rig(species)?;
     let reposed = canonical.species == crate::species_rig::Species::Furret;
     let rig = if reposed {
@@ -179,6 +185,26 @@ mod tests {
             if name == "PIKACHU" {
                 assert_eq!(gap, pixels);
             }
+        }
+    }
+
+    #[test]
+    fn pokemon_follow_resolves_each_letter_at_the_common_pack_dimension() {
+        let frame = frame();
+        let mut dimensions = VisualPokemonDimensions::default();
+        dimensions.meters.insert("UNOWN".into(), 0.5);
+        for letter in 'A'..='Z' {
+            let id = format!("UNOWN_{letter}");
+            let source = format!("species:{id}:icon_monster");
+            let token = crate::authored_actor_source(&source).expect("exact glyph");
+            let rig = crate::species_rig::for_species(token).expect("world glyph");
+            assert_eq!(rig.species.name(), id.to_ascii_lowercase());
+            let gap = pokemon_following_distance(&frame, &id, &dimensions).expect("pack size");
+            assert!(gap >= frame.tile_size.y * 2.);
+        }
+        for invalid in ["UNOWN_!", "UNOWN_AA", "UNOWN_a"] {
+            let source = format!("species:{invalid}:icon_monster");
+            assert!(crate::authored_actor_source(&source).is_none());
         }
     }
 

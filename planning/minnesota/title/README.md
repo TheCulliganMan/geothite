@@ -1,6 +1,72 @@
 # Pokémon Northstar opening
 
-The revised Northstar pack plays the original Geothite opening movie inside
+## Keepsakes
+
+The North Star catches the water below the lighthouse. Its reflection
+opens into a Winona sunset. Kindlit, Birchit and Pouchid clear a fallen
+birch, race across a frozen lake, cross the Stone Arch Bridge in Minneapolis
+and stop for ice cream at the Minnesota State Fair. A light from the
+Ferris wheel takes the camera underwater. The spark slips through the hollow
+in Kettlurk’s chest before it surfaces in a storm. The star settles into
+the Minnesota flag.
+
+The game draws the 160 × 144 film in both graphics modes. Kindlit and
+Birchit gallop on four paws. Pouchid alternates its two root feet. On
+landing, its face dips toward the white rim of the gold slipper and the
+hood curls forward. All three take shorter bounds over a ridge in the ice.
+Each planted foot moves with the ground. The distant islands stay fixed
+while the water and the reflections move.
+
+One wide shot keeps the three starters together at the State Fair.
+Birchit takes a bite, Pouchid raises its cone with a folded leaf and
+Kindlit licks the soft serve. Kindlit’s ear flames grow in the cold
+on the two accents at ticks 1,280 and 1,300. Pouchid jumps in surprise.
+
+*Undertow* opens with a sliding note and an echo from the left. A low
+part takes the melody on the ice. The pulses trade short phrases on the
+bridge and at the fair. Kettlurk surfaces in five groups of three beats,
+with a break for lightning. The flag appears at tick 2,060. The film
+ends on a sustained A in the bass. After ten silent ticks the chime
+and *Headwaters* start together at tick 2,240. The title opens with
+A–F–G–D over a low D. The melody answers an octave lower before the
+half-time backbeat enters. Near the end of the loop, the second pulse
+echoes the call on the left and then the right. The bass stays centered.
+
+`keepsakes_score/undertow.score` uses the four-channel score format and
+cartridge mixer of *Spark Plug*, the Minnesota trainer theme. Each
+subdivision lasts five LCD ticks. `keepsakes_score.rs` renders 2,230
+ticks once and pads the rest of the 180-tick reveal with silence. The
+shell caches 1,653,911 stereo frames at 44,100 Hz. A still-title start
+skips the film score.
+
+The title theme and entrance chime are decoded before the opening
+starts. With *Headwaters*, the chime plays at 18% gain with a short
+attack and release. The first 6.43 seconds play once, then the theme
+repeats every 57.86 seconds. The 480-tick visual cycle never restarts
+the music, and the title waits for input.
+
+The pack publisher and graphical client share `MinnesotaTune::HEADWATERS`.
+For an existing title with the original MIDI recording (`1d12f7a1`) and
+loop points, the client plays the revised score (`79dfcbf8`) from memory.
+Custom cues, the on-disk pack and its save identity stay intact. After
+editing `minnesota_music/headwaters.score`, check the rendered loop and
+update the playback hash in `bevy_shell/headwaters.rs`.
+
+Press Enter, Z or X to skip to the title. Press Enter or Z again to open
+the menu. Set `GEOTHITE_REDUCED_MOTION=1` for a still title on desktop.
+The original film remains available in earlier editions.
+
+The shot timing lives in `keepsakes_movie.rs`. The modules in
+`keepsakes_movie/` draw the sky and reflections, the star's flight, the
+chase, ice, bridge, fair, dive and storm. The starter cels, bluffs
+and water still come from `keepsakes_runners`, `keepsakes_sunset` and
+`keepsakes_lake`. The last frame matches the title pose with the Start
+prompt hidden. The Keepsakes marker selects this path on boot and replay.
+See the [Keepsakes checks](../../../docs/game-content.md#northstar-keepsakes).
+
+## Earlier editions
+
+The earlier Northstar pack plays the original Geothite opening movie inside
 the game, using its existing native interpreter, artwork, music and timing.
 It then stages a three-second Northstar title reveal: the star illuminates,
 Kettlurk gathers its current and opens both arms, and the complete NORTHSTAR

@@ -446,9 +446,14 @@ pub mod radio_broadcast;
 pub mod radio_catalog;
 pub mod radio_host;
 pub mod radio_text_memory;
+pub mod sprite_mask;
+pub mod timber_interiors;
 pub use authored_tile_animation::AuthoredTileAnimation;
 mod canoe_travel;
+pub mod lakelight;
+pub use lakelight::LAKELIGHT_MOVES;
 mod minnesota_clinic_recovery;
+mod minnesota_cues;
 mod minnesota_runtime_policy;
 mod safari_encounters;
 mod safari_fishing;
@@ -590,6 +595,7 @@ pub use all_pokemon_modpack::{
 
 mod northstar_regional_roster;
 
+pub mod boundary_calls;
 mod safari_admission;
 mod safari_departure;
 mod safari_mutation;
@@ -604,6 +610,12 @@ mod minnesota_geometry_publication;
 mod runtime_landmark_verification;
 
 mod trainer_random_selection;
+
+// The film and the external pack author use the same four-channel notation.
+// Only the pack builder needs the map music catalog.
+#[path = "minnesota_music/score.rs"]
+mod minnesota_score;
+pub use minnesota_score::Tune as MinnesotaTune;
 
 // Keep builder declarations at crate scope so existing private helper paths stay
 // stable. Runtime consumers disable this default feature in the workspace.

@@ -704,13 +704,13 @@ mod tests {
         for (battler, id) in frame.battlers.iter_mut().flatten().zip(ids) {
             battler.species_id = Arc::from(id);
         }
-        let neutral = Arc::new(crate::battle_species_models::mesh("SEEL").unwrap());
-        let bounds = BattleModelBounds::from_surface(&neutral);
+        let neutral = &crate::battle_species_models::rig("SEEL")
+            .expect("fixture rig")
+            .neutral;
+        let bounds = BattleModelBounds::from_surface(neutral);
         let mut scene = app.world_mut().resource_mut::<BattleScene>();
         for id in ids {
-            scene
-                .species_meshes
-                .insert(Arc::from(id), Some(neutral.clone()));
+            scene.species_meshes.insert(Arc::from(id), Some(neutral));
             scene.species_bounds.insert(Arc::from(id), bounds);
         }
         drop(scene);

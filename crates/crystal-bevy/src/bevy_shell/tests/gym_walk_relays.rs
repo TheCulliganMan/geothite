@@ -7,6 +7,7 @@ use crystal_runtime::CrystalRuntime;
 
 use super::super::{VisibleShellController, mark_runtime_snapshot_dirty, selected_vertical_menu};
 use super::badge_trails::load;
+use super::gym_puzzles::puzzle_gyms;
 use super::interior_life::fixture;
 use super::r10_gallery::{continue_save, press, settle};
 use super::winona::{at, travel};
@@ -22,7 +23,7 @@ fn set_earned(c: &mut VisibleShellController, flags: &[&str]) {
             .state_mut()
             .flags
             .set_event_flag(flag, true)
-            .expect("trainer victory fixture");
+            .expect("gym receipt fixture");
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
 }
@@ -77,6 +78,7 @@ fn expect_page(c: &mut VisibleShellController, label: &str, words: &str) {
 #[ignore = "requires an installed Gym Walk archive in MN_BADGE_TRAILS_PACK"]
 fn gym_walk_breaker_fronts_report_the_guard_and_save_both_bridges() {
     let (root, runtime) = load();
+    let puzzles = puzzle_gyms(&runtime);
     for (bank, trainer, tile, facing, guard, denial, bridge_x, closed) in [
         (
             "WEST",
@@ -101,13 +103,21 @@ fn gym_walk_breaker_fronts_report_the_guard_and_save_both_bridges() {
     ] {
         let mut c = fixture(&root, &runtime, MILL, tile);
         if bank == "EAST" {
-            // The first bridge must already be powered to stand in this gallery.
+            // The new course cuts the first bridge at MOON after crossing.
             set_earned(
                 &mut c,
-                &[
-                    "EVENT_MN_GYM_3_TRAINER_1_DEFEATED",
-                    "EVENT_MN_GYM_3_V2_WEST_FEED_ON",
-                ],
+                if puzzles {
+                    &[
+                        "EVENT_MN_GYM_3_TRAINER_1_DEFEATED",
+                        "EVENT_MN_GYM_3_V2_WEST_FEED_OFF",
+                        "EVENT_MN_GYM_3_ISOLATED",
+                    ]
+                } else {
+                    &[
+                        "EVENT_MN_GYM_3_TRAINER_1_DEFEATED",
+                        "EVENT_MN_GYM_3_V2_WEST_FEED_ON",
+                    ]
+                },
             );
             let (state, overworld) = c.shell.shell.session_mut().state_and_overworld_mut();
             runtime
@@ -131,14 +141,18 @@ fn gym_walk_breaker_fronts_report_the_guard_and_save_both_bridges() {
         assert_eq!(block(&c, &runtime, MILL, bridge_x, 5), closed);
         set_earned(&mut c, &[guard]);
         face_and_read(&mut c, facing);
-        expect_page(
-            &mut c,
-            &format!("{console}ONSuccessText"),
-            &format!("{bank} feeder on.\nIts bridge opens."),
-        );
+        let success = if puzzles && bank == "EAST" {
+            String::from("EAST is live.")
+        } else {
+            format!("{bank} feeder on.\nIts bridge opens.")
+        };
+        expect_page(&mut c, &format!("{console}ONSuccessText"), &success);
         assert!(event(&c, &power));
         assert_eq!(block(&c, &runtime, MILL, bridge_x, 5), 12);
-        assert_eq!(event(&c, "EVENT_MN_GYM_3_COURT_OPEN"), bank == "EAST");
+        assert_eq!(
+            event(&c, "EVENT_MN_GYM_3_COURT_OPEN"),
+            bank == "EAST" && !puzzles
+        );
         let mut c = continue_save(root.clone(), runtime.clone(), &mut c);
         at(&mut c, MILL, tile);
         assert!(event(&c, &power));
@@ -191,6 +205,7 @@ fn choose_fan(c: &mut VisibleShellController, west: bool) {
 #[ignore = "requires an installed Gym Walk archive in MN_BADGE_TRAILS_PACK"]
 fn gym_walk_airworks_guide_leaves_the_south_dial_free_through_continue() {
     let (root, runtime) = load();
+    let puzzles = puzzle_gyms(&runtime);
     let mut c = fixture(&root, &runtime, FANS, (7, 15));
     c.wait_frames(2).expect("complete map entry");
     travel(&mut c, GameButton::Up, FANS, (7, 14));
@@ -207,7 +222,11 @@ fn gym_walk_airworks_guide_leaves_the_south_dial_free_through_continue() {
     expect_page(
         &mut c,
         &format!("{console}EASTSuccessText"),
-        "Both fans: EAST.\nFollow the arrows.",
+        if puzzles {
+            "LOW fan set EAST.\nSee the arrows."
+        } else {
+            "Both fans: EAST.\nFollow the arrows."
+        },
     );
     for (x, y) in [(4, 5), (5, 5), (4, 1), (5, 1)] {
         assert_eq!(
@@ -223,10 +242,15 @@ fn gym_walk_airworks_guide_leaves_the_south_dial_free_through_continue() {
     expect_page(
         &mut c,
         &format!("{console}WESTSuccessText"),
-        "Both fans: WEST.\nFollow the arrows.",
+        if puzzles {
+            "LOW fan set WEST.\nSee the arrows."
+        } else {
+            "Both fans: WEST.\nFollow the arrows."
+        },
     );
     assert!(!event(&c, "EVENT_MN_GYM_5_V2_RELAY_EAST"));
-    assert!(event(&c, "EVENT_MN_GYM_5_COURT_OPEN"));
+    // Until the belt is crossed, neither direction qualifies in the new course.
+    assert_eq!(event(&c, "EVENT_MN_GYM_5_COURT_OPEN"), !puzzles);
     assert!(!event(&c, "EVENT_MN_GYM_5_TRAINER_2_DEFEATED"));
     for (x, y) in [(4, 5), (5, 5), (4, 1), (5, 1)] {
         assert_eq!(

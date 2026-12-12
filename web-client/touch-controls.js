@@ -39,10 +39,6 @@ export function mountTouchControls({ document, window, canvas, onInput = () => {
   const pad = document.querySelector('#touch-controls');
   const dpad = document.querySelector('#dpad');
   const coarsePointer = window.matchMedia?.('(any-pointer: coarse)');
-  const updateTouchCapability = () => document.documentElement?.classList.toggle('touch-capable',
-    Boolean(window.navigator?.maxTouchPoints > 0 || coarsePointer?.matches));
-  updateTouchCapability();
-  coarsePointer?.addEventListener('change', updateTouchCapability);
   mountGameGestures({ document, surfaces: '#game-stage, #touch-controls' });
   const movement = { KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right' };
   const heldKeyboard = new Set();
@@ -68,6 +64,17 @@ export function mountTouchControls({ document, window, canvas, onInput = () => {
     state.clear(id => typeof id !== 'string' || id.startsWith('keyboard:'));
     heldKeyboard.clear();
   };
+  const updateTouchLayout = () => {
+    const root = document.documentElement;
+    const touch = Boolean(window.navigator?.maxTouchPoints > 0 || coarsePointer?.matches);
+    // Keep the switch discoverable when a hybrid device uses the keyboard layout.
+    const visible = touch && !pad.hidden;
+    if (!visible && root?.classList.contains('touch-capable')) releaseAll();
+    root?.classList.toggle('touch-device', touch);
+    root?.classList.toggle('touch-capable', visible);
+  };
+  updateTouchLayout();
+  coarsePointer?.addEventListener('change', updateTouchLayout);
   const blocked = () => document.hidden || Boolean(document.querySelector('dialog[open], #player-options[open]')) ||
     document.activeElement?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
   const keyboardBlocked = () => blocked() ||
@@ -95,8 +102,10 @@ export function mountTouchControls({ document, window, canvas, onInput = () => {
   }, { capture: true });
   document.addEventListener('toggle', () => { if (blocked()) releaseAll(); }, { capture: true });
   if (window.MutationObserver) {
-    new window.MutationObserver(() => { if (pad.disabled) releaseAll(); })
-      .observe(pad, { attributes: true, attributeFilter: ['disabled'] });
+    new window.MutationObserver(() => {
+      if (pad.disabled) releaseAll();
+      updateTouchLayout();
+    }).observe(pad, { attributes: true, attributeFilter: ['disabled', 'hidden'] });
   }
   const bind = (element, resolve) => {
     element.addEventListener('pointerdown', event => {

@@ -13,7 +13,10 @@ fn immersive_battle_trainers(
         "chris"
     };
     let player = crystal_render_api::VisualBattleTrainer {
-        source_id: Arc::from(player_source),
+        source_id: Arc::from(northstar_models::player(
+            &snapshot.overworld.map_name,
+            player_source,
+        )),
         visible: shell.visible_battle_sliding_intro.is_some()
             || shell.battle_entry_messages_remaining > 0
             || battle.battle_type == "BATTLETYPE_TUTORIAL"
@@ -23,9 +26,14 @@ fn immersive_battle_trainers(
                 .is_some_and(|exit| exit.side == crate::core::battle::turn::BattleSide::Player),
     };
     let enemy = match &battle.kind {
-        RuntimeBattleKind::Trainer { trainer_class, .. } => {
+        RuntimeBattleKind::Trainer {
+            trainer_class,
+            trainer_id,
+            ..
+        } => {
+            let portrait = battle_trainer_portrait(battle, trainer_class);
             Some(crystal_render_api::VisualBattleTrainer {
-                source_id: Arc::from(battle_trainer_portrait(battle, trainer_class)),
+                source_id: Arc::from(northstar_models::opponent(trainer_id, &portrait)),
                 visible: shell.visible_battle_sliding_intro.is_some()
                     || shell.battle_entry_messages_remaining >= 3
                     || visible_trainer_result_frame(shell).is_some()

@@ -13,10 +13,11 @@ mod town_glass;
 /// The connected, source-verified outdoor art slice. Shared by scenery, actors,
 /// and presentation settings; interiors and all other maps retain their views.
 pub(crate) fn supports_map(map: &str) -> bool {
-    matches!(
-        map,
-        "NewBarkTown" | "Route29" | "CherrygroveCity" | "Route30" | "Route31" | "VioletCity"
-    )
+    crate::minnesota::outdoors(map)
+        || matches!(
+            map,
+            "NewBarkTown" | "Route29" | "CherrygroveCity" | "Route30" | "Route31" | "VioletCity"
+        )
 }
 
 /// Diagnostic A/B override only. Default uses authored lower-complexity

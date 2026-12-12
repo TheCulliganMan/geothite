@@ -5,14 +5,37 @@ use crystal_render_api::VisualJumpLedge;
 use std::collections::{HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 
+#[path = "terrace_relaxation.rs"]
+mod relaxation;
+
 pub(super) struct Levels {
     origin: IVec2,
     width: usize,
     height: usize,
     corners: Vec<[f32; 4]>,
 }
-static CACHE: OnceLock<Mutex<VecDeque<(Vec<VisualJumpLedge>, bool, Arc<Levels>)>>> =
-    OnceLock::new();
+// A single connected Minnesota view can touch more than four distinct banks.
+// Retain neighboring solves across camera updates, bounded by their actual size.
+const CACHE_ENTRIES: usize = 24;
+const CACHE_BYTES: usize = 16 * 1024 * 1024;
+type CachedField = (Vec<VisualJumpLedge>, bool, Arc<Levels>);
+static CACHE: OnceLock<Mutex<VecDeque<CachedField>>> = OnceLock::new();
+
+fn remember(cache: &mut VecDeque<CachedField>, field: CachedField) {
+    let bytes = |(edges, _, levels): &CachedField| {
+        std::mem::size_of_val(edges.as_slice()) + std::mem::size_of_val(levels.corners.as_slice())
+    };
+    let size = bytes(&field);
+    if size > CACHE_BYTES {
+        return;
+    }
+    let mut total = cache.iter().map(bytes).sum::<usize>() + size;
+    while cache.len() >= CACHE_ENTRIES || total > CACHE_BYTES {
+        let oldest = cache.pop_front().expect("new field fits in an empty cache");
+        total -= bytes(&oldest);
+    }
+    cache.push_back(field);
+}
 
 pub(super) fn get(edges: &[VisualJumpLedge]) -> Arc<Levels> {
     get_for_family(edges, false)
@@ -37,10 +60,7 @@ pub(super) fn get_for_family(edges: &[VisualJumpLedge], kanto: bool) -> Arc<Leve
         || serde_json::json!({"edges":edges.len(),"kanto":kanto}),
     );
     let levels = Arc::new(Levels::build(edges, kanto));
-    if cache.len() == 4 {
-        cache.pop_front();
-    }
-    cache.push_back((edges.to_vec(), kanto, levels.clone()));
+    remember(&mut cache, (edges.to_vec(), kanto, Arc::clone(&levels)));
     levels
 }
 
@@ -83,6 +103,46 @@ pub(super) fn corner_domain(
         .filter(|&i| visited[i])
         .filter_map(|i| candidates[i])
         .collect()
+}
+
+// Visit a shared vertex once. Away from cuts and standing feet all four
+// owners see the same cells in NW, NE, SE, SW order. Only those special
+// vertices and the outer rim need individual ownership lookups.
+fn shared_corners(
+    levels: &[f32],
+    width: usize,
+    separate: &[bool],
+    sample: impl Fn(usize, usize, usize) -> f32,
+) -> Vec<[f32; 4]> {
+    let height = levels.len() / width;
+    let mut corners = vec![[0.; 4]; levels.len()];
+    for y in 0..=height {
+        for x in 0..=width {
+            let i = y * width + x;
+            if x > 0 && x < width && y > 0 && y < height && !separate[i] {
+                let mean =
+                    (levels[i - width - 1] + levels[i - width] + levels[i] + levels[i - 1]) / 4.;
+                corners[i - width - 1][2] = mean;
+                corners[i - width][1] = mean;
+                corners[i][0] = mean;
+                corners[i - 1][3] = mean;
+                continue;
+            }
+            if x > 0 && y > 0 {
+                corners[i - width - 1][2] = sample(x, y, i - width - 1);
+            }
+            if x < width && y > 0 {
+                corners[i - width][1] = sample(x, y, i - width);
+            }
+            if x < width && y < height {
+                corners[i][0] = sample(x, y, i);
+            }
+            if x > 0 && y < height {
+                corners[i - 1][3] = sample(x, y, i - 1);
+            }
+        }
+    }
+    corners
 }
 
 struct Union {
@@ -152,6 +212,7 @@ impl Levels {
         let pair = |a: usize, b: usize| if a < b { (a, b) } else { (b, a) };
         let mut drops = Vec::new();
         let mut cuts = HashSet::new();
+        let mut separate = vec![false; n];
         for edge in edges {
             let length = (edge.end - edge.start).abs().element_sum();
             let tangent = if edge.descent.x == 0 {
@@ -166,6 +227,11 @@ impl Levels {
                 if let (Some(a), Some(b)) = (index(high), index(low)) {
                     drops.push((high, low, edge.descent, a, b));
                     cuts.insert(pair(a, b));
+                    for endpoint in [plane, plane + tangent] {
+                        if let Some(vertex) = index(endpoint) {
+                            separate[vertex] = true;
+                        }
+                    }
                 }
             }
         }
@@ -233,6 +299,9 @@ impl Levels {
                             }
                         }
                         foot_anchors.insert(point, owner);
+                        if let Some(vertex) = index(point) {
+                            separate[vertex] = true;
+                        }
                     }
                 }
             }
@@ -300,48 +369,8 @@ impl Levels {
             roots[i] = ids[root];
             potential[i] = p as f32;
         }
-        let mut neighbors = vec![Vec::<usize>::new(); count];
-        let mut rhs = vec![0.; count];
-        for y in 0..height {
-            for x in 0..width {
-                let a = y * width + x;
-                for b in [
-                    (x + 1 < width).then_some(a + 1),
-                    (y + 1 < height).then_some(a + width),
-                ]
-                .into_iter()
-                .flatten()
-                {
-                    let (ra, rb) = (roots[a], roots[b]);
-                    if ra == rb {
-                        continue;
-                    }
-                    neighbors[ra].push(rb);
-                    neighbors[rb].push(ra);
-                    rhs[ra] += potential[b] - potential[a];
-                    rhs[rb] += potential[a] - potential[b];
-                }
-            }
-        }
         let pinned = drops.first().map_or(0, |drop| roots[drop.3]);
-        let mut base = vec![0.; count];
-        // Only unconstrained bypass ground grades between the fixed terraces.
-        // The map-aligned solution is cached independently of camera crops.
-        for _ in 0..800 {
-            let mut change = 0_f32;
-            for i in 0..count {
-                if i == pinned || neighbors[i].is_empty() {
-                    continue;
-                }
-                let next = (rhs[i] + neighbors[i].iter().map(|&j| base[j]).sum::<f32>())
-                    / neighbors[i].len() as f32;
-                change = change.max((next - base[i]).abs());
-                base[i] = next;
-            }
-            if change < 0.00001 {
-                break;
-            }
-        }
+        let base = relaxation::solve(&roots, &potential, width, count, pinned);
         let mut levels = (0..n)
             .map(|i| base[roots[i]] + potential[i])
             .collect::<Vec<_>>();
@@ -349,7 +378,8 @@ impl Levels {
         for level in &mut levels {
             *level -= lowest;
         }
-        let corner = |vertex: IVec2, owner: usize| {
+        let corners = shared_corners(&levels, width, &separate, |x, y, owner| {
+            let vertex = min + IVec2::new(x as i32, y as i32);
             if let Some(&anchor) = foot_anchors.get(&vertex) {
                 if corner_domain(vertex, anchor, &index, &cuts).contains(&owner) {
                     return levels[anchor];
@@ -361,20 +391,7 @@ impl Levels {
             } else {
                 domain.iter().map(|&i| levels[i]).sum::<f32>() / domain.len() as f32
             }
-        };
-        let mut corners = Vec::with_capacity(n);
-        for y in 0..height {
-            for x in 0..width {
-                let p = min + IVec2::new(x as i32, y as i32);
-                let i = y * width + x;
-                corners.push([
-                    corner(p, i),
-                    corner(p + IVec2::Y, i),
-                    corner(p + IVec2::ONE, i),
-                    corner(p + IVec2::X, i),
-                ]);
-            }
-        }
+        });
         Self {
             origin: min,
             width,
@@ -445,6 +462,61 @@ impl Levels {
 #[cfg(test)]
 mod stair_tests {
     use super::*;
+
+    #[test]
+    fn shared_corners_match_owner_sampling_at_cuts_feet_and_outer_rim() {
+        const WIDTH: usize = 12;
+        let levels = (0..WIDTH * 9)
+            .map(|i| (i * 7 % 19) as f32 / 5.)
+            .collect::<Vec<_>>();
+        let mut separate = vec![false; levels.len()];
+        let mut cuts = HashSet::new();
+        for i in 3..9 {
+            let high = WIDTH * 3 + i;
+            let low = high + WIDTH;
+            cuts.insert((high, low));
+            separate[low] = true;
+            separate[low + 1] = true;
+        }
+        let anchor = WIDTH * 6 + 4;
+        separate[anchor] = true;
+        let index = |p: IVec2| {
+            ((0..WIDTH as i32).contains(&p.x) && (0..9).contains(&p.y))
+                .then(|| p.y as usize * WIDTH + p.x as usize)
+        };
+        let sample = |x: usize, y: usize, owner| {
+            if x < WIDTH && y * WIDTH + x == anchor {
+                return levels[anchor - WIDTH];
+            }
+            let domain = corner_domain(IVec2::new(x as i32, y as i32), owner, &index, &cuts);
+            domain.iter().map(|&i| levels[i]).sum::<f32>() / domain.len() as f32
+        };
+        let actual = shared_corners(&levels, WIDTH, &separate, sample);
+        for (i, corners) in actual.iter().enumerate() {
+            let expected = [(0, 0), (0, 1), (1, 1), (1, 0)]
+                .map(|(x, y)| sample(i % WIDTH + x, i / WIDTH + y, i));
+            assert_eq!(corners, &expected, "owner {i}");
+        }
+    }
+
+    #[test]
+    fn connected_banks_reuse_levels_with_bounded_retention() {
+        let mut cache = VecDeque::new();
+        let small = Arc::new(Levels::build(&[], false));
+        for _ in 0..CACHE_ENTRIES + 1 {
+            remember(&mut cache, (vec![], false, Arc::clone(&small)));
+        }
+        assert_eq!(cache.len(), CACHE_ENTRIES);
+        let full = Arc::new(Levels {
+            origin: IVec2::ZERO,
+            width: 1024,
+            height: 1024,
+            corners: vec![[0.; 4]; CACHE_BYTES / size_of::<[f32; 4]>()],
+        });
+        remember(&mut cache, (vec![], false, Arc::clone(&full)));
+        assert_eq!(cache.len(), 1);
+        assert!(Arc::ptr_eq(&cache[0].2, &full));
+    }
 
     #[test]
     fn staggered_south_courses_never_dip_when_travelling_north() {

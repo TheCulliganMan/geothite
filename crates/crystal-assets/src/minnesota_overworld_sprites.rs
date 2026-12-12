@@ -767,7 +767,7 @@ fn nearest_zoom(pixels: &[u8], width: usize, height: usize, zoom: usize) -> Vec<
     }
     result
 }
-fn validate_indexed_png(bytes: &[u8], indices: &[u8]) -> Result<()> {
+pub(crate) fn validate_indexed_png(bytes: &[u8], indices: &[u8]) -> Result<()> {
     let sheet = MinnesotaSheet::from_png(bytes)?;
     ensure!(
         (sheet.width, sheet.height) == (16, 96),

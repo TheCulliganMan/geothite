@@ -1,0 +1,43 @@
+// The Keeper’s Window • North Shore Trail • 8 frames per tick • 3/4
+// The first two flashes are from Split Rock.
+@master 4
+@pulse 1 2
+@mix 9 7 2 0
+-:2 A5:2. -:2 A5:2. -:4 | D4:4 C#4:4 D4 E4 F#4:2 | D3:3 - C#3:3 - A2:3 - | ....b.....c.
+@loop
+@pulse 1 2
+@mix 10 7 2 0
+// Three slow steps. On the fourth, the light sweeps out across the trees.
+- A4:2 B4 D5:6= -:2 | -:4 F#4:2. -:2 A4:2. -:2 | - D2:4 - A2:3 - D3:2 | .u..b...c...
+C#5:2 B4:2 A4:4 E4:4 | -:2 E4:2. -:2 A3:2. - C#4:3 | C#3:4 A2:4 E2:4 | ....b.c...b.
+F#4:3 A4 D5:4 F#5:4 | B3:3 - F#4:2 D4:2 B4:3~ - | B2:5 - F#3:3 - D3:2 | u...b...c...
+E5:7 -:5 | C#4:4 E4:2 C#4:2 B3:2 A3:2 | A2:4 E3:2 -:2 A2:4 | ....b...g.c.
+B4:3 C#5 E5:6= -:2 | -:4 G4:2. -:2 B4:2. -:2 | G2:5 - D3:3 - B2:2 | u...b...c...
+D5:2 C#5:2 B4:4 A4:4 | -:2 F#4:2. -:2 D4:2. - F#4:3 | F#2:4 D3:4 B2:4 | ....b.c...b.
+G4:3 F#4 E4:4 F#4:2 G4:2 | B3:2 A3:2 B3:2 D4:2 C#4:2 E4:2 | E2:4 B2:2 A2:4 C#3:2 | u...b...g..c
+A4:6 -:3 D4 E4 F#4 | F#4:3 D4 C#4:2 B3:2 A3:3 - | D2:5 - A2:4 -:2 | u.......b...
+
+// A little farther out. The answering voice takes the dance into B minor.
+@pulse 0 2
+@mix 7 10 3 0
+-:2 D5:2~ -:2 F#5:2~ -:4 | F#4:3 G4 B4:6= -:2 | B2:4 D3:4 F#3:4 | b.........c.
+-:2 E5:2~ -:2 E5:2~ -:4 | A4:2 G4:2 F#4:4 C#4:4 | A2:4 C#3:4 E3:4 | ....b.....c.
+-:2 D5:2~ -:2 D5:2~ -:4 | D4:3 F#4 B4:4 D5:4 | G2:4 B2:4 D3:4 | b.........c.
+-:2 A#4:2~ -:2 C#5:2~ -:4 | C#5:6 -:2 F#4:2 A#4:2 | F#2:4 C#3:4 F#2:4 | ....b...c..c
+@mix 9 7 2 0
+B4:7 - G4:2 A4:2 | D4:2 F#4:2 A4:2 D5:2 A4:2 D4:2 | G2:6 D3:4 G2:2 | u.....b...c.
+B4:7 - G4:2 A4:2 | D4:2 F4:2 G4:2 D5:2 F4:2 D4:2 | F2:6 D3:4 F2:2 | u.....b...c.
+C5:4 B4:2 A4:2 G4:4 | E4:3 G4 E4:4 C4:4 | E2:4 G2:4 C3:4 | u...b...c...
+C#5:6= -:3 D4 E4 F#4 | E4:3 A4 G4:2 E4:2 A3:3 - | A2:5 - E3:4 -:2 | u...b...g.c.
+
+// Both voices walk home. The last two flashes fall an octave lower.
+@pulse 1 2
+@mix 10 7 2 0
+A4:3 B4 D5:6= -:2 | F#4:3 G4 A4:4 F#4:2 D4:2 | D2:5 - A2:3 - D3:2 | u...b...c...
+C#5:2 B4:2 A4:4 E4:4 | E4:2 E4:2~ C#4:4 A3:4 | C#3:4 A2:4 E2:4 | ....b.c...b.
+F#4:3 A4 D5:4 F#5:4 | D4:3 F#4 B4:4 D5:4 | B2:5 - F#3:3 - D3:2 | u...b...c...
+E5:5 - A5:2~ -:2 E5:2 | C#4:4 E4:2 C#4:2 B3:2 A3:2 | A2:4 E3:2 -:2 A2:4 | ....b...g.c.
+F#5:3 E5 D5:4 B4:4 | D5:2 A4:2 G4:2 F#4:2 D4:4 | G2:5 - D3:3 - B2:2 | u...b...c...
+A4:4 D5:4 F#4:4 | F#4:3 D4 A3:3 - D4:2 A3:2 | F#2:4 D3:4 B2:4 | ....b.c...b.
+G4:3 F#4 E4:4 F#4:2 G4:2 | B3:2 A3:2 B3:2 D4:2 C#4:2 E4:2 | E2:4 B2:2 A2:4 C#3:2 | u...b...g..c
+A4:5= - A4:2. -:2 A4:2. | F#4:3 D4 C#4:4 D4 E4 F#4:2 | B2:3 - E3:3 - A2:3 - | u...b.....c.

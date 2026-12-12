@@ -1,0 +1,939 @@
+{
+  "MnWinonaFieldStation": {
+    "MnNSEReedArrivalText": [
+      ["REED: TAMARACK?"],
+      ["Name's REED. Put", "your ear to this."]
+    ],
+    "MnNSEReedCaseText": [
+      ["Tap, tap."],
+      ["REED: Found it by", "the LODE mine."],
+      ["It taps in time", "with my boots."],
+      ["If it's an EGG,", "what do you pay?"]
+    ],
+    "MnNSETamarackCaseText": [
+      ["TAMARACK: Gently,", "REED. Right here."],
+      ["I don't buy EGGS."]
+    ],
+    "MnNSEReedDismissText": [
+      ["REED: Hire us,", "then. Night shift."],
+      ["CROOKIT heard it", "over a drill."]
+    ],
+    "MnNSETamarackWarmText": [
+      ["TAMARACK: I can't", "put you on staff."],
+      ["Oh, look at that.", "Still warm."],
+      ["REED, your coat's", "coming apart."]
+    ],
+    "MnNSEReedChallengeText": [
+      ["REED: It's fine."],
+      ["You get a partner", "for one delivery?"],
+      ["Why you?"],
+      ["Come on. Show me."]
+    ],
+    "MnNSEReedWonText": [
+      ["REED: No, you two", "have practiced."],
+      ["You can't have", "just met."]
+    ],
+    "MnNSEReedLostText": [
+      ["REED: Still no", "work for us, Doc?"]
+    ],
+    "MnNSEReedAfterText": [
+      ["REED: LODE's", "hiring, pal."],
+      ["Two of us.", "Two pay envelopes."],
+      ["You can open", "your own."]
+    ],
+    "MnNSETamarackQuestText": [
+      ["TAMARACK: First", "thing you did was"],
+      ["check to see if", "they were hurt."],
+      ["That's why I", "picked you."]
+    ],
+    "MnNSETamarackRestText": [
+      ["TAMARACK: Here,", "let me heal them."],
+      ["IVY's clinic is", "west on ROUTE 01."]
+    ],
+    "MnNSEEggOfferText": [
+      ["TAMARACK: REED's", "EGG went quiet."],
+      ["Then it heard", "your footsteps."],
+      ["Tap, tap."],
+      ["Will you take it", "along?"]
+    ],
+    "MnNSEEggDeclineText": [
+      ["TAMARACK: Go on."],
+      ["I'll walk it up", "and down the hall."]
+    ],
+    "MnNSEEggFullText": [
+      ["TAMARACK: You've", "got six with you."],
+      ["Leave a spot for", "the EGG next time."]
+    ],
+    "MnNSEEggGivenText": [
+      ["You tuck the EGG", "into warm cloth."],
+      ["Tap, tap."],
+      ["You tap back.", "It starts again."]
+    ],
+    "MnNSEEggAfterText": [
+      ["TAMARACK: I still", "walk the hall."],
+      ["I get to the door", "before I remember."]
+    ],
+    "MnArcTamarackAfterText": [
+      ["TAMARACK: IVY got", "everyone out."],
+      ["I went down to", "check that nest."],
+      ["Had to roll up", "my trousers."]
+    ]
+  },
+  "MnRochesterPokecenter1F": {
+    "MnArcRCWaitingText": [
+      ["REED: Still got", "that envelope?"],
+      ["IVY's right here.", "Go earn your keep."]
+    ],
+    "MnArcRCPathsText": [
+      ["REED: Delivered", "your letter?"],
+      ["I'm hauling a", "LODE pump for"],
+      ["TEAM ICE tonight.", "MINNEAPOLIS."],
+      ["VOSS pays cash."]
+    ],
+    "MnArcRCChallengeText": [
+      ["REED: VOSS asked", "for a reference."],
+      ["I gave him your", "name."],
+      ["Want a rematch?"]
+    ],
+    "MnArcRCDeclinedText": [
+      ["REED: All right.", "If VOSS calls,"],
+      ["say I scared you."]
+    ],
+    "MnArcRCBeforeText": [
+      ["REED: Eyes on me,", "pal. Same as ever."]
+    ],
+    "MnFlowReedClinicConcedesText": [
+      ["REED: CROOKIT!", "Here. Lean on me."]
+    ],
+    "MnArcRCBattleLostText": [
+      ["REED: When VOSS", "calls, tell him"],
+      ["we were that fast."]
+    ],
+    "MnArcRCWonText": [
+      ["REED: Nurse! He's", "limping again."],
+      ["Here, pal. Both", "paws on the bench."],
+      ["Hey. Could you", "stick around?"]
+    ],
+    "MnArcRCAfterText": [
+      ["REED: I have to", "sign at the desk."],
+      ["He wakes up if", "I let go."],
+      ["Will you sit", "with CROOKIT?"]
+    ],
+    "MnBlueSeatNoText": [
+      ["REED: All right.", "Nurse?"],
+      ["Can I sign it", "over here?"]
+    ],
+    "MnBlueSeatYesText": [
+      ["CROOKIT rests his", "paw in your hand."],
+      ["It gets heavier."],
+      ["REED: Took me a", "week to get that."],
+      ["He snores a bit."]
+    ],
+    "MnBlueSeatRestText": [
+      ["REED: CROOKIT.", "That's their hand."],
+      ["A soft snore."],
+      ["REED: All right.", "One more minute."]
+    ],
+    "MnArcHabitatText": [
+      ["AIDE: We moved", "the whole nest."],
+      ["LOOBIT wouldn't", "drink a drop."],
+      ["Then I got lake", "water on my cuff."],
+      ["It sucked it dry."]
+    ],
+    "MnArcHabitatAfterText": [
+      ["AIDE: I tipped", "LOOBIT back in."],
+      ["Then my cuff got", "wet."],
+      ["It came back to", "say goodbye."]
+    ]
+  },
+  "MnMinneapolisDispatchOffice": {
+    "MnNICECaptainOfferText": [
+      ["VOSS: Guard that", "door till six."],
+      ["DIRECTOR HALE", "is hiring."],
+      ["I can put you on", "the drill crew."]
+    ],
+    "MnNICEReedQuestionText": [
+      ["REED: That door's", "got bars on it."],
+      ["What did he do?"]
+    ],
+    "MnNICEEllisObjectsText": [
+      ["ELLIS: I phoned", "the mine for IVY."],
+      ["That badge he's", "wearing?"],
+      ["I fixed the jam", "in the printer."]
+    ],
+    "MnNICECaptainAnswerText": [
+      ["VOSS: So you did."],
+      ["REED, yours came", "out just fine."]
+    ],
+    "MnNICEReedAcceptText": [
+      ["REED: Spell it", "right for HALE."],
+      ["R. E. E. D."],
+      ["I'll keep him in."]
+    ],
+    "MnNICECaptainBadgeText": [
+      ["VOSS: Pin it on.", "Blue slip for pay."],
+      ["Guard the relay", "marked CELL LOCK."]
+    ],
+    "MnNICEReedPlayerText": [
+      ["REED: Number 12.", "One line, pal."],
+      ["We'll split it."],
+      ["My first badge", "in a minute flat."],
+      ["How long did", "yours take?"]
+    ],
+    "MnNICEEllisCallText": [
+      ["ELLIS: He took", "the stairs down."],
+      ["Cut the breaker", "by the crates."],
+      ["Then switch off", "CELL LOCK below."],
+      ["I'll try the bolt."]
+    ],
+    "MnMPCellReadyText": [
+      ["ELLIS: That did", "it. No more hum."],
+      ["You lift the", "latch. I'll push."],
+      ["Ready?"]
+    ],
+    "MnMPCellReleaseText": [
+      ["ELLIS: Wait..."],
+      ["I can do it."],
+      ["Just give me", "a minute."]
+    ],
+    "MnFlowEllisAtDeskText": [
+      ["ELLIS: See the", "ring on my desk?"],
+      ["Sketch the stamp.", "Show it to MINA."],
+      ["UNION DEPOT,", "ST PAUL."],
+      ["I'm going home.", "JO's got coffee."]
+    ]
+  },
+  "MnIceRelayFloor": {
+    "MnNICEReedSeenText": [
+      ["REED: Hear that?", "ELLIS at the door."],
+      ["First hour I", "kept looking up."],
+      ["Step away from", "CELL LOCK."]
+    ],
+    "MnNICEReedWonText": [
+      ["REED: My slip!"],
+      ["Did you see", "where it fell?"]
+    ],
+    "MnNICEReedLostText": [
+      ["REED: Go tell him", "to quit rattling"],
+      ["that door."]
+    ],
+    "MnBluePawText": [
+      ["CROOKIT offers", "you his paw."],
+      ["REED: I know.", "The bench."],
+      ["We haven't got", "a minute, pal."]
+    ],
+    "MnBlueSlipAskText": [
+      ["A blue slip lands", "by your shoe."],
+      ["LODE PAYROLL", "12   REED"],
+      ["Signed by VOSS."],
+      ["One corner folds", "up like a sail."],
+      ["It's proof. REED", "needs it for pay."],
+      ["Give it back?"]
+    ],
+    "MnBlueGiveText": [
+      ["You hand it over."],
+      ["REED: Thanks."],
+      ["CROOKIT presses", "a paw on the fold."],
+      ["REED: Leave that.", "That's my mark."]
+    ],
+    "MnBlueKeepText": [
+      ["You pocket the", "blue slip."],
+      ["REED: Keep it."],
+      ["I know a man who", "can print another."]
+    ],
+    "MnNICEReedAfterText": [
+      ["REED: VOSS can", "guard it himself."],
+      ["HALE wants me", "in ST PAUL."]
+    ],
+    "MnNICEHoldingDeniedText": [
+      ["Cut the breaker", "by the crates in"],
+      ["the basement."],
+      ["REED guards the", "relay below."]
+    ]
+  },
+  "MnMinneapolisDispatcherHouse": {
+    "MnNICEEllisQuestText": [
+      ["ELLIS: Back at", "RAIL DISPATCH,"],
+      ["there's a cracked", "ring on my desk."],
+      ["Sketch the stamp.", "Show it to MINA."],
+      ["UNION DEPOT,", "ST PAUL."]
+    ],
+    "MnNICEEllisAfterText": [
+      ["ELLIS: That crack", "in your sketch..."],
+      ["Ask MINA at UNION", "DEPOT in ST PAUL"],
+      ["what she heard", "when it split."]
+    ],
+    "MnBlueEllisGiveText": [
+      ["ELLIS: You handed", "REED number 12?"],
+      ["I wrote 12 on", "IVER's slip."],
+      ["Tell MINA at UNION", "DEPOT in ST PAUL."]
+    ],
+    "MnBlueEllisKeepText": [
+      ["ELLIS: Let me see", "that blue slip."],
+      ["REED? I wrote", "IVER on number 12."],
+      ["Show MINA at UNION", "DEPOT in ST PAUL."]
+    ],
+    "MnArcEllisAfterText": [
+      ["ELLIS: I'll save", "your place."],
+      ["I know the whole", "tape by heart now."]
+    ],
+    "MnArcJoAfterText": [
+      ["JO: Phone rang at", "six this morning."],
+      ["ELLIS slept", "right through it."],
+      ["First time in", "weeks."]
+    ],
+    "MnBlueTapeAskText": [
+      ["ELLIS: Last call", "from the intake."],
+      ["Got both twelves", "on the same tape."],
+      ["Want to hear it?"]
+    ],
+    "MnBlueTapeNamesText": [
+      ["IVY: IVER?"],
+      ["IVER: Here! Don't", "cross off twelve."],
+      ["Ask for REED too."]
+    ],
+    "MnBlueTapeNumbersText": [
+      ["IVY: Twelve B?"],
+      ["IVER: Here! Did", "you get A?"],
+      ["Try him again."]
+    ],
+    "MnBlueTapeLegacyText": [
+      ["IVY: Twelve?"],
+      ["IVER: Here! Wait."],
+      ["Two of us have", "that number."]
+    ],
+    "MnBlueTapeReedText": [
+      ["REED: Twelve here.", "Full shift."],
+      ["IVER: I was under", "that thing."],
+      ["You kept it on."],
+      ["REED: I earned", "my pay."],
+      ["IVER: Good. When", "do I get my half?"],
+      ["IVER laughs once."]
+    ],
+    "MnBlueTapeAskAirText": [
+      ["ELLIS: Both said", "I could air it."],
+      ["We can keep it", "just for families."],
+      ["Broadcast tonight?"]
+    ],
+    "MnBlueAirText": [
+      ["ELLIS: Tonight,", "then. All of it."],
+      ["Even this bit."],
+      ["IVER: Did the kid", "get out too?"],
+      ["IVY: Yes."]
+    ],
+    "MnBluePrivateText": [
+      ["ELLIS: Just the", "families, then."],
+      ["I'll put the", "kettle on. Listen."],
+      ["IVER: Did the kid", "get out too?"],
+      ["IVY: Yes."]
+    ],
+    "MnBlueReplayText": [
+      ["ELLIS: Got it", "rewound."],
+      ["Hear it again?"]
+    ],
+    "MnBlueFinalText": [
+      ["IVER: Did the kid", "get out too?"],
+      ["IVY: Yes."],
+      ["IVER: Good."],
+      ["You hear a boot", "squeak."],
+      ["Then IVER starts", "to whistle."]
+    ],
+    "MnBlueJoAirText": [
+      ["JO: When the tape", "aired, people rang"],
+      ["to give me their", "names."],
+      ["Both sides of a", "menu, all the way"],
+      ["down to desserts."]
+    ],
+    "MnBlueJoPrivateText": [
+      ["JO: IVER's sister", "asked to hear his"],
+      ["laugh again."],
+      ["We played it", "four times."],
+      ["Then she laughed.", "Same laugh."]
+    ]
+  },
+  "MnStPaulUnionDepot": {
+    "MnNSTPMinaInterruptText": [
+      ["MINA: Hear that", "knock? So did I."],
+      ["Then that ring", "split in two."],
+      ["I cut the motor."],
+      ["Then I heard", "FINN scream."]
+    ],
+    "MnArcSPBeforeText": [
+      ["REED: HALE sent me", "for the pump."],
+      ["MINA: FINN nearly", "drowned last time."],
+      ["REED: Then he'll", "be glad to see me."],
+      ["I got his job."]
+    ],
+    "MnArcSPReadyText": [
+      ["REED: She won't", "sign it out."],
+      ["You want to fight", "me for it?"]
+    ],
+    "MnArcSPDeclinedText": [
+      ["MINA: Go on.", "He can wait here"],
+      ["while I count the", "rivets. Again."]
+    ],
+    "MnArcSPBattleText": [
+      ["REED: Off the", "rails, pal."],
+      ["Eyes on me."]
+    ],
+    "MnFlowReedDepotConcedesText": [
+      ["REED: Back here,", "pal. We're done."]
+    ],
+    "MnArcSPBattleLostText": [
+      ["REED: Sign here."],
+      ["MINA: Hand me", "that pen and see"],
+      ["what I write."]
+    ],
+    "MnArcSPWonText": [
+      ["REED: You can", "keep the pump."],
+      ["I'm on that crew", "come morning."],
+      ["MINA: Learn where", "the OFF switch is."]
+    ],
+    "MnArcSPAfterText": [
+      ["REED: Take it up", "with HALE."],
+      ["My train's here."]
+    ],
+    "MnNSTPMinaReadyText": [
+      ["MINA: I wrote down", "when it broke."],
+      ["Take the date to", "BRAINERD's ranger?"]
+    ],
+    "MnNSTPMinaDeclinedText": [
+      ["MINA: I'll tuck it", "under my watch."]
+    ],
+    "MnNSTPMinaQuestText": [
+      ["You take the date."],
+      ["MINA: Find her", "on BRAINERD pier."],
+      ["Where was her", "boat that day?"]
+    ],
+    "MnNSTPMinaAfterText": [
+      ["MINA: Show the", "ranger the date."],
+      ["BRAINERD pier.", "Ask where her boat"],
+      ["was that morning."]
+    ],
+    "MnCentralMinaCompareOfferText": [
+      ["MINA: You have the", "BRAINERD log?"],
+      ["Want the date", "our ring split?"]
+    ],
+    "MnCentralMinaCompareGivenText": [
+      ["MINA: Same day."],
+      ["Her boat hit mud.", "Our mine flooded."],
+      ["Here. My copy."]
+    ],
+    "MnCentralMinaLakeLogText": [
+      ["MINA: Her boat", "was stuck in mud?"],
+      ["We were bailing", "with our hats."]
+    ],
+    "MnBlueRollGiveText": [
+      ["MINA: REED let me", "copy his slip."],
+      ["Twelve. IVER's", "got twelve too."],
+      ["He oils the lift."]
+    ],
+    "MnBlueRollKeepText": [
+      ["MINA: Put REED's", "slip beside this."],
+      ["It's IVER's. He", "oils the lift."],
+      ["Same number on", "both. Twelve."]
+    ],
+    "MnBlueRollOldText": [
+      ["MINA: I've got", "REED down as 12."],
+      ["Here's IVER, our", "lift man. Also 12."]
+    ],
+    "MnBlueRollAskText": [
+      ["MINA: One wage.", "Two men."],
+      ["If one answers to", "twelve, we leave"],
+      ["the other behind."],
+      ["I can use 12A and", "12B for privacy."],
+      ["Radio their names?"]
+    ],
+    "MnBlueNamesText": [
+      ["MINA: REED. IVER."],
+      ["I'll wait for", "two answers."]
+    ],
+    "MnBlueNumbersText": [
+      ["MINA: REED, 12A.", "IVER, 12B."],
+      ["I'll make FINN", "read them back."]
+    ],
+    "MnBlueMinaNamesText": [
+      ["MINA: Names on", "every sleeve now."],
+      ["IVER did his in", "red. Easy to spot."]
+    ],
+    "MnBlueMinaNumbersText": [
+      ["MINA: IVER sewed", "a B on one mitten."],
+      ["Lost it."],
+      ["He wants a B on", "both this time."]
+    ],
+    "MnBlueMinaAirText": [
+      ["MINA: The tape", "aired at eight."],
+      ["Next day, another", "envelope for 12."],
+      ["I made them write", "IVER on it."]
+    ],
+    "MnBlueMinaPrivateText": [
+      ["MINA: We laid out", "the slips at JO's."],
+      ["One cup on each", "to hold it down."],
+      ["We had to borrow", "cups."]
+    ],
+    "MnArcMinaAfterText": [
+      ["MINA: FINN figured", "I'd told the boss."],
+      ["I thought he had."],
+      ["Now the boss gets", "two calls."]
+    ]
+  },
+  "MnStCloud": {
+    "MnArcSCBeforeText": [
+      ["SERA: The lift's", "jammed!"],
+      ["FINN's under it!", "Let me call NELL."],
+      ["REED: HALE says", "you stay here."],
+      ["See the badge?", "Hand me that lamp."]
+    ],
+    "MnArcSCChoiceText": [
+      ["Blue ink rubs off", "on REED's thumb."],
+      ["Stand beside SERA?"]
+    ],
+    "MnArcSCDeclinedText": [
+      ["SERA: I'll keep", "him talking."],
+      ["Come stand with", "me when you can."]
+    ],
+    "MnArcSCStandText": [
+      ["SERA: See that F", "in the brass?"],
+      ["FINN cut that in", "with a nail."],
+      ["How long will", "your ink last?"],
+      ["REED: Long enough", "to write 'I quit'"],
+      ["under your name."]
+    ],
+    "MnArcSCReleasedText": [
+      ["SERA: You saw his", "thumb, too?"],
+      ["Meet me outside", "the station."],
+      ["There's a radio", "inside."]
+    ],
+    "MnArcSCAfterText": [
+      ["SERA: See NELL at", "the shaft?"],
+      ["Ask if she's heard", "from FINN."]
+    ],
+    "MnRefineSeraHandoffText": [
+      ["SERA: Hurry. Ask", "the station clerk"],
+      ["to radio NELL at", "the shaft."],
+      ["Tell her FINN's", "under the lift."]
+    ],
+    "MnRefineSeraHeardText": [
+      ["You tell SERA you", "reached NELL."],
+      ["SERA: Good. I'll", "keep his lamp lit."]
+    ],
+    "MnRefineSeraWaitingText": [
+      ["SERA: Two taps", "through the wall."],
+      ["That's how we", "said goodnight."],
+      ["FINN used a fist.", "I used my heel."]
+    ],
+    "MnArcSeraWaitingText": [
+      ["SERA: FINN shoved", "the lamp up to me."],
+      ["Two hands on his", "wrist. I never"],
+      ["saw whose."]
+    ],
+    "MnRefineSeraMineSafeText": [
+      ["You tell SERA", "FINN got out."],
+      ["She sets down", "the lamp."],
+      ["One finger at a", "time, she lets go."]
+    ],
+    "MnRefineSeraRestoredText": [
+      ["SERA: Two taps on", "my door at dusk."],
+      ["I tapped back."],
+      ["'SERA, open up!", "Both hands full!'"]
+    ],
+    "MnBlueSeraNamesText": [
+      ["SERA: FINN read", "out every name."],
+      ["In his bedtime", "voice, too."],
+      ["I put my ear right", "up to the speaker."]
+    ],
+    "MnBlueSeraNumbersText": [
+      ["SERA: A came in", "loud and clear."],
+      ["By the time I", "heard B, I'd bent"],
+      ["the lamp handle."]
+    ]
+  },
+  "MnStCloudStation": {
+    "MnRefineRadioOfferText": [
+      ["CLERK: SERA sent", "you? Here."],
+      ["Radio NELL about", "the jammed lift?"]
+    ],
+    "MnRefineRadioDeclinedText": [
+      ["CLERK: I'll keep", "the channel open."]
+    ],
+    "MnRefineRadioSentText": [
+      ["You call NELL."],
+      ["NELL: I hear you!", "Pump's still on."],
+      ["I can't get down", "to FINN."],
+      ["Keep SERA there."],
+      ["CLERK: Tell SERA.", "I'll listen in."]
+    ],
+    "MnRefineRadioRepeatText": [
+      ["CLERK: NELL heard", "every word."],
+      ["Tell SERA on the", "path outside."]
+    ],
+    "MnRefineRadioSafeText": [
+      ["CLERK: FINN got", "out? Quick!"],
+      ["Go tell SERA.", "She's outside."]
+    ],
+    "MnArcAftermathText": [
+      ["REED: HALE made me", "pay for repairs."],
+      ["You shut it down.", "You owe me."]
+    ],
+    "MnBluePlatformGiveText": [
+      ["REED: They docked", "me a shift."],
+      ["I slid that slip", "you gave back"],
+      ["under the glass."],
+      ["Made VOSS read", "it out loud."]
+    ],
+    "MnBluePlatformKeepText": [
+      ["REED: They wanted", "my ICE slip."],
+      ["I told them to", "ask you."],
+      ["Cost me a shift."]
+    ],
+    "MnBluePlatformAirText": [
+      ["REED: HALE heard", "the tape."],
+      ["Liked how I stood", "my ground."],
+      ["I told him what", "it costs now."]
+    ],
+    "MnBluePlatformPrivateText": [
+      ["REED: They played", "the tape at JO's."],
+      ["Saved me a chair", "right by IVER."],
+      ["I took a shift."]
+    ],
+    "MnRefineReedOfferText": [
+      ["REED: One little", "delivery and now"],
+      ["you're CHAMPION?"],
+      ["Come on. Show me."],
+      ["Six partners.", "LV 57-59."],
+      ["Battle me here?"]
+    ],
+    "MnRefineReedDeclinedText": [
+      ["REED: Fine. My", "train's due."],
+      ["...There's always", "the next one."]
+    ],
+    "MnRefineReedLostText": [
+      ["REED: Beat the", "CHAMPION."],
+      ["R. E. E. D."],
+      ["That's for the", "papers."]
+    ],
+    "MnRefineReedWonText": [
+      ["REED: See that", "man taking notes?"],
+      ["LODE hires here."],
+      ["He stayed for", "every turn."]
+    ],
+    "MnRefineReedAfterText": [
+      ["REED: You owe me", "a shift, CHAMP."],
+      ["You can start by", "carrying my bags."]
+    ],
+    "MnBluePillowText": [
+      ["CROOKVEIL puts a", "paw in your hand."],
+      ["Heavier now."],
+      ["REED: Train's due", "in two minutes."],
+      ["...You can have", "one, pal."]
+    ]
+  },
+  "MnR09Cave1F": {
+    "MnRefineNellRadioText": [
+      ["NELL: That voice!", "ST CLOUD, right?"],
+      ["SERA got past", "REED, then?"],
+      ["Good. Help me", "get FINN out."]
+    ],
+    "MnNDrillScoutQuestText": [
+      ["NELL: Two taps.", "That's FINN."],
+      ["Cut power to the", "stair lock in the"],
+      ["PUMP GALLERY."],
+      ["I'll answer him."]
+    ],
+    "MnArcNellAfterText": [
+      ["NELL: FINN called.", "Everyone's clear."],
+      ["I heard the medic", "ask for quiet."],
+      ["Good luck."]
+    ]
+  },
+  "MnIronDrillCore": {
+    "MnNDrillCrewCallText": [
+      ["Two taps on the", "ladder."],
+      ["FINN: Hold it!", "Give me a minute!"],
+      ["The rungs are", "coming loose!"]
+    ],
+    "MnNDrillForemanText": [
+      ["FOREMAN: HALE said", "one more foot!"],
+      ["Keep it turning!"]
+    ],
+    "MnNDrillReedWorkText": [
+      ["REED: Hear that,", "CROOKVEIL?"],
+      ["One more foot and", "I'm foreman."]
+    ],
+    "MnNDrillReedSeenText": [
+      ["REED: I heard him."],
+      ["He gets a minute,", "we lose a week."],
+      ["Try that switch.", "See what happens."]
+    ],
+    "MnNDrillReedBlocksText": [
+      ["REED guards the", "motor switch."]
+    ],
+    "MnNDrillReedWonText": [
+      ["REED: Wait.", "Watch that leg."],
+      ["Take your time,", "pal."]
+    ],
+    "MnNDrillReedLostText": [
+      ["REED: Keep your", "hand off my motor."],
+      ["FINN can wait."]
+    ],
+    "MnNDrillReedAfterText": [
+      ["REED: Go on.", "Throw it."],
+      ["There goes my", "promotion."],
+      ["HALE will know", "whose fault it is."]
+    ],
+    "MnBlueMineGiveText": [
+      ["REED: That slip", "you gave back?"],
+      ["I showed HALE.", "It got me the job."],
+      ["Now you're taking", "it away?"]
+    ],
+    "MnBlueMineKeepText": [
+      ["REED: New slip.", "New job."],
+      ["HALE says I run", "this crew by six."],
+      ["Go on. Take that", "from me, too."]
+    ],
+    "MnNDrillPowerDoneText": [
+      ["The bit stops."],
+      ["You tap twice", "on the ladder."],
+      ["FINN: SERA?"],
+      ["Oh. Hi."],
+      ["Give me a hand?"]
+    ],
+    "MnBlueFinnNamesText": [
+      ["FINN: MINA made me", "read it all back."],
+      ["Good thing, too.", "I'd skipped IVER."]
+    ],
+    "MnBlueFinnNumbersText": [
+      ["FINN: A for REED.", "B for IVER."],
+      ["Wrote that B in", "axle grease."],
+      ["Three washes.", "See?"]
+    ],
+    "MnNDrillReedPostgameText": [
+      ["REED: HALE still", "wants that copper."],
+      ["Next time, I set", "the rate."]
+    ]
+  },
+  "MnDuluthHarborWorkshop": {
+    "MnArcHarborIntakeText": [
+      ["IVY: DULUTH!", "Do you read me?"],
+      ["KETTLURK's pinned", "to the bars."],
+      ["We're on the steps", "in water up to"],
+      ["our knees."],
+      ["Can you send a", "boat?"]
+    ],
+    "MnBlueLogNamesText": [
+      ["RADIO LOG", "UNION DEPOT"],
+      ["MINA calls REED", "and IVER."],
+      ["FINN reads both", "back."],
+      ["A star beside", "each name."]
+    ],
+    "MnBlueLogNumbersText": [
+      ["RADIO LOG", "UNION DEPOT"],
+      ["MINA calls 12A", "and 12B."],
+      ["FINN reads both", "back."],
+      ["The B cuts right", "through the paper."]
+    ],
+    "MnBlueLogAirText": [
+      ["RADIO LOG"],
+      ["8 PM. Tape aired."],
+      ["9 PM. Three more", "claims for wages."],
+      ["Out of pencils."]
+    ],
+    "MnBlueLogPrivateText": [
+      ["RADIO LOG"],
+      ["Crew families can", "hear the tape at"],
+      ["JO and ELLIS's", "in MINNEAPOLIS."],
+      ["Please knock."]
+    ]
+  },
+  "MnBoundaryWatersSurveyShelter": {
+    "MnArcLinkReadyText": [
+      ["SKIPPER: DULUTH", "standing by."],
+      ["Can you read me", "both pump times?"]
+    ],
+    "MnArcLinkText": [
+      ["You read out", "both times."],
+      ["SKIPPER: First run", "I scraped a rock."],
+      ["Next run I saw", "my paint on it."],
+      ["High and dry.", "No way through."],
+      ["IVY: No boat.", "Open the hatch!"],
+      ["We'll take the", "stairs."]
+    ],
+    "MnArcLinkAfterText": [
+      ["IVY: Down the", "hatch!"],
+      ["Call out when you", "hit the landing."]
+    ]
+  },
+  "MnBoundaryIntake": {
+    "MnArcIntakeSeenText": [
+      ["KETTLURK bumps", "the bars."],
+      ["Tap, tap."],
+      ["Answer with two", "taps on the rail?"]
+    ],
+    "MnEchoesAnswerText": [
+      ["You tap twice."],
+      ["A fin curls around", "the bar beneath"],
+      ["your fingers."]
+    ],
+    "MnEchoesWaitText": [
+      ["You listen."],
+      ["One tap. Then", "just the pump."]
+    ],
+    "MnEchoesCurrentText": [
+      ["Two soft knocks", "under your hand."],
+      ["Two rings widen", "on the water."]
+    ],
+    "MnArcFinalLockedText": [
+      ["REED: Go back up", "to the shelter."],
+      ["That radio hasn't", "made a sound."]
+    ],
+    "MnArcFinalReadyText": [
+      ["IVY: You gave", "the all-clear?"],
+      ["FINN was still", "on the ladder!"],
+      ["REED: I looked", "him in the eye."],
+      ["HALE said run it.", "I ran it."],
+      ["Battle me for", "the drive?"]
+    ],
+    "MnArcFinalDeclinedText": [
+      ["IVY: I'll hold", "the line here."],
+      ["Come back when", "you're ready."]
+    ],
+    "MnArcFinalBeforeText": [
+      ["REED: Eyes on me,", "pal."],
+      ["CROOKVEIL looks", "toward the stairs."],
+      ["REED: I said me."]
+    ],
+    "MnArcFinalWonText": [
+      ["REED: Just one", "more minute, pal."],
+      ["Please."],
+      ["FINN: I asked", "you for one."]
+    ],
+    "MnArcFinalBattleLostText": [
+      ["REED: It stays on."],
+      ["IVY: Up a step.", "Catch your breath."]
+    ],
+    "MnArcFinalAfterText": [
+      ["REED: Put my name", "by the all-clear."],
+      ["Spell it right."]
+    ],
+    "MnFlowFinalDriveClearText": [
+      ["IVY: He's clear!", "It's still on!"],
+      ["Face north at the", "DRILL DRIVE."],
+      ["Shut it off!"]
+    ],
+    "MnArcIntakeReedExitText": [
+      ["REED: Put me down", "for a full shift."],
+      ["IVY: Move. We need", "those stairs."]
+    ],
+    "MnArcIntakeDeniedText": [
+      ["Read both times", "on the shelter"],
+      ["radio."],
+      ["Get past REED."]
+    ],
+    "MnArcIntakeIvyText": [
+      ["IVY: I've got the", "rope. Ask FINN"],
+      ["about the valves."]
+    ],
+    "MnArcIntakeFinnText": [
+      ["FINN: Stop the", "DRILL DRIVE first."],
+      ["Shut SUMP OUTLET.", "Hold the runoff."],
+      ["Open CLEAN BYPASS", "to free the gate."]
+    ],
+    "MnArcIntakeReadyText": [
+      ["The motor holds", "the gate shut."],
+      ["Stop it and lift", "the gate?"]
+    ],
+    "MnArcIntakeOpenText": [
+      ["The gate lifts."],
+      ["One fin slips out."],
+      ["It traces the edge", "and pulls back."]
+    ],
+    "MnArcIntakeEscapeText": [
+      ["KETTLURK surges", "through the gap."],
+      ["For a moment you", "can see the steps"],
+      ["through its side."],
+      ["One wide turn.", "It's free."]
+    ],
+    "MnBlueStairsNamesText": [
+      ["IVY: REED?"],
+      ["REED: Here."],
+      ["FINN: Wait.", "IVER?"],
+      ["A hand rises from", "the bottom step."]
+    ],
+    "MnBlueStairsNumbersText": [
+      ["IVY: Twelve A?"],
+      ["REED: Here."],
+      ["FINN: Twelve B?"],
+      ["A hand rises from", "the bottom step."]
+    ],
+    "MnArcIntakeCrewText": [
+      ["IVY: Take my arm.", "Feel the step?"],
+      ["FINN: Here. Put", "your foot on mine."],
+      ["Up we go."]
+    ],
+    "MnArcIntakeDoneText": [
+      ["FINN: Medic!", "Top of the stairs!"],
+      ["IVY: Let me count", "one last time."],
+      ["..."],
+      ["IVY: All clear."],
+      ["I can see every", "one of them."]
+    ],
+    "MnArcIntakeAfterText": [
+      ["IVY: Listen."],
+      ["I'd forgotten how", "loud the water is"],
+      ["all by itself."]
+    ],
+    "MnFlowFinnRestoredText": [
+      ["FINN: He's asking", "for his left boot."],
+      ["Oh. It's under", "my right one."]
+    ],
+    "MnBlueIverText": [
+      ["FINN: IVER wants", "his boot back."],
+      ["ELLIS caught his", "voice on tape."],
+      ["Ask at ELLIS's", "in MINNEAPOLIS."]
+    ],
+    "MnIntakeDrillHintText": [
+      ["FINN: Hear that?", "Still turning!"],
+      ["DRILL DRIVE is", "right by REED."]
+    ],
+    "MnVerdigrimCounterText": [
+      ["FINN: VERDIGRIM's", "plugged the drain!"],
+      ["Get past REED.", "Stop the drill!"]
+    ],
+    "MnVerdigrimDeniedText": [
+      ["FINN: Get past", "REED and stop the"],
+      ["DRILL DRIVE."],
+      ["Shut SUMP OUTLET.", "Open CLEAN BYPASS."]
+    ]
+  },
+  "MnWinonaHome1F": {
+    "MnBlueMomText": [
+      ["MOM: 'Did the kid", "get out too?'"],
+      ["I knew you were", "safe."],
+      ["I still held my", "breath till IVY"],
+      ["said yes."]
+    ]
+  },
+  "MnLeagueHallOfFame": {
+    "MnBlueHallText": [
+      ["IVER's my dad!"],
+      ["He asked about", "you on the radio."],
+      ["Can I tell him", "you made CHAMPION?"]
+    ]
+  },
+  "MnEly": {
+    "MnAfterChampionReedText": [
+      ["REED called from", "ST CLOUD station."],
+      ["'Tell the CHAMP", "to hurry up.'"],
+      ["Wants a battle."],
+      ["That was three", "trains ago."]
+    ]
+  },
+  "MnIceCargoBasement": {
+    "MnNICECargoUmaText": [
+      ["UMA: ELLIS is a", "floor above us."],
+      ["REED guards the", "relay below."],
+      ["See those crates?", "Cut the breaker"],
+      ["there to open", "the stairs."]
+    ]
+  }
+}

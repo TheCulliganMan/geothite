@@ -8,6 +8,7 @@ pub(crate) fn supported(kind: CharacterKind) -> bool {
     matches!(
         kind,
         CharacterKind::LinkReceptionist
+            | CharacterKind::Captain
             | CharacterKind::Fisher
             | CharacterKind::CooltrainerF
             | CharacterKind::Clerk
@@ -34,7 +35,9 @@ pub(crate) fn lower_follows_source(kind: CharacterKind) -> bool {
     )
 }
 pub(crate) fn source_color(kind: CharacterKind, image: Option<&Image>) -> Option<[u8; 3]> {
-    if !supported(kind) {
+    // Norek has an explicit peacoat and navy cap. The original captain
+    // always retains his white cap and the original painted suit.
+    if !supported(kind) || kind == CharacterKind::Captain {
         return None;
     }
     let image = image?;

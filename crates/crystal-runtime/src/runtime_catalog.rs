@@ -141,6 +141,11 @@ impl CrystalRuntime {
         &self.data
     }
 
+    /// Resolve a trainer's validated portrait binding, falling back to the class art.
+    pub fn trainer_portrait(&self, trainer_id: &str, trainer_class: &str) -> String {
+        self.trainer_portraits.resolve(trainer_id, trainer_class)
+    }
+
     pub fn audio(&self) -> &RuntimeAudioCatalog {
         &self.audio
     }

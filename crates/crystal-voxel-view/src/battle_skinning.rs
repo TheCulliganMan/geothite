@@ -69,15 +69,16 @@ fn posed_visibility_bounds(
         let Some((lo, hi)) = bounds else {
             continue;
         };
-        for index in 0..8 {
-            let point = matrix.transform_point3(Vec3::new(
-                if index & 1 == 0 { lo.x } else { hi.x },
-                if index & 2 == 0 { lo.y } else { hi.y },
-                if index & 4 == 0 { lo.z } else { hi.z },
-            ));
-            min = min.min(point);
-            max = max.max(point);
-        }
+        // An affine transform maps a box to three half-axes about its center.
+        // Summing their absolute projections gives the tight world extents,
+        // including reflected, sheared and non-uniformly scaled poses.
+        let center = matrix.transform_point3((*lo + *hi) * 0.5);
+        let half = (*hi - *lo) * 0.5;
+        let extent = matrix.x_axis.truncate().abs() * half.x
+            + matrix.y_axis.truncate().abs() * half.y
+            + matrix.z_axis.truncate().abs() * half.z;
+        min = min.min(center - extent);
+        max = max.max(center + extent);
     }
     (min.is_finite() && max.is_finite()).then_some((min, max))
 }
@@ -88,6 +89,7 @@ struct BodyPose {
     current: Vec<Transform>,
     target: Vec<Transform>,
     from: Vec<Transform>,
+    blend_from_idle: bool,
     clip: Clip,
     attack_id: Arc<str>,
     attack_progress: f32,
@@ -106,6 +108,7 @@ impl BodyPose {
             current: bind.clone(),
             target: bind.clone(),
             from: bind,
+            blend_from_idle: false,
             clip: Clip::Idle,
             attack_id: Arc::from(""),
             attack_progress: 0.0,
@@ -132,6 +135,7 @@ impl BodyPose {
                 self.had_hit = false;
                 self.hit_seconds = rig.clip(Clip::Hit).duration;
                 self.blend_seconds = BLEND_SECONDS;
+                self.blend_from_idle = false;
                 self.battle_active = false;
             }
             return;
@@ -180,6 +184,14 @@ impl BodyPose {
                 && cue.progress + 0.0001 < self.attack_progress
         });
         if clip != self.clip || changed_attack || hit_started || rewound_attack {
+            // Keep wingbeats and breathing alive through the entrance to a
+            // regional cue. Interrupting a blend must start from the actual
+            // displayed pose, which is already a mixture of two clips.
+            self.blend_from_idle =
+                matches!(rig.species, crate::species_rig::Species::Procedural(_))
+                    && self.clip == Clip::Idle
+                    && self.blend_seconds >= BLEND_SECONDS
+                    && shown;
             self.from.copy_from_slice(&self.current);
             self.blend_seconds = if rewound_attack { BLEND_SECONDS } else { 0.0 };
             self.clip = clip;
@@ -197,6 +209,16 @@ impl BodyPose {
             Clip::Hit => self.hit_seconds,
         };
         self.blend_seconds = (self.blend_seconds + delta).min(BLEND_SECONDS);
+        if self.blend_from_idle && self.blend_seconds < BLEND_SECONDS {
+            rig.sample_into(
+                Clip::Idle,
+                self.idle_seconds,
+                Playback::Loop,
+                &mut self.from,
+            )
+            .expect("finite idle clock");
+            crate::species_rig::motion::battle_float(rig, &mut self.from);
+        }
         rig.sample_into(
             clip,
             seconds,
@@ -211,12 +233,24 @@ impl BodyPose {
         crate::species_rig::motion::battle_float(rig, &mut self.target);
         let t = (self.blend_seconds / BLEND_SECONDS).clamp(0.0, 1.0);
         let weight = t * t * (3.0 - 2.0 * t);
-        for ((pose, target), from) in self.current.iter_mut().zip(&self.target).zip(&self.from) {
-            // Preserve authored local translations and the floating root's
-            // clearance; cue blending only changes joint rotations.
+        for (index, ((pose, target), from)) in self
+            .current
+            .iter_mut()
+            .zip(&self.target)
+            .zip(&self.from)
+            .enumerate()
+        {
+            // Blend animated offsets as well as rotations. Root clearance and
+            // untargeted bind pivots stay exact through every cue transition.
             *pose = *target;
             if weight < 1.0 {
                 pose.rotation = from.rotation.slerp(target.rotation, weight).normalize();
+                if from.scale != target.scale {
+                    pose.scale = from.scale.lerp(target.scale, weight);
+                }
+                if index != 0 && from.translation != target.translation {
+                    pose.translation = from.translation.lerp(target.translation, weight);
+                }
             }
         }
     }
@@ -279,12 +313,14 @@ pub(super) fn sync(
     frame: Res<VisualBattleFrame>,
     status: Res<BattleViewStatus>,
     time: Res<Time>,
+    reduced: Option<Res<crate::ReducedMotion>>,
     mut scene: ResMut<BattleScene>,
     mut joints: Query<&mut Transform, With<BattleSkinJoint>>,
 ) {
     if status.last_error.is_some() {
         return;
     }
+    let reduced = reduced.is_some_and(|r| r.0);
     for (index, actor) in scene.actors.iter_mut().enumerate() {
         let Some(actor) = actor else { continue };
         let Some(skin) = &mut actor.skinned else {
@@ -300,9 +336,9 @@ pub(super) fn sync(
                 b.visible && b.allow_species_model && b.model_id() == actor.key.species.as_ref()
             });
         // Observe semantic transitions even in classic view, so returning with
-        // F3 cannot replay a stale hit. Idle time pauses while the body is hidden.
+        // F3 cannot replay a stale hit. Reduced motion pauses only the idle.
         skin.pose
-            .advance(skin.rig, &frame, side, shown, time.delta_secs());
+            .advance(skin.rig, &frame, side, shown && !reduced, time.delta_secs());
         if shown {
             for (&entity, pose) in skin.joints.iter().zip(&skin.pose.current) {
                 if let Ok(mut transform) = joints.get_mut(entity) {

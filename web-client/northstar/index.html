@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1b">
+<title>Northstar · Minnesota</title>
+<meta name="description" content="Play Geothite in Minnesota. Explore the Northwoods Pokédex, Pokémon cries, music, maps and 3D models.">
+
+<link rel="stylesheet" href="home.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2372efc4' d='M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z'/%3E%3Cpath fill='%2316223a' d='M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4Z'/%3E%3Cpath fill='%23fff0a8' d='M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z'/%3E%3C/svg%3E">
+<script src="home.js" defer></script>
+</head>
+<body>
+<header>
+<a class="brand" href="#home" aria-label="Northstar home"><svg class="star" width="41" height="41" viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="#72efc4" d="M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z"/>
+    <path fill="#16223a" d="M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4Z"/>
+    <path fill="#fff0a8" d="M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z"/>
+  </svg><span>Northstar</span></a>
+<nav aria-label="Northstar">
+  <a href="#play" data-section="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M6 6h12c3 0 5 11 4 13-2 2-5-3-6-3H8c-1 0-4 5-6 3C1 17 3 6 6 6Z M6 11h4 M8 9v4 M15 12h.1 M18 10h.1"/></svg><span>Play</span></a>
+  <a href="#pokedex" data-section="pokedex" aria-label="Pokédex"><svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/></svg><span>Pokédex</span></a>
+  <a href="#sounds" data-section="sounds" aria-label="Sounds"><svg viewBox="0 0 24 24"><path d="M2 11v3m5-8v12m5-16v20m5-15v10m5-7v4"/></svg><span>Sounds</span></a>
+  <button id="open-menu" aria-expanded="false" aria-controls="links" aria-label="More tools"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+  <div id="links">
+    <a href="#atlas" data-section="atlas" aria-label="Atlas"><svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg><span>Atlas</span></a>
+    <a href="#studio" data-section="studio" aria-label="Model studio"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5"/></svg><span>Model studio</span></a>
+    <a class="guide" href="guide.pdf" target="_blank" rel="noopener" aria-label="Player’s guide (PDF, opens in a new tab)"><span>Player’s guide</span><svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+  </div>
+</nav>
+</header>
+<main id="content">
+<section id="home" aria-label="Minnesota">
+<div class="scene">
+  <img id="land" alt="" fetchpriority="high">
+  <div class="intro">
+    <p class="eyebrow">Geothite · Northstar region</p>
+    <h1><span>Minnesota</span>
+      <svg viewBox="-2 -3 161 33" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="ice" x2="0" y2="1">
+            <stop stop-color="#ffffed"/>
+            <stop offset=".54" stop-color="#f1fff9"/>
+            <stop offset=".55" stop-color="#dcfcfb"/>
+            <stop offset="1" stop-color="#88eede"/>
+          </linearGradient>
+          <path id="lettering" fill-rule="evenodd" d="
+            M0 26V5h6l5.5 9L17 5h6v21h-5V13L11.5 23 5 13v13Z
+            M26 26V10h5v16Z
+            M34 26V10h5v2l2-2h5l3 3v13h-5V15l-1-1h-2l-2 2v10Z
+            M52 26V10h5v2l2-2h5l3 3v13h-5V15l-1-1h-2l-2 2v10Z
+            M70 23V13l3-3h9l3 3v6H75v2l1 1h9l-3 4h-9Z M75 16h5v-2l-1-1h-3l-1 1Z
+            M88 26v-4h10v-2h-7l-3-3v-4l3-3h12l-3 4h-7v2h7l3 3v4l-3 3Z
+            M106 23V13l3-3h9l3 3v10l-3 3h-9Z M111 21l1 1h3l1-1v-6l-1-1h-3l-1 1Z
+            M126 23v-9h-3v-4h3V6l5-2v6h5v4h-5v7l1 1h4l-3 4h-4Z
+            M138 23v-4l3-3h7v-1l-1-1h-9l3-4h9l3 3v13h-5v-2l-2 2h-5Z M143 22h3l2-2v-1h-5Z"/>
+        </defs>
+        <g transform="translate(3 0) skewX(-7)">
+          <use href="#lettering" y="1.7" fill="#15556a" stroke="#071527" stroke-width="2.4"/>
+          <use href="#lettering" y="1.35" fill="#2e8b99"/>
+          <use href="#lettering" fill="url(#ice)"/>
+          <path fill="#ffda83" d="m28.5-2 1.6 4.4L34.5 4l-4.4 1.6L28.5 10l-1.6-4.4L22.5 4l4.4-1.6Z"/>
+          <path fill="#fff8cc" d="m28.5 1 1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/>
+        </g>
+      </svg>
+    </h1>
+    <p class="tagline">Choose your partner in Winona and challenge eight gyms on the road to the Pokémon League.</p>
+    <div class="actions">
+      <div class="launch">
+        <a id="play" href="#play"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.7Q5 2 7.6 3.5L21 11q1.4 1 0 2L7.6 20.5Q5 22 5 19Z"/></svg><span>Play in 3D</span></a>
+        <button id="options" aria-label="Other ways to play" aria-expanded="false" aria-controls="modes"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div id="modes" hidden>
+          <a href="#play/2d">Classic 2D</a>
+          <a href="#play/tui">Terminal view</a>
+          <a href="#play/multiplayer">Local multiplayer</a>
+        </div>
+      </div>
+      <button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14M12 17h.01"/></svg>How to play</button>
+    </div>
+  </div>
+  <footer><div class="captions">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10q0 5-8 12-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.65"/></svg>
+<span id="place" aria-live="polite">Grand Marais</span>
+<span id="subtitle">Northern lights</span>
+</div>
+<div id="carousel">
+<button id="prev" aria-label="Previous landscape"><svg viewBox="0 0 24 24"><path d="M20 12H4m7 7-7-7 7-7"/></svg></button>
+<div id="counter">01 <span>/ 04</span></div>
+<button id="next" aria-label="Next landscape"><svg viewBox="0 0 24 24"><path d="M4 12h16m-7 7 7-7-7-7"/></svg></button>
+</div>
+</footer>
+
+</div>
+<div class="companion-links">
+  <a href="#pokedex">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#24615e" d="M4 5h2V3h20v2h2v24H6v-1H4Z"/>
+      <path fill="#ffe4a4" d="M6 24h20v3H6Z"/>
+      <path fill="#39b599" d="M5 4h21V3H6v1H5v1H4v20h1v-1h1v-1h21V5h-1V4Z"/>
+      <path fill="#85ffcf" d="M9 3h17v1h1v18H9Z"/>
+      <path fill="#fff5c8" d="M9 3h17v1H9zm-4 1h2v2H5zm9 21h4v5h-1v-1h-2v1h-1Z"/>
+      <path fill="#156867" d="M12 8h2V6h8v2h2v10h-2v2h-8v-2h-2Z"/>
+      <path fill="#ffe4a4" d="M17 8h2v2h1v2h3v2h-3v2h-1v2h-2v-2h-1v-2h-3v-2h3v-2h1Z"/>
+    </svg>
+    <span>Northwoods Pokédex<small>Species, evolutions and moves</small></span>
+  </a>
+  <a href="#sounds">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#94558a" d="M1 8h30v18H1Z"/>
+      <path fill="#ffcaba" d="M1 7h1V6h28v1h1v16H1Z"/>
+      <path fill="#ff898c" d="M1 16h30v7H1Z"/>
+      <path fill="#542f60" d="M4 9h24v9H4zm5 12h14v2h2v2H7v-2h2Z"/>
+      <path fill="#fff2af" d="M7 11h4v1h1v3h-1v1H7v-1H6v-3h1zm14 0h4v1h1v3h-1v1h-4v-1h-1v-3h1ZM2 6h28v1H2Z"/>
+      <path fill="#72eed4" d="M14 12h4v3h-4Z"/><path fill="#542f60" d="M8 13h2v1H8zm14 0h2v1h-2Z"/>
+    </svg>
+    <span>Cry &amp; Music Explorer<small>Cries, soundtrack and sound effects</small></span>
+  </a>
+  <button id="trailer">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#ffd999" d="M1 7h3V6h3V5h3v1h3v1h3v1h3V7h3V6h3V5h3V4h3v21h-3v1h-3v1h-3v1h-3v1h-3v-1h-3v-1h-3v-1H7v1H4v1H1Z"/>
+      <path fill="#df9264" d="M10 5h3v1h3v1h3v22h-3v-1h-3v-1h-3Z"/>
+      <path fill="#328da9" d="M1 19h5v-2h4v2h3v3h6v-3h3v-3h5v-2h4v4h-4v2h-4v3h-2v2h-9v-2H8v-2H6v1H1Z"/>
+      <path fill="#367556" d="M5 10h2v2h1v2h1v1H3v-1h1v-2h1Zm19-1h2v2h1v2h1v1h-6v-1h1v-2h1Z"/>
+      <path fill="#14304d" d="M12 10h2v1h2v1h2v1h2v1h2v2h-2v1h-2v1h-2v1h-2v1h-2Z"/>
+    </svg>
+    <span>Atlas flyover<small>Watch the Minnesota tour</small></span>
+  </button>
+</div>
+</section>
+<p id="status" role="status" hidden></p>
+</main>
+<dialog id="controls" aria-labelledby="rules">
+<form method="dialog"><button aria-label="Close">✕</button></form>
+<p class="eyebrow">Game controls</p><h2 id="rules">How to play</h2>
+<p>Press Z or tap A to skip the intro. Choose New Game to begin in Winona. If you have a compatible local save, the game continues automatically in this browser.</p>
+<dl>
+<div><dt>Move</dt><dd>WASD or arrows</dd></div>
+<div><dt>Talk or confirm</dt><dd>Z</dd></div>
+<div><dt>Back or run</dt><dd>X</dd></div>
+<div><dt>Start menu</dt><dd>Space</dd></div>
+<div><dt>Look around</dt><dd>Drag</dd></div>
+<div><dt>Change view</dt><dd>2D · 3D · TUI</dd></div>
+</dl>
+<p>Use the navigation above to explore without closing your game. Save from the Start menu before leaving. Use Save games to download a backup before switching browsers or devices.</p>
+</dialog>
+<dialog id="movie" aria-label="Northstar flyover">
+<form method="dialog"><button aria-label="Close">✕</button></form>
+<video muted playsinline controls preload="none"></video>
+</dialog>
+</body></html>

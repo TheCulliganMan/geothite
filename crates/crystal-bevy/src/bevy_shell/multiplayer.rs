@@ -870,7 +870,7 @@ impl MultiplayerRuntime {
                 self.session_settled = self.session.is_some();
             }
             crystal_net::hosted::ServerMessage::Error { code, message } => {
-                if matches!(code.as_str(), "invalid_request" | "chat_error") {
+                if matches!(code.as_str(), "invalid_request" | "chat_error" | "link_error") {
                     if code == "invalid_request" {
                         self.direct_mode = None;
                     }

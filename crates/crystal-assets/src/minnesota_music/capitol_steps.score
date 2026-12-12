@@ -1,0 +1,55 @@
+// Capitol Steps • St Paul, a parade in D major, 4/4
+// A three-note climb out of Union Depot. First the snare, then the whole band.
+-:2 A4:3! - A4:2 D5:3! - E4:2 F#4 A4        | -:6 E4:2. F#4:3 - C#4:3. -                   | -:2 A2:3 - A2:2 D3:3 - A2:3 -      | s.g...rsK...n.g.
+@loop
+// Up the hill • brass call and offbeat reeds
+D5:3! - C#5 B4 A4:5= -:2 E4 F#4 A4     | -:2 F#4:2. -:2 D4:2. - F#4:2 G4 A4:3. - | - D3:2 - A2:3 - D3:3 - C#3:2 B2:2 | d.c.n..cd.c.n.gg
+B4:3! - A4 G4 F#4:4= G4:2 B4:2 -:2     | -:2 G4:2. -:2 D4:2. -:2 B3:2. D4:2 E4:2 | G2:3 - D3:3 - G2:3 - A2:2 A#2:2  | d..gn.h.d.c.n.c.
+F#4:2 B4:2 D5:3 - C#5:2 D5 E5 F#5:3! - | D4:3 - F#4:3 - A4:2 B4:2 D5:2 B4:2     | B2:3 - F#3:3 - D3:3 - F#3:3 -    | d.ccn.cdu.c.n.cc
+E5:3= D5 C#5:4 -:5 A4 B4 C#5           | C#5:2~ A4:2 E4:3 - C#4:2 E4:2 G4:2 A4:2 | A2:3 - E3:3 - A3:2 E3:2 C#3:2 A2:2 | d...n.cgdr.rnggn
+@mix 10 9 2 3
+D5:3! - C#5 B4 A4:5= -:2 E4 F#4 A4     | -:2 A3 D4 F#4:2 A4:2 D5:3~ C#5 B4 A4 F#4 E4 | F#2:3 A2 D3:3 C#3 B2:2 F#2:2 A2:2 D#3:2 | d.c.n..cd.c.n.gg
+B4:3! - C#5 D5 E5:4= D5:2 B4:3 -       | E4:3! B3 E4 G#4 B4:2 - G#4 B4 D5 E5:3~ - | E2:3 - B2:3 - E3:3 - G#2:3 -     | d..gn.h.d.c.n.c.
+A4:2 G4:2 A#4:4^ A4:2 G4:2 E4:3 -      | D4:3 B3 D4:2 G4:2 A4:3 G4 E4:2 C#4:2   | G2:3 - D3:3 - A2:3 - E3:3 -      | d.ccn.cdu.c.n.cc
+D4:6= -:4 D5:2. - C#5:2. -             | F#3:2 A3 D4 F#4:3 A4 B4:2 A4 F#4 D4:4  | D3:4 A2:3 - D3:3 - A#2:4         | d...t...n.ggr.rn
+// The shop windows • the lower voice takes the tune in B minor
+@pulse 0 2
+@mix 11 8 2 3
+-:2 F#5:2. -:2 D5:2. -:2 B4:2. D5 C#5 B4 A4 | B3:3! - D4 E4 F#4:4= A4:2 F#4:2 D4:2   | B2:5 F#3:2 - B2:3 - D3:3 -       | d.c.n..cd.c.n.gg
+C#5:3^ - A#4:3 - C#5:2. -:2 F#5:2. -:2 | C#4:3! - F#4 A#4 C#5:4= A#4:2 F#4:2 C#4:2 | A#2:5 F#3:2 - C#3:3 - F#2:3 -    | d..gn.h.d.c.n.c.
+-:2 E5:2. -:2 C#5:2. -:2 A4:2. C#5 B4 A4 G4 | E4:3! - A4 B4 C#5:4= B4:2 A4:2 E4:2    | A2:5 E3:2 - C#3:3 - E3:3 -       | d.ccn.cdu.c.n.cc
+B4:2 G#4:2 E4:2 B3:2 - E5:3^ D5:2 B4:2 | G#4:4 B4:3 - E4:6= -:2                 | G#2:5 B2:2 - E3:3 - D3:2 B2:2    | d...n.cgdr.rnggn
+D5:4= -:3 D5 E5:2 F#5:2 G5:3! -        | B3:3! - D4 E4 F#4:4= A4:2 B4:2 D5:2    | G2:3 - D3:3 - G3:2 D3:2 B2:2 G2:2 | d.c.n..cd.c.n.gg
+F#5:3 E5 D5:3 - A4:2. - A4 B4:2 A4:2   | A4:2 G4:2 F#4:4 D4:3 - F#4:2 E4:2      | F#2:3 - A2:3 - D3:3 - C#3:2 B2:2 | d..gn.h.d.c.n.c.
+G#4:2 C#5:2 E5:3 F5 G#5:3 - F5:2 C#5:2 | F4:4 G#4:2 A4:2 B4:3 - G#4:2 F4:2      | C#3:3 - G#2:3 - C#3:3 - E3:2 F3:2 | d.ccn.cdu.c.n.cc
+C#5:2 B4:2 A#4:3 - -:3 F#4 G#4 A#4 B4 C#5 | F#4:2 G#4:2 F#4:3 - C#4:3 - F#4:4      | F#3:4 C#3:3 - F#2:3 - A#2:4      | d...n..gr.rrn.gn
+// Long view over the river • the short steps turn into broad arcs
+@pulse 2 1
+D5:7^ B4 A4:2 G4:2 D5:4                | G4:3 - B3:2 D4:2 G4:2 F#4:2 E4:2 D4:2  | G2:7 - D3:5 -:2 G2               | u...b.t...u.b...
+C#5:2 D5:2 A4:6= -:2 D4 E4 F#4 A4      | E4:2 F#4:2 D4:3 - F#4:2 A4:2 C#5:2 A4:2 | F#2:7 - A2:4 D3:4                | u...b..t..u.b.t.
+B4:7^ A4 G4:2 F#4:2 B4:4               | E4:3 - G3:2 B3:2 E4:2 D4:2 C#4:2 B3:2  | E2:7 - B2:5 -:2 E3               | u...b.t...u.b...
+A4:2 B4:2 F#4:6= -:3 D4 F#4 B4         | C#4:2 D4:2 B3:3 - D4:2 F#4:2 A4:2 F#4:2 | B2:7 - D3:4 F#3:4                | u...b..t..u.b.t.
+D5:7^ C#5 D5:2 E5:2 G5:4               | B4:2 A4:2 G4:3 - F#4:2 G4:2 B4:2 D5:2  | G2:5 - D3:2 G3:4 D3:4            | d.c.n..cd.c.n.gg
+F#5:2 E5:2 D5:4= -:2 A4:2 B4:2 D5:2    | D5:2 C#5:2 A4:3 - F#4:2 D4:2 F#4:2 A4:2 | F#2:5 - A2:2 D3:4 A2:4           | d..gn.h.d.c.n.c.
+E5:3! D5 B4:2 G4:2 E4:3 G4 A4 B4 C#5 D5 | B4:3 - G4:2 E4:2 B3:3 - C#4:2 E4:2     | E2:4 B2:4 E3:4 G3:4              | d.ccn.cdu.c.n.cc
+C#5:7= - E5:3 - A5:3~ -                | E4:3 - G4:3 - C#5:3 - E5:3~ -          | A2:3 - E3:3 - A3:3 - A2:3 -      | d...n...r.g.n...
+// A cloud crosses the dome • the march becomes a minor-key canon
+@pulse 1 0
+D5:3! - C5 A#4 A4:5= -:2 E4 F4 A4      | F4:5^ -:3 D4:3! - C4 A#3 A3:2          | D3:6 A2:2 D3:6 -:2               | d.c.n..cd.c.n.gg
+C5:3! - A#4 A4 G4:5= -:2 D4 E4 G4      | G3:3 -:2 E3 G3 C4 C4:3! - A#3 A3 G3:2  | C3:6 G2:2 C3:6 -:2               | d..gn.h.d.c.n.c.
+A#4:3! - A4 G4 F4:5= -:2 C4 D4 F4      | F3:3 -:2 D3 F3 A#3 A#3:3! - A3 G3 F3:2 | A#2:6 F3:2 A#2:6 -:2             | d.ccn.cdu.c.n.cc
+A4:4 C5:3 - F5:6^ E5:2                 | F3:3 A3 C4:2 F4:2 A4:4 C5:4            | A2:6 C3:2 F3:4 C3:2 A2:2         | d...n.cgdr.rnggn
+D5:3 - G4:2 A#4:2 D5:3 - G5:3 -        | A#4:4 G4:3 - D4:2 G4:2 A#4:2 D5:2      | G2:3 - D3:3 - G3:3 - D3:3 -      | d.c.n..cd.c.n.gg
+F5:2 D#5:2 A#4:2 G4:2 D#4:3 - G4:2 A#4:2 | G4:3 - G4:2 D#4:2 A#3:3 - D#4:2 G4:2   | D#3:3 - A#2:3 - D#3:3 - G3:3 -   | d..gn.h.d.c.n.c.
+A4:2 D5:2 E5:3 - D5:2 C#5:2 A4:3 -     | F4:2 A4:2 G4:3 - F4:2 E4:2 C#4:3 -     | A2:3 - E3:3 - A2:3 - E3:3 -      | d.ccn.cdu.c.n.cc
+A4:2. - A4 D5:2 C#5:2 E5:2 A4:2 - E4 F#4 A4 | C#4:2. - C#4 F4:2 E4:2 G4:2 C#4:2 -:4  | A2:2 - A2 E3:2 A2:2 C#3:2 E3:2 -:4 | n..gd.n.n.g.rgnn
+// The parade reaches the doors • the opening returns against a running descant
+@pulse 1 2
+D5:3! - C#5 B4 A4:5= -:2 E4 F#4 A4     | F#4:2 A4:2 F#4 E4 D4:2 F#4:2 A4:2 D5:2 F#5:2 | D3:3 - A2:3 - D3:3 - C#3:2 B2:2  | d.c.n..cd.c.n.gg
+B4:3! - A4 G4 F#4:4= G4:2 B4:2 -:2     | G5:2. - D5 B4 A4 G4:2 D4:2 E4:2 G4:2 D5:2 | G2:3 - D3:3 - G2:3 - A2:2 A#2:2  | d..gn.h.d.c.n.c.
+F#4:2 B4:2 D5:3 - C#5:2 D5 E5 F#5:3! - | D4:2 F#4:2 B4:2 D5:2 E5:2 F#5 G5 D5:2 B4:2 | B2:3 - F#3:3 - D3:3 - F#3:3 -    | d.ccn.cdu.c.n.cc
+E5:3= D5 C#5:4 -:5 A4 B4 C#5           | C#5:2~ A4:2 E4:3 - C#4 E4 G4 A4 C#5:2 E5:2 | A2:3 - E3:3 - A3:2 E3:2 C#3:2 A2:2 | d...n.cgdr.rnggn
+D5:3! - F#5:2 A5:4= G5:2 F#5:2 E5:2    | A4:3 - D5:2 F#5:4= E5:2 D5:2 C#5:2     | F#2:3 - A2:3 - D3:3 - C#3:4      | d.c.n..cd.c.n.gg
+D5:3 E5 F#5:2 E5:2 D5:2 B4:2 G4:2 B4:2 | B4:3 C#5 D5:2 C#5:2 B4:2 G4:2 D4:2 G4:2 | G2:3 - D3:3 - B2:3 - G2:3 -      | d..gn.h.d.c.n.c.
+A4:2 F#4:2 D5:4= E5:2 D5:2 C#5:3 -     | F#4:2 D4:2 A4:4= G4:2 F#4:2 E4:3 -     | A2:3 - D3:3 - A2:3 - E3:3 -      | d.ccn.cdu.c.n.cc
+D5:5= -:3 A4:2. - E4:2 F#4 A4:2        | F#4:3! - A4:2 F#4 E4 C#4:2. -:2 G4:3 -     | D3:3 - F#2:3 - A2:3 - C#3:3 -    | d...n.g.d...n.g.

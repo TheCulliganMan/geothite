@@ -1,4 +1,4 @@
-//! Authentic snow backing for the imported Falls forest drawing.
+//! Snow backing for the imported forest drawing on Minnesota's winter sheets.
 use super::{CellShape, GridGeometry, TreePlacement, VisualTile};
 
 pub(super) fn sample(
@@ -9,18 +9,29 @@ pub(super) fn sample(
     tree: TreePlacement,
 ) -> Option<usize> {
     let source = &cells[tree.row * geometry.width + tree.column].source;
-    if map != "MnInternationalFalls"
-        || source.tileset_id.as_ref() != "forest"
-        || source.metatile_id != 0x05
-    {
+    if source.tileset_id.as_ref() != "forest" || source.metatile_id != 0x05 {
         return None;
     }
-    // This private block is the imported winter snow floor. Borrow its real
-    // texture from this frame; never relabel it as native forest lawn or use
-    // a different atlas's numerically coincident glyph.
+    // Each sheet imports the same crown onto a different snow floor.
+    // Borrow a real, flat sample only from the matching ground drawing.
+    let (sheet, block, glyph) = match map {
+        "MnInternationalFalls" => ("mn_international_falls", 0x80, None),
+        "MnEly" => ("kanto", 0x0a, Some(0x2c)),
+        "MnRainyRiverIcefields" | "MnElyShorePass" => ("johto", 1, Some(5)),
+        "MnR13C00R00" => ("johto", 2, Some(5)),
+        _ if matches!(
+            crate::minnesota::chunk(map),
+            Some("MnR12" | "MnR13" | "MnR17")
+        ) =>
+        {
+            ("johto", 1, Some(5))
+        }
+        _ => return None,
+    };
     cells.iter().zip(shapes).position(|(tile, shape)| {
-        tile.source.tileset_id.as_ref() == "mn_international_falls"
-            && tile.source.metatile_id == 0x80
+        tile.source.tileset_id.as_ref() == sheet
+            && tile.source.metatile_id == block
+            && glyph.is_none_or(|expected| tile.source.tile_index == expected)
             && matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0.0 })
     })
 }
@@ -94,6 +105,18 @@ mod tests {
                 .any(|position| position[1] > 8.0)
         );
         assert_eq!(mesh.textured.quad_count(), 16);
+        super::super::super::new_bark::polish_world_surfaces(
+            &mut mesh,
+            "MnInternationalFalls",
+            &cells,
+            &geometry,
+            [0, 0],
+        );
+        assert_eq!(
+            mesh.textured.quad_count(),
+            0,
+            "continuous snow under the canopy"
+        );
         assert_eq!(
             claimed,
             (0..20).map(|index| index % 5 < 4).collect::<Vec<_>>()
@@ -118,5 +141,15 @@ mod tests {
             [0, 0]
         ));
         assert!(refused.solid.positions.is_empty());
+        for tile in &mut frame.tiles {
+            if tile.source.metatile_id == 0x7f {
+                tile.source.tileset_id = "kanto".into();
+                tile.source.metatile_id = 0x0a;
+                tile.source.tile_index = 0x2c;
+            }
+        }
+        let cells: Vec<_> = frame.tiles.iter().collect();
+        assert_eq!(sample("MnEly", &cells, &shapes, &geometry, tree), Some(4));
+        assert!(sample("MnInternationalFalls", &cells, &shapes, &geometry, tree).is_none());
     }
 }

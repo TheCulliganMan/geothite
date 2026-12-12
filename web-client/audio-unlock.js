@@ -41,8 +41,10 @@ export function mountGameAudio(wasm, document, { button, canvas, storage, params
   let muted = development || storage.getItem('crystal.audio.preference') === 'muted';
   let audioState = 'idle';
   const update = () => {
-    wasm.crystal_set_muted(muted);
-    button.dataset.audible = String(!muted && audioState === 'ready');
+    // Leaving the game in Northstar must not overwrite a deliberate preference.
+    const quiet = muted || document.defaultView?.frameElement?.hidden === true;
+    wasm.crystal_set_muted(quiet);
+    button.dataset.audible = String(!quiet && audioState === 'ready');
     button.setAttribute('aria-pressed', String(muted));
     button.setAttribute('aria-label', development ? 'Sound muted in development'
       : muted || audioState !== 'ready' ? 'Enable sound' : 'Mute sound');
@@ -57,6 +59,7 @@ export function mountGameAudio(wasm, document, { button, canvas, storage, params
   // Muted playback still advances source WaitSFX timing in development.
   // Keep gesture-driven activation, with master gain fixed at zero.
   if (development) return resume;
+  document.addEventListener('northstar-visibility', update);
   button.addEventListener('click', event => {
     muted = muted || audioState !== 'ready' ? false : true;
     update();

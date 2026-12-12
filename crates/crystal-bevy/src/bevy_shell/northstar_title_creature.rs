@@ -4,6 +4,7 @@
 //! the face rigid, bends the chest around a fixed hip, and joins both wrists
 //! to their shoulders. Empty source pixels remain empty through every pose.
 
+use super::northstar_volume::{self, Camera, Scanline, Section, View};
 use image::{Rgba, RgbaImage};
 
 const CYAN: Rgba<u8> = Rgba([99, 206, 239, 255]);
@@ -16,6 +17,9 @@ const CHEST: i32 = 92;
 // Both legs begin below this seam. Keeping it fixed preserves their complete
 // contours, not merely the bottom row where the feet touch the water.
 const HIP: i32 = 104;
+// Fixed-point joint coordinates defer rounding until the projected cell
+// reaches the LCD. The classic compositor retains its integer pose table.
+const SUBPIXELS: i32 = 64;
 
 // Follow the visible material toward the near rim of the hollow torso. The
 // path ends at that rim: it never paints the empty space inside the creature.
@@ -115,11 +119,12 @@ struct Pixel {
 /// Native title pixels and their explicitly authored articulation/current paths.
 pub(super) struct Creature {
     pixels: Vec<Option<Pixel>>,
+    volume: Option<Vec<Section>>,
 }
 
 impl Creature {
     /// Reads the current title's creature without changing or copying a catalog.
-    pub(super) fn from_title(title: &RgbaImage) -> Self {
+    pub(super) fn from_title(title: &RgbaImage, view: View) -> Self {
         let inward = current_points(INWARD_CURRENT);
         let returning = current_points(RETURNING_CURRENT);
         let mut pixels = vec![None; GRID_WIDTH * GRID_HEIGHT];
@@ -147,7 +152,9 @@ impl Creature {
                 });
             }
         }
-        Self { pixels }
+        let volume = (view == View::Modeled)
+            .then(|| northstar_volume::sections(GRID_WIDTH, GRID_HEIGHT, |i| pixels[i].is_some()));
+        Self { pixels, volume }
     }
 
     /// Draws over a scene whose original creature has already been removed.
@@ -175,8 +182,10 @@ impl Creature {
                 (416, REST),
                 (480, REST),
             ],
+            self.volume.is_some(),
         );
-        self.draw_pose(out, pose, Some(frame));
+        let phase = frame as f32 * std::f32::consts::TAU / 480.0;
+        self.draw_pose(out, pose, Some(frame), -0.12 - 0.21 * phase.sin());
     }
 
     /// Performs the title's 180-frame anticipation, open-handed release, and rest.
@@ -195,32 +204,66 @@ impl Creature {
                 (160, REST),
                 (180, REST),
             ],
+            self.volume.is_some(),
         );
         let current = match frame {
             56..112 => Some(32 + (frame - 56) * 2),
             112..176 => Some(256 + (frame - 112) * 3),
             _ => None,
         };
-        self.draw_pose(out, pose, current);
+        let travel = (1.0 - frame as f32 / 180.0).clamp(0.0, 1.0);
+        self.draw_pose(out, pose, current, -0.12 + 0.68 * travel * travel);
     }
 
-    fn draw_pose(&self, out: &mut RgbaImage, pose: Pose, current: Option<u32>) {
-        for part in [Part::Body, Part::LeftForearm, Part::RightForearm] {
-            for y in (44..132).step_by(2) {
-                let source_y = native_coordinate(source_y(y, pose, part));
-                for x in (20..140).step_by(2) {
-                    let source_x = native_coordinate(x - horizontal_offset(source_y, pose, part));
+    /// The lake camera arcs to the title's opening angle as starlight
+    /// reaches the far bank. End on the same silhouette before the dissolve.
+    pub(super) fn settle(&self, out: &mut RgbaImage, frame: u32) {
+        let t = frame.min(80) as f32 / 80.0;
+        let yaw = -0.12 + 0.68 * t * t * (3.0 - 2.0 * t);
+        self.draw_pose(out, REST, None, yaw);
+    }
+
+    fn draw_pose(&self, out: &mut RgbaImage, pose: Pose, current: Option<u32>, yaw: f32) {
+        let modeled = self.volume.is_some();
+        let scale = if modeled { SUBPIXELS } else { 1 };
+        for y in (44..132).step_by(if modeled { 1 } else { 2 }) {
+            // Torso twist diminishes from the shoulders to the planted legs.
+            let weight = ((120 - y) as f32 / 32.0).clamp(0.0, 1.0);
+            let mut line = Scanline::new(out, Camera::new(80, yaw * weight, 2), y);
+            for part in [Part::Body, Part::LeftForearm, Part::RightForearm] {
+                let row = source_y(y * scale, pose, part, scale);
+                let base = if modeled {
+                    row / scale
+                } else {
+                    native_coordinate(row)
+                };
+                let shift = horizontal_offset(base, pose, part);
+                // A slight bank into the turn leads with the near shoulder.
+                // Taper the roll through the crown and down to the hip.
+                let roll = yaw * 0.085 * ((y - 44) as f32 / 10.0).min(1.0) * weight;
+                for source_x in (20..140).step_by(2) {
+                    let source_y = if modeled {
+                        (row as f32 / scale as f32 + 0.5 + (source_x - 80) as f32 * roll).floor()
+                            as i32
+                    } else {
+                        base
+                    };
                     let Some(pixel) = self.source_pixel(source_x, source_y) else {
                         continue;
                     };
                     if pixel.part != part {
                         continue;
                     }
-                    let color = current.map_or(pixel.color, |phase| current_color(pixel, phase));
-                    for dy in 0..2 {
-                        for dx in 0..2 {
-                            put_pixel(out, x + dx, y + dy, color);
-                        }
+                    let color =
+                        current.map_or(pixel.color, |phase| current_color(pixel, phase, modeled));
+                    if let Some(volume) = &self.volume {
+                        line.draw(
+                            source_x as f32 + shift as f32 / scale as f32,
+                            volume[source_y as usize / 2 * GRID_WIDTH + source_x as usize / 2],
+                            color,
+                        );
+                    } else {
+                        line.paint(source_x - native_coordinate(-shift), color);
                     }
                 }
             }
@@ -243,14 +286,23 @@ pub(super) fn is_creature_pixel(x: u32, y: u32, pixel: Rgba<u8>) -> bool {
     (24..136).contains(&x) && (44..132).contains(&y) && matches!(pixel, CYAN | DEEP_WATER | OUTLINE)
 }
 
-fn pose_at(frame: u32, keyframes: &[(u32, Pose)]) -> Pose {
+fn pose_at(frame: u32, keyframes: &[(u32, Pose)], modeled: bool) -> Pose {
     for pair in keyframes.windows(2) {
         let (start, from) = pair[0];
         let (end, to) = pair[1];
         if frame <= end {
+            let sample = |a: i32, b: i32| {
+                if modeled {
+                    let t = (frame - start) as f32 / (end - start) as f32;
+                    let eased = t * t * (3.0 - 2.0 * t);
+                    (SUBPIXELS as f32 * (a as f32 + (b - a) as f32 * eased)).round() as i32
+                } else {
+                    interpolate(frame as i32, start as i32, end as i32, a, b)
+                }
+            };
             let blend = |a: Offset, b: Offset| Offset {
-                x: interpolate(frame as i32, start as i32, end as i32, a.x, b.x),
-                y: interpolate(frame as i32, start as i32, end as i32, a.y, b.y),
+                x: sample(a.x, b.x),
+                y: sample(a.y, b.y),
             };
             return Pose {
                 head: blend(from.head, to.head),
@@ -263,32 +315,39 @@ fn pose_at(frame: u32, keyframes: &[(u32, Pose)]) -> Pose {
     REST
 }
 
-fn source_y(target: i32, pose: Pose, part: Part) -> i32 {
+fn source_y(target: i32, pose: Pose, part: Part, scale: i32) -> i32 {
+    let head = HEAD_BASE * scale;
+    let chest = CHEST * scale;
+    let hip = HIP * scale;
     let hand = match part {
         Part::Body => {
-            if target <= HEAD_BASE + pose.head.y {
+            if target <= head + pose.head.y {
                 return target - pose.head.y;
             }
-            if target <= CHEST + pose.chest.y {
+            if target <= chest + pose.chest.y {
                 return interpolate(
                     target,
-                    HEAD_BASE + pose.head.y,
-                    CHEST + pose.chest.y,
-                    HEAD_BASE,
-                    CHEST,
+                    head + pose.head.y,
+                    chest + pose.chest.y,
+                    head,
+                    chest,
                 );
             }
-            if target <= HIP {
-                return interpolate(target, CHEST + pose.chest.y, HIP, CHEST, HIP);
+            if target <= hip {
+                return interpolate(target, chest + pose.chest.y, hip, chest, hip);
             }
             return target;
         }
         Part::LeftForearm => pose.left_hand,
         Part::RightForearm => pose.right_hand,
     };
-    let wrist = 94 + body_offset(94, pose.head.y, pose.chest.y);
-    if target <= 108 + hand.y {
-        interpolate(target, wrist, 108 + hand.y, 94, 108)
+    let wrist = 94 * scale + body_offset(94, pose.head.y, pose.chest.y);
+    if target < wrist {
+        // A banked arm samples neighboring rows. Continue above the wrist
+        // instead of repeating its first occupied row up the entire image.
+        target - wrist + 94 * scale
+    } else if target <= 108 * scale + hand.y {
+        interpolate(target, wrist, 108 * scale + hand.y, 94 * scale, 108 * scale)
     } else {
         target - hand.y
     }
@@ -322,7 +381,7 @@ fn native_coordinate(value: i32) -> i32 {
     (value + 1).div_euclid(2) * 2
 }
 
-fn current_color(pixel: &Pixel, frame: u32) -> Rgba<u8> {
+fn current_color(pixel: &Pixel, frame: u32, modeled: bool) -> Rgba<u8> {
     if pixel.color == OUTLINE {
         return pixel.color;
     }
@@ -340,6 +399,17 @@ fn current_color(pixel: &Pixel, frame: u32) -> Rgba<u8> {
     let Some((position, head)) = active else {
         return pixel.color;
     };
+    if modeled {
+        // Light travels along the two authored channels, tapering into
+        // the wake behind the moving crest. Never illuminate empty cells.
+        let age = head as f32 + (frame % 4) as f32 / 4.0 - position as f32;
+        let strength = (1.0 - age.abs() / if age < 0.0 { 3.25 } else { 8.5 }).max(0.0);
+        let mut color = pixel.color;
+        for (value, peak) in color.0[..3].iter_mut().zip([185.0, 251.0, 255.0]) {
+            *value = (f32::from(*value) + (peak - f32::from(*value)) * strength * strength) as u8;
+        }
+        return color;
+    }
     let distance = i64::from(head) - i64::from(position);
     match distance {
         -2..=2 => CYAN,
@@ -382,10 +452,4 @@ fn current_position(x: u32, y: u32, points: &[(i32, i32)]) -> Option<u32> {
         }
     }
     nearest
-}
-
-fn put_pixel(out: &mut RgbaImage, x: i32, y: i32, color: Rgba<u8>) {
-    if x >= 0 && y >= 0 && x < out.width() as i32 && y < out.height() as i32 {
-        out.put_pixel(x as u32, y as u32, color);
-    }
 }

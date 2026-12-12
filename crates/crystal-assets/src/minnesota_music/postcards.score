@@ -1,0 +1,65 @@
+// Postcards from the Bluff • G major. Two train whistles echo off the river.
+@mix 10 8 2 0
+B4>D5:4= -:2 D5:4~ -:2                    | -:3 G4:2~ B4:2~ - D4 G4 A4 B4           | G2:5 - D3:3 -:3                     | u.....b.....
+@loop
+
+// First card • a long leap, then a turn back down the bluff.
+@pulse 2 1
+@mix 11 9 2 0
+D5:5= B4 A4:2 G4 B4:3                     | -:3 D4:2 G4 A4:3 G4:2 D4                | G2:4 D3:2 G3:3 D3 B2 A2             | d..c..g..c.u
+-:2 D4 G4 A4 B4 A4:4= F#4 D4              | C5:3~ - A4 G4 F#4 D4 E4 F#4 A4 C5       | F#2:4 D3:2 A2:3 D3 C3 B2            | d..c.ug..c.b
+E4:2 G4 B4:2 D5 E5:4= D5 B4               | B4:3 G4:2 E4 G4 A4 B4 G4 E4 D4          | E2:4 B2:2 E3:3 B2 G2 E2             | d..c..n..c.u
+A4:6= -:2 D4 E4 F#4 A4                    | C4 E4 F#4 A4 B4 C5 D5:3~ C5 B4 A4       | D2:3 A2:3 D3:3 C3 B2 D3             | d..b.cg..ccg
+B4:5= G4 E4:2 D4 G4:3                     | E4 G4 C5 B4 G4 E4 C4:3 E4 D4 C4         | C3:4 G2:2 C3:3 E3 D3 C3             | d..c..g..c.u
+G4:2 A4 B4:2 D5 F#5:3 E5 D5 B4            | B3:3 - D4 G4 A4:2 D5 C5 B4 G4           | B2:3 G2:3 D3:3 G3 D3 B2             | d..c.ug..c.b
+A4:2 D5 C5:3 B4:2 E5 D5:2 C5              | F#4:2 A4 E4:3 D4:2 G4 A4:2 F#4          | A2:3 E3:3 D3:3 C3 B2 A2             | d..c..n..c.u
+B4:6= -:2 D4 G4 A4 B4                     | G4:2 D4 G4 B4 D5 G5:3~ D5 B4 G4         | G2:4 D3:2 G3:3 C3 B2 A2             | d..c.bg..ugg
+
+// The river turns • whistle and mandolin trade places.
+@pulse 1 2
+@mix 9 11 2 3
+E5:3~ - G5 F#5 E5:3~ - B4 G4              | B4:5= G4 E4:2 B3 E4:3                   | E2:3 B2:2 E3 G3:3 D3 B2 G2          | u..b..g..c..
+F#4:3 A4:3 D5:4= -:2                      | -:2 D4 F#4 A4 C5 B4:4 A4 F#4            | F#2:3 A2:3 D3:3 E3 D3 A2            | u..c..g..c.u
+E5:2. - D5:2. - C5:4 B4 A4                | A4:2 G4 E4:2 C4 E4:2 G4 A4:2 C5         | C3:3 E3:2 G3 C3:3 D3 C3 A2          | u.c...g..b.c
+B4:6^ - G4 B4 D5:3~                       | D5:5= B4 G4:3 F#4 E4 D4                 | B2:3 D3:2 G3 D3:3 B2 A2 G2          | u..b..g..ggc
+E5:3 G5:2 E5 C5:2 E5 A4:3                 | C4 E4 A4 B4 C5 E5 A4:2 C5 E5:3          | A2:3 E3:3 C3:3 A2 G2 F#2            | d..c..n..c.u
+-:3 A4 C5 D5 F#5:3 E5 D5 C5               | F#5:3! E5 D5 C5 A4:3 F#4 E4 D4          | D2:3 A2:3 D3:3 C3 A2 F#2            | d..c.un..c.b
+B4:3= -:2 G4 A4:3= - F#4 E4               | G4:2 B4 D5:2 E5 C5:3 A4 F#4 E4          | G2:3 D3:3 A2:3 E3:3                 | d..c..g..c.u
+F#4:6= -:2 D4 G4 A4 B4                    | D4 F#4 A4 D5 E5 F#5 A5:3~ F#5 E5 D5     | D3:3 A2:3 D3:3 C3 B2 A2             | d..c.bg..ugg
+
+// Second card • the answer rises above the whistle.
+@pulse 1 2
+@mix 11 9 2 0
+D5:3= E5 D5 B4 A4:2 G4 B4:3               | G4:2 A4 B4 D5 E5 D4:3 G4 A4 B4          | G2:4 D3:2 G3:3 D3 B2 A2             | u..b..g..c..
+-:2 D4 G4 A4 B4 A4:4= F#4 D4              | F#5:3~ E5 D5 A4 F#4 D4 E4 F#4 A4 C5     | F#2:4 D3:2 A2:3 D3 C3 B2            | u..c..g..c.u
+E4:2 G4 B4:2 D5 G5:4= E5 D5               | B4:3 G4:2 E4 G4 A4 B4 G4 E4 D4          | E2:4 B2:2 E3:3 B2 G2 E2             | u.c...g..b.c
+F#4:2 A4 D5:3 -:2 D4 E4 F#4 A4            | C4 E4 F#4 A4 B4 C5 D5:3~ C5 B4 A4       | D2:3 A2:3 D3:3 C3 B2 D3             | u..b..g..ggc
+B4:5= G4 E4:2 D4 G4:3                     | E4 G4 C5 B4 G4 E4 C4:3 E4 D4 C4         | C3:4 G2:2 C3:3 E3 D3 C3             | d..c..n..c.u
+G4:2 A4 B4:2 D5 F#5:3 E5 D5 B4            | B3:3 - D4 G4 A4:2 D5 C5 B4 G4           | B2:3 G2:3 D3:3 G3 D3 B2             | d..c.un..c.b
+A4:2 D5 C5:3 B4:2 E5 D5:2 C5              | F#4:2 A4 E4:3 D4:2 G4 A4:2 F#4          | A2:3 E3:3 D3:3 C3 B2 A2             | d..c..g..c.u
+B4:6= -:2 D4 G4 A4 B4                     | G4:2 D4 G4 B4 D5 G5:3~ D5 B4 G4         | G2:4 D3:2 G3:3 C3 B2 A2             | d..c.bg..ugg
+
+// Over the bridge • the minor fourth gives way to open fifths.
+@pulse 2 0
+@mix 11 8 2 2
+G5:5= E5 D5:2 C5 E5:3                     | E4 G4 C5 G4 E4 C4 G4:3 - A4 G4          | C3:3 G2:3 E3:3 G2:3                 | d..c..g..c.u
+D#5:5= C5 G4:2 D#4 C4:3                   | D#4 G4 C5 G4 D#4 C4 G4:3 D#4 G4 A4      | C3:3 G2:3 D#3:3 G2:3                | d..c.ug..c.b
+D4:2 G4 B4 D5 E5 F#5:2 G5 D5:3            | B4:4= A4 G4 D4:3 G4 A4 B4               | B2:3 D3:3 G3:3 D3:3                 | d..c..n..c.u
+C5:5~ A4 E4:4 -:2                         | E4 A4 C5 E5 G5 E5 C5:3~ B4 A4 G4        | A2:3 E3:3 A3:3 G3:3                 | d..b.cg..ccg
+A4:3 C5:2 E5 G5:3 E5 D5 C5                | C4:3 E4 G4 A4 C5:3 D5 C5 A4             | A2:3 C3:3 E3:3 D3 C3 A2             | d..c..g..c.u
+B4:4 A4 G4 F#4:2 A4 D5:3                  | G4:4 F#4 E4 D4:2 F#4 A4:3               | G2:4 B2:2 D3:4 F#2:2                | d..c.ug..c.b
+E5:2 F#5 G5:3 A5:2 G5 F#5 E5 D5           | G4:2 B4 E5:3 D5:2 B4 A4 G4 F#4          | E2:3 B2:3 C3:3 E3:3                 | d..c..n..c.u
+A4:5^ -:3 D4 G4 A4 B4                     | D4 A4 D5 A4 D5 F#5 A5:3. G5 F#5 E5      | D3:3 A2:3 D3:3 C3 B2 A2             | d..c.bg..ugg
+
+// Return • the mandolin gives the pickup back to the whistle.
+@pulse 2 1
+@mix 11 9 2 0
+D5:5= B4 A4:2 G4 B4:3                     | B3 D4 G4 A4 B4 D5 D4:3 G4 A4 B4         | G2:4 D3:2 G3:3 D3 B2 A2             | d..c..g..c.u
+-:2 D4 G4 A4 B4 A4:4= F#4 D4              | C5:3~ - A4 G4 F#4 D4 E4 F#4 A4 C5       | F#2:4 D3:2 A2:3 D3 C3 B2            | d..c.ug..c.b
+E4:2 G4 B4:2 D5 E5:4= D5 B4               | B4:3 G4:2 E4 G4 A4 B4 G4 E4 D4          | E2:4 B2:2 E3:3 B2 G2 E2             | d..c..n..c.u
+A4:6= -:2 D4 E4 F#4 A4                    | C4 E4 F#4 A4 B4 C5 D5:3~ C5 B4 A4       | D2:3 A2:3 D3:3 C3 B2 D3             | d..b.cg..ccg
+B4:5= G4 E4:2 D4 G4:3                     | E4 G4 C5 B4 G4 E4 C4:3 E4 D4 C4         | C3:4 G2:2 C3:3 E3 D3 C3             | d..c..g..c.u
+G4:2 A4 B4:2 D5 F#5:3 E5 D5 B4            | B3:3 - D4 G4 A4:2 D5 C5 B4 G4           | B2:3 G2:3 D3:3 G3 D3 B2             | d..c.ug..c.b
+A4:2 D5 C5:3 B4:2 E5 D5:2 C5              | F#4:2 A4 E4:3 D4:2 G4 A4:2 F#4          | A2:3 E3:3 D3:3 C3 B2 A2             | d..c..n..c.u
+@mix 11 9 2 7
+B4:3 D5:3~ -:2 D4 G4 A4 B4                | G4:2 D4 G4:3 -:2 B3:3 -                 | G2:4 D3:2 C3:2 B2:2 A2 -            | d..c..b.....

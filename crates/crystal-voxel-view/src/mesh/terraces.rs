@@ -394,6 +394,8 @@ pub(super) fn finish_with_source_regions(
     }
     let rigid = (!mesh.rigid_buildings.is_empty())
         .then(|| super::rigid_buildings::owners(mesh.solid.positions.len(), &mesh.rigid_buildings));
+    let paint = (!mesh.rigid_paint.is_empty())
+        .then(|| super::rigid_buildings::owners(mesh.textured.positions.len(), &mesh.rigid_paint));
     for (domain, surface) in [
         &mut mesh.solid,
         &mut mesh.textured,
@@ -407,12 +409,17 @@ pub(super) fn finish_with_source_regions(
             surface,
             cells,
             &field,
-            if domain == 0 { rigid.as_deref() } else { None },
+            match domain {
+                0 => rigid.as_deref(),
+                1 => paint.as_deref(),
+                _ => None,
+            },
             map == "BlackthornCity",
             map,
         );
     }
     super::rigid_buildings::lift(&mut mesh.solid, &mesh.rigid_buildings, &field);
+    super::rigid_buildings::lift(&mut mesh.textured, &mesh.rigid_paint, &field);
     append_drop_faces_with_lips_on_map(
         &mut mesh.solid,
         cells,

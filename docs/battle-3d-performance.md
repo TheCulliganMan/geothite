@@ -119,6 +119,41 @@ Choose FIGHT and HYPER BEAM through the normal menu. Use `--psychic` for the
 other fixture. `--reduced-flashes` or F4 limits contrast while retaining source
 timing and gameplay. F3 restores classic presentation.
 
+### Minnesota signature moves
+
+The native battle preview can play one learned move in the isolated Devil’s
+Kettle fixture. It reads the animation program from the supplied pack and
+queues it once after warmup. The recording includes the lead-in and recovery.
+Add `--record-on-move` to start on the first move cue.
+
+```sh
+cargo build --release --locked -p crystal-bevy --features location-tester \
+  --example immersive_battle_3d
+CRYSTAL_CAPTURE_CLOCK=game CRYSTAL_CAPTURE_FPS=30 \
+CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image \
+  target/release/examples/immersive_battle_3d \
+  content-packs/minnesota-battles-v01.crystalpack \
+  --wild-species VOYAGEAR --study-move PADDLE_SWEEP \
+  --size 960x720 --record target/voyagear-study --seconds 3
+```
+
+Use an empty output directory for each run. The lead must learn the move by
+level 60 in that pack. The study issues no battle command, applies no damage
+and uses no player save. Inspect `battle-timing.csv` alongside the frames to
+check the move cue, modeled species and source frame. The game clock samples
+presentation at fixed intervals. Use a separate wall-clock measurement for
+performance.
+
+On Windows with MSVC, give the preview a larger main-thread stack when
+building with unoptimized pack tooling. This command worked with the
+Minnesota Battles pack and leaves the desktop client unchanged.
+
+```powershell
+cargo rustc --release --locked -p crystal-bevy --features location-tester `
+  --example immersive_battle_3d --config 'profile.release.package.crystal-assets.opt-level=0' `
+  --config 'profile.release.package.crystal-assets.codegen-units=8' -- -C link-arg=/STACK:33554432
+```
+
 Native overrides are independent: `CRYSTAL_BATTLE_LIGHTING=pbr|vertex` and
 `CRYSTAL_BATTLE_QUALITY=native|balanced|performance`. Scene scales are 1.0, 0.75
 and 0.5 per dimension; HUD resolution is unchanged. Explicit PBR/native restores

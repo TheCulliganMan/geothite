@@ -30,6 +30,9 @@ pub struct WorldStreamStatus {
     pub promotions: u64,
     basis: Option<VisualWorldFrame>,
     origin: IVec2,
+    // The first centered native window is already being meshed by the
+    // foreground. Release this guard permanently as soon as the trainer moves.
+    stationary_start: Option<Vec2>,
 }
 
 impl WorldStreamStatus {
@@ -42,11 +45,13 @@ impl WorldStreamStatus {
             self.target = None;
             return;
         }
+        let first_window = self.basis.is_none();
         if self
             .basis
             .as_ref()
             .is_none_or(|old| old.map_id != frame.map_id)
         {
+            self.stationary_start = None;
             self.origin = self
                 .basis
                 .as_ref()
@@ -73,15 +78,31 @@ impl WorldStreamStatus {
             self.target = None;
             return;
         };
+        let offset = (footing::actor_ground_point(frame, player) - frame.center) / frame.tile_size;
         let source = frame.grid_origin.as_vec2()
             + frame.grid_size.as_vec2() * 0.5
-            + (footing::actor_ground_point(frame, player) - frame.center) / frame.tile_size
-                * Vec2::new(1.0, -1.0);
+            + offset * Vec2::new(1.0, -1.0);
         if !source.is_finite() {
             self.target = None;
             return;
         }
         let global = source + self.origin.as_vec2();
+        // On a fresh outdoor load the snapped window can differ by just a
+        // few cells. Building both competes with the first visible frame.
+        // Never delay a late off-center window or browser worker recovery.
+        if cfg!(not(target_arch = "wasm32"))
+            && first_window
+            && frame.map_id.starts_with("Mn")
+            && frame.grid_size.min_element() >= 192
+            && offset.abs().max_element() <= WINDOW_STRIDE * 0.5
+        {
+            self.stationary_start = Some(global);
+        }
+        if self.stationary_start == Some(global) {
+            self.target = None;
+            return;
+        }
+        self.stationary_start = None;
         let center =
             (global / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
         self.target = Some(WorldStreamTarget {
@@ -215,6 +236,29 @@ mod tests {
             .into(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn minnesota_initial_coverage_waits_only_for_first_motion() {
+        let mut frame = outdoor();
+        frame.map_id = "MnBoundaryWaters".into();
+        frame.grid_size = UVec2::splat(216);
+        let mut stream = WorldStreamStatus::default();
+        stream.update(&frame);
+        frame.actors[0].facing = Some(Vec2::Y);
+        stream.update(&frame);
+        assert!(stream.target.is_none());
+        frame.actors[0].center.x += 1.;
+        stream.update(&frame);
+        assert!(stream.target.is_some());
+        frame.actors[0].center.x -= 1.;
+        stream.update(&frame);
+        assert!(stream.target.is_some());
+        frame.actors[0].center.x += 12. * frame.tile_size.x;
+        let mut late = WorldStreamStatus::default();
+        late.update(&frame);
+        assert!(late.target.is_some());
     }
 
     #[test]

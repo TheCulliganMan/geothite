@@ -1,0 +1,45 @@
+// Screen Door Morning • Winona, G major, 6/8
+// Two knocks. A sleepy answer. The pickup turns upward on the return.
+-:3 D4:3~ - G4:2 D5 B4 G4           | G3:2. - B3:2. - D4:3 -:3           | -:3 G2:5 D3:3 -              | k..b........
+@loop
+// A • porch swing. The sixth hangs over the first change of bass.
+E5:4= D5 B4 A4:3 G4:2 -                | -:3 G4:2. - D4:2 B3 D4:2 -             | G2:4 D3:2 G3:3 D3:2 -            | d..c..g..c..
+B4:3= A4 G4 D4 F#4:3 -:3               | D4:2 -:2 B3:2 A3:3 D4 E4 F#4           | F#2:4 D3:2 A2:4 D3:2             | d..b.ug..h.b
+G4:2 B4 D5:3! -:2 D5 E5:2 G5           | E4:3 - B3:2 E4:4 G4:2                  | E2:4 B2:2 E3:4 B2:2              | d..c..n..c..
+F#5:4^ D5 B4 A4:2 -:4                  | A4:3 D4:2 - - B3 D4 F#4:3              | D2:4 A2:2 D3:3 C3:3              | d..b..g.c.uc
+@mix 10 9 2 0
+E5:4= D5 B4 A4:3 G4:2 -                | G3:2 C4 E4:2 G4 A4:2 G4 E4:3           | C3:3 E3:2 D3 C3:3 B2:2 A2        | d..c..g..c..
+D5:2 G4 B4:3 -:2 E4 G4:2 B4            | D4:3 - G4 A4 B4:3~ - G4 D4             | B2:4 G2:2 D3:4 G2:2              | d..b.ug..h.b
+C5:3 B4 A4 G4 A4:3 D4:2 E4             | C4:4 E4:2 D4:3 A3 B3 C4                | A2:4 E3:2 D3:4 F#2:2             | d..c..n..c..
+G4:5= - -:3 D5 B4 G4                   | B3:3 D4 G4 A4 B4:2 A4 G4:3~            | G2:4 D3:2 G3:3 -:3               | u..t..b.b.t.
+// A' • the answering voice heads out first.
+@pulse 2 1
+@mix 11 8 2 0
+-:3 G4:2. - D4:2 B3 D4:2 -             | E5:4= D5 B4 A4:3 G4:2 -                | G2:4 B2:2 D3:3 B2:2 -            | d..c..g..c..
+D4:2 -:2 B3:2 A3:3 D4 E4 F#4           | B4:3= A4 G4 D4 F#4:3 -:3               | F#2:4 A2:2 D3:4 F#3:2            | d..b.ug..h.b
+G4:3 B4:2 D5 E5:3 -:3                  | -:2 B3 D4:3! G4:2 - G4 B4 D5           | E3:4 B2:2 G2:4 B2:2              | d..c..n..c..
+-:3 B4:2 - A4:3 -:3                    | F#5:3! E5 D5 B4 A4:3 G4:2 F#4          | D3:4 A2:2 F#2:3 G2:3             | d..b..g.c.uc
+G4:2 E4 G4:3 C5:4^ B4 A4               | E4:3 -:3 -:3 G4:3                      | C3:4 G2:2 E3:4 C3:2              | d..c..g..c..
+B4:2 D5 G5:3 F#5:3 E5:2 D5             | D4:3 G4:3 A4:3 G4:2 -                  | B2:4 D3:2 G3:3 D3:3              | d..b.ug..h.b
+C5:2 E5 - G4 A4 B4:2 A4 F#4:2 A4       | E4:3 C4:2 - D4:3 -:3                   | A2:4 E3:2 D3:4 F#2:2             | d..c..n..c..
+G4:6= -:3 B4:2 D5                      | B3:3 D4:3 G4:3 -:3                     | G2:4 D3:2 F#3:3 D#3:3            | u.....b..t.b
+// B • shadows on the bluffs. The creek keeps moving below.
+@pulse 1 0
+G5:5^ F#5 E5:4= -:2                    | B3 E4 G4 B4:2 - G4 E4 B3 E4:2 -        | E3:6 B2:6                        | b.....t.....
+D#5:4= C5 B4 F#4:3 B4:3                | B3 D#4 F#4 B4:2 - F#4 D#4 B3 D#4:2 -   | D#3:6 B2:6                       | b.....t.....
+D5:4^ E5 F#5 G5:3 B5:3~                | B3 D4 G4 B4:2 - G4 D4 B3 D4:2 -        | D3:6 B2:6                        | b.....t.....
+A5:3 G5 E5 C#5 E5:3 -:3                | A3 C#4 E4 A4:2 - G4 E4 C#4 A3:2 -      | C#3:6 A2:6                       | b.....t..t..
+C5:5= B4 A4:3 C5:2 E5                  | G3 C4 E4 G4:2 - E4 C4 G3 C4:2 -        | C3:6 G2:6                        | d..c..g..c..
+D5:4= G4 A4 B4:3 D5:2 G5               | G3 B3 D4 G4:2 - D4 B3 G3 B3:2 -        | B2:6 G2:6                        | d..b.ug..h.b
+F5:4^ E5 D5 C5:2 A4 C5:2 E5            | A3 C4 E4 A4:2 - E4 C4 A3 C4:2 -        | A2:4 E3:2 C3:3 A2:3              | d..c..n..c..
+F#5:5= - -:3 D5 B4 G4                  | A3 D4 F#4 A4:2 - C5 B4 A4 F#4:3        | D3:4 A2:2 D3:4 F#2:2             | u..t..b.tb.t
+// Home • reprise, then the screen door bangs again.
+@pulse 1 2
+E5:4= D5 B4 A4:3 G4:2 -                | -:3 G4:2. - D4:2 B3 D4:2 -             | G2:4 D3:2 G3:3 D3:2 -            | d..c..g..c..
+B4:3= A4 G4 D4 F#4:3 -:3               | D4:2 -:2 B3:2 A3:3 D4 E4 F#4           | F#2:4 D3:2 A2:4 D3:2             | d..b.ug..h.b
+G4:2 B4 D5:3! E5:3 G5:2 E5             | E4:3 - B3:2 E4:4 G4:2                  | E2:4 B2:2 E3:4 B2:2              | d..c..n..c..
+A5:3 G5 F#5 D5 A4:3 -:3                | F#4:2 -:2 A3:2 D4 F#4 A4 C5:2 -        | D2:4 A2:2 D3:3 C3:3              | d..b..g.c.uc
+E5:4= D5 B4 A4:3 E4:2 G4               | -:3 C4:2. - G3:2 E4 G4:2 -             | C3:4 G2:2 C3:3 D3:3              | d..c..g..c..
+D5:2 G4 B4:3 -:2 E4 G4:2 B4            | G4:2 -:2 D4:2 D4:3 -:3                 | B2:4 G2:2 D3:4 G2:2              | d..b.ug..h.b
+C5:3 B4 A4 G4 A4:3 D4:2 E4             | E4:3 -:3 F#4:2 - A3:2 -                | A2:4 E3:2 D3:4 F#2:2             | d..c..n..c..
+G4:5= -:2 A4:2 B4 D5 -                 | B3:3 D4:3 G4:4~ -:2                    | G2:4 D3:2 E3:3 D3:2 -            | u..b.....c..

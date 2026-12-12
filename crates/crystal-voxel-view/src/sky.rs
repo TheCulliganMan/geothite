@@ -1,4 +1,6 @@
 //! Camera-centered procedural sky. No textures, lights, or gameplay state.
+mod northstar;
+
 use crate::{VOXEL_RENDER_LAYER, VoxelViewSettings, VoxelWorldCamera, day_cycle::DayCycle};
 use bevy::{
     asset::load_internal_asset,
@@ -215,6 +217,11 @@ fn setup(
     ));
 }
 pub(super) fn outdoors(frame: &VisualWorldFrame) -> bool {
+    // Minnesota's gym and laboratory sheets can mix outdoor and indoor
+    // drawings. A moving camera must never turn the sky on by clipping a tree.
+    if frame.map_id.starts_with("Mn") {
+        return crate::minnesota::outdoors(&frame.map_id);
+    }
     !crate::interior_cutaway::is_cave(frame)
         && frame.tiles.first().is_some_and(|tile| {
             !crate::interior::has_back_wall(&tile.source.tileset_id)
@@ -224,6 +231,7 @@ pub(super) fn outdoors(frame: &VisualWorldFrame) -> bool {
 fn sync(
     frame: Res<VisualWorldFrame>,
     settings: Res<VoxelViewSettings>,
+    reduced: Option<Res<crate::ReducedMotion>>,
     clock: Option<Res<VisualWorldClock>>,
     period: Option<Res<VisualWorldLighting>>,
     time: Res<Time>,
@@ -276,12 +284,22 @@ fn sync(
             transform.scale = scale;
         }
         if let Some(mut sky) = materials.get_mut(&handle.0) {
-            *sky = material(second, camera.translation, time.elapsed_secs_wrapped());
-            sky.parameters.w = if crate::summit_vista::enabled(&frame) {
-                1.0
-            } else {
+            let elapsed = if reduced.as_deref().is_some_and(|r| r.0) {
                 0.0
+            } else {
+                time.elapsed_secs_wrapped()
             };
+            *sky = material(second, camera.translation, elapsed);
+            if crate::minnesota::outdoors(&frame.map_id) {
+                sky.sun = crate::north_light::direction(second).normalize().extend(0.);
+                northstar::apply(&mut sky, &frame, second);
+                // Meet the visible edge of the terrain at a high orbit.
+                // Sheltered inland horizons sit a little higher over the trees.
+                let amount = 0.92 + 0.08 * sky.cloud.w;
+                sky.parameters.w = northstar::shore_dip(-camera.forward().y, amount);
+            } else if crate::summit_vista::enabled(&frame) {
+                sky.parameters.w = 1.0;
+            }
         }
     }
 }

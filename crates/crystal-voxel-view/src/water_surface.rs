@@ -7,6 +7,9 @@ use bevy::{
 };
 use crystal_render_api::VisualWorldFrame;
 
+mod lakes;
+pub(super) use lakes::Basin;
+
 const SAMPLES: usize = 4;
 const REACH: f32 = 8.0;
 
@@ -61,6 +64,10 @@ pub(super) struct PreparedImages {
 }
 impl PreparedImages {
     pub fn for_frame(frame: &VisualWorldFrame) -> Self {
+        // The open lake beyond Duluth's buoys shares its shore and wave mask
+        // with the visible surface. Contact still uses the original frame.
+        let lake = crate::mesh::atlas_harbor::expand_lake(frame);
+        let frame = lake.as_ref().unwrap_or(frame);
         let mask = {
             let _trace = crate::loading_trace::span(
                 "region.prepare_water_mask_image",
@@ -145,7 +152,8 @@ pub(super) fn advance_motion(previous: Vec4, steps: Vec2) -> Vec4 {
     let end = start + steps.x.max(0.) * 0.03;
     // Subtract from both endpoints so interpolation stays continuous at wrap.
     let wrap = (end / std::f32::consts::TAU).floor() * std::f32::consts::TAU;
-    Vec4::new(end - wrap, start - wrap, 0., 0.)
+    // W identifies water under Minnesota's sky for the lifetime of the mesh.
+    Vec4::new(end - wrap, start - wrap, 0., previous.w)
 }
 
 pub(super) fn bounds(frame: &VisualWorldFrame) -> Vec4 {
@@ -185,6 +193,8 @@ pub(super) fn style(frame: &VisualWorldFrame) -> Vec4 {
         // A sheltered woodland pool has long low swells, almost no breaking
         // wash and little open-sky reflection. Reuse the existing optical pass.
         Vec4::new(0.55, 0.055, 0.035, 0.20)
+    } else if let Some(basin) = Basin::for_map(&frame.map_id) {
+        basin.style()
     } else if crate::cave_water::outdoor(&frame.map_id) {
         if crate::environment_fx::coastal(frame)
             || matches!(

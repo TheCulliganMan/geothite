@@ -4,6 +4,8 @@ use bevy::prelude::*;
 
 mod ancient;
 mod deciduous;
+mod northwoods;
+pub(crate) use northwoods::Tree;
 #[path = "foliage/park_tree.rs"]
 mod park_tree;
 mod pine;
@@ -17,6 +19,7 @@ pub(crate) enum GroveFamily {
     KantoDeciduous,
     ParkBroadleaf,
     WinterPine,
+    Minnesota { tree: Tree, kanto: bool },
 }
 impl GroveFamily {
     pub(crate) fn from_drawing(tileset: &str, width: usize, height: usize) -> Self {
@@ -43,7 +46,50 @@ impl GroveFamily {
             Self::KantoDeciduous => "world-exterior/kanto_canopy",
             Self::ParkBroadleaf => "world-exterior/park_tree",
             Self::WinterPine => "winter/pine",
+            Self::Minnesota {
+                tree: Tree::SnowSpruce | Tree::SnowPine,
+                ..
+            } => "winter/pine",
+            Self::Minnesota { kanto: true, .. } => "world-exterior/kanto_canopy",
+            Self::Minnesota { .. } => "johto/tree",
         }
+    }
+
+    pub(crate) fn regional(self, map: &str, coordinates: [i32; 2]) -> Self {
+        if !crate::minnesota::outdoors(map) {
+            return self;
+        }
+        Self::Minnesota {
+            tree: Tree::at(map, coordinates, self),
+            kanto: self == Self::KantoDeciduous,
+        }
+    }
+
+    // Preserve the original five prototype IDs in the terrain worker. A
+    // regional recipe also retains its source family's terrace convention.
+    pub(crate) fn code(self) -> u8 {
+        match self {
+            Self::JohtoPine => 0,
+            Self::AncientForest => 1,
+            Self::KantoDeciduous => 2,
+            Self::ParkBroadleaf => 3,
+            Self::WinterPine => 4,
+            Self::Minnesota { tree, kanto } => 5 + 2 * tree as u8 + u8::from(kanto),
+        }
+    }
+
+    pub(crate) fn from_code(code: u8) -> Option<Self> {
+        Some(match code {
+            0 => Self::JohtoPine,
+            1 => Self::AncientForest,
+            2 => Self::KantoDeciduous,
+            3 => Self::ParkBroadleaf,
+            4 => Self::WinterPine,
+            _ => Self::Minnesota {
+                tree: *Tree::ALL.get(usize::from((code - 5) / 2))?,
+                kanto: code.is_multiple_of(2),
+            },
+        })
     }
 }
 
@@ -104,6 +150,7 @@ pub(crate) fn instance_vertical_ratio(
     neighbors: [bool; 4],
 ) -> f32 {
     match family {
+        GroveFamily::Minnesota { tree, .. } => tree.height(coordinates) / tree.height(prototype),
         GroveFamily::JohtoPine | GroveFamily::WinterPine => {
             pine::stem_height(1., coordinates, neighbors)
                 / pine::stem_height(1., prototype, neighbors)
@@ -171,6 +218,9 @@ pub(crate) fn append_family_grove(
         "coordinates": coordinates, "neighbors": neighbors, "family": family.label()})
     });
     match family {
+        GroveFamily::Minnesota { .. } => {
+            append_family_canopy(mesh, bounds, base, tile, coordinates, neighbors, family);
+        }
         GroveFamily::JohtoPine => pine::append(mesh, bounds, base, tile, coordinates, neighbors),
         GroveFamily::WinterPine => {
             let first = mesh.solid.positions.len();
@@ -207,6 +257,9 @@ pub(crate) fn append_family_canopy(
 ) {
     let first = mesh.solid.positions.len();
     match family {
+        GroveFamily::Minnesota { tree, .. } => {
+            tree.append(&mut mesh.solid, bounds, base, tile, coordinates);
+        }
         GroveFamily::JohtoPine => {
             pine::append_canopy(mesh, bounds, base, tile, coordinates, neighbors)
         }
@@ -259,7 +312,7 @@ pub(crate) fn instance_canopy_margin(family: GroveFamily, coordinates: [i32; 2])
     match family {
         GroveFamily::KantoDeciduous => deciduous::canopy_margin(coordinates),
         GroveFamily::AncientForest => 1.25,
-        GroveFamily::JohtoPine | GroveFamily::WinterPine => 0.75,
+        GroveFamily::JohtoPine | GroveFamily::WinterPine | GroveFamily::Minnesota { .. } => 0.75,
         GroveFamily::ParkBroadleaf => 2.0,
     }
 }

@@ -12,6 +12,7 @@ use sha2::{Digest, Sha256};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 
 use crate::multiplayer::{fnv1a32_bytes, game_state_checksum};
+use crate::player_appearance::PlayerAppearance;
 use crate::state::GameState;
 
 #[path = "save_recovery.rs"]
@@ -22,43 +23,119 @@ pub use recovery::{
 
 const SAVE_MAGIC: &[u8; 12] = b"CRYSTALSAVE\0";
 pub const SAVE_EXTENSION: &str = "crystalsave";
-pub const SAVE_FORMAT_VERSION: u16 = 26;
+pub const SAVE_FORMAT_VERSION: u16 = 28;
+const SIX_CHOICE_APPEARANCE_SAVE_VERSION: u16 = 27;
+const PRE_PLAYER_APPEARANCE_SAVE_VERSION: u16 = 26;
 const PRE_REGIONAL_DAY_CARE_SAVE_VERSION: u16 = 25;
 const PRE_SCALED_ROAMING_SAVE_VERSION: u16 = 24;
 
 std::thread_local! {
-    static DAY_CARE_SAVE_V25_WIRE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    static ROAMING_SAVE_V24_WIRE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static SAVE_WIRE_VERSION: std::cell::Cell<u16> = const { std::cell::Cell::new(SAVE_FORMAT_VERSION) };
+}
+
+// Bincode is positional. Decode and verify the original checksum with exactly
+// the fields that were present when the slot was written.
+fn with_save_wire<T>(version: u16, operation: impl FnOnce() -> T) -> T {
+    struct Restore(u16);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            SAVE_WIRE_VERSION.set(self.0);
+        }
+    }
+    let _restore = Restore(SAVE_WIRE_VERSION.replace(version));
+    operation()
 }
 
 pub(crate) fn roaming_save_v24_wire() -> bool {
-    ROAMING_SAVE_V24_WIRE.with(std::cell::Cell::get)
+    SAVE_WIRE_VERSION.get() == PRE_SCALED_ROAMING_SAVE_VERSION
 }
 
+#[cfg(test)]
 fn with_v24_roaming_wire<T>(operation: impl FnOnce() -> T) -> T {
-    struct Restore(bool);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            ROAMING_SAVE_V24_WIRE.with(|value| value.set(self.0));
-        }
-    }
-    let _restore = Restore(ROAMING_SAVE_V24_WIRE.with(|value| value.replace(true)));
-    operation()
-}
-pub(crate) fn pre_regional_day_care_wire() -> bool {
-    roaming_save_v24_wire() || DAY_CARE_SAVE_V25_WIRE.with(std::cell::Cell::get)
+    with_save_wire(PRE_SCALED_ROAMING_SAVE_VERSION, operation)
 }
 
-/// Uses the original v25 wire shape for checked migrations and legacy baselines.
+pub(crate) fn pre_regional_day_care_wire() -> bool {
+    SAVE_WIRE_VERSION.get() <= PRE_REGIONAL_DAY_CARE_SAVE_VERSION
+}
+
+#[cfg(test)]
 pub(crate) fn with_v25_day_care_wire<T>(operation: impl FnOnce() -> T) -> T {
-    struct Restore(bool);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            DAY_CARE_SAVE_V25_WIRE.with(|value| value.set(self.0));
-        }
+    with_save_wire(PRE_REGIONAL_DAY_CARE_SAVE_VERSION, operation)
+}
+
+pub(crate) fn omit_legacy_appearance(_: &Option<PlayerAppearance>) -> bool {
+    SAVE_WIRE_VERSION.get() <= PRE_PLAYER_APPEARANCE_SAVE_VERSION
+}
+
+// The v27 option held six consecutive bytes. Keep the original order here
+// even if the editor later moves its controls or introduces new choices.
+pub(crate) fn serialize_appearance<S>(
+    appearance: &Option<PlayerAppearance>,
+    serializer: S,
+) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    if SAVE_WIRE_VERSION.get() == SIX_CHOICE_APPEARANCE_SAVE_VERSION
+        && !serializer.is_human_readable()
+    {
+        return appearance
+            .map(|a| {
+                [
+                    a.skin,
+                    a.hair_style,
+                    a.hair_color,
+                    a.headwear,
+                    a.outfit,
+                    a.accent,
+                ]
+            })
+            .serialize(serializer);
     }
-    let _restore = Restore(DAY_CARE_SAVE_V25_WIRE.with(|value| value.replace(true)));
-    operation()
+    appearance.serialize(serializer)
+}
+
+pub(crate) fn deserialize_appearance<'de, D>(
+    deserializer: D,
+) -> Result<Option<PlayerAppearance>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    if deserializer.is_human_readable() {
+        return Deserialize::deserialize(deserializer);
+    }
+    match SAVE_WIRE_VERSION.get() {
+        ..=PRE_PLAYER_APPEARANCE_SAVE_VERSION => Ok(None),
+        SIX_CHOICE_APPEARANCE_SAVE_VERSION => {
+            let Some([skin, hair_style, hair_color, headwear, outfit, accent]) =
+                Option::<[u8; 6]>::deserialize(deserializer)?
+            else {
+                return Ok(None);
+            };
+            // Reject impossible legacy indices even when the new editor adds
+            // choices that happen to use them.
+            if skin >= 6
+                || hair_style >= 6
+                || hair_color >= 8
+                || headwear >= 4
+                || outfit >= 8
+                || accent >= 8
+            {
+                return Err(serde::de::Error::custom("invalid v27 player appearance"));
+            }
+            Ok(Some(PlayerAppearance {
+                skin,
+                hair_style,
+                hair_color,
+                headwear,
+                outfit,
+                accent,
+                ..PlayerAppearance::default()
+            }))
+        }
+        _ => Deserialize::deserialize(deserializer),
+    }
 }
 
 const SAVE_VERSION_OFFSET: usize = SAVE_MAGIC.len();
@@ -338,11 +415,7 @@ impl SaveGame {
     }
 
     pub fn validate(&self) -> Result<(), SaveError> {
-        if self.format_version != SAVE_FORMAT_VERSION
-            && !(roaming_save_v24_wire() && self.format_version == PRE_SCALED_ROAMING_SAVE_VERSION)
-            && !(pre_regional_day_care_wire()
-                && self.format_version == PRE_REGIONAL_DAY_CARE_SAVE_VERSION)
-        {
+        if self.format_version != SAVE_WIRE_VERSION.get() {
             return Err(SaveError::UnsupportedVersion(self.format_version));
         }
         self.metadata.validate()?;
@@ -1036,7 +1109,11 @@ fn read_save_game_bytes(
     let version = u16::from_be_bytes([bytes[SAVE_VERSION_OFFSET], bytes[SAVE_VERSION_OFFSET + 1]]);
     if !matches!(
         version,
-        SAVE_FORMAT_VERSION | PRE_SCALED_ROAMING_SAVE_VERSION | PRE_REGIONAL_DAY_CARE_SAVE_VERSION
+        SAVE_FORMAT_VERSION
+            | PRE_SCALED_ROAMING_SAVE_VERSION
+            | PRE_REGIONAL_DAY_CARE_SAVE_VERSION
+            | PRE_PLAYER_APPEARANCE_SAVE_VERSION
+            | SIX_CHOICE_APPEARANCE_SAVE_VERSION
     ) {
         return Err(SaveError::UnsupportedVersion(version));
     }
@@ -1071,15 +1148,7 @@ fn read_save_game_bytes(
         bincode::serde::decode_from_slice(payload, save_binary_config())
             .map_err(|error| SaveError::Decode(error.to_string()))
     };
-    let (mut save, consumed): (SaveGame, usize) = if version == PRE_SCALED_ROAMING_SAVE_VERSION {
-        // Validate the original state's checksum using its original wire
-        // layout before upgrading. The guard is local to this decoding thread.
-        with_v24_roaming_wire(decode)?
-    } else if version == PRE_REGIONAL_DAY_CARE_SAVE_VERSION {
-        with_v25_day_care_wire(decode)?
-    } else {
-        decode()?
-    };
+    let (mut save, consumed): (SaveGame, usize) = with_save_wire(version, decode)?;
     if consumed != payload.len() {
         return Err(SaveError::TrailingBytes(payload.len() - consumed));
     }
@@ -1383,6 +1452,172 @@ mod tests {
             Err(SaveError::Decode(_))
         ));
         assert!(!pre_regional_day_care_wire());
+    }
+
+    #[test]
+    fn binary_save_migrates_v26_with_original_player_art_and_checked_hash() {
+        let state = GameState {
+            player_name: "LAKE".to_owned(),
+            player_gender: crate::state::PLAYER_GENDER_FEMALE,
+            player_palette_id: 5,
+            money: 1734,
+            ..GameState::default()
+        };
+        let identity = SaveModpackIdentity::new("core", pack_content_hash()).expect("identity");
+        let mut old = test_save(state, identity);
+        let version = PRE_PLAYER_APPEARANCE_SAVE_VERSION;
+        old.format_version = version;
+        old.metadata.saved_state_hash = with_save_wire(version, || game_state_checksum(&old.state))
+            .expect("original v26 checksum")
+            .hash();
+        let mut bytes = with_save_wire(version, || encode_save_game_bytes(&old))
+            .expect("encode original v26 layout");
+        bytes[SAVE_VERSION_OFFSET..SAVE_VERSION_OFFSET + 2].copy_from_slice(&version.to_be_bytes());
+
+        let loaded = read_save_game_bytes(&bytes, "v26.crystalsave").expect("upgrade v26");
+        assert_eq!(loaded.state, old.state);
+        assert_eq!(loaded.state.player_appearance, None);
+        assert_eq!(loaded.format_version, SAVE_FORMAT_VERSION);
+        loaded.validate().expect("current checksum after migration");
+
+        // A matching envelope checksum cannot excuse a corrupt state checksum.
+        old.metadata.saved_state_hash ^= 1;
+        let payload = with_save_wire(version, || {
+            bincode::serde::encode_to_vec(&old, save_binary_config())
+        })
+        .expect("encode inconsistent state hash");
+        bytes[SAVE_PAYLOAD_HASH_OFFSET..SAVE_HEADER_LEN]
+            .copy_from_slice(&fnv1a32_bytes(&payload).to_be_bytes());
+        bytes[SAVE_HEADER_LEN..].copy_from_slice(&payload);
+        assert!(matches!(
+            read_save_game_bytes(&bytes, "corrupt-v26.crystalsave"),
+            Err(SaveError::Decode(_))
+        ));
+        assert_eq!(SAVE_WIRE_VERSION.get(), SAVE_FORMAT_VERSION);
+    }
+
+    #[test]
+    fn binary_save_migrates_v27_without_changing_any_original_appearance_choices() {
+        let identity = SaveModpackIdentity::new("core", pack_content_hash()).expect("identity");
+        let state = GameState {
+            player_name: "SKY".to_owned(),
+            player_palette_id: 5,
+            money: 2048,
+            ..GameState::default()
+        };
+        let old = test_save(state, identity);
+        let version = SIX_CHOICE_APPEARANCE_SAVE_VERSION;
+        let mut metadata = old.metadata;
+
+        // Assemble original bytes independently of the v27 adapter. The option
+        // immediately followed the trainer's gender in the v26 state layout.
+        let state_bytes = with_save_wire(PRE_PLAYER_APPEARANCE_SAVE_VERSION, || {
+            bincode::serde::encode_to_vec(&old.state, save_binary_config())
+        })
+        .expect("base state");
+        let prefix = bincode::serde::encode_to_vec(
+            (
+                &old.state.options,
+                &old.state.player_name,
+                old.state.player_id,
+                old.state.secret_id,
+                old.state.player_gender,
+            ),
+            save_binary_config(),
+        )
+        .expect("identity prefix");
+        assert!(state_bytes.starts_with(&prefix));
+        let mut fixture = |design: &[u8], corrupt_hash: bool| {
+            let mut state = prefix.clone();
+            state.extend_from_slice(design);
+            state.extend_from_slice(&state_bytes[prefix.len()..]);
+            metadata.saved_state_hash = fnv1a32_bytes(&state) ^ u32::from(corrupt_hash);
+            let mut payload =
+                bincode::serde::encode_to_vec((version, &metadata), save_binary_config())
+                    .expect("legacy metadata");
+            payload.extend_from_slice(&state);
+            let mut bytes = SAVE_MAGIC.to_vec();
+            bytes.extend_from_slice(&version.to_be_bytes());
+            bytes.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+            bytes.extend_from_slice(&fnv1a32_bytes(&payload).to_be_bytes());
+            bytes.extend_from_slice(&payload);
+            bytes
+        };
+        let classic = read_save_game_bytes(&fixture(&[0], false), "classic v27")
+            .expect("load v27 without a design");
+        assert_eq!(classic.state, old.state);
+        let six_choices = [1, 5, 4, 7, 3, 6, 2];
+        let loaded = read_save_game_bytes(&fixture(&six_choices, false), "custom v27")
+            .expect("load v27 with six choices");
+        let mut expected = old.state.clone();
+        expected.player_appearance = Some(PlayerAppearance {
+            skin: 5,
+            hair_style: 4,
+            hair_color: 7,
+            headwear: 3,
+            outfit: 6,
+            accent: 2,
+            ..PlayerAppearance::default()
+        });
+        assert_eq!(loaded.state, expected);
+        assert_eq!(loaded.format_version, SAVE_FORMAT_VERSION);
+        let upgraded = encode_save_game_bytes(&loaded).expect("save upgraded design");
+        assert_eq!(
+            read_save_game_bytes(&upgraded, "upgraded").expect("reload"),
+            loaded
+        );
+        assert!(read_save_game_bytes(&fixture(&six_choices, true), "bad hash").is_err());
+        assert!(read_save_game_bytes(&fixture(&[1, 5, 4, 7, 4, 6, 2], false), "bad hat").is_err());
+        assert_eq!(SAVE_WIRE_VERSION.get(), SAVE_FORMAT_VERSION);
+    }
+
+    #[test]
+    fn binary_save_roundtrips_player_appearance_and_rejects_invalid_styles() {
+        let design = PlayerAppearance {
+            skin: 3,
+            hair_style: 4,
+            hair_color: 5,
+            headwear: 1,
+            outfit: 2,
+            accent: 7,
+            eyes: 1,
+            iris: 1,
+            marks: 1,
+            glasses: 1,
+            expression: 1,
+            build: 1,
+            jacket: 1,
+            bottoms: 1,
+            pants: 1,
+            boots: 1,
+            bag: 1,
+            emblem: 1,
+        };
+        let mut state = GameState::default();
+        let original = game_state_checksum(&state).expect("classic sprite");
+        state.player_appearance = Some(design);
+        assert_ne!(
+            game_state_checksum(&state).expect("custom sprite"),
+            original
+        );
+        let identity = SaveModpackIdentity::new("core", pack_content_hash()).expect("identity");
+        let save = test_save(state, identity);
+        let bytes = encode_save_game_bytes(&save).expect("encode design");
+        let loaded = read_save_game_bytes(&bytes, "custom.crystalsave").expect("restore design");
+        assert_eq!(loaded.state.player_appearance, Some(design));
+        assert_eq!(loaded, save);
+        let mut invalid = loaded.into_state();
+        invalid.player_appearance = Some(PlayerAppearance {
+            glasses: u8::MAX,
+            ..design
+        });
+        assert!(invalid.validate_saved_state().is_err());
+        assert!(
+            serde_json::from_value::<GameState>(
+                serde_json::to_value(invalid).expect("invalid design")
+            )
+            .is_err()
+        );
     }
 
     #[test]

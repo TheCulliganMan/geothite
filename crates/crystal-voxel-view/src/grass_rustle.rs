@@ -9,6 +9,8 @@ pub(super) struct GrassUniform {
     /// X: zero selects native height; retained battles remove LCD display zoom.
     /// Y: blossom animation clock, shared by forward and shadow vertex passes.
     pub height_scale: Vec4,
+    /// Shared map-space anchor, inverse tile scale and optional wind movement.
+    pub wind: Vec4,
 }
 
 #[derive(Resource, Default)]
@@ -105,6 +107,7 @@ impl Rustle {
         let phase = (self.age / 0.28).clamp(0.0, 1.0);
         let spring = (phase * std::f32::consts::TAU).sin() * (1.0 - phase);
         GrassUniform {
+            wind: Vec4::ZERO,
             height_scale: Vec4::ZERO,
             contact: if self.radius > 0.0 && phase < 1.0 {
                 Vec4::new(

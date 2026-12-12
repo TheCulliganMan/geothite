@@ -1,10 +1,130 @@
 # Geothite
 
 A Rust implementation of Pokémon Crystal with browser and desktop clients,
-multiplayer, and an optional 2.5D overworld renderer. Game logic, rendering,
-audio, and networking are implemented in this repository.
+multiplayer, and classic and 3D graphics. Game logic, rendering, audio, and
+networking are implemented in this repository.
 
-The [Pokémon Northstar opening](planning/minnesota/title/README.md) plays the
+Already have a desktop download? Follow the [Windows, macOS and Linux
+instructions](#native-desktop-app) to verify it and start playing.
+
+**Minnesota in 3D** starts with the pack's opening sequence. The 3D view
+uses the pack's regional artwork for creature models in the field, on the
+water, and in battles. Party and Pokédex portraits turn in place. On desktop,
+press F3 for classic graphics. Set `GEOTHITE_REDUCED_MOTION=1` to reduce
+optional movement. The browser reads the device's reduced motion setting.
+
+**Northstar for the browser** brings the full Minnesota game, Northwoods
+Pokédex, Cry & Music Explorer, world atlas, model studio and player’s guide
+together at `/northstar/`. Open `/northstar/#play` to start the 3D campaign
+directly. A compatible local save resumes automatically. Switching tools
+keeps the same game open. See [local setup](docs/game-content.md#northstar-website).
+
+**Northstar Sounds** has a [listening guide and offline pack instructions](docs/game-content.md#harbor-soundtrack).
+Open `/northstar/#sounds/routes` to hear all 20 routes in order. Choose **Score**
+to follow the melody, harmony, bass and percussion separately.
+
+**Create a player** in Minnesota by choosing **New Game**. Use Up and Down
+to move through Body, Face, Wear and Gear. Use Left and Right to change a
+detail. Switching bases previews each Minnesota lead until you customize a
+detail. After that, changing bases preserves your edits. Both have all 18
+settings. **Select** mixes the look, **B** resets it and **A** accepts it. Name your player in the opening conversation.
+
+Press **Start** (Enter) in the editor to see your 12-character design code,
+try on eight coordinated outfits or undo your last appearance change. Select
+**Enter Code** and use the arrows and **A** (Z) to type a code. **B** (X)
+erases a symbol. A valid code previews the design without changing your name,
+base or progress. Press **A** again in the editor to accept.
+
+To change an existing character, open **Start → Trainer Card** and press
+**Select** (right Shift). **A** applies the new look and **B** discards the
+draft. Use the normal Save command to keep changes. Versions 24–26 keep their
+original art until edited. Version 27 preserves the original six choices and
+uses defaults for the new details. Version 28 saves need an updated client.
+Keep a backup before saving if you still use an older build.
+
+**[Northstar Cast](planning/minnesota/npcs/northstar-v02/README.md)** adds
+51 full-color portraits and 306 walking and standing poses to the Gyms
+edition. Look for Fern's monarch cape at the League and Professor Tamarack's
+field notebook in the opening. [Build or open the local edition](docs/game-content.md#northstar-cast)
+with a current client.
+
+**[Puzzle Gyms](planning/minnesota/GYMS.md#puzzle-gyms)** brings the wall
+marks to life on your first visit to all eight Minnesota gyms. Look for
+the Sun, Moon and Star. Tap A to move the quarry hoist, split the fan
+belts or signal across the lake. Watch which way the trainers face.
+The journal's Gym Circuit gives a hint for the current switch settings.
+
+**[Northstar Gyms](planning/minnesota/GYMS.md)** gives all eight Minnesota
+courts new artwork and battle tactics. Ride the fans in St. Cloud, light a
+buoy in Brainerd and skate the harbor course in Duluth. **Start → Journal
+→ Gym Circuit** tracks 18 trainer wins and eight Champion rematches.
+[Build or open the local edition](docs/game-content.md#northstar-gyms)
+using the two Battles packs.
+
+**[Boundary Intake](docs/game-content.md#boundary-intake)** rebuilds the pump
+room in the Gyms edition. Follow the painted lines between the numbered
+motor, sump wheel and bypass. Either side of each panel works from below.
+
+**[Master Trials](planning/minnesota/GYMS.md#master-trials)** adds a second
+challenge after each badge. Follow the Sun, Moon and Star marks, solve three
+battle puzzles and take on the leader’s full team. The journal shows the
+next mark, the prize and which of the eight gold medals you’ve earned.
+
+**[Northstar Trainers](planning/minnesota/npcs/northstar-v01/README.md)**
+updates Minnesota's eight Gym Leaders, the Elite Four, Champion Casey,
+Professor Tamarack and the regional trainers. The local edition pairs
+each portrait with matching field sprites, including the Minneapolis
+cyclists. Build it from the two Keepsakes packs.
+
+**[Lakelight signatures](docs/game-content.md#lakelight-signatures)** gives
+12 Minnesota Pokémon their own attacks, battle animations and sounds.
+Goalossus banks an ice puck off the ground. Reverloon answers its own call
+across the lake. See the [learners and levels](planning/minnesota/pokemon/BALANCE.md#lakelight-signatures)
+for both the Harbor Wilds and Puzzle Gyms editions.
+
+**[Northstar Battles](docs/northstar-battles.md)** updates the front and
+back portraits of all 225 active Minnesota Pokémon, fills in the last 43
+party icons and gives all 279 moves their own animation scripts. Borealynx
+and Voyagear now learn their signatures at level 36. Build this local
+edition from the two Keepsakes packs using the linked instructions.
+
+**[Northstar Afterglow](docs/game-content.md#northstar-afterglow)** opens
+the Star Garden behind the Grandstand and Lemonade Lookout beyond Food Row.
+Walk under the East Gate marquee and follow the gold arrows through
+the Minnesota State Fair. Open **Start → Journal** at
+the fair. Press Up for the pocket map or Down for the games. Roast sweet
+corn, slide through the barn with Oatlet and take pictures from the Giant
+Wheel. Win all three and lead the show, then look for the red balloon.
+The [local build](docs/game-content.md#local-build) uses both Grandstand
+archives and the desktop client with its external artwork.
+
+**[Northstar Grandstand](docs/game-content.md#northstar-grandstand)** brings
+*The Last Note* to the Minnesota State Fair. Take Route 5 north from
+Minneapolis and turn west at the woodland fork. Open **Start → Journal**
+for your Fair Passport. In the northwest Grandstand, look for the fiddler
+and the Iron Range choir. Listen for two heel taps.
+
+**[Northstar Keepsakes](docs/game-content.md#northstar-keepsakes)** continues
+Echoes with The Blue Slip, a new story about two workers under one number.
+Its opening follows the starters along the Winona riverbank and Kettlurk
+beneath the water. Open Pokégear to call home or revisit your photos.
+In Fight, press Right to
+inspect moves. Build from the two local Echoes editions using the linked
+instructions.
+
+**[Northstar Echoes](docs/game-content.md#northstar-echoes)** adds an illustrated
+Start menu journal, a five-station mail quest, and a family sketchbook that
+remembers your first partner. Look for a new roof in Winona and listen for
+two taps on the water. Build locally from the Fieldwork editions.
+
+The Northstar journey revision rewrites the Minnesota story, updates all eight
+Gyms, and repairs the Winona supply handoff and the Drill Core rescue. Build it
+from the November 24 cave release. [Northstar journey build and verification](docs/game-content.md#northstar-journey-revision)
+
+Fieldwork adds first-route practice, quicker railway trips, and gym rewards
+that open after the relevant wins. [Fieldwork build and verification](docs/game-content.md#northstar-fieldwork)
+
+The earlier [Pokémon Northstar opening](planning/minnesota/title/README.md) plays the
 original Geothite opening movie inside the game, followed by the animated
 Northstar title, Tamarack's Jiglet welcome and a revised first morning.
 Existing packs retain their current startup until rebuilt.
@@ -12,6 +132,13 @@ Existing packs retain their current startup until rebuilt.
 The [Minnesota campaign polish review](docs/game-content.md#minnesota-campaign-polish-review)
 includes local build and play commands for the dialogue, roster, and early
 fishing update on top of the Glacier Line pack.
+
+[Northstar Mothlight](planning/minnesota/revisions/scenery-v01/README.md)
+adds scenery across the 358 Minnesota maps in Keepsakes. All twenty routes
+have new terrain, from flower meadows along the Driftless bluffs to snowy
+glades on Gunflint Trail. At the lodge, look for the stone hearth, round
+tables set for dinner and a loft with quilted beds in 3D. Switch to classic
+art with F3 to see the original tile work.
 
 [Mothlight Lodge](planning/minnesota/landmarks/mothlight-lodge/README.md) is a custom
 North Shore lodge with a painted moth-wing dining hall, a stone hearth,
@@ -243,7 +370,9 @@ user direction and removed from the active sources and rail-stop plan.
 The two native timetables now list the five approved stops. This retains the
 St. Paul facade/waterfront repair, Staples' supplies, Split Rock's clinic/PC,
 fishing homes, shore gate and Winona depot lineage.
-The current visual direction is native 2D only.
+Minnesota starts in 3D in graphical builds, including Northstar Battles. F3
+switches between 3D and classic pixel art on desktop. Browser players can use
+the view chooser. Both views share the same game state and save.
 The 719-map interior branch is now **preserved history, not an approved new
 publication parent**: it retains the obsolete coast/Gunflint geometry. Current
 interior publishers refuse it. See [the compact rebase](planning/minnesota/interior-life/COMPACT-REBASE.md) for the protected room work, geometry conflicts
@@ -616,7 +745,7 @@ remains in progress.
 
 ## Features
 
-- Classic 2D presentation with a switchable 2.5D overworld view.
+- Switchable classic and 3D views, with 3D selected by default in Minnesota.
 - Keyboard, touch, and gamepad controls with responsive browser layouts.
 - Shared-world multiplayer, player chat, battle invitations, and trading.
 - Browser saves tied to a persistent player identity.
@@ -645,6 +774,40 @@ server. See the [text-client guide](modpacks/text-tui/README.md).
 
 ### Native desktop app
 
+#### Play from a download
+
+Choose a package for your operating system and CPU. Keep the matching
+`.sha256` file next to it. The native game, its content pack, artwork and
+license travel together. You do not need Rust or a checkout to play.
+
+| System | First launch | Save directory |
+| --- | --- | --- |
+| Windows | Use **Extract All** on the ZIP, then double-click **Geothite.exe** inside the extracted folder. | `%LOCALAPPDATA%\Geothite\saves` |
+| macOS | Open the DMG, drag **Geothite.app** to **Applications**, then eject the DMG. | `~/Library/Application Support/Geothite/saves` |
+| Linux | Extract the tarball, enter the Geothite directory and run `./Geothite`. Run `sh ./install-menu.sh` there for an optional application-menu shortcut. | `$XDG_DATA_HOME/geothite/saves` or `~/.local/share/geothite/saves` |
+
+To check the download before opening it, run `shasum -a 256 -c` on the
+checksum file on macOS or `sha256sum -c` on Linux from the download directory.
+For example, in Windows PowerShell use the name of your ZIP in this check.
+
+```powershell
+$zip = 'Geothite-0.1.0-windows-x64.zip'
+$expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Download does not match the checksum.' }
+```
+
+If Windows reports a missing `VCRUNTIME140.dll`, install the
+[Microsoft Visual C++ v14 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+for the architecture on the ZIP. Linux builds need compatible graphics drivers
+and system libraries. See the included `README.txt` for platform details.
+
+To update, save from the Start menu, close the game and back up the save
+directory. Keep the old download until **Continue** works in the new one.
+Changing game packs can select a separate save slot. On Linux, run the menu
+helper again if the new game folder has a different path.
+
+#### Build and distribute
+
 With the local content pack prepared, the same commands select your current OS:
 
 ```sh
@@ -652,6 +815,7 @@ just desktop             # Build, validate and install
 just desktop-run         # Open the installed app immediately
 just desktop-package     # Build a distributable in .local/desktop-dist/
 just desktop-repack      # Package the last build without compiling
+just desktop-test        # Exercise packaging and recovery with temporary fixtures
 ```
 
 On macOS, `just desktop` installs **Geothite.app** in `~/Applications` with a
@@ -679,11 +843,12 @@ Settings follow keyboard/controller changes and persist in
 Reset Settings are available in the same menu.
 
 On Windows, installation goes to `%USERPROFILE%\Games\Geothite` and creates a
-Desktop shortcut; packaging creates a ZIP. Linux installation goes to
-`~/.local/opt/geothite` with an application-menu entry; packaging creates a native
-`tar.gz`. Build on each target OS. Windows and Linux packaging are prepared;
-the macOS path is the focus of local verification. These are native host builds,
-not cross-compilation or a universal Mac binary.
+Desktop shortcut. Linux installation goes to `~/.local/opt/geothite` with an
+application-menu entry. Build separately on each target OS and architecture.
+Only distribute the finished archive and its matching SHA-256 file. Windows
+and Linux reopen the archive, compare the extracted files to the staged
+game and run `--check-installation` with temporary user data. macOS verifies
+the signed app and the final disk image. These checks do not open a game window.
 
 Install Rust 1.99 (selected by `rust-toolchain.toml`), `just`, and Git LFS.
 macOS also needs Xcode command line tools and Python 3.9+; Windows needs the Visual
@@ -693,6 +858,20 @@ Studio C++ tools/Windows SDK; Linux needs the libraries in
 Bevy build can take substantially longer than two minutes. Desktop commands use
 fully optimized release builds by default and share a persistent build cache.
 `desktop-repack`, `desktop-install` and `desktop-run` skip compilation.
+
+On Windows, `tools/build-desktop.ps1` accepts `-ValidatorDirectory` with
+`-SkipBuild` or `-Action Check` when the matching `verify_crystalpack.exe`,
+`bundle_open_models.exe` and `bundle_open_people.exe` were built separately.
+Set `CARGO_TARGET_DIR` to the client build cache. For example, with the local
+Northwind pack and a release client, run this from the repository root.
+
+```powershell
+.\tools\build-desktop.ps1 -Action Package -SkipBuild -Pack content-packs/minnesota-northwind-v02.crystalpack -ValidatorDirectory "$env:CARGO_TARGET_DIR\debug"
+```
+
+Use `-DistributionDirectory` for a separate Windows output location when
+packaging several editions with the same client version. For an isolated
+installation test, pass `-InstallDirectory` and `-NoShortcut` together.
 
 Earlier Apple Silicon checks using the `wasm-dev` development profile produced
 a DMG in **2m 13s** and installed it in **52s** with a warm cache. The initial
@@ -821,14 +1000,21 @@ Phones show a D-pad, A/B, Start and Select below the game. Hold or slide on the
 D-pad to move; Start opens the game menu and skips the opening movie. Rotate the
 phone for controls beside the game. The same controls work in 2D, 3D and TUI;
 standard gamepads are also supported.
-Click or press a key in the game to enable browser audio.
+Click or press a key in the game to enable browser audio. Press `?` while the
+game has focus to see the controls. On a touchscreen, open **Settings →
+Display & controls** to change the button size, move the D-pad to the right,
+or turn off on-screen controls when using a keyboard or gamepad. Choose
+**Done** to remember the layout in this browser.
 
-Use the **2.5D** control to switch the overworld renderer. Battles and menus
-keep their 2D presentation. Camera zoom and rotation are available in 2.5D.
+Choose **3D** to rotate and zoom the field camera. Minnesota's 3D view
+also animates battle models and menu portraits. Dialogue, commands, health
+bars and other interface elements stay anchored to the screen. **Settings →
+Reset 3D camera** restores the initial angle and zoom and leaves first person.
 
-Browser identities are created automatically. Save through the game's normal
-menu; saves remain in that browser. Clearing browser storage removes the local
-identity and saves.
+Browser identities are created automatically. Save in the game menu or open
+**Settings → Save games** to save and download a backup. Wide screens also
+have a save icon in the top bar. Saves stay in this browser. Clearing browser
+storage removes the local identity and saves.
 
 Multiplayer ratings, the user directory, and leaderboard totals persist in a named Docker volume across container rebuilds
 and restarts. Keep the signing secret in `.env` unchanged so returning players
@@ -838,17 +1024,26 @@ matches are temporary; players reconnect after a server restart. See
 
 ### Multiplayer
 
-Face a nearby player and press A, or click their name in chat, to choose
-Battle, Trade, or Whisper. Invitations can be accepted or declined in the game.
-Players must use compatible game packs to share a world.
+In the browser, press **Enter** or tap the chat bubble to open Community.
+Choose **Link Club** to find someone to battle or trade with on any map.
+Trainers must be in the same world with compatible game packs.
+
+- Pick **Battle**, **Trade**, or **Time Capsule** to list yourself for five
+  minutes. Your listing shows your name and chosen activity. Keep exploring
+  with chat closed, or choose **Withdraw** to stop taking remote invitations.
+- Select **Invite** next to a listed trainer. They have up to 30 seconds to
+  accept. You can cancel while you wait. Starting a match clears both listings.
+- For a nearby trainer, face them and press A or select their name in **Nearby**.
+  These invitations still require both trainers to stay close.
 
 Chat supports nearby Say, map-wide General, Trade, Looking for Group,
 private whispers, and custom channels. Type `/help` for available commands.
 
-The compact community window has **Chat**, **Social**, and **Leaderboard** tabs.
-Social lists every trainer known to this server, including offline users, with
-search and live connection status. Click an online name to whisper; battle and
-trade invitations require the trainer to be nearby.
+Use **Social** to search for trainers, including offline users. Choose an online
+trainer and **Whisper**, or select a name in Link Club to message them directly.
+The recipient stays selected until you change it, even after closing chat.
+Select **×** next to their name to return to your public draft. A badge counts
+unread whispers without displaying them over the game.
 
 Leaderboards rank PvP wins and completed battles, PvE wins and completed battles,
 completed player trades, and highest combined level of the six non-egg party
@@ -880,9 +1075,22 @@ quality. Character paintings use filtered mipmaps, and authored 3D textures
 use anisotropic filtering for clearer oblique views and less texture shimmer.
 See [render quality settings](docs/render-quality.md) for presets and fallbacks.
 
-In the 3D overworld, the first Pokémon in the party follows the trainer's
-trail. Reordering the party changes the companion, and it stays with the
-trainer across map transitions. Surf shows the trainer seated on the Pokémon
+The first Pokémon in your party follows you in classic and 3D views.
+Reorder your party to change companions. Stop, then turn to face your
+companion for a greeting. In 3D, look for a head tilt, crest flick or
+whole-body bob. In classic view, healthy Pokémon hop and close friends
+give a second little hop. Reduced motion skips these greetings.
+If there’s no safe spot behind you, walk a few steps to make room.
+
+Face your companion and press **A** (keyboard **Z**) to check in. In
+Minnesota, every species has a little scene of its own. Close the text and
+press A again to see how it ends. Try Birchit’s dam, then take a walk to
+the harbor in Duluth or the headwaters at Lake Itasca. Companions also
+react to the time of day, friendship and how they feel. Conversations
+restart when you switch partners or reload. People, signs and field moves
+still get the first chance to respond to A.
+
+In 3D, Surf shows the trainer seated on the Pokémon
 that used the move. That Pokémon remains the mount when the party is reordered;
 when it is the lead, it accompanies the trainer by carrying them.
 The rider follows the Pokémon's animated back through turns and swimming bob,
@@ -1086,7 +1294,7 @@ The workspace is organized around focused Rust crates:
 | `crates/crystal-bevy` | Desktop and WASM game client. |
 | `crates/crystal-render-api` | Shared presentation snapshots. |
 | `crates/crystal-tui` | Native text snapshots and terminal UI. |
-| `crates/crystal-voxel-view` | Optional 2.5D renderer. |
+| `crates/crystal-voxel-view` | 3D terrain, actors, cameras, and battles. |
 | `crates/crystal-web-server` | HTTP hosting and multiplayer relay. |
 | `web-client` | Browser page, controls, thin WASM audio worker, and chat UI. |
 

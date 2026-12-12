@@ -6,6 +6,7 @@ use crystal_core::models::Dv;
 use crystal_runtime::{CrystalRuntime, RuntimeBattleKind};
 
 use super::super::badge_trails::load;
+use super::super::gym_puzzles::{load_basket, puzzle_gyms};
 use super::super::interior_life::{fixture, talk};
 use super::super::northstar_ice_lair::event;
 use super::super::rochester_earned::try_battle;
@@ -47,10 +48,17 @@ fn win_on_sight(c: &mut VisibleShellController, runtime: &CrystalRuntime, id: &s
     panic!("{id} failed to start a battle after the sight challenge");
 }
 
-fn climb_west_and_drop_in(c: &mut VisibleShellController) {
+fn climb_west_and_drop_in(c: &mut VisibleShellController, load_moon: bool) {
     walk(c, Up, 3, 9);
     walk(c, Left, 2, 9);
     walk(c, Up, 2, 5);
+    if load_moon {
+        walk(c, Up, 2, 4);
+        walk(c, Left, 1, 4);
+        load_basket(c, Left, Some("THREE STONES"));
+        assert!(event(c, "EVENT_MN_GYM_2_HEAVY"));
+        walk(c, Down, 1, 5);
+    }
     walk(c, Right, 6, 5);
     walk(c, Down, 6, 6);
     walk(c, Down, 6, 8);
@@ -61,6 +69,7 @@ fn climb_west_and_drop_in(c: &mut VisibleShellController) {
 #[ignore = "requires Quarry Landings in MN_BADGE_TRAILS_PACK"]
 fn quarry_landings_earn_both_stair_gates_and_take_all_eight_drops() {
     let (root, runtime) = load();
+    let puzzles = puzzle_gyms(&runtime);
     let mut c = fixture(&root, &runtime, CITY, (10, 12));
     c.shell
         .shell
@@ -86,8 +95,13 @@ fn quarry_landings_earn_both_stair_gates_and_take_all_eight_drops() {
     assert!(!event(&c, STAIR) && !event(&c, COURT));
     walk(&mut c, Right, 8, 17);
     let guide = talk(&mut c, (9, 17));
+    let clue = if puzzles {
+        "Five stones lift"
+    } else {
+        "West stairs climb."
+    };
     assert!(
-        guide.contains("MnMankatoGymGuideText") && guide.contains("West stairs climb."),
+        guide.contains("MnMankatoGymGuideText") && guide.contains(clue),
         "{guide}"
     );
     walk(&mut c, Left, 3, 17);
@@ -95,10 +109,18 @@ fn quarry_landings_earn_both_stair_gates_and_take_all_eight_drops() {
     win_on_sight(&mut c, &runtime, "MN_GYM_2_TRAINER_1", "CALDREN:");
     assert!(event(&c, STAIR) && !event(&c, COURT));
 
-    climb_west_and_drop_in(&mut c);
+    climb_west_and_drop_in(&mut c, puzzles);
     walk(&mut c, Right, 12, 12);
     walk(&mut c, Up, 12, 8);
     win_on_sight(&mut c, &runtime, "MN_GYM_2_TRAINER_2", "JOREL:");
+    if puzzles {
+        assert!(!event(&c, COURT));
+        walk(&mut c, Down, 12, 9);
+        walk(&mut c, Right, 14, 9);
+        load_basket(&mut c, Right, Some("TWO STONES"));
+        assert!(event(&c, "EVENT_MN_GYM_2_BALANCED"));
+        walk(&mut c, Left, 12, 9);
+    }
     assert!(event(&c, STAIR) && event(&c, COURT));
     // The newly opened east stair leads up to Torven. Backtrack into the bowl.
     walk(&mut c, Up, 12, 6);
@@ -130,7 +152,7 @@ fn quarry_landings_earn_both_stair_gates_and_take_all_eight_drops() {
         walk(&mut c, Down, 5, 17);
         if x < 13 {
             walk(&mut c, Left, 3, 17);
-            climb_west_and_drop_in(&mut c);
+            climb_west_and_drop_in(&mut c, false);
         }
     }
     walk(&mut c, Right, 6, 17);

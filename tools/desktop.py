@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Native desktop packaging. All products stay in ignored local directories."""
 import argparse
+import gzip
 import hashlib
 import math
 import os
@@ -20,6 +21,83 @@ import zlib
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / ".local/desktop-dist"
 APP_ID = "com.geothite.game"
+
+
+# Set up a launcher *after* extraction, when the player's actual path is known.
+# The same helper serves portable downloads and "just desktop".
+LINUX_MENU = r'''#!/bin/sh
+set -eu
+app=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd)
+if [ ! -x "$app/Geothite" ] || [ ! -f "$app/core-modular.crystalpack" ]; then
+    echo "Extract the complete Geothite folder before installing the menu entry." >&2
+    exit 1
+fi
+case "$app" in
+    *[[:cntrl:]]*) echo "Move Geothite to a folder without control characters." >&2; exit 1 ;;
+esac
+case "${XDG_DATA_HOME:-}" in
+    /*) data=$XDG_DATA_HOME ;;
+    *) data=$HOME/.local/share ;;
+esac
+menu="$data/applications"
+mkdir -p -- "$menu"
+entry=$(mktemp "$menu/.geothite.XXXXXXXX")
+trap 'rm -f -- "$entry"' EXIT
+# Exec uses quoted argument escapes, desktop string escapes and field codes.
+exec_path=$(printf '%s' "$app" | sed 's/[\\`"$]/\\&/g; s/\\/\\\\/g; s/%/%%/g')
+icon_path=$(printf '%s' "$app" | sed 's/\\/\\\\/g')
+cat > "$entry" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Geothite
+Exec="$exec_path/Geothite"
+Icon=$icon_path/geothite.png
+Terminal=false
+Categories=Game;RolePlaying;
+EOF
+mv -fT -- "$entry" "$menu/geothite.desktop"
+printf 'Open Geothite from your applications menu.\n'
+'''
+
+
+LINUX_README = """Geothite for Linux
+
+Extract the entire Geothite folder to a permanent location. Open a terminal
+in that folder and run ./Geothite. Keep the game, pack and assets together.
+
+For an applications menu shortcut, run sh ./install-menu.sh from this folder.
+It registers the current location for your account. No administrator access
+is needed. Run it again if you move the folder.
+
+Updating
+Quit the game, unpack the update in a fresh folder and run the menu helper
+from the new folder. Keep the previous copy until you confirm Continue works.
+
+Saves
+Back up ~/.local/share/geothite/saves, or $XDG_DATA_HOME/geothite/saves if
+you use a custom data location. Keep any older saves folder beside the pack
+as well. A different game pack can use a separate save slot.
+
+Troubleshooting
+Run ./Geothite --check-installation to check the game files without opening
+a window. A compatible Linux system, graphics drivers, ALSA, udev and X11
+libraries are required. This build targets the host architecture and ABI.
+"""
+
+
+MAC_README = """Geothite for Mac
+
+Drag Geothite.app to the Applications shortcut, eject the disk image, then
+open Geothite from Applications. For a personal install, drag the app to
+the Applications folder in your home directory instead.
+
+To update, quit Geothite before replacing the app in the same folder.
+Back up your saves first. In Finder, choose Go > Go to Folder and enter
+~/Library/Application Support/Geothite/saves
+A different game pack can use a separate save slot.
+
+For startup errors, check ~/Library/Logs/Geothite/startup-error.log.
+"""
 
 
 def run(*args, **kwargs):
@@ -67,10 +145,10 @@ def copy_artwork(source, destination):
     if not all(path.is_file() for path in required):
         raise RuntimeError("Missing character artwork. Run git lfs pull first.")
     for path in source.rglob("*"):
-        if not path.is_file() or path.suffix.lower() not in {".glb", ".png", ".jpg", ".jpeg", ".json", ".txt", ".md"}:
-            continue
         if path.is_symlink():
             raise RuntimeError(f"Artwork must not contain symlinks: {path}")
+        if not path.is_file() or path.suffix.lower() not in {".glb", ".png", ".jpg", ".jpeg", ".json", ".txt", ".md"}:
+            continue
         with path.open("rb") as stream:
             if stream.read(80).startswith(b"version https://git-lfs.github.com/spec/v1"):
                 raise RuntimeError(f"Git LFS pointer instead of artwork: {path}; run git lfs pull")
@@ -175,30 +253,155 @@ def stage_linux(scratch, binary_dir, pack, art):
     copy_artwork(art, directory / "assets/open-models")
     shutil.copy2(ROOT / "LICENSE", directory / "LICENSE")
     icon(directory / "geothite.png", 256)
-    (directory / "geothite.desktop").write_text(
-        "[Desktop Entry]\nType=Application\nName=Geothite\nExec=Geothite\nIcon=geothite\nTerminal=false\nCategories=Game;RolePlaying;\n")
-    (directory / "README.txt").write_text(
-        "Extract this directory and run ./Geothite. Requires a compatible Linux graphics session, "
-        "Vulkan/OpenGL drivers, ALSA, udev and X11 libraries. Saves use $XDG_DATA_HOME/geothite/saves "
-        "or ~/.local/share/geothite/saves. This archive is built for the host architecture and distro ABI.\n")
+    menu = directory / "install-menu.sh"
+    menu.write_bytes(LINUX_MENU.encode())
+    menu.chmod(0o755)
+    (directory / "README.txt").write_bytes(LINUX_README.encode())
     return directory, executable
 
 
-def replace_directory(source, destination):
+def check_installation(executable):
+    """Check packaged resources without touching a player's data or opening a window."""
+    with tempfile.TemporaryDirectory(prefix="geothite-check-") as home:
+        env = dict(os.environ, HOME=home, XDG_DATA_HOME=str(Path(home) / "data"))
+        env.pop("CRYSTAL_OPEN_MODEL_ROOT", None)
+        run(executable, "--check-installation", cwd=home, env=env)
+
+
+def sha256(path):
+    checksum = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            checksum.update(block)
+    return checksum.hexdigest()
+
+
+def linux_mode(name, directory):
+    if directory or name in {"Geothite/Geothite", "Geothite/install-menu.sh"}:
+        return 0o755
+    return 0o644
+
+
+def linux_metadata(entry):
+    """Exclude the builder's user, group, timestamps and local umask."""
+    if not (entry.isfile() or entry.isdir()):
+        raise RuntimeError(f"Unexpected file type in Linux package: {entry.name}")
+    entry.uid = entry.gid = entry.mtime = 0
+    entry.uname = entry.gname = ""
+    entry.mode = linux_mode(entry.name, entry.isdir())
+    return entry
+
+
+def verify_linux_archive(archive, staged):
+    """Reopen the finished bytes. Only write known staged paths, never tar paths."""
+    expected = {path.relative_to(staged.parent).as_posix(): path
+                for path in [staged, *staged.rglob("*")]}
+    with tempfile.TemporaryDirectory(prefix=".verify-", dir=archive.parent) as temporary:
+        root = Path(temporary)
+        with gzip.open(archive, "rb") as compressed:
+            with tarfile.open(fileobj=compressed, mode="r:") as stream:
+                for entry in stream:
+                    original = expected.pop(entry.name, None)
+                    if original is None or original.is_symlink():
+                        raise RuntimeError(f"Unexpected or duplicate archive path: {entry.name}")
+                    path = root / original.relative_to(staged.parent)
+                    if entry.mode != linux_mode(entry.name, original.is_dir()):
+                        raise RuntimeError(f"Incorrect permissions in archive: {entry.name}")
+                    if entry.isdir() and original.is_dir():
+                        path.mkdir()
+                        continue
+                    if not entry.isfile() or not original.is_file() or entry.size != original.stat().st_size:
+                        raise RuntimeError(f"Incorrect file type or size in archive: {entry.name}")
+                    with stream.extractfile(entry) as source, path.open("xb") as output:
+                        shutil.copyfileobj(source, output)
+                    if sha256(path) != sha256(original):
+                        raise RuntimeError(f"Archive differs from staged file: {entry.name}")
+                    path.chmod(entry.mode)
+            # tarfile stops at the end marker, before gzip checks its CRC and size.
+            for block in iter(lambda: compressed.read(65536), b""):
+                if any(block):
+                    raise RuntimeError("Unexpected data after the tar archive")
+        if expected:
+            raise RuntimeError(f"Missing archive path: {next(iter(expected))}")
+        check_installation(root / "Geothite/Geothite")
+
+
+def package_linux(staged, version, scratch):
+    archive = scratch / f"Geothite-{version}-linux-{platform.machine()}.tar.gz"
+    with archive.open("wb") as output:
+        with gzip.GzipFile(filename="", mode="wb", compresslevel=1, fileobj=output, mtime=0) as compressed:
+            with tarfile.open(mode="w", fileobj=compressed) as stream:
+                stream.add(staged, arcname="Geothite", filter=linux_metadata)
+    verify_linux_archive(archive, staged)
+    return archive
+
+
+def preserve_portable_saves(app):
+    """Keep old portable slots private and out of the incoming release."""
+    if app.is_symlink() or not app.is_dir():
+        return
+    mac = app.name == "Geothite.app"
+    saves = app / ("Contents/Resources/saves" if mac else "saves")
+    if not saves.is_dir() or saves.is_symlink() or not any(saves.iterdir()):
+        return
+    if mac:
+        data = Path.home() / "Library/Application Support/Geothite"
+    else:
+        xdg = Path(os.environ.get("XDG_DATA_HOME", ""))
+        data = (xdg if xdg.is_absolute() else Path.home() / ".local/share") / "geothite"
+    data.mkdir(parents=True, exist_ok=True)
+    backup = Path(tempfile.mkdtemp(prefix="portable-backup-", dir=data)) / "saves"
+    shutil.copytree(saves, backup, symlinks=True)
+    print(f"Legacy portable saves backed up to {backup}. Use --load-save to open a saved game.")
+
+
+def replace_outputs(outputs, finish=None):
+    """Publish same-filesystem outputs in order. The last one is the completion marker."""
+    previous = []
+    preserve_portable_saves(outputs[0][1])
+    try:
+        # Remove the old checksum first. Never advertise a stale hash for a new archive.
+        for pending, destination in reversed(outputs):
+            if destination.exists() or destination.is_symlink():
+                backup = pending.with_name(".previous-" + pending.name)
+                previous.append((backup, destination))
+                destination.replace(backup)
+        for pending, destination in outputs:
+            pending.replace(destination)
+        if finish:
+            finish()
+    except BaseException:
+        # Include Ctrl+C between renames, even if a rename just completed.
+        for pending, destination in reversed(outputs):
+            if not pending.exists() and destination.exists():
+                destination.rename(pending)
+        for backup, destination in reversed(previous):
+            if backup.exists() or backup.is_symlink():
+                backup.rename(destination)
+        raise
+
+
+def publish_package(staged, archive, output):
+    """Prepare the checksum before replacing any previously published files."""
+    checksum = archive.with_name(archive.name + ".sha256")
+    with archive.open("r+b") as stream:
+        os.fsync(stream.fileno())
+    with checksum.open("xb") as stream:
+        stream.write(f"{sha256(archive)}  {archive.name}\n".encode())
+        stream.flush()
+        os.fsync(stream.fileno())
+    files = [(path, output / path.name) for path in (staged, archive, checksum)]
+    replace_outputs(files)
+    return output / archive.name
+
+
+def replace_directory(source, destination, finish=None):
     """Stage beside the destination, keeping the old app on copy failure."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".geothite-", dir=destination.parent) as temporary:
         pending = Path(temporary) / destination.name
         shutil.copytree(source, pending)
-        previous = Path(temporary) / "previous"
-        if destination.exists():
-            destination.rename(previous)
-        try:
-            pending.rename(destination)
-        except OSError:
-            if previous.exists():
-                previous.rename(destination)
-            raise
+        replace_outputs([(pending, destination)], finish)
 
 
 def installed_path(host):
@@ -217,18 +420,22 @@ def launch(host):
         run("open", "--stdout", log, "--stderr", log, installed)
         print(f"Launch log: {log}")
     else:
-        log = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "geothite"
+        state = Path(os.environ.get("XDG_STATE_HOME", ""))
+        log = (state if state.is_absolute() else Path.home() / ".local/state") / "geothite"
         log.mkdir(parents=True, exist_ok=True)
         with (log / "game.log").open("ab") as output:
-            subprocess.Popen([str(installed / "Geothite")], start_new_session=True,
+            subprocess.Popen([str(installed / "Geothite")], cwd=installed, start_new_session=True,
                              stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
+        print(f"Launch log: {log / 'game.log'}")
 
 
-def package_macos(app, output, version, identity, notary_profile, scratch):
+def package_macos(app, version, identity, notary_profile, scratch):
     image_root = scratch / "image"
     image_root.mkdir()
     shutil.copytree(app, image_root / app.name)
+    run("codesign", "--verify", "--deep", "--strict", image_root / app.name)
     (image_root / "Applications").symlink_to("/Applications")
+    (image_root / "README.txt").write_bytes(MAC_README.encode())
     name = f"Geothite-{version}-macos-{platform.machine()}.dmg"
     pending = scratch / name
     run("hdiutil", "create", "-quiet", "-volname", "Geothite", "-srcfolder", image_root,
@@ -240,9 +447,8 @@ def package_macos(app, output, version, identity, notary_profile, scratch):
         run("xcrun", "notarytool", "submit", pending, "--keychain-profile", notary_profile, "--wait")
         run("xcrun", "stapler", "staple", pending)
         run("xcrun", "stapler", "validate", pending)
-    result = output / name
-    pending.replace(result)
-    return result
+    run("hdiutil", "verify", "-quiet", pending)
+    return pending
 
 
 def main(argv=None):
@@ -286,37 +492,28 @@ def main(argv=None):
             staged, executable = stage_macos(scratch, binary_dir, pack, art, version, identity)
         else:
             staged, executable = stage_linux(scratch, binary_dir, pack, art)
-        # Run from outside the checkout with overrides removed. This must load
-        # the packaged pack/art and select a save outside the app without a GUI.
-        clean_env = {key: value for key, value in os.environ.items() if key != "CRYSTAL_OPEN_MODEL_ROOT"}
-        run(executable, "--check-installation", cwd=scratch, env=clean_env)
-        destination = DIST / staged.name
-        replace_directory(staged, destination)
+        if args.action == "install" or host == "macos":
+            check_installation(executable)
         if args.action == "install":
+            replace_directory(staged, DIST / staged.name)
             installed = installed_path(host)
-            replace_directory(staged, installed)
-            if host == "linux":
-                entry = Path.home() / ".local/share/applications/geothite.desktop"
-                entry.parent.mkdir(parents=True, exist_ok=True)
-                executable_path = str(installed / "Geothite").replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
-                entry.write_text((staged / "geothite.desktop").read_text().replace("Exec=Geothite", f'Exec="{executable_path}"').replace("Icon=geothite", f"Icon={installed / 'geothite.png'}"))
-            print(f"Installed {installed}")
+
+            def register_menu():
+                run("sh", installed / "install-menu.sh")
+
+            replace_directory(staged, installed, register_menu if host == "linux" else None)
+            print(f"Installed {installed}. Launch with just desktop-run.")
         else:
             if host == "macos":
-                archive = package_macos(staged, DIST, version, identity, notary_profile, scratch)
+                pending = package_macos(staged, version, identity, notary_profile, scratch)
             else:
-                archive = DIST / f"Geothite-{version}-linux-{platform.machine()}.tar.gz"
-                pending = scratch / archive.name
-                with tarfile.open(pending, "w:gz", compresslevel=1) as stream:
-                    stream.add(staged, arcname="Geothite")
-                pending.replace(archive)
-            checksum = hashlib.sha256()
-            with archive.open("rb") as stream:
-                for block in iter(lambda: stream.read(1024 * 1024), b""):
-                    checksum.update(block)
-            digest = checksum.hexdigest()
-            archive.with_suffix(archive.suffix + ".sha256").write_text(f"{digest}  {archive.name}\n")
-            print(f"Created {archive}")
+                pending = package_linux(staged, version, scratch)
+            archive = publish_package(staged, pending, DIST)
+            print(f"Created {archive}\nChecksum: {archive}.sha256")
+            if host == "macos":
+                print("Open the DMG and drag Geothite.app to Applications.")
+            else:
+                print("Extract the archive, open the Geothite folder and run ./Geothite.")
             if host == "macos" and not notary_profile:
                 print("Local package; not notarized. Use just desktop-release with Developer ID credentials for public distribution.")
     print(f"Finished in {time.monotonic() - started:.1f}s.")
@@ -325,5 +522,5 @@ def main(argv=None):
 if __name__ == "__main__":
     try:
         main()
-    except (RuntimeError, subprocess.CalledProcessError, OSError) as error:
+    except (RuntimeError, subprocess.CalledProcessError, OSError, EOFError, tarfile.TarError, zlib.error) as error:
         sys.exit(f"Desktop packaging failed: {error}")

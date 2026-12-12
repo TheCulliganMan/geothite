@@ -9,6 +9,7 @@ use crystal_assets::AssetRoot;
 use super::SpriteFrame;
 use super::northstar_opening::Opening;
 use super::northstar_title_scene::Scene;
+use super::northstar_volume::View;
 
 const WIDTH: u32 = 160;
 const HEIGHT: u32 = 144;
@@ -20,19 +21,19 @@ pub(super) struct Art {
 }
 
 impl Art {
-    pub(super) fn load(root: &AssetRoot) -> Result<Self> {
+    pub(super) fn load(root: &AssetRoot, view: View) -> Result<Self> {
         let title =
             crate::open_runtime_image(root.runtime_assets().join("gfx/title/northstar.png"))?
                 .to_rgba8();
         Ok(Self {
-            scene: Scene::new(title)?,
+            scene: Scene::new(title, view)?,
             surface: None,
             previous_frame: None,
         })
     }
 
     pub(super) fn render(&mut self, opening: &Opening, images: &mut Assets<Image>) -> SpriteFrame {
-        let frame = opening.image_frame();
+        let frame = self.frame(opening);
         if self.previous_frame == Some(frame)
             && let Some(surface) = &self.surface
         {
@@ -67,5 +68,19 @@ impl Art {
             .as_ref()
             .expect("composed Northstar LCD")
             .clone()
+    }
+
+    /// The moving camera and material highlights sample every presentation
+    /// tick. Classic cels remain at 15 Hz and a still title never advances.
+    fn frame(&self, opening: &Opening) -> u32 {
+        if self.scene.view == View::Modeled && !opening.reduced_motion {
+            opening.frame
+        } else {
+            opening.image_frame()
+        }
+    }
+
+    pub(super) fn needs_frame(&self, opening: &Opening) -> bool {
+        self.previous_frame != Some(self.frame(opening))
     }
 }

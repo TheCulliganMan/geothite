@@ -39,10 +39,10 @@ fn minnesota_restored_centers_heal_through_native_nurse_input() {
         .iter()
         .filter(|(name, room)| {
             name.starts_with("Mn")
-                && matches!(
+                && (matches!(
                     room.attributes.tileset_name.as_str(),
                     "pokecenter" | "pokecom_center"
-                )
+                ) || room.attributes.tileset_name.starts_with("mn_clinic_"))
                 && room
                     .objects
                     .iter()

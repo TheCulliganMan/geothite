@@ -94,11 +94,29 @@ pub(super) fn capture(c: &mut VisibleShellController, label: &str, train: bool) 
 #[test]
 #[ignore = "requires the published service in CRYSTAL_INTERIOR_PACK; optional CRYSTAL_GLACIER_RENDER_DIR"]
 fn glacier_line_native_train_art_fixture_both_directions() {
-    use crate::bevy_shell::{VisibleMagnetTrain, advance_visible_magnet_train};
+    use crate::bevy_shell::glacier_ride::Route;
+    use crate::bevy_shell::{ActiveScriptCursor, VisibleMagnetTrain, advance_visible_magnet_train};
 
     let (root, runtime, stops) = super::load();
     for direction in [-1, 1] {
         let mut c = super::setup(&runtime, &root, &stops, 3, true, 31);
+        assert!(Route::pending(&c.shell).is_none());
+        let origin = super::name(&stops[3]);
+        let destination = if direction == 1 { 4 } else { 0 };
+        let script = format!("MnGlacierST_PAULRide{destination}");
+        let map = &runtime.data().maps[origin];
+        let train = map.scripts[&script]
+            .as_array()
+            .expect("ride script")
+            .iter()
+            .position(|row| row["command"] == "special" && row["args"][0] == "MagnetTrain")
+            .expect("native ride animation");
+        c.shell.active_script_cursor = Some(ActiveScriptCursor {
+            origin_map_name: origin.into(),
+            source_script: script,
+            next_command_index: train + 1,
+        });
+        assert!(Route::pending(&c.shell).is_some(), "immediate train warp");
         // Presentation setup only. This does not prove a trip or mutate story.
         c.shell.visible_magnet_train = Some(VisibleMagnetTrain {
             direction,

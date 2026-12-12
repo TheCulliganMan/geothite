@@ -1,0 +1,646 @@
+//! Ground pigments and masonry in the source map's own coordinate system.
+//! A connected halo and a foreground map use the same palette at each point.
+
+use super::ground_blend::GroundBlend;
+use super::minnesota_mosaic::Inlay;
+use super::{GridGeometry, GroundMaterial, SurfaceMeshData, city_paving, face_bounds};
+use crate::minnesota::habitat::{self, Preserve};
+use crate::minnesota::{self, SnowLine};
+
+type Color = [f32; 3];
+
+#[path = "minnesota_verge.rs"]
+mod verge;
+
+#[derive(Clone, Copy)]
+enum Paving {
+    Gravel,
+    Brick,
+    Limestone,
+    Granite,
+    Quay,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Palette {
+    pub(super) inlay: Option<Inlay>,
+    landscape: Landscape,
+    paving: Paving,
+    snow: SnowLine,
+}
+
+#[derive(Clone, Copy)]
+enum Landscape {
+    Town(Swatches),
+    Country(Swatches),
+    PrairieForest { south: f32 },
+    Preserve { origin: [f32; 2] },
+}
+
+/// Ground swatches are linear colors. Tips are multipliers of the native
+/// blade's green channel so that each leaf keeps its own folds and shade.
+#[derive(Clone, Copy)]
+struct Swatches {
+    lawn: Color,
+    path: Color,
+    water: Color,
+    tips: Color,
+}
+
+fn mix(a: Color, b: Color, t: f32) -> Color {
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
+}
+
+impl Swatches {
+    // Long patches run across several metatiles. The second, shorter
+    // wavelength is the same grain already sampled by the ground mesher.
+    fn patch([x, z]: [f32; 2], broad: f32) -> f32 {
+        let swath = super::meadow_noise(x * 0.066 + z * 0.035, z * 0.144 - x * 0.028);
+        (0.32 + swath * 1.68 + broad * 0.88).clamp(0., 1.)
+    }
+
+    fn blend(self, other: Self, t: f32) -> Self {
+        if t <= 0. {
+            return self;
+        }
+        if t >= 1. {
+            return other;
+        }
+        let t = t * t * (3. - 2. * t);
+        Self {
+            lawn: mix(self.lawn, other.lawn, t),
+            path: mix(self.path, other.path, t),
+            water: mix(self.water, other.water, t),
+            tips: mix(self.tips, other.tips, t),
+        }
+    }
+}
+
+const RIVER: Color = [0.078, 0.32, 0.31];
+const SUPERIOR: Color = [0.046, 0.235, 0.414];
+const LAKE: Color = [0.047, 0.341, 0.388];
+const MARSH: Color = [0.092, 0.291, 0.235];
+const BLUFF: Color = [0.265, 0.427, 0.115];
+const PINE: Color = [0.148, 0.315, 0.129];
+const SHORE: Color = [0.17, 0.38, 0.18];
+const SEDGE: Color = [1.24, 1.18, 0.32];
+const FERN: Color = [0.62, 1.18, 0.33];
+const HEATH: Color = [0.93, 0.83, 0.52];
+const BLUEGRASS: Color = [0.49, 1.09, 0.74];
+const OATS: Color = [1.58, 1.13, 0.19];
+
+const PRAIRIE: Swatches = Swatches {
+    lawn: [0.608, 0.465, 0.093],
+    path: [0.785, 0.642, 0.396],
+    water: RIVER,
+    tips: OATS,
+};
+const PORTAGE: Swatches = Swatches {
+    lawn: [0.109, 0.312, 0.167],
+    path: [0.587, 0.411, 0.251],
+    water: [0.035, 0.256, 0.319],
+    tips: FERN,
+};
+const GRANITE: Swatches = Swatches {
+    lawn: [0.176, 0.347, 0.234],
+    path: [0.509, 0.534, 0.532],
+    water: [0.066, 0.268, 0.422],
+    tips: HEATH,
+};
+const REEDS: Swatches = Swatches {
+    lawn: [0.277, 0.383, 0.099],
+    path: [0.628, 0.433, 0.223],
+    water: MARSH,
+    tips: SEDGE,
+};
+const QUIET_WATER: Swatches = Swatches {
+    lawn: [0.154, 0.412, 0.232],
+    path: [0.706, 0.556, 0.378],
+    water: [0.047, 0.369, 0.368],
+    tips: BLUEGRASS,
+};
+
+impl Landscape {
+    fn route(map: &str, region: &str) -> Self {
+        let (lawn, path, water, tips) = match region {
+            "MnR01" | "MnTallTaleTrail" => {
+                (BLUFF, [0.706, 0.565, 0.354], RIVER, [1.06, 1.17, 0.21])
+            }
+            "MnR02" | "MnFieldMargin" => return Self::Country(PRAIRIE),
+            "MnR03" | "MnMississippiWinonaMouth" | "MnMississippiConfluence" => {
+                ([0.203, 0.406, 0.157], [0.652, 0.48, 0.282], RIVER, SEDGE)
+            }
+            "MnR04" => (BLUFF, [0.665, 0.586, 0.455], RIVER, FERN),
+            "MnR05" => ([0.182, 0.339, 0.131], [0.719, 0.503, 0.344], RIVER, HEATH),
+            "MnMississippiLowerWoods" | "MnMississippiUpstreamWoods" => (
+                [0.127, 0.357, 0.165],
+                [0.545, 0.414, 0.232],
+                RIVER,
+                BLUEGRASS,
+            ),
+            "MnR06" | "MnBemidjiNorthwoods" => (PINE, [0.602, 0.427, 0.213], LAKE, FERN),
+            "MnR07" => ([0.254, 0.419, 0.124], [0.736, 0.616, 0.392], LAKE, SEDGE),
+            "MnR08" => ([0.169, 0.387, 0.155], [0.686, 0.579, 0.338], LAKE, FERN),
+            "MnR09" | "MnR10" => (
+                PINE,
+                [0.576, 0.275, 0.151],
+                [0.067, 0.285, 0.331],
+                [1.38, 0.811, 0.362],
+            ),
+            "MnR11" | "MnDevilsKettle" | "MnMaraisCedarApproach" | "MnElyShorePass" => {
+                (SHORE, [0.566, 0.456, 0.348], SUPERIOR, BLUEGRASS)
+            }
+            "MnR12" => return Self::Country(GRANITE),
+            "MnR13" => (
+                [0.141, 0.339, 0.219],
+                [0.428, 0.389, 0.484],
+                [0.068, 0.221, 0.352],
+                BLUEGRASS,
+            ),
+            "MnR14" | "MnLakeItasca" => ([0.171, 0.391, 0.16], [0.574, 0.443, 0.201], MARSH, SEDGE),
+            "MnR15" | "MnDetroitLakesApproach" => {
+                ([0.242, 0.416, 0.163], [0.677, 0.518, 0.329], LAKE, FERN)
+            }
+            "MnR16" | "MnFormerShores" => {
+                ([0.505, 0.471, 0.109], [0.766, 0.545, 0.325], RIVER, OATS)
+            }
+            "MnR17" => (
+                [0.118, 0.344, 0.184],
+                [0.469, 0.373, 0.237],
+                [0.045, 0.296, 0.284],
+                FERN,
+            ),
+            "MnR18" | "MnMilleLacs" => (
+                [0.227, 0.411, 0.195],
+                [0.764, 0.621, 0.417],
+                LAKE,
+                BLUEGRASS,
+            ),
+            "MnR19" => {
+                return Self::PrairieForest {
+                    south: habitat::origin(map)[1],
+                };
+            }
+            "MnR20" | "MnRainyRiverIcefields" => (
+                [0.194, 0.354, 0.138],
+                [0.617, 0.458, 0.24],
+                [0.047, 0.329, 0.394],
+                SEDGE,
+            ),
+            "MnBoundarySafari" => {
+                return Self::Preserve {
+                    origin: habitat::origin(map),
+                };
+            }
+            "MnLayeredFen" => return Self::Country(REEDS),
+            "MnStaplesRailJunction" => (PINE, [0.57, 0.443, 0.351], RIVER, HEATH),
+            _ => return Self::Country(PORTAGE),
+        };
+        Self::Country(Swatches {
+            lawn,
+            path,
+            water,
+            tips,
+        })
+    }
+
+    // The two composite landscapes keep their habitat transitions and
+    // undergrowth in the same uninterrupted field across chunk boundaries.
+    fn coordinates(self, [x, z]: [f32; 2]) -> [f32; 2] {
+        match self {
+            Self::Town(_) | Self::Country(_) => [x, z],
+            Self::PrairieForest { south } => [x, z + south],
+            Self::Preserve { origin } => [x + origin[0], z + origin[1]],
+        }
+    }
+
+    fn sample(self, [x, z]: [f32; 2]) -> Swatches {
+        match self {
+            Self::Town(habitat) | Self::Country(habitat) => habitat,
+            Self::PrairieForest { .. } => PORTAGE.blend(PRAIRIE, habitat::prairie_weight([x, z])),
+            Self::Preserve { .. } => {
+                let area = Preserve::at([x, z]);
+                let pines = PORTAGE.blend(
+                    Swatches {
+                        lawn: [0.084, 0.224, 0.121],
+                        tips: [0.391, 0.902, 0.433],
+                        ..PORTAGE
+                    },
+                    area.thicket,
+                );
+                let west = pines.blend(REEDS, area.marsh);
+                let east = GRANITE.blend(QUIET_WATER, area.quiet);
+                west.blend(east, area.east)
+            }
+        }
+    }
+}
+
+impl Palette {
+    pub(super) fn for_map(map: &str) -> Option<Self> {
+        use Paving::{Brick, Granite, Gravel, Limestone, Quay};
+        let (landscape, paving) = if minnesota::route(map) {
+            let region = minnesota::chunk(map).unwrap_or(map);
+            let paving = match region {
+                "MnR04" => Limestone,
+                "MnStaplesRailJunction" => Brick,
+                _ => Gravel,
+            };
+            (Landscape::route(map, region), paving)
+        } else {
+            let (lawn, path, water, paving) = match map {
+                "NewBarkTown" => (
+                    [0.24, 0.37, 0.105],
+                    [0.50, 0.54, 0.46],
+                    [0.095, 0.30, 0.32],
+                    Gravel,
+                ),
+                "MnWinona" => (BLUFF, [0.712, 0.538, 0.339], RIVER, Brick),
+                "MnRochester" => ([0.225, 0.43, 0.21], [0.68, 0.63, 0.54], RIVER, Limestone),
+                "MnMinneapolis" => ([0.173, 0.354, 0.153], [0.54, 0.357, 0.248], RIVER, Brick),
+                "MnStPaul" => ([0.237, 0.38, 0.126], [0.76, 0.663, 0.497], RIVER, Limestone),
+                "MnStCloud" => (PINE, [0.565, 0.452, 0.446], RIVER, Granite),
+                "MnMankato" => ([0.36, 0.436, 0.10], [0.712, 0.493, 0.247], RIVER, Gravel),
+                "MnMoorhead" => ([0.345, 0.391, 0.088], [0.624, 0.39, 0.247], RIVER, Brick),
+                "MnDuluth" => (SHORE, [0.442, 0.481, 0.509], SUPERIOR, Quay),
+                "MnGrandMarais" => (SHORE, [0.677, 0.521, 0.405], SUPERIOR, Quay),
+                "MnBrainerd" => ([0.246, 0.416, 0.131], [0.735, 0.604, 0.352], LAKE, Gravel),
+                "MnDetroitLakes" => (
+                    [0.284, 0.413, 0.122],
+                    [0.717, 0.582, 0.345],
+                    LAKE,
+                    Limestone,
+                ),
+                "MnStateFairgrounds" => {
+                    ([0.329, 0.475, 0.123], [0.768, 0.542, 0.258], RIVER, Gravel)
+                }
+                "MnBemidji" | "MnGrandRapids" => (PINE, [0.519, 0.339, 0.233], LAKE, Brick),
+                "MnInternationalFalls" | "MnEly" => (PINE, [0.475, 0.532, 0.583], LAKE, Granite),
+                "MnLeechLake" => ([0.233, 0.423, 0.157], [0.736, 0.616, 0.392], LAKE, Gravel),
+                "MnBoundaryWaters" => (PINE, [0.602, 0.473, 0.304], LAKE, Gravel),
+                _ => return None,
+            };
+            (
+                Landscape::Town(Swatches {
+                    lawn,
+                    path,
+                    water,
+                    tips: FERN,
+                }),
+                paving,
+            )
+        };
+        Some(Self {
+            inlay: Inlay::for_map(map),
+            landscape,
+            paving,
+            snow: SnowLine::for_map(map),
+        })
+    }
+
+    pub(super) fn pigment(self, material: GroundMaterial, point: [f32; 2], broad: f32) -> Color {
+        let snow = self.snow.cover(point);
+        let point = self.landscape.coordinates(point);
+        let habitat = self.landscape.sample(point);
+        let base = match material {
+            GroundMaterial::Lawn if !matches!(self.landscape, Landscape::Town(_)) => {
+                let patch = Swatches::patch(point, broad);
+                let undergrowth = habitat.tips.map(|gain| gain * 0.416);
+                mix(habitat.lawn, undergrowth, patch * 0.52)
+            }
+            GroundMaterial::Lawn => habitat.lawn,
+            GroundMaterial::Water => habitat.water,
+            _ => habitat.path,
+        };
+        if snow == 0. {
+            return base;
+        }
+        // Snow lies deep on turf and thin on traveled ground. Let iron
+        // gravel, granite and pine duff keep their own color under the ruts.
+        let winter = match material {
+            GroundMaterial::Lawn => mix(
+                mix([0.657, 0.767, 0.892], [0.879, 0.915, 0.932], broad + 0.5),
+                base,
+                0.093,
+            ),
+            GroundMaterial::Water => mix(base, [0.083, 0.289, 0.368], 0.36),
+            _ => mix(base, [0.343, 0.466, 0.588], 0.55 - broad * 0.22),
+        };
+        // Let the last drifts recede unevenly inside a thaw line. The
+        // endpoints remain exact where a connected green or snowy map begins.
+        let t = snow + broad * snow * (1. - snow);
+        mix(base, winter, t)
+    }
+
+    /// Lay the city's disjoint coursed stones on verified level streets.
+    /// Keep beaches, partial bank caps, doors and height transitions intact.
+    pub(super) fn pave(
+        self,
+        mesh: &mut SurfaceMeshData,
+        positions: [[f32; 3]; 4],
+        g: &GridGeometry,
+        origin: [i32; 2],
+        material: GroundMaterial,
+        blend: &GroundBlend,
+    ) -> bool {
+        if matches!(self.paving, Paving::Gravel)
+            || !matches!(material, GroundMaterial::Path | GroundMaterial::Pavers)
+            || positions.iter().any(|p| p[1].abs() > 0.001)
+        {
+            return false;
+        }
+        let (Landscape::Town(habitat) | Landscape::Country(habitat)) = self.landscape else {
+            return false;
+        };
+        let bounds = face_bounds(&positions);
+        let sides = blend.lawn_sides(bounds, g);
+        let clip = if material == GroundMaterial::Path && sides.contains(&true) {
+            verge::append(
+                mesh,
+                positions[0][1],
+                bounds,
+                sides,
+                habitat.lawn,
+                habitat.path,
+            )
+        } else {
+            bounds
+        };
+        let first = mesh.positions.len();
+        let brick = matches!(self.paving, Paving::Brick) && material == GroundMaterial::Pavers;
+        let source = if brick {
+            GroundMaterial::Pavers
+        } else {
+            GroundMaterial::Path
+        };
+        city_paving::stones(mesh, positions, g, origin, source, clip, false);
+        let base = if brick {
+            [0.57, 0.43, 0.35]
+        } else {
+            [0.72, 0.69, 0.60]
+        };
+        let road = match self.paving {
+            Paving::Brick => [0.483, 0.231, 0.153],
+            Paving::Limestone => [0.628, 0.511, 0.352],
+            Paving::Quay => [0.32, 0.395, 0.413],
+            _ => [0.419, 0.389, 0.40],
+        };
+        let tint = if material == GroundMaterial::Pavers {
+            road
+        } else {
+            habitat.path
+        };
+        for color in &mut mesh.colors[first..] {
+            for i in 0..3 {
+                color[i] *= tint[i] / base[i];
+            }
+        }
+        true
+    }
+}
+
+// The source grass silhouette and its sway coordinates stay intact. Retain
+// the original shade on each blade and frost the exposed tips first.
+pub(in crate::mesh) fn blades(
+    mesh: &mut SurfaceMeshData,
+    first: usize,
+    map: &str,
+    cell: [i32; 2],
+    unit: f32,
+) {
+    let Some(palette) = Palette::for_map(map) else {
+        return;
+    };
+    let point = cell.map(|v| v as f32 + 0.5);
+    let snow = palette.snow.cover(point);
+    if matches!(palette.landscape, Landscape::Town(_)) && snow == 0. {
+        return;
+    }
+    let broad = super::meadow_noise(point[0] / 5., point[1] / 5.);
+    let point = palette.landscape.coordinates(point);
+    let habitat = palette.landscape.sample(point);
+    let patch = Swatches::patch(point, broad);
+    let root = mix([0.345, 0.753, 0.312], habitat.tips, 0.28);
+    let tip = habitat.tips.map(|c| c * (0.911 + 0.204 * patch));
+    let frost = mix([0.522, 0.684, 0.792], [0.748, 0.863, 0.937], patch);
+    let scale = 1. / (unit * 2.65);
+    for (color, uv) in mesh.colors[first..].iter_mut().zip(&mesh.uvs[first..]) {
+        let t = (uv[1] * scale).clamp(0., 1.);
+        let leaf = mix(root, tip, t).map(|c| c * color[1]);
+        let coat = snow * (0.27 + t * 0.61);
+        color[..3].copy_from_slice(&mix(leaf, frost, coat));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GridGeometry, GroundMaterial, Palette, SurfaceMeshData, blades};
+    use crate::grass_blades;
+
+    #[test]
+    fn preserve_habitats_follow_the_portages_across_native_chunks() {
+        use GroundMaterial::{Lawn, Path, Water};
+        let swatches = |map: &str, point| {
+            let palette = Palette::for_map(map).expect("preserve exterior");
+            [Lawn, Path, Water].map(|kind| palette.pigment(kind, point, 0.))
+        };
+        let west = "MnBoundarySafariC00R01";
+        let east = "MnBoundarySafariC01R01";
+        let portage = swatches("MnBoundarySafariC00R00", [42., 62.]);
+        let thicket = swatches("MnBoundarySafariC00R00", [18., 68.]);
+        let marsh = swatches("MnBoundarySafariC00R02", [32., 12.]);
+        let granite = swatches("MnBoundarySafariC01R00", [22., 32.]);
+        let quiet = swatches("MnBoundarySafariC01R02", [36., 8.]);
+        assert!(thicket[0][1] < portage[0][1]);
+        assert_eq!(thicket[2], portage[2]);
+        assert!(marsh[2][1] > marsh[2][2] && granite[2][2] > granite[2][1]);
+        for (map, north, south, split) in [(west, portage, marsh, 48.), (east, granite, quiet, 16.)]
+        {
+            assert_eq!(swatches(map, [48., 0.])[2], north[2]);
+            assert_eq!(swatches(map, [48., 96.])[2], south[2]);
+            let middle = swatches(map, [48., split])[2];
+            for i in 0..3 {
+                assert!(
+                    (middle[i] - (north[2][i] + south[2][i]) * 0.5).abs() < 1e-6,
+                    "{map}"
+                );
+            }
+        }
+        for z in [0., 8., 16., 48., 96.] {
+            assert_eq!(swatches(west, [128., z]), swatches(east, [0., z]));
+        }
+    }
+
+    #[test]
+    fn prairie_forest_link_opens_toward_the_southern_meadow() {
+        let north = Palette::for_map("MnR19C00R00").expect("oak opening");
+        let south = Palette::for_map("MnR19C00R01").expect("prairie");
+        let terrain = |palette: Palette, point| palette.pigment(GroundMaterial::Lawn, point, 0.);
+        let pine = terrain(north, [116., 24.]);
+        let oak = terrain(north, [68., 52.]);
+        let prairie = terrain(south, [48., 6.]);
+        assert!(pine[0] < oak[0] && oak[0] < prairie[0]);
+        assert!(pine[1] > pine[0] && prairie[0] > prairie[1]);
+        for x in [0., 46., 96., 122.] {
+            assert_eq!(terrain(north, [x, 96.]), terrain(south, [x, 0.]));
+        }
+    }
+
+    #[test]
+    fn winter_preserves_material_contrast_and_local_trail_colors() {
+        use GroundMaterial::{Lawn, Path, Water};
+        let mut tracks = Vec::new();
+        for map in [
+            "MnR09C00R00",
+            "MnR12C00R00",
+            "MnR13C00R00",
+            "MnR17C00R00",
+            "MnR20C00R00",
+        ] {
+            let palette = Palette::for_map(map).expect("winter route");
+            let [snow, track, lake] =
+                [Lawn, Path, Water].map(|kind| palette.pigment(kind, [12., 6.], 0.));
+            assert!(
+                snow[1] > track[1] + 0.19 && track[0] > lake[0] + 0.20,
+                "{map}"
+            );
+            assert!(!tracks.contains(&track), "{map} lost its trail material");
+            tracks.push(track);
+        }
+    }
+
+    #[test]
+    fn regional_blades_share_the_native_silhouette_and_sway_coordinates() {
+        let mut mesh = SurfaceMeshData::default();
+        grass_blades::append(&mut mesh, [0., 8., 0., 8.], 0., 24., [21, 42], false);
+        let shape = mesh.positions.clone();
+        let animation = mesh.uvs.clone();
+        let original = mesh.colors.clone();
+        let mut colors = Vec::new();
+        for map in [
+            "MnR01C00R00",
+            "MnFieldMargin",
+            "MnLayeredFen",
+            "MnR11C00R01",
+            "MnR17C00R00",
+        ] {
+            mesh.colors.clone_from(&original);
+            blades(&mut mesh, 0, map, [21, 42], 8.);
+            assert_eq!(mesh.positions, shape, "{map}");
+            assert_eq!(mesh.uvs, animation, "{map}");
+            assert!(
+                mesh.colors.iter().flatten().all(|c| (0.0..=1.).contains(c)),
+                "{map}"
+            );
+            assert!(
+                !colors.contains(&mesh.colors),
+                "{map} lost its vegetation colors"
+            );
+            colors.push(mesh.colors.clone());
+        }
+        mesh.colors.clone_from(&original);
+        blades(&mut mesh, 0, "Route29", [21, 42], 8.);
+        assert_eq!(mesh.colors, original);
+    }
+
+    #[test]
+    fn winona_verges_keep_all_sixteen_lawn_layouts_flush_and_complete() {
+        let grid = GridGeometry {
+            width: 3,
+            height: 3,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: -8.,
+            origin_z: -8.,
+        };
+        let style = Palette::for_map("MnWinona").expect("station street");
+        let positions = [[0., 0., 0.], [0., 0., 8.], [8., 0., 8.], [8., 0., 0.]];
+        let path = GroundMaterial::Path;
+        for mask in 0..16 {
+            let mut materials = [Some(path); 9];
+            let sides = [1, 2, 4, 8].map(|bit| mask & bit != 0);
+            for (index, lawn) in [3, 5, 1, 7].into_iter().zip(sides) {
+                if lawn {
+                    materials[index] = Some(GroundMaterial::Lawn);
+                }
+            }
+            let blend = super::GroundBlend::new(&materials, &grid);
+            let bounds = [0., 8., 0., 8.];
+            assert_eq!(blend.lawn_sides(bounds, &grid), sides);
+            let mut mesh = SurfaceMeshData::default();
+            assert!(style.pave(&mut mesh, positions, &grid, [24, 15], path, &blend));
+            let mut area = 0.;
+            for tri in mesh.indices.chunks_exact(3) {
+                let [a, b, c] = [0, 1, 2].map(|i| mesh.positions[tri[i] as usize]);
+                let cross = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+                assert!(cross > 0.);
+                area += cross * 0.5;
+            }
+            assert!((area - 64.).abs() < 0.001);
+            assert!(mesh.positions.iter().all(|p| p[1] == 0.));
+            let mut heights = [1.; 9];
+            heights[4] = 0.;
+            let raised = super::GroundBlend::at_heights(&materials, &heights, &grid);
+            assert_eq!(raised.lawn_sides(bounds, &grid), [false; 4]);
+        }
+    }
+
+    #[test]
+    fn city_streets_have_distinct_stone_and_preserve_the_walking_plane() {
+        let grid = GridGeometry {
+            width: 1,
+            height: 1,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let p = [[0., 0., 0.], [0., 0., 8.], [8., 0., 8.], [8., 0., 0.]];
+        let mut colors = Vec::new();
+        for name in [
+            "MnDuluth",
+            "MnStPaul",
+            "MnMinneapolis",
+            "MnWinona",
+            "MnStCloud",
+        ] {
+            let mut mesh = SurfaceMeshData::default();
+            let style = Palette::for_map(name).expect("city");
+            let blend = super::GroundBlend::new(&[Some(GroundMaterial::Path)], &grid);
+            assert!(style.pave(&mut mesh, p, &grid, [14, 31], GroundMaterial::Path, &blend));
+            let mut area = 0.;
+            for quad in mesh.positions.as_chunks::<4>().0 {
+                area += (quad[2][0] - quad[0][0]) * (quad[2][2] - quad[0][2]);
+                assert!(quad.iter().all(|v| v[1] == 0.));
+            }
+            assert!((area - 64.).abs() < 0.001);
+            assert!(!colors.contains(&mesh.colors));
+            colors.push(mesh.colors);
+        }
+        assert!(Palette::for_map("MnDuluthGym").is_none());
+        assert!(Palette::for_map("Route29").is_none());
+    }
+
+    #[test]
+    fn grass_preserves_root_and_tip_height_on_both_sides_of_the_snowline() {
+        let mut mesh = SurfaceMeshData::default();
+        let green = [0.13, 0.38, 0.08, 1.];
+        mesh.colors = vec![green; 4];
+        mesh.uvs = vec![[84000., 0.], [84000., 21.], [84000., 0.], [84000., 21.]];
+        let before = mesh.uvs.clone();
+        blades(&mut mesh, 2, "MnR08C00R01", [30, 72], 8.);
+        assert_eq!(mesh.colors[..2], [green; 2]);
+        let warm = mesh.colors[3];
+        assert!(warm[1] > warm[2] * 2., "the thawed tips must stay green");
+        mesh.colors.fill(green);
+        blades(&mut mesh, 2, "MnR08C00R01", [30, 3], 8.);
+        assert!(mesh.colors[3][2] > mesh.colors[2][2]);
+        assert!(
+            mesh.colors[3][2] > warm[2] + 0.45,
+            "frost did not reach exposed tips"
+        );
+        blades(&mut mesh, 0, "MnR16C00R00", [21, 42], 8.);
+        assert!(mesh.colors[1][0] > mesh.colors[1][1]);
+        assert_eq!(mesh.uvs, before);
+    }
+}

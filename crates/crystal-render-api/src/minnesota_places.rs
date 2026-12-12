@@ -1,0 +1,85 @@
+//! Floor inlays, trails and water details shared by both graphical views.
+//! Positions belong to the map that owns the surface, including at a connection.
+
+mod landmarks;
+mod outdoors;
+mod rooms;
+
+/// A flat drawing on a room floor, path, or water surface.
+#[derive(Clone, Copy, Debug)]
+pub struct Print {
+    /// West edge in 16-pixel movement squares.
+    pub x: i32,
+    /// North edge in 16-pixel movement squares.
+    pub y: i32,
+    /// Rows of native pixels. A dot exposes the original surface, including
+    /// animated water. Digits 0 through 3 select a pigment.
+    pub art: &'static [&'static str],
+    /// Daylight colors in sRGB order.
+    pub inks: [[u8; 3]; 4],
+}
+
+impl Print {
+    /// Visit opaque horizontal runs as (west, east, row, pigment).
+    /// Coordinates are local pixels and the east edge is exclusive.
+    pub fn runs(self, mut put: impl FnMut(i32, i32, i32, usize)) {
+        for (dy, row) in self.art.iter().enumerate() {
+            let mut left = self.x * 16;
+            for run in row.as_bytes().chunk_by(|a, b| a == b) {
+                let right = left + run.len() as i32;
+                if let b'0'..=b'3' = run[0] {
+                    put(
+                        left,
+                        right,
+                        self.y * 16 + dy as i32,
+                        usize::from(run[0] - b'0'),
+                    );
+                }
+                left = right;
+            }
+        }
+    }
+}
+
+/// Visit the authored details of a compiled Minnesota map in paint order.
+/// Other regions and unknown names produce no drawings.
+pub fn draw(map: &str, put: &mut impl FnMut(Print)) {
+    if map.starts_with("Mn") {
+        outdoors::draw(map, put);
+        rooms::draw(map, put);
+        landmarks::draw(map, put);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Print, draw};
+
+    #[test]
+    fn runs_preserve_clear_space_and_local_origin() {
+        let art = Print {
+            x: 4,
+            y: 7,
+            art: &["..112..0", "33333333"],
+            inks: [[0; 3]; 4],
+        };
+        let mut runs = Vec::new();
+        art.runs(|x, end, y, ink| runs.push((x, end, y, ink)));
+        assert_eq!(
+            runs,
+            [
+                (66, 68, 112, 1),
+                (68, 69, 112, 2),
+                (71, 72, 112, 0),
+                (64, 72, 113, 3)
+            ]
+        );
+    }
+
+    #[test]
+    fn unknown_and_shared_maps_have_no_art() {
+        for id in ["Pokecenter2F", "NewBarkTown", "MnUnknown", "MnWinonaHome3F"] {
+            draw(id, &mut |_| panic!("unexpected floor drawing in {id}"));
+        }
+    }
+}

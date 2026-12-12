@@ -1,7 +1,10 @@
 //! Capture expeditions use the shared native mutation/replay path.
 
 use anyhow::{Context, Result};
-use crystal_core::systems::safari::{ADMISSION_FEE, BALL_BUDGET, STEP_BUDGET, SafariEndReason};
+use crystal_core::systems::safari::{
+    ADMISSION_FEE, BALL_BUDGET, STEP_BUDGET, SafariAction, SafariDisposition, SafariEncounter,
+    SafariEndReason, SafariResolution, SafariResult,
+};
 use crystal_core::systems::safari_prompt::SafariPromptKind;
 
 /// Returns the ranger's confirmation text for both graphical and text clients.
@@ -83,17 +86,27 @@ use crystal_assets::{
 };
 use crystal_core::multiplayer::game_state_checksum;
 use crystal_core::random::RecordingDivider;
-use crystal_core::systems::safari::SafariAction;
 
 use crate::{CrystalRuntime, RecordedRuntimeMutation, RuntimeGameShell, RuntimeOverworldSession};
 
+/// Describes the saved mood and the turns still affected after the last response.
+pub fn safari_disposition_line(disposition: SafariDisposition) -> String {
+    let (mood, turns) = match disposition {
+        SafariDisposition::Neutral => return "Watching you.".into(),
+        SafariDisposition::Eating {
+            responses_remaining,
+        } => ("Eating", responses_remaining),
+        SafariDisposition::Angry {
+            responses_remaining,
+        } => ("Angry", responses_remaining),
+    };
+    let unit = if turns == 1 { "turn" } else { "turns" };
+    format!("{mood} ({turns} {unit})")
+}
+
 /// Native capture result lines shared by graphical, text and MCP presentation.
-pub fn safari_result_lines(
-    encounter: &crystal_core::systems::safari::SafariEncounter,
-    result: &crystal_core::systems::safari::SafariResult,
-) -> Vec<String> {
+pub fn safari_result_lines(encounter: &SafariEncounter, result: &SafariResult) -> Vec<String> {
     use crystal_core::models::CaptureStorageLocation;
-    use crystal_core::systems::safari::SafariResolution;
     if let SafariResolution::Caught(stored) = &result.resolution {
         return vec![
             encounter.pokemon.nickname.clone(),
@@ -116,16 +129,17 @@ pub fn safari_result_lines(
         .to_string(),
     ];
     match result.resolution {
-        SafariResolution::Fled => lines.push("The wild fled!".into()),
-        SafariResolution::Continue => lines.push(
+        SafariResolution::Fled => lines.push("It fled!".into()),
+        SafariResolution::Continue => {
+            lines.push(safari_disposition_line(encounter.disposition));
+            // Both base rates move together, but the final odds are rounded and capped.
             match encounter.disposition {
-                crystal_core::systems::safari::SafariDisposition::Eating { .. } => "It is eating.",
-                crystal_core::systems::safari::SafariDisposition::Angry { .. } => "It is angry!",
-                _ => "Watching you.",
+                SafariDisposition::Neutral => {}
+                SafariDisposition::Eating { .. } => lines.push("Catch -    Flee -".into()),
+                SafariDisposition::Angry { .. } => lines.push("Catch +    Flee +".into()),
             }
-            .into(),
-        ),
-        _ => {}
+        }
+        SafariResolution::Ran | SafariResolution::Caught(_) => {}
     }
     lines
 }
@@ -287,4 +301,98 @@ fn safari_outcome(mutation: RuntimeMutationOutcome) -> Result<RuntimeSafariOutco
         anyhow::bail!("native Safari mutation returned another result kind");
     };
     Ok(outcome)
+}
+
+#[cfg(test)]
+mod tests {
+    use crystal_core::models::{BaseStats, Dv, Pokemon, PokemonSpecies};
+    use crystal_core::systems::safari::{
+        SafariAction, SafariDisposition, SafariEncounter, SafariResolution, SafariResult,
+    };
+    use crystal_core::world::map::TilePosition;
+
+    fn wildlife(disposition: SafariDisposition) -> SafariEncounter {
+        let species =
+            PokemonSpecies::new_for_tests("TAPDUCK", BaseStats::new(55, 55, 55, 55, 55, 55));
+        SafariEncounter {
+            pokemon: Pokemon::new_for_tests(species, 31, Dv::default()),
+            habitat_id: "REED_MARSH".into(),
+            origin_map_name: "MnBoundarySafariC00R01".into(),
+            origin_tile: TilePosition::new(32, 32),
+            caught_location: 42,
+            base_flee_threshold: 64,
+            disposition,
+            resolved_actions: 1,
+            source: Default::default(),
+        }
+    }
+
+    #[test]
+    fn safari_commands_and_results_show_the_same_remaining_turns() {
+        for (disposition, action, mood, effect) in [
+            (
+                SafariDisposition::Eating {
+                    responses_remaining: 1,
+                },
+                SafariAction::Bait,
+                "Eating (1 turn)",
+                "Catch -    Flee -",
+            ),
+            (
+                SafariDisposition::Angry {
+                    responses_remaining: 3,
+                },
+                SafariAction::Rock,
+                "Angry (3 turns)",
+                "Catch +    Flee +",
+            ),
+        ] {
+            let result = SafariResult {
+                action,
+                capture: None,
+                resolution: SafariResolution::Continue,
+            };
+            let lines = super::safari_result_lines(&wildlife(disposition), &result);
+            assert_eq!(super::safari_disposition_line(disposition), mood);
+            assert_eq!(&lines[1..], [mood, effect]);
+            assert!(
+                lines.iter().all(|line| line.chars().count() <= 18),
+                "native text width"
+            );
+        }
+    }
+
+    #[test]
+    fn safari_expired_and_departed_wildlife_clear_the_effect() {
+        let result = SafariResult {
+            action: SafariAction::Ball,
+            capture: None,
+            resolution: SafariResolution::Continue,
+        };
+        assert_eq!(
+            super::safari_result_lines(&wildlife(SafariDisposition::Neutral), &result),
+            ["It broke free!", "Watching you."]
+        );
+        let wild = wildlife(SafariDisposition::Eating {
+            responses_remaining: 2,
+        });
+        let fled = SafariResult {
+            action: SafariAction::Bait,
+            capture: None,
+            resolution: SafariResolution::Fled,
+        };
+        assert_eq!(
+            super::safari_result_lines(&wild, &fled),
+            ["Threw some BAIT.", "It fled!"]
+        );
+        let ran = SafariResult {
+            action: SafariAction::Run,
+            capture: None,
+            resolution: SafariResolution::Ran,
+        };
+        assert_eq!(
+            super::safari_result_lines(&wild, &ran),
+            ["Got away safely!"]
+        );
+    }
 }

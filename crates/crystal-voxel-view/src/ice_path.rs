@@ -25,6 +25,14 @@ pub(crate) fn rock_mass_local(source: &VisualTileSource) -> Option<(u8, u8)> {
             [0xb8, 0xb9, 0xbc, 0xbd],
             [0xc8, 0xc9, 0xcc, 0xcd],
         ],
+        // The scored pillar on the lower Voyageurs glide meets a second
+        // full rock block. Its four center glyphs interrupt the edge pairs.
+        0x45 => [
+            [0xc0, 0xc1, 0xc2, 0xc3],
+            [0xd0, 0x35, 0x35, 0xd3],
+            [0xc0, 0x35, 0x35, 0xc3],
+            [0xd0, 0xd1, 0xd2, 0xd3],
+        ],
         _ => return None,
     };
     let column = usize::from(source.subtile_column);

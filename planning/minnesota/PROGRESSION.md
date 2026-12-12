@@ -43,7 +43,8 @@ the two sheets Hale submitted.
 
 | Stop | Main actions | Progression contract |
 | --- | --- | --- |
-| Winona | Visit Mom, choose Pouchid, Kindlit or Birchit at level 5, and take Ivy's envelope from Tamarack. Reed challenges you at the desk. Collect five Poké Balls from the aide or on your way out. | The starter opens Route 1. The supplies remain available after a loss to Reed or a full Pack. The Loobit egg is optional. |
+| Winona | Visit Mom, choose Pouchid, Kindlit or Birchit at level 5, and take Ivy's envelope and five Poké Balls from Tamarack before Reed's challenge. | The starter opens Route 1. The aide still holds the Poké Balls if your Pack was full. The Loobit egg is optional. |
+| Driftless Trail | Rest at Nelson Farm or practice with the road trainers and the stronger wild partners at the foot of the bluff. | Outside the practice patch, walking encounters stay at levels 2–4. The road bypass reaches Rochester without entering the practice grass. |
 | Rochester | Deliver the original readings to Ivy; learn Ellis is missing; meet Reed again; defeat Varel | Acknowledged delivery permits the first gym. R02 leads to Mankato |
 | Mankato | Defeat Torven; optionally inspect the copied-reading notebook | The gardener allows an early visitor to examine the optional notebook |
 | Minneapolis | Ask Jo about Ellis; witness Reed's recruitment; navigate ICE headquarters; disable holding power; rescue Ellis; hear his next request; defeat Avrin | Ellis points out the broken pump ring on his way home. The player can sketch its stamp at the dispatch desk |
@@ -60,7 +61,7 @@ an event's historical name.
 | Stop | Main actions | Progression contract |
 | --- | --- | --- |
 | St. Cloud | Intervene in Sera's forced transfer; defeat Saven | Refusal leaves the intervention retryable. After you help, Sera walks to the square just east of the station entrance. Ask the clerk to radio Nell, then speak to Sera outside. If Finn is already safe, Sera acknowledges his rescue |
-| Brainerd | Defeat Sivren; hear the ranger's conflicting report; collect the optional Surf gift | Meet the ranger on the bank beside the fishing pier. The north shore trail is walkable |
+| Brainerd | Beat either shore trainer in Northstar Gyms, defeat Sivren, hear the ranger's conflicting report and collect the optional Surf gift | Meet the ranger on the bank beside the fishing pier. The north shore trail is walkable |
 | Leech Lake | Rest, speak to shore residents and continue north | The public trail connects Brainerd and Bemidji |
 | Bemidji | Learn Cut and complete Orlis's course; ask the officer for the independent reference | The officer can compare a reading brought from Itasca |
 | Lake Itasca | Copy the independent field readings | At the timber footbridge, read the bank gauge or the notice on its west side. Both record the same date. After meeting the Brainerd ranger, the player recognizes her date |
@@ -74,7 +75,7 @@ supply for every northern story site.
 
 | Stop | Main actions | Progression contract |
 | --- | --- | --- |
-| Iron Range | Defeat the public foreman; navigate haulage, sump and ventilation; isolate the feed; defeat Reed; stop the drive; speak to Finn | Controls, victories, crew movement and meter handover remain separate. The empty case cannot award Finn's quest |
+| Iron Range | Defeat the foreman, navigate haulage, sump and ventilation, then isolate the feed. Defeat Reed, stop the drive and accept Finn's offer. | The shutdown brings Finn to the east aisle, where he offers the meter. Decline and he will wait there. The empty case cannot award Finn's quest |
 | Grand Rapids | Offer the recovered meter to the technician and acknowledge the log review | The depot keeps the meter; the player takes a log copy. The technician recovers the two pump times for Duluth |
 | Duluth | Bring the depot times to the engineer and hear Ivy on the radio | The harbor signal follows the evidence. The player can respond immediately and earn Harbor separately |
 | Grand Marais | Rest, resupply and follow Gunflint | The local lamp repair and Ryan's Baptism River cabin are optional; neither replaces the Duluth signal |

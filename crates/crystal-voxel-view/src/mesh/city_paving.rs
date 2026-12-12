@@ -56,7 +56,7 @@ fn clipped(mesh: &mut SurfaceMeshData, b: [f32; 4], clip: [f32; 4], y: f32, c: [
     );
 }
 
-pub(super) fn append(
+pub(in crate::mesh) fn append(
     mesh: &mut SurfaceMeshData,
     p: [[f32; 3]; 4],
     g: &GridGeometry,
@@ -64,13 +64,9 @@ pub(super) fn append(
     material: GroundMaterial,
     flags: u8,
 ) {
-    let painted_start = mesh.positions.len();
-    let park = flags & 0x40 != 0;
-    let warm_stone = park || flags & 0x20 != 0;
     let [w, e, n, s] = face_bounds(&p);
     let y = p[0][1];
-    let cell_x = ((w - g.origin_x) / g.tile_width).round() as i32 + origin[0];
-    let cell_z = ((n - g.origin_z) / g.tile_height).round() as i32 + origin[1];
+    let painted_start = mesh.positions.len();
     let curb = g.tile_width.min(g.tile_height) * 0.12;
     let [pw, pe, pn, ps] = [1, 2, 4, 8].map(|bit| if flags & bit != 0 { curb } else { 0. });
     let clip = [w + pw, e - pe, n + pn, s - ps];
@@ -81,6 +77,27 @@ pub(super) fn append(
     face(mesh, [w, e, s - ps, s], y, c);
     face(mesh, [w, w + pw, n + pn, s - ps], y, c);
     face(mesh, [e - pe, e, n + pn, s - ps], y, c);
+    let warm_stone = flags & 0x60 != 0;
+    stones(mesh, p, g, origin, material, clip, warm_stone);
+    if warm_stone {
+        weather(mesh, painted_start, g, origin);
+    }
+}
+
+/// Clip the stone courses without moving their world-space running bond.
+pub(super) fn stones(
+    mesh: &mut SurfaceMeshData,
+    p: [[f32; 3]; 4],
+    g: &GridGeometry,
+    origin: [i32; 2],
+    material: GroundMaterial,
+    clip: [f32; 4],
+    warm_stone: bool,
+) {
+    let [w, _, n, _] = face_bounds(&p);
+    let y = p[0][1];
+    let cell_x = ((w - g.origin_x) / g.tile_width).round() as i32 + origin[0];
+    let cell_z = ((n - g.origin_z) / g.tile_height).round() as i32 + origin[1];
     let road = material == GroundMaterial::Pavers;
     let rows = if road { 4 } else { 2 };
     let columns = if road { 2 } else { 1 };
@@ -145,20 +162,20 @@ pub(super) fn append(
             }
         }
     }
-    if warm_stone {
-        for i in painted_start..mesh.positions.len() {
-            let p = mesh.positions[i];
-            // Quantized source coordinates retain identical paint when the
-            // same stone is rebuilt at a different viewport translation.
-            let x = (((p[0] - g.origin_x) / g.tile_width + origin[0] as f32) * 256.).round() / 256.;
-            let z =
-                (((p[2] - g.origin_z) / g.tile_height + origin[1] as f32) * 256.).round() / 256.;
-            let broad = super::meadow_noise(x * 0.31 + 17., z * 0.31 - 29.);
-            let grain = super::meadow_noise(x * 4.1 - 7., z * 4.1 + 11.);
-            let tone = 1. + broad * 0.065 + grain * 0.018;
-            for channel in &mut mesh.colors[i][..3] {
-                *channel *= tone;
-            }
+}
+
+fn weather(mesh: &mut SurfaceMeshData, painted_start: usize, g: &GridGeometry, origin: [i32; 2]) {
+    for i in painted_start..mesh.positions.len() {
+        let p = mesh.positions[i];
+        // Quantized source coordinates retain identical paint when the
+        // same stone is rebuilt at a different viewport translation.
+        let x = (((p[0] - g.origin_x) / g.tile_width + origin[0] as f32) * 256.).round() / 256.;
+        let z = (((p[2] - g.origin_z) / g.tile_height + origin[1] as f32) * 256.).round() / 256.;
+        let broad = super::meadow_noise(x * 0.31 + 17., z * 0.31 - 29.);
+        let grain = super::meadow_noise(x * 4.1 - 7., z * 4.1 + 11.);
+        let tone = 1. + broad * 0.065 + grain * 0.018;
+        for channel in &mut mesh.colors[i][..3] {
+            *channel *= tone;
         }
     }
 }

@@ -41,6 +41,7 @@ impl VisibleIntroScreen {
         )
         .expect("validated CrystalIntro frame-clock parameters");
         Self {
+            keepsakes_frame: None,
             callable_memory: BTreeMap::new(),
             symbolic_memory: BTreeMap::new(),
             saved_register_slots: BTreeMap::new(),
@@ -1111,6 +1112,18 @@ fn execute_visible_intro_cleanup(
 fn tick_visible_intro_screen(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     runtime_shell.intro_display_screen = runtime_shell.intro_screen.clone();
     if runtime_shell.intro_screen.is_none() { return Ok(()); }
+    if let Some(tick) = runtime_shell.intro_screen.as_ref().and_then(|i| i.keepsakes_frame) {
+        if tick == 0 {
+            queue_visible_intro_music(runtime_shell, KEEPSAKES_OPENING_MUSIC)?;
+        }
+        if tick >= keepsakes_movie::FRAMES {
+            return finish_visible_intro_screen(runtime_shell, "complete");
+        }
+        if let Some(intro) = runtime_shell.intro_screen.as_mut() {
+            intro.keepsakes_frame = Some(tick + 1);
+        }
+        return Ok(());
+    }
     let subprogram = runtime_shell.runtime.title_presentation_program().subprograms.iter()
         .find(|subprogram| subprogram.id == "crystal_intro")
         .context("source CrystalIntro program is missing")?;
@@ -4928,6 +4941,92 @@ fn visible_intro_next_scene(intro: &mut VisibleIntroScreen) {
     }
 }
 
+const KEEPSAKES_OPENING_MUSIC: &str = "MUSIC_MN_KEEPSAKES_OPENING";
+const HEADWATERS_MUSIC: &str = "MUSIC_MN_HEADWATERS";
+const TITLE_ENTRANCE_CHIME: &str = "SFX_TITLE_SCREEN_ENTRANCE";
+
+// Use the same playback policy for preloading and dispatch. The loop flag
+// is part of the cache key, and only the pack knows the musical loop points.
+fn visible_audio_command(
+    catalog: &crate::RuntimeAudioCatalog,
+    kind: AudioKind,
+    id: &str,
+) -> Result<BevyAudioCommand> {
+    let entry = catalog.require_playback_entry(kind, id)?;
+    Ok(BevyAudioCommand {
+        audio_id: id.to_owned(),
+        kind: entry.kind,
+        mode: entry.mode,
+        looped: matches!(entry.loop_policy, crate::assets::ModpackAudioLoopPolicy::Loop),
+        battle_sound: None,
+        cry_parameters: None,
+    })
+}
+
+// An uncached cue would stop the one-shot, then wait for the audio worker.
+// Prepare both voices without starting either clock or retriggering on a wrap.
+fn prepare_keepsakes_title_audio(shell: &mut BevyRuntimeShell) -> Result<()> {
+    let runtime = shell.shell.runtime();
+    let music = runtime.title_music_id()?;
+    if is_silent_music_id(music) {
+        return Ok(());
+    }
+    for (kind, id) in [
+        (AudioKind::Music, music),
+        (AudioKind::SoundEffect, TITLE_ENTRANCE_CHIME),
+    ] {
+        let command = visible_audio_command(runtime.audio(), kind, id)?;
+        let key = BevyAudioCacheKey::from_command(&command);
+        if let std::collections::hash_map::Entry::Vacant(slot) = shell.audio_source_cache.entry(key) {
+            let source = source_for_visible_audio_command(runtime, &command)?;
+            let audio = crystal_audio::pcm::decode_program_source(source)
+                .with_context(|| format!("prepare Minnesota title audio {id}"))?;
+            slot.insert(audio);
+        }
+    }
+    Ok(())
+}
+
+// The film has its own one-shot score, independent of the pack's original
+// opening. Both playback backends consume the same in-memory stereo frames.
+fn prepare_keepsakes_score(runtime_shell: &mut BevyRuntimeShell) -> Result<BevyAudioCommand> {
+    use std::collections::hash_map::Entry;
+
+    let command = BevyAudioCommand {
+        audio_id: KEEPSAKES_OPENING_MUSIC.to_string(),
+        kind: ModpackAudioKind::Music,
+        mode: ModpackAudioPlaybackMode::RawPcm,
+        looped: false,
+        battle_sound: None,
+        cry_parameters: None,
+    };
+    let key = BevyAudioCacheKey::from_command(&command);
+    if let Entry::Vacant(slot) = runtime_shell.audio_source_cache.entry(key) {
+        let samples = keepsakes_score::render()?;
+        let ticks = keepsakes_movie::FRAMES + northstar_opening::REVEAL_FRAMES;
+        let frames = (f64::from(ticks) * GB_FRAME_DURATION_SECONDS * 44_100.0).round() as usize;
+        anyhow::ensure!(
+            samples.len() == frames * 2,
+            "Minnesota opening score must span {frames} stereo frames"
+        );
+        let bytes = samples
+            .iter()
+            .flat_map(|s| s.to_le_bytes())
+            .collect::<Vec<_>>();
+        slot.insert(CachedPcmAudio {
+            samples: samples.into(),
+            bytes: bytes.into(),
+            format: AudioPcmFormat {
+                sample_rate_hz: 44_100,
+                channels: 2,
+                bits_per_sample: 16,
+            },
+            loop_range: None,
+        });
+    }
+    Ok(command)
+}
+
 fn queue_visible_intro_music(runtime_shell: &mut BevyRuntimeShell, music_id: &str) -> Result<()> {
     if runtime_shell.active_music.as_deref() == Some(music_id) {
         return Ok(());
@@ -4935,13 +5034,19 @@ fn queue_visible_intro_music(runtime_shell: &mut BevyRuntimeShell, music_id: &st
     if is_silent_music_id(music_id) {
         return stop_visible_silent_music(runtime_shell, music_id, "audio:music:intro:stop");
     }
-    let playback = runtime_shell
-        .shell
-        .runtime()
-        .audio()
-        .require_playback_entry(AudioKind::Music, music_id)?;
-    enqueue_bevy_audio_command(
-        &mut runtime_shell.pending_audio,
+    let command = if music_id == KEEPSAKES_OPENING_MUSIC
+        && runtime_shell
+            .intro_screen
+            .as_ref()
+            .is_some_and(|intro| intro.keepsakes_frame.is_some())
+    {
+        prepare_keepsakes_score(runtime_shell)?
+    } else {
+        let playback = runtime_shell
+            .shell
+            .runtime()
+            .audio()
+            .require_playback_entry(AudioKind::Music, music_id)?;
         BevyAudioCommand {
             battle_sound: None,
             cry_parameters: None,
@@ -4952,8 +5057,9 @@ fn queue_visible_intro_music(runtime_shell: &mut BevyRuntimeShell, music_id: &st
                 playback.loop_policy,
                 crate::assets::ModpackAudioLoopPolicy::Loop
             ),
-        },
-    );
+        }
+    };
+    enqueue_bevy_audio_command(&mut runtime_shell.pending_audio, command);
     runtime_shell.active_music = Some(music_id.to_string());
     runtime_shell.faded_music = None;
     runtime_shell
@@ -4968,21 +5074,8 @@ fn queue_visible_sound_effect(
     last_audio_events: &mut Vec<String>,
     sfx_id: &str,
 ) -> Result<()> {
-    let playback = runtime_audio.require_playback_entry(AudioKind::SoundEffect, sfx_id)?;
-    enqueue_bevy_audio_command(
-        pending_audio,
-        BevyAudioCommand {
-            battle_sound: None,
-            cry_parameters: None,
-            audio_id: sfx_id.to_string(),
-            kind: ModpackAudioKind::SoundEffect,
-            mode: playback.mode,
-            looped: matches!(
-                playback.loop_policy,
-                crate::assets::ModpackAudioLoopPolicy::Loop
-            ),
-        },
-    );
+    let command = visible_audio_command(runtime_audio, AudioKind::SoundEffect, sfx_id)?;
+    enqueue_bevy_audio_command(pending_audio, command);
     last_audio_events.push(format!("queued sound effect {sfx_id}"));
     Ok(())
 }
@@ -5098,6 +5191,14 @@ fn finish_visible_intro_screen(
         runtime_shell.pending_audio.clear();
         execute_visible_intro_button_cancel(runtime_shell, reason)?;
     }
+    // The regional movie never enters the source register or sprite program.
+    // Use its shared title hand-off without running the source teardown tape.
+    if let Some(intro) = runtime_shell.intro_screen.as_mut()
+        && intro.keepsakes_frame.is_some()
+    {
+        intro.cleanup_exit_reason = Some(reason);
+        return complete_visible_intro_cleanup(runtime_shell);
+    }
     let cleanup_end_operation_index = visible_intro_cleanup_phase(
         runtime_shell.runtime.title_presentation_program(),
     )?
@@ -5174,6 +5275,21 @@ fn advance_visible_intro_cleanup(runtime_shell: &mut BevyRuntimeShell) -> Result
     complete_visible_intro_cleanup(runtime_shell)
 }
 
+// The regional title accepts input during its reveal. Only a finished film
+// leaves the opening score active here. Skipping it stops that track, and the
+// first handoff to title music prevents a repeat when the artwork loops.
+fn keepsakes_reveal_with_opening_music(runtime_shell: &BevyRuntimeShell) -> Option<u32> {
+    let opening = runtime_shell
+        .title_menu
+        .as_ref()?
+        .northstar_opening
+        .as_ref()?;
+    (!opening.reduced_motion
+        && runtime_shell.active_music.as_deref() == Some(KEEPSAKES_OPENING_MUSIC)
+        && keepsakes_movie::enabled(&runtime_shell.runtime))
+    .then_some(opening.frame)
+}
+
 fn complete_visible_intro_cleanup(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     let reason = runtime_shell
         .intro_screen
@@ -5189,19 +5305,16 @@ fn complete_visible_intro_cleanup(runtime_shell: &mut BevyRuntimeShell) -> Resul
     runtime_shell.intro_display_screen = None;
     // CrystalIntro always clears its display state, but only its button-cancel
     // branch executes PlayMusic(MUSIC_NONE).  Natural completion deliberately
-    // carries MUSIC_CRYSTAL_OPENING into the silent title-entrance animation.
+    // carries the opening cue through the title-entrance animation.
     runtime_shell.screen_fade = None;
     runtime_shell.visible_blackout_phase = None;
     runtime_shell.poison_blackout_recovery = false;
     runtime_shell.visible_walk_warp_phase = None;
     if let Some(title) = runtime_shell.title_menu.as_mut() {
         reset_visible_title_program(title);
-        queue_visible_sound_effect(
-            runtime_shell.shell.runtime().audio(),
-            &mut runtime_shell.pending_audio,
-            &mut runtime_shell.last_audio_events,
-            "SFX_TITLE_SCREEN_ENTRANCE",
-        )?;
+        if reason != "complete" || keepsakes_reveal_with_opening_music(runtime_shell).is_none() {
+            queue_visible_shell_sound_effect(runtime_shell, "SFX_TITLE_SCREEN_ENTRANCE")?;
+        }
     }
     runtime_shell.last_audio_events.push(format!(
         "intro {reason} scene={} frame={}",
@@ -5570,18 +5683,26 @@ fn dispatch_visible_title_option(
                 intro_parameters,
                 runtime_shell.runtime.title_presentation_program(),
             )?;
-            apply_visible_intro_background_binding(
-                &mut intro,
-                &runtime_shell.runtime.data().runtime_title_screen.program,
-            )?;
+            let regional_movie = keepsakes_movie::enabled(&runtime_shell.runtime);
+            if regional_movie {
+                intro.keepsakes_frame = Some(0);
+            } else {
+                apply_visible_intro_background_binding(
+                    &mut intro,
+                    &runtime_shell.runtime.data().runtime_title_screen.program,
+                )?;
+            }
             runtime_shell.intro_display_screen = Some(intro.clone());
             runtime_shell.intro_screen = Some(intro);
             runtime_shell.intro_audio_clock = Some(VisibleIntroSourceAudioClock::new()?);
-            runtime_shell.splash_screen = Some(VisibleSplashScreen::from_program(
-                runtime_shell.runtime.title_presentation_program(),
-            )?);
+            runtime_shell.splash_screen = (!regional_movie)
+                .then(|| VisibleSplashScreen::from_program(runtime_shell.runtime.title_presentation_program()))
+                .transpose()?;
             if let Some(title) = runtime_shell.title_menu.as_mut() {
                 reset_visible_title_program(title);
+                if regional_movie && let Some(opening) = title.northstar_opening.as_mut() {
+                    opening.frame = 0;
+                }
             }
             set_shell_action_status(runtime_shell, "CRYSTAL INTRO");
             Ok(())
@@ -6009,7 +6130,12 @@ fn open_visible_gender_selection(runtime_shell: &mut BevyRuntimeShell) -> Result
         runtime_shell.runtime.title_presentation_program(),
     )?;
     let selected_index = definition.default_option - 1;
+    let designer = startup_policy::is_minnesota(&runtime_shell.runtime)
+        .then(|| player_creator::Designer::for_base(
+            definition.values[selected_index] == PLAYER_GENDER_FEMALE,
+        ));
     runtime_shell.pending_gender_selection = Some(VisibleGenderSelection {
+        designer,
         definition,
         selected_index,
         confirmed: false,
@@ -6020,7 +6146,7 @@ fn open_visible_gender_selection(runtime_shell: &mut BevyRuntimeShell) -> Result
     runtime_shell
         .last_audio_events
         .push("opened gender selection".to_string());
-    set_shell_action_status(runtime_shell, "GENDER");
+    set_shell_action_status(runtime_shell, if designer.is_some() { "CREATE PLAYER" } else { "GENDER" });
     trim_event_log(&mut runtime_shell.last_audio_events);
     Ok(())
 }
@@ -6302,6 +6428,7 @@ fn open_visible_time_set_screen(
         .position(|value| *value == selected_value)
         .context("selected gender is absent from the source gender menu")?;
     let startup_gender = VisibleGenderSelection {
+        designer: None,
         definition: gender_definition,
         selected_index,
         confirmed: true,
@@ -7730,6 +7857,10 @@ fn tick_visible_gender_selection(runtime_shell: &mut BevyRuntimeShell) -> Result
         return Ok(());
     }
     let selected_gender = visible_gender_selected_gender(gender);
+    if let Some(designer) = gender.designer {
+        runtime_shell.shell.set_player_appearance(Some(designer.appearance))?;
+        mark_runtime_snapshot_dirty(runtime_shell);
+    }
     let gender_set = runtime_shell
         .shell
         .set_player_gender(visible_player_gender_value(selected_gender))?;

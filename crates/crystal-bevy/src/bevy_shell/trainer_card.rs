@@ -1,3 +1,7 @@
+fn keepsakes_enabled(snapshot: &RuntimeShellSnapshot) -> bool {
+    snapshot.boot.modpack_id.split('+').any(|id| id == "northstar-keepsakes-v1")
+}
+
 fn minnesota_trainer_card(snapshot: &RuntimeShellSnapshot) -> bool {
     snapshot
         .boot
@@ -55,8 +59,26 @@ fn close_visible_trainer_card(runtime_shell: &mut BevyRuntimeShell) {
     trim_event_log(&mut runtime_shell.last_audio_events);
 }
 
+fn first_journal_section(runtime_shell: &BevyRuntimeShell) -> northstar_journal::Section {
+    northstar_journal::Section::first(
+        runtime_shell.shell.runtime().modpack().id(),
+        runtime_shell.shell.current_map_name(),
+    )
+}
+
 fn advance_visible_trainer_card(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if afterglow::handle(runtime_shell, GameButton::A)? {
+        return Ok(());
+    }
     match runtime_shell.trainer_card_page {
+        VisibleTrainerCardPage::Designer(_) => player_creator::press(runtime_shell, GameButton::A),
+        VisibleTrainerCardPage::Journal(section) => {
+            let next = section.next(
+                first_journal_section(runtime_shell),
+                runtime_shell.shell.runtime().modpack().id(),
+            );
+            turn_journal_page(runtime_shell, next)
+        }
         VisibleTrainerCardPage::Info => {
             runtime_shell.trainer_card_page = VisibleTrainerCardPage::JohtoBadges;
             runtime_shell.trainer_card_badge_frame = 0;
@@ -73,7 +95,27 @@ fn advance_visible_trainer_card(runtime_shell: &mut BevyRuntimeShell) -> Result<
     }
 }
 
+fn turn_journal_page(
+    runtime_shell: &mut BevyRuntimeShell,
+    section: northstar_journal::Section,
+) -> Result<()> {
+    record_visible_runtime_action(runtime_shell, format!("journal:{}", section.title()))?;
+    runtime_shell.trainer_card_page = VisibleTrainerCardPage::Journal(section);
+    mark_runtime_snapshot_dirty(runtime_shell);
+    Ok(())
+}
+
 fn return_visible_trainer_card_left(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if afterglow::handle(runtime_shell, GameButton::Left)? {
+        return Ok(());
+    }
+    if let VisibleTrainerCardPage::Journal(section) = runtime_shell.trainer_card_page {
+        let previous = section.previous(
+            first_journal_section(runtime_shell),
+            runtime_shell.shell.runtime().modpack().id(),
+        );
+        return turn_journal_page(runtime_shell, previous);
+    }
     if runtime_shell.trainer_card_page == VisibleTrainerCardPage::JohtoBadges {
         runtime_shell.trainer_card_page = VisibleTrainerCardPage::Info;
         runtime_shell.trainer_card_badge_frame = 0;
@@ -85,6 +127,16 @@ fn return_visible_trainer_card_left(runtime_shell: &mut BevyRuntimeShell) -> Res
 }
 
 fn advance_visible_trainer_card_right(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if afterglow::handle(runtime_shell, GameButton::Right)? {
+        return Ok(());
+    }
+    if let VisibleTrainerCardPage::Journal(section) = runtime_shell.trainer_card_page {
+        let next = section.next(
+            first_journal_section(runtime_shell),
+            runtime_shell.shell.runtime().modpack().id(),
+        );
+        return turn_journal_page(runtime_shell, next);
+    }
     if runtime_shell.trainer_card_page == VisibleTrainerCardPage::Info {
         runtime_shell.trainer_card_page = VisibleTrainerCardPage::JohtoBadges;
         runtime_shell.trainer_card_badge_frame = 0;
@@ -161,6 +213,11 @@ fn visible_start_menu_options(
         .contains(ENGINE_POKEGEAR_FLAG)
     {
         options.push(StartMenuOption::Pokegear);
+    }
+    if !link_mode && !contest_active
+        && snapshot.boot.modpack_id.split('+').any(|part| part == "northstar-echoes-v1")
+    {
+        options.push(StartMenuOption::Journal);
     }
     options.push(StartMenuOption::TrainerCard);
     if contest_active {
@@ -813,6 +870,8 @@ fn open_visible_pokegear_menu(runtime_shell: &mut BevyRuntimeShell) -> Result<()
     runtime_shell.bill_pc_deposit_open = false;
     runtime_shell.pc_item_cursor = None;
     close_visible_field_pack_without_log(runtime_shell);
+    northstar_gear::open(runtime_shell, &snapshot);
+    keepsakes_phone::open(runtime_shell, &snapshot)?;
     let landmark = selected_pokegear_landmark(&snapshot, runtime_shell.pokegear_cursor)?;
     runtime_shell
         .last_audio_events
@@ -828,6 +887,8 @@ fn close_visible_pokegear_menu(runtime_shell: &mut BevyRuntimeShell) -> Result<(
 }
 
 fn finish_visible_pokegear_menu(runtime_shell: &mut BevyRuntimeShell) {
+    runtime_shell.northstar_gear.close();
+    runtime_shell.keepsakes_line = None;
     runtime_shell.pokegear_opening_buttons = 0;
     runtime_shell.pokegear_exit = None;
     runtime_shell.pokegear_radio_input_blocked = false;
@@ -851,6 +912,12 @@ fn finish_visible_pokegear_menu(runtime_shell: &mut BevyRuntimeShell) {
 }
 
 fn move_visible_pokegear_cursor(runtime_shell: &mut BevyRuntimeShell, delta: isize) -> Result<()> {
+    if northstar_gear::custom_card(runtime_shell) {
+        return northstar_gear::step(runtime_shell, delta);
+    }
+    if keepsakes_phone::input(runtime_shell, keepsakes_phone::Input::Step(delta))? {
+        return Ok(());
+    }
     if runtime_shell.pokegear_map_radio_delay.is_some() {
         return Ok(());
     }
@@ -1080,6 +1147,13 @@ fn visible_pokegear_landmark_indices(
 }
 
 fn inspect_visible_pokegear_selection(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if northstar_gear::custom_card(runtime_shell) {
+        northstar_gear::choose(runtime_shell);
+        return Ok(());
+    }
+    if keepsakes_phone::input(runtime_shell, keepsakes_phone::Input::Choose)? {
+        return Ok(());
+    }
     if runtime_shell.pokegear_page == PokegearPage::Clock {
         return request_visible_pokegear_exit(runtime_shell);
     }
@@ -1484,6 +1558,9 @@ fn sync_visible_pokegear_radio(
 
 fn visible_pokegear_radio_exit_song(shell: &BevyRuntimeShell) -> Result<Option<String>> {
     if shell.pokegear_page != PokegearPage::Radio { return Ok(None); }
+    if northstar_gear::active(shell) {
+        return Ok(Some(shell.shell.current_music_id().unwrap_or("MUSIC_NONE").to_owned()));
+    }
     use crate::assets::radio_host::RadioMusicEffect;
     let mode = shell.pokegear_radio_broadcast.as_ref().and_then(|broadcast| broadcast.host.music_mode.as_ref());
     Ok(match mode {
@@ -1495,6 +1572,10 @@ fn visible_pokegear_radio_exit_song(shell: &BevyRuntimeShell) -> Result<Option<S
 }
 
 fn queue_visible_pokegear_restored_music(shell: &mut BevyRuntimeShell, song: String) -> Result<()> {
+    if northstar_gear::active(shell) && song == "MUSIC_NONE" {
+        set_visible_stopped_music_state(shell, Some("MUSIC_NONE"));
+        return Ok(());
+    }
     let playback = shell.shell.runtime().audio().require_playback_entry(AudioKind::Music, &song)?;
     let command = BevyAudioCommand { battle_sound: None, cry_parameters: None,audio_id: song.clone(), kind: ModpackAudioKind::Music, mode: playback.mode,
         looped: matches!(playback.loop_policy, crate::assets::ModpackAudioLoopPolicy::Loop)};
@@ -1588,6 +1669,12 @@ fn visible_pokegear_radio_station(
 }
 
 fn cycle_visible_pokegear_page(runtime_shell: &mut BevyRuntimeShell, delta: isize) -> Result<()> {
+    if runtime_shell.northstar_gear.reading_guide() {
+        return Ok(());
+    }
+    if keepsakes_phone::input(runtime_shell, keepsakes_phone::Input::Card(delta))? {
+        return Ok(());
+    }
     if runtime_shell.pokegear_map_radio_delay.is_some() { return Ok(()); }
     if runtime_shell.pokegear_phone_menu.is_some() {
         return Ok(());
@@ -1611,10 +1698,8 @@ fn cycle_visible_pokegear_page(runtime_shell: &mut BevyRuntimeShell, delta: isiz
     {
         pages.push(PokegearPage::Phone);
     }
-    if snapshot
-        .progression
-        .active_engine_flags
-        .contains("ENGINE_RADIO_CARD")
+    if northstar_gear::active(runtime_shell)
+        || snapshot.progression.active_engine_flags.contains("ENGINE_RADIO_CARD")
     {
         pages.push(PokegearPage::Radio);
     }
@@ -1634,8 +1719,10 @@ fn cycle_visible_pokegear_page(runtime_shell: &mut BevyRuntimeShell, delta: isiz
     exit_visible_pokegear_radio(runtime_shell)?;
     runtime_shell.pokegear_phone_status = None;
     runtime_shell.pokegear_page = pages[next];
+    runtime_shell.keepsakes_line = None;
     runtime_shell.pokegear_map_animation_frame = 0;
     if runtime_shell.pokegear_page == PokegearPage::Phone {
+        keepsakes_phone::open(runtime_shell, &snapshot)?;
         runtime_shell.pokegear_phone_delete_question_retained = false;
         runtime_shell.pokegear_phone_cursor = 0;
         runtime_shell.pokegear_phone_scroll = 0;
@@ -1646,7 +1733,11 @@ fn cycle_visible_pokegear_page(runtime_shell: &mut BevyRuntimeShell, delta: isiz
     runtime_shell.pokegear_radio_station = None;
     runtime_shell.pokegear_radio_broadcast = None;
     if runtime_shell.pokegear_page == PokegearPage::Radio {
-        sync_visible_pokegear_radio(runtime_shell, &snapshot)?;
+        if northstar_gear::active(runtime_shell) {
+            northstar_gear::tune(runtime_shell)?;
+        } else {
+            sync_visible_pokegear_radio(runtime_shell, &snapshot)?;
+        }
     }
     runtime_shell
         .last_audio_events
@@ -4614,6 +4705,7 @@ fn move_visible_primary_cursor_left(runtime_shell: &mut BevyRuntimeShell) -> Res
             return Ok(());
         }
         if runtime_shell.battle_move_cursor.is_some() {
+            keepsakes_tactics::set_open(runtime_shell, &snapshot, false);
             return Ok(());
         }
         return move_visible_battle_action_cursor_axis(
@@ -4891,6 +4983,7 @@ fn move_visible_primary_cursor_right(runtime_shell: &mut BevyRuntimeShell) -> Re
             return Ok(());
         }
         if runtime_shell.battle_move_cursor.is_some() {
+            keepsakes_tactics::set_open(runtime_shell, &snapshot, true);
             return Ok(());
         }
         return move_visible_battle_action_cursor_axis(
@@ -5132,6 +5225,18 @@ fn shift_visible_battle_pack_pocket(
 }
 
 fn move_visible_primary_cursor(runtime_shell: &mut BevyRuntimeShell, delta: isize) -> Result<()> {
+    if runtime_shell.trainer_card_open
+        && let VisibleTrainerCardPage::Journal(section) = runtime_shell.trainer_card_page
+    {
+        let key = if delta < 0 { GameButton::Up } else { GameButton::Down };
+        if afterglow::handle(runtime_shell, key)? {
+            return Ok(());
+        }
+        if let Some(page) = section.browse(delta) {
+            return turn_journal_page(runtime_shell, page);
+        }
+        return Ok(());
+    }
     if runtime_shell.bill_pc_move_save.is_some()
         || runtime_shell.pc_release_sequence.is_some()
         || runtime_shell.pc_transfer_sequence.is_some()
@@ -5745,6 +5850,9 @@ fn adjust_visible_kurt_apricorn_quantity(
 }
 
 fn advance_visible_pokegear_map_animation(runtime_shell: &mut BevyRuntimeShell, frames: u32) {
+    if northstar_gear::active(runtime_shell) {
+        return;
+    }
     if !runtime_shell.pokegear_menu_open || runtime_shell.pokegear_page != PokegearPage::Map {
         return;
     }

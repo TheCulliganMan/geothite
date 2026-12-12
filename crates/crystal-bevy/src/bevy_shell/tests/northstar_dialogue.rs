@@ -54,12 +54,51 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
             .and_then(|items| items.values().find_map(|texts| texts.get(label)))
             .and_then(Value::as_array)
     }
-    let flow = &story["story_flow_revision"]["dialogue"];
-    let reviewed = if evidence_opens_rescue(runtime) {
-        pages_in(flow, label)
+    let reed: Value = if runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == "northstar-reed-v1")
+    {
+        serde_json::from_str(include_str!(
+            "../../../../../planning/minnesota/revisions/reed-v01/dialogue.json"
+        ))
+        .expect("Reed scene dialogue")
     } else {
-        None
+        Value::Null
     };
+    let puzzle = runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == "northstar-puzzle-gyms-v1")
+        .then(|| story["gym_puzzle_dialogue"][id][label].as_array())
+        .flatten();
+    let gym = runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == "northstar-gyms-v1")
+        .then(|| story["gym_spotlight_dialogue"][id][label].as_array())
+        .flatten();
+    let boundary = runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == crystal_assets::boundary_calls::MANIFEST)
+        .then(|| pages_in(&story["boundary_calls_dialogue"], label))
+        .flatten();
+    let reviewed = pages_in(&reed, label)
+        .or(boundary)
+        .or(puzzle)
+        .or(gym)
+        .or_else(|| {
+            if evidence_opens_rescue(runtime) {
+                pages_in(&story["story_flow_revision"]["dialogue"], label)
+            } else {
+                None
+            }
+        });
     if let Some(pages) = reviewed.or_else(|| pages_in(&story["dialogue_overhaul"]["texts"], label))
     {
         return pages

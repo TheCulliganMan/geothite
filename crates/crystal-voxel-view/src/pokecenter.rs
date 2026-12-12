@@ -6,8 +6,15 @@ use crate::profile::{CellShape, LedgeFace, SolidKind};
 
 pub(crate) const FLOOR_TILE: u16 = 0x11;
 
-fn is_lobby(map_id: &str) -> bool {
+pub(crate) fn is_lobby(map_id: &str) -> bool {
     map_id.ends_with("Pokecenter1F")
+        || matches!(
+            map_id,
+            "MnDuluthFieldClinic"
+                | "MnGrandMaraisPokecenter"
+                | "MnLeechLakeCareCabin"
+                | "MnStPaulEastAidClinic"
+        )
 }
 
 fn is_link_floor(map_id: &str) -> bool {

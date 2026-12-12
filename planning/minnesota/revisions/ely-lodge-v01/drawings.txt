@@ -1,0 +1,161 @@
+plank            board            cobble           snow             prints           rail
+oooooooooooooooo oooooooooooooooo xooooooooooooooo ................ ................ .#oooooooooooo#.
+oo..ooooooooooxo ooooooooo..ooooo o.......ooooooo. ....oo.......... ....xx.......... .#xxooooooooox#.
+oooooooooooooooo ooxooooooooooxoo o.oooooooooooooo ......o......... ....xxo......... .#............#.
+xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx oooooooooooooooo ................ .....oo......... .#xoooooooooox#.
+ooooooooo..ooooo ooo.oooooooooooo oooooooooooooooo .............o.. ................ .#...oooooo...#.
+oooooooooooooooo oooooooooooooooo ooooxoooooooooox ............o... .....oo......... .#oooooooooooo#.
+ooxooooooooooxoo oooooooooooooooo .oo.o.....oooooo ................ .........x...... .#oooooooooooo#.
+xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx ooo.oooooooooooo ................ .........xx..... .#............#.
+ooooo..oooooooox oooooooooooooooo ooo.oooooooooooo ................ ..........oo.... .#xoooooooooox#.
+oooooooooooooooo ooxoooooooo..ooo oooxoooooooooooo ..o............. ................ .#............#.
+oooooooooooooooo oooooooooooooooo ooooooooooxooooo ...oo........... ..........o..... .#oooooooooooo#.
+xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx o....ooooo.oooo. ................ ................ .#oooooooooooo#.
+oooooooxoooooo.. oooooooooooooooo oooooooooo.ooooo ...........oo... ....o........... .#............#.
+oooooooooooooooo ooooo...oooooxoo oooooooooo.ooooo ............o... ...xx........... .#xoooooooooox#.
+ooxooooooooooxoo oooooooooooooooo ooooooooooxooooo ................ ...xxo.......... .#............#.
+xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx oooooooooooooooo ................ ....oo.......... .#oooooooooooo#.
+
+lamp             spruce           loft             light            ledge            hearth
+.......##....... .......##....... ################ ################ ################ ......xxxx......
+......#oo#...... ......#..#...... xoooooooooooooox #xoooooooooooox# ................ ....xx....xx....
+.....#x..x#..... ......#ox#...... xoxxxxxxxxxxxxox #x............x# oooooooooooooooo ...x...##...x...
+....#xxxxxx#.... .....#ooxx#..... xox..........xox #x..o....o....x# oxxooooooxxooooo ..x...#o.#...x..
+...##########... ....#oooxxx#.... xox.oo..oo...xox #x..oo..oo....x# xxxxxxxxxxxxxxxx .x..###..#...ox.
+....#o....o#.... ...#..xx#..x#... xox.xo..xo..oxox #x..xxxxxxxx..x# ################ .x..#o...o#..ox.
+....#o....o#.... ....#ooxxxx#.... xox.xo..xo...xox #x..o..xx..o..x# xoooooooooooooox x..#xo..o.o#.oox
+....#o....o#.... ...#oooxxxxx#... xoxxxxxxxxxxxxox #x..o..xx..o..x# xooxxxxxxoooooox x..#xooo..o#.oox
+....#oooooo#.... ..#..xx#xxx.x#.. xox.oo..oo...xox #x..xxxxxxxx..x# xoooooooooooooox x..#xxxooxx#.oox
+...##########... ...#ooxxxxxx#... xox.xo..xo...xox #x..o..xx..o..x# xxxxxxxxxxxxxxxx x..########..oox
+......#xx#...... ..#oooxxxxxxx#.. xox.xo..xo...xox #x..o..xx..o..x# ################ .x.oo#xxoo.#oox.
+......#xx#...... .#..xx#xxxx.x.#. xoxxxxxxxxxxxxox #x...oooooo...x# .oooooooooooooo. .xo.#oo.xx#ooox.
+......#xx#...... ..##xxx##xxx##.. xoooooooooooooox #xoooooooooooox# xoooooooooooooox ..xo######ooox..
+.....#xxxx#..... .....#oxx#...... ################ ################ xoooooooooooooox ...xxooooooxx...
+....#xxxxxx#.... ....##xxx##..... oooxooooooooooox oooooooooooooooo xxxxxxxxxxxxxxxx ....xxxxxxx.....
+....########.... ...oooooooooo... ################ ################ ################ ..oooooooooooo..
+
+ripple           swirl            reeds            marsh            spark            granite
+xxxxxxxxxoxxxxxx xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx oooooooooooooooo ################ xxxxxxxx##xxxxxx
+xxxooooooxxxxxxx xxxooooooxxxxxxx xxxoooxxxxxoxxxx oooxooooooooooxo #########x###### xxooooo#x#xxooox
+xxxx..xxxxxxxxxx xxooxxxxoooxxxxx xxxxxxx#xxx#xxxx oxooxooooxxxoooo ####x########### xo.....ox#xo...o
+xxxxxxxxxxxxxxxx xoxxxxxxxx..xxxx xx#xxx#oxx#o#xxx oxo#xoooox#xoooo ################ oooooooxx#oooooo
+xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx xx#oxx#oxx#o#xxx oxo#xooooooxooox ##o#########o### ooooxxxxx##ooxxx
+xxxxxxxxxxxxxxxx xxxxxxxxoooooxxx xxx#xxx#xx#xx#xx oo#xxooxoooxoxxo ############o### xxxxxxx##xx###xx
+xxxxxxxxxxxoooox xxxxxxooxxxxxoox xox#xxx#xx#xx#xx oooooxoxoxoooooo ##########oo.oo# ###xxx#oooooox##
+xxxxxxxxo..oxxxx xxxx..xxxxxxxxox xxxx#x#x#x#x#xxx oooxooxoooxoooox ############o### xx###xo..ooooxxx
+xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx xxxo#x#x#x#x#oxx xoox#oxooox#xooo ############o### xo..x#ooooooooox
+xoxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx xxxxx##x#x##xxxx ooxx#xxoooxoooxo #####x########## oooox#ooxxxxxxxx
+xxooooxxxxxxxxxx xxxxoooooooxxxxx xxxxx##x#x##xxxx oxooxoxoooxoxoxo ################ ooxxxx#xxxxxx###
+xxxxxxxxxxxxxxxx xxxooxxxxxooxxxx xxxxoo####oooxxx oxoooooxooooooox ##o############# xxxxxxx##xx##xoo
+xxxxxxxxxxxxxxxx xooxxxxxxxxxooxx xxoo........ooxx ooooxoooooxooooo ################ ######ooox#ooooo
+xxxxxxxxxxxxxxxx xxxxxxxxxxxxx..x xxxxxooooooxxxxx oooooooooooooxoo ########x####### xxooox#oox#ooooo
+xxxxxxooxxxxxxxx xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx oxooxxooxoooxoox ################ oooooxxxxx##xxxx
+xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx oooooooooooooooo ###x############ ooxxxxx###xxxxxx
+
+nest             flag             meadow           thistle          grass            chalk
+oooxoooooxoooooo oooooooooooooooo oooooooooooooooo ..........o..... ................ oooooooooooooooo
+oooooooxoooooxoo oo###########ooo ooo..ooooooooooo ....o........... ....o......o.... ooooooo..ooooooo
+oxooooo#xooooooo oo#.........#ooo oooooooooooooooo ..........x..... oo...o....o..... ooooooo..ooooooo
+oooox######xoooo oo#...xxxx#xoooo oooooooooxoooooo ..x......xxx.... ................ oooxooo..oooxooo
+oo##xxooooox##oo oo#..xxxx#oooooo oooooxoooxoooooo .oxx......x..... ................ ooooooo..ooooooo
+o#xoxoooo#xxx#xo oo#xxxxxxx#xoooo ooooxxoxoxoxoooo ..x............. ....x....o...... ooooooo..ooooooo
+o#x#..o#..ox#xxo oo###########ooo ooooooxooxoooooo ...o....o...o... ...ox.....o..... ooooooo..ooooooo
+ox#....#...o##oo oo##oooooooooooo oooooooooxoooooo ...oo...xoo..... ....xo.......... o..............o
+ox#...o#...o#xoo oo##oooooooooooo oooooooooooooooo .....oo.x....... ........o....o.. o..............o
+oo#xoo#xooo##ooo oo##oooooooooooo oooooooooooooooo ......oxx.o..... .......o...o.... ooooooo..ooooooo
+ooox#######xoooo oo##oooooooooooo oooooxxooooooooo ........xoo..... ................ ooooooo..ooooooo
+oooxx#xoxx#xxooo oo##oooooooooooo oooooooxoooooxoo ......o.x....... ..o............. ooooooo..ooooooo
+ooooxx####xxoooo oo##oooooooooooo oooooxoooooooxoo ........x....o.. .o....o......o.. oooxooo..oooxooo
+oxoooooxxoooooxo ox###xoooooooooo oooooooooooooooo ..o.....x....... ........o....o.. ooooooo..ooooooo
+ooooooxooooooooo xxxxxxxooooooooo oxooooooooxooooo ........o....... ................ ooooooo..ooooooo
+ooxoooooooooxooo oooooooooooooooo oooooooooooooooo ................ .....o.......... oooooooooooooooo
+
+timber           beam             jack             shaft            track            switch
+################ ################ ################ ################ oo##oooooooo##oo oo##oooooxoo##oo
+xooox......xooox xoooooooooooooox x..............x ######x######### oo#xoooooooo#xoo oo#xooooxooo#xoo
+xoooxooooooxooox xo##oooooooo##ox xoxxxxxxxxxxxxox ##x############# xx#oxxxxxxxx#oxx xx#oxxxoxxxx#oxx
+xooooxxxxxxoooox xoxxo....oooxxox ##oooooooooooo## ################ xx#oxxxxxxxx#oxx xx#oxxoxxxxx#oxx
+xox##########xox xoooooooooooooox ###xxooooooxx### ##xxxxxxxxxxxx## xx#oxxxxxxxx#oxx xx#oxoxxxxxx#oxx
+xx##oooxxxxoo#xx xxxxxxxxxxxxxxxx ##x##xxxxxx##x## ##x##########x## oo#xoooooooo#xoo oo#xoxoooooo#xoo
+x##o..oooooxxo#x ################ ##ox########xo## ##x##########x## oo#xoooooooo#xoo oo#oxooooooo#xoo
+x#ooxooooooxxo#x xxx##xxxxxx##xxx ##ox##oooo##xo## ##x###x######x## oo#xoooooooo#xoo oo#oxooooooo#xoo
+##oxooooooxxxox# xox##xoooox##xox ##ox##o..o##xo## ##x##########x## oo#xoooooooo#xoo oo#xoooooooo#xoo
+##oxoooooxxxxox# xox##xoooox##xox ##ox##oooo##xo## ##x##########x## oo#xoooooooo#xoo oo#xoooooooo#xoo
+##oxooooxxxxxox# xxx##xxxxxx##xxx ##ox########xo## ##x##########x## xx#oxxxxxxxx#oxx xx#oxxxxxxxx#oxx
+##oxxxoxxxxxxox# ################ ##ox#xooooox#o## ##xxxxxxxxxxxx## xx#oxxxxxxxx#oxx xx#oxxxxxxxx#oxx
+##oxxxxxxxxxxox# xoooooooooooooox ##ox#xo..oox#o## ################ xx#oxxxxxxxx#oxx xx#oxxxxxxxx#oxx
+###oooooooooo### xo##oooooooo##ox ##ox#xooooox#o## ##########x##### oo#xoooooooo#xoo oo#xoooooooo#xoo
+xx############xx xxxxxxxxxxxxxxxx ##xx########xx## ################ oo#xoooooooo#xoo oo#xoooooooo#xoo
+################ ################ ################ #############x## oo##oooooooo##oo oo##oooooooo##oo
+
+bow              thwart           tip              buoy             moon             dusk
+xxxxxxxxxxxxxx## ##############xx ##xxxxxxxxxxxxxx xxxxxxxxxxxxxxxx ################ oooooooooooooooo
+xxxxxxxxxx####.. ..............## ..####xxxxxxxxxx xxxoooxxxxxxxxxx ###########o#### ooooxoooooooxooo
+xxxxxxx###...ooo oooooooooooooo.. oo....###xxxxxxx xxxxxxx##xxxxxxx ######.....##### oooooooooooooooo
+xxx####...oooooo ooxxooooooxxoooo oooooo...####xxx xxxxxx#..#xxxxxx #####....####### oooooooooooooooo
+##....ooo####### ##..######..#### #######ooo....## xxxxx#o..o#xxxxx ####....######## ooxoooooxooooooo
+o..ooo###xxxxxxx x#..#xxxx#..#xxx xxxxxxx###ooo..o xxxx#oooooo#xxxx ###....#####x### oooooooooooooooo
+oxoo##xxxxxxxxxx x#..#xxxx#..#xxx xxxxxxxxxx##ooxo xxxx########xxxx ###....######### oooooooooooooooo
+oo##xxxxxxxxxxxx x#..#xxxx#..#xxx xxxxxxxxxxxx##oo xxxx#......#xxxx ###....######### ooooooooooooooxo
+oo##xxxxxxxxxxxx x#..#xxxx#..#xxx xxxxxxxxxxxx##oo xxxx#......#xxxx ###....######### oooooooooooooooo
+oxoo##xxxxxxxxxx x#..#xxxx#..#xxx xxxxxxxxxx##ooxo xxxx########xxxx ###o....######## oooooooooooxoooo
+o..ooo###xxxxxxx x#..#xxxx#..#xxx xxxxxxx###ooo..o xxxx#oooooo#xxxx ####o....###..## oooooxoooooooooo
+##....ooo####### ##..######..#### #######ooo....## xxoo#oooooo#ooxx #####o.......### oooooooooooooooo
+xxx####...oooooo ooxxooooooxxoooo oooooo...####xxx xooox######oooxx ######oooooo#### oooooooooooooooo
+xxxxxxx###...ooo oooooooooooooo.. oo....###xxxxxxx xxxxxooooooxxxxx ################ ooxooooooooooooo
+xxxxxxxxxx####.. ..............## ..####xxxxxxxxxx xxxxxxxxxxxxxxxx ##x##########x## oooooooooooooooo
+xxxxxxxxxxxxxx## ##############xx ##xxxxxxxxxxxxxx xxxxxxxxxxxxxxxx ################ oooooooooooooooo
+
+currentNW        currentNE        currentSW        currentSE        tracer
+oooooooooooooxx# #xxooooooooooooo ooooo#...xxx#..o o..#xxx...#ooooo oooooooooooooooo
+oooooooooox##..# #..##xoooooooooo oooo#x..oxxo..#o o#..oxxo..x#oooo oooooooooooooooo
+oooooooox##..xo# #ox..##xoooooooo oooo#..ox..oo.x# #x.oo..xo..#oooo ooooooo..ooooooo
+oooooox##..oxxo# #oxxo..##xoooooo ooo#...x#x..oxxx xxxo..x#x...#ooo oooooo....oooooo
+ooooox#..oxxxxo# #oxxxxo..#xooooo ooo#o.xx##oooxxx xxxooo##xx.o#ooo ooooo..oo..ooooo
+oooox#..oxxxxxo# #oxxxxxo..#xoooo oo#..ox##xxxxxxx xxxxxxx##xo..#oo oooo..oooo..oooo
+oooox#..xxxxxxo# #oxxxxxx..#xoooo oo#.ox##xxxxxxoo ooxxxxxx##xo.#oo ooo..oooooo..ooo
+ooox#..xxxxxxoo# #ooxxxxxx..#xooo oo#.ox#xxxxoooox xooooxxxx#xo.#oo oo..oooxxooo..oo
+oox#..xxxxxxoo.# #.ooxxxxxx..#xoo ooo#.oxoooooxxxx xxxxoooooxo.#ooo oo..oooxxooo..oo
+oox#..xxx#xoo..# #..oox#xxx..#xoo ooo#..oxxxxxxxoo ooxxxxxxxo..#ooo ooo..oooooo..ooo
+ox#..xxx##o...o# #o...o##xxx..#xo oooo#..oxxxoooox xooooxxxo..#oooo oooo..oooo..oooo
+ox#.xxx##....ox# #xo....##xxx.#xo ooooox#..ooooooo ooooooo..#xooooo ooooo..oo..ooooo
+ox#xxx##..ooooox xooooo..##xxx#xo oooooox##...oooo oooo...##xoooooo oooooo....oooooo
+x#xxx##.o..xoooo oooox..o.##xxx#x ooooooooox##.... ....##xooooooooo ooooooo..ooooooo
+x#xx##..oxxxxoo. .ooxxxxo..##xx#x oooooooooooox### ###xoooooooooooo oooooooooooooooo
+#xx##..oxxxxxxo. .oxxxxxxo..##xx# oooooooooooooooo oooooooooooooooo oooooooooooooooo
+
+shore            daylight         nightlight       glass            strut            finder
+................ ................ ################ ################ ################ ................
+................ ............o... ####ox########## #o............o# xxooooooooooooxx ................
+...............x .....o.......... ###o.o########## #o............o# ox############xo ...##########...
+....x....x....ox ....ooo.....o... ####o########x## #o..oo.....o..o# ox#..##xxxx#..xo ..#..........#..
+...oxo..oxo...xx .....o.......... #########x###### #o.oo...o.oo..o# ox#o..##xx#..oxo ..#..xxxxxx..#..
+...xxx..xxx..oxx .......o..o..... ###########x#### #o..x..oo..x..o# ox#xo..###..oxxo ..#..x.oo.x..#..
+x..x#x..x#x..xxx ..o............. ###x############ #o.oxo..x.oxo.o# ox#xxo..#..oxxxo ..#..x.oo.x..#..
+xoox#xxxx#xxxx#x ..oo.ooooooo.... #####x..xx###### #o.xxx.oxo.xxxo# ox#xxxo...oxxxxo ..#..xxxxxx..#..
+#xxx##xx##xxxx#x oooooxxooxxxoooo xxxxx...oxxxxxxx #oxx#xxxx#xx#xo# ox#xxxx...xxxxxo ..#..........#..
+################ xxoooxxxxxxxxxxx xxxxxxxxoxxxxxxx #o############o# ox#xxxx###xxxxxo ..############..
+xxxxxxxxxxxxxxxx xxx#######xxxxxx ######xxxxxx#### #oxxxxxxxxxxxxo# ox#xxx#...#xxxxo ....#......#....
+ooooooxxxooooooo ################ xxxxxxxoooxxxxxx #ooxxxoooooxxxo# ox#xx#..o..#xxxo ....#......#....
+xxooooooooxxxxxx xxxxxxxxxxxxxxxx xxxxxooooooxxxxx #oxxxxoooxxxxxo# ox#x#..oxo..#xxo ...#........#...
+xxxxxxxxxxooooxx oooooooooxxoooxx ooooooxxxxxxxxxx #oxxoooooxxxxxo# ox##..oxxxo..#xo ...#........#...
+xxxoxxxxoooxxxxx xxxxxxxxxxxxxxxx xxxxxooooxxxxxxx ################ ox#..oxxxxxo..xo ..#..........#..
+xxxxxxxxxxxxxxxx xxxxooooxxxxooox xxxoxxxxxxxooxxx xoooooooooooooox ################ ..#..........#..
+
+wall             cord             bench            log              path             carpet
+################ ################ ................ .......oo....... oooooooooooooooo oooooooooooooooo
+xoooooooxoooooox oooooooooooooooo ................ ..oooooooooo.... ooooooo..ooooooo oooooooooooooooo
+x.oooooox.ooooox xxxxxxxxxxxxxxxx .##############. ..o###oo###oo... oooooooooooooooo ooxooooooooooxoo
+xxxxxxxxxxxxxxxx ################ .#............#. .o#o..##..o#oo.. oooooooooooxoooo oooooooooooooooo
+ooooooooooooooox ################ .#oooooooooooo#. .o#oxo##oxo#oo.. ooooxooooooooooo oooooooooooooooo
+ooo..oooooooooox xx############xx .##############. oo#o..##..o#ooo. oooooooooooooooo oooooooooooooooo
+xxxxxxxxxxxxxxxx ..xx########xx.. .#xxxxxxxxxxxx#. ooo###xx###ooo.. oooooooooooooooo oooooooooooooooo
+xooooooooxoooooo #o..xxxxxxxx..o# ..############.. ooooxx##xxoooo.. o.oooooo..oooooo oooooooooooooooo
+xoooooo..xoooooo ###o........o### ................ oo###oo###oo###o oooooooooooooooo oooooooooooooooo
+xxxxxxxxxxxxxxxx #####oooooo##### ################ o#o..##..o##..o# oooooooxoooooooo oooooooooooooooo
+ooxooooooooooooo ################ oooooooooooooooo o#oxo##oxo##oxo# oooooooooooooooo oooooooooooooooo
+ooxoooooooo...oo ################ ################ o#o..##..o##..o# oo..oooooooooooo oooooooooooooooo
+xxxxxxxxxxxxxxxx xxxxxxxxxxxxxxxx xx##xxxxxxxx##xx oo###xx###xx###o oooooooooooooooo oooooooooooooooo
+################ ################ ..##........##.. .oxxxxxxxxxxxxo. ooooooooooo.oooo ooxooooooooooxoo
+oooooooooooooooo oooooooooooooooo .o##oooooooo##o. ..oooooooooooo.. oooooooxoooooooo oooooooooooooooo
+################ ################ .oooooooooooooo. ................ oooooooooooooooo oooooooooooooooo

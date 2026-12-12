@@ -56,6 +56,12 @@ pub(super) fn shot(
         return base.clone();
     }
     let progress = cue.progress.clamp(0.0, 1.0);
+    // A visible HP tween can start almost anywhere on the health bar.
+    // Northstar lets the rig play its recoil while the camera stays settled.
+    let regional = frame.map_id.starts_with("Mn");
+    if regional && cue.kind == VisualBattleCueKind::Impact {
+        return base.clone();
+    }
     // Ease into a low attacking angle, track across the pair at impact, then
     // return to the establishing shot. Remain on one side of the action axis.
     let envelope = (PI * progress).sin().powi(2);
@@ -74,7 +80,30 @@ pub(super) fn shot(
         VisualBattleCueKind::Faint => (8.0, -8.0),
         _ => return base.clone(),
     };
-    let sweep = direction * (progress * 2.0 - 1.0) * orbit * envelope;
+    let (sweep, dip) = if regional && cue.kind == VisualBattleCueKind::Move {
+        // Sweep with the release, then coast back to the same framing. Keep
+        // short gestures tame. The layout still has final say on body fit.
+        let (arc, dip, release) = match cue.move_id.as_ref() {
+            "PADDLE_SWEEP" => (14., 7., 0.49),
+            "SLIPPER_WALTZ" => (12., 4., 0.57),
+            "RIMEBRAND" => (9., 8., 0.42),
+            _ if !cue.damaging => (4., 2., 0.6),
+            _ => {
+                flourish::Signature::for_move(cue).map_or((7., 4., 0.48), flourish::Signature::shot)
+            }
+        };
+        let t = ((progress - release) / 0.6 + 0.5).clamp(0., 1.);
+        let track = t * t * (3. - 2. * t);
+        (
+            direction * (track * 2. - 1.) * arc * envelope,
+            dip * envelope,
+        )
+    } else {
+        (
+            direction * (progress * 2.0 - 1.0) * orbit * envelope,
+            lowering * envelope,
+        )
+    };
     let axis = (base.origins[1] - base.origins[0]) * Vec3::new(1.0, 0.0, 1.0);
     let Some(axis) = axis.try_normalize() else {
         return base.clone();
@@ -86,7 +115,7 @@ pub(super) fn shot(
     // entire send-out dip there points the camera upward through the floor.
     // Keep the orbit, but consume only the available downward headroom.
     let minimum_elevation = elevation.min(6.0_f32.to_radians());
-    let shot_elevation = (elevation - lowering.to_radians() * envelope).max(minimum_elevation);
+    let shot_elevation = (elevation - dip.to_radians()).max(minimum_elevation);
     base.battle_shot(bodies, yaw + sweep.to_radians(), shot_elevation)
         .unwrap_or_else(|| base.clone())
 }
@@ -177,6 +206,39 @@ mod tests {
         };
         (base, bodies, frame)
     }
+    #[test]
+    fn signature_shots_rejoin_the_base_and_ignore_hp_bar_progress() {
+        let (base, bodies, mut frame) = fixture();
+        frame.map_id = Arc::from("MnDevilsKettle");
+        let catalog = flourish::tests::lakelight_catalog();
+        let signatures = catalog["moves"]
+            .as_array()
+            .expect("Lakelight moves")
+            .iter()
+            .map(|entry| entry["id"].as_str().expect("move ID"));
+        for name in ["PADDLE_SWEEP", "SLIPPER_WALTZ", "RIMEBRAND"]
+            .into_iter()
+            .chain(signatures)
+        {
+            frame.cues[0].move_id = Arc::from(name);
+            let mut previous = base.camera;
+            for tick in 0..=60 {
+                frame.cues[0].progress = tick as f32 / 60.;
+                let view = shot(&base, bodies, &frame);
+                if tick == 0 || tick == 60 {
+                    assert_eq!(view, base);
+                } else if tick == 30 {
+                    assert_ne!(view.camera, base.camera);
+                }
+                assert!(view.camera.rotation.angle_between(previous.rotation) < 0.04);
+                previous = view.camera;
+            }
+        }
+        frame.cues[0].kind = VisualBattleCueKind::Impact;
+        frame.cues[0].progress = 0.53;
+        assert_eq!(shot(&base, bodies, &frame), base);
+    }
+
     #[test]
     fn faint_holds_the_establishing_camera_for_every_source_frame() {
         let (base, bodies, mut frame) = fixture();

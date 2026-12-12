@@ -25,8 +25,8 @@ mod regional_item_descriptions;
 mod runtime_presentation_text;
 mod runtime_safari;
 pub use runtime_safari::{
-    safari_catch_presentation_lines, safari_ending_lines, safari_ranger_prompt_lines,
-    safari_result_lines,
+    safari_catch_presentation_lines, safari_disposition_line, safari_ending_lines,
+    safari_ranger_prompt_lines, safari_result_lines,
 };
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -134,6 +134,7 @@ use crystal_core::multiplayer::{
     StateChecksum, StateChecksumFrame, TradeOutcome, game_state_checksum,
     validate_link_session_identity,
 };
+use crystal_core::player_appearance::PlayerAppearance;
 #[cfg(test)]
 use crystal_core::random::ReplayDivider;
 use crystal_core::random::{
@@ -685,6 +686,8 @@ pub struct RuntimeTrainerSnapshot {
     pub player_name: String,
     pub player_id: u16,
     pub player_gender: u8,
+    /// Confirmed player design. `None` uses the pack's original player art.
+    pub player_appearance: Option<PlayerAppearance>,
     pub player_palette_id: u8,
     pub money: u32,
     pub moms_money: u32,
@@ -2598,6 +2601,7 @@ impl RuntimeTrainerSnapshot {
             player_name: state.player_name.clone(),
             player_id: state.player_id,
             player_gender: state.player_gender,
+            player_appearance: state.player_appearance,
             player_palette_id: state.player_palette_id,
             money: state.money,
             moms_money: state.moms_money,

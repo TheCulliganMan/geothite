@@ -2,6 +2,7 @@
 //!
 //! The pack remains authoritative: source cells place scenery, the original
 //! ground/footing stays in place, and this module never reads or edits collision.
+use self::minnesota_landscape::Palette;
 use super::*;
 use crate::new_bark_models::{ModelKind, model};
 use bevy::prelude::Vec2;
@@ -11,7 +12,8 @@ pub(super) use crate::new_bark_models::supports_map;
 
 /// Outdoor grove coverage is independent of the narrower verified building kit.
 pub(super) fn supports_grove(map: &str) -> bool {
-    map.starts_with("Route")
+    crate::minnesota::outdoors(map)
+        || map.starts_with("Route")
         || map.ends_with("City")
         || map.ends_with("Town")
         || matches!(
@@ -82,6 +84,7 @@ fn building_model(
     geometry: &GridGeometry,
     placement: BuildingPlacement,
 ) -> Option<BuildingModel> {
+    let minnesota = crate::minnesota::outdoors(map);
     if !supports_map(map) {
         return None;
     }
@@ -104,17 +107,19 @@ fn building_model(
         && matches_drawing(cells, geometry, placement, &[&[0x18, 0x19], &[0x16, 0x1e]])
     {
         (ModelKind::PlayerHouse, 3, false)
-    } else if matches!(
-        map,
-        "NewBarkTown" | "CherrygroveCity" | "Route30" | "VioletCity"
-    ) && matches_drawing(cells, geometry, placement, &[&[0x14, 0x15]])
+    } else if (minnesota
+        || matches!(
+            map,
+            "NewBarkTown" | "CherrygroveCity" | "Route30" | "VioletCity"
+        ))
+        && matches_drawing(cells, geometry, placement, &[&[0x14, 0x15]])
     {
         (ModelKind::House, 3, false)
-    } else if matches!(map, "CherrygroveCity" | "VioletCity")
+    } else if (minnesota || matches!(map, "CherrygroveCity" | "VioletCity"))
         && matches_drawing(cells, geometry, placement, &[&[0x18, 0x19], &[0x1a, 0x17]])
     {
         (ModelKind::Mart, 3, false)
-    } else if matches!(map, "CherrygroveCity" | "VioletCity")
+    } else if (minnesota || matches!(map, "CherrygroveCity" | "VioletCity"))
         && matches_drawing(cells, geometry, placement, &[&[0x18, 0x19], &[0x1a, 0x1b]])
     {
         (ModelKind::Pokecenter, 3, false)
@@ -1088,24 +1093,25 @@ fn grove_ground_sample(
     let tileset = &cells[placement.row * geometry.width + placement.column]
         .source
         .tileset_id;
-    cells
-        .iter()
-        .zip(shapes)
-        .enumerate()
-        .filter(|(_, (tile, shape))| {
-            tile.source.tileset_id == *tileset
-                && tile.source.tile_index == placement.ground_tile_index
-                && (matches!(shape, CellShape::Flat)
-                    || matches!(
-                        shape,
-                        CellShape::RaisedTop {
-                            solid: SolidKind::Bank,
-                            ..
-                        }
-                    ))
-        })
-        .min_by_key(|(_, (tile, shape))| (!matches!(shape, CellShape::Flat), tile.row, tile.column))
-        .map(|(i, _)| i)
+    // The grid is row-major, so the first flat match always wins. Only use
+    // the first raised bank if the entire source lacks that flat paint.
+    let mut bank = None;
+    for (i, (tile, shape)) in cells.iter().zip(shapes).enumerate() {
+        if tile.source.tile_index != placement.ground_tile_index
+            || tile.source.tileset_id != *tileset
+        {
+            continue;
+        }
+        match shape {
+            CellShape::Flat => return Some(i),
+            CellShape::RaisedTop {
+                solid: SolidKind::Bank,
+                ..
+            } if bank.is_none() => bank = Some(i),
+            _ => {}
+        }
+    }
+    bank
 }
 
 /// Reserve complete source trees and signboards that can actually be replaced.
@@ -1280,23 +1286,10 @@ fn understory_drawing_complete(cells: &[&VisualTile], g: &GridGeometry, p: TreeP
         })
 }
 
-/// Ground plants occupy the complete source plot independently of its crown.
-pub(super) fn grove_understory_bounds(
-    map: &str,
-    cells: &[&VisualTile],
-    g: &GridGeometry,
-    p: TreePlacement,
-) -> Option<crate::understory::Plot> {
-    let tileset = cells[p.row * g.width + p.column].source.tileset_id.as_ref();
-    if !matches!(tileset, "johto" | "johto_modern" | "kanto")
-        && !ancient_understory_join(map, cells, g, p)
-    {
-        return None;
-    }
-    let (west, _, north, _) = g.bounds(p.column, p.row);
-    let mut occupied = 0u64;
-    // Only complete native drawings may connect the understory. The halo also
-    // covers partial edge contacts and concave corners between unequal plots.
+// Source ownership can change at a connection. Validate the drawings once
+// per owner, then sample only the local one-cell border around each tree.
+fn understory_coverage(map: &str, cells: &[&VisualTile], g: &GridGeometry) -> Vec<bool> {
+    let mut covered = vec![false; cells.len()];
     for neighbor in tree_placements(map, cells, g) {
         let source = &cells[neighbor.row * g.width + neighbor.column].source;
         if !matches!(
@@ -1310,12 +1303,38 @@ pub(super) fn grove_understory_bounds(
             continue;
         }
         for z in neighbor.row..neighbor.row + neighbor.height {
-            for x in neighbor.column..neighbor.column + neighbor.width {
-                let dx = x as i32 - p.column as i32;
-                let dz = z as i32 - p.row as i32;
-                if (-1..=p.width as i32).contains(&dx) && (-1..=p.height as i32).contains(&dz) {
-                    occupied |= 1 << ((dx + 1) + (dz + 1) * 6);
-                }
+            let first = z * g.width + neighbor.column;
+            covered[first..first + neighbor.width].fill(true);
+        }
+    }
+    covered
+}
+
+/// Ground plants occupy the complete source plot independently of its crown.
+pub(super) fn grove_understory_bounds(
+    mesh: &mut TerrainMeshData,
+    map: &str,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    p: TreePlacement,
+) -> Option<crate::understory::Plot> {
+    let tileset = cells[p.row * g.width + p.column].source.tileset_id.as_ref();
+    if !matches!(tileset, "johto" | "johto_modern" | "kanto")
+        && !ancient_understory_join(map, cells, g, p)
+    {
+        return None;
+    }
+    if !mesh.understory_coverage.contains_key(map) {
+        mesh.understory_coverage
+            .insert(map.to_owned(), understory_coverage(map, cells, g));
+    }
+    let covered = &mesh.understory_coverage[map];
+    let (west, _, north, _) = g.bounds(p.column, p.row);
+    let mut occupied = 0u64;
+    for z in p.row.saturating_sub(1)..(p.row + p.height + 1).min(g.height) {
+        for x in p.column.saturating_sub(1)..(p.column + p.width + 1).min(g.width) {
+            if covered[z * g.width + x] {
+                occupied |= 1 << ((x + 1 - p.column) + (z + 1 - p.row) * 6);
             }
         }
     }
@@ -1438,7 +1457,11 @@ impl GroveRecipe {
     ) -> Self {
         let [w, e, n, s] = self.bounds;
         let field = super::terraces::Field::new(edges, g, origin);
-        let field = if self.family == crate::foliage::GroveFamily::KantoDeciduous {
+        let field = if matches!(
+            self.family,
+            crate::foliage::GroveFamily::KantoDeciduous
+                | crate::foliage::GroveFamily::Minnesota { kanto: true, .. }
+        ) {
             field.with_kanto_levels()
         } else {
             field
@@ -1527,11 +1550,16 @@ pub(super) fn claim_grove(
     } else {
         grove_neighbors(mesh, cells, geometry, map, placement)
     };
-    let family = crate::foliage::GroveFamily::from_drawing(
+    let mut family = crate::foliage::GroveFamily::from_drawing(
         source.tileset_id.as_ref(),
         placement.width,
         placement.height,
     );
+    if family == crate::foliage::GroveFamily::JohtoPine
+        && crate::minnesota::snow_cover(map, coordinates.map(|v| v as f32 + 1.)) >= 0.5
+    {
+        family = crate::foliage::GroveFamily::WinterPine;
+    }
     mark_authored_rect(
         mesh,
         geometry,
@@ -1544,18 +1572,22 @@ pub(super) fn claim_grove(
         family.label(),
     );
     Some(GroveRecipe {
-        family,
+        family: family.regional(map, coordinates),
         bounds: [west, west + width, south - depth, south],
         base_height: placement.base_height,
         tile_height: geometry.tile_height
             * if small_forest || complete_mixed_tree(cells, geometry, placement) {
-                0.5
+                if crate::minnesota::outdoors(map) {
+                    0.74
+                } else {
+                    0.5
+                }
             } else {
                 1.
             },
         coordinates,
         neighbors,
-        understory_bounds: grove_understory_bounds(map, cells, geometry, placement),
+        understory_bounds: grove_understory_bounds(mesh, map, cells, geometry, placement),
         coverage_fade: true,
     })
 }
@@ -1850,8 +1882,14 @@ pub(super) fn ice_path_ground_material(source: &VisualTileSource) -> Option<Grou
     }
     // Each 2x2 pool quadrant has four distinct diagonal-highlight samples.
     // The mixed blocks replace exactly one quadrant with a separate boulder.
+    if source.metatile_id == 0x44 && source.subtile_column == 0 && source.subtile_row < 4 {
+        return (source.tile_index == 0x30 + u16::from(source.subtile_row % 2))
+            .then_some(GroundMaterial::Ice);
+    }
     let pool = match source.metatile_id {
         0x1f => 0xffff,
+        // Voyageurs retains a narrow etched line on its western edge.
+        0x44 => 0xeeee,
         0x2c => 0xffcc,
         0x2d => 0xccff,
         0x2e => 0xff33,
@@ -1909,6 +1947,7 @@ pub(super) fn ice_path_ground_material(source: &VisualTileSource) -> Option<Grou
         0x39 => [0x0000, 0x00cc, 0x0000, 0x0000],
         0x3a => [0x0000, 0x0033, 0x0000, 0x0000],
         0x3e => [0x0000, 0x00ef, 0x0010, 0x0000],
+        0x46 => [0x0000, 0x00ff, 0x0000, 0x0000],
         _ => return None,
     };
     let mask = match source.tile_index {
@@ -1997,6 +2036,9 @@ fn modern_quiet_path(source: &VisualTileSource) -> bool {
 /// The atlas sample, not an object's plot, identifies the exposed ground under
 /// a modeled tree, house, sign or flower. Unknown art stays untouched.
 pub(super) fn ground_material(source: &VisualTileSource) -> Option<GroundMaterial> {
+    if crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
+        return Some(GroundMaterial::Water);
+    }
     let tileset = source.tileset_id.as_ref();
     if !matches!(
         tileset,
@@ -2072,6 +2114,7 @@ pub(super) fn meadow_noise(x: f32, z: f32) -> f32 {
     a * (1.0 - tz) + b * tz - 0.5
 }
 
+#[cfg(test)]
 fn ground_color(material: GroundMaterial, p: [f32; 3], geometry: &GridGeometry) -> [f32; 4] {
     ground_color_with_path_palette(material, p, geometry, None)
 }
@@ -2080,17 +2123,14 @@ fn ground_color_with_path_palette(
     material: GroundMaterial,
     p: [f32; 3],
     geometry: &GridGeometry,
-    path_palette: Option<[f32; 3]>,
+    path_palette: Option<Palette>,
 ) -> [f32; 4] {
     let (x, z) = (p[0] / geometry.tile_width, p[2] / geometry.tile_height);
     let broad = meadow_noise(x / 5.0, z / 5.0);
     let fine = meadow_noise(x / 1.7, z / 1.7);
-    let (base, variation) = match material {
+    let (mut base, variation) = match material {
         GroundMaterial::Lawn => ([0.24, 0.37, 0.105], broad * 0.19 + fine * 0.085),
-        GroundMaterial::Path => (
-            path_palette.unwrap_or([0.68, 0.52, 0.31]),
-            broad * 0.195 + fine * 0.100,
-        ),
+        GroundMaterial::Path => ([0.68, 0.52, 0.31], broad * 0.195 + fine * 0.100),
         GroundMaterial::Water => ([0.095, 0.30, 0.32], broad * 0.036 + fine * 0.010),
         GroundMaterial::Shore => ([0.45, 0.46, 0.37], broad * 0.032 + fine * 0.024),
         GroundMaterial::Bank => ([0.39, 0.37, 0.29], broad * 0.035 + fine * 0.020),
@@ -2098,6 +2138,14 @@ fn ground_color_with_path_palette(
         GroundMaterial::Stone => ([0.35, 0.36, 0.33], broad * 0.055 + fine * 0.020),
         GroundMaterial::Ice => ([0.38, 0.56, 0.61], broad * 0.040 + fine * 0.015),
     };
+    if let Some(palette) = path_palette
+        && matches!(
+            material,
+            GroundMaterial::Lawn | GroundMaterial::Path | GroundMaterial::Water
+        )
+    {
+        base = palette.pigment(material, [x, z], broad);
+    }
     [
         (base[0] + variation).clamp(0.0, 1.0),
         (base[1] + variation).clamp(0.0, 1.0),
@@ -2540,8 +2588,10 @@ fn forest_bank_surface(
 }
 
 pub(super) fn ordinary_lawn_map(map: &str) -> bool {
-    map.strip_prefix("Route")
-        .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
+    crate::minnesota::outdoors(map)
+        || map
+            .strip_prefix("Route")
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
         || map.ends_with("Town")
         || map.ends_with("City")
         || matches!(
@@ -2606,6 +2656,43 @@ fn lawn_water_bank(
             .all(|p| p[1] >= low - epsilon && p[1] <= epsilon)
         && positions.iter().any(|p| (p[1] - low).abs() < epsilon)
         && positions.iter().any(|p| p[1].abs() < epsilon)
+}
+
+fn outdoor_material(map: &str, source: &VisualTileSource) -> Option<GroundMaterial> {
+    // The winter forest's blue checker is the sliding ice field. Preserve
+    // the edge drawings and open channels as distinct surfaces.
+    if source.metatile_id == 0x3e
+        && matches!(
+            (
+                crate::minnesota::chunk(map).unwrap_or(map),
+                source.tileset_id.as_ref()
+            ),
+            ("MnRainyRiverIcefields", "mn_winter_outdoor")
+                | ("MnR12", "mn_winter_gunflint")
+                | ("MnR17", "mn_winter_border_pines")
+        )
+        && source.tile_index == 0xe4 + u16::from((source.subtile_column ^ source.subtile_row) & 1)
+    {
+        return Some(GroundMaterial::Ice);
+    }
+    if map == "MnInternationalFalls"
+        && source.tileset_id.as_ref() == "mn_international_falls"
+        && source.metatile_id == 0x80
+    {
+        return Some(GroundMaterial::Lawn);
+    }
+    // Moorhead uses the entire blank Modern drawing as its town green.
+    // Slot zero elsewhere can also be empty space in a facade.
+    if map == "MnMoorhead"
+        && source.tileset_id.as_ref() == "johto_modern"
+        && source.metatile_id == 0
+        && source.tile_index == 0
+        && source.subtile_column < 4
+        && source.subtile_row < 4
+    {
+        return Some(GroundMaterial::Lawn);
+    }
+    ground_material(source)
 }
 
 fn surface_material(
@@ -2697,7 +2784,7 @@ fn surface_material(
     if let Some(material) = shallow_bank_surface(positions, normal, sample, cells, geometry) {
         return Some(material);
     }
-    let material = ground_material(sample)?;
+    let material = outdoor_material(map, sample)?;
     let center = positions.iter().fold([0.0; 3], |mut sum, p| {
         for axis in 0..3 {
             sum[axis] += p[axis] * 0.25;
@@ -2731,7 +2818,24 @@ fn surface_material(
             .then_some(material);
         }
         let world = world?;
-        if cells[world].source.tileset_id != sample.tileset_id {
+        // A complete imported pine or winter hut has a separately verified
+        // snow floor. Give it the same grain as the surrounding drifts.
+        let owner = authored_cells.get(world).copied().flatten();
+        let snow_floor = material == GroundMaterial::Lawn
+            && cells[world].source.tileset_id.as_ref() == "forest"
+            && (owner == Some("northstar/winter-hut")
+                || cells[world].source.metatile_id == 5
+                    && owner == Some(crate::foliage::GroveFamily::WinterPine.label()));
+        // A native Boundary bench borrows the lawn of its Johto neighbors.
+        // Its claim proves the entire drawing and the same-map grass donor.
+        let bench_floor = owner == Some(super::minnesota_streets::boundary::PLOT)
+            && cells[world].source.tileset_id.as_ref() == "mn_boundary_safari"
+            && cells[world].source.metatile_id == 0x83
+            && sample.tileset_id.as_ref() == "johto"
+            && sample.metatile_id == 2
+            && sample.tile_index == 5
+            && material == GroundMaterial::Lawn;
+        if cells[world].source.tileset_id != sample.tileset_id && !snow_floor && !bench_floor {
             return None;
         }
         // Water beds beneath the complete harbor models were authored at
@@ -2861,7 +2965,7 @@ impl GroundShadow {
 #[path = "cave_finish.rs"]
 pub(super) mod cave_finish;
 #[path = "city_paving.rs"]
-mod city_paving;
+pub(super) mod city_paving;
 #[path = "forest_floor.rs"]
 mod forest_floor;
 #[path = "ground_blend.rs"]
@@ -2870,6 +2974,10 @@ mod ground_blend;
 mod ice_rim;
 #[path = "ledge_finish.rs"]
 pub(super) mod ledge_finish;
+#[path = "minnesota_landscape.rs"]
+pub(super) mod minnesota_landscape;
+#[path = "minnesota_mosaic.rs"]
+pub(super) mod minnesota_mosaic;
 #[path = "shore_blend.rs"]
 mod shore_blend;
 
@@ -2940,7 +3048,7 @@ struct GroundFinish<'a> {
     cerulean_pool: bool,
     tower_courtyard: bool,
     urban_courtyards: bool,
-    path_palette: Option<[f32; 3]>,
+    path_palette: Option<Palette>,
     city_paving: Option<Vec<u8>>,
     forest: bool,
     sunlit_grove: bool,
@@ -3080,7 +3188,10 @@ impl<'a> GroundFinish<'a> {
                 }
             }
         }
-        let mut materials: Vec<_> = cells.iter().map(|t| ground_material(&t.source)).collect();
+        let mut materials: Vec<_> = cells
+            .iter()
+            .map(|t| outdoor_material(owner(t.column as usize, t.row as usize), &t.source))
+            .collect();
         let mut heights = vec![[0.0; 4]; cells.len()];
         let mut cap_shapes = shapes.clone();
         taper_johto_ledge_ends(cells, &mut cap_shapes, geometry.width);
@@ -3232,16 +3343,17 @@ impl<'a> GroundFinish<'a> {
             urban_courtyards: map == "EcruteakCity",
             // New Bark's pale gravel has a cool green cast in the native
             // drawing. Keep Route29's earth and coastal sand separate.
-            path_palette: (map == "NewBarkTown").then_some([0.50, 0.54, 0.46]),
+            path_palette: Palette::for_map(map),
             city_paving,
             sunlit_grove: ((map.starts_with("Route") || map == "LakeOfRage")
                 && cells
                     .iter()
                     .any(|t| matches!(t.source.tileset_id.as_ref(), "johto" | "johto_modern")))
                 || matches!(map, "NationalPark" | "NationalParkBugContest"),
-            forest: cells
-                .iter()
-                .any(|t| t.source.tileset_id.as_ref() == "forest"),
+            forest: !crate::minnesota::outdoors(map)
+                && cells
+                    .iter()
+                    .any(|t| t.source.tileset_id.as_ref() == "forest"),
             blend,
             shore: shore_blend::ShoreBlend::new(map, cells, geometry),
             geometry,
@@ -3255,10 +3367,12 @@ impl<'a> GroundFinish<'a> {
         self.map_origin = origin;
         self.cerulean_pool = map == "CeruleanGym";
         self.urban_courtyards = map == "EcruteakCity";
-        self.path_palette = (map == "NewBarkTown").then_some([0.50, 0.54, 0.46]);
+        self.path_palette = Palette::for_map(map);
         self.sunlit_grove = ((map.starts_with("Route") || map == "LakeOfRage") && johto)
             || matches!(map, "NationalPark" | "NationalParkBugContest");
-        self.forest = forest;
+        // A snow canopy can borrow the forest drawing. Its ground still
+        // belongs to the winter landscape, including the snow under pines.
+        self.forest = forest && !crate::minnesota::outdoors(map);
     }
 
     fn darkness(&self, p: [f32; 3]) -> f32 {
@@ -3452,6 +3566,35 @@ impl<'a> GroundFinish<'a> {
             self.floor_material(material, [(w + e) * 0.5, positions[0][1], (n + s) * 0.5]);
         let full_cell = (e - w - self.geometry.tile_width).abs() < 0.001
             && (s - n - self.geometry.tile_height).abs() < 0.001;
+        if full_cell
+            && let Some(palette) = self.path_palette
+            && (palette.inlay.is_some_and(|inlay| {
+                inlay.append(
+                    mesh,
+                    positions,
+                    self.geometry,
+                    self.map_origin,
+                    &self.blend,
+                    material,
+                )
+            }) || palette.pave(
+                mesh,
+                positions,
+                self.geometry,
+                self.map_origin,
+                material,
+                &self.blend,
+            ))
+        {
+            for i in first_floor..mesh.positions.len() {
+                let shade = self.darkness(mesh.positions[i]);
+                for c in &mut mesh.colors[i][..3] {
+                    *c *= 1. - shade;
+                }
+            }
+            self.tag_floor(mesh, first_floor, GroundMaterial::Pavers);
+            return;
+        }
         if full_cell
             && matches!(material, GroundMaterial::Path | GroundMaterial::Pavers)
             && let Some(borders) = &self.city_paving
@@ -4003,6 +4146,7 @@ fn polish_world_surfaces_from_sources(
     let old = std::mem::take(&mut mesh.textured);
     let mut cave_faces = 0;
     let mut shallow_cave_faces = Vec::new();
+    let mut currents = std::collections::HashMap::new();
     for base in (0..old.positions.len()).step_by(4) {
         let positions: [[f32; 3]; 4] = old.positions[base..base + 4].try_into().unwrap();
         let uvs: [[f32; 2]; 4] = old.uvs[base..base + 4].try_into().unwrap();
@@ -4076,6 +4220,23 @@ fn polish_world_surfaces_from_sources(
             && owned_x < geometry.width as isize
             && owned_z < geometry.height as isize)
             .then(|| owned_z as usize * geometry.width + owned_x as usize);
+        if crate::minnesota::cave(map)
+            && normal[1] >= 0.
+            && sampled_cell(&uvs, geometry)
+                .is_some_and(|i| northstar_terrain::mineral_surface(&cells[i].source))
+        {
+            let points = positions.map(Vec3::from_array);
+            append_quad_colors(
+                &mut mesh.solid,
+                positions,
+                normal,
+                points.map(|p| cave_cliff::floor_uv(p, geometry, map_origin, false)),
+                points.map(|p| {
+                    cave_cliff::pigment([0.36, 0.32, 0.29, 1.], p, geometry, map_origin, false)
+                }),
+            );
+            continue;
+        }
         if map == "VictoryRoad"
             && normal[1] > 0.3
             && normal[1] < 0.999
@@ -4228,6 +4389,14 @@ fn polish_world_surfaces_from_sources(
         {
             continue;
         }
+        if map == "MnDevilsKettle"
+            && let Some(i) = sampled_cell(&uvs, geometry)
+            && crate::minnesota::kettle_divider(&cells[i].source)
+            && !crate::minnesota::kettle_channel(&cells[i].source)
+        {
+            minnesota_banks::divider_face(&mut mesh.solid, positions, normal, geometry);
+            continue;
+        }
         let material = sampled_cell(&uvs, geometry).and_then(|i| {
             kanto_shallow_bank_surface(
                 &positions,
@@ -4288,8 +4457,9 @@ fn polish_world_surfaces_from_sources(
             }
             if material == GroundMaterial::Water
                 && normal[1] > 0.999
-                && sampled_cell(&uvs, geometry)
-                    .is_some_and(|i| crate::cave_water::live_pool_water(cells[i], map))
+                && let Some(i) = sampled_cell(&uvs, geometry)
+                && let Some(uvs) =
+                    minnesota_banks::current_uvs(map, frame, cells, geometry, i, uvs, &mut currents)
             {
                 // Keep authenticated pool water on its original atlas UVs
                 // so the source-phase shader can draw continuous currents.
@@ -4418,7 +4588,12 @@ fn polish_world_surfaces_from_sources(
                 );
                 continue;
             }
-            if map.starts_with("IcePath")
+            if material == GroundMaterial::Ice && crate::minnesota::outdoors(map) {
+                ice_ground::append(&mut mesh.solid, positions, true, geometry, map_origin);
+                continue;
+            }
+            if (map.starts_with("IcePath")
+                || matches!(map, "MnVoyageursIce1F" | "MnVoyageursIceB1F"))
                 && normal[1] > 0.999
                 && positions.iter().all(|p| p[1].abs() < 0.001)
                 && matches!(material, GroundMaterial::Stone | GroundMaterial::Ice)
@@ -8586,11 +8761,12 @@ mod tests {
         let frame = frame(6, 8, sources);
         let g = geometry(&frame);
         let cells: Vec<_> = frame.tiles.iter().collect();
-        for map in ["NewBarkTown", "Route29", "Route30"] {
+        for map in ["NewBarkTown", "Route29", "Route30", "MnWinona"] {
             let plots = tree_placements(map, &cells, &g);
             assert!(plots.len() > 4);
             let mut mesh = TerrainMeshData::default();
             let mut allocation = None;
+            let mut coverage = None;
             for &p in &plots {
                 let contains = |x: i32, y: i32| {
                     plots.iter().any(|q| {
@@ -8609,6 +8785,19 @@ mod tests {
                     contains(x + p.width as i32 / 2, y + p.height as i32),
                 ];
                 assert_eq!(grove_neighbors(&mut mesh, &cells, &g, map, p), expected);
+                let plot = grove_understory_bounds(&mut mesh, map, &cells, &g, p)
+                    .expect("complete source tree");
+                let mut expected_mask = 0;
+                for dz in -1..=p.height as i32 {
+                    for dx in -1..=p.width as i32 {
+                        if contains(x + dx, y + dz) {
+                            expected_mask |= 1 << (dx + 1 + 6 * (dz + 1));
+                        }
+                    }
+                }
+                assert_eq!(plot.occupied, expected_mask);
+                let cells_ptr = mesh.understory_coverage[map].as_ptr();
+                assert_eq!(*coverage.get_or_insert(cells_ptr), cells_ptr);
                 let pointer = mesh.tree_neighborhood.as_ref().unwrap().as_ptr();
                 if let Some(previous) = allocation {
                     assert_eq!(pointer, previous);
@@ -8868,6 +9057,19 @@ mod tests {
     }
 
     #[test]
+    fn minnesota_icefields_finish_only_the_sliding_surface() {
+        let mut source = source_with_tile(0x3e, 2, 1, 0xe5);
+        source.tileset_id = "mn_winter_gunflint".into();
+        assert_eq!(
+            outdoor_material("MnR12C00R00", &source),
+            Some(GroundMaterial::Ice)
+        );
+        assert_eq!(outdoor_material("MnR17C00R00", &source), None);
+        source.tile_index = 0xe4;
+        assert_eq!(outdoor_material("MnR12C00R00", &source), None);
+    }
+
+    #[test]
     fn modern_quiet_path_finishes_the_complete_native_floor_and_retains_unknown_blank_art() {
         let sources = (0..16)
             .map(|i| {
@@ -8944,6 +9146,11 @@ mod tests {
         let mut unknown = cells[0].source.clone();
         unknown.metatile_id = 0;
         assert_eq!(ground_material(&unknown), None);
+        assert_eq!(
+            outdoor_material("MnMoorhead", &unknown),
+            Some(GroundMaterial::Lawn)
+        );
+        assert_eq!(outdoor_material("GoldenrodCity", &unknown), None);
         unknown.metatile_id = 7;
         unknown.subtile_column = 4;
         assert!(!modern_quiet_path(&unknown));
@@ -10585,6 +10792,7 @@ mod streamed_grove_bounds_tests {
                 }
             }
             let cut = grove_understory_bounds(
+                &mut TerrainMeshData::default(),
                 "ViridianCity",
                 &frame.tiles.iter().collect::<Vec<_>>(),
                 &g,
@@ -10603,6 +10811,7 @@ mod streamed_grove_bounds_tests {
             }
             frame.tiles[2].source.tile_index = 0x2c;
             let clipped = grove_understory_bounds(
+                &mut TerrainMeshData::default(),
                 "ViridianCity",
                 &frame.tiles.iter().collect::<Vec<_>>(),
                 &g,
@@ -10668,6 +10877,7 @@ mod streamed_grove_bounds_tests {
                 card_thickness: 0.,
             };
             let plot = grove_understory_bounds(
+                &mut TerrainMeshData::default(),
                 "NewBarkTown",
                 &frame.tiles.iter().collect::<Vec<_>>(),
                 &g,
@@ -10693,6 +10903,7 @@ mod streamed_grove_bounds_tests {
             );
             frame.tiles[7].source.tile_index = 0x05;
             let clipped = grove_understory_bounds(
+                &mut TerrainMeshData::default(),
                 "NewBarkTown",
                 &frame.tiles.iter().collect::<Vec<_>>(),
                 &g,
@@ -10834,6 +11045,7 @@ mod streamed_grove_bounds_tests {
             let mut modern = frame.clone();
             modern.tiles[0].source.tileset_id = tileset.into();
             let bounds = grove_understory_bounds(
+                &mut TerrainMeshData::default(),
                 "OtherTown",
                 &modern.tiles.iter().collect::<Vec<_>>(),
                 &g,

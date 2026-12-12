@@ -704,6 +704,9 @@ fn visible_pokegear_menu_entries(
     snapshot: &RuntimeShellSnapshot,
     runtime_shell: &BevyRuntimeShell,
 ) -> Result<Vec<String>> {
+    if northstar_gear::custom_card(runtime_shell) {
+        return northstar_gear::lines(runtime_shell, snapshot);
+    }
     if let Some(delay) = runtime_shell.pokegear_map_radio_delay {
         if delay == 0 {
             return visible_radio_observation_rows(runtime_shell);
@@ -777,6 +780,9 @@ fn visible_pokegear_menu_entries(
         return Ok(entries);
     }
     if runtime_shell.pokegear_page == PokegearPage::Phone {
+        if let Some(line) = keepsakes_phone::active(runtime_shell) {
+            return line.lines(snapshot);
+        }
         return visible_pokegear_phone_entries(snapshot, runtime_shell);
     }
     if minnesota_map_active(snapshot) {
@@ -982,6 +988,12 @@ fn visible_trainer_card_entries(
     snapshot: &RuntimeShellSnapshot,
     runtime_shell: &BevyRuntimeShell,
 ) -> Vec<String> {
+    if let VisibleTrainerCardPage::Designer(draft) = runtime_shell.trainer_card_page {
+        return draft.lines(None);
+    }
+    if let VisibleTrainerCardPage::Journal(section) = runtime_shell.trainer_card_page {
+        return section.entry(snapshot).lines();
+    }
     if runtime_shell.trainer_card_page == VisibleTrainerCardPage::JohtoBadges {
         const JOHTO_BADGE_NAMES: [&str; 8] = [
             "ZEPHYR", "HIVE", "PLAIN", "FOG", "MINERAL", "STORM", "GLACIER", "RISING",
@@ -1032,6 +1044,9 @@ fn visible_trainer_card_entries(
             visible_badge_count(&snapshot.progression.badges)
         ),
     ]);
+    if player_creator::can_open(runtime_shell) {
+        entries.push("SELECT  Edit player".to_string());
+    }
     entries
 }
 
@@ -1280,6 +1295,7 @@ fn visible_move_battler_offsets(animation: Option<&VisibleMoveAnimation>) -> (Ve
             enemy += offset;
         }
     }
+    northstar_battle_motion::apply(animation, &mut player, &mut enemy);
     (player, enemy)
 }
 
@@ -3151,17 +3167,13 @@ fn spawn_battle_battler_markers(
             true,
             enemy_line_offsets.as_ref(),
         )?;
-        let player_stem = if snapshot.trainer.player_gender == PLAYER_GENDER_FEMALE {
-            "kris_back"
-        } else {
-            "chris_back"
-        };
+        let player_id = player_creator::battle_id(rendered_art, images, snapshot);
         spawn_battle_trainer_marker(
             commands,
             rendered_art,
             asset_root,
             images,
-            &format!("battle-player:{player_stem}"),
+            player_id,
             Vec3::new(
                 PLAYFIELD_LEFT + TILE_SIZE * 2.0 + exit.x_offset(),
                 PLAYFIELD_TOP - TILE_SIZE * 6.0,
@@ -3262,17 +3274,13 @@ fn spawn_battle_battler_markers(
                 ),
                 Vec3::new(PLAYFIELD_LEFT + TILE_SIZE * 12.0, PLAYFIELD_TOP, 3.0),
             )?;
-            let player_stem = if snapshot.trainer.player_gender == PLAYER_GENDER_FEMALE {
-                "kris_back"
-            } else {
-                "chris_back"
-            };
+            let player_id = player_creator::battle_id(rendered_art, images, snapshot);
             spawn_battle_trainer_marker(
                 commands,
                 rendered_art,
                 asset_root,
                 images,
-                &format!("battle-player:{player_stem}"),
+                player_id,
                 Vec3::new(
                     PLAYFIELD_LEFT + TILE_SIZE * 2.0,
                     PLAYFIELD_TOP - TILE_SIZE * 6.0,
@@ -3285,17 +3293,13 @@ fn spawn_battle_battler_markers(
             // ShowBattleTextEnemySentOut runs after the enemy trainer has
             // slid away but before ShowSetEnemyMonAndSendOutAnimation. The
             // player's backpic remains; the enemy Pokémon is not visible yet.
-            let player_stem = if snapshot.trainer.player_gender == PLAYER_GENDER_FEMALE {
-                "kris_back"
-            } else {
-                "chris_back"
-            };
+            let player_id = player_creator::battle_id(rendered_art, images, snapshot);
             spawn_battle_trainer_marker(
                 commands,
                 rendered_art,
                 asset_root,
                 images,
-                &format!("battle-player:{player_stem}"),
+                player_id,
                 Vec3::new(
                     PLAYFIELD_LEFT + TILE_SIZE * 2.0,
                     PLAYFIELD_TOP - TILE_SIZE * 6.0,
@@ -3404,17 +3408,13 @@ fn spawn_battle_battler_markers(
     // InitBattleDisplay leaves the player's backpic on screen throughout
     // WildMonAppearedText as well as the subsequent SendOutMonText.
     if entry_messages_remaining > 0 {
-        let player_stem = if snapshot.trainer.player_gender == PLAYER_GENDER_FEMALE {
-            "kris_back"
-        } else {
-            "chris_back"
-        };
+        let player_id = player_creator::battle_id(rendered_art, images, snapshot);
         spawn_battle_trainer_marker(
             commands,
             rendered_art,
             asset_root,
             images,
-            &format!("battle-player:{player_stem}"),
+            player_id,
             Vec3::new(
                 PLAYFIELD_LEFT + TILE_SIZE * 2.0,
                 PLAYFIELD_TOP - TILE_SIZE * 6.0,
@@ -3556,17 +3556,21 @@ fn spawn_battle_trainer_marker_columns(
         top_left.y - display_size.y * 0.5,
         top_left.z,
     );
-    commands.spawn((
-        (Sprite { image: frame.handle.clone(),
-                color: Color::WHITE,
-                rect: columns.map(|_| Rect::from_corners(Vec2::ZERO, cropped_size)),
-                custom_size: Some(display_size),
-                ..default()
-            },
-Transform::from_translation(position),),
+    let mut portrait = commands.spawn((
+        Sprite {
+            image: frame.handle.clone(),
+            color: Color::WHITE,
+            rect: columns.map(|_| Rect::from_corners(Vec2::ZERO, cropped_size)),
+            custom_size: Some(display_size),
+            ..default()
+        },
+        Transform::from_translation(position),
         BattleBattlerMarker,
         BattlePortraitMarker,
     ));
+    if rendered_art.cast_portraits.contains(asset_root, asset_id) {
+        portrait.insert(northstar_cast::Opponent);
+    }
     Ok(())
 }
 
@@ -4277,7 +4281,11 @@ fn battle_substitute_frames<'a>(
         })
 }
 
-fn spawn_visible_battle_hud_clear(commands: &mut Commands, shell: &BevyRuntimeShell) {
+fn spawn_visible_battle_hud_clear(
+    commands: &mut Commands,
+    shell: &BevyRuntimeShell,
+    canvas: Option<&Handle<Image>>,
+) {
     // The party picker replaces the battle HUD, so its faint/move erasure
     // rectangles must not cover party names, levels, or HP bars.
     if shell.battle_switch_cursor.is_some()
@@ -4304,13 +4312,24 @@ fn spawn_visible_battle_hud_clear(commands: &mut Commands, shell: &BevyRuntimeSh
             continue;
         }
         let (x, y) = field_window_center(left, top, width, height);
+        let mut eraser = Sprite {
+            custom_size: Some(Vec2::new(width * TILE_SIZE, height * TILE_SIZE)),
+            ..default()
+        };
+        // Restore exactly the obscured pixels of the retained classic scene.
+        if let Some(image) = canvas {
+            let tile = SOURCE_TILE_SIZE as f32;
+            eraser.image = image.clone();
+            eraser.rect = Some(Rect::new(
+                left * tile,
+                top * tile,
+                (left + width) * tile,
+                (top + height) * tile,
+            ));
+        }
         commands.spawn((
-            (Sprite {
-                    color: Color::WHITE,
-                    custom_size: Some(Vec2::new(width * TILE_SIZE, height * TILE_SIZE)),
-                    ..default()
-                },
-Transform::from_xyz(x, y, BATTLE_HUD_CLEAR_Z),),
+            eraser,
+            Transform::from_xyz(x, y, BATTLE_HUD_CLEAR_Z),
             BattleHudMarker,
             BattleCommandMarker,
             #[cfg(feature = "voxel-view")]
@@ -4335,6 +4354,25 @@ fn spawn_battle_hud(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     require_bitmap_font_art(rendered_art, asset_root, images)?;
+    if minnesota_map_active(snapshot) {
+        return minnesota_battle::spawn_hud(
+            commands,
+            snapshot,
+            battle,
+            minnesota_battle::HudFrame {
+                messages: entry_messages_remaining,
+                enemy_pending: enemy_send_out_pending,
+                player_pending: player_send_out_pending,
+                trainer_exit: trainer_exit_active,
+                hp: hp_tween,
+                exp: exp_tween,
+            },
+            growth_rates,
+            rendered_art,
+            asset_root,
+            images,
+        );
+    }
     if enemy_send_out_pending {
         spawn_battle_hud_borders(
             commands,
@@ -4786,28 +4824,7 @@ fn spawn_battle_exp_bar(
     images: &mut Assets<Image>,
     fill_override: Option<u16>,
 ) -> Result<()> {
-    const EXP_BAR_PIXELS: i32 = 64;
-    let fill_pixels = if let Some(fill_pixels) = fill_override {
-        i32::from(fill_pixels)
-    } else if pokemon.level >= 100 {
-        0
-    } else {
-        let level = pokemon.level.clamp(1, 99);
-        let current_level_exp = crate::core::systems::experience::calculate_experience(
-            growth_rates,
-            &pokemon.species.growth_rate,
-            level,
-        )?;
-        let next_level_exp = crate::core::systems::experience::calculate_experience(
-            growth_rates,
-            &pokemon.species.growth_rate,
-            level + 1,
-        )?;
-        let span = (next_level_exp - current_level_exp).max(1);
-        let capped_exp = pokemon.experience.clamp(current_level_exp, next_level_exp);
-        let remaining = (next_level_exp - capped_exp).max(0);
-        EXP_BAR_PIXELS - ((remaining * EXP_BAR_PIXELS) / span).clamp(0, EXP_BAR_PIXELS)
-    };
+    let fill_pixels = battle_exp_pixels(pokemon, growth_rates, fill_override)?;
     let tiles = battle_exp_bar_tiles(rendered_art, asset_root, images)?;
     let full_tiles = fill_pixels / SOURCE_TILE_SIZE as i32;
     let remainder = fill_pixels % SOURCE_TILE_SIZE as i32;
@@ -4835,6 +4852,36 @@ Transform::from_xyz(x, y, 3.62),),
         ));
     }
     Ok(())
+}
+
+fn battle_exp_pixels(
+    pokemon: &crate::core::models::pokemon::Pokemon,
+    growth_rates: &crate::core::systems::experience::GrowthRateCatalog,
+    fill_override: Option<u16>,
+) -> Result<i32> {
+    const EXP_BAR_PIXELS: i32 = 64;
+    let fill_pixels = if let Some(fill_pixels) = fill_override {
+        i32::from(fill_pixels)
+    } else if pokemon.level >= 100 {
+        0
+    } else {
+        let level = pokemon.level.clamp(1, 99);
+        let current_level_exp = crate::core::systems::experience::calculate_experience(
+            growth_rates,
+            &pokemon.species.growth_rate,
+            level,
+        )?;
+        let next_level_exp = crate::core::systems::experience::calculate_experience(
+            growth_rates,
+            &pokemon.species.growth_rate,
+            level + 1,
+        )?;
+        let span = (next_level_exp - current_level_exp).max(1);
+        let capped_exp = pokemon.experience.clamp(current_level_exp, next_level_exp);
+        let remaining = (next_level_exp - capped_exp).max(0);
+        EXP_BAR_PIXELS - ((remaining * EXP_BAR_PIXELS) / span).clamp(0, EXP_BAR_PIXELS)
+    };
+    Ok(fill_pixels)
 }
 
 fn battle_exp_bar_tiles<'a>(
@@ -4917,6 +4964,22 @@ fn battle_exp_bar_tiles<'a>(
     })
 }
 
+fn battle_hud_level_or_status(level: u8, status: Option<&str>) -> String {
+    // Leave the fourth tile for the gender symbol, even at level 100.
+    match status {
+        Some(token) => token.to_owned(),
+        None if level >= 100 => level.to_string(),
+        None => format!("\u{e10a}{level}"),
+    }
+}
+
+#[test]
+fn battle_hud_leaves_the_gender_tile_clear() {
+    assert_eq!(battle_hud_level_or_status(99, None), "\u{e10a}99");
+    assert_eq!(battle_hud_level_or_status(100, None), "100");
+    assert_eq!(battle_hud_level_or_status(100, Some("BRN")), "BRN");
+}
+
 fn spawn_battle_hud_side(
     commands: &mut Commands,
     rendered_art: &mut RenderedTilesetArt,
@@ -4962,9 +5025,7 @@ fn spawn_battle_hud_side(
         );
     }
     let gender = crate::core::battle::turn::battle_pokemon_gender(pokemon);
-    let level_or_status = status
-        .map(str::to_string)
-        .unwrap_or_else(|| format!("\u{e10a}{}", pokemon.level));
+    let level_or_status = battle_hud_level_or_status(pokemon.level, status);
     // PrintPlayerHUD/DrawEnemyHUD decrement the level destination for a
     // genderless battler. Status text keeps the fixed three-tile position.
     let (level_or_status_tile_x, level_or_status_tile_y) = if status.is_some() {
@@ -6239,17 +6300,7 @@ fn spawn_battle_command_menu(
         );
     }
     if visible_battle_command_animation_active(runtime_shell) {
-        spawn_battle_window(
-            commands,
-            rendered_art,
-            asset_root,
-            images,
-            BATTLE_TEXT_BOX_LEFT_TILE,
-            BATTLE_TEXT_BOX_TOP_TILE,
-            BATTLE_TEXT_BOX_WIDTH_TILES,
-            BATTLE_TEXT_BOX_HEIGHT_TILES,
-            3.5,
-        );
+        spawn_battle_narration_window(commands, snapshot, battle, rendered_art, asset_root, images);
         for (index, line) in runtime_shell.battle_retained_text.iter().enumerate() {
             let (x, y) = battle_hud_tile_origin(1.0, 14.0 + index as f32 * 2.0);
             spawn_battle_command_bitmap_text(
@@ -6318,17 +6369,7 @@ fn spawn_battle_command_menu(
         return Ok(());
     }
     if let Some(message) = runtime_shell.battle_messages.front() {
-        spawn_battle_window(
-            commands,
-            rendered_art,
-            asset_root,
-            images,
-            BATTLE_TEXT_BOX_LEFT_TILE,
-            BATTLE_TEXT_BOX_TOP_TILE,
-            BATTLE_TEXT_BOX_WIDTH_TILES,
-            BATTLE_TEXT_BOX_HEIGHT_TILES,
-            3.5,
-        );
+        spawn_battle_narration_window(commands, snapshot, battle, rendered_art, asset_root, images);
         for (line_index, line) in visible_battle_message_lines(runtime_shell, message)
             .iter()
             .enumerate()
@@ -6459,6 +6500,21 @@ fn spawn_battle_command_menu(
     if runtime_shell.battle_faint_prompt_cursor.is_some()
         || runtime_shell.battle_shift_prompt_cursor.is_some()
     {
+        if minnesota_map_active(snapshot) {
+            let incoming = if runtime_shell.battle_faint_prompt_cursor.is_some() {
+                None
+            } else {
+                next_unresolved_trainer_enemy_label(battle)
+            };
+            minnesota_battle::dialogue::spawn_prompt(
+                commands,
+                &entries,
+                incoming,
+                &mut rendered_art.battle_panels,
+                images,
+            );
+            return Ok(());
+        }
         spawn_battle_yes_no_prompt(
             commands,
             runtime_shell,
@@ -6513,6 +6569,36 @@ fn spawn_battle_command_menu(
         );
     }
     Ok(())
+}
+
+fn spawn_battle_narration_window(
+    commands: &mut Commands,
+    snapshot: &RuntimeShellSnapshot,
+    battle: &crate::RuntimeBattleSnapshot,
+    art: &mut RenderedTilesetArt,
+    root: &AssetRoot,
+    images: &mut Assets<Image>,
+) {
+    if minnesota_map_active(snapshot) {
+        minnesota_battle::dialogue::spawn_narration(
+            commands,
+            battle,
+            &mut art.battle_panels,
+            images,
+        );
+    } else {
+        spawn_battle_window(
+            commands,
+            art,
+            root,
+            images,
+            BATTLE_TEXT_BOX_LEFT_TILE,
+            BATTLE_TEXT_BOX_TOP_TILE,
+            BATTLE_TEXT_BOX_WIDTH_TILES,
+            BATTLE_TEXT_BOX_HEIGHT_TILES,
+            3.5,
+        );
+    }
 }
 
 fn spawn_battle_pending_move_learn_screen(
@@ -7095,7 +7181,7 @@ fn spawn_battle_pack_screen(
     commands: &mut Commands,
     snapshot: &RuntimeShellSnapshot,
     runtime_shell: &BevyRuntimeShell,
-    _rendered_art: &mut RenderedTilesetArt,
+    rendered_art: &mut RenderedTilesetArt,
     _asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
@@ -7183,6 +7269,20 @@ fn spawn_battle_pack_screen(
         list_start <= rows.saturating_sub(5) && selected >= list_start && selected < list_start + 5,
         "battle Pack cursor is outside its retained scrolling window"
     );
+    if minnesota_map_active(snapshot) && tutorial_snapshot.is_none() {
+        let panels = &mut rendered_art.battle_panels;
+        let backdrop = panels.canvas.as_ref()
+            .and_then(|handle| images.get(handle))
+            .and_then(|image| image.data.as_deref());
+        let panel = minnesota_battle::pack::render(
+            snapshot, runtime_shell, &pocket, &items, selected, list_start, backdrop,
+        )?;
+        commands.spawn((
+            panel.sprite(images, &mut panels.pack, 0., 0., 4.0),
+            BattleCommandMarker,
+        ));
+        return Ok(());
+    }
     let description = items
         .get(selected)
         .and_then(|(id, _)| snapshot.item_description(id))
@@ -7237,6 +7337,55 @@ fn spawn_battle_party_menu(
         )
         .context("battle party menu requires a valid cursor")?
     };
+    if minnesota_map_active(snapshot) {
+        let action = if !item_target && runtime_shell.battle_party_action_cursor.is_some() {
+            Some(
+                strict_readonly_cursor_index(
+                    &runtime_shell.battle_party_action_cursor,
+                    "battle:party-actions",
+                    3,
+                )
+                .context("battle party action cursor is invalid")?,
+            )
+        } else {
+            None
+        };
+        let panels = &mut rendered_art.battle_panels;
+        let backdrop = panels
+            .canvas
+            .as_ref()
+            .and_then(|handle| images.get(handle))
+            .and_then(|image| image.data.as_deref());
+        let panel = minnesota_battle_party::render(
+            &snapshot.party.slots,
+            selected,
+            action,
+            minnesota_battle_party::target(snapshot, runtime_shell, selected)?,
+            option_count,
+            backdrop,
+        );
+        commands.spawn((
+            panel.sprite(images, &mut panels.party, 0., 0., 3.8),
+            BattleCommandMarker,
+        ));
+        for (row, slot) in snapshot.party.slots.iter().take(6).enumerate() {
+            // Reserve one icon row for the header. Keep the usual poses,
+            // HP-dependent cadence, shiny palettes and held-item overlays.
+            spawn_battle_party_icon(
+                commands,
+                snapshot,
+                slot,
+                row + 1,
+                runtime_shell.lcd_animation_frame,
+                selected == row,
+                false,
+                rendered_art,
+                asset_root,
+                images,
+            )?;
+        }
+        return Ok(());
+    }
     commands.spawn((
 
 // gfx/stats/party_menu_bg.pal color 0: RGB 31,31,31.
@@ -7249,6 +7398,14 @@ fn spawn_battle_party_menu(
 Transform::from_xyz(0.0, 0.0, 3.4),),
         BattleCommandMarker,
     ));
+    if keepsakes_enabled(snapshot) {
+        let row = 1.0 + selected as f32 * 2.0;
+        let height = if selected < snapshot.party.slots.len() { 2.0 } else { 1.0 };
+        commands.spawn((
+            northstar_menu::highlight(0.0, row, 20.0, height),
+            BattleCommandMarker,
+        ));
+    }
     for (row_index, slot) in snapshot.party.slots.iter().enumerate().take(6) {
         let name_row = 1.0 + row_index as f32 * 2.0;
         let status_row = name_row + 1.0;
@@ -7460,6 +7617,65 @@ fn spawn_battle_pack_move_target_screen(
             slot.pokemon.moves.len()
         )
     })?;
+    let regional = minnesota_map_active(snapshot);
+    let item_ids = if regional {
+        // Keep the same pocket order as selected_battle_bag_item_id. Field
+        // items before the chosen Ether still occupy their cursor rows.
+        carried_battle_non_ball_item_ids(snapshot)
+    } else {
+        carried_battle_usable_item_ids(snapshot)
+    };
+    let item_index = strict_readonly_cursor_index(
+        &runtime_shell.bag_cursor,
+        "battle:bag-items",
+        item_ids.len(),
+    )
+    .with_context(|| {
+        format!(
+            "battle PP-item target bag cursor is invalid for {} items",
+            item_ids.len()
+        )
+    })?;
+    let item_id = item_ids
+        .get(item_index)
+        .context("battle PP-item target selection is missing from the item list")?;
+    let item = snapshot
+        .items
+        .iter()
+        .find(|item| item.item_id == *item_id)
+        .with_context(|| format!("battle PP-item target item {item_id} is missing"))?;
+    if regional {
+        let panels = &mut rendered_art.battle_panels;
+        let backdrop = panels
+            .canvas
+            .as_ref()
+            .and_then(|handle| images.get(handle))
+            .and_then(|image| image.data.as_deref());
+        let panel = minnesota_battle::restore::render(
+            snapshot,
+            runtime_shell.runtime.data(),
+            &slot.pokemon,
+            item,
+            selected,
+            backdrop,
+        )?;
+        commands.spawn((
+            panel.sprite(images, &mut panels.restore, 0., 0., 3.8),
+            BattleCommandMarker,
+        ));
+        return spawn_battle_party_icon(
+            commands,
+            snapshot,
+            slot,
+            0,
+            runtime_shell.lcd_animation_frame,
+            false,
+            false,
+            rendered_art,
+            asset_root,
+            images,
+        );
+    }
     commands.spawn((
         (Sprite {
                 color: Color::srgb(1.0, 1.0, 1.0),
@@ -7513,26 +7729,6 @@ Transform::from_xyz(0.0, 0.0, 3.4),),
             3.8,
         );
     }
-    let item_ids = carried_battle_usable_item_ids(snapshot);
-    let item_index = strict_readonly_cursor_index(
-        &runtime_shell.bag_cursor,
-        "battle:bag-items",
-        item_ids.len(),
-    )
-    .with_context(|| {
-        format!(
-            "battle PP-item target bag cursor is invalid for {} usable items",
-            item_ids.len()
-        )
-    })?;
-    let item_id = item_ids
-        .get(item_index)
-        .context("battle PP-item target selection is missing from the usable item list")?;
-    let item = snapshot
-        .items
-        .iter()
-        .find(|item| item.item_id == *item_id)
-        .with_context(|| format!("battle PP-item target item {item_id} is missing"))?;
     let raises_pp = item.pp_up_stages.is_some();
     let prompt = if raises_pp {
         ["Raise the PP of", "which move?"]
@@ -7555,24 +7751,19 @@ Transform::from_xyz(0.0, 0.0, 3.4),),
     Ok(())
 }
 
-fn spawn_battle_party_icon(
-    commands: &mut Commands,
+fn battle_party_icon_frames<'a>(
     snapshot: &RuntimeShellSnapshot,
-    slot: &crate::RuntimePartySlotSnapshot,
-    row_index: usize,
-    frame_counter: u64,
-    selected: bool,
-    field_surface: bool,
-    rendered_art: &mut RenderedTilesetArt,
+    pokemon: &crate::core::models::Pokemon,
+    rendered_art: &'a mut RenderedTilesetArt,
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
-) -> Result<()> {
-    let species_id = if slot.pokemon.is_egg {
+) -> Result<&'a [SpriteFrame; 2]> {
+    let species_id = if pokemon.is_egg {
         "EGG"
     } else {
-        slot.pokemon.species.id.as_str()
+        pokemon.species.id.as_str()
     };
-    let icon_id = pokemon_overworld_art::party_icon_id_if_present(asset_root, &slot.pokemon)
+    let icon_id = pokemon_overworld_art::party_icon_id_if_present(asset_root, pokemon)
         .or_else(|| snapshot.presentation.menu_icons.get(species_id).cloned())
         .with_context(|| format!("party icon mapping missing species {species_id}"))?;
     if !rendered_art.party_icon_cache.contains_key(&icon_id)
@@ -7591,7 +7782,7 @@ fn spawn_battle_party_icon(
             }
         }
     }
-    let frames = rendered_art
+    rendered_art
         .party_icon_cache
         .get(&icon_id)
         .with_context(|| {
@@ -7600,7 +7791,22 @@ fn spawn_battle_party_icon(
                 .get(&icon_id)
                 .cloned()
                 .unwrap_or_else(|| format!("party icon {icon_id} is unavailable"))
-        })?;
+        })
+}
+
+fn spawn_battle_party_icon(
+    commands: &mut Commands,
+    snapshot: &RuntimeShellSnapshot,
+    slot: &crate::RuntimePartySlotSnapshot,
+    row_index: usize,
+    frame_counter: u64,
+    selected: bool,
+    field_surface: bool,
+    rendered_art: &mut RenderedTilesetArt,
+    asset_root: &AssetRoot,
+    images: &mut Assets<Image>,
+) -> Result<()> {
+    let frames = battle_party_icon_frames(snapshot, &slot.pokemon, rendered_art, asset_root, images)?;
     let max_hp = slot.pokemon.max_hp.max(1);
     let hp = slot.pokemon.hp.min(max_hp);
     let (duration, bob_amplitude) = if u32::from(hp) * 2 >= u32::from(max_hp) {
@@ -7939,6 +8145,23 @@ fn spawn_battle_main_command_menu(
             .trim_start_matches(|ch| ch == '>' || ch == ' ')
             .starts_with("PARKBALL×")
     });
+    if minnesota_map_active(snapshot)
+        && !contest_menu
+        && !matches!(
+            battle.battle_type.as_str(),
+            "BATTLETYPE_TUTORIAL" | "BATTLETYPE_DEBUG"
+        )
+    {
+        minnesota_battle::spawn_commands(
+            commands,
+            snapshot,
+            battle,
+            entries,
+            &mut rendered_art.battle_panels,
+            images,
+        );
+        return Ok(());
+    }
     let (left, width) = if contest_menu {
         (2.0, 18.0)
     } else {
@@ -8093,11 +8316,32 @@ fn spawn_battle_move_menu(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     if snapshot.competitive_battle.is_some() {
+        if keepsakes_enabled(snapshot) || minnesota_map_active(snapshot) {
+            return keepsakes_tactics::spawn(
+                commands,
+                snapshot,
+                runtime_shell,
+                battle,
+                &mut rendered_art.battle_panels,
+                images,
+            );
+        }
         return spawn_competitive_move_menu(commands, snapshot, runtime_shell, battle,
             rendered_art, asset_root, images);
     }
     let (_slot, cursor_index, visible_rows, start) =
         battle_move_menu_state(snapshot, runtime_shell, battle)?;
+    if minnesota_map_active(snapshot) {
+        return minnesota_battle::spawn_moves(
+            commands,
+            snapshot,
+            battle,
+            cursor_index,
+            runtime_shell.battle_move_swap_origin,
+            &mut rendered_art.battle_panels,
+            images,
+        );
+    }
     spawn_battle_window(
         commands,
         rendered_art,
@@ -8336,6 +8580,9 @@ fn battle_window_frame_art<'a>(
     images: &mut Assets<Image>,
 ) -> Option<&'a WindowFrameArt> {
     let frame_id = rendered_art.selected_window_frame_id.clamp(1, 8);
+    if rendered_art.northstar_windows.active && frame_id == 1 {
+        return Some(rendered_art.northstar_windows.menu(images));
+    }
     window_frame_art(rendered_art, asset_root, images, frame_id)
 }
 

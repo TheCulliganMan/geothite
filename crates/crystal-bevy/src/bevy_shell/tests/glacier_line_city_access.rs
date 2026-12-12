@@ -51,7 +51,25 @@ fn glacier_line_public_roads_reach_all_five_halls_and_return_through_original_ch
                 })
         );
         let port = point(&access["city_port"]);
-        let mut c = super::super::fixture(&root, &runtime, city, port);
+        // The current Winona object callback moves the wardens only when
+        // the starter was received *before* entering town. Start on the
+        // adjacent road so the real connection runs that callback.
+        let enter_from_road = city == "MnWinona"
+            && runtime.data().maps[city]
+                .scripts
+                .contains_key("MnWTrailWardenNorth");
+        let mut c = if enter_from_road {
+            super::super::fixture(
+                &root,
+                &runtime,
+                access["native_connection"]["target_map"]
+                    .as_str()
+                    .expect("west road"),
+                point(&access["neighbor_port"]),
+            )
+        } else {
+            super::super::fixture(&root, &runtime, city, port)
+        };
         let state = c.shell.shell.session_mut().state_mut();
         assert!(
             state.storage.party.add_pokemon(
@@ -71,9 +89,19 @@ fn glacier_line_public_roads_reach_all_five_halls_and_return_through_original_ch
         // Initial road position, legal party and Winona's prerequisite above
         // are local setup. All movement, checkpoints and visits below use input.
         mark_runtime_snapshot_dirty(&mut c.shell);
+        if enter_from_road {
+            for _ in 0..8 {
+                if location(&mut c).0 == city {
+                    break;
+                }
+                press(&mut c, GameButton::Right);
+            }
+            assert_eq!(location(&mut c), (city.into(), port));
+            assert!(event(&c, "EVENT_MN_WINONA_TRAIL_OPENED"));
+        }
         if access["checkpoint"].is_object() {
-            // The x1 coordinate event finishes its retained two-step inward
-            // movement at x3 during this production press.
+            // Earlier packs assist the inward crossing at x1. Current
+            // wardens stand beside the road and leave all three steps open.
             checkpoint_move(
                 &mut c,
                 GameButton::Right,
@@ -83,6 +111,9 @@ fn glacier_line_public_roads_reach_all_five_halls_and_return_through_original_ch
                 location(&mut c),
                 (city.into(), point(&access["checkpoint"]["inside"]))
             );
+        }
+        if enter_from_road {
+            super::super::walk(&mut c, &runtime, (7, 18));
         }
         super::super::walk(&mut c, &runtime, point(&access["public_door"]));
         assert_eq!(
@@ -113,9 +144,11 @@ fn glacier_line_public_roads_reach_all_five_halls_and_return_through_original_ch
             (city.into(), point(&access["public_porch"]))
         );
         if access["checkpoint"].is_object() {
+            if enter_from_road {
+                super::super::walk(&mut c, &runtime, (7, 18));
+            }
             super::super::walk(&mut c, &runtime, point(&access["checkpoint"]["inside"]));
-            // Qualified reconciliation hides both warden bodies. The outward
-            // x1 event must not replay the inward movement.
+            // The outward crossing must not replay the inward movement.
             for x in (port.0..3).rev() {
                 checkpoint_move(&mut c, GameButton::Left, (x, port.1));
                 assert_eq!(location(&mut c), (city.into(), (x, port.1)));

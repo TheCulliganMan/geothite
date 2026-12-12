@@ -1927,6 +1927,28 @@ fn minnesota_rochester_controller_planter_maze_requires_both_trainers_and_persis
 #[ignore = "requires the Northstar canonical-room review pack"]
 fn northstar_gyms_controller_city_doors_and_both_carpets_persist() {
     let (root, runtime, design) = load();
+    if super::gym_puzzles::puzzle_gyms(&runtime) {
+        // The original review halls have different foyers. Check the city
+        // doors against the new layouts, without setting up a battle party.
+        for (map, x, y, carpet_y) in [
+            ("MnRochesterGym", 12, 15, 17),
+            ("MnMankatoGym", 6, 17, 19),
+            ("MnMinneapolisGym", 6, 19, 21),
+            ("MnStPaulGym", 14, 15, 17),
+            ("MnStCloudGym", 4, 15, 17),
+            ("MnBrainerdGym", 8, 12, 13),
+            ("MnBemidjiGym", 4, 17, 19),
+            ("MnDuluthGym", 6, 17, 19),
+        ] {
+            let gym = serde_json::json!({"id": map, "arrival_core": [x, y]});
+            let mut c = super::interior_life::fixture(&root, &runtime, map, (x, y));
+            for carpet_x in [x, x + 1] {
+                exit_and_reenter(&mut c, &runtime, &gym, (carpet_x as u16, carpet_y));
+                c = continue_save(&mut c, &root, &runtime);
+            }
+        }
+        return;
+    }
     for gym in design["gyms"].as_array().expect("eight gyms") {
         let mut c = controller(&root, &runtime, gym, false);
         for carpet in gym["exit_tiles_core"].as_array().expect("paired carpets") {

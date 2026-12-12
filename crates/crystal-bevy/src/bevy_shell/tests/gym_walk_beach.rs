@@ -1,11 +1,15 @@
 //! Wade to the leader, paddle every deep pocket and see the native water move.
 use bevy::input::InputPlugin;
 use bevy::prelude::*;
+use crystal_assets::AssetRoot;
 use crystal_core::systems::field_moves::{CANOE_ACTIVE_MEMORY, CANOE_ITEM};
 use crystal_core::world::map::TilePosition;
 use crystal_core::world::movement::MovementMode;
+use crystal_runtime::CrystalRuntime;
 
-use super::super::{BevyRuntimeShell, VisibleShellController, load_tileset_art};
+use super::super::{
+    BevyRuntimeShell, VisibleShellController, load_tileset_art, mark_runtime_snapshot_dirty,
+};
 use super::badge_trails::load;
 use super::interior_life::fixture;
 use super::r10_gallery::continue_save;
@@ -13,6 +17,55 @@ use super::shore_watch_bank_walk::stride;
 use super::{menu_render_test_app, record_overworld_frames};
 
 const ROOM: &str = "MnBrainerdGym";
+
+pub(super) fn has_tide_locks(runtime: &CrystalRuntime) -> bool {
+    runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == "northstar-puzzle-gyms-v1")
+}
+
+// Exercise the same door callback used to restore the ford on a return visit.
+// Defeat both shore trainers so that the paddling tests isolate water movement.
+pub(super) fn low_tide_fixture(
+    root: &AssetRoot,
+    runtime: &CrystalRuntime,
+    start: (i16, i16),
+) -> VisibleShellController {
+    let mut c = fixture(root, runtime, ROOM, start);
+    if has_tide_locks(runtime) {
+        let (state, overworld) = c.shell.shell.session_mut().state_and_overworld_mut();
+        for flag in [
+            "EVENT_MN_GYM_6_TRAINER_1_DEFEATED",
+            "EVENT_MN_GYM_6_TRAINER_2_DEFEATED",
+            "EVENT_MN_GYM_6_EAST_LOCK",
+            "EVENT_MN_GYM_6_LOW_TIDE",
+        ] {
+            state
+                .flags
+                .set_event_flag(flag, true)
+                .expect("shore fixture");
+        }
+        runtime
+            .data()
+            .apply_map_setup_callbacks(state, overworld, ROOM, "MAPSETUP_DOOR")
+            .expect("restore Brainerd's low tide");
+        assert!(
+            state
+                .flags
+                .is_event_flag_set("EVENT_MN_GYM_6_COURT_OPEN")
+                .expect("lake court")
+        );
+        assert_eq!(
+            state.map_block_overrides[ROOM][&(4, 3)],
+            36,
+            "central shallows"
+        );
+        mark_runtime_snapshot_dirty(&mut c.shell);
+    }
+    c
+}
 
 fn beach(shell: BevyRuntimeShell) -> App {
     let mut app = menu_render_test_app(shell);
@@ -28,7 +81,7 @@ fn gym_walk_brainerd_keeps_the_direct_wade_and_launches_in_each_pool() {
     let (root, runtime) = load();
     let evidence = std::env::var_os("MN_GYM_WALK_BEACH_FRAMES").map(std::path::PathBuf::from);
     for owns in [false, true] {
-        let mut c = fixture(&root, &runtime, ROOM, (8, 12));
+        let mut c = low_tide_fixture(&root, &runtime, (8, 12));
         if owns {
             assert!(
                 c.shell
@@ -97,7 +150,10 @@ fn gym_walk_brainerd_keeps_the_direct_wade_and_launches_in_each_pool() {
         ),
     ];
     for (name, start, steps) in trips {
-        let mut c = fixture(&root, &runtime, ROOM, start);
+        // The west launch is deep in the unmodified entrance map. Begin on
+        // dry footing and step onto the exposed shoal after the callback.
+        let walk_to_launch = name == "west" && has_tide_locks(&runtime);
+        let mut c = low_tide_fixture(&root, &runtime, if walk_to_launch { (5, 7) } else { start });
         let state = c.shell.shell.session_mut().state_mut();
         state.player_gender = 1;
         assert!(
@@ -107,6 +163,15 @@ fn gym_walk_brainerd_keeps_the_direct_wade_and_launches_in_each_pool() {
                 .expect("owned canoe")
         );
         let mut app = beach(c.shell);
+        if walk_to_launch {
+            stride(
+                &mut app,
+                TilePosition::new(5, 6),
+                "kris",
+                "mn_canoe_kris",
+                false,
+            );
+        }
         if let Some(dir) = &evidence {
             record_overworld_frames(&mut app, &dir.join(name));
         }
@@ -169,8 +234,12 @@ fn gym_walk_deep_and_shallow_ripples_move_while_the_sand_stays_still() {
         )
         .expect("Brainerd art and animation bank");
         // Co-ordinates below are 8px native glyphs on the installed map.
+        // The north half of the channel is submerged at high tide. Check
+        // the edge of the deep patch and the shoal immediately to its south.
+        let channel = if has_tide_locks(&runtime) { 17 } else { 16 };
         for (x, y, moves) in [
-            (16, 13, true),
+            (channel, 13, true),
+            (18, 14, true),
             (21, 13, true),
             (16, 7, false),
             (14, 23, false),

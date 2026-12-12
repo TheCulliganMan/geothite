@@ -56,7 +56,10 @@ test('save UI supports saving and requires explicit deletion confirmation', asyn
     assert.ok(h.actions.includes('save'));
     h.document.querySelector('[data-action=delete]').click();
     assert.equal(h.deleted,0);
+    assert.equal(h.document.querySelector('[data-confirm]').textContent, 'Delete & restart');
+    assert.equal(h.document.activeElement, h.document.querySelector('[data-cancel]'));
     h.document.querySelector('[data-cancel]').click(); assert.equal(h.deleted,0);
+    assert.equal(h.document.activeElement, h.document.querySelector('[data-action=delete]'));
     h.document.querySelector('[data-action=delete]').click();
     h.document.querySelector('[data-confirm]').click(); await settle(); assert.equal(h.deleted,1);
     h.manager.close(); assert.equal(h.dialog.open,false);
@@ -70,6 +73,8 @@ test('opening a shared bookmark previews it without overwriting a save', async (
     assert.equal(h.imported,0);
     assert.equal(h.dom.window.location.hash,'');
     assert.match(h.document.querySelector('[data-confirmation] p').textContent,/NOVA/);
+    assert.equal(h.document.querySelector('[data-confirm]').textContent, 'Restore & restart');
+    assert.equal(h.document.activeElement, h.document.querySelector('[data-cancel]'));
     h.document.querySelector('[data-confirm]').click(); await settle();
     assert.equal(h.imported,1);
   } finally { h.dom.window.close(); }

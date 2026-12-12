@@ -53,15 +53,25 @@ fn publish_visual_world_frame(
         Option<ResMut<crystal_render_api::VisualWorldLighting>>,
         Option<Res<RuntimeTickTimer>>,
         Option<ResMut<crystal_render_api::VisualPlayerTraversal>>,
+        Option<ResMut<crystal_render_api::VisualPlayerAppearance>>,
     ),
     timing: (
         Option<ResMut<crystal_render_api::VisualTileAnimationFrame>>,
         Option<ResMut<crystal_render_api::VisualWorldClock>>,
+        Local<Option<u64>>,
+        Local<Vec<crystal_render_api::VisualActor>>,
     ),
     #[cfg(feature = "voxel-view")] connected_assets: ConnectedActorParams<'_, '_>,
 ) {
-    let (lighting, tick_timer, mut traversal) = presentation;
-    let (phases, clock) = timing;
+    let (lighting, tick_timer, mut traversal, appearance) = presentation;
+    let design = runtime_shell.shell.session().state().player_appearance;
+    if let Some(mut appearance) = appearance {
+        let style = design.map(player_field::style);
+        if appearance.0 != style {
+            appearance.0 = style;
+        }
+    }
+    let (phases, clock, mut last_animation, mut spare_actors) = timing;
     #[cfg(feature = "voxel-view")]
     let _trace = crystal_voxel_view::loading_trace::span("frame.publish_world", || serde_json::json!({"map": rendered.map_name.as_deref()}));
     if let Some(mut lighting) = lighting {
@@ -97,11 +107,13 @@ fn publish_visual_world_frame(
             *clock = next_clock;
         }
     }
-    if let Some(traversal) = traversal.as_mut() {
+    if let Some(traversal) = traversal.as_mut()
+        && traversal.step.is_some()
+    {
         traversal.step = None;
     }
 
-    // A feature-enabled browser normally starts in classic 2D mode. Do not
+    // When a player chooses classic 2D mode, do not
     // enumerate, sort, and clone every visible actor for an optional renderer
     // the player has not selected. Tests that exercise extraction in
     // isolation intentionally omit the settings resource.
@@ -243,12 +255,13 @@ fn publish_visual_world_frame(
         center+(source_center-viewport_center)*Vec2::new(TILE_SIZE,-TILE_SIZE)
     };
 
-    let mut actors = Vec::with_capacity(
-        players.iter().count()
-            + multiplayer_ghosts.iter().count()
-            + objects.iter().count()
-            + grass_rustles.iter().count(),
-    );
+    // Keep actors and traversal endpoints in the same anchored map space.
+    let anchored_center = grid_origin.as_vec2() * Vec2::new(TILE_SIZE, -TILE_SIZE);
+    let view_center = anchored_center - center;
+    // Reuse the previous allocation without borrowing or dirtying the live
+    // roster. Incomplete scene transitions can still abort publication.
+    let mut actors = std::mem::take(&mut *spare_actors);
+    actors.reserve(published.actors.len());
     let mut player_iter = players.iter();
     if let Some((sprite, transform, _frames)) = player_iter.next() {
         let texture = &sprite.image;
@@ -259,7 +272,7 @@ fn publish_visual_world_frame(
             return;
         }
         #[cfg(feature = "voxel-view")]
-        let (texture, directional_sprite) = {
+        let (texture, flip_x) = {
             let Some(frames) = _frames else {
                 clear_published_visual_world(&mut published);
                 return;
@@ -282,16 +295,14 @@ fn publish_visual_world_frame(
                 .walking
                 .as_ref()
                 .is_some_and(|walking| walking == texture);
-            let mut view_sprite = sprite.clone();
-            view_sprite.flip_x = action && side % 2 == 0 && runtime_shell.player_walk_mirror_stride;
-            (if action { walking } else { standing }, view_sprite)
+            let flip_x =
+                action && side.is_multiple_of(2) && runtime_shell.player_walk_mirror_stride;
+            (if action { walking } else { standing }, flip_x)
         };
-        #[cfg(feature = "voxel-view")]
-        let sprite = &directional_sprite;
         let Some(mut actor) = visual_actor(
             crystal_render_api::VisualActorId::Player,
             _frames
-                .map(|frames| frames.source_id.clone())
+                .map(|frames| northstar_models::player_actor(map_id, &frames.source_id))
                 .unwrap_or_else(|| Arc::from("player")),
             texture,
             sprite,
@@ -301,6 +312,10 @@ fn publish_visual_world_frame(
             clear_published_visual_world(&mut published);
             return;
         };
+        #[cfg(feature = "voxel-view")]
+        {
+            actor.flip_x = flip_x;
+        }
         actor.facing = Some(visual_facing(
             rendered.player_sprite_facing.unwrap_or(Direction::Down),
         ));
@@ -337,8 +352,8 @@ fn publish_visual_world_frame(
                         * (TILE_SIZE * f32::from(RENDER_TILES_PER_RUNTIME_TILE));
                     let foot = actor.center - Vec2::Y * actor.size.y * 0.5;
                     traversal.step = Some(crystal_render_api::VisualTraversalStep {
-                        from: foot - delta * progress,
-                        to: foot + delta * (1.0 - progress),
+                        from: foot - delta * progress + view_center,
+                        to: foot + delta * (1.0 - progress) + view_center,
                         progress,
                         ledge_jump: jump.is_some(),
                     });
@@ -360,7 +375,7 @@ fn publish_visual_world_frame(
             crystal_render_api::VisualActorId::RemotePlayer(remote_player_visual_id(
                 &ghost.user_id,
             )),
-            ghost.source_id.clone(),
+            northstar_models::player_actor(map_id, &ghost.source_id),
             texture,
             sprite,
             transform,
@@ -394,7 +409,7 @@ fn publish_visual_world_frame(
             return;
         };
         #[cfg(feature = "voxel-view")]
-        let (texture, directional_sprite) = {
+        let (texture, flip_x) = {
             let facing = match object.world_facing {
                 Direction::Down => 0,
                 Direction::Left => 1,
@@ -413,7 +428,6 @@ fn publish_visual_world_frame(
                 .walking
                 .as_ref()
                 .is_some_and(|walking| walking == texture);
-            let mut view_sprite = sprite.clone();
             // Read the current stride, not a value retained when this entity
             // was last reconciled: animation can advance without a map redraw.
             let phase = object.object_identifier.as_ref().and_then(|id| {
@@ -430,8 +444,8 @@ fn publish_visual_world_frame(
                         .unwrap_or(1)
                 })
             });
-            view_sprite.flip_x = action
-                && side % 2 == 0
+            let flip_x = action
+                && side.is_multiple_of(2)
                 && phase.map_or(
                     !runtime_shell.object_walk_stride,
                     object_walk_uses_mirrored_action_frame,
@@ -442,11 +456,9 @@ fn publish_visual_world_frame(
                 } else {
                     standing
                 },
-                view_sprite,
+                flip_x,
             )
         };
-        #[cfg(feature = "voxel-view")]
-        let sprite = &directional_sprite;
         let Some(mut actor) = visual_actor(
             crystal_render_api::VisualActorId::Object(object_index),
             object.source_id.clone(),
@@ -458,6 +470,10 @@ fn publish_visual_world_frame(
             clear_published_visual_world(&mut published);
             return;
         };
+        #[cfg(feature = "voxel-view")]
+        {
+            actor.flip_x = flip_x;
+        }
         actor.facing = Some(visual_facing(object.world_facing));
         actor.model_palette = object.model_palette;
         if visual_actor_intersects_grid(&actor, center, published_grid_size) {
@@ -505,61 +521,89 @@ fn publish_visual_world_frame(
         }
     }
 
-    // The downstream 3D follower publisher owns this presentation actor.
-    // Retain it during extraction so an idle follower does not invalidate
-    // otherwise identical terrain/actor publications every host frame.
-    #[cfg(feature = "voxel-view")]
-    actors.extend(published.actors.iter().filter(|actor| matches!(actor.id,
-        crystal_render_api::VisualActorId::PartyFollower | crystal_render_api::VisualActorId::SurfMount)).cloned());
     let terrain_unchanged = published.active
         && published.source_regions == rendered.visual_source_regions
         && published.map_id.as_ref() == map_id
         && published.source_map_size_core_tiles == rendered.source_map_size_core_tiles
         && published.jump_ledges == rendered.visual_jump_ledges
-        && published.terrace_datum == rendered.visual_terrace_datum
         && published.terrain_revision == terrain_revision
         && published.map_texture == published_map_texture
         && published.viewport_size == Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)
         && published.tile_size == Vec2::splat(TILE_SIZE)
         && published.grid_size == published_grid_size
-        && published.grid_origin == grid_origin;
-    if let Some(mut phases) = phases {
-        let animated = || rendered.visual_tiles.iter()
-            .filter(|tile| tile.animation_frames.is_some());
-        // Compare before allocating: an idle world retains both geometry and
-        // phase storage. Only live source-art changes publish sparse updates.
-        if phases.map_id.as_ref() != map_id || phases.grid_origin != grid_origin
+        && published.grid_origin == grid_origin
+        && same_visual_terrace(
+            published.terrace_datum.as_ref(),
+            rendered.visual_terrace_datum.as_ref(),
+        );
+    if let Some(mut phases) = phases
+        && (!terrain_unchanged
+            || phases.is_changed()
+            || *last_animation != Some(rendered.visual_animation_revision))
+    {
+        let animated = || {
+            rendered
+                .visual_animation_indices
+                .iter()
+                .map(|&index| &rendered.visual_tiles[index])
+        };
+        // Reuse the sparse list across changes. A retained water phase
+        // can contain thousands of cells, even when the camera is still.
+        if phases.map_id.as_ref() != map_id
+            || phases.grid_origin != grid_origin
             || !phases.tiles.iter().eq(animated())
         {
-            *phases = crystal_render_api::VisualTileAnimationFrame {
-                map_id: Arc::from(map_id),
-                grid_origin,
-                tiles: animated().cloned().collect(),
-            };
+            if phases.map_id.as_ref() != map_id {
+                phases.map_id = Arc::from(map_id);
+            }
+            phases.grid_origin = grid_origin;
+            phases.tiles.clear();
+            phases.tiles.extend(animated().cloned());
         }
+        *last_animation = Some(rendered.visual_animation_revision);
     }
     // Keep the retained terrain hierarchy fixed in source-map space. Camera,
     // actors and traversal endpoints receive the same translation; classic
     // sprite transforms and authoritative controller state remain untouched.
-    let anchored_center = grid_origin.as_vec2() * Vec2::new(TILE_SIZE, -TILE_SIZE);
-    let view_center = anchored_center - center;
     let camera_movement = rendered.tile.map_or(Vec2::ZERO, |tile| runtime_shell.natural_movement.displacement(map_id,tile));
     let center = anchored_center;
     for actor in &mut actors { actor.center += view_center; }
+    // Both retained actors already have anchored map coordinates. Applying
+    // the camera offset again would dirty an otherwise idle frame every tick.
+    #[cfg(feature = "voxel-view")]
+    actors.extend(
+        published
+            .actors
+            .iter()
+            .filter(|actor| {
+                matches!(
+                    actor.id,
+                    crystal_render_api::VisualActorId::PartyFollower
+                        | crystal_render_api::VisualActorId::SurfMount
+                )
+            })
+            .cloned(),
+    );
     #[cfg(feature = "voxel-view")]
     if let (Some(mut art), Some(mut images), mut history) = connected_assets {
-        let window = crystal_render_api::VisualWorldFrame {
-            map_id: Arc::from(map_id),
-            source_regions: rendered.visual_source_regions.clone(),
-            grid_origin,
-            grid_size: published_grid_size,
-            center,
-            tile_size: Vec2::splat(TILE_SIZE),
-            ..default()
+        let new_window;
+        let window = if terrain_unchanged && published.center == center {
+            &*published
+        } else {
+            new_window = crystal_render_api::VisualWorldFrame {
+                map_id: Arc::from(map_id),
+                source_regions: rendered.visual_source_regions.clone(),
+                grid_origin,
+                grid_size: published_grid_size,
+                center,
+                tile_size: Vec2::splat(TILE_SIZE),
+                ..default()
+            };
+            &new_window
         };
         if let Err(error) = connected_actors::append(
             &runtime_shell,
-            &window,
+            window,
             settings
                 .as_ref()
                 .map_or(0., |settings| settings.camera.rotation_step),
@@ -571,34 +615,22 @@ fn publish_visual_world_frame(
             bevy::log::warn!("connected actor presentation unavailable: {error:#}");
         }
     }
-    if let Some(traversal) = traversal.as_mut() {
-        if let Some(step) = traversal.step.as_mut() {
-            step.from += view_center;
-            step.to += view_center;
-        }
-    }
     let view_center = view_center + camera_movement;
     let player_facing = actors
         .iter()
         .find(|actor| actor.id == crystal_render_api::VisualActorId::Player)
         .and_then(|actor| actor.facing);
-    if terrain_unchanged && published.center == center && published.view_center == view_center
-        && published.actors == actors {
-        // The optional renderer consumes change detection. Do not republish an
-        // identical 6,888-tile frame on every host update: that cloned the
-        // complete grid and forced validation/profile work while standing
-        // still, even though neither simulation nor presentation had moved.
+    if terrain_unchanged {
+        publish_retained_pose(&mut published, center, view_center, &mut actors);
+        *spare_actors = actors;
         if rendered.visual_player_displacement != camera_movement {
             rendered.visual_player_displacement = camera_movement;
         }
-        rendered.visual_player_facing = player_facing;
+        if rendered.visual_player_facing != player_facing {
+            rendered.visual_player_facing = player_facing;
+        }
         return;
     }
-    let tiles = if terrain_unchanged {
-        std::mem::take(&mut published.tiles)
-    } else {
-        rendered.visual_tiles.clone()
-    };
     let next = crystal_render_api::VisualWorldFrame {
         active: true,
         map_id: Arc::from(map_id),
@@ -623,10 +655,10 @@ fn publish_visual_world_frame(
         viewport_size: Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT),
         tile_size: Vec2::splat(TILE_SIZE),
         grid_size: published_grid_size,
-        tiles,
+        tiles: rendered.visual_tiles.clone(),
         actors,
     };
-    if terrain_unchanged || next.validate().is_ok() {
+    if next.validate().is_ok() {
         *published = next;
         rendered.visual_player_facing = player_facing;
         if rendered.visual_player_displacement != camera_movement {
@@ -634,6 +666,38 @@ fn publish_visual_world_frame(
         }
     } else {
         clear_published_visual_world(&mut published);
+    }
+}
+
+// Keep the validated source grid and its handles in place throughout a pan.
+// Updating the camera alone also leaves the published actor storage intact.
+fn publish_retained_pose(
+    published: &mut ResMut<crystal_render_api::VisualWorldFrame>,
+    center: Vec2,
+    view_center: Vec2,
+    actors: &mut Vec<crystal_render_api::VisualActor>,
+) {
+    if published.center != center || published.view_center != view_center {
+        published.center = center;
+        published.view_center = view_center;
+    }
+    if published.actors != *actors {
+        std::mem::swap(&mut published.actors, actors);
+    }
+    actors.clear();
+}
+
+fn same_visual_terrace(
+    published: Option<&Arc<crystal_render_api::VisualTerraceDatum>>,
+    rendered: Option<&Arc<crystal_render_api::VisualTerraceDatum>>,
+) -> bool {
+    match (published, rendered) {
+        // Active frames have already validated every corner as finite. The
+        // derived PartialEq on f32 would otherwise revisit the complete
+        // connected terrain even when both views hold the very same Arc.
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b) || a == b,
+        (None, None) => true,
+        _ => false,
     }
 }
 
@@ -649,11 +713,11 @@ fn remote_player_visual_id(user_id: &str) -> u64 {
     })
 }
 
-fn clear_published_visual_world(published: &mut crystal_render_api::VisualWorldFrame) {
+fn clear_published_visual_world(published: &mut ResMut<crystal_render_api::VisualWorldFrame>) {
     // Avoid marking an already-inactive resource as changed. Optional
     // renderers can then skip their expensive validation and profile passes.
     if published.active {
-        *published = crystal_render_api::VisualWorldFrame::default();
+        **published = crystal_render_api::VisualWorldFrame::default();
     }
 }
 

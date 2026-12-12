@@ -1,0 +1,390 @@
+//! Recognizable field equipment. Attachment points stay clear of the wrists
+//! so the same silhouette can run, ride or paddle without pinning either arm.
+use super::clothes::{GOLD, INK, WHITE};
+use super::designs::{Cut, Design, Mark};
+use super::surface::{CHEST as C, Figure, HIPS as B, Ring, SHOULDERS as S, shade};
+use bevy::math::{Quat, vec3 as v};
+
+#[path = "mantles.rs"]
+mod mantles;
+#[path = "trail_pack.rs"]
+mod trail_pack;
+pub(super) fn cloak(m: &mut Figure, d: &Design) {
+    mantles::build(m, d);
+}
+fn crossbody(m: &mut Figure, c: u32, r: f32, depth: f32) {
+    let rings = [
+        Ring::at(B, v(0.335, 1.421, depth - 0.042), r, 0.047),
+        Ring::at(C, v(0.227, 1.583, depth + 0.018), r, 0.035).blend(B, 0.45),
+        Ring::at(C, v(0.012, 1.911, depth + 0.068), r, 0.041),
+        Ring::at(C, v(-0.146, 2.164, depth + 0.059), r, 0.035).blend(S, 0.5),
+        Ring::at(S, v(-0.249, 2.344, depth + 0.012), r, 0.043),
+        Ring::at(S, v(-0.279, 2.435, 0.163), r, 0.063),
+        Ring::at(S, v(-0.28, 2.437, -0.19), r, 0.073),
+    ];
+    m.loft(c, Quat::IDENTITY, 10, 0.58, &rings);
+}
+fn bag(m: &mut Figure, d: &Design) {
+    let c = if d.mark == Mark::Bag {
+        d.accent
+    } else if d.mark == Mark::Basket {
+        0xd8a052
+    } else {
+        0x894422
+    };
+    crossbody(m, c, 0.047, 0.314);
+    m.block(B, c, v(0.359, 1.318, 0.21), v(0.198, 0.207, 0.105));
+    m.block(
+        B,
+        shade(c, 1.26),
+        v(0.357, 1.422, 0.261),
+        v(0.209, 0.092, 0.084),
+    );
+    m.block(B, GOLD, v(0.352, 1.337, 0.349), v(0.039, 0.05, 0.019));
+    if d.mark == Mark::Basket {
+        m.hoop(B, c, v(0.36, 1.48, 0.204), 0.161, 0.152, 0.024);
+        for i in 0..4 {
+            m.line(
+                B,
+                WHITE,
+                v(0.198, 1.151 + 0.049 * i as f32, 0.313),
+                v(0.52, 1.151 + 0.049 * i as f32, 0.313),
+                0.011,
+            );
+        }
+    }
+}
+
+pub(super) fn build(m: &mut Figure, d: &Design) {
+    let a = d.accent;
+    if matches!(d.mark, Mark::Cape | Mark::Monarch) || d.source == "mn_leader_orlis" {
+        cloak(m, d);
+    }
+    if matches!(d.mark, Mark::Pack | Mark::Net) || d.source == "mn_portrait_hiker" {
+        trail_pack::pack(m, d);
+    }
+    if d.source == "mn_leader_norek" || d.source == "mn_leader_orlis" {
+        for s in [-1., 1.] {
+            for i in 0..5 {
+                let t = i as f32;
+                m.oval(
+                    S,
+                    d.trim,
+                    v(s * (0.116 + 0.09 * t), 2.488 - 0.031 * t, 0.177 - 0.051 * t),
+                    v(0.168, 0.127, 0.188),
+                );
+            }
+        }
+    }
+    if d.source == "mn_prof_tamarack" {
+        bag(m, d);
+        m.block(C, 0x512717, v(-0.195, 1.964, 0.414), v(0.163, 0.229, 0.047));
+        m.block(C, 0x915533, v(-0.195, 1.964, 0.462), v(0.141, 0.205, 0.012));
+        m.block(C, 0xffe29b, v(-0.195, 1.982, 0.487), v(0.091, 0.063, 0.008));
+        for i in 0..6 {
+            let x = -0.306 + i as f32 * 0.044;
+            m.line(C, GOLD, v(x, 2.158, 0.476), v(x, 2.21, 0.389), 0.011);
+        }
+    }
+    if d.cut == Cut::Police || d.mark == Mark::Badge {
+        m.block(C, INK, v(0.22, 2.173, 0.261), v(0.098, 0.068, 0.036));
+        m.block(C, WHITE, v(0.22, 2.18, 0.301), v(0.075, 0.037, 0.01));
+        m.oval(C, GOLD, v(-0.211, 2.153, 0.29), v(0.081, 0.095, 0.029));
+    }
+    match d.mark {
+        Mark::Watch if d.source == "mn_timekeeper" => {}
+        Mark::Whistle | Mark::Amulet | Mark::Watch | Mark::Pin | Mark::Star => {
+            let y = if d.mark == Mark::Pin {
+                2.291
+            } else if d.mark == Mark::Whistle {
+                2.065
+            } else {
+                2.02
+            };
+            let z = if d.mark == Mark::Whistle {
+                0.382
+            } else {
+                0.407
+            };
+            for s in [-1., 1.] {
+                m.line(
+                    S,
+                    GOLD,
+                    v(0.155 * s, 2.462, 0.239),
+                    v(0.171 * s, 2.349, 0.359),
+                    0.018,
+                );
+                m.line(
+                    C,
+                    GOLD,
+                    v(0.171 * s, 2.349, 0.359),
+                    v(0.108 * s, (y + 2.38) * 0.5, z + 0.004),
+                    0.017,
+                );
+                m.line(
+                    C,
+                    GOLD,
+                    v(0.108 * s, (y + 2.38) * 0.5, z + 0.004),
+                    v(0., y + 0.048, z),
+                    0.016,
+                );
+            }
+            if d.mark == Mark::Whistle {
+                m.hoop(C, GOLD, v(0., y + 0.048, z), 0.026, 0.049, 0.009);
+                m.oval(C, 0x9d5321, v(-0.015, y - 0.018, z), v(0.066, 0.066, 0.05));
+                m.oval(
+                    C,
+                    GOLD,
+                    v(-0.015, y - 0.012, z + 0.009),
+                    v(0.06, 0.062, 0.053),
+                );
+                m.oval(
+                    C,
+                    0xffdb68,
+                    v(-0.015, y - 0.012, z + 0.051),
+                    v(0.038, 0.041, 0.015),
+                );
+                m.block(C, GOLD, v(0.058, y + 0.012, z), v(0.087, 0.031, 0.04));
+                m.block(
+                    C,
+                    0x7f4325,
+                    v(0.076, y + 0.012, z + 0.041),
+                    v(0.019, 0.013, 0.003),
+                );
+            } else {
+                m.oval(C, GOLD, v(0., y, z), v(0.091, 0.101, 0.046));
+                m.oval(
+                    C,
+                    if d.mark == Mark::Watch { WHITE } else { a },
+                    v(0., y, z + 0.036),
+                    v(0.059, 0.065, 0.02),
+                );
+                if d.mark == Mark::Watch {
+                    m.line(
+                        C,
+                        INK,
+                        v(0., y, z + 0.059),
+                        v(0.037, y + 0.023, z + 0.059),
+                        0.009,
+                    );
+                    m.line(
+                        C,
+                        INK,
+                        v(0., y, z + 0.06),
+                        v(-0.016, y + 0.041, z + 0.06),
+                        0.008,
+                    );
+                }
+            }
+        }
+        Mark::Spark => {
+            for (p, q) in [
+                ((0.086, 2.181), (-0.081, 1.975)),
+                ((-0.081, 1.975), (0.078, 2.003)),
+                ((0.078, 2.003), (-0.072, 1.794)),
+            ] {
+                m.line(C, a, v(p.0, p.1, 0.373), v(q.0, q.1, 0.373), 0.037);
+            }
+        }
+        Mark::Scarf => mantles::scarf(m, a),
+        Mark::Rescue => {
+            for i in 0..3 {
+                m.hoop(
+                    B,
+                    WHITE,
+                    v(0.417, 1.31 + 0.054 * i as f32, 0.278),
+                    0.157,
+                    0.238,
+                    0.033,
+                );
+            }
+            m.line(
+                C,
+                INK,
+                v(-0.296, 1.877, 0.321),
+                v(0.296, 1.877, 0.321),
+                0.043,
+            );
+            m.block(C, 0x717887, v(0., 1.88, 0.374), v(0.083, 0.054, 0.022));
+        }
+        Mark::Bow => {
+            for s in [-1., 1.] {
+                m.turned(
+                    S,
+                    a,
+                    v(0.085 * s, 2.307, 0.304),
+                    v(0.112, 0.072, 0.057),
+                    Quat::from_rotation_z(s * 0.28),
+                );
+            }
+            m.oval(
+                S,
+                shade(a, 0.79),
+                v(0., 2.318, 0.359),
+                v(0.06, 0.053, 0.031),
+            );
+        }
+        Mark::Bag | Mark::Satchel | Mark::Case | Mark::Basket => bag(m, d),
+        Mark::Map => {
+            for i in -1..=1 {
+                let x = i as f32 * 0.109 - 0.252;
+                let y = 1.908 + 0.036 * i as f32;
+                let z = 0.483 - 0.025 * (i as f32).abs();
+                m.block(
+                    C,
+                    if i == 0 { 0xe3d397 } else { 0xfff5de },
+                    v(x, y, z),
+                    v(0.059, 0.194, 0.022),
+                );
+                for j in -1..=1 {
+                    let green = if (i + j) % 2 == 0 { 0x90b581 } else { 0xb2d5bf };
+                    m.block(
+                        C,
+                        green,
+                        v(x, y + 0.116 * j as f32, z + 0.025),
+                        v(0.048, 0.047, 0.005),
+                    );
+                }
+            }
+        }
+        Mark::Game | Mark::Radio => {
+            let x = if d.mark == Mark::Radio { 0.279 } else { -0.276 };
+            let color = INK;
+            let extra = 0.;
+            m.block(C, color, v(x, 1.785, 0.337 + extra), v(0.135, 0.186, 0.074));
+            if d.mark == Mark::Radio {
+                m.line(
+                    C,
+                    INK,
+                    v(0.355, 1.893, 0.351),
+                    v(0.355, 2.221, 0.351),
+                    0.019,
+                );
+            }
+            m.block(
+                C,
+                0x70babc,
+                v(x, 1.838, 0.414 + extra),
+                v(0.092, 0.076, 0.011),
+            );
+            m.block(
+                C,
+                d.accent,
+                v(x, 1.687, 0.417 + extra),
+                v(0.062, 0.024, 0.011),
+            );
+        }
+        Mark::Medic => {
+            m.block(C, a, v(-0.202, 2.116, 0.286), v(0.084, 0.026, 0.024));
+            m.block(C, a, v(-0.202, 2.116, 0.288), v(0.026, 0.082, 0.024));
+        }
+        Mark::Sash => crossbody(m, d.trim, 0.091, 0.357),
+        Mark::Guitar => {
+            m.oval(C, 0xb52538, v(-0.26, 1.62, -0.432), v(0.368, 0.321, 0.115));
+            m.oval(C, 0xcc2839, v(-0.103, 1.91, -0.43), v(0.293, 0.263, 0.105));
+            m.line(
+                C,
+                0x62321f,
+                v(-0.205, 1.672, -0.517),
+                v(0.75, 2.947, -0.512),
+                0.086,
+            );
+            m.taper(
+                C,
+                0xe2493b,
+                v(0.63, 2.79, -0.507),
+                v(0.827, 3.079, -0.512),
+                0.114,
+                0.069,
+            );
+            for y in [2.873, 2.943, 3.013] {
+                let x = 0.682 + (y - 2.873) * 0.72;
+                m.line(
+                    C,
+                    GOLD,
+                    v(x - 0.116, y + 0.087, -0.499),
+                    v(x + 0.116, y - 0.087, -0.499),
+                    0.019,
+                );
+            }
+            m.oval(C, INK, v(-0.193, 1.713, -0.546), v(0.148, 0.149, 0.027));
+            m.oval(C, WHITE, v(-0.193, 1.713, -0.571), v(0.097, 0.094, 0.011));
+            for s in [-1., 1.] {
+                m.line(
+                    C,
+                    WHITE,
+                    v(-0.251 + s * 0.024, 1.623, -0.614),
+                    v(0.784 + s * 0.025, 3.015, -0.602),
+                    0.009,
+                );
+            }
+        }
+        Mark::Net => {
+            m.line(
+                C,
+                0x9b5d34,
+                v(-0.38, 1.203, -0.54),
+                v(0.704, 2.75, -0.567),
+                0.034,
+            );
+            m.hoop(C, WHITE, v(0.829, 2.941, -0.579), 0.281, 0.307, 0.034);
+            for i in -1..=1 {
+                let x = 0.83 + i as f32 * 0.143;
+                m.line(C, 0x95cfce, v(x, 3.18, -0.573), v(x, 2.696, -0.573), 0.009);
+            }
+        }
+        Mark::Tackle | Mark::Cage => {
+            let color = if d.mark == Mark::Cage {
+                0x528ad6
+            } else {
+                0x4d6563
+            };
+            for y in [1.062, 1.363] {
+                m.oval(B, color, v(-0.345, y, 0.186), v(0.185, 0.042, 0.169));
+            }
+            for i in 0..9 {
+                let t = i as f32 * 0.698;
+                let x = -0.345 + 0.157 * t.cos();
+                let z = 0.186 + 0.157 * t.sin();
+                m.line(B, color, v(x, 1.059, z), v(x, 1.371, z), 0.019);
+            }
+            if d.mark == Mark::Tackle {
+                m.block(
+                    B,
+                    shade(color, 0.83),
+                    v(-0.344, 1.213, 0.186),
+                    v(0.129, 0.144, 0.128),
+                );
+            }
+        }
+        Mark::Ball | Mark::Juggle => {
+            for i in -1..=1 {
+                let x = i as f32 * 0.197;
+                m.oval(
+                    B,
+                    if i == 0 { a } else { d.top },
+                    v(x, 1.4, 0.35 - 0.036 * (i as f32).abs()),
+                    v(0.086, 0.086, 0.086),
+                );
+            }
+        }
+        Mark::Ski => {
+            for s in [-1., 1.] {
+                m.line(
+                    C,
+                    INK,
+                    v(0.416 * s, 0.813, -0.388),
+                    v(-0.596 * s, 2.882, -0.428),
+                    0.029,
+                );
+                m.oval(
+                    C,
+                    d.accent,
+                    v(-0.585 * s, 2.849, -0.428),
+                    v(0.093, 0.06, 0.087),
+                );
+            }
+        }
+        _ => {}
+    }
+}

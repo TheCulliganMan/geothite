@@ -115,12 +115,19 @@ pub(super) fn reenter(
     policy: &RoomReentry,
     state: &mut GameState,
     data: &GameDataSet,
+    selected_room: Option<&str>,
 ) -> Result<()> {
+    let arrival = |map: &str| {
+        if selected_room.is_some_and(|room| room != map) {
+            return None;
+        }
+        policy.arrival(map)
+    };
     state
         .map_block_overrides
-        .retain(|map, _| policy.arrival(map).is_none());
+        .retain(|map, _| arrival(map).is_none());
     for (map, saved) in &mut state.map_object_overrides {
-        if policy.arrival(map).is_none() {
+        if arrival(map).is_none() {
             continue;
         }
         ensure!(
@@ -141,7 +148,7 @@ pub(super) fn reenter(
     else {
         anyhow::bail!("cave audit upgrade requires an overworld checkpoint");
     };
-    let Some((arrival, direction)) = policy.arrival(map_name) else {
+    let Some((arrival, direction)) = arrival(map_name) else {
         return Ok(());
     };
     *tile = arrival;

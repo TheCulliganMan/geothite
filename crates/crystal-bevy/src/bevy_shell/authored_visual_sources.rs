@@ -1,10 +1,15 @@
 //! Preserve exact native building provenance in an appended authored art bank.
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::sync::Arc;
 
 use anyhow::{Context, Result, ensure};
 use crystal_assets::AssetRoot;
 use crystal_render_api::VisualTileSource;
+use crystal_runtime::CrystalRuntime;
+
+#[path = "authored_visual_sources/regional_drawings.rs"]
+mod regional_drawings;
 
 /// Falls copies all 128 JohtoModern blocks before appending its snow blocks.
 /// Their logical glyph addresses and referenced palettes remain unchanged, so
@@ -22,7 +27,8 @@ pub(super) fn tileset_for_block(tileset: &str, block: u16) -> &str {
 /// geometry. Their colored atlas pixels remain owned by the original tileset.
 fn winter_grass_source(tileset: &str, block: u16) -> Option<(&'static str, u16, u8)> {
     let snow = match tileset {
-        "mn_winter_outdoor" | "mn_winter_gunflint" => 0x3c,
+        "mn_winter_border_pines_south" | "mn_winter_border_pines" if block == 1 => 1,
+        "mn_winter_outdoor" | "mn_winter_gunflint" | "mn_winter_border_pines" => 0x3c,
         "mn_winter_north_shore" => 0x83,
         _ => return None,
     };
@@ -38,11 +44,98 @@ fn winter_grass_source(tileset: &str, block: u16) -> Option<(&'static str, u16, 
 #[derive(Default)]
 pub(super) struct Projection<'a> {
     names: HashMap<&'a str, Arc<str>>,
+    sheets: HashMap<&'a str, Vec<Option<regional_drawings::Drawing<'a>>>>,
+    channels: HashMap<&'a str, Vec<[bool; 4]>>,
     forest: Option<[u8; 16]>,
     kanto_bridge_posts: Option<[bool; 2]>,
 }
 
 impl<'a> Projection<'a> {
+    pub(super) fn prepare(
+        runtime: &CrystalRuntime,
+        sources: &[super::ResolvedRenderSource<'a>],
+    ) -> Self {
+        let mut projection = Self::default();
+        for source in sources {
+            let name = source.tileset.tileset_id.as_str();
+            if let Entry::Vacant(entry) = projection.sheets.entry(name)
+                && let Some(drawings) = regional_drawings::resolve(runtime, name)
+            {
+                if name.starts_with("mn_")
+                    && let Some(sheet) = runtime.data().tilesets.get(name)
+                {
+                    let mut water = vec![[false; 4]; drawings.len()];
+                    for (key, cells) in &sheet.collision {
+                        if let Ok(index) = usize::from_str_radix(key, 16)
+                            && let Some(mask) = water.get_mut(index)
+                        {
+                            *mask =
+                                std::array::from_fn(|i| cells.get(i).is_some_and(|v| v == "WATER"));
+                        }
+                    }
+                    projection.channels.insert(name, water);
+                }
+                entry.insert(drawings);
+            }
+        }
+        projection
+    }
+
+    pub(super) fn tile(
+        &mut self,
+        tileset: &'a str,
+        block: u16,
+        column: usize,
+        row: usize,
+        glyph: u8,
+    ) -> VisualTileSource {
+        let drawing = self
+            .sheets
+            .get(tileset)
+            .and_then(|blocks| blocks.get(usize::from(block)))
+            .copied()
+            .flatten();
+        let (name, block, glyph) = match drawing {
+            Some(drawing) => (
+                drawing.tileset,
+                drawing.block,
+                drawing.glyphs[row * 4 + column],
+            ),
+            // A narrow channel can combine both banks, surfable water,
+            // a corner marker and half a bridge in one 32px drawing.
+            // Recover only a proven water cell. Keep the deck and supports.
+            // Shiner Narrows has its own still and three animated ripple
+            // slots. Only the geometry borrows the standard water surface.
+            None if (glyph == 0x14
+                || tileset == "mn_shiner_narrows" && (0x90..=0x93).contains(&glyph))
+                && self
+                    .channels
+                    .get(tileset)
+                    .and_then(|blocks| blocks.get(usize::from(block)))
+                    .is_some_and(|mask| mask[row / 2 * 2 + column / 2]) =>
+            {
+                ("johto", 0x35, 0x14)
+            }
+            None if tileset == "mn_headwaters" && (0x90..=0x95).contains(&block) => match glyph {
+                0x3d => ("johto", 0x58, glyph),
+                0x3b => ("johto", 0x59, glyph),
+                0x4c => ("johto", 0x76, glyph),
+                0x4d => ("johto", 0x79, glyph),
+                0x4b => ("johto", 0x7a, glyph),
+                _ => (tileset, block, glyph),
+            },
+            None => (tileset, block, glyph),
+        };
+        let name = self.names.entry(name).or_insert_with(|| Arc::from(name));
+        VisualTileSource {
+            tileset_id: Arc::clone(name),
+            metatile_id: block,
+            subtile_column: column as u8,
+            subtile_row: row as u8,
+            tile_index: u16::from(glyph),
+        }
+    }
+
     /// Keep the real colored texture while identifying its original geometry.
     /// Native snow canopy is a color remap of the exact forest05 drawing.
     /// Read that donor's glyph identities from the supplied runtime pack once
@@ -107,21 +200,41 @@ impl<'a> Projection<'a> {
             let donor = self.forest.as_ref().context("loaded forest05 donor")?;
             ("forest", 5, donor[row * 4 + column])
         } else {
-            (tileset_for_block(tileset, block), block, glyph)
+            // Appended street panels have their own entry in the projection.
+            // Keep the sheet name until its original building has been resolved.
+            let sheet =
+                if tileset == "mn_ely_snow" && block >= 0x85 && self.sheets.contains_key(tileset) {
+                    tileset
+                } else {
+                    tileset_for_block(tileset, block)
+                };
+            (sheet, block, glyph)
         };
-        let name = self
-            .names
-            .entry(name)
-            .or_insert_with(|| Arc::from(name))
-            .clone();
-        Ok(VisualTileSource {
-            tileset_id: name,
-            metatile_id: block,
-            subtile_column: column as u8,
-            subtile_row: row as u8,
-            tile_index: u16::from(glyph),
-        })
+        Ok(self.tile(name, block, column, row, glyph))
     }
+}
+
+/// The lake paintings are static on the LCD. In 3D the water material needs
+/// both the original Johto shape and a real frame from the local ripple cycle.
+/// Preserve the bank and deck art even where it shares a painted water block.
+pub(super) fn boundary_water(
+    sheet: &str,
+    art: &super::TilesetArt,
+    shape: &VisualTileSource,
+    glyph: u8,
+    frame: u64,
+) -> Option<(u8, bevy::prelude::Handle<bevy::prelude::Image>)> {
+    if sheet != "mn_boundary_safari"
+        || glyph == 0x14
+        || shape.tileset_id.as_ref() != "johto"
+        || !matches!(shape.metatile_id, 0x35 | 0x54 | 0x55 | 0x58 | 0x59)
+        || shape.tile_index != 0x14
+        || art.metatile_layout.get(0x35 * 16) != Some(&0x14)
+        || art.animated_tiles.get(&0x14)?.frames.len() < 2
+    {
+        return None;
+    }
+    Some((0x14, art.tile_handle_at_frame(0x35, 0, 0, frame, false)?))
 }
 
 fn same_drawing(bytes: &[u8], authored: usize, native: usize) -> bool {
@@ -143,9 +256,194 @@ mod tests {
     use super::{Projection, same_drawing, tileset_for_block, winter_grass_source};
 
     #[test]
+    fn boundary_painted_water_follows_native_phases_and_skips_the_bank() {
+        use super::super::{TilesetArt, sequential_tileset_animation};
+        use super::boundary_water;
+
+        let sheet = "mn_boundary_safari";
+        let frames = [1, 2].map(|id| {
+            Handle::Uuid(
+                bevy::asset::uuid::Uuid::from_u128(id),
+                std::marker::PhantomData,
+            )
+        });
+        let mut art = TilesetArt {
+            rooms: Default::default(),
+            metatile_layout: vec![0x14; 0x36 * 16],
+            transition_tiles: Vec::new(),
+            tile_handles: Vec::new(),
+            priority_tile_handles: Vec::new(),
+            animated_tiles: [(0x14, sequential_tileset_animation(frames.to_vec(), 22, 0))].into(),
+            render_flags: Default::default(),
+        };
+        let mut projection = Projection::default();
+        for block in [0x35, 0x54, 0x55, 0x58, 0x59] {
+            let water = projection.tile("johto", block, 1, 1, 0x14);
+            for (tick, phase) in [(0, 0), (22, 1), (44, 0)] {
+                assert_eq!(
+                    boundary_water(sheet, &art, &water, 0x90, tick),
+                    Some((0x14, frames[phase].clone()))
+                );
+            }
+            assert!(boundary_water(sheet, &art, &water, 0x14, 0).is_none());
+            assert!(boundary_water("mn_headwaters", &art, &water, 0x90, 0).is_none());
+        }
+        let shore = projection.tile("johto", 0x58, 0, 1, 0x3d);
+        assert!(boundary_water(sheet, &art, &shore, 0x90, 0).is_none());
+        let water = projection.tile("johto", 0x35, 0, 0, 0x14);
+        art.animated_tiles.clear();
+        assert!(boundary_water(sheet, &art, &water, 0x90, 0).is_none());
+    }
+
+    #[test]
+    fn minnesota_channels_keep_both_banks_and_a_level_crossing() {
+        let mut projection = Projection::default();
+        let mut masks = vec![[false; 4]; 0x94];
+        masks[0x91] = [true, true, false, false];
+        masks[0x93] = [true; 4];
+        let name = "mn_headwaters";
+        projection.channels.insert(name, masks);
+        for (x, glyph, metatile) in [
+            (0, 0x3d, 0x58),
+            (1, 0x14, 0x35),
+            (2, 0x14, 0x35),
+            (3, 0x3b, 0x59),
+        ] {
+            let source = projection.tile(name, 0x93, x, 2, glyph);
+            assert_eq!(
+                (source.tileset_id.as_ref(), source.metatile_id),
+                ("johto", metatile)
+            );
+        }
+        assert_eq!(projection.tile(name, 0x91, 2, 0, 0x14).metatile_id, 0x35);
+        for glyph in [0x9f, 0x9d, 0x14] {
+            assert_eq!(
+                projection.tile(name, 0x91, 2, 2, glyph).tileset_id.as_ref(),
+                name
+            );
+        }
+        let narrows = "mn_shiner_narrows";
+        projection
+            .channels
+            .insert(narrows, vec![[true, false, false, false]]);
+        for glyph in 0x90..=0x93 {
+            assert_eq!(projection.tile(narrows, 0, 0, 1, glyph).tile_index, 0x14);
+            assert_eq!(
+                projection.tile(narrows, 0, 2, 1, glyph).tileset_id.as_ref(),
+                narrows
+            );
+        }
+        assert_eq!(projection.tile(narrows, 0, 0, 0, 0x9f).tile_index, 0x9f);
+    }
+
+    #[test]
+    #[ignore = "requires CRYSTAL_INTERIOR_PACK containing the Minnesota Grandstand maps"]
+    fn minnesota_pack_geometry_uses_live_drawings() {
+        use bevy::prelude::{UVec2, Vec2};
+        use crystal_assets::read_loaded_verified_compiled_game_pack;
+        use crystal_render_api::VisualWorldFrame;
+        use crystal_runtime::CrystalRuntime;
+        use crystal_voxel_view::{native_clinic_healing_supported, outdoor_water_map};
+
+        let path =
+            PathBuf::from(std::env::var_os("CRYSTAL_INTERIOR_PACK").expect("Minnesota pack"));
+        let root = AssetRoot::new(path.parent().expect("pack directory"));
+        let runtime = CrystalRuntime::from_loaded_compiled_pack(
+            &root,
+            read_loaded_verified_compiled_game_pack(&path).expect("verified Minnesota pack"),
+        )
+        .expect("runtime");
+        let mut clinics = 0;
+        for map in runtime
+            .data()
+            .maps
+            .values()
+            .filter(|m| m.id.starts_with("Mn"))
+        {
+            let id = map.id.as_str();
+            let sheet = map.attributes.tileset_name.as_str();
+            let clinic = sheet == "pokecenter" || sheet.starts_with("mn_clinic_");
+            assert_eq!(
+                outdoor_water_map(id),
+                matches!(
+                    map.attributes.environment.as_deref(),
+                    Some("TOWN" | "ROUTE")
+                ),
+                "{id}"
+            );
+            if !matches!(
+                id,
+                "MnWinona" | "MnWinonaHome2F" | "MnWinonaHome1F" | "MnBrainerdGym"
+            ) && !clinic
+            {
+                continue;
+            }
+            let mut projection = Projection::default();
+            if let Some(drawings) = super::regional_drawings::resolve(&runtime, sheet) {
+                projection.sheets.insert(sheet, drawings);
+            }
+            let layout = runtime
+                .runtime_file(&format!("data/tilesets/{sheet}_metatiles.bin"))
+                .expect("metatiles");
+            let width = usize::from(map.attributes.width) * 4;
+            let height = usize::from(map.attributes.height) * 4;
+            let mut tiles = Vec::with_capacity(width * height);
+            for row in 0..height {
+                for column in 0..width {
+                    let block = map.blocks[(row / 4) * (width / 4) + column / 4];
+                    let glyph = layout[usize::from(block) * 16 + row % 4 * 4 + column % 4];
+                    tiles.push(VisualTile {
+                        column: column as u32,
+                        row: row as u32,
+                        source: projection.tile(sheet, block, column % 4, row % 4, glyph),
+                        texture: Handle::default(),
+                        animation_frames: None,
+                        priority: false,
+                    });
+                }
+            }
+            if clinic {
+                let frame = VisualWorldFrame {
+                    map_id: id.into(),
+                    grid_size: UVec2::new(width as u32, height as u32),
+                    tile_size: Vec2::splat(8.),
+                    tiles,
+                    ..Default::default()
+                };
+                assert!(native_clinic_healing_supported(&frame), "{id}");
+                clinics += 1;
+                continue;
+            }
+            let coverage =
+                audit_cell_coverage_on_map(id, &tiles, width, height).expect("complete map");
+            match id {
+                "MnWinona" => {
+                    for block in [0x8a, 0x8c, 0x92] {
+                        let start = tiles
+                            .iter()
+                            .position(|t| t.source.metatile_id == block)
+                            .expect("station, home and lab");
+                        let cols = if block == 0x92 { 12 } else { 8 };
+                        assert!(
+                            (0..8)
+                                .all(|y| (0..cols).all(|x| coverage[start + y * width + x]
+                                    == CellCoverageKind::Building)),
+                            "{block:x}"
+                        );
+                    }
+                }
+                "MnBrainerdGym" => assert!(coverage.contains(&CellCoverageKind::Tree)),
+                _ => assert!(coverage.contains(&CellCoverageKind::Ramp), "{id}"),
+            }
+        }
+        assert_eq!(clinics, 19);
+    }
+
+    #[test]
     fn winter_grass_and_snow_use_the_native_grounded_grass_pair() {
         for (tileset, snow) in [
             ("mn_winter_outdoor", 0x3c),
+            ("mn_winter_border_pines", 0x3c),
             ("mn_winter_gunflint", 0x3c),
             ("mn_winter_north_shore", 0x83),
         ] {
@@ -190,6 +488,10 @@ mod tests {
             assert_eq!(winter_grass_source(tileset, 3), None);
         }
         assert_eq!(winter_grass_source("johto", 0x3d), None);
+        for sheet in ["mn_winter_border_pines", "mn_winter_border_pines_south"] {
+            assert_eq!(winter_grass_source(sheet, 1), Some(("johto", 1, 5)));
+            assert_eq!(winter_grass_source(sheet, 2), None);
+        }
     }
 
     #[test]

@@ -23,6 +23,8 @@ mod native_lab_walls;
 mod native_mart_checkout;
 #[path = "native_store_bench.rs"]
 mod native_store_bench;
+#[path = "room_light.rs"]
+pub(super) mod room_light;
 
 #[derive(Clone, Debug)]
 pub(super) struct Placement {
@@ -71,7 +73,7 @@ impl Placement {
             return Some(5.);
         }
         if kanto_native_floor_map(map)
-            && map.ends_with("Pokecenter1F")
+            && crate::pokecenter::is_lobby(map)
             && self.kind == ModelKind::LinkSeat
             && source.tileset_id.as_ref() == "pokecenter"
             && matches!(source.metatile_id, 0x2e | 0x2f)
@@ -4739,7 +4741,7 @@ pub(super) fn append_with_tables(
             append_kanto_house_wall(&mut mesh.textured, geometry, p, [left, right, north, south]);
         } else if native_pokecom_seats::matches(map, p, cells, geometry)
             || kanto_native_floor_map(map)
-                && map.ends_with("Pokecenter1F")
+                && crate::pokecenter::is_lobby(map)
                 && p.kind == ModelKind::LinkSeat
                 && p.width == 2
                 && p.height == 2

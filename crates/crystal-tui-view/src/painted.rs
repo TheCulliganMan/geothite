@@ -1,6 +1,7 @@
 //! Responsive terminal illustration. Reads real pack art and controller
 //! collision, but never dispatches input or replaces authoritative state.
 use crate::{SnapshotLine, TextSnapshot, snapshot::terrain_glyph};
+use crystal_core::player_appearance::PlayerAppearance;
 use crystal_core::world::{
     encounters::TimeOfDay,
     map::{Direction, TilePosition},
@@ -61,11 +62,13 @@ struct Actor {
     width: usize,
     pixels: Vec<u8>,
     frames: usize,
+    full_color: bool,
 }
 struct Sprite {
     size: u32,
     width: u32,
     pixels: Vec<u8>,
+    alpha_only: bool,
 }
 fn put(b: &mut Buffer, x: u16, y: u16, text: &str, color: Color) {
     if x < b.area.width && y < b.area.height {
@@ -297,6 +300,25 @@ impl PaintedRenderer {
         image::load_from_memory(&self.bytes(path)?)
             .ok()
             .map(|image| image.to_rgba8())
+    }
+    // The color companion has explicit alpha, including on bright highlights.
+    // Only probe for it when first decoding a Minnesota character.
+    fn character_art(&self, path: &str) -> Option<(image::RgbaImage, bool)> {
+        let size = if path.starts_with("gfx/sprites/mn_") {
+            Some((16, 96))
+        } else if path.starts_with("gfx/trainers/mn_") {
+            Some((56, 56))
+        } else {
+            None
+        };
+        if let Some(size) = size
+            && let Some(stem) = path.strip_suffix(".png")
+            && let Some(image) = self.image(&format!("{stem}.color.png"))
+            && image.dimensions() == size
+        {
+            return Some((image, true));
+        }
+        self.image(path).map(|image| (image, false))
     }
     fn palette_bank(&mut self, path: &str, group: &str) -> Vec<Palette> {
         let key = (path.to_owned(), group.to_owned());
@@ -591,21 +613,23 @@ impl PaintedRenderer {
                 MovementMode::Surf => ("SPRITE_SURF", 1),
                 MovementMode::SurfPika => ("SPRITE_SURFING_PIKACHU", 0),
             };
-            if let Some(pixels) = self.actor(
-                sprite,
-                s.overworld.facing,
-                true,
-                &actors_bank,
-                actor_palette(
-                    s,
-                    match sprite {
-                        "SPRITE_MN_CANOE_KRIS" => "SPRITE_KRIS_BIKE",
-                        "SPRITE_MN_CANOE_CHRIS" => "SPRITE_CHRIS_BIKE",
-                        _ => sprite,
-                    },
-                    override_id,
-                ),
-            ) {
+            let pixels =
+                custom_player_pixels(s.trainer.player_appearance, sprite, s.overworld.facing)
+                    .or_else(|| {
+                        let palette_source = match sprite {
+                            "SPRITE_MN_CANOE_KRIS" => "SPRITE_KRIS_BIKE",
+                            "SPRITE_MN_CANOE_CHRIS" => "SPRITE_CHRIS_BIKE",
+                            _ => sprite,
+                        };
+                        self.actor(
+                            sprite,
+                            s.overworld.facing,
+                            true,
+                            &actors_bank,
+                            actor_palette(s, palette_source, override_id),
+                        )
+                    });
+            if let Some(pixels) = pixels {
                 actors.insert((s.overworld.tile.x, s.overworld.tile.y), pixels);
             }
         }
@@ -733,7 +757,7 @@ impl PaintedRenderer {
             } else {
                 format!("gfx/sprites/{name}.png")
             };
-            let actor = self.image(&path).map(|image| {
+            let actor = self.character_art(&path).map(|(image, full_color)| {
                 let width = image.width() as usize;
                 let pixels = image.into_raw();
                 let frames = pixels.len() / (width * width * 4);
@@ -746,11 +770,14 @@ impl PaintedRenderer {
                     width,
                     pixels,
                     frames: if padded { 1 } else { frames },
+                    full_color,
                 }
             });
             self.actors.insert(name.clone(), actor);
         }
-        let authored_palette = if name == "mn_canoe_rack" {
+        let canoe_rider = matches!(name.as_str(), "mn_canoe_chris" | "mn_canoe_kris");
+        let actor = self.actors.get(&name)?.as_ref()?;
+        let authored_palette = if name.starts_with("mn_") && !canoe_rider && !actor.full_color {
             self.bytes(&format!("gfx/sprites/{name}.gbcpal"))
                 .and_then(|bytes| {
                     let bytes: [u8; 8] = bytes.try_into().ok()?;
@@ -765,8 +792,6 @@ impl PaintedRenderer {
         } else {
             None
         };
-        let canoe_rider = matches!(name.as_str(), "mn_canoe_chris" | "mn_canoe_kris");
-        let actor = self.actors.get(&name)?.as_ref()?;
         let frame = if has_facings {
             match facing {
                 Direction::Up if actor.frames >= 2 => 1,
@@ -790,7 +815,7 @@ impl PaintedRenderer {
                     .pixels
                     .get((sy * actor.width + sx) * 4..(sy * actor.width + sx) * 4 + 4)?;
                 let index = shade(p[0]);
-                if p[3] != 0 && canoe_rider && p[0] != p[1] {
+                if p[3] != 0 && (actor.full_color || (canoe_rider && p[0] != p[1])) {
                     pixels[y * 16 + x] = Some([p[0], p[1], p[2]]);
                 } else if p[3] != 0 && index != 0 {
                     pixels[y * 16 + x] = Some(
@@ -1109,10 +1134,11 @@ impl PaintedRenderer {
         }
         let key = (path.to_owned(), back);
         if !self.sprites.contains_key(&key) {
-            let sprite = self.image(path).map(|image| Sprite {
+            let sprite = self.character_art(path).map(|(image, alpha_only)| Sprite {
                 size: image.width().min(image.height()),
                 width: image.width(),
                 pixels: image.into_raw(),
+                alpha_only,
             });
             self.sprites.insert(key.clone(), sprite);
         }
@@ -1151,9 +1177,7 @@ impl PaintedRenderer {
                     for xx in x0..x1 {
                         let i = ((yy * sprite.width + xx) * 4) as usize;
                         let p = &sprite.pixels[i..i + 4];
-                        // Exported sprites are already species-palette colored.
-                        // Only palette-zero white/alpha is the transparent key.
-                        if p[3] == 0 || p[..3].iter().all(|v| *v >= 248) {
+                        if p[3] == 0 || (!sprite.alpha_only && p[..3].iter().all(|v| *v >= 248)) {
                             continue;
                         }
                         count += 1;
@@ -1294,6 +1318,28 @@ fn portrait_motion_rect(area: Rect, r: Rect, offset: [i16; 2]) -> Rect {
         r.height,
     )
 }
+// Use the same north-up RGBA frame as the graphical client before dithering.
+// Only the player reaches this path. Identical NPC tokens keep their pack art.
+fn custom_player_pixels(
+    appearance: Option<PlayerAppearance>,
+    sprite: &str,
+    facing: Direction,
+) -> Option<Vec<Option<[u8; 3]>>> {
+    let design = appearance?;
+    let frame = match sprite {
+        "SPRITE_CHRIS" | "SPRITE_KRIS" => design.sprite(facing, false),
+        "SPRITE_CHRIS_BIKE" | "SPRITE_KRIS_BIKE" => design.bike_sprite(facing, false),
+        "SPRITE_MN_CANOE_CHRIS" | "SPRITE_MN_CANOE_KRIS" => design.canoe_sprite(facing, false),
+        _ => return None,
+    };
+    Some(
+        frame
+            .chunks_exact(4)
+            .map(|p| (p[3] != 0).then_some([p[0], p[1], p[2]]))
+            .collect(),
+    )
+}
+
 fn actor_palette(s: &RuntimeShellSnapshot, sprite: &str, override_id: u8) -> u8 {
     if override_id != 0 {
         override_id & 7
@@ -1406,6 +1452,40 @@ fn parse_palettes(text: &str, group: &str) -> Vec<Palette> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn painted_player_appearance_respects_facing_mount_and_transparency() {
+        let design = PlayerAppearance {
+            hair_style: 3,
+            outfit: 5,
+            ..PlayerAppearance::default()
+        };
+        for facing in [
+            Direction::Down,
+            Direction::Right,
+            Direction::Up,
+            Direction::Left,
+        ] {
+            for (token, frame) in [
+                ("SPRITE_CHRIS", design.sprite(facing, false)),
+                ("SPRITE_KRIS_BIKE", design.bike_sprite(facing, false)),
+                ("SPRITE_MN_CANOE_CHRIS", design.canoe_sprite(facing, false)),
+            ] {
+                assert!(custom_player_pixels(None, token, facing).is_none());
+                let pixels = custom_player_pixels(Some(design), token, facing).expect("design");
+                assert_eq!(pixels.len(), 256);
+                assert!(pixels.iter().any(Option::is_none));
+                assert!(pixels.iter().any(Option::is_some));
+                for (pixel, rgba) in pixels.iter().zip(frame.chunks_exact(4)) {
+                    assert_eq!(
+                        pixel.as_ref().map(|p| &p[..]),
+                        (rgba[3] != 0).then_some(&rgba[..3])
+                    );
+                }
+            }
+        }
+        assert!(custom_player_pixels(Some(design), "SPRITE_SURF", Direction::Down).is_none());
+    }
 
     #[test]
     #[ignore = "requires CRYSTAL_CANOE_TEST_PACK"]

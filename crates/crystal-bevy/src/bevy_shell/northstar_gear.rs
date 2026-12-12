@@ -1,0 +1,242 @@
+//! Portable Minnesota cards. Cursors and the travel pin belong to this
+//! controller only. No new flags, save fields or changes to the source tuner.
+#[path = "northstar_gear_screen.rs"]
+mod screen;
+
+use anyhow::{Context, Result};
+
+use super::minnesota_atlas_routes::Stop;
+use super::northstar_directions::{self, Guide};
+use super::{
+    BevyRuntimeShell, PokegearPage, RuntimeShellSnapshot, mark_runtime_presentation_dirty,
+    minnesota_map_active, northstar_radio, queue_visible_pokegear_restored_music,
+    set_visible_stopped_music_state,
+};
+
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+enum Reminder {
+    #[default]
+    Trail,
+    Gyms,
+    Pin,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+enum Filter {
+    #[default]
+    All,
+    Towns,
+    Routes,
+}
+
+impl Filter {
+    fn matches(self, stop: &Stop) -> bool {
+        match self {
+            Self::All => true,
+            Self::Towns => stop.route.is_none(),
+            Self::Routes => stop.route.is_some(),
+        }
+    }
+}
+
+#[derive(Debug, Default, Hash)]
+pub(super) struct Gear {
+    here: Option<usize>,
+    pub(super) directory: Option<super::keepsakes_phone::Line>,
+    pin: Option<usize>,
+    filter: Filter,
+    guide_page: Option<usize>,
+    reminder: Reminder,
+    station: usize,
+    bulletin: usize,
+}
+
+impl Gear {
+    pub(super) fn close(&mut self) {
+        self.here = None;
+        self.directory = None;
+        self.guide_page = None;
+        self.filter = Filter::All;
+    }
+
+    pub(super) fn reading_guide(&self) -> bool {
+        self.guide_page.is_some()
+    }
+}
+
+pub(super) fn open(shell: &mut BevyRuntimeShell, s: &RuntimeShellSnapshot) {
+    let gear = &mut shell.northstar_gear;
+    gear.close();
+    if minnesota_map_active(s) {
+        gear.here = Some(shell.pokegear_cursor);
+        gear.reminder = Reminder::Trail;
+        if let Some(pin) = gear
+            .pin
+            .filter(|&id| shell.minnesota_atlas.iter().any(|s| s.cursor == id))
+        {
+            shell.pokegear_cursor = pin;
+            gear.reminder = Reminder::Pin;
+        } else {
+            gear.pin = None;
+        }
+    }
+}
+
+pub(super) fn active(shell: &BevyRuntimeShell) -> bool {
+    shell.northstar_gear.here.is_some()
+        && shell.pokegear_menu_open
+        && !shell.pokegear_standalone_map
+        && shell.pokegear_map_radio_delay.is_none()
+}
+
+pub(super) fn custom_card(shell: &BevyRuntimeShell) -> bool {
+    active(shell) && shell.pokegear_page != PokegearPage::Phone
+}
+
+fn guide(shell: &BevyRuntimeShell, destination: usize) -> Result<Guide> {
+    northstar_directions::guide(
+        &shell.minnesota_atlas,
+        shell.northstar_gear.here.context("missing atlas origin")?,
+        destination,
+    )
+    .context("unknown Minnesota stop")
+}
+
+pub(super) fn render(shell: &BevyRuntimeShell, s: &RuntimeShellSnapshot) -> Result<Vec<u8>> {
+    Ok(screen::compose(shell, s, true)?.pixels())
+}
+
+pub(super) fn lines(shell: &BevyRuntimeShell, s: &RuntimeShellSnapshot) -> Result<Vec<String>> {
+    Ok(screen::compose(shell, s, false)?.labels)
+}
+
+pub(super) fn tune(shell: &mut BevyRuntimeShell) -> Result<()> {
+    let song = northstar_radio::STATIONS[shell.northstar_gear.station].music;
+    shell.active_pokegear_radio = None;
+    shell
+        .pending_audio
+        .retain(|command| command.kind != super::ModpackAudioKind::Music);
+    set_visible_stopped_music_state(shell, Some("MUSIC_NONE"));
+    queue_visible_pokegear_restored_music(shell, song.to_owned())?;
+    mark_runtime_presentation_dirty(shell);
+    Ok(())
+}
+
+pub(super) fn choose(shell: &mut BevyRuntimeShell) {
+    let gear = &mut shell.northstar_gear;
+    match shell.pokegear_page {
+        PokegearPage::Clock => {
+            gear.reminder = match gear.reminder {
+                Reminder::Pin => Reminder::Trail,
+                Reminder::Trail => Reminder::Gyms,
+                Reminder::Gyms if gear.pin.is_some() => Reminder::Pin,
+                Reminder::Gyms => Reminder::Trail,
+            };
+        }
+        PokegearPage::Map if gear.reading_guide() => {
+            if gear.pin == Some(shell.pokegear_cursor) {
+                gear.pin = None;
+                gear.reminder = Reminder::Trail;
+            } else {
+                gear.pin = Some(shell.pokegear_cursor);
+                gear.reminder = Reminder::Pin;
+            }
+        }
+        PokegearPage::Map => gear.guide_page = Some(0),
+        PokegearPage::Radio => gear.bulletin = (gear.bulletin + 1) % northstar_radio::PAGES,
+        PokegearPage::Phone => return,
+    }
+    mark_runtime_presentation_dirty(shell);
+}
+
+pub(super) fn back(shell: &mut BevyRuntimeShell) -> bool {
+    if !active(shell) {
+        return false;
+    }
+    match shell.pokegear_page {
+        PokegearPage::Map if shell.northstar_gear.guide_page.take().is_some() => {}
+        PokegearPage::Phone
+            if shell.keepsakes_line.is_none()
+                && shell.pokegear_phone_call.is_none()
+                && shell.pokegear_phone_menu.is_none()
+                && shell.northstar_gear.directory.is_some() =>
+        {
+            shell.keepsakes_line = shell.northstar_gear.directory.take();
+            shell.pokegear_phone_status = None;
+            shell.pokegear_phone_delete_question_retained = false;
+        }
+        _ => return false,
+    }
+    mark_runtime_presentation_dirty(shell);
+    true
+}
+
+pub(super) fn filter(shell: &mut BevyRuntimeShell) {
+    let gear = &mut shell.northstar_gear;
+    if gear.reading_guide() {
+        return;
+    }
+    let next = match gear.filter {
+        Filter::All => Filter::Towns,
+        Filter::Towns => Filter::Routes,
+        Filter::Routes => Filter::All,
+    };
+    let stops = &shell.minnesota_atlas;
+    let current = stops
+        .iter()
+        .position(|stop| stop.cursor == shell.pokegear_cursor)
+        .unwrap_or(0);
+    if let Some(stop) = stops
+        .iter()
+        .cycle()
+        .skip(current)
+        .take(stops.len())
+        .find(|s| next.matches(s))
+    {
+        gear.filter = next;
+        shell.pokegear_cursor = stop.cursor;
+    } else {
+        gear.filter = Filter::All;
+    }
+    mark_runtime_presentation_dirty(shell);
+}
+
+pub(super) fn step(shell: &mut BevyRuntimeShell, delta: isize) -> Result<()> {
+    let gear = &shell.northstar_gear;
+    match shell.pokegear_page {
+        PokegearPage::Radio => {
+            let count = northstar_radio::STATIONS.len() as isize;
+            shell.northstar_gear.station =
+                (gear.station as isize + delta).rem_euclid(count) as usize;
+            shell.northstar_gear.bulletin = 0;
+            return tune(shell);
+        }
+        PokegearPage::Map if gear.reading_guide() => {
+            let page = gear.guide_page.context("guide page")?;
+            let rows = guide(shell, shell.pokegear_cursor)?.rows.len();
+            let pages = rows.div_ceil(screen::STEPS).max(1);
+            shell.northstar_gear.guide_page =
+                Some(page.saturating_add_signed(delta).min(pages - 1));
+        }
+        PokegearPage::Map => {
+            let stops = &shell.minnesota_atlas;
+            let index = stops
+                .iter()
+                .position(|s| s.cursor == shell.pokegear_cursor)
+                .context("Minnesota cursor outside atlas")?;
+            // Match the source map. Up advances in route order.
+            for offset in 1..=stops.len() {
+                let next =
+                    (index as isize - offset as isize * delta).rem_euclid(stops.len() as isize);
+                let stop = &stops[next as usize];
+                if gear.filter.matches(stop) {
+                    shell.pokegear_cursor = stop.cursor;
+                    break;
+                }
+            }
+        }
+        _ => return Ok(()),
+    }
+    mark_runtime_presentation_dirty(shell);
+    Ok(())
+}

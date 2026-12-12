@@ -125,7 +125,8 @@ pub(super) fn append(
     p: &Placement,
     origin: [i32; 2],
 ) {
-    let h = HEIGHT * g.tile_height / SOURCE_TILE_HEIGHT;
+    let h = p.rise_pixels * g.tile_height / SOURCE_TILE_HEIGHT;
+    let start = out.positions.len();
     for index in p.indices(g.width) {
         let x = index % g.width;
         let y = index / g.width;
@@ -197,6 +198,13 @@ pub(super) fn append(
                     [origin[0] + x as i32, origin[1] + y as i32],
                 );
             }
+        }
+    }
+    if p.rise_pixels < HEIGHT {
+        // Low glide stops stay visible at the player's feet. Only the
+        // tall enclosure uses the foreground wall cutaway.
+        for i in start..out.positions.len() {
+            out.uvs[i] = cave_cliff::stone_uv(Vec3::from_array(out.positions[i]), g, origin, true);
         }
     }
 }

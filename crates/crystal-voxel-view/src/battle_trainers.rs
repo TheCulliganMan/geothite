@@ -1,18 +1,26 @@
 //! Battle humans reuse the field's weighted rigs, paintings and preload queue.
 use crate::battle_layout::{BattleBody, BattleSceneLayout, WORLD_UNITS_PER_METER};
+use crate::human_idle::battle_portrait::BattlePortrait;
 use crate::new_bark_actors::character_meshes::CharacterKind;
-use crate::new_bark_actors::{ModeledActor, ModeledActors, character_meshes};
+use crate::new_bark_actors::trainer_motion::TrainerPose;
+use crate::new_bark_actors::{ModeledActor, ModeledActors, character_meshes, regional_people};
 use crate::open_people_skin::Person;
 use bevy::mesh::skinning::SkinnedMeshInverseBindposes;
 use bevy::prelude::*;
-use crystal_render_api::VisualBattleFrame;
+use crystal_render_api::{
+    PlayerStyle, VisualBattleFrame, VisualBattleSide, VisualPlayerAppearance,
+};
 
 /// Explicit battle-art aliases for classes whose field costume has another name.
 pub(crate) fn kind(source: &str) -> Option<CharacterKind> {
     use CharacterKind::*;
+    if let Some(model) = crate::northstar_people::Model::find(source) {
+        return Some(Northstar(model));
+    }
     character_meshes::SOURCE_KINDS
         .iter()
         .find_map(|&(id, kind)| (id == source).then_some(kind))
+        .or_else(|| regional_people::costume(source).map(|look| look.kind))
         .or_else(|| {
             Some(match source {
                 "outdoorsman" | "hiker" => Outdoorsman,
@@ -64,7 +72,13 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
         return body;
     };
     let look = crate::npc_appearance::look(kind);
-    let radius = 0.45 * WORLD_UNITS_PER_METER;
+    // Reserve the outstretched arm in the camera envelope, keeping the
+    // trainer's support and the shared opponent contact point unchanged.
+    let radius = if BattlePortrait::for_kind(kind).is_some() {
+        (0.46 * look.width.max(1.) * look.height).max(0.45)
+    } else {
+        0.45
+    } * WORLD_UNITS_PER_METER;
     let min = Vec3::new(
         -radius / body.scale.x,
         body.support_y,
@@ -86,12 +100,22 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
 struct Instance {
     root: Entity,
     kind: CharacterKind,
+    uniform: Option<[u8; 3]>,
+    player_style: Option<PlayerStyle>,
     person: Person,
+    visible_seconds: f32,
 }
 #[derive(Resource, Default)]
 pub(super) struct BattleTrainers {
     instances: [Option<Instance>; 2],
     pub ready: bool,
+}
+
+/// Reduced motion freezes a signature stance at the start of the command.
+/// The player and other opponents retain their ordinary stationary pose.
+fn command(kind: CharacterKind, side: VisualBattleSide, reduced: bool) -> Option<TrainerPose> {
+    (!reduced || side == VisualBattleSide::Enemy && BattlePortrait::for_kind(kind).is_some())
+        .then(|| TrainerPose::battle(side))
 }
 
 pub(super) fn prepare(
@@ -156,15 +180,27 @@ pub(super) fn sync(
     mut images: ResMut<Assets<Image>>,
     mut binds: ResMut<Assets<SkinnedMeshInverseBindposes>>,
     time: Res<Time>,
+    reduced: Option<Res<crate::ReducedMotion>>,
+    appearance: Option<Res<VisualPlayerAppearance>>,
     mut transforms: Query<&mut Transform, With<ModeledActor>>,
 ) {
-    for index in 0..2 {
+    let reduced = reduced.is_some_and(|r| r.0);
+    for side in [VisualBattleSide::Player, VisualBattleSide::Enemy] {
+        let index = side.index();
         let trainer = frame.trainers[index].as_ref().filter(|_| frame.active);
         let kind = trainer.and_then(|trainer| kind(&trainer.source_id));
-        if state.instances[index]
+        let uniform = trainer
+            .and_then(|trainer| regional_people::costume(&trainer.source_id))
+            .map(|look| look.color);
+        let player_style = appearance
             .as_ref()
-            .is_some_and(|instance| Some(instance.kind) != kind)
-        {
+            .filter(|_| side == VisualBattleSide::Player)
+            .and_then(|design| design.0);
+        if state.instances[index].as_ref().is_some_and(|instance| {
+            Some(instance.kind) != kind
+                || instance.uniform != uniform
+                || instance.player_style != player_style
+        }) {
             let old = state.instances[index]
                 .take()
                 .expect("existing battle trainer");
@@ -202,10 +238,22 @@ pub(super) fn sync(
         };
         if let Some(instance) = &mut state.instances[index] {
             commands.entity(instance.root).insert((pose, visibility));
+            // A hidden preload consumes none of the command. Track real
+            // visibility even under reduced motion so enabling animation
+            // later cannot replay a command from earlier in the battle.
+            if visible && status.active {
+                instance.visible_seconds += time.delta_secs().min(0.25);
+            } else {
+                instance.visible_seconds = 0.;
+            }
             if visible {
-                instance
-                    .person
-                    .update(0., 0., time.elapsed_secs(), &mut transforms);
+                instance.person.trainer_pose = command(kind, side, reduced);
+                let seconds = if reduced {
+                    0.
+                } else {
+                    instance.visible_seconds
+                };
+                instance.person.update(0., 0., seconds, &mut transforms);
             }
         } else if let Some(people) = people.as_deref_mut() {
             let root = commands.spawn((pose, visibility, ModeledActor)).id();
@@ -216,7 +264,8 @@ pub(super) fn sync(
                 root,
                 false,
                 false,
-                None,
+                uniform,
+                player_style,
                 super::BATTLE_LAYER,
                 &mut commands,
                 &mut meshes,
@@ -224,7 +273,14 @@ pub(super) fn sync(
                 &mut images,
                 &mut binds,
             );
-            state.instances[index] = Some(Instance { root, kind, person });
+            state.instances[index] = Some(Instance {
+                root,
+                kind,
+                uniform,
+                player_style,
+                person,
+                visible_seconds: 0.,
+            });
         }
     }
 }
@@ -232,6 +288,19 @@ pub(super) fn sync(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_motionless_challenge_preserves_only_the_regional_opponent_stance() {
+        let leader = kind("mn_leader_varel").expect("Varel has a Northstar model");
+        let player = kind("mn_player_f").expect("regional player");
+        let enemy = VisualBattleSide::Enemy;
+        assert!(command(leader, enemy, true).is_some_and(TrainerPose::is_opponent));
+        assert!(command(leader, VisualBattleSide::Player, true).is_none());
+        assert!(command(player, VisualBattleSide::Player, true).is_none());
+        assert!(command(CharacterKind::Outdoorsman, enemy, true).is_none());
+        assert!(command(CharacterKind::Outdoorsman, enemy, false).is_some());
+        assert!(command(player, VisualBattleSide::Player, false).is_some());
+    }
 
     #[test]
     fn battle_classes_resolve_field_costumes_without_sprite_cards() {

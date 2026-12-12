@@ -25,6 +25,15 @@ mod dex_order_save_migration;
 #[path = "cave_audit_save_migration.rs"]
 mod cave_audit_save_migration;
 
+#[path = "northstar_journey_save_migration.rs"]
+mod northstar_journey_save_migration;
+
+#[path = "northstar_battles_save_migration.rs"]
+mod northstar_battles_save_migration;
+
+#[path = "northstar_treasure_save_migration.rs"]
+mod northstar_treasure_save_migration;
+
 #[path = "road_trainer_save_migration.rs"]
 mod road_trainer_save_migration;
 
@@ -83,6 +92,9 @@ fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
         schema_version: u8,
     }
     let header: Header = serde_json::from_slice(bytes).context("save compatibility version")?;
+    if matches!(header.schema_version, 13..=21) {
+        return northstar_journey_save_migration::parse(bytes, target_id);
+    }
     if header.schema_version == 12 {
         return cave_audit_save_migration::parse(bytes, target_id);
     }
@@ -396,10 +408,28 @@ pub fn prepare_runtime_save_slot(
                 &identity,
                 &source.content_hash,
             )?;
+            // Harbor only changes audio. Preserve the exact Wilds checkpoint
+            // after checking it against the new pack, including its script state.
+            if northstar_journey_save_migration::is_harbor_parent(runtime.modpack().id(), source) {
+                runtime.validate_save_state_for_runtime_pack(saved.state())?;
+                return Ok(saved.into_state());
+            }
             let mut upgraded =
                 upgrade_source_checkpoint(saved.into_state(), &metadata, source, runtime.data())?;
+            if runtime.modpack().id().split('+').any(|part| {
+                matches!(
+                    part,
+                    "northstar-battles-v1" | crystal_assets::lakelight::MANIFEST
+                )
+            }) {
+                northstar_battles_save_migration::update_turtles(&mut upgraded);
+            }
+            let journey_parent = northstar_journey_save_migration::is_direct_parent(source);
+            let repaired_drill = northstar_journey_save_migration::already_has_drill_repair(source);
             if !dex_order_save_migration::preserves_fair_layout(source)
                 && !cave_audit_save_migration::is_direct_parent(source)
+                && !journey_parent
+                && !repaired_drill
             {
                 fair_save_migration::reconcile(
                     &mut upgraded,
@@ -408,8 +438,34 @@ pub fn prepare_runtime_save_slot(
                     source,
                 )?;
             }
-            if let Some(policy) = &metadata.cave_audit_reentry {
-                cave_audit_save_migration::reenter(policy, &mut upgraded, runtime.data())?;
+            if !repaired_drill && let Some(policy) = &metadata.cave_audit_reentry {
+                cave_audit_save_migration::reenter(
+                    policy,
+                    &mut upgraded,
+                    runtime.data(),
+                    journey_parent.then_some(northstar_journey_save_migration::DRILL_ROOM),
+                )?;
+            }
+            if northstar_journey_save_migration::is_treasure_release(runtime.modpack().id()) {
+                northstar_treasure_save_migration::reconcile(runtime.data(), &mut upgraded)?;
+            }
+            // Trainer approaches and bridge positions have changed. Let the
+            // next tile callback rebuild them from earned wins and switches.
+            if runtime
+                .modpack()
+                .id()
+                .split('+')
+                .any(|part| part == northstar_journey_save_migration::PUZZLE_GYMS)
+                && !source
+                    .modpack_id
+                    .split('+')
+                    .any(|part| part == northstar_journey_save_migration::PUZZLE_GYMS)
+            {
+                metadata
+                    .gym_reentry
+                    .as_ref()
+                    .context("missing Gym arrivals")?
+                    .apply(&mut upgraded, None)?;
             }
             runtime.validate_save_state_for_runtime_pack(&upgraded)?;
             Ok(upgraded)

@@ -1,0 +1,139 @@
+//! Skirts and split coat tails. Each half follows the corresponding thigh,
+//! with a soft transition back to the hip along the centre of each pleat.
+use super::{Bodice, Cut, Design, Figure, GOLD, HIPS, Mark, PlayerBottoms, Stitch, shade, v};
+use std::f32::consts::TAU;
+
+pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<PlayerBottoms>) {
+    let skirt = d.cut == Cut::Skirt || bottoms == Some(PlayerBottoms::Skirt);
+    let gown = matches!(d.cut, Cut::Dress | Cut::Robe);
+    let coat = matches!(d.cut, Cut::Coat | Cut::Peacoat | Cut::Formal | Cut::Tunic);
+    if !(skirt || gown || coat) {
+        return;
+    }
+    let flare = match d.cut {
+        Cut::Dress => 0.664,
+        Cut::Robe => 0.612,
+        Cut::Formal => 0.696,
+        Cut::Coat => 0.623,
+        Cut::Peacoat => 0.538,
+        _ if skirt => 0.594,
+        _ => 0.526,
+    };
+    let base = match d.cut {
+        Cut::Robe => 0.429,
+        Cut::Dress => 0.819,
+        Cut::Formal => 0.813,
+        Cut::Tunic => 1.079,
+        Cut::Coat => 0.89,
+        _ => 0.968,
+    };
+    let split = coat && d.cut != Cut::Peacoat;
+    let paint = if skirt { d.bottom } else { d.top };
+    let lining = match d.source {
+        "mn_leader_brannic" => 0x992540,
+        "mn_elite_halden" => 0xffd291,
+        _ => shade(paint, 0.612),
+    };
+    let border = if d.cut == Cut::Robe || d.mark == Mark::Cape {
+        GOLD
+    } else if skirt || d.cut == Cut::Dress {
+        d.trim
+    } else {
+        shade(paint, 0.683)
+    };
+    let (w, z, p) = b.at(1.52);
+    let steps = [0., 0.034, 0.069, 0.131, 0.344, 0.671, 0.881, 1.];
+    let arc = if skirt || gown { 64 } else { 48 };
+    let long = d.cut == Cut::Formal || d.cut == Cut::Robe;
+    let point = |i: usize, j: usize, inside: bool| {
+        let t = steps[j];
+        let drop = 1. - t;
+        let angle = if split { 0.066 + drop * 0.304 } else { 0. };
+        let a = angle + (TAU - 2. * angle) * i as f32 / arc as f32;
+        let (sin, cos) = a.sin_cos();
+        let pleat = (a * if skirt {
+            16.
+        } else if gown {
+            12.
+        } else {
+            8.
+        })
+        .cos();
+        let fold = drop * pleat * if skirt { 0.044 } else { 0.024 };
+        let wave = if long {
+            0.067 * (a * 4.).sin() + 0.026 * pleat
+        } else {
+            0.017 * pleat
+        };
+        let tail = if split {
+            (0.5 - 0.5 * cos) * if long { 0.326 } else { 0.137 }
+        } else {
+            0.
+        };
+        let y = (base + wave - tail) * drop + 1.54 * t;
+        let layer = if inside { -0.014 } else { 0. };
+        let x = sin * (w + 0.039 + (flare - w - 0.039) * drop + fold + layer)
+            + if d.source == "mn_elite_halden" {
+                0.286 * drop * drop + 0.242 * sin * drop
+            } else {
+                0.
+            };
+        let depth = z
+            + 0.036
+            + drop
+                * (if long {
+                    0.218
+                } else if coat {
+                    0.151
+                } else {
+                    0.096
+                })
+            + fold
+            + layer;
+        let center = p - 0.036 * drop - tail * 0.47;
+        let color = if inside {
+            lining
+        } else if (1..=2).contains(&j) || split && (i <= 1 || i + 1 >= arc) {
+            border
+        } else {
+            paint
+        };
+        let leg = if sin >= 0. { 11 } else { 14 };
+        let follow = (drop * 0.854) * (sin.abs() * 2.82).min(1.) * (0.865 + 0.132 * cos);
+        Stitch::new(v(x, y, center + cos * depth), HIPS, color)
+            .blend(leg, follow)
+            .lit(0.916 + pleat * drop * 0.165)
+    };
+    for inside in [false, true] {
+        m.fabric(arc, steps.len() - 1, inside, |i, j| point(i, j, inside));
+    }
+    m.fabric(arc, 1, false, |i, j| point(i, 0, j == 0));
+    if split {
+        for i in [0, arc] {
+            m.fabric(1, steps.len() - 1, i == arc, |k, j| point(i, j, k == 0));
+        }
+    }
+    if d.source == "mn_resident_kimono_girl" {
+        for s in [-1., 1.] {
+            for j in 0..5 {
+                let a = j as f32 * TAU / 5.;
+                m.oval(
+                    HIPS,
+                    d.trim,
+                    v(
+                        (0.263 + a.sin() * 0.048) * s,
+                        1.211 + a.cos() * 0.048,
+                        0.359,
+                    ),
+                    v(0.036, 0.033, 0.015),
+                );
+            }
+            m.oval(
+                HIPS,
+                GOLD,
+                v(0.263 * s, 1.211, 0.376),
+                v(0.037, 0.039, 0.014),
+            );
+        }
+    }
+}

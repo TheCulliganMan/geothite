@@ -1,0 +1,351 @@
+//! Minnesota road itineraries. These describe the numbered roads in the
+//! loaded atlas, not player permissions, field moves or train service.
+
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use super::minnesota_atlas_routes::{CONNECTIONS, Stop};
+use super::minnesota_town_map::TOWNS;
+
+pub(super) struct Guide {
+    pub(super) title: String,
+    pub(super) subtitle: String,
+    pub(super) rows: Vec<String>,
+    /// Numbered roads in travel order, including a partial first or last road.
+    pub(super) roads: Vec<usize>,
+    /// Actual stop cursors traversed, including partial roads and the preserve spur.
+    pub(super) path: Vec<usize>,
+}
+
+// Town exits in CONNECTIONS order, from planning/minnesota/world.json.
+// These are the actual gates, not compass bearings between map markers.
+const EXITS: [(char, char); CONNECTIONS.len()] = [
+    ('W', 'E'),
+    ('W', 'E'),
+    ('N', 'S'),
+    ('E', 'W'),
+    ('N', 'S'),
+    ('N', 'S'),
+    ('N', 'S'),
+    ('N', 'S'),
+    ('E', 'W'),
+    ('E', 'W'),
+    ('N', 'W'),
+    ('N', 'E'),
+    ('S', 'N'),
+    ('W', 'E'),
+    ('W', 'E'),
+    ('W', 'E'),
+    ('N', 'S'),
+    ('E', 'W'),
+    ('W', 'N'),
+    ('E', 'W'),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Place {
+    Town(usize),
+    Road(usize),
+    Preserve,
+}
+
+impl Place {
+    fn at(stop: &Stop) -> Option<Self> {
+        if let Some(n) = stop.route {
+            return (1..=CONNECTIONS.len())
+                .contains(&n)
+                .then_some(Self::Road(n));
+        }
+        if stop.landmark.constant == "LANDMARK_MN_BOUNDARY_SAFARI" {
+            return Some(Self::Preserve);
+        }
+        TOWNS
+            .iter()
+            .position(|t| t.0 == stop.landmark.name)
+            .map(Self::Town)
+    }
+
+    fn touches(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Road(n), Self::Town(i)) | (Self::Town(i), Self::Road(n)) => {
+                let (a, b) = CONNECTIONS[n - 1];
+                i == a || i == b
+            }
+            (Self::Preserve, Self::Town(i)) | (Self::Town(i), Self::Preserve) => {
+                TOWNS[i].0 == "BOUNDARY WATERS"
+            }
+            _ => false,
+        }
+    }
+}
+
+fn town(i: usize) -> &'static str {
+    match TOWNS[i].0 {
+        "INTERNATIONAL FALLS" => "INT'L FALLS",
+        name => name,
+    }
+}
+
+fn label(stop: &Stop) -> String {
+    let name = stop.landmark.name.replace('_', " ").to_ascii_uppercase();
+    let label = match stop.route {
+        Some(n) => format!(
+            "R{n:02} {}",
+            name.replace("NORTHERN ", "N. ")
+                .replace(" BORDER LOOP", " LOOP")
+        ),
+        None => name,
+    };
+    label.chars().filter(char::is_ascii).take(24).collect()
+}
+
+// Roads are vertices too: starting on a route lets either end be first,
+// and arriving on one must not require walking all the way to the far town.
+fn path(places: &BTreeSet<Place>, from: Place, to: Place) -> Option<Vec<Place>> {
+    let mut parent = BTreeMap::from([(from, from)]);
+    let mut queue = VecDeque::from([from]);
+    while let Some(here) = queue.pop_front() {
+        if here == to {
+            let mut chain = vec![here];
+            let mut cursor = here;
+            while cursor != from {
+                cursor = parent[&cursor];
+                chain.push(cursor);
+            }
+            chain.reverse();
+            return Some(chain);
+        }
+        for &next in places {
+            if here.touches(next)
+                && let Entry::Vacant(entry) = parent.entry(next)
+            {
+                entry.insert(here);
+                queue.push_back(next);
+            }
+        }
+    }
+    None
+}
+
+fn exit(road: usize, from: usize) -> (char, &'static str) {
+    let (a, b) = CONNECTIONS[road - 1];
+    let (forward, reverse) = EXITS[road - 1];
+    if from == a {
+        (forward, town(b))
+    } else {
+        (reverse, town(a))
+    }
+}
+
+fn exits(places: &BTreeSet<Place>, here: Place) -> Vec<String> {
+    use Place::{Preserve, Road, Town};
+    let mut rows = Vec::new();
+    for &next in places {
+        if !here.touches(next) {
+            continue;
+        }
+        rows.push(match (here, next) {
+            (Town(i), Road(n)) => {
+                let (gate, other) = exit(n, i);
+                format!("R{n:02} {gate} > {other}")
+            }
+            (Road(_), Town(i)) => format!("TO {}", town(i)),
+            (Town(_), Preserve) => "NORTH > PRESERVE".into(),
+            (Preserve, Town(_)) => "SOUTH > BOUNDARY WATERS".into(),
+            _ => continue,
+        });
+    }
+    rows
+}
+
+fn directions(chain: &[Place]) -> Vec<String> {
+    use Place::{Preserve, Road, Town};
+    let mut rows = Vec::new();
+    for (i, pair) in chain.windows(2).enumerate() {
+        match *pair {
+            [Road(n), Town(t)] if i == 0 => rows.push(format!("R{n:02} > {}", town(t))),
+            [Town(t), Road(n)] => {
+                let (gate, other) = exit(n, t);
+                if i + 2 == chain.len() {
+                    rows.push(format!("R{n:02} {gate} AT {}", town(t)));
+                    rows.push(format!("TOWARD {other}"));
+                } else {
+                    rows.push(format!("R{n:02} {gate} > {other}"));
+                }
+            }
+            [Town(_), Preserve] => rows.push("NORTH VIA PINE ENTRY".into()),
+            [Preserve, Town(_)] => rows.push("SOUTH > BOUNDARY WATERS".into()),
+            _ => {}
+        }
+    }
+    rows
+}
+
+/// Resolves two atlas cursors. An unknown cursor returns None. A legitimate
+/// landmark outside the numbered network gets a readable fallback instead.
+pub(super) fn guide(stops: &[Stop], here: usize, selected: usize) -> Option<Guide> {
+    let start = stops.iter().find(|s| s.cursor == here)?;
+    let end = stops.iter().find(|s| s.cursor == selected)?;
+    let mut result = Guide {
+        title: label(end),
+        subtitle: if here == selected {
+            "YOU ARE HERE".into()
+        } else if let Some(n) = start.route {
+            format!("FROM ROUTE {n}")
+        } else {
+            format!("FROM {}", label(start)).chars().take(24).collect()
+        },
+        rows: vec!["NO MAPPED ROAD".into()],
+        roads: Vec::new(),
+        path: Vec::new(),
+    };
+    let (Some(from), Some(to)) = (Place::at(start), Place::at(end)) else {
+        return Some(result);
+    };
+    let mut places: BTreeSet<_> = stops.iter().filter_map(Place::at).collect();
+    if from == to {
+        let rows = exits(&places, from);
+        if !rows.is_empty() {
+            result.rows = rows;
+        }
+    } else {
+        // The optional border loop involves a ski transfer. Prefer walking
+        // via Duluth for through trips, retaining the crossing for the Falls.
+        let at_border = |p| {
+            matches!(p, Place::Road(20))
+                || matches!(p, Place::Town(i) if TOWNS[i].0 == "INTERNATIONAL FALLS")
+        };
+        let skip_pass = !at_border(from) && !at_border(to) && places.remove(&Place::Road(20));
+        let Some(chain) = path(&places, from, to).or_else(|| {
+            if !skip_pass {
+                return None;
+            }
+            places.insert(Place::Road(20));
+            path(&places, from, to)
+        }) else {
+            return Some(result);
+        };
+        result.rows = directions(&chain);
+        result.path = chain
+            .iter()
+            .filter_map(|place| stops.iter().find(|s| Place::at(s) == Some(*place)))
+            .map(|s| s.cursor)
+            .collect();
+        result.roads = chain
+            .into_iter()
+            .filter_map(|p| match p {
+                Place::Road(n) => Some(n),
+                _ => None,
+            })
+            .collect();
+    }
+    if result.roads.contains(&20) || to == Place::Road(20) {
+        result.rows.push("R20 ASK THE SKI GUIDE".into());
+    }
+    if result.roads.contains(&19) || to == Place::Road(19) {
+        result.rows.push("R19 VIA DETROIT GATE".into());
+    }
+    if to == Place::Preserve {
+        result.rows.push("CHECK IN AT BASECAMP".into());
+    }
+    Some(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::models::display_metadata::PokegearLandmark;
+
+    fn stop(cursor: usize, name: &str, route: Option<usize>) -> Stop {
+        Stop {
+            cursor,
+            route,
+            landmark: PokegearLandmark {
+                id: 100,
+                constant: "LANDMARK_MN_TWIN_CITIES".into(),
+                label: "TWIN_CITIES".into(),
+                name: name.into(),
+                x: 48,
+                y: 50,
+                region: "JOHTO".into(),
+            },
+        }
+    }
+
+    fn atlas() -> Vec<Stop> {
+        // Deliberately overlap caught-location IDs. Only cursors identify
+        // distinct road and town markers.
+        let mut stops: Vec<_> = TOWNS
+            .iter()
+            .enumerate()
+            .map(|(i, town)| stop(i, town.0, None))
+            .collect();
+        for n in 1..=CONNECTIONS.len() {
+            stops.push(stop(100 + n, "NORTHERN LAKE CIRCUIT", Some(n)));
+        }
+        let mut preserve = stop(200, "BOUNDARY PRESERVE", None);
+        preserve.landmark.constant = "LANDMARK_MN_BOUNDARY_SAFARI".into();
+        stops.push(preserve);
+        stops
+    }
+
+    #[test]
+    fn directions_choose_the_near_end_and_use_real_town_exits() {
+        let stops = atlas();
+        let west = guide(&stops, 0, 2).expect("Winona to Mankato");
+        assert_eq!(west.roads, [1, 2]);
+        assert_eq!(west.rows, ["R01 W > ROCHESTER", "R02 W > MANKATO"]);
+        let east = guide(&stops, 102, 101).expect("Farm Road to Driftless Trail");
+        assert_eq!(east.roads, [2, 1]);
+        assert_eq!(east.path, [102, 1, 101]);
+        assert_eq!(
+            east.rows,
+            ["R02 > ROCHESTER", "R01 E AT ROCHESTER", "TOWARD WINONA"]
+        );
+        let local = guide(&stops, 104, 104).expect("on Route 4");
+        assert!(local.roads.is_empty());
+        assert_eq!(local.rows, ["TO MINNEAPOLIS", "TO ST PAUL"]);
+        let junction = guide(&stops, 6, 6).expect("Brainerd exits");
+        assert_eq!(junction.rows.len(), 4);
+        assert!(junction.rows.contains(&"R15 W > DETROIT LAKES".to_owned()));
+    }
+
+    #[test]
+    fn through_travel_avoids_the_ski_transfer_and_reaches_the_preserve() {
+        let stops = atlas();
+        let preserve = guide(&stops, 8, 200).expect("Bemidji to Preserve");
+        assert_eq!(preserve.roads, [9, 10, 11, 12]);
+        assert_eq!(
+            preserve.rows.last().expect("admission note"),
+            "CHECK IN AT BASECAMP"
+        );
+        let falls = guide(&stops, 17, 12).expect("Falls to Boundary Waters");
+        assert_eq!(falls.roads, [20]);
+        assert!(falls.rows.iter().any(|row| row.contains("GUIDE")));
+    }
+
+    #[test]
+    fn incomplete_catalog_does_not_invent_a_road() {
+        let mut stops = atlas();
+        stops.retain(|stop| stop.route != Some(1));
+        let trip = guide(&stops, 0, 1).expect("disconnected towns");
+        assert!(trip.roads.is_empty());
+        assert_eq!(trip.rows, ["NO MAPPED ROAD"]);
+        assert!(guide(&stops, 0, 101).is_none());
+    }
+
+    #[test]
+    fn every_pair_has_an_itinerary_that_fits_the_lcd() {
+        let stops = atlas();
+        for start in &stops {
+            for end in &stops {
+                let trip = guide(&stops, start.cursor, end.cursor).expect("known pair");
+                assert!(!trip.rows.is_empty());
+                assert_ne!(trip.rows[0], "NO MAPPED ROAD");
+                for row in [&trip.title, &trip.subtitle].into_iter().chain(&trip.rows) {
+                    assert!(row.is_ascii() && row.len() <= 24, "invalid LCD line: {row}");
+                }
+            }
+        }
+    }
+}

@@ -40,26 +40,36 @@ struct MenuHost {
 }
 
 pub(super) fn install(app: &mut App) {
+    let policy = *app.world().resource::<renderer_policy::RendererPolicy>();
+    let defaults = Preferences {
+        view_3d: policy.default_3d,
+        #[cfg(feature = "voxel-view")]
+        camera: app
+            .world()
+            .get_resource::<crystal_voxel_view::VoxelViewSettings>()
+            .map(|view| Camera {
+                zoom: view.camera.zoom_step,
+                rotation: view.camera.rotation_step,
+                pitch: view.camera.pitch_degrees,
+                first_person: view.camera.first_person,
+            })
+            .unwrap_or_default(),
+        ..Preferences::default()
+    };
     let path = std::env::var_os("HOME")
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .map(|home| home.join("Library/Application Support/Geothite/settings.json"));
     let mut prefs = path
         .as_ref()
-        .map(|path| store::load(path))
+        .map(|path| store::load(path, defaults))
         .transpose()
         .unwrap_or_else(|error| {
             bevy::log::warn!("load desktop settings: {error}");
             None
         })
-        .unwrap_or_default();
-    if !app
-        .world()
-        .resource::<renderer_policy::RendererPolicy>()
-        .voxel_allowed
-    {
-        prefs.view_3d = false;
-    }
+        .unwrap_or(defaults);
+    prefs.view_3d &= policy.voxel_allowed;
     #[cfg(feature = "voxel-view")]
     if let Some(mut view) = app
         .world_mut()
@@ -142,6 +152,9 @@ fn apply_actions(
             continue;
         }
         prefs.state.apply(action, facing);
+        if action == Action::Reset {
+            prefs.state.view_3d = policy.default_3d;
+        }
         prefs.state.view_3d &= policy.voxel_allowed;
         #[cfg(feature = "voxel-view")]
         if let Some(view) = view.as_mut() {

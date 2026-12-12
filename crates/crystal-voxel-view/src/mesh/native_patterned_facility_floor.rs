@@ -4,7 +4,7 @@ use super::*;
 pub(super) fn is_map(map: &str) -> bool {
     map == "Pokecenter2F"
         || kanto_native_floor_map(map)
-            && (map.ends_with("Pokecenter1F") || map.ends_with("Pokecenter2FBeta"))
+            && (crate::pokecenter::is_lobby(map) || map.ends_with("Pokecenter2FBeta"))
         || matches!(map, "BattleTower1F" | "BattleTowerHallway"
             | "BattleTowerBattleRoom" | "BattleTowerElevator")
 }

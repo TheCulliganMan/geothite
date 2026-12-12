@@ -4,7 +4,15 @@
 mod gen3_modpack;
 pub use gen3_modpack::{GEN3_MANIFEST_ID, GEN3_SPECIES_COUNT, build_gen3_modpack};
 mod fairy_modpack;
+mod minnesota_audio;
 mod minnesota_cries;
+mod minnesota_music;
+mod northstar_harbor;
+pub use northstar_harbor::build_northstar_harbor_revision;
+pub mod lakelight_animations;
+mod lakelight_revision;
+mod lakelight_sounds;
+pub use lakelight_revision::build_lakelight_revision;
 mod minnesota_pokemon_curation;
 mod minnesota_pokemon_graphics;
 mod minnesota_pokemon_modpack;
@@ -44,6 +52,9 @@ mod minnesota_sprite_sheet;
 mod minnesota_tile_animation;
 mod minnesota_tile_art;
 pub use minnesota_cries::build_minnesota_cries;
+pub use minnesota_music::{
+    WILD_RICE_TUNES, build_minnesota_music, build_minnesota_soundtrack, export_minnesota_music,
+};
 pub use minnesota_pokemon_modpack::MinnesotaPokemonCatalog;
 pub use minnesota_tile_animation::{
     MinnesotaTileAnimationRecipe, TileAnimationSource, with_minnesota_tile_animation,
@@ -392,6 +403,12 @@ pub use minnesota_research_access::{
     build_minnesota_research_access, revise_minnesota_fossil_lab_dialogue,
 };
 mod northstar_publication_geometry;
+mod northstar_reed_dialogue;
+pub use northstar_reed_dialogue::build_northstar_reed_dialogue;
+mod northstar_control_faces;
+mod northstar_intake;
+mod northstar_intake_art;
+pub use northstar_intake::build_northstar_intake;
 mod northstar_rival_arc;
 mod northstar_rival_art;
 mod northstar_rival_early;
@@ -598,7 +615,11 @@ pub use voyageurs_ice::{build_voyageurs_ice_modpack, revise_voyageurs_ice_turns}
 mod ely_league;
 mod ely_league_rooms;
 mod ely_league_scripts;
+mod ely_lodge;
+mod ely_lodge_checks;
+mod ely_lodge_revision;
 pub use ely_league::build_ely_league_modpack;
+pub use ely_lodge_revision::build_northstar_ely_lodge;
 mod north_shore_story;
 pub use itasca_story::build_itasca_story_modpack;
 pub use leech_shore::build_leech_shore_modpack;
@@ -1135,7 +1156,75 @@ mod northstar_title_art;
 pub use northstar_title::{NORTHSTAR_TITLE_IMAGE, build_northstar_title};
 mod northstar_intro_polish;
 pub use northstar_intro_polish::polish_northstar_intro;
+mod northstar_afterglow;
+mod northstar_afterglow_revision;
+pub use northstar_afterglow_revision::build_northstar_afterglow_revision;
 mod northstar_dialogue_clarity;
+mod northstar_dialogue_pages;
+mod northstar_dialogue_revision;
+mod northstar_dialogue_visits;
+pub use northstar_dialogue_revision::{
+    build_northstar_dialogue_revision, build_northstar_dialogue_visits, build_northstar_encounters,
+};
+mod northstar_drill_rescue_flow;
+mod northstar_driftless_training;
+mod northstar_echoes_art;
+pub use northstar_echoes_art::winona_riverfront::build_northstar_winona_riverfront;
+mod northstar_echoes_revision;
+mod northstar_echoes_story;
+mod northstar_echoes_trail;
+pub use northstar_echoes_revision::build_northstar_echoes_revision;
+mod northstar_everyday;
+pub use northstar_everyday::build_northstar_everyday;
+mod northstar_fieldwork_revision;
+mod northstar_grandstand;
+mod northstar_grandstand_revision;
+pub use northstar_grandstand_revision::build_northstar_grandstand_revision;
+mod northstar_keepsakes_revision;
+mod northstar_keepsakes_story;
+pub use northstar_keepsakes_revision::build_northstar_keepsakes_revision;
+mod northstar_trainers_revision;
+pub use northstar_trainers_revision::build_northstar_trainers_revision;
+mod northstar_cast;
+pub use northstar_cast::build_northstar_cast;
+mod northstar_battle_motion;
+mod northstar_battles_revision;
+mod northstar_field_sprites;
+mod northstar_move_balance;
+mod northstar_party_icons;
+mod northstar_portraits;
+pub use northstar_battles_revision::build_northstar_battles_revision;
+mod northstar_gym_art;
+mod northstar_gym_floors;
+mod northstar_gym_interiors_art;
+mod northstar_gym_puzzles;
+mod northstar_gym_sight;
+mod northstar_puzzle_gyms;
+pub use northstar_puzzle_gyms::build_northstar_puzzle_gyms;
+mod northstar_gym_challenges;
+mod northstar_gym_courses;
+mod northstar_gym_spotlight;
+mod northstar_gym_tactics;
+pub use northstar_gym_spotlight::build_northstar_gyms;
+mod northstar_master_teams;
+mod northstar_masters;
+pub use northstar_masters::build_northstar_masters;
+mod northstar_boundary;
+pub use northstar_boundary::build_northstar_boundary;
+mod northstar_treasure_puzzles;
+mod northstar_treasures;
+pub use northstar_treasures::build_northstar_treasures;
+mod northstar_journey_revision;
+mod northstar_opening_flow;
+mod northstar_reminder_flow;
+mod northstar_roll_call;
+mod northstar_roll_call_revision;
+mod northstar_shelter_recovery;
+mod northstar_station_flow;
+mod northstar_town_aftermath;
+pub use northstar_fieldwork_revision::build_northstar_fieldwork_revision;
+pub use northstar_journey_revision::build_northstar_journey_revision;
+pub use northstar_roll_call_revision::build_northstar_roll_call_revision;
 pub use northstar_dialogue_clarity::{
     revise_northstar_dialogue_clarity, revise_northstar_ely_preparation,
 };
@@ -1212,6 +1301,13 @@ mod mothlight_lodge;
 pub use mothlight_lodge::build_mothlight_lodge;
 
 mod mothlight_art;
+
+mod northstar_home_art;
+mod northstar_mothlight_revision;
+mod northstar_service_art;
+mod northstar_town_art;
+mod northstar_trails;
+pub use northstar_mothlight_revision::build_northstar_mothlight_revision;
 
 mod mothlight_battle_cafe;
 pub use mothlight_battle_cafe::build_mothlight_battle_cafe;

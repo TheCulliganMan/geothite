@@ -1,6 +1,8 @@
 //! GPU resources and instances for the external people reader.
+use crate::bicycle::PaddleStroke;
 use crate::new_bark_actors::character_meshes::CharacterKind;
-use crate::{VOXEL_RENDER_LAYER, new_bark_actors::ModeledActor, open_people::PersonRig};
+use crate::new_bark_actors::trainer_motion::TrainerPose;
+use crate::{new_bark_actors::ModeledActor, open_people::PersonRig};
 #[cfg(test)]
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::{
@@ -15,10 +17,15 @@ use bevy::{
         skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
     },
 };
+use crystal_render_api::PlayerStyle;
 use std::{collections::HashMap, sync::Arc};
 
 const HEAD_SCALE: f32 = 0.72;
 const HAND_SCALE: f32 = 0.82;
+
+mod player_variant;
+#[path = "human_shading.rs"]
+pub(crate) mod shading;
 
 #[derive(Default)]
 pub(crate) struct PeopleGpu(
@@ -26,6 +33,7 @@ pub(crate) struct PeopleGpu(
     HashMap<&'static str, Handle<Image>>,
     pub PreparedAppearances,
     HashMap<(&'static str, CharacterKind, [u8; 3]), Gpu>,
+    Option<player_variant::Variant>,
 );
 #[derive(Clone)]
 pub(crate) struct Gpu {
@@ -88,6 +96,17 @@ pub(crate) fn prepare_appearance(rig: &PersonRig, kind: CharacterKind) -> Prepar
         "actor.prepare_appearance",
         || serde_json::json!({"kind":format!("{kind:?}")}),
     );
+    if let CharacterKind::Northstar(model) = kind {
+        let (mesh, bounds) = model.mesh(rig);
+        return PreparedAppearance {
+            mesh,
+            bounds,
+            arm_deformation: None,
+            head: None,
+            costume: None,
+            backpack: None,
+        };
+    }
     let look = crate::npc_appearance::look(kind);
     let crate::open_people::RefinedBody {
         mesh: mut body,
@@ -227,6 +246,7 @@ pub(crate) fn prepare_appearance(rig: &PersonRig, kind: CharacterKind) -> Prepar
         &mut body_joints,
         &mut body_weights,
     );
+    shading::apply(rig, &mut body);
     // Walking and mounted instances share GPU resources. Include both
     // envelopes even when the first instance happens to be on foot.
     let locomotion_bounds = rig.locomotion_bounds();
@@ -379,10 +399,13 @@ fn accessory_mesh_gpu(
 pub(crate) struct Person {
     arm_skin: Option<ArmInstance>,
     pub run_blend: f32,
+    /// Optional field gestures or a battle command, sampled on the same skin.
+    pub trainer_pose: Option<TrainerPose>,
     locomotion: crate::human_locomotion::HumanLocomotion,
     idle_motion: crate::human_idle::HumanIdle,
     pub bicycle: bool,
     pub surfing: bool,
+    pub(crate) canoe: Option<PaddleStroke>,
     pub surf_half_width: f32,
     /// Accepted step progress and airborne blend; root lift belongs to terrain presentation.
     pub hop_step: Option<(f32, f32)>,
@@ -390,7 +413,7 @@ pub(crate) struct Person {
     pub sitting: crate::seating::Sitting,
     seated: Vec<Transform>,
     pub rig: Arc<PersonRig>,
-    model_scale: Vec3,
+    pub(crate) model_scale: Vec3,
     head_scale: f32,
     hand_scale: f32,
     nodes: Vec<Entity>,
@@ -457,6 +480,9 @@ impl PeopleGpu {
     pub(super) fn retain_kinds(&mut self, kinds: &std::collections::HashSet<CharacterKind>) {
         self.0.retain(|(_, kind), _| kinds.contains(kind));
         self.3.retain(|(_, kind, _), _| kinds.contains(kind));
+        if self.4.as_ref().is_some_and(|v| !kinds.contains(&v.kind)) {
+            self.4 = None;
+        }
         let bodies = &self.0;
         self.1.retain(|texture, _| {
             bodies
@@ -484,8 +510,6 @@ impl PeopleGpu {
                 "rig":name,"kind":format!("{kind:?}")})
             });
             let look = crate::npc_appearance::look(kind);
-            let painting = crate::npc_textures::get(look.texture_key)
-                .expect("required production character painting");
             let staged = prepared
                 .lock()
                 .expect("prepared actor lock")
@@ -518,18 +542,22 @@ impl PeopleGpu {
             ));
             // The validated painting catalog is immutable. Different body
             // rigs can share its exact pixels without sharing their geometry.
-            let texture = textures
-                .entry(look.texture_key)
-                .or_insert_with(|| {
-                    images.add(crate::texture_filtering::painted_image(
-                        painting.size,
-                        painting.rgba.clone(),
-                    ))
-                })
-                .clone();
+            let texture = (!matches!(kind, CharacterKind::Northstar(_))).then(|| {
+                let painting = crate::npc_textures::get(look.texture_key)
+                    .expect("required production character painting");
+                textures
+                    .entry(look.texture_key)
+                    .or_insert_with(|| {
+                        images.add(crate::texture_filtering::painted_image(
+                            painting.size,
+                            painting.rgba.clone(),
+                        ))
+                    })
+                    .clone()
+            });
             let material = StandardMaterial {
                 base_color: Color::srgb(0.97, 0.96, 0.94),
-                base_color_texture: Some(texture),
+                base_color_texture: texture,
                 perceptual_roughness: 0.96,
                 reflectance: 0.12,
                 cull_mode: None,
@@ -629,6 +657,7 @@ impl PeopleGpu {
             }
         }
     }
+    #[cfg(any(test, feature = "people-review"))]
     #[allow(clippy::too_many_arguments)]
     pub fn spawn(
         &mut self,
@@ -653,7 +682,8 @@ impl PeopleGpu {
             remote,
             bicycle,
             uniform,
-            VOXEL_RENDER_LAYER,
+            None,
+            crate::VOXEL_RENDER_LAYER,
             commands,
             meshes,
             materials,
@@ -671,6 +701,7 @@ impl PeopleGpu {
         remote: bool,
         bicycle: bool,
         uniform: Option<[u8; 3]>,
+        player_style: Option<PlayerStyle>,
         render_layer: usize,
         commands: &mut Commands,
         meshes: &mut Assets<Mesh>,
@@ -680,7 +711,19 @@ impl PeopleGpu {
     ) -> Person {
         self.upload(name, kind, &rig, meshes, materials, images, binds);
         let gpu = self.0.get(&(name, kind)).expect("uploaded appearance");
-        let gpu = if let Some(color) = uniform.filter(|_| crate::npc_uniform::supported(kind)) {
+        let personalized = player_style.and_then(|style| player_variant::model(kind).map(|model| (model, style)));
+        let gpu = if let Some((model, style)) = personalized {
+            player_variant::resolve(
+                &mut self.4,
+                gpu,
+                kind,
+                &rig,
+                model,
+                style,
+                meshes,
+                materials,
+            )
+        } else if let Some(color) = uniform.filter(|_| crate::npc_uniform::supported(kind)) {
             self.3.entry((name, kind, color)).or_insert_with(|| {
                 let mut variant = gpu.clone();
                 let mut look = crate::npc_appearance::look(kind);
@@ -709,17 +752,23 @@ impl PeopleGpu {
                 if kind == CharacterKind::CooltrainerF {
                     look.hair = color;
                 }
+                if kind == CharacterKind::Captain {
+                    look.accessories = "moustache,beard,goldbuttons";
+                }
                 if matches!(
                     kind,
-                    CharacterKind::Fisher | CharacterKind::CooltrainerF | CharacterKind::Officer
+                    CharacterKind::Fisher
+                        | CharacterKind::CooltrainerF
+                        | CharacterKind::Officer
+                        | CharacterKind::Captain
                 ) {
-                    variant.head = crate::npc_appearance::head_mesh_with_hat_color(
-                        &rig,
-                        look,
-                        matches!(kind, CharacterKind::Fisher | CharacterKind::Officer)
-                            .then_some(color),
-                    )
-                    .map(|mesh| accessory_mesh_gpu(mesh.into_mesh(), meshes, materials));
+                    let cap = match kind {
+                        CharacterKind::Captain => Some([39, 49, 108]),
+                        CharacterKind::CooltrainerF => None,
+                        _ => Some(color),
+                    };
+                    variant.head = crate::npc_appearance::head_mesh_with_hat_color(&rig, look, cap)
+                        .map(|mesh| accessory_mesh_gpu(mesh.into_mesh(), meshes, materials));
                 }
                 variant.costume = crate::npc_appearance::costume_mesh_with_uniform(
                     &rig, look, color,
@@ -755,13 +804,17 @@ impl PeopleGpu {
             look.height / rig.height,
         );
         let head_scale = match kind {
+            _ if personalized.is_some() => 1.0,
+            CharacterKind::Northstar(_) => 1.0,
             CharacterKind::PokefanF => 0.60,
             CharacterKind::Youngster
             | CharacterKind::StandingYoungster
             | CharacterKind::BugCatcher => 0.84,
             _ => HEAD_SCALE,
         };
-        let hand_scale = if kind == CharacterKind::Blue {
+        let hand_scale = if personalized.is_some() || matches!(kind, CharacterKind::Northstar(_)) {
+            1.0
+        } else if kind == CharacterKind::Blue {
             0.70
         } else {
             HAND_SCALE
@@ -956,10 +1009,12 @@ impl PeopleGpu {
         Person {
             arm_skin,
             run_blend: 0.0,
+            trainer_pose: None,
             locomotion,
             idle_motion,
             bicycle,
             surfing: false,
+            canoe: None,
             surf_half_width: 0.25,
             hop_step: None,
             hop: Vec::new(),
@@ -978,6 +1033,32 @@ impl PeopleGpu {
     }
 }
 impl Person {
+    /// Local transforms of the last sampled body, before actor placement.
+    pub(crate) fn sampled_pose(&self) -> &[Transform] {
+        &self.posed
+    }
+
+    #[cfg(test)]
+    pub(crate) fn body_skin_entities(&self) -> (Entity, Vec<Entity>) {
+        let mut joints: Vec<_> = self.rig.skin_nodes.iter().map(|&i| self.nodes[i]).collect();
+        if let Some(arm) = &self.arm_skin {
+            assert_eq!(arm.nodes.len(), arm.recipe.helper_count());
+            joints.extend_from_slice(&arm.nodes);
+        }
+        (self.nodes[self.rig.mesh_node], joints)
+    }
+
+    /// Mount on the spawn frame before deferred joint entities are queryable.
+    pub(crate) fn start_paddling(&mut self, stroke: PaddleStroke, commands: &mut Commands) {
+        self.surfing = true;
+        self.canoe = Some(stroke);
+        self.rig.sample("Idle", 0., &mut self.posed);
+        stroke.pose(&self.rig, &mut self.posed, self.model_scale);
+        self.publish_pose(|entity, pose| {
+            commands.entity(entity).insert(pose);
+        });
+    }
+
     #[cfg(all(feature = "people-review", not(target_arch = "wasm32")))]
     pub(crate) fn review_skin_palette(
         &self,
@@ -1067,8 +1148,13 @@ impl Person {
                 &mut self.idle,
             );
         } else {
-            self.idle_motion
-                .sample(&self.rig, &self.locomotion, seconds, &mut self.idle);
+            self.idle_motion.sample_field(
+                &self.rig,
+                &self.locomotion,
+                seconds,
+                self.trainer_pose,
+                &mut self.idle,
+            );
         }
         // A fully idle or mounted actor never consumes a locomotion pose.
         // Keep idle breathing live without sampling an unused walking rig.
@@ -1086,10 +1172,13 @@ impl Person {
             );
             crate::hand_pose::relax(&self.rig, &mut self.hop);
         }
-        if self.surfing && !self.bicycle {
-            crate::hand_pose::relax(&self.rig, &mut self.idle);
-        }
-        if self.surfing {
+        if let Some(stroke) = self.canoe {
+            stroke.pose(&self.rig, &mut self.idle, self.model_scale);
+            self.run.clone_from(&self.idle);
+        } else if self.surfing {
+            if !self.bicycle {
+                crate::hand_pose::relax(&self.rig, &mut self.idle);
+            }
             crate::bicycle::surf_pose(
                 &self.rig,
                 &mut self.idle,
@@ -1180,6 +1269,34 @@ impl Person {
             self.locomotion
                 .plant_blend(&self.rig, &self.idle, &self.run, weight, &mut self.posed);
         }
+        // Keep the planted legs and authored mount grips intact. Shoulders
+        // bank into a running turn while the head leads and levels the gaze.
+        if let Some(trainer) = self.trainer_pose
+            && (trainer.lead != 0. || trainer.drive != 0.)
+        {
+            let lead = trainer.lead * (1. - sitting);
+            let bank = -lead * weight * (0.06 + 0.15 * self.run_blend);
+            let pitch = trainer.drive * (0.095 + 0.05 * self.run_blend) * (1. - sitting);
+            for (joint, yaw, tilt, roll) in [
+                (self.rig.chest_joint, lead * 0.34, pitch, bank),
+                (self.rig.head_joint, lead * 0.66, -pitch * 0.77, -bank * 0.8),
+            ] {
+                crate::human_locomotion::rotate_world(
+                    &self.rig,
+                    &mut self.posed,
+                    self.rig.skin_nodes[joint],
+                    Quat::from_euler(EulerRot::YXZ, yaw, tilt, roll),
+                );
+            }
+        }
+        self.publish_pose(|entity, pose| {
+            if let Ok(mut transform) = transforms.get_mut(entity) {
+                transform.set_if_neq(pose);
+            }
+        });
+    }
+
+    fn publish_pose(&mut self, mut publish: impl FnMut(Entity, Transform)) {
         // Compose proportions before publishing joints. Resetting and scaling
         // the same joints separately marked every unchanged finger/head dirty,
         // forcing transform propagation and skin extraction each frame.
@@ -1194,16 +1311,12 @@ impl Person {
                     pose.scale *= self.hand_scale;
                 }
             }
-            if let Ok(mut t) = transforms.get_mut(entity) {
-                t.set_if_neq(pose);
-            }
+            publish(entity, pose);
         }
         if let Some(arm) = &mut self.arm_skin {
             arm.recipe.update(&self.rig, &self.posed, &mut arm.posed);
             for (&entity, &pose) in arm.nodes.iter().zip(&arm.posed) {
-                if let Ok(mut transform) = transforms.get_mut(entity) {
-                    transform.set_if_neq(pose);
-                }
+                publish(entity, pose);
             }
         }
     }

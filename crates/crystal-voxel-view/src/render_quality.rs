@@ -113,6 +113,9 @@ fn tilt_shift_requested() -> bool {
 }
 
 fn exploration_focus(frame: &crystal_render_api::VisualWorldFrame) -> bool {
+    if crate::minnesota::outdoors(&frame.map_id) {
+        return true;
+    }
     crate::cave_water::outdoor(&frame.map_id)
         && frame.tiles.first().is_some_and(|tile| {
             matches!(
@@ -558,6 +561,9 @@ mod tests {
         );
         for (map, tileset, expected) in [
             ("MahoganyTown", "johto", true),
+            ("MnWinona", "johto_glacier_rail", true),
+            ("MnDuluth", "mn_duluth_expanded", true),
+            ("MnWinonaHome1F", "mn_echo_kitchen", false),
             ("GoldenrodCity", "johto_modern", true),
             ("Route26", "kanto", true),
             ("CinnabarIsland", "kanto", true),

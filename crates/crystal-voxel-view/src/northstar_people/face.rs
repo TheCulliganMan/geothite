@@ -1,0 +1,387 @@
+//! Northstar portraits in the shared bind space. The jaw profile drives the
+//! skull and the curved layers of the face, including the eyelids and lips.
+#[path = "face/coif.rs"]
+mod coif;
+#[path = "face/expression.rs"]
+mod expression;
+#[path = "face/eyes.rs"]
+mod eyes;
+#[path = "face/features.rs"]
+mod features;
+#[path = "face/hair.rs"]
+mod hair;
+#[path = "face/hats.rs"]
+mod hats;
+#[path = "face/ink.rs"]
+mod ink;
+#[path = "player_face.rs"]
+mod player;
+#[path = "face/sculpt.rs"]
+mod sculpt;
+
+use super::designs::{Design, Hair, Hat, Mark};
+use super::surface::{Figure, HEAD as H, Ring, shade};
+use bevy::math::{Quat, Vec3, vec3 as v};
+use crystal_render_api::PlayerStyle;
+use expression::{Expression, Gaze, Mouth};
+use sculpt::{mix, pigment, vertex};
+
+const INK: u32 = 0x211b30;
+const WHITE: u32 = 0xfffbec;
+const GOLD: u32 = 0xffc447;
+
+// y, half-width, half-depth, centre. The lower face and temples are shaped
+// separately so broad jaws and narrow chins share a common hat fitting.
+const SKULL_SECTIONS: usize = 40;
+struct Face {
+    rows: [[f32; 4]; 12],
+    eye: f32,
+    young: bool,
+    mature: bool,
+    angular: bool,
+}
+impl Face {
+    fn new(d: &Design) -> Self {
+        let young = d.height < 1.22;
+        let mature = matches!(
+            d.source,
+            "mn_leader_brannic"
+                | "mn_leader_norek"
+                | "mn_elite_veil"
+                | "mn_elite_halden"
+                | "mn_prof_tamarack"
+                | "mn_portrait_scientist"
+                | "mn_portrait_executive_m"
+                | "mn_portrait_gentleman"
+                | "mn_portrait_ice_enforcer"
+                | "mn_resident_gramps"
+                | "mn_resident_granny"
+                | "mn_resident_fishing_guru"
+                | "mn_resident_gentleman"
+        );
+        let angular = matches!(
+            d.source,
+            "mn_elite_flint"
+                | "mn_leader_brannic"
+                | "mn_elite_halden"
+                | "mn_casey"
+                | "mn_portrait_ice_enforcer"
+                | "mn_portrait_executive_m"
+                | "mn_portrait_blackbelt_t"
+                | "mn_resident_black_belt"
+                | "mn_elite_veil"
+        );
+        let heavy = d.width > 1.08;
+        // Shape the underside, jaw and temples as a single arc. The
+        // chin projects forward without pulling the whole jaw along.
+        let [chin, jaw, cheek] = if young {
+            [0.286, 0.435, 0.528]
+        } else if heavy {
+            [0.328, 0.467, 0.535]
+        } else if angular {
+            [0.271, 0.408, 0.476]
+        } else if d.female {
+            [0.194, 0.347, 0.458]
+        } else {
+            [0.247, 0.392, 0.488]
+        };
+        let dy = if young {
+            0.023
+        } else if angular || mature {
+            -0.030
+        } else {
+            0.
+        };
+        let rows = [
+            [2.635 + dy, chin * 0.28, 0.064, 0.306],
+            [2.663 + dy, chin * 0.64, 0.184, 0.232],
+            [2.710 + dy, chin, 0.31, 0.128],
+            [2.799 + dy * 0.65, jaw, 0.427, 0.052],
+            [2.87 + dy * 0.32, jaw * 0.39 + cheek * 0.61, 0.463, 0.037],
+            [2.957, cheek, 0.495, 0.018],
+            [
+                3.060,
+                if young || heavy { 0.548 } else { 0.516 },
+                0.502,
+                0.008,
+            ],
+            [3.173, 0.551, 0.488, 0.001],
+            [3.314, 0.539, 0.485, -0.006],
+            [3.478, 0.492, 0.446, -0.011],
+            [3.601, 0.354, 0.339, -0.015],
+            [3.669, 0.139, 0.159, -0.015],
+        ];
+        let rows = if d.source == "mn_leader_varel" {
+            [
+                [2.603, 0.031, 0.047, 0.308],
+                [2.626, 0.084, 0.171, 0.225],
+                [2.683, 0.193, 0.316, 0.105],
+                [2.784, 0.321, 0.424, 0.039],
+                [2.864, 0.375, 0.451, 0.025],
+                [2.965, 0.445, 0.475, 0.017],
+                [3.056, 0.482, 0.461, 0.009],
+                [3.165, 0.507, 0.481, 0.001],
+                [3.314, 0.517, 0.476, -0.006],
+                [3.478, 0.481, 0.448, -0.011],
+                [3.601, 0.351, 0.334, -0.015],
+                [3.669, 0.139, 0.159, -0.015],
+            ]
+        } else {
+            rows
+        };
+        let eye = if young {
+            3.018
+        } else if mature {
+            3.057
+        } else if angular {
+            3.045
+        } else {
+            3.043
+        };
+        Self {
+            rows,
+            eye,
+            young,
+            mature,
+            angular,
+        }
+    }
+    fn base(&self, x: f32, y: f32) -> f32 {
+        let i = self
+            .rows
+            .partition_point(|r| r[0] < y)
+            .clamp(1, self.rows.len() - 1);
+        let [ya, xa, za, ca] = self.rows[i - 1];
+        let [yb, xb, zb, cb] = self.rows[i];
+        let t = ((y - ya) / (yb - ya)).clamp(0., 1.);
+        let q = (x.abs() / ((xb - xa) * t + xa)).min(1.);
+        ca + (cb - ca) * t + (za + (zb - za) * t) * (1. - q.powf(2. / 0.90)).powf(0.45)
+    }
+    fn draw(&self, m: &mut Figure, color: u32) {
+        let first = m.positions.len();
+        let rings = self.rows.map(|[y, w, z, f]| Ring::at(H, v(0., y, f), w, z));
+        m.loft(color, Quat::IDENTITY, SKULL_SECTIONS, 0.90, &rings);
+        for i in first..m.positions.len() {
+            let [x, y, z] = m.positions[i];
+            // Swing the lower edge of the mandible up toward the ear. Keep
+            // the portrait plane fixed where the mouth and eyes attach.
+            let rear = ((0.361 - z) * 2.36).clamp(0., 1.);
+            let lift = (2.958 - y).clamp(0., 0.3) * rear * rear * (3. - 2. * rear);
+            m.positions[i][1] += 0.336 * lift;
+            // The cheek planes face the viewer up to the turn of the jaw.
+            // A broad continuous lighting normal keeps the planes from
+            // drawing a diagonal band through the mouth in side light.
+            let front = ((z - 0.072) * 3.45).clamp(0., 1.);
+            let jaw = ((y - self.rows[0][0]) * 9.8).clamp(0., 1.);
+            let fade = front * jaw * ((3.51 - y) * 4.).clamp(0., 1.);
+            let actual = Vec3::from_array(m.normals[i]);
+            let canvas = v(1.22 * x, 0.12 + (y - 3.04) * 0.69, 1.).normalize();
+            m.normals[i] = actual
+                .lerp(canvas, fade * 0.88)
+                .normalize_or(actual)
+                .to_array();
+
+            let blush = (1. - ((x.abs() - 0.305) * 6.).powi(2) - ((y - 2.936) * 11.).powi(2))
+                .max(0.)
+                * front;
+            let temple = (y - 3.132).clamp(0., 0.34) * 0.44;
+            let underside = (2.84 - y).max(0.) * 0.61;
+            let warm = mix(color, 0xed7158, blush * 0.27);
+            let shadow = 0.105 * (1. - front) + temple + underside;
+            m.colors[i] = pigment(mix(warm, 0x812f3a, shadow));
+        }
+    }
+    // Narrow strips on the skull produce crisp lines that continue around
+    // the cheek. Keep all vertices in the head's local palette.
+    fn panel(
+        &self,
+        m: &mut Figure,
+        colors: [u32; 2],
+        span: [f32; 2],
+        offset: f32,
+        edge: impl Fn(f32) -> [f32; 2],
+    ) {
+        let [left, right] = span;
+        let steps = if (right - left).abs() > 0.119 { 14 } else { 8 };
+        let start = m.positions.len() as u32;
+        let colors = colors.map(pigment);
+        for i in 0..=steps {
+            let t = i as f32 / steps as f32;
+            let x = left + (right - left) * t;
+            let [lo, hi] = edge(t);
+            for (y, c) in [(lo, colors[0]), (hi.max(lo + 0.001), colors[1])] {
+                // Compress the paint layers against the cheek, especially at profile.
+                let relief = if offset <= 0.04 {
+                    offset.min(0.009) + (offset - 0.009).max(0.) * 0.5
+                } else {
+                    offset
+                };
+                let p = v(x, y, self.base(x, y) + relief);
+                let n = v(x * 1.22, (y - 3.04) * 0.69 + 0.12, 1.).normalize();
+                vertex(m, p, n, c);
+            }
+            if i < steps {
+                let k = start + i * 2;
+                m.indices.extend(if left < right {
+                    [k, k + 2, k + 1, k + 2, k + 3, k + 1]
+                } else {
+                    [k, k + 1, k + 2, k + 2, k + 1, k + 3]
+                });
+            }
+        }
+    }
+    fn spot(&self, m: &mut Figure, color: u32, at: Vec3, w: f32, h: f32) {
+        self.panel(m, [color; 2], [at.x - w, at.x + w], at.z, |t| {
+            let r = (4. * t * (1. - t)).sqrt() * h;
+            [at.y - r, at.y + r]
+        })
+    }
+}
+pub(super) fn build(m: &mut Figure, d: &Design) {
+    let first = m.positions.len();
+    let locks = face(m, d, None);
+    // Size the entire portrait in bind space, including rigid accessories.
+    // The custom player has a separate fit step after clothing and gear.
+    let young = d.height < 1.22;
+    let broad = d.width > 1.08;
+    let size = if young {
+        v(0.621, 0.722, 0.675)
+    } else if broad {
+        v(0.496, 0.595, 0.552)
+    } else if d.height >= 1.49 {
+        v(0.466, 0.561, 0.526)
+    } else {
+        v(0.496, 0.595, 0.547)
+    };
+    let pivot = v(0., 2.638, 0.032);
+    for (i, (point, normal)) in m.positions[first..]
+        .iter_mut()
+        .zip(&mut m.normals[first..])
+        .enumerate()
+    {
+        let p = Vec3::from_array(*point);
+        let n = Vec3::from_array(*normal);
+        // Long locks return to full length and clear the shoulder seam.
+        let tip = if i + first >= locks && !matches!(d.hair, Hair::Bob | Hair::Crop | Hair::Fringe)
+        {
+            ((2.84 - p.y) * 2.15).clamp(0., 1.)
+        } else {
+            0.
+        };
+        let flare = v(0.398, 0.383, 0.422);
+        let scale = size + flare * tip * tip * (3. - 2. * tip);
+        let local = p - pivot;
+        *point = (pivot + local * scale).to_array();
+        let mut facing = n / scale;
+        if tip > 0. && tip < 1. {
+            // Inverse transpose of the changing cross-section below the nape.
+            let slope = flare * local * (-2.15 * 6. * tip * (1. - tip));
+            facing.y = (n.y - slope.x * facing.x - slope.z * facing.z) / (scale.y + slope.y);
+        }
+        *normal = facing.normalize_or(n).to_array();
+    }
+}
+
+pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> usize {
+    let mut f = Face::new(d);
+    let mut e = Expression::for_design(d);
+    if let Some(style) = style {
+        player::portrait(&mut f, &mut e, d, style);
+    }
+    f.draw(m, d.skin);
+    features::draw(m, d, &f, &e, style);
+    let locks = m.positions.len();
+    // Player curls sit on a short crop. The cast's puffs have two tied
+    // bunches that would hide the individual curls around the crown.
+    if style.is_some() && d.hair == Hair::Puffs {
+        hair::draw(
+            m,
+            &Design {
+                hair: Hair::Crop,
+                ..*d
+            },
+        );
+    } else {
+        hair::draw(m, d);
+    }
+    if style.is_some() {
+        player::fringe(m, d);
+    }
+    hats::draw(m, d, style.map(|_| d.accent));
+    locks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::designs::CAST;
+    use super::*;
+
+    #[test]
+    fn fitted_heads_keep_age_proportions_and_reach_the_neck() {
+        use super::super::{Model, surface::SHOULDERS};
+        for d in CAST {
+            let m = Model::find(d.source).expect("catalogued").figure();
+            // The skull rings precede all the detail on the head joint.
+            // Measure after wardrobe fitting, including the starter path.
+            let start = m.joints.iter().position(|j| j[0] == H).expect("head");
+            let skull = &m.positions[start..start + Face::new(d).rows.len() * SKULL_SECTIONS];
+            let (mut chin, mut crown) = (f32::INFINITY, f32::NEG_INFINITY);
+            for &[_, y, _] in skull {
+                chin = chin.min(y);
+                crown = crown.max(y);
+            }
+            let height = crown - chin;
+            let range = match d.source {
+                "mn_player_m" | "mn_player_f" => 0.60..0.70,
+                _ if d.height < 1.22 => 0.67..0.74,
+                _ => 0.48..0.57,
+            };
+            assert!(
+                range.contains(&height),
+                "{} skull height {height}",
+                d.source
+            );
+            let overlap = m
+                .positions
+                .iter()
+                .zip(&m.joints)
+                .any(|(&[x, y, z], joint)| {
+                    joint[0] == SHOULDERS && x.abs() < 0.15 && z.abs() < 0.18 && y > chin + 0.05
+                });
+            assert!(overlap, "{} has a gap above the neck", d.source);
+        }
+    }
+
+    #[test]
+    fn skull_proportions_and_neck_contact_survive_different_costumes() {
+        for d in CAST {
+            let mut m = Figure::default();
+            build(&mut m, d);
+            // Measure only the skull. A crown, hood, beard or ponytail can
+            // legitimately change the full silhouette without changing age.
+            let skull = &m.positions[..Face::new(d).rows.len() * SKULL_SECTIONS];
+            let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
+            for point in skull.iter().copied().map(Vec3::from_array) {
+                lo = lo.min(point);
+                hi = hi.max(point);
+            }
+            let span = hi - lo;
+            let width = span.x / span.y;
+            assert!((0.8..1.).contains(&width), "{}", d.source);
+            assert!((2.58..2.7).contains(&lo.y), "{}", d.source);
+            let height = if d.height < 1.22 {
+                0.699..0.78
+            } else {
+                0.54..0.65
+            };
+            assert!(height.contains(&span.y), "{}", d.source);
+            assert!(
+                m.normals
+                    .iter()
+                    .all(|n| Vec3::from_array(*n).is_normalized()),
+                "{}",
+                d.source
+            );
+        }
+    }
+}

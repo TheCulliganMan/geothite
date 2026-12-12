@@ -4,114 +4,256 @@
     <base href="/">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <title>Geothite</title>
-    <meta name="application-name" content="Geothite">
-    <meta name="apple-mobile-web-app-title" content="Geothite">
-    <meta name="description" content="Play Geothite with other trainers. Explore, chat, trade Pokémon, and battle online.">
-    <meta name="theme-color" content="#09090d">
+    <title>Northstar · Minnesota</title>
+    <meta name="application-name" content="Northstar">
+    <meta name="apple-mobile-web-app-title" content="Northstar">
+    <meta name="description" content="Play Northstar in Minnesota. Explore the region, meet your first partner and challenge eight gyms.">
+    <meta name="theme-color" content="#0b0f1b">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="color-scheme" content="dark">
     <meta name="referrer" content="no-referrer">
-    <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="./social-chat.css?v=20260908-community">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2372efc4' d='M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z'/%3E%3Cpath fill='%2316223a' d='M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4Z'/%3E%3Cpath fill='%23fff0a8' d='M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z'/%3E%3C/svg%3E">
     <script>
       if (new URLSearchParams(location.search).get("flygon") === "1") document.documentElement.classList.add("flygon-embedded");
     </script>
-    <style>
-      .flygon-embedded #player-options { display: none; }
-      * {
-        box-sizing: border-box;
-      }
-
-      html,
-      body {
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        overflow: hidden;
-        background: #000;
-      }
-
-      #controls {
-        position: fixed;
-        z-index: 10;
-        top: max(12px, env(safe-area-inset-top));
-        right: max(12px, env(safe-area-inset-right));
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        max-width: min(420px, calc(100vw - 24px));
-      }
-
-      button {
-        min-width: 44px;
-        height: 44px;
-        padding: 0 12px;
-        border: 1px solid #344054;
-        border-radius: 12px;
-        color: #fff;
-        background: rgb(10 14 22 / 82%);
-        font: 700 14px/1 system-ui, sans-serif;
-        cursor: pointer;
-        backdrop-filter: blur(8px);
-      }
-
-      button:hover,
-      button:focus-visible {
-        background: rgb(25 32 45 / 94%);
-        outline: 2px solid #75d8ff;
-        outline-offset: 2px;
-      }
-
-      #view-toggle[aria-pressed="true"] {
-        border-color: #75d8ff;
-        background: #17465b;
-      }
-
-      button:disabled {
-        opacity: 0.5;
-        cursor: progress;
-      }
-
-      dialog {
-        width: min(340px, calc(100vw - 32px));
-        border: 1px solid #344054;
-        border-radius: 14px;
-        color: #fff;
-        background: #0a0e16;
-        font: 15px/1.8 system-ui, sans-serif;
-      }
-
-      dialog::backdrop {
-        background: rgb(0 0 0 / 70%);
-      }
-
-      dialog p {
-        margin: 0 0 14px;
-      }
-
-      dialog button {
-        width: 100%;
-      }
-    </style>
-    <link rel="stylesheet" href="./player-customization.css?v=3">
-    <link rel="stylesheet" href="./save-management.css?v=2">
-    <link rel="stylesheet" href="./mobile-player.css?v=20261120-play-layout">
-  <link rel="stylesheet" href="/view-navigation.css">
+    <link rel="stylesheet" href="./mobile-player.css?v=20261212-2">
+    <link rel="stylesheet" href="./player-display.css?v=20261212-2">
+    <link rel="stylesheet" href="/view-navigation.css">
+    <link rel="stylesheet" href="./social-chat.css?v=20261212-frame">
+    <link rel="stylesheet" href="./player-customization.css?v=20261212">
+    <link rel="stylesheet" href="./save-management.css?v=20261212">
+    <link rel="stylesheet" href="./loading-progress.css?v=20261212-frame">
+    <link rel="stylesheet" href="./northstar-player.css?v=20261212-frame">
   </head>
   <body>
+    <a class="wordmark" href="/" target="_blank" rel="noopener noreferrer" aria-label="Northstar home (opens in a new tab)">
+      <svg class="brand" viewBox="0 0 32 32" width="37" height="37" aria-hidden="true">
+        <g id="northstar-mark">
+          <path fill="#72efc4" d="M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z"/>
+          <path fill="#16223a" d="M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4Z"/>
+          <path fill="#fff0a8" d="M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z"/>
+        </g>
+      </svg>
+      <span>Northstar</span>
+    </a>
+    <a id="field-guide" href="https://geothite.ryanculligan.com/pokedex/" target="_blank" rel="noopener noreferrer" aria-label="Minnesota Pokédex (opens in a new tab)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/></svg>Pokédex
+    </a>
     <nav id="view-navigation" aria-label="Game view">
-      <a href="/?view=2d" data-view="2d">2D</a>
-      <a href="/?view=3d" data-view="3d" hidden>3D</a>
-      <a href="/?view=tui" data-view="tui">TUI</a>
+      <a href="/?view=2d" data-view="2d" title="Classic pixel art"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>2D</a>
+      <a href="/?view=3d" data-view="3d" title="3D view" hidden><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m10 2 7 4v8l-7 4-7-4V6zm0 16v-8L3 6m7 4 7-4"/></svg>3D</a>
+      <a href="/?view=tui" data-view="tui" title="Terminal view"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m3 5 5 5-5 5m7 0h7"/></svg>TUI</a>
       <button id="tui-style-toggle" type="button" hidden>Text</button>
     </nav>
-    <main id="game-stage" aria-label="Geothite game">
+    <main id="game-stage" aria-label="Northstar game">
       <canvas id="crystal-canvas" tabindex="0" aria-label="Game screen. Use a controller or arrow keys or WASD, Z, X and Space. Enter opens chat."></canvas>
       <section id="tui-surface" hidden aria-label="Game terminal"><pre id="tui-screen" aria-live="off"></pre><canvas id="tui-canvas" aria-hidden="true"></canvas></section>
-      <div id="loading" role="status"><div class="loading-card"><h1 id="loading-message">Loading game</h1><div id="game-loading-assets"></div></div></div>
+      <div id="loading">
+        <svg class="lake" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true" shape-rendering="crispEdges">
+          <defs>
+            <linearGradient id="sky" x2="0" y2="1">
+              <stop stop-color="#050e28"/><stop offset=".36" stop-color="#152b60"/>
+              <stop offset=".63" stop-color="#6159a6"/><stop offset=".82" stop-color="#ed7692"/>
+              <stop offset=".94" stop-color="#ffb278"/><stop offset="1" stop-color="#ffda8c"/>
+            </linearGradient>
+            <linearGradient id="lake-water" x2="0" y2="1">
+              <stop stop-color="#cb83a1"/><stop offset=".14" stop-color="#62679a"/>
+              <stop offset=".46" stop-color="#203963"/><stop offset=".85" stop-color="#0a162c"/>
+            </linearGradient>
+            <radialGradient id="sunlight">
+              <stop stop-color="#ffcf83"/><stop offset=".55" stop-color="#ffab77" stop-opacity=".55"/>
+              <stop offset="1" stop-color="#ff8c78" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="afterglow" x2="0" y2="1">
+              <stop stop-color="#fff9cc"/><stop offset="1" stop-color="#ffdf95"/>
+            </linearGradient>
+            <linearGradient id="aurora" x2="0" y2="1">
+              <stop stop-color="#3bedff" stop-opacity="0"/>
+              <stop offset=".55" stop-color="#14d6cf" stop-opacity=".18"/>
+              <stop offset=".85" stop-color="#23e4bd" stop-opacity=".48"/>
+              <stop offset="1" stop-color="#68ffda" stop-opacity=".76"/>
+            </linearGradient>
+            <pattern id="curtain" y="-23" width="11" height="80" patternUnits="userSpaceOnUse">
+              <rect width="11" height="80" fill="url(#aurora)"/>
+              <path fill="url(#aurora)" opacity=".52" d="M1 31h1v49H1zM3 39h2v41H3zM8 14h1v66H8z"/>
+            </pattern>
+            <path id="polar-light" d="M-6 -22H190v38h-14v2h-13v2h-9v2h-9v3h-7v3h-6v3h-5v4h-6v4h-4v4h-5v3h-6v3h-7v3h-7v2h-9v1H71v-1H61v-2h-9v-3H41v-3H29v-2H17v1H7v3H-6z"/>
+            <path id="goose" d="M0 0h3v1h2v1h2V1h2V0h3v1h-2v1H8v1H7v1H5V3H4V2H2V1H0z"/>
+            <path id="star" d="M0 -3h1v2h1v1h2v1H2v1H1v2H0V2h-1V1h-2V0h2v-1h1z"/>
+            <path id="fir" d="M0 0h1v4h1v3h1v1H2v2h1v2h1v1H2v2h1v1h1v2h1v1H3v2h2v2h1v1h-3v1h1v1h2v2h2v1H6v1H4v-1H2v6h-3v-5h-2v1h-3v-1h-1v-1h2v-2h1v-1h2v-2h-3v-1h1v-2h1v-1h1v-2h-2v-1h1v-2h2v-2h-2v-1h1v-2h1V8h-1V7h1V4h1z"/>
+            <g id="grove">
+              <use href="#fir" transform="translate(0 12) scale(.69)"/>
+              <use href="#fir" transform="translate(6 6) scale(.86)"/>
+              <use href="#fir" x="13"/><use href="#fir" transform="translate(21 15) scale(.6)"/>
+              <use href="#fir" transform="translate(26 7) scale(.82)"/>
+              <use href="#fir" transform="translate(33 10) scale(.77)"/>
+            </g>
+            <g id="woods">
+              <use href="#grove"/><use href="#grove" transform="translate(68 5) scale(-.85 .85)"/>
+              <use href="#grove" x="72" y="1"/>
+            </g>
+            <g id="stars">
+              <path fill="#bdcffa" d="M12 8h1v1h-1zM21 21h1v1h-1zM32 9h1v1h-1zM25 36h1v1h-1zM38 29h1v1h-1zM50 48h1v1h-1zM63 24h1v1h-1zM68 51h1v1h-1zM87 34h1v1h-1zM79 17h1v1h-1zM90 8h1v1h-1zM6 47h1v1H6zM96 45h1v1h-1z"/>
+              <path fill="#768bc5" d="M13 37h1v1h-1zM45 15h1v1h-1zM35 13h1v1h-1zM55 27h1v1h-1zM58 7h1v1h-1zM71 8h1v1h-1zM78 44h1v1h-1zM95 20h1v1h-1zM44 59h1v1h-1zM24 52h1v1h-1z"/>
+            </g>
+          </defs>
+          <g id="north-shore">
+            <path fill="url(#sky)" d="M0 0h400v118H0z"/>
+            <ellipse cx="253" cy="96" rx="94" ry="48" fill="url(#sunlight)"/>
+            <g class="northern-lights" fill="url(#curtain)">
+              <use href="#polar-light" y="8" opacity=".6"/>
+              <use href="#polar-light" transform="translate(405 7) scale(-1.18 .92)"/>
+              <use href="#polar-light" transform="translate(-30 -6) scale(1.2 .7)"/>
+              <use href="#polar-light" transform="translate(428 -8) scale(-.92 .8)" opacity=".8"/>
+            </g>
+            <use href="#stars"/><use href="#stars" transform="translate(200 -5) scale(-1 1)"/>
+            <use href="#stars" x="199" y="4"/><use href="#stars" transform="translate(400 -2) scale(-1 1)"/>
+            <g fill="#fff1bf" class="glints">
+              <use href="#star" x="74" y="24"/><use href="#star" x="96" y="50"/>
+              <use href="#star" x="128" y="12"/><use href="#star" x="314" y="21"/>
+              <use href="#star" x="346" y="13"/>
+            </g>
+            <g fill="#9bfbec">
+              <use href="#star" transform="translate(65 63) scale(.65)"/>
+              <use href="#star" transform="translate(120 24) scale(.7)"/>
+              <use href="#star" transform="translate(230 30) scale(.75)"/>
+              <use href="#star" transform="translate(319 56) scale(.6)"/>
+              <use href="#star" transform="translate(378 32) scale(.75)"/>
+            </g>
+            <!-- The stepped edges of the clouds, sun and shoreline share one pixel grid. -->
+            <path fill="#665c9a" d="M0 55h18v3h9v2h10v4h24v2h5v2h15v1H0zM337 69h16v-3h13v-5h12v-2h17v-4h5v18h-63zM85 62h15v1H85z"/>
+            <path fill="#e38ba6" d="M0 70h62v2h8v1H0zM31 80h29v-3h6v-2h18v2h9v2h10v2h29v2H31zM88 85h31v1H88zM280 80h13v-2h21v-3h8v-3h30v2h25v8h-97zM307 67h22v1h-22z"/>
+            <path fill="url(#afterglow)" d="M249 72h9v1h3v1h2v2h2v2h1v2h1v3h1v8h-1v3h-1v2h-1v2h-2v2h-2v1h-3v1h-9v-1h-3v-1h-2v-2h-2v-2h-1v-2h-1v-3h-1v-8h1v-3h1v-2h1v-2h2v-2h2v-1h3z"/>
+            <path fill="#ffb486" d="M197 88h32v-1h6v2h10v1h-48zM212 93h37v1h-37zM256 95h42v-2h19v4h-61zM263 83h24v1h-24zM276 86h25v1h-25zM75 83h75v2H75zM133 90h12v-2h25v1h9v2h-46zM183 91h9v1h-9z"/>
+            <path fill="#ffda99" d="M129 85h21v1h-21zM170 91h9v1h-9zM226 96h22v1h-22zM264 97h42v1h-42zM257 100h22v1h-22z"/>
+            <g fill="#2c244b">
+              <use href="#goose" x="203" y="81"/>
+              <use href="#goose" transform="translate(190 77) scale(.68)"/>
+              <use href="#goose" transform="translate(217 76) scale(.54)"/>
+            </g>
+            <path fill="#8b6188" d="M0 80h97v4h12v3h12v3h7v1h6v-2h9v-1h6v2h5v2h6v2h11v2h9v2h4v2h9v-1h4v-2h5v-1h6v2h6v3h4v1h8v2h5v1h14v-2h18v-2h5v-2h6v-2h5v-3h6v-1h8v-3h6v-3h4v-1h14v2h6v2h6v-4h8v-6h63v38H0z"/>
+            <path fill="#554d80" d="M0 79h84v3h10v3h8v2h5v3h7v2h10v3h22v2h4v2h13v2h9v3h18v1h6v2h7v2h18v2h20v-1h11v-2h12v-2h9v-2h12v-3h8v-2h9v-2h8v-2h8v-3h11v-3h8v-2h13v-2h8v-6h42v41H0z"/>
+            <g fill="#384275">
+              <use href="#woods" transform="translate(110 95) scale(.47)"/>
+              <use href="#woods" transform="translate(161 102) scale(.36)"/>
+              <use href="#woods" transform="translate(199 108) scale(.22)"/>
+              <use href="#woods" transform="translate(242 108) scale(.24)"/>
+              <use href="#woods" transform="translate(267 103) scale(.36)"/>
+              <use href="#woods" transform="translate(300 96) scale(.52)"/>
+              <path d="M0 91h89v7h36v6h23v4h28v3h17v2h12v1h18v1h22v-1h15v-2h19v-3h25v-5h33V85h63v33H0z"/>
+            </g>
+            <path fill="url(#lake-water)" d="M0 117h400v83H0z"/>
+            <path fill="#f0a498" d="M202 117h83v1h-83zM181 120h76v1h-76zM219 122h42v1h-42zM232 126h47v1h-47zM228 130h27v1h-27zM245 135h31v1h-31zM250 142h10v1h-10z"/>
+            <path class="sun-trail" fill="#ffe3a5" d="M237 117h31v1h-31zM233 119h40v1h-40zM246 121h15v1h-15zM239 123h24v1h-24zM245 125h24v1h-24zM242 127h14v1h-14zM250 129h16v1h-16zM242 132h21v1h-21zM250 136h12v1h-12zM246 140h7v1h-7zM257 146h4v1h-4z"/>
+            <path fill="#9382ad" d="M167 121h25v1h-25zM209 125h17v1h-17zM172 127h28v1h-28zM279 128h18v1h-18zM208 131h12v1h-12zM184 133h15v1h-15zM226 137h11v1h-11zM268 138h6v1h-6zM150 137h19v1h-19z"/>
+            <path fill="#425983" d="M151 124h36v1h-36zM119 129h44v1h-44zM274 130h27v1h-27zM162 136h29v1h-29zM198 137h18v1h-18zM145 145h30v1h-30zM178 142h23v1h-23zM120 152h19v1h-19zM192 153h14v1h-14zM222 145h8v1h-8zM238 151h13v1h-13zM269 143h20v1h-20z"/>
+            <g fill="#273763">
+              <use href="#woods" transform="translate(65 81) scale(.95)"/>
+              <use href="#woods" transform="translate(145 103) scale(.48)"/>
+              <use href="#woods" transform="translate(365 89) scale(-.9 .9)"/>
+              <path d="M0 99h117v5h15v3h16v3h10v3h10v2h11v2h10v1h14v2H0zM400 100h-85v6h-9v4h-8v3h-9v3h-10v2h-9v2h130z"/>
+            </g>
+            <g fill="#15264c">
+              <use href="#woods" transform="translate(10 73) scale(1.15)"/>
+              <use href="#grove" transform="translate(91 73) scale(1.4)"/>
+              <use href="#grove" transform="translate(150 95) scale(.85)"/>
+              <use href="#woods" transform="translate(400 76) scale(-1.06 1.06)"/>
+              <use href="#grove" transform="translate(325 79) scale(-1.25 1.25)"/>
+              <path d="M0 108h120v4h14v6h26v2h9v2h13v1h5v2h-38v2H0zM400 111h-96v4h-13v3h-5v2h-9v2h-6v2h12v2h15v2h102z"/>
+            </g>
+            <!-- Cabin, warm windows, and a little landing on the near bank. -->
+            <g transform="translate(124 100)">
+              <path fill="#10203a" d="M4 13h35v12H4zM25 3h4v8h-4z"/>
+              <path fill="#57405a" d="M6 13h13v11H6zM20 14h18v8H20z"/>
+              <path fill="#271e3e" d="M0 14v-2h2v-2h2V8h2V6h2V4h2V2h21v2h2v2h2v2h2v2h2v2h2v3H20v-2h-2v-2h-2V9h-2V7h-2V6h-1v2H9v2H7v2H5v2z"/>
+              <path fill="#995365" d="M13 3h18v2h2v2h2v2h2v2h2v2H23v-2h-2V9h-2V7h-2V5h-4z"/>
+              <path fill="#f79871" d="M10 2h21v1H10zM31 4h2v1h-2zM33 6h2v1h-2zM35 8h2v1h-2zM28 0h4v2h-4z"/>
+              <path fill="#ffb358" d="M9 15h6v9H9zM22 16h5v5h-5zM31 16h5v5h-5zM11 10h2v2h-2z"/>
+              <path fill="#fff2a9" d="M10 16h4v5h-4zM23 17h3v3h-3zM32 17h3v3h-3z"/>
+              <path fill="#412b43" d="M24 16h1v5h-1zM33 16h1v5h-1z"/>
+              <path fill="#0c1a34" d="M0 23h10v1h5v-1h10v2h15v2H24v2h24v2h-3v4h-2v-4H30v3h-2v-3H0z"/>
+              <path fill="#d58671" d="M19 28h29v1H19zM47 25h1v3h-1zM16 26h5v1h-5z"/>
+            </g>
+            <path fill="#e69975" d="M134 132h8v1h-8zM145 134h16v1h-16zM133 136h6v1h-6zM148 138h6v1h-6zM156 141h4v1h-4zM135 143h3v1h-3z"/>
+            <!-- The canoe sits against the reflection, below the far shore. -->
+            <g transform="translate(204 121)">
+              <path fill="#1a2246" d="M0 8h2v1h3v1h25V9h3V8h2v2h-2v2h-3v1h-3v1H8v-1H5v-1H2v-2H0zM13 2h4v1h1v3h-2v1h2v1h2v3h-9V8h1V7h2V6h-1z"/>
+              <path fill="#ffb375" d="M14 2h3v1h2v1h-2V3h-3zM5 10h7v1H5zM23 10h7v1h-7z"/>
+              <path fill="#122043" d="M21 5h1v4h-1v3h-1v1h1v3h-1v1h-2v-3h1v-3h1V8h1z"/>
+              <path fill="#273561" d="M5 15h12v1H5zM22 15h7v1h-7zM11 17h6v1h-6z"/>
+              <path fill="#ffc899" d="M26 14h10v1H26zM22 16h4v1h-4zM31 16h8v1h-8z"/>
+            </g>
+            <g fill="#0b1933">
+              <use href="#grove" transform="translate(38 50) scale(2.3)"/>
+              <use href="#grove" transform="translate(80 79) scale(1.32)"/>
+              <use href="#grove" transform="translate(374 54) scale(-2.2 2.2)"/>
+              <use href="#grove" transform="translate(324 89) scale(-1.22 1.22)"/>
+              <path d="M0 96h70v13h20v10h10v4h23v4h9v3h-8v3h-16v2H0zM400 109h-66v10h-22v6h-11v3h-14v3h-8v2h14v3h107z"/>
+            </g>
+            <g fill="#081326">
+              <use href="#grove" transform="translate(-20 9) scale(3.6)"/>
+              <use href="#fir" transform="translate(72 65) scale(2.7)"/>
+              <use href="#fir" transform="translate(95 97) scale(1.6)"/>
+              <use href="#grove" transform="translate(442 15) scale(-3.9 3.9)"/>
+              <use href="#fir" transform="translate(306 73) scale(2.5)"/>
+              <path d="M0 115h65v10h12v7h14v3h11v4h12v3h9v3h9v2h10v3h13v4h22v2h32v-1h29v-2h19v-3h11v-3h12v-5h14v-4h14v-8h20v-10h72v80H0z"/>
+            </g>
+            <path fill="#ffdd8f" d="M58 118h1v1h-1zM72 111h1v1h-1zM85 125h1v1h-1zM96 117h1v1h-1zM110 138h1v1h-1zM300 121h1v1h-1zM315 107h1v1h-1zM322 128h1v1h-1zM359 114h1v1h-1zM288 138h1v1h-1z"/>
+          </g>
+        </svg>
+        <h1 class="game-title">
+          <span class="visually-hidden">Northstar</span>
+          <svg viewBox="0 0 196 56" aria-hidden="true">
+            <defs>
+              <linearGradient id="ice" x2="0" y2="1">
+                <stop stop-color="#fff6ce"/><stop offset=".24" stop-color="#fffefa"/>
+                <stop offset=".58" stop-color="#edfaff"/><stop offset=".58" stop-color="#c1faff"/>
+                <stop offset=".9" stop-color="#83eada"/><stop offset=".9" stop-color="#53bcbf"/>
+              </linearGradient>
+              <!-- Draw each letter on the same 18 by 20 grid. -->
+              <g id="northstar-letters" fill-rule="evenodd" shape-rendering="crispEdges">
+                <path transform="translate(5)" d="M0 0h6v3h2v3h2v3h2v2h1V0h5v20h-6v-3h-2v-3H8v-3H6V9H5v11H0z"/>
+                <path transform="translate(26)" d="M0 4h2V2h2V0h10v2h2v2h2v12h-2v2h-2v2H4v-2H2v-2H0zM5 5v10h8V5z"/>
+                <path id="northstar-r" transform="translate(47)" d="M0 0h14v2h2v2h2v7h-2v2h-2v1h2v3h2v3h-6v-3h-2v-3H5v6H0zM5 5v5h8V5z"/>
+                <path id="northstar-t" transform="translate(68)" d="M0 0h18v5h-6v15H6V5H0z"/>
+                <path transform="translate(89)" d="M0 0h5v8h8V0h5v20h-5v-7H5v7H0z"/>
+                <path transform="translate(110)" d="M0 4h2V2h2V0h14v5H5v3h10v2h3v7h-2v2h-2v1H0v-5h13v-3H3v-2H0z"/>
+                <use href="#northstar-t" x="63"/>
+                <path transform="translate(152)" d="M0 6h2V3h2V1h2V0h6v1h2v2h2v3h2v14h-5v-5H5v5H0zM5 7v4h8V7h-2V5H7v2z"/>
+                <use href="#northstar-r" x="126"/>
+              </g>
+            </defs>
+            <g shape-rendering="crispEdges">
+              <g fill="#a1ffed">
+                <path d="M48 9h34v-1h3v1h5v1h-5v1h-3v-1H48zM148 9h-34v-1h-3v1h-5v1h5v1h3v-1h34z"/>
+                <use href="#northstar-mark" transform="translate(89 0) scale(.5625)"/>
+              </g>
+              <g transform="translate(0 20)" fill="#09152f">
+                <use href="#northstar-letters" y="2" stroke="#09152f" stroke-width="3"/>
+                <use href="#northstar-letters" stroke="#09152f" stroke-width="3"/>
+                <use href="#northstar-letters" y="1.3" fill="#386398"/>
+                <use href="#northstar-letters" fill="url(#ice)"/>
+              </g>
+              <path fill="#ffe39b" d="M33 51h29v-1h3v3h-3v-1H33zM163 51h-29v-1h-3v3h3v-1h29z"/>
+            </g>
+            <text x="99" y="53.5" text-anchor="middle" fill="#fff2c4" letter-spacing="2.2" font-size="5.8" font-weight="750">MINNESOTA</text>
+          </svg>
+        </h1>
+        <div class="transfer-panel">
+          <p id="loading-message" role="status">Connecting…</p>
+          <div id="game-loading-assets"></div>
+        </div>
+      </div>
     </main>
+    <footer id="key-reminders" aria-label="Keyboard shortcuts">
+      <span><kbd>WASD</kbd> Move</span>
+      <span><kbd>Z</kbd> Confirm</span>
+      <span><kbd>X</kbd> Back</span>
+      <span><kbd data-start-key>Space</kbd> Start</span>
+      <span><kbd data-select-key>Backspace</kbd> Select</span>
+      <span class="chat-key"><kbd data-chat-key>Enter</kbd> Chat</span>
+      <button type="button" id="open-controls" aria-haspopup="dialog" aria-keyshortcuts="?" title="Show controls (?)"><kbd aria-hidden="true">?</kbd> All controls</button>
+    </footer>
     <fieldset id="touch-controls" aria-label="Game controls" disabled>
       <legend class="visually-hidden">Game controls</legend>
       <div id="dpad" role="group" aria-label="Direction pad">
@@ -130,31 +272,100 @@
         <button type="button" data-game-button="a" aria-label="A, confirm or interact">A</button>
       </div>
     </fieldset>
-    <dialog id="startup-error" aria-label="Unable to start game">
+    <dialog id="startup-error" aria-labelledby="error-title" aria-describedby="startup-error-message">
+      <h2 id="error-title">Northstar couldn’t start</h2>
       <p id="startup-error-message"></p>
-      <button id="retry-start" type="button">Reload</button>
-      <button id="reset-local-saves" type="button">Delete local saves and restart</button>
+      <button id="retry-start" class="primary" type="button">Try again</button>
     </dialog>
-    <button id="mute" type="button" aria-label="Enable sound" aria-pressed="false" title="Enable sound"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="sound-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="sound-slash" d="m16 9 5 6m0-6-5 6"/></svg></button>
+    <div id="quick-actions">
+      <button id="quick-saves" aria-label="Save games" title="Save games" aria-haspopup="dialog" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h12l5 5v12H3V3zM8 3v6h7V3M7 20v-7h10v7"/></svg>
+      </button>
+      <button id="quick-fullscreen" aria-label="Enter fullscreen" title="Enter fullscreen" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></svg>
+      </button>
+    </div>
+    <button id="mute" type="button" disabled aria-label="Sound available after loading" aria-pressed="false" title="Sound available after loading"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5z"/><path class="sound-waves" d="M15 9a4.5 4.5 0 0 1 0 6m3-10a9 9 0 0 1 0 14"/><path class="sound-slash" d="m16 9 6 6m0-6-6 6"/></svg></button>
     <details id="player-options">
-    <summary aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><path d="M10 4v6m4-6v6M14 14v6m4-6v6"/></svg></summary>
-    <div id="settings-backdrop" aria-hidden="true"></div>
-    <nav id="controls" aria-label="Game settings">
-      <div class="settings-heading"><strong>Settings</strong><button id="close-settings" type="button">Done</button></div>
-      <button id="view-toggle" type="button" aria-label="Switch to 3D view" aria-pressed="false" title="Switch to 3D view" disabled hidden>3D view</button>
-      <button id="save-games" type="button" disabled>Save games</button>
-      <button id="personalization" type="button" hidden>Personalization</button>
-      <span id="personalization-notice" role="status"></span>
-      <button id="fullscreen" type="button" aria-label="Fullscreen">Fullscreen</button>
-      <button id="help" type="button" aria-label="Controls">How to play</button>
-
-    </nav>
+      <summary aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><path d="M10 4v6m4-6v6M14 14v6m4-6v6"/></svg><span>Settings</span></summary>
+      <div id="settings-backdrop" aria-hidden="true"></div>
+      <nav id="controls" aria-label="Game settings">
+        <header class="menu-header"><strong>Settings</strong><button id="close-settings" type="button">Done</button></header>
+        <button id="save-games" type="button" disabled aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h12l5 5v12H3V3zM8 3v6h7V3M7 20v-7h10v7"/></svg>
+          Save games
+        </button>
+        <button id="personalization" type="button" hidden aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>
+          Personalization
+        </button>
+        <span id="personalization-notice" role="status"></span>
+        <button id="display" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M9 21h6m-3-4v4M7 10.5h4m-2-2v4m6-1h.1m2-2h.1"/></svg>
+          Display &amp; controls
+        </button>
+        <button id="help" type="button" aria-label="How to play" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8c4 0 5 4 6 11a3 3 0 0 1-5 3l-3-3h-4l-3 3a3 3 0 0 1-5-3C3 9 4 5 8 5Z M6 11h4m-2-2v4m7-1h.1m2-2h.1"/></svg>
+          How to play
+        </button>
+        <button id="view-toggle" type="button" aria-label="Switch to 3D view" aria-pressed="false" title="Switch to 3D view" disabled hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5"/></svg>
+          3D view
+        </button>
+        <button id="reset-camera" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/><circle cx="12" cy="12" r="2"/></svg>
+          Reset 3D camera
+        </button>
+        <button id="fullscreen" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+          Fullscreen
+        </button>
+      </nav>
     </details>
+    <dialog id="display-dialog" aria-labelledby="display-title">
+      <form method="dialog">
+        <header class="menu-header"><h2 id="display-title">Display &amp; controls</h2><button value="apply">Done</button></header>
+        <div class="menu-body">
+          <fieldset class="appearance">
+            <legend>Interface colors</legend>
+            <label><input type="radio" name="theme" value="lake" checked><span><i></i>Lake</span></label>
+            <label><input type="radio" name="theme" value="dusk"><span><i></i>Dusk</span></label>
+            <label><input type="radio" name="theme" value="contrast"><span><i></i>Contrast</span></label>
+          </fieldset>
+          <label class="display-switch deck-switch">On-screen controls<input type="checkbox" name="deck" checked></label>
+          <section class="touch-layout">
+            <div class="deck-preview" aria-hidden="true"><i></i><span></span><b></b></div>
+            <fieldset>
+              <legend>Direction pad</legend>
+              <label><input type="radio" name="pad" value="left" checked><span>Left</span></label>
+              <label><input type="radio" name="pad" value="right"><span>Right</span></label>
+            </fieldset>
+            <fieldset>
+              <legend>Button size</legend>
+              <label><input type="radio" name="size" value="compact"><span>Compact</span></label>
+              <label><input type="radio" name="size" value="auto" checked><span>Auto</span></label>
+              <label><input type="radio" name="size" value="large"><span>Large</span></label>
+            </fieldset>
+            <small>Buttons adapt to fit your screen when you rotate.</small>
+          </section>
+          <label class="display-switch reminders">Keyboard reminders on wide screens<input type="checkbox" name="reminders" checked></label>
+          <label class="display-switch">Chat previews over the game<input type="checkbox" name="previews" checked></label>
+          <div class="display-actions">
+            <button type="reset">Use defaults</button>
+            <button type="button" data-dismiss>Cancel</button>
+          </div>
+          <p role="status"></p>
+        </div>
+      </form>
+    </dialog>
     <dialog id="save-games-dialog" aria-labelledby="save-games-title">
       <header class="menu-header"><h2 id="save-games-title">Save games</h2><button type="button" data-close>Done</button></header>
       <div class="menu-body">
-        <p data-summary class="save-summary"></p>
-        <button class="save-primary" type="button" data-action="save">Save now</button>
+        <div class="trainer-card">
+          <svg viewBox="48 56 302 82" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#north-shore"/></svg>
+          <div><small>Local save</small><p data-summary class="save-summary"></p></div>
+        </div>
+        <button class="primary save-primary" type="button" data-action="save">Save now</button>
         <p class="menu-caption">Back up or share your last saved progress.</p>
         <div class="save-actions">
           <button type="button" data-action="download">Download backup</button>
@@ -172,7 +383,11 @@
           <label class="save-file-button" for="save-import">Choose file<input id="save-import" type="file" accept=".crystalsave,application/octet-stream"></label>
         </div>
         <section data-confirmation hidden aria-label="Confirm save replacement">
-          <p></p><div class="save-actions"><button type="button" data-cancel>Cancel</button><button type="button" data-confirm>Confirm &amp; restart</button></div>
+          <p id="save-confirmation-message"></p>
+          <div class="save-actions">
+            <button type="button" data-cancel aria-describedby="save-confirmation-message">Cancel</button>
+            <button type="button" data-confirm aria-describedby="save-confirmation-message">Confirm &amp; restart</button>
+          </div>
         </section>
         <p role="status" aria-live="polite"></p>
         <button type="button" data-action="delete">Delete saved game</button>
@@ -180,9 +395,13 @@
     </dialog>
     <dialog id="personalization-dialog" aria-labelledby="personalization-title">
       <form>
-<header class="menu-header"><h2 id="personalization-title">Personalization</h2><button type="button" data-close>Done</button></header>
+        <header class="menu-header"><h2 id="personalization-title">Personalization</h2><button type="button" data-close>Done</button></header>
         <div class="menu-body">
-        <p class="intro">Set your name and appearance in the game and online.</p>
+        <div class="trainer-details">
+        <div class="trainer-card">
+          <svg viewBox="48 56 302 82" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#north-shore"/></svg>
+          <div><strong data-trainer-name></strong><span data-trainer-handle></span></div>
+        </div>
         <label for="trainer-name">Trainer name</label>
         <input id="trainer-name" name="name" maxlength="8" required autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="trainer-name-help">
         <small id="trainer-name-help">Up to 8 characters.</small>
@@ -192,48 +411,93 @@
         <label for="trainer-sprite">Player sprite</label>
         <select id="trainer-sprite" name="sprite"><option value="0">Chris</option><option value="1">Kris</option></select>
         <small>Your in-game appearance.</small>
-        <div class="actions"><button type="submit">Save changes</button></div>
+        <div class="actions"><button class="primary" type="submit">Save changes</button></div>
         <p role="status" aria-live="polite"></p>
-        <fieldset class="key-bindings"><legend>Keyboard bindings</legend>
-          <small>Saved on this browser. Arrow keys and WASD move. Z (A) and X (B) keep their keys.</small>
+        </div>
+        <details class="keyboard-settings"><summary>Keyboard bindings</summary>
+        <fieldset class="key-bindings" aria-label="Keyboard bindings">
+          <small>Choose a shortcut or press Record and type a key. Reusing a key swaps the two shortcuts.</small>
           <label for="chat-key">Open chat</label><select id="chat-key" name="chat-key"></select>
+          <button type="button" data-record="chat-key" aria-label="Record Open chat key" aria-pressed="false">Record</button>
           <label for="start-key">Game Start</label><select id="start-key" name="start-key"></select>
+          <button type="button" data-record="start-key" aria-label="Record Game Start key" aria-pressed="false">Record</button>
           <label for="select-key">Game Select</label><select id="select-key" name="select-key"></select>
-          <small>Enter sends messages while typing in chat. Escape closes chat.</small>
+          <button type="button" data-record="select-key" aria-label="Record Game Select key" aria-pressed="false">Record</button>
+          <small>WASD and arrows move, Z confirms and X goes back. While typing in chat, Enter sends and Escape closes.</small>
           <div class="actions"><button type="button" data-save-bindings>Save key bindings</button><button type="button" data-reset-bindings>Use defaults</button></div>
-          <p id="key-bindings-status" aria-live="polite"></p>
         </fieldset>
+        <p id="key-bindings-status" aria-live="polite"></p>
+        </details>
         </div>
       </form>
     </dialog>
     <dialog id="help-dialog" aria-labelledby="help-title">
       <header class="menu-header"><h2 id="help-title">How to play</h2><button id="close-help" type="button">Done</button></header>
       <div class="menu-body">
-        <p class="menu-caption">Use A to interact and START to open the game menu. On a keyboard, use Z and <span data-start-key>Space</span>.</p>
-        <dl class="help-controls"><dt>D-pad</dt><dd>Hold a direction to move. Slide your thumb to turn.</dd><dt>A</dt><dd>Talk, interact, confirm.</dd><dt>B</dt><dd>Go back.</dd><dt>START</dt><dd>Open the game menu or skip the intro.</dd><dt>SELECT</dt><dd>Use the registered item.</dd></dl>
-        <details open data-voxel-controls hidden><summary>3D camera</summary><p>Drag the world to rotate and tilt. Two-finger trackpad scrolling rotates horizontally and zooms vertically; pinch zooms. Gamepad Select cycles close orbit, wide orbit, and first person. On touchscreens, drag up or down to zoom in orbit view, or look in first person.</p></details>
-        <details><summary>Keyboard &amp; controller</summary><p>Arrow keys / WASD / left stick: move. Z / bottom face button: confirm. X / right face button: back. <span data-start-key>Space</span> / Start: menu. <span data-select-key>Backspace</span> / Back / View: Select. <span data-voxel-controls>Right stick: rotate and zoom in orbit; look in first person. Gamepad Select cycles close orbit, wide orbit, and first person. </span>On Steam Deck, use a Gamepad layout.</p></details>
-        <details><summary>Online &amp; chat</summary><p>Open chat to find nearby trainers, send messages, and request a battle or trade. You can also face a trainer and press A. <span data-chat-key>Enter</span> opens chat; Escape returns to the game.</p></details>
+        <table class="help-controls" aria-label="Game controls">
+          <thead><tr><th>Action</th><th>Game</th><th>Keyboard</th></tr></thead>
+          <tbody>
+            <tr><th>Move</th><td>D-pad</td><td>Arrows / WASD</td></tr>
+            <tr><th>Talk or confirm</th><td><b class="key-a">A</b></td><td><kbd>Z</kbd></td></tr>
+            <tr><th>Go back</th><td><b class="key-b">B</b></td><td><kbd>X</kbd></td></tr>
+            <tr><th>Menu or skip intro</th><td>Start</td><td><kbd data-start-key>Space</kbd></td></tr>
+            <tr><th>Registered item</th><td>Select</td><td><kbd data-select-key>Backspace</kbd></td></tr>
+          </tbody>
+        </table>
+        <p class="touch-help">Hold the D-pad to move. Slide your thumb to turn.</p>
+        <details data-voxel-controls hidden><summary>3D camera</summary>
+          <p>Drag to rotate and tilt. On a touchscreen, drag vertically to zoom in orbit or look around in first person. Pinch to zoom.</p>
+          <p>On a trackpad, scroll sideways to rotate or vertically to zoom.</p>
+        </details>
+        <details><summary>Controller</summary>
+          <p>Move with the left stick or D-pad. The bottom face button confirms and the right one goes back. Press Start for the menu and Back or View to use Select.</p>
+          <p data-voxel-controls>The right stick controls the camera. Select cycles through close orbit, wide orbit and first person.</p>
+          <p>On Steam Deck, choose a Gamepad layout.</p>
+        </details>
+        <details><summary>Online &amp; chat</summary>
+          <p>Press <kbd data-chat-key>Enter</kbd> to chat and <kbd>Esc</kbd> to return to the game. Choose Nearby or face a trainer and press A.</p>
+          <p>Open Link Club to battle or trade across maps. Pick a mode to list yourself for five minutes, or invite someone already listed. Both trainers must agree.</p>
+          <p>Choose Whisper on a trainer’s name to chat privately. Select × beside their name to return to your public draft.</p>
+        </details>
+        <details><summary>Saves &amp; backups</summary>
+          <p>Open Settings and choose Save games to save in this browser. Download a backup before switching devices or clearing browser data.</p>
+          <p>A save link shares a copy of your last save. Anyone with the link can import that copy.</p>
+        </details>
         <details><summary>Agent tools</summary><p id="webmcp-status" role="status">Checking availability…</p></details>
+        <a class="guide-link" href="https://geothite.ryanculligan.com/pokedex/" target="_blank" rel="noopener noreferrer">Minnesota Pokédex <span aria-hidden="true">↗</span><span class="visually-hidden">(opens in a new tab)</span></a>
       </div>
     </dialog>
-    <link rel="stylesheet" href="./loading-progress.css">
-    <script type="module">
+    <script>
+      // A missing static import prevents the module itself from running.
+      const startupError = document.querySelector('#startup-error');
+      startupError.addEventListener('cancel', event => event.preventDefault());
+      document.querySelector('#retry-start').addEventListener('click', () => location.reload());
+      document.addEventListener('error', event => {
+        if (event.target.id !== 'game-client') return;
+        document.querySelector('#loading').hidden = true;
+        document.querySelector('#startup-error-message').textContent =
+          'The browser couldn’t load the game client. Check your connection and try again.';
+        startupError.showModal();
+      }, { capture: true });
+    </script>
+    <script type="module" id="game-client">
       import { createGameBridge, registerGameTools } from './webmcp.js';
       import { mountGamepadControls } from './gamepad-controls.js';
       import { mountGameAudio } from './audio-unlock.js?v=20261018-playback';
-      import { mountTouchControls } from './touch-controls.js?v=20261020-trusted-input';
-      import { mountRendererViews, mountViewNavigation, preferredRendererView } from './view-navigation.js';
-      import { mountViewToggle } from './view-toggle.js';
-      import { mountSaveManagement } from './save-management.js?v=2';
-      import { mountPlayerCustomization } from './player-customization.js?v=5';
-      import { mountSocialChat } from './social-chat.js?v=20260908-community-2';
+      import { mountTouchControls } from './touch-controls.js?v=20261212-2';
+      import { mountRendererViews, mountViewNavigation } from './view-navigation.js';
+      import { mountViewToggle } from './view-toggle.js?v=20261212-2';
+      import { mountSaveManagement } from './save-management.js?v=3';
+      import { mountPlayerCustomization } from './player-customization.js?v=7';
+      import { mountDisplaySettings } from './player-display.js?v=20261212-2';
+      import { mountSocialChat } from './social-chat.js?v=20261212-club';
       import { startOnlineSession, runWithPlayerLock } from './browser-session.js';
       import { createMidiPreparation } from './audio-worker-client.js';
       import { prepareMeshtasticBridge } from './meshtastic.js';
 
-      import { fetchAsset, loadWasm, mountAssetProgress } from './asset-progress.js';
-      const reportAsset = mountAssetProgress(document.querySelector('#game-loading-assets'), ['Game engine', 'Game data', 'Audio engine']);
+      import { fetchAsset, loadWasm, mountAssetProgress } from './asset-progress.js?v=20261212-2';
+      const reportAsset = mountAssetProgress(document.querySelector('#game-loading-assets'),
+        ['Game engine', 'Game data', 'Audio engine'], document.querySelector('#loading-message'));
       const meshtasticBridge = prepareMeshtasticBridge({ global: globalThis, navigator, document, location });
       const packRequests = new Map();
       globalThis.__crystalFetchPack = url => {
@@ -248,11 +512,15 @@
         return packRequests.get(key);
       };
       const canvas = document.querySelector('canvas');
-      let pendingRendererView = preferredRendererView(location, localStorage, localStorage.getItem('crystal.display.voxel') === 'true', false);
+      mountDisplaySettings({ document, window });
+      // Only Rust knows the pack's default and which preferences belong to it.
+      // During startup, keep explicit choices in the URL until the renderer binds.
+      let pendingRendererView;
       mountViewNavigation({ document, location, history,
         allow3D: false,
-        currentMode: () => pendingRendererView,
-        setMode: mode => { pendingRendererView = mode; localStorage.setItem('crystal.display.mode', mode); },
+        currentMode: () => pendingRendererView ?? new URLSearchParams(location.search).get('view') ??
+          (location.pathname.startsWith('/tui') ? 'tui' : null),
+        setMode: mode => { pendingRendererView = mode; },
       });
       const fitMenuViewport = () => {
         const viewport = window.visualViewport;
@@ -263,7 +531,34 @@
       window.addEventListener('resize', fitMenuViewport);
       window.visualViewport?.addEventListener('resize', fitMenuViewport);
       window.visualViewport?.addEventListener('scroll', fitMenuViewport);
-      for (const id of ['close-settings', 'settings-backdrop']) document.getElementById(id).addEventListener('click', () => { document.querySelector('#player-options').open = false; canvas.focus({ preventScroll: true }); });
+      const options = document.querySelector('#player-options');
+      const closeSettings = () => {
+        options.open = false;
+        canvas.focus({ preventScroll: true });
+      };
+      document.querySelector('#close-settings').addEventListener('click', closeSettings);
+      document.querySelector('#settings-backdrop').addEventListener('click', closeSettings);
+      // The settings backdrop covers the game, so keep keyboard focus in the menu too.
+      options.addEventListener('toggle', () => {
+        if (options.open) document.querySelector('#close-settings').focus({ preventScroll: true });
+      });
+      window.addEventListener('keydown', event => {
+        if (!options.open || document.querySelector('dialog[open]')) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          closeSettings();
+        } else if (event.key === 'Tab') {
+          const buttons = options.querySelectorAll('button:not([hidden]):enabled');
+          const first = options.querySelector('summary');
+          const last = buttons[buttons.length - 1];
+          if (!options.contains(document.activeElement) ||
+              document.activeElement === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          }
+        }
+      }, { capture: true });
       let cancelAgentInput = () => {};
       let resumeAudioFromInput = () => {};
       const touchControls = mountTouchControls({ document, window, canvas, onInput: event => {
@@ -276,46 +571,73 @@
       let movementAxes = () => {};
       mountGamepadControls({ document, window, canvas, controls: touchControls, onInput: () => cancelAgentInput(), onCamera: (axes, dt) => viewControls?.moveCamera(axes, dt), onCameraSelect: () => viewControls?.cycleCamera(), onMovement: (x,y,dpad) => movementAxes(x,y,dpad) });
       const fullscreenButton = document.querySelector('#fullscreen');
-      fullscreenButton.hidden = !document.fullscreenEnabled;
-      fullscreenButton.addEventListener('click', async () => {
+      const quickFullscreen = document.querySelector('#quick-fullscreen');
+      const syncFullscreen = () => {
+        const active = Boolean(document.fullscreenElement);
+        fullscreenButton.hidden = quickFullscreen.hidden = !document.fullscreenEnabled;
+        fullscreenButton.setAttribute('aria-pressed', String(active));
+        quickFullscreen.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+        quickFullscreen.setAttribute('aria-label', quickFullscreen.title);
+      };
+      syncFullscreen();
+      document.addEventListener('fullscreenchange', syncFullscreen);
+      const toggleFullscreen = async () => {
         try {
           if (document.fullscreenElement) {
             await document.exitFullscreen();
           } else {
             await document.documentElement.requestFullscreen();
           }
-        } catch { fullscreenButton.hidden = true; }
-        canvas.focus({ preventScroll: true });
+        } catch { fullscreenButton.hidden = quickFullscreen.hidden = true; }
+        closeSettings();
+      };
+      fullscreenButton.addEventListener('click', toggleFullscreen);
+      quickFullscreen.addEventListener('click', toggleFullscreen);
+      document.querySelector('#quick-saves').addEventListener('click', () => document.querySelector('#save-games').click());
+      document.querySelector('#reset-camera').addEventListener('click', () => {
+        viewControls?.resetCamera();
+        closeSettings();
       });
       const helpDialog = document.querySelector('#help-dialog');
-      document.querySelector('#help').addEventListener('click', () => { document.querySelector('#player-options').open = false; helpDialog.showModal(); });
-      document.querySelector('#close-help').addEventListener('click', () => { helpDialog.close(); canvas.focus({ preventScroll: true }); });
+      document.querySelector('#help').addEventListener('click', () => {
+        options.open = false;
+        helpDialog.showModal();
+      });
+      document.querySelector('#close-help').addEventListener('click', () => helpDialog.close());
+      document.querySelector('#open-controls').addEventListener('click', () => document.querySelector('#help').click());
+      window.addEventListener('keydown', event => {
+        if (event.key !== '?' || event.ctrlKey || event.metaKey || event.altKey || event.repeat ||
+            document.documentElement.classList.contains('flygon-embedded') ||
+            options.open || document.querySelector('dialog[open]') ||
+            (event.target !== canvas && event.target !== document.body)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        document.querySelector('#help').click();
+      }, { capture: true });
+      document.querySelector('#view-toggle').addEventListener('click', closeSettings);
+      for (const dialog of document.querySelectorAll('dialog')) {
+        dialog.addEventListener('close', () => {
+          if (!document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true });
+        });
+      }
       document.addEventListener('pointerdown', event => {
-        const options = document.querySelector('#player-options');
         if (!options.contains(event.target)) options.open = false;
       });
       canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
 
       const showStartupError = error => {
+        if (startupError.open) return;
         touchControls.releaseAll();
         document.querySelector('#touch-controls').disabled = true;
-        document.querySelector('#loading').hidden = true;
-        document.querySelector('#startup-error-message').textContent = String(error?.message ?? error);
-        const dialog = document.querySelector('#startup-error');
-        if (!dialog.open) dialog.showModal();
+        const loading = document.querySelector('#loading');
+        if (loading.hidden) document.querySelector('#error-title').textContent = 'Northstar stopped responding';
+        loading.hidden = true;
+        const message = String(error?.message ?? error);
+        document.querySelector('#startup-error-message').textContent = /Failed to fetch|NetworkError|Load failed/i.test(message)
+          ? 'The game couldn’t download a required file. Check your connection and try again.'
+          : message;
+        startupError.showModal();
       };
-      document.querySelector('#retry-start').addEventListener('click', () => location.reload());
-      document.querySelector('#reset-local-saves').addEventListener('click', () => {
-        try {
-          const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
-          for (const key of keys) {
-            if (key?.startsWith('crystal.save.v1.saves/')) localStorage.removeItem(key);
-          }
-          location.reload();
-        } catch (error) {
-          document.querySelector('#startup-error-message').textContent = `Could not delete local saves: ${error.message}`;
-        }
-      });
       const handleGlobalError = error => {
         // Safari extensions can reject their own messaging promises in the
         // page. Geothite does not use runtime.sendMessage; this specific error
@@ -338,6 +660,7 @@
         document.addEventListener('visibilitychange', () => {
           if (!document.hidden) serverClock.synchronize().catch(() => {});
         });
+        if (pendingRendererView) session.url.searchParams.set('view', pendingRendererView);
         history.replaceState(null, '', session.url);
         await runWithPlayerLock(navigator.locks, session.playerId, async () => {
           let audioResolve, audioReject;
@@ -398,12 +721,11 @@
           // only after the actual game loop has produced its first observation.
           await createGameBridge(wasm, { timeoutMs: 120000 }).execute({ kind: 'observe' });
           const gameDataBytes = await gameDataReady;
+          if (startupError.open) return;
           // The first observation proves Rust has consumed its owned pack.
           // Keep only progress counts after startup, not the download buffer.
           packRequests.clear();
           reportAsset({ label: 'Game data', loaded: gameDataBytes, total: gameDataBytes, phase: 'ready' });
-          document.querySelector('#loading').hidden = true;
-          document.querySelector('#touch-controls').disabled = false;
           if (!document.documentElement.classList.contains("flygon-embedded") && !meshtasticBridge) {
             mountSocialChat(wasm, { document, window, playerId: session.playerId });
           }
@@ -415,6 +737,9 @@
             startIn3D: workerPolicy.preview3D,
           });
           mountRendererViews(wasm, viewControls, { document, window, canvas, startIn3D: workerPolicy.preview3D });
+          if (startupError.open) return;
+          document.querySelector('#loading').hidden = true;
+          document.querySelector('#touch-controls').disabled = false;
           const bridge = createGameBridge(wasm);
           if (new URLSearchParams(location.search).get("flygon") === "1") {
             window.__flygonGameBridge = bridge;

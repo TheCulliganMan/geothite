@@ -1,8 +1,9 @@
 //! Source identities for the required weighted character renderer.
 /// One authored look per resolved human source. Never use object script names,
 /// guessed species, or palette similarity to choose a character.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum CharacterKind {
+    Northstar(crate::northstar_people::Model),
     Trainer,
     TrainerFemale,
     Rival,
@@ -238,17 +239,21 @@ pub(crate) const SOURCE_KINDS: [(&str, CharacterKind); 74] = [
     ("youngster", CharacterKind::Youngster),
 ];
 
-pub(super) fn kind_for_source(source: &str) -> Option<CharacterKind> {
+pub(crate) fn kind_for_source(source: &str) -> Option<CharacterKind> {
+    if let Some(model) = crate::northstar_people::Model::find(source) {
+        return Some(CharacterKind::Northstar(model));
+    }
     if source == "outdoorsman" {
         return Some(CharacterKind::Outdoorsman);
     }
-    if source == "chris_bike" {
+    if matches!(source, "chris_bike" | "mn_canoe_chris") {
         return Some(CharacterKind::Trainer);
     }
-    if source == "kris_bike" {
+    if matches!(source, "kris_bike" | "mn_canoe_kris") {
         return Some(CharacterKind::TrainerFemale);
     }
     SOURCE_KINDS
         .iter()
         .find_map(|&(name, kind)| (name == source).then_some(kind))
+        .or_else(|| super::regional_people::costume(source).map(|look| look.kind))
 }

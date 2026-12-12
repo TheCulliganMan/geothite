@@ -375,7 +375,7 @@ fn verify_png(bytes: &[u8], pixels: &[u8], size: usize, palette: [u16; 4]) -> Re
     Ok(())
 }
 
-fn encode_bitplanes(pixels: &[u8], size: usize, columns: bool) -> Vec<u8> {
+pub(crate) fn encode_bitplanes(pixels: &[u8], size: usize, columns: bool) -> Vec<u8> {
     let tiles = size / 8;
     let mut bytes = Vec::with_capacity(size * size / 4);
     for major in 0..tiles {

@@ -2,6 +2,8 @@
 mod chat;
 #[path = "community.rs"]
 mod community;
+#[path = "link_club.rs"]
+mod link_club;
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use uuid::Uuid;
@@ -31,6 +33,7 @@ struct ClientRecord {
     player_gender: u8,
     identity: ClientIdentity,
     presence: Option<PresenceRecord>,
+    link_offer: Option<link_club::LinkOffer>,
     chat_channels: HashSet<String>,
 }
 
@@ -68,11 +71,18 @@ struct Session {
     settled: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InvitationSource {
+    Nearby,
+    LinkClub,
+}
+
 #[derive(Debug, Clone)]
 struct PendingInteraction {
     from: Uuid,
     target: Uuid,
     kind: MatchMode,
+    source: InvitationSource,
     created: std::time::Instant,
 }
 
@@ -111,6 +121,7 @@ impl Hub {
                 player_gender: 0,
                 identity,
                 presence: None,
+                link_offer: None,
                 chat_channels: ["general", "trade", "lfg"].map(str::to_owned).into(),
             },
         );
@@ -188,23 +199,19 @@ impl Hub {
     }
 
     pub fn handle(&mut self, connection_id: Uuid, message: ClientMessage) -> Vec<Delivery> {
-        let chat = matches!(
-            &message,
+        let error_code = match &message {
             ClientMessage::Chat { .. }
-                | ClientMessage::ChatJoin { .. }
-                | ClientMessage::ChatLeave { .. }
-        );
+            | ClientMessage::ChatJoin { .. }
+            | ClientMessage::ChatLeave { .. } => "chat_error",
+            ClientMessage::LinkList { .. } | ClientMessage::LinkOffer { .. } => "link_error",
+            _ => "invalid_request",
+        };
         match self.handle_checked(connection_id, message) {
             Ok(deliveries) => deliveries,
             Err(message) => vec![deliver(
                 connection_id,
                 ServerMessage::Error {
-                    code: if chat {
-                        "chat_error"
-                    } else {
-                        "invalid_request"
-                    }
-                    .into(),
+                    code: error_code.into(),
                     message,
                 },
             )],
@@ -220,6 +227,17 @@ impl Hub {
             return Err("connection is not registered".into());
         }
         match message {
+            ClientMessage::LinkList { offset } => Ok(vec![self.link_board(connection_id, offset)]),
+            ClientMessage::LinkOffer { kind } => self.set_link_offer(connection_id, kind),
+            ClientMessage::LinkRequest {
+                target_user_id,
+                kind,
+            } => self.invite(
+                connection_id,
+                &target_user_id,
+                kind,
+                InvitationSource::LinkClub,
+            ),
             ClientMessage::SocialList { query, offset } => {
                 self.social_list(connection_id, query, offset)
             }
@@ -460,7 +478,8 @@ impl Hub {
             )]);
         }
         self.remove_from_queues(connection_id);
-        let client = self.clients.get(&connection_id).expect("checked");
+        let client = self.clients.get_mut(&connection_id).expect("checked");
+        client.link_offer = None;
         let rating = *self.ratings.get(&client.identity.user_id).unwrap_or(&1000);
         let world = client.identity.world.clone();
         let queue = self.queues.entry(world).or_default();
@@ -594,23 +613,43 @@ impl Hub {
             .collect()
     }
 
+    fn validate_invitation(&self, request: &PendingInteraction) -> Result<(), &'static str> {
+        if request.created.elapsed() >= std::time::Duration::from_secs(30) {
+            return Err("invitation expired");
+        }
+        let from = self
+            .clients
+            .get(&request.from)
+            .ok_or("requester is offline")?;
+        let target = self
+            .clients
+            .get(&request.target)
+            .ok_or("target is offline")?;
+        let from_presence = from
+            .presence
+            .as_ref()
+            .ok_or("requester has no map presence")?;
+        let target_presence = target
+            .presence
+            .as_ref()
+            .ok_or("target has no map presence")?;
+        match request.source {
+            InvitationSource::Nearby if !presences_are_visible(from_presence, target_presence) => {
+                Err("target is outside presence range")
+            }
+            InvitationSource::LinkClub if target.live_offer() != Some(request.kind) => {
+                Err("That Link Club offer is no longer available.")
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Cancels invitations whose deadline, proximity or Link Club consent has lapsed.
     pub fn expire_interactions(&mut self) -> Vec<Delivery> {
         let ids = self
             .interactions
             .iter()
-            .filter(|(_, request)| {
-                request.created.elapsed() >= std::time::Duration::from_secs(30)
-                    || !self
-                        .clients
-                        .get(&request.from)
-                        .and_then(|client| client.presence.as_ref())
-                        .zip(
-                            self.clients
-                                .get(&request.target)
-                                .and_then(|client| client.presence.as_ref()),
-                        )
-                        .is_some_and(|(a, b)| presences_are_visible(a, b))
-            })
+            .filter(|(_, request)| self.validate_invitation(request).is_err())
             .map(|(id, _)| *id)
             .collect::<Vec<_>>();
         ids.into_iter()
@@ -624,12 +663,27 @@ impl Hub {
         target_user_id: String,
         kind: MatchMode,
     ) -> Result<Vec<Delivery>, String> {
+        self.invite(
+            connection_id,
+            &target_user_id,
+            kind,
+            InvitationSource::Nearby,
+        )
+    }
+
+    fn invite(
+        &mut self,
+        connection_id: Uuid,
+        target_user_id: &str,
+        kind: MatchMode,
+        source: InvitationSource,
+    ) -> Result<Vec<Delivery>, String> {
         if self.active_session_for(connection_id).is_some() {
             return Err("requester is already in an active session".into());
         }
         let target = self
             .users
-            .get(&target_user_id)
+            .get(target_user_id)
             .copied()
             .ok_or("target is offline")?;
         if self.interactions.values().any(|r| {
@@ -657,27 +711,16 @@ impl Hub {
         if self.active_session_for(target).is_some() {
             return Err("target is already in an active session".into());
         }
-        let from_presence = from
-            .presence
-            .as_ref()
-            .ok_or("requester has no map presence")?;
-        let target_presence = target_client
-            .presence
-            .as_ref()
-            .ok_or("target has no map presence")?;
-        if !presences_are_visible(from_presence, target_presence) {
-            return Err("target is outside presence range".into());
-        }
+        let request = PendingInteraction {
+            from: connection_id,
+            target,
+            kind,
+            source,
+            created: std::time::Instant::now(),
+        };
+        self.validate_invitation(&request)?;
         let request_id = Uuid::new_v4();
-        self.interactions.insert(
-            request_id,
-            PendingInteraction {
-                from: connection_id,
-                target,
-                kind,
-                created: std::time::Instant::now(),
-            },
-        );
+        self.interactions.insert(request_id, request);
         Ok(vec![deliver(
             target,
             ServerMessage::InteractionRequest {
@@ -719,7 +762,7 @@ impl Hub {
             .expect("checked")
             .identity
             .clone();
-        if request.created.elapsed() >= std::time::Duration::from_secs(30) {
+        if self.validate_invitation(&request).is_err() {
             return Ok(self.cancel_interaction(request_id));
         }
         let mut output = vec![deliver(
@@ -736,21 +779,13 @@ impl Hub {
             {
                 return Ok(self.cancel_interaction(request_id));
             }
-            let requester_presence = self
-                .clients
-                .get(&request.from)
-                .and_then(|client| client.presence.as_ref())
-                .ok_or("requester has no map presence")?;
-            let responder_presence = self
-                .clients
-                .get(&connection_id)
-                .and_then(|client| client.presence.as_ref())
-                .ok_or("responder has no map presence")?;
-            if !presences_are_visible(requester_presence, responder_presence) {
-                return Ok(self.cancel_interaction(request_id));
+            for player in [request.from, connection_id] {
+                self.remove_from_queues(player);
+                self.clients
+                    .get_mut(&player)
+                    .expect("validated player")
+                    .link_offer = None;
             }
-            self.remove_from_queues(request.from);
-            self.remove_from_queues(connection_id);
             let session_id = Uuid::new_v4();
             self.sessions.insert(
                 session_id,

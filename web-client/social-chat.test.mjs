@@ -178,6 +178,35 @@ test('passive messages fade with age and reopening reveals their history', () =>
   } finally { h.window.Date.now = originalNow; h.cleanup(); }
 });
 
+test('reading older messages keeps your place and offers a jump to the latest without sending the draft', () => {
+  const h = chatHarness();
+  try {
+    h.document.querySelector('.chat-toggle').click();
+    const draft = h.document.querySelector('#chat-message');
+    draft.value = 'Later';
+    const log = h.document.querySelector('.chat-log');
+    const latest = h.document.querySelector('.chat-latest');
+    Object.defineProperties(log, { scrollHeight: { value: 600 }, clientHeight: { value: 100 } });
+    log.scrollTop = 140;
+    log.dispatchEvent(new h.window.Event('scroll'));
+    const event = { type: 'chat', channel: 'trade', from_user_id: 'player-9', from_display_name: 'PINE', text: '<b>hi</b>' };
+    h.poll({ connected: true, players: [], events: [event, event] });
+    assert.equal(log.scrollTop, 140);
+    assert.equal(latest.hidden, false);
+    assert.match(latest.textContent, /2 new/);
+    assert.equal(log.querySelector('.message-body').textContent, event.text);
+    assert.equal(log.querySelector('b'), null);
+    assert.match(log.querySelector('.channel-label').textContent, /Trade/);
+    assert.ok(log.querySelector('time').dateTime);
+    latest.click();
+    assert.equal(log.scrollTop, 600);
+    assert.equal(latest.hidden, true);
+    assert.equal(h.document.activeElement, draft);
+    assert.equal(draft.value, 'Later');
+    assert.deepEqual(h.sent, []);
+  } finally { h.cleanup(); }
+});
+
 test('mobile chat tracks the visible viewport above the keyboard and clears its open state', () => {
   const dom = new JSDOM('<canvas tabindex="0"></canvas>');
   const { window } = dom;
@@ -321,7 +350,8 @@ test('Social shows the server directory including offline users without mixing n
     rows[2].click(); assert.equal(h.document.querySelector('[data-action="whisper"]').disabled, true);
     assert.equal(h.document.querySelector('[data-action="battle"]'), null);
     rows[1].click(); h.document.querySelector('[data-action="whisper"]').click();
-    assert.equal(h.document.querySelector('#chat-message').value, '/w player-2 ');
+    assert.equal(h.document.querySelector('#chat-message').value, '');
+    assert.equal(h.document.querySelector('.whisper-name').textContent, 'To GOLD');
     assert.equal(h.document.querySelector('[data-tab="chat"]').getAttribute('aria-selected'), 'true');
     h.document.querySelector('[data-tab="social"]').click();
     h.poll({connected:false,players:[],events:[]});
@@ -596,4 +626,130 @@ test('pointer invitation actions restore the game when Safari leaves focus on th
     h.key('x', 'keydown', { code: 'KeyX' });
     assert.equal(h.document.activeElement.tagName, 'CANVAS');
   } finally { h.cleanup(); }
+});
+
+test('Link Club is opt-in, confirms offers on the server and forgets them on disconnect', t => {
+  const h = chatHarness();
+  t.after(h.cleanup);
+  const find = selector => h.document.querySelector(selector);
+  const board = own => ({ type: 'link_board', offset: 0, total: 0, own, offers: [] });
+  const poll = (...events) => h.poll({ connected: true, players: [], events });
+  poll();
+  find('.chat-toggle').click();
+  find('#chat-message').value = 'my public draft';
+  find('[data-tab=chat]').focus();
+  h.key('ArrowRight');
+  assert.equal(h.document.activeElement.dataset.tab, 'club');
+  assert.deepEqual(h.sent, [{ type: 'link_list', offset: 0 }]);
+  poll(board(null));
+  for (const kind of ['battle', 'trade', 'time_capsule']) {
+    const mode = find(`[data-offer="${kind}"]`);
+    mode.click();
+    assert.deepEqual(h.sent.at(-1), { type: 'link_offer', kind });
+    poll(board(null)); // An earlier refresh arrived before the listing acknowledgement.
+    assert.equal(mode.disabled, true);
+    assert.equal(find('.club-live').hidden, true);
+    poll(board(kind));
+    assert.equal(find('.club-live').hidden, false);
+    assert.equal(find('.club-modes').hidden, true);
+    find('[data-action=withdraw]').click();
+    assert.deepEqual(h.sent.at(-1), { type: 'link_offer', kind: null });
+    poll(board(null));
+    assert.equal(mode.disabled, false);
+  }
+  find('[data-offer=battle]').click();
+  poll({ type: 'error', code: 'link_error', message: 'Finish your battle first.' });
+  assert.equal(find('.club-error').textContent, 'Finish your battle first.');
+  assert.equal(find('[data-offer=trade]').disabled, false);
+  poll(board('trade'));
+  h.poll({ connected: false, events: [board('trade')] });
+  assert.equal(find('.club-live').hidden, true);
+  assert.equal(find('[data-offer=battle]').disabled, true);
+  poll();
+  assert.equal(h.sent.at(-1).type, 'link_list', 'reconnect must not post an offer');
+  find('[data-tab=chat]').click();
+  assert.equal(find('#chat-message').value, 'my public draft');
+});
+
+test('remote invitations use only a listed mode, keep cancel available and recover from stale offers', t => {
+  const h = chatHarness();
+  t.after(h.cleanup);
+  const find = selector => h.document.querySelector(selector);
+  const offer = { user_id: 'player-9', display_name: '<b>Leaf</b>', kind: 'trade' };
+  const board = { type: 'link_board', offset: 0, total: 1, own: null, offers: [offer] };
+  const poll = (...events) => h.poll({ connected: true, players: [], events });
+  poll();
+  find('.chat-toggle').click();
+  find('[data-action=open-club]').click();
+  poll(board);
+  assert.equal(find('.club-trainer b'), null);
+  const invite = find('.club-trainer [data-action=invite]');
+  invite.focus();
+  poll(board);
+  assert.equal(h.document.activeElement, invite);
+  invite.click();
+  assert.deepEqual(h.sent.at(-1), { type: 'link_request', target_user_id: 'player-9', kind: 'trade' });
+  assert.equal(invite.disabled, true);
+  assert.match(find('[data-outgoing]').textContent, /Trade invitation to <b>Leaf/);
+  poll({ type: 'error', code: 'invalid_request', message: 'Offer expired.' });
+  assert.equal(find('.club-error').textContent, 'Offer expired.');
+  assert.equal(invite.disabled, false);
+  invite.click();
+  find('.chat-close').click();
+  find('[data-action=cancel]').click();
+  assert.deepEqual(h.sent.at(-1), { type: 'interaction_cancel' });
+  poll({ type: 'interaction_response', request_id: '1', accepted: false });
+  assert.equal(find('[data-outgoing]'), null);
+  find('.chat-toggle').click();
+  poll(board, { type: 'interaction_request', request_id: '2', from_user_id: 'player-9', from_display_name: 'Leaf', kind: 'trade' });
+  assert.equal(invite.disabled, true);
+  find('[data-action=accept]').click();
+  assert.deepEqual(h.sent.at(-1), { type: 'interaction_response', request_id: '2', target_user_id: 'player-9', accepted: true });
+  poll({ type: 'match_found' });
+  assert.equal(find('.chat-requests').childElementCount, 0);
+  assert.equal(find('.club-trainer'), null);
+  assert.equal(h.document.activeElement.tagName, 'CANVAS');
+});
+
+test('whisper replies stay private through other senders, reconnection and closing the panel', t => {
+  const h = chatHarness();
+  t.after(h.cleanup);
+  const find = selector => h.document.querySelector(selector);
+  const input = find('#chat-message');
+  const poll = (...events) => h.poll({ connected: true, players: [], events });
+  const send = text => { input.value = text; input.focus(); h.key('Enter'); h.key('Enter', 'keyup'); };
+  poll();
+  find('.chat-toggle').click();
+  input.value = 'general draft';
+  find('#chat-channel').value = 'general';
+  find('[data-tab=club]').click();
+  poll({ type: 'link_board', offset: 0, total: 1, offers: [{ user_id: 'player-8', display_name: 'PINE', kind: 'battle' }] });
+  find('.club-trainer [data-action=message]').click();
+  send('private note');
+  poll({ ...h.sent.at(-1), from_user_id: 'player-1', from_display_name: 'NOVA' });
+  assert.match(find('.chat-whisper').textContent, /Whisper to PINE/);
+  find('.chat-close').click();
+  const incoming = { type: 'chat', channel: 'whisper', from_user_id: 'player-2', from_display_name: 'ASH', target_user_id: 'player-1', text: 'ready' };
+  poll(incoming);
+  assert.equal(find('.chat-toggle .whisper-unread').textContent, '1');
+  assert.equal(find('.speech-bubble'), null);
+  find('.chat-toggle').click();
+  assert.equal(find('.chat-toggle .whisper-unread').hidden, true);
+  h.poll({ connected: false, events: [] });
+  send('another private note');
+  assert.equal(input.value, 'another private note');
+  poll();
+  send(input.value);
+  assert.deepEqual(h.sent.at(-1), { type: 'chat', channel: 'whisper', target_user_id: 'player-8', text: 'another private note' });
+  input.value = '/r hello';
+  input.dispatchEvent(new h.window.Event('input', { bubbles: true }));
+  poll({ ...incoming, from_user_id: 'player-3', from_display_name: 'LEAF' });
+  send(input.value);
+  assert.equal(h.sent.at(-1).target_user_id, 'player-2', 'new senders cannot redirect a draft');
+  send('still whispering');
+  assert.equal(h.sent.at(-1).target_user_id, 'player-2');
+  find('[data-action=end-whisper]').click();
+  assert.equal(input.value, 'general draft');
+  send(input.value);
+  assert.deepEqual(h.sent.at(-1), { type: 'chat', channel: 'general', target_user_id: null, text: 'general draft' });
 });

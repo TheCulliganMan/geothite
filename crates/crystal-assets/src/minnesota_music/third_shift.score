@@ -1,0 +1,55 @@
+// Third Shift • Iron Haulage, C# minor, twelve ticks grouped 3+3+2+2+2
+// Three blows on the cage. The lift drops and the track catches below.
+C#5:2. - C#5:2. - D5:2. C#5:2 G#4 - | -:3 G#3:2 - A3:2 G#3:2 E3 -        | C#3:2 - C#3:2 - D3:2 C#3:2 G#2:2  | K..K..K.r...
+@loop
+// Haulage • the second pulse wedges a semitone into the gears
+C#4:3! C#5:2. - D5 C#5 G#4:3= -        | -:3 G#4:2. - F#4:2 -:2 E4 D4           | C#2:2 - C#3:2 - C#2:2 E2:2 G#2:2 | d.cu.cn.c.r.
+E4:3! G#4:2. - F#4 E4 D4:3= -          | C#4:2 - E4:2 - D4 C#4 B3:2 A3:2        | C#2:2 - C#3:2 - B2:2 A2:2 G#2:2  | d..d..ngh.rr
+C#4:3! C#5:2. - D5 C#5 G#4:3= -        | -:3 A4:2. - F#4:2 -:2 C#4 B3           | A2:2 - E3:2 - A2:2 C#3:2 E3:2    | d.cu.cnr..g.
+A4:2 G#4 F#4:3 -:2 D4 E4 F#4 G#4       | F#4:2 E4 D4:3 A3:2 F#3:2 A3:2          | D3:2 - D3:2 - A2:2 D3:2 A2:2     | d.cd..n.gr.g
+@mix 10 9 2 2
+C#4:3! C#5:2. - D5 C#5 G#4:3= -        | -:3 G#3! C#4 G#4 D4:2 E4 D4 C#4:2      | C#2:2 - G#2:2 C#3 E3:2 D3:2 C#3:2 | d.cu.cn.c.r.
+E4:3! G#4:2. - B4 A4 G#4:3= -          | E4:3 - G#3 B3 C#4:3 D4 E4:2            | C#2:2 - C#3:2 - E2:2 G#2:2 B2:2  | d..d..ngh.rr
+A4:2 E4 A4:2 B4 C#5:2 B4:2 A4:2        | C#4:3 A3 C#4 E4 F#4:3= C#4 A3:2        | F#2:2 - C#3:2 - F#3:2 C#3:2 A2:2 | d.cu.cnr..g.
+G#4:4^ -:2 G#4:2! -:4                  | D#4:3~ C4 B3 G#3 C4:2! -:4             | G#2:4 -:2 G#2:2 -:4              | d.....d.rrng
+// Lower gallery • the warning call migrates down while the upper pulse sparks
+@pulse 0 2
+@mix 11 8 2 2
+-:2 C#5:2. -:2 G#5:2~ - E5 D#5 C#5     | C#4:3! C#3:2. - D3 C#3 G#3:3= -        | C#3:3 G#2:3 E2:3 G#2:3           | d.cu.cn.c.r.
+- B4:2. -:2 F#5:2~ - D#5:2 C#5 B4      | F#3:3 B3:2. - A3 G#3 F#3:3= -          | B2:3 F#3:3 D#3:3 F#2:3           | d..d..ngh.rr
+-:2 A4:2. -:2 E5:2~ - C#5 B4 A4        | A3:3! A2:2. - B2 A2 E3:3= -            | A2:3 E3:3 C#3:3 E2:3             | d.cu.cnr..g.
+- G#4:2. -:2 D#5:2~ - C5:2 B4 G#4      | D#3:3 G#3:2. - F#3 E3 D#3:3= -         | G#2:3 D#3:3 C3:3 D#3:3           | d.cd..n.gr.g
+C#5:3! -:3 E5:2. -:2 C#5:2.            | E4:3! E3:2. - F#3 E3 C#4:3= -          | E2:2 - B2:2 - E3:2 B2:2 E2:2     | d.cu.cn.c.r.
+D#5:3! -:3 F#5:2. -:2 D#5:2.           | F#4:3! F#3:2. - G#3 F#3 D#4:3= -       | F#2:2 - C#3:2 - F#3:2 C#3:2 F#2:2 | d..d..ngh.rr
+E5:3! -:3 G#5:2. - F#5 E5 D#5          | G#4:3! G#3:2. - A3 G#3 E4:3= -         | G#2:2 - D#3:2 - G#3:2 D#3:2 G#2:2 | d.cu.cnr..g.
+D5:4= C#5:2 D5:4^ -:2                  | F#4:3 E4:3 D4:2 A3:2 F#3:2             | D3:2 - D3:2 - D3:2 D3:2 -:2      | d..d..d.d...
+// The cage stops • six slower steps over two bars, echoes in the water
+@pulse 2 1
+C#5:9^ -:3                             | -:4 G#3:2 B3:2 E4:2 G#4:2              | C#3:8 -:4                        | b...........
+-:3 B4:2~ A4 G#4:4= -:2                | B4:3~ -:3 E4:2 C#4:2 B3:2              | B2:6 E3:3 -:3                    | .....b....t.
+A4:6^ C#5:4~ -:2                       | E4:3 - C#4:2 A3:2 E4:2 G#4:2           | A2:8 -:4                         | b...........
+-:3 B4:2 A4 F#4:4= -:2                 | D4:3~ -:3 A3:2 D4:2 E4:2               | D3:6 A2:3 -:3                    | .....b....t.
+E4:3 G#4:3 B4:4^ -:2                   | G#3:2 B3:2 E4:2 G#4:2 E4:2 B3:2        | E3:6 B2:4 -:2                    | d.cu.cn.c.r.
+F#4:3 A4:3 C#5:4^ -:2                  | A3:2 C#4:2 F#4:2 A4:2 F#4:2 C#4:2      | F#3:6 C#3:4 -:2                  | d..d..ngh.rr
+G#4:3 B4:3 D#5:4^ -:2                  | B3:2 D#4:2 G#4:2 B4:2 G#4:2 D#4:2      | G#3:6 D#3:4 -:2                  | d.cu.cnr..g.
+A4:2 C#5 D5:2 E5 F#5:2 E5:2 D5:2       | F#4:2 A4 B4:2 C#5 D5:2 C#5:2 B4:2      | D3:3 A2:3 D3:2 F#3:2 A3:2        | d..r.tn.r.rg
+// Return of the light • a running six under a call in four
+@pulse 1 2
+B4:4! E5:5= D#5 C#5 B4                 | G#4:2 E4:2 B3:2 G#3:2 B3:2 E4:2        | E2:4 B2:2 E3:4 -:2               | d.cu.cn.c.r.
+F#5:4^ D#5:2 B4:3 -:3                  | B3:2 F#4:2 D#4:2 B3:2 D#4:2 F#4:2      | D#3:4 F#3:2 B2:4 -:2             | d..d..ngh.rr
+G#4:4! C#5:5= B4 A4 G#4                | E4:2 C#4:2 G#3:2 E3:2 G#3:2 C#4:2      | C#3:4 G#2:2 E2:4 -:2             | d.cu.cnr..g.
+E5:4^ C#5:2 A4:3 -:3                   | A3:2 E4:2 C#4:2 A3:2 C#4:2 E4:2        | A2:4 C#3:2 E3:4 -:2              | d.cd..n.gr.g
+A4:2 B4 C#5:2 D#5 E5:4! D#5:2          | F#4:2 G#4 A4:2 B4 C#5:4 B4:2           | F#2:3 C#3:3 F#3:3 C#3:3          | d.cu.cn.c.r.
+F#5:2 E5 D#5:2 C#5 B4:3 G#4:3          | D#5:2 C#5 B4:2 A4 G#4:3 E4:3           | G#2:3 D#3:3 G#3:3 D#3:3          | d..d..ngh.rr
+A4:2 C#5 E5:2 F#5 G#5:3! A5:3~         | E4:2 A4 C#5:2 D#5 E5:3 F#5:3           | A2:2 - E3:2 - A3:3 E3:3          | d.cu.cnr..g.
+G#5:2 F#5 E5:2 D#5 D5:2. -:4           | E5:2 D#5 C#5:2 B4 A4:2. -:4            | B2:2 - F#3:2 - D3:2 -:4          | d..r.rn.....
+// The gears catch again • the warning now sounds in two registers
+@pulse 2 0
+C#4:3! C#5:2. - D5 C#5 G#4:3= -        | E4:2 G#4:2 C#4:2 F#4:2 -:2 E4 D4       | C#2:2 - C#3:2 - C#2:2 E2:2 G#2:2 | d.cu.cn.c.r.
+E4:3! G#4:2. - F#4 E4 D4:3= -          | C#4:2 E4:2 G#4:2 D4 C#4 B3:2 A3:2      | C#2:2 - C#3:2 - B2:2 A2:2 G#2:2  | d..d..ngh.rr
+C#4:3! C#5:2. - D5 C#5 G#4:3= -        | E4:2 A4:2 C#5:2 F#4:2 -:2 C#4 B3       | A2:2 - E3:2 - A2:2 C#3:2 E3:2    | d.cu.cnr..g.
+A4:2 G#4 F#4:3 -:2 D4 E4 F#4 G#4       | F#4:2 E4 D4:3 A3:2 F#3:2 A3:2          | D3:2 - D3:2 - A2:2 D3:2 A2:2     | d.cd..n.gr.g
+A4:2 - C#5:2 - E5:2 - C#5:2 -          | C#4:3! C#5:2. - D5 C#5 G#4:3= -        | F#2:2 - C#3:2 - F#3:2 E3:2 D3:2  | d.cu.cn.c.r.
+G#4:2 - B4:2 - D#5:2 - B4:2 -          | E4:3! G#4:2. - F#4 E4 D#4:3= -         | G#2:2 - D#3:2 - G#3:2 F#3:2 E3:2 | d..d..ngh.rr
+D5:2 C#5 A4:2 F#4 D4:2 A3:2 D4:2       | F#4:2 E4 D4:2 A3 F#3:2 D3:2 F#3:2      | D3:3 D3:3 D3:2 D3:2 D3:2         | d.cu.cnr..g.
+C#5:2. - G#4:2. - E4:2 D4:2 C#4 -      | -:3 E4:2 - D4:2 G#3:2 C4 -             | C#3:2 - B2:2 - A2:2 G#2:2 C3:2   | d..d..d.r.u.

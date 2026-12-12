@@ -700,8 +700,7 @@ fn play_pending_audio(
             runtime_shell.active_transient_kind = None;
         }
         let cache_key = BevyAudioCacheKey::from_command(&command);
-        #[cfg_attr(test, allow(unused_variables))]
-        let audio = if let Some(audio) = runtime_shell.audio_source_cache.get(&cache_key) {
+        let mut audio = if let Some(audio) = runtime_shell.audio_source_cache.get(&cache_key) {
             audio.clone()
         } else {
             let source = match source_for_visible_audio_command(runtime_shell.shell.runtime(),&command) {
@@ -818,6 +817,13 @@ fn play_pending_audio(
                 .insert(cache_key, decoded_pcm.clone());
             decoded_pcm
         };
+        if command.audio_id == TITLE_ENTRANCE_CHIME
+            && runtime_shell.active_music.as_deref() == Some(HEADWATERS_MUSIC)
+        {
+            // Both backends read this playback copy. The verified cache
+            // stays at source gain for replays and other title themes.
+            keepsakes_score::mix_title_chime(Arc::make_mut(&mut audio.samples));
+        }
         #[cfg(all(not(test), not(target_arch = "wasm32")))]
         {
             if let Err(error) = native_audio.play(&command, &audio, sound) {
@@ -1082,7 +1088,16 @@ fn source_for_visible_audio_command(
         ModpackAudioKind::SoundEffect=>runtime.audio().require_sound_effect(&command.audio_id)?,
         ModpackAudioKind::Cry=>runtime.audio().require_cry(&command.audio_id)?,
     };
-    if command.cry_parameters.is_none() { return Ok(program.source.clone()); }
+    if command.cry_parameters.is_none() {
+        if command.kind == ModpackAudioKind::Music {
+            return headwaters::music_source(
+                &command.audio_id,
+                runtime.data().runtime_title_screen.title_music.as_deref(),
+                &program.source,
+            );
+        }
+        return Ok(program.source.clone());
+    }
     anyhow::ensure!(command.kind==ModpackAudioKind::Cry,"cry registers require a cry program");
     let asset=runtime.data().audio.iter().find(|asset|asset.id==command.audio_id)
         .context("parameterized cry has no pack asset")?;
@@ -1471,6 +1486,9 @@ fn format_gender_dialog(runtime_shell: &BevyRuntimeShell) -> String {
     let Some(gender) = &runtime_shell.pending_gender_selection else {
         return String::new();
     };
+    if let Some(designer) = gender.designer {
+        return designer.lines(Some(visible_gender_label(visible_gender_selected_gender(gender)))).join("\n");
+    }
     let mut lines = vec![
         "ARE YOU A BOY?".to_string(),
         "OR ARE YOU A GIRL?".to_string(),
@@ -2994,6 +3012,7 @@ fn start_menu_option_label(option: StartMenuOption) -> &'static str {
         StartMenuOption::Pokedex => "#DEX",
         StartMenuOption::Pokegear => "<POKE>GEAR",
         StartMenuOption::TrainerCard => "STATUS",
+        StartMenuOption::Journal => "JOURNAL",
         StartMenuOption::Personalization => "PROFILE",
         StartMenuOption::Options => "OPTION",
         StartMenuOption::Exit => "EXIT",
@@ -3350,9 +3369,12 @@ fn source_tile_art(
         .metatile_layout
         .get(block as usize * 16 + sub_y * 4 + sub_x)
         .context("source metatile art")?;
-    let texture = art
-        .tile_handle_at_frame(block, sub_x, sub_y, frame, restless)
-        .context("source tile image")?;
+    let texture = match art.rooms.drawing(source, x, y) {
+        Some(drawing) => drawing.texture.clone(),
+        None => art
+            .tile_handle_at_frame(block, sub_x, sub_y, frame, restless)
+            .context("source tile image")?,
+    };
     let (priority, foreground) = art.render_flags.resolve(
         source.tileset,
         art.metatile_layout.len().div_ceil(METATILE_TILE_COUNT),

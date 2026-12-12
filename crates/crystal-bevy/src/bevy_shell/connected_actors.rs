@@ -1,20 +1,22 @@
 //! Read-only neighboring map actors inside the retained outdoor window.
 
-use std::collections::VecDeque;
-use std::sync::Arc;
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::{Arc, Weak};
 
 use anyhow::{Context, Result, ensure};
-use bevy::prelude::{Assets, IVec2, Image, Vec2};
+use bevy::prelude::{Assets, IVec2, Image, UVec2, Vec2};
 use crystal_core::state::EventFlagMemory;
+use crystal_core::world::encounters::TimeOfDay;
 use crystal_core::world::session::OverworldSession;
-use crystal_render_api::{VisualActor, VisualActorId, VisualWorldFrame};
+use crystal_render_api::{VisualActor, VisualActorId, VisualSourceRegion, VisualWorldFrame};
+use crystal_runtime::{RuntimeMapCatalogSnapshot, RuntimePresentationCatalogSnapshot};
 
 use super::{
     BevyRuntimeShell, Direction, RenderedTilesetArt, RuntimeShellSnapshot, TilePosition,
-    object_event_initial_facing, resolve_visible_object_palette,
+    northstar_models, object_event_initial_facing, resolve_visible_object_palette,
     resolve_visible_object_sprite_asset_id, sprite_frame_for_art,
     visible_effective_map_time_of_day, visible_map_object_model_palette,
-    visible_map_object_model_source_from_data, visual_actor_intersects_grid, visual_facing,
+    visual_actor_intersects_grid, visual_facing,
 };
 
 /// Last presented source poses; these never become saved game objects.
@@ -23,20 +25,114 @@ pub(super) struct History {
     maps: VecDeque<(Arc<str>, Vec<VisualActor>)>,
     frame: Option<u64>,
     flags: Option<EventFlagMemory>,
+    neighbors: Option<Neighbors>,
+}
+
+/// Only one connected window is retained. Camera motion does not change
+/// the anchored coordinates, and only quarter turns change actor drawings.
+struct Neighbors {
+    snapshot: Weak<RuntimeShellSnapshot>,
+    sources: Option<NeighborSources>,
+    regions: Arc<[VisualSourceRegion]>,
+    origin: IVec2,
+    size: UVec2,
+    center: Vec2,
+    tile_size: Vec2,
+    side: usize,
+    hour: u8,
+    period: TimeOfDay,
+    actors: Vec<VisualActor>,
+}
+
+/// A step replaces the shell snapshot, but it shares the catalog entries
+/// for unmodified neighboring maps. Keep only the inputs to their drawings.
+/// The active map's live roster is still extracted on every publication.
+struct NeighborSources {
+    maps: Vec<(usize, Arc<RuntimeMapCatalogSnapshot>)>,
+    presentation: Arc<RuntimePresentationCatalogSnapshot>,
+    variable_sprites: BTreeMap<String, String>,
+    day_care: [Option<String>; 2],
+    period: TimeOfDay,
+}
+
+impl NeighborSources {
+    fn capture(
+        runtime: &BevyRuntimeShell,
+        snapshot: &RuntimeShellSnapshot,
+        regions: &[VisualSourceRegion],
+    ) -> Option<Self> {
+        let mut maps = Vec::new();
+        for region in regions.iter().skip(1) {
+            let (index, map) = snapshot
+                .maps
+                .iter()
+                .enumerate()
+                .find(|(_, map)| map.map_name == region.map_id.as_ref())?;
+            if !unchanged_neighbor(runtime, &map.map_name) {
+                return None;
+            }
+            maps.push((index, Arc::clone(map)));
+        }
+        Some(Self {
+            maps,
+            presentation: Arc::clone(&snapshot.presentation),
+            variable_sprites: snapshot.script_events.variable_sprites.clone(),
+            day_care: day_care_sources(snapshot).map(|id| id.map(str::to_owned)),
+            period: snapshot.progression.time.time_of_day,
+        })
+    }
+
+    fn matches(&self, runtime: &BevyRuntimeShell, snapshot: &RuntimeShellSnapshot) -> bool {
+        self.period == snapshot.progression.time.time_of_day
+            && Arc::ptr_eq(&self.presentation, &snapshot.presentation)
+            && self.variable_sprites == snapshot.script_events.variable_sprites
+            && self.day_care.each_ref().map(Option::as_deref) == day_care_sources(snapshot)
+            && self.maps.iter().all(|(index, map)| {
+                snapshot
+                    .maps
+                    .get(*index)
+                    .is_some_and(|current| Arc::ptr_eq(map, current))
+                    && unchanged_neighbor(runtime, &map.map_name)
+            })
+    }
+}
+
+// Saved overrides and Safari permits can affect the resolved roster even
+// with identical catalog entries. Keep those on the per-snapshot path.
+fn unchanged_neighbor(runtime: &BevyRuntimeShell, map: &str) -> bool {
+    let state = runtime.shell.session().state();
+    !state.map_object_overrides.contains_key(map)
+        && !state.map_block_overrides.contains_key(map)
+        && !runtime
+            .shell
+            .runtime()
+            .data()
+            .safari_zone
+            .as_ref()
+            .is_some_and(|zone| zone.gate_court.map_name == map)
+}
+
+fn day_care_sources(snapshot: &RuntimeShellSnapshot) -> [Option<&str>; 2] {
+    ["SPRITE_DAY_CARE_MON_1", "SPRITE_DAY_CARE_MON_2"].map(|source| sprite_source(snapshot, source))
 }
 
 impl History {
     fn remember(&mut self, window: &VisualWorldFrame, actors: &[VisualActor], frame: u64) {
         if self.frame.is_some_and(|previous| frame < previous) {
             self.maps.clear();
+            self.neighbors = None;
         }
         self.frame = Some(frame);
-        if let Some(index) = self.maps.iter().position(|(map, _)| *map == window.map_id) {
-            self.maps.remove(index);
-        }
-        let poses = actors
+        let mut poses = self
+            .maps
             .iter()
-            .filter(|actor| matches!(actor.id, VisualActorId::Object(slot) if slot < 16))
+            .position(|(map, _)| *map == window.map_id)
+            .and_then(|index| self.maps.remove(index))
+            .map_or_else(Vec::new, |(_, poses)| poses);
+        poses.clear();
+        poses.extend(actors
+            .iter()
+            .filter(|actor| matches!(actor.id, VisualActorId::Object(slot) if slot <= u32::from(u16::MAX)))
             .map(|actor| {
                 let mut actor = actor.clone();
                 actor.center = (actor.center - window.center) * Vec2::new(1., -1.)
@@ -44,8 +140,7 @@ impl History {
                     + window.grid_origin.as_vec2()
                     + window.grid_size.as_vec2() * 0.5;
                 actor
-            })
-            .collect();
+            }));
         self.maps.push_back((Arc::clone(&window.map_id), poses));
         while self.maps.len() > 4 {
             self.maps.pop_front();
@@ -89,9 +184,36 @@ pub(super) fn append(
             });
         }
         history.flags = Some(state.flags.clone());
+        history.neighbors = None;
     }
     // Use the saved global cursor to invalidate poses after a save rollback.
     history.remember(window, actors, state.frame_counter);
+    if window.source_regions.len() <= 1 {
+        history.neighbors = None;
+        return Ok(());
+    }
+    let side = (orbit / 2.).round().rem_euclid(4.) as usize;
+    let snapshot_id = Arc::downgrade(snapshot);
+    if let Some(cache) = &mut history.neighbors
+        && cache.hour == state.time.registers.hours
+        && cache.period == state.time.time_of_day
+        && cache.side == side
+        && cache.origin == window.grid_origin
+        && cache.size == window.grid_size
+        && cache.center == window.center
+        && cache.tile_size == window.tile_size
+        && cache.regions == window.source_regions
+        && (cache.snapshot.ptr_eq(&snapshot_id)
+            || cache
+                .sources
+                .as_ref()
+                .is_some_and(|sources| sources.matches(runtime, snapshot)))
+    {
+        cache.snapshot = snapshot_id;
+        actors.extend_from_slice(&cache.actors);
+        return Ok(());
+    }
+    let start_index = actors.len();
     for region in window.source_regions.iter().skip(1) {
         let start = window.grid_origin - IVec2::splat(4);
         let end = window.grid_origin + window.grid_size.as_ivec2() + IVec2::splat(4);
@@ -196,13 +318,13 @@ pub(super) fn append(
                 .and_then(|id| roster.object_facings.get(id).copied())
                 .or_else(|| object_event_initial_facing(&object.spritemovedata))
                 .context("neighbor actor facing")?;
-            let side = match direction {
+            let facing = match direction {
                 Direction::Down => 0,
                 Direction::Left => 1,
                 Direction::Up => 2,
                 Direction::Right => 3,
             };
-            let view = match (side + (orbit / 2.).round().rem_euclid(4.) as usize) % 4 {
+            let view = match (facing + side) % 4 {
                 0 => Direction::Down,
                 1 => Direction::Left,
                 2 => Direction::Up,
@@ -224,8 +346,8 @@ pub(super) fn append(
                 images,
             )
             .context("neighbor actor source artwork")?;
-            let source = visible_map_object_model_source_from_data(
-                data,
+            let source = northstar_models::field(
+                runtime.shell.runtime(),
                 &map.map_name,
                 object,
                 sprite,
@@ -261,6 +383,19 @@ pub(super) fn append(
             }
         }
     }
+    history.neighbors = Some(Neighbors {
+        snapshot: snapshot_id,
+        sources: NeighborSources::capture(runtime, snapshot, &window.source_regions),
+        regions: Arc::clone(&window.source_regions),
+        origin: window.grid_origin,
+        size: window.grid_size,
+        center: window.center,
+        tile_size: window.tile_size,
+        side,
+        hour: state.time.registers.hours,
+        period: state.time.time_of_day,
+        actors: actors[start_index..].to_vec(),
+    });
     Ok(())
 }
 
@@ -306,6 +441,173 @@ mod tests {
 
     use super::super::{BevyShellConfig, BevyShellStart, initialize_bevy_runtime_shell};
     use super::*;
+
+    #[test]
+    #[ignore = "requires CRYSTAL_RENDER_TEST_PACK pointing to an external Minnesota pack"]
+    fn minnesota_neighbors_keep_their_poses_until_a_view_change() {
+        use super::super::{
+            RENDER_METATILE_WIDTH, TILE_SIZE, connected_world_sources,
+            connection_composite_viewport_origin, render_tile_bounds_i16, visual_world_map_window,
+        };
+
+        let pack = PathBuf::from(std::env::var_os("CRYSTAL_RENDER_TEST_PACK").expect("pack"));
+        let root = AssetRoot::new(pack.parent().expect("pack directory").to_path_buf());
+        let loaded = read_loaded_verified_compiled_game_pack(pack).expect("verified external pack");
+        let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded).expect("runtime");
+        let spawn_identifier = runtime
+            .title_new_game_spawn_identifier()
+            .expect("title spawn");
+        let mut shell = initialize_bevy_runtime_shell(
+            root,
+            runtime,
+            BevyShellStart::NewGameAtRuntimeTile {
+                spawn_identifier,
+                map_name: "MnWinona".into(),
+                tile_x: 7,
+                tile_y: 8,
+            },
+            BevyShellConfig {
+                render_test_hour: Some(12),
+                ..Default::default()
+            },
+        )
+        .expect("disposable Winona fixture");
+        let snapshot = Arc::new(shell.shell.snapshot().expect("Winona snapshot"));
+        let city = snapshot
+            .maps
+            .iter()
+            .find(|map| map.map_name == "MnWinona")
+            .expect("city");
+        let mut art = RenderedTilesetArt::default();
+        let mut images = Assets::<Image>::default();
+        // Use the live placement graph and camera bounds. Actor publication
+        // needs no terrain atlas, including the connected bridge layers.
+        let (width, height) = render_tile_bounds_i16(
+            &city.map_name,
+            city.attributes.width,
+            city.attributes.height,
+        )
+        .expect("Winona dimensions");
+        let (x, y) = connection_composite_viewport_origin(
+            &snapshot,
+            city,
+            snapshot.overworld.tile.x * 2,
+            snapshot.overworld.tile.y * 2,
+            width,
+            height,
+        )
+        .expect("Winona viewport");
+        let bounds = visual_world_map_window(true, IVec2::new(i32::from(x), i32::from(y)), city);
+        let placements =
+            connected_world_sources::placements(&city.map_name, &snapshot.maps, bounds)
+                .expect("connected Winona field");
+        let mut window = VisualWorldFrame {
+            active: true,
+            map_id: city.map_name.as_str().into(),
+            grid_origin: bounds.origin,
+            grid_size: bounds.size,
+            tile_size: Vec2::splat(TILE_SIZE),
+            source_regions: placements
+                .into_iter()
+                .map(|(map, x, y)| VisualSourceRegion {
+                    map_id: map.map_name.as_str().into(),
+                    origin: IVec2::new(x, y),
+                    size: UVec2::new(
+                        u32::from(map.attributes.width),
+                        u32::from(map.attributes.height),
+                    ) * RENDER_METATILE_WIDTH as u32,
+                })
+                .collect(),
+            ..Default::default()
+        };
+        window.anchor_to_map();
+        assert!(window.source_regions.len() > 1);
+        shell.cached_snapshot = Some((0, Arc::clone(&snapshot)));
+        let before = shell.shell.state_checksum().expect("checksum");
+        let mut actors = Vec::new();
+        let mut history = History::default();
+        let mut publish = |shell: &BevyRuntimeShell,
+                           orbit,
+                           history: &mut History,
+                           actors: &mut Vec<VisualActor>| {
+            actors.clear();
+            append(
+                shell,
+                &window,
+                orbit,
+                &mut art,
+                &mut images,
+                actors,
+                history,
+            )
+            .expect("publish connected people");
+        };
+        publish(&shell, 0., &mut history, &mut actors);
+        assert!(
+            !actors.is_empty(),
+            "expected at least one neighboring resident"
+        );
+        let first = history
+            .neighbors
+            .as_ref()
+            .expect("neighbors")
+            .actors
+            .as_ptr();
+        let expected = actors.clone();
+        let started = std::time::Instant::now();
+        for _ in 0..240 {
+            publish(&shell, 0.25, &mut history, &mut actors);
+            assert_eq!(
+                history.neighbors.as_ref().expect("cache").actors.as_ptr(),
+                first
+            );
+            assert_eq!(actors.len(), expected.len());
+            for (new, old) in actors.iter().zip(&expected) {
+                assert_eq!(new.id, old.id);
+                assert_eq!(new.center, old.center);
+                assert_eq!(new.texture, old.texture);
+            }
+        }
+        eprintln!(
+            "240 Winona publications with {} neighbors in {:?}",
+            actors.len(),
+            started.elapsed()
+        );
+        // A new movement snapshot keeps the immutable neighbor catalogs.
+        // Change only the isolated presentation sample, never the session.
+        let mut moved = (*snapshot).clone();
+        moved.overworld.tile.x += 1;
+        shell.cached_snapshot = Some((1, Arc::new(moved)));
+        publish(&shell, 0.25, &mut history, &mut actors);
+        let cached = history
+            .neighbors
+            .as_ref()
+            .expect("neighbors after movement");
+        assert_eq!(cached.actors.as_ptr(), first);
+        assert_eq!(actors, expected);
+
+        let sources = cached.sources.as_ref().expect("shared Winona sources");
+        let mut changed = (*snapshot).clone();
+        changed
+            .script_events
+            .variable_sprites
+            .insert("SPRITE_FIXTURE".into(), "SPRITE_TEACHER".into());
+        assert!(!sources.matches(&shell, &changed));
+        changed.script_events = snapshot.script_events.clone();
+        let slot = sources.maps[0].0;
+        changed.maps[slot] = Arc::new((*snapshot.maps[slot]).clone());
+        assert!(!sources.matches(&shell, &changed));
+
+        publish(&shell, 2., &mut history, &mut actors);
+        assert_eq!(
+            history.neighbors.as_ref().expect("rotated neighbors").side,
+            1
+        );
+        assert_eq!(
+            shell.shell.state_checksum().expect("unchanged authority"),
+            before
+        );
+    }
 
     #[test]
     fn expanded_neighbor_cities_keep_distinct_ids_beyond_sixteen_slots() {

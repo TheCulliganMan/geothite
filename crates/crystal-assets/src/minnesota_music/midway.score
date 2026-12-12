@@ -1,0 +1,48 @@
+// One More Ride • G major, swung two-step
+// Fiddle                       | answering reed               | bass                       | midway drums
+D5:2! D5:2. -:2 G4:2 A4 B4 C5 -  | -:2 F#4:2 A4:2. B3:2 C4:2 D4 -  | D3:4 -:2 B2:2 A2:2 F#2 - | r...t.g..rg.
+@loop
+// A • The call comes down three steps. The answer goes up behind it.
+D5:4= B4:2 G4:3 - A4:2                 | - B3:2 D4:2 - G4:2 D4:2 F#4:2          | - G2:4 - D3:3 -:3                | d...c.n.c...
+B4:6^ -:2 G4:2 B4:2                    | E4:2 G4:2 B4:2 E5:3 D5 B4:2            | E3:4 -:2 B2:4 -:2                | d.h.u.n..c.g
+C5:4= A4:2 F#4:3 - G4:2                | A3:3 D4:2 - F#4:2 D4:2 E4:2            | D3:5 - A2:3 -:3                  | d...c.n.c..u
+A4:5 - -:4 A4:2                        | C4:2 D4:2 F#4:2 A4:2 C5 D5 E5 F#5      | D3:4 -:2 C3:4 -:2                | d.c.cgng.rg.
+@mix 10 9 2 3
+B4:4 D5:2 G5:3 - F#5:2                 | - G4:2 B4 D5:2 G5:2~ D5 B4 A4:2        | B2:3 D3:2 F#3 G3:3 F#3 E3 D3     | d...c.n.c...
+E5:4 C5:2 -:2 G4:2 A4:2                | G4:2 E4 G4 C5:2 E5:2~ D5 C5 G4:2       | C3:4 -:2 E3:4 -:2                | d.h.u.n..c.g
+B4:2 D5:2 B4:2 A4:4 F#4:2              | -:2 G4 F#4 D4:2 A3:2 C4 E4 F#4:2       | D3:4 -:2 D2:4 -:2                | d...c.n.c..u
+G4:7= - G4 A4 B4 C5                    | B3 D4 G4 A4 B4:3= A4 G4:2 -:2          | G2:5 - A2:2 B2:2 C3:2            | u.....n.r.rg
+
+// A' • The reed gets the last word.
+@pulse 2 0
+@mix 11 8 2 3
+D5:4! B4:2 G4:3 A4 B4:2                | B4:3 - G4:2 D4:3 - F#4:2               | G2:4 -:2 D3:4 -:2                | d...c.n.c...
+B4:4 -:2 E5:4 D5:2                     | E4:2 G4:2 B4:2 G4:4 B4:2               | E3:4 -:2 B2:4 -:2                | d.h.u.n..c.g
+C#5:4 E5:2 A5:2 -:2 G5:2               | E4:3 - A4:2 C#5:2 -:2 E5:2             | A2:5 - E3:3 -:3                  | d...c.n.c..u
+F#5:6^ D5:3 - C5:2                     | A4:3 - D4:2 F#4:4 A4:2                 | D3:4 -:2 C3:4 -:2                | d.c.cgng.rg.
+B4:4 D5:2 G5:4 F#5:2                   | G4:2 D4:2 B3:2 -:3 D4 G4:2             | B2:4 -:2 G3:3 -:3                | d...c.n.c...
+E5:4 G5:2 E5:4 C5:2                    | C5:3 - G4:2 E4:3 - C4:2                | C3:5 - C#3:4 -:2                 | d.h.u.n..c.g
+B4:3 G4:3 F#4:2 A4:2 C5:2              | D4:4 G4:2 A4:4 F#4:2                   | D3:4 -:2 D2:4 -:2                | d...c.n.c..u
+B4:3 A4 G4:2 -:6                       | G4:3 D4:3 B3:2 D4:2 G4:2!              | G2:5 - G3:2 -:4                  | d.....n.....
+
+// B • Let the reed lead through the minor turn, then trade short shouts.
+@pulse 0 2
+-:4 B4:2~ E5:4~ -:2                    | G4:4= F#4:2 E4:4! B3:2                 | E3:6 B2:4 -:2                    | u...b...t...
+-:2 A4:2~ -:2 C5:3~ -:3                | F#4:4! D#4:2 B3:2 -:2 F#4:2            | D#3:5 - B2:4 -:2                 | ....t.g...t.
+-:4 G4:2~ B4:4~ -:2                    | E4:4! G4:2 B4:4= E5:2                  | D3:6 B2:4 -:2                    | u...b...t...
+C#5:2 E5:2 G5:2 F#5:4 E5:2             | A4:6^ -:2 C#4:2 E4:2                   | C#3:5 - A2:4 -:2                 | ....t.g.r.r.
+D5:4 B4:2 -:6                          | G4:4 E4:2 C5:4! A4:2                   | C3:5 - G2:4 -:2                  | d...c.n.c...
+-:6 B4:4! G4:2                         | B4:4 G4:2 D4:4 B3:2                    | B2:5 - D3:4 -:2                  | d.h.u.n..c.g
+A4:2 B4:2 C5:2 E5:2 F#5:2 G5:2         | E4:4 G4:2 C5:4 A4:2                    | A2:4 -:2 C3:4 -:2                | d...c.n.c..u
+A5:3! -:3 A4:2 B4:2 C5:2               | F#4:3 - D4:2 F#4:2 G4:2 A4:2           | D3:3 -:3 D2:3 -:3                | n...t.gr.rgt
+
+// A'' • Break the pattern with a stop, then wind the wheel up again.
+@pulse 1 2
+D5:4! B4:2 G4:3 - A4:2                 | B4:4 G4:2 D4:3 - F#4:2                 | - G2:4 - D3:3 -:3                | d...c.n.c...
+B4:6 -:2 D5:2 E5:2                     | E4:2 G4:2 B4:2 E5:4~ -:2               | E3:4 -:2 B2:4 -:2                | d.h.u.n..c.g
+F5:4! D5:2 B4:3 - G4:2                 | G4:4 B4:2 D4:4 F4:2                    | G2:4 -:2 B2:4 -:2                | d...c.n.c..u
+E5:7 - C5:2 D5:2                       | C4:2 E4:2 G4:2 C5:2 G4:2 E4:2          | C3:4 -:2 G2:4 -:2                | d.c.cgng.rg.
+E5:4 C5:2 D5:4 B4:2                    | G4:3 - E4:2 G4:3 - D4:2                | C3:4 -:2 B2:4 -:2                | d...c.n.c...
+C5:4 A4:2 D5:2! -:4                    | E4:4 C4:2 F#4:2! -:4                   | A2:4 -:2 D3:2 -:4                | d.h.u.n..c.g
+G5:4! D5:2 B4:4 G4:2                   | B4:2 D5:2 G4:2 D4:3 - B3:2             | G2:4 -:2 B2:4 -:2                | d...c.n.c..u
+F#4:3 G4 A4:2 C5:2 A4 B4 C5 -          | D4:2 A3 D4 F#4:2 A4:2 F#4:2 A4 -       | D3:4 -:2 A2:2 D3:2 F#3 -         | u...t.g...g.

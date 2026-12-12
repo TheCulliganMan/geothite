@@ -70,8 +70,9 @@
 
 ## Minnesota Pokemon roster
 
-- Minnesota is native 2D only. Do not expose or enable 3D, voxel or 2.5D views
-  for Minnesota packs, including menus, preferences, shortcuts and previews.
+- Minnesota graphical clients start in 3D across all pack revisions. Keep
+  classic pixel art selectable, preserve explicit view choices and use the
+  same gameplay, collision, and save state across views. Keep TUIs north-up.
 - Minnesota uses only original Minnesota Pokemon from the active roster in
   `planning/minnesota/pokemon/roster.json`, excluding families retired in
   `planning/minnesota/pokemon/roster-curation.json`. Never place non-Minnesota

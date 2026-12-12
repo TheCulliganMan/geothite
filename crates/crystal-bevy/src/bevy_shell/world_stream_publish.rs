@@ -5,7 +5,7 @@ use bevy::prelude::{Assets, Image};
 
 use super::{
     BevyRuntimeShell, PublishedDestination, RenderedTilesetArt, RuntimeShellSnapshot, TilePosition,
-    bridge_source_overlay, connected_render_map_placements_to_depth, source_frame,
+    bridge_source_overlay, source_frame,
 };
 
 pub(super) fn publish(
@@ -17,19 +17,19 @@ pub(super) fn publish(
     cache: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) {
-    let Some(target) = target else {
+    let Some((target, map, arrival)) = target.and_then(|target| {
+        let map = snapshot
+            .maps
+            .iter()
+            .find(|map| map.map_name == target.map_id.as_ref())?;
+        let arrival = TilePosition::new(
+            i16::try_from(target.tile.x).ok()?,
+            i16::try_from(target.tile.y).ok()?,
+        );
+        Some((target, map, arrival))
+    }) else {
         request.stream_frame = None;
         previous.stream_key = None;
-        return;
-    };
-    let Some(map) = snapshot
-        .maps
-        .iter()
-        .find(|map| map.map_name == target.map_id.as_ref())
-    else {
-        return;
-    };
-    let (Ok(x), Ok(y)) = (i16::try_from(target.tile.x), i16::try_from(target.tile.y)) else {
         return;
     };
     let period = match snapshot.progression.time.time_of_day {
@@ -46,32 +46,24 @@ pub(super) fn publish(
         .active_engine_flags
         .contains("ENGINE_FOREST_IS_RESTLESS")
         .hash(&mut hash);
-    for (source, x, y) in
-        connected_render_map_placements_to_depth(&map.map_name, &snapshot.maps, None)
-            .unwrap_or_default()
-    {
-        source.blocks.hash(&mut hash);
-        x.hash(&mut hash);
-        y.hash(&mut hash);
-    }
+    previous
+        .stream_blocks
+        .get(&map.map_name, &snapshot.maps)
+        .hash(&mut hash);
     let key = hash.finish();
     if previous.stream_key == Some(key) {
         return;
     }
-    match source_frame(
-        snapshot,
-        runtime,
-        map,
-        TilePosition::new(x, y),
-        period,
-        cache,
-        images,
-    ) {
-        Ok(frame) => request.stream_frame = Some(frame),
-        Err(error) if error.is::<bridge_source_overlay::BridgePrewarmUnavailable>() => {
-            request.stream_frame = None;
-        }
-        Err(error) => bevy::log::warn!("world coverage source unavailable: {error:#}"),
-    }
+    // Only the new request may be paired with this key. The renderer keeps
+    // compatible resident and in-flight coverage independently.
+    request.stream_frame =
+        match source_frame(snapshot, runtime, map, arrival, period, cache, images) {
+            Ok(frame) => Some(frame),
+            Err(error) if error.is::<bridge_source_overlay::BridgePrewarmUnavailable>() => None,
+            Err(error) => {
+                bevy::log::warn!("world coverage source unavailable: {error:#}");
+                None
+            }
+        };
     previous.stream_key = Some(key);
 }

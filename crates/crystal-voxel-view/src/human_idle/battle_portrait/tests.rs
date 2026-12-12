@@ -1,0 +1,96 @@
+use super::BattlePortrait;
+use crate::human_idle::HumanIdle;
+use crate::human_locomotion::{self, HumanLocomotion};
+use crate::new_bark_actors::character_meshes::CharacterKind;
+use crate::new_bark_actors::trainer_motion::TrainerPose;
+use crate::northstar_people::Model;
+use crate::open_people;
+use crystal_render_api::VisualBattleSide;
+
+fn regional(source: &str) -> CharacterKind {
+    CharacterKind::Northstar(Model::find(source).expect("regional human model"))
+}
+
+#[test]
+fn portraits_select_trainers_by_model_identity() {
+    for trainer in [
+        "mn_leader_varel",
+        "mn_rival_reed",
+        "mn_elite_fern",
+        "mn_portrait_champion",
+        "mn_timekeeper",
+        "mn_portrait_city_cyclist_f",
+        "mn_portrait_ice_operative",
+    ] {
+        assert!(
+            BattlePortrait::for_kind(regional(trainer)).is_some(),
+            "{trainer}"
+        );
+    }
+    for source in [
+        "mn_player_m",
+        "mn_player_f",
+        "mn_prof_tamarack",
+        "mn_resident_teacher",
+    ] {
+        assert!(
+            BattlePortrait::for_kind(regional(source)).is_none(),
+            "{source}"
+        );
+    }
+    assert!(BattlePortrait::for_kind(CharacterKind::Teacher).is_none());
+}
+
+#[test]
+#[ignore = "requires the installed CC0 human rigs"]
+fn signature_arms_follow_the_command_while_both_feet_remain_planted() {
+    for source in [
+        "mn_leader_varel",
+        "mn_leader_avrin",
+        "mn_leader_norek",
+        "mn_elite_flint",
+        "mn_rival_reed",
+        "mn_portrait_ice_agent",
+        "mn_portrait_ice_enforcer",
+        "mn_city_cyclist_f",
+    ] {
+        let kind = regional(source);
+        let rig = open_people::get(crate::npc_appearance::look(kind).base).expect("human rig");
+        let idle = HumanIdle::new(rig, kind);
+        let gait = HumanLocomotion::for_character(rig, kind);
+        let mut pose = rig.nodes.clone();
+        let command = Some(TrainerPose::battle(VisualBattleSide::Enemy));
+        idle.sample_field(rig, &gait, 0., command, &mut pose);
+        let feet = [0, 1].map(|side| gait.sole_contacts(rig, &pose, side));
+        let wrists = idle.arms.map(|arm| arm[2]);
+        let start = wrists.map(|node| human_locomotion::world(rig, &pose, node).w_axis);
+        if source == "mn_leader_varel" {
+            assert!(
+                start[0].x > 1.0 && start[1].x.abs() < 0.5,
+                "whistle and extended arm"
+            );
+        }
+        let mut moved = false;
+        for frame in 1..=72 {
+            idle.sample_field(rig, &gait, frame as f32 / 30., command, &mut pose);
+            for (side, wrist) in wrists.into_iter().enumerate() {
+                let now = human_locomotion::world(rig, &pose, wrist).w_axis;
+                moved |= now.distance(start[side]) > 0.08;
+                for (before, after) in feet[side]
+                    .into_iter()
+                    .zip(gait.sole_contacts(rig, &pose, side))
+                {
+                    assert!(
+                        before.distance(after) < 0.001,
+                        "sliding sole for {source} at {frame}"
+                    );
+                }
+            }
+            assert!(
+                pose.iter().all(|part| part.rotation.is_normalized()),
+                "bad joint for {source}"
+            );
+        }
+        assert!(moved, "missing command for {source}");
+    }
+}

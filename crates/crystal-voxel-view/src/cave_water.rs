@@ -7,6 +7,11 @@ use bevy::{
 };
 use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 
+mod rapids;
+mod water_phases;
+
+pub(super) use water_phases::WaterPhases;
+
 /// Source water identity shared by optical presentation and terrain height
 /// ownership. Cave pools deliberately use a flat cave-floor profile, so the
 /// geometric `Water` shape alone cannot identify every standing surface.
@@ -68,6 +73,18 @@ fn den_whirlpool_water(
     if frame.map_id.as_ref() != "DragonsDenB1F" && !outdoor(frame.map_id.as_ref()) {
         return Default::default();
     }
+    // Most retained surfaces contain no vortex. Avoid allocating and sorting
+    // the entire connected grid on every animation step just to prove this.
+    if !frame.tiles.iter().any(|tile| {
+        let s = &tile.source;
+        s.tile_index == DEN_WHIRLPOOL_DRAWING[0]
+            && s.metatile_id == 0x07
+            && s.subtile_column == 0
+            && s.subtile_row == 0
+            && s.tileset_id.as_ref() == "johto"
+    }) {
+        return Default::default();
+    }
     let (width, height) = (frame.grid_size.x as usize, frame.grid_size.y as usize);
     let mut ordered = vec![None; width.saturating_mul(height)];
     for tile in &frame.tiles {
@@ -96,7 +113,8 @@ fn role(tile: &VisualTile) -> [u8; 2] {
 
 /// Maps whose standing water shares the outdoor shoreline rules.
 pub fn outdoor(map: &str) -> bool {
-    map.starts_with("Route")
+    crate::minnesota::outdoors(map)
+        || map.starts_with("Route")
         || map.ends_with("City")
         || map.ends_with("Town")
         || matches!(
@@ -118,6 +136,17 @@ pub fn outdoor(map: &str) -> bool {
 
 pub(super) fn role_for_map(tile: &VisualTile, map: &str) -> [u8; 2] {
     let s = &tile.source;
+    // The retained grid includes every dry tile. Exclude static art before
+    // classifying its map, tileset and source drawing.
+    if s.subtile_column >= 4
+        || s.subtile_row >= 4
+        || !tile
+            .animation_frames
+            .as_ref()
+            .is_some_and(|frames| frames.len() > 1 && frames.contains(&tile.texture))
+    {
+        return [0, 0];
+    }
     let den = map == "DragonsDenB1F" && s.tileset_id.as_ref() == "johto";
     let open_water = (outdoor(map)
         && matches!(
@@ -131,14 +160,7 @@ pub(super) fn role_for_map(tile: &VisualTile, map: &str) -> [u8; 2] {
                 | "port"
         ))
         || (map == "CeruleanGym" && s.tileset_id.as_ref() == "port");
-    if !(matches!(s.tileset_id.as_ref(), "cave" | "dark_cave") || den || open_water)
-        || s.subtile_column >= 4
-        || s.subtile_row >= 4
-        || !tile
-            .animation_frames
-            .as_ref()
-            .is_some_and(|frames| frames.len() > 1 && frames.contains(&tile.texture))
-    {
+    if !(matches!(s.tileset_id.as_ref(), "cave" | "dark_cave") || den || open_water) {
         return [0, 0];
     }
     if open_water {
@@ -163,14 +185,14 @@ pub(crate) fn live_pool_water(tile: &VisualTile, map: &str) -> bool {
     live_outdoor_water(tile, map) || (map == "CeruleanGym" && role_for_map(tile, map) == [255, 0])
 }
 
+fn phase_info(tile: &VisualTile) -> Option<(u8, usize)> {
+    let frames = tile.animation_frames.as_ref()?;
+    let index = frames.iter().position(|frame| frame == &tile.texture)?;
+    Some((((index * 255) / frames.len()) as u8, frames.len()))
+}
+
 fn phase(tile: &VisualTile) -> u8 {
-    let Some(frames) = tile.animation_frames.as_ref() else {
-        return 0;
-    };
-    let Some(index) = frames.iter().position(|frame| frame == &tile.texture) else {
-        return 0;
-    };
-    ((index * 255) / frames.len().max(1)) as u8
+    phase_info(tile).map_or(0, |(phase, _)| phase)
 }
 
 /// Cave water uses its own live source paint rather than the generic teal
@@ -232,6 +254,13 @@ struct CascadeImpact {
 }
 
 fn receiving_falls(frame: &VisualWorldFrame) -> Vec<CascadeImpact> {
+    if !frame
+        .tiles
+        .iter()
+        .any(|tile| tile.source.tile_index == 0x40 && role(tile) == [0, 255])
+    {
+        return Vec::new();
+    }
     let width = frame.grid_size.x as usize;
     let height = frame.grid_size.y as usize;
     let mut ordered = vec![None; width.saturating_mul(height)];
@@ -368,6 +397,9 @@ pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
         } else {
             role_for_map(tile, &frame.map_id)
         };
+        if pool == 0 && fall == 0 {
+            continue;
+        }
         let live_phase = whirlpool.map_or_else(|| phase(tile), |water| phase(water));
         for y in 0..8 {
             for x in 0..8 {
@@ -375,20 +407,19 @@ pub(super) fn mask(frame: &VisualWorldFrame) -> Option<Image> {
                 pixels[i..i + 4].copy_from_slice(&[
                     pool,
                     fall,
-                    if pool > 0 || fall > 0 { live_phase } else { 0 },
-                    if pool > 0 || fall > 0 {
-                        impact(
-                            &falls,
-                            tile.column as f32 + (x as f32 + 0.5) / 8.,
-                            tile.row as f32 + (y as f32 + 0.5) / 8.,
-                            pool > 0,
-                        )
-                    } else {
-                        255
-                    },
+                    live_phase,
+                    impact(
+                        &falls,
+                        tile.column as f32 + (x as f32 + 0.5) / 8.,
+                        tile.row as f32 + (y as f32 + 0.5) / 8.,
+                        pool > 0,
+                    ),
                 ]);
             }
         }
+    }
+    if crate::minnesota::outdoors(&frame.map_id) && falls.is_empty() {
+        rapids::paint(frame, &mut pixels, width as usize);
     }
     let mut image = Image::new(
         Extent3d {
@@ -418,191 +449,23 @@ fn refresh_mask_phases(
     refresh_mask_with_steps(built, handle, images).0
 }
 
-/// Alongside the exact source pixels, report a blend only when every slot of
-/// that role advances by the same single authenticated frame. Mixed local
-/// clocks, skipped frames and changed source roles must settle immediately.
-pub(super) fn refresh_mask_with_steps(
+#[cfg(test)]
+fn refresh_mask_with_steps(
     built: &VisualWorldFrame,
     handle: &Handle<Image>,
     images: &mut Assets<Image>,
 ) -> (bool, Vec2) {
-    let Some(mask) = images.get(handle) else {
-        return (false, Vec2::ZERO);
-    };
-    if mask.width() != built.grid_size.x * 8 || mask.height() != built.grid_size.y * 8 {
-        return (false, Vec2::ZERO);
-    }
-    let width = mask.width() as usize;
-    let mut updates = Vec::new();
-    let mut roles_changed = false;
-    let mut steps: [Option<f32>; 2] = [None, None];
-    let mut invalid_steps = [false; 2];
-    let whirlpools = den_whirlpool_water(built);
-    for tile in &built.tiles {
-        if tile.column >= built.grid_size.x || tile.row >= built.grid_size.y {
-            continue;
-        }
-        let whirlpool = whirlpools.get(&(tile.column, tile.row));
-        let [pool, fall] = if whirlpool.is_some() {
-            [255, 128]
-        } else {
-            role_for_map(tile, &built.map_id)
-        };
-        let next = [
-            pool,
-            fall,
-            if pool > 0 || fall > 0 {
-                whirlpool.map_or_else(|| phase(tile), |water| phase(water))
-            } else {
-                0
-            },
-        ];
-        let first = (tile.row as usize * 8 * width + tile.column as usize * 8) * 4;
-        let previous = &mask.data.as_ref().expect("CPU image pixels")[first..first + 3];
-        if pool > 0 || fall == 255 {
-            let family = whirlpool.copied().unwrap_or(tile).animation_frames.as_ref();
-            let count = family.map_or(0, |frames| frames.len());
-            let delta = ((f32::from(next[2]) - f32::from(previous[2])) / 255.0).rem_euclid(1.0);
-            let single_step = if count > 1
-                && previous[..2] == next[..2]
-                && (delta - 1.0 / count as f32).abs() < 1.5 / 255.0
-            {
-                delta * std::f32::consts::TAU
-            } else {
-                0.0
-            };
-            let role = usize::from(fall == 255);
-            invalid_steps[role] |= single_step == 0.0
-                || steps[role].is_some_and(|step| (step - single_step).abs() >= 0.04);
-            steps[role] = Some(match steps[role] {
-                None => single_step,
-                Some(step) if (step - single_step).abs() < 0.04 => step,
-                Some(_) => 0.0,
-            });
-        }
-        if mask.data.as_ref().expect("CPU image pixels")[first..first + 3] != next {
-            roles_changed |=
-                mask.data.as_ref().expect("CPU image pixels")[first..first + 2] != next[..2];
-            updates.push((tile.column as usize, tile.row as usize, next));
-        }
-    }
-    if updates.is_empty() {
-        return (false, Vec2::ZERO);
-    }
-    if roles_changed {
-        if let Some(rebuilt) = self::mask(built) {
-            images.get_mut(handle).unwrap().data = rebuilt.data;
-            return (true, Vec2::ZERO);
-        }
-    }
-    let mut mask = images.get_mut(handle).unwrap();
-    if roles_changed {
-        for pixel in mask
-            .data
-            .as_mut()
-            .expect("CPU image pixels")
-            .chunks_exact_mut(4)
-        {
-            pixel[3] = 255;
-        }
-    }
-    for (column, row, next) in updates {
-        for y in 0..8 {
-            for x in 0..8 {
-                let i = ((row * 8 + y) * width + column * 8 + x) * 4;
-                mask.data.as_mut().expect("CPU image pixels")[i..i + 3].copy_from_slice(&next);
-            }
-        }
-    }
-    (
-        true,
-        if roles_changed {
-            Vec2::ZERO
-        } else {
-            Vec2::new(
-                if invalid_steps[0] {
-                    0.0
-                } else {
-                    steps[0].unwrap_or(0.0)
-                },
-                if invalid_steps[1] {
-                    0.0
-                } else {
-                    steps[1].unwrap_or(0.0)
-                },
-            )
-        },
-    )
+    let (changed, steps, _) = WaterPhases::default().refresh(built, handle, images, true, None);
+    (changed, steps)
 }
 
-/// Copy authenticated live pixels into their retained atlas slots. Never infer
-/// a phase from elapsed renderer time or mutate authored texture assets.
-pub(super) fn refresh_phases(
+#[cfg(test)]
+fn refresh_phases(
     built: &mut VisualWorldFrame,
     live: &crystal_render_api::VisualTileAnimationFrame,
     images: &mut Assets<Image>,
 ) {
-    if built.map_id != live.map_id {
-        return;
-    }
-    let delta = live.grid_origin - built.grid_origin;
-    let width = built.grid_size.x as usize;
-    let mut updates = Vec::new();
-    for tile in &live.tiles {
-        if role_for_map(tile, &live.map_id) == [0, 0] {
-            continue;
-        }
-        let slot = IVec2::new(tile.column as i32, tile.row as i32) + delta;
-        if slot.x < 0
-            || slot.y < 0
-            || slot.x >= built.grid_size.x as i32
-            || slot.y >= built.grid_size.y as i32
-        {
-            continue;
-        }
-        let index = slot.y as usize * width + slot.x as usize;
-        let Some(old) = built.tiles.get(index) else {
-            continue;
-        };
-        if old.source != tile.source
-            || old.animation_frames != tile.animation_frames
-            || old.texture == tile.texture
-        {
-            continue;
-        }
-        let Some(source) = images.get(&tile.texture) else {
-            continue;
-        };
-        if source.width() == 8
-            && source.height() == 8
-            && source.data.as_ref().expect("CPU image pixels").len() == 256
-        {
-            updates.push((
-                index,
-                tile.texture.clone(),
-                source.data.as_ref().expect("CPU image pixels").clone(),
-            ));
-        }
-    }
-    if updates.is_empty() {
-        return;
-    }
-    let Some(mut atlas) = images.get_mut(&built.map_texture) else {
-        return;
-    };
-    if atlas.width() != built.grid_size.x * 8 || atlas.height() != built.grid_size.y * 8 {
-        return;
-    }
-    for (index, texture, pixels) in updates {
-        let x = index % width * 8;
-        let y = index / width * 8;
-        for row in 0..8 {
-            let start = ((y + row) * width * 8 + x) * 4;
-            atlas.data.as_mut().expect("CPU image pixels")[start..start + 32]
-                .copy_from_slice(&pixels[row * 32..row * 32 + 32]);
-        }
-        built.tiles[index].texture = texture;
-    }
+    crate::terrain_animation::AtlasUpdates::default().refresh_water(built, live, images, None);
 }
 
 #[cfg(test)]
@@ -963,6 +826,74 @@ mod tests {
         );
     }
     #[test]
+    fn shared_animation_swatches_update_every_atlas_slot_and_mask_texel() {
+        let mut images = Assets::<Image>::default();
+        let mut solid = |width: u32, shade: u8| {
+            images.add(Image::new(
+                Extent3d {
+                    width,
+                    height: 8,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                vec![shade; width as usize * 8 * 4],
+                TextureFormat::Rgba8Unorm,
+                RenderAssetUsages::default(),
+            ))
+        };
+        let atlas = solid(32, 0);
+        let first = solid(8, 0);
+        let second = solid(8, 58);
+        let third = solid(8, 211);
+        let mut frame = VisualWorldFrame {
+            map_id: "MnWinona".into(),
+            grid_size: UVec2::new(4, 1),
+            map_texture: atlas.clone(),
+            ..default()
+        };
+        for column in 0..4 {
+            let mut water = tile(0x14);
+            water.source.tileset_id = "johto".into();
+            water.source.metatile_id = 0x35;
+            water.column = column;
+            water.texture = first.clone();
+            let next = if column == 1 { &third } else { &second };
+            water.animation_frames = Some(vec![first.clone(), next.clone()].into());
+            frame.tiles.push(water);
+        }
+        let mask_handle = images.add(mask(&frame).expect("initial water mask"));
+        let mut live = crystal_render_api::VisualTileAnimationFrame {
+            map_id: frame.map_id.clone(),
+            grid_origin: frame.grid_origin,
+            tiles: frame.tiles.clone(),
+        };
+        for tile in &mut live.tiles {
+            tile.texture = tile.animation_frames.as_ref().expect("source family")[1].clone();
+        }
+        refresh_phases(&mut frame, &live, &mut images);
+        let (changed, steps) = refresh_mask_with_steps(&frame, &mask_handle, &mut images);
+        assert!(changed && steps.x > 0.);
+        assert_eq!(frame.tiles, live.tiles);
+        let pixels = images
+            .get(&atlas)
+            .expect("atlas")
+            .data
+            .as_deref()
+            .expect("atlas bytes");
+        for (i, texel) in pixels.as_chunks::<4>().0.iter().enumerate() {
+            assert_eq!(
+                texel,
+                &[if (8..16).contains(&(i % 32)) { 211 } else { 58 }; 4]
+            );
+        }
+        assert_eq!(
+            images.get(&mask_handle).expect("retained mask").data,
+            mask(&frame).expect("complete mask").data
+        );
+        assert!(!refresh_mask_phases(&frame, &mask_handle, &mut images));
+    }
+
+    #[test]
     fn live_water_phases_refresh_retained_slots_and_reject_other_families() {
         let mut images = Assets::<Image>::default();
         let image = |value| {
@@ -1089,6 +1020,209 @@ mod tests {
         refresh_phases(&mut built, &live, &mut images);
         assert_eq!(built.tiles[1].texture, second);
     }
+    #[test]
+    fn minnesota_lakes_require_live_pigment_and_keep_their_source_exposure() {
+        let mut images = Assets::<Image>::default();
+        let mut swatch = |blue: u8, white: u8| {
+            images.add(Image::new(
+                Extent3d {
+                    width: 8,
+                    height: 8,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                [0, 0, blue, 255, white, white, white, 255].repeat(32),
+                TextureFormat::Rgba8UnormSrgb,
+                RenderAssetUsages::MAIN_WORLD,
+            ))
+        };
+        let day = swatch(255, 255);
+        let night = swatch(99, 132);
+        let mut water = tile(0x14);
+        water.source.tileset_id = "forest".into();
+        water.source.metatile_id = 0x35;
+        water.texture = day.clone();
+        water.animation_frames = Some(vec![day, night.clone()].into());
+        let mut frame = VisualWorldFrame {
+            map_id: "MnDuluth".into(),
+            tiles: vec![water],
+            ..default()
+        };
+        let superior = native_palette(&frame, &images).expect("live forest sheet");
+        let sea = crate::water_surface::style(&frame);
+        assert_eq!(superior[0].w, 4.);
+        assert_eq!(superior[1].w, 4.);
+        assert!(superior[0].z > superior[0].y * 3.);
+        frame.map_id = "MnDevilsKettle".into();
+        let mut falls = tile(0x20);
+        falls.source.tileset_id = "mn_north_shore".into();
+        falls.source.metatile_id = 0x80;
+        falls.animation_frames = None;
+        frame.tiles.push(falls);
+        let rapids = native_palette(&frame, &images).expect("aerated water");
+        assert_eq!(rapids[0], superior[0]);
+        assert_eq!(rapids[1].truncate(), superior[1].truncate());
+        assert_eq!(rapids[1].w, 5.);
+        frame.tiles.pop();
+        frame.map_id = "MnLayeredFen".into();
+        let marsh = native_palette(&frame, &images).expect("sheltered water");
+        let pond = crate::water_surface::style(&frame);
+        assert!(pond.y < sea.y && pond.z < sea.z && pond.w < sea.w);
+        assert!(marsh[0].y > superior[0].y && marsh[0].z < superior[0].z);
+        frame.tiles[0].texture = night;
+        let dusk = native_palette(&frame, &images).expect("night water");
+        assert!(dusk[0].z < marsh[0].z * 0.2 && dusk[1].y < marsh[1].y * 0.3);
+        frame.tiles[0].texture = Handle::default();
+        assert!(native_palette(&frame, &images).is_none());
+    }
+
+    #[test]
+    fn sparse_water_matches_full_rapids_palette_foam_clocks_and_fallbacks() {
+        let mut images = Assets::<Image>::default();
+        // All three blue swatches must pass the native linear luminance floor.
+        let colors = [110, 160, 240].map(|blue| {
+            images.add(Image::new(
+                Extent3d {
+                    width: 8,
+                    height: 8,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                [0, 0, blue, 255, 240, 240, 255, 255].repeat(32),
+                TextureFormat::Rgba8UnormSrgb,
+                RenderAssetUsages::MAIN_WORLD,
+            ))
+        });
+        let mut frame = VisualWorldFrame {
+            map_id: "MnMinneapolis".into(),
+            grid_size: UVec2::new(32, 6),
+            ..default()
+        };
+        for row in 0..6 {
+            for column in 0..32 {
+                let mut cell = tile(0x05);
+                cell.column = column;
+                cell.row = row;
+                cell.source.tileset_id = "johto".into();
+                cell.source.metatile_id = 0x35;
+                cell.animation_frames = None;
+                if column == 8 {
+                    if row == 1 {
+                        cell.source.tileset_id = "mn_minneapolis_city".into();
+                        cell.source.metatile_id = 0x99;
+                        cell.source.tile_index = 0xc8;
+                    } else {
+                        cell.source.tile_index = 0x14;
+                        cell.texture = colors[0].clone();
+                        cell.animation_frames = Some(colors.clone().into());
+                    }
+                }
+                frame.tiles.push(cell);
+            }
+        }
+        let mut phases = WaterPhases::default();
+        let mask_handle = images.add(mask(&frame).expect("rapids mask"));
+        let mut edits = Messages::<crystal_render_api::TileEdits>::default();
+        let (changed, _, palette) =
+            phases.refresh(&frame, &mask_handle, &mut images, true, Some(&mut edits));
+        assert!(!changed && edits.is_empty());
+        assert_eq!(palette.expect("rapids palette")[1].w, 5.0);
+        for (phase, mixed) in [(1, false), (2, true), (2, false), (0, false)] {
+            for tile in &mut frame.tiles {
+                if tile.animation_frames.is_some() && !(mixed && tile.row == 0) {
+                    tile.texture = colors[phase].clone();
+                }
+            }
+            let (changed, steps, palette) =
+                phases.refresh(&frame, &mask_handle, &mut images, false, Some(&mut edits));
+            assert!(changed);
+            assert_eq!(edits.drain().count(), 1);
+            assert_eq!(
+                steps.x > 0.,
+                phase != 2,
+                "a stationary source vetoes interpolation"
+            );
+            assert_eq!(steps.y, 0.);
+            assert_eq!(palette, native_palette(&frame, &images));
+            assert_eq!(
+                images.get(&mask_handle).expect("mask").data,
+                mask(&frame).expect("rebuild").data
+            );
+        }
+
+        // Recoloring the same authenticated handle still revalidates its alpha.
+        images
+            .get_mut(&colors[0])
+            .expect("source")
+            .data
+            .as_mut()
+            .expect("bytes")[3] = 0;
+        let (changed, _, palette) =
+            phases.refresh(&frame, &mask_handle, &mut images, false, Some(&mut edits));
+        assert!(!changed && edits.is_empty());
+        assert_eq!(palette.expect("raw atlas fallback")[0].w, -2.0);
+
+        // Losing a member requires a full role rebuild, including downstream
+        // alpha. Restoring it must re-register that clock without a stale index.
+        for texture in [Handle::default(), colors[0].clone()] {
+            frame.tiles[8].texture = texture;
+            let (changed, steps, palette) =
+                phases.refresh(&frame, &mask_handle, &mut images, false, Some(&mut edits));
+            assert!(changed && edits.is_empty());
+            assert_eq!(steps, Vec2::ZERO);
+            assert_eq!(palette, native_palette(&frame, &images));
+            assert_eq!(
+                images.get(&mask_handle).expect("mask").data,
+                mask(&frame).expect("rebuild").data
+            );
+        }
+    }
+
+    #[test]
+    fn minnesota_rapids_follow_the_drawing_and_fade_downstream_without_owning_a_clock() {
+        let mut frame = VisualWorldFrame {
+            map_id: "MnDevilsKettle".into(),
+            grid_size: UVec2::new(1, 5),
+            ..default()
+        };
+        frame.tiles = (0..5)
+            .map(|row| {
+                let mut t = tile(0x14);
+                t.row = row;
+                t.source.tileset_id = "johto".into();
+                t.source.metatile_id = 0x35;
+                t
+            })
+            .collect();
+        let falls = &mut frame.tiles[1];
+        falls.source.tileset_id = "mn_north_shore".into();
+        falls.source.metatile_id = 0x80;
+        falls.source.tile_index = 0x20;
+        falls.animation_frames = None;
+        let pixels = mask(&frame)
+            .expect("local water clock")
+            .data
+            .expect("CPU mask");
+        let channel = |y: usize, c: usize| pixels[(y * 8 + 4) * 4 + c];
+        assert_eq!(channel(12, 0), 0, "the source block has no live phase");
+        assert_eq!(channel(12, 3), 0, "strongest aeration is over the falls");
+        assert!(channel(4, 3) > channel(19, 3));
+        assert!(channel(19, 3) < channel(27, 3));
+        assert_eq!(channel(36, 3), 255);
+        frame.tiles[1].source.tile_index = 0x21;
+        let ordinary = mask(&frame)
+            .expect("local water clock")
+            .data
+            .expect("CPU mask");
+        assert!(
+            ordinary
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|pixel| pixel[3] == 255)
+        );
+    }
+
     #[test]
     fn outdoor_source_water_palette_tracks_live_frames_and_missing_art() {
         let mut images = Assets::<Image>::default();
@@ -1491,6 +1625,37 @@ mod tests {
     }
 
     #[test]
+    fn underground_springs_reflect_their_room_only_with_live_palette_art() {
+        let mut images = Assets::<Image>::default();
+        let texture = images.add(Image::new(
+            Extent3d {
+                width: 8,
+                height: 8,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            [32, 40, 128, 255, 140, 152, 207, 255].repeat(32),
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::MAIN_WORLD,
+        ));
+        let mut water = tile(0x14);
+        water.texture = texture.clone();
+        water.animation_frames = Some(vec![texture.clone(), texture].into());
+        let mut frame = VisualWorldFrame {
+            map_id: "MnInnerBasin".into(),
+            tiles: vec![water],
+            ..default()
+        };
+        let basin = native_palette(&frame, &images).expect("lit basin");
+        frame.map_id = "MnR20Cave1F".into();
+        let cleft = native_palette(&frame, &images).expect("lit cleft");
+        assert!(basin[1].y > cleft[1].y && cleft[1].z > basin[1].z);
+        assert!(basin[0].z > basin[0].y && cleft[0].z > cleft[0].y);
+        frame.tiles[0].animation_frames = None;
+        assert!(native_palette(&frame, &images).is_none());
+    }
+
+    #[test]
     fn kanto_native_tohjo_water_keeps_live_source_phase_and_map_registration() {
         let first = Handle::Uuid(
             bevy::asset::uuid::Uuid::from_u128(411),
@@ -1645,6 +1810,7 @@ pub(super) fn outdoor_source_palette(frame: &VisualWorldFrame) -> bool {
     if !outdoor(&frame.map_id) || frame.map_id.as_ref() == "IlexForest" {
         return false;
     }
+    let minnesota = crate::minnesota::outdoors(&frame.map_id);
     let mut found = false;
     for tile in &frame.tiles {
         if role_for_map(tile, &frame.map_id) == [0, 0] {
@@ -1655,7 +1821,9 @@ pub(super) fn outdoor_source_palette(frame: &VisualWorldFrame) -> bool {
                 frame.map_id.as_ref(),
                 "NationalPark" | "NationalParkBugContest" | "SafariZoneBeta"
             );
+        let woodland = minnesota && matches!(tile.source.tileset_id.as_ref(), "park" | "forest");
         if !native_park
+            && !woodland
             && !matches!(
                 tile.source.tileset_id.as_ref(),
                 "johto" | "johto_modern" | "kanto" | "port"
@@ -1670,24 +1838,49 @@ pub(super) fn outdoor_source_palette(frame: &VisualWorldFrame) -> bool {
 
 /// Palette samples supply currents without repeating the source drawing.
 /// w=1 selects native cave paint; w=2 selects outdoor source paint;
-/// w=3 enables the shared regional/harbor wind surface. w=-2
+/// w=3 enables the regional/harbor wind surface, w=4 Minnesota lake optics. w=-2
 /// keeps the original source surface if an eligible outdoor palette is missing.
 pub(super) fn native_palette(
     frame: &VisualWorldFrame,
     images: &Assets<Image>,
 ) -> Option<[Vec4; 2]> {
     let open = outdoor_source_palette(frame);
+    let rapids = open
+        && frame
+            .tiles
+            .iter()
+            .any(|tile| tile.source.metatile_id >= 0x80 && crate::minnesota::rapids(&tile.source));
+    let sources = frame
+        .tiles
+        .iter()
+        .filter(|tile| role_for_map(tile, &frame.map_id) != [0, 0])
+        .map(|tile| tile.texture.id());
+    palette_from_sources(frame, images, open, rapids, sources)
+}
+
+fn palette_from_sources(
+    frame: &VisualWorldFrame,
+    images: &Assets<Image>,
+    open: bool,
+    rapids: bool,
+    sources: impl IntoIterator<Item = bevy::asset::AssetId<Image>>,
+) -> Option<[Vec4; 2]> {
     if frame.map_id.as_ref() != "TohjoFalls" && !native_cave_source(frame) && !open {
         return None;
     }
     let palette = (|| {
         let mut colors = std::collections::BTreeSet::new();
         let mut sampled = std::collections::HashSet::new();
-        for tile in &frame.tiles {
-            if role_for_map(tile, &frame.map_id) == [0, 0] || !sampled.insert(tile.texture.id()) {
+        let mut previous = None;
+        for source in sources {
+            if previous == Some(source) {
                 continue;
             }
-            let image = images.get(&tile.texture)?;
+            previous = Some(source);
+            if !sampled.insert(source) {
+                continue;
+            }
+            let image = images.get(source)?;
             if image.texture_descriptor.size.width != 8
                 || image.texture_descriptor.size.height != 8
                 || !matches!(
@@ -1723,6 +1916,15 @@ pub(super) fn native_palette(
         }
         let mut deep = colors[0];
         let mut foam = colors[colors.len() - 1];
+        if open && let Some(basin) = crate::water_surface::Basin::for_map(&frame.map_id) {
+            let mut palette = basin.palette(deep, foam);
+            // Only these source drawings can write a nonuniform lake
+            // aeration mask. Keep the four bilinear taps off other lakes.
+            if rapids {
+                palette[1].w = 5.;
+            }
+            return Some(palette);
+        }
         // Regional blue/white supplies absorption and pale reflection, rather
         // than a flat indexed-blue plane. The existing water style keeps
         // inland ponds calmer than exposed coasts; geometry stays untouched.
@@ -1737,6 +1939,12 @@ pub(super) fn native_palette(
                 deep.y * 0.55 + deep.z * 0.16,
                 deep.z * 0.48 + deep.y * 0.10,
             );
+        }
+        if let Some(light) = crate::mesh::cave_landmarks::reflected_light(&frame.map_id) {
+            // Keep the current authored blue in the depths. At the bank a
+            // thin film of water reflects the room's actual light source.
+            deep = deep * 0.62 + light * 0.028;
+            foam = foam * 0.44 + light * 0.54;
         }
         let flag = if open { 3. } else { 1. };
         Some([deep.extend(flag), foam.extend(flag)])

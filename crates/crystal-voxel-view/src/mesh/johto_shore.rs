@@ -5,7 +5,8 @@ use super::*;
 const LABEL: &str = "outdoor/johto-shore";
 
 fn eligible(map: &str) -> bool {
-    map.ends_with("City")
+    crate::minnesota::outdoors(map)
+        || map.ends_with("City")
         || map.ends_with("Town")
         || matches!(map, "LakeOfRage" | "SilverCaveOutside")
         || map

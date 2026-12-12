@@ -4259,6 +4259,60 @@ fn midi_pack_builds_on_demand_audio_programs_without_embedded_pcm() {
 }
 
 #[test]
+fn runtime_player_appearance_roundtrips_and_can_revert_to_pack_art() {
+    let (root, asset_root, runtime) = load_minimal_compiled_runtime("player-appearance");
+    let mut shell = RuntimeGameShell::new_game(asset_root, runtime, 0).expect("new game");
+    let initial = shell.snapshot().expect("initial trainer").trainer;
+    assert_eq!(initial.player_appearance, None);
+    let design = PlayerAppearance {
+        skin: 2,
+        hair_style: 3,
+        hair_color: 1,
+        headwear: 2,
+        outfit: 6,
+        accent: 4,
+        eyes: 1,
+        jacket: 1,
+        boots: 1,
+        bag: 1,
+        ..PlayerAppearance::default()
+    };
+    shell
+        .set_player_appearance(Some(design))
+        .expect("commit design");
+    let expected = RuntimeTrainerSnapshot {
+        player_appearance: Some(design),
+        ..initial.clone()
+    };
+    assert_eq!(
+        shell.snapshot().expect("designed trainer").trainer,
+        expected
+    );
+    let invalid = PlayerAppearance {
+        outfit: u8::MAX,
+        ..design
+    };
+    assert!(shell.set_player_appearance(Some(invalid)).is_err());
+    assert_eq!(
+        shell.snapshot().expect("unchanged trainer").trainer,
+        expected
+    );
+
+    let path = root.join("design.crystalsave");
+    shell.save(&path).expect("save custom design");
+    shell
+        .set_player_appearance(None)
+        .expect("choose original art");
+    assert_eq!(shell.snapshot().expect("original trainer").trainer, initial);
+    shell.load(&path).expect("continue from saved design");
+    assert_eq!(
+        shell.snapshot().expect("restored trainer").trainer,
+        expected
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn runtime_player_gender_is_authoritative_state() {
     let root = temp_repository_root("player-gender");
     let asset_root = AssetRoot::new(&root);

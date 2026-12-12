@@ -705,7 +705,8 @@ pub(super) fn building_underlay(
     true
 }
 
-pub(super) fn finish(
+#[cfg(test)]
+fn finish(
     mesh: &mut TerrainMeshData,
     cells: &[&VisualTile],
     shapes: &[CellShape],
@@ -715,7 +716,8 @@ pub(super) fn finish(
     finish_at_origin(mesh, cells, shapes, g, images, [0, 0]);
 }
 
-pub(super) fn finish_at_origin(
+#[cfg(test)]
+fn finish_at_origin(
     mesh: &mut TerrainMeshData,
     cells: &[&VisualTile],
     shapes: &[CellShape],
@@ -723,6 +725,22 @@ pub(super) fn finish_at_origin(
     images: &TerrainImageSamples,
     origin: [i32; 2],
 ) {
+    let frame = VisualWorldFrame {
+        grid_origin: origin.into(),
+        ..Default::default()
+    };
+    finish_in_frame(mesh, cells, shapes, g, images, &frame);
+}
+
+pub(super) fn finish_in_frame(
+    mesh: &mut TerrainMeshData,
+    cells: &[&VisualTile],
+    shapes: &[CellShape],
+    g: &GridGeometry,
+    images: &TerrainImageSamples,
+    frame: &VisualWorldFrame,
+) {
+    let origin = frame.grid_origin.to_array();
     let old = &mesh.textured;
     if g.width == 0
         || cells.len() != g.width * g.height
@@ -816,6 +834,15 @@ pub(super) fn finish_at_origin(
         let Some(colors) = palette(cells, &indices, images) else {
             continue;
         };
+        if first.metatile_id == 0x55
+            && new_bark::minnesota_mosaic::brick_inlay(frame, g, &indices, &mut mesh.solid)
+        {
+            for i in indices {
+                mesh.authored_cells[i] = Some(BRICK_PATH_LABEL);
+                removed.insert(faces[i].expect("verified paving face"));
+            }
+            continue;
+        }
         for &i in &indices {
             let first_vertex = mesh.solid.positions.len();
             append(&mut mesh.solid, g, i, &cells[i].source, colors);
@@ -1257,6 +1284,38 @@ mod tests {
         }
         (cells, shapes, g, images, mesh)
     }
+    #[test]
+    fn st_paul_star_replaces_only_the_verified_center_block() {
+        let (cells, mut shapes, g, images, original) = fixture(0x55);
+        let tiles = cells.iter().collect::<Vec<_>>();
+        let mut frame = VisualWorldFrame {
+            map_id: "MnStPaul".into(),
+            grid_origin: [80, 24].into(),
+            grid_size: [4, 4].into(),
+            ..Default::default()
+        };
+        let mut star = original.clone();
+        finish_in_frame(&mut star, &tiles, &shapes, &g, &images, &frame);
+        assert_eq!(star.footing_heights, original.footing_heights);
+        assert_eq!(star.solid.positions.len(), 32 * 32 * 4);
+        assert!(star.solid.positions.iter().all(|p| p[1] == 0.));
+        assert!(star.textured.indices.is_empty());
+        assert!(
+            star.authored_cells
+                .iter()
+                .all(|&c| c == Some(BRICK_PATH_LABEL))
+        );
+        frame.grid_origin.x -= 4;
+        let mut ordinary = original.clone();
+        finish_in_frame(&mut ordinary, &tiles, &shapes, &g, &images, &frame);
+        assert!(ordinary.solid.positions.iter().any(|p| p[1] < 0.));
+        frame.grid_origin.x += 4;
+        shapes[0] = CellShape::PlaneAt { height: 1. };
+        let mut changed = original.clone();
+        finish_in_frame(&mut changed, &tiles, &shapes, &g, &images, &frame);
+        assert_eq!(changed, original);
+    }
+
     #[test]
     fn city_brick_path_replaces_complete_art_with_two_courses_and_preserves_support() {
         let (cells, shapes, g, images, mut mesh) = fixture(0x55);

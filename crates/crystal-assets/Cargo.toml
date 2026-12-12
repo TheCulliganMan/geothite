@@ -30,6 +30,18 @@ default = ["pack-authoring"]
 pack-authoring = []
 test-fixtures = ["crystal-core/test-fixtures", "pack-authoring"]
 
+[[bin]]
+name = "pack_winona_riverfront"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_boundary"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_treasures"
+required-features = ["pack-authoring"]
+
 [[example]]
 name = "pack_floodwatch"
 required-features = ["pack-authoring"]
@@ -124,6 +136,11 @@ required-features = ["pack-authoring"]
 
 [dev-dependencies]
 crystal-core = { workspace = true, features = ["test-fixtures"] }
+image = { workspace = true, features = ["jpeg"] }
+
+[[bin]]
+name = "pack_minnesota_music"
+required-features = ["pack-authoring"]
 
 [[bin]]
 name = "pack_minnesota_sprite_edges"
@@ -138,7 +155,75 @@ name = "pack_northstar_refinement"
 required-features = ["pack-authoring"]
 
 [[bin]]
+name = "pack_northstar_journey"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_keepsakes"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_trainers"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_cast"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_battles"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_roll_call"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_spotlight"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_masters"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_puzzle_gyms"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_ely_lodge"
+required-features = ["pack-authoring"]
+
+[[bin]]
 name = "pack_northstar_gyms"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_grandstand"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_afterglow"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_dialogue_revision"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_reed"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_intake"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_echoes"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_fieldwork"
 required-features = ["pack-authoring"]
 
 [[bin]]
@@ -186,6 +271,10 @@ name = "pack_northstar_field_review"
 required-features = ["pack-authoring"]
 
 [[bin]]
+name = "pack_northstar_everyday"
+required-features = ["pack-authoring"]
+
+[[bin]]
 name = "pack_northstar_lakeside"
 required-features = ["pack-authoring"]
 
@@ -195,6 +284,18 @@ required-features = ["pack-authoring"]
 
 [[bin]]
 name = "pack_mothlight_lodge"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_mothlight"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_harbor"
+required-features = ["pack-authoring"]
+
+[[bin]]
+name = "pack_northstar_lakelight"
 required-features = ["pack-authoring"]
 
 [[bin]]
@@ -215,4 +316,12 @@ required-features = ["pack-authoring"]
 
 [[bin]]
 name = "revise_northstar_dialogue_clarity"
+required-features = ["pack-authoring"]
+
+[[example]]
+name = "prairie_score"
+required-features = ["pack-authoring"]
+
+[[example]]
+name = "sound_explorer"
 required-features = ["pack-authoring"]

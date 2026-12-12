@@ -177,10 +177,38 @@ impl CombatReview {
         arrival: u8,
     ) -> Result<()> {
         let name = member.name.to_ascii_uppercase();
-        for level in BTreeSet::from([arrival.max(5), arrival.max(35), arrival.max(53)]) {
+        let mut trials: Vec<_> = BTreeSet::from([arrival.max(5), arrival.max(35), arrival.max(53)])
+            .into_iter()
+            .map(|level| (level, None))
+            .collect();
+        // The highest-scoring attack can hide a broken alternative. Exercise
+        // every new lesson in its own turn at the level it is actually earned.
+        if self.data.moves.contains_key("GALE_ARC") {
+            for lesson in &self.data.learnsets[&name] {
+                if (273..=279).contains(&self.data.moves[&lesson.1].source_index)
+                    || crystal_assets::LAKELIGHT_MOVES.contains(&lesson.1.as_str())
+                    || lesson.1 == "TIP_UP_STRIKE"
+                {
+                    let departure = profile.evolution.as_ref().map_or(100, |e| e.level);
+                    ensure!(
+                        (arrival..=departure).contains(&lesson.0)
+                            && earned.get(&lesson.1) == Some(&lesson.0),
+                        "{name} cannot naturally earn {} at {}",
+                        lesson.1,
+                        lesson.0
+                    );
+                    trials.push((lesson.0, Some(lesson.1.as_str())));
+                }
+            }
+        }
+        for (level, required) in trials {
             let mut candidates: Vec<_> = earned
                 .iter()
-                .filter(|(name, at)| **at <= level && reliable(&self.data.moves[*name]))
+                .filter(|(name, at)| {
+                    **at <= level
+                        && required.is_none_or(|id| id == name.as_str())
+                        && reliable(&self.data.moves[*name])
+                })
                 .collect();
             candidates.sort_by(|(left, _), (right, _)| {
                 let score = |id: &String| {

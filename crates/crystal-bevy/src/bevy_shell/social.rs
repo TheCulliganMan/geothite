@@ -31,6 +31,9 @@ pub fn crystal_social_send(json: &str) -> std::result::Result<(), String> {
         &message,
         crystal_net::hosted::ClientMessage::Leaderboard { .. }
             | crystal_net::hosted::ClientMessage::SocialList { .. }
+            | crystal_net::hosted::ClientMessage::LinkList { .. }
+            | crystal_net::hosted::ClientMessage::LinkOffer { .. }
+            | crystal_net::hosted::ClientMessage::LinkRequest { .. }
             | crystal_net::hosted::ClientMessage::Chat { .. }
             | crystal_net::hosted::ClientMessage::ChatJoin { .. }
             | crystal_net::hosted::ClientMessage::ChatLeave { .. }
@@ -72,6 +75,7 @@ fn social_event(message: &crystal_net::hosted::ServerMessage) {
         message,
         ServerMessage::Leaderboard { .. }
             | ServerMessage::SocialUsers { .. }
+            | ServerMessage::LinkBoard { .. }
             | ServerMessage::Welcome { .. }
             | ServerMessage::Chat { .. }
             | ServerMessage::ChatChannels { .. }
@@ -100,12 +104,37 @@ impl MultiplayerRuntime {
     ) -> Result<()> {
         use crystal_net::hosted::{ClientMessage, ServerMessage};
         match message {
-            ClientMessage::InteractionRequest { target_user_id, kind } => {
-                anyhow::ensure!(self.connection.is_some() && self.session.is_none() && self.queued_mode.is_none() && self.direct_mode.is_none() && self.pending_interaction.is_none(), "Finish or cancel your current invitation or link session first.");
-                if let Some(reason) = direct_interaction_mode_unavailable(runtime_shell, *kind)? { anyhow::bail!(reason); }
-                let map = runtime_shell.shell.session().snapshot().map_name;
-                anyhow::ensure!(self.remote_presences.get(target_user_id).is_some_and(|player| player.map == map), "That trainer is no longer nearby.");
-                self.direct_mode = Some(*kind);
+            ClientMessage::LinkOffer { kind: None } => {
+                anyhow::ensure!(self.connection.is_some(), "Finish your link session first.");
+            }
+            ClientMessage::InteractionRequest { kind, .. }
+            | ClientMessage::LinkRequest { kind, .. }
+            | ClientMessage::LinkOffer { kind: Some(kind) } => {
+                anyhow::ensure!(
+                    self.connection.is_some()
+                        && self.session.is_none()
+                        && self.queued_mode.is_none()
+                        && self.direct_mode.is_none()
+                        && self.pending_interaction.is_none(),
+                    "Finish or cancel your current invitation or link session first."
+                );
+                if let Some(reason) = direct_interaction_mode_unavailable(runtime_shell, *kind)? {
+                    anyhow::bail!(reason);
+                }
+                // A listing is passive. Only a request can put us into the
+                // direct-session handshake, and only the server can match it.
+                if let ClientMessage::InteractionRequest { target_user_id, .. } = message {
+                    let map = runtime_shell.shell.session().snapshot().map_name;
+                    anyhow::ensure!(
+                        self.remote_presences
+                            .get(target_user_id)
+                            .is_some_and(|player| player.map == map),
+                        "That trainer is no longer nearby."
+                    );
+                }
+                if !matches!(message, ClientMessage::LinkOffer { .. }) {
+                    self.direct_mode = Some(*kind);
+                }
             }
             ClientMessage::InteractionResponse { request_id, target_user_id, accepted } => {
                 let request = self.pending_interaction.as_ref().context("That invitation has expired.")?;
@@ -155,8 +184,14 @@ impl MultiplayerRuntime {
         });
         for message in messages {
             if let Err(error) = self.prepare_social_interaction(&message, runtime_shell) {
+                let code = if matches!(message, crystal_net::hosted::ClientMessage::LinkOffer { .. }) {
+                    "link_error"
+                } else {
+                    "social_error"
+                };
                 social_event(&crystal_net::hosted::ServerMessage::Error {
-                    code: "social_error".into(), message: error.to_string(),
+                    code: code.into(),
+                    message: error.to_string(),
                 });
                 continue;
             }
@@ -173,6 +208,46 @@ impl MultiplayerRuntime {
 #[cfg(test)]
 mod social_bridge_tests {
     use super::*;
+
+    #[test]
+    fn link_club_uses_the_authenticated_bridge_and_drains_listings_once() {
+        use crystal_net::hosted::{LinkListing, MatchMode, ServerMessage};
+
+        SOCIAL_BRIDGE.with_borrow_mut(|bridge| *bridge = SocialBridge::default());
+        let offer = r#"{"type":"link_offer","kind":"battle"}"#;
+        assert!(crystal_social_send(offer).is_err());
+        SOCIAL_BRIDGE.with_borrow_mut(|bridge| bridge.connected = true);
+        for command in [
+            offer,
+            r#"{"type":"link_list","offset":0}"#,
+            r#"{"type":"link_request","target_user_id":"player-2","kind":"trade"}"#,
+            r#"{"type":"link_offer","kind":null}"#,
+        ] {
+            crystal_social_send(command).expect("supported Link Club command");
+        }
+        assert_eq!(SOCIAL_BRIDGE.with_borrow(|bridge| bridge.pending.len()), 4);
+        assert!(crystal_social_send(r#"{"type":"link_offer","kind":"ranked"}"#).is_err());
+        social_event(&ServerMessage::LinkBoard {
+            offset: 0,
+            total: 1,
+            own: Some(MatchMode::Battle),
+            offers: vec![LinkListing {
+                user_id: "player-2".into(),
+                display_name: "NOVA".into(),
+                kind: MatchMode::Trade,
+            }],
+        });
+        let poll = || {
+            serde_json::from_str::<serde_json::Value>(&crystal_social_poll())
+                .expect("valid social snapshot")
+        };
+        let state = poll();
+        assert_eq!(state["events"][0]["type"], "link_board");
+        assert_eq!(state["events"][0]["own"], "battle");
+        assert_eq!(state["events"][0]["offers"][0]["kind"], "trade");
+        assert_eq!(poll()["events"], serde_json::json!([]));
+        SOCIAL_BRIDGE.with_borrow_mut(|bridge| *bridge = SocialBridge::default());
+    }
 
     #[test]
     fn social_bridge_rejects_gameplay_commands_and_offline_chat() {

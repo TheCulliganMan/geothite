@@ -1,0 +1,537 @@
+//! Lake Superior's harbor skyline. Permanent boats stay beyond the buoy
+//! courses. The animated fleet handles navigable water and actor clearance.
+
+use bevy::prelude::{IVec2, UVec2};
+use crystal_render_api::{VisualTile, VisualWorldFrame};
+
+use super::{GridGeometry, TerrainMeshData, atlas_art, outdoor_water};
+
+const DULUTH: &str = "MnDuluth";
+const MARAIS: &str = "MnGrandMarais";
+const NORTH_SHORE: UVec2 = UVec2::new(40, 38);
+// The extended city's published source extent, in 16px movement squares.
+const CITY: UVec2 = UVec2::new(128, 92);
+
+fn city(frame: &VisualWorldFrame) -> bool {
+    frame.map_id.as_ref() == DULUTH && frame.source_map_size_core_tiles == Some(CITY)
+}
+
+fn marais(frame: &VisualWorldFrame) -> bool {
+    frame.map_id.as_ref() == MARAIS && frame.source_map_size_core_tiles == Some(NORTH_SHORE)
+}
+
+// The western side of the Grand Marais basin belongs to Route 11. Its
+// water crosses the camera crop and the town boundary as one lake.
+pub(super) fn superior(map: &str) -> bool {
+    matches!(map, DULUTH | MARAIS) || crate::minnesota::chunk(map) == Some("MnR11")
+}
+
+fn lake_view(frame: &VisualWorldFrame) -> bool {
+    city(frame) || marais(frame) || crate::minnesota::chunk(&frame.map_id) == Some("MnR11")
+}
+
+// Four 8px float glyphs occupy each blocked square of the course. Mark
+// the centre line at intervals while leaving the bed and support of every
+// original glyph in the buoy mesher. Match the outer boundaries only.
+pub(super) fn channel_marker(
+    mesh: &mut super::SurfaceMeshData,
+    map: &str,
+    cell: IVec2,
+    corner: [f32; 3],
+    grid: &GridGeometry,
+) -> bool {
+    let [x, z] = (cell / 2).to_array();
+    let along = match (map, x, z) {
+        (MARAIS, 0..=39, 37) | (MARAIS, 0, 36) | (DULUTH, 0..=127, 91) => x,
+        (MARAIS, 39, 14..=36) | (DULUTH, 127, 16..=90) | (DULUTH, 0, 66..=90) => z,
+        _ => return false,
+    };
+    if cell.x % 2 != 0 || cell.y % 2 != 0 || along % 7 != 5 {
+        return true;
+    }
+    let [west, water, north] = corner;
+    atlas_art::append(
+        mesh,
+        "buoy",
+        [west + grid.tile_width, water, north + grid.tile_height],
+        [
+            1.58 * grid.tile_width,
+            1.58 * grid.tile_height,
+            1.58 * grid.tile_height,
+        ],
+        0.,
+    )
+}
+
+fn point(frame: &VisualWorldFrame, tile: &VisualTile) -> IVec2 {
+    frame.grid_origin + IVec2::new(tile.column as i32, tile.row as i32)
+}
+
+// The south buoy line spans the whole city. The eastern one starts at
+// movement row 16 below the hill. Keep the forest above it and west of town.
+fn offshore(x: i32, z: i32) -> bool {
+    (x >= 0 && z >= 184) || (x >= 256 && z >= 32)
+}
+
+fn donor(frame: &VisualWorldFrame) -> Option<&VisualTile> {
+    let size = frame.source_map_size_core_tiles?;
+    frame.tiles.iter().find(|tile| {
+        let p = point(frame, tile);
+        p.x >= 0
+            && p.x < size.x as i32 * 2
+            && p.y >= 0
+            && p.y < size.y as i32 * 2
+            && !tile.priority
+            && crate::cave_water::live_outdoor_water(tile, &frame.map_id)
+    })
+}
+
+// A painted 16px water detail can supply its own static image to the
+// compositor. Keep the exact native $14 geometry and borrow the lake's
+// authenticated animation family only for those recessed water cells.
+fn painted_water(tile: &VisualTile, map: &str) -> bool {
+    tile.source.tile_index == 0x14
+        && crate::cave_water::standing_water_source(&tile.source)
+        && !crate::cave_water::live_outdoor_water(tile, map)
+}
+
+/// The original border metatile repeats a forest on all four sides. Continue
+/// the live lake only on synthetic padding beyond the two marine boundaries.
+/// This private mesher frame leaves collision, actor support and atlas slots
+/// on the host frame intact.
+pub(crate) fn expand_lake(frame: &VisualWorldFrame) -> Option<VisualWorldFrame> {
+    let duluth = city(frame);
+    if !lake_view(frame) {
+        return None;
+    }
+    let water = donor(frame)?;
+    let mut lake = None;
+    for (i, tile) in frame.tiles.iter().enumerate() {
+        let p = point(frame, tile);
+        let forest = duluth
+            && offshore(p.x, p.y)
+            && tile.source.metatile_id == 0x05
+            && matches!(
+                tile.source.tileset_id.as_ref(),
+                "johto_modern" | "mn_duluth_expanded"
+            );
+        if !forest && !painted_water(tile, &frame.map_id) {
+            continue;
+        }
+        let owner = frame.scenery_map_at(tile.column, tile.row);
+        if !superior(owner) || (forest && owner != DULUTH) {
+            continue;
+        }
+        let target = &mut lake.get_or_insert_with(|| frame.clone()).tiles[i];
+        if forest {
+            target.source = water.source.clone();
+            target.source.subtile_column = tile.source.subtile_column;
+            target.source.subtile_row = tile.source.subtile_row;
+            target.priority = water.priority;
+        }
+        target.texture = water.texture.clone();
+        target.animation_frames = water.animation_frames.clone();
+    }
+    lake
+}
+
+/// Use the donor's *real* host atlas swatch in both the padding and the
+/// horizon apron. The water shader phases the ripples in world space.
+fn sample_lake(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    water: &VisualTile,
+    grid: &GridGeometry,
+    level: f32,
+) {
+    let (u0, u1, v0, v1) = grid.uv(water.column as usize, water.row as usize);
+    let center = [(u0 + u1) * 0.5, (v0 + v1) * 0.5];
+    let mut lake = vec![false; grid.width * grid.height];
+    for tile in &frame.tiles {
+        if crate::cave_water::live_outdoor_water(tile, &frame.map_id)
+            && superior(frame.source_map_at(tile.column, tile.row))
+        {
+            lake[tile.row as usize * grid.width + tile.column as usize] = true;
+        }
+    }
+    if !lake.contains(&true) {
+        return;
+    }
+    // Select whole faces by their atlas centre. The buoy line shares its
+    // last pair of vertices with the first row of the synthetic lake.
+    let surface = &mut mesh.textured;
+    for (face, uv) in surface
+        .positions
+        .chunks_exact(4)
+        .zip(surface.uvs.chunks_exact_mut(4))
+    {
+        if face.iter().any(|p| (p[1] - level).abs() > 0.001) {
+            continue;
+        }
+        let u = (uv[0][0] + uv[2][0]) * 0.5;
+        let v = (uv[0][1] + uv[2][1]) * 0.5;
+        if !(0.0..1.0).contains(&u) || !(0.0..1.0).contains(&v) {
+            continue;
+        }
+        let x = (u * grid.width as f32) as usize;
+        let z = (v * grid.height as f32) as usize;
+        if lake[z * grid.width + x] {
+            uv.fill(center);
+        }
+    }
+}
+
+// Source-space centres and uniform sizes in movement squares. The approach
+// piers leave a channel for the tender. The ore carrier runs north along the
+// outer breakwater so the whole bow clears the eastern playable edge.
+#[derive(Clone, Copy)]
+struct Landmark {
+    key: &'static str,
+    x: f32,
+    z: f32,
+    size: f32,
+    yaw: f32,
+}
+
+const fn berth(key: &'static str, x: f32, z: f32, size: f32, yaw: f32) -> Landmark {
+    Landmark {
+        key,
+        x,
+        z,
+        size,
+        yaw,
+    }
+}
+
+// The southern fishing dock faces the town from its own granite breakwater.
+// Leave the centre of the channel open below the keeper's porch. The pair
+// of chicks follow a little astern of the swimming adult.
+const GRAND_MARAIS: &[Landmark] = &[
+    berth("sailboat", 7.4, 40.7, 1.26, 0.4),
+    berth("loon", 14.58, 38.78, 1.08, 2.74),
+    berth("chick", 15.30, 38.56, 1.05, 2.66),
+    berth("chick", 15.70, 38.26, 0.94, 2.73),
+    berth("cutter", 24.4, 40.84, 0.93, 1.57),
+    berth("pier", 26.35, 40.71, 1., 0.),
+    berth("skiff", 28.07, 40.62, 1.09, -1.39),
+    berth("boulders", 25.74, 43.08, 1.11, 0.16),
+    berth("boulders", 27.21, 43.25, 1.47, -0.21),
+    berth("boulders", 28.95, 43.02, 1.42, 0.39),
+    berth("boulders", 30.43, 42.44, 1.16, 0.61),
+    berth("boulders", 31.57, 41.69, 0.94, 0.28),
+    berth("boulders", 32.43, 41.27, 0.58, 0.5),
+    // A second small landing along the east-facing boardwalk.
+    berth("loon", 40.9, 15.28, 1.05, 1.85),
+    berth("chick", 41.25, 16.04, 1.04, 1.73),
+    berth("chick", 40.84, 16.39, 0.91, 1.31),
+    berth("sailboat", 42.15, 19.56, 1.09, -0.29),
+    berth("pier", 42.58, 21.76, 0.97, std::f32::consts::FRAC_PI_2),
+    berth("skiff", 42.42, 23.27, 0.99, 0.14),
+    berth("boulders", 44.98, 21.58, 1.29, 1.14),
+    berth("boulders", 45.19, 23.1, 1.25, 1.31),
+    berth("boulders", 44.88, 24.82, 1.06, 1.58),
+    berth("boulders", 44.26, 25.94, 0.79, 0.86),
+    berth("sailboat", 42.35, 32.47, 1.26, 1.21),
+];
+
+const HARBOR: &[Landmark] = &[
+    Landmark {
+        key: "liftBridge",
+        x: 119.,
+        z: 98.,
+        size: 1.03,
+        yaw: 0.,
+    },
+    Landmark {
+        key: "lighthouse",
+        x: 111.2,
+        z: 94.,
+        size: 0.76,
+        yaw: 2.5,
+    },
+    Landmark {
+        key: "cutter",
+        x: 122.5,
+        z: 94.3,
+        size: 0.82,
+        yaw: 0.24,
+    },
+    Landmark {
+        key: "laker",
+        x: 131.,
+        z: 87.5,
+        size: 1.45,
+        yaw: 1.36,
+    },
+    Landmark {
+        key: "sailboat",
+        x: 130.8,
+        z: 39.4,
+        size: 1.28,
+        yaw: 1.03,
+    },
+    Landmark {
+        key: "cutter",
+        x: 18.,
+        z: 94.2,
+        size: 1.08,
+        yaw: -0.24,
+    },
+    Landmark {
+        key: "sailboat",
+        x: 95.,
+        z: 94.5,
+        size: 1.12,
+        yaw: -0.45,
+    },
+];
+
+// Give the beacon a granite point which continues along the western approach.
+// Each cluster extends below the waterline. The eastern spur ends well before
+// the ore carrier's northern transit.
+const BREAKWATERS: &[[f32; 4]] = &[
+    [109.7, 93.9, 1.34, 0.43],
+    [110.6, 95.2, 1.52, -0.67],
+    [111.9, 95.3, 0.95, 0.14],
+    [110.2, 96.6, 1.76, 1.24],
+    [109.4, 98., 2.31, -0.16],
+    [110.7, 99.2, 1.17, 0.61],
+    [127.6, 97.2, 1.56, 0.46],
+    [128.6, 98.1, 2.17, 0.29],
+    [129.3, 99.3, 1.29, -0.32],
+];
+
+fn landmarks() -> impl Iterator<Item = Landmark> {
+    let rocks = BREAKWATERS.iter().map(|&[x, z, size, yaw]| Landmark {
+        key: "boulders",
+        x,
+        z,
+        size,
+        yaw,
+    });
+    HARBOR.iter().copied().chain(rocks)
+}
+
+pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, grid: &GridGeometry) {
+    if !lake_view(frame) {
+        return;
+    }
+    let Some(water) = donor(frame) else {
+        return;
+    };
+    let level = outdoor_water::level(grid.tile_height);
+    sample_lake(mesh, frame, water, grid, level);
+    if marais(frame) {
+        append_fleet(mesh, frame, grid, GRAND_MARAIS.iter().copied());
+        granite_sill(mesh, frame, grid, level);
+    } else if city(frame) {
+        append_fleet(mesh, frame, grid, landmarks());
+    }
+}
+
+// Fit the granite inside the half-square lip between the first navigable
+// water centre and the edge of the public landing. Leave the deck supports
+// exposed, as well as the launch immediately west of the keeper's steps.
+fn granite_sill(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    grid: &GridGeometry,
+    level: f32,
+) {
+    let groups = [
+        (14.59, 30.0, 0.81, 0.86, 0.04),
+        (15.85, 30.0, 0.89, 1.02, -0.12),
+        (17.44, 30.0, 0.96, 0.77, 0.09),
+        (18.71, 30.0, 0.68, 0.61, -0.17),
+        (24.72, 30.0, 0.78, 0.65, 0.08),
+        (25.78, 30.0, 0.69, 0.93, -0.12),
+        (26.48, 32.0, 0.77, 0.82, 0.11),
+        (27.84, 32.0, 0.85, 0.62, -0.16),
+        (29.28, 32.0, 0.97, 0.94, 0.04),
+        (30.63, 32.0, 0.75, 0.66, 0.13),
+        (32.11, 32.0, 0.99, 0.72, -0.09),
+        (33.39, 32.0, 0.72, 0.84, 0.07),
+    ];
+    for (x, z, width, rise, yaw) in groups {
+        let u = x * 2. - frame.grid_origin.x as f32;
+        let v = z * 2. - frame.grid_origin.y as f32;
+        if u < 0. || v < 1. || u >= grid.width as f32 || v >= grid.height as f32 {
+            continue;
+        }
+        if frame.source_map_at(u as u32, v as u32 - 1) != MARAIS {
+            continue;
+        }
+        let base = [
+            grid.origin_x + u * grid.tile_width,
+            level,
+            grid.origin_z + (v - 0.08) * grid.tile_height,
+        ];
+        atlas_art::append(
+            &mut mesh.solid,
+            "boulders",
+            base,
+            [
+                2. * width * grid.tile_width,
+                2. * rise * grid.tile_height,
+                0.88 * grid.tile_height,
+            ],
+            yaw,
+        );
+    }
+}
+
+fn append_fleet(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    grid: &GridGeometry,
+    sites: impl Iterator<Item = Landmark>,
+) {
+    let level = outdoor_water::level(grid.tile_height);
+    for site in sites {
+        let x = site.x * 2. - frame.grid_origin.x as f32;
+        let z = site.z * 2. - frame.grid_origin.y as f32;
+        if x < 0. || x >= grid.width as f32 || z < 0. || z >= grid.height as f32 {
+            continue;
+        }
+        // A different map version or connection can keep the old border.
+        // Publish a landmark only when the lake actually reaches its anchor.
+        let (col, row) = (x as u32, z as u32);
+        let at = |t: &&VisualTile| t.column == col && t.row == row;
+        let tile = frame
+            .tiles
+            .get(row as usize * grid.width + col as usize)
+            .filter(at)
+            .or_else(|| frame.tiles.iter().find(at));
+        if frame.source_map_at(col, row) != frame.map_id.as_ref()
+            || !tile.is_some_and(|t| crate::cave_water::live_outdoor_water(t, &frame.map_id))
+        {
+            continue;
+        }
+        let freeboard = if site.key == "pier" {
+            0.78 * grid.tile_height
+        } else {
+            0.
+        };
+        let base = [
+            grid.origin_x + x * grid.tile_width,
+            level + freeboard,
+            grid.origin_z + z * grid.tile_height,
+        ];
+        let width = site.size * 2. * grid.tile_width;
+        let height = site.size * 2. * grid.tile_height;
+        atlas_art::append(
+            &mut mesh.solid,
+            site.key,
+            base,
+            [width, height, height],
+            site.yaw,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::prelude::{Handle, Image};
+    use crystal_render_api::VisualTileSource;
+
+    use super::*;
+
+    #[test]
+    fn published_trees_and_buoys_remain_intact_while_padding_borrows_live_water() {
+        let tree = |row| VisualTile {
+            column: 0,
+            row,
+            texture: Handle::<Image>::default(),
+            priority: false,
+            animation_frames: None,
+            source: VisualTileSource {
+                tileset_id: "johto_modern".into(),
+                metatile_id: 5,
+                tile_index: 0x1e,
+                subtile_column: 0,
+                subtile_row: 0,
+            },
+        };
+        let mut water = tree(0);
+        water.source.metatile_id = 0x39;
+        water.source.tile_index = 0x14;
+        let next = Handle::Uuid(
+            bevy::asset::uuid::Uuid::from_u128(93276),
+            std::marker::PhantomData,
+        );
+        water.animation_frames = Some(vec![water.texture.clone(), next].into());
+        let mut buoy = tree(2);
+        buoy.source.metatile_id = 0x39;
+        buoy.source.tile_index = 0x58;
+        let mut view = VisualWorldFrame {
+            map_id: DULUTH.into(),
+            source_map_size_core_tiles: Some(CITY),
+            grid_origin: IVec2::new(224, 180),
+            grid_size: UVec2::new(1, 5),
+            tiles: vec![water, tree(1), buoy, tree(3), tree(4)],
+            ..Default::default()
+        };
+        let lake = expand_lake(&view).expect("Duluth has animated water and a southern border");
+        assert_eq!(&lake.tiles[..4], &view.tiles[..4]);
+        assert_eq!(view.tiles[4], tree(4));
+        assert!(crate::cave_water::live_outdoor_water(
+            &lake.tiles[4],
+            DULUTH
+        ));
+        let grid = GridGeometry {
+            width: 1,
+            height: 5,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut mesh = TerrainMeshData::default();
+        for row in [3, 4] {
+            super::super::append_top(
+                &mut mesh.textured,
+                grid.bounds(0, row).into(),
+                -2.,
+                grid.uv(0, row),
+            );
+        }
+        let before = mesh.textured.uvs.clone();
+        sample_lake(&mut mesh, &lake, &view.tiles[0], &grid, -2.);
+        assert_eq!(&mesh.textured.uvs[..4], &before[..4]);
+        assert_eq!(&mesh.textured.uvs[4..], &[[0.5, 0.1]; 4]);
+        view.source_map_size_core_tiles = None;
+        assert!(expand_lake(&view).is_none());
+        view.source_map_size_core_tiles = Some(CITY);
+        view.tiles[0].animation_frames = None;
+        assert!(expand_lake(&view).is_none());
+    }
+
+    #[test]
+    fn transformed_models_clear_all_walking_and_surf_squares() {
+        let mut surface = super::super::SurfaceMeshData::default();
+        let duluth = landmarks().map(|site| (site, CITY));
+        let marais = GRAND_MARAIS.iter().copied().map(|site| (site, NORTH_SHORE));
+        for (site, size) in duluth.chain(marais) {
+            let first = surface.positions.len();
+            assert!(
+                atlas_art::append(
+                    &mut surface,
+                    site.key,
+                    [site.x, 0., site.z],
+                    [site.size; 3],
+                    site.yaw
+                ),
+                "required model {}",
+                site.key
+            );
+            let points = &surface.positions[first..];
+            assert!(!points.is_empty());
+            assert!(
+                points.iter().all(|p| p[0] >= size.x as f32)
+                    || points.iter().all(|p| p[2] >= size.y as f32),
+                "{} overlaps a playable tile",
+                site.key
+            );
+        }
+    }
+}

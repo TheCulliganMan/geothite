@@ -10,8 +10,13 @@ mod city_lights;
 mod day_cycle;
 #[cfg(test)]
 mod material_borrow_tests;
+mod minnesota;
+mod north_light;
 mod regional_atmosphere;
+mod sidewalk_art;
 mod sky;
+mod sky_parade;
+mod street_art;
 mod summit_vista;
 pub use summit_vista::{
     SummitBackdrop, SummitBackdropMap, SummitBackdropStatus, summit_preload_foreground_ready,
@@ -34,6 +39,9 @@ mod battle_species_models;
 mod pokemon_appearance;
 mod pokemon_follow;
 pub use pokemon_follow::pokemon_following_distance;
+mod regional_mesh;
+pub use regional_species::{is_regional_species, prepare_regional_species};
+pub(crate) use species_rig::regional_species;
 mod battle_tower;
 mod battle_view;
 mod bicycle;
@@ -61,6 +69,7 @@ mod hair_shapes;
 pub mod loading_trace;
 #[cfg(target_arch = "wasm32")]
 mod mesh_buffer_retirement;
+mod northstar_people;
 mod npc_appearance;
 mod npc_textures;
 mod npc_uniform;
@@ -187,6 +196,7 @@ mod park_scenery_models;
 mod players_house;
 mod pokecenter;
 mod pokecom;
+mod pond_boats;
 mod port;
 mod power_plant;
 mod profile;
@@ -296,7 +306,8 @@ pub fn authored_actor_source(source: &str) -> Option<&'static str> {
 
 /// Exact normal-palette battle mesh availability, excluding generic icons.
 pub fn has_authored_battle_species(species: &str) -> bool {
-    battle_species_models::supported_species().any(|id| id.eq_ignore_ascii_case(species))
+    regional_species::rig(species).is_some()
+        || battle_species_models::supported_species().any(|id| id.eq_ignore_ascii_case(species))
 }
 
 /// Whether resolved battle trainer artwork has a weighted human adaptation.
@@ -395,7 +406,7 @@ impl Plugin for VoxelViewPlugin {
         sky::register(app);
         summit_vista::register(app);
         environment_lighting::register(app);
-        environment_fx::register_ely_snow(app);
+        environment_fx::register_minnesota_weather(app);
         render_quality::register(app);
         app.init_resource::<new_bark_actors::ModeledActors>()
             .add_systems(
@@ -434,6 +445,7 @@ impl Plugin for VoxelViewPlugin {
             .add_systems(
                 PostUpdate,
                 project_actor_heads
+                    .after(bevy::camera::CameraUpdateSystems)
                     .after(bevy::transform::TransformSystems::Propagate)
                     .in_set(ActorHeadProjection),
             )
@@ -484,6 +496,10 @@ impl Plugin for VoxelViewPlugin {
         garment_drape_trial::live::register(app);
         grass_rustle::register(app);
         outdoor_wind::register(app);
+        pond_boats::register(app);
+        sidewalk_art::register(app);
+        sky_parade::register(app);
+        street_art::register(app);
         app.add_systems(
             Update,
             flower::animate
@@ -504,9 +520,18 @@ pub struct VoxelViewSettings {
     pub camera: VoxelCameraControls,
 }
 
-/// Normalized canvas positions for browser overlays, derived from rendered cards.
+/// Suppresses optional secondary motion without delaying gameplay cues.
+#[derive(Resource, Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReducedMotion(pub bool);
+
+/// Normalized target positions for overlays, measured from the top left.
+/// The follower uses its posed model when present and its visible card otherwise.
 #[derive(Resource, Default)]
 pub struct ActorScreenHeads(pub HashMap<VisualActorId, Vec2>);
+/// Requests a head position for the one NPC showing an overworld emote.
+/// The owning overlay removes the request by despawning with the emote.
+#[derive(Component)]
+pub struct EmoteTarget(pub VisualActorId);
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ActorHeadProjection;
 
@@ -514,11 +539,15 @@ pub struct ActorHeadProjection;
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct VoxelCameraInput;
 
+#[allow(clippy::too_many_arguments, reason = "Bevy system parameters")]
 fn project_actor_heads(
     status: Res<VoxelViewStatus>,
     cache: Res<ActorIdCache>,
+    actors: Res<new_bark_actors::ModeledActors>,
     cameras: Query<(&Camera, &GlobalTransform), With<VoxelWorldCamera>>,
-    cards: Query<&GlobalTransform, With<VoxelActorCard>>,
+    cards: Query<(&GlobalTransform, &Visibility), With<VoxelActorCard>>,
+    models: Query<&GlobalTransform, With<new_bark_actors::ModeledActor>>,
+    emotes: Query<&EmoteTarget>,
     mut heads: ResMut<ActorScreenHeads>,
 ) {
     heads.0.clear();
@@ -532,13 +561,51 @@ fn project_actor_heads(
     else {
         return;
     };
+    let trainer = emotes
+        .single()
+        .ok()
+        .map(|target| target.0)
+        .filter(|id| matches!(id, VisualActorId::Object(_)));
     for (id, entity) in &cache.entities {
-        if !matches!(id, VisualActorId::Player | VisualActorId::RemotePlayer(_)) {
+        if !matches!(
+            id,
+            VisualActorId::Player | VisualActorId::RemotePlayer(_) | VisualActorId::PartyFollower
+        ) && trainer != Some(*id)
+        {
             continue;
         }
-        let Ok(transform) = cards.get(*entity) else {
+        let Ok((transform, visibility)) = cards.get(*entity) else {
             continue;
         };
+        if *id == VisualActorId::PartyFollower || trainer == Some(*id) {
+            if !camera.is_active || status.scene_held {
+                continue;
+            }
+            let anchor = if *id == VisualActorId::PartyFollower {
+                actors.follower_anchor()
+            } else {
+                actors.trainer_anchor(*id)
+            };
+            let crown = if let Some((entity, local)) = anchor {
+                let Ok(anchor) = models.get(entity) else {
+                    continue;
+                };
+                anchor.transform_point(local)
+            } else if *visibility != Visibility::Hidden {
+                transform.transform_point(Vec3::Y)
+            } else {
+                continue;
+            };
+            // Bevy includes the viewport offset and checks near/far depth.
+            // Reject points outside an inset viewport before normalizing.
+            if let Ok(point) = camera.world_to_viewport(camera_transform, crown)
+                && rect.contains(point)
+                && (point / size).is_finite()
+            {
+                heads.0.insert(*id, point / size);
+            }
+            continue;
+        }
         if let Ok(point) =
             camera.world_to_viewport(camera_transform, transform.transform_point(Vec3::Y))
         {
@@ -1012,6 +1079,20 @@ struct ConnectedTerrainProof {
     datum: Option<std::sync::Arc<crystal_render_api::VisualTerraceDatum>>,
     valid: bool,
 }
+
+// A pending handoff checks reuse while admitting terrain, positioning its
+// roots and deciding whether to hold the camera. All three consumers share
+// the validated connection for the current source revision.
+fn resident_reusable(frame: &VisualWorldFrame, cache: &mut TerrainRevisionCache) -> bool {
+    let Some(built) = &cache.built_frame else {
+        return false;
+    };
+    if cache.key.is_some() && built.map_id != frame.map_id {
+        return retain_connected_terrain(frame, cache);
+    }
+    terrain_tracking::can_reuse(built, frame)
+}
+
 fn retain_connected_terrain(frame: &VisualWorldFrame, cache: &mut TerrainRevisionCache) -> bool {
     let Some(built) = cache
         .built_frame
@@ -1469,12 +1550,12 @@ fn sync_voxel_view(
             return;
         }
     };
-    if terrain_cache.uploads.gpu_required()
-        && terrain_cache
-            .built_frame
-            .as_ref()
-            .is_some_and(|built| !terrain_tracking::can_reuse(built, &frame))
-        && matches!(terrain_state, TerrainSyncState::Pending)
+    // A ready publication already proved its terrain key. Only a pending
+    // replacement can require holding the old camera and actor transforms.
+    if matches!(terrain_state, TerrainSyncState::Pending)
+        && terrain_cache.uploads.gpu_required()
+        && terrain_cache.built_frame.is_some()
+        && !resident_reusable(&frame, &mut terrain_cache)
     {
         // Keep the last complete field, camera and actors together while its
         // replacement warms. Rebasing an exhausted window exposed empty sky
@@ -1694,6 +1775,7 @@ fn voxel_projection_needs_update(projection: &Projection, pose: VoxelCameraPose)
 // Phase changes update the retained atlas without invalidating async geometry.
 fn sync_cave_water_phases(
     time: Res<Time>,
+    reduced: Option<Res<ReducedMotion>>,
     frame: Res<VisualWorldFrame>,
     phases: Option<Res<crystal_render_api::VisualTileAnimationFrame>>,
     status: Res<VoxelViewStatus>,
@@ -1708,6 +1790,9 @@ fn sync_cave_water_phases(
         )>,
     >,
     mut ripples: Local<water_ripples::WaterRipples>,
+    mut water: Local<cave_water::WaterPhases>,
+    mut atlas_updates: Local<terrain_animation::AtlasUpdates>,
+    mut edits: Option<ResMut<Messages<crystal_render_api::TileEdits>>>,
 ) {
     if status.scene_held {
         return;
@@ -1762,27 +1847,31 @@ fn sync_cave_water_phases(
     }
     *applied = Some(next);
     let built = cache.built_frame.as_mut().unwrap();
-    cave_water::refresh_phases(built, &phases, &mut images);
+    atlas_updates.refresh_water(built, &phases, &mut images, edits.as_deref_mut());
     if let Some(mask) = mask {
-        let (changed, steps) = cave_water::refresh_mask_with_steps(built, &mask, &mut images);
-        let palette = if (changed || refresh_source)
-            && (cave_water::outdoor_source_palette(built) || cave_water::native_cave_source(built))
-        {
-            // A missing/dark replacement must clear an earlier lit swatch too.
-            Some(cave_water::native_palette(built, &images).unwrap_or([Vec4::ZERO; 2]))
+        let (changed, steps, palette) =
+            water.refresh(built, &mask, &mut images, new_surface, edits.as_deref_mut());
+        let aurora = if !minnesota::outdoors(&built.map_id) {
+            0.0
+        } else if reduced.as_deref().is_some_and(|r| r.0) {
+            -1.0
         } else {
-            None
+            1.0
         };
         let ripple_height = if changed || new_surface {
             let shore = material_handle
                 .as_ref()
                 .and_then(|handle| materials.get(handle))
-                .and_then(|material| material.extension.water_shore.clone());
-            let active = shore
-                .and_then(|shore| images.get_mut(&shore))
-                .is_some_and(|mut shore| {
-                    ripples.update(built, water_surface::contact(&frame), steps, &mut shore)
-                });
+                .and_then(|material| material.extension.water_shore.as_ref());
+            let active = shore.is_some_and(|shore| {
+                ripples.update_asset(
+                    built,
+                    water_surface::contact(&frame),
+                    steps,
+                    shore,
+                    &mut images,
+                )
+            });
             Some(if active {
                 water_ripples::HEIGHT_RANGE
             } else {
@@ -1802,6 +1891,7 @@ fn sync_cave_water_phases(
                 .collect();
             for id in users {
                 if let Some(mut material) = materials.get_mut(id) {
+                    material.extension.water_motion.w = aurora;
                     if changed {
                         material.extension.water_motion =
                             water_surface::advance_motion(material.extension.water_motion, steps);
@@ -1872,7 +1962,13 @@ fn sync_voxel_atmosphere(
         .as_ref()
         .and_then(|clock| clock.seconds_of_day())
         .filter(|_| sky::outdoors(&frame))
-        .map(day_cycle::DayCycle::at_seconds);
+        .map(|second| {
+            let mut cycle = day_cycle::DayCycle::at_seconds(second);
+            if minnesota::outdoors(&frame.map_id) {
+                cycle.direction = north_light::direction(second);
+            }
+            cycle
+        });
     let unlit_map = lighting
         .as_ref()
         .is_some_and(|period| **period == crystal_render_api::VisualWorldLighting::Dark);
@@ -1939,6 +2035,25 @@ fn sync_voxel_atmosphere(
     // overlay or a player-centered mask; explicit authored fog still applies.
     let atmosphere = atmosphere
         .map(|a| (a.start_tiles, a.end_tiles, a.opacity))
+        .or_else(|| {
+            // Aerial perspective starts beyond the trainer. At a low orbit
+            // this also separates successive shoreline and forest silhouettes.
+            (frame.active && settings.enabled && !unlit_map && minnesota::outdoors(&frame.map_id))
+                .then(|| {
+                    // Use the same blended distances as the landscape. Keep
+                    // nearby buildings and clearings in color on both sides
+                    // of a town/route connection, then fade the far canopy.
+                    if let Some(region) = regional {
+                        (
+                            region.fog_start * 0.69,
+                            region.fog_end,
+                            0.30 + 0.12 * woodland_haze,
+                        )
+                    } else {
+                        (16.0, 56.0, 0.30 + 0.12 * woodland_haze)
+                    }
+                })
+        })
         // Match the battle camera's distance-fog treatment: keep the player
         // and nearby scenery clear, then dissolve the finite forest edge.
         .or_else(|| {
@@ -2026,6 +2141,14 @@ fn sync_voxel_atmosphere(
     } else {
         1.0
     };
+    let bounce = if !frame.active || !settings.enabled || cave || unlit_map {
+        regional_atmosphere::palette::LightPair::NEUTRAL
+    } else {
+        regional.map_or_else(
+            || regional_atmosphere::palette::LightPair::indoor(&frame),
+            |local| local.light.at_energy(cycle.map(|v| v.direct_gain)),
+        )
+    };
     if let Some(ambient) = ambient.as_mut() {
         let brightness = GlobalAmbientLight::default().brightness
             * ambient_gain
@@ -2034,6 +2157,7 @@ fn sync_voxel_atmosphere(
             ambient.brightness = brightness;
         }
         let color = cycle.map_or(period_color, |cycle| cycle.ambient);
+        let color = regional_atmosphere::palette::tint(color, bounce.fill);
         if ambient.color != color {
             ambient.color = color;
         }
@@ -2102,6 +2226,7 @@ fn sync_voxel_atmosphere(
         } else {
             regional_color
         };
+        let color = regional_atmosphere::palette::tint(color, bounce.key);
         if light.color != color {
             light.color = color;
         }
@@ -2368,10 +2493,7 @@ fn sync_terrain(
             .key
             .as_ref()
             .is_some_and(|key| key.profiles_revision == profiles.revision)
-        && cache
-            .built_frame
-            .as_ref()
-            .is_some_and(|built| terrain_tracking::can_reuse(built, frame))
+        && resident_reusable(frame, cache)
     {
         cache.key = Some(next_key.clone());
     }
@@ -2703,10 +2825,8 @@ fn sync_terrain(
     // transforms them while a replacement is pending.
     let hold_resident = !ready
         && cache.uploads.gpu_required()
-        && cache
-            .built_frame
-            .as_ref()
-            .is_some_and(|built| !terrain_tracking::can_reuse(built, frame));
+        && cache.built_frame.is_some()
+        && !resident_reusable(frame, cache);
     if let Some(live_transform) =
         retained_terrain_transform(frame, cache).filter(|_| !hold_resident)
     {
@@ -2828,6 +2948,7 @@ fn apply_built_terrain(
         material.extension.water_phase = Vec4::ZERO;
         material.extension.water_motion.y = material.extension.water_motion.x;
         material.extension.water_motion.z = 0.0;
+        material.extension.water_motion.w = 0.0;
         material.extension.water_contact = water_surface::contact(frame);
         let palette = {
             let _trace =
@@ -2886,7 +3007,13 @@ fn apply_built_terrain(
                 1.0
             },
             if dark { 1.0 } else { 0.0 },
-            0.0,
+            // Negative Z selects the Northstar rock and spring finish.
+            // Positive values are reserved for outdoor light.
+            if minnesota::cave(&frame.map_id) {
+                -1.
+            } else {
+                0.
+            },
             0.0,
         )
     } else if cave_water::outdoor(frame.map_id.as_ref())
@@ -2943,7 +3070,17 @@ fn apply_built_terrain(
         let mut material = solid_terrain_material();
         // Outer rock keeps its mass. Only the broad player aperture reveals
         // the room through it; whole-front-wall fading belongs to inner walls.
-        material.extension.cave_reveal = Vec4::new(cave_reveal.x.max(1.), cave_reveal.y, 0., 1.);
+        let enclosure = if minnesota::cave(&frame.map_id) {
+            2.
+        } else {
+            1.
+        };
+        material.extension.cave_reveal = Vec4::new(
+            cave_reveal.x.max(1.),
+            cave_reveal.y,
+            cave_reveal.z.min(0.),
+            enclosure,
+        );
         material.extension.painted_bedrock = cache.painted_bedrock.clone();
         let child = commands
             .spawn((
@@ -3409,6 +3546,12 @@ struct VoxelSurface {
     battle_grass_mask: Option<Handle<Image>>,
     #[uniform(100)]
     battle_grass_mask_info: Vec4,
+    /// Projected sunlight origin in source tiles, inverse tile width and motion gain.
+    #[uniform(100)]
+    sun_plane: Vec4,
+    /// World-space feet and contact radii on the main ground surfaces only.
+    #[uniform(100)]
+    ground_contacts: [Vec4; north_light::MAX_CONTACTS],
     #[uniform(111)]
     grass_rustle: grass_rustle::GrassUniform,
     // CPU-only constructor proof; no new GPU uniform/binding. Current opacity
@@ -3649,6 +3792,8 @@ fn configure_tree_depth_prepass_pipeline(
 /// It uses the current propagated camera and cached authored triangles.
 fn sync_interior_cutaway(
     frame: Res<VisualWorldFrame>,
+    reduced: Option<Res<ReducedMotion>>,
+    mut sun_plane: Local<north_light::SunPlane>,
     lighting: Option<Res<crystal_render_api::VisualWorldLighting>>,
     status: Res<VoxelViewStatus>,
     cache: Res<TerrainRevisionCache>,
@@ -3693,12 +3838,18 @@ fn sync_interior_cutaway(
     } else {
         cave_lighting::sky_tint(&frame, &images)
     };
+    let plane = if status.active && !dark {
+        sun_plane.sample(&frame, reduced.as_deref().is_some_and(|r| r.0))
+    } else {
+        Vec4::ZERO
+    };
     // Update terrain and actors together, so entering the daylight spill also
     // lights the trainer. Exits are cleared on every non-cave frame.
     let light_changed: Vec<_> = materials
         .iter()
         .filter_map(|(id, material)| {
             (material.extension.cave_exits != exits
+                || material.extension.sun_plane != plane
                 || material.extension.cave_sky != sky
                 || material.extension.cave_reveal.y != if dark { 1.0 } else { 0.0 })
             .then_some(id)
@@ -3707,6 +3858,8 @@ fn sync_interior_cutaway(
     for id in light_changed {
         if let Some(mut material) = materials.get_mut(id) {
             material.extension.cave_exits = exits;
+            material.extension.sun_plane = plane;
+            material.extension.grass_rustle.wind = plane;
             material.extension.cave_sky = sky;
             material.extension.cave_reveal.y = if dark { 1.0 } else { 0.0 };
         }
@@ -3726,6 +3879,25 @@ fn sync_interior_cutaway(
         if let Some(mut material) = materials.get_mut(id) {
             material.extension.cutaway.bottom_radius = next.bottom_radius;
             material.extension.cutaway.top_feather = next.top_feather;
+        }
+    }
+    // Only the floor needs foot positions. Updating actor and foliage assets
+    // with every step would force those materials back through GPU preparation.
+    let contacts = if status.active && !dark {
+        north_light::contacts(&frame, &cache.footing_heights)
+    } else {
+        [Vec4::ZERO; north_light::MAX_CONTACTS]
+    };
+    for ground in [Some(handle), cache.textured_material.as_ref()]
+        .into_iter()
+        .flatten()
+    {
+        if materials
+            .get(ground)
+            .is_some_and(|m| m.extension.ground_contacts != contacts)
+            && let Some(mut material) = materials.get_mut(ground)
+        {
+            material.extension.ground_contacts = contacts;
         }
     }
     // Avoid marking a material changed while the published player is idle.
@@ -6849,6 +7021,105 @@ Visibility::Hidden,))).id();
                 / 45.0_f32.to_radians().sin();
         assert!((pull - expected).abs() < 0.001);
         assert!(pull > 10.0 && pull < 11.0);
+    }
+
+    fn actor_projection_app() -> App {
+        use bevy::camera::{
+            CameraProjection, ComputedCameraValues, PerspectiveProjection, RenderTargetInfo,
+            Viewport,
+        };
+
+        let mut app = App::new();
+        app.init_resource::<new_bark_actors::ModeledActors>()
+            .init_resource::<ActorIdCache>()
+            .init_resource::<ActorScreenHeads>()
+            .insert_resource(VoxelViewStatus {
+                active: true,
+                ..default()
+            })
+            .add_systems(PostUpdate, project_actor_heads);
+        let camera = Camera {
+            computed: ComputedCameraValues {
+                clip_from_view: PerspectiveProjection {
+                    fov: std::f32::consts::FRAC_PI_2,
+                    aspect_ratio: 1.,
+                    near: 0.1,
+                    ..default()
+                }
+                .get_clip_from_view(),
+                target_info: Some(RenderTargetInfo {
+                    physical_size: UVec2::new(800, 600),
+                    scale_factor: 2.,
+                }),
+                ..default()
+            },
+            viewport: Some(Viewport {
+                physical_position: UVec2::new(100, 40),
+                physical_size: UVec2::splat(400),
+                ..default()
+            }),
+            ..default()
+        };
+        app.world_mut()
+            .spawn((VoxelWorldCamera, camera, GlobalTransform::IDENTITY));
+        app
+    }
+
+    #[test]
+    fn gym_trainer_alert_projects_only_the_sighting_actor() {
+        let mut app = actor_projection_app();
+        let trainer = VisualActorId::Object(2);
+        let neighbor = VisualActorId::Object(1);
+        for (id, x) in [(trainer, 0.), (neighbor, 1.)] {
+            let card = app
+                .world_mut()
+                .spawn((
+                    VoxelActorCard,
+                    GlobalTransform::from_translation(Vec3::new(x, -1., -2.)),
+                    Visibility::Visible,
+                ))
+                .id();
+            app.world_mut()
+                .resource_mut::<ActorIdCache>()
+                .entities
+                .insert(id, card);
+        }
+        let alert = app.world_mut().spawn(EmoteTarget(trainer)).id();
+        app.update();
+        let heads = &app.world().resource::<ActorScreenHeads>().0;
+        assert!(heads[&trainer].abs_diff_eq(Vec2::new(0.375, 0.4), 0.0001));
+        assert!(!heads.contains_key(&neighbor));
+        app.world_mut().despawn(alert);
+        app.update();
+        assert!(app.world().resource::<ActorScreenHeads>().0.is_empty());
+    }
+
+    #[test]
+    fn party_follower_projection_tracks_inset_view_and_retires_invalid_anchors() {
+        let mut app = actor_projection_app();
+        let id = VisualActorId::PartyFollower;
+        let card = app.world_mut().spawn(VoxelActorCard).id();
+        app.world_mut()
+            .resource_mut::<ActorIdCache>()
+            .entities
+            .insert(id, card);
+        let mut project = |foot, visibility| {
+            app.world_mut()
+                .entity_mut(card)
+                .insert((GlobalTransform::from_translation(foot), visibility));
+            app.update();
+            app.world()
+                .resource::<ActorScreenHeads>()
+                .0
+                .get(&id)
+                .copied()
+        };
+        let foot = Vec3::new(0., -1., -2.);
+        let head = project(foot, Visibility::Visible).expect("centered follower");
+        assert!(head.abs_diff_eq(Vec2::new(0.375, 0.4), 0.0001));
+        assert_eq!(project(foot, Visibility::Hidden), None);
+        assert_eq!(project(foot.with_x(2.5), Visibility::Visible), None);
+        assert_eq!(project(foot.with_z(2.), Visibility::Visible), None);
     }
 
     #[test]

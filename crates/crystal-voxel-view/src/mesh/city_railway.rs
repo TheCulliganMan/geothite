@@ -1,6 +1,12 @@
-//! Goldenrod's authored east/west track and pedestrian crossing.
-//! Complete three-cell source columns select the kit; the sidewalk remains live.
-use super::*;
+//! East/west railway and flush pedestrian crossings. The two regions share
+//! a gauge, but have different track beds, source drawings and end treatments.
+use bevy::math::Vec3;
+use crystal_render_api::{VisualTile, VisualWorldFrame};
+
+use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_solid_quad};
+
+#[path = "glacier_railway.rs"]
+mod glacier_railway;
 
 fn block(mesh: &mut SurfaceMeshData, b: [f32; 6], ink: [f32; 3]) {
     let [w, e, y, h, n, s] = b;
@@ -23,14 +29,14 @@ fn block(mesh: &mut SurfaceMeshData, b: [f32; 6], ink: [f32; 3]) {
     }
 }
 
-fn column(mesh: &mut SurfaceMeshData, b: [f32; 4], crossing: bool, seed: u32) {
+fn column(mesh: &mut SurfaceMeshData, b: [f32; 4], crossing: bool, seed: u32, ballast: [f32; 3]) {
     let [w, e, n, s] = b;
     let u = (s - n) / 3.;
     append_solid_quad(
         mesh,
         [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]],
         [0., 1., 0.],
-        [0.47, 0.44, 0.36, 1.],
+        [ballast[0], ballast[1], ballast[2], 1.],
     );
     if crossing {
         // Flush card panels retain the authored pedestrian opening. Thin slots
@@ -56,7 +62,11 @@ fn column(mesh: &mut SurfaceMeshData, b: [f32; 4], crossing: bool, seed: u32) {
             block(
                 mesh,
                 [x - dx, x + dx, 0., u * 0.025, z - dz, z + dz],
-                [0.53 + tone, 0.50 + tone, 0.41 + tone],
+                [
+                    ballast[0] + 0.06 + tone,
+                    ballast[1] + 0.06 + tone,
+                    ballast[2] + 0.05 + tone,
+                ],
             );
         }
         let center = (w + e) * 0.5;
@@ -87,20 +97,10 @@ fn column(mesh: &mut SurfaceMeshData, b: [f32; 4], crossing: bool, seed: u32) {
             [0.30, 0.24, 0.18],
         );
     }
-    // Two low rail webs and wider pale heads continue exactly across columns.
-    for z in [n + u * 0.5, n + u * 2.5] {
-        block(
-            mesh,
-            [w, e, u * 0.06, u * 0.11, z - u * 0.035, z + u * 0.035],
-            [0.28, 0.32, 0.33],
-        );
-        block(
-            mesh,
-            [w, e, u * 0.11, u * 0.14, z - u * 0.065, z + u * 0.065],
-            [0.65, 0.69, 0.68],
-        );
-        if !crossing {
-            let cx = (w + e) * 0.5;
+    rails(mesh, w, e, n, u);
+    if !crossing {
+        let cx = (w + e) * 0.5;
+        for z in [n + u * 0.5, n + u * 2.5] {
             for dz in [-0.13, 0.13] {
                 block(
                     mesh,
@@ -119,17 +119,38 @@ fn column(mesh: &mut SurfaceMeshData, b: [f32; 4], crossing: bool, seed: u32) {
     }
 }
 
+// Two low rail webs and wider pale heads continue exactly across columns.
+fn rails(mesh: &mut SurfaceMeshData, w: f32, e: f32, n: f32, u: f32) {
+    for z in [n + u * 0.5, n + u * 2.5] {
+        block(
+            mesh,
+            [w, e, u * 0.06, u * 0.11, z - u * 0.035, z + u * 0.035],
+            [0.28, 0.32, 0.33],
+        );
+        block(
+            mesh,
+            [w, e, u * 0.11, u * 0.14, z - u * 0.065, z + u * 0.065],
+            [0.65, 0.69, 0.68],
+        );
+    }
+}
+
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
-    map: &str,
+    frame: &VisualWorldFrame,
     cells: &[&VisualTile],
     g: &GridGeometry,
-    origin: [i32; 2],
     claimed: &mut [bool],
+    reserved: &[bool],
 ) {
-    if map != "GoldenrodCity" {
+    if frame.map_id.starts_with("Mn") {
+        glacier_railway::append(mesh, frame, cells, g, claimed, reserved);
         return;
     }
+    if frame.map_id.as_ref() != "GoldenrodCity" {
+        return;
+    }
+    let origin = frame.grid_origin;
     for row in 0..g.height.saturating_sub(2) {
         for col in 0..g.width {
             let first = &cells[row * g.width + col].source;
@@ -163,7 +184,13 @@ pub(super) fn append(
             let seed = (col as i32 + origin[0]) as u32;
             let seed = seed.wrapping_mul(0x85ebca6b)
                 ^ ((row as i32 + origin[1]) as u32).wrapping_mul(0xc2b2ae35);
-            column(&mut mesh.solid, [w, e, n, s], crossing, seed);
+            column(
+                &mut mesh.solid,
+                [w, e, n, s],
+                crossing,
+                seed,
+                [0.47, 0.44, 0.36],
+            );
             for y in 0..3 {
                 let i = (row + y) * g.width + col;
                 claimed[i] = true;
@@ -173,9 +200,73 @@ pub(super) fn append(
     }
 }
 
+// The hall uses a four-tile track bed. Center the outdoor gauge in it, from
+// the end wall to each cab. The train sampled its original backing first.
+pub(super) fn append_platform_track(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    claimed: &mut [bool],
+    reserved: &[bool],
+) {
+    let Ok(row) = usize::try_from(8 - frame.grid_origin.y) else {
+        return;
+    };
+    if row + 4 > g.height {
+        return;
+    }
+    let ballast = [0.24, 0.28, 0.31];
+    for col in 0..g.width {
+        let (w, e, n, _) = g.bounds(col, row);
+        let u = g.tile_height;
+        // The second row spans both cabs, even above the door cutouts.
+        // Continue the steel through the shadow without claiming a door.
+        if mesh.authored_cells[(row + 1) * g.width + col] == Some("train:stationary-body") {
+            rails(&mut mesh.solid, w, e, n + 0.5 * u, u);
+            continue;
+        }
+        let indices = (0..4).map(|y| (row + y) * g.width + col);
+        let x = (frame.grid_origin.x + col as i32) as u32;
+        if !indices.clone().enumerate().all(|(y, i)| {
+            let s = &cells[i].source;
+            !claimed[i]
+                && !reserved[i]
+                && mesh.authored_cells[i].is_none()
+                && s.tileset_id.as_ref() == "train_station"
+                && s.metatile_id == 0x14
+                && u32::from(s.subtile_column) == x % 4
+                && usize::from(s.subtile_row) == y
+                && s.tile_index == [0x1f, 0x31, 0x11, 0x11][y]
+        }) {
+            continue;
+        }
+        column(
+            &mut mesh.solid,
+            [w, e, n + 0.5 * u, n + 3.5 * u],
+            false,
+            x.wrapping_mul(0x85ebca6b),
+            ballast,
+        );
+        for z in [n, n + 3.5 * u] {
+            block(
+                &mut mesh.solid,
+                [w, e, -0.05 * u, 0.06 * u, z, z + 0.5 * u],
+                [0.18, 0.21, 0.24],
+            );
+        }
+        for i in indices {
+            mesh.authored_cells[i] = Some("northstar/platform-track");
+            claimed[i] = true;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy::prelude::Handle;
+    use crystal_render_api::VisualTileSource;
     use std::sync::Arc;
     #[test]
     fn track_and_crossing_require_the_exact_source_column_and_keep_sidewalk() {
@@ -224,11 +315,15 @@ mod tests {
                 claimed[1] = occupied;
                 append(
                     &mut mesh,
-                    map,
+                    &VisualWorldFrame {
+                        map_id: map.into(),
+                        grid_origin: [28, 24].into(),
+                        ..Default::default()
+                    },
                     &tiles.iter().collect::<Vec<_>>(),
                     &g,
-                    [28, 24],
                     &mut claimed,
+                    &[false; 4],
                 );
                 (mesh, claimed)
             };

@@ -230,6 +230,9 @@ fn visual_tile_animation_cave_composite_emits_complete_shared_family() {
             .world()
             .resource::<crystal_render_api::VisualWorldFrame>();
         let phases = app.world().resource::<crystal_render_api::VisualTileAnimationFrame>();
+        assert_eq!(phases.tiles.len(), rendered.visual_animation_indices.len());
+        assert!(phases.tiles.iter().eq(rendered.visual_tiles.iter()
+            .filter(|tile| tile.animation_frames.is_some())));
         assert_eq!(phases.map_id, published.map_id);
         assert_eq!(phases.grid_origin, published.grid_origin);
         let water = phases.tiles.iter().filter(|tile| tile.source.tile_index == 0x14)

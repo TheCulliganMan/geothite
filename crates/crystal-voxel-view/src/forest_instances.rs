@@ -60,7 +60,7 @@ pub fn configure_lazy_tree_entities_diagnostics(eager: bool) {
 }
 
 const VARIANTS: usize = 12; // three branch architectures, four height/phase recipes
-const CAPACITY: usize = 144; // 120 evergreen/ancient combinations, twelve deciduous and twelve park recipes
+const CAPACITY: usize = 144; // Bounded LRU shared by the current region's tree families.
 const PROTOTYPE_TILE: f32 = 16.;
 const PROTOTYPE_BOUNDS: [f32; 4] = [-16., 16., -16., 16.];
 struct PrototypeGeometry {
@@ -148,7 +148,10 @@ impl Key {
         // flattening foliage along with the trunk.
         let age = if matches!(
             family,
-            GroveFamily::JohtoPine | GroveFamily::WinterPine | GroveFamily::KantoDeciduous
+            GroveFamily::JohtoPine
+                | GroveFamily::WinterPine
+                | GroveFamily::KantoDeciduous
+                | GroveFamily::Minnesota { .. }
         ) {
             foliage::non_ancient_height_factor(coordinates) - 0.5
         } else {
@@ -157,20 +160,16 @@ impl Key {
         let bucket = ((age * 4.).floor() as usize).min(3);
         let density = if matches!(
             family,
-            GroveFamily::KantoDeciduous | GroveFamily::ParkBroadleaf
+            GroveFamily::KantoDeciduous
+                | GroveFamily::ParkBroadleaf
+                | GroveFamily::Minnesota { .. }
         ) {
             0
         } else {
             neighbors.iter().filter(|&&v| v).count() as u8
         };
         Self {
-            family: match family {
-                GroveFamily::JohtoPine => 0,
-                GroveFamily::AncientForest => 1,
-                GroveFamily::KantoDeciduous => 2,
-                GroveFamily::ParkBroadleaf => 3,
-                GroveFamily::WinterPine => 4,
-            },
+            family: family.code(),
             density,
             variant: (shape * 4 + bucket) as u8,
         }
@@ -184,7 +183,7 @@ fn seeds(family: GroveFamily) -> &'static [[i32; 2]; VARIANTS] {
     static OTHER: OnceLock<[[i32; 2]; VARIANTS]> = OnceLock::new();
     static PARK: OnceLock<[[i32; 2]; VARIANTS]> = OnceLock::new();
     let cache = match family {
-        GroveFamily::JohtoPine | GroveFamily::WinterPine => &PINES,
+        GroveFamily::JohtoPine | GroveFamily::WinterPine | GroveFamily::Minnesota { .. } => &PINES,
         GroveFamily::KantoDeciduous => &DECIDUOUS,
         GroveFamily::AncientForest => &OTHER,
         GroveFamily::ParkBroadleaf => &PARK,
@@ -246,7 +245,7 @@ impl Library {
             );
             let roots = {
                 let count = if matches!(family, GroveFamily::JohtoPine | GroveFamily::WinterPine) { 13 } else { 17 };
-                if family==GroveFamily::ParkBroadleaf {
+                if matches!(family, GroveFamily::ParkBroadleaf | GroveFamily::Minnesota { .. }) {
                     mesh.solid.positions.iter().filter(|p|p[1].abs()<0.000001).copied().collect::<Vec<_>>()
                 } else if family==GroveFamily::KantoDeciduous {
                     mesh.solid.positions.iter().filter(|p|p[1]<=PROTOTYPE_TILE*0.18).copied().collect::<Vec<_>>()
@@ -456,14 +455,7 @@ impl Library {
         tile: f32,
         coordinates: [i32; 2],
     ) -> Vec<PreparedGroup> {
-        let family = match key.family {
-            0 => GroveFamily::JohtoPine,
-            1 => GroveFamily::AncientForest,
-            2 => GroveFamily::KantoDeciduous,
-            3 => GroveFamily::ParkBroadleaf,
-            4 => GroveFamily::WinterPine,
-            _ => unreachable!("validated grove family"),
-        };
+        let family = GroveFamily::from_code(key.family).expect("validated grove family");
         let turn = foliage::instance_turn(family, coordinates);
         let prototype_turn = foliage::instance_turn(family, seeds(family)[key.variant as usize]);
         let vertical_ratio = foliage::instance_vertical_ratio(
@@ -584,6 +576,28 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn minnesota_stands_share_prototypes_across_neighbor_counts() {
+        let library = Library::default();
+        for map in ["MnR02C00R00", "MnEly", "MnWinona", "MnR11C00R03"] {
+            let at = [14, 8];
+            let family = GroveFamily::JohtoPine.regional(map, at);
+            let key = Key::new(family, at, [false; 4]);
+            assert_eq!(key, Key::new(family, at, [true; 4]));
+            assert_eq!(Some(family), GroveFamily::from_code(key.family));
+            let seed = seeds(family)[key.variant as usize];
+            assert_eq!(key, Key::new(family, seed, [true; 4]));
+            let near = library.prototype(key, family);
+            let groups =
+                library.prepare(PROTOTYPE_BOUNDS, 0., PROTOTYPE_TILE, at, [false; 4], family);
+            assert_eq!(groups.len(), 1, "each tree has one reveal owner");
+            assert!(Arc::ptr_eq(&near, &library.prototype(key, family)));
+            let (low, high) = occluder_fade::prepared_bounds(&groups).expect("full canopy");
+            assert!(low.is_finite() && high.is_finite());
+            assert!((high - low).y > PROTOTYPE_TILE * 3.7);
+        }
+    }
 
     #[test]
     fn park_instances_keep_full_crowns_mature_height_and_clear_paths_in_twelve_shared_recipes() {

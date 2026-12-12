@@ -1,212 +1,480 @@
 :root {
-  --shell: #09090d;
-  --ink: #edf2f7;
-  --muted: #a4afbd;
-  --accent: #9dcced;
+  color-scheme: dark;
+  --shell: #0b1223;
+  --panel: #131f35;
+  --raised: #1d2d47;
+  --line: #334562;
+  --ink: #f5f8ff;
+  --muted: #b1bfd9;
+  --accent: #76efd0;
+  --coral: #ff9984;
+  --focus: #ffe19c;
+  --edge-left: max(10px, env(safe-area-inset-left));
+  --edge-right: max(10px, env(safe-area-inset-right));
+  --bar-top: calc(8px + env(safe-area-inset-top));
+  --bar-height: calc(var(--bar-top) + 52px);
+  --setting-width: 44px;
+  --control-deck-height: 0px;
+  --sheet-gap: clamp(12px, 4vw, 22px);
+  --sheet-shadow: 0 18px 56px #0008;
+  font: 16px/1.5 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
-/* Allow menu scrolling while preventing pinch and double-tap page zoom. */
-html, body { touch-action: pan-x pan-y; overscroll-behavior: none; background: var(--shell); color: var(--ink); font-family: system-ui, sans-serif; }
-#game-stage { position: fixed; inset: calc(60px + env(safe-area-inset-top, 0px)) 0 0; touch-action: none; overflow: hidden; background: #000; }
-#game-stage canvas { display: block; width: 100% !important; height: 100% !important; outline: none; image-rendering: pixelated; touch-action: none; }
-#loading { position: absolute; inset: 0; display: grid; place-content: center; color: #8f8a9a; font-size: 13px; background: #09090d; }
-#loading[hidden] { display: none; }
-#player-options { position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); z-index: 12; }
-#player-options summary { display: grid; place-items: center; width: 44px; height: 44px; list-style: none; padding: 0; line-height: 1; border-radius: 6px; color: #c0cbd8; background: #141c26; border: 1px solid #ffffff18; font-size: 22px; cursor: pointer; touch-action: manipulation; }
-#player-options summary svg { display: block; width: 20px; height: 20px; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  color: var(--ink);
+  background: var(--shell);
+}
+body { touch-action: pan-x pan-y; }
+button, summary, select, a { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button, input, textarea, select, .save-file-button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-width: 0;
+  min-height: 44px;
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  padding: 9px 12px;
+}
+button, .save-file-button { font-size: 14px; font-weight: 630; line-height: 1.35; }
+input, textarea, select { background: var(--shell); font-size: 16px; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible, .save-file-button:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+button:enabled:active { filter: brightness(.87); }
+@media (hover: hover) {
+  button:enabled:hover, .save-file-button:hover { border-color: #66859e; background-color: #263b51; }
+  summary:hover { color: var(--accent); }
+}
+button.primary, button.primary:enabled:hover {
+  background-color: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+  font-size: 15px;
+  font-weight: 720;
+}
+button.primary:enabled:hover { filter: brightness(1.1); }
+.visually-hidden, .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  padding: 0;
+}
+
+#game-stage {
+  position: fixed;
+  inset: var(--bar-height) 0 var(--control-deck-height);
+  background: #000;
+  overflow: hidden;
+  touch-action: none;
+}
+#game-stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  outline: none;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+#loading {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--shell);
+  container-type: size;
+}
+.flygon-embedded { --bar-height: 0px; }
+.flygon-embedded :is(#player-options, #mute, .wordmark, #view-navigation, #quick-actions, #field-guide) { display: none; }
+
+/* Leave the canvas unobstructed. All view and sound controls share this strip. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--bar-height);
+  border-bottom: 1px solid #ffffff14;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.wordmark, #quick-actions, #field-guide { display: none; }
+#player-options, #mute { position: fixed; z-index: 12; top: var(--bar-top); right: var(--edge-right); }
+#player-options summary, #mute, #social-chat .chat-toggle, #quick-actions button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  gap: 8px;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#player-options summary { width: var(--setting-width); list-style: none; background: var(--surface); border-color: var(--line); }
+#social-chat .chat-toggle { background: var(--surface); border-color: var(--line); }
 #player-options summary::-webkit-details-marker { display: none; }
-#player-options summary:hover, #player-options[open] summary { color: #eee9ff; background: #17131ddd; }
-#player-options summary:focus-visible { outline: 2px solid var(--accent); }
-#player-options #controls { position: absolute; top: 52px; right: 0; width: 232px; max-width: calc(100vw - 16px); padding: 8px; border: 1px solid #ffffff15; border-radius: 16px; background: #131019ed; box-shadow: 0 8px 32px #0006; gap: 6px; }
-#touch-controls { display: none; }
-button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-dialog { max-height: calc(100dvh - 32px); overflow: auto; }
-#help-dialog { line-height: 1.6; }
-.touch-help { color: #bbb; }
-@media (pointer: coarse), (max-width: 760px), (max-width: 960px) and (max-height: 600px) {
-  body { --top: env(safe-area-inset-top, 0px); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  #controls { top: calc(12px + env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); gap: 5px; max-width: calc(100vw - 110px); }
-  #controls > button { width: 44px; min-width: 44px; height: 44px; padding: 0; border-color: #3b354d; border-radius: 14px; background: #242031; backdrop-filter: none; }
-  #view-toggle { font-size: 11px; }
-  #social-chat { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); width: min(440px, calc(100vw - 24px)); z-index: 11; border-radius: 12px; }
-  #social-chat input, #social-chat select { font-size: 16px; height: 44px; }
-  #social-chat form button { height: 44px; }
-  #social-chat .chat-log { height: min(150px, 20dvh); }
-}
-@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse), (orientation: landscape) and (max-height: 600px) and (max-width: 960px) {
-  #controls { top: calc(6px + env(safe-area-inset-top)); max-width: calc(100vw - 150px); }
-  #touch-controls { top: var(--top); height: auto; padding: 0; background: none; pointer-events: none; }
-  #social-chat .chat-log { height: 75px; }
-}
-
-
-body.controller-active #game-stage { top: calc(60px + env(safe-area-inset-top, 0px)); }
-body.controller-active #social-chat { left: max(8px, env(safe-area-inset-left)); }
-
-
-
-/* Chat occupies its own sheet on phones; the visual viewport follows iOS's keyboard. */
-@media (pointer: coarse), (max-width: 760px), (max-width: 960px) and (max-height: 600px) {
-  #social-chat:not(.editing) { width: min(440px, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px)); left: max(12px, env(safe-area-inset-left)); }
-  #social-chat:not(.editing) .chat-log { height: auto; max-height: 60px; padding: 0 0 0 48px; font-size: 12px; }
-  #social-chat.editing {
-    z-index: 20; top: auto; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
-    bottom: calc(var(--chat-viewport-bottom, 0px) + max(8px, env(safe-area-inset-bottom)));
-    width: auto; height: min(480px, calc(var(--chat-viewport-height, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px));
-    display: flex; flex-direction: column; overflow: hidden; pointer-events: auto;
-    background: #10141c; border: 1px solid #394252; border-radius: 16px;
-    box-shadow: 0 -12px 48px #0009; text-shadow: none;
+#player-options summary span { display: none; }
+#player-options summary svg, #controls svg { width: 20px; height: 20px; }
+#player-options[open] { z-index: 30; }
+#player-options[open] summary, #mute[data-audible=true] { color: var(--accent); }
+#mute { right: calc(var(--edge-right) + var(--setting-width) + 6px); }
+#mute .sound-waves, #mute[data-audible=true] .sound-slash { display: none; }
+#mute[data-audible=true] .sound-waves { display: block; }
+@media (hover: hover) {
+  #player-options summary:hover, #mute:enabled:hover, #social-chat .chat-toggle:hover, #quick-actions button:hover, #field-guide:hover {
+    color: var(--accent);
+    background: var(--raised);
   }
-  #social-chat.editing .chat-close { flex: 0 0 44px; min-height: 44px; width: 100%; text-align: right; border-radius: 0; border-bottom: 1px solid #303846; background: #1b2330; }
-  #social-chat.editing .chat-log { flex: 1 1 auto; height: auto; min-height: 36px; max-height: none; padding: 10px 12px; overflow-y: auto; overscroll-behavior: contain; }
-  #social-chat.editing .chat-players { flex-wrap: nowrap; flex: 0 0 auto; max-height: 56px; overflow-x: auto; }
-  #social-chat.editing .chat-players button { flex: 0 0 auto; }
-  #social-chat.editing .chat-actions, #social-chat.editing .chat-requests { flex: 0 1 auto; max-height: 80px; overflow-y: auto; }
-  #social-chat.editing form { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 8px; padding: 10px; }
-  #social-chat.editing select { grid-column: 1 / -1; max-width: none; width: 100%; height: 36px; }
-  #social-chat.editing input { width: 100%; height: 44px; user-select: text; }
-  #social-chat.editing form button { width: 48px; height: 44px; }
-  body.chat-open #player-options { visibility: hidden; }
 }
-@media (pointer: coarse), (max-width: 760px), (max-width: 960px) and (max-height: 600px) {
-  #social-chat.editing .chat-header { flex: 0 0 52px; background: #1b2330; }
-  #social-chat.editing .chat-close { flex: 0 0 auto; width: auto; border: 0; background: transparent; }
+@media (min-width: 850px) {
+  :root {
+    --setting-width: 112px;
+    --edge-left: max(20px, env(safe-area-inset-left));
+    --edge-right: max(20px, env(safe-area-inset-right));
+  }
+  .wordmark {
+    position: fixed;
+    left: var(--edge-left);
+    top: var(--bar-top);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    font-size: 21px;
+    letter-spacing: -.045em;
+    font-weight: 800;
+  }
+  #player-options summary span { display: inline; }
 }
-@media (pointer: coarse), (max-width: 760px), (max-width: 960px) and (max-height: 600px) {
-  #social-chat.editing form { grid-template-columns: minmax(0, 1fr) 64px; }
-  #social-chat.editing form button { width: 64px; }
-  #social-chat.editing .chat-header { gap: 4px; }
-  #social-chat.editing .chat-close { padding: 0 12px; }
-  #social-chat.editing select { height: 44px; }
+#field-guide svg, #quick-actions svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+:root:not(:fullscreen) #quick-fullscreen path:last-child, :fullscreen #quick-fullscreen path:first-child,
+body:has(#save-games:disabled) #quick-saves { display: none; }
+@media (min-width: 1000px) {
+  #field-guide, #quick-actions {
+    display: flex;
+    align-items: center;
+    position: fixed;
+    top: var(--bar-top);
+    gap: 6px;
+    height: 44px;
+  }
+  #field-guide {
+    left: calc(var(--edge-left) + 158px);
+    padding: 0 12px;
+    border-radius: 9px;
+    font-weight: 600;
+    font-size: 14px;
+    text-decoration: none;
+    color: var(--muted);
+  }
+  #field-guide::before {
+    content: "";
+    position: absolute;
+    left: -10px;
+    height: 22px;
+    border-left: 1px solid var(--line);
+  }
+  #field-guide svg { width: 18px; }
+  #quick-actions { right: calc(var(--edge-right) + var(--setting-width) + 106px); z-index: 12; }
+  html.touch-capable #quick-actions, body:not(:has(#social-chat)) #quick-actions {
+    right: calc(var(--edge-right) + var(--setting-width) + 56px);
+  }
+  html:not(.touch-capable) #social-chat:not(.editing) .chat-toggle:not(:hover) { background: transparent; border-color: transparent; }
+}
+body.chat-open :is(#player-options, #mute, #view-navigation, #touch-controls, #quick-actions, #field-guide) { visibility: hidden; }
+
+/* Menus keep their close action visible when a phone keyboard takes space. */
+#settings-backdrop, dialog::backdrop { background: #020711a8; backdrop-filter: blur(4px); }
+#settings-backdrop { position: fixed; inset: 0; z-index: -1; }
+#controls, dialog {
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 0;
+  box-shadow: var(--sheet-shadow);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 70px 0 10px;
+  scrollbar-width: thin;
+}
+#controls {
+  position: fixed;
+  top: var(--bar-height);
+  right: var(--edge-right);
+  width: min(340px, 100vw - var(--edge-left) - var(--edge-right));
+  max-height: calc(100dvh - var(--bar-height) - max(10px, env(safe-area-inset-bottom)));
+  padding: 0 8px 8px;
+}
+.menu-header {
+  z-index: 2;
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--panel);
+  padding: 8px var(--sheet-gap);
+  border-bottom: 1px solid var(--line);
+}
+.menu-header :is(strong, h2), #startup-error h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.03em;
+}
+.menu-header button {
+  color: var(--accent);
+  min-width: 48px;
+  background: transparent;
+  border: 0;
+  padding-inline: 8px;
+  margin-right: -6px;
+}
+#controls .menu-header { margin: 0 -8px 6px; padding-inline: 20px; }
+#controls > button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 51px;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 550;
+}
+#controls > button:enabled:is(:hover, :focus-visible) { background: var(--raised); }
+#controls svg { stroke: var(--accent); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#controls [aria-haspopup]::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 0 auto;
+  border-top: 2px solid #869fb9;
+  border-right: 2px solid #869fb9;
+  transform: rotate(45deg);
+}
+#controls [aria-pressed]::after {
+  content: "";
+  margin-left: auto;
+  width: 34px;
+  height: 20px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 10px center, white 6px, transparent 7px) #435871;
+}
+#controls [aria-pressed=true]::after {
+  background: radial-gradient(circle at 24px center, #142132 6px, transparent 7px) var(--accent);
+}
+dialog {
+  --available-height: var(--menu-viewport-height, 100dvh);
+  position: fixed;
+  inset: calc(var(--menu-viewport-top, 0px) + var(--available-height) / 2) 0 auto;
+  transform: translateY(-50%);
+  margin: 0 auto;
+  width: min(466px, 100vw - 24px);
+  max-height: calc(var(--available-height) - 2 * max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom)));
+}
+.menu-body, #startup-error { padding: var(--sheet-gap); }
+dialog p, .menu-caption, .touch-help { line-height: 1.55; color: var(--muted); font-size: 15px; }
+dialog details { border-top: 1px solid var(--line); }
+dialog summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font: 600 15px/1.4 system-ui, sans-serif;
+}
+dialog summary::-webkit-details-marker { display: none; }
+dialog summary::after { content: "+"; margin-left: auto; font-size: 18px; color: var(--accent); }
+dialog details[open] > summary::after { content: "−"; }
+dialog details p { margin: 0 0 14px; }
+dialog [role=status], #key-bindings-status, #personalization-notice {
+  display: block;
+  font-size: 14px;
+  color: #c8e6ff;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+dialog [role=status]:empty, #key-bindings-status:empty, #personalization-notice:empty { display: none; }
+#startup-error, dialog:has(#meshtastic-title) { padding: var(--sheet-gap); overflow-wrap: anywhere; }
+#meshtastic-title { margin: 0; }
+dialog:has(#meshtastic-title) :is(label, input) { display: block; width: 100%; margin: 6px 0; }
+dialog:has(#meshtastic-title) form > div { display: flex; flex-wrap: wrap; gap: 8px; }
+dialog:has(#meshtastic-title) button { flex: 1 0 auto; }
+#startup-error button { width: 100%; }
+#startup-error #startup-error-message { margin: 14px 0 24px; }
+.guide-link { display: flex; gap: 8px; align-items: center; min-height: 48px; color: var(--accent); border-top: 1px solid var(--line); text-decoration: none; font-weight: 600; }
+.guide-link:hover { text-decoration: underline; }
+.help-controls { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.35; }
+.help-controls :is(td, th) { text-align: left; padding: 8px 4px; font-weight: 500; }
+.help-controls thead th { color: var(--muted); font-size: 12px; font-weight: 650; padding-top: 0; }
+.help-controls tbody tr { height: 45px; border-top: 1px solid #ffffff0d; }
+.help-controls td:nth-child(2) { color: var(--muted); font-weight: 650; white-space: nowrap; }
+.help-controls :is(th,td):last-child { text-align: right; }
+.help-controls b { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--shell); }
+.key-a { background: var(--accent); }
+.key-b { background: var(--coral); }
+kbd { padding: 2px 6px; background: var(--raised); border: 1px solid #3c526c; border-bottom-width: 2px; border-radius: 6px; font: 600 13px/1.35 system-ui, sans-serif; }
+html:not(.touch-capable) .touch-help { display: none; }
+@media (max-height: 410px) and (min-width: 480px) {
+  #controls {
+    display: grid;
+    width: min(480px, 100vw - var(--edge-left) - var(--edge-right));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #controls .menu-header, #personalization-notice { grid-column: 1 / -1; }
+  #controls .menu-header { padding-block: 4px; }
+  #controls > button { min-height: 46px; gap: 9px; padding: 4px 8px; }
 }
 
-#mute { position: fixed; top: max(8px, env(safe-area-inset-top)); right: calc(max(8px, env(safe-area-inset-right)) + 52px); z-index: 12; display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: #141c26; border: 1px solid #ffffff18; color: #c0cbd8; backdrop-filter: none; }
-#mute svg { display: block; }
-#mute:hover, #mute:focus-visible { color: #eee9ff; background: #17131ddd; }
-#mute .sound-waves, #mute[data-audible="true"] .sound-slash { display: none; }
-#mute[data-audible="true"] .sound-waves { display: block; }
-#mute[aria-pressed="true"] { color: #9da6b5; }
-body.chat-open #mute { visibility: hidden; }
-@media (pointer: coarse), (max-width: 760px), (max-width: 960px) and (max-height: 600px) {
-  #social-chat:not(.editing) { width: min(440px, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px)); }
+/* A continuous D-pad hit area lets a thumb slide across directions. */
+#touch-controls {
+  display: none;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-
-@media (pointer: coarse), (max-width: 760px), (max-width: 960px) and (max-height: 600px) {
-  #social-chat.editing.compact .chat-header { flex-basis: 44px; }
-  #social-chat.editing.compact .chat-log { min-height: 0; padding: 4px 12px; }
-  #social-chat.editing.compact form { grid-template-columns: 72px minmax(0, 1fr) 52px; padding: 6px; gap: 6px; }
-  #social-chat.editing.compact select { grid-column: auto; }
-  #social-chat.editing.compact form button { width: 52px; padding: 0 4px; }
-  #social-chat.editing.compact .chat-players, #social-chat.editing.compact .chat-actions { max-height: 44px; }
+html.touch-capable {
+  --key: clamp(44px, 12vw, 54px);
+  --face: clamp(56px, 16vw, 70px);
+  --deck-side: clamp(14px, 6vw, 68px);
+  --control-deck-height: calc(3 * var(--key) + 82px + env(safe-area-inset-bottom));
 }
-
-#player-options #controls { border-radius: 12px; }
-#player-options #controls > button { border-radius: 8px; }
-
-
-/* Settings and related dialogs share one compact, touch-friendly menu layout. */
-#settings-backdrop { position: fixed; inset: 0; z-index: -1; background: #0008; backdrop-filter: blur(4px); }
-#player-options #controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 340px; max-height: calc(100dvh - 84px - env(safe-area-inset-top)); overflow-y: auto; padding: 16px; gap: 8px; background: #11151eee; border-color: #ffffff20; border-radius: 18px; }
-#player-options #controls .settings-heading { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin: -6px 0 8px; }
-.settings-heading strong { font-size: 19px; font-weight: 650; }
-#player-options #controls #close-settings { width: auto; height: 44px; padding: 0 8px; background: none; border: 0; font-size: 14px; color: #afcddd; }
-#player-options #controls > button { display: block; width: 100%; min-width: 0; height: 48px; padding: 0 10px; border: 1px solid #ffffff15; border-radius: 10px; background: #ffffff06; color: #e1e6ed; font-size: 14px; font-weight: 550; white-space: normal; }
-#player-options #controls > button[hidden] { display: none; }
-#player-options #controls #personalization, #player-options #controls #save-games { grid-column: 1 / -1; text-align: left; padding: 0 14px; }
-#player-options #controls #help { grid-column: 1 / -1; }
-#player-options #controls #view-toggle[aria-pressed=true] { background: #253a48; border-color: #4e6d7f; }
-#personalization-notice { grid-column: 1 / -1; max-width: none; }
-
-#save-games-dialog, #personalization-dialog, #help-dialog { width: min(440px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 24px)); padding: 0; border: 1px solid #354050; border-radius: 18px; background: #10151e; font: 16px/1.5 system-ui,sans-serif; overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: 76px; }
-.menu-header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; background: #10151ef5; border-bottom: 1px solid #ffffff10; backdrop-filter: blur(12px); }
-#save-games-dialog .menu-header h2, #personalization-dialog .menu-header h2, #help-dialog .menu-header h2 { margin: 0; font: 650 20px/1.25 system-ui,sans-serif; letter-spacing: -.025em; }
-.menu-header button { flex: 0 0 auto; width: auto; min-width: 44px; height: 44px; padding: 0 6px; border: 0; background: transparent; color: #afcddd; font-size: 14px; font-weight: 550; }
-.menu-body { padding: 18px; }
-.menu-caption { margin: 16px 0 8px; color: #98a3b3; font-size: 14px; line-height: 1.5; }
-.menu-body > .menu-caption:first-child { margin-top: 0; }
-.menu-body details { border-top: 1px solid #ffffff14; padding: 10px 0; }
-.menu-body details > summary { min-height: 44px; display: list-item; align-content: center; color: #d6dfe9; cursor: pointer; font-size: 14px; font-weight: 550; }
-.menu-body details p { margin: 10px 0 0; color: #aeb9c8; font-size: 16px; line-height: 1.6; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#personalization-dialog .intro { margin: 0 0 16px; color: #98a3b3; font-size: 13px; }
-#personalization-dialog label { margin: 14px 0 6px; font-size: 14px; font-weight: 550; }
-#personalization-dialog input, #personalization-dialog select { min-height: 44px; padding: 8px 10px; border-color: #384452; background: #0c1119; user-select: text; -webkit-user-select: text; }
-#personalization-dialog small { margin-top: 4px; color: #98a3b3; font-size: 12px; }
-#personalization-dialog .actions { margin-top: 18px; }
-#personalization-dialog .actions button { width: 100%; }
-#personalization-dialog [role=status]:empty { display: none; }
-.help-controls { display: grid; grid-template-columns: 64px minmax(0,1fr); gap: 12px; margin: 18px 0 24px; }
-.help-controls dt { color: #e6edf5; font-weight: 650; font-size: 14px; }
-.help-controls dd { margin: 0; color: #aeb9c8; font-size: 16px; }
-@media (pointer: coarse), (max-width: 760px), (max-width: 960px) and (max-height: 600px) {
-  #player-options #controls { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 52px); right: max(12px, env(safe-area-inset-right)); width: min(360px, calc(100vw - 24px)); max-width: none; }
-  #save-games-dialog, #personalization-dialog, #help-dialog { max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))); }
-  .menu-header { padding: 10px 16px; }
-  .menu-body { padding: 16px; }
-  dialog input, dialog textarea { -webkit-touch-callout: default; }
+html.touch-capable #touch-controls {
+  display: flex;
+  position: fixed;
+  z-index: 5;
+  inset: auto 0 0;
+  height: var(--control-deck-height);
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px max(var(--deck-side), env(safe-area-inset-right)) 0 max(var(--deck-side), env(safe-area-inset-left));
+  background: linear-gradient(165deg, var(--deck), var(--shell) 85%);
+  border-top: 1px solid #ffffff1c;
 }
-@media (pointer: coarse), (max-width: 760px), (max-width: 960px) and (max-height: 600px) {
-  #save-games-dialog[open], #personalization-dialog[open], #help-dialog[open] { top: calc(var(--menu-viewport-top, 0px) + var(--menu-viewport-height, 100dvh) / 2); bottom: auto; transform: translateY(-50%); margin: 0 auto; max-height: calc(var(--menu-viewport-height, 100dvh) - 24px); }
+#touch-controls button {
+  touch-action: none;
+  padding: 0;
+  user-select: none;
+  border: 0;
+  box-shadow: inset 0 2px #ffffff36, 0 4px #060c16, 0 6px 10px #0005;
+  background-color: var(--pad-ink);
 }
-#player-options #controls .settings-heading { position: sticky; top: -16px; z-index: 1; padding: 6px 0; background: #11151ef5; }
-#player-options #view-toggle { order: 1; }
-#player-options #fullscreen { order: 2; }
-#player-options #save-games { order: 3; }
-#player-options #personalization { order: 4; }
-#player-options #help { order: 5; }
-
-#player-options #personalization-notice { order: 7; }
-#player-options #controls:has(#fullscreen[hidden]) #view-toggle { grid-column: 1 / -1; }
-
-/* Keep community lists scrollable inside the visible viewport, including the keyboard. */
-@media (pointer: coarse), (max-width: 760px), (max-width: 960px) and (max-height: 600px) {
-  #social-chat.editing .community-tabs { flex: 0 0 auto; }
-  #social-chat.editing #community-social, #social-chat.editing #community-leaderboard { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
-  #social-chat.editing .community-toolbar, #social-chat.editing footer, #social-chat.editing .leaderboard-note { flex: 0 0 auto; }
-  #social-chat.editing .directory-list, #social-chat.editing .leaderboard-list { flex: 1 1 auto; min-height: 0; height: auto; overscroll-behavior: contain; }
-  #social-chat.editing .chat-header { background: #182331; }
-  #social-chat.editing { border-color: #405168; background: #111923f5; }
-  #social-chat.editing.compact .leaderboard-note { display: none; }
+#touch-controls .touch-actions button {
+  background-image: linear-gradient(150deg, #fff3, transparent 54%, #0001);
+  box-shadow: inset 0 3px #ffffff59, inset 0 -4px #0002, 0 0 0 5px #0002, 0 5px #070e1a, 0 9px 14px #0005;
+  font-size: clamp(22px, calc(.42 * var(--face)), 32px);
 }
-
-/* A separate control deck leaves the game readable and the camera gesture area clear. */
-#touch-controls { margin: 0; border: 0; min-inline-size: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
-#touch-controls button { touch-action: none; color: #e9edf5; font: 650 14px system-ui, sans-serif; border: 1px solid #ffffff22; background: #252936; box-shadow: inset 0 1px #ffffff12, 0 3px 0 #080a10; }
-#touch-controls button.held { background: #53617d; transform: translateY(2px); box-shadow: inset 0 1px 4px #0005; }
-#touch-controls:disabled { opacity: .4; }
-#dpad { display: grid; grid-template: repeat(3, 44px) / repeat(3, 44px); touch-action: none; filter: drop-shadow(0 4px 8px #0004); }
-#dpad button { border-radius: 10px; font-size: 16px; }
-#dpad [data-game-button=up] { grid-area: 1 / 2; border-bottom: 0; border-radius: 10px 10px 0 0; }
-#dpad [data-game-button=left] { grid-area: 2 / 1; border-right: 0; border-radius: 10px 0 0 10px; }
-#dpad [data-game-button=right] { grid-area: 2 / 3; border-left: 0; border-radius: 0 10px 10px 0; }
-#dpad [data-game-button=down] { grid-area: 3 / 2; border-top: 0; border-radius: 0 0 10px 10px; }
-.dpad-center { grid-area: 2 / 2; background: #252936; }
-.touch-actions { display: flex; align-items: center; gap: 12px; }
-.touch-actions button { width: 60px; height: 60px; border-radius: 50%; font-size: 23px !important; }
-.touch-actions [data-game-button=a] { margin-top: -38px; background: #44415e !important; }
-.touch-actions [data-game-button=a].held { background: #777395 !important; }
-.touch-system { display: flex; gap: 12px; }
-.touch-system button { min-width: 64px; height: 44px; padding: 0 10px; border-radius: 22px; font-size: 12px !important; letter-spacing: .04em; }
-/* Reserve the deck only on touchscreens; small desktop windows keep keyboard space. */
-html.touch-capable { --control-deck-height: calc(214px + env(safe-area-inset-bottom, 0px)); }
-html.touch-capable #game-stage { bottom: var(--control-deck-height); }
-html.touch-capable #touch-controls { display: flex; position: fixed; z-index: 5; top: auto; bottom: 0; left: 0; right: 0; height: var(--control-deck-height); box-sizing: border-box; align-items: flex-start; justify-content: space-between; padding: 18px max(20px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); background: linear-gradient(#141b26, #0e141d); border-top: 1px solid #ffffff16; }
-html.touch-capable .touch-actions { margin-top: 48px; }
-html.touch-capable .touch-system { position: absolute; bottom: calc(12px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); }
-html.touch-capable body.chat-open #touch-controls { visibility: hidden; }
-html.touch-capable #social-chat:not(.editing) { top: auto; bottom: calc(var(--control-deck-height) + 8px); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); width: auto; }
-html.touch-capable #social-chat:not(.editing) .chat-log { padding: 0 4px; }
-html.touch-capable #social-chat .chat-toggle { position: fixed; left: max(16px, env(safe-area-inset-left)); right: auto; top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); background: #1d2837; border: 1px solid #ffffff20; color: #d2ddea; }
-html.touch-capable #social-chat .chat-toggle:hover { background: #2c3b50; }
-body.chat-open #view-navigation { visibility: hidden; }
-@media (orientation: landscape) and (max-height: 600px) {
-  html.touch-capable #game-stage { left: calc(156px + env(safe-area-inset-left)); right: calc(156px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); }
-  html.touch-capable #touch-controls { inset: 0; height: auto; padding: 0; background: none; border: 0; pointer-events: none; }
-  html.touch-capable #dpad { position: absolute; left: max(12px, env(safe-area-inset-left)); top: 50%; transform: translateY(-40%); pointer-events: auto; }
-  html.touch-capable .touch-actions { position: absolute; right: max(12px, env(safe-area-inset-right)); top: 50%; margin: 0; transform: translateY(-10%); pointer-events: auto; }
-  html.touch-capable .touch-system { pointer-events: auto; }
-  html.touch-capable #social-chat:not(.editing) { bottom: calc(60px + env(safe-area-inset-bottom)); left: calc(156px + env(safe-area-inset-left)); right: calc(156px + env(safe-area-inset-right)); }
+#touch-controls:disabled { opacity: .65; }
+#touch-controls:disabled button { opacity: 1; }
+#dpad {
+  display: grid;
+  grid-template: repeat(3, var(--key)) / repeat(3, var(--key));
+  touch-action: none;
+  filter: drop-shadow(0 4px #060c16) drop-shadow(0 4px 5px #0003);
 }
-#game-stage #tui-surface { position: absolute; inset: 0; }
-/* Text entry stays readable and does not trigger iOS focus zoom. */
-dialog input, dialog textarea, dialog select, #social-chat input, #social-chat select { font-size: 16px; }
+#dpad button { min-height: var(--key); color: #e1ebf7; font-size: 17px; box-shadow: none; }
+#dpad [data-game-button=up] { grid-area: 1 / 2; border-radius: 12px 12px 0 0; box-shadow: inset 0 2px #ffffff20; }
+#dpad [data-game-button=left] { grid-area: 2 / 1; border-radius: 12px 0 0 12px; box-shadow: inset 0 2px #ffffff20; }
+#dpad [data-game-button=right] { grid-area: 2 / 3; border-radius: 0 12px 12px 0; box-shadow: inset 0 2px #ffffff20; }
+#dpad [data-game-button=down] { grid-area: 3 / 2; border-radius: 0 0 12px 12px; }
+.dpad-center { grid-area: 2 / 2; background: radial-gradient(circle, #0003 31%, #fff1 36%, transparent 38%) var(--pad-ink); }
+.touch-actions { display: flex; align-items: center; gap: clamp(10px, 3vw, 20px); margin-top: calc(1.15 * var(--key)); }
+.touch-actions button { width: var(--face); height: var(--face); border-radius: 50%; font-size: 24px; font-weight: 800; }
+#touch-controls [data-game-button=a] { background-color: var(--accent); color: var(--on-accent); transform: translateY(-42%); }
+#touch-controls [data-game-button=b] { background-color: var(--coral); color: #512331; transform: translateY(12%); }
+.touch-system {
+  position: absolute;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+}
+.touch-system button { min-width: 74px; height: 44px; border-radius: 22px; font-size: 12px; letter-spacing: .04em; }
+#touch-controls button.held { filter: brightness(.8); box-shadow: inset 0 3px 8px #0006; translate: 0 2px; }
+#dpad button.held { color: var(--accent); background: #425f7b; translate: none; }
+
+/* In landscape, flank the stage so gestures and game input never compete. */
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 640px),
+       (min-aspect-ratio: 4/3) and (min-width: 900px) and (max-height: 820px) {
+  html.touch-capable {
+    --key: clamp(44px, 5.6vw, 54px);
+    --face: clamp(54px, 7.3vw, 68px);
+    --rail: calc(3 * var(--key) + 22px);
+    --rail-controls: calc(60px + env(safe-area-inset-bottom));
+    --control-deck-height: 0px;
+  }
+  html.touch-capable #game-stage {
+    left: calc(var(--rail) + env(safe-area-inset-left));
+    right: calc(var(--rail) + env(safe-area-inset-right));
+  }
+  html.touch-capable #touch-controls {
+    inset: var(--bar-height) 0 0;
+    height: auto;
+    padding: 0;
+    background: none;
+    border: 0;
+    pointer-events: none;
+  }
+  html.touch-capable :is(#dpad, .touch-actions) {
+    position: absolute;
+    top: calc((100% - var(--rail-controls)) / 2);
+    transform: translateY(-50%);
+    margin: 0;
+    pointer-events: auto;
+  }
+  html.touch-capable #dpad { left: calc(10px + env(safe-area-inset-left)); }
+  html.touch-capable .touch-actions { right: calc(10px + env(safe-area-inset-right)); gap: 10px; }
+  html.touch-capable .touch-system {
+    pointer-events: auto;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: auto;
+    right: calc(env(safe-area-inset-right) + (var(--rail) - 130px) / 2);
+    gap: 6px;
+    transform: none;
+  }
+  html.touch-capable .touch-system button { min-width: 62px; }
+  html.touch-capable #social-chat .chat-toggle {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: calc(env(safe-area-inset-left) + var(--rail) / 2 - 22px);
+  }
+  html.touch-capable #social-chat:not(.editing) {
+    left: calc(var(--rail) + env(safe-area-inset-left));
+    width: min(456px, 100vw - 2 * var(--rail) - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}
+@media (max-width: 479px) and (max-height: 510px) {
+  html.touch-capable { --key: 44px; --face: 54px; --control-deck-height: calc(152px + env(safe-area-inset-bottom)); --deck-side: 8px; }
+  html.touch-capable #touch-controls { padding-top: 8px; }
+  html.touch-capable .touch-system { right: 8px; left: auto; bottom: calc(7px + env(safe-area-inset-bottom)); transform: none; gap: 4px; }
+  html.touch-capable .touch-system button { min-width: 60px; }
+  html.touch-capable .touch-actions { margin-top: 26px; }
+}

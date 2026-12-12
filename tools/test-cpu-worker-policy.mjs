@@ -6,6 +6,9 @@ const wasm = { crystal_terrain_worker_header() {}, crystal_actor_worker_header()
 const policy = (query = '', saved = null, embedded = false, exports = wasm, supported = true) => cpuWorkerPolicy({ params: new URLSearchParams(query), wasm: exports, storage: { getItem: () => saved }, embedded, workerSupported: supported });
 assert.deepEqual(policy(), { terrain: true, actor: true, eager: false, preview3D: false });
 assert.equal(policy('preview=route29').eager, true);
+assert.equal(policy('preview=northstar-battle').preview3D, true);
+assert.equal(policy('preview=northstar-dialogue').eager, true);
+assert.deepEqual(policy('preview=northstar-dialogue&view=2d', 'true'), policy());
 assert.equal(policy('preview=house-door').eager, false);
 assert.equal(policy('', 'true').eager, true);
 assert.equal(policy('preview=route29', 'true', true).eager, false);

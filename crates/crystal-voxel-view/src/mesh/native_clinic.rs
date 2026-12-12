@@ -101,7 +101,7 @@ pub(super) fn healing_source(
     g: &GridGeometry,
 ) -> bool {
     kanto_native_floor_map(map)
-        && map.ends_with("Pokecenter1F")
+        && crate::pokecenter::is_lobby(map)
         && p.kind == ModelKind::HealingMachine
         && p.width == 4
         && p.height == 4
@@ -122,7 +122,7 @@ pub(super) fn healing_source(
 }
 pub(super) fn pc_source(map: &str, p: &Placement, cells: &[&VisualTile], g: &GridGeometry) -> bool {
     kanto_native_floor_map(map)
-        && map.ends_with("Pokecenter1F")
+        && crate::pokecenter::is_lobby(map)
         && p.kind == ModelKind::Computer
         && p.width == 2
         && p.height == 3
@@ -142,7 +142,7 @@ pub(super) fn console_source(
     g: &GridGeometry,
 ) -> bool {
     kanto_native_floor_map(map)
-        && map.ends_with("Pokecenter1F")
+        && crate::pokecenter::is_lobby(map)
         && p.kind == ModelKind::HealingConsole
         && p.width == 2
         && p.height == 2
@@ -163,7 +163,7 @@ pub(super) fn cabinet_source(
     g: &GridGeometry,
 ) -> bool {
     kanto_native_floor_map(map)
-        && map.ends_with("Pokecenter1F")
+        && crate::pokecenter::is_lobby(map)
         && p.kind == ModelKind::WallClinical
         && p.width == 2
         && p.height == 2
@@ -197,7 +197,7 @@ pub(super) fn append_mirrored_wall(
     claimed: &mut [bool],
     out: &mut Vec<Placement>,
 ) {
-    if !kanto_native_floor_map(map) || !map.ends_with("Pokecenter1F") {
+    if !kanto_native_floor_map(map) || !crate::pokecenter::is_lobby(map) {
         return;
     }
     let Some(ground) = ground_sample(cells, map, "pokecenter", 17) else {
@@ -284,7 +284,7 @@ pub(super) fn wall_source(
     g: &GridGeometry,
 ) -> bool {
     if !kanto_native_floor_map(map)
-        || !map.ends_with("Pokecenter1F")
+        || !crate::pokecenter::is_lobby(map)
         || p.kind != ModelKind::WallClinical
         || p.width != 2
         || !matches!(p.height, 1 | 2)

@@ -149,6 +149,8 @@ pub(crate) struct BattleBody {
     pub modeled: bool,
     /// An authored letter plane needs an oblique establishing pose to remain legible.
     pub glyph_plane: bool,
+    /// Preserve the front and back markings of sculpted regional portraits.
+    pub regional: bool,
 }
 impl BattleBody {
     pub(crate) fn modeled(species: &str, min: Vec3, max: Vec3, scale: f32) -> Self {
@@ -168,6 +170,7 @@ impl BattleBody {
             support_y: min.y,
             modeled: true,
             glyph_plane: species.eq_ignore_ascii_case("UNOWN"),
+            regional: crate::regional_species::is_regional_species(species),
         }
     }
     pub(crate) fn source_card(aspect: f32) -> Self {
@@ -181,6 +184,7 @@ impl BattleBody {
             support_y: -0.95,
             modeled: false,
             glyph_plane: false,
+            regional: false,
         }
     }
     /// Reserve the existing upright source-picture bank as well as the complete
@@ -394,8 +398,9 @@ impl BattleSceneLayout {
             if bodies[i].is_some_and(|body| !body.modeled) {
                 return layout.camera.rotation;
             }
+            let regional = bodies[i].is_some_and(|body| body.regional);
             let facing = (axis * if i == 0 { 1.0 } else { -1.0 })
-                .lerp(camera_yaw, 0.15)
+                .lerp(camera_yaw, if regional { 0.54 } else { 0.15 })
                 .normalize();
             Quat::from_rotation_y(facing.x.atan2(facing.z))
         });
@@ -439,6 +444,12 @@ impl BattleSceneLayout {
         }
         if points.is_empty() {
             return layout;
+        }
+        // The freestanding Northstar ring has clear sightlines. Start closer
+        // and let the two body envelopes and measured HUD push the camera back
+        // as needed. Encounters anchored to a map have their own camera fit.
+        if bodies.iter().flatten().any(|body| body.regional) {
+            layout.distance = 9.75;
         }
         layout.fit_camera(&points);
         layout
@@ -701,11 +712,15 @@ impl BattleSceneLayout {
             .then_some(candidate)
     }
 
-    /// Set a readable letter-plane pose once for the establishing shot.
+    /// Set a readable portrait pose once for the establishing shot.
     /// Choose the nearer front/back side while retaining the opponent-facing
     /// hemisphere. Other participants keep their original poses.
-    pub(crate) fn readable_glyphs(&self, bodies: [Option<BattleBody>; 2]) -> Option<Self> {
-        if !bodies.iter().flatten().any(|body| body.glyph_plane) {
+    pub(crate) fn readable_portraits(&self, bodies: [Option<BattleBody>; 2]) -> Option<Self> {
+        if !bodies
+            .iter()
+            .flatten()
+            .any(|body| body.glyph_plane || body.regional)
+        {
             return Some(self.clone());
         }
         let axis = ((self.origins[1] - self.origins[0]) * Vec3::new(1., 0., 1.)).try_normalize()?;
@@ -714,13 +729,15 @@ impl BattleSceneLayout {
         for index in 0..2 {
             let body = bodies[index]?;
             let mut pose = self.body_poses[index]?;
-            if body.modeled && body.glyph_plane {
+            if body.modeled && (body.glyph_plane || body.regional) {
                 let viewer = ((self.camera.translation - self.origins[index])
                     * Vec3::new(1., 0., 1.))
                 .try_normalize()?;
                 let opponent = axis * if index == 0 { 1. } else { -1. };
                 let nearest = viewer * if viewer.dot(opponent) < 0. { -1. } else { 1. };
-                let facing = opponent.lerp(nearest, 0.45).normalize();
+                let facing = opponent
+                    .lerp(nearest, if body.regional { 0.57 } else { 0.45 })
+                    .normalize();
                 pose.rotation = Quat::from_rotation_y(facing.x.atan2(facing.z));
                 pose.translation =
                     self.origins[index] - pose.rotation * (Vec3::Y * body.support_y * body.scale.y);
@@ -946,6 +963,32 @@ mod framing_tests {
             }
         }
     }
+    #[test]
+    fn northstar_stage_uses_the_open_space_between_the_panels() {
+        let body = BattleBody::modeled(
+            "BOREALYNX",
+            Vec3::new(-0.5, 0., -0.5),
+            Vec3::new(0.5, 1.2, 0.5),
+            1.,
+        );
+        assert!(body.regional);
+        let bodies = [Some(body); 2];
+        for viewport in [Vec2::new(1440., 790.), Vec2::new(390., 570.)] {
+            let safe = Vec2::new(0.24, 0.72);
+            let layout = BattleSceneLayout::for_bodies(bodies, viewport).reserve_ui(bodies, safe);
+            if viewport.x > viewport.y {
+                assert!(layout.distance < BattleSceneLayout::default().distance);
+            }
+            for pose in layout.body_poses.into_iter().flatten() {
+                assert_eq!(pose.scale, body.scale);
+                for point in body.corners(pose) {
+                    let uv = layout.project_point(point, viewport);
+                    assert!((0.089..=0.911).contains(&uv.x) && (safe.x..=safe.y).contains(&uv.y));
+                }
+            }
+        }
+    }
+
     #[test]
     fn actual_hud_strips_fit_whole_bodies_without_changing_scale_or_feet() {
         for viewport in [
@@ -1177,7 +1220,7 @@ mod anchored_layout_tests {
                 .unwrap()
                 .battle_shot(bodies, 90.0_f32.to_radians(), 24.0_f32.to_radians())
                 .unwrap();
-                let readable = base.readable_glyphs(bodies).unwrap();
+                let readable = base.readable_portraits(bodies).unwrap();
                 assert_eq!(readable.origins, base.origins);
                 assert_eq!(readable.body_poses[1 - side], base.body_poses[1 - side]);
                 let pose = readable.body_poses[side].unwrap();

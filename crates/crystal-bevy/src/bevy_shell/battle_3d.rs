@@ -11,6 +11,15 @@ include!("battle_measurements.rs");
 include!("battle_source_picture.rs");
 include!("battle_trainers.rs");
 
+/// The installed pack owns both silhouettes and their shared normal palette.
+/// Prepare one immutable skin per encountered regional species. A missing bank
+/// leaves the original source picture available to the renderer.
+fn prepare_regional_species(root: &AssetRoot, species: &str) -> bool {
+    crystal_voxel_view::prepare_regional_species(species, |key| {
+        crate::read_runtime_asset(root.runtime_assets().join(key)).ok()
+    })
+}
+
 #[derive(Component, Clone, Copy)]
 struct ImmersiveBattleReplaced;
 #[derive(Component)]
@@ -60,7 +69,13 @@ fn capture_presented_battle(
         preparing,
         use_source_scene: immersive_battle_requires_source_scene(shell),
         map_id: Arc::from(snapshot.overworld.map_name.as_str()),
-        environment: immersive_battle_environment(&snapshot.overworld.map_name, environment),
+        environment: if snapshot.overworld.map_name.starts_with("Mn")
+            && matches!(snapshot.overworld.mode, MovementMode::Surf | MovementMode::SurfPika)
+        {
+            VisualBattleEnvironment::Water
+        } else {
+            immersive_battle_environment(&snapshot.overworld.map_name, environment)
+        },
         ..Default::default()
     };
     frame.trainers = immersive_battle_trainers(snapshot, battle, shell);
@@ -126,6 +141,7 @@ fn capture_presented_battle(
             })
             .or_else(|| if transform_pending { None } else { transformed })
             .unwrap_or(&pokemon.species.id);
+        prepare_regional_species(&shell.asset_root, species);
         let substitute = match art_override {
             VisibleBattlerArtOverride::Substitute => true,
             VisibleBattlerArtOverride::Pokemon => false,
@@ -388,29 +404,28 @@ fn capture_presented_battle(
         } else {
             VisualBattleSide::Enemy
         };
-        let kind = match animation.move_id.as_str() {
-            "FAINT_MON" => VisualBattleCueKind::Faint,
-            "RETURN_MON" => VisualBattleCueKind::Withdraw,
-            _ if animation.animation_label == "BattleAnim_ReturnMon" => {
-                VisualBattleCueKind::Withdraw
-            }
-            _ => VisualBattleCueKind::Move,
-        };
         let move_data = snapshot
             .moves
             .iter()
             .find(|entry| entry.move_id == animation.move_id);
-        frame.cues.push(VisualBattleCue {
-            kind,
-            side,
-            move_id: Arc::from(animation.move_id.as_str()),
-            element: Arc::from(move_data.map_or("NORMAL", |entry| entry.move_type.as_str())),
-            progress: immersive_battle_progress(
-                u32::from(animation.frame),
-                u32::from(animation.total_frames),
-            ),
-            damaging: move_data.is_some_and(|entry| entry.power > 0),
-        });
+        if let Some(kind) = immersive_program_cue(
+            &frame.map_id,
+            &animation.move_id,
+            &animation.animation_label,
+            move_data.is_some(),
+        ) {
+            frame.cues.push(VisualBattleCue {
+                kind,
+                side,
+                move_id: Arc::from(animation.move_id.as_str()),
+                element: Arc::from(move_data.map_or("NORMAL", |entry| entry.move_type.as_str())),
+                progress: immersive_battle_progress(
+                    u32::from(animation.frame),
+                    u32::from(animation.total_frames),
+                ),
+                damaging: move_data.is_some_and(|entry| entry.power > 0),
+            });
+        }
     }
     // Failure EnterMon and retained success outlive the old capture cue. OAM
     // publication follows its real lifetime and shares classic's exact clock.
@@ -779,11 +794,65 @@ fn immersive_source_palette(pixels: &[u8]) -> [[f32; 4]; 4] {
     })
 }
 
+// Residual status and item effects share the move queue. Keep their source
+// objects and timing without making a Minnesota patient launch an attack.
+fn immersive_program_cue(
+    map: &str,
+    id: &str,
+    label: &str,
+    catalog_move: bool,
+) -> Option<VisualBattleCueKind> {
+    match id {
+        "FAINT_MON" => Some(VisualBattleCueKind::Faint),
+        "RETURN_MON" => Some(VisualBattleCueKind::Withdraw),
+        _ if label == "BattleAnim_ReturnMon" => Some(VisualBattleCueKind::Withdraw),
+        _ if !catalog_move && map.starts_with("Mn") => None,
+        _ => Some(VisualBattleCueKind::Move),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn regional_status_and_item_effects_keep_the_actor_at_rest() {
+    use VisualBattleCueKind::{Faint, Move, Withdraw};
+    let classify = |id, label, known| immersive_program_cue("MnDevilsKettle", id, label, known);
+    assert_eq!(classify("ITEM_RECOVERY", "BattleAnim_Recover", false), None);
+    assert_eq!(classify("BattleAnim_Psn", "BattleAnim_Psn", false), None);
+    assert_eq!(classify("RECOVER", "BattleAnim_Recover", true), Some(Move));
+    assert_eq!(classify("FAINT_MON", "", false), Some(Faint));
+    assert_eq!(classify("RETURN_MON", "", false), Some(Withdraw));
+    assert_eq!(classify("", "BattleAnim_ReturnMon", false), Some(Withdraw));
+    assert_eq!(
+        immersive_program_cue("Route29", "ITEM_RECOVERY", "", false),
+        Some(Move)
+    );
+}
+
 fn immersive_battle_progress(frame: u32, total: u32) -> f32 {
     (frame as f32 / total.max(1) as f32).clamp(0.0, 1.0)
 }
 
 fn immersive_battle_environment(map: &str, environment: &str) -> VisualBattleEnvironment {
+    if let Some(region) = map.strip_prefix("Mn") {
+        return if region.starts_with("VoyageursIce") || region.contains("Icefields") {
+            VisualBattleEnvironment::Ice
+        } else if environment.eq_ignore_ascii_case("CAVE") || region.contains("Tunnel") {
+            VisualBattleEnvironment::Cave
+        } else if ["INDOOR", "GATE", "DUNGEON"].iter().any(|s| environment.eq_ignore_ascii_case(s))
+            || region.ends_with("Gym")
+        {
+            VisualBattleEnvironment::Interior
+        } else if region.contains("Woods") || region.contains("Forest") || region.starts_with("PreservePine") {
+            VisualBattleEnvironment::Forest
+        } else if environment.eq_ignore_ascii_case("WATER")
+            || matches!(region, "BoundaryWaters" | "ElyShorePass" | "DevilsKettle")
+            || region.starts_with("MississippiConfluence")
+        {
+            VisualBattleEnvironment::Water
+        } else {
+            VisualBattleEnvironment::Meadow
+        };
+    }
     let map = map.to_ascii_lowercase();
     let environment = environment.to_ascii_lowercase();
     if map.contains("icepath") {
@@ -830,6 +899,7 @@ fn sync_immersive_battle_layers(
             Option<&bevy::camera::visibility::RenderLayers>,
             Option<&ImmersiveBattleSourceObject>,
             Option<&BattlePortraitMarker>,
+            Has<northstar_cast::Opponent>,
             Option<&BattleTransitionMarker>,
         ),
         Or<(
@@ -866,20 +936,20 @@ fn sync_immersive_battle_layers(
     // so global-only shake cannot shift it or switch its renderer mid-sequence.
     let retain_source_objects = active && frame.source.is_some();
     let world_entry = settings.enabled && world_status.active && shell.visible_battle_transition.is_some();
-    // Trainer back/front pictures belong to the classic LCD presentation.
-    // Park them during both the retained-field preparation and the 3D shot,
-    // including portraits spawned without a battler marker. The controller
-    // still owns their timing; switching to classic restores the same entity.
+    // Keep the entry wipe clear. During the 3D shot, a color portrait
+    // supplies the Minnesota opponent when no matching rig is present.
     let hide_portraits = settings.enabled && !rendered.title_active
         && (status.active || world_status.active);
-    for (entity, layers, source_object, portrait, transition) in &replaced {
+    let show_cast = active && northstar_cast::show_portrait(&frame, &status);
+    for (entity, layers, source_object, portrait, cast_opponent, transition) in &replaced {
+        let replaced = (hide_portraits && portrait.is_some())
+            || (world_entry && transition.is_some())
+            || (active && !(retain_source_objects && source_object.is_some()));
         set_immersive_hidden_layer(
             &mut commands,
             entity,
             layers,
-            (hide_portraits && portrait.is_some())
-                || (world_entry && transition.is_some())
-                || (active && !(retain_source_objects && source_object.is_some())),
+            replaced && !(show_cast && cast_opponent),
         );
     }
     if let Some(mut enabled) = overlay_enabled {
@@ -1047,6 +1117,15 @@ mod immersive_battle_bridge_tests {
     }
     #[test]
     fn arena_selection_is_presentation_only() {
+        for (map, environment, expected) in [
+            ("MnVoyageursIceB1F", "CAVE", VisualBattleEnvironment::Ice),
+            ("MnMississippiLowerWoods", "ROUTE", VisualBattleEnvironment::Forest),
+            ("MnBoundaryWaters", "ROUTE", VisualBattleEnvironment::Water),
+            ("MnWinonaHome2F", "INDOOR", VisualBattleEnvironment::Interior),
+            ("MnWinona", "TOWN", VisualBattleEnvironment::Meadow),
+        ] {
+            assert_eq!(immersive_battle_environment(map, environment), expected, "{map}");
+        }
         assert_eq!(
             immersive_battle_environment("IcePathB1F", "CAVE"),
             VisualBattleEnvironment::Ice
@@ -1091,6 +1170,11 @@ fn prepare_immersive_battle_preview(
     unown_form: Option<u8>,
 ) -> Result<BevyRuntimeShell> {
     let model_dvs = model_preview::dvs(starter.unwrap_or(""), shiny, unown_form)?;
+    let regional = starter.is_some_and(|name| prepare_regional_species(&shell.asset_root, name));
+    anyhow::ensure!(
+        !regional || (shell.quick_save_path.is_none() && !enemy_gust),
+        "regional battle preview requires a disposable wild fixture"
+    );
 
     anyhow::ensure!(
         starter.is_none()
@@ -1122,7 +1206,9 @@ fn prepare_immersive_battle_preview(
     );
     complete_visible_smoke_player_name_if_needed(&mut shell, Some("CHRIS"))?;
     let initial = shell.shell.snapshot()?;
-    let expected_map = if size_comparison {
+    let expected_map = if regional {
+        "MnDevilsKettle"
+    } else if size_comparison {
         "UnionCave1F"
     } else if enemy_gust {
         "Route44"
@@ -1150,7 +1236,17 @@ fn prepare_immersive_battle_preview(
     } else {
         None
     };
-    if enemy_gust || starter.is_some() {
+    if regional {
+        shell.shell.add_party_pokemon(
+            starter.context("regional preview lead")?,
+            60,
+            None,
+            None,
+            &trainer.player_name,
+            trainer.player_id,
+            model_dvs,
+        )?;
+    } else if enemy_gust || starter.is_some() {
         // A requested body can also be reviewed in the existing scripted wild
         // encounter. This does not substitute for or change Vance's fixture.
         // The original grass showcases let Vance's unchanged AI prefer Gust. The
@@ -1265,15 +1361,17 @@ fn prepare_immersive_battle_preview(
             state.sync_party_from_storage();
         }
     }
-    shell.shell.add_party_pokemon(
-        "TOTODILE",
-        35,
-        None,
-        None,
-        &trainer.player_name,
-        trainer.player_id,
-        Dv::from_non_hp(9, 9, 9, 9),
-    )?;
+    if !regional {
+        shell.shell.add_party_pokemon(
+            "TOTODILE",
+            35,
+            None,
+            None,
+            &trainer.player_name,
+            trainer.player_id,
+            Dv::from_non_hp(9, 9, 9, 9),
+        )?;
+    }
     for (item, quantity) in [("POKE_BALL", 5), ("POTION", 5), ("MASTER_BALL", 1)] {
         shell.shell.add_bag_item(item, quantity)?;
     }
@@ -1287,7 +1385,18 @@ fn prepare_immersive_battle_preview(
         .set_engine_flag("ENGINE_POKEDEX", true)?;
     mark_runtime_snapshot_dirty(&mut shell);
     settle_visible_shell_smoke_until_idle(&mut shell)?;
-    if size_comparison {
+    if regional {
+        // Use this pack's compiled command index. The isolated render has no
+        // progression inputs, quest flags, controller walk or save destination.
+        let script = "MN_DEVILS_KETTLURK";
+        let index = shell.shell.runtime().data().maps.get(expected_map)
+            .and_then(|map| map.scripted_wild_battles.iter().find(|battle| {
+                battle.source_script == script && battle.request.species == "KETTLURK"
+            }))
+            .context("regional scripted wild battle")?
+            .startbattle_command_index;
+        shell.shell.start_scripted_wild_battle(expected_map, script, index)?;
+    } else if size_comparison {
         // Use Daniel's actual level-11 Onix and original trainer script. The
         // normal save-reference validator remains authoritative for the fixture.
         shell
@@ -1397,6 +1506,61 @@ fn prepare_immersive_battle_preview(
         controller.press(GameButton::A)?;
     }
     anyhow::bail!("production battle introduction did not reach a command menu in preview fixture")
+}
+
+/// Start a single visual program after the renderer has warmed. The normal
+/// animation system presents every cue. No menu input, damage or turn is issued.
+#[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+fn install_move_study(app: &mut App, move_id: String) -> Result<()> {
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    let snapshot = shell.shell.snapshot()?;
+    anyhow::ensure!(
+        snapshot.overworld.map_name == "MnDevilsKettle" && snapshot.battle.is_some(),
+        "move study requires the isolated Minnesota fixture"
+    );
+    let (animation_label, total_frames, sound_events, cry_events, object_events, bg_events) =
+        visible_move_animation_definition(&snapshot, &move_id, 0)
+            .with_context(|| format!("missing move program for {move_id}"))?;
+    let lead = snapshot.party.slots.first().context("move study lead")?;
+    let caption = vec![
+        format!("{} used", lead.pokemon.species.id),
+        format!("{}!", move_id.replace('_', " ")),
+    ];
+    let mut program = Some(VisibleMoveAnimation {
+        trigger_message: String::new(),
+        move_id,
+        animation_label,
+        player_move: true,
+        started: true,
+        waiting_for_hp: false,
+        frame: 0,
+        total_frames,
+        sound_events,
+        next_sound_event: 0,
+        cry_events,
+        next_cry_event: 0,
+        object_events,
+        bg_events,
+        actor_species_override: None,
+        actor_shiny_override: None,
+    });
+    app.add_systems(
+        bevy::prelude::PreUpdate,
+        move |status: Res<crystal_voxel_view::BattleViewStatus>,
+              mut runtime: ResMut<BevyRuntimeShell>| {
+            // Recording warms for 30 frames. Leave another 36 frames for
+            // a short establishing shot before the first move cue.
+            if status.active_frames >= 66
+                && let Some(animation) = program.take()
+            {
+                // No turn ran to replace the opening send-out caption.
+                runtime.battle_retained_text.clone_from(&caption);
+                runtime.visible_move_animations.push_back(animation);
+                mark_runtime_presentation_dirty(&mut runtime);
+            }
+        },
+    );
+    Ok(())
 }
 
 #[cfg(feature = "location-tester")]
@@ -1975,6 +2139,25 @@ struct ImmersiveBattleHudBacking {
     border: bool,
 }
 
+const BATTLE_HUD_INSET: f32 = 32.0;
+const BATTLE_HUD_BORDER: f32 = 14.0;
+const BATTLE_UI_GAP: f32 = 8.0;
+
+fn battle_command_inset(pixels_per_unit: f32, display_dpi: f32) -> f32 {
+    // Cap the two margins at 24 display pixels when the classic LCD is
+    // enlarged to fill a desktop window.
+    (24.0 * display_dpi / pixels_per_unit - BATTLE_UI_GAP).clamp(0.0, 24.0)
+}
+
+// Prefer whole physical pixels, but keep at least one display pixel per
+// source pixel at fractional desktop zoom. Half steps in display space
+// keep a nearly double-size font from dropping all the way to eight pixels.
+fn battle_glyph_scale(source_pixels: f32, pixels_per_unit: f32, display_dpi: f32) -> f32 {
+    let half_steps = (2.0 * source_pixels / display_dpi).floor().max(2.0);
+    let snapped = source_pixels.floor().max(half_steps * 0.5 * display_dpi);
+    snapped.min(source_pixels) / (4.0 * pixels_per_unit)
+}
+
 // Size source glyphs in display pixels. A fixed world-unit cap becomes an
 // eight-pixel font when the native LCD camera uses less than one pixel/unit.
 fn immersive_battle_source_ui_scale(
@@ -1983,37 +2166,62 @@ fn immersive_battle_source_ui_scale(
     display_dpi: f32,
     display_height: f32,
 ) -> f32 {
-    let limit = (display_height / 180.).floor().clamp(1., 3.) * display_dpi;
-    let preferred = ((view_width - 48.0) / 720.0).min(limit / (4.0 * pixels_per_unit));
-    let source_pixels = (4.0 * pixels_per_unit * preferred)
-        .min(limit)
-        .floor()
-        .max(1.0);
-    (source_pixels / (4.0 * pixels_per_unit)).min(preferred)
+    // The two name/HP panels occupy up to 96 and 80 source pixels. Their
+    // backings extend beyond the measured glyphs even on a narrow phone.
+    let gutters = 2.0 * (BATTLE_HUD_INSET + BATTLE_HUD_BORDER) + BATTLE_UI_GAP;
+    let fit = (view_width - gutters).max(1.0) * pixels_per_unit / (96.0 + 80.0);
+    let limit = (display_height / 180.0).clamp(1.0, 3.0) * display_dpi;
+    battle_glyph_scale(fit.min(limit), pixels_per_unit, display_dpi)
 }
 
-fn immersive_battle_board_scale(
-    hud_scale: f32,
-    pixels_per_unit: f32,
-    display_dpi: f32,
-    display_height: f32,
-) -> f32 {
-    // Keep the full eleven-row board near a third of the display height.
-    // Short landscape views use native-size glyphs; taller views use 2x.
-    let limit = (display_height / 280.).floor().clamp(1., 2.) * display_dpi;
-    hud_scale.min(limit / (4.0 * pixels_per_unit))
+fn minnesota_battle_ui_scale(physical: Vec2, pixels_per_unit: f32, dpi: f32) -> f32 {
+    // Both rims are inside the textures. Reserving the legacy external borders
+    // would unnecessarily drop the 390px portrait layout from 2x to 1.5x.
+    let margin = (2.0 * BATTLE_HUD_INSET + BATTLE_UI_GAP) * pixels_per_unit;
+    let fit = (physical.x - margin).max(1.) / minnesota_battle::COMBINED_WIDTH;
+    let limit = (physical.y / 180.).clamp(dpi, 3. * dpi);
+    battle_glyph_scale(fit.min(limit), pixels_per_unit, dpi)
+}
+
+#[cfg(test)]
+#[test]
+fn minnesota_battle_plates_fit_portrait_at_double_resolution() {
+    for dpi in [1., 1.25, 1.5, 2., 3.] {
+        let physical = Vec2::new(390., 570.) * dpi;
+        let zoom = 0.5 * dpi;
+        let scale = minnesota_battle_ui_scale(physical, zoom, dpi);
+        let source_pixel = scale * zoom * TILE_SIZE / SOURCE_TILE_SIZE as f32;
+        assert!(source_pixel >= 2. * dpi);
+        let width = minnesota_battle::COMBINED_WIDTH * source_pixel;
+        assert!(width + (2. * BATTLE_HUD_INSET + BATTLE_UI_GAP) * zoom <= physical.x);
+    }
+}
+
+fn immersive_battle_board_scale(physical: Vec2, pixels_per_unit: f32, display_dpi: f32) -> f32 {
+    // The single move list can use more width than the paired HP cards.
+    // Reserve its bottom margin before choosing the largest readable scale.
+    let inset = battle_command_inset(pixels_per_unit, display_dpi);
+    let margin = (inset + BATTLE_UI_GAP) * pixels_per_unit;
+    let rows = COMPETITIVE_MOVE_BOARD_HEIGHT_TILES * SOURCE_TILE_SIZE as f32;
+    let limit = ((physical.y * 0.35 - margin) / rows).clamp(display_dpi, 2.0 * display_dpi);
+    let fit = (physical.x - margin).max(1.0) / 160.0;
+    battle_glyph_scale(fit.min(limit), pixels_per_unit, display_dpi)
 }
 
 #[cfg(test)]
 #[test]
 fn native_battle_hud_glyphs_remain_readable_without_overlapping_panels() {
-    for (width, height) in [
-        (640.0, 360.0),
-        (640.0, 480.0),
-        (640.0, 576.0),
-        (1280.0, 800.0),
+    for (width, height, minimum) in [
+        (256.0, 200.0, 8.0),
+        (320.0, 294.0, 10.0),
+        (390.0, 570.0, 12.0),
+        (540.0, 320.0, 12.0),
+        (640.0, 360.0, 16.0),
+        (640.0, 480.0, 16.0),
+        (640.0, 576.0, 16.0),
+        (1280.0, 800.0, 16.0),
     ] {
-        for dpi in [1.0, 2.0, 3.0] {
+        for dpi in [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0] {
             let physical = Vec2::new(width, height) * dpi;
             #[cfg(feature = "fullscreen-scaling")]
             let pixels_per_unit = fullscreen_pixels_per_world_unit(physical, dpi) * dpi;
@@ -2027,13 +2235,15 @@ fn native_battle_hud_glyphs_remain_readable_without_overlapping_panels() {
             );
             let glyph_css = TILE_SIZE * scale * pixels_per_unit / dpi;
             assert!(
-                (16.0..=24.01).contains(&glyph_css),
+                (minimum - 0.01..=24.01).contains(&glyph_css),
                 "{width}x{height} at {dpi}x: glyph width {glyph_css} CSS pixels"
             );
-            // Production HP panels span 96 and 80 source pixels. Include
-            // both outer gutters; each name/HP panel must fit beside the other.
-            let combined=(704.0*scale+64.0)*pixels_per_unit;
-            assert!(combined<=physical.x,"HUD panels overlap at {width}x{height}/{dpi}x");
+            let edges = 2.0 * (BATTLE_HUD_INSET + BATTLE_HUD_BORDER);
+            let combined = (704.0 * scale + edges + BATTLE_UI_GAP) * pixels_per_unit;
+            assert!(
+                combined <= physical.x + 0.01,
+                "HUD backings overlap at {width}x{height}/{dpi}x"
+            );
         }
     }
 }
@@ -2042,12 +2252,16 @@ fn native_battle_hud_glyphs_remain_readable_without_overlapping_panels() {
 #[test]
 fn native_competitive_board_retains_readable_text_inside_its_reserved_strip() {
     for (width, height) in [
+        (256.0, 200.0),
+        (320.0, 294.0),
+        (390.0, 570.0),
+        (540.0, 320.0),
         (640.0, 360.0),
         (640.0, 480.0),
         (640.0, 576.0),
         (1280.0, 800.0),
     ] {
-        for dpi in [1.0, 2.0, 3.0] {
+        for dpi in [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0] {
             let physical = Vec2::new(width, height) * dpi;
             #[cfg(feature = "fullscreen-scaling")]
             let pixels_per_unit = fullscreen_pixels_per_world_unit(physical, dpi) * dpi;
@@ -2059,15 +2273,20 @@ fn native_competitive_board_retains_readable_text_inside_its_reserved_strip() {
                 dpi,
                 height,
             );
-            let board = immersive_battle_board_scale(hud, pixels_per_unit, dpi, height);
+            let board = immersive_battle_board_scale(physical, pixels_per_unit, dpi);
             let glyph_css = TILE_SIZE * board * pixels_per_unit / dpi;
-            let expected = if height < 560. { 8. } else { 16. };
-            assert!((glyph_css - expected).abs() < 0.01);
+            let minimum = if height >= 560.0 { 16.0 } else { 8.0 };
+            assert!(
+                (minimum - 0.01..=16.01).contains(&glyph_css),
+                "move labels at {width}x{height}/{dpi}x are {glyph_css} CSS pixels"
+            );
+            assert!(20.0 * glyph_css <= width, "move board cropped at {width}");
             let (_, source_center) =
                 battle_window_center(0., 7., 20., COMPETITIVE_MOVE_BOARD_HEIGHT_TILES);
             let source_half = COMPETITIVE_MOVE_BOARD_HEIGHT_TILES * TILE_SIZE * 0.5;
             let view_height = physical.y / pixels_per_unit;
-            let command_center = -view_height * 0.5 + 24. + 96. * board;
+            let inset = battle_command_inset(pixels_per_unit, dpi);
+            let command_center = -view_height * 0.5 + inset + 96. * board;
             let bottom =
                 (command_center + (source_center - source_half + 192.) * board + view_height * 0.5)
                     * pixels_per_unit;
@@ -2075,13 +2294,15 @@ fn native_competitive_board_retains_readable_text_inside_its_reserved_strip() {
                 (command_center + (source_center + source_half + 192.) * board + view_height * 0.5)
                     * pixels_per_unit;
             assert!(
-                (bottom - 24. * pixels_per_unit).abs() < 0.01,
+                (bottom - inset * pixels_per_unit).abs() < 0.01,
                 "the full board keeps the bottom gutter when the font changes"
             );
-            let reserved = (24. + COMPETITIVE_MOVE_BOARD_HEIGHT_TILES * TILE_SIZE * board + 8.)
-                * pixels_per_unit;
+            let command_height = (COMPETITIVE_MOVE_BOARD_HEIGHT_TILES * TILE_SIZE * board)
+                .max(BATTLE_TEXT_BOX_HEIGHT_TILES * TILE_SIZE * hud);
+            let reserved = (inset + command_height + BATTLE_UI_GAP) * pixels_per_unit;
+            let native = (inset + BATTLE_UI_GAP) * pixels_per_unit + 88.0 * dpi;
             assert!(
-                reserved <= physical.y * 0.35,
+                reserved <= (physical.y * 0.35).max(native) + 0.01,
                 "the board must leave room for the checked 3D camera at {width}x{height}"
             );
             assert!(top + 7.99 * pixels_per_unit <= reserved);
@@ -2135,10 +2356,12 @@ fn sync_immersive_battle_ui_layout(
     mut ui: Query<
         (
             Entity,
-            &Sprite,
+            &mut Sprite,
             &mut Transform,
             Option<&ImmersiveBattleUiSource>,
             Option<&BattleHudMarker>,
+            Has<minnesota_battle::Plate>,
+            Option<&minnesota_battle::wide::Adaptive>,
         ),
         (
             Or<(
@@ -2195,8 +2418,11 @@ Visibility::Hidden,),
             .is_some_and(|stats| stats.active);
     let active = status.active && !full_modal;
     if !active {
-        for (entity, _, mut transform, source, _) in &mut ui {
+        for (entity, mut sprite, mut transform, source, _, _, responsive) in &mut ui {
             if let Some(source) = source {
+                if let Some(layout) = responsive {
+                    layout.apply(&mut sprite, false);
+                }
                 *transform = source.0;
                 commands
                     .entity(entity)
@@ -2237,13 +2463,31 @@ Visibility::Hidden,),
     #[cfg(not(target_arch = "wasm32"))]
     let display_dpi = window.scale_factor();
     let display_height = physical.y / display_dpi;
-    let scale =
-        immersive_battle_source_ui_scale(view.x, pixels_per_unit, display_dpi, display_height);
-    let board_scale =
-        immersive_battle_board_scale(scale, pixels_per_unit, display_dpi, display_height);
+    let command_inset = battle_command_inset(pixels_per_unit, display_dpi);
+    let board_scale = immersive_battle_board_scale(physical, pixels_per_unit, display_dpi);
+    let regional = ui.iter().any(|(_, _, _, _, _, plate, layout)| plate || layout.is_some());
+    let scale = if regional {
+        minnesota_battle_ui_scale(physical, pixels_per_unit, display_dpi)
+    } else {
+        immersive_battle_source_ui_scale(view.x, pixels_per_unit, display_dpi, display_height)
+    };
+    if regional {
+        // Keep glyphs the same physical size as the compact HUD. Only add the
+        // portraits and extra data when the entire pair fits at that scale.
+        let required = minnesota_battle::wide::PAIR_WIDTH * scale * TILE_SIZE / SOURCE_TILE_SIZE as f32
+            + 2. * BATTLE_HUD_INSET + BATTLE_UI_GAP;
+        let moves = minnesota_battle::wide::MOVES_WIDTH as f32 * board_scale * TILE_SIZE / SOURCE_TILE_SIZE as f32
+            + 2. * BATTLE_UI_GAP;
+        for (_, mut sprite, _, _, _, _, layout) in &mut ui {
+            if let Some(layout) = layout {
+                let width = if layout.is_move_board() { moves } else { required };
+                layout.apply(&mut sprite, width <= view.x);
+            }
+        }
+    }
     let expanded_board = shell.battle_move_cursor.is_some()
-        && ui.iter().any(|(_, sprite, _, _, _)| {
-            sprite.custom_size
+        && ui.iter().any(|(_, sprite, _, _, _, _, layout)| {
+            layout.is_some_and(|layout| layout.is_move_board()) || sprite.custom_size
                 == Some(Vec2::new(
                     20.0 * TILE_SIZE,
                     COMPETITIVE_MOVE_BOARD_HEIGHT_TILES * TILE_SIZE,
@@ -2255,16 +2499,21 @@ Visibility::Hidden,),
             .as_ref()
             .is_some_and(|(_, snapshot)| snapshot.competitive_battle.is_some());
     let command_scale = if expanded_board { board_scale } else { scale };
+    let text_height = BATTLE_TEXT_BOX_HEIGHT_TILES * TILE_SIZE * scale;
     let command_height = if competitive {
-        COMPETITIVE_MOVE_BOARD_HEIGHT_TILES * TILE_SIZE * board_scale
-    } else { 192.0 * scale };
+        text_height.max(COMPETITIVE_MOVE_BOARD_HEIGHT_TILES * TILE_SIZE * board_scale)
+    } else {
+        text_height
+    };
     let mut bounds = [None::<Rect>; 2];
-    for (_, sprite, transform, source, hud) in &ui {
+    let mut backed = [false; 2];
+    for (_, sprite, transform, source, hud, plate, _) in &ui {
         if hud.is_none() {
             continue;
         }
         let base = source.map_or(*transform, |source| source.0);
         let side = usize::from(base.translation.y > PLAYFIELD_TOP - TILE_SIZE * 4.5);
+        backed[side] |= plate;
         let center = base.translation.truncate();
         let half =
             sprite.custom_size.unwrap_or(Vec2::splat(TILE_SIZE)) * base.scale.truncate() * 0.5;
@@ -2276,9 +2525,17 @@ Visibility::Hidden,),
     // Reserve the measured HUD backing plus a small visible gap. Keep the
     // full command/narration window's height, so input and cosmetic erasure
     // cannot reframe the battle halfway through a turn.
-    if let Some(height) = bounds.iter().flatten().map(|rect| rect.height()).reduce(f32::max) {
-        let top = (32.0 + height * scale + 14.0 + 8.0) * pixels_per_unit / physical.y;
-        let bottom = 1.0 - (24.0 + command_height + 8.0) * pixels_per_unit / physical.y;
+    if let Some(height) = bounds
+        .iter()
+        .flatten()
+        .map(|rect| rect.height())
+        .reduce(f32::max)
+    {
+        let top = (BATTLE_HUD_INSET + height * scale + BATTLE_HUD_BORDER + BATTLE_UI_GAP)
+            * pixels_per_unit
+            / physical.y;
+        let bottom =
+            1.0 - (command_inset + command_height + BATTLE_UI_GAP) * pixels_per_unit / physical.y;
         ui_bounds.reserve(physical, top, bottom);
     }
     let panel_center = |side: usize, rect: Rect| {
@@ -2288,11 +2545,11 @@ Visibility::Hidden,),
         let size = rect.size() * scale;
         Vec2::new(
             if side == 0 {
-                -view.x * 0.5 + 32.0 + size.x * 0.5
+                -view.x * 0.5 + BATTLE_HUD_INSET + size.x * 0.5
             } else {
-                view.x * 0.5 - 32.0 - size.x * 0.5
+                view.x * 0.5 - BATTLE_HUD_INSET - size.x * 0.5
             },
-            view.y * 0.5 - 32.0 - size.y * 0.5,
+            view.y * 0.5 - BATTLE_HUD_INSET - size.y * 0.5,
         )
     };
     let main_menu = shell.battle_action_cursor.is_some()
@@ -2301,7 +2558,7 @@ Visibility::Hidden,),
         && !visible_battle_command_animation_active(&shell)
         && shell.battle_faint_prompt_cursor.is_none()
         && shell.battle_shift_prompt_cursor.is_none()
-        && ui.iter().any(|(_, sprite, transform, source, hud)| {
+        && ui.iter().any(|(_, sprite, transform, source, hud, _, _)| {
             let base = source.map_or(*transform, |source| source.0);
             hud.is_none()
                 && sprite.custom_size == Some(Vec2::new(384.0, 192.0))
@@ -2312,8 +2569,8 @@ Visibility::Hidden,),
     } else {
         Vec2::new(0.0, -192.0)
     };
-    let command_center = Vec2::new(0.0, -view.y * 0.5 + 24.0 + 96.0 * command_scale);
-    for (entity, sprite, mut transform, source, hud) in &mut ui {
+    let command_center = Vec2::new(0.0, -view.y * 0.5 + command_inset + 96.0 * command_scale);
+    for (entity, sprite, mut transform, source, hud, _, _) in &mut ui {
         let base = source.map_or(*transform, |source| source.0);
         if source.is_none() {
             commands
@@ -2372,7 +2629,7 @@ Visibility::Hidden,),
             *visibility = Visibility::Hidden;
             continue;
         };
-        *visibility = if cleared[panel.side] {
+        *visibility = if backed[panel.side] || cleared[panel.side] {
             Visibility::Hidden
         } else {
             Visibility::Visible
@@ -2380,8 +2637,12 @@ Visibility::Hidden,),
         let center = panel_center(panel.side, rect);
         transform.translation =
             Vec3::new(center.x, center.y, if panel.border { 3.20 } else { 3.21 });
-        sprite.custom_size =
-            Some(rect.size() * scale + Vec2::splat(if panel.border { 28.0 } else { 20.0 }));
+        let padding = if panel.border {
+            2.0 * BATTLE_HUD_BORDER
+        } else {
+            20.0
+        };
+        sprite.custom_size = Some(rect.size() * scale + Vec2::splat(padding));
     }
 }
 

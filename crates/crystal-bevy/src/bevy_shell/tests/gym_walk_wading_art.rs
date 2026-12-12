@@ -9,7 +9,7 @@ use super::super::{
     BevyRuntimeShell, PlayerMarker, PlayerSpriteFrames, mark_runtime_snapshot_dirty,
 };
 use super::badge_trails::load;
-use super::interior_life::fixture;
+use super::gym_walk_beach::low_tide_fixture;
 use super::menu_render_test_app;
 use super::shore_watch_bank_walk::stride;
 
@@ -59,7 +59,7 @@ fn gym_walk_wading_line_follows_each_wet_foot_and_leaves_the_canoe_dry() {
         .runtime_file("data/tilesets/mn_gym_6_animations.json")
         .is_some();
     for female in [false, true] {
-        let mut c = fixture(&root, &runtime, "MnBrainerdGym", (8, 4));
+        let mut c = low_tide_fixture(&root, &runtime, (8, 4));
         c.shell.shell.session_mut().state_mut().player_gender = u8::from(female);
         mark_runtime_snapshot_dirty(&mut c.shell);
         let (walker, rider) = if female {
@@ -93,7 +93,7 @@ fn gym_walk_wading_line_follows_each_wet_foot_and_leaves_the_canoe_dry() {
     if !opted_in {
         return;
     }
-    let mut c = fixture(&root, &runtime, "MnBrainerdGym", (10, 7));
+    let mut c = low_tide_fixture(&root, &runtime, (10, 7));
     assert!(
         c.shell
             .shell

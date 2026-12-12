@@ -62,6 +62,46 @@ const fn traditional_landmark(
 /// Exact whole-building drawings shared by all maps using these tilesets.
 /// Ordering is most-specific first because placement claiming is deterministic.
 pub(crate) const BUILDING_TEMPLATES: &[BuildingTemplate] = &[
+    // The clock, lettering, dormer and weather vane are painted on these
+    // particular Northstar roof and facade pairs. Do not replace one half.
+    template("johto_glacier_rail", &[&[0x8a, 0x8b], &[0x8e, 0x8f]], 4, 6),
+    template("johto_glacier_rail", &[&[0x8c, 0x8d], &[0x90, 0x91]], 4, 6),
+    template(
+        "johto_glacier_rail",
+        &[&[0x92, 0x93, 0x94], &[0x95, 0x96, 0x91]],
+        4,
+        6,
+    ),
+    template(
+        "mn_outdoor_johto_stairs",
+        &[&[0x8f, 0x90], &[0x91, 0x92]],
+        4,
+        6,
+    ),
+    template(
+        "mn_outdoor_johto_stairs",
+        &[&[0x93, 0x94], &[0x91, 0x92]],
+        4,
+        6,
+    ),
+    template(
+        "mn_outdoor_modern_stairs_glacier_rail",
+        &[&[0x86, 0x87, 0x88], &[0x89, 0x8a, 0x8b]],
+        4,
+        6,
+    ),
+    template(
+        "mn_detroit_lakes_glacier_rail",
+        &[&[0x8d, 0x8e, 0x8f], &[0x90, 0x91, 0x92]],
+        4,
+        6,
+    ),
+    template(
+        "johto_modern",
+        &[&[0x82, 0x83, 0x84], &[0x85, 0x86, 0x87]],
+        4,
+        6,
+    ),
     template(
         "johto",
         &[&[0x18, 0x1f, 0x19], &[0x1c, 0x77, 0x1e]],

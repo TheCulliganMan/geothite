@@ -9,10 +9,10 @@ impl GameDataSet {
     pub(crate) fn minnesota_clinic(&self, map_name: &str) -> Option<&MapModule> {
         let map = self.maps.get(map_name)?;
         (map_name.starts_with("Mn")
-            && matches!(
+            && (matches!(
                 map.attributes.tileset_name.as_str(),
                 "pokecenter" | "pokecom_center"
-            )
+            ) || map.attributes.tileset_name.starts_with("mn_clinic_"))
             && map
                 .objects
                 .iter()

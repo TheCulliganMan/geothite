@@ -8,31 +8,41 @@ use std::{
     sync::Arc,
 };
 
+mod stands;
+
+const VIEW_MARGIN: f32 = 1.15;
+
 pub(super) struct Stream {
     source: Arc<StreamedGroves>,
     library: Arc<crate::forest_instances::Library>,
     bounds: Vec<(Vec3, Vec3)>,
     active: HashMap<usize, Entity>,
-    visible: HashSet<usize>,
-    stable: Option<StableSelection>,
+    visible: Vec<bool>,
+    stable: Option<CameraKey>,
+    minimum_footing: Option<f32>,
+    stands: Option<stands::Stands>,
     battle_area: Option<Rect>,
     #[cfg(not(target_arch = "wasm32"))]
     jobs: HashMap<usize, Task<Vec<occluder_fade::PreparedGroup>>>,
 }
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct CameraKey {
     matrix: Mat4,
     offset: Vec3,
     sun: Option<Vec3>,
     ground: f32,
 }
-struct StableSelection {
-    key: CameraKey,
-    interest: HashSet<usize>,
-}
-impl StableSelection {
-    fn for_key(&self, key: CameraKey) -> Option<&HashSet<usize>> {
-        (self.key == key).then_some(&self.interest)
+
+impl CameraKey {
+    fn draws(self, (low, high): (Vec3, Vec3)) -> bool {
+        needed_margin(
+            low + self.offset,
+            high + self.offset,
+            self.matrix,
+            self.sun,
+            self.ground,
+            VIEW_MARGIN,
+        )
     }
 }
 impl Stream {
@@ -42,12 +52,14 @@ impl Stream {
     ) -> Self {
         let bounds = (0..source.len()).map(|i| source.bounds(i)).collect();
         Self {
+            visible: vec![false; source.len()],
             source,
             library,
             bounds,
             active: HashMap::new(),
-            visible: HashSet::new(),
             stable: None,
+            minimum_footing: None,
+            stands: None,
             battle_area: None,
             #[cfg(not(target_arch = "wasm32"))]
             jobs: HashMap::new(),
@@ -58,6 +70,42 @@ impl Stream {
             .iter()
             .enumerate()
             .filter_map(|(index, bounds)| (!self.active.contains_key(&index)).then_some(*bounds))
+    }
+
+    // Terrain publication replaces the stream together with its immutable
+    // built footing grid. Scrolling only changes the separate live grid.
+    fn ground(&mut self, heights: &[f32], tile: f32) -> f32 {
+        *self.minimum_footing.get_or_insert_with(|| {
+            heights
+                .iter()
+                .copied()
+                .filter(|h| h.is_finite())
+                .fold(0., f32::min)
+        }) - tile
+    }
+
+    fn apply_visibility(&mut self, key: CameraKey, commands: &mut Commands) {
+        let mut update = |index: usize, draw| {
+            if self.visible[index] != draw {
+                commands.entity(self.active[&index]).insert(if draw {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                });
+                self.visible[index] = draw;
+            }
+        };
+        // Prepared bounds can tighten while loading. Index only a settled
+        // window, and use the exact per-tree path on partial frames.
+        if self.active.len() == self.bounds.len() && self.bounds.len() > stands::CAPACITY {
+            self.stands
+                .get_or_insert_with(|| stands::Stands::new(&self.bounds))
+                .visit(&self.bounds, key, update);
+        } else {
+            for &index in self.active.keys() {
+                update(index, key.draws(self.bounds[index]));
+            }
+        }
     }
 }
 
@@ -81,21 +129,30 @@ fn visible(low: Vec3, high: Vec3, matrix: Mat4) -> bool {
     visible_points(corners(low, high), matrix)
 }
 fn visible_points<const N: usize>(corners: [Vec3; N], matrix: Mat4) -> bool {
-    visible_points_margin(corners, matrix, 1.15)
+    visible_points_margin(corners, matrix, VIEW_MARGIN)
 }
+
+// Only a common separating plane can reject a complete stand. The finer
+// per-tree test below also checks diagonal edges of the projected hull.
+fn outside_clip(points: &[Vec4], margin: f32, slack: f32) -> bool {
+    points.iter().all(|p| p.x < -p.w * margin - slack)
+        || points.iter().all(|p| p.x > p.w * margin + slack)
+        || points.iter().all(|p| p.y < -p.w * margin - slack)
+        || points.iter().all(|p| p.y > p.w * margin + slack)
+        || points.iter().all(|p| p.z < -slack)
+        || points.iter().all(|p| p.z > p.w + slack)
+}
+
 fn visible_points_margin<const N: usize>(corners: [Vec3; N], matrix: Mat4, margin: f32) -> bool {
-    let points = corners.map(|p| matrix * p.extend(1.));
+    clip_visible(corners.map(|p| matrix * p.extend(1.)), margin)
+}
+
+fn clip_visible<const N: usize>(points: [Vec4; N], margin: f32) -> bool {
     if points.iter().any(|p| !p.is_finite()) {
         return true;
     }
     // A small view margin avoids edge churn during tile/camera interpolation.
-    let rejected = points.iter().all(|p| p.x < -p.w * margin)
-        || points.iter().all(|p| p.x > p.w * margin)
-        || points.iter().all(|p| p.y < -p.w * margin)
-        || points.iter().all(|p| p.y > p.w * margin)
-        || points.iter().all(|p| p.z < 0.)
-        || points.iter().all(|p| p.z > p.w);
-    if rejected {
+    if outside_clip(&points, margin, 0.) {
         return false;
     }
     // Plane tests alone admit diagonal boxes/sweeps whose projected bounding
@@ -174,7 +231,9 @@ fn needed_margin(
     ground: f32,
     margin: f32,
 ) -> bool {
-    if visible_points_margin(corners(low, high), matrix, margin) {
+    let source = corners(low, high);
+    let clip = source.map(|p| matrix * p.extend(1.));
+    if clip_visible(clip, margin) {
         return true;
     }
     let Some(sun) = sun else {
@@ -186,19 +245,18 @@ fn needed_margin(
     // Include off-camera casters whose full shadow can reach visible ground.
     // Project the complete conservative tree box toward the lowest support
     // plane; this never substitutes lower-detail geometry or proxy shadows.
-    let source = corners(low, high);
     let swept = std::array::from_fn::<_, 16, _>(|i| {
-        let p = source[i % 8];
         if i < 8 {
-            p
+            clip[i]
         } else {
-            p - sun * ((p.y - ground) / sun.y)
+            let p = source[i - 8];
+            matrix * (p - sun * ((p.y - ground) / sun.y)).extend(1.)
         }
     });
     // Test the swept box's actual support points. Enclosing that sweep in
     // another axis-aligned box invents high, distant corners and selects
     // offscreen trees whose shadow volume never enters the camera frustum.
-    visible_points_margin(swept, matrix, margin)
+    clip_visible(swept, margin)
 }
 pub(super) fn sync(
     frame: &crystal_render_api::VisualWorldFrame,
@@ -216,18 +274,12 @@ pub(super) fn sync(
     ) else {
         return false;
     };
-    let offset = crate::terrain_tracking::offset(built, frame);
-    let offset = crate::terrain_transform(frame).translation + Vec3::new(offset.x, 0., offset.y);
-    let ground = cache
-        .built_footing_heights
-        .iter()
-        .copied()
-        .filter(|h| h.is_finite())
-        .fold(0., f32::min)
-        - frame.tile_size.y;
     let Some(stream) = &mut cache.groves else {
         return false;
     };
+    let offset = crate::terrain_tracking::offset(built, frame);
+    let offset = crate::terrain_transform(frame).translation + Vec3::new(offset.x, 0., offset.y);
+    let ground = stream.ground(&cache.built_footing_heights, frame.tile_size.y);
     let _trace = crate::loading_trace::span("region.stream_visible_groves", || {
         serde_json::json!({
         "map":frame.map_id.as_ref(),"available":stream.source.len(),"resident":stream.active.len()})
@@ -242,11 +294,7 @@ pub(super) fn sync(
     // settled and draw visibility has been applied. No geometry, visibility
     // or shadow input changed, so even cloning/sorting the resident set and
     // retesting every tree is redundant. Battle warming invalidates this key.
-    if stream
-        .stable
-        .as_ref()
-        .is_some_and(|selection| selection.for_key(key).is_some())
-    {
+    if stream.stable == Some(key) {
         return false;
     }
     // The complete bounded window was warmed before publication. Retain it
@@ -287,33 +335,8 @@ pub(super) fn sync(
     let stream = cache.groves.as_mut().unwrap();
     // Preloading retains assets, not extra draw/shadow work. Only the original
     // camera/shadow footprint is visible; ready outer-band trees stay hidden.
-    for (&index, &entity) in &stream.active {
-        let (low, high) = stream.bounds[index];
-        let draw = needed_margin(low + offset, high + offset, matrix, sun, ground, 1.15);
-        if draw != stream.visible.contains(&index) {
-            commands.entity(entity).insert(if draw {
-                Visibility::Inherited
-            } else {
-                Visibility::Hidden
-            });
-            if draw {
-                stream.visible.insert(index);
-            } else {
-                stream.visible.remove(&index);
-            }
-        }
-    }
-    if pending {
-        stream.stable = None;
-    } else {
-        // Preparation can tighten conservative recipe bounds. Publish only
-        // the final active set after every requested object has settled.
-        let interest = stream.stable.take().map_or_else(
-            || stream.active.keys().copied().collect(),
-            |selection| selection.interest,
-        );
-        stream.stable = Some(StableSelection { key, interest });
-    }
+    stream.apply_visibility(key, commands);
+    stream.stable = (!pending).then_some(key);
     // Readiness includes every direction, not just the current camera view.
     pending
 }
@@ -331,6 +354,9 @@ pub(super) fn warm_window(
         return false;
     };
     stream.stable = None;
+    if stream.active.len() == stream.source.len() {
+        return false;
+    }
     let interest = (0..stream.source.len()).collect();
     sync_interest(
         cache,
@@ -363,30 +389,35 @@ pub(super) fn warm_battle(
     if cache.instances_root.is_none() || cache.solid_material.is_none() {
         return true;
     }
-    let mut interest = battle_interest(&stream.bounds, area);
-    // The retained field still renders the entry wipe. Its trees and the
-    // battle neighborhood must coexist until the handoff, rather than each
-    // streamer cancelling the other's placements and cold jobs every frame.
-    interest.extend(stream.active.keys().copied());
-    let pending = sync_interest(
-        cache,
-        interest,
-        commands,
-        meshes,
-        materials,
-        |low, high| {
-            high.x >= area.min.x
-                && low.x <= area.max.x
-                && high.z >= area.min.y
-                && low.z <= area.max.y
-        },
-        |low, high| ((low + high).xz() * 0.5 - area.center()).length_squared(),
-    );
+    let pending = if stream.active.len() == stream.source.len() {
+        false
+    } else {
+        let mut interest = battle_interest(&stream.bounds, area);
+        // The retained field still renders the entry wipe. Its trees and the
+        // battle neighborhood must coexist until the handoff, rather than each
+        // streamer cancelling the other's placements and cold jobs every frame.
+        interest.extend(stream.active.keys().copied());
+        sync_interest(
+            cache,
+            interest,
+            commands,
+            meshes,
+            materials,
+            |low, high| {
+                high.x >= area.min.x
+                    && low.x <= area.max.x
+                    && high.z >= area.min.y
+                    && low.z <= area.max.y
+            },
+            |low, high| ((low + high).xz() * 0.5 - area.center()).length_squared(),
+        )
+    };
     // The battle camera needs the entire selected neighborhood, including
     // preloaded trees hidden from the normal overhead camera.
     let stream = cache.groves.as_mut().unwrap();
     for (&index, &entity) in &stream.active {
-        if stream.visible.insert(index) {
+        if !stream.visible[index] {
+            stream.visible[index] = true;
             commands.entity(entity).insert(Visibility::Inherited);
         }
     }
@@ -418,6 +449,20 @@ fn camera_priority(low: Vec3, high: Vec3, matrix: Mat4) -> f32 {
     };
     let band = if visible(low, high, matrix) { 0. } else { 2e6 };
     band + distance
+}
+
+// Camera priority projects a complete bounding box. Compute it once per
+// placement, preserving the same total order when distances tie.
+fn ranked(
+    indices: impl Iterator<Item = usize>,
+    bounds: &[(Vec3, Vec3)],
+    priority: &impl Fn(Vec3, Vec3) -> f32,
+) -> Vec<(f32, usize)> {
+    let mut order: Vec<_> = indices
+        .map(|i| (priority(bounds[i].0, bounds[i].1), i))
+        .collect();
+    order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    order
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -456,7 +501,7 @@ fn publish_native_instance(
     // must not join the per-frame exact ray checks for ordinary loose groups.
     occluder_fade::spawn_region_groups(commands, meshes, materials, tree, groups, opaque.clone());
     stream.active.insert(index, tree);
-    stream.visible.insert(index);
+    stream.visible[index] = true;
     true
 }
 
@@ -475,6 +520,9 @@ fn sync_interest(
     let Some(stream) = &mut cache.groves else {
         return false;
     };
+    if stream.active.len() != stream.bounds.len() {
+        stream.stands = None;
+    }
     let retire: Vec<_> = stream
         .active
         .keys()
@@ -482,7 +530,8 @@ fn sync_interest(
         .filter(|i| !interest.contains(i))
         .collect();
     for index in retire {
-        stream.visible.remove(&index);
+        stream.visible[index] = false;
+        stream.stands = None;
         commands
             .entity(stream.active.remove(&index).unwrap())
             .despawn();
@@ -496,13 +545,8 @@ fn sync_interest(
         let cold_job_limit = pool.thread_num().clamp(1, 64);
         stream.jobs.retain(|index, _| interest.contains(index));
         let mut ready = Vec::new();
-        let mut queued: Vec<_> = stream.jobs.keys().copied().collect();
-        queued.sort_unstable_by(|&a, &b| {
-            priority(stream.bounds[a].0, stream.bounds[a].1)
-                .total_cmp(&priority(stream.bounds[b].0, stream.bounds[b].1))
-                .then(a.cmp(&b))
-        });
-        for index in queued {
+        let queued = ranked(stream.jobs.keys().copied(), &stream.bounds, &priority);
+        for (_, index) in queued {
             let task = stream.jobs.get_mut(&index).unwrap();
             if let Some(groups) = future::block_on(future::poll_once(task)) {
                 ready.push((index, groups));
@@ -531,18 +575,16 @@ fn sync_interest(
         // old two-tree cap made a newly exposed 285-tree view take 143 frames,
         // even when all its buffers were already shared and ready. Publish
         // cached placements in camera order under a measured CPU budget.
-        let mut candidates: Vec<_> = interest
-            .iter()
-            .copied()
-            .filter(|i| !stream.active.contains_key(i))
-            .collect();
-        candidates.sort_unstable_by(|&a, &b| {
-            priority(stream.bounds[a].0, stream.bounds[a].1)
-                .total_cmp(&priority(stream.bounds[b].0, stream.bounds[b].1))
-                .then(a.cmp(&b))
-        });
+        let candidates = ranked(
+            interest
+                .iter()
+                .copied()
+                .filter(|i| !stream.active.contains_key(i)),
+            &stream.bounds,
+            &priority,
+        );
         let mut cached_published = 0;
-        for index in candidates {
+        for &(_, index) in &candidates {
             if !cached_publication_allowed(publication_started.elapsed(), cached_published) {
                 break;
             }
@@ -575,20 +617,18 @@ fn sync_interest(
             "cold_workers":pool.thread_num(),"cold_job_limit":cold_job_limit})
             },
         ));
-        let mut missing: Vec<_> = interest
-            .iter()
-            .copied()
-            .filter(|i| !stream.active.contains_key(i) && !stream.jobs.contains_key(i))
-            .collect();
-        missing.sort_unstable_by(|&a, &b| {
-            priority(stream.bounds[a].0, stream.bounds[a].1)
-                .total_cmp(&priority(stream.bounds[b].0, stream.bounds[b].1))
-                .then(a.cmp(&b))
-        });
-        for index in missing
-            .into_iter()
-            .take(cold_job_limit.saturating_sub(stream.jobs.len()))
-        {
+        // The only candidates whose bounds changed were just published
+        // or removed above. The remaining cold jobs are still in order.
+        for (_, index) in candidates {
+            if stream.jobs.len() >= cold_job_limit {
+                break;
+            }
+            if !interest.contains(&index)
+                || stream.active.contains_key(&index)
+                || stream.jobs.contains_key(&index)
+            {
+                continue;
+            }
             let source = stream.source.clone();
             let library = stream.library.clone();
             stream.jobs.insert(
@@ -600,17 +640,15 @@ fn sync_interest(
     #[cfg(target_arch = "wasm32")]
     {
         let start = bevy::platform::time::Instant::now();
-        let mut missing: Vec<_> = interest
-            .iter()
-            .copied()
-            .filter(|i| !stream.active.contains_key(i))
-            .collect();
-        missing.sort_unstable_by(|&a, &b| {
-            priority(stream.bounds[a].0, stream.bounds[a].1)
-                .total_cmp(&priority(stream.bounds[b].0, stream.bounds[b].1))
-                .then(a.cmp(&b))
-        });
-        for index in missing {
+        let missing = ranked(
+            interest
+                .iter()
+                .copied()
+                .filter(|i| !stream.active.contains_key(i)),
+            &stream.bounds,
+            &priority,
+        );
+        for (_, index) in missing {
             let groups = stream.source.prepare(index, &stream.library);
             if let Some(bounds) = occluder_fade::prepared_bounds(&groups) {
                 stream.bounds[index] = bounds;
@@ -630,7 +668,7 @@ fn sync_interest(
                     opaque.clone(),
                 );
                 stream.active.insert(index, tree);
-                stream.visible.insert(index);
+                stream.visible[index] = true;
             } else {
                 interest.remove(&index);
             }
@@ -752,8 +790,8 @@ mod tests {
              mut commands: Commands,
              mut meshes: ResMut<Assets<Mesh>>,
              mut materials: ResMut<Assets<VoxelMaterial>>| {
-                let matrix = proj::orthographic(-1., 1., -1., 1., 0.1, 100.)
-                    * Mat4::from_translation(Vec3::new(turn.0, 0., -20.));
+                let matrix = proj::orthographic(-100., 100., -100., 100., 0.1, 500.)
+                    * Mat4::from_translation(Vec3::new(turn.0, 0., -150.));
                 let pending = sync(
                     &frame,
                     matrix,
@@ -787,6 +825,25 @@ mod tests {
             .active
             .clone();
         assert!(!residents.is_empty());
+        let ticks = |app: &App| {
+            residents
+                .values()
+                .map(|&entity| {
+                    app.world()
+                        .entity(entity)
+                        .get_ref::<Visibility>()
+                        .expect("tree visibility")
+                        .last_changed()
+                })
+                .collect::<Vec<_>>()
+        };
+        let idle = ticks(&app);
+        app.update();
+        assert_eq!(
+            ticks(&app),
+            idle,
+            "an idle camera must not touch resident visibility"
+        );
         for position in [2000., 0., -2000., 2000.] {
             app.world_mut().resource_mut::<CameraTurn>().0 = position;
             app.update();
@@ -802,7 +859,47 @@ mod tests {
             );
             assert_eq!(stream.active.len(), stream.source.len());
             assert!(stream.jobs.is_empty());
+            for (&i, &entity) in &stream.active {
+                let visible = position == 0.;
+                assert_eq!(stream.visible[i], visible);
+                let expected = if visible {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                };
+                assert_eq!(app.world().get::<Visibility>(entity), Some(&expected));
+            }
+            let settled = ticks(&app);
+            app.update();
+            assert_eq!(ticks(&app), settled);
         }
+    }
+
+    #[test]
+    fn ground_minimum_belongs_to_one_built_grove_window() {
+        let (_, source) = crate::world_stream::test_frames::grove_window();
+        let library = Arc::new(crate::forest_instances::Library::default());
+        let mut first = Stream::new(Arc::clone(&source), Arc::clone(&library));
+        let heights = [f32::NAN, 4., -19., f32::NEG_INFINITY, -3.];
+        assert_eq!(first.ground(&heights, 8.), -27.);
+        assert_eq!(first.minimum_footing, Some(-19.));
+        assert_eq!(first.ground(&heights, 16.), -35.);
+        let mut next = Stream::new(source, library);
+        assert_eq!(next.minimum_footing, None);
+        assert_eq!(next.ground(&[7., 5.], 8.), -8.);
+    }
+
+    #[test]
+    fn queue_priorities_are_computed_once_and_ties_use_source_order() {
+        let calls = std::cell::Cell::new(0);
+        let bounds = [1., 0., 3., 0., 2.].map(|x| (Vec3::X * x, Vec3::ONE));
+        let order = ranked((0..bounds.len()).rev(), &bounds, &|p, _| {
+            calls.set(calls.get() + 1);
+            p.x
+        });
+        assert_eq!(calls.get(), bounds.len());
+        let order = order.into_iter().map(|(_, i)| i).collect::<Vec<_>>();
+        assert_eq!(order, [1, 3, 0, 4, 2]);
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -876,8 +973,7 @@ mod tests {
             HashSet::from([0, 1]),
             "retain the off-camera shadow caster"
         );
-        let selection = StableSelection { key, interest };
-        assert_eq!(selection.for_key(key), Some(&selection.interest));
+        let selection = Some(key);
         for changed in [
             CameraKey {
                 matrix: Mat4::IDENTITY,
@@ -894,7 +990,7 @@ mod tests {
             },
         ] {
             assert!(
-                selection.for_key(changed).is_none(),
+                selection != Some(changed),
                 "changed visibility inputs must recompute"
             );
         }

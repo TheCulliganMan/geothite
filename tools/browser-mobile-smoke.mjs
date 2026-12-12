@@ -33,8 +33,8 @@ for (const [name, engine] of [['webkit', webkit], ['chromium', chromium]]) {
   report.allow3D = await page.evaluate(() => mobileTestAllows3D);
   assert.equal(state.map_info.name, startingMap, 'new session must use the regional starting map');
   if (minnesota) {
-   assert.equal(report.allow3D, false, 'Minnesota is native 2D');
-   assert.equal(await page.locator('#view-navigation [data-view="3d"]').isVisible(), false);
+   assert.equal(report.allow3D, true, 'Minnesota requires the graphical 3D build');
+   assert.equal(await page.locator('#view-navigation [data-view="3d"]').isVisible(), true);
   }
   // Let the complete, unskipped movie render. Fail on errors even if later scenes recover.
   for (let i = 0; state.status.screen === 'intro' && i < 180; i++) {

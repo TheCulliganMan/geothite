@@ -1,0 +1,728 @@
+//! Outfit pieces and surface patterns in the same bind space as the rig.
+#[path = "embroidery.rs"]
+mod embroidery;
+#[path = "hems.rs"]
+mod hems;
+#[path = "limbs.rs"]
+mod limbs;
+use super::designs::{Cut, Design, Mark};
+use super::surface::{CHEST, Figure, HIPS, Ring, SHOULDERS, SIDES, SPINE, Stitch, shade};
+use bevy::math::{Quat, Vec3, vec3 as v};
+use crystal_render_api::PlayerBottoms;
+pub(super) const INK: u32 = 0x242039;
+pub(super) const WHITE: u32 = 0xfff5dc;
+pub(super) const GOLD: u32 = 0xf3af38;
+
+pub(super) fn build(m: &mut Figure, d: &Design) {
+    outfit(m, d, None);
+}
+
+pub(super) struct Bodice {
+    sections: [(f32, f32, f32, f32); 11],
+}
+
+impl Bodice {
+    fn new(d: &Design, slim: bool) -> Self {
+        let strong = matches!(d.mark, Mark::Armor | Mark::Cuffs)
+            || matches!(d.source, "mn_leader_orlis" | "mn_portrait_sailor");
+        let padded = matches!(d.cut, Cut::Jacket | Cut::Peacoat | Cut::Robe);
+        let heavy = d.width > 1.085;
+        let waist = if d.mark == Mark::Map {
+            0.481
+        } else if strong {
+            0.369
+        } else if heavy {
+            0.427
+        } else if slim {
+            0.293
+        } else {
+            0.342
+        };
+        let chest = if strong {
+            0.493
+        } else if heavy {
+            0.46
+        } else if padded {
+            0.437
+        } else if slim {
+            0.366
+        } else {
+            0.402
+        };
+        let z = if heavy {
+            0.324
+        } else if padded {
+            0.295
+        } else {
+            0.268
+        };
+        let gut = if d.mark == Mark::Map {
+            0.158
+        } else if heavy && !strong {
+            0.055
+        } else {
+            0.
+        };
+        let top = if strong { 0.468 } else { chest - 0.032 };
+        Self {
+            sections: [
+                (1.32, waist + 0.04, z - 0.018, 0.017),
+                (1.372, waist + 0.056, z + 0.009, 0.022),
+                (1.508, waist + 0.009, z + gut * 0.34, 0.025 + gut * 0.34),
+                (1.62, waist, z + gut * 0.5, 0.019 + gut * 0.5),
+                (
+                    1.83,
+                    waist * 0.53 + chest * 0.47,
+                    z + gut * 0.47,
+                    0.011 + gut * 0.47,
+                ),
+                (
+                    1.969,
+                    chest - 0.018,
+                    z + 0.012 + gut * 0.23,
+                    0.013 + gut * 0.23,
+                ),
+                (2.132, chest, z + 0.031, 0.01),
+                (2.261, chest + 0.008, z + 0.014, 0.008),
+                (2.364, top + 0.025, z - 0.016, 0.004),
+                (2.445, top - 0.049, 0.211, -0.001),
+                (2.514, 0.191, 0.157, -0.013),
+            ],
+        }
+    }
+    fn at(&self, y: f32) -> (f32, f32, f32) {
+        let i = self.sections.partition_point(|a| a.0 < y).clamp(1, 10);
+        let (y0, x, z, p) = self.sections[i - 1];
+        let (y1, a, b, c) = self.sections[i];
+        let t = ((y - y0) / (y1 - y0)).clamp(0., 1.);
+        (x + t * (a - x), z + t * (b - z), p + t * (c - p))
+    }
+    pub(super) fn front(&self, x: f32, y: f32, h: f32) -> Vec3 {
+        let (w, z, p) = self.at(y);
+        let sag = (1. - (x / w).abs().min(0.993).powf(2.36)).powf(0.424);
+        v(x, y, p + z * sag + h)
+    }
+    // All inlays follow the same curves and skin weights as the coat.
+    pub(super) fn paint(
+        &self,
+        m: &mut Figure,
+        c: u32,
+        side: f32,
+        rise: f32,
+        rows: &[(f32, f32, f32)],
+    ) {
+        m.fabric(8, rows.len() - 1, side < 0., |i, j| {
+            let (y, l, r) = rows[j];
+            let t = i as f32 / 8.;
+            let p = self.front(
+                (l + (r - l) * t) * side,
+                y,
+                rise + 0.009 * (t * std::f32::consts::PI).sin(),
+            );
+            let (a, b, w) = bind(y);
+            Stitch::new(p, a, c)
+                .blend(b, w)
+                .lit(if i == 0 || i == 8 { 0.82 } else { 1. })
+        });
+    }
+    pub(super) fn band(&self, m: &mut Figure, c: u32, y: f32, h: f32, thick: f32) {
+        let rings = [(-1., 0.48), (-0.82, 1.), (0.78, 1.), (1., 0.65)].map(|(k, r)| {
+            let y = y + k * h;
+            let (x, z, p) = self.at(y);
+            let (a, b, t) = bind(y);
+            Ring::at(a, v(0., y, p), x + thick * r, z + thick * r).blend(b, t)
+        });
+        m.loft(c, Quat::IDENTITY, 24, 0.84, &rings);
+    }
+}
+fn bind(y: f32) -> (u16, u16, f32) {
+    if y < 1.718 {
+        (HIPS, SPINE, ((y - 1.415) / 0.303).clamp(0., 1.))
+    } else if y < 2.05 {
+        (SPINE, CHEST, (y - 1.718) / 0.332)
+    } else {
+        (CHEST, SHOULDERS, ((y - 2.05) / 0.224).clamp(0., 1.))
+    }
+}
+
+pub(super) fn outfit(m: &mut Figure, d: &Design, bottoms: Option<PlayerBottoms>) -> Bodice {
+    let slim = if bottoms.is_some() {
+        d.width < 0.95
+    } else {
+        d.female && d.width < 1.
+    };
+    let body = Bodice::new(d, slim);
+    let torso = body.sections.map(|(y, x, z, p)| {
+        let (a, b, t) = bind(y);
+        Ring::at(a, v(0., y, p), x, z).blend(b, t)
+    });
+    m.loft(d.top, Quat::IDENTITY, 24, 0.847, &torso);
+    // Flare into the collar, then narrow below the ears. The upper
+    // section overlaps the skull as the head turns on its own joint.
+    let neck_width = if d.width > 1.08 {
+        0.132
+    } else if d.female {
+        0.095
+    } else {
+        0.107
+    };
+    let neck_rings = [
+        (2.393, 1.46, 0.0),
+        (2.486, 1.17, 0.004),
+        (2.574, 1.0, 0.008),
+        (2.659, 1.03, 0.014),
+        (2.788, 1.16, 0.023),
+    ]
+    .map(|(y, r, z)| {
+        Ring::at(
+            SHOULDERS,
+            v(0., y, z),
+            neck_width * r,
+            neck_width * r * 0.97,
+        )
+    });
+    m.loft(d.skin, Quat::IDENTITY, 16, 0.96, &neck_rings);
+    let seat = [
+        (1.103, 0.151, 0.138),
+        (1.17, 0.324, 0.201),
+        (1.28, 0.389, 0.243),
+        (1.38, 0.364, 0.23),
+    ]
+    .map(|(y, x, z)| Ring::at(HIPS, v(0., y, 0.009), x, z));
+    m.loft(d.bottom, Quat::IDENTITY, 18, 0.81, &seat);
+    hems::build(m, d, &body, bottoms);
+    jacket(m, d, &body, bottoms == Some(PlayerBottoms::Skirt));
+    embroidery::sew(m, d, &body);
+    for (s, arm, leg) in SIDES {
+        limbs::sleeve(m, d, s, arm);
+        let first = m.positions.len();
+        limbs::trousers(m, d, s, leg, bottoms);
+        // Fit upper, sole and trim to the same last. Keep the ankle centre
+        // and sole height fixed so the walk cycle still plants the foot.
+        let width = if d.width > 1.08 {
+            0.94
+        } else if d.female {
+            0.827
+        } else {
+            0.877
+        };
+        for i in first..m.positions.len() {
+            let foot = m.joints[i][0] == leg + 2;
+            let [x, y, z] = m.positions[i];
+            let taper = if foot {
+                1.
+            } else {
+                ((0.58 - y) * 3.8).clamp(0., 1.)
+            };
+            if taper > 0. {
+                let scale = v(1. + (width - 1.) * taper, 1., 1. - taper * 0.105);
+                let center = v(0.303 * s, 0., -0.132);
+                m.positions[i] = (center + (v(x, y, z) - center) * scale).to_array();
+                m.normals[i] = (Vec3::from_array(m.normals[i]) / scale)
+                    .normalize()
+                    .to_array();
+            }
+        }
+    }
+    body
+}
+
+fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
+    let varel = d.mark == Mark::Whistle;
+    let lapel = matches!(d.cut, Cut::Peacoat | Cut::Formal | Cut::Coat | Cut::Blazer);
+    let strap = matches!(d.mark, Mark::Pack | Mark::Rescue) || d.cut == Cut::Work;
+    let open = matches!(d.cut, Cut::Jacket | Cut::Coat | Cut::Blazer | Cut::Shirt)
+        || matches!(d.mark, Mark::Armor | Mark::Spark | Mark::Guitar);
+    let active = matches!(d.cut, Cut::Jersey | Cut::Shorts | Cut::Track | Cut::Race);
+    let buttons = if d.source == "mn_leader_brannic" {
+        0xd6d3dd
+    } else {
+        GOLD
+    };
+    let piping = match d.mark {
+        Mark::Spark | Mark::Cape | Mark::Armor | Mark::Star | Mark::Watch => d.accent,
+        _ => d.trim,
+    };
+    let neck = if matches!(
+        d.mark,
+        Mark::Armor | Mark::Watch | Mark::Earrings | Mark::Cuffs
+    ) || matches!(d.cut, Cut::Gi | Cut::Race)
+    {
+        d.skin
+    } else {
+        d.trim
+    };
+    let wide = if varel {
+        0.182
+    } else if lapel {
+        0.18
+    } else {
+        0.149
+    };
+    let base = if d.mark == Mark::Map {
+        0.221
+    } else if open {
+        0.156
+    } else {
+        0.004
+    };
+    let panel = [
+        (1.351, -base, base),
+        (1.398, -base, base),
+        (1.52, -base, base),
+        (1.659, -base * 0.88, base * 0.88),
+        (1.83, -base * 0.833, base * 0.833),
+        (1.97, -base * 0.77, base * 0.77),
+        (2.137, -base * 0.64, base * 0.64),
+        (2.24, -wide * 0.62, wide * 0.62),
+        (2.36, -wide * 0.87, wide * 0.87),
+        (2.44, -wide, wide),
+        (2.487, -0.156, 0.156),
+    ];
+    if open || lapel || varel || d.cut == Cut::Gi || d.cut == Cut::Vest || d.cut == Cut::Shirt {
+        let color = if d.mark == Mark::Armor {
+            INK
+        } else if d.cut == Cut::Shirt && d.mark != Mark::Map {
+            shade(d.trim, 0.97)
+        } else {
+            neck
+        };
+        b.paint(
+            m,
+            color,
+            1.,
+            0.016,
+            if open { &panel[..] } else { &panel[6..] },
+        );
+    }
+    if varel || open || lapel || active {
+        let color = if d.mark == Mark::Watch || matches!(d.cut, Cut::Race | Cut::Jersey) {
+            d.skin
+        } else if lapel && d.cut != Cut::Coat {
+            WHITE
+        } else {
+            neck
+        };
+        b.paint(
+            m,
+            color,
+            1.,
+            0.026,
+            &[
+                (2.323, -0.015, 0.015),
+                (2.379, -0.094, 0.094),
+                (2.448, -0.141, 0.141),
+                (2.501, -0.144, 0.144),
+            ],
+        );
+    }
+    let belt = matches!(
+        d.cut,
+        Cut::Tunic
+            | Cut::Work
+            | Cut::Gi
+            | Cut::Police
+            | Cut::Robe
+            | Cut::Peacoat
+            | Cut::Coat
+            | Cut::Formal
+            | Cut::Dress
+            | Cut::Skirt
+    ) || matches!(
+        d.mark,
+        Mark::Armor | Mark::Juggle | Mark::Cuffs | Mark::Scarf
+    );
+    if belt {
+        let color = match d.cut {
+            Cut::Skirt => d.bottom,
+            Cut::Robe | Cut::Dress => d.accent,
+            Cut::Gi => d.trim,
+            Cut::Coat => shade(d.top, 0.7),
+            _ => {
+                if d.mark == Mark::Beard {
+                    0x50312c
+                } else {
+                    INK
+                }
+            }
+        };
+        let y = if matches!(d.cut, Cut::Skirt | Cut::Dress | Cut::Robe) {
+            1.621
+        } else {
+            1.519
+        };
+        b.band(
+            m,
+            color,
+            y,
+            if d.cut == Cut::Robe { 0.11 } else { 0.065 },
+            0.06,
+        );
+        if d.cut == Cut::Gi {
+            for (s, _, _) in SIDES {
+                m.taper(
+                    HIPS,
+                    INK,
+                    v(0., y, 0.407),
+                    v(0.113 * s, 1.216 + 0.05 * s, 0.43),
+                    0.05,
+                    0.038,
+                );
+            }
+            m.block(HIPS, INK, b.front(0., y, 0.113), v(0.072, 0.062, 0.047));
+        } else {
+            m.block(
+                HIPS,
+                if matches!(d.cut, Cut::Coat | Cut::Formal) {
+                    d.accent
+                } else {
+                    buttons
+                },
+                b.front(0., y, 0.099),
+                v(0.094, 0.076, 0.019),
+            );
+            m.block(HIPS, color, b.front(0., y, 0.119), v(0.055, 0.042, 0.007));
+            m.block(
+                HIPS,
+                buttons,
+                b.front(-0.038, y, 0.13),
+                v(0.037, 0.011, 0.008),
+            );
+        }
+    } else {
+        b.band(m, shade(d.top, 0.82), 1.36, 0.034, 0.009);
+    }
+    if matches!(
+        d.cut,
+        Cut::Jacket | Cut::Track | Cut::Police | Cut::Tunic | Cut::Robe | Cut::Peacoat
+    ) || varel
+    {
+        let c = if varel {
+            WHITE
+        } else if d.mark == Mark::Cape {
+            d.top
+        } else {
+            d.trim
+        };
+        let neckband = [
+            (2.391, 0.29, 0.242),
+            (2.467, 0.282, 0.216),
+            (2.557, 0.231, 0.196),
+            (2.571, 0.202, 0.176),
+        ]
+        .map(|(y, x, z)| Ring::at(SHOULDERS, v(0., y, -0.032), x, z));
+        m.loft(c, Quat::IDENTITY, 18, 0.86, &neckband);
+    }
+    if d.cut == Cut::Robe || d.cut == Cut::Gi {
+        for s in [1., -1.] {
+            let c = if d.cut == Cut::Gi {
+                shade(d.top, 0.83)
+            } else {
+                d.trim
+            };
+            let rows = [
+                (1.632, -0.239, -0.154),
+                (1.842, -0.116, -0.027),
+                (1.973, -0.049, 0.059),
+                (2.135, 0.041, 0.141),
+                (2.28, 0.125, 0.222),
+                (2.414, 0.178, 0.264),
+                (2.463, 0.168, 0.23),
+            ];
+            b.paint(m, c, s, if s > 0. { 0.019 } else { 0.044 }, &rows);
+            if d.cut == Cut::Robe {
+                b.paint(
+                    m,
+                    d.accent,
+                    s,
+                    if s > 0. { 0.028 } else { 0.055 },
+                    &rows.map(|(y, l, _)| (y, l, l + 0.02)),
+                );
+            }
+        }
+    }
+    if d.source == "mn_leader_brannic"
+        || d.cut == Cut::Blazer
+        || d.source == "mn_portrait_executive_m"
+    {
+        b.paint(
+            m,
+            d.accent,
+            1.,
+            0.047,
+            &[
+                (1.865, -0.006, 0.006),
+                (1.94, -0.063, 0.063),
+                (2.139, -0.039, 0.039),
+                (2.327, -0.022, 0.022),
+                (2.371, -0.055, 0.055),
+            ],
+        );
+        m.block(
+            SHOULDERS,
+            shade(d.accent, 0.88),
+            b.front(0., 2.362, 0.069),
+            v(0.057, 0.047, 0.027),
+        );
+    }
+    for (s, _, _) in SIDES {
+        if open {
+            let edge = if matches!(d.mark, Mark::Spark | Mark::Scarf | Mark::Star | Mark::Ski) {
+                WHITE
+            } else {
+                shade(d.top, 0.68)
+            };
+            b.paint(
+                m,
+                edge,
+                s,
+                0.028,
+                &panel.map(|(y, _, x)| (y, x - 0.011, x + 0.012)),
+            );
+        }
+        if strap {
+            braces(m, d, b, s);
+        } else if active {
+            let zig = d.mark == Mark::Spark || d.mark == Mark::Star;
+            let rows = [
+                (1.396, 0.263, 0.299),
+                (1.568, 0.193, 0.24),
+                (1.826, 0.243, 0.289),
+                (1.967, 0.276, 0.332),
+                (2.146, 0.301, 0.354),
+                (2.283, 0.302, 0.358),
+                (2.399, 0.267, 0.322),
+            ];
+            // A pleated skirt sits over the last section of a track stripe.
+            b.paint(m, d.trim, s, 0.021, &rows[usize::from(tucked)..]);
+            if zig {
+                b.paint(m, piping, s, 0.029, &rows.map(|(y, _, r)| (y, r - 0.02, r)));
+            }
+        } else if lapel
+            || varel
+            || matches!(
+                d.cut,
+                Cut::Jacket | Cut::Shirt | Cut::Vest | Cut::Police | Cut::Skirt | Cut::Dress
+            )
+        {
+            let edge = if varel {
+                shade(d.top, 0.72)
+            } else if lapel || d.mark == Mark::Scarf {
+                d.trim
+            } else {
+                shade(d.top, 1.14)
+            };
+            let w = if lapel { 0.332 } else { 0.291 };
+            let rows = [
+                (
+                    if lapel { 1.816 } else { 2.063 },
+                    base + 0.007,
+                    base + 0.025,
+                ),
+                (2.137, base * 0.67 + 0.006, 0.178),
+                (2.24, 0.112, 0.244),
+                (2.31, 0.146, w),
+                (2.346, 0.17, w - 0.079),
+                (2.384, 0.166, w - 0.006),
+                (2.47, 0.141, 0.193),
+            ];
+            b.paint(m, edge, s, 0.043, &rows);
+            if lapel || varel {
+                b.paint(
+                    m,
+                    if d.source == "mn_elite_halden" {
+                        WHITE
+                    } else {
+                        shade(d.top, 1.075)
+                    },
+                    s,
+                    0.051,
+                    &rows.map(|(y, l, r)| (y, l, r - 0.016)),
+                );
+            }
+            if !lapel || d.cut == Cut::Blazer {
+                let collar = if varel || d.mark == Mark::Scarf {
+                    WHITE
+                } else if d.cut == Cut::Vest || d.cut == Cut::Dress {
+                    d.trim
+                } else {
+                    shade(d.top, 1.21)
+                };
+                b.paint(
+                    m,
+                    collar,
+                    s,
+                    0.068,
+                    &[
+                        (2.24, 0.134, 0.144),
+                        (2.359, 0.062, 0.225),
+                        (2.435, 0.126, 0.224),
+                        (2.501, 0.143, 0.156),
+                    ],
+                );
+            }
+        }
+        let double = matches!(d.cut, Cut::Formal | Cut::Peacoat);
+        if double
+            || (!open
+                && s < 0.
+                && matches!(
+                    d.cut,
+                    Cut::Work
+                        | Cut::Tunic
+                        | Cut::Police
+                        | Cut::Vest
+                        | Cut::Skirt
+                        | Cut::Shirt
+                        | Cut::Dress
+                ))
+        {
+            for i in 0..if double { 4 } else { 3 } {
+                let x = if double { 0.188 * s } else { 0. };
+                let y = if double {
+                    2.118 - i as f32 * 0.178
+                } else {
+                    2.018 - i as f32 * 0.16
+                };
+                let p = b.front(x, y, 0.043);
+                let bone = if y >= 1.88 { CHEST } else { SPINE };
+                let size = if double { 0.052 } else { 0.041 };
+                m.oval(
+                    bone,
+                    shade(d.top, 0.54),
+                    p - v(0., 0.006, 0.014),
+                    v(size * 1.15, size * 1.21, 0.026),
+                );
+                m.oval(bone, buttons, p, v(size, size, 0.029));
+                m.oval(
+                    bone,
+                    WHITE,
+                    p + v(0.012, 0.013, 0.025),
+                    v(0.012, 0.009, 0.005),
+                );
+            }
+        }
+        if varel {
+            let rows = [
+                (1.289, 0.126, 0.151),
+                (1.389, 0.011, 0.291),
+                (1.506, 0.005, 0.283),
+                (1.645, 0.002, 0.237),
+                (1.826, 0.002, 0.201),
+                (2.095, 0.016, 0.154),
+            ];
+            b.paint(m, shade(d.top, 0.755), s, 0.014, &rows);
+            b.paint(
+                m,
+                d.top,
+                s,
+                0.024,
+                &rows.map(|(y, l, r)| (y + 0.017, l + 0.009, r - 0.006)),
+            );
+        } else if matches!(
+            d.cut,
+            Cut::Jacket | Cut::Coat | Cut::Police | Cut::Vest | Cut::Work | Cut::Shirt
+        ) && d.mark != Mark::Rescue
+        {
+            let y = if matches!(d.cut, Cut::Work | Cut::Police) {
+                2.056
+            } else {
+                1.7
+            };
+            let p = b.front(0.231 * s, y, 0.015);
+            let joint = if y > 2. { CHEST } else { SPINE };
+            m.turned(
+                joint,
+                shade(d.top, 0.67),
+                p,
+                v(0.091, 0.028, 0.031),
+                Quat::from_rotation_z(-0.31 * s),
+            );
+            m.turned(
+                joint,
+                if d.mark == Mark::Scarf {
+                    d.trim
+                } else {
+                    shade(d.top, 1.149)
+                },
+                p + v(0., 0.018, 0.003),
+                v(0.097, 0.023, 0.031),
+                Quat::from_rotation_z(-0.31 * s),
+            );
+        }
+    }
+}
+
+fn braces(m: &mut Figure, d: &Design, b: &Bodice, s: f32) {
+    let life = d.mark == Mark::Rescue;
+    let c = if life {
+        d.accent
+    } else if d.mark == Mark::Pack {
+        0x623b2d
+    } else {
+        d.trim
+    };
+    let r = if life { 0.137 } else { 0.054 };
+    let rows = [
+        (1.539, 0.182),
+        (1.71, 0.197),
+        (1.831, 0.204),
+        (1.98, 0.219),
+        (2.14, 0.234),
+        (2.31, 0.236),
+        (2.434, 0.222),
+    ];
+    b.paint(m, c, s, 0.061, &rows.map(|(y, x)| (y, x - r, x + r)));
+    b.paint(
+        m,
+        shade(c, 1.39),
+        s,
+        0.075,
+        &rows.map(|(y, x)| (y, x - r + 0.006, x - r + 0.019)),
+    );
+    m.line(
+        SHOULDERS,
+        c,
+        v(0.222 * s, 2.407, 0.202),
+        v(0.237 * s, 2.428, -0.186),
+        r * 0.953,
+    );
+    let p = b.front(0.218 * s, 1.976, 0.085);
+    m.block(
+        CHEST,
+        if life { INK } else { GOLD },
+        p,
+        v(r + 0.015, 0.068, 0.018),
+    );
+    m.block(CHEST, c, p + v(0., 0., 0.018), v(r * 0.69, 0.039, 0.009));
+    if life {
+        b.paint(
+            m,
+            WHITE,
+            s,
+            0.084,
+            &[(2.157, 0.102, 0.348), (2.195, 0.104, 0.351)],
+        );
+    }
+    if d.cut == Cut::Work || life {
+        // Wrap the straps around the actual back profile. Straight straps
+        // would disappear inside the shoulder blades during a reach.
+        let rows = [1.535, 1.621, 1.83, 1.969, 2.132, 2.261, 2.364, 2.427];
+        m.fabric(6, rows.len() - 1, s > 0., |i, j| {
+            let y = rows[j];
+            let mid = if life {
+                0.204
+            } else {
+                -0.167 + (y - 1.535) * 0.438
+            };
+            let x = (mid + r * (i as f32 / 3. - 1.)) * s;
+            let (w, z, p) = b.at(y);
+            let sag = (1. - (x / w).abs().min(0.993).powf(2.36)).powf(0.424);
+            let depth = p - z * sag - if s > 0. { 0.038 } else { 0.024 };
+            let (a, b, t) = bind(y);
+            Stitch::new(v(x, y, depth), a, c)
+                .blend(b, t)
+                .lit(if i == 0 || i == 6 { 0.719 } else { 1. })
+        });
+    }
+}

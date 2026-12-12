@@ -1,0 +1,199 @@
+use std::collections::HashSet;
+use std::time::Duration;
+
+use bevy::prelude::{
+    App, Assets, IVec2, Mesh, StandardMaterial, Time, Transform, UVec2, Vec2, Vec3, Visibility,
+};
+use crystal_render_api::{VisualSourceRegion, VisualTile, VisualTileSource, VisualWorldFrame};
+
+use super::sites::{self, EXHIBITS, Site};
+use crate::{
+    ReducedMotion, TerrainCacheKey, TerrainRevisionCache, VoxelViewSettings, VoxelViewStatus,
+};
+
+#[test]
+fn each_street_has_its_own_work_and_no_board_is_claimed_twice() {
+    let towns: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../planning/minnesota/revisions/streets-v01/sites.json"
+    ))
+    .expect("authored street locations");
+    let mut boards = HashSet::new();
+    let mut colors = HashSet::new();
+    for exhibit in EXHIBITS {
+        assert!(towns.get(exhibit.town).is_some(), "{}", exhibit.town);
+        assert!(colors.insert(exhibit.design.colors));
+        for address in exhibit.boards {
+            assert!(boards.insert((exhibit.town, address)));
+        }
+    }
+    for town in towns.as_object().expect("street index").keys() {
+        assert!(boards.iter().any(|(name, _)| name == town), "{town}");
+    }
+}
+
+#[test]
+fn artwork_has_finite_faces_and_moving_parts_keep_their_pivots() {
+    for (design, item) in EXHIBITS.iter().enumerate() {
+        let form = item.design.form;
+        let site = Site {
+            design,
+            base: Vec3::new(24., 18., 0.),
+            phase: 1.1,
+        };
+        for model in [form.pedestal(), item.design.moving()] {
+            let count = model.positions.len();
+            assert_eq!(count, model.colors.len());
+            assert_eq!(count, model.normals.len());
+            assert_eq!(count, model.uvs.len());
+            assert!(count > 0 && count < 4096);
+            assert!(model.positions.iter().flatten().all(|v| v.is_finite()));
+            assert!(
+                model.normals.iter().all(|&n| Vec3::from(n).is_normalized()),
+                "{}",
+                item.town
+            );
+            assert!(model.indices.iter().all(|&i| (i as usize) < count));
+        }
+        let base = site.pose(Vec3::X, 8., false, 0.);
+        assert_eq!(base, site.pose(Vec3::X, 8., false, 0.8));
+        let initial = site.pose(Vec3::X, 8., true, 0.);
+        let later = site.pose(Vec3::X, 8., true, 0.8);
+        assert_eq!(initial.translation, later.translation);
+        assert_eq!(later.translation, base.transform_point(form.pivot()));
+        assert_ne!(initial.rotation, later.rotation);
+    }
+}
+
+fn sign() -> VisualWorldFrame {
+    let tiles = [0x4e, 0x4f, 0x5e, 0x5f]
+        .into_iter()
+        .enumerate()
+        .map(|(i, tile_index)| VisualTile {
+            column: (i % 2) as u32,
+            row: (i / 2) as u32,
+            priority: false,
+            texture: Default::default(),
+            animation_frames: None,
+            source: VisualTileSource {
+                tileset_id: "johto".into(),
+                metatile_id: 0x45,
+                subtile_column: (i % 2) as u8,
+                subtile_row: (i / 2) as u8,
+                tile_index,
+            },
+        })
+        .collect();
+    VisualWorldFrame {
+        active: true,
+        map_id: "MnWinona".into(),
+        grid_size: UVec2::splat(2),
+        tile_size: Vec2::splat(8.),
+        source_map_size_core_tiles: Some(UVec2::new(32, 28)),
+        grid_origin: IVec2::new(28, 12),
+        tiles,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_real_complete_board_is_required_even_in_a_connected_view() {
+    let mut view = sign();
+    let mut sites = Vec::new();
+    let collect = |frame: &VisualWorldFrame, result: &mut Vec<Site>| {
+        sites::collect(frame, &[15.; 4], result);
+    };
+    collect(&view, &mut sites);
+    assert_eq!(sites.len(), 1);
+    let base = sites[0].base;
+    assert_eq!(base.y, 15.);
+    view.map_id = "MnRoute".into();
+    collect(&view, &mut sites);
+    assert!(sites.is_empty());
+    let offset = IVec2::new(80, 0);
+    view.grid_origin += offset;
+    view.source_regions = [VisualSourceRegion {
+        map_id: "MnWinona".into(),
+        origin: offset,
+        size: UVec2::new(64, 56),
+    }]
+    .into();
+    view.tiles.reverse();
+    collect(&view, &mut sites);
+    assert_eq!(sites[0].base, base);
+    view.tiles[1].source.tile_index += 1;
+    collect(&view, &mut sites);
+    assert!(sites.is_empty());
+    view.tiles.remove(1);
+    collect(&view, &mut sites);
+    assert!(sites.is_empty());
+}
+
+#[test]
+fn wind_respects_motion_preferences_and_the_view_toggle() {
+    let mut frame = sign();
+    frame.viewport_size = Vec2::new(160., 144.);
+    let mut app = App::new();
+    app.insert_resource(TerrainRevisionCache {
+        key: Some(TerrainCacheKey::from_frame(&frame)),
+        built_frame: Some(frame.clone()),
+        built_footing_heights: vec![0.; 4],
+        ..Default::default()
+    })
+    .insert_resource(frame)
+    .insert_resource(VoxelViewSettings {
+        enabled: true,
+        allow_f3_toggle: true,
+        camera: Default::default(),
+    })
+    .init_resource::<VoxelViewStatus>()
+    .init_resource::<Time>()
+    .init_resource::<Assets<Mesh>>()
+    .init_resource::<Assets<StandardMaterial>>()
+    .insert_resource(ReducedMotion(true));
+    super::register(&mut app);
+    app.world_mut().resource_mut::<VoxelViewStatus>().active = true;
+    app.update();
+    let mut pieces = app
+        .world_mut()
+        .query::<(&super::Part, &Visibility, &Transform)>();
+    let mut visible = |app: &App| {
+        let mut transforms = [None; 3];
+        for (piece, visibility, transform) in pieces.iter(app.world()) {
+            if *visibility == Visibility::Visible {
+                assert_eq!(piece.slot, 0);
+                transforms[usize::from(piece.moving) + usize::from(piece.lights)] =
+                    Some(*transform);
+            }
+        }
+        transforms
+    };
+    let still = visible(&app);
+    assert!(still[0].is_some() && still[1].is_some());
+    assert!(still[2].is_none());
+    app.insert_resource(crystal_render_api::VisualWorldClock {
+        minute_of_day: Some(0),
+        second_of_minute: 0,
+    });
+    app.update();
+    assert_eq!(visible(&app), [still[0], still[1], still[1]]);
+    app.world_mut()
+        .resource_mut::<crystal_render_api::VisualWorldClock>()
+        .minute_of_day = Some(720);
+    app.update();
+    assert_eq!(visible(&app), still);
+    app.world_mut()
+        .resource_mut::<Time>()
+        .advance_by(Duration::from_secs(1));
+    app.update();
+    assert_eq!(visible(&app), still);
+    app.world_mut().resource_mut::<ReducedMotion>().0 = false;
+    app.update();
+    assert_eq!(visible(&app)[0], still[0]);
+    assert_ne!(visible(&app)[1], still[1]);
+    app.world_mut().resource_mut::<VoxelViewSettings>().enabled = false;
+    app.update();
+    assert_eq!(visible(&app), [None; 3]);
+    app.world_mut().resource_mut::<VoxelViewSettings>().enabled = true;
+    app.update();
+    assert_eq!(visible(&app)[0], still[0]);
+}

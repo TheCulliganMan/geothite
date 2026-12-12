@@ -1,5 +1,5 @@
 //! Publish original Minnesota voices while preserving supplied game content.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -8,10 +8,7 @@ use crystal_audio::original_cry::CryDesignBook;
 use crystal_audio::synth::{self, SynthContext};
 
 use crate::minnesota_pokemon_profiles::{self, Roster};
-use crate::{CompiledGamePack, ModpackAudioAsset, ModpackAudioKind, ModpackAudioManifest};
-use crate::{
-    ModpackAudioSource, ModpackMidiAudioProgram, ModpackPcmAudioFormat, PokemonCryMetadata,
-};
+use crate::{CompiledGamePack, PokemonCryMetadata, minnesota_audio};
 
 /// Install the exact active roster's original scores from `cry-designs.json`.
 ///
@@ -87,44 +84,8 @@ pub fn build_minnesota_cries(base: &CompiledGamePack, root: &Path) -> Result<Com
                     .all(|sample| i32::from(*sample).abs() <= 16),
                 "cry {token} has an abrupt output endpoint"
             );
-            let hash = pcm
-                .iter()
-                .flat_map(|sample| sample.to_le_bytes())
-                .fold(2166136261u32, |hash, byte| {
-                    (hash ^ u32::from(byte)).wrapping_mul(16777619)
-                });
+            let hash = minnesota_audio::install(&mut pack, &id, program, &pcm, None)?;
             ensure!(hashes.insert(hash), "duplicate original cry {token}");
-            let asset = ModpackAudioAsset {
-                id: id.clone(),
-                path: format!("audio/cries/{id}.mid"),
-                kind: ModpackAudioKind::Cry,
-                source: ModpackAudioSource::Midi,
-                sfx_priority: None,
-                pcm_format: Some(ModpackPcmAudioFormat {
-                    sample_rate_hz: 22050,
-                    channels: 2,
-                    bits_per_sample: 16,
-                }),
-                pcm_frame_count: Some(frames),
-                payload_hash: Some(format!("{hash:08x}")),
-                loop_start_sample: None,
-                loop_end_sample: None,
-                midi_program: Some(ModpackMidiAudioProgram {
-                    profile: program.profile.clone(),
-                    midi_base64: synth::encode_midi(program)?,
-                }),
-            };
-            asset.validate()?;
-            if let Some(index) = pack
-                .data
-                .audio
-                .iter()
-                .position(|existing| existing.id == id)
-            {
-                pack.data.audio[index] = asset;
-            } else {
-                pack.data.audio.push(asset);
-            }
             pack.data.pokemon_cries.insert(
                 token,
                 PokemonCryMetadata {
@@ -135,14 +96,5 @@ pub fn build_minnesota_cries(base: &CompiledGamePack, root: &Path) -> Result<Com
             );
         }
     }
-    pack.audio_manifest = ModpackAudioManifest::from_assets(&pack.data.audio, &BTreeMap::new())?;
-    pack.identity = crate::derive_compiled_game_pack_identity_from_manifest(
-        pack.format_version,
-        &pack.data,
-        &pack.audio_manifest,
-        &pack.runtime_files,
-        &pack.report,
-    )?;
-    crate::verify_compiled_game_pack_for_runtime(&pack)?;
-    Ok(pack)
+    minnesota_audio::finish(pack)
 }

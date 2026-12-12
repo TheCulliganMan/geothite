@@ -1,0 +1,44 @@
+// Up Past the Orchard • Driftless Trail • G, 4/4, 8 frames.
+// A bare falling fifth. The low voice catches it, then turns toward the road.
+@pulse 2 1
+@mix 11 8 2 0
+D5:3= - G4:6 -:2 A4:3 B4                | -:5 D4:3 G3:2 B3:2 D4:3 -            | -:4 G2:6 B2:2 D3:3 -          | ....u.....b...c.
+@loop
+
+// Apple trees • the same falling fifth comes home on a different chord.
+@pulse 2 1
+@mix 11 8 2 0
+D5:5= B4 G4:4 -:2 G4:2 A4:2             | -:4 B3:3. - D4:2 E4:2 D4:4           | G2:5 - D3:2 B2:4 D3:4         | d...g..cu...g...
+B4:6 A4:2 G4:4 -:4                      | E4:4 -:4 -:2 G4:2 E4:2 C4:2          | C3:6 G2:2 E3:4 C3:4           | d...g...u...g.c.
+D5:5= B4 G4:4 -:2 G4:2 A4:2             | -:4 B3:3. - E4:2 F#4:2 E4:4          | E2:5 - B2:2 G2:4 B2:4         | d...g..cu...g...
+B4:4 A4:2 F#4:2 D4:6 -:2                | F#4:4 -:4 -:2 A3:2 C4:2 D4:2         | D3:6 A2:2 F#2:4 A2:4          | d...g...u...g..c
+
+E4:3 G4 A4:4 E5:4 D5:2 C5:2             | C4:4 E4:4 G4:6 -:2                   | C3:4 G2:4 C3:6 D3:2           | d...n...u...g...
+B4:4 D5:2 B4:2 G4:6 -:2                 | -:2 D4:2 G4:4 -:2 D4:2 B3:2 G3:2     | B2:6 D3:2 G2:4 B2:4           | d...g..cu...g.c.
+A4:3 B4 C5:4 B4:2 A4:4 G4:2             | C4:4 E4:4 F#4:4 -:4                  | A2:6 C3:2 D3:4 D2:4           | d...g...d...g...
+G4:9= -:3 B4:2 D5:2                     | B3:4 D4:2 G4:2 F#4:2 E4:2 D4:4       | G2:6 D3:2 G3:4 F#3:4          | d.......u.c.g...
+
+// Down under the leaves • the low reed sings. High notes mark the turns.
+@pulse 1 2
+@mix 8 11 2 0
+E5:8~ -:4 B4:4.                         | G4:4 F#4:2 E4:2 B3:4 E4:4            | E3:4 B2:4 E2:6 F#2:2          | u...c...g.....c.
+-:4 A4:4~ G4:4 -:4                      | F#4:6 A4:2 G4:2 F#4:2 D4:4           | D3:4 A2:4 D3:4 B2:4           | u...c...g.....c.
+G4:8~ -:4 D5:4.                         | E4:4 D4:2 C4:2 G3:4 C4:4             | C3:4 G2:4 E2:4 G2:4           | u...c...g.....c.
+-:4 B4:4~ A4:4 -:4                      | D4:6 E4:2 D4:4 B3:4                  | B2:4 D3:4 G2:4 B2:4           | u...c...g...b...
+@mix 10 9 2 0
+C5:3 B4 A4:4 -:4 E4:4                   | E4:4 -:4 C4:2 D4:2 E4:2 G4:2         | A2:6 E3:2 C3:4 A2:4           | d...g...u...g...
+B4:3 A4 G4:4 -:4 D4:4                   | D4:4 -:4 B3:2 D4:2 G4:2 A4:2         | B2:6 D3:2 G2:4 B2:4           | d...g...u...g...
+C5:3 B4 A4:4 E5:6 C5:2                  | E4:6 A4:2 G4:4 E4:4                  | C3:4 E3:4 A2:4 C3:4           | d...g...u...g..c
+D5:6= -:2 -:2 G4:2 A4:3 B4              | F#4:4 A4:2 G4:2 F#4:4 D4:4           | D3:6 A2:2 D2:4 D3:4           | d.......c...n..c
+
+// At the top • the skipping phrase and a second, longer landing.
+@pulse 2 1
+@mix 11 8 2 0
+D5:5= B4 G4:4 -:2 G4:2 A4:2             | -:4 B3:3. - D4:2 E4:2 D4:4           | G2:5 - D3:2 B2:4 D3:4         | d...g..cu...g...
+B4:6 A4:2 G4:4 -:4                      | E4:4 -:4 -:2 G4:2 E4:2 C4:2          | C3:6 G2:2 E3:4 C3:4           | d...g...u...g.c.
+D5:5= B4 G4:4 A4:2 B4:2 D5:2            | -:4 B3:3. - E4:4 G4:4                | E2:5 - B2:2 G2:4 B2:4         | d...g..cu...g...
+E5:6~ D5:2 C5:4 B4:4                    | G4:6 F#4:2 E4:4 D4:4                 | C3:4 G2:4 A2:4 B2:4           | d...g...u...g...
+A4:3 B4 C5:4 E4:2 G4:4 A4:2             | -:2 E4:2 A4:4 -:2 C4:2 D4:4          | A2:6 E3:2 C3:4 A2:4           | d...n...u...g...
+B4:4 D5:2 B4:2 G4:6 -:2                 | -:2 D4:2 G4:4 -:2 D4:2 B3:2 G3:2     | B2:6 D3:2 G2:4 B2:4           | d...g..cu...g.c.
+A4:3 B4 C5:4 B4:2 A4:4 G4:2             | C4:4 E4:4 F#4:4 D4:4                 | C3:6 E3:2 D3:4 D2:4           | d...g...d...g...
+G4:6= D5:3~ - G4:2 A4:3 B4              | B3:4 D4:4 E4:2 C4:2 D4:3 -           | E2:6 B2:2 C3:4 D3:3 -         | d......cu...g.c.

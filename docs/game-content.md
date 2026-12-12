@@ -1,5 +1,939 @@
 # Build and run game content
 
+## Northstar website
+
+Open `/northstar/` for the collection or `/northstar/#play` to go straight
+to the full game. The latter embeds the normal `/?view=3d&multiplayer=off`
+player on the same origin. New players get the title screen and **New Game**.
+The Rust player automatically continues a compatible browser save. The
+**Continue** button on the collection page returns to the open game.
+Save from Start or **Save games** before closing the tab. Use the same
+browser profile, host and port to resume. Close an existing player tab
+before opening a second copy of that save.
+
+The shell loads each companion on first use. The game keeps its canvas,
+input controller, save lock and display settings when you switch tools.
+The Pokédex plays the same linked recordings as the Explorer. Open an entry
+and follow **Open in Sound Explorer** to hear its evolution line. Direct
+links include `/northstar/#sounds/routes`, `/northstar/#sounds/effects`
+and `/northstar/#sounds/MUSIC_MN_ARTIST_POINT` for Harbor Lights. The atlas,
+model studio and flyover are separate views of the art. The PDF guide opens
+in a new tab.
+
+### Local staging
+
+Use Node with the repository's locked dependencies (`npm ci --ignore-scripts`),
+the Rust web server and a compatible browser build. Keep media, the pack,
+generated sites and binaries external. Set `CRYSTAL_NORTHSTAR_ASSETS` to
+the external directory containing `0.webp` through `3.webp`, `minnesota.mp4`
+and the original `atlas/index.html`, `studio/index.html` and
+`sounds/index.html`. Alternatively set `CRYSTAL_NORTHSTAR_SOUNDS` to the
+Rust export's `Music and Cry Explorer.html`, with `Recordings/` beside it.
+Use the current game-only export. Turnaround V12 supplies 225 cries, 71 songs,
+155 sound effects and four isolated parts per song. Stage in a fresh output
+directory when changing editions so no obsolete recordings remain. The
+stager preserves compressed recording bytes. Replacing the listening
+library does not change the campaign pack or its save identity.
+
+Supply the [exported Pokédex](pokedex-web.md) with its species, versioned
+assets, animations and State Fair media as the sibling `pokedex/` directory,
+or set `CRYSTAL_NORTHSTAR_POKEDEX` to that export. This build used the
+regional-order-48 export with the current repository UI. Supply the guide
+as `guide.pdf` in the media directory, set `CRYSTAL_NORTHSTAR_GUIDE`, or
+use the local `output/pdf/Minnesota-Geothite-Players-Guide.pdf`.
+
+To stage into a separate existing game web root, set `CRYSTAL_WEB_OUT` to
+that root and run the following from the repository.
+
+```sh
+sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$CRYSTAL_WEB_OUT"
+crystal-web-server --dir "$CRYSTAL_WEB_OUT" --host 127.0.0.1 --port 3047
+```
+
+For a clean campaign build, set `CRYSTAL_PACK` to the external Minnesota
+Mothlight Wilds pack and leave the above environment variables set before
+running `sh tools/new-bark-3d-web.sh`. With the server running, use
+`node tools/northstar-smoke.mjs http://127.0.0.1:3047 --save` to check
+the normal desktop intro, reduced-motion touch controls, game retention,
+linked audio and an isolated first save and reload. Set
+`NORTHSTAR_CHROME=chrome` to use installed Chrome.
+
+### Northstar Sound Explorer
+
+Open **Pokédex → Sound Effects** or go to `/northstar/#pokedex/effects`.
+On **Moves** and individual species pages, press a named sound beneath a
+battle preview to hear it. Select **Sound Effects** on that card to see
+the recordings credited to the move. **← Pokédex** returns to the same page
+and search. The standalone `/pokedex/` view opens the player in a dialog.
+
+In **Sounds**, open **Music**, select **MN · Routes** and use **Play category**.
+Search for a route number or a place such as Grand Marais. **Score** opens
+the four parts of a song. **Play opening** starts at the first note.
+**Hear loop** plays the last two bars into the returning phrase, skipping
+the one-time opening. Try it on the full mix or isolate the bass first.
+Closing the score restores the repeat setting. The offline player uses the
+same controls and needs the adjacent `Recordings` folder.
+
+To rebuild the listening copy, choose a fresh external directory for
+`LISTEN` and a new ignored pack path for `SCORE`. Use the original local
+Wild Rice score pack as input. The separate film cue *Undertow* lives
+in the graphical client and leads into the title track *Headwaters*.
+
+```sh
+cargo run --locked -p crystal-assets --features pack-authoring --example prairie_score -- \
+  content-packs/minnesota-wildrice-v04.crystalpack "$SCORE" "$LISTEN"
+cargo run --locked -p crystal-assets --features pack-authoring --example sound_explorer -- \
+  --linked "$SCORE" "$LISTEN/Music and Cry Explorer.html"
+```
+
+Run `node tools/northstar-dex-audio-smoke.mjs http://127.0.0.1:3047` against
+the staged site for desktop and touch checks of the Pokédex previews,
+the opening, and the return from the final bar to the first repeating bar.
+
+### Harbor V11 offline game packs
+
+To prepare separate offline game packs, use the `crystal-assets` Rust binary
+`pack_northstar_harbor` with the `pack-authoring` feature. It takes both
+original Mothlight Wilds archives and the verified Harbor V11 score archive.
+Run it from the checkout with fresh, ignored output names.
+
+```sh
+pack_northstar_harbor \
+  content-packs/minnesota-mothlight-wilds.crystalpack \
+  content-packs/minnesota-mothlight-wilds.hosted.crystalpack \
+  content-packs/minnesota-harbor-v11.crystalpack \
+  content-packs/minnesota-harbor-wilds-v01.crystalpack \
+  content-packs/minnesota-harbor-wilds-v01.hosted.crystalpack
+```
+
+The two outputs keep Wilds game content and add the Harbor score and active
+voices. They require a client with the Harbor save policy. On first use of
+an empty slot, the client checks the matching Wilds edition first and copies
+a validated checkpoint into the new slot. The original slot stays intact.
+The standalone score archive comes from another revision and is only an
+audio input for this build.
+
+For either edition, set `CRYSTAL_HARBOR_PARENT` to its original Wilds file,
+`CRYSTAL_HARBOR_TARGET` to its new file and `CRYSTAL_PRAIRIE_PACK` to Harbor
+V11. The ignored `prairie_score` test `harbor_preserves_wilds_and_matches_the_explorer`
+compares the programs, assignments and unaffected game content. The
+`crystal-runtime` test `harbor_saves` uses temporary slots to verify copying,
+resuming with the new route music and keeping an existing destination.
+
+## Minnesota in 3D
+
+The graphical runtime selects 3D for Minnesota packs. Authored pixel art
+remains the source for textures, creature models, and the classic F3 view.
+Models are built on first use from the current pack's front and back artwork.
+The field, Surf, followers and battles share those models. A battle uses the
+encounter location when the camera can frame it. A restored or scripted battle
+without a suitable location uses a 3D stage for the local environment.
+
+Desktop `GEOTHITE_REDUCED_MOTION=1` and the browser's reduced motion setting
+keep optional portraits and idle effects still. Attacks, hits and movement
+continue to follow the game clock. The terminal keeps its painted and text views.
+
+Build the desktop client with the default features and an existing local pack.
+The [Battles guide](northstar-battles.md) covers the pack inputs.
+
+```powershell
+cargo build --locked --release -p crystal-bevy --features desktop-app --bin crystal-bevy
+```
+
+For a separate Windows copy, place the release executable in a fresh folder as
+`Geothite.exe`, copy `assets/open-models` into the same relative location
+there, include `LICENSE` and copy the native pack there as
+`core-modular.crystalpack`. From that folder, run
+`.\Geothite.exe --check-installation` to verify the pack, artwork and save
+directory. Run `.\Geothite.exe` to open the title screen.
+
+## Northstar Cast
+
+This edition combines the [new character art](../planning/minnesota/npcs/northstar-v02/README.md)
+with the Gyms courts and Battles updates. Use the two [Gyms](#northstar-gyms)
+archives and follow the [Cast build and verification steps](../planning/minnesota/npcs/northstar-v02/BUILD.md).
+Launch the standard pack from the repository root.
+
+```powershell
+cargo run --locked --release -p crystal-bevy --features desktop-app --bin crystal-bevy -- --pack content-packs/minnesota-cast-v01.crystalpack
+```
+
+The new slot can import eligible Gyms checkpoints. It leaves the original
+save in place. The standalone Trainers edition has a separate save history.
+
+## Northstar Gyms
+
+This local edition builds on the two [Battles v01 archives](northstar-battles.md).
+Follow the [gym build and course checks](../planning/minnesota/GYMS.md#building-and-checking-the-gym-edition)
+to generate the standard and hosted packs. Launch the standard edition from
+the repository root with a current client.
+
+```powershell
+cargo run --locked --release -p crystal-bevy --features desktop-app --bin crystal-bevy -- --pack content-packs/minnesota-gyms-v01.crystalpack
+```
+
+The new save slot accepts compatible Battles checkpoints and keeps the
+source save intact. In Brainerd, a challenger without a Lake Badge needs
+one shore win even if they saved on the sandbar. Existing badge holders
+can return for their TM or a Champion rematch.
+
+### Northstar Treasures
+
+The [Treasures edition](../planning/minnesota/discoveries/treasures-v01/README.md)
+builds from both Gyms v01 archives. Select
+`content-packs/minnesota-treasures-v01.crystalpack` with the desktop
+command above. Read Winona's Field Station sign for the first tip. Check signs again
+after a find, and revisit the side paths with Cut, Rock Smash and Strength.
+
+### Master Trials
+
+The [Masters edition](../planning/minnesota/GYMS.md#master-trials) builds
+from both **Gyms v01** archives. Use the [paired build instructions](../planning/minnesota/GYMS.md#building-the-masters-edition)
+to produce two fresh local packs. Select `content-packs/minnesota-masters-v01.crystalpack`
+as the desktop pack in the command above. The hosted variant retains the
+hosted settings. Building it does not publish anything.
+
+Open **Start → Journal → Master Trials** just after Gym Circuit. Browse the
+eight gyms with Up and Down. Each gym’s marks and gold medal belong to that
+save. Older editions keep their original journal navigation.
+
+### Puzzle Gyms
+
+Use the [paired Puzzle Gyms build](../planning/minnesota/GYMS.md#build-the-puzzle-gyms-edition)
+with both Masters v01 archives. To open the resulting standard pack from the
+repository root, use the current desktop client.
+
+```powershell
+cargo run --locked --release -p crystal-bevy --features desktop-app --bin crystal-bevy -- --pack content-packs/minnesota-puzzle-gyms-v01.crystalpack
+```
+
+**Start → Journal → Gym Circuit** follows the current puzzle. The wall
+marks become Master Trials after the badge. A compatible older checkpoint
+inside a gym resumes at the entrance with earned wins intact.
+
+## Boundary Intake
+
+The intake edition uses the two local Northstar Gyms archives. It retains the
+intake's entrances, collision, crew positions and story flags. Build to fresh
+ignored paths, keeping both parent files.
+
+```powershell
+cargo run --locked --profile test -p crystal-assets --features pack-authoring --bin pack_northstar_intake -- content-packs/minnesota-gyms-v01.crystalpack content-packs/minnesota-gyms-v01.hosted.crystalpack content-packs/minnesota-intake-v01.crystalpack content-packs/minnesota-intake-v01.hosted.crystalpack
+```
+
+Use a current client with the intake pack for both the new 3D machinery and
+the revised interactions. Older packs keep their original control positions.
+In the shelter, read the shutter for the next step. Both sides of the radio
+operate the same link.
+
+At the intake, face north from either chevron below a machine. After Reed,
+stop the red motor **1**, follow the gold line south and east to close the
+sump wheel **2**, then take the blue line west and north to open the bypass
+**3**. Recheck a finished machine for directions. The crew still needs to
+reach the stairs and finish the head count.
+
+## Boundary Waters · Four Calls
+
+At Boundary Waters, head southeast to Portage Rest. The guide has a tape
+from his daughter's first solo canoe trip. Listen at the signs beside the
+four stone rings to work out where she went. The survey shelter, medic
+and main story are free. Only the optional lake trip needs a permit.
+
+Check in with the ranger at the north end of basecamp. Bring a canoe or
+a partner with field access to Surf. The 500 fee covers 30 Safari Balls
+and 500 travel steps. Open **Start → Journal** here or on the water.
+The red pin marks your position outdoors. Use **Up / Down** for directions
+and wildlife notes, and **Right** to turn back to Field Notes.
+
+For a single outing, try Reed, Pine, Granite, then Quiet. At Granite, launch
+just south of the sign and follow the eastern channel. The ranger just
+south of Quiet Camp can take you back. Any order works and the journal
+keeps each call across trips. Nothing needs to be caught. Return to the
+guide for Mystic Water and ask to hear the tape again. If your item
+pocket is full, make room and talk to him again.
+
+The shoreline plan in `planning/minnesota/revisions/boundary-v02` covers
+basecamp and all six outdoor lake sections. Each character marks one
+32-pixel block. A dot keeps the original terrain, a tilde opens water,
+a plus adds a walking path and a lowercase o adds a grassy landing.
+The compiler rejects edits on existing routes, actors and map edges.
+
+This local edition uses both Gyms v01 packs. Build to fresh ignored paths
+from the repository root. The hosted file retains the hosted settings.
+
+```powershell
+cargo run --locked --profile test -p crystal-assets --bin pack_northstar_boundary -- content-packs/minnesota-gyms-v01.crystalpack content-packs/minnesota-gyms-v01.hosted.crystalpack content-packs/minnesota-boundary-v02.crystalpack content-packs/minnesota-boundary-v02.hosted.crystalpack
+```
+
+Open an existing build with a current desktop client.
+
+```powershell
+cargo run --locked --release -p crystal-bevy --features desktop-app --bin crystal-bevy -- --pack content-packs/minnesota-boundary-v02.crystalpack
+```
+
+The waterways test reads the map collision in both packs. For the clockwise
+trip above, it considers every dry square next to each sign and the return
+ranger. The shortest trip takes 309 steps, down from 351 in Gyms v01.
+That leaves 191 steps to explore. The new landings and channels add 72 land
+squares and 984 water squares. The test also checks that every existing
+passable square keeps its terrain.
+
+Use the following checks for the route, landmarks, journal and guide.
+The controller tests use temporary checkpoints.
+
+```powershell
+$env:CRYSTAL_INTERIOR_PACK = (Resolve-Path content-packs/minnesota-boundary-v02.crystalpack).Path
+$env:CRYSTAL_BOUNDARY_BASE = (Resolve-Path content-packs/minnesota-gyms-v01.crystalpack).Path
+$env:RUST_MIN_STACK = "67108864"
+cargo test --locked -p crystal-assets --test boundary_waterways -- --ignored
+cargo test --locked -p crystal-voxel-view --lib minnesota_streets::boundary
+cargo test --locked -p crystal-bevy --lib -- boundary_painted_water
+cargo test --locked -p crystal-bevy --lib -- northstar_journal::waters::tests
+cargo test --locked -p crystal-bevy --lib -- --ignored --test-threads=1 safari_expedition::camp_calls safari_public_boards_keep_trails_free
+cargo test --locked -p crystal-runtime --lib runtime_safari::tests
+```
+
+## Northstar Trainers
+
+The [trainer art and build guide](../planning/minnesota/npcs/northstar-v01/README.md)
+covers all 51 character designs, the two Keepsakes inputs, native sprite
+checks and checkpoint compatibility. Trainers is a separate local edition
+from Battles and Grandstand.
+
+## Lakelight signatures
+
+The [twelve signature moves](../planning/minnesota/pokemon/BALANCE.md#lakelight-signatures)
+bring both editions to 291 moves. Each attack has hand-drawn tiles, a
+battler gesture, a 3D effect, and two new sounds. The battle script starts
+the first sound during the windup and the second on the first frame of
+contact. The Pokédex exporter reads the same lessons as the game.
+
+Choose the pair that matches your campaign. Harbor Wilds retains the
+Harbor score and scenery and receives the earlier nine Battles moves,
+learnset updates, Fire/Water softshell typing and battle scripts. Puzzle
+Gyms already includes those changes and keeps its Gym courses and Master
+teams. The builder checks both parent identities and refuses to overwrite
+an existing output. All packs stay local and ignored.
+
+Run from the repository root with the pinned toolchain. The commands
+below use the default Cargo target directory. On Windows with MSVC,
+the local verification used the test profile and a 64 MiB stack. For an
+unoptimized build, run `editbin /STACK:67108864` on each newly built local
+tool in a Visual Studio developer shell before using it.
+
+```sh
+export CARGO_INCREMENTAL=0
+bin="${CARGO_TARGET_DIR:-target}/debug"
+cargo build --locked -p crystal-assets --bin pack_northstar_lakelight \
+  --bin verify_crystalpack --bin audit_pokemon_balance
+for pair in harbor-wilds:lakelight puzzle-gyms:lakelight-gyms; do
+  parent="content-packs/minnesota-${pair%:*}-v01"
+  output="content-packs/minnesota-${pair#*:}-v01"
+  "$bin/pack_northstar_lakelight" "$parent.crystalpack" "$parent.hosted.crystalpack" \
+    "$output.crystalpack" "$output.hosted.crystalpack"
+  for edition in '' .hosted; do
+    pack="$output$edition.crystalpack"
+    "$bin/verify_crystalpack" "$pack" --desktop --audio
+    "$bin/audit_pokemon_balance" "$pack" planning/minnesota/pokemon --check-active
+  done
+done
+```
+
+Use the standard output with the updated native client’s `--pack` option.
+The matching hosted output is for browser builds. Prior save files remain
+separate. The updated runtime can copy an eligible checkpoint into an empty
+slot and keeps existing moves and PP. The Move Reminder offers missed lessons.
+
+### Preview the twelve moves offline
+
+Use a fresh capture directory and an output file outside the checkout.
+The Rust exporter checks the pack identity, lesson, move and audio cues
+against the native captures. It embeds the battle frames and stereo
+sound in one local HTML file. Choose **Play all** or use **Impact** to
+inspect the first frame of contact. Switch between **Back** and **Front**
+to see the attack from either side. **Shiny** changes the attacker's palette.
+
+```sh
+export RUST_MIN_STACK=67108864 CARGO_INCREMENTAL=0
+export CRYSTAL_BATTLES_PACK="$PWD/content-packs/minnesota-lakelight-v01.crystalpack"
+export NORTHWOODS_ANIMATION_MOVES=HIVE_RIVET,SAP_FLARE,BANK_SHOT,POLE_STAR,LOON_ECHO,GREY_TAG,HERD_ROLL,BOG_CHORD,TILE_VEIL,RUNE_STOMP,PATINA_FANG,PAW_TRAIL
+export NORTHWOODS_ANIMATION_RENDER_DIR="$(mktemp -d)"
+CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image \
+  cargo test --locked -p crystal-bevy --lib -- \
+  northwoods_moves_render_native_frames_both_sides_and_cleanup
+cargo run --locked -p crystal-assets --example lakelight_showcase -- \
+  "$CRYSTAL_BATTLES_PACK" "$NORTHWOODS_ANIMATION_RENDER_DIR" "$HOME/Lakelight.html"
+```
+
+Use `NORTHWOODS_ANIMATION_REVIEW_ONLY=1` on the capture command for a
+shorter player-side recording. Leave it unset to check both sides and
+both palettes. These checks use isolated battles without a save.
+
+To include **3D**, build the [native battle study](battle-3d-performance.md#minnesota-signature-moves)
+and record each learner into `study-MOVE_ID` under a fresh directory.
+Use the same pack for both captures. For example, the following records
+Goalossus. Repeat for the other eleven [learners](../planning/minnesota/pokemon/lakelight-moves.json)
+using each entry's `runtime_name` and move ID.
+
+```sh
+studies="$(mktemp -d)"
+CRYSTAL_CAPTURE_CLOCK=game CRYSTAL_CAPTURE_FPS=30 \
+CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image \
+  "${CARGO_TARGET_DIR:-target}/release/examples/immersive_battle_3d" \
+  "$CRYSTAL_BATTLES_PACK" --wild-species GOALOSSUS --study-move BANK_SHOT \
+  --size 640x480 --record-on-move --record "$studies/study-BANK_SHOT" --seconds 2
+```
+
+Pass `"$studies"` after a fresh HTML output path in the showcase command.
+The exporter checks the modeled species, move, clock and first hit against
+the classic sound cue. The player starts in 3D and preserves the playhead
+when switching views. It uses JPEG for the 3D frames and lossless PNG for
+the classic art.
+
+## Northstar Battles
+
+The [Battles build and verification guide](northstar-battles.md) covers
+the two local Keepsakes inputs, native 2D battle art, 279 moves and
+checkpoint compatibility. The [balance notes](../planning/minnesota/pokemon/BALANCE.md)
+list the seven new attacks, their effects and the levels at which each
+species can learn them.
+
+## Northstar Afterglow
+
+Take Route 5 north from Minneapolis, then turn west at the woodland fork.
+The East Gate opens onto a long avenue. Look for red checks at the Midway,
+warm brick along Food Row, wooden boards at the Barn and blue diamonds
+around Dairy. The compass arrows are part of the pavement. Walk right over
+them. Follow the lane west of the Grandstand into **Star Garden**, or
+circle around the far end of Food Row to **Lemonade Lookout**. Read the
+sign in each clearing for a clue to a souvenir.
+
+**Start → Journal** opens the Fair Passport on the grounds and in all three
+halls. **Up** opens the pocket map. Cycle its eleven stops with the arrows or A.
+Mint marks your position, or the hall door if you're inside. Red marks your
+destination. **Down** from the passport opens Midway Games.
+
+Pick a game with Up or Down. Left or Right switches between Open and Gold.
+A starts a round. B backs out. Practice costs nothing and has no timer.
+
+| Game | How to play |
+| --- | --- |
+| Corn Roast | Move the brackets. A turns that ear and its horizontal and vertical neighbors. Get all nine golden at once. |
+| Hay Slide | Steer Oatlet. She slides to the next fence, picking up hay on the way. Collect it all. A resets the board. |
+| Giant Wheel | Pan across the sunset. Find each of three subjects and press A when the frame turns green. A missed shot gives you another try. |
+
+Both courses count toward the picture. Gold offers a different grill,
+barn layout and three new camera subjects. Ribbons persist after saving.
+Leaving a puzzle discards that attempt. After a win, visit the barn or
+catch the guests at the corn stand and wheel between 10 a.m. and 2 p.m.
+Each game leaves a print in **Pokégear → Photo Album**.
+
+Win all three and conduct **The Last Note** in either order. Follow the
+red balloon pin on the map to meet the girl on the west lawn. You can
+come back later for the group picture. Check the Fair Line afterward.
+
+### Local build
+
+Start from both [Grandstand v1](#northstar-grandstand) archives. Afterglow
+is a separate edition with its own save identity. It accepts compatible
+Grandstand checkpoints and inherited saves. The publisher requires two
+fresh output paths. Keep both packs local and ignored.
+
+```sh
+export CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864
+cargo build --locked -p crystal-assets --features pack-authoring \
+  --bin pack_northstar_afterglow --bin verify_crystalpack
+bin="${CARGO_TARGET_DIR:-target}/debug"
+"$bin/pack_northstar_afterglow" \
+  content-packs/minnesota-grandstand-v01.crystalpack \
+  content-packs/minnesota-grandstand-v01.hosted.crystalpack \
+  content-packs/minnesota-afterglow-v01.crystalpack \
+  content-packs/minnesota-afterglow-v01.hosted.crystalpack
+for ext in '' .hosted; do
+  "$bin/verify_crystalpack" "content-packs/minnesota-afterglow-v01$ext.crystalpack" --desktop --audio
+done
+```
+
+The exterior uses the original four-channel Midway score. The other 602
+audio programs are preserved. Both archives use the same events, booth
+locations and walking lanes. The [overworld plan](../planning/minnesota/zones/afterglow-fairgrounds.txt)
+is one character per metatile. The [publisher](../crates/crystal-assets/src/northstar_afterglow/grounds.rs)
+checks it against the parent terrain and rejects lost approaches or
+unreachable clearings with the entire crowd in place.
+Use the desktop build and external artwork
+from [Minnesota in 3D](#minnesota-in-3d). On Windows the local build links
+the existing application icon.
+
+```powershell
+$res = (Resolve-Path -LiteralPath 'target\desktop-build\geothite.res').Path
+cargo rustc --locked -p crystal-bevy --bin crystal-bevy --features desktop-app -- -C link-arg=$res
+```
+
+Install in a fresh external folder with the raw Afterglow archive named
+`core-modular.crystalpack`, the client named `Geothite.exe`, `LICENSE` and
+`assets/open-models`. Run `.\Geothite.exe --check-installation` there.
+Open `.\Geothite.exe` to play. F3 switches between 3D and classic graphics.
+
+### Isolated checks
+
+```sh
+export CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864
+export CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image
+cargo test --locked -p crystal-assets --lib canonical_dialogue_fits_native_pages
+cargo test --locked -p crystal-voxel-view --lib -- fair_midway fair_booths fair_avenue fair_paving minnesota_fair
+for ext in .hosted ''; do
+  export CRYSTAL_AFTERGLOW_PARENT="$PWD/content-packs/minnesota-grandstand-v01$ext.crystalpack"
+  export CRYSTAL_AFTERGLOW_PACK="$PWD/content-packs/minnesota-afterglow-v01$ext.crystalpack"
+  cargo test --locked -p crystal-runtime --lib afterglow_preserves -- --ignored
+  export CRYSTAL_RENDER_TEST_PACK="$CRYSTAL_AFTERGLOW_PACK"
+  export CRYSTAL_GRANDSTAND_PACK="$CRYSTAL_AFTERGLOW_PACK"
+  export CRYSTAL_KEEPSAKES_PACK="$CRYSTAL_AFTERGLOW_PACK"
+  cargo test --locked -p crystal-bevy --lib -- --include-ignored --test-threads=2 \
+    afterglow_ grandstand:: fair_passport renderer_policy:: \
+    keepsakes_all_call_branches_and_album_entries_fit
+done
+```
+
+## Northstar Grandstand
+
+The State Fair is west of the woodland fork on Route 5, north of
+Minneapolis. The State Fair buildings in St. Paul are a separate stop.
+At the fair, **Start → Journal** opens your Fair Passport. Left and
+Right still reach the usual pages.
+
+**The Last Note** is a free, replayable show in the northwest Grandstand.
+Rehearse with the fiddler on the left and the choir on the right in
+either order. Talk to the host to conduct. Every sound cue also appears
+in the text. Take as long as you like to answer. If you miss a cue you
+can retry or come back later. Look for the child with the red balloon
+outside afterward, then call **Fair Line** in Pokégear.
+
+The passport also shows your stamps from the southwest barn, southeast
+dairy and northwest midway quiz. Take all three to the southwest prize
+desk for a Rare Candy and a midway print. If your bag is full, make room
+and return with the same stamps. Bring the redeemed card to the show
+for an extra scene. The two activities can be completed in either order.
+The midway, fiddle rehearsal and finale each add a picture to
+**Pokégear → Photo Album**. If you already redeemed your card in Keepsakes,
+your midway print is waiting there.
+
+### Build from Keepsakes
+
+Use both local Keepsakes v1 archives. The publisher checks both identities
+and requires fresh ignored output paths. It preserves the original archives
+and admits their save identities alongside the inherited sources. The
+desktop client renders the ticket, passport, album and phone at native
+2D resolution. Build the dedicated 2D client below with default features
+disabled so that saved view preferences cannot change the presentation.
+
+```sh
+export CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864
+cargo build --locked -p crystal-assets --features pack-authoring \
+  --bin pack_northstar_grandstand --bin verify_crystalpack
+bin="${CARGO_TARGET_DIR:-target}/debug"
+"$bin/pack_northstar_grandstand" \
+  content-packs/minnesota-keepsakes-v01.crystalpack \
+  content-packs/minnesota-keepsakes-v01.hosted.crystalpack \
+  content-packs/minnesota-grandstand-v01.crystalpack \
+  content-packs/minnesota-grandstand-v01.hosted.crystalpack
+for ext in '' .hosted; do
+  "$bin/verify_crystalpack" "content-packs/minnesota-grandstand-v01$ext.crystalpack" --desktop --audio
+done
+cargo build --locked -p crystal-bevy --bin crystal-bevy --no-default-features \
+  --features desktop-app,fullscreen-scaling
+"$bin/crystal-bevy" --pack content-packs/minnesota-grandstand-v01.crystalpack --check-installation
+```
+
+To play locally, use the last command without `--check-installation`.
+For a standalone Windows install, put the client named `Geothite.exe` and
+the raw edition named `core-modular.crystalpack` in a fresh external folder.
+These Grandstand commands build the smaller classic-only client. For the
+graphical default, follow [Minnesota in 3D](#minnesota-in-3d) above.
+
+```powershell
+$res = (Resolve-Path -LiteralPath 'target\desktop-build\geothite.res').Path
+cargo rustc --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features desktop-app,fullscreen-scaling -- -C link-arg=$res
+```
+
+Run `.\Geothite.exe --check-installation` in that folder to verify the adjacent
+pack and writable save directory. Neither archive is included in Git.
+
+### Isolated checks
+
+```sh
+export CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864
+export CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image
+cargo test --locked -p crystal-assets --lib canonical_dialogue_fits_native_pages
+for ext in .hosted ''; do
+  export CRYSTAL_GRANDSTAND_PARENT="$PWD/content-packs/minnesota-keepsakes-v01$ext.crystalpack"
+  export CRYSTAL_GRANDSTAND_PACK="$PWD/content-packs/minnesota-grandstand-v01$ext.crystalpack"
+  cargo test --locked -p crystal-runtime --lib grandstand_preserves -- --ignored
+done
+export CRYSTAL_KEEPSAKES_PACK="$CRYSTAL_GRANDSTAND_PACK"
+export CRYSTAL_ECHOES_PACK="$CRYSTAL_GRANDSTAND_PACK"
+export CRYSTAL_FAIR_TEST_PACK="$CRYSTAL_GRANDSTAND_PACK"
+export CRYSTAL_FAIR_SOURCE="$PWD/planning/minnesota/zones/state-fairgrounds.json"
+cargo test --locked -p crystal-bevy --lib --no-default-features \
+  --features desktop-app,fullscreen-scaling -- --include-ignored --test-threads=2 \
+  grandstand:: fair_passport keepsakes_all_call_branches_and_album_entries_fit \
+  keepsakes_field_line_controls_album_topics_and_map echoes_journal_moves \
+  state_fair_controller_all_room_stories_every_carpet_and_continue \
+  state_fair_controller_full_bag_preserves_stamp_prize_then_recovers
+```
+
+## Northstar Mothlight
+
+[Mothlight scenery and build instructions](../planning/minnesota/revisions/scenery-v01/README.md)
+cover the lodge, streets, rooms and landscapes across all 358 Minnesota maps.
+Build the Mothlight pair from the matching raw and hosted Keepsakes archives.
+The rebuilt graphical client uses the archive’s original block addresses
+to place the painted furniture in 3D. F3 switches to classic art.
+
+## Minnesota Pokégear
+
+Open **Start → Pokégear**. In Keepsakes and later editions, the Field Line
+opens first. Answer or decline any incoming call to reach the directory.
+From there, press **Left** for the map, **Left** again for the clock, or
+**Right** from the directory to listen to the radio.
+
+| Card | Controls |
+| --- | --- |
+| Map | Up and Down browse stops. Select cycles through all stops, places and numbered roads. A opens the route guide. |
+| Route guide | Up and Down change pages. A pins the destination or clears its pin. B returns to the map. |
+| Clock | A switches between field notes, Gym advice and your pinned trip. Right returns to the map. |
+| Radio | Up and Down tune stations. A advances through three bulletins. Left returns to the phone. |
+
+On the desktop keyboard, use **Z** for A, **X** for B and **Right Shift**
+for Select. Press B on a main card to return to Start.
+
+The mint diamond marks your location. The gold brackets mark your selection.
+The highlighted line follows the numbered roads. In the guide, `R01 W`
+means leave through the west gate for Route 1. Choose your current stop
+to see its exits. The guide does not check story gates, required field moves
+or train access. A pin lasts for the current game session. Reopening the Gear
+retains the destination and recalculates the route from your current stop.
+
+River Wire follows the story. Lake Report uses the time of day and a nearby
+road's grass encounters, favoring missing catches when you have a Pokédex.
+Gym Desk covers the next badge. Glacier FM follows the trains and mail.
+Lantern Hour offers a different riddle for each weekday, with a hint and an
+answer on the following pages. Leaving the radio restores the map music.
+
+These cards are part of the client. Use an existing Minnesota pack with the
+updated client. The controls and readouts are shared by the graphical and
+text clients. For an isolated controller check with the Gyms pack, run
+
+```powershell
+$env:CRYSTAL_KEEPSAKES_PACK = (Resolve-Path content-packs/minnesota-gyms-v01.crystalpack).Path
+cargo test --locked -p crystal-bevy --lib --features location-tester -- --include-ignored northstar_gear northstar_directions northstar_radio
+```
+
+## Northstar Keepsakes
+
+Follow Kindlit, Birchit and Pouchid from the Winona trail across a frozen
+lake and the Stone Arch Bridge in Minneapolis. They stop for ice cream at
+the State Fair before the light of the Ferris wheel gives way to Kettlurk's
+silhouette in the deep. The 160 × 144 film runs for 2,060 ticks before the
+three-second title reveal. The game synthesizes *Undertow* once, using
+the four-channel instruments of the Minnesota trainer battle theme.
+The chase ends as the flag appears. A held bass note and a short pause
+lead into the separate title theme. *Headwaters* opens with
+four notes over a low D. The melody answers an octave lower. After four
+bars, the main theme loops until you press a button. The graphical client
+plays the new arrangement with the original Stillwater, Compass and Harbor
+packs.
+
+Press Enter, Z or X to skip to the title. Press Enter or Z again to open
+the menu. Set `GEOTHITE_REDUCED_MOTION=1` for a still title on desktop.
+The original film remains available in earlier editions.
+
+Start with Mom downstairs in Winona. Open **Start → Pokégear** to use
+the field line. Choose a name with Up or Down and press A to call. During
+a call, use Up or Down to pick a reply and A to speak. Use Left and Right
+to review unlocked topics. Press B to hang up. From the list, Left opens
+the [Minnesota map](#minnesota-pokégear), Right opens the radio, and
+Other Numbers opens the ordinary phone book.
+
+The Gear offers a call at 18 story milestones. The latest eligible call
+takes priority. An offer rings when you open the Gear in service, once per
+milestone in a running session. You can decline and call back. Restarting
+the game can show the latest offer again. The nine contacts share 53 short
+conversations with two answers each. The topics and the 15 pictures in
+Photo Album follow the saved story flags. Calls do not set quest flags.
+
+For **The Blue Slip**, check on Reed's partner after the Rochester rematch.
+Look for a pay slip at the relay, talk to Mina at Union Depot, then visit
+Ellis at his home in Minneapolis after the water returns. The new scenes
+also reach the radio log, the intake, and the St. Cloud station. Earlier
+saves can hear the tape after the rescue even without the new decisions.
+The event flags for the seven new outcomes are appended to the registry.
+The direct Echoes parent already includes the earlier Drill Core repair.
+
+In **Fight**, Right opens the focused move's details. Left restores the
+list. Up and Down move through the list in either view. Select still swaps
+moves. The panel reads battle previews without making a turn. The notes
+describe the move's usual effect. Actual outcomes depend on the turn.
+
+### Local build
+
+Use the pinned Rust toolchain at the project root. Both Echoes v1 files
+are required. The builder checks both parents, derives the hosted overlays,
+and verifies the written archives. Choose fresh Git-ignored paths for a
+new build. Keep your existing inputs.
+
+```sh
+export CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864
+cargo build --locked -p crystal-assets --features pack-authoring \
+  --bin pack_northstar_keepsakes --bin verify_crystalpack
+target/debug/pack_northstar_keepsakes \
+  content-packs/minnesota-echoes-v01.crystalpack \
+  content-packs/minnesota-echoes-v01.hosted.crystalpack \
+  content-packs/minnesota-keepsakes-v01.crystalpack \
+  content-packs/minnesota-keepsakes-v01.hosted.crystalpack
+for ext in '' .hosted; do
+  target/debug/verify_crystalpack "content-packs/minnesota-keepsakes-v01$ext.crystalpack" --desktop --audio
+done
+cargo build --locked -p crystal-bevy --features desktop-app --bin crystal-bevy
+target/debug/crystal-bevy --pack content-packs/minnesota-keepsakes-v01.crystalpack --check-installation
+target/debug/crystal-bevy --pack content-packs/minnesota-keepsakes-v01.crystalpack
+```
+
+These commands use Cargo's default output directories. For the local Windows
+build, Cargo used an external target on D, the optimized dev profile without
+debug info, and the existing desktop icon resource. The final linking step
+in PowerShell was
+
+```powershell
+$res = (Resolve-Path -LiteralPath 'target\desktop-build\geothite.res').Path
+cargo rustc --locked -p crystal-bevy --features desktop-app --bin crystal-bevy -- -C link-arg=$res
+```
+
+For standalone Windows play, put the resulting client named Geothite.exe
+beside the raw edition named core-modular.crystalpack. All maps, sprites,
+music and effects are in the pack. The native menu, battle notes, phone
+scripts and original story illustrations compile into the client.
+
+### Checkpoints, mechanics and assets
+
+```sh
+export RUST_MIN_STACK=67108864 CARGO_INCREMENTAL=0
+export CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image
+for ext in '' .hosted; do
+  export CRYSTAL_KEEPSAKES_PACK="$PWD/content-packs/minnesota-keepsakes-v01$ext.crystalpack"
+  export CRYSTAL_KEEPSAKES_PARENT="$PWD/content-packs/minnesota-echoes-v01$ext.crystalpack"
+  cargo test --locked -p crystal-runtime --lib keepsakes_preserves -- --ignored
+done
+export CRYSTAL_KEEPSAKES_PACK="$PWD/content-packs/minnesota-keepsakes-v01.crystalpack"
+export CRYSTAL_ECHOES_PACK="$CRYSTAL_KEEPSAKES_PACK"
+export CRYSTAL_NORTHSTAR_TITLE_PACK="$CRYSTAL_KEEPSAKES_PACK"
+cargo test --locked -p crystal-assets --lib northstar_keepsakes
+cargo test --locked -p crystal-assets --lib northstar_echoes
+cargo test --locked -p crystal-bevy --lib -- --ignored --test-threads=2 \
+  keepsakes_ echoes_ northstar_title_and_tamarack_opening \
+  minnesota_direct_menu_preserves_continue northstar_original_movie_skip_preserves_title_and_menu
+GEOTHITE_REDUCED_MOTION=1 cargo test --locked -p crystal-bevy --lib \
+  northstar_reduced_motion_starts_at_still_title -- --ignored
+```
+
+Use isolated fixtures. The phone tests exercise call selection, history,
+callbacks, album unlocks and home dialogue. Story checks use both choices
+and Continue. FIGHT checks cover the move catalog and an isolated battle
+turn. The save checks compare three checkpoints with their original state
+and verify all inherited sources. No personal save files are required.
+
+## Northstar Echoes
+
+Echoes builds on the two local Fieldwork archives. The opening and main story
+use 134 revised map passages, eight new responsive passages and four revised
+welcome passages. The cousin in Winona remembers the original partner even
+after a trade. The choice at the intake changes the rescue scene and what
+your cousin draws. Both responses let the crew get to safety.
+
+Look for red boxes inside the five Glacier Line stations. Each waiting room
+has a clue to its own question. Correct answers leave illustrated postmarks,
+and you can collect them in any order. Revisit a marked box to claim a reward
+that wouldn't fit in your Pack. No ride or League win is required.
+
+Open **Start → Journal** for the current lead, the next Gym, missing postmarks
+and optional trips. Left and Right change tabs, A advances, B returns to Start,
+and Up and Down browse all 13 side trips. The four pages use eight miniature
+landscapes. The journal reads existing progress on demand. Echoes and Keepsakes
+both include this menu entry.
+
+### Build and run locally
+
+Use the pinned Rust toolchain and both December 2 Fieldwork inputs. Run at
+the repository root with fresh ignored output paths. The authoring tool
+checks both parent archive and content hashes, verifies the hosted overlays
+and reads back both outputs. On Windows the verified desktop build used
+`target/desktop-build` as its Cargo target, a separate intermediate build
+volume, the existing Geothite icon resource, and the optimized dev profile.
+The commands below use Cargo's default folders and omit the optional icon.
+
+```sh
+export CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864
+cargo build --locked -p crystal-assets --features pack-authoring \
+  --bin pack_northstar_echoes --bin verify_crystalpack
+target/debug/pack_northstar_echoes \
+  content-packs/minnesota-fieldwork-v01.crystalpack \
+  content-packs/minnesota-fieldwork-v01.hosted.crystalpack \
+  content-packs/minnesota-echoes-v01.crystalpack \
+  content-packs/minnesota-echoes-v01.hosted.crystalpack
+for ext in '' .hosted; do
+  target/debug/verify_crystalpack "content-packs/minnesota-echoes-v01$ext.crystalpack" --audio --desktop
+done
+cargo build --locked -p crystal-bevy --features desktop-app --bin crystal-bevy
+target/debug/crystal-bevy --pack content-packs/minnesota-echoes-v01.crystalpack --check-installation
+target/debug/crystal-bevy --pack content-packs/minnesota-echoes-v01.crystalpack
+```
+
+For standalone Minnesota desktop play, place the executable beside the raw
+edition named `core-modular.crystalpack`. The native 2D art, dialogue and audio
+travel in the archive. The hosted edition is for the corresponding overlay
+configuration. Both editions retain the approved save ancestry, including
+the direct Fieldwork checkpoints and the older Drill Core migration.
+
+### Isolated checks
+
+```sh
+export RUST_MIN_STACK=67108864 CARGO_INCREMENTAL=0
+export CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image
+export CRYSTAL_ECHOES_PACK="$PWD/content-packs/minnesota-echoes-v01.crystalpack"
+export CRYSTAL_ECHOES_PARENT="$PWD/content-packs/minnesota-fieldwork-v01.crystalpack"
+export CRYSTAL_NORTHSTAR_TITLE_PACK="$CRYSTAL_ECHOES_PACK"
+cargo test --locked -p crystal-assets --lib northstar_echoes
+cargo test --locked -p crystal-bevy --lib northstar_journal::tests
+cargo test --locked -p crystal-bevy --lib echoes_ -- --ignored --test-threads=1
+cargo test --locked -p crystal-runtime --lib echoes_preserves -- --ignored
+cargo test --locked -p crystal-bevy --lib -- --ignored northstar_title_and_tamarack_opening \
+  minnesota_direct_menu_preserves_continue northstar_original_movie_skip_preserves_title_and_menu
+GEOTHITE_REDUCED_MOTION=1 cargo test --locked -p crystal-bevy --lib \
+  northstar_reduced_motion_starts_at_still_title -- --ignored
+```
+
+Repeat the runtime test with the two matching hosted input filenames.
+Both editions passed the desktop and audio audit for all 602 programs, and
+idle checkpoint tests in the Drill Core, St. Cloud Gym and station. The native
+controller checks cover the journal cursor and tabs, all three original partners,
+both intake responses across Continue, all 80 local station and stamp combinations,
+cancellation, hints and a full Pack. These are isolated fixtures. No player save
+or campaign playthrough was used.
+
+The authoring inputs are in `planning/minnesota/revisions/echoes-v01/`.
+The 54 surface designs decorate 21 maps. The mailbox sheet uses the existing
+station walls and earned variants. All generated packs stay local and ignored.
+
+## Northstar Fieldwork
+
+Fieldwork builds on the exact raw and hosted Northstar journey editions.
+The Driftless Trail has level 4–7 road opponents and an optional level 5–7
+practice patch below the bluff. Driptip gives new teams a Rock-type answer
+to the Normal attacks they will see in Rochester. Nelson Farm offers free
+team care before the walk into town. The early grass outside the practice
+patch retains its original levels. The pacing pass draws on [Crystal Legacy](https://pokemonlegacy.com/crystal-legacy).
+
+The St. Cloud catwalk opens after Saven even if the player skipped Hallen.
+Winning both shore battles earns pre-leader team care in Brainerd. The St.
+Paul guide points to the center hall once an archive or workshop victory
+opens it. The Glacier Line lists visited destinations and boards through the
+nearer door. Tamarack and Ivy read the player's evidence before suggesting
+the next stop. Seven residents have new replies after milestones affect
+their towns.
+
+Use the local journey archives and fresh ignored output paths.
+
+```sh
+CARGO_INCREMENTAL=0 cargo build --locked -p crystal-assets --features pack-authoring \
+  --bin pack_northstar_fieldwork --bin verify_crystalpack
+target/debug/pack_northstar_fieldwork \
+  content-packs/minnesota-journey-v01.crystalpack \
+  content-packs/minnesota-journey-v01.hosted.crystalpack \
+  content-packs/minnesota-fieldwork-v01.crystalpack \
+  content-packs/minnesota-fieldwork-v01.hosted.crystalpack
+target/debug/verify_crystalpack content-packs/minnesota-fieldwork-v01.crystalpack --audio --desktop
+target/debug/verify_crystalpack content-packs/minnesota-fieldwork-v01.hosted.crystalpack --audio --desktop
+```
+
+Both builds passed the desktop verifier and matched all 602 audio programs.
+Static checks covered the walkable bypass around the Route 1 practice patch,
+all 80 station destination states, all Airworks relay and win combinations,
+and the seven milestone conversations. The Journey build still produces its
+original raw and hosted archives byte for byte.
+
+The save policy carries idle Journey checkpoints forward in place, including
+Drill Core saves that already have the repair. Older approved saves keep
+their existing migrations. In both editions the save fixtures retained the
+Drill Core, gym and station positions. On resume the Wind Badge opened the
+catwalk from a saved closed state. The older Cave Audit to Fieldwork fixture
+still applied the earlier Drill Core repair.
+
+For the isolated checkpoint test, set
+`CRYSTAL_FIELDWORK_PARENT` and `CRYSTAL_FIELDWORK_TARGET` to one matching
+pair of Journey and Fieldwork archives.
+
+```sh
+RUST_MIN_STACK=67108864 cargo test --locked -p crystal-runtime --lib \
+  fieldwork_preserves_idle_journey_checkpoints_and_inherited_sources -- --ignored
+```
+
+## Northstar journey revision
+
+The journey revision builds on the published cave-audit editions. It rewrites
+Winona's first assignment, the Team ICE and Team Lode scenes, local witness
+dialogue, and the League handoffs. Winona supplies travel with the Pokédex and
+envelope. Finn meets the player on the Drill Core's east aisle, and the Survey
+Shelter medic registers local recovery after healing the party.
+
+All eight Gym plaques show the highest level on the leader's first team. Six
+guides read the challenger's actual course progress. The first battles use
+original Minnesota teams with revised held items or moves. St. Cloud's
+Silohawk takes to the air with Fly, and Bemidji's Zizalith brings sun that
+improves Cyprielle's Synthesis. The level previews draw on [Crystal Clear](https://github.com/ShockSlayer/ccdocs/blob/master/docs/changelogs/2_5_0_Changelog.md).
+The leader tactics draw on [Polished Crystal](https://github.com/Rangi42/polishedcrystal/blob/master/FEATURES.md).
+The shorter opening and optional supply retry draw on [Crystal Legacy Gaiden](https://github.com/luther7718/Pokemon_Crystal_Legacy_Gaiden).
+
+The journey and Gym dialogue are authored in `journey_revision_dialogue` and
+`gym_challenge_revision.dialogue` in `planning/minnesota/story.json`. The Gym
+team edits are in `gym_challenge_revision` in `planning/minnesota/story-pokemon.json`.
+
+From the repository root, use the exact November 24 cave-audit parent archives.
+The builder checks both archive and decoded content identities. The raw edition
+uses the same overlay order as the web server to produce the hosted edition.
+The retained inputs are `content-packs/minnesota-cave-audit-release-v05.crystalpack`
+and `content-packs/minnesota-cave-audit-release-v05.hosted.crystalpack`.
+
+```sh
+mkdir -p target/northstar-journey
+CARGO_INCREMENTAL=0 cargo build --locked -p crystal-assets --features pack-authoring \
+  --bin pack_northstar_journey --bin verify_crystalpack
+target/debug/pack_northstar_journey \
+  content-packs/minnesota-cave-audit-release-v05.crystalpack \
+  content-packs/minnesota-cave-audit-release-v05.hosted.crystalpack \
+  target/northstar-journey/raw.crystalpack target/northstar-journey/hosted.crystalpack
+target/debug/verify_crystalpack target/northstar-journey/raw.crystalpack --audio --desktop
+target/debug/verify_crystalpack target/northstar-journey/hosted.crystalpack --audio --desktop
+```
+
+The November 24 raw archive was served at `/core-modular.browser.crystalpack`
+and its hosted counterpart at `/realtime-clock.browser.crystalpack`. Direct
+parent saves resume in place except for a checkpoint in the repaired Drill
+Core, which resumes at its safe entrance. Idle checkpoints from earlier
+supported releases retain their existing upgrade rules. Both editions passed
+desktop and audio verification, including all 602 PCM programs. Static review
+covered the installed story branches, all eight Gyms, and connected walking
+terrain from Winona to Ely.
+
+Verify the repair with isolated saves using `CRYSTAL_JOURNEY_PARENT` and
+`CRYSTAL_JOURNEY_TARGET`. Use a 64 MiB test-thread stack when running this
+fixture on Windows.
+
+```sh
+RUST_MIN_STACK=67108864 cargo test --locked -p crystal-runtime --lib \
+  journey_preserves_cave_checkpoints_except_the_repaired_drill_room -- --ignored
+```
+
+## Previous revisions
+
 The [concise dialogue review](../planning/minnesota/revisions/dialogue-clarity-v01/README.md)
 builds a local candidate over the selected Fair release. It shortens campaign,
 town and trainer dialogue and gives Winona's paired wardens separate replies.
@@ -519,7 +1453,7 @@ completion remain open.
 
 ## Minnesota startup and Tamarack welcome
 
-The selected local Northstar pack plays the original Geothite opening movie
+The earlier Northstar pack plays the original Geothite opening movie
 inside the game, then a three-second Northstar title entrance: an illuminating
 star, Kettlurk gathering and releasing its current, and the complete name
 arriving with a lettering shine. Its idle head, chest and arm gestures keep
@@ -1194,7 +2128,6 @@ list only the five approved stops. It contains 719 maps, 475 species, 270 moves,
 source/registration have been removed; rejected packs/renders remain historical.
 The St. Paul building/waterfront repair, Staples' supplies, Split Rock's clinic/PC,
 fishing homes, shore gate and Winona depot remain in the protected lineage.
-Current visual work is native 2D only.
 The 719-map interior branch is now **preserved history, not an approved new
 publication parent**: it retains the obsolete coast/Gunflint geometry. Current
 interior publishers refuse it. See [the compact rebase](../planning/minnesota/interior-life/COMPACT-REBASE.md) for the protected room work, geometry conflicts

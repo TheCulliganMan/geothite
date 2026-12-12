@@ -225,11 +225,24 @@ pub(super) fn void_cells(frame: &VisualWorldFrame, g: &GridGeometry) -> Vec<usiz
             if sx < 0 || sz < 0 || sx + 4 > size.x as i32 * 2 || sz + 4 > size.y as i32 * 2 {
                 continue;
             }
+            let anchor = &cells[row * g.width + col].source;
+            if anchor.subtile_column != 0 || anchor.subtile_row != 0 {
+                continue;
+            }
+            let expected = if matches!(anchor.tileset_id.as_ref(), "cave" | "dark_cave")
+                && anchor.metatile_id == 0x01
+            {
+                [0x10; 16]
+            } else if let Some(field) = northstar_terrain::ceiling(&frame.map_id, anchor) {
+                field
+            } else {
+                continue;
+            };
             if (0..16).all(|j| {
                 let s = &cells[(row + j / 4) * g.width + col + j % 4].source;
-                matches!(s.tileset_id.as_ref(), "cave" | "dark_cave")
-                    && s.metatile_id == 0x01
-                    && s.tile_index == 0x10
+                s.tile_index == expected[j]
+                    && s.tileset_id == anchor.tileset_id
+                    && s.metatile_id == anchor.metatile_id
                     && s.subtile_column as usize == j % 4
                     && s.subtile_row as usize == j / 4
             }) {
@@ -240,7 +253,11 @@ pub(super) fn void_cells(frame: &VisualWorldFrame, g: &GridGeometry) -> Vec<usiz
     result
 }
 
-pub(super) fn build(frame: &VisualWorldFrame, g: &GridGeometry) -> SurfaceMeshData {
+pub(super) fn build(
+    frame: &VisualWorldFrame,
+    g: &GridGeometry,
+    resolved: Option<&[CellShape]>,
+) -> SurfaceMeshData {
     let mut out = SurfaceMeshData::default();
     let Some(size) = frame.source_map_size_core_tiles else {
         return out;
@@ -249,9 +266,17 @@ pub(super) fn build(frame: &VisualWorldFrame, g: &GridGeometry) -> SurfaceMeshDa
         return out;
     };
     let ice = source.tileset_id.as_ref() == "ice_path" && frame.map_id.as_ref() != "HallOfFame";
+    let tall_ice = frame.map_id.starts_with("IcePath");
     if !crate::interior_cutaway::is_cave(frame) {
         return out;
     }
+    // Extend each face to the same landing the walking surface actually
+    // uses, including level lanes above a south-facing cliff drawing.
+    let landing = |i: usize, tile: &VisualTile| {
+        resolved
+            .map_or_else(|| shape_for_source(&tile.source), |shapes| shapes[i])
+            .surface_height(g.tile_height)
+    };
     let origin = [frame.grid_origin.x, frame.grid_origin.y];
     let ordered = ordered_tiles(frame, g);
     let corners = cave_cliff::RockCorners::new(ordered.as_deref().unwrap_or(&[]), g);
@@ -369,14 +394,10 @@ pub(super) fn build(frame: &VisualWorldFrame, g: &GridGeometry) -> SurfaceMeshDa
             if sx < 0 || sz < 0 || sx >= size.x as i32 * 2 || sz >= size.y as i32 * 2 {
                 continue;
             }
-            if ice && modeled_dungeons::frozen_wall::complete_at(cells, g, i) {
+            if tall_ice && modeled_dungeons::frozen_wall::complete_at(cells, g, i) {
                 continue;
             }
-            let low = if filled[i] {
-                height
-            } else {
-                shape_for_source(&tile.source).surface_height(g.tile_height)
-            };
+            let low = if filled[i] { height } else { landing(i, tile) };
             if low >= height {
                 continue;
             }
@@ -406,7 +427,7 @@ pub(super) fn build(frame: &VisualWorldFrame, g: &GridGeometry) -> SurfaceMeshDa
                 if boundary {
                     // A complete frozen mass in the retained source halo
                     // already supplies this room-facing boundary wall too.
-                    if ice
+                    if tall_ice
                         && neighbor.is_some_and(|j| {
                             modeled_dungeons::frozen_wall::complete_at(cells, g, j)
                         })
@@ -484,10 +505,10 @@ pub(super) fn build(frame: &VisualWorldFrame, g: &GridGeometry) -> SurfaceMeshDa
                 // shape is not the rendered wall height. Closing above that
                 // raw height duplicates the existing wall on the same plane,
                 // producing interleaved pale and blue triangles.
-                if ice && modeled_dungeons::frozen_wall::complete_at(&cells, g, j) {
+                if tall_ice && modeled_dungeons::frozen_wall::complete_at(&cells, g, j) {
                     continue;
                 }
-                let low = shape_for_source(&cells[j].source).surface_height(g.tile_height);
+                let low = landing(j, cells[j]);
                 if low >= height {
                     continue;
                 }
@@ -542,6 +563,55 @@ pub(super) fn build(frame: &VisualWorldFrame, g: &GridGeometry) -> SurfaceMeshDa
 mod tests {
     use super::*;
     use bevy::prelude::{IVec2, UVec2, Vec2};
+
+    fn build(frame: &VisualWorldFrame, g: &GridGeometry) -> SurfaceMeshData {
+        super::build(frame, g, None)
+    }
+
+    #[test]
+    fn voyageurs_ceiling_requires_a_complete_frozen_drawing_inside_the_room() {
+        let g = GridGeometry {
+            width: 4,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: -16.,
+            origin_z: -16.,
+        };
+        let mut frame = VisualWorldFrame {
+            source_map_size_core_tiles: Some(UVec2::splat(2)),
+            tiles: (0..16)
+                .map(|i| VisualTile {
+                    column: i % 4,
+                    row: i / 4,
+                    texture: Handle::default(),
+                    animation_frames: None,
+                    priority: false,
+                    source: VisualTileSource {
+                        tileset_id: "ice_path".into(),
+                        metatile_id: 0x47,
+                        subtile_column: (i % 4) as u8,
+                        subtile_row: (i / 4) as u8,
+                        tile_index: if i == 7 { 0x3d } else { 0x3c },
+                    },
+                })
+                .collect(),
+            ..Default::default()
+        };
+        for map in ["MnVoyageursIce1F", "MnVoyageursIceB1F"] {
+            frame.map_id = map.into();
+            assert_eq!(void_cells(&frame, &g).len(), 16);
+            frame.tiles[7].source.tile_index = 0x3c;
+            assert!(void_cells(&frame, &g).is_empty());
+            frame.tiles[7].source.tile_index = 0x3d;
+            frame.grid_origin.x = -1;
+            assert!(void_cells(&frame, &g).is_empty());
+            frame.grid_origin.x = 0;
+        }
+        frame.map_id = "IcePath1F".into();
+        assert!(void_cells(&frame, &g).is_empty());
+    }
+
     #[test]
     fn complete_frozen_halo_already_closes_the_low_map_boundary() {
         let g = GridGeometry {

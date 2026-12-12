@@ -418,6 +418,11 @@ impl PropKind {
 /// Exact resolved source/path handling. In particular, gfx/icons/monster.png
 /// cannot accidentally claim the unrelated sprite family's representation.
 pub(crate) fn prop_kind_for_source(source: &str) -> Option<PropKind> {
+    match source {
+        "mn_player_m_bike" | "mn_city_cyclist_m" => return Some(PropKind::ChrisBike),
+        "mn_player_f_bike" | "mn_city_cyclist_f" => return Some(PropKind::KrisBike),
+        _ => {}
+    }
     // The publisher supplies only the currently resolved visible species and
     // actual bitmap source. Never recover a species from a shared icon family.
     let identity = source
@@ -426,6 +431,24 @@ pub(crate) fn prop_kind_for_source(source: &str) -> Option<PropKind> {
         .or_else(|| source.strip_prefix("display:").map(|id| (id, true)));
     if let Some((identity, display)) = identity {
         let (species, art) = identity.split_once(':')?;
+        if let Some(id) = crate::regional_species::actor_id(species, art) {
+            return Some(if display {
+                PropKind::ExactDisplay(id)
+            } else {
+                PropKind::ExactSpecies(id)
+            });
+        }
+        // A party member's letter comes from its DVs. Generic UNOWN actors
+        // and displays retain their original model when no form is supplied.
+        if !display
+            && art == "icon_monster"
+            && let Some([letter]) = species.strip_prefix("UNOWN_").map(str::as_bytes)
+            && letter.is_ascii_uppercase()
+        {
+            return Some(PropKind::ExactSpecies(
+                Species::Unown(*letter - b'A').name(),
+            ));
+        }
         // Only the explicitly published bedroom ornament receives a board.
         // The raw Surf avatar and actual mounted Pikachu keep their own paths.
         if display && species == "PIKACHU" && art == "surfing_pikachu" {

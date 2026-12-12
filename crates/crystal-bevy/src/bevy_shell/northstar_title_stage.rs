@@ -1,12 +1,72 @@
 //! One star-led entrance, followed by a quiet pulse before Kettlurk gathers.
 use image::{Rgba, RgbaImage};
 
+use super::keepsakes_lake;
 use super::northstar_opening::{LOOP_FRAMES, REVEAL_FRAMES};
 
 const STAR: Rgba<u8> = Rgba([68, 101, 120, 255]);
 const WATER: Rgba<u8> = Rgba([74, 139, 156, 255]);
 const LIGHT: Rgba<u8> = Rgba([123, 190, 198, 255]);
 const MIST: Rgba<u8> = Rgba([198, 231, 231, 255]);
+
+/// Follow the reach of each hand. Water climbs toward the near wrist on
+/// the intake and leaves the other wrist as the current crosses the torso.
+/// Each arc meets the lake at its own depth and seeds a short impact ring.
+pub(super) fn spray(out: &mut RgbaImage, frame: u32) {
+    let phase = frame as i32 - REVEAL_FRAMES as i32;
+    for side in [-1, 1] {
+        let intake = phase >= 0 && side < 0;
+        let age = if phase < 0 {
+            frame as i32 - 74
+        } else if intake {
+            phase - 18
+        } else {
+            phase - 373
+        };
+        if !(0..105).contains(&age) {
+            continue;
+        }
+        for i in 0..11 {
+            let elapsed = age - i * 3;
+            let duration = 37 + (i * 7) % 21;
+            let depth = i * 5 % 9;
+            let lake_x = 80 + side * (59 + i * 13 % 19);
+            let lake_y = 120 + depth;
+            let impact = if intake { elapsed } else { elapsed - duration };
+            if (0..20).contains(&impact) && i % 3 == 0 {
+                keepsakes_lake::ring(
+                    out,
+                    lake_x,
+                    lake_y,
+                    impact / 2,
+                    if impact < 8 { LIGHT } else { WATER },
+                );
+            }
+            if !(0..duration).contains(&elapsed) {
+                continue;
+            }
+            let t = if intake { duration - elapsed } else { elapsed };
+            // Ballistic flight between the wrist and the water surface.
+            let wrist = 80 + side * 46;
+            let x = wrist + (lake_x - wrist) * t / duration;
+            let y = 103 + (lake_y - 103) * t / duration - t * (duration - t) / 31;
+            let ink = if depth < 3 {
+                WATER
+            } else if i % 2 == 0 {
+                LIGHT
+            } else {
+                MIST
+            };
+            keepsakes_lake::put(out, x, y, ink);
+            if depth > 3 {
+                keepsakes_lake::put(out, x, y + 1, LIGHT);
+            }
+            if depth > 6 {
+                keepsakes_lake::put(out, x + side, y, WATER);
+            }
+        }
+    }
+}
 
 /// Draws the existing star and two brief side-water crests behind the creature.
 /// The hollow, planted feet and lettering are outside this layer's paint area.
@@ -17,6 +77,20 @@ pub(super) fn draw(out: &mut RgbaImage, title: &RgbaImage, frame: u32) {
         }
         if (44..80).contains(&frame) {
             gather_water(out, title, ((frame - 44) / 4) as usize);
+        }
+        // Two plumes peel away from the wrists at full extension.
+        if (80..116).contains(&frame) {
+            let t = ((frame - 80) / 4) as i32;
+            for i in 0..3 {
+                let x = 24 - t * (i + 1);
+                let y = 106 - (8 - t) * t * (i + 1) / 5 + 2 * t;
+                for x in [x, 159 - x] {
+                    if (0..160).contains(&x) {
+                        out.put_pixel(x as u32, y as u32, if t < 6 { MIST } else { LIGHT });
+                        out.put_pixel(x as u32, y as u32 + 1, WATER);
+                    }
+                }
+            }
         }
     } else {
         let phase = (frame - REVEAL_FRAMES) % LOOP_FRAMES;

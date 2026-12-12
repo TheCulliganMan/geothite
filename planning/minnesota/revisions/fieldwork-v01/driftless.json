@@ -1,0 +1,29 @@
+{
+  "bounds": [42, 20, 45, 23],
+  "grass": [
+    { "species": "DRIPTIP", "level": 5 },
+    { "species": "TESSLARV", "level": 5 },
+    { "species": "PODLET", "level": 5 },
+    { "species": "DEWDANT", "level": 6 },
+    { "species": "HUSHISS", "level": 6 },
+    { "species": "NIBBIN", "level": 7 },
+    { "species": "RUSTLEBEE", "level": 7 }
+  ],
+  "trainers": [
+    {
+      "id": "MN_R01_T01",
+      "party": [{ "species": "NIBBIN", "before": 2, "level": 4 }]
+    },
+    {
+      "id": "MN_R01_T02",
+      "party": [
+        { "species": "DEWDANT", "before": 3, "level": 5 },
+        { "species": "TAPDUCK", "before": 3, "level": 5 }
+      ]
+    },
+    {
+      "id": "MN_R01_T03",
+      "party": [{ "species": "NIBBIN", "before": 4, "level": 7, "learn": "QUICK_ATTACK" }]
+    }
+  ]
+}

@@ -70,6 +70,19 @@ pub enum ClientMessage {
         query: String,
         offset: usize,
     },
+    /// Browse trainers in this world who are accepting remote invitations.
+    LinkList {
+        offset: usize,
+    },
+    /// Advertise one link mode for five minutes, or withdraw with `None`.
+    LinkOffer {
+        kind: Option<MatchMode>,
+    },
+    /// Invite a listed trainer. The server verifies the listing and mode.
+    LinkRequest {
+        target_user_id: String,
+        kind: MatchMode,
+    },
     Leaderboard {
         metric: String,
         offset: usize,
@@ -171,6 +184,14 @@ pub struct SocialUser {
     pub online: bool,
 }
 
+/// A temporary, opt-in listing. Trainers' locations stay private.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LinkListing {
+    pub user_id: String,
+    pub display_name: String,
+    pub kind: MatchMode,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ServerMessage {
@@ -185,6 +206,13 @@ pub enum ServerMessage {
         offset: usize,
         total: usize,
         users: Vec<SocialUser>,
+    },
+    /// One page of other trainers' offers and the caller's own advertised mode.
+    LinkBoard {
+        offset: usize,
+        total: usize,
+        own: Option<MatchMode>,
+        offers: Vec<LinkListing>,
     },
     Welcome {
         protocol_version: u16,
@@ -280,13 +308,16 @@ pub enum HostedConnectionError {
 fn decode_server_message(text: &str) -> Result<ServerMessage, HostedConnectionError> {
     let message: ServerMessage = serde_json::from_str(text)
         .map_err(|error| HostedConnectionError::Decode(error.to_string()))?;
-    if let ServerMessage::Error { code, message } = &message {
-        if !matches!(code.as_str(), "invalid_request" | "chat_error") {
-            return Err(HostedConnectionError::Server {
-                code: code.clone(),
-                message: message.clone(),
-            });
-        }
+    if let ServerMessage::Error { code, message } = &message
+        && !matches!(
+            code.as_str(),
+            "invalid_request" | "chat_error" | "link_error"
+        )
+    {
+        return Err(HostedConnectionError::Server {
+            code: code.clone(),
+            message: message.clone(),
+        });
     }
     Ok(message)
 }
@@ -603,6 +634,7 @@ impl HostedLinkSession {
         if !matches!(
             &message,
             ClientMessage::SocialList { .. }
+                | ClientMessage::LinkList { .. }
                 | ClientMessage::Leaderboard { .. }
                 | ClientMessage::GameStats { .. }
                 | ClientMessage::TradeCompleted { .. }
@@ -822,7 +854,7 @@ mod social_protocol_tests {
 
     #[test]
     fn routine_rejections_are_delivered_without_tearing_down_the_connection() {
-        for code in ["invalid_request", "chat_error"] {
+        for code in ["invalid_request", "chat_error", "link_error"] {
             let message = ServerMessage::Error {
                 code: code.into(),
                 message: "try again".into(),

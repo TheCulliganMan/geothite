@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Northstar · Sound Explorer</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg hidden xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 5.7a5.6 5.6 0 0 0-8 0L12 6.6l-.9-.9A5.6 5.6 0 0 0 3.2 14L12 22l8.8-8a5.7 5.7 0 0 0 0-8.3Z"/></symbol>
+  <symbol id="i-cry" viewBox="0 0 24 24"><path d="M2 11v3m5-8v12m5-16v20m5-15v10m5-7v4"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="5.5" cy="18" rx="3.5" ry="3"/><ellipse cx="17.5" cy="16" rx="3.5" ry="3"/></symbol>
+  <symbol id="i-effects" viewBox="0 0 24 24"><path d="m14 2-11 12h8l-1 8 11-13h-8z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M5 5v14M20 5 9 12l11 7Z" fill="currentColor" stroke-width="2.6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M19 5v14M4 5l11 7-11 7Z" fill="currentColor" stroke-width="2.6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="m6 4 13 8-13 8Z" stroke-width="3.3"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4h4v16H5zm10 0h4v16h-4z"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="m16 2 4 4-4 4M4 11v-1a4 4 0 0 1 4-4h12m-12 8-4 4 4 4m12-9v1a4 4 0 0 1-4 4H4"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h2c6 0 8 12 14 12h2M3 18h2c2 0 3.5-1.4 5-3m4-6c1.5-2 3-3 5-3h2m-3-3 3 3-3 3m0 6 3 3-3 3"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zm4 5a4.5 4.5 0 0 1 0 6m3-10a9 9 0 0 1 0 14"/></symbol>
+  <symbol id="i-muted" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zm5 5 6 6m0-6-6 6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2.5"/><path d="M5 9h.2M9.5 9h.2M14 9h.2M18.5 9h.2M5 12h.2M9.5 12h.2M14 12h.2M18.5 12h.2M9 15.4h6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M4 6h10M4 12h7m-7 6h4m10-12v13m-3-3 3 3 3-3"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+</svg>
+<header>
+  <svg class="brand" width="41" height="41" viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="#72efc4" d="M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z"/>
+    <path fill="#16223a" d="M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4Z"/>
+    <path fill="#fff0a8" d="M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z"/>
+  </svg>
+  <div class="wordmark">Northstar</div>
+  <h1>Sound Explorer</h1>
+  <button id="help" title="Keyboard shortcuts" aria-label="Keyboard shortcuts" data-icon="keyboard"></button>
+  <div class="volume">
+    <button id="mute" title="Mute" aria-label="Mute" data-icon="volume"></button>
+    <input type="range" id="volume" value="65" aria-label="Volume">
+  </div>
+</header>
+<main>
+<section class="player panel" aria-label="Sound player">
+  <div class="cover" style="background-image:url({{PANORAMA}})">
+    <span id="badge"></span>
+    <span class="shadow"></span>
+    <img id="portrait" alt="">
+    <svg id="tape" hidden viewBox="0 0 96 64" aria-hidden="true" shape-rendering="crispEdges">
+      <path fill="#141532" d="M3 0h90v3h3v58h-3v3H3v-3H0V3h3z"/>
+      <path fill="#655687" d="M4 3h88v2h1v53h-2v2H5v-2H3V5h1z"/>
+      <path fill="#a994bc" d="M4 3h88v2H4zM3 5h2v51H3z"/>
+      <path fill="#fff0c2" d="M9 9h78v35H9z"/>
+      <path fill="#ffa27a" d="M9 28h78v6H9z"/>
+      <path fill="#f26570" d="M9 34h78v5H9z"/>
+      <path fill="#994570" d="M9 39h78v5H9z"/>
+      <path fill="#1b1932" d="M22 19h52v2h3v16h-3v2H22v-2h-3V21h3zM15 13h27v2H15zm30 0h6v2h-6z"/>
+      <path fill="#71cebc" d="M40 24h16v10H40z"/>
+      <g fill="none" stroke="#ecdfbe" stroke-width="4" stroke-dasharray="5 2" class="reel">
+        <circle cx="29" cy="29" r="5.5"/><circle cx="67" cy="29" r="5.5"/>
+      </g>
+      <path fill="#28213e" d="M21 49h54l5 13H16z"/>
+      <path fill="#9b87aa" d="M27 53h5v5h-5zm37 0h5v5h-5z"/>
+    </svg>
+    <svg id="speaker" hidden viewBox="0 0 40 32" aria-hidden="true" shape-rendering="crispEdges">
+      <path fill="#141532" d="M12 6V2h2V0h12v2h2v4h8v1h1v1h1v20h-1v1h-1v1h-2v2h-5v-2H11v2H6v-2H4v-1H3v-1H2V8h1V7h1V6zm3 0h10V3H15z" fill-rule="evenodd"/>
+      <path fill="#837697" d="M14 1h12v1H14zm-1 2h1v3h-1zm13 0h1v3h-1z"/>
+      <path fill="#a94c45" d="M4 7h32v1h1v20h-1v1H4v-1H3V8h1z"/>
+      <path fill="#efa15f" d="M4 7h30v1h1v19H4v-1H3V8h1z"/>
+      <path fill="#ffe4a2" d="M4 7h30v1H4zM3 8h1v17H3zM5 9h20v17H5z"/>
+      <path fill="#28213e" d="M5 9h20v16H5zm22 0h6v16h-6z"/>
+      <path fill="#625381" d="M11 10h8v1h2v2h1v2h1v4h-1v2h-1v2h-2v1h-8v-1H9v-2H8v-2H7v-4h1v-2h1v-2h2z"/>
+      <path fill="#b398b8" d="M11 10h8v1h-8zm-2 1h2v2H9zm-1 2h1v2H8z"/>
+      <g class="cone">
+        <path fill="#141532" d="M12 11h6v1h2v2h1v6h-1v2h-2v1h-6v-1h-2v-2H9v-6h1v-2h2z"/>
+        <path fill="#509da2" d="M13 13h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z"/>
+        <path fill="#83edcf" d="M13 13h4v1h1v4h-1v1h-5v-5h1z"/>
+        <path fill="#fff0c2" d="M13 14h3v1h-2v2h-1z"/>
+      </g>
+      <path fill="#ff7266" d="M29 10h2v2h-2z"/>
+      <path fill="#fff0c2" d="M29 14h2v1h1v2h-1v1h-2v-1h-1v-2h1z"/>
+      <path fill="#655687" d="M30 14h1v2h-1zm-2 6h4v1h-4zm0 2h4v1h-4z"/>
+    </svg>
+  </div>
+  <div class="transport">
+    <div class="details">
+      <h2 id="name" aria-live="polite"></h2>
+      <div id="types"></div>
+      <button id="save" data-icon="heart" aria-label="Favorite"></button>
+      <button id="download" data-icon="download" title="Download WAV" aria-label="Download WAV"></button>
+    </div>
+    <div id="note"></div>
+    <div class="timeline">
+      <div id="wave" aria-hidden="true"></div>
+      <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Playback position">
+    </div>
+    <div class="times"><span id="elapsed"></span><span id="duration"></span></div>
+    <div class="buttons">
+      <button id="random" title="Play a random sound" aria-label="Play a random sound" data-icon="shuffle"></button>
+      <button id="prev" title="Previous sound" aria-label="Previous sound" data-icon="prev"></button>
+      <button id="play" title="Play" aria-label="Play" data-icon="play"></button>
+      <button id="next" title="Next sound" aria-label="Next sound" data-icon="next"></button>
+      <button id="loop" title="Loop recording" aria-label="Loop recording" aria-pressed="false" data-icon="loop"></button>
+    </div>
+  </div>
+  <div id="related"></div>
+</section>
+<section class="library panel" aria-label="Sound library">
+  <nav aria-label="Collections">
+    <button data-tab="cries" aria-pressed="true"><svg><use href="#i-cry"/></svg>Cries<span></span></button>
+    <button data-tab="music" aria-pressed="false"><svg><use href="#i-music"/></svg>Music<span></span></button>
+    <button data-tab="effects" aria-pressed="false"><svg><use href="#i-effects"/></svg>Sound Effects<span></span></button>
+    <button data-tab="favorites" aria-pressed="false"><svg><use href="#i-heart"/></svg>Favorites<span></span></button>
+  </nav>
+  <div class="tools">
+    <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" aria-label="Search sounds" autocomplete="off" spellcheck="false"></label>
+    <label class="select"><svg><use href="#i-filter"/></svg><span id="filterName"></span><svg><use href="#i-down"/></svg><select id="filter" aria-label="Filter"></select></label>
+    <label class="select sort" title="Sort"><svg><use href="#i-sort"/></svg><span id="sortName"></span><svg><use href="#i-down"/></svg>
+      <select id="sort" aria-label="Sort by"><option value="default">Dex #</option><option value="name">A–Z</option><option value="short">Shortest</option><option value="long">Longest</option></select>
+    </label>
+  </div>
+  <div id="edition" hidden>
+    <span id="editionCount" role="status"></span>
+    <button id="allCries"></button>
+  </div>
+  <div id="list" role="list" aria-label="Recordings"></div>
+  <div id="empty" hidden><p></p><button></button></div>
+</section>
+</main>
+<dialog aria-labelledby="shortcuts">
+  <div><h2 id="shortcuts">Keyboard shortcuts</h2><button data-icon="close" aria-label="Close"></button></div>
+  <p>Play or pause <kbd>Space</kbd></p><p>Previous or next <span><kbd>←</kbd> <kbd>→</kbd></span></p>
+  <p>Search <kbd>/</kbd></p><p>Toggle favorite <kbd>F</kbd></p><p>Loop <kbd>L</kbd></p><p>Random sound <kbd>R</kbd></p><p>Mute <kbd>M</kbd></p>
+</dialog>
+<dialog id="score" aria-labelledby="scoreTitle">
+  <div><h2 id="scoreTitle"></h2><button id="exitScore" data-icon="close" aria-label="Close score"></button></div>
+  <div id="voices" aria-label="Listen to a part">
+    <button>Full mix</button><button>Pulse 1</button><button>Pulse 2</button><button>Bass</button><button>Drums</button>
+  </div>
+  <section id="paper">
+    <svg id="roll" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <i></i>
+    <input id="scrub" type="range" min="0" step="0.01" aria-label="Seek within these bars">
+  </section>
+  <div id="measures"></div>
+  <div id="barNav">
+    <button id="scorePlay">Play</button><button id="backPage" aria-label="Previous eight bars">−8</button>
+    <span id="measure"></span><button id="nextPage" aria-label="Next eight bars">+8</button>
+  </div>
+  <div id="audition">
+    <button id="opening">Play opening</button>
+    <button id="refrain">Loop start</button>
+    <button id="hearLoop" title="Play the last two bars into the returning phrase">Hear loop</button>
+  </div>
+  <p id="cueNote"></p>
+</dialog>
+<div id="message" role="status" hidden></div>
+<noscript>Enable JavaScript to use this offline player.</noscript>
+<!--LIBRARY-->
+</body>
+</html>

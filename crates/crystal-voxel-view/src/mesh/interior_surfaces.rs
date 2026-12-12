@@ -134,7 +134,10 @@ fn woven_house_map(map:&str)->bool {WOVEN_HOUSE_MAPS.contains(&map)}
 fn reviewed_native_room(map: &str) -> bool {
     // These houses share the complete source drawings used by the native
     // furniture and wall matchers. Read their own atlas palette in both regions.
-    woven_house_map(map) || matches!(map,
+    // Minnesota rooms also use the source-authenticated house kits. All
+    // furnishings below still require their own complete atlas drawings.
+    (map.starts_with("Mn") && !crate::minnesota::outdoors(map) && !crate::minnesota::cave(map))
+        || woven_house_map(map) || matches!(map,
         "PlayersHouse1F" | "PlayersHouse2F" | "BillsHouse"
         | "BillsOlderSistersHouse"
         | "BluesHouse"
@@ -288,11 +291,11 @@ fn interior_floor(map: &str, source: &VisualTileSource) -> Option<InteriorFloor>
     if kanto_native_floor_map(map) && source.tileset_id.as_ref()=="pokecenter"
         && source.tile_index==1 && source.subtile_column<4
         && ((source.subtile_row==2 && (matches!(source.metatile_id,5|6|7) || source.metatile_id==0x38 && source.subtile_column<2
-            || map.ends_with("Pokecenter1F") && match source.metatile_id {
+            || crate::pokecenter::is_lobby(map) && match source.metatile_id {
                 2=>source.subtile_column>=2,3=>source.subtile_column<3,
                 8=>source.subtile_column<2,19=>true,42=>source.subtile_column>=1,
                 _=>false,
-            })) || map.ends_with("Pokecenter1F")&&source.metatile_id==12
+            })) || crate::pokecenter::is_lobby(map)&&source.metatile_id==12
                 &&source.subtile_row==0&&source.subtile_column>=2) {
         return matches!(shape_for_source_on_map(map,source),CellShape::Flat|CellShape::PlaneAt{height:0.})
             .then_some(NativeRoom);

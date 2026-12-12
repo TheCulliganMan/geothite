@@ -127,7 +127,8 @@ export async function loadWasm(init, url, label, report) {
     throw error;
   }
 }
-export function mountAssetProgress(container, labels) {
+export function mountAssetProgress(container, labels, status) {
+  const { ownerDocument: document } = container;
   const rows = new Map();
   const format = bytes => `${(bytes / 1048576).toFixed(1)} MiB`;
   const report = ({ label, loaded = 0, total = null, phase = 'waiting', error }) => {
@@ -147,8 +148,17 @@ export function mountAssetProgress(container, labels) {
       phase === 'ready' ? `${format(loaded)} · Ready` :
       phase === 'cached' ? `${format(loaded)} · From device cache` :
       phase === 'initializing' ? 'Initializing…' : phase === 'error' ? error : phase === 'connecting' ? 'Connecting…' : 'Waiting';
-    if ((phase === 'downloading' && total) || ['downloaded', 'cached', 'ready'].includes(phase)) row.bar.value = total ? loaded / total : 1;
+    if ((phase === 'downloading' && total) || ['downloaded', 'cached', 'ready', 'initializing'].includes(phase)) row.bar.value = total ? loaded / total : 1;
     else row.bar.removeAttribute('value');
+    // Announce phase changes, not every network chunk. Individual progress
+    // elements retain the exact transfer values, even while Rust initializes.
+    if (status) {
+      const phases = [...rows.values()].map(row => row.element.dataset.phase);
+      const message = phases.includes('downloading') ? 'Downloading game…'
+        : phases.some(phase => ['downloaded', 'initializing', 'ready'].includes(phase)) ? 'Starting game…'
+        : 'Connecting…';
+      if (status.textContent !== message) status.textContent = message;
+    }
   };
   labels.forEach(label => report({ label }));
   return report;

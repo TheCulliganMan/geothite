@@ -9,6 +9,15 @@ use anyhow::{Context, Result, ensure};
 /// Returns errors for empty/incomplete stereo frames, a RIFF size overflow,
 /// or file I/O failure. Creates the file; its parent directory must exist.
 pub fn write_canonical_wav(path: &Path, samples: &[i16]) -> Result<()> {
+    fs::write(path, canonical_wav(samples)?)
+        .with_context(|| format!("write listening WAV {}", path.display()))
+}
+
+/// Encode canonical stereo PCM as RIFF WAV bytes for an in-memory export.
+///
+/// # Errors
+/// Rejects empty input, partial stereo frames and lengths outside RIFF's range.
+pub fn canonical_wav(samples: &[i16]) -> Result<Vec<u8>> {
     ensure!(
         !samples.is_empty() && samples.len().is_multiple_of(2),
         "WAV needs complete stereo frames"
@@ -33,6 +42,5 @@ pub fn write_canonical_wav(path: &Path, samples: &[i16]) -> Result<()> {
     bytes.extend_from_slice(b"data");
     bytes.extend_from_slice(&size.to_le_bytes());
     bytes.extend(samples.iter().flat_map(|sample| sample.to_le_bytes()));
-    fs::write(path, bytes).with_context(|| format!("write listening WAV {}", path.display()))?;
-    Ok(())
+    Ok(bytes)
 }

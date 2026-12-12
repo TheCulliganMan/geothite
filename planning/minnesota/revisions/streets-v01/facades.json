@@ -1,0 +1,1223 @@
+{
+  "WindowEast": {
+    "left": 0,
+    "rows": [
+      "entry glass"
+    ]
+  },
+  "NorthwoodsArena": {
+    "left": 2,
+    "rows": [
+      "nwest snow-cedar-1-1 snow-cedar-1-2 snow-cedar-1-1 snow-cedar-1-2 neast",
+      "cedar snow-cedar-2-1 snow-cedar-2-2 snow-cedar-2-1 snow-cedar-2-2 cedar",
+      "timber sash . . sash timber",
+      "timber sash entry cup sash timber"
+    ]
+  },
+  "LogCabin": {
+    "left": 1,
+    "rows": [
+      "nwest frost frost neast",
+      "cedar oriel timber cedar",
+      "cedar-knee-1-1 windowBox sash cedar-knee-1-2",
+      "sash entry sash timber"
+    ]
+  },
+  "IceHouseClinic": {
+    "left": 1,
+    "rows": [
+      "nwest snow-cedar-1-1 snow-cedar-1-2 neast",
+      "cedar-knee-1-1 snow-cedar-2-1 snow-cedar-2-2 cedar-knee-1-2",
+      "red-awning heart red-awning red-awning",
+      "windowBox entry . ."
+    ]
+  },
+  "ForestCabin": {
+    "left": 1,
+    "rows": [
+      "nwest frost frost neast",
+      "cedar spruce timber cedar",
+      "cedar-knee-1-1 windowBox sash cedar-knee-1-2",
+      "timber entry sash timber"
+    ]
+  },
+  "IceHouseMarket": {
+    "left": 1,
+    "rows": [
+      "nwest snow-cedar-1-1 snow-cedar-1-2 neast",
+      "cedar-knee-1-1 snow-cedar-2-1 snow-cedar-2-2 cedar-knee-1-2",
+      "blue-awning bag blue-awning blue-awning",
+      "oriel entry . ."
+    ]
+  },
+  "LumberClock": {
+    "left": 1,
+    "rows": [
+      "nwest station-1-1 station-1-2 neast",
+      "cedar station-2-1 station-2-2 cedar",
+      "timber sash sash timber",
+      "cedar-knee-1-1 trellis trellis cedar-knee-1-2",
+      "timber entry windowBox timber"
+    ]
+  },
+  "SurveyorsCabin": {
+    "left": 1,
+    "rows": [
+      "timber compass-1-1 compass-1-2 timber",
+      "cedar-knee-1-1 compass-2-1 compass-2-2 cedar-knee-1-2",
+      "timber entry sash timber"
+    ]
+  },
+  "LumberClinic": {
+    "left": 1,
+    "rows": [
+      "slate slate slate slate",
+      "cedar heart cedar cedar",
+      "red-awning red-awning red-awning red-awning",
+      "glass entry . ."
+    ]
+  },
+  "LumberMarket": {
+    "left": 1,
+    "rows": [
+      "slate slate slate slate",
+      "cedar bag cedar cedar",
+      "blue-awning blue-awning blue-awning blue-awning",
+      "glass entry . ."
+    ]
+  },
+  "LumberArena": {
+    "left": 2,
+    "rows": [
+      "slate slate slate slate slate slate",
+      "cedar glass spruce cedar glass cedar",
+      "cedar glass . . glass cedar",
+      "cedar glass entry cup glass cedar"
+    ]
+  },
+  "LumberPost": {
+    "left": 1,
+    "rows": [
+      "slate slate slate slate",
+      "cedar spruce cedar cedar",
+      "cedar glass glass cedar",
+      "glass entry glass cedar"
+    ]
+  },
+  "porchGoods": {
+    "left": 1,
+    "rows": [
+      ". bag",
+      "glass entry"
+    ]
+  },
+  "DetroitLakesClinic": {
+    "left": 1,
+    "rows": [
+      "gwest DetroitLakes-dormer-1-1 DetroitLakes-dormer-1-2 geast",
+      "glacier DetroitLakes-dormer-2-1 DetroitLakes-dormer-2-2 glacier",
+      "red-awning heart red-awning red-awning",
+      "glass entry . ."
+    ]
+  },
+  "DetroitLakesMarket": {
+    "left": 1,
+    "rows": [
+      "gwest DetroitLakes-dormer-1-1 DetroitLakes-dormer-1-2 geast",
+      "glacier DetroitLakes-dormer-2-1 DetroitLakes-dormer-2-2 glacier",
+      "blue-awning bag blue-awning blue-awning",
+      "glass entry . ."
+    ]
+  },
+  "BoatClub": {
+    "left": 1,
+    "rows": [
+      "gwest glacier glacier geast",
+      "timber skiff-1-1 skiff-1-2 timber",
+      "timber sail sash timber",
+      "timber entry sash timber"
+    ]
+  },
+  "CanoePost": {
+    "left": 1,
+    "rows": [
+      "timber skiff-1-1 skiff-1-2 timber",
+      "blue-awning sail blue-awning blue-awning",
+      "glass entry glass timber"
+    ]
+  },
+  "LakeHouse": {
+    "left": 1,
+    "rows": [
+      "gwest glacier glacier geast",
+      "glacier glacier glacier glacier",
+      "timber sash sash timber",
+      "timber entry sash timber"
+    ]
+  },
+  "slatePorchPlain": {
+    "left": 1,
+    "rows": [
+      "west coping coping east",
+      "slate slate slate slate",
+      ". . . .",
+      "glass entry . glass"
+    ]
+  },
+  "HarborArena": {
+    "left": 2,
+    "rows": [
+      "west bridge-1-1 bridge-1-2 bridge-1-3 bridge-1-4 east",
+      "sash bridge-2-1 bridge-2-2 bridge-2-3 bridge-2-4 sash",
+      "clinker sash . . sash clinker",
+      "clinker timber entry cup timber clinker"
+    ]
+  },
+  "slateClinic": {
+    "left": 1,
+    "rows": [
+      "stepW slate slate stepE",
+      "slate heart slate slate",
+      "red-awning red-awning red-awning red-awning",
+      "glass entry . ."
+    ]
+  },
+  "slateMarket": {
+    "left": 1,
+    "rows": [
+      "stepW slate slate stepE",
+      "slate bag slate slate",
+      "blue-awning blue-awning blue-awning blue-awning",
+      "glass entry . ."
+    ]
+  },
+  "slatePorchHarbor": {
+    "left": 1,
+    "rows": [
+      "west coping coping east",
+      "slate slate slate slate",
+      ". sail . .",
+      "glass entry . glass"
+    ]
+  },
+  "porchPlain": {
+    "left": 1,
+    "rows": [
+      "glass entry"
+    ]
+  },
+  "quayGoods": {
+    "left": 2,
+    "rows": [
+      "west coping coping coping coping east",
+      "slate slate slate slate slate slate",
+      "blue-awning blue-awning blue-awning blue-awning blue-awning blue-awning",
+      "glass glass entry . . glass"
+    ]
+  },
+  "HarborLofts": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate coping east",
+      "cornice sash clinker clinker sash cornice",
+      "clinker windowBox sash sash windowBox clinker",
+      "timber trellis trellis trellis trellis timber",
+      "timber glass timber timber glass timber",
+      "clinker glass entry timber glass clinker"
+    ]
+  },
+  "SteelLofts": {
+    "left": 2,
+    "rows": [
+      "west slate slate slate slate east",
+      "cornice sash clinker clinker sash cornice",
+      "clinker windowBox trellis trellis windowBox clinker",
+      "clinker glass entry timber glass clinker"
+    ]
+  },
+  "Traders": {
+    "left": 1,
+    "rows": [
+      "west coping coping east",
+      "timber spruce sash timber",
+      "timber glass glass timber",
+      "timber entry glass timber"
+    ]
+  },
+  "Courtyard": {
+    "left": 2,
+    "rows": [
+      "west coping coping coping coping east",
+      "cornice sash windowBox windowBox sash cornice",
+      "blue-awning blue-awning bag blue-awning blue-awning blue-awning",
+      "timber glass entry glass glass timber"
+    ]
+  },
+  "Pilots": {
+    "left": 1,
+    "rows": [
+      "west coping coping east",
+      "timber sail sash timber",
+      "blue-awning blue-awning blue-awning blue-awning",
+      "timber entry glass timber"
+    ]
+  },
+  "quayCare": {
+    "left": 2,
+    "rows": [
+      "west coping coping coping coping east",
+      "slate slate slate slate slate slate",
+      ". . heart . . .",
+      "glass glass entry . . glass"
+    ]
+  },
+  "porchHarbor": {
+    "left": 1,
+    "rows": [
+      ". sail",
+      "glass entry"
+    ]
+  },
+  "MaritimeBridge": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash clinker sash clinker sash cornice",
+      "clinker sash sash clinker sash clinker sash clinker sash clinker sash clinker",
+      "timber sash glass timber glass timber glass timber glass timber sash timber",
+      "clinker sash sash clinker sash clinker sash clinker sash clinker sash clinker",
+      "timber sash glass timber glass timber glass timber glass timber sash timber",
+      "cornice trellis trellis trellis trellis cornice cornice trellis trellis cornice sash clinker",
+      "clinker bridge-1-1 bridge-1-2 bridge-1-3 bridge-1-4 clinker sash clinker sash clinker sash clinker",
+      "clinker bridge-2-1 bridge-2-2 bridge-2-3 bridge-2-4 clinker sash clinker sash clinker sash clinker",
+      "clinker bridge-3-1 bridge-3-2 bridge-3-3 bridge-3-4 clinker clinker clinker clinker clinker sash clinker",
+      "timber sash sail sash sash timber timber sash sash timber sash timber",
+      "timber sash entry sash sash timber timber sash sash timber sash timber"
+    ]
+  },
+  "Mariners": {
+    "left": 2,
+    "rows": [
+      "west coping coping coping coping east",
+      "cornice sash windowBox windowBox sash cornice",
+      "blue-awning blue-awning sail blue-awning blue-awning blue-awning",
+      "timber glass entry glass glass timber"
+    ]
+  },
+  "porchCabin": {
+    "left": 1,
+    "rows": [
+      ". spruce",
+      "glass entry"
+    ]
+  },
+  "ElyInfirmary": {
+    "left": 1,
+    "rows": [
+      "nwest snow-pine-1-1 snow-pine-1-2 neast",
+      "pine snow-pine-2-1 snow-pine-2-2 pine",
+      "red-awning heart red-awning red-awning",
+      "windowBox entry . ."
+    ]
+  },
+  "ElyProvisions": {
+    "left": 1,
+    "rows": [
+      "nwest snow-pine-1-1 snow-pine-1-2 neast",
+      "cedar-knee-1-1 snow-pine-2-1 snow-pine-2-2 cedar-knee-1-2",
+      "blue-awning bag blue-awning blue-awning",
+      "oriel entry . ."
+    ]
+  },
+  "HallOfIce": {
+    "left": 3,
+    "rows": [
+      "nwest frost ely-peak-1-1 ely-peak-1-2 ely-peak-1-3 ely-peak-1-4 frost neast",
+      "pine frost ely-peak-2-1 ely-peak-2-2 ely-peak-2-3 ely-peak-2-4 frost pine",
+      "cedar cedar ely-peak-3-1 ely-peak-3-2 ely-peak-3-3 ely-peak-3-1 cedar cedar",
+      "cedar-knee-1-1 windowBox timber compass-1-1 compass-1-2 timber windowBox cedar-knee-1-2",
+      "timber trellis timber compass-2-1 compass-2-2 timber trellis timber",
+      "timber oriel timber entry . timber oriel timber"
+    ]
+  },
+  "HallOfIceEast": {
+    "left": 0,
+    "rows": [
+      "entry"
+    ]
+  },
+  "SailLoft": {
+    "left": 2,
+    "rows": [
+      "stepW setback slate slate setback stepE",
+      "slate glass slate slate glass slate",
+      "blue-awning blue-awning star blue-awning blue-awning blue-awning",
+      "glass glass entry glass glass glass"
+    ]
+  },
+  "Granary": {
+    "left": 1,
+    "rows": [
+      "stepW slate slate stepE",
+      "slate slate slate slate",
+      "timber glass glass timber",
+      "timber entry glass timber"
+    ]
+  },
+  "Fishmonger": {
+    "left": 1,
+    "rows": [
+      "stepW slate slate stepE",
+      "slate fish slate slate",
+      "blue-awning blue-awning blue-awning blue-awning",
+      "glass entry glass timber"
+    ]
+  },
+  "beaconKeeper": {
+    "left": 1,
+    "rows": [
+      "beacon-1-1 beacon-1-2 beacon-1-3 beacon-1-4",
+      "beacon-2-1 beacon-2-2 beacon-2-3 beacon-2-4",
+      "beacon-3-1 beacon-3-2 beacon-3-3 beacon-3-4",
+      "beacon-4-1 beacon-4-2 beacon-4-3 beacon-4-4",
+      "beacon-4-1 beacon-4-2 beacon-4-3 beacon-4-4",
+      "beacon-4-1 beacon-4-2 beacon-4-3 beacon-4-4",
+      "beacon-4-1 beacon-4-2 beacon-4-3 beacon-4-4",
+      "beacon-4-1 beacon-4-2 beacon-4-3 beacon-4-4",
+      "beacon-5-1 beacon-5-2 beacon-5-3 beacon-5-4",
+      "timber entry sail timber"
+    ]
+  },
+  "GrandRapidsInfirmary": {
+    "left": 1,
+    "rows": [
+      "nwest snow-cedar-1-1 snow-cedar-1-2 neast",
+      "cedar snow-cedar-2-1 snow-cedar-2-2 cedar",
+      "red-awning heart red-awning red-awning",
+      "windowBox entry . ."
+    ]
+  },
+  "GrandRapidsProvisions": {
+    "left": 1,
+    "rows": [
+      "nwest snow-cedar-1-1 snow-cedar-1-2 neast",
+      "cedar-knee-1-1 snow-cedar-2-1 snow-cedar-2-2 cedar-knee-1-2",
+      "blue-awning bag blue-awning blue-awning",
+      "oriel entry . ."
+    ]
+  },
+  "WaterWheelDepot": {
+    "left": 1,
+    "rows": [
+      "nwest mill-1-1 mill-1-2 mill-wing-1-1 mill-wing-1-2 neast",
+      "timber mill-2-1 mill-2-2 mill-wing-2-1 mill-wing-2-2 timber",
+      "cedar-knee-1-1 spruce trellis trellis sash cedar-knee-1-2",
+      "timber entry sash timber windowBox timber"
+    ]
+  },
+  "WeatherClinic": {
+    "left": 1,
+    "rows": [
+      "nwest weather-1-1 weather-1-2 neast",
+      "cedar-knee-1-1 weather-2-1 weather-2-2 cedar-knee-1-2",
+      "red-awning heart red-awning red-awning",
+      "windowBox entry . ."
+    ]
+  },
+  "BorderClock": {
+    "left": 1,
+    "rows": [
+      "nwest station-1-1 station-1-2 neast",
+      "timber station-2-1 station-2-2 timber",
+      "blue-awning bag blue-awning blue-awning",
+      "oriel entry . ."
+    ]
+  },
+  "PineInfirmary": {
+    "left": 1,
+    "rows": [
+      "pwest pine pine peast",
+      "pine heart pine pine",
+      "glass entry glass timber"
+    ]
+  },
+  "CedarTrading": {
+    "left": 1,
+    "rows": [
+      "cwest cedar cedar ceast",
+      "cedar bag cedar cedar",
+      "timber entry glass glass"
+    ]
+  },
+  "BluffClinic": {
+    "left": 1,
+    "rows": [
+      "slate slate slate slate",
+      "red-awning heart red-awning red-awning",
+      "glass glass glass glass",
+      "glass entry . ."
+    ]
+  },
+  "RiverMarket": {
+    "left": 1,
+    "rows": [
+      "slate slate slate slate",
+      "slate bag glass slate",
+      "blue-awning blue-awning blue-awning blue-awning",
+      "glass entry . ."
+    ]
+  },
+  "TournamentHall": {
+    "left": 2,
+    "rows": [
+      "slate slate slate slate slate slate",
+      "red-awning red-awning slate slate blue-awning blue-awning",
+      "glass glass . . glass glass",
+      "glass glass entry cup glass glass"
+    ]
+  },
+  "ExchangeArena": {
+    "left": 2,
+    "rows": [
+      "stepW setback slate slate setback stepE",
+      "slate slate clinker clinker slate slate",
+      "cornice glass clinker clinker glass cornice",
+      "clinker clinker cup clinker clinker clinker",
+      "clinker glass . . glass clinker",
+      "clinker glass entry clinker glass clinker"
+    ]
+  },
+  "millGoods": {
+    "left": 3,
+    "rows": [
+      "stepW setback slate slate setback stepE",
+      "slate slate slate slate slate slate",
+      "blue-awning blue-awning blue-awning blue-awning blue-awning blue-awning",
+      "clinker glass clinker entry glass clinker"
+    ]
+  },
+  "millBook": {
+    "left": 3,
+    "rows": [
+      "stepW setback slate slate setback stepE",
+      "slate slate slate slate slate slate",
+      "clinker glass clinker book glass clinker",
+      "clinker glass clinker entry glass clinker"
+    ]
+  },
+  "millPlain": {
+    "left": 3,
+    "rows": [
+      "stepW setback slate slate setback stepE",
+      "slate slate slate slate slate slate",
+      "clinker glass clinker glass glass clinker",
+      "clinker glass clinker entry glass clinker"
+    ]
+  },
+  "millCabin": {
+    "left": 3,
+    "rows": [
+      "stepW setback slate slate setback stepE",
+      "slate slate slate slate slate slate",
+      "clinker glass clinker spruce glass clinker",
+      "clinker glass clinker entry glass clinker"
+    ]
+  },
+  "MoorheadClinic": {
+    "left": 1,
+    "rows": [
+      "cwest snow-cedar-1-1 snow-cedar-1-2 ceast",
+      "cedar snow-cedar-2-1 snow-cedar-2-2 cedar",
+      "red-awning heart red-awning red-awning",
+      "glass entry . ."
+    ]
+  },
+  "MoorheadMarket": {
+    "left": 1,
+    "rows": [
+      "cwest snow-cedar-1-1 snow-cedar-1-2 ceast",
+      "cedar snow-cedar-2-1 snow-cedar-2-2 cedar",
+      "blue-awning bag blue-awning blue-awning",
+      "glass entry . ."
+    ]
+  },
+  "RochesterClinic": {
+    "left": 1,
+    "rows": [
+      "pwest snow-pine-1-1 snow-pine-1-2 peast",
+      "pine snow-pine-2-1 snow-pine-2-2 pine",
+      "red-awning heart red-awning red-awning",
+      "glass entry . ."
+    ]
+  },
+  "RochesterMarket": {
+    "left": 1,
+    "rows": [
+      "pwest snow-pine-1-1 snow-pine-1-2 peast",
+      "pine snow-pine-2-1 snow-pine-2-2 pine",
+      "blue-awning bag blue-awning blue-awning",
+      "glass entry . ."
+    ]
+  },
+  "ClinicDistrictGym": {
+    "left": 2,
+    "rows": [
+      "pwest pine snow-pine-1-1 snow-pine-1-2 pine peast",
+      "pine pine snow-pine-2-1 snow-pine-2-2 pine pine",
+      "clinker sash . . sash clinker",
+      "clinker timber entry cup timber clinker"
+    ]
+  },
+  "pinePorchPlain": {
+    "left": 1,
+    "rows": [
+      "pwest pine pine peast",
+      "pine pine pine pine",
+      ". . . .",
+      "glass entry . glass"
+    ]
+  },
+  "pinePorchInn": {
+    "left": 1,
+    "rows": [
+      "pwest pine pine peast",
+      "pine pine pine pine",
+      ". star . .",
+      "glass entry . glass"
+    ]
+  },
+  "StCloudClinic": {
+    "left": 1,
+    "rows": [
+      "cwest snow-cedar-1-1 snow-cedar-1-2 ceast",
+      "cedar-knee-1-1 snow-cedar-2-1 snow-cedar-2-2 cedar-knee-1-2",
+      "red-awning heart red-awning red-awning",
+      "windowBox entry . ."
+    ]
+  },
+  "StCloudMarket": {
+    "left": 1,
+    "rows": [
+      "cwest snow-cedar-1-1 snow-cedar-1-2 ceast",
+      "cedar-knee-1-1 snow-cedar-2-1 snow-cedar-2-2 cedar-knee-1-2",
+      "blue-awning bag blue-awning blue-awning",
+      "oriel entry . ."
+    ]
+  },
+  "GraniteClock": {
+    "left": 2,
+    "rows": [
+      "stepW setback station-1-1 station-1-2 setback stepE",
+      "slate coping station-2-1 station-2-2 coping slate",
+      "capital oriel . . oriel capital",
+      "capital timber entry cup timber capital"
+    ]
+  },
+  "lakeClinic": {
+    "left": 1,
+    "rows": [
+      "glacier glacier glacier glacier",
+      "glacier heart glacier glacier",
+      "red-awning red-awning red-awning red-awning",
+      "glass entry . ."
+    ]
+  },
+  "lakeMarket": {
+    "left": 1,
+    "rows": [
+      "glacier glacier glacier glacier",
+      "glacier bag glacier glacier",
+      "blue-awning blue-awning blue-awning blue-awning",
+      "glass entry . ."
+    ]
+  },
+  "Capitol": {
+    "left": 2,
+    "rows": [
+      "stepW setback copper-1-1 copper-1-2 copper-1-3 copper-1-4 setback stepE",
+      "slate coping copper-2-1 copper-2-2 copper-2-3 copper-2-4 coping slate",
+      "cornice cornice copper-3-1 copper-3-1 copper-3-1 copper-3-1 cornice cornice",
+      "capital sash stone oriel oriel stone sash capital",
+      "capital sash stone sash sash stone sash capital",
+      "stone trellis stone trellis trellis stone trellis stone",
+      "capital oriel capital oriel oriel capital oriel capital",
+      "capital glass entry capital capital glass glass capital"
+    ]
+  },
+  "CathedralArena": {
+    "left": 4,
+    "rows": [
+      "stepW coping spire coping coping stepE",
+      "capital oriel cup sash oriel capital",
+      "clinker sash . . sash clinker",
+      "clinker sash sash glass entry clinker"
+    ]
+  },
+  "HighStreetBook": {
+    "left": 1,
+    "rows": [
+      "stepW slate slate stepE",
+      "cornice oriel sash cornice",
+      "trellis book glass trellis",
+      "clinker entry glass clinker"
+    ]
+  },
+  "HighStreetPlain": {
+    "left": 1,
+    "rows": [
+      "west coping coping east",
+      "clinker sash sash clinker",
+      "clinker glass glass clinker",
+      "clinker entry glass clinker"
+    ]
+  },
+  "HighStreetCare": {
+    "left": 1,
+    "rows": [
+      "west coping coping east",
+      "cornice windowBox windowBox cornice",
+      "clinker heart glass clinker",
+      "clinker entry glass clinker"
+    ]
+  },
+  "HighStreetInn": {
+    "left": 1,
+    "rows": [
+      "stepW spire setback stepE",
+      "cornice oriel oriel cornice",
+      "pilaster star glass pilaster",
+      "pilaster entry glass pilaster"
+    ]
+  },
+  "HighStreetHarbor": {
+    "left": 1,
+    "rows": [
+      "trellis sail trellis trellis",
+      "clinker entry glass clinker"
+    ]
+  },
+  "BigTop": {
+    "left": 1,
+    "rows": [
+      "cwest cedar cedar cedar cedar canopy-1-1 canopy-1-2 canopy-1-3 canopy-1-4 cedar cedar cedar cedar ceast",
+      "cedar cedar cedar cedar cedar canopy-2-1 canopy-2-2 canopy-2-2 canopy-2-4 cedar cedar cedar cedar cedar",
+      "red-awning tent red-awning red-awning red-awning red-awning red-awning red-awning red-awning red-awning red-awning tent red-awning red-awning",
+      "cedar entry glass cedar glass cedar glass cedar glass cedar glass cedar glass cedar"
+    ]
+  },
+  "Barn": {
+    "left": 1,
+    "rows": [
+      "cwest cedar cedar canopy-1-1 canopy-1-2 canopy-1-3 canopy-1-4 cedar cedar ceast",
+      "cedar cedar cedar canopy-2-1 canopy-2-2 canopy-2-2 canopy-2-4 cedar cedar cedar",
+      "blue-awning star blue-awning blue-awning blue-awning blue-awning blue-awning star blue-awning blue-awning",
+      "cedar entry glass cedar glass cedar glass cedar glass cedar"
+    ]
+  },
+  "MilkHall": {
+    "left": 1,
+    "rows": [
+      "cwest cedar cedar cedar cedar dairy-1-1 dairy-1-2 cedar cedar cedar cedar ceast",
+      "cedar cedar churn cedar cedar dairy-2-1 dairy-2-2 cedar cedar churn cedar cedar",
+      "blue-awning churn blue-awning blue-awning blue-awning blue-awning blue-awning blue-awning blue-awning churn blue-awning blue-awning",
+      "cedar entry glass cedar glass cedar glass cedar glass cedar glass cedar"
+    ]
+  },
+  "inn": {
+    "left": 0,
+    "rows": [
+      "star",
+      "entry"
+    ]
+  },
+  "BluffInfirmary": {
+    "left": 1,
+    "rows": [
+      "cwest cedar cedar ceast",
+      "cedar heart cedar cedar",
+      "red-awning red-awning red-awning red-awning",
+      "glass entry . ."
+    ]
+  },
+  "BluffStore": {
+    "left": 1,
+    "rows": [
+      "cwest cedar cedar ceast",
+      "cedar bag cedar cedar",
+      "blue-awning blue-awning blue-awning blue-awning",
+      "glass entry . ."
+    ]
+  },
+  "StarStation": {
+    "left": 2,
+    "rows": [
+      ". . . . . .",
+      ". . moon-1-1 moon-1-2 . .",
+      ". glass star . glass .",
+      ". glass entry . glass ."
+    ]
+  },
+  "evergreen": {
+    "left": 0,
+    "rows": [
+      "pine-board"
+    ]
+  },
+  "park": {
+    "left": 0,
+    "rows": [
+      "park-board"
+    ]
+  },
+  "windward": {
+    "left": 0,
+    "rows": [
+      "fish-board"
+    ]
+  },
+  "FestivalRow": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash stone sash capital",
+      "capital red-awning tent red-awning red-awning red-awning red-awning red-awning red-awning capital",
+      "capital glass entry glass sash clinker sash clinker glass capital"
+    ]
+  },
+  "FestivalHall": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash stone sash stone sash capital",
+      "capital red-awning tent red-awning red-awning red-awning red-awning red-awning red-awning red-awning red-awning capital",
+      "capital glass entry glass sash clinker sash clinker sash clinker glass capital"
+    ]
+  },
+  "FestivalTrade": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash capital",
+      "capital red-awning tent red-awning red-awning red-awning red-awning capital",
+      "capital glass entry glass sash clinker glass capital"
+    ]
+  },
+  "BooksArcade": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate coping east",
+      "cornice sash sash clinker sash cornice",
+      "capital sash oriel sash sash capital",
+      "capital sash sash stone sash capital",
+      "capital trellis book trellis trellis capital",
+      "capital glass entry glass  glass capital"
+    ]
+  },
+  "BooksTower": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash capital",
+      "capital sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash capital",
+      "capital sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash capital",
+      "capital trellis book trellis trellis trellis trellis capital",
+      "capital glass entry glass sash clinker glass capital"
+    ]
+  },
+  "BooksHall": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash capital",
+      "capital trellis book trellis trellis trellis trellis capital",
+      "capital glass entry glass sash clinker glass capital"
+    ]
+  },
+  "FestivalStage": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash capital",
+      "capital red-awning star red-awning red-awning red-awning red-awning capital",
+      "capital glass entry glass sash clinker glass capital"
+    ]
+  },
+  "MarketTower": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash stone sash capital",
+      "capital sash oriel sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash stone sash capital",
+      "capital sash oriel sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash stone sash capital",
+      "capital sash oriel sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash stone sash capital",
+      "capital blue-awning bag blue-awning blue-awning blue-awning blue-awning blue-awning blue-awning capital",
+      "capital glass entry glass sash clinker sash clinker glass capital"
+    ]
+  },
+  "StreetShop": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash capital",
+      "capital blue-awning bag blue-awning blue-awning blue-awning blue-awning capital",
+      "capital glass entry glass sash clinker glass capital"
+    ]
+  },
+  "BrickArcade": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash stone sash capital",
+      "capital trellis oriel trellis trellis trellis trellis trellis trellis capital",
+      "capital glass entry glass sash clinker sash clinker glass capital"
+    ]
+  },
+  "BrickCorner": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash capital",
+      "capital trellis oriel trellis trellis trellis trellis capital",
+      "capital glass entry glass sash clinker glass capital"
+    ]
+  },
+  "PineHall": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "capital sash oriel sash oriel sash sash capital",
+      "capital sash sash stone sash stone sash capital",
+      "capital trellis spruce trellis trellis trellis trellis capital",
+      "capital glass entry glass sash clinker glass capital"
+    ]
+  },
+  "WharfBank": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "clinker sash sash clinker sash clinker sash clinker",
+      "timber sash glass timber glass timber sash timber",
+      "timber sash sash sash sash timber sash timber",
+      "timber glass entry timber glass timber glass timber"
+    ]
+  },
+  "MarinerBank": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "clinker sash sash clinker sash clinker sash clinker",
+      "timber sash glass timber glass timber sash timber",
+      "timber sash sail sash sash timber sash timber",
+      "timber glass entry timber glass timber glass timber"
+    ]
+  },
+  "ShoreLoft": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "timber sash sail sash sash timber sash timber",
+      "timber glass entry timber glass timber glass timber"
+    ]
+  },
+  "ShoreRise": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash clinker sash cornice",
+      "clinker sash sash clinker sash clinker sash clinker sash clinker",
+      "timber sash glass timber glass timber glass timber sash timber",
+      "timber sash sash sash sash timber sash timber sash timber",
+      "timber glass entry timber glass timber glass timber glass timber"
+    ]
+  },
+  "ShoreCivic": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash clinker sash clinker sash cornice",
+      "clinker sash sash clinker sash clinker sash clinker sash clinker sash clinker",
+      "timber sash glass timber glass timber glass timber glass timber sash timber",
+      "timber sash sash sash sash timber sash timber sash timber sash timber",
+      "timber glass entry timber glass timber glass timber glass timber glass timber"
+    ]
+  },
+  "ShoreStore": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate coping east",
+      "cornice sash sash clinker sash cornice",
+      "timber sash bag sash sash timber",
+      "timber glass entry timber glass timber"
+    ]
+  },
+  "ShoreHouse": {
+    "left": 2,
+    "rows": [
+      "west coping slate slate slate slate coping east",
+      "cornice sash sash clinker sash clinker sash cornice",
+      "timber sash sash sash sash timber sash timber",
+      "timber glass entry timber glass timber glass timber"
+    ]
+  },
+  "GrainHall": {
+    "left": 4,
+    "rows": [
+      "stepW setback slate slate slate slate slate slate setback stepE",
+      "slate slate slate slate slate slate slate slate slate slate",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "blue-awning blue-awning blue-awning blue-awning bag blue-awning blue-awning blue-awning blue-awning blue-awning",
+      "clinker glass clinker glass entry glass glass clinker glass clinker"
+    ]
+  },
+  "MillInn": {
+    "left": 4,
+    "rows": [
+      "stepW setback slate slate slate slate slate slate setback stepE",
+      "slate slate slate slate slate slate slate slate slate slate",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "blue-awning blue-awning blue-awning blue-awning star blue-awning blue-awning blue-awning blue-awning blue-awning",
+      "clinker glass clinker glass entry glass glass clinker glass clinker"
+    ]
+  },
+  "MainLibrary": {
+    "left": 4,
+    "rows": [
+      "stepW setback slate slate slate slate slate slate setback stepE",
+      "slate slate slate slate slate slate slate slate slate slate",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "blue-awning blue-awning blue-awning blue-awning book blue-awning blue-awning blue-awning blue-awning blue-awning",
+      "clinker glass clinker glass entry glass glass clinker glass clinker"
+    ]
+  },
+  "DepartmentHall": {
+    "left": 4,
+    "rows": [
+      "stepW setback slate slate slate slate slate slate setback stepE",
+      "slate slate slate slate slate slate slate slate slate slate",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "cornice glass clinker glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass clinker glass glass clinker",
+      "blue-awning blue-awning blue-awning blue-awning bag blue-awning blue-awning blue-awning blue-awning blue-awning",
+      "clinker glass clinker glass entry glass glass clinker glass clinker"
+    ]
+  },
+  "MillStore": {
+    "left": 2,
+    "rows": [
+      "stepW setback slate slate setback stepE",
+      "slate slate slate slate slate slate",
+      "blue-awning blue-awning bag blue-awning blue-awning blue-awning",
+      "clinker glass entry glass glass clinker"
+    ]
+  },
+  "CornerStore": {
+    "left": 4,
+    "rows": [
+      "stepW setback slate slate slate slate setback stepE",
+      "slate slate slate slate slate slate slate slate",
+      "cornice glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass glass clinker",
+      "blue-awning blue-awning blue-awning blue-awning bag blue-awning blue-awning blue-awning",
+      "clinker glass clinker glass entry glass glass clinker"
+    ]
+  },
+  "CyanOffice": {
+    "left": 5,
+    "rows": [
+      "stepW setback slate slate slate slate setback stepE",
+      "slate slate slate slate slate slate slate slate",
+      "cornice glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass glass clinker",
+      "clinker glass clinker glass clinker glass glass clinker",
+      "clinker glass clinker glass clinker entry glass clinker"
+    ]
+  },
+  "MillWharf": {
+    "left": 5,
+    "rows": [
+      "stepW setback slate slate slate slate setback stepE",
+      "slate slate slate slate slate slate slate slate",
+      "cornice glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass glass clinker",
+      "clinker glass clinker glass clinker sail glass clinker",
+      "clinker glass clinker glass clinker entry glass clinker"
+    ]
+  },
+  "MillHotel": {
+    "left": 5,
+    "rows": [
+      "stepW setback slate slate slate slate setback stepE",
+      "slate slate slate slate slate slate slate slate",
+      "cornice glass clinker glass clinker glass glass cornice",
+      "clinker glass clinker glass clinker glass glass clinker",
+      "clinker glass clinker glass clinker star glass clinker",
+      "clinker glass clinker glass clinker entry glass clinker"
+    ]
+  },
+  "MillPines": {
+    "left": 5,
+    "rows": [
+      "stepW setback slate slate slate slate setback stepE",
+      "slate slate slate slate slate slate slate slate",
+      "clinker glass clinker glass clinker spruce glass clinker",
+      "clinker glass clinker glass clinker entry glass clinker"
+    ]
+  },
+  "MillFlat": {
+    "left": 1,
+    "rows": [
+      "stepW slate slate stepE",
+      "slate slate slate slate",
+      "clinker glass glass clinker",
+      "clinker entry glass clinker"
+    ]
+  },
+  "MillBungalow": {
+    "left": 1,
+    "rows": [
+      "stepW slate slate stepE",
+      "slate slate slate slate",
+      "clinker spruce glass clinker",
+      "clinker entry glass clinker"
+    ]
+  },
+  "SailChalet": {
+    "left": 1,
+    "rows": [
+      "stepW slate slate stepE",
+      "slate slate slate slate",
+      "clinker sail glass clinker",
+      "clinker entry glass clinker"
+    ]
+  },
+  "OldMill": {
+    "left": 2,
+    "rows": [
+      "stepW slate slate stepE",
+      "slate slate slate slate",
+      "clinker glass glass clinker",
+      "clinker glass entry clinker"
+    ]
+  },
+  "BookMill": {
+    "left": 2,
+    "rows": [
+      "stepW slate slate stepE",
+      "slate slate slate slate",
+      "clinker glass book clinker",
+      "clinker glass entry clinker"
+    ]
+  },
+  "GreenMill": {
+    "left": 2,
+    "rows": [
+      "stepW slate slate stepE",
+      "slate slate slate slate",
+      "clinker glass spruce clinker",
+      "clinker glass entry clinker"
+    ]
+  },
+  "HighStreetFair": {
+    "left": 1,
+    "rows": [
+      "west coping coping east",
+      "cornice sash sash cornice",
+      "red-awning tent red-awning red-awning",
+      "clinker entry glass clinker"
+    ]
+  },
+  "CheeseCounter": {
+    "left": 1,
+    "rows": [
+      "trellis churn trellis trellis",
+      "clinker entry glass clinker"
+    ]
+  },
+  "TicketCounter": {
+    "left": 1,
+    "rows": [
+      "trellis tent trellis trellis",
+      "clinker entry glass clinker"
+    ]
+  },
+  "MainCounter": {
+    "left": 1,
+    "rows": [
+      "trellis sash trellis trellis",
+      "clinker entry glass clinker"
+    ]
+  },
+  "FishCounter": {
+    "left": 1,
+    "rows": [
+      "trellis fish trellis trellis",
+      "clinker entry glass clinker"
+    ]
+  },
+  "HarborglassBooth": {
+    "left": 1,
+    "rows": [
+      "timber glass timber timber",
+      "timber entry glass timber"
+    ]
+  },
+  "HarborsailBooth": {
+    "left": 1,
+    "rows": [
+      "timber sail timber timber",
+      "timber entry glass timber"
+    ]
+  },
+  "HarborspruceBooth": {
+    "left": 1,
+    "rows": [
+      "timber spruce timber timber",
+      "timber entry glass timber"
+    ]
+  }
+}

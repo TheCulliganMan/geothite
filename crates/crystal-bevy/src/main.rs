@@ -352,7 +352,10 @@ async fn run_browser() -> Result<()> {
                 .unwrap_or_default(),
         )
         .map_err(|error| anyhow::anyhow!("read preview parameters: {error:?}"))?;
+        let northstar_battle = params.get("preview").as_deref() == Some("northstar-battle");
         let preview = match params.get("preview").as_deref() {
+            Some("northstar-battle") => Some(("MnDevilsKettle", 21, 12)),
+            Some("northstar-dialogue") => Some(("MnWinonaHome2F", 2, 3)),
             Some("new-bark") => Some(("NewBarkTown", 13, 6)),
             Some("bedroom") => Some(("PlayersHouse2F", 3, 4)),
             Some("house-door") => Some(("PlayersHouse1F", 7, 6)),
@@ -425,7 +428,7 @@ async fn run_browser() -> Result<()> {
                 },
                 BevyShellConfig {
                     smoke_player_name: Some("CHRIS".to_string()),
-                    voxel_view_enabled: Some(true),
+                    voxel_view_enabled: Some(params.get("view").as_deref() != Some("2d")),
                     voxel_camera: Some(match params.get("preview").as_deref() {
                         Some("azalea-well") => (1, 2),
                         Some("union-cave") => (4, 0),
@@ -448,6 +451,8 @@ async fn run_browser() -> Result<()> {
                         == Some("route29-battle"),
                     render_test_falkner_encounter: params.get("preview").as_deref()
                         == Some("falkner-battle"),
+                    render_test_battle: northstar_battle,
+                    render_test_battle_starter: northstar_battle.then(|| "BOREALYNX".to_owned()),
                     // No persistence: an art preview must not overwrite a save.
                     quick_save_path: None,
                     ..Default::default()

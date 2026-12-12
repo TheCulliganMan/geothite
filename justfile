@@ -33,6 +33,10 @@ desktop-run:
 desktop-check pack="content-packs/core-modular.crystalpack":
     {{if os() == "windows" { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/build-desktop.ps1 -Action Check -SkipBuild -Pack" } else { "python3 tools/desktop.py check --pack" }}} '{{pack}}'
 
+# Test packaging and rollback with temporary files. No build or game session.
+desktop-test:
+    {{if os() == "windows" { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/test-desktop-windows.ps1" } else { "python3 -B tools/test_desktop.py" }}}
+
 # Developer ID-signed, notarized DMG; requires configured keychain credentials.
 [macos]
 desktop-release pack="content-packs/core-modular.crystalpack":

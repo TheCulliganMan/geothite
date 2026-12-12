@@ -191,14 +191,16 @@ pub(super) fn append_from_frame(
             )
         });
         let at = origin + bevy::prelude::IVec2::new((i % g.width) as i32, (i / g.width) as i32);
-        float_posed(
-            &mut mesh.textured,
-            center,
-            radius,
-            g.tile_height,
-            swatches,
-            FloatPose::at(map, at.to_array()),
-        );
+        if !super::atlas_harbor::channel_marker(&mut mesh.solid, map, at, [w, water, n], g) {
+            float_posed(
+                &mut mesh.textured,
+                center,
+                radius,
+                g.tile_height,
+                swatches,
+                FloatPose::at(map, at.to_array()),
+            );
+        }
         let (a, b, c, d) = g.uv(donor % g.width, donor / g.width);
         mesh.textured.uvs[q * 4..q * 4 + 4].copy_from_slice(&[[a, d], [b, d], [b, c], [a, c]]);
         for p in &mut mesh.textured.positions[q * 4..q * 4 + 4] {

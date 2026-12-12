@@ -7,7 +7,10 @@ import { chromium } from 'playwright';
 
 const release = path.resolve(process.env.POKEDEX_WEB_RELEASE || 'target/minnesota-pokedex-web/pokedex/current');
 const catalog = JSON.parse(await fs.readFile(path.join(release, 'pokedex.json'), 'utf8'));
-if (process.env.POKEDEX_STARTER_SIGNATURES === '1') assert.equal(catalog.moves.length, 21);
+if (process.env.POKEDEX_STARTER_SIGNATURES === '1') {
+  const battles = catalog.moves.some(move => move.id === 'GALE_ARC');
+  assert.equal(catalog.moves.length, battles ? 28 : 21);
+}
 const proof = process.env.POKEDEX_ANIMATION_PROOF;
 if (proof) await fs.mkdir(proof, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };

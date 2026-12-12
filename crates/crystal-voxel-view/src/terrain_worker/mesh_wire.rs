@@ -106,13 +106,7 @@ impl StreamWire {
                 .recipes
                 .iter()
                 .map(|r| RecipeWire {
-                    family: match r.family {
-                        crate::foliage::GroveFamily::JohtoPine => 0,
-                        crate::foliage::GroveFamily::AncientForest => 1,
-                        crate::foliage::GroveFamily::KantoDeciduous => 2,
-                        crate::foliage::GroveFamily::ParkBroadleaf => 3,
-                        crate::foliage::GroveFamily::WinterPine => 4,
-                    },
+                    family: r.family.code(),
                     bounds: r.bounds.map(f32::to_bits),
                     base: r.base_height.to_bits(),
                     tile_height: r.tile_height.to_bits(),
@@ -236,14 +230,8 @@ impl StreamWire {
             .into_iter()
             .map(|r| {
                 Ok(new_bark::GroveRecipe {
-                    family: match r.family {
-                        0 => crate::foliage::GroveFamily::JohtoPine,
-                        1 => crate::foliage::GroveFamily::AncientForest,
-                        2 => crate::foliage::GroveFamily::KantoDeciduous,
-                        3 => crate::foliage::GroveFamily::ParkBroadleaf,
-                        4 => crate::foliage::GroveFamily::WinterPine,
-                        _ => return Err("invalid grove family".into()),
-                    },
+                    family: crate::foliage::GroveFamily::from_code(r.family)
+                        .ok_or("invalid grove family")?,
                     bounds: r.bounds.map(f32::from_bits),
                     base_height: f32::from_bits(r.base),
                     tile_height: f32::from_bits(r.tile_height),

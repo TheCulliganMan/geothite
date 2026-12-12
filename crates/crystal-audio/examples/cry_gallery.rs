@@ -67,34 +67,92 @@ fn main() -> Result<()> {
     let mut hashes = BTreeSet::new();
     let mut voices = Vec::new();
     let mut before_voices = Vec::new();
-    let mut html = String::from(
-        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Northwoods Pokémon cries</title><style>body{font:17px system-ui;max-width:1050px;margin:40px auto;padding:0 22px;background:#10231e;color:#e9eee5}section{margin:36px 0}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(285px,1fr));gap:14px}article{padding:18px;background:#203a31;border-radius:10px}h2{font-size:22px}h3{font-size:18px}audio{width:100%}a{color:#bce6a4}small{opacity:.75}</style><h1>Northwoods Pokémon cries</h1><p>Original pulse and noise performances, synthesized in Rust. Press play to compare related voices.</p>",
-    );
+    let mut html = String::from(include_str!("cry_gallery/header.html"));
     html.push_str(&format!(
-        "<p><strong>{}</strong> · {} voices in {} lines. Current players appear first; expand Previous version for comparison.</p>",
-        escape(&revision), programs.len(), book.families.len()
+        "<p><strong>{}</strong> · {} voices in {} evolution lines.</p>",
+        escape(&revision),
+        programs.len(),
+        book.families.len()
     ));
-    html.push_str(&contrasts::render(&book, &directory)?);
+    if before.is_some() {
+        html.push_str(
+            "<p>Open Previous version under any revised cry to compare the two recordings.</p>",
+        );
+    }
+    let mut index = Vec::new();
+    for design in book.families.values() {
+        for (id, variant) in &design.species {
+            index.push((variant.character.split(':').next().unwrap_or(id), id));
+        }
+    }
+    index.sort_unstable();
+    html.push_str(r##"<nav><a href="#top">Top</a><select aria-label="Find a Pokémon" onchange="if(this.value)location.hash=this.value"><option value="">Find a Pokémon…</option>"##);
+    for (name, id) in index {
+        html.push_str(&format!(
+            r#"<option value="{}">{}</option>"#,
+            escape(id),
+            escape(name)
+        ));
+    }
+    html.push_str("</select></nav>");
+    if directory.join("one-day-in-minnesota.wav").is_file() {
+        html.push_str(r#"<aside><h2>One Day in Minnesota</h2>
+            <p>Hear twelve calls woven into seven new themes, from the first morning in Winona to the Champion’s room. This mix is exclusive to the listening room.</p>
+            <audio controls preload="none" src="one-day-in-minnesota.wav"></audio>
+            <details><summary>Who’s calling?</summary>
+            <p>Pouchid, Birchit, Kindlit → Silohawk → Velvawn, Shedstag → Pailbaron → Mesablast → Latchusk, Paddarray → Borealynx, Verdigrim</p></details></aside>"#);
+    }
+    if directory.join("wildrice-preview.wav").is_file() {
+        html.push_str(r#"<aside><h2>Seven new places to hear</h2>
+            <p>Winona → Route 1 → Rochester → St. Paul → Iron Haulage → Grand Marais → Champion’s room</p>
+            <div class="grid"><article><h3>Wild Rice · soundtrack sampler</h3>
+            <p>Six seconds from each new theme, starting at the loop.</p>
+            <audio controls preload="none" src="wildrice-preview.wav"></audio></article>"#);
+        if directory.join("seven-places.wav").is_file() {
+            html.push_str(
+                r#"<article><h3>Original and new map music</h3>
+                <p>Each pair plays the original first and the new theme second.</p>
+                <audio controls preload="none" src="seven-places.wav"></audio></article>"#,
+            );
+        }
+        html.push_str("</div></aside>");
+    }
+    let contrasts = contrasts::render(&book, &programs, before.as_ref(), &directory)?;
+    html.push_str(&contrasts.comparison);
+    if directory.join("original-cries.wav").is_file()
+        && directory.join("original-themes.wav").is_file()
+    {
+        html.push_str(r#"<aside><h2>Original Minnesota pack and new recordings</h2>
+            <p>Each pair plays the original first, then the new version. The music samples start where each loop begins.</p>
+            <div class="grid"><article><h3>Six voices</h3>
+            <p>Pouchid → Birchit → Kindlit → Mesablast → Borealynx → Mosquitan</p>
+            <audio controls preload="none" src="original-cries.wav"></audio></article>
+            <article><h3>Five places</h3>
+            <p>State Fairgrounds → Lake Itasca → Duluth → Boundary Waters → Minneapolis</p>
+            <audio controls preload="none" src="original-themes.wav"></audio></article></div></aside>"#);
+    }
+    html.push_str(&map_themes(&directory));
+    html.push_str(&contrasts.selections);
     let references = [
         (
             "LUGIA",
             "Lugia",
-            "A long fractured foreground against a sustained independent upper voice; 1.808 seconds in this render.",
+            "Listen for the sustained upper voice behind the broken call. Compare the copper ring above Verdigrim’s howl.",
         ),
         (
             "HO_OH",
             "Ho-Oh",
-            "Unequal bright response phrases and cycling duty; a developed call need not be uniformly slow.",
+            "The bright replies come at uneven intervals. Listen to how the sound changes even on a held note.",
         ),
         (
             "TYRANITAR",
             "Tyranitar",
-            "Growing envelopes, contrasting registers and independent attacks give a short cry physical weight.",
+            "The low roar swells while the top voice breaks up. Listen for that split in Mesablast’s pressure whistle.",
         ),
         (
             "SUICUNE",
             "Suicune",
-            "A nearly fixed upper register against a much more mobile companion; asymmetric pulse and noise timing.",
+            "The upper voice barely moves as the other one bends underneath it.",
         ),
         (
             "PARASECT",
@@ -104,7 +162,7 @@ fn main() -> Result<()> {
         (
             "NOCTOWL",
             "Noctowl",
-            "Interleaved pulse articulation; species length changes tonal tracks independently of noise.",
+            "Alternating pulses make a single call flutter. Compare the wobble beneath Reverloon’s yodel.",
         ),
         (
             "RAICHU",
@@ -119,7 +177,7 @@ fn main() -> Result<()> {
         (
             "TOGEPI",
             "Togepi",
-            "Sparse short phrases and a meaningful silence. The supplied import has a silent setup-only first pulse.",
+            "Notice how much the brief silence matters in such a short phrase.",
         ),
     ];
     let mut reference_html = String::new();
@@ -132,7 +190,7 @@ fn main() -> Result<()> {
     }
     if !reference_html.is_empty() {
         html.push_str(&format!(
-            "<aside><h2>Original Crystal reference study</h2><p>Effective species renders from the supplied local pack, using Geothite's renderer. These illustrate techniques; they are not the new compositions.</p><main>{reference_html}</main></aside>"
+            "<aside><h2>Original Crystal reference study</h2><p>Effective species renders from the supplied local pack, using Geothite's renderer. These recordings illustrate techniques used in the new compositions.</p><div class=\"grid\">{reference_html}</div></aside>"
         ));
     }
     let mut families = book.families.iter().collect::<Vec<_>>();
@@ -154,7 +212,7 @@ fn main() -> Result<()> {
             .collect::<Vec<_>>()
             .join(" / ");
         html.push_str(&format!(
-            "<section id=\"{family_id}\"><h2>{}</h2><small>{family_id}</small><p>{}</p><main>",
+            "<section id=\"{family_id}\"><h2>{}</h2><small>{family_id}</small><p>{}</p><div class=\"grid\">",
             escape(&names),
             escape(&family.intent)
         ));
@@ -208,35 +266,48 @@ fn main() -> Result<()> {
                 .context("cry never reaches audible attack threshold")?;
             let onset_ms = onset as f64 / 22.05;
             wav::write_canonical_wav(&directory.join(format!("{id}.wav")), &pcm)?;
-            let name = variant.character.split(':').next().unwrap_or(id);
+            let (name, description) = variant
+                .character
+                .split_once(": ")
+                .unwrap_or((id, &variant.character));
             println!(
                 "{id}: {frames} frames, onset {onset_ms:.2}ms, peak {peak}, rms {rms:.0}, tail {tail}, hash {hash:08x}"
             );
-            let comparison = if let Some(program) = before.as_ref().and_then(|book| book.get(id)) {
+            let mut comparison = String::new();
+            if let Some(program) = before.as_ref().and_then(|book| book.get(id)) {
                 let old = synth::render(program, context.clone())?.downsample();
                 before_voices.push(similarity::Voice::measure(id, family_id, &old));
-                wav::write_canonical_wav(
-                    &directory.join("before").join(format!("{id}.wav")),
-                    &old,
-                )?;
-                format!(
-                    "<details><summary>Previous version · {:.3}s</summary><audio controls preload=\"none\" src=\"before/{id}.wav\"></audio></details>",
-                    old.len() as f64 / 44100.0
-                )
+                if old != pcm {
+                    wav::write_canonical_wav(
+                        &directory.join("before").join(format!("{id}.wav")),
+                        &old,
+                    )?;
+                    comparison = format!(
+                        r#"<details><summary>Previous version · {:.3}s</summary><audio controls preload="none" src="before/{id}.wav"></audio></details>"#,
+                        old.len() as f64 / 44100.0
+                    );
+                }
+            }
+            let badge = if comparison.is_empty() {
+                ""
             } else {
-                String::new()
+                "<small>REVISED</small>"
             };
-            html.push_str(&format!("<article><h3>{}</h3><p>{}</p><p><small>Current</small></p><audio controls preload=\"none\" src=\"{id}.wav\"></audio><p><small>{id} · {:.3}s · attack {onset_ms:.1}ms · {} voices · <a href=\"{id}.wav\" download>WAV</a></small></p>{comparison}</article>", escape(name), escape(&variant.character), frames as f64 / 22050.0, programs[id].music_data.channel_count));
+            html.push_str(&format!(
+                r#"<article id="{id}">{badge}<h3>{}</h3><p>{}</p><audio controls preload="none" src="{id}.wav"></audio>
+                <p><small>{id} · {:.3}s · <a href="{id}.wav" download>WAV</a></small></p>{comparison}</article>"#,
+                escape(name), escape(description), frames as f64 / 22050.0
+            ));
         }
         wav::write_canonical_wav(
             &directory.join(format!("evolution-{family_id}.wav")),
             &evolution_pcm,
         )?;
         html.push_str(&format!(
-            "</main><p>Revised evolution sequence, in roster order</p><audio controls preload=\"none\" src=\"evolution-{family_id}.wav\"></audio></section>"
+            "</div><p>Full evolution line</p><audio controls preload=\"none\" src=\"evolution-{family_id}.wav\"></audio></section>"
         ));
     }
-    html.push_str("<script>document.addEventListener('play',e=>{if(e.target.tagName==='AUDIO')document.querySelectorAll('audio').forEach(a=>{if(a!==e.target)a.pause()})},true)</script></html>");
+    html.push_str("<script>document.addEventListener('play',e=>{if(e.target.tagName==='AUDIO')document.querySelectorAll('audio').forEach(a=>{if(a!==e.target)a.pause()})},true)</script></body></html>");
     fs::write(directory.join("index.html"), html)?;
     if before.is_some() {
         similarity::report(&before_voices, "Before");
@@ -248,6 +319,109 @@ fn main() -> Result<()> {
         directory.join("index.html").display()
     );
     Ok(())
+}
+
+fn map_themes(directory: &Path) -> String {
+    let tracks = [
+        (
+            "SCREEN_DOOR",
+            "Winona",
+            "Screen Door Morning",
+            "Two knocks at the door and the three-note call from Lake Itasca. Listen for the two parts swapping places.",
+        ),
+        (
+            "GRASS_STAINS",
+            "Route 1",
+            "Grass Stains",
+            "The first run through the grass. The drums drop to half time while the low voice races ahead.",
+        ),
+        (
+            "WINDOWS_AT_DAWN",
+            "Rochester",
+            "Windows at Dawn",
+            "A waltz for the early shift. Two brush strokes keep time as the tune slips from F to A-flat.",
+        ),
+        (
+            "CAPITOL_STEPS",
+            "St. Paul",
+            "Capitol Steps",
+            "A parade turns a corner. One voice follows the other in a minor-key canon.",
+        ),
+        (
+            "THIRD_SHIFT",
+            "Iron Haulage",
+            "Third Shift",
+            "Three signals from the mine cage. Two long beats and three short ones take over.",
+        ),
+        (
+            "FIVE_SKIPS",
+            "Grand Marais",
+            "Five Skips",
+            "A stone skipping across the lake in five beats. The middle section crosses into E-flat and back.",
+        ),
+        (
+            "CROWN_OF_WINTER",
+            "Champion’s room",
+            "Crown of Winter",
+            "Bell tolls over running arpeggios. A brief warm interlude leads into a chromatic climb.",
+        ),
+        (
+            "MIDWAY",
+            "State Fairgrounds",
+            "One More Ride",
+            "The fiddle steps down three notes while the reed climbs behind it.",
+        ),
+        (
+            "FIRST_MILE",
+            "Lake Itasca",
+            "The First Mile",
+            "The same three notes drift into a slow waltz.",
+        ),
+        (
+            "LIFT_BRIDGE",
+            "Duluth",
+            "Lift Bridge Shuffle",
+            "Listen for a long blast and two short ones. The bridge answers the boat.",
+        ),
+        (
+            "NORTHWIND",
+            "Boundary Waters",
+            "Lights Beyond the Pines",
+            "The echo reaches the near shore first on the last pass.",
+        ),
+        (
+            "GREEN_LINE",
+            "Minneapolis",
+            "Green Line Express",
+            "The train doors chime twice. Try picking those notes out of the running bass and melody.",
+        ),
+    ];
+    let mut cards = String::new();
+    for (index, (id, place, title, note)) in tracks.iter().enumerate() {
+        let filename = format!("MUSIC_MN_{id}.wav");
+        if directory.join(&filename).is_file() {
+            cards.push_str(&format!(
+                r#"<article><small>{:02} · {place}</small><h3>{title}</h3><p>{note}</p>
+                <audio controls preload="none" src="{filename}"></audio></article>"#,
+                index + 1
+            ));
+        }
+    }
+    if cards.is_empty() {
+        return String::new();
+    }
+    let album = if directory.join("wildrice-suite.wav").is_file() {
+        r#"<p>Play all twelve themes in order or <a href="wildrice-suite.wav" download>download the album</a>.</p>
+        <audio controls preload="none" src="wildrice-suite.wav"></audio>"#
+    } else if directory.join("headwaters-suite.wav").is_file() {
+        r#"<p>Play all five themes in order or <a href="headwaters-suite.wav" download>download the recording</a>.</p>
+        <audio controls preload="none" src="headwaters-suite.wav"></audio>"#
+    } else {
+        ""
+    };
+    format!(
+        r#"<aside><h2>Map themes</h2>{album}<p>Each track includes the opening and one full loop.</p><div class="grid">{cards}</div></aside>"#
+    )
 }
 
 fn escape(text: &str) -> String {

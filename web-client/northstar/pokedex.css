@@ -1,0 +1,245 @@
+/* Loaded after the exported guide styles only inside Northstar. */
+:root {
+  color-scheme: dark;
+  --paper: #090f1e;
+  --white: #141b2b;
+  --ink: #f1f4ff;
+  --muted: #b7c3da;
+  --line: #2c3a52;
+  --green: #76efc7;
+  --pale: #232d42;
+  --orange: #ffdb8e;
+  --gold: #ffdb8e;
+  --rose: #ff899e;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: var(--sans);
+  --mono: "Cascadia Mono", Consolas, monospace;
+  --radius: 14px;
+  --panel-pad: clamp(18px, 2vw, 30px);
+  --dots: radial-gradient(#31466a1a .8px, transparent 1px) center / 12px 12px;
+  --stage: radial-gradient(ellipse at 50% 68%, #fff 17%, #f3fffe99 47%, transparent 72%),
+    var(--dots), radial-gradient(ellipse at 50% 68%, #fff 5%, #e2f9f6 48%, #acd0e5);
+  background: var(--paper);
+  accent-color: var(--green);
+  scrollbar-color: #37425a transparent;
+}
+body {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse 90vw 60vh at 24vw 0, #16435275, transparent 75%);
+  line-height: 1.45;
+}
+.wrap { width: min(1240px, 94%); }
+h1, .dex-heading h1 { font-size: clamp(27px, 3vw, 38px); font-weight: 710; letter-spacing: -1px; }
+h2 { font-size: clamp(23px, 2vw, 29px); }
+.eyebrow { color: var(--green); letter-spacing: 1.65px; }
+.dex-heading .eyebrow, .entry-intro > .eyebrow { color: var(--gold); }
+.dex-register strong { font-size: 25px; color: var(--green); }
+.dex-prose { font-size: clamp(18px, 1.5vw, 21px); }
+.skip, .solid-button, .fair-start, .fair-play > span { background: var(--green); color: #0f2530; }
+.solid-button:hover, .fair-start:hover, .fair-play:hover > span { background: #a5ffdd; }
+:focus-visible, .search:focus-within, .cry-button:focus-visible, .motion-button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* Keep the guide's own tabs underneath the shared navigation. */
+.site-header .brand, .site-header .play-link, .site-footer .footer-brand { display: none; }
+.site-header {
+  display: block;
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 1px solid var(--line);
+}
+.main-nav { border: 0; min-height: clamp(48px, 7vh, 64px); }
+.main-nav a { color: var(--muted); }
+.main-nav a:hover, .main-nav a[aria-current] { color: var(--green); box-shadow: inset 0 -3px; }
+.main-nav .dex-effects { gap: 8px; }
+.main-nav .dex-effects::before {
+  content: "";
+  width: 18px;
+  height: 16px;
+  --bar: linear-gradient(var(--green) 0 0);
+  background: var(--bar) left center / 2px 6px, var(--bar) 25% center / 2px 11px,
+    var(--bar) center / 2px 16px, var(--bar) 75% center / 2px 11px, var(--bar) right center / 2px 6px;
+  background-repeat: no-repeat;
+}
+.move-sounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 16px;
+  text-align: left;
+}
+.move-sounds .dex-effects {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-basis: 100%;
+  min-height: 44px;
+  border-top: 1px solid var(--line);
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 600;
+}
+.move-sounds .dex-effects::after { content: '→'; font-size: 19px; }
+.move-sounds button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid #34425b;
+  border-radius: 10px;
+  background: #1b2436;
+  color: var(--ink);
+  font: 600 13px var(--sans);
+}
+.move-sounds button::before {
+  content: "";
+  width: 10px;
+  height: 12px;
+  background: var(--green);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.move-sounds button:hover { border-color: var(--green); }
+.move-sounds button[aria-pressed=true] { background: var(--green); color: #0f2530; }
+.move-sounds button[aria-pressed=true]::before { height: 10px; clip-path: none; background: currentColor; }
+html:has(.dex-player[open]) { overflow: hidden; }
+.dex-player {
+  width: min(1370px, 96vw);
+  max-width: none;
+  height: min(940px, 94dvh);
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid #37425a;
+  border-radius: var(--radius);
+}
+.dex-player::backdrop { background: #060917cf; }
+.dex-player iframe { display: block; width: 100%; height: 100%; border: 0; }
+
+.search, .filter-pane, .filter-body select, .notebook-filter, .shiny-button, .cry-button,
+.motion-button, .move-index a, .move-learners a, .animation-controls button {
+  border-color: #303a50;
+  border-radius: 10px;
+}
+.search { background: #0e1524; }
+.search::before { filter: grayscale(1) brightness(3); }
+.search input::placeholder { color: #8d99b4; }
+.search kbd { color: var(--ink); background: #202a40; font: 13px var(--mono); }
+.view-switch, .move-tabs { background: var(--white); border: 1px solid var(--line); }
+.view-switch button[aria-pressed=false]:hover, .move-table tbody tr:hover { background: #1b2538; }
+.view-switch button[aria-pressed=true], .move-tabs button[aria-selected=true],
+.animation-controls button[aria-pressed=true], .animation-controls [data-animation-play],
+.cry-button[aria-pressed=true] {
+  background: var(--green);
+  border-color: var(--green);
+  color: #0f2530;
+}
+.type-filter[aria-pressed=true], .notebook-filter[aria-pressed=true], .fair-chapters button[aria-current] {
+  background: #1b363e;
+  border-color: #398172;
+  color: var(--green);
+}
+.type-dot { background: color-mix(in srgb, var(--type) 70%, white); }
+.type-filter[aria-pressed=true] .type-dot { box-shadow: 0 0 0 2px var(--green); }
+.type-badge {
+  color: color-mix(in srgb, var(--type-ink) 50%, white);
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  border: none;
+  border-radius: 6px;
+  font-weight: 580;
+}
+.save-button, .notebook-filter span:first-child { color: var(--muted); }
+.save-button:hover, .save-button[aria-pressed=true], .notebook-filter[aria-pressed=true] span:first-child {
+  color: var(--rose);
+  background: #ff899e13;
+}
+.cry-button, .motion-button, .compare-button, #compare-swap { background: #1b2436; color: var(--ink); }
+.cry-button:hover, .motion-button:hover { border-color: var(--green); }
+.compare-button svg, .compare-button span { color: var(--green); }
+.compare-button:hover, #compare-swap:hover { background: #203e40; }
+.shiny-button[aria-pressed=true], .cut-notice, .location-pending { color: var(--gold); background: #382e26; }
+
+/* The exporter uses opaque RGB paper for portraits. Keep multiply confined
+   to a light backdrop so the sprites retain their black outlines. */
+.card-art, .portrait-stage, .family-art, .evolution-step, .compare-profile {
+  isolation: isolate;
+  background: var(--stage);
+  color: #14233a;
+}
+.card-art, .portrait-stage {
+  position: relative;
+  box-shadow: inset 0 -3px #193c4f5c;
+}
+/* Keep the pine shoreline at the corners, outside the light portrait field. */
+.card-art::before, .portrait-stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  mask-image: linear-gradient(90deg, black 9%, transparent 25% 75%, black 91%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 72' preserveAspectRatio='none'%3E%3Cpath fill='%239bc8d6' d='M0 41h18v4h9v3h14v3h12v3h87v-2h12v-3h12v-4h11v-5h25v32H0z'/%3E%3Cpath fill='%23589fa9' d='M0 20l9 16H5l8 13h3l6-12 6 12h-3l3 5h8v2H0zM200 16l-10 18h4l-9 15h-1l-5-10-5 10h2l-4 5h-9v2h37z'/%3E%3Cpath fill='%23fff' d='M14 63h21v1H14zm29-5h20v1H43zm98 7h35v1h-35zm49-6h10v1h-10zM6 8h4V4h1v4h4v1h-4v4h-1V9H6zm176 14h3v-3h1v3h3v1h-3v3h-1v-3h-3z'/%3E%3C/svg%3E") center bottom / 100% 51% no-repeat;
+  opacity: .53;
+}
+.pokemon-card, .portrait-panel, .family-card {
+  background: linear-gradient(130deg, #1e3045, #121c30);
+  border-color: #36455e;
+}
+.pokemon-card .save-button, .card-top { z-index: 1; }
+.pokemon-card .save-button:focus-visible, .family-art a:focus-visible {
+  outline-color: #14233a;
+  outline-offset: -3px;
+}
+.card-top, .card-top .cut-label, .evolution-step span { color: #283650; }
+.pokemon-card .save-button { color: #283650; }
+.pokemon-card .save-button:is(:hover, [aria-pressed=true]) { color: #942447; background: #fff4; }
+.pokemon-card:has(.card-link:is(:focus-visible, :hover)) {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green), 0 6px 23px #4be5b31c;
+}
+.card-link h3 { font-size: clamp(17px, 2vw, 21px); letter-spacing: -.4px; }
+.card-link:hover h3 { color: var(--green); text-decoration: none; }
+.portrait-meta { color: var(--green); }
+.portrait-stage { border-block: 1px solid var(--line); }
+.evolution-step.current { background: var(--dots), #b8e6dd; box-shadow: 0 0 0 2px var(--green); }
+.evolution-step + .evolution-step::before { color: var(--muted); }
+.stat-bars > :nth-child(4) span, .stat-bars > :nth-child(5) span { background: var(--rose); }
+.walking-thumbnail { background: #37425a; border-radius: 9px; }
+.swatches i { border-color: #ffffff40; }
+
+#comparison { --left: var(--green); --right: var(--rose); border: 1px solid #39465f; }
+#comparison::backdrop { background: #060917ba; }
+#comparison header { background: #1b2436; color: var(--ink); }
+.comparison-stats tbody td::after { background: linear-gradient(to left, currentColor var(--level), var(--pale) var(--level)); }
+.comparison-stats tbody td:last-child::after { background-image: linear-gradient(to right, currentColor var(--level), var(--pale) var(--level)); }
+.fair-screen { background: var(--paper); }
+.fair-play { background: linear-gradient(#0b0f1b2e, #0b0f1bdb); }
+
+@media (max-width: 740px) {
+  .dex-player { width: 100%; height: 100dvh; border: none; border-radius: 0; }
+  .main-nav { gap: 8px; }
+  .main-nav .dex-effects::before { display: none; }
+  :root { --radius: 16px; --panel-pad: 15px; }
+  .dex-heading { padding-block: 14px; }
+  .guide-toolbar { border-top: 0; padding-top: 0; }
+  .filter-body select { background: #1b2436; }
+  .results-heading { flex-wrap: wrap; }
+  .results-heading p { min-width: 6em; }
+}
+@media (max-width: 565px) {
+  .main-nav a[href*="view=families"] { display: none; }
+  .main-nav { gap: 4px; font-size: 13px; }
+  .main-nav a[href="/pokedex/moves.html"], .main-nav a[href="/pokedex/state-fair.html"] { padding-inline: 0; }
+}
+@media (max-width: 380px) {
+  .main-nav { gap: 0; font-size: 12px; }
+  .type-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .species-media { gap: 4px; }
+  .cry-button { min-width: 60px; }
+}

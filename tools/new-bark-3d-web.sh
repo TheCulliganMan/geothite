@@ -26,7 +26,11 @@ command -v "$BINDGEN" >/dev/null 2>&1 || { echo 'Install official wasm-bindgen-c
     exit 1
 }
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"
-FEATURES=fullscreen-scaling,voxel-view,location-tester
+FEATURES=fullscreen-scaling,voxel-view
+# Keep the New Bark inspection build separate from the Northstar campaign.
+if [ -z "${CRYSTAL_NORTHSTAR_ASSETS:-}" ]; then
+    FEATURES=$FEATURES,location-tester
+fi
 set --
 if [ "$TERRAIN_WORKER" = 1 ]; then
     FEATURES=$FEATURES,terrain-worker-qa
@@ -77,6 +81,9 @@ fi
 "$BINDGEN" --target web --no-typescript --remove-name-section --out-dir "$OUT" --out-name crystal-audio \
     "$TARGET/wasm32-unknown-unknown/$PROFILE/crystal_audio.wasm"
 cp web-client/*.js web-client/*.css web-client/index.html "$OUT/"
+if [ -n "${CRYSTAL_NORTHSTAR_ASSETS:-}" ]; then
+    sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$OUT"
+fi
 # The renderer chooser loads the painted TUI integration on demand.
 if [ -d web-client/tui ]; then
     mkdir -p "$OUT/tui"
@@ -95,4 +102,8 @@ cargo run --locked -p crystal-voxel-view --bin bundle_open_models -- \
     "$CRYSTAL_OPEN_MODEL_ROOT" "$OUT/open-models.json"
 cargo run --locked -p crystal-voxel-view --bin bundle_open_people -- \
     "$CRYSTAL_OPEN_MODEL_ROOT" "$OUT/open-people.json"
-printf '\nBuilt %s. Run:\nCRYSTAL_DATA_DIR=target/new-bark-3d-data "%s/debug/crystal-web-server" --dir "%s" --port 3003\nOpen http://localhost:3003/?multiplayer=off&preview=new-bark\n' "$OUT" "$TARGET" "$OUT"
+entry='/?multiplayer=off&preview=new-bark'
+if [ -n "${CRYSTAL_NORTHSTAR_ASSETS:-}" ]; then
+    entry='/northstar/#play'
+fi
+printf '\nBuilt %s. Run:\nCRYSTAL_DATA_DIR=target/new-bark-3d-data "%s/debug/crystal-web-server" --dir "%s" --port 3003\nOpen http://localhost:3003%s\n' "$OUT" "$TARGET" "$OUT" "$entry"

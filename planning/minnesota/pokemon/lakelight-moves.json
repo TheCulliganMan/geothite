@@ -1,0 +1,319 @@
+{
+  "schema_version": 1,
+  "id": "northstar-lakelight-v1",
+  "rules": "Each Lakelight signature belongs to one Minnesota species. Once the Pokémon reaches the listed level, the Move Reminder can also teach it.",
+  "moves": [
+    {
+      "id": "HIVE_RIVET",
+      "display_name": "Hive Rivet",
+      "kind": "signature",
+      "category": "physical",
+      "description": "A wax rivet hardens on impact. Rivetqueen has a 30% chance to raise its Defense by one stage.",
+      "battle": {
+        "source_index": 280,
+        "name": "HIVE_RIVET",
+        "type": "STEEL",
+        "power": 75,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "DEFENSE_UP_HIT",
+        "effect_chance": 30,
+        "stat": "DEFENSE",
+        "amount": 1
+      },
+      "learners": [
+        {
+          "species_id": "MN_024",
+          "runtime_name": "RIVETQUEEN",
+          "level": 38
+        }
+      ]
+    },
+    {
+      "id": "SAP_FLARE",
+      "display_name": "Sap Flare",
+      "kind": "signature",
+      "category": "special",
+      "description": "Pyropine lights a cone at the tip of a branch. The spray of hot resin has a 20% chance to burn the foe.",
+      "battle": {
+        "source_index": 281,
+        "name": "SAP_FLARE",
+        "type": "FIRE",
+        "power": 90,
+        "accuracy": 100,
+        "pp": 10,
+        "effect": "BURN_HIT",
+        "effect_chance": 20,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_027",
+          "runtime_name": "PYROPINE",
+          "level": 46
+        }
+      ]
+    },
+    {
+      "id": "BANK_SHOT",
+      "display_name": "Bank Shot",
+      "kind": "signature",
+      "category": "physical",
+      "description": "An ice puck skips past the foe’s guard and strikes from the side. It has a 20% chance to lower Defense by one stage.",
+      "battle": {
+        "source_index": 282,
+        "name": "BANK_SHOT",
+        "type": "ICE",
+        "power": 85,
+        "accuracy": 100,
+        "pp": 10,
+        "effect": "DEFENSE_DOWN_HIT",
+        "effect_chance": 20,
+        "stat": "DEFENSE",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_036",
+          "runtime_name": "GOALOSSUS",
+          "level": 43
+        }
+      ]
+    },
+    {
+      "id": "POLE_STAR",
+      "display_name": "Pole Star",
+      "kind": "signature",
+      "category": "special",
+      "description": "Polarisma draws the northern lights into its core and releases a bolt. It has a 30% chance to paralyze the foe.",
+      "battle": {
+        "source_index": 283,
+        "name": "POLE_STAR",
+        "type": "ELECTRIC",
+        "power": 85,
+        "accuracy": 100,
+        "pp": 10,
+        "effect": "PARALYZE_HIT",
+        "effect_chance": 30,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_039",
+          "runtime_name": "POLARISMA",
+          "level": 46
+        }
+      ]
+    },
+    {
+      "id": "LOON_ECHO",
+      "display_name": "Loon Echo",
+      "kind": "signature",
+      "category": "special",
+      "description": "An old call answers from across the lake. Where the two calls meet, the foe has a 30% chance to become confused.",
+      "battle": {
+        "source_index": 284,
+        "name": "LOON_ECHO",
+        "type": "GHOST",
+        "power": 80,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "CONFUSE_HIT",
+        "effect_chance": 30,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_042",
+          "runtime_name": "REVERLOON",
+          "level": 43
+        }
+      ]
+    },
+    {
+      "id": "GREY_TAG",
+      "display_name": "Grey Tag",
+      "kind": "signature",
+      "category": "physical",
+      "description": "Greytag taps the foe and pivots out of reach. This priority attack can beat a faster foe to the punch.",
+      "battle": {
+        "source_index": 285,
+        "name": "GREY_TAG",
+        "type": "FIGHTING",
+        "power": 55,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "PRIORITY_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_092",
+          "runtime_name": "GREYTAG",
+          "level": 36
+        }
+      ]
+    },
+    {
+      "id": "HERD_ROLL",
+      "display_name": "Herd Roll",
+      "kind": "signature",
+      "category": "physical",
+      "description": "Thundraze charges with a whole herd’s thunder between its horns. The impact also hurts Thundraze.",
+      "battle": {
+        "source_index": 286,
+        "name": "HERD_ROLL",
+        "type": "ELECTRIC",
+        "power": 110,
+        "accuracy": 100,
+        "pp": 10,
+        "effect": "RECOIL_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_106",
+          "runtime_name": "THUNDRAZE",
+          "level": 45
+        }
+      ]
+    },
+    {
+      "id": "BOG_CHORD",
+      "display_name": "Bog Chord",
+      "kind": "signature",
+      "category": "special",
+      "description": "Three throat sacs sound a low chord. The toxic overtones have a 30% chance to lower Special Attack by one stage.",
+      "battle": {
+        "source_index": 287,
+        "name": "BOG_CHORD",
+        "type": "POISON",
+        "power": 75,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "SPECIAL_ATTACK_DOWN_HIT",
+        "effect_chance": 30,
+        "stat": "SPECIAL_ATTACK",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_140",
+          "runtime_name": "CHOIRBOG",
+          "level": 33
+        }
+      ]
+    },
+    {
+      "id": "TILE_VEIL",
+      "display_name": "Tile Veil",
+      "kind": "signature",
+      "category": "special",
+      "description": "Mirrored wing tiles make the foe misjudge distance. The illusion has a 20% chance to lower accuracy by one stage.",
+      "battle": {
+        "source_index": 288,
+        "name": "TILE_VEIL",
+        "type": "PSYCHIC_TYPE",
+        "power": 70,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "ACCURACY_DOWN_HIT",
+        "effect_chance": 20,
+        "stat": "ACCURACY",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_216",
+          "runtime_name": "MOTHOSAIC",
+          "level": 34
+        }
+      ]
+    },
+    {
+      "id": "RUNE_STOMP",
+      "display_name": "Rune Stomp",
+      "kind": "signature",
+      "category": "physical",
+      "description": "Kensigard stamps a trail of shifting marks underfoot. The broken ground has a 50% chance to lower Speed by one stage.",
+      "battle": {
+        "source_index": 289,
+        "name": "RUNE_STOMP",
+        "type": "GROUND",
+        "power": 75,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "SPEED_DOWN_HIT",
+        "effect_chance": 50,
+        "stat": "SPEED",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_277",
+          "runtime_name": "KENSIGARD",
+          "level": 34
+        }
+      ]
+    },
+    {
+      "id": "PATINA_FANG",
+      "display_name": "Patina Fang",
+      "kind": "signature",
+      "category": "physical",
+      "description": "Green droplets gather along copper fangs. The bite has a 40% chance to poison the foe.",
+      "battle": {
+        "source_index": 290,
+        "name": "PATINA_FANG",
+        "type": "POISON",
+        "power": 85,
+        "accuracy": 100,
+        "pp": 10,
+        "effect": "POISON_HIT",
+        "effect_chance": 40,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_319",
+          "runtime_name": "VERDIGRIM",
+          "level": 47
+        }
+      ]
+    },
+    {
+      "id": "PAW_TRAIL",
+      "display_name": "Paw Trail",
+      "kind": "signature",
+      "category": "physical",
+      "description": "Pale tracks light up one by one and lead Waywolf to the foe. This attack skips the accuracy check.",
+      "battle": {
+        "source_index": 291,
+        "name": "PAW_TRAIL",
+        "type": "FAIRY",
+        "power": 75,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "ALWAYS_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_333",
+          "runtime_name": "WAYWOLF",
+          "level": 38
+        }
+      ]
+    }
+  ]
+}

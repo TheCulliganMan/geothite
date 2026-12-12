@@ -94,6 +94,103 @@ fn canoe_launches_without_party_or_pp_and_portages_back_to_land() {
 }
 
 #[test]
+fn canoe_power_strokes_shorten_only_the_crossing_between_water_tiles() {
+    let (data, mut state, mut session) = canoe_fixture("MnCanoeTest", true, false);
+    for (from, speed_multiplier, mode) in [
+        (1, 1, MovementMode::Surf),
+        (2, 2, MovementMode::Surf),
+        (3, 1, MovementMode::Normal),
+    ] {
+        let frame = data
+            .apply_overworld_input(
+                &mut state,
+                &mut session,
+                [GameButton::Right, GameButton::B],
+                &BTreeSet::new(),
+                &mut ReplayDivider::new([0; 256]),
+            )
+            .expect("hold B across both banks");
+        assert_eq!(
+            frame.movement,
+            Some(StepOutcome::Moved {
+                from: TilePosition::new(from, 0),
+                to: TilePosition::new(from + 1, 0),
+                speed_multiplier,
+            })
+        );
+        assert_eq!(session.player.mode, mode);
+        assert_eq!(
+            session.player_last_tile_occupied_until_frame,
+            session.frame + u64::from(8 / speed_multiplier) - 1,
+            "the previous tile stays occupied for the visible stroke"
+        );
+    }
+}
+
+#[test]
+fn canoe_cruising_currents_and_surf_keep_their_normal_timing() {
+    use crystal_core::systems::field_moves::CANOE_ACTIVE_MEMORY;
+
+    for (mounted, current, power) in [
+        (true, false, false),
+        (true, true, true),
+        (false, false, true),
+    ] {
+        let (data, mut state, mut session) = canoe_fixture("MnCanoeTest", true, false);
+        canoe_input(&data, &mut state, &mut session, GameButton::Right);
+        if !mounted {
+            // The same player chose Surf instead, while still carrying the canoe.
+            state.script_runtime.memory.remove(CANOE_ACTIVE_MEMORY);
+        }
+        if current {
+            session.tileset.metatiles[1].collision = [permissions::CURRENT_RIGHT; 4];
+        }
+        let frame = data
+            .apply_overworld_input(
+                &mut state,
+                &mut session,
+                [GameButton::Right]
+                    .into_iter()
+                    .chain(power.then_some(GameButton::B)),
+                &BTreeSet::new(),
+                &mut ReplayDivider::new([0; 256]),
+            )
+            .expect("cross the water");
+        assert_eq!(
+            frame.movement,
+            Some(StepOutcome::Moved {
+                from: TilePosition::new(2, 0),
+                to: TilePosition::new(3, 0),
+                speed_multiplier: 1,
+            }),
+            "mounted={mounted} current={current} power={power}"
+        );
+    }
+}
+
+#[test]
+fn canoe_turns_on_the_grid_but_launches_at_a_continuous_cell_boundary() {
+    let (data, mut state, mut session) = canoe_fixture("MnCanoeTest", true, false);
+    session.player.facing = Direction::Down;
+    let frame = canoe_input(&data, &mut state, &mut session, GameButton::Right);
+    assert!(matches!(frame.movement, Some(StepOutcome::Turned { .. })));
+    assert_eq!(session.player.mode, MovementMode::Normal);
+
+    session.player.facing = Direction::Down;
+    data.apply_overworld_input_with_movement(
+        &mut state,
+        &mut session,
+        [GameButton::Right],
+        &BTreeSet::new(),
+        &mut ReplayDivider::new([0; 256]),
+        true,
+    )
+    .expect("cross the bank with the other axis still facing down");
+    assert_eq!(session.player.tile, TilePosition::new(2, 0));
+    assert!(data.is_canoe_mounted(&state, &session.map.name, session.player.mode));
+}
+
+#[test]
 fn canoe_requires_ownership_and_preserves_johto_and_occupied_shores() {
     use crystal_core::systems::field_moves::CANOE_ACTIVE_MEMORY;
     for (map, owns, obstacle) in [

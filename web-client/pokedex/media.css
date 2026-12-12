@@ -3,14 +3,15 @@
   align-items: center;
   justify-content: space-between;
   min-height: 52px;
-  gap: 12px;
-  padding: 0 15px 9px;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 14px;
+  border-top: 1px solid var(--line);
 }
 .portrait-panel > .species-media {
   justify-content: center;
-  gap: 22px;
-  padding: 8px 18px;
-  border-top: 1px solid #d4dac6;
+  gap: 10px;
+  padding: 8px;
 }
 .walking-thumbnail {
   display: block;
@@ -35,12 +36,13 @@
 }
 .cry-button, .motion-button {
   border: 1px solid #cbd3bf;
-  border-radius: 4px;
-  background: #f5f6ed;
-  color: #335541;
-  padding: 8px 11px;
-  min-height: 36px;
-  font-size: 10px;
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--green);
+  padding: 8px 12px;
+  min-height: 44px;
+  min-width: 74px;
+  font-size: 13px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -54,9 +56,13 @@
   outline: 2px solid #b75c3e;
   outline-offset: 3px;
 }
-.motion-button { min-height: 29px; padding: 5px 8px; font-size: 9px; }
-.motion-button:disabled { opacity: .6; }
-.results-heading { height: auto; min-height: 31px; flex-wrap: wrap; }
+.motion-button:disabled { opacity: .7; cursor: default; }
+@media (max-width: 460px) {
+  .species-media { padding-inline: 7px; }
+  .cry-button, .motion-button { padding-inline: 8px; font-size: 12px; min-width: 66px; }
+  .cry-button { margin-left: auto; }
+  .portrait-panel .cry-button { margin-left: 0; }
+}
 .media-status {
   position: absolute;
   width: 1px;

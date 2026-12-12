@@ -681,6 +681,7 @@ fn load_tileset_art(
         &mut animated_tiles,
     )?;
     Ok(TilesetArt {
+        rooms: timber_rooms::Cache::default(),
         metatile_layout,
         transition_tiles,
         tile_handles,
@@ -1426,7 +1427,8 @@ fn title_screen_frame_for_art(
     let key = title_screen_art_key(title);
     if let Some(opening) = &title.northstar_opening {
         if rendered_art.northstar_opening_art.is_none() {
-            match northstar_opening_art::Art::load(asset_root) {
+            let view = northstar_volume::View::selected(rendered_art.portraits.enabled);
+            match northstar_opening_art::Art::load(asset_root, view) {
                 Ok(art) => rendered_art.northstar_opening_art = Some(art),
                 Err(error) => {
                     rendered_art
@@ -1469,6 +1471,7 @@ fn intro_scene_art_key(intro: &VisibleIntroScreen) -> IntroSceneArtKey {
     intro
         .attrmap_palette_overrides
         .hash(&mut background_effect_hasher);
+    intro.keepsakes_frame.hash(&mut background_effect_hasher);
     intro.tile_override.hash(&mut background_effect_hasher);
     intro.tilemap_xor_mask.hash(&mut background_effect_hasher);
     IntroSceneArtKey {
@@ -3044,6 +3047,12 @@ fn oak_intro_sprite_frame(
     images: &mut Assets<Image>,
 ) -> Option<SpriteFrame> {
     let sprite = oak_intro.current_sprite.as_deref()?;
+    if sprite == "PLAYER" && trainer.player_appearance.is_some() {
+        let id = player_creator::portrait_id(
+            rendered_art, images, trainer.player_appearance, trainer.player_gender == PLAYER_GENDER_FEMALE, false,
+        );
+        return rendered_art.intro_cache.get(&IntroArtKey { asset_id: id.into() }).cloned();
+    }
     match sprite {
         sprite if matches!(sprite, "OAK" | "PLAYER") || sprite.starts_with("battle-trainer:") => {
             let key = IntroArtKey {
@@ -3111,6 +3120,9 @@ fn load_oak_intro_frame(
     asset_id: &str,
     images: &mut Assets<Image>,
 ) -> Result<SpriteFrame> {
+    if let Some(frame) = northstar_cast::portrait(asset_root, asset_id, images)? {
+        return Ok(frame);
+    }
     let battle_sprite =
         asset_id.starts_with("battle-trainer:") || asset_id.starts_with("battle-player:");
     let (image_path, palette_path, player_palette) = oak_intro_asset_paths(asset_root, asset_id)?;
@@ -3290,10 +3302,10 @@ fn load_pokemon_animation_frame(
         source_palette
     };
     let mut data = vec![0_u8; frame_width * frame_height * 4];
-    copy_pokemon_frame_rgba_at(
+    copy_pokemon_frame_rgba(
         &source,
-        frame_width,
-        frame_height,
+        &species_id,
+        (frame_width, frame_height),
         source_y,
         &source_palette,
         &palette,
@@ -3422,27 +3434,8 @@ fn gbc_color_to_rgb(value: u16) -> [u8; 3] {
 
 fn copy_pokemon_frame_rgba(
     source: &image::RgbaImage,
-    frame_width: usize,
-    frame_height: usize,
-    source_palette: &Palette,
-    palette: &Palette,
-    target: &mut [u8],
-) {
-    copy_pokemon_frame_rgba_at(
-        source,
-        frame_width,
-        frame_height,
-        0,
-        source_palette,
-        palette,
-        target,
-    );
-}
-
-fn copy_pokemon_frame_rgba_at(
-    source: &image::RgbaImage,
-    frame_width: usize,
-    frame_height: usize,
+    species: &str,
+    (frame_width, frame_height): (usize, usize),
     source_y: usize,
     source_palette: &Palette,
     palette: &Palette,
@@ -3459,47 +3452,13 @@ fn copy_pokemon_frame_rgba_at(
         }
     }
 
-    // Match TypeScript's _apply_colorkey_transparency: only background pixels
-    // connected to the frame border are transparent. Palette color 0 inside a
-    // sprite is real artwork and must not be discarded (several Crystal
-    // sprites use enclosed white highlights/details).
-    let background_index = palette_indices[0];
-    let mut transparent = vec![false; frame_width * frame_height];
-    let mut pending = std::collections::VecDeque::new();
-    let enqueue = |row: usize,
-                   col: usize,
-                   transparent: &mut Vec<bool>,
-                   pending: &mut std::collections::VecDeque<(usize, usize)>| {
-        let index = row * frame_width + col;
-        if source_opaque[index] && palette_indices[index] == background_index && !transparent[index]
-        {
-            transparent[index] = true;
-            pending.push_back((row, col));
-        }
-    };
-    for col in 0..frame_width {
-        enqueue(0, col, &mut transparent, &mut pending);
-        enqueue(frame_height - 1, col, &mut transparent, &mut pending);
-    }
-    for row in 1..frame_height.saturating_sub(1) {
-        enqueue(row, 0, &mut transparent, &mut pending);
-        enqueue(row, frame_width - 1, &mut transparent, &mut pending);
-    }
-    while let Some((row, col)) = pending.pop_front() {
-        if row > 0 {
-            enqueue(row - 1, col, &mut transparent, &mut pending);
-        }
-        if row + 1 < frame_height {
-            enqueue(row + 1, col, &mut transparent, &mut pending);
-        }
-        if col > 0 {
-            enqueue(row, col - 1, &mut transparent, &mut pending);
-        }
-        if col + 1 < frame_width {
-            enqueue(row, col + 1, &mut transparent, &mut pending);
-        }
-    }
-
+    let keyed_species = (palette_indices[0] == 0).then_some(species);
+    let transparent = crystal_assets::sprite_mask::background(
+        frame_width,
+        frame_height,
+        keyed_species,
+        |index| source_opaque[index] && palette_indices[index] == palette_indices[0],
+    );
     for row in 0..frame_height {
         for col in 0..frame_width {
             let index = row * frame_width + col;
@@ -4171,6 +4130,25 @@ fn sprite_frame_for_art(
     walking: bool,
     images: &mut Assets<Image>,
 ) -> Option<SpriteFrame> {
+    let art = cached_sprite_art(
+        rendered_art,
+        asset_root,
+        sprite_id,
+        palette_id,
+        time_of_day,
+        images,
+    )?;
+    Some(art.direction(direction).frame(walking))
+}
+
+fn cached_sprite_art<'a>(
+    rendered_art: &'a mut RenderedTilesetArt,
+    asset_root: &AssetRoot,
+    sprite_id: &str,
+    palette_id: u8,
+    time_of_day: &str,
+    images: &mut Assets<Image>,
+) -> Option<&'a SpriteArt> {
     let key = SpriteArtKey {
         sprite_id: sprite_id.to_string(),
         palette_id: palette_id & 0x7,
@@ -4195,16 +4173,7 @@ fn sprite_frame_for_art(
             }
         }
     }
-    let art = rendered_art.sprite_cache.get(&key)?;
-    Some(
-        match direction {
-            Direction::Up => &art.up,
-            Direction::Down => &art.down,
-            Direction::Left => &art.left,
-            Direction::Right => &art.right,
-        }
-        .frame(walking),
-    )
+    rendered_art.sprite_cache.get(&key)
 }
 
 fn load_sprite_art(
@@ -4214,6 +4183,9 @@ fn load_sprite_art(
     time_of_day: &str,
     images: &mut Assets<Image>,
 ) -> Result<SpriteArt> {
+    if let Some(art) = northstar_cast::field(asset_root, sprite_id, images)? {
+        return Ok(art);
+    }
     if let Some(art) = pokemon_overworld_art::load(asset_root, sprite_id, images)? {
         return Ok(art);
     }
@@ -4884,6 +4856,23 @@ fn visible_map_object_model_palette(
     source_id: &str,
     variable_sprites: &BTreeMap<String, String>,
 ) -> Result<Option<crystal_render_api::VisualPokemonModelPalette>> {
+    #[cfg(feature = "voxel-view")]
+    if let Some((species, art)) = source_id
+        .strip_prefix("species:")
+        .or_else(|| source_id.strip_prefix("display:"))
+        .and_then(|id| id.split_once(':'))
+        && prepare_regional_species(root, species)
+    {
+        // The shared rig already carries its normal pack pigments.
+        if !art.ends_with(":shiny") {
+            return Ok(None);
+        }
+        let token = species.to_ascii_lowercase();
+        return Ok(Some(crystal_render_api::VisualPokemonModelPalette {
+            normal: load_pokemon_palette(root, &token, PokemonSpriteSide::Front, false)?,
+            appearance: load_pokemon_palette(root, &token, PokemonSpriteSide::Front, true)?,
+        }));
+    }
     if map != "LakeOfRage"
         || object.object_identifier.as_deref() != Some("LAKEOFRAGE_GYARADOS")
         || object.script != "RedGyarados"

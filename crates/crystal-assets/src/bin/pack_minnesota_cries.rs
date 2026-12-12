@@ -18,15 +18,15 @@ fn main() -> Result<()> {
     let pack = crystal_assets::build_minnesota_cries(&base, &root)?;
     pack.write_preserving_storage(&output)?;
     let pack = crystal_assets::read_verified_compiled_game_pack(&output)?;
-    let count = pack
+    // Donors can retain voices from retired families. Count only replacements
+    // and additions, including zero changes on an idempotent rebuild.
+    let changed = pack
         .data()
         .audio
         .iter()
         .filter(|asset| asset.id.starts_with("CRY_MN_"))
+        .filter(|asset| !base.data().audio.contains(asset))
         .count();
-    println!(
-        "published {count} original Minnesota cries: {}",
-        output.display()
-    );
+    println!("Updated {changed} Minnesota cries in {}", output.display());
     Ok(())
 }

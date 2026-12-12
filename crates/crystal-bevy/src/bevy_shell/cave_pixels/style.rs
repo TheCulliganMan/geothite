@@ -1,0 +1,165 @@
+use super::Color;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Motif {
+    Calcite,
+    Mushrooms,
+    Lamps,
+    Ore,
+    Agate,
+    Basin,
+    Frost,
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::bevy_shell) struct Style {
+    pub(super) map: &'static str,
+    pub(super) shadow: Color,
+    pub(super) rock: Color,
+    pub(super) ground: Color,
+    pub(super) sun: Color,
+    pub(super) glow: Color,
+    pub(super) water: Color,
+    pub(super) motif: Motif,
+}
+
+impl Style {
+    pub(in crate::bevy_shell) fn room(map: &str, sheet: &str) -> Option<Self> {
+        use Motif::{Agate, Basin, Calcite, Frost, Lamps, Mushrooms, Ore};
+        // Night rock, broken face, path, lit rim, local light, pool.
+        let (name, motif, colors): (_, _, [u32; 6]) = match map {
+            "MnR01Cave1F" => (
+                "MnR01Cave1F",
+                Calcite,
+                [0x211932, 0x604060, 0xb88170, 0xffd39c, 0xffbc50, 0x394783],
+            ),
+            "MnDriftlessLampGallery" => (
+                "MnDriftlessLampGallery",
+                Lamps,
+                [0x1e162c, 0x5d3653, 0xaa6b62, 0xffbe74, 0xff9b38, 0x384573],
+            ),
+            "MnR03Cave1F" => (
+                "MnR03Cave1F",
+                Mushrooms,
+                [0x101e34, 0x364362, 0x779598, 0xc4d5bc, 0x48ffcb, 0x19527c],
+            ),
+            "MnR05RockCut" => (
+                "MnR05RockCut",
+                Agate,
+                [0x291932, 0x71394a, 0xc07a59, 0xffcc86, 0xff743e, 0x31517e],
+            ),
+            "MnR09Cave1F" => (
+                "MnR09Cave1F",
+                Lamps,
+                [0x22182c, 0x614053, 0xad796a, 0xffca8a, 0xffb442, 0x354267],
+            ),
+            "MnIronDrillApproach" => (
+                "MnIronDrillApproach",
+                Lamps,
+                [0x20162c, 0x663446, 0xa86553, 0xf6a569, 0xff763a, 0x304373],
+            ),
+            "MnIronHaulage" => (
+                "MnIronHaulage",
+                Lamps,
+                [0x201c30, 0x544050, 0xa57b68, 0xf6bc76, 0xffb331, 0x2f446a],
+            ),
+            "MnIronVentilation" => (
+                "MnIronVentilation",
+                Lamps,
+                [0x12192c, 0x34445b, 0x8193a0, 0xc5d3d0, 0x73ddff, 0x2e4d7d],
+            ),
+            "MnIronSump" => (
+                "MnIronSump",
+                Lamps,
+                [0x101929, 0x304654, 0x6e8982, 0xbdd2a7, 0x59f6bb, 0x124e69],
+            ),
+            "MnIronPumpGallery" => (
+                "MnIronPumpGallery",
+                Lamps,
+                [0x1a1a30, 0x40425c, 0x8f8795, 0xe4c893, 0xffdb74, 0x315384],
+            ),
+            "MnIronDrillCore" => (
+                "MnIronDrillCore",
+                Lamps,
+                [0x201526, 0x602f3d, 0x996058, 0xffb16c, 0xff5526, 0x33496d],
+            ),
+            "MnR10Cave1F" => (
+                "MnR10Cave1F",
+                Ore,
+                [0x251625, 0x703446, 0xb36757, 0xfac688, 0x60edc1, 0x263f72],
+            ),
+            "MnR12Cave1F" => (
+                "MnR12Cave1F",
+                Calcite,
+                [0x111b35, 0x344875, 0x8198ba, 0xc3e6e0, 0x4ceeff, 0x204d89],
+            ),
+            "MnR13Cave1F" => (
+                "MnR13Cave1F",
+                Mushrooms,
+                [0x102330, 0x345657, 0x8b9c77, 0xe2d597, 0xbcff6a, 0x116074],
+            ),
+            "MnR17Cave1F" => (
+                "MnR17Cave1F",
+                Mushrooms,
+                [0x231637, 0x58406b, 0xa0809e, 0xffcbcb, 0xf485f5, 0x45417c],
+            ),
+            "MnR20Cave1F" => (
+                "MnR20Cave1F",
+                Agate,
+                [0x181435, 0x434071, 0x9084b2, 0xe3cffb, 0xaf95ff, 0x2e427d],
+            ),
+            "MnInnerBasin" => (
+                "MnInnerBasin",
+                Basin,
+                [0x101b33, 0x31506a, 0x799eaa, 0xf7d988, 0x57ffd7, 0x15477b],
+            ),
+            "MnVoyageursIce1F" => (
+                "MnVoyageursIce1F",
+                Frost,
+                [0x14204a, 0x444e93, 0x9ba9ef, 0xddf6ff, 0x57edff, 0x2765ab],
+            ),
+            "MnVoyageursIceB1F" => (
+                "MnVoyageursIceB1F",
+                Frost,
+                [0x101c3a, 0x234974, 0x6485bd, 0xceeeff, 0x61ffd3, 0x215792],
+            ),
+            _ => return None,
+        };
+        let valid = match sheet {
+            "ice_path" => motif == Frost,
+            "cave" | "dark_cave" => motif != Frost,
+            "mn_iron_haulage_rock" => matches!(map, "MnIronHaulage" | "MnIronPumpGallery"),
+            "mn_iron_sump_rock" => map == "MnIronSump",
+            "mn_iron_vent_rock" => map == "MnIronVentilation",
+            "mn_iron_core_rock" => map == "MnIronDrillCore",
+            "mn_r05_rock_cut" => map == "MnR05RockCut",
+            _ => false,
+        };
+        let [shadow, rock, ground, sun, glow, water] = colors.map(|rgb| {
+            let [_, r, g, b] = rgb.to_be_bytes();
+            [r, g, b]
+        });
+        valid.then_some(Self {
+            map: name,
+            shadow,
+            rock,
+            ground,
+            sun,
+            glow,
+            water,
+            motif,
+        })
+    }
+
+    pub(super) fn rock(self, id: u16) -> bool {
+        match self.map {
+            "MnVoyageursIce1F" | "MnVoyageursIceB1F" => matches!(id, 0x47..=0x49),
+            "MnIronHaulage" | "MnIronPumpGallery" => matches!(id, 0x51 | 0x64 | 0x65),
+            "MnIronSump" => matches!(id, 0x4c | 0x54 | 0x55),
+            "MnIronVentilation" => matches!(id, 0x4c | 0x4e | 0x4f),
+            "MnIronDrillCore" => matches!(id, 0x48 | 0x55 | 0x56),
+            "MnR05RockCut" => matches!(id, 0x62 | 0x66 | 0x67),
+            _ => matches!(id, 0x50 | 0x5e..=0x62),
+        }
+    }
+}

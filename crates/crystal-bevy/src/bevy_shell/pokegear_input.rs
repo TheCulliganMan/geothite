@@ -85,6 +85,25 @@ fn apply_visible_pokegear_card_controls(
         }
         return true;
     }
+    // A held confirmation must not turn into a second press, pin a stop,
+    // skip a bulletin or dismiss the guide and its parent on one edge.
+    if northstar_gear::custom_card(shell) {
+        if pressed & B_PAD_B != 0 {
+            run_bevy_action(shell, press_visible_b_button);
+        } else if pressed & B_PAD_A != 0 {
+            run_bevy_action(shell, press_visible_a_button);
+        } else if pressed & B_PAD_SELECT != 0 {
+            run_bevy_action(shell, press_visible_select_button);
+        } else if pressed & B_PAD_START != 0 {
+            run_bevy_action(shell, press_visible_start_button);
+        } else if let Some(direction) = [
+            (B_PAD_LEFT, GameButton::Left), (B_PAD_RIGHT, GameButton::Right),
+            (B_PAD_UP, GameButton::Up), (B_PAD_DOWN, GameButton::Down),
+        ].into_iter().find_map(|(bit, direction)| (last & bit != 0).then_some(direction)) {
+            dispatch_visible_ui_direction(shell, direction);
+        }
+        return true;
+    }
     let direction = match shell.pokegear_page {
         PokegearPage::Clock => {
             if last & (B_PAD_A | B_PAD_B | B_PAD_SELECT | B_PAD_START) != 0 {

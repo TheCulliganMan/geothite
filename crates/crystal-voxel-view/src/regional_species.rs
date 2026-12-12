@@ -1,0 +1,463 @@
+//! Lazy, pack-colored skins shared by battles, field actors and companions.
+//! The renderer has one immutable verified pack for the lifetime of its app.
+
+use std::sync::OnceLock;
+
+use bevy::prelude::{Mat4, Quat, Transform, Vec3};
+
+use crate::regional_mesh;
+use crate::species_rig::{self, Clip, Joint, Species, SpeciesRig};
+
+#[path = "regional_expression.rs"]
+mod expression;
+#[path = "regional_gestures.rs"]
+mod gestures;
+#[path = "regional_motion.rs"]
+mod motion;
+
+pub(super) use gestures::sample_gesture;
+pub(crate) use motion::{look_into_turn, nod, swim, travel};
+
+#[cfg(test)]
+#[path = "regional_species_tests.rs"]
+pub(crate) mod tests;
+
+include!(concat!(env!("OUT_DIR"), "/regional_species.rs"));
+
+struct CachedSkin {
+    rig: SpeciesRig,
+    // Contributions of white and the two pigments. Ink fills the remainder.
+    paint: Vec<[u8; 3]>,
+}
+
+static RIGS: [OnceLock<CachedSkin>; ROSTER.len()] = [const { OnceLock::new() }; ROSTER.len()];
+
+/// Original full-figure front and rear portrait from one verified species bank.
+pub(crate) struct RegionalSpeciesArt {
+    /// 56 × 56 two-bit pixels in row-major 8 × 8 tiles.
+    pub front: Vec<u8>,
+    /// 48 × 48 two-bit pixels in column-major 8 × 8 tiles.
+    pub back: Vec<u8>,
+    /// Normal sRGB anchors. Shiny variants share the same mesh and joints.
+    pub palette: [[u8; 3]; 4],
+}
+
+impl RegionalSpeciesArt {
+    fn read(token: &str, mut read: impl FnMut(&str) -> Option<Vec<u8>>) -> Option<Self> {
+        let directory = format!("gfx/pokemon/{token}");
+        let bytes: [u8; 8] = read(&format!("{directory}/normal.gbcpal"))?
+            .try_into()
+            .ok()?;
+        let palette = std::array::from_fn(|i| {
+            let word = u16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]);
+            [0_u32, 5, 10].map(|shift| {
+                let value = ((word >> shift) & 31) as u8;
+                (value << 3) | (value >> 2)
+            })
+        });
+        Some(Self {
+            front: read(&format!("{directory}/front.2bpp"))?,
+            back: read(&format!("{directory}/back.2bpp"))?,
+            palette,
+        })
+    }
+}
+
+fn slot(name: &str) -> Option<usize> {
+    if name.as_bytes().first()?.is_ascii_uppercase() {
+        ROSTER.binary_search_by(|item| item.0.cmp(name)).ok()
+    } else {
+        ROSTER.binary_search_by(|item| item.1.cmp(name)).ok()
+    }
+}
+
+/// Whether the canonical runtime ID belongs to the active Minnesota roster.
+pub fn is_regional_species(name: &str) -> bool {
+    slot(name).is_some()
+}
+
+/// Prepare an active regional species on first sight. The callback receives
+/// relative runtime-file keys and is skipped for cached or unknown
+/// IDs. A missing or malformed bank returns false without caching a substitute.
+pub fn prepare_regional_species(species: &str, read: impl FnMut(&str) -> Option<Vec<u8>>) -> bool {
+    let Some(i) = slot(species) else { return false };
+    let name = ROSTER[i].1;
+    if RIGS[i].get().is_none() {
+        let Some(mut model) = RegionalSpeciesArt::read(name, read)
+            .as_ref()
+            .and_then(|art| regional_mesh::build(name, art))
+        else {
+            return false;
+        };
+        RIGS[i].get_or_init(|| {
+            let paint = std::mem::take(&mut model.paint);
+            CachedSkin {
+                rig: skin(name, model),
+                paint,
+            }
+        });
+    }
+    true
+}
+
+pub(crate) fn rig(species: &str) -> Option<&'static SpeciesRig> {
+    Some(&RIGS[slot(species)?].get()?.rig)
+}
+
+/// Repaint a cached Minnesota skin in its original vertex order. Return
+/// false for other rigs, which have no authored pigment weights.
+pub(crate) fn apply_palette(
+    rig: &SpeciesRig,
+    palette: [[u8; 3]; 4],
+    colors: &mut [[f32; 4]],
+) -> bool {
+    let Some(skin) = slot(rig.species.name()).and_then(|i| RIGS[i].get()) else {
+        return false;
+    };
+    if !std::ptr::eq(rig, &skin.rig) {
+        return false;
+    }
+    regional_mesh::apply_palette(&skin.paint, palette, colors);
+    true
+}
+
+pub(crate) fn actor_id(species: &str, art: &str) -> Option<&'static str> {
+    let i = slot(species)?;
+    let id = ROSTER[i].0;
+    (species == id && RIGS[i].get().is_some() && matches_actor_art(i, art)).then_some(id)
+}
+
+fn matches_actor_art(i: usize, art: &str) -> bool {
+    // Companions and Surf mounts publish icon_monster. A field object without
+    // a directional bank publishes its species' own shared menu icon instead.
+    // All of these require an explicit species ID from the publisher.
+    let token = ROSTER[i].1;
+    let bank = art
+        .strip_prefix("pokemon_overworld:")
+        .and_then(|s| s.split_once(':'));
+    art == "icon_monster"
+        || art == MENU_ICONS[i]
+        || art == token
+        || bank
+            .is_some_and(|(name, variant)| name == token && matches!(variant, "normal" | "shiny"))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Gait {
+    Step,
+    Bound,
+    Hop,
+    Wing,
+    Swim,
+    Hover,
+    Slide,
+}
+
+/// Movement follows the creature's anatomy. Water typing alone would make
+/// upright beavers swim on roads and closed cocoons flap nonexistent wings.
+pub(crate) fn gait(name: &str) -> Option<Gait> {
+    let token = ROSTER[slot(name)?].1;
+    Some(match token {
+        "rustlebee" | "patchebee" | "rivetqueen" | "mayquip" | "hatchrush" | "midgebit"
+        | "skeeterex" | "dakotaskip" | "silohawk" | "canalarm" | "mothosaic" | "mosquitan"
+        | "gloamowl" | "hushbat" | "deepulse" | "noctector" | "bankwing" | "squallfin"
+        | "whitewhirl" | "rimefoil" => Gait::Wing,
+        "sparkveil" | "aurorill" | "polarisma" | "flourgeist" | "doublehex" | "berryboo"
+        | "loomlet" | "inverveil" | "flossail" | "parafloss" | "wreckquiem" | "mitwist"
+        | "mispair" | "shawlter" | "kettlurk" => Gait::Hover,
+        "jiglet" | "trollure" | "crappeller" | "lutebrisk" | "cinderfin" | "brinebraze"
+        | "scutlet" | "barbelisk" | "pinglet" | "paddarray" | "rillbow" | "torrout" | "keypout"
+        | "latchusk" | "pikeling" | "pikeman" | "musketunge" => Gait::Swim,
+        "kindlit" | "rimepelt" | "borealynx" | "verdigrim" | "trailpup" | "pathfang"
+        | "waywolf" | "sodcalf" | "rumblehide" | "thundraze" | "babehemoth" | "velvawn"
+        | "shedstag" | "wadebud" | "rakehorn" | "marshrack" | "crookit" | "crookveil"
+        | "settkit" | "braclaw" | "riftmaul" | "cubluff" | "talursa" | "castorock"
+        | "castoroar" | "cacheek" | "furrowbank" | "bristub" | "latchquill" | "tactunnel" => {
+            Gait::Bound
+        }
+        "pouchid" | "chorip" | "choirbog" | "clickit" | "windhopper" | "flurrit" | "hareskift"
+        | "pendulop" | "jotlet" | "pipcorn" | "pufflare" | "curdlet" | "squeakurd" | "flapip"
+        | "snowpip" => Gait::Hop,
+        "snugslug" | "mantlsnail" | "cloisterra" | "hushiss" | "castanake" | "lasserp"
+        | "knotitan" | "sludgeski" | "tesslarv" | "wrigglet" | "skimnymph" => Gait::Slide,
+        _ => Gait::Step,
+    })
+}
+
+pub(crate) fn aquatic(name: &str) -> bool {
+    gait(name) == Some(Gait::Swim)
+        || matches!(
+            name,
+            "birchit"
+                | "portabeau"
+                | "voyagear"
+                | "loobit"
+                | "yodeloon"
+                | "reverloon"
+                | "hissip"
+                | "crosspout"
+                | "contrakett"
+                | "mudnip"
+                | "bankmaw"
+                | "kettlurk"
+                | "chorip"
+                | "choirbog"
+                | "rondive"
+                | "tugget"
+                | "lakernaut"
+                | "tapduck"
+                | "dartduck"
+                | "greytag"
+        )
+}
+
+pub(crate) const BODY: usize = 1;
+pub(crate) const HEAD: usize = 2;
+pub(crate) const LEFT: usize = 3;
+pub(crate) const RIGHT: usize = 4;
+pub(crate) const LEFT_FOOT: usize = 5;
+pub(crate) const RIGHT_FOOT: usize = 6;
+pub(crate) const CREST: usize = 7;
+pub(crate) const RIGHT_CREST: usize = 8;
+pub(crate) const LEFT_TIP: usize = 9;
+pub(crate) const RIGHT_TIP: usize = 10;
+pub(crate) const LEFT_HIND: usize = 11;
+pub(crate) const RIGHT_HIND: usize = 12;
+pub(crate) const JOINTS: usize = RIGHT_HIND + 1;
+// Local hinges inherit the sampled pose of their parent, including any
+// field turn or gait applied after the main clip. Paired eyes follow them.
+pub(crate) const JAW: usize = JOINTS;
+pub(crate) const BRUSH: usize = JAW + 1;
+pub(crate) const LEFT_BROW: usize = BRUSH + 1;
+pub(crate) const RIGHT_BROW: usize = LEFT_BROW + 1;
+pub(crate) const EYES: usize = RIGHT_BROW + 1;
+/// A socket, a moving pupil and an independently closing upper edge.
+pub(crate) const EYE_TRACKS: usize = 3;
+
+fn smooth(t: f32) -> f32 {
+    let u = t.clamp(0.0, 1.0);
+    u * u * (3.0 - 2.0 * u)
+}
+
+/// Use the sculpt's part assignments so markings, eyes and teeth follow
+/// their actual owner, even on a broad muzzle or an asymmetric tail.
+fn influences(joint: usize, p: Vec3, pivot: Vec3, mode: Gait, half: f32) -> ([usize; 4], [f32; 4]) {
+    let limb = match joint {
+        LEFT | RIGHT | LEFT_TIP | RIGHT_TIP if mode == Gait::Wing => {
+            // The vein, pigment and membrane can occupy separate lofts.
+            // Share one bend field along the span so they stay together.
+            let (arm, tip) = if matches!(joint, LEFT | LEFT_TIP) {
+                (LEFT, LEFT_TIP)
+            } else {
+                (RIGHT, RIGHT_TIP)
+            };
+            let span = p.x.abs() / half;
+            let flight = smooth((span - 0.16) / 0.30);
+            let wrist = smooth((span - 0.52) / 0.34);
+            return (
+                [tip, arm, BODY, 0],
+                [wrist, flight - wrist, 1. - flight, 0.],
+            );
+        }
+        LEFT_FOOT | RIGHT_FOOT if mode == Gait::Swim => {
+            let side = if joint == LEFT_FOOT { -1. } else { 1. };
+            let stroke = smooth(side * (p.x - pivot.x) / 0.18);
+            return ([joint, BODY, 0, 0], [stroke, 1. - stroke, 0., 0.]);
+        }
+        LEFT_FOOT | RIGHT_FOOT | LEFT_HIND | RIGHT_HIND => {
+            let hip = if matches!(mode, Gait::Swim | Gait::Wing | Gait::Hover) {
+                0.
+            } else {
+                smooth((p.y - 0.12) / 0.32)
+            };
+            return ([joint, BODY, 0, 0], [1. - hip, hip, 0., 0.]);
+        }
+        LEFT | RIGHT => (BODY, 0.24),
+        CREST | RIGHT_CREST => (HEAD, 0.14),
+        LEFT_TIP => (LEFT, 0.18),
+        RIGHT_TIP => (RIGHT, 0.18),
+        _ => (BODY, 0.),
+    };
+    // Grounded torsos (e.g. coils and shell rims) also need a stationary
+    // support at the floor. Tuck flying and swimming parts with their body.
+    let anchored = !matches!(mode, Gait::Wing | Gait::Hover | Gait::Swim);
+    let free = if anchored { smooth(p.y / 0.22) } else { 1. };
+    let parent = if limb.1 > 0. {
+        0.65 * (1. - smooth(p.distance(pivot) / limb.1))
+    } else {
+        0.
+    };
+    (
+        [joint, limb.0, 0, 0],
+        [free * (1. - parent), free * parent, 1. - free, 0.],
+    )
+}
+
+fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
+    let neutral = model.mesh;
+    let bounds = species_rig::point_bounds(neutral.positions.iter().copied().map(Vec3::from_array));
+    let half = (bounds.1.x - bounds.0.x) * 0.5;
+    let mode = gait(name).expect("regional rig belongs to an active species");
+    let [right, right_tip] = model.tail.unwrap_or([
+        Vec3::new(0.39 * half, 0.52, 0.),
+        Vec3::new(0.70 * half, 0.52, 0.),
+    ]);
+    let foot = |joint, side| {
+        if mode != Gait::Swim {
+            return Vec3::new(side * 0.32 * half, 0.18, 0.);
+        }
+        // A swept tail shifts the model's center. Hinge each pectoral fin
+        // on its own inner quarter so the root stays tucked into the flank.
+        let (lo, hi) = species_rig::point_bounds(
+            neutral
+                .positions
+                .iter()
+                .zip(&model.owners)
+                .filter(|(_, owner)| **owner == joint)
+                .map(|(&p, _)| Vec3::from_array(p)),
+        );
+        let mid = (lo + hi) * 0.5;
+        mid.with_x(mid.x - side * (hi.x - lo.x) * 0.25)
+    };
+    let mut joints: Vec<_> = [
+        ("root", Vec3::ZERO),
+        ("body", Vec3::new(0., 0.27, 0.)),
+        ("head", model.neck),
+        ("left", Vec3::new(-0.39 * half, 0.52, 0.)),
+        ("right", right),
+        ("foot_left", foot(LEFT_FOOT, -1.)),
+        ("foot_right", foot(RIGHT_FOOT, 1.)),
+        ("crest", Vec3::new(-0.26 * half, 0.77, 0.)),
+        ("crest_right", Vec3::new(0.12 * half, 0.77, 0.)),
+        ("tip_left", Vec3::new(-0.70 * half, 0.52, 0.)),
+        ("tip_right", right_tip),
+        ("hind_left", Vec3::new(-0.32 * half, 0.18, -0.24)),
+        ("hind_right", Vec3::new(0.32 * half, 0.18, -0.24)),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, (part, fallback))| {
+        let pivot = model.hinges[i].unwrap_or(fallback);
+        Joint {
+            name: format!("{name}/{part}"),
+            parent: (i != 0).then_some(0),
+            bind: Transform::from_translation(pivot),
+            inverse_bind: Mat4::from_translation(-pivot),
+        }
+    })
+    .collect();
+    for (part, parent) in [
+        ("jaw", HEAD),
+        ("brush", BODY),
+        ("brow_left", HEAD),
+        ("brow_right", HEAD),
+    ] {
+        let origin = joints[parent].bind.translation;
+        let pivot = model.hinges[joints.len()].unwrap_or(origin);
+        joints.push(Joint {
+            name: format!("{name}/{part}"),
+            parent: Some(parent),
+            bind: Transform::from_translation(pivot - origin),
+            inverse_bind: Mat4::from_translation(-pivot),
+        });
+    }
+    for (i, line) in model.eyes.iter().enumerate() {
+        let parent = joints[line.parent].bind.translation;
+        let axis = parent.with_y(line.height);
+        let focus = Vec3::Z * line.radius;
+        let lid = joints.len();
+        joints.push(Joint {
+            name: format!("{name}/lid_{i}"),
+            parent: Some(line.parent),
+            bind: Transform::from_translation(axis - parent),
+            inverse_bind: Mat4::from_translation(-axis),
+        });
+        joints.push(Joint {
+            name: format!("{name}/focus_{i}"),
+            parent: Some(lid),
+            bind: Transform::from_translation(focus),
+            inverse_bind: Mat4::from_translation(-axis - focus),
+        });
+        joints.push(Joint {
+            name: format!("{name}/edge_{i}"),
+            parent: Some(line.parent),
+            bind: Transform::from_translation(axis - parent),
+            inverse_bind: Mat4::from_translation(-axis),
+        });
+    }
+    let clips = Clip::ALL.map(|clip| gestures::animation(name, mode, half, clip, &joints));
+    // A point rotating through angle a moves by at most radius * a.
+    // Compound movements include the local excursion and the parent arc.
+    let mut angles = [0.0_f32; JOINTS];
+    let mut offsets = [Vec3::ZERO; JOINTS];
+    for clip in &clips {
+        for (joint, keys) in clip.rotations.iter().enumerate() {
+            for key in keys {
+                angles[joint + 1] = angles[joint + 1].max(key.angle_between(Quat::IDENTITY));
+            }
+        }
+        for (joint, keys) in clip.offsets.iter().enumerate() {
+            for key in keys {
+                offsets[joint + 1] = offsets[joint + 1].max(key.abs());
+            }
+        }
+    }
+    let mut animated = bounds;
+    let mut indices = Vec::with_capacity(neutral.positions.len());
+    let mut weights = Vec::with_capacity(neutral.positions.len());
+    for (&point, owner) in neutral.positions.iter().zip(model.owners) {
+        let p = Vec3::from_array(point);
+        let (bearing, blend) = if owner >= JOINTS {
+            ([owner, 0, 0, 0], [1., 0., 0., 0.])
+        } else {
+            influences(owner, p, joints[owner].bind.translation, mode, half)
+        };
+        let mut margin = Vec3::splat(0.0001);
+        for (joint, weight) in bearing.into_iter().zip(blend) {
+            let joint = if joint >= EYES {
+                let line = &model.eyes[(joint - EYES) / EYE_TRACKS];
+                // The lid can close down to its axis. Include that entire
+                // stroke and the pupil's short excursion in any orientation.
+                margin += Vec3::splat((p.y - line.height).abs() + 0.64 * line.radius);
+                line.parent
+            } else if joint >= JOINTS {
+                let parent = joints[joint].parent.expect("local hinge has a parent");
+                let pivot = joints[parent].bind.translation + joints[joint].bind.translation;
+                margin += Vec3::splat(expression::excursion(joint, p.distance(pivot)));
+                parent
+            } else {
+                joint
+            };
+            let arc = p.distance(joints[joint].bind.translation) * angles[joint];
+            margin += weight * (Vec3::splat(arc) + offsets[joint]);
+        }
+        animated.0 = animated.0.min(p - margin);
+        animated.1 = animated.1.max(p + margin);
+        indices.push(bearing.map(|i| i as u16));
+        weights.push(blend);
+    }
+    SpeciesRig {
+        species: Species::Procedural(name),
+        anatomy: model.parts,
+        source_normals: neutral.normals.clone(),
+        neutral,
+        neutral_bounds: bounds,
+        animated_bounds: animated,
+        joint_indices: indices,
+        joint_weights: weights,
+        joints,
+        clips,
+        materials: Vec::new(),
+        hover_clearance: 0.,
+        motion_limbs: Vec::new(),
+        crawl_segments: Vec::new(),
+        walk_legs: Vec::new(),
+        walk_cycle: match mode {
+            Gait::Bound => 1.12,
+            Gait::Hop => 0.74,
+            _ => 0.78,
+        },
+        ground_vertices: Vec::new(),
+        flop_folds: Vec::new(),
+    }
+}

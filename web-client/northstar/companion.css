@@ -1,0 +1,95 @@
+/* The shared navigation supplies the wordmark. Keep each tool's controls. */
+[data-companion=play] body > :is(.wordmark, #field-guide) { display: none; }
+[data-companion=play] #view-navigation { left: var(--edge-left); transform: none; }
+[data-companion=sounds] header > :is(.brand, .wordmark),
+:is([data-companion=atlas], [data-companion=studio]) .mark > :is(.brand, span) { display: none; }
+:is([data-companion=atlas], [data-companion=studio], [data-companion=sounds]) {
+  --muted: #b7c3da;
+  --line: #2c3a52;
+  --bg: #090f1e;
+}
+:is([data-companion=atlas], [data-companion=studio]) header,
+[data-companion=sounds] body {
+  background: radial-gradient(ellipse 90vw 60vh at 24vw 0, #16435275, transparent 75%) var(--bg);
+}
+:is([data-companion=atlas], [data-companion=studio]) .mark small,
+[data-companion=sounds] header h1 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+}
+[data-companion=sounds] { --head: 60px; }
+[data-companion=sounds] header h1 { max-width: none; }
+@media (min-width: 801px) {
+  :is([data-companion=atlas], [data-companion=studio]) .mark small::before,
+  [data-companion=sounds] header h1::before,
+  [data-companion=pokedex] .dex-heading .eyebrow::before {
+    content: "";
+    display: inline-block;
+    vertical-align: -.07em;
+    width: 1em;
+    height: 1em;
+    margin-right: .6em;
+    background: #ffdf97;
+    clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
+  }
+}
+[data-companion=sounds] .panel {
+  border-radius: 14px;
+  border-color: #36455e;
+}
+[data-companion=sounds] .player { background: linear-gradient(140deg, #233d50, #121c30 68%); }
+[data-companion=sounds] .cover {
+  border-bottom: 2px solid #76efc78c;
+}
+[data-companion=sounds] #badge {
+  color: #ffdf97;
+  background: #0a1226e8;
+  border-color: #ffdf975e;
+}
+[data-companion=sounds] #wave i:not(.heard) {
+  background: linear-gradient(#c3ffe7, #76efc7 48%, #4ac6d5);
+}
+[data-companion=sounds] #play {
+  background: linear-gradient(#a4ffe2, #65edc5);
+  box-shadow: inset 0 2px #e8fff8, 0 3px #268e85, 0 6px 24px #36ffc62e;
+}
+[data-companion=sounds] #play:hover { background: #c3ffe7; }
+[data-companion=sounds] .track.selected {
+  background: linear-gradient(90deg, #1f4048, #182c39);
+  box-shadow: inset 3px 0 var(--mint), inset 0 0 0 1px #2d6867;
+}
+[data-companion=sounds] .track.selected .no { color: #ffdf97; }
+@media (prefers-reduced-motion: reduce) {
+  [data-companion=sounds] .playing :is(#speaker .cone, #portrait, .reel) { animation: none; }
+}
+[data-companion=sounds] .back-to-dex:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  color: var(--mint);
+  font: 600 15px/1.2 var(--sans, system-ui);
+}
+[data-companion=sounds] .back-to-dex:hover { background: #203e40; }
+[data-companion=sounds] .back-to-dex:not([hidden]) + h1 {
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+[data-companion=pokedex] .explore-cry {
+  display: block;
+  margin: 4px auto 12px;
+  text-align: center;
+  color: var(--green);
+  font-weight: 600;
+  font-size: 14px;
+}
+@media (max-width: 590px) {
+  [data-companion=sounds] .back-to-dex:not([hidden]) + h1 { display: none; }
+  [data-companion=sounds] header h1 { font-size: 15px; }
+  [data-companion=sounds] { --head: 51px; }
+}

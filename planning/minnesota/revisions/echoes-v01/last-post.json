@@ -1,0 +1,183 @@
+{
+  "intro": [
+    ["LAST POST"],
+    ["Ma's last run!", "Stamp a card at"],
+    ["each red box."],
+    ["Five stops in all.", "Ask around!"],
+    ["- ELSIE"]
+  ],
+  "first": [
+    ["You got two", "GREAT BALLS!"],
+    ["'For the road!", "Love, ELSIE'"]
+  ],
+  "balls_full": [
+    ["No room for two", "GREAT BALLS."],
+    ["Make room.", "Try a stamped box."]
+  ],
+  "finish": [
+    ["Five stamps!", "A latch clicks."],
+    ["Ma wrote back!"],
+    ["Dear ELSIE,"],
+    ["That third light?"],
+    ["Every night.", "Right on the dot."],
+    ["Ten minutes from", "home, every time."],
+    ["I packed lunch for", "your helper too."],
+    ["Love, Ma"]
+  ],
+  "gift": [
+    ["You got LEFTOVERS!"],
+    ["The holder regains", "HP each turn."]
+  ],
+  "items_full": [
+    ["Ma's lunch won't", "fit in your PACK."],
+    ["Free an ITEM slot.", "Try any red box."]
+  ],
+  "epilogue": [
+    ["A new photo!"],
+    ["Ma's on the train,", "feet up, reading"],
+    ["all five cards."]
+  ],
+  "cards": [
+    {
+      "id": "WINONA",
+      "x": 6,
+      "clue": "MN_WINONA_STATION_ICE_LOG",
+      "evidence": "Midnight mail: dry.",
+      "question": [["What stayed dry", "at midnight?"]],
+      "answers": ["THE STEP", "THE MAIL", "THE CARRIER"],
+      "correct": "THE MAIL",
+      "hint": [["Read the register", "beside this box."]],
+      "letter": [
+        ["Ma, I found your", "signature."],
+        ["That dot? You told", "me your nose"],
+        ["dripped right", "on the page."],
+        ["Love, ELSIE"]
+      ],
+      "stamp": [
+        "222223322222",
+        "222230032222",
+        "222230032222",
+        "222300003222",
+        "223000100322",
+        "230000110032",
+        "230000110032",
+        "230000110032",
+        "223000100322",
+        "222333333222"
+      ]
+    },
+    {
+      "id": "ST_PAUL",
+      "x": 10,
+      "clue": "MN_ST_PAUL_DEPOT_GARDENER",
+      "evidence": "planted this bean",
+      "question": [["What gets a wave", "from the train?"]],
+      "answers": ["A DAISY", "A MAPLE", "A BEAN"],
+      "correct": "A BEAN",
+      "hint": [["Ask the gardener", "on the right."]],
+      "letter": [
+        ["Ma, I waved at", "his bean too."],
+        ["His climbed", "the fence."],
+        ["Mine went", "in the soup."],
+        ["Love, ELSIE"]
+      ],
+      "stamp": [
+        "222222223333",
+        "222222230003",
+        "333332300013",
+        "300003001132",
+        "310000333322",
+        "231110322222",
+        "223330322222",
+        "222230322222",
+        "222230322222",
+        "223300333322"
+      ]
+    },
+    {
+      "id": "ST_CLOUD",
+      "x": 6,
+      "clue": "MN_ST_CLOUD_STATION_PASSENGER",
+      "evidence": "missed the bridge",
+      "question": [["What did the", "reader miss?"]],
+      "answers": ["THE BRIDGE", "THE SUNSET", "THE TRAIN"],
+      "correct": "THE BRIDGE",
+      "hint": [["Ask the passenger", "by the seats."]],
+      "letter": [
+        ["Ma, I know that", "book by heart."],
+        ["I still hear you", "doing the voices"],
+        ["on the train."],
+        ["Even the squeaky", "ones!"],
+        ["Love, ELSIE"]
+      ],
+      "stamp": [
+        "222222222222",
+        "232222222232",
+        "303222222303",
+        "303332233303",
+        "303003300303",
+        "303300003303",
+        "300000000003",
+        "333333333333",
+        "232222222232",
+        "100110011001"
+      ]
+    },
+    {
+      "id": "STAPLES",
+      "x": 6,
+      "clue": "MN_STAPLES_SIGNAL_KEEPER",
+      "evidence": "he used two",
+      "question": [["After the outage,", "how many lamps?"]],
+      "answers": ["ONE", "TWO", "THREE"],
+      "correct": "TWO",
+      "hint": [["Ask the old man", "by the notices."]],
+      "letter": [
+        ["Ma, every time I", "saw those two"],
+        ["lights I'd run up", "to light a third."],
+        ["Did you ever", "see mine?"],
+        ["Love, ELSIE"]
+      ],
+      "stamp": [
+        "223322223322",
+        "230032230032",
+        "333333333333",
+        "310013310013",
+        "300003300003",
+        "300003300003",
+        "310013310013",
+        "333333333333",
+        "223322223322",
+        "233332233332"
+      ]
+    },
+    {
+      "id": "DETROIT_LAKES",
+      "x": 8,
+      "clue": "MN_DETROIT_STATION_PORTER",
+      "evidence": "a notch",
+      "question": [["How is the kid's", "paddle marked?"]],
+      "answers": ["A CRACK", "A STRIPE", "A NOTCH"],
+      "correct": "A NOTCH",
+      "hint": [["Ask the porter", "by the pillars."]],
+      "letter": [
+        ["Ma, I know my", "paddle by touch."],
+        ["You cut that notch", "so deep I can"],
+        ["read it", "in mittens."],
+        ["Love, ELSIE"]
+      ],
+      "stamp": [
+        "222222223332",
+        "222222230032",
+        "222222230032",
+        "222222303322",
+        "222333032222",
+        "223000322222",
+        "230001322222",
+        "300013222222",
+        "310132222222",
+        "233322222222"
+      ]
+    }
+  ]
+}

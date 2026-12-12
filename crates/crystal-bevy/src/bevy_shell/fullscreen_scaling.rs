@@ -735,6 +735,7 @@ fn sync_fullscreen_world_layout(
         Or<(
             With<PlayfieldTile>,
             With<PlayerMarker>,
+            With<classic_follower::Companion>,
             With<MultiplayerGhost>,
             With<ObjectMarker>,
             With<JumpShadowMarker>,

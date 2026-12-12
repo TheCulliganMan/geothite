@@ -1,0 +1,147 @@
+//! Floor details on the final native background, below sprites and overhangs.
+
+use crystal_render_api::minnesota_places;
+
+use super::{
+    BattleTransitionTile, CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X,
+    CLASSIC_SCROLL_TILES_Y, ResolvedRenderSource, cave_pixels, floor_light::open_surface,
+    resolved_render_source_at,
+};
+
+#[cfg(test)]
+mod coverage;
+
+const COLUMNS: usize = CLASSIC_SCROLL_TILES_X as usize;
+const ROWS: usize = CLASSIC_SCROLL_TILES_Y as usize;
+
+fn pigment(rgb: [u8; 3], time: &str) -> [u8; 3] {
+    let gain: [u16; 3] = match time {
+        "nite" => [119, 146, 195],
+        "morn" => [250, 229, 203],
+        _ => [255; 3],
+    };
+    std::array::from_fn(|i| ((u16::from(rgb[i]) * gain[i] + 127) / 255) as u8)
+}
+
+fn paint_tile(
+    data: &mut [u8],
+    slot: usize,
+    tile: &mut BattleTransitionTile,
+    rows: &[&str],
+    offset: usize,
+    palette: &[[u8; 3]; 4],
+) {
+    if tile.priority_from_row.is_some() || tile.palette == [[0; 3]; 4] {
+        return;
+    }
+    let top = slot / COLUMNS * 8;
+    let left = slot % COLUMNS * 8;
+    let mut changed = false;
+    let mut colors = [[0; 3]; 64];
+    for (y, row) in rows.iter().enumerate() {
+        let start = ((top + y) * COLUMNS * 8 + left) * 4;
+        let destination = &mut data[start..start + 32];
+        for (x, pixel) in destination.chunks_exact_mut(4).enumerate() {
+            let ink = row.as_bytes()[offset + x];
+            if matches!(ink, b'0'..=b'3') {
+                // Retain some of the underlying floor grain or wave animation.
+                let dye = palette[usize::from(ink - b'0')];
+                for c in 0..3 {
+                    pixel[c] = ((u16::from(pixel[c]) + 3 * u16::from(dye[c]) + 2) / 4) as u8;
+                }
+                changed = true;
+            }
+            colors[y * 8 + x].copy_from_slice(&pixel[..3]);
+        }
+    }
+    if changed {
+        cave_pixels::reduce(&colors, tile);
+    }
+}
+
+pub(super) fn paint(
+    sources: &[ResolvedRenderSource<'_>],
+    start_x: i16,
+    start_y: i16,
+    data: &mut [u8],
+    tiles: &mut [BattleTransitionTile],
+) {
+    let west = i32::from(start_x) - i32::from(CLASSIC_SCROLL_HALO_TILES);
+    let north = i32::from(start_y) - i32::from(CLASSIC_SCROLL_HALO_TILES);
+    for source in sources {
+        let time = source.art_key.time_of_day.as_str();
+        let col = source.origin_x - west;
+        let row = source.origin_y - north;
+        if time == "dark"
+            || col >= COLUMNS as i32
+            || row >= ROWS as i32
+            || col + source.width <= 0
+            || row + source.height <= 0
+        {
+            continue;
+        }
+        minnesota_places::draw(&source.map.map_name, &mut |print| {
+            let left = col + print.x * 2;
+            let top = row + print.y * 2;
+            if left >= COLUMNS as i32
+                || top >= ROWS as i32
+                || left + print.art.first().map_or(0, |line| line.len() as i32 / 8) <= 0
+                || top + print.art.len() as i32 / 8 <= 0
+            {
+                return;
+            }
+            let palette = print.inks.map(|color| pigment(color, time));
+            for (dy, strip) in print.art.chunks_exact(8).enumerate() {
+                let y = print.y * 2 + dy as i32;
+                let sy = row + y;
+                if !(0..ROWS as i32).contains(&sy) || !(0..source.height).contains(&y) {
+                    continue;
+                }
+                for dx in 0..strip[0].len() / 8 {
+                    let x = print.x * 2 + dx as i32;
+                    let sx = col + x;
+                    if !(0..COLUMNS as i32).contains(&sx) || !(0..source.width).contains(&x) {
+                        continue;
+                    }
+                    let (owner, _, _) = resolved_render_source_at(sources, west + sx, north + sy);
+                    if !std::ptr::eq(owner, source) || !open_surface(source, x, y) {
+                        continue;
+                    }
+                    let slot = sy as usize * COLUMNS + sx as usize;
+                    if let Some(tile) = tiles.get_mut(slot) {
+                        paint_tile(data, slot, tile, strip, dx * 8, &palette);
+                    }
+                }
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BattleTransitionTile, COLUMNS, paint_tile, pigment};
+
+    #[test]
+    fn sparse_inlay_preserves_the_surface_mask_and_updates_the_transition() {
+        let mut data = vec![60; COLUMNS * 64 * 4];
+        let mut tile = BattleTransitionTile {
+            priority_from_row: None,
+            indices: [0; 64],
+            palette: [[60; 3]; 4],
+        };
+        let paint = |bytes: &mut [u8], tile: &mut BattleTransitionTile| {
+            paint_tile(bytes, 1, tile, &["0......."; 8], 0, &[[180; 3]; 4]);
+        };
+        paint(&mut data, &mut tile);
+        assert_eq!(data[32..40], [150, 150, 150, 60, 60, 60, 60, 60]);
+        assert_eq!(tile.palette[usize::from(tile.indices[0])], [150; 3]);
+        let first = data.clone();
+        tile.priority_from_row = Some(0);
+        paint(&mut data, &mut tile);
+        tile.priority_from_row = None;
+        tile.palette = [[0; 3]; 4];
+        paint(&mut data, &mut tile);
+        assert_eq!(data, first);
+        assert!(pigment([180; 3], "nite")[0] < pigment([180; 3], "day")[0]);
+    }
+}

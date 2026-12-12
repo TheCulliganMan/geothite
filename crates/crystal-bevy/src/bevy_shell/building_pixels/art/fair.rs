@@ -1,0 +1,637 @@
+//! The booths leave the middle of the first row open for the actual vendor.
+//! The four long counters share their colors with the roofs immediately north.
+
+use super::{
+    BEAM, BERRY, BRASS, CEDAR, CLAY, COPPER, EAVE, GOLD, IVORY, LAKE, LIGHT, LINE, LIT, PINE, PLUM,
+    PORCH, Ramp, SLATE, Sprite, TRIM,
+};
+
+mod counters;
+
+type Badge = [&'static str; 9];
+
+const LEMON: Badge = [
+    "     oo  ",
+    " oooo=o  ",
+    "o++##.oo ",
+    "o+####=o ",
+    "o+####=o ",
+    "o####==o ",
+    " o====o  ",
+    "  oooo   ",
+    "         ",
+];
+const BOTTLE: Badge = [
+    "   ooo   ",
+    "   o+o   ",
+    "   o#o   ",
+    "  o+##o  ",
+    " o+###=o ",
+    " o+..#=o ",
+    " o+###=o ",
+    " o+##==o ",
+    "  ooooo  ",
+];
+const APPLE: Badge = [
+    "    o == ",
+    "    o==  ",
+    " oo o oo ",
+    "o+#o###=o",
+    "o+####==o",
+    "o####===o",
+    " o##===o ",
+    " o##===o ",
+    "  oo oo  ",
+];
+const BREAD: Badge = [
+    "         ",
+    "    oooo ",
+    "  oo++#=o",
+    " o+##.==o",
+    "o++#.#==o",
+    "o+#.==oo ",
+    "o##==o   ",
+    " oooo    ",
+    "         ",
+];
+const RIBBON: Badge = [
+    "  ooooo  ",
+    " o++##=o ",
+    " o+#=#=o ",
+    " o+###=o ",
+    "  o===o  ",
+    " o=ooo=o ",
+    " o=#o#=o ",
+    "o=#o o#=o",
+    "oo     oo",
+];
+const CUP: Badge = [
+    "ooooooooo",
+    "o o++#o o",
+    "o o+#=o o",
+    " o+##==o ",
+    "  o==oo  ",
+    "   o#o   ",
+    "   o=o   ",
+    "  o###o  ",
+    "  ooooo  ",
+];
+const BALL: Badge = [
+    "  ooooo  ",
+    " o++###o ",
+    "o+#####=o",
+    "o##ooo==o",
+    "ooo.+.ooo",
+    "o++ooo++o",
+    "o++++++=o",
+    " o++++=o ",
+    "  ooooo  ",
+];
+const LEAF: Badge = [
+    "     oooo",
+    "  ooo##=o",
+    " o+#=#+=o",
+    "o+###+==o",
+    "o+==+==o ",
+    " o#+===o ",
+    " o+==oo  ",
+    " oooo    ",
+    "o        ",
+];
+const BLOOM: Badge = [
+    "   ooo   ",
+    "  o+##o  ",
+    "ooo+##ooo",
+    "o+#ooo+#o",
+    "o##o+o##o",
+    "o==ooo==o",
+    "ooo##=ooo",
+    "  o===o  ",
+    "   ooo   ",
+];
+const HEART: Badge = [
+    "         ",
+    " oo   oo ",
+    "o++ooo##o",
+    "o+#####=o",
+    "o#####==o",
+    " o###==o ",
+    "  o##=o  ",
+    "   o=o   ",
+    "    o    ",
+];
+const KIT: Badge = [
+    "  ooooo  ",
+    "  o   o  ",
+    " ooooooo ",
+    "o+#+++##o",
+    "o#+++++#o",
+    "o#+++++=o",
+    "o=#+++==o",
+    "o=======o",
+    " ooooooo ",
+];
+const CORN: Badge = [
+    "    oo   ",
+    "   o+#o  ",
+    "  o+##o  ",
+    "  o##=o o",
+    "o o##=oo.",
+    ".oo#=o.. ",
+    " .oo...  ",
+    "  ...o   ",
+    "  oo     ",
+];
+const JAR: Badge = [
+    " ooooooo ",
+    " o++++#o ",
+    "  oooo o ",
+    " o+####o ",
+    " o+####o ",
+    " o+..#=o ",
+    " o###==o ",
+    " o====.o ",
+    "  ooooo  ",
+];
+const THREAD: Badge = [
+    " oooooo  ",
+    " o++++o  ",
+    "  o##o   ",
+    " o+##=oo ",
+    " o###=o o",
+    " o##==o o",
+    "  o==o  o",
+    " o++##o o",
+    " oooooo  ",
+];
+const QUESTION: Badge = [
+    " ooooooo ",
+    "o+++++++o",
+    "o++ooo++o",
+    " oo o+++o",
+    "   o++oo ",
+    "   o++o  ",
+    "   oooo  ",
+    "   o++o  ",
+    "   oooo  ",
+];
+const NOTE: Badge = [
+    "     ++++",
+    "  +++++++",
+    "  ++   ++",
+    "  ++   ++",
+    "  ++  +++",
+    "  ++ ++++",
+    " +++  ++ ",
+    "++++     ",
+    " ++      ",
+];
+
+const LIME: Ramp = [LINE, 0x326535, 0x53913c, 0x9acc4a, 0xe9f780];
+const SUN: Ramp = [LINE, 0x814122, BRASS, GOLD, LIGHT];
+const MILK: Ramp = [LINE, 0x387aa4, 0x72cbd0, 0xcaf6f0, 0xfffbea];
+const PLUMS: Ramp = [LINE, 0x5c2a63, 0x732e99, 0xbe65cb, 0xffd9ee];
+
+fn merchandise(x: i32, y: i32) -> (Ramp, Badge, Ramp) {
+    match (x, y) {
+        (24, 8) => (PLUM, APPLE, PLUMS),
+        (34, 8) => (LAKE, BOTTLE, MILK),
+        (56, 22) => (PINE, LEMON, SUN),
+        (64, 22) => (LAKE, BOTTLE, MILK),
+        (72, 22) => (LIME, CORN, SUN),
+        (80, 22) => (CLAY, BREAD, SUN),
+        (8, 24) => (BERRY, CUP, SUN),
+        (16, 24) => (PLUM, BALL, LAKE),
+        (24, 24) => (BERRY, BALL, BERRY),
+        (32, 24) => (LAKE, RIBBON, BERRY),
+        (6, 38) => (COPPER, KIT, CLAY),
+        (14, 38) => (LIME, CORN, SUN),
+        (54, 40) => (PINE, LEAF, LIME),
+        (62, 40) => (PLUM, THREAD, BERRY),
+        (70, 40) => (BERRY, APPLE, BERRY),
+        (78, 40) => (PINE, BLOOM, PLUMS),
+        (6, 58) => (CLAY, BREAD, SUN),
+        (14, 58) => (SUN, JAR, SUN),
+        (78, 58) => (BERRY, HEART, BERRY),
+        (86, 58) => (COPPER, APPLE, BERRY),
+        (20, 64) => (PLUM, RIBBON, SUN),
+        _ => (BERRY, CUP, SUN),
+    }
+}
+
+// Long tables repeat the emblem above each section of counter.
+fn exhibition(w: i32, index: i32) -> (Ramp, Badge, Ramp) {
+    match w {
+        192 => (PINE, LEAF, LIME),
+        224 => (PLUM, THREAD, BERRY),
+        256 => (LAKE, RIBBON, SUN),
+        _ => [
+            (BERRY, BREAD, SUN),
+            (CLAY, CORN, SUN),
+            (PINE, LEMON, SUN),
+            (PLUM, JAR, PLUMS),
+        ][index.rem_euclid(4) as usize],
+    }
+}
+
+impl Sprite {
+    pub(super) fn stand(&mut self, x: i32, y: i32) {
+        let w = self.w;
+        let goods = |i| {
+            if w == 64 {
+                merchandise(x, y)
+            } else {
+                exhibition(w, i)
+            }
+        };
+        let (cloth, icon, color) = goods(0);
+        self.depth = TRIM;
+        for left in [0, w - 16] {
+            self.rect(left + 1, 1, 14, 24, LINE);
+            self.rect(left + 2, 2, 12, 21, cloth[1]);
+            self.rect(left + 3, 2, 9, 21, cloth[2]);
+            self.rect(left + 4, 2, 2, 21, cloth[3]);
+            self.courses(left, 0, 16, &[LINE, cloth[4], cloth[2], LINE]);
+            self.courses(left + 1, 15, 14, &[LINE, GOLD, CEDAR[1], LINE]);
+        }
+        self.depth = EAVE;
+        self.rect(2, 3, 12, 13, LINE);
+        self.rect(
+            3,
+            4,
+            10,
+            11,
+            if self.night { 0xffda90 | LIT } else { IVORY[4] },
+        );
+        self.motif(4, 5, &icon, color);
+        self.lantern(w - 8, 4);
+        self.courses(0, 20, w, &[LINE, IVORY[4], CEDAR[3], CEDAR[1], LINE]);
+        // Split the front cloth into stitched, pointed swags.
+        for i in 0..w / 16 {
+            let p = goods(i / 8).0;
+            for dx in 0..16i32 {
+                let col = i * 16 + dx;
+                let d = (dx - 7).abs();
+                let hem = if self.seed.is_multiple_of(3) {
+                    30 - (dx % 8 - 3).abs() / 3
+                } else {
+                    31 - d / 2
+                };
+                self.rect(col, 24, 1, hem - 24, p[if dx < 8 { 2 } else { 1 }]);
+                self.rect(col, 24, 1, hem - 26, p[if dx < 8 { 3 } else { 2 }]);
+                self.dot(col, hem - 2, GOLD);
+                self.dot(col, hem, LINE);
+                if d <= 1 {
+                    self.dot(col, 25, LIGHT | LIT);
+                }
+                if self.seed.is_multiple_of(3) && dx / 4 % 2 == 0 {
+                    self.rect(col, 24, 1, hem - 26, IVORY[3]);
+                }
+            }
+            self.dot(i * 16, 26, GOLD | LIT);
+        }
+        self.depth = PORCH;
+        // Rest the wares on the front lip. The vendor owns every pixel
+        // between the two posts above row 16, including in a battle flash.
+        for left in (16..w - 16).step_by(16) {
+            let (_, symbol, ramp) = goods(left / 128);
+            self.counter_display(left, symbol, ramp);
+        }
+    }
+
+    /// Alternating tent panels narrow towards a pennant at the ridge.
+    fn silk_tent(&mut self, left: i32, width: i32, hem: i32, p: Ramp) {
+        let half = width / 2;
+        self.depth = EAVE;
+        for dx in -half..half {
+            let x = left + half + dx;
+            let top = 6 + dx.abs() * (hem - 12) / half;
+            self.rect(x, top, 1, hem - top, LINE);
+            for y in top + 1..hem {
+                let sector = (dx * 8 / (y + 9)).abs();
+                let fabric = if sector % 2 == 0 { p } else { IVORY };
+                let level = if y == top + 1 {
+                    4
+                } else if y > hem - 3 {
+                    1
+                } else if dx < 0 {
+                    3
+                } else {
+                    2
+                };
+                self.dot(x, y, fabric[level]);
+            }
+            let fold = if ((dx + half) / 8) % 2 == 0 { p } else { IVORY };
+            let depth = 3 - ((dx + half) % 8 - 3).abs() / 2;
+            self.courses(x, hem, 1, &[LINE, fold[4], fold[2]]);
+            self.rect(x, hem + 3, 1, depth, fold[2]);
+            self.dot(x, hem + 3 + depth, LINE);
+            if (dx + half) % 8 == 7 {
+                self.dot(x, hem + 4, GOLD | LIT);
+            }
+        }
+        let c = left + half;
+        self.rect(c - 1, 1, 2, 7, BEAM);
+        for dx in 0..10 {
+            let y = 1 + (dx / 4) % 2;
+            self.courses(c + dx, y, 1, &[LINE, GOLD, p[3], LINE]);
+        }
+        self.dot(c - 1, 0, GOLD);
+        for dx in (-half + 4..half).step_by(6) {
+            let trim = hem - 5 + (dx.abs() / 3) % 3;
+            self.courses(c + dx, trim, 2, &[BEAM, LIGHT | LIT, BRASS | LIT]);
+        }
+    }
+
+    pub(super) fn pavilion(&mut self) {
+        let w = self.w;
+        if w == 64 {
+            self.roof = PINE;
+            self.slope(2, 26);
+            self.cross_gable(32, 0, 26, 17);
+            self.motif(28, 14, &LEAF, LIME);
+            return;
+        }
+        let bays = match w {
+            192 => 3,
+            224 | 256 => 4,
+            _ => 8,
+        };
+        for i in 0..bays {
+            let left = i * w / bays;
+            let span = (i + 1) * w / bays - left;
+            let c = left + span / 2;
+            let (cloth, mark, colors) = exhibition(w, i / 2);
+            self.silk_tent(left, span, 25, cloth);
+            self.depth = PORCH;
+            for dy in -7i32..=7 {
+                let r = [8, 8, 8, 7, 7, 6, 5, 3][dy.unsigned_abs() as usize];
+                self.rect(c - r, 18 + dy, 2 * r + 1, 1, LINE);
+                self.rect(
+                    c - r + 1,
+                    18 + dy,
+                    2 * r - 1,
+                    1,
+                    if dy.abs() == 7 {
+                        BRASS
+                    } else if self.night {
+                        0xfadd99 | LIT
+                    } else {
+                        IVORY[4]
+                    },
+                );
+            }
+            self.motif(c - 4, 14, &mark, colors);
+        }
+    }
+
+    pub(super) fn fair_hall(&mut self, y: i32) {
+        if self.is_site("MN_SPX_FAIR_AGRICULTURE_HALL") {
+            self.harvest_hall(y);
+        } else if self.is_site("MN_SPX_FAIR_EXHIBITION_HALL") {
+            self.crystal_hall(y);
+        } else if self.is_site("MN_FAIR_GRANDSTAND") {
+            self.music_stage(y);
+        } else {
+            self.roof = PLUM;
+            self.silk_tent(0, self.w, y, PLUM);
+            self.depth = PORCH;
+            let x = self.w / 2;
+            for dy in -10i32..=10 {
+                let r = 10 - (dy.abs() - 5).max(0);
+                self.rect(x - r, 21 + dy, 2 * r + 1, 1, LINE);
+                self.rect(
+                    x - r + 1,
+                    21 + dy,
+                    2 * r - 1,
+                    1,
+                    if dy < 0 { GOLD } else { BRASS },
+                );
+                if dy.abs() < 9 {
+                    self.rect(x - r + 2, 21 + dy, 2 * r - 3, 1, PLUM[1]);
+                }
+            }
+            self.motif(
+                x - 4,
+                17,
+                &QUESTION,
+                [PLUM[0], LINE, BRASS, GOLD, LIGHT | LIT],
+            );
+        }
+    }
+
+    fn harvest_hall(&mut self, y: i32) {
+        self.roof = PINE;
+        let c = self.w / 2;
+        self.slope(9, y);
+        // White ventilators with folded tin caps at each end of the long barn.
+        for x in [20, self.w - 21] {
+            self.rect(x - 7, 5, 15, 14, LINE);
+            self.rect(x - 6, 5, 13, 13, LIGHT);
+            self.rect(x - 4, 8, 9, 9, PINE[0]);
+            for sy in (9..17).step_by(2) {
+                self.rect(x - 3, sy, 7, 1, PINE[3]);
+            }
+            for dx in -10i32..=10 {
+                self.courses(
+                    x + dx,
+                    dx.abs() / 2,
+                    1,
+                    &[LINE, PINE[4], PINE[2], PINE[1], LINE],
+                );
+            }
+        }
+        // Raised hayloft and two crossed braces above the arcade.
+        self.depth = EAVE;
+        for dx in -26i32..=26 {
+            let x = c + dx;
+            let top = 2 + (dx.abs() - 14).max(0) + dx.abs() / 2;
+            self.rect(x, top, 1, y + 31 - top, LINE);
+            if dx.abs() <= 24 {
+                self.rect(
+                    x,
+                    top + 2,
+                    1,
+                    y + 27 - top,
+                    if dx % 5 == 0 { BERRY[1] } else { BERRY[2] },
+                );
+            }
+            self.courses(x, top, 1, &[LINE, PINE[4], PINE[2], PINE[0], LIGHT, BRASS]);
+        }
+        self.depth = PORCH;
+        self.motif(
+            c - 4,
+            13,
+            &CORN,
+            [LINE, LIME[2], BRASS, GOLD | LIT, LIGHT | LIT],
+        );
+        for side in [-1, 1] {
+            self.lantern(c + side * 20, y - 13);
+            for dx in 0..11 {
+                self.dot(c + side * (dx + 5), 22 - dx / 2, GOLD);
+                self.dot(c + side * (dx + 5), 21 - dx / 2, IVORY[4]);
+            }
+        }
+        for x in [c - 21, c + 1] {
+            self.rect(x, y - 3, 21, 30, LINE);
+            self.rect(x + 1, y - 2, 19, 28, IVORY[4]);
+            self.rect(x + 3, y, 15, 24, CEDAR[1]);
+            for col in (x + 4..x + 18).step_by(4) {
+                self.rect(col, y, 2, 24, CEDAR[2]);
+            }
+            for dy in 0..24 {
+                let dx = dy * 13 / 23;
+                for off in [dx, 13 - dx] {
+                    self.rect(x + 3 + off, y + dy, 2, 1, LIGHT);
+                }
+            }
+        }
+        self.courses(c - 25, y + 27, 51, &[LINE, LIGHT, BRASS, BEAM, LINE]);
+    }
+
+    fn crystal_hall(&mut self, y: i32) {
+        self.roof = COPPER;
+        self.depth = EAVE;
+        // Three glazed vaults, with raised ribs, pale glass and brass finials.
+        for (x, r, h) in [(34, 33, 20), (self.w - 35, 33, 20), (self.w / 2, 41, 27)] {
+            let glass = if self.night {
+                [LINE, CLAY[1], BRASS | LIT, GOLD | LIT, LIGHT | LIT]
+            } else {
+                COPPER
+            };
+            for dx in -r..=r {
+                let top = y - h + dx * dx * h / (r * r);
+                self.rect(x + dx, top, 1, y - top + 3, LINE);
+                for row in top + 1..=y {
+                    let rib = dx * 40 / (row - y + h + 42);
+                    let shade = if rib % 5 == 0 {
+                        1
+                    } else if row == top + 1 || row == top + 2 || (dx + row).rem_euclid(19) < 2 {
+                        4
+                    } else if dx < 0 {
+                        3
+                    } else {
+                        2
+                    };
+                    self.dot(x + dx, row, glass[shade]);
+                }
+                self.dot(x + dx, top + 1, BRASS);
+            }
+            self.rect(x - 1, y - h - 3, 3, 6, LINE);
+            self.rect(x, y - h - 3, 1, 6, GOLD);
+            for col in [x - r + 1, x + r - 4] {
+                self.rect(col, y, 4, 35, LINE);
+                self.rect(col + 1, y, 2, 34, COPPER[3]);
+            }
+        }
+        self.courses(1, y - 2, self.w - 2, &[LINE, LIGHT, BRASS, COPPER[1], LINE]);
+        self.depth = PORCH;
+        for x in [self.door, self.w / 2, self.w - self.door] {
+            let p = if x == self.w / 2 { BERRY } else { LAKE };
+            for dx in -10i32..=10 {
+                let edge = y + 25 - dx.abs() / 2;
+                self.rect(x + dx, y, 1, edge - y, LINE);
+                if dx.abs() < 10 {
+                    self.rect(
+                        x + dx,
+                        y + 1,
+                        1,
+                        edge - y - 2,
+                        p[if dx < 0 { 3 } else { 2 }],
+                    );
+                }
+                self.dot(x + dx, edge - 3, GOLD);
+            }
+            self.motif(
+                x - 4,
+                y + 5,
+                &RIBBON,
+                [LINE, BEAM, BRASS, GOLD | LIT, LIGHT | LIT],
+            );
+        }
+    }
+
+    fn music_stage(&mut self, y: i32) {
+        self.roof = LAKE;
+        let w = self.w;
+        let c = w / 2;
+        // The marquee is visible from either end of the grandstand.
+        self.depth = EAVE;
+        self.rect(2, 10, w - 4, y + 3, LINE);
+        self.rect(3, 11, w - 6, y + 1, SLATE[1]);
+        for x in (7..w - 5).step_by(10) {
+            self.rect(x, 12, 6, 17, SLATE[0]);
+            for dy in 0..6 {
+                self.rect(
+                    x,
+                    14 + dy * 2,
+                    6,
+                    1,
+                    if dy % 2 == 0 { BERRY[2] } else { LAKE[3] },
+                );
+            }
+            self.dot(x + 1, 12, GOLD | LIT);
+        }
+        self.courses(1, y - 3, w - 2, &[LINE, GOLD, BRASS, BERRY[1], LINE]);
+        self.courses(0, 8, w, &[LINE, LAKE[4], LAKE[2], LAKE[1], LINE]);
+        for x in [17, 47, w - 48, w - 18] {
+            self.rect(x, 1, 2, 8, LINE);
+            for dx in 1..11 {
+                self.rect(x + dx, 1, 1, 6 - dx / 2, LINE);
+                self.rect(
+                    x + dx,
+                    2,
+                    1,
+                    4 - dx / 2,
+                    if dx < 5 { BERRY[3] } else { GOLD },
+                );
+            }
+        }
+        self.depth = PORCH;
+        // Hand-set gold capitals on two lines on a deep blue enamel sign.
+        for dx in -54i32..=54 {
+            let top = 1 + ((dx.abs() - 24).max(0) / 7) * 2;
+            let h = y + 3 - top;
+            self.rect(c + dx, top, 1, h, LINE);
+            if dx.abs() < 53 {
+                self.rect(c + dx, top + 1, 1, h - 2, BRASS);
+                self.rect(c + dx, top + 3, 1, h - 5, LAKE[0]);
+            }
+            if dx % 4 == 0 {
+                self.dot(c + dx, top + 2, LIGHT | LIT);
+                self.dot(c + dx, y + 1, LIGHT | LIT);
+            }
+        }
+        let name = [
+            " +++  ++++   +++  +   + ++++ ",
+            "+     +   + +   + ++  + +   +",
+            "+ +++ ++++  +++++ + + + +   +",
+            "+   + +  +  +   + +  ++ +   +",
+            " +++  +   + +   + +   + ++++ ",
+        ];
+        let stand = [
+            " ++++ +++++  +++  +   + ++++ ",
+            "+       +   +   + ++  + +   +",
+            " +++    +   +++++ + + + +   +",
+            "    +   +   +   + +  ++ +   +",
+            "++++    +   +   + +   + ++++ ",
+        ];
+        for (label, base) in [(name, 6), (stand, 18)] {
+            for (i, line) in label.iter().enumerate() {
+                for (j, mark) in line.bytes().enumerate() {
+                    if mark == b'+' {
+                        self.courses(
+                            c - 29 + j as i32 * 2,
+                            base + i as i32 * 2,
+                            2,
+                            &[LIGHT | LIT, GOLD | LIT],
+                        );
+                    }
+                }
+            }
+        }
+        for x in [c - 41, c + 41] {
+            self.motif(x - 4, 14, &NOTE, [LINE, BEAM, BRASS, GOLD, LIGHT | LIT]);
+        }
+    }
+}

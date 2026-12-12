@@ -2976,6 +2976,7 @@ dependencies = [
  "crystal-audio",
  "crystal-core",
  "flate2",
+ "image",
  "serde",
  "serde_json",
  "serde_path_to_error",

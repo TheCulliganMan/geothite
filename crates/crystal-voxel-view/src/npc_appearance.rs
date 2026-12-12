@@ -19,6 +19,7 @@ pub(crate) struct Look {
 pub(crate) fn look(kind: CharacterKind) -> Look {
     use CharacterKind::*;
     match kind {
+        Northstar(model) => model.look(),
         Beauty => Look {
             base: "human-female",
             texture_key: "beauty",
@@ -1786,6 +1787,7 @@ pub(crate) fn backpack_mesh(
         Vec3::new(0.014, 0.038, 0.01),
         [211, 201, 160],
     );
+    pack_compass(&mut mesh, trim);
     for side in [-1.0, 1.0] {
         let x = side * 0.25;
         // Fitted shoulder loop follows the sloping chest rather than a circle
@@ -1853,6 +1855,63 @@ pub(crate) fn backpack_mesh(
             .to_array();
     }
     Some(mesh)
+}
+
+/// A raised compass sewn into the rear pocket. The rolled rim sinks into the
+/// pocket, while the four long points catch the light above the blue enamel.
+fn pack_compass(mesh: &mut crate::mesh::SurfaceMeshData, trim: [u8; 3]) {
+    use bevy::prelude::Vec3;
+    let center = Vec3::new(0., 1.757, -0.515);
+    let rings = [
+        (0.107, 0.018, trim),
+        (0.107, -0.006, trim),
+        (0.097, -0.014, [240, 208, 121]),
+        (0.085, -0.014, [240, 208, 121]),
+        (0.081, -0.011, [30, 61, 85]),
+        (0., -0.011, [30, 61, 85]),
+    ];
+    let point = |i: usize, count: usize, r: f32, z: f32| {
+        let a = std::f32::consts::TAU * (i % count) as f32 / count as f32;
+        center + Vec3::new(r * a.sin(), r * a.cos(), z)
+    };
+    let mut triangle = |a: Vec3, b: Vec3, c: Vec3, rgb| {
+        let first = mesh.positions.len() as u32;
+        let n = (b - a).cross(c - a).normalize();
+        mesh.positions.extend([a, b, c].map(|p| p.to_array()));
+        mesh.normals.extend([n.to_array(); 3]);
+        mesh.colors.extend([linear_color(rgb); 3]);
+        mesh.uvs.extend([[0.; 2]; 3]);
+        mesh.indices.extend([first, first + 1, first + 2]);
+    };
+    for pair in rings.windows(2) {
+        let (r, z, _) = pair[0];
+        let (next, depth, rgb) = pair[1];
+        for i in 0..24 {
+            let a = point(i, 24, r, z);
+            let b = point(i + 1, 24, r, z);
+            let c = point(i + 1, 24, next, depth);
+            triangle(a, b, c, rgb);
+            if next > 0. {
+                triangle(a, c, point(i, 24, next, depth), rgb);
+            }
+        }
+    }
+    let tip = |i: usize| {
+        point(
+            i,
+            8,
+            if i.is_multiple_of(2) { 0.082 } else { 0.028 },
+            -0.013,
+        )
+    };
+    for i in 0_usize..8 {
+        let gold = if i.is_multiple_of(2) {
+            [255, 245, 203]
+        } else {
+            [225, 169, 69]
+        };
+        triangle(tip(i), tip(i + 1), center - Vec3::Z * 0.031, gold);
+    }
 }
 
 fn linear_color(rgb: [u8; 3]) -> [f32; 4] {

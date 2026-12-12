@@ -59,3 +59,4 @@
 # Native campaign builders include authored JSON throughout this tree.
 !planning/**/
 !planning/**/*.json
+!planning/minnesota/pokemon/overworld/20261027-v1/sources/**/*.png

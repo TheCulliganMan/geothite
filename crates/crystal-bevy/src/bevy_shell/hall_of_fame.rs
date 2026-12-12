@@ -13,6 +13,7 @@ fn render_visible_hall_of_fame_member(
         rendered_art, asset_root, &asset_id, PokemonSpriteSide::Front,
         visible_pokemon_is_shiny(pokemon), animation_frame, images,
     ).with_context(|| format!("Hall of Fame picture {asset_id} is unavailable"))?;
+    let picture = rendered_art.portraits.present(picture, images);
     let picture = battle_padded_frontpic(rendered_art, images, &picture)?;
     let border = crate::open_runtime_image(asset_root.runtime_assets().join("gfx/frames/1.png"))?
         .to_rgba8();
@@ -261,16 +262,14 @@ fn render_visible_hall_of_fame_screen(
             let frame = pokemon_frame_for_art(art, &shell.asset_root, &asset_id,
                 if back { PokemonSpriteSide::Back } else { PokemonSpriteSide::Front },
                 visible_pokemon_is_shiny(mon), images).context("Hall of Fame entrance art missing")?;
+            let frame = art.portraits.present(frame, images);
             let frame = if back { frame } else { battle_padded_frontpic(art, images, &frame)? };
             (Some(frame), 48, if back {48} else {40})
         }
         Phase::PlayerBack | Phase::PlayerFront | Phase::OakRating | Phase::ClosingFade => {
             let female = state.player_gender == PLAYER_GENDER_FEMALE;
             let back = phase == Phase::PlayerBack;
-            let id = match (female, back) {
-                (true, true) => "battle-player:kris_back", (false, true) => "battle-player:chris_back",
-                (true, false) => "player:kris", (false, false) => "player:chris",
-            };
+            let id = player_creator::portrait_id(art, images, state.player_appearance, female, back);
             let key = IntroArtKey { asset_id: id.into() };
             if !art.intro_cache.contains_key(&key) {
                 let frame = load_oak_intro_frame(&shell.asset_root, id, images)?;

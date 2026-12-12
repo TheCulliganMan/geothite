@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { mountRendererViews, mountViewNavigation, preferredRendererView } from './view-navigation.js';
 import { mountViewToggle } from './view-toggle.js';
 const markup='<nav id="view-navigation"><a href="/?view=2d" data-view="2d">2D</a><a href="/?view=3d" data-view="3d">3D</a><a href="/?view=tui" data-view="tui">TUI</a></nav>';
-test('Minnesota ignores 3D URLs and both generations of stored display preferences',()=>{
+test('a minimal client ignores unsupported 3D URLs and display preferences',()=>{
  const storage={getItem:()=> '3d'};
  assert.equal(preferredRendererView({search:'?view=3d',pathname:'/'},storage,true,false),'2d');
  assert.equal(preferredRendererView({search:'',pathname:'/'},storage,true,false),'2d');
@@ -12,14 +12,16 @@ test('Minnesota ignores 3D URLs and both generations of stored display preferenc
  assert.equal(preferredRendererView({search:'?view=3d',pathname:'/'},storage,true),'3d');
 });
 
-test('Minnesota hides 3D navigation and rejects clicks after loading-time rebinding',()=>{
+test('a minimal client hides 3D navigation and rejects clicks after loading-time rebinding',()=>{
  const dom=new JSDOM(markup,{url:'https://game.test/'});
- const {document,location,history}=dom.window;let mode='2d';
+ const {document,location,history}=dom.window;let mode='3d';
  const settings={document,location,history,currentMode:()=>mode,setMode:value=>{mode=value;}};
  mountViewNavigation(settings);
  mountViewNavigation({...settings,allow3D:false});
  const link=document.querySelector('[data-view="3d"]');
  assert.equal(link.hidden,true);
+ assert.equal(document.querySelector('[aria-current]'),null);
+ mode='2d';
  link.click();assert.equal(mode,'2d');assert.equal(location.search,'');
  link.dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true,cancelable:true,ctrlKey:true}));
  assert.equal(mode,'2d');
@@ -27,7 +29,36 @@ test('Minnesota hides 3D navigation and rejects clicks after loading-time rebind
  dom.window.close();
 });
 
-for (const compiled3D of [true,false]) test(`Minnesota browser stays 2D through preview and API requests (voxel build: ${compiled3D})`,()=>{
+test('Minnesota starts in 3D even after a forced 2D preference and remembers explicit switches',()=>{
+ const dom=new JSDOM(markup.replace('</nav>','<button id="tui-style-toggle"></button></nav>')+
+  '<canvas></canvas><button id="view-toggle"></button><details data-voxel-controls></details>'+
+  '<div id="tui-surface"><pre id="tui-screen"></pre><canvas id="tui-canvas"></canvas></div>',
+  {url:'https://game.test/?multiplayer=off'});
+ const {window}=dom;const {document,localStorage:storage}=window;
+ window.matchMedia=()=>({matches:false});
+ storage.setItem('crystal.display.mode','2d');storage.setItem('crystal.display.voxel','false');
+ const enabled=[];
+ const wasm={crystal_voxel_view_allowed:()=>true,crystal_voxel_view_default:()=>true,
+  crystal_configure_text_view:()=>{},crystal_set_voxel_view:value=>enabled.push(value),crystal_set_voxel_camera:()=>{}};
+ const canvas=document.querySelector('canvas'),button=document.querySelector('#view-toggle');
+ const controls=mountViewToggle(wasm,{button,canvas,storage});
+ mountRendererViews(wasm,controls,{document,window,canvas});
+ assert.equal(enabled.every(Boolean),true);
+ assert.equal(document.body.dataset.view,'3d');
+ assert.equal(document.querySelector('[data-view="3d"]').hidden,false);
+ assert.equal(document.querySelector('[data-voxel-controls]').hidden,false);
+ const savedView=()=>preferredRendererView({search:'',pathname:'/'},storage,false,true,true);
+ document.querySelector('[data-view="2d"]').click();
+ assert.equal(savedView(),'2d');assert.equal(enabled.at(-1),false);
+ button.click();assert.equal(savedView(),'3d');assert.equal(enabled.at(-1),true);
+ assert.equal(storage.getItem('crystal.display.mode'),'2d');
+ assert.equal(storage.getItem('crystal.display.voxel'),'false');
+ assert.equal(preferredRendererView({search:'',pathname:'/tui/'},storage,false,true,true),'tui');
+ assert.equal(preferredRendererView({search:'?view=2d',pathname:'/'},storage,false,true,true),'2d');
+ dom.window.close();
+});
+
+for (const compiled3D of [true,false]) test(`unavailable 3D stays disabled through preview and API requests (voxel build: ${compiled3D})`,()=>{
  const dom=new JSDOM(markup.replace('</nav>','<button id="tui-style-toggle"></button></nav>')+
   '<canvas></canvas><button id="view-toggle"></button><details data-voxel-controls></details>'+
   '<div id="tui-surface"><pre id="tui-screen"></pre><canvas id="tui-canvas"></canvas></div>',

@@ -91,6 +91,76 @@ struct Learner {
     level: u8,
 }
 
+#[derive(Deserialize)]
+struct Northstar {
+    campaign_types: BTreeMap<String, Vec<String>>,
+    training: Vec<Training>,
+    moves: Vec<Extension>,
+}
+
+#[derive(Deserialize)]
+struct Training {
+    move_id: String,
+    species_id: String,
+    runtime_name: String,
+    level: u8,
+    previous_level: Option<u8>,
+}
+
+// Reconstruct expected campaign rows from tracked authoring independently of
+// the pack installer. The campaign keeps several intentional type differences
+// from the standalone Pokédex, including the champion's Poison/Fairy Choirbog.
+fn apply_campaign(
+    mut catalog: Northstar,
+    roster: &mut Roster,
+    active: &BTreeSet<String>,
+    profiles: &mut BTreeMap<String, Profile>,
+    extensions: &mut Extensions,
+) -> Result<()> {
+    for member in roster.families.iter_mut().flat_map(|f| &mut f.members) {
+        let name = member.name.to_ascii_uppercase();
+        if let Some(types) = catalog.campaign_types.remove(&name) {
+            ensure!(
+                active.contains(&name) && (1..=2).contains(&types.len()),
+                "invalid campaign type for {name}"
+            );
+            member.types = types;
+        }
+    }
+    ensure!(
+        catalog.campaign_types.is_empty(),
+        "unknown campaign species"
+    );
+    for lesson in catalog.training {
+        let name = lesson.runtime_name;
+        ensure!(
+            active.contains(&name)
+                && roster
+                    .families
+                    .iter()
+                    .flat_map(|f| &f.members)
+                    .any(|m| { m.id == lesson.species_id && m.name.eq_ignore_ascii_case(&name) }),
+            "unknown training species {name}"
+        );
+        let profile = profiles
+            .get_mut(&lesson.species_id)
+            .context("training profile")?;
+        if let Some(previous) = lesson.previous_level {
+            let row = profile
+                .level_moves
+                .iter_mut()
+                .find(|(level, id)| *level == previous && *id == lesson.move_id)
+                .context("previous training level")?;
+            row.0 = lesson.level;
+        } else {
+            profile.level_moves.push((lesson.level, lesson.move_id));
+        }
+        profile.level_moves.sort_by_key(|row| row.0);
+    }
+    extensions.moves.extend(catalog.moves);
+    Ok(())
+}
+
 fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     serde_json::from_slice(&fs::read(path).with_context(|| path.display().to_string())?)
         .with_context(|| path.display().to_string())
@@ -183,10 +253,12 @@ fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     ensure!(
         args.len() == 2 || args.len() == 3,
-        "usage: audit_pokemon_balance PACK POKEMON_ROOT [--check|--check-pack|--mechanics]"
+        "usage: audit_pokemon_balance PACK POKEMON_ROOT [--check|--check-pack|--check-active|--mechanics]"
     );
     ensure!(
-        args.len() == 2 || ["--check", "--check-pack", "--mechanics"].contains(&args[2].as_str()),
+        args.len() == 2
+            || ["--check", "--check-pack", "--check-active", "--mechanics"]
+                .contains(&args[2].as_str()),
         "unknown option"
     );
     let pack = crystal_assets::read_verified_compiled_game_pack(&args[0])?;
@@ -234,10 +306,10 @@ fn main() -> Result<()> {
     }
     let root = Path::new(&args[1]);
     let policy = policy::Policy::load(root, data)?;
-    let roster: Roster = read(&root.join("roster.json"))?;
+    let mut roster: Roster = read(&root.join("roster.json"))?;
     let profiles: Profiles = read(&root.join("species-profiles.json"))?;
     let source_count = profiles.species.len();
-    let profiles: BTreeMap<_, _> = profiles
+    let mut profiles: BTreeMap<_, _> = profiles
         .species
         .into_iter()
         .map(|p| (p.id.clone(), p))
@@ -347,6 +419,42 @@ fn main() -> Result<()> {
             extensions.moves.extend(additional.moves);
         }
     }
+    // A campaign may retain archived records. Check every active member against
+    // its pack row without relaxing --check-pack's exact publication roster.
+    let check_active = args.get(2).is_some_and(|arg| arg == "--check-active");
+    if check_active {
+        let dex = data.minnesota_dex_members().collect::<BTreeSet<_>>();
+        ensure!(
+            dex.len() == active_names.len()
+                && active_names.iter().all(|id| dex.contains(id.as_str())),
+            "campaign Pokédex differs from active curation"
+        );
+    }
+    let campaign = check_active || data.moves.contains_key("GALE_ARC");
+    if campaign {
+        apply_campaign(
+            read(&root.join("northstar-moves.json"))?,
+            &mut roster,
+            &active_names,
+            &mut profiles,
+            &mut extensions,
+        )?;
+    }
+    if crystal_assets::LAKELIGHT_MOVES
+        .iter()
+        .any(|id| data.moves.contains_key(*id))
+    {
+        let supplement: Extensions = read(&root.join("lakelight-moves.json"))?;
+        ensure!(
+            supplement
+                .moves
+                .iter()
+                .map(|entry| entry.id.as_str())
+                .eq(crystal_assets::LAKELIGHT_MOVES),
+            "incomplete Lakelight move supplement"
+        );
+        extensions.moves.extend(supplement.moves);
+    }
     let names: BTreeMap<_, _> = roster
         .families
         .iter()
@@ -398,7 +506,7 @@ fn main() -> Result<()> {
         for (stage, member) in family.members.iter().enumerate() {
             count += 1;
             let profile = profiles.get(&member.id).context("missing profile")?;
-            if args.get(2).is_some_and(|arg| arg == "--check-pack") {
+            if check_active || args.get(2).is_some_and(|arg| arg == "--check-pack") {
                 combat.verify_published(data, member)?;
             }
             for name in profile
@@ -478,18 +586,23 @@ fn main() -> Result<()> {
                 }
             }
             let deadline = arrival.max(policy.stat_matched_attack_level);
-            let practical = moves.iter().any(|(name, level)| {
-                let mov = &data.moves[name];
-                *level <= deadline
-                    && member
-                        .types
-                        .iter()
-                        .any(|kind| type_token(kind) == mov.move_type)
-                    && reliable(mov)
-                    && (power(mov) >= 60 || mov.name == "RAZOR_LEAF")
-                    && attack_ratio(data, &profile.base_stats, mov) >= 0.75
-            });
-            if !practical {
+            let practical = |kind: &String| {
+                moves.iter().any(|(name, level)| {
+                    let mov = &data.moves[name];
+                    *level <= deadline
+                        && type_token(kind) == mov.move_type
+                        && reliable(mov)
+                        && (power(mov) >= 60 || mov.name == "RAZOR_LEAF")
+                        && attack_ratio(data, &profile.base_stats, mov) >= 0.75
+                })
+            };
+            if campaign && member.evolves_to.is_none() {
+                for kind in &member.types {
+                    if !practical(kind) {
+                        gaps.push(format!("stat-matched {kind} STAB by {deadline}"));
+                    }
+                }
+            } else if !member.types.iter().any(practical) {
                 gaps.push(format!("stat-matched STAB by {deadline}"));
             }
             let bst = total(&profile.base_stats);

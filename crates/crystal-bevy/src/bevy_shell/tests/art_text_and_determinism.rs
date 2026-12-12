@@ -123,7 +123,7 @@ fn pokemon_colorkey_preserves_enclosed_palette_zero_pixels() {
     source.put_pixel(2, 2, image::Rgba([255, 255, 255, 255]));
     let palette = [[255, 255, 255], [132, 165, 206], [140, 66, 115], [0, 0, 0]];
     let mut target = vec![0_u8; 5 * 5 * 4];
-    copy_pokemon_frame_rgba(&source, 5, 5, &palette, &palette, &mut target);
+    copy_pokemon_frame_rgba(&source, "test", (5, 5), 0, &palette, &palette, &mut target);
     assert_eq!(
         target[3], 0,
         "border-connected background must be transparent"
@@ -148,8 +148,9 @@ fn colorized_pokemon_png_uses_the_species_palette_indices() {
 
     copy_pokemon_frame_rgba(
         &source,
-        3,
-        3,
+        "test",
+        (3, 3),
+        0,
         &source_palette,
         &target_palette,
         &mut target,

@@ -1,12 +1,33 @@
 //! Thin rock rims on authored water-corner art. The full water plane and its
 //! live atlas sample remain at zero; these are decorative rims, not shelves.
-use super::*;
+use bevy::prelude::Vec3;
+use crystal_render_api::{VisualTile, VisualTileSource};
+
+use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_top, cave_cliff, cave_pool_uv};
+use crate::profile::SOURCE_TILE_HEIGHT;
+
 const WEST: u8 = 1;
 const NORTH: u8 = 2;
 const EAST: u8 = 4;
 const NORTH_EAST_CORNER: u8 = 8;
 const NORTH_WEST_CORNER: u8 = 16;
+
+/// Identifies shore glyphs whose support stays level with the pool. The same
+/// glyphs on dry blocks can be vertical shelf faces.
+pub(super) fn is_water_edge(source: &VisualTileSource) -> bool {
+    edges(source).is_some()
+}
+
 fn edges(s: &VisualTileSource) -> Option<u8> {
+    // The Sump sheet gives the last two water quadrants their own bank
+    // beside two dry boulders. They continue the main pool to the north.
+    if s.tileset_id.as_ref() == "mn_iron_sump_rock" && s.metatile_id == 0x44 && s.subtile_row < 2 {
+        return match (s.subtile_column, s.tile_index) {
+            (0..=2, 0x14) => Some(0),
+            (3, 0x15) => Some(EAST),
+            _ => None,
+        };
+    }
     if !matches!(s.tileset_id.as_ref(), "cave" | "dark_cave")
         || s.subtile_column >= 4
         || s.subtile_row >= 4
@@ -24,12 +45,23 @@ fn edges(s: &VisualTileSource) -> Option<u8> {
         0x3e if y == 0 && x > 0 && t == 0x26 => Some(NORTH),
         0x3e if y == 0 && x == 0 && t == 0x0a => Some(NORTH | WEST),
         0x3e if y > 0 && x == 0 && t == 0x17 => Some(WEST),
-        0x32 if s.tileset_id.as_ref() == "dark_cave" && (x, y, t) == (3, 0, 0x25) => {
-            Some(NORTH_EAST_CORNER)
-        }
-        0x33 if s.tileset_id.as_ref() == "dark_cave" && (x, y, t) == (0, 0, 0x27) => {
-            Some(NORTH_WEST_CORNER)
-        }
+        // Gunflint's open-water corner uses the same nib as dark caves.
+        0x32 if (x, y, t) == (3, 0, 0x25) => Some(NORTH_EAST_CORNER),
+        0x33 if (x, y, t) == (0, 0, 0x27) => Some(NORTH_WEST_CORNER),
+        // Northstar's split banks have a dry shelf on one side. Only the
+        // top two rows of the wet half carry rim art. The bottom is open.
+        0x41 | 0x55 if s.tileset_id.as_ref() == "cave" => match (x, y, t) {
+            (2, 0, 0x26) => Some(NORTH),
+            (3, 0, 0x0b) => Some(NORTH | EAST),
+            (3, 1, 0x15) => Some(EAST),
+            _ => None,
+        },
+        0x42 | 0x56 if s.tileset_id.as_ref() == "cave" => match (x, y, t) {
+            (0, 0, 0x0a) => Some(NORTH | WEST),
+            (1, 0, 0x26) => Some(NORTH),
+            (0, 1, 0x17) => Some(WEST),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -38,11 +70,15 @@ fn edges(s: &VisualTileSource) -> Option<u8> {
 pub(super) fn water_underlay_source(cells: &[&VisualTile], index: usize) -> Option<usize> {
     let target = cells.get(index)?;
     edges(&target.source)?;
+    let donor_sheet = match target.source.tileset_id.as_ref() {
+        "mn_iron_sump_rock" => "cave",
+        sheet => sheet,
+    };
     cells
         .iter()
         .enumerate()
         .filter(|(_, tile)| {
-            tile.source.tileset_id == target.source.tileset_id
+            tile.source.tileset_id.as_ref() == donor_sheet
                 && tile.source.tile_index == 0x14
                 && tile
                     .animation_frames
@@ -94,48 +130,6 @@ pub(super) fn append(
     index: usize,
     origin: [i32; 2],
 ) -> bool {
-    append_impl(mesh, points, normal, cells, g, index, origin, false)
-}
-pub(super) fn append_over_water(
-    mesh: &mut TerrainMeshData,
-    points: [[f32; 3]; 4],
-    normal: [f32; 3],
-    cells: &[&VisualTile],
-    g: &GridGeometry,
-    index: usize,
-    origin: [i32; 2],
-) -> bool {
-    append_impl(mesh, points, normal, cells, g, index, origin, true)
-}
-pub(super) fn append_over_water_at(
-    mesh: &mut TerrainMeshData,
-    points: [[f32; 3]; 4],
-    normal: [f32; 3],
-    cells: &[&VisualTile],
-    g: &GridGeometry,
-    index: usize,
-    origin: [i32; 2],
-    level: f32,
-) -> bool {
-    let start = mesh.solid.positions.len();
-    if !append_over_water(mesh, points, normal, cells, g, index, origin) {
-        return false;
-    }
-    for p in &mut mesh.solid.positions[start..] {
-        p[1] += level;
-    }
-    true
-}
-fn append_impl(
-    mesh: &mut TerrainMeshData,
-    points: [[f32; 3]; 4],
-    normal: [f32; 3],
-    cells: &[&VisualTile],
-    g: &GridGeometry,
-    index: usize,
-    origin: [i32; 2],
-    water_present: bool,
-) -> bool {
     let source = &cells[index].source;
     let Some(flags) = edges(source) else {
         return false;
@@ -155,14 +149,60 @@ fn append_impl(
     };
     // Sampling the owned animated water slot preserves the existing palette,
     // phase updates and shader provenance. No synthesized animation clock.
-    if !water_present {
-        append_top(
-            &mut mesh.textured,
-            [w, e, n, s],
-            0.,
-            cave_pool_uv(cells[water], g.uv(water % g.width, water / g.width)),
-        );
+    append_top(
+        &mut mesh.textured,
+        [w, e, n, s],
+        0.,
+        cave_pool_uv(cells[water], g.uv(water % g.width, water / g.width)),
+    );
+    append_rim(mesh, source, g, index, origin, flags);
+    true
+}
+
+/// The caller already laid a complete water plane. In the Northstar springs
+/// two mirrored banks sometimes meet underwater, leaving no exposed edge.
+pub(super) fn append_over_water_at(
+    mesh: &mut TerrainMeshData,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    index: usize,
+    origin: [i32; 2],
+    level: f32,
+    pool: Option<&[Option<usize>]>,
+) -> bool {
+    let source = &cells[index].source;
+    let Some(mut flags) = edges(source) else {
+        return false;
+    };
+    if let Some(pool) = pool {
+        let col = index % g.width;
+        if col > 0 && pool[index - 1].is_some() {
+            flags &= !WEST;
+        }
+        if col + 1 < g.width && pool[index + 1].is_some() {
+            flags &= !EAST;
+        }
+        if index >= g.width && pool[index - g.width].is_some() {
+            flags &= !NORTH;
+        }
     }
+    let start = mesh.solid.positions.len();
+    append_rim(mesh, source, g, index, origin, flags);
+    for p in &mut mesh.solid.positions[start..] {
+        p[1] += level;
+    }
+    true
+}
+
+fn append_rim(
+    mesh: &mut TerrainMeshData,
+    source: &VisualTileSource,
+    g: &GridGeometry,
+    index: usize,
+    origin: [i32; 2],
+    flags: u8,
+) {
+    let (w, e, n, s) = g.bounds(index % g.width, index / g.width);
     let u = g.tile_height / SOURCE_TILE_HEIGHT;
     let width = 1.4 * u;
     let h = 0.65 * u;
@@ -185,7 +225,7 @@ fn append_impl(
         for triangle in [p, [p[0], bottom, p[1]], [p[0], p[2], bottom]] {
             mineral_triangle(&mut mesh.solid, triangle, color, g, origin);
         }
-        return true;
+        return;
     }
     for flag in [WEST, NORTH, EAST] {
         if flags & flag == 0 {
@@ -221,11 +261,120 @@ fn append_impl(
             }
         }
     }
-    true
 }
 #[cfg(test)]
 mod tests {
+    use bevy::prelude::Handle;
+
     use super::*;
+    use crate::profile::CellShape;
+
+    #[test]
+    fn split_banks_use_the_live_pool_only_under_the_three_rim_cells() {
+        let grid = GridGeometry {
+            width: 4,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for block in [0x41, 0x42, 0x55, 0x56] {
+            let east = matches!(block, 0x41 | 0x55);
+            let rim = if east {
+                [(2, 0x26, NORTH), (3, 0x0b, NORTH | EAST), (7, 0x15, EAST)]
+            } else {
+                [(0, 0x0a, NORTH | WEST), (1, 0x26, NORTH), (4, 0x17, WEST)]
+            };
+            let mut tiles = Vec::new();
+            for i in 0..16 {
+                let wet = (i % 4 >= 2) == east;
+                let mark = rim.iter().find(|(at, _, _)| *at == i);
+                let glyph = mark.map_or(if wet { 0x14 } else { 0x01 }, |&(_, t, _)| t);
+                tiles.push(VisualTile {
+                    column: i % 4,
+                    row: i / 4,
+                    priority: false,
+                    texture: Handle::default(),
+                    animation_frames: (glyph == 0x14).then(|| vec![Handle::default(); 2].into()),
+                    source: VisualTileSource {
+                        tileset_id: "cave".into(),
+                        metatile_id: block,
+                        subtile_column: (i % 4) as u8,
+                        subtile_row: (i / 4) as u8,
+                        tile_index: glyph,
+                    },
+                });
+            }
+            let cells: Vec<_> = tiles.iter().collect();
+            for (i, tile) in cells.iter().enumerate() {
+                let expected = rim.iter().find(|(at, _, _)| *at as usize == i);
+                assert_eq!(edges(&tile.source), expected.map(|&(_, _, edge)| edge));
+                let donor = water_underlay_source(&cells, i);
+                assert_eq!(
+                    donor.is_some(),
+                    expected.is_some(),
+                    "block {block:#x}, cell {i}"
+                );
+                if let Some(donor) = donor {
+                    assert_eq!(cells[donor].source.tile_index, 0x14);
+                    let mut mesh = TerrainMeshData::default();
+                    assert!(append_over_water_at(
+                        &mut mesh,
+                        &cells,
+                        &grid,
+                        i,
+                        [0, 0],
+                        0.,
+                        None,
+                    ));
+                    assert!(mesh.textured.positions.is_empty(), "duplicate water plane");
+                    assert!(!mesh.solid.positions.is_empty(), "missing mineral rim");
+                    let mut lookalike = tile.source.clone();
+                    lookalike.subtile_row += 2;
+                    assert!(!is_water_edge(&lookalike));
+                    lookalike.subtile_row -= 2;
+                    lookalike.tileset_id = "dark_cave".into();
+                    assert!(!is_water_edge(&lookalike));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn submerged_seam_has_no_floating_rock_between_two_live_pool_cells() {
+        let grid = GridGeometry {
+            width: 2,
+            height: 1,
+            origin_x: 0.,
+            origin_z: 0.,
+            tile_width: 8.,
+            tile_height: 8.,
+        };
+        let bank = VisualTileSource {
+            tileset_id: "cave".into(),
+            metatile_id: 0x55,
+            subtile_column: 3,
+            subtile_row: 1,
+            tile_index: 0x15,
+        };
+        let room = crate::mesh::tests::frame(2, 1, vec![bank.clone(), bank]);
+        let cells = room.tiles.iter().collect::<Vec<_>>();
+        let mut mesh = TerrainMeshData::default();
+        for (neighbor, dry) in [(Some(1), false), (None, true)] {
+            assert!(append_over_water_at(
+                &mut mesh,
+                &cells,
+                &grid,
+                0,
+                [0, 0],
+                0.,
+                Some(&[Some(0), neighbor])
+            ));
+            assert_eq!(!mesh.solid.positions.is_empty(), dry);
+        }
+    }
+
     #[test]
     fn water_edge_art_keeps_the_lower_ladder_landing_clear() {
         for (block, column, row, glyph, edge) in [
@@ -476,6 +625,12 @@ mod tests {
         );
         let mut other_tileset = t[0].source.clone();
         other_tileset.tileset_id = "cave".into();
+        assert_eq!(edges(&other_tileset), Some(NORTH_EAST_CORNER));
+        other_tileset.metatile_id = 0x33;
+        other_tileset.subtile_column = 0;
+        other_tileset.tile_index = 0x27;
+        assert_eq!(edges(&other_tileset), Some(NORTH_WEST_CORNER));
+        other_tileset.tileset_id = "johto".into();
         assert!(edges(&other_tileset).is_none());
         let mut unknown = t[0].source.clone();
         unknown.subtile_column = 2;

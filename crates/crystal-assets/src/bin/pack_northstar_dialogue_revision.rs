@@ -1,0 +1,56 @@
+//! Build and verify the two dialogue editions without replacing an existing pack.
+
+use std::path::PathBuf;
+use std::process::Command;
+
+use anyhow::{Result, ensure};
+
+fn main() -> Result<()> {
+    let args: Vec<_> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let mut paths = args.as_slice();
+    let build = match paths.first().and_then(|flag| flag.to_str()) {
+        Some("--visits") => {
+            paths = &paths[1..];
+            crystal_assets::build_northstar_dialogue_visits
+        }
+        Some("--encounters") => {
+            paths = &paths[1..];
+            crystal_assets::build_northstar_encounters
+        }
+        _ => crystal_assets::build_northstar_dialogue_revision,
+    };
+    let [raw_parent, hosted_parent, raw, hosted] = paths else {
+        anyhow::bail!(
+            "usage: pack_northstar_dialogue_revision [--visits|--encounters] RAW_PARENT HOSTED_PARENT RAW_OUTPUT HOSTED_OUTPUT"
+        );
+    };
+    ensure!(raw != hosted, "separate output paths required");
+    for output in [raw, hosted] {
+        ensure!(
+            !output.try_exists()?
+                && Command::new("git")
+                    .args(["check-ignore", "--quiet", "--"])
+                    .arg(output)
+                    .status()?
+                    .success(),
+            "choose a fresh ignored pack output for {}",
+            output.display()
+        );
+    }
+    let editions = build(
+        &crystal_assets::read_loaded_verified_compiled_game_pack(raw_parent)?,
+        &crystal_assets::read_loaded_verified_compiled_game_pack(hosted_parent)?,
+    )?;
+    for (pack, output) in editions.into_iter().zip([raw, hosted]) {
+        ensure!(!output.try_exists()?, "file exists at {}", output.display());
+        pack.write_preserving_storage(output)?;
+        let readback = crystal_assets::read_verified_compiled_game_pack(output)?;
+        ensure!(
+            readback == pack,
+            "readback differs for {}",
+            output.display()
+        );
+        println!("{} {}", output.display(), readback.identity()?.content_hash);
+    }
+    Ok(())
+}

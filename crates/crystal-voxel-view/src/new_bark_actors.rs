@@ -2,12 +2,20 @@
 //! No input, collision, script, inventory, facing, or warp state is owned here.
 #[path = "johto_actor_props.rs"]
 pub(crate) mod actor_props;
+mod canoe;
 #[path = "johto_characters.rs"]
 pub(crate) mod character_meshes;
 #[path = "connected_actor_motion.rs"]
 mod connected_motion;
+mod follower;
+#[path = "regional_people.rs"]
+pub(crate) mod regional_people;
 #[path = "surf_riding.rs"]
 mod surf_riding;
+mod town_gesture;
+pub(crate) mod town_props;
+#[path = "trainer_motion.rs"]
+pub(crate) mod trainer_motion;
 
 use crate::footing::actor_ground_point;
 use crate::{
@@ -18,8 +26,10 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::*;
 use character_meshes::*;
-use crystal_render_api::{VisualActor, VisualActorId, VisualWorldFrame};
-use std::collections::{HashMap, HashSet};
+use crystal_render_api::{
+    PlayerStyle, VisualActor, VisualActorId, VisualPlayerAppearance, VisualWorldFrame,
+};
+use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
 
 #[derive(Component)]
@@ -46,6 +56,7 @@ fn cycle_distance(run: f32) -> f32 {
 struct Motion {
     last_world_foot: Vec2,
     yaw: f32,
+    turn_lead: f32,
     phase: f32,
     walk_weight: f32,
     still_for: f32,
@@ -58,6 +69,7 @@ impl Motion {
         Self {
             last_world_foot: foot,
             yaw: facing_yaw(facing),
+            turn_lead: 0.0,
             phase: 0.0,
             walk_weight: 0.0,
             still_for: 1.0,
@@ -69,6 +81,36 @@ impl Motion {
     fn advance(&mut self, foot: Vec2, facing: Option<Vec2>, scale: f32, dt: f32) {
         self.advance_with_stride(foot, facing, scale, dt, 1.0);
     }
+
+    fn advance_pokemon(
+        &mut self,
+        foot: Vec2,
+        facing: Option<Vec2>,
+        scale: f32,
+        dt: f32,
+        rig: &crate::species_rig::SpeciesRig,
+        sample_scale: Option<f32>,
+    ) {
+        let distance = foot.distance(self.last_world_foot);
+        let phase = self.phase;
+        // A published step may span several renders. Apply the species'
+        // cadence limit to that entire interval before advance resets it.
+        // A fresh start cannot spend time accumulated while standing still.
+        let interval = if sample_scale.is_some() && self.walk_weight > 0.05 {
+            self.still_for + dt
+        } else {
+            dt
+        };
+        // Detect discontinuities in map units. A one-tile update is still
+        // a step for the tiniest companion. Feet travel in model units.
+        let map_scale = sample_scale.unwrap_or(scale);
+        self.advance(foot, facing, map_scale, dt);
+        if distance.is_finite() && distance <= map_scale * 1.5 {
+            self.phase =
+                (phase + rig.locomotion_phase_delta(distance / scale, interval)).rem_euclid(TAU);
+        }
+    }
+
     fn advance_with_stride(
         &mut self,
         foot: Vec2,
@@ -87,6 +129,7 @@ impl Motion {
             .or_else(|| moving.then(|| delta.normalize()));
         if discontinuity {
             self.phase = 0.0;
+            self.turn_lead = 0.0;
             self.walk_weight = 0.0;
             self.still_for = 1.0;
             self.speed = 0.0;
@@ -152,12 +195,23 @@ impl Motion {
                 self.walk_weight = 0.0;
                 self.speed = 0.0;
             }
+            let mut lead = 0.;
             if let Some(facing) = target_facing {
                 let difference = (facing_yaw(facing) - self.yaw + PI).rem_euclid(TAU) - PI;
                 // Bound the angular step instead of nearly snapping a 90-degree
                 // turn in one slow host frame. World-facing remains the target.
-                self.yaw += (difference * (1.0 - (-12.0 * dt).exp())).clamp(-6.0 * dt, 6.0 * dt);
+                let step = (difference * (1.0 - (-12.0 * dt).exp())).clamp(-6.0 * dt, 6.0 * dt);
+                self.yaw += step;
                 self.yaw = (self.yaw + PI).rem_euclid(TAU) - PI;
+                // Aim the upper body into the uncompleted part of the turn.
+                // Sample mid-step so the glance survives low refresh rates.
+                lead = ((difference - step * 0.5) * 0.46).clamp(-0.55, 0.55);
+            }
+            if lead != 0. || self.turn_lead != 0. {
+                self.turn_lead += (lead - self.turn_lead) * (1. - (-24. * dt).exp());
+                if self.turn_lead.abs() < 0.0005 {
+                    self.turn_lead = 0.;
+                }
             }
         }
         self.last_world_foot = foot;
@@ -250,22 +304,56 @@ pub(crate) fn validate_human_cadence() {
 
 struct Instance {
     entity: Entity,
+    canoe: Option<canoe::Boat>,
+    carried: Option<town_props::Carried>,
     kind: CharacterKind,
     uniform: Option<[u8; 3]>,
+    player_style: Option<PlayerStyle>,
     motion: Motion,
+    stride: trainer_motion::StridePlayback,
+    trainer: trainer_motion::TrainerMotion,
     shadow: Entity,
     idle_offset: f32,
+    last_idle_sample: Option<u64>,
     person: crate::open_people_skin::Person,
+}
+
+/// A connected scene can hold distant residents several towns away. Only
+/// their small idle gestures can share a pose across frames. Always use the
+/// continuous presentation clock when sampling so the phase survives zooms.
+fn idle_sample(distance_sq: f32, seconds: f32, reduced: bool) -> Option<u64> {
+    if reduced {
+        return Some(0);
+    }
+    let hz = if distance_sq > 28. * 28. {
+        6
+    } else if distance_sq > 12. * 12. {
+        15
+    } else {
+        return None;
+    };
+    Some(((seconds * hz as f32) as u64) << 4 | hz)
 }
 
 struct PropInstance {
     entity: Entity,
-    pedals: Option<crate::bicycle::Pedals>,
+    bicycle: Option<Bicycle>,
     kind: actor_props::PropKind,
     stone: Option<(CaveStoneFinish, u8)>,
     gold_gym_stone: bool,
     model_palette: Option<crystal_render_api::VisualPokemonModelPalette>,
     skin: Option<WorldPokemonSkin>,
+}
+
+struct Bicycle {
+    pedals: crate::bicycle::Pedals,
+    source: Transform,
+}
+
+#[derive(Clone, Copy)]
+struct ActorRoles {
+    person: Option<CharacterKind>,
+    prop: Option<actor_props::PropKind>,
 }
 
 /// Render-only playback of the same canonical skeleton used in battle.
@@ -275,6 +363,8 @@ struct WorldPokemonSkin {
     pose: Vec<Transform>,
     matrices: Vec<Mat4>,
     seconds: f32,
+    regional_period: Option<f32>,
+    follower: Option<follower::Attention>,
     motion: Motion,
     joint_offsets: Vec<(usize, Quat)>,
 }
@@ -355,7 +445,7 @@ impl WorldPokemonSkin {
         commands: &mut Commands,
         entity: Entity,
         rig: &'static crate::species_rig::SpeciesRig,
-        npc: bool,
+        id: VisualActorId,
         foot: Vec2,
         facing: Vec2,
         binds: &mut Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>,
@@ -375,6 +465,7 @@ impl WorldPokemonSkin {
                 ))
             })
             .clone();
+        let npc = matches!(id, VisualActorId::Object(_));
         let joint_offsets = world_pokemon_joint_offsets(rig, npc);
         let mut pose = rig
             .joints
@@ -413,6 +504,9 @@ impl WorldPokemonSkin {
             pose,
             matrices: vec![Mat4::IDENTITY; rig.joints.len()],
             seconds: 0.,
+            regional_period: crate::is_regional_species(rig.species.name())
+                .then(|| rig.clip(crate::species_rig::Clip::Idle).duration),
+            follower: (id == VisualActorId::PartyFollower).then(|| follower::Attention::new(rig)),
             motion: Motion::new(foot, facing),
             joint_offsets,
         }
@@ -421,24 +515,24 @@ impl WorldPokemonSkin {
     fn advance(
         &mut self,
         delta: f32,
-        foot: Vec2,
-        facing: Option<Vec2>,
+        (foot, actor): (Vec2, &VisualActor),
         scale: f32,
         swimming: bool,
+        expressive_frame: Option<&VisualWorldFrame>,
         transforms: &mut Query<&mut Transform, With<ModeledActor>>,
     ) {
         use crate::species_rig::{Clip, Playback};
         if !delta.is_finite() || delta < 0. {
             return;
         }
-        self.seconds = (self.seconds + delta).rem_euclid(120.);
-        let distance = foot.distance(self.motion.last_world_foot);
-        let phase = self.motion.phase;
-        self.motion.advance(foot, facing, scale, delta);
-        if distance.is_finite() && distance <= scale * 1.5 {
-            self.motion.phase =
-                (phase + self.rig.locomotion_phase_delta(distance / scale, delta)).rem_euclid(TAU);
-        }
+        let sample_scale = if self.follower.is_some() {
+            // The publisher keeps the card one full gameplay tile high.
+            Some(actor.size.y)
+        } else {
+            self.regional_period.map(|_| scale)
+        };
+        self.motion
+            .advance_pokemon(foot, actor.facing, scale, delta, self.rig, sample_scale);
         if swimming {
             self.rig.sample_swimming(
                 self.seconds,
@@ -457,6 +551,21 @@ impl WorldPokemonSkin {
             self.rig
                 .sample_into(Clip::Idle, self.seconds, Playback::Loop, &mut self.pose)
                 .expect("validated world Pokemon idle sample");
+        }
+        if let Some(attention) = &mut self.follower {
+            attention.animate(
+                expressive_frame,
+                &self.motion,
+                delta,
+                swimming,
+                &mut self.pose,
+            );
+        } else if expressive_frame.is_some() && self.motion.turn_lead != 0. {
+            crate::regional_species::look_into_turn(
+                &mut self.pose,
+                self.motion.turn_lead,
+                self.motion.walk_weight,
+            );
         }
         for &(joint, rotation) in &self.joint_offsets {
             self.pose[joint].rotation = (rotation * self.pose[joint].rotation).normalize();
@@ -498,6 +607,8 @@ pub(crate) struct ModeledActors {
     #[cfg(all(target_arch = "wasm32", feature = "actor-worker-browser"))]
     actor_warmup: crate::actor_worker::browser::Warmup,
     pub(crate) people_gpu: crate::open_people_skin::PeopleGpu,
+    canoe_meshes: Option<canoe::BoatMeshes>,
+    town_props: town_props::Library,
     material: Option<Handle<StandardMaterial>>,
     remote_material: Option<Handle<StandardMaterial>>,
     perched_wing_material: Option<Handle<StandardMaterial>>,
@@ -623,7 +734,7 @@ impl NativeAssetWarmup {
         let Some(pool) = AsyncComputeTaskPool::try_get() else {
             return false;
         };
-        kinds.sort_unstable_by_key(|kind| *kind as usize);
+        kinds.sort_unstable();
         kinds.dedup();
         let mut interest = kinds
             .iter()
@@ -703,8 +814,11 @@ impl NativeAssetWarmup {
                     );
                     let rig =
                         crate::open_people::get(base).expect("required production character rig");
-                    let _ = rig.refined_body();
                     for painting in paintings {
+                        if crate::northstar_people::Model::find(painting).is_some() {
+                            continue;
+                        }
+                        let _ = rig.refined_body();
                         crate::npc_textures::get(painting)
                             .expect("required production character painting");
                     }
@@ -1149,6 +1263,15 @@ fn enabled_map(map: &str) -> bool {
     !map.is_empty()
 }
 
+/// The sprite source tracks the actual shore crossing, including the last
+/// fraction of a landing when the logical player is already on foot.
+pub(crate) fn is_canoe(actor: &VisualActor) -> bool {
+    matches!(
+        actor.source_id.as_ref(),
+        "mn_canoe_chris" | "mn_canoe_kris" | "mn_player_m_canoe" | "mn_player_f_canoe"
+    )
+}
+
 /// Source Surf sprites remain 2D witnesses, never alternative 3D mounts.
 pub(crate) fn is_surf_avatar(actor: &VisualActor) -> bool {
     actor.id == VisualActorId::Player
@@ -1206,11 +1329,29 @@ fn person_height(kind: CharacterKind) -> f32 {
     crate::npc_appearance::look(kind).height
 }
 
+fn water_at(frame: &VisualWorldFrame, cell: UVec2) -> bool {
+    // Native terrain is row-major. Other valid publishers can present the
+    // same unique coordinates in any order, so verify the slot before use.
+    let index = u64::from(cell.y) * u64::from(frame.grid_size.x) + u64::from(cell.x);
+    usize::try_from(index)
+        .ok()
+        .and_then(|index| frame.tiles.get(index))
+        .filter(|tile| tile.column == cell.x && tile.row == cell.y)
+        .or_else(|| {
+            frame
+                .tiles
+                .iter()
+                .find(|tile| tile.column == cell.x && tile.row == cell.y)
+        })
+        .is_some_and(|tile| crate::shape_for_source(&tile.source) == crate::CellShape::Water)
+}
+
 /// Swimmer NPCs retain their authored map foot, but most of the rig lies
 /// beneath the live water plane. Shore/land poses keep ordinary support.
 fn swimmer_depth(frame: &VisualWorldFrame, actor: &VisualActor, kind: CharacterKind) -> f32 {
     if !matches!(actor.id, VisualActorId::Object(_))
-        || !matches!(kind, CharacterKind::SwimmerGuy | CharacterKind::SwimmerGirl)
+        || !(matches!(kind, CharacterKind::SwimmerGuy | CharacterKind::SwimmerGirl)
+            || matches!(kind, CharacterKind::Northstar(model) if model.source() == "mn_portrait_swimmer_f"))
     {
         return 0.;
     }
@@ -1219,11 +1360,7 @@ fn swimmer_depth(frame: &VisualWorldFrame, actor: &VisualActor, kind: CharacterK
     else {
         return 0.;
     };
-    if !frame.tiles.iter().any(|tile| {
-        tile.column == cell.x
-            && tile.row == cell.y
-            && crate::shape_for_source(&tile.source) == crate::CellShape::Water
-    }) {
+    if !water_at(frame, cell) {
         return 0.;
     }
     character_scale(actor, frame.tile_size.y) * person_height(kind) * 0.68
@@ -1266,9 +1403,14 @@ fn character_kind(actor: &VisualActor) -> Option<CharacterKind> {
 }
 
 pub(crate) fn authored_source(source: &str) -> Option<&'static str> {
-    character_meshes::SOURCE_KINDS
-        .iter()
-        .find_map(|&(name, _)| (name == source).then_some(name))
+    crate::northstar_people::Model::find(source)
+        .map(crate::northstar_people::Model::source)
+        .or_else(|| {
+            character_meshes::SOURCE_KINDS
+                .iter()
+                .find_map(|&(name, _)| (name == source).then_some(name))
+        })
+        .or_else(|| regional_people::costume(source).map(|look| look.source))
         .or_else(|| actor_props::prop_kind_for_source(source).map(actor_props::PropKind::label))
 }
 
@@ -1397,12 +1539,9 @@ fn pokemon_swims_here(
     else {
         return false;
     };
-    frame.tiles.iter().any(|tile| {
-        tile.column == cell.x
-            && tile.row == cell.y
-            && crate::shape_for_source(&tile.source) == crate::CellShape::Water
-    }) && (support <= 0.01
-        || support <= crate::mesh::native_water_support_offset(frame, cell) + 0.01)
+    water_at(frame, cell)
+        && (support <= 0.01
+            || support <= crate::mesh::native_water_support_offset(frame, cell) + 0.01)
 }
 
 fn surf_mount_seat(
@@ -1440,6 +1579,34 @@ fn contact_shadow() -> Mesh {
 }
 
 impl ModeledActors {
+    /// The root transform already includes the model's authored stature and
+    /// terrain height. Project the crown in the rig's original units.
+    pub(super) fn trainer_anchor(&self, id: VisualActorId) -> Option<(Entity, Vec3)> {
+        let actor = self.instances.get(&id)?;
+        Some((actor.entity, Vec3::Y * actor.person.rig.height))
+    }
+
+    /// Crown of the actual world rig, in the returned entity's local space.
+    /// Follow the moving head when present. Multi-headed and headless bodies
+    /// use one centered anchor instead of favoring a particular limb.
+    pub(super) fn follower_anchor(&self) -> Option<(Entity, Vec3)> {
+        let actor = self.props.get(&VisualActorId::PartyFollower)?;
+        let skin = actor.skin.as_ref()?;
+        let top = skin.rig.neutral_bounds.1.y;
+        if let Some((index, head)) = skin
+            .rig
+            .joints
+            .iter()
+            .enumerate()
+            .find(|(_, joint)| joint.name.rsplit('/').next() == Some("head"))
+        {
+            let pivot = head.inverse_bind.inverse().transform_point3(Vec3::ZERO);
+            let crown = head.inverse_bind.transform_point3(pivot.with_y(top));
+            return Some((*skin.joints.get(index)?, crown));
+        }
+        Some((actor.entity, Vec3::Y * top))
+    }
+
     fn refresh_seats(
         &mut self,
         frame: &VisualWorldFrame,
@@ -1481,6 +1648,8 @@ impl ModeledActors {
     }
 }
 
+type ActorVisibilityFilter = Or<(With<VoxelActorCard>, With<ModeledActor>)>;
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn sync(
     mut commands: Commands,
@@ -1498,6 +1667,8 @@ pub(crate) fn sync(
         Option<Res<crystal_render_api::VisualPokemonDimensions>>,
         Option<Res<crate::DestinationPreload>>,
         Option<Res<crystal_render_api::VisualBattleFrame>>,
+        Option<Res<crate::ReducedMotion>>,
+        Option<Res<VisualPlayerAppearance>>,
     ),
     footing: Res<TerrainRevisionCache>,
     cards: Res<ActorIdCache>,
@@ -1508,14 +1679,18 @@ pub(crate) fn sync(
     mut stone_materials: ResMut<Assets<VoxelMaterial>>,
     mut images: ResMut<Assets<Image>>,
     mut binds: ResMut<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>,
-    mut card_visibility: Query<&mut Visibility, (With<VoxelActorCard>, Without<ModeledActor>)>,
+    mut visibility: Query<&mut Visibility, ActorVisibilityFilter>,
     mut transforms: Query<&mut Transform, With<ModeledActor>>,
 ) {
     let _trace = crate::loading_trace::span(
         "frame.modeled_actors",
         || serde_json::json!({"map":frame.map_id.as_ref()}),
     );
-    let (surf_rider, traversal, dimensions, _destination, battle) = presentation;
+    let (surf_rider, traversal, dimensions, _destination, battle, reduced, appearance) =
+        presentation;
+    let reduce_motion = reduced.is_some_and(|r| r.0);
+    let regional = frame.map_id.starts_with("Mn");
+    let expressive_turns = regional && !reduce_motion;
     let battle = battle.as_deref().filter(|battle| battle.active);
     let battle_kinds = battle
         .into_iter()
@@ -1683,53 +1858,56 @@ pub(crate) fn sync(
     let remote_material = state.remote_material.as_ref().unwrap().clone();
     let mount_seat = surf_mount_seat(&frame, dimensions.as_deref());
     let surf_mounted = mount_seat.is_some();
-    let visible: HashSet<_> = frame
+    // Resolve the current source once for both passes. A rider can own a
+    // person and a bicycle, while Surf replaces the player's source prop.
+    let roles: HashMap<_, _> = frame
         .actors
         .iter()
-        .filter(|actor| {
-            character_kind(actor).is_some() || (surf_mounted && actor.id == VisualActorId::Player)
+        .map(|actor| {
+            let mounted = surf_mounted && actor.id == VisualActorId::Player;
+            let roles = if mounted {
+                let rider = if surf_rider.as_ref().is_some_and(|rider| rider.female) {
+                    CharacterKind::TrainerFemale
+                } else {
+                    CharacterKind::Trainer
+                };
+                ActorRoles {
+                    person: Some(rider),
+                    prop: None,
+                }
+            } else {
+                ActorRoles {
+                    person: character_kind(actor),
+                    prop: prop_kind(actor),
+                }
+            };
+            (actor.id, roles)
         })
-        .map(|a| a.id)
         .collect();
-    let stale: Vec<_> = state
-        .instances
-        .keys()
-        .copied()
-        .filter(|id| !visible.contains(id))
-        .collect();
-    for id in stale {
-        if let Some(instance) = state.instances.remove(&id) {
+    state.instances.retain(|id, instance| {
+        let present = roles.get(id).is_some_and(|role| role.person.is_some());
+        if !present {
             commands.entity(instance.entity).despawn();
         }
-    }
-    let visible_props: HashSet<_> = frame
-        .actors
-        .iter()
-        .filter(|actor| {
-            prop_kind(actor).is_some() && !(surf_mounted && actor.id == VisualActorId::Player)
-        })
-        .map(|a| a.id)
-        .collect();
-    let stale_props: Vec<_> = state
-        .props
-        .keys()
-        .copied()
-        .filter(|id| !visible_props.contains(id))
-        .collect();
-    for id in stale_props {
-        if let Some(instance) = state.props.remove(&id) {
+        present
+    });
+    state.props.retain(|id, instance| {
+        let present = roles.get(id).is_some_and(|role| role.prop.is_some());
+        if !present {
             commands.entity(instance.entity).despawn();
         }
-    }
-    for actor in frame.actors.iter().filter(|actor| {
-        prop_kind(actor).is_some() && !(surf_mounted && actor.id == VisualActorId::Player)
-    }) {
+        present
+    });
+    let mut cave_finish = None;
+    for actor in &frame.actors {
+        let Some(kind) = roles[&actor.id].prop else {
+            continue;
+        };
         let material = if matches!(actor.id, VisualActorId::RemotePlayer(_)) {
             remote_material.clone()
         } else {
             material.clone()
         };
-        let kind = prop_kind(actor).expect("filtered resolved prop");
         let rig = world_pokemon_actor_rig(kind, actor.id);
         let perched = matches!(actor.id, VisualActorId::Object(_))
             && rig.is_some_and(|r| r.species == crate::species_rig::Species::Butterfree);
@@ -1741,7 +1919,7 @@ pub(crate) fn sync(
                 kind,
                 actor_props::PropKind::Boulder | actor_props::PropKind::Rock
             ) {
-            cave_stone_finish(&frame)
+            (*cave_finish.get_or_insert_with(|| cave_stone_finish(&frame)))
                 .or_else(|| {
                     let exterior = crate::cave_water::outdoor(&frame.map_id)
                         && frame.tiles.first().is_some_and(|tile| {
@@ -1881,7 +2059,7 @@ pub(crate) fn sync(
         } else {
             0.
         };
-        let transform = Transform::from_translation(visual_point_to_voxel(
+        let mut transform = Transform::from_translation(visual_point_to_voxel(
             render_foot,
             height + 0.04 - immersion,
         ))
@@ -1899,24 +2077,42 @@ pub(crate) fn sync(
             commands.entity(old.entity).despawn();
         }
         if let Some(instance) = state.props.get_mut(&actor.id) {
-            if let Ok(mut current) = transforms.get_mut(instance.entity) {
-                *current = transform;
-            }
             if let Some(skin) = &mut instance.skin {
+                // Keep the idle clock independent of real steps and turns.
+                // Wrap on a complete breath to avoid a hitch in long visits.
+                if !reduce_motion {
+                    let period = skin.regional_period.unwrap_or(120.);
+                    skin.seconds = (skin.seconds + time.delta_secs()).rem_euclid(period);
+                }
                 // Remove camera scrolling before measuring actual travelled distance.
                 let scroll = frame.center
                     - Vec2::new(
                         frame.grid_origin.x as f32 * frame.tile_size.x,
                         -frame.grid_origin.y as f32 * frame.tile_size.y,
                     );
+                // Surf uses the rider's smoothed rotation and live seat contact.
+                let turn = skin.follower.is_some() && !reduce_motion
+                    || expressive_turns
+                        && skin.regional_period.is_some()
+                        && actor.id != VisualActorId::SurfMount;
                 skin.advance(
                     time.delta_secs(),
-                    render_foot - scroll,
-                    actor.facing,
+                    (render_foot - scroll, actor),
                     prop_scale,
                     swimming,
+                    turn.then_some(frame.as_ref()),
                     &mut transforms,
                 );
+                if turn {
+                    transform.rotation = Quat::from_rotation_y(skin.motion.yaw);
+                }
+            }
+            if let Some(bicycle) = &mut instance.bicycle {
+                // The smoothed rider pose is available after the people pass.
+                // Publish a single transform once its final bearing is known.
+                bicycle.source = transform;
+            } else if let Ok(mut current) = transforms.get_mut(instance.entity) {
+                current.set_if_neq(transform);
             }
         } else {
             let key = (kind, stone, gold_gym_stone, actor.model_palette, perched);
@@ -1943,9 +2139,10 @@ pub(crate) fn sync(
             }
             if perched && !state.prop_meshes.contains_key(&key) {
                 let rig = rig.expect("perched skin");
-                let data = actor.model_palette.map_or(rig.neutral.clone(), |palette| {
-                    crate::pokemon_appearance::mesh(&rig.neutral, palette)
-                });
+                let data = actor.model_palette.map_or_else(
+                    || rig.neutral.clone(),
+                    |palette| crate::pokemon_appearance::mesh(&rig.neutral, palette, Some(rig)),
+                );
                 let mut body = data.clone();
                 let mut wings = data;
                 body.indices.clear();
@@ -2007,14 +2204,16 @@ pub(crate) fn sync(
                     } else {
                         // World rigs may add flight membranes while preserving
                         // the canonical body. Mesh and skin must share that rig.
-                        let data =
+                        let mut data =
                             rig.map_or_else(|| actor_props::mesh(kind), |rig| rig.neutral.clone());
-                        let mut mesh = actor
-                            .model_palette
-                            .map_or(data.clone(), |palette| {
-                                crate::pokemon_appearance::mesh(&data, palette)
-                            })
-                            .into_mesh();
+                        if let Some(palette) = actor.model_palette {
+                            crate::pokemon_appearance::apply_palette(
+                                &mut data.colors,
+                                palette,
+                                rig,
+                            );
+                        }
+                        let mut mesh = data.into_mesh();
                         if let Some(rig) = rig {
                             assert_eq!(
                                 mesh.count_vertices(),
@@ -2059,14 +2258,15 @@ pub(crate) fn sync(
             if kind.pokemon_model().is_some() {
                 commands.entity(entity).insert(NotShadowReceiver);
             }
-            let pedals = kind.is_bicycle().then(|| {
-                crate::bicycle::spawn_pedals(
+            let bicycle = kind.is_bicycle().then(|| Bicycle {
+                pedals: crate::bicycle::spawn_pedals(
                     &mut commands,
                     &mut meshes,
                     material.clone(),
                     entity,
                     0.,
-                )
+                ),
+                source: transform,
             });
             if actor.id == VisualActorId::Player {
                 commands.entity(entity).insert(player_visibility);
@@ -2076,7 +2276,7 @@ pub(crate) fn sync(
                     &mut commands,
                     entity,
                     rig,
-                    matches!(actor.id, VisualActorId::Object(_)),
+                    actor.id,
                     render_foot
                         - (frame.center
                             - Vec2::new(
@@ -2118,7 +2318,7 @@ pub(crate) fn sync(
                 actor.id,
                 PropInstance {
                     entity,
-                    pedals,
+                    bicycle,
                     kind,
                     stone,
                     gold_gym_stone,
@@ -2128,42 +2328,54 @@ pub(crate) fn sync(
             );
         }
         if let Some(entity) = cards.entities.get(&actor.id)
-            && let Ok(mut visibility) = card_visibility.get_mut(*entity)
+            && let Ok(mut current) = visibility.get_mut(*entity)
         {
-            *visibility = Visibility::Hidden;
+            current.set_if_neq(Visibility::Hidden);
         }
     }
-    if let Some(instance) = state.instances.get(&VisualActorId::Player) {
-        commands.entity(instance.entity).insert(player_visibility);
-    }
-    if let Some(instance) = state.props.get(&VisualActorId::Player) {
-        commands.entity(instance.entity).insert(player_visibility);
+    for entity in [
+        state
+            .instances
+            .get(&VisualActorId::Player)
+            .map(|actor| actor.entity),
+        state
+            .props
+            .get(&VisualActorId::Player)
+            .map(|prop| prop.entity),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if let Ok(mut current) = visibility.get_mut(entity) {
+            current.set_if_neq(player_visibility);
+        }
     }
     state.refresh_seats(
         &frame,
         footing.key.as_ref().map_or(0, |key| key.profiles_revision),
         footing.built_profiles.as_deref(),
     );
+    let nearby_player = expressive_turns
+        .then(|| {
+            frame
+                .actors
+                .iter()
+                .find(|actor| actor.id == VisualActorId::Player)
+                .map(|player| player.center)
+        })
+        .flatten();
     for actor in &frame.actors {
         let mounted = actor.id == VisualActorId::Player && surf_mounted;
-        let kind = if mounted {
-            Some(if surf_rider.as_ref().is_some_and(|rider| rider.female) {
-                CharacterKind::TrainerFemale
-            } else {
-                CharacterKind::Trainer
-            })
-        } else {
-            character_kind(actor)
-        };
-        let Some(kind) = kind else {
+        let role = roles[&actor.id];
+        let Some(kind) = role.person else {
             continue;
         };
         // Human sprites never substitute for the required 3D character,
         // including a frame waiting for valid ground support.
         if let Some(entity) = cards.entities.get(&actor.id)
-            && let Ok(mut visibility) = card_visibility.get_mut(*entity)
+            && let Ok(mut current) = visibility.get_mut(*entity)
         {
-            *visibility = Visibility::Hidden;
+            current.set_if_neq(Visibility::Hidden);
         }
         let Some((height, hop_weight)) = crate::footing::traversal_height(
             &frame,
@@ -2180,23 +2392,57 @@ pub(crate) fn sync(
         let surf_seat = (actor.id == VisualActorId::Player)
             .then_some(mount_seat)
             .flatten();
-        let height = height + surf_seat.map_or(0., |(seat, scale)| seat.point.y * scale)
-            - swimmer_depth(&frame, actor, kind);
         let world_foot = world_foot(&frame, actor);
         let scale = character_scale(actor, frame.tile_size.y);
         if scale <= 0.0 || !scale.is_finite() || !world_foot.is_finite() {
             continue;
         }
-        let uniform = crate::npc_uniform::source_color(kind, images.get(&actor.texture));
-        if state
-            .instances
-            .get(&actor.id)
-            .is_some_and(|instance| instance.kind != kind || instance.uniform != uniform)
+        let paddling = is_canoe(actor) && !mounted;
+        let riding = surf_seat.is_some() || paddling;
+        // The traversal sampler already resolved the ground below every
+        // resident. Only a live player step can return an interpolated arc
+        // instead, including its endpoints where the hop weight is zero.
+        let ground = if actor.id == VisualActorId::Player
+            && traversal
+                .as_ref()
+                .is_some_and(|t| t.step.is_some() && t.map_id == frame.map_id)
         {
+            resolved_footing_height(
+                &frame,
+                actor_ground_point(&frame, actor),
+                &footing.footing_heights,
+            )
+            .unwrap_or(height)
+        } else {
+            height
+        };
+        let height = height
+            + surf_seat.map_or(0., |(seat, scale)| seat.point.y * scale)
+            + if paddling {
+                crate::bicycle::PaddleStroke::BENCH_HEIGHT * scale
+            } else {
+                0.
+            }
+            - swimmer_depth(&frame, actor, kind);
+        let uniform = regional_people::costume(&actor.source_id)
+            .map(|look| look.color)
+            .or_else(|| crate::npc_uniform::source_color(kind, images.get(&actor.texture)));
+        let player_style = appearance
+            .as_ref()
+            .filter(|_| actor.id == VisualActorId::Player)
+            .and_then(|design| design.0);
+        if state.instances.get(&actor.id).is_some_and(|instance| {
+            instance.kind != kind
+                || instance.uniform != uniform
+                || instance.player_style != player_style
+        }) {
             let old = state.instances.remove(&actor.id).unwrap();
             commands.entity(old.entity).despawn();
         }
-        let bicycle = prop_kind(actor).is_some_and(actor_props::PropKind::is_bicycle);
+        // A transient Surf mount can suppress the standalone prop before
+        // the rider's sprite source changes. Preserve that source pose.
+        let bicycle = if mounted { prop_kind(actor) } else { role.prop }
+            .is_some_and(actor_props::PropKind::is_bicycle);
         if !state.instances.contains_key(&actor.id) {
             let _trace = crate::loading_trace::span("human.world_placement", || {
                 let cell = crate::tile_at_visual_point(
@@ -2217,7 +2463,7 @@ pub(crate) fn sync(
                     "shape":tile.map(|t|format!("{:?}",crate::shape_for_source(&t.source)))})
             });
         }
-        let seat = if surf_seat.is_some() || bicycle {
+        let seat = if riding || bicycle {
             None
         } else {
             state.seats.iter().find_map(|seat| {
@@ -2225,18 +2471,36 @@ pub(crate) fn sync(
                     .map(|offset| (offset, seat.height, seat.yaw))
             })
         };
-        if let Some(instance) = state.instances.get_mut(&actor.id) {
+        let ModeledActors {
+            instances,
+            canoe_meshes,
+            town_props,
+            people_gpu,
+            shadow_material,
+            ..
+        } = &mut *state;
+        let boat_meshes = paddling.then(|| {
+            canoe_meshes.get_or_insert_with(|| {
+                canoe::BoatMeshes::new(
+                    &mut meshes,
+                    &material,
+                    shadow_material.as_ref().expect("contact material"),
+                )
+            })
+        });
+        if let Some(instance) = instances.get_mut(&actor.id) {
+            let previous = instance.motion;
             instance.motion.advance_with_stride(
                 world_foot,
                 actor.facing,
                 scale
-                    * if bicycle || surf_seat.is_some() {
+                    * if bicycle || riding {
                         1.0
                     } else {
                         person_height(kind) / crate::human_locomotion::REFERENCE_HEIGHT
                     },
                 time.delta_secs(),
-                if bicycle || surf_seat.is_some() {
+                if bicycle || riding {
                     1.0
                 } else {
                     crate::human_locomotion::stride_scale(kind)
@@ -2246,15 +2510,33 @@ pub(crate) fn sync(
                 let person = &mut instance.person;
                 person.run_blend = instance.motion.run_weight;
                 person.bicycle = bicycle;
-                person.surfing = surf_seat.is_some();
+                person.canoe = if let Some(parts) = boat_meshes {
+                    let boat = instance.canoe.get_or_insert_with(|| {
+                        parts.spawn(&mut commands, instance.entity, person.model_scale)
+                    });
+                    Some(boat.advance(
+                        &instance.motion,
+                        time.delta_secs(),
+                        reduce_motion,
+                        &mut transforms,
+                    ))
+                } else {
+                    if let Some(boat) = instance.canoe.take() {
+                        boat.land(&mut commands);
+                    }
+                    None
+                };
+                if person.surfing != riding {
+                    commands.entity(instance.shadow).insert(if riding {
+                        Visibility::Hidden
+                    } else {
+                        Visibility::Inherited
+                    });
+                    person.surfing = riding;
+                }
                 person.surf_half_width = surf_seat.map_or(0.25, |(seat, mount_scale)| {
                     seat.half_width * mount_scale
                         / (frame.tile_size.y * 2. * PLAYER_PRESENTATION_SCALE)
-                });
-                commands.entity(instance.shadow).insert(if person.surfing {
-                    Visibility::Hidden
-                } else {
-                    Visibility::Inherited
                 });
                 person.hop_step = (hop_weight > 0.0).then(|| {
                     (
@@ -2289,31 +2571,96 @@ pub(crate) fn sync(
                     }
                     transform.set_if_neq(next);
                 }
-                person.update(
-                    instance.motion.phase,
-                    instance.motion.walk_weight * (1.0 - hop_weight),
-                    time.elapsed_secs() + instance.idle_offset,
-                    &mut transforms,
-                );
+                let seconds = if regional && reduce_motion {
+                    instance.idle_offset
+                } else {
+                    time.elapsed_secs() + instance.idle_offset
+                };
+                person.trainer_pose = if expressive_turns
+                    && !person.bicycle
+                    && !person.surfing
+                    && person.hop_step.is_none()
+                    && person.sitting.weight < 1.
+                    && previous.last_world_foot.distance_squared(world_foot)
+                        <= (scale * 1.5).powi(2)
+                {
+                    let relative = nearby_player.map_or(Vec2::ZERO, |player| {
+                        (player - actor.center) / (frame.tile_size * 2.)
+                    });
+                    Some(instance.trainer.advance(
+                        &previous,
+                        &instance.motion,
+                        actor.facing,
+                        relative,
+                        (instance.idle_offset * 0.754_877_7).fract(),
+                        time.delta_secs(),
+                    ))
+                } else {
+                    instance.trainer = Default::default();
+                    None
+                };
+                let sample = if regional
+                    && instance.motion.walk_weight == 0.
+                    && !person
+                        .trainer_pose
+                        .is_some_and(trainer_motion::TrainerPose::settling)
+                    && person.hop_step.is_none()
+                    && person.sitting.weight == 0.
+                    && !person.bicycle
+                    && !person.surfing
+                {
+                    if battle.is_none()
+                        && let Some(pose) = &mut person.trainer_pose
+                    {
+                        pose.town = town_gesture::for_actor(&frame, actor);
+                    }
+                    let distance = (actor.center - frame.view_center) / (frame.tile_size * 2.);
+                    idle_sample(distance.length_squared(), seconds, reduce_motion)
+                } else {
+                    None
+                };
+                let phase = if bicycle || riding || person.hop_step.is_some() || reduce_motion {
+                    instance.stride = Default::default();
+                    instance.motion.phase
+                } else {
+                    instance
+                        .stride
+                        .sample(&previous, &instance.motion, time.delta_secs())
+                };
+                let action = person.trainer_pose.and_then(|pose| pose.town);
+                let resample = sample.is_none()
+                    || sample != instance.last_idle_sample
+                    || action.is_some() != instance.carried.is_some();
+                if resample {
+                    person.update(
+                        phase,
+                        instance.motion.walk_weight * (1.0 - hop_weight),
+                        seconds,
+                        &mut transforms,
+                    );
+                    instance.last_idle_sample = sample;
+                }
                 // The soft contact shadow stays on the terrain while the root
                 // rises; its local offset must account for the imported scale.
                 let root_scale = scale * person_height(kind) / person.rig.height;
-                let ground = resolved_footing_height(
-                    &frame,
-                    actor_ground_point(&frame, actor),
-                    &footing.footing_heights,
-                )
-                .unwrap_or(height);
                 if let Ok(mut shadow) = transforms.get_mut(instance.shadow) {
-                    shadow.translation.y =
+                    let y =
                         (ground - height - person.sitting.offset.y * person.sitting.eased_weight())
                             / root_scale
                             - 0.001;
+                    if shadow.translation.y != y {
+                        shadow.translation.y = y;
+                    }
                 }
-                if let Some(entity) = cards.entities.get(&actor.id)
-                    && let Ok(mut visibility) = card_visibility.get_mut(*entity)
-                {
-                    *visibility = Visibility::Hidden;
+                if resample && (action.is_some() || instance.carried.is_some()) {
+                    town_props.sync(
+                        instance,
+                        town_gesture::address(&frame, actor),
+                        &material,
+                        &mut commands,
+                        &mut meshes,
+                        &mut transforms,
+                    );
                 }
                 continue;
             }
@@ -2362,7 +2709,7 @@ pub(crate) fn sync(
                         scale * person_height(kind) / imported.height,
                     )),
                 );
-                let mut person = state.people_gpu.spawn(
+                let mut person = people_gpu.spawn_on_layer(
                     name,
                     kind,
                     imported,
@@ -2370,13 +2717,19 @@ pub(crate) fn sync(
                     matches!(actor.id, VisualActorId::RemotePlayer(_)),
                     bicycle,
                     uniform,
+                    player_style,
+                    VOXEL_RENDER_LAYER,
                     &mut commands,
                     &mut meshes,
                     &mut materials,
                     &mut images,
                     &mut binds,
                 );
-                person.surfing = surf_seat.is_some();
+                let canoe = boat_meshes.map(|parts| {
+                    person.start_paddling(canoe::resting_stroke(), &mut commands);
+                    parts.spawn(&mut commands, entity, person.model_scale)
+                });
+                person.surfing = riding;
                 person.surf_half_width = surf_seat.map_or(0.25, |(seat, mount_scale)| {
                     seat.half_width * mount_scale
                         / (frame.tile_size.y * 2. * PLAYER_PRESENTATION_SCALE)
@@ -2389,13 +2742,7 @@ pub(crate) fn sync(
                             Transform::from_xyz(
                                 0.0,
                                 if hop_weight > 0.0 {
-                                    (resolved_footing_height(
-                                        &frame,
-                                        actor_ground_point(&frame, actor),
-                                        &footing.footing_heights,
-                                    )
-                                    .unwrap_or(height)
-                                        - height)
+                                    (ground - height)
                                         / (scale * person_height(kind) / person.rig.height)
                                         - 0.001
                                 } else {
@@ -2405,6 +2752,11 @@ pub(crate) fn sync(
                             )
                             .with_scale(Vec3::splat(person.rig.height / person_height(kind))),
                         ),
+                        if person.surfing {
+                            Visibility::Hidden
+                        } else {
+                            Visibility::Inherited
+                        },
                         NotShadowCaster,
                         NotShadowReceiver,
                         ModeledActor,
@@ -2416,19 +2768,20 @@ pub(crate) fn sync(
                     actor.id,
                     Instance {
                         entity,
+                        canoe,
+                        carried: None,
                         kind,
                         uniform,
+                        player_style,
                         motion,
+                        stride: Default::default(),
+                        trainer: Default::default(),
                         shadow,
                         idle_offset: (world_foot.x * 0.137 + world_foot.y * 0.241).rem_euclid(4.8),
+                        last_idle_sample: None,
                         person,
                     },
                 );
-                if let Some(entity) = cards.entities.get(&actor.id)
-                    && let Ok(mut visibility) = card_visibility.get_mut(*entity)
-                {
-                    *visibility = Visibility::Hidden;
-                }
                 continue;
             }
         }
@@ -2457,39 +2810,38 @@ pub(crate) fn sync(
                 })
                 .unwrap_or(seat.point);
             let position = if let Ok(mut mount_root) = transforms.get_mut(mount.entity) {
-                mount_root.rotation = rotation;
+                if mount_root.rotation != rotation {
+                    mount_root.rotation = rotation;
+                }
                 Some(mount_root.transform_point(contact))
             } else {
                 None
             };
             if let Some(position) = position
                 && let Ok(mut rider_root) = transforms.get_mut(rider.entity)
+                && rider_root.translation != position
             {
                 rider_root.translation = position;
             }
         }
     }
     // Each bike owns its articulated entities; cached frame meshes stay shared.
-    for (id, prop) in &state.props {
-        if let Some(pedals) = &prop.pedals {
-            let phase = state
-                .instances
-                .get(id)
-                .map(|rider| rider.motion.phase)
-                .unwrap_or(0.);
-            if let Some(rider) = state.instances.get(id)
+    for (id, prop) in props {
+        if let Some(bicycle) = &mut prop.bicycle {
+            let rider = instances.get(id);
+            let mut next = bicycle.source;
+            if let Some(rider) = rider
                 && let Ok(rider_root) = transforms.get(rider.entity)
             {
-                let position = rider_root.translation;
-                let rotation = rider_root.rotation;
-                if let Ok(mut bike_root) = transforms.get_mut(prop.entity) {
-                    // Preserve the separately authored bike scale, but use
-                    // the rider's presented turn and exact ground anchor.
-                    bike_root.translation = position;
-                    bike_root.rotation = rotation;
-                }
+                next.translation = rider_root.translation;
+                next.rotation = rider_root.rotation;
             }
-            pedals.set_phase(&mut commands, phase);
+            if let Ok(mut bike_root) = transforms.get_mut(prop.entity) {
+                bike_root.set_if_neq(next);
+            }
+            bicycle
+                .pedals
+                .set_phase(&mut commands, rider.map_or(0., |rider| rider.motion.phase));
         }
     }
 }
@@ -2757,9 +3109,19 @@ mod tests {
             Vec2::ZERO,
             "presentation does not move map position"
         );
+        let mut dry = f.tiles[0].clone();
+        dry.column = 1;
+        dry.source.tile_index = 0x2c;
+        f.grid_size.x = 2;
+        f.tiles.insert(0, dry);
+        for _ in 0..2 {
+            assert!(water_at(&f, UVec2::ZERO));
+            assert!(!water_at(&f, UVec2::X));
+            f.tiles.reverse();
+        }
     }
 
-    fn actor_test_app() -> App {
+    pub(super) fn actor_test_app() -> App {
         fn wait_for_actor_assets(
             frame: Res<VisualWorldFrame>,
             status: Res<VoxelViewStatus>,
@@ -3359,6 +3721,36 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn pokemon_follow_turns_ease_on_nonregional_maps_unless_motion_is_reduced() {
+        let mut app = actor_test_app();
+        let mut follower = actor();
+        follower.id = VisualActorId::PartyFollower;
+        follower.source_id = "species:PIKACHU:icon_monster".into();
+        app.world_mut().resource_mut::<VisualWorldFrame>().actors = vec![follower];
+        app.update();
+        let entity =
+            app.world().resource::<ModeledActors>().props[&VisualActorId::PartyFollower].entity;
+        let initial = *app.world().get::<Transform>(entity).expect("follower root");
+        app.world_mut().resource_mut::<VisualWorldFrame>().actors[0].facing = Some(Vec2::NEG_Y);
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(std::time::Duration::from_millis(16));
+        app.update();
+        let turning = app.world().get::<Transform>(entity).expect("turning root");
+        let angle = initial.rotation.angle_between(turning.rotation);
+        assert!(
+            (0.08..0.10).contains(&angle),
+            "unexpected turn of {angle} rad"
+        );
+        assert_eq!(turning.translation, initial.translation);
+        app.insert_resource(crate::ReducedMotion(true));
+        app.update();
+        let stopped = app.world().get::<Transform>(entity).expect("settled root");
+        assert_eq!(stopped.rotation, Quat::IDENTITY);
+        assert_eq!(stopped.translation, initial.translation);
+    }
+
     #[test]
     fn pokemon_motion_followers_use_travel_and_ignore_camera_scroll_and_warps() {
         for name in ["PIKACHU", "LUGIA", "GLIGAR"] {
@@ -3978,6 +4370,128 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires supplied mounted player/NPC rigs"]
+    fn mounted_city_cyclist_retains_idle_components_and_tracks_view_and_support() {
+        use std::time::Duration;
+
+        use crate::VoxelViewSettings;
+        let mut app = actor_test_app();
+        let id = VisualActorId::Player;
+        app.insert_resource(VoxelViewSettings {
+            enabled: true,
+            ..default()
+        });
+        {
+            let mut frame = app.world_mut().resource_mut::<VisualWorldFrame>();
+            frame.map_id = "MnMinneapolis".into();
+            frame.grid_size = UVec2::ONE;
+            frame.viewport_size = Vec2::splat(8.);
+            frame.actors[0].center = Vec2::ZERO;
+            frame.actors[0].source_id = "mn_player_m_bike".into();
+        }
+        app.world_mut()
+            .resource_mut::<TerrainRevisionCache>()
+            .footing_heights = vec![3.];
+        let update = |app: &mut App| {
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(Duration::from_millis(16));
+            app.update();
+        };
+        update(&mut app);
+        update(&mut app);
+        let state = app.world().resource::<ModeledActors>();
+        let rider = state.instances[&id].entity;
+        let shadow = state.instances[&id].shadow;
+        let bike = state.props[&id].entity;
+        let crank = app.world().get::<Children>(bike).expect("bike crank")[0];
+        let ticks = |app: &App| {
+            let transforms = [rider, shadow, bike, crank].map(|entity| {
+                app.world()
+                    .entity(entity)
+                    .get_ref::<Transform>()
+                    .expect("mounted transform")
+                    .last_changed()
+            });
+            let visibility = [rider, bike].map(|entity| {
+                app.world()
+                    .entity(entity)
+                    .get_ref::<Visibility>()
+                    .expect("mounted visibility")
+                    .last_changed()
+            });
+            (transforms, visibility)
+        };
+        let idle = ticks(&app);
+        app.world_mut()
+            .resource_mut::<VisualWorldFrame>()
+            .view_center
+            .x += 8.;
+        update(&mut app);
+        assert_eq!(
+            ticks(&app),
+            idle,
+            "camera motion must not dirty a parked bike"
+        );
+
+        for first_person in [true, false] {
+            app.world_mut()
+                .resource_mut::<VoxelViewSettings>()
+                .camera
+                .first_person = first_person;
+            update(&mut app);
+            let expected = if first_person {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
+            };
+            for entity in [rider, bike] {
+                assert_eq!(app.world().get::<Visibility>(entity), Some(&expected));
+            }
+            assert_eq!(ticks(&app).0, idle.0);
+        }
+        app.world_mut()
+            .resource_mut::<TerrainRevisionCache>()
+            .footing_heights[0] = 5.;
+        update(&mut app);
+        for entity in [rider, bike] {
+            assert_eq!(
+                app.world()
+                    .get::<Transform>(entity)
+                    .expect("root")
+                    .translation
+                    .y,
+                5.04
+            );
+        }
+        assert_eq!(
+            ticks(&app).0[3],
+            idle.0[3],
+            "lifting the ground does not turn the crank"
+        );
+        app.world_mut().resource_mut::<VisualWorldFrame>().actors[0]
+            .center
+            .x += 1.;
+        update(&mut app);
+        assert_ne!(ticks(&app).0[3], idle.0[3]);
+        let phase = app.world().resource::<ModeledActors>().instances[&id]
+            .motion
+            .phase;
+        assert!(phase > 0.);
+        assert_eq!(
+            app.world().get::<Transform>(crank).expect("crank").rotation,
+            Quat::from_rotation_x(-phase)
+        );
+        let moving = ticks(&app);
+        update(&mut app);
+        assert_eq!(
+            ticks(&app),
+            moving,
+            "a held step keeps the crank and root stationary"
+        );
+    }
+
+    #[test]
     #[ignore = "requires supplied mounted player/NPC rigs and paintings"]
     fn mounted_runtime_riders_and_bikes_share_turns_anchors_and_independent_phases() {
         let mut app = actor_test_app();
@@ -4170,20 +4684,22 @@ mod tests {
                 frame.actors[0].center
             );
             let joint_count = instance.person.rig.skin_nodes.len();
-            let skins: Vec<_> = app
-                .world_mut()
-                .query::<&SkinnedMesh>()
-                .iter(app.world())
-                .map(|skin| skin.joints.clone())
-                .collect();
-            assert!(!skins.is_empty(), "no weighted body for {source}");
-            // Costume overlays are also weighted; they must use exactly the
-            // current actor skeleton rather than a second/stale human rig.
-            for joints in &skins {
-                assert_eq!(joints.len(), joint_count, "wrong skin for {source}");
-                assert_eq!(joints, &skins[0], "stale costume skeleton for {source}");
+            let (body, joints) = instance.person.body_skin_entities();
+            let skin = app.world().get::<SkinnedMesh>(body).expect("weighted body");
+            assert_eq!(skin.joints, joints, "wrong body skin for {source}");
+            // Only the body appends the arm deformation helpers. Each garment
+            // must share the exact source joints of this actor.
+            let mut skins = app.world_mut().query::<(Entity, &SkinnedMesh)>();
+            for (entity, skin) in skins.iter(app.world()) {
+                if entity != body {
+                    assert_eq!(
+                        skin.joints,
+                        &joints[..joint_count],
+                        "stale costume skeleton for {source}"
+                    );
+                }
                 assert!(
-                    joints
+                    skin.joints
                         .iter()
                         .all(|&entity| app.world().get::<Transform>(entity).is_some())
                 );
@@ -5391,6 +5907,55 @@ mod tests {
         validate_human_cadence();
     }
     #[test]
+    fn pokemon_follow_small_body_takes_a_full_map_step_without_resetting_its_gait() {
+        let rig = crate::species_rig::for_species("PIKACHU").expect("small walking rig");
+        let mut motion = Motion::new(Vec2::ZERO, Vec2::X);
+        let step = Vec2::X * 16.;
+        motion.advance_pokemon(step, Some(Vec2::X), 4., 0.1, rig, Some(16.));
+        let expected = rig.locomotion_phase_delta(4., 0.1);
+        assert!((motion.phase - expected).abs() < 0.0001);
+        assert!(motion.walk_weight > 0.5);
+        motion.advance_pokemon(step * 4., Some(Vec2::X), 4., 0.1, rig, Some(16.));
+        assert_eq!(motion.phase, 0.);
+        assert_eq!(motion.walk_weight, 0.);
+    }
+
+    #[test]
+    fn regional_species_gait_keeps_phase_across_sparse_field_updates() {
+        let rig = crate::regional_species::tests::fixture("birchit");
+        let scale = 16.;
+        for (hz, interval) in [(30, 3), (60, 6), (120, 12)] {
+            let dt = 1. / hz as f32;
+            for speed in [1.5, 4.] {
+                let mut continuous = Motion::new(Vec2::ZERO, Vec2::X);
+                let mut sparse = continuous;
+                let mut published = Vec2::ZERO;
+                // Both streams start on the same step, then one holds each
+                // position for 100 ms. Check ordinary and capped travel.
+                for tick in 0..=hz * 2 {
+                    let foot = Vec2::X * ((tick + 1) as f32 * dt * speed * scale);
+                    let updated = tick % interval == 0;
+                    if updated {
+                        published = foot;
+                    }
+                    let previous = sparse.phase;
+                    continuous.advance_pokemon(foot, Some(Vec2::X), scale, dt, &rig, Some(scale));
+                    sparse.advance_pokemon(published, Some(Vec2::X), scale, dt, &rig, Some(scale));
+                    if updated {
+                        let error = (sparse.phase - continuous.phase + PI).rem_euclid(TAU) - PI;
+                        assert!(
+                            error.abs() < 0.0001,
+                            "{hz} Hz, {speed}, tick {tick}: {error}"
+                        );
+                    } else {
+                        assert_eq!(sparse.phase, previous, "held positions cannot invent steps");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn gait_does_not_pump_to_idle_between_sparse_published_positions() {
         for (render_hz, publish_every) in [(60, 6), (30, 3), (9, 2)] {
             let dt = 1.0 / render_hz as f32;
@@ -5431,10 +5996,44 @@ mod tests {
         }
     }
     #[test]
+    fn far_idle_poses_are_staggered_and_resume_at_the_current_phase() {
+        assert_eq!(idle_sample(12. * 12., 1., false), None);
+        for (tiles, hz) in [(13., 15), (40., 6)] {
+            let samples: std::collections::HashSet<_> = (0..120)
+                .map(|i| idle_sample(tiles * tiles, i as f32 / 120., false))
+                .collect();
+            assert_eq!(samples.len(), hz);
+        }
+        assert_ne!(
+            idle_sample(170., 0.02, false),
+            idle_sample(170., 0.08, false)
+        );
+        assert_eq!(idle_sample(0., 0.1, true), idle_sample(2000., 1.2, true));
+    }
+    #[test]
+    fn eyes_lead_turns_at_different_refresh_rates_and_settle_without_a_step() {
+        for hz in [30, 60, 90, 120] {
+            for side in [-1., 1.] {
+                let mut motion = Motion::new(Vec2::ZERO, Vec2::NEG_Y);
+                let dt = 1. / hz as f32;
+                for i in 1..=hz {
+                    motion.advance(Vec2::ZERO, Some(Vec2::X * side), 16., dt);
+                    assert!(motion.turn_lead.abs() <= 0.551);
+                    if i == hz / 10 {
+                        assert!((0.42..0.52).contains(&(motion.turn_lead * side)));
+                    }
+                }
+                assert_eq!(motion.turn_lead, 0.);
+                assert_eq!(motion.phase, 0.);
+            }
+        }
+    }
+    #[test]
     fn teleports_reset_gait_without_inventing_motion() {
         let mut motion = Motion::new(Vec2::ZERO, Vec2::NEG_Y);
         motion.advance(Vec2::X, Some(Vec2::X), 16.0, 0.02);
         motion.advance(Vec2::new(500.0, 600.0), Some(Vec2::Y), 16.0, 0.02);
+        assert_eq!(motion.turn_lead, 0.0);
         assert_eq!(motion.phase, 0.0);
         assert_eq!(motion.walk_weight, 0.0);
         assert!((Quat::from_rotation_y(motion.yaw) * Vec3::Z - Vec3::NEG_Z).length() < 0.0001);

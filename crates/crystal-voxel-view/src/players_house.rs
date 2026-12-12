@@ -37,15 +37,15 @@ pub(crate) enum StairKind {
 /// wall course; Copycat's `$23` places the same ascending flight at its west
 /// origin. Block `$0f` contains a refrigerator, not a staircase.
 pub(crate) fn stair_local(source: &VisualTileSource) -> Option<(u8, u8, StairKind)> {
-    if source.tileset_id.as_ref() != "players_house" {
-        return None;
-    }
-    let (origin_column, origin_row, drawing, kind) = match source.metatile_id {
-        0x0a => (2, 0, [[0x4c, 0x4d], [0x5c, 0x5d]], StairKind::UpEast),
-        0x0b => (2, 0, [[0x4e, 0x4f], [0x5e, 0x5f]], StairKind::DownWest),
-        0x23 => (0, 0, [[0x4c, 0x4d], [0x5c, 0x5d]], StairKind::UpEast),
-        _ => return None,
-    };
+    let (origin_column, origin_row, drawing, kind) =
+        match (source.tileset_id.as_ref(), source.metatile_id) {
+            ("players_house", 0x0a) | ("mn_echo_kitchen", 0x41) => {
+                (2, 0, [[0x4c, 0x4d], [0x5c, 0x5d]], StairKind::UpEast)
+            }
+            ("players_house", 0x0b) => (2, 0, [[0x4e, 0x4f], [0x5e, 0x5f]], StairKind::DownWest),
+            ("players_house", 0x23) => (0, 0, [[0x4c, 0x4d], [0x5c, 0x5d]], StairKind::UpEast),
+            _ => return None,
+        };
     if source.subtile_column < origin_column
         || source.subtile_column >= origin_column + 2
         || source.subtile_row < origin_row

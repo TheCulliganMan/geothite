@@ -3815,7 +3815,11 @@ fn execute_visible_contextual_field_move(runtime_shell: &mut BevyRuntimeShell) -
         )?;
         return Ok(true);
     }
-    Ok(false)
+    if canoe_cast::try_cast(runtime_shell, &snapshot, permission)? {
+        return Ok(true);
+    }
+    // Only an otherwise unused A press can reach the visible party lead.
+    Ok(companion::talk(runtime_shell, &snapshot))
 }
 
 fn source_allows_contextual_surf_prompt(movement_mode: MovementMode, always_on_bike: bool) -> bool {

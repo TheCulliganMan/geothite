@@ -4393,6 +4393,22 @@ impl RuntimeGameShell {
         })
     }
 
+    /// Commit a design to this player. Pass `None` to use the pack's original art.
+    ///
+    /// # Errors
+    /// Returns an error if a style or color is invalid or the runtime cannot
+    /// apply and record the change.
+    pub fn set_player_appearance(&mut self, appearance: Option<PlayerAppearance>) -> Result<()> {
+        let mutation =
+            self.apply_runtime_mutation_command(RuntimeMutationCommand::SetPlayerAppearance {
+                appearance,
+            })?;
+        let RuntimeMutationResult::PlayerAppearanceSet = mutation.result else {
+            anyhow::bail!("runtime did not confirm player appearance");
+        };
+        Ok(())
+    }
+
     pub fn rename_party_pokemon(
         &mut self,
         party_index: usize,

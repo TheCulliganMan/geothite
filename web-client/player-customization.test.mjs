@@ -104,6 +104,36 @@ test('key bindings persist independently of profile edits, reject conflicts, and
   h.dom.window.close();
 });
 
+test('recording shortcuts handles reserved keys, cancellation and swaps before saving', () => {
+  const h = harness();
+  try {
+    const doc = h.window.document;
+    doc.querySelector('#personalization').click();
+    const record = doc.querySelector('[data-record="chat-key"]');
+    const key = (key, code) => record.dispatchEvent(new h.window.KeyboardEvent('keydown', {
+      bubbles: true, cancelable: true, key, code,
+    }));
+    record.click();
+    assert.equal(key('z', 'KeyZ'), false);
+    assert.equal(record.getAttribute('aria-pressed'), 'true');
+    assert.match(doc.querySelector('#key-bindings-status').textContent, /unavailable/);
+    assert.equal(key('Escape', 'Escape'), false);
+    assert.equal(record.getAttribute('aria-pressed'), 'false');
+    assert.equal(h.dialog.open, true);
+    record.click();
+    assert.equal(key(' ', 'Space'), false);
+    assert.equal(doc.querySelector('#chat-key').value, 'Space');
+    assert.equal(doc.querySelector('#start-key').value, 'Enter');
+    assert.equal(loadKeyBindings(h.window).chat, 'Enter');
+    const select = doc.querySelector('#select-key');
+    select.value = 'Enter';
+    select.dispatchEvent(new h.window.Event('change'));
+    doc.querySelector('[data-save-bindings]').click();
+    assert.deepEqual(loadKeyBindings(h.window), { chat: 'Space', start: 'Backspace', select: 'Enter' });
+    assert.equal(h.submitted(), undefined);
+  } finally { h.dom.window.close(); }
+});
+
 test('Select is saved and older preferences migrate without conflicting with a saved Start key', () => {
   const h = harness(); const doc = h.window.document;
   h.window.localStorage.setItem('geothite.key-bindings.v1', JSON.stringify({ chat: 'KeyT', start: 'Backspace' }));

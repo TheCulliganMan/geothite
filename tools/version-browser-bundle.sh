@@ -67,6 +67,9 @@ if test "$cpu_workers" = 1; then
         client_hash=$(sha256sum "$client.js" | cut -d ' ' -f 1)
         mv "$client.js" "$client-$client_hash.js"
         for source in index.html *.js; do
+            # Rewriting even an unchanged file can convert CRLF on Windows,
+            # invalidating already published dependency hashes.
+            grep -Fq "./$client.js" "$source" || continue
             sed "s|./$client.js|./$client-$client_hash.js|g" "$source" > "$source.next"
             mv "$source.next" "$source"
         done

@@ -123,7 +123,7 @@ test('sound-button gestures are handled once by its click action, not first by p
   assert.equal(calls, 1);
 });
 
-function gameAudio({ query = '', embedded = false, values = new Map(), blocked = false } = {}) {
+function gameAudio({ query = '', embedded = false, values = new Map(), blocked = false, frameElement } = {}) {
   const listeners = new Map();
   const attributes = new Map();
   const mutes = [];
@@ -138,7 +138,7 @@ function gameAudio({ query = '', embedded = false, values = new Map(), blocked =
   const resume = mountGameAudio({
     crystal_set_muted: muted => mutes.push(muted),
     crystal_resume_audio() { resumes++; return blocked ? Promise.reject(Error('blocked')) : Promise.resolve(); },
-  }, { addEventListener: (type, handler) => listeners.set(type, handler) }, {
+  }, { defaultView: { frameElement, navigator: {} }, addEventListener: (type, handler) => listeners.set(type, handler) }, {
     button, canvas: { focus() { focuses++; } },
     storage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
     params: new URLSearchParams(query), embedded,
@@ -147,6 +147,29 @@ function gameAudio({ query = '', embedded = false, values = new Map(), blocked =
     click: () => click?.({ isTrusted: true, target: button }),
     resumes: () => resumes, focuses: () => focuses };
 }
+
+test('switching companions silences delayed audio unlock without changing the player preference', async () => {
+  const frameElement = { hidden: false };
+  const ui = gameAudio({ frameElement });
+  ui.listeners.get('keydown')({ isTrusted: true });
+  frameElement.hidden = true;
+  ui.listeners.get('northstar-visibility')();
+  await Promise.resolve();
+  assert.equal(ui.mutes.at(-1), true);
+  assert.equal(ui.button.dataset.audible, 'false');
+  frameElement.hidden = false;
+  ui.listeners.get('northstar-visibility')();
+  assert.equal(ui.button.dataset.audible, 'true');
+  assert.equal(ui.values.size, 0);
+  ui.click();
+  await Promise.resolve();
+  for (const hidden of [true, false]) {
+    frameElement.hidden = hidden;
+    ui.listeners.get('northstar-visibility')();
+    assert.equal(ui.mutes.at(-1), true);
+    assert.equal(ui.values.get('crystal.audio.preference'), 'muted');
+  }
+});
 
 test('normal play defaults to sound and unlocks on the first game gesture despite the old forced mute', async () => {
   const values = new Map([['crystal.audio.muted', 'true']]);

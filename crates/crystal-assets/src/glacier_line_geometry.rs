@@ -163,6 +163,24 @@ pub(crate) fn validate(pack: &CompiledGamePack, stop: &Station) -> Result<()> {
             "public exit must return to native safe Floor"
         );
     }
+    validate_boarding(
+        pack,
+        room,
+        stop,
+        &stop.player_board_steps,
+        stop.train_door_core,
+    )
+}
+
+/// Checks the playable concourse and every step of a native boarding route.
+/// The caller verifies the station's map identity and authored public warps.
+pub(crate) fn validate_boarding(
+    pack: &CompiledGamePack,
+    room: &MapModule,
+    stop: &Station,
+    boarding_steps: &[String],
+    train_door: [u16; 2],
+) -> Result<()> {
     let public = reachable(pack, room, stop.public_arrival_core, false)?;
     ensure!(
         public.contains(&stop.approach_core) && public.contains(&stop.ride_arrival_core),
@@ -202,12 +220,12 @@ pub(crate) fn validate(pack: &CompiledGamePack, stop: &Station) -> Result<()> {
         pack,
         room,
         stop.approach_core,
-        &stop.player_board_steps,
+        boarding_steps,
         &boarding_bodies,
-        Some(stop.train_door_core),
+        Some(train_door),
     )?;
     ensure!(
-        boarded == stop.train_door_core,
+        boarded == train_door,
         "boarding movement misses its native train door"
     );
     let mut reset_bodies = others;

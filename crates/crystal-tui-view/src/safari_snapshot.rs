@@ -62,7 +62,10 @@ pub(super) fn viewport(source: &RuntimeShellSnapshot) -> Option<(String, Vec<Sna
             "Wild {}  Lv{}",
             wild.pokemon.nickname, wild.pokemon.level
         ));
-        text.push("Watching you.".into());
+        // Resolved turns already describe the outcome in the dialogue pane.
+        if matches!(session.phase, SafariPhase::Encounter(_)) {
+            text.push(crystal_runtime::safari_disposition_line(wild.disposition));
+        }
     }
     Some(("Safari".into(), lines(text)))
 }

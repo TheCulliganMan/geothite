@@ -13,6 +13,9 @@
   <main class="wrap entry" id="entry">
     <div class="breadcrumb"><a href="{{INDEX_LINK}}">← Back to the Pokédex</a><span>{{ENTRY_LABEL}}</span></div>
     {{CUT_NOTICE}}
+    <nav class="entry-sections" aria-label="Jump to details">
+      <a href="#stats-title">Stats</a><a href="#evo-title">Evolution</a><a href="#locations-title">Locations</a><a href="#moves-title">Learnset</a>
+    </nav>
     <div class="entry-hero">
       <div class="portrait-panel">
         <div class="portrait-meta"><span>{{PORTRAIT_LABEL}}</span><button class="save-button" type="button" data-save="{{ID}}" data-name="{{NAME}}" aria-label="Save {{NAME}} to notebook" aria-pressed="false">☆</button></div>
@@ -24,7 +27,12 @@
       <div class="entry-intro"><span class="eyebrow">{{CLASSIFICATION}} POKÉMON {{RARITY}}</span><h1>{{NAME}}</h1>{{STARTER_ROLE}}<div class="entry-types">{{TYPES}}</div><div class="dex-prose">{{DEX}}</div><dl class="measurements"><div><dt>HEIGHT</dt><dd>{{HEIGHT}}</dd></div><div><dt>WEIGHT</dt><dd>{{WEIGHT}}</dd></div><div><dt>LANDSCAPE</dt><dd>{{REGION}}</dd></div></dl><div class="theme-note"><span class="eyebrow">DESIGN THEME</span><p>{{THEME}}</p></div></div>
     </div>
     <div class="entry-content">
-      <section class="stat-panel" aria-labelledby="stats-title"><div class="panel-title"><div><span class="eyebrow">BATTLE DATA</span><h2 id="stats-title">Base stats</h2></div><div class="stat-total"><b>{{TOTAL}}</b><span>TOTAL</span></div></div><dl class="stat-bars">{{STATS}}</dl><details class="training-notes"><summary>Training &amp; breeding notes <span>＋</span></summary>{{TRAINING}}</details></section>
+      <section class="stat-panel" aria-labelledby="stats-title">
+        <div class="panel-title"><div><span class="eyebrow">BATTLE DATA</span><h2 id="stats-title">Base stats</h2></div><div class="stat-total"><b>{{TOTAL}}</b><span>TOTAL</span></div></div>
+        <dl class="stat-bars">{{STATS}}</dl>
+        <a class="compare-button" href="/pokedex/?compare={{ID}}">Compare {{NAME}} <span aria-hidden="true">→</span></a>
+        <details class="training-notes"><summary>Training &amp; breeding notes <span>＋</span></summary>{{TRAINING}}</details>
+      </section>
       <section class="evolution-panel" aria-labelledby="evo-title"><span class="eyebrow">EVOLUTION</span><h2 id="evo-title">{{EVOLUTION_TITLE}}</h2><div class="evolution-line">{{EVOLUTION}}</div><div class="habitat-note"><span class="eyebrow">HABITAT NOTES</span><p>{{HABITAT}}</p>{{LOCATION}}</div></section>
     </div>
     {{MOVE_ANIMATIONS}}

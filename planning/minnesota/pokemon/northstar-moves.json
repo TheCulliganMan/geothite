@@ -1,0 +1,474 @@
+{
+  "schema_version": 1,
+  "id": "northstar-moves-v1",
+  "rules": "Seven original attacks use the modern split. Each is learned on the normal evolution path. The campaign retains its established type differences from the standalone Pok\u00e9dex. Hissip, Crosspout and Contrakett use their current Fire/Water roster typing.",
+  "campaign_types": {
+    "PELLETOR": [
+      "FIRE",
+      "ROCK"
+    ],
+    "PORTABEAU": [
+      "WATER",
+      "NORMAL"
+    ],
+    "MILLIMP": [
+      "NORMAL",
+      "GROUND"
+    ],
+    "CASTOROCK": [
+      "ROCK",
+      "NORMAL"
+    ],
+    "TACONIB": [
+      "ROCK",
+      "DRAGON"
+    ],
+    "SILKSOD": [
+      "BUG",
+      "GROUND"
+    ],
+    "CACHEEK": [
+      "DARK",
+      "GROUND"
+    ],
+    "FURROWBANK": [
+      "DARK",
+      "GROUND"
+    ],
+    "PRAIRONDO": [
+      "GROUND",
+      "FLYING"
+    ],
+    "CHORIP": [
+      "WATER",
+      "PSYCHIC"
+    ],
+    "CHOIRBOG": [
+      "POISON",
+      "FAIRY"
+    ],
+    "CARTICK": [
+      "STEEL",
+      "POISON"
+    ],
+    "HAULGEIST": [
+      "POISON",
+      "GHOST"
+    ],
+    "SHAWLTER": [
+      "FAIRY",
+      "FLYING"
+    ],
+    "TESSLARV": [
+      "BUG",
+      "ROCK"
+    ],
+    "SMOULDEN": [
+      "FIRE",
+      "POISON"
+    ],
+    "PIKEMAN": [
+      "WATER",
+      "FIGHTING"
+    ],
+    "CROOKVEIL": [
+      "DARK"
+    ]
+  },
+  "training": [
+    {
+      "move_id": "METAL_CLAW",
+      "species_id": "MN_101",
+      "runtime_name": "TACONIB",
+      "level": 9,
+      "previous_level": 13
+    },
+    {
+      "move_id": "MUD_SLAP",
+      "species_id": "MN_331",
+      "runtime_name": "TRAILPUP",
+      "level": 7
+    },
+    {
+      "move_id": "BUBBLEBEAM",
+      "species_id": "MN_139",
+      "runtime_name": "CHORIP",
+      "level": 25
+    },
+    {
+      "move_id": "WATER_GUN",
+      "species_id": "MN_154",
+      "runtime_name": "HISSIP",
+      "level": 11
+    },
+    {
+      "move_id": "WATERFALL",
+      "species_id": "MN_156",
+      "runtime_name": "CONTRAKETT",
+      "level": 42
+    },
+    {
+      "move_id": "TIP_UP_STRIKE",
+      "species_id": "MN_318",
+      "runtime_name": "CRAPPELLER",
+      "level": 46
+    },
+    {
+      "move_id": "DRAGONBREATH",
+      "species_id": "MN_190",
+      "runtime_name": "DYNARILL",
+      "level": 28,
+      "previous_level": 39
+    },
+    {
+      "move_id": "SIGNAL_BEAM",
+      "species_id": "MN_316",
+      "runtime_name": "RONDIVE",
+      "level": 25
+    },
+    {
+      "move_id": "IRON_HEAD",
+      "species_id": "MN_068",
+      "runtime_name": "TRAPNACK",
+      "level": 33
+    },
+    {
+      "move_id": "IRON_HEAD",
+      "species_id": "MN_319",
+      "runtime_name": "VERDIGRIM",
+      "level": 42
+    },
+    {
+      "move_id": "POISON_JAB",
+      "species_id": "MN_152",
+      "runtime_name": "PUPUMP",
+      "level": 54
+    },
+    {
+      "move_id": "BUBBLEBEAM",
+      "species_id": "MN_096",
+      "runtime_name": "KETTLURK",
+      "level": 32
+    },
+    {
+      "move_id": "VITAL_THROW",
+      "species_id": "MN_080",
+      "runtime_name": "SQUEAKURD",
+      "level": 33
+    },
+    {
+      "move_id": "DOUBLE_KICK",
+      "species_id": "MN_092",
+      "runtime_name": "GREYTAG",
+      "level": 35
+    },
+    {
+      "move_id": "VITAL_THROW",
+      "species_id": "MN_232",
+      "runtime_name": "POPUMMEL",
+      "level": 38
+    },
+    {
+      "move_id": "VITAL_THROW",
+      "species_id": "MN_260",
+      "runtime_name": "TORROUT",
+      "level": 32
+    }
+  ],
+  "moves": [
+    {
+      "id": "GALE_ARC",
+      "display_name": "Gale Arc",
+      "kind": "signature",
+      "category": "special",
+      "description": "A crescent of crosswind sweeps the target off balance. It has a 20% chance to lower Speed by one stage.",
+      "animation_donor": "GUST",
+      "battle": {
+        "source_index": 273,
+        "name": "GALE_ARC",
+        "type": "FLYING",
+        "power": 70,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "SPEED_DOWN_HIT",
+        "effect_chance": 20,
+        "stat": "SPEED",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_109",
+          "runtime_name": "DAKOTASKIP",
+          "level": 32
+        },
+        {
+          "species_id": "MN_127",
+          "runtime_name": "PARAFLOSS",
+          "level": 38
+        },
+        {
+          "species_id": "MN_175",
+          "runtime_name": "INVERVEIL",
+          "level": 34
+        },
+        {
+          "species_id": "MN_165",
+          "runtime_name": "SHAWLTER",
+          "level": 43
+        },
+        {
+          "species_id": "MN_327",
+          "runtime_name": "GLOAMOWL",
+          "level": 38
+        },
+        {
+          "species_id": "MN_336",
+          "runtime_name": "NOCTECTOR",
+          "level": 38
+        },
+        {
+          "species_id": "MN_341",
+          "runtime_name": "WHITEWHIRL",
+          "level": 39
+        }
+      ]
+    },
+    {
+      "id": "REED_LASH",
+      "display_name": "Reed Lash",
+      "kind": "signature",
+      "category": "physical",
+      "description": "The user bends like a reed and snaps forward. The blow has a 20% chance to lower Defense by one stage.",
+      "animation_donor": "VINE_WHIP",
+      "battle": {
+        "source_index": 274,
+        "name": "REED_LASH",
+        "type": "GRASS",
+        "power": 75,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "DEFENSE_DOWN_HIT",
+        "effect_chance": 20,
+        "stat": "DEFENSE",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_117",
+          "runtime_name": "STEMBOLT",
+          "level": 32
+        },
+        {
+          "species_id": "MN_084",
+          "runtime_name": "MUFFIEND",
+          "level": 36
+        },
+        {
+          "species_id": "MN_313",
+          "runtime_name": "SHEDSTAG",
+          "level": 36
+        },
+        {
+          "species_id": "MN_297",
+          "runtime_name": "MARSHRACK",
+          "level": 41
+        }
+      ]
+    },
+    {
+      "id": "WRAITH_HOOK",
+      "display_name": "Wraith Hook",
+      "kind": "signature",
+      "category": "physical",
+      "description": "A hooked shadow tugs at the target. It has a 20% chance to lower Attack by one stage.",
+      "animation_donor": "SHADOW_BALL",
+      "battle": {
+        "source_index": 275,
+        "name": "WRAITH_HOOK",
+        "type": "GHOST",
+        "power": 70,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "ATTACK_DOWN_HIT",
+        "effect_chance": 20,
+        "stat": "ATTACK",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_048",
+          "runtime_name": "DOUBLEHEX",
+          "level": 36
+        },
+        {
+          "species_id": "MN_094",
+          "runtime_name": "WRECKQUIEM",
+          "level": 32
+        },
+        {
+          "species_id": "MN_147",
+          "runtime_name": "CROWSCARE",
+          "level": 29
+        }
+      ]
+    },
+    {
+      "id": "FLOE_RAM",
+      "display_name": "Floe Ram",
+      "kind": "signature",
+      "category": "physical",
+      "description": "The user charges through a floe, scattering ice. The target has a 20% chance to flinch.",
+      "animation_donor": "ICE_PUNCH",
+      "battle": {
+        "source_index": 276,
+        "name": "FLOE_RAM",
+        "type": "ICE",
+        "power": 75,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "FLINCH_HIT",
+        "effect_chance": 20,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_088",
+          "runtime_name": "PLOWZER",
+          "level": 36
+        },
+        {
+          "species_id": "MN_342",
+          "runtime_name": "SKIMNYMPH",
+          "level": 27
+        },
+        {
+          "species_id": "MN_130",
+          "runtime_name": "RIMEGUARD",
+          "level": 45
+        }
+      ]
+    },
+    {
+      "id": "ORE_GLINT",
+      "display_name": "Ore Glint",
+      "kind": "signature",
+      "category": "special",
+      "description": "A flash from polished ore dazzles the target. It has a 10% chance to lower Special Defense by one stage.",
+      "animation_donor": "STEEL_WING",
+      "battle": {
+        "source_index": 277,
+        "name": "ORE_GLINT",
+        "type": "STEEL",
+        "power": 70,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "SPECIAL_DEFENSE_DOWN_HIT",
+        "effect_chance": 10,
+        "stat": "SPECIAL_DEFENSE",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_145",
+          "runtime_name": "CARTICK",
+          "level": 26
+        },
+        {
+          "species_id": "MN_006",
+          "runtime_name": "MESABLAST",
+          "level": 38
+        },
+        {
+          "species_id": "MN_265",
+          "runtime_name": "MUSKETUNGE",
+          "level": 46
+        }
+      ]
+    },
+    {
+      "id": "WAKE_SPLIT",
+      "display_name": "Wake Split",
+      "kind": "signature",
+      "category": "physical",
+      "description": "The user drives a forked wake into the target. It has a 20% chance to lower Speed by one stage.",
+      "animation_donor": "WATERFALL",
+      "battle": {
+        "source_index": 278,
+        "name": "WAKE_SPLIT",
+        "type": "WATER",
+        "power": 65,
+        "accuracy": 100,
+        "pp": 20,
+        "effect": "SPEED_DOWN_HIT",
+        "effect_chance": 20,
+        "stat": "SPEED",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_155",
+          "runtime_name": "CROSSPOUT",
+          "level": 26
+        },
+        {
+          "species_id": "MN_044",
+          "runtime_name": "TROLLURE",
+          "level": 27
+        },
+        {
+          "species_id": "MN_296",
+          "runtime_name": "RAKEHORN",
+          "level": 28
+        },
+        {
+          "species_id": "MN_291",
+          "runtime_name": "MUDNIP",
+          "level": 25
+        }
+      ]
+    },
+    {
+      "id": "RIDGE_COIL",
+      "display_name": "Ridge Coil",
+      "kind": "signature",
+      "category": "physical",
+      "description": "The user coils its body tight and springs at the target in a single strike.",
+      "animation_donor": "DRAGONBREATH",
+      "battle": {
+        "source_index": 279,
+        "name": "RIDGE_COIL",
+        "type": "DRAGON",
+        "power": 75,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "NORMAL_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_343",
+          "runtime_name": "RIMEFOIL",
+          "level": 37
+        },
+        {
+          "species_id": "MN_138",
+          "runtime_name": "LASSERP",
+          "level": 34
+        },
+        {
+          "species_id": "MN_102",
+          "runtime_name": "PELLETANK",
+          "level": 40
+        },
+        {
+          "species_id": "MN_183",
+          "runtime_name": "BARBELISK",
+          "level": 39
+        }
+      ]
+    }
+  ]
+}

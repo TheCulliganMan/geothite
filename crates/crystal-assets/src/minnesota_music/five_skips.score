@@ -1,0 +1,43 @@
+// Five Skips • Detroit Lakes and Leech Lake • C major, 5/4 in 3+2
+G4:2. - C5:2. - D5. - E5. -         | -:3 E4:3~ G4:2~ -:2                | C3:4 G2:4 -:2                | b.....c...
+@loop
+// A stone skims the water. Each pair of notes comes back lower.
+G5:2. E5. - D5:2 C5:3= -               | -:2 G4:2~ -:2 E4:2 -:2                 | C3:3 G2:3 C3:3 -                 | d..c..g.c.
+-:2 E5 G5 B5:2~ A5:2 G5 -              | C4:2 D4 E4:2 - G4:3 -                  | C3:3 G2:3 B2:3 -                 | u..h..n..b
+E5:3= D5 C5 A4 B4:2 C5:2               | -:2 E4:3 - A3:2 E4:2                   | A2:3 E3:3 A2:3 -                 | d..b.cg.c.
+D5:5^ - -:4                            | F#4:3 A4:2 - C5:2 B4 A4                | D3:3 A2:3 D3:2 E3:2              | u..c..g.ub
+@mix 10 10 2 0
+G5:2. E5. - D5:2 C5:3= -               | - E4 G4 B4:2~ G4 E4:2 B3:2             | E3:3 B2:2 D3 E3:2 G3:2           | d..c..g.c.
+-:2 E5 G5 A5:2 G5:2 E5 -               | A3:2 C4 F4 C5:2~ A4 G4 F4:2            | F3:3 C3:3 F3:3 -                 | u..h..n..b
+D5:3= E5 D5 C5 B4:2 A4:2               | F#4:2 A4:3= F#4 D4:2 C4:2              | D3:3 A2:3 D3:3 -                 | d..b.cg.c.
+G4:4= -:2 -:2 G4 A4                    | B3 D4 G4 B4 D5:3~ C5 B4 G4             | G2:3 D3:3 G3:3 -                 | b..t..b...
+// Climb the trail.
+@pulse 2 0
+@mix 11 8 2 0
+B4:3 D5:2 G5 F#5:3= -                  | G4:2 - D4:2 - G4:2 B4:2                | E3:3 B2:3 E3:3 -                 | d..c..g.c.
+E5:3= D5 E5 F#5 B4:4^                  | -:2 F#4 A4:2 - D4:3 -                  | D3:3 A2:3 D3:3 -                 | u..h..n..b
+C5:2! - G4:2 E4 A4:3 -                 | E4:2 - G4:2 - E4:2 C4:2                | C3:3 G2:3 C3:3 -                 | d..b.cg.c.
+B4:3 G4:2 D4 E4:2 F4:2                 | -:2 D4 F4:2 - B3:3 -                   | B2:3 G2:3 B2:3 -                 | u..c..g.ub
+G4:3= A4:2 C5 E5:2 D5:2                | C4:2 - E4:2 - G4:2 C5:2                | A2:3 E3:3 A2:2 B2:2              | d..c..g.c.
+C5:3 G4:2 E4 F#4:3 -                   | A3:3 C4:3 D4:2 E4:2                    | D3:3 A2:3 D3:2 F#3:2             | u..h..n..b
+G4:2. B4. - D5:2 F5:3= -               | -:2 G3:2~ -:2 B3:2 -:2                 | G2:3 D3:3 F3:3 -                 | d..b.cg.c.
+E5:3^ -:3 -:2 G4 E5                    | -:2 C4 E4:2 - G4:3 -                   | C3:3 G2:3 C3:3 -                 | b.....b...
+// Flat shore, three flats. The second pulse takes over the rocking figure.
+@pulse 1 2
+D#5:6^ -:4                             | G3 A#3 D4 G4:2 - D4 A#3 G3:2           | D#3:6 A#2:4                      | b.........
+-:3 D5 C5 A#4 D5:3= -                  | F3 A#3 D4 F4:2 - D4 A#3 F3:2           | D3:6 A#2:4                       | ......b...
+C5:5= G4 D#5:2 G5:2~                   | G3 C4 D#4 G4:2 - D#4 C4 G3:2           | C3:6 G2:4                        | b.........
+F5:3= D5:2 A#4 A4:4^                   | F3 A#3 D4 F4:2 - D4 A#3 F3:2           | A#2:6 F3:4                       | ......b...
+A#4:2 C5 D5:2 F5 D5:3 -                | D3 G3 A#3 D4:2 - A#3 G3 D3:2           | G2:6 D3:4                        | d..c..g.c.
+-:2 C5 A4:2 F4 E4:2 G4:2               | F3 A3 C4 F4:2 - C4 A3 F3:2             | F2:6 C3:4                        | u..h..n..b
+A4:3 B4 C5 D5 F#5:3 -                  | F#3 A3 D4 F#4:2 - D4 A3 F#3:2          | D3:3 A2:3 D3:3 -                 | d..b.cg.c.
+G5:6^ -:4                              | G3 B3 D4 G4:2 - F4:2 D4:2              | G2:3 D3:3 G3:3 -                 | u..b..t...
+@pulse 0 2
+G5:2. E5. - D5:2 C5:3= -               | -:2 G4:2~ -:2 E4:2 -:2                 | C3:3 G2:3 C3:3 -                 | d..c..g.c.
+-:2 E5 G5 B5:2~ A5:2 G5 -              | C4:2 D4 E4:2 - G4:3 -                  | C3:3 G2:3 B2:3 -                 | u..h..n..b
+E5:3= D5 C5 A4 B4:2 C5:2               | -:2 E4:3 - A3:2 E4:2                   | A2:3 E3:3 A2:3 -                 | d..b.cg.c.
+D5:5^ - -:4                            | F#4:3 A4:2 - C5:2 B4 A4                | D3:3 A2:3 D3:2 E3:2              | u..c..g.ub
+G5:2. E5. - D5:2 C5:2 A4:2             | -:2 A3:2 -:2 F4:2 -:2                  | F3:3 C3:3 F2:3 -                 | d..c..g.c.
+G4:3 B4 D5 G5 F5:2 D5:2                | B3:2 - D4:2 - F4:3 -                   | G2:3 D3:3 G3:3 -                 | u..h..n..b
+C5:6= -:4                              | -:2 E4:3 - G4:2 E4:2                   | C3:3 G2:3 C3:3 -                 | d..b.cg.c.
+-:3 G4:2. - D5. - E5. -                | C4:3 E4:3 F4:2 D4 -                    | C3:3 E3:3 G2:2 -:2               | ....b.....

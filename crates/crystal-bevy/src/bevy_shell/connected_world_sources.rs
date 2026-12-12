@@ -2,9 +2,12 @@
 
 use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use anyhow::Result;
 use bevy::prelude::{IVec2, UVec2};
+
+use crate::RuntimeMapCatalogSnapshot;
 
 use super::{
     VisibleMapCatalogEntry, VisualWorldWindow, connected_render_map_placements_to_depth,
@@ -51,6 +54,37 @@ pub(super) fn placements<'a, M: VisibleMapCatalogEntry>(
         .chain(distant)
         .chain(nearby.iter().skip(1).copied())
         .collect())
+}
+
+/// Share the pack's immutable map entries across successive snapshots.
+/// A new snapshot can reflect just a movement or dialogue update. In that
+/// case there is no need to walk and hash an entire connected region again.
+#[derive(Default)]
+pub(super) struct BlockIdentity {
+    active: String,
+    maps: Vec<Arc<RuntimeMapCatalogSnapshot>>,
+    hash: Option<u64>,
+}
+
+impl BlockIdentity {
+    pub(super) fn get(&mut self, active: &str, maps: &[Arc<RuntimeMapCatalogSnapshot>]) -> u64 {
+        if let Some(hash) = self.hash
+            && self.active == active
+            && self.maps.len() == maps.len()
+            && self.maps.iter().zip(maps).all(|(old, new)| {
+                // Saved block overrides recreate a few entries per snapshot.
+                Arc::ptr_eq(old, new) || old == new
+            })
+        {
+            return hash;
+        }
+        let hash = block_identity(active, maps);
+        self.hash = Some(hash);
+        active.clone_into(&mut self.active);
+        self.maps.clear();
+        self.maps.extend_from_slice(maps);
+        hash
+    }
 }
 
 /// Include distant connected edits in the retained field's invalidation key.
@@ -235,6 +269,25 @@ mod tests {
         )
         .expect("physical resident neighborhood");
         assert!(!sources.iter().any(|(map, _, _)| map.map_name == "Region6"));
+    }
+
+    #[test]
+    fn cached_component_tracks_active_map_and_distant_block_edits() {
+        let mut maps: Vec<_> = chain("east", 12).into_iter().map(Arc::new).collect();
+        let mut cache = BlockIdentity::default();
+        let initial = cache.get("Region0", &maps);
+        maps[9] = Arc::new((*maps[9]).clone());
+        assert_eq!(cache.get("Region0", &maps), initial);
+        assert!(
+            !Arc::ptr_eq(&cache.maps[9], &maps[9]),
+            "reuse the unchanged component"
+        );
+        Arc::make_mut(&mut maps[9]).blocks[0] += 1;
+        assert_ne!(cache.get("Region0", &maps), initial);
+        assert_eq!(
+            cache.get("Region9", &maps),
+            block_identity("Region9", &maps)
+        );
     }
 
     #[test]

@@ -1,11 +1,14 @@
 // Three presentation modes, one Rust engine and one input/save session.
 const bindings = new WeakMap();
-export function preferredRendererView(location, storage, legacyEnabled = false, allow3D = true) {
+const modeKey = default3D => default3D ? 'crystal.display.mode.northstar' : 'crystal.display.mode';
+export function preferredRendererView(location, storage, legacyEnabled = false, allow3D = true, default3D = false) {
   const requested = new URLSearchParams(location.search).get('view');
   if (['2d','3d','tui'].includes(requested)) return requested === '3d' && !allow3D ? '2d' : requested;
   if (location.pathname.startsWith('/tui')) return 'tui';
-  const saved = storage.getItem('crystal.display.mode');
-  const mode = ['2d','3d','tui'].includes(saved) ? saved : legacyEnabled ? '3d' : '2d';
+  // Old Minnesota builds wrote 2D even when the player requested 3D.
+  // Remember explicit choices separately from the other regions.
+  const saved = storage.getItem(modeKey(default3D));
+  const mode = ['2d','3d','tui'].includes(saved) ? saved : default3D || legacyEnabled ? '3d' : '2d';
   return mode === '3d' && !allow3D ? '2d' : mode;
 }
 export function mountViewNavigation({ document, location, history, setMode, currentMode, allow3D = true }) {
@@ -19,7 +22,7 @@ export function mountViewNavigation({ document, location, history, setMode, curr
   const sync = () => {
     for (const link of nav.querySelectorAll('[data-view]')) {
       link.hidden = link.dataset.view === '3d' && !binding.allow3D;
-      if (link.dataset.view === binding.currentMode()) link.setAttribute('aria-current','page');
+      if (!link.hidden && link.dataset.view === binding.currentMode()) link.setAttribute('aria-current','page');
       else link.removeAttribute('aria-current');
     }
   };
@@ -40,6 +43,7 @@ export function mountViewNavigation({ document, location, history, setMode, curr
 export function mountRendererViews(wasm, viewControls, { document, window, canvas, startIn3D = false }) {
   const {location,history,localStorage:storage}=window;
   const allow3D = wasm.crystal_voxel_view_allowed?.() !== false;
+  const default3D = allow3D && wasm.crystal_voxel_view_default?.() === true;
   for (const control of document.querySelectorAll('[data-voxel-controls]')) control.hidden = !allow3D;
   if(document.documentElement.classList.contains('flygon-embedded')) {
     wasm.crystal_configure_text_view(false,80,40,true);
@@ -50,6 +54,7 @@ export function mountRendererViews(wasm, viewControls, { document, window, canva
   const output=document.querySelector('#tui-canvas');
   const styleButton=document.querySelector('#tui-style-toggle');
   const legacyToggle=document.querySelector('#view-toggle');
+  const resetCamera=document.querySelector('#reset-camera');
   let mode='2d', painted=storage.getItem('geothite.tui.view')!=='text';
   let painter, dispose, timer, previousHtml, previousDetail, currentColumns, currentRows;
   let sync=()=>{};
@@ -90,11 +95,12 @@ export function mountRendererViews(wasm, viewControls, { document, window, canva
     mode=value;
     viewControls.setEnabled(mode==='3d');
     document.body.dataset.view=mode;
+    if (resetCamera) resetCamera.hidden = mode !== '3d';
     surface.hidden=mode!=='tui';styleButton.hidden=mode!=='tui';
     styleButton.textContent=painted?'Text':'Paint';
     styleButton.setAttribute('aria-label',painted?'Switch TUI to text':'Switch TUI to painted');
     canvas.setAttribute('aria-hidden',String(mode==='tui'));
-    storage.setItem('crystal.display.mode',mode);
+    storage.setItem(modeKey(default3D),mode);
     configure();
     clearTimeout(timer);
     if(mode==='tui'){
@@ -109,6 +115,13 @@ export function mountRendererViews(wasm, viewControls, { document, window, canva
   });
   legacyToggle.addEventListener('click',()=>{setMode(legacyToggle.getAttribute('aria-pressed')==='true'?'3d':'2d');const url=new URL(location.href);url.searchParams.set('view',mode);history.replaceState(null,'',url);});
   surface.addEventListener('pointerdown',()=>canvas.focus({preventScroll:true}));
+  // Docking chat and changing the control layout can resize the stage without
+  // resizing the browser. Reuse the same Rust terminal and its current view.
+  if (window.ResizeObserver) {
+    new window.ResizeObserver(() => {
+      if (mode === 'tui' && !document.hidden) configure();
+    }).observe(surface);
+  }
   window.addEventListener('resize',()=>{previousHtml=previousDetail=undefined;configure();});
   document.addEventListener('visibilitychange',()=>{configure();sample();});
   window.addEventListener('pagehide',()=>{clearTimeout(timer);dispose?.();});
@@ -116,6 +129,6 @@ export function mountRendererViews(wasm, viewControls, { document, window, canva
   if(!allow3D&&explicit==='3d') {
     const url=new URL(location.href);url.searchParams.set('view','2d');history.replaceState(null,'',url);
   }
-  setMode(allow3D&&startIn3D&&!['2d','3d','tui'].includes(explicit)?'3d':preferredRendererView(location,storage,legacyToggle.getAttribute('aria-pressed')==='true',allow3D));
+  setMode(allow3D&&startIn3D&&!['2d','3d','tui'].includes(explicit)?'3d':preferredRendererView(location,storage,legacyToggle.getAttribute('aria-pressed')==='true',allow3D,default3D));
   return {setMode};
 }

@@ -10,22 +10,31 @@ struct SignatureOamSnapshot {
 #[test]
 fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
     use sha2::Digest as _;
-    let selection =
-        northwoods_animation_selection(std::env::var("NORTHWOODS_ANIMATION_MOVES").ok().as_deref())
-            .expect("valid unique comma-separated extension move IDs");
+    let regional_pack = std::env::var_os("CRYSTAL_BATTLES_PACK");
     let review_only = std::env::var_os("NORTHWOODS_ANIMATION_REVIEW_ONLY").is_some();
     let output = std::env::var_os("NORTHWOODS_ANIMATION_RENDER_DIR").map(PathBuf::from);
-    if std::env::var_os("CRYSTAL_RENDER_TEST_PACK").is_none() {
+    if regional_pack.is_none() && std::env::var_os("CRYSTAL_RENDER_TEST_PACK").is_none() {
         assert!(
             output.is_none(),
             "capture requires an explicit Northwoods move pack"
         );
         return;
     }
-    let mut shell = route36_battle_shell_for_render_regression();
+    let mut shell = if let Some(path) = regional_pack {
+        keepsakes_tactics::regional_fight(path.into())
+            .expect("isolated Northstar battle")
+            .shell
+    } else {
+        route36_battle_shell_for_render_regression()
+    };
     shell.visible_move_audio_wait = None;
     shell.battle_fainted_hud = [false; 2];
     let base_snapshot = shell.shell.snapshot().expect("battle snapshot");
+    let selection = northwoods_animation_selection(
+        std::env::var("NORTHWOODS_ANIMATION_MOVES").ok().as_deref(),
+        base_snapshot.moves.len(),
+    )
+    .expect("valid unique comma-separated extension move IDs");
     if !base_snapshot
         .moves
         .iter()
@@ -80,6 +89,9 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                 crystal_assets::starter_signature_animations::animation_label(move_id)
             } else if crystal_assets::minnesota_signature_animations::SIGNATURE_MOVES
                 .contains(&move_id)
+                || crystal_assets::minnesota_signature_animations::NORTHSTAR_MOVES
+                    .contains(&move_id)
+                || crystal_assets::LAKELIGHT_MOVES.contains(&move_id)
             {
                 crystal_assets::minnesota_signature_animations::animation_label(move_id)
             } else {
@@ -87,10 +99,25 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
             };
         assert_eq!(label, expected_label);
         assert!(cries.is_empty());
-        assert!(
-            effects.is_empty(),
-            "signature must preserve background palettes"
-        );
+        if crystal_assets::LAKELIGHT_MOVES.contains(&move_id) {
+            assert_eq!(effects.len(), 1);
+            assert!(
+                effects[0]
+                    .effect_id
+                    .starts_with("BATTLE_BG_EFFECT_NORTHSTAR_")
+            );
+            assert_eq!(sounds.len(), 2);
+            assert_eq!(sounds[0].1.id, format!("SFX_MN_{move_id}_CAST"));
+            assert_eq!(sounds[1].1.id, format!("SFX_MN_{move_id}_HIT"));
+            assert!(objects.iter().any(|event| event.frame == sounds[1].0
+                && matches!(&event.command, VisibleMoveObjectCommand::Spawn { object_id, .. }
+                    if object_id == "BATTLE_ANIM_OBJ_HIT_YFIX")));
+        } else {
+            assert!(
+                effects.is_empty(),
+                "signature must preserve background palettes"
+            );
+        }
         assert!((45..=125).contains(&duration), "{move_id}: {duration}");
         for (_, sound) in &sounds {
             assert!(
@@ -147,6 +174,10 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                 animation.total_frames = duration;
                 animation.player_move = player_move;
                 animation.sound_events = sounds.clone();
+                animation.bg_events = effects.clone();
+                if !shiny && crystal_assets::LAKELIGHT_MOVES.contains(&move_id) {
+                    assert_lakelight_audio_clock(&mut shell, &animation);
+                }
                 let mut art = RenderedTilesetArt::default();
                 let bundle =
                     battle_anim_render_bundle(&mut art, &snapshot).expect("animation bundle");
@@ -292,18 +323,19 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                     for sprite in world.query::<&Sprite>().iter(&world) {
                         let image = images.get(&sprite.image).expect("effect texture");
                         let mut visible_inks = std::collections::BTreeSet::new();
-                        for pixel in image
+                        for &pixel in image
                             .data
                             .as_ref()
                             .expect("native effect pixels")
-                            .chunks_exact(4)
+                            .as_chunks::<4>()
+                            .0
                         {
                             assert!(
                                 pixel[3] == 0 || pixel[3] == 255,
                                 "source effect inks cannot alpha-fade"
                             );
                             if pixel[3] != 0 {
-                                visible_inks.insert(pixel.to_vec());
+                                visible_inks.insert(pixel);
                             }
                         }
                         assert!(
@@ -494,6 +526,8 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                         parent.join(format!("{variant}-keyframes.json")),
                         serde_json::to_vec_pretty(
                             &serde_json::json!({"move_id":move_id,"variant":variant,
+                            "pack_hash":shell.runtime.pack_identity().content_hash,
+                            "cues":sounds.iter().map(|(frame, sound)| (*frame, sound.id.as_str())).collect::<Vec<_>>(),
                             "review_only":review_only,"contact_indices":indices,"frames":duration,
                             "effect_sha256":effect_fingerprint.iter().map(|byte| format!("{byte:02x}")).collect::<String>(),
                             "unique_effect_frames":unique_effect_frames.len(),
@@ -506,6 +540,30 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
             }
         }
     }
+}
+
+// Drive the same dispatcher as the graphical client, without an audio device.
+fn assert_lakelight_audio_clock(shell: &mut BevyRuntimeShell, animation: &VisibleMoveAnimation) {
+    shell.visible_move_animations.clear();
+    shell.visible_move_animations.push_back(animation.clone());
+    shell.pending_audio.clear();
+    let mut played = Vec::new();
+    for frame in 1..animation.total_frames {
+        advance_visible_move_animation(shell).expect("regional attack clock");
+        for command in shell.pending_audio.drain(..) {
+            let playback = command.battle_sound.expect("authored battle sound");
+            assert_eq!(playback.player_move, animation.player_move);
+            played.push((frame, command.audio_id));
+        }
+    }
+    let expected: Vec<_> = animation
+        .sound_events
+        .iter()
+        .map(|(frame, cue)| (*frame, cue.id.clone()))
+        .collect();
+    assert_eq!(played, expected, "{}", animation.move_id);
+    assert!(shell.visible_move_audio_wait.is_none());
+    shell.visible_move_animations.clear();
 }
 
 // APNG contains exact complete native frames. Its u16 delay fields use
@@ -607,12 +665,21 @@ fn northwoods_png_chunk(output: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     output.extend_from_slice(&(!crc).to_be_bytes());
 }
 
-fn northwoods_animation_selection(value: Option<&str>) -> Result<Vec<&'static str>, String> {
-    let all = crystal_assets::northwoods_move_animations::IMPORTED_MOVES
+fn northwoods_animation_selection(
+    value: Option<&str>,
+    catalog_size: usize,
+) -> Result<Vec<&'static str>, String> {
+    let mut all = crystal_assets::northwoods_move_animations::IMPORTED_MOVES
         .into_iter()
         .chain(crystal_assets::minnesota_signature_animations::SIGNATURE_MOVES)
         .chain(crystal_assets::starter_signature_animations::STARTER_SIGNATURE_MOVES)
         .collect::<Vec<_>>();
+    if catalog_size >= 279 {
+        all.extend(crystal_assets::minnesota_signature_animations::NORTHSTAR_MOVES);
+    }
+    if catalog_size >= 291 {
+        all.extend(crystal_assets::LAKELIGHT_MOVES);
+    }
     let Some(value) = value else {
         return Ok(all);
     };
@@ -633,22 +700,41 @@ fn northwoods_animation_selection(value: Option<&str>) -> Result<Vec<&'static st
 #[test]
 fn northwoods_animation_filter_rejects_unknown_empty_and_duplicate_ids() {
     assert_eq!(
-        northwoods_animation_selection(None)
+        northwoods_animation_selection(None, 272)
             .expect("all moves")
             .len(),
         21
     );
     assert_eq!(
-        northwoods_animation_selection(Some("fairy_wind, MOONBLAST")).expect("selected moves"),
+        northwoods_animation_selection(Some("fairy_wind, MOONBLAST"), 272).expect("selected moves"),
         ["FAIRY_WIND", "MOONBLAST"]
     );
     assert_eq!(
-        northwoods_animation_selection(Some("SLIPPER_WALTZ,RIMEBRAND,PADDLE_SWEEP"))
+        northwoods_animation_selection(Some("SLIPPER_WALTZ,RIMEBRAND,PADDLE_SWEEP"), 272)
             .expect("all three starter signatures"),
         ["SLIPPER_WALTZ", "RIMEBRAND", "PADDLE_SWEEP"]
     );
-    for invalid in ["", "SOUND", "FAIRY_WIND,", "FAIRY_WIND,FAIRY_WIND"] {
-        assert!(northwoods_animation_selection(Some(invalid)).is_err());
+    assert_eq!(
+        northwoods_animation_selection(None, 279)
+            .expect("Northstar moves")
+            .len(),
+        28
+    );
+    assert_eq!(
+        northwoods_animation_selection(None, 291)
+            .expect("Lakelight moves")
+            .len(),
+        40
+    );
+    assert!(northwoods_animation_selection(Some("HIVE_RIVET"), 279).is_err());
+    for invalid in [
+        "",
+        "SOUND",
+        "FAIRY_WIND,",
+        "FAIRY_WIND,FAIRY_WIND",
+        "GALE_ARC",
+    ] {
+        assert!(northwoods_animation_selection(Some(invalid), 272).is_err());
     }
 }
 
@@ -660,14 +746,14 @@ fn northwoods_animation_actor(
     let preferred = match move_id {
         "MAGNETIC_RAIL" => "TACONARCH",
         "BOG_SIPHON" => "MOSQUITAN",
-        "TIP_UP_STRIKE" => "TIPULORD",
+        "TIP_UP_STRIKE" => "CRAPPELLER",
         "SLIPPER_WALTZ" | "ENERGY_BALL" | "FAIRY_WIND" | "DISARMING_VOICE" | "DAZZLING_GLEAM"
         | "MOONBLAST" => "CYPRIELLE",
         "PIKE_DRILL" => "MUSKETUNGE",
         "RIMEBRAND" => "BOREALYNX",
         "PADDLE_SWEEP" => "VOYAGEAR",
         "WATER_PULSE" | "AQUA_JET" => "VOYAGEAR",
-        "ICE_SHARD" => "TIPULORD",
+        "ICE_SHARD" => "GOALOSSUS",
         "IRON_HEAD" => "MESABLAST",
         "PLAY_ROUGH" => "BUTTERMUSE",
         "POISON_JAB" => "BARRICANT",
@@ -681,14 +767,111 @@ fn northwoods_animation_actor(
                 .any(|entry| entry.0 <= level && entry.1 == move_id)
         })
     };
-    if learns(preferred) {
+    let regional = data.minnesota_dex_numbers();
+    let eligible = |id: &str| (regional.is_empty() || regional.contains_key(id)) && learns(id);
+    if eligible(preferred) {
         return preferred.to_string();
     }
     data.pokemon
         .iter()
-        .find(|(id, species)| species.int_id > 251 && learns(id))
+        .find(|(id, species)| species.int_id > 251 && eligible(id))
         .map(|(id, _)| id.clone())
         .expect("legal regional animation actor")
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_BATTLES_PACK"]
+fn northstar_moves_execute_and_replay_through_regional_fight() -> anyhow::Result<()> {
+    use crystal_assets::{minnesota_signature_animations, starter_signature_animations};
+    let path = PathBuf::from(std::env::var("CRYSTAL_BATTLES_PACK")?);
+    let root = AssetRoot::new(path.parent().expect("Battles pack directory"));
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(
+        &root,
+        crystal_assets::read_loaded_verified_compiled_game_pack(path)?,
+    )?;
+    let extra = crystal_assets::LAKELIGHT_MOVES
+        .into_iter()
+        .filter(|id| runtime.data().moves.contains_key(*id));
+    for id in minnesota_signature_animations::NORTHSTAR_MOVES
+        .into_iter()
+        .chain(starter_signature_animations::STARTER_SIGNATURE_MOVES)
+        .chain(extra)
+    {
+        let (level, label) = if starter_signature_animations::STARTER_SIGNATURE_MOVES.contains(&id)
+        {
+            (36, starter_signature_animations::animation_label(id))
+        } else {
+            (50, minnesota_signature_animations::animation_label(id))
+        };
+        let actor = northwoods_animation_actor(runtime.data(), id, level);
+        let level = if crystal_assets::LAKELIGHT_MOVES.contains(&id) {
+            runtime.data().learnsets[&actor]
+                .iter()
+                .find(|row| row.1 == id)
+                .expect("signature level")
+                .0
+        } else {
+            level
+        };
+        assert!(
+            runtime
+                .data()
+                .minnesota_dex_members()
+                .any(|name| name == actor)
+        );
+        let mut witnessed = false;
+        // Preserve the native accuracy roll. Retry misses on an independent
+        // fixture with a different deterministic divider trace.
+        for seed in 0..8 {
+            let mut controller = keepsakes_tactics::regional_matchup(
+                &root,
+                &runtime,
+                (&actor, level),
+                &[id],
+                // A knockout can end combat before the replay is inspected.
+                ("MnR20Cave1F", "RIMEGUARD", 100, "HARDEN"),
+            )?;
+            controller.set_battle_replay_enabled(true);
+            *controller.shell.shell.session_mut().divider_mut_for_tests() =
+                crate::core::random::RuntimeDividerSource::replay(
+                    deterministic_battle_divider_trace(0xabc1 + seed),
+                );
+            let before = controller.snapshot()?.battle.expect("FIGHT prompt");
+            assert_eq!(before.player_moves[0].name, id);
+            controller.press(GameButton::A)?;
+            let state = controller.shell.shell.session().state();
+            let lead = state.storage.party.pokemon[0].as_ref().expect("owned lead");
+            assert_eq!(
+                lead.moves[0].current_pp,
+                before.player_moves[0].current_pp - 1,
+                "{id}"
+            );
+            let combat = state
+                .script_runtime
+                .active_battle_combat
+                .as_ref()
+                .unwrap_or_else(|| panic!("Rimeguard must survive {id} for replay inspection"));
+            if combat.enemy.hp == before.enemy_pokemon.hp {
+                continue;
+            }
+            assert!(combat.enemy.hp < before.enemy_pokemon.hp, "{id}: no damage");
+            // The text controller emits the production replay when the
+            // corresponding narration page is acknowledged.
+            for _ in 0..16 {
+                witnessed = controller.take_battle_replays().iter().any(|replay| {
+                    replay.animation_label == label
+                        && replay.frames.iter().any(|frame| !frame.pieces.is_empty())
+                });
+                if witnessed || controller.snapshot()?.ui.text.is_none() {
+                    break;
+                }
+                controller.press(GameButton::A)?;
+            }
+            break;
+        }
+        assert!(witnessed, "{actor} must damage the target and play {label}");
+    }
+    Ok(())
 }
 
 // Spawn fresh production layers on every frame: actor/HUD state can depend
@@ -739,5 +922,5 @@ fn northwoods_spawn_battle_layers(
         images,
     )
     .expect("production battle HUD");
-    spawn_visible_battle_hud_clear(commands, shell);
+    spawn_visible_battle_hud_clear(commands, shell, art.battle_panels.canvas.as_ref());
 }

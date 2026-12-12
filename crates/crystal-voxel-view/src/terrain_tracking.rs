@@ -37,9 +37,12 @@ pub fn connected_frame_shift(
         "region.prove_connected",
         || serde_json::json!({"map":live.map_id.as_ref()}),
     );
-    if !built.active || !live.active || built.validate().is_err() || live.validate().is_err() {
+    if !built.active || !live.active {
         return Err("invalid connected frame");
     }
+    // A doorway's previous room may remain resident while a large outdoor
+    // window warms up. Rule out an impossible handoff using the small region
+    // tables before validating tens of thousands of source cells each frame.
     let shift = built
         .connected_source_shift(live)
         .ok_or("unproven connected placement")?;
@@ -50,6 +53,9 @@ pub fn connected_frame_shift(
         || built.tiles.is_empty()
     {
         return Err("different retained grid geometry");
+    }
+    if built.validate().is_err() || live.validate().is_err() {
+        return Err("invalid connected frame");
     }
     if crate::interior_cutaway::is_cave(built)
         || crate::interior_cutaway::is_cave(live)
@@ -66,12 +72,17 @@ pub fn connected_frame_shift(
     if delta.abs().cmpgt(allowance).any() {
         return Err("connected view exhausts retained halo");
     }
-    let owned = |frame: &VisualWorldFrame, p: IVec2| {
-        frame.source_regions.iter().any(|r| {
-            let q = p - r.origin;
-            q.cmpge(IVec2::ZERO).all() && q.cmplt(r.size.as_ivec2()).all()
-        })
-    };
+    // The source lookup falls back to the base map outside all rectangles.
+    // Distinguish that fill with one bounds check on the selected region.
+    fn owner(frame: &VisualWorldFrame, cell: IVec2) -> Option<(&str, IVec2)> {
+        frame
+            .source_region_at(cell.x as u32, cell.y as u32)
+            .and_then(|region| {
+                let local = frame.grid_origin + cell - region.origin;
+                (local.cmpge(IVec2::ZERO).all() && local.cmplt(region.size.as_ivec2()).all())
+                    .then_some((region.map_id.as_ref(), local))
+            })
+    }
     let levels = |frame: &VisualWorldFrame, p: IVec2| -> ([f32; 4], bool, Option<f32>, bool) {
         let Some(d) = frame.terrace_datum.as_deref() else {
             return ([0.; 4], false, None, false);
@@ -106,6 +117,11 @@ pub fn connected_frame_shift(
             continue;
         }
         let previous = &built.tiles[(old.y * width + old.x) as usize];
+        // A valid frame can be unordered. In that case the linear slot
+        // cannot prove which source cell the retained mesh represents.
+        if previous.column != old.x as u32 || previous.row != old.y as u32 {
+            return Err("connected source slot differs");
+        }
         let old_point = built.grid_origin + old;
         let new_point = live.grid_origin + new;
         if previous.source != tile.source || previous.priority != tile.priority {
@@ -117,7 +133,9 @@ pub fn connected_frame_shift(
         {
             return Err("connected source art differs");
         }
-        if !owned(built, old_point) && !owned(live, new_point) {
+        let old_owner = owner(built, old);
+        let new_owner = owner(live, new);
+        if old_owner.is_none() && new_owner.is_none() {
             // Synthetic fill is not native acreage, but its source border,
             // local seeds and paint must remain stable through the handoff.
             if built.scenery_map_at(old.x as u32, old.y as u32)
@@ -129,26 +147,11 @@ pub fn connected_frame_shift(
             }
             continue;
         }
-        if owned(built, old_point) || owned(live, new_point) {
-            if !owned(built, old_point)
-                || !owned(live, new_point)
-                || built.source_map_at(old.x as u32, old.y as u32)
-                    != live.source_map_at(tile.column, tile.row)
-                || built.source_grid_origin_at(old.x as u32, old.y as u32) + old
-                    != live.source_grid_origin_at(tile.column, tile.row) + new
-            {
-                return Err("connected source ownership differs");
-            }
+        if old_owner != new_owner {
+            return Err("connected source ownership differs");
         }
-        if crate::profile::shape_for_source_on_map(
-            built.scenery_map_at(old.x as u32, old.y as u32),
-            &previous.source,
-        ) != crate::profile::shape_for_source_on_map(
-            live.scenery_map_at(tile.column, tile.row),
-            &tile.source,
-        ) {
-            return Err("connected shape context differs");
-        }
+        // Authored cells use their owning map as scenery context. Equality
+        // of the owner and source above proves identical shape inputs too.
         if levels(built, old_point) != levels(live, new_point) {
             return Err("connected elevation context differs");
         }
@@ -166,7 +169,11 @@ pub(super) fn can_reuse(built: &VisualWorldFrame, live: &VisualWorldFrame) -> bo
     if built.source_map_size_core_tiles != live.source_map_size_core_tiles
         || built.boundary_warps != live.boundary_warps
         || built.jump_ledges != live.jump_ledges
-        || built.terrace_datum != live.terrace_datum
+        || match (&built.terrace_datum, &live.terrace_datum) {
+            (Some(a), Some(b)) => !std::sync::Arc::ptr_eq(a, b) && a != b,
+            (None, None) => false,
+            _ => true,
+        }
         || built.grid_size != live.grid_size
         || built.tile_size != live.tile_size
         || built.viewport_size != live.viewport_size
@@ -196,6 +203,9 @@ pub(super) fn can_reuse(built: &VisualWorldFrame, live: &VisualWorldFrame) -> bo
             if a.source != b.source || a.priority != b.priority {
                 return false;
             }
+            if a.texture == b.texture {
+                continue;
+            }
             let well_paint = b.source.tileset_id.as_ref() == "johto_modern"
                 && (0x5b..=0x5e).contains(&b.source.metatile_id)
                 && matches!(b.source.tile_index, 0x29 | 0x5b);
@@ -207,19 +217,18 @@ pub(super) fn can_reuse(built: &VisualWorldFrame, live: &VisualWorldFrame) -> bo
                     && matches!(b.source.tile_index, 0x21 | 0x41))
                     || (matches!(b.source.metatile_id, 0x0a | 0x0b)
                         && b.source.tile_index == 0x4f));
-            if a.texture != b.texture
-                && (well_paint
-                    || park_paint
-                    || !matches!(
-                        crate::profile::shape_for_source_on_map(live.map_id.as_ref(), &b.source),
-                        crate::profile::CellShape::Flat
-                            | crate::profile::CellShape::Water
-                            | crate::profile::CellShape::Waterfall
-                            | crate::profile::CellShape::Cutout {
-                                solid: crate::profile::SolidKind::Flower,
-                                ..
-                            }
-                    ))
+            if well_paint
+                || park_paint
+                || !matches!(
+                    crate::profile::shape_for_source_on_map(live.map_id.as_ref(), &b.source),
+                    crate::profile::CellShape::Flat
+                        | crate::profile::CellShape::Water
+                        | crate::profile::CellShape::Waterfall
+                        | crate::profile::CellShape::Cutout {
+                            solid: crate::profile::SolidKind::Flower,
+                            ..
+                        }
+                )
             {
                 return false;
             }
@@ -250,19 +259,20 @@ pub(super) fn refresh_animation(
         let index = (old.y * width + old.x) as usize;
         if built.tiles[index].texture != tile.texture {
             let image = images.get(&tile.texture).ok_or(())?;
-            if image.width() != 8
-                || image.height() != 8
-                || image.data.as_ref().expect("CPU image pixels").len() != 256
-            {
+            if image.width() != 8 || image.height() != 8 {
                 return Err(());
             }
+            // Stage the pixels inline. A lake can reference the same animated
+            // swatch thousands of times. Never allocate a Vec per occurrence.
+            let pixels: [u8; 256] = image
+                .data
+                .as_deref()
+                .ok_or(())?
+                .try_into()
+                .map_err(|_| ())?;
             flowers_changed |= crate::flower::flower_shape(&tile.source).is_some()
                 || crate::mesh::animated_pillar_source(live.map_id.as_ref(), &tile.source);
-            updates.push((
-                index,
-                tile.texture.clone(),
-                image.data.as_ref().expect("CPU image pixels").clone(),
-            ));
+            updates.push((index, &tile.texture, pixels));
         }
     }
     if !updates.is_empty() {
@@ -278,7 +288,7 @@ pub(super) fn refresh_animation(
                 atlas.data.as_mut().expect("CPU image pixels")[start..start + 32]
                     .copy_from_slice(&pixels[row * 32..row * 32 + 32]);
             }
-            built.tiles[index].texture = handle;
+            built.tiles[index].texture.clone_from(handle);
         }
     }
     built.terrain_revision = live.terrain_revision;

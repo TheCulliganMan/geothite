@@ -1,3 +1,4 @@
+#[cfg(feature = "voxel-view")]
 fn publish_pokemon_dimensions(
     shell: Res<BevyRuntimeShell>,
     mut dimensions: ResMut<crystal_render_api::VisualPokemonDimensions>,
@@ -69,13 +70,23 @@ fn visible_lead_is_surf_actor(snapshot: &RuntimeShellSnapshot) -> bool {
     lead.pokemon.species.id == species && lead.pokemon.dvs == dvs
 }
 
-fn clear_visible_surf_mount(frame: &mut crystal_render_api::VisualWorldFrame) {
+#[cfg(feature = "voxel-view")]
+fn clear_visible_surf_mount(frame: &mut ResMut<crystal_render_api::VisualWorldFrame>) {
     use crystal_render_api::VisualActorId;
-    if frame.actors.iter().any(|actor| actor.id == VisualActorId::SurfMount) {
-        frame.actors.retain(|actor| actor.id != VisualActorId::SurfMount);
+    // Dereferencing ResMut for a write invalidates the renderer's idle
+    // frame. On foot, only the first update after dismounting needs one.
+    if frame
+        .actors
+        .iter()
+        .any(|actor| actor.id == VisualActorId::SurfMount)
+    {
+        frame
+            .actors
+            .retain(|actor| actor.id != VisualActorId::SurfMount);
     }
 }
 
+#[cfg(feature = "voxel-view")]
 fn publish_surf_mount(
     settings: Res<crystal_voxel_view::VoxelViewSettings>,
     rendered: Res<RenderedViewport>,
@@ -116,6 +127,7 @@ fn publish_surf_mount(
     let foot = crystal_voxel_view::actor_foot(player);
     let facing = player.facing;
     let asset_id = pokemon_asset_id_for_dvs(&species, dvs);
+    prepare_regional_species(&shell.asset_root, &species);
     let shiny = visible_dvs_are_shiny(dvs);
     if art
         .art

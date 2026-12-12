@@ -448,7 +448,8 @@ fn spawn_source_stats_screen(
         z,
         images,
     )?;
-    let picture = load_pc_pokemon_picture(
+    let picture = menu_pokemon::storage_picture(
+        rendered_art,
         &runtime_shell.asset_root,
         Some(&visible_pc_pokemon_info(pokemon)),
         true,
@@ -462,6 +463,7 @@ fn spawn_source_stats_screen(
                 ..default()
             },
 Transform::from_xyz(x, y, z + 0.2),),
+        menu_pokemon::Portrait,
         FieldCommandMarker,
     ));
     Ok(())

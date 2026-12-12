@@ -8,11 +8,12 @@ use std::sync::OnceLock;
 use anyhow::{Result, bail};
 use crystal_runtime::RuntimeTilesetCatalogSnapshot;
 
-fn is_cliff_crown_floor(tileset: &str, block: u16) -> bool {
-    // This cliff's walkable crown has the same collision pattern as a facade,
-    // but its upper floor must not be drawn in front of an actor walking on it.
+fn is_exposed_floor(tileset: &str, block: u16) -> bool {
+    // The cliff crowns and indoor gym rails share a facade's collision
+    // pattern. Neither has an eave extending over the floor to its north.
     (tileset == "mn_outdoor_johto_stairs" && block == 0x72)
         || super::inland_winter_render::is_cleared_cliff_floor(tileset, block)
+        || (tileset.starts_with("mn_gym_") && tileset.ends_with("_spotlight"))
 }
 
 #[derive(Default)]
@@ -57,7 +58,7 @@ impl MetatileRenderFlags {
                         }),
                         foreground: tokens[0] == "FLOOR"
                             && tokens[1] == "FLOOR"
-                            && !is_cliff_crown_floor(&tileset.tileset_id, block as u16)
+                            && !is_exposed_floor(&tileset.tileset_id, block as u16)
                             && tokens[2..4].iter().all(|token| {
                                 token == "WALL" || super::priority_collision_token(token)
                             }),
@@ -94,7 +95,7 @@ mod tests {
     use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
     use crystal_runtime::{CrystalRuntime, RuntimeTilesetCatalogSnapshot};
 
-    use super::{MetatileRenderFlags, is_cliff_crown_floor};
+    use super::{MetatileRenderFlags, is_exposed_floor};
 
     #[test]
     fn cached_priority_matches_every_external_pack_collision_quadrant() {
@@ -135,7 +136,7 @@ mod tests {
                 assert_eq!(tokens.len(), 4);
                 let foreground = tokens[0] == "FLOOR"
                     && tokens[1] == "FLOOR"
-                    && !is_cliff_crown_floor(id, block)
+                    && !is_exposed_floor(id, block)
                     && tokens[2..4].iter().all(|token| {
                         token == "WALL" || super::super::priority_collision_token(token)
                     });
@@ -160,7 +161,7 @@ mod tests {
     }
 
     #[test]
-    fn cliff_crowns_do_not_turn_walkable_floor_into_a_building_eave() {
+    fn cliff_crowns_and_gym_rails_do_not_turn_walkable_floor_into_a_building_eave() {
         let collision = ["FLOOR", "FLOOR", "WALL", "WALL"]
             .map(str::to_owned)
             .to_vec();
@@ -170,6 +171,9 @@ mod tests {
             ("mn_iron_descent_thaw", 0xd0),
             ("mn_iron_descent_thaw", 0xd3),
             ("mn_iron_descent_thaw", 0xd6),
+            ("mn_gym_1_spotlight", 0x1b),
+            ("mn_gym_1_spotlight", 0x1c),
+            ("mn_gym_5_spotlight", 0x0b),
         ] {
             let tileset = RuntimeTilesetCatalogSnapshot {
                 tileset_id: id.into(),

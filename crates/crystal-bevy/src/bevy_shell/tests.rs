@@ -1,4 +1,9 @@
 include!("tests/shell_basics.rs");
+include!("tests/player_creator.rs");
+#[path = "tests/afterglow_games.rs"]
+mod afterglow_games;
+#[path = "tests/afterglow_story.rs"]
+mod afterglow_story;
 #[path = "tests/badge_trails.rs"]
 mod badge_trails;
 #[path = "tests/brainerd_guide.rs"]
@@ -17,14 +22,24 @@ mod dialogue_overhaul;
 mod dialogue_save_prompt;
 #[path = "tests/dialogue_scene_fixtures.rs"]
 mod dialogue_scene_fixtures;
+#[path = "tests/echoes_journal.rs"]
+mod echoes_journal;
+#[path = "tests/echoes_story.rs"]
+mod echoes_story;
+#[path = "tests/echoes_trail.rs"]
+mod echoes_trail;
 #[path = "tests/ely_registration.rs"]
 mod ely_registration;
 #[path = "tests/ely_shift.rs"]
 mod ely_shift;
 #[path = "tests/grand_marais_partner_retry.rs"]
 mod grand_marais_partner_retry;
+#[path = "tests/grandstand.rs"]
+mod grandstand;
 #[path = "tests/gym_badge_sight.rs"]
 mod gym_badge_sight;
+#[path = "tests/gym_puzzles.rs"]
+mod gym_puzzles;
 #[path = "tests/gym_walk_beach.rs"]
 mod gym_walk_beach;
 #[path = "tests/gym_walk_garden.rs"]
@@ -37,10 +52,18 @@ mod gym_walk_stairs;
 mod gym_walk_wading_art;
 #[path = "tests/incisor_gallery_traces.rs"]
 mod incisor_gallery_traces;
+#[path = "tests/keepsakes_phone.rs"]
+mod keepsakes_phone;
+#[path = "tests/keepsakes_story.rs"]
+mod keepsakes_story;
+#[path = "tests/keepsakes_tactics.rs"]
+mod keepsakes_tactics;
 #[path = "tests/league_return_trip.rs"]
 mod league_return_trip;
 #[path = "tests/mankato_terrace_pond.rs"]
 mod mankato_terrace_pond;
+#[path = "tests/master_trials.rs"]
+mod master_trials;
 #[path = "tests/minnesota_badges.rs"]
 mod minnesota_badges;
 #[path = "tests/minnesota_castorock.rs"]
@@ -55,6 +78,8 @@ mod minnesota_starter_return;
 mod minnesota_store_dialogue;
 #[path = "tests/native_city_ports.rs"]
 mod native_city_ports;
+#[path = "tests/northstar_gear.rs"]
+mod northstar_gear;
 
 #[path = "tests/brainerd_lakeside_loop.rs"]
 mod brainerd_lakeside_loop;
@@ -62,6 +87,9 @@ mod brainerd_lakeside_loop;
 #[path = "tests/r16_seed_bank.rs"]
 mod r16_seed_bank;
 
+#[cfg(feature = "voxel-view")]
+#[path = "tests/idle_publication.rs"]
+mod idle_publication;
 #[path = "tests/northstar_dispatch_course.rs"]
 mod northstar_dispatch_course;
 #[path = "tests/r02_working_farmyard.rs"]
@@ -102,6 +130,7 @@ include!("tests/battle_timeline_clock.rs");
 include!("tests/battle_capture_palettes.rs");
 include!("tests/battle_oam_layers.rs");
 include!("tests/minnesota_signature_animations.rs");
+include!("tests/northstar_battles.rs");
 include!("tests/northwoods_signature_controller.rs");
 include!("tests/northwoods_starter_signatures.rs");
 include!("tests/northwoods_fairy_controller.rs");

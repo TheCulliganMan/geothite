@@ -1,0 +1,357 @@
+//! Orthographic tiles for the exposed stone, paths and underground rivers.
+use super::accents::Accent;
+use super::style::Motif;
+use super::{BattleTransitionTile, Color, Site, Style, ice, mix, seed};
+
+pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Color; 64] {
+    let solid = site.outside || style.rock(site.block);
+    let accent = if solid && !site.outside {
+        Accent::at(
+            style,
+            site.x.div_euclid(4),
+            site.y.div_euclid(4),
+            site.block,
+            !site.rock[2],
+        )
+    } else {
+        None
+    };
+    std::array::from_fn(|i| {
+        let x = site.x * 8 + (i % 8) as i32;
+        let y = site.y * 8 + (i / 8) as i32;
+        let source = tile.palette[tile.indices[i] as usize];
+        if solid {
+            let color = bedrock(style, site, x, y);
+            return accent.as_ref().map_or(color, |a| {
+                a.pixel(style, x.rem_euclid(32), y.rem_euclid(32), color)
+            });
+        }
+        if style.motif == Motif::Frost {
+            return ice::pixel(style.map, site.block, u16::from(site.tile), x, y, source)
+                .unwrap_or(source);
+        }
+        let u = x.rem_euclid(16);
+        let v = y.rem_euclid(16);
+        match site.tile {
+            0x01 | 0x16 => floor(style, site, x, y),
+            0x14 => pool(style, site, x, y, source),
+            0x0c | 0x0d | 0x1c | 0x1d => boulder(style, x, y),
+            // This corner has a solid 16px foot below the left bank. The
+            // same numbers in the industrial sheets are machinery instead.
+            0x50..=0x53 if site.block == 0x4d && !special(style, site.block) => {
+                boulder(style, x, y)
+            }
+            0x2a | 0x2b | 0x3a | 0x3b if site.block == 7 => hatch(style, u, v, false),
+            0x22 | 0x23 | 0x32 | 0x33 if site.block == 0x0b => hatch(style, u, v, true),
+            0x05 | 0x07 | 0x0a | 0x0b => {
+                let a = if matches!(site.tile, 5 | 10) {
+                    x.rem_euclid(8)
+                } else {
+                    7 - x.rem_euclid(8)
+                };
+                let b = if matches!(site.tile, 5 | 7) {
+                    y.rem_euclid(8)
+                } else {
+                    7 - y.rem_euclid(8)
+                };
+                match a + b {
+                    0..=3 => style.shadow,
+                    4..=6 => mix(style.rock, style.shadow, 14),
+                    7..=8 => style.rock,
+                    9 => mix(style.ground, style.sun, 8),
+                    _ => mix(style.ground, style.rock, 13),
+                }
+            }
+            // Mixed mine blocks still use the standard bank and ledge
+            // glyphs alongside their own grilles and machinery.
+            0x15 | 0x17 | 0x24..=0x27 => ledge(style, site.tile, x, y),
+            0x36 | 0x37 if !special(style, site.block) => {
+                if u == 0 || u == 15 || v % 4 == 3 {
+                    style.shadow
+                } else if u == 1 || u == 14 {
+                    style.rock
+                } else if v % 4 == 0 {
+                    style.sun
+                } else {
+                    mix(style.ground, style.sun, 6)
+                }
+            }
+            _ => source,
+        }
+    })
+}
+
+// The four boulder quadrants belong to one movement square. A broken
+// upper face and scalloped cast shadow separate them from long ledges.
+fn boulder(s: Style, x: i32, y: i32) -> Color {
+    const STONE: [&[u8; 16]; 16] = [
+        b"     ######     ",
+        b"   ##++++oo##   ",
+        b"  #+**+++ooox#  ",
+        b" #+*++++ooxxox# ",
+        b" #+++oooxoooxx# ",
+        b"#++o+ooxooooxxx#",
+        b"#+oo+oxoooooxxx#",
+        b"#ooooxooooxxxxx#",
+        b"#ooxxooooxxx##x#",
+        b"#oxxxooxxxxxx###",
+        b" #xxxxxxxxxx### ",
+        b" #xx###xx#####. ",
+        b"  ###########.. ",
+        b"   ...........  ",
+        b"     .......    ",
+        b"                ",
+    ];
+    let h = seed(x.div_euclid(16), y.div_euclid(16));
+    let u = x.rem_euclid(16) as usize;
+    let v = y.rem_euclid(16) as usize;
+    let top = if h % 5 == 0 {
+        mix(s.sun, s.glow, 11)
+    } else {
+        s.sun
+    };
+    match STONE[v][if h % 3 == 0 { 15 - u } else { u }] {
+        b'#' => mix(s.shadow, [0; 3], 7),
+        b'.' => mix(s.ground, s.shadow, 13),
+        b'x' => mix(s.rock, s.shadow, 7),
+        b'o' => mix(s.rock, s.ground, 10 + h % 6),
+        b'+' => mix(s.ground, top, 6),
+        b'*' => top,
+        _ => s.ground,
+    }
+}
+
+fn hatch(s: Style, x: i32, y: i32, up: bool) -> Color {
+    let brass = [255, 196, 87];
+    let step = if up { y } else { 15 - y };
+    match (x, y) {
+        (0 | 15, 0 | 15) => s.ground,
+        (0 | 15, _) | (_, 0 | 15) => s.shadow,
+        (1 | 14, _) | (_, 1 | 14) => s.rock,
+        (3 | 11, _) => brass,
+        (4 | 12, _) => [152, 73, 39],
+        (5..=10, _) if step % 4 == 0 => [255, 231, 162],
+        (5..=10, _) if step % 4 == 1 => [191, 112, 53],
+        _ => mix(s.shadow, [0; 3], 17),
+    }
+}
+
+fn margin(site: Site, x: i32, y: i32) -> i32 {
+    let u = x.rem_euclid(8);
+    let v = y.rem_euclid(8);
+    let mut d = 8;
+    // Include the four diagonal cells. Without their contribution each
+    // boulder casts a square cross and banks end in a bright right angle.
+    let corner = |a: i32, b: i32| a.max(b) + a.min(b) / 2 + 1;
+    for (gap, bank) in [
+        v,
+        7 - u,
+        7 - v,
+        u,
+        corner(u, v),
+        corner(7 - u, v),
+        corner(7 - u, 7 - v),
+        corner(u, 7 - v),
+    ]
+    .into_iter()
+    .zip(site.bank)
+    {
+        if bank {
+            d = d.min(gap);
+        }
+    }
+    d
+}
+
+fn special(style: Style, block: u16) -> bool {
+    block >= 0x40
+        && matches!(
+            style.map,
+            "MnIronHaulage"
+                | "MnIronPumpGallery"
+                | "MnIronDrillCore"
+                | "MnIronVentilation"
+                | "MnIronSump"
+        )
+}
+
+// The fracture lines of a shelf run across several blocks. Fold their
+// ends back on themselves so that the strata break into separate crags.
+fn outcrop(s: Style, x: i32, y: i32, base: Color) -> Color {
+    let fold = |t: i32, n: i32| (t.rem_euclid(2 * n) - n).abs();
+    let level = y + fold(x, 69) / 3 - fold(x + 29, 25) / 3 + fold(x, 11) / 4;
+    let layer = level.div_euclid(28);
+    let along = x + layer * 39;
+    let split = seed(along.div_euclid(83), layer);
+    let u = along.rem_euclid(83) - 41;
+    let h = level.rem_euclid(28) - 5;
+    let span = 23 + split % 17;
+    let lip = (u.abs() - span + 11).max(0) / 2;
+    let ridge = h - lip;
+    if u.abs() >= span || ridge < 0 || ridge > (span - u.abs()).min(16) {
+        return base;
+    }
+    let cut = (u + split + h / 3).rem_euclid(17);
+    let tint = match (ridge, cut) {
+        (0, 3..=13) if split % 3 == 0 => return mix(s.rock, s.ground, 5),
+        (0, 2..=15) => 24,
+        (1..=3, 2..=13) => 16,
+        (4, 4..=12) | (8, 7..=11) => 12,
+        (2.., 0..=1) | (5..=7, _) => return mix(s.shadow, [0; 3], 5),
+        (9.., _) => 4,
+        _ => 8,
+    };
+    mix(base, s.rock, tint)
+}
+
+// A narrow light-catching lip surrounds the exposed edges of the rock.
+fn bedrock(s: Style, site: Site, x: i32, y: i32) -> Color {
+    let u = x.rem_euclid(32);
+    let v = y.rem_euclid(32);
+    let band = y + (x.div_euclid(6) + x.div_euclid(17)).rem_euclid(5);
+    let row = band.div_euclid(12);
+    let slab = x + row * 11 + band.rem_euclid(12) / 4;
+    let hash = seed(slab.div_euclid(27), row);
+    let a = slab.rem_euclid(27);
+    let b = band.rem_euclid(12);
+    let seam = a == 0 || b == 0 || (a < 4 && b + a == 4);
+    let base = if seam {
+        0
+    } else if b == 1 && a < 18 {
+        10
+    } else if a < 4 {
+        8
+    } else {
+        2 + hash % 5
+    };
+    let mut depth = 32;
+    for (d, wall) in [v, 31 - u, 31 - v, u].into_iter().zip(site.rock) {
+        if !wall {
+            depth = depth.min(d);
+        }
+    }
+    let dark = mix(s.shadow, s.rock, base + (15 - depth).max(0) / 2);
+    if site.outside {
+        return mix(s.shadow, dark, 19);
+    }
+    let dark = outcrop(s, x, y, dark);
+    if depth > 9 {
+        return dark;
+    }
+    let edge = if !site.rock[2] && depth == 31 - v || !site.rock[0] && depth == v {
+        x
+    } else {
+        y
+    };
+    let p = edge.rem_euclid(17);
+    let bevel = (p - 8).abs() / 3 + seed(edge.div_euclid(17), 7) % 3;
+    let h = depth + bevel;
+    match h {
+        0..=2 => mix(s.shadow, [0; 3], 8),
+        3..=5 if p < 2 => s.shadow,
+        3..=5 => mix(s.shadow, s.rock, 17),
+        6 if p > 2 => mix(s.rock, s.ground, 14),
+        7 if p > 2 => mix(s.rock, s.ground, 4),
+        _ => dark,
+    }
+}
+
+fn ledge(s: Style, id: u8, x: i32, y: i32) -> Color {
+    let (along, high) = match id {
+        0x15 => (y, x.rem_euclid(16)),
+        0x17 => (y, 15 - x.rem_euclid(16)),
+        0x24 => (x, y.rem_euclid(8)),
+        _ => (x, 15 - y.rem_euclid(16)),
+    };
+    let seam = (along + high.div_euclid(6) * 5).rem_euclid(13);
+    let slope = (seam - 6).abs() / 3;
+    let edge = high - slope;
+    let face = mix(s.shadow, s.rock, 16 + seed(along.div_euclid(13), 4) % 16);
+    match edge {
+        ..=0 => s.shadow,
+        1 if seam > 4 => mix(s.rock, s.ground, 13),
+        2..=4 if seam > 1 => face,
+        5 if seam > 1 => mix(s.rock, s.ground, 24),
+        6 if seam > 1 => mix(s.ground, s.sun, 11),
+        7..=12 if seam > 1 => mix(s.rock, s.ground, 8),
+        13.. => mix(s.rock, s.ground, 21),
+        _ => mix(s.shadow, s.rock, 6),
+    }
+}
+
+// Leave long stretches of still floor between small shale flakes,
+// branching cracks and pockets of ground colour.
+fn floor(s: Style, site: Site, x: i32, y: i32) -> Color {
+    let u = x.rem_euclid(32);
+    let v = y.rem_euclid(32);
+    let mut edge = 32;
+    for (d, rock) in [v, 31 - u, 31 - v, u].into_iter().zip(site.rock) {
+        if rock {
+            edge = edge.min(d);
+        }
+    }
+    let row = y.div_euclid(22);
+    let stagger = x + row * 13;
+    let hash = seed(stagger.div_euclid(29), row);
+    let a = stagger.rem_euclid(29) - hash % 14;
+    let b = y.rem_euclid(22) - (hash / 19) % 12;
+    let ripple = (x.div_euclid(5) + y * 2 + (x + y).div_euclid(9) * 3).rem_euclid(61);
+    let base = if ripple < 9 {
+        mix(s.ground, s.sun, 1)
+    } else {
+        s.ground
+    };
+    let tint = mix(
+        base,
+        s.rock,
+        ((10 - edge).max(0) * 2).max((6 - margin(site, x, y)).max(0) * 3),
+    );
+    let light = mix(tint, s.sun, 16);
+    let shade = mix(tint, s.rock, 18);
+    match (a, b) {
+        (3..=6, 2) | (2, 3) | (9..=10, 6) if hash % 4 != 0 => light,
+        (2..=6, 4) | (7, 3) | (9..=11, 7) if hash % 4 != 0 => shade,
+        (3..=6, 3) if hash % 4 != 0 => mix(tint, s.rock, 9),
+        (2..=4, 2) | (5..=6, 3) | (7..=10, 4) | (11, 5) | (6, 5) | (4..=5, 6) if hash % 4 == 0 => {
+            shade
+        }
+        (4, 3) | (7..=9, 5) if hash % 4 == 0 => light,
+        (12, 2) | (1, 7) if hash % 3 == 0 => light,
+        (13, 2) | (2, 7) if hash % 3 == 0 => shade,
+        _ => tint,
+    }
+}
+
+fn pool(s: Style, site: Site, x: i32, y: i32, source: Color) -> Color {
+    let edge = margin(site, x, y);
+    let row = y.div_euclid(9);
+    let ripple = (x + seed(row, 37) % 41).rem_euclid(41);
+    let glint = source[0].max(source[1]) > 104;
+    let current = match (ripple, y.rem_euclid(9)) {
+        (1..=5, 2) | (6..=10, 1) | (25..=28, 6) => 7,
+        (11..=12, 1) | (21..=24, 7) | (15, 3) => 13,
+        (1..=6, 3) | (22..=25, 8) => -3,
+        _ => 0,
+    };
+    let shine = if glint {
+        if ripple < 11 { 5 } else { 2 }
+    } else {
+        0
+    };
+    let deep = mix(
+        s.water,
+        s.shadow,
+        if (x.div_euclid(9) + y.rem_euclid(34)).rem_euclid(19) < 5 {
+            7
+        } else {
+            1
+        },
+    );
+    let shallow = mix(s.water, [78, 222, 224], 14);
+    let rim = mix(s.glow, [137, 232, 255], 22);
+    mix(
+        mix(deep, shallow, (8 - edge) * 3),
+        rim,
+        current + shine + if edge == 1 { 10 } else { 0 },
+    )
+}

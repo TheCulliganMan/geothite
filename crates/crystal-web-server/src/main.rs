@@ -1517,28 +1517,39 @@ mod tests {
         server.abort();
     }
 
-    #[tokio::test]
-    async fn two_real_sockets_invite_trade_battle_and_chat_during_sessions() {
-        let state = test_state();
+    async fn connect_test_trainers(
+        maps: [&str; 2],
+    ) -> Result<(TestSocket, TestSocket, tokio::task::JoinHandle<()>)> {
+        use crystal_net::hosted::{ClientIdentity, WorldIdentity};
+
+        let mut state = test_state();
+        let secret = "0123456789abcdef0123456789abcdef";
+        Arc::make_mut(&mut state.config).auth_secret = Some(secret.into());
         let app = Router::new()
             .route("/v1/ws", get(websocket))
-            .with_state(state.clone());
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        let mut sockets = Vec::new();
-        for player in 1..=2 {
-            let (mut socket, _) = tokio_tungstenite::connect_async(format!("ws://{address}/v1/ws"))
+            .with_state(state);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let address = listener.local_addr()?;
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app)
                 .await
-                .unwrap();
+                .expect("serve test sockets")
+        });
+        let mut sockets = Vec::new();
+        for (player, map) in (1..=2).zip(maps) {
+            let user_id = format!("player-{player}");
+            let token = issue_user_token(secret, &user_id, 60)?;
+            let (mut socket, _) =
+                tokio_tungstenite::connect_async(format!("ws://{address}/v1/ws?token={token}"))
+                    .await?;
             send_test_message(
                 &mut socket,
                 ClientMessage::Hello {
                     protocol_version: PROTOCOL_VERSION,
-                    identity: crystal_net::hosted::ClientIdentity {
-                        user_id: format!("player-{player}"),
+                    identity: ClientIdentity {
+                        user_id,
                         display_name: format!("Trainer {player}"),
-                        world: crystal_net::hosted::WorldIdentity {
+                        world: WorldIdentity {
                             world_id: "world".into(),
                             modpack: ModpackIdentity {
                                 id: "core".into(),
@@ -1553,7 +1564,7 @@ mod tests {
             send_test_message(
                 &mut socket,
                 ClientMessage::Presence {
-                    map: "town".into(),
+                    map: map.into(),
                     tile_x: player,
                     tile_y: 0,
                     direction: "right".into(),
@@ -1562,8 +1573,129 @@ mod tests {
             .await;
             sockets.push(socket);
         }
-        let mut b = sockets.pop().unwrap();
-        let mut a = sockets.pop().unwrap();
+        let b = sockets.pop().expect("second trainer connected");
+        let a = sockets.pop().expect("first trainer connected");
+        Ok((a, b, server))
+    }
+
+    async fn accept_test_invitation(
+        a: &mut TestSocket,
+        b: &mut TestSocket,
+        mode: MatchMode,
+    ) -> Uuid {
+        let ServerMessage::InteractionRequest {
+            request_id,
+            kind,
+            from_user_id,
+            ..
+        } = receive_test_message(b, "interaction_request").await
+        else {
+            unreachable!()
+        };
+        assert_eq!(kind, mode);
+        assert_eq!(from_user_id, "player-1");
+        send_test_message(
+            b,
+            ClientMessage::InteractionResponse {
+                request_id,
+                target_user_id: from_user_id,
+                accepted: true,
+            },
+        )
+        .await;
+        let ServerMessage::MatchFound {
+            session_id,
+            mode: matched,
+            ..
+        } = receive_test_message(a, "match_found").await
+        else {
+            unreachable!()
+        };
+        assert_eq!(matched, mode);
+        assert!(matches!(
+            receive_test_message(b, "match_found").await,
+            ServerMessage::MatchFound { session_id: peer, mode: peer_mode, .. }
+                if peer == session_id && peer_mode == mode
+        ));
+        session_id
+    }
+
+    #[tokio::test]
+    async fn real_sockets_link_club_battle_across_maps() -> Result<()> {
+        let (mut a, mut b, server) = connect_test_trainers(["town", "forest"]).await?;
+        let kind = MatchMode::Battle;
+        send_test_message(&mut b, ClientMessage::LinkOffer { kind: Some(kind) }).await;
+        assert!(matches!(
+            receive_test_message(&mut b, "link_board").await,
+            ServerMessage::LinkBoard {
+                own: Some(MatchMode::Battle),
+                total: 0,
+                ..
+            }
+        ));
+        send_test_message(&mut a, ClientMessage::LinkList { offset: 0 }).await;
+        let ServerMessage::LinkBoard { offers, total, .. } =
+            receive_test_message(&mut a, "link_board").await
+        else {
+            unreachable!()
+        };
+        assert_eq!(total, 1);
+        assert_eq!(offers.len(), 1);
+        let offer = offers.into_iter().next().expect("one advertised trainer");
+        assert_eq!(offer.user_id, "player-2");
+        assert_eq!(offer.display_name, "Trainer 2");
+        assert_eq!(offer.kind, kind);
+        send_test_message(
+            &mut a,
+            ClientMessage::LinkRequest {
+                target_user_id: offer.user_id,
+                kind: offer.kind,
+            },
+        )
+        .await;
+        let session_id = accept_test_invitation(&mut a, &mut b, kind).await;
+        for (socket, outcome) in [
+            (&mut a, MatchOutcome::Local),
+            (&mut b, MatchOutcome::Remote),
+        ] {
+            send_test_message(
+                socket,
+                ClientMessage::Result {
+                    session_id,
+                    outcome,
+                },
+            )
+            .await;
+        }
+        for socket in [&mut a, &mut b] {
+            assert_eq!(
+                receive_test_message(socket, "result_settled").await,
+                ServerMessage::ResultSettled {
+                    session_id,
+                    winner_user_id: Some("player-1".into()),
+                    ranked: false,
+                }
+            );
+            send_test_message(socket, ClientMessage::LinkList { offset: 0 }).await;
+            assert_eq!(
+                receive_test_message(socket, "link_board").await,
+                ServerMessage::LinkBoard {
+                    offset: 0,
+                    total: 0,
+                    own: None,
+                    offers: Vec::new(),
+                }
+            );
+        }
+        a.close(None).await?;
+        b.close(None).await?;
+        server.abort();
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn two_real_sockets_invite_trade_battle_and_chat_during_sessions() -> Result<()> {
+        let (mut a, mut b, server) = connect_test_trainers(["town", "town"]).await?;
         receive_test_message(&mut a, "presence").await;
         receive_test_message(&mut b, "presence").await;
         for mode in [MatchMode::Trade, MatchMode::Battle, MatchMode::TimeCapsule] {
@@ -1575,34 +1707,7 @@ mod tests {
                 },
             )
             .await;
-            let ServerMessage::InteractionRequest {
-                request_id, kind, ..
-            } = receive_test_message(&mut b, "interaction_request").await
-            else {
-                unreachable!()
-            };
-            assert_eq!(kind, mode);
-            send_test_message(
-                &mut b,
-                ClientMessage::InteractionResponse {
-                    request_id,
-                    target_user_id: "player-1".into(),
-                    accepted: true,
-                },
-            )
-            .await;
-            let ServerMessage::MatchFound {
-                session_id,
-                mode: matched,
-                ..
-            } = receive_test_message(&mut a, "match_found").await
-            else {
-                unreachable!()
-            };
-            assert_eq!(matched, mode);
-            assert!(
-                matches!(receive_test_message(&mut b, "match_found").await, ServerMessage::MatchFound { session_id: peer, .. } if peer == session_id)
-            );
+            let session_id = accept_test_invitation(&mut a, &mut b, mode).await;
             send_test_message(
                 &mut a,
                 ClientMessage::Chat {
@@ -1649,9 +1754,10 @@ mod tests {
             receive_test_message(&mut a, "result_settled").await;
             receive_test_message(&mut b, "result_settled").await;
         }
-        a.close(None).await.unwrap();
-        b.close(None).await.unwrap();
+        a.close(None).await?;
+        b.close(None).await?;
         server.abort();
+        Ok(())
     }
 
     #[tokio::test]

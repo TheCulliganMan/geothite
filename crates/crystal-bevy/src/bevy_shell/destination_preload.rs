@@ -7,12 +7,27 @@ mod streaming;
 #[derive(Resource, Default)]
 pub(super) struct PublishedDestination {
     key: Option<u64>,
+    destination_blocks: connected_world_sources::BlockIdentity,
+    stream_blocks: connected_world_sources::BlockIdentity,
     actor_map: String,
     anchor: Option<(String, TilePosition)>,
     snapshot: Option<Arc<RuntimeShellSnapshot>>,
     last_error: Option<String>,
     stream_key: Option<u64>,
     stream_target: Option<crystal_voxel_view::WorldStreamTarget>,
+}
+
+impl PublishedDestination {
+    // A doorway request owns its actor warmup. Keep the independent outdoor
+    // coverage request and already prepared scenes intact while a bridge waits.
+    fn clear_destination(&mut self, request: &mut crystal_voxel_view::DestinationPreload) {
+        request.frame = None;
+        request.actor_sources.clear();
+        self.actor_map.clear();
+        self.anchor = None;
+        self.last_error = None;
+        self.key = None;
+    }
 }
 
 fn is_outdoors(map: &crate::RuntimeMapCatalogSnapshot) -> bool {
@@ -74,6 +89,12 @@ fn exterior_destination(
         }
     }
     None
+}
+
+// Minnesota's live outdoor window already covers the distant approaches.
+// Reserve the extra full-scene build for the last twelve movement squares.
+fn approaching_connection(map: &str, distance: i32) -> bool {
+    distance <= if map.starts_with("Mn") { 12 } else { 40 }
 }
 
 // Keep one nearby destination warm. Indoors, retain the exterior lookahead
@@ -145,8 +166,7 @@ fn destination(
                 "east" if (0..th).contains(&(y - offset)) => (width - x, 0, y - offset),
                 _ => return None,
             };
-            // Start before the boundary enters view; only one hidden scene is resident.
-            if distance > 40 {
+            if !approaching_connection(&current.map_name, distance) {
                 return None;
             }
             Some((distance, target, TilePosition::new(ax as i16, ay as i16)))
@@ -201,6 +221,7 @@ pub(super) fn publish(
         &mut images,
     );
     let Some((map, mut arrival)) = destination(snapshot) else {
+        previous.clear_destination(&mut request);
         return;
     };
     // Preserve in-flight work across small movements parallel to a boundary.
@@ -225,17 +246,13 @@ pub(super) fn publish(
     snapshot.trainer.player_gender.hash(&mut hash);
     snapshot.script_events.variable_sprites.hash(&mut hash);
     // Include all contributing map writes, including a connected neighbor.
-    for (source, x, y) in
-        connected_render_map_placements_to_depth(&map.map_name, &snapshot.maps, None)
-            .unwrap_or_default()
-    {
-        source.blocks.hash(&mut hash);
-        x.hash(&mut hash);
-        y.hash(&mut hash);
-    }
+    previous
+        .destination_blocks
+        .get(&map.map_name, &snapshot.maps)
+        .hash(&mut hash);
     let key = hash.finish();
     if previous.key == Some(key) {
-        if previous.actor_map != snapshot.overworld.map_name {
+        if request.frame.is_some() && previous.actor_map != snapshot.overworld.map_name {
             request.actor_sources = lookahead_actor_sources(snapshot, &runtime, map);
             previous.actor_map = snapshot.overworld.map_name.clone();
         }
@@ -256,23 +273,18 @@ pub(super) fn publish(
             previous.actor_map = snapshot.overworld.map_name.clone();
             request.frame = Some(frame);
             previous.anchor = Some((map.map_name.clone(), arrival));
-            previous.key = Some(key);
-        }
-        Err(error) if error.is::<bridge_source_overlay::BridgePrewarmUnavailable>() => {
-            // Never leave a previous two-layer request available for a bridge.
-            request.frame = None;
-            previous.anchor = None;
-            previous.last_error = None;
-            previous.key = Some(key);
         }
         Err(error) => {
-            // Speculation must not block a real warp. The ordinary renderer
-            // still validates and builds its actual destination on arrival.
-            previous.last_error = Some(format!("{error:#}"));
-            bevy::log::warn!("outdoor preload source unavailable: {error:#}");
-            previous.key = Some(key);
+            previous.clear_destination(&mut request);
+            if !error.is::<bridge_source_overlay::BridgePrewarmUnavailable>() {
+                previous.last_error = Some(format!("{error:#}"));
+                bevy::log::warn!("outdoor preload source unavailable: {error:#}");
+            }
         }
     }
+    // A bridge requires the live three-layer renderer. Avoid speculative
+    // retries of that same unavailable drawing on every snapshot.
+    previous.key = Some(key);
 }
 
 // Keep characters on the immediate indoor waypoint warm as well as the
@@ -326,13 +338,12 @@ fn actor_sources(
     runtime: &BevyRuntimeShell,
     map: &crate::RuntimeMapCatalogSnapshot,
 ) -> Vec<Arc<str>> {
-    let mut sources = vec![Arc::from(
-        if snapshot.trainer.player_gender == PLAYER_GENDER_FEMALE {
-            "kris"
-        } else {
-            "chris"
-        },
-    )];
+    let player = if snapshot.trainer.player_gender == PLAYER_GENDER_FEMALE {
+        "kris"
+    } else {
+        "chris"
+    };
+    let mut sources = vec![Arc::from(northstar_models::player(&map.map_name, player))];
     for object in &map.objects {
         let bitmap = resolve_visible_object_sprite_asset_id(
             &runtime.asset_root,
@@ -340,8 +351,8 @@ fn actor_sources(
             &snapshot.script_events.variable_sprites,
             &snapshot.presentation.menu_icons,
         );
-        sources.push(Arc::from(visible_map_object_model_source_from_data(
-            runtime.shell.runtime().data(),
+        sources.push(Arc::from(northstar_models::field(
+            runtime.shell.runtime(),
             &map.map_name,
             object,
             &object.sprite,
@@ -408,12 +419,14 @@ pub(super) fn source_frame(
             height: i32::from(map.attributes.height) * 4,
         });
     }
+    timber_rooms::prepare(&sources, cache, images)?;
     if bridge_source_overlay::scene_has_bridge(&sources)? {
         return Err(bridge_source_overlay::BridgePrewarmUnavailable.into());
     }
     let (w, h) = (window.size.x as i16, window.size.y as i16);
     let mut tiles = Vec::with_capacity(w as usize * h as usize);
-    let mut visual_sources = authored_visual_sources::Projection::default();
+    let mut visual_sources =
+        authored_visual_sources::Projection::prepare(runtime.shell.runtime(), &sources);
     let mut handles = Vec::with_capacity(tiles.capacity());
     let restless = snapshot
         .progression
@@ -429,18 +442,28 @@ pub(super) fn source_frame(
             let art = &cache.cache[&source.art_key];
             let (block, sub_x, sub_y, index, texture, priority, _) =
                 source_tile_art(source, art, sx, sy, runtime.lcd_animation_frame, restless)?;
+            let mut shape = visual_sources.source(
+                &runtime.asset_root,
+                &source.tileset.tileset_id,
+                block,
+                sub_x,
+                sub_y,
+                index,
+            )?;
+            art.rooms.shape(source, sx, sy, &mut shape);
+            let (index, texture) = authored_visual_sources::boundary_water(
+                &source.tileset.tileset_id,
+                art,
+                &shape,
+                index,
+                runtime.lcd_animation_frame,
+            )
+            .unwrap_or((index, texture));
             handles.push(texture.clone());
             tiles.push(crystal_render_api::VisualTile {
                 column: column as u32,
                 row: row as u32,
-                source: visual_sources.source(
-                    &runtime.asset_root,
-                    &source.tileset.tileset_id,
-                    block,
-                    sub_x,
-                    sub_y,
-                    index,
-                )?,
+                source: shape,
                 texture,
                 priority,
                 animation_frames: art
@@ -452,7 +475,12 @@ pub(super) fn source_frame(
         }
     }
     let ledges = terrain_ledges::collect(&sources, runtime.shell.runtime().data())?;
-    let datum = terrain_ledges::datum(&sources, runtime.shell.runtime(), &ledges)?;
+    let datum = terrain_ledges::datum(
+        &sources,
+        runtime.shell.runtime(),
+        &ledges,
+        &mut visual_sources,
+    )?;
     let mut identity = std::collections::hash_map::DefaultHasher::new();
     period.hash(&mut identity);
     for tile in &tiles {
@@ -475,7 +503,7 @@ pub(super) fn source_frame(
         terrace_datum: datum,
         terrain_revision: revision,
         grid_origin: window.origin,
-        map_texture: compose_visual_world_tiles(&handles, w as usize, h as usize, None, images),
+        map_texture: marais_atlas::compose(&handles, &sources, window, None, images),
         center: Vec2::ZERO,
         view_center: Vec2::ZERO,
         viewport_size: Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT),
@@ -492,6 +520,51 @@ pub(super) fn source_frame(
 mod tests {
     use super::*;
     include!("world_stream_support_tests.rs");
+
+    #[test]
+    fn minnesota_connections_prefetch_only_on_the_near_approach() {
+        for map in ["MnWinona", "MnR01C00R00"] {
+            assert!(approaching_connection(map, 12));
+            assert!(!approaching_connection(map, 13));
+        }
+        assert!(approaching_connection("Route29", 40));
+        assert!(!approaching_connection("Route29", 41));
+    }
+
+    #[test]
+    fn clearing_a_stale_doorway_keeps_streamed_coverage() {
+        let mut previous = PublishedDestination {
+            key: Some(4),
+            stream_key: Some(9),
+            actor_map: "MnWinona".into(),
+            anchor: Some(("MnWinonaHome1F".into(), TilePosition::new(7, 6))),
+            ..default()
+        };
+        let mut request = crystal_voxel_view::DestinationPreload {
+            frame: Some(default()),
+            actor_sources: vec!["mom".into()],
+            stream_frame: Some(crystal_render_api::VisualWorldFrame {
+                map_id: "MnWinona".into(),
+                ..default()
+            }),
+            ..default()
+        };
+        previous.clear_destination(&mut request);
+        assert!(request.frame.is_none() && request.actor_sources.is_empty());
+        assert!(previous.key.is_none() && previous.anchor.is_none());
+        assert!(previous.actor_map.is_empty());
+        assert_eq!(previous.stream_key, Some(9));
+        assert_eq!(
+            request
+                .stream_frame
+                .as_ref()
+                .expect("outdoor window")
+                .map_id
+                .as_ref(),
+            "MnWinona"
+        );
+    }
+
     #[test]
     fn routes_preload_connected_arrivals_in_source_coordinates() {
         let root = AssetRoot::new(

@@ -1,4 +1,4 @@
-//! Retain GPU storage for composed RGBA surfaces and upload their changed region.
+//! Retain CPU and GPU storage for composed RGBA surfaces and upload changed regions.
 use bevy::{
     asset::{AssetEvent, AssetId, Assets, RenderAssetUsages},
     extract::{Extract, ExtractSchedule},
@@ -16,6 +16,9 @@ use bevy::{
     },
 };
 use std::collections::{HashMap, HashSet};
+
+mod tile_edits;
+pub use tile_edits::TileEdits;
 
 const LABEL: &str = "crystal-streamed-rgba";
 
@@ -41,6 +44,7 @@ pub fn is_streamed_image(image: &Image) -> bool {
 }
 
 pub(super) fn install(app: &mut App) {
+    app.add_message::<TileEdits>();
     let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
         return;
     };
@@ -60,65 +64,100 @@ pub(super) fn install(app: &mut App) {
 
 #[derive(Resource, Default)]
 struct PendingImages {
-    changed: Vec<(AssetId<Image>, Image)>,
+    changed: Vec<(AssetId<Image>, Upload)>,
     removed: HashSet<AssetId<Image>>,
 }
+
+enum Upload {
+    Create,
+    Regions(Vec<changed_region::Rect>),
+}
+
 #[derive(Resource, Default)]
-struct ResidentImages(HashMap<AssetId<Image>, (UVec2, TextureFormat, Vec<u8>)>);
+struct ResidentImages(HashMap<AssetId<Image>, Image>);
+
+impl ResidentImages {
+    fn stage(&mut self, id: AssetId<Image>, image: &Image, edits: Option<&TileEdits>) -> Upload {
+        let size = image.size();
+        let data = image
+            .data
+            .as_deref()
+            .expect("streamed images retain CPU pixels");
+        assert_eq!(data.len(), size.x as usize * size.y as usize * 4);
+        if let Some(old) = self.0.get_mut(&id)
+            && old.size() == size
+            && old.texture_descriptor.format == image.texture_descriptor.format
+        {
+            // Extract owns the render world. Update its mirror in place before
+            // releasing the main world, avoiding a full atlas clone per tick.
+            let mirror = old.data.as_deref_mut().expect("resident image pixels");
+            if let Some(rectangles) = edits.and_then(|e| e.update(mirror, data, size)) {
+                return Upload::Regions(rectangles);
+            }
+            Upload::Regions(changed_region::update(mirror, data, size.x as usize))
+        } else {
+            self.0.insert(id, image.clone());
+            Upload::Create
+        }
+    }
+}
 
 fn extract_images(
     mut events: Extract<MessageReader<AssetEvent<Image>>>,
+    mut edits: Extract<MessageReader<TileEdits>>,
     images: Extract<Res<Assets<Image>>>,
     mut pending: ResMut<PendingImages>,
+    mut resident: ResMut<ResidentImages>,
 ) {
-    let mut changed = HashSet::new();
+    // Added/recreated images, multiple mutable borrows and ordinary writers
+    // must always use the complete comparison. A hint is never an update.
+    let mut changes = tile_edits::Changes::new(edits.read());
     for event in events.read() {
         match event {
-            AssetEvent::Added { id } | AssetEvent::Modified { id } => {
-                changed.insert(*id);
-            }
+            AssetEvent::Added { id } => changes.full(*id),
+            AssetEvent::Modified { id } => changes.modified(*id),
             AssetEvent::Removed { id } | AssetEvent::Unused { id } => {
-                pending.removed.insert(*id);
+                if resident.0.remove(id).is_some() {
+                    pending.removed.insert(*id);
+                }
             }
             AssetEvent::LoadedWithDependencies { .. } => {}
         }
     }
-    for id in changed {
-        if let Some(image) = images.get(id) {
-            if is_streamed_image(image) {
-                pending.changed.push((id, image.clone()));
-            }
+    for (id, edits) in changes.uploads() {
+        if let Some(image) = images.get(id)
+            && is_streamed_image(image)
+        {
+            pending.changed.push((id, resident.stage(id, image, edits)));
         }
     }
 }
 
 fn upload_images(
     mut pending: ResMut<PendingImages>,
-    mut resident: ResMut<ResidentImages>,
+    resident: Res<ResidentImages>,
     mut gpu_images: ResMut<RenderAssets<GpuImage>>,
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
 ) {
     for id in pending.removed.drain() {
-        if resident.0.remove(&id).is_some() {
-            gpu_images.remove(id);
-        }
+        gpu_images.remove(id);
     }
-    for (id, image) in pending.changed.drain(..) {
+    for (id, upload) in pending.changed.drain(..) {
+        let Some(image) = resident.0.get(&id) else {
+            continue;
+        };
         let size = image.size();
-        let format = image.texture_descriptor.format;
         let data = image
             .data
             .as_ref()
             .expect("streamed images retain CPU pixels");
-        assert_eq!(data.len(), size.x as usize * size.y as usize * 4);
-        if let Some((old_size, old_format, old_data)) = resident.0.get(&id)
-            && *old_size == size
-            && *old_format == image.texture_descriptor.format
+        if let Upload::Regions(rectangles) = upload
             && let Some(gpu) = gpu_images.get(id)
         {
-            if let Some([x, y, width, height]) = changed_rect(old_data, data, size.x as usize) {
+            for [x, y, width, height] in rectangles {
                 let offset = (y * size.x as usize + x) * 4;
+                let end = offset + ((height - 1) * size.x as usize + width) * 4;
                 queue.write_texture(
                     TexelCopyTextureInfo {
                         texture: &gpu.texture,
@@ -130,7 +169,7 @@ fn upload_images(
                         },
                         aspect: TextureAspect::All,
                     },
-                    &data[offset..],
+                    &data[offset..end],
                     TexelCopyBufferLayout {
                         offset: 0,
                         bytes_per_row: Some(size.x * 4),
@@ -159,26 +198,17 @@ fn upload_images(
                 GpuImage {
                     texture,
                     texture_view,
-                    texture_descriptor: image.texture_descriptor,
-                    texture_view_descriptor: image.texture_view_descriptor,
+                    texture_descriptor: image.texture_descriptor.clone(),
+                    texture_view_descriptor: image.texture_view_descriptor.clone(),
                     had_data: true,
                     sampler: device.create_sampler(&sampler.as_wgpu()),
                 },
             );
         }
-        resident.0.insert(
-            id,
-            (
-                size,
-                format,
-                image.data.expect("streamed images retain CPU pixels"),
-            ),
-        );
     }
 }
 
 mod changed_region;
-use changed_region::changed_rect;
 
 #[cfg(test)]
 mod gpu_tests {
@@ -196,12 +226,24 @@ mod gpu_tests {
             window::{ExitCondition, WindowPlugin},
         };
         let mut app = App::new();
-        app.add_plugins(DefaultPlugins.set(WindowPlugin {
+        let plugins = DefaultPlugins.set(WindowPlugin {
             primary_window: None,
             exit_condition: ExitCondition::DontExit,
             ..default()
-        }))
-        .add_plugins(crate::VisualWorldRenderPlugin);
+        });
+        // This test reads RenderApp directly after each update. A workspace
+        // build can enable Bevy's render thread through another package.
+        #[cfg(not(target_arch = "wasm32"))]
+        let plugins = {
+            use bevy::render::pipelined_rendering::PipelinedRenderingPlugin;
+            if plugins.contains::<PipelinedRenderingPlugin>() {
+                plugins.disable::<PipelinedRenderingPlugin>()
+            } else {
+                plugins
+            }
+        };
+        app.add_plugins(plugins)
+            .add_plugins(crate::VisualWorldRenderPlugin);
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
         while app.plugins_state() != PluginsState::Ready {
             assert!(
@@ -213,14 +255,18 @@ mod gpu_tests {
         }
         app.finish();
         app.cleanup();
+        // Cross two upload boundaries and exercise unaligned source rows.
+        const WIDTH: usize = 520;
+        const STRIDE: usize = WIDTH * 4;
+        const PADDED: usize = STRIDE.div_ceil(256) * 256;
         let mut image = Image::new(
             Extent3d {
-                width: 8,
+                width: WIDTH as u32,
                 height: 8,
                 depth_or_array_layers: 1,
             },
             TextureDimension::D2,
-            [128, 64, 32, 255].repeat(64),
+            [128, 64, 32, 255].repeat(WIDTH * 8),
             TextureFormat::Rgba8Unorm,
             RenderAssetUsages::default(),
         );
@@ -239,13 +285,30 @@ mod gpu_tests {
             assert_eq!(gpu.texture_descriptor.format, TextureFormat::Rgba8Unorm);
             (gpu.texture.id(), gpu.texture_view.id())
         };
-        app.world_mut()
-            .resource_mut::<Assets<Image>>()
-            .get_mut(&handle)
-            .unwrap()
-            .data
-            .as_mut()
-            .unwrap()[2] = 96;
+        {
+            let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+            let mut image = images.get_mut(&handle).expect("streamed mask");
+            let pixels = image.data.as_mut().expect("CPU mask");
+            for offset in [2, STRIDE * 5 + 66, STRIDE * 2 + 1024, STRIDE * 8 - 1] {
+                pixels[offset] = 96;
+            }
+        }
+        for _ in 0..2 {
+            app.update();
+        }
+        // Now change two distant tiles through the sparse producer path.
+        // The earlier normal edit in the middle must survive byte for byte.
+        {
+            let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+            let mut image = images.get_mut(&handle).expect("streamed mask");
+            let pixels = image.data.as_mut().expect("CPU mask");
+            pixels[STRIDE * 2 + 1] = 145;
+            pixels[STRIDE * 8 - 2] = 29;
+        }
+        let mut edits = TileEdits::new(handle.id(), UVec2::new(WIDTH as u32 / 8, 1));
+        edits.include(0, 0);
+        edits.include(WIDTH as u32 / 8 - 1, 0);
+        app.world_mut().write_message(edits);
         for _ in 0..2 {
             app.update();
         }
@@ -268,7 +331,7 @@ mod gpu_tests {
         let queue = render.resource::<RenderQueue>();
         let readback = device.create_buffer(&BufferDescriptor {
             label: Some("phase-mask-test"),
-            size: 256 * 8,
+            size: (PADDED * 8) as u64,
             usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -284,12 +347,12 @@ mod gpu_tests {
                 buffer: &readback,
                 layout: TexelCopyBufferLayout {
                     offset: 0,
-                    bytes_per_row: Some(256),
+                    bytes_per_row: Some(PADDED as u32),
                     rows_per_image: None,
                 },
             },
             Extent3d {
-                width: 8,
+                width: WIDTH as u32,
                 height: 8,
                 depth_or_array_layers: 1,
             },
@@ -310,8 +373,8 @@ mod gpu_tests {
             let expected = images.get(&handle).unwrap().data.as_ref().unwrap();
             for row in 0..8 {
                 assert_eq!(
-                    &bytes[row * 256..row * 256 + 32],
-                    &expected[row * 32..row * 32 + 32]
+                    &bytes[row * PADDED..row * PADDED + STRIDE],
+                    &expected[row * STRIDE..row * STRIDE + STRIDE]
                 );
             }
         }

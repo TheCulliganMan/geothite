@@ -1,12 +1,18 @@
 # Mothlight Lodge
 
-An optional lodge on Cedar Approach, north of Grand Marais. The ground floor is a long dining hall with a continuous painted moth-wing vault, a broad river-stone fireplace, tall windows, navy tablecloths, bentwood chairs, star lamps and a midnight-blue runner. Upstairs, three red-quilted cedar beds sit under the painted eaves. The exterior is an original eight-block-wide cedar building with tall red-trimmed windows and a central entrance tower.
+An optional lodge on Cedar Approach, north of Grand Marais. Look for the gold moth above the front steps. Inside, two painted moths flank a river-stone hearth. Six pairs of socks hang below a star medallion. The gold moth reappears in the midnight runner and the loft rug. Upstairs, three beds have ruby, spruce and midnight star quilts beside windows overlooking the lake.
 
 The visual reference is [Naniboujou's dining room](https://www.naniboujou.com/about/) and its [cedar exterior](https://www.naniboujou.com/wp-content/uploads/nani-9-2020-1024x683.jpg). The [architect's interior photograph](https://mgerwingarch.com/m-gerwing/2018/8/16/naniboujou-lodge-minnesota) informed the saturated orange, gold, navy and green, large connected mural surfaces, stone hearth and blue linens. Moth wings and star patterns are original Northstar artwork. This is a native north-up 2D interior, not a perspective renderer.
 
 Eight dining groups each span four metatiles: a round blue table and four inward-facing chairs. Seats and tabletops block walking; the corners and broad aisles remain traversable.
 
-The entry forecourt uses staggered flagstones, cedar benches and spruce planters. Broad woven gold diamonds frame the wall murals. All art uses four shade indices per 8×8 tile, native RGB555 colors and at most eight palettes per tileset; the indoor pigments share a warm cream highlight and dark ink.
+The forecourt has staggered flagstones, cedar benches and spruce planters. Red lancet windows, paired dormers and brass lamps frame the entrance. Inside, amber fretwork and lake-green diamonds run along the beams. The lodge uses four shades per 8×8 tile and eight native RGB555 palettes per tileset. The indoor pigments share a warm cream highlight and dark ink.
+
+## Mothlight scenery edition
+
+The [regional artwork and build guide](../../revisions/scenery-v01/README.md) covers the Keepsakes-based edition, including the battle café. The cake clue now has a raspberry-stained plate. The open cookbook and a corner of checked cloth distinguish the two bookcases. Recessing the cases opens the aisle at `(2–5,24)`, so both corners behind the southwest table are reachable. The actions remain on row 25.
+
+The original Crossings and café builds below document earlier releases. Their checksums identify those archives. The current art sources produce different pixels.
 
 ## Play
 
@@ -25,7 +31,7 @@ Coordinates below are 16px walking tiles, not 32px metatiles.
 
 `layout.json`, `dialogue.json`, `art.json` and `hall.pal` are editable authoring sources. The indexed art stamps each contain 32×32 pixels, four shade indices, a palette per 8×8 cell, and explicit collision quadrants. The Rust compiler deduplicates glyphs into private 256-glyph native atlases. Old source atlases are never modified. No extracted source catalog or compiled pack is tracked.
 
-## Build and review
+## Original Crossings build and review
 
 The builder requires the exact Crossings content identity and writes only a fresh ignored output:
 

@@ -1,0 +1,222 @@
+//! Enamel trade signs and landmark silhouettes.
+
+use super::{BRASS, GOLD, IVORY, Kind, LIGHT, LINE, LIT, SNOW, Sprite};
+
+// Nine-pixel pictograms stay legible on a single 160×144 LCD.
+const HEART: [&str; 9] = [
+    ".........",
+    ".##...##.",
+    "#########",
+    "#o#######",
+    "#########",
+    ".#######.",
+    "..#####..",
+    "...###...",
+    "....#....",
+];
+const GEAR: [&str; 9] = [
+    "...###...",
+    ".#.###.#.",
+    ".#######.",
+    "###...###",
+    "###.o.###",
+    "###...###",
+    ".#######.",
+    ".#.###.#.",
+    "...###...",
+];
+const BAG: [&str; 9] = [
+    "...###...",
+    "..#...#..",
+    "..#...#..",
+    ".#######.",
+    ".#o#####.",
+    ".##ooo##.",
+    ".#######.",
+    ".#######.",
+    "#########",
+];
+const CUP: [&str; 9] = [
+    ".#######.",
+    "#.#####.#",
+    "#.#o###.#",
+    ".#######.",
+    "...###...",
+    "....#....",
+    "....#....",
+    "..#####..",
+    ".#######.",
+];
+const PINE: [&str; 9] = [
+    "....#....",
+    "...###...",
+    "..#####..",
+    "...###...",
+    ".#######.",
+    "..#####..",
+    ".#######.",
+    "#########",
+    "....#....",
+];
+const SAIL: [&str; 9] = [
+    "....#....",
+    "...##....",
+    "..###.#..",
+    "..###.##.",
+    ".####.###",
+    "#####.###",
+    "....#....",
+    "#########",
+    ".#######.",
+];
+const MOON: [&str; 9] = [
+    "...###...",
+    "..##.....",
+    ".###...o.",
+    "###...ooo",
+    "###....o.",
+    "####.....",
+    ".#####..#",
+    "..######.",
+    "...####..",
+];
+const BOOK: [&str; 9] = [
+    ".........",
+    "###...###",
+    "#oo###oo#",
+    "#ooo#ooo#",
+    "#ooo#ooo#",
+    "#ooo#ooo#",
+    "#ooo#ooo#",
+    "###o#o###",
+    "...###...",
+];
+const STAR: [&str; 9] = [
+    "....#....",
+    "....#....",
+    "...###...",
+    "..#####..",
+    "####o####",
+    "..#####..",
+    "...###...",
+    "....#....",
+    "....#....",
+];
+const MILK: [&str; 9] = [
+    "..#####..",
+    "...###...",
+    "...###...",
+    "..#####..",
+    ".#######.",
+    ".#ooooo#.",
+    ".#ooooo#.",
+    ".#######.",
+    ".#######.",
+];
+
+impl Sprite {
+    pub(super) fn workshop(&self) -> bool {
+        [
+            "MN_MINNEAPOLIS_TOOL_WORKSHOP",
+            "MN_DULUTH_HARBOR_WORKSHOP",
+            "MN_DULUTH_X_TOOLEXCHANGE",
+            "MN_SPX_EAST_WORKSHOP",
+            "MnR02ToolShed",
+        ]
+        .iter()
+        .any(|target| self.is_site(target))
+    }
+
+    fn enamel(&self) -> ([&'static str; 9], super::Ink, super::Ink) {
+        use Kind::*;
+        match self.kind {
+            Clinic => (HEART, SNOW | LIT, 0xe82448 | LIT),
+            Shop if self.workshop() => (GEAR, self.roof[0], GOLD | LIT),
+            Market | Shop => (BAG, LIGHT | LIT, self.roof[1]),
+            Arena => (CUP, self.roof[0], GOLD | LIT),
+            Lodge => (PINE, IVORY[4], super::PINE[1]),
+            Books => (BOOK, self.roof[1], GOLD | LIT),
+            Harbor => (SAIL, self.roof[1], SNOW | LIT),
+            Inn => (MOON, self.roof[0], GOLD | LIT),
+            Barn => (MILK, super::BERRY[1], SNOW),
+            Station => (STAR, LIGHT | LIT, LINE),
+
+            _ => (STAR, self.roof[1], GOLD | LIT),
+        }
+    }
+
+    pub(super) fn trade_sign(&mut self, x: i32, y: i32) {
+        let (icon, face, ink) = self.enamel();
+        let w = if self.kind == Kind::Bakery { 21 } else { 17 };
+        let left = x - w / 2;
+        self.rect(left - 1, y - 8, w + 2, 18, LINE);
+        self.rect(left - 2, y - 6, w + 4, 14, LINE);
+        self.rect(left, y - 7, w, 15, BRASS);
+        self.rect(left - 1, y - 5, w + 2, 11, GOLD);
+        self.rect(left, y - 5, w, 11, face);
+        self.rect(left + 1, y - 6, w - 2, 13, face);
+        self.rect(left, y - 7, w, 1, LIGHT);
+        if self.kind == Kind::Bakery {
+            self.display(x - 7, y + 3, 15);
+        } else {
+            self.pictogram(x, y, icon, ink);
+        }
+        for dx in [-6, 6] {
+            self.courses(x + dx - 1, y - 11, 3, &[LINE, BRASS, LINE, GOLD]);
+        }
+    }
+
+    pub(super) fn medal(&mut self, x: i32, y: i32) {
+        let (icon, face, ink) = self.enamel();
+        for dy in -9i32..=9 {
+            let r = [9, 9, 9, 8, 8, 7, 6, 5, 4, 2][dy.unsigned_abs() as usize];
+            self.rect(x - r, y + dy + 1, 2 * r + 1, 1, LINE);
+            self.rect(x - r, y + dy, 2 * r + 1, 1, LINE);
+            if dy.abs() <= 8 {
+                self.rect(
+                    x - r + 1,
+                    y + dy,
+                    2 * r - 1,
+                    1,
+                    if dy < 0 { GOLD } else { BRASS },
+                );
+            }
+            if dy.abs() <= 7 {
+                self.rect(x - r + 2, y + dy, 2 * r - 3, 1, face);
+            }
+        }
+        if self.kind == Kind::Station {
+            for (dx, dy) in [
+                (6, 0),
+                (-6, 0),
+                (0, -6),
+                (0, 6),
+                (4, 4),
+                (-4, 4),
+                (-4, -4),
+                (4, -4),
+            ] {
+                self.dot(x + dx, y + dy, LINE);
+            }
+            self.rect(x, y - 5, 1, 6, LINE);
+            self.rect(x, y, 4, 1, LINE);
+            self.dot(x, y, BRASS);
+        } else {
+            self.pictogram(x, y, icon, ink);
+        }
+    }
+
+    fn pictogram(&mut self, x: i32, y: i32, icon: [&str; 9], ink: super::Ink) {
+        for (j, line) in icon.iter().enumerate() {
+            for (i, mark) in line.bytes().enumerate() {
+                if mark != b'.' {
+                    self.dot(
+                        x + i as i32 - 4,
+                        y + j as i32 - 4,
+                        if mark == b'o' { LIGHT | LIT } else { ink },
+                    );
+                }
+            }
+        }
+    }
+}

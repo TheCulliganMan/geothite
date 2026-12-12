@@ -1,15 +1,72 @@
-#personalization-dialog { width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 24px; overflow-y: auto; }
-#personalization-dialog h2 { margin: 0 0 4px; font: 650 22px/1.3 system-ui, sans-serif; }
-#personalization-dialog .intro { color: #aab7c7; margin-bottom: 20px; font-size: 14px; line-height: 1.5; }
-#personalization-dialog label { display: block; margin: 16px 0 5px; font-weight: 600; }
-#personalization-dialog input, #personalization-dialog select { box-sizing: border-box; width: 100%; min-height: 46px; border: 1px solid #44536a; border-radius: 8px; padding: 10px 12px; background: #141e2d; color: #fff; font: 16px/1.4 system-ui, sans-serif; }
-#personalization-dialog input:focus, #personalization-dialog select:focus { outline: 2px solid #75d8ff; outline-offset: 2px; }
-#personalization-dialog small { display: block; color: #aab7c7; font-size: 12px; line-height: 1.5; margin-top: 5px; }
-#personalization-dialog .actions { display: flex; gap: 10px; margin-top: 20px; }
-#personalization-dialog [type="submit"] { background: #17465b; border-color: #75d8ff; }
-#personalization-dialog [role="status"] { margin-top: 14px; color: #c7eafa; font-size: 14px; line-height: 1.5; min-height: 21px; }
-#personalization-notice { max-width: 280px; color: #c7eafa; font: 13px/1.4 system-ui, sans-serif; }
-#personalization-notice:empty { display: none; }
-
-#personalization-dialog .key-bindings { border: 1px solid #44536a; border-radius: 8px; margin: 24px 0 0; padding: 12px; }
-#personalization-dialog .key-bindings .actions { flex-wrap: wrap; }
+.trainer-card {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 94px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  background: #0d1c30;
+  margin-bottom: 16px;
+}
+.trainer-card svg, .trainer-card::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  shape-rendering: crispEdges;
+  z-index: -2;
+}
+.trainer-card::before {
+  content: "";
+  background: linear-gradient(100deg, #0a152bfa 0%, #0c1b30ce 37%, transparent 76%);
+  z-index: -1;
+}
+.trainer-card strong { font-size: 23px; font-weight: 750; letter-spacing: .035em; }
+.trainer-card [data-trainer-handle] { display: block; font-size: 14px; overflow-wrap: anywhere; text-shadow: 0 1px 4px #000; }
+#personalization-dialog .keyboard-settings { margin-top: 20px; }
+#personalization-dialog label { display: block; margin: 14px 0 5px; font-size: 14px; font-weight: 600; }
+#personalization-dialog :is(input, select) { display: block; width: 100%; }
+#personalization-dialog small, #save-games-dialog small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+#personalization-dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+#personalization-dialog .actions button { flex: 1 0 auto; }
+#personalization-dialog .key-bindings {
+  display: grid;
+  grid-template-columns: 1fr minmax(108px, 38%) 74px;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 8px 0 0;
+}
+#personalization-dialog legend { font-size: 16px; font-weight: 650; padding: 0 10px 0 0; }
+#personalization-dialog .key-bindings label { margin: 0; }
+#personalization-dialog .key-bindings :is(small, .actions, p) { grid-column: 1 / -1; margin: 4px 0; }
+#personalization-dialog .key-bindings :is(select, [data-record]) { padding-inline: 6px; }
+#personalization-dialog [data-record][aria-pressed=true] { color: var(--on-accent); background: var(--accent); }
+#personalization-dialog [data-save-bindings] { color: var(--accent); }
+@media (min-width: 880px) {
+  #personalization-dialog:has(.keyboard-settings[open]) { width: 834px; }
+  #personalization-dialog:has(.keyboard-settings[open]) .menu-body {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    gap: 26px;
+  }
+  #personalization-dialog .keyboard-settings[open] {
+    border: 0;
+    border-left: 1px solid var(--line);
+    padding-left: 24px;
+    margin: 0;
+  }
+  #personalization-dialog .keyboard-settings[open] summary { font-size: 18px; }
+  #personalization-dialog .key-bindings { row-gap: 14px; }
+}

@@ -21,8 +21,15 @@
   video.addEventListener('loadedmetadata', seek);
   play.addEventListener('click', () => start(0));
   document.querySelector('[data-showcase-start]')?.addEventListener('click', () => start(0));
-  document.querySelectorAll('[data-showcase-time]').forEach(button => {
+  const chapters = [...document.querySelectorAll('[data-showcase-time]')];
+  chapters.forEach(button => {
     button.addEventListener('click', () => start(Number(button.dataset.showcaseTime)));
+  });
+  video.addEventListener('timeupdate', () => {
+    const chapter = chapters.findLast(button => Number(button.dataset.showcaseTime) <= video.currentTime);
+    if (!chapter || chapter.hasAttribute('aria-current')) return;
+    document.querySelector('[data-showcase-time][aria-current]')?.removeAttribute('aria-current');
+    chapter.setAttribute('aria-current', 'time');
   });
   video.addEventListener('playing', () => { play.hidden = true; status.textContent = 'Playing State Fair. Use the video controls to pause or go full screen.'; });
   video.addEventListener('pause', () => { if (!video.ended) status.textContent = 'Paused. Resume with the video controls or choose a scene.'; });

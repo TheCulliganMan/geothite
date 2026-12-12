@@ -3202,6 +3202,13 @@ impl GameDataSet {
         time: TimeOfDay,
     ) -> Result<String> {
         let landmark = self.pokegear_landmark_for_map(map_name)?;
+        let regional = match time {
+            TimeOfDay::Night => "MUSIC_MN_OWL_HOUR",
+            TimeOfDay::Morning | TimeOfDay::Day => "MUSIC_MN_TALL_GRASS",
+        };
+        if let Some(theme) = self.minnesota_cue(map_name, regional) {
+            return Ok(theme.to_owned());
+        }
         let music_id = match landmark.region.as_str() {
             "KANTO" => "MUSIC_KANTO_WILD_BATTLE",
             "JOHTO" => match time {

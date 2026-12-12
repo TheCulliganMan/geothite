@@ -70,7 +70,10 @@ fn party_follower_uses_first_slot_and_preserves_authoritative_state() {
         .find(|a| a.id == VisualActorId::PartyFollower)
         .unwrap();
     assert_eq!(&*follower.source_id, "species:TOTODILE:icon_monster");
-    assert!(follower.model_palette.is_none(), "location preview Totodile must use its normal blue model palette");
+    assert!(
+        follower.model_palette.is_none(),
+        "location preview Totodile must use its normal blue model palette"
+    );
     let player = frame
         .actors
         .iter()
@@ -150,6 +153,88 @@ fn party_follower_uses_first_slot_and_preserves_authoritative_state() {
         .enabled = false;
     app.update();
     assert!(!app.world().resource::<VisualWorldFrame>().active);
+    let classic_image = {
+        let world = app.world_mut();
+        let player = world
+            .query_filtered::<&Transform, With<PlayerMarker>>()
+            .single(world)
+            .expect("trainer in classic view")
+            .translation;
+        let (sprite, pose) = world
+            .query_filtered::<(&Sprite, &Transform), With<classic_follower::Companion>>()
+            .single(world)
+            .expect("exactly one classic companion");
+        let relative = (pose.translation - player).truncate();
+        assert!(
+            relative.abs_diff_eq(delta, 0.01),
+            "changed trail on view switch: {relative:?}"
+        );
+        assert_eq!(sprite.custom_size, Some(Vec2::splat(TILE_SIZE * 2.)));
+        let image = world
+            .resource::<Assets<Image>>()
+            .get(&sprite.image)
+            .expect("installed art");
+        assert_eq!((image.width(), image.height()), (16, 16));
+        sprite.image.clone()
+    };
+    {
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        shell.shell.swap_party_pokemon(0, 1).expect("restore lead");
+        mark_runtime_snapshot_dirty(&mut shell);
+    }
+    app.update();
+    let world = app.world_mut();
+    let updated = world
+        .query_filtered::<&Sprite, With<classic_follower::Companion>>()
+        .single(world)
+        .expect("one classic companion after reorder");
+    assert_ne!(updated.image, classic_image);
+    world
+        .resource_mut::<crystal_voxel_view::VoxelViewSettings>()
+        .enabled = true;
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(
+        world
+            .query_filtered::<(), With<classic_follower::Companion>>()
+            .iter(world)
+            .count(),
+        0
+    );
+    let frame = world.resource::<VisualWorldFrame>();
+    let lead = frame
+        .actors
+        .iter()
+        .find(|a| a.id == VisualActorId::PartyFollower)
+        .expect("modeled lead after returning from classic");
+    assert_eq!(lead.source_id.as_ref(), "species:TOTODILE:icon_monster");
+    let shell = world.resource::<BevyRuntimeShell>();
+    assert_eq!(shell.shell.session().state().storage.party, original_party);
+
+    // Turning in place lets the actual publisher expose the companion.
+    // This road is the stretch the trainer has just walked over.
+    for _ in 0..24 {
+        app.update();
+    }
+    {
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        shell
+            .shell
+            .session_mut()
+            .overworld_mut()
+            .set_player_facing(Direction::Right);
+        mark_runtime_snapshot_dirty(&mut shell);
+    }
+    app.update();
+    let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+    let before = shell.shell.snapshot().expect("quiet road");
+    assert!(shell.companion.contact.is_some());
+    assert!(execute_visible_contextual_field_move(&mut shell).expect("talk to the lead"));
+    assert!(companion::active_emote(&shell).is_some());
+    assert!(!companion::talk(&mut shell, &before), "respect unread text");
+    let after = shell.shell.snapshot().expect("after greeting");
+    assert_eq!(before.state_checksum, after.state_checksum);
+    assert_eq!(shell.shell.session().state().storage.party, original_party);
 }
 
 #[test]

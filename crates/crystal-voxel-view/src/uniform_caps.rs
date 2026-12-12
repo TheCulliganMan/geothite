@@ -410,11 +410,20 @@ pub(crate) fn append_with_color(
                 (0.30, 0.05, 0.05),
             ],
             if hat == "captain" {
-                [239, 238, 223]
+                color.unwrap_or([239, 238, 223])
             } else {
                 color.unwrap_or([36, 64, 117])
             },
         );
+        if hat == "captain" && color.is_some() {
+            crown(
+                mesh,
+                origin,
+                half,
+                &[(-0.255, 1.03, 0.95), (-0.21, 1.04, 0.96)],
+                [226, 173, 57],
+            );
+        }
         peak(mesh, origin, half, [25, 31, 40], [25, 31, 40], 0.028, 0.045);
         let badge = origin + half * Vec3::new(0., -0.05, 1.065);
         let contour = [

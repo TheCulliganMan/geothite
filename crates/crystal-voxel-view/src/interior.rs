@@ -67,9 +67,10 @@ pub(crate) fn mansion_stair_shape(source: &VisualTileSource) -> Option<CellShape
 pub(crate) fn player_room_stair_local(
     source: &VisualTileSource,
 ) -> Option<(u8, u8, crate::players_house::StairKind)> {
-    if source.tileset_id.as_ref() != "players_room"
-        || !matches!(source.metatile_id, 0x02 | 0x1f | 0x23..=0x25)
-        || source.subtile_column < 2
+    if !matches!(
+        (source.tileset_id.as_ref(), source.metatile_id),
+        ("players_room", 0x02 | 0x1f | 0x23..=0x25) | ("mn_echo_loft", 0x41)
+    ) || source.subtile_column < 2
         || source.subtile_row >= 2
     {
         return None;
@@ -215,6 +216,9 @@ pub(crate) fn open_air_roof(map: &str, tileset: &str) -> bool {
 /// PokéCom has separated nonrectangular rooms; its source-aligned walls must
 /// not seed a rectangular enclosure across the black separation or alcoves.
 pub(crate) fn has_room_perimeter(map: &str, tileset: &str) -> bool {
+    if map.starts_with("Mn") {
+        return !crate::minnesota::outdoors(map) && !crate::minnesota::cave(map);
+    }
     (has_back_wall(tileset)
         || matches!(
             (map, tileset),

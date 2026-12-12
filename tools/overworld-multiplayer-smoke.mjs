@@ -147,7 +147,12 @@ try {
   assert.equal(await c.locator('.speech-bubble').filter({hasText:'private-pair-message'}).count(),0);
   await say(b,'/r private-reply-message');
   await until(async () => await logHas(a,'private-reply-message'),'whisper reply delivered');
+  await say(b,'still-private');
+  await until(async () => await logHas(a,'still-private'),'ordinary reply keeps the same recipient');
   assert.equal(await logHas(c,'private-reply-message'),false);
+  assert.equal(await logHas(c,'still-private'),false);
+  await b.locator('[data-action=end-whisper]').click();
+  await a.locator('[data-action=end-whisper]').click();
   checks.push('whisper and reply privacy with a third player present');
 
   await say(c,'/w player-41001 mobile-private-message');
@@ -311,6 +316,21 @@ try {
   await say(b,'/w player-41001 across-map-whisper');
   await until(async () => await logHas(a,'across-map-whisper'),'private messages work across maps');
   checks.push('real door warp, map-scoped public chat, and private chat across maps');
+  await b.locator('[data-tab=club]').click();
+  await b.locator('[data-offer=battle]').click();
+  await b.locator('.club-live').waitFor({state:'visible'});
+  if (!await a.locator('[data-tab=club]').isVisible()) await a.locator('.chat-toggle').click();
+  await a.locator('[data-tab=club]').click();
+  const listing = a.locator('.club-trainer[data-user-id="player-41002"]');
+  await listing.locator('[data-action=invite]').click();
+  await b.locator('[data-action=accept]').waitFor({state:'visible'});
+  await b.locator('[data-action=withdraw]').click();
+  await a.locator('[data-outgoing]').waitFor({state:'detached'});
+  await b.locator('[data-action=accept]').waitFor({state:'detached'});
+  await a.locator('[data-action=refresh]').click();
+  await listing.waitFor({state:'detached'});
+  await close(a); await close(b);
+  checks.push('cross-map Link Club discovery, invitation, and withdrawal before acceptance');
   assert.equal((await c.locator('.chat-log').textContent()).includes('Multiplayer disconnected:'),false,'mobile has no startup or gameplay network failures');
   await clients[2].context.close();
   await until(async () => !(await observe(a)).map_info.players.some(p=>p.user_id==='player-41003'),'disconnect removes remote sprite');

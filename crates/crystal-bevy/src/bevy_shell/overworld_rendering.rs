@@ -76,7 +76,11 @@ fn sync_visible_map_name_sign(
     };
     runtime_shell.visible_map_name_sign = Some(VisibleMapNameSign {
         landmark: entry.constant.clone(),
-        label: entry.name.clone(),
+        label: if northstar_journal::at_fair_gate(snapshot) {
+            "STATE FAIR".into()
+        } else {
+            entry.name.clone()
+        },
         frames_remaining: snapshot.map_name_sign.timer,
     });
 }
@@ -100,12 +104,44 @@ fn spawn_visible_map_name_sign(
     if sign.frames_remaining >= 59 {
         return Ok(());
     }
+    let marker = MapNameSignMarker {
+        map: snapshot.overworld.map_name.clone(),
+        landmark: sign.landmark.clone(),
+        label: sign.label.clone(),
+        palette: normalize_tileset_time_of_day(snapshot.progression.time.time_of_day.as_key()),
+    };
+    if northstar_journal::at_fair_gate(snapshot) {
+        let mut image = Image::new(
+            Extent3d {
+                width: 160,
+                height: 32,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            northstar_journal::fair_ticket(),
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::default(),
+        );
+        image.sampler = ImageSampler::nearest();
+        let (x, y) = field_window_center(0., 14., 20., 4.);
+        commands.spawn((
+            Sprite {
+                image: images.add(image),
+                custom_size: Some(Vec2::new(20. * TILE_SIZE, 4. * TILE_SIZE)),
+                ..default()
+            },
+            Transform::from_xyz(x, y, 3.2),
+            marker,
+            FieldCommandMarker,
+        ));
+        return Ok(());
+    }
     require_bitmap_font_art(rendered_art, asset_root, images)?;
-    let palette_key = normalize_tileset_time_of_day(snapshot.progression.time.time_of_day.as_key());
-    if !rendered_art.map_name_sign_cache.contains_key(&palette_key)
-        && !rendered_art.map_name_sign_errors.contains_key(&palette_key)
+    let palette_key = &marker.palette;
+    if !rendered_art.map_name_sign_cache.contains_key(palette_key)
+        && !rendered_art.map_name_sign_errors.contains_key(palette_key)
     {
-        let loaded = load_map_name_sign_frames(asset_root, &palette_key, images);
+        let loaded = load_map_name_sign_frames(asset_root, palette_key, images);
         match loaded {
             Ok(frames) => {
                 rendered_art
@@ -121,20 +157,14 @@ fn spawn_visible_map_name_sign(
     }
     let frames = rendered_art
         .map_name_sign_cache
-        .get(&palette_key)
+        .get(palette_key)
         .with_context(|| {
             rendered_art
                 .map_name_sign_errors
-                .get(&palette_key)
+                .get(palette_key)
                 .cloned()
                 .unwrap_or_else(|| format!("map-name sign art is unavailable for {palette_key}"))
         })?;
-    let marker = MapNameSignMarker {
-        map: snapshot.overworld.map_name.clone(),
-        landmark: sign.landmark.clone(),
-        label: sign.label.clone(),
-        palette: palette_key,
-    };
     let tile_index = |row: usize, col: usize| -> usize {
         match (row, col) {
             (0, 0) => 1,
@@ -3432,36 +3462,40 @@ fn spawn_field_pokedex_screen(
             false,
             images,
         ) {
-            let palette_text = crate::read_runtime_asset_to_string(
-                asset_root
-                    .runtime_assets()
-                    .join("gfx/pokedex/question_mark.pal"),
-            )?;
-            let palettes = parse_palette_file(&palette_text, None)?;
-            let palette = palettes.first().context("missing Pokédex list palette")?;
-            let source_palette = load_pokemon_palette(
-                asset_root,
-                &normalize_pokemon_asset_id(&species.species_id),
-                PokemonSpriteSide::Front,
-                false,
-            )?;
-            let mut image = images
-                .get(&frame.handle)
-                .context("missing Pokédex preview image")?
-                .clone();
-            for pixel in image.data.as_mut().expect("CPU image pixels").chunks_exact_mut(4) {
-                let level = if pixel[3] == 0 {
-                    0
-                } else {
-                    pokemon_palette_index(
-                        &image::Rgba([pixel[0], pixel[1], pixel[2], pixel[3]]),
-                        &source_palette,
-                    )
-                };
-                let colour = palette[level];
-                pixel.copy_from_slice(&[colour[0], colour[1], colour[2], 255]);
+            if rendered_art.portraits.enabled {
+                frame = rendered_art.portraits.present(frame, images);
+            } else {
+                let palette_text = crate::read_runtime_asset_to_string(
+                    asset_root
+                        .runtime_assets()
+                        .join("gfx/pokedex/question_mark.pal"),
+                )?;
+                let palettes = parse_palette_file(&palette_text, None)?;
+                let palette = palettes.first().context("missing Pokédex list palette")?;
+                let source_palette = load_pokemon_palette(
+                    asset_root,
+                    &normalize_pokemon_asset_id(&species.species_id),
+                    PokemonSpriteSide::Front,
+                    false,
+                )?;
+                let mut image = images
+                    .get(&frame.handle)
+                    .context("missing Pokédex preview image")?
+                    .clone();
+                for pixel in image.data.as_mut().expect("CPU image pixels").as_chunks_mut::<4>().0 {
+                    let level = if pixel[3] == 0 {
+                        0
+                    } else {
+                        pokemon_palette_index(
+                            &image::Rgba([pixel[0], pixel[1], pixel[2], pixel[3]]),
+                            &source_palette,
+                        )
+                    };
+                    let colour = palette[level];
+                    pixel.copy_from_slice(&[colour[0], colour[1], colour[2], 255]);
+                }
+                frame.handle = images.add(image);
             }
-            frame.handle = images.add(image);
             let (x, y) = battle_hud_tile_origin(3.375, 4.0);
             commands.spawn((
                 (Sprite { image: frame.handle,
@@ -3469,6 +3503,7 @@ fn spawn_field_pokedex_screen(
                         ..default()
                     },
 Transform::from_xyz(x, y, 3.8),),
+                menu_pokemon::Portrait,
                 FieldCommandMarker,
             ));
         }
@@ -3591,6 +3626,18 @@ fn spawn_field_pokegear_screen(
             images,
         );
     }
+    let regional = if northstar_gear::custom_card(runtime_shell) {
+        Some(northstar_gear::render(runtime_shell, snapshot)?)
+    } else {
+        keepsakes_phone::active(runtime_shell).map(|line| line.render(snapshot)).transpose()?
+    };
+    if let Some(pixels) = regional {
+        let frame = trainer_card_sprite_frame(pixels, images);
+        commit_presented_fullscreen_frame(
+            commands, rendered_art, &frame, PresentedFullscreenFrameSource::Transient, 3.4, images,
+        )?;
+        return Ok(());
+    }
     match runtime_shell.pokegear_page {
         PokegearPage::Clock => {}
         // Standard furniture specials (TownMapScript/MapRadio) use these
@@ -3632,7 +3679,7 @@ fn spawn_field_pokegear_screen(
     let unlocked_mask = 1
         | (u8::from(flags.contains("ENGINE_MAP_CARD")) << 1)
         | (u8::from(flags.contains("ENGINE_PHONE_CARD")) << 2)
-        | (u8::from(flags.contains("ENGINE_RADIO_CARD")) << 3);
+        | (u8::from(northstar_gear::active(runtime_shell) || flags.contains("ENGINE_RADIO_CARD")) << 3);
     if runtime_shell.pokegear_page != PokegearPage::Map {
         let phone_service = snapshot
             .maps
@@ -4129,16 +4176,16 @@ fn spawn_town_map_markers(
         load_town_map_ship_frame(asset_root, walking, palette_id,
             snapshot.progression.time.time_of_day.as_key(), images)?
     } else {
-        sprite_frame_for_art(
-        rendered_art,
-        asset_root,
-        sprite_id,
-        palette_id,
-        snapshot.progression.time.time_of_day.as_key(),
-        Direction::Down,
-        walking,
-        images,
-    )
+        player_field::art(
+            rendered_art,
+            asset_root,
+            sprite_id,
+            palette_id,
+            snapshot.progression.time.time_of_day.as_key(),
+            snapshot.trainer.player_appearance,
+            images,
+        )
+        .map(|art| art.down.frame(walking))
         .with_context(|| format!("render Town Map player sprite {sprite_id}"))?
     };
     commands.spawn((
@@ -4487,6 +4534,7 @@ fn spawn_field_pokedex_detail(
         false,
         images,
     ) {
+        let frame = rendered_art.portraits.present(frame, images);
         let (x, y) = battle_hud_tile_origin(4.0, 4.0);
         let x = x - 5.0 * TILE_SIZE / 8.0;
         commands.spawn((
@@ -4495,6 +4543,7 @@ fn spawn_field_pokedex_detail(
                     ..default()
                 },
 Transform::from_xyz(x, y, 3.8),),
+            menu_pokemon::Portrait,
             FieldCommandMarker,
         ));
     }
@@ -5463,6 +5512,21 @@ fn spawn_start_menu_command_window(
             .progression
             .active_engine_flags
             .contains("ENGINE_BUG_CONTEST_TIMER");
+    if keepsakes_enabled(snapshot) && !contest_active && snapshot.link_session.link_mode == 0 {
+        let data = keepsakes_phone::pause(runtime_shell, snapshot, &options, selected)?;
+        let frame = trainer_card_sprite_frame(data, images);
+        let (x, y) = field_window_center(0., 0., 20., 18.);
+        commands.spawn((
+            Sprite {
+                image: frame.handle,
+                custom_size: Some(Vec2::new(20. * TILE_SIZE, 18. * TILE_SIZE)),
+                ..default()
+            },
+            Transform::from_xyz(x, y, 3.6),
+            FieldCommandMarker,
+        ));
+        return Ok(());
+    }
     let top_tile = if contest_active {
         2.0
     } else {
@@ -5623,6 +5687,13 @@ fn spawn_options_menu_command_window(
     for (index, item) in OPTIONS_MENU_ITEMS.iter().copied().enumerate() {
         let row_tile_y = options_menu_row_tile_y(index);
         if index == selected {
+            if keepsakes_enabled(snapshot) {
+                let height = if item == OptionsMenuItem::Cancel { 1.0 } else { 2.0 };
+                commands.spawn((
+                    northstar_menu::highlight(1.0, row_tile_y, 18.0, height),
+                    FieldCommandMarker,
+                ));
+            }
             spawn_options_menu_text(
                 commands,
                 rendered_art,
@@ -6221,6 +6292,7 @@ fn spawn_visible_egg_hatch(
         images,
     )
     .with_context(|| format!("egg hatch front sprite {species_id} is unavailable"))?;
+    let sprite = rendered_art.portraits.present(sprite, images);
     let (center_x, center_y) = battle_hud_tile_origin(10.0, 8.0);
     commands.spawn((
         (Sprite { image: sprite.handle,
@@ -6787,24 +6859,6 @@ fn spawn_visible_magnet_train(
     } else {
         train_shift - 256
     };
-    let mut data = vec![0_u8; WIDTH * HEIGHT * 4];
-    let mut background_palette_zero = vec![false; WIDTH * HEIGHT];
-    for y in 0..HEIGHT {
-        let shift = if (TOP_BAND..TOP_BAND + MID_BAND).contains(&y) {
-            train_shift
-        } else {
-            background_shift
-        };
-        for x in 0..WIDTH {
-            let source_x = (x as i16 + shift).rem_euclid(WIDTH as i16) as usize;
-            let source_offset = (y * WIDTH + source_x) * 4;
-            let target_offset = (y * WIDTH + x) * 4;
-            data[target_offset..target_offset + 4]
-                .copy_from_slice(&base.rgba[source_offset..source_offset + 4]);
-            background_palette_zero[y * WIDTH + x] =
-                base.palette_indices[y * WIDTH + source_x] == 0;
-        }
-    }
     let female = snapshot.trainer.player_gender == PLAYER_GENDER_FEMALE;
     let player_key = (female, time_of_day.clone());
     if !rendered_art
@@ -6820,21 +6874,47 @@ fn spawn_visible_magnet_train(
         .magnet_train_player_cache
         .get(&player_key)
         .context("Magnet Train player frames disappeared from the render cache")?;
-    if animation.player_sprite_visible {
-        let player_frame = if animation.player_sprite_frame % 2 == 0 {
+    let passenger = animation.player_sprite_visible.then(|| {
+        let frame = if animation.player_sprite_frame % 2 == 0 {
             &player_frames.standing
         } else {
             &player_frames.walking
         };
-        composite_visible_magnet_train_player(
-            &mut data,
-            &background_palette_zero,
-            player_frame,
-            animation.player_x - 16,
-            61,
-            animation.player_sprite_frame == 3,
-        );
-    }
+        (frame.as_slice(), animation.player_sprite_frame == 3)
+    });
+    let data = if let Some(route) = glacier_ride::Route::pending(runtime_shell) {
+        route.draw(base, animation, passenger)?
+    } else {
+        let mut data = vec![0_u8; WIDTH * HEIGHT * 4];
+        let mut background_palette_zero = vec![false; WIDTH * HEIGHT];
+        for y in 0..HEIGHT {
+            let shift = if (TOP_BAND..TOP_BAND + MID_BAND).contains(&y) {
+                train_shift
+            } else {
+                background_shift
+            };
+            for x in 0..WIDTH {
+                let source_x = (x as i16 + shift).rem_euclid(WIDTH as i16) as usize;
+                let source_offset = (y * WIDTH + source_x) * 4;
+                let target_offset = (y * WIDTH + x) * 4;
+                data[target_offset..target_offset + 4]
+                    .copy_from_slice(&base.rgba[source_offset..source_offset + 4]);
+                background_palette_zero[y * WIDTH + x] =
+                    base.palette_indices[y * WIDTH + source_x] == 0;
+            }
+        }
+        if let Some((player_frame, flip)) = passenger {
+            composite_visible_magnet_train_player(
+                &mut data,
+                &background_palette_zero,
+                player_frame,
+                animation.player_x - 16,
+                61,
+                flip,
+            );
+        }
+        data
+    };
     let mut image = Image::new(
         Extent3d {
             width: WIDTH as u32,
@@ -6899,7 +6979,7 @@ fn load_visible_magnet_train_base(
     );
     let mut data = vec![0_u8; WIDTH * HEIGHT * 4];
     let mut palette_indices = vec![0_u8; WIDTH * HEIGHT];
-    let mut draw_tile = |tile_id: u8, tile_x: usize, tile_y: usize| -> Result<()> {
+    let mut draw_tile = |data: &mut [u8], tile_id: u8, tile_x: usize, tile_y: usize| -> Result<()> {
         let palette_id = if tile_y == 8 && (7..13).contains(&tile_x) {
             PAL_BG_YELLOW
         } else if tile_y < 4 || tile_y >= 14 {
@@ -6931,13 +7011,13 @@ fn load_visible_magnet_train_base(
     };
     for tile_y in 0..18 {
         for tile_x in (0..20).step_by(2) {
-            draw_tile(background[tile_y * 2], tile_x, tile_y)?;
-            draw_tile(background[tile_y * 2 + 1], tile_x + 1, tile_y)?;
+            draw_tile(&mut data, background[tile_y * 2], tile_x, tile_y)?;
+            draw_tile(&mut data, background[tile_y * 2 + 1], tile_x + 1, tile_y)?;
         }
     }
     for row in 0..4 {
         for col in 0..20 {
-            draw_tile(foreground[row * 20 + col], col, row + 6)?;
+            draw_tile(&mut data, foreground[row * 20 + col], col, row + 6)?;
         }
     }
     Ok(MagnetTrainBase {
@@ -8085,12 +8165,12 @@ fn spawn_field_storage_screen(
         } else {
             entries.get(selected).map(|(_, pokemon)| visible_pc_pokemon_info(pokemon))
         };
-        let picture = load_pc_pokemon_picture(asset_root, info.as_ref(),
+        let picture = menu_pokemon::storage_picture(rendered_art, asset_root, info.as_ref(),
             runtime_shell.bill_pc_pokemon_action_cursor.is_some() || runtime_shell.pending_pc_release.is_some()
                 || runtime_shell.bill_pc_move_source.is_some() || move_save.is_some(), images)?;
         let (x, y) = battle_hud_tile_origin(4.0, 7.0);
         commands.spawn(((Sprite { image: picture.handle, custom_size: Some(Vec2::splat(7.0 * TILE_SIZE)), ..default() },
-Transform::from_xyz(x, y, 4.2),), FieldCommandMarker));
+Transform::from_xyz(x, y, 4.2),), menu_pokemon::Portrait, FieldCommandMarker));
         if let Some(pokemon) = info.as_ref() {
             if !pokemon.is_egg {
                 let level = visible_print_level_text(pokemon.level);
@@ -9007,6 +9087,9 @@ fn spawn_scene_dialog_text_content(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     let entries = visible_scene_dialog_entries(snapshot, runtime_shell)?;
+    if let Some(scene) = keepsakes_album::visible_scene(snapshot, runtime_shell) {
+        keepsakes_album::spawn(commands, rendered_art, images, scene);
+    }
     let prompt_active = scene_dialog_yes_no_active(snapshot, runtime_shell);
     for (index, entry) in entries
         .iter()
@@ -9434,6 +9517,15 @@ fn spawn_scene_dialog_text_box(
     images: &mut Assets<Image>,
     z: f32,
 ) {
+    if rendered_art.northstar_windows.active && rendered_art.selected_window_frame_id == 1 {
+        commands.spawn((
+            rendered_art.northstar_windows.dialogue(images, z),
+            SceneDialogMarker,
+            SceneDialogWindowFrameMarker,
+            SceneDialogTextBoxBackgroundMarker,
+        ));
+        return;
+    }
     let background = spawn_scene_dialog_window(
         commands, rendered_art, asset_root, images,
         FIELD_TEXT_BOX_LEFT_TILE, FIELD_TEXT_BOX_TOP_TILE,
@@ -10940,6 +11032,21 @@ fn load_visible_player_name_choice_background(
     })
 }
 
+fn scene_dialog_frames(
+    rendered_art: &mut RenderedTilesetArt,
+    asset_root: &AssetRoot,
+    images: &mut Assets<Image>,
+    text: &str,
+) -> Vec<SpriteFrame> {
+    if text == "▼"
+        && rendered_art.northstar_windows.active
+        && rendered_art.selected_window_frame_id == 1
+    {
+        return vec![rendered_art.northstar_windows.advance(images)];
+    }
+    bitmap_text_frames(rendered_art, asset_root, images, text)
+}
+
 fn spawn_scene_dialog_bitmap_text(
     commands: &mut Commands,
     rendered_art: &mut RenderedTilesetArt,
@@ -10950,7 +11057,7 @@ fn spawn_scene_dialog_bitmap_text(
     y: f32,
     z: f32,
 ) {
-    for (index, frame) in bitmap_text_frames(rendered_art, asset_root, images, text)
+    for (index, frame) in scene_dialog_frames(rendered_art, asset_root, images, text)
         .into_iter()
         .enumerate()
     {
@@ -11056,7 +11163,7 @@ fn update_scene_dialog_text_content_in_place<F: QueryFilter>(
             FIELD_TEXT_BOX_LEFT_TILE + FIELD_TEXT_BOX_WIDTH_TILES - 2.0,
             FIELD_TEXT_BOX_TOP_TILE + FIELD_TEXT_BOX_HEIGHT_TILES - 1.0,
         );
-        for (glyph_index, frame) in bitmap_text_frames(rendered_art, asset_root, images, "▼")
+        for (glyph_index, frame) in scene_dialog_frames(rendered_art, asset_root, images, "▼")
             .into_iter()
             .enumerate()
         {
@@ -11754,7 +11861,15 @@ Transform::from_xyz(window_x, window_y, 3.9),),
         HEIGHT as usize,
         4.0,
     );
-    let frame = pokepic_frame_for_art(rendered_art, asset_root, species_id, images)?.clone();
+    let frame = if rendered_art.portraits.enabled {
+        let picture = pokemon_frame_for_art(
+            rendered_art, asset_root, species_id, PokemonSpriteSide::Front, false, images,
+        ).with_context(|| format!("missing field portrait for {species_id}"))?;
+        let padded = battle_padded_frontpic(rendered_art, images, &picture)?;
+        rendered_art.portraits.present(padded, images)
+    } else {
+        pokepic_frame_for_art(rendered_art, asset_root, species_id, images)?.clone()
+    };
     let source_scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
     let picture_x = PLAYFIELD_LEFT + (LEFT + 1.0 + 3.5) * TILE_SIZE;
     let picture_y = PLAYFIELD_TOP - (TOP + 1.0 + 3.5) * TILE_SIZE;
@@ -11764,6 +11879,7 @@ Transform::from_xyz(window_x, window_y, 3.9),),
                 ..default()
             },
 Transform::from_xyz(picture_x, picture_y, 4.1),),
+        menu_pokemon::Portrait,
         PokemonPictureMarker,
     ));
     Ok(())

@@ -1,0 +1,766 @@
+//! One isolated FIGHT prompt on the regional roster. No campaign travel.
+use std::path::PathBuf;
+
+use anyhow::Result;
+use bevy::prelude::App;
+use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_core::battle::turn::{BattleSide, active_battle_combat_state, preview_battle_move};
+use crystal_core::input::GameButton;
+use crystal_core::models::{Dv, LearnedMove};
+use crystal_core::state::BattleMemory;
+use crystal_runtime::CrystalRuntime;
+
+use super::super::{
+    BevyRuntimeShell, VisibleShellController, keepsakes_enabled,
+    keepsakes_tactics::{move_note, render},
+    mark_runtime_snapshot_dirty, shell_render_key, sync_visible_battle_action_cursor,
+    wrap_boot_text_for_box,
+};
+use super::interior_life::fixture;
+
+fn fight() -> Result<VisibleShellController> {
+    regional_fight(PathBuf::from(std::env::var("CRYSTAL_KEEPSAKES_PACK")?))
+}
+
+pub(super) fn regional_fight(path: PathBuf) -> Result<VisibleShellController> {
+    let root = AssetRoot::new(path.parent().expect("Keepsakes folder"));
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(
+        &root,
+        read_loaded_verified_compiled_game_pack(path)?,
+    )?;
+    regional_matchup(
+        &root,
+        &runtime,
+        ("BOREALYNX", 40),
+        &["ICE_BEAM", "THUNDERSHOCK", "GROWL", "TIP_UP_STRIKE"],
+        ("MnMississippiConfluenceC02R00", "BURROWBILL", 26, "TACKLE"),
+    )
+}
+
+pub(super) fn regional_matchup(
+    root: &AssetRoot,
+    runtime: &CrystalRuntime,
+    (actor, level): (&str, u8),
+    moves: &[&str],
+    (map_name, target, target_level, reply): (&str, &str, u8, &str),
+) -> Result<VisibleShellController> {
+    let mut c = fixture(root, runtime, "MnWinonaStation", (6, 11));
+    c.shell.shell.set_trainer_identity("CHRIS", 1)?;
+    c.shell.shell.add_party_pokemon(
+        actor,
+        level,
+        None,
+        None,
+        "CHRIS",
+        1,
+        Dv::from_non_hp(10, 10, 10, 10),
+    )?;
+    let mut foe = runtime
+        .data()
+        .create_pokemon(target, target_level, Dv::from_non_hp(10, 10, 10, 10))
+        .expect("regional target");
+    let learned = |name: &str| LearnedMove {
+        name: name.to_string(),
+        current_pp: runtime.data().moves[name].pp,
+        pp_ups: 0,
+    };
+    foe.moves = vec![learned(reply)];
+    let state = c.shell.shell.session_mut().state_mut();
+    let lead = state.storage.party.pokemon[0].as_mut().expect("lead");
+    lead.moves = moves.iter().copied().map(learned).collect();
+    lead.turns_in_battle = 1;
+    state.sync_party_from_storage();
+    state.battle_active_party_index = Some(0);
+    state.battle_active_enemy_party_index = Some(0);
+    state.battle = BattleMemory::Wild {
+        battle_type: "BATTLETYPE_NORMAL".into(),
+        battle_music: "MUSIC_JOHTO_WILD_BATTLE".into(),
+        map_name: map_name.into(),
+        roaming_slot: None,
+        enemy_pokemon: foe.clone(),
+        enemy_party: vec![foe],
+    };
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    sync_visible_battle_action_cursor(&mut c.shell);
+    c.press(GameButton::A)?;
+    assert!(c.shell.battle_move_cursor.is_some());
+    Ok(c)
+}
+
+fn frame(c: &mut VisibleShellController, name: &str) -> Result<Vec<u8>> {
+    let s = c.snapshot()?;
+    let pixels = render(&s, &c.shell, s.battle.as_ref().unwrap())?;
+    assert_eq!(pixels.len(), 160 * 112 * 4);
+    for (i, p) in pixels.as_chunks::<4>().0.iter().enumerate() {
+        assert_eq!(
+            p[3],
+            if i / 160 < 24 && i % 160 >= 96 {
+                0
+            } else {
+                255
+            }
+        );
+    }
+    if let Some(dir) = std::env::var_os("CRYSTAL_KEEPSAKES_TACTICS_CAPTURE") {
+        std::fs::create_dir_all(&dir)?;
+        image::save_buffer(
+            PathBuf::from(dir).join(format!("{name}.png")),
+            &pixels,
+            160,
+            112,
+            image::ColorType::Rgba8,
+        )?;
+    }
+    Ok(pixels)
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn keepsakes_tactics_in_place_navigation_and_real_turn() -> Result<()> {
+    let mut c = fight()?;
+    let initial = c.snapshot()?;
+    assert!(keepsakes_enabled(&initial));
+    let view = initial.competitive_battle.as_ref().unwrap();
+    assert_eq!(view.moves[0].effectiveness.numerator, 4);
+    assert!(view.moves[0].stab);
+    assert_eq!(view.moves[1].effectiveness.numerator, 0);
+    assert!(view.moves[2].damage_on_hit.is_none());
+    assert!(view.moves[3].priority > view.base_priority);
+    let rng = c.shell.shell.session().state().random_state;
+    let list = frame(&mut c, "fight-list")?;
+    let key = shell_render_key(&c.shell);
+    c.press(GameButton::Right)?;
+    assert!(c.shell.battle_tactics_open);
+    assert_ne!(key, shell_render_key(&c.shell));
+    let ice = frame(&mut c, "fight-strong")?;
+    assert_ne!(list, ice);
+    c.press(GameButton::Right)?;
+    assert_eq!(ice, frame(&mut c, "fight-strong")?);
+    for name in [
+        "fight-immune",
+        "fight-status",
+        "fight-priority",
+        "fight-cancel",
+    ] {
+        c.press(GameButton::Down)?;
+        assert_ne!(ice, frame(&mut c, name)?);
+    }
+    for _ in 0..4 {
+        c.press(GameButton::Up)?;
+    }
+    c.press(GameButton::Left)?;
+    assert_eq!(list, frame(&mut c, "fight-list")?);
+    assert_eq!(initial.battle, c.snapshot()?.battle);
+    assert_eq!(initial.competitive_battle, c.snapshot()?.competitive_battle);
+    assert_eq!(rng, c.shell.shell.session().state().random_state);
+    c.press(GameButton::Right)?;
+    c.press(GameButton::Down)?;
+    c.press(GameButton::Down)?;
+    c.press(GameButton::A)?;
+    let after = c.snapshot()?;
+    let old_moves = &initial.battle.unwrap().player_moves;
+    let new_moves = &after.battle.unwrap().player_moves;
+    for (i, (old, new)) in old_moves.iter().zip(new_moves).enumerate() {
+        assert_eq!(old.current_pp - new.current_pp, u8::from(i == 2));
+    }
+    assert_eq!(after.competitive_battle.unwrap().turn, view.turn + 1);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn keepsakes_tactics_notes_fit_entire_regional_move_catalog_and_reorder_works() -> Result<()> {
+    let mut c = fight()?;
+    c.press(GameButton::Right)?;
+    let mut s = c.snapshot()?;
+    let combat =
+        active_battle_combat_state(c.shell.shell.session().state()).expect("active prompt");
+    let data = c.shell.shell.runtime().data();
+    assert!(s.moves.len() >= 270);
+    // Project every catalog move into the same first slot. This reads the
+    // engine's preview function without committing moves or spending any PP.
+    for row in s.moves.iter() {
+        let preview = preview_battle_move(
+            &combat,
+            BattleSide::Player,
+            &data.moves[&row.move_id],
+            &data.items,
+            &data.move_priorities,
+            &data.battle_stat_multipliers,
+            &data.type_categories,
+            &data.type_effectiveness,
+            &data.weather_modifiers,
+        )
+        .expect("read-only battle projection");
+        let note = move_note(row, &preview);
+        let lines = wrap_boot_text_for_box(&note, 25, 3);
+        assert_eq!(lines.join(" "), note, "{} note was clipped", row.move_id);
+        assert!(lines.iter().all(|l| l.len() <= 25));
+        s.competitive_battle.as_mut().unwrap().moves[0] = preview;
+        s.battle.as_mut().unwrap().player_moves[0] = LearnedMove {
+            name: row.move_id.clone(),
+            current_pp: row.pp,
+            pp_ups: 0,
+        };
+        render(&s, &c.shell, s.battle.as_ref().unwrap())?;
+    }
+    let mut snapshot = c.snapshot()?;
+    let normal = render(&snapshot, &c.shell, snapshot.battle.as_ref().unwrap())?;
+    snapshot.battle.as_mut().unwrap().player_disabled_move = Some("ICE_BEAM".into());
+    let disabled = render(&snapshot, &c.shell, snapshot.battle.as_ref().unwrap())?;
+    assert_ne!(normal, disabled);
+    snapshot.battle.as_mut().unwrap().player_disabled_move = None;
+    snapshot.battle.as_mut().unwrap().player_moves[0].current_pp = 0;
+    let empty = render(&snapshot, &c.shell, snapshot.battle.as_ref().unwrap())?;
+    assert_ne!(empty, normal);
+    assert_ne!(empty, disabled);
+    c.press(GameButton::Select)?;
+    assert_eq!(c.shell.battle_move_swap_origin, Some(0));
+    c.press(GameButton::Down)?;
+    frame(&mut c, "fight-reorder")?;
+    c.press(GameButton::Select)?;
+    assert_eq!(c.shell.battle_move_swap_origin, None);
+    let switched = c.snapshot()?;
+    assert_eq!(
+        switched.battle.unwrap().player_moves[0].name,
+        "THUNDERSHOCK"
+    );
+    assert_eq!(switched.competitive_battle.unwrap().turn, 0);
+    frame(&mut c, "fight-swapped")?;
+    c.press(GameButton::B)?;
+    assert!(c.shell.battle_move_cursor.is_none());
+    Ok(())
+}
+
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn minnesota_battle_move_board_restores_its_exact_crop_after_resizing() -> Result<()> {
+    use bevy::prelude::{Assets, Image, Sprite};
+
+    use super::super::{BevyRuntimeShell, minnesota_battle::wide};
+    use super::{battle_render_regression_app, save_live_battle_canvas_for_test};
+    for field in [false, true] {
+        let mut controller = fight()?;
+        if field {
+            controller.press(GameButton::Right)?;
+        }
+        let before = controller.snapshot()?.battle;
+        let mut app = battle_render_regression_app(controller.shell);
+        app.update();
+        let world = app.world_mut();
+        let shell = world.resource::<BevyRuntimeShell>();
+        assert!(shell.last_error.is_none(), "{:?}", shell.last_error);
+        assert_eq!(before, shell.shell.snapshot()?.battle);
+        let name = if field { "field" } else { "moves" };
+        save_live_battle_canvas_for_test(world, &format!("minnesota-{name}.png"));
+        let mut query = world.query::<(&Sprite, &wide::Adaptive)>();
+        let (source, layout) = query
+            .iter(world)
+            .find(|(_, l)| l.is_move_board())
+            .expect("move panel");
+        let mut sprite = source.clone();
+        layout.apply(&mut sprite, true);
+        assert!(sprite.rect.is_none());
+        let images = world.resource::<Assets<Image>>();
+        let image = images.get(&sprite.image).expect("wide move panel");
+        let pixels = image.data.as_ref().expect("move pixels");
+        assert_eq!(pixels.len(), wide::MOVES_WIDTH * 88 * 4);
+        // The two columns share a solid divider. Only the four chamfered
+        // corners should reveal the arena, including on the field page.
+        for (y, row) in pixels
+            .as_chunks::<{ wide::MOVES_WIDTH * 4 }>()
+            .0
+            .iter()
+            .enumerate()
+        {
+            let inset = [5, 3, 2, 1].get(y.min(87 - y)).copied().unwrap_or(0);
+            for (x, pixel) in row.as_chunks::<4>().0.iter().enumerate() {
+                let inside = (inset..wide::MOVES_WIDTH - inset).contains(&x);
+                assert_eq!(pixel[3], if inside { 255 } else { 0 }, "at {x}, {y}");
+            }
+        }
+        if let Some(dir) = std::env::var_os("CRYSTAL_KEEPSAKES_TACTICS_CAPTURE") {
+            std::fs::create_dir_all(&dir)?;
+            image::save_buffer(
+                PathBuf::from(dir).join(format!("wide-{name}.png")),
+                pixels,
+                wide::MOVES_WIDTH as u32,
+                88,
+                image::ColorType::Rgba8,
+            )?;
+        }
+        layout.apply(&mut sprite, false);
+        assert_eq!(sprite.image, source.image);
+        assert_eq!(sprite.rect, source.rect);
+        assert_eq!(sprite.custom_size, source.custom_size);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn minnesota_battle_party_actions_use_the_live_team_and_hide_the_plates() -> Result<()> {
+    use bevy::prelude::Sprite;
+
+    use super::super::{BevyRuntimeShell, RenderedTilesetArt, minnesota_battle};
+    use super::{battle_render_regression_app, save_live_battle_canvas_for_test};
+    let mut c = fight()?;
+    c.press(GameButton::B)?;
+    let before = c.snapshot()?.battle;
+    c.press(GameButton::Right)?;
+    c.press(GameButton::A)?;
+    assert!(c.shell.battle_switch_cursor.is_some());
+    c.press(GameButton::A)?;
+    assert!(c.shell.battle_party_action_cursor.is_some());
+    assert_eq!(before, c.snapshot()?.battle);
+    let mut app = battle_render_regression_app(c.shell);
+    app.update();
+    let world = app.world_mut();
+    let shell = world.resource::<BevyRuntimeShell>();
+    assert!(shell.last_error.is_none(), "{:?}", shell.last_error);
+    let panel = world
+        .resource::<RenderedTilesetArt>()
+        .battle_panels
+        .party
+        .clone()
+        .expect("party texture");
+    let mut sprites = world.query::<(&Sprite, Option<&minnesota_battle::Plate>)>();
+    assert!(sprites.iter(world).all(|(_, plate)| plate.is_none()));
+    assert!(sprites.iter(world).any(|(sprite, _)| sprite.image == panel));
+    save_live_battle_canvas_for_test(world, "minnesota-party.png");
+    Ok(())
+}
+
+fn battle_pack_fixture() -> Result<App> {
+    let mut c = fight()?;
+    // A field-only item before Potion catches mismatches between the displayed
+    // list and an incorrectly filtered list of usable battle items.
+    let data = c.shell.runtime.data();
+    let state = c.shell.shell.session_mut().state_mut();
+    for (id, count) in [
+        ("REPEL", 3),
+        ("POTION", 2),
+        ("SUPER_POTION", 1),
+        ("ANTIDOTE", 1),
+        ("AWAKENING", 1),
+        ("FULL_HEAL", 1),
+        ("ESCAPE_ROPE", 1),
+        ("ETHER", 2),
+        ("POKE_BALL", 12),
+        ("GREAT_BALL", 4),
+        ("BICYCLE", 1),
+        ("TM_MUD_SLAP", 1),
+        ("HM_CUT", 1),
+    ] {
+        assert!(
+            state
+                .bag
+                .add_item(&data.items[id], count)
+                .expect("fixture item"),
+            "{id}"
+        );
+    }
+    // Heal the second partner so the opponent's reply cannot mask the amount.
+    let mut partner = data.create_pokemon("KINDLIT", 25, Dv::default())?;
+    partner.hp -= 20;
+    state.storage.party.pokemon[0].as_mut().expect("lead").moves[0].current_pp = 3;
+    assert!(state.storage.party.add_pokemon(partner));
+    state.sync_party_from_storage();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    c.press(GameButton::B)?;
+    c.press(GameButton::Down)?;
+    c.press(GameButton::A)?;
+    assert_eq!(
+        c.shell.bag_cursor.as_ref().expect("items").surface_id,
+        "battle:bag-items"
+    );
+    let mut app = super::battle_render_regression_app(c.shell);
+    app.update();
+    Ok(app)
+}
+
+// Keep the same art cache and entities between controller inputs. A fresh
+// renderer for each pocket would miss stale sprites and cursor redraws.
+fn pack_input(app: &mut App, buttons: &[GameButton]) -> Result<()> {
+    let mut c = VisibleShellController {
+        shell: app
+            .world_mut()
+            .remove_resource::<BevyRuntimeShell>()
+            .expect("battle shell"),
+    };
+    for &button in buttons {
+        c.press(button)?;
+    }
+    // The renderer-neutral controller has no Bevy input system to request
+    // a redraw. Keep the previous viewport and its real render key intact.
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    app.insert_resource(c.shell);
+    app.update();
+    Ok(())
+}
+
+fn pack_frame(app: &mut App, name: &str) -> Vec<u8> {
+    use bevy::prelude::{Assets, Image, Sprite, Transform, With};
+
+    use super::super::{BattleCommandMarker, RenderedTilesetArt, minnesota_battle::Plate};
+
+    let world = app.world_mut();
+    let shell = world.resource::<BevyRuntimeShell>();
+    assert!(shell.last_error.is_none(), "{name} {:?}", shell.last_error);
+    let panels = &world.resource::<RenderedTilesetArt>().battle_panels;
+    let texture = if shell.battle_pack_target_mode.is_some() && shell.party_move_cursor.is_some() {
+        &panels.restore
+    } else if shell.battle_pack_target_mode.is_some() {
+        &panels.party
+    } else {
+        &panels.pack
+    }
+    .clone()
+    .expect("active full-screen panel");
+    let mut commands = world.query_filtered::<(&Sprite, &Transform), With<BattleCommandMarker>>();
+    let (_, transform) = commands
+        .iter(world)
+        .find(|(sprite, _)| sprite.image == texture)
+        .expect("panel texture must actually reach the battle scene");
+    let panel_z = transform.translation.z;
+    let mut plates = world.query_filtered::<&Transform, With<Plate>>();
+    assert!(
+        plates.iter(world).all(|t| t.translation.z < panel_z),
+        "visible HUD on {name}"
+    );
+    let image = world
+        .resource::<Assets<Image>>()
+        .get(&texture)
+        .expect("live texture");
+    assert_eq!((image.width(), image.height()), (160, 144));
+    let rgba = image.data.as_ref().expect("panel pixels").clone();
+    assert!(
+        rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255),
+        "{name}"
+    );
+    super::save_live_battle_canvas_for_test(world, &format!("minnesota-pack-{name}.png"));
+    rgba
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn minnesota_battle_pack_preserves_rows_across_pockets_and_cancel() -> Result<()> {
+    use super::super::{
+        FieldPackPocket, active_visible_field_pack_pocket, minnesota_battle::Plate,
+    };
+    use GameButton::{A, B, Down, Left, Right};
+
+    let mut app = battle_pack_fixture()?;
+    let before = app
+        .world()
+        .resource::<BevyRuntimeShell>()
+        .shell
+        .snapshot()?;
+    let items = pack_frame(&mut app, "items");
+    pack_input(&mut app, &[Down; 6])?;
+    let scrolled = pack_frame(&mut app, "scrolled");
+    assert!(scrolled != items);
+    let scroll = app
+        .world()
+        .resource::<BevyRuntimeShell>()
+        .field_pack_scroll_positions[0];
+    assert!(scroll > 0);
+    let mut previous = scrolled.clone();
+    for (pocket, name) in [
+        (FieldPackPocket::Balls, "balls"),
+        (FieldPackPocket::KeyItems, "keys"),
+        (FieldPackPocket::TmHm, "machines"),
+        (FieldPackPocket::Items, "returned"),
+    ] {
+        pack_input(&mut app, &[Right])?;
+        assert_eq!(
+            active_visible_field_pack_pocket(app.world().resource::<BevyRuntimeShell>()),
+            pocket
+        );
+        let pixels = pack_frame(&mut app, name);
+        assert!(previous != pixels, "{name} must redraw");
+        previous = pixels;
+    }
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert_eq!(
+        shell
+            .bag_cursor
+            .as_ref()
+            .expect("restored row")
+            .option_index,
+        6
+    );
+    assert_eq!(shell.field_pack_scroll_positions[0], scroll);
+    assert!(
+        previous == scrolled,
+        "restore the selected item and description"
+    );
+    pack_input(&mut app, &[Left, Down, Down])?;
+    assert_eq!(
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .tmhm_cursor
+            .as_ref()
+            .expect("TM/HM")
+            .option_index,
+        2
+    );
+    pack_frame(&mut app, "cancel");
+    pack_input(&mut app, &[A])?;
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert!(shell.tmhm_cursor.is_none() && shell.battle_action_cursor.is_some());
+    pack_input(&mut app, &[A])?;
+    assert!(
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .tmhm_cursor
+            .is_some()
+    );
+    pack_input(&mut app, &[B])?;
+    let world = app.world_mut();
+    let shell = world.resource::<BevyRuntimeShell>();
+    assert!(shell.tmhm_cursor.is_none() && shell.battle_action_cursor.is_some());
+    let after = shell.shell.snapshot()?;
+    assert_eq!(before.bag, after.bag);
+    assert_eq!(before.battle, after.battle);
+    assert_eq!(world.query::<&Plate>().iter(world).count(), 2);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn minnesota_battle_pack_targets_a_partner_and_spends_one_potion() -> Result<()> {
+    use super::super::{BattlePackTargetMode, selected_battle_bag_item_id};
+    use GameButton::{A, B, Down};
+
+    let mut app = battle_pack_fixture()?;
+    pack_input(&mut app, &[Down])?;
+    let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+    assert_eq!(selected_battle_bag_item_id(&mut shell)?, "POTION");
+    let before = shell.shell.snapshot()?;
+    let medicine = pack_frame(&mut app, "potion");
+    pack_input(&mut app, &[A])?;
+    assert!(
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .field_pack_action_cursor
+            .is_some()
+    );
+    let actions = pack_frame(&mut app, "actions");
+    assert!(actions != medicine);
+    pack_input(&mut app, &[Down])?;
+    assert!(pack_frame(&mut app, "quit") != actions);
+    pack_input(&mut app, &[A])?;
+    assert!(pack_frame(&mut app, "after-quit") == medicine);
+    pack_input(&mut app, &[A, B])?;
+    assert!(
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .field_pack_action_cursor
+            .is_none()
+    );
+    pack_input(&mut app, &[A, A])?;
+    assert_eq!(
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .battle_pack_target_mode,
+        Some(BattlePackTargetMode::PartyPokemon)
+    );
+    pack_input(&mut app, &[B])?;
+    assert!(pack_frame(&mut app, "after-back") == medicine);
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert_eq!(before.bag, shell.shell.snapshot()?.bag);
+    pack_input(&mut app, &[A, A, Down])?;
+    assert_eq!(app.world().resource::<BevyRuntimeShell>().party_cursor, 1);
+    let pixels = pack_frame(&mut app, "target");
+    let mon = &before.party.slots[1].pokemon;
+    let fill = super::super::battle_hud_hp_pixels(mon.hp, mon.max_hp);
+    let stripe = 4 * (47 * 160 + 42 + usize::from(fill));
+    assert_eq!(
+        &pixels[stripe..stripe + 3],
+        super::super::battle_panel::PAPER
+    );
+    let shown = app
+        .world()
+        .resource::<BevyRuntimeShell>()
+        .shell
+        .snapshot()?;
+    assert_eq!(shown.party.slots[1].pokemon.hp, mon.hp);
+    assert_eq!(shown.bag, before.bag);
+    pack_input(&mut app, &[A])?;
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    let after = shell.shell.snapshot()?;
+    assert_eq!(
+        after.party.slots[1].pokemon.hp,
+        before.party.slots[1].pokemon.hp + 20
+    );
+    assert_eq!(
+        shell
+            .shell
+            .session()
+            .state()
+            .bag
+            .quantity(&shell.runtime.data().items["POTION"]),
+        1
+    );
+    assert!(shell.battle_pack_target_mode.is_none());
+    assert!(!shell.battle_messages.is_empty());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn minnesota_battle_pack_keeps_ether_after_field_items() -> Result<()> {
+    use super::super::{BattlePackTargetMode, battle_panel, selected_battle_bag_item_id};
+    use GameButton::{A, B, Down};
+
+    let mut app = battle_pack_fixture()?;
+    pack_input(&mut app, &[Down; 7])?;
+    let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+    assert_eq!(selected_battle_bag_item_id(&mut shell)?, "ETHER");
+    let before = shell.shell.snapshot()?;
+    let bag = pack_frame(&mut app, "ether");
+    pack_input(&mut app, &[A, A, A])?;
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert_eq!(
+        shell.battle_pack_target_mode,
+        Some(BattlePackTargetMode::PartyMove)
+    );
+    assert_eq!(
+        shell
+            .party_move_cursor
+            .as_ref()
+            .expect("moves")
+            .option_index,
+        0
+    );
+    let moves = pack_frame(&mut app, "restore");
+    // Ice Beam has 3/10 PP. The first Ether should preview the capped gain
+    // all the way to the last pair of columns of the 58-pixel gauge.
+    let stripe = 4 * (39 * 160 + 150);
+    assert_eq!(&moves[stripe..stripe + 3], battle_panel::PAPER);
+    pack_input(&mut app, &[Down])?;
+    let full = pack_frame(&mut app, "restore-full");
+    let notice = 4 * (119 * 160 + 7);
+    assert_eq!(&full[notice..notice + 3], battle_panel::CORAL);
+    pack_input(&mut app, &[B])?;
+    assert!(
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .party_move_cursor
+            .is_none()
+    );
+    pack_frame(&mut app, "ether-party");
+    pack_input(&mut app, &[B])?;
+    assert!(bag == pack_frame(&mut app, "ether-return"));
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    let after = shell.shell.snapshot()?;
+    assert_eq!(after.bag, before.bag);
+    assert_eq!(after.party.slots[0].pokemon.moves[0].current_pp, 3);
+    pack_input(&mut app, &[A, A, A, A])?;
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    let used = shell.shell.snapshot()?;
+    assert_eq!(used.party.slots[0].pokemon.moves[0].current_pp, 10);
+    assert_eq!(
+        shell
+            .shell
+            .session()
+            .state()
+            .bag
+            .quantity(&shell.runtime.data().items["ETHER"]),
+        1
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn minnesota_battle_panels_follow_the_visible_clock_and_restore_the_scenery() -> Result<()> {
+    use bevy::prelude::{Assets, Image, Sprite, With};
+
+    use super::super::{
+        BevyRuntimeShell, RenderedTilesetArt, VisibleBattleHpTween, battle_panel, minnesota_battle,
+    };
+    use super::{battle_render_regression_app, save_live_battle_canvas_for_test};
+
+    let mut controller = fight()?;
+    controller.press(GameButton::B)?;
+    assert!(controller.shell.battle_action_cursor.is_some());
+    let before = controller.snapshot()?.battle;
+    let mut app = battle_render_regression_app(controller.shell);
+    app.update();
+    let world = app.world_mut();
+    let shell = world.resource::<BevyRuntimeShell>();
+    assert!(shell.last_error.is_none(), "{:?}", shell.last_error);
+    let mut plates = world.query_filtered::<&Sprite, With<minnesota_battle::Plate>>();
+    assert_eq!(plates.iter(world).count(), 2);
+    let slots = &world.resource::<RenderedTilesetArt>().battle_panels;
+    let player = slots.sides[0].clone().expect("player plate");
+    let enemy = slots.sides[1].clone().expect("enemy plate");
+    let canvas = slots.canvas.clone().expect("Minnesota scene");
+    let read = |images: &Assets<Image>,
+                handle: bevy::asset::AssetId<Image>,
+                width: usize,
+                x: usize,
+                y: usize| {
+        let i: usize = (y * width + x) * 4;
+        let pixels = images
+            .get(handle)
+            .expect("plate")
+            .data
+            .as_ref()
+            .expect("pixels");
+        [pixels[i], pixels[i + 1], pixels[i + 2]]
+    };
+    let images = world.resource::<Assets<Image>>();
+    // Sample the fill below the highlight along the top of the gauge.
+    assert_eq!(read(images, player.id(), 84, 20, 23), battle_panel::MINT);
+    save_live_battle_canvas_for_test(world, "minnesota-commands.png");
+    {
+        let mut shell = world.resource_mut::<BevyRuntimeShell>();
+        shell.battle_hp_tween = Some(VisibleBattleHpTween {
+            player_hp: 1,
+            player_target_hp: 0,
+            player_max_hp: 100,
+            player_pixels: 1,
+            player_target_pixels: 0,
+            player_frames_until_step: 1,
+            enemy_pixels: 20,
+            enemy_target_pixels: 18,
+            enemy_frames_until_step: 1,
+        });
+        mark_runtime_snapshot_dirty(&mut shell);
+    }
+    app.update();
+    let world = app.world_mut();
+    let images = world.resource::<Assets<Image>>();
+    assert_eq!(read(images, player.id(), 84, 19, 23), battle_panel::CORAL);
+    assert_eq!(read(images, enemy.id(), 80, 19, 23), battle_panel::GOLD);
+    assert_eq!(
+        world.resource::<RenderedTilesetArt>().battle_panels.sides[0].as_ref(),
+        Some(&player)
+    );
+    save_live_battle_canvas_for_test(world, "minnesota-damage.png");
+    {
+        let mut shell = world.resource_mut::<BevyRuntimeShell>();
+        shell.battle_hp_tween = None;
+        shell.battle_fainted_hud = [true, false];
+        mark_runtime_snapshot_dirty(&mut shell);
+    }
+    app.update();
+    let world = app.world_mut();
+    let mut sprites = world.query::<&Sprite>();
+    assert!(sprites.iter(world).any(
+        |s| s.image == canvas && s.rect == Some(bevy::prelude::Rect::new(72., 56., 160., 96.))
+    ));
+    assert_eq!(
+        before,
+        world
+            .resource::<BevyRuntimeShell>()
+            .shell
+            .snapshot()?
+            .battle
+    );
+    Ok(())
+}

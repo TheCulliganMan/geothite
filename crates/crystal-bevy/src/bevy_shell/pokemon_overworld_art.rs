@@ -2,17 +2,21 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, ensure};
-use bevy::prelude::{Assets, Image};
+use bevy::image::ImageSampler;
+use bevy::prelude::{Assets, Image, Vec2};
 use crystal_assets::AssetRoot;
 use image::{Rgba, RgbaImage};
+use sha2::{Digest, Sha256};
 
 use crate::core::models::pokemon::Pokemon;
 
 use super::{Palette, SpriteArt, SpriteFrame};
 
 const PREFIX: &str = "pokemon_overworld:";
+const PARTY_PREFIX: &str = "pokemon_party:";
 const FRAME_SIZE: u32 = 16;
 const FRAME_COUNT: usize = 6;
+#[cfg(test)]
 const BANK_BYTES: usize = FRAME_COUNT * 64;
 
 fn valid_token(token: &str) -> bool {
@@ -36,10 +40,12 @@ pub(super) fn sprite_id_if_present(assets: &AssetRoot, species: &str) -> Option<
 
 /// Select shiny art only for a species bank, leaving ordinary NPC IDs untouched.
 pub(super) fn shiny_variant(sprite_id: &str) -> Option<String> {
+    if !sprite_id.starts_with(PREFIX) && !sprite_id.starts_with(PARTY_PREFIX) {
+        return None;
+    }
     sprite_id
-        .strip_prefix(PREFIX)?
         .strip_suffix(":normal")
-        .map(|token| format!("{PREFIX}{token}:shiny"))
+        .map(|key| format!("{key}:shiny"))
 }
 
 /// Use each party member's own species and appearance; eggs retain the egg icon.
@@ -47,7 +53,12 @@ pub(super) fn party_icon_id_if_present(assets: &AssetRoot, pokemon: &Pokemon) ->
     if pokemon.is_egg {
         return None;
     }
-    let normal = sprite_id_if_present(assets, &pokemon.species.id)?;
+    let normal = sprite_id_if_present(assets, &pokemon.species.id).or_else(|| {
+        let token = pokemon.species.id.to_ascii_lowercase();
+        (valid_token(&token)
+            && crate::runtime_asset_exists(root_for(assets, &token).join("party.2bpp")))
+        .then(|| format!("{PARTY_PREFIX}{token}:normal"))
+    })?;
     if super::visible_pokemon_is_shiny(pokemon) {
         shiny_variant(&normal)
     } else {
@@ -63,37 +74,74 @@ pub(super) fn load(
     sprite_id: &str,
     images: &mut Assets<Image>,
 ) -> Result<Option<SpriteArt>> {
-    let Some((source, palette)) = read_source(assets, sprite_id)? else {
+    if sprite_id.starts_with(PARTY_PREFIX) {
+        return Ok(None);
+    }
+    let Some((source, palette)) = read_source(assets, sprite_id, None)? else {
         return Ok(None);
     };
-    super::map_sprite_sheet_frames(
-        sprite_id,
-        &source,
-        FRAME_SIZE as usize,
-        FRAME_COUNT,
-        &palette,
-        images,
-    )
-    .map(Some)
+    Ok(Some(super::moving_sprite_art(|frame, mirror| {
+        native_pose(&source, frame, &palette, mirror, images)
+    })))
 }
 
-/// Reuse the authored front idle/step frames at native menu-icon size.
+// Native banks encode transparency explicitly. The legacy PNG mapper
+// flood-fills the corner color, which can erase a wing or crest touching
+// either top corner (the right edge becomes the left when facing east).
+fn native_pose(
+    source: &RgbaImage,
+    frame: usize,
+    palette: &Palette,
+    mirror: bool,
+    images: &mut Assets<Image>,
+) -> SpriteFrame {
+    let pixels = RgbaImage::from_fn(FRAME_SIZE, FRAME_SIZE, |x, y| {
+        let x = if mirror { FRAME_SIZE - 1 - x } else { x };
+        let pixel = source.get_pixel(x, frame as u32 * FRAME_SIZE + y);
+        if pixel[3] == 0 {
+            return Rgba([0; 4]);
+        }
+        let [r, g, b] = palette[super::palette_index_from_gray(pixel[0])];
+        Rgba([r, g, b, 255])
+    });
+    let mut image = Image::from_dynamic(pixels.into(), true, Default::default());
+    image.sampler = ImageSampler::nearest();
+    SpriteFrame {
+        handle: images.add(image),
+        size: Vec2::splat(super::TILE_SIZE * 2.),
+    }
+}
+
+/// Use dedicated menu art or the walking bank's front idle/step frames.
 /// Legacy IDs return `None`; malformed installed species art returns an error.
 pub(super) fn load_party_frames(
     assets: &AssetRoot,
     sprite_id: &str,
     images: &mut Assets<Image>,
 ) -> Result<Option<[SpriteFrame; 2]>> {
-    let Some((source, palette)) = read_source(assets, sprite_id)? else {
+    let Some((source, palette)) = read_source(assets, sprite_id, None)? else {
         return Ok(None);
     };
-    Ok(Some([0, 3].map(|frame| {
-        super::create_sprite_frame(&source, FRAME_SIZE as usize, frame, &palette, false, images)
+    let step = if sprite_id.starts_with(PARTY_PREFIX) {
+        1
+    } else {
+        3
+    };
+    Ok(Some([0, step].map(|frame| {
+        native_pose(&source, frame, &palette, false, images)
     })))
 }
 
-fn read_source(assets: &AssetRoot, sprite_id: &str) -> Result<Option<(RgbaImage, Palette)>> {
-    let Some(key) = sprite_id.strip_prefix(PREFIX) else {
+pub(super) fn read_source(
+    assets: &AssetRoot,
+    sprite_id: &str,
+    walking_banks: Option<&[&str]>,
+) -> Result<Option<(RgbaImage, Palette)>> {
+    let (key, stem, count) = if let Some(key) = sprite_id.strip_prefix(PREFIX) {
+        (key, "overworld", FRAME_COUNT)
+    } else if let Some(key) = sprite_id.strip_prefix(PARTY_PREFIX) {
+        (key, "party", 2)
+    } else {
         return Ok(None);
     };
     let (token, appearance) = key
@@ -101,17 +149,25 @@ fn read_source(assets: &AssetRoot, sprite_id: &str) -> Result<Option<(RgbaImage,
         .context("species overworld appearance")?;
     ensure!(valid_token(token), "invalid species overworld token");
     let palette_file = match appearance {
-        "normal" => "overworld.gbcpal",
-        "shiny" => "overworld-shiny.gbcpal",
+        "normal" => format!("{stem}.gbcpal"),
+        "shiny" => format!("{stem}-shiny.gbcpal"),
         _ => anyhow::bail!("invalid species overworld appearance"),
     };
     let root = root_for(assets, token);
-    let bytes = crate::read_runtime_asset(root.join("overworld.2bpp"))
-        .with_context(|| format!("read species overworld bank {token}"))?;
-    let palette_bytes = crate::read_runtime_asset(root.join(palette_file))
+    let bytes = crate::read_runtime_asset(root.join(format!("{stem}.2bpp")))
+        .with_context(|| format!("read species {stem} bank {token}"))?;
+    // An installed walking replacement owns its silhouette. Older releases
+    // with only a two-frame menu icon can supply its field palette instead.
+    if count == FRAME_COUNT
+        && let Some(banks) = walking_banks
+        && !banks.contains(&format!("{:x}", Sha256::digest(&bytes)).as_str())
+    {
+        return Ok(None);
+    }
+    let palette_bytes = crate::read_runtime_asset(root.join(&palette_file))
         .with_context(|| format!("read species overworld palette {token}/{palette_file}"))?;
     let palette = decode_palette(&palette_bytes)?;
-    let source = decode_bank(&bytes)?;
+    let source = decode_bank(&bytes, count)?;
     Ok(Some((source, palette)))
 }
 
@@ -133,13 +189,13 @@ fn decode_palette(bytes: &[u8]) -> Result<Palette> {
     Ok(palette)
 }
 
-fn decode_bank(bytes: &[u8]) -> Result<RgbaImage> {
+fn decode_bank(bytes: &[u8], count: usize) -> Result<RgbaImage> {
     ensure!(
-        bytes.len() == BANK_BYTES,
-        "species overworld bank must contain six 16x16 frames (384 bytes)"
+        bytes.len() == count * 64,
+        "species bank must contain {count} complete 16x16 frames"
     );
-    let mut source = RgbaImage::new(FRAME_SIZE, FRAME_SIZE * FRAME_COUNT as u32);
-    for frame in 0..FRAME_COUNT {
+    let mut source = RgbaImage::new(FRAME_SIZE, FRAME_SIZE * count as u32);
+    for frame in 0..count {
         ensure!(
             bytes[frame * 64..(frame + 1) * 64]
                 .iter()
@@ -153,7 +209,7 @@ fn decode_bank(bytes: &[u8]) -> Result<RgbaImage> {
                 let index =
                     ((bytes[offset] >> shift) & 1) | (((bytes[offset + 1] >> shift) & 1) << 1);
                 let gray = [255, 170, 85, 0][usize::from(index)];
-                // Literal OBJ alpha is encoded before the legacy PNG mapper.
+                // Preserve literal OBJ alpha when decoding each native bank.
                 // Enclosed index-zero pixels therefore never become opaque white.
                 source.put_pixel(
                     x as u32,
@@ -360,8 +416,8 @@ mod tests {
         );
         assert!(load(&root, "pokemon_overworld:../pouchid:normal", &mut images).is_err());
         assert!(load(&root, "pokemon_overworld:pouchid:day", &mut images).is_err());
-        assert!(decode_bank(&bytes[..383]).is_err());
-        assert!(decode_bank(&[0; 384]).is_err());
+        assert!(decode_bank(&bytes[..383], 6).is_err());
+        assert!(decode_bank(&[0; 384], 6).is_err());
         assert!(decode_palette(&[0; 7]).is_err());
         assert!(decode_palette(&[255; 8]).is_err());
     }

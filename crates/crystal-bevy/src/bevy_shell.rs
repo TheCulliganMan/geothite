@@ -1,17 +1,51 @@
+mod afterglow;
+mod battle_panel;
 mod boot_font;
+mod canoe_cast;
 mod canoe_shore;
+mod classic_follower;
+mod companion;
+mod companion_emote;
 mod evolution_dex_finalization;
+mod glacier_classic;
+mod glacier_coach;
+mod glacier_ride;
+mod headwaters;
+mod keepsakes_album;
+mod keepsakes_illustrations;
+mod keepsakes_lake;
+mod keepsakes_movie;
+mod keepsakes_phone;
+mod keepsakes_runners;
+mod keepsakes_score;
+mod keepsakes_sunset;
+mod keepsakes_tactics;
+mod menu_pokemon;
 mod minnesota_atlas_routes;
 mod minnesota_badges;
+mod minnesota_battle;
+mod minnesota_battle_backdrop;
+mod minnesota_battle_party;
 mod minnesota_grass_priority;
 mod minnesota_town_map;
+mod northstar_cast;
+mod northstar_directions;
+mod northstar_gear;
+mod northstar_journal;
+mod northstar_lcd;
+mod northstar_menu;
+mod northstar_models;
+mod northstar_radio;
+mod northstar_window;
+mod player_creator;
+mod player_field;
 #[cfg(not(target_arch = "wasm32"))]
 mod preview_audio_policy;
 mod regional_dex_areas;
 mod renderer_policy;
 mod save_prompt_pages;
 mod wading_waterline;
-pub use renderer_policy::runtime_supports_voxel_view;
+pub use renderer_policy::{runtime_defaults_to_voxel_view, runtime_supports_voxel_view};
 #[cfg(any(test, feature = "intro-certification"))]
 mod intro_certification;
 #[cfg(any(test, feature = "intro-certification"))]
@@ -24,10 +58,13 @@ mod field_fly;
 mod field_move_prompt_projection;
 mod field_notice_effects;
 mod field_waterfall;
+mod follower_art;
+mod follower_ink;
 #[cfg(feature = "location-tester")]
 mod model_preview;
 #[cfg(not(target_arch = "wasm32"))]
 mod native_tasks;
+mod northstar_battle_motion;
 mod outdoor_precipitation;
 mod outdoor_weather_policy;
 mod overworld_step_events;
@@ -163,6 +200,8 @@ mod intro_renderer;
 mod northstar_opening;
 #[path = "bevy_shell/northstar_opening_art.rs"]
 mod northstar_opening_art;
+mod northstar_portrait;
+mod northstar_shore;
 #[path = "bevy_shell/northstar_title_creature.rs"]
 mod northstar_title_creature;
 #[path = "bevy_shell/northstar_title_scene.rs"]
@@ -171,6 +210,7 @@ mod northstar_title_scene;
 mod northstar_title_stage;
 #[path = "bevy_shell/northstar_title_water.rs"]
 mod northstar_title_water;
+mod northstar_volume;
 mod startup_policy;
 #[path = "bevy_shell/static_title.rs"]
 mod static_title;
@@ -197,6 +237,8 @@ const VISUAL_WORLD_HALO_TILES: i16 = 96;
 const VISUAL_WORLD_HALO_TILES: i16 = CLASSIC_SCROLL_HALO_TILES;
 mod bridge_source_overlay;
 mod connected_world_sources;
+#[cfg(feature = "voxel-view")]
+mod retained_animation;
 #[cfg(feature = "voxel-view")]
 mod source_window;
 const VISUAL_WORLD_TILES_X: i16 = VIEWPORT_TILES_X + VISUAL_WORLD_HALO_TILES * 2;
@@ -388,8 +430,8 @@ pub struct BevyShellConfig {
     pub performance_audit: Option<crate::performance_audit::AuditRequest>,
     pub quick_save_path: Option<PathBuf>,
     pub smoke_player_name: Option<String>,
-    /// `None` keeps the optional voxel feature's normal enabled behavior;
-    /// location tools can force either side of a 2D/2.5D comparison.
+    /// The pack selects the initial view unless a location tool or client
+    /// explicitly requests 2D or 3D. Minnesota starts in 3D.
     pub voxel_view_enabled: Option<bool>,
     /// Optional preview framing: zoom step and signed 22.5-degree orbit steps.
     pub voxel_camera: Option<(u8, i8)>,
@@ -489,6 +531,9 @@ pub struct BevyShellConfig {
     /// Uses real level-25 learnsets; the existing Meganium showcase retains level-32 moves.
     #[cfg(feature = "location-tester")]
     pub render_test_battle_starter: Option<String>,
+    /// Play one pack-authored visual program in an isolated regional battle recording.
+    #[cfg(feature = "location-tester")]
+    pub render_test_study_move: Option<String>,
     #[cfg(feature = "location-tester")]
     pub render_test_battle_shiny: bool,
     /// One-based A..Z DVs for the disposable Unown model preview.
@@ -929,6 +974,8 @@ impl VisibleShellController {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum VisibleTrainerCardPage {
+    Designer(player_creator::Designer),
+    Journal(northstar_journal::Section),
     Info,
     JohtoBadges,
 }
@@ -1129,6 +1176,7 @@ struct VisibleDecorationMenu {
 
 #[derive(Resource)]
 struct BevyRuntimeShell {
+    companion: companion::Conversation,
     /// Successful field actions, observed by the optional Flygon reward adapter.
     flygon_field_actions: std::collections::BTreeSet<String>,
     /// Presentation-time Game Boy frame. Unlike the semantic save checksum,
@@ -1368,6 +1416,7 @@ struct BevyRuntimeShell {
     pokegear_return_start_menu_cursor: Option<MenuCursor>,
     pokegear_cursor: usize,
     minnesota_atlas: Vec<minnesota_atlas_routes::Stop>,
+    northstar_gear: northstar_gear::Gear,
     pokegear_map_animation_frame: u8,
     pokegear_phone_cursor: usize,
     pokegear_phone_scroll: usize,
@@ -1386,6 +1435,9 @@ struct BevyRuntimeShell {
     pokegear_opening_buttons: u8,
     pokegear_radio_tuning_knob: u8,
     active_pokegear_radio: Option<(String, String)>,
+    battle_tactics_open: bool,
+    keepsakes_line: Option<keepsakes_phone::Line>,
+    keepsakes_notified: Option<&'static str>,
     trainer_card_open: bool,
     trainer_card_return_start_menu_cursor: Option<MenuCursor>,
     trainer_card_page: VisibleTrainerCardPage,
@@ -2726,6 +2778,7 @@ impl VisibleIntroSourceAudioClock {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct VisibleIntroScreen {
+    keepsakes_frame: Option<u32>,
     callable_memory: BTreeMap<String, u16>,
     symbolic_memory: BTreeMap<String, String>,
     saved_register_slots: BTreeMap<usize, String>,
@@ -3178,6 +3231,7 @@ enum VisibleCreditsOp {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct VisibleGenderSelection {
+    designer: Option<player_creator::Designer>,
     definition: RuntimeGenderMenuDefinition,
     selected_index: usize,
     confirmed: bool,
@@ -4331,6 +4385,7 @@ const VISIBLE_POKEGEAR_RADIO_STATIONS: [(u8, &str); 9] = [
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StartMenuOption {
+    Journal,
     Personalization,
     Pokedex,
     Pokemon,
@@ -4853,6 +4908,9 @@ impl VisibleSequenceTickClock {
 #[derive(Resource, Default)]
 struct RenderedViewport {
     map_name: Option<String>,
+    building_pixels: building_pixels::Cache,
+    cave_pixels: cave_pixels::Cache,
+    connected_blocks: connected_world_sources::BlockIdentity,
     /// Effective palette period of the retained successfully rendered map.
     visual_lighting: crystal_render_api::VisualWorldLighting,
     visual_clock_enabled: bool,
@@ -4878,6 +4936,16 @@ struct RenderedViewport {
     /// `map_texture`; they never participate in collision or movement.
     #[cfg(any(test, feature = "voxel-view"))]
     visual_tiles: Vec<crystal_render_api::VisualTile>,
+    /// Source-order offsets into the retained grid. Its animation families
+    /// stay fixed until the terrain is rebuilt.
+    #[cfg(any(test, feature = "voxel-view"))]
+    visual_animation_indices: Vec<usize>,
+    /// Changes with the source grid or its live textures, independently of
+    /// camera and actor updates to the same viewport.
+    #[cfg(any(test, feature = "voxel-view"))]
+    visual_animation_revision: u64,
+    #[cfg(feature = "voxel-view")]
+    visual_animation_groups: Option<retained_animation::Groups>,
     #[cfg(any(test, feature = "voxel-view"))]
     visual_source_regions: std::sync::Arc<[crystal_render_api::VisualSourceRegion]>,
     #[cfg(any(test, feature = "voxel-view"))]
@@ -4997,10 +5065,16 @@ struct MagnetTrainPlayerFrames {
 
 #[derive(Resource, Default)]
 struct RenderedTilesetArt {
+    battle_panels: battle_panel::BattlePanels,
+    northstar_windows: northstar_window::Windows,
+    portraits: menu_pokemon::Portraits,
+    northstar_portrait: Option<northstar_portrait::Portrait>,
     northstar_opening_art: Option<northstar_opening_art::Art>,
+    keepsakes_movie: Option<keepsakes_movie::Movie>,
     cache: HashMap<TilesetArtKey, TilesetArt>,
     errors: HashMap<TilesetArtKey, String>,
     sprite_cache: HashMap<SpriteArtKey, SpriteArt>,
+    player_art: Option<player_field::Cache>,
     sprite_errors: HashMap<SpriteArtKey, String>,
     emote_cache: HashMap<String, SpriteFrame>,
     emote_errors: HashMap<String, String>,
@@ -5106,7 +5180,9 @@ struct RenderedTilesetArt {
     pokemon_errors: HashMap<PokemonArtKey, String>,
     pokepic_cache: HashMap<String, SpriteFrame>,
     pokepic_errors: HashMap<String, String>,
+    player_portrait_design: Option<crystal_core::player_appearance::PlayerAppearance>,
     intro_cache: HashMap<IntroArtKey, SpriteFrame>,
+    cast_portraits: northstar_cast::Portraits,
     intro_errors: HashMap<IntroArtKey, String>,
     oak_intro_cache: HashMap<OakIntroArtKey, SpriteFrame>,
     oak_intro_errors: HashMap<OakIntroArtKey, String>,
@@ -5127,6 +5203,7 @@ struct RenderedTilesetArt {
     time_set_cache: HashMap<TimeSetArtKey, SpriteFrame>,
     time_set_errors: HashMap<TimeSetArtKey, String>,
     time_set_cache_order: VecDeque<TimeSetArtKey>,
+    keepsakes_pictures: HashMap<usize, Handle<Image>>,
     trainer_card_cache: HashMap<TrainerCardArtKey, SpriteFrame>,
     trainer_card_errors: HashMap<TrainerCardArtKey, String>,
     trainer_card_cache_order: VecDeque<TrainerCardArtKey>,
@@ -5237,6 +5314,8 @@ struct IntroArtKey {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct OakIntroArtKey {
+    appearance: Option<crystal_core::player_appearance::PlayerAppearance>,
+    northstar_view: northstar_volume::View,
     mode: VisibleOakIntroMode,
     scene_state: String,
     scene_phase: VisibleOakIntroPhase,
@@ -5395,7 +5474,9 @@ struct TimeSetArtKey {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct TrainerCardArtKey {
+    appearance: Option<crystal_core::player_appearance::PlayerAppearance>,
     page: VisibleTrainerCardPage,
+    journal: Option<northstar_journal::Entry>,
     minnesota: bool,
     owned_badges: [bool; 8],
     badge_frame: u8,
@@ -5424,6 +5505,7 @@ struct BattleTransitionTile {
 }
 
 struct TilesetArt {
+    rooms: timber_rooms::Cache,
     metatile_layout: Vec<u8>,
     transition_tiles: Vec<BattleTransitionTile>,
     tile_handles: Vec<Handle<Image>>,
@@ -5989,9 +6071,7 @@ pub fn run_bevy_shell(
     #[cfg(feature = "operation-trace")]
     let _trace = crate::operation_trace::start();
     let multiplayer_config = config.multiplayer.clone();
-    let renderer_policy = renderer_policy::RendererPolicy {
-        voxel_allowed: runtime_supports_voxel_view(&runtime),
-    };
+    let renderer_policy = renderer_policy::RendererPolicy::for_runtime(&runtime);
     #[cfg(target_arch = "wasm32")]
     renderer_policy::publish_browser_policy(renderer_policy);
     #[cfg(all(feature = "performance-audit", not(target_arch = "wasm32")))]
@@ -6005,8 +6085,7 @@ pub fn run_bevy_shell(
     ))]
     let auditing = false;
     #[cfg(feature = "voxel-view")]
-    let voxel_view_enabled =
-        renderer_policy.voxel_allowed && config.voxel_view_enabled.unwrap_or(false);
+    let voxel_view_enabled = renderer_policy.initial_view(config.voxel_view_enabled);
     #[cfg(feature = "voxel-view")]
     let voxel_camera = config.voxel_camera;
     let window_title = config
@@ -6027,6 +6106,8 @@ pub fn run_bevy_shell(
     let render_test_live = config.render_test_live;
     #[cfg(feature = "location-tester")]
     let render_test_battle = config.render_test_battle;
+    #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
+    let render_test_study_move = config.render_test_study_move.clone();
     #[cfg(feature = "location-tester")]
     let render_test_battle_shiny = config.render_test_battle_shiny;
     #[cfg(feature = "location-tester")]
@@ -6524,9 +6605,20 @@ pub fn run_bevy_shell(
     #[cfg(feature = "dev-tools")]
     dev_tools::install(&mut app);
     source_sprite_renderer::install(&mut app);
+    companion_emote::install(&mut app);
     // Native 2D map composites use retained GPU uploads too. Install their
     // image pipeline even when the optional voxel renderer is not compiled.
     app.add_plugins(crystal_render_api::VisualWorldRenderPlugin);
+    #[cfg(not(feature = "voxel-view"))]
+    app.add_systems(
+        Update,
+        publish_party_follower
+            .after(sync_visible_player_sprite)
+            .after(sync_visible_ledge_jump)
+            .after(sync_visible_script_jump)
+            .after(apply_visible_battle_screen_offset)
+            .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
+    );
     #[cfg(feature = "voxel-view")]
     app.add_systems(
         Update,
@@ -6665,25 +6757,26 @@ pub fn run_bevy_shell(
     app.insert_resource(crystal_voxel_view::VoxelViewSettings {
         enabled: voxel_view_enabled,
         allow_f3_toggle: renderer_policy.voxel_allowed && !cfg!(target_arch = "wasm32"),
-        camera: voxel_camera
-            .map(|(zoom, rotation)| {
-                crystal_voxel_view::VoxelCameraControls::new(
-                    f32::from(zoom),
-                    f32::from(rotation) * 0.5,
-                )
-            })
-            .unwrap_or_default(),
+        camera: renderer_policy.initial_camera(voxel_camera),
     })
     .insert_resource(if battle_reduced_flashes {
         crystal_render_api::BattleFlashMode::Reduced
     } else {
         crystal_render_api::BattleFlashMode::Full
     })
-    .add_plugins(crystal_voxel_view::VoxelViewPlugin)
+    .insert_resource(crystal_voxel_view::ReducedMotion(
+        northstar_opening::prefers_reduced_motion(),
+    ))
     .add_systems(
         Update,
-        renderer_policy::enforce
-            .after(crystal_voxel_view::VoxelCameraInput)
+        menu_pokemon::animate
+            .after(render_playfield)
+            .run_if(|motion: Res<crystal_voxel_view::ReducedMotion>| !motion.0),
+    )
+    .add_plugins(crystal_voxel_view::VoxelViewPlugin)
+    .configure_sets(
+        Update,
+        crystal_voxel_view::VoxelCameraInput
             .before(apply_keyboard_input)
             .before(crystal_render_api::WorldRenderSet::PresentationExtract),
     )
@@ -6780,6 +6873,10 @@ pub fn run_bevy_shell(
     }
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     if let Some((directory, seconds)) = render_test_record.as_ref() {
+        if let Some(move_id) = render_test_study_move {
+            anyhow::ensure!(render_test_battle, "move study requires an isolated battle");
+            install_move_study(&mut app, move_id)?;
+        }
         render_record::install(
             &mut app,
             directory,
@@ -8032,6 +8129,15 @@ fn apply_visible_shell_smoke_frame(
             interaction: false,
         });
     }
+    if player_creator::active(runtime_shell) {
+        if let Some(&button) = buttons.first() {
+            player_creator::press(runtime_shell, button)?;
+        }
+        return Ok(VisibleShellSmokeFrameOutcome {
+            frame: None,
+            interaction: false,
+        });
+    }
     let mut overworld_buttons = Vec::new();
     let mut interaction = false;
     for button in buttons.iter().copied() {
@@ -8924,15 +9030,21 @@ fn initialize_bevy_runtime_shell(
             VisibleIntroScreen::from_program(parameters, runtime.title_presentation_program())
         })
         .transpose()?;
+    let regional_movie = keepsakes_movie::enabled(&runtime);
     if let Some(intro) = intro_screen.as_mut() {
-        apply_visible_intro_background_binding(
-            intro,
-            &runtime.data().runtime_title_screen.program,
-        )?;
+        if regional_movie {
+            intro.keepsakes_frame = Some(0);
+        } else {
+            apply_visible_intro_background_binding(
+                intro,
+                &runtime.data().runtime_title_screen.program,
+            )?;
+        }
     }
-    let splash_screen = (source_opening && matches!(&start, BevyShellStart::Title { .. }))
-        .then(|| VisibleSplashScreen::from_program(runtime.title_presentation_program()))
-        .transpose()?;
+    let splash_screen =
+        (source_opening && !regional_movie && matches!(&start, BevyShellStart::Title { .. }))
+            .then(|| VisibleSplashScreen::from_program(runtime.title_presentation_program()))
+            .transpose()?;
     let intro_display_screen = intro_screen.clone();
     let intro_sprite_bundle = intro_screen
         .as_ref()
@@ -9002,9 +9114,14 @@ fn initialize_bevy_runtime_shell(
             (1..=6).contains(&party_size),
             "render party size must be between 1 and 6"
         );
+        let regional = startup_policy::is_minnesota(&runtime);
         let party_species = std::env::var("CRYSTAL_RENDER_TEST_PARTY_SPECIES")
-            .unwrap_or_else(|_| "TOTODILE".into())
+            .unwrap_or_else(|_| if regional { "BIRCHIT" } else { "TOTODILE" }.into())
             .to_ascii_uppercase();
+        anyhow::ensure!(
+            !regional || crystal_voxel_view::is_regional_species(&party_species),
+            "Minnesota field previews require an active regional species"
+        );
         for _ in 0..party_size {
             shell.add_party_pokemon(
                 &party_species,
@@ -9305,6 +9422,7 @@ fn initialize_bevy_runtime_shell(
         pokegear_map_radio_delay: None,
         pokegear_return_start_menu_cursor: None,
         pokegear_cursor: 0,
+        northstar_gear: northstar_gear::Gear::default(),
         minnesota_atlas: minnesota_atlas_routes::stops(
             &initial_snapshot.presentation.pokegear_landmarks,
         ),
@@ -9326,6 +9444,9 @@ fn initialize_bevy_runtime_shell(
         pokegear_opening_buttons: 0,
         pokegear_radio_tuning_knob: initial_snapshot.progression.radio_tuning_knob,
         active_pokegear_radio: None,
+        battle_tactics_open: false,
+        keepsakes_line: None,
+        keepsakes_notified: None,
         trainer_card_open: false,
         trainer_card_return_start_menu_cursor: None,
         trainer_card_page: VisibleTrainerCardPage::Info,
@@ -9432,6 +9553,7 @@ fn initialize_bevy_runtime_shell(
         pc_release_sequence: None,
         pc_transfer_sequence: None,
         pc_notice: None,
+        companion: companion::Conversation::default(),
         field_notice: None,
         field_notice_queue: VecDeque::new(),
         pending_item_notification: None,
@@ -9584,6 +9706,14 @@ fn initialize_bevy_runtime_shell(
     if skip_title_sequence && runtime_shell.title_menu.is_some() {
         startup_policy::open_main_menu(&mut runtime_shell)?;
     }
+    // Finish decoding before the first presentation tick. A still title
+    // needs the title audio but skips the film score.
+    if regional_movie && runtime_shell.intro_screen.is_some() {
+        prepare_keepsakes_score(&mut runtime_shell)?;
+    }
+    if regional_movie && !skip_title_sequence && runtime_shell.title_menu.is_some() {
+        prepare_keepsakes_title_audio(&mut runtime_shell)?;
+    }
     // Initialization may execute callbacks through direct shell mutations;
     // never carry an intermediate routing snapshot into the first joypad
     // frame.
@@ -9641,9 +9771,7 @@ mod authored_visual_sources;
 #[cfg(feature = "voxel-view")]
 #[path = "bevy_shell/connected_actors.rs"]
 mod connected_actors;
-#[cfg(feature = "voxel-view")]
 include!("bevy_shell/party_follower.rs");
-#[cfg(feature = "voxel-view")]
 include!("bevy_shell/surf_mount.rs");
 #[cfg(feature = "voxel-view")]
 include!("bevy_shell/battle_source_placement.rs");
@@ -9670,10 +9798,17 @@ pub fn authored_visual_jump_ledges(
 include!("bevy_shell/overworld_rendering.rs");
 include!("bevy_shell/start_menu.rs");
 include!("bevy_shell/competitive_battle.rs");
+mod building_pixels;
+mod cave_pixels;
+mod floor_light;
 mod inland_winter_render;
+#[cfg(feature = "voxel-view")]
+mod marais_atlas;
 mod minneapolis_falls_animation;
+mod place_pixels;
 mod seasonal_palette;
 mod tile_foreground;
+mod timber_rooms;
 mod winter_render_behavior;
 include!("bevy_shell/text_battle_replay.rs");
 include!("bevy_shell/bitmap_font.rs");

@@ -2,7 +2,6 @@ use std::{env, path::PathBuf, process::Command};
 
 use anyhow::{Context, Result, bail};
 use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
-use crystal_bevy::bevy_shell::runtime_supports_voxel_view;
 use crystal_bevy::{BevyShellConfig, BevyShellStart};
 use crystal_runtime::CrystalRuntime;
 
@@ -17,17 +16,17 @@ impl ViewMode {
     fn parse(value: &str) -> Result<Self> {
         match value {
             "2d" | "classic" => Ok(Self::TwoD),
-            "2.5d" | "voxel" => Ok(Self::TwoPointFiveD),
+            "3d" | "2.5d" | "voxel" => Ok(Self::TwoPointFiveD),
             "both" | "compare" => Ok(Self::Both),
-            _ => bail!("--view must be '2d', '2.5d', or 'both'"),
+            _ => bail!("--view must be '2d', '3d', or 'both'"),
         }
     }
 
     fn label(self) -> &'static str {
         match self {
             Self::TwoD => "2D",
-            Self::TwoPointFiveD => "2.5D",
-            Self::Both => "2D + 2.5D",
+            Self::TwoPointFiveD => "3D",
+            Self::Both => "2D + 3D",
         }
     }
 }
@@ -45,8 +44,12 @@ struct Args {
     tile_x: Option<i16>,
     tile_y: Option<i16>,
     view: ViewMode,
+    explicit_view: bool,
     list_maps: bool,
     screenshot: Option<PathBuf>,
+    record: Option<PathBuf>,
+    measure: Option<PathBuf>,
+    seconds: u32,
     walk: Option<String>,
     output_dir: Option<PathBuf>,
     hour: u8,
@@ -58,7 +61,7 @@ struct Args {
 fn main() -> Result<()> {
     #[cfg(feature = "operation-trace")]
     let _trace = crystal_bevy::operation_trace::start();
-    let args = parse_args(env::args().skip(1))?;
+    let mut args = parse_args(env::args().skip(1))?;
     if args.preview_doll.is_some()
         && (args.map.as_deref() != Some("PlayersHouse2F")
             || args.screenshot.is_none()
@@ -70,22 +73,6 @@ fn main() -> Result<()> {
     {
         bail!(
             "--preview-doll requires one PlayersHouse2F screenshot at its title spawn; omit --x/--y"
-        );
-    }
-    // The existing same-view capture mode can compare two actual 3D poses
-    // without a visible-window readback. Normal single-view captures stay single.
-    let temporal_3d = args.view == ViewMode::TwoPointFiveD
-        && env::var("CRYSTAL_RENDER_TEST_SECOND_VIEW").as_deref() == Ok("same");
-    if temporal_3d
-        && (args.map.is_none()
-            || args.screenshot.is_none()
-            || args.all_maps
-            || !args.maps.is_empty()
-            || args.live
-            || args.walk.is_some())
-    {
-        bail!(
-            "same-view 3D temporal capture requires one --map and --screenshot, without --live or --walk"
         );
     }
 
@@ -155,10 +142,25 @@ fn main() -> Result<()> {
         print_map_catalog(&runtime);
         return Ok(());
     }
-    if !runtime_supports_voxel_view(&runtime) && args.view != ViewMode::TwoD {
-        bail!("this content pack supports native 2D previews only; use --view 2d");
-    }
 
+    if !args.explicit_view && crystal_bevy::bevy_shell::runtime_defaults_to_voxel_view(&runtime) {
+        args.view = ViewMode::TwoPointFiveD;
+    }
+    // Same-view capture compares two actual poses without a visible window.
+    let temporal_3d = args.view == ViewMode::TwoPointFiveD
+        && env::var("CRYSTAL_RENDER_TEST_SECOND_VIEW").as_deref() == Ok("same");
+    if temporal_3d
+        && (args.map.is_none()
+            || args.screenshot.is_none()
+            || args.all_maps
+            || !args.maps.is_empty()
+            || args.live
+            || args.walk.is_some())
+    {
+        bail!(
+            "same-view 3D temporal capture requires one --map and --screenshot, without --live or --walk"
+        );
+    }
     if args.all_maps || !args.maps.is_empty() {
         return render_map_batch(&args, &runtime, &asset_root, &pack_path);
     }
@@ -218,9 +220,7 @@ fn render_single_map(
         "rendering {map} at ({tile_x}, {tile_y}) in {} [{width}x{height}, {tileset}, {environment}]",
         args.view.label()
     );
-    if runtime_supports_voxel_view(&runtime) {
-        println!("press F3 to toggle faithful 2D / optional 2.5D at the same location");
-    }
+    println!("press F3 to toggle 2D / 3D at the same location");
 
     let pair = args.view == ViewMode::Both || temporal_3d;
     let first = args.screenshot.as_ref().map(|path| {
@@ -296,6 +296,10 @@ fn render_single_map(
                 second.clone()
             },
             render_test_live: args.live,
+            #[cfg(not(target_arch = "wasm32"))]
+            render_test_record: args.record.map(|directory| (directory, args.seconds)),
+            #[cfg(not(target_arch = "wasm32"))]
+            render_test_measure: args.measure.map(|directory| (directory, args.seconds)),
             render_test_walk: args.walk,
             // Continue the saved clock through the production RTC path. The
             // location fixture's default noon must not overwrite a saved game.
@@ -674,9 +678,12 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     let mut perimeter = false;
     let mut tile_x = None;
     let mut tile_y = None;
-    let mut view = ViewMode::TwoD;
+    let mut view = None;
     let mut list_maps = false;
     let mut screenshot = None;
+    let mut record = None;
+    let mut measure = None;
+    let mut seconds = None;
     let mut walk = None;
     let mut output_dir = None;
     let mut hour = 12;
@@ -712,13 +719,16 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
             }
             "--x" => tile_x = Some(next_value(&mut values, "--x")?.parse::<i16>()?),
             "--y" => tile_y = Some(next_value(&mut values, "--y")?.parse::<i16>()?),
-            "--view" => view = ViewMode::parse(&next_value(&mut values, "--view")?)?,
+            "--view" => view = Some(ViewMode::parse(&next_value(&mut values, "--view")?)?),
             "--hour" => {
                 hour = next_value(&mut values, "--hour")?.parse::<u8>()?;
                 ensure_render_hour(hour)?;
             }
             "--walk" => walk = Some(next_value(&mut values, "--walk")?),
             "--list-maps" => list_maps = true,
+            "--record" => record = Some(PathBuf::from(next_value(&mut values, &flag)?)),
+            "--measure" => measure = Some(PathBuf::from(next_value(&mut values, &flag)?)),
+            "--seconds" => seconds = Some(next_value(&mut values, &flag)?.parse::<u32>()?),
             "--screenshot" => {
                 screenshot = Some(PathBuf::from(next_value(&mut values, "--screenshot")?))
             }
@@ -732,6 +742,34 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
             _ => bail!("unknown argument '{flag}'"),
         }
     }
+    if record.is_some() || measure.is_some() {
+        if record.is_some() && measure.is_some() {
+            bail!("choose either --record or --measure");
+        }
+        if cfg!(target_arch = "wasm32")
+            || map.is_none()
+            || view != Some(ViewMode::TwoPointFiveD)
+            || save.is_some()
+            || all_maps
+            || !maps.is_empty()
+            || list_maps
+            || output_dir.is_some()
+            || screenshot.is_some()
+            || walk.is_some()
+            || live
+            || preview_flag.is_some()
+            || preview_doll.is_some()
+        {
+            bail!(
+                "timed captures require a single native --map --view 3d fixture without other capture options, inputs or saves"
+            );
+        }
+        if seconds == Some(0) {
+            bail!("--seconds must be positive");
+        }
+    } else if seconds.is_some() {
+        bail!("--seconds requires --record or --measure");
+    }
     Ok(Args {
         pack: pack.context("--pack <game.crystalpack> is required")?,
         save,
@@ -743,9 +781,13 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
         perimeter,
         tile_x,
         tile_y,
-        view,
+        view: view.unwrap_or(ViewMode::TwoD),
+        explicit_view: view.is_some(),
         list_maps,
         screenshot,
+        record,
+        measure,
+        seconds: seconds.unwrap_or(10),
         walk,
         output_dir,
         hour,
@@ -772,10 +814,12 @@ fn print_usage() {
     println!(
         r#"cargo run -p crystal-bevy --example render_at_location --features location-tester -- \
          --pack <game.crystalpack> [--list-maps | --save <game.crystalsave> | --map <id> [--x <tile>] [--y <tile>] \
-         [--view 2d|2.5d|both] [--hour <0..23>] [--screenshot <output-or-prefix.png>] [--live] [--walk RDLU] \
+         [--view 2d|3d|both] [--hour <0..23>] [--screenshot <output-or-prefix.png>] [--live] [--walk RDLU] \
          [--preview-flag <verified-flag,...>] [--preview-doll <decoration-id>] | \
+         --map <id> --view 3d [--x <tile>] [--y <tile>] [--hour <0..23>] \
+         (--record <empty-directory> | --measure <empty-directory>) [--seconds <duration>] | \
          (--maps <id,id,...> | --all-maps | --outdoors | --kanto-interiors) --output-dir <directory> [--perimeter] \
-         [--view 2d|2.5d|both] [--hour <0..23>]]
+         [--view 2d|3d|both] [--hour <0..23>]]
 Preview flags also support explicit --maps lists; each map gets a fresh disposable fixture."#
     );
 }
@@ -785,11 +829,40 @@ mod tests {
     use super::*;
 
     #[test]
+    fn timed_captures_use_only_standalone_location_fixtures() {
+        let parse = |extra: &str| {
+            parse_args(
+                "--pack pack --map MnWinona --view 3d"
+                    .split_whitespace()
+                    .chain(extra.split_whitespace())
+                    .map(str::to_owned),
+            )
+        };
+        let film = parse("--record frames --seconds 3").expect("one fixed view");
+        assert_eq!(film.seconds, 3);
+        assert_eq!(film.record, Some(PathBuf::from("frames")));
+        assert!(parse("--measure timing").is_ok());
+        for invalid in [
+            "--seconds 3",
+            "--record frames --seconds 0",
+            "--measure timing --record frames",
+            "--record frames --save player",
+            "--measure timing --walk R",
+            "--record frames --all-maps",
+            "--record frames --screenshot still.png",
+            "--measure timing --view both",
+        ] {
+            assert!(parse(invalid).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
     fn parses_both_render_modes() {
         assert_eq!(ViewMode::parse("2d").unwrap(), ViewMode::TwoD);
         assert_eq!(ViewMode::parse("2.5d").unwrap(), ViewMode::TwoPointFiveD);
         assert_eq!(ViewMode::parse("both").unwrap(), ViewMode::Both);
-        assert!(ViewMode::parse("3d").is_err());
+        assert_eq!(ViewMode::parse("3d").unwrap(), ViewMode::TwoPointFiveD);
+        assert!(ViewMode::parse("unknown").is_err());
     }
 
     #[test]

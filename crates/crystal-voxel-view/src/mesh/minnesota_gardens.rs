@@ -1,0 +1,720 @@
+//! Garden plots along Minnesota streets, St Paul's civic walk and Moorhead's nursery.
+
+use std::f32::consts::TAU;
+
+use bevy::prelude::{IVec2, Vec3};
+use crystal_render_api::{VisualTile, VisualWorldFrame};
+
+use super::new_bark::{self, GroundMaterial};
+use super::{GridGeometry, SurfaceMeshData, TerrainMeshData};
+use crate::exterior_models::Kind;
+use crate::kanto_cliff;
+use crate::minnesota;
+
+mod verges;
+
+type Paint = [f32; 4];
+const SCARLET: Paint = [0.98, 0.036, 0.049, 1.];
+const GOLD: Paint = [1., 0.694, 0.032, 1.];
+const CREAM: Paint = [1., 0.94, 0.69, 1.];
+const VIOLET: Paint = [0.43, 0.15, 0.97, 1.];
+const ROSE: Paint = [1., 0.14, 0.35, 1.];
+const LEAF: Paint = [0.012, 0.128, 0.048, 1.];
+
+fn radial(angle: f32) -> Vec3 {
+    let (s, c) = angle.sin_cos();
+    Vec3::new(c, 0., s)
+}
+
+// Fold a four-point leaf or petal up from the stalk. The narrow base
+// catches less light than the curled tip.
+fn blade(mesh: &mut SurfaceMeshData, base: Vec3, span: Vec3, width: Vec3, color: Paint) {
+    let tip = base + span;
+    let middle = base + span * 0.62 - Vec3::Y * width.length() * 0.35;
+    let positions = [base, middle - width, tip, middle + width];
+    let normal = span.cross(width).normalize();
+    let [r, g, b, _] = color;
+    let deep = [r * 0.47, g * 0.50, b * 0.42, 1.];
+    super::append_quad_colors(
+        mesh,
+        positions.map(|p| p.to_array()),
+        normal.to_array(),
+        [[0.; 2]; 4],
+        [deep, color, color, color],
+    );
+}
+
+/// Plant three blooms at the supplied soil surface, within a 0.43-unit radius.
+pub(super) fn perennial(
+    mesh: &mut SurfaceMeshData,
+    root: Vec3,
+    unit: f32,
+    angle: f32,
+    color: Paint,
+) {
+    for i in 0..11 {
+        let axis = radial(angle + TAU * i as f32 / 11.);
+        let lift = 0.29 + 0.085 * (i % 4) as f32;
+        let green = if i % 2 == 0 {
+            LEAF
+        } else {
+            [0.077, 0.29, 0.094, 1.]
+        };
+        blade(
+            mesh,
+            root,
+            (axis * 0.43 + Vec3::Y * lift) * unit,
+            Vec3::Y.cross(axis) * (0.14 * unit),
+            green,
+        );
+    }
+    for i in 0..3 {
+        let axis = radial(angle + TAU * i as f32 / 3.);
+        let head = root + (axis * 0.22 + Vec3::Y * (0.62 + i as f32 * 0.155)) * unit;
+        for side in [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z] {
+            blade(mesh, root, head - root, side * (0.032 * unit), LEAF);
+        }
+        for petal in 0..7 {
+            let direction = radial(angle + TAU * petal as f32 / 7.);
+            blade(
+                mesh,
+                head,
+                (direction * 0.197 + Vec3::Y * 0.061) * unit,
+                Vec3::Y.cross(direction) * (0.083 * unit),
+                color,
+            );
+        }
+        let disk = head + Vec3::Y * (0.035 * unit);
+        let center = if color == GOLD {
+            [0.21, 0.053, 0.014, 1.]
+        } else {
+            GOLD
+        };
+        super::append_solid_quad(
+            mesh,
+            [Vec3::X, Vec3::NEG_Z, Vec3::NEG_X, Vec3::Z]
+                .map(|v| (disk + v * (0.071 * unit)).to_array()),
+            Vec3::Y.to_array(),
+            center,
+        );
+    }
+}
+
+// A spiral of small florets on a spike rises above the lower rosettes.
+fn spire(mesh: &mut SurfaceMeshData, root: Vec3, unit: f32, angle: f32) {
+    let stem = (Vec3::Y * 1.18 + radial(angle) * 0.14) * unit;
+    for i in 0..12 {
+        let axis = radial(angle + i as f32 * 2.4);
+        let height = 0.23 + 0.092 * (i % 5) as f32;
+        blade(
+            mesh,
+            root,
+            (axis * 0.35 + Vec3::Y * height) * unit,
+            Vec3::Y.cross(axis) * (0.076 * unit),
+            [0.035, 0.33, 0.125, 1.],
+        );
+    }
+    for side in [Vec3::X, Vec3::Z, Vec3::NEG_X, Vec3::NEG_Z] {
+        blade(mesh, root, stem, side * (0.03 * unit), LEAF);
+    }
+    for i in 0..26 {
+        let t = i as f32 / 25.;
+        let color = [VIOLET[0] + 0.46 * t, VIOLET[1] + 0.61 * t * t, 1., 1.];
+        let axis = radial(angle + i as f32 * 2.4);
+        let size = unit * (1. - 0.41 * t);
+        blade(
+            mesh,
+            root + stem * (0.49 + 0.51 * t),
+            (axis * 0.143 + Vec3::Y * 0.145) * size,
+            Vec3::Y.cross(axis) * (0.089 * size),
+            color,
+        );
+    }
+}
+
+fn colors(map: &str) -> Option<[Paint; 2]> {
+    match map {
+        "MnWinona" | "MnRochester" => Some([ROSE, CREAM]),
+        "MnMinneapolis" | "MnStCloud" => Some([VIOLET, CREAM]),
+        "MnDuluth" | "MnGrandMarais" => Some([VIOLET, ROSE]),
+        "MnDetroitLakes" | "MnBrainerd" | "MnLeechLake" => Some([CREAM, GOLD]),
+        "MnStateFairgrounds" | "MnMoorhead" | "MnMankato" => Some([GOLD, SCARLET]),
+        _ => None,
+    }
+}
+
+// Only the exposed side of a complete, modeled tree plot can carry a
+// planting. Keep the blooms behind the plot line even on a clipped view.
+fn avenue(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+) {
+    let unit = grid.tile_width.min(grid.tile_height);
+    for (index, tile) in cells.iter().enumerate() {
+        let claim = mesh.authored_cells[index];
+        if !matches!(
+            claim,
+            Some(
+                "johto/tree"
+                    | "winter/pine"
+                    | "world-exterior/kanto_canopy"
+                    | "forest/ancient_tree"
+            )
+        ) || !tile.source.subtile_column.is_multiple_of(2)
+            || !tile.source.subtile_row.is_multiple_of(2)
+        {
+            continue;
+        }
+        let map = frame.scenery_map_at(tile.column, tile.row);
+        let wild = minnesota::route(map);
+        if !wild
+            && (claim != Some("johto/tree")
+                || tile.source.metatile_id != 5
+                || colors(map).is_none())
+        {
+            continue;
+        }
+        let height = mesh.footing_heights.get(index).copied().unwrap_or_default();
+        let (x, z) = (index % grid.width, index / grid.width);
+        if x + 2 > grid.width
+            || z + 2 > grid.height
+            || !(0..4).all(|i| {
+                let j = index + i / 2 * grid.width + i % 2;
+                let other = cells[j];
+                mesh.authored_cells[j] == claim
+                    && other.source.metatile_id == tile.source.metatile_id
+                    && other.source.tileset_id == tile.source.tileset_id
+                    && (!wild || mesh.footing_heights.get(j) == Some(&height))
+                    && usize::from(other.source.subtile_column)
+                        == usize::from(tile.source.subtile_column) + i % 2
+                    && usize::from(other.source.subtile_row)
+                        == usize::from(tile.source.subtile_row) + i / 2
+                    && frame.scenery_map_at(other.column, other.row) == map
+            })
+        {
+            continue;
+        }
+        let pos = frame.scenery_grid_origin_at(tile.column, tile.row)
+            + IVec2::new(tile.column as i32, tile.row as i32);
+        let variant = (pos.x.div_euclid(2) + 3 * pos.y.div_euclid(2)).rem_euclid(7);
+        if wild {
+            // Plant a few connected drifts. Leave bare ground between them.
+            if new_bark::meadow_noise(pos.x as f32 * 0.12 + 9., pos.y as f32 * 0.12 - 7.) < 0.11 {
+                continue;
+            }
+        } else if variant == 0 || variant == 5 {
+            continue;
+        }
+        let sides = [
+            (0, 2, Vec3::Z),
+            (2, 0, Vec3::X),
+            (-1, 0, Vec3::NEG_X),
+            (0, -1, Vec3::NEG_Z),
+        ];
+        let Some((_, _, out)) = sides.into_iter().find(|&(dx, dz, _)| {
+            let (Some(col), Some(row)) = (x.checked_add_signed(dx), z.checked_add_signed(dz))
+            else {
+                return false;
+            };
+            if col >= grid.width || row >= grid.height {
+                return false;
+            }
+            let j = row * grid.width + col;
+            let other = cells[j];
+            let open = if wild {
+                !other.priority
+                    && mesh.footing_heights.get(j) == Some(&height)
+                    && matches!(
+                        new_bark::ground_material(&other.source),
+                        Some(GroundMaterial::Lawn | GroundMaterial::Path)
+                    )
+            } else {
+                matches!(other.source.metatile_id, 1 | 2)
+            };
+            open && mesh.authored_cells[j].is_none()
+                && frame.scenery_map_at(other.column, other.row) == map
+        }) else {
+            continue;
+        };
+        let (_, east, _, south) = grid.bounds(x, z);
+        let center = Vec3::new(east, if wild { height } else { 0. }, south) + out * (unit * 0.52);
+        let across = Vec3::Y.cross(out) * (unit * 0.39);
+        let angle = pos.x as f32 * 0.83 + pos.y as f32 * 0.31;
+        if wild {
+            let point = [pos.x as f32 + 1., pos.y as f32 + 1.];
+            verges::append(&mut mesh.solid, map, point, center, unit, angle);
+            continue;
+        }
+        let Some([main, accent]) = colors(map) else {
+            continue;
+        };
+        if variant == 2 || (main == VIOLET && variant == 1) {
+            spire(&mut mesh.solid, center - across, unit, angle);
+        } else {
+            perennial(&mut mesh.solid, center - across, unit * 0.97, angle, main);
+        }
+        perennial(
+            &mut mesh.solid,
+            center + across,
+            unit * 0.71,
+            angle + 0.68,
+            if variant == 3 { main } else { accent },
+        );
+    }
+}
+
+// Moorhead's community starts occupy two complete wall blocks. The sign
+// belongs on the western end at the original read event (22, 16).
+pub(super) fn append_nursery(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    claimed: &mut [bool],
+    reserved: &[bool],
+) {
+    let local = |t: &VisualTile| {
+        frame.scenery_grid_origin_at(t.column, t.row) + IVec2::new(t.column as i32, t.row as i32)
+    };
+    let Some(start) = cells.iter().position(|t| {
+        t.source.metatile_id == 0x80
+            && t.source.tileset_id.as_ref() == "johto_modern"
+            && frame.scenery_map_at(t.column, t.row) == "MnMoorhead"
+            && local(t) == IVec2::new(44, 32)
+    }) else {
+        return;
+    };
+    let (col, row) = (start % grid.width, start / grid.width);
+    if col + 8 > grid.width || row + 4 > grid.height {
+        return;
+    }
+    let bed = (0..32).map(|j| (start + j / 8 * grid.width + j % 8, j % 8, j / 8));
+    if bed.clone().any(|(i, x, z)| {
+        let tile = cells[i];
+        let s = &tile.source;
+        claimed[i]
+            || reserved[i]
+            || mesh.authored_cells[i].is_some()
+            || frame.scenery_map_at(tile.column, tile.row) != "MnMoorhead"
+            || s.tileset_id.as_ref() != "johto_modern"
+            || s.metatile_id != 0x80 + (x / 4) as u16
+            || usize::from(s.subtile_column) != x % 4
+            || usize::from(s.subtile_row) != z
+    }) {
+        return;
+    }
+    let Some(lawn) = cells.iter().position(|t| {
+        t.source.tileset_id.as_ref() == "johto_modern"
+            && t.source.metatile_id == 0
+            && t.source.tile_index == 0
+            && frame.scenery_map_at(t.column, t.row) == "MnMoorhead"
+    }) else {
+        return;
+    };
+    for (i, x, z) in bed {
+        claimed[i] = true;
+        mesh.authored_cells[i] = Some("northstar/community-starts");
+        super::append_top(
+            &mut mesh.textured,
+            grid.bounds(col + x, row + z).into(),
+            0.,
+            grid.uv(lawn % grid.width, lawn / grid.width),
+        );
+    }
+    let (west, _, north, _) = grid.bounds(col, row);
+    let u = grid.tile_height;
+    let mut timber = |[x, y, z]: [f32; 3], [w, h, d]: [f32; 3], color| {
+        super::modeled_interiors::architecture_box(
+            &mut mesh.solid,
+            [
+                west + (x - w / 2.) * u,
+                west + (x + w / 2.) * u,
+                y * u,
+                (y + h) * u,
+                north + (z - d / 2.) * u,
+                north + (z + d / 2.) * u,
+            ],
+            color,
+        );
+    };
+    let cedar = [0.40, 0.15, 0.044];
+    let pine = [0.82, 0.51, 0.21];
+    for x in [2.52, 7.45] {
+        for z in [0.72, 3.12] {
+            timber([x, 0., z], [0.27, 1.18, 0.27], cedar);
+        }
+    }
+    timber([5., 0.86, 1.92], [5.59, 0.55, 3.06], cedar);
+    timber([5., 1.41, 1.92], [5.72, 0.15, 3.19], pine);
+    timber([5., 1.56, 1.92], [5.30, 0.045, 2.77], [0.14, 0.056, 0.022]);
+    timber([1., 0., 1.], [0.24, 1.94, 0.24], cedar);
+    timber([1., 1.26, 1.], [1.84, 1.13, 0.23], cedar);
+    timber([1., 1.36, 1.14], [1.63, 0.93, 0.06], [0.94, 0.867, 0.58]);
+    for (z, count) in [(1.27, 5), (2.56, 4)] {
+        for i in 0..count {
+            let x = 5. + (i as f32 - (count - 1) as f32 * 0.5) * 1.06;
+            perennial(
+                &mut mesh.solid,
+                Vec3::new(west + x * u, 1.605 * u, north + z * u),
+                u * 0.92,
+                x,
+                if count == 5 { GOLD } else { SCARLET },
+            );
+        }
+    }
+    for side in [-1., 1.] {
+        blade(
+            &mut mesh.solid,
+            Vec3::new(west + u, 1.53 * u, north + 1.18 * u),
+            Vec3::new(side * 0.53, 0.54, 0.) * u,
+            Vec3::new(-0.14, side * 0.14, 0.) * u,
+            LEAF,
+        );
+    }
+}
+
+pub(super) fn append(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+) {
+    const MAP: &str = "MnStPaul";
+    avenue(mesh, frame, cells, grid);
+    if frame.map_id.as_ref() != MAP
+        && !frame
+            .source_regions
+            .iter()
+            .any(|r| r.map_id.as_ref() == MAP)
+    {
+        return;
+    }
+    let dry_rock = Some(Kind::KantoBoundaryLand.label());
+    for (index, tile) in cells.iter().enumerate() {
+        let source = &tile.source;
+        if mesh.authored_cells[index] != dry_rock
+            || source.subtile_column != 0
+            || source.subtile_row != 0
+        {
+            continue;
+        }
+        let point = frame.source_grid_origin_at(tile.column, tile.row)
+            + IVec2::new(tile.column as i32, tile.row as i32);
+        let (column, row) = (index % grid.width, index / grid.width);
+        // Keep both gaps in the median clear. The western and eastern
+        // boundaries have scattered spires where the same rocks face town.
+        let median = point.y == 7 * 4 && matches!(point.x / 4, 16 | 17 | 19..=21 | 23);
+        let border = matches!(point.x, 0 | 156)
+            && matches!(
+                point.y / 4,
+                5 | 6 | 9 | 13 | 14 | 17 | 18 | 20 | 21 | 23 | 31
+            );
+        if !(median || border)
+            || point.x % 4 != 0
+            || point.y % 4 != 0
+            || column + 4 > grid.width
+            || row + 4 > grid.height
+            || !(0..16).all(|j| {
+                let i = index + (j / 4) * grid.width + j % 4;
+                let part = cells[i];
+                let s = &part.source;
+                mesh.authored_cells[i] == dry_rock
+                    && s.metatile_id == 0x13
+                    && usize::from(s.subtile_column) == j % 4
+                    && usize::from(s.subtile_row) == j / 4
+                    && kanto_cliff::round_barrier_local(s).is_some()
+                    && frame.source_map_at(part.column, part.row) == MAP
+            })
+        {
+            continue;
+        }
+        let (west, _, north, _) = grid.bounds(column, row);
+        let unit = grid.tile_width.min(grid.tile_height);
+        let angle = point.x as f32 * 0.79 + point.y as f32 * 0.59;
+        let place = |x, z| Vec3::new(west + x * grid.tile_width, 0., north + z * grid.tile_height);
+        if border {
+            let side = if point.x == 0 { 3.55 } else { 0.45 };
+            spire(&mut mesh.solid, place(side, 2.), unit, angle);
+            spire(&mut mesh.solid, place(2., 2.), unit * 0.86, angle + 0.7);
+            perennial(&mut mesh.solid, place(2., 3.54), unit * 0.92, angle, CREAM);
+            continue;
+        }
+        let (main, accent) = if point.x % 8 == 0 {
+            (SCARLET, GOLD)
+        } else {
+            (GOLD, SCARLET)
+        };
+        for (x, z, size, color) in [
+            (2., 2., 1.16, main),
+            (2., 3.54, 0.90, accent),
+            (2., 0.45, 0.82, accent),
+            (0.39, 2., 0.79, main),
+            (3.61, 2., 0.79, main),
+        ] {
+            let root = place(x, z);
+            if x == 2. && z == 2. && point.x % 12 != 0 {
+                for dx in [-0.32, 0., 0.32] {
+                    spire(
+                        &mut mesh.solid,
+                        place(x + dx, z),
+                        unit * (1. - dx * dx * 1.65),
+                        angle + dx * 3.,
+                    );
+                }
+            } else {
+                perennial(&mut mesh.solid, root, unit * size, angle + x + z, color);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::tests::{frame, source_with_tile};
+
+    const GRID: GridGeometry = GridGeometry {
+        width: 4,
+        height: 4,
+        tile_width: 8.,
+        tile_height: 8.,
+        origin_x: 0.,
+        origin_z: 0.,
+    };
+
+    fn garden(view: &VisualWorldFrame, claim: Kind) -> SurfaceMeshData {
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![Some(claim.label()); 16],
+            footing_heights: vec![0.; 16],
+            ..Default::default()
+        };
+        append(
+            &mut mesh,
+            view,
+            &view.tiles.iter().collect::<Vec<_>>(),
+            &GRID,
+        );
+        assert_eq!(mesh.authored_cells, [Some(claim.label()); 16]);
+        assert_eq!(mesh.footing_heights, [0.; 16]);
+        mesh.solid
+    }
+
+    #[test]
+    fn avenue_plantings_need_an_exposed_tree_and_stay_off_the_walk() {
+        let mut view = frame(
+            4,
+            4,
+            (0..16)
+                .map(|i| {
+                    let x = i % 4;
+                    let z = i / 4;
+                    let id = if x < 2 && z < 2 { 5 } else { 1 };
+                    source_with_tile(id, x, z, 0)
+                })
+                .collect(),
+        );
+        view.map_id = "MnWinona".into();
+        view.grid_origin = IVec2::new(4, 0);
+        let bed = |view: &VisualWorldFrame, intact: bool| {
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; 16],
+                ..Default::default()
+            };
+            for j in [0, 1, 4, 5] {
+                mesh.authored_cells[j] = Some("johto/tree");
+            }
+            if !intact {
+                mesh.authored_cells[5] = None;
+            }
+            append(
+                &mut mesh,
+                view,
+                &view.tiles.iter().collect::<Vec<_>>(),
+                &GRID,
+            );
+            mesh.solid
+        };
+        let flowers = bed(&view, true);
+        assert!(flowers.colors.contains(&CREAM));
+        assert!(flowers.positions.iter().all(|&[x, y, z]| x > 0.
+            && x < 16.
+            && z > 0.
+            && z < 16.
+            && (0.0..10.8).contains(&y)));
+        assert!(bed(&view, false).positions.is_empty());
+        view.map_id = "NewBarkTown".into();
+        assert!(bed(&view, true).positions.is_empty());
+        view.map_id = "MnWinona".into();
+        for tile in &mut view.tiles {
+            tile.source.metatile_id = 5;
+        }
+        assert!(bed(&view, true).positions.is_empty());
+    }
+
+    #[test]
+    fn trail_blossoms_need_level_rooted_shade_and_stay_behind_the_walk() {
+        let mut view = frame(
+            4,
+            4,
+            (0..16)
+                .map(|i| {
+                    let x = i % 4;
+                    let z = i / 4;
+                    if x < 2 && z < 2 {
+                        source_with_tile(5, x, z, 0x1e + u16::from(x) + 32 * u16::from(z))
+                    } else {
+                        source_with_tile(1, x, z, 6)
+                    }
+                })
+                .collect(),
+        );
+        let bed = |view: &VisualWorldFrame, corner: f32| {
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; 16],
+                footing_heights: vec![5.; 16],
+                ..Default::default()
+            };
+            for j in [0, 1, 4, 5] {
+                mesh.authored_cells[j] = Some("johto/tree");
+            }
+            mesh.footing_heights[5] = corner;
+            let before = mesh.authored_cells.clone();
+            append(
+                &mut mesh,
+                view,
+                &view.tiles.iter().collect::<Vec<_>>(),
+                &GRID,
+            );
+            assert_eq!(mesh.authored_cells, before);
+            assert_eq!(mesh.footing_heights[5], corner);
+            mesh.solid
+        };
+        let mut signatures = Vec::new();
+        for map in [
+            "MnR02C00R00",
+            "MnR06C00R00",
+            "MnR11C00R00",
+            "MnLayeredFen",
+            "MnR17C00R00",
+        ] {
+            view.map_id = map.into();
+            let mut found = false;
+            for x in (0..48).step_by(2) {
+                view.grid_origin = IVec2::new(x, 8);
+                let mesh = bed(&view, 5.);
+                if mesh.positions.is_empty() {
+                    continue;
+                }
+                assert!(mesh.positions.len() <= 200, "{map}");
+                assert!(mesh.positions.iter().any(|p| p[1] == 5.), "{map}");
+                assert!(
+                    mesh.positions.iter().all(|&[x, y, z]| x > 0.
+                        && x < 16.
+                        && z > 0.
+                        && z < 16.
+                        && (5.0..16.).contains(&y)),
+                    "{map}"
+                );
+                assert!(!signatures.contains(&mesh.colors), "{map}");
+                signatures.push(mesh.colors);
+                assert!(bed(&view, 4.).positions.is_empty(), "{map}");
+                found = true;
+                break;
+            }
+            assert!(found, "no exposed plantings on {map}");
+        }
+    }
+
+    #[test]
+    fn minnesota_seedling_table_respects_the_whole_plot_and_the_reading_square() {
+        let mut view = frame(
+            9,
+            4,
+            (0..36)
+                .map(|i| {
+                    let x = i % 9;
+                    let id = match x {
+                        0..=3 => 0x80,
+                        4..=7 => 0x81,
+                        _ => 0,
+                    };
+                    let mut tile = source_with_tile(id, x % 4, i / 9, 0);
+                    tile.tileset_id = "johto_modern".into();
+                    tile
+                })
+                .collect(),
+        );
+        view.map_id = "MnMoorhead".into();
+        view.grid_origin = IVec2::new(44, 32);
+        let grid = GridGeometry { width: 9, ..GRID };
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![None; 36],
+            ..Default::default()
+        };
+        let mut claims = [false; 36];
+        let cells = view.tiles.iter().collect::<Vec<_>>();
+        let mut reserved = [false; 36];
+        reserved[34] = true;
+        append_nursery(&mut mesh, &view, &cells, &grid, &mut claims, &reserved);
+        assert!(mesh.solid.positions.is_empty());
+        reserved[34] = false;
+        append_nursery(&mut mesh, &view, &cells, &grid, &mut claims, &reserved);
+        assert_eq!(mesh.textured.quad_count(), 32);
+        assert!(
+            claims
+                .iter()
+                .enumerate()
+                .all(|(i, &taken)| taken == (i % 9 < 8))
+        );
+        assert!(mesh.solid.positions.iter().all(|&[x, y, z]| x > 0.
+            && x < 64.
+            && y >= 0.
+            && z > 0.
+            && z < 32.));
+        assert!(
+            mesh.solid
+                .positions
+                .iter()
+                .any(|&[x, y, z]| x < 16. && z < 16. && y > 16.)
+        );
+    }
+
+    #[test]
+    fn only_complete_dry_civic_beds_gain_low_flowers() {
+        let mut view = frame(
+            4,
+            4,
+            (0..16)
+                .map(|i| {
+                    let glyph = [[0x2a, 0x2b], [0x3a, 0x3b]][i / 4 % 2][i % 2];
+                    let mut source = source_with_tile(0x13, (i % 4) as u8, (i / 4) as u8, glyph);
+                    source.tileset_id = "kanto".into();
+                    source
+                })
+                .collect(),
+        );
+        view.map_id = "MnStPaul".into();
+        for column in 16..=23 {
+            view.grid_origin = IVec2::new(4 * column, 28);
+            let plants = garden(&view, Kind::KantoBoundaryLand);
+            if matches!(column, 18 | 22) {
+                assert!(plants.positions.is_empty());
+                continue;
+            }
+            assert!(plants.colors.contains(&GOLD) && plants.colors.contains(&SCARLET));
+            assert!(plants.positions.iter().all(|&[x, y, z]| x > 0.
+                && x < 32.
+                && z > 0.
+                && z < 32.
+                && (0.0..8. * 1.35).contains(&y)));
+        }
+        assert!(garden(&view, Kind::KantoBoundaryShore).positions.is_empty());
+        view.map_id = "MnWinona".into();
+        assert!(garden(&view, Kind::KantoBoundaryLand).positions.is_empty());
+        view.map_id = "MnStPaul".into();
+        view.tiles[15].source.tile_index = 0x14;
+        assert!(garden(&view, Kind::KantoBoundaryLand).positions.is_empty());
+    }
+}

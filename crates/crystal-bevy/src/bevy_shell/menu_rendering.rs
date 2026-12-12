@@ -181,15 +181,21 @@ fn load_visible_field_pack_frame(
     }
     // Pack pocket headers leave SCROLLINGMENU_DISPLAY_ARROWS clear.
 
+    let northstar = keepsakes_enabled(snapshot);
     let width = 20 * SOURCE_TILE_SIZE;
     let height = 18 * SOURCE_TILE_SIZE;
     let mut data = vec![0_u8; width * height * 4];
     for (index, tile_id) in tilemap.iter().copied().enumerate() {
         let x = index % 20;
         let y = index / 20;
-        let palette = palettes
+        let mut palette = *palettes
             .get(usize::from(attrmap[index]))
             .context("Pack LCD attribute selects a missing source palette")?;
+        if northstar && x >= 5 && (2..12).contains(&y) {
+            let row = list_start + (y - 2) / 2;
+            palette[0] = northstar_menu::pack_row(row, selected, items.len());
+        }
+        let palette = &palette;
         if tile_id == NAME_ENTRY_SPACE_TILE {
             fill_native_tile(&mut data, x, y, palette[0]);
         } else if tile_id >= 0x80 {
@@ -203,6 +209,9 @@ fn load_visible_field_pack_frame(
         } else {
             draw_paletted_2bpp_tile(&menu_tiles, usize::from(tile_id), palette, x, y, &mut data)?;
         }
+    }
+    if northstar {
+        northstar_menu::pack_header(&mut data, pocket_index, list_start, items.len());
     }
     draw_time_set_window(&frame, 0, 12, 20, 6, &mut data)?;
     // ItemDescriptions uses PlaceString/NEXT, which advances two tile rows.
@@ -260,6 +269,9 @@ fn load_visible_field_pack_frame(
             _ => 9,
         };
         draw_time_set_window(&frame, 13, top, 7, 12 - top, &mut data)?;
+        if northstar {
+            northstar_menu::action(&mut data, 14, top + 1 + choice * 2, 5);
+        }
         for (index, action) in actions.iter().enumerate() {
             draw_time_set_text(
                 &font,
@@ -499,6 +511,14 @@ fn load_visible_field_party_frame(
         cancel_row * 8,
         &mut data,
     )?;
+    let northstar = keepsakes_enabled(snapshot);
+    if northstar {
+        let moving = runtime_shell
+            .party_switch_cursor
+            .as_ref()
+            .map(|_| runtime_shell.party_cursor);
+        northstar_menu::party(&mut data, snapshot.party.slots.len().min(6), selected, moving);
+    }
     draw_time_set_window(&window, 0, 14, 20, 4, &mut data)?;
     let prompt = if runtime_shell.party_hp_transfer_source.is_some() {
         "Use on which <PK><MN>?"
@@ -522,6 +542,9 @@ fn load_visible_field_party_frame(
         // MonSubmenu.GetTopCoord anchors the two-tile-spaced rows at y=17.
         let top = 18 - 2 * (actions.len() + 1);
         draw_time_set_window(&window, 6, top, 14, 18 - top, &mut data)?;
+        if northstar {
+            northstar_menu::action(&mut data, 7, top + 2 + action_selected * 2, 12);
+        }
         for (index, action) in actions.iter().enumerate() {
             let label = party_submenu_action_entry(
                 *action,
@@ -541,6 +564,9 @@ fn load_visible_field_party_frame(
             .with_context(|| format!("{surface} cursor is invalid"))?;
         let top = 18 - 2 * (labels.len() + 1);
         draw_time_set_window(&window, 12, top, 8, 18 - top, &mut data)?;
+        if northstar {
+            northstar_menu::action(&mut data, 13, top + 2 + choice * 2, 6);
+        }
         for (index, label) in labels.iter().enumerate() {
             draw_time_set_text(
                 &font,
@@ -1085,7 +1111,12 @@ fn trainer_card_art_key(
     badge_frame: u8,
 ) -> TrainerCardArtKey {
     TrainerCardArtKey {
+        appearance: snapshot.trainer.player_appearance,
         page,
+        journal: match page {
+            VisibleTrainerCardPage::Journal(section) => Some(section.entry(snapshot)),
+            _ => None,
+        },
         minnesota: minnesota_trainer_card(snapshot),
         owned_badges: snapshot.progression.badges.johto,
         badge_frame: if page == VisibleTrainerCardPage::JohtoBadges {
@@ -1115,6 +1146,13 @@ fn spawn_trainer_card_screen(
     rendered_art: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) -> Result<()> {
+    if let VisibleTrainerCardPage::Designer(draft) = runtime_shell.trainer_card_page {
+        let frame = trainer_card_sprite_frame(draft.render(None)?, images);
+        commit_presented_fullscreen_frame(
+            commands, rendered_art, &frame, PresentedFullscreenFrameSource::Transient, 4.2, images,
+        )?;
+        return Ok(());
+    }
     let key = trainer_card_art_key(
         snapshot,
         runtime_shell.trainer_card_page,
@@ -1177,6 +1215,18 @@ fn load_trainer_card_frame(
     colon_visible: bool,
     images: &mut Assets<Image>,
 ) -> Result<SpriteFrame> {
+    if let VisibleTrainerCardPage::Designer(draft) = page {
+        return Ok(trainer_card_sprite_frame(draft.render(None)?, images));
+    }
+    if page == VisibleTrainerCardPage::Info
+        && let Some(appearance) = snapshot.trainer.player_appearance
+    {
+        let pixels = player_creator::card(snapshot, appearance, colon_visible)?;
+        return Ok(trainer_card_sprite_frame(pixels, images));
+    }
+    if let VisibleTrainerCardPage::Journal(section) = page {
+        return Ok(trainer_card_sprite_frame(section.entry(snapshot).render(), images));
+    }
     if page == VisibleTrainerCardPage::JohtoBadges && minnesota_trainer_card(snapshot) {
         return Ok(trainer_card_sprite_frame(
             minnesota_badges::render(&snapshot.progression.badges.johto, badge_frame),
@@ -1371,6 +1421,12 @@ fn load_trainer_card_frame(
         draw_owned_trainer_card_badges(snapshot, badges, asset_root, badge_frame, &mut data)?;
     }
 
+    if page == VisibleTrainerCardPage::Info && minnesota_trainer_card(snapshot) {
+        // An existing save keeps its original card art until the player opts in.
+        let mut screen = northstar_lcd::Screen { pixels: data, labels: Vec::new() };
+        screen.footer("SELECT EDIT", "A BADGES")?;
+        data = screen.pixels();
+    }
     Ok(trainer_card_sprite_frame(data, images))
 }
 
@@ -2111,6 +2167,17 @@ fn spawn_visible_gender_selection_screen(
         "gender selection cursor {} is out of range",
         gender.selected_index
     );
+    if let Some(designer) = gender.designer {
+        let base = visible_gender_label(visible_gender_selected_gender(gender));
+        let mut pixels = designer.render(Some(base))?;
+        apply_gender_selection_fade(gender.fade_counter, &mut pixels);
+        let frame = trainer_card_sprite_frame(pixels, images);
+        commit_presented_fullscreen_frame(
+            commands, rendered_art, &frame, PresentedFullscreenFrameSource::Transient,
+            PRESENTED_FULLSCREEN_BASE_Z, images,
+        )?;
+        return Ok(());
+    }
     let key = GenderArtKey {
         selected_index: gender.selected_index,
         confirmed: gender.confirmed,
@@ -3055,10 +3122,11 @@ fn spawn_visible_oak_intro_screen(
 ) -> Result<()> {
     let snapshot = runtime_shell.shell.snapshot()?;
     let trainer = &snapshot.trainer;
-    let key = oak_intro_art_key(oak_intro, trainer.player_gender);
-    if !rendered_art.oak_intro_cache.contains_key(&key)
-        && !rendered_art.oak_intro_errors.contains_key(&key)
-    {
+    let mut key = oak_intro_art_key(oak_intro, trainer.player_gender);
+    key.appearance = trainer.player_appearance;
+    key.northstar_view = northstar_volume::View::selected(rendered_art.portraits.enabled);
+    let cached = rendered_art.oak_intro_cache.contains_key(&key);
+    if !cached && !rendered_art.oak_intro_errors.contains_key(&key) {
         match load_oak_intro_screen_frame(
             &runtime_shell.asset_root,
             oak_intro,
@@ -3092,7 +3160,7 @@ fn spawn_visible_oak_intro_screen(
             .unwrap_or_else(|| "unknown Oak intro frame render error".to_string());
         anyhow::bail!("required Oak intro frame could not be rendered: {error}");
     };
-    commit_presented_fullscreen_frame(
+    let presented = commit_presented_fullscreen_frame(
         commands,
         rendered_art,
         &frame,
@@ -3100,6 +3168,21 @@ fn spawn_visible_oak_intro_screen(
         PRESENTED_FULLSCREEN_BASE_Z,
         images,
     )?;
+    // Repaint the moving subject above the cached dialogue. Animation
+    // neither recompiles glyphs nor adds time to the text-page cache key.
+    if cached && rendered_art.portraits.enabled
+        && !oak_intro.wipe_active && !oak_intro.fade_active && oak_intro.fade_alpha == 0
+        && let Some(sprite) = oak_intro_sprite_frame(
+            rendered_art, &runtime_shell.asset_root, oak_intro, trainer, images,
+        )
+        && let Some(portrait) = &rendered_art.northstar_portrait
+        && portrait.id == sprite.handle.id() && !portrait.still
+    {
+        let mut image = images.get_mut(&presented.handle).context("retained welcome LCD")?;
+        let pixels = image.data.as_mut().context("welcome pixels")?;
+        let end = OAK_INTRO_TEXTBOX_Y * SOURCE_TILE_SIZE * TIME_SET_SCREEN_TILE_WIDTH * SOURCE_TILE_SIZE * 4;
+        portrait.draw(&mut pixels[..end], oak_intro);
+    }
     Ok(())
 }
 
@@ -3112,6 +3195,8 @@ const OAK_INTRO_PROMPT_ARROW_Y: usize = 16 * SOURCE_TILE_SIZE;
 
 fn oak_intro_art_key(oak_intro: &VisibleOakIntroSequence, player_gender: u8) -> OakIntroArtKey {
     OakIntroArtKey {
+        appearance: None,
+        northstar_view: northstar_volume::View::Classic,
         mode: oak_intro.mode,
         scene_state: oak_intro.scene_state.clone(),
         scene_phase: oak_intro.scene_phase,
@@ -3156,14 +3241,26 @@ fn load_oak_intro_screen_frame(
         let sprite_image = images
             .get(&sprite_frame.handle)
             .context("Oak intro sprite frame image missing from Bevy assets")?;
-        blit_sprite_frame_image(
-            sprite_image,
-            OAK_INTRO_SPRITE_X,
-            OAK_INTRO_SPRITE_Y,
-            width,
-            height,
-            &mut data,
-        );
+        if rendered_art.portraits.enabled {
+            let id = sprite_frame.handle.id();
+            let cached = &mut rendered_art.northstar_portrait;
+            if cached.as_ref().is_some_and(|portrait| portrait.id != id) {
+                *cached = None;
+            }
+            let portrait = cached.get_or_insert_with(|| {
+                northstar_portrait::Portrait::new(id, sprite_image)
+            });
+            portrait.draw(&mut data, oak_intro);
+        } else {
+            blit_sprite_frame_image(
+                sprite_image,
+                OAK_INTRO_SPRITE_X,
+                OAK_INTRO_SPRITE_Y,
+                width,
+                height,
+                &mut data,
+            );
+        }
     } else if let Some(sprite) = oak_intro.current_sprite.as_deref() {
         let error = oak_intro_art_error(rendered_art, oak_intro, trainer);
         anyhow::bail!("required Oak intro sprite {sprite} could not be rendered: {error}");
@@ -4180,7 +4277,12 @@ struct RenderEntityQueries<'w, 's> {
             Without<VisibleIntroSurface>,
         ),
     >,
-    dialog_frame_tiles: Query<'w, 's, Entity, With<SceneDialogWindowFrameMarker>>,
+    dialog_frame_tiles: Query<
+        'w,
+        's,
+        (Entity, Has<SceneDialogTextBoxBackgroundMarker>),
+        With<SceneDialogWindowFrameMarker>,
+    >,
     dialog_text_box_backgrounds: Query<'w, 's, Entity, With<SceneDialogTextBoxBackgroundMarker>>,
     yes_no_prompts: Query<'w, 's, Entity, With<YesNoPromptMarker>>,
     intro_surfaces: Query<
@@ -4260,68 +4362,26 @@ fn update_player_facing_art_in_place(
         palette_override,
         &snapshot.presentation.sprite_palette_defaults,
     );
-    let standing = sprite_frame_for_art(
+    let Some(art) = player_field::art(
         tileset_art,
         &runtime_shell.asset_root,
         sprite_id,
         palette_id,
         effective_time_of_day,
-        snapshot.overworld.facing,
-        false,
+        snapshot.trainer.player_appearance,
         images,
-    );
-    let walking = sprite_frame_for_art(
-        tileset_art,
-        &runtime_shell.asset_root,
-        sprite_id,
-        palette_id,
-        effective_time_of_day,
-        snapshot.overworld.facing,
-        true,
-        images,
-    );
-    let Some(standing) = standing else {
+    ) else {
         return Ok(false);
     };
-    let Some(walking) = walking else {
-        anyhow::bail!("player overworld sprite {sprite_id} has no required action frame");
-    };
+    let view = art.direction(snapshot.overworld.facing);
+    let standing = view.frame(false);
+    let walking = view.frame(true);
     sprite.image = standing.handle.clone();
     sprite.custom_size = Some(standing.size);
     sprite.flip_x = false;
     #[cfg(feature = "voxel-view")]
     {
-        retained_frames.directional_frames = [
-            Direction::Down,
-            Direction::Left,
-            Direction::Up,
-            Direction::Right,
-        ]
-        .into_iter()
-        .filter_map(|direction| {
-            let standing = sprite_frame_for_art(
-                tileset_art,
-                &runtime_shell.asset_root,
-                sprite_id,
-                palette_id,
-                effective_time_of_day,
-                direction,
-                false,
-                images,
-            )?;
-            let walking = sprite_frame_for_art(
-                tileset_art,
-                &runtime_shell.asset_root,
-                sprite_id,
-                palette_id,
-                effective_time_of_day,
-                direction,
-                true,
-                images,
-            )?;
-            Some((standing.handle, walking.handle))
-        })
-        .collect();
+        retained_frames.directional_frames = art.player_directions();
     }
     if retained_frames.source_id.as_ref() != sprite_id {
         retained_frames.source_id = Arc::from(sprite_id);
@@ -4500,6 +4560,7 @@ fn render_playfield(
     >,
     #[cfg(feature = "location-tester")] capture_hold: Option<Res<render_capture::PairedCaptureHold>>,
     #[cfg(feature = "voxel-view")] world_status: Option<Res<crystal_voxel_view::VoxelViewStatus>>,
+    #[cfg(feature = "voxel-view")] policy: Option<Res<renderer_policy::RendererPolicy>>,
 ) {
     if let Err(error) = safari_catch_visible::restore(&mut runtime_shell) {
         record_visible_render_error(&mut commands, &mut runtime_shell, error);
@@ -4508,6 +4569,23 @@ fn render_playfield(
     #[cfg(feature = "voxel-view")]
     let modeled_entry = voxel_settings.as_ref().is_some_and(|settings| settings.enabled)
         && world_status.as_ref().is_some_and(|status| status.active);
+    #[cfg(feature = "voxel-view")]
+    {
+        // The field camera has no active map at the title. Follow the
+        // selected view from the first frame, including a still opening.
+        let portraits = voxel_settings.as_ref().is_some_and(|settings| settings.enabled)
+            && policy.as_ref().map_or_else(
+                || northstar_opening::enabled(&runtime_shell.runtime),
+                |policy| policy.default_3d,
+            );
+        if tileset_art.portraits.enabled != portraits {
+            tileset_art.portraits.enabled = portraits;
+            tileset_art.northstar_opening_art = None;
+            tileset_art.keepsakes_movie = None;
+            tileset_art.northstar_portrait = None;
+            rendered.shell_render_key = None;
+        }
+    }
     #[cfg(not(feature = "voxel-view"))]
     let modeled_entry = false;
     let movement_subframe = tick_timer.map_or(0.0, |timer| timer.presentation_subframe());
@@ -4927,10 +5005,19 @@ fn render_playfield(
         }
         return;
     }
-    if let Some(title) = runtime_shell.title_menu.clone() {
+    if let Some(title) = runtime_shell.title_menu.as_ref() {
         let shell_render_key = shell_render_key(&runtime_shell);
-        if rendered.title_active && rendered.shell_render_key == Some(shell_render_key) {
+        let animated = matches!(title.source_phase(), VisibleTitlePhase::PressStart)
+            && tileset_art.northstar_opening_art.as_ref()
+                .zip(title.northstar_opening.as_ref())
+                .is_some_and(|(art, opening)| art.needs_frame(opening));
+        if rendered.title_active && rendered.shell_render_key == Some(shell_render_key) && !animated {
             return;
+        }
+        // The title owns its own material and pose. Release the movie's
+        // precomputed runner models before preparing the menu.
+        if tileset_art.keepsakes_movie.is_some() {
+            tileset_art.keepsakes_movie = None;
         }
         for entity in tiles.iter() {
             queue_existing_entity_despawn(&mut commands, &mut queued_despawns, entity);
@@ -4972,8 +5059,8 @@ fn render_playfield(
         rendered.title_active = true;
         if let Err(error) = spawn_title_screen(
             &mut commands,
-            &mut runtime_shell,
-            &title,
+            &runtime_shell,
+            title,
             &mut tileset_art,
             &mut images,
         ) {
@@ -4998,7 +5085,7 @@ fn render_playfield(
         }
         return;
     }
-    if let Some(oak_intro) = runtime_shell.pending_oak_intro.clone() {
+    if let Some(oak_intro) = runtime_shell.pending_oak_intro.as_ref() {
         let shell_render_key = shell_render_key(&runtime_shell);
         if rendered.title_active && rendered.shell_render_key == Some(shell_render_key) {
             return;
@@ -5044,7 +5131,7 @@ fn render_playfield(
         if let Err(error) = spawn_visible_oak_intro_screen(
             &mut commands,
             &runtime_shell,
-            &oak_intro,
+            oak_intro,
             &mut tileset_art,
             &mut images,
         ) {
@@ -5343,6 +5430,7 @@ fn render_playfield(
         }
     }
     tileset_art.selected_window_frame_id = textbox_frame_id(snapshot.trainer.options.frame);
+    tileset_art.northstar_windows.active = minnesota_map_active(&snapshot);
     if rendered
         .map_name
         .as_ref()
@@ -5403,7 +5491,7 @@ fn render_playfield(
         battle_animated_shell_render_key(&snapshot, &runtime_shell),
     );
     let map_block_identity = if cfg!(feature = "voxel-view") && visual_world_enabled {
-        connected_world_sources::block_identity(&snapshot.overworld.map_name, &snapshot.maps)
+        rendered.connected_blocks.get(&snapshot.overworld.map_name, &snapshot.maps)
     } else {
         visible_map_block_identity(&snapshot)
     };
@@ -5420,6 +5508,7 @@ fn render_playfield(
     let dialog_key = scene_dialog_entries.as_ref().ok().map(|entries| {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         entries.hash(&mut hasher);
+        keepsakes_album::visible_scene(&snapshot, &runtime_shell).hash(&mut hasher);
         // Shop entries describe the complete message, while its pixels
         // come from the typewriter. Do not retain the initial blank page
         // when only the revealed character count has changed.
@@ -5530,7 +5619,21 @@ fn render_playfield(
     if dialog_only_update && rendered.dialog_key != dialog_key {
         let retained_yes_no_prompt = yes_no_prompts.iter().next().is_some();
         let desired_yes_no_prompt = scene_dialog_yes_no_active(&snapshot, &runtime_shell);
-        let retained_dialog_frame_tile_count = dialog_frame_tiles.iter().count();
+        // A Northstar speech box owns both markers. Its single texture includes
+        // the entire frame. A separate yes/no window still owns individual tiles.
+        let retained_dialog_frame_tile_count = dialog_frame_tiles
+            .iter()
+            .map(|(_, full_box)| {
+                if full_box {
+                    battle_window_frame_tile_count(
+                        FIELD_TEXT_BOX_WIDTH_TILES as usize,
+                        FIELD_TEXT_BOX_HEIGHT_TILES as usize,
+                    )
+                } else {
+                    1
+                }
+            })
+            .sum();
         let has_retained_dialog_frame = retained_field_dialog_structure_matches(
             dialog_text_box_backgrounds.iter().count(),
             retained_dialog_frame_tile_count,
@@ -5584,6 +5687,7 @@ fn render_playfield(
         }
         let retained_dialog_frames = dialog_frame_tiles
             .iter()
+            .map(|(entity, _)| entity)
             .chain(dialog_text_box_backgrounds.iter())
             .collect::<HashSet<_>>();
         for entity in scene_dialogs
@@ -5885,20 +5989,21 @@ fn render_playfield(
         }
     }
     if battle_canvas_active && retained_fixed_battle_canvas.is_none() {
+        let mut canvas = Sprite {
+            custom_size: Some(Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)),
+            ..default()
+        };
+        let scene = terminal_battle_scene.as_deref().unwrap_or(&snapshot);
+        if minnesota_map_active(scene) {
+            let backdrop = minnesota_battle_backdrop::render(scene);
+            canvas.image = battle_panel::Panel::battlefield(backdrop)
+                .texture(&mut images, &mut tileset_art.battle_panels.canvas);
+        } else {
+            tileset_art.battle_panels.canvas = None;
+        }
         commands.spawn((
-
-// Pokemon palette color zero expands to full white. Keep
-// the battle canvas identical so enclosed white sprite
-// details do not show as a mismatched rectangle/halo.
-(Sprite {
-
-
-
-                    color: Color::WHITE,
-                    custom_size: Some(Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)),
-                    ..default()
-                },
-Transform::from_xyz(0.0, 0.0, 2.7),),
+            canvas,
+            Transform::from_xyz(0.0, 0.0, 2.7),
             BattleCommandMarker,
             FixedBattleCanvasMarker,
         ));
@@ -6395,6 +6500,10 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
         });
     }
 
+    if let Err(error) = timber_rooms::prepare(&render_sources, &mut tileset_art, &mut images) {
+        record_visible_render_error(&mut commands, &mut runtime_shell, error);
+        return;
+    }
     // Resolve immutable tileset art once per source map. The visual halo can
     // contain thousands of subtiles; hashing the complete palette key for every
     // texture, animation and priority lookup dominated walking CPU profiles.
@@ -6420,6 +6529,16 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
     };
     let mut bridge_viewport_tiles = Vec::new();
     let mut transition_tiles = Vec::new();
+    let building_window = rendered.building_pixels.begin(
+        map_visual_key, &render_sources, start_x, start_y,
+    );
+    let breakwater = rendered.building_pixels.breakwater(
+        &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
+    );
+    let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y);
+    let cave_style = cave_pixels::Style::room(&map.map_name, &map.attributes.tileset_name);
+    rendered.cave_pixels.begin(cave_style.map(|_| map.map_name.as_str()));
+    let mut cave_overhang = false;
     let mut viewport_tile_handles = Vec::with_capacity(
         usize::try_from(CLASSIC_SCROLL_TILES_X * CLASSIC_SCROLL_TILES_Y).unwrap_or_default(),
     );
@@ -6461,13 +6580,17 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
         Vec::with_capacity(visual_window.size.x as usize * visual_window.size.y as usize)
     };
     #[cfg(feature = "voxel-view")]
-    let mut visual_world_tile_handles = Vec::with_capacity(if visual_world_enabled {
-        visual_window.size.x as usize * visual_window.size.y as usize
-    } else {
-        0
-    });
+    let mut visual_world_tile_handles = retained_animation::atlas_handles(
+        visual_window.size,
+        visual_world_enabled,
+        retain_visual_world,
+    );
     #[cfg(any(test, feature = "voxel-view"))]
-    let mut visual_sources = authored_visual_sources::Projection::default();
+    let mut visual_sources = if visual_world_enabled && !retain_visual_world {
+        authored_visual_sources::Projection::prepare(runtime_shell.shell.runtime(), &render_sources)
+    } else {
+        authored_visual_sources::Projection::default()
+    };
     #[cfg(test)]
     {
         rendered.terrain_scan_count = rendered.terrain_scan_count.saturating_add(1);
@@ -6525,12 +6648,16 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
                 bridge_viewport_tiles.push(bridge);
 
                 if let Some(art) = source_art {
-                    let mut tile = art.transition_tiles[source_tile_index as usize].clone();
+                    let mut tile = art
+                        .rooms
+                        .drawing(source, source_x, source_y)
+                        .map(|drawing| &drawing.transition)
+                        .unwrap_or(&art.transition_tiles[source_tile_index as usize])
+                        .clone();
                     // Animated tiles retain their current frame. Prefer the
                     // source index for equal colours, including colour zero.
-                    if art
-                        .animated_tiles
-                        .contains_key(&(source_tile_index as usize))
+                    let animated = art.animated_tiles.contains_key(&(source_tile_index as usize));
+                    if animated
                         && let Some(image) = images.get(&tile_handle)
                     {
                         for (index, pixel) in
@@ -6544,6 +6671,33 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
                                 }
                             }
                         }
+                    }
+                    if let Some(style) = cave_style
+                        && source.map.map_name == map.map_name
+                        && (!priority || foreground_bottom)
+                        && (!animated || source_tile_index == 0x14)
+                    {
+                        cave_overhang |= priority;
+                        let site = cave_pixels::Site::new(
+                            style, &source.map.blocks, usize::from(source.map.attributes.width),
+                            (source_x, source_y), block, source_tile_index, &art.metatile_layout,
+                        );
+                        rendered.cave_pixels.paint(transition_tiles.len(), style, site, &mut tile);
+                    } else if building_window
+                        && !animated
+                        // Only solid walls, doors and fair counters are in the
+                        // coverage mask. Keep the clipped floor above an eave.
+                        && (!foreground_bottom || sub_y >= 2)
+                        && bridge_viewport_tiles.last().is_some_and(Option::is_none)
+                    {
+                        rendered.building_pixels.paint(
+                            transition_tiles.len(), (source_x, source_y),
+                            &source.art_key.time_of_day, priority, &mut tile,
+                            building_pixels::Street {
+                                map: source.map, tileset: source.tileset,
+                                layout: &art.metatile_layout, tiles: &art.transition_tiles,
+                            },
+                        );
                     }
                     transition_tiles.push(tile);
                 }
@@ -6566,17 +6720,42 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
                     Ok(tile)=>tile,
                     Err(error)=>{record_visible_render_error(&mut commands,&mut runtime_shell,error);return;}
                 };
-                #[cfg(feature="voxel-view")]
-                if visual_world_enabled {visual_world_tile_handles.push(tile_handle.clone());}
-                let visual_source=match visual_sources.source(&runtime_shell.asset_root,
-                    &source_tileset.tileset_id,block,sub_x,sub_y,source_tile_index) {
-                    Ok(source)=>source,
-                    Err(error)=>{record_visible_render_error(&mut commands,&mut runtime_shell,error);return;}
+                let mut shape = match visual_sources.source(
+                    &runtime_shell.asset_root,
+                    &source_tileset.tileset_id,
+                    block,
+                    sub_x,
+                    sub_y,
+                    source_tile_index,
+                ) {
+                    Ok(source) => source,
+                    Err(error) => {
+                        record_visible_render_error(&mut commands, &mut runtime_shell, error);
+                        return;
+                    }
                 };
+                if let Some(art) = source_art {
+                    art.rooms.shape(visual_source, sx, sy, &mut shape);
+                }
+                let (source_tile_index, tile_handle) = source_art
+                    .and_then(|art| {
+                        authored_visual_sources::boundary_water(
+                            &source_tileset.tileset_id,
+                            art,
+                            &shape,
+                            source_tile_index,
+                            runtime_shell.lcd_animation_frame,
+                        )
+                    })
+                    .unwrap_or((source_tile_index, tile_handle));
+                #[cfg(feature = "voxel-view")]
+                if visual_world_enabled {
+                    visual_world_tile_handles.push(tile_handle.clone());
+                }
                 visual_tiles.push(crystal_render_api::VisualTile {
                     column: visual_x as u32,
                     row: visual_y as u32,
-                    source: visual_source,
+                    source: shape,
                     texture: tile_handle.clone(),
                     animation_frames: source_art.and_then(|art| {
                         art.animated_tiles
@@ -6587,10 +6766,22 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
                     priority,
                 });
             }
-            let priority_spec = if priority {
-                let Some(handle) = source_art
-                    .and_then(|art| art.priority_tile_handle(block, sub_x, sub_y))
-                else {
+            let cleared = inside_scroll_surface && railway.as_mut().is_some_and(|track| {
+                track.record_tree(
+                    &source.map.map_name,
+                    &source.tileset.tileset_id,
+                    block,
+                    [source_x, source_y],
+                    priority_viewport_tiles.len(),
+                )
+            });
+            let priority_spec = if priority && !cleared {
+                let Some(handle) = source_art.and_then(|art| {
+                    art.rooms
+                        .drawing(source, source_x, source_y)
+                        .map(|drawing| drawing.priority.clone())
+                        .or_else(|| art.priority_tile_handle(block, sub_x, sub_y))
+                }) else {
                     record_visible_render_error(
                         &mut commands,
                         &mut runtime_shell,
@@ -6625,39 +6816,45 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
     }
     #[cfg(feature = "voxel-view")]
     if retain_visual_world {
-        // Refresh only authenticated animated cells. The renderer publishes
-        // these sparse phases into its retained immutable terrain atlas.
-        for tile in visual_tiles
-            .iter_mut()
-            .filter(|tile| tile.animation_frames.is_some())
-        {
+        // Establish shared source families only when a window is reused.
+        // Keep the existing resolver for composite and regional animations.
+        let view = &mut *rendered;
+        let groups = view.visual_animation_groups.get_or_insert_with(|| {
+            retained_animation::Groups::bind(&visual_tiles, &view.visual_animation_indices)
+        });
+        let restless = snapshot
+            .progression
+            .active_engine_flags
+            .contains("ENGINE_FOREST_IS_RESTLESS");
+        let refresh = groups.refresh(&mut visual_tiles, |tile| {
             let point = visual_window.origin + IVec2::new(tile.column as i32, tile.row as i32);
             let (source, x, y) =
                 resolved_visual_render_source_at(&render_sources, point.x, point.y);
-            let resolved = source_art_by_map
+            let art = source_art_by_map
                 .get(source.map.map_name.as_str())
                 .copied()
                 .flatten()
-                .context("retained source animation art is missing")
-                .and_then(|art| {
-                    source_tile_art(
-                        source,
-                        art,
-                        x,
-                        y,
-                        runtime_shell.lcd_animation_frame,
-                        snapshot
-                            .progression
-                            .active_engine_flags
-                            .contains("ENGINE_FOREST_IS_RESTLESS"),
-                    )
-                });
-            match resolved {
-                Ok((_, _, _, _, texture, _, _)) => tile.texture = texture,
-                Err(error) => {
-                    record_visible_render_error(&mut commands, &mut runtime_shell, error);
-                    return;
-                }
+                .context("retained source animation art is missing")?;
+            let frame = runtime_shell.lcd_animation_frame;
+            let (_, _, _, index, texture, _, _) =
+                source_tile_art(source, art, x, y, frame, restless)?;
+            Ok(authored_visual_sources::boundary_water(
+                &source.tileset.tileset_id,
+                art,
+                &tile.source,
+                index,
+                frame,
+            )
+            .map_or(texture, |(_, water)| water))
+        });
+        match refresh {
+            Ok(true) => {
+                view.visual_animation_revision = view.visual_animation_revision.wrapping_add(1);
+            }
+            Ok(false) => {}
+            Err(error) => {
+                record_visible_render_error(&mut commands, &mut runtime_shell, error);
+                return;
             }
         }
     }
@@ -6673,8 +6870,19 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
             translate_connection_viewport_origin(rendered.viewport_origin?, connection)
         });
     let previous_viewport_origin = connection_viewport_origin.or(rendered.viewport_origin);
+    let minnesota = map.map_name.starts_with("Mn");
     let tile_frame_key = {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        if cave_style.is_some() {
+            // Repeated atlas handles can refer to different parts of the same
+            // vein. Include the actual window even on a uniform field of rock.
+            (&map.map_name, start_x, start_y, &map.blocks).hash(&mut hasher);
+        }
+        // Matching tile handles may have different neighbours or inlays.
+        (map_visual_key, start_x, start_y).hash(&mut hasher);
+        if let Some(light) = &breakwater {
+            light.phase.hash(&mut hasher);
+        }
         for handle in &viewport_tile_handles {
             handle.id().hash(&mut hasher);
         }
@@ -6729,13 +6937,34 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
             .clone()
             .expect("facing-only redraw retains an initialized base texture")
     } else {
-        compose_tile_grid(
+        let base = compose_tile_grid(
             &viewport_tile_handles,
             CLASSIC_SCROLL_TILES_X as usize,
             CLASSIC_SCROLL_TILES_Y as usize,
             rendered.map_texture.clone(),
             &mut images,
-        )
+        );
+        if let Some(mut image) = images.get_mut(&base)
+            && let Some(data) = image.data.as_mut()
+        {
+            rendered.cave_pixels.blit(CLASSIC_SCROLL_TILES_X as usize, data);
+            rendered.building_pixels.blit(data, false);
+            if let Some(light) = breakwater {
+                light.paint(&render_sources, data, &mut transition_tiles);
+            }
+            floor_light::paint(
+                &render_sources, &rendered.building_pixels, start_x, start_y, data,
+                &mut transition_tiles,
+            );
+            if minnesota {
+                place_pixels::paint(&render_sources, start_x, start_y, data, &mut transition_tiles);
+            }
+            // Water reflections and road markings lie below the girders.
+            if let Some(track) = &railway {
+                track.paint(data, &mut transition_tiles, effective_time_of_day);
+            }
+        }
+        base
     };
     let priority_viewport_texture = if facing_only_redraw || retained_texture_content {
         rendered
@@ -6743,13 +6972,28 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
             .clone()
             .expect("facing-only redraw retains an initialized priority texture")
     } else {
-        compose_priority_tile_grid(
+        let priority = compose_priority_tile_grid(
             &priority_viewport_tiles,
             CLASSIC_SCROLL_TILES_X as usize,
             CLASSIC_SCROLL_TILES_Y as usize,
             rendered.map_priority_texture.clone(),
             &mut images,
-        )
+        );
+        if (rendered.building_pixels.has_eaves || cave_overhang || railway.is_some())
+            && let Some(mut image) = images.get_mut(&priority)
+            && let Some(data) = image.data.as_mut()
+        {
+            // Match the ledge below without changing the clipped alpha mask
+            // that lets actors walk behind its lip.
+            if cave_overhang {
+                rendered.cave_pixels.blit(CLASSIC_SCROLL_TILES_X as usize, data);
+            }
+            rendered.building_pixels.blit(data, true);
+            if let Some(track) = &railway {
+                track.paint_overhead(data, effective_time_of_day);
+            }
+        }
+        priority
     };
     // Once allocated, retain a transparent surface on ordinary maps. This
     // keeps deferred entities/handles coherent without changing native pixels.
@@ -6777,7 +7021,8 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
         None
     };
     rendered.map_bridge_texture.clone_from(&bridge_viewport_texture);
-    if !transition_tiles.is_empty() {
+    // Retain the background's transition copy with its lighting and artwork.
+    if !transition_tiles.is_empty() && !facing_only_redraw && !retained_texture_content {
         rendered.transition_tiles = transition_tiles;
         rendered.transition_bridge_mask = bridge_viewport_tiles.iter().map(Option::is_some).collect();
     }
@@ -6794,16 +7039,19 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
             // Reuse its complete image instead of composing and uploading a
             // second identical multi-megabyte atlas on every camera step.
             rendered.visual_world_texture = Some(
-                if visual_world_tiles_x == CLASSIC_SCROLL_TILES_X
+                if cave_style.is_none()
+                    && !building_window
+                    && railway.is_none()
+                    && visual_world_tiles_x == CLASSIC_SCROLL_TILES_X
                     && visual_world_tiles_y == CLASSIC_SCROLL_TILES_Y
                     && visual_world_tile_handles == viewport_tile_handles
                 {
                     viewport_texture.clone()
                 } else {
-                    compose_visual_world_tiles(
+                    marais_atlas::compose(
                         &visual_world_tile_handles,
-                        visual_world_tiles_x as usize,
-                        visual_world_tiles_y as usize,
+                        &render_sources,
+                        visual_window,
                         rendered
                             .visual_world_texture
                             .clone()
@@ -6821,31 +7069,48 @@ Transform::from_xyz(0.0, 0.0, 2.7),),
     }
     #[cfg(any(test, feature = "voxel-view"))]
     {
-        rendered.visual_jump_ledges = match terrain_ledges::collect(
-            &render_sources, runtime_shell.shell.runtime().data()) {
-            Ok(ledges) => ledges,
-            Err(error) => {
-                record_visible_render_error(&mut commands, &mut runtime_shell, error);
-                return;
-            }
-        };
+        if !retain_visual_world {
+            // The retained map key covers the blocks and placement of every
+            // contributing region. A texture phase cannot change collision.
+            rendered.visual_jump_ledges = match terrain_ledges::collect(
+                &render_sources,
+                runtime_shell.shell.runtime().data(),
+            ) {
+                Ok(ledges) => ledges,
+                Err(error) => {
+                    record_visible_render_error(&mut commands, &mut runtime_shell, error);
+                    return;
+                }
+            };
+            rendered.visual_source_regions = visual_source_regions(&render_sources);
+        }
         #[cfg(feature="voxel-view")]
         if rendered.map_visual_key!=Some(map_visual_key) {
             // Full native domains depend on map/connection identity, not on
             // the camera crop or a live water-animation frame.
             rendered.visual_terrace_datum=match terrain_ledges::datum(&render_sources,
-                runtime_shell.shell.runtime(),&rendered.visual_jump_ledges) {
+                runtime_shell.shell.runtime(),&rendered.visual_jump_ledges,&mut visual_sources) {
             Ok(datum)=>datum,
             Err(error)=>{record_visible_render_error(&mut commands,&mut runtime_shell,error);return;}
         }; }
         if !retain_visual_world {
+            #[cfg(feature = "voxel-view")]
+            {
+                rendered.visual_animation_groups = None;
+            }
+            rendered.visual_animation_revision = rendered.visual_animation_revision.wrapping_add(1);
+            rendered.visual_animation_indices.clear();
+            rendered.visual_animation_indices.extend(
+                visual_tiles.iter().enumerate().filter_map(|(index, tile)| {
+                    tile.animation_frames.is_some().then_some(index)
+                }),
+            );
             rendered.visual_tiles_revision =
                 visual_tile_grid_is_complete(&visual_tiles, visual_window.size).then(|| {
                     visual_terrain_revision(map_visual_key, (start_x, start_y), &visual_tiles)
                 });
         }
         rendered.visual_tiles = visual_tiles;
-        rendered.visual_source_regions = visual_source_regions(&render_sources);
         // Capture the verified bounds of the map used for THIS terrain build.
         // The live session can already point elsewhere during a retained scene;
         // neither its current map nor the padded viewport defines source bounds.
@@ -7111,8 +7376,8 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
             {
                 sprite_id = shiny;
             }
-            let model_source_id = visible_map_object_model_source_from_data(
-                runtime_shell.shell.runtime().data(),
+            let model_source_id = northstar_models::field(
+                runtime_shell.shell.runtime(),
                 &snapshot.overworld.map_name,
                 object,
                 resolved_object_sprite,
@@ -7802,77 +8067,28 @@ Transform::from_xyz(emote_x, emote_y, 3.2),),
         player_palette_override,
         &snapshot.presentation.sprite_palette_defaults,
     );
-    let player_art = (
-        sprite_frame_for_art(
-            &mut tileset_art,
-            &runtime_shell.asset_root,
-            player_sprite_id,
-            player_palette_id,
-            effective_time_of_day,
-            snapshot.overworld.facing,
-            false,
-            &mut images,
-        ),
-        sprite_frame_for_art(
-            &mut tileset_art,
-            &runtime_shell.asset_root,
-            player_sprite_id,
-            player_palette_id,
-            effective_time_of_day,
-            snapshot.overworld.facing,
-            true,
-            &mut images,
-        ),
+    let player_art = player_field::art(
+        &mut tileset_art,
+        &runtime_shell.asset_root,
+        player_sprite_id,
+        player_palette_id,
+        effective_time_of_day,
+        snapshot.trainer.player_appearance,
+        &mut images,
     );
-    if player_art.0.is_some() && player_art.1.is_none() {
-        record_visible_render_error(
-            &mut commands,
-            &mut runtime_shell,
-            anyhow::anyhow!(
-                "player overworld sprite {player_sprite_id} has no required action frame"
-            ),
-        );
-        return;
-    }
     if snapshot.overworld_player_hidden {
         // `hide_object PLAYER`/special presentation owns this state. The
         // sprite is intentionally absent; it is not an art-load failure.
-    } else if let Some(standing_frame) = player_art.0 {
-        let walking_frame = player_art.1;
+    } else if let Some(art) = player_art {
+        let view = art.direction(snapshot.overworld.facing);
+        let standing_frame = view.frame(false);
+        let walking_frame = Some(view.frame(true));
         #[cfg(feature = "voxel-view")]
-        let directional_frames = [
-            Direction::Down,
-            Direction::Left,
-            Direction::Up,
-            Direction::Right,
-        ]
-        .into_iter()
-        .filter_map(|direction| {
-            let standing = sprite_frame_for_art(
-                &mut tileset_art,
-                &runtime_shell.asset_root,
-                player_sprite_id,
-                player_palette_id,
-                effective_time_of_day,
-                direction,
-                false,
-                &mut images,
-            )?;
-            let walking = sprite_frame_for_art(
-                &mut tileset_art,
-                &runtime_shell.asset_root,
-                player_sprite_id,
-                player_palette_id,
-                effective_time_of_day,
-                direction,
-                true,
-                &mut images,
-            )?;
-            Some((standing.handle, walking.handle))
-        })
-        .collect();
-        // The existing rod and bite effects render over the mounted canoe.
+        let directional_frames = art.player_directions();
+        // The rod and bite effects render over the actual player or canoe.
+        // The stock fishing pose includes the original trainer's face.
         let fishing_frame = if runtime_shell.visible_fishing_animation.is_some()
+            && snapshot.trainer.player_appearance.is_none()
             && !matches!(player_sprite_id, "mn_canoe_chris" | "mn_canoe_kris")
         {
             match fishing_player_frame(
@@ -8339,7 +8555,11 @@ Transform::from_xyz(0.0, 0.0, z),),
             record_visible_render_error(&mut commands, &mut runtime_shell, error);
             return;
         }
-        spawn_visible_battle_hud_clear(&mut commands, &runtime_shell);
+        spawn_visible_battle_hud_clear(
+            &mut commands,
+            &runtime_shell,
+            tileset_art.battle_panels.canvas.as_ref(),
+        );
         if let Err(error) = spawn_visible_move_animation_objects(
             &mut commands,
             &snapshot,
@@ -8434,7 +8654,11 @@ Transform::from_xyz(0.0, 0.0, z),),
                 record_visible_render_error(&mut commands, &mut runtime_shell, error);
                 return;
             }
-            spawn_visible_battle_hud_clear(&mut commands, &runtime_shell);
+            spawn_visible_battle_hud_clear(
+                &mut commands,
+                &runtime_shell,
+                tileset_art.battle_panels.canvas.as_ref(),
+            );
             if let Err(error) = spawn_visible_move_animation_objects(
                 &mut commands,
                 scene,
@@ -8592,6 +8816,10 @@ Transform::from_xyz(0.0, 0.0, z),),
     rendered.snapshot_revision = Some(runtime_shell.snapshot_revision);
     rendered.dialog_key = dialog_key;
     rendered.shell_render_key = Some(shell_render_key);
+    if rendered.title_active {
+        tileset_art.northstar_opening_art = None;
+        tileset_art.northstar_portrait = None;
+    }
     rendered.title_active = false;
     acknowledge_rendered_field_text(&mut runtime_shell, &snapshot);
     #[cfg(feature = "voxel-view")]

@@ -1,3 +1,7 @@
-/* Keep both playable catalogs reachable in the compact mobile navigation. */
-@media(max-width:850px){.main-nav{gap:16px}.main-nav a[href="/pokedex/moves.html"],.main-nav a[href="/pokedex/state-fair.html"]{display:block}}
-@media(max-width:620px){.main-nav{display:flex;gap:12px;flex-wrap:nowrap}.main-nav a[href="/pokedex/moves.html"],.main-nav a[href="/pokedex/state-fair.html"]{display:block;font-size:11px;white-space:nowrap}.site-header>.play-link{display:none}}
+/* Show all destinations on phones. Evolution lines have a dedicated switch in the index. */
+@media (max-width: 510px) {
+  .main-nav { font-size: 13px; gap: 8px; }
+  .main-nav a[href*="view=families"] { display: none; }
+  .main-nav a[href="/pokedex/moves.html"],
+  .main-nav a[href="/pokedex/state-fair.html"] { padding-inline: 4px; }
+}

@@ -1,0 +1,305 @@
+{
+  "MnDuluthDockSupplies": {
+    "source": "mart",
+    "palette": "service",
+    "before": [
+      "00 00 00 00 00 00 00",
+      "00 14 27 13 13 13 00",
+      "00 2b 22 2b 2b 2b 00",
+      "00 15 29 2b 2b 28 00",
+      "00 2b 2b 2b 2b 2b 00",
+      "00 00 00 2a 00 00 00"
+    ],
+    "after": [
+      "00 00 00 00 00 00 00",
+      "00 14 27 09 03 13 00",
+      "00 2b 22 04 2b 28 00",
+      "00 2b 2b 31 2b 12 00",
+      "00 15 0d 04 11 15 00",
+      "00 00 00 2a 00 00 00"
+    ],
+    "paint": {
+      "00": ["shadow", "shadow", "shadow", "shadow"],
+      "03": ["valance4", "valance4", "limestone", "limestone"],
+      "04": ["oak", "oak", "oak", "oak"],
+      "09": ["valance4", "valance4", "oak", "oak"],
+      "0d": ["cord", "frontDeskTrim4", "limestone", "limestone"],
+      "11": ["deskTrim4", "cord", "limestone", "limestone"],
+      "12": ["limestone", "float", "limestone", "waterproof"],
+      "13": ["valance4", "lamp", "firstAid", "fieldBottles"],
+      "14": ["workDock0", "workDock1", "cord", "waterproof"],
+      "15": ["tins", "packages", "fieldBottles", "waterproof"],
+      "22": ["tillKeys4", "limestone", "oakDrawer4", "limestone"],
+      "27": ["workDock2", "lamp", "cord", "float"],
+      "28": ["limestone", "rolledMap", "limestone", "beacon"],
+      "2a": ["oak", "oak", "harborLeft", "harborRight"],
+      "2b": ["limestone", "limestone", "limestone", "limestone"],
+      "31": ["anchorEnamel40", "anchorEnamel41", "anchorEnamel42", "anchorEnamel43"]
+    }
+  },
+  "MnDuluthHillSupplies": {
+    "source": "mart",
+    "palette": "service",
+    "before": [
+      "00 00 00 00 00 00 00",
+      "00 14 27 13 13 13 00",
+      "00 2b 22 2b 2b 2b 00",
+      "00 15 29 2b 2b 28 00",
+      "00 2b 2b 2b 2b 2b 00",
+      "00 00 00 2a 00 00 00"
+    ],
+    "after": [
+      "00 00 00 00 14 27 00",
+      "00 13 0a 03 2b 28 00",
+      "00 2b 22 2b 11 12 00",
+      "00 2b 29 31 2b 00 00",
+      "00 00 0d 2b 2b 00 00",
+      "00 00 00 2a 00 00 00"
+    ],
+    "paint": {
+      "00": ["shadow", "shadow", "shadow", "shadow"],
+      "03": ["valance3", "lamp", "travertine", "travertine"],
+      "0a": ["valance3", "lamp", "deskTrim3", "travertine"],
+      "0d": ["spruceBench", "spruceBench", "travertine", "travertine"],
+      "11": ["kettle", "bowls", "travertine", "travertine"],
+      "12": ["travertine", "tea", "travertine", "breadRoll"],
+      "13": ["lamp", "valance3", "pack", "boots"],
+      "14": ["bluffPass0", "bluffPass1", "baskets", "breadRoll"],
+      "22": ["tillKeys3", "travertine", "oakDrawer3", "travertine"],
+      "27": ["bluffPass2", "lamp", "baskets", "jars"],
+      "28": ["travertine", "butter", "travertine", "cheese"],
+      "29": ["fern", "travertine", "travertine", "travertine"],
+      "2a": ["travertine", "travertine", "spruceLeft", "spruceRight"],
+      "2b": ["travertine", "travertine", "travertine", "travertine"],
+      "31": ["sunEnamel30", "sunEnamel31", "sunEnamel32", "sunEnamel33"]
+    }
+  },
+  "MnDuluthLakeOutfitter": {
+    "source": "mart",
+    "palette": "service",
+    "before": [
+      "00 00 00 00 00 00 00",
+      "00 14 27 13 13 13 00",
+      "00 2b 22 2b 2b 2b 00",
+      "00 15 29 2b 2b 28 00",
+      "00 2b 2b 2b 2b 2b 00",
+      "00 00 00 2a 00 00 00"
+    ],
+    "after": [
+      "00 00 14 27 13 00 00",
+      "00 03 04 04 04 26 00",
+      "00 2b 22 31 29 12 00",
+      "00 0d 0e 2b 2b 28 00",
+      "00 2b 2b 2b 11 15 00",
+      "00 00 00 2a 00 00 00"
+    ],
+    "paint": {
+      "00": ["shadow", "shadow", "shadow", "shadow"],
+      "03": ["lamp", "panel", "oak", "oak"],
+      "04": ["oak", "oak", "limestone", "limestone"],
+      "0d": ["brassTrim6", "deskTrim6", "limestone", "limestone"],
+      "0e": ["cornerTrim6", "limestone", "limestone", "limestone"],
+      "11": ["wheatBench", "wheatBench", "limestone", "limestone"],
+      "12": ["limestone", "boots", "limestone", "waterproof"],
+      "13": ["valance6", "lamp", "cord", "fieldBottles"],
+      "14": ["rockLight0", "rockLight1", "boots", "waterproof"],
+      "15": ["pack", "cord", "mittens", "boots"],
+      "22": ["tillKeys6", "limestone", "frontDeskTrim6", "limestone"],
+      "26": ["panel", "lamp", "oak", "oak"],
+      "27": ["rockLight2", "lamp", "discs", "rolledMap"],
+      "28": ["limestone", "mittens", "limestone", "linen"],
+      "29": ["fern", "limestone", "limestone", "limestone"],
+      "2a": ["limestone", "limestone", "wheatLeft", "wheatRight"],
+      "2b": ["limestone", "limestone", "limestone", "limestone"],
+      "31": ["dropEnamel60", "dropEnamel61", "dropEnamel62", "dropEnamel63"]
+    }
+  },
+  "MnDuluthPointOutfitter": {
+    "source": "mart",
+    "palette": "service",
+    "before": [
+      "00 00 00 00 00 00 00",
+      "00 14 27 13 13 13 00",
+      "00 2b 22 2b 2b 2b 00",
+      "00 15 29 2b 2b 28 00",
+      "00 2b 2b 2b 2b 2b 00",
+      "00 00 00 2a 00 00 00"
+    ],
+    "after": [
+      "00 00 00 00 00 00 00",
+      "00 14 27 13 00 00 00",
+      "00 2b 22 2b 03 09 26",
+      "00 2b 2b 2b 2b 11 1b",
+      "00 00 0b 31 2d 15 00",
+      "00 00 00 2a 00 00 00"
+    ],
+    "paint": {
+      "00": ["shadow", "shadow", "shadow", "shadow"],
+      "03": ["lamp", "lighthouse", "mint", "mint"],
+      "09": ["dock", "sail", "mint", "mint"],
+      "0b": ["boots", "oak", "waterproof", "oak"],
+      "11": ["rolledMap", "deskTrim2", "oak", "oak"],
+      "13": ["awning", "lamp", "waterproof", "pack"],
+      "14": ["schooner0", "schooner1", "boots", "float"],
+      "15": ["cord", "linen", "berries", "pack"],
+      "1b": ["bellTrim2", "beacon", "oak", "cord"],
+      "22": ["tillKeys2", "oak", "oakDrawer2", "oak"],
+      "26": ["horizon", "lamp", "mint", "mint"],
+      "27": ["schooner2", "lamp", "brassTrim2", "cord"],
+      "2a": ["oak", "oak", "cranberryLeft", "cranberryRight"],
+      "2b": ["oak", "oak", "oak", "oak"],
+      "2d": ["oak", "fieldBottles", "cranberryBench", "cranberryBench"],
+      "31": ["sailEnamel20", "sailEnamel21", "sailEnamel22", "sailEnamel23"]
+    }
+  },
+  "MnDuluthToolExchange": {
+    "source": "mart",
+    "palette": "service",
+    "before": [
+      "00 00 00 00 00 00 00",
+      "00 14 27 13 13 13 00",
+      "00 2b 22 2b 2b 2b 00",
+      "00 15 29 2b 2b 28 00",
+      "00 2b 2b 2b 2b 2b 00",
+      "00 00 00 2a 00 00 00"
+    ],
+    "after": [
+      "00 14 27 00 00 00 00",
+      "00 0b 04 03 13 09 00",
+      "00 2b 22 2d 2b 28 00",
+      "00 0d 0e 31 2b 12 00",
+      "00 00 29 2b 2b 15 00",
+      "00 00 00 2a 00 00 00"
+    ],
+    "paint": {
+      "00": ["shadow", "shadow", "shadow", "shadow"],
+      "03": ["lamp", "valance5", "travertine", "travertine"],
+      "04": ["oak", "oak", "travertine", "travertine"],
+      "09": ["valance5", "lamp", "travertine", "travertine"],
+      "0b": ["magnets", "oak", "toolbox", "oak"],
+      "0d": ["toolbox", "deskTrim5", "travertine", "travertine"],
+      "0e": ["brassTrim5", "travertine", "travertine", "travertine"],
+      "12": ["travertine", "boots", "travertine", "pack"],
+      "13": ["valance5", "valance5", "pack", "boots"],
+      "14": ["railShops0", "railShops1", "toolbox", "firewood"],
+      "15": ["discs", "fieldBottles", "pack", "cord"],
+      "22": ["tillKeys5", "travertine", "frontDeskTrim5", "travertine"],
+      "27": ["railShops2", "lamp", "firewood", "spools"],
+      "28": ["travertine", "discs", "travertine", "magnets"],
+      "29": ["fern", "travertine", "travertine", "travertine"],
+      "2a": ["travertine", "travertine", "irisLeft", "irisRight"],
+      "2b": ["travertine", "travertine", "travertine", "travertine"],
+      "2d": ["travertine", "toolbox", "magnets", "spools"],
+      "31": ["wheelEnamel50", "wheelEnamel51", "wheelEnamel52", "wheelEnamel53"]
+    }
+  },
+  "MnMinneapolisGardenShop": {
+    "source": "mart",
+    "palette": "service",
+    "before": [
+      "14 27 14 13 13 13",
+      "2b 22 2b 2b 2b 2b",
+      "15 29 13 2b 13 28",
+      "2b 2b 2b 2a 2b 23"
+    ],
+    "after": [
+      "14 27 03 09 13 26",
+      "2b 22 2b 31 29 12",
+      "2b 29 0d 2b 2b 28",
+      "15 0b 2b 2a 12 2d"
+    ],
+    "paint": {
+      "00": ["shadow", "shadow", "shadow", "shadow"],
+      "03": ["lamp", "canopySpruce", "mint", "mint"],
+      "09": ["canopySpruce", "canopySpruce", "mint", "mint"],
+      "0b": ["fieldBottles", "mint", "jars", "mint"],
+      "0d": ["blossomsTrim3", "blossomsTrim3", "mint", "mint"],
+      "12": ["mint", "nest", "mint", "pansies"],
+      "13": ["canopySpruce", "canopySpruce", "pansies", "berries"],
+      "14": ["gardenCity0", "gardenCity1", "berries", "medicine"],
+      "15": ["pansies", "berries", "baskets", "pansies"],
+      "22": ["tillKeys3", "mint", "oakDrawer3", "mint"],
+      "26": ["canopySpruce", "lamp", "mint", "mint"],
+      "27": ["gardenCity2", "lamp", "deskTrim3", "vials"],
+      "28": ["mint", "pansies", "mint", "berries"],
+      "29": ["fern", "mint", "mint", "mint"],
+      "2a": ["mint", "mint", "spruceLeft", "spruceRight"],
+      "2b": ["mint", "mint", "mint", "mint"],
+      "2d": ["mint", "pansies", "blossomsTrim3", "blossomsTrim3"],
+      "31": ["blossomEnamel30", "blossomEnamel31", "blossomEnamel32", "blossomEnamel33"]
+    }
+  },
+  "MnMinneapolisSouthMarket": {
+    "source": "mart",
+    "palette": "service",
+    "before": [
+      "14 27 14 13 13 13",
+      "2b 22 2b 2b 2b 2b",
+      "15 29 13 2b 13 28",
+      "2b 2b 2b 2a 2b 23"
+    ],
+    "after": [
+      "14 27 13 09 03 26",
+      "2b 22 2b 2b 40 41",
+      "2b 0d 2b 31 2b 28",
+      "15 11 29 2a 0d 12"
+    ],
+    "paint": {
+      "00": ["shadow", "shadow", "shadow", "shadow"],
+      "03": ["canopyWheat", "canopyWheat", "oak", "oak"],
+      "09": ["lamp", "canopyWheat", "oak", "oak"],
+      "0d": ["baskets", "jars", "travertine", "travertine"],
+      "11": ["pack", "linen", "travertine", "travertine"],
+      "12": ["travertine", "berries", "travertine", "soda"],
+      "13": ["canopyWheat", "lamp", "jars", "soda"],
+      "14": ["stoneArch0", "stoneArch1", "vials", "firstAid"],
+      "15": ["medicine", "vials", "firstAid", "fieldBottles"],
+      "22": ["tillKeys6", "travertine", "oakDrawer6", "travertine"],
+      "26": ["canopyWheat", "lamp", "oak", "oak"],
+      "27": ["stoneArch2", "lamp", "bellTrim6", "medicine"],
+      "28": ["travertine", "bread", "travertine", "breadRoll"],
+      "29": ["fern", "travertine", "travertine", "travertine"],
+      "2a": ["travertine", "travertine", "wheatLeft", "wheatRight"],
+      "2b": ["travertine", "travertine", "travertine", "travertine"],
+      "31": ["grainEnamel60", "grainEnamel61", "grainEnamel62", "grainEnamel63"],
+      "40": ["breadRoll", "butter", "travertine", "travertine"],
+      "41": ["cheese", "berries", "travertine", "travertine"]
+    }
+  },
+  "MnMinneapolisSupplyCoop": {
+    "source": "mart",
+    "palette": "service",
+    "before": [
+      "14 27 14 13 13 13",
+      "2b 22 2b 2b 2b 2b",
+      "15 29 13 2b 13 28",
+      "2b 2b 2b 2a 2b 23"
+    ],
+    "after": [
+      "14 27 03 13 09 26",
+      "2b 22 2b 0b 04 28",
+      "2b 2b 31 2b 0d 11",
+      "15 0d 2b 2a 2b 12"
+    ],
+    "paint": {
+      "00": ["shadow", "shadow", "shadow", "shadow"],
+      "03": ["valance4", "lamp", "limestone", "limestone"],
+      "04": ["oak", "oak", "oak", "oak"],
+      "09": ["lamp", "panel", "oak", "oak"],
+      "0b": ["packages", "oak", "pack", "oak"],
+      "0d": ["packages", "cord", "limestone", "limestone"],
+      "11": ["kettle", "tea", "limestone", "limestone"],
+      "12": ["limestone", "linen", "limestone", "packages"],
+      "13": ["valance4", "valance4", "cord", "cord"],
+      "14": ["timberWheel0", "timberWheel1", "tins", "pack"],
+      "15": ["boots", "linen", "packages", "tins"],
+      "22": ["tillKeys4", "limestone", "oakDrawer4", "limestone"],
+      "26": ["wheel", "lamp", "oak", "oak"],
+      "27": ["timberWheel2", "lamp", "oakDrawer4", "fieldBottles"],
+      "28": ["oak", "jars", "oak", "bowls"],
+      "2a": ["limestone", "limestone", "harborLeft", "harborRight"],
+      "2b": ["limestone", "limestone", "limestone", "limestone"],
+      "31": ["wheelEnamel40", "wheelEnamel41", "wheelEnamel42", "wheelEnamel43"]
+    }
+  }
+}

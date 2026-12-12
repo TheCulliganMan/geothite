@@ -9,6 +9,7 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
 use crate::GameDataSet;
+use crate::minnesota_signature_animations::Script;
 
 /// New starter attacks; Cyprielle retains the original `SLIPPER_WALTZ` program.
 pub const STARTER_SIGNATURE_MOVES: [&str; 2] = ["RIMEBRAND", "PADDLE_SWEEP"];
@@ -127,7 +128,7 @@ pub(crate) fn install_starter_signature_animations(
 /// effect; battle mechanics independently decide the optional secondary effect.
 #[must_use]
 pub fn programs() -> Vec<(&'static str, Vec<String>)> {
-    let mut fire = Script::new();
+    let mut fire = Script::new("STARTER_");
     for (pose, x, y) in [
         ("PAW_LOW", 43, 91),
         ("PAW_HIGH", 51, 86),
@@ -136,80 +137,69 @@ pub fn programs() -> Vec<(&'static str, Vec<String>)> {
         fire.pose(&[(pose, x, y), ("EMBER", x - 10, y + 4)], 7);
     }
     fire.sound("SFX_EMBER");
-    fire.pose(&[("PAW_HIGH", 58, 80), ("EMBER", 48, 88)], 6);
-    for (x, y) in [(73, 77), (91, 70), (109, 62), (127, 55)] {
+    // Crouch, then vault over the target so the descending swipe lands first.
+    fire.pose(&[("PAW_LOW", 54, 88), ("EMBER", 43, 91)], 5);
+    for (x, y) in [
+        (62, 76),
+        (74, 64),
+        (89, 53),
+        (106, 45),
+        (121, 43),
+        (130, 48),
+    ] {
         fire.pose(&[("PAW_HIGH", x, y), ("EMBER", x - 14, y + 7)], 3);
     }
     fire.sound("SFX_CUT");
-    fire.pose(&[("CLAW_RISE", 132, 52), ("EMBER", 119, 63)], 7);
-    fire.pose(&[("CLAW_FALL", 135, 55), ("EMBER", 145, 44)], 7);
-    fire.hit(6);
-    fire.pose(&[("EMBER", 123, 43), ("EMBER", 142, 66)], 6);
-
-    let mut water = Script::new();
-    water.pose(&[("TAIL_PADDLE", 43, 89)], 8);
-    water.pose(&[("TAIL_PADDLE", 53, 81), ("DROPLETS", 39, 93)], 7);
-    water.sound("SFX_SURF");
-    for (x, y) in [(64, 82), (79, 75), (96, 68), (113, 61), (131, 54)] {
-        water.pose(&[("WATER_CRESCENT", x, y), ("DROPLETS", x - 16, y + 9)], 4);
+    fire.pose(&[("CLAW_FALL", 130, 50), ("EMBER", 118, 41)], 4);
+    fire.pose(&[("CLAW_FALL", 137, 60), ("EMBER", 122, 49)], 4);
+    fire.pose(&[("CLAW_RISE", 132, 54), ("CLAW_FALL", 134, 54)], 7);
+    fire.hit();
+    for lift in [0, 6, 10] {
+        fire.pose(
+            &[
+                ("EMBER", 125 - lift, 47 - lift),
+                ("EMBER", 137 + lift, 65 - lift),
+            ],
+            4,
+        );
     }
-    water.pose(&[("WATER_CRESCENT", 135, 51), ("DROPLETS", 141, 65)], 8);
-    water.hit(7);
-    water.pose(&[("DROPLETS", 118, 44), ("DROPLETS", 145, 67)], 7);
+
+    let mut water = Script::new("STARTER_");
+    for (x, y) in [(48, 84), (41, 89), (38, 87), (45, 80), (56, 78)] {
+        water.pose(&[("TAIL_PADDLE", x, y), ("DROPLETS", x - 9, y + 10)], 4);
+    }
+    water.sound("SFX_SURF");
+    // Skim low before the crest curls up and breaks over the opponent.
+    for (x, y) in [
+        (65, 84),
+        (76, 83),
+        (88, 79),
+        (101, 73),
+        (113, 63),
+        (123, 52),
+        (131, 47),
+        (135, 54),
+    ] {
+        water.pose(&[("WATER_CRESCENT", x, y), ("DROPLETS", x - 16, y + 9)], 3);
+    }
+    water.hit();
+    for (x, y) in [(6, 0), (11, -6), (15, -8), (17, -3), (18, 6)] {
+        water.pose(
+            &[("DROPLETS", 131 - x, 47 + y), ("DROPLETS", 131 + x, 62 + y)],
+            4,
+        );
+    }
     vec![
         ("RIMEBRAND", fire.finish()),
         ("PADDLE_SWEEP", water.finish()),
     ]
 }
 
-struct Script(Vec<String>);
-
-impl Script {
-    fn new() -> Self {
-        Self(vec![
-            "anim_1gfx BATTLE_ANIM_GFX_HIT".to_string(),
-            "anim_wait 6".to_string(),
-        ])
-    }
-
-    fn pose(&mut self, objects: &[(&str, i32, i32)], frames: u8) {
-        self.0.push("anim_clearobjs".to_string());
-        for (name, x, y) in objects {
-            self.0.push(format!(
-                "anim_obj BATTLE_ANIM_OBJ_MN_STARTER_{name}, {x}, {y}, 0"
-            ));
-        }
-        self.0.push(format!("anim_wait {frames}"));
-    }
-
-    fn sound(&mut self, sound_id: &str) {
-        self.0.push(format!("anim_sound 0, 1, {sound_id}"));
-    }
-
-    fn hit(&mut self, frames: u8) {
-        self.0.extend([
-            "anim_clearobjs".to_string(),
-            "anim_sound 0, 1, SFX_COMET_PUNCH".to_string(),
-            "anim_obj BATTLE_ANIM_OBJ_HIT_YFIX, 134, 55, 0".to_string(),
-            format!("anim_wait {frames}"),
-        ]);
-    }
-
-    fn finish(mut self) -> Vec<String> {
-        self.0.extend([
-            "anim_clearobjs".to_string(),
-            "anim_wait 7".to_string(),
-            "anim_ret".to_string(),
-        ]);
-        self.0
-    }
-}
-
 fn graphics_path(name: &str) -> String {
     format!("gfx/battle_anims/northwoods_starter_{name}.2bpp")
 }
 
-fn pixels(mask: &[&str]) -> [u8; 384] {
+pub(crate) fn pixels(mask: &[&str]) -> [u8; 384] {
     let mut output = [0; 384];
     for (y, row) in mask.iter().enumerate() {
         for (x, byte) in row.bytes().enumerate() {

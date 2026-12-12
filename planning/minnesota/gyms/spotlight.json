@@ -1,0 +1,2505 @@
+{
+  "motifs": {
+    "sun": {
+      "footing": "WALL",
+      "rows": [
+        "###xxxxxxxxxx###",
+        "#xo..........ox#",
+        "xo.####..####.ox",
+        "x.#A###..###B#.x",
+        "x.##o######o##.x",
+        "x.####o..o####.x",
+        "x.###o....o###.x",
+        "x..##......##..x",
+        "x..##......##..x",
+        "x.###o....o###.x",
+        "x.####o..o####.x",
+        "x.##o######o##.x",
+        "x.#D###..###C#.x",
+        "xo.####..####.ox",
+        "#xo..........ox#",
+        "###xxxxxxxxxx###"
+      ]
+    },
+    "moon": {
+      "footing": "WALL",
+      "rows": [
+        "###xxxxxxxxxx###",
+        "#xo..........ox#",
+        "xo.##########.ox",
+        "x.####..o##A##.x",
+        "x.###..x####B#.x",
+        "x.##..o###o###.x",
+        "x.#o..x##o.o##.x",
+        "x.#o..x###o###.x",
+        "x.#o..o#######.x",
+        "x.##...o####C#.x",
+        "x.##x....oo..#.x",
+        "x.###x......x#.x",
+        "x.#D##xo..ox##.x",
+        "xo.##########.ox",
+        "#xo..........ox#",
+        "###xxxxxxxxxx###"
+      ]
+    },
+    "star": {
+      "footing": "WALL",
+      "rows": [
+        "###xxxxxxxxxx###",
+        "#xo..........ox#",
+        "xo.####..####.ox",
+        "x.#####..#####.x",
+        "x.#A##o..o##B#.x",
+        "x.####....####.x",
+        "x.o..........o.x",
+        "x.#o........o#.x",
+        "x.##o......o##.x",
+        "x.###......###.x",
+        "x.##o..oo..o##.x",
+        "x.##..x##x..##.x",
+        "x.#.x######x.#.x",
+        "xo.##D####C##.ox",
+        "#xo..........ox#",
+        "###xxxxxxxxxx###"
+      ]
+    },
+    "shadow": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################",
+        "################"
+      ]
+    },
+    "parquet": {
+      "footing": "FLOOR",
+      "rows": [
+        "ooooooooooooooox",
+        "...............o",
+        "...oo..........o",
+        "...............o",
+        "ooooooxooooooooo",
+        "......o.........",
+        "......o..ooo....",
+        "......o.........",
+        "ooooooooooooooxo",
+        "..............o.",
+        "...........o..o.",
+        "..............o.",
+        "oooxoooooooooooo",
+        "...o............",
+        "...o......oo....",
+        "...o............"
+      ]
+    },
+    "mat": {
+      "footing": "FLOOR",
+      "rows": [
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "xoooooooooooooox"
+      ]
+    },
+    "stone": {
+      "footing": "FLOOR",
+      "rows": [
+        "ooooooooooooooox",
+        "o..............o",
+        "o..............o",
+        "o..o...........o",
+        "o..............o",
+        "o..............o",
+        "o..............o",
+        "o..............o",
+        "o..............o",
+        "o..............o",
+        "o..........oo..o",
+        "o..............o",
+        "o..............o",
+        "o..............o",
+        "o..............o",
+        "oooooooooooooooo"
+      ]
+    },
+    "track": {
+      "footing": "FLOOR",
+      "rows": [
+        "..xoooooooooox..",
+        "..x..........x..",
+        "..x..........x..",
+        "..x......o...x..",
+        "..x..........x..",
+        "..x..........x..",
+        "..xoooooooooox..",
+        "..x..........x..",
+        "..x..........x..",
+        "..x..........x..",
+        "..x..........x..",
+        "..x..........x..",
+        "..x..........x..",
+        "..x....o.....x..",
+        "..x..........x..",
+        "..x..........x.."
+      ]
+    },
+    "step": {
+      "footing": "FLOOR",
+      "rows": [
+        "################",
+        "................",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "################",
+        "................",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "################",
+        "................",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "################",
+        "................",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx"
+      ]
+    },
+    "exit": {
+      "footing": "WARP_CARPET_DOWN",
+      "rows": [
+        "xxxxxxxxxxxxxxxx",
+        "................",
+        "xooooooooooooooo",
+        "xooooooooooooooo",
+        "xoo...oooo...ooo",
+        "xooo...oo...oooo",
+        "xoooo......ooooo",
+        "xooooo....oooooo",
+        "xoooooo..ooooooo",
+        "xooooooooooooooo",
+        "xoo...oooo...ooo",
+        "xooo...oo...oooo",
+        "xoooo......ooooo",
+        "xooooo....oooooo",
+        "xoooooo..ooooooo",
+        "xooooooooooooooo"
+      ]
+    },
+    "trim": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "oooooooooooooooo",
+        "................",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "################",
+        "xxoxxxxxxxxxxxxo",
+        "xxoxoooooooooxxo",
+        "xxoxxxxxxxxxxxxo",
+        "xxoxxx######xxxo",
+        "xxoxxx######xxxo",
+        "xxoxxxxxxxxxxxxo",
+        "xxoxoooooooooxxo",
+        "################",
+        "oooooooooooooooo",
+        "################"
+      ]
+    },
+    "post": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "#..............#",
+        "#..oooooooooo.x#",
+        "#.oxxxxxxxxxx.x#",
+        "#.oxoooooooo#ox#",
+        "#.oxo.xxxxox#ox#",
+        "#.oxoxooooox#ox#",
+        "#.oxoxo##xox#ox#",
+        "#.oxoxx##xox#ox#",
+        "#.oxoxxxxxox#ox#",
+        "#.oxooooooox#ox#",
+        "#.o##########ox#",
+        "#.oooooooooooox#",
+        "#xxxxxxxxxxxxxx#",
+        "################",
+        "################"
+      ]
+    },
+    "rail": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "................",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "##xox######xox##",
+        "##xox######xox##",
+        "##xox######xox##",
+        "##xox######xox##",
+        "##xox######xox##",
+        "##xox######xox##",
+        "##xox######xox##",
+        "##xox######xox##",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "################",
+        "################"
+      ]
+    },
+    "grille": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "ooooox#ooooox###",
+        "....ox#....ox###",
+        "####x###x###x###",
+        ".ox#x###.ox#x###",
+        ".ox#x###.ox#x###",
+        ".ox#x###.ox#x###",
+        ".ox#x###.ox#x###",
+        "................",
+        "oooxxxoo.xxxxxx.",
+        "xxxxxxxxxxxxxxxx",
+        "################",
+        ".ox#x###.ox#x###",
+        ".ox#x###.ox#x###",
+        ".ox#x###.ox#x###",
+        "################"
+      ]
+    },
+    "barrier": {
+      "footing": "WALL",
+      "rows": [
+        "xxxxxxxxxxxxxxxx",
+        "oooooooooooooooo",
+        "..oxxx#...oxxx#.",
+        ".oxxx#...oxxx#..",
+        "oxxx#...oxxx#...",
+        "xxx#...oxxx#...o",
+        "xx#...oxxx#...ox",
+        "################",
+        "xxxxxxxxxxxxxxxx",
+        "#xox########xox#",
+        "#xox########xox#",
+        "#xox########xox#",
+        "#xox########xox#",
+        "#xox########xox#",
+        "xxxxxxxxxxxxxxxx",
+        "################"
+      ]
+    },
+    "lamp": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "######oooo######",
+        "####xx....xx####",
+        "###xo......ox###",
+        "##xo..AAAA..ox##",
+        "##xo.A....A.ox##",
+        "##xo.A....A.ox##",
+        "###xo......ox###",
+        "####xxooooox####",
+        "######xxxx######",
+        "####oooooooo####",
+        "###xxxxxxxxxx###",
+        "####xx####xx####",
+        "####xx####xx####",
+        "##xxxxxxxxxxxx##",
+        "################"
+      ]
+    },
+    "glass": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "#.ooooooooooxoox",
+        "#ooo.....oooxoox",
+        "#oo.....oo.oxoox",
+        "#o.....oo..oxoox",
+        "#.....oo...oxoox",
+        "#....oo....oxoox",
+        "#xxxoooooxxxxoox",
+        "#ooo....oo.oxoox",
+        "#oo....oo..oxoox",
+        "#o....oo...oxoox",
+        "#....oo....oxoox",
+        "#...oo.....oxoox",
+        "xxxxxxxxxxxxxxxx",
+        "oooooooooooooooo",
+        "################"
+      ]
+    },
+    "vent": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "#ooooooooooooox#",
+        "#oxxxxxxxxxxxxx#",
+        "#ox##########xx#",
+        "#oxooooooooooxx#",
+        "#ox##########xx#",
+        "#oxooooooooooxx#",
+        "#ox##########xx#",
+        "#oxooooooooooxx#",
+        "#ox##########xx#",
+        "#oxooooooooooxx#",
+        "#ox##########xx#",
+        "#oxxxxxxxxxxxxx#",
+        "#xxxxxxxxxxxxxx#",
+        "################",
+        "################"
+      ]
+    },
+    "bench": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "#.............x#",
+        "#.oooooooooooox#",
+        "#.oxxxxxxxxxxox#",
+        "################",
+        "#ox##########ox#",
+        "#ox##########ox#",
+        "oooooooooooooooo",
+        "................",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "################",
+        "#xx##########xx#",
+        "#xx##########xx#",
+        "################",
+        "################"
+      ]
+    },
+    "pennant": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "................",
+        "xxxxxxxxxxxxxxxx",
+        "##.ooooooooox###",
+        "##.o.......ox###",
+        "##.o.ooooo.ox###",
+        "##.o.oo.oo.ox###",
+        "##.o.o...o.ox###",
+        "##.o.oo.oo.ox###",
+        "##.o.ooooo.ox###",
+        "##.o.......ox###",
+        "##.ooooooooox###",
+        "##.ooooooooox###",
+        "###.ooooooox####",
+        "#####.ooox######",
+        "#######.########"
+      ]
+    },
+    "crag": {
+      "footing": "WALL",
+      "rows": [
+        "#####xxxxxx#####",
+        "###xxoo...oxxx##",
+        "##xo.......ooxx#",
+        "#xo..ooooooooxx#",
+        "xo..oo....ooooxx",
+        "xoooxxxoooooooxx",
+        "xxoxooooxxxooxxx",
+        "#xxoooooooxxxxx#",
+        "##xxxxxxxxxxxx##",
+        "ooxx########xxoo",
+        "..ooxx####xxoo..",
+        "ooooxxxxxxoooooo",
+        "xxxxxooooxxxxxxx",
+        "###xxo..oxx#####",
+        "xx##xoooxx###xxx",
+        "xxx#######xxxxx#"
+      ]
+    },
+    "strata": {
+      "footing": "WALL",
+      "rows": [
+        "oooooxoo.ooooxxo",
+        "...ooxxooooooo..",
+        "ooooooooxxoooooo",
+        "xxxxxxxxxxxxxxxx",
+        "#xxxxx######xxxx",
+        "xxooooxxxxxxxooo",
+        "oo....oooooooooo",
+        "ooooooooxxxxoooo",
+        "xxoooooooxxxxxxx",
+        "xxxxxxooooxx####",
+        "####xxxxxxx#####",
+        "xxxxxx##xxxxoooo",
+        "oooxxxxxxxxxxxxx",
+        "xxxxxx#######xxx",
+        "####xxxx########",
+        "################"
+      ]
+    },
+    "sand": {
+      "footing": "FLOOR",
+      "rows": [
+        "oooooooooooooooo",
+        "................",
+        "................",
+        "..oo............",
+        "................",
+        "...........o....",
+        ".............o..",
+        "................",
+        "................",
+        "................",
+        "........o.......",
+        "....o...........",
+        "................",
+        "..............oo",
+        "................",
+        "................"
+      ]
+    },
+    "dirt": {
+      "footing": "FLOOR",
+      "rows": [
+        "................",
+        ".....o..........",
+        "...........o....",
+        "..o.............",
+        "................",
+        "........oo......",
+        "................",
+        "................",
+        "..oo............",
+        "..............o.",
+        "................",
+        ".........o......",
+        "....o...........",
+        "................",
+        "..........oo....",
+        "................"
+      ]
+    },
+    "drop": {
+      "footing": "HOP_DOWN",
+      "rows": [
+        "................",
+        "..o..........o..",
+        "................",
+        "oooooooooooooooo",
+        "................",
+        "..xx........xx..",
+        "..oxx......xxo..",
+        "...oxx....xxo...",
+        "....oxx..xxo....",
+        ".....oxxxxo.....",
+        "......oxxo......",
+        "oooooooxxooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "########xx######",
+        "ooooooooxooooooo",
+        "xxxxxxxxxxxxxxxx"
+      ]
+    },
+    "geode": {
+      "footing": "WALL",
+      "rows": [
+        "#########x######",
+        "#######xx.ox####",
+        "######xx..ox####",
+        "##xxx#xo..ox#xx#",
+        "##o.oxxo..oxx.o#",
+        "##o..oxoooxx.ox#",
+        "##xo..oooooo.ox#",
+        "###xo.ox.o.oxx##",
+        "###xooox.o.ox###",
+        "##xxooooxoxxox##",
+        "##xooxxxxxxoox##",
+        "##xxxxxxxxxxxx##",
+        "###xx#######xx##",
+        "################",
+        "################",
+        "################"
+      ]
+    },
+    "coil": {
+      "footing": "WALL",
+      "rows": [
+        "#####xxxxxx#####",
+        "###xx......xx###",
+        "##xooxxxxxxoxx##",
+        "##xox######xox##",
+        "##xooxxxxxxoxx##",
+        "###xx......xx###",
+        "##xoooooooooox##",
+        "##xxxxxxxxxxxx##",
+        "##xo........ox##",
+        "###xxxxxxxxxx###",
+        "##xo........ox##",
+        "##xxxxxxxxxxxx##",
+        "##xoooooooooox##",
+        "###xx......xx###",
+        "####xxxxxxxx####",
+        "################"
+      ]
+    },
+    "cable": {
+      "footing": "WALL",
+      "rows": [
+        "##xoo###xx#xx###",
+        "##xoo###xx#xx###",
+        "##xoo###xx#xx###",
+        "##xoo###xx#xx###",
+        "##xoo###xx#xx###",
+        "##xoo###xx#xx###",
+        "#xxxxxxxxxxxxxx#",
+        "#o.ooxxx.oxx.ox#",
+        "#ooooooooooooox#",
+        "################",
+        "##xoo###xx#xx###",
+        "##xoo###xx#xx###",
+        "##xoo###xx#xx###",
+        "##xoo###xx#xx###",
+        "##xoo###xx#xx###",
+        "##xoo###xx#xx###"
+      ]
+    },
+    "arc": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "#xx##########xx#",
+        "xxoo########ooxx",
+        "xo..x######x..ox",
+        "xo..A######B..ox",
+        "#xox#A####B#xox#",
+        "######AA#B######",
+        "#######AA#######",
+        "######C##D######",
+        "#####C####DD####",
+        "#xoxC#######xox#",
+        "xo..x######x..ox",
+        "xo..x######x..ox",
+        "xxoo########ooxx",
+        "#xx##########xx#",
+        "################"
+      ]
+    },
+    "breaker": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "#ooooooooooooox#",
+        "#ox##########xx#",
+        "#ox#xx.xxx.x#xx#",
+        "#ox#xx.xx.xx#xx#",
+        "#ox#x.x..xxx#xx#",
+        "#ox#.xxx.xxx#xx#",
+        "#ox##########xx#",
+        "#ooooooooooooox#",
+        "#oxxxxxxxxxxxxx#",
+        "#oxooxox###..xx#",
+        "#oxxxxox###..xx#",
+        "#ooooooooooooox#",
+        "#xxxxxxxxxxxxxx#",
+        "################",
+        "################"
+      ]
+    },
+    "control": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "#.............x#",
+        "#oxxxxxxxxxxxxx#",
+        "#oxoooxxxooooxx#",
+        "#ox.oox#x.o.oxx#",
+        "#oxxxo###xxxxxx#",
+        "#oxxx#xxx##xxxx#",
+        "#oxx#o...ox#xxx#",
+        "#oxx#o...ox#xxx#",
+        "#oxx#xxxxxx#xxx#",
+        "#oxxx#####xxxxx#",
+        "#oxxooxxxooooxx#",
+        "#oxxxxxxxxxxxxx#",
+        "#ooooooooooooox#",
+        "#xxxxxxxxxxxxxx#",
+        "################"
+      ]
+    },
+    "library": {
+      "footing": "BOOKSHELF",
+      "rows": [
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "#ooo#xoo#o#ooo#x",
+        "#.ooxx.o#o#o.o#x",
+        "#xooxx.o#x#o.o#x",
+        "#oooxx.x#o#ooo#x",
+        "xxxxxxxxxxxxxxxx",
+        "................",
+        "xxxxxxxxxxxxxxxx",
+        "#xoo#oxxx#ox#ox#",
+        "#x.o#o.ox#o.#ox#",
+        "#x.o#o.ox#o.#ox#",
+        "#xoo#ooox#oo#ox#",
+        "xxxxxxxxxxxxxxxx",
+        "oooooooooooooooo",
+        "################"
+      ]
+    },
+    "book": {
+      "footing": "WALL",
+      "rows": [
+        "oooooooooooooooo",
+        "................",
+        "#o...ox##xo...ox",
+        "#o....oxxo....ox",
+        "#o.oo..oo..oo.ox",
+        "#o....oooo....ox",
+        "#o.oo..oo.ooo.ox",
+        "#o....oooo....ox",
+        "#o.oo..oo..oo.ox",
+        "#o....oooo....ox",
+        "#xoooooxxoooooxx",
+        "#xxxxxxxxxxxxxx#",
+        "ooooooxxxooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "#xx##########xx#",
+        "################"
+      ]
+    },
+    "gear": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "######xxxx######",
+        "##xx##x..x##xx##",
+        "#xooxx....xxoox#",
+        "##xoo......oox##",
+        "##xo..xxxx..ox##",
+        "#xo..xx##xx..ox#",
+        "#o...x####x...o#",
+        "#xoooox##xoooox#",
+        "##xxooxxxxooox##",
+        "###xoooooooox###",
+        "##x.oxoooox.ox##",
+        "##xox#x..x#xox##",
+        "######xxxx######",
+        "################",
+        "################"
+      ]
+    },
+    "beam": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "................",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "#xo##########ox#",
+        "#xxo########oxx#",
+        "#x#xo######ox#x#",
+        "#x##xo####ox##x#",
+        "#x###xo##ox###x#",
+        "#x####xoox####x#",
+        "#x#####xx#####x#",
+        "#x############x#",
+        "#x############x#",
+        "#x############x#",
+        "################",
+        "################"
+      ]
+    },
+    "west": {
+      "footing": "WALK_LEFT",
+      "rows": [
+        "################",
+        "oooooooooooooooo",
+        "xxxxxxx..xxxxxxx",
+        "xxxxxx..xxxxxxxx",
+        "xxxxx..xxxxxxxxx",
+        "xxxx..xxxxxxxxxx",
+        "xxx..xxxxxxooxxx",
+        "xx..DCBA.....xxx",
+        "xx..DCBA.....xxx",
+        "xxx..xxxxxxooxxx",
+        "xxxx..xxxxxxxxxx",
+        "xxxxx..xxxxxxxxx",
+        "xxxxxx..xxxxxxxx",
+        "xxxxxxx..xxxxxxx",
+        "oooooooooooooooo",
+        "################"
+      ]
+    },
+    "spruce": {
+      "footing": "WALL",
+      "rows": [
+        "xx#####ox#####xx",
+        "######xo.ox#####",
+        "#####xo..oox####",
+        "####xo.ooooxx###",
+        "###xxo.ooxxxxx##",
+        "#####xxoxxox####",
+        "####xo..oooxx###",
+        "###xo..ooooxxx##",
+        "##xo.ooooxoxxxx#",
+        "#xxoooxxoxxx###x",
+        "###xxxoooxoxx###",
+        "##xoo.ooxoooxx##",
+        "#xo.oooxxxoxxxx#",
+        "xoxxxoxx#xxx##xx",
+        "xx###x####xx####",
+        "######xxxx######"
+      ]
+    },
+    "grass": {
+      "footing": "FLOOR",
+      "rows": [
+        "................",
+        "......o.........",
+        ".....oo.o.......",
+        "................",
+        "................",
+        "................",
+        "..o.............",
+        ".............o..",
+        ".............oo.",
+        "................",
+        "................",
+        "................",
+        "................",
+        "..o.o...........",
+        "..oo............",
+        "................"
+      ]
+    },
+    "bloom": {
+      "footing": "FLOOR",
+      "rows": [
+        "................",
+        "................",
+        "....ox.....o....",
+        "...o..o.........",
+        "....ox..........",
+        "................",
+        ".........xoo....",
+        "........xo..o...",
+        ".........xoox...",
+        "....xo..........",
+        "...o..o.........",
+        "....ox..........",
+        "................",
+        ".............o..",
+        "................",
+        "................"
+      ]
+    },
+    "bush": {
+      "footing": "HEADBUTT_TREE",
+      "rows": [
+        "......xxxx......",
+        "....xxo.ooxx....",
+        "...xo..o.ooox...",
+        "..xo.o.oooooxx..",
+        "..xoooooooxoox..",
+        ".xo.oooxoooooxx.",
+        ".xoooxxoooxxxox.",
+        ".xxooxooxxxoxxx.",
+        "..xxoxxxoxxx#x..",
+        "...xxx#xx#x#x...",
+        ".....x#ox##.....",
+        "......#ox#......",
+        "......#ox#......",
+        "...oox#ox#xoo...",
+        "....oxxxxooo....",
+        "................"
+      ]
+    },
+    "cut": {
+      "footing": "CUT_TREE",
+      "rows": [
+        "................",
+        ".....xxxxx......",
+        "....xoo.oox.....",
+        "...xo.oo.oxx....",
+        "...xooooxxox....",
+        "....xxxoxxx.....",
+        "......#ox#......",
+        ".x....#ox#....x.",
+        "..xx..#ox#..xx..",
+        "....xx#ox#xx....",
+        ".....x####x.....",
+        "......#ox#......",
+        "......#ox#......",
+        "....ox#ox#xo....",
+        "...oxxxxxxxxo...",
+        "................"
+      ]
+    },
+    "logs": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "xooooooxxoooooox",
+        "o..oooooo..ooooo",
+        "o.xxxxooo.xxxxoo",
+        "oxx..xxooxx..xxo",
+        "oxx.xxxooxx.xxxo",
+        "xoooooxxxoooooxx",
+        "#xxxxx####xxxxx#",
+        "################",
+        "xooooooxxoooooox",
+        "o..oooooo..ooooo",
+        "o.xxxxooo.xxxxoo",
+        "oxx..xxooxx..xxo",
+        "oxx.xxxooxx.xxxo",
+        "xoooooxxxoooooxx",
+        "#xxxxx####xxxxx#"
+      ]
+    },
+    "frost": {
+      "footing": "WALL",
+      "rows": [
+        "...........ooooo",
+        "o..oooooo..oo..o",
+        "..ooooooxoo..oo.",
+        "oooxxxxxxxooooxx",
+        "oxxoooooxxxxxoox",
+        "xoo..oxxooooxxxo",
+        "ooo.oxxxoooxxxxo",
+        "ooxxxxxxooxx##xx",
+        "oxxxoxxxoxx#xxxx",
+        "xxxoooxxxxx#xxox",
+        "xxooxxxx##xxxooo",
+        "xxoxx#xx##xxooox",
+        "####xx##xxxoxoxx",
+        "##xxxxxx##xxxxx#",
+        "xxxxx#####xxxx##",
+        "################"
+      ]
+    },
+    "glide": {
+      "footing": "ICE",
+      "rows": [
+        "oooooo..ooooo..o",
+        "ooooo..ooooo..oo",
+        "oooo..ooooo..ooo",
+        "ooo..ooooo..oooo",
+        "oo..ooooo..ooooo",
+        "o..ooooo..oooooo",
+        "..ooooo..ooooooo",
+        ".ooooo..oooooooo",
+        "ooooo..oooooooo.",
+        "oooo..oooooooo..",
+        "ooo..ooooooooo..",
+        "oo..ooooooooo..o",
+        "o..ooooooooo..oo",
+        "..ooooooooo..ooo",
+        ".ooooooooo..oooo",
+        "ooooooooo..ooooo"
+      ]
+    },
+    "stop": {
+      "footing": "FLOOR",
+      "rows": [
+        "################",
+        "#..o..o..o..o..#",
+        "#.oooooooooooo.#",
+        "#oo..oooooo..oo#",
+        "#.o..oooooo..o.#",
+        "#.oooooooooooo.#",
+        "#ooooo....ooooo#",
+        "#.oooo....oooo.#",
+        "#.oooo....oooo.#",
+        "#ooooo....ooooo#",
+        "#.oooooooooooo.#",
+        "#.o..oooooo..o.#",
+        "#oo..oooooo..oo#",
+        "#.oooooooooooo.#",
+        "#..o..o..o..o..#",
+        "################"
+      ]
+    },
+    "buoy": {
+      "footing": "WATER",
+      "rows": [
+        "................",
+        "......xxxx......",
+        ".....xoooo#.....",
+        ".....xoooo#.....",
+        ".....xoooo#.....",
+        "....########....",
+        "......#xx#......",
+        "......#ox#......",
+        "......#ox#......",
+        "....##oooo##....",
+        "...#oooooooo#...",
+        "..#xxooooooxx#..",
+        "...##########...",
+        ".xx..........xx.",
+        "...xxx....xxx...",
+        "................"
+      ]
+    },
+    "beacon": {
+      "footing": "WATER",
+      "rows": [
+        "...o..####..o...",
+        ".....#AAAA#.....",
+        "..o..#A..A#..o..",
+        ".....#A..A#.....",
+        "..o..#AAAA#..o..",
+        "....########....",
+        "......#xx#......",
+        "......#ox#......",
+        "......#ox#......",
+        "....##oooo##....",
+        "...#oooooooo#...",
+        "..#xxooooooxx#..",
+        "...##########...",
+        ".xx..........xx.",
+        "...xxx....xxx...",
+        "................"
+      ]
+    },
+    "spire": {
+      "footing": "WALL",
+      "rows": [
+        "#######..#######",
+        "######o..o######",
+        "#####oxxxxo#####",
+        "#####o....o#####",
+        "AABBxo....oxCCDD",
+        "#####o....o#####",
+        "####xxxxxxxx####",
+        "#####x...ox#####",
+        "#####xoooxx#####",
+        "#####x.xxxo#####",
+        "####x..xxoox####",
+        "####x.xxxoox####",
+        "####xxxxooxx####",
+        "####xxxoooxx####",
+        "###xxxxxxxxxx###",
+        "################"
+      ]
+    },
+    "east": {
+      "footing": "WALK_RIGHT",
+      "rows": [
+        "################",
+        "oooooooooooooooo",
+        "xxxxxxx..xxxxxxx",
+        "xxxxxxxx..xxxxxx",
+        "xxxxxxxxx..xxxxx",
+        "xxxxxxxxxx..xxxx",
+        "xxxooxxxxxx..xxx",
+        "xxx.....ABCD..xx",
+        "xxx.....ABCD..xx",
+        "xxxooxxxxxx..xxx",
+        "xxxxxxxxxx..xxxx",
+        "xxxxxxxxx..xxxxx",
+        "xxxxxxxx..xxxxxx",
+        "xxxxxxx..xxxxxxx",
+        "oooooooooooooooo",
+        "################"
+      ]
+    },
+    "window": {
+      "footing": "WINDOW",
+      "rows": [
+        "################",
+        "#.ooooooooooxoox",
+        "#ooo.....oooxoox",
+        "#oo.....oo.oxoox",
+        "#o.....oo..oxoox",
+        "#.....oo...oxoox",
+        "#....oo....oxoox",
+        "#xxxoooooxxxxoox",
+        "#ooo....oo.oxoox",
+        "#oo....oo..oxoox",
+        "#o....oo...oxoox",
+        "#....oo....oxoox",
+        "#...oo.....oxoox",
+        "xxxxxxxxxxxxxxxx",
+        "oooooooooooooooo",
+        "################"
+      ]
+    },
+    "care": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "xxooooooooooooxx",
+        "#xo##########ox#",
+        "#xo##xx##xx##ox#",
+        "#xo#x..xx..x#ox#",
+        "#xox........xox#",
+        "#xox...xx...xox#",
+        "#xox..xxxx..xox#",
+        "#xo#x..xx..x#ox#",
+        "#xo##x....x##ox#",
+        "#xo###x..x###ox#",
+        "#xo####xx####ox#",
+        "#xo##########ox#",
+        "#xo##########ox#",
+        "xxooooooooooooxx",
+        "################"
+      ]
+    },
+    "prairie": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "xxooooooooooooxx",
+        "#xo##########ox#",
+        "#xo####..####ox#",
+        "#xo#..#..#..#ox#",
+        "#xo##..xx..##ox#",
+        "#xo####..####ox#",
+        "#xo#..#..#..#ox#",
+        "#xo##..xx..##ox#",
+        "#xo####..####ox#",
+        "#xo##..xx..##ox#",
+        "#xo####..####ox#",
+        "#xo####..####ox#",
+        "#xo##########ox#",
+        "xxooooooooooooxx",
+        "################"
+      ]
+    },
+    "current": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "xxooooooooooooxx",
+        "#xo##########ox#",
+        "#xo####...###ox#",
+        "#xo###...####ox#",
+        "#xo##...#####ox#",
+        "#xo#.......##ox#",
+        "#xo###....###ox#",
+        "#xo####..####ox#",
+        "#xo###..#####ox#",
+        "#xo##..######ox#",
+        "#xo#..#######ox#",
+        "#xo#.########ox#",
+        "#xo##########ox#",
+        "xxooooooooooooxx",
+        "################"
+      ]
+    },
+    "capitol": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "xxooooooooooooxx",
+        "#xo##########ox#",
+        "#xo####..####ox#",
+        "#xo####xx####ox#",
+        "#xo##......##ox#",
+        "#xo#..xxxx..#ox#",
+        "#xo..........ox#",
+        "#xo##########ox#",
+        "#xo#..#..#..#ox#",
+        "#xo#..#..#..#ox#",
+        "#xo#..#..#..#ox#",
+        "#xo..........ox#",
+        "#xo##########ox#",
+        "xxooooooooooooxx",
+        "################"
+      ]
+    },
+    "wind": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "xxooooooooooooxx",
+        "#xo##########ox#",
+        "#xo##########ox#",
+        "#xo####......ox#",
+        "#xo##......##ox#",
+        "#xo#....#####ox#",
+        "#xo..xx.....#ox#",
+        "#xo...xxxx###ox#",
+        "#xo......####ox#",
+        "#xo....######ox#",
+        "#xo..########ox#",
+        "#xo##########ox#",
+        "#xo##########ox#",
+        "xxooooooooooooxx",
+        "################"
+      ]
+    },
+    "lake": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "xxooooooooooooxx",
+        "#xo##########ox#",
+        "#xo####..####ox#",
+        "#xo###...####ox#",
+        "#xo##..#.####ox#",
+        "#xo#..##...##ox#",
+        "#xo.....#...#ox#",
+        "#xo####.#####ox#",
+        "#xo..........ox#",
+        "#xo#........#ox#",
+        "#xo##########ox#",
+        "#xo...##...##ox#",
+        "#xo##########ox#",
+        "xxooooooooooooxx",
+        "################"
+      ]
+    },
+    "pine": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "xxooooooooooooxx",
+        "#xo##########ox#",
+        "#xo####..####ox#",
+        "#xo###....###ox#",
+        "#xo##......##ox#",
+        "#xo####..####ox#",
+        "#xo##......##ox#",
+        "#xo#........#ox#",
+        "#xo###....###ox#",
+        "#xo#........#ox#",
+        "#xo..........ox#",
+        "#xo####..####ox#",
+        "#xo##########ox#",
+        "xxooooooooooooxx",
+        "################"
+      ]
+    },
+    "harbor": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "xxooooooooooooxx",
+        "#xo##########ox#",
+        "#xo####..####ox#",
+        "#xo#.##..##.#ox#",
+        "#xo##.#..#.##ox#",
+        "#xo###....###ox#",
+        "#xo..........ox#",
+        "#xo..........ox#",
+        "#xo###....###ox#",
+        "#xo##.#..#.##ox#",
+        "#xo#.##..##.#ox#",
+        "#xo####..####ox#",
+        "#xo##########ox#",
+        "xxooooooooooooxx",
+        "################"
+      ]
+    },
+    "archive": {
+      "footing": "WARP_PANEL",
+      "rows": [
+        "xx............xx",
+        "x.oooooooooooo.x",
+        ".o...ox##xo...o.",
+        ".o....oxxo....o.",
+        ".o.oo..oo..oo.o.",
+        ".o....oooo....o.",
+        ".o.oo..oo.ooo.o.",
+        ".o....oooo....o.",
+        ".o.oo..oo..oo.o.",
+        ".o....oooo....o.",
+        ".ooooooxxoooooo.",
+        ".oxxxxxxxxxxxxo.",
+        ".oooooxxxoooooo.",
+        ".oxxxxxxxxxxxxo.",
+        "x.oooooooooooo.x",
+        "xx............xx"
+      ]
+    },
+    "works": {
+      "footing": "WARP_PANEL",
+      "rows": [
+        "xx............xx",
+        "x.oooooooooooo.x",
+        ".oxx##x..x##xxo.",
+        ".oooxx....xxooo.",
+        ".oxoo......ooxo.",
+        ".oxo..xxxx..oxo.",
+        ".oo..xx##xx..oo.",
+        ".o...x####x...o.",
+        ".ooooox##xooooo.",
+        ".oxxooxxxxoooxo.",
+        ".o#xoooooooox#o.",
+        ".ox.oxoooox.oxo.",
+        ".oxox#x..x#xoxo.",
+        ".o####xxxx####o.",
+        "x.oooooooooooo.x",
+        "xx............xx"
+      ]
+    },
+    "seal": {
+      "footing": "WARP_PANEL",
+      "rows": [
+        "xx............xx",
+        "x.oooooooooooo.x",
+        ".oo##########oo.",
+        ".oo####..####oo.",
+        ".oo####xx####oo.",
+        ".oo##......##oo.",
+        ".oo#..xxxx..#oo.",
+        ".oo..........oo.",
+        ".oo##########oo.",
+        ".oo#..#..#..#oo.",
+        ".oo#..#..#..#oo.",
+        ".oo#..#..#..#oo.",
+        ".oo..........oo.",
+        ".oo##########oo.",
+        "x.oooooooooooo.x",
+        "xx............xx"
+      ]
+    },
+    "scroll": {
+      "footing": "WARP_PANEL",
+      "rows": [
+        "xx............xx",
+        "x.oooooooooooo.x",
+        ".oo##########oo.",
+        ".oo####..####oo.",
+        ".oo#..#..#..#oo.",
+        ".oo##..xx..##oo.",
+        ".oo####..####oo.",
+        ".oo#..#..#..#oo.",
+        ".oo##..xx..##oo.",
+        ".oo####..####oo.",
+        ".oo##..xx..##oo.",
+        ".oo####..####oo.",
+        ".oo####..####oo.",
+        ".oo##########oo.",
+        "x.oooooooooooo.x",
+        "xx............xx"
+      ]
+    },
+    "fan": {
+      "footing": "WALL",
+      "rows": [
+        "################",
+        "#####xxxxxx#####",
+        "###xxo...ooxx###",
+        "##x.oo.ABo#xox##",
+        "#xo..o..o##x.ox#",
+        "#x....ox##xo..x#",
+        "#xxoooxxxx....x#",
+        "#x###xx..xoooxx#",
+        "#xxooox..xx###x#",
+        "#x....xxxxoooxx#",
+        "#x...x##xo....x#",
+        "#xo.x##o..oo.ox#",
+        "##xo.x#AB..oox##",
+        "###xxoo...oxx###",
+        "#####xxxxxx#####",
+        "################"
+      ]
+    },
+    "snow": {
+      "footing": "ICE",
+      "rows": [
+        "oooooo..ooooo..o",
+        "ooooo..ooooo..oo",
+        "oooo..ooooo..ooo",
+        "ooo.Booooo..oooo",
+        "oo.BABooo..ooooo",
+        "o..oBooo..oooooo",
+        "..ooooo..ooooooo",
+        ".ooooo..oooooooo",
+        "ooooo..oooooooo.",
+        "oooo..oooooooo..",
+        "ooo..ooooooooo..",
+        "oo..ooooooooo..o",
+        "o..ooooooooo..oo",
+        "..ooooooooo..ooo",
+        ".ooooooooo..oooo",
+        "ooooooooo..ooooo"
+      ]
+    },
+    "court00": {
+      "footing": "FLOOR",
+      "rows": [
+        "..oooooooooooooo",
+        "...ooooooooooooo",
+        "o...oooooooooooo",
+        "oo...ooooooooooo",
+        "ooo...oooooooooo",
+        "oooo.ooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "ooooooooooooooo.",
+        "oooooooooooooo..",
+        "ooooooooooooo...",
+        "oooooooooooo...o",
+        "ooooooooooo...oo",
+        "oooooooooo...ooo",
+        "ooooooooo...oooo"
+      ]
+    },
+    "court10": {
+      "footing": "FLOOR",
+      "rows": [
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooo.....",
+        "ooooooo.........",
+        "oooo.......oooo.",
+        "oo.....oooooooo.",
+        "o....oooooooooo.",
+        "...oooooooooooo.",
+        ".oooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo."
+      ]
+    },
+    "court20": {
+      "footing": "FLOOR",
+      "rows": [
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".....ooooooooooo",
+        ".........ooooooo",
+        ".oooo.......oooo",
+        ".oooooooo.....oo",
+        ".oooooooooo....o",
+        ".oooooooooooo...",
+        ".oooooooooooooo.",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo"
+      ]
+    },
+    "court30": {
+      "footing": "FLOOR",
+      "rows": [
+        "oooooooooooooo..",
+        "ooooooooooooo...",
+        "oooooooooooo...o",
+        "ooooooooooo...oo",
+        "oooooooooo...ooo",
+        "ooooooooooo.oooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        ".ooooooooooooooo",
+        "..oooooooooooooo",
+        "...ooooooooooooo",
+        "o...oooooooooooo",
+        "oo...ooooooooooo",
+        "ooo...oooooooooo",
+        "oooo...ooooooooo"
+      ]
+    },
+    "court01": {
+      "footing": "FLOOR",
+      "rows": [
+        "ooooooooo..ooooo",
+        "oooooooo..oooooo",
+        "ooooooo...oooooo",
+        "ooooooo..ooooooo",
+        "oooooo...ooooooo",
+        "oooooo..oooooooo",
+        "oooooo..oooooooo",
+        "ooooo..ooooooooo",
+        "ooooo..ooooooooo",
+        "ooooo..ooooooooo",
+        "ooooo..ooooooooo",
+        "oooo..oooooooooo",
+        "oooo..oooooooooo",
+        "oooo..oooooooooo",
+        "oooo..oooooooooo",
+        "................"
+      ]
+    },
+    "court11": {
+      "footing": "FLOOR",
+      "rows": [
+        "oooooooooooo....",
+        "ooooooooo.......",
+        "ooooooo.....xxxx",
+        "oooooo....xxxxxx",
+        "ooooo...xxxxxxxx",
+        "oooo...xxxxxxxxx",
+        "ooo...xxxxxxx...",
+        "oo...xxxxxxxx...",
+        "oo..xxxxxxxxx...",
+        "o...xxxxxxxxx...",
+        "o..xxxxxxxxxx...",
+        "o..xxxxxxxxxx...",
+        "..xxxxxxxxxxx...",
+        "..xxxx..........",
+        "..xxxx..........",
+        "..xxxx.........."
+      ]
+    },
+    "court21": {
+      "footing": "FLOOR",
+      "rows": [
+        "....oooooooooooo",
+        ".......ooooooooo",
+        "xxxx.....ooooooo",
+        "xxxxxx....oooooo",
+        "xxxxxxxx...ooooo",
+        "xxxxxxxxx...oooo",
+        "...xxxxxxx...ooo",
+        "...xxxxxxxx...oo",
+        "...xxxxxxxxx..oo",
+        "...xxxxxxxxx...o",
+        "...xxxxxxxxxx..o",
+        "...xxxxxxxxxx..o",
+        "...xxxxxxxxxxx..",
+        "..........xxxx..",
+        "..........xxxx..",
+        "..........xxxx.."
+      ]
+    },
+    "court31": {
+      "footing": "FLOOR",
+      "rows": [
+        "ooooo..ooooooooo",
+        "oooooo..oooooooo",
+        "oooooo...ooooooo",
+        "ooooooo..ooooooo",
+        "ooooooo...oooooo",
+        "oooooooo..oooooo",
+        "oooooooo..oooooo",
+        "ooooooooo..ooooo",
+        "ooooooooo..ooooo",
+        "ooooooooo..ooooo",
+        "ooooooooo..ooooo",
+        "oooooooooo..oooo",
+        "oooooooooo..oooo",
+        "oooooooooo..oooo",
+        "oooooooooo..oooo",
+        "................"
+      ]
+    },
+    "court02": {
+      "footing": "FLOOR",
+      "rows": [
+        "................",
+        "oooo..oooooooooo",
+        "oooo..oooooooooo",
+        "oooo..oooooooooo",
+        "oooo..oooooooooo",
+        "ooooo..ooooooooo",
+        "ooooo..ooooooooo",
+        "ooooo..ooooooooo",
+        "ooooo..ooooooooo",
+        "oooooo..oooooooo",
+        "oooooo..oooooooo",
+        "oooooo...ooooooo",
+        "ooooooo..ooooooo",
+        "ooooooo...oooooo",
+        "oooooooo..oooooo",
+        "ooooooooo..ooooo"
+      ]
+    },
+    "court12": {
+      "footing": "FLOOR",
+      "rows": [
+        "..xxxx..........",
+        "..xxxx..........",
+        "..xxxx..........",
+        "..xxxxxxxxxxx...",
+        "o..xxxxxxxxxx...",
+        "o..xxxxxxxxxx...",
+        "o...xxxxxxxxx...",
+        "oo..xxxxxxxxx...",
+        "oo...xxxxxxxx...",
+        "ooo...xxxxxxx...",
+        "oooo...xxxxxxxxx",
+        "ooooo...xxxxxxxx",
+        "oooooo....xxxxxx",
+        "ooooooo.....xxxx",
+        "ooooooooo.......",
+        "oooooooooooo...."
+      ]
+    },
+    "court22": {
+      "footing": "FLOOR",
+      "rows": [
+        "..........xxxx..",
+        "..........xxxx..",
+        "..........xxxx..",
+        "...xxxxxxxxxxx..",
+        "...xxxxxxxxxx..o",
+        "...xxxxxxxxxx..o",
+        "...xxxxxxxxx...o",
+        "...xxxxxxxxx..oo",
+        "...xxxxxxxx...oo",
+        "...xxxxxxx...ooo",
+        "xxxxxxxxx...oooo",
+        "xxxxxxxx...ooooo",
+        "xxxxxx....oooooo",
+        "xxxx.....ooooooo",
+        ".......ooooooooo",
+        "....oooooooooooo"
+      ]
+    },
+    "court32": {
+      "footing": "FLOOR",
+      "rows": [
+        "................",
+        "oooooooooo..oooo",
+        "oooooooooo..oooo",
+        "oooooooooo..oooo",
+        "oooooooooo..oooo",
+        "ooooooooo..ooooo",
+        "ooooooooo..ooooo",
+        "ooooooooo..ooooo",
+        "ooooooooo..ooooo",
+        "oooooooo..oooooo",
+        "oooooooo..oooooo",
+        "ooooooo...oooooo",
+        "ooooooo..ooooooo",
+        "oooooo...ooooooo",
+        "oooooo..oooooooo",
+        "ooooo..ooooooooo"
+      ]
+    },
+    "court03": {
+      "footing": "FLOOR",
+      "rows": [
+        "ooooooooo...oooo",
+        "oooooooooo...ooo",
+        "ooooooooooo...oo",
+        "oooooooooooo...o",
+        "ooooooooooooo...",
+        "oooooooooooooo..",
+        "ooooooooooooooo.",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooo.ooooooooooo",
+        "ooo...oooooooooo",
+        "oo...ooooooooooo",
+        "o...oooooooooooo",
+        "...ooooooooooooo",
+        "..oooooooooooooo"
+      ]
+    },
+    "court13": {
+      "footing": "FLOOR",
+      "rows": [
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        ".oooooooooooooo.",
+        "...oooooooooooo.",
+        "o....oooooooooo.",
+        "oo.....oooooooo.",
+        "oooo.......oooo.",
+        "ooooooo.........",
+        "ooooooooooo.....",
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo.",
+        "ooooooooooooooo."
+      ]
+    },
+    "court23": {
+      "footing": "FLOOR",
+      "rows": [
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".oooooooooooooo.",
+        ".oooooooooooo...",
+        ".oooooooooo....o",
+        ".oooooooo.....oo",
+        ".oooo.......oooo",
+        ".........ooooooo",
+        ".....ooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo",
+        ".ooooooooooooooo"
+      ]
+    },
+    "court33": {
+      "footing": "FLOOR",
+      "rows": [
+        "oooo...ooooooooo",
+        "ooo...oooooooooo",
+        "oo...ooooooooooo",
+        "o...oooooooooooo",
+        "...ooooooooooooo",
+        "..oooooooooooooo",
+        ".ooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "ooooooooooo.oooo",
+        "oooooooooo...ooo",
+        "ooooooooooo...oo",
+        "oooooooooooo...o",
+        "ooooooooooooo...",
+        "oooooooooooooo.."
+      ]
+    },
+    "charge00": {
+      "footing": "FLOOR",
+      "rows": [
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxoooo",
+        "xxxxxxxxxoooxxxx",
+        "xxxxxxxxooxxxxxx",
+        "xxxxxxooxxxxx###",
+        "xxxxxooxxx######",
+        "xxxxooxxx#######",
+        "xxxxoxxx########",
+        "xxxoxxx########.",
+        "xxooxx########..",
+        "xxoxx########...",
+        "xxoxx########...",
+        "xoxxx#######....",
+        "xoxx#######.....",
+        "xoxx######......",
+        "xoxx######......"
+      ]
+    },
+    "charge10": {
+      "footing": "FLOOR",
+      "rows": [
+        "xxxxxxxxxxxxxxxx",
+        "ooooxxxxxxxxxxxx",
+        "xxxxoooxxxxxxxxx",
+        "xxxxxxooxxxxxxxx",
+        "###xxxxxooxxxxxx",
+        "#.....xxxooxxxxx",
+        ".....##xxxooxxxx",
+        ".....###xxxoxxxx",
+        "....#####xxxoxxx",
+        "...#######xxooxx",
+        "..#########xxoxx",
+        "..#########xxoxx",
+        ".##########xxxox",
+        "############xxox",
+        "......######xxox",
+        ".......#####xxox"
+      ]
+    },
+    "charge01": {
+      "footing": "FLOOR",
+      "rows": [
+        "xoxx######......",
+        "xoxx############",
+        "xoxx###########.",
+        "xoxxx##########.",
+        "xxoxx#########..",
+        "xxoxx#########..",
+        "xxooxx#######...",
+        "xxxoxxx######...",
+        "xxxxoxxx####...#",
+        "xxxxooxxx###..##",
+        "xxxxxooxxx#..###",
+        "xxxxxxooxxxxx###",
+        "xxxxxxxxooxxxxxx",
+        "xxxxxxxxxoooxxxx",
+        "xxxxxxxxxxxxoooo",
+        "xxxxxxxxxxxxxxxx"
+      ]
+    },
+    "charge11": {
+      "footing": "FLOOR",
+      "rows": [
+        "......######xxox",
+        ".....#######xxox",
+        "....########xxox",
+        "...########xxxox",
+        "..#########xxoxx",
+        "..#########xxoxx",
+        ".#########xxooxx",
+        "#########xxxoxxx",
+        "########xxxoxxxx",
+        "#######xxxooxxxx",
+        "######xxxooxxxxx",
+        "###xxxxxooxxxxxx",
+        "xxxxxxooxxxxxxxx",
+        "xxxxoooxxxxxxxxx",
+        "ooooxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx"
+      ]
+    },
+    "cloudbank00": {
+      "footing": "WALL",
+      "rows": [
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxoxx",
+        "xxxxxxxxoooooooo",
+        "xxxxxxxooooooooo",
+        "xxxxxoooo.......",
+        "xxxxooo.........",
+        "xxxooo.........."
+      ]
+    },
+    "cloudbank10": {
+      "footing": "WALL",
+      "rows": [
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "oooxxxxxxxxxxxxx",
+        "ooooxxxxxxxxxxxx",
+        "..ooooxxxxxxxxxx",
+        "....oooxxxxxxxxx",
+        ".....oooxoxxxxxx"
+      ]
+    },
+    "cloudbank01": {
+      "footing": "WALL",
+      "rows": [
+        "xxooo...........",
+        "oooo............",
+        "oooo............",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx"
+      ]
+    },
+    "cloudbank11": {
+      "footing": "WALL",
+      "rows": [
+        "......oooooooxxx",
+        ".......ooooooooo",
+        ".............ooo",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "................",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx"
+      ]
+    },
+    "windflower": {
+      "footing": "FLOOR",
+      "rows": [
+        "................",
+        "................",
+        "....Ax.....o....",
+        "...o..o.........",
+        "....ox..........",
+        "................",
+        ".........xoo....",
+        "........xo..o...",
+        ".........xoox...",
+        "....xo..........",
+        "...o..o.........",
+        "....ox..........",
+        "................",
+        ".............o..",
+        "................",
+        "................"
+      ]
+    }
+  },
+  "rooms": {
+    "MnRochesterGym": {
+      "palette": [
+        "fff2ce f7ce92 d67852 512c43",
+        "fff8e7 e4dfc4 aaa5a0 384259",
+        "e4ffff 8fd6de 437593 223054",
+        "ffecb2 e6926b b03c51 411f42",
+        "ffd998 b66459 7a3b4e 321d34",
+        "fffad4 78cbbb 31817e 17445b",
+        "fffde5 ffc343 f0663a 501d36",
+        "c0c5cc 6a7f90 40536d 14263d"
+      ],
+      "blocks": {
+        "10": "mat:5 mat:5 rail:4 rail:4",
+        "11": "trim:4 trim:4 parquet:0 parquet:0",
+        "12": "glass:2 glass:2 mat:5 mat:5",
+        "13": "mat:5 mat:5 mat:5 mat:5",
+        "14": "glass:2 glass:2 mat:5 mat:5",
+        "15": "parquet:0 trim:4 shadow:7 shadow:7",
+        "16": "post:4 mat:5 post:4 mat:5",
+        "17": "mat:5 mat:5 mat:5 mat:5",
+        "18": "mat:5 post:4 mat:5 post:4",
+        "19": "post:4 mat:5 step:4 step:4",
+        "00": "shadow:7 shadow:7 shadow:7 shadow:7",
+        "01": "parquet:0 parquet:0 parquet:0 parquet:0",
+        "02": "glass:2 glass:2 post:4 parquet:0",
+        "03": "glass:2 glass:2 parquet:0 post:4",
+        "04": "track:3 track:3 exit:3 exit:3",
+        "05": "rail:4 rail:4 barrier:3 barrier:3",
+        "06": "parquet:0 parquet:0 parquet:0 parquet:0",
+        "07": "lamp:6 parquet:0 post:4 parquet:0",
+        "08": "trim:4 parquet:0 trim:4 parquet:0",
+        "09": "parquet:0 trim:4 parquet:0 trim:4",
+        "0a": "parquet:0 parquet:0 rail:4 rail:4",
+        "0b": "glass:2 glass:2 parquet:0 parquet:0",
+        "0c": "trim:4 parquet:0 shadow:7 shadow:7",
+        "0d": "pennant:3 glass:2 post:4 lamp:6",
+        "0e": "glass:2 pennant:3 lamp:6 post:4",
+        "0f": "bench:4 bench:4 parquet:0 parquet:0",
+        "1a": "mat:5 post:4 step:4 step:4"
+      },
+      "placements": [
+        {
+          "at": [6, 3],
+          "tiles": "mat:5 mat:5 care:7 rail:4",
+          "signal": {
+            "event": "EVENT_MN_GYM_1_DEFEATED",
+            "lit": "mat:5 mat:5 care:6 rail:4"
+          }
+        },
+        {
+          "at": [6, 5],
+          "tiles": "parquet:0 parquet:0 track:3 track:3"
+        },
+        {
+          "at": [6, 7],
+          "tiles": "track:3 track:3 track:3 track:3"
+        },
+        {
+          "at": [0, 4],
+          "tiles": "lamp:7 parquet:0 post:4 parquet:0",
+          "signal": {
+            "event": "EVENT_MN_GYM_1_TRAINER_1_DEFEATED",
+            "lit": "lamp:6 parquet:0 post:4 parquet:0"
+          }
+        },
+        {
+          "at": [8, 4],
+          "tiles": "parquet:0 lamp:7 parquet:0 post:4",
+          "signal": {
+            "event": "EVENT_MN_GYM_1_TRAINER_2_DEFEATED",
+            "lit": "parquet:0 lamp:6 parquet:0 post:4"
+          }
+        },
+        {
+          "at": [4, 1],
+          "tiles": "court00:5 court10:5 court01:5 court11:5"
+        },
+        {
+          "at": [5, 1],
+          "tiles": "court20:5 court30:5 court21:5 court31:5"
+        },
+        {
+          "at": [4, 2],
+          "tiles": "court02:5 court12:5 court03:5 court13:5"
+        },
+        {
+          "at": [5, 2],
+          "tiles": "court22:5 court32:5 court23:5 court33:5"
+        },
+        {
+          "at": [6, 0],
+          "tiles": "pennant:3 glass:2 mat:5 mat:5"
+        },
+        {
+          "at": [3, 0],
+          "tiles": "pennant:3 glass:2 mat:5 mat:5"
+        }
+      ]
+    },
+    "MnMankatoGym": {
+      "palette": [
+        "f1bf7e d29456 994838 3b2736",
+        "ffdfa0 edba61 b26c43 5e2c30",
+        "ffeacc e49754 974b42 402339",
+        "fff3b0 ec8054 c43828 461e29",
+        "f3ba67 b56547 874035 371e28",
+        "9bfdec 30bdb8 387080 1b2546",
+        "fff6bd ffac35 da4d29 592727",
+        "d07b58 915054 592c40 301f32"
+      ],
+      "blocks": {
+        "10": "step:7 step:7 step:7 step:7",
+        "11": "dirt:1 dirt:1 dirt:1 dirt:1",
+        "12": "parquet:2 parquet:2 parquet:2 parquet:2",
+        "13": "crag:4 step:7 crag:4 crag:4",
+        "14": "drop:6 drop:6 strata:7 strata:7",
+        "00": "strata:4 strata:4 strata:4 strata:4",
+        "01": "sand:0 sand:0 sand:0 sand:0",
+        "02": "beam:7 beam:7 barrier:3 barrier:3",
+        "03": "beam:7 beam:7 barrier:3 barrier:3",
+        "04": "strata:4 strata:4 dirt:1 crag:4",
+        "05": "post:7 parquet:2 lamp:6 parquet:2",
+        "06": "parquet:2 post:7 parquet:2 lamp:6",
+        "07": "strata:4 strata:4 crag:4 dirt:1",
+        "08": "strata:4 strata:4 dirt:1 dirt:1",
+        "09": "dirt:1 crag:4 dirt:1 crag:4",
+        "0a": "drop:6 drop:6 strata:4 strata:4",
+        "0b": "crag:4 dirt:1 crag:4 dirt:1",
+        "0c": "crag:4 crag:4 crag:4 crag:4",
+        "0d": "drop:2 drop:2 strata:4 strata:4",
+        "0e": "dirt:1 crag:4 dirt:1 crag:4",
+        "0f": "parquet:2 parquet:2 exit:3 exit:3"
+      },
+      "placements": [
+        {
+          "at": [5, 0],
+          "tiles": "strata:4 prairie:7 dirt:1 dirt:1",
+          "signal": {
+            "event": "EVENT_MN_GYM_2_DEFEATED",
+            "lit": "geode:5 prairie:6 dirt:1 dirt:1"
+          }
+        },
+        {
+          "at": [2, 5],
+          "tiles": "crag:4 geode:5 crag:4 crag:4"
+        },
+        {
+          "at": [4, 2],
+          "tiles": "crag:4 crag:4 geode:5 crag:4"
+        },
+        {
+          "at": [0, 7],
+          "tiles": "crag:4 lamp:7 crag:4 post:7",
+          "signal": {
+            "event": "EVENT_MN_GYM_2_TRAINER_1_DEFEATED",
+            "lit": "crag:4 lamp:6 crag:4 post:7"
+          }
+        },
+        {
+          "at": [7, 3],
+          "tiles": "lamp:7 crag:4 post:7 crag:4",
+          "signal": {
+            "event": "EVENT_MN_GYM_2_TRAINER_2_DEFEATED",
+            "lit": "lamp:6 crag:4 post:7 crag:4"
+          }
+        },
+        {
+          "at": [7, 6],
+          "tiles": "sand:0 geode:5 sand:0 crag:4"
+        },
+        {
+          "at": [1, 2],
+          "tiles": "dirt:1 dirt:1 dirt:1 dirt:1"
+        },
+        {
+          "at": [0, 1],
+          "tiles": "geode:5 dirt:1 crag:4 dirt:1"
+        },
+        {
+          "at": [4, 5],
+          "tiles": "crag:4 crag:4 crag:4 geode:5"
+        }
+      ]
+    },
+    "MnMinneapolisGym": {
+      "palette": [
+        "bccad8 8ea7c5 545979 1e1c39",
+        "b8cde0 8aabc8 66739a 15152f",
+        "e5ffff 40e1ec 2e7da0 101732",
+        "fff893 f6b63a df4a29 401836",
+        "e8d8f6 9262c7 503778 211a41",
+        "fbffda 70ffd5 208595 102443",
+        "fffe94 ffd724 fa7635 451845",
+        "b8b2de 6a639b 3a3465 18152d"
+      ],
+      "blocks": {
+        "10": "coil:4 coil:4 cable:7 cable:7",
+        "11": "stone:1 stone:1 exit:3 exit:3",
+        "00": "shadow:7 shadow:7 shadow:7 shadow:7",
+        "01": "arc:6 arc:6 arc:2 arc:2",
+        "02": "arc:2 arc:2 arc:6 arc:6",
+        "03": "arc:6 arc:6 arc:6 arc:6",
+        "04": "cable:7 stone:1 cable:7 stone:1",
+        "05": "coil:2 vent:7 cable:7 cable:7",
+        "06": "vent:7 coil:2 cable:7 cable:7",
+        "07": "stone:1 cable:7 stone:1 cable:7",
+        "08": "beam:7 beam:7 stone:1 stone:1",
+        "09": "cable:7 cable:7 coil:2 coil:2",
+        "0a": "coil:4 coil:4 cable:7 cable:7",
+        "0b": "breaker:7 breaker:7 control:7 control:7",
+        "0c": "stone:1 stone:1 stone:1 stone:1",
+        "0d": "cable:7 drop:6 cable:7 trim:7",
+        "0e": "coil:2 coil:2 cable:7 cable:7",
+        "0f": "vent:7 vent:7 vent:7 vent:7"
+      },
+      "placements": [
+        {
+          "at": [3, 0],
+          "tiles": "current:7 beam:7 stone:1 stone:1",
+          "signal": {
+            "event": "EVENT_MN_GYM_3_DEFEATED",
+            "lit": "current:6 lamp:6 stone:1 stone:1"
+          }
+        },
+        {
+          "at": [2, 7],
+          "tiles": "breaker:3 breaker:3 control:3 control:3",
+          "signal": {
+            "event": "EVENT_MN_GYM_3_V2_WEST_FEED_ON",
+            "lit": "breaker:5 breaker:5 control:5 control:5"
+          }
+        },
+        {
+          "at": [4, 3],
+          "tiles": "breaker:3 breaker:3 control:3 control:3",
+          "signal": {
+            "event": "EVENT_MN_GYM_3_V2_EAST_FEED_ON",
+            "lit": "breaker:5 breaker:5 control:5 control:5"
+          }
+        },
+        {
+          "at": [1, 6],
+          "tiles": "track:2 stone:1 track:2 stone:1"
+        },
+        {
+          "at": [5, 6],
+          "tiles": "stone:1 track:4 stone:1 track:4"
+        },
+        {
+          "at": [3, 9],
+          "tiles": "charge00:2 charge10:2 charge01:2 charge11:2"
+        },
+        {
+          "at": [4, 1],
+          "tiles": "stone:1 stone:1 stone:1 stone:1"
+        },
+        {
+          "at": [3, 1],
+          "tiles": "stone:1 stone:1 stone:1 stone:1"
+        },
+        {
+          "at": [2, 1],
+          "tiles": "stone:1 stone:1 stone:1 stone:1"
+        }
+      ]
+    },
+    "MnStPaulGym": {
+      "palette": [
+        "f5d89d e1ad72 886049 3d2b35",
+        "f7f2d6 e2dcb3 b3a38e 3f415b",
+        "eaf8fb 8cc3dd 5073ae 282b54",
+        "ffedbd d86d57 a8374c 3f1d31",
+        "ffdfb6 ad774c 674334 2b2132",
+        "fff8c1 5fbea8 33667f 15233b",
+        "fffad6 f9c556 f08648 663634",
+        "bbc7d9 7a839a 444e6f 202132"
+      ],
+      "blocks": {
+        "10": "trim:4 trim:4 trim:4 trim:4",
+        "11": "book:0 book:0 parquet:0 parquet:0",
+        "12": "trim:7 stone:1 trim:7 trim:7",
+        "13": "stone:1 stone:1 trim:7 trim:7",
+        "14": "stone:1 trim:7 trim:7 trim:7",
+        "15": "stone:1 stone:1 gear:6 gear:6",
+        "16": "beam:7 beam:7 rail:7 rail:7",
+        "17": "lamp:6 post:7 post:7 stone:1",
+        "18": "stone:1 stone:1 stone:1 archive:3",
+        "19": "trim:7 stone:1 trim:7 stone:1",
+        "00": "shadow:7 shadow:7 shadow:7 shadow:7",
+        "01": "parquet:0 parquet:0 parquet:0 parquet:0",
+        "02": "post:4 trim:4 trim:4 parquet:0",
+        "03": "trim:4 post:4 parquet:0 trim:4",
+        "04": "stone:1 stone:1 exit:3 exit:3",
+        "05": "grille:6 grille:6 grille:6 grille:6",
+        "06": "trim:7 stone:1 trim:7 stone:1",
+        "07": "trim:4 trim:4 library:4 library:4",
+        "08": "post:4 parquet:0 trim:4 parquet:0",
+        "09": "parquet:0 post:4 parquet:0 trim:4",
+        "0a": "glass:2 glass:2 stone:1 stone:1",
+        "0b": "trim:7 trim:7 gear:6 gear:6",
+        "0c": "pennant:3 pennant:3 parquet:0 parquet:0",
+        "0d": "trim:7 post:7 stone:1 post:7",
+        "0e": "stone:1 trim:7 stone:1 trim:7",
+        "0f": "stone:1 stone:1 stone:1 stone:1"
+      },
+      "placements": [
+        {
+          "at": [7, 0],
+          "tiles": "capitol:7 pennant:2 stone:1 stone:1",
+          "signal": {
+            "event": "EVENT_MN_GYM_4_DEFEATED",
+            "lit": "capitol:6 lamp:6 stone:1 stone:1"
+          }
+        },
+        {
+          "at": [6, 6],
+          "tiles": "stone:1 stone:1 stone:1 archive:3"
+        },
+        {
+          "at": [1, 3],
+          "tiles": "parquet:0 parquet:0 parquet:0 archive:3"
+        },
+        {
+          "at": [3, 5],
+          "tiles": "parquet:0 parquet:0 parquet:0 scroll:3"
+        },
+        {
+          "at": [6, 4],
+          "tiles": "stone:1 stone:1 stone:1 scroll:3"
+        },
+        {
+          "at": [8, 6],
+          "tiles": "stone:1 stone:1 stone:1 works:2"
+        },
+        {
+          "at": [13, 3],
+          "tiles": "stone:1 stone:1 stone:1 works:2"
+        },
+        {
+          "at": [12, 5],
+          "tiles": "stone:1 stone:1 stone:1 seal:2"
+        },
+        {
+          "at": [8, 4],
+          "tiles": "stone:1 stone:1 stone:1 seal:2"
+        },
+        {
+          "at": [5, 5],
+          "tiles": "beam:7 lamp:7 rail:7 rail:7",
+          "signal": {
+            "event": "EVENT_MN_GYM_4_TRAINER_1_DEFEATED",
+            "lit": "beam:7 lamp:6 rail:7 rail:7"
+          }
+        },
+        {
+          "at": [9, 5],
+          "tiles": "lamp:7 beam:7 rail:7 rail:7",
+          "signal": {
+            "event": "EVENT_MN_GYM_4_TRAINER_2_DEFEATED",
+            "lit": "lamp:6 beam:7 rail:7 rail:7"
+          }
+        },
+        {
+          "at": [7, 7],
+          "tiles": "track:3 track:3 track:3 track:3"
+        },
+        {
+          "at": [7, 2],
+          "tiles": "track:3 track:3 track:3 track:3"
+        }
+      ]
+    },
+    "MnStCloudGym": {
+      "palette": [
+        "ffdfad e1ae78 995750 462e40",
+        "f0f8f5 b8d5e8 66779f 2e335d",
+        "f5fffc b9dfec 75abde 3b65a5",
+        "ffedae ff9654 e34a3c 611e35",
+        "fffde9 98d8ff 4b79ab 27376c",
+        "faffed 79ddc5 397886 263b56",
+        "ffffd2 fdd35e f16c40 6b373c",
+        "dce0f8 8899b1 4b5979 263151"
+      ],
+      "blocks": {
+        "00": "cloudbank00:2 cloudbank10:2 cloudbank01:2 cloudbank11:2",
+        "01": "stone:1 stone:1 stone:1 stone:1",
+        "02": "west:4 west:4 west:4 west:4",
+        "03": "east:3 east:3 east:3 east:3",
+        "04": "fan:7 fan:7 control:6 control:6",
+        "05": "beam:7 beam:7 barrier:3 barrier:3",
+        "06": "parquet:0 post:7 parquet:0 lamp:6",
+        "07": "fan:7 fan:7 vent:7 vent:7",
+        "08": "post:7 parquet:0 lamp:6 parquet:0",
+        "09": "beam:7 stone:1 beam:7 stone:1",
+        "0a": "stone:1 beam:7 stone:1 beam:7",
+        "0b": "stone:1 stone:1 rail:7 rail:7",
+        "0c": "parquet:0 parquet:0 rail:7 rail:7",
+        "0d": "parquet:0 parquet:0 exit:3 exit:3",
+        "0e": "window:4 glass:4 stone:1 stone:1",
+        "0f": "parquet:0 parquet:0 parquet:0 parquet:0"
+      },
+      "placements": [
+        {
+          "at": [1, 0],
+          "tiles": "window:4 wind:7 stone:1 stone:1",
+          "signal": {
+            "event": "EVENT_MN_GYM_5_DEFEATED",
+            "lit": "window:4 wind:6 stone:1 stone:1"
+          }
+        },
+        {
+          "at": [3, 6],
+          "tiles": "fan:7 fan:7 control:7 control:7",
+          "signal": {
+            "event": "EVENT_MN_GYM_5_TRAINER_1_DEFEATED",
+            "lit": "fan:7 fan:7 control:6 control:6"
+          }
+        },
+        {
+          "at": [7, 4],
+          "tiles": "fan:7 lamp:7 vent:7 vent:7",
+          "signal": {
+            "event": "EVENT_MN_GYM_5_TRAINER_2_DEFEATED",
+            "lit": "fan:5 lamp:6 vent:7 vent:7"
+          }
+        },
+        {
+          "at": [1, 5],
+          "tiles": "parquet:0 parquet:0 parquet:0 parquet:0"
+        },
+        {
+          "at": [2, 7],
+          "tiles": "track:3 track:3 track:3 track:3"
+        }
+      ]
+    },
+    "MnBrainerdGym": {
+      "blocks": {},
+      "placements": [
+        {
+          "at": [4, 0],
+          "tiles": "lake:0 - - -",
+          "signal": {
+            "event": "EVENT_MN_GYM_6_DEFEATED",
+            "lit": "lake:5 - - -"
+          }
+        },
+        {
+          "at": [2, 2],
+          "tiles": "- - - buoy:1",
+          "signal": {
+            "event": "EVENT_MN_GYM_6_TRAINER_1_DEFEATED",
+            "lit": "- - - beacon:1"
+          }
+        },
+        {
+          "at": [5, 2],
+          "tiles": "- buoy:1 - -",
+          "signal": {
+            "event": "EVENT_MN_GYM_6_TRAINER_2_DEFEATED",
+            "lit": "- beacon:1 - -"
+          }
+        }
+      ]
+    },
+    "MnBemidjiGym": {
+      "palette": [
+        "b5d788 8ebd72 449369 144039",
+        "fcdaa6 e7bb62 b47448 653137",
+        "f0eaa5 7abb6c 388260 123e3e",
+        "f8e8ac fc8e70 c93256 722248",
+        "eac783 9c5940 693134 34202f",
+        "bbdf91 f08463 c33e65 443054",
+        "fff4b4 f6be3c d36929 4d2124",
+        "b0ccd3 589680 285952 12362e"
+      ],
+      "blocks": {
+        "00": "shadow:7 shadow:7 shadow:7 shadow:7",
+        "01": "grass:0 grass:0 grass:0 grass:0",
+        "02": "spruce:2 cut:1 spruce:2 grass:0",
+        "03": "bloom:5 grass:0 grass:0 bloom:5",
+        "04": "logs:4 logs:4 logs:4 logs:4",
+        "05": "spruce:2 spruce:2 spruce:2 spruce:2",
+        "06": "spruce:2 cut:1 spruce:2 grass:0",
+        "07": "bloom:5 grass:0 grass:0 grass:0",
+        "08": "spruce:2 grass:0 spruce:2 grass:0",
+        "09": "grass:0 bush:2 grass:0 bush:2",
+        "0a": "parquet:4 parquet:4 exit:3 exit:3"
+      },
+      "placements": [
+        {
+          "at": [2, 0],
+          "tiles": "spruce:7 spruce:7 spruce:2 pine:7",
+          "signal": {
+            "event": "EVENT_MN_GYM_7_DEFEATED",
+            "lit": "spruce:7 spruce:7 spruce:2 pine:6"
+          }
+        },
+        {
+          "at": [0, 6],
+          "tiles": "spruce:7 spruce:2 spruce:2 lamp:7",
+          "signal": {
+            "event": "EVENT_MN_GYM_7_TRAINER_1_DEFEATED",
+            "lit": "spruce:7 spruce:2 spruce:2 lamp:6"
+          }
+        },
+        {
+          "at": [4, 3],
+          "tiles": "spruce:2 spruce:7 lamp:7 spruce:2",
+          "signal": {
+            "event": "EVENT_MN_GYM_7_TRAINER_2_DEFEATED",
+            "lit": "spruce:2 spruce:7 lamp:6 spruce:2"
+          }
+        },
+        {
+          "at": [3, 2],
+          "tiles": "grass:0 grass:0 grass:0 sand:1"
+        },
+        {
+          "at": [3, 4],
+          "tiles": "grass:0 sand:1 grass:0 sand:1"
+        },
+        {
+          "at": [3, 5],
+          "tiles": "grass:0 sand:1 grass:0 sand:1"
+        },
+        {
+          "at": [1, 7],
+          "tiles": "grass:0 sand:1 bloom:5 sand:1"
+        },
+        {
+          "at": [1, 8],
+          "tiles": "grass:0 sand:1 grass:0 sand:1"
+        },
+        {
+          "at": [2, 8],
+          "tiles": "grass:0 grass:0 sand:1 sand:1"
+        },
+        {
+          "at": [4, 8],
+          "tiles": "grass:0 grass:0 grass:0 bloom:5"
+        },
+        {
+          "at": [1, 5],
+          "tiles": "bloom:5 grass:0 grass:0 grass:0"
+        },
+        {
+          "at": [2, 7],
+          "tiles": "bloom:5 grass:0 grass:0 bloom:5"
+        },
+        {
+          "at": [4, 5],
+          "tiles": "grass:0 windflower:5 grass:0 grass:0"
+        },
+        {
+          "at": [2, 1],
+          "tiles": "bloom:5 grass:0 grass:0 grass:0"
+        }
+      ]
+    },
+    "MnDuluthGym": {
+      "palette": [
+        "f4ffff c3e3ed 7aa7d4 283d67",
+        "fffbd9 fbc55e f2853c 753451",
+        "ecfffc 80d5eb 5ea8cf 304d9e",
+        "fffde0 f78546 c43d47 4f1e47",
+        "b1eeff 649ace 405698 202654",
+        "9afaff 44b7ca 3972bb 22294e",
+        "fff6cf fccd48 f58c32 632b49",
+        "cdeff9 609bc3 3d5585 1b2246"
+      ],
+      "blocks": {
+        "00": "shadow:7 shadow:7 shadow:7 shadow:7",
+        "01": "parquet:0 parquet:0 parquet:0 parquet:0",
+        "02": "beam:4 beam:4 barrier:3 barrier:3",
+        "03": "beam:4 beam:4 barrier:3 barrier:3",
+        "04": "glide:2 snow:2 glide:2 glide:2",
+        "05": "grille:4 grille:4 grille:4 grille:4",
+        "06": "frost:4 frost:4 frost:4 frost:4",
+        "07": "stop:1 glide:2 glide:2 glide:2",
+        "08": "glide:2 stop:1 glide:2 glide:2",
+        "09": "parquet:0 parquet:0 exit:3 exit:3"
+      },
+      "placements": [
+        {
+          "at": [4, 0],
+          "tiles": "frost:4 frost:4 harbor:7 spire:7",
+          "signal": {
+            "event": "EVENT_MN_GYM_8_DEFEATED",
+            "lit": "frost:4 frost:4 harbor:6 spire:6"
+          }
+        },
+        {
+          "at": [1, 0],
+          "tiles": "frost:4 frost:4 spire:6 frost:4"
+        },
+        {
+          "at": [5, 0],
+          "tiles": "frost:4 frost:4 frost:4 spire:6"
+        },
+        {
+          "at": [0, 5],
+          "tiles": "frost:4 lamp:7 frost:4 frost:4",
+          "signal": {
+            "event": "EVENT_MN_GYM_8_TRAINER_1_DEFEATED",
+            "lit": "frost:4 lamp:6 frost:4 frost:4"
+          }
+        },
+        {
+          "at": [2, 2],
+          "tiles": "frost:4 frost:4 lamp:7 beam:4",
+          "signal": {
+            "event": "EVENT_MN_GYM_8_TRAINER_2_DEFEATED",
+            "lit": "frost:4 frost:4 lamp:6 beam:4"
+          }
+        },
+        {
+          "at": [6, 4],
+          "tiles": "frost:4 frost:4 spire:3 frost:4"
+        },
+        {
+          "at": [6, 8],
+          "tiles": "spire:3 frost:4 frost:4 frost:4"
+        },
+        {
+          "at": [0, 8],
+          "tiles": "frost:4 spire:3 frost:4 frost:4"
+        }
+      ]
+    }
+  }
+}

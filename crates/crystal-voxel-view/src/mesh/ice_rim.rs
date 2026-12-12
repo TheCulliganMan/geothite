@@ -19,6 +19,10 @@ fn edges(s: &VisualTileSource) -> Option<u8> {
     let x = s.subtile_column;
     let y = s.subtile_row;
     let t = s.tile_index;
+    // The upper two rows on the Voyageurs shelf remain dry footing.
+    if s.metatile_id == 0x46 && matches!((y, t), (2, 0x32) | (3, 0x33)) {
+        return Some(SOUTH);
+    }
     if s.metatile_id == 0x28 && x == 3 && t == 0x9c {
         return Some(THIN_EAST);
     }

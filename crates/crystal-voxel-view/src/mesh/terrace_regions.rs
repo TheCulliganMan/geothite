@@ -3,6 +3,7 @@
 use super::*;
 use bevy::prelude::{IVec2, UVec2, Vec2};
 use crystal_render_api::{VisualJumpLedge, VisualOpenWaterDatum, VisualTerraceDatum};
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -146,10 +147,19 @@ fn build(
         } else {
             legacy.clone()
         };
-        let fallback = terrace_levels::get_for_family(
-            if native_outdoor { &local_edges } else { edges },
-            is_kanto,
-        );
+        // The connected fallback can span a much larger rectangle than
+        // this map. Most regions already supply every sample in their datum.
+        let fallback = OnceCell::new();
+        let fallback_height = |q| {
+            fallback
+                .get_or_init(|| {
+                    terrace_levels::get_for_family(
+                        if native_outdoor { &local_edges } else { edges },
+                        is_kanto,
+                    )
+                })
+                .height(q)
+        };
         for (p, s, _) in &r.cells {
             let i = index(*p)?;
             if native[&(p.y, p.x)].0 != owner {
@@ -176,7 +186,7 @@ fn build(
                     // Stay inside the native owner at a real jump boundary.
                     let q = (*p - origin + d).as_vec2() + (Vec2::splat(0.5) - d.as_vec2()) * 0.0001;
                     terrace_datum::sample(datum.as_deref(), q)
-                        .unwrap_or_else(|| if wet[i] { 0. } else { fallback.height(q) })
+                        .unwrap_or_else(|| if wet[i] { 0. } else { fallback_height(q) })
                 })
             };
         }

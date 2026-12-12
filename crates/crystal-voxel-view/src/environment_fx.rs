@@ -1,17 +1,22 @@
 //! Retained, presentation-only 3D weather. Source tiles locate emitters; no
 //! collision, scripts, terrain textures or gameplay state are modified.
+#[path = "environment_fx/meadow.rs"]
+mod meadow;
+
 use super::*;
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-// Only Ely weather is enabled by the production plugin. The generic source
-// emitter tests retain their existing broader fixtures.
+// Restrict the production emitters to Minnesota. Generic source emitter
+// fixtures exercise other regions without enabling their weather in game.
 #[derive(Resource)]
-struct ElyWeatherOnly;
+struct MinnesotaWeather;
 
-pub(super) fn register_ely_snow(app: &mut App) {
-    app.insert_resource(ElyWeatherOnly)
-        .add_plugins(EnvironmentFxPlugin);
+pub(super) fn register_minnesota_weather(app: &mut App) {
+    app.insert_resource(MinnesotaWeather)
+        .add_plugins(EnvironmentFxPlugin)
+        .add_systems(Startup, meadow::setup)
+        .add_systems(Update, meadow::animate.after(animate));
 }
 
 pub(super) struct EnvironmentFxPlugin;
@@ -47,51 +52,59 @@ struct Particle {
 }
 #[derive(Resource, Default)]
 struct Emitters {
+    patches: meadow::Patches,
     key: Option<TerrainCacheKey>,
     leaves: Vec<Vec3>,
     water: Vec<Vec3>,
     ice: Vec<Vec3>,
     frost: Vec<Vec3>,
     visible: [Vec<Vec3>; 4],
+    candidates: Vec<Vec3>,
     view_offset: Option<Vec3>,
 }
 
 pub(super) fn frozen(frame: &VisualWorldFrame) -> bool {
     interior_cutaway::is_cave(frame)
-        && (frame.map_id.starts_with("IcePath") || frame.map_id.starts_with("SeafoamIslands"))
+        && (frame.map_id.starts_with("IcePath")
+            || frame.map_id.starts_with("SeafoamIslands")
+            || frame.map_id.starts_with("MnVoyageursIce"))
 }
 pub(super) fn coastal(frame: &VisualWorldFrame) -> bool {
     coastal_map(&frame.map_id)
 }
 pub(crate) fn coastal_map(map: &str) -> bool {
-    matches!(
-        map,
-        "NewBarkTown"
-            | "OlivineCity"
-            | "CianwoodCity"
-            | "CherrygroveCity"
-            | "Route19"
-            | "Route20"
-            | "Route21"
-            | "Route26"
-            | "Route27"
-            | "Route34"
-            | "Route40"
-            | "Route41"
-            | "WhirlIslandNW"
-            | "WhirlIslandNE"
-            | "WhirlIslandSW"
-            | "WhirlIslandSE"
-    )
+    crate::minnesota::shore(map)
+        || matches!(
+            map,
+            "NewBarkTown"
+                | "OlivineCity"
+                | "CianwoodCity"
+                | "CherrygroveCity"
+                | "Route19"
+                | "Route20"
+                | "Route21"
+                | "Route26"
+                | "Route27"
+                | "Route34"
+                | "Route40"
+                | "Route41"
+                | "WhirlIslandNW"
+                | "WhirlIslandNE"
+                | "WhirlIslandSW"
+                | "WhirlIslandSE"
+        )
 }
 
 fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
+    emitters.patches.clear();
     emitters.leaves.clear();
     emitters.water.clear();
     emitters.ice.clear();
     emitters.frost.clear();
     let size = frame.grid_size.as_vec2() * frame.tile_size;
     let bounds = authentic_mesh_bounds(frame);
+    let cave = interior_cutaway::is_cave(frame);
+    let ice_cave = frozen(frame);
     for tile in &frame.tiles {
         let p = Vec3::new(
             (tile.column as f32 + 0.5) * frame.tile_size.x - size.x * 0.5,
@@ -103,16 +116,45 @@ fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
             continue;
         }
         let shape = shape_for_source(&tile.source);
-        // Ely is an outdoor snowstorm, including its cleared town streets.
-        if frame.map_id.as_ref() == "MnEly" {
+        // Select the climate of each connected source region, including its
+        // cleared town streets. Never seed leaves on a snowy tree.
+        let source_map = frame.scenery_map_at(tile.column, tile.row);
+        let outside = crate::minnesota::outdoors(source_map);
+        let snow = if outside {
+            let origin = frame.scenery_grid_origin_at(tile.column, tile.row);
+            let point = [origin.x + tile.column as i32, origin.y + tile.row as i32];
+            let snow = crate::minnesota::snow_cover(source_map, point.map(|c| c as f32)) >= 0.5;
+            if !snow && !cave {
+                let site = match shape {
+                    CellShape::Cutout {
+                        solid: SolidKind::Flower,
+                        ..
+                    } => Some(meadow::Site::Bloom),
+                    CellShape::Cutout {
+                        solid: SolidKind::Grass,
+                        ..
+                    } => Some(meadow::Site::Meadow),
+                    CellShape::ShoreBand => Some(meadow::Site::Bank),
+                    _ => None,
+                };
+                if let Some(site) = site {
+                    emitters.patches.plant(p, point[0], point[1], site);
+                }
+            }
+            snow
+        } else {
+            false
+        };
+        if snow {
             emitters.ice.push(p);
         }
-        if frame.map_id.as_ref() != "MnEly"
-            && !interior_cutaway::is_cave(frame)
-            && matches!(
-                tile.source.tileset_id.as_ref(),
-                "johto" | "johto_modern" | "kanto" | "forest" | "park"
-            )
+        if !snow
+            && !cave
+            && (outside
+                || matches!(
+                    tile.source.tileset_id.as_ref(),
+                    "johto" | "johto_modern" | "kanto" | "forest" | "park"
+                ))
             && matches!(
                 shape,
                 CellShape::Cutout {
@@ -129,10 +171,10 @@ fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
         {
             emitters.leaves.push(p);
         }
-        if coastal(frame) && shape == CellShape::Water {
+        if coastal_map(source_map) && shape == CellShape::Water {
             emitters.water.push(p);
         }
-        if frozen(frame) {
+        if ice_cave {
             if tile.source.tileset_id.as_ref() == "ice_path"
                 && tile.source.tile_index == ice_path::SMOOTH_ICE_TILE
                 || frame.map_id.starts_with("SeafoamIslands")
@@ -153,26 +195,58 @@ fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
     }
     emitters.key = Some(TerrainCacheKey::from_frame(frame));
     emitters.view_offset = None;
+    for visible in &mut emitters.visible {
+        visible.clear();
+    }
 }
 
 fn update_visible(emitters: &mut Emitters, offset: Vec3) {
-    if emitters.view_offset == Some(offset) {
+    // The soft outer edge covers a full tile of camera travel. Avoid rescanning
+    // every connected tree and snow cell during subpixel interpolation.
+    if emitters
+        .view_offset
+        .is_some_and(|last| last.distance_squared(offset) < 8.0 * 8.0)
+    {
         return;
     }
-    for (visible, anchors) in emitters.visible.iter_mut().zip([
-        &emitters.leaves,
-        &emitters.ice,
-        &emitters.water,
-        &emitters.frost,
+    let distance_squared = |p: Vec3| (p + offset).xz().length_squared();
+    let candidates = &mut emitters.candidates;
+    for (visible, (kind, anchors)) in emitters.visible.iter_mut().zip([
+        (Kind::Leaf, &emitters.leaves),
+        (Kind::Snow, &emitters.ice),
+        (Kind::Mist, &emitters.water),
+        (Kind::Frost, &emitters.frost),
     ]) {
-        visible.clear();
-        visible.extend(anchors.iter().copied().filter(|p| {
-            // The world camera looks at X/Z zero. Terrain translates during
-            // scrolling; its own center is not the visible camera focus.
-            let world = *p + offset;
-            Vec2::new(world.x, world.z).length_squared() <= 220.0 * 220.0
-        }));
+        // Keep each particle attached to its source while the camera pans.
+        // Resorting all slots when one distant tree exits makes snow jump.
+        if anchors.is_empty()
+            || (!visible.is_empty()
+                && visible
+                    .iter()
+                    .all(|p| distance_squared(*p) <= 220.0 * 220.0))
+        {
+            continue;
+        }
+        candidates.clear();
+        candidates.extend(
+            anchors
+                .iter()
+                .copied()
+                .filter(|&p| distance_squared(p) <= 220.0 * 220.0),
+        );
+        if candidates.is_empty() {
+            visible.clear();
+            continue;
+        }
+        let initial = visible.is_empty();
+        visible.resize(kind.count(), Vec3::ZERO);
+        for (slot, anchor) in visible.iter_mut().enumerate() {
+            if initial || distance_squared(*anchor) > 220.0 * 220.0 {
+                *anchor = candidates[slot * candidates.len() / kind.count()];
+            }
+        }
     }
+    emitters.patches.refresh(offset);
     emitters.view_offset = Some(offset);
 }
 
@@ -370,13 +444,22 @@ fn animate(
     status: Res<VoxelViewStatus>,
     time: Res<Time>,
     mut emitters: ResMut<Emitters>,
-    scope: Option<Res<ElyWeatherOnly>>,
+    scope: Option<Res<MinnesotaWeather>>,
+    reduced: Option<Res<crate::ReducedMotion>>,
+    mut was_active: Local<bool>,
     mut particles: Query<(&Particle, &mut Transform, &mut Visibility)>,
 ) {
     let active = frame.active
         && settings.enabled
         && status.active
-        && (scope.is_none() || frame.map_id.as_ref() == "MnEly");
+        && !reduced.as_deref().is_some_and(|r| r.0)
+        && (scope.is_none()
+            || crate::minnesota::outdoors(&frame.map_id)
+            || frame.map_id.starts_with("MnVoyageursIce"));
+    if !active && !*was_active {
+        return;
+    }
+    *was_active = active;
     if active && emitters.key.as_ref() != Some(&TerrainCacheKey::from_frame(&frame)) {
         rebuild(&frame, &mut emitters);
     }
@@ -397,13 +480,15 @@ fn animate(
             Kind::Frost => &emitters.visible[3],
         };
         if !active || anchors.is_empty() {
-            *visibility = Visibility::Hidden;
+            if *visibility != Visibility::Hidden {
+                *visibility = Visibility::Hidden;
+            }
             continue;
         }
-        // Spread the whole bounded pool across nearby source emitters, even
-        // when a long route contains thousands of distant tree cells.
-        let anchor = anchors[particle.slot * anchors.len() / particle.kind.count()] + offset;
-        *visibility = Visibility::Visible;
+        let anchor = anchors[particle.slot] + offset;
+        if *visibility != Visibility::Visible {
+            *visibility = Visibility::Visible;
+        }
         *transform = pose(
             particle.kind,
             particle.slot,
@@ -411,6 +496,9 @@ fn animate(
             time.elapsed_secs(),
             camera,
         );
+        let distance = anchor.xz().length_squared();
+        transform.scale *=
+            ((212.0 * 212.0 - distance) / (212.0 * 212.0 - 168.0 * 168.0)).clamp(0.0, 1.0);
     }
 }
 
@@ -457,6 +545,30 @@ mod tests {
         assert!(emitters.ice.is_empty());
         rebuild(&fixture("MnR11C00R02", "mn_north_shore", 0), &mut emitters);
         assert!(emitters.ice.is_empty());
+    }
+
+    #[test]
+    fn minnesota_weather_follows_the_authored_climate_and_keeps_nearby_anchors() {
+        let mut emitters = Emitters::default();
+        rebuild(&fixture("MnWinona", "johto", 0x26), &mut emitters);
+        assert_eq!(emitters.leaves.len(), 4);
+        rebuild(&fixture("MnR12C00R00", "johto", 0x26), &mut emitters);
+        assert!(emitters.leaves.is_empty());
+        assert_eq!(emitters.ice.len(), 4);
+        rebuild(&fixture("MnGrandMarais", "johto", 0x14), &mut emitters);
+        assert_eq!(emitters.water.len(), 4);
+        emitters
+            .water
+            .extend((-27..=27).map(|x| Vec3::X * (x as f32 * 8.0)));
+        update_visible(&mut emitters, Vec3::ZERO);
+        let before = emitters.visible[2].clone();
+        assert_eq!(before.len(), Kind::Mist.count());
+        update_visible(&mut emitters, Vec3::X * 48.);
+        for (old, next) in before.iter().zip(&emitters.visible[2]) {
+            if old.x < 168. {
+                assert_eq!(old, next);
+            }
+        }
     }
 
     #[test]
@@ -532,6 +644,20 @@ mod tests {
                 app.world().resource::<Assets<StandardMaterial>>().len(),
                 app.world().resource::<Assets<Image>>().len()
             )
+        );
+        app.world_mut().insert_resource(crate::ReducedMotion(true));
+        app.update();
+        assert!(
+            query
+                .iter(app.world())
+                .all(|(_, _, v, _)| *v == Visibility::Hidden)
+        );
+        app.world_mut().remove_resource::<crate::ReducedMotion>();
+        app.update();
+        assert!(
+            query
+                .iter(app.world())
+                .any(|(_, _, v, _)| *v == Visibility::Visible)
         );
         app.world_mut().resource_mut::<VoxelViewSettings>().enabled = false;
         app.update();

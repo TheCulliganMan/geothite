@@ -1613,7 +1613,7 @@ pub(super) fn tree_ground(
     .or_else(|| {
         // These native maps have complete standard trees and real path
         // backing, but no lawn sample. Unknown maps and atlases still refuse.
-        (matches!(map, "Route40" | "RuinsOfAlphOutside")
+        ((matches!(map, "Route40" | "RuinsOfAlphOutside") || crate::minnesota::outdoors(map))
             && tileset == "johto"
             && p.ground_tile_index == 0x05)
             .then(|| ground(cells, shapes, "johto", 0x06, None))
@@ -1728,7 +1728,16 @@ pub(super) fn append_tree_with_groves(
     let Some(sample) = tree_ground(map, cells, shapes, g, p) else {
         return false;
     };
-    let winter_tree = winter_tree_ground::sample(map, cells, shapes, g, p).is_some();
+    let imported_pine = winter_tree_ground::sample(map, cells, shapes, g, p).is_some();
+    let winter_tree = imported_pine
+        || (kind == Asset::GroveTree
+            && crate::minnesota::snow_cover(
+                map,
+                [
+                    (map_origin[0] + p.column as i32) as f32 + 1.,
+                    (map_origin[1] + p.row as i32) as f32 + 1.,
+                ],
+            ) >= 0.5);
     floor(mesh, cells, shapes, g, rect, sample, claimed);
     if park_tree {
         let recipe = super::new_bark::GroveRecipe {
@@ -1845,28 +1854,37 @@ pub(super) fn append_tree_with_groves(
             } else {
                 super::new_bark::grove_neighbors(mesh, cells, g, map, p)
             };
+            let coordinates = [
+                map_origin[0] + p.column as i32,
+                map_origin[1] + p.row as i32,
+            ];
+            let native_family = if winter_tree {
+                crate::foliage::GroveFamily::WinterPine
+            } else {
+                crate::foliage::GroveFamily::from_drawing(
+                    cells[p.row * g.width + p.column].source.tileset_id.as_ref(),
+                    p.width,
+                    p.height,
+                )
+            };
             let recipe = super::new_bark::GroveRecipe {
-                family: if winter_tree {
-                    crate::foliage::GroveFamily::WinterPine
-                } else {
-                    crate::foliage::GroveFamily::from_drawing(
-                        cells[p.row * g.width + p.column].source.tileset_id.as_ref(),
-                        p.width,
-                        p.height,
-                    )
-                },
+                family: native_family.regional(map, coordinates),
                 bounds: b,
                 base_height: p.base_height,
-                tile_height: g.tile_height * if small_forest || winter_tree { 0.5 } else { 1. },
-                coordinates: [
-                    map_origin[0] + p.column as i32,
-                    map_origin[1] + p.row as i32,
-                ],
+                tile_height: g.tile_height
+                    * if small_forest && crate::minnesota::outdoors(map) {
+                        0.74
+                    } else if small_forest || (imported_pine && !crate::minnesota::outdoors(map)) {
+                        0.5
+                    } else {
+                        1.
+                    },
+                coordinates,
                 neighbors,
-                understory_bounds: super::new_bark::grove_understory_bounds(map, cells, g, p),
+                understory_bounds: super::new_bark::grove_understory_bounds(mesh, map, cells, g, p),
                 // Dense leaves retain coverage reveal without alpha stacks.
-                coverage_fade: cells[p.row * g.width + p.column].source.tileset_id.as_ref()
-                    == "kanto"
+                coverage_fade: crate::minnesota::outdoors(map)
+                    || cells[p.row * g.width + p.column].source.tileset_id.as_ref() == "kanto"
                     || (map == "IlexForest"
                         && cells[p.row * g.width + p.column].source.tileset_id.as_ref()
                             == "forest"),
@@ -5854,7 +5872,12 @@ mod tests {
             origin_x: 0.0,
             origin_z: 0.0,
         };
-        for map in ["Route40", "RuinsOfAlphOutside"] {
+        for map in [
+            "Route40",
+            "RuinsOfAlphOutside",
+            "MnBemidjiNorthwoods",
+            "MnMaraisCedarApproach",
+        ] {
             let cells = f.tiles.iter().collect::<Vec<_>>();
             let shapes = cells
                 .iter()
@@ -5878,6 +5901,7 @@ mod tests {
             .collect::<Vec<_>>();
         let p = complete_tree_placements(&cells, &g)[0];
         assert!(tree_ground("Route40", &cells, &shapes, &g, p).is_none());
+        assert!(tree_ground("MnBemidjiNorthwoods", &cells, &shapes, &g, p).is_none());
     }
     #[test]
     fn kanto_underground_entrance_recognizes_its_complete_doorway_facade() {

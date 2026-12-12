@@ -22,13 +22,31 @@ pub(super) fn compose_frame(
 ) -> Option<SpriteFrame> {
     let render_intro = exact_presentation_state(intro);
     let key = intro_scene_art_key(&render_intro);
-    let frame = match load_intro_scene_frame(
-        asset_root,
-        sprite_anim_bundle,
-        &render_intro,
-        rendered_art,
-        images,
-    ) {
+    let result = if let Some(tick) = intro.keepsakes_frame {
+        if rendered_art.keepsakes_movie.is_none() {
+            let view = northstar_volume::View::selected(rendered_art.portraits.enabled);
+            match keepsakes_movie::Movie::load(asset_root, view) {
+                Ok(movie) => rendered_art.keepsakes_movie = Some(movie),
+                Err(error) => {
+                    rendered_art
+                        .intro_scene_errors
+                        .insert(key, format!("{error:#}"));
+                    return None;
+                }
+            }
+        }
+        let pixels = rendered_art.keepsakes_movie.as_ref()?.frame(tick);
+        Ok(trainer_card_sprite_frame(pixels.into_raw(), images))
+    } else {
+        load_intro_scene_frame(
+            asset_root,
+            sprite_anim_bundle,
+            &render_intro,
+            rendered_art,
+            images,
+        )
+    };
+    let frame = match result {
         Ok(frame) => {
             rendered_art.intro_scene_errors.remove(&key);
             frame

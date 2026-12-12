@@ -6256,6 +6256,7 @@ fn reset_visible_selection_cursors(runtime_shell: &mut BevyRuntimeShell) {
     runtime_shell.pokegear_menu_open = false;
     runtime_shell.pokegear_map_radio_delay = None;
     runtime_shell.pokegear_cursor = 0;
+    runtime_shell.northstar_gear = northstar_gear::Gear::default();
     runtime_shell.pokegear_phone_cursor = 0;
     runtime_shell.pokegear_phone_status = None;
     runtime_shell.pokegear_page = PokegearPage::Clock;

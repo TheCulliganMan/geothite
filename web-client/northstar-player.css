@@ -1,0 +1,189 @@
+/* Northstar · Cry & Music Explorer. Keep the other player palettes selectable. */
+:root {
+  --shell: #0b0f1b;
+  --panel: #141b2b;
+  --surface: #1b2436;
+  --raised: #232d42;
+  --deck: #141b2b;
+  --pad-ink: #303c56;
+  --line: #283147;
+  --ink: #f1f4ff;
+  --muted: #a2abc1;
+  --accent: #76efc7;
+  --on-accent: #0b0f1b;
+  --coral: #ff899e;
+  --focus: #ffdf98;
+  --starlight: #ffe7aa;
+  --compass: polygon(
+    44% 0, 56% 0, 56% 18%, 64% 18%, 64% 29%, 71% 29%, 71% 36%, 82% 36%, 82% 44%,
+    100% 44%, 100% 56%, 82% 56%, 82% 64%, 71% 64%, 71% 71%, 64% 71%, 64% 82%, 56% 82%,
+    56% 100%, 44% 100%, 44% 82%, 36% 82%, 36% 71%, 29% 71%, 29% 64%, 18% 64%, 18% 56%,
+    0 56%, 0 44%, 18% 44%, 18% 36%, 29% 36%, 29% 29%, 36% 29%, 36% 18%, 44% 18%
+  );
+  --mono: "Cascadia Mono", Consolas, monospace;
+  --sheet-shadow: 0 18px 56px #04081488;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  accent-color: var(--accent);
+}
+:root:not([data-theme="dusk"], [data-theme="contrast"]) body {
+  background: radial-gradient(ellipse at 20% 0%, #24385977, transparent 55%),
+              radial-gradient(ellipse at 85% 100%, #133a4780, transparent 50%) var(--shell);
+}
+body::before {
+  border-color: var(--line);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 52%, transparent), transparent) bottom / 100% 1px no-repeat;
+}
+.brand { filter: drop-shadow(0 0 16px #6cffd424); }
+.wordmark {
+  color: var(--ink);
+  gap: 13px;
+  font-size: 25px;
+  letter-spacing: -.95px;
+  font-weight: 720;
+  text-decoration: none;
+  border-radius: 6px;
+}
+.wordmark:hover { color: var(--accent); }
+#field-guide {
+  left: calc(var(--edge-left) + 184px);
+  font-size: 16px;
+  font-weight: 480;
+  letter-spacing: -.25px;
+}
+#field-guide::before { left: -6px; height: 25px; }
+#mute svg, #quick-actions svg, #player-options summary svg, #controls svg, #field-guide svg {
+  stroke-width: 1.85;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Use the Explorer's tab treatment and keep full-height click targets. */
+#view-navigation {
+  top: var(--bar-top);
+  gap: clamp(4px, 1vw, 18px);
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+#view-navigation :is(a, button) { gap: 8px; padding-inline: 10px; font-weight: 600; }
+#view-navigation svg { stroke-width: 1.85; }
+#view-navigation a[aria-current=page] {
+  position: relative;
+  color: var(--accent);
+  background: transparent;
+  box-shadow: none;
+}
+#view-navigation a[aria-current=page]::after {
+  content: "";
+  position: absolute;
+  inset: auto 6px -8px;
+  height: 4px;
+  clip-path: polygon(0 50%, 40% 50%, 45% 0, 55% 0, 60% 50%, 100% 50%, 100% 100%, 0 100%);
+  background: currentColor;
+}
+#view-navigation button { background: var(--surface); }
+@media (min-width: 1100px) {
+  #view-navigation :is(a, button) { font-size: 16px; }
+  #view-navigation svg { width: 20px; height: 20px; }
+}
+@media (min-width: 395px) and (max-width: 849px) {
+  html:not(.flygon-embedded) .wordmark {
+    position: fixed;
+    top: var(--bar-top);
+    left: var(--edge-left);
+    height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .wordmark .brand { width: 30px; height: 30px; }
+  #view-navigation { left: calc(var(--edge-left) + 164px); }
+}
+@media (max-width: 679px) {
+  .wordmark span { display: none; }
+  #view-navigation :is(a, button) { padding-inline: 6px; }
+}
+@media (min-width: 395px) and (max-width: 679px) {
+  #view-navigation { left: calc(var(--edge-left) + 40px); }
+}
+@media (max-width: 499px) {
+  #view-navigation { gap: 1px; }
+  #view-navigation :is(a, button) { padding-inline: 3px; }
+}
+
+#loading .asset-progress span { font-family: var(--mono); }
+#loading .asset-progress[data-phase=error] span { color: var(--coral); }
+#controls, dialog {
+  scrollbar-color: var(--raised) transparent;
+  border-radius: 13px;
+}
+:root:not([data-theme=contrast]) :is(#controls, dialog) {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    linear-gradient(135deg, var(--starlight), var(--accent) 12%, var(--line) 40% 65%, var(--accent)) border-box;
+  box-shadow: 0 0 0 3px var(--shell), 0 0 0 4px var(--line), var(--sheet-shadow);
+}
+#settings-backdrop, dialog::backdrop { background-color: #060918b8; }
+.menu-header {
+  background: linear-gradient(105deg, color-mix(in srgb, var(--accent) 12%, var(--panel)), var(--panel) 75%);
+  border-color: color-mix(in srgb, var(--line) 75%, var(--accent));
+}
+.menu-header :is(strong, h2), #startup-error h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 710;
+  letter-spacing: -.035em;
+}
+.menu-header :is(strong, h2)::before, #startup-error h2::before, .dpad-center::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  flex: none;
+  clip-path: var(--compass);
+  background: radial-gradient(circle, var(--starlight) 13%, var(--panel) 14% 22%, var(--accent) 23%);
+}
+.menu-header button { font-weight: 680; }
+.trainer-card { border: 1px solid var(--line); }
+dialog summary { font-family: inherit; }
+#display-dialog input:checked + span {
+  box-shadow: inset 0 -3px color-mix(in srgb, var(--accent) 58%, transparent);
+}
+.appearance [value="lake"] + span i {
+  background: linear-gradient(120deg, #303c56 42%, #76efc7 43% 70%, #ff899e 71%);
+}
+#key-reminders kbd, dialog kbd, .touch-system button {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+#key-reminders kbd, dialog kbd {
+  background: linear-gradient(var(--raised), var(--surface));
+  border-color: color-mix(in srgb, var(--line) 88%, var(--ink));
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  box-shadow: 0 1px 2px #03081499;
+}
+.dpad-center {
+  display: grid;
+  place-items: center;
+  font-size: calc(.52 * var(--key));
+  background: radial-gradient(circle, #0004 45%, #fff2 46%, transparent 51%) var(--pad-ink);
+}
+#touch-controls .touch-actions button {
+  border: 1px solid #fff5;
+  background-image: linear-gradient(155deg, #fff5, transparent 50%, #08143320);
+  box-shadow: inset 0 3px #fffa, inset 0 -4px #0a193533, 0 5px 0 #070c1f, 0 2px 0 4px #0005, 0 2px 0 5px #ffffff20;
+  text-shadow: 0 1px #fff6;
+}
+#touch-controls .touch-actions button.held { box-shadow: inset 0 3px 8px #0006; }
+:root:not([data-theme=contrast]) #touch-controls .touch-system button {
+  background-image: linear-gradient(160deg, #fff1, transparent);
+  border: 1px solid #ffffff20;
+  letter-spacing: .075em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #player-options summary, #view-navigation a, .wordmark, #field-guide, button {
+    transition: color .15s, background-color .15s, border-color .15s;
+  }
+}

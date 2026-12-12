@@ -304,6 +304,9 @@ impl Style {
     fn for_character(kind: CharacterKind) -> Self {
         use CharacterKind::*;
         let (swing, elbow, twist, lean) = match kind {
+            Northstar(model) if model.look().height < 1.22 => (1.10, 0.94, 1.08, 0.0),
+            Northstar(model) if model.long_coat() => (0.78, 0.86, 0.72, 0.01),
+            Northstar(_) => (1., 1., 1., 0.),
             Youngster | StandingYoungster | BugCatcher | GameboyKid | Twin | Bugsy => {
                 (1.12, 0.90, 1.10, 0.00)
             }
@@ -320,6 +323,7 @@ impl Style {
             | Morty | Falkner | Misty | GymGuide | UnusedGuy | Whitney | Will => (1., 1., 1., 0.),
         };
         let (stride, lift) = match kind {
+            Northstar(model) if model.long_coat() => (0.89, 0.72),
             Elder | Gramps | Granny | Pryce | Kurt | KurtOutside | Sage | Blaine | Gentleman
             | Pharmacist | FishingGuru => (0.82, 0.80),
             Mom | RedsMom | Daisy | Teacher | PokefanF | Nurse | Receptionist

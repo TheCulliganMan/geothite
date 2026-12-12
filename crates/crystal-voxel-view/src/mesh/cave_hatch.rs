@@ -1,7 +1,34 @@
 //! Upright cave ladders rooted on the authored walking surface.
 use super::*;
 
-fn beam(out: &mut SurfaceMeshData, a: Vec3, b: Vec3, width: f32, depth: f32, color: [f32; 4]) {
+/// Complete native ladders sometimes share a drawing on both ends. Match
+/// active warp coordinates in player squares against the 8px source grid.
+pub(super) fn flight(map: &str, tile: &VisualTile, origin: [i32; 2]) -> Form {
+    let x = i64::from(origin[0]) + i64::from(tile.column);
+    let y = i64::from(origin[1]) + i64::from(tile.row);
+    let at = |column: i64, row: i64| x == column * 2 && y == row * 2;
+    let source = &tile.source;
+    match (map, source.tileset_id.as_ref(), source.metatile_id) {
+        ("MnR01Cave1F", "cave", 0x07) if at(21, 9) => Form::CaveShaft,
+        ("MnVoyageursIce1F", "ice_path", 0x03) if at(35, 9) => Form::IceShaft,
+        // The foreman replaces solid rock with this ladder. Both exits
+        // from the crosscut climb, to the public mine and to Haulage.
+        ("MnR09Cave1F", "cave", 0x07) if at(25, 9) => Form::MineShaft,
+        ("MnIronDrillApproach", "cave", 0x07) if at(7, 29) || at(19, 5) => Form::MineLadder,
+        (_, "ice_path", _) => Form::IceHatch,
+        (_, _, 0x0b | 0x15 | 0x1f) => Form::CaveShaft,
+        _ => Form::CaveHatch,
+    }
+}
+
+pub(in crate::mesh) fn beam(
+    out: &mut SurfaceMeshData,
+    a: Vec3,
+    b: Vec3,
+    width: f32,
+    depth: f32,
+    color: [f32; 4],
+) {
     let axis = (b - a).normalize();
     let u = if axis.y.abs() > 0.9 {
         Vec3::X
@@ -57,14 +84,20 @@ pub(super) fn append(
     let (w, _, n, _) = g.bounds(p.column, p.row);
     let unit = g.tile_height / SOURCE_TILE_HEIGHT;
     let z = |y: f32| n + (9. - 4. * y / 27.) * unit;
-    let rails = if dark {
+    let rails = if matches!(p.form, Form::MineLadder) {
+        mine_shafts::STEEL
+    } else if dark {
         [0.34, 0.25, 0.15, 1.]
     } else if ice {
         [0.47, 0.34, 0.20, 1.]
     } else {
         [0.44, 0.29, 0.12, 1.]
     };
-    let rungs = [0.60, 0.43, 0.23, 1.];
+    let rungs = if matches!(p.form, Form::MineLadder) {
+        mine_shafts::YELLOW
+    } else {
+        [0.60, 0.43, 0.23, 1.]
+    };
     let left = w + 3.2 * unit;
     let right = w + 12.8 * unit;
     for x in [left, right] {
@@ -107,6 +140,61 @@ mod tests {
     use super::*;
 
     #[test]
+    fn northstar_ladders_follow_both_ends_and_the_foreman_gate() {
+        use super::super::tests as fixtures;
+        use std::mem;
+
+        let grid = fixtures::grid(4, 4);
+        for (map, x, y, expected) in [
+            ("MnR01Cave1F", 21, 9, Form::CaveShaft),
+            ("MnDriftlessLampGallery", 17, 25, Form::CaveHatch),
+            ("MnVoyageursIce1F", 35, 9, Form::IceShaft),
+            ("MnVoyageursIceB1F", 5, 3, Form::IceHatch),
+            ("MnR09Cave1F", 25, 9, Form::MineShaft),
+            ("MnR09Cave1F", 5, 17, Form::CaveHatch),
+            ("MnIronDrillApproach", 7, 29, Form::MineLadder),
+            ("MnIronDrillApproach", 19, 5, Form::MineLadder),
+        ] {
+            let origin = [2 * x - 2, 2 * y - 2];
+            let (sheet, floor, block, flight) = if map.starts_with("MnVoyageursIce") {
+                ("ice_path", 0x19, 0x03, [0x0a, 0x0b, 0x1a, 0x1b])
+            } else {
+                ("cave", 0x16, 0x07, [0x2a, 0x2b, 0x3a, 0x3b])
+            };
+            let mut tiles = fixtures::tiles(4, 4, sheet);
+            for tile in &mut tiles {
+                tile.source.metatile_id = block;
+                tile.source.tile_index = floor;
+            }
+            for (index, glyph) in [10, 11, 14, 15].into_iter().zip(flight) {
+                tiles[index].source.tile_index = glyph;
+            }
+            let cells: Vec<_> = tiles.iter().collect();
+            let placements = resolve_at(map, &cells, &grid, None, origin);
+            assert_eq!(placements.len(), 1, "{map}");
+            let p = &placements[0];
+            assert_eq!(
+                mem::discriminant(&p.form),
+                mem::discriminant(&expected),
+                "{map}"
+            );
+            let mut mesh = TerrainMeshData::default();
+            super::super::append(&mut mesh, &grid, p, &cells, origin);
+            let points = &mesh.solid.positions;
+            assert_eq!(points.iter().any(|p| p[1] < -12.), p.cuts_foundation());
+            assert_eq!(points.iter().any(|p| p[1] > 26.), !p.cuts_foundation());
+            if matches!(expected, Form::MineShaft) {
+                for tile in &mut tiles {
+                    tile.source.metatile_id = 0x2d;
+                    tile.source.tile_index = 0x26;
+                }
+                let closed: Vec<_> = tiles.iter().collect();
+                assert!(resolve_at(map, &closed, &grid, None, origin).is_empty());
+            }
+        }
+    }
+
+    #[test]
     fn beveled_ladder_beams_have_closed_caps_and_outward_faces() {
         for (a, b) in [
             (Vec3::new(3.2, 0.14, 9.), Vec3::new(3.2, 26.86, 2.)),
@@ -142,6 +230,7 @@ pub(super) fn append_shaft(
     let e = w + 2. * g.tile_width;
     let s = n + 2. * g.tile_height;
     let u = g.tile_height / SOURCE_TILE_HEIGHT;
+    let ice = cells[p.row * g.width + p.column].source.tileset_id.as_ref() == "ice_path";
     // A chipped eight-sided opening follows the source hole rather than
     // exposing a perfect rectangular floor-cell cutout.
     let contour = [
@@ -166,6 +255,11 @@ pub(super) fn append_shaft(
         [w, n + 8. * u],
     ];
     let edge = datum - 0.75 * u;
+    let (rim, lip) = if ice {
+        ([0.39, 0.51, 0.54, 1.], [0.14, 0.31, 0.37, 1.])
+    } else {
+        ([0.402, 0.402, 0.402, 1.], [0.22, 0.22, 0.22, 1.])
+    };
     for i in 0..8 {
         let j = (i + 1) % 8;
         let q = [
@@ -177,8 +271,10 @@ pub(super) fn append_shaft(
         let v = q.map(Vec3::from_array);
         let normal = (v[1] - v[0]).cross(v[2] - v[0]).normalize();
         let uv = q.map(|point| {
-            let mut uv = cave_cliff::floor_uv(Vec3::from_array(point), g, origin, false);
-            uv[1] += 2_600_000.;
+            let mut uv = cave_cliff::floor_uv(Vec3::from_array(point), g, origin, ice);
+            if !ice {
+                uv[1] += 2_600_000.;
+            }
             uv
         });
         append_quad_colors(
@@ -186,12 +282,7 @@ pub(super) fn append_shaft(
             q,
             normal.to_array(),
             uv,
-            [
-                [0.402, 0.402, 0.402, 1.],
-                [0.22, 0.22, 0.22, 1.],
-                [0.22, 0.22, 0.22, 1.],
-                [0.402, 0.402, 0.402, 1.],
-            ],
+            [rim, lip, lip, rim],
         );
     }
     let lining_start = mesh.solid.positions.len();
@@ -243,13 +334,20 @@ pub(super) fn append_shaft(
     }
     for i in lining_start..mesh.solid.positions.len() {
         let mut uv =
-            cave_cliff::stone_uv(Vec3::from_array(mesh.solid.positions[i]), g, origin, false);
-        uv[1] += 2_000_000.;
+            cave_cliff::stone_uv(Vec3::from_array(mesh.solid.positions[i]), g, origin, ice);
+        if !ice {
+            uv[1] += 2_000_000.;
+        }
         mesh.solid.uvs[i] = uv;
     }
     let left = w + 4. * u;
     let right = e - 4. * u;
     let rail_z = n + 5.8 * u;
+    let (rails, rungs) = if matches!(p.form, Form::MineShaft) {
+        (mine_shafts::STEEL, mine_shafts::YELLOW)
+    } else {
+        ([0.36, 0.27, 0.17, 1.], [0.56, 0.40, 0.22, 1.])
+    };
     for x in [left, right] {
         beam(
             &mut mesh.solid,
@@ -257,7 +355,7 @@ pub(super) fn append_shaft(
             Vec3::new(x, datum + 5. * u, n + 1.2 * u),
             1.1 * u,
             1.3 * u,
-            [0.36, 0.27, 0.17, 1.],
+            rails,
         );
     }
     for i in 0..5 {
@@ -270,7 +368,7 @@ pub(super) fn append_shaft(
             Vec3::new(right, y, z),
             0.9 * u,
             0.8 * u,
-            [0.56 * gain, 0.40 * gain, 0.22 * gain, 1.],
+            [rungs[0] * gain, rungs[1] * gain, rungs[2] * gain, 1.],
         );
     }
 }

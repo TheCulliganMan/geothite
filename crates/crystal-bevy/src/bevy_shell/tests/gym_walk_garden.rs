@@ -38,12 +38,23 @@ fn gym_walk_garden_guide_remembers_each_keeper_and_hands_over_one_cut() {
     let directions = canonical_pages(&runtime, gym, "MnGardenForkText")
         .join(" ")
         .replace('\n', " ");
-    for detail in [
-        "MOSLEN on the left",
-        "ELVREN on the right",
-        "ORLIS up north",
-        "BRINDEL only guards a shortcut",
-    ] {
+    let spotlight = runtime.modpack().id().contains("+northstar-gyms-v1");
+    let details = if spotlight {
+        [
+            "CUT either tree. Beat both keepers.",
+            "Left for MOSLEN, right for ELVREN.",
+            "BRINDEL's match opens a shortcut.",
+            "You can skip him.",
+        ]
+    } else {
+        [
+            "MOSLEN on the left",
+            "ELVREN on the right",
+            "ORLIS up north",
+            "BRINDEL only guards a shortcut",
+        ]
+    };
+    for detail in details {
         assert!(
             directions.contains(detail),
             "the guide must explain {detail:?}: {directions}"
@@ -73,7 +84,15 @@ fn gym_walk_garden_guide_remembers_each_keeper_and_hands_over_one_cut() {
     const BRINDEL: &str = "EVENT_MN_GYM_7_TRAINER_3_DEFEATED";
     const ORLIS: &str = "EVENT_MN_GYM_7_DEFEATED";
     let visits: &[(&[&str], &str, &str)] = &[
-        (&[BRINDEL], "MnGardenForkText", "BRINDEL only"),
+        (
+            &[BRINDEL],
+            "MnGardenForkText",
+            if spotlight {
+                "BRINDEL's match"
+            } else {
+                "BRINDEL only"
+            },
+        ),
         (&[MOSLEN], "MnGardenNorthText", "Just ELVREN left."),
         (&[ELVREN], "MnGardenWestText", "Just MOSLEN left."),
         (&[MOSLEN, ELVREN], "MnGardenLeaderText", "northern tree."),

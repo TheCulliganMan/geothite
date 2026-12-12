@@ -153,6 +153,7 @@ pub(crate) struct PersonRig {
     pub head_joint: usize,
     pub hips_joint: usize,
     pub chest_joint: usize,
+    pub northstar_bones: [u16; crate::northstar_people::BONES.len()],
     /// Optional hand subtrees in the source skin palette, including fingers.
     pub hand_joints: [Vec<usize>; 2],
     /// Optional articulated finger nodes; excludes wrist and end markers.
@@ -366,6 +367,11 @@ impl PersonRig {
             [skin_joint("RightUpLeg")?, skin_joint("RightLeg")?],
         ];
         let chest_joint = skin_joint("Chest")?;
+        // Bone names, not the order of a particular file's joint palette,
+        // define the Northstar bind layout. Optional third-party rigs may
+        // omit the secondary spine or arm joints.
+        let northstar_bones = crate::northstar_people::BONES
+            .map(|name| skin_joint(name).unwrap_or(chest_joint) as u16);
         let hand_joints = ["LeftHand", "RightHand"].map(|name| {
             let Some(root) = g
                 .nodes()
@@ -598,6 +604,7 @@ impl PersonRig {
             head_joint,
             hips_joint,
             chest_joint,
+            northstar_bones,
             hand_joints,
             finger_nodes,
             thumb_nodes,

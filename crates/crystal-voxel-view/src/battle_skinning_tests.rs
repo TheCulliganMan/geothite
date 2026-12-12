@@ -28,6 +28,40 @@ fn close_pose(a: &[Transform], b: &[Transform]) {
 }
 
 #[test]
+fn posed_bounds_match_corners_for_affine_joint_transforms() {
+    let lo = Vec3::new(-0.1, -1.2, 0.65);
+    let hi = Vec3::new(2.1, 0.9, 1.8);
+    let point = Vec3::new(-2.1, 1.1, 0.4);
+    let parts = [None, Some((lo, hi)), Some((point, point))];
+    assert!(posed_visibility_bounds(&[None], &[Mat4::IDENTITY]).is_none());
+    for i in 0..32 {
+        let angle = i as f32 * 0.21;
+        let matrix = Mat4::from_scale_rotation_translation(
+            Vec3::new(-1.2, 2.4, 0.7),
+            Quat::from_rotation_y(angle) * Quat::from_rotation_z(0.4),
+            Vec3::new(0.2, -1.4, 0.1),
+        ) * Mat4::from_rotation_x(angle);
+        let mut shear = Mat4::IDENTITY;
+        shear.y_axis.x = 0.38;
+        let matrices = [Mat4::IDENTITY, matrix * shear, shear];
+        let (min, max) = posed_visibility_bounds(&parts, &matrices).unwrap();
+        let mut lower = shear.transform_point3(point);
+        let mut upper = lower;
+        for x in [lo.x, hi.x] {
+            for y in [lo.y, hi.y] {
+                for z in [lo.z, hi.z] {
+                    let corner = matrices[1].transform_point3(Vec3::new(x, y, z));
+                    lower = lower.min(corner);
+                    upper = upper.max(corner);
+                }
+            }
+        }
+        assert!(min.abs_diff_eq(lower, 0.00001));
+        assert!(max.abs_diff_eq(upper, 0.00001));
+    }
+}
+
+#[test]
 fn current_visibility_bounds_enclose_weighted_vertices_without_future_pose_padding() {
     for species in [Species::Cyndaquil, Species::Totodile] {
         let rig = species_rig::rig(species);
@@ -189,6 +223,92 @@ fn body_pose_uses_elapsed_idle_time_and_exact_current_attack_progress() {
             rig.sample_into(Clip::Idle, 2.0, Playback::Loop, &mut expected)
                 .unwrap();
         }
+    }
+}
+
+#[test]
+fn regional_wingbeats_continue_into_cues_and_interruptions_keep_the_displayed_pose() {
+    let rig = crate::regional_species::tests::fixture("rustlebee");
+    let side = VisualBattleSide::Player;
+    for hz in [30, 60, 120] {
+        let delta = 1. / hz as f32;
+        let mut state = BodyPose::new(&rig);
+        let mut frame = VisualBattleFrame {
+            active: true,
+            ..default()
+        };
+        state.advance(&rig, &frame, side, true, 0.31);
+        let wing = crate::regional_species::LEFT;
+        let before = state.current[wing].rotation;
+        frame.cues.push(cue(VisualBattleCueKind::Move, 0.));
+        state.advance(&rig, &frame, side, true, delta);
+        let mut moving = vec![Transform::IDENTITY; rig.joints.len()];
+        rig.sample_into(Clip::Idle, 0.31 + delta, Playback::Loop, &mut moving)
+            .expect("wingbeat");
+        let t = delta / BLEND_SECONDS;
+        let release = t * t * (3. - 2. * t);
+        let expected = moving[wing]
+            .rotation
+            .slerp(rig.joints[wing].bind.rotation, release);
+        assert!(state.current[wing].rotation.abs_diff_eq(expected, 0.00001));
+        assert!(before.angle_between(moving[wing].rotation) > 0.005);
+
+        let shown = state.current.clone();
+        frame.cues[0] = cue(VisualBattleCueKind::Impact, 0.9);
+        state.advance(&rig, &frame, side, true, 0.);
+        close_pose(&state.current, &shown);
+        let clock = state.idle_seconds;
+        state.advance(&rig, &frame, side, false, delta);
+        assert_eq!(state.idle_seconds, clock);
+        close_pose(&state.from, &shown);
+    }
+}
+
+#[test]
+fn regional_species_react_to_real_cues_even_when_idle_motion_is_paused() {
+    let rig = crate::regional_species::tests::fixture("kindlit");
+    let head = rig
+        .joints
+        .iter()
+        .position(|j| j.name.ends_with("/head"))
+        .expect("head joint");
+    for hz in [30, 60, 120] {
+        let mut pose = BodyPose::new(&rig);
+        let mut frame = VisualBattleFrame {
+            active: true,
+            ..default()
+        };
+        let delta = 1. / hz as f32;
+        let advance = |pose: &mut BodyPose, frame: &VisualBattleFrame| {
+            pose.advance(&rig, frame, VisualBattleSide::Player, false, delta);
+        };
+        for _ in 0..hz {
+            advance(&mut pose, &frame);
+        }
+        assert_eq!(pose.current[head], rig.joints[head].bind);
+        frame.cues.push(cue(VisualBattleCueKind::Move, 0.));
+        for i in 0..=hz / 2 {
+            frame.cues[0].progress = i as f32 / hz as f32;
+            advance(&mut pose, &frame);
+        }
+        let lunge = pose.current[head].translation.z - rig.joints[head].bind.translation.z;
+        assert!(lunge > 0.14);
+        frame.cues[0] = cue(VisualBattleCueKind::Impact, 0.99);
+        advance(&mut pose, &frame);
+        let blend = pose.current[head].translation.z - rig.joints[head].bind.translation.z;
+        assert!(
+            blend > 0. && blend < lunge,
+            "abrupt cue transition at {hz} Hz"
+        );
+        frame.cues.clear();
+        for _ in 0..hz / 10 {
+            advance(&mut pose, &frame);
+        }
+        assert!(pose.current[head].translation.z - rig.joints[head].bind.translation.z < -0.14);
+        for _ in 0..hz {
+            advance(&mut pose, &frame);
+        }
+        assert_eq!(pose.current[head], rig.joints[head].bind);
     }
 }
 

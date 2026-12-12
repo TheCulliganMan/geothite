@@ -1,0 +1,876 @@
+use std::f32::consts::TAU;
+use std::sync::Arc;
+use std::time::Instant;
+
+use bevy::prelude::{Mat4, Quat, Transform, Vec3};
+use crystal_render_api::VisualBattleFrame;
+
+use super::{
+    BODY, CREST, HEAD, LEFT, LEFT_FOOT, RIGHT, RIGHT_CREST, RIGHT_FOOT, RIGHT_TIP, ROSTER,
+    RegionalSpeciesArt, is_regional_species, prepare_regional_species,
+};
+use crate::battle_view;
+use crate::species_rig::{self, Clip, Playback, SpeciesRig};
+use crate::{BattleViewStatus, regional_mesh};
+
+fn check_skin(rig: &SpeciesRig) {
+    let name = rig.species.name();
+    let mesh = &rig.neutral;
+    let (lo, hi) = rig.neutral_bounds;
+    assert!(lo.y.abs() < 0.0001 && (hi.y - 1.).abs() < 0.0001, "{name}");
+    assert!(
+        (hi - lo).min_element() > 0.10,
+        "{name} has insufficient volume"
+    );
+    assert!(
+        mesh.positions.len() <= 20_000,
+        "{name} exceeds the rig budget"
+    );
+    assert_eq!(mesh.positions.len(), mesh.normals.len());
+    assert_eq!(mesh.positions.len(), mesh.colors.len());
+    assert!(
+        mesh.indices
+            .iter()
+            .all(|&i| (i as usize) < mesh.positions.len())
+    );
+    assert!(
+        mesh.normals
+            .iter()
+            .all(|n| Vec3::from_array(*n).is_normalized())
+    );
+    assert!(
+        rig.joint_weights
+            .iter()
+            .all(|w| (w.iter().sum::<f32>() - 1.0).abs() < 0.0001)
+    );
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        let seconds = rig.clip(clip).duration * 0.42;
+        rig.sample_into(clip, seconds, Playback::Clamp, &mut pose)
+            .expect("sample regional clip");
+        rig.skin_matrices_into(&pose, &mut matrices)
+            .expect("skin matrices");
+        let mut motion = 0.0_f32;
+        for (i, &point) in mesh.positions.iter().enumerate() {
+            let p = rig.skin_point(i, &matrices);
+            assert!(
+                p.cmpge(rig.animated_bounds.0).all() && p.cmple(rig.animated_bounds.1).all(),
+                "{name} escaped its {clip:?} envelope"
+            );
+            motion = motion.max(p.distance(Vec3::from_array(point)));
+        }
+        assert!(motion > 0.001, "{name} static {clip:?}");
+    }
+    let phase = rig.locomotion_phase_delta(0.1, 0.1);
+    rig.sample_locomotion(0.7, phase, 1., &mut pose);
+    assert!(pose.iter().all(|joint| joint.to_matrix().is_finite()));
+    rig.sample_swimming(0.7, phase, 1., &mut pose);
+    assert!(pose.iter().all(|joint| joint.to_matrix().is_finite()));
+}
+
+#[test]
+fn only_active_species_can_read_pack_art() {
+    for name in ["POUCHID", "kindlit", "BIRCHIT", "KETTLURK"] {
+        assert!(is_regional_species(name));
+    }
+    for name in [
+        "",
+        "KNOTHUCK",
+        "SKIPLIT",
+        "OREVIATHAN",
+        "CYNDAQUIL",
+        "../kindlit",
+    ] {
+        assert!(!prepare_regional_species(name, |_| panic!(
+            "unexpected read for {name}"
+        )));
+    }
+}
+
+#[test]
+fn named_field_actors_accept_only_matching_fallback_icons() {
+    let sparkveil = super::slot("SPARKVEIL").expect("active Sparkveil");
+    let hushbat = super::slot("HUSHBAT").expect("active Hushbat");
+    assert!(super::matches_actor_art(sparkveil, "icon_staryu"));
+    assert!(super::matches_actor_art(hushbat, "icon_bug"));
+    assert!(!super::matches_actor_art(sparkveil, "icon_bug"));
+    assert!(!super::matches_actor_art(hushbat, "icon_staryu"));
+    assert!(!super::matches_actor_art(hushbat, "gfx/icons/bug.png"));
+    assert!(super::actor_id("ICON_BUG", "icon_bug").is_none());
+}
+
+fn fixture_art() -> RegionalSpeciesArt {
+    let mut art = RegionalSpeciesArt {
+        front: vec![0; 56 * 56 / 4],
+        back: vec![0; 48 * 48 / 4],
+        palette: [[255; 3], [255, 0, 0], [0, 0, 255], [0; 3]],
+    };
+    for row in 0..8 {
+        art.front[(3 * 7 + 3) * 16 + 2 * row] = 255;
+        art.back[(2 * 6 + 2) * 16 + 2 * row + 1] = 255;
+    }
+    art
+}
+
+#[test]
+fn every_active_species_has_a_distinct_closed_sculpt_and_rig() {
+    use std::collections::HashMap;
+    use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+
+    let mut shapes = HashMap::new();
+    for &(_, name) in ROSTER {
+        let rig = fixture(name);
+        check_skin(&rig);
+        let mesh = &rig.neutral;
+        let mut shape = DefaultHasher::new();
+        for &vertex in &mesh.positions {
+            vertex.map(f32::to_bits).hash(&mut shape);
+        }
+        if let Some(other) = shapes.insert(shape.finish(), name) {
+            panic!("{name} reuses the geometry of {other}");
+        }
+        assert_eq!(mesh.positions.len(), rig.joint_indices.len(), "{name}");
+        assert_eq!(mesh.positions.len(), rig.joint_weights.len(), "{name}");
+        assert!(
+            rig.joint_weights
+                .iter()
+                .flatten()
+                .all(|w| (0.0..=1.0).contains(w)),
+            "{name}"
+        );
+        assert!(rig.anatomy.len() > 1, "{name} has no articulated parts");
+        for part in &rig.anatomy {
+            // A closed genus-zero loft has two more vertices than half
+            // its triangle count. Its signed volume must face outward.
+            assert_eq!(part.indices.len(), 6 * (part.vertices.len() - 2), "{name}");
+            let mut volume = 0.;
+            for face in mesh.indices[part.indices.clone()].as_chunks::<3>().0 {
+                let [a, b, c] = face.map(|id| Vec3::from_array(mesh.positions[id as usize]));
+                let normal = (b - a).cross(c - a);
+                assert!(
+                    normal.length_squared() > 0.,
+                    "{name} degenerate {}",
+                    part.name
+                );
+                volume += a.dot(normal);
+            }
+            assert!(volume > 0., "{name} inverted {}", part.name);
+        }
+    }
+}
+
+// A closed mesh can still have floating feet. Flood through overlapping
+// bounds after skinning to catch gaps even when another part hides them.
+fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {
+    let name = rig.species.name();
+    let mut matrices = vec![Mat4::IDENTITY; pose.len()];
+    rig.skin_matrices_into(pose, &mut matrices)
+        .expect("attachment pose");
+    let mut parts = Vec::new();
+    for part in &rig.anatomy {
+        let (lo, hi) =
+            species_rig::point_bounds(part.vertices.clone().map(|v| rig.skin_point(v, &matrices)));
+        parts.push((lo, hi, &part.name));
+    }
+    let mut connected = vec![parts.swap_remove(0)];
+    while let Some((lo, hi, _)) = connected.pop() {
+        for i in (0..parts.len()).rev() {
+            let (a, b, _) = parts[i];
+            // Allow a seam of less than one pixel at 128 px model height.
+            if (lo - b).max(a - hi).max_element() < 1. / 128. {
+                connected.push(parts.swap_remove(i));
+            }
+        }
+    }
+    if let Some((_, _, part)) = parts.first() {
+        panic!("{name}: {part} detached at frame {frame}");
+    }
+}
+
+// Mesh bounds alone can overlap even if a thin ear or tendril has
+// swung clear of its root. Track the nearest point on the moving part
+// relative to the parent through the poses that used to open a seam.
+#[test]
+fn narrow_appendages_bend_at_their_roots() {
+    for (name, parent, child) in [
+        ("flurrit", HEAD, RIGHT_CREST),
+        ("hareskift", HEAD, RIGHT_CREST),
+        ("rustlebee", HEAD, RIGHT_CREST),
+        ("riceling", HEAD, CREST),
+        ("cyprielle", RIGHT, RIGHT_TIP),
+        ("memofold", RIGHT, RIGHT_TIP),
+        ("recallisk", RIGHT, RIGHT_TIP),
+    ] {
+        let rig = fixture(name);
+        let pivot = rig.joints[child].bind.translation;
+        let distance = |i: usize| Vec3::from_array(rig.neutral.positions[i]).distance(pivot);
+        let root = (0..rig.neutral.positions.len())
+            .filter(|&i| usize::from(rig.joint_indices[i][0]) == child)
+            .min_by(|&a, &b| distance(a).total_cmp(&distance(b)))
+            .expect("moving surface");
+        assert!(distance(root) < 0.06, "{name} pivot outside its root");
+        let bind = Vec3::from_array(rig.neutral.positions[root]);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        let mut skin = vec![Mat4::IDENTITY; rig.joints.len()];
+        for i in 0..40 {
+            let t = i as f32 / 40.;
+            for moving in [false, true] {
+                if moving {
+                    rig.sample_locomotion(
+                        t * rig.clip(Clip::Idle).duration,
+                        TAU * (t + 0.22),
+                        1.,
+                        &mut pose,
+                    );
+                } else {
+                    rig.sample_into(
+                        Clip::Attack,
+                        t * rig.clip(Clip::Attack).duration,
+                        Playback::Clamp,
+                        &mut pose,
+                    )
+                    .expect("attack pose");
+                }
+                rig.skin_matrices_into(&pose, &mut skin)
+                    .expect("skinned pose");
+                let gap = rig
+                    .skin_point(root, &skin)
+                    .distance(skin[parent].transform_point3(bind));
+                assert!(gap < 0.016, "{name} slipped {gap} at phase {t}");
+            }
+        }
+    }
+}
+
+#[test]
+fn moving_limbs_stay_attached_through_strides_and_battle_extremes() {
+    for &(_, name) in ROSTER {
+        // Separate mittens and floating shed antlers are part of the designs.
+        if matches!(name, "mispair" | "shedstag") {
+            continue;
+        }
+        let rig = fixture(name);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for frame in 0..8 {
+            let t = frame as f32 / 8.;
+            let time = t * rig.clip(Clip::Idle).duration;
+            let phase = TAU * (t + 0.22);
+            rig.sample_locomotion(time, phase, 1., &mut pose);
+            check_attachments(&rig, &pose, frame);
+            if super::aquatic(name) {
+                rig.sample_swimming(time, phase, 1., &mut pose);
+                check_attachments(&rig, &pose, 8 + frame);
+            }
+        }
+        for (i, (cue, t)) in [
+            (Clip::Idle, 0.375),
+            (Clip::Attack, 0.50),
+            (Clip::Attack, 0.75),
+            (Clip::Hit, 0.125),
+            (Clip::Hit, 0.50),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            rig.sample_into(cue, t * rig.clip(cue).duration, Playback::Clamp, &mut pose)
+                .expect("battle pose");
+            check_attachments(&rig, &pose, 16 + i);
+        }
+    }
+}
+
+#[test]
+fn every_face_has_an_attached_gaze_and_a_short_reversible_blink() {
+    for &(_, name) in ROSTER {
+        let rig = fixture(name);
+        let n = rig.joints.len();
+        assert!(n > super::EYES, "{name} has no expression");
+        let mut pose = vec![Transform::IDENTITY; n];
+        let mut matrices = vec![Mat4::IDENTITY; n];
+        let duration = rig.clip(Clip::Idle).duration;
+        let mut shut = 0;
+        for frame in 0..=240 {
+            let t = duration * frame as f32 / 240.;
+            rig.sample_into(Clip::Idle, t, Playback::Loop, &mut pose)
+                .expect("idle sample");
+            rig.skin_matrices_into(&pose, &mut matrices)
+                .expect("face transforms");
+            if pose[super::EYES].scale.y < 0.3 {
+                shut += 1;
+            }
+            for lid in (super::EYES..n).step_by(super::EYE_TRACKS) {
+                let parent = rig.joints[lid].parent.expect("skull or eye stalk");
+                assert!(parent < super::JOINTS);
+                assert_eq!(rig.joints[lid + 1].parent, Some(lid));
+                assert_eq!(rig.joints[lid + 2].parent, Some(parent));
+                let edge = pose[lid + 2];
+                assert!(edge.scale.y >= 0.34);
+                if pose[lid].scale.y < 0.14 {
+                    let radius = rig.joints[lid + 1].bind.translation.z;
+                    assert!(edge.translation.z - pose[lid].translation.z >= radius * 0.28);
+                    assert!(pose[lid + 1].translation.z < radius * 0.72);
+                }
+                let local = matrices[parent].inverse() * matrices[lid + 1];
+                assert!(local.determinant() > 0.09, "{name} collapsed an eye");
+                assert!(
+                    local
+                        .transform_vector3(Vec3::X)
+                        .abs_diff_eq(Vec3::X, 0.00001)
+                );
+                assert!(
+                    local
+                        .transform_vector3(Vec3::Z)
+                        .abs_diff_eq(Vec3::Z, 0.00001)
+                );
+            }
+        }
+        assert!(
+            (1..=18).contains(&shut),
+            "{name} held a blink for {shut}/240 frames"
+        );
+    }
+}
+
+// This helper never populates a production species slot with test art.
+pub(crate) fn fixture(name: &'static str) -> SpeciesRig {
+    super::skin(
+        name,
+        regional_mesh::build(name, &fixture_art()).expect("test skin"),
+    )
+}
+
+#[test]
+fn volume_retains_front_and_rear_pigments_and_rejects_truncated_banks() {
+    let mut art = fixture_art();
+    let model = regional_mesh::build("pouchid", &art).expect("synthetic portrait pair");
+    let mesh = &model.mesh;
+    assert!(
+        mesh.positions
+            .iter()
+            .zip(&mesh.colors)
+            .any(|(p, c)| p[2] > 0.3 && c[0] == 1.)
+    );
+    assert!(
+        mesh.positions
+            .iter()
+            .zip(&mesh.colors)
+            .any(|(p, c)| p[2] < -0.3 && c[2] == 1.)
+    );
+    check_skin(&super::skin("pouchid", model));
+    art.front.fill(0);
+    assert!(regional_mesh::build("pouchid", &art).is_none());
+    let mut art = fixture_art();
+    art.back.pop();
+    assert!(regional_mesh::build("pouchid", &art).is_none());
+}
+
+#[test]
+fn palette_swaps_match_freshly_painted_petals_eyes_fur_and_fins() {
+    for name in ["pouchid", "rustlebee", "kindlit", "musketunge"] {
+        let mut art = fixture_art();
+        let original = regional_mesh::build(name, &art).expect("normal skin");
+        let mut colors = original.mesh.colors.clone();
+        let normal = art.palette;
+        art.palette = [[255; 3], [37, 239, 194], [91, 38, 132], [0; 3]];
+        regional_mesh::apply_palette(&original.paint, art.palette, &mut colors);
+        let alternate = regional_mesh::build(name, &art).expect("alternative skin");
+        assert!(
+            colors != original.mesh.colors,
+            "{name} retained every pigment"
+        );
+        assert!(
+            colors == alternate.mesh.colors,
+            "{name} lost a painted blend"
+        );
+        regional_mesh::apply_palette(&original.paint, normal, &mut colors);
+        assert!(colors == original.mesh.colors, "{name} failed to restore");
+    }
+}
+
+#[test]
+fn swimming_tail_forks_bend_at_the_spine() {
+    for &(_, name) in ROSTER {
+        if super::gait(name) != Some(super::Gait::Swim) {
+            continue;
+        }
+        let rig = fixture(name);
+        let base = rig.joints[RIGHT].bind.translation;
+        let fork = rig.joints[RIGHT_TIP].bind.translation;
+        assert!(fork.z < base.z - 0.15, "{name} tail needs a rear hinge");
+        for fin in [LEFT_FOOT, RIGHT_FOOT] {
+            let mut anchored = false;
+            let mut free = false;
+            for (indices, weights) in rig.joint_indices.iter().zip(&rig.joint_weights) {
+                if usize::from(indices[0]) == fin {
+                    anchored |= usize::from(indices[1]) == BODY && weights[1] == 1.;
+                    free |= weights[0] == 1.;
+                }
+            }
+            assert!(
+                anchored && free,
+                "{name} fin {fin} needs an attached root and a free tip"
+            );
+        }
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
+        for frame in 0..32 {
+            let phase = TAU * frame as f32 / 32.;
+            rig.sample_swimming(0., phase, 1., &mut pose);
+            rig.skin_matrices_into(&pose, &mut matrices)
+                .expect("swimming skin matrices");
+            let seam = matrices[RIGHT].transform_point3(fork);
+            let attachment = matrices[RIGHT_TIP].transform_point3(fork);
+            assert!(seam.abs_diff_eq(attachment, 0.0001), "{name} tail detached");
+        }
+    }
+}
+
+#[test]
+fn field_gaze_leads_the_body_without_turning_planted_feet() {
+    let rig = fixture("kindlit");
+    let bind: Vec<_> = rig.joints.iter().map(|joint| joint.bind).collect();
+    for side in [-1., 1.] {
+        let mut pose = bind.clone();
+        super::look_into_turn(&mut pose, 0.48 * side, 1.);
+        let forward = |index: usize| side * (pose[index].rotation * Vec3::Z).x;
+        assert!(forward(HEAD) > forward(CREST));
+        assert!(forward(CREST) > forward(BODY));
+        assert!(forward(BODY) > 0.);
+        assert_eq!(pose[LEFT_FOOT], bind[LEFT_FOOT]);
+        assert_eq!(pose[RIGHT_FOOT], bind[RIGHT_FOOT]);
+    }
+}
+
+#[test]
+fn breathing_and_reactions_move_the_silhouette_without_sliding_the_soles() {
+    for name in ["pouchid", "kindlit", "birchit", "voyagear", "knotitan"] {
+        let rig = fixture(name);
+        let bind: Vec<_> = rig.joints.iter().map(|joint| joint.bind).collect();
+        let mut pose = bind.clone();
+        let mut matrices = vec![Mat4::IDENTITY; pose.len()];
+        for clip in Clip::ALL {
+            let mut peak = 0.0_f32;
+            let mut previous = bind[HEAD].translation;
+            for frame in 0..=64 {
+                let t = frame as f32 / 64.;
+                rig.sample_into(
+                    clip,
+                    rig.clip(clip).duration * t,
+                    Playback::Clamp,
+                    &mut pose,
+                )
+                .expect("sample key or halfway between keys");
+                if frame == 0 || frame == 64 {
+                    assert_eq!(pose, bind);
+                }
+                let head = pose[HEAD].translation;
+                assert!(
+                    head.distance(previous) < 0.035,
+                    "{name} discontinuity in {clip:?}"
+                );
+                previous = head;
+                if clip == Clip::Attack && frame == 10 {
+                    assert!(
+                        head.z - bind[HEAD].translation.z < -0.06,
+                        "{name} missing anticipation"
+                    );
+                }
+                if clip == Clip::Attack && frame == 32 {
+                    assert!(
+                        head.z - bind[HEAD].translation.z > 0.14,
+                        "{name} missing lunge"
+                    );
+                    assert!(
+                        pose[CREST].translation.z - bind[CREST].translation.z
+                            > head.z - bind[HEAD].translation.z
+                    );
+                }
+                if clip == Clip::Hit && frame == 16 {
+                    assert!(
+                        head.z - bind[HEAD].translation.z < -0.14,
+                        "{name} missing recoil"
+                    );
+                }
+                rig.skin_matrices_into(&pose, &mut matrices)
+                    .expect("matrices");
+                for (i, &point) in rig.neutral.positions.iter().enumerate() {
+                    let p = rig.skin_point(i, &matrices);
+                    let delta = p.distance(Vec3::from_array(point));
+                    if point[1] == 0. {
+                        assert!(delta < 0.00001, "{name} planted foot moved by {delta}");
+                    }
+                    assert!(p.y >= -0.00001, "{name} crossed the floor in {clip:?}");
+                    if point[1] == 1. {
+                        peak = peak.max(delta);
+                    }
+                }
+            }
+            let minimum = if clip == Clip::Idle { 0.055 } else { 0.17 };
+            assert!(peak > minimum, "{name} {clip:?} moved only {peak}");
+        }
+    }
+}
+
+#[test]
+fn field_contacts_cancel_forward_travel_and_recover_in_the_air() {
+    for (name, contact) in [("pouchid", 0.33), ("kindlit", 0.40), ("birchit", 0.56)] {
+        let rig = fixture(name);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        let mut highest = 0.0_f32;
+        for tick in 0..=96 {
+            let t = tick as f32 / 96.;
+            rig.sample_locomotion(t * 0.4, t * TAU, 1., &mut pose);
+            let left = pose[LEFT_FOOT].translation - rig.joints[LEFT_FOOT].bind.translation;
+            let right = pose[RIGHT_FOOT].translation - rig.joints[RIGHT_FOOT].bind.translation;
+            if t < contact {
+                let travel = t * rig.walk_cycle;
+                assert!((left.z + travel - 0.5 * contact * rig.walk_cycle).abs() < 0.00001);
+                assert_eq!(left.y, 0.);
+            }
+            if name == "pouchid" {
+                assert_eq!(left, right, "both feet hop together");
+            } else if tick == 24 {
+                assert!(right.y > 0.06, "opposite foot should recover");
+            }
+            highest = highest.max(left.y);
+        }
+        assert!(highest > 0.09);
+        rig.sample_locomotion(0., 1.8, 0., &mut pose);
+        for (joint, bind) in pose.iter().zip(&rig.joints) {
+            assert_eq!(*joint, bind.bind);
+        }
+    }
+}
+
+fn sample(rig: &SpeciesRig, clip: Clip, phase: f32) -> Vec<Transform> {
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    rig.sample_into(
+        clip,
+        phase * rig.clip(clip).duration,
+        Playback::Loop,
+        &mut pose,
+    )
+    .expect("regional clip");
+    pose
+}
+
+#[test]
+fn idle_loop_preserves_velocity_through_neutral_and_wraps_all_hinges() {
+    for name in [
+        "kindlit",
+        "pouchid",
+        "birchit",
+        "hushbat",
+        "rustlebee",
+        "kettlurk",
+        "pikeling",
+        "knotitan",
+    ] {
+        let rig = fixture(name);
+        let before = sample(&rig, Clip::Idle, -0.004);
+        let after = sample(&rig, Clip::Idle, 0.004);
+        let seam = sample(&rig, Clip::Idle, 1.);
+        for (index, joint) in rig.joints.iter().enumerate() {
+            assert_eq!(seam[index], joint.bind, "loop endpoint {}", joint.name);
+            let incoming = joint.bind.translation - before[index].translation;
+            let outgoing = after[index].translation - joint.bind.translation;
+            assert!(
+                incoming.abs_diff_eq(outgoing, 1e-5),
+                "{} translation popped",
+                joint.name
+            );
+            let turn = before[index].rotation * after[index].rotation;
+            assert!(
+                turn.abs_diff_eq(Quat::IDENTITY, 1e-5),
+                "{} rotation popped",
+                joint.name
+            );
+        }
+    }
+}
+
+#[test]
+fn floating_species_clear_the_floor_between_breaths_and_during_windup() {
+    for name in ["mispair", "wreckquiem", "polarisma", "barbelisk", "rillbow"] {
+        let rig = fixture(name);
+        let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
+        for clip in [Clip::Idle, Clip::Attack] {
+            for frame in 0..128 {
+                let pose = sample(&rig, clip, frame as f32 / 128.);
+                rig.skin_matrices_into(&pose, &mut matrices)
+                    .expect("floating pose");
+                for (i, point) in rig.neutral.positions.iter().enumerate() {
+                    if point[1] < 0.3 {
+                        let y = rig.skin_point(i, &matrices).y;
+                        assert!(
+                            y >= -0.00001,
+                            "{name} dipped to {y} at {clip:?} frame {frame}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn hopping_returns_to_contact_without_a_wrist_or_torso_snap() {
+    let rig = fixture("pouchid");
+    let cycle = |t: f32| {
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        rig.sample_locomotion(0., TAU * t, 1., &mut pose);
+        pose
+    };
+    for contact in [0.33, 1.] {
+        let before = cycle(contact - 0.001);
+        let at = cycle(contact);
+        let after = cycle(contact + 0.001);
+        for i in [BODY, HEAD, LEFT, RIGHT_TIP, LEFT_FOOT] {
+            let incoming = at[i].rotation * before[i].rotation.conjugate();
+            let outgoing = after[i].rotation * at[i].rotation.conjugate();
+            assert!(
+                incoming.abs_diff_eq(outgoing, 0.0001),
+                "joint {i} snapped at {contact}"
+            );
+            let approach = at[i].translation - before[i].translation;
+            let departure = after[i].translation - at[i].translation;
+            assert!(
+                approach.abs_diff_eq(departure, 0.0001),
+                "joint {i} slid at {contact}"
+            );
+        }
+    }
+}
+
+#[test]
+fn family_gestures_read_in_the_first_two_beats_and_drive_distinct_attacks() {
+    let kindlit = fixture("kindlit");
+    let pouchid = fixture("pouchid");
+    let voyagear = fixture("voyagear");
+    let stalk = sample(&kindlit, Clip::Idle, 0.36);
+    let flower = sample(&pouchid, Clip::Idle, 0.62);
+    let paddle = sample(&voyagear, Clip::Idle, 0.36);
+    assert!(stalk[HEAD].translation.y < kindlit.joints[HEAD].bind.translation.y - 0.08);
+    let spread = |pose: &[Transform]| pose[RIGHT_CREST].translation.x - pose[CREST].translation.x;
+    assert!(spread(&flower) - spread(&sample(&pouchid, Clip::Idle, 0.)) > 0.075);
+    assert!(paddle[LEFT].translation.z - paddle[RIGHT].translation.z > 0.09);
+    let whirl = sample(&fixture("kettlurk"), Clip::Idle, 0.08);
+    assert!(whirl[RIGHT].translation.z - whirl[LEFT].translation.z > 0.18);
+    let blossom = sample(&pouchid, Clip::Attack, 0.5);
+    let stroke = sample(&voyagear, Clip::Attack, 0.5);
+    assert!(blossom[BODY].rotation.y > 0.10 && stroke[BODY].rotation.y < -0.10);
+    let recoil = sample(&kindlit, Clip::Hit, 0.25);
+    let rebound = sample(&kindlit, Clip::Hit, 0.67);
+    assert!(recoil[HEAD].translation.z - kindlit.joints[HEAD].bind.translation.z < -0.16);
+    assert!(rebound[HEAD].translation.z - kindlit.joints[HEAD].bind.translation.z > 0.04);
+}
+
+#[test]
+fn wingbeats_flex_the_weighted_tip_and_change_cadence_by_family() {
+    for (name, beats) in [("silohawk", 4), ("hushbat", 6), ("rustlebee", 9)] {
+        let rig = fixture(name);
+        let tip = rig
+            .neutral
+            .positions
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| {
+                rig.joint_indices[*i][0] as usize == RIGHT_TIP && rig.joint_weights[*i][0] > 0.9
+            })
+            .max_by(|(_, a), (_, b)| a[0].total_cmp(&b[0]))
+            .map(|(i, _)| i)
+            .expect("outermost weighted wing point");
+        let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
+        let mut low = f32::INFINITY;
+        let mut high = f32::NEG_INFINITY;
+        let mut bend = 0.0_f32;
+        let mut rises = 0;
+        let mut raised = false;
+        for frame in 0..=192 {
+            let pose = sample(&rig, Clip::Idle, frame as f32 / 192.);
+            rig.skin_matrices_into(&pose, &mut matrices)
+                .expect("wing matrices");
+            let point = rig.skin_point(tip, &matrices);
+            low = low.min(point.y);
+            high = high.max(point.y);
+            bend = bend.max(pose[RIGHT_TIP].rotation.angle_between(pose[RIGHT].rotation));
+            let up = pose[RIGHT].rotation.z > 0.02;
+            rises += usize::from(up && !raised);
+            raised = up;
+        }
+        assert_eq!(rises, beats, "{name} flap count");
+        assert!(bend > 0.45, "{name} rigid wing");
+        assert!(high - low > 0.18, "{name} lost silhouette motion");
+    }
+}
+
+#[test]
+fn swimmers_use_synchronized_feet_alternating_paddles_or_tail_propulsion() {
+    for name in ["contrakett", "voyagear", "musketunge"] {
+        let rig = fixture(name);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        rig.sample_swimming(0., 0., 1., &mut pose);
+        let reach = pose[LEFT].translation.z - pose[RIGHT].translation.z;
+        if name == "voyagear" {
+            assert!(reach > 0.28);
+        } else if name == "contrakett" {
+            assert!(reach.abs() < 0.001 && pose[LEFT].translation.z > 0.10);
+        }
+        rig.sample_swimming(0., TAU * 0.25, 1., &mut pose);
+        match name {
+            "contrakett" => assert!(
+                pose[LEFT_FOOT].translation.z < -0.11 && pose[RIGHT_FOOT].translation.z < -0.11
+            ),
+            "voyagear" => assert!(
+                pose[LEFT_FOOT].translation.z < -0.11 && pose[RIGHT_FOOT].translation.z > 0.11
+            ),
+            _ => assert!(pose[RIGHT_TIP].rotation.angle_between(pose[RIGHT].rotation) > 0.35),
+        }
+        for tick in 0..=60 {
+            let t = tick as f32 / 60.;
+            rig.sample_swimming(t * rig.clip(Clip::Idle).duration, TAU * t, 1., &mut pose);
+            assert!(
+                pose[0].translation.y.abs() < 0.02,
+                "excessive root lift for {name}"
+            );
+        }
+        rig.sample_swimming(0., 2., 0., &mut pose);
+        for (joint, bind) in pose.iter().zip(&rig.joints) {
+            assert_eq!(*joint, bind.bind);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_RENDER_TEST_PACK containing all active Minnesota species"]
+fn active_pack_species_share_live_battle_and_field_skins() {
+    use crystal_render_api::VisualPokemonModelPalette;
+
+    // The pack stores two RGB555 rows in shiny.pal. Both portraits use
+    // white and black endpoints around these two replacement pigments.
+    fn shiny_palette(bytes: &[u8]) -> [[u8; 3]; 4] {
+        let mut palette = [[255; 3], [0; 3], [0; 3], [0; 3]];
+        let mut rows = std::str::from_utf8(bytes)
+            .expect("shiny palette text")
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("RGB"));
+        for pigment in &mut palette[1..3] {
+            let mut values = rows.next().expect("shiny RGB row").split(',');
+            for channel in pigment {
+                let value: u8 = values
+                    .next()
+                    .expect("shiny channel")
+                    .trim()
+                    .parse()
+                    .expect("RGB555 value");
+                assert!(value <= 31);
+                *channel = (value << 3) | (value >> 2);
+            }
+            assert!(values.next().is_none());
+        }
+        assert!(rows.next().is_none());
+        palette
+    }
+
+    let path = std::env::var_os("CRYSTAL_RENDER_TEST_PACK").expect("regional pack path");
+    let pack =
+        crystal_assets::read_verified_compiled_game_pack(path).expect("verified regional pack");
+    let mut cold = Vec::new();
+    let mut vertices = 0;
+    for &(id, token) in ROSTER {
+        assert!(pack.data().pokemon.contains_key(id), "missing {id}");
+        let height = pack.data().pokedex_entries[id].height_digits;
+        assert!(height > 0 && height % 100 < 12, "invalid size for {id}");
+        let start = Instant::now();
+        assert!(
+            prepare_regional_species(id, |key| pack.runtime_files().get(key).cloned()),
+            "{id}"
+        );
+        cold.push(start.elapsed());
+        assert!(prepare_regional_species(id, |_| panic!(
+            "cached skin reread for {id}"
+        )));
+        let rig = species_rig::for_species(id).expect("modeled battle skin");
+        assert_eq!(rig.species.name(), token);
+        let field_rig = species_rig::motion::world_rig(rig);
+        assert!(std::ptr::eq(rig, field_rig));
+        let mut art = RegionalSpeciesArt::read(token, |key| pack.runtime_files().get(key).cloned())
+            .expect("complete normal art bank");
+        let normal = art.palette;
+        let shiny = pack
+            .runtime_files()
+            .get(&format!("gfx/pokemon/{token}/shiny.pal"))
+            .expect("shiny palette in verified pack");
+        art.palette = shiny_palette(shiny);
+        let mut palette = VisualPokemonModelPalette {
+            normal,
+            appearance: art.palette,
+        };
+        let mut variant = crate::pokemon_appearance::mesh(&rig.neutral, palette, Some(rig));
+        let reference = regional_mesh::build(token, &art).expect("direct shiny reference");
+        assert!(
+            variant.colors != rig.neutral.colors,
+            "{id} static shiny colors"
+        );
+        assert!(
+            variant == reference.mesh,
+            "{id} shiny paint or geometry mismatch"
+        );
+        palette.appearance = normal;
+        crate::pokemon_appearance::apply_palette(&mut variant.colors, palette, Some(field_rig));
+        assert!(
+            variant == rig.neutral,
+            "{id} failed to restore the normal skin"
+        );
+        assert_eq!(
+            crate::authored_actor_source(&format!("species:{id}:icon_monster")),
+            Some(id)
+        );
+        let icon = pack.data().menu_icons[id].to_ascii_lowercase();
+        assert_eq!(
+            crate::authored_actor_source(&format!("species:{id}:{icon}")),
+            Some(id),
+            "{id} using {icon}"
+        );
+        assert_eq!(
+            crate::authored_actor_source(&format!("species:{id}:pokemon_overworld:{token}:normal")),
+            Some(id)
+        );
+        vertices += rig.neutral.positions.len();
+        check_skin(rig);
+    }
+    cold.sort_unstable();
+    eprintln!(
+        "{} skins, {} vertices, median first use {:?}, p95 {:?}",
+        ROSTER.len(),
+        vertices,
+        cold[cold.len() / 2],
+        cold[cold.len() * 95 / 100]
+    );
+    assert!(
+        crate::authored_actor_source("species:KINDLIT:pokemon_overworld:birchit:normal").is_none()
+    );
+
+    let mut app = battle_view::tests::headless_battle_app();
+    {
+        let mut frame = app.world_mut().resource_mut::<VisualBattleFrame>();
+        frame.map_id = Arc::from("MnDevilsKettle");
+        for (battler, name) in frame
+            .battlers
+            .iter_mut()
+            .flatten()
+            .zip(["VOYAGEAR", "KETTLURK"])
+        {
+            battler.species_id = Arc::from(name);
+            let digits = pack.data().pokedex_entries[name].height_digits;
+            battler.pokedex_size_m = Some(f32::from(digits / 100 * 12 + digits % 100) * 0.0254);
+        }
+    }
+    app.update();
+    app.update();
+    let status = app.world().resource::<BattleViewStatus>();
+    assert!(status.active, "{status:?}");
+    assert_eq!(status.modeled_species, ["VOYAGEAR", "KETTLURK"]);
+    assert!(status.source_art_species.is_empty());
+}

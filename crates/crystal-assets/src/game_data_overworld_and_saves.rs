@@ -104,8 +104,16 @@ impl GameDataSet {
                 .is_engine_flag_set("ENGINE_BUG_CONTEST_TIMER")
                 .map_err(|error| anyhow::anyhow!("read Bug Contest timer flag: {error}"))?;
         let music = match mode {
-            MovementMode::Bike => Some("MUSIC_BICYCLE".to_string()),
-            MovementMode::Surf | MovementMode::SurfPika => Some("MUSIC_SURF".to_string()),
+            MovementMode::Bike => Some(
+                self.minnesota_cue(map_name, "MUSIC_MN_FREEWHEEL")
+                    .unwrap_or("MUSIC_BICYCLE")
+                    .to_string(),
+            ),
+            MovementMode::Surf | MovementMode::SurfPika => Some(
+                self.minnesota_cue(map_name, "MUSIC_MN_FOLLOWING_WAKES")
+                    .unwrap_or("MUSIC_SURF")
+                    .to_string(),
+            ),
             MovementMode::Normal | MovementMode::Skate if bug_contest_ranking => {
                 Some("MUSIC_BUG_CATCHING_CONTEST_RANKING".to_string())
             }
@@ -1212,7 +1220,17 @@ impl GameDataSet {
                 });
             } else {
                 let canoe_launch = forced_direction.is_none()
-                    && self.prepare_canoe_step(&staged_state, &mut staged_session, direction)?;
+                    && (continuous_step || staged_session.player.facing == direction)
+                    && self.can_launch_canoe(
+                        &staged_state,
+                        &staged_session.map,
+                        &staged_session.tileset,
+                        staged_session.player,
+                        direction,
+                    )?;
+                if canoe_launch {
+                    staged_session.player.mode = MovementMode::Surf;
+                }
                 let options = StepOptions {
                     running: !canoe_launch
                         && self.running_shoes != Some(false)
@@ -1327,6 +1345,26 @@ impl GameDataSet {
                         .script_runtime
                         .memory
                         .remove(crystal_core::systems::field_moves::CANOE_ACTIVE_MEMORY);
+                }
+                // A power stroke shortens the same single-tile crossing.
+                // Launch, landing and forced movement keep their own timing.
+                if input_mask & B_PAD_B != 0
+                    && forced_direction.is_none()
+                    && ledge_jump.is_none()
+                    && movement_mode_before == MovementMode::Surf
+                    && let Some(StepOutcome::Moved {
+                        speed_multiplier, ..
+                    }) = movement.as_mut()
+                    && self.is_canoe_mounted(
+                        &staged_state,
+                        &staged_session.map.name,
+                        staged_session.player.mode,
+                    )
+                {
+                    *speed_multiplier = 2;
+                    staged_session.player_last_tile_occupied_until_frame = staged_session
+                        .frame
+                        .saturating_add(u64::from(8 / *speed_multiplier) - 1);
                 }
                 if ledge_jump.is_none()
                     && let Some(permission) = tile_forced_permission

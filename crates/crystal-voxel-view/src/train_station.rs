@@ -1,19 +1,14 @@
-//! Authored, presentation-only fixtures from Crystal's Magnet Train stations.
+//! Presentation-only fixtures for the Magnet Train and Glacier Line stations.
+
+#[path = "mesh/train_station_source.rs"]
+pub(crate) mod source;
 
 use crystal_render_api::VisualTileSource;
 
 pub(crate) const FLOOR_TILE: u16 = 0x3d;
 
 pub(crate) fn supports_map(map_id: &str) -> bool {
-    matches!(
-        map_id,
-        "GoldenrodMagnetTrainStation"
-            | "SaffronMagnetTrainStation"
-            | "MnDetroitLakesStation"
-            | "MnStCloudStation"
-            | "MnStPaulUnionDepot"
-            | "MnWinonaStation"
-    )
+    source::layout(map_id).is_some()
 }
 
 /// Blocks $01 and $02 contain separate 16x16 waiting-room chairs in row
@@ -93,10 +88,10 @@ pub(crate) fn planter_drawing_local(
     (s.tile_index == expected[x as usize]).then_some((x, y, 2, height))
 }
 
-/// Goldenrod's four ticket boxes form one complete east-wall bank across
-/// blocks $2c/$2d. Preserve the entire drawing, including its bottom cap.
+/// Goldenrod and Union Depot share a four-box bank across blocks $2c/$2d.
+/// Preserve the entire drawing, including its bottom cap.
 pub(crate) fn ticket_box_local(map: &str, s: &VisualTileSource) -> Option<(u8, u8, usize, usize)> {
-    if map != "GoldenrodMagnetTrainStation"
+    if !matches!(map, "GoldenrodMagnetTrainStation" | "MnStPaulUnionDepot")
         || s.tileset_id.as_ref() != "train_station"
         || !(2..=3).contains(&s.subtile_column)
         || s.subtile_row >= 4

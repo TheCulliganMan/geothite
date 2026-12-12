@@ -90,7 +90,7 @@ fn battle_anim_gust_foreground_survives_hud_clear_at_source_frames_58_and_67() {
             let uncleared = render_pc_audit_canvas(&mut world, &images, &label);
             {
                 let mut commands = Commands::new(&mut queue, &world);
-                spawn_visible_battle_hud_clear(&mut commands, &shell);
+                spawn_visible_battle_hud_clear(&mut commands, &shell, None);
             }
             queue.apply(&mut world);
             world.insert_resource(images);

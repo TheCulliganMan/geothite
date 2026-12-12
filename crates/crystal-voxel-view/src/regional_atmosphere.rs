@@ -1,7 +1,10 @@
 //! Continuous outdoor lighting in authored source coordinates.
+#[path = "regional_atmosphere/palette.rs"]
+pub(super) mod palette;
 use bevy::color::ColorToComponents;
 use bevy::prelude::{Color, Vec2, Vec3};
 use crystal_render_api::{VisualActorId, VisualWorldFrame};
+use palette::LightPair;
 
 // Eight gameplay cells on either side of a connected edge. Source rectangles,
 // rather than the active map label or elapsed time, own the transition.
@@ -9,6 +12,7 @@ const BLEND_RADIUS: f32 = 16.0;
 
 #[derive(Clone, Copy)]
 pub(super) struct RegionalAtmosphere {
+    pub light: LightPair,
     pub sun_tint: Color,
     pub haze_scale: f32,
     pub fog_start: f32,
@@ -16,19 +20,37 @@ pub(super) struct RegionalAtmosphere {
 }
 
 fn for_map(map: &str) -> RegionalAtmosphere {
-    let sun_tint = if matches!(map, "Route29" | "NewBarkTown") {
+    let sun_tint = if crate::minnesota::snowy(map) {
+        Color::srgb(0.86, 0.93, 1.0)
+    } else if matches!(
+        map,
+        "Route29"
+            | "NewBarkTown"
+            | "MnWinona"
+            | "MnMankato"
+            | "MnMoorhead"
+            | "MnR02C00R00"
+            | "MnR16C00R00"
+            | "MnR16C01R00"
+    ) {
         Color::srgb(1.0, 0.94, 0.82)
     } else if crate::environment_fx::coastal_map(map) {
         Color::srgb(0.89, 0.96, 1.0)
     } else {
         Color::WHITE
     };
-    let (haze_scale, fog_start, fog_end) = if map.starts_with("Route") {
+    let (haze_scale, fog_start, fog_end) = if matches!(map, "MnGrandMarais" | "MnDuluth") {
+        // Hold contrast across the harbor, beyond the longest town orbit.
+        (0.42, 42.0, 86.0)
+    } else if crate::minnesota::shore(map) {
+        (0.65, 27.0, 60.0)
+    } else if map.starts_with("Route") || crate::minnesota::route(map) {
         (0.12, 32.0, 64.0)
     } else {
         (1.0, 24.0, 56.0)
     };
     RegionalAtmosphere {
+        light: LightPair::outside(map),
         sun_tint,
         haze_scale,
         fog_start,
@@ -68,6 +90,8 @@ pub(super) fn sample(frame: &VisualWorldFrame) -> Option<RegionalAtmosphere> {
 fn sample_at(frame: &VisualWorldFrame, point: Vec2) -> Option<RegionalAtmosphere> {
     let mut total = 0.0;
     let mut sun = Vec3::ZERO;
+    let mut key = Vec3::ZERO;
+    let mut fill = Vec3::ZERO;
     let (mut haze, mut start, mut end) = (0.0, 0.0, 0.0);
     for region in frame.source_regions.iter() {
         if region.size.x == 0 || region.size.y == 0 {
@@ -82,6 +106,8 @@ fn sample_at(frame: &VisualWorldFrame, point: Vec2) -> Option<RegionalAtmosphere
         let t = 1.0 - distance / BLEND_RADIUS;
         let weight = t * t * (3.0 - 2.0 * t);
         let style = for_map(&region.map_id);
+        key += style.light.key * weight;
+        fill += style.light.fill * weight;
         sun += style.sun_tint.to_linear().to_vec4().truncate() * weight;
         haze += style.haze_scale * weight;
         start += style.fog_start * weight;
@@ -93,6 +119,10 @@ fn sample_at(frame: &VisualWorldFrame, point: Vec2) -> Option<RegionalAtmosphere
     }
     sun /= total;
     Some(RegionalAtmosphere {
+        light: LightPair {
+            key: key / total,
+            fill: fill / total,
+        },
         sun_tint: Color::linear_rgb(sun.x, sun.y, sun.z),
         haze_scale: haze / total,
         fog_start: start / total,
@@ -127,6 +157,8 @@ mod tests {
     }
 
     fn assert_same(a: RegionalAtmosphere, b: RegionalAtmosphere) {
+        assert!(a.light.key.abs_diff_eq(b.light.key, 0.000001));
+        assert!(a.light.fill.abs_diff_eq(b.light.fill, 0.000001));
         assert!(
             a.sun_tint
                 .to_linear()

@@ -6,6 +6,203 @@ fn northstar_client_clock_selection_preserves_other_pack_policy() {
     assert!(!requires_native_server_clock(false, false));
 }
 
+/// Read-only samples of the production renderer. There are no input,
+/// controller, audio or gameplay systems in this app.
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK pointing to Keepsakes or later"]
+fn northstar_modeled_opening_surfaces() {
+    use crystal_voxel_view::VoxelViewSettings;
+    let (root, runtime) = northstar_opening_test_runtime();
+    assert!(keepsakes_movie::enabled(&runtime));
+    let spawn = runtime.title_new_game_spawn_identifier().expect("spawn");
+    let mut shell = initialize_bevy_runtime_shell(
+        root,
+        runtime,
+        BevyShellStart::Title {
+            spawn_identifier: spawn,
+            save_path: None,
+        },
+        BevyShellConfig::default(),
+    )
+    .expect("title shell");
+    let mut app = App::new();
+    let title_source = crate::open_runtime_image(
+        shell
+            .asset_root
+            .runtime_assets()
+            .join("gfx/title/northstar.png"),
+    )
+    .expect("pack title")
+    .to_rgba8();
+    let expected_prompt = northstar_title_region(&title_source, (47, 133, 67, 7));
+    let stage = northstar_title_scene::Scene::new(title_source, northstar_volume::View::Modeled)
+        .expect("modeled stage");
+    // Sample the full loop, including the wrap. A whole joint jumping by
+    // multiple native pixels previously displaced over 1,700 bright pixels
+    // at once. Compare visible channel changes as well as raw motion.
+    let mut previous = stage.compose(659);
+    let mut peak = 0;
+    for tick in 180..660 {
+        let next = stage.compose(tick);
+        let changed = next
+            .pixels()
+            .zip(previous.pixels())
+            .filter(|(a, b)| (0..3).any(|i| a[i].abs_diff(b[i]) >= 24))
+            .count();
+        assert!(changed < 1100, "discontinuous movement at tick {tick}");
+        assert!(
+            northstar_changed_pixels(&previous, &next) > 100,
+            "stalled at {tick}"
+        );
+        peak = peak.max(changed);
+        previous = next;
+    }
+    assert!(peak > 100, "the pose and material highlights both move");
+    let movie = keepsakes_movie::Movie::load(&shell.asset_root, northstar_volume::View::Modeled)
+        .expect("movie");
+    assert_eq!(keepsakes_movie::FRAMES, 2060);
+    // Bracket every cut and sample motion within each scene. The three
+    // Winona jumps crest at ticks 328, 372 and 416.
+    for checkpoints in [
+        [20, 45, 65, 100, 122, 147, 159],
+        [160, 205, 290, 328, 372, 416, 479],
+        [480, 527, 583, 633, 680, 749, 799],
+        [800, 847, 903, 953, 1000, 1069, 1119],
+        [1120, 1167, 1223, 1273, 1320, 1389, 1439],
+        [1440, 1490, 1544, 1560, 1620, 1696, 1759],
+        [1760, 1814, 1841, 1900, 1960, 2012, 2059],
+    ] {
+        let mut distinct = BTreeSet::new();
+        for tick in checkpoints {
+            let frame = movie.frame(tick);
+            assert!(frame.pixels().all(|p| p[3] == 255));
+            assert!(
+                frame.pixels().filter(|p| p[1] > 120).count() > 100,
+                "dark frame at tick {tick}"
+            );
+            // Keep the shadow at depth as well as the bright waterline.
+            if (1544..=1620).contains(&tick) {
+                assert!(
+                    frame.pixels().filter(|p| p[1] < 45).count() > 1000,
+                    "lost underwater contrast at tick {tick}"
+                );
+            }
+            if tick == keepsakes_movie::FRAMES - 1 {
+                assert_eq!(frame, stage.landing());
+            }
+            if let Some(directory) = std::env::var_os("CRYSTAL_NORTHSTAR_REVIEW_DIR") {
+                std::fs::create_dir_all(&directory).expect("review directory");
+                frame
+                    .save(PathBuf::from(directory).join(format!("3d-movie-{tick}.png")))
+                    .expect("movie image");
+            }
+            assert!(distinct.insert(frame.into_raw()), "repeated pose at {tick}");
+        }
+    }
+    shell.intro_screen = None;
+    shell.intro_display_screen = None;
+    shell.splash_screen = None;
+    shell.title_menu.as_mut().expect("title").northstar_opening =
+        Some(northstar_opening::Opening::new(true));
+    app.insert_resource(shell)
+        .insert_resource(VoxelViewSettings {
+            enabled: true,
+            ..Default::default()
+        })
+        .init_resource::<Assets<Image>>()
+        .init_resource::<RenderedViewport>()
+        .init_resource::<RenderedTilesetArt>()
+        .add_systems(Update, render_playfield);
+    let capture = |app: &mut App, label: &str| {
+        app.update();
+        assert_eq!(app.world().resource::<BevyRuntimeShell>().last_error, None);
+        review_northstar_presented_frame(app, label);
+        let art = app.world().resource::<RenderedTilesetArt>();
+        let id = art
+            .intro_presented_surface
+            .as_ref()
+            .expect("retained LCD")
+            .handle
+            .id();
+        let pixels = app
+            .world()
+            .resource::<Assets<Image>>()
+            .get(id)
+            .expect("LCD")
+            .data
+            .clone()
+            .expect("pixels");
+        assert!(pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
+        (id, pixels)
+    };
+    let initial = capture(&mut app, "3d-title");
+    assert_eq!(initial, capture(&mut app, "3d-still"));
+    assert_eq!(
+        northstar_title_region(&initial.1, (47, 133, 67, 7)),
+        expected_prompt
+    );
+    app.world_mut().resource_mut::<VoxelViewSettings>().enabled = false;
+    let classic = capture(&mut app, "classic-title");
+    assert_eq!(initial.0, classic.0, "stable surface on view switch");
+    assert!(northstar_changed_pixels(&initial.1, &classic.1) > 5000);
+    app.world_mut().resource_mut::<VoxelViewSettings>().enabled = true;
+    assert_eq!(initial, capture(&mut app, "3d-title-return"));
+    let mut previous = initial.1;
+    for frame in 181..=185 {
+        let opening = northstar_opening::Opening {
+            frame,
+            reduced_motion: false,
+        };
+        app.world_mut()
+            .resource_mut::<BevyRuntimeShell>()
+            .title_menu
+            .as_mut()
+            .expect("title")
+            .northstar_opening = Some(opening);
+        let (id, pixels) = capture(&mut app, &format!("3d-title-{frame}"));
+        assert_eq!(id, initial.0);
+        assert!(northstar_changed_pixels(&previous, &pixels) > 100);
+        previous = pixels;
+    }
+    for (index, sprite) in ["battle-trainer:mn_prof_tamarack", "JIGLET", "PLAYER"]
+        .into_iter()
+        .enumerate()
+    {
+        let mut intro = empty_visible_oak_intro_sequence(VisibleOakIntroMode::Intro);
+        intro.current_sprite = Some(sprite.into());
+        intro.scene_phase = VisibleOakIntroPhase::Text;
+        intro.current_text = "WINONA".into();
+        intro.visible_chars = 6;
+        {
+            let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+            shell.title_menu = None;
+            shell.pending_oak_intro = Some(intro);
+        }
+        let (id, pixels) = capture(&mut app, &format!("3d-welcome-{index}"));
+        assert_eq!(initial.0, id);
+        let text = 160 * 96 * 4;
+        app.world_mut()
+            .resource_mut::<BevyRuntimeShell>()
+            .pending_oak_intro
+            .as_mut()
+            .expect("welcome fixture")
+            .blink_timer = 15;
+        let (_, moved) = capture(&mut app, &format!("3d-welcome-turn-{index}"));
+        assert_eq!(pixels[text..], moved[text..], "no motion over dialogue");
+        if northstar_opening::prefers_reduced_motion() {
+            assert_eq!(pixels, moved);
+        } else {
+            assert!(northstar_changed_pixels(&pixels[..text], &moved[..text]) > 10);
+        }
+        app.world_mut().resource_mut::<VoxelViewSettings>().enabled = false;
+        let (_, flat) = capture(&mut app, &format!("classic-welcome-{index}"));
+        assert_eq!(pixels[text..], flat[text..], "preserve dialogue window");
+        assert!(northstar_changed_pixels(&pixels[..text], &flat[..text]) > 5000);
+        app.world_mut().resource_mut::<VoxelViewSettings>().enabled = true;
+    }
+}
+
 // Opt-in review through the production keyboard schedule and native compositor.
 #[test]
 #[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK and optional CRYSTAL_NORTHSTAR_REVIEW_DIR"]
@@ -336,7 +533,19 @@ fn enter_northstar_menu_after_sequence(app: &mut App, images: &mut Assets<Image>
     let mut scenes = BTreeSet::new();
     let mut captured = BTreeSet::new();
     let mut heard_opening = false;
-    assert!(shell.splash_screen.is_some() && shell.intro_screen.is_some());
+    let regional = keepsakes_movie::enabled(&shell.runtime);
+    let opening_music = if regional {
+        KEEPSAKES_OPENING_MUSIC
+    } else {
+        "MUSIC_CRYSTAL_OPENING"
+    };
+    let expected = regional.then(|| {
+        keepsakes_movie::Movie::load(&shell.asset_root, northstar_volume::View::Classic)
+            .expect("Northstar movie")
+    });
+    let mut ticks = BTreeSet::new();
+    assert_eq!(shell.splash_screen.is_some(), !regional);
+    assert!(shell.intro_screen.is_some());
     for _ in 0..8000 {
         app.update();
         let shell = app.world().resource::<BevyRuntimeShell>();
@@ -344,9 +553,83 @@ fn enter_northstar_menu_after_sequence(app: &mut App, images: &mut Assets<Image>
             shell.last_error, None,
             "original source movie remains playable"
         );
-        heard_opening |= shell.active_music.as_deref() == Some("MUSIC_CRYSTAL_OPENING");
+        heard_opening |= shell.active_music.as_deref() == Some(opening_music);
         if let Some(intro) = &shell.intro_screen {
-            if shell.splash_screen.is_none() {
+            if let Some(movie) = &expected {
+                assert!(shell.splash_screen.is_none());
+                let tick = shell
+                    .intro_display_screen
+                    .as_ref()
+                    .and_then(|i| i.keepsakes_frame)
+                    .expect("regional film clock");
+                assert!(ticks.insert(tick));
+                assert_eq!(shell.active_music.as_deref(), Some(opening_music));
+                if tick == 0 {
+                    let score = shell
+                        .audio_source_cache
+                        .iter()
+                        .find(|(key, _)| key.audio_id == opening_music)
+                        .map(|(_, pcm)| pcm)
+                        .expect("Minnesota score ready with the first frame");
+                    assert_eq!(score.format.sample_rate_hz, 44_100);
+                    assert_eq!(score.format.channels, 2);
+                    assert_eq!(
+                        keepsakes_movie::FRAMES + northstar_opening::REVEAL_FRAMES,
+                        2240
+                    );
+                    assert_eq!(score.samples.len(), 1_653_911 * 2);
+                    assert_eq!(score.loop_range, None);
+                    assert!(score.samples.iter().any(|s| *s != 0));
+                    if shell.runtime.title_music_id().unwrap() == HEADWATERS_MUSIC {
+                        let cached = |kind, id| {
+                            let cmd = visible_audio_command(shell.runtime.audio(), kind, id)
+                                .expect("declared title cue");
+                            let pcm = shell
+                                .audio_source_cache
+                                .get(&BevyAudioCacheKey::from_command(&cmd))
+                                .expect("title cue ready before the handoff");
+                            assert_eq!(cmd.looped, pcm.loop_range.is_some());
+                            pcm
+                        };
+                        let song = cached(AudioKind::Music, HEADWATERS_MUSIC);
+                        let (start, end) = song.loop_range.expect("repeat after pickup");
+                        assert!(start > 0 && start < end && end <= song.samples.len() / 2);
+                        let chime = cached(AudioKind::SoundEffect, TITLE_ENTRANCE_CHIME);
+                        assert_eq!(chime.loop_range, None);
+                        let mut mixed = chime.samples.to_vec();
+                        keepsakes_score::mix_title_chime(&mut mixed);
+                        assert!(song.samples.iter().zip(mixed).all(|(&note, bell)| {
+                            (i32::from(note) + i32::from(bell)).abs() < 32_767
+                        }));
+                    }
+                }
+                assert!(
+                    shell
+                        .last_audio_events
+                        .iter()
+                        .all(|s| !s.contains("SFX_INTRO") && !s.contains("SUICUNE"))
+                );
+                let indexed = app.world().resource::<RenderedTilesetArt>();
+                let lcd = indexed
+                    .intro_presented_surface
+                    .as_ref()
+                    .expect("retained LCD during film");
+                let images = app.world().resource::<Assets<Image>>();
+                let visible = images
+                    .get(&lcd.handle)
+                    .and_then(|img| img.data.as_ref())
+                    .expect("visible LCD");
+                if tick.is_multiple_of(8) {
+                    assert!(visible.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
+                    assert!(
+                        visible == movie.frame(tick).as_raw(),
+                        "wrong frame at {tick}"
+                    );
+                }
+                if tick.is_multiple_of(2) {
+                    review_northstar_frame(images, lcd, &format!("movie-{tick:04}"));
+                }
+            } else if shell.splash_screen.is_none() {
                 scenes.insert(intro.jumptable_index);
                 if intro.scene_frame_counter >= 16 && captured.insert(intro.jumptable_index) {
                     review_northstar_presented_frame(
@@ -365,11 +648,13 @@ fn enter_northstar_menu_after_sequence(app: &mut App, images: &mut Assets<Image>
         shell.intro_screen.is_none(),
         "original source movie must finish"
     );
-    assert!(
-        scenes.len() >= 20,
-        "run the complete original movie, not a replacement montage"
-    );
-    assert!(heard_opening, "source movie queues its original music");
+    if regional {
+        assert_eq!(ticks.len() as u32, keepsakes_movie::FRAMES);
+        assert!(ticks.contains(&0) && ticks.contains(&(keepsakes_movie::FRAMES - 1)));
+    } else {
+        assert!(scenes.len() >= 20, "run the complete source movie");
+    }
+    assert!(heard_opening, "the movie queues its opening score");
     let current = shell
         .shell
         .snapshot()
@@ -515,11 +800,36 @@ fn enter_northstar_menu_after_sequence(app: &mut App, images: &mut Assets<Image>
         };
         let loop_seam = image_clock == northstar_opening::REVEAL_FRAMES
             || image_clock == northstar_opening::REVEAL_FRAMES + northstar_opening::LOOP_FRAMES - 4;
+        if regional && index < 46 {
+            for subframe in [0, 2] {
+                let tick = keepsakes_movie::FRAMES + index * 4 + subframe;
+                review_northstar_frame(images, &frame, &format!("movie-{tick:04}"));
+            }
+        }
         if capture || loop_seam {
             review_northstar_frame(images, &frame, &format!("animated-title-{index:03}"));
         }
         assert!(images.len() <= 2, "title retains bounded image allocations");
-        northstar_wait(app, 4);
+        // Check every audio tick, including the last one before the reveal.
+        for tick in elapsed_frames..elapsed_frames + 4 {
+            if regional {
+                let shell = app.world().resource::<BevyRuntimeShell>();
+                let ready = tick >= northstar_opening::REVEAL_FRAMES;
+                let music = if ready {
+                    shell.runtime.title_music_id().expect("title music")
+                } else {
+                    opening_music
+                };
+                assert_eq!(shell.active_music.as_deref(), Some(music), "tick {tick}");
+                let chimes = shell
+                    .last_audio_events
+                    .iter()
+                    .filter(|e| e.starts_with("played SoundEffect SFX_TITLE_SCREEN_ENTRANCE "))
+                    .count();
+                assert_eq!(chimes, usize::from(ready), "title chime at tick {tick}");
+            }
+            app.update();
+        }
     }
     assert!(
         reveal_changes > 100,
@@ -668,6 +978,13 @@ fn northstar_original_movie_skip_preserves_title_and_menu() {
         northstar_wait(&mut app, 16);
         let shell = app.world().resource::<BevyRuntimeShell>();
         assert!(shell.intro_screen.is_none(), "source skip cleanup finishes");
+        if keepsakes_movie::enabled(&shell.runtime) {
+            assert_eq!(
+                shell.active_music.as_deref(),
+                Some(shell.runtime.title_music_id().expect("title music")),
+                "skipping the film also skips the remaining score"
+            );
+        }
         assert!(
             !shell
                 .title_menu
@@ -745,6 +1062,13 @@ fn northstar_reduced_motion_starts_at_still_title() {
     )
     .expect("reduced-motion opening shell");
     assert!(shell.splash_screen.is_none() && shell.intro_screen.is_none());
+    assert!(
+        shell
+            .audio_source_cache
+            .keys()
+            .all(|key| key.audio_id != KEEPSAKES_OPENING_MUSIC),
+        "a still title should not synthesize an unused score"
+    );
     let mut app = integrated_shell_test_app(shell);
     app.update();
     let first = {
@@ -762,8 +1086,9 @@ fn northstar_reduced_motion_starts_at_still_title() {
     };
     {
         let shell = app.world().resource::<BevyRuntimeShell>();
-        let mut art = northstar_opening_art::Art::load(&shell.asset_root)
-            .expect("completed native title artwork");
+        let mut art =
+            northstar_opening_art::Art::load(&shell.asset_root, northstar_volume::View::Classic)
+                .expect("completed native title artwork");
         let mut images = Assets::<Image>::default();
         let completed = northstar_opening::Opening {
             frame: northstar_opening::REVEAL_FRAMES,

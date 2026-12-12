@@ -15,12 +15,25 @@ fn authored_roster_has_prompt_and_structurally_distinct_voices() {
         serde_json::from_slice(&std::fs::read(root.join("roster.json")).expect("roster"))
             .expect("roster JSON");
     let programs = book.programs().expect("valid scores");
+    let curation: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(root.join("roster-curation.json")).expect("curation"),
+    )
+    .expect("curation JSON");
+    let retired = curation["retired_families"]
+        .as_array()
+        .expect("retired families")
+        .iter()
+        .map(|family| family["id"].as_str().expect("family id"))
+        .collect::<BTreeSet<_>>();
+    let mut covered = BTreeSet::new();
     let mut structures = BTreeMap::new();
     for family in roster["families"].as_array().expect("families") {
         let id = family["id"].as_str().expect("family id");
-        let Some(design) = book.families.get(id) else {
+        if retired.contains(id) {
+            assert!(!book.families.contains_key(id), "retired cry family {id}");
             continue;
-        };
+        }
+        let design = &book.families[id];
         let mut previous = None;
         for (stage, member) in family["members"]
             .as_array()
@@ -29,7 +42,24 @@ fn authored_roster_has_prompt_and_structurally_distinct_voices() {
             .enumerate()
         {
             let species = member["id"].as_str().expect("species id");
+            covered.insert(species);
             let variant = &design.species[species];
+            // The sound engine adds pitch to an 11-bit period register.
+            // Check the effective frequency, including every point on a glide.
+            for part in programs[species].music_data.channels.values() {
+                for command in &part.commands {
+                    if command.command == "square_note" && command.args[1] != "0" {
+                        let register = command.args[3].parse::<i32>().expect("period")
+                            + i32::from(variant.pitch);
+                        assert!(
+                            (0..2048).contains(&register),
+                            "{species} wraps the pitch register"
+                        );
+                        let hz = 131072.0 / f64::from(2048 - register);
+                        assert!((70.0..=6000.0).contains(&hz), "{species} reaches {hz} Hz");
+                    }
+                }
+            }
             assert!(
                 stage == 0 || variant.score.is_some(),
                 "{species} needs its own evolved score"
@@ -87,6 +117,7 @@ fn authored_roster_has_prompt_and_structurally_distinct_voices() {
             );
         }
     }
+    assert_eq!(covered, programs.keys().map(String::as_str).collect());
 }
 
 #[test]
@@ -160,9 +191,27 @@ fn rare_adults_develop_audibly_through_the_extended_performance() {
         serde_json::from_slice(&std::fs::read(root.join("cry-designs.json")).expect("book"))
             .expect("authored designs");
     let programs = book.programs().expect("valid scores");
-    for id in [
-        "MN_095", "MN_096", "MN_097", "MN_098", "MN_099", "MN_100", "MN_153", "MN_248", "MN_250",
-    ] {
+    let roster: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(root.join("roster.json")).expect("roster"))
+            .expect("roster JSON");
+    let mut adults = 0;
+    for family in roster["families"].as_array().expect("families") {
+        let rare = matches!(family["rarity"].as_str(), Some("legendary" | "mythical"))
+            || family["classification"] == "pseudo_legendary";
+        if !rare
+            || !book
+                .families
+                .contains_key(family["id"].as_str().expect("family id"))
+        {
+            continue;
+        }
+        let adult = family["members"]
+            .as_array()
+            .expect("members")
+            .last()
+            .expect("adult");
+        let id = adult["id"].as_str().expect("species id");
+        adults += 1;
         let pcm = crystal_audio::synth::render(
             &programs[id],
             crystal_audio::synth::SynthContext::cartridge().expect("context"),
@@ -183,6 +232,7 @@ fn rare_adults_develop_audibly_through_the_extended_performance() {
             assert!(energy.sqrt() >= 400.0, "{id}: silent padding at {percent}%");
         }
     }
+    assert!(adults > 0, "the roster must include rare adults");
 }
 
 // Compare articulation and orchestration while deliberately discarding every

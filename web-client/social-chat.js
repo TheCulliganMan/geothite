@@ -1,7 +1,8 @@
-import { loadKeyBindings, keyLabel } from './player-customization.js?v=5';
+import { loadKeyBindings, keyLabel } from './player-customization.js?v=7';
+import { interactionLabels, mountLinkClub } from './link-club.js?v=1';
+import { mountWhispers } from './whisper.js?v=1';
 
 const aliases = { s: 'say', say: 'say', '1': 'general', general: 'general', '2': 'trade', trade: 'trade', '3': 'lfg', lfg: 'lfg' };
-const interactionLabels = { battle: 'Battle', trade: 'Trade', time_capsule: 'Time Capsule' };
 
 export const channelLabels = { say: 'Say', general: '1. General', trade: '2. Trade', lfg: '3. Looking for Group', whisper: 'Whisper' };
 
@@ -98,14 +99,23 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
   panel.setAttribute('aria-label', 'Community');
   panel.innerHTML = `<button class="chat-toggle" type="button" aria-label="Open chat" title="Chat (Enter)" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-3 3V11.5A7.5 7.5 0 0 1 9.5 4h3a7.5 7.5 0 0 1 7.5 7.5Z"/></svg></button>
     <header class="chat-header" hidden><div><strong>Community</strong><span class="chat-status" role="status">Connecting…</span></div><button class="chat-nearby" type="button" aria-expanded="false">Nearby · 0</button><button class="chat-close" type="button" aria-label="Close chat" title="Return to game (Esc)" hidden>Close ×</button></header>
-    <nav class="community-tabs" role="tablist" aria-label="Community" hidden><button type="button" role="tab" data-tab="chat" aria-selected="true" aria-controls="community-chat">Chat</button><button type="button" role="tab" data-tab="social" aria-selected="false" aria-controls="community-social" tabindex="-1">Social</button><button type="button" role="tab" data-tab="leaderboard" aria-selected="false" aria-controls="community-leaderboard" tabindex="-1">Leaderboard</button></nav>
+    <nav class="community-tabs" role="tablist" aria-label="Community" hidden>
+      <button type="button" role="tab" data-tab="chat" aria-selected="true" aria-controls="community-chat">Chat</button>
+      <button type="button" role="tab" data-tab="club" aria-selected="false" aria-controls="community-club" tabindex="-1">Link Club</button>
+      <button type="button" role="tab" data-tab="social" aria-selected="false" aria-controls="community-social" tabindex="-1">Social</button>
+      <button type="button" role="tab" data-tab="leaderboard" aria-selected="false" aria-controls="community-leaderboard" tabindex="-1">Leaderboard</button>
+    </nav>
+    <section id="community-club" role="tabpanel" aria-label="Link Club" hidden></section>
     <section id="community-social" role="tabpanel" aria-label="All users" hidden><div class="community-toolbar"><label class="sr-only" for="social-search">Search all users</label><input id="social-search" type="search" placeholder="Find a trainer…" maxlength="128"><span class="directory-count" aria-live="polite">All users</span></div><div class="directory-list"></div><footer class="directory-pages"><button type="button" data-page="previous">‹ Previous</button><span></span><button type="button" data-page="next">Next ›</button></footer></section>
     <section id="community-leaderboard" role="tabpanel" aria-label="Leaderboard" hidden><div class="community-toolbar"><label class="sr-only" for="leaderboard-metric">Rank by</label><select id="leaderboard-metric"><option value="pvp_wins">PvP · Battles won</option><option value="pvp_battles">PvP · Battles played</option><option value="pve_wins">PvE · Battles won</option><option value="pve_battles">PvE · Battles played</option><option value="trades">Completed player trades</option><option value="party_level">Highest combined party level</option></select></div><div class="leaderboard-list"></div><footer class="leaderboard-pages"><button type="button" data-page="previous">‹ Previous</button><span></span><button type="button" data-page="next">Next ›</button></footer><p class="leaderboard-note">Completed PvP and trades confirmed by both players. PvE totals come from game saves.</p></section>
     <div id="community-chat" class="chat-log" role="log" aria-label="Chat messages" aria-live="polite" aria-relevant="additions"></div>
+    <div class="chat-welcome"><strong>Looking for a battle or trade?</strong><button type="button" data-action="open-club">Find a partner in Link Club ›</button></div>
+    <button type="button" class="chat-latest" hidden>Latest ↓</button>
     <div class="chat-requests" aria-live="polite" aria-relevant="additions removals"></div><div class="chat-actions" hidden></div><div class="chat-players" hidden></div>
     <form hidden><label class="sr-only" for="chat-channel">Channel</label><select id="chat-channel"></select><label class="sr-only" for="chat-message">Message</label><input id="chat-message" autocomplete="off" placeholder="Say something…" enterkeyhint="send" maxlength="600"><button type="submit" aria-label="Send message">Send</button></form>`;
   document.body.append(panel);
   const log = panel.querySelector('.chat-log');
+  const latest = panel.querySelector('.chat-latest');
   const input = panel.querySelector('#chat-message');
   const select = panel.querySelector('#chat-channel');
   const form = panel.querySelector('form');
@@ -116,6 +126,7 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
   let rosterOpen = false;
   let activeTab = 'chat';
   const tabs = panel.querySelector('.community-tabs');
+  const clubPanel = panel.querySelector('#community-club');
   const socialPanel = panel.querySelector('#community-social');
   const boardPanel = panel.querySelector('#community-leaderboard');
   const search = panel.querySelector('#social-search');
@@ -150,11 +161,35 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
   let replyTarget = null;
   let connected = false;
   let open = false;
+  let readingHistory = false;
+  let newMessages = 0;
+  let windowFocused = true;
+  const selfUserId = `player-${playerId}`;
+  const whispers = mountWhispers({ document, panel, selfUserId, input, select, toggle });
+  const readingChat = () => open && activeTab === 'chat' && !readingHistory && !document.hidden && windowFocused;
+  const showLatest = () => {
+    readingHistory = false;
+    newMessages = 0;
+    latest.hidden = true;
+    log.scrollTop = log.scrollHeight;
+    if (readingChat()) whispers.markRead();
+  };
+  const refreshLatest = () => {
+    latest.hidden = !open || activeTab !== 'chat' || !readingHistory;
+    latest.textContent = newMessages ? `${newMessages} new ↓` : 'Latest ↓';
+  };
+  listen(log, 'scroll', () => {
+    if (!open || activeTab !== 'chat') return;
+    readingHistory = log.scrollHeight - log.scrollTop - log.clientHeight > 32;
+    if (!readingHistory) newMessages = 0;
+    if (readingChat()) whispers.markRead();
+    refreshLatest();
+  });
+  listen(latest, 'click', () => { showLatest(); input.focus(); });
   let rosterSignature = '';
   const requestCards = new Map();
   let outgoingRequest = null;
   const swallowed = new Set();
-  const selfUserId = `player-${playerId}`;
   const speech = mountSpeechBubbles({ document, window, canvas: document.querySelector('canvas'), selfUserId });
   listen(window, 'pagehide', () => speech.clear());
   const help = '/s say · /1 general · /2 trade · /3 LFG · /w trainer-ID message · /r reply · /battle trainer-ID · /tradewith trainer-ID · /timecapsule trainer-ID · /cancel · /join name · /leave name';
@@ -170,13 +205,14 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
     select.value = ['say', ...channels].includes(previous) ? previous : 'say';
   };
   updateChannels();
-  const setOpen = value => {
+  const setOpen = (value, focusTab = false) => {
     open = value;
     panel.classList.toggle('editing', open);
     document.body.classList.toggle('chat-open', open);
     updateViewport();
     form.hidden = !open || activeTab !== 'chat';
     tabs.hidden = !open;
+    clubPanel.hidden = !open || activeTab !== 'club';
     socialPanel.hidden = !open || activeTab !== 'social';
     boardPanel.hidden = !open || activeTab !== 'leaderboard';
     log.hidden = open && activeTab !== 'chat';
@@ -184,11 +220,17 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
     close.hidden = !open;
     header.hidden = !open;
     for (const control of log.querySelectorAll('button')) control.tabIndex = open ? 0 : -1;
-    if (!open) log.scrollTop = log.scrollHeight;
+    if (!open || (activeTab === 'chat' && !readingHistory)) showLatest();
+    else refreshLatest();
     roster.hidden = !open || activeTab !== 'chat' || !rosterOpen;
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? 'Close chat' : 'Open chat');
-    if (open) { (activeTab === 'social' ? search : activeTab === 'leaderboard' ? metric : input).focus(); log.scrollTop = log.scrollHeight; requestCommunity(true); }
+    whispers.refreshLabel();
+    if (open) {
+      const target = focusTab || activeTab === 'club' ? tabs.querySelector('[aria-selected=true]')
+        : activeTab === 'social' ? search : activeTab === 'leaderboard' ? metric : input;
+      target.focus();
+      requestCommunity(true);
+    }
     else { actions.hidden = true; document.querySelector('canvas')?.focus(); wasm.crystal_social_focus(false); }
   };
   const button = (label, action, handler) => {
@@ -201,7 +243,8 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
     if (!hadFocus) return;
     // WebKit need not emit focusout when a focused invitation is removed.
     // Return ownership explicitly without disturbing a draft or another control.
-    const target = open ? activeTab === 'social' ? search : activeTab === 'leaderboard' ? metric : input
+    const target = open ? activeTab === 'club' ? tabs.querySelector('[data-tab=club]')
+      : activeTab === 'social' ? search : activeTab === 'leaderboard' ? metric : input
       : document.querySelector('canvas');
     target?.focus({ preventScroll: true });
     syncFocus();
@@ -222,12 +265,14 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
   const clearOutgoingRequest = () => {
     removeRequestCard(outgoingRequest);
     outgoingRequest = null;
+    club.setBusy(requestCards.size > 0);
   };
   const clearRequests = () => {
     const hadFocus = requests.contains(document.activeElement);
     requests.replaceChildren();
     requestCards.clear();
     outgoingRequest = null;
+    club.setBusy(false);
     restoreRequestFocus(hadFocus);
   };
   const showOutgoingRequest = (kind, name) => {
@@ -242,6 +287,7 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
     card.append(cancel);
     outgoingRequest = card;
     requests.append(card);
+    club.setBusy(true);
     actions.hidden = true;
   };
   const requestCommunity = (force = false) => {
@@ -249,6 +295,7 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
     const now = window.Date.now();
     if (!force && now - lastCommunityRequest < 5000) return;
     lastCommunityRequest = now;
+    if (activeTab === 'club') { club.request(); return; }
     attempt(() => send(activeTab === 'social'
       ? { type: 'social_list', query: directoryQuery, offset: directoryOffset }
       : { type: 'leaderboard', metric: metric.value, offset: rankingOffset }));
@@ -260,8 +307,7 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
       tab.tabIndex = tab.dataset.tab === name ? 0 : -1;
     }
     actions.hidden = true;
-    setOpen(true);
-    if (focus) panel.querySelector(`[data-tab="${name}"]`).focus();
+    setOpen(true, focus);
   };
   const renderCommunity = () => {
     const renderRows = (container, rows, loaded, board = false) => {
@@ -274,10 +320,16 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
         container.append(empty); return;
       }
       for (const person of rows) {
+        whispers.remember(person.user_id, person.display_name);
         const row = button('', 'community-player', () => showPlayer(person.user_id, person.display_name));
         row.className = 'community-player'; row.dataset.userId = person.user_id;
         row.disabled = person.user_id === selfUserId;
-        if (board) { const rank = document.createElement('span'); rank.className = 'player-rank'; rank.textContent = '#' + person.rank; row.append(rank); }
+        if (board) {
+          const rank = document.createElement('span'); rank.className = 'player-rank'; rank.textContent = '#' + person.rank;
+          rank.dataset.rank = person.rank;
+          row.append(rank);
+        }
+        if (person.user_id === selfUserId) row.classList.add('self');
         const dot = document.createElement('i'); dot.className = 'presence-dot'; dot.dataset.online = connected ? String(person.online) : 'unknown'; dot.setAttribute('aria-hidden', 'true');
         const name = document.createElement('span'); name.className = 'player-name'; name.textContent = person.display_name + (person.user_id === selfUserId ? ' (You)' : '');
         const presence = document.createElement('span'); presence.className = 'player-presence'; presence.textContent = !connected ? 'Unknown' : person.online ? 'Online' : 'Offline';
@@ -306,26 +358,58 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
       footer.querySelector('[data-page="next"]').disabled = !connected || !loaded || offset + 100 >= total;
     }
   };
-  const append = (text, channel = 'system', user = null, name = null) => {
-    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 32;
+  const append = (text, channel = 'system', user = null, name = null, direction = null) => {
     const line = document.createElement('div');
     line.className = `chat-line chat-${Object.hasOwn(channelLabels, channel) ? channel : 'system'}`;
     line.dataset.receivedAt = String(window.Date.now());
     if (user) {
-      const sender = button(name, 'player', () => showPlayer(user, name));
+      const sender = button(name, 'player', () => direction ? whisperTo(user, name) : showPlayer(user, name));
       sender.tabIndex = open ? 0 : -1;
-      line.append('[', sender, channel === 'say' ? '] says: ' : channel === 'whisper' ? '] whispers: ' : ']: ');
+      const label = document.createElement('span');
+      label.className = 'channel-label';
+      label.textContent = direction ?? channelLabels[channel] ?? channel.replace(/^custom:/, '');
+      const time = document.createElement('time');
+      const received = new window.Date(Number(line.dataset.receivedAt));
+      time.dateTime = received.toISOString();
+      time.textContent = received.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (direction) line.append(label, ' ', sender, time, ' ');
+      else line.append(sender, ' ', label, time, ' ');
     }
-    line.append(text);
+    const content = document.createElement('span');
+    content.className = 'message-body';
+    content.textContent = text;
+    line.append(content);
     log.append(line);
     while (log.childElementCount > 200) log.firstElementChild.remove();
-    if (!open || atBottom) log.scrollTop = log.scrollHeight;
+    if (readingHistory) { newMessages++; refreshLatest(); }
+    else log.scrollTop = log.scrollHeight;
   };
   const send = message => {
     if (!connected) throw new Error('Reconnecting… Your draft is kept.');
     wasm.crystal_social_send(JSON.stringify(message));
   };
-  const attempt = fn => { try { fn(); } catch (error) { append(String(error.message ?? error)); } };
+  const reportError = message => {
+    append(message);
+    if (open && activeTab === 'club') club.showError(message);
+  };
+  const attempt = fn => { try { fn(); } catch (error) { reportError(String(error.message ?? error)); } };
+  const whisperTo = (id, name) => {
+    setTab('chat', false);
+    whispers.start(id, name);
+  };
+  const invitePlayer = (id, name, kind, type = 'interaction_request') => attempt(() => {
+    if (outgoingRequest || requestCards.size) throw new Error('Respond to or cancel your current invitation first.');
+    send({ type, target_user_id: id, kind });
+    append(`${interactionLabels[kind]} request sent to ${name}.`);
+    showOutgoingRequest(kind, name);
+    if (activeTab === 'chat') input.focus();
+    else tabs.querySelector('[aria-selected=true]').focus();
+  });
+  const club = mountLinkClub({
+    document, panel, selfUserId, send, whisper: whisperTo,
+    invite: (id, name, kind) => invitePlayer(id, name, kind, 'link_request'),
+  });
+  listen(panel.querySelector('[data-action=open-club]'), 'click', () => setTab('club'));
   const showPlayer = (id, name) => {
     selectedPlayer = id;
     setTab('chat', false);
@@ -334,16 +418,11 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
     const person = directory.find(p => p.user_id === id) ?? rankings.find(p => p.user_id === id);
     const isNearby = players.some(p => p.user_id === id);
     const online = connected && (isNearby || person?.online === true || !person);
-    const whisper = button('Whisper', 'whisper', () => { setTab('chat', false); input.value = `/w ${id} `; input.focus(); });
+    const whisper = button('Whisper', 'whisper', () => whisperTo(id, name));
     whisper.disabled = !online; actions.append(title, whisper);
     for (const kind of isNearby && online ? ['battle', 'trade', 'time_capsule'] : []) {
-      const invite = button(interactionLabels[kind], kind, () => attempt(() => {
-        send({ type: 'interaction_request', target_user_id: id, kind });
-        append(`${interactionLabels[kind]} request sent to ${name}.`);
-        showOutgoingRequest(kind, name);
-        input.focus();
-      }));
-      invite.disabled = Boolean(outgoingRequest);
+      const invite = button(interactionLabels[kind], kind, () => invitePlayer(id, name, kind));
+      invite.disabled = Boolean(outgoingRequest || requestCards.size);
       actions.append(invite);
     }
     if (!online) { const note = document.createElement('span'); note.textContent = 'Offline'; actions.append(note); }
@@ -351,7 +430,8 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
   };
   const submit = () => attempt(() => {
     if (!input.value.trim()) return;
-    const message = parseChat(input.value, select.value, replyTarget);
+    const message = parseChat(input.value, select.value, whispers.replyTo() ?? replyTarget);
+    if (!input.value.trimStart().startsWith('/')) Object.assign(message, whispers.compose());
     if (message.help) append(help);
     else if (message.select) {
       if (!['say', ...channels].includes(message.select)) throw new Error('Join that channel first.');
@@ -366,6 +446,9 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
       }
     }
     input.value = '';
+    if (message.select && whispers.active()) whispers.start(null);
+    else whispers.sent(message);
+    showLatest();
   });
   for (const tab of tabs.children) listen(tab, 'click', () => setTab(tab.dataset.tab));
   listen(search, 'input', () => {
@@ -390,6 +473,7 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
     nearby.setAttribute('aria-expanded', String(rosterOpen));
   });
   listen(form, 'submit', event => { event.preventDefault(); submit(); });
+  listen(input, 'input', () => whispers.bindReply(replyTarget));
   const captureKeys = event => {
     if (event.crystalGameControl) return;
     if (event.type === 'keydown' && event.repeat && swallowed.has(event.code || event.key)) {
@@ -404,8 +488,9 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
         swallowed.add(event.code || event.key);
         if (document.activeElement?.dataset.tab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
           event.preventDefault();
-          const names = ['chat', 'social', 'leaderboard'];
-          const index = event.key === 'Home' ? 0 : event.key === 'End' ? 2 : (names.indexOf(activeTab) + (event.key === 'ArrowRight' ? 1 : 2)) % 3;
+          const names = [...tabs.children].map(tab => tab.dataset.tab);
+          const index = event.key === 'Home' ? 0 : event.key === 'End' ? names.length - 1
+            : (names.indexOf(activeTab) + (event.key === 'ArrowRight' ? 1 : -1) + names.length) % names.length;
           setTab(names[index]);
         } else if (event.key === 'Escape') { event.preventDefault(); setOpen(false); }
         else if (event.key === 'Enter' && document.activeElement === input && !event.isComposing) {
@@ -421,7 +506,7 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
     const code = event.code || (event.key.length === 1 ? `Key${event.key.toUpperCase()}` : event.key);
     if (code === bindings.chat || event.key === '/') {
       event.preventDefault(); event.stopImmediatePropagation(); swallowed.add(event.code || event.key);
-      activeTab = 'chat'; setTab('chat', false); if (event.key === '/') input.value = '/';
+      setTab('chat', false); if (event.key === '/' && !input.value) input.value = '/';
     } else if (code === bindings.start || code === bindings.select) {
       event.preventDefault(); event.stopImmediatePropagation(); swallowed.add(event.code);
       const canvas = document.querySelector('canvas');
@@ -452,8 +537,10 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
   updateBindingLabels();
   listen(window, 'keydown', captureKeys, { capture: true });
   listen(window, 'keyup', captureKeys, { capture: true });
-  let windowFocused = true;
-  const syncFocus = () => wasm.crystal_social_focus(windowFocused && !document.hidden && panel.contains(document.activeElement));
+  const syncFocus = () => {
+    if (readingChat()) whispers.markRead();
+    wasm.crystal_social_focus(windowFocused && !document.hidden && panel.contains(document.activeElement));
+  };
   listen(panel, 'focusin', syncFocus);
   listen(panel, 'focusout', () => queueMicrotask(syncFocus));
   listen(window, 'focus', () => { windowFocused = true; syncFocus(); });
@@ -469,15 +556,19 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
       connected = state.connected;
       if (connectionChanged) {
         lastCommunityRequest = 0;
+        club.reset(connected);
         if (connected) { directoryLoaded = false; rankingsLoaded = false; }
         renderCommunity();
       }
-      status.textContent = connected ? 'Connected' : 'Reconnecting…';
-      status.dataset.connected = String(connected);
+      if (status.dataset.connected !== String(connected)) {
+        status.textContent = connected ? 'Connected' : 'Reconnecting…';
+        status.dataset.connected = String(connected);
+      }
       players = connected ? state.players ?? [] : [];
-      nearby.textContent = 'Nearby · ' + players.filter(p => p.user_id !== selfUserId).length;
       const signature = JSON.stringify(players);
       if (signature !== rosterSignature) {
+        for (const player of players) whispers.remember(player.user_id, player.display_name);
+        nearby.textContent = 'Nearby · ' + players.filter(p => p.user_id !== selfUserId).length;
         rosterSignature = signature;
         roster.replaceChildren(...players.filter(p => p.user_id !== selfUserId).map(p => button(p.display_name, 'player', () => showPlayer(p.user_id, p.display_name))));
         if (selectedPlayer && activeTab === 'chat' && !players.some(p => p.user_id === selectedPlayer)) { actions.hidden = true; selectedPlayer = null; }
@@ -487,7 +578,9 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
         if (player) showPlayer(player.user_id, player.display_name);
       }
       for (const event of state.events) {
-        if (connected && event.type === 'social_users' && event.query === directoryQuery
+        if (connected && event.type === 'link_board') {
+          club.render(event);
+        } else if (connected && event.type === 'social_users' && event.query === directoryQuery
           && event.offset === Math.min(directoryOffset, Math.floor(Math.max(0, event.total - 1) / 100) * 100)) {
           directory = event.users; directoryTotal = event.total; directoryOffset = event.offset; directoryLoaded = true; renderCommunity();
         } else if (connected && event.type === 'leaderboard' && event.metric === metric.value
@@ -495,15 +588,21 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
           rankings = event.entries; rankingTotal = event.total; rankingOffset = event.offset; rankingsLoaded = true; renderCommunity();
         } else if (event.type === 'chat') {
           if (event.channel === 'whisper' && event.from_user_id !== selfUserId) replyTarget = event.from_user_id;
-          const channel = event.channel === 'say' ? '' : `[${channelLabels[event.channel] ?? event.channel.replace(/^custom:/, '')}] `;
-          append(`${channel}${event.text}`, event.channel, event.from_user_id, event.from_display_name);
+          whispers.observe(event, readingChat());
+          const { user, name, label } = whispers.describe(event);
+          append(event.text, event.channel, user, name, label);
         } else if (event.type === 'chat_channels') {
           channels = event.channels; updateChannels();
         } else if (connected && event.type === 'welcome') {
           for (const channel of channels.filter(name => !['general', 'trade', 'lfg'].includes(name))) send({ type: 'chat_join', channel });
           for (const channel of ['general', 'trade', 'lfg'].filter(name => !channels.includes(name))) send({ type: 'chat_leave', channel });
         } else if (event.type === 'error') {
-          append(event.message);
+          if (event.code === 'link_error') {
+            club.failure(event.message);
+            if (!open || activeTab !== 'club') append(event.message);
+            continue;
+          }
+          reportError(event.message);
           for (const control of requests.querySelectorAll('button')) control.disabled = false;
           if (event.code === 'social_error' || event.code === 'invalid_request') { actions.hidden = true; clearOutgoingRequest(); }
         } else if (connected && event.type === 'interaction_request') {
@@ -515,20 +614,23 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
           })));
           removeRequestCard(requestCards.get(event.request_id));
           requestCards.set(event.request_id, card); requests.append(card);
+          club.setBusy(true);
         } else if (event.type === 'interaction_response') {
           clearOutgoingRequest();
           removeRequestCard(requestCards.get(event.request_id)); requestCards.delete(event.request_id);
+          club.setBusy(requestCards.size > 0);
           actions.hidden = true;
-          if (!event.accepted) append('Request declined or cancelled.');
+          if (!event.accepted) { reportError('Request declined or cancelled.'); requestCommunity(true); }
           else setOpen(false);
         } else if (event.type === 'match_found') {
-          clearRequests(); setOpen(false);
+          clearRequests(); club.reset(connected); setOpen(false);
         }
       }
       requestCommunity();
     } catch (error) {
       status.textContent = 'Chat unavailable'; status.dataset.connected = 'false'; connected = false;
       speech.clear(); clearRequests(); actions.hidden = true;
+      club.reset(false);
       players = []; rosterSignature = ''; roster.replaceChildren(); nearby.textContent = 'Nearby · 0';
       renderCommunity();
     }

@@ -1,0 +1,2470 @@
+{
+  "MnRochesterGym": {
+    "panels": [
+      {
+        "name": "Gallery windows",
+        "targets": {
+          "12": [0, 1],
+          "14": [0, 1],
+          "27": [0, 1],
+          "28": [0, 1],
+          "02": [0, 1],
+          "03": [0, 1],
+          "0b": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [2, 2],
+        "rows": [
+          "################################",
+          "#ox#xxxxooxxxx####xxxxooxxxx#xo#",
+          "#ox#xoo....oox####xoo....oox#xo#",
+          "#xx#oo...oo..o####o..oo...oo#xx#",
+          "#xo#o..ooxxo..o##o..oxxoo..o#ox#",
+          "#ox#..oox##xo..##..ox##xoo..#xo#",
+          "#ox#.oox#oo#xo.##.ox#oo#xoo.#xo#",
+          "#ox#xxx#o..o#xx##xx#o..o#xxx#xo#",
+          "#xo#...xo..ox..##..xo..ox...#ox#",
+          "#ox#..oxxooxxo.##.oxxooxxo..#xo#",
+          "#ox#.ooxx##xxoo##ooxx##xxoo.#xo#",
+          "#xx#oooxooooooo##oooooooxooo#xx#",
+          "#ox#xxx#xxxxxxx##xxxxxxx#xxx#xo#",
+          "#ox##########################xo#",
+          "x....oooxxxxooooooooxxxxooo....x",
+          "####xxxxxxxxxxxxxxxxxxxxxxxx####"
+        ]
+      },
+      {
+        "name": "Laurel pilasters",
+        "targets": {
+          "16": [0, 2],
+          "18": [1, 3],
+          "08": [0, 2],
+          "09": [1, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [4, 4],
+        "rows": [
+          "################",
+          "#..............#",
+          "#xoooooooooooox#",
+          "##xxxxxxxxxxxx##",
+          "#ox#oooxxooo#xo#",
+          "#xx#.oxooxo.#xx#",
+          "#ox#x.oxxo.x#xo#",
+          "#ox#xo.oo.ox#xo#",
+          "#ox#x#oxxo#x#xo#",
+          "#ox#o#oxxo#o#xo#",
+          "#ox#xo.oo.ox#xo#",
+          "#ox#x.oxxo.x#xo#",
+          "#ox#.oxooxo.#xo#",
+          "#ox#oooxxooo#xo#",
+          "#ox#x#xxxx#x#xo#",
+          "#ox#.oxxxxo.#xo#",
+          "#ox#o.oxxo.o#xo#",
+          "#ox#xo.oo.ox#xo#",
+          "#ox#x#o..o#x#xo#",
+          "#ox#x#oxxo#x#xo#",
+          "#ox#xo.oo.ox#xo#",
+          "#ox#x.oxxo.x#xo#",
+          "#ox#.oxooxo.#xo#",
+          "#ox#o#xxxx#o#xo#",
+          "#ox#xxooooxx#xo#",
+          "#ox#x.oxxo.x#xo#",
+          "#ox#oooxxooo#xo#",
+          "#xx##########xx#",
+          "#..............#",
+          "#xoooooooooooox#",
+          "##xxxxxxxxxxxx##",
+          "################"
+        ]
+      },
+      {
+        "name": "Velvet ropes",
+        "targets": {
+          "10": [2, 3],
+          "0a": [2, 3],
+          "05": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [4, 4],
+        "rows": [
+          "################################",
+          "xxx#..#xxxxxxxxxxxxxxxxxx#..#xxx",
+          "ooo#.o#ooooxxooooooxxoooo#o.#ooo",
+          "###xox####################xox###",
+          "##o...o##################o...o##",
+          "##.ooox##################xooo.##",
+          "##xxooxoo##############ooxooxx##",
+          "##xxxox..ooo########ooo..xoxxx##",
+          "###x.oxoo...oooooooo...ooxo.x###",
+          "###x.ox##ooo........ooo##xo.x###",
+          "###x.ox#####oooooooo#####xo.x###",
+          "###x.ox##################xo.x###",
+          "##xo.oox################xoo.ox##",
+          "##o...ox################xo...o##",
+          "##xoooxx################xxooox##",
+          "################################"
+        ]
+      },
+      {
+        "name": "Red carpet",
+        "targets": {
+          "04": [0, 1],
+          "1d": [2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [3, 3],
+        "rows": [
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x"
+        ]
+      },
+      {
+        "name": "Entrance run",
+        "targets": {
+          "1e": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [3, 3, 3, 3],
+        "rows": [
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x"
+        ]
+      },
+      {
+        "name": "Walnut chevron",
+        "targets": {
+          "01": [0, 1, 2, 3],
+          "06": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [0, 0, 0, 0],
+        "rows": [
+          "x.ooooooxoooooooxoooooooxooooooo",
+          ".x.ooooooxoooooxoxoooooxooooooox",
+          "oox.ooooooxoooxoooxoooxooooooox.",
+          "ooox.ooooooxoxoooooxoxooooooox.o",
+          "oooox.ooooooxoooooooxooooooox.oo",
+          "oooxox.ooooxoooooooooxooooox.xoo",
+          "ooxooox.ooxoooooooooooxooox.ooxo",
+          "oxooooox.xoooooooooooooxox.oooox",
+          "xoooooooxooooooooooooooox.oooooo",
+          "oxoooooxoooooooooooooooooxooooox",
+          "ooxoooxoooooooooooooooooooxoooxo",
+          "oooxoxoooooooooooooooooooooxoxoo",
+          "ooooxoooooooooooooooxoooooooxooo",
+          "oooxoooooooxoooooooooxoooooooxoo",
+          "ooxoooooooxoooooooooooxoooooooxo",
+          "oxoooooooxoooooooooooooxooooooox",
+          "xoooooooxooooooox.ooooooxooooooo",
+          "oxoooooxooooooox.x.ooooooxooooox",
+          "ooxoooxooooooox.oox.ooooooxoooxo",
+          "oooxoxooooooox.oooox.ooooooxoxoo",
+          "ooooxooooooox.oooooox.ooooooxooo",
+          "oooooxooooox.xoooooxox.ooooxoooo",
+          "ooooooxooox.ooxoooxooox.ooxooooo",
+          "oooooooxox.ooooxoxooooox.xoooooo",
+          "oooooooox.ooooooxoooooooxooooooo",
+          "oooooooooxoooooxoxoooooxoooooooo",
+          "ooooooooooxoooxoooxoooxooooooooo",
+          "oooooooooooxoxoooooxoxoooooooooo",
+          "ooooxoooooooxoooooooxooooooooooo",
+          "oooooxoooooooxoooooxoooooooxoooo",
+          "ooooooxoooooooxoooxoooooooxooooo",
+          "oooooooxoooooooxoxoooooooxoooooo"
+        ]
+      },
+      {
+        "name": "Oak gallery",
+        "targets": {
+          "11": [2, 3],
+          "0a": [0, 1],
+          "1d": [0, 1],
+          "0b": [2, 3],
+          "0f": [2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [0, 0],
+        "rows": [
+          "x.ooooooxoooooooxoooooooxooooooo",
+          ".x.ooooooxoooooxoxoooooxooooooox",
+          "oox.ooooooxoooxoooxoooxooooooox.",
+          "ooox.ooooooxoxoooooxoxooooooox.o",
+          "oooox.ooooooxoooooooxooooooox.oo",
+          "oooxox.ooooxoooooooooxooooox.xoo",
+          "ooxooox.ooxoooooooooooxooox.ooxo",
+          "oxooooox.xoooooooooooooxox.oooox",
+          "xoooooooxooooooooooooooox.oooooo",
+          "oxoooooxoooooooooooooooooxooooox",
+          "ooxoooxoooooooooooooooooooxoooxo",
+          "oooxoxoooooooooooooooooooooxoxoo",
+          "ooooxoooooooooooooooxoooooooxooo",
+          "oooxoooooooxoooooooooxoooooooxoo",
+          "ooxoooooooxoooooooooooxoooooooxo",
+          "oxoooooooxoooooooooooooxooooooox"
+        ]
+      },
+      {
+        "name": "Oak bays",
+        "targets": {
+          "20": [1, 3],
+          "21": [0, 2],
+          "22": [0, 2],
+          "29": [1, 3],
+          "08": [1, 3],
+          "09": [0, 2],
+          "1f": [1, 3],
+          "2a": [1, 3],
+          "2b": [1, 3],
+          "2c": [1, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [0, 0],
+        "rows": [
+          "x.ooooooxooooooo",
+          ".x.ooooooxooooox",
+          "oox.ooooooxoooxo",
+          "ooox.ooooooxoxoo",
+          "oooox.ooooooxooo",
+          "oooxox.ooooxoooo",
+          "ooxooox.ooxooooo",
+          "oxooooox.xoooooo",
+          "xoooooooxooooooo",
+          "oxoooooxoooooooo",
+          "ooxoooxooooooooo",
+          "oooxoxoooooooooo",
+          "ooooxooooooooooo",
+          "oooxoooooooxoooo",
+          "ooxoooooooxooooo",
+          "oxoooooooxoooooo",
+          "xoooooooxooooooo",
+          "oxoooooxooooooox",
+          "ooxoooxooooooox.",
+          "oooxoxooooooox.o",
+          "ooooxooooooox.oo",
+          "oooooxooooox.xoo",
+          "ooooooxooox.ooxo",
+          "oooooooxox.oooox",
+          "oooooooox.oooooo",
+          "oooooooooxooooox",
+          "ooooooooooxoooxo",
+          "oooooooooooxoxoo",
+          "ooooxoooooooxooo",
+          "oooooxoooooooxoo",
+          "ooooooxoooooooxo",
+          "oooooooxooooooox"
+        ]
+      },
+      {
+        "name": "Rail at dais",
+        "targets": {
+          "1b": [3],
+          "1c": [3]
+        },
+        "footing": [
+          "WALL"
+        ],
+        "inks": [4],
+        "rows": [
+          "################",
+          "xxxxxxxxx#..#xxx",
+          "oooxxoooo#o.#ooo",
+          "##########xox###",
+          "#########o...o##",
+          "#########xooo.##",
+          "#######ooxooxx##",
+          "####ooo..xoxxx##",
+          "oooo...ooxo.x###",
+          "....ooo##xo.x###",
+          "oooo#####xo.x###",
+          "#########xo.x###",
+          "########xoo.ox##",
+          "########xo...o##",
+          "########xxooox##",
+          "################"
+        ]
+      },
+      {
+        "name": "Oak and brass steps",
+        "targets": {
+          "19": [2, 3],
+          "1a": [2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [4, 4],
+        "rows": [
+          "x..oo......................oo..x",
+          "xooooooooxooooooooooooxoooooooox",
+          "xoooooooooooooooooooooooooooooox",
+          "x##############################x",
+          "x..oo......................oo..x",
+          "xooooooooxooooooooooooxoooooooox",
+          "xoooooooooooooooooooooooooooooox",
+          "x##############################x",
+          "x..oo......................oo..x",
+          "xooooooooxooooooooooooxoooooooox",
+          "xoooooooooooooooooooooooooooooox",
+          "x##############################x",
+          "x..oo......................oo..x",
+          "xooooooooxooooooooooooxoooooooox",
+          "xoooooooooooooooooooooooooooooox",
+          "x##############################x"
+        ]
+      }
+    ],
+    "palette": [
+      "ffe4a9 f3be82 d89463 633641",
+      "fff4d7 f0dcad b69883 694856",
+      "d6ffff 79dede 3886a3 22234c",
+      "fff1bc e36858 a22a4a 461439",
+      "ffd685 c67c53 844247 3e2038",
+      "fff7bc 46baaa 257876 173851",
+      "fffcd8 ffc742 f55d37 5b183a",
+      "b5c9cf 667c9d 344869 131934"
+    ]
+  },
+  "MnMankatoGym": {
+    "panels": [
+      {
+        "name": "Agate seam",
+        "targets": {
+          "0c": [0, 1, 2, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL",
+          "WALL",
+          "WALL"
+        ],
+        "inks": [4, 4, 5, 4],
+        "rows": [
+          "####xxxxxoooxx###xxxxxx####xxx##",
+          "#xxo.....ooooxx#xoo...oooxx#xoo#",
+          "x..ooxxxxxooox#x..ooxx..ooo#xoox",
+          "ooxxxxxx##xox#xooxxxx##xxoxo###x",
+          "xx####xxxxxx##xxxxx#####xxxooxxx",
+          "##xxxxxoooooxxxxx#xxxoo###xxxxxx",
+          "xoo..oooooox##xxxoo....oox##xxx#",
+          "...oooxxxxx###xo...ooooooxxx####",
+          "oooxxxx###xxxxo.oooooxxooooooxxx",
+          "xx##xxxxoooxxxxoooooxxxxxoooooxo",
+          "##xxooo...oooooxxxxxx###xxxooooo",
+          "xoo...ooxxxxooooxx#######xoxxxxx",
+          "oooxxx######xxxxxxo....oo#######",
+          "xxx#xxo..o#####xoooxxxxxxoooxxxx",
+          "#xx##xooooxx###xoxxxx#xoooxxx#xx",
+          "######ooxx#####xx####xxxxxx#####",
+          "#######o###########xo..oooxxxxxx",
+          "####o#o.o#######xoo..ooooooox###",
+          "###o.#o.o#x####xo.oooxxxxxxx###x",
+          "###oo#.oo#xox##xooxxx###xxx##xoo",
+          "##xoox.oox..ox#x#xx##xoooooxoooo",
+          "##xo.oxoxx.oxxxx###xo.....ooooxx",
+          "#xxo.xoxxoxxx###xxo.oooooxxxxxxx",
+          "#xooxooxx.oox##xooooxxxxx##xxxx#",
+          "###xox.ooxxx##xoox#######xoxx###",
+          "###xxxxxox###xxx####xxxx###xx###",
+          "##xx########xx##xxoo..oooxoxx##x",
+          "#o...ox###xxooxxo...oooooooxxxox",
+          "ooooxxoooxx..ooxooooooxxooooxxoo",
+          "xxx###xxooooooxxooxxxxx#xxxxxxxx",
+          "###xxx#xxxxxxx###xxxxxx###xx##xx",
+          "xxxxoox##########xxxxxx#####xxx#"
+        ]
+      },
+      {
+        "name": "Prairie caprock",
+        "targets": {
+          "04": [0, 1],
+          "07": [0, 1],
+          "08": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [4, 4],
+        "rows": [
+          "####xxxxxxxooooo####xxxxxxx#####",
+          "xxooo.....ooooox##xxoo..oooxxxxx",
+          ".oooxxxxxxxxox###xo....ooooooo..",
+          "xx#####xxxxxxxxxxooooxxooooooxxo",
+          "###oox####xxxxxooxxxx####xxxxxxx",
+          "xoo..ooxx##xx#################xx",
+          ".oooxxoxxxxx##xxxxooooxxxxxooo..",
+          "ooxxxxxxxoooxxoo.....ooooxooxooo",
+          "xxx#xxxoo..oooxooooxxxxoxxxxxxxx",
+          "###xxo..oooooxxx#####xx###xxxx#x",
+          "xxxxooxxoxxxxxx##xxxoo..oox###xx",
+          "#xxxxxxxx###xxooo...ooooxxoxxxxx",
+          "xx#x###xxxxxxxooooxxxxxxxxxxxx##",
+          "#xxxxxxx##xx####xx###xx#xx###xxx",
+          "xxx###xxxxxxxxx#####xx###xxx####",
+          "################################"
+        ]
+      },
+      {
+        "name": "Fossil beach",
+        "targets": {
+          "1e": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [1, 1, 1, 1],
+        "rows": [
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooo.ooooooooooo.ooooo",
+          "oooooo..oooo.ooooooooxoooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "ooooooooooooooo.oooooooooooooooo",
+          "oooooxoooooo.ooooooooooooooooooo",
+          "ooooooooooooooooooooo..ooooooooo",
+          "oooooooooooooooooooo...ooooooooo",
+          "oo.ooooooooooooooo.ooxxx.ooooooo",
+          "ooooooooooooooooo.oxxooox.oooooo",
+          "oooooooooooooooo.oxo...ooxoooooo",
+          "oooooooooooooooo.oxooxx.oxoooooo",
+          "oooooooooooooooo.ox.oxo.oxoooooo",
+          "oooo.ooooooooooo.ox.o..oxooooooo",
+          "ooo.oooooooooooo.oxooxxxoooooooo",
+          "o.ooooooooooooooo.ox..oooooooooo",
+          "oooooooooooooooooo.oxx.ooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "ooooooooo.ooooooooo.oooooooooooo",
+          "oooooooooooooooooooo.ooooooooooo",
+          "ooooooooooooooooxooooooooooooooo",
+          "ooooooooooooooooooooooooo.oooooo",
+          "ooooo.ooooooooooooooooo.oooooooo",
+          "oooooooooooooooooooo..ooooooxooo",
+          "ooo.oooooooooo.ooooooooooooooooo",
+          ".oooooooooooo.oooooooooooooooooo",
+          "ooooooooooo.oooooooooooooooooooo",
+          "ooooooxooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooxoooooooooo",
+          "oooooooooooooooooooooooooooooooo"
+        ]
+      },
+      {
+        "name": "Braced stairs",
+        "targets": {
+          "10": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [7, 7, 7, 7],
+        "rows": [
+          "#..o#......................#o..#",
+          "#oxx#oooooooooooooooooooooo#xxo#",
+          "#oxx#xxxxxxxxxxxxxxxxxxxxxx#xxo#",
+          "#oxx########################xxo#",
+          "#oo.#......................#.oo#",
+          "#oox#oooooooooooooooooooooo#xoo#",
+          "#oxx#xxxxxxxxxxxxxxxxxxxxxx#xxo#",
+          "#oxx########################xxo#",
+          "#oo.#......................#.oo#",
+          "#oox#oooooooooooooooooooooo#xoo#",
+          "#oxx#xxxxxxxxxxxxxxxxxxxxxx#xxo#",
+          "#oxx########################xxo#",
+          "#oo.#......................#.oo#",
+          "#oox#oooooooooooooooooooooo#xoo#",
+          "#oxx#xxxxxxxxxxxxxxxxxxxxxx#xxo#",
+          "#oxx########################xxo#",
+          "#oo.#......................#.oo#",
+          "#oox#oooooooooooooooooooooo#xoo#",
+          "#oxx#xxxxxxxxxxxxxxxxxxxxxx#xxo#",
+          "#oxx########################xxo#",
+          "#oo.#......................#.oo#",
+          "#oox#oooooooooooooooooooooo#xoo#",
+          "#oxx#xxxxxxxxxxxxxxxxxxxxxx#xxo#",
+          "#oxx########################xxo#",
+          "#oo.#......................#.oo#",
+          "#oox#oooooooooooooooooooooo#xoo#",
+          "#oxx#xxxxxxxxxxxxxxxxxxxxxx#xxo#",
+          "#oxx########################xxo#",
+          "#..o#......................#o..#",
+          "#oox#oooooooooooooooooooooo#xoo#",
+          "#oxx#xxxxxxxxxxxxxxxxxxxxxx#xxo#",
+          "#xxx########################xxx#"
+        ]
+      },
+      {
+        "name": "Mineral sands",
+        "targets": {
+          "01": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [0, 0, 0, 0],
+        "rows": [
+          "ooooo.oooooooooooooooooooooooooo",
+          "oooooooooooooo.ooooooooooo.ooooo",
+          "oooooooooooo.ooooooooxoooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "ooooooooooooooo.oooooooooooooooo",
+          "oooooxoooooo.ooooooooooooooooooo",
+          "oooo.oooooooooooooooo..ooooooooo",
+          "oo.ooooooooooooooooooooooooooooo",
+          "ooooooooooooooooooooooooooooooo.",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooo.o.ooooooooooooooooo",
+          "ooooooooooo.oooooooooooooooooooo",
+          "oooo.ooooooooooooooooooooooooooo",
+          "ooo.oooooooooooooooooooo.ooooooo",
+          "o.oooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooo.ooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "ooo.oooooooooooooooooooooooooooo",
+          "oooooooooooooooooooo.ooo.ooooooo",
+          "ooooooooooooooooxooooooooooooooo",
+          "ooooooooooooooooooooooooo.oooooo",
+          "ooooo.ooooooooooooooooo.oooooooo",
+          "oooooooooooooooooooo..ooooooxooo",
+          "ooo.oooooooooo.ooooooooooooooooo",
+          ".oooooooooooo.oooooooooooooooooo",
+          "ooooooooooo.oooooooooooooooooooo",
+          "ooooooxooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooxoooooooooo",
+          "oooooooooooooooooooooooooooooooo"
+        ]
+      },
+      {
+        "name": "Canyon boardwalk",
+        "targets": {
+          "12": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [2, 2, 2, 2],
+        "rows": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "x......oooo.oooooooo.oooo......x",
+          "xoooooooooooooooooooooooooooooox",
+          "xoxooxooooooooooooooooooooxooxox",
+          "xoooooooooooooooooooooooooooooox",
+          "xoooooooooooooooooooooooooooooox",
+          "xoooooooooooooooooooooooooooooox",
+          "xoooooooooooooooooooooooooooooox",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "o.oooooooooooooxxooooooooooooo.o",
+          "oooooooooooooooxxooooooooooooooo",
+          "ooooooooooooxooxxooxoooooooooooo",
+          "oooooooooooooooxxooooooooooooooo",
+          "oooooo.ooooooooxxoooooooo.oooooo",
+          "oooooooooooooooxxooooooooooooooo",
+          "oooooooooooooooxxooooooooooooooo",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xoo.oooooooooooooooooooooooo.oox",
+          "xooooo.oooooooooooooooooo.ooooox",
+          "xoxooxooooooooooooooooooooxooxox",
+          "xoooooooooooooooooooooooooooooox",
+          "xoooooooooooooooooooooooooooooox",
+          "xoooooooooooooooooooooooooooooox",
+          "xoooooooooooooooooooooooooooooox",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "oo.ooooooooooooxxoooooooooooo.oo",
+          "oooooooooooooooxxooooooooooooooo",
+          "ooooooooooooxooxxooxoooooooooooo",
+          "oooooooooooooooxxooooooooooooooo",
+          "oooooooooooooooxxooooooooooooooo",
+          "oooooooooooooooxxooooooooooooooo",
+          "oooooooooooooooxxooooooooooooooo"
+        ]
+      },
+      {
+        "name": "Quarry edge",
+        "targets": {
+          "1d": [0, 2]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [0, 0],
+        "rows": [
+          "ooooo.oooooooooo",
+          "oooooooooooooo.o",
+          "oooooooooooo.ooo",
+          "oooooooooooooooo",
+          "ooooooooooooooo.",
+          "oooooxoooooo.ooo",
+          "oooo.ooooooooooo",
+          "oo.ooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooo.o.o",
+          "ooooooooooo.oooo",
+          "oooo.ooooooooooo",
+          "ooo.oooooooooooo",
+          "o.oooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "ooo.oooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "ooooo.oooooooooo",
+          "oooooooooooooooo",
+          "ooo.oooooooooo.o",
+          ".oooooooooooo.oo",
+          "ooooooooooo.oooo",
+          "ooooooxooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo"
+        ]
+      }
+    ],
+    "palette": [
+      "ffe1a5 ecb867 b57955 492939",
+      "ffeac4 f2c782 c68855 65363b",
+      "fff2cb eba568 9e5740 402339",
+      "fff3b0 fc8855 c93832 4c1931",
+      "fac56d c66a45 803845 3d2539",
+      "d2fff8 3ce4c4 2f8388 392139",
+      "fffccc ffab38 d83a32 5f282f",
+      "dda973 aa6350 61374b 321f38"
+    ]
+  },
+  "MnMinneapolisGym": {
+    "panels": [
+      {
+        "name": "West transformer",
+        "targets": {
+          "09": [0, 1, 2, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL",
+          "WALL",
+          "WALL"
+        ],
+        "inks": [7, 7, 2, 2],
+        "rows": [
+          "#########xoooxxxxxxooox#########",
+          "#xx#xxx#x.ooxooxxooxoo.x#xxx#xx#",
+          "#xox##xxo.oxxxxxxxxxxo.oxx##xox#",
+          "#xox##xxo.ox########xo.oxx##xox#",
+          "#xox####xox#xoo..oox#xox####xox#",
+          "#xox##x#####x.o..o.x#####x##xox#",
+          "#xox#xoox###x.oxxo.x###xoox#xox#",
+          "#xox#.oxxx##x.oxxo.x##xxxo.#xox#",
+          "#xox#.oxxx##x.oxxo.x##xxxo.#xox#",
+          "#xox#.oxxx##x.oxxo.x##xxxo.#xox#",
+          "#xox#.oxxx##x.oxxo.x##xxxo.#xox#",
+          "#xox#xoox###x.oxxo.x###xoox#xox#",
+          "#xox##xx####x.oxxo.x####xx##xox#",
+          "#xox###x#xxxxxxxxxxxxxx#x###xox#",
+          "#xxxxxxxxoooo......ooooxxxxxxxx#",
+          "#########xxxxxxxxxxxxxx#########",
+          "######oooooooooooooooooooo######",
+          "#####o...oooooooooooooo...o#####",
+          "####oxxxxooooooooooooooxxxxo####",
+          "####xxxxxxxxxxxxxxxxxxxxxxxx####",
+          "#####o......oooooooo......o#####",
+          "####oABCDooo........oooDCBAo####",
+          "####xxxxxxxxxxxxxxxxxxxxxxxx####",
+          "#####o......oooooooo......o#####",
+          "####oxxxxoooo......ooooxxxxo####",
+          "####xxxxxxxxxxxxxxxxxxxxxxxx####",
+          "#####o......oooooooo......o#####",
+          "####oCDABooo........oooBADCo####",
+          "####xxxxxxxxxxxxxxxxxxxxxxxx####",
+          "#####x##xoxx#xxxxxx#xxox##x#####",
+          "#xx###xxo.oxx##xx##xxo.oxx###xx#",
+          "#########xoooxxxxxxooox#########"
+        ]
+      },
+      {
+        "name": "East transformer",
+        "targets": {
+          "0a": [2, 3, 0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL",
+          "WALL",
+          "WALL"
+        ],
+        "inks": [7, 7, 4, 4],
+        "rows": [
+          "#########xoooxxxxxxooox#########",
+          "#xx#xxx#x.ooxooxxooxoo.x#xxx#xx#",
+          "#xox##xxo.oxxxxxxxxxxo.oxx##xox#",
+          "#xox##xxo.ox########xo.oxx##xox#",
+          "#xox####xox#xoo..oox#xox####xox#",
+          "#xox##x#####x.o..o.x#####x##xox#",
+          "#xox#xoox###x.oxxo.x###xoox#xox#",
+          "#xox#.oxxx##x.oxxo.x##xxxo.#xox#",
+          "#xox#.oxxx##x.oxxo.x##xxxo.#xox#",
+          "#xox#.oxxx##x.oxxo.x##xxxo.#xox#",
+          "#xox#.oxxx##x.oxxo.x##xxxo.#xox#",
+          "#xox#xoox###x.oxxo.x###xoox#xox#",
+          "#xox##xx####x.oxxo.x####xx##xox#",
+          "#xox###x#xxxxxxxxxxxxxx#x###xox#",
+          "#xxxxxxxxoooo......ooooxxxxxxxx#",
+          "#########xxxxxxxxxxxxxx#########",
+          "######oooooooooooooooooooo######",
+          "#####o...oooooooooooooo...o#####",
+          "####oxxxxooooooooooooooxxxxo####",
+          "####xxxxxxxxxxxxxxxxxxxxxxxx####",
+          "#####o......oooooooo......o#####",
+          "####oBCDAooo........oooADCBo####",
+          "####xxxxxxxxxxxxxxxxxxxxxxxx####",
+          "#####o......oooooooo......o#####",
+          "####oxxxxoooo......ooooxxxxo####",
+          "####xxxxxxxxxxxxxxxxxxxxxxxx####",
+          "#####o......oooooooo......o#####",
+          "####oDABCooo........oooCBADo####",
+          "####xxxxxxxxxxxxxxxxxxxxxxxx####",
+          "#####x##xoxx#xxxxxx#xxox##x#####",
+          "#xx###xxo.oxx##xx##xxo.oxx###xx#",
+          "#########xoooxxxxxxooox#########"
+        ]
+      },
+      {
+        "name": "Substation plates",
+        "targets": {
+          "0c": [0, 1, 2, 3],
+          "1b": [0, 1, 2, 3],
+          "1d": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [1, 1, 1, 1],
+        "rows": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "x..............................x",
+          "x.oxxooooooooooooooooooooooxxo.x",
+          "x.xoooooooooooooooooooooooooox.x",
+          "x.xoooooooooooooooooooooooooox.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.xoooooooooooooooooooooooooox.x",
+          "x.xoooooooooooooooooooooooooox.x",
+          "x.oxxooooooooooooooooooooooxxo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      },
+      {
+        "name": "Exhaust well",
+        "targets": {
+          "0f": [0, 1, 2, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL",
+          "WALL",
+          "WALL"
+        ],
+        "inks": [7, 7, 7, 7],
+        "rows": [
+          "################################",
+          "#xxxxxxooooxxxxxxxxxxooooxxxxxx#",
+          "#xoxxxxxxxxxxxxxxxxxxxxxxxxxxox#",
+          "#xx#####xx############xx#####xx#",
+          "#xx###xxoooxx######xxoooxx###xx#",
+          "#xx##xooxxxoox####xooxxxoox##xx#",
+          "#xx#xox#####xox##xox#####xox#xx#",
+          "#xx#xox####x#xoxxox#x####xox#xx#",
+          "#xx#xox#xxxo##xoox##oxxx#xox#xx#",
+          "#xx#xox#ooox##xoox##xooo#xox#xx#",
+          "#xx#xox##oo###xoox###oo##xox#xx#",
+          "#xx#xox#######xoox#######xox#xx#",
+          "#xx#xox#######xoox#######xox#xx#",
+          "#xxxxoxxxxx###xoox###xxxxxoxxxx#",
+          "#xoxxoooxxxx##xoox##xxxxoooxxox#",
+          "#xoxxxxxxxxxxxxxxxxxxxxxxxxxxox#",
+          "#xoxxxxxxxxxxxxxxxxxxxxxxxxxxox#",
+          "#xoxxoxxxxxx##xoox##xxxxxxoxxox#",
+          "#xxxxoxxxxx###xoox###xxxxxoxxxx#",
+          "#xx#xox#######xoox#######xox#xx#",
+          "#xx#xox#######xoox#######xox#xx#",
+          "#xx#xox##oo###xoox###oo##xox#xx#",
+          "#xx#xox#ooox##xoox##xooo#xox#xx#",
+          "#xx#xox#xxxo##xoox##oxxx#xox#xx#",
+          "#xx#xox####x#xoxxox#x####xox#xx#",
+          "#xx#xox#####xox##xox#####xox#xx#",
+          "#xx##xooxxxoox####xooxxxoox##xx#",
+          "#xx###xxoooxx######xxoooxx###xx#",
+          "#xx#####xx############xx#####xx#",
+          "#xoxxxxxxxxxxxxxxxxxxxxxxxxxxox#",
+          "#xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#",
+          "################################"
+        ]
+      },
+      {
+        "name": "Warning conduit",
+        "targets": {
+          "08": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [7, 7],
+        "rows": [
+          "################################",
+          "#ooxxxxxxxxxxxxxxxxxxxxxxxxxxoo#",
+          "#xox##########xxxx##########xox#",
+          "#xx#xoox##xoox####xoox##xoox#xx#",
+          "#xx#xoxx##xoxx####xxox##xxox#xx#",
+          "#xx#xoxx##xoxx####xxox##xxox#xx#",
+          "#xx#xoxx##xoxx####xxox##xxox#xx#",
+          "#xx#xxxx##xxxx####xxxx##xxxx#xx#",
+          "#xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#",
+          "#ooooooooxxxxxxxxxxxxxxoooooooo#",
+          "#xxxoxxxxxxxxxxxxxxxxxxxxxxoxxx#",
+          "#xxoxxxxoxxxxoxxxxoxxxxoxxxxoxx#",
+          "#xoxxxxoxxxxoxxxxxxoxxxxoxxxxox#",
+          "#oxxxxoxxxxoxxxxxxxxoxxxxoxxxxo#",
+          "#xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#",
+          "################################"
+        ]
+      },
+      {
+        "name": "Armature",
+        "targets": {
+          "0e": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [2, 2],
+        "rows": [
+          "################################",
+          "xxx############xx############xxx",
+          "xoox##########xoox##########xoox",
+          "#oox######oo##oxxo##oo######xoo#",
+          "#oox####oo..o.oxxo.o..oo####xoo#",
+          "#xox###o.oo.oxoxxoxo.oo.o###xox#",
+          "#xoxo.oooxxxxxoxxoxxxxxooo.oxox#",
+          "#xoxoxxx#xxoxxoxxoxxoxx#xxxoxox#",
+          "#xox###oxoooxxoxxoxxoooxo###xox#",
+          "#xox###o.ooxxxoxxoxxxoo.o###xox#",
+          "#xox####oxxxxxoxxoxxxxxo####xox#",
+          "#xox#####ooooooxxoooooo#####xox#",
+          "xooox#########oxxo#########xooox",
+          "ooooox########oxxo########xooooo",
+          "xxxxxx#######xxxxxx#######xxxxxx",
+          "################################"
+        ]
+      },
+      {
+        "name": "Switchboard",
+        "targets": {
+          "14": [0, 1],
+          "16": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [3, 3],
+        "rows": [
+          "################################",
+          "###oooooooooooooooooooooooooo###",
+          "##o....oooooo......oooooo....o##",
+          "#o##xxxxxxxxxxxxxxxxxxxxxxxx##o#",
+          "#x#x########################x#x#",
+          "#x#x####xooox######xooox####x#x#",
+          "#x#x##xooooooox##xooooooox##x#x#",
+          "#x#x#xooxoxoxoo##ooxoxoxoox#x#x#",
+          "#x#xxox.o..o.xoxxox.o..o.xoxx#x#",
+          "#x#xxo.......ooxxoo.......oxx#x#",
+          "#x#xxo##...o.xoxxox.o...##oxx#x#",
+          "#x#xxooo##.ooooxxoooo.##oooxx#x#",
+          "#x#x#xxxx##xxxx##xxxx##xxxx#x#x#",
+          "#oxxxxxxxxxxxxxxxxxxxxxxxxxxxxo#",
+          "#o...ooo....ooo..ooo....ooo...o#",
+          "################################"
+        ]
+      },
+      {
+        "name": "Live switchboard",
+        "targets": {
+          "15": [0, 1],
+          "17": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [5, 5],
+        "rows": [
+          "################################",
+          "###oooooooooooooooooooooooooo###",
+          "##o....oooooo......oooooo....o##",
+          "#o##xxxxxxxxxxxxxxxxxxxxxxxx##o#",
+          "#x#x########################x#x#",
+          "#x#x####xooox######xooox####x#x#",
+          "#x#x##xooooooox##xooooooox##x#x#",
+          "#x#x#xooxoxoxoo##ooxoxoxoox#x#x#",
+          "#x#xxox.o..o.xoxxox.o..o.xoxx#x#",
+          "#x#xxo.......ooxxoo.......oxx#x#",
+          "#x#xxo.....o.#oxxo#.o.....oxx#x#",
+          "#x#xxooooo##oooxxooo##oooooxx#x#",
+          "#x#x#xxxx##xxxx##xxxx##xxxx#x#x#",
+          "#oxxxxxxxxxxxxxxxxxxxxxxxxxxxxo#",
+          "#o...ooo....ooo..ooo....ooo...o#",
+          "################################"
+        ]
+      }
+    ],
+    "palette": [
+      "bccad8 8ea7c5 545979 1e1c39",
+      "bdd5d9 87a4bd 5c6d96 17142e",
+      "f5ffde 55eeef 3482ad 111d3a",
+      "fffab8 fdb242 df3933 481938",
+      "ffdae7 db71ec 714999 21193d",
+      "fbffda 70ffd5 208595 102443",
+      "fffee8 ffd728 fa7635 451845",
+      "d2c8ed 696695 3b355e 16142f"
+    ]
+  },
+  "MnStPaulGym": {
+    "panels": [
+      {
+        "name": "Archive arches",
+        "targets": {
+          "07": [0, 1, 2, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL",
+          "BOOKSHELF",
+          "BOOKSHELF"
+        ],
+        "inks": [4, 4, 0, 0],
+        "rows": [
+          "################################",
+          "xxooooooooooooooooooooooooooooxx",
+          "x........oo..........oo........x",
+          "xxooooooooooooooooooooooooooooxx",
+          "#xx#xo#xxxooo######oooxxx#ox#xx#",
+          "#xx#xxx##oo.o......o.oo##xxx#xx#",
+          "#xx#xx#oo.oooooooooooo.oo#xx#xx#",
+          "#ox#x#o.oxxx########xxxo.o#x#xo#",
+          "#ox#xo.ox#xxooxxxxooxx#xo.ox#xo#",
+          "#ox#o.ox#oo.xxxooxxx.oo#xo.o#xo#",
+          "#ox#oox#oooxxxooooxxxooo#xoo#xo#",
+          "#ox#ox##oxxxxxxxxxxxxxxo##xo#xo#",
+          "#ox#oxx##################xxo#xo#",
+          "#ox#oxx#xox#xxooooxx#xox#xxo#xo#",
+          "#ox#oxx#xooxooooooooxoox#xxo#xo#",
+          "#xx#xxx#xxooxoxooxoxooxx#xxx#xx#",
+          "#xx#xxx#o#ooxoxooxoxoo#o#xxx#xx#",
+          "#ooxoooxx#xoxoxxxxoxox#xxoooxoo#",
+          "#xoxoxxoo#xoo#oxxo#oox#ooxxoxox#",
+          "#xoxoxxoo#xoo#oxxo#oox#ooxxoxox#",
+          "#xoxoxxo.#ooo#oooo#ooo#.oxxoxox#",
+          "#xoxoxxo.#ooo#oooo#ooo#.oxxoxox#",
+          "#xoxoxxoo#xoo#oooo#oox#ooxxoxox#",
+          "#xoxoxxoo#xoo#xxxx#oox#ooxxoxox#",
+          "#xx#xxxxxxxxxxxxxxxxxxxxxxxx#xx#",
+          "#..o........................o..#",
+          "#oxxxooxxxxxxxxxxxxxxxxxxooxxxo#",
+          "#xx#oxxxxxxxxxxxxxxxxxxxxxxo#xx#",
+          "#xx#ox#oxxxxxxxxxxxxxxxxo#xo#xx#",
+          "#xx#ox##o......oo......o##xo#xx#",
+          "#xx#xx##xxxxxxxxxxxxxxxx##xx#xx#",
+          "################################"
+        ]
+      },
+      {
+        "name": "Vault clockworks",
+        "targets": {
+          "0b": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [7, 7],
+        "rows": [
+          "################################",
+          "#oooxoxxxxxxxoxooxoxxxxxxxoxooo#",
+          "#oxxxxxxxx#xxxoxxoxxx#xxxxxxxxo#",
+          "#ox#x#x#xxxoooxxxxoooxxx#x#x#xo#",
+          "#xxoxxxxxooooooooooooooxxxxxoxx#",
+          "#xxoo#xxxo.xo.xxxx.ox.oxxx#ooxx#",
+          "#xxxx#xxxoooxxxxxxxxoooxxx#xxxx#",
+          "#x###xxxoxxxxxx..xxxxxxoxxx###x#",
+          "#x###xxoxooxxxo..oxxxooxoxx###x#",
+          "#x#xxxxxoxxoxxooooxxoxxoxxxxx#x#",
+          "#xxoooxoxxxxxxxxxxxxxxxxoxoooxx#",
+          "#xxooooxxxxoo......ooxxxxooooxx#",
+          "#xxxxxoooxxxooooooooxxxoooxxxxx#",
+          "#xxxoooxxxxxoxxxxxxoxxxxxoooxxx#",
+          "#xxooxx#xxoooxxxxxxoooxx#xxooxx#",
+          "#x.ox###xo####xxxx####ox###xo.x#"
+        ]
+      },
+      {
+        "name": "Brass escapement",
+        "targets": {
+          "15": [2, 3],
+          "0b": [2, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [6, 6],
+        "rows": [
+          "#######..######x#######..######x",
+          "##x#xx.oo.xx#x####x#xx.oo.xx#x##",
+          "#x.o.xxooxx.o.x##x.o.xxooxx.o.x#",
+          "##o..oooooo..o####o..oooooo..o##",
+          "#xx.oo....oo.xx##xx.oo....oo.xx#",
+          "#xooo.xx#x.ooox##xooo.xx#x.ooox#",
+          "#xoo.x#oo#x.oox##xoo.x#oo#x.oox#",
+          ".ooo.xo..ox.ooo..ooo.xo..ox.ooo.",
+          "ooxo.xo..ox.oxooooxo.xo..ox.oxoo",
+          ".xoo.x#oo#x.oox..xoo.x#oo#x.oox.",
+          "#xxoo.x##x.ooxx##xxoo.x##x.ooxx#",
+          "#xxooo....oooxx##xxooo....oooxx#",
+          "##oo.xoooox.oo####oo.xoooox.oo##",
+          "#x.o.xxooxx.o.x##x.o.xxooxx.o.x#",
+          "##x#xxxooxxx#xx###x#xxxooxxx#xx#",
+          "#######xx##############xx#######"
+        ]
+      },
+      {
+        "name": "Tracery",
+        "targets": {
+          "0a": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [2, 2],
+        "rows": [
+          "################################",
+          "##xxoooxxoooxxxxxxxxoooxxoooxx##",
+          "##xooxxx..ooxx####xxoo..xxxoox##",
+          "##xox..xooox.ox##xo.xooox..xox##",
+          "##xo.x.oxxxo..oxxo..oxxxo.x.ox##",
+          "##xoxxo.xxo.oxxooxxo.oxx.oxxox##",
+          "##xxoxox..xoxoxxxxoxox..xoxoxx##",
+          "##x.xo.oxxo.ox.xx.xo.oxxo.ox.x##",
+          "##x.o..oxxo..o.xx.o..oxxo..o.x##",
+          "##xoo..oxxo..ooxxoo..oxxo..oox##",
+          "##xox..oxxo..xoxxox..oxxo..xox##",
+          "##xxoooxxxxoooxxxxoooxxxxoooxx##",
+          "##xxxxxxxxxxxxxxxxxxxxxxxxxxxx##",
+          "#x...ooooooo........ooooooo...x#",
+          "#xxoooooxxxxxooooooxxxxxoooooxx#",
+          "################################"
+        ]
+      },
+      {
+        "name": "Capitol rosette",
+        "targets": {
+          "0f": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [1, 1, 1, 1],
+        "rows": [
+          "oxooooooooooooooooooooooooooooxo",
+          "x.oooooooooooooooooooooooooooo.x",
+          "oo.oooooooooooooooooooooooooo.oo",
+          "ooo.oooooooooooooooooooooooo.ooo",
+          "oooo.oooooooooooooooooooooo.oooo",
+          "ooooo.oooooooooooooooooooo.ooooo",
+          "oooooo.oooooooooooooooooo.oooooo",
+          "ooooooo.oooooooooooooooo.ooooooo",
+          "oooooooo.oooooooooooooo.oooooooo",
+          "ooooooooo.oooooooooooo.ooooooooo",
+          "oooooooooo.oooooooooo.oooooooooo",
+          "ooooooooooo.oooxxooo.ooooooooooo",
+          "oooooooooooo.oxooxo.oooooooooooo",
+          "ooooooooooooox.oo.xooooooooooooo",
+          "oooooooooooox.oooo.xoooooooooooo",
+          "oooooooooooxo.o..o.oxooooooooooo",
+          "oooooooooooxo.o..o.oxooooooooooo",
+          "oooooooooooox.oooo.xoooooooooooo",
+          "ooooooooooooox.oo.xooooooooooooo",
+          "oooooooooooo.oxooxo.oooooooooooo",
+          "ooooooooooo.oooxxooo.ooooooooooo",
+          "oooooooooo.oooooooooo.oooooooooo",
+          "ooooooooo.oooooooooooo.ooooooooo",
+          "oooooooo.oooooooooooooo.oooooooo",
+          "ooooooo.oooooooooooooooo.ooooooo",
+          "oooooo.oooooooooooooooooo.oooooo",
+          "ooooo.oooooooooooooooooooo.ooooo",
+          "oooo.oooooooooooooooooooooo.oooo",
+          "ooo.oooooooooooooooooooooooo.ooo",
+          "oo.oooooooooooooooooooooooooo.oo",
+          "x.oooooooooooooooooooooooooooo.x",
+          "oxooooooooooooooooooooooooooooxo"
+        ]
+      },
+      {
+        "name": "Vault piers",
+        "targets": {
+          "19": [0, 2],
+          "0e": [1, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [7, 7],
+        "rows": [
+          "################",
+          "#..............#",
+          "#xoooooooooooox#",
+          "##xxxxxxxxxxxx##",
+          "x..............x",
+          "xoooooooooooooox",
+          "#xx#xx#xx#xx#xx#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#ox.ox#xx#xo.xo#",
+          "#xx#xx#xx#xx#xx#",
+          "x..............x",
+          "xoooooooooooooox",
+          "#xxxxxxxxxxxxxx#",
+          "#x............x#",
+          "#xoooooooooooox#",
+          "################"
+        ]
+      },
+      {
+        "name": "Loom balustrade",
+        "targets": {
+          "16": [0, 1, 2, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL",
+          "WALL",
+          "WALL"
+        ],
+        "inks": [7, 7, 7, 7],
+        "rows": [
+          "################################",
+          "##..oo..ooooooo..ooooooo..oo..##",
+          "#xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#",
+          "#xxoxxxxx#xoooooooooox#xxxxxoxx#",
+          "#xxoxxxxx#xxxxxxxxxxxx#xxxxxoxx#",
+          "#xxoxxxxx#x#oxxxxxxo#x#xxxxxoxx#",
+          "#xxoxxxxx#x#oxxxxxxo#x#xxxxxoxx#",
+          "#xxxxxxxx#x#xxxxxxxx#x#xxxxxxxx#",
+          "#xxxxxxxx#x#xxxxxxxx#x#xxxxxxxx#",
+          "#xxoxxxxx#x#oxxxxxxo#x#xxxxxoxx#",
+          "#xxoxxxxx#x#oxxxxxxo#x#xxxxxoxx#",
+          "#xxoxxxxx#xxxxxxxxxxxx#xxxxxoxx#",
+          "#xxoxxxxx#xoooooooooox#xxxxxoxx#",
+          "#xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#",
+          "#........oooooooooooooo........#",
+          "#xoxxxxxxxoooxxxxxxoooxxxxxxxox#",
+          "#xxxxxxxxxxxxxx##xxxxxxxxxxxxxx#",
+          "##xxx##xx##xx######xx##xx##xxx##",
+          "##xox##xo##xo######ox##ox##xox##",
+          "###ox##ox##ox######xo##xo##xo###",
+          "###ox##ox##ox######xo##xo##xo###",
+          "##xox##xo##xo######ox##ox##xox##",
+          "##xox##xo##xo######ox##ox##xox##",
+          "###ox##ox##ox######xo##xo##xo###",
+          "###ox##ox##ox######xo##xo##xo###",
+          "##xox##xo##xo######ox##ox##xox##",
+          "##xxx##xx##xx######xx##xx##xxx##",
+          "#oooooooooooooooooooooooooooooo#",
+          "#xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#",
+          "#xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#",
+          "################################",
+          "################################"
+        ]
+      },
+      {
+        "name": "Velvet runner",
+        "targets": {
+          "28": [0, 1, 2, 3],
+          "29": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [3, 3, 3, 3],
+        "rows": [
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x"
+        ]
+      },
+      {
+        "name": "Door carpet",
+        "targets": {
+          "04": [0, 1]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [3, 3],
+        "rows": [
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.oxo.oxooooooxooxooooooxo.oxo.x",
+          "x.o.o.oxoooooooxxoooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.o.o.oxooooooooooooooooxo.o.o.x",
+          "x.oxo.oxooooooooooooooooxo.oxo.x"
+        ]
+      }
+    ],
+    "palette": [
+      "f8d494 e3a463 976043 462436",
+      "fff7d1 e0d8ae b59d7c 483352",
+      "fff9c3 8ccce0 52659b 242348",
+      "ffe9a9 ea7b4f ad3744 441e32",
+      "ffdf9e b77543 704136 332032",
+      "fff8c1 5fbea8 33667f 15233b",
+      "fffcd8 f4c65c e7833e 542c38",
+      "e1deec 879ab1 4e506e 1b1d31"
+    ]
+  },
+  "MnStCloudGym": {
+    "panels": [
+      {
+        "name": "Cumulus",
+        "targets": {
+          "00": [0, 1, 2, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL",
+          "WALL",
+          "WALL"
+        ],
+        "inks": [2, 2, 2, 2],
+        "rows": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxoooxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxooooooxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxooxoooxxxooxxxxxxxxxxx",
+          "xxxxxxxxoooooooooooooooxxxxxxxxx",
+          "xxoooooooooooooooooooooooxxxxxxx",
+          "xxxxxxxooooooxxxxxxxooxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxxoooooxxxxxx",
+          "xxxxxxxxxxxxxxxxxxxxo.....ooxxxx",
+          "xxxxxxxxxxxxxxxxxxxo........oxxx",
+          "xxxxxxxxxxxxxxxxooo.........oxxx",
+          "ooxxxxxxxxxxxxoo............oooo",
+          "..ooxxxxxxxxxo...............o..",
+          "....oxxxxxxxxo.......o..........",
+          ".....oxxxxxoo.....o..o.....oo...",
+          ".....ooooxxo....oo...o....oooo..",
+          "........oooo...oo...oo...o...oo.",
+          "..........o....o...oo...o......o",
+          "...............oooo....o........",
+          "..oo............o....oo.........",
+          ".o..o...............oo.....ooo..",
+          ".....oo...........ooo.....o...oo",
+          ".......oo.....ooooo....ooo......",
+          ".........ooooooo.....ooo........",
+          "ooo................ooo..........",
+          "xxooooooooooooooooooooo.....oooo",
+          "xxxxxxxxxxxxxxxxxxxxxxxoooooxxxx"
+        ]
+      },
+      {
+        "name": "Turbine",
+        "targets": {
+          "12": [0, 1],
+          "13": [0, 1],
+          "04": [0, 1],
+          "07": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [7, 7],
+        "rows": [
+          "################################",
+          "#oxxxooooooxxxo##oxxxooooooxxxo#",
+          "#xxoo.oooo.ooxx##xxoo.oooo.ooxx#",
+          "#xo.ABxxxxCoxox##xo.ABxxxxCoxox#",
+          "#xooCDx###xD.ox##xooCDx###xD.ox#",
+          "#o.oxxox##xoxo.##o.oxxox##xoxo.#",
+          "#oo#xxo..#xx#oo##oo#xxo..#xx#oo#",
+          "#o##xo....o##xo##o##xo....o##xo#",
+          "#ox##o....ox##o##ox##o....ox##o#",
+          "#oo#xx#..oxx#oo##oo#xx#..oxx#oo#",
+          "#o.oxo##xoxxo.o##o.oxo##xoxxo.o#",
+          "#xo.Dx###xDCoox##xo.Dx###xDCoox#",
+          "#xoxoCxxxxBA.ox##xoxoCxxxxBA.ox#",
+          "#xxoo.oooo.ooxx##xxoo.oooo.ooxx#",
+          "#oxxxooooooxxxo##oxxxooooooxxxo#",
+          "################################"
+        ]
+      },
+      {
+        "name": "Runway",
+        "targets": {
+          "16": [0, 1, 2, 3],
+          "0f": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [0, 0, 0, 0],
+        "rows": [
+          "oooooooooooooooooooooooooooooooo",
+          "ooooooooooo.oooooooooooooooooooo",
+          "oooooooooo.ooooooooooooooooooooo",
+          "ooooooooo.oooooooooooooooooooooo",
+          "oooooooo.ooooooooooooooooooooooo",
+          "oooooooooooxoooooooooooooooooooo",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "oooooo....oooooooo....oooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooxoooo",
+          "oooooooooooooooooooooooooxoooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooo...ooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "ooooooooooo....oooooooo.....oooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooxooxooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooo...ooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "ooooooooooooooooooooooooooooooox",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "ooooooo....oooooooooooo....ooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooxoooooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooo.ooo",
+          "oo...ooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "oooooo....ooooooooo....ooooooooo"
+        ]
+      },
+      {
+        "name": "Portholes",
+        "targets": {
+          "0e": [0, 1]
+        },
+        "footing": [
+          "WINDOW",
+          "WALL"
+        ],
+        "inks": [4, 4],
+        "rows": [
+          "################################",
+          "#xxxxxoooooxxxxxxxxxxoooooxxxxx#",
+          "#xxxoo.....ooxxxxxxoo.....ooxxx#",
+          "#xxo..ooooo..oxxxxo..ooooo..oxx#",
+          "#xo..ooo..oo..oxxo..oo..ooo..ox#",
+          "#xo.ooo..oooo.oxxo.oooo..ooo.ox#",
+          "#xo.oo..ooooo.oxxo.ooooo..oo.ox#",
+          "#xo.o..ooo..o.oxxo.o..ooo..o.ox#",
+          "#xo...ooo..oo.oxxo.oo..ooo...ox#",
+          "#xo..ooo..ooo.oxxo.ooo..ooo..ox#",
+          "#xo..oo..ooo..oxxo..ooo..oo..ox#",
+          "#xxo..ooooo..oxxxxo..ooooo..oxx#",
+          "#xxxoo.....ooxxxxxxoo.....ooxxx#",
+          "#xxxxxoooooxxxxxxxxxxoooooxxxxx#",
+          "#xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx#",
+          "################################"
+        ]
+      },
+      {
+        "name": "Sky trusses",
+        "targets": {
+          "09": [0, 2],
+          "0a": [1, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [7, 7],
+        "rows": [
+          "#ooooxxxxxxoooo#",
+          "#o.ox######xo.o#",
+          "#ooxox####xoxoo#",
+          "#ooxxox##xoxxoo#",
+          "#oox#xoxxox#xoo#",
+          "#oox##xoox##xoo#",
+          "#oox###xx###xoo#",
+          "#oox########xoo#",
+          "#oox########xoo#",
+          "#oox###xx###xoo#",
+          "#oox##xoox##xoo#",
+          "#oox#xoxxox#xoo#",
+          "#ooxxox##xoxxoo#",
+          "#ooxox####xoxoo#",
+          "#o.ox######xo.o#",
+          "#ooooxxxxxxoooo#",
+          "#ooooxxxxxxoooo#",
+          "#o.ox######xo.o#",
+          "#ooxox####xoxoo#",
+          "#ooxxox##xoxxoo#",
+          "#oox#xoxxox#xoo#",
+          "#oox##xoox##xoo#",
+          "#oox###xx###xoo#",
+          "#oox########xoo#",
+          "#oox########xoo#",
+          "#oox###xx###xoo#",
+          "#oox##xoox##xoo#",
+          "#oox#xoxxox#xoo#",
+          "#ooxxox##xoxxoo#",
+          "#ooxox####xoxoo#",
+          "#o.ox######xo.o#",
+          "#ooooxxxxxxoooo#"
+        ]
+      },
+      {
+        "name": "Airfield",
+        "targets": {
+          "01": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [1, 1, 1, 1],
+        "rows": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "x..............................x",
+          "x.oxooooooooooooooooooooooooxo.x",
+          "x.xoooooooooooooooooooooooooox.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.xoooooooooooooooooooooooooox.x",
+          "x.oxooooooooooooooooooooooooxo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      },
+      {
+        "name": "Apron",
+        "targets": {
+          "0c": [0, 1],
+          "0d": [0, 1]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [0, 0],
+        "rows": [
+          "oooooooooooooooooooooooooooooooo",
+          "ooooooooooo.oooooooooooooooooooo",
+          "oooooooooo.ooooooooooooooooooooo",
+          "ooooooooo.oooooooooooooooooooooo",
+          "oooooooo.ooooooooooooooooooooooo",
+          "oooooooooooxoooooooooooooooooooo",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "oooooo....oooooooo....oooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooxoooo",
+          "oooooooooooooooooooooooooxoooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "oooo...ooooooooooooooooooooooooo",
+          "oooooooooooooooooooooooooooooooo",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "ooooooooooo....oooooooo.....oooo"
+        ]
+      },
+      {
+        "name": "West gantry",
+        "targets": {
+          "06": [0, 2]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [0, 0],
+        "rows": [
+          "oooooooooooooooo",
+          "ooooooooooo.oooo",
+          "oooooooooo.ooooo",
+          "ooooooooo.oooooo",
+          "oooooooo.ooooooo",
+          "oooooooooooxoooo",
+          "xxxxxxxxxxxxxxxx",
+          "oooooo....oooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooo...ooooooooo",
+          "oooooooooooooooo",
+          "xxxxxxxxxxxxxxxx",
+          "ooooooooooo....o",
+          "oooooooooooooooo",
+          "oooooxooxooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "xxxxxxxxxxxxxxxx",
+          "ooooooo....ooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oo...ooooooooooo",
+          "oooooooooooooooo",
+          "xxxxxxxxxxxxxxxx",
+          "oooooo....oooooo"
+        ]
+      },
+      {
+        "name": "East gantry",
+        "targets": {
+          "08": [1, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [0, 0],
+        "rows": [
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "xxxxxxxxxxxxxxxx",
+          "oo....oooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooxoooo",
+          "oooooooooxoooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "xxxxxxxxxxxxxxxx",
+          "ooooooo.....oooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooo...ooooooo",
+          "oooooooooooooooo",
+          "ooooooooooooooox",
+          "xxxxxxxxxxxxxxxx",
+          "ooooooo....ooooo",
+          "oooooooooooooooo",
+          "oooxoooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooo.ooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "xxxxxxxxxxxxxxxx",
+          "ooo....ooooooooo"
+        ]
+      },
+      {
+        "name": "Port service strip",
+        "targets": {
+          "18": [1, 3],
+          "19": [1, 3],
+          "09": [1, 3],
+          "0a": [0, 2],
+          "1a": [0, 2],
+          "1b": [0, 2]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [1, 1],
+        "rows": [
+          "xxxxxxxxxxxxxxxx",
+          "................",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "xxxxxxxxxxxxxxxx"
+        ]
+      },
+      {
+        "name": "Cloud strip",
+        "targets": {
+          "10": [2, 3],
+          "11": [2, 3],
+          "0e": [2, 3],
+          "1c": [2, 3],
+          "1d": [2, 3],
+          "0b": [0, 1]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [1, 1],
+        "rows": [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "x..............................x",
+          "x.oxooooooooooooooooooooooooxo.x",
+          "x.xoooooooooooooooooooooooooox.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ]
+      }
+    ],
+    "palette": [
+      "fff1cd e7ba83 b26957 512940",
+      "f9ffef cadfe0 98afc6 374062",
+      "fff5dc a3dfe8 5d9bd9 4676b6",
+      "ffefc5 ff9c55 e44b3c 5f2143",
+      "fffde9 98d8ff 4b79ab 27376c",
+      "faffed 79ddc5 397886 263b56",
+      "ffffd2 fdd35e f16c40 6b373c",
+      "e7f2fa 8ca5bc 515785 282855"
+    ]
+  },
+  "MnBrainerdGym": {
+    "panels": [
+      {
+        "name": "Yellow birch",
+        "targets": {
+          "00": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [2, 2],
+        "rows": [
+          "###xxooo###x#xx##xx#x###oooxx###",
+          "#xoo..ooxx##xxxooxxx##xxoo..oox#",
+          "xxo.o..oxx#xoxooooxox#xxo..o.oxx",
+          "xxo..oxxxx#xoxxxxxxox#xxxxo..oxx",
+          "xo..oxx###xxxxxxxxxxxx###xxo..ox",
+          "x.oxoox#xx#xxooxxooxx#xx#xooxo.x",
+          "ooooxoxoox###xxxxxx###xooxoxoooo",
+          "oooxxoooooxx###xx###xxoooooxxooo",
+          "xoxxxooooooxx##xx##xxooooooxxxox",
+          "xxx##x#oxo#ooxxxxxxoo#oxo#x##xxx",
+          "xx###xx#xx#xxox##xoxx#xx#xx###xx",
+          "x##xoxx#xx###xx##xx###xx#xxox##x",
+          "##xoxxx##x###ox##xo###x##xxxox##",
+          "#xoxxx###xox#xoxxox#xox###xxxox#",
+          "xxoox#xx#xox#xxxxxx#xox#xx#xooxx",
+          "xoxx#xx##xox#xxxxxx#xox##xx#xxox"
+        ]
+      },
+      {
+        "name": "Dock pennants",
+        "targets": {
+          "33": [3],
+          "35": [2]
+        },
+        "footing": [
+          "WALL"
+        ],
+        "inks": [7],
+        "rows": [
+          "######xxxx######",
+          "#####x....x#####",
+          "#####xoooox#####",
+          "######xxxx######",
+          "##oooo....oooo##",
+          "##o...oooo...o##",
+          "##ooxx....xxoo##",
+          "##oooxooooxooo##",
+          "##oxoxooooxoxo##",
+          "##oxxxooooxxxo##",
+          "##x##xoooox##x##",
+          "##xx##xxxx##xx##",
+          "###xxoxxxxoxx###",
+          "###oooooooooo###",
+          "###oxxxxxxxxo###",
+          "###xxxxxxxxxx###"
+        ]
+      },
+      {
+        "name": "Skippers compass",
+        "targets": {
+          "29": [1]
+        },
+        "footing": [
+          "FLOOR"
+        ],
+        "inks": [5],
+        "rows": [
+          "................",
+          ".......oo.......",
+          ".......xx.......",
+          "......oxxo......",
+          "....o.o..o.o....",
+          "....oxo..oxo....",
+          ".....oo..oo.....",
+          ".oxx...oo...xxo.",
+          ".oxx...oo...xxo.",
+          ".....oo..oo.....",
+          "....oxo..oxo....",
+          "....o.o..o.o....",
+          "......oxxo......",
+          ".......xx.......",
+          ".......oo.......",
+          "................"
+        ]
+      }
+    ],
+    "palette": [
+      "207459 eaa752 9c4d34 253542",
+      "43b1bc ff8550 ca4040 242d45",
+      "bfdc65 6cac54 347957 144447",
+      "76e4cc 43b1bc 25729b eafce9",
+      "ffdf94 bfdc65 6cac54 347957",
+      "ffdf94 e6a658 a26547 37333e",
+      "ffdf94 e7b774 76e4cc 43b1bc",
+      "ffdf94 c3723c 80364a 342239"
+    ]
+  },
+  "MnBemidjiGym": {
+    "panels": [
+      {
+        "name": "Northwoods canopy",
+        "targets": {
+          "05": [0, 1, 2, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL",
+          "WALL",
+          "WALL"
+        ],
+        "inks": [2, 2, 7, 7],
+        "rows": [
+          "###########xxx#######xx#########",
+          "#xx######xxooox#####xxxx####xx##",
+          "xxox#xxxoo....oxx####oox###xoxx#",
+          "xooxxxo...oo..oooxxxo..oxxxoooxx",
+          "ooooxoxoooooxooxxoooo...ooooxxox",
+          "xxxxooo..oox#xxo.xo.oooo.oxxxxoo",
+          "x#xo...ooox##xoooxxxoooxxox###xx",
+          "###oxxoox#xxxoooxx###xxooxxx##x#",
+          "##xxoooxxxoox###xooxx##xox#xo#xx",
+          "xxxoox###xo.o#xxoooooxx###xxxooo",
+          ".oooxxx#xoooooooxxooox#xxo..o.o.",
+          "oxooxxxxoooxooox###xx#xoxoooooxo",
+          "xxoooxx#xxxoxxxx###x#xoo.oo.oxxx",
+          "#xooxx###xxooxx##xxooxxoxxooxoox",
+          "#xx#xox##xxooox##xoxxoxxxooxoox#",
+          "##x#xx#xo.o.oxxx##xx#xxxx#xooox#",
+          "xx####xoo.oxoooxx#####xx##xxoxxo",
+          "xoo##xooxoooooxxox##xx###oxx#xxx",
+          "o.oxxxooxxxxooooxxxooxx#xoooxxxx",
+          "oooxxooooxx##oxox#.ooxxxoooooxoo",
+          "ooxxxoooxx#xoxxxoxo.oxxoooxxxooo",
+          "xx#x#xoooxxxoxxoxoo.oooxxx##xoxx",
+          "#xx#xxooxxxx#xxxoo.ooxooxxxxoxxx",
+          "xoox#xxxx##xxoxxoxoooooxooxoooxx",
+          "oxx#xx#xxxoxx#xoxooooxxoxoxxxooo",
+          "xxx###xxooox##xxoxooxxx#xxx##xx#",
+          "##x#xxoxoxxox##xxoxx###xx#xxx###",
+          "###xxxxox#x#xxx##xxx##ox##ooxx##",
+          "xx#xox###x##o###xx#xxoxxxxoxxxxx",
+          "#xxox#xx####x#xx#oxxxooxxo#xx###",
+          "#xoxxx##########xxx#xoxxx##xx###",
+          "#xxxxx##########x##xxx##xxxx####"
+        ]
+      },
+      {
+        "name": "Lady slippers",
+        "targets": {
+          "18": [0],
+          "19": [0],
+          "03": [0],
+          "07": [0],
+          "1b": [0]
+        },
+        "footing": [
+          "FLOOR"
+        ],
+        "inks": [5],
+        "rows": [
+          "................",
+          ".....x.....x....",
+          "....x.x...xox...",
+          "..x..o...oo.oo..",
+          "...xoxo.xooooo..",
+          ".....o...x..x...",
+          "..o.xx...xoox...",
+          ".ooo.ox..x.x....",
+          ".oooxx.oxxxx..x.",
+          "..xx.#..xx...x..",
+          "...x.#..xxx.x...",
+          "....x#.x.x......",
+          ".....xx.x.......",
+          ".......xx.......",
+          "................",
+          "................"
+        ]
+      },
+      {
+        "name": "Birch gate",
+        "targets": {
+          "02": [0, 2],
+          "06": [0, 2],
+          "08": [0, 2]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [2, 2],
+        "rows": [
+          "###xxoo##ooxx###",
+          "#xxo.oooooo.oxx#",
+          "xx..o......o..xx",
+          "xooooooxxoooooox",
+          "ooxooxxxxxxooxoo",
+          "xooox.#xx#.xooox",
+          "xoxxx..xx..xxxox",
+          "x#x#xoo..oox#x#x",
+          "##x#x..xx..x#x##",
+          "##xx#x....x#xx##",
+          "##x##......##x##",
+          "#xx#x######x#xx#",
+          "#xox#x....x#xox#",
+          "xooxx......xxoox",
+          "xooxx..oo..xxoox",
+          "#xxx#x....x#xxx#",
+          "#xx#x......x#xx#",
+          "##x#x##xx##x#x##",
+          "###xx......xx###",
+          "#ox#x..oo..x#xo#",
+          "xooxx......xxoox",
+          "xooxx##xx##xxoox",
+          "#oox#..oo..#xoo#",
+          "#xox#......#xox#",
+          "#xx#x......x#xx#",
+          "#xx#x##xx##x#xx#",
+          "xxoxx..oo..xxoxx",
+          "xooox..oo..xooox",
+          "xooxooxxxxooxoox",
+          "xooxxxxxxxxxxoox",
+          "xxxxxx####xxxxxx",
+          "################"
+        ]
+      },
+      {
+        "name": "Fallen cedar",
+        "targets": {
+          "04": [0, 1, 2, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL",
+          "WALL",
+          "WALL"
+        ],
+        "inks": [4, 4, 4, 4],
+        "rows": [
+          "################################",
+          "######oxxooxxxxxx####xxxoo######",
+          "##o....oo..oooooooxxooo..ooxxx##",
+          "#o.ooooooxxoo....oooo..xxxoo..o#",
+          "#.ooxxxxxxooooooooooxxo.ooxxoxxo",
+          "#oox...oooxxxxxxxoooxo.oxoxooxxo",
+          "#ox.ooo..oooxxxoooooooooxxxxooxo",
+          "#ox.oxxxoxooxxxooooxxxxxxoxxxxxx",
+          "##x.oxxoxxoxxx###xxxoxxxxxxxoxxx",
+          "##x.o....ooxxxooooooxxxxxxxxox##",
+          "##xooooooxxxooxxxxxxxxxxxxxxxx##",
+          "###xxooxxxx##xxx####xxxx###xx###",
+          "###xxxxxx#######################",
+          "##xxxx###xxoooooxx#xxxx#####xx##",
+          "##xo..xxo...oooxooxooo...xxxxox#",
+          "###oxoooo.oooooxxxoo..ooooooxxx#",
+          "#####xxoooooxxooooxxxxoooxxx####",
+          "###xoooooooxx..ooooooxxxxoxx####",
+          "##o.....ox###xoooxoooooo.oooxx##",
+          "#o.oooxxxoooooxxxoooxxxooo..ox##",
+          "#ooxxxx..oxxxoo..xooooxxxx.ooox#",
+          "#ox.ooooxxxxoxxoooxxxxxooooxoox#",
+          "xooxxxxxxoooxxoxxxxoooooxxoxxox#",
+          "xxooxxooxxxxooooxxxxxxxxoxxxoox#",
+          "##xoooooxxxxxxxooooxxxxoxxoooxx#",
+          "##xxxxxx#xxxxxooooxx####xxxxoxx#",
+          "###xxxx####xxxxxx#######xxxxoxx#",
+          "######x#######xxxx#######xxxoxx#",
+          "#######################xxxxxxx##",
+          "##xx###xxxx#########xxxxxxxxx###",
+          "####xxx###xxxxxxxxxxxx#xxx######",
+          "################################"
+        ]
+      }
+    ],
+    "palette": [
+      "dbef93 9acc6c 4da36b 174540",
+      "ffe4a5 eec666 b96d42 653137",
+      "fbeb89 8eca57 31966a 124342",
+      "fff2a3 fa996a c93256 722248",
+      "f7d490 bd704c 7b4244 3c2032",
+      "9acc6c f58e78 d93b69 584260",
+      "fff4b4 f6be3c d36929 4d2124",
+      "c2e5c6 56a277 25715b 133839"
+    ]
+  },
+  "MnDuluthGym": {
+    "panels": [
+      {
+        "name": "Basalt and blue ice",
+        "targets": {
+          "06": [0, 1, 2, 3]
+        },
+        "footing": [
+          "WALL",
+          "WALL",
+          "WALL",
+          "WALL"
+        ],
+        "inks": [4, 4, 4, 4],
+        "rows": [
+          "##############xx################",
+          "####xxx######x.o##########xxx###",
+          "###x..ox####x..o#########x..ox##",
+          "##x..oox###x..oxo#######x..oox##",
+          "##.ooxxox#x..ooxxo#####x..oooxo#",
+          "#x.ooxxoxx.oooxxox####x.oooxxxox",
+          "#x.oxoxoxo.ooxxxxox##x.ooxoxxxox",
+          "#x.oxxxo.o.ooxxxxoox#x.ooxooxxox",
+          "ox..xxxoox.ooxxxxxxxox.oxxoxxxox",
+          "xx..oxxoxx.oxxoooxxxox.oxxoxxxxx",
+          "#xo.oxooxx.oxo..oxxxox.oxxoooxxx",
+          "#xo.oxxxox.oo...oxxxox.oxoooooox",
+          "#xxxox#xox.o..ooxxxxooxxoo.ooooo",
+          "#xxxox#xxo..oooxoooxxo.o.oxxooox",
+          "##xxxx#xoo.ooxxoxxoxx.oooxxoxxox",
+          "#xxox#xoo.oxxxoxoxxoxx.xoxxoxxxx",
+          "xo..x#xooxoxxxoxxxoooxxoxxoxxx##",
+          "o..ooxoooxxxxxoxxo...oxxooox#xxo",
+          "..ooxooxoxxxxxxx....oxoooo#x#xo.",
+          "oooxxoxxoxxoxxx...ooxoxxx###xoo.",
+          "ooxxoxxxxxooxx..oooxxxxox##xo...",
+          "oxxoxxxo...ox..oooxoxoxxx#xo..oo",
+          "xxoxxo....oox.ooxxoxxoxx#xo..ooo",
+          "xxoxo...ooxoo.oxxxxoxxxxxo.ooooo",
+          "xoxo..ooxxoxo.oxxxxxxxxox.ooxxoo",
+          "xxo..ooxxxoxxooxxxxxxoxxo.oxxxxo",
+          "xx.ooxxoxxoxxoooxxxoxxxxo.oxxxxx",
+          "xoxoxxxxxxooxxooxxxxxxxox.oxxxxx",
+          "xoxxxoxxxoxxxxxoxxxoxxxxoooxxxxx",
+          "#xxoxxxoxoxxxoxxxx#xxxx#xoxxx###",
+          "##xxxxxxx###xxxxxx##x##xxxxx####",
+          "################################"
+        ]
+      },
+      {
+        "name": "Rink edge",
+        "targets": {
+          "01": [0, 1, 2, 3]
+        },
+        "footing": [
+          "FLOOR",
+          "FLOOR",
+          "FLOOR",
+          "FLOOR"
+        ],
+        "inks": [0, 0, 0, 0],
+        "rows": [
+          "xoooooooooooooooooooooooooooooox",
+          "x..............................x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooo.oooooooooooooooooo.oooo.x",
+          "x.oo.oo.oooooooooooooooo.oo.oo.x",
+          "x.ooo.o.oooooooooooooooo.o.ooo.x",
+          "x.oooo.oooooooooooooooooo.oooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.........oooooooooooo.........x",
+          "xoooooooooooooooooooooooooooooox",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "xoooooooooooooooooooooooooooooox",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "xoooooooooooooooooooooooooooooox",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x",
+          "x.oooooooooooooooooooooooooooo.x"
+        ]
+      },
+      {
+        "name": "Polar star brake",
+        "targets": {
+          "07": [0],
+          "08": [1]
+        },
+        "footing": [
+          "FLOOR"
+        ],
+        "inks": [1],
+        "rows": [
+          "##xxxxxxxxxxxx##",
+          "#o............o#",
+          "x.ooxxxxxxxxoo.x",
+          "x.ox..o..o..xo.x",
+          "x.x.o.o..o.o.x.x",
+          "x.x..o....o..x.x",
+          "x.xoo......oox.x",
+          "x.x..........x.x",
+          "x.x..........x.x",
+          "x.xoo......oox.x",
+          "x.x..o....o..x.x",
+          "x.x.o.o..o.o.x.x",
+          "x.ox..o..o..xo.x",
+          "x.ooxxxxxxxxoo.x",
+          "#o............o#",
+          "##xxxxxxxxxxxx##"
+        ]
+      },
+      {
+        "name": "Aurora ice",
+        "targets": {
+          "04": [0, 1, 2, 3]
+        },
+        "footing": [
+          "ICE",
+          "ICE",
+          "ICE",
+          "ICE"
+        ],
+        "inks": [2, 2, 2, 2],
+        "rows": [
+          "ooooooooooooooooooooooooooooooox",
+          "ooooooooooooooooooooooooooooooxo",
+          "oooooooooooooooooooooooooooooxoo",
+          "ooooooooooooooooooooooooooooxooo",
+          "oooooooooo.ooooooooooooooooxoooo",
+          "ooooooooo.ooooooooooooooooxooooo",
+          "oooo.ooo.ooooooooooooooooxoooooo",
+          "ooo.ooo.ooooooooooooooooxooooooo",
+          "oo.ooo.ooooooooooooooooxoooooooo",
+          "o.ooo.ooooooooooooooooxooooooooo",
+          "oooo.ooooooooooooooooxoooooooooo",
+          "ooo.ooooooooooooooooxooooooooooo",
+          "oo.ooooooooooooooooxoooooooooooo",
+          "o.ooooooooooooooooxooooooooooo.o",
+          ".ooooooooooooooooxooooooooooo.oo",
+          "ooooooooooooooooxooooooooooo.ooo",
+          "oooooooooooooooxooooooooooo.oooo",
+          "ooooooooooooooxooooooooooo.ooooo",
+          "oooooooooooooxooooooooooo.oooooo",
+          "ooooooooooooxooooooooooo.ooooooo",
+          "oooooooooooxooooooooooo.oooooooo",
+          "ooooooooooxooooooooooo.ooooooooo",
+          "oooooooooxooooooooooo.oooooooooo",
+          "ooooooooxooooooooooo.ooooooooooo",
+          "oooooooxooooooooooo.oooooooooooo",
+          "ooooooxooooooooooo.ooooooooooooo",
+          "oooooxooooooooooo.oooooooooooooo",
+          "ooooxooooooooooo.ooooooooooooooo",
+          "oooxooooooooooo.oooooooAoooooooo",
+          "ooxooooooooooo.oooooooA.Aooooooo",
+          "oxooooooooooo.oooooooooAoooooooo",
+          "xooooooooooo.ooooooooooooooooooo"
+        ]
+      },
+      {
+        "name": "West stop",
+        "targets": {
+          "07": [1]
+        },
+        "footing": [
+          "ICE"
+        ],
+        "inks": [2],
+        "rows": [
+          "ooooooooooooooox",
+          "ooooooooooooooxo",
+          "oooooooooooooxoo",
+          "ooooooooooooxooo",
+          "oooooooooooxoooo",
+          "ooooooooooxooooo",
+          "oooooooooxoooooo",
+          "ooooooooxooooooo",
+          "oooooooxoooooooo",
+          "ooooooxooooooooo",
+          "oooooxoooooooooo",
+          "ooooxooooooooooo",
+          "oooxoooooooooooo",
+          "ooxooooooooooo.o",
+          "oxooooooooooo.oo",
+          "xooooooooooo.ooo"
+        ]
+      },
+      {
+        "name": "East stop",
+        "targets": {
+          "08": [0]
+        },
+        "footing": [
+          "ICE"
+        ],
+        "inks": [2],
+        "rows": [
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooooooooo",
+          "oooooooooo.ooooo",
+          "ooooooooo.oooooo",
+          "oooo.ooo.ooooooo",
+          "ooo.ooo.oooooooo",
+          "oo.ooo.ooooooooo",
+          "o.ooo.oooooooooo",
+          "oooo.ooooooooooo",
+          "ooo.oooooooooooo",
+          "oo.ooooooooooooo",
+          "o.oooooooooooooo",
+          ".ooooooooooooooo",
+          "oooooooooooooooo"
+        ]
+      },
+      {
+        "name": "Runout",
+        "targets": {
+          "07": [2, 3],
+          "08": [2, 3]
+        },
+        "footing": [
+          "ICE",
+          "ICE"
+        ],
+        "inks": [2, 2],
+        "rows": [
+          "oooooooooooooooxooooooooooo.oooo",
+          "ooooooooooooooxooooooooooo.ooooo",
+          "oooooooooooooxooooooooooo.oooooo",
+          "ooooooooooooxooooooooooo.ooooooo",
+          "oooooooooooxooooooooooo.oooooooo",
+          "ooooooooooxooooooooooo.ooooooooo",
+          "oooooooooxooooooooooo.oooooooooo",
+          "ooooooooxooooooooooo.ooooooooooo",
+          "oooooooxooooooooooo.oooooooooooo",
+          "ooooooxooooooooooo.ooooooooooooo",
+          "oooooxooooooooooo.oooooooooooooo",
+          "ooooxooooooooooo.ooooooooooooooo",
+          "oooxooooooooooo.oooooooAoooooooo",
+          "ooxooooooooooo.oooooooA.Aooooooo",
+          "oxooooooooooo.oooooooooAoooooooo",
+          "xooooooooooo.ooooooooooooooooooo"
+        ]
+      },
+      {
+        "name": "Northern lights",
+        "targets": {
+          "0a": [0, 1],
+          "0b": [0, 1],
+          "0c": [0, 1],
+          "0d": [0, 1]
+        },
+        "footing": [
+          "WALL",
+          "WALL"
+        ],
+        "inks": [5, 5],
+        "rows": [
+          "###################x############",
+          "####o#############xox###xx######",
+          "########x#x#####xxoox##xxo#xx###",
+          "#######xoxoxxxxoo.ooxxxx.ooxxx##",
+          "##x###xoo..oooo..ooxxoo.o.oooxx#",
+          "xoxxxoo.o.x...o.oxxxo...oooo.oox",
+          ".o.oo.o.oxoo.oooxxoo.oo.oxxoo.o.",
+          "x.o.oooxxxxxooxxx..oooooxxoxoooo",
+          "xxo.oox##xxxxxxxxoxxoxx##xxxxxxo",
+          "xxxoxxx####xxx##xxxxx######xoxxx",
+          "xxx#xxx###xxx###xxx##x######x#xx",
+          "#x###xox#x###o####x#####oo#####x",
+          "#####xxx###############o..o#####",
+          "##xx#######oo########xxxxxx###xx",
+          "xooox#xxx#xxxx#xx#x#xoooooxxxooo",
+          "xxooxxxoxxxxoxoxxxoooxxxxxxooxxx"
+        ]
+      }
+    ],
+    "palette": [
+      "fcfff1 c4e3eb 93c2dc 2b3f72",
+      "fff9cb ffbd41 ee612c 78274e",
+      "f0fff6 6bdbeb 58b8e0 3858aa",
+      "fffde0 f78546 c43d47 4f1e47",
+      "b8e9ff 518bc1 414b8c 1c234c",
+      "9afaff 44b7ca 3972bb 22294e",
+      "fff6cf fccd48 f58c32 632b49",
+      "cdeff9 609bc3 3d5585 1b2246"
+    ]
+  }
+}

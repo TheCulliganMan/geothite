@@ -1,4 +1,207 @@
-# Minnesota cry performances — revision 8
+# Minnesota music and cries
+
+## Chorus
+
+All 225 active calls have new performances across 99 families. Each uses
+two independently timed pulse voices and a noise part. The 114 music tracks
+and their loop points are unchanged from Resonance.
+
+The comparison explorer opens on Pouchid in Pokédex order. Select **Play
+line** to hear the falling drop turn into Slipperina's two steps and then
+Cyprielle's dance. Try Trailpup next. Its second yap returns as a distant
+answer to Waywolf's howl. Bristub and Latchquill now have pitched voices
+underneath the sound of their quills catching and peeling away.
+
+**Before** plays the recording from the supplied earlier pack. **After**
+plays the new one. The **Legendaries** filter groups the five active legends.
+Choose a fresh destination outside the checkout for each file below. Use
+the previous Resonance pack for this comparison, or substitute Wild Rice
+v04 to hear the changes across both revisions.
+
+```sh
+base=../minnesota-resonance-v01.crystalpack
+new=../minnesota-chorus-v01.crystalpack
+cargo run --locked -p crystal-assets --bin pack_minnesota_cries -- \
+  "$base" planning/minnesota/pokemon "$new"
+cargo run --locked -p crystal-assets --example sound_explorer -- \
+  "$new" ../Chorus.html "$base"
+```
+
+## Resonance
+
+Resonance revised 45 of the 225 Wild Rice calls. The other 180 stayed
+byte-identical, including Rivetqueen.
+
+The Resonance comparison opened on Sludgeski. These seven calls retain
+their signature gestures in Chorus.
+Use **Play line** on Gloamowl to hear its faint echo grow into a separate
+voice over three stages.
+
+| Featured voice | Listen for |
+| --- | --- |
+| Sludgeski | Two wet gulps, a rising tooth squeal against a falling bass, and a tiny bubble after the impact |
+| Babehemoth | Two hoofbeats, a calf call breaking into a deep bellow, then the horns answering across the lake |
+| Kettlurk | Twin streams spiraling down, a sudden hollow, and a second current climbing back out |
+| Verdigrim | A snarl, two pitched barks and a second howl turning into a copper ring |
+| Bunjant | A wooden knock, three uneven laughs, an intake of breath and a tumbling chuckle |
+| Vergloom | A bird whistle copied an octave lower, then cut off by a closing jaw |
+| Mosquitan | The larval gulp, two beating wing tones, a dive and the valve snapping shut |
+
+## Wild Rice edition
+
+The current [score book](cry-designs.json) gives all **225 active species
+in 99 families** individual performances. Match stable IDs against
+[the roster](roster.json) and [its curation](roster-curation.json). A donor
+pack may retain additional archived cries. The publisher preserves them.
+
+Wild Rice brings seven new map themes and 163 new vocal performances.
+It retains the five Headwaters themes and 62 cries unchanged. Start with
+`one-day-in-minnesota.wav`, a minute of music with twelve calls timed to
+the phrases. The mix lowers the music briefly under each call. Only the
+listening room uses this arrangement. The individual recordings preserve
+the game's full levels.
+
+### Twelve map themes
+
+Two knocks open **Screen Door Morning** in Winona. The pickup runs down
+D–B–G, three notes that return at the fair and at Lake Itasca. **Grass
+Stains** tosses a quicker tune between the two pulse channels on Route 1.
+The bass keeps running when the drums fall to half time.
+
+Two brushes mark the steps of the Rochester waltz, **Windows at Dawn**.
+In St. Paul the parade takes a turn into a minor-key canon in **Capitol
+Steps**. Three signals from the mine cage start **Third Shift**. The
+drums group the twelve ticks into 3+3+2+2+2. Count three beats and two
+in **Five Skips** as a stone skims the water at Grand Marais. **Crown
+of Winter** opens with a minor sixth. Listen for the warmer major sixth
+halfway through, just before the bells start climbing.
+
+In **One More Ride** the
+second pulse climbs behind those falling notes, takes the melody through
+the minor section and trades short calls with the lead. The fast two-step
+plays outdoors at the State Fairgrounds. **The First Mile** stretches the
+same three notes across the bar at Lake Itasca. Listen for the descending
+bass under the second phrase and the high answer coming back over the water.
+
+**Lift Bridge Shuffle** opens with a boat's long call and two short ones.
+The bridge answers over two twelve-bar blues choruses. In **Lights Beyond
+the Pines**, listen for the Boundary Waters echo. The two voices trade
+places after the brighter middle section. The chime at the start of
+**Green Line Express** comes back between phrases of a fast Minneapolis
+bass line.
+
+| Map | Source | Opening | Loop in 22,050 Hz stereo frames |
+| --- | --- | --- | --- |
+| Winona | [Screen Door Morning](../../../crates/crystal-assets/src/minnesota_music/screen_door.score) | 1 bar | [35441, 1169552) |
+| Route 1 | [Grass Stains](../../../crates/crystal-assets/src/minnesota_music/grass_stains.score) | 1 bar | [29534, 974627) |
+| Rochester | [Windows at Dawn](../../../crates/crystal-assets/src/minnesota_music/windows_at_dawn.score) | 1 bar | [48731, 1608134) |
+| St. Paul | [Capitol Steps](../../../crates/crystal-assets/src/minnesota_music/capitol_steps.score) | 1 bar | [41348, 1695260) |
+| Iron Haulage | [Third Shift](../../../crates/crystal-assets/src/minnesota_music/third_shift.score) | 1 bar | [26581, 1089810) |
+| Grand Marais | [Five Skips](../../../crates/crystal-assets/src/minnesota_music/five_skips.score) | 1 bar | [44301, 1461940) |
+| Champion’s room | [Crown of Winter](../../../crates/crystal-assets/src/minnesota_music/crown_of_winter.score) | 1 bar | [47255, 1937440) |
+| State Fairgrounds | [One More Ride](../../../crates/crystal-assets/src/minnesota_music/midway.score) | 1 bar | [22151, 730970) |
+| Lake Itasca | [The First Mile](../../../crates/crystal-assets/src/minnesota_music/first_mile.score) | 1 bar | [44301, 1107530) |
+| Duluth | [Lift Bridge Shuffle](../../../crates/crystal-assets/src/minnesota_music/lift_bridge.score) | 1 bar | [39871, 996777) |
+| Boundary Waters | [Lights Beyond the Pines](../../../crates/crystal-assets/src/minnesota_music/northwind.score) | 1 bar | [35441, 886024) |
+| Minneapolis | [Green Line Express](../../../crates/crystal-assets/src/minnesota_music/green_line.score) | 1 bar | [35441, 886024) |
+
+Each row of notes is a bar. The columns are two pulse parts, a wave bass and noise
+percussion. Five Skips has ten ticks in a bar.
+Count twelve ticks in two groups for the two-step and 6/8,
+three for the waltz or four for the shuffle. The train uses sixteen
+ticks in four groups. Write pitches in scientific notation. `F#4:3` lasts three ticks,
+`-` rests one tick. End a pulse note with `!` for an accent, `~` for a softer
+answer, `=` for a held tone, `^` for a swell or `.` for a clipped ending.
+`@pulse 1 2` sets each pulse's duty cycle for the following section. Both
+values range from 0 to 3. The opening plays once. All four parts return to
+`@loop`, which restores the tune's initial pulse settings.
+
+The percussion grid uses `k` for kick, `s` for snare, `t` for tick, `b` for
+brush, `o` for open hi-hat, `r` for a low drum fill and `.` for silence.
+Capital `K` and `S` give the drums a heavier attack with different noise
+settings. Listen for the short fills between the phrases of Green Line Express.
+
+### Listening notes
+
+* Listen to Kindlit's tiny crackle after the mew, then to the same upward
+  turn in Rimepelt and Borealynx. The purr keeps going beneath the yowl.
+* Latchusk and Bankmaw used to share a low gurgle. Latchusk now taps
+  the ice twice and hums through the gap. Bankmaw's beak closes on the
+  second rising bubble. Try the four water voices in `contrast-water.wav`.
+* Pailbaron has a sales call, two chuckles and a clack from the handle.
+  Paddarray's two pings beat against each other and then settle into one note.
+  Verdigrim gives two warnings before the long howl. Listen to the high
+  copper ring after the voice fades.
+* All pitches are scored directly with a zero species offset. Earlier
+  offsets could push high notes outside the intended range. The tests
+  check the effective register on every sounding pulse, including glides.
+
+The Grandstand reel pairs Pouchid, Birchit, Kindlit, Mesablast, Borealynx
+and Mosquitan. In `seven-places.wav` and `original-themes.wav`, each pair
+plays the original Grandstand map cue first, then Wild Rice. The first
+reel covers the first seven rows above and the second covers the last
+five. Both use six seconds from each loop with 20 ms fades at the cuts.
+`wildrice-preview.wav` collects just the seven new excerpts. The nine
+Crystal references use each species' effective pitch and length.
+The optional **Before and after** reel compares ten revised calls with
+Headwaters. Individual comparisons appear under every changed voice.
+
+The overlapping pulses add a shared rough texture to some growls. The
+coarse spectrum and energy check flagged 1,532 of 25,031 cross-family
+pairs at 0.95 or above, down from 2,579 in Headwaters. Use the results to
+choose pairs to audition. Listen for the rhythm and order of gestures
+as well as the tone.
+
+### Build and listen
+
+Use a separate local Minnesota MIDI pack with all twelve maps and the active
+species. Wild Rice was verified with the Headwaters donor. Choose fresh
+pack filenames and an output directory outside the repository for the WAVs.
+The two builders can be used independently. Running the music builder first
+puts the twelve tracks and the complete `wildrice-suite.wav` in the same
+gallery as the cries. The suite plays in table order with one second
+between tracks.
+
+```sh
+root=planning/minnesota/pokemon
+listen="$HOME/Music/Geothite/Wildrice/Listen"
+base=content-packs/minnesota-headwaters-v03.crystalpack
+music=content-packs/minnesota-wildrice-music.crystalpack
+final=content-packs/minnesota-wildrice-v04.crystalpack
+
+cargo run --locked -p crystal-assets --bin pack_minnesota_music -- \
+  "$base" "$music" "$listen"
+cargo run --locked -p crystal-assets --bin pack_minnesota_cries -- \
+  "$music" "$root" "$final"
+cargo run --locked -p crystal-assets --example compare_minnesota_audio -- \
+  content-packs/minnesota-grandstand-v01.crystalpack "$final" "$listen"
+cargo run --locked -p crystal-audio --example cry_gallery -- \
+  "$root/cry-designs.json" "$listen" "$root/roster.json"
+cargo run --locked -p crystal-assets --bin verify_crystalpack -- \
+  "$final" --audio --desktop
+```
+
+Open `index.html` in the listening directory. The comparison example is
+optional and needs the original pack. To also include per-species comparisons,
+append the path to an earlier local score book and an optional revision label
+to the gallery command. The individual recordings contain the exact exported
+PCM. Each theme plays through the introduction and one complete loop.
+
+```sh
+export CRYSTAL_MN_MUSIC_BASE="$base" CRYSTAL_MN_MUSIC_PACK="$music"
+export CRYSTAL_MN_CRY_BASE="$music" CRYSTAL_MN_CRY_PACK="$final"
+export CRYSTAL_MN_CRY_WAV_DIR="$listen"
+cargo test --locked -p crystal-assets --test minnesota_music \
+  --test minnesota_cries -- --include-ignored
+```
+
+These checks use isolated audio and map data. They cover the effective
+species registers, all four channel clocks, loop transitions, movement
+music priority, gallery PCM, repeated publication and preservation of
+unrelated content. The local Wild Rice pack changes no player saves or public
+release. The release notes below describe earlier versions.
+
+## Historical revision 8
 
 The [score book](cry-designs.json) covers **224 active Pokémon in 101 lines**,
 including explicit replacement scores for every evolved form. Revision 8 rewrites
@@ -6,8 +209,7 @@ all six active legendaries, both mythicals, and the three-stage pseudo-legendary
 line. These are eleven individual scores; the other **213 species retain exact
 revision-7 WAV bytes**, including the loon and noise-only Velcro refinements.
 
-[Open the current listening gallery](http://127.0.0.1:8937/crafted-v8/listen/).
-The existing user-visible tab now shows revision 8. The opening comparisons are
+The revision 8 gallery opened with comparisons of
 Wrigglet → Pupump → Mosquitan, legendary land voices, and water/ice/memory voices.
 Every species and evolution sequence remains available. Previous version now
 means revision 7, held in an external snapshot. Nothing autoplays.

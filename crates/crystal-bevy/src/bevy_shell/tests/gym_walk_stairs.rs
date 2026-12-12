@@ -8,6 +8,7 @@ use crystal_runtime::CrystalRuntime;
 
 use super::super::{VisibleShellController, mark_runtime_snapshot_dirty};
 use super::badge_trails::load;
+use super::gym_puzzles::puzzle_gyms;
 use super::interior_life::fixture;
 use super::winona::{at, press, travel};
 
@@ -20,16 +21,22 @@ fn enter(
     wins: &[&str],
 ) -> VisibleShellController {
     let mut c = fixture(root, runtime, city, doorstep);
-    // Supply the student wins outside. The public door and the normal map
-    // callback must install the earned stair before these movement checks.
-    for flag in wins {
+    // Supply the receipts outside. The actual door callback must restore
+    // the appropriate stair before these movement checks.
+    let puzzles: &[&str] = match city {
+        "MnRochester" => &["EVENT_MN_GYM_1_CLOCK"],
+        "MnMankato" => &["EVENT_MN_GYM_2_LOADED", "EVENT_MN_GYM_2_BALANCED"],
+        _ => panic!("unexpected stair fixture {city}"),
+    };
+    let extra = if puzzle_gyms(runtime) { puzzles } else { &[] };
+    for flag in wins.iter().chain(extra) {
         c.shell
             .shell
             .session_mut()
             .state_mut()
             .flags
             .set_event_flag(flag, true)
-            .expect("existing trainer victory");
+            .expect("stair fixture");
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
     travel(&mut c, Up, &format!("{city}Gym"), arrival);

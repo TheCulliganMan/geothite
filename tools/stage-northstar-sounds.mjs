@@ -1,0 +1,41 @@
+// Repackage the supplied Explorer HTML in the exporter's existing --linked
+// format. Leave every Rust-produced recording, comparison and part unchanged.
+import { createReadStream } from 'node:fs';
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+
+const [source, destination] = process.argv.slice(2);
+if (!destination || resolve(source) === resolve(destination, 'index.html')) {
+  throw new Error('Pass a source Explorer HTML file and a separate output directory');
+}
+const recordings = join(destination, 'Recordings');
+await mkdir(recordings, { recursive: true });
+const page = [];
+const ids = new Set();
+const lines = createInterface({ input: createReadStream(source), crlfDelay: Infinity });
+for await (const line of lines) {
+  if (!line.startsWith('<script type="application/octet-stream"')) {
+    page.push(line);
+    continue;
+  }
+  const tag = /^<script type="application\/octet-stream" id="wav-([\w-]+)"(?: data-file="(Recordings\/[\w-]+\.js)")?>/.exec(line);
+  if (!tag || !line.endsWith('</script>') || ids.has(tag[1])) throw new Error('Invalid Explorer recording tag');
+  const [, id, linked] = tag;
+  ids.add(id);
+  const path = `Recordings/${id}.js`;
+  const output = join(destination, path);
+  if (linked) {
+    await copyFile(join(dirname(source), linked), output);
+  } else {
+    const payload = line.slice(tag[0].length, -'</script>'.length);
+    if (!/^[A-Za-z0-9+/]+=*$/.test(payload)) throw new Error(`Invalid recording data for ${id}`);
+    await writeFile(output, `document.currentScript.wav='${payload}';\n`);
+  }
+  page.push(`<script type="application/octet-stream" id="wav-${id}" data-file="${path}"></script>`);
+}
+if (!ids.size) throw new Error('Missing Explorer recordings');
+const bridge = '<script src="../sounds.js"></script>';
+const html = page.join('\n').replace(bridge, '');
+await writeFile(join(destination, 'index.html'), html.replace('</body>', bridge + '</body>'));
+console.log(`Linked ${ids.size} Explorer recordings`);

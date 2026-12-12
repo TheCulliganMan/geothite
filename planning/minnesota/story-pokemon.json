@@ -2109,6 +2109,52 @@
     ],
     "limits": "These are table, legality and availability conclusions. Static evidence does not establish how much grinding a player needs or how often each starter wins."
   },
+  "gym_challenge_revision": {
+    "MN_GYM_1": {
+      "species": "CROOKIT",
+      "level": 12,
+      "item": "BERRY"
+    },
+    "MN_GYM_2": {
+      "species": "MUDNIP",
+      "level": 16,
+      "item": "SOFT_SAND"
+    },
+    "MN_GYM_3": {
+      "species": "TAPACITOR",
+      "level": 22,
+      "item": "MINT_BERRY",
+      "move_edit": ["THUNDER_WAVE", "PROTECT"]
+    },
+    "MN_GYM_4": {
+      "species": "TROLLURE",
+      "level": 25,
+      "item": "METAL_COAT",
+      "move_edit": ["SWIFT", "PROTECT"]
+    },
+    "MN_GYM_5": {
+      "species": "SILOHAWK",
+      "level": 30,
+      "item": "PRZCUREBERRY",
+      "move_edit": ["WING_ATTACK", "FLY"]
+    },
+    "MN_GYM_6": {
+      "species": "HATCHRUSH",
+      "level": 35,
+      "item": "SILVERPOWDER"
+    },
+    "MN_GYM_7": {
+      "species": "ZIZALITH",
+      "level": 38,
+      "item": "PSNCUREBERRY",
+      "move_edit": ["GROWTH", "SUNNY_DAY"]
+    },
+    "MN_GYM_8": {
+      "species": "VERNACAPE",
+      "level": 45,
+      "item": "NEVERMELTICE"
+    }
+  },
   "gym_overhaul_teams": {
     "schema_version": 1,
     "parties": {

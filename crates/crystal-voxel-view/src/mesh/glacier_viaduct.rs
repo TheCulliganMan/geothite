@@ -1,0 +1,764 @@
+//! Sweep both running rails, sleepers and the elevated spans over the same
+//! alignment the ride camera uses. No new footings or player connections.
+
+use bevy::math::{IVec2, Vec2, Vec3};
+use crystal_render_api::{VisualWorldFrame, glacier_line};
+
+use super::super::{append_solid_quad, block};
+use super::{GridGeometry, SurfaceMeshData, TerrainMeshData};
+
+const STEEL: [f32; 3] = [0.65, 0.69, 0.68];
+const GIRDER: [f32; 3] = [0.07, 0.24, 0.25];
+const STONE: [f32; 3] = [0.44, 0.41, 0.35];
+const BANK_HEIGHT: f32 = glacier_line::BRIDGE_HEIGHT * 4.;
+
+// Coordinates of the first emitted cell in global 8px tiles. A neighboring
+// map can own the viewport before the player reaches the connected town.
+fn origin(frame: &VisualWorldFrame) -> Option<IVec2> {
+    let local = |map: &str| glacier_line::map_origin(map).map(|xy| IVec2::from_array(xy) * 4);
+    let at = local(&frame.map_id).or_else(|| {
+        frame
+            .source_regions
+            .iter()
+            .find_map(|region| Some(local(&region.map_id)? - region.origin))
+    })?;
+    Some(at + frame.grid_origin)
+}
+
+fn platform([x, y, _]: [f32; 3]) -> bool {
+    glacier_line::PLATFORMS
+        .iter()
+        .any(|&[w, e, r]| y == r as f32 + 0.375 && (w as f32..e as f32).contains(&x))
+}
+
+#[derive(Clone, Copy)]
+struct Section {
+    center: Vec3,
+    across: Vec3,
+    up: Vec3,
+    depth: f32,
+}
+
+impl Section {
+    fn at(self, offset: f32, height: f32) -> Vec3 {
+        self.center + self.across * offset + self.up * height
+    }
+
+    fn between(self, other: Self, t: f32) -> Self {
+        if t <= 0. {
+            return self;
+        }
+        if t >= 1. {
+            return other;
+        }
+        Self {
+            center: self.center.lerp(other.center, t),
+            across: self.across.lerp(other.across, t),
+            up: self.up,
+            depth: self.depth + t * (other.depth - self.depth),
+        }
+    }
+
+    fn rise(self) -> f32 {
+        self.center.y / self.up.y
+    }
+
+    fn bearing(self) -> Self {
+        Self {
+            center: self.at(0., -self.depth),
+            ..self
+        }
+    }
+}
+
+// Deep plate girders taper into shallow seats at the abutments. The Detroit
+// gate roof also needs the shallow profile, including its overhanging eaves.
+fn girder_depth(x: f32, y: f32, rise: f32) -> f32 {
+    let taper = if y == 0.375 {
+        (x - x.clamp(11.5, 14.5)).abs().min(1.)
+    } else {
+        1.
+    };
+    0.58 + (rise - BANK_HEIGHT).clamp(0., 5.) * 0.2 * taper
+}
+
+fn section(points: &[[f32; 3]], i: usize, start: IVec2, g: &GridGeometry) -> Section {
+    let [x, y, height] = points[i];
+    let [x0, y0, _] = points[i.saturating_sub(1)];
+    let [x1, y1, _] = points[(i + 1).min(points.len() - 1)];
+    // Use the same normal on both sides of every joint, including one split
+    // between separate terrain workers. Platforms join exactly on a tile edge.
+    let normal = if glacier_line::PLATFORMS
+        .iter()
+        .any(|&[w, e, r]| y == r as f32 + 0.375 && (w as f32..=e as f32).contains(&x))
+    {
+        Vec2::Y
+    } else {
+        Vec2::new(y0 - y1, x1 - x0).normalize_or_zero()
+    };
+    Section {
+        center: Vec3::new(
+            g.origin_x + (4. * x - start.x as f32) * g.tile_width,
+            4. * height * g.tile_height,
+            g.origin_z + (4. * y - start.y as f32) * g.tile_height,
+        ),
+        across: Vec3::new(normal.x * g.tile_width, 0., normal.y * g.tile_height),
+        up: Vec3::Y * g.tile_height,
+        depth: girder_depth(x, y, height * 4.),
+    }
+}
+
+fn face(out: &mut SurfaceMeshData, quad: [Vec3; 4], ink: [f32; 3], shade: f32) {
+    let normal = (quad[1] - quad[0])
+        .cross(quad[2] - quad[0])
+        .normalize_or_zero();
+    append_solid_quad(
+        out,
+        quad.map(|v| v.to_array()),
+        normal.to_array(),
+        [ink[0] * shade, ink[1] * shade, ink[2] * shade, 1.],
+    );
+}
+
+// The rails and deck have open ends. Interior caps would introduce seams
+// where the slope changes. Ties are short, separate crosspieces.
+fn beam(
+    out: &mut SurfaceMeshData,
+    a: Section,
+    b: Section,
+    [lo, hi, low, high]: [f32; 4],
+    color: [f32; 3],
+) {
+    face(
+        out,
+        [
+            a.at(lo, high),
+            a.at(hi, high),
+            b.at(hi, high),
+            b.at(lo, high),
+        ],
+        color,
+        1.,
+    );
+    for (edge, first, last) in [(lo, b, a), (hi, a, b)] {
+        face(
+            out,
+            [
+                first.at(edge, low),
+                last.at(edge, low),
+                last.at(edge, high),
+                first.at(edge, high),
+            ],
+            color,
+            0.72,
+        );
+    }
+}
+
+fn cap(
+    out: &mut SurfaceMeshData,
+    at: Section,
+    [lo, hi, low, high]: [f32; 4],
+    color: [f32; 3],
+    forward: bool,
+) {
+    let mut end = [
+        at.at(lo, low),
+        at.at(lo, high),
+        at.at(hi, high),
+        at.at(hi, low),
+    ];
+    if !forward {
+        end.reverse();
+    }
+    face(out, end, color, 0.85);
+}
+
+// Cut each repeated detail at the original joints. A tie can straddle a
+// bend, gradient change or terrain-worker boundary. Each side emits only
+// its own piece, at the same width and phase all the way down the line.
+fn strips(
+    a: Section,
+    b: Section,
+    [start, end]: [f32; 2],
+    pitch: f32,
+    half_width: f32,
+    mut emit: impl FnMut(Section, Section, usize, bool, bool),
+) {
+    for i in (start / pitch).floor() as usize..=(end / pitch).floor() as usize {
+        let center = (i as f32 + 0.5) * pitch;
+        let left = center - half_width;
+        let right = center + half_width;
+        if right <= start || left >= end {
+            continue;
+        }
+        let at = |distance| a.between(b, (distance - start) / (end - start));
+        emit(at(left), at(right), i, left >= start, right <= end);
+    }
+}
+
+// Narrow the shoulder to a vertical retaining wall alongside a platform.
+fn embankment(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, station: bool) {
+    let toe = |at: Section, side: f32| {
+        let rise = at.rise();
+        let width = if station {
+            0.
+        } else {
+            rise.min(1.15) * (BANK_HEIGHT - rise).clamp(0., 1.)
+        };
+        at.at(side * (1.5 + width), -rise - 0.03)
+    };
+    let shade = 0.91 + (i * 47 % 9) as f32 * 0.012;
+    for (side, a, b) in [(1., a, b), (-1., b, a)] {
+        let rim = |at: Section| at.at(side * 1.5, -at.rise().min(0.38));
+        let edge = |at: Section| rim(at).lerp(toe(at, side), 0.63);
+        face(
+            out,
+            [rim(a), edge(a), edge(b), rim(b)],
+            [0.42, 0.4, 0.35],
+            shade,
+        );
+        face(
+            out,
+            [edge(a), toe(a, side), toe(b, side), edge(b)],
+            [0.32, 0.35, 0.21],
+            shade,
+        );
+    }
+}
+
+fn girders(out: &mut SurfaceMeshData, a: Section, b: Section, distance: [f32; 2]) {
+    for (side, first, last) in [(1., a, b), (-1., b, a)] {
+        let edge = 1.44 * side;
+        let (lo, hi) = (edge - 0.06, edge + 0.06);
+        // A continuous web connects the upper and lower flanges. The
+        // lower flange rests on the crosshead of each existing column.
+        let (base_a, base_b) = (a.bearing(), b.bearing());
+        beam(out, base_a, base_b, [lo, hi, 0., 0.10], GIRDER);
+        face(
+            out,
+            [
+                base_b.at(lo, 0.),
+                base_b.at(hi, 0.),
+                base_a.at(hi, 0.),
+                base_a.at(lo, 0.),
+            ],
+            GIRDER,
+            0.55,
+        );
+        face(
+            out,
+            [
+                first.bearing().at(edge, 0.10),
+                last.bearing().at(edge, 0.10),
+                last.at(edge, -0.38),
+                first.at(edge, -0.38),
+            ],
+            GIRDER,
+            0.62,
+        );
+        strips(a, b, distance, 3., 0.075, |p, q, _, _, _| {
+            let (p, q) = if side > 0. { (p, q) } else { (q, p) };
+            let x = side * 1.475;
+            face(
+                out,
+                [
+                    p.bearing().at(x, 0.10),
+                    q.bearing().at(x, 0.10),
+                    q.at(x, -0.38),
+                    p.at(x, -0.38),
+                ],
+                [0.15, 0.36, 0.37],
+                1.,
+            );
+        });
+    }
+}
+
+// Shoulder and steel meet on the same cross section, even if the grade
+// passes through the abutment height partway along a sampled segment.
+fn support(
+    out: &mut SurfaceMeshData,
+    a: Section,
+    b: Section,
+    i: usize,
+    station: bool,
+    distance: [f32; 2],
+) {
+    let (low_a, low_b) = (a.rise() < BANK_HEIGHT, b.rise() < BANK_HEIGHT);
+    if low_a && low_b {
+        return embankment(out, a, b, i, station);
+    }
+    if !low_a && !low_b {
+        return girders(out, a, b, distance);
+    }
+    let t = (BANK_HEIGHT - a.rise()) / (b.rise() - a.rise());
+    let wall = a.between(b, t);
+    let cut = distance[0] + (distance[1] - distance[0]) * t;
+    cap(
+        out,
+        wall,
+        [-1.5, 1.5, -wall.rise() - 0.03, -0.82],
+        STONE,
+        low_a,
+    );
+    cap(
+        out,
+        wall,
+        [-1.5, 1.5, -0.82, -0.38],
+        [0.64, 0.61, 0.51],
+        low_a,
+    );
+    if low_a {
+        embankment(out, a, wall, i, station);
+        if t < 1. {
+            girders(out, wall, b, [cut, distance[1]]);
+        }
+    } else {
+        embankment(out, wall, b, i, station);
+        if t > 0. {
+            girders(out, a, wall, [distance[0], cut]);
+        }
+    }
+}
+
+fn span(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, station: bool) {
+    let lengths = glacier_line::distances();
+    let distance = [lengths[i] * 4., lengths[i + 1] * 4.];
+    let elevated = a.center.y > 0. || b.center.y > 0.;
+    if elevated {
+        beam(out, a, b, [-1.38, 1.38, -0.38, 0.], [0.24, 0.28, 0.31]);
+        support(out, a, b, i, station, distance);
+        face(
+            out,
+            [
+                b.at(-1.5, -0.38),
+                b.at(1.5, -0.38),
+                a.at(1.5, -0.38),
+                a.at(-1.5, -0.38),
+            ],
+            GIRDER,
+            0.65,
+        );
+        for edge in [-1.44, 1.44] {
+            let (lo, hi) = (edge - 0.06, edge + 0.06);
+            beam(out, a, b, [lo, hi, -0.38, 0.045], GIRDER);
+            beam(out, a, b, [lo, hi, 0.045, 0.068], [0.94, 0.65, 0.26]);
+            if a.rise() == 0. {
+                cap(out, a, [lo, hi, 0., 0.068], GIRDER, false);
+            }
+            if b.rise() == 0. {
+                cap(out, b, [lo, hi, 0., 0.068], GIRDER, true);
+            }
+        }
+    }
+    strips(a, b, distance, 1., 0.14, |p, q, n, head, tail| {
+        let timber = 0.32 + ((n * 37) % 11) as f32 * 0.008;
+        let ink = [timber, timber * 0.74, timber * 0.53];
+        let bounds = [-1.3, 1.3, 0., 0.06];
+        beam(out, p, q, bounds, ink);
+        if head {
+            cap(out, p, bounds, ink, false);
+        }
+        if tail {
+            cap(out, q, bounds, ink, true);
+        }
+    });
+    for z in [-1., 1.] {
+        beam(
+            out,
+            a,
+            b,
+            [z - 0.035, z + 0.035, 0.06, 0.11],
+            [0.28, 0.32, 0.33],
+        );
+        beam(out, a, b, [z - 0.065, z + 0.065, 0.11, 0.14], STEEL);
+    }
+}
+
+fn pier(out: &mut SurfaceMeshData, a: Section, roadside: bool) {
+    let u = a.up.y;
+    if a.rise() < BANK_HEIGHT {
+        return;
+    }
+    let seat = a.bearing();
+    let [x, h, z] = seat.center.to_array();
+    // Keep the stone plinth within the verified, blocked pier footprint.
+    // Only the crosshead spans both girders, following the tangent on bends.
+    let mut course = |width: f32, bottom, top, color| {
+        let d = width * u;
+        block(out, [x - d, x + d, bottom, top, z - d, z + d], color);
+    };
+    if roadside {
+        // Recess the mortar behind broad granite courses. The reflector
+        // collar wraps all four faces below a projecting stone capital.
+        let granite = [0.35, 0.34, 0.31];
+        let trim = [0.66, 0.62, 0.52];
+        course(0.57, -0.25 * u, 0.45 * u, granite);
+        course(0.57, 0.45 * u, 0.59 * u, trim);
+        let foot = 0.59 * u;
+        let neck = h - 1.05 * u;
+        course(0.51, foot, neck, [0.18, 0.19, 0.18]);
+        let count = ((neck - foot) / (0.8 * u)).round().max(1.) as usize;
+        let pitch = (neck - foot) / count as f32;
+        for i in 0..count {
+            let y = foot + i as f32 * pitch;
+            let stone = if i % 2 == 0 {
+                [0.54, 0.51, 0.44]
+            } else {
+                [0.49, 0.47, 0.42]
+            };
+            course(0.55, y + 0.029 * u, y + pitch - 0.029 * u, stone);
+        }
+        course(0.59, neck, h - 0.91 * u, GIRDER);
+        course(0.60, h - 0.91 * u, h - 0.75 * u, [1., 0.62, 0.085]);
+        course(0.66, h - 0.75 * u, h - 0.48 * u, STONE);
+        course(0.77, h - 0.48 * u, h - 0.34 * u, trim);
+    } else {
+        course(0.57, -0.25 * u, 0.26 * u, STONE);
+        course(0.50, 0.26 * u, h - 0.64 * u, STONE);
+        course(0.72, h - 0.64 * u, h - 0.34 * u, STONE);
+    }
+    let half = Vec3::Y.cross(a.across) * 0.56;
+    let front = Section {
+        center: seat.center - half,
+        ..seat
+    };
+    let back = Section {
+        center: seat.center + half,
+        ..seat
+    };
+    let bounds = [-1.48, 1.48, -0.34, 0.02];
+    beam(out, front, back, bounds, GIRDER);
+    cap(out, front, bounds, GIRDER, false);
+    cap(out, back, bounds, GIRDER, true);
+    face(
+        out,
+        [
+            back.at(-1.48, -0.34),
+            back.at(1.48, -0.34),
+            front.at(1.48, -0.34),
+            front.at(-1.48, -0.34),
+        ],
+        GIRDER,
+        0.6,
+    );
+}
+
+pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &GridGeometry) {
+    let Some(start) = origin(frame) else { return };
+    let points = glacier_line::path();
+    for (i, pair) in points.windows(2).enumerate() {
+        let mid = std::array::from_fn(|k| (pair[0][k] + pair[1][k]) * 0.5);
+        let col = (4. * mid[0]).floor() as i32 - start.x;
+        let row = (4. * mid[1]).floor() as i32 - start.y;
+        if col < 0 || row < 0 || col as usize >= g.width || row as usize >= g.height {
+            continue;
+        }
+        let index = row as usize * g.width + col as usize;
+        let station = platform(mid);
+        if station && mesh.authored_cells[index] != Some("northstar/glacier-rail") {
+            continue;
+        }
+        let a = section(points, i, start, g);
+        let b = section(points, i + 1, start, g);
+        let first = mesh.solid.positions.len();
+        span(&mut mesh.solid, a, b, i, station);
+        if glacier_line::has_pier(i) {
+            pier(
+                &mut mesh.solid,
+                a,
+                glacier_line::road_opening(points[i]).is_some(),
+            );
+        }
+        // Use one depth-aware reveal per span. The deck, rails and pier
+        // fade together where they obstruct a trainer or nearby NPC.
+        if a.center.y > 0. || b.center.y > 0. {
+            let range = first..mesh.solid.positions.len();
+            mesh.solid.cutaway_ranges.push(range.clone());
+            mesh.coverage_fade_ranges.push(range.clone());
+            mesh.depth_coverage_solid_ranges.push(range);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cross_section(x: f32, rise: f32) -> Section {
+        Section {
+            center: Vec3::new(x, rise, 0.),
+            across: Vec3::Z,
+            up: Vec3::Y,
+            depth: girder_depth(x, 0., rise),
+        }
+    }
+
+    #[test]
+    fn sleepers_keep_their_pitch_and_width_across_subdivided_grades() {
+        // Unroll the actual line by arc length to measure each timber,
+        // including those split between independently emitted spans.
+        let mut next = 0;
+        let mut previous = None;
+        let mut split = 0;
+        for &[from, to] in glacier_line::distances().array_windows() {
+            let [a, b] = [from, to].map(|d| cross_section(d * 4., 0.));
+            strips(
+                a,
+                b,
+                [a.center.x, b.center.x],
+                1.,
+                0.14,
+                |p, q, n, head, tail| {
+                    assert_eq!(n, next);
+                    assert!(p.center.x < q.center.x);
+                    if head {
+                        assert!((p.center.x - (n as f32 + 0.36)).abs() < 0.0003);
+                    } else {
+                        assert_eq!(Some(p.center.x), previous);
+                        split += 1;
+                    }
+                    previous = Some(q.center.x);
+                    if tail {
+                        assert!((q.center.x - (n as f32 + 0.64)).abs() < 0.0003);
+                        next += 1;
+                    }
+                },
+            );
+        }
+        assert!(split > 0);
+        assert!(next > 1000);
+    }
+
+    #[test]
+    fn both_ends_of_a_grade_close_to_the_ground_inside_the_platform() {
+        let (low, high) = (BANK_HEIGHT - 0.6, BANK_HEIGHT + 0.6);
+        for [start, end] in [[low, high], [high, low]] {
+            let mut mesh = SurfaceMeshData::default();
+            support(
+                &mut mesh,
+                cross_section(0., start),
+                cross_section(1., end),
+                0,
+                true,
+                [0., 1.],
+            );
+            assert!(mesh.positions.iter().all(|p| p[2].abs() <= 1.5));
+            let [stone, coping, ..] = mesh.positions.as_chunks::<4>().0 else {
+                panic!("missing abutment");
+            };
+            for side in [-1.5, 1.5] {
+                for (face, height) in [
+                    (stone, -0.03),
+                    (stone, BANK_HEIGHT - 0.82),
+                    (coping, BANK_HEIGHT - 0.82),
+                    (coping, BANK_HEIGHT - 0.38),
+                ] {
+                    assert!(face.iter().any(|&[x, y, z]| (x - 0.5).abs() < 0.0001
+                        && (y - height).abs() < 0.0001
+                        && z == side));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn long_spans_keep_the_underpass_clear_and_bear_on_both_sides() {
+        let a = cross_section(0., 10.);
+        let mut span = SurfaceMeshData::default();
+        girders(&mut span, a, cross_section(1., 10.), [1., 2.]);
+        assert!(span.positions.iter().all(|p| p[1] > 8. && p[1] < 10.));
+        let mut column = SurfaceMeshData::default();
+        pier(&mut column, a, false);
+        for side in [-1., 1.] {
+            assert!(
+                span.positions
+                    .iter()
+                    .any(|&[x, y, z]| x == 0. && y == a.bearing().center.y && z * side > 1.47)
+            );
+            assert!(
+                column
+                    .positions
+                    .iter()
+                    .any(|&[_, y, z]| y >= a.bearing().center.y && z * side > 1.47)
+            );
+        }
+        assert!(
+            column
+                .positions
+                .iter()
+                .filter(|p| p[1] < 2.)
+                .all(|p| p[0].abs() <= 0.57 && p[2].abs() <= 0.57)
+        );
+    }
+
+    #[test]
+    fn every_planned_pier_has_room_for_a_column_and_both_bearings() {
+        let grid = GridGeometry {
+            width: 656,
+            height: 852,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let points = glacier_line::path();
+        let mut count = 0;
+        for i in (0..points.len()).filter(|&i| glacier_line::has_pier(i)) {
+            let at = section(points, i, IVec2::new(0, -56), &grid);
+            let seat = at.bearing();
+            let mut mesh = SurfaceMeshData::default();
+            pier(
+                &mut mesh,
+                at,
+                glacier_line::road_opening(points[i]).is_some(),
+            );
+            // The shaft between the plinth and the capital must have
+            // positive height even on the lowest sloping approaches.
+            assert!(
+                seat.center.y - 0.64 * at.up.y > 0.26 * at.up.y,
+                "sample {i}"
+            );
+            for side in [-1., 1.] {
+                assert!(
+                    mesh.positions.iter().any(|&point| {
+                        let offset = Vec3::from(point) - seat.center;
+                        offset.y >= 0.
+                            && offset.dot(at.across) * side >= 1.44 * at.across.length_squared()
+                    }),
+                    "missing bearing at sample {i} on side {side}"
+                );
+            }
+            count += 1;
+        }
+        assert_eq!(count, 48);
+    }
+
+    #[test]
+    fn road_openings_clear_the_full_path_and_reveal_only_obstructing_spans() {
+        // Each road occupies the middle 32 pixels between two blocked
+        // plots. St. Cloud runs north, Brainerd runs east.
+        for (map, origin, width, height, axis) in [
+            ("MnStCloud", [44, -4], 12, 8, 0),
+            ("MnBrainerd", [0, 44], 4, 12, 2),
+        ] {
+            let grid = GridGeometry {
+                width,
+                height,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let frame = VisualWorldFrame {
+                map_id: map.into(),
+                grid_origin: IVec2::from_array(origin),
+                ..Default::default()
+            };
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; width * height],
+                footing_heights: vec![0.; width * height],
+                ..Default::default()
+            };
+            append(&mut mesh, &frame, &grid);
+            let ranges = &mesh.solid.cutaway_ranges;
+            assert!(ranges.len() > 2);
+            assert_eq!(ranges, &mesh.coverage_fade_ranges);
+            assert_eq!(ranges, &mesh.depth_coverage_solid_ranges);
+            assert!(ranges.windows(2).all(|pair| pair[0].end == pair[1].start));
+            assert!(mesh.authored_cells.iter().all(Option::is_none));
+            assert!(mesh.footing_heights.iter().all(|&h| h == 0.));
+
+            let mut piers = [0; 2];
+            let mut clearance = f32::INFINITY;
+            for range in ranges {
+                let span = &mesh.solid.positions[range.clone()];
+                for p in span.iter().filter(|p| (32.0..=64.).contains(&p[axis])) {
+                    clearance = clearance.min(p[1]);
+                }
+                if let Some(foot) = span.iter().find(|p| p[1] < 0.) {
+                    piers[usize::from(foot[axis] > 64.)] += 1;
+                    let colors = &mesh.solid.colors[range.clone()];
+                    assert!(
+                        colors.iter().any(|c| c[0] > 0.55 && c[2] < 0.09),
+                        "missing reflector"
+                    );
+                }
+            }
+            assert_eq!(piers, [1, 1], "{map}");
+            assert!(
+                clearance.is_finite() && clearance >= 64.,
+                "{map}: {clearance}"
+            );
+        }
+    }
+
+    #[test]
+    fn detroit_gate_has_at_least_six_pixels_of_clearance() {
+        let grid = GridGeometry {
+            width: 8,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let frame = VisualWorldFrame {
+            map_id: "MnDetroitLakes".into(),
+            grid_origin: IVec2::new(48, 0),
+            ..Default::default()
+        };
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![None; grid.width * grid.height],
+            ..Default::default()
+        };
+        append(&mut mesh, &frame, &grid);
+        assert!(!mesh.solid.positions.is_empty());
+        let roof = 67.;
+        assert!(mesh.solid.positions.iter().all(|p| p[1] >= roof + 6.));
+    }
+
+    #[test]
+    fn both_rail_heads_meet_at_every_joint_including_bends_and_grades() {
+        let g = GridGeometry {
+            width: 656,
+            height: 852,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let frame = VisualWorldFrame {
+            map_id: "MnDetroitLakes".into(),
+            grid_origin: IVec2::new(0, -56),
+            ..Default::default()
+        };
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![Some("northstar/glacier-rail"); g.width * g.height],
+            ..Default::default()
+        };
+        append(&mut mesh, &frame, &g);
+        assert!(!mesh.solid.cutaway_ranges.is_empty());
+        let mut tops = mesh
+            .solid
+            .positions
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(mesh.solid.colors.as_chunks::<4>().0)
+            .filter_map(|(quad, colors)| (colors[0][..3] == STEEL).then_some(quad));
+        let mut previous = None;
+        for _ in glacier_line::path().windows(2) {
+            let left = tops.next().expect("left rail");
+            let right = tops.next().expect("right rail");
+            if let Some(edges) = previous {
+                assert_eq!([left[0], left[1], right[0], right[1]], edges);
+            }
+            previous = Some([left[3], left[2], right[3], right[2]]);
+            let gauge = Vec3::from(left[0]).distance(Vec3::from(right[0]));
+            assert!((gauge - 16.).abs() < 0.002);
+        }
+        assert!(tops.next().is_none());
+    }
+}

@@ -18,6 +18,54 @@ const COURSE_VARIANTS: [&[u16]; 6] = [
 ];
 const COURSE_HEIGHT: usize = 4;
 
+/// The original kitchen masks furniture against wall glyph 11 but stands it
+/// on floor glyph 01. Winona keeps the appliances and repaints the entire
+/// floor with a repeating 16px wood pattern. Preserve the four phases of
+/// that drawing under the fixtures, including the odd first refrigerator row.
+pub(super) fn fixture_floor(
+    cells: &[&VisualTile],
+    shapes: &[CellShape],
+    g: &GridGeometry,
+    height: f32,
+) -> Option<[usize; 4]> {
+    if let Some(index) = authored_surface_cell(
+        cells,
+        shapes,
+        crate::players_house::FLOOR_TILE,
+        None,
+        height,
+        g.tile_height,
+    ) {
+        return Some([index; 4]);
+    }
+    const FLOOR: [u16; 4] = [0xf2, 0xf1, 0xf0, 0xef];
+    for (index, tile) in cells.iter().enumerate() {
+        let source = &tile.source;
+        if source.tileset_id.as_ref() != "mn_echo_kitchen"
+            || source.metatile_id != 0x42
+            || source.subtile_column != 0
+            || source.subtile_row != 0
+            || index % g.width + 1 >= g.width
+            || index / g.width + 1 >= g.height
+        {
+            continue;
+        }
+        let patch = [index, index + 1, index + g.width, index + g.width + 1];
+        if patch.iter().enumerate().all(|(phase, &i)| {
+            let cell = &cells[i].source;
+            cell.tileset_id == source.tileset_id
+                && cell.metatile_id == source.metatile_id
+                && usize::from(cell.subtile_column) == phase % 2
+                && usize::from(cell.subtile_row) == phase / 2
+                && cell.tile_index == FLOOR[phase]
+                && (shapes[i].surface_height(g.tile_height) - height).abs() < f32::EPSILON
+        }) {
+            return Some(patch);
+        }
+    }
+    None
+}
+
 pub(super) fn append_north_wall_courses(
     mesh: &mut TerrainMeshData,
     cells: &[&VisualTile],
@@ -303,6 +351,65 @@ mod tests {
             texture: Handle::default(),
             priority: false,
         }
+    }
+
+    #[test]
+    fn minnesota_refrigerator_uses_the_live_winona_floor_in_phase() {
+        let g = GridGeometry {
+            width: 4,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut tiles = (0..4)
+            .flat_map(|y| (0..4).map(move |x| tile(x, y)))
+            .collect::<Vec<_>>();
+        for (y, pair) in [[0x0a, 0x0b], [0x1a, 0x1b], [0x2a, 0x2b]]
+            .into_iter()
+            .enumerate()
+        {
+            for (x, glyph) in pair.into_iter().enumerate() {
+                let source = &mut tiles[(y + 1) * 4 + x].source;
+                source.metatile_id = 0x0f;
+                source.tile_index = glyph;
+            }
+        }
+        for (phase, glyph) in [0xf2, 0xf1, 0xf0, 0xef].into_iter().enumerate() {
+            let source = &mut tiles[2 + phase % 2 + phase / 2 * 4].source;
+            source.tileset_id = Arc::from("mn_echo_kitchen");
+            source.metatile_id = 0x42;
+            source.subtile_column = (phase % 2) as u8;
+            source.tile_index = glyph;
+        }
+        let cells = tiles.iter().collect::<Vec<_>>();
+        let shapes = [CellShape::Flat; 16];
+        let mut samples = TerrainImageSamples::default();
+        samples.pixels.insert(
+            tiles[0].texture.id(),
+            TileImageSample::Rgba(vec![255; 8 * 8 * 4]),
+        );
+        let mut mesh = TerrainMeshData::default();
+        let mut claimed = [false; 16];
+        let placements = players_house_upright_fixture_placements(&cells, &g);
+        assert_eq!(placements.len(), 1);
+        append_grouped_tree(
+            &mut mesh,
+            &samples,
+            &cells,
+            &shapes,
+            &g,
+            placements[0],
+            &mut claimed,
+        )
+        .expect("a custom floor can support an original refrigerator");
+        for (phase, i) in [6, 7, 2, 3, 6, 7].into_iter().enumerate() {
+            let (u, _, v, _) = g.uv(i % 4, i / 4);
+            assert_eq!(mesh.textured.uvs[phase * 4], [u, v]);
+        }
+        tiles[7].source.tile_index = 0x44;
+        assert!(fixture_floor(&tiles.iter().collect::<Vec<_>>(), &shapes, &g, 0.).is_none());
     }
 
     #[test]

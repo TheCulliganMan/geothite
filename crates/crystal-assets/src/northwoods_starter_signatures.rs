@@ -156,21 +156,53 @@ pub fn build_northwoods_starter_signatures_modpack_from_json(
 ) -> Result<CompiledGamePack> {
     let catalog = catalog_from_json(json)?;
     crate::verify_compiled_game_pack_for_runtime(base)?;
-    validate_base(base)?;
     let mut pack = base.clone();
+    install(&mut pack, &catalog)?;
+    pack.report
+        .manifests
+        .push(NORTHWOODS_STARTER_SIGNATURES_MANIFEST_ID.to_string());
+    pack.identity = if pack.audio_compression.is_some() {
+        crate::derive_compiled_game_pack_identity_from_manifest(
+            pack.format_version,
+            &pack.data,
+            &pack.audio_manifest,
+            &pack.runtime_files,
+            &pack.report,
+        )?
+    } else {
+        crate::derive_compiled_game_pack_identity(
+            pack.format_version,
+            &pack.data,
+            &pack.compiled_audio,
+            &pack.runtime_files,
+            &pack.report,
+        )?
+    };
+    verify_preservation(base, &pack, &catalog)?;
+    crate::verify_compiled_game_pack_for_runtime(&pack)?;
+    Ok(pack)
+}
+
+/// Add the two attacks inside a larger verified revision with its own identity.
+pub(crate) fn install_starter_moves(pack: &mut CompiledGamePack) -> Result<()> {
+    install(pack, &catalog_from_json(CATALOG)?)
+}
+
+fn install(pack: &mut CompiledGamePack, catalog: &Catalog) -> Result<()> {
+    validate_base(pack)?;
     for definition in &catalog.moves {
         ensure!(
             !pack.data.moves.contains_key(&definition.id),
             "duplicate starter move"
         );
         ensure!(
-            base.data
+            pack.data
                 .type_categories
                 .physical
                 .iter()
-                .chain(&base.data.type_categories.special)
+                .chain(&pack.data.type_categories.special)
                 .any(|kind| kind == &definition.battle.move_type)
-                && base.data.moves.values().any(|existing| {
+                && pack.data.moves.values().any(|existing| {
                     existing.effect == definition.battle.effect
                         && existing.stat == definition.battle.stat
                         && existing.amount == definition.battle.amount
@@ -236,29 +268,7 @@ pub fn build_northwoods_starter_signatures_modpack_from_json(
         &mut pack.runtime_files,
     )?;
     pack.report.moves = pack.data.moves.len();
-    pack.report
-        .manifests
-        .push(NORTHWOODS_STARTER_SIGNATURES_MANIFEST_ID.to_string());
-    pack.identity = if pack.audio_compression.is_some() {
-        crate::derive_compiled_game_pack_identity_from_manifest(
-            pack.format_version,
-            &pack.data,
-            &pack.audio_manifest,
-            &pack.runtime_files,
-            &pack.report,
-        )?
-    } else {
-        crate::derive_compiled_game_pack_identity(
-            pack.format_version,
-            &pack.data,
-            &pack.compiled_audio,
-            &pack.runtime_files,
-            &pack.report,
-        )?
-    };
-    verify_preservation(base, &pack, &catalog)?;
-    crate::verify_compiled_game_pack_for_runtime(&pack)?;
-    Ok(pack)
+    Ok(())
 }
 
 /// Verify that an installed supplement changes only the declared starter attacks.

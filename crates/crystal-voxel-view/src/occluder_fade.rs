@@ -760,6 +760,7 @@ fn weld_opaque_palette_tree_vertices(mesh: &mut Mesh) -> usize {
             Mesh::ATTRIBUTE_POSITION.id,
             Mesh::ATTRIBUTE_NORMAL.id,
             Mesh::ATTRIBUTE_COLOR.id,
+            Mesh::ATTRIBUTE_UV_0.id,
         ]
         .contains(&attribute.id)
     }) {
@@ -785,6 +786,25 @@ fn weld_opaque_palette_tree_vertices(mesh: &mut Mesh) -> usize {
             _ => return 0,
         };
         let count = positions.len();
+        // Retain the cantilever weights on Minnesota tree prototypes. Other
+        // UV streams carry authored texture coordinates and stay untouched.
+        let flex = if mesh.contains_attribute(Mesh::ATTRIBUTE_UV_0) {
+            let Ok(VertexAttributeValues::Float32x2(values)) =
+                mesh.try_attribute(Mesh::ATTRIBUTE_UV_0)
+            else {
+                return 0;
+            };
+            if values.len() != count
+                || !values
+                    .iter()
+                    .all(|uv| uv[0] == crate::north_light::CROWN_UV)
+            {
+                return 0;
+            }
+            Some(values)
+        } else {
+            None
+        };
         let Ok(indices) = mesh.try_indices() else {
             return 0;
         };
@@ -799,11 +819,14 @@ fn weld_opaque_palette_tree_vertices(mesh: &mut Mesh) -> usize {
         // Fixed-size keys avoid a heap allocation for each source vertex.
         // Foldhash is the engine's ordinary fast lookup hasher; equality still
         // compares every raw attribute bit, so hash collisions cannot merge art.
-        let mut seen = bevy::platform::collections::HashMap::<[u32; 10], u32>::with_capacity(count);
+        let mut seen = bevy::platform::collections::HashMap::<[u32; 11], u32>::with_capacity(count);
         let mut firsts = Vec::with_capacity(count);
         let mut remap = Vec::with_capacity(count);
         for i in 0..count {
-            let mut key = [0u32; 10];
+            let mut key = [0u32; 11];
+            if let Some(flex) = flex {
+                key[10] = flex[i][1].to_bits();
+            }
             key[..3].copy_from_slice(&positions[i].map(f32::to_bits));
             key[3..6].copy_from_slice(&normals[i].map(f32::to_bits));
             match colors {
@@ -845,6 +868,10 @@ fn weld_opaque_palette_tree_vertices(mesh: &mut Mesh) -> usize {
             VertexAttributeValues::Float32x4(values) => compact(values, &firsts),
             _ => unreachable!(),
         }
+    }
+    if let Some(VertexAttributeValues::Float32x2(values)) = mesh.attribute_mut(Mesh::ATTRIBUTE_UV_0)
+    {
+        compact(values, &firsts);
     }
     let indices = mesh.remove_indices().unwrap();
     let indices = if indices.iter().all(|old| remap[old] <= u32::from(u16::MAX)) {
@@ -2291,6 +2318,9 @@ fn sync(
                 .as_ref()
                 .is_some_and(|built| built.map_id == frame.map_id)
     });
+    let exterior = frame
+        .as_ref()
+        .is_some_and(|frame| crate::minnesota::outdoors(&frame.map_id));
     let input = (camera, uniform, status.active && active, interior_furniture);
     // Standalone retained/presentation fades may have no world camera and
     // be driven elsewhere. Keep preparing caches while a scene is loading.
@@ -2605,7 +2635,7 @@ fn sync(
         if group.fade.opacity != previous_alpha || changed {
             let foliage = group.fade.residual_opacity == FOLIAGE_REVEAL_OPACITY;
             let clear_body = (group.coverage_fade || group.depth_coverage_fade)
-                && (group.fade.residual_opacity == BUILDING_REVEAL_OPACITY || foliage)
+                && (group.fade.residual_opacity == BUILDING_REVEAL_OPACITY || foliage || exterior)
                 && group.camera_wall.is_none();
             let furniture_aperture = group.furniture_aperture;
             let furniture = interior_furniture && interior_npc_reveal::source_object(&group);

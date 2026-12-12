@@ -1,0 +1,32 @@
+#!/bin/sh
+# Media and the audio library are supplied locally, outside the source tree.
+set -eu
+cd "$(dirname "$0")/.."
+source_dir=${1:?Pass a Northstar media directory}
+out=${2:?Pass a web output directory}
+dex=${CRYSTAL_NORTHSTAR_POKEDEX:-"$source_dir/../pokedex"}
+sounds=${CRYSTAL_NORTHSTAR_SOUNDS:-"$source_dir/sounds/index.html"}
+guide=${CRYSTAL_NORTHSTAR_GUIDE:-"$source_dir/guide.pdf"}
+if [ ! -s "$guide" ] && [ -z "${CRYSTAL_NORTHSTAR_GUIDE:-}" ]; then
+    guide=output/pdf/Minnesota-Geothite-Players-Guide.pdf
+fi
+test -s "$guide" || { echo "Missing Northstar player's guide: $guide" >&2; exit 1; }
+test -s "$dex/index.html" || { echo "Missing Northwoods Pokédex export: $dex" >&2; exit 1; }
+test -s "$sounds" || { echo "Missing Northstar Explorer: $sounds" >&2; exit 1; }
+for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4 atlas/index.html studio/index.html; do
+    test -s "$source_dir/$file" || { echo "Missing Northstar media $source_dir/$file" >&2; exit 1; }
+done
+mkdir -p "$out/northstar/atlas" "$out/northstar/studio" "$out/pokedex"
+cp web-client/northstar/index.html web-client/northstar/*.js web-client/northstar/*.css "$out/northstar/"
+cp web-client/audio-unlock.js "$out/"
+for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4 atlas/index.html studio/index.html; do
+    cp "$source_dir/$file" "$out/northstar/$file"
+done
+cp "$guide" "$out/northstar/guide.pdf"
+node tools/stage-northstar-sounds.mjs "$sounds" "$out/northstar/sounds"
+node tools/stage-northstar-dex.mjs "$dex" "$out/pokedex"
+# Keep the direct player at /, including its existing browser save identity.
+sed -e 's|class="wordmark" href="/"|class="wordmark" href="/northstar/"|' \
+    -e 's|href="https://geothite\.ryanculligan\.com/pokedex/"|href="/northstar/#pokedex"|g' \
+    web-client/index.html > "$out/index.html"
+printf '%s\n' "Northstar ready at /northstar/ and /northstar/#play"

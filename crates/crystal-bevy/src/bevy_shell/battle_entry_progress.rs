@@ -2717,14 +2717,19 @@ fn sync_runtime_title_music(mut runtime_shell: ResMut<BevyRuntimeShell>) {
     let Some(title) = runtime_shell.title_menu.as_ref() else {
         return;
     };
-    if runtime_shell.credits_screen.is_some()
-        || matches!(
-            title.source_phase(),
-            VisibleTitlePhase::Entrance
-                | VisibleTitlePhase::MainMenu
-                | VisibleTitlePhase::Teardown
-        )
-    {
+    if runtime_shell.credits_screen.is_some() {
+        return;
+    }
+    // Confirming during the reveal can enter Teardown in this same tick.
+    // Finish the pending handoff before the menu takes ownership of music.
+    if let Some(frame) = keepsakes_reveal_with_opening_music(&runtime_shell) {
+        if frame < northstar_opening::REVEAL_FRAMES {
+            return;
+        }
+    } else if matches!(
+        title.source_phase(),
+        VisibleTitlePhase::Entrance | VisibleTitlePhase::MainMenu | VisibleTitlePhase::Teardown
+    ) {
         return;
     }
     if let Err(error) = queue_runtime_title_music(&mut runtime_shell) {
@@ -2814,31 +2819,19 @@ fn queue_runtime_title_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()>
     {
         return Ok(());
     }
+    if keepsakes_reveal_with_opening_music(runtime_shell).is_some() {
+        queue_visible_shell_sound_effect(runtime_shell, TITLE_ENTRANCE_CHIME)?;
+    }
     if is_silent_music_id(&title_music) {
         stop_visible_silent_music(runtime_shell, &title_music, "audio:music:title:stop")?;
         return Ok(());
     }
-    let playback = runtime_shell
-        .shell
-        .runtime()
-        .audio()
-        .require_playback_entry(AudioKind::Music, &title_music)?;
-    let mode = playback.mode;
-    let looped = matches!(
-        playback.loop_policy,
-        crate::assets::ModpackAudioLoopPolicy::Loop
-    );
-    enqueue_bevy_audio_command(
-        &mut runtime_shell.pending_audio,
-        BevyAudioCommand {
-            battle_sound: None,
-            cry_parameters: None,
-            audio_id: title_music.clone(),
-            kind: ModpackAudioKind::Music,
-            mode,
-            looped,
-        },
-    );
+    let command = visible_audio_command(
+        runtime_shell.shell.runtime().audio(),
+        AudioKind::Music,
+        &title_music,
+    )?;
+    enqueue_bevy_audio_command(&mut runtime_shell.pending_audio, command);
     runtime_shell.pending_music_stop = true;
     runtime_shell.active_music = Some(title_music.clone());
     runtime_shell.faded_music = None;
@@ -2972,7 +2965,14 @@ fn sync_runtime_battle_music(mut runtime_shell: ResMut<BevyRuntimeShell>) {
         || (runtime_shell.battle_message_scene.is_some()
             && matches!(
                 runtime_shell.active_music.as_deref(),
-                Some("MUSIC_WILD_VICTORY" | "MUSIC_TRAINER_VICTORY" | "MUSIC_GYM_VICTORY")
+                Some(
+                    "MUSIC_WILD_VICTORY"
+                        | "MUSIC_TRAINER_VICTORY"
+                        | "MUSIC_GYM_VICTORY"
+                        | "MUSIC_MN_CLEARING"
+                        | "MUSIC_MN_BRASS_RING"
+                        | "MUSIC_MN_ASCENT"
+                )
             ))
         || runtime_shell.visible_fishing_animation.is_some()
         || matches!(
@@ -3096,11 +3096,19 @@ fn battle_music_id(
     ) {
         return Ok(Some("MUSIC_SUICUNE_BATTLE".to_owned()));
     }
+    let map = &runtime_shell.shell.session().overworld().map.name;
+    if let Some(theme) = runtime_shell
+        .shell
+        .runtime()
+        .data()
+        .minnesota_trainer_theme(map, trainer_class, trainer_id)
+    {
+        return Ok(Some(theme.to_owned()));
+    }
     let johto_music = trainer_battle_music(trainer_class, trainer_id, false);
     if johto_music == trainer_battle_music(trainer_class, trainer_id, true) {
         return Ok(Some(johto_music.to_owned()));
     }
-    let map = &runtime_shell.shell.session().overworld().map.name;
     let kanto = if map.starts_with("Mn")
         || runtime_shell.shell.session().state().link_session.link_mode != 0
     {
@@ -3219,6 +3227,16 @@ fn queue_visible_victory_music(
     else {
         return Ok(());
     };
+    let regional = match music_id {
+        "MUSIC_GYM_VICTORY" => Some("MUSIC_MN_ASCENT"),
+        "MUSIC_TRAINER_VICTORY" => Some("MUSIC_MN_BRASS_RING"),
+        "MUSIC_WILD_VICTORY" => Some("MUSIC_MN_CLEARING"),
+        _ => None,
+    };
+    let map = &runtime_shell.shell.session().overworld().map.name;
+    let music_id = regional
+        .and_then(|id| runtime_shell.shell.runtime().data().minnesota_cue(map, id))
+        .unwrap_or(music_id);
     // Core rewards settle immediately, while the move, damage and faint
     // presentation is still queued. Keep battle music until those messages
     // have been acknowledged; reward messages appended later do not delay it.
@@ -3888,6 +3906,7 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
     hash_menu_cursor(&mut hasher, &runtime_shell.ball_cursor);
     hash_menu_cursor(&mut hasher, &runtime_shell.tmhm_cursor);
     hash_menu_cursor(&mut hasher, &runtime_shell.custom_item_cursor);
+    hash_menu_cursor(&mut hasher, &runtime_shell.field_pack_action_cursor);
     hash_menu_cursor(&mut hasher, &runtime_shell.party_action_cursor);
     hash_menu_cursor(&mut hasher, &runtime_shell.bill_pc_box_cursor);
     hash_menu_cursor(&mut hasher, &runtime_shell.bill_pc_box_action_cursor);
@@ -3942,6 +3961,7 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
     runtime_shell.move_learn_forget_menu_open.hash(&mut hasher);
     hash_menu_cursor(&mut hasher, &runtime_shell.battle_action_cursor);
     hash_menu_cursor(&mut hasher, &runtime_shell.battle_move_cursor);
+    runtime_shell.battle_tactics_open.hash(&mut hasher);
     runtime_shell.battle_move_swap_origin.hash(&mut hasher);
     hash_menu_cursor(&mut hasher, &runtime_shell.battle_shift_prompt_cursor);
     hash_menu_cursor(&mut hasher, &runtime_shell.battle_faint_prompt_cursor);
@@ -4070,6 +4090,9 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
     runtime_shell.incoming_phone_sequence.hash(&mut hasher);
     runtime_shell.incoming_phone_contact.hash(&mut hasher);
     runtime_shell.pokegear_page.hash(&mut hasher);
+    runtime_shell.keepsakes_line.hash(&mut hasher);
+    runtime_shell.northstar_gear.hash(&mut hasher);
+    runtime_shell.keepsakes_notified.hash(&mut hasher);
     runtime_shell.pokegear_radio_tuning_knob.hash(&mut hasher);
     runtime_shell.pokegear_radio_station.hash(&mut hasher);
     runtime_shell.pokegear_map_radio_delay.map(|delay| delay == 0).hash(&mut hasher);
@@ -4682,6 +4705,7 @@ fn overworld_render_appearance_key(snapshot: &RuntimeShellSnapshot, player_sprit
     player_sprite_id.hash(&mut hasher);
     snapshot.trainer.player_gender.hash(&mut hasher);
     snapshot.trainer.player_palette_id.hash(&mut hasher);
+    snapshot.trainer.player_appearance.hash(&mut hasher);
     for object in &snapshot.visible_objects {
         object.object_identifier.hash(&mut hasher);
         object.sprite.hash(&mut hasher);
@@ -5500,7 +5524,7 @@ fn visible_intro_display_size() -> Vec2 {
 
 fn spawn_title_screen(
     commands: &mut Commands,
-    runtime_shell: &mut BevyRuntimeShell,
+    runtime_shell: &BevyRuntimeShell,
     title: &TitleMenu,
     rendered_art: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
