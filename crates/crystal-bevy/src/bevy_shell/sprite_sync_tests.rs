@@ -86,6 +86,7 @@ fn idle_sprite_sync_preserves_change_detection_and_effect_transitions() {
                 directional_frames: Vec::new(),
                 standing: standing.clone(),
                 walking: Some(walking.clone()),
+                strides: None,
                 mirror_walking: true,
             },
         ))

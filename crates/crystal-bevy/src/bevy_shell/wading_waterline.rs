@@ -104,12 +104,11 @@ pub(super) fn draw(
     // A retained entity may survive a warp or a change of mount. Revert only
     // our private handle, and never leave the previous trainer on a new actor.
     if cache.output.as_ref() == Some(&sprite.image) {
-        sprite.image =
-            if cache.source == frames.standing || frames.walking.as_ref() == Some(&cache.source) {
-                cache.source.clone()
-            } else {
-                frames.standing.clone()
-            };
+        sprite.image = if cache.source == frames.standing || frames.is_action_frame(&cache.source) {
+            cache.source.clone()
+        } else {
+            frames.standing.clone()
+        };
     }
     if world.map.name != BEACH || viewport.map_name.as_deref() != Some(BEACH) {
         *cache = WaterlineFrame::default();

@@ -9,6 +9,8 @@ use super::{
 use crate::city_lights;
 use crate::mesh::{self, BuildingPlacement, GridGeometry, SurfaceMeshData};
 
+pub(in crate::mesh) mod station;
+
 pub(in crate::mesh) fn dress(
     surface: &mut SurfaceMeshData,
     painting: &mut SurfaceMeshData,

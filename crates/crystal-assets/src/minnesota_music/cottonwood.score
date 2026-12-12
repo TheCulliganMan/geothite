@@ -2,7 +2,7 @@
 // A worker sings across the fields. A lower voice carries the answer home.
 @master 3
 @mix 8 6 3 0
-D4:3 A3 E4:4 F#4:3 -                      | -:4 C4:3 - D4:2 E4:2                    | D3:5 -:3 A2:3 -                     | ....b...h...
+D4:3 A3 E4:4 F#4:3 G4~                    | -:4 C4:3 - D4:4~                        | D3:5 - G2:2 A2:4                    | ....b...h...
 @loop
 @mix 9 6 3 0
 // A long reach on the second beat. Let the third beat swing under it.

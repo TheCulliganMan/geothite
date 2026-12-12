@@ -1,4 +1,120 @@
 #[test]
+#[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK"]
+fn northstar_transition_covers_both_fields_and_releases_the_slide() -> anyhow::Result<()> {
+    use northstar_transition::Cel;
+
+    let path = std::env::var("CRYSTAL_NORTHSTAR_TITLE_PACK")?;
+    let mut shell = keepsakes_tactics::regional_fight(path.into())?.shell;
+    prepare_visible_battle_entry(&mut shell)?;
+    let checksum = shell.shell.snapshot()?.state_checksum;
+    shell.pending_overworld_step_boundary = Some(PendingOverworldStepBoundary::WildBattle);
+    let mut app = battle_render_regression_app(shell);
+    app.add_systems(PostUpdate, northstar_transition::sync);
+    #[cfg(feature = "voxel-view")]
+    app.insert_resource(crystal_voxel_view::VoxelViewSettings {
+        enabled: true,
+        ..default()
+    })
+    .insert_resource(crystal_render_api::VisualWorldFrame {
+        active: true,
+        ..default()
+    })
+    .init_resource::<crystal_render_api::VisualWorldLighting>()
+    .init_resource::<crystal_render_api::BattleFlashMode>()
+    .init_resource::<crystal_render_api::VisualWorldEntryEffect>()
+    .add_systems(
+        Update,
+        publish_visual_world_entry_effect.after(render_playfield),
+    );
+    let overlay = |world: &mut World| {
+        world
+            .query_filtered::<&Sprite, With<Cel>>()
+            .single(world)
+            .ok()
+            .map(|sprite| sprite.image.clone())
+    };
+    app.update();
+    assert!(overlay(app.world_mut()).is_none(), "finish the final walk");
+    {
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        shell.pending_overworld_step_boundary = None;
+        shell
+            .visible_battle_transition
+            .as_mut()
+            .expect("entry")
+            .frame = 77;
+        mark_runtime_snapshot_dirty(&mut shell);
+    }
+    app.update();
+    let world = app.world_mut();
+    let handle = overlay(world).expect("full-size Northstar overlay");
+    let shell = world.resource::<BevyRuntimeShell>();
+    assert_eq!(shell.last_error, None);
+    #[cfg(feature = "fullscreen-scaling")]
+    assert!(!fullscreen_battle_active(shell));
+    #[cfg(feature = "voxel-view")]
+    assert!(
+        !world
+            .resource::<crystal_render_api::VisualWorldEntryEffect>()
+            .active
+    );
+    assert_eq!(
+        world.query::<&BattleTransitionMarker>().iter(world).count(),
+        0
+    );
+    let pixels = |world: &World| {
+        world
+            .resource::<Assets<Image>>()
+            .get(&handle)
+            .expect("same texture")
+            .data
+            .clone()
+            .expect("overlay pixels")
+    };
+    let held = pixels(world);
+    assert!(held.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255));
+    #[cfg(feature = "voxel-view")]
+    world.insert_resource(crystal_voxel_view::VoxelViewStatus {
+        active: true,
+        ..default()
+    });
+    app.update();
+    assert_eq!(pixels(app.world()), held, "preparation hold");
+    #[cfg(feature = "voxel-view")]
+    assert!(
+        app.world()
+            .resource::<RenderedViewport>()
+            .transition_modeled
+    );
+    {
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        while shell.visible_battle_transition.is_some() {
+            advance_visible_battle_transition(&mut shell);
+        }
+    }
+    app.update();
+    assert_eq!(overlay(app.world_mut()), Some(handle.clone()));
+    assert!(
+        pixels(app.world())
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| pixel[3] == 255)
+    );
+    for _ in 0..20 {
+        advance_visible_battle_sliding_intro(
+            &mut app.world_mut().resource_mut::<BevyRuntimeShell>(),
+        );
+    }
+    app.update();
+    assert!(overlay(app.world_mut()).is_none());
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert_eq!(shell.last_error, None);
+    assert_eq!(shell.shell.snapshot()?.state_checksum, checksum);
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_BATTLES_PACK"]
 fn northstar_battles_native_catalog_both_sides() -> anyhow::Result<()> {
     let shell =

@@ -373,11 +373,7 @@ mod tests {
         actor.source_id = "mn_casey".into();
         assert_eq!(super::for_actor(&frame, &actor), None);
         actor.source_id = "clerk".into();
-        for id in [
-            VisualActorId::Player,
-            VisualActorId::RemotePlayer(18),
-            VisualActorId::PartyFollower,
-        ] {
+        for id in [VisualActorId::Player, VisualActorId::RemotePlayer(18)] {
             actor.id = id;
             assert_eq!(super::for_actor(&frame, &actor), None);
         }

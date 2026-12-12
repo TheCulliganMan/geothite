@@ -4943,6 +4943,8 @@ fn visible_intro_next_scene(intro: &mut VisibleIntroScreen) {
 
 const KEEPSAKES_OPENING_MUSIC: &str = "MUSIC_MN_KEEPSAKES_OPENING";
 const HEADWATERS_MUSIC: &str = "MUSIC_MN_HEADWATERS";
+const PLAYER_CREATION_MUSIC: &str = "MUSIC_MN_FIRST_PAGE";
+const NORTHSTAR_CREDITS_MUSIC: &str = "MUSIC_MN_LONG_WAY_HOME";
 const TITLE_ENTRANCE_CHIME: &str = "SFX_TITLE_SCREEN_ENTRANCE";
 
 // Use the same playback policy for preloading and dispatch. The loop flag
@@ -5028,6 +5030,17 @@ fn prepare_keepsakes_score(runtime_shell: &mut BevyRuntimeShell) -> Result<BevyA
 }
 
 fn queue_visible_intro_music(runtime_shell: &mut BevyRuntimeShell, music_id: &str) -> Result<()> {
+    // The main menu and the clock prompt both request the cartridge menu cue.
+    // Keep the designer's pickup for the moment the player chooses New Game.
+    let runtime = runtime_shell.shell.runtime();
+    let music_id = if music_id == "MUSIC_MAIN_MENU"
+        && startup_policy::is_minnesota(runtime)
+        && runtime.audio().contains_music("MUSIC_MN_FIELD_NOTES")
+    {
+        "MUSIC_MN_FIELD_NOTES"
+    } else {
+        music_id
+    };
     if runtime_shell.active_music.as_deref() == Some(music_id) {
         return Ok(());
     }
@@ -6142,6 +6155,12 @@ fn open_visible_gender_selection(runtime_shell: &mut BevyRuntimeShell) -> Result
         confirm_countdown: 0,
         fade_counter: 0,
     });
+    // Older Minnesota packs have the designer but no creation cue. The
+    // following welcome still selects its own music from the speech program.
+    let audio = runtime_shell.shell.runtime().audio();
+    if designer.is_some() && audio.contains_music(PLAYER_CREATION_MUSIC) {
+        queue_visible_intro_music(runtime_shell, PLAYER_CREATION_MUSIC)?;
+    }
     record_visible_runtime_action(runtime_shell, "gender:open")?;
     runtime_shell
         .last_audio_events
@@ -7231,13 +7250,45 @@ fn empty_visible_oak_intro_sequence(mode: VisibleOakIntroMode) -> VisibleOakIntr
     }
 }
 
+fn start_visible_welcome_scene(
+    shell: &BevyRuntimeShell,
+    intro: &mut VisibleOakIntroSequence,
+) -> Result<()> {
+    let program = shell.runtime.title_presentation_program();
+    start_visible_oak_intro_scene(intro, program)?;
+    let player = shell.shell.session().state();
+    if player.player_appearance.is_none() || !startup_policy::is_minnesota(&shell.runtime) {
+        return Ok(());
+    }
+    // The name and look are already confirmed. Keep the pack's portrait
+    // transitions, but let the player portrait lead straight into the field.
+    let pages = match intro.scene_state.as_str() {
+        "oak_intro_1" => include_str!(concat!(env!("OUT_DIR"), "/greeting.txt")),
+        "player_picture" => {
+            intro.mode = VisibleOakIntroMode::Final;
+            include_str!(concat!(env!("OUT_DIR"), "/departure.txt"))
+        }
+        _ => return Ok(()),
+    };
+    intro.text_queue = pages
+        .split("\n\n")
+        .map(|page| normalize_visible_script_text(page, &player.player_name))
+        .collect();
+    Ok(())
+}
+
 fn open_visible_oak_intro_sequence(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     reset_visible_navigation_state(runtime_shell);
+    // Minnesota packs predating Tamarack have only the source-region
+    // professor and showcase. Do not send a created trainer through them.
+    if runtime_shell.shell.session().state().player_appearance.is_some()
+        && startup_policy::is_minnesota(&runtime_shell.runtime)
+        && visible_intro_professor_name(runtime_shell.runtime.title_presentation_program()) != "TAMARACK"
+    {
+        return settle_visible_overworld_arrival(runtime_shell, "new_game");
+    }
     let mut oak_intro = empty_visible_oak_intro_sequence(VisibleOakIntroMode::Intro);
-    start_visible_oak_intro_scene(
-        &mut oak_intro,
-        runtime_shell.runtime.title_presentation_program(),
-    )?;
+    start_visible_welcome_scene(runtime_shell, &mut oak_intro)?;
     runtime_shell.pending_oak_intro = Some(oak_intro);
     record_visible_runtime_action(runtime_shell, "oak_intro:open")?;
     let oak_music = visible_oak_music(runtime_shell.runtime.title_presentation_program())?;
@@ -7808,10 +7859,7 @@ fn complete_visible_oak_intro(
         VisibleOakIntroMode::Intro => {
             oak_intro.scene_index += 1;
             if oak_intro.scene_index < VISIBLE_OAK_INTRO_SCENES.len() {
-                start_visible_oak_intro_scene(
-                    &mut oak_intro,
-                    runtime_shell.runtime.title_presentation_program(),
-                )?;
+                start_visible_welcome_scene(runtime_shell, &mut oak_intro)?;
                 runtime_shell.pending_oak_intro = Some(oak_intro);
                 return Ok(());
             }
@@ -7856,6 +7904,23 @@ fn tick_visible_gender_selection(runtime_shell: &mut BevyRuntimeShell) -> Result
         gender.confirm_countdown -= 1;
         return Ok(());
     }
+    let gender = runtime_shell.pending_gender_selection.take().expect("confirmed selection");
+    if gender.designer.is_some() && runtime_shell.shell.session().state().player_name.is_empty() {
+        runtime_shell.pending_player_name_return = Some(PlayerNameReturn::Creator(gender));
+        return open_visible_player_name_input(runtime_shell);
+    }
+    commit_visible_player_design(runtime_shell, &gender)?;
+    if gender.designer.is_some() {
+        open_visible_oak_intro_sequence(runtime_shell)
+    } else {
+        open_visible_time_set_screen(runtime_shell, VisibleTimeSetNext::OakIntro)
+    }
+}
+
+fn commit_visible_player_design(
+    runtime_shell: &mut BevyRuntimeShell,
+    gender: &VisibleGenderSelection,
+) -> Result<()> {
     let selected_gender = visible_gender_selected_gender(gender);
     if let Some(designer) = gender.designer {
         runtime_shell.shell.set_player_appearance(Some(designer.appearance))?;
@@ -7865,7 +7930,6 @@ fn tick_visible_gender_selection(runtime_shell: &mut BevyRuntimeShell) -> Result
         .shell
         .set_player_gender(visible_player_gender_value(selected_gender))?;
     runtime_shell.selected_player_gender = Some(selected_gender);
-    runtime_shell.pending_gender_selection = None;
     record_visible_runtime_action(
         runtime_shell,
         format!(
@@ -7878,11 +7942,7 @@ fn tick_visible_gender_selection(runtime_shell: &mut BevyRuntimeShell) -> Result
         visible_gender_label(selected_gender)
     ));
     trim_event_log(&mut runtime_shell.last_audio_events);
-    if startup_policy::is_minnesota(&runtime_shell.runtime) {
-        open_visible_oak_intro_sequence(runtime_shell)
-    } else {
-        open_visible_time_set_screen(runtime_shell, VisibleTimeSetNext::OakIntro)
-    }
+    Ok(())
 }
 
 fn move_visible_gender_selection(runtime_shell: &mut BevyRuntimeShell, delta: isize) -> Result<()> {
@@ -7927,7 +7987,10 @@ fn confirm_visible_gender_selection(runtime_shell: &mut BevyRuntimeShell) -> Res
         return Ok(());
     }
     gender.confirmed = true;
-    gender.confirm_countdown = gender.definition.confirm_delay_frames;
+    // The designer's next page uses the same LCD, with no source menu fade.
+    if gender.designer.is_none() {
+        gender.confirm_countdown = gender.definition.confirm_delay_frames;
+    }
     let selected_gender = visible_gender_selected_gender(gender);
     record_visible_runtime_action(runtime_shell, format!("gender:confirm:{selected_gender:?}"))?;
     runtime_shell
@@ -8801,32 +8864,22 @@ fn queue_visible_credits_music_stop(runtime_shell: &mut BevyRuntimeShell) -> Res
 }
 
 fn queue_visible_credits_music_start(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
-    let credits = "MUSIC_CREDITS";
-    let playback = runtime_shell
-        .shell
-        .runtime()
-        .audio()
-        .require_playback_entry(AudioKind::Music, credits)?;
-    enqueue_bevy_audio_command(
-        &mut runtime_shell.pending_audio,
-        BevyAudioCommand {
-            battle_sound: None,
-            cry_parameters: None,
-            audio_id: credits.to_string(),
-            kind: ModpackAudioKind::Music,
-            mode: playback.mode,
-            looped: matches!(
-                playback.loop_policy,
-                crate::assets::ModpackAudioLoopPolicy::Loop
-            ),
-        },
-    );
+    let runtime = runtime_shell.shell.runtime();
+    let credits = if startup_policy::is_minnesota(runtime)
+        && runtime.audio().contains_music(NORTHSTAR_CREDITS_MUSIC)
+    {
+        NORTHSTAR_CREDITS_MUSIC
+    } else {
+        "MUSIC_CREDITS"
+    };
+    let command = visible_audio_command(runtime.audio(), AudioKind::Music, credits)?;
+    enqueue_bevy_audio_command(&mut runtime_shell.pending_audio, command);
     runtime_shell.pending_music_stop = true;
     runtime_shell.active_music = Some(credits.to_string());
     runtime_shell.faded_music = None;
     runtime_shell
         .last_audio_events
-        .push("queued credits music MUSIC_CREDITS".to_string());
+        .push(format!("queued credits music {credits}"));
     Ok(())
 }
 
@@ -9024,7 +9077,17 @@ fn step_parse_visible_credits(runtime_shell: &mut BevyRuntimeShell) -> Result<()
                         credits.program.end_music_fade_rate,
                     )
                 };
-                begin_visible_music_fade(runtime_shell, &target_music, u16::from(fade_rate))?;
+                // Return to Winona on the last card, at the authored fade rate.
+                let runtime = runtime_shell.shell.runtime();
+                let destination = if target_music == "MUSIC_POST_CREDITS"
+                    && startup_policy::is_minnesota(runtime)
+                    && runtime.audio().contains_music("MUSIC_MN_PORCH_LIGHT")
+                {
+                    "MUSIC_MN_PORCH_LIGHT"
+                } else {
+                    target_music.as_str()
+                };
+                begin_visible_music_fade(runtime_shell, destination, u16::from(fade_rate))?;
                 let credits = runtime_shell
                     .credits_screen
                     .as_mut()

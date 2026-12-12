@@ -89,6 +89,22 @@ async function resize(page, width, height) {
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 
+async function checkScreen(page, label) {
+  const stage = await page.locator('#game-stage').boundingBox();
+  const scale = Math.min(stage.width / 160, stage.height / 144);
+  for (const selector of ['#game-screen', '#crystal-canvas', '#loading']) {
+    const screen = await page.locator(selector).boundingBox();
+    if (!screen && selector === '#loading') continue;
+    const message = label + ' ' + selector + ' ' + JSON.stringify({ stage, screen });
+    assert.ok(Math.abs(screen.width - 160 * scale) < 1, message);
+    assert.ok(Math.abs(screen.height - 144 * scale) < 1, message);
+    assert.ok(Math.abs(screen.x + screen.width / 2 - stage.x - stage.width / 2) < 1, message);
+    assert.ok(Math.abs(screen.y + screen.height / 2 - stage.y - stage.height / 2) < 1, message);
+  }
+  assert.equal(await page.locator('#game-screen').evaluate(e => getComputedStyle(e).overflow), 'hidden');
+  return stage;
+}
+
 async function checkControls(page, touch, label) {
   const boxes = await page.evaluate(() => {
     const selectors = '#touch-controls button, #view-navigation a, #view-navigation button, #player-options summary, #mute, .chat-toggle, #quick-actions button, #field-guide';
@@ -105,7 +121,7 @@ async function checkControls(page, touch, label) {
   const viewport = page.viewportSize();
   const actions = viewport.width >= 1000 ? (await page.evaluate(() => document.fullscreenEnabled) ? 3 : 2) : 0;
   assert.equal(boxes.filter(b => !b.game).length, 7 + actions, label);
-  const stage = await page.locator('#game-stage').boundingBox();
+  const stage = await checkScreen(page, label);
   assert.ok(stage.width >= 160 && stage.height >= 144, label + JSON.stringify(stage));
   if (await page.locator('#loading').isVisible()) {
     const progress = page.locator('.transfer-panel');
@@ -252,7 +268,7 @@ try {
       await page.waitForFunction(() => document.activeElement.id === 'crystal-canvas');
       await activate('.chat-toggle');
       if (!touch && width >= 1024) {
-        const stage = await page.locator('#game-stage').boundingBox();
+        const stage = await checkScreen(page, label + ' docked chat');
         const chat = await page.locator('#social-chat').boundingBox();
         assert.ok(stage.x + stage.width <= chat.x + 0.5, label + ' dock overlaps game');
       }

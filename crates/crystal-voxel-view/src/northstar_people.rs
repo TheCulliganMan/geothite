@@ -170,7 +170,7 @@ mod tests {
     fn cast_has_distinct_indexed_skins_and_shared_portrait_identities() {
         let mut sources = HashSet::new();
         let mut meshes = HashSet::new();
-        assert_eq!(CAST.len(), 80);
+        assert_eq!(CAST.len(), 81);
         for d in CAST {
             assert!(sources.insert(d.source));
             let model = Model::find(d.source).expect("canonical field identity");

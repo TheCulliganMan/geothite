@@ -8,6 +8,8 @@ use super::{
     GridGeometry, TerrainMeshData, atlas_art, minnesota_architecture::Style, minnesota_skyline,
     modeled_interiors, northstar,
 };
+use crate::scenery_finish::ATLAS_PAINT_UV;
+
 #[path = "atlas_footings.rs"]
 mod footings;
 #[path = "atlas_joinery.rs"]
@@ -96,7 +98,7 @@ fn frontage(style: Style, town: &str, door: [i32; 2], width: usize, depth: usize
     match style {
         Market => Some(MARKET),
         Timber => match (town, door) {
-            // Preserve the greenhouse, fossil crest, canoe, walleye, gate
+            // Preserve the greenhouse, fossil crest, canoe, compass, gate
             // and the separate Minneapolis brick terrace with east windows.
             ("MnMinneapolis", [25, 55])
             | ("MnRochester", [23, 9])
@@ -220,7 +222,7 @@ fn finish_paint(mesh: &mut TerrainMeshData, model: House, first: usize, paint: F
     };
     let out = &mut mesh.solid;
     for i in (first..out.colors.len()).step_by(4) {
-        if out.uvs[i] != crate::scenery_finish::SOURCE_PAINT_UV {
+        if out.uvs[i] != ATLAS_PAINT_UV {
             continue;
         }
         let [r, g, b, alpha] = out.colors[i];
@@ -264,7 +266,7 @@ fn planter(
             out,
             points,
             normal.to_array(),
-            [crate::scenery_finish::SOURCE_PAINT_UV; 4],
+            [ATLAS_PAINT_UV; 4],
             [r, g, b, 1.],
         );
     };
@@ -679,6 +681,37 @@ pub(super) fn plinth(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::city_lights;
+    use crate::scenery_finish::SOURCE_PAINT_UV;
+
+    #[test]
+    fn atlas_pigment_and_lamps_stay_separate_from_live_map_paint() {
+        let mut mesh = super::super::SurfaceMeshData::default();
+        for (key, glow) in [
+            ("station", true),
+            ("cottage", true),
+            ("lighthouse", true),
+            ("lamp", true),
+            ("liftBridge", false),
+            ("laker", false),
+        ] {
+            let first = mesh.uvs.len();
+            assert!(atlas_art::append(&mut mesh, key, [0.; 3], [12.; 3], 0.));
+            let uvs = &mesh.uvs[first..];
+            assert!(uvs.contains(&ATLAS_PAINT_UV), "{key}");
+            assert!(!uvs.contains(&SOURCE_PAINT_UV), "{key}");
+            let mut has_glow = false;
+            for &uv in uvs {
+                if uv != ATLAS_PAINT_UV {
+                    assert!(city_lights::source_window_tag(uv), "{key}");
+                    assert_eq!(uv[0], first as f32 / 16_777_216., "{key}");
+                    has_glow = true;
+                }
+            }
+            assert_eq!(has_glow, glow, "{key}");
+        }
+        assert!(!city_lights::collect(&mesh).is_empty());
+    }
 
     #[test]
     fn all_street_models_accept_their_finish_without_repainting_glass() {
@@ -702,7 +735,7 @@ mod tests {
                 if color == *old {
                     continue;
                 }
-                assert_eq!(mesh.solid.uvs[i], crate::scenery_finish::SOURCE_PAINT_UV);
+                assert_eq!(mesh.solid.uvs[i], ATLAS_PAINT_UV);
                 if color[..3] == paint.siding {
                     walls += 1;
                 } else if color[2] > 0.8 {
@@ -720,6 +753,7 @@ mod tests {
             let mut out = super::super::SurfaceMeshData::default();
             planter(&mut out, 0., -0.685, 0.87, 1., [1., 0.4, 0.1], snow);
             assert!((40..100).contains(&(out.positions.len() / 4)));
+            assert!(out.uvs.iter().all(|&uv| uv == ATLAS_PAINT_UV));
             assert_eq!(out.indices.len() / 6, out.positions.len() / 4);
             for (&[x, y, z], &n) in out.positions.iter().zip(&out.normals) {
                 assert!(x.abs() < 0.87 && (0.04..1.1).contains(&y));
@@ -819,6 +853,15 @@ mod tests {
                 0..mesh.solid.positions.len()
             );
             assert_eq!(mesh.rigid_paint[0].vertices, 0..12);
+            assert!(
+                mesh.textured
+                    .uvs
+                    .iter()
+                    .flatten()
+                    .all(|v| (0.0..=1.0).contains(v)),
+                "{} sign lost its live map coordinates",
+                house.key
+            );
             for p in mesh.solid.positions.iter().chain(&mesh.textured.positions) {
                 assert!(
                     (west..=east).contains(&p[0]) && (north..=south).contains(&p[2]),

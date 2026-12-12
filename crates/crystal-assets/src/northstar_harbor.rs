@@ -1,6 +1,10 @@
 //! Apply the verified Harbor score and voices to the two Mothlight Wilds editions.
 
 use anyhow::{Context, Result, ensure};
+use serde_json::Value;
+
+use crate::grand_marais_modpack::authoring::command;
+use crate::northstar_score;
 
 use crate::{
     CompiledGamePack, LoadedCompiledGamePack, ModpackAudioManifest, northstar_journey_revision,
@@ -41,6 +45,90 @@ pub fn build_northstar_harbor_revision(
         "northstar-harbor-v1",
         |pack| install(pack, score.pack()),
     )
+}
+
+/// Add the Turnaround recordings and the Ice-Out scene music to both Wilds editions.
+/// Only these two original archives can supply the map scripts and save policy.
+///
+/// # Errors
+/// Rejects other parents or score donors, changed scene timing or invalid editions.
+pub fn build_northstar_ice_out_revision(
+    standard: &LoadedCompiledGamePack,
+    hosted: &LoadedCompiledGamePack,
+    score: &LoadedCompiledGamePack,
+) -> Result<[CompiledGamePack; 2]> {
+    ensure!(
+        score.save_modpack_identity()?.hash()
+            == "94e7fa2928591c3198c674c0a220e4ab679bef4e373a7805748a800a6096d263",
+        "expected Turnaround V12"
+    );
+    northstar_journey_revision::build_pair(
+        standard,
+        hosted,
+        WILDS,
+        17,
+        "northstar-ice-out-v1",
+        |pack| {
+            install(pack, score.pack())?;
+            northstar_score::install(pack)?;
+            welcome_and_rival(pack)
+        },
+    )
+}
+
+fn welcome_and_rival(pack: &mut CompiledGamePack) -> Result<()> {
+    let game = &mut pack.data;
+    let speech = game
+        .runtime_title_screen
+        .program
+        .subprograms
+        .iter_mut()
+        .find(|s| s.id == "oak_speech")
+        .and_then(|s| s.phases.iter_mut().find(|p| p.id == "speech"))
+        .context("Tamarack speech")?;
+    let mut cues = speech
+        .operations
+        .iter_mut()
+        .filter(|op| op.op == "play_audio");
+    let music = cues
+        .next()
+        .and_then(|op| op.fields.get_mut("audio"))
+        .context("welcome music")?;
+    ensure!(
+        cues.next().is_none() && music == "MUSIC_ROUTE_30",
+        "unexpected welcome music"
+    );
+    *music = northstar_score::PROFESSOR.id.into();
+
+    // The script is consumed both as a split payload and as a map program.
+    let label = "MnNSEReedEncounter";
+    let station = game
+        .maps
+        .get_mut("MnWinonaFieldStation")
+        .context("field station")?;
+    let script = station.scripts.get_mut(label).context("Reed's arrival")?;
+    let split = game
+        .map_scripts
+        .get_mut(label)
+        .context("Reed's split script")?;
+    ensure!(script == split, "Reed scripts disagree");
+    let body = script.as_array_mut().context("Reed scene")?;
+    let mut starts = body.iter_mut().filter(|row| row["command"] == "playmusic");
+    let start = starts.next().context("Reed entrance")?;
+    ensure!(
+        starts.next().is_none() && *start == command("playmusic", &["MUSIC_RIVAL_ENCOUNTER"]),
+        "unexpected Reed entrance"
+    );
+    *start = command("playmusic", &[northstar_score::REED.id]);
+    ensure!(
+        body.iter()
+            .any(|op| op.get("command").and_then(Value::as_str) == Some("playmapmusic")),
+        "missing Reed exit"
+    );
+    split.clone_from(script);
+    station.script_audio_commands =
+        crate::parse_script_audio_commands(&station.id, &station.scripts)?;
+    Ok(())
 }
 
 fn install(pack: &mut CompiledGamePack, score: &CompiledGamePack) -> Result<()> {

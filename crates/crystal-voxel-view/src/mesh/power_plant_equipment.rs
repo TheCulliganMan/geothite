@@ -405,7 +405,7 @@ mod tests {
         );
         assert!(
             mesh.depth_coverage_textured_ranges.is_empty(),
-            "machine housings must not stipple the player or companion"
+            "machine housings must not stipple nearby actors"
         );
         for ((x, y), range) in plots.iter().zip(&mesh.textured.cutaway_ranges) {
             assert!(

@@ -2,7 +2,7 @@
 
 use image::{Rgba, RgbaImage};
 
-use super::super::keepsakes_lake::{Ink, PINE, bar, put};
+use super::super::keepsakes_lake::{Ink, bar, put};
 use super::super::{keepsakes_runners, keepsakes_sunset, northstar_shore};
 
 const CREAM: Ink = Rgba([255, 239, 181, 255]);
@@ -32,7 +32,6 @@ pub(super) fn draw(out: &mut RgbaImage, age: u32, runners: Option<&keepsakes_run
     if runners.is_some() {
         northstar_shore::river(out);
     }
-    flock(out, t);
     let log = 252 - pan;
     birch(out, log);
     for (runner, gap) in [
@@ -48,25 +47,6 @@ pub(super) fn draw(out: &mut RgbaImage, age: u32, runners: Option<&keepsakes_run
     }
     reeds(out, pan * 2);
     canopy(out, pan * 2);
-}
-
-fn flock(out: &mut RgbaImage, t: i32) {
-    for (i, (dx, dy)) in [(0, 0), (13, -6), (22, 3), (37, 7), (50, 10)]
-        .into_iter()
-        .enumerate()
-    {
-        let x = 190 + dx - t * 2 / 3;
-        let y = 36 + dy - t / 19;
-        let phase = (t as usize / 5 + 3 * i) % 8;
-        let wing = [-4, -3, -1, 1, 3, 2, 0, -2][phase];
-        bar(out, x - 2, y, 5, PINE);
-        bar(out, x - 4, y - 1, 3, PINE);
-        bar(out, x - 1, y + 1, 2, PINE);
-        for d in 1..=4 {
-            put(out, x + d, y + wing * d / 4, PINE);
-            put(out, x - d, y + wing * d / 4, PINE);
-        }
-    }
 }
 
 fn birch(out: &mut RgbaImage, x: i32) {
@@ -190,7 +170,7 @@ fn reeds(out: &mut RgbaImage, scroll: i32) {
 }
 
 // Two gaps in the overhead foliage open onto the bluffs. Keep the central
-// jumps in clear sky and reserve the long bottom edge for the birds.
+// jumps in clear sky.
 fn canopy(out: &mut RgbaImage, scroll: i32) {
     const PLUM: Ink = Rgba([74, 41, 74, 255]);
     const WINE: Ink = Rgba([140, 57, 82, 255]);

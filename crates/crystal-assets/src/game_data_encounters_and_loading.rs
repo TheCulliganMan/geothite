@@ -3230,7 +3230,9 @@ impl GameDataSet {
         state: &crystal_core::state::GameState,
         request: TrainerBattleRequest,
     ) -> Result<TrainerBattleStartStatus> {
-        if self.uses_scaled_trainer(&request.source_script, &request.trainer_id) {
+        if self.uses_scaled_trainer(&request.source_script, &request.trainer_id)
+            || request.trainer_id.starts_with("MN_JOSIE_")
+        {
             if !request.event_flag.is_empty()
                 && state.flags.is_event_flag_set(&request.event_flag)?
             {
@@ -3239,7 +3241,7 @@ impl GameDataSet {
                     callback: request.callback,
                 });
             }
-            return self.rematch_battle_start(state, request);
+            return self.custom_trainer_battle_start(state, request);
         }
         Ok(trainer_battle_start(
             state,

@@ -2,7 +2,7 @@
 // A low guitar plays a bar by itself. A long vocal comes in a half beat late.
 @pulse 1 1
 @mix 10 9 2 2
--:16                                    | A3:3 E4! C#4:2 - A3:3 E4:2 G4:2 E4 -  | -:16                          | ................
+-:16                                    | A3:3! E4 B3 C#4:2 - A3:3 E4 G4:2 E4:2 | -:16                          | ................
 @loop
 @pulse 1 2
 @mix 11 8 2 2

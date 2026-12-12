@@ -2,23 +2,83 @@
 //! in the canopy prototype. All detail shares its wind, cutaway and material.
 
 use std::f32::consts::TAU;
+use std::ops::Range;
 
 use bevy::prelude::Vec3;
 
 use super::{Canopy, Tree, caps, radial, vertex};
 use crate::mesh::SurfaceMeshData;
 
+/// The first whorl completes an Atlas conifer's main silhouette. The
+/// remaining fans are independent, closed meshes after this boundary.
+pub(crate) enum CrownDetail {
+    FullOnly,
+    AtlasConifer { vertices: usize, indices: usize },
+}
+
+impl CrownDetail {
+    /// Reuse a single prototype's finished geometry and wind weights. Keep
+    /// any upper fan that extends its bounds so the trunk never has to move.
+    pub(crate) fn distant(self, full: &SurfaceMeshData) -> Option<SurfaceMeshData> {
+        let Self::AtlasConifer { vertices, indices } = self else {
+            return None;
+        };
+        debug_assert_eq!(full.cutaway_ranges.len(), 1);
+        debug_assert_eq!(full.cutaway_ranges[0], 0..full.positions.len());
+        let mut mesh = SurfaceMeshData::default();
+        let mut copy = |points: Range<usize>, faces: Range<usize>| {
+            let skipped = (points.start - mesh.positions.len()) as u32;
+            mesh.positions
+                .extend_from_slice(&full.positions[points.clone()]);
+            mesh.normals
+                .extend_from_slice(&full.normals[points.clone()]);
+            mesh.colors.extend_from_slice(&full.colors[points.clone()]);
+            mesh.uvs.extend_from_slice(&full.uvs[points]);
+            mesh.indices
+                .extend(full.indices[faces].iter().map(|&i| i - skipped));
+        };
+        copy(0..vertices, 0..indices);
+        let (low, high) = full.positions[..vertices].iter().fold(
+            (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
+            |(low, high), &point| (low.min(Vec3::from(point)), high.max(Vec3::from(point))),
+        );
+        // Each ring edge meets both poles in two triangles.
+        const POINTS: usize = FAN_RING.len() + 2;
+        const INDICES: usize = FAN_RING.len() * 6;
+        for (i, fan) in full.positions[vertices..].chunks_exact(POINTS).enumerate() {
+            if fan.iter().any(|&point| {
+                let p = Vec3::from(point);
+                p.cmplt(low).any() || p.cmpgt(high).any()
+            }) {
+                let p = vertices + i * POINTS;
+                let f = indices + i * INDICES;
+                copy(p..p + POINTS, f..f + INDICES);
+            }
+        }
+        mesh.cutaway_ranges.push(0..mesh.positions.len());
+        Some(mesh)
+    }
+}
+
 impl Canopy {
-    pub(super) fn fringe(&self, mesh: &mut SurfaceMeshData, first: usize, tree: Tree) {
+    pub(super) fn fringe(
+        &self,
+        mesh: &mut SurfaceMeshData,
+        first: usize,
+        tree: Tree,
+    ) -> CrownDetail {
         match tree {
             Tree::AtlasSpruce | Tree::AtlasCedar => {
-                self.whorls(mesh, first, tree == Tree::AtlasCedar);
+                self.whorls(mesh, first, tree == Tree::AtlasCedar)
             }
-            _ => self.leaves(mesh, first, tree),
+            _ => {
+                self.leaves(mesh, first, tree);
+                CrownDetail::FullOnly
+            }
         }
     }
 
-    fn whorls(&self, mesh: &mut SurfaceMeshData, first: usize, cedar: bool) {
+    fn whorls(&self, mesh: &mut SurfaceMeshData, first: usize, cedar: bool) -> CrownDetail {
         // The five courses of a cedar sweep up along a narrow leader.
         // Spruce skirts flare out and droop at the ends of the long limbs.
         let width = self.width * if cedar { 0.87 } else { 1.03 };
@@ -45,6 +105,7 @@ impl Canopy {
         } else {
             Vec3::new(0.044, 0.197, 0.125)
         };
+        let mut detail = CrownDetail::FullOnly;
         for row in 0..5 {
             let h = 0.219 + row as f32 * 0.141;
             let span = width * (0.71 - row as f32 * 0.103);
@@ -67,7 +128,16 @@ impl Canopy {
                     pigment,
                 );
             }
+            // The widest five fans shape the skirt even at a distance. The
+            // remaining sixteen add small serrations to the Atlas silhouette.
+            if row == 0 {
+                detail = CrownDetail::AtlasConifer {
+                    vertices: mesh.positions.len(),
+                    indices: mesh.indices.len(),
+                };
+            }
         }
+        detail
     }
 
     fn leaves(&self, mesh: &mut SurfaceMeshData, first: usize, tree: Tree) {
@@ -126,6 +196,15 @@ impl Canopy {
 
 // A closed three-point leaf fan. Six outline vertices and two ridges
 // keep the silhouette legible at oblique angles for twelve triangles.
+const FAN_RING: [(f32, f32, f32); 6] = [
+    (0., 0., 0.),
+    (0.69, -1., -0.35),
+    (0.62, -0.34, 0.09),
+    (1., -0.054, 0.),
+    (0.59, 0.38, 0.21),
+    (0.72, 0.94, -0.11),
+];
+
 fn fan(mesh: &mut SurfaceMeshData, stem: Vec3, tip: Vec3, radius: f32, color: Vec3) {
     let along = (tip - stem).normalize();
     let side = Vec3::Y.cross(along).normalize_or(Vec3::X);
@@ -133,14 +212,7 @@ fn fan(mesh: &mut SurfaceMeshData, stem: Vec3, tip: Vec3, radius: f32, color: Ve
     let mid = stem.lerp(tip, 0.47);
     let first = mesh.positions.len() as u32;
     vertex(mesh, mid - up * radius * 0.31, -up, color * 0.29);
-    for (at, wing, dip) in [
-        (0., 0., 0.),
-        (0.69, -1., -0.35),
-        (0.62, -0.34, 0.09),
-        (1., -0.054, 0.),
-        (0.59, 0.38, 0.21),
-        (0.72, 0.94, -0.11),
-    ] {
+    for (at, wing, dip) in FAN_RING {
         let p = stem.lerp(tip, at) + radius * (side * wing + up * dip);
         let n = (side * wing + along * (at - 0.47) + up * (dip + 0.26)).normalize();
         vertex(mesh, p, n, color * (0.61 + at * 0.46 + dip));
@@ -148,5 +220,5 @@ fn fan(mesh: &mut SurfaceMeshData, stem: Vec3, tip: Vec3, radius: f32, color: Ve
     let last = mesh.positions.len() as u32;
     let highlight = color * 1.25 + Vec3::new(0.061, 0.058, 0.006);
     vertex(mesh, mid + up * radius * 0.64, up, highlight);
-    caps(mesh, first, last, 6);
+    caps(mesh, first, last, FAN_RING.len() as u32);
 }

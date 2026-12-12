@@ -18,8 +18,9 @@ pub mod timber;
 pub use battle::*;
 pub use battle_location::*;
 pub use player_style::{
-    PlayerBag, PlayerBottoms, PlayerBuild, PlayerEmblem, PlayerExpression, PlayerEyes, PlayerGlasses,
-    PlayerHair, PlayerHeadwear, PlayerJacket, PlayerMarks, PlayerStyle, VisualPlayerAppearance,
+    PlayerBag, PlayerBottoms, PlayerBuild, PlayerEmblem, PlayerExpression, PlayerEyes,
+    PlayerGlasses, PlayerHair, PlayerHeadwear, PlayerJacket, PlayerMarks, PlayerStyle,
+    VisualPlayerAppearance,
 };
 pub use streamed_images::{TileEdits, is_streamed_image, stream_composed_image};
 
@@ -208,8 +209,6 @@ pub struct VisualTileAnimationFrame {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum VisualActorId {
     Player,
-    /// First party member, presented only by the optional 3D overworld.
-    PartyFollower,
     /// The actual Surf user, underneath the separately posed trainer.
     SurfMount,
     RemotePlayer(u64),
@@ -232,8 +231,7 @@ pub struct VisualSurfRider {
     pub female: bool,
 }
 
-/// Physical dimensions from the loaded pack's Pokédex, shared by every
-/// overworld role. A carrying Pokémon keeps the same dimension as a follower.
+/// Physical dimensions for overworld models from the loaded pack's Pokédex.
 #[derive(Resource, Default)]
 pub struct VisualPokemonDimensions {
     pub meters: std::collections::BTreeMap<String, f32>,

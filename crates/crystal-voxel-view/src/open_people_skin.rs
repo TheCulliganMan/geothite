@@ -711,7 +711,8 @@ impl PeopleGpu {
     ) -> Person {
         self.upload(name, kind, &rig, meshes, materials, images, binds);
         let gpu = self.0.get(&(name, kind)).expect("uploaded appearance");
-        let personalized = player_style.and_then(|style| player_variant::model(kind).map(|model| (model, style)));
+        let personalized =
+            player_style.and_then(|style| player_variant::model(kind).map(|model| (model, style)));
         let gpu = if let Some((model, style)) = personalized {
             player_variant::resolve(
                 &mut self.4,

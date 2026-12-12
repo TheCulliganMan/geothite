@@ -22,6 +22,26 @@ feature list below.
 cargo run --locked -p crystal-bevy --no-default-features --features desktop-app,fullscreen-scaling --bin crystal-bevy -- --pack content-packs/minnesota-battles-v01.crystalpack
 ```
 
+## Battle entrances
+
+In both 3D and classic view, the last step lands before the field gives
+way to a short pixel-art scene. A star opens onto the arriving opponent.
+The scene follows the encounter in this order.
+
+| Encounter | Scene |
+| --- | --- |
+| Trainer | Blue and scarlet streaks meet behind a gold compass and VS lettering. |
+| Static wild | A solar eclipse forms over the pines. |
+| Fishing or surfing | A lighthouse beam sweeps across the lake. |
+| Cave or dungeon | Amethyst and quartz grow in from the ceiling and floor. |
+| Other wild opponent at least four levels above your lead | The eclipse returns. |
+| Other wild encounters | A comet crosses the northern lights. |
+
+Set `GEOTHITE_REDUCED_MOTION=1` on desktop or enable reduced motion in
+the browser to fade through a still illustration. All versions use the
+same battle timing. These effects ship with the graphical client and
+work with existing Minnesota packs and saves.
+
 ## Art and movement
 
 All 225 active species have updated front and back portraits. Normal and
@@ -106,6 +126,8 @@ for ext in .hosted ''; do
   cargo test --locked -p crystal-runtime --lib -- --ignored battles_preserves_keepsakes
 done
 export CRYSTAL_KEEPSAKES_PACK="$CRYSTAL_BATTLES_PACK"
+export CRYSTAL_NORTHSTAR_TITLE_PACK="$CRYSTAL_BATTLES_PACK"
+cargo test --locked -p crystal-bevy --lib -- --include-ignored northstar_transition
 export CRYSTAL_ANIMATION_BASE_PACK="$CRYSTAL_BATTLES_PARENT"
 export NORTHSTAR_PORTRAIT_PARENT="$CRYSTAL_BATTLES_PARENT"
 cargo test --locked -p crystal-assets --lib --bin audit_pokemon_balance \

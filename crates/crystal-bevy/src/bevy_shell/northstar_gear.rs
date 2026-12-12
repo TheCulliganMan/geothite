@@ -10,7 +10,7 @@ use super::northstar_directions::{self, Guide};
 use super::{
     BevyRuntimeShell, PokegearPage, RuntimeShellSnapshot, mark_runtime_presentation_dirty,
     minnesota_map_active, northstar_radio, queue_visible_pokegear_restored_music,
-    set_visible_stopped_music_state,
+    set_visible_stopped_music_state, visible_minnesota_cue,
 };
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -111,7 +111,8 @@ pub(super) fn lines(shell: &BevyRuntimeShell, s: &RuntimeShellSnapshot) -> Resul
 }
 
 pub(super) fn tune(shell: &mut BevyRuntimeShell) -> Result<()> {
-    let song = northstar_radio::STATIONS[shell.northstar_gear.station].music;
+    let station = northstar_radio::STATIONS[shell.northstar_gear.station];
+    let song = visible_minnesota_cue(shell, station.music).unwrap_or(station.fallback_music);
     shell.active_pokegear_radio = None;
     shell
         .pending_audio

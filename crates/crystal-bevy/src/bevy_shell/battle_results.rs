@@ -252,20 +252,7 @@ fn begin_visible_map_trainer_intro(
         visible_rival_name(&snapshot),
         snapshot.progression.time.day_of_week,
     );
-    let encounter_music = runtime_shell
-        .shell
-        .runtime()
-        .data()
-        .trainers
-        .get(&request.trainer_id)
-        .with_context(|| {
-            format!(
-                "trainer {} is missing from the compiled catalog",
-                request.trainer_id
-            )
-        })?
-        .encounter_music
-        .clone();
+    let encounter_music = visible_trainer_encounter_music(runtime_shell, &request.trainer_id)?;
     let next = runtime_shell.shell.take_next_script()?;
     if !already_prepared {
         prepare_visible_map_trainer_state(runtime_shell, &next.origin_map_name, &next.script)?;
@@ -314,6 +301,76 @@ fn prepare_visible_map_trainer_state(
     Ok(())
 }
 
+// The approach ends when the battle takes over. Keep the trainer's original
+// encounter ID in the battle request and journal for replay compatibility.
+fn minnesota_trainer_approach(class: &str, id: &str, cue: &str) -> Option<&'static str> {
+    if class == "MN_RIVAL_REED" || id.starts_with("MN_REED_") || cue == "MUSIC_RIVAL_ENCOUNTER" {
+        return Some("MUSIC_MN_REED");
+    }
+    match cue {
+        "MUSIC_YOUNGSTER_ENCOUNTER" | "MUSIC_LASS_ENCOUNTER" | "MUSIC_BEAUTY_ENCOUNTER" => {
+            Some("MUSIC_MN_EYES_UP")
+        }
+        "MUSIC_HIKER_ENCOUNTER"
+        | "MUSIC_ROCKET_ENCOUNTER"
+        | "MUSIC_POKEMANIAC_ENCOUNTER"
+        | "MUSIC_SAGE_ENCOUNTER"
+        | "MUSIC_OFFICER_ENCOUNTER" => Some("MUSIC_MN_CHALLENGE"),
+        _ => None,
+    }
+}
+
+#[test]
+fn minnesota_trainer_approaches_prioritize_reed_and_preserve_custom_cues() {
+    for cue in [
+        "MUSIC_YOUNGSTER_ENCOUNTER",
+        "MUSIC_LASS_ENCOUNTER",
+        "MUSIC_BEAUTY_ENCOUNTER",
+    ] {
+        assert_eq!(
+            minnesota_trainer_approach("", "", cue),
+            Some("MUSIC_MN_EYES_UP")
+        );
+    }
+    for cue in [
+        "MUSIC_HIKER_ENCOUNTER",
+        "MUSIC_ROCKET_ENCOUNTER",
+        "MUSIC_POKEMANIAC_ENCOUNTER",
+        "MUSIC_OFFICER_ENCOUNTER",
+        "MUSIC_SAGE_ENCOUNTER",
+    ] {
+        assert_eq!(
+            minnesota_trainer_approach("", "", cue),
+            Some("MUSIC_MN_CHALLENGE")
+        );
+    }
+    for (class, id, cue) in [
+        ("MN_RIVAL_REED", "", "MUSIC_HIKER_ENCOUNTER"),
+        ("", "MN_REED_WINONA", "MUSIC_LASS_ENCOUNTER"),
+        ("", "", "MUSIC_RIVAL_ENCOUNTER"),
+    ] {
+        assert_eq!(
+            minnesota_trainer_approach(class, id, cue),
+            Some("MUSIC_MN_REED")
+        );
+    }
+    assert_eq!(minnesota_trainer_approach("", "", "MUSIC_CUSTOM"), None);
+}
+
+fn visible_trainer_encounter_music(shell: &BevyRuntimeShell, id: &str) -> Result<String> {
+    let trainer = shell
+        .shell
+        .runtime()
+        .data()
+        .trainers
+        .get(id)
+        .with_context(|| format!("trainer {id} is missing from the compiled catalog"))?;
+    let cue = &trainer.encounter_music;
+    let regional = minnesota_trainer_approach(&trainer.trainer_class, id, cue)
+        .and_then(|theme| visible_minnesota_cue(shell, theme));
+    Ok(regional.map_or_else(|| cue.clone(), str::to_owned))
+}
+
 fn queue_visible_trainer_encounter_music(
     runtime_shell: &mut BevyRuntimeShell,
     music_id: &str,
@@ -356,20 +413,7 @@ fn prepare_visible_seen_by_trainer(
         .runtime()
         .data()
         .scripted_trainer_battle_request(&interaction.map_name, &interaction.script, 0)?;
-    let encounter_music = runtime_shell
-        .shell
-        .runtime()
-        .data()
-        .trainers
-        .get(&request.trainer_id)
-        .with_context(|| {
-            format!(
-                "trainer {} is missing from the compiled catalog",
-                request.trainer_id
-            )
-        })?
-        .encounter_music
-        .clone();
+    let encounter_music = visible_trainer_encounter_music(runtime_shell, &request.trainer_id)?;
     prepare_visible_map_trainer_state(runtime_shell, &interaction.map_name, &interaction.script)?;
     queue_visible_trainer_encounter_music(runtime_shell, &encounter_music)
 }

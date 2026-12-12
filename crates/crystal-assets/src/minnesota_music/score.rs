@@ -1,6 +1,6 @@
 //! Four monophonic staves. The drum grid fixes the length of each bar.
 use anyhow::{Context, Result, bail, ensure};
-use crystal_audio::synth::{MusicData, Program};
+use crystal_audio::synth::{MusicData, OutputEnvelope, Program};
 use crystal_audio::{AudioCommand, AudioSource};
 
 /// An authored four-channel cue. A bar is a row of the embedded score.
@@ -12,7 +12,7 @@ pub struct Tune {
     pub id: &'static str,
     /// Source staves in Minnesota score notation.
     pub score: &'static str,
-    /// Number of video frames in one subdivision of the percussion grid.
+    /// Initial number of video frames per grid step. A speed change affects all parts.
     pub frames_per_tick: u8,
     /// Initial duty cycle of pulse one.
     pub lead_duty: u8,
@@ -142,6 +142,17 @@ fn command(name: &str, args: &[&str]) -> AudioCommand {
 }
 
 impl Tune {
+    /// The opening movie and the flag, ending just before the title chime.
+    pub const ICE_OUT: Self = Self {
+        map: "",
+        id: "MUSIC_MN_KEEPSAKES_OPENING",
+        score: include_str!("ice_out.score"),
+        frames_per_tick: 5,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 3,
+    };
+
     /// Minnesota's title theme, shared by pack authoring and the opening player.
     pub const HEADWATERS: Self = Self {
         map: "",
@@ -153,12 +164,23 @@ impl Tune {
         wave: 2,
     };
 
-    /// Compile the four parts, including the authored pickup and loop.
+    /// Compile the four parts with their pickup, loop or timed release.
     ///
     /// # Errors
     /// Rejects unsupported instruments, malformed bars and invalid loop points.
     pub fn program(&self) -> Result<Program> {
-        self.compile(true)
+        let (release_ms, gain_percent) = match self.id {
+            id if id == Self::ICE_OUT.id => (250, 86),
+            "MUSIC_MN_HEAL" => (90, 95),
+            _ => return self.compile(true),
+        };
+        let mut program = self.one_shot()?;
+        program.output_envelope = Some(OutputEnvelope {
+            attack_ms: 2,
+            release_ms,
+            gain_percent,
+        });
+        Ok(program)
     }
 
     /// Compile a finite cue that hands off to another track on its last tick.
@@ -198,6 +220,8 @@ impl Tune {
         let mut mixed = false;
         let mut drive = false;
         let mut intro = None;
+        let mut speed = self.frames_per_tick;
+        let mut loop_speed = speed;
         for (index, line) in self.score.lines().enumerate() {
             let line = line.trim();
             if line.is_empty() || line.starts_with("//") {
@@ -216,6 +240,7 @@ impl Tune {
             if line == "@loop" {
                 ensure!(looped, "a one-shot score cannot loop");
                 ensure!(intro.replace(bars).is_none(), "duplicate loop point");
+                loop_speed = speed;
                 for part in &mut parts {
                     part.push(command("label", &[".refrain"]));
                 }
@@ -230,6 +255,14 @@ impl Tune {
                 continue;
             }
             let location = || format!("{} line {}", self.id, index + 1);
+            if let Some(value) = line.strip_prefix("@speed ") {
+                speed = value.parse().with_context(location)?;
+                ensure!((1..=15).contains(&speed), "bad speed at {}", location());
+                for part in &mut parts {
+                    part.push(command("speed", &[value]));
+                }
+                continue;
+            }
             if let Some(level) = line.strip_prefix("@master ") {
                 ensure!(
                     bars == 0 && matches!(level, "1" | "2" | "3" | "4" | "5" | "6" | "7"),
@@ -283,20 +316,12 @@ impl Tune {
             }
             let (pitches, drums) = line.rsplit_once('|').with_context(location)?;
             let drums = drums.trim();
-            percussion(&mut parts[3], drums, self.frames_per_tick).with_context(location)?;
+            percussion(&mut parts[3], drums, speed).with_context(location)?;
             let mut staves = pitches.split('|');
             for (voice, part) in parts[..3].iter_mut().enumerate() {
                 let staff = staves.next().with_context(location)?.trim();
-                melody(
-                    part,
-                    staff,
-                    &levels,
-                    voice,
-                    self.frames_per_tick,
-                    drums.len(),
-                    drive,
-                )
-                .with_context(|| format!("{}, part {}", location(), voice + 1))?;
+                melody(part, staff, &levels, voice, speed, drums.len(), drive)
+                    .with_context(|| format!("{}, part {}", location(), voice + 1))?;
             }
             ensure!(staves.next().is_none(), "extra staff on line {}", index + 1);
             bars += 1;
@@ -311,6 +336,9 @@ impl Tune {
         let mut channels = std::collections::BTreeMap::new();
         for (number, mut commands) in (1..=4).zip(parts) {
             if looped {
+                if speed != loop_speed {
+                    commands.push(command("speed", &[&loop_speed.to_string()]));
+                }
                 commands.push(command("sound_loop", &["0", ".refrain"]));
             }
             channels.insert(
@@ -446,8 +474,8 @@ fn melody(
 
 fn percussion(part: &mut Vec<AudioCommand>, staff: &str, frames: u8) -> Result<()> {
     ensure!(
-        matches!(staff.len(), 10 | 12 | 16),
-        "expected 10, 12 or 16 drum ticks"
+        matches!(staff.len(), 10 | 12 | 15 | 16),
+        "expected 10, 12, 15 or 16 drum ticks"
     );
     for hit in staff.chars() {
         // Change noise color after one frame, then leave the original clock

@@ -86,15 +86,8 @@ fn battle_sliding_intro_art(
         .context("battle sliding intro requires opponent frontpic")?;
         (battle_padded_frontpic(art, images, &frame)?, Some(palette))
     } else {
-        let source_key = IntroArtKey {
-            asset_id: asset_id.to_string(),
-        };
-        if !art.intro_cache.contains_key(&source_key) {
-            let frame = load_oak_intro_frame(root, asset_id, images)?;
-            art.intro_cache.insert(source_key.clone(), frame);
-        }
-        let frame = art.intro_cache[&source_key].clone();
-        let palette = if asset_id == player_creator::BACK || art.cast_portraits.contains(root, asset_id) {
+        let frame = northstar_cast::battle_frame(art, root, asset_id, images)?;
+        let palette = if asset_id == player_creator::BACK || art.cast_portraits.contains(asset_id) {
             None
         } else {
             let (_, palette_path, player_palette) = oak_intro_asset_paths(root, asset_id)?;
@@ -106,7 +99,11 @@ fn battle_sliding_intro_art(
         };
         (frame, palette)
     };
-    let blackout = load_named_predef_palette(root, "PREDEFPAL_BLACKOUT")?;
+    let mut blackout = load_named_predef_palette(root, "PREDEFPAL_BLACKOUT")?;
+    if !asset_id.starts_with("pokemon:") {
+        // White details inside a trainer's outline belong to the silhouette.
+        blackout[0] = blackout[3];
+    }
     let mut image = images
         .get(&source.handle)
         .context("battle sliding intro source image is unavailable")?
@@ -135,31 +132,32 @@ fn battle_sliding_intro_art(
     Ok(frame)
 }
 
-fn spawn_battle_sliding_intro_pic(
+// Entry, withdrawal and result portraits share the same native LCD bounds.
+// Crop the source by exactly the part that scrolled away on each side.
+fn spawn_battle_portrait(
     commands: &mut Commands,
     frame: &SpriteFrame,
-    x: f32,
-    y: f32,
+    origin: Vec2,
+    z: f32,
+    columns: Option<u8>,
 ) -> Option<Entity> {
-    // Clip against the native LCD: an offscreen picture must not leak into
-    // the desktop margins while the two halves scroll in opposite directions.
-    let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-    let left = x.max(0.0);
-    let right = (x + frame.size.x).min(160.0);
-    if right <= left {
-        return None;
+    let mut size = frame.size;
+    if let Some(columns) = columns {
+        size.x = size.x.min(f32::from(columns) * SOURCE_TILE_SIZE as f32);
     }
+    let clip = visible_battle_object_clip(origin, size)?;
+    let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
     let entity = commands.spawn((
         Sprite {
             image: frame.handle.clone(),
-            rect: Some(Rect::new(left - x, 0.0, right - x, frame.size.y)),
-            custom_size: Some(Vec2::new((right - left) * scale, frame.size.y * scale)),
+            rect: Some(clip.texture),
+            custom_size: Some(clip.screen.size() * scale),
             ..default()
         },
         Transform::from_xyz(
-            PLAYFIELD_LEFT + (left + right) * 0.5 * scale,
-            PLAYFIELD_TOP - (y + frame.size.y * 0.5) * scale,
-            3.0,
+            PLAYFIELD_LEFT + clip.screen.center().x * scale,
+            PLAYFIELD_TOP - clip.screen.center().y * scale,
+            z,
         ),
         BattleBattlerMarker,
         BattlePortraitMarker,
@@ -195,14 +193,15 @@ fn spawn_visible_battle_sliding_intro(
     let enemy = battle_sliding_intro_art(art, root, images, &enemy_id)?;
     let (player_offset, enemy_offset) = battle_sliding_intro_offsets(frame);
     let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-    if let Some(entity) =
-        spawn_battle_sliding_intro_pic(commands, &enemy, 96.0 + enemy_offset / scale, 0.0)
-        && art.cast_portraits.contains(root, &enemy_id)
+    let enemy_origin = Vec2::new(96.0 + enemy_offset / scale, 0.0);
+    if let Some(entity) = spawn_battle_portrait(commands, &enemy, enemy_origin, 3.0, None)
+        && art.cast_portraits.contains(&enemy_id)
     {
         commands.entity(entity).insert(northstar_cast::Opponent);
     }
     // CopyBackpic's OAM starts at Y=64 (visible Y=48 after the OAM bias).
-    spawn_battle_sliding_intro_pic(commands, &player, 16.0 + player_offset / scale, 48.0);
+    let player_origin = Vec2::new(16.0 + player_offset / scale, 48.0);
+    spawn_battle_portrait(commands, &player, player_origin, 3.0, None);
     require_bitmap_font_art(art, root, images)?;
     anyhow::ensure!(
         battle_window_frame_art(art, root, images).is_some(),

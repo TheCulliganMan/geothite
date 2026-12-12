@@ -1,10 +1,17 @@
 //! Backgrounds and navigation cues for the Northstar menus on the 160×144 LCD.
 //! The existing renderers still supply the labels, icons and cursor positions.
 
+use anyhow::Result;
 use bevy::prelude::{Color, Sprite, Transform, Vec2};
 
+use super::boot_font::BootFont;
 use super::northstar_journal::glyph;
-use super::{TILE_SIZE, field_window_center};
+use super::northstar_lcd::Screen;
+use super::{
+    BevyRuntimeShell, TILE_SIZE, TitleMenu, VisibleContinueScreen, boot_text_tile_len,
+    draw_time_set_text, field_window_center, northstar_name, northstar_portrait,
+    title_continue_save_path, visible_title_main_menu_clock, visible_title_menu_options,
+};
 
 type Ink = [u8; 3];
 const NIGHT: Ink = [23, 34, 59];
@@ -12,6 +19,87 @@ const MINT: Ink = [130, 231, 203];
 const PAPER: Ink = [255, 248, 225];
 const STRIPE: Ink = [238, 232, 209];
 const GOLD: Ink = [255, 201, 100];
+
+fn lakeside() -> Result<Screen> {
+    let mut lcd = Screen::new(true);
+    lcd.pixels
+        .copy_from_slice(northstar_portrait::backdrop().as_raw());
+    // Keep the wordmark clear of the skyline, including the four-item menu.
+    lcd.scaled_text(28, 17, "NORTHSTAR", NIGHT, 2)?;
+    lcd.scaled_text(27, 15, "NORTHSTAR", PAPER, 2)?;
+    for x in [14, 145] {
+        lcd.rect(x, 17, 1, 11, GOLD);
+        lcd.rect(x - 4, 22, 9, 1, GOLD);
+        lcd.rect(x - 1, 21, 3, 3, PAPER);
+    }
+    Ok(lcd)
+}
+
+/// Use the controller's live menu variant, including Continue and Mystery Gift.
+pub(super) fn title(shell: &BevyRuntimeShell, title: &TitleMenu) -> Result<Vec<u8>> {
+    let mut lcd = lakeside()?;
+    let font = BootFont::load(&shell.asset_root)?;
+    let options = visible_title_menu_options(shell, title);
+    let selected = title
+        .cursor
+        .option_index
+        .min(options.len().saturating_sub(1));
+    let top = 125 - options.len() * 16;
+    lcd.rect(12, top - 2, 136, options.len() * 16 + 4, NIGHT);
+    for (i, option) in options.iter().enumerate() {
+        let y = top + 16 * i;
+        lcd.rect(14, y, 132, 16, if i == selected { GOLD } else { paper(i) });
+        if i == selected {
+            lcd.text(20, y + 4, ">", NIGHT)?;
+        }
+        draw_time_set_text(&font, &option.label, 32, y + 4, &mut lcd.pixels)?;
+    }
+    if title_continue_save_path(shell, title).is_some() {
+        let (day, period, hour, minute) = visible_title_main_menu_clock(&shell.shell.snapshot()?);
+        lcd.footer(&day, &format!("{period} {hour}:{minute:02}"))?;
+    } else {
+        lcd.rect(0, 129, 160, 15, NIGHT);
+        northstar_name::shortcut(&mut lcd, 56, "A", "SELECT", MINT)?;
+    }
+    Ok(lcd.pixels())
+}
+
+/// Keep the save summary on the same screen until the player confirms it.
+pub(super) fn resume(shell: &BevyRuntimeShell, save: &VisibleContinueScreen) -> Result<Vec<u8>> {
+    let mut lcd = lakeside()?;
+    let font = BootFont::load(&shell.asset_root)?;
+    lcd.rect(12, 51, 136, 73, NIGHT);
+    lcd.text(56, 55, "CONTINUE", MINT)?;
+    let time = format!("{}:{:02}", save.hours.min(999), save.minutes.min(59));
+    let dex = save
+        .pokedex_count
+        .map_or_else(|| "-".to_string(), |n| n.to_string());
+    let badges = save.badge_count.to_string();
+    for (i, (label, value)) in [
+        ("PLAYER", &save.player_name),
+        ("BADGES", &badges),
+        ("DEX", &dex),
+        ("TIME", &time),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let y = 66 + i * 14;
+        lcd.rect(14, y, 132, 14, if i == 0 { GOLD } else { paper(i) });
+        lcd.text(20, y + 3, label, NIGHT)?;
+        draw_time_set_text(
+            &font,
+            value,
+            140 - 8 * boot_text_tile_len(value),
+            y + 3,
+            &mut lcd.pixels,
+        )?;
+    }
+    lcd.rect(0, 129, 160, 15, NIGHT);
+    northstar_name::shortcut(&mut lcd, 6, "A", "CONTINUE", MINT)?;
+    northstar_name::shortcut(&mut lcd, 116, "B", "BACK", GOLD)?;
+    Ok(lcd.pixels())
+}
 
 // Options and battle party menus use sprites instead of the field's LCD buffer.
 // Both draw the highlight between their background and the live cursor glyphs.

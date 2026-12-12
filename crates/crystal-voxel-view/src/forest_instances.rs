@@ -1,6 +1,6 @@
 //! Runtime forest geometry is a bounded library, not a world-sized mesh cache.
 //! Full modeled prototypes share GPU handles and collision trees.
-//! Pines also share a render-only distant crown; collision remains full detail.
+//! Johto pines and Atlas conifers share render-only distant crowns.
 //! Placement, height, rotation, visibility and cutaway state belong to each instance.
 use crate::{
     foliage::{self, GroveFamily},
@@ -234,7 +234,7 @@ impl Library {
         cell.get_or_init(|| {
             let mut mesh = TerrainMeshData::default();
             let neighbors = std::array::from_fn(|i| i < key.density as usize);
-            foliage::append_family_canopy(
+            let detail = foliage::append_family_canopy(
                 &mut mesh,
                 if family==GroveFamily::ParkBroadleaf {[-32.,32.,-32.,32.]} else {PROTOTYPE_BOUNDS},
                 0.,
@@ -258,21 +258,26 @@ impl Library {
                 )
             });
             let root_outline=if matches!(family,GroveFamily::KantoDeciduous|GroveFamily::ParkBroadleaf) {root_outline(&roots)} else {Vec::new()};
-            let full_bounds = mesh.solid.positions.iter().map(|p| Vec3::from_array(*p))
-                .fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
-                    |(low, high), p| (low.min(p), high.max(p)));
-            let full_triangles = mesh.solid.indices.len() / 3;
-            let groups = crate::shared_groves::prepare_surface(mesh.solid);
-            if family == GroveFamily::JohtoPine {
+            let distant = if family == GroveFamily::JohtoPine {
                 let mut distant = TerrainMeshData::default();
                 foliage::append_distant_pine(&mut distant, PROTOTYPE_BOUNDS, 0., PROTOTYPE_TILE,
                     seeds(family)[key.variant as usize], neighbors);
+                let full_bounds = mesh.solid.positions.iter().map(|p| Vec3::from_array(*p))
+                    .fold((Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
+                        |(low, high), p| (low.min(p), high.max(p)));
                 crate::occluder_fade::tree_lod::fit_bounds(&mut distant.solid, full_bounds);
+                Some(distant.solid)
+            } else {
+                detail.distant(&mesh.solid)
+            };
+            let full_triangles = mesh.solid.indices.len() / 3;
+            let groups = crate::shared_groves::prepare_surface(mesh.solid);
+            if let Some(distant) = distant {
                 let _trace = crate::loading_trace::span("tree.lod_prototype", || serde_json::json!({
-                    "variant": key.variant, "density": key.density,
-                    "full_triangles": full_triangles, "distant_triangles": distant.solid.indices.len() / 3
+                    "family": key.family, "variant": key.variant, "density": key.density,
+                    "full_triangles": full_triangles, "distant_triangles": distant.indices.len() / 3
                 }));
-                let distant = crate::shared_groves::prepare_surface(distant.solid);
+                let distant = crate::shared_groves::prepare_surface(distant);
                 crate::occluder_fade::tree_lod::link(&groups, &distant);
             }
             Arc::new(PrototypeGeometry {groups,trunk_bounds,root_outline})
@@ -576,6 +581,55 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::foliage::Tree;
+    use crate::mesh::SurfaceMeshData;
+
+    #[test]
+    fn atlas_conifers_reduce_distant_triangles_without_moving_the_crown() {
+        fn bounds(mesh: &SurfaceMeshData) -> (Vec3, Vec3) {
+            mesh.positions.iter().fold(
+                (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
+                |(low, high), &p| (low.min(Vec3::from(p)), high.max(Vec3::from(p))),
+            )
+        }
+
+        let library = Library::default();
+        for tree in [Tree::AtlasSpruce, Tree::AtlasCedar] {
+            let family = GroveFamily::Minnesota { tree, kanto: false };
+            for &at in seeds(family) {
+                let mut prototype = TerrainMeshData::default();
+                let detail = foliage::append_family_canopy(
+                    &mut prototype,
+                    PROTOTYPE_BOUNDS,
+                    0.,
+                    PROTOTYPE_TILE,
+                    at,
+                    [false; 4],
+                    family,
+                );
+                let full = prototype.solid;
+                let distant = detail.distant(&full).expect("Atlas conifer detail");
+                assert_eq!(distant.cutaway_ranges.len(), 1);
+                assert_eq!(distant.cutaway_ranges[0], 0..distant.positions.len());
+                assert_eq!(bounds(&full), bounds(&distant), "{tree:?} at {at:?}");
+                let near = occluder_fade::geometry_signature(&full, Vec::new());
+                let far = occluder_fade::geometry_signature(&distant, Vec::new());
+                assert!(far.len() * 10 <= near.len() * 7, "{tree:?} at {at:?}");
+                // Match the complete vertex data, including pigment and wind.
+                assert!(far.iter().all(|tri| near.binary_search(tri).is_ok()));
+
+                let key = Key::new(family, at, [false; 4]);
+                let cached = library.prototype(key, family);
+                assert_eq!(cached.groups.len(), 1);
+                assert!(Arc::ptr_eq(&cached, &library.prototype(key, family)));
+                let reveal = occluder_fade::geometry_signature(
+                    &SurfaceMeshData::default(),
+                    cached.groups.clone(),
+                );
+                assert_eq!(reveal.len(), near.len(), "full geometry owns cutaways");
+            }
+        }
+    }
 
     #[test]
     fn minnesota_stands_share_prototypes_across_neighbor_counts() {

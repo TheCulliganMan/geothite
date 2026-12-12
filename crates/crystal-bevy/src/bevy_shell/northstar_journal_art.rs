@@ -9,6 +9,8 @@ mod guide;
 mod lakes;
 #[path = "northstar_journal_midway.rs"]
 mod midway;
+#[path = "northstar_journal_photos.rs"]
+mod photos;
 #[path = "afterglow_sky.rs"]
 mod sky;
 
@@ -71,6 +73,14 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
         Section::Passport => lcd.stamp_strip(entry),
         Section::Midway(_) => unreachable!("midway games use the entire page"),
         Section::Trail => lcd.heading(0, &entry.heading),
+        Section::Photos(index) => {
+            if (1..=6).contains(&index) && entry.marks.get(index - 1) == Some(&true) {
+                photos::draw(&mut lcd, index);
+            }
+            lcd.label(62, 4, &format!("^v PHOTOS  {index}/6"), OCHRE);
+            lcd.label(6, 64, &entry.heading, RUST);
+            lcd.rect(6, 74, 148, 1, [215, 183, 137]);
+        }
         Section::Gyms | Section::Masters(_) => lcd.heading(1, &entry.heading),
         Section::Mail => lcd.heading(2, &entry.heading),
         Section::Detours(_) => lcd.heading(3, &entry.heading),

@@ -13,18 +13,84 @@ function openHome(t, path) {
   return window;
 }
 
+test('North Star is the single game title on the homepage, player and companion tabs', t => {
+  const window = openHome(t, '/');
+  const { document } = window;
+  assert.equal(document.title, 'North Star');
+  assert.equal(document.querySelector('h1').textContent.trim(), 'North Star');
+  assert.equal(document.querySelector('.brand').textContent.trim(), 'North Star');
+  for (const [hash, title] of [
+    ['#play', 'North Star'],
+    ['#pokedex', 'North Star · Northwoods Pokédex'],
+    ['#pokedex/effects', 'North Star · Pokédex sound effects'],
+    ['#home', 'North Star'],
+  ]) {
+    window.history.pushState(null, '', hash);
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    assert.equal(document.title, title);
+  }
+  assert.equal(document.querySelector('iframe[data-section=play]').title, 'North Star');
+});
+
+test('landscape previews, arrows and keyboard share one selection without opening the game', t => {
+  const window = openHome(t, '/');
+  const { document } = window;
+  const gallery = document.querySelector('#postcards');
+  gallery.showModal = () => { gallery.open = true; };
+  document.querySelector('#gallery').click();
+  assert.ok(gallery.open);
+  const previews = document.querySelectorAll('#previews button');
+  function check(index, label, image) {
+    assert.equal(document.querySelectorAll('#previews [aria-pressed=true]').length, 1);
+    assert.equal(previews[index].getAttribute('aria-pressed'), 'true');
+    assert.equal(previews[index].getAttribute('aria-label'), label);
+    assert.equal(document.querySelector('#land').getAttribute('src'), '/northstar/' + image);
+    assert.equal(document.querySelector('#counter').textContent, (index + 1) + ' / 4');
+  }
+  check(0, 'Grand Marais · Northern lights', '3.webp');
+  previews[2].focus();
+  previews[2].click();
+  check(2, 'Duluth · Aerial lift bridge', '2.webp');
+  previews[2].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  assert.equal(document.activeElement, previews[3]);
+  check(3, 'Grand Marais · Breakwater light', '0.webp');
+  document.querySelector('#next').click();
+  check(0, 'Grand Marais · Northern lights', '3.webp');
+  document.querySelector('#prev').click();
+  check(3, 'Grand Marais · Breakwater light', '0.webp');
+  document.querySelector('#land').dispatchEvent(new window.Event('error'));
+  assert.equal(document.querySelector('#unavailable').hidden, false);
+  gallery.open = false;
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight' }));
+  check(3, 'Grand Marais · Breakwater light', '0.webp');
+  assert.equal(document.querySelector('iframe'), null);
+});
+
+test('the title and lake are drawn inline without requesting postcards', t => {
+  const { document } = openHome(t, '/');
+  assert.ok(document.querySelector('#home .lake #north-shore'));
+  assert.ok(document.querySelector('h1 #northstar-letters'));
+  assert.equal(document.querySelector('#land').getAttribute('src'), null);
+  for (const use of document.querySelectorAll('#home use')) {
+    const target = use.getAttribute('href');
+    assert.ok(target.startsWith('#') && document.getElementById(target.slice(1)), target);
+  }
+});
+
 test('the homepage opens one player and retains it across companion visits', t => {
   const window = openHome(t, '/');
   const { document } = window;
   assert.equal(document.querySelector('iframe'), null);
-  assert.equal(document.querySelector('#land').getAttribute('src'), '/northstar/3.webp');
+  assert.equal(document.querySelector('#play span').textContent, 'Play');
+  assert.equal(document.querySelector('#modes a[href="#play/3d"]').textContent, 'Play in 3D');
+  assert.equal(document.querySelector('#modes a[href="#play/2d"]').textContent, 'Play in 2D');
   function visit(hash) {
     window.history.pushState(null, '', hash);
     window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     return document.querySelector('iframe:not([hidden])');
   }
   const frame = visit('#play');
-  assert.equal(frame.getAttribute('src'), '/player.html?view=3d&multiplayer=off');
+  assert.equal(frame.getAttribute('src'), '/player.html?multiplayer=off');
   assert.equal(visit('#pokedex').getAttribute('src'), '/pokedex/');
   assert.equal(visit('#pokedex/effects').getAttribute('src'), '/northstar/sounds/');
   assert.equal(visit('#atlas').getAttribute('src'), '/northstar/atlas/');
@@ -33,10 +99,49 @@ test('the homepage opens one player and retains it across companion visits', t =
   assert.equal(document.querySelectorAll('iframe[data-section=play]').length, 1);
 });
 
+test('both slots leave the default to the player and retain explicit views across refresh', t => {
+  for (const slot of ['', '/multiplayer']) {
+    const base = '#play' + slot;
+    for (const mode of ['', '2d', '3d', 'tui']) {
+      const window = openHome(t, '/' + base + (mode ? '/' + mode : ''));
+      const { document, location } = window;
+      const src = mode ? '/player.html?view=' + mode + (slot ? '' : '&multiplayer=off')
+        : slot ? '/player.html' : '/player.html?multiplayer=off';
+      assert.equal(document.querySelector('iframe').getAttribute('src'), src);
+      assert.equal(location.hash, base + (mode ? '/' + mode : ''));
+      assert.equal(document.querySelector('#play').hash, location.hash);
+      assert.equal(document.querySelector('nav [data-section=play]').hash, location.hash);
+      assert.equal(openHome(t, location.href).document.querySelector('iframe').getAttribute('src'), src);
+    }
+  }
+});
+
+test('switching views in the game updates both return links without replacing the player', async t => {
+  const window = openHome(t, '/#play');
+  const { document } = window;
+  const frame = document.querySelector('iframe');
+  frame.contentDocument.write('<body data-view="2d"></body>');
+  frame.dispatchEvent(new window.Event('load'));
+  assert.equal(window.location.hash, '#play');
+  for (const mode of ['3d', 'tui', '2d']) {
+    const hash = '#play/' + mode;
+    frame.contentDocument.body.dataset.view = mode;
+    frame.contentWindow.history.replaceState(null, '', '?multiplayer=off&view=' + mode);
+    await Promise.resolve();
+    assert.equal(window.location.hash, hash);
+    assert.equal(document.querySelector('#play').hash, hash);
+    assert.equal(document.querySelector('nav [data-section=play]').hash, hash);
+    assert.equal(document.querySelector('iframe'), frame);
+    assert.equal(frame.getAttribute('src'), '/player.html?multiplayer=off');
+  }
+});
+
 test('old player links retain their save slot and expose only the section in the address bar', t => {
   for (const [link, section] of [
     ['?view=tui&multiplayer=off', '#play/tui'],
     ['?view=2d&player_id=17&token=example', '#play/multiplayer/2d'],
+    ['?view=3d&player_id=17&token=example', '#play/multiplayer/3d'],
+    ['?view=3d&multiplayer=off', '#play/3d'],
     ['?multiplayer=off#geothite-save=1.abc', '#play'],
     ['#geothite-save=1.abc', '#play/multiplayer'],
   ]) {

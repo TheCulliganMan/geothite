@@ -4790,18 +4790,18 @@ fn visible_heal_machine_is_terminal(animation: &VisibleHealMachine) -> bool {
 }
 
 fn queue_visible_heal_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
-    const MUSIC_ID: &str = "MUSIC_HEAL";
+    let music_id = visible_minnesota_cue(runtime_shell, "MUSIC_MN_HEAL").unwrap_or("MUSIC_HEAL");
     let playback = runtime_shell
         .shell
         .runtime()
         .audio()
-        .require_playback_entry(AudioKind::Music, MUSIC_ID)?;
+        .require_playback_entry(AudioKind::Music, music_id)?;
     enqueue_bevy_audio_command(
         &mut runtime_shell.pending_audio,
         BevyAudioCommand {
             battle_sound: None,
             cry_parameters: None,
-            audio_id: MUSIC_ID.to_string(),
+            audio_id: music_id.to_owned(),
             kind: ModpackAudioKind::Music,
             mode: playback.mode,
             looped: matches!(
@@ -4811,12 +4811,12 @@ fn queue_visible_heal_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()> 
         },
     );
     runtime_shell.pending_music_stop = true;
-    runtime_shell.active_music = Some(MUSIC_ID.to_string());
+    runtime_shell.active_music = Some(music_id.to_owned());
     runtime_shell.heal_music_active = true;
     runtime_shell.faded_music = None;
     runtime_shell
         .last_audio_events
-        .push("queued heal-machine music MUSIC_HEAL".to_string());
+        .push(format!("queued heal-machine music {music_id}"));
     trim_event_log(&mut runtime_shell.last_audio_events);
     Ok(())
 }
@@ -4835,18 +4835,19 @@ fn queue_visible_magnet_train_music(runtime_shell: &mut BevyRuntimeShell) -> Res
 }
 
 fn queue_visible_magnet_train_track(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
-    const MUSIC_ID: &str = "MUSIC_MAGNET_TRAIN";
+    let music_id =
+        visible_minnesota_cue(runtime_shell, "MUSIC_MN_GREEN_LINE").unwrap_or("MUSIC_MAGNET_TRAIN");
     let playback = runtime_shell
         .shell
         .runtime()
         .audio()
-        .require_playback_entry(AudioKind::Music, MUSIC_ID)?;
+        .require_playback_entry(AudioKind::Music, music_id)?;
     enqueue_bevy_audio_command(
         &mut runtime_shell.pending_audio,
         BevyAudioCommand {
             battle_sound: None,
             cry_parameters: None,
-            audio_id: MUSIC_ID.to_string(),
+            audio_id: music_id.to_owned(),
             kind: ModpackAudioKind::Music,
             mode: playback.mode,
             looped: matches!(
@@ -4855,7 +4856,7 @@ fn queue_visible_magnet_train_track(runtime_shell: &mut BevyRuntimeShell) -> Res
             ),
         },
     );
-    runtime_shell.active_music = Some(MUSIC_ID.to_string());
+    runtime_shell.active_music = Some(music_id.to_owned());
     runtime_shell.faded_music = None;
     Ok(())
 }

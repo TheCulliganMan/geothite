@@ -1,4 +1,3 @@
-#[cfg(feature = "voxel-view")]
 fn publish_pokemon_dimensions(
     shell: Res<BevyRuntimeShell>,
     mut dimensions: ResMut<crystal_render_api::VisualPokemonDimensions>,
@@ -38,39 +37,30 @@ fn visible_surf_actor(snapshot: &RuntimeShellSnapshot) -> Option<(String, Dv)> {
     {
         return Some((slot.pokemon.species.id.clone(), slot.pokemon.dvs));
     }
-    if let (Some(species), Some(dvs)) = (
-        snapshot.script_events.memory.get(SURF_ACTOR_SPECIES_MEMORY),
-        snapshot.script_events.memory.get(SURF_ACTOR_DVS_MEMORY),
-    ) {
-        if let Ok(dvs) = serde_json::from_str(dvs) {
-            return Some((species.clone(), dvs));
-        }
-    }
-    // Only the retained identity from the actual field move can carry the
-    // player. Current menu selection or another Surf-capable party member
-    // must never substitute for a missing identity.
-    None
-}
-
-fn visible_lead_is_surf_actor(snapshot: &RuntimeShellSnapshot) -> bool {
-    let Some(lead) = snapshot.party.slots.first() else {
-        return false;
-    };
-    let Some((species, dvs)) = visible_surf_actor(snapshot) else {
-        return false;
-    };
-    if let Some(index) = snapshot
+    // Only the retained field-move identity may substitute for the original slot.
+    let species = snapshot
         .script_events
         .memory
-        .get(crate::core::systems::field_moves::SURF_ACTOR_PARTY_MEMORY)
-        .and_then(|value| value.parse::<usize>().ok())
-    {
-        return lead.index == index && lead.pokemon.species.id == species && lead.pokemon.dvs == dvs;
-    }
-    lead.pokemon.species.id == species && lead.pokemon.dvs == dvs
+        .get(SURF_ACTOR_SPECIES_MEMORY)?;
+    Some((species.clone(), saved_dvs?))
 }
 
-#[cfg(feature = "voxel-view")]
+struct SurfMountArt {
+    asset_id: String,
+    shiny: bool,
+    texture: SpriteFrame,
+    palette: Option<crystal_render_api::VisualPokemonModelPalette>,
+}
+
+fn surf_snapshot(shell: &BevyRuntimeShell) -> Result<Arc<RuntimeShellSnapshot>> {
+    if let Some((revision, snapshot)) = shell.cached_snapshot.as_ref()
+        && *revision == shell.snapshot_revision
+    {
+        return Ok(Arc::clone(snapshot));
+    }
+    Ok(Arc::new(shell.shell.presentation_snapshot()?))
+}
+
 fn clear_visible_surf_mount(frame: &mut ResMut<crystal_render_api::VisualWorldFrame>) {
     use crystal_render_api::VisualActorId;
     // Dereferencing ResMut for a write invalidates the renderer's idle
@@ -86,7 +76,6 @@ fn clear_visible_surf_mount(frame: &mut ResMut<crystal_render_api::VisualWorldFr
     }
 }
 
-#[cfg(feature = "voxel-view")]
 fn publish_surf_mount(
     settings: Res<crystal_voxel_view::VoxelViewSettings>,
     rendered: Res<RenderedViewport>,
@@ -94,7 +83,7 @@ fn publish_surf_mount(
     mut frame: ResMut<crystal_render_api::VisualWorldFrame>,
     mut images: ResMut<Assets<Image>>,
     mut rider: ResMut<crystal_render_api::VisualSurfRider>,
-    mut art: Local<PartyFollowerPresentation>,
+    mut art: Local<Option<SurfMountArt>>,
 ) {
     use crystal_render_api::{VisualActor, VisualActorId};
     if !settings.enabled || !frame.active {
@@ -107,7 +96,7 @@ fn publish_surf_mount(
         clear_visible_surf_mount(&mut frame);
         return;
     }
-    let Ok(snapshot) = readonly_companion_snapshot(&shell) else {
+    let Ok(snapshot) = surf_snapshot(&shell) else {
         clear_visible_surf_mount(&mut frame);
         return;
     };
@@ -130,9 +119,8 @@ fn publish_surf_mount(
     prepare_regional_species(&shell.asset_root, &species);
     let shiny = visible_dvs_are_shiny(dvs);
     if art
-        .art
         .as_ref()
-        .is_none_or(|(id, appearance, _, _)| *id != asset_id || *appearance != shiny)
+        .is_none_or(|cached| cached.asset_id != asset_id || cached.shiny != shiny)
     {
         let Ok(texture) = load_pokemon_frame(
             &shell.asset_root,
@@ -161,15 +149,20 @@ fn publish_surf_mount(
         } else {
             None
         };
-        art.art = Some((asset_id, shiny, texture, palette));
+        *art = Some(SurfMountArt {
+            asset_id,
+            shiny,
+            texture,
+            palette,
+        });
     }
-    let (_, _, texture, palette) = art.art.as_ref().unwrap();
+    let art = art.as_ref().expect("loaded the current Surf mount above");
     let size = Vec2::splat(frame.tile_size.y * 2.0);
     let mount = VisualActor {
         id: VisualActorId::SurfMount,
         source_id: Arc::from(format!("species:{species}:icon_monster")),
-        model_palette: *palette,
-        texture: texture.handle.clone(),
+        model_palette: art.palette,
+        texture: art.texture.handle.clone(),
         center: foot + Vec2::Y * size.y * 0.5,
         size,
         flip_x: false,
@@ -190,16 +183,5 @@ fn publish_surf_mount(
         }
     } else {
         frame.actors.push(mount);
-    }
-    // A Pokémon carrying the player cannot also be a second copy behind them.
-    if visible_lead_is_surf_actor(&snapshot)
-        && frame
-            .actors
-            .iter()
-            .any(|a| a.id == VisualActorId::PartyFollower)
-    {
-        frame
-            .actors
-            .retain(|a| a.id != VisualActorId::PartyFollower);
     }
 }

@@ -194,7 +194,11 @@ impl GameDataSet {
             }
         };
         let music = match mode_after {
-            MovementMode::Bike => Some("MUSIC_BICYCLE".to_string()),
+            MovementMode::Bike => Some(
+                self.minnesota_cue(&map_name, "MUSIC_MN_FREEWHEEL")
+                    .unwrap_or("MUSIC_BICYCLE")
+                    .to_owned(),
+            ),
             MovementMode::Normal => self.map_music(&map_name)?.map(str::to_owned),
             MovementMode::Skate | MovementMode::Surf | MovementMode::SurfPika => {
                 anyhow::bail!("bicycle toggle finished in invalid mode {mode_after:?}")

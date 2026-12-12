@@ -836,10 +836,24 @@ fn new_game_name_menu_and_preset_picture_motion_execute_exported_source() {
     assert!(runtime_shell.pending_oak_intro.is_some());
 }
 
+/// NewGame opens the pack's name choices directly. These fixtures exercise
+/// naming without initializing the unrelated title movie or using a save.
+fn classic_name_choice_shell_for_test() -> BevyRuntimeShell {
+    let root = AssetRoot::new(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let runtime = workspace_desktop_runtime(&root);
+    let spawn_identifier = runtime.title_new_game_spawn_identifier().expect("new-game spawn");
+    initialize_bevy_runtime_shell(
+        root,
+        runtime,
+        BevyShellStart::NewGame { spawn_identifier },
+        BevyShellConfig::default(),
+    )
+    .expect("initialize classic name choices")
+}
+
 #[test]
 fn custom_player_name_returns_through_exact_source_fades_and_bg_wait() {
-    let mut runtime_shell = core_modular_title_shell_for_test();
-    open_visible_name_choice(&mut runtime_shell).expect("open source player-name menu");
+    let mut runtime_shell = classic_name_choice_shell_for_test();
     for _ in 0..40 {
         tick_visible_player_name_choice(&mut runtime_shell).expect("finish MovePlayerPicRight");
     }
@@ -1179,7 +1193,7 @@ fn oak_intro_queues_wooper_cry_from_pack_metadata() {
 #[test]
 fn empty_player_name_confirmation_uses_gender_default_player_name() {
     fn confirm_empty_name_for_gender(player_gender: u8) -> String {
-        let mut runtime_shell = core_modular_title_shell_for_test();
+        let mut runtime_shell = classic_name_choice_shell_for_test();
         runtime_shell
             .shell
             .set_player_gender(player_gender)
@@ -1189,8 +1203,7 @@ fn empty_player_name_confirmation_uses_gender_default_player_name() {
         } else {
             Some(VisiblePlayerGender::Boy)
         };
-        runtime_shell.intro_screen = None;
-        runtime_shell.title_menu = None;
+        runtime_shell.pending_name_choice = None;
         open_visible_player_name_input(&mut runtime_shell).expect("open player name input");
         assert_eq!(
             runtime_shell
@@ -1227,9 +1240,8 @@ fn empty_player_name_confirmation_uses_gender_default_player_name() {
 
 #[test]
 fn player_name_entry_matches_typescript_navigation_groups() {
-    let mut runtime_shell = core_modular_title_shell_for_test();
-    runtime_shell.intro_screen = None;
-    runtime_shell.title_menu = None;
+    let mut runtime_shell = classic_name_choice_shell_for_test();
+    runtime_shell.pending_name_choice = None;
     open_visible_player_name_input(&mut runtime_shell).expect("open player name input");
 
     for _ in 0..visible_name_input_bottom_row_index() {
@@ -1300,9 +1312,8 @@ fn player_name_entry_matches_typescript_navigation_groups() {
 
 #[test]
 fn player_name_entry_moves_to_end_at_max_length_like_typescript() {
-    let mut runtime_shell = core_modular_title_shell_for_test();
-    runtime_shell.intro_screen = None;
-    runtime_shell.title_menu = None;
+    let mut runtime_shell = classic_name_choice_shell_for_test();
+    runtime_shell.pending_name_choice = None;
     open_visible_player_name_input(&mut runtime_shell).expect("open player name input");
 
     for ch in "KRYSTAL".chars() {

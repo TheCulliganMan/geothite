@@ -19,6 +19,7 @@ pub(super) struct Station {
     pub(super) name: &'static str,
     pub(super) frequency: &'static str,
     pub(super) music: &'static str,
+    pub(super) fallback_music: &'static str,
     program: fn(&Report<'_>) -> Program,
 }
 
@@ -26,31 +27,36 @@ pub(super) const STATIONS: [Station; 5] = [
     Station {
         name: "RIVER WIRE",
         frequency: "88.1",
-        music: "MUSIC_POKEMON_TALK",
+        music: "MUSIC_MN_RIVER_LIGHTS",
+        fallback_music: "MUSIC_POKEMON_TALK",
         program: river_wire,
     },
     Station {
         name: "LAKE REPORT",
         frequency: "92.7",
-        music: "MUSIC_SURF",
+        music: "MUSIC_MN_FOLLOWING_WAKES",
+        fallback_music: "MUSIC_SURF",
         program: lake_report,
     },
     Station {
         name: "GYM DESK",
         frequency: "96.3",
-        music: "MUSIC_POKEMON_MARCH",
+        music: "MUSIC_MN_WARM_UP",
+        fallback_music: "MUSIC_POKEMON_MARCH",
         program: gym_desk,
     },
     Station {
         name: "GLACIER FM",
         frequency: "101.5",
-        music: "MUSIC_GAME_CORNER",
+        music: "MUSIC_MN_GREEN_LINE",
+        fallback_music: "MUSIC_GAME_CORNER",
         program: glacier,
     },
     Station {
         name: "LANTERN HOUR",
         frequency: "106.9",
-        music: "MUSIC_POKEMON_LULLABY",
+        music: "MUSIC_MN_ARTIST_POINT",
+        fallback_music: "MUSIC_POKEMON_LULLABY",
         program: |r| RIDDLES[usize::from(r.weekday) % RIDDLES.len()],
     },
 ];

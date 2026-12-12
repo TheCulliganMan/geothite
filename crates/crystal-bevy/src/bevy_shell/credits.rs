@@ -1083,12 +1083,12 @@ fn confirm_visible_name_choice(runtime_shell: &mut BevyRuntimeShell) -> Result<(
         .context("player naming choice selection is out of range")?
         .clone();
     if choice.selected == 0 {
-        runtime_shell.pending_player_name_return = Some(
+        runtime_shell.pending_player_name_return = Some(PlayerNameReturn::Menu(
             choice
                 .player_menu
                 .take()
                 .context("custom player name choice lost its source return choreography")?,
-        );
+        ));
         return open_visible_player_name_input(runtime_shell);
     }
     let player_menu = choice
@@ -1180,6 +1180,10 @@ fn visible_pokemon_nickname_label(species_name: &str) -> String {
     format!("{species_name}'S\nNICKNAME?")
 }
 
+fn visible_nickname_input(input: &PendingNameInput) -> bool {
+    input.label == "POKéMON'S NAME?" || input.label.ends_with("\nNICKNAME?")
+}
+
 fn open_visible_player_name_input(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     let snapshot = runtime_shell.shell.snapshot()?;
     if !snapshot.trainer.player_name.is_empty() {
@@ -1243,20 +1247,23 @@ fn apply_visible_name_input_keys(
         return;
     }
     if keys.just_pressed(KeyCode::KeyX) && !shift_pressed {
-        run_bevy_action(runtime_shell, delete_visible_player_name_char);
+        if matches!(runtime_shell.pending_player_name_return, Some(PlayerNameReturn::Creator(_)))
+            && runtime_shell.pending_name_input.as_ref().is_some_and(|input| input.value.is_empty())
+        {
+            run_bevy_nonadvancing_action(runtime_shell, return_to_player_creator);
+        } else {
+            run_bevy_action(runtime_shell, delete_visible_player_name_char);
+        }
         return;
     }
     if keys.just_pressed(KeyCode::Enter) {
-        let cursor_is_on_end = runtime_shell.pending_name_input.as_ref().is_some_and(|input| {
-            input.cursor_row == visible_name_input_bottom_row_index()
-                && visible_name_input_bottom_group(input.cursor_column) == 3
-        });
+        let cursor_is_on_end =
+            runtime_shell.pending_name_input.as_ref().and_then(visible_name_input_action) == Some(3);
         if cursor_is_on_end {
             run_bevy_action(runtime_shell, select_visible_player_name_grid_key);
         } else {
             run_bevy_action(runtime_shell, move_visible_player_name_cursor_to_end);
         }
-        return;
     }
 }
 
@@ -1580,6 +1587,19 @@ fn visible_name_input_bottom_group(column: usize) -> usize {
     }
 }
 
+fn visible_name_input_action(input: &PendingNameInput) -> Option<usize> {
+    (input.cursor_row == visible_name_input_bottom_row_index())
+        .then(|| visible_name_input_bottom_group(input.cursor_column))
+}
+
+fn visible_name_input_actions(case: NameInputCase) -> [&'static str; 3] {
+    let switch = match case {
+        NameInputCase::Upper => "abc",
+        NameInputCase::Lower => "ABC",
+    };
+    [switch, "DEL", "END"]
+}
+
 fn visible_name_input_bottom_group_next_column(column: usize, dx: isize) -> usize {
     let group = visible_name_input_bottom_group(column);
     if dx.is_positive() {
@@ -1606,6 +1626,15 @@ fn toggle_visible_player_name_case(runtime_shell: &mut BevyRuntimeShell) -> Resu
             NameInputCase::Upper => NameInputCase::Lower,
             NameInputCase::Lower => NameInputCase::Upper,
         };
+        if startup_policy::is_minnesota(&runtime_shell.runtime)
+            && input.cursor_row != visible_name_input_bottom_row_index()
+        {
+            // The two punctuation rows have different lengths.
+            let keys = visible_name_input_row_chars(input.case, input.cursor_row);
+            if let Some(last) = keys.iter().rposition(Option::is_some) {
+                input.cursor_column = input.cursor_column.min(last);
+            }
+        }
         input.case
     };
     record_visible_runtime_action(runtime_shell, "player_name:case")?;
@@ -1660,14 +1689,20 @@ fn move_visible_player_name_cursor(
     let height = visible_name_input_grid_height();
     let mut next_row = input.cursor_row;
     let mut next_col = input.cursor_column;
-    if dy != 0 {
+    // Skip the unassigned cells in the Northstar grid. Keep the column
+    // when moving vertically so returning from END lands on the same key.
+    let northstar = startup_policy::is_minnesota(&runtime_shell.runtime);
+    for _ in 0..width.max(height) {
         next_row = (next_row as isize + dy).rem_euclid(height as isize) as usize;
-    }
-    if dx != 0 {
         if next_row == visible_name_input_bottom_row_index() {
-            next_col = visible_name_input_bottom_group_next_column(next_col, dx);
-        } else {
-            next_col = (next_col as isize + dx).rem_euclid(width as isize) as usize;
+            if dx != 0 {
+                next_col = visible_name_input_bottom_group_next_column(next_col, dx);
+            }
+            break;
+        }
+        next_col = (next_col as isize + dx).rem_euclid(width as isize) as usize;
+        if !northstar || visible_name_input_row_chars(input.case, next_row)[next_col].is_some() {
+            break;
         }
     }
     record_visible_runtime_action(
@@ -1934,6 +1969,18 @@ fn complete_visible_smoke_oak_intro_if_needed(runtime_shell: &mut BevyRuntimeShe
     anyhow::bail!("visible smoke Oak intro did not advance")
 }
 
+fn return_to_player_creator(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    let Some(PlayerNameReturn::Creator(mut draft)) = runtime_shell.pending_player_name_return.take() else {
+        anyhow::bail!("player name input has no creator draft");
+    };
+    draft.confirmed = false;
+    runtime_shell.pending_name_input = None;
+    runtime_shell.pending_gender_selection = Some(draft);
+    set_shell_action_status(runtime_shell, "CREATE PLAYER");
+    mark_runtime_presentation_dirty(runtime_shell);
+    record_visible_runtime_action(runtime_shell, "player:name:back")
+}
+
 fn confirm_visible_player_name_input(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     let Some(input) = runtime_shell.pending_name_input.take() else {
         return handle_visible_no_player_name_input(runtime_shell, "confirm");
@@ -2070,23 +2117,34 @@ fn confirm_visible_player_name_input(runtime_shell: &mut BevyRuntimeShell) -> Re
         };
         return finish_visible_gift_pokemon_nickname(runtime_shell, Some(nickname));
     }
-    if let Some(player_menu) = runtime_shell.pending_player_name_return.take() {
-        let player_name = input.value;
-        runtime_shell.pending_name_choice = Some(VisibleNameChoice {
-            nickname_pages: VecDeque::new(),
-            options: Vec::new(),
-            selected: 0,
-            player_menu: Some(player_menu),
-            player_phase: Some(VisiblePlayerNameChoicePhase::CustomFadeOut),
-            motion_step: 0,
-            motion_frames_remaining: 1,
-            pending_player_name: Some(player_name),
-        });
-        set_shell_action_status(runtime_shell, "PLAYER NAME");
-        mark_runtime_snapshot_dirty(runtime_shell);
-        return Ok(());
+    match runtime_shell.pending_player_name_return.take() {
+        Some(PlayerNameReturn::Creator(draft)) => {
+            if input.value.is_empty() {
+                runtime_shell.pending_player_name_return = Some(PlayerNameReturn::Creator(draft));
+                runtime_shell.pending_name_input = Some(input);
+                return Ok(());
+            }
+            commit_visible_player_design(runtime_shell, &draft)?;
+            set_visible_player_identity(runtime_shell, input.value)?;
+            open_visible_oak_intro_sequence(runtime_shell)
+        }
+        Some(PlayerNameReturn::Menu(player_menu)) => {
+            runtime_shell.pending_name_choice = Some(VisibleNameChoice {
+                nickname_pages: VecDeque::new(),
+                options: Vec::new(),
+                selected: 0,
+                player_menu: Some(player_menu),
+                player_phase: Some(VisiblePlayerNameChoicePhase::CustomFadeOut),
+                motion_step: 0,
+                motion_frames_remaining: 1,
+                pending_player_name: Some(input.value),
+            });
+            set_shell_action_status(runtime_shell, "PLAYER NAME");
+            mark_runtime_snapshot_dirty(runtime_shell);
+            Ok(())
+        }
+        None => apply_visible_player_name(runtime_shell, input.value),
     }
-    apply_visible_player_name(runtime_shell, input.value)
 }
 
 fn finish_visible_egg_hatch_nickname(
@@ -2183,7 +2241,14 @@ fn apply_visible_player_name(
     runtime_shell: &mut BevyRuntimeShell,
     player_name: String,
 ) -> Result<()> {
-    runtime_shell.pending_player_name_return = None;
+    let name = set_visible_player_identity(runtime_shell, player_name)?;
+    open_visible_oak_final_sequence(runtime_shell, &name)
+}
+
+fn set_visible_player_identity(
+    runtime_shell: &mut BevyRuntimeShell,
+    player_name: String,
+) -> Result<String> {
     let snapshot = runtime_shell.shell.snapshot()?;
     record_visible_runtime_action(
         runtime_shell,
@@ -2210,9 +2275,8 @@ fn apply_visible_player_name(
         "trainer identity name={} id={} checksum={:?}",
         identity.player_name_after, identity.player_id_after, identity.state_checksum
     ));
-    set_shell_action_status(runtime_shell, "OAK FINALE");
-    open_visible_oak_final_sequence(runtime_shell, &identity.player_name_after)?;
-    Ok(())
+    mark_runtime_snapshot_dirty(runtime_shell);
+    Ok(identity.player_name_after)
 }
 
 fn reset_visible_music_state(runtime_shell: &mut BevyRuntimeShell) {

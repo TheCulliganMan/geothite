@@ -19,8 +19,10 @@ fn northstar_player_creator_preview_commit_cancel_and_restore() -> Result<()> {
     shell.new_game_pre_overworld = true;
     open_visible_gender_selection(&mut shell)?;
     let mut app = menu_render_test_app(shell);
-    app.update();
-    app.update();
+    for _ in 0..=VISIBLE_GENDER_FADE_IN_FRAMES {
+        app.update();
+    }
+    save_live_menu_lcd_for_test(app.world_mut(), "player-base.png");
     for key in [
         KeyCode::ArrowRight,
         KeyCode::ArrowDown,
@@ -35,25 +37,82 @@ fn northstar_player_creator_preview_commit_cancel_and_restore() -> Result<()> {
         .pending_gender_selection
         .as_ref()
         .expect("design open");
-    let expected = prompt.designer.expect("Northstar design").appearance;
-    assert_eq!(expected.skin, 4);
-    assert_eq!(expected.hair_style, 3);
-    assert_eq!(expected.headwear, 2);
+    let body = prompt.designer.expect("Northstar design").appearance;
+    assert_eq!(body.skin, 4);
+    assert_eq!(body.hair_style, 3);
+    assert_eq!(body.headwear, 2);
     assert_eq!(shell.shell.session().state().player_appearance, None);
     assert!(format_gender_dialog(shell).contains("> HAIR  CROP"));
+    let trainer_id = shell.shell.session().state().player_id;
+    let surface = retained_fullscreen_surface(app.world_mut());
     save_live_menu_lcd_for_test(app.world_mut(), "player-editor.png");
-    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
-    for _ in 0..90 {
-        if app
-            .world()
-            .resource::<BevyRuntimeShell>()
-            .pending_gender_selection
-            .is_none()
-        {
-            break;
-        }
-        app.update();
+    // Exercise all four pages through the actual controls, including the
+    // magnified face, back portrait, outfit preview and code entry.
+    for row in 3..=18 {
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowDown);
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowRight);
+        save_live_menu_lcd_for_test(app.world_mut(), &format!("player-row-{row:02}.png"));
     }
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::Enter);
+    save_live_menu_lcd_for_test(app.world_mut(), "player-tools.png");
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+    save_live_menu_lcd_for_test(app.world_mut(), "player-code.png");
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::Enter);
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyX);
+    let draft = app
+        .world()
+        .resource::<BevyRuntimeShell>()
+        .pending_gender_selection
+        .as_ref()
+        .and_then(|p| p.designer)
+        .expect("edited design");
+    let expected = draft.appearance;
+    assert_eq!(expected.glasses, 1);
+    assert_eq!(expected.jacket, 4);
+    assert_eq!(expected.emblem, 1);
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert!(shell.pending_name_input.is_some(), "{:?}", shell.last_error);
+    assert!(shell.pending_oak_intro.is_none() && shell.pending_name_choice.is_none());
+    assert_eq!(retained_fullscreen_surface(app.world_mut()), surface);
+    let pixels = app
+        .world()
+        .resource::<Assets<Image>>()
+        .get(&surface.texture)
+        .expect("name page")
+        .data
+        .as_deref()
+        .expect("LCD pixels");
+    for (i, pixel) in expected.portrait().as_chunks::<4>().0.iter().enumerate() {
+        if pixel[3] != 0 {
+            let offset = ((19 + i / 48) * 160 + 8 + i % 48) * 4;
+            assert_eq!(
+                &pixels[offset..offset + 4],
+                pixel,
+                "created portrait pixel {i}"
+            );
+        }
+    }
+    // Empty END must not silently choose a stock trainer. Back restores the
+    // exact row and edits, including the base, without committing a draft.
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::Enter);
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+    save_live_menu_lcd_for_test(app.world_mut(), "player-name-required.png");
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyX);
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert_eq!(
+        shell
+            .pending_gender_selection
+            .as_ref()
+            .and_then(|p| p.designer),
+        Some(draft)
+    );
+    assert!(shell.shell.session().state().player_name.is_empty());
+    assert_eq!(shell.shell.session().state().player_appearance, None);
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+    type_northstar_trainer_name(&mut app);
+    save_live_menu_lcd_for_test(app.world_mut(), "player-name.png");
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
     let shell = app.world().resource::<BevyRuntimeShell>();
     assert!(shell.pending_oak_intro.is_some(), "{:?}", shell.last_error);
     assert_eq!(
@@ -64,6 +123,104 @@ fn northstar_player_creator_preview_commit_cancel_and_restore() -> Result<()> {
         shell.shell.session().state().player_gender,
         PLAYER_GENDER_FEMALE
     );
+    assert_eq!(shell.shell.session().state().player_id, trainer_id);
+    assert_eq!(shell.shell.session().state().player_name, "Ari");
+    let mut images = Assets::<Image>::default();
+    let mut art = RenderedTilesetArt::default();
+    let mut greeting = false;
+    let mut showcase = false;
+    let mut send_off = false;
+    for _ in 0..1200 {
+        // No audio device is installed in this isolated renderer.
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        if shell
+            .pending_oak_intro
+            .as_ref()
+            .is_some_and(|intro| intro.wooper_cry_queued)
+        {
+            shell
+                .pending_audio
+                .retain(|command| matches!(command.kind, ModpackAudioKind::Music));
+            shell.active_transient_kind = None;
+            shell.transient_audio_playing = false;
+        }
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert_eq!(shell.last_error, None);
+        assert!(shell.pending_name_input.is_none() && shell.pending_name_choice.is_none());
+        let Some(intro) = &shell.pending_oak_intro else {
+            break;
+        };
+        assert!(
+            !intro
+                .current_text
+                .to_ascii_lowercase()
+                .contains("your name")
+        );
+        if intro.waiting_for_input {
+            let page = intro.current_text.as_str();
+            assert!(
+                page.lines().count() <= 2 && page.lines().all(|line| line.chars().count() <= 18)
+            );
+            let scene = match intro.current_sprite.as_deref() {
+                Some("battle-trainer:mn_prof_tamarack") if page.contains("Ari") => {
+                    greeting = true;
+                    Some("greeting")
+                }
+                Some("JIGLET") if !showcase => {
+                    showcase = true;
+                    Some("showcase")
+                }
+                Some("PLAYER") if page.contains("Ari") => {
+                    send_off = true;
+                    let art = app.world().resource::<RenderedTilesetArt>();
+                    assert_eq!(art.player_portrait_design, Some(expected));
+                    Some("departure")
+                }
+                _ => None,
+            };
+            if let Some(scene) = scene {
+                let trainer = shell.shell.snapshot()?.trainer;
+                for (modeled, view) in [(false, "classic"), (true, "modeled")] {
+                    art.portraits.enabled = modeled;
+                    let frame = load_oak_intro_screen_frame(
+                        &shell.asset_root,
+                        intro,
+                        &trainer,
+                        &mut art,
+                        &mut images,
+                    )?;
+                    review_northstar_frame(&images, &frame, &format!("{scene}-{view}"));
+                }
+            }
+            press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+        } else {
+            app.update();
+        }
+    }
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert!(greeting && showcase && send_off);
+    assert!(!shell.new_game_pre_overworld && shell.pending_oak_intro.is_none());
+    let arrived = shell.shell.snapshot()?;
+    assert_eq!(arrived.overworld.map_name, "MnWinonaHome2F");
+    assert_eq!(arrived.trainer.player_name, "Ari");
+    assert_eq!(arrived.trainer.player_id, trainer_id);
+    assert_eq!(arrived.trainer.player_appearance, Some(expected));
+    let card = load_trainer_card_frame(
+        &shell.asset_root,
+        &arrived,
+        VisibleTrainerCardPage::Info,
+        0,
+        true,
+        &mut images,
+    )?;
+    review_northstar_frame(&images, &card, "player-card");
+    if let Some(directory) = std::env::var_os("CRYSTAL_NORTHSTAR_REVIEW_DIR") {
+        let path = PathBuf::from(directory).join("creator-arrival.crystalsave");
+        app.world_mut()
+            .resource_mut::<BevyRuntimeShell>()
+            .shell
+            .save(path)?;
+    }
     drop(app);
 
     // An existing uncustomized trainer can edit through the actual card controls.
@@ -123,7 +280,7 @@ fn northstar_player_creator_preview_commit_cancel_and_restore() -> Result<()> {
     assert_eq!(snapshot.trainer.player_gender, before.player_gender);
     assert_eq!(snapshot.trainer.player_appearance, Some(design.appearance));
     assert_eq!(
-        player_creator::card(&snapshot, design.appearance, true)?.len(),
+        player_creator::card(&c.shell.asset_root, &snapshot, design.appearance, true)?.len(),
         160 * 144 * 4
     );
     c.press(GameButton::B)?;
@@ -141,4 +298,28 @@ fn northstar_player_creator_preview_commit_cancel_and_restore() -> Result<()> {
         Some(design.appearance)
     );
     Ok(())
+}
+
+// Type a mixed-case name using the live keyboard, including one correction.
+// Leave the cursor on END so callers can inspect the last editable frame.
+fn type_northstar_trainer_name(app: &mut App) {
+    for key in [
+        KeyCode::KeyZ,
+        KeyCode::KeyZ,
+        KeyCode::KeyX,
+        KeyCode::ShiftRight,
+        KeyCode::ArrowLeft,
+        KeyCode::ArrowDown,
+        KeyCode::KeyZ,
+        KeyCode::ArrowUp,
+        KeyCode::KeyZ,
+        KeyCode::Enter,
+    ] {
+        press_key_for_runtime_hotkey_app(app, key);
+    }
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    let input = shell.pending_name_input.as_ref().expect("name page");
+    assert_eq!(input.value, "Ari");
+    assert_eq!(input.cursor_row, visible_name_input_bottom_row_index());
+    assert_eq!(visible_name_input_bottom_group(input.cursor_column), 3);
 }

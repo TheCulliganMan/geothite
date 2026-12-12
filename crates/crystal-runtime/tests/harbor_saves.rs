@@ -1,4 +1,4 @@
-//! Exact Mothlight Wilds to Harbor save copies, run for each external pack pair.
+//! Standard and hosted checkpoint compatibility across Wilds and its successors.
 
 use std::env;
 use std::fs;
@@ -6,8 +6,10 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
-use crystal_assets::AssetRoot;
+use crystal_assets::{AssetRoot, northstar_friend};
+use crystal_core::save::{SaveModpackIdentity, write_save_game_for_modpack};
 use crystal_core::world::map::TilePosition;
+use crystal_core::world::session;
 use crystal_runtime::{CrystalRuntime, RuntimeGameShell};
 
 fn load(variable: &str) -> Result<(AssetRoot, CrystalRuntime)> {
@@ -29,17 +31,471 @@ impl Drop for TemporarySlots {
 #[test]
 #[ignore = "requires matching CRYSTAL_HARBOR_PARENT and CRYSTAL_HARBOR_TARGET archives"]
 fn harbor_copies_the_exact_wilds_checkpoint_once() -> Result<()> {
-    let (_, parent) = load("CRYSTAL_HARBOR_PARENT")?;
-    let (assets, target) = load("CRYSTAL_HARBOR_TARGET")?;
+    check_wilds_copy(
+        "CRYSTAL_HARBOR_PARENT",
+        "CRYSTAL_HARBOR_TARGET",
+        "+northstar-harbor-v1",
+    )
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_ICE_OUT_PARENT and CRYSTAL_ICE_OUT_TARGET archives"]
+fn ice_out_copies_the_exact_wilds_checkpoint_once() -> Result<()> {
+    check_wilds_copy(
+        "CRYSTAL_ICE_OUT_PARENT",
+        "CRYSTAL_ICE_OUT_TARGET",
+        "+northstar-ice-out-v1",
+    )
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_ICE_OUT_PARENT (Wilds) and CRYSTAL_FIRST_LIGHT_TARGET"]
+fn first_light_can_resume_wilds_without_an_intermediate_save() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_ICE_OUT_PARENT")?;
+    let (assets, target) = load("CRYSTAL_FIRST_LIGHT_TARGET")?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let slots =
+        TemporarySlots(env::temp_dir().join(format!("wilds-skip-{}-{nonce}", std::process::id())));
+    fs::create_dir(&slots.0)?;
+    let previous = slots.0.join("wilds.crystalsave");
+    let destination = slots.0.join("new.crystalsave");
+    let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
+        "MnR01C00R00",
+        TilePosition::new(0, 24),
+        &parent.audio().music_ids(),
+    )?;
+    state.money = 729;
+    parent.save_game(&previous, state)?;
+    let before = fs::read(&previous)?;
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        &target,
+        &destination,
+        |source| {
+            if source.modpack_hash == parent.modpack().hash() {
+                previous.clone()
+            } else {
+                slots.0.join("absent")
+            }
+        }
+    )?);
+    assert_eq!(target.load_save(&destination)?.money, 729);
+    let resumed = RuntimeGameShell::resume_from_save(assets, target, &destination)?;
+    assert_eq!(resumed.current_music_id(), Some("MUSIC_MN_KITE_STRING"));
+    assert_eq!(fs::read(previous)?, before);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_LAKELIGHT_PARENT and CRYSTAL_FRIEND_TARGET archives"]
+fn friend_preserves_live_lakelight_lessons_and_rejects_mixed_identities() -> Result<()> {
+    check_lakelight_copy("CRYSTAL_FRIEND_TARGET", northstar_friend::MANIFEST)
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_LAKELIGHT_PARENT and CRYSTAL_FIRST_LIGHT_TARGET from Friend v02"]
+fn first_light_preserves_live_lakelight_without_an_intermediate_friend_save() -> Result<()> {
+    check_lakelight_copy("CRYSTAL_FIRST_LIGHT_TARGET", "northstar-first-light-v1")
+}
+
+fn check_lakelight_copy(target_variable: &str, manifest: &str) -> Result<()> {
+    let (_, parent) = load("CRYSTAL_LAKELIGHT_PARENT")?;
+    let (_, target) = load(target_variable)?;
+    let suffix = "+realtime-clock+player-customization";
+    let id = target.modpack().id();
+    let base = id.strip_suffix(suffix).unwrap_or(id);
+    assert_eq!(base.rsplit('+').next(), Some(manifest));
+    assert_eq!(
+        parent.modpack().id().ends_with(suffix),
+        id.ends_with(suffix)
+    );
+    let hosted = usize::from(id.ends_with(suffix));
+    let approved = crystal_runtime::compatible_save_sources(&target)?;
+    let approved = if manifest == "northstar-first-light-v1" {
+        // A save for the soundtrack's own Friend parent still wins. No such
+        // save exists in this fixture, so try live Lakelight next.
+        let (friend, inherited) = approved.split_at(2);
+        for (index, source) in friend.iter().enumerate() {
+            let (archive, content) = northstar_friend::FRIEND_V02[hosted ^ index];
+            assert_eq!(source.modpack_hash, archive);
+            assert_eq!(source.content_hash, content);
+        }
+        inherited
+    } else {
+        &approved[..]
+    };
+    assert_eq!(approved[0].modpack_id, parent.modpack().id());
+    assert_eq!(approved[0].modpack_hash, parent.modpack().hash());
+    assert_eq!(
+        approved[0].content_hash,
+        parent.pack_identity().content_hash
+    );
+    for (index, candidate) in approved[..2].iter().enumerate() {
+        let (archive, content) = northstar_friend::LAKELIGHT[hosted ^ index];
+        assert_eq!(candidate.modpack_hash, archive);
+        assert_eq!(candidate.content_hash, content);
+        assert!(
+            candidate
+                .modpack_id
+                .contains("+northstar-harbor-v1+northstar-lakelight-v1")
+        );
+    }
+    for (id, definition) in &parent.data().moves {
+        assert_eq!(target.data().moves.get(id), Some(definition), "{id}");
+    }
+
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let root = env::temp_dir().join(format!("lakelight-save-{}-{nonce}", std::process::id()));
+    fs::create_dir(&root)?;
+    let slots = TemporarySlots(root);
+    let previous = slots.0.join("live.crystalsave");
+    let destination = slots.0.join("target.crystalsave");
+    let (mut fixture, _) = parent.data().start_overworld_session_at_runtime_tile(
+        "MnRochesterPokecenter1F",
+        TilePosition::new(4, 6),
+        &parent.audio().music_ids(),
+    )?;
+    fixture.script_runtime = Default::default();
+    fixture
+        .flags
+        .set_event_flag("EVENT_MN_WINONA_TOTODILE", true)?;
+    fixture
+        .flags
+        .set_event_flag("EVENT_MN_STARTER_RECEIVED", true)?;
+    let mut partner = parent
+        .data()
+        .create_pokemon("RIVETQUEEN", 38, Default::default())?;
+    let attack = partner
+        .moves
+        .iter_mut()
+        .find(|m| m.name == "HIVE_RIVET")
+        .context("live signature move")?;
+    attack.current_pp -= 3;
+    assert!(fixture.storage.party.add_pokemon(partner));
+    let turtle = parent
+        .data()
+        .create_pokemon("CROSSPOUT", 25, Default::default())?;
+    assert_eq!(turtle.species.type2, "WATER");
+    assert!(fixture.storage.party.add_pokemon(turtle));
+    fixture.sync_party_from_storage();
+    parent.save_game(&previous, fixture)?;
+    let before = fs::read(&previous)?;
+    let expected = parent.load_save(&previous)?;
+    assert!(target.load_save(&previous).is_err());
+
+    // An otherwise valid save carrying one field from the other edition is
+    // never a valid checkpoint for either exact release.
+    let other = &approved[1];
+    let mixed = SaveModpackIdentity::new(parent.modpack().id(), &other.modpack_hash)?;
+    let other_id = SaveModpackIdentity::new(&other.modpack_id, parent.modpack().hash())?;
+    for (filename, identity, content) in [
+        ("wrong-id", &other_id, &approved[0].content_hash),
+        ("wrong-archive", &mixed, &approved[0].content_hash),
+        ("wrong-content", parent.modpack(), &other.content_hash),
+    ] {
+        let invalid = slots.0.join(filename).with_extension("crystalsave");
+        write_save_game_for_modpack(&invalid, expected.clone(), identity, content)?;
+        assert!(!crystal_runtime::prepare_runtime_save_slot(
+            &target,
+            &destination,
+            |_| invalid.clone()
+        )?);
+        assert!(!destination.exists());
+    }
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        &target,
+        &destination,
+        |source| {
+            if source.modpack_id == parent.modpack().id() {
+                previous.clone()
+            } else {
+                slots.0.join("absent.crystalsave")
+            }
+        }
+    )?);
+    assert_eq!(target.load_save(&destination)?, expected);
+    assert_eq!(fs::read(&previous)?, before);
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        &target,
+        &destination,
+        |_| { panic!("an existing {manifest} save must take precedence") }
+    )?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_FRIEND_PARENT and CRYSTAL_FRIEND_TARGET archives"]
+fn friend_preserves_ice_out_starter_choice_and_earned_badges() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_FRIEND_PARENT")?;
+    let (_, target) = load("CRYSTAL_FRIEND_TARGET")?;
+    assert!(
+        parent
+            .modpack()
+            .id()
+            .split('+')
+            .any(|id| id == "northstar-ice-out-v1")
+    );
+    assert!(
+        target
+            .modpack()
+            .id()
+            .split('+')
+            .any(|id| id == northstar_friend::MANIFEST)
+    );
+    check_sources(&parent, &target)?;
+
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let root = env::temp_dir().join(format!("friend-save-{}-{nonce}", std::process::id()));
+    fs::create_dir(&root)?;
+    let slots = TemporarySlots(root);
+    let previous = slots.0.join("ice-out.crystalsave");
+    let destination = slots.0.join("friend.crystalsave");
+    let (mut fixture, _) = parent.data().start_overworld_session_at_runtime_tile(
+        "MnRochesterPokecenter1F",
+        TilePosition::new(4, 6),
+        &parent.audio().music_ids(),
+    )?;
+    fixture.script_runtime = Default::default();
+    fixture.money = 605;
+    for event in [
+        "EVENT_MN_STARTER_RECEIVED",
+        "EVENT_MN_WINONA_CYNDAQUIL",
+        "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
+        "EVENT_MN_GYM_1_DEFEATED",
+    ] {
+        fixture.flags.set_event_flag(event, true)?;
+    }
+    fixture.badges.johto[0] = true;
+    fixture.flags.set_engine_flag(
+        crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[0],
+        true,
+    )?;
+    // The lead is a different partner. Original choice must survive independently.
+    let partner = parent
+        .data()
+        .create_pokemon("POUCHID", 12, Default::default())?;
+    assert!(fixture.storage.party.add_pokemon(partner));
+    fixture.sync_party_from_storage();
+    parent.save_game(&previous, fixture)?;
+    let before = fs::read(&previous)?;
+    let expected = parent.load_save(&previous)?;
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        &target,
+        &destination,
+        |source| {
+            if source.modpack_hash == parent.modpack().hash() {
+                previous.clone()
+            } else {
+                slots.0.join("absent.crystalsave")
+            }
+        }
+    )?);
+    assert_eq!(target.load_save(&destination)?, expected);
+    assert_eq!(fs::read(&previous)?, before);
+
+    // A player could previously save on Josie's exact Route 1 tile. Continue
+    // must leave the player beside her and keep her later bluff visit hidden.
+    let map = "MnR01C00R00";
+    let first = northstar_friend::STOPS[0].actor;
+    let actor = target
+        .data()
+        .map_module(map)?
+        .objects
+        .iter()
+        .find(|actor| actor.object_identifier.as_deref() == Some(first))
+        .context("Josie's Route 1 introduction")?;
+    let at = session::object_tile_position_checked(actor).context("Josie's tile")?;
+    let (mut route, _) = parent.data().start_overworld_session_at_runtime_tile(
+        map,
+        at,
+        &parent.audio().music_ids(),
+    )?;
+    route.script_runtime = Default::default();
+    route.flags = expected.flags;
+    route.badges = expected.badges;
+    route.storage = expected.storage;
+    route.sync_party_from_storage();
+    let previous = slots.0.join("route.crystalsave");
+    let destination = slots.0.join("continue.crystalsave");
+    parent.save_game(&previous, route)?;
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        &target,
+        &destination,
+        |_| previous.clone()
+    )?);
+    let migrated = target.load_save(&destination)?;
+    let (_, room) = target
+        .data()
+        .resume_overworld_session_from_state(migrated, &target.audio().music_ids())?;
+    assert_eq!(
+        at.x.abs_diff(room.player.tile.x) + at.y.abs_diff(room.player.tile.y),
+        1
+    );
+    assert_eq!(
+        room.visible_object_at_checked(at)?
+            .and_then(|(_, actor)| actor.object_identifier.as_deref()),
+        Some(first)
+    );
+    assert!(
+        room.hidden_object_identifiers
+            .contains(northstar_friend::STOPS[2].actor)
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_FRIEND_PARENT, CRYSTAL_FIRST_LIGHT_PARENT and CRYSTAL_FIRST_LIGHT_TARGET archives"]
+fn first_light_preserves_friend_and_inherits_josie_reconciliation() -> Result<()> {
+    let (_, ice_out) = load("CRYSTAL_FRIEND_PARENT")?;
+    let (_, friend) = load("CRYSTAL_FIRST_LIGHT_PARENT")?;
+    let (_, target) = load("CRYSTAL_FIRST_LIGHT_TARGET")?;
+    assert!(
+        target
+            .modpack()
+            .id()
+            .split('+')
+            .any(|id| id == "northstar-first-light-v1")
+    );
+    check_sources(&friend, &target)?;
+
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let root = env::temp_dir().join(format!("first-light-{}-{nonce}", std::process::id()));
+    fs::create_dir(&root)?;
+    let slots = TemporarySlots(root);
+    let previous = slots.0.join("ice-out.crystalsave");
+    let parent = slots.0.join("friend.crystalsave");
+    let inherited = slots.0.join("inherited.crystalsave");
+    let destination = slots.0.join("first-light.crystalsave");
+
+    // Skipping the Friend release must still move a player standing on
+    // Josie's tile exactly as continuing into Friend would have done.
+    let map = "MnR01C00R00";
+    let actor = friend
+        .data()
+        .map_module(map)?
+        .objects
+        .iter()
+        .find(|actor| actor.object_identifier.as_deref() == Some(northstar_friend::STOPS[0].actor))
+        .context("Josie's Route 1 introduction")?;
+    let at = session::object_tile_position_checked(actor).context("Josie's tile")?;
+    let (mut route, _) = ice_out.data().start_overworld_session_at_runtime_tile(
+        map,
+        at,
+        &ice_out.audio().music_ids(),
+    )?;
+    route.script_runtime = Default::default();
+    ice_out.save_game(&previous, route)?;
+    let original = fs::read(&previous)?;
+    for (runtime, path) in [(&friend, &parent), (&target, &inherited)] {
+        assert!(crystal_runtime::prepare_runtime_save_slot(
+            runtime,
+            path,
+            |source| {
+                if source.modpack_hash == ice_out.modpack().hash() {
+                    previous.clone()
+                } else {
+                    slots.0.join("absent.crystalsave")
+                }
+            }
+        )?);
+    }
+    let mut migrated = friend.load_save(&parent)?;
+    assert_eq!(target.load_save(&inherited)?, migrated);
+    let (_, tile, _, _) = migrated
+        .overworld
+        .snapshot_identity()
+        .context("route position")?;
+    assert_eq!(at.x.abs_diff(tile.x) + at.y.abs_diff(tile.y), 1);
+    assert_eq!(fs::read(&previous)?, original);
+
+    // Continuing from Friend must retain the already reconciled actor state,
+    // including an in-flight sound wait that older story upgrades reject.
+    migrated.money = 605;
+    migrated.script_runtime.waiting_for_sound_effect = true;
+    friend.save_game(&parent, migrated)?;
+    let expected = friend.load_save(&parent)?;
+    let before = fs::read(&parent)?;
+    let backup = crystal_core::save::save_backup_path(&parent);
+    let previous_backup = fs::read(&backup)?;
+    let approved = crystal_runtime::compatible_save_sources(&target)?;
+    let mixed = slots.0.join("mixed.crystalsave");
+    write_save_game_for_modpack(
+        &mixed,
+        expected.clone(),
+        friend.modpack(),
+        &approved[1].content_hash,
+    )?;
+    assert!(!crystal_runtime::prepare_runtime_save_slot(
+        &target,
+        &destination,
+        |_| mixed.clone()
+    )?);
+    assert!(!destination.exists());
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        &target,
+        &destination,
+        |source| {
+            assert_eq!(source.modpack_hash, friend.modpack().hash());
+            parent.clone()
+        }
+    )?);
+    assert_eq!(target.load_save(&destination)?, expected);
+    assert_eq!(fs::read(&parent)?, before);
+    assert_eq!(fs::read(&backup)?, previous_backup);
+    let mut updated = expected;
+    updated.money += 1;
+    target.save_game(&destination, updated.clone())?;
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        &target,
+        &destination,
+        |_| { panic!("an existing First Light save must take precedence") }
+    )?);
+    assert_eq!(target.load_save(&destination)?, updated);
+    Ok(())
+}
+
+fn check_sources(parent: &CrystalRuntime, target: &CrystalRuntime) -> Result<()> {
+    let suffix = "+realtime-clock+player-customization";
+    let id = parent.modpack().id();
+    let counterpart = id
+        .strip_suffix(suffix)
+        .map_or_else(|| format!("{id}{suffix}"), str::to_owned);
+    let inherited = crystal_runtime::compatible_save_sources(parent)?;
+    let approved = crystal_runtime::compatible_save_sources(target)?;
+    let target_id = target.modpack().id();
+    let base = target_id.strip_suffix(suffix).unwrap_or(target_id);
+    let approved = if base.rsplit('+').next() == Some(northstar_friend::MANIFEST)
+        && target.data().moves.contains_key("HIVE_RIVET")
+    {
+        // The live Lakelight pair takes precedence over the Ice-Out parents.
+        &approved[2..]
+    } else {
+        &approved[..]
+    };
+    assert_eq!(approved.len(), inherited.len() + 2);
+    let source = &approved[0];
+    assert_eq!(source.modpack_id, id);
+    assert_eq!(source.modpack_hash, parent.modpack().hash());
+    assert_eq!(source.content_hash, parent.pack_identity().content_hash);
+    assert_eq!(approved[1].modpack_id, counterpart);
+    assert_ne!(approved[1].modpack_hash, source.modpack_hash);
+    assert_ne!(approved[1].content_hash, source.content_hash);
+    for (actual, expected) in approved[2..].iter().zip(&inherited) {
+        assert_eq!(actual.modpack_id, expected.modpack_id);
+        assert_eq!(actual.modpack_hash, expected.modpack_hash);
+        assert_eq!(actual.content_hash, expected.content_hash);
+    }
+    Ok(())
+}
+
+fn check_wilds_copy(parent_var: &str, target_var: &str, marker: &str) -> Result<()> {
+    let (_, parent) = load(parent_var)?;
+    let (assets, target) = load(target_var)?;
     let suffix = "+realtime-clock+player-customization";
     let id = parent.modpack().id();
     let raw = id.strip_suffix(suffix).unwrap_or(id);
     assert!(raw.ends_with("+northstar-mothlight-v1"));
     let edition = if raw == id { "" } else { suffix };
-    assert_eq!(
-        target.modpack().id(),
-        format!("{raw}+northstar-harbor-v1{edition}")
-    );
+    assert_eq!(target.modpack().id(), format!("{raw}{marker}{edition}"));
     assert_ne!(parent.modpack().hash(), target.modpack().hash());
     assert_ne!(
         parent.pack_identity().content_hash,
@@ -51,25 +507,14 @@ fn harbor_copies_the_exact_wilds_checkpoint_once() -> Result<()> {
         Some("MUSIC_MN_ARTIST_POINT")
     );
 
-    let inherited = crystal_runtime::compatible_save_sources(&parent)?;
-    let approved = crystal_runtime::compatible_save_sources(&target)?;
-    assert_eq!(approved.len(), inherited.len() + 2);
-    let source = &approved[0];
-    assert_eq!(source.modpack_id, id);
-    assert_eq!(source.modpack_hash, parent.modpack().hash());
-    assert_eq!(source.content_hash, parent.pack_identity().content_hash);
-    for (actual, expected) in approved[2..].iter().zip(&inherited) {
-        assert_eq!(actual.modpack_id, expected.modpack_id);
-        assert_eq!(actual.modpack_hash, expected.modpack_hash);
-        assert_eq!(actual.content_hash, expected.content_hash);
-    }
+    check_sources(&parent, &target)?;
 
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let root = env::temp_dir().join(format!("harbor-{}-{nonce}", std::process::id()));
+    let root = env::temp_dir().join(format!("wilds{marker}-{}-{nonce}", std::process::id()));
     fs::create_dir(&root)?;
     let slots = TemporarySlots(root);
     let previous = slots.0.join("wilds.crystalsave");
-    let destination = slots.0.join("harbor.crystalsave");
+    let destination = slots.0.join("target.crystalsave");
     let (mut fixture, _) = parent.data().start_overworld_session_at_runtime_tile(
         "MnR01C00R00",
         TilePosition::new(0, 24),
@@ -91,11 +536,8 @@ fn harbor_copies_the_exact_wilds_checkpoint_once() -> Result<()> {
         &target,
         &destination,
         |candidate| {
-            if candidate.modpack_hash == source.modpack_hash {
-                previous.clone()
-            } else {
-                slots.0.join("absent.crystalsave")
-            }
+            assert_eq!(candidate.modpack_hash, parent.modpack().hash());
+            previous.clone()
         }
     )?);
     let mut migrated = target.load_save(&destination)?;
@@ -108,7 +550,7 @@ fn harbor_copies_the_exact_wilds_checkpoint_once() -> Result<()> {
     assert!(crystal_runtime::prepare_runtime_save_slot(
         &target,
         &destination,
-        |_| { panic!("an existing Harbor save must take precedence") }
+        |_| { panic!("an existing {marker} save must take precedence") }
     )?);
     assert_eq!(target.load_save(&destination)?.money, expected.money + 1);
     // Continue resolves the new map theme without rewriting the old save or taking input.

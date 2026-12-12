@@ -20,7 +20,7 @@ const BENCH: [u16; 16] = [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 0x35, 0x5b, 6, 6, 0x9d, 
 #[derive(Clone, Copy)]
 enum Landmark {
     Bench,
-    Heron,
+    Portage,
     JackPine,
     Palisade,
     Crag,
@@ -36,7 +36,7 @@ fn landmark(frame: &VisualWorldFrame, tile: &VisualTile) -> Option<Landmark> {
     // One walking square is two source cells. These are the NW corners
     // of the complete 2x2 wall plots on the original map, even across seams.
     Some(match (map, local.to_array()) {
-        ("MnBoundarySafariC00R02", [68, 12]) => Landmark::Heron,
+        ("MnBoundarySafariC00R02", [68, 12]) => Landmark::Portage,
         ("MnBoundarySafariC00R00", [68, 52]) => Landmark::JackPine,
         ("MnBoundarySafariC01R00", [104, 72]) => Landmark::Palisade,
         ("MnBoundarySafariC01R00", [108, 72]) => Landmark::Crag,
@@ -149,7 +149,7 @@ pub(super) fn append(
     };
     match site {
         Landmark::Bench => model.bench(),
-        Landmark::Heron => model.heron(),
+        Landmark::Portage => model.portage(),
         Landmark::JackPine => model.pine(),
         Landmark::Palisade => model.palisade(),
         Landmark::Crag => model.crag(),
@@ -377,52 +377,76 @@ impl Model<'_> {
         );
     }
 
-    // A blue heron on a sun-warmed rock, bent into a fishing crouch.
-    fn heron(&mut self) {
-        const BLUE: Paint = [0.209, 0.389, 0.553];
-        const INK: Paint = [0.012, 0.032, 0.071];
-        const GOLD: Paint = [1., 0.47, 0.034];
+    // A pair of varnished paddles lashed to the granite cairn. The orange
+    // bands pick up the flag on the nearby camp journal.
+    fn portage(&mut self) {
         self.stone([0., 0., 0.], [1.41, 0.88, 1.09], GRANITE);
         self.stone([-0.98, 0., 0.79], [0.57, 0.37, 0.51], LICHEN);
-        for dx in [-0.24, 0.24] {
-            self.stave([dx, 0.82, dx], [dx + 0.23, 1.58, dx], [0.055, 0.063], INK);
+        self.stone([0., 0.79, -0.11], [1.16, 0.66, 0.88], [0.49, 0.33, 0.25]);
+        self.stone([0.05, 1.36, -0.17], [0.83, 0.53, 0.69], GRANITE);
+        self.stone([0., 1.83, -0.11], [0.54, 0.31, 0.45], LICHEN);
+        self.stave([0., 1.93, 0.], [0., 2.98, 0.], [0.214, 0.19], BARK);
+        for side in [-1., 1.] {
+            let shaft = Vec3::new(0.6 * side, 0.8, 0.);
+            let across = Vec3::new(0.8, -0.6 * side, 0.);
+            let center = Vec3::new(0., 2.59, 0.43 + side * 0.092);
+            let grip = center - shaft * 1.62;
             self.stave(
-                [dx + 0.23, 1.55, dx],
-                [dx + 0.13, 2.42, dx],
-                [0.066, 0.09],
-                INK,
+                grip.to_array(),
+                (center + shaft * 0.88).to_array(),
+                [0.073, 0.093],
+                BIRCH,
             );
+            self.stave(
+                (grip - across * 0.19).to_array(),
+                (grip + across * 0.19).to_array(),
+                [0.103; 2],
+                CEDAR,
+            );
+            // Four facets around the raised spine close the edges on both
+            // faces of the blade. Adjacent bands share their section.
+            let section = |distance: f32, width: f32| {
+                let p = center + distance * shaft;
+                let rib = across * width;
+                let seam = Vec3::Z * 0.087;
+                [p - rib, p + seam, p + rib, p - seam]
+            };
+            let mut lower = section(0.76, 0.083);
+            for (distance, width, paint) in [
+                (1.19, 0.31, CEDAR),
+                (1.87, 0.34, LAKE),
+                (1.97, 0.33, IVORY),
+                (2.17, 0.28, [0.91, 0.37, 0.035]),
+                (2.29, 0.14, CEDAR),
+            ] {
+                let upper = section(distance, width);
+                for i in 0..4 {
+                    let j = (i + 1) % 4;
+                    self.face(
+                        [lower[i], lower[j], upper[j], upper[i]],
+                        shade(paint, [1.19, 0.85, 0.71, 0.96][i]),
+                    );
+                }
+                lower = upper;
+            }
+            self.face(lower, BIRCH);
         }
-        self.mass(
-            &[
-                [0.1, 2.05, 0., 0.41, 0.29],
-                [0.2, 2.49, 0., 1.03, 0.57],
-                [0.34, 2.84, 0., 0.84, 0.45],
-                [0.27, 2.99, 0., 0.47, 0.20],
-            ],
-            BLUE,
-        );
-        for s in [-1., 1.] {
+        for height in [2.49, 2.65] {
             self.stave(
-                [-0.10, 2.74, s * 0.435],
-                [1.41, 2.30, s * 0.22],
-                [0.154, 0.026],
-                INK,
+                [-0.23, height, 0.62],
+                [0.23, height + 0.03, 0.62],
+                [0.057; 2],
+                IVORY,
             );
-        }
-        self.stave([-0.43, 2.50, 0.], [-0.74, 3.02, 0.], [0.239, 0.165], IVORY);
-        self.stave([-0.75, 2.97, 0.], [-0.11, 3.83, 0.], [0.16, 0.12], IVORY);
-        self.stave([-0.11, 3.78, 0.], [-0.51, 4.26, 0.], [0.12, 0.155], IVORY);
-        self.stone([-0.52, 4.05, 0.], [0.43, 0.45, 0.285], IVORY);
-        self.stave([-0.69, 4.43, 0.], [0.54, 4.14, 0.], [0.117, 0.019], INK);
-        self.stave([-0.83, 4.22, 0.], [-1.91, 3.98, 0.], [0.115, 0.013], GOLD);
-        for s in [-1., 1.] {
             self.stave(
-                [-0.71, 4.31, s * 0.23],
-                [-0.71, 4.31, s * 0.29],
-                [0.073, 0.06],
-                INK,
+                [-0.23, height, -0.2],
+                [0.23, height, -0.2],
+                [0.057; 2],
+                IVORY,
             );
+            for x in [-0.21, 0.21] {
+                self.stave([x, height, -0.16], [x, height, 0.62], [0.057; 2], IVORY);
+            }
         }
         for x in [-1.42, -1.05, 1., 1.43] {
             let z = if x > 0. { -0.27 } else { -0.91 };
@@ -767,6 +791,21 @@ mod tests {
                     "spill at {map} {x},{y}: {px},{py},{pz}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn portage_marker_keeps_both_paddles_above_the_cairn() {
+        let mesh = scene(&plot("MnBoundarySafariC00R02", 34, 6));
+        assert_eq!(mesh.footing_heights, [11.; 20]);
+        assert!(mesh.solid.quad_count() <= 540);
+        for side in [-1., 1.] {
+            let tip = mesh
+                .solid
+                .positions
+                .iter()
+                .any(|&[x, y, z]| (x - 16.) * side > 9. && y > 11. + 4.3 * 8. && z > 16.);
+            assert!(tip, "missing paddle at side {side}");
         }
     }
 

@@ -73,7 +73,7 @@ fn main() -> Result<()> {
             // Explicit opt-in for authored save transactions during a review.
             // Omit it to keep ordinary read-only captures unchanged.
             quick_save_path,
-            window_title: Some("Geothite | saved companion session capture".into()),
+            window_title: Some("Geothite | saved session capture".into()),
             ..Default::default()
         },
     )?;

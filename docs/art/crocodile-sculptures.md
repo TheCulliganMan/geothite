@@ -4,14 +4,6 @@ The [October 20 reference and posture revision](crocodile-geodude-fidelity.md)
 supersedes the neutral geometry, pose, counts and pins in the historical
 records below.
 
-Current camera/follower follow-up: The shared trainer-eye and physical following-distance change now exposes
-Feraligatr’s eyes above its jaw in the reviewed ordinary first-person view
-at the original 2.3114 m size. Broader world/scenery acceptance remains open.
-See [physical companion spacing](pokemon-following-distance.md) for the
-current checks, captures and remaining limitations. Earlier review records
-below retain their original evidence and conclusions.
-
-
 ## Canonical authoring and runtime registration
 
 `tools/crocodile_sculpt.py` preserves the distinct continuous juvenile body and

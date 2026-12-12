@@ -17,6 +17,8 @@ mod crowns;
 mod fringe;
 mod spray;
 
+pub(crate) use fringe::CrownDetail;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum Tree {
@@ -109,7 +111,7 @@ impl Tree {
         base: f32,
         tile: f32,
         at: [i32; 2],
-    ) {
+    ) -> CrownDetail {
         let [west, east, north, south] = bounds;
         let spacing = (east - west).min(south - north);
         let offset = super::grove_trunk_offset(at, spacing);
@@ -126,7 +128,7 @@ impl Tree {
             phase: shape.turn + shape.height * 6.8,
         };
         let first = mesh.positions.len();
-        self.append_tree(mesh, &tree, spacing);
+        let detail = self.append_tree(mesh, &tree, spacing);
         // A cantilever bends most at the tip. All coincident branch and
         // leaf vertices receive the same flex, including prototype seams.
         let stiffness = match self {
@@ -141,17 +143,23 @@ impl Tree {
                 tree.height * stiffness * t * t,
             ];
         }
+        detail
     }
 
-    fn append_tree(self, mesh: &mut SurfaceMeshData, tree: &Canopy, spacing: f32) {
+    fn append_tree(self, mesh: &mut SurfaceMeshData, tree: &Canopy, spacing: f32) -> CrownDetail {
         let root = tree.root;
         tree.roots(mesh, self, spacing);
         let first = mesh.positions.len();
         if crate::mesh::atlas_groves::append(mesh, self, root, tree.width, tree.height, tree.phase)
         {
-            tree.fringe(mesh, first, self);
-            return;
+            return tree.fringe(mesh, first, self);
         }
+        self.append_native(mesh, tree, spacing);
+        CrownDetail::FullOnly
+    }
+
+    fn append_native(self, mesh: &mut SurfaceMeshData, tree: &Canopy, spacing: f32) {
+        let root = tree.root;
         match self {
             Self::WhitePine | Self::SnowPine => {
                 return tree.white_pine(mesh, self == Self::SnowPine);
@@ -481,6 +489,27 @@ mod tests {
             }
         }
         assert_eq!(GroveFamily::from_code(u8::MAX), None);
+    }
+
+    #[test]
+    fn only_atlas_conifers_have_a_distant_crown() {
+        for tree in Tree::ALL {
+            let mut mesh = TerrainMeshData::default();
+            let detail = foliage::append_family_canopy(
+                &mut mesh,
+                [-1., 1., -1., 1.],
+                7.,
+                1.,
+                [4, 6],
+                [false; 4],
+                GroveFamily::Minnesota { tree, kanto: true },
+            );
+            assert_eq!(
+                detail.distant(&mesh.solid).is_some(),
+                matches!(tree, Tree::AtlasSpruce | Tree::AtlasCedar),
+                "{tree:?}"
+            );
+        }
     }
 
     #[test]

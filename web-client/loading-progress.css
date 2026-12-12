@@ -71,7 +71,6 @@
   filter: drop-shadow(0 4px 12px #06092088);
 }
 .game-title svg { display: block; width: 100%; }
-.game-title text { filter: drop-shadow(0 1px 1px #05152d); }
 .transfer-panel {
   padding: 12px max(16px, 4cqw) clamp(18px, 6cqh, 90px);
   bottom: 0;
@@ -189,6 +188,19 @@
   #loading .asset-progress { line-height: 1.25; }
   #loading .asset-progress strong { font-size: 10px; }
   #loading .asset-progress span { font-size: 10px; }
+}
+/* Between the thumb controls the whole LCD can be just 160px wide. Keep
+   every named progress bar visible and leave byte details accessible. */
+@container (max-width: 224px) {
+  #loading .asset-progress { grid-template-columns: 1fr; }
+  #loading .asset-progress span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #loading-message { font-size: 12px; }
 }
 @container (max-height: 240px) and (min-width: 320px) {
   .transfer-panel { padding-block: 4px; }

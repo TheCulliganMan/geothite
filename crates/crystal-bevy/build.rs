@@ -1,17 +1,18 @@
-//! Prepare graphical follower poses and reserve stack space for graphical startup.
+//! Prepare graphical assets and reserve stack space for graphical startup.
 
 use std::path::PathBuf;
 
-#[path = "build/follower_poses.rs"]
-mod follower_poses;
+#[path = "build/trainer_portraits.rs"]
+mod trainer_portraits;
 
 fn main() -> anyhow::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
     if std::env::var_os("CARGO_FEATURE_BEVY_SHELL").is_some() {
-        println!("cargo:rerun-if-changed=build/follower_poses.rs");
+        println!("cargo:rerun-if-changed=build/trainer_portraits.rs");
         let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?).join("../..");
         let out = PathBuf::from(std::env::var("OUT_DIR")?);
-        follower_poses::compile(&root, &out)?;
+        trainer_portraits::compile(&root, &out)?;
+        compile_creator_welcome(&root, &out)?;
     }
     if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32") {
         // The default 1 MiB WebAssembly stack is smaller than nested startup,
@@ -27,6 +28,45 @@ fn main() -> anyhow::Result<()> {
         // only. MSVC reserves address space here and commits pages on demand.
         println!("cargo:rustc-link-arg-bin=crystal-bevy=/STACK:67108864");
         println!("cargo:rustc-link-arg-examples=/STACK:67108864");
+    }
+    Ok(())
+}
+
+// Existing packs still ask for a name between the last two portraits. Ship
+// only the revised greeting and send-off with the editor, keeping the pack's
+// own middle scenes, including the cry and its acknowledgement boundary.
+fn compile_creator_welcome(root: &std::path::Path, out: &std::path::Path) -> anyhow::Result<()> {
+    let path = root.join("planning/minnesota/story.json");
+    println!("cargo:rerun-if-changed={}", path.display());
+    let story: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?)?;
+    let welcome = &story["intro_revision"]["welcome"];
+    for (file, labels) in [
+        ("greeting.txt", &["OakText1"][..]),
+        ("departure.txt", &["OakText6", "OakText7"][..]),
+    ] {
+        let mut pages = Vec::new();
+        for &label in labels {
+            let entries: Vec<Vec<String>> = serde_json::from_value(welcome[label].clone())?;
+            anyhow::ensure!(!entries.is_empty(), "empty welcome text {label}");
+            for lines in entries {
+                anyhow::ensure!((1..=2).contains(&lines.len()), "invalid page in {label}");
+                for line in &lines {
+                    let expanded = line
+                        .replace("<PLAYER>", "1234567")
+                        .replace("#MON", "POKEMON");
+                    anyhow::ensure!(
+                        (1..=18).contains(&expanded.len())
+                            && expanded.is_ascii()
+                            && !expanded
+                                .chars()
+                                .any(|c| c.is_control() || matches!(c, '"' | '<' | '>')),
+                        "invalid welcome line in {label}: {line}"
+                    );
+                }
+                pages.push(lines.join("\n"));
+            }
+        }
+        std::fs::write(out.join(file), pages.join("\n\n"))?;
     }
     Ok(())
 }

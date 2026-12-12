@@ -1,0 +1,51 @@
+// Canvas Sails • Grand Marais, D major. Two broad beats to the bar.
+// Headwaters in the sunshine. The small answering figure is a boat rocking.
+@master 3
+@pulse 2 1
+@mix 11 8 2 0
+A4:4 F#4:2 G4:2 D4:4 | -:4 D4:2 E4:2 A3:2 F#3:2 | D2:6 A2:3 D3:3 | u.......c...
+-:2 A3 D4 F#4:2 A4:5~ - | B3:4 A3:2 D4:3 E4:2 - | G2:5 - A2:3 C#3:3 | ....b.....c.
+@loop
+// A line out from the dock. Delay the answer until the high note.
+@pulse 2 1
+@mix 11 8 2 0
+A4:4 F#4:2 G4:2 D4:4 | -:3 D4:3 B3:2 A3:2 F#3:2 | D2:5 - A2:4 C#3:2 | u.......b...
+F#4:2 A4 B4:5= -:2 F#4 G4 | D4:3 F#4:3 D4:2 C#4:2 D4:2 | B2:5 - F#2:3 A2:3 | ....c.b.....
+A4:3 F#4 G4:2 E4:5 - | C#4:4 E4:2 C#4:3 - A3 B3 | A2:5 - E3:3 A2:3 | u.......b...
+D4:6= -:3 A3 B3 C#4 | F#3:3 A3 D4:2 F#4:3 E4:3 | D2:4 A2:2 D3:3 C3:3 | ......u...c.
+D4:3 G4 B4:2 D5:4 B4:2 | B3:3 D4:3 G4:4 F#4:2 | G2:5 - D3:3 G2:3 | u.....b...c.
+A4:5 - F#4:3 D4:2 E4 | F#4:3 E4:2 D4 A3:3 F#3:3 | F#2:6 A2:3 D3:3 | ...c....b...
+G4:4 E4:2 F#4:3 A4:3 | B3:3 D4 B3:2 A3:3 D4:3 | E2:4 B2:2 F#2:4 A2:2 | u.....u...b.
+E4:4= -:2 -:3 B3 C#4 E4 | C#4:2 A3 E3:3 A3:2 B3 C#4:3 | A2:5 E3 A2:3 G2:3 | ......b....c
+// The melody climbs to the point. The other pulse brings it home.
+@pulse 1 2
+@mix 11 9 2 0
+F#4:3 A4 D5:2 C#5:2 A4:4 | D4:3 F#4:3 E4:2 C#4:4 | D2:5 - E2:3 A2:3 | u.....b.....
+B4:4 D5:2 F#5:4~ E5 D5 | -:3 D4:3 A4:3 G4:3 | B2:6 F#2:3 A2:3 | ...c..u...b.
+E5:3 C#5 A4:2 G4:3 F#4 E4:2 | G4:3 E4 C#4:2 B3:3 A3 G3:2 | A2:5 E3 C#3:3 A2:3 | u.......b...
+F#4:6= -:4 F#4 A4 | D4:3 A3 F#3:2 A3:3 D4:3 | D3:5 - C3:3 A2:3 | ......u...c.
+B4:4 A4:2 G4:3 B4 D5:2 | D4:4 C4:2 B3:3 D4 G4:2 | G2:4 D3:2 G2:3 A2:3 | u.....b.....
+C#5:3 A4 F#4:2 E4:4 F#4 G4 | E4:4 D4:2 C#4:4 A3:2 | F#2:5 - C#3:3 F#2:3 | ...c..b.....
+A4:4 F#4:2 G4:2 D4:4 | F#4:3 D4 A3:2 B3:2 F#3:4 | B2:5 - E2:3 B2:3 | u.....u...b.
+E4:4 D4 C#4 D4:6= | A3:3 G3 E3:2 F#3:3 A3:3 | A2:6 D2:4 A2:2 | u.....b.....
+// The wind fills the canvas. The low voice takes the call against the picked strings.
+@speed 7
+@pulse 1 2
+@mix 10 9 2 2
+D5:2 B4 G4:2 B4 D5:3 -:3 | G3:3 B3:3 D4:2 G4 B4:3 | A2:4 F#2:2 G2:2 D2:4 | u..c..b...c.
+C#5:2 A4 E4:2 G4 B4:3 A4:3 | A3:3 C#4:3 E4:3 C#4:3 | E2:4 C#2:2 D2:3 A2:3 | ...c..u...b.
+B4:2 F#4 D4:2 F#4 B4:2 F#4 D5:3 | B3:3 D4:3 F#4:3 A4:3 | B2:4 A2:2 F#2:3 D2:3 | u..c..b...c.
+C#5:2 A4 E4:2 A4 E5:4 D5 C#5 | E4:3 C#4:3 A4:4 G4 E4 | A2:3 E2:3 C#2:3 E2:3 | ...c..u...b.
+D5:3 C#5 B4:2 A4:2 B4 D5:3 | G4:2 D4 B3:2 D4 G4:3 B4:3 | G2:4 D3:2 B2:3 G2:3 | u..c..b...c.
+E5:3 D5 C#5:2 B4:2 C#5 E5:3 | A4:2 E4 C#4:2 E4 A4:3 C#5:3 | A2:4 E3:2 C#3:3 A2:3 | u..c..b...c.
+F#5:4 E5:2 D5:2 A4:4 | A4:2 F#4 D4:2 F#4 A4:3 F#4:3 | B2:4 F#2:2 D2:3 A2:3 | u.....b...c.
+@speed 8
+G4:4 B4:2 E5:2 D5 C#5:3 | B3:3 E4:3 G4:3 E4:3 | E2:4 B2:2 A2:4 G2:2 | ...c..u..b..
+// Last light. A borrowed minor fourth, the title call, then a breath at the bar line.
+@speed 9
+@pulse 2 1
+@mix 11 8 2 0
+D5:5= - A4:3 F#4:3 | F#4:3 A4:2 G4 F#4:3 D4:3 | D2:6 A2:5 - | u.......b...
+B4:3 A4 G4:2 E4:4 -:2 | D4:3 C4 B3:2 G3:3 E3:3 | G2:6 E2:4 G2:2 | ......b.....
+A4:4 F4:2 G4:2 D4:4 | -:3 A3:3 A#3:2 A3:4 | D2:6 G2:4 F2:2 | u.......b...
+E4:4 D4 C#4 D4:4 -:2 | G3:3 B3 A3:2 F#3:3 E3 D3:2 | A2:5 - D2:3 A2:2 - | ......u...c.

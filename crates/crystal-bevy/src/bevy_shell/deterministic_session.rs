@@ -375,10 +375,12 @@ fn apply_keyboard_input(
     runtime_shell.lcd_animation_frame = runtime_shell
         .lcd_animation_frame
         .wrapping_add(u64::from(elapsed_input_ticks));
-    if runtime_shell.pending_name_input.as_ref().is_some_and(|input|
-        previous_lcd_frame / 4 != runtime_shell.lcd_animation_frame / 4
-        || (input.label == "POKéMON'S NAME?"
-            && previous_lcd_frame / 18 != runtime_shell.lcd_animation_frame / 18)) {
+    if let Some(input) = &runtime_shell.pending_name_input
+        && ((!startup_policy::is_minnesota(&runtime_shell.runtime)
+            && previous_lcd_frame / 4 != runtime_shell.lcd_animation_frame / 4)
+            || (visible_nickname_input(input)
+                && previous_lcd_frame / 18 != runtime_shell.lcd_animation_frame / 18))
+    {
         // Naming cursor/icon animations have no semantic game-state change.
         // Wake the retained renderer only when their source phase changes.
         mark_runtime_presentation_dirty(&mut runtime_shell);

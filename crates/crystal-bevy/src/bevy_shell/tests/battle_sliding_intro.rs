@@ -153,8 +153,8 @@ fn battle_sliding_intro_clips_first_frame_at_lcd_edges() {
             handle: Handle::default(),
             size: Vec2::splat(48.0),
         };
-        spawn_battle_sliding_intro_pic(&mut commands, &enemy, -48.0, 0.0);
-        spawn_battle_sliding_intro_pic(&mut commands, &player, 158.0, 48.0);
+        spawn_battle_portrait(&mut commands, &enemy, Vec2::new(-48.0, 0.0), 3.0, None);
+        spawn_battle_portrait(&mut commands, &player, Vec2::new(158.0, 48.0), 3.0, None);
     });
     app.update();
     let world = app.world_mut();
@@ -176,6 +176,150 @@ fn battle_sliding_intro_clips_first_frame_at_lcd_edges() {
             Rect::new(48.0, 0.0, 56.0, 56.0)
         ]
     );
+}
+
+#[test]
+fn trainer_exits_crop_both_portraits_until_the_last_column_leaves_the_lcd() {
+    use crate::core::battle::turn::BattleSide;
+    use bevy::ecs::world::CommandQueue;
+
+    let mut art = RenderedTilesetArt::default();
+    let mut images = Assets::<Image>::default();
+    let root = AssetRoot::new(".");
+    let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
+    for (side, id, width, x, y) in [
+        (BattleSide::Player, "player", 48.0, 16.0, 48.0),
+        (BattleSide::Enemy, "opponent", 56.0, 96.0, 0.0),
+    ] {
+        art.intro_cache.insert(
+            IntroArtKey {
+                asset_id: id.into(),
+            },
+            SpriteFrame {
+                handle: Handle::default(),
+                size: Vec2::splat(width),
+            },
+        );
+        let mut exit = VisibleTrainerExitAnimation {
+            side,
+            frame: 0,
+            send_out_after: false,
+        };
+        for frame in 0..exit.total_frames() {
+            exit.frame = frame;
+            let mut world = World::new();
+            let mut queue = CommandQueue::default();
+            let left = PLAYFIELD_LEFT + x * scale + exit.x_offset();
+            let top = PLAYFIELD_TOP - y * scale;
+            spawn_battle_trainer_marker(
+                &mut Commands::new(&mut queue, &world),
+                &mut art,
+                &root,
+                &mut images,
+                id,
+                Vec3::new(left, top, 3.0),
+            )
+            .expect("cached trainer portrait");
+            queue.apply(&mut world);
+
+            let mut portraits =
+                world.query_filtered::<(&Sprite, &Transform), With<BattlePortraitMarker>>();
+            if frame >= 21 {
+                assert_eq!(portraits.iter(&world).count(), 0, "{side:?} frame {frame}");
+                continue;
+            }
+            let (sprite, transform) = portraits.single(&world).expect("partially visible trainer");
+            let visible = width.min(f32::from(7 - frame / 3) * 8.0);
+            let start = if side == BattleSide::Player {
+                width - visible
+            } else {
+                0.0
+            };
+            assert_eq!(
+                sprite.rect,
+                Some(Rect::new(start, 0.0, start + visible, width))
+            );
+            let size = Vec2::new(visible, width) * scale;
+            assert_eq!(sprite.custom_size, Some(size));
+            assert_eq!(
+                transform.translation.x,
+                left.max(PLAYFIELD_LEFT) + size.x * 0.5
+            );
+            assert_eq!(transform.translation.y, top - size.y * 0.5);
+        }
+    }
+}
+
+#[test]
+#[cfg(feature = "fullscreen-scaling")]
+fn fullscreen_battle_clips_the_final_pass_and_restores_the_window() {
+    use bevy::camera::{CameraOutputMode, ClearColorConfig};
+
+    let mut app = App::new();
+    app.add_systems(PostUpdate, sync_fullscreen_scaling);
+    let window = app
+        .world_mut()
+        .spawn((Window::default(), bevy::window::PrimaryWindow))
+        .id();
+    let camera = app.world_mut().spawn((Camera2d, MainCameraMarker)).id();
+    let camera_state = |app: &App| {
+        let camera = app.world().get::<Camera>(camera).expect("main camera");
+        camera
+            .viewport
+            .as_ref()
+            .map(|v| (v.physical_position, v.physical_size))
+    };
+    app.update();
+    assert_eq!(camera_state(&app), None, "field spans the window");
+    let canvas = app.world_mut().spawn(FixedBattleCanvasMarker).id();
+    for (width, height, origin, size) in [
+        (1920, 1080, (400, 36), (1120, 1008)),
+        (321, 569, (0, 140), (320, 288)),
+        (640, 576, (0, 0), (640, 576)),
+    ] {
+        app.world_mut()
+            .get_mut::<Window>(window)
+            .expect("window")
+            .resolution = WindowResolution::new(width, height).with_scale_factor_override(1.0);
+        app.update();
+        assert_eq!(
+            camera_state(&app),
+            Some((UVec2::from(origin), UVec2::from(size)))
+        );
+        assert!(matches!(
+            app.world().get::<Camera>(camera).expect("main camera").output_mode,
+            CameraOutputMode::Write { clear_color: ClearColorConfig::Custom(color), .. }
+                if color == Color::BLACK
+        ));
+    }
+    #[cfg(feature = "voxel-view")]
+    {
+        use crystal_voxel_view::BattleViewStatus;
+        app.init_resource::<BattleViewStatus>();
+        app.world_mut().resource_mut::<BattleViewStatus>().active = true;
+        app.update();
+        assert_eq!(
+            camera_state(&app),
+            None,
+            "modeled battle HUD spans the window"
+        );
+        app.world_mut().resource_mut::<BattleViewStatus>().active = false;
+        app.update();
+        assert!(camera_state(&app).is_some());
+    }
+    app.world_mut().despawn(canvas);
+    app.update();
+    assert_eq!(camera_state(&app), None);
+    assert!(matches!(
+        app.world()
+            .get::<Camera>(camera)
+            .expect("main camera")
+            .output_mode,
+        CameraOutputMode::Write {
+            clear_color: ClearColorConfig::Default,
+            ..
+        }
+    ));
 }
 
 #[test]

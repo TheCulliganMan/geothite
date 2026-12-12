@@ -6,7 +6,6 @@ use bevy::image::ImageSampler;
 use bevy::prelude::{Assets, Image, Vec2};
 use crystal_assets::AssetRoot;
 use image::{Rgba, RgbaImage};
-use sha2::{Digest, Sha256};
 
 use crate::core::models::pokemon::Pokemon;
 
@@ -77,7 +76,7 @@ pub(super) fn load(
     if sprite_id.starts_with(PARTY_PREFIX) {
         return Ok(None);
     }
-    let Some((source, palette)) = read_source(assets, sprite_id, None)? else {
+    let Some((source, palette)) = read_source(assets, sprite_id)? else {
         return Ok(None);
     };
     Ok(Some(super::moving_sprite_art(|frame, mirror| {
@@ -119,7 +118,7 @@ pub(super) fn load_party_frames(
     sprite_id: &str,
     images: &mut Assets<Image>,
 ) -> Result<Option<[SpriteFrame; 2]>> {
-    let Some((source, palette)) = read_source(assets, sprite_id, None)? else {
+    let Some((source, palette)) = read_source(assets, sprite_id)? else {
         return Ok(None);
     };
     let step = if sprite_id.starts_with(PARTY_PREFIX) {
@@ -132,11 +131,7 @@ pub(super) fn load_party_frames(
     })))
 }
 
-pub(super) fn read_source(
-    assets: &AssetRoot,
-    sprite_id: &str,
-    walking_banks: Option<&[&str]>,
-) -> Result<Option<(RgbaImage, Palette)>> {
+fn read_source(assets: &AssetRoot, sprite_id: &str) -> Result<Option<(RgbaImage, Palette)>> {
     let (key, stem, count) = if let Some(key) = sprite_id.strip_prefix(PREFIX) {
         (key, "overworld", FRAME_COUNT)
     } else if let Some(key) = sprite_id.strip_prefix(PARTY_PREFIX) {
@@ -156,14 +151,6 @@ pub(super) fn read_source(
     let root = root_for(assets, token);
     let bytes = crate::read_runtime_asset(root.join(format!("{stem}.2bpp")))
         .with_context(|| format!("read species {stem} bank {token}"))?;
-    // An installed walking replacement owns its silhouette. Older releases
-    // with only a two-frame menu icon can supply its field palette instead.
-    if count == FRAME_COUNT
-        && let Some(banks) = walking_banks
-        && !banks.contains(&format!("{:x}", Sha256::digest(&bytes)).as_str())
-    {
-        return Ok(None);
-    }
     let palette_bytes = crate::read_runtime_asset(root.join(&palette_file))
         .with_context(|| format!("read species overworld palette {token}/{palette_file}"))?;
     let palette = decode_palette(&palette_bytes)?;

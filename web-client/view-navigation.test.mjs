@@ -29,7 +29,7 @@ test('a minimal client hides 3D navigation and rejects clicks after loading-time
  dom.window.close();
 });
 
-test('Minnesota starts in 3D even after a forced 2D preference and remembers explicit switches',()=>{
+test('Minnesota starts in 3D without recording a preference until the player chooses',()=>{
  const dom=new JSDOM(markup.replace('</nav>','<button id="tui-style-toggle"></button></nav>')+
   '<canvas></canvas><button id="view-toggle"></button><details data-voxel-controls></details>'+
   '<div id="tui-surface"><pre id="tui-screen"></pre><canvas id="tui-canvas"></canvas></div>',
@@ -43,11 +43,13 @@ test('Minnesota starts in 3D even after a forced 2D preference and remembers exp
  const canvas=document.querySelector('canvas'),button=document.querySelector('#view-toggle');
  const controls=mountViewToggle(wasm,{button,canvas,storage});
  mountRendererViews(wasm,controls,{document,window,canvas});
- assert.equal(enabled.every(Boolean),true);
+ assert.deepEqual(enabled,[true,true]);
  assert.equal(document.body.dataset.view,'3d');
+ assert.equal(storage.getItem('crystal.display.mode.northstar.explicit'),null);
  assert.equal(document.querySelector('[data-view="3d"]').hidden,false);
  assert.equal(document.querySelector('[data-voxel-controls]').hidden,false);
  const savedView=()=>preferredRendererView({search:'',pathname:'/'},storage,false,true,true);
+ assert.equal(savedView(),'3d');
  document.querySelector('[data-view="2d"]').click();
  assert.equal(savedView(),'2d');assert.equal(enabled.at(-1),false);
  button.click();assert.equal(savedView(),'3d');assert.equal(enabled.at(-1),true);
@@ -55,6 +57,26 @@ test('Minnesota starts in 3D even after a forced 2D preference and remembers exp
  assert.equal(storage.getItem('crystal.display.voxel'),'false');
  assert.equal(preferredRendererView({search:'',pathname:'/tui/'},storage,false,true,true),'tui');
  assert.equal(preferredRendererView({search:'?view=2d',pathname:'/'},storage,false,true,true),'2d');
+ dom.window.close();
+});
+
+test('Northstar restores only chosen views and respects direct links',()=>{
+ const dom=new JSDOM(markup,{url:'https://game.test/'});
+ const storage=dom.window.localStorage;
+ const view=search=>preferredRendererView({search,pathname:'/'},storage,false,true,true);
+ assert.equal(view(''),'3d');
+ storage.setItem('crystal.display.mode.northstar','2d');
+ assert.equal(view(''),'2d');
+ assert.equal(view('?view=3d'),'3d');
+ storage.setItem('crystal.display.mode.northstar','tui');
+ assert.equal(view(''),'tui');
+ storage.setItem('crystal.display.mode.northstar.explicit','3d');
+ assert.equal(view(''),'3d');
+ assert.equal(view('?view=2d'),'2d');
+ assert.equal(view('?view=tui'),'tui');
+ storage.setItem('crystal.display.mode.northstar.explicit','2d');
+ assert.equal(view(''),'2d');
+ assert.equal(view('?view=3d'),'3d');
  dom.window.close();
 });
 

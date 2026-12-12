@@ -339,6 +339,12 @@ fn sync_visible_player_sprite(
             && frames.mirror_walking
             && scripted_skyfall_action_phase
                 .map_or(runtime_shell.player_walk_mirror_stride, |phase| phase == 3);
+        let (next, flip_x) = player_field::stride(
+            next,
+            flip_x,
+            frames.strides.as_ref(),
+            rendered.player_sprite_facing.unwrap_or(Direction::Down),
+        );
         if sprite.flip_x != flip_x {
             sprite.flip_x = flip_x;
         }

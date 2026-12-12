@@ -7,6 +7,7 @@ use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_solid_quad};
 
 #[path = "glacier_railway.rs"]
 mod glacier_railway;
+pub(crate) use glacier_railway::{has_track, rail_origin};
 
 fn block(mesh: &mut SurfaceMeshData, b: [f32; 6], ink: [f32; 3]) {
     let [w, e, y, h, n, s] = b;

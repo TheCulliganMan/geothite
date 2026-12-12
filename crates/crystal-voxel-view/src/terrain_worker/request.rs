@@ -56,7 +56,6 @@ struct Source {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 enum ActorId {
     Player,
-    Follower,
     Mount,
     Remote(u64),
     Object(u32),
@@ -171,7 +170,6 @@ impl Frame {
             .map(|actor| Actor {
                 id: match actor.id {
                     VisualActorId::Player => ActorId::Player,
-                    VisualActorId::PartyFollower => ActorId::Follower,
                     VisualActorId::SurfMount => ActorId::Mount,
                     VisualActorId::RemotePlayer(id) => ActorId::Remote(id),
                     VisualActorId::Object(id) => ActorId::Object(id),
@@ -427,7 +425,6 @@ impl Frame {
                     Ok(VisualActor {
                         id: match actor.id {
                             ActorId::Player => VisualActorId::Player,
-                            ActorId::Follower => VisualActorId::PartyFollower,
                             ActorId::Mount => VisualActorId::SurfMount,
                             ActorId::Remote(id) => VisualActorId::RemotePlayer(id),
                             ActorId::Object(id) => VisualActorId::Object(id),
@@ -585,7 +582,6 @@ mod tests {
         };
         for (i, id) in [
             VisualActorId::Player,
-            VisualActorId::PartyFollower,
             VisualActorId::SurfMount,
             VisualActorId::RemotePlayer(u64::MAX),
             VisualActorId::Object(u32::MAX),

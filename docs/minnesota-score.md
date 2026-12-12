@@ -5,33 +5,119 @@ Open **Music and Cry Explorer.html** in a browser. The linked edition reads its
 No local server is needed.
 
 Choose **Sound Effects** to browse the sounds used by Northstar. Search for a
-move such as **Magnetic Rail**, a place such as **Fair Grandstand**, or a
+move such as **Magnetic Rail**, a place such as **Winona**, or a
 sound such as **Enter Door**. Filter by category to hear related effects.
 **Play category** leaves a short pause between sounds. The heart saves a
 favorite, and the download button saves the selected sound as a WAV.
 
-The regional album opens on **Headwaters**, the title music after the
-opening film. Choose **MN · Routes** for all twenty roads in number order.
-**Route Reel.wav** plays the opening and the first eight bars of each theme.
+In First Light, **Music** opens on **Ice-Out**, the finite film score.
+The title has its own track, **Headwaters**. Search for **Reed** to hear
+**Second Guess**, then **Dare You Twice** to hear the four notes return in battle.
+
+| Scene | Music |
+| --- | --- |
+| Main menu and clock | Field Notes |
+| Character creation and naming | First Page |
+| Professor Tamarack and Jiglet | Then It Winked |
+| Bedroom | Screen Door Morning |
+| Josie’s photo stops | Six Frames Left |
+| Josie’s battles | Hold Still! |
+| Grand Marais and the shore gate | Canvas Sails |
+| Lighthouse and artist’s house | Harbor Lights |
+| Elite Four | Four Fronts |
+| Trainer approaches | Eyes Up and Across the Tracks |
+| Legendary battles | The River Runs Both Ways |
+| Healing machine | Right as Rain |
+| Credits and final card | Long Way Home, then Leave the Porch Light On |
+
+Choose **MN · Routes** for all twenty roads in number order.
 Try **Up Past the Orchard** on Route 1, **Along the Fence Line** on Route 2
 and **Last Light on the Steps** on the League approach.
 Try **Lake Street Saturday** in **MN · Towns**
 and **Tuck In** in **MN · Interiors**. **Play category** continues through
-the other tracks in the selected group. **Town Reel.wav** opens with
-**Harbor Lights** in Grand Marais, **River Lights** in International Falls
-and **After Hours** in Minneapolis.
+the other tracks in the selected group. Listen for the opening of
+**Headwaters** in **Canvas Sails**. In **Four Fronts**, the bass takes the
+riff, the lead hints at **Polaris Unbound** and the band accelerates into
+the Gym Leaders’ descending figure.
 
 The explorer lists only music used by Northstar. It includes Minnesota map
-music, the active regional title and the battle, travel and victory cues.
-Shared pack music from other regions stays out of the player. The opening
-film has its own one-shot music in the graphical client.
+music, story scenes, the active regional title and battle, travel and victory
+cues. Shared pack music from other regions stays out of the player.
 
 **Score** shows eight bars at a time. Select a bar number or scrub through the
 notes. The four part buttons isolate each instrument at the current position.
 The player disables parts that rest throughout the piece. **Loop start** skips
-the pickup. Use the main player's repeat control to loop the refrain.
+the pickup. **Hear loop** auditions the seam. The film and healing tracks
+play once in the game, so their scores omit the two loop controls.
 
-## Rebuilding a listening copy
+## Rebuilding First Light
+
+Start with the standard and hosted [Friend v02 packs](game-content.md#josies-field-test).
+Choose new ignored filenames for `RAW` and `HOSTED` and an empty directory
+outside the checkout for `LISTEN`. The publisher verifies both parent
+identities. Use the same client revision for Josie's cues and save migration.
+
+```sh
+cargo build --locked -p crystal-assets --features pack-authoring --bin pack_northstar_harbor --example sound_explorer
+BIN="${CARGO_TARGET_DIR:-target}/debug"
+"$BIN/pack_northstar_harbor" --first-light \
+  content-packs/minnesota-friend-v02.crystalpack \
+  content-packs/minnesota-friend-v02.hosted.crystalpack "$RAW" "$HOSTED"
+"$BIN/examples/sound_explorer" --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
+```
+
+The linked export contains 83 full mixes, 332 isolated parts, 225 cries and
+176 effects. To build just the Sounds directory for a separate Northstar
+preview, use a fresh destination.
+
+```sh
+node tools/stage-northstar-sounds.mjs "$LISTEN/Music and Cry Explorer.html" "$PREVIEW/northstar/sounds"
+```
+
+Set `CRYSTAL_FIRST_LIGHT_PARENT` and `CRYSTAL_FIRST_LIGHT_TARGET` to each
+matching Friend v02 and First Light pair in turn. The ignored `prairie_score`
+test `first_light_preserves_the_campaign_and_plays_every_opening` checks
+the compiled map assignments, PCM hashes, lengths, loop points and starts.
+Set `CRYSTAL_WINONA_TEST_PACK` to the scored edition for the Bevy
+`josie_music_` fixtures. They check dialogue, battle acceptance and all three
+starter choices.
+
+For a local shell mounted at `/northstar/`, set `NORTHSTAR_MOUNT=/northstar/`
+and `NORTHSTAR_CHROME=chrome`. Run
+`node tools/northstar-dex-audio-smoke.mjs http://127.0.0.1:3003`
+with the preview's port. The browser check covers desktop and touch, including
+the score, opening playback, loop returns, move effects and Pokédex cries.
+
+## Rebuilding the Ice-Out editions
+
+Use the two Mothlight Wilds parents with the verified Turnaround V12 donor.
+The Rust publisher checks all three archives. Choose new ignored pack names
+and an empty external listening folder. Keep the matching client source for
+scene dispatch and the new save identity.
+
+```sh
+cargo build --locked -p crystal-assets --features pack-authoring --bin pack_northstar_harbor
+"${CARGO_TARGET_DIR:-target}/debug/pack_northstar_harbor" --ice-out \
+  content-packs/minnesota-mothlight-wilds.crystalpack \
+  content-packs/minnesota-mothlight-wilds.hosted.crystalpack \
+  content-packs/minnesota-turnaround-v12.crystalpack "$RAW" "$HOSTED"
+cargo run --locked -p crystal-assets --features pack-authoring --example sound_explorer -- \
+  --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
+```
+
+The 80 scores have four isolated parts each. The 225 cries and 152 effects
+come from the same game edition. The film plays at 44,100 Hz in the graphical
+client. The Explorer plays the same program at 22,050 Hz and stops before
+the ten quiet display frames that separate the movie from the title.
+
+For each edition, set `CRYSTAL_ICE_OUT_PARENT` and `CRYSTAL_ICE_OUT_TARGET`
+to the matching Wilds and Ice-Out files. The `harbor_saves` test
+`ice_out_copies_the_exact_wilds_checkpoint_once` uses isolated slots.
+Set `CRYSTAL_NORTHSTAR_TITLE_PACK` to the target for the Bevy fixtures
+`northstar_new_game_and_credits_music` and
+`northstar_reed_challenges_return_to_the_field`.
+
+## Rebuilding the earlier regional album
 
 The Rust example `prairie_score` installs the regional music in a new external
 pack and writes an album, journey, route, town and battle samplers and individual WAVs to an empty
@@ -42,7 +128,7 @@ regional Wild Rice pieces receive the current arrangements. Keep both packs igno
 ```sh
 cargo run --locked -p crystal-assets --example prairie_score -- "$BASE" "$PACK" "$LISTEN"
 cargo run --locked -p crystal-assets --example sound_explorer -- --linked "$PACK" "$LISTEN/Music and Cry Explorer.html"
-CRYSTAL_PRAIRIE_BASE="$BASE" CRYSTAL_PRAIRIE_PACK="$PACK" cargo test --locked -p crystal-assets --test prairie_score -- --ignored
+CRYSTAL_PRAIRIE_BASE="$BASE" CRYSTAL_PRAIRIE_PACK="$PACK" cargo test --locked -p crystal-assets --test prairie_score -- regional_score_preserves --ignored
 cargo test --locked -p crystal-assets --example sound_explorer -- --include-ignored
 ```
 
@@ -57,6 +143,11 @@ Each bar in `crates/crystal-assets/src/minnesota_music/*.score` contains two
 pulse parts, a wave part and a noise grid. The grid fixes the duration. Each
 pitched part must fill that duration exactly. For example, `G4:3` lasts three
 subdivisions and `-:2` rests for two. Put `@loop` at the start of the refrain.
+Put `@speed 4` between bars to use four video frames per subdivision on all
+four parts. Values from 1 through 15 are valid. Smaller values play faster.
+The score follows each tempo change. When the music loops, the refrain
+resumes at its original speed.
+
 `@drive` before the first bar keeps the unmarked pulses at full sustain without
 vibrato. `@pulse` selects the two duty cycles. `@mix` sets the two pulse levels,
 wave volume and wave instrument. The wave volume codes are 1 for full,
@@ -69,6 +160,8 @@ Keep road titles, credits and clocks in `examples/prairie_score/routes.rs`
 in route-number order. Route 2 uses the shared Grass Stains slot and its clock
 in `src/minnesota_music/score.rs`. Other cue descriptions live in
 `examples/prairie_score/catalog.rs` and map assignments in
-`examples/prairie_score/placement.rs`. Minnesota encounter
+`examples/prairie_score/placement.rs`. Ice-Out's event cues and durations
+live in `src/minnesota_music/scenes.rs` with listening notes in
+`examples/sound_explorer/music.rs`. Minnesota encounter
 and travel music also requires the matching client code. Older packs fall
 back to their previous music. A regenerated pack has its own identity.

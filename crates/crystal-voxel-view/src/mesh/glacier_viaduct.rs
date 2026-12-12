@@ -7,6 +7,9 @@ use crystal_render_api::{VisualWorldFrame, glacier_line};
 use super::super::{append_solid_quad, block};
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData};
 
+#[path = "glacier_truss.rs"]
+mod truss;
+
 const STEEL: [f32; 3] = [0.65, 0.69, 0.68];
 const GIRDER: [f32; 3] = [0.07, 0.24, 0.25];
 const STONE: [f32; 3] = [0.44, 0.41, 0.35];
@@ -14,7 +17,7 @@ const BANK_HEIGHT: f32 = glacier_line::BRIDGE_HEIGHT * 4.;
 
 // Coordinates of the first emitted cell in global 8px tiles. A neighboring
 // map can own the viewport before the player reaches the connected town.
-fn origin(frame: &VisualWorldFrame) -> Option<IVec2> {
+pub(crate) fn origin(frame: &VisualWorldFrame) -> Option<IVec2> {
     let local = |map: &str| glacier_line::map_origin(map).map(|xy| IVec2::from_array(xy) * 4);
     let at = local(&frame.map_id).or_else(|| {
         frame
@@ -25,7 +28,7 @@ fn origin(frame: &VisualWorldFrame) -> Option<IVec2> {
     Some(at + frame.grid_origin)
 }
 
-fn platform([x, y, _]: [f32; 3]) -> bool {
+pub(super) fn platform([x, y, _]: [f32; 3]) -> bool {
     glacier_line::PLATFORMS
         .iter()
         .any(|&[w, e, r]| y == r as f32 + 0.375 && (w as f32..e as f32).contains(&x))
@@ -228,6 +231,7 @@ fn embankment(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, stati
 }
 
 fn girders(out: &mut SurfaceMeshData, a: Section, b: Section, distance: [f32; 2]) {
+    truss::append(out, a, b, distance);
     for (side, first, last) in [(1., a, b), (-1., b, a)] {
         let edge = 1.44 * side;
         let (lo, hi) = (edge - 0.06, edge + 0.06);
@@ -257,7 +261,7 @@ fn girders(out: &mut SurfaceMeshData, a: Section, b: Section, distance: [f32; 2]
             GIRDER,
             0.62,
         );
-        strips(a, b, distance, 3., 0.075, |p, q, _, _, _| {
+        strips(a, b, distance, truss::PITCH, 0.09, |p, q, _, _, _| {
             let (p, q) = if side > 0. { (p, q) } else { (q, p) };
             let x = side * 1.475;
             face(
@@ -268,7 +272,7 @@ fn girders(out: &mut SurfaceMeshData, a: Section, b: Section, distance: [f32; 2]
                     q.at(x, -0.38),
                     p.at(x, -0.38),
                 ],
-                [0.15, 0.36, 0.37],
+                [0.26, 0.49, 0.48],
                 1.,
             );
         });
@@ -327,7 +331,7 @@ fn span(out: &mut SurfaceMeshData, a: Section, b: Section, i: usize, station: bo
     let distance = [lengths[i] * 4., lengths[i + 1] * 4.];
     let elevated = a.center.y > 0. || b.center.y > 0.;
     if elevated {
-        beam(out, a, b, [-1.38, 1.38, -0.38, 0.], [0.24, 0.28, 0.31]);
+        beam(out, a, b, [-1.38, 1.38, -0.38, 0.], [0.128, 0.15, 0.17]);
         support(out, a, b, i, station, distance);
         face(
             out,
@@ -389,7 +393,7 @@ fn pier(out: &mut SurfaceMeshData, a: Section, roadside: bool) {
         let d = width * u;
         block(out, [x - d, x + d, bottom, top, z - d, z + d], color);
     };
-    if roadside {
+    if h > 2.5 * u {
         // Recess the mortar behind broad granite courses. The reflector
         // collar wraps all four faces below a projecting stone capital.
         let granite = [0.35, 0.34, 0.31];
@@ -410,8 +414,13 @@ fn pier(out: &mut SurfaceMeshData, a: Section, roadside: bool) {
             };
             course(0.55, y + 0.029 * u, y + pitch - 0.029 * u, stone);
         }
+        let band = if roadside {
+            [1., 0.62, 0.085]
+        } else {
+            [0.68, 0.235, 0.085]
+        };
         course(0.59, neck, h - 0.91 * u, GIRDER);
-        course(0.60, h - 0.91 * u, h - 0.75 * u, [1., 0.62, 0.085]);
+        course(0.60, h - 0.91 * u, h - 0.75 * u, band);
         course(0.66, h - 0.75 * u, h - 0.48 * u, STONE);
         course(0.77, h - 0.48 * u, h - 0.34 * u, trim);
     } else {
@@ -428,6 +437,9 @@ fn pier(out: &mut SurfaceMeshData, a: Section, roadside: bool) {
         center: seat.center + half,
         ..seat
     };
+    if h > 4. * u {
+        truss::knee_braces(out, seat);
+    }
     let bounds = [-1.48, 1.48, -0.34, 0.02];
     beam(out, front, back, bounds, GIRDER);
     cap(out, front, bounds, GIRDER, false);
@@ -564,11 +576,53 @@ mod tests {
     }
 
     #[test]
+    fn split_trusses_match_at_posts_and_diagonals_on_a_grade() {
+        let at = |x| cross_section(x, 4.5 + 0.23 * x);
+        for seam in [1.5, 2.1] {
+            let mut left = SurfaceMeshData::default();
+            let mut right = SurfaceMeshData::default();
+            truss::append(&mut left, at(0.), at(seam), [0., seam]);
+            truss::append(&mut right, at(seam), at(3.), [seam, 3.]);
+            // Rebuilding one side of the boundary must reproduce every
+            // seam vertex, including the two pin plates on the split post.
+            let profile = |mesh: &SurfaceMeshData| {
+                let mut points = mesh
+                    .positions
+                    .iter()
+                    .filter(|p| p[0] == seam)
+                    .map(|p| [p[1].to_bits(), p[2].to_bits()])
+                    .collect::<Vec<_>>();
+                points.sort_unstable();
+                points.dedup();
+                points
+            };
+            let edge = profile(&left);
+            assert!(edge.len() >= 20);
+            assert_eq!(edge, profile(&right));
+            for mesh in [&left, &right] {
+                assert!(
+                    mesh.positions
+                        .iter()
+                        .all(|p| (1.3..=1.5).contains(&p[2].abs()))
+                );
+                assert!(mesh.normals.iter().all(|n| Vec3::from(*n).is_normalized()));
+            }
+            assert!(left.indices.len() + right.indices.len() <= 3 * 160);
+        }
+    }
+
+    #[test]
     fn long_spans_keep_the_underpass_clear_and_bear_on_both_sides() {
         let a = cross_section(0., 10.);
         let mut span = SurfaceMeshData::default();
         girders(&mut span, a, cross_section(1., 10.), [1., 2.]);
-        assert!(span.positions.iter().all(|p| p[1] > 8. && p[1] < 10.));
+        assert!(span.positions.iter().all(|p| p[1] > 8.));
+        assert!(span.positions.iter().any(|p| p[1] > 12.));
+        assert!(
+            span.positions
+                .iter()
+                .all(|p| p[1] < 10. || p[2].abs() >= 1.3)
+        );
         let mut column = SurfaceMeshData::default();
         pier(&mut column, a, false);
         for side in [-1., 1.] {

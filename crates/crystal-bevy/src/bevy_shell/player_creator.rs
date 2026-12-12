@@ -2,6 +2,7 @@
 //! confirmation changes the trainer. Cycling and shuffle never consume game RNG.
 
 mod code;
+mod name;
 mod screen;
 mod studio;
 #[cfg(test)]
@@ -17,6 +18,7 @@ use super::{
     move_visible_gender_selection, record_visible_runtime_action, run_bevy_nonadvancing_action,
 };
 
+pub(super) use name::name_screen;
 pub(super) use screen::card;
 
 pub(super) const BACK: &str = "battle-player:designed";

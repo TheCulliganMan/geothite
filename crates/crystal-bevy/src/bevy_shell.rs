@@ -3,13 +3,12 @@ mod battle_panel;
 mod boot_font;
 mod canoe_cast;
 mod canoe_shore;
-mod classic_follower;
-mod companion;
-mod companion_emote;
 mod evolution_dex_finalization;
 mod glacier_classic;
 mod glacier_coach;
 mod glacier_ride;
+#[cfg(feature = "voxel-view")]
+mod gym_alert;
 mod headwaters;
 mod keepsakes_album;
 mod keepsakes_illustrations;
@@ -26,8 +25,10 @@ mod minnesota_badges;
 mod minnesota_battle;
 mod minnesota_battle_backdrop;
 mod minnesota_battle_party;
+mod minnesota_field_ink;
 mod minnesota_grass_priority;
 mod minnesota_town_map;
+mod name_entry_text;
 mod northstar_cast;
 mod northstar_directions;
 mod northstar_gear;
@@ -35,6 +36,7 @@ mod northstar_journal;
 mod northstar_lcd;
 mod northstar_menu;
 mod northstar_models;
+mod northstar_name;
 mod northstar_radio;
 mod northstar_window;
 mod player_creator;
@@ -58,8 +60,6 @@ mod field_fly;
 mod field_move_prompt_projection;
 mod field_notice_effects;
 mod field_waterfall;
-mod follower_art;
-mod follower_ink;
 #[cfg(feature = "location-tester")]
 mod model_preview;
 #[cfg(not(target_arch = "wasm32"))]
@@ -210,6 +210,7 @@ mod northstar_title_scene;
 mod northstar_title_stage;
 #[path = "bevy_shell/northstar_title_water.rs"]
 mod northstar_title_water;
+mod northstar_transition;
 mod northstar_volume;
 mod startup_policy;
 #[path = "bevy_shell/static_title.rs"]
@@ -1176,7 +1177,6 @@ struct VisibleDecorationMenu {
 
 #[derive(Resource)]
 struct BevyRuntimeShell {
-    companion: companion::Conversation,
     /// Successful field actions, observed by the optional Flygon reward adapter.
     flygon_field_actions: std::collections::BTreeSet<String>,
     /// Presentation-time Game Boy frame. Unlike the semantic save checksum,
@@ -1338,7 +1338,7 @@ struct BevyRuntimeShell {
     pending_mail_input: Option<PendingMailInput>,
     pending_mail_read: Option<VisibleMailRead>,
     pending_name_choice: Option<VisibleNameChoice>,
-    pending_player_name_return: Option<VisiblePlayerNameMenuDefinition>,
+    pending_player_name_return: Option<PlayerNameReturn>,
     pending_standard_capture: Option<PendingStandardCapture>,
     visible_bug_contest_replacement: Option<VisibleBugContestReplacement>,
     pending_gift_pokemon_nickname: Option<PendingGiftPokemonNickname>,
@@ -2109,6 +2109,7 @@ impl NativeAudioBackend {
 struct BrowserAudioBackend {
     context: Option<web_sys::AudioContext>,
     music: Option<(web_sys::AudioBufferSourceNode, web_sys::GainNode)>,
+    opening_ends_at: Option<f64>,
     music_volume: f32,
     master_gain: Option<web_sys::GainNode>,
     transient: Option<(web_sys::AudioBufferSourceNode, f64)>,
@@ -2121,6 +2122,7 @@ impl BrowserAudioBackend {
         Self {
             context: None,
             music: None,
+            opening_ends_at: None,
             music_volume: 1.0,
             master_gain: None,
             transient: None,
@@ -2128,7 +2130,17 @@ impl BrowserAudioBackend {
         }
     }
 
+    fn opening_is_playing(&self) -> bool {
+        self.opening_ends_at.is_some_and(|end| {
+            self.context.as_ref().is_some_and(|context| {
+                context.state() == web_sys::AudioContextState::Running
+                    && context.current_time() < end
+            })
+        })
+    }
+
     fn stop_music(&mut self) {
+        self.opening_ends_at = None;
         if let Some((source, gain)) = self.music.take() {
             let _ = source.stop_with_when(0.0);
             let _ = source.disconnect();
@@ -2175,6 +2187,7 @@ impl BrowserAudioBackend {
         command: &BevyAudioCommand,
         audio: &CachedPcmAudio,
         sound: Sound,
+        opening_offset: Option<f64>,
     ) -> Result<()> {
         if matches!(command.kind, ModpackAudioKind::Music) {
             self.stop_music();
@@ -2253,9 +2266,19 @@ impl BrowserAudioBackend {
                 .map_err(|error| anyhow::anyhow!("connect browser PCM source: {error:?}"))?;
             None
         };
-        source
-            .start()
-            .map_err(|error| anyhow::anyhow!("start browser PCM source: {error:?}"))?;
+        if let Some(offset) = opening_offset {
+            // A late browser unlock can leave a queued cue behind the picture.
+            // Use the same audio clock for the start and the natural handoff.
+            let at = context.current_time();
+            source
+                .start_with_when_and_grain_offset(at, offset)
+                .map_err(|error| anyhow::anyhow!("start browser opening: {error:?}"))?;
+            self.opening_ends_at = Some(at + buffer.duration() - offset);
+        } else {
+            source
+                .start()
+                .map_err(|error| anyhow::anyhow!("start browser PCM source: {error:?}"))?;
+        }
         if matches!(command.kind, ModpackAudioKind::Music) {
             self.music = Some((source, music_gain.expect("music gain was created")));
         } else {
@@ -3445,6 +3468,13 @@ enum VisiblePlayerNameChoicePhase {
     CustomFadeOut,
     CustomBgMapWait,
     CustomFadeIn,
+}
+
+/// The keyboard borrows input from exactly one screen. Keep the entire draft
+/// here so backing out also restores its cursor, base and undo history.
+enum PlayerNameReturn {
+    Menu(VisiblePlayerNameMenuDefinition),
+    Creator(VisibleGenderSelection),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -5342,11 +5372,8 @@ struct NameEntryPokemonArt {
 struct NameEntryArtKey {
     pokemon: Option<NameEntryPokemonArt>,
     cursor_visible: bool,
-    label: String,
-    value: String,
-    cursor_column: usize,
-    cursor_row: usize,
-    case: NameInputCase,
+    northstar: bool,
+    input: PendingNameInput,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -5926,6 +5953,7 @@ struct PlayerSpriteFrames {
     directional_frames: Vec<(Handle<Image>, Handle<Image>)>,
     standing: Handle<Image>,
     walking: Option<Handle<Image>>,
+    strides: Option<player_field::VerticalStrides>,
     mirror_walking: bool,
 }
 
@@ -6474,6 +6502,13 @@ pub fn run_bevy_shell(
         }))
         .add_systems(Startup, setup_shell_view)
         .add_systems(
+            PostUpdate,
+            northstar_transition::sync
+                .after(bevy::camera::CameraUpdateSystems)
+                .before(bevy::asset::AssetEventSystems)
+                .before(bevy::transform::TransformSystems::Propagate),
+        )
+        .add_systems(
             Update,
             apply_save_management
                 .before(apply_player_customization)
@@ -6605,20 +6640,11 @@ pub fn run_bevy_shell(
     #[cfg(feature = "dev-tools")]
     dev_tools::install(&mut app);
     source_sprite_renderer::install(&mut app);
-    companion_emote::install(&mut app);
+    #[cfg(feature = "voxel-view")]
+    gym_alert::install(&mut app);
     // Native 2D map composites use retained GPU uploads too. Install their
     // image pipeline even when the optional voxel renderer is not compiled.
     app.add_plugins(crystal_render_api::VisualWorldRenderPlugin);
-    #[cfg(not(feature = "voxel-view"))]
-    app.add_systems(
-        Update,
-        publish_party_follower
-            .after(sync_visible_player_sprite)
-            .after(sync_visible_ledge_jump)
-            .after(sync_visible_script_jump)
-            .after(apply_visible_battle_screen_offset)
-            .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
-    );
     #[cfg(feature = "voxel-view")]
     app.add_systems(
         Update,
@@ -6637,42 +6663,12 @@ pub fn run_bevy_shell(
     )
     .add_systems(
         Update,
-        publish_visual_world_frame
-            .after(sync_visible_player_sprite)
-            .after(sync_multiplayer_ghosts)
-            .after(sync_visible_object_sprites)
-            .after(sync_visible_ledge_jump)
-            .after(sync_visible_script_jump)
-            .after(sync_visible_script_tree_shake)
-            .after(sync_visible_stationary_movement_effect)
-            .after(apply_visible_battle_screen_offset)
-            .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
-    )
-    .add_systems(
-        Update,
         summit_backdrop::publish
             .after(publish_visual_world_frame)
             .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
-    )
-    .add_systems(
-        Update,
-        publish_pokemon_dimensions
-            .after(publish_visual_world_frame)
-            .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
-    )
-    .add_systems(
-        Update,
-        publish_party_follower
-            .after(publish_visual_world_frame)
-            .after(publish_pokemon_dimensions)
-            .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
-    )
-    .add_systems(
-        Update,
-        publish_surf_mount
-            .after(publish_party_follower)
-            .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
     );
+    #[cfg(feature = "voxel-view")]
+    install_world_actor_publication(&mut app);
     #[cfg(feature = "voxel-view")]
     app.add_systems(
         Update,
@@ -6786,7 +6782,9 @@ pub fn run_bevy_shell(
     )
     .add_systems(
         Update,
-        sync_manual_world_view_layers.after(crystal_render_api::WorldRenderSet::RenderSync),
+        sync_manual_world_view_layers
+            .after(crystal_render_api::WorldRenderSet::RenderSync)
+            .after(minnesota_grass_priority::draw),
     );
     #[cfg(all(
         feature = "location-tester",
@@ -7132,6 +7130,7 @@ fn sync_manual_world_view_layers(
             With<ObjectMarker>,
             With<JumpShadowMarker>,
             With<GrassRustleMarker>,
+            With<minnesota_grass_priority::ForegroundPiece>,
         )>,
     >,
     added_classic_world: Query<
@@ -7143,6 +7142,7 @@ fn sync_manual_world_view_layers(
             Added<ObjectMarker>,
             Added<JumpShadowMarker>,
             Added<GrassRustleMarker>,
+            Added<minnesota_grass_priority::ForegroundPiece>,
         )>,
     >,
 ) {
@@ -9553,7 +9553,6 @@ fn initialize_bevy_runtime_shell(
         pc_release_sequence: None,
         pc_transfer_sequence: None,
         pc_notice: None,
-        companion: companion::Conversation::default(),
         field_notice: None,
         field_notice_queue: VecDeque::new(),
         pending_item_notification: None,
@@ -9771,7 +9770,7 @@ mod authored_visual_sources;
 #[cfg(feature = "voxel-view")]
 #[path = "bevy_shell/connected_actors.rs"]
 mod connected_actors;
-include!("bevy_shell/party_follower.rs");
+#[cfg(feature = "voxel-view")]
 include!("bevy_shell/surf_mount.rs");
 #[cfg(feature = "voxel-view")]
 include!("bevy_shell/battle_source_placement.rs");

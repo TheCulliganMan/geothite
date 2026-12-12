@@ -19,7 +19,7 @@ done
 mkdir -p "$out/northstar/atlas" "$out/northstar/studio" "$out/pokedex"
 cp web-client/northstar/*.js web-client/northstar/*.css "$out/northstar/"
 cp web-client/audio-unlock.js "$out/"
-for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4 atlas/index.html studio/index.html; do
+for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4; do
     cp "$source_dir/$file" "$out/northstar/$file"
 done
 cp "$guide" "$out/northstar/guide.pdf"
@@ -34,12 +34,13 @@ for page in "$out/index.html" "$out/player.html"; do
         break
     fi
 done
-sed 's|href="https://geothite\.ryanculligan\.com/pokedex/"|href="/#pokedex"|g' \
-    "$player" > "$out/player.html.next"
+node tools/stage-northstar-pages.mjs "$source_dir" "$out" "$player"
 mv "$out/player.html.next" "$out/player.html"
 cp web-client/northstar/index.html "$out/index.html"
 cp web-client/northstar/redirect.html "$out/northstar/index.html"
-for page in index.html player.html northstar/index.html northstar/home.js; do
-    if [ -f "$out/$page.gz" ]; then gzip -9 -c "$out/$page" > "$out/$page.gz"; fi
+for page in "$out/index.html" "$out/player.html" "$out/northstar/index.html" \
+    "$out/northstar/home.js" "$out/northstar/home.css" "$out"/northstar/*/index.html \
+    "$out"/pokedex/*.html "$out"/pokedex/species/*.html; do
+    if [ -f "$page.gz" ]; then gzip -9 -c "$page" > "$page.gz"; fi
 done
-printf '%s\n' "Northstar ready at / and /#play"
+printf '%s\n' "North Star ready at / and /#play"

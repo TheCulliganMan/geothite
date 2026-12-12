@@ -13,7 +13,7 @@ pub(super) enum Form {
     Wheel(usize),
     Bloom(usize),
     Snowflake(usize),
-    Fish,
+    Sloop,
     Signals,
     Kite,
     Glider,
@@ -34,7 +34,7 @@ const BRONZE: u32 = 0xab572b;
 impl Form {
     pub(super) fn pivot(self) -> Vec3 {
         match self {
-            Self::Fish | Self::Signals => Vec3::new(-0.78, 3.66, 0.),
+            Self::Signals => Vec3::new(-0.78, 3.66, 0.),
             Self::Kite | Self::Glider | Self::Balloon => Vec3::new(0.78, 1.76, 0.),
             _ => Vec3::new(0., 3.45, 0.49),
         }
@@ -54,7 +54,13 @@ impl Form {
                     * Quat::from_rotation_z(0.11 + lift * gust)
                     * Quat::from_rotation_y(0.29 * breeze)
             }
-            Self::Fish | Self::Signals => {
+            Self::Sloop => {
+                // Swivel around the keel. The sail heels when the gust catches it.
+                Quat::from_rotation_y(0.55 * breeze)
+                    * Quat::from_rotation_x(0.17 * gust)
+                    * Quat::from_rotation_z(0.08 * (time * 1.6 + phase).sin())
+            }
+            Self::Signals => {
                 Quat::from_rotation_y(breeze * 0.27)
                     * Quat::from_rotation_z(-0.18 + gust * 0.16 + 0.05 * (4.1 * time + phase).sin())
             }
@@ -128,11 +134,13 @@ impl Design {
                     lamp(wing.lerp(center + Vec3::Y * 1.18, 0.5), CREAM);
                 }
             }
-            Form::Fish => {
-                for x in [0.48, 0.96, 1.4] {
-                    let radius = if x > 1.3 { 0.32 } else { 0.4 };
-                    lamp(Vec3::new(x, radius, 0.), CREAM);
-                    lamp(Vec3::new(x, -radius, 0.), b);
+            Form::Sloop => {
+                lamp(MASTHEAD, CREAM);
+                for end in [STERN, BOW] {
+                    lamp(end, BRASS);
+                }
+                for (tip, color) in [MAIN, JIB].into_iter().zip([b, a]) {
+                    lamp(tip, color);
                 }
             }
             Form::Signals => {
@@ -163,7 +171,7 @@ impl Design {
         match self.form {
             Form::Kite => m.kite(a, b),
             Form::Glider => m.glider(a, b),
-            Form::Fish => m.fish(a, b),
+            Form::Sloop => m.sloop(a, b),
             Form::Signals => m.signals(a, b),
             Form::Balloon => {
                 for (point, paint) in BALLOONS.into_iter().zip([a, BRASS, b]) {
@@ -249,6 +257,13 @@ const BALLOONS: [Vec3; 3] = [
     Vec3::new(0.16, 3.97, -0.07),
     Vec3::new(0.11, 2.85, 0.37),
 ];
+
+// The two lake towns commission the same brass weather vane in local colors.
+const STERN: Vec3 = Vec3::new(-1.06, 0.45, 0.);
+const BOW: Vec3 = Vec3::new(1.12, 0.51, 0.);
+const MASTHEAD: Vec3 = Vec3::new(0., 2.11, 0.);
+const MAIN: Vec3 = Vec3::new(-0.96, 0.68, 0.);
+const JIB: Vec3 = Vec3::new(0.87, 0.76, 0.);
 
 #[derive(Default)]
 struct Sculpture(SurfaceMeshData);
@@ -409,55 +424,81 @@ impl Sculpture {
         }
     }
 
-    fn fish(&mut self, a: u32, b: u32) {
-        let rings = [
-            (0.21, 0.30),
-            (0.28, 0.33),
-            (0.72, 0.40),
-            (0.87, 0.4),
-            (1.16, 0.36),
-            (1.29, 0.32),
-            (1.6, 0.22),
-            (1.72, 0.14),
+    fn sloop(&mut self, a: u32, b: u32) {
+        // Cross sections run from the transom to the fine bow. Each side
+        // rises from the keel through a painted strake to a narrow gold rail.
+        let stations = [
+            (STERN, 0.11),
+            (Vec3::new(-0.58, 0.39, 0.), 0.24),
+            (Vec3::new(0., 0.37, 0.), 0.27),
+            (Vec3::new(0.54, 0.41, 0.), 0.19),
+            (BOW, 0.024),
         ];
-        for (pair, color) in rings.windows(2).zip([BRASS, a, CREAM, b, CREAM, a, b]) {
-            let vertex = |index, (x, r): (f32, f32)| {
-                let (s, c) = (TAU * (index % 10) as f32 / 10.).sin_cos();
-                Vec3::new(x, c * r, s * r)
-            };
-            for i in 0..10 {
-                self.face(
-                    [
-                        vertex(i, pair[0]),
-                        vertex(i + 1, pair[0]),
-                        vertex(i + 1, pair[1]),
-                        vertex(i, pair[1]),
-                    ],
-                    color,
-                );
+        let section = |(deck, width): (Vec3, f32), side: f32| {
+            let beam = Vec3::Z * (width * side);
+            [
+                Vec3::new(deck.x * 0.72, deck.x * deck.x * 0.09, 0.),
+                Vec3::new(deck.x * 0.88, deck.y * 0.47, 0.) + beam * 0.77,
+                deck + beam - Vec3::Y * 0.07,
+                deck + beam,
+            ]
+        };
+        for pair in stations.windows(2) {
+            for side in [-1., 1.] {
+                let left = section(pair[0], side);
+                let right = section(pair[1], side);
+                for (i, color) in [IRON, b, BRASS].into_iter().enumerate() {
+                    let mut plank = [left[i], right[i], right[i + 1], left[i + 1]];
+                    if side < 0. {
+                        plank.reverse();
+                    }
+                    self.face(plank, color);
+                }
             }
+            let [left, right] = [pair[0], pair[1]];
+            self.face(
+                [
+                    left.0 + Vec3::Z * left.1,
+                    right.0 + Vec3::Z * right.1,
+                    right.0 - Vec3::Z * right.1,
+                    left.0 - Vec3::Z * left.1,
+                ],
+                BRONZE,
+            );
         }
-        for s in [-1., 1.] {
-            self.rod(Vec3::ZERO, Vec3::new(0.22, 0.3 * s, 0.), 0.024, BRASS);
-            self.face(
-                [
-                    Vec3::new(1.64, 0., 0.),
-                    Vec3::new(2.28, 0.5 * s, 0.1 * s),
-                    Vec3::new(2.12, 0., 0.),
-                ],
-                a,
-            );
-            self.face(
-                [
-                    Vec3::new(0.68, 0., 0.),
-                    Vec3::new(1.16, 0.63 * s, -0.12 * s),
-                    Vec3::new(1.38, 0., 0.),
-                ],
-                b,
-            );
-            let eye = Vec3::new(0.49, 0.054, 0.39 * s);
-            self.rod(eye * Vec3::new(1., 1., 0.72), eye, 0.145, CREAM);
-            self.rod(eye, eye + Vec3::Z * 0.042 * s, 0.085, IRON);
+        for (end, side) in [(stations[0], 1.), (stations[4], -1.)] {
+            let p = section(end, side);
+            let q = section(end, -side);
+            self.face([p[0], p[1], q[1]], IRON);
+            self.face([p[1], p[2], q[2], q[1]], b);
+            self.face([p[2], p[3], q[3], q[2]], BRASS);
+        }
+        self.rod(Vec3::ZERO, MASTHEAD, 0.036, BRASS);
+        self.face([MASTHEAD, Vec3::new(-0.49, 2.02, 0.08), Vec3::Y * 1.93], a);
+        for (tip, end, head, color) in [(MAIN, STERN, 1.89, a), (JIB, BOW, 1.66, b)] {
+            let top = Vec3::Y * head;
+            let tack = Vec3::Y * (tip.y - 0.12);
+            self.rod(tack, tip, 0.026, BRONZE);
+            self.rod(tip, end, 0.016, CREAM);
+            // Billow the fabric away from the spar. The panel seams narrow
+            // toward the mast, ending at a single vertex with no folded face.
+            let row = |t: f32| {
+                let inner = tack.lerp(top, t);
+                let outer = tip.lerp(top, t);
+                let belly = inner.lerp(outer, 0.51) + Vec3::Z * (0.17 * (1. - t));
+                [inner, belly, outer]
+            };
+            let mut hem = row(0.);
+            for (t, paint) in [(0.22, color), (0.36, CREAM), (0.68, color)] {
+                let next = row(t);
+                for i in 0..2 {
+                    self.face([hem[i], hem[i + 1], next[i + 1], next[i]], paint);
+                }
+                hem = next;
+            }
+            for i in 0..2 {
+                self.face([hem[i], hem[i + 1], top], CREAM);
+            }
         }
     }
 }

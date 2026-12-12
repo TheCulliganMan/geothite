@@ -123,7 +123,15 @@ fn pokemon_colorkey_preserves_enclosed_palette_zero_pixels() {
     source.put_pixel(2, 2, image::Rgba([255, 255, 255, 255]));
     let palette = [[255, 255, 255], [132, 165, 206], [140, 66, 115], [0, 0, 0]];
     let mut target = vec![0_u8; 5 * 5 * 4];
-    copy_pokemon_frame_rgba(&source, "test", (5, 5), 0, &palette, &palette, &mut target);
+    copy_pokemon_frame_rgba(
+        &source,
+        "test",
+        PokemonSpriteSide::Front,
+        0,
+        &palette,
+        &palette,
+        &mut target,
+    );
     assert_eq!(
         target[3], 0,
         "border-connected background must be transparent"
@@ -139,6 +147,30 @@ fn pokemon_colorkey_preserves_enclosed_palette_zero_pixels() {
 }
 
 #[test]
+fn battle_pokemon_alpha_is_resolved_per_frame() {
+    let mut source = image::RgbaImage::from_pixel(3, 6, image::Rgba([255; 4]));
+    // A wing can touch the corner of a tightly cropped opaque frame.
+    source.put_pixel(0, 0, image::Rgba([0, 0, 0, 255]));
+    source.get_pixel_mut(1, 4)[3] = 0;
+    let palette = [[255; 3], [170; 3], [85; 3], [0; 3]];
+    let mut target = [0; 36];
+    for y in [0, 3] {
+        copy_pokemon_frame_rgba(
+            &source,
+            "test",
+            PokemonSpriteSide::Front,
+            y,
+            &palette,
+            &palette,
+            &mut target,
+        );
+        assert_eq!(target[3], 255);
+        assert_eq!(target[7], if y == 0 { 0 } else { 255 });
+        assert_eq!(target[19], 0);
+    }
+}
+
+#[test]
 fn colorized_pokemon_png_uses_the_species_palette_indices() {
     let source_palette = [[255, 255, 255], [173, 189, 99], [24, 165, 0], [0, 0, 0]];
     let target_palette = [[255, 255, 255], [10, 20, 30], [40, 50, 60], [0, 0, 0]];
@@ -149,7 +181,7 @@ fn colorized_pokemon_png_uses_the_species_palette_indices() {
     copy_pokemon_frame_rgba(
         &source,
         "test",
-        (3, 3),
+        PokemonSpriteSide::Front,
         0,
         &source_palette,
         &target_palette,
@@ -160,30 +192,37 @@ fn colorized_pokemon_png_uses_the_species_palette_indices() {
     assert_eq!(&target[center..center + 4], &[40, 50, 60, 255]);
 }
 
+fn battle_portrait_test_assets() -> AssetRoot {
+    let root = AssetRoot::new(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    workspace_desktop_runtime(&root)
+        .materialize_runtime_files()
+        .expect("mount battle portraits from the verified pack")
+}
+
 #[test]
 fn battle_player_backpic_keys_palette_zero_transparent() {
-    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
-        .canonicalize()
-        .expect("repository root");
-    let asset_root = AssetRoot::new(repo_root);
+    let asset_root = battle_portrait_test_assets();
     let mut images = Assets::<Image>::default();
-    let frame = load_oak_intro_frame(
+    let frame = northstar_cast::battle_frame(
+        &mut RenderedTilesetArt::default(),
         &asset_root,
         "battle-player:chris_back",
         &mut images,
     )
     .expect("load Chris battle backpic");
-    let image = images.get(&frame.handle).expect("Chris battle backpic image");
-
-    assert!(
-        image.data.as_ref().expect("CPU image pixels").chunks_exact(4).any(|pixel| pixel[3] == 0),
-        "battle backpic background must reveal the battle canvas"
-    );
-    assert!(
-        image.data.as_ref().expect("CPU image pixels").chunks_exact(4).any(|pixel| pixel[3] == 255),
-        "battle backpic artwork must remain visible"
-    );
+    let image = images
+        .get(&frame.handle)
+        .expect("Chris battle backpic image");
+    assert_eq!((image.width(), image.height()), (48, 48));
+    let pixels = image
+        .data
+        .as_ref()
+        .expect("CPU image pixels")
+        .as_chunks::<4>()
+        .0;
+    assert_eq!(pixels[0][3], 0, "background must reveal the battle canvas");
+    assert_eq!(pixels[3 * 48 + 28], [255; 4], "white cap highlight");
+    assert_eq!(pixels[23 * 48 + 36], [255; 4], "white face detail");
 }
 
 #[test]

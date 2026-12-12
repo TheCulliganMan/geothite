@@ -846,7 +846,25 @@ fn play_pending_audio(
         }
         #[cfg(all(not(test), target_arch = "wasm32"))]
         {
-            if let Err(error) = browser_audio.play(&command, &audio, sound) {
+            let opening_offset = (command.audio_id == KEEPSAKES_OPENING_MUSIC).then(|| {
+                let tick = runtime_shell
+                    .intro_display_screen
+                    .as_ref()
+                    .and_then(|intro| intro.keepsakes_frame)
+                    .or_else(|| {
+                        keepsakes_reveal_with_opening_music(&runtime_shell)
+                            .map(|frame| keepsakes_movie::FRAMES + frame)
+                    })
+                    .unwrap_or(0);
+                // Always play the pickup if this is the first update, even
+                // when it contains several visual catch-up ticks.
+                if tick < MAX_VISIBLE_SEQUENCE_CATCH_UP_FRAMES as u32 {
+                    0.0
+                } else {
+                    f64::from(tick) * GB_FRAME_DURATION_SECONDS
+                }
+            });
+            if let Err(error) = browser_audio.play(&command, &audio, sound, opening_offset) {
                 clear_failed_music_playback_state(&mut runtime_shell, &command);
                 record_visible_runtime_system_error(
                     &mut runtime_shell,

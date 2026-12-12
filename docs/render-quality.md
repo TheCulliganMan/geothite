@@ -192,7 +192,7 @@ depth-only shader selection retain their existing behavior.
 
 Modeled overworld Pokémon use the same shadow-readability policy as painted
 people. Their bodies retain PBR contour lighting and cast ground shadows, while
-cast-shadow reception is disabled so small followers such as Totodile do not
+cast-shadow reception is disabled so small Pokémon such as Totodile do not
 become silhouettes. Their canonical colors, animation and emission are unchanged.
 Elm's lab also continues its existing clinical wall panels behind the complete
 rear bookcase run; the freestanding bookcases do not acquire walls.

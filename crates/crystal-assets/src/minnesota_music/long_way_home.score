@@ -1,0 +1,75 @@
+// Long Way Home. D major, 4/4. Eleven frames per sixteenth.
+// The first guitar comes in alone on its top string. The second
+// one picks up the tune as the third slips from major to minor.
+@master 3
+@pulse 2 1
+@mix 10 8 2 0
+A4:4 E4:2 F#4:2 D4:6 -:2             | -:2 A3 D4 F#4:3~ - F#3:3 A3 D4:2 E4:2  | -:4 D2:6 A2:3 D3:3                   | ....u.......b...
+-:2 B3:3 D4 G4:4 F#4:2 E4:3 -        | D4:3 B3 G3:3 - D4:2 -:2 B3:2 D4:2      | B2:5 A2:3 G2:6 D3:2                  | d.......u.....g.
+D4:4= -:4 -:3 A3:2 D4:2 E4           | A#3:4 G3:2 A#3:2 C#4:3 E4:3 -:2        | G2:5 D3:3 A2:4 E3:3 -                | d.......u..g..g.
+
+@loop
+// The verse leans behind the backbeat. Let the low part carry the
+// descent when the singer stops for breath.
+@pulse 2 1
+@mix 10 8 2 0
+F#4:5 E4:2 D4:4 -:3 A3:2             | A3:3 - D4:3 - F#3:2 A3 D4:3 E4:2       | D2:5 A2:3 D3:4 - D3:2 C#3            | d...g...u...g...
+C#4:3 E4 A4:5 -:3 E4:2 F#4:2         | E3:3 A3 C#4:2 -:2 A3:3 C#4 B3:2 A3:2   | C#3:5 A2:3 E2:4 A2:3 C#3             | d...g..ud...g...
+D4:3 - B3:2 D4:2 F#4:4 E4:2 D4:2     | F#3:3 B3 -:2 F#3:2 A3:3 - B3:4         | B2:5 F#2:3 B2:3 C#3 D3:3 A2          | d...g...u..ug...
+B3:5 -:5 A3:2 D4:3 E4                | G3:2 - D4:3 G4:2 F#4:2 E4 D4:3 B3:2    | G2:5 D3:3 G2:4 A2:2 G2:2             | d...g..ud...g..b
+@mix 10 8 2 3
+F#4:3 A4:3 F#4:2 E4:2 D4:4 -:2       | A3:2 - D4:2 - F#3:2 A3:2 - A3 D4:2 F#4:2 | F#2:5 A2:3 D3:3 A2 F#2:2 D2:2        | d...n..ud...g...
+-:2 E4:2 C#4:3 A3:4 - E4:2 F#4:2     | A3:3 - E3:2 A3:2 C#4:2 E4:2 A4:3~ -    | E2:4 A2:2 E3:2 A2:4 C#3:2 A2:2       | d...g...d..un..b
+G4:4 F#4:2 D4:2 E4:3 D4 B3:3 -       | B3:2 D4:2 -:2 B3:2 G3:3 - G3:2 D4:2    | G2:4 D3:3 A2 B2:4 D3:3 G2            | d...n..ud...n..b
+A3:4 -:4 -:3 D4:2 E4 F#4:2           | D4:3 E4 G4:4 E4:2 D4:2 C#4:3 -         | A2:6 E3:2 A2:3 G2 A2:2 -:2           | d...n...u.g.n.gg
+
+// Wide open. The answering voice slips the last two words in late.
+// Push the bass across beat three and leave the snare on two and four.
+@pulse 1 2
+@mix 12 10 2 0
+A4:5! F#4:2 G4:3 D4:5= -             | F#4:3 - A3:2 D4:3 B3 A3:3 - D4:2       | D2:3 A2 D3:3 A2:3 D2:3 A2 C#3:2      | d.b.n..db..un..b
+-:2 E4:2 F#4:2 A4:2 B4:3 A4:3 -:2    | E4:3~ C#4 A3:2 C#4:2 E4:3 - C#4:2 E4:2 | C#3:3 A2 E3:3 C#3:3 A2:3 B2 C#3:2    | d...n.b.d..un...
+D5:5= C#5:2 B4:3 A4:2 F#4:3 -        | - F#4:2 D4 B3:2 F#4:3 D4:3 D4:2 B3:2   | B2:3 F#2 B2:3 D3:3 F#2:3 B2:2 A2     | d.b.n..db...n..b
+G4:5 F#4 E4:2 D4:4 -:2 E4 F#4        | B3:2 D4:2 -:2 B3:2 G3:2 D4 G4:3 F#4 E4 | G2:4 D3:3 G2:3 B2:2 A2:2 G2:2        | d...n..ud..un.g.
+A4:5! F#4:2 G4:3 D4:4 - E4           | D4:3 A3 D4:2 - E4:3 F#3:3 A3 D4:2      | F#2:3 A2 D3:3 A2:3 D2:2 F#2:2 A2:2   | d.b.n..db..un..b
+F#4:2 E4:5 - G4:3 B4:2 A4:2 G4       | B3:3 G3 E3:3 B3:3 D4:2 E4:3 -          | E2:3 B2 E3:3 D3:3 B2:2 G2:3 A2       | d...n..ud...n..b
+F#4:4 D4:2 -:2 A4:4 G4:2 F#4:2       | A3:2 D4:2 F#4:2 D4:2 - B3:3 D4:3 -     | F#2:3 A2 D3:3 F#2 G2:3 B2 D3:2 G2:2  | d.b.n..ud..un..b
+E4:6= -:4 D4:2 C#4:2 -:2             | C#4:3 - E3:2 A3:2 D4:2 E4:2 A3:3 -     | A2:6 E3:2 A2:3 E2 A2:3 -             | d...n....u..n.gg
+
+// Half-time. Give the tune to the other player. A C major chord
+// pulls the floor out from under D, and the bass walks B, B-flat, A.
+@pulse 2 2
+@mix 9 10 2 0
+-:3 F#3:3 B3:2 D4:4 F#3:3 -          | -:2 D4:3 E4 F#4:6= D4:2 B3:2           | B2:7 F#2 B2:5 C#3 D3:2               | d.......g.......
+C#4:3 F#3:3 A3:2 C#4:4 -:2 A3:2      | A4:3 G4:3 F#4:5 E4 C#4:4               | A2:6 E2:2 F#2:5 G2 A2:2              | u.......n.....b.
+B3:3 D4:3 G3:2 B3:4 G3:2 A3:2        | -:2 D4:3 E4 G4:6= F#4:2 E4:2           | G2:7 D3 G2:5 A2 B2:2                 | d.....u.g.......
+A3:3 F#3:3 A3:2 D4:6 -:2             | A4:3 F#4:3 E4:5 - D4:2 A3:2            | F#2:6 A2:2 D3:6 D2:2                 | d.......n...u...
+@pulse 2 1
+@mix 10 8 2 3
+G4:3 E4:3 D4:3 C4:5 -:2              | E3:3 G3:3 C4:3 E4:3 G4:2 E4:2          | C3:5 G2:3 E2:4 G2:2 C3:2             | d..b..u.n..b..g.
+B3:3 D4:3 G4:3 A4:5 -:2              | G3:3 B3:3 -:3 D4:3 G4:2 F#4:2          | B2:5 D3:3 G2:4 D3:2 B2:2             | d..b..u.n..b..g.
+A4:5 F4:2 G4:3 D4:6=                 | D4:3 A#3:3 G3:3 A#3:3 G3:2 D4:2        | A#2:5 F2:3 G2:5 A2 A#2:2             | d..b..u.n..b..g.
+D4:3 E4:3 C#4:4 - D4:2 E4 F#4:2      | A3:3 D4:3 A3:2 E3:2 G3:2 A3:3 -        | A2:3 E3:3 A2:2 C#3:2 E3:2 A2:3 -     | d..b..u.n.ggS..g
+
+// Last chorus. Let the drums stop for the first three words,
+// then sing over one another on the way down from the high D.
+@pulse 1 2
+@mix 12 10 2 0
+A4:5! F#4:2 G4:3 D4:4 E4 F#4         | F#4:5 D4:2 E4:3 A3:3 - D4:2            | D2:5 -:2 A2:3 D3:2 A2:2 D2:2         | d.........u.n..b
+A4:2 E4:4 F#4:2 B4:3 A4:2 - A4:2     | C#4:3 A3 C#4:2 - A3 E4:3 - C#4:2 E4:2  | C#3:3 A2 E3:3 C#3:3 A2:3 B2 C#3:2    | d.b.n..ud..un...
+D5:6= C#5:2 B4:3 A4 F#4:4            | F#4:2 D4 B3 F#4:3 A4:3 F#4:2 D4:3 -    | B2:3 F#2 D3:3 B2:3 F#2:2 B2:2 A2:2   | d.b.n..db..un..b
+G4:3 A4 B4:3 D5:3 B4:2 -:2 G4:2      | D4:2 G4:2 - G4:2 B4:3 G4:2 D4:3 -      | G2:3 D3 G2:3 B2:3 D3:2 E3:2 D3:2     | d...n..ud..un.gg
+A4:5! F#4:2 G4:3 D4:4 - E4           | F#4:2 D4:2 A3:3 E4:3 A3:2 D4:3 -       | F#2:3 A2 D3:3 A2:3 D2:2 F#2:2 A2:2   | d.b.n..db..un..b
+F#4:2 E4:4 D4:2 B3:3 D4:2 E4:3       | G3:2 B3:2 E4:2 - G3 B3:2 E4:2 G4:2 B4:2 | E2:3 B2 E3:3 D3:3 B2:2 G2:3 A2       | d...n..ud.b.n...
+F4:3 A4:3 C5:2 A4:5 G4:2 F4          | A3:3 C4:3 F4:2 - C4:2 F4:2 A3:3        | F2:3 A2 C3:3 F2:3 A2:2 C3:2 F2:2     | d.b.n..db..un..b
+E4:3 D4:3 B3:2 C#4:5 -:3             | G3:3 B3:3 D4:2 E4:4 -:2 A3:2           | G2:3 B2 D3:3 G2 A2:4 E3:3 -          | d...n..ud...n..g
+
+// D pedal. Hold the last chord as The End appears, leaving only
+// the little guitar pickup for the trip back to the verse.
+@pulse 2 1
+@mix 10 8 2 0
+B3:3 D4:3 G4:4 F#4:2 E4:3 -          | -:2 D4:3 B3 G3:4 B3:2 D4:4             | D2:7 G2 D3:5 G2:3                    | d.......g.....u.
+A4:5 F4:2 G4:3 D4:6                  | D4:3 A#3:3 G3:3 A#3:3 D4:2 A#3:2       | D2:6 G2:2 A#2:4 G2:2 D2:2            | u.......g.......
+E4:4 C#4:3 D4:9=                     | D4:2 A3:2 G3:3 F#3:5 A3:2 D4:2         | A2:4 E3:3 D2:9                       | u......d........
+@mix 9 7 2 0
+-:2 A4:3~ E4:2 D4:5 -:2 A3:2~        | F#4:3~ D4:2~ A3:2 F#3:4 -:5            | D3:4 A2:3 D2:5 -:4                   | ................

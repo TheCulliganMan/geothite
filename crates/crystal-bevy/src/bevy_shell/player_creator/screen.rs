@@ -1,11 +1,15 @@
 //! Native 160×144 player editor and Northstar field card.
 use anyhow::Result;
+use crystal_assets::AssetRoot;
 use crystal_core::player_appearance::PlayerAppearance;
 
-use super::super::northstar_lcd::{CREAM, GOLD, LAKE, NIGHT, Screen};
+use super::super::boot_font::BootFont;
+use super::super::northstar_lcd::{CREAM, GOLD, LAKE, MINT, NIGHT, Screen};
+use super::super::northstar_name::shortcut;
+use super::super::northstar_portrait;
 use super::super::{
     Assets, Direction, ENGINE_POKEDEX_FLAG, Image, RuntimeShellSnapshot, SpriteFrame,
-    visible_pokedex_counts,
+    boot_text_tile_len, draw_time_set_text, visible_pokedex_counts,
 };
 use super::{
     Designer, code,
@@ -43,12 +47,19 @@ fn stamp(screen: &mut Screen, left: usize, top: usize, width: usize, rgba: &[u8]
     }
 }
 
-// Use the same flat paper, gold cursor, header and striped rows as the
-// Northstar menus. Only trainer artwork occupies the left side.
-fn preview(screen: &mut Screen, look: PlayerAppearance, section: usize) {
+// Crop the same dock the trainer will stand on when Tamarack calls. Soften
+// only the landscape so that even dark hair and clothing stay readable.
+pub(super) fn preview(screen: &mut Screen, look: PlayerAppearance, section: usize) {
     screen.rect(3, 18, 57, 108, NIGHT);
-    screen.rect(4, 19, 55, 106, [255, 255, 255]);
-    screen.rect(4, 75, 55, 1, NIGHT);
+    let lake = northstar_portrait::backdrop();
+    for y in 0..56 {
+        for x in 0..55 {
+            let pixel = lake.get_pixel(x + 53, y + 33);
+            let ink = std::array::from_fn(|i| u8::midpoint(pixel[i], PAPER[i]));
+            screen.rect(4 + x as usize, 19 + y as usize, 1, 1, ink);
+        }
+    }
+    screen.rect(4, 76, 55, 49, [225, 241, 229]);
     if section == 1 {
         let face = look.portrait();
         let left = look.portrait_face_x().saturating_sub(13).min(48 - 27);
@@ -67,7 +78,6 @@ fn preview(screen: &mut Screen, look: PlayerAppearance, section: usize) {
     if section == 3 {
         stamp(screen, 7, 77, 48, &look.back_portrait());
     } else {
-        screen.rect(4, 76, 55, 49, [225, 241, 229]);
         for (x, direction) in [
             (6, Direction::Down),
             (24, Direction::Right),
@@ -93,7 +103,7 @@ fn preview(screen: &mut Screen, look: PlayerAppearance, section: usize) {
     }
 }
 
-fn paper(title: &str, status: &str) -> Result<Screen> {
+pub(super) fn paper(title: &str, status: &str) -> Result<Screen> {
     let mut screen = Screen::new(true);
     screen.rect(0, 0, 160, 144, PAPER);
     screen.header(title, status, true)?;
@@ -154,10 +164,15 @@ impl Designer {
                 if section == i { LAKE } else { LINE },
             );
         }
-        screen.footer(
-            "A OK  START TOOLS",
-            if base.is_some() { "B RESET" } else { "B BACK" },
-        )?;
+        let (apply, back) = if base.is_some() {
+            ("NAME", "RESET")
+        } else {
+            ("OK", "BACK")
+        };
+        screen.rect(0, 129, 160, 15, NIGHT);
+        shortcut(&mut screen, 3, "A", apply, MINT)?;
+        shortcut(&mut screen, 44, "B", back, GOLD)?;
+        shortcut(&mut screen, 91, "START", "TOOLS", CREAM)?;
         Ok(screen.pixels())
     }
 
@@ -217,6 +232,7 @@ impl Designer {
 }
 
 pub(in crate::bevy_shell) fn card(
+    root: &AssetRoot,
     snapshot: &RuntimeShellSnapshot,
     appearance: PlayerAppearance,
     colon: bool,
@@ -224,14 +240,16 @@ pub(in crate::bevy_shell) fn card(
     let trainer = &snapshot.trainer;
     let mut screen = paper("TRAINER CARD", &format!("{:05}", trainer.player_id))?;
     preview(&mut screen, appearance, 0);
-    let name = trainer.player_name.to_ascii_uppercase();
-    let name = if name.is_ascii() && name.len() <= 15 {
-        &name
-    } else {
-        "PLAYER"
-    };
-    screen.rect(64, 18, 92, 15, LAKE);
-    screen.text(110 - 3 * name.len(), 22, name, CREAM)?;
+    let name = &trainer.player_name;
+    screen.rect(64, 18, 92, 16, LAKE);
+    screen.rect(65, 19, 90, 14, MINT);
+    draw_time_set_text(
+        &BootFont::load(root)?,
+        name,
+        110 - 4 * boot_text_tile_len(name),
+        22,
+        &mut screen.pixels,
+    )?;
     let time = &snapshot.progression.time;
     let owned = snapshot
         .progression

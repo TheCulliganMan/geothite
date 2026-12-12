@@ -5,11 +5,149 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result};
 use crystal_assets::modpack::GameDataSet;
-use crystal_assets::{ModpackAudioKind, WILD_RICE_TUNES};
+use crystal_assets::{ModpackAudioKind, WILD_RICE_TUNES, northstar_score};
 use crystal_audio::synth;
 use crystal_core::state::GameState;
 use crystal_core::world::encounters::TimeOfDay;
 use crystal_core::world::movement::MovementMode;
+
+#[test]
+#[ignore = "requires CRYSTAL_FIRST_LIGHT_PARENT and CRYSTAL_FIRST_LIGHT_TARGET"]
+fn first_light_preserves_the_campaign_and_plays_every_opening() -> Result<()> {
+    let load = |key| -> Result<_> {
+        crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?)
+    };
+    let parent = load("CRYSTAL_FIRST_LIGHT_PARENT")?;
+    let target = load("CRYSTAL_FIRST_LIGHT_TARGET")?;
+    let data = target.data();
+    let mut expected = parent.data().clone();
+    for map in [
+        "MnGrandMarais",
+        "MnMaraisCedarApproach",
+        "MnGrandMaraisShoreGate",
+    ] {
+        assert_eq!(data.map_music(map)?, Some(northstar_score::GRAND_MARAIS.id));
+        let id = Some(northstar_score::GRAND_MARAIS.id.to_owned());
+        expected
+            .maps
+            .get_mut(map)
+            .context("shore map")?
+            .attributes
+            .music
+            .clone_from(&id);
+        if let Some(row) = expected.map_attributes.get_mut(map) {
+            row.music = id;
+        }
+    }
+    assert_eq!(
+        data.map_music("MnGrandMaraisLighthouse")?,
+        Some("MUSIC_MN_ARTIST_POINT")
+    );
+    let protected = [
+        "MUSIC_MN_NORTH_STAR",
+        "MUSIC_MN_NO_GROUND_GIVEN",
+        "MUSIC_MN_DARE_YOU_TWICE",
+        "MUSIC_MN_BLACK_ICE",
+        "MUSIC_MN_SPARK_PLUG",
+        "MUSIC_MN_TALL_GRASS",
+        "MUSIC_MN_OWL_HOUR",
+        "MUSIC_MN_LEGENDARY",
+        "MUSIC_MN_KEEPSAKES_OPENING",
+        "MUSIC_MN_HEADWATERS",
+        "MUSIC_MN_HEAL",
+    ];
+    for original in &expected.audio {
+        if !original.id.starts_with("MUSIC_MN_") || protected.contains(&original.id.as_str()) {
+            assert!(data.audio.contains(original), "changed {}", original.id);
+        }
+    }
+    assert_eq!(data.audio.len(), expected.audio.len() + 3);
+    expected.audio.clone_from(&data.audio);
+    assert!(&expected == data, "unrelated game data changed");
+    assert!(target.compiled_audio() == parent.compiled_audio());
+    for (name, bytes) in parent.runtime_files() {
+        if name != "data/northstar-save-compatibility.json" {
+            assert!(target.runtime_files().get(name) == Some(bytes), "{name}");
+        }
+    }
+    let mut heard = BTreeSet::new();
+    for track in data.audio.iter().filter(|a| a.id.starts_with("MUSIC_MN_")) {
+        let id = track.id.as_str();
+        assert!(heard.insert(id));
+        let frames = track.pcm_frame_count.context("missing frame count")?;
+        let decoded = crystal_audio::pcm::decode_midi_pcm(
+            &track
+                .midi_program
+                .as_ref()
+                .context("missing music program")?
+                .midi_base64,
+            crystal_audio::AudioPcmFormat {
+                sample_rate_hz: 22_050,
+                channels: 2,
+                bits_per_sample: 16,
+            },
+            frames * 4,
+            track.payload_hash.as_deref().context("missing checksum")?,
+            track.loop_start_sample,
+            track.loop_end_sample,
+        )?;
+        assert_eq!(decoded.samples.len(), frames * 2, "{id}");
+        // A pickup can start quietly. It still needs an audible event in its first beat.
+        assert!(
+            decoded
+                .samples
+                .iter()
+                .take(11_024)
+                .any(|x| x.unsigned_abs() > 500),
+            "late start {id}"
+        );
+        if northstar_score::FINITE.iter().any(|(t, _)| t.id == id) {
+            assert!(decoded.loop_range.is_none());
+        } else {
+            let (start, end) = decoded.loop_range.context("missing music loop")?;
+            assert!(start > 0 && start < end && end == frames, "{id}");
+        }
+        if matches!(
+            id,
+            "MUSIC_MN_GRAND_MARAIS"
+                | "MUSIC_MN_FRIEND"
+                | "MUSIC_MN_FRIEND_BATTLE"
+                | "MUSIC_MN_FOUR_FRONTS"
+        ) {
+            println!(
+                "{id} {:?} {frames} {:?}",
+                track.payload_hash, decoded.loop_range
+            );
+        }
+    }
+    assert_eq!(heard.len(), 83);
+    for cue in [
+        northstar_score::GRAND_MARAIS,
+        northstar_score::FRIEND,
+        northstar_score::FRIEND_BATTLE,
+    ] {
+        assert!(heard.contains(cue.id));
+    }
+    for (name, map) in &data.maps {
+        if !name.starts_with("Mn") {
+            continue;
+        }
+        assert!(
+            heard.contains(data.map_music(name)?.context("missing map music")?),
+            "{name}"
+        );
+        for battle in &map.scripted_trainer_battles {
+            let id = &battle.request.trainer_id;
+            if id.starts_with("MN_JOSIE_") {
+                assert_eq!(
+                    data.minnesota_trainer_theme(name, "MN_TRAIL_PHOTOGRAPHER", id),
+                    Some(northstar_score::FRIEND_BATTLE.id)
+                );
+            }
+        }
+    }
+    Ok(())
+}
 
 #[test]
 #[ignore = "requires CRYSTAL_PRAIRIE_BASE and CRYSTAL_PRAIRIE_PACK"]
@@ -198,6 +336,13 @@ fn harbor_preserves_wilds_and_matches_the_explorer() -> Result<()> {
     let data = target.data();
     let score = reference.data();
     let mut restored = data.clone();
+    let ice_out = data
+        .audio
+        .iter()
+        .any(|a| a.id == northstar_score::PROFESSOR.id);
+    if ice_out {
+        restore_scene_music(&mut restored, parent.data())?;
+    }
     let mut active = BTreeSet::new();
     for species in data.minnesota_dex_numbers().into_keys() {
         let voice = &data.pokemon_cries[species];
@@ -216,11 +361,55 @@ fn harbor_preserves_wilds_and_matches_the_explorer() -> Result<()> {
     let mut originals = Vec::new();
     for asset in &data.audio {
         if asset.id.starts_with("MUSIC_MN_") || active.contains(asset.id.as_str()) {
-            assert!(
-                score.audio.contains(asset),
-                "audio mismatch for {}",
-                asset.id
-            );
+            let scene = northstar_score::LOOPS
+                .into_iter()
+                .chain(northstar_score::FINITE.map(|entry| entry.0))
+                .find(|tune| tune.id == asset.id);
+            if let Some(tune) = scene {
+                assert!(ice_out);
+                let program = tune.program()?;
+                assert_eq!(asset.kind, ModpackAudioKind::Music);
+                assert_eq!(
+                    asset.midi_program.as_ref().context("scene")?.midi_base64,
+                    synth::encode_midi(&program)?
+                );
+                let rendered = synth::render(&program, synth::SynthContext::cartridge()?)?;
+                let start = rendered
+                    .loop_samples
+                    .get(&1)
+                    .map(|sample| sample.div_ceil(2));
+                let pcm = rendered.downsample();
+                let hash = pcm
+                    .iter()
+                    .flat_map(|s| s.to_le_bytes())
+                    .fold(2166136261u32, |h, byte| {
+                        (h ^ u32::from(byte)).wrapping_mul(16777619)
+                    });
+                assert_eq!(asset.payload_hash, Some(format!("{hash:08x}")));
+                assert_eq!(asset.pcm_frame_count, Some(pcm.len() / 2));
+                assert_eq!(asset.loop_start_sample, start);
+                assert_eq!(asset.loop_end_sample, start.map(|_| pcm.len() / 2));
+                if tune.id == northstar_score::HEAL.id {
+                    let old = parent
+                        .data()
+                        .audio
+                        .iter()
+                        .find(|a| a.id == "MUSIC_HEAL")
+                        .context("healing")?;
+                    assert_eq!(asset.pcm_frame_count, old.pcm_frame_count);
+                }
+                println!(
+                    "{} {hash:08x} frames={} loop={start:?}",
+                    tune.id,
+                    pcm.len() / 2
+                );
+            } else {
+                assert!(
+                    score.audio.contains(asset),
+                    "audio mismatch for {}",
+                    asset.id
+                );
+            }
             assert!(checked.insert(&asset.id));
             if let Some(old) = parent.data().audio.iter().find(|a| a.id == asset.id) {
                 originals.push(old.clone());
@@ -229,7 +418,7 @@ fn harbor_preserves_wilds_and_matches_the_explorer() -> Result<()> {
             originals.push(asset.clone());
         }
     }
-    assert_eq!(checked.len(), 71 + 225);
+    assert_eq!(checked.len(), 71 + 225 + if ice_out { 9 } else { 0 });
     restored.audio = originals;
     for (name, map) in &mut restored.maps {
         if name.starts_with("Mn") {
@@ -269,6 +458,71 @@ fn harbor_preserves_wilds_and_matches_the_explorer() -> Result<()> {
         "MUSIC_MN_FREEWHEEL",
         "MUSIC_MN_FOLLOWING_WAKES",
     )
+}
+
+// Undo exactly two references and their derived indices before comparing the
+// entire data set. Don't mask other changes in either of these scripts.
+fn restore_scene_music(data: &mut GameDataSet, base: &GameDataSet) -> Result<()> {
+    let speech = data
+        .runtime_title_screen
+        .program
+        .subprograms
+        .iter_mut()
+        .find(|s| s.id == "oak_speech")
+        .and_then(|s| s.phases.iter_mut().find(|p| p.id == "speech"))
+        .context("professor")?;
+    let mut music = speech
+        .operations
+        .iter_mut()
+        .filter(|op| op.op == "play_audio");
+    let audio = music
+        .next()
+        .and_then(|op| op.fields.get_mut("audio"))
+        .context("welcome music")?;
+    assert_eq!(audio, "MUSIC_MN_PROFESSOR");
+    assert!(music.next().is_none());
+    *audio = "MUSIC_ROUTE_30".into();
+    let map = "MnWinonaFieldStation";
+    let label = "MnNSEReedEncounter";
+    let station = data.maps.get_mut(map).context("station")?;
+    let entrance = station
+        .script_audio_commands
+        .iter_mut()
+        .find(|a| a.source_script == label && a.command == "playmusic")
+        .context("Reed")?;
+    assert_eq!(entrance.audio_id.as_deref(), Some("MUSIC_MN_REED"));
+    entrance.audio_id = Some("MUSIC_RIVAL_ENCOUNTER".into());
+    assert_eq!(station.scripts[label], data.map_scripts[label]);
+    let arrival = station
+        .scripts
+        .get_mut(label)
+        .context("entry")?
+        .as_array_mut()
+        .context("scene")?;
+    assert_eq!(arrival[entrance.command_index]["args"][0], "MUSIC_MN_REED");
+    assert!(
+        arrival[entrance.command_index + 1..]
+            .iter()
+            .any(|row| row["command"] == "playmapmusic")
+    );
+    arrival[entrance.command_index]["args"][0] = "MUSIC_RIVAL_ENCOUNTER".into();
+    data.map_scripts
+        .get_mut(label)
+        .context("split scene")?
+        .clone_from(&base.map_scripts[label]);
+    let rivals = data
+        .trainers
+        .trainers
+        .iter()
+        .filter(|(_, t)| t.trainer_class == "MN_RIVAL_REED");
+    assert_eq!(rivals.clone().count(), 7);
+    for (id, trainer) in rivals {
+        assert_eq!(
+            data.minnesota_trainer_theme(map, &trainer.trainer_class, id),
+            Some("MUSIC_MN_DARE_YOU_TWICE")
+        );
+    }
+    Ok(())
 }
 
 fn music_ids(data: &GameDataSet) -> BTreeSet<String> {

@@ -1,13 +1,5 @@
 # Growlithe and Arcanine per-limb support packing
 
-Current camera/follower follow-up: The shared physical following-distance change now separates Arcanine’s body
-from the trainer in the reviewed Route36 views. Sign and foliage overlap
-still occur during traversal and remain open.
-See [physical companion spacing](pokemon-following-distance.md) for the
-current checks, captures and remaining limitations. Earlier review records
-below retain their original evidence and conclusions.
-
-
 This revision corrects walking attachment without changing the sculptures,
 materials, battle weights, skeletons or animation keys. The prior exporter
 combined paw creases, leg stripes and adult ankle fur/tufts across all four

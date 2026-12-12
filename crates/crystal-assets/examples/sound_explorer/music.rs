@@ -3,10 +3,106 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, ensure};
-use crystal_assets::{GameDataSet, ModpackAudioKind};
+use crystal_assets::{GameDataSet, MinnesotaTune, ModpackAudioKind, northstar_score};
 use serde_json::{Value, json};
 
 use crate::catalog;
+
+// These tracks are added to the album by campaign revisions.
+const SCENES: &[catalog::Track] = &[
+    catalog::Track {
+        cue: MinnesotaTune::ICE_OUT,
+        title: "Ice-Out",
+        place: "Opening film",
+        section: "MN · Story",
+        note: "Follow the lighthouse call across the bridge and under the ice. The last chord waits for Headwaters.",
+    },
+    catalog::Track {
+        cue: northstar_score::FIRST_PAGE,
+        title: "First Page",
+        place: "Create a player",
+        section: "MN · Story",
+        note: "A picked guitar hands a little rising phrase to the other side of the room.",
+    },
+    catalog::Track {
+        cue: northstar_score::PROFESSOR,
+        title: "Then It Winked",
+        place: "Professor Tamarack",
+        section: "MN · Story",
+        note: "Three notes for Ta-ma-rack. A high twinkle gives the lure away.",
+    },
+    catalog::Track {
+        cue: northstar_score::FRIEND,
+        title: "Six Frames Left",
+        place: "Josie’s photo trip",
+        section: "MN · Story",
+        note: "Two clicks and a little bent note. Josie whistles the tune and her friend finishes it.",
+    },
+    catalog::Track {
+        cue: northstar_score::FRIEND_BATTLE,
+        title: "Hold Still!",
+        place: "Josie’s photo battles",
+        section: "MN · Battles",
+        note: "Josie’s whistle turns into a guitar riff. Listen for the camera shutter just before the band comes back.",
+    },
+    catalog::Track {
+        cue: northstar_score::GRAND_MARAIS,
+        title: "Canvas Sails",
+        place: "Grand Marais",
+        section: "MN · Towns",
+        note: "A rocking six-beat tune for the bay. The higher voice picks up speed as the bass takes over the melody.",
+    },
+    catalog::Track {
+        cue: northstar_score::REED,
+        title: "Second Guess",
+        place: "Reed’s entrance",
+        section: "MN · Story",
+        note: "The first four notes of Dare You Twice keep turning up on the wrong beat.",
+    },
+    catalog::Track {
+        cue: northstar_score::EYES_UP,
+        title: "Eyes Up",
+        place: "Trainer approach",
+        section: "MN · Story",
+        note: "A short whistle. Footsteps hurry to catch up, then a second voice whistles back.",
+    },
+    catalog::Track {
+        cue: northstar_score::CHALLENGE,
+        title: "Across the Tracks",
+        place: "Trainer challenge",
+        section: "MN · Story",
+        note: "A stubborn low riff in groups of three, three and two.",
+    },
+    catalog::Track {
+        cue: northstar_score::LEGENDARY,
+        title: "The River Runs Both Ways",
+        place: "Legendary battle",
+        section: "MN · Battles",
+        note: "The fiddle line tumbles down the falls, disappears into the bass, then surges back upstream in reverse.",
+    },
+    catalog::Track {
+        cue: northstar_score::LONG_WAY_HOME,
+        title: "Long Way Home",
+        place: "End credits",
+        section: "MN · Story",
+        note: "The title theme comes home at the end of a long ride.",
+    },
+    catalog::Track {
+        cue: northstar_score::HEAL,
+        title: "Right as Rain",
+        place: "Pokémon Center healing",
+        section: "MN · Story",
+        note: "A little rising figure answers the last pulse of the healing machine.",
+    },
+];
+
+pub(super) fn tracks() -> impl Iterator<Item = &'static catalog::Track> {
+    SCENES[..1]
+        .iter()
+        .chain(catalog::tracks().take(1))
+        .chain(&SCENES[1..])
+        .chain(catalog::tracks().skip(1))
+}
 
 struct Theme {
     id: &'static str,
@@ -120,7 +216,7 @@ pub(super) fn entries(data: &GameDataSet) -> Result<Vec<Value>> {
             continue;
         }
         ensure!(seen.insert(id), "duplicate music ID {id}");
-        let track = catalog::tracks().enumerate().find(|(_, t)| t.cue.id == id);
+        let track = tracks().enumerate().find(|(_, t)| t.cue.id == id);
         if !in_northstar(
             id,
             locations.contains_key(id),
@@ -134,17 +230,21 @@ pub(super) fn entries(data: &GameDataSet) -> Result<Vec<Value>> {
         let (order, name, group, place, note) = if let Some((index, t)) = track {
             (index, t.title, t.section, t.place, t.note)
         } else if let Some((index, t)) = THEMES.iter().enumerate().find(|(_, t)| t.id == id) {
-            (
-                catalog::tracks().count() + index,
-                t.name,
-                t.section,
-                t.place,
-                t.note,
-            )
+            (tracks().count() + index, t.name, t.section, t.place, t.note)
         } else {
-            let order = catalog::tracks().count() + THEMES.len();
+            let order = tracks().count() + THEMES.len();
             fallback = title_case(id.trim_start_matches("MUSIC_MN_"));
             (order, fallback.as_str(), "MN · Other", "Minnesota", "")
+        };
+        let place = if id == "MUSIC_MN_ARTIST_POINT"
+            && data
+                .audio
+                .iter()
+                .any(|a| a.id == northstar_score::GRAND_MARAIS.id)
+        {
+            "Grand Marais lighthouse and artist’s house"
+        } else {
+            place
         };
         let entry = json!({
             "id": id,
@@ -162,14 +262,14 @@ pub(super) fn entries(data: &GameDataSet) -> Result<Vec<Value>> {
     Ok(music.into_iter().map(|(_, entry)| entry).collect())
 }
 
-// Battles, travel and victories are selected at runtime, without map credits.
+// Story scenes, battles, travel and victories are selected at runtime, without map credits.
 fn in_northstar(id: &str, on_map: bool, title: Option<&str>, section: Option<&str>) -> bool {
     id.starts_with("MUSIC_MN_")
         && (on_map
             || title == Some(id)
             || matches!(
                 section,
-                Some("MN · Battles" | "MN · Travel" | "MN · Victory")
+                Some("MN · Story" | "MN · Battles" | "MN · Travel" | "MN · Victory")
             ))
 }
 
@@ -256,17 +356,23 @@ pub(super) fn title_case(key: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{catalog, in_northstar, map_title};
+    use super::{in_northstar, map_title, tracks};
 
     #[test]
     fn regional_music_must_be_in_use() {
         let active = |id: &str, on_map| {
-            let section = catalog::tracks()
-                .find(|t| t.cue.id == id)
-                .map(|t| t.section);
+            let section = tracks().find(|t| t.cue.id == id).map(|t| t.section);
             in_northstar(id, on_map, Some("MUSIC_MN_HEADWATERS"), section)
         };
         assert!(active("MUSIC_MN_HEADWATERS", false));
+        for track in super::SCENES {
+            if track.cue.map.is_empty() {
+                assert!(active(track.cue.id, false));
+            } else {
+                assert!(!active(track.cue.id, false));
+                assert!(active(track.cue.id, true));
+            }
+        }
         assert!(active("MUSIC_MN_FOUR_FRONTS", false));
         assert!(active("MUSIC_MN_FOLLOWING_WAKES", false));
         assert!(active("MUSIC_MN_CLEARING", false));

@@ -59,7 +59,7 @@ export function parseChat(input, selected = 'say', replyTarget = null) {
 export function mountSpeechBubbles({ document, window, canvas, selfUserId }) {
   const layer = document.createElement('div');
   layer.id = 'speech-bubbles'; layer.setAttribute('aria-hidden', 'true');
-  document.body.append(layer);
+  canvas.parentElement.append(layer);
   const bubbles = new Map();
   return {
     update(state) {
@@ -76,15 +76,14 @@ export function mountSpeechBubbles({ document, window, canvas, selfUserId }) {
         bubble.element.textContent = event.text;
         bubble.expires = now + Math.min(10000, Math.max(5000, event.text.length * 45));
       }
-      const rect = canvas.getBoundingClientRect();
       const heads = new Map((state.heads ?? []).map(head => [head.user_id, head]));
       for (const [id, bubble] of bubbles) {
         if (now >= bubble.expires) { bubble.element.remove(); bubbles.delete(id); continue; }
         const head = heads.get(id);
         bubble.element.hidden = !head || document.hidden || !!document.querySelector('dialog[open]');
         if (!head) continue;
-        bubble.element.style.left = `${rect.left + head.x * rect.width}px`;
-        bubble.element.style.top = `${rect.top + head.y * rect.height - 8}px`;
+        bubble.element.style.setProperty('--head-x', `${head.x * 100}cqw`);
+        bubble.element.style.setProperty('--head-y', `${head.y * 100}cqh`);
         bubble.element.classList.toggle('fading', bubble.expires - now < 700);
       }
     },

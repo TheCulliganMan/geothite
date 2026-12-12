@@ -56,7 +56,7 @@ fn turn_head(pose: &mut [Transform], rotation: Quat, follow: Quat) {
     pose[HEAD].rotation = rotation * pose[HEAD].rotation;
 }
 
-pub(crate) fn nod(pose: &mut [Transform], pitch: f32, yaw: f32, follow: f32) {
+fn nod(pose: &mut [Transform], pitch: f32, yaw: f32, follow: f32) {
     turn_head(
         pose,
         Quat::from_rotation_x(pitch) * Quat::from_rotation_y(yaw),

@@ -3,6 +3,8 @@
 
 #[path = "northstar_journal_art.rs"]
 mod art;
+#[path = "northstar_journal_friend.rs"]
+mod friend;
 #[path = "northstar_journal_masters.rs"]
 mod masters;
 #[path = "northstar_medals.rs"]
@@ -24,6 +26,7 @@ pub(super) enum Section {
     Passport,
     Midway(afterglow::Game),
     Trail,
+    Photos(usize),
     Gyms,
     Masters(usize),
     Mail,
@@ -81,6 +84,10 @@ impl Entry {
             return game.lines(&self.marks);
         }
         let mut lines = vec![self.section.title().to_owned(), self.heading.clone()];
+        if matches!(self.section, Section::Photos(_)) {
+            let prints = self.marks.iter().filter(|&&ready| ready).count();
+            lines.push(format!("UP/DOWN PHOTOS  {prints}/6"));
+        }
         if matches!(self.section, Section::Waters(_)) {
             waters::append_camps(self, &mut lines);
         }
@@ -154,7 +161,8 @@ impl Section {
         match self {
             Self::Passport | Self::Waters(_) => Self::Trail,
             Self::Midway(_) => Self::Passport,
-            Self::Trail => Self::Gyms,
+            Self::Trail if friend::enabled(modpack) => Self::Photos(0),
+            Self::Trail | Self::Photos(_) => Self::Gyms,
             Self::Gyms if masters::enabled(modpack) => Self::Masters(0),
             Self::Gyms | Self::Masters(_) => Self::Mail,
             Self::Mail => Self::Detours(0),
@@ -167,6 +175,7 @@ impl Section {
             (offset as isize + delta).rem_euclid(count as isize) as usize
         };
         match self {
+            Self::Photos(index) => Some(Self::Photos(wrap(index, 7))),
             Self::Detours(offset) => Some(Self::Detours(wrap(offset, TRIPS.len()))),
             Self::Waters(index) => Some(Self::Waters(wrap(
                 index,
@@ -183,7 +192,8 @@ impl Section {
             Self::Midway(_) => Self::Passport,
             Self::Trail if matches!(first, Self::Passport | Self::Waters(_)) => first,
             Self::Trail => Self::Detours(0),
-            Self::Gyms => Self::Trail,
+            Self::Gyms if friend::enabled(modpack) => Self::Photos(0),
+            Self::Gyms | Self::Photos(_) => Self::Trail,
             Self::Mail if masters::enabled(modpack) => Self::Masters(0),
             Self::Mail | Self::Masters(_) => Self::Gyms,
             Self::Detours(_) => Self::Mail,
@@ -196,6 +206,7 @@ impl Section {
             Self::Waters(_) => "BOUNDARY WATERS",
             Self::Midway(_) => "MIDWAY GAMES",
             Self::Trail => "FIELD NOTES",
+            Self::Photos(_) => "JOSIE",
             Self::Gyms => "GYM CIRCUIT",
             Self::Masters(_) => "MASTER TRIALS",
             Self::Mail => "LAST POST",
@@ -220,7 +231,11 @@ impl Section {
                 page.marks = afterglow::marks(flags);
                 page
             }
+            Self::Trail if friend::field_test_due(flags, badges, &snapshot.boot.modpack_id) => {
+                friend::assignment(flags)
+            }
             Self::Trail => trail(flags, badges),
+            Self::Photos(index) => friend::page(flags, index),
             Self::Waters(index) => waters::entry(snapshot, index),
             Self::Gyms => gym_circuit(flags, badges, &snapshot.boot.modpack_id),
             Self::Masters(gym) => masters::page(gym, flags),
@@ -794,6 +809,10 @@ fn gym_record(flags: &BTreeSet<String>, gym: usize) -> GymRecord {
 
 fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entry {
     let mut page = gyms(flags, badges);
+    if friend::field_test_due(flags, badges, pack) {
+        page.body[2] = "FIELD TEST ON ROUTE 1".into();
+        page.body[3] = "SEE JOSIE'S JOURNAL PAGE.".into();
+    }
     let edition = |name: &str| pack.split('+').any(|part| part == name);
     let puzzle_gyms = edition("northstar-puzzle-gyms-v1");
     if !puzzle_gyms && !edition("northstar-gyms-v1") {

@@ -1,6 +1,7 @@
 const byId = id => document.getElementById(id);
+const gameName = document.title;
 const sections = new Map([
-  ['play', ['Minnesota']],
+  ['play', [gameName]],
   ['pokedex', ['Northwoods Pokédex', '/pokedex/']],
   ['sounds', ['Sound Explorer', '/northstar/sounds/']],
   ['atlas', ['World atlas', '/northstar/atlas/']],
@@ -13,19 +14,35 @@ const landscapes = [
   ['Duluth', 'Aerial lift bridge', '2.webp'],
   ['Grand Marais', 'Breakwater light', '0.webp'],
 ];
+const previews = landscapes.map(([place, subtitle, source], index) => {
+  const button = document.createElement('button');
+  button.title = place + ' · ' + subtitle;
+  button.setAttribute('aria-label', button.title);
+  button.style.setProperty('--preview', 'url(/northstar/' + source + ')');
+  button.onclick = () => {
+    if (slide !== index) showLandscape(index);
+  };
+  byId('previews').append(button);
+  return button;
+});
 let slide = 0;
-function turn(delta) {
-  slide = (slide + delta + landscapes.length) % landscapes.length;
+function showLandscape(index) {
+  slide = (index + landscapes.length) % landscapes.length;
   const [place, subtitle, source] = landscapes[slide];
-  const image = byId('land').cloneNode();
-  image.src = '/northstar/' + source;
-  byId('land').replaceWith(image);
+  byId('unavailable').hidden = true;
+  byId('land').src = '/northstar/' + source;
   byId('place').textContent = place;
   byId('subtitle').textContent = subtitle;
-  byId('counter').firstChild.nodeValue = '0' + (slide + 1) + ' ';
+  byId('counter').textContent = (slide + 1) + ' / ' + landscapes.length;
+  previews.forEach((button, i) => button.setAttribute('aria-pressed', i === slide));
 }
-byId('prev').onclick = () => turn(-1);
-byId('next').onclick = () => turn(1);
+byId('land').onerror = () => { byId('unavailable').hidden = false; };
+byId('gallery').onclick = () => {
+  showLandscape(slide);
+  byId('postcards').showModal();
+};
+byId('prev').onclick = () => showLandscape(slide - 1);
+byId('next').onclick = () => showLandscape(slide + 1);
 
 function menus(id) {
   const options = id === 'options' && byId('modes').hidden;
@@ -37,21 +54,32 @@ function menus(id) {
 }
 document.addEventListener('click', event => menus(event.target.closest('button')?.id));
 document.addEventListener('keydown', event => {
-  if (document.querySelector('dialog[open]')) return;
-  if (event.key === 'Escape') {
-    document.querySelector('[aria-expanded=true]')?.focus();
-    menus();
+  if (!byId('postcards').open) {
+    if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      document.querySelector('[aria-expanded=true]')?.focus();
+      menus();
+    }
+    return;
   }
-  if (byId('home').hidden) return;
-  if (event.key === 'ArrowLeft') turn(-1);
-  if (event.key === 'ArrowRight') turn(1);
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  showLandscape(slide + (event.key === 'ArrowRight' ? 1 : -1));
+  if (previews.includes(event.target)) previews[slide].focus({ preventScroll: true });
 });
 window.addEventListener('blur', () => menus());
 const video = document.querySelector('video');
 byId('help').onclick = () => byId('controls').showModal();
+video.onerror = () => {
+  video.hidden = true;
+  byId('movie-error').hidden = false;
+};
 byId('trailer').onclick = () => {
   byId('movie').showModal();
-  if (!video.src) video.src = '/northstar/minnesota.mp4';
+  if (!video.src || video.error) {
+    byId('movie-error').hidden = true;
+    video.hidden = false;
+    video.src = '/northstar/minnesota.mp4';
+  }
   video.play().catch(() => {});
 };
 byId('movie').onclose = () => video.pause();
@@ -74,8 +102,11 @@ function gameUrl(choice, mode) {
   if (playerLink) return playerLink;
   const multiplayer = choice === 'multiplayer';
   const view = multiplayer ? mode : choice;
-  const renderer = ['2d', 'tui'].includes(view) ? view : '3d';
-  return '/player.html?view=' + renderer + (multiplayer ? '' : '&multiplayer=off');
+  // Plain Play lets the player restore its saved view or use the pack default.
+  const url = new URL('/player.html', location.href);
+  if (['2d', '3d', 'tui'].includes(view)) url.searchParams.set('view', view);
+  if (!multiplayer) url.searchParams.set('multiplayer', 'off');
+  return url.pathname + url.search;
 }
 
 // Both return links and a subsequent refresh must keep the live save slot
@@ -83,9 +114,9 @@ function gameUrl(choice, mode) {
 function rememberGame(frame) {
   const url = new URL(frame.src);
   const multiplayer = url.searchParams.get('multiplayer') !== 'off';
-  const requested = frame.contentDocument?.body?.dataset.view || url.searchParams.get('view');
-  const view = ['2d', 'tui'].includes(requested) ? requested : '3d';
-  const hash = '#play' + (multiplayer ? '/multiplayer' : '') + (view === '3d' ? '' : '/' + view);
+  // In-place switches update the player URL without changing the iframe src.
+  const view = new URLSearchParams(frame.contentWindow?.location.search).get('view') ?? url.searchParams.get('view');
+  const hash = '#play' + (multiplayer ? '/multiplayer' : '') + (['2d', '3d', 'tui'].includes(view) ? '/' + view : '');
   byId('play').hash = hash;
   document.querySelector('nav [data-section=play]').hash = hash;
   if (!frame.hidden && location.hash !== hash) history.replaceState(null, '', hash);
@@ -193,15 +224,12 @@ function navigate() {
     if ((link.dataset.section || link.hash.slice(1)) === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  document.title = 'Northstar · ' + (dexEffects ? 'Pokédex sound effects' : sections.get(section)?.[0] || 'Minnesota');
+  const title = dexEffects ? 'Pokédex sound effects' : sections.get(section)?.[0];
+  document.title = title && title !== gameName ? gameName + ' · ' + title : gameName;
   for (const [name, frame] of frames) {
     if (name !== view && !frame.hidden) activate(frame, false);
   }
-  if (section === 'home') {
-    if (!byId('land').src) turn(0);
-  } else {
-    openSection(view, choice, mode, dexEffects);
-  }
+  if (section !== 'home') openSection(view, choice, mode, dexEffects);
 }
 if (playerLink && window !== window.top) {
   // Existing embeds such as Flygon still point at the old game URL.

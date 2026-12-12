@@ -154,6 +154,7 @@ fn webmcp_observation(
         object_presentation::expand_fullscreen_object_presentation(&mut snapshot, runtime)?;
         snapshot
     };
+    let mut name_lines = Vec::new();
     let (screen, text) = if runtime.intro_screen.is_some() {
         ("intro", format_intro_dialog(runtime))
     } else if runtime.title_menu.is_some() {
@@ -166,6 +167,9 @@ fn webmcp_observation(
         ("gender", format_gender_dialog(runtime))
     } else if runtime.credits_screen.is_some() {
         ("credits", format_credits_dialog(runtime))
+    } else if runtime.pending_name_input.is_some() && startup_policy::is_minnesota(&runtime.runtime) {
+        push_visible_name_input_entries(&mut name_lines, runtime)?;
+        ("naming", name_lines.join("\n"))
     } else {
         (
             if snapshot.battle.is_some() {
@@ -204,7 +208,12 @@ fn webmcp_observation(
         menus.push(serde_json::json!({"kind": "name_choices", "options": choice.options, "selected": choice.selected}));
     }
     if let Some(input) = &runtime.pending_name_input {
-        menus.push(serde_json::json!({"kind": "name_input", "label": input.label, "value": input.value, "max_length": input.max_length, "keyboard": visible_name_input_layout(input.case), "cursor_column": input.cursor_column, "cursor_row": input.cursor_row}));
+        let keyboard = if name_lines.is_empty() {
+            serde_json::json!(visible_name_input_layout(input.case))
+        } else {
+            serde_json::json!(name_entry_text::keyboard(input.case, None))
+        };
+        menus.push(serde_json::json!({"kind": "name_input", "label": input.label, "value": input.value, "max_length": input.max_length, "keyboard": keyboard, "cursor_column": input.cursor_column, "cursor_row": input.cursor_row}));
     }
     if runtime.start_menu_cursor.is_some() {
         menus.push(
@@ -445,7 +454,7 @@ fn webmcp_observation(
             terrain.push(row);
         }
     }
-    Ok(serde_json::json!({
+    let mut observation = serde_json::json!({
         "frame": runtime.lcd_animation_frame,
         "status": {"screen": screen, "player_name": snapshot.trainer.player_name, "money": snapshot.trainer.money, "badges": snapshot.progression.badges, "party": snapshot.party.slots.iter().map(|slot| { let p = &slot.pokemon; serde_json::json!({"slot": slot.index, "nickname": p.nickname, "level": p.level, "hp": p.hp, "max_hp": p.max_hp, "status": p.status, "item": p.item, "moves": p.moves, "is_egg": p.is_egg}) }).collect::<Vec<_>>()},
         "reward_state": {
@@ -481,7 +490,12 @@ fn webmcp_observation(
         "flow_state": {"animating": visible_noninteractive_field_animation_owns_input(runtime) || visible_battle_command_animation_active(runtime) || runtime.player_walk_frame_ticks > 0, "buttons": ["up", "down", "left", "right", "a", "b", "start", "select"]},
         "multiplayer": multiplayer.map(|m| serde_json::json!({"connected": (m.connection.is_some() || m.session.is_some()) && !m.failed, "session_active": m.session.is_some(), "pending_request": m.pending_interaction.as_ref().map(|request| serde_json::json!({"player": request.from_display_name, "kind": format!("{:?}", request.kind), "accept": "a", "decline": "b"}))})),
         "recent_events": {"last_action": runtime.last_action_status, "error": runtime.last_error}
-    }))
+    });
+    // The retained naming LCD has no individual glyph sprites to read back.
+    if !name_lines.is_empty() {
+        observation["observe"]["rendered_text"] = serde_json::json!(name_lines);
+    }
+    Ok(observation)
 }
 
 fn finish_webmcp_request(
@@ -523,7 +537,9 @@ fn finish_webmcp_request(
                         if previous_y != Some(y) { lines.push(String::new()); previous_y = Some(y); }
                         if let Some(line) = lines.last_mut() { line.push(character); }
                     }
-                    value["observe"]["rendered_text"] = serde_json::json!(lines);
+                    if value["observe"]["rendered_text"].is_null() {
+                        value["observe"]["rendered_text"] = serde_json::json!(lines);
+                    }
                     // Read-only developer evidence; gameplay never consumes
                     // this field or changes input settlement to wait for it.
                     #[cfg(all(feature = "location-tester", feature = "voxel-view"))]

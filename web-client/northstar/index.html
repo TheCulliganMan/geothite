@@ -4,133 +4,453 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f1b">
-<title>Northstar · Minnesota</title>
-<meta name="description" content="Play Geothite in Minnesota. Explore the Northwoods Pokédex, Pokémon cries, music, maps and 3D models.">
+<title>North Star</title>
+<meta name="description" content="Play North Star in classic 2D or 3D. Explore the Northwoods Pokédex, listen to Pokémon cries and music, and visit the world atlas.">
 
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="/northstar/home.css">
+<link rel="stylesheet" href="/northstar/home.css?v=20261212-pixels">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2372efc4' d='M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z'/%3E%3Cpath fill='%2316223a' d='M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4Z'/%3E%3Cpath fill='%23fff0a8' d='M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z'/%3E%3C/svg%3E">
-<script src="/northstar/home.js" defer></script>
+<script src="/northstar/home.js?v=20261212-views" defer></script>
 </head>
 <body>
 <header>
-<a class="brand" href="#home" aria-label="Northstar home"><svg class="star" width="41" height="41" viewBox="0 0 32 32" aria-hidden="true">
+<a class="brand" href="#home" aria-label="North Star home"><svg class="star" width="41" height="41" viewBox="0 0 32 32" aria-hidden="true">
+  <g id="northstar-mark">
     <path fill="#72efc4" d="M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z"/>
     <path fill="#16223a" d="M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4Z"/>
     <path fill="#fff0a8" d="M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z"/>
-  </svg><span>Northstar</span></a>
-<nav aria-label="Northstar">
-  <a href="#play" data-section="play" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M6 6h12c3 0 5 11 4 13-2 2-5-3-6-3H8c-1 0-4 5-6 3C1 17 3 6 6 6Z M6 11h4 M8 9v4 M15 12h.1 M18 10h.1"/></svg><span>Play</span></a>
-  <a href="#pokedex" data-section="pokedex" aria-label="Pokédex"><svg viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/></svg><span>Pokédex</span></a>
-  <a href="#sounds" data-section="sounds" aria-label="Sounds"><svg viewBox="0 0 24 24"><path d="M2 11v3m5-8v12m5-16v20m5-15v10m5-7v4"/></svg><span>Sounds</span></a>
-  <button id="open-menu" aria-expanded="false" aria-controls="links" aria-label="More tools"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+  </g>
+  </svg><span>North Star</span></a>
+<nav aria-label="North Star">
+  <a href="#play" data-section="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#8374cb" d="M4 7h16v3h2v4h1v7h-5v-2h-2v-2H8v2H6v2H1v-7h1v-4h2Z"/>
+    <path fill="#c6b9ff" d="M5 5h14v2h2v4h1v4h1v4h-4v-2h-2v-2H7v2H5v2H1v-4h1v-4h1V7h2Z"/>
+    <path fill="#fff6ed" d="M5 5h14v1H5ZM3 7h2v2H3Z"/>
+    <path fill="#292652" d="M6 8h2v2h2v2H8v2H6v-2H4v-2h2Z"/>
+    <path fill="#ab4185" d="M14 11h2v2h-2zM17 8h2v2h-2z"/>
+  </svg><span>Play</span></a>
+  <a href="#pokedex" data-section="pokedex" aria-label="Pokédex"><svg viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="#24615e" d="M4 5h2V3h20v2h2v24H6v-1H4Z"/>
+    <path fill="#ffe4a4" d="M6 24h20v3H6Z"/>
+    <path fill="#39b599" d="M5 4h21V3H6v1H5v1H4v20h1v-1h1v-1h21V5h-1V4Z"/>
+    <path fill="#85ffcf" d="M9 3h17v1h1v18H9Z"/>
+    <path fill="#fff5c8" d="M9 3h17v1H9zm-4 1h2v2H5zm9 21h4v5h-1v-1h-2v1h-1Z"/>
+    <path fill="#156867" d="M12 8h2V6h8v2h2v10h-2v2h-8v-2h-2Z"/>
+    <path fill="#ffe4a4" d="M17 8h2v2h1v2h3v2h-3v2h-1v2h-2v-2h-1v-2h-3v-2h3v-2h1Z"/>
+  </svg><span>Pokédex</span></a>
+  <a href="#sounds" data-section="sounds" aria-label="Sounds"><svg viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="#94558a" d="M1 8h30v18H1Z"/>
+    <path fill="#ffcaba" d="M1 7h1V6h28v1h1v16H1Z"/>
+    <path fill="#ff898c" d="M1 16h30v7H1Z"/>
+    <path fill="#542f60" d="M4 9h24v9H4zm5 12h14v2h2v2H7v-2h2Z"/>
+    <path fill="#fff2af" d="M7 11h4v1h1v3h-1v1H7v-1H6v-3h1zm14 0h4v1h1v3h-1v1h-4v-1h-1v-3h1ZM2 6h28v1H2Z"/>
+    <path fill="#72eed4" d="M14 12h4v3h-4Z"/><path fill="#542f60" d="M8 13h2v1H8zm14 0h2v1h-2Z"/>
+  </svg><span>Sounds</span></a>
+  <button id="open-menu" aria-expanded="false" aria-controls="links" aria-label="More tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5h18v2H3zM3 11h18v2H3zM3 17h18v2H3z"/></svg></button>
   <div id="links">
-    <a href="#atlas" data-section="atlas" aria-label="Atlas"><svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg><span>Atlas</span></a>
-    <a href="#studio" data-section="studio" aria-label="Model studio"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5"/></svg><span>Model studio</span></a>
-    <a class="guide" href="/northstar/guide.pdf" target="_blank" rel="noopener" aria-label="Player’s guide (PDF, opens in a new tab)"><span>Player’s guide</span><svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    <a href="#atlas" data-section="atlas" aria-label="Atlas"><svg viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="#ffd999" d="M1 7h3V6h3V5h3v1h3v1h3v1h3V7h3V6h3V5h3V4h3v21h-3v1h-3v1h-3v1h-3v1h-3v-1h-3v-1h-3v-1H7v1H4v1H1Z"/>
+    <path fill="#df9264" d="M10 5h3v1h3v1h3v22h-3v-1h-3v-1h-3Z"/>
+    <path fill="#328da9" d="M1 19h5v-2h4v2h3v3h6v-3h3v-3h5v-2h4v4h-4v2h-4v3h-2v2h-9v-2H8v-2H6v1H1Z"/>
+    <path fill="#367556" d="M5 10h2v2h1v2h1v1H3v-1h1v-2h1Zm19-1h2v2h1v2h1v1h-6v-1h1v-2h1Z"/>
+  </svg><span>Atlas</span></a>
+    <a href="#studio" data-section="studio" aria-label="Model studio"><svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4989c9" d="M2 6h20v12h-4v2h-4v2h-4v-2H6v-2H2Z"/>
+      <path fill="#80cfff" d="M2 7h10v15h-2v-2H6v-2H2Z"/>
+      <path fill="#c9faff" d="M10 2h4v2h4v2h4v2h-4v2h-4v2h-4v-2H6V8H2V6h4V4h4Z"/>
+      <path fill="#dffaff" d="M4 10h2v6H4Z"/>
+    </svg><span>Model studio</span></a>
+    <a class="guide" href="/northstar/guide.pdf" target="_blank" rel="noopener" aria-label="Player’s guide (PDF, opens in a new tab)"><span>Player’s guide</span><svg viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M2 0h10v10h-2V4H8v2H6v2H4v2H2v2H0v-2h2V8h2V6h2V4h2V2H2Z"/></svg></a>
   </div>
 </nav>
 </header>
 <main id="content">
-<section id="home" aria-label="Minnesota">
-<div class="scene">
-  <img id="land" alt="" fetchpriority="high">
+<section id="home" aria-labelledby="game-name">
+  <svg class="lake" viewBox="0 -53 400 238" preserveAspectRatio="none" aria-hidden="true" shape-rendering="crispEdges">
+    <defs>
+      <linearGradient id="sky" x2="0" y2="1">
+        <stop stop-color="#09132f"/><stop offset=".46" stop-color="#1a3171"/>
+        <stop offset=".71" stop-color="#705bb1"/><stop offset=".86" stop-color="#fa7d97"/>
+        <stop offset=".94" stop-color="#ffb278"/><stop offset="1" stop-color="#ffda8c"/>
+      </linearGradient>
+      <linearGradient id="lake-water" x2="0" y2="1">
+        <stop stop-color="#f7979c"/><stop offset=".14" stop-color="#8765a2"/>
+        <stop offset=".46" stop-color="#293e77"/><stop offset=".85" stop-color="#0a162c"/>
+      </linearGradient>
+      <radialGradient id="sunlight">
+        <stop stop-color="#ffcf83"/><stop offset=".55" stop-color="#ffab77" stop-opacity=".55"/>
+        <stop offset="1" stop-color="#ff8c78" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="afterglow" x2="0" y2="1">
+        <stop stop-color="#fff9cc"/><stop offset="1" stop-color="#ffdf95"/>
+      </linearGradient>
+      <linearGradient id="aurora" x2="0" y2="1">
+        <stop stop-color="#3bedff" stop-opacity="0"/>
+        <stop offset=".55" stop-color="#14d6cf" stop-opacity=".18"/>
+        <stop offset=".85" stop-color="#23e4bd" stop-opacity=".48"/>
+        <stop offset="1" stop-color="#68ffda" stop-opacity=".76"/>
+      </linearGradient>
+      <pattern id="curtain" y="-23" width="11" height="80" patternUnits="userSpaceOnUse">
+        <rect width="11" height="80" fill="url(#aurora)"/>
+        <path fill="url(#aurora)" opacity=".52" d="M1 31h1v49H1zM3 39h2v41H3zM8 14h1v66H8z"/>
+      </pattern>
+      <path id="polar-light" d="M-238 -22H190v38h-14v2h-13v2h-9v2h-9v3h-7v3h-6v3h-5v4h-6v4h-4v4h-5v3h-6v3h-7v3h-7v2h-9v1H71v-1H61v-2h-9v-3H41v-3H29v-2H17v1H7v3H-5v1h-11v-1h-14v-2h-8v-4h-9v-3h-7v-3h-9v-4h-7v-2h-9v-2h-11v-2h-18v3h-10v3h-11v5h-14v3h-95z"/>
+      <linearGradient id="aurora-fade" gradientUnits="userSpaceOnUse" x2="400">
+        <stop stop-color="white"/><stop offset=".2" stop-color="white"/>
+        <stop offset=".35" stop-color="black"/><stop offset=".65" stop-color="black"/>
+        <stop offset=".8" stop-color="white"/><stop offset="1" stop-color="white"/>
+      </linearGradient>
+      <mask id="veil" maskUnits="userSpaceOnUse" x="-240" y="-53" width="880" height="122">
+        <path d="M-240 -53h880V69H-240Z" fill="url(#aurora-fade)"/>
+      </mask>
+      <linearGradient id="beam">
+        <stop stop-color="#ffe89c" stop-opacity="0"/><stop offset="1" stop-color="#ffe89c" stop-opacity=".5"/>
+      </linearGradient>
+      <radialGradient id="lamplight">
+        <stop stop-color="#fffd96"/><stop offset=".26" stop-color="#ffc354" stop-opacity=".58"/>
+        <stop offset="1" stop-color="#ff8c4e" stop-opacity="0"/>
+      </radialGradient>
+      <path id="goose" d="M0 0h3v1h2v1h2V1h2V0h3v1h-2v1H8v1H7v1H5V3H4V2H2V1H0z"/>
+      <path id="star" d="M0 -3h1v2h1v1h2v1H2v1H1v2H0V2h-1V1h-2V0h2v-1h1z"/>
+      <path id="fir" d="M0 0h1v4h1v3h1v1H2v2h1v2h1v1H2v2h1v1h1v2h1v1H3v2h2v2h1v1h-3v1h1v1h2v2h2v1H6v1H4v-1H2v6h-3v-5h-2v1h-3v-1h-1v-1h2v-2h1v-1h2v-2h-3v-1h1v-2h1v-1h1v-2h-2v-1h1v-2h2v-2h-2v-1h1v-2h1V8h-1V7h1V4h1z"/>
+      <g id="grove">
+        <use href="#fir" transform="translate(0 12) scale(.69)"/>
+        <use href="#fir" transform="translate(6 6) scale(.86)"/>
+        <use href="#fir" x="13"/><use href="#fir" transform="translate(21 15) scale(.6)"/>
+        <use href="#fir" transform="translate(26 7) scale(.82)"/>
+        <use href="#fir" transform="translate(33 10) scale(.77)"/>
+      </g>
+      <g id="woods">
+        <use href="#grove"/><use href="#grove" transform="translate(68 5) scale(-.85 .85)"/>
+        <use href="#grove" x="72" y="1"/>
+      </g>
+      <g id="stars">
+        <path fill="#bdcffa" d="M12 8h1v1h-1zM21 21h1v1h-1zM32 9h1v1h-1zM25 36h1v1h-1zM38 29h1v1h-1zM50 48h1v1h-1zM63 24h1v1h-1zM68 51h1v1h-1zM87 34h1v1h-1zM79 17h1v1h-1zM90 8h1v1h-1zM6 47h1v1H6zM96 45h1v1h-1z"/>
+        <path fill="#768bc5" d="M13 37h1v1h-1zM45 15h1v1h-1zM35 13h1v1h-1zM55 27h1v1h-1zM58 7h1v1h-1zM71 8h1v1h-1zM78 44h1v1h-1zM95 20h1v1h-1zM44 59h1v1h-1zM24 52h1v1h-1z"/>
+      </g>
+      <g id="pine">
+        <use href="#fir" fill="#081326"/>
+        <path fill="#14254b" d="M0 1h1v4h1v3H1V5H0zM1 10h2v2h1v1H2v-2H1ZM2 15h1v1h1v2h1v1H4v-1H2zM3 21h2v2h1v1H5v-1H3zM5 26h1v2h2v1H5Z"/>
+        <path fill="#244067" d="M2 7h1v1H2zM3 12h1v1H3zM4 18h1v1H4zM5 23h1v1H5zM7 28h1v1H7Z"/>
+      </g>
+      <g id="brush">
+        <path fill="#102445" d="M0 18v-4h2v-4h3v1h3V8H6V6H4V3h4v1h2v2h2v3h2V6h2V2h2V0h3v3h-1v3h-2v5h2V9h3V7h5v2h-2v3h-3v3h5v-2h3v-2h2V7h3v2h2v3h-2v3h4v3Z"/>
+        <path fill="#194064" d="M4 3h4v1h2v2H8V5H4ZM14 9V6h2V2h2V0h3v2h-2v2h-2v3h-1v2ZM21 10V9h2V7h5v1h-3v2ZM33 7h3v2h-2v3h-1zM1 12h4v1h2v2H4v-1H1Z"/>
+        <path fill="#276476" d="M4 3h3v1H4zM18 0h3v1h-3zM26 7h2v1h-2zM33 7h1v2h-1Z"/>
+      </g>
+      <g id="lupine">
+        <path fill="#216776" d="M2 6h1v9h2v-3h3v2H6v2H3v3H2v-5H0v-2h2Z"/>
+        <path fill="#7356ad" d="M2 1h1v2h1v3h1v3H3v2H1V9H0V6h1V3h1Z"/>
+        <path fill="currentColor" d="M2 0h1v3H2zM1 3h3v1H1zM1 5h2v2H1zM3 7h2v1H3zM0 8h2v1H0Z"/>
+      </g>
+      <g id="wildflowers">
+        <use href="#brush"/>
+        <use href="#lupine" transform="translate(7 4) scale(.7)" color="#fa96bc"/>
+        <use href="#lupine" x="12" y="-3" color="#b998ff"/>
+        <use href="#lupine" transform="translate(22 6) scale(-.6 .6)" color="#ffb497"/>
+        <use href="#lupine" transform="translate(32 3) scale(.8)" color="#c7a6ff"/>
+      </g>
+      <g id="firefly">
+        <circle cx=".5" cy=".5" r="4" fill="url(#lamplight)" opacity=".5"/>
+        <path fill="#fff4ac" d="M0 0h1v1H0z"/>
+      </g>
+      <!-- Continue the treeline past the edge of the title on wide monitors. -->
+      <g id="headland">
+        <use href="#stars" x="-102" y="-56"/><use href="#stars" x="-106" y="3"/>
+        <use href="#star" x="-36" y="-14" fill="#98ffef"/>
+        <use href="#star" x="-81" y="25" fill="#fff4ce"/>
+        <path fill="#192951" d="M-240 72H0v53h-240Z"/>
+        <use href="#woods" fill="#192951" transform="translate(-189 -3) scale(2.3)"/>
+        <use href="#grove" fill="#0b1933" transform="translate(-115 12) scale(3.2)"/>
+        <path fill="#081326" d="M-240 90H0v110h-240Z"/>
+        <use href="#pine" transform="translate(-34 -9) scale(3.9)"/>
+        <use href="#pine" transform="translate(-83 26) scale(2.8)"/>
+        <use href="#pine" transform="translate(-122 -29) scale(4.3)"/>
+        <use href="#brush" transform="translate(-98 97) scale(1.9)"/>
+        <use href="#wildflowers" transform="translate(-63 128) scale(1.65)"/>
+        <use href="#brush" transform="translate(-135 145) scale(2.3)"/>
+        <use href="#firefly" x="-32" y="115"/><use href="#firefly" x="-83" y="141"/>
+      </g>
+    </defs>
+    <g id="north-shore">
+      <path fill="url(#sky)" d="M-240 -53h880v171H-240z"/>
+      <ellipse cx="253" cy="96" rx="94" ry="48" fill="url(#sunlight)"/>
+      <g class="northern-lights" fill="url(#curtain)" mask="url(#veil)">
+        <use href="#polar-light" transform="translate(-10 -15) scale(.96 1.26)" opacity=".82"/>
+        <use href="#polar-light" transform="translate(420 -7) scale(-1.1 1.12)"/>
+        <use href="#polar-light" transform="translate(-42 -31) scale(1.36 .88)"/>
+        <use href="#polar-light" transform="translate(421 -35) scale(-.94 .92)" opacity=".8"/>
+      </g>
+      <use href="#headland"/><use href="#headland" transform="translate(400) scale(-1.2 1)"/>
+      <g opacity=".8">
+        <use href="#stars" x="-3" y="-58"/><use href="#stars" transform="translate(203 -50) scale(-1 1)"/>
+        <use href="#stars" x="190" y="-57"/><use href="#stars" transform="translate(401 -59) scale(-1 1)"/>
+      </g>
+      <use href="#stars"/><use href="#stars" transform="translate(400 -2) scale(-1 1)"/>
+      <use href="#stars" x="124" y="-108"/><use href="#stars" x="219" y="-111"/>
+      <g opacity=".35">
+        <use href="#stars" transform="translate(200 -5) scale(-1 1)"/>
+        <use href="#stars" x="199" y="4"/>
+      </g>
+      <g fill="#fff1bf" class="glints">
+        <use href="#star" x="74" y="24"/><use href="#star" x="109" y="39"/>
+        <use href="#star" x="103" y="-31"/><use href="#star" x="323" y="14"/>
+        <use href="#star" x="346" y="-21"/>
+      </g>
+      <g fill="#9bfbec">
+        <use href="#star" transform="translate(60 57) scale(.65)"/>
+        <use href="#star" transform="translate(23 -20) scale(.7)"/>
+        <use href="#star" transform="translate(254 -47) scale(.75)"/>
+        <use href="#star" transform="translate(317 38) scale(.6)"/>
+        <use href="#star" transform="translate(378 32) scale(.75)"/>
+      </g>
+      <!-- The stepped edges of the clouds, sun and shoreline share one pixel grid. -->
+      <path fill="#b083c5" d="M112 68h7v-2h11v2h7v1h16v1h-41zM161 70h7v1h-7Z"/>
+      <path fill="#f99da4" d="M121 74h34v-2h6v2h6v2h-46zM169 75h5v1h-5Z"/>
+      <path fill="#665c9a" d="M0 55h18v3h9v2h10v4h24v2h5v2h15v1H0zM337 69h16v-3h13v-5h12v-2h17v-4h5v18h-63zM85 62h15v1H85z"/>
+      <path fill="#e38ba6" d="M0 70h62v2h8v1H0zM31 80h29v-3h6v-2h18v2h9v2h10v2h29v2H31zM88 85h31v1H88zM280 80h13v-2h21v-3h8v-3h30v2h25v8h-97zM307 67h22v1h-22z"/>
+      <path fill="url(#afterglow)" d="M249 72h9v1h3v1h2v2h2v2h1v2h1v3h1v8h-1v3h-1v2h-1v2h-2v2h-2v1h-3v1h-9v-1h-3v-1h-2v-2h-2v-2h-1v-2h-1v-3h-1v-8h1v-3h1v-2h1v-2h2v-2h2v-1h3z"/>
+      <path fill="#ffb486" d="M197 88h32v-1h6v2h10v1h-48zM212 93h37v1h-37zM256 95h42v-2h19v4h-61zM263 83h24v1h-24zM276 86h25v1h-25zM75 83h75v2H75zM133 90h12v-2h25v1h9v2h-46zM183 91h9v1h-9z"/>
+      <path fill="#ffda99" d="M129 85h21v1h-21zM170 91h9v1h-9zM226 96h22v1h-22zM264 97h42v1h-42zM257 100h22v1h-22z"/>
+      <g fill="#2c244b">
+        <use href="#goose" x="203" y="81"/>
+        <use href="#goose" transform="translate(190 77) scale(.68)"/>
+        <use href="#goose" transform="translate(217 76) scale(.54)"/>
+      </g>
+      <path fill="#8b6188" d="M0 80h97v4h12v3h12v3h7v1h6v-2h9v-1h6v2h5v2h6v2h11v2h9v2h4v2h9v-1h4v-2h5v-1h6v2h6v3h4v1h8v2h5v1h14v-2h18v-2h5v-2h6v-2h5v-3h6v-1h8v-3h6v-3h4v-1h14v2h6v2h6v-4h8v-6h63v38H0z"/>
+      <path fill="#554d80" d="M0 79h84v3h10v3h8v2h5v3h7v2h10v3h22v2h4v2h13v2h9v3h18v1h6v2h7v2h18v2h20v-1h11v-2h12v-2h9v-2h12v-3h8v-2h9v-2h8v-2h8v-3h11v-3h8v-2h13v-2h8v-6h42v41H0z"/>
+      <g fill="#384275">
+        <use href="#woods" transform="translate(110 95) scale(.47)"/>
+        <use href="#woods" transform="translate(161 102) scale(.36)"/>
+        <use href="#woods" transform="translate(199 108) scale(.22)"/>
+        <use href="#woods" transform="translate(242 108) scale(.24)"/>
+        <use href="#woods" transform="translate(267 103) scale(.36)"/>
+        <use href="#woods" transform="translate(300 96) scale(.52)"/>
+        <path d="M0 91h89v7h36v6h23v4h28v3h17v2h12v1h18v1h22v-1h15v-2h19v-3h25v-5h33V85h63v33H0z"/>
+      </g>
+      <path fill="url(#lake-water)" d="M0 117h400v83H0z"/>
+      <path fill="#f0a498" d="M202 117h83v1h-83zM181 120h76v1h-76zM219 122h42v1h-42zM232 126h47v1h-47zM228 130h27v1h-27zM245 135h31v1h-31zM250 142h10v1h-10z"/>
+      <path class="sun-trail" fill="#ffe3a5" d="M237 117h31v1h-31zM233 119h40v1h-40zM246 121h15v1h-15zM239 123h24v1h-24zM245 125h24v1h-24zM242 127h14v1h-14zM250 129h16v1h-16zM242 132h21v1h-21zM250 136h12v1h-12zM246 140h7v1h-7zM257 146h4v1h-4z"/>
+      <path fill="#9382ad" d="M167 121h25v1h-25zM209 125h17v1h-17zM172 127h28v1h-28zM279 128h18v1h-18zM208 131h12v1h-12zM184 133h15v1h-15zM226 137h11v1h-11zM268 138h6v1h-6zM150 137h19v1h-19z"/>
+      <path fill="#425983" d="M151 124h36v1h-36zM119 129h44v1h-44zM274 130h27v1h-27zM162 136h29v1h-29zM198 137h18v1h-18zM145 145h30v1h-30zM178 142h23v1h-23zM120 152h19v1h-19zM192 153h14v1h-14zM222 145h8v1h-8zM238 151h13v1h-13zM269 143h20v1h-20z"/>
+      <g fill="#273763">
+        <use href="#woods" transform="translate(65 81) scale(.95)"/>
+        <use href="#woods" transform="translate(145 103) scale(.48)"/>
+        <use href="#woods" transform="translate(365 89) scale(-.9 .9)"/>
+        <path d="M0 99h117v5h15v3h16v3h10v3h10v2h11v2h10v1h14v2H0zM400 100h-85v6h-9v4h-8v3h-9v3h-10v2h-9v2h130z"/>
+      </g>
+      <g fill="#15264c">
+        <use href="#woods" transform="translate(10 73) scale(1.15)"/>
+        <use href="#grove" transform="translate(91 73) scale(1.4)"/>
+        <use href="#grove" transform="translate(150 95) scale(.85)"/>
+        <use href="#woods" transform="translate(400 76) scale(-1.06 1.06)"/>
+        <use href="#grove" transform="translate(325 79) scale(-1.25 1.25)"/>
+        <path d="M0 108h120v4h14v6h26v2h9v2h13v1h5v2h-38v2H0zM400 111h-96v4h-13v3h-5v2h-9v2h-6v2h12v2h15v2h102z"/>
+      </g>
+      <!-- Cabin, warm windows, and a little landing on the near bank. -->
+      <g transform="translate(124 100)">
+        <path fill="#10203a" d="M4 13h35v12H4zM25 3h4v8h-4z"/>
+        <path fill="#57405a" d="M6 13h13v11H6zM20 14h18v8H20z"/>
+        <path fill="#271e3e" d="M0 14v-2h2v-2h2V8h2V6h2V4h2V2h21v2h2v2h2v2h2v2h2v2h2v3H20v-2h-2v-2h-2V9h-2V7h-2V6h-1v2H9v2H7v2H5v2z"/>
+        <path fill="#995365" d="M13 3h18v2h2v2h2v2h2v2h2v2H23v-2h-2V9h-2V7h-2V5h-4z"/>
+        <path fill="#f79871" d="M10 2h21v1H10zM31 4h2v1h-2zM33 6h2v1h-2zM35 8h2v1h-2zM28 0h4v2h-4z"/>
+        <path fill="#ffb358" d="M9 15h6v9H9zM22 16h5v5h-5zM31 16h5v5h-5zM11 10h2v2h-2z"/>
+        <path fill="#fff2a9" d="M10 16h4v5h-4zM23 17h3v3h-3zM32 17h3v3h-3z"/>
+        <path fill="#412b43" d="M24 16h1v5h-1zM33 16h1v5h-1z"/>
+        <path fill="#0c1a34" d="M0 23h10v1h5v-1h10v2h15v2H24v2h24v2h-3v4h-2v-4H30v3h-2v-3H0z"/>
+        <path fill="#d58671" d="M19 28h29v1H19zM47 25h1v3h-1zM16 26h5v1h-5z"/>
+        <path fill="#fdac7c" d="M14 4h4v1h-4zM18 7h7v1h-7zM23 11h4v1h-4zM29 9h2v1h-2zM37 10h2v1h-2z"/>
+        <path fill="#692f4c" d="M26 -3h4v9h-4zM25 -4h6v2h-6zM28 12h6v1h-6z"/>
+        <path fill="#d7806c" d="M25 -4h6v1h-6zM29 -2h1v7h-1z"/>
+        <path fill="#ffd9b9" opacity=".5" d="M27 -6h2v-2h-5v-2h-4v-2h-5v2h2v2h5v1h5zM12 -14h5v1h-5zM10 -16h3v1h-3z"/>
+        <path fill="#c88a7a" d="M19 17h1v5h-1zM20 22h9v1h-9zM11 24h4v1h-4zM6 20h2v1H6zM16 16h1v1h-1z"/>
+        <rect x="46" y="23" width="2" height="2" fill="#fff3ae"/>
+        <circle cx="47" cy="24" r="6" fill="url(#lamplight)"/>
+      </g>
+      <path fill="#e69975" d="M134 132h8v1h-8zM145 134h16v1h-16zM133 136h6v1h-6zM148 138h6v1h-6zM156 141h4v1h-4zM135 143h3v1h-3z"/>
+      <!-- The canoe sits against the reflection, below the far shore. -->
+      <g transform="translate(204 121)">
+        <path fill="#1a2246" d="M0 8h2v1h3v1h25V9h3V8h2v2h-2v2h-3v1h-3v1H8v-1H5v-1H2v-2H0zM13 2h4v1h1v3h-2v1h2v1h2v3h-9V8h1V7h2V6h-1z"/>
+        <path fill="#ffb375" d="M14 2h3v1h2v1h-2V3h-3zM5 10h7v1H5zM23 10h7v1h-7z"/>
+        <path fill="#122043" d="M21 5h1v4h-1v3h-1v1h1v3h-1v1h-2v-3h1v-3h1V8h1z"/>
+        <path fill="#273561" d="M5 15h12v1H5zM22 15h7v1h-7zM11 17h6v1h-6z"/>
+        <path fill="#ffc899" d="M26 14h10v1H26zM22 16h4v1h-4zM31 16h8v1h-8z"/>
+      </g>
+      <!-- The light sits above the rocky point on the east shore. -->
+      <g transform="translate(299 51)">
+        <path class="beam" fill="url(#beam)" d="M-5 9h-12V8h-12V7h-11V6h-14V5h-15V4h-13v19h12v-1h14v-2h12v-1h10v-1h9v-1h9v-2h11Z"/>
+        <path fill="#121c3b" d="M-1 0h2v3h2v2h2v2h2v2H5v6h2v3H5v14h1v11h1v10H-8V42h1V32h1V18h-2v-3h2V9h-2V7h2V5h2V3h3Z"/>
+        <path fill="#f47268" d="M-3 4h5v2h2v1h-9V6h2Z"/>
+        <path fill="#a34c68" d="M0 4h2v2h2v1H0z"/>
+        <path fill="#ffaf6b" d="M-5 9h9v6h-9Z"/>
+        <path fill="#ffefbd" d="M-5 19h9v14h1v10h1v8H-7V43h1V33h1Z"/>
+        <path fill="#ea8f82" d="M-5 19h9v2h-9zM-6 33H5v1H-6Z"/>
+        <path fill="#e55c58" d="M-5 26h9v7h-9zM-6 40H5v6H-6Z"/>
+        <path fill="#a68bb6" d="M0 19h4v14h1v10h1v7H0Z"/>
+        <path fill="#6b547e" d="M3 19h1v14h1v10h1v7H3Z"/>
+        <path fill="#873e5f" d="M0 26h4v7H0zM0 40h5v3h1v3H0Z"/>
+        <path fill="#25284d" d="M-3 22h2v3h-2zM-3 35h2v3h-2zM-4 47h3v4h-3zM1 9h1v6H1Z"/>
+        <path fill="#ffe399" d="M-7 15h8v1h-8zM-2 0h2v1h-2Z"/>
+        <circle class="lamp" fill="url(#lamplight)" cx="-2" cy="12" r="15"/>
+        <path fill="#fffcca" d="M-4 10h4v4h-4Z"/>
+        <path fill="#131e42" d="M6 46h12v2h3v6H6Z"/>
+        <path fill="#7f435b" d="M5 46h13v1h2v1H5Z"/>
+        <path fill="#ffbc67" d="M8 50h2v2H8zM13 50h3v2h-3Z"/>
+      </g>
+      <path fill="#141f40" d="M278 125v-6h2v-3h3v-6h4v-4h3v-5h16v2h17v18h-6v4Z"/>
+      <path fill="#554369" d="M278 119h5v-9h4v-4h3v-5h13v3h-7v2h-4v4h-3v5h-3v2h-1v2h-7Z"/>
+      <path fill="#92607b" d="M290 101h12v1h-12zM287 106h5v1h-5zM283 110h5v1h-5zM285 113h1v3h-1zM279 118h5v1h-5Z"/>
+      <path fill="#34406a" d="M296 109h6v2h-4v3h-3v-2h1zM290 116h5v1h-3v3h-2zM278 120h8v2h-8z"/>
+      <path fill="#ffb886" d="M289 101h9v1h-9zM286 106h3v1h-3zM281 111h3v1h-3zM275 120h7v1h-7zM271 127h8v1h-8z"/>
+      <g fill="#0b1933">
+        <use href="#grove" transform="translate(38 50) scale(2.3)"/>
+        <use href="#grove" transform="translate(80 79) scale(1.32)"/>
+        <use href="#grove" transform="translate(387 54) scale(-2.2 2.2)"/>
+        <use href="#grove" transform="translate(355 83) scale(-1.38 1.38)"/>
+        <path d="M0 96h70v13h20v10h10v4h23v4h9v3h-8v3h-16v2H0zM400 109h-66v10h-22v6h-11v3h-14v3h-8v2h14v3h107z"/>
+      </g>
+      <g fill="#081326">
+        <use href="#grove" transform="translate(-20 9) scale(3.6)"/>
+        <use href="#pine" transform="translate(27 9) scale(3.6)"/>
+        <use href="#pine" transform="translate(72 65) scale(2.7)"/>
+        <use href="#pine" transform="translate(95 97) scale(1.6)"/>
+        <use href="#grove" transform="translate(442 15) scale(-3.9 3.9)"/>
+        <use href="#pine" transform="translate(391 15) scale(-3.9 3.9)"/>
+        <use href="#pine" transform="translate(338 55) scale(-2.9 2.9)"/>
+        <path d="M-1 115h66v10h12v7h14v3h11v4h12v3h9v3h9v2h10v3h13v4h22v2h32v-1h29v-2h19v-3h11v-3h12v-5h14v-4h14v-8h20v-10h73v80H-1z"/>
+      </g>
+      <!-- Fireflies and wildflowers along the near bank. -->
+      <g>
+        <use href="#brush" x="-3" y="126"/><use href="#brush" x="31" y="124"/>
+        <use href="#brush" transform="translate(101 129) scale(-1 1)"/>
+        <use href="#brush" transform="translate(398 120) scale(-1.5 1.5)"/>
+        <use href="#brush" transform="translate(354 125) scale(-1.1 1.1)"/>
+        <path fill="#102445" d="M0 139h71v3h12v-4h17v4h8v2h11v3h9v3h8v3h13v4h-26v-2H85v-2H44v5H0zM400 141h-78v-2h-14v4h-13v2h-8v4h-9v2h-11v4h18v-2h15v-2h26v3h74Z"/>
+        <path fill="#244069" d="M53 136h8v2h-8zM88 139h7v1h-7zM96 143h5v1h-5zM116 147h8v1h-8zM128 151h4v1h-4zM287 149h4v1h-4zM291 146h6v1h-6zM305 142h7v1h-7zM330 138h4v1h-4z"/>
+        <use href="#wildflowers" transform="translate(0 143) scale(1.45)"/>
+        <use href="#wildflowers" transform="translate(94 145) scale(-1 1)"/>
+        <use href="#brush" transform="translate(96 146) scale(.72)"/>
+        <use href="#wildflowers" transform="translate(401 140) scale(-1.6 1.6)"/>
+        <use href="#wildflowers" x="306" y="143"/>
+        <use href="#brush" transform="translate(311 148) scale(-.8 .8)"/>
+        <path fill="#060e21" d="M0 156h14v4h13v-3h6v5h17v3h8v-5h14v4h18v4h15v3h10v4h14v5h13v5H0zM400 156h-14v6h-9v-3h-7v4h-14v4h-18v-4h-7v3h-24v3h-8v4h-13v4h-16v5h-12v3h142Z"/>
+        <use href="#brush" transform="translate(-32 151) scale(1.9)"/>
+        <use href="#brush" transform="translate(63 163) scale(1.4)"/>
+        <use href="#brush" transform="translate(429 149) scale(-2.1 2.1)"/>
+        <use href="#brush" transform="translate(324 165) scale(-1.45 1.45)"/>
+      </g>
+      <g class="fireflies">
+        <use href="#firefly" x="16" y="115"/><use href="#firefly" x="53" y="149"/>
+        <use href="#firefly" x="83" y="120"/><use href="#firefly" x="99" y="137"/>
+        <use href="#firefly" x="126" y="165"/><use href="#firefly" x="353" y="117"/>
+        <use href="#firefly" x="378" y="132"/><use href="#firefly" x="310" y="129"/>
+        <use href="#firefly" x="281" y="164"/><use href="#firefly" x="333" y="155"/>
+      </g>
+      <path fill="#ffdd8f" d="M58 118h1v1h-1zM72 111h1v1h-1zM85 125h1v1h-1zM96 117h1v1h-1zM110 138h1v1h-1zM300 121h1v1h-1zM315 107h1v1h-1zM322 128h1v1h-1zM359 114h1v1h-1zM288 138h1v1h-1z"/>
+    </g>
+  </svg>
   <div class="intro">
-    <p class="eyebrow">Geothite · Northstar region</p>
-    <h1><span>Minnesota</span>
-      <svg viewBox="-2 -3 161 33" fill="none" aria-hidden="true">
+    <h1 id="game-name">
+      <span class="visually-hidden">North Star</span>
+      <svg viewBox="0 0 208 46" aria-hidden="true">
         <defs>
           <linearGradient id="ice" x2="0" y2="1">
-            <stop stop-color="#ffffed"/>
-            <stop offset=".54" stop-color="#f1fff9"/>
-            <stop offset=".55" stop-color="#dcfcfb"/>
-            <stop offset="1" stop-color="#88eede"/>
+            <stop stop-color="#fff6ce"/><stop offset=".24" stop-color="#fffefa"/>
+            <stop offset=".58" stop-color="#edfaff"/><stop offset=".58" stop-color="#c1faff"/>
+            <stop offset=".9" stop-color="#83eada"/><stop offset=".9" stop-color="#53bcbf"/>
           </linearGradient>
-          <path id="lettering" fill-rule="evenodd" d="
-            M0 26V5h6l5.5 9L17 5h6v21h-5V13L11.5 23 5 13v13Z
-            M26 26V10h5v16Z
-            M34 26V10h5v2l2-2h5l3 3v13h-5V15l-1-1h-2l-2 2v10Z
-            M52 26V10h5v2l2-2h5l3 3v13h-5V15l-1-1h-2l-2 2v10Z
-            M70 23V13l3-3h9l3 3v6H75v2l1 1h9l-3 4h-9Z M75 16h5v-2l-1-1h-3l-1 1Z
-            M88 26v-4h10v-2h-7l-3-3v-4l3-3h12l-3 4h-7v2h7l3 3v4l-3 3Z
-            M106 23V13l3-3h9l3 3v10l-3 3h-9Z M111 21l1 1h3l1-1v-6l-1-1h-3l-1 1Z
-            M126 23v-9h-3v-4h3V6l5-2v6h5v4h-5v7l1 1h4l-3 4h-4Z
-            M138 23v-4l3-3h7v-1l-1-1h-9l3-4h9l3 3v13h-5v-2l-2 2h-5Z M143 22h3l2-2v-1h-5Z"/>
+          <!-- Draw each letter on the same 18 by 20 grid. -->
+          <g id="northstar-letters" fill-rule="evenodd" shape-rendering="crispEdges">
+            <path transform="translate(5)" d="M0 0h6v3h2v3h2v3h2v2h1V0h5v20h-6v-3h-2v-3H8v-3H6V9H5v11H0z"/>
+            <path transform="translate(26)" d="M0 4h2V2h2V0h10v2h2v2h2v12h-2v2h-2v2H4v-2H2v-2H0zM5 5v10h8V5z"/>
+            <path id="northstar-r" transform="translate(47)" d="M0 0h14v2h2v2h2v7h-2v2h-2v1h2v3h2v3h-6v-3h-2v-3H5v6H0zM5 5v5h8V5z"/>
+            <path id="northstar-t" transform="translate(68)" d="M0 0h18v5h-6v15H6V5H0z"/>
+            <path transform="translate(89)" d="M0 0h5v8h8V0h5v20h-5v-7H5v7H0z"/>
+            <path transform="translate(122)" d="M0 4h2V2h2V0h14v5H5v3h10v2h3v7h-2v2h-2v1H0v-5h13v-3H3v-2H0z"/>
+            <use href="#northstar-t" x="75"/>
+            <path transform="translate(164)" d="M0 6h2V3h2V1h2V0h6v1h2v2h2v3h2v14h-5v-5H5v5H0zM5 7v4h8V7h-2V5H7v2z"/>
+            <use href="#northstar-r" x="138"/>
+          </g>
         </defs>
-        <g transform="translate(3 0) skewX(-7)">
-          <use href="#lettering" y="1.7" fill="#15556a" stroke="#071527" stroke-width="2.4"/>
-          <use href="#lettering" y="1.35" fill="#2e8b99"/>
-          <use href="#lettering" fill="url(#ice)"/>
-          <path fill="#ffda83" d="m28.5-2 1.6 4.4L34.5 4l-4.4 1.6L28.5 10l-1.6-4.4L22.5 4l4.4-1.6Z"/>
-          <path fill="#fff8cc" d="m28.5 1 1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/>
+        <g shape-rendering="crispEdges">
+          <g fill="#a1ffed" transform="translate(6)">
+            <path d="M48 9h34v-1h3v1h5v1h-5v1h-3v-1H48zM148 9h-34v-1h-3v1h-5v1h5v1h3v-1h34z"/>
+            <use href="#northstar-mark" transform="translate(90 1) scale(.5)"/>
+          </g>
+          <g transform="translate(0 20)" fill="#09152f">
+            <use href="#northstar-letters" y="2" stroke="#09152f" stroke-width="3"/>
+            <use href="#northstar-letters" stroke="#09152f" stroke-width="3"/>
+            <use href="#northstar-letters" y="1.3" fill="#386398"/>
+            <use href="#northstar-letters" fill="url(#ice)"/>
+          </g>
         </g>
       </svg>
     </h1>
-    <p class="tagline">Choose your partner in Winona and challenge eight gyms on the road to the Pokémon League.</p>
     <div class="actions">
       <div class="launch">
-        <a id="play" href="#play"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4.7Q5 2 7.6 3.5L21 11q1.4 1 0 2L7.6 20.5Q5 22 5 19Z"/></svg><span>Play in 3D</span></a>
-        <button id="options" aria-label="Other ways to play" aria-expanded="false" aria-controls="modes"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        <a id="play" href="#play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 0h2v1h2v2h3v2h3v2h3v2h-3v2H9v2H6v2H4v1H2Z"/></svg><span>Play</span></a>
+        <button id="options" aria-label="Other ways to play" aria-expanded="false" aria-controls="modes"><svg viewBox="0 0 14 8" aria-hidden="true"><path d="M0 0h3v2h2v2h4V2h2V0h3v3h-2v2h-2v2H8v1H6V7H4V5H2V3H0Z"/></svg></button>
         <div id="modes" hidden>
-          <a href="#play/2d">Classic 2D</a>
+          <a href="#play/3d">Play in 3D</a>
+          <a href="#play/2d">Play in 2D</a>
           <a href="#play/tui">Terminal view</a>
           <a href="#play/multiplayer">Local multiplayer</a>
         </div>
       </div>
-      <button id="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14M12 17h.01"/></svg>How to play</button>
+      <button id="help"><svg viewBox="0 0 18 18" aria-hidden="true"><path fill-rule="evenodd" d="M4 0h10v2h2v2h2v10h-2v2h-2v2H4v-2H2v-2H0V4h2V2h2ZM4 2v2H2v10h2v2h10v-2h2V4h-2V2Zm3 2h4v1h1v4h-2v2H8V8h2V6H8v1H6V5h1Zm1 8h2v2H8Z"/></svg>How to play</button>
     </div>
   </div>
-  <footer><div class="captions">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10q0 5-8 12-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.65"/></svg>
-<span id="place" aria-live="polite">Grand Marais</span>
-<span id="subtitle">Northern lights</span>
-</div>
-<div id="carousel">
-<button id="prev" aria-label="Previous landscape"><svg viewBox="0 0 24 24"><path d="M20 12H4m7 7-7-7 7-7"/></svg></button>
-<div id="counter">01 <span>/ 04</span></div>
-<button id="next" aria-label="Next landscape"><svg viewBox="0 0 24 24"><path d="M4 12h16m-7 7 7-7-7-7"/></svg></button>
-</div>
-</footer>
-
-</div>
-<div class="companion-links">
-  <a href="#pokedex">
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <path fill="#24615e" d="M4 5h2V3h20v2h2v24H6v-1H4Z"/>
-      <path fill="#ffe4a4" d="M6 24h20v3H6Z"/>
-      <path fill="#39b599" d="M5 4h21V3H6v1H5v1H4v20h1v-1h1v-1h21V5h-1V4Z"/>
-      <path fill="#85ffcf" d="M9 3h17v1h1v18H9Z"/>
-      <path fill="#fff5c8" d="M9 3h17v1H9zm-4 1h2v2H5zm9 21h4v5h-1v-1h-2v1h-1Z"/>
-      <path fill="#156867" d="M12 8h2V6h8v2h2v10h-2v2h-8v-2h-2Z"/>
-      <path fill="#ffe4a4" d="M17 8h2v2h1v2h3v2h-3v2h-1v2h-2v-2h-1v-2h-3v-2h3v-2h1Z"/>
-    </svg>
-    <span>Northwoods Pokédex<small>Species, evolutions and moves</small></span>
-  </a>
-  <a href="#sounds">
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <path fill="#94558a" d="M1 8h30v18H1Z"/>
-      <path fill="#ffcaba" d="M1 7h1V6h28v1h1v16H1Z"/>
-      <path fill="#ff898c" d="M1 16h30v7H1Z"/>
-      <path fill="#542f60" d="M4 9h24v9H4zm5 12h14v2h2v2H7v-2h2Z"/>
-      <path fill="#fff2af" d="M7 11h4v1h1v3h-1v1H7v-1H6v-3h1zm14 0h4v1h1v3h-1v1h-4v-1h-1v-3h1ZM2 6h28v1H2Z"/>
-      <path fill="#72eed4" d="M14 12h4v3h-4Z"/><path fill="#542f60" d="M8 13h2v1H8zm14 0h2v1h-2Z"/>
-    </svg>
-    <span>Cry &amp; Music Explorer<small>Cries, soundtrack and sound effects</small></span>
-  </a>
-  <button id="trailer">
-    <svg viewBox="0 0 32 32" aria-hidden="true">
-      <path fill="#ffd999" d="M1 7h3V6h3V5h3v1h3v1h3v1h3V7h3V6h3V5h3V4h3v21h-3v1h-3v1h-3v1h-3v1h-3v-1h-3v-1h-3v-1H7v1H4v1H1Z"/>
-      <path fill="#df9264" d="M10 5h3v1h3v1h3v22h-3v-1h-3v-1h-3Z"/>
-      <path fill="#328da9" d="M1 19h5v-2h4v2h3v3h6v-3h3v-3h5v-2h4v4h-4v2h-4v3h-2v2h-9v-2H8v-2H6v1H1Z"/>
-      <path fill="#367556" d="M5 10h2v2h1v2h1v1H3v-1h1v-2h1Zm19-1h2v2h1v2h1v1h-6v-1h1v-2h1Z"/>
-      <path fill="#14304d" d="M12 10h2v1h2v1h2v1h2v1h2v2h-2v1h-2v1h-2v1h-2v1h-2Z"/>
-    </svg>
-    <span>Atlas flyover<small>Watch the Minnesota tour</small></span>
-  </button>
-</div>
+  <div class="extras">
+    <button id="trailer">
+      <svg viewBox="0 0 26 20" aria-hidden="true">
+        <path fill="#c66579" d="M0 4h18v15H0zM18 10h3V8h2V6h3v12h-3v-2h-2v-2h-3Z"/>
+        <path fill="#ff9b91" d="M1 2h16v1h1v13h-1v1H1v-1H0V3h1zM18 8h3V6h2V4h3v12h-2v-2h-3v-2h-3Z"/>
+        <path fill="#ffeabc" d="M1 2h16v2H1zM23 4h3v2h-3Z"/>
+        <path fill="#48254f" d="M6 6h2v1h2v1h2v1h2v1h-2v1h-2v1H8v1H6Z"/>
+      </svg>
+      Watch flyover
+    </button>
+    <button id="gallery">
+      <svg viewBox="0 0 26 20" aria-hidden="true">
+        <path fill="#a37154" d="M0 2h22v18H0Z"/>
+        <path fill="#ffeab1" d="M0 1h22v17H0Z"/>
+        <path fill="#e19473" d="M2 4h13v12H2Z"/>
+        <path fill="#ffd587" d="M6 0h20v17H6Z"/>
+        <path fill="#fff6d4" d="M6 0h20v14H6Z"/>
+        <path fill="#6698df" d="M8 2h16v10H8Z"/>
+        <path fill="#fff39d" d="M18 4h3v3h-3Z"/>
+        <path fill="#3ba597" d="M8 8h2V6h2V4h2v2h2v2h2v2h2V8h2V6h2v6H8Z"/>
+        <path fill="#244678" d="M8 10h4V8h2V6h1v2h2v2h3v2H8Z"/>
+      </svg>
+      Postcards
+    </button>
+  </div>
 </section>
 <p id="status" role="status" hidden></p>
 </main>
+<dialog id="postcards" aria-label="North Star postcards">
+<form method="dialog"><button aria-label="Close">✕</button></form>
+<div class="postcard">
+  <img id="land" alt="">
+  <div id="unavailable" class="missing" role="status" hidden>
+    <svg viewBox="0 -53 400 238" aria-hidden="true"><use href="#north-shore"/></svg>
+    <p>This postcard is unavailable.</p>
+  </div>
+</div>
+  <footer>
+    <div class="captions" aria-live="polite" aria-atomic="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10q0 5-8 12-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.65"/></svg>
+      <span id="place">Grand Marais</span>
+      <span id="subtitle">Northern lights</span>
+    </div>
+    <div id="carousel" role="group" aria-label="Landscapes">
+      <button id="prev" aria-label="Previous landscape"><svg viewBox="0 0 24 24"><path d="M20 12H4m7 7-7-7 7-7"/></svg></button>
+      <div id="previews"></div>
+      <div id="counter" aria-hidden="true"></div>
+      <button id="next" aria-label="Next landscape"><svg viewBox="0 0 24 24"><path d="M4 12h16m-7 7 7-7-7-7"/></svg></button>
+    </div>
+  </footer>
+</dialog>
 <dialog id="controls" aria-labelledby="rules">
 <form method="dialog"><button aria-label="Close">✕</button></form>
 <p class="eyebrow">Game controls</p><h2 id="rules">How to play</h2>
@@ -145,8 +465,12 @@
 </dl>
 <p>Use the navigation above to explore without closing your game. Save from the Start menu before leaving. Use Save games to download a backup before switching browsers or devices.</p>
 </dialog>
-<dialog id="movie" aria-label="Northstar flyover">
+<dialog id="movie" aria-label="North Star flyover">
 <form method="dialog"><button aria-label="Close">✕</button></form>
 <video muted playsinline controls preload="none"></video>
+<div id="movie-error" class="missing" role="status" hidden>
+  <svg viewBox="0 -53 400 238" aria-hidden="true"><use href="#north-shore"/></svg>
+  <p>The flyover is unavailable.</p>
+</div>
 </dialog>
 </body></html>

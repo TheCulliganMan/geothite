@@ -1,9 +1,6 @@
 fn webmcp_test_app() -> App {
     WEBMCP_BRIDGE.with_borrow_mut(|bridge| *bridge = WebMcpBridge::default());
-    let mut shell = core_modular_title_shell_for_test();
-    shell.intro_screen = None;
-    shell.title_menu = None;
-    open_visible_name_choice(&mut shell).unwrap();
+    let mut shell = classic_name_choice_shell_for_test();
     for _ in 0..40 {
         tick_visible_player_name_choice(&mut shell).unwrap();
     }

@@ -42,8 +42,8 @@ journals, or checksums. It consumes only `crystal-render-api` snapshots.
 
 ## Minnesota characters
 
-The 225 active species share their models between the field, companions,
-Surf and battles. The build reads active identities from the curated roster.
+The 225 active species share their models across the field, Surf and battles.
+The build reads active identities from the curated roster.
 Each species has a sculpt in [regional_mesh](src/regional_mesh.rs), with
 closed shapes attached to the head, crests, limbs, feet and tips. The first
 appearance checks the installed portrait banks and builds the model with

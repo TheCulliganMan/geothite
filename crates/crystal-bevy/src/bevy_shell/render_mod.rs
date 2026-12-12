@@ -5,6 +5,36 @@ type ConnectedActorParams<'world, 'state> = (
     Local<'state, connected_actors::History>,
 );
 
+#[cfg(feature = "voxel-view")]
+fn install_world_actor_publication(app: &mut App) {
+    app.add_systems(
+        Update,
+        publish_visual_world_frame
+            .after(render_playfield)
+            .after(sync_visible_player_sprite)
+            .after(sync_multiplayer_ghosts)
+            .after(sync_visible_object_sprites)
+            .after(sync_visible_ledge_jump)
+            .after(sync_visible_script_jump)
+            .after(sync_visible_script_tree_shake)
+            .after(sync_visible_stationary_movement_effect)
+            .after(apply_visible_battle_screen_offset)
+            .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
+    )
+    .add_systems(
+        Update,
+        publish_pokemon_dimensions
+            .after(publish_visual_world_frame)
+            .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
+    )
+    .add_systems(
+        Update,
+        publish_surf_mount
+            .after(publish_pokemon_dimensions)
+            .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
+    );
+}
+
 /// Publish the rendered overworld and controller-owned continuous pose as a
 /// read-only frame for optional presentation plugins. Extraction runs after
 /// `render_playfield`; gameplay movement, collisions, scripts and input ownership
@@ -291,13 +321,15 @@ fn publish_visual_world_frame(
                 clear_published_visual_world(&mut published);
                 return;
             };
-            let action = frames
-                .walking
-                .as_ref()
-                .is_some_and(|walking| walking == texture);
+            let action = frames.is_action_frame(texture);
             let flip_x =
                 action && side.is_multiple_of(2) && runtime_shell.player_walk_mirror_stride;
-            (if action { walking } else { standing }, flip_x)
+            player_field::stride(
+                if action { walking } else { standing },
+                flip_x,
+                frames.strides.as_ref(),
+                [Direction::Down, Direction::Left, Direction::Up, Direction::Right][side],
+            )
         };
         let Some(mut actor) = visual_actor(
             crystal_render_api::VisualActorId::Player,
@@ -568,20 +600,14 @@ fn publish_visual_world_frame(
     let camera_movement = rendered.tile.map_or(Vec2::ZERO, |tile| runtime_shell.natural_movement.displacement(map_id,tile));
     let center = anchored_center;
     for actor in &mut actors { actor.center += view_center; }
-    // Both retained actors already have anchored map coordinates. Applying
+    // The retained Surf mount already has anchored map coordinates. Applying
     // the camera offset again would dirty an otherwise idle frame every tick.
     #[cfg(feature = "voxel-view")]
     actors.extend(
         published
             .actors
             .iter()
-            .filter(|actor| {
-                matches!(
-                    actor.id,
-                    crystal_render_api::VisualActorId::PartyFollower
-                        | crystal_render_api::VisualActorId::SurfMount
-                )
-            })
+            .filter(|actor| actor.id == crystal_render_api::VisualActorId::SurfMount)
             .cloned(),
     );
     #[cfg(feature = "voxel-view")]

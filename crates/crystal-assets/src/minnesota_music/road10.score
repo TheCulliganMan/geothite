@@ -1,9 +1,9 @@
 // Down to the Blue • Iron Range Descent • 8 frames per tick • 6/8
-// A pair of long calls, then the road tips away.
+// The whistle climbs in thirds and steps as the bass heads downhill.
 @master 4
 @pulse 2 1
 @mix 9 7 2 0
-G4:6^ D5:5 - | -:3 D#4:3 F4:2 D4:3 - | C3:3 A#2:3 G#2:3 G2:2 - | ...b.....u..
+G4:4 A#4:2 C5:3 D5:3~ | -:3 D4:3 D#4:3 B3:3   | C3:3 A#2:3 G#2:3 G2:3   | ...c..u....b
 @loop
 @pulse 2 1
 @mix 9 7 2 0

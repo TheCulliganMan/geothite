@@ -3435,20 +3435,45 @@ impl GameDataSet {
         enemy_pokemon: &Pokemon,
         source_script: &str,
     ) -> Result<()> {
-        let rematch_trainer;
-        let trainer = if self.uses_scaled_trainer(source_script, &trainer.trainer_id) {
+        self.validate_saved_trainer_enemy_party_for_player(
+            trainer,
+            enemy_party,
+            enemy_pokemon,
+            source_script,
+            &Party::default(),
+        )
+    }
+
+    /// Checks a saved opponent against the team built for the player's party.
+    ///
+    /// # Errors
+    /// Returns an error if the expected team cannot be rebuilt or the saved
+    /// opponent differs from that team.
+    pub fn validate_saved_trainer_enemy_party_for_player(
+        &self,
+        trainer: &Trainer,
+        enemy_party: &[Pokemon],
+        enemy_pokemon: &Pokemon,
+        source_script: &str,
+        party: &Party,
+    ) -> Result<()> {
+        use std::borrow::Cow;
+
+        let mut trainer = if self.uses_scaled_trainer(source_script, &trainer.trainer_id) {
             let ace = enemy_party
                 .iter()
                 .map(|p| p.level)
                 .max()
                 .context("empty saved rematch team")?;
-            rematch_trainer = self.rematch_trainer_at_ace(trainer, ace)?;
-            &rematch_trainer
+            Cow::Owned(self.rematch_trainer_at_ace(trainer, ace)?)
         } else {
-            trainer
+            Cow::Borrowed(trainer)
         };
+        if trainer.trainer_id.starts_with("MN_JOSIE_") {
+            self.adapt_friend_team(trainer.to_mut(), party)?;
+        }
         let expected_party = materialize_trainer_party(
-            trainer,
+            &trainer,
             &self.pokemon,
             &self.learnsets,
             &self.moves,

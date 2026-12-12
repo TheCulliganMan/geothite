@@ -6,6 +6,7 @@ use bevy::prelude::{
 };
 use crystal_render_api::{VisualSourceRegion, VisualTile, VisualTileSource, VisualWorldFrame};
 
+use super::models::Form;
 use super::sites::{self, EXHIBITS, Site};
 use crate::{
     ReducedMotion, TerrainCacheKey, TerrainRevisionCache, VoxelViewSettings, VoxelViewStatus,
@@ -61,6 +62,38 @@ fn artwork_has_finite_faces_and_moving_parts_keep_their_pivots() {
         assert_eq!(initial.translation, later.translation);
         assert_eq!(later.translation, base.transform_point(form.pivot()));
         assert_ne!(initial.rotation, later.rotation);
+    }
+}
+
+#[test]
+fn lake_vanes_keep_their_lights_on_the_rig_and_clear_the_sign() {
+    for (town, address) in [("MnGrandMarais", [12, 14]), ("MnLeechLake", [16, 14])] {
+        let item = EXHIBITS
+            .iter()
+            .find(|exhibit| exhibit.town == town && exhibit.boards.contains(&address))
+            .expect("lake board should retain its weather vane");
+        assert!(matches!(item.design.form, Form::Sloop));
+        let boat = item.design.moving();
+        let bulbs = item.design.lights();
+        // Each bulb has eight triangular facets about one attachment point.
+        assert_eq!(bulbs.positions.len(), 5 * 8 * 3);
+        for bulb in bulbs.positions.chunks_exact(24) {
+            let center = bulb.iter().copied().map(Vec3::from).sum::<Vec3>() / 24.;
+            assert!(
+                boat.positions
+                    .iter()
+                    .any(|&point| { center.abs_diff_eq(Vec3::from(point), 1e-5) }),
+                "detached light on {town} vane"
+            );
+        }
+        let form = item.design.form;
+        for step in 0..96 {
+            let rotation = form.rotation(step as f32 * 0.25, 0.8);
+            for &point in boat.positions.iter().chain(&bulbs.positions) {
+                let p = form.pivot() + rotation * Vec3::from(point);
+                assert!(p.y > 3.1 && p.x.abs() < 1.55, "{town} at {p:?}");
+            }
+        }
     }
 }
 

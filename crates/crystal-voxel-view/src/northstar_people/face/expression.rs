@@ -65,6 +65,7 @@ impl Expression {
             "mn_casey" => (Sharp, Smirk, BLUE, 211, 27),
             "mn_prof_tamarack" => (Kind, Laugh, TEAL, 215, -6),
             "mn_rival_reed" => (Curious, Smirk, HONEY, 227, 19),
+            "mn_trail_photographer" => (Curious, Grin, TEAL, 214, 12),
             "mn_timekeeper" => (Bold, Laugh, LAKE, 211, 17),
             "mn_portrait_bug_catcher" => (Bright, Laugh, HONEY, 215, -4),
             "mn_portrait_camper" => (Bold, Grin, MOSS, 213, 14),

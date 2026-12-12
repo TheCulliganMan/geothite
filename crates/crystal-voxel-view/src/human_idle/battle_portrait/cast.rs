@@ -1,4 +1,4 @@
-//! Blocking for the fifty battle designs from the Northstar trainer sheets.
+//! Blocking for the battle designs from the Northstar trainer sheets.
 //! Field-only residents and the professor keep the ordinary field controller.
 use super::BattlePortrait;
 use crate::new_bark_actors::character_meshes::CharacterKind;
@@ -115,6 +115,13 @@ impl BattlePortrait {
                 [420, 150],
                 [-60, -110],
                 0,
+            ),
+            "mn_trail_photographer" => pose(
+                [241, 1960, 350],
+                [-227, 2030, 340],
+                [344, 117],
+                [65, -72],
+                33,
             ),
             "mn_timekeeper" => pose(
                 [810, 1730, -180],

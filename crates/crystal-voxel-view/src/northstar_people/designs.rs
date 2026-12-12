@@ -878,4 +878,14 @@ pub(super) const CAST: &[Design] = &[
         ],
         (Hair::Pony, Hat::Knit, Cut::Track, Mark::Pack),
     ),
+    // Josie carries the same camera on the trail and in her challenge pose.
+    look(
+        "mn_trail_photographer",
+        true,
+        [1.24, 0.95],
+        [
+            0xffbc8b, 0xffd894, 0xbd612d, 0x323040, 0xffefcd, 0xd27b39, 0x472e29,
+        ],
+        (Hair::Shag, Hat::None, Cut::Vest, Mark::Pack),
+    ),
 ];

@@ -7,8 +7,15 @@ mod fairy_modpack;
 mod minnesota_audio;
 mod minnesota_cries;
 mod minnesota_music;
+mod northstar_friend_revision;
+mod northstar_friend_teams;
+pub use northstar_friend_revision::build_northstar_friend_revision;
+mod northstar_first_light;
+pub use northstar_first_light::build_northstar_first_light_revision;
 mod northstar_harbor;
-pub use northstar_harbor::build_northstar_harbor_revision;
+pub use northstar_harbor::{build_northstar_harbor_revision, build_northstar_ice_out_revision};
+#[path = "minnesota_music/scenes.rs"]
+pub mod northstar_score;
 pub mod lakelight_animations;
 mod lakelight_revision;
 mod lakelight_sounds;

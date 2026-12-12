@@ -37,8 +37,6 @@ pub use battle_source_projection::{
 mod barn;
 mod battle_species_models;
 mod pokemon_appearance;
-mod pokemon_follow;
-pub use pokemon_follow::pokemon_following_distance;
 mod regional_mesh;
 pub use regional_species::{is_regional_species, prepare_regional_species};
 pub(crate) use species_rig::regional_species;
@@ -110,6 +108,7 @@ mod garment_body;
 #[cfg(all(feature = "people-review", not(target_arch = "wasm32")))]
 mod garment_drape_trial;
 mod garment_fit;
+mod glacier_service;
 mod grass_blades;
 mod grass_rustle;
 mod hair_flower;
@@ -494,6 +493,7 @@ impl Plugin for VoxelViewPlugin {
         );
         #[cfg(all(feature = "people-review", not(target_arch = "wasm32")))]
         garment_drape_trial::live::register(app);
+        glacier_service::register(app);
         grass_rustle::register(app);
         outdoor_wind::register(app);
         pond_boats::register(app);
@@ -525,7 +525,7 @@ pub struct VoxelViewSettings {
 pub struct ReducedMotion(pub bool);
 
 /// Normalized target positions for overlays, measured from the top left.
-/// The follower uses its posed model when present and its visible card otherwise.
+/// Trainer emotes use the posed model when present and the visible card otherwise.
 #[derive(Resource, Default)]
 pub struct ActorScreenHeads(pub HashMap<VisualActorId, Vec2>);
 /// Requests a head position for the one NPC showing an overworld emote.
@@ -567,26 +567,19 @@ fn project_actor_heads(
         .map(|target| target.0)
         .filter(|id| matches!(id, VisualActorId::Object(_)));
     for (id, entity) in &cache.entities {
-        if !matches!(
-            id,
-            VisualActorId::Player | VisualActorId::RemotePlayer(_) | VisualActorId::PartyFollower
-        ) && trainer != Some(*id)
+        if !matches!(id, VisualActorId::Player | VisualActorId::RemotePlayer(_))
+            && trainer != Some(*id)
         {
             continue;
         }
         let Ok((transform, visibility)) = cards.get(*entity) else {
             continue;
         };
-        if *id == VisualActorId::PartyFollower || trainer == Some(*id) {
+        if trainer == Some(*id) {
             if !camera.is_active || status.scene_held {
                 continue;
             }
-            let anchor = if *id == VisualActorId::PartyFollower {
-                actors.follower_anchor()
-            } else {
-                actors.trainer_anchor(*id)
-            };
-            let crown = if let Some((entity, local)) = anchor {
+            let crown = if let Some((entity, local)) = actors.trainer_anchor(*id) {
                 let Ok(anchor) = models.get(entity) else {
                     continue;
                 };
@@ -7095,9 +7088,10 @@ Visibility::Hidden,))).id();
     }
 
     #[test]
-    fn party_follower_projection_tracks_inset_view_and_retires_invalid_anchors() {
+    fn trainer_alert_projection_tracks_inset_view_and_retires_invalid_anchors() {
         let mut app = actor_projection_app();
-        let id = VisualActorId::PartyFollower;
+        let id = VisualActorId::Object(2);
+        app.world_mut().spawn(EmoteTarget(id));
         let card = app.world_mut().spawn(VoxelActorCard).id();
         app.world_mut()
             .resource_mut::<ActorIdCache>()
@@ -7115,7 +7109,7 @@ Visibility::Hidden,))).id();
                 .copied()
         };
         let foot = Vec3::new(0., -1., -2.);
-        let head = project(foot, Visibility::Visible).expect("centered follower");
+        let head = project(foot, Visibility::Visible).expect("centered trainer");
         assert!(head.abs_diff_eq(Vec2::new(0.375, 0.4), 0.0001));
         assert_eq!(project(foot, Visibility::Hidden), None);
         assert_eq!(project(foot.with_x(2.5), Visibility::Visible), None);

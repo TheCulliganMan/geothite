@@ -190,7 +190,7 @@ fn gym_trainer_alert_follows_the_visible_object_only_during_shock() {
     use crystal_render_api::VisualActorId;
     use crystal_voxel_view::{EmoteTarget, VoxelViewSettings};
 
-    use super::super::{BevyRuntimeShell, VisibleObjectSprite, companion_emote};
+    use super::super::{BevyRuntimeShell, VisibleObjectSprite, gym_alert};
     use super::{menu_render_test_app, press_key_for_runtime_hotkey_app};
 
     let (root, runtime) = load();
@@ -210,7 +210,7 @@ fn gym_trainer_alert_follows_the_visible_object_only_during_shock() {
     state.overworld = OverworldMemory::from_snapshot(&world.snapshot());
     mark_runtime_snapshot_dirty(&mut controller.shell);
     let mut app = menu_render_test_app(controller.shell);
-    companion_emote::install(&mut app);
+    gym_alert::install(&mut app);
     app.update();
     app.update();
     press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowUp);

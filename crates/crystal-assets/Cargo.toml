@@ -295,6 +295,10 @@ name = "pack_northstar_harbor"
 required-features = ["pack-authoring"]
 
 [[bin]]
+name = "pack_northstar_friend"
+required-features = ["pack-authoring"]
+
+[[bin]]
 name = "pack_northstar_lakelight"
 required-features = ["pack-authoring"]
 

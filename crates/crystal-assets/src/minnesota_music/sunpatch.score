@@ -1,7 +1,7 @@
 // In a Patch of Sun • Clinic, D major, 6/8
 // A patient little air for a harmonica and a thumb-picked guitar.
 @mix 9 6 3 0
-D5:5~ B4 A4:3 -:3                         | -:3 D4:2 A3 F#4:3 E4:2 -                | D3:5 - A2:4 -:2                     | ......b.....
+D5:4~ B4:2 A4:3 -:3                       | -:2 F#4:3 D4:3 C#4:2 D4:2               | D3:5 - F#2:2 A2:4                   | ...h..b.....
 @loop
 @mix 9 6 3 0
 // In and out. Let each little breath finish before the fingers answer.

@@ -586,12 +586,17 @@ html.touch-capable #social-chat:not(.editing) .chat-log { max-height: 62px; }
   html:not(.touch-capable) #social-chat .chat-header { padding-block: 14px 10px; }
 }
 
-#speech-bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 7; }
+#speech-bubbles { position: absolute; inset: 0; container-type: size; pointer-events: none; z-index: 7; }
 .speech-bubble {
   position: absolute;
-  transform: translate(-50%, -100%);
+  left: 0;
+  top: 0;
+  transform: translate(
+    clamp(4px, var(--head-x) - 50%, 100cqw - 100% - 4px),
+    clamp(4px, var(--head-y) - 100% - 8px, 100cqh - 100% - 4px)
+  );
   width: max-content;
-  max-width: min(220px, 58vw);
+  max-width: min(220px, 85cqw);
   padding: 7px 12px 8px 23px;
   border: 2px solid var(--accent);
   border-radius: 9px;

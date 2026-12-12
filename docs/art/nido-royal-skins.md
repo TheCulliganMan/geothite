@@ -1,13 +1,5 @@
 # Nidoqueen and Nidoking sculptures and skins
 
-Current camera/follower follow-up: Nidoking’s reviewed first-person horn clipping is corrected by the shared
-trainer-eye and physical following-distance change. The original stationary
-Route36 location and a walking endpoint both retain the complete horn.
-See [physical companion spacing](pokemon-following-distance.md) for the
-current checks, captures and remaining limitations. Earlier review records
-below retain their original evidence and conclusions.
-
-
 The original blue queen and purple king now use canonical standard GLB skins.
 `tools/nido_royal_glb.py` exports the existing species recipes through the normal
 builder, strict reader and Rust registry. The retired static JSON assets are

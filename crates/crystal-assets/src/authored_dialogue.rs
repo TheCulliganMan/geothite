@@ -82,6 +82,7 @@ mod tests {
                 .expect("canonical story JSON");
         for dialogue in [
             &source["dialogue_overhaul"]["texts"],
+            &source["friend_dialogue"],
             &source["boundary_calls_dialogue"],
             &source["journey_revision_dialogue"],
             &source["gym_challenge_revision"]["dialogue"],

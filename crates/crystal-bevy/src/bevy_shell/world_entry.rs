@@ -110,6 +110,7 @@ fn publish_visual_world_entry_effect(
     mut published: ResMut<crystal_render_api::VisualWorldEntryEffect>,
 ) {
     let active = settings.enabled && frame.active && shell.visible_battle_transition.is_some()
+        && !northstar_transition::uses_field(&shell)
         && !matches!(shell.pending_overworld_step_boundary,
             Some(PendingOverworldStepBoundary::WildBattle));
     let next = if active {
@@ -225,11 +226,18 @@ fn battle_transition_world_wave_matches_every_classic_scanline() {
             spawn_visible_battle_transition(&mut Commands::new(&mut queue, &world), transition,
                 Some(Handle::default()), None);
             queue.apply(&mut world);
+            let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
             let strips: Vec<_> = world.query::<(&Sprite, &Transform)>().iter(&world)
-                .filter_map(|(sprite, transform)| sprite.rect.map(|rect| (rect.min.y as usize, transform.translation.x)))
+                .filter_map(|(sprite, transform)| {
+                    // The LCD clips each shifted strip. Its center moves by only
+                    // half the shift. Compare against the sampled source center.
+                    let rect = sprite.rect?;
+                    let source_x = PLAYFIELD_LEFT + rect.center().x * scale;
+                    Some((rect.min.y as usize, transform.translation.x - source_x))
+                })
                 .collect();
             for y in 0..144 {
-                let shift = f32::from(effect.line_x_offsets[y]) * (TILE_SIZE / SOURCE_TILE_SIZE as f32);
+                let shift = f32::from(effect.line_x_offsets[y]) * scale;
                 assert!(strips.iter().any(|(row, x)| *row == y && (*x - shift).abs() < 0.0001),
                     "trainer={trainer} frame={tick} row={y}");
             }

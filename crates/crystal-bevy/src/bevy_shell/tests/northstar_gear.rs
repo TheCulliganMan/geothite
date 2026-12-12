@@ -156,7 +156,14 @@ fn regional_radio_wraps_pages_and_restores_music_on_both_exits() -> Result<()> {
     press(&mut c, Right);
     assert_eq!(c.shell.pokegear_page, PokegearPage::Radio);
     for (i, station) in northstar_radio::STATIONS.iter().enumerate() {
-        assert_eq!(c.shell.active_music.as_deref(), Some(station.music));
+        let expected = c
+            .shell
+            .shell
+            .runtime()
+            .data()
+            .minnesota_cue(&s.overworld.map_name, station.music)
+            .unwrap_or(station.fallback_music);
+        assert_eq!(c.shell.active_music.as_deref(), Some(expected));
         assert!(c.shell.pokegear_radio_broadcast.is_none());
         for page in 0..northstar_radio::PAGES {
             let text = entries(&c)?;
@@ -164,7 +171,7 @@ fn regional_radio_wraps_pages_and_restores_music_on_both_exits() -> Result<()> {
             assert!(text.contains(&format!("{}/{}", page + 1, northstar_radio::PAGES)));
             card(&c, &s, &format!("radio-{i}-{page}"))?;
             press(&mut c, A);
-            assert_eq!(c.shell.active_music.as_deref(), Some(station.music));
+            assert_eq!(c.shell.active_music.as_deref(), Some(expected));
         }
         assert!(entries(&c)?.contains("1/3"));
         press(&mut c, Down);

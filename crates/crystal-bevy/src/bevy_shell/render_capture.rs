@@ -251,18 +251,11 @@ pub(super) fn paired_state(
     Ok(PairedState {
         checksum: runtime.shell.snapshot()?.state_checksum,
         lcd_frame: runtime.lcd_animation_frame,
-        // Compare the source actors shared by both views. The optional 3D
-        // companion has no 2D entity or authoritative state to compare.
+        // The 3D Surf mount has no separate counterpart in the classic view.
         actors: frame
             .actors
             .iter()
-            .filter(|actor| {
-                !matches!(
-                    actor.id,
-                    crystal_render_api::VisualActorId::PartyFollower
-                        | crystal_render_api::VisualActorId::SurfMount
-                )
-            })
+            .filter(|actor| actor.id != crystal_render_api::VisualActorId::SurfMount)
             .cloned()
             .collect(),
     })
@@ -345,9 +338,7 @@ pub(super) struct Capture {
     image_target: Option<bevy::camera::ImageRenderTarget>,
     image_size: UVec2,
     paired_state: Option<PairedState>,
-    // Followers are presentation-only and excluded from paired-state equality.
-    // Retain the actual 3D actor list so a loaded map cannot masquerade as a
-    // successful species review when the requested companion is absent.
+    // Keep the complete 3D roster, including any mount, for visual diagnostics.
     world_actor_sources: Option<serde_json::Value>,
     paired_stability: StablePairedState,
 }

@@ -60,7 +60,7 @@ fn visor(m: &mut Model, y: i32, z: i32, span: i32) {
     let (lid, pupil) = m.eye_joints(HEAD, y, 4);
     for s in [-1, 1] {
         // A tapered inner canthus and a higher, rounded outer corner
-        // give the machinery a distinct gaze even at follower scale.
+        // give the machinery a distinct gaze even at field scale.
         let enamel = m.pigment(WHITE);
         m.surface(lid, "enamel", [12, 14], |i, a| {
             let t = i as f32 / 14.;

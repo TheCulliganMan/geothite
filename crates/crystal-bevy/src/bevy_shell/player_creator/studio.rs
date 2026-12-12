@@ -301,10 +301,12 @@ impl Designer {
                     lines.push(format!("{cursor} {name}  {value}"));
                 }
                 lines.push("Up/Down row   Left/Right change".into());
-                lines.push(format!(
-                    "A apply   B {}   Select mix   Start tools",
-                    if base.is_some() { "reset" } else { "cancel" }
-                ));
+                let actions = if base.is_some() {
+                    "A name   B reset"
+                } else {
+                    "A apply   B cancel"
+                };
+                lines.push(format!("{actions}   Select mix   Start tools"));
             }
             Panel::Tools => {
                 lines.push(format!("DESIGN CODE  {}", self.display_code()));

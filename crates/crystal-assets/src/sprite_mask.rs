@@ -27,6 +27,76 @@ fn openings(species: &str, width: usize, height: usize) -> &'static [(usize, usi
     }
 }
 
+// White ink cut off by the lower edge of the 48px back portrait. Each pair
+// is the leftmost column on the cut and the exact connected area, in pixels.
+// The same edge can also cut through empty space between a body and a tail.
+fn cropped_ink(species: &str) -> &'static [(usize, usize)] {
+    match species {
+        "babehemoth" => &[(5, 320), (43, 1)],
+        "birchit" => &[(8, 110), (19, 2)],
+        "buttermuse" => &[(3, 9), (6, 1), (12, 5), (26, 11), (33, 5), (44, 10)],
+        "cacheek" => &[(41, 42)],
+        "castanake" => &[(43, 34)],
+        "clinklaw" => &[(3, 3)],
+        "crumcone" => &[(9, 117), (27, 238)],
+        "cyprielle" => &[(10, 8), (24, 7), (42, 4)],
+        "driftpeg" => &[(31, 9)],
+        "flourgeist" => &[(21, 122), (43, 37)],
+        "fortigard" => &[(43, 1)],
+        "furrowbank" => &[(2, 24), (8, 9)],
+        "goalossus" => &[(41, 1)],
+        "greytag" => &[(43, 3)],
+        "hareskift" => &[(2, 73), (4, 1), (6, 1), (21, 1), (23, 2)],
+        "lutebrisk" => &[(2, 2), (4, 385), (8, 10)],
+        "midgebit" => &[(2, 79), (26, 78), (31, 26)],
+        "mothosaic" => &[(15, 3), (26, 21), (39, 5)],
+        "pailbaron" => &[(10, 435)],
+        "patchebee" => &[(11, 15)],
+        "pathfang" => &[(34, 10)],
+        "pikeling" => &[(32, 37)],
+        "pikeman" => &[(20, 28)],
+        "pipulse" => &[(42, 39)],
+        "pitchwick" => &[(18, 5)],
+        "plowzer" => &[(34, 296)],
+        "polarisma" => &[(31, 12)],
+        "pupump" => &[(32, 4)],
+        "rekink" => &[(8, 1)],
+        "reverloon" => &[(6, 9), (14, 5), (19, 1), (23, 7), (26, 1), (30, 1), (34, 1)],
+        "revertail" => &[(5, 1), (9, 3), (11, 1), (16, 3), (23, 11)],
+        "rillbow" => &[(18, 20), (27, 32), (34, 8), (45, 3)],
+        "rimefoil" => &[
+            (5, 26),
+            (22, 7),
+            (26, 2),
+            (28, 4),
+            (31, 1),
+            (37, 21),
+            (44, 5),
+        ],
+        "rimeguard" => &[(4, 1), (20, 50)],
+        "rivetqueen" => &[(3, 10), (29, 5)],
+        "shawlter" => &[(12, 387)],
+        "shedstag" => &[(8, 117)],
+        "sinknook" => &[(31, 24)],
+        "siphlet" => &[(28, 3)],
+        "skimnymph" => &[(3, 11), (36, 33)],
+        "sludgeski" => &[(42, 177)],
+        "squallfin" => &[(17, 43), (26, 44), (38, 55)],
+        "stackajack" => &[(15, 1), (38, 1)],
+        "thawbonnet" => &[(14, 34), (34, 1)],
+        "torrout" => &[(14, 19), (30, 1), (33, 4), (36, 19), (40, 11)],
+        "trailpup" => &[(34, 17)],
+        "valorythm" => &[(6, 15), (16, 8), (22, 9), (40, 11)],
+        "velvawn" => &[(2, 72)],
+        "vernacape" => &[(2, 1), (9, 1), (16, 24), (20, 9), (25, 32)],
+        "voyagear" => &[(12, 33), (34, 3)],
+        "waywolf" => &[(17, 67), (37, 1)],
+        "whitewhirl" => &[(20, 38), (29, 21), (36, 21)],
+        "yodeloon" => &[(11, 10), (17, 15), (37, 3)],
+        _ => &[],
+    }
+}
+
 /// Returns a row-major mask of background pixels connected along shared edges.
 ///
 /// Pass a lowercase species token for a native Pokémon portrait, or `None`
@@ -38,11 +108,38 @@ pub fn background(
     species: Option<&str>,
     matches_background: impl Fn(usize) -> bool,
 ) -> Vec<bool> {
+    mask(width, height, species, &[], matches_background)
+}
+
+/// Returns the background of a cropped Pokémon back picture. Preserves white
+/// tails and markings which reach the crop without closing real openings.
+pub fn back_background(
+    width: usize,
+    height: usize,
+    species: &str,
+    matches_background: impl Fn(usize) -> bool,
+) -> Vec<bool> {
+    let ink = if (width, height) == (48, 48) {
+        cropped_ink(species)
+    } else {
+        &[]
+    };
+    mask(width, height, Some(species), ink, matches_background)
+}
+
+fn mask(
+    width: usize,
+    height: usize,
+    species: Option<&str>,
+    ink: &[(usize, usize)],
+    matches_background: impl Fn(usize) -> bool,
+) -> Vec<bool> {
     if width == 0 || height == 0 {
         return Vec::new();
     }
     let len = width * height;
     let mut clear = vec![false; len];
+    let mut preserved = Vec::new();
     let mut region = Vec::new();
     let mut fill = |start: usize, expected: Option<usize>| {
         region.clear();
@@ -74,27 +171,56 @@ pub fn background(
             for &i in &region {
                 clear[i] = false;
             }
+        } else if start >= len - width && ink.contains(&(start % width, region.len())) {
+            // Leave this component visited until the entire edge is scanned.
+            preserved.extend_from_slice(&region);
         }
     };
     for x in 0..width {
         fill(x, None);
-        fill(len - width + x, None);
     }
-    for y in 1..height - 1 {
+    for y in 1..height {
         fill(y * width, None);
         fill(y * width + width - 1, None);
+    }
+    // Only regions disconnected from the sky and sides can be cropped ink.
+    for x in 0..width {
+        fill(len - width + x, None);
     }
     if let Some(name) = species {
         for &(x, y, area) in openings(name, width, height) {
             fill(y * width + x, Some(area));
         }
     }
+    for i in preserved {
+        clear[i] = false;
+    }
     clear
 }
 
 #[cfg(test)]
 mod tests {
-    use super::background;
+    use super::{back_background, background};
+
+    #[test]
+    fn cropped_tail_does_not_close_background_gaps() {
+        // Birchit's large tail region reaches the bottom at column eight.
+        // A separate bottom gap and the outside must still reveal the arena.
+        let white = |i: usize| {
+            let (x, y) = (i % 48, i / 48);
+            x == 0 || ((8..18).contains(&x) && y >= 37) || x == 25 && y >= 43
+        };
+        let mask = back_background(48, 48, "birchit", white);
+        assert!(!mask[37 * 48 + 8]);
+        assert!(!mask[47 * 48 + 17]);
+        assert!(mask[47 * 48 + 25]);
+        assert!(mask[47 * 48]);
+        // A front view, an unrelated drawing, or a changed area must not match.
+        assert!(background(48, 48, Some("birchit"), white)[47 * 48 + 8]);
+        assert!(back_background(48, 48, "other", white)[47 * 48 + 8]);
+        let changed = back_background(48, 48, "birchit", |i| white(i) && i != 37 * 48 + 8);
+        assert!(changed[47 * 48 + 8]);
+    }
 
     #[test]
     fn only_the_matching_portrait_loses_its_enclosed_background() {

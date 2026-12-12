@@ -2,13 +2,20 @@
 
 ## Northstar website
 
-Open `/` for Northstar or `/#play` to go straight to the 3D game. The page
-embeds `/player.html?view=3d&multiplayer=off` on the same origin. New players
+Open `/` for Northstar or `/#play` to go straight to the game.
+The page embeds `/player.html?multiplayer=off` on the same origin.
+Minnesota starts in 3D and keeps explicit view choices. Open `/#play/2d`
+for classic graphics or `/#play/3d` for the modeled view. New players
 get the title screen and **New Game**. The Rust player automatically continues
 a compatible browser save. **Continue** on the homepage returns to the open game.
 
+The graphical player keeps one centered Game Boy Color screen (160 × 144
+source pixels). The canvas fits between the toolbar and controls, including
+when you rotate a phone or dock chat. Field illustrations fill the area above
+the dialogue box. Fades, flashes and battle transitions stay inside the canvas.
+
 Old `/northstar/` bookmarks redirect to the same section at `/`. For example,
-`/northstar/#play/2d` opens `/#play/2d`. Existing player links keep their
+`/northstar/#play/3d` opens `/#play/3d`. Existing player links keep their
 query parameters and shared save links keep their `#geothite-save=` fragment
 for the player to read. Local and multiplayer saves remain separate.
 Save from Start or **Save games** before closing the tab. Use the same
@@ -33,8 +40,12 @@ the external directory containing `0.webp` through `3.webp`, `minnesota.mp4`
 and the original `atlas/index.html`, `studio/index.html` and
 `sounds/index.html`. Alternatively set `CRYSTAL_NORTHSTAR_SOUNDS` to the
 Rust export's `Music and Cry Explorer.html`, with `Recordings/` beside it.
-Use the current game-only export. Turnaround V12 supplies 225 cries, 71 songs,
-155 sound effects and four isolated parts per song. Stage in a fresh output
+Use the game-only export for the selected pack. [First Light](minnesota-score.md#rebuilding-first-light)
+provides 225 cries, 83 songs, 176 effects and four isolated parts per song.
+The [Ice-Out editions](minnesota-score.md#rebuilding-the-ice-out-editions)
+provide 225 cries, 80 songs and 152 effects.
+The older Turnaround V12 includes three extra effects from fairground scripts
+absent in Wilds. Stage in a fresh output
 directory when changing editions so no obsolete recordings remain. The
 stager preserves compressed recording bytes. Replacing the listening
 library does not change the campaign pack or its save identity.
@@ -54,8 +65,8 @@ sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$CRYSTAL_WEB_OUT"
 crystal-web-server --dir "$CRYSTAL_WEB_OUT" --host 127.0.0.1 --port 3047
 ```
 
-For a clean campaign build, set `CRYSTAL_PACK` to the external Minnesota
-Mothlight Wilds pack and leave the above environment variables set before
+For a clean campaign build, set `CRYSTAL_PACK` to the standard
+[First Light pack](minnesota-score.md#rebuilding-first-light) and leave the above environment variables set before
 running `sh tools/new-bark-3d-web.sh`. With the server running, use
 `node tools/northstar-smoke.mjs http://127.0.0.1:3047 --save` to check
 the normal desktop intro, reduced-motion touch controls, game retention,
@@ -78,10 +89,12 @@ the one-time opening. Try it on the full mix or isolate the bass first.
 Closing the score restores the repeat setting. The offline player uses the
 same controls and needs the adjacent `Recordings` folder.
 
-To rebuild the listening copy, choose a fresh external directory for
+For the current player, [build the First Light pair](minnesota-score.md#rebuilding-first-light)
+and export directly from either resulting game pack. For the earlier
+regional album, choose a fresh external directory for
 `LISTEN` and a new ignored pack path for `SCORE`. Use the original local
-Wild Rice score pack as input. The separate film cue *Undertow* lives
-in the graphical client and leads into the title track *Headwaters*.
+Wild Rice score pack as input. The graphical client plays *Ice-Out* once
+during the opening film, then starts the separate title track *Headwaters*.
 
 ```sh
 cargo run --locked -p crystal-assets --features pack-authoring --example prairie_score -- \
@@ -93,6 +106,7 @@ cargo run --locked -p crystal-assets --features pack-authoring --example sound_e
 Run `node tools/northstar-dex-audio-smoke.mjs http://127.0.0.1:3047` against
 the staged site for desktop and touch checks of the Pokédex previews,
 the opening, and the return from the final bar to the first repeating bar.
+Set `NORTHSTAR_MOUNT=/northstar/` when the shell is mounted under that path.
 
 ### Harbor V11 offline game packs
 
@@ -124,12 +138,76 @@ compares the programs, assignments and unaffected game content. The
 `crystal-runtime` test `harbor_saves` uses temporary slots to verify copying,
 resuming with the new route music and keeping an existing destination.
 
+## Josie's field test
+
+Use the standard and hosted [Ice-Out Wilds pair](minnesota-score.md#rebuilding-the-ice-out-editions)
+as the two inputs. The publisher adds the Lakelight lessons, Josie's eight
+stops and the Rochester field test. It checks the parent identities, rebuilds
+the hosted overlays, and reads back both outputs. Choose fresh, ignored
+output paths. Keep the original packs and saves.
+
+```sh
+cargo run --locked --profile test -p crystal-assets --bin pack_northstar_friend -- \
+  content-packs/minnesota-ice-out-wilds-v01.crystalpack \
+  content-packs/minnesota-ice-out-wilds-v01.hosted.crystalpack \
+  content-packs/minnesota-friend-v02.crystalpack \
+  content-packs/minnesota-friend-v02.hosted.crystalpack
+```
+
+For the scored release, use both v02 outputs above. First Light adds Josie's
+conversation and battle themes. Both tracks are available in the linked
+Music and Cry Explorer when exported from this edition.
+
+```sh
+cargo run --locked --profile test -p crystal-assets --bin pack_northstar_harbor -- \
+  --first-light content-packs/minnesota-friend-v02.crystalpack \
+  content-packs/minnesota-friend-v02.hosted.crystalpack \
+  content-packs/minnesota-first-light-v01.crystalpack \
+  content-packs/minnesota-first-light-v01.hosted.crystalpack
+```
+
+Use the final standard output with the desktop player's `--pack` option or supply it
+as `core-modular.browser.crystalpack` to the server. The server applies the
+clock and customization overlays. Compare the resulting
+`/realtime-clock.browser.crystalpack` against the hosted output. When restoring
+progress, the current slot takes priority, then the matching Friend checkpoint
+and the previous live Harbor Lakelight release. The original slot stays intact.
+
+| Your first partner | Josie's partner | Advantage |
+| --- | --- | --- |
+| Kindlit | Birchit | Water over Fire |
+| Birchit | Pouchid | Grass over Water |
+| Pouchid | Kindlit | Fire over Grass |
+
+Boxing or evolving your starter keeps that first choice intact. Josie's duck
+opens each match. Her other recruits use damaging attacks against the types
+in your current party, taking both types into account. A solo player faces
+Tapduck and her level 8 starter on the bluff. If you bring company she can
+bring a third partner. Reed keeps Crookit.
+
+Meet Josie on Route 1 and inside Nelson Farm. Beat any two of Brook, Lena
+and Pat, then win on the bluff west of the farm. Previous trainer wins
+count. You still need to deliver Ivy's envelope. Earning the Care Badge
+before upgrading keeps Rochester open. After that first test, the five
+later matches are optional. Each requires the previous win and the story
+milestone shown below. Open Journal → Josie for your next goal.
+Use Up and Down to browse the six photos.
+
+| Match | Available after | Starter level |
+| --- | --- | --- |
+| Route 1 bluff | Farm visit and two Route 1 wins | 8 |
+| Route 2 bridge | Badge 1 | 16 |
+| Brainerd | Badge 4 | 28 |
+| Duluth | Badge 7 | 38 |
+| Ely | Badge 8 | 47 |
+| Winona, repeatable | Becoming Champion | 60 |
+
 ## Minnesota in 3D
 
-The graphical runtime selects 3D for Minnesota packs. Authored pixel art
+The desktop client selects 3D for Minnesota packs. Authored pixel art
 remains the source for textures, creature models, and the classic F3 view.
 Models are built on first use from the current pack's front and back artwork.
-The field, Surf, followers and battles share those models. A battle uses the
+Map Pokémon, Surf mounts and battles share those models. A battle uses the
 encounter location when the camera can frame it. A restored or scripted battle
 without a suitable location uses a 3D stage for the local environment.
 
@@ -638,7 +716,7 @@ Follow Kindlit, Birchit and Pouchid from the Winona trail across a frozen
 lake and the Stone Arch Bridge in Minneapolis. They stop for ice cream at
 the State Fair before the light of the Ferris wheel gives way to Kettlurk's
 silhouette in the deep. The 160 × 144 film runs for 2,060 ticks before the
-three-second title reveal. The game synthesizes *Undertow* once, using
+three-second title reveal. The game synthesizes *Ice-Out* once, using
 the four-channel instruments of the Minnesota trainer battle theme.
 The chase ends as the flag appears. A held bass note and a short pause
 lead into the separate title theme. *Headwaters* opens with

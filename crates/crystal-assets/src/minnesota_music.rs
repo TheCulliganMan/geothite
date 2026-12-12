@@ -87,7 +87,10 @@ fn install_tune(pack: &mut CompiledGamePack, tune: &score::Tune) -> Result<(usiz
     Ok(range)
 }
 
-fn install_program(pack: &mut CompiledGamePack, tune: &score::Tune) -> Result<(usize, usize)> {
+pub(super) fn install_program(
+    pack: &mut CompiledGamePack,
+    tune: &score::Tune,
+) -> Result<(usize, usize)> {
     ensure!(
         pack.audio_compression.as_deref() == Some(crate::PACK_AUDIO_COMPRESSION_MIDI),
         "map music requires a MIDI pack"
@@ -125,7 +128,7 @@ fn install_program(pack: &mut CompiledGamePack, tune: &score::Tune) -> Result<(u
     Ok((start, pcm.len() / 2))
 }
 
-fn assign_music(pack: &mut CompiledGamePack, name: &str, id: &str) -> Result<()> {
+pub(super) fn assign_music(pack: &mut CompiledGamePack, name: &str, id: &str) -> Result<()> {
     let map = pack
         .data
         .maps

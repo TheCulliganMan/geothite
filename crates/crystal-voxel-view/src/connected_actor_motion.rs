@@ -116,10 +116,7 @@ impl Basis {
 fn persistent(id: VisualActorId) -> bool {
     matches!(
         id,
-        VisualActorId::Player
-            | VisualActorId::PartyFollower
-            | VisualActorId::SurfMount
-            | VisualActorId::RemotePlayer(_)
+        VisualActorId::Player | VisualActorId::SurfMount | VisualActorId::RemotePlayer(_)
     )
 }
 

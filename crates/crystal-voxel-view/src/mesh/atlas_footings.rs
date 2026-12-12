@@ -4,7 +4,7 @@
 use bevy::prelude::Vec3;
 
 use crate::mesh::{SurfaceMeshData, append_quad_colors};
-use crate::scenery_finish::SOURCE_PAINT_UV;
+use crate::scenery_finish::ATLAS_PAINT_UV;
 
 pub(super) fn append(
     out: &mut SurfaceMeshData,
@@ -47,7 +47,7 @@ pub(super) fn append(
     let wall = ring(-0.237, 0.211);
     let top = [0., 1., 0.];
     let normals = [[-1., 0., 0.], [0., 0., 1.], [1., 0., 0.], [0., 0., -1.]];
-    let uv = [SOURCE_PAINT_UV; 4];
+    let uv = [ATLAS_PAINT_UV; 4];
     for (i, normal) in normals.into_iter().enumerate() {
         let j = (i + 1) % 4;
         append_quad_colors(
@@ -108,6 +108,7 @@ mod tests {
                 [1.; 2],
             );
             assert!((20..48).contains(&(surface.positions.len() / 4)));
+            assert!(surface.uvs.iter().all(|&uv| uv == ATLAS_PAINT_UV), "{key}");
             for (points, normals) in surface
                 .positions
                 .chunks_exact(4)

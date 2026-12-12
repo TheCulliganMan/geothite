@@ -59,18 +59,6 @@ impl Canvas {
         self.reeds(13, 99, INK);
         self.reeds(147, 93, BLUE);
         self.reeds(136, 109, NIGHT);
-        for (x, y) in [(88, 14), (101, 11), (108, 17)] {
-            self.path(
-                &[
-                    (x - 4, y - 1),
-                    (x - 1, y),
-                    (x, y + 2),
-                    (x + 2, y),
-                    (x + 4, y - 1),
-                ],
-                BLUE,
-            );
-        }
     }
 
     pub(super) fn egg(&mut self, x: i32, y: i32, r: i32) {

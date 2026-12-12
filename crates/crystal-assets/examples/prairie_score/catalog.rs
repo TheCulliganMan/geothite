@@ -50,7 +50,7 @@ pub(super) const TRACKS: &[Track] = &[
         title: "Four Fronts",
         place: "Elite Four",
         section: "MN · Battles",
-        note: "A four-note challenge climbs in steps. The bass steals it in the hush, then the two melodies collide.",
+        note: "Fern bends the opening fifth. Flint drives the low riff, Veil slows it down, and Halden takes it into E major before the final sprint.",
     },
     Track {
         cue: MinnesotaTune {

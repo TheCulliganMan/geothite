@@ -1,6 +1,6 @@
 //! Keep player-specific images separate from the pack art used by other actors.
 
-use bevy::prelude::{Assets, Image};
+use bevy::prelude::{Assets, Handle, Image};
 use crystal_assets::AssetRoot;
 use crystal_core::player_appearance::PlayerAppearance;
 use crystal_core::world::map::Direction;
@@ -11,8 +11,8 @@ use crystal_render_api::{
 use image::RgbaImage;
 
 use super::{
-    OverworldDirectionArt, RenderedTilesetArt, SOURCE_TILE_SIZE, SpriteArt, TILE_SIZE,
-    northstar_cast,
+    OverworldDirectionArt, PlayerSpriteFrames, RenderedTilesetArt, SOURCE_TILE_SIZE, SpriteArt,
+    TILE_SIZE, northstar_cast,
 };
 
 pub(super) fn style(design: PlayerAppearance) -> PlayerStyle {
@@ -125,6 +125,43 @@ pub(super) struct Cache {
     design: PlayerAppearance,
     pose: Pose,
     art: SpriteArt,
+    strides: Option<VerticalStrides>,
+}
+
+#[derive(Clone)]
+pub(super) struct VerticalStrides {
+    down: Handle<Image>,
+    up: Handle<Image>,
+}
+
+pub(super) struct Art<'a> {
+    pub(super) views: &'a SpriteArt,
+    pub(super) strides: Option<&'a VerticalStrides>,
+}
+
+// Stock characters mirror the contact frame. Custom characters have a second
+// footfall so their hair, face and equipment stay on the same side.
+pub(super) fn stride<'a>(
+    frame: &'a Handle<Image>,
+    mirror: bool,
+    strides: Option<&'a VerticalStrides>,
+    facing: Direction,
+) -> (&'a Handle<Image>, bool) {
+    match (mirror, strides, facing) {
+        (true, Some(steps), Direction::Down) => (&steps.down, false),
+        (true, Some(steps), Direction::Up) => (&steps.up, false),
+        _ => (frame, mirror),
+    }
+}
+
+impl PlayerSpriteFrames {
+    pub(super) fn is_action_frame(&self, image: &Handle<Image>) -> bool {
+        self.walking.as_ref() == Some(image)
+            || self
+                .strides
+                .as_ref()
+                .is_some_and(|steps| image == &steps.up || image == &steps.down)
+    }
 }
 
 impl SpriteArt {
@@ -138,34 +175,43 @@ impl SpriteArt {
     }
 
     #[cfg(feature = "voxel-view")]
-    pub(super) fn player_directions(
-        &self,
-    ) -> Vec<(bevy::prelude::Handle<Image>, bevy::prelude::Handle<Image>)> {
+    pub(super) fn player_directions(&self) -> Vec<(Handle<Image>, Handle<Image>)> {
         [&self.down, &self.left, &self.up, &self.right]
             .map(|view| (view.standing.handle.clone(), view.frame(true).handle))
             .into()
     }
 }
 
-fn build(design: PlayerAppearance, pose: Pose, images: &mut Assets<Image>) -> SpriteArt {
+fn build(design: PlayerAppearance, pose: Pose, images: &mut Assets<Image>) -> Cache {
+    let mut upload = |rgba: [u8; 1024]| {
+        let pixels = RgbaImage::from_raw(16, 16, rgba.to_vec()).expect("16×16 player pose");
+        northstar_cast::upload(pixels, TILE_SIZE / SOURCE_TILE_SIZE as f32, images)
+    };
+    let strides = (pose != Pose::Paddling).then(|| VerticalStrides {
+        down: upload(design.alternate_stride(Direction::Down, pose == Pose::Cycling)).handle,
+        up: upload(design.alternate_stride(Direction::Up, pose == Pose::Cycling)).handle,
+    });
     let mut frame = |direction, walking| {
-        let rgba = match pose {
+        upload(match pose {
             Pose::Walking => design.sprite(direction, walking),
             Pose::Cycling => design.bike_sprite(direction, walking),
             Pose::Paddling => design.canoe_sprite(direction, walking),
-        };
-        let pixels = RgbaImage::from_raw(16, 16, rgba.to_vec()).expect("16×16 player pose");
-        northstar_cast::upload(pixels, TILE_SIZE / SOURCE_TILE_SIZE as f32, images)
+        })
     };
     let mut facing = |direction| OverworldDirectionArt {
         standing: frame(direction, false),
         walking: Some(frame(direction, true)),
     };
-    SpriteArt {
-        down: facing(Direction::Down),
-        up: facing(Direction::Up),
-        left: facing(Direction::Left),
-        right: facing(Direction::Right),
+    Cache {
+        design,
+        pose,
+        strides,
+        art: SpriteArt {
+            down: facing(Direction::Down),
+            up: facing(Direction::Up),
+            left: facing(Direction::Left),
+            right: facing(Direction::Right),
+        },
     }
 }
 
@@ -177,9 +223,13 @@ pub(super) fn art<'a>(
     time: &str,
     design: Option<PlayerAppearance>,
     images: &mut Assets<Image>,
-) -> Option<&'a SpriteArt> {
+) -> Option<Art<'a>> {
     let Some((design, pose)) = design.zip(Pose::for_sprite(sprite_id)) else {
-        return super::cached_sprite_art(tileset, root, sprite_id, palette, time, images);
+        let views = super::cached_sprite_art(tileset, root, sprite_id, palette, time, images)?;
+        return Some(Art {
+            views,
+            strides: None,
+        });
     };
     let cache = &mut tileset.player_art;
     if cache
@@ -188,17 +238,64 @@ pub(super) fn art<'a>(
     {
         *cache = None;
     }
-    let cached = cache.get_or_insert_with(|| Cache {
-        design,
-        pose,
-        art: build(design, pose, images),
-    });
-    Some(&cached.art)
+    let cached = cache.get_or_insert_with(|| build(design, pose, images));
+    Some(Art {
+        views: &cached.art,
+        strides: cached.strides.as_ref(),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn player_design_alternates_vertical_steps_without_mirroring_the_face() {
+        let mut images = Assets::default();
+        let design = PlayerAppearance {
+            hair_style: 4,
+            eyes: 3,
+            marks: 4,
+            bag: 1,
+            ..PlayerAppearance::default()
+        };
+        for pose in [Pose::Walking, Pose::Cycling] {
+            let cache = build(design, pose, &mut images);
+            let strides = cache.strides.as_ref();
+            for facing in [Direction::Down, Direction::Up] {
+                let step = cache.art.direction(facing).frame(true);
+                assert_eq!(
+                    stride(&step.handle, false, strides, facing),
+                    (&step.handle, false)
+                );
+                let (alternate, flipped) = stride(&step.handle, true, strides, facing);
+                assert!(!flipped);
+                assert_ne!(alternate, &step.handle);
+                let pixels = |handle: &Handle<Image>| {
+                    images
+                        .get(handle)
+                        .and_then(|image| image.data.as_deref())
+                        .expect("uploaded step pixels")
+                };
+                let expected = design.alternate_stride(facing, pose == Pose::Cycling);
+                assert_eq!(pixels(alternate), expected.as_slice());
+                let collar = 10 * 16 * 4;
+                assert_eq!(
+                    &pixels(&step.handle)[..collar],
+                    &pixels(alternate)[..collar]
+                );
+                assert_ne!(
+                    &pixels(&step.handle)[collar..],
+                    &pixels(alternate)[collar..]
+                );
+                assert_eq!(
+                    stride(&step.handle, true, None, facing),
+                    (&step.handle, true)
+                );
+            }
+        }
+        assert!(build(design, Pose::Paddling, &mut images).strides.is_none());
+    }
 
     #[test]
     fn player_design_publishes_every_choice_to_the_3d_renderer() {
@@ -226,7 +323,7 @@ mod tests {
         for id in ["chris", "kris", "chris_bike", "mn_canoe_kris"] {
             let frames = art(&mut tileset, &root, id, 1, "day", Some(design), &mut images)
                 .expect("custom field art");
-            let first = frames.down.standing.handle.clone();
+            let first = frames.views.down.standing.handle.clone();
             for facing in [
                 Direction::Up,
                 Direction::Down,
@@ -234,7 +331,7 @@ mod tests {
                 Direction::Right,
             ] {
                 for step in [false, true] {
-                    let frame = frames.direction(facing).frame(step);
+                    let frame = frames.views.direction(facing).frame(step);
                     let expected = match id {
                         "chris_bike" => design.bike_sprite(facing, step),
                         "mn_canoe_kris" => design.canoe_sprite(facing, step),
@@ -246,11 +343,11 @@ mod tests {
             }
             let cached = art(&mut tileset, &root, id, 1, "day", Some(design), &mut images)
                 .expect("cached art");
-            assert_eq!(first, cached.down.standing.handle);
+            assert_eq!(first, cached.views.down.standing.handle);
             design.cycle(4, 1);
             let changed = art(&mut tileset, &root, id, 1, "day", Some(design), &mut images)
                 .expect("refreshed art");
-            assert_ne!(first, changed.down.standing.handle);
+            assert_ne!(first, changed.views.down.standing.handle);
             assert!(tileset.sprite_cache.is_empty());
         }
         assert!(Pose::for_sprite("surf").is_none());

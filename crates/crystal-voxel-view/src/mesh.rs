@@ -92,6 +92,7 @@ mod facility_tables;
 #[path = "mesh/gate_counters.rs"]
 mod gate_counters;
 mod glacier;
+mod ground_samples;
 mod mine_fixtures;
 #[path = "mesh/modeled_dungeons.rs"]
 mod modeled_dungeons;
@@ -134,6 +135,7 @@ mod cave_shore;
 mod city_gardens;
 #[path = "mesh/city_railway.rs"]
 mod city_railway;
+pub(crate) use city_railway::{has_track, rail_origin};
 #[path = "mesh/glacier_clearing.rs"]
 mod glacier_clearing;
 #[path = "mesh/gym_scenery.rs"]
@@ -340,6 +342,7 @@ mod slowpoke_well;
 #[path = "mesh/traditional_house.rs"]
 mod traditional_house;
 
+use std::cell::LazyCell;
 use std::collections::{HashMap, VecDeque};
 
 use bevy::{
@@ -351,6 +354,7 @@ use bevy::{
 };
 use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
 
+use self::ground_samples::GroundSamples;
 use crate::battle_tower::tree_group as battle_tower_tree_group;
 use crate::building_catalog::BUILDING_TEMPLATES;
 use crate::building_style::{
@@ -1364,10 +1368,15 @@ pub(crate) fn build_animated_scene(
     let mut textured = SurfaceMeshData::default();
     let mut solid_mesh = SurfaceMeshData::default();
     let cells = frame.tiles.iter().collect::<Vec<_>>();
-    let shapes = cells
-        .iter()
-        .map(|tile| shape_for_source_on_map(&frame.map_id, &tile.source))
-        .collect::<Vec<_>>();
+    // A pillar or train-door update without flowers needs no ground lookup.
+    let flower_ground = LazyCell::new(|| {
+        let shapes = cells
+            .iter()
+            .map(|tile| shape_for_source_on_map(&frame.map_id, &tile.source))
+            .collect::<Vec<_>>();
+        let samples = GroundSamples::new(&cells, &shapes);
+        (shapes, samples)
+    });
     for tile in &frame.tiles {
         let Some(CellShape::Cutout {
             ground_tile_index, ..
@@ -1375,21 +1384,15 @@ pub(crate) fn build_animated_scene(
         else {
             continue;
         };
-        let base_height = if source_bound_outdoor_ground(&tile.source) {
-            authored_ground_for_source(&cells, &shapes, ground_tile_index, &tile.source)
-                .map(|i| shapes[i].surface_height(geometry.tile_height))
-        } else {
-            frame.tiles.iter().find_map(|ground| {
-                let shape = shape_for_source_on_map(&frame.map_id, &ground.source);
-                (ground.source.tile_index == ground_tile_index && matches!(shape, CellShape::Flat))
-                    .then(|| shape.surface_height(geometry.tile_height))
-            })
-        }
-        .ok_or(TerrainMeshError::MissingGroundSample {
-            column: tile.column,
-            row: tile.row,
-            tile_index: ground_tile_index,
-        })?;
+        let (shapes, grounds) = &*flower_ground;
+        let ground = grounds.flower(ground_tile_index, &tile.source).ok_or(
+            TerrainMeshError::MissingGroundSample {
+                column: tile.column,
+                row: tile.row,
+                tile_index: ground_tile_index,
+            },
+        )?;
+        let base_height = shapes[ground].surface_height(geometry.tile_height);
         let base_height = elevated_piers::garden_flower_base(&frame.map_id, &tile.source)
             .map_or(base_height, |h| {
                 h * geometry.tile_height / SOURCE_TILE_HEIGHT
@@ -7468,6 +7471,7 @@ fn append_textured_cell(
     geometry: &GridGeometry,
     cells: &[&VisualTile],
     shapes: &[CellShape],
+    grounds: &GroundSamples,
     bank_runs: &[Option<BankColumnRun>],
     column: usize,
     row: usize,
@@ -7685,13 +7689,13 @@ fn append_textured_cell(
             }
         }
         CellShape::Waterfall => {
-            let replacement = authored_water_cell(cells, shapes).ok_or(
-                TerrainMeshError::MissingGroundSample {
+            let replacement = grounds
+                .waterfall
+                .ok_or(TerrainMeshError::MissingGroundSample {
                     column: column as u32,
                     row: row as u32,
                     tile_index: 0x14,
-                },
-            )?;
+                })?;
             append_top(
                 &mut mesh.textured,
                 [x0, x1, z0, z1],
@@ -7711,13 +7715,13 @@ fn append_textured_cell(
             ground_tile_index,
             solid,
         } => {
-            let replacement =
-                authored_ground_for_source(cells, shapes, ground_tile_index, &cells[index].source)
-                    .ok_or(TerrainMeshError::MissingGroundSample {
-                        column: column as u32,
-                        row: row as u32,
-                        tile_index: ground_tile_index,
-                    })?;
+            let replacement = grounds
+                .ground(ground_tile_index, &cells[index].source)
+                .ok_or(TerrainMeshError::MissingGroundSample {
+                    column: column as u32,
+                    row: row as u32,
+                    tile_index: ground_tile_index,
+                })?;
             let base_height = shapes[replacement].surface_height(geometry.tile_height);
             append_top(
                 &mut mesh.textured,
@@ -7757,13 +7761,14 @@ fn append_textured_cell(
             ground_tile_index,
             ..
         } => {
-            let replacement = authored_relief_base_cell(cells, shapes, ground_tile_index).ok_or(
-                TerrainMeshError::MissingGroundSample {
-                    column: column as u32,
-                    row: row as u32,
-                    tile_index: ground_tile_index,
-                },
-            )?;
+            let replacement =
+                grounds
+                    .relief(ground_tile_index)
+                    .ok_or(TerrainMeshError::MissingGroundSample {
+                        column: column as u32,
+                        row: row as u32,
+                        tile_index: ground_tile_index,
+                    })?;
             let base_height = shapes[replacement].surface_height(geometry.tile_height);
             append_top(
                 &mut mesh.textured,
@@ -7789,13 +7794,14 @@ fn append_textured_cell(
             ground_tile_index,
             base_height,
         } => {
-            let replacement = authored_relief_base_cell(cells, shapes, ground_tile_index).ok_or(
-                TerrainMeshError::MissingGroundSample {
-                    column: column as u32,
-                    row: row as u32,
-                    tile_index: ground_tile_index,
-                },
-            )?;
+            let replacement =
+                grounds
+                    .relief(ground_tile_index)
+                    .ok_or(TerrainMeshError::MissingGroundSample {
+                        column: column as u32,
+                        row: row as u32,
+                        tile_index: ground_tile_index,
+                    })?;
             let ground_height = shapes[replacement].surface_height(geometry.tile_height);
             append_top(
                 &mut mesh.textured,
@@ -7823,13 +7829,13 @@ fn append_textured_cell(
             ground_tile_index,
             solid,
         } => {
-            let replacement =
-                authored_ground_for_source(cells, shapes, ground_tile_index, &cells[index].source)
-                    .ok_or(TerrainMeshError::MissingGroundSample {
-                        column: column as u32,
-                        row: row as u32,
-                        tile_index: ground_tile_index,
-                    })?;
+            let replacement = grounds
+                .ground(ground_tile_index, &cells[index].source)
+                .ok_or(TerrainMeshError::MissingGroundSample {
+                    column: column as u32,
+                    row: row as u32,
+                    tile_index: ground_tile_index,
+                })?;
             let base_height = shapes[replacement].surface_height(geometry.tile_height);
             append_top(
                 &mut mesh.textured,
@@ -8819,49 +8825,7 @@ fn append_shallow_top_group(
 // Outdoor tile numbers are reused across connected atlas families and bank
 // caps. Cutouts need their own flat native ground whenever it is available.
 fn source_bound_outdoor_ground(source: &VisualTileSource) -> bool {
-    matches!(
-        source.tileset_id.as_ref(),
-        "johto" | "johto_modern" | "kanto"
-    )
-}
-
-fn authored_ground_for_source(
-    cells: &[&VisualTile],
-    shapes: &[CellShape],
-    tile: u16,
-    source: &VisualTileSource,
-) -> Option<usize> {
-    // Connected maps can reuse a tile number with different native pixels.
-    // Keep outdoor underlays in their own atlas; prefer its actual flat ground
-    // over a distant raised cap. The forest/indoor legacy path stays separate.
-    if source_bound_outdoor_ground(source) {
-        return cells
-            .iter()
-            .zip(shapes)
-            .enumerate()
-            .filter(|(_, (c, s))| {
-                c.source.tileset_id == source.tileset_id
-                    && c.source.tile_index == tile
-                    && matches!(
-                        s,
-                        CellShape::Flat
-                            | CellShape::PlaneAt { height: 0. }
-                            | CellShape::RaisedTop {
-                                solid: SolidKind::Bank,
-                                ..
-                            }
-                    )
-            })
-            .min_by_key(|(_, (c, s))| {
-                (
-                    u8::from(matches!(s, CellShape::RaisedTop { .. })),
-                    c.row,
-                    c.column,
-                )
-            })
-            .map(|(i, _)| i);
-    }
-    authored_ground_cell(cells, shapes, tile)
+    ground_samples::native_slot(source).is_some()
 }
 
 fn authored_ground_cell(
@@ -8892,23 +8856,6 @@ fn authored_ground_cell(
         );
     }
     sample
-}
-
-fn authored_water_cell(cells: &[&VisualTile], shapes: &[CellShape]) -> Option<usize> {
-    shapes
-        .iter()
-        .enumerate()
-        .filter(|(index, shape)| {
-            cells[*index].source.tile_index == 0x14
-                && (matches!(shape, CellShape::Water)
-                    || (matches!(shape, CellShape::Flat)
-                        && matches!(
-                            cells[*index].source.tileset_id.as_ref(),
-                            "cave" | "dark_cave"
-                        )))
-        })
-        .min_by_key(|(index, _)| (cells[*index].row, cells[*index].column))
-        .map(|(index, _)| index)
 }
 
 fn append_park_fountain(
@@ -9071,36 +9018,6 @@ fn append_waterfall(
             debug_assert_eq!(cells[index].source.tile_index, 0x40);
         }
     }
-}
-
-fn authored_relief_base_cell(
-    cells: &[&VisualTile],
-    shapes: &[CellShape],
-    base_tile_index: u16,
-) -> Option<usize> {
-    let sample = shapes
-        .iter()
-        .enumerate()
-        .filter(|(index, shape)| {
-            matches!(
-                shape,
-                CellShape::Flat
-                    | CellShape::Water
-                    | CellShape::RaisedTop {
-                        solid: SolidKind::Bank,
-                        ..
-                    }
-            ) && cells[*index].source.tile_index == base_tile_index
-        })
-        .min_by_key(|(index, _)| (cells[*index].row, cells[*index].column))
-        .map(|(index, _)| index);
-    if sample.is_none() && std::env::var_os("CRYSTAL_VOXEL_TRACE_GROUND").is_some() {
-        eprintln!(
-            "authored_relief_base_cell missing sample: {}",
-            std::backtrace::Backtrace::force_capture()
-        );
-    }
-    sample
 }
 
 fn authored_surface_cell(
@@ -11057,6 +10974,7 @@ mod kanto_native_ground_tests {
                 .iter()
                 .map(|t| shape_for_source_on_map(name, &t.source))
                 .collect::<Vec<_>>();
+            let grounds = GroundSamples::new(&cells, &shapes);
             for (i, shape) in shapes.iter().enumerate() {
                 if let CellShape::Cutout {
                     ground_tile_index, ..
@@ -11067,12 +10985,18 @@ mod kanto_native_ground_tests {
                     // Require every formerly available dry-ground donor to
                     // remain available in its native atlas.
                     let before = if family == "kanto" {
-                        authored_ground_for_source(
-                            &cells,
-                            &shapes,
-                            *ground_tile_index,
-                            &cells[i].source,
-                        )
+                        cells.iter().zip(&shapes).position(|(cell, shape)| {
+                            cell.source.tile_index == *ground_tile_index
+                                && matches!(
+                                    shape,
+                                    CellShape::Flat
+                                        | CellShape::PlaneAt { height: 0. }
+                                        | CellShape::RaisedTop {
+                                            solid: SolidKind::Bank,
+                                            ..
+                                        }
+                                )
+                        })
                     } else {
                         authored_ground_cell(&cells, &shapes, *ground_tile_index)
                     };
@@ -11083,19 +11007,15 @@ mod kanto_native_ground_tests {
                         deferred += 1;
                         continue;
                     }
-                    let donor = authored_ground_for_source(
-                        &cells,
-                        &shapes,
-                        *ground_tile_index,
-                        &cells[i].source,
-                    )
-                    .unwrap_or_else(|| {
-                        panic!(
-                            "{name} lacks same-family ground at {},{}",
-                            i % width,
-                            i / width
-                        )
-                    });
+                    let donor = grounds
+                        .ground(*ground_tile_index, &cells[i].source)
+                        .unwrap_or_else(|| {
+                            panic!(
+                                "{name} lacks same-family ground at {},{}",
+                                i % width,
+                                i / width
+                            )
+                        });
                     assert_eq!(cells[donor].source.tileset_id, cells[i].source.tileset_id);
                     cutouts += 1;
                 }
@@ -11144,24 +11064,20 @@ mod kanto_native_ground_tests {
                     solid: SolidKind::Flower,
                 },
             ];
+            let grounds = GroundSamples::new(&cells, &shapes);
+            assert_eq!(grounds.ground(5, &cells[3].source), Some(2));
             assert_eq!(
-                authored_ground_for_source(&cells, &shapes, 5, &cells[3].source),
-                Some(2)
-            );
-            assert_eq!(
-                authored_ground_for_source(&cells[..2], &shapes[..2], 5, &cells[3].source),
+                GroundSamples::new(&cells[..2], &shapes[..2]).ground(5, &cells[3].source),
                 Some(1)
             );
             assert!(
-                authored_ground_for_source(&cells[..1], &shapes[..1], 5, &cells[3].source)
+                GroundSamples::new(&cells[..1], &shapes[..1])
+                    .ground(5, &cells[3].source)
                     .is_none()
             );
             let mut forest = cells[3].source.clone();
             forest.tileset_id = "forest".into();
-            assert_eq!(
-                authored_ground_for_source(&cells, &shapes, 5, &forest),
-                Some(0)
-            );
+            assert_eq!(grounds.ground(5, &forest), Some(0));
             let (_, mesh) = build_animated_flowers(&f, &Assets::<Image>::default(), &[]).unwrap();
             let Some(bevy::mesh::VertexAttributeValues::Float32x3(positions)) =
                 mesh.attribute(Mesh::ATTRIBUTE_POSITION)
@@ -11200,29 +11116,21 @@ mod kanto_native_ground_tests {
             },
         ];
         assert_eq!(authored_ground_cell(&cells, &shapes, 0x2c), Some(0));
-        assert_eq!(
-            authored_ground_for_source(&cells, &shapes, 0x2c, &cells[2].source),
-            Some(1)
-        );
+        let grounds = GroundSamples::new(&cells, &shapes);
+        assert_eq!(grounds.ground(0x2c, &cells[2].source), Some(1));
         let mut legacy = cells[2].source.clone();
         legacy.tileset_id = "forest".into();
-        assert_eq!(
-            authored_ground_for_source(&cells, &shapes, 0x2c, &legacy),
-            Some(0)
-        );
+        assert_eq!(grounds.ground(0x2c, &legacy), Some(0));
         let mut changed = f.tiles.clone();
         changed[1].source.tileset_id = "johto".into();
         assert_eq!(
-            authored_ground_for_source(
-                &changed.iter().collect::<Vec<_>>(),
-                &shapes,
-                0x2c,
-                &cells[2].source
-            ),
+            GroundSamples::new(&changed.iter().collect::<Vec<_>>(), &shapes)
+                .ground(0x2c, &cells[2].source),
             Some(0)
         );
         assert!(
-            authored_ground_for_source(&[&changed[1]], &shapes[1..2], 0x2c, &cells[2].source)
+            GroundSamples::new(&[&changed[1]], &shapes[1..2])
+                .ground(0x2c, &cells[2].source)
                 .is_none()
         );
     }

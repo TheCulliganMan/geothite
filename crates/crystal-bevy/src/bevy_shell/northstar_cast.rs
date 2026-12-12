@@ -1,6 +1,8 @@
 //! Full-color Minnesota artwork shares the original portrait and walking slots.
 
-use std::collections::HashMap;
+mod battle;
+
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
@@ -32,24 +34,10 @@ pub(super) fn show_portrait(
     })
 }
 
-#[derive(Default)]
-pub(super) struct Portraits(HashMap<String, bool>);
+pub(super) use battle::battle_frame;
 
-impl Portraits {
-    // A slide can spawn a new clipped sprite on every update. Only probe
-    // the store once per identity, including on earlier four-ink packs.
-    pub(super) fn contains(&mut self, root: &AssetRoot, asset_id: &str) -> bool {
-        if !asset_id.starts_with("battle-trainer:mn_") {
-            return false;
-        }
-        if let Some(&present) = self.0.get(asset_id) {
-            return present;
-        }
-        let present = portrait_path(root, asset_id).is_some();
-        self.0.insert(asset_id.to_owned(), present);
-        present
-    }
-}
+/// Full-color portraits use their alpha silhouette during slides and in 3D.
+pub(super) type Portraits = HashSet<String>;
 
 fn portrait_path(root: &AssetRoot, asset_id: &str) -> Option<PathBuf> {
     let name = asset_id.strip_prefix("battle-trainer:mn_")?;

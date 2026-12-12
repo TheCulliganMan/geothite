@@ -340,18 +340,18 @@ async fn run_browser() -> Result<()> {
         fetch_browser_open_models("open-people.json", true).await?;
     }
     let spawn_identifier = runtime.title_new_game_spawn_identifier()?;
+    let params = web_sys::UrlSearchParams::new_with_str(
+        &web_sys::window()
+            .context("browser window is unavailable")?
+            .location()
+            .search()
+            .unwrap_or_default(),
+    )
+    .map_err(|error| anyhow::anyhow!("read browser parameters: {error:?}"))?;
     // Explicit local location-test entry, compiled out of normal browser builds.
     // This uses the same production shell and content pack as normal play.
     #[cfg(feature = "location-tester")]
     {
-        let params = web_sys::UrlSearchParams::new_with_str(
-            &web_sys::window()
-                .context("browser window is unavailable")?
-                .location()
-                .search()
-                .unwrap_or_default(),
-        )
-        .map_err(|error| anyhow::anyhow!("read preview parameters: {error:?}"))?;
         let northstar_battle = params.get("preview").as_deref() == Some("northstar-battle");
         let preview = match params.get("preview").as_deref() {
             Some("northstar-battle") => Some(("MnDevilsKettle", 21, 12)),
@@ -476,6 +476,9 @@ async fn run_browser() -> Result<()> {
     let config = BevyShellConfig {
         quick_save_path: Some(save_path),
         multiplayer,
+        // Start the browser in classic mode even before display preferences bind.
+        // An explicit 3D link selects the regional camera from the first frame.
+        voxel_view_enabled: Some(params.get("view").as_deref() == Some("3d")),
         ..Default::default()
     };
     crystal_bevy::run_bevy_shell(

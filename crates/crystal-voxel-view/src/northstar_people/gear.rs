@@ -55,6 +55,33 @@ fn bag(m: &mut Figure, d: &Design) {
     }
 }
 
+// The clips attach to the daypack straps. Weight the camera to the chest so
+// that the lens stays with the vest when Josie reaches out to give a command.
+fn camera(m: &mut Figure) {
+    for side in [-1., 1.] {
+        m.line(
+            C,
+            INK,
+            v(side * 0.223, 2.21, 0.288),
+            v(side * 0.2, 1.99, 0.397),
+            0.02,
+        );
+        m.block(
+            C,
+            GOLD,
+            v(side * 0.223, 2.21, 0.288),
+            v(0.039, 0.032, 0.019),
+        );
+    }
+    m.block(C, INK, v(0., 1.89, 0.396), v(0.248, 0.134, 0.087));
+    m.block(C, 0x53546a, v(0., 2.04, 0.391), v(0.093, 0.038, 0.069));
+    m.block(C, WHITE, v(-0.165, 2.023, 0.392), v(0.036, 0.018, 0.036));
+    m.line(C, 0x414357, v(0., 1.89, 0.465), v(0., 1.89, 0.585), 0.133);
+    m.hoop(C, WHITE, v(0., 1.89, 0.591), 0.106, 0.101, 0.016);
+    m.oval(C, 0x206779, v(0., 1.89, 0.591), v(0.091, 0.086, 0.032));
+    m.oval(C, WHITE, v(-0.033, 1.926, 0.62), v(0.023, 0.021, 0.009));
+}
+
 pub(super) fn build(m: &mut Figure, d: &Design) {
     let a = d.accent;
     if matches!(d.mark, Mark::Cape | Mark::Monarch) || d.source == "mn_leader_orlis" {
@@ -62,6 +89,9 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
     }
     if matches!(d.mark, Mark::Pack | Mark::Net) || d.source == "mn_portrait_hiker" {
         trail_pack::pack(m, d);
+    }
+    if d.source == "mn_trail_photographer" {
+        camera(m);
     }
     if d.source == "mn_leader_norek" || d.source == "mn_leader_orlis" {
         for s in [-1., 1.] {

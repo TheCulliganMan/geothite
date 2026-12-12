@@ -179,6 +179,7 @@ function select(t,play=true,rest=[],inSeries=false) {
   page=-1;
   solo=0;
   if(!t.chart && score.open) score.close();
+  $('refrain').hidden=$('hearLoop').hidden=t.loopStart==null;
   if(t.chart) voices.slice(1).forEach((button,i)=>{
     button.disabled=t.chart.pages.every(parts=>!parts[i]);
     button.title=button.disabled?'This part rests throughout the piece':'Listen to '+button.textContent;

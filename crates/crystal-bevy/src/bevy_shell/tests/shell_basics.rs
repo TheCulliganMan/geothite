@@ -2431,7 +2431,18 @@ fn renderer_readiness_cannot_switch_the_manually_selected_world_view_to_2d() {
     );
 
     let subsequently_spawned_world = app.world_mut().spawn(ObjectMarker).id();
+    let grass_cutout = app
+        .world_mut()
+        .spawn(minnesota_grass_priority::ForegroundPiece)
+        .id();
     app.update();
+    assert_eq!(
+        app.world()
+            .get::<bevy::camera::visibility::RenderLayers>(grass_cutout),
+        app.world()
+            .get::<bevy::camera::visibility::RenderLayers>(classic_world),
+        "entering grass in 3D must not draw a second player head"
+    );
     assert!(
         app.world()
             .entity(subsequently_spawned_world)
@@ -2466,6 +2477,12 @@ fn renderer_readiness_cannot_switch_the_manually_selected_world_view_to_2d() {
             .get::<bevy::camera::visibility::RenderLayers>()
             .is_none(),
         "manual 2D selection must restore the classic overworld to layer 0"
+    );
+    assert!(
+        app.world()
+            .get::<bevy::camera::visibility::RenderLayers>(grass_cutout)
+            .is_none(),
+        "the 2D player must clear the blades when returning to classic"
     );
 }
 

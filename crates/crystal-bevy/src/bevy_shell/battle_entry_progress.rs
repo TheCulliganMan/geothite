@@ -2498,19 +2498,25 @@ fn apply_resolved_audio_drain(
     trim_event_log(&mut runtime_shell.last_audio_events);
 }
 
+fn visible_minnesota_cue(shell: &BevyRuntimeShell, cue: &'static str) -> Option<&'static str> {
+    let map = &shell.shell.session().overworld().map.name;
+    shell.shell.runtime().data().minnesota_cue(map, cue)
+}
+
 fn queue_visible_egg_hatch_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
-    const MUSIC_ID: &str = "MUSIC_EVOLUTION";
+    let music_id =
+        visible_minnesota_cue(runtime_shell, "MUSIC_MN_UNDER_GLASS").unwrap_or("MUSIC_EVOLUTION");
     let playback = runtime_shell
         .shell
         .runtime()
         .audio()
-        .require_playback_entry(AudioKind::Music, MUSIC_ID)?;
+        .require_playback_entry(AudioKind::Music, music_id)?;
     enqueue_bevy_audio_command(
         &mut runtime_shell.pending_audio,
         BevyAudioCommand {
             battle_sound: None,
             cry_parameters: None,
-            audio_id: MUSIC_ID.to_string(),
+            audio_id: music_id.to_owned(),
             kind: ModpackAudioKind::Music,
             mode: playback.mode,
             looped: matches!(
@@ -2520,11 +2526,11 @@ fn queue_visible_egg_hatch_music(runtime_shell: &mut BevyRuntimeShell) -> Result
         },
     );
     runtime_shell.pending_music_stop = true;
-    runtime_shell.active_music = Some(MUSIC_ID.to_string());
+    runtime_shell.active_music = Some(music_id.to_owned());
     runtime_shell.faded_music = None;
     runtime_shell
         .last_audio_events
-        .push("queued egg-hatch music MUSIC_EVOLUTION".to_string());
+        .push(format!("queued egg-hatch music {music_id}"));
     Ok(())
 }
 
@@ -2710,7 +2716,10 @@ fn apply_pending_audio_action(
     }
 }
 
-fn sync_runtime_title_music(mut runtime_shell: ResMut<BevyRuntimeShell>) {
+fn sync_runtime_title_music(
+    mut runtime_shell: ResMut<BevyRuntimeShell>,
+    #[cfg(all(not(test), target_arch = "wasm32"))] browser_audio: NonSend<BrowserAudioBackend>,
+) {
     if runtime_shell.intro_screen.is_some() {
         return;
     }
@@ -2724,6 +2733,14 @@ fn sync_runtime_title_music(mut runtime_shell: ResMut<BevyRuntimeShell>) {
     // Finish the pending handoff before the menu takes ownership of music.
     if let Some(frame) = keepsakes_reveal_with_opening_music(&runtime_shell) {
         if frame < northstar_opening::REVEAL_FRAMES {
+            return;
+        }
+        // A cold browser can finish the reveal before Web Audio reaches
+        // the final note. Explicit Start/skip still takes effect immediately.
+        #[cfg(all(not(test), target_arch = "wasm32"))]
+        if matches!(title.source_phase(), VisibleTitlePhase::PressStart)
+            && browser_audio.opening_is_playing()
+        {
             return;
         }
     } else if matches!(
@@ -2843,6 +2860,43 @@ fn queue_runtime_title_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()>
     Ok(())
 }
 
+// The Rochester sign and gym guide also have MnJosie labels. Only her own
+// stops play the theme, including visits that never start a battle.
+fn josie_dialogue(map: &crystal_assets::MapModule, label: &str) -> bool {
+    label.strip_prefix("MnJosie").is_some_and(|line| {
+        crystal_assets::northstar_friend::STOPS
+            .iter()
+            .any(|stop| line.starts_with(stop.name) && map.scripts.contains_key(stop.actor))
+    })
+}
+
+// Scripted scenes bypass trainer sight. Follow their open text without
+// inserting commands into saved script cursors.
+fn scripted_character_music(shell: &BevyRuntimeShell) -> Option<&'static str> {
+    let state = &shell.shell.session().state().script_runtime;
+    let label = state.active_text_label.as_deref()?;
+    let name = shell.shell.current_map_name();
+    let data = shell.shell.runtime().data();
+    let map = data.maps.get(name)?;
+    if josie_dialogue(map, label) {
+        return data.minnesota_cue(name, "MUSIC_MN_FRIEND");
+    }
+    // Reed's challenge ends on a refusal or a victory.
+    let challenge = map.scripted_trainer_battles.iter().any(|battle| {
+        battle.request.trainer_id.starts_with("MN_REED_")
+            && map.script_text_commands.iter().any(|text| {
+                text.text_label.as_deref() == Some(label)
+                    && text.source_script == battle.source_script
+                    && text.command_index < battle.loadtrainer_command_index
+            })
+    });
+    if challenge {
+        data.minnesota_cue(name, "MUSIC_MN_REED")
+    } else {
+        None
+    }
+}
+
 fn queue_visible_current_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     if runtime_shell.pokegear_menu_open && runtime_shell.pokegear_page == PokegearPage::Radio {
         return Ok(());
@@ -2873,12 +2927,14 @@ fn queue_visible_current_music(runtime_shell: &mut BevyRuntimeShell) -> Result<(
         }
         runtime_shell.active_pokegear_radio = None;
     }
-    if runtime_shell.active_music.as_deref() == runtime_shell.shell.current_music_id() {
+    let current =
+        scripted_character_music(runtime_shell).or_else(|| runtime_shell.shell.current_music_id());
+    if runtime_shell.active_music.as_deref() == current {
         return Ok(());
     }
 
     let state_checksum = runtime_shell.shell.state_checksum()?;
-    let Some(music_id) = runtime_shell.shell.current_music_id().map(str::to_owned) else {
+    let Some(music_id) = current.map(str::to_owned) else {
         stop_visible_music_with_checksum(runtime_shell, "audio:music:stop", &state_checksum)?;
         return Ok(());
     };
@@ -3233,9 +3289,8 @@ fn queue_visible_victory_music(
         "MUSIC_WILD_VICTORY" => Some("MUSIC_MN_CLEARING"),
         _ => None,
     };
-    let map = &runtime_shell.shell.session().overworld().map.name;
     let music_id = regional
-        .and_then(|id| runtime_shell.shell.runtime().data().minnesota_cue(map, id))
+        .and_then(|id| visible_minnesota_cue(runtime_shell, id))
         .unwrap_or(music_id);
     // Core rewards settle immediately, while the move, damage and faint
     // presentation is still queued. Keep battle music until those messages
@@ -3996,9 +4051,13 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
     runtime_shell.pending_gender_selection.hash(&mut hasher);
     runtime_shell.selected_player_gender.hash(&mut hasher);
     runtime_shell.pending_name_input.hash(&mut hasher);
-    if let Some(input) = runtime_shell.pending_name_input.as_ref() {
-        // Source cursor frames alternate two animation calls (four VBlanks).
-        ((runtime_shell.lcd_animation_frame / 4) & 1).hash(&mut hasher);
+    if let Some(PlayerNameReturn::Creator(draft)) = &runtime_shell.pending_player_name_return {
+        draft.designer.hash(&mut hasher);
+    } else if let Some(input) = runtime_shell.pending_name_input.as_ref() {
+        // Only the original keyboard blinks. Northstar keeps focus visible.
+        if !startup_policy::is_minnesota(&runtime_shell.runtime) {
+            ((runtime_shell.lcd_animation_frame / 4) & 1).hash(&mut hasher);
+        }
         // Include visual icon/gender ownership and its bounded idle phase.
         visible_name_entry_pokemon_art(runtime_shell, input).ok().hash(&mut hasher);
     }

@@ -5,7 +5,7 @@ use bevy::prelude::*;
 mod ancient;
 mod deciduous;
 mod northwoods;
-pub(crate) use northwoods::Tree;
+pub(crate) use northwoods::{CrownDetail, Tree};
 #[path = "foliage/park_tree.rs"]
 mod park_tree;
 mod pine;
@@ -169,7 +169,7 @@ pub(crate) fn instance_vertical_ratio(
     }
 }
 
-/// Build the cheaper pine render copy; other families retain full detail.
+/// Build the cheaper render copy of a Johto pine.
 pub(crate) fn append_distant_pine(
     mesh: &mut TerrainMeshData,
     bounds: [f32; 4],
@@ -254,11 +254,12 @@ pub(crate) fn append_family_canopy(
     coordinates: [i32; 2],
     neighbors: [bool; 4],
     family: GroveFamily,
-) {
+) -> CrownDetail {
     let first = mesh.solid.positions.len();
+    let mut detail = CrownDetail::FullOnly;
     match family {
         GroveFamily::Minnesota { tree, .. } => {
-            tree.append(&mut mesh.solid, bounds, base, tile, coordinates);
+            detail = tree.append(&mut mesh.solid, bounds, base, tile, coordinates);
         }
         GroveFamily::JohtoPine => {
             pine::append_canopy(mesh, bounds, base, tile, coordinates, neighbors)
@@ -274,7 +275,7 @@ pub(crate) fn append_family_canopy(
         }
         GroveFamily::ParkBroadleaf => {
             park_tree::append_park_tree(mesh, bounds, base, tile, coordinates);
-            return;
+            return detail;
         }
     }
     if mesh.solid.positions.len() > first {
@@ -282,6 +283,7 @@ pub(crate) fn append_family_canopy(
             .cutaway_ranges
             .push(first..mesh.solid.positions.len());
     }
+    detail
 }
 
 pub(crate) fn instance_width_ratio(

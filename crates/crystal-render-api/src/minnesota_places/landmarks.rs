@@ -7,8 +7,8 @@ mod inlays;
 use super::Print;
 use inlays::{
     ANCHOR, Art, BOOK, BORDER, COMPASS, CROWN, DOME, DRAIN, FAN, FLASH, FROST, HELIX, KNOT, LAMP,
-    LOAF, MOTH, PINE, POST, PRAIRIE, PULSE, RAIL, RIPPLE, RIVET, SHALE, SPAR, STITCH, STRIPE,
-    TREAD, TRILOBITE, TWIN, WAKE, WAVE, WIND, WING,
+    LOAF, MOTH, PINE, POST, PRAIRIE, PULSE, QUILT_STAR, RAIL, RIPPLE, RIVET, SHALE, SPAR, STITCH,
+    STRIPE, TREAD, TRILOBITE, TWIN, WAKE, WAVE, WIND, WING,
 };
 
 type Inks = [[u8; 3]; 4];
@@ -1043,14 +1043,8 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 (WAVE, &[(7, 10), (8, 10)]),
             ],
         ),
-        "MnWinonaHome1F" => (
-            HONEY,
-            &[(STITCH, &[(1, 4), (2, 4)]), (PRAIRIE, &[(0, 4), (3, 4)])],
-        ),
-        "MnWinonaHome2F" => (
-            LAKE,
-            &[(WING, &[(5, 3), (6, 2)]), (STITCH, &[(6, 4), (7, 4)])],
-        ),
+        "MnWinonaHome1F" => (HONEY, &[(QUILT_STAR, &[(2, 5)])]),
+        "MnWinonaHome2F" => (LAKE, &[(QUILT_STAR, &[(2, 3)])]),
         "MnWinonaStation" => (
             RUST,
             &[

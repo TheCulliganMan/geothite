@@ -1,7 +1,7 @@
 // Beyond the Breakwater • Duluth • 6/8, D major
 // The watch light turns. A horn lifts a fourth, then falls back over the water.
 @mix 10 7 3 0
-A4:3 D5:5^ C#5:2 A4:2     | -:6 A3:3 E4:2 -     | -:3 D2:5 A2:3 - | ......b.....
+A4:3 D5:3^ F#5:2 E5 D5:3 | F#4:3 - A3 D4 F#4:3 E4:3 | D2:5 - A2:3 D3:2 - | u.....b..c..
 -:3 E4:3 F#4:3 A4 C#5:2   | A3:5~ - D4:3 C#4:2 - | A2:5 - E3:3 A2:2 - | .........gg.
 @loop
 @mix 10 7 2 0

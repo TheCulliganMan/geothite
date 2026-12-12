@@ -353,6 +353,31 @@ fn bend(points: &mut Vec<[f32; 3]>, a: [f32; 2], b: [f32; 2], end: [f32; 2]) {
     }
 }
 
+// Spread the descent over the river bend and the approach instead of
+// dropping the whole height in the four blocks behind the Winona houses.
+// Ease into the constant grade at each end. Use plan distance so the
+// changing sample density on the bend cannot produce a kink.
+fn winona_grade(approach: &mut [[f32; 3]]) {
+    const EASE: f32 = 1.25;
+    let plan = |[x, y, _]: [f32; 3], [u, v, _]: [f32; 3]| (x - u).hypot(y - v);
+    let length: f32 = approach.array_windows().map(|&[a, b]| plan(a, b)).sum();
+    let slope = VIADUCT / (length - EASE);
+    let mut distance = 0.;
+    for i in 0..approach.len() {
+        if i > 0 {
+            distance += plan(approach[i - 1], approach[i]);
+        }
+        let remaining = length - distance;
+        approach[i][2] = if distance < EASE {
+            VIADUCT - slope * distance.powi(2) / (2. * EASE)
+        } else if remaining < EASE {
+            slope * remaining.powi(2) / (2. * EASE)
+        } else {
+            slope * (remaining - 0.5 * EASE)
+        };
+    }
+}
+
 static LINE: LazyLock<Line> = LazyLock::new(|| {
     let mut points = vec![[0., 0.375, 0.]];
     // Lift over the Detroit gate, then swing north from Route 15. The two
@@ -398,6 +423,7 @@ static LINE: LazyLock<Line> = LazyLock::new(|| {
         [147.5, 140.875],
     );
     straight(&mut points, [147.5, 191.875, VIADUCT]);
+    let approach = points.len() - 1;
     bend(
         &mut points,
         [147.5, 193.875],
@@ -405,6 +431,7 @@ static LINE: LazyLock<Line> = LazyLock::new(|| {
         [151., 195.375],
     );
     straight(&mut points, [155., 195.375, 0.]);
+    winona_grade(&mut points[approach..]);
     straight(&mut points, [164., 195.375, 0.]);
 
     let points = with_grades(points);
@@ -434,6 +461,24 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::{EMBANKMENT, LINE, PLATFORMS, STATIONS, VIADUCT};
+
+    #[test]
+    fn winona_descends_smoothly_from_the_river_to_the_level_platform() {
+        let mut grade = 0.;
+        let mut samples = 0;
+        for &[a, b] in super::path().array_windows() {
+            if a[1] < 191.875 || a[0] >= 155. {
+                continue;
+            }
+            let run = (b[0] - a[0]).hypot(b[1] - a[1]);
+            let slope = (a[2] - b[2]) / run;
+            assert!((0.0..0.31).contains(&slope), "grade at {a:?} is {slope}");
+            assert!((slope - grade).abs() < 0.065, "abrupt grade at {a:?}");
+            grade = slope;
+            samples += 1;
+        }
+        assert!(samples > 40 && grade < 0.02);
+    }
 
     #[test]
     fn clearing_crosses_the_detroit_seam_and_owns_complete_tree_plots() {

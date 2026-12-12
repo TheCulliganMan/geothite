@@ -47,6 +47,33 @@ pub(crate) fn compile(
 ) -> Result<BTreeMap<String, Vec<u8>>> {
     let battle: NativeNpc = serde_json::from_str(battle_source)?;
     let field: NativeNpc = serde_json::from_str(field_source.unwrap_or(battle_source))?;
+    encode(&battle, &field)
+}
+
+/// Adds the transparent field and battle layers used by Northstar's cast
+/// renderer, preserving the same palette and poses as the native banks.
+/// Returns an error if the source fails native validation or PNG encoding.
+pub(crate) fn compile_with_alpha(source: &str) -> Result<BTreeMap<String, Vec<u8>>> {
+    let npc: NativeNpc = serde_json::from_str(source)?;
+    let mut files = encode(&npc, &npc)?;
+    for (folder, width, height, indices) in [
+        ("trainers", 56, 56, pixels(&npc.battle_rows, 56)?),
+        ("sprites", 16, 96, field_pixels(&npc.overworld_frames)?),
+    ] {
+        let rgba = colored(&indices, npc.palette_rgb555)
+            .into_iter()
+            .zip(indices)
+            .map(|([r, g, b], ink)| if ink == 0 { [0; 4] } else { [r, g, b, 255] })
+            .collect::<Vec<_>>();
+        files.insert(
+            format!("gfx/{folder}/{}.color.png", npc.id),
+            png_rgba(width, height, &rgba)?,
+        );
+    }
+    Ok(files)
+}
+
+fn encode(battle: &NativeNpc, field: &NativeNpc) -> Result<BTreeMap<String, Vec<u8>>> {
     let stem = &battle.id;
     ensure!(
         battle.schema_version == 1
@@ -86,11 +113,7 @@ pub(crate) fn compile_field(
     encode_field(stem, palette, &frames)
 }
 
-fn encode_field(
-    stem: &str,
-    palette: &[u16; 4],
-    frames: &[NativeFrame],
-) -> Result<BTreeMap<String, Vec<u8>>> {
+fn field_pixels(frames: &[NativeFrame]) -> Result<Vec<u8>> {
     let mut bank = Vec::new();
     let poses = [
         "down_idle",
@@ -117,6 +140,15 @@ fn encode_field(
             "identical native NPC walking pair"
         );
     }
+    Ok(bank)
+}
+
+fn encode_field(
+    stem: &str,
+    palette: &[u16; 4],
+    frames: &[NativeFrame],
+) -> Result<BTreeMap<String, Vec<u8>>> {
+    let bank = field_pixels(frames)?;
     let grayscale = bank
         .iter()
         .map(|ink| {

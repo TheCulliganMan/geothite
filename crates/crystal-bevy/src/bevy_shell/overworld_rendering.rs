@@ -4172,9 +4172,10 @@ fn spawn_town_map_markers(
     // The overworld player's object palette override does not apply here.
     let palette_id = u8::from(female);
     let walking = pose % 2 == 1;
-    let player_frame = if player.constant == "LANDMARK_FAST_SHIP" {
-        load_town_map_ship_frame(asset_root, walking, palette_id,
-            snapshot.progression.time.time_of_day.as_key(), images)?
+    let (player_frame, strides) = if player.constant == "LANDMARK_FAST_SHIP" {
+        let ship = load_town_map_ship_frame(asset_root, walking, palette_id,
+            snapshot.progression.time.time_of_day.as_key(), images)?;
+        (ship, None)
     } else {
         player_field::art(
             rendered_art,
@@ -4185,13 +4186,15 @@ fn spawn_town_map_markers(
             snapshot.trainer.player_appearance,
             images,
         )
-        .map(|art| art.down.frame(walking))
+        .map(|art| (art.views.down.frame(walking), art.strides))
         .with_context(|| format!("render Town Map player sprite {sprite_id}"))?
     };
+    let (image, flip_x) =
+        player_field::stride(&player_frame.handle, pose == 3, strides, Direction::Down);
     commands.spawn((
-        (Sprite { image: player_frame.handle,
+        (Sprite { image: image.clone(),
                 custom_size: Some(player_frame.size),
-                flip_x: pose == 3,
+                flip_x,
                 ..default()
             },
 Transform::from_xyz(
@@ -9593,6 +9596,10 @@ fn visible_name_entry_presentation_input(runtime_shell: &BevyRuntimeShell, input
 }
 
 fn visible_name_entry_pokemon_art(runtime_shell: &BevyRuntimeShell, input: &PendingNameInput) -> Result<Option<NameEntryPokemonArt>> {
+    if !visible_nickname_input(input) {
+        return Ok(None);
+    }
+    let northstar = startup_policy::is_minnesota(&runtime_shell.runtime);
     let snapshot = runtime_shell.shell.presentation_snapshot()?;
     let pokemon = if snapshot.safari_catch_presentation.as_ref().is_some_and(|saved|
         saved.stage == crate::core::systems::safari_catch_presentation::SafariCatchStage::Naming) {
@@ -9600,10 +9607,16 @@ fn visible_name_entry_pokemon_art(runtime_shell: &BevyRuntimeShell, input: &Pend
         let crate::core::systems::safari::SafariPhase::Presenting { result, .. } = &active.phase else { anyhow::bail!("Safari naming lost its result"); };
         let crate::core::systems::safari::SafariResolution::Caught(stored) = &result.resolution else { anyhow::bail!("Safari naming lost its actual catch"); };
         &stored.pokemon
-    } else {
-        if input.label != "POKéMON'S NAME?" { return Ok(None); }
+    } else if input.label == "POKéMON'S NAME?" {
         &snapshot.party.slots.get(runtime_shell.party_cursor)
             .context("Name Rater icon lost its selected party Pokemon")?.pokemon
+    } else if northstar {
+        let Some(subject) = northstar_name::subject(runtime_shell, &snapshot) else {
+            return Ok(None);
+        };
+        subject
+    } else {
+        return Ok(None);
     };
     // GetGender combines the Attack and Speed DVs, not Attack alone.
     let gender_dv = (pokemon.dvs.attack << 4) | pokemon.dvs.speed;
@@ -9614,9 +9627,14 @@ fn visible_name_entry_pokemon_art(runtime_shell: &BevyRuntimeShell, input: &Pend
         ratio if gender_dv <= ratio => Some('♀'),
         _ => Some('♂'),
     };
+    let icon_id = if northstar {
+        pokemon_overworld_art::party_icon_id_if_present(&runtime_shell.asset_root, pokemon)
+    } else {
+        None
+    };
+    let icon_id = icon_id.or_else(|| snapshot.presentation.menu_icons.get(&pokemon.species.id).cloned());
     Ok(Some(NameEntryPokemonArt {
-        icon_id: snapshot.presentation.menu_icons.get(&pokemon.species.id)
-            .context("Name Rater species has no source menu icon")?.clone(),
+        icon_id: icon_id.context("nickname species has no menu icon")?,
         gender,
         // The original eight-count frame includes its zero-count call, and
         // NamingScreenJoypadLoop waits two VBlanks per animation call.
@@ -9632,22 +9650,33 @@ fn spawn_visible_name_entry_screen(
     images: &mut Assets<Image>,
     input: &PendingNameInput,
 ) -> Result<()> {
-    let pokemon = visible_name_entry_pokemon_art(runtime_shell, input)?;
-    let presented = visible_name_entry_presentation_input(runtime_shell, input)?;
-    let input = &presented;
+    if let Some(PlayerNameReturn::Creator(draft)) = &runtime_shell.pending_player_name_return {
+        let designer = draft.designer.context("trainer name lost its appearance")?;
+        let frame = player_creator::name_screen(asset_root, input, designer.appearance, images)?;
+        commit_presented_fullscreen_frame(
+            commands, rendered_art, &frame, PresentedFullscreenFrameSource::Transient,
+            PRESENTED_FULLSCREEN_BASE_Z, images,
+        )?;
+        return Ok(());
+    }
+    let northstar = startup_policy::is_minnesota(&runtime_shell.runtime);
     let key = NameEntryArtKey {
-        pokemon: pokemon.clone(),
-        cursor_visible: (runtime_shell.lcd_animation_frame / 4) & 1 == 0,
-        label: input.label.clone(),
-        value: input.value.clone(),
-        cursor_column: input.cursor_column,
-        cursor_row: input.cursor_row,
-        case: input.case,
+        pokemon: visible_name_entry_pokemon_art(runtime_shell, input)?,
+        cursor_visible: northstar || (runtime_shell.lcd_animation_frame / 4) & 1 == 0,
+        northstar,
+        input: visible_name_entry_presentation_input(runtime_shell, input)?,
     };
     if !rendered_art.name_entry_cache.contains_key(&key)
         && !rendered_art.name_entry_errors.contains_key(&key)
     {
-        match load_name_entry_frame_with_pokemon(asset_root, input, pokemon.as_ref(), key.cursor_visible, images) {
+        let frame = if northstar {
+            northstar_name::field_screen(asset_root, &key.input, key.pokemon.as_ref(), images)
+        } else {
+            load_name_entry_frame_with_pokemon(
+                asset_root, &key.input, key.pokemon.as_ref(), key.cursor_visible, images,
+            )
+        };
+        match frame {
             Ok(frame) => {
                 rendered_art.name_entry_errors.remove(&key);
                 rendered_art.name_entry_cache.insert(key.clone(), frame);
@@ -9666,9 +9695,10 @@ fn spawn_visible_name_entry_screen(
             images,
         );
     }
-    let Some(frame) = rendered_art.name_entry_cache.get(&key).cloned() else {
-        return Ok(());
-    };
+    let frame = rendered_art.name_entry_cache.get(&key).cloned().with_context(|| {
+        rendered_art.name_entry_errors.get(&key).cloned()
+            .unwrap_or_else(|| "missing name entry frame".to_owned())
+    })?;
     // Naming is a true 20x18 LCD screen, not an overworld dialog overlay.
     // Commit it into the same retained allocation as Oak/title so the first
     // naming frame and every cursor move cannot expose the staged field below.
@@ -11836,6 +11866,11 @@ fn spawn_active_pokemon_picture(
     let Some(species_id) = snapshot.ui.active_pokemon_picture.as_deref() else {
         return Ok(());
     };
+    if snapshot.overworld.map_name == "MnWinonaFieldStation"
+        && matches!(species_id, "POUCHID" | "KINDLIT" | "BIRCHIT")
+    {
+        return northstar_portrait::spawn_partner(commands, species_id, rendered_art, asset_root, images);
+    }
     const LEFT: f32 = 6.0;
     const TOP: f32 = 4.0;
     const WIDTH: f32 = 9.0;
@@ -12975,6 +13010,11 @@ fn push_visible_name_input_entries(entries: &mut Vec<String>, runtime_shell: &Be
         return Ok(());
     };
     let input = visible_name_entry_presentation_input(runtime_shell, input)?;
+    if startup_policy::is_minnesota(&runtime_shell.runtime) {
+        let creator = matches!(runtime_shell.pending_player_name_return, Some(PlayerNameReturn::Creator(_)));
+        entries.extend(name_entry_text::lines(&input, creator));
+        return Ok(());
+    }
     entries.push(compact_scene_label("NAME ENTRY", 30));
     entries.push(compact_scene_label(&input.label, 30));
     let cursor = if input.value.chars().count() < input.max_length {

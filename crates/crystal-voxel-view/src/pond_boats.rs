@@ -309,7 +309,7 @@ fn sync(
             mesh.0 = selected.clone();
         }
         let (boat, wake) = pose(site, offset.translation, unit, t);
-        // Fade out before a canoe, swimmer or follower reaches the yacht.
+        // Fade out before a canoe or swimmer reaches the yacht.
         // The same material serves the hull and its waterline.
         let point = Vec2::new(boat.translation.x, -boat.translation.z);
         let clearance = frame

@@ -3,7 +3,7 @@
 @master 3
 @pulse 1 2
 @mix 10 7 2 0
-D4>D#4:5 G4:3 -:6 G4:2            | -:4 A#3:2. -:2 D#4:3 F4:2 -:3       | D#3:5 - G2:2 G#2:3 - A#2:3 - | ....b..cu...g..c
+D#4:3 F4 G4:4 -:4 F4:3 G4         | -:3 A#3:2. -:2 G3 - C4:3 D4:2 -:2   | D#3:3 - G2:3 - G#2:3 - A#2:3 - | u...b..cu...g..c
 @loop
 // On the platform • push the second whistle ahead of beat three
 @pulse 1 2

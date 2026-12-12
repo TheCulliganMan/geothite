@@ -74,7 +74,8 @@ pub fn crystal_voxel_view_allowed() -> bool {
     BROWSER_POLICY.with(|value| value.get().is_some_and(|policy| policy.voxel_allowed))
 }
 
-/// Whether the loaded pack starts in 3D before the player selects a view.
+/// Whether the pack defaults to 3D. The browser also uses this flag for
+/// Northstar's camera and separate display preferences.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn crystal_voxel_view_default() -> bool {

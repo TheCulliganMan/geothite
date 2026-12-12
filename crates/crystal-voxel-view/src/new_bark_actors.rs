@@ -7,7 +7,6 @@ mod canoe;
 pub(crate) mod character_meshes;
 #[path = "connected_actor_motion.rs"]
 mod connected_motion;
-mod follower;
 #[path = "regional_people.rs"]
 pub(crate) mod regional_people;
 #[path = "surf_riding.rs"]
@@ -27,7 +26,8 @@ use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::*;
 use character_meshes::*;
 use crystal_render_api::{
-    PlayerStyle, VisualActor, VisualActorId, VisualPlayerAppearance, VisualWorldFrame,
+    PlayerStyle, VisualActor, VisualActorId, VisualPlayerAppearance, VisualTileSource,
+    VisualWorldFrame,
 };
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
@@ -89,23 +89,20 @@ impl Motion {
         scale: f32,
         dt: f32,
         rig: &crate::species_rig::SpeciesRig,
-        sample_scale: Option<f32>,
+        regional: bool,
     ) {
         let distance = foot.distance(self.last_world_foot);
         let phase = self.phase;
         // A published step may span several renders. Apply the species'
         // cadence limit to that entire interval before advance resets it.
         // A fresh start cannot spend time accumulated while standing still.
-        let interval = if sample_scale.is_some() && self.walk_weight > 0.05 {
+        let interval = if regional && self.walk_weight > 0.05 {
             self.still_for + dt
         } else {
             dt
         };
-        // Detect discontinuities in map units. A one-tile update is still
-        // a step for the tiniest companion. Feet travel in model units.
-        let map_scale = sample_scale.unwrap_or(scale);
-        self.advance(foot, facing, map_scale, dt);
-        if distance.is_finite() && distance <= map_scale * 1.5 {
+        self.advance(foot, facing, scale, dt);
+        if distance.is_finite() && distance <= scale * 1.5 {
             self.phase =
                 (phase + rig.locomotion_phase_delta(distance / scale, interval)).rem_euclid(TAU);
         }
@@ -364,7 +361,6 @@ struct WorldPokemonSkin {
     matrices: Vec<Mat4>,
     seconds: f32,
     regional_period: Option<f32>,
-    follower: Option<follower::Attention>,
     motion: Motion,
     joint_offsets: Vec<(usize, Quat)>,
 }
@@ -506,7 +502,6 @@ impl WorldPokemonSkin {
             seconds: 0.,
             regional_period: crate::is_regional_species(rig.species.name())
                 .then(|| rig.clip(crate::species_rig::Clip::Idle).duration),
-            follower: (id == VisualActorId::PartyFollower).then(|| follower::Attention::new(rig)),
             motion: Motion::new(foot, facing),
             joint_offsets,
         }
@@ -518,21 +513,21 @@ impl WorldPokemonSkin {
         (foot, actor): (Vec2, &VisualActor),
         scale: f32,
         swimming: bool,
-        expressive_frame: Option<&VisualWorldFrame>,
+        expressive_turn: bool,
         transforms: &mut Query<&mut Transform, With<ModeledActor>>,
     ) {
         use crate::species_rig::{Clip, Playback};
         if !delta.is_finite() || delta < 0. {
             return;
         }
-        let sample_scale = if self.follower.is_some() {
-            // The publisher keeps the card one full gameplay tile high.
-            Some(actor.size.y)
-        } else {
-            self.regional_period.map(|_| scale)
-        };
-        self.motion
-            .advance_pokemon(foot, actor.facing, scale, delta, self.rig, sample_scale);
+        self.motion.advance_pokemon(
+            foot,
+            actor.facing,
+            scale,
+            delta,
+            self.rig,
+            self.regional_period.is_some(),
+        );
         if swimming {
             self.rig.sample_swimming(
                 self.seconds,
@@ -552,15 +547,7 @@ impl WorldPokemonSkin {
                 .sample_into(Clip::Idle, self.seconds, Playback::Loop, &mut self.pose)
                 .expect("validated world Pokemon idle sample");
         }
-        if let Some(attention) = &mut self.follower {
-            attention.animate(
-                expressive_frame,
-                &self.motion,
-                delta,
-                swimming,
-                &mut self.pose,
-            );
-        } else if expressive_frame.is_some() && self.motion.turn_lead != 0. {
+        if expressive_turn && self.motion.turn_lead != 0. {
             crate::regional_species::look_into_turn(
                 &mut self.pose,
                 self.motion.turn_lead,
@@ -1329,7 +1316,7 @@ fn person_height(kind: CharacterKind) -> f32 {
     crate::npc_appearance::look(kind).height
 }
 
-fn water_at(frame: &VisualWorldFrame, cell: UVec2) -> bool {
+fn source_at(frame: &VisualWorldFrame, cell: UVec2) -> Option<&VisualTileSource> {
     // Native terrain is row-major. Other valid publishers can present the
     // same unique coordinates in any order, so verify the slot before use.
     let index = u64::from(cell.y) * u64::from(frame.grid_size.x) + u64::from(cell.x);
@@ -1343,7 +1330,12 @@ fn water_at(frame: &VisualWorldFrame, cell: UVec2) -> bool {
                 .iter()
                 .find(|tile| tile.column == cell.x && tile.row == cell.y)
         })
-        .is_some_and(|tile| crate::shape_for_source(&tile.source) == crate::CellShape::Water)
+        .map(|tile| &tile.source)
+}
+
+fn water_at(frame: &VisualWorldFrame, cell: UVec2) -> bool {
+    source_at(frame, cell)
+        .is_some_and(|source| crate::shape_for_source(source) == crate::CellShape::Water)
 }
 
 /// Swimmer NPCs retain their authored map foot, but most of the rig lies
@@ -1456,6 +1448,26 @@ fn prop_foot(frame: &VisualWorldFrame, actor: &VisualActor, kind: actor_props::P
     } else {
         actor_foot(actor)
     }
+}
+
+// The repainted station retains the original desk geometry. Only its three
+// trays support starter balls. The separate pickup on the floor stays there.
+fn winona_starter_height(
+    frame: &VisualWorldFrame,
+    built: &VisualWorldFrame,
+    center: Vec2,
+) -> Option<f32> {
+    let local = frame.grid_origin + crate::tile_at_visual_point(frame, center)?.as_ivec2();
+    let block = match local.to_array() {
+        [12..=15, 6..=7] => 0x46,
+        [16..=17, 6..=7] => 0x47,
+        _ => return None,
+    };
+    let source = source_at(built, (local - built.grid_origin).as_uvec2())?;
+    if source.tileset_id.as_ref() != "mn_echo_survey" || source.metatile_id != block {
+        return None;
+    }
+    Some(crate::minnesota::fixtures::shape(source)?.surface_height(frame.tile_size.y))
 }
 
 fn world_foot(frame: &VisualWorldFrame, actor: &VisualActor) -> Vec2 {
@@ -1584,27 +1596,6 @@ impl ModeledActors {
     pub(super) fn trainer_anchor(&self, id: VisualActorId) -> Option<(Entity, Vec3)> {
         let actor = self.instances.get(&id)?;
         Some((actor.entity, Vec3::Y * actor.person.rig.height))
-    }
-
-    /// Crown of the actual world rig, in the returned entity's local space.
-    /// Follow the moving head when present. Multi-headed and headless bodies
-    /// use one centered anchor instead of favoring a particular limb.
-    pub(super) fn follower_anchor(&self) -> Option<(Entity, Vec3)> {
-        let actor = self.props.get(&VisualActorId::PartyFollower)?;
-        let skin = actor.skin.as_ref()?;
-        let top = skin.rig.neutral_bounds.1.y;
-        if let Some((index, head)) = skin
-            .rig
-            .joints
-            .iter()
-            .enumerate()
-            .find(|(_, joint)| joint.name.rsplit('/').next() == Some("head"))
-        {
-            let pivot = head.inverse_bind.inverse().transform_point3(Vec3::ZERO);
-            let crown = head.inverse_bind.transform_point3(pivot.with_y(top));
-            return Some((*skin.joints.get(index)?, crown));
-        }
-        Some((actor.entity, Vec3::Y * top))
     }
 
     fn refresh_seats(
@@ -1996,7 +1987,10 @@ pub(crate) fn sync(
         };
         // Flat stationary decorations use the center of their source drawing
         // only when a complete, actually modeled table supplies their support.
-        let tabletop = if (kind == actor_props::PropKind::Pokedex
+        let starter_tray = kind == actor_props::PropKind::PokeBall
+            && frame.map_id.as_ref() == "MnWinonaFieldStation";
+        let tabletop = if (starter_tray
+            || kind == actor_props::PropKind::Pokedex
             || kind == actor_props::PropKind::PokeBall && frame.map_id.as_ref() == "ElmsLab"
             || kind.display_height().is_some() && frame.map_id.as_ref() == "PlayersHouse2F")
             && matches!(actor.id, VisualActorId::Object(_))
@@ -2006,6 +2000,9 @@ pub(crate) fn sync(
                 .as_ref()
                 .filter(|built| built.map_id == frame.map_id && built.tile_size == frame.tile_size)
                 .and_then(|built| {
+                    if starter_tray {
+                        return winona_starter_height(&frame, built, actor.center);
+                    }
                     crate::mesh::traditional_tabletop_height(
                         built,
                         footing.built_profiles.as_deref(),
@@ -2091,16 +2088,15 @@ pub(crate) fn sync(
                         -frame.grid_origin.y as f32 * frame.tile_size.y,
                     );
                 // Surf uses the rider's smoothed rotation and live seat contact.
-                let turn = skin.follower.is_some() && !reduce_motion
-                    || expressive_turns
-                        && skin.regional_period.is_some()
-                        && actor.id != VisualActorId::SurfMount;
+                let turn = expressive_turns
+                    && skin.regional_period.is_some()
+                    && actor.id != VisualActorId::SurfMount;
                 skin.advance(
                     time.delta_secs(),
                     (render_foot - scroll, actor),
                     prop_scale,
                     swimming,
-                    turn.then_some(frame.as_ref()),
+                    turn,
                     &mut transforms,
                 );
                 if turn {
@@ -3637,17 +3633,18 @@ mod tests {
                 {
                     let mut frame = app.world_mut().resource_mut::<VisualWorldFrame>();
                     frame.actors[0].source_id = if female { "kris" } else { "chris" }.into();
-                    frame.actors[1].id = VisualActorId::PartyFollower;
+                    frame.actors[1].id = VisualActorId::Object(7);
                 }
                 app.update();
                 let state = app.world().resource::<ModeledActors>();
-                let following_scale = app
+                assert!(!state.props.contains_key(&VisualActorId::SurfMount));
+                let field_scale = app
                     .world()
-                    .get::<Transform>(state.props[&VisualActorId::PartyFollower].entity)
+                    .get::<Transform>(state.props[&VisualActorId::Object(7)].entity)
                     .unwrap()
                     .scale;
                 assert_eq!(
-                    mounted_scale, following_scale,
+                    mounted_scale, field_scale,
                     "Surf must never resize {species}"
                 );
             }
@@ -3671,16 +3668,15 @@ mod tests {
     #[test]
     fn modeled_pokemon_keep_lit_pigment_and_cast_grounding_shadows() {
         let mut app = actor_test_app();
-        let mut follower = actor();
-        follower.id = VisualActorId::PartyFollower;
-        follower.source_id = "species:TOTODILE:icon_monster".into();
-        let original = follower.clone();
-        app.world_mut().resource_mut::<VisualWorldFrame>().actors = vec![follower];
+        let mut original = actor();
+        original.id = VisualActorId::Object(7);
+        original.source_id = "species:TOTODILE:icon_monster".into();
+        app.world_mut().resource_mut::<VisualWorldFrame>().actors = vec![original.clone()];
         for map in ["GoldenrodCity", "ElmsLab", "UnionCave1F"] {
             app.world_mut().resource_mut::<VisualWorldFrame>().map_id = map.into();
             app.update();
             let state = app.world().resource::<ModeledActors>();
-            let instance = &state.props[&VisualActorId::PartyFollower];
+            let instance = &state.props[&original.id];
             assert!(instance.skin.is_some(), "preserve production animation");
             assert!(
                 app.world()
@@ -3721,47 +3717,18 @@ mod tests {
             );
         }
     }
-    #[test]
-    fn pokemon_follow_turns_ease_on_nonregional_maps_unless_motion_is_reduced() {
-        let mut app = actor_test_app();
-        let mut follower = actor();
-        follower.id = VisualActorId::PartyFollower;
-        follower.source_id = "species:PIKACHU:icon_monster".into();
-        app.world_mut().resource_mut::<VisualWorldFrame>().actors = vec![follower];
-        app.update();
-        let entity =
-            app.world().resource::<ModeledActors>().props[&VisualActorId::PartyFollower].entity;
-        let initial = *app.world().get::<Transform>(entity).expect("follower root");
-        app.world_mut().resource_mut::<VisualWorldFrame>().actors[0].facing = Some(Vec2::NEG_Y);
-        app.world_mut()
-            .resource_mut::<Time>()
-            .advance_by(std::time::Duration::from_millis(16));
-        app.update();
-        let turning = app.world().get::<Transform>(entity).expect("turning root");
-        let angle = initial.rotation.angle_between(turning.rotation);
-        assert!(
-            (0.08..0.10).contains(&angle),
-            "unexpected turn of {angle} rad"
-        );
-        assert_eq!(turning.translation, initial.translation);
-        app.insert_resource(crate::ReducedMotion(true));
-        app.update();
-        let stopped = app.world().get::<Transform>(entity).expect("settled root");
-        assert_eq!(stopped.rotation, Quat::IDENTITY);
-        assert_eq!(stopped.translation, initial.translation);
-    }
 
     #[test]
-    fn pokemon_motion_followers_use_travel_and_ignore_camera_scroll_and_warps() {
+    fn pokemon_motion_field_actors_use_travel_and_ignore_camera_scroll_and_warps() {
         for name in ["PIKACHU", "LUGIA", "GLIGAR"] {
             let mut app = actor_test_app();
-            let mut follower = actor();
-            follower.id = VisualActorId::PartyFollower;
-            follower.source_id = format!("species:{name}:icon_monster").into();
-            app.world_mut().resource_mut::<VisualWorldFrame>().actors = vec![follower];
+            let mut pokemon = actor();
+            let id = VisualActorId::Object(7);
+            pokemon.id = id;
+            pokemon.source_id = format!("species:{name}:icon_monster").into();
+            app.world_mut().resource_mut::<VisualWorldFrame>().actors = vec![pokemon];
             app.update();
-            let root =
-                app.world().resource::<ModeledActors>().props[&VisualActorId::PartyFollower].entity;
+            let root = app.world().resource::<ModeledActors>().props[&id].entity;
             let original = app.world().get::<Mesh3d>(root).unwrap().0.clone();
             for tick in 0..8 {
                 app.world_mut().resource_mut::<VisualWorldFrame>().actors[0]
@@ -3772,14 +3739,10 @@ mod tests {
                     .advance_by(std::time::Duration::from_millis(16));
                 app.update();
                 let state = app.world().resource::<ModeledActors>();
-                let skin = state.props[&VisualActorId::PartyFollower]
-                    .skin
-                    .as_ref()
-                    .unwrap();
+                let skin = state.props[&id].skin.as_ref().expect("field actor skin");
                 assert!(skin.motion.phase > 0., "{name} {tick}");
             }
-            let phase = app.world().resource::<ModeledActors>().props
-                [&VisualActorId::PartyFollower]
+            let phase = app.world().resource::<ModeledActors>().props[&id]
                 .skin
                 .as_ref()
                 .unwrap()
@@ -3792,7 +3755,7 @@ mod tests {
             }
             app.update();
             assert_eq!(
-                app.world().resource::<ModeledActors>().props[&VisualActorId::PartyFollower]
+                app.world().resource::<ModeledActors>().props[&id]
                     .skin
                     .as_ref()
                     .unwrap()
@@ -3807,7 +3770,7 @@ mod tests {
                 app.update();
             }
             assert_eq!(
-                app.world().resource::<ModeledActors>().props[&VisualActorId::PartyFollower]
+                app.world().resource::<ModeledActors>().props[&id]
                     .skin
                     .as_ref()
                     .unwrap()
@@ -3820,10 +3783,7 @@ mod tests {
                 .x += 500.;
             app.update();
             let state = app.world().resource::<ModeledActors>();
-            let skin = state.props[&VisualActorId::PartyFollower]
-                .skin
-                .as_ref()
-                .unwrap();
+            let skin = state.props[&id].skin.as_ref().expect("field actor skin");
             assert_eq!(skin.motion.phase, 0.);
             assert_eq!(skin.motion.walk_weight, 0.);
             assert_eq!(app.world().get::<Mesh3d>(root).unwrap().0, original);
@@ -3950,32 +3910,17 @@ mod tests {
         let mut npc = actor();
         npc.id = VisualActorId::Object(24);
         npc.source_id = "species:BUTTERFREE:icon_moth".into();
-        let mut follower = npc.clone();
-        follower.id = VisualActorId::PartyFollower;
-        follower.center.x += 16.;
-        app.world_mut().resource_mut::<VisualWorldFrame>().actors =
-            vec![npc.clone(), follower.clone()];
+        app.world_mut().resource_mut::<VisualWorldFrame>().actors = vec![npc.clone()];
         app.update();
         let state = app.world().resource::<ModeledActors>();
         let perched = state.props[&npc.id].skin.as_ref().unwrap();
-        let flying = state.props[&follower.id].skin.as_ref().unwrap();
         assert_eq!(perched.joint_offsets.len(), 4);
-        assert!(flying.joint_offsets.is_empty());
         let rig = perched.rig;
         assert_eq!(rig.species, Species::Butterfree);
-        assert_eq!(rig.neutral.positions, flying.rig.neutral.positions);
-        assert_eq!(rig.neutral.normals, flying.rig.neutral.normals);
-        assert_eq!(rig.neutral.indices, flying.rig.neutral.indices);
-        assert_ne!(
-            app.world()
-                .get::<Mesh3d>(state.props[&npc.id].entity)
-                .unwrap()
-                .0,
-            app.world()
-                .get::<Mesh3d>(state.props[&follower.id].entity)
-                .unwrap()
-                .0
-        );
+        let canonical = crate::species_rig::for_species("BUTTERFREE").expect("canonical rig");
+        assert_eq!(rig.neutral.positions, canonical.neutral.positions);
+        assert_eq!(rig.neutral.normals, canonical.neutral.normals);
+        assert_eq!(rig.neutral.indices, canonical.neutral.indices);
         for part in rig.anatomy.iter().filter(|p| p.name.starts_with("Wing")) {
             let owner = rig.joint_indices[part.vertices.start][0];
             assert!([4, 6, 8, 10].contains(&owner));
@@ -3995,8 +3940,8 @@ mod tests {
                 - xs.iter().copied().fold(f32::INFINITY, f32::min)
         };
         let folded_width = width(&matrices);
-        rig.skin_matrices_into(&flying.pose, &mut matrices).unwrap();
-        assert!(folded_width < width(&matrices) * 0.65);
+        let open_width = canonical.neutral_bounds.1.x - canonical.neutral_bounds.0.x;
+        assert!(folded_width < open_width * 0.65);
         let entity = state.props[&npc.id].entity;
         let body_mesh = app.world().get::<Mesh3d>(entity).unwrap().0.clone();
         let wing_mesh = state.perched_wing_meshes[&(
@@ -4040,17 +3985,9 @@ mod tests {
             .unwrap();
         assert_eq!(wing_skin.joints, perched.joints);
         let root = *app.world().get::<Transform>(entity).unwrap();
-        let follower_root = app
-            .world()
-            .get::<Transform>(state.props[&follower.id].entity)
-            .unwrap();
         assert_eq!(
-            follower_root.scale,
+            root.scale,
             Vec3::splat(app.world().resource::<VisualWorldFrame>().tile_size.y * 2.0)
-        );
-        assert_eq!(
-            root.scale, follower_root.scale,
-            "NPC and follower retain the same physical size"
         );
         let aabb = app
             .world()
@@ -4097,10 +4034,7 @@ mod tests {
             .advance_by(std::time::Duration::from_millis(200));
         app.update();
         assert_eq!(*app.world().get::<Transform>(entity).unwrap(), root);
-        assert_eq!(
-            app.world().resource::<VisualWorldFrame>().actors,
-            vec![npc, follower]
-        );
+        assert_eq!(app.world().resource::<VisualWorldFrame>().actors, vec![npc]);
         app.world_mut()
             .resource_mut::<VisualWorldFrame>()
             .actors
@@ -5468,6 +5402,81 @@ mod tests {
         );
     }
     #[test]
+    fn winona_starter_balls_rest_on_their_trays_and_follow_object_visibility() {
+        use crystal_render_api::VisualTile;
+
+        let mut app = actor_test_app();
+        let mut frame = VisualWorldFrame {
+            active: true,
+            map_id: "MnWinonaFieldStation".into(),
+            grid_origin: IVec2::new(10, 6),
+            grid_size: UVec2::new(8, 6),
+            tile_size: Vec2::splat(32.),
+            viewport_size: Vec2::new(256., 192.),
+            ..default()
+        };
+        for y in 6..12 {
+            for x in 10..18 {
+                frame.tiles.push(VisualTile {
+                    column: x - 10,
+                    row: y - 6,
+                    source: VisualTileSource {
+                        tileset_id: "mn_echo_survey".into(),
+                        metatile_id: match (x, y) {
+                            (12..=15, 6..=7) => 0x46,
+                            (16..=17, 6..=7) => 0x47,
+                            _ => 0x45,
+                        },
+                        subtile_column: (x % 4) as u8,
+                        subtile_row: (y % 4) as u8,
+                        tile_index: 0,
+                    },
+                    texture: default(),
+                    priority: false,
+                    animation_frames: None,
+                });
+            }
+        }
+        for (i, (x, y)) in [(6, 3), (7, 3), (8, 3), (5, 5)].into_iter().enumerate() {
+            frame.actors.push(VisualActor {
+                id: VisualActorId::Object(i as u32),
+                source_id: "poke_ball".into(),
+                center: Vec2::new((x * 2 - 13) as f32, (8 - y * 2) as f32) * frame.tile_size,
+                size: frame.tile_size * 2.,
+                ..actor()
+            });
+        }
+        {
+            let mut cache = app.world_mut().resource_mut::<TerrainRevisionCache>();
+            cache.built_frame = Some(frame.clone());
+            cache.footing_heights = vec![0.; frame.tiles.len()];
+        }
+        *app.world_mut().resource_mut::<VisualWorldFrame>() = frame.clone();
+        app.update();
+        let props = &app.world().resource::<ModeledActors>().props;
+        for (i, ball) in frame.actors.iter().enumerate() {
+            let transform = app
+                .world()
+                .get::<Transform>(props[&ball.id].entity)
+                .expect("live ball");
+            let expected = if i < 3 {
+                visual_point_to_voxel(ball.center, 30.04)
+            } else {
+                visual_point_to_voxel(ball.center - Vec2::Y * 16., 0.04)
+            };
+            assert_eq!(transform.translation, expected, "ball {i}");
+        }
+        let removed = props[&frame.actors[1].id].entity;
+        app.world_mut()
+            .resource_mut::<VisualWorldFrame>()
+            .actors
+            .remove(1);
+        app.update();
+        assert!(app.world().get_entity(removed).is_err());
+        assert_eq!(app.world().resource::<ModeledActors>().props.len(), 3);
+    }
+
+    #[test]
     fn variable_prop_source_replaces_same_id_and_reuses_per_kind_mesh() {
         let mut app = actor_test_app();
         let mut prop = actor();
@@ -5907,20 +5916,6 @@ mod tests {
         validate_human_cadence();
     }
     #[test]
-    fn pokemon_follow_small_body_takes_a_full_map_step_without_resetting_its_gait() {
-        let rig = crate::species_rig::for_species("PIKACHU").expect("small walking rig");
-        let mut motion = Motion::new(Vec2::ZERO, Vec2::X);
-        let step = Vec2::X * 16.;
-        motion.advance_pokemon(step, Some(Vec2::X), 4., 0.1, rig, Some(16.));
-        let expected = rig.locomotion_phase_delta(4., 0.1);
-        assert!((motion.phase - expected).abs() < 0.0001);
-        assert!(motion.walk_weight > 0.5);
-        motion.advance_pokemon(step * 4., Some(Vec2::X), 4., 0.1, rig, Some(16.));
-        assert_eq!(motion.phase, 0.);
-        assert_eq!(motion.walk_weight, 0.);
-    }
-
-    #[test]
     fn regional_species_gait_keeps_phase_across_sparse_field_updates() {
         let rig = crate::regional_species::tests::fixture("birchit");
         let scale = 16.;
@@ -5939,8 +5934,8 @@ mod tests {
                         published = foot;
                     }
                     let previous = sparse.phase;
-                    continuous.advance_pokemon(foot, Some(Vec2::X), scale, dt, &rig, Some(scale));
-                    sparse.advance_pokemon(published, Some(Vec2::X), scale, dt, &rig, Some(scale));
+                    continuous.advance_pokemon(foot, Some(Vec2::X), scale, dt, &rig, true);
+                    sparse.advance_pokemon(published, Some(Vec2::X), scale, dt, &rig, true);
                     if updated {
                         let error = (sparse.phase - continuous.phase + PI).rem_euclid(TAU) - PI;
                         assert!(

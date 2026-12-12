@@ -251,6 +251,46 @@ mod tests {
     }
 
     #[test]
+    fn winona_home_repaints_every_cell_on_both_floor_plans() -> Result<()> {
+        for (name, width, source, blocks, legacy, old) in [
+            (
+                "MnWinonaHome1F",
+                5,
+                "mn_echo_kitchen",
+                &[
+                    0x4e, 0x4f, 0x11, 0x50, 0x51, 0x52, 0x5e, 0x5f, 0x60, 0x52, 0x56, 0x57, 0x61,
+                    0x62, 0x52, 0x5a, 0x5b, 0x5c, 0x5d, 0x52,
+                ][..],
+                "players_house",
+                &[
+                    7, 15, 17, 5, 10, 3, 22, 8, 9, 3, 3, 3, 12, 13, 3, 3, 3, 3, 6, 3,
+                ][..],
+            ),
+            (
+                "MnWinonaHome2F",
+                4,
+                "mn_echo_loft",
+                &[
+                    0x40, 0x50, 3, 0x41, 0x51, 0x52, 0x4b, 0x4b, 0x53, 0x54, 0x55, 0x4f,
+                ],
+                "players_room",
+                &[4, 1, 3, 2, 5, 6, 5, 5, 5, 5, 7, 5],
+            ),
+        ] {
+            let room = resolve(name, source, width, blocks)?.context(name)?;
+            let original = resolve(name, legacy, width, old)?.context(legacy)?;
+            assert_eq!(room.cells.len(), blocks.len() * 4);
+            assert_eq!(room.cells.len(), original.cells.len());
+            for (i, (a, b)) in room.cells.iter().zip(original.cells).enumerate() {
+                let a = a.context("unpainted room cell")?;
+                let b = b.context("unpainted legacy cell")?;
+                assert!(a.glyphs() == b.glyphs(), "{name} cell {i}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn same_cabin_on_native_and_both_private_sheets() -> Result<()> {
         const NAME: &str = "MnRyansHouse";
         const NATIVE: [u16; 20] = [

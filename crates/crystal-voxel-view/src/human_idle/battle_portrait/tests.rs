@@ -16,6 +16,7 @@ fn portraits_select_trainers_by_model_identity() {
     for trainer in [
         "mn_leader_varel",
         "mn_rival_reed",
+        "mn_trail_photographer",
         "mn_elite_fern",
         "mn_portrait_champion",
         "mn_timekeeper",
@@ -50,6 +51,7 @@ fn signature_arms_follow_the_command_while_both_feet_remain_planted() {
         "mn_leader_norek",
         "mn_elite_flint",
         "mn_rival_reed",
+        "mn_trail_photographer",
         "mn_portrait_ice_agent",
         "mn_portrait_ice_enforcer",
         "mn_city_cyclist_f",

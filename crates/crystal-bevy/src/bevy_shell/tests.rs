@@ -8,6 +8,9 @@ mod afterglow_story;
 mod badge_trails;
 #[path = "tests/brainerd_guide.rs"]
 mod brainerd_guide;
+#[cfg(feature = "fullscreen-scaling")]
+#[path = "tests/browser_lcd.rs"]
+mod browser_lcd;
 #[path = "tests/cave_escape_trip.rs"]
 mod cave_escape_trip;
 #[path = "tests/dialogue_cast.rs"]
@@ -94,8 +97,6 @@ mod idle_publication;
 mod northstar_dispatch_course;
 #[path = "tests/r02_working_farmyard.rs"]
 mod r02_working_farmyard;
-#[cfg(feature = "location-tester")]
-include!("tests/party_follower.rs");
 include!("tests/multiplayer_rendering.rs");
 include!("tests/overworld_rendering.rs");
 include!("tests/pokemon_overworld_context.rs");
@@ -122,6 +123,8 @@ include!("tests/walking_anchor.rs");
 include!("tests/continuous_encounter_witness.rs");
 include!("tests/kanto_interior_states.rs");
 include!("tests/surf_anchor.rs");
+#[cfg(feature = "location-tester")]
+include!("tests/surf_mount.rs");
 include!("tests/walking_encounter_eligibility.rs");
 include!("tests/trainer_anchor.rs");
 include!("tests/scripted_trainer_anchor.rs");
@@ -560,6 +563,8 @@ mod northstar_dialogue;
 mod northstar_drill_lair;
 #[path = "tests/northstar_earned_gyms.rs"]
 mod northstar_earned_gyms;
+#[path = "tests/northstar_friend.rs"]
+mod northstar_friend;
 #[path = "tests/northstar_ice_balance.rs"]
 mod northstar_ice_balance;
 #[path = "tests/northstar_ice_headquarters.rs"]
@@ -720,6 +725,7 @@ mod iron_drill_core;
 mod r19_detroit_gate;
 
 include!("tests/northstar_title.rs");
+include!("tests/northstar_name.rs");
 
 #[path = "tests/minnesota_daycares.rs"]
 mod minnesota_daycares;

@@ -1,9 +1,9 @@
-//! Lazy, pack-colored skins shared by battles, field actors and companions.
+//! Lazy, pack-colored skins shared by battles and field actors.
 //! The renderer has one immutable verified pack for the lifetime of its app.
 
 use std::sync::OnceLock;
 
-use bevy::prelude::{Mat4, Quat, Transform, Vec3};
+use bevy::prelude::{Mat4, Transform, Vec3};
 
 use crate::regional_mesh;
 use crate::species_rig::{self, Clip, Joint, Species, SpeciesRig};
@@ -14,9 +14,11 @@ mod expression;
 mod gestures;
 #[path = "regional_motion.rs"]
 mod motion;
+#[path = "regional_sweep.rs"]
+mod sweep;
 
 pub(super) use gestures::sample_gesture;
-pub(crate) use motion::{look_into_turn, nod, swim, travel};
+pub(crate) use motion::{look_into_turn, swim, travel};
 
 #[cfg(test)]
 #[path = "regional_species_tests.rs"]
@@ -128,7 +130,7 @@ pub(crate) fn actor_id(species: &str, art: &str) -> Option<&'static str> {
 }
 
 fn matches_actor_art(i: usize, art: &str) -> bool {
-    // Companions and Surf mounts publish icon_monster. A field object without
+    // Surf mounts publish icon_monster. A field object without
     // a directional bank publishes its species' own shared menu icon instead.
     // All of these require an explicit species ID from the publisher.
     let token = ROSTER[i].1;
@@ -386,22 +388,9 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
         });
     }
     let clips = Clip::ALL.map(|clip| gestures::animation(name, mode, half, clip, &joints));
-    // A point rotating through angle a moves by at most radius * a.
-    // Compound movements include the local excursion and the parent arc.
-    let mut angles = [0.0_f32; JOINTS];
-    let mut offsets = [Vec3::ZERO; JOINTS];
-    for clip in &clips {
-        for (joint, keys) in clip.rotations.iter().enumerate() {
-            for key in keys {
-                angles[joint + 1] = angles[joint + 1].max(key.angle_between(Quat::IDENTITY));
-            }
-        }
-        for (joint, keys) in clip.offsets.iter().enumerate() {
-            for key in keys {
-                offsets[joint + 1] = offsets[joint + 1].max(key.abs());
-            }
-        }
-    }
+    // The stationary root has no track. Fit the animated joints once here,
+    // keeping all frame-by-frame skinning and camera work unchanged.
+    let sweeps: [_; JOINTS - 1] = std::array::from_fn(|i| sweep::Sweep::from_clips(&clips, i));
     let mut animated = bounds;
     let mut indices = Vec::with_capacity(neutral.positions.len());
     let mut weights = Vec::with_capacity(neutral.positions.len());
@@ -412,27 +401,30 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
         } else {
             influences(owner, p, joints[owner].bind.translation, mode, half)
         };
-        let mut margin = Vec3::splat(0.0001);
+        let mut low = p - Vec3::splat(0.0001);
+        let mut high = p + Vec3::splat(0.0001);
         for (joint, weight) in bearing.into_iter().zip(blend) {
-            let joint = if joint >= EYES {
+            if joint == 0 || weight == 0. {
+                continue;
+            }
+            let (joint, local) = if joint >= EYES {
                 let line = &model.eyes[(joint - EYES) / EYE_TRACKS];
                 // The lid can close down to its axis. Include that entire
                 // stroke and the pupil's short excursion in any orientation.
-                margin += Vec3::splat((p.y - line.height).abs() + 0.64 * line.radius);
-                line.parent
+                (line.parent, (p.y - line.height).abs() + 0.64 * line.radius)
             } else if joint >= JOINTS {
                 let parent = joints[joint].parent.expect("local hinge has a parent");
                 let pivot = joints[parent].bind.translation + joints[joint].bind.translation;
-                margin += Vec3::splat(expression::excursion(joint, p.distance(pivot)));
-                parent
+                (parent, expression::excursion(joint, p.distance(pivot)))
             } else {
-                joint
+                (joint, 0.)
             };
-            let arc = p.distance(joints[joint].bind.translation) * angles[joint];
-            margin += weight * (Vec3::splat(arc) + offsets[joint]);
+            let (min, max) = sweeps[joint - 1].displacement(p - joints[joint].bind.translation);
+            low += weight * (min - Vec3::splat(local));
+            high += weight * (max + Vec3::splat(local));
         }
-        animated.0 = animated.0.min(p - margin);
-        animated.1 = animated.1.max(p + margin);
+        animated.0 = animated.0.min(low);
+        animated.1 = animated.1.max(high);
         indices.push(bearing.map(|i| i as u16));
         weights.push(blend);
     }

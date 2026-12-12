@@ -5725,9 +5725,9 @@ on top of the water, leaving its belly and flippers exposed as if it were walkin
 The shared Surf fit now derives a local waterline from the same authenticated
 torso/shell used to find the rider's seat. Forty percent of that body's vertical
 range is immersed, bounded below the carrying surface. Only `SurfMount` receives
-this offset. The rider continues to follow the mount's animated skin; ordinary
-followers, actual Pokédex dimensions, water planes and terrain support stay on
-their existing paths. No species asset or town-specific clone was added.
+this offset. The rider moves with the mount's animated skin. Pokédex dimensions,
+water planes and terrain support remain unchanged. No species asset or
+town-specific clone was added.
 
 Five focused regressions pass: the two actual-field-move controller fixtures,
 the body-seat/animated-skin check, the both-trainers/five-species turning and

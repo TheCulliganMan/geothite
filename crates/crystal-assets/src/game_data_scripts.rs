@@ -1458,7 +1458,11 @@ impl GameDataSet {
         } else {
             self.scripted_wild_battle_request(map_name, source_script, startbattle_command_index)?
         };
-        request.battle_music = if request.battle_type == "BATTLETYPE_ROAMING" {
+        request.battle_music = if request.battle_type == "BATTLETYPE_OPTIONAL_LEGENDARY"
+            && let Some(theme) = self.minnesota_cue(map_name, "MUSIC_MN_LEGENDARY")
+        {
+            theme.to_owned()
+        } else if request.battle_type == "BATTLETYPE_ROAMING" {
             anyhow::ensure!(
                 self.audio
                     .iter()

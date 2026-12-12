@@ -6846,7 +6846,7 @@ No shiny checks, grass, AA, filtering, pack or audio changes belong to this
 batch. The full model and rig goal remains active.
 
 
-## Physical companion distance and first-person framing
+## Historical first-person framing review
 
 The full-roster goal advances through a shared presentation correction; rig
 count remains 216 and 59 static species remain. First-person eye height now
@@ -6872,9 +6872,8 @@ state. Nidoking's horn and Feraligatr's eyes now remain visible in the reviewed
 ordinary first-person views, and Arcanine has clear trainer/body separation
 at full size. Maximum-zoom orbit views still crop large bodies; wider views
 retain silhouettes, with some foreground-foot and sign overlap still open.
-[The companion guide](pokemon-following-distance.md) records commands, receipts,
-identities, the Surf fixture failure and scope limits. Broader world, camera,
-browser, scenery, aliasing and large-legendary admission acceptance remain open.
+Broader world, camera, browser, scenery, aliasing and large-legendary
+admission acceptance remain open.
 No shiny checks, model resizing, geometry/rig asset changes, grass, AA,
 filtering, game-content, audio or pack changes belong to this batch.
 

@@ -1,27 +1,35 @@
-//! Crystal's upper two walking OAM pieces stay in front of the grass.
+//! Keep the trainer's face in front of tall grass and the feet among the blades.
 use bevy::prelude::{
     Commands, Component, Entity, Query, Rect, Res, Sprite, Transform, Vec2, Visibility, With,
     Without,
 };
 use crystal_core::world::collision::{permissions, sample_collision};
 use crystal_core::world::map::TilePosition;
-use crystal_core::world::session::OverworldSession;
 
 use super::{
     BevyRuntimeShell, PLAYFIELD_LEFT, PLAYFIELD_TOP, PlayerMarker, PlayerSpriteFrames,
-    PlayfieldBridgeTile, PlayfieldPriorityTile, PlayfieldTile, RenderedTilesetArt,
-    RenderedViewport, ResolvedRenderSource, SOURCE_TILE_SIZE, TILE_SIZE, TilesetArt,
+    PlayfieldBridgeTile, PlayfieldPriorityTile, PlayfieldTile, RenderedViewport,
+    ResolvedRenderSource, SOURCE_TILE_SIZE, TILE_SIZE, TilesetArt,
 };
 
-const GRASS: u8 = 0x04;
-
-fn uses_johto_blades(map: &str, bank: &str) -> bool {
-    (bank == "johto" && map.starts_with("Mn"))
-        || (bank == "mn_prairie_headwaters" && map == "MnFormerShores")
+// Match the ground to a blade in the same 16px square. A seasonal sheet
+// can contain ordinary green grass as well as a second style of blades.
+fn adjacent_blade(bank: &str, ground: u8) -> Option<u8> {
+    match (bank, ground) {
+        ("mn_prairie_headwaters", 0x35) => Some(0x5b),
+        ("mn_prairie_kanto", 0x80 | 0x81) => Some(0x82),
+        ("mn_shiner_narrows", 0x2c) => Some(0x52),
+        ("mn_winter_border_pines_south", 0xe0..=0xe2) => Some(0xfb),
+        ("mn_river_park", 0x01) => Some(0x04),
+        ("johto", 0x74..=0x77) => Some(0x04),
+        (_, 0xe0..=0xe2) => Some(0xe3),
+        (_, 0x05 | 0x2c | 0x2d | 0x3b | 0x3d | 0x4b | 0x4c | 0x4d | 0x5c | 0x5d) => Some(0x04),
+        _ => None,
+    }
 }
 
-/// At a mixed grass square only the blades belong in front of the boots.
-/// The same brown glyph used by a cliff or facade keeps its own priority.
+/// Preserve the two map families whose source priority already excludes
+/// ordinary grass. The 3D mesh reads these flags for its geometry.
 pub(super) fn grass_edge_ground(
     source: &ResolvedRenderSource<'_>,
     art: &TilesetArt,
@@ -31,25 +39,39 @@ pub(super) fn grass_edge_ground(
     glyph: u8,
 ) -> bool {
     let bank = source.tileset.tileset_id.as_str();
-    if !uses_johto_blades(&source.map.map_name, bank) {
+    (bank == "johto"
+        || (bank == "mn_prairie_headwaters" && source.map.map_name == "MnFormerShores"))
+        && adjacent_blade(bank, glyph) == Some(0x04)
+        && classic_ground(source, art, block, sub_x, sub_y, glyph)
+}
+
+/// At a mixed grass square only the blades belong in front of the boots.
+/// The same brown glyph used by a cliff or facade keeps its own priority.
+pub(super) fn classic_ground(
+    source: &ResolvedRenderSource<'_>,
+    art: &TilesetArt,
+    block: u16,
+    sub_x: usize,
+    sub_y: usize,
+    glyph: u8,
+) -> bool {
+    if !source.map.map_name.starts_with("Mn") {
         return false;
     }
-    let ground = matches!(
-        glyph,
-        0x05 | 0x2c | 0x2d | 0x3b | 0x3d | 0x4b | 0x4c | 0x4d | 0x5c | 0x5d
-    ) || bank == "johto" && matches!(glyph, 0x74..=0x77);
+    let Some(blade) = adjacent_blade(&source.tileset.tileset_id, glyph) else {
+        return false;
+    };
     let quadrant = sub_y / 2 * 2 + sub_x / 2;
-    if !ground
-        || !super::tileset_collision_tokens(source.tileset, block)
-            .and_then(|roles| roles.get(quadrant))
-            .is_some_and(|role| role == "TALL_GRASS")
+    if super::tileset_collision_tokens(source.tileset, block)
+        .and_then(|roles| roles.get(quadrant))
+        .is_none_or(|role| role != "TALL_GRASS")
     {
         return false;
     }
     let start = usize::from(block) * 16 + (sub_y & 2) * 4 + (sub_x & 2);
     [0, 1, 4, 5]
         .into_iter()
-        .any(|offset| art.metatile_layout.get(start + offset) == Some(&GRASS))
+        .any(|offset| art.metatile_layout.get(start + offset) == Some(&blade))
 }
 
 #[derive(Component)]
@@ -61,25 +83,29 @@ type Ground = (
     Without<PlayfieldBridgeTile>,
 );
 
-fn grass_glyph(world: &OverworldSession, layout: &[u8], gx: i16, gy: i16) -> bool {
-    let position = TilePosition::new(gx.div_euclid(2), gy.div_euclid(2));
-    let Some(tile) = sample_collision(&world.map, &world.tileset, position) else {
-        return false;
-    };
-    let index = usize::from(tile.metatile_id) * 16
-        + (gy.rem_euclid(4) as usize) * 4
-        + gx.rem_euclid(4) as usize;
-    tile.permission == permissions::TALL_GRASS && layout.get(index) == Some(&GRASS)
+fn protected_rows(sprite: &str, custom: bool) -> i16 {
+    match sprite {
+        // Ten rows for the head and three for the jacket. Leave the legs
+        // and boots among the blades, even on the shorter contact pose.
+        "chris" | "kris" | "chris_bike" | "kris_bike" => {
+            if custom {
+                13
+            } else {
+                8
+            }
+        }
+        "mn_canoe_chris" | "mn_canoe_kris" => 16,
+        _ => 0,
+    }
 }
 
-/// Draw only the overlap between a grass glyph and the protected OAM rows.
+/// Clip against movement squares so different sheets can use different blades.
 /// Each piece is a rectangle of the currently displayed player texture. This
 /// keeps the real stride, flip and palette, and needs no second sprite atlas.
 pub(super) fn draw(
     mut commands: Commands,
     shell: Res<BevyRuntimeShell>,
     viewport: Res<RenderedViewport>,
-    art: Res<RenderedTilesetArt>,
     ground: Query<&Transform, Ground>,
     players: Query<(&Transform, &Sprite, &PlayerSpriteFrames, &Visibility), With<PlayerMarker>>,
     pieces: Query<Entity, With<ForegroundPiece>>,
@@ -95,35 +121,28 @@ pub(super) fn draw(
                 sample_collision(&world.map, &world.tileset, tile)
                     .is_some_and(|sample| sample.permission == permissions::TALL_GRASS)
             })
-        && let Some(room) = shell.shell.runtime().data().maps.get(&world.map.name)
-        && uses_johto_blades(&world.map.name, &room.attributes.tileset_name)
         && let Some((left, top)) = viewport.viewport_origin
         && let Ok(ground) = ground.single()
         && let Ok((player, sprite, frames, visibility)) = players.single()
         && *visibility != Visibility::Hidden
-        && let Some((_, tileset)) = art
-            .cache
-            .iter()
-            .find(|(key, _)| key.tileset_id == room.attributes.tileset_name)
     {
-        let protected = match frames.source_id.as_ref() {
-            "chris" | "kris" => 8,
-            "mn_canoe_chris" | "mn_canoe_kris" => 16,
-            _ => 0,
-        };
+        let custom = shell.shell.session().state().player_appearance.is_some();
+        let protected = protected_rows(&frames.source_id, custom);
         let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
         let center = player.translation - ground.translation;
         let x0 = (f32::from(left) * 8.0 + (center.x - PLAYFIELD_LEFT) / scale - 8.0).round() as i16;
         let y0 = (f32::from(top) * 8.0 + (PLAYFIELD_TOP - center.y) / scale - 8.0).round() as i16;
         let mut y = 0;
         while y < protected {
-            let gy = (y0 + y).div_euclid(8);
-            let bottom = protected.min((gy + 1) * 8 - y0);
+            let gy = (y0 + y).div_euclid(16);
+            let bottom = protected.min((gy + 1) * 16 - y0);
             let mut x = 0;
             while x < 16 {
-                let gx = (x0 + x).div_euclid(8);
-                let right = 16.min((gx + 1) * 8 - x0);
-                if grass_glyph(world, &tileset.metatile_layout, gx, gy) {
+                let gx = (x0 + x).div_euclid(16);
+                let right = 16.min((gx + 1) * 16 - x0);
+                if sample_collision(&world.map, &world.tileset, TilePosition::new(gx, gy))
+                    .is_some_and(|sample| sample.permission == permissions::TALL_GRASS)
+                {
                     let (src_left, src_right) = if sprite.flip_x {
                         (16 - right, 16 - x)
                     } else {
@@ -141,7 +160,8 @@ pub(super) fn draw(
                     let transform = Transform::from_xyz(
                         player.translation.x + (f32::from(x + right) * 0.5 - 8.0) * scale,
                         player.translation.y - (f32::from(y + bottom) * 0.5 - 8.0) * scale,
-                        2.41, // Above grass at 2.4, below its rustling blades at 2.5.
+                        // Above the moving grass, below the rain shade at 2.60.
+                        if custom { 2.59 } else { 2.41 },
                     );
                     if let Some(entity) = retained.next() {
                         commands
@@ -158,5 +178,32 @@ pub(super) fn draw(
     }
     for unused in retained {
         commands.entity(unused).despawn();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{adjacent_blade, protected_rows};
+
+    #[test]
+    fn custom_head_clears_the_blades_on_both_strides_and_bikes() {
+        for sprite in ["chris", "kris", "chris_bike", "kris_bike"] {
+            assert_eq!(protected_rows(sprite, true), 13);
+            assert_eq!(protected_rows(sprite, false), 8);
+        }
+        assert_eq!(protected_rows("mn_canoe_chris", true), 16);
+        assert_eq!(protected_rows("mom", true), 0);
+    }
+
+    #[test]
+    fn route_one_and_seasonal_low_grass_leave_the_boot_mask_to_the_blades() {
+        assert_eq!(adjacent_blade("mn_outdoor_johto_stairs", 5), Some(4));
+        assert_eq!(adjacent_blade("mn_outdoor_johto_stairs", 4), None);
+        assert_eq!(adjacent_blade("mn_prairie_headwaters", 5), Some(4));
+        assert_eq!(adjacent_blade("mn_prairie_headwaters", 0x35), Some(0x5b));
+        assert_eq!(
+            adjacent_blade("mn_winter_border_pines_south", 0xe1),
+            Some(0xfb)
+        );
     }
 }

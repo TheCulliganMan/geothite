@@ -1,7 +1,7 @@
 // Lake Street Saturday • D major, 6/8
 // The bell over the market door sounds twice.
 @mix 9 7 3 0
-D5:2. - A4:2. - F#4:3 E4:2 -     | -:2 F#4:2. -:2 D4:2. - A3:3       | -:3 D3:2 - A2:3 C#3 -:2     | b..b..u..c..
+D5:2. - A4:2. - F#4 A4 G4 F#4:2 E4 | -:2 F#4:2. -:2 D4:2. - A3:3       | D3:3 C#3:3 B2:3 A2:3        | b..b..u..c.g
 @loop
 // Up the street • the fiddle climbs four steps while the bass walks down
 @pulse 1 2

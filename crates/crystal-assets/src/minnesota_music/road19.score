@@ -3,7 +3,7 @@
 @master 3
 @pulse 1 2
 @mix 10 8 2 0
-F#4:3 E4 D4:4 C#4:2                     | -:2 B3:2 A3:2 G3:2 F#3:2             | B2:4 D3:2 E3:2 F#3:2          | u...b...c.
+F#4:3 E4 D4:2 - B3 C#4:2                | -:2 B3:2 A3:2 G3:2 A#3:2             | B2:4 D3:2 E3:2 F#3:2          | u...b..cu.
 @loop
 
 // Shade • the last beat is held open for the bass

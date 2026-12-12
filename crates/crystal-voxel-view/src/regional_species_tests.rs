@@ -13,6 +13,11 @@ use crate::battle_view;
 use crate::species_rig::{self, Clip, Playback, SpeciesRig};
 use crate::{BattleViewStatus, regional_mesh};
 
+/// Read the compiled, curated roster even when the test pack is incomplete.
+pub(crate) fn review_names() -> impl Iterator<Item = &'static str> {
+    ROSTER.iter().map(|&(id, _)| id)
+}
+
 fn check_skin(rig: &SpeciesRig) {
     let name = rig.species.name();
     let mesh = &rig.neutral;
@@ -46,6 +51,16 @@ fn check_skin(rig: &SpeciesRig) {
     let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
     let mut matrices = vec![Mat4::IDENTITY; rig.joints.len()];
     for clip in Clip::ALL {
+        // Any two keys in this cap have positive dot product. The shortest
+        // crossfade therefore stays in the same cone as the spline controls.
+        assert!(
+            rig.clip(clip)
+                .rotations
+                .iter()
+                .flatten()
+                .all(|q| q.is_normalized() && q.w > std::f32::consts::FRAC_1_SQRT_2),
+            "{name} {clip:?} can flip hemisphere during a crossfade"
+        );
         let seconds = rig.clip(clip).duration * 0.42;
         rig.sample_into(clip, seconds, Playback::Clamp, &mut pose)
             .expect("sample regional clip");

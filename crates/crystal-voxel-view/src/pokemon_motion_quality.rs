@@ -156,7 +156,7 @@ fn contact_sheet(rig: &SpeciesRig, states: &[Vec<Vec3>], path: &std::path::Path)
                     .map(|v| (v * intensity * 255.).clamp(0., 255.) as u8);
                 for y in y0..=y1 {
                     for x in x0..=x1 {
-                        let p = bevy::prelude::Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
+                        let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
                         let v0 = b.truncate() - a.truncate();
                         let v1 = c.truncate() - a.truncate();
                         let v2 = p - a.truncate();
@@ -183,6 +183,52 @@ fn contact_sheet(rig: &SpeciesRig, states: &[Vec<Vec3>], path: &std::path::Path)
     image.save(path).unwrap();
 }
 
+fn selected_species(selection: &str) -> Vec<String> {
+    if selection.trim().eq_ignore_ascii_case("minnesota") {
+        return regional_species::tests::review_names()
+            .map(str::to_owned)
+            .collect();
+    }
+    selection
+        .split(',')
+        .map(|name| name.trim().to_ascii_uppercase())
+        .collect()
+}
+
+// The field and battle clients load a skin on first sight. The review tools
+// have no running client, and must not depend on another test warming the cache.
+fn prepare_review(names: &[String]) {
+    let mut regional = names
+        .iter()
+        .filter(|name| crate::is_regional_species(name))
+        .peekable();
+    if regional.peek().is_none() {
+        return;
+    }
+    let path = std::env::var_os("CRYSTAL_RENDER_TEST_PACK")
+        .expect("set CRYSTAL_RENDER_TEST_PACK to a verified Minnesota pack");
+    let pack =
+        crystal_assets::read_verified_compiled_game_pack(path).expect("read Minnesota review pack");
+    let bank = pack.runtime_files();
+    for name in regional {
+        assert!(
+            pack.data().pokemon.contains_key(name)
+                && crate::prepare_regional_species(name, |key| bank.get(key).cloned()),
+            "missing Minnesota species or skin for {name}"
+        );
+    }
+}
+
+#[test]
+fn review_selects_active_minnesota_names_without_a_pack() {
+    let names = selected_species("Minnesota");
+    assert!(names.len() > 1 && names.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(names.iter().all(|name| crate::is_regional_species(name)));
+    let starters = selected_species("Pouchid, kindlit, BIRCHIT");
+    assert_eq!(starters, ["POUCHID", "KINDLIT", "BIRCHIT"]);
+    assert!(starters.iter().all(|name| names.contains(name)));
+}
+
 #[test]
 #[ignore = "explicit geometry review; writes only to the requested ignored directory"]
 fn pokemon_motion_geometry_review() {
@@ -195,15 +241,17 @@ fn pokemon_motion_geometry_review() {
     let mut report = String::from(
         "species,mode,penetration_height,seam_gap_height,seam_pairs,root_lift_height\n",
     );
-    let names = crate::battle_species_models::supported_species()
-        .map(str::to_owned)
-        .chain((b'A'..=b'Z').map(|c| format!("UNOWN_{}", c as char)));
-    for name in names.filter(|name| {
-        filter
-            .as_ref()
-            .is_none_or(|f| f.split(',').any(|s| s.eq_ignore_ascii_case(name)))
-    }) {
-        let canonical = crate::species_rig::for_species(&name).unwrap();
+    let names = match filter.as_deref() {
+        Some(selection) => selected_species(selection),
+        None => crate::battle_species_models::supported_species()
+            .map(str::to_owned)
+            .chain((b'A'..=b'Z').map(|c| format!("UNOWN_{}", c as char)))
+            .collect(),
+    };
+    prepare_review(&names);
+    for name in names {
+        let canonical = crate::species_rig::for_species(&name)
+            .unwrap_or_else(|| panic!("no review rig for {name}"));
         let rig = world_rig(canonical);
         let height = rig.neutral_bounds.1.y - rig.neutral_bounds.0.y;
         let pairs = seams(rig);
@@ -244,9 +292,14 @@ fn pokemon_motion_geometry_review() {
                 &output.join(format!("{}.png", name.to_ascii_lowercase())),
             );
         }
+        let mode = match regional_species::gait(&name) {
+            Some(regional_species::Gait::Wing) => Locomotion::Fly,
+            Some(regional_species::Gait::Hover | regional_species::Gait::Swim) => Locomotion::Float,
+            _ => locomotion(&name),
+        };
         report.push_str(&format!(
             "{name},{:?},{:.6},{:.6},{},{:.6}\n",
-            locomotion(&name),
+            mode,
             -floor / height,
             gap / height,
             pairs.len(),
@@ -254,6 +307,31 @@ fn pokemon_motion_geometry_review() {
         ));
     }
     std::fs::write(output.join("quality.csv"), report).unwrap();
+}
+
+// Regional wingbeats vary in rate and depth over the idle loop. Find the two
+// wrist extremes on the actual flight path, including the bank during travel.
+#[cfg(not(target_arch = "wasm32"))]
+fn regional_wing_extremes(rig: &SpeciesRig) -> [Vec<Transform>; 2] {
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    let mut extremes = [Vec::new(), Vec::new()];
+    let mut low = f32::INFINITY;
+    let mut high = f32::NEG_INFINITY;
+    for tick in 0..192 {
+        let t = tick as f32 / 192.;
+        rig.sample_locomotion(rig.clip(Clip::Idle).duration * t, TAU * t, 1., &mut pose);
+        let height = pose[regional_species::RIGHT_TIP].translation.y;
+        if height > high {
+            high = height;
+            extremes[0].clone_from(&pose);
+        }
+        if height < low {
+            low = height;
+            extremes[1].clone_from(&pose);
+        }
+    }
+    assert!(high > low, "no wing stroke for {}", rig.species.name());
+    extremes
 }
 
 #[test]
@@ -283,6 +361,8 @@ fn pokemon_motion_gpu_review() {
     std::fs::create_dir_all(&output).unwrap();
     let names = std::env::var("CRYSTAL_POKEMON_REVIEW_SPECIES")
         .unwrap_or_else(|_| "PIKACHU,FURRET,LUGIA,GLIGAR,ARTICUNO,CHARIZARD".into());
+    let names = selected_species(&names);
+    prepare_review(&names);
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -319,12 +399,13 @@ fn pokemon_motion_gpu_review() {
     app.world_mut().spawn((
         Camera3d::default(),
         bevy::core_pipeline::tonemapping::Tonemapping::None,
+        bevy::render::view::DebandDither::Disabled,
         AmbientLight {
             color: Color::WHITE,
-            brightness: 100.,
+            brightness: 650.,
             ..default()
         },
-        Msaa::Off,
+        Msaa::Sample4,
         RenderTarget::Image(image.clone().into()),
         Projection::Orthographic(OrthographicProjection {
             scaling_mode: ScalingMode::Fixed {
@@ -343,11 +424,11 @@ fn pokemon_motion_gpu_review() {
     ));
     app.world_mut().spawn((
         DirectionalLight {
-            illuminance: 6000.,
+            illuminance: 2800.,
             shadow_maps_enabled: true,
             ..default()
         },
-        Transform::from_xyz(-3., 5., 4.).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_xyz(-1.8, 4.2, 5.7).looking_at(Vec3::ZERO, Vec3::Y),
     ));
     let floor = app
         .world_mut()
@@ -357,7 +438,7 @@ fn pokemon_motion_gpu_review() {
         .world_mut()
         .resource_mut::<Assets<StandardMaterial>>()
         .add(StandardMaterial {
-            base_color: Color::srgb(0.64, 0.66, 0.60),
+            base_color: Color::srgb(0.69, 0.73, 0.71),
             ..default()
         });
     app.world_mut().spawn((
@@ -382,10 +463,15 @@ fn pokemon_motion_gpu_review() {
             cull_mode: None,
             ..default()
         });
-    for name in names.split(',') {
-        let canonical = crate::species_rig::for_species(name).unwrap();
+    for name in names {
+        let canonical = crate::species_rig::for_species(&name)
+            .unwrap_or_else(|| panic!("no review rig for {name}"));
         let rig = world_rig(canonical);
         let fit = 1.1 / (rig.neutral_bounds.1 - rig.neutral_bounds.0).max_element();
+        let wing_review = std::env::var_os("CRYSTAL_POKEMON_REVIEW_WING_EXTREMES").is_some();
+        let flight = (wing_review
+            && regional_species::gait(&name) == Some(regional_species::Gait::Wing))
+        .then(|| regional_wing_extremes(rig));
         let mut roots = Vec::new();
         for frame in 0..4 {
             let rig = if frame == 0 || frame == 3 {
@@ -407,23 +493,21 @@ fn pokemon_motion_gpu_review() {
                         1.,
                         &mut pose,
                     ),
-                1 | 2
-                    if std::env::var_os("CRYSTAL_POKEMON_REVIEW_WING_EXTREMES").is_some()
-                        && locomotion(rig.species.name()) == Locomotion::Fly =>
-                {
-                    rig.sample_locomotion(
+                1 | 2 if wing_review && locomotion(rig.species.name()) == Locomotion::Fly => rig
+                    .sample_locomotion(
                         (if frame == 1 { 0.25 } else { 0.75 }) / flight_beat(rig.species.name()).0,
                         if frame == 1 { TAU * 0.20 } else { TAU * 0.80 },
                         1.,
                         &mut pose,
-                    )
+                    ),
+                1 | 2 => {
+                    if let Some(poses) = &flight {
+                        pose.clone_from(&poses[frame - 1]);
+                    } else {
+                        let t = if frame == 1 { 0.20 } else { 0.80 };
+                        rig.sample_locomotion(t, TAU * t, 1., &mut pose);
+                    }
                 }
-                1 | 2 => rig.sample_locomotion(
-                    if frame == 1 { 0.20 } else { 0.80 },
-                    if frame == 1 { TAU * 0.20 } else { TAU * 0.80 },
-                    1.,
-                    &mut pose,
-                ),
                 _ => {
                     canonical
                         .sample_into(

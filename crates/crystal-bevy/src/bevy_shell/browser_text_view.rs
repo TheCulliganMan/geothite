@@ -74,6 +74,7 @@ fn publish_browser_text_view(mut runtime: ResMut<BevyRuntimeShell>) {
             view.renderer.set_selection(menu_index,yes_no_index);
             let mut text = view.renderer.render(&snapshot);
             text.input_hints = vec![SnapshotLine { text: "Arrows/WASD move · Z confirm · X back · Start/Select: game controls".into(), kind: LineKind::Hint }];
+            let mut title = "Geothite";
             let opening = if runtime.intro_screen.is_some() { Some(format_intro_dialog(&runtime)) }
                 else if runtime.title_menu.is_some() { Some(format_title_dialog(&runtime)) }
                 else if runtime.pending_gender_selection.is_some() { Some(format_gender_dialog(&runtime)) }
@@ -85,8 +86,16 @@ fn publish_browser_text_view(mut runtime: ResMut<BevyRuntimeShell>) {
                     ).collect::<Vec<_>>().join("\n"))
                 }
                 else if let Some(input) = runtime.pending_name_input.as_ref() {
-                    Some(format!("{}\n{}\n{}\nCursor: {}, {}", input.label, input.value,
-                        visible_name_input_layout(input.case).join("\n"), input.cursor_column + 1, input.cursor_row + 1))
+                    if startup_policy::is_minnesota(&runtime.runtime) {
+                        let mut lines = Vec::new();
+                        push_visible_name_input_entries(&mut lines, &runtime)?;
+                        title = "Name entry";
+                        text.input_hints[0].text = "Arrows/WASD move · Z = A · X = B".into();
+                        Some(lines.join("\n"))
+                    } else {
+                        Some(format!("{}\n{}\n{}\nCursor: {}, {}", input.label, input.value,
+                            visible_name_input_layout(input.case).join("\n"), input.cursor_column + 1, input.cursor_row + 1))
+                    }
                 }
                 else { None };
             let columns = view.columns; let rows = view.rows;
@@ -102,7 +111,7 @@ fn publish_browser_text_view(mut runtime: ResMut<BevyRuntimeShell>) {
                 html
             } else {
                 if let Some(opening) = opening {
-                    text.viewport_title = "Geothite".into();
+                    text.viewport_title = title.into();
                     text.viewport = opening.lines().filter(|line| !line.starts_with("SPRITE:")).map(|line| SnapshotLine {text:line.into(),kind:LineKind::Normal}).collect();
                     text.menu.clear(); text.dialogue.clear(); text.prompt.clear();
                 }

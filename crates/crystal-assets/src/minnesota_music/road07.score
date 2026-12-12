@@ -2,7 +2,7 @@
 @master 4
 @pulse 1 2
 @mix 11 8 2 0
-F4:3 - D5:5~ C5:2 -              | -:5 A3:2 D4:3 E4:2                | -:4 A#2:2 A2:3 C3:2 -           | ....b.p...c.
+F4:3 - D5:5~ C5:2 -              | -:3 F4:3~ D4:3 E4:2 -             | -:2 F2:2 A#2:2 A2:3 C3:3        | ....b.u...c.
 @loop
 
 // Causeway. Throw the line from F to D and let it drift.

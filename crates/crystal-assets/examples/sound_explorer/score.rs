@@ -7,10 +7,10 @@ use crystal_assets::{MinnesotaTune, ModpackAudioAsset};
 use crystal_audio::synth::{self, SynthContext};
 use serde_json::{Value, json};
 
-use crate::catalog;
+use crate::{catalog, music};
 
 pub(super) fn matching(asset: &ModpackAudioAsset) -> Result<Option<MinnesotaTune>> {
-    let Some(tune) = catalog::tracks()
+    let Some(tune) = music::tracks()
         .map(|t| t.cue)
         .chain(catalog::other_themes())
         .find(|t| t.id == asset.id)
@@ -68,17 +68,17 @@ fn solo(asset: &ModpackAudioAsset, channel: u8) -> Result<Vec<u8>> {
     let midi = asset.midi_program.as_ref().context("missing score")?;
     let program = solo_program(synth::decode_midi(&midi.midi_base64)?, channel)?;
     let recording = synth::render(&program, SynthContext::cartridge()?)?;
-    let start = recording
-        .loop_samples
-        .get(&channel)
-        .context("missing solo loop")?
-        .div_ceil(2);
+    let start = recording.loop_samples.get(&channel).map(|n| n.div_ceil(2));
+    let aligned = match (start, asset.loop_start_sample) {
+        (Some(a), Some(b)) => a.abs_diff(b) <= 1,
+        (None, None) => true,
+        _ => false,
+    };
     let mut samples = recording.downsample();
     let frames = asset.pcm_frame_count.context("missing frames")?;
     // Isolated channels can round the final half sample in opposite directions.
     ensure!(
-        samples.len().abs_diff(2 * frames) <= 2
-            && start.abs_diff(asset.loop_start_sample.context("loop")?) <= 1,
+        samples.len().abs_diff(2 * frames) <= 2 && aligned,
         "solo drift in {} part {channel}",
         asset.id
     );
@@ -104,7 +104,14 @@ pub(super) fn chart(tune: &MinnesotaTune) -> Result<Value> {
     let mut pickup = 0;
     let mut time = 0;
     let mut left = 0;
+    // Four horizontal units per LCD frame keep scrubbing and solo playback
+    // aligned with the notes even when a section changes tempo.
+    let mut step = usize::from(tune.frames_per_tick) * 4;
     for row in tune.score.lines().map(str::trim) {
+        if let Some(value) = row.strip_prefix("@speed ") {
+            step = usize::from(value.parse::<u8>()?) * 4;
+            continue;
+        }
         if row == "@loop" {
             pickup = ticks.len() - 1;
         }
@@ -117,10 +124,10 @@ pub(super) fn chart(tune: &MinnesotaTune) -> Result<Value> {
             for word in staves.next().context("missing staff")?.split_whitespace() {
                 let token = word.strip_suffix(['!', '~', '=', '^', '.']).unwrap_or(word);
                 let (note, len) = token.split_once(':').unwrap_or((token, "1"));
-                let width = len.parse::<usize>()? * 10;
+                let width = len.parse::<usize>()? * step;
                 if let Some((from, to)) = note.split_once('>') {
                     // The pulse bends for up to two ticks and holds the target.
-                    let bend = (width - 2).min(20);
+                    let bend = (width - 2).min(2 * step);
                     let y = staff_height(voice, from)?;
                     let target = staff_height(voice, to)?;
                     write!(path, "M{x} {y}L{} {target}h{}", x + bend, width - 2 - bend)?;
@@ -139,9 +146,9 @@ pub(super) fn chart(tune: &MinnesotaTune) -> Result<Value> {
                 _ => 218,
             };
             if drum != '.' {
-                write!(parts[3], "M{} {y}h7", time - left)?;
+                write!(parts[3], "M{} {y}h{}", time - left, step * 7 / 10)?;
             }
-            time += 10;
+            time += step;
         }
         ticks.push(time);
         if (ticks.len() - 1) % 8 == 0 {
@@ -162,7 +169,7 @@ mod tests {
     use crystal_audio::synth;
 
     use super::{chart, solo_program};
-    use crate::catalog;
+    use crate::{catalog, music};
 
     #[test]
     fn pickup_slide_reaches_the_target_and_holds_it() -> Result<()> {
@@ -171,7 +178,7 @@ mod tests {
             ..MinnesotaTune::HEADWATERS
         };
         let view = chart(&tune)?;
-        assert_eq!(view["pages"][0][0], "M0 29L20 27h28M100 26h98");
+        assert_eq!(view["pages"][0][0], "M0 29L48 27h70M240 26h238");
         assert_eq!(view["intro"], 1);
         Ok(())
     }
@@ -203,7 +210,7 @@ mod tests {
     #[test]
     #[ignore = "renders every non-battle score four times"]
     fn regional_arrangements_keep_all_four_parts_in_the_mix() -> Result<()> {
-        let other_tracks = catalog::tracks()
+        let other_tracks = music::tracks()
             .filter(|t| t.section != "MN · Battles")
             .map(|t| t.cue);
         for tune in other_tracks.chain(catalog::other_themes()) {
@@ -233,7 +240,7 @@ mod tests {
 
     #[test]
     fn battles_keep_the_rhythm_section_audible_under_both_pulses() -> Result<()> {
-        for track in catalog::tracks().filter(|t| t.section == "MN · Battles") {
+        for track in music::tracks().filter(|t| t.section == "MN · Battles") {
             let levels = part_levels(&track.cue)?;
             // Broad limits allow for dynamics and percussion's shorter decay.
             let [lead, answer, bass, drums] = levels;
@@ -254,7 +261,7 @@ mod tests {
 
     #[test]
     fn every_score_page_follows_the_four_channel_clock() -> Result<()> {
-        for tune in catalog::tracks()
+        for tune in music::tracks()
             .map(|track| track.cue)
             .chain(catalog::other_themes())
         {
@@ -267,9 +274,17 @@ mod tests {
                 .last()
                 .and_then(|value| value.as_u64())
                 .context("end")?;
-            let frames = (end as usize / 10) * usize::from(tune.frames_per_tick);
+            let frames = end as usize / 4;
             assert_eq!(pages.len(), (ticks.len() - 1).div_ceil(8), "{}", tune.id);
-            assert_eq!(timing.looping_channels, [1, 2, 3, 4]);
+            if let Some((_, duration)) = crystal_assets::northstar_score::FINITE
+                .iter()
+                .find(|(cue, _)| cue.id == tune.id)
+            {
+                assert!(timing.looping_channels.is_empty());
+                assert_eq!(frames, *duration);
+            } else {
+                assert_eq!(timing.looping_channels, [1, 2, 3, 4]);
+            }
             assert!(
                 timing.channel_frames.values().all(|&n| n == frames),
                 "{}",

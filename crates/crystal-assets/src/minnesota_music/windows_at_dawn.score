@@ -1,6 +1,6 @@
 // Windows at Dawn • Rochester, F major, 3/4
 // A double pulse behind the glass. One window lights up, then another.
-C5:3~ - A4:5^ G4:2 -          | -:3 C4:3~ F4:3~ E4:2 -            | F2:5 - C3:3 G2:2 - | b.b.........
+C5:3~ - A4:4 G4:2 F4:2        | -:2 A3:2 C4:3~ - E4:2 A3:2        | F2:4 A2:3 - C3:2 D3:2 | b.b.....h...
 @loop
 // First light • one voice leans into the next bar, the other finishes its sentence
 A4:3 G4 F4:4^ -:2 C4:2                 | -:4 A3:2 D4:2 C4:3~ -                  | - F2:6 C3:3 -:2                  | u.g.....b.c.

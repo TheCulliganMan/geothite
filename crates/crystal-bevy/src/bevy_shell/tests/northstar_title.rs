@@ -203,6 +203,167 @@ fn northstar_modeled_opening_surfaces() {
     }
 }
 
+#[test]
+#[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK with Tamarack"]
+fn northstar_new_game_and_credits_music() -> Result<()> {
+    fn queued_music(shell: &BevyRuntimeShell) -> Vec<&str> {
+        shell
+            .pending_audio
+            .iter()
+            .filter(|command| command.kind == ModpackAudioKind::Music)
+            .map(|command| {
+                let id = command.audio_id.as_str();
+                if matches!(
+                    id,
+                    "MUSIC_MN_FIRST_PAGE" | "MUSIC_MN_PROFESSOR" | "MUSIC_MN_LONG_WAY_HOME"
+                ) {
+                    assert!(command.looped, "missing pack loop for {id}");
+                }
+                id
+            })
+            .collect()
+    }
+
+    let (root, runtime) = northstar_opening_test_runtime();
+    let creator = runtime.audio().contains_music("MUSIC_MN_FIRST_PAGE");
+    let professor = if runtime.audio().contains_music("MUSIC_MN_PROFESSOR") {
+        "MUSIC_MN_PROFESSOR"
+    } else {
+        "MUSIC_ROUTE_30"
+    };
+    let credits = if runtime.audio().contains_music("MUSIC_MN_LONG_WAY_HOME") {
+        "MUSIC_MN_LONG_WAY_HOME"
+    } else {
+        "MUSIC_CREDITS"
+    };
+    let spawn_identifier = runtime.title_new_game_spawn_identifier()?;
+    let mut shell = initialize_bevy_runtime_shell(
+        root,
+        runtime,
+        BevyShellStart::Title {
+            spawn_identifier,
+            save_path: None,
+        },
+        BevyShellConfig::default(),
+    )?;
+    // Exercise the real New Game reset without a movie, device or save slot.
+    shell.intro_screen = None;
+    shell.intro_display_screen = None;
+    shell.splash_screen = None;
+    startup_policy::open_main_menu(&mut shell)?;
+    if creator {
+        assert_eq!(shell.active_music.as_deref(), Some("MUSIC_MN_FIELD_NOTES"));
+    }
+    select_visible_title_menu_option(&mut shell)?;
+    assert!(shell.pending_gender_selection.is_some());
+    assert!(shell.pending_full_audio_reset);
+    let creation_music = creator.then_some("MUSIC_MN_FIRST_PAGE");
+    assert_eq!(shell.active_music.as_deref(), creation_music);
+    assert_eq!(queued_music(&shell), creation_music.as_slice());
+    clear_pending_music_commands(&mut shell.pending_audio);
+    shell.pending_music_stop = false;
+    shell.pending_full_audio_reset = false;
+
+    complete_visible_smoke_gender_if_needed(&mut shell)?;
+    queue_visible_current_music(&mut shell)?;
+    return_to_player_creator(&mut shell)?;
+    queue_visible_current_music(&mut shell)?;
+    complete_visible_smoke_gender_if_needed(&mut shell)?;
+    queue_visible_current_music(&mut shell)?;
+    assert_eq!(shell.active_music.as_deref(), creation_music);
+    assert!(!shell.pending_music_stop && queued_music(&shell).is_empty());
+    append_visible_player_name_char(&mut shell, 'A')?;
+    confirm_visible_player_name_input(&mut shell)?;
+    assert!(shell.pending_oak_intro.is_some());
+    queue_visible_current_music(&mut shell)?;
+    assert_eq!(shell.active_music.as_deref(), Some(professor));
+    assert_eq!(queued_music(&shell), [professor]);
+    assert!(shell.pending_music_stop);
+    clear_pending_music_commands(&mut shell.pending_audio);
+    complete_visible_smoke_oak_intro_if_needed(&mut shell)?;
+    assert_eq!(shell.shell.current_map_name(), "MnWinonaHome2F");
+    let bedroom = shell.shell.current_music_id().expect("bedroom music");
+    assert_eq!(shell.active_music.as_deref(), Some(bedroom));
+    assert_eq!(queued_music(&shell), [bedroom]);
+
+    // Enter the credits directly and retain their one-frame stop before music.
+    open_visible_credits_screen(&mut shell, false)?;
+    for _ in 0..160 {
+        tick_visible_credits_screen(&mut shell);
+        if shell.active_music.as_deref() == Some("MUSIC_NONE") {
+            break;
+        }
+    }
+    assert_eq!(shell.active_music.as_deref(), Some("MUSIC_NONE"));
+    tick_visible_credits_screen(&mut shell);
+    assert_eq!(shell.active_music.as_deref(), Some(credits));
+    assert_eq!(queued_music(&shell), [credits]);
+    assert!(shell.pending_full_audio_reset);
+    if creator {
+        let end = shell.credits_screen.as_mut().expect("open credit sequence");
+        end.program.ops = vec![VisibleCreditsOp::TheEnd, VisibleCreditsOp::End];
+        end.script_index = 0;
+        end.timer = 0;
+        end.jumptable_index &= 0xf0;
+        tick_visible_credits_screen(&mut shell);
+        let fade = shell.music_fade.as_ref().expect("end card music");
+        assert_eq!(fade.target_music, "MUSIC_MN_PORCH_LIGHT");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK pointing to Ice-Out"]
+fn northstar_reed_challenges_return_to_the_field() -> Result<()> {
+    let (root, runtime) = northstar_opening_test_runtime();
+    let mut visited = 0;
+    for (name, map) in &runtime.data().maps {
+        for battle in &map.scripted_trainer_battles {
+            if !battle.request.trainer_id.starts_with("MN_REED_") {
+                continue;
+            }
+            let floor = (0..map.attributes.height as i16 * 2)
+                .flat_map(|y| (0..map.attributes.width as i16 * 2).map(move |x| (x, y)))
+                .find(|&p| interior_life::collision(&runtime, map, p) == Some("FLOOR"))
+                .expect("interior floor");
+            let mut shell = interior_life::fixture(&root, &runtime, name, floor).shell;
+            let text = map
+                .script_text_commands
+                .iter()
+                .find(|line| {
+                    line.source_script == battle.source_script
+                        && line.command_index < battle.loadtrainer_command_index
+                        && line.text_label.is_some()
+                })
+                .expect("challenge dialogue");
+            let background = shell.shell.current_music_id().map(str::to_owned);
+            let script = &mut shell.shell.session_mut().state_mut().script_runtime;
+            script.text_window_open = true;
+            script.active_text_label.clone_from(&text.text_label);
+            queue_visible_current_music(&mut shell)?;
+            assert_eq!(
+                shell.active_music.as_deref(),
+                Some("MUSIC_MN_REED"),
+                "{name}"
+            );
+            clear_pending_music_commands(&mut shell.pending_audio);
+            queue_visible_current_music(&mut shell)?;
+            assert!(!pending_music_command_is(
+                &shell.pending_audio,
+                "MUSIC_MN_REED"
+            ));
+            let script = &mut shell.shell.session_mut().state_mut().script_runtime;
+            script.text_window_open = false;
+            script.active_text_label = None;
+            queue_visible_current_music(&mut shell)?;
+            assert_eq!(shell.active_music, background, "{name}");
+            visited += 1;
+        }
+    }
+    assert_eq!(visited, 7);
+    Ok(())
+}
+
 // Opt-in review through the production keyboard schedule and native compositor.
 #[test]
 #[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK and optional CRYSTAL_NORTHSTAR_REVIEW_DIR"]
@@ -307,9 +468,10 @@ fn northstar_title_and_tamarack_opening() {
     let mut picked_name = false;
     for _ in 0..128 {
         northstar_wait(&mut app, 96);
-        let (name_menu, complete) = {
+        let (naming, complete) = {
             let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
             assert_eq!(shell.last_error, None);
+            assert!(shell.pending_name_choice.is_none(), "no Crystal presets");
             assert!(
                 shell.pending_time_set.is_none(),
                 "Northstar must not ask players to set the clock"
@@ -336,8 +498,10 @@ fn northstar_title_and_tamarack_opening() {
                 }
             }
             if let Some(intro) = &shell.pending_oak_intro {
+                assert!(picked_name, "the creator must finish before the welcome");
                 let text = visible_oak_intro_visible_dialog(intro);
                 assert!(!text.contains("OAK"), "no Oak speech: {text}");
+                assert!(!text.to_ascii_lowercase().contains("your name"));
                 if let Some(sprite) = &intro.current_sprite {
                     sprites.insert(sprite.clone());
                 }
@@ -356,9 +520,7 @@ fn northstar_title_and_tamarack_opening() {
                 }
             }
             (
-                shell.pending_name_choice.as_ref().is_some_and(|choice| {
-                    choice.player_phase == Some(VisiblePlayerNameChoicePhase::Menu)
-                }),
+                shell.pending_name_input.is_some(),
                 shell.title_menu.is_none()
                     && shell.pending_gender_selection.is_none()
                     && shell.pending_time_set.is_none()
@@ -370,8 +532,9 @@ fn northstar_title_and_tamarack_opening() {
         if complete {
             break;
         }
-        if name_menu && !picked_name {
-            press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowDown);
+        if naming {
+            assert!(!picked_name, "only one name entry");
+            type_northstar_trainer_name(&mut app);
             picked_name = true;
         }
         press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
@@ -391,7 +554,8 @@ fn northstar_title_and_tamarack_opening() {
     assert!(shell.pending_oak_intro.is_none() && shell.pending_name_choice.is_none());
     let snapshot = shell.shell.snapshot().expect("first map");
     assert_eq!(snapshot.overworld.map_name, "MnWinonaHome2F");
-    assert_eq!(snapshot.trainer.player_name, "CHRIS");
+    assert_eq!(snapshot.trainer.player_name, "Ari");
+    assert!(snapshot.trainer.player_appearance.is_some());
     press_key_for_runtime_hotkey_app(&mut app, KeyCode::Enter);
     assert!(
         !visible_start_menu_entries(app.world().resource::<BevyRuntimeShell>())
@@ -451,11 +615,16 @@ fn minnesota_direct_menu_preserves_continue() {
     )
     .expect("direct game menu");
     let mut app = integrated_shell_test_app(shell);
-    enter_northstar_menu_after_sequence(&mut app, &mut Assets::<Image>::default());
+    let mut images = Assets::<Image>::default();
+    let mut art = RenderedTilesetArt::default();
+    enter_northstar_menu_after_sequence(&mut app, &mut images);
     {
         let shell = app.world().resource::<BevyRuntimeShell>();
         assert!(shell.intro_screen.is_none() && shell.splash_screen.is_none());
         let title = shell.title_menu.as_ref().expect("game menu");
+        let frame = load_visible_title_main_menu_frame(shell, title, &mut art, &mut images)
+            .expect("continue menu");
+        review_northstar_frame(&images, &frame, "menu-with-save");
         assert!(visible_title_main_menu_ready(title));
         assert!(
             visible_title_menu_entries(shell, title)
@@ -466,6 +635,13 @@ fn minnesota_direct_menu_preserves_continue() {
     }
     press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
     northstar_wait(&mut app, 32);
+    {
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        let save = shell.visible_continue_screen.as_ref().expect("continue summary");
+        let frame = load_visible_continue_screen_frame(shell, save, &mut art, &mut images)
+            .expect("save summary");
+        review_northstar_frame(&images, &frame, "save-summary");
+    }
     assert!(
         app.world()
             .resource::<BevyRuntimeShell>()

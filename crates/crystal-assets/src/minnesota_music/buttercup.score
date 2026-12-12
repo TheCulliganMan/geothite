@@ -1,7 +1,7 @@
 // Buttercup Waltz • Fair halls • B-flat, 3/4
 // A thumb on the bass button and a quick turn of the bellows.
 @mix 10 7 3 0
-F4:3 A4 C5:2 D5 C5 A4:3 -       | -:4 F4:2 G4 F4 D#4:2 -:2       | F2:5 - C3:2 A2 -:3   | ....h...h...
+F4:3 A4 C5:2 D5 C5 A4:2 G4 F4 | -:2 C4:2 F4:2 G4 F4 D#4:2 C4:2 | F2:5 - C3:2 A2 C3:2 - | u...h...b..c
 @loop
 @mix 10 7 2 0
 // A • The D–F–D–B-flat skip from the rag, turning in three.

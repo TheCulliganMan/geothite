@@ -1,6 +1,6 @@
 // The Grain Elevator • Blues harp and alternating thumb, with a train at the crossing
 @mix 9 8 3 0
--:3 G4:2 A#4>B4:4 D5:3              | D4:2 G4 B4:2 G4 D4:2 G4 F4:2 -     | G2:3 D3:3 G2:3 D3:3          | ...h..b.....
+- D4 G4 B4:2 A#4>B4:4 D5:3 | D4:2 G4 B4:2 G4 D4:2 G4 F4:2 - | G2:3 D3:3 G2:3 D3:3 | u..h..b....c
 @loop
 @mix 10 7 3 0
 A#4 B4:3= -:2 D5:2 D5 B4:2 G4       | D4:2 G4 B4:2 G4 D4:2 G4 B4:2 G4    | G2:3 D3:3 B2:3 A2:3          | p.....b..h..

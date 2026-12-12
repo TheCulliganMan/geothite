@@ -1,14 +1,12 @@
 // Three presentation modes, one Rust engine and one input/save session.
+import { modeKey, savedRendererView } from './view-preference.js';
+
 const bindings = new WeakMap();
-const modeKey = default3D => default3D ? 'crystal.display.mode.northstar' : 'crystal.display.mode';
-export function preferredRendererView(location, storage, legacyEnabled = false, allow3D = true, default3D = false) {
+export function preferredRendererView(location, storage, legacyEnabled = false, allow3D = true, northstar = false) {
   const requested = new URLSearchParams(location.search).get('view');
   if (['2d','3d','tui'].includes(requested)) return requested === '3d' && !allow3D ? '2d' : requested;
   if (location.pathname.startsWith('/tui')) return 'tui';
-  // Old Minnesota builds wrote 2D even when the player requested 3D.
-  // Remember explicit choices separately from the other regions.
-  const saved = storage.getItem(modeKey(default3D));
-  const mode = ['2d','3d','tui'].includes(saved) ? saved : default3D || legacyEnabled ? '3d' : '2d';
+  const mode = savedRendererView(storage, northstar) ?? (northstar || legacyEnabled ? '3d' : '2d');
   return mode === '3d' && !allow3D ? '2d' : mode;
 }
 export function mountViewNavigation({ document, location, history, setMode, currentMode, allow3D = true }) {
@@ -43,7 +41,7 @@ export function mountViewNavigation({ document, location, history, setMode, curr
 export function mountRendererViews(wasm, viewControls, { document, window, canvas, startIn3D = false }) {
   const {location,history,localStorage:storage}=window;
   const allow3D = wasm.crystal_voxel_view_allowed?.() !== false;
-  const default3D = allow3D && wasm.crystal_voxel_view_default?.() === true;
+  const northstar = allow3D && wasm.crystal_voxel_view_default?.() === true;
   for (const control of document.querySelectorAll('[data-voxel-controls]')) control.hidden = !allow3D;
   if(document.documentElement.classList.contains('flygon-embedded')) {
     wasm.crystal_configure_text_view(false,80,40,true);
@@ -89,7 +87,7 @@ export function mountRendererViews(wasm, viewControls, { document, window, canva
     }
     timer=window.setTimeout(sample,100);
   };
-  const setMode=value=>{
+  const setMode=(value, remember = true)=>{
     if(!['2d','3d','tui'].includes(value))return;
     if(value==='3d'&&!allow3D)value='2d';
     mode=value;
@@ -100,7 +98,7 @@ export function mountRendererViews(wasm, viewControls, { document, window, canva
     styleButton.textContent=painted?'Text':'Paint';
     styleButton.setAttribute('aria-label',painted?'Switch TUI to text':'Switch TUI to painted');
     canvas.setAttribute('aria-hidden',String(mode==='tui'));
-    storage.setItem(modeKey(default3D),mode);
+    if (remember || !northstar) storage.setItem(modeKey(northstar),mode);
     configure();
     clearTimeout(timer);
     if(mode==='tui'){
@@ -129,6 +127,9 @@ export function mountRendererViews(wasm, viewControls, { document, window, canva
   if(!allow3D&&explicit==='3d') {
     const url=new URL(location.href);url.searchParams.set('view','2d');history.replaceState(null,'',url);
   }
-  setMode(allow3D&&startIn3D&&!['2d','3d','tui'].includes(explicit)?'3d':preferredRendererView(location,storage,legacyToggle.getAttribute('aria-pressed')==='true',allow3D,default3D));
+  const hasView = ['2d','3d','tui'].includes(explicit);
+  const initial = allow3D && startIn3D && !hasView ? '3d' :
+    preferredRendererView(location, storage, legacyToggle.getAttribute('aria-pressed') === 'true', allow3D, northstar);
+  setMode(initial, hasView);
   return {setMode};
 }

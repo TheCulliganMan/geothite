@@ -1,0 +1,20 @@
+// Challenge • B Phrygian. Strike the low strings in threes, threes and twos.
+@drive
+@master 3
+@mix 12 10 2 3
+F#4:2! - F#4:2 - G4:2 F#4:3! -:5   | B3:2 - B3:2 - C4:2 B3:2 -:3 F#3 A3 A#3 | B2:3 B2:3 C3:2 B2:3 -:2 F#2 A2 A#2 | d..u..n.d....g.g
+@loop
+@mix 12 10 2 3
+// The top line holds while the second guitar keeps cutting across it.
+F#4:3 D4:3 C4:2 B3:5! -:3          | B3:2 - F#3:2 - G3:2 F#3:2 - F#3:2 - A3:2 | B2:3 B2:3 C3:2 B2:3 B2:3 A2:2 | d..u..n.d..u..n.
+-:3 B3:2 C4 G4:2 F#4:3 D4:2 - C4:2 | G3:2 - G3:2 - C4:2 B3:2 - F#3:2 - G3:2 | C3:3 C3:3 E3:2 B2:3 B2:3 C3:2 | d..u..n.d..u..g.
+F#4:3 D4:3 C4:2 B3:5! -:3          | B3:2 - F#3:2 - G3:2 F#3:2 - F#3:2 - A3:2 | B2:3 B2:3 C3:2 B2:3 B2:3 A2:2 | d..u..n.d..u..n.
+-:3 D4:2 E4 F#4:2 A4:3! - G4:2 F#4:2 | A3:2 - A3:2 - D4:2 E4:3 - D4:2 C4:2 | D3:3 D3:3 F#3:2 A2:3 A2:3 F#2:2 | d..u..n.d...n.g.
+
+// Same gait uphill. Choke off the dominant, leave the last beat open.
+@mix 12 9 2 3
+B4:3 G4:3 F#4:2 E4:5! -:3           | E4:2 - B3:2 - D4:2 B3:2 - G3:2 - A3:2 | E2:3 E2:3 D3:2 E2:3 G2:3 A2:2 | d..u..n.d..u..n.
+-:3 B3:2 C4 G4:2 F#4:3 D4:2 - C4:2 | G3:2 - G3:2 - C4:2 B3:2 - F#3:2 - G3:2 | C3:3 C3:3 E3:2 B2:3 B2:3 C3:2 | d..u..n.d..u..g.
+@mix 12 10 2 3
+E4:3 C4:3 B3:2 D4:3 B3:3 A3:2      | G3:2 - G3:2 - E3:2 F#3:2 - F#3:2 - D3:2 | C3:3 C3:3 C3:2 B2:3 B2:3 B2:2 | d..u..n.d..u..n.
+C4>C#4:3! A#3:3 C#4:2 F#4:3! -:5   | F#3:2 - C#3:2 - F#3:2 A#3:3 -:5       | F#2:3 F#2:3 A#2:2 F#2:3 -:5  | d..u..n.d....g..

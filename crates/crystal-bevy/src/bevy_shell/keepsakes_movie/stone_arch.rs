@@ -95,15 +95,6 @@ impl River<'_> {
         ] {
             self.rect(x - t / 24, y, w, 1, HAZE);
         }
-        // Three gulls ride the updraft above the mill.
-        for (i, dx, dy) in [(0, 0, 0), (1, 10, -5), (2, 18, 1)] {
-            let x = 109 + dx - t / 6;
-            let y = 13 + dy + (t / 25 + i) % 3;
-            let lift = [-2, -1, 0, 1, 0, -1][((t / 7 + i * 2) % 6) as usize];
-            for d in -3i32..=3 {
-                self.rect(x + d, y + d.abs() * lift / 3, 1, 1, WHITE);
-            }
-        }
     }
     fn city(&mut self) {
         // Haze separates the second row of buildings from the glass towers.

@@ -3,7 +3,7 @@
 @master 4
 @pulse 1 2
 @mix 11 9 2 0
-C5:3. G4:3 E4:2 -:5 G4:2 -              | -:7 G4:3. D4:3 B3:2 -                | C3:3 - E3:3 - D3:3 - G2:3 -   | u..c...g...cu...
+C5:3. G4:3 E4:2 -:4 G4:2 B4:2           | -:7 G4:3. D4:3 B3:2 -                | C3:3 - E3:2 G3:2 -:2 D3:2 G2:3 - | d..c..cg..u...g.
 @loop
 
 // Down to the footbridge

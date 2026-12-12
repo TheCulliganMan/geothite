@@ -90,7 +90,7 @@ fn begin_visible_hall_of_fame(shell: &mut BevyRuntimeShell) -> Result<()> {
 }
 
 fn queue_visible_hall_of_fame_music(shell: &mut BevyRuntimeShell) -> Result<()> {
-    let id = "MUSIC_HALL_OF_FAME";
+    let id = visible_minnesota_cue(shell, "MUSIC_MN_ASCENT").unwrap_or("MUSIC_HALL_OF_FAME");
     let playback = shell.shell.runtime().audio().require_playback_entry(AudioKind::Music, id)?;
     enqueue_bevy_audio_command(&mut shell.pending_audio, BevyAudioCommand {
         battle_sound: None,

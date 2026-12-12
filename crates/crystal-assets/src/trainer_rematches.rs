@@ -340,7 +340,7 @@ impl GameDataSet {
             .cloned()
     }
 
-    pub(crate) fn rematch_battle_start(
+    pub(crate) fn custom_trainer_battle_start(
         &self,
         state: &GameState,
         request: TrainerBattleRequest,
@@ -348,7 +348,29 @@ impl GameDataSet {
         let trainer = self
             .trainers
             .get(&request.trainer_id)
-            .context("rematch trainer missing")?;
+            .context("custom trainer missing")?;
+        let mut team = if self.uses_scaled_trainer(&request.source_script, &request.trainer_id) {
+            let ace = self.scaled_trainer_level(state, trainer)?;
+            self.rematch_trainer_at_ace(trainer, ace)?
+        } else {
+            trainer.clone()
+        };
+        if request.trainer_id.starts_with("MN_JOSIE_") {
+            self.adapt_friend_team(&mut team, &state.storage.party)?;
+        }
+        Ok(TrainerBattleStartStatus::Started(
+            trainer_battle_start_from_trainer(
+                &team,
+                &self.pokemon,
+                &self.learnsets,
+                &self.moves,
+                &self.growth_rates,
+                request,
+            )?,
+        ))
+    }
+
+    fn scaled_trainer_level(&self, state: &GameState, trainer: &Trainer) -> Result<u8> {
         let authored_ace = trainer
             .party
             .iter()
@@ -359,7 +381,7 @@ impl GameDataSet {
         // a strong Pokemon or swapping the active team cannot lower opponents.
         // Stock rematches retain their existing active-party scaling.
         let collection_scaling =
-            self.minnesota_trainer_scaling && request.trainer_id.starts_with("MN_");
+            self.minnesota_trainer_scaling && trainer.trainer_id.starts_with("MN_");
         let stored = state
             .storage
             .pc_boxes
@@ -387,18 +409,7 @@ impl GameDataSet {
         } else {
             ((levels.iter().sum::<u16>() + levels.len() as u16 / 2) / levels.len() as u16) as u8
         };
-        let ace = anchor.max(authored_ace).clamp(1, 100);
-        let scaled = self.rematch_trainer_at_ace(trainer, ace)?;
-        Ok(TrainerBattleStartStatus::Started(
-            trainer_battle_start_from_trainer(
-                &scaled,
-                &self.pokemon,
-                &self.learnsets,
-                &self.moves,
-                &self.growth_rates,
-                request,
-            )?,
-        ))
+        Ok(anchor.max(authored_ace).clamp(1, 100))
     }
 
     pub(crate) fn rematch_trainer_at_ace(&self, trainer: &Trainer, ace: u8) -> Result<Trainer> {
@@ -487,9 +498,10 @@ impl GameDataSet {
         Ok(())
     }
 
-    // Only level-triggered evolutions are implied by training. Stones, trades,
-    // friendship and branching choices remain part of the authored roster.
-    fn rematch_evolved_species(&self, species: &str, level: u8) -> Result<String> {
+    /// Only level-triggered evolutions are implied by training. Stones, trades,
+    /// friendship and branching choices remain part of the authored roster.
+    /// Returns an error on a cycle or a missing evolution target.
+    pub(crate) fn rematch_evolved_species(&self, species: &str, level: u8) -> Result<String> {
         let mut species = species.to_owned();
         let mut visited = BTreeSet::new();
         while visited.insert(species.clone()) {

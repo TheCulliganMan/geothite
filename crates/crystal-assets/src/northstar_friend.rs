@@ -1,0 +1,131 @@
+//! Josie's itinerary shared by the pack compiler, journal and save migration.
+
+/// Campaign marker for editions containing the photography trip.
+pub const MANIFEST: &str = "northstar-friend-v1";
+
+/// Ice-Out archive and content hashes, standard followed by hosted.
+pub const ICE_OUT: [(&str, &str); 2] = [
+    (
+        "e60646aa7f93e86238edd5b5509d219418bd24992b107c88ce2fcf3707719eb9",
+        "f16ae29edc8e40051cda12c2a5c79c0ae7cbe38bdec2661a53cc6d58153460bf",
+    ),
+    (
+        "f772a979ebbda7ae1af000496c2e8babd3fd048a61fe356ea4dde8a1cbcaece7",
+        "4bbd8c3cee982980e867e540567dbf7bf6a05c7b903cfd5bfd9ee5b5f2e5d26b",
+    ),
+];
+
+/// Friend archive and content hashes, standard followed by hosted.
+pub const FRIEND: [(&str, &str); 2] = [
+    (
+        "6fdd6f6c84b8f311c43b49b01c648363319174016a39d14c441b0f0e7fef1dd5",
+        "5532d157b50a622eb6a1311cf476e9e83d81fc06a926792a56d5b5387d4eaa75",
+    ),
+    (
+        "f613e8b5bf55b296465d6e1f264cc2863c7756f12d586af3a93b3994a7ff1cf3",
+        "e326d6ac60d287f0e20f71499442171c22a259d74101fbd69826c11b4c8499f2",
+    ),
+];
+
+/// Friend with all Lakelight lessons, standard followed by hosted.
+pub const FRIEND_V02: [(&str, &str); 2] = [
+    (
+        "b05114be0d16e54a44b1f8176972a320334a2864e76a16ed48535e3e9c42ec86",
+        "0abdaa2458d29c1b2c0879413c365302cd53c24730f4495008942f33036040a8",
+    ),
+    (
+        "209d5e36f9192e81777bd819021499a29cf8f9234ab938881404fa1b2faf4654",
+        "77036fa5215c1e8f1eac19ac19952b1880cb00c89e379353a4fd93213f104acf",
+    ),
+];
+
+/// Live Harbor Lakelight archive and content hashes, standard followed by hosted.
+pub const LAKELIGHT: [(&str, &str); 2] = [
+    (
+        "75a5c55a4c1ce7d6d784802aaf111bfc2f8e7fbd549afe4b8542cb0deb11f296",
+        "4ef2917324728a21a764ffd4679d5a862075f8b45328ae868a9485e2eb822e44",
+    ),
+    (
+        "c2b942d2ba47af998a7a26d97a7cdd644057e7470293b172f05e1ea28e5fd37d",
+        "f61cdb320741883f9dc019c7f6642a01dfc78b472a0debf781024f3cbd4e66bb",
+    ),
+];
+
+/// Original Route 1 trainer wins. Any two qualify, including earlier victories.
+pub const PRACTICE: [&str; 3] = [
+    "EVENT_MN_R01_TRAINER_01",
+    "EVENT_MN_R01_TRAINER_02",
+    "EVENT_MN_R01_TRAINER_03",
+];
+
+/// The first two stops are conversations. The last six are team battles.
+pub struct Stop {
+    /// Stable label shared by every starter variant.
+    pub name: &'static str,
+    /// NPC object and interaction script on the native map.
+    pub actor: &'static str,
+    /// Completion event, set only after the conversation or victory.
+    pub done: &'static str,
+    /// Additional campaign milestone required to accept this match.
+    pub milestone: Option<&'static str>,
+}
+
+/// Visit order. Only the bluff match is required for a badge.
+pub const STOPS: [Stop; 8] = [
+    Stop {
+        name: "Trail",
+        actor: "MN_FRIEND_TRAIL",
+        done: "EVENT_MN_JOSIE_MET",
+        milestone: None,
+    },
+    Stop {
+        name: "Nelson",
+        actor: "MN_FRIEND_NELSON",
+        done: "EVENT_MN_JOSIE_FARM_VISIT",
+        milestone: None,
+    },
+    Stop {
+        name: "Farm",
+        actor: "MN_FRIEND_BLUFF",
+        done: "EVENT_MN_JOSIE_BLUFF_WON",
+        milestone: None,
+    },
+    Stop {
+        name: "Prairie",
+        actor: "MN_FRIEND_PRAIRIE",
+        done: "EVENT_MN_JOSIE_PRAIRIE_WON",
+        milestone: Some("EVENT_MN_GYM_1_DEFEATED"),
+    },
+    Stop {
+        name: "Lake",
+        actor: "MN_FRIEND_LAKE",
+        done: "EVENT_MN_JOSIE_LAKE_WON",
+        milestone: Some("EVENT_MN_GYM_4_DEFEATED"),
+    },
+    Stop {
+        name: "Harbor",
+        actor: "MN_FRIEND_HARBOR",
+        done: "EVENT_MN_JOSIE_HARBOR_WON",
+        milestone: Some("EVENT_MN_GYM_7_DEFEATED"),
+    },
+    Stop {
+        name: "League",
+        actor: "MN_FRIEND_LEAGUE",
+        done: "EVENT_MN_JOSIE_LEAGUE_WON",
+        milestone: Some("EVENT_MN_GYM_8_DEFEATED"),
+    },
+    Stop {
+        name: "Home",
+        actor: "MN_FRIEND_WINONA",
+        done: "EVENT_MN_JOSIE_HOME_WON",
+        milestone: Some("EVENT_MN_LEAGUE_CHAMPION"),
+    },
+];
+
+/// Returns the current stop, keeping the last one available for rematches.
+pub fn current_stop(has: impl Fn(&str) -> bool) -> usize {
+    STOPS
+        .iter()
+        .position(|s| !has(s.done))
+        .unwrap_or(STOPS.len() - 1)
+}

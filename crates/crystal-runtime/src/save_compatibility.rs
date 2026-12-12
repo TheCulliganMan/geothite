@@ -31,6 +31,9 @@ mod northstar_journey_save_migration;
 #[path = "northstar_battles_save_migration.rs"]
 mod northstar_battles_save_migration;
 
+#[path = "northstar_friend_save_migration.rs"]
+mod northstar_friend_save_migration;
+
 #[path = "northstar_treasure_save_migration.rs"]
 mod northstar_treasure_save_migration;
 
@@ -75,15 +78,22 @@ struct Compatibility {
     unchanged_checkpoint_parents: Vec<String>,
 }
 
-/// Returns the exact source identities approved by this target's hashed metadata.
+/// Returns the exact source identities approved for this target and its catalog.
 ///
 /// # Errors
 /// Rejects malformed metadata, unknown target markers, and duplicate identities.
 pub fn compatible_save_sources(runtime: &CrystalRuntime) -> Result<Vec<CompatibleSaveSource>> {
+    Ok(runtime_compatibility(runtime)?.map_or_else(Vec::new, |policy| policy.sources))
+}
+
+fn runtime_compatibility(runtime: &CrystalRuntime) -> Result<Option<Compatibility>> {
     let Some(bytes) = runtime.runtime_file(SAVE_COMPATIBILITY_FILE) else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
-    Ok(parse_compatibility(bytes, runtime.modpack().id())?.sources)
+    let target = runtime.modpack().id();
+    let mut policy = parse_compatibility(bytes, target)?;
+    northstar_journey_save_migration::include_lakelight_saves(&mut policy, target, runtime.data());
+    Ok(Some(policy))
 }
 
 fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
@@ -342,7 +352,7 @@ fn parse_regional_compatibility(
 
 /// Resumes/recover a current slot, or copies the first compatible prior slot.
 ///
-/// Prior identities come only from this target's checked compatibility metadata.
+/// Prior identities are checked against the target's release policy and catalog.
 /// Unknown, corrupt and unsafe older saves remain untouched and permit New Game.
 /// Primary copies take precedence over backups. Current corrupt copies are
 /// archived before recovery; valid prior copies are never modified.
@@ -379,10 +389,9 @@ pub fn prepare_runtime_save_slot(
         }
         return Ok(true);
     }
-    let Some(bytes) = runtime.runtime_file(SAVE_COMPATIBILITY_FILE) else {
+    let Some(metadata) = runtime_compatibility(runtime)? else {
         return Ok(false);
     };
-    let metadata = parse_compatibility(bytes, runtime.modpack().id())?;
     if let Some(policy) = &metadata.gym_reentry {
         policy.validate_arrivals(runtime.data())?;
     }
@@ -408,9 +417,12 @@ pub fn prepare_runtime_save_slot(
                 &identity,
                 &source.content_hash,
             )?;
-            // Harbor only changes audio. Preserve the exact Wilds checkpoint
-            // after checking it against the new pack, including its script state.
-            if northstar_journey_save_migration::is_harbor_parent(runtime.modpack().id(), source) {
+            // Audio-only revisions can retain a direct parent's script state.
+            // Older checkpoints still need their original migrations.
+            if northstar_journey_save_migration::is_audio_only_parent(
+                runtime.modpack().id(),
+                source,
+            ) {
                 runtime.validate_save_state_for_runtime_pack(saved.state())?;
                 return Ok(saved.into_state());
             }
@@ -420,7 +432,12 @@ pub fn prepare_runtime_save_slot(
                 matches!(
                     part,
                     "northstar-battles-v1" | crystal_assets::lakelight::MANIFEST
-                )
+                ) || (part == crystal_assets::northstar_friend::MANIFEST
+                    && runtime
+                        .data()
+                        .pokemon
+                        .get("HISSIP")
+                        .is_some_and(|species| species.type2 == "WATER"))
             }) {
                 northstar_battles_save_migration::update_turtles(&mut upgraded);
             }
@@ -448,6 +465,14 @@ pub fn prepare_runtime_save_slot(
             }
             if northstar_journey_save_migration::is_treasure_release(runtime.modpack().id()) {
                 northstar_treasure_save_migration::reconcile(runtime.data(), &mut upgraded)?;
+            }
+            if runtime
+                .modpack()
+                .id()
+                .split('+')
+                .any(|id| id == crystal_assets::northstar_friend::MANIFEST)
+            {
+                northstar_friend_save_migration::reconcile(runtime.data(), &mut upgraded)?;
             }
             // Trainer approaches and bridge positions have changed. Let the
             // next tile callback rebuild them from earned wins and switches.

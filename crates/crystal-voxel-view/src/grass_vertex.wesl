@@ -1,4 +1,4 @@
-// Preserve the standard Bevy vertex paths, then bend only rooted native grass.
+// Preserve the standard Bevy vertex paths for animated terrain and scenery.
 import bevy_pbr::render::{
     mesh_bindings::mesh,
     mesh_functions,
@@ -28,13 +28,22 @@ struct GrassUniform {
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var<uniform> grass: GrassUniform;
 
-fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32) -> vec4<f32> {
+fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta: f32) -> vec4<f32> {
     var point = world;
-    if abs(uv.x - 86300.0) < 0.5 && grass.wind.w > 0.0 {
 @if(PREPASS_PIPELINE)
-        let time = prepass_globals.time;
+    let time = prepass_globals.time;
 @else
-        let time = mesh_view_bindings::globals.time;
+    let time = mesh_view_bindings::globals.time;
+    if abs(uv.x - 86400.0) < 0.5 && uv.y > 0.0 && grass.wind.w > 0.0 {
+        // Each mooring has one phase. Lift hull, spars and sail as one rigid
+        // object, even across terrain batches. Both periods (4.5 and 3.2 s)
+        // divide the clock's hour. The full heave stays inside the boot stripe.
+        let t = time - frame_delta;
+        let swell = 0.036 * sin(uv.y - t * 1.3962634);
+        let ripple = 0.011 * sin(2.0 * uv.y + t * 1.9634954);
+        point.y += (swell + ripple) * world_scale / grass.wind.z;
+    }
+    if abs(uv.x - 86300.0) < 0.5 && grass.wind.w > 0.0 {
         let map = world.xz * grass.wind.z + grass.wind.xy;
         let wave = dot(map, vec2<f32>(0.29, -0.23)) - time * 0.523598776;
         let swell = 0.64 + 0.36 * sin(wave);
@@ -160,7 +169,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
 @if(VERTEX_POSITIONS)
     out.world_position = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0));
 @if(VERTEX_POSITIONS && VERTEX_UVS_A) {
-    out.world_position = grass_position(out.world_position, vertex.uv, length(world_from_local[1].xyz));
+    out.world_position = grass_position(out.world_position, vertex.uv, length(world_from_local[1].xyz), 0.0);
 }
 @if(VERTEX_POSITIONS)
     out.position = position_world_to_clip(out.world_position.xyz);
@@ -218,7 +227,7 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     );
 @if(VERTEX_UVS_A) {
     out.previous_world_position = grass_position(out.previous_world_position,
-        prev_vertex.uv, length(prev_model[1].xyz));
+        prev_vertex.uv, length(prev_model[1].xyz), prepass_globals.delta_time);
 }
 }
 

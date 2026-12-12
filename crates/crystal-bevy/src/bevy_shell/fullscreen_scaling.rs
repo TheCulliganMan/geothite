@@ -16,10 +16,27 @@ fn fullscreen_pixels_per_world_unit(physical_size: Vec2, dpi: f32) -> f32 {
     source_scale / (4.0 * dpi)
 }
 
+// The website sizes the canvas parent to exactly one 160 × 144 screen.
+// Its backing store can round by a pixel at fractional device scale factors.
+// Keep the projection, world, text and effects in the same logical rectangle.
+fn fullscreen_view(window: &Window, physical: Vec2) -> (Vec2, f32) {
+    if window.fit_canvas_to_parent {
+        let lcd = Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT);
+        return (lcd, (physical / lcd).min_element());
+    }
+    let dpi = window.scale_factor();
+    let pixels_per_unit = fullscreen_pixels_per_world_unit(physical, dpi) * dpi;
+    (physical / pixels_per_unit, pixels_per_unit)
+}
+
 fn sync_fullscreen_scaling(
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
-    mut cameras: Query<&mut Projection, With<MainCameraMarker>>,
+    mut cameras: Query<(&mut Projection, &mut Camera), With<MainCameraMarker>>,
     mut overlays: Query<&mut Sprite, Or<(With<ScreenFadeOverlay>, With<PoisonFlashOverlay>)>>,
+    battle_canvas: Query<(), With<FixedBattleCanvasMarker>>,
+    field_transition: Query<(), With<northstar_transition::Cel>>,
+    #[cfg(feature = "voxel-view")] battle_view: Option<Res<crystal_voxel_view::BattleViewStatus>>,
+    mut previous_camera: Local<Option<BattleCameraBackup>>,
 ) {
     let Ok(window) = windows.single() else {
         return;
@@ -31,15 +48,50 @@ fn sync_fullscreen_scaling(
     if physical_size.min_element() <= 0.0 {
         return;
     }
-    let pixel_scale = fullscreen_pixels_per_world_unit(physical_size, window.scale_factor());
-    for mut projection in &mut cameras {
-        let Projection::Orthographic(ortho) = &mut *projection else { continue; };
-        if !matches!(ortho.scaling_mode, bevy::camera::ScalingMode::WindowSize) || ortho.scale != 1.0 / pixel_scale {
+    let (size, pixels_per_unit) = fullscreen_view(window, physical_size);
+    let pixel_scale = pixels_per_unit / window.scale_factor();
+    // Scaling the LCD parent doesn't clip its children. Scissor the final
+    // pass after scanline offsets and shake, leaving the field reveal and
+    // modeled battles free to use the full window.
+    // The web canvas already clips every pass, including field transitions.
+    let clip = !window.fit_canvas_to_parent && !battle_canvas.is_empty() && field_transition.is_empty();
+    #[cfg(feature = "voxel-view")]
+    let clip = clip && !battle_view.is_some_and(|status| status.active);
+    if let Ok((mut projection, mut camera)) = cameras.single_mut()
+        && let Projection::Orthographic(ortho) = &mut *projection
+    {
+        if window.fit_canvas_to_parent {
+            if !matches!(ortho.scaling_mode, bevy::camera::ScalingMode::Fixed { width, height }
+                if width == size.x && height == size.y) || ortho.scale != 1.0
+            {
+                ortho.scaling_mode = bevy::camera::ScalingMode::Fixed {
+                    width: size.x,
+                    height: size.y,
+                };
+                ortho.scale = 1.0;
+            }
+        } else if !matches!(ortho.scaling_mode, bevy::camera::ScalingMode::WindowSize)
+            || ortho.scale != 1.0 / pixel_scale
+        {
             ortho.scaling_mode = bevy::camera::ScalingMode::WindowSize;
             ortho.scale = 1.0 / pixel_scale;
         }
+        if clip {
+            previous_camera.get_or_insert_with(|| BattleCameraBackup {
+                viewport: camera.viewport.take(),
+                output: camera.output_mode,
+            });
+            camera.viewport = Some(fullscreen_battle_viewport(physical_size, pixels_per_unit));
+            if let bevy::camera::CameraOutputMode::Write { clear_color, .. } =
+                &mut camera.output_mode
+            {
+                *clear_color = bevy::camera::ClearColorConfig::Custom(Color::BLACK);
+            }
+        } else if let Some(previous) = previous_camera.take() {
+            camera.viewport = previous.viewport;
+            camera.output_mode = previous.output;
+        }
     }
-    let size = physical_size / window.scale_factor() / pixel_scale;
     for mut sprite in &mut overlays {
         if sprite.custom_size != Some(size) {
             sprite.custom_size = Some(size);
@@ -108,7 +160,7 @@ mod fullscreen_scaling_tests {
         assert_eq!(world.get::<ChildOf>(transition).map(ChildOf::parent), Some(modal_root));
         let (backdrop, visibility) = world.query_filtered::<(&Sprite, &Visibility), With<FullscreenSceneBackdrop>>()
             .single(world).expect("outer backdrop");
-        assert_eq!(*visibility, Visibility::Visible);
+        assert_eq!(*visibility, Visibility::Inherited);
         assert_eq!(backdrop.color, Color::BLACK);
         world.resource_mut::<BevyRuntimeShell>().visible_battle_transition = None;
         app.update();
@@ -276,6 +328,10 @@ fn spawn_fullscreen_title_artwork(
     rendered_art: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) -> Result<()> {
+    if northstar_opening::enabled(&runtime_shell.runtime) {
+        // Northstar already includes its artwork and clock in the menu LCD.
+        return Ok(());
+    }
     let art = title_screen_frame_for_art(
         rendered_art,
         &runtime_shell.asset_root,
@@ -396,11 +452,10 @@ fn sync_fullscreen_scene_layout(
     if physical.min_element() <= 0.0 {
         return;
     }
-    let scale = fullscreen_pixels_per_world_unit(physical, window.scale_factor());
-    let pixels_per_unit = scale * window.scale_factor();
-    let view = physical / pixels_per_unit;
+    let (view, pixels_per_unit) = fullscreen_view(window, physical);
+    let northstar = northstar_opening::enabled(&runtime.runtime);
     let title_menu = runtime.title_menu.as_ref().filter(|title| {
-        visible_title_main_menu_active(title)
+        !northstar && visible_title_main_menu_active(title)
             && !runtime.options_menu_open
             && runtime.visible_continue_screen.is_none()
     });
@@ -429,7 +484,8 @@ fn sync_fullscreen_scene_layout(
             sprite.custom_size = Some(Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT));
             transform.translation.x = 0.0;
             transform.translation.y = 0.0;
-            if rendered.title_active {
+            // The original LCD already contains the art, dialogue and menu.
+            if rendered.title_active && !window.fit_canvas_to_parent {
                 background = images
                     .get(&sprite.image)
                     .and_then(|image| image.data.as_ref().expect("CPU image pixels").get(..4))
@@ -482,6 +538,11 @@ fn sync_fullscreen_scene_layout(
                     background = Some(Color::BLACK);
                     layout = Some(positions);
                 } else if runtime.intro_screen.is_some()
+                    || (northstar && (runtime.title_menu.is_some() || runtime.pending_oak_intro.is_some()))
+                    // Keep the same integer LCD scale across the editor,
+                    // its keyboard and the return to an unfinished design.
+                    || player_creator::active(&runtime)
+                    || matches!(runtime.pending_player_name_return, Some(PlayerNameReturn::Creator(_)))
                     || runtime
                         .title_menu
                         .as_ref()
@@ -627,6 +688,10 @@ fn fullscreen_battle_active(runtime: &BevyRuntimeShell) -> bool {
 }
 
 fn fullscreen_regional_battle_transition(runtime: &BevyRuntimeShell) -> bool {
+    // Northstar draws over the expanded field until the battle canvas takes over.
+    if northstar_transition::uses_field(runtime) {
+        return false;
+    }
     regional_transition_owns_screen(
         runtime.runtime.data().maps.keys().any(|id| id.starts_with("Mn")),
         runtime.visible_battle_transition.is_some(),
@@ -644,7 +709,8 @@ fn regional_transition_owns_screen(regional: bool, transition: bool, walking: bo
 fn fullscreen_field_panel_active(runtime: &BevyRuntimeShell) -> bool {
     // A retained battle (including post-capture rewards) owns the entire LCD.
     // A stale field panel must not reveal the world around that presentation.
-    !fullscreen_battle_active(runtime)
+    runtime.pending_name_input.is_none()
+        && !fullscreen_battle_active(runtime)
         && (runtime.pc_hub_session_open
         || runtime.bill_pc_session_open
         || runtime.player_pc_action_cursor.is_some()
@@ -659,6 +725,24 @@ fn fullscreen_modal_size(view: Vec2, pixels_per_unit: f32) -> Vec2 {
         view,
         pixels_per_unit,
     )
+}
+
+struct BattleCameraBackup {
+    viewport: Option<bevy::camera::Viewport>,
+    output: bevy::camera::CameraOutputMode,
+}
+
+fn fullscreen_battle_viewport(physical: Vec2, pixels_per_unit: f32) -> bevy::camera::Viewport {
+    let lcd = fullscreen_modal_size(physical / pixels_per_unit, pixels_per_unit);
+    let size = (lcd * pixels_per_unit)
+        .round()
+        .clamp(Vec2::ONE, physical)
+        .as_uvec2();
+    bevy::camera::Viewport {
+        physical_position: (physical.as_uvec2() - size) / 2,
+        physical_size: size,
+        ..default()
+    }
 }
 
 struct FullscreenFieldLayout {
@@ -735,7 +819,6 @@ fn sync_fullscreen_world_layout(
         Or<(
             With<PlayfieldTile>,
             With<PlayerMarker>,
-            With<classic_follower::Companion>,
             With<MultiplayerGhost>,
             With<ObjectMarker>,
             With<JumpShadowMarker>,
@@ -775,9 +858,7 @@ fn sync_fullscreen_world_layout(
     if physical.min_element() <= 0.0 {
         return;
     }
-    let pixels_per_unit = window.scale_factor()
-        * fullscreen_pixels_per_world_unit(physical, window.scale_factor());
-    let view = physical / pixels_per_unit;
+    let (view, pixels_per_unit) = fullscreen_view(window, physical);
     // A complete LCD menu owns its presenter and every overlaid glyph/sprite.
     // Applying one parent transform keeps OAM coordinates and text aligned.
     // The retained presenter must be detached again when field ownership returns.
@@ -801,7 +882,7 @@ fn sync_fullscreen_world_layout(
     }
     let mut world_transform = Transform::IDENTITY;
     let mut dialog_transform = Transform::IDENTITY;
-    let active = !rendered.title_active && rendered.map_name.is_some();
+    let active = !window.fit_canvas_to_parent && !rendered.title_active && rendered.map_name.is_some();
     // Dialogue belongs to the viewport, independently of the world renderer.
     // Voxel view skips 2D terrain scaling, but shares responsive panel docking.
     if active {
@@ -833,7 +914,7 @@ fn sync_fullscreen_world_layout(
             }
         }
     }
-    if let Some(menu) = runtime
+    if !window.fit_canvas_to_parent && let Some(menu) = runtime
         .pending_name_choice
         .as_ref()
         .filter(|choice| choice.player_phase == Some(VisiblePlayerNameChoicePhase::Menu))
@@ -856,14 +937,18 @@ fn sync_fullscreen_world_layout(
     // PC and Mart menus use the source LCD coordinates, including the room
     // visible behind their partial windows. They must not inherit the small
     // bottom-docked speech transform or the expanded-room camera transform.
-    if field_panel_active {
+    let modal_transform = if window.fit_canvas_to_parent {
+        Transform::IDENTITY
+    } else {
         let zoom = fullscreen_modal_size(view, pixels_per_unit).x / PLAYFIELD_WIDTH;
-        world_transform = Transform::from_scale(Vec3::new(zoom, zoom, 1.0));
+        Transform::from_scale(Vec3::new(zoom, zoom, 1.0))
+    };
+    if field_panel_active {
+        world_transform = modal_transform;
     }
     for (mut transform, mut visibility, world, modal) in &mut roots {
         *transform = if modal.is_some() {
-            let zoom = fullscreen_modal_size(view, pixels_per_unit).x / PLAYFIELD_WIDTH;
-            Transform::from_scale(Vec3::new(zoom, zoom, 1.0))
+            modal_transform
         } else if world.is_some() {
             world_transform
         } else {

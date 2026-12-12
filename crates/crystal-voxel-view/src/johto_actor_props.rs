@@ -438,17 +438,6 @@ pub(crate) fn prop_kind_for_source(source: &str) -> Option<PropKind> {
                 PropKind::ExactSpecies(id)
             });
         }
-        // A party member's letter comes from its DVs. Generic UNOWN actors
-        // and displays retain their original model when no form is supplied.
-        if !display
-            && art == "icon_monster"
-            && let Some([letter]) = species.strip_prefix("UNOWN_").map(str::as_bytes)
-            && letter.is_ascii_uppercase()
-        {
-            return Some(PropKind::ExactSpecies(
-                Species::Unown(*letter - b'A').name(),
-            ));
-        }
         // Only the explicitly published bedroom ornament receives a board.
         // The raw Surf avatar and actual mounted Pikachu keep their own paths.
         if display && species == "PIKACHU" && art == "surfing_pikachu" {

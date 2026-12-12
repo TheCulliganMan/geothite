@@ -1,8 +1,10 @@
 # Deploy Geothite multiplayer
 
-The live browser game serves [The Northstar Survey](https://geothite.ryanculligan.com/?view=2d)
-in native 2D. See the [November 20 Fair Patrols release](#minnesota-fair-patrols-release-2026-11-20)
-for the exact pack, image, verification scope and rollback command.
+The browser game serves [North Star](https://geothite.ryanculligan.com/#play).
+Build [First Light](minnesota-score.md#rebuilding-first-light) from the
+[Friend pair](game-content.md#josies-field-test) with its matching client.
+Supply the standard First Light pack as the server input. The served campaign must
+match the hosted output byte for byte.
 
 ## Requirements
 
@@ -37,7 +39,7 @@ curl --fail http://localhost:3003/v1/clock
 
 Open `http://localhost:3003` for local play. The view chooser swaps supported renderers in the same
 running game, preserving position, dialogue, menus, battles, and saves. Minnesota
-offers **2D / TUI**; packs that support 3D also show **3D**. Direct
+offers **3D / 2D / TUI** and defaults to 3D on a fresh profile. Direct
 links use `?view=2d`, `?view=3d`, or `?view=tui`; `/tui` and `/tui/` select the
 same terminal renderer. See [web renderer views](tui.md). Remote browser play requires HTTPS
 for the per-player Web Lock. The browser obtains its identity automatically

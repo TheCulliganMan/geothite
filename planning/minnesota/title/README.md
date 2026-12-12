@@ -22,22 +22,23 @@ Birchit takes a bite, Pouchid raises its cone with a folded leaf and
 Kindlit licks the soft serve. Kindlit’s ear flames grow in the cold
 on the two accents at ticks 1,280 and 1,300. Pouchid jumps in surprise.
 
-*Undertow* opens with a sliding note and an echo from the left. A low
-part takes the melody on the ice. The pulses trade short phrases on the
-bridge and at the fair. Kettlurk surfaces in five groups of three beats,
-with a break for lightning. The flag appears at tick 2,060. The film
-ends on a sustained A in the bass. After ten silent ticks the chime
+*Ice-Out* opens with a leap from G to D over a low G. The drums drop
+out on the ice and return on the bridge. At the fair, the melody turns
+to major over a walking bass. The opening call returns underwater before
+Kettlurk surfaces. The flag appears at tick 2,060. The film ends on a
+sustained A in the bass. After ten silent ticks the chime
 and *Headwaters* start together at tick 2,240. The title opens with
 A–F–G–D over a low D. The melody answers an octave lower before the
 half-time backbeat enters. Near the end of the loop, the second pulse
 echoes the call on the left and then the right. The bass stays centered.
 
-`keepsakes_score/undertow.score` uses the four-channel score format and
-cartridge mixer of *Spark Plug*, the Minnesota trainer theme. Each
-subdivision lasts five LCD ticks. `keepsakes_score.rs` renders 2,230
-ticks once and pads the rest of the 180-tick reveal with silence. The
-shell caches 1,653,911 stereo frames at 44,100 Hz. A still-title start
-skips the film score.
+`MinnesotaTune::ICE_OUT` reads `minnesota_music/ice_out.score` with the
+same four-channel score format and cartridge mixer as *Spark Plug*, the
+Minnesota trainer theme. Each subdivision lasts five LCD ticks.
+The film player in `keepsakes_score.rs` renders 2,230 ticks of music
+and pads the last ten ticks of the reveal with silence. The shell caches
+1,653,911 stereo frames at 44,100 Hz. A still-title start skips the film
+score.
 
 The title theme and entrance chime are decoded before the opening
 starts. With *Headwaters*, the chime plays at 18% gain with a short

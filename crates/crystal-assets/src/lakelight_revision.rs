@@ -95,7 +95,7 @@ pub fn build_lakelight_revision(
     )
 }
 
-fn install(pack: &mut CompiledGamePack) -> Result<()> {
+pub(crate) fn install(pack: &mut CompiledGamePack) -> Result<()> {
     let data = &pack.data;
     crate::modern_move_split_modpack::verify_modern_categories(data)?;
     ensure!(

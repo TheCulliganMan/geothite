@@ -140,6 +140,26 @@ function addSounds(document) {
   }
 }
 
+// Older exports supply the card labels, region options and species copy.
+// Keep filter values, links and embedded data intact across editions.
+function updateRegion(document) {
+  const rename = value => value.replace(/\bMinnesota\b/g, 'North Star');
+  const text = document.createTreeWalker(document, document.defaultView.NodeFilter.SHOW_TEXT);
+  while (text.nextNode()) {
+    const node = text.currentNode;
+    if (node.data.includes('Minnesota') && !node.parentElement.matches('script, style')) {
+      node.data = rename(node.data);
+    }
+  }
+  const description = document.querySelector('meta[name=description]');
+  if (description) description.content = rename(description.content);
+  for (const name of ['aria-label', 'alt', 'title', 'data-search', 'data-location-search']) {
+    for (const element of document.querySelectorAll(`[${name}*="Minnesota"]`)) {
+      element.setAttribute(name, rename(element.getAttribute(name)));
+    }
+  }
+}
+
 function stage(file, page) {
   const path = join(output, file);
   let dom = new JSDOM(readFileSync(path, 'utf8'));
@@ -152,6 +172,7 @@ function stage(file, page) {
   const { document } = dom.window;
   if (page === 'entry') updateEntry(document);
   if (page === 'moves') updateMoves(document);
+  updateRegion(document);
   addSounds(document);
   document.documentElement.setAttribute('data-northstar', '');
   required(document, 'meta[name=theme-color]').content = '#0b0f1b';

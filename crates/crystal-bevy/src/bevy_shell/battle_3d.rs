@@ -2015,14 +2015,12 @@ fn publish_immersive_battle_canvas(
         return;
     }
     #[cfg(feature = "fullscreen-scaling")]
-    let pixels_per_unit =
-        fullscreen_pixels_per_world_unit(physical, window.scale_factor()) * window.scale_factor();
+    let (size, _) = fullscreen_view(window, physical);
     #[cfg(not(feature = "fullscreen-scaling"))]
-    let pixels_per_unit = (physical / Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)).min_element();
-    let size = physical / pixels_per_unit;
+    let size = physical / (physical / Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)).min_element();
     canvas.set_if_neq(crystal_render_api::VisualBattleCanvas {
         size,
-        physical_size: (size * pixels_per_unit).round().as_uvec2(),
+        physical_size: physical.as_uvec2(),
     });
 }
 
@@ -2446,11 +2444,12 @@ Visibility::Hidden,),
         return;
     }
     #[cfg(feature = "fullscreen-scaling")]
-    let pixels_per_unit =
-        fullscreen_pixels_per_world_unit(physical, window.scale_factor()) * window.scale_factor();
+    let (view, pixels_per_unit) = fullscreen_view(window, physical);
     #[cfg(not(feature = "fullscreen-scaling"))]
-    let pixels_per_unit = (physical / Vec2::new(640.0, 576.0)).min_element();
-    let view = physical / pixels_per_unit;
+    let (view, pixels_per_unit) = {
+        let pixels_per_unit = (physical / Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)).min_element();
+        (physical / pixels_per_unit, pixels_per_unit)
+    };
     // Leave the battle itself room between the native panels. Filling the
     // entire width with enlarged source glyphs squeezed small Pokémon into
     // a narrow strip, especially on the 4:3 native viewport.

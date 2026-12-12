@@ -73,10 +73,23 @@ button.primary:enabled:hover { filter: brightness(1.1); }
 #game-stage {
   position: fixed;
   inset: var(--bar-height) 0 var(--control-deck-height);
-  background: #000;
+  container-type: size;
+  background: var(--shell);
   overflow: hidden;
   touch-action: none;
 }
+/* Bevy fits its drawing buffer to the parent. Keep that parent and the
+   loading scene on the same 160 × 144 grid, inside the available controls. */
+#game-screen, #loading {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, 100cqh * 10 / 9);
+  height: min(100cqh, 90cqw);
+  overflow: hidden;
+  isolation: isolate;
+}
+#game-screen { background: #000; }
 #game-stage canvas {
   display: block;
   width: 100% !important;
@@ -86,9 +99,6 @@ button.primary:enabled:hover { filter: brightness(1.1); }
   touch-action: none;
 }
 #loading {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
   background: var(--shell);
   container-type: size;
 }

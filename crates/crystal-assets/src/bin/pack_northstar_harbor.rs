@@ -5,12 +5,24 @@ use std::process::Command;
 
 use anyhow::{Result, ensure};
 
+// Publishing uses the notes, while the Explorer also uses the captions.
+#[allow(dead_code)]
+#[path = "../../examples/prairie_score/catalog.rs"]
+mod catalog;
+
 fn main() -> Result<()> {
-    let paths: Vec<_> = std::env::args_os().skip(1).map(PathBuf::from).collect();
-    let [raw_parent, hosted_parent, score, raw, hosted] = paths.as_slice() else {
-        anyhow::bail!(
-            "usage: pack_northstar_harbor RAW_WILDS HOSTED_WILDS HARBOR_V11 RAW_OUTPUT HOSTED_OUTPUT"
-        );
+    let mut args = std::env::args_os().skip(1).peekable();
+    let first_light = args.next_if(|arg| arg == "--first-light").is_some();
+    let ice_out = !first_light && args.next_if(|arg| arg == "--ice-out").is_some();
+    let paths: Vec<_> = args.map(PathBuf::from).collect();
+    let (raw_parent, hosted_parent, donor, raw, hosted) = match paths.as_slice() {
+        [standard, browser, raw, hosted] if first_light => (standard, browser, None, raw, hosted),
+        [standard, browser, score, raw, hosted] if !first_light => {
+            (standard, browser, Some(score), raw, hosted)
+        }
+        _ => anyhow::bail!(
+            "usage: pack_northstar_harbor --first-light RAW_FRIEND HOSTED_FRIEND RAW_OUTPUT HOSTED_OUTPUT or [--ice-out] RAW_WILDS HOSTED_WILDS SCORE RAW_OUTPUT HOSTED_OUTPUT"
+        ),
     };
     ensure!(raw != hosted, "choose separate raw and hosted outputs");
     for path in [raw, hosted] {
@@ -26,11 +38,26 @@ fn main() -> Result<()> {
             path.display()
         );
     }
-    let editions = crystal_assets::build_northstar_harbor_revision(
-        &crystal_assets::read_loaded_verified_compiled_game_pack(raw_parent)?,
-        &crystal_assets::read_loaded_verified_compiled_game_pack(hosted_parent)?,
-        &crystal_assets::read_loaded_verified_compiled_game_pack(score)?,
-    )?;
+    let standard = crystal_assets::read_loaded_verified_compiled_game_pack(raw_parent)?;
+    let browser = crystal_assets::read_loaded_verified_compiled_game_pack(hosted_parent)?;
+    let editions = if let Some(score) = donor {
+        let build = if ice_out {
+            crystal_assets::build_northstar_ice_out_revision
+        } else {
+            crystal_assets::build_northstar_harbor_revision
+        };
+        build(
+            &standard,
+            &browser,
+            &crystal_assets::read_loaded_verified_compiled_game_pack(score)?,
+        )?
+    } else {
+        let album: Vec<_> = catalog::tracks()
+            .map(|track| track.cue)
+            .chain(catalog::other_themes())
+            .collect();
+        crystal_assets::build_northstar_first_light_revision(&standard, &browser, &album)?
+    };
     for (pack, path) in editions.into_iter().zip([raw, hosted]) {
         ensure!(!path.try_exists()?, "file exists at {}", path.display());
         pack.write_preserving_storage(path)?;

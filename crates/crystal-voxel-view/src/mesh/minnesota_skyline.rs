@@ -58,7 +58,7 @@ pub(super) fn append(
         ("MnInternationalFalls", [23, 9]) => roof.survey_beacon(),
         ("MnBemidji", [10, 9]) => roof.winter_garden(),
         ("MnBrainerd", [12, 35]) => roof.sailboat(COPPER),
-        ("MnLeechLake", [9, 35]) => roof.walleye(),
+        ("MnLeechLake", [9, 35]) => roof.compass_rose(),
         ("MnBoundaryWaters", [43, 19]) => roof.canoe(),
         ("MnMaraisCedarApproach", [30, 9]) => roof.moth_lantern(),
         ("MnEly", [25, 13]) => roof.league_cup(),

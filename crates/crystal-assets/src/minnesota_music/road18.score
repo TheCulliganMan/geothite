@@ -3,7 +3,7 @@
 @master 3
 @pulse 2 1
 @mix 9 7 3 0
-D5>F5:4 D5:3 -:2 A4:3~     | -:3 A#3:3 D4:2 C4:3 -            | -:4 A#2:4 F3:3 - | ....b.....c.
+D5>F5:4 D5:3 -:2 A4:3~     | -:4 A#3:3. F4 C4:3 -             | - A#2:6 - F3:4   | ...cu...b...
 @loop
 // Wings up • a long turn over the water, two quiet taps on the piling
 @pulse 2 1

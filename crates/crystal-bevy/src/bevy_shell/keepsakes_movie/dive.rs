@@ -1,9 +1,7 @@
 //! Crossing the waterline, then looking up through the reeds at Kettlurk.
 use image::{Rgba, RgbaImage};
 
-use super::super::keepsakes_lake::{
-    self as lake, BLUE, ICE, Ink, LAKE, MIST, NIGHT, PINE, bar, put,
-};
+use super::super::keepsakes_lake::{self as lake, BLUE, ICE, Ink, LAKE, MIST, NIGHT, put};
 use super::super::northstar_title_creature::Creature;
 use super::{mix, smooth, starlight};
 
@@ -35,28 +33,21 @@ pub(super) fn draw(out: &mut RgbaImage, creature: &Creature, age: i32) {
         approach(out, creature, age, surge);
     }
     if age < 138 {
-        school(out, age);
+        silt(out, age);
     }
     lake::bubbles(out, age + surge / 8);
 }
 
-fn school(out: &mut RgbaImage, age: i32) {
-    for i in 0..16 {
+// A pressure wave scatters the suspended flecks as Kettlurk rises.
+fn silt(out: &mut RgbaImage, age: i32) {
+    for i in 0..32 {
         let dir = if i % 2 == 0 { -1 } else { 1 };
-        let flee = (age - 48 - i % 5 * 5).max(0);
-        let x = 80 + dir * (8 + i * 19 % 65 - age / 4 + flee * flee / 22);
-        let y = 33 + i * 43 % 59 + swells(i * 13, age / 2) / 3 + (i % 3 - 1) * flee * flee / 61;
-        let r = if i % 3 == 0 { 4 } else { 3 };
-        let c = if y > 55 { NIGHT } else { PINE };
-        let face = if flee > 3 { dir } else { -dir };
-        bar(out, x - r, y, 2 * r + 1, c);
-        bar(out, x - r + 2, y - 1, 2 * r - 2, c);
-        bar(out, x - r + 1, y + 1, 2 * r - 1, c);
-        bar(out, x - 1, y - 2, 3, BLUE);
-        put(out, x + face * (r - 1), y, ICE);
-        let flick = (age / 4 + i) % 3 - 1;
-        for v in -2i32..=2 {
-            put(out, x - face * (r + 1 + v.abs()), y + v + flick, c);
+        let drift = (age - 48 - i % 5 * 5).max(0).pow(2);
+        let x = 80 + dir * (8 + i * 19 % 65 + drift / 24) + swells(i * 13, age / 2);
+        let y = 22 + i * 43 % 87 + age / 6 - drift / (26 + i);
+        put(out, x, y, if i % 3 == 0 { ICE } else { BLUE });
+        if i % 5 == 0 {
+            put(out, x + dir, y + 1, RIM);
         }
     }
 }

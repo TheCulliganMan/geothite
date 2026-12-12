@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 
 const base = new URL('/', process.argv[2] || 'http://127.0.0.1:3047');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname));
+const shell = new URL(process.env.NORTHSTAR_MOUNT === '/northstar/' ? '/northstar/' : '/', base);
 const browser = await chromium.launch({ channel: process.env.NORTHSTAR_CHROME || undefined });
 
 async function check(mobile) {
@@ -28,9 +29,9 @@ async function check(mobile) {
   const press = locator => mobile ? locator.tap() : locator.click();
   const companion = async name => (await page.waitForSelector('iframe[data-section=' + name + ']:visible')).contentFrame();
   // An old bookmark should open the same section as the current link.
-  const entryUrl = new URL(mobile ? '/#pokedex' : '/northstar/#pokedex', base);
+  const entryUrl = mobile ? new URL('#pokedex', shell) : new URL('/northstar/#pokedex', base);
   await page.goto(entryUrl.href, { waitUntil: 'commit' });
-  await page.waitForURL(new URL('/#pokedex', base).href);
+  await page.waitForURL(new URL('#pokedex', shell).href);
   const dex = await companion('pokedex');
   const entry = dex.locator('.main-nav .dex-effects');
   await entry.waitFor();
@@ -39,11 +40,15 @@ async function check(mobile) {
   await dex.waitForFunction(() => document.querySelectorAll('.pokemon-card:not([hidden])').length === 1);
   await press(entry);
   const sounds = await companion('sounds');
-  assert.equal(page.url(), new URL('/#pokedex/effects', base).href);
+  assert.equal(page.url(), new URL('#pokedex/effects', shell).href);
   const back = sounds.getByRole('button', { name: 'Back to Pokédex' });
   await back.waitFor();
   assert.equal(await sounds.locator('[data-tab=effects]').getAttribute('aria-pressed'), 'true');
-  assert.equal(await sounds.locator('.track').count(), 155);
+  const catalog = JSON.parse(await sounds.locator('#catalog').textContent());
+  const iceOut = catalog.some(t => t.id === 'MUSIC_MN_KEEPSAKES_OPENING');
+  const firstLight = catalog.some(t => t.id === 'MUSIC_MN_FRIEND');
+  // The Wilds script omits three fairground effects from the older edition.
+  assert.equal(await sounds.locator('.track').count(), firstLight ? 176 : iceOut ? 152 : 155);
   assert.equal(await sounds.locator('#before, #after').count(), 0);
   await press(sounds.locator('#loop'));
   await press(sounds.locator('#play'));
@@ -90,7 +95,7 @@ async function check(mobile) {
   assert.equal(await page.locator('iframe[data-section=sounds]').count(), 1);
   assert.equal(paths.filter(path => path === '/northstar/sounds/').length, 1);
 
-  await page.goto(base + '#sounds/MUSIC_MN_HEADWATERS');
+  await page.goto(shell + '#sounds/MUSIC_MN_HEADWATERS');
   await sounds.getByRole('heading', { name: 'Headwaters' }).waitFor();
   const repeat = sounds.locator('#loop');
   if (await repeat.getAttribute('aria-pressed') === 'true') await press(repeat);
@@ -116,11 +121,52 @@ async function check(mobile) {
   assert.equal(await sounds.locator('.playing').count(), 1);
   console.log('Headwaters opening and loop return passed', mobile ? 'on solo bass' : 'in the full mix');
 
+  if (iceOut) {
+    const songs = catalog.filter(t => t.kind === 'music');
+    assert.equal(songs.length, firstLight ? 83 : 80);
+    assert.ok(songs.every(t => t.id.startsWith('MUSIC_MN_') && t.chart));
+    for (const [cue, name, loops] of [
+      ['KEEPSAKES_OPENING', 'Ice-Out', false],
+      ['FIRST_PAGE', 'First Page', true],
+      ['PROFESSOR', 'Then It Winked', true],
+      ['REED', 'Second Guess', true],
+      ['DARE_YOU_TWICE', 'Dare You Twice', true],
+      ['EYES_UP', 'Eyes Up', true],
+      ['CHALLENGE', 'Across the Tracks', true],
+      ['LEGENDARY', 'The River Runs Both Ways', true],
+      ['LONG_WAY_HOME', 'Long Way Home', true],
+      ['HEAL', 'Right as Rain', false],
+      ...(firstLight ? [
+        ['FRIEND', 'Six Frames Left', true],
+        ['FRIEND_BATTLE', 'Hold Still!', true],
+        ['GRAND_MARAIS', 'Canvas Sails', true],
+        ['ARTIST_POINT', 'Harbor Lights', true],
+        ['FOUR_FRONTS', 'Four Fronts', true],
+      ] : []),
+    ]) {
+      await page.goto(shell + '#sounds/MUSIC_MN_' + cue);
+      await sounds.getByRole('heading', {name, exact: true}).first().waitFor();
+      await press(sounds.getByRole('button', { name: 'Score', exact: true }));
+      assert.equal(await score.locator('#hearLoop').isVisible(), loops);
+      assert.equal(await score.locator('#refrain').isVisible(), loops);
+      await press(score.locator('#opening'));
+      await sounds.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 0.12);
+      await press(score.locator('#exitScore'));
+    }
+    console.log(firstLight ? 'First Light openings passed, including Josie, Grand Marais and the Elite Four' :
+      'Film, creator, professor, rival, approaches, legendary, credits and healing passed');
+  }
+
   await page.goto(new URL('/pokedex/moves.html', base).href);
   await page.fill('#move-search', 'X-Scissor');
   await press(page.locator('#x_scissor .dex-effects'));
   const panel = page.frameLocator('.dex-player iframe');
   await panel.locator('.back-to-dex').waitFor();
+  if (firstLight) {
+    assert.deepEqual(await panel.locator('.track').evaluateAll(rows => rows.map(row => row.id)),
+      ['row-SFX_COMET_PUNCH', 'row-SFX_CUT']);
+    await press(panel.locator('#row-SFX_CUT'));
+  }
   assert.equal(await panel.locator('#name').innerText(), 'Cut');
   await press(panel.locator('#play'));
   await panel.locator('#wave .heard').first().waitFor({ state: 'attached' });

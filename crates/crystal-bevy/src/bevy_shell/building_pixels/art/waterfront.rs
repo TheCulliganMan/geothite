@@ -5,16 +5,16 @@ use super::{
     SLATE, SNOW, Sprite,
 };
 
-const FISH: &[&str] = &[
-    "              oooo    ",
-    "         ooooo=###oo  ",
-    "oo     oo+++#=#++#+#o ",
-    "o#ooo#o++####=#o##+#oo",
-    "o+######+###=#=#+++++o",
-    " o====#=###==#==##ooo ",
-    "o#ooo.o======#++oo    ",
-    "oo     ooooo==oo      ",
-    "            oo        ",
+const SLOOP: &[&str] = &[
+    "          o###o       ",
+    "         +o           ",
+    "       +++o=#         ",
+    "      ++++o=##        ",
+    "    ++++++o=###       ",
+    "  oooooooooooooooooo  ",
+    "   o==###########=o   ",
+    "    oooooooooooooo    ",
+    " +++   +++++    ++++  ",
 ];
 
 impl Sprite {
@@ -126,7 +126,7 @@ impl Sprite {
             self.motif(
                 c - 11,
                 y - 15,
-                FISH,
+                SLOOP,
                 [
                     LINE,
                     p[1],

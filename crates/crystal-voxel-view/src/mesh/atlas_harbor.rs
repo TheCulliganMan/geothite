@@ -4,7 +4,7 @@
 use bevy::prelude::{IVec2, UVec2};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use super::{GridGeometry, TerrainMeshData, atlas_art, outdoor_water};
+use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, atlas_art, outdoor_water};
 
 const DULUTH: &str = "MnDuluth";
 const MARAIS: &str = "MnGrandMarais";
@@ -193,6 +193,20 @@ struct Landmark {
     yaw: f32,
 }
 
+impl Landmark {
+    fn append(self, surface: &mut SurfaceMeshData, base: [f32; 3], scale: [f32; 3]) -> bool {
+        // Sample the wind direction once at the mooring in movement squares.
+        // A cropped terrain rebuild changes the local base, never this phase.
+        // Only these two hulls are entirely pigment, including the rigging.
+        let phase = if matches!(self.key, "skiff" | "sailboat") {
+            1. + (self.x * 0.58 - self.z * 0.46).rem_euclid(std::f32::consts::TAU)
+        } else {
+            0.
+        };
+        atlas_art::append_with_phase(surface, self.key, base, scale, self.yaw, phase)
+    }
+}
+
 const fn berth(key: &'static str, x: f32, z: f32, size: f32, yaw: f32) -> Landmark {
     Landmark {
         key,
@@ -204,13 +218,10 @@ const fn berth(key: &'static str, x: f32, z: f32, size: f32, yaw: f32) -> Landma
 }
 
 // The southern fishing dock faces the town from its own granite breakwater.
-// Leave the centre of the channel open below the keeper's porch. The pair
-// of chicks follow a little astern of the swimming adult.
+// Leave the centre of the channel open below the keeper's porch. Creature
+// sightings belong to the regional roster, never the static scenery.
 const GRAND_MARAIS: &[Landmark] = &[
     berth("sailboat", 7.4, 40.7, 1.26, 0.4),
-    berth("loon", 14.58, 38.78, 1.08, 2.74),
-    berth("chick", 15.30, 38.56, 1.05, 2.66),
-    berth("chick", 15.70, 38.26, 0.94, 2.73),
     berth("cutter", 24.4, 40.84, 0.93, 1.57),
     berth("pier", 26.35, 40.71, 1., 0.),
     berth("skiff", 28.07, 40.62, 1.09, -1.39),
@@ -221,9 +232,6 @@ const GRAND_MARAIS: &[Landmark] = &[
     berth("boulders", 31.57, 41.69, 0.94, 0.28),
     berth("boulders", 32.43, 41.27, 0.58, 0.5),
     // A second small landing along the east-facing boardwalk.
-    berth("loon", 40.9, 15.28, 1.05, 1.85),
-    berth("chick", 41.25, 16.04, 1.04, 1.73),
-    berth("chick", 40.84, 16.39, 0.91, 1.31),
     berth("sailboat", 42.15, 19.56, 1.09, -0.29),
     berth("pier", 42.58, 21.76, 0.97, std::f32::consts::FRAC_PI_2),
     berth("skiff", 42.42, 23.27, 0.99, 0.14),
@@ -419,13 +427,7 @@ fn append_fleet(
         ];
         let width = site.size * 2. * grid.tile_width;
         let height = site.size * 2. * grid.tile_height;
-        atlas_art::append(
-            &mut mesh.solid,
-            site.key,
-            base,
-            [width, height, height],
-            site.yaw,
-        );
+        site.append(&mut mesh.solid, base, [width, height, height]);
     }
 }
 
@@ -507,11 +509,64 @@ mod tests {
     }
 
     #[test]
+    fn superior_heave_is_rigid_and_stays_inside_the_waterline() {
+        let mut phases = Vec::new();
+        for site in landmarks().chain(GRAND_MARAIS.iter().copied()) {
+            let mut fixed = SurfaceMeshData::default();
+            let mut placed = SurfaceMeshData::default();
+            let scale = [16. * site.size; 3];
+            assert!(atlas_art::append(
+                &mut fixed, site.key, [0.; 3], scale, site.yaw
+            ));
+            assert!(site.append(&mut placed, [0.; 3], scale));
+            if !matches!(site.key, "skiff" | "sailboat") {
+                assert_eq!(fixed, placed, "{} must stay fixed", site.key);
+                continue;
+            }
+            let phase = placed.uvs[0][1];
+            assert!(phase > 0. && !phases.contains(&phase));
+            phases.push(phase);
+            for uv in &mut fixed.uvs {
+                assert_eq!(*uv, crate::scenery_finish::ATLAS_PAINT_UV);
+                uv[1] = phase;
+            }
+            assert_eq!(placed, fixed, "{} changed beyond its phase", site.key);
+            let mut cropped = SurfaceMeshData::default();
+            assert!(site.append(&mut cropped, [24., -2., 48.], scale));
+            assert_eq!(placed.uvs, cropped.uvs);
+            // The two wave amplitudes in grass_vertex.wesl are fractions of
+            // an 8px tile. Neither extreme crosses a ring of the painted hull.
+            let travel = (0.036 + 0.011) * 8.;
+            let points = &placed.positions;
+            assert!(points.iter().any(|p| p[1] < -travel));
+            assert!(points.iter().any(|p| p[1] > travel));
+            assert!(points.iter().all(|p| p[1].abs() > travel), "{}", site.key);
+        }
+        assert_eq!(phases.len(), 7);
+    }
+
+    #[test]
     fn transformed_models_clear_all_walking_and_surf_squares() {
-        let mut surface = super::super::SurfaceMeshData::default();
+        let mut surface = SurfaceMeshData::default();
         let duluth = landmarks().map(|site| (site, CITY));
         let marais = GRAND_MARAIS.iter().copied().map(|site| (site, NORTH_SHORE));
         for (site, size) in duluth.chain(marais) {
+            assert!(
+                matches!(
+                    site.key,
+                    "liftBridge"
+                        | "lighthouse"
+                        | "pier"
+                        | "boulders"
+                        | "cutter"
+                        | "sailboat"
+                        | "skiff"
+                        | "laker"
+                        | "buoy"
+                ),
+                "only structures, rocks and marine equipment belong in the harbor mesh: {}",
+                site.key
+            );
             let first = surface.positions.len();
             assert!(
                 atlas_art::append(

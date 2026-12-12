@@ -2,7 +2,7 @@
 // Lights on the Canadian bank. The last three notes travel back downstream.
 @master 3
 @mix 8 6 3 0
-B4:3 A4 G4:5~ -:3            | -:4 E4:3~ - B3:2 D#4 -         | E2:6 -:2 B2:3 - | ....b.......
+B4:3 A4 G4:4 -:4             | -:2 B3:2 E4:4 F#4:2 D#4:2      | E2:5 - C3:2 B2:4 | ....b...h...
 @loop
 // The near bank • the fourth beat of a long phrase falls into the next bar
 @mix 9 7 3 0

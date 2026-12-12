@@ -8,6 +8,36 @@ use super::{GridGeometry, SurfaceMeshData, TerrainMeshData};
 
 #[path = "glacier_viaduct.rs"]
 mod viaduct;
+pub(crate) use viaduct::origin as rail_origin;
+
+// In earlier packs a station can exist without any track behind it. Check
+// the same source drawings as the deck before showing cars at a platform.
+pub(crate) fn has_track(frame: &VisualWorldFrame, p: IVec2, point: [f32; 3]) -> bool {
+    if p.min_element() < 0 || p.cmpge(frame.grid_size.as_ivec2()).any() {
+        return false;
+    }
+    if !viaduct::platform(point) {
+        return true;
+    }
+    let (x, y) = (p.x as u32, p.y as u32);
+    let owner = frame.scenery_map_at(x, y);
+    let local = frame.scenery_grid_origin_at(x, y) + p;
+    let Some(kind) = track(owner, local.x.div_euclid(4), local.y.div_euclid(4)) else {
+        return false;
+    };
+    let here = |tile: &&VisualTile| tile.column == x && tile.row == y;
+    let index = y as usize * frame.grid_size.x as usize + x as usize;
+    frame
+        .tiles
+        .get(index)
+        .filter(here)
+        .or_else(|| frame.tiles.iter().find(here))
+        .is_some_and(|tile| {
+            drawing(owner, kind, &tile.source).is_some_and(|art| {
+                art.get(usize::from(tile.source.subtile_row)) == Some(&tile.source.tile_index)
+            })
+        })
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum End {

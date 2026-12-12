@@ -3123,16 +3123,22 @@ fn load_oak_intro_frame(
     if let Some(frame) = northstar_cast::portrait(asset_root, asset_id, images)? {
         return Ok(frame);
     }
-    let battle_sprite =
-        asset_id.starts_with("battle-trainer:") || asset_id.starts_with("battle-player:");
+    let (source, palette) = load_portrait_source(asset_root, asset_id)?;
+    Ok(upload_palette_portrait(asset_id, source, &palette, images))
+}
+
+fn load_portrait_source(
+    asset_root: &AssetRoot,
+    asset_id: &str,
+) -> Result<(image::RgbaImage, Palette)> {
     let (image_path, palette_path, player_palette) = oak_intro_asset_paths(asset_root, asset_id)?;
     let source = crate::open_runtime_image(&image_path)
-        .with_context(|| format!("decode Oak intro PNG {}", image_path.display()))?
-        .to_rgba8();
+        .with_context(|| format!("decode portrait PNG {}", image_path.display()))?
+        .into_rgba8();
     let (width, height) = source.dimensions();
     if width == 0 || height == 0 {
         anyhow::bail!(
-            "Oak intro asset {asset_id} has invalid dimensions {}x{}",
+            "portrait asset {asset_id} has invalid dimensions {}x{}",
             width,
             height
         );
@@ -3142,35 +3148,39 @@ fn load_oak_intro_frame(
     } else {
         load_gbcpal_palette(&palette_path)?
     };
-    let frame_width = width as usize;
-    let frame_height = height as usize;
-    let mut data = vec![0_u8; frame_width * frame_height * 4];
-    // Trainer PNGs carry their authored RGB palette; player backpics are
-    // grayscale. Recover the source index before applying battle transparency.
-    for (source_pixel, target) in source.pixels().zip(data.chunks_exact_mut(4)) {
-        let index = pokemon_palette_index(source_pixel, &palette);
-        if source_pixel[3] == 0 || (battle_sprite && index == 0) {
-            continue;
-        }
-        target[..3].copy_from_slice(&palette[index]);
-        target[3] = 255;
+    Ok((source, palette))
+}
+
+fn upload_palette_portrait(
+    asset_id: &str,
+    mut source: image::RgbaImage,
+    palette: &Palette,
+    images: &mut Assets<Image>,
+) -> SpriteFrame {
+    let battle_sprite =
+        asset_id.starts_with("battle-trainer:") || asset_id.starts_with("battle-player:");
+    // Trainer PNGs use their authored RGB palette, player backpics grayscale.
+    for pixel in source.pixels_mut() {
+        let index = pokemon_palette_index(pixel, palette);
+        pixel.0[..3].copy_from_slice(&palette[index]);
     }
-    let mut image = Image::new(
-        Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        data,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::default(),
-    );
-    image.sampler = ImageSampler::nearest();
-    Ok(SpriteFrame {
-        handle: images.add(image),
-        size: Vec2::new(width as f32, height as f32),
-    })
+    // Four-ink portraits use the same white for the backdrop and details
+    // inside the outline. Only key the exterior when the PNG has no mask.
+    if battle_sprite && source.pixels().all(|pixel| pixel[3] == 255) {
+        let pixels = source.as_raw().as_chunks::<4>().0;
+        let background = crystal_assets::sprite_mask::background(
+            source.width() as usize,
+            source.height() as usize,
+            None,
+            |i| pixels[i][..3] == palette[0],
+        );
+        for (pixel, clear) in source.pixels_mut().zip(background) {
+            if clear {
+                pixel[3] = 0;
+            }
+        }
+    }
+    northstar_cast::upload(source, 1.0, images)
 }
 
 fn oak_intro_asset_paths(
@@ -3305,7 +3315,7 @@ fn load_pokemon_animation_frame(
     copy_pokemon_frame_rgba(
         &source,
         &species_id,
-        (frame_width, frame_height),
+        side,
         source_y,
         &source_palette,
         &palette,
@@ -3435,43 +3445,39 @@ fn gbc_color_to_rgb(value: u16) -> [u8; 3] {
 fn copy_pokemon_frame_rgba(
     source: &image::RgbaImage,
     species: &str,
-    (frame_width, frame_height): (usize, usize),
+    side: PokemonSpriteSide,
     source_y: usize,
     source_palette: &Palette,
     palette: &Palette,
     target: &mut [u8],
 ) {
-    let mut palette_indices = vec![0usize; frame_width * frame_height];
-    let mut source_opaque = vec![false; frame_width * frame_height];
-    for row in 0..frame_height {
-        for col in 0..frame_width {
-            let source_pixel = source.get_pixel(col as u32, (source_y + row) as u32);
-            let index = row * frame_width + col;
-            source_opaque[index] = source_pixel[3] != 0;
-            palette_indices[index] = pokemon_palette_index(source_pixel, source_palette);
-        }
-    }
+    use crystal_assets::sprite_mask;
 
-    let keyed_species = (palette_indices[0] == 0).then_some(species);
-    let transparent = crystal_assets::sprite_mask::background(
-        frame_width,
-        frame_height,
-        keyed_species,
-        |index| source_opaque[index] && palette_indices[index] == palette_indices[0],
-    );
-    for row in 0..frame_height {
-        for col in 0..frame_width {
-            let index = row * frame_width + col;
-            let offset = index * 4;
-            if !source_opaque[index] || transparent[index] {
-                target[offset + 3] = 0;
-                continue;
+    let width = source.width() as usize;
+    let height = width.min(source.height() as usize);
+    let start = source_y * width;
+    let pixels = &source.as_raw().as_chunks::<4>().0[start..start + width * height];
+    let indices: Vec<_> = pixels
+        .iter()
+        .map(|pixel| pokemon_palette_index(&image::Rgba(*pixel), source_palette))
+        .collect();
+    // A frame with its own alpha channel already distinguishes paper from
+    // white markings. Key only fully opaque frames, before shiny recoloring.
+    let clear = pixels.iter().all(|pixel| pixel[3] == 255).then(|| {
+        let paper = |i: usize| indices[i] == 0;
+        match side {
+            PokemonSpriteSide::Front => {
+                sprite_mask::background(width, height, Some(species), paper)
             }
-            let [red, green, blue] = palette[palette_indices[index]];
-            target[offset] = red;
-            target[offset + 1] = green;
-            target[offset + 2] = blue;
-            target[offset + 3] = 255;
+            PokemonSpriteSide::Back => sprite_mask::back_background(width, height, species, paper),
+        }
+    });
+    for (i, pixel) in target.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        if clear.as_ref().is_some_and(|mask| mask[i]) || pixels[i][3] == 0 {
+            *pixel = [0; 4];
+        } else {
+            pixel[..3].copy_from_slice(&palette[indices[i]]);
+            pixel[3] = pixels[i][3];
         }
     }
 }

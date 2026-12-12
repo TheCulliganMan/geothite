@@ -29,6 +29,12 @@ impl GameDataSet {
             }
             "GRUNTM" | "GRUNTF" | "EXECUTIVEM" | "EXECUTIVEF" => "MUSIC_MN_BLACK_ICE",
             "RIVAL1" | "RIVAL2" | "MN_RIVAL_REED" => "MUSIC_MN_DARE_YOU_TWICE",
+            "MN_TRAIL_PHOTOGRAPHER" if id.starts_with("MN_JOSIE_") => {
+                // Josie's first edition used the regional trainer theme.
+                return self
+                    .minnesota_cue(map, "MUSIC_MN_FRIEND_BATTLE")
+                    .or_else(|| self.minnesota_cue(map, "MUSIC_MN_SPARK_PLUG"));
+            }
             _ if crate::is_gym_leader_class(class) => "MUSIC_MN_NO_GROUND_GIVEN",
             _ => "MUSIC_MN_SPARK_PLUG",
         };

@@ -82,7 +82,7 @@ pub(super) fn append(out: &mut SurfaceMeshData, key: &str, center: [f32; 3], sca
         out.normals[i] = (Vec3::from_array(out.normals[i]) / scale)
             .normalize()
             .to_array();
-        out.uvs[i] = crate::scenery_finish::SOURCE_PAINT_UV;
+        out.uvs[i] = crate::scenery_finish::ATLAS_PAINT_UV;
     }
 }
 
@@ -353,6 +353,12 @@ mod tests {
             let scale = [13., 16., 9.];
             append(&mut out, key, center, scale);
             assert!(!out.positions.is_empty() && out.positions.len() < 4 * 160);
+            assert!(
+                out.uvs
+                    .iter()
+                    .all(|&uv| uv == crate::scenery_finish::ATLAS_PAINT_UV),
+                "{key}"
+            );
             assert_eq!(out.indices.len(), out.positions.len() / 4 * 6);
             for [x, y, z] in &out.positions {
                 assert!((x - center[0]).abs() < scale[0] * width * 0.5, "{key}");

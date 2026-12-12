@@ -5,7 +5,7 @@
 use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use super::models::Form::{Balloon, Bloom, Fish, Glider, Kite, Mill, Signals, Snowflake, Wheel};
+use super::models::Form::{Balloon, Bloom, Glider, Kite, Mill, Signals, Sloop, Snowflake, Wheel};
 use super::models::{Design, Form};
 
 pub(super) struct Exhibit {
@@ -126,8 +126,8 @@ pub(super) const EXHIBITS: &[Exhibit] = &[
             [116, 58],
         ],
     ),
-    exhibit("MnGrandMarais", Fish, [0xff7155, 0x14998c], &[[12, 14]]),
-    exhibit("MnLeechLake", Fish, [0x4ea551, 0xffb827], &[[16, 14]]),
+    exhibit("MnGrandMarais", Sloop, [0xff7155, 0x14998c], &[[12, 14]]),
+    exhibit("MnLeechLake", Sloop, [0x4ea551, 0xffb827], &[[16, 14]]),
     exhibit(
         "MnBoundaryWaters",
         Mill(3),

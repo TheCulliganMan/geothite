@@ -668,6 +668,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var cave_portal = false;
     var styled_outdoor_rock = false;
     var source_painted = source_atlas;
+    var atlas_paint = false;
     var source_paving = false;
     var source_road = false;
     var source_fabric = false;
@@ -707,6 +708,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     let timber=vec2<f32>(in.uv.x,in.uv.y-1184.0);
     town_timber=all(timber>=vec2<f32>(0.0)) && all(timber<vec2<f32>(16.0));
     city_source_window = in.uv.y >= 1280.0 && in.uv.y <= 1280.25;
+    atlas_paint = abs(in.uv.x - 86400.0) < 0.5;
     source_road=in.uv.x>=79500.0 && in.uv.x<81500.0
         && in.uv.y>=-5000.0 && in.uv.y< -2000.0;
     source_paving=(in.uv.x>=82500.0 && in.uv.x<84000.0
@@ -1620,10 +1622,23 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
 }
     var shaded = surface.material.base_color.rgb * (indirect_occlusion * ambient_tint * (0.55 * ambient_gain)
         + sun_tint * (0.45 * sun_gain * visibility));
-    // Exterior grove daylight preserves painted colors in cast shade.
-    // Visibility still comes from the real shadow geometry, so
-    // scrolling and orbit cannot move a painted patch of sunlight.
-    if terrain.cave_reveal.z > 0.5 {
+    if atlas_paint {
+        // Studio pigment is fixed across the day. Separate skylight from
+        // direct light so a shaded porch keeps its color under a warm sunset
+        // and the moon leaves the window glass brighter than the siding.
+        // The glass itself has a separate emitter tag. The live map palette
+        // below already carries the clock and stays outside this treatment.
+        let sky_view = clamp(0.5 + 0.5 * surface.world_normal.y, 0.0, 1.0);
+        let fill = mix(vec3<f32>(1.0), ambient_tint, 0.62)
+            * (ambient_gain * mix(0.29, 0.61, sky_view)) * indirect_occlusion;
+        let shade = mix(1.0, visibility, smoothstep(0.55, 0.95, sun_gain));
+        let key = mix(vec3<f32>(1.0), sun_tint, 0.72)
+            * (0.57 * sun_gain * shade * sunlight_facing);
+        shaded = surface.material.base_color.rgb * (fill + key);
+    } else if terrain.cave_reveal.z > 0.5 {
+        // Exterior grove daylight preserves painted colors in cast shade.
+        // Visibility still comes from the real shadow geometry, so
+        // scrolling and orbit cannot move a painted patch of sunlight.
         // Broad sky fill keeps painted detail readable in shade. A modest
         // hemisphere response gives rounded leaves and raised roof courses
         // volume without applying full Lambert shading over authored paint.

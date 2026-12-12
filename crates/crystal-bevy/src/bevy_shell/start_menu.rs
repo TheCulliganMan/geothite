@@ -3530,46 +3530,14 @@ fn spawn_battle_trainer_marker_columns(
     top_left: Vec3,
     columns: Option<u8>,
 ) -> Result<()> {
-    let key = IntroArtKey {
-        asset_id: asset_id.to_string(),
-    };
-    if !rendered_art.intro_cache.contains_key(&key) {
-        let frame = load_oak_intro_frame(asset_root, asset_id, images)
-            .with_context(|| format!("load required battle trainer art {asset_id}"))?;
-        rendered_art.intro_cache.insert(key.clone(), frame);
-    }
-    let frame = rendered_art
-        .intro_cache
-        .get(&key)
-        .cloned()
-        .context("cached battle trainer art disappeared")?;
+    let frame = northstar_cast::battle_frame(rendered_art, asset_root, asset_id, images)
+        .with_context(|| format!("load required battle trainer art {asset_id}"))?;
     let source_scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-    let cropped_size = Vec2::new(
-        columns.map_or(frame.size.x, |count| {
-            f32::from(count) * SOURCE_TILE_SIZE as f32
-        }),
-        frame.size.y,
-    );
-    let display_size = cropped_size * source_scale;
-    let position = Vec3::new(
-        top_left.x + display_size.x * 0.5,
-        top_left.y - display_size.y * 0.5,
-        top_left.z,
-    );
-    let mut portrait = commands.spawn((
-        Sprite {
-            image: frame.handle.clone(),
-            color: Color::WHITE,
-            rect: columns.map(|_| Rect::from_corners(Vec2::ZERO, cropped_size)),
-            custom_size: Some(display_size),
-            ..default()
-        },
-        Transform::from_translation(position),
-        BattleBattlerMarker,
-        BattlePortraitMarker,
-    ));
-    if rendered_art.cast_portraits.contains(asset_root, asset_id) {
-        portrait.insert(northstar_cast::Opponent);
+    let origin = Vec2::new(top_left.x - PLAYFIELD_LEFT, PLAYFIELD_TOP - top_left.y) / source_scale;
+    if let Some(entity) = spawn_battle_portrait(commands, &frame, origin, top_left.z, columns)
+        && rendered_art.cast_portraits.contains(asset_id)
+    {
+        commands.entity(entity).insert(northstar_cast::Opponent);
     }
     Ok(())
 }

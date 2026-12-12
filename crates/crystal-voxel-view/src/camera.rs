@@ -741,6 +741,10 @@ mod tests {
         frame.actors[0].center.x += 0.25;
         assert_eq!(camera.world_pose(&frame, &heights).eye.x, 20.25);
         assert!((camera.world_pose(&frame, &[0.0; 16]).eye.y - (pose.eye.y - 7.0)).abs() < 0.0001);
+        frame.actors[0].source_id = "chris".into();
+        let scale = crate::new_bark_actors::character_scale(&frame.actors[0], frame.tile_size.y);
+        let eye = camera.world_pose(&frame, &heights).eye;
+        assert!((eye.y - 7.0 - 1.20 * 0.85 * scale).abs() < 0.00001);
     }
 
     #[test]

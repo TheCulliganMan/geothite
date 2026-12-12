@@ -1,3 +1,5 @@
+import { savedRendererView } from './view-preference.js';
+
 const VIEW_KEY = 'crystal.display.voxel';
 const ZOOM_KEY = 'crystal.display.zoom';
 const ROTATION_KEY = 'crystal.display.rotation';
@@ -10,12 +12,12 @@ function savedStep(storage, key, defaultValue, maximum) {
 
 export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = false, startIn3D = false }) {
   const allow3D = wasm.crystal_voxel_view_allowed?.() !== false;
-  const default3D = allow3D && wasm.crystal_voxel_view_default?.() === true;
-  const saved = default3D ? (storage.getItem('crystal.display.mode.northstar') ?? '3d') === '3d' : storage.getItem(VIEW_KEY) === 'true';
+  const northstar = allow3D && wasm.crystal_voxel_view_default?.() === true;
+  const saved = northstar ? (savedRendererView(storage, northstar) ?? '3d') === '3d' : storage.getItem(VIEW_KEY) === 'true';
   let enabled = allow3D && !startIn2D && (startIn3D || saved);
-  const defaultZoom = startIn3D || default3D ? 0 : 1;
-  const defaultRotation = startIn3D || default3D ? 7.5 : 0;
-  const defaultPitch = default3D ? 34 : 45;
+  const defaultZoom = startIn3D || northstar ? 0 : 1;
+  const defaultRotation = startIn3D || northstar ? 7.5 : 0;
+  const defaultPitch = northstar ? 34 : 45;
   let zoom = savedStep(storage, ZOOM_KEY, defaultZoom, 5);
   let rotation = savedStep(storage, ROTATION_KEY, defaultRotation, 8);
   let firstPerson = false;
@@ -56,7 +58,7 @@ export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = fal
     if (!allow3D) return;
     enabled = !enabled;
     update();
-    if (!default3D) storage.setItem(VIEW_KEY, String(enabled));
+    if (!northstar) storage.setItem(VIEW_KEY, String(enabled));
     canvas.focus({ preventScroll: true });
   });
   // Use displacement rather than frame time so the world follows the finger.
@@ -143,7 +145,7 @@ export function mountViewToggle(wasm, { button, canvas, storage, startIn2D = fal
     },
     setEnabled(value) {
       enabled = allow3D && Boolean(value); update();
-      if (!default3D) storage.setItem(VIEW_KEY, String(enabled));
+      if (!northstar) storage.setItem(VIEW_KEY, String(enabled));
     },
     cycleCamera() {
       if (blocked() || typeof wasm.crystal_cycle_voxel_camera !== 'function') return false;

@@ -89,52 +89,55 @@ impl Roof<'_> {
         }
     }
 
-    pub(super) fn walleye(&mut self) {
-        // Brass fish vane cut from sheets with a raised back and forked tail.
-        self.block([0., 1.07, 0.], [0.14, 3.24, 0.14], IRON);
-        self.block([0., 1.11, 0.], [3.94, 0.11, 0.13], IRON);
-        self.block([0., 1.11, 0.], [0.13, 0.11, 2.72], IRON);
+    pub(super) fn compass_rose(&mut self) {
+        // The cardinal arms sit below the rose, with its brass bezel
+        // facing the water above the boathouse door.
+        self.block([0., 0.99, 0.], [0.14, 3.06, 0.14], IRON);
+        self.block([0., 0.92, 0.], [3.94, 0.11, 0.13], IRON);
+        self.block([0., 0.92, 0.], [0.13, 0.11, 2.72], IRON);
         for (x, z) in [(-1.94, 0.), (1.94, 0.), (0., 1.33), (0., -1.33)] {
-            self.block([x, 1.11, z], [0.22, 0.25, 0.22], BRASS);
+            self.block([x, 0.92, z], [0.22, 0.25, 0.22], BRASS);
         }
         self.course(0., [-0.35, 0.56], [0.55, 0.21], COPPER);
-        let outline = [
-            (-2.06, 2.45, 2.32, 0.045),
-            (-1.24, 2.93, 1.88, 0.21),
-            (-0.34, 3.04, 1.77, 0.29),
-            (0.66, 2.87, 1.92, 0.23),
-            (1.41, 2.52, 2.26, 0.10),
-        ];
-        for side in [-1., 1.] {
-            for chord in outline.windows(2) {
-                let section = |(x, hi, lo, r): (f32, f32, f32, f32)| {
-                    [
-                        Vec3::new(x, lo, 0.),
-                        Vec3::new(x, 2.4, side * r),
-                        Vec3::new(x, hi, 0.),
-                    ]
+        self.course(0., [0.54, 0.23], [0.67, 0.19], BRASS);
+        let hub = Vec3::new(0., 2.55, 0.19);
+        self.rim(hub, 1.06, 0.13, BRASS);
+        // Diamond sections make the light alternate across the eight points.
+        // Short points end in the rim. The north point has a red enamel tip.
+        for i in 0..8 {
+            let (sin, cos) = (TAU * i as f32 / 8.).sin_cos();
+            let axis = Vec3::new(sin, cos, 0.);
+            let tangent = Vec3::new(cos, -sin, 0.);
+            let (length, width, metal) = if i % 2 == 0 {
+                (1.43, 0.168, COPPER)
+            } else {
+                (1., 0.103, LAKE)
+            };
+            let section = |t: f32| {
+                let center = hub + axis * (0.24 + (length - 0.24) * t);
+                let wing = tangent * (width + (0.018 - width) * t);
+                let keel = Vec3::Z * (0.154 - t * 0.13);
+                [center - wing, center + keel, center + wing, center - keel]
+            };
+            let mut start = section(0.);
+            let cuts: &[f32] = if i == 0 { &[0.53, 1.] } else { &[1.] };
+            for &cut in cuts {
+                let end = section(cut);
+                let paint = if i == 0 && cut == 1. {
+                    VERMILION
+                } else {
+                    metal
                 };
-                let a = section(chord[0]);
-                let b = section(chord[1]);
-                for (i, paint) in [(0, BRASS), (1, COPPER)] {
-                    let mut face = [a[i], b[i], b[i + 1], a[i + 1]];
-                    if side < 0. {
-                        face.reverse();
-                    }
-                    self.face(face, paint);
+                for (j, tone) in [CREAM, paint, BRASS, paint].into_iter().enumerate() {
+                    let k = (j + 1) % 4;
+                    self.face([start[j], start[k], end[k], end[j]], tone);
                 }
+                start = end;
             }
-            self.block([-1.26, 2.51, side * 0.17], [0.19, 0.2, 0.11], IRON);
-            let a = Vec3::new(1.34, 2.41, 0.);
-            let b = Vec3::new(2.12, 2.41 + 0.53 * side, 0.);
-            self.beam(a, b, 0.31, COPPER);
+            self.face(start, BRASS);
         }
-        self.beam(
-            Vec3::new(-0.54, 2.91, 0.),
-            Vec3::new(0.18, 3.36, 0.),
-            0.26,
-            BRASS,
-        );
+        self.block(hub.to_array(), [0.54, 0.54, 0.42], BRASS);
+        self.block([0., hub.y, 0.43], [0.32, 0.32, 0.09], LAKE);
     }
 
     pub(super) fn ice_star(&mut self) {

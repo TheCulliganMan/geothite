@@ -1,6 +1,6 @@
 // The First Mile • Lake Itasca, D major, 3/4
 // A distant call on the pickup. Quarter notes last four ticks.
-A4:3 D5 F#5:4^ E5 D5 A4 -       | -:4 F#4:4~ -:2 C5 -             | D3:5 - A2:3 D3:2 -      | ............
+A4:3 D5 F#5:4~ E5 D5 A4 - | F#4:3 - A4:4 G4:2 E4 - | D3:4 A2:2 D3:4 F#2:2 | u.....c...b.
 @loop
 // A • Let the three falling notes drift across the beat.
 D5:6= B4:2 G4:4                        | B3:2 D4:2 G4:2 A4:2 B4:2~ A4:2~        | G2:4 D3:3 - B2:3 -               | u...b...c..b

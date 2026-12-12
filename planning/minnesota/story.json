@@ -1,6 +1,345 @@
 {
   "schema_version": 1,
   "title": "The Northstar Survey",
+  "friend_arc": {
+    "name": "Josie",
+    "goal": "Fill the last six frames of a roll of film the two friends buried in their old fort. The photos catch what falling water means for the people and Pokemon along the way.",
+    "progression": "Josie runs Varel's field test. After the Care Badge, her invitations are optional. She keeps the starter that challenges the player's first choice and the duck that kept spoiling her pictures."
+  },
+  "friend_dialogue": {
+    "MnR01C00R00": {
+      "MnJosieTrailHelloText": [
+        ["JOSIE: Hold it!", "One more step..."],
+        ["Click!"],
+        ["Ha! First day out", "and I got a shot"],
+        ["of your boot.", "Just the boot."],
+        ["Remember that fort", "we built down by"],
+        ["the river? I found", "our old tin of"],
+        ["film under the", "floorboards."],
+        ["Five shots left.", "Want to see how"],
+        ["far we can get", "on one roll?"]
+      ],
+      "MnJosieTrailKINDLITText": [
+        ["You got POUCHID!", "I took KINDLIT"],
+        ["from the nursery."],
+        ["Fire beats Grass.", "You'll have to"],
+        ["teach me to lose", "gracefully. Again."]
+      ],
+      "MnJosieTrailBIRCHITText": [
+        ["You got KINDLIT!", "I took BIRCHIT"],
+        ["from the nursery."],
+        ["Water beats Fire.", "You'll have to"],
+        ["teach me to lose", "gracefully. Again."]
+      ],
+      "MnJosieTrailPOUCHIDText": [
+        ["You got BIRCHIT!", "I took POUCHID"],
+        ["from the nursery."],
+        ["Grass beats Water.", "You'll have to"],
+        ["teach me to lose", "gracefully. Again."]
+      ],
+      "MnJosieTrailPlanText": [
+        ["JOSIE: VAREL put", "me on field duty"],
+        ["for the CARE", "BADGE. I get to"],
+        ["test you! Meet me", "in NELSON FARM."],
+        ["Go west through", "the grass, then"],
+        ["north. I'll show", "you the photo."]
+      ],
+      "MnJosieTrailWaitText": [
+        ["JOSIE: Get your", "partner at the"],
+        ["field station.", "I'll wait here."]
+      ],
+      "MnJosieFarmPracticeText": [
+        ["JOSIE: Two wins on", "ROUTE 1 first."],
+        ["BROOK's south of", "the farm. LENA's"],
+        ["by the creek. PAT", "is up here."],
+        ["Any two. I'll be", "right here."]
+      ],
+      "MnJosieFarmSeenText": [
+        ["JOSIE: There's our", "fort. See that"],
+        ["tiny speck on", "the bank?"],
+        ["Last summer we", "swam up to it."],
+        ["Now you could walk", "there in socks."],
+        ["Hold on. TAPDUCK's", "in the shot again."],
+        ["I think he wants", "to go first."],
+        ["Bring a new pal", "and I might too."],
+        ["I study ALL your", "team's weak spots!"]
+      ],
+      "MnJosieFarmOfferText": [
+        ["JOSIE: Two wins!", "Ready for my team?"]
+      ],
+      "MnJosieFarmDeclineText": [
+        ["JOSIE: The farmer", "will patch you up."],
+        ["I'll try getting", "one with no beak."]
+      ],
+      "MnJosieFarmWonText": [
+        ["JOSIE: Oh! I know", "that grin."],
+        ["You knew I'd", "switch, huh?"]
+      ],
+      "MnJosieFarmLostText": [
+        ["JOSIE: Bring a pal", "from the grass."],
+        ["I'll be on the", "bluff. Try again!"]
+      ],
+      "MnJosieFarmAfterText": [
+        ["JOSIE: Hold still.", "Grass in your ear!"],
+        ["There. I sent the", "photo to VAREL."],
+        ["That's your field", "test. You passed!"],
+        ["Make sure IVY has", "the envelope. Then"],
+        ["try the GYM. Both", "are in ROCHESTER."],
+        ["I'll take the long", "way to the ROUTE 2"],
+        ["bridge. Come find", "me after the GYM."]
+      ]
+    },
+    "MnR01Farmhouse": {
+      "MnJosieNelsonVisitText": [
+        ["JOSIE: Here's that", "first print."],
+        ["See the mud stuck", "to your heel?"],
+        ["Those are little", "shells. That path"],
+        ["was underwater", "last spring."],
+        ["VAREL wants us to", "learn when to let"],
+        ["a tired partner", "sit one out."],
+        ["Beat any two of", "the three trainers"],
+        ["on ROUTE 1. Wins", "you have count."],
+        ["Then battle me on", "the bluff. Take"],
+        ["the steps west of", "this farm."],
+        ["My ace is Lv. 8.", "The grass south"],
+        ["of here is good", "for training."],
+        ["The farmer can", "heal your team."],
+        ["Check the JOURNAL", "if you lose me."]
+      ]
+    },
+    "MnR02C00R00": {
+      "MnJosiePrairieWaitText": [
+        ["JOSIE: Get your", "CARE BADGE first."],
+        ["I'm waiting for", "the light anyway."]
+      ],
+      "MnJosiePrairieSeenText": [
+        ["JOSIE: I promised", "the kids next door"],
+        ["a picture of their", "bridge."],
+        ["Look. BURROWBILL", "dug up the tripod."],
+        ["All I got was the", "underside of the"],
+        ["bridge. And see", "those pale bands?"],
+        ["That's how high", "the creek ran."],
+        ["The kids want me", "to take it again."],
+        ["I think I'll keep", "this one too."]
+      ],
+      "MnJosiePrairieOfferText": [
+        ["JOSIE: Want to see", "who I caught here?"]
+      ],
+      "MnJosiePrairieDeclineText": [
+        ["JOSIE: Fine. Hold", "the tripod?"],
+        ["Oh. You've got", "your hands full."]
+      ],
+      "MnJosiePrairieWonText": [
+        ["JOSIE: Did I do", "that thing again?"],
+        ["I look at a BALL", "before I switch."]
+      ],
+      "MnJosiePrairieLostText": [
+        ["JOSIE: I kept my", "eyes on you!"],
+        ["Meet me here for", "another try."]
+      ],
+      "MnJosiePrairieAfterText": [
+        ["JOSIE: You used to", "do that for me."],
+        ["Leave one finger", "on the right BALL"],
+        ["so I could guess", "and feel clever."],
+        ["Take a copy. Mine", "goes to the kids."],
+        ["Meet at BRAINERD's", "fishing pier after"],
+        ["ST. PAUL GYM.", "Bring a dry sock."]
+      ]
+    },
+    "MnBrainerd": {
+      "MnJosieLakeWaitText": [
+        ["JOSIE: I promised", "you a match after"],
+        ["ST. PAUL GYM.", "I'll wait here."]
+      ],
+      "MnJosieLakeSeenText": [
+        ["JOSIE: I had the", "perfect shot."],
+        ["A nest hanging off", "the end of a post."],
+        ["Then the wind got", "under it."],
+        ["I put the camera", "down. We caught it"],
+        ["in my jacket. The", "ranger took over."],
+        ["I'm shaking a bit.", "Can we do what"],
+        ["we know by heart?"]
+      ],
+      "MnJosieLakeOfferText": [
+        ["JOSIE: Same rules", "as the bluff?"]
+      ],
+      "MnJosieLakeDeclineText": [
+        ["JOSIE: Let's just", "sit a minute."],
+        ["I saved you the", "dry end."]
+      ],
+      "MnJosieLakeWonText": [
+        ["JOSIE: That's it.", "Hands steady now."]
+      ],
+      "MnJosieLakeLostText": [
+        ["JOSIE: I needed", "that. Come back."],
+        ["We'll go again."]
+      ],
+      "MnJosieLakeAfterText": [
+        ["JOSIE: I thought", "I'd missed it."],
+        ["See that smudge?", "It's us, running."],
+        ["TAPDUCK used to", "peck the button."],
+        ["Still does. Just", "a bigger bill now."],
+        ["I'll be down on", "the DULUTH pier"],
+        ["after you get the", "PINE BADGE."]
+      ]
+    },
+    "MnDuluth": {
+      "MnJosieHarborWaitText": [
+        ["JOSIE: I'm saving", "a match for after"],
+        ["your PINE BADGE", "in BEMIDJI."]
+      ],
+      "MnJosieHarborSeenText": [
+        ["JOSIE: REED saw", "the nest picture."],
+        ["He asked how much", "I got for it."],
+        ["I said, a jacket", "full of straw."],
+        ["The dock crew put", "it by the clock."],
+        ["Now people bring", "in spare blankets"],
+        ["and baskets. We've", "got a whole shelf."],
+        ["Guess who got the", "first one?"]
+      ],
+      "MnJosieHarborOfferText": [
+        ["JOSIE: GREYTAG's", "ready. Are you?"]
+      ],
+      "MnJosieHarborDeclineText": [
+        ["JOSIE: I'll be by", "the baskets."],
+        ["GREYTAG's claimed", "the big one."]
+      ],
+      "MnJosieHarborWonText": [
+        ["JOSIE: My whole", "team leaned left."],
+        ["You knew we'd go", "that way!"]
+      ],
+      "MnJosieHarborLostText": [
+        ["JOSIE: Watch which", "way we lean."],
+        ["Try me again here", "on the pier."]
+      ],
+      "MnJosieHarborAfterText": [
+        ["JOSIE: Click!"],
+        ["A whole shelf of", "baskets and a duck"],
+        ["big enough to fill", "three of them."],
+        ["You know what I", "miss? Taking the"],
+        ["long way home for", "no reason at all."],
+        ["After badge eight,", "look for me just"],
+        ["left of the doors", "at ELY LEAGUE."]
+      ]
+    },
+    "MnEly": {
+      "MnJosieLeagueWaitText": [
+        ["JOSIE: 8 badges", "for this one."],
+        ["I want your best", "team out here."]
+      ],
+      "MnJosieLeagueSeenText": [
+        ["JOSIE: One frame", "left. I was saving"],
+        ["it for your big", "win in there."],
+        ["Then I looked at", "the other prints."],
+        ["Your boot. A duck.", "A crooked bridge."],
+        ["There's a whole", "trip here and I'm"],
+        ["in it once, as a", "blur in a jacket."],
+        ["Can we put both", "our teams in this"],
+        ["one? Even if I'm", "the one who wins?"]
+      ],
+      "MnJosieLeagueOfferText": [
+        ["JOSIE: Six each if", "you've got them."],
+        ["Give it a shot?"]
+      ],
+      "MnJosieLeagueDeclineText": [
+        ["JOSIE: I'll get", "the timer working."],
+        ["Take your time."]
+      ],
+      "MnJosieLeagueWonText": [
+        ["JOSIE: Every time", "I got better,"],
+        ["you went and got", "better too!"]
+      ],
+      "MnJosieLeagueLostText": [
+        ["JOSIE: I'm keeping", "that frame open."],
+        ["Come back for me."]
+      ],
+      "MnJosieLeagueAfterText": [
+        ["JOSIE: 10 seconds!", "Get in close!"],
+        ["Click!"],
+        ["Oh no. The strap."],
+        ["It's right across", "both our faces."],
+        ["You know what?", "That's the one."],
+        ["Once you're CHAMP,", "meet me in WINONA"],
+        ["by the river, east", "of the lab."],
+        ["I've got something", "for you."]
+      ]
+    },
+    "MnWinona": {
+      "MnJosieHomeWaitText": [
+        ["JOSIE: Still got a", "print to finish."],
+        ["Come back when", "you're CHAMP."]
+      ],
+      "MnJosieHomeSeenText": [
+        ["JOSIE: I put the", "prints in our tin."],
+        ["That last one's", "on top. Lift it."],
+        ["There's a photo of", "two little kids"],
+        ["in a fort with an", "old camera."],
+        ["Mom took it the", "day we met."],
+        ["She wrote on the", "back, 'Best pals."],
+        ["Terrible at", "holding still.'"],
+        ["I got a new roll.", "You get the first"],
+        ["shot this time."]
+      ],
+      "MnJosieHomeOfferText": [
+        ["JOSIE: One more", "for old times?"]
+      ],
+      "MnJosieHomeDeclineText": [
+        ["JOSIE: That's OK.", "We have all day."]
+      ],
+      "MnJosieHomeWonText": [
+        ["JOSIE: That's my", "best friend!"]
+      ],
+      "MnJosieHomeLostText": [
+        ["JOSIE: Ha! I'm", "telling your mom."],
+        ["Same spot for a", "rematch?"]
+      ],
+      "MnJosieHomeAfterText": [
+        ["JOSIE: Look at us.", "We both fit."],
+        ["You keep the tin.", "I kept copies."],
+        ["I'll be here when", "you want a match."],
+        ["Next time you pick", "the long way home."]
+      ],
+      "MnJosieHomeAgainText": [
+        ["JOSIE: Six on my", "side. You in?"]
+      ],
+      "MnJosieHomeRematchText": [
+        ["JOSIE: I could do", "this all summer."],
+        ["All healed up.", "Again anytime!"]
+      ]
+    },
+    "MnRochesterGym": {
+      "MnJosieGymTrailText": [
+        ["GUIDE: CARE BADGE", "field test first!"],
+        ["Find JOSIE on", "ROUTE 1, just west"],
+        ["of WINONA. She has", "a camera."]
+      ],
+      "MnJosieGymNelsonText": [
+        ["GUIDE: See JOSIE", "inside NELSON FARM"],
+        ["on ROUTE 1 east.", "She runs the CARE"],
+        ["BADGE field test."]
+      ],
+      "MnJosieGymBluffText": [
+        ["GUIDE: Finish the", "field test first."],
+        ["Beat two trainers", "on ROUTE 1. Then"],
+        ["beat JOSIE on the", "bluff west of"],
+        ["NELSON FARM. Check", "your JOURNAL."]
+      ],
+      "MnJosieGymPassedText": [
+        ["VAREL: That's your", "boot in the photo!"],
+        ["JOSIE told me you", "made a good team."],
+        ["Let's see how you", "look on my court."]
+      ]
+    },
+    "MnRochester": {
+      "MnJosieSignText": [
+        ["ROCHESTER GYM", "VAREL "],
+        [" NORMAL"],
+        ["CARE BADGE", "Ace Lv. 12"],
+        ["Field test first.", "Ask JOSIE on"],
+        ["ROUTE 1 east,", "near NELSON FARM."]
+      ]
+    }
+  },
   "pump_control_dialogue": {
     "MnBoundaryWatersSurveyShelter": {
       "MnIntakeHatchHeldText": [
@@ -54650,16 +54989,12 @@
     "welcome": {
       "OakText1": [
         [
-          "Welcome to",
-          "MINNESOTA!"
+          "Hi, <PLAYER>!",
+          "TAMARACK here."
         ],
         [
-          "I'm PROF.",
-          "TAMARACK."
-        ],
-        [
-          "I study #MON",
-          "along the river."
+          "I've got company",
+          "out on the dock."
         ]
       ],
       "OakText2": [
@@ -54698,16 +55033,18 @@
       ],
       "OakText6": [
         [
-          "What is your name?"
+          "Every time a boot",
+          "hits the steps,"
+        ],
+        [
+          "three little heads",
+          "pop up at once."
         ]
       ],
       "OakText7": [
         [
-          "<PLAYER>!"
-        ],
-        [
-          "I'll tell them",
-          "you're on the way!"
+          "See who hears you",
+          "first, <PLAYER>!"
         ]
       ]
     }

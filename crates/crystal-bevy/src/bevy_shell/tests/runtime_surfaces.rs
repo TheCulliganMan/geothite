@@ -1494,10 +1494,7 @@ fn retained_field_fullscreen_ownership_distinguishes_new_game_and_capture_name_c
 
 #[test]
 fn new_game_name_choice_uses_source_menu_over_player_portrait_lcd() {
-    let mut runtime_shell = core_modular_title_shell_for_test();
-    runtime_shell.intro_screen = None;
-    runtime_shell.title_menu = None;
-    open_visible_name_choice(&mut runtime_shell).expect("open source player-name menu");
+    let mut runtime_shell = classic_name_choice_shell_for_test();
     for _ in 0..40 {
         tick_visible_player_name_choice(&mut runtime_shell).expect("finish MovePlayerPicRight");
     }
@@ -1551,10 +1548,7 @@ fn new_game_name_choice_uses_source_menu_over_player_portrait_lcd() {
 
 #[test]
 fn custom_player_name_return_retains_naming_then_clears_and_redraws_portrait() {
-    let mut runtime_shell = core_modular_title_shell_for_test();
-    runtime_shell.intro_screen = None;
-    runtime_shell.title_menu = None;
-    open_visible_name_choice(&mut runtime_shell).expect("open source player-name menu");
+    let mut runtime_shell = classic_name_choice_shell_for_test();
     for _ in 0..40 {
         tick_visible_player_name_choice(&mut runtime_shell).expect("finish MovePlayerPicRight");
     }
@@ -1661,10 +1655,7 @@ fn transparent_tileset_color_zero_is_opaque_on_base_and_clear_on_priority() {
 #[cfg(feature = "fullscreen-scaling")]
 #[test]
 fn fullscreen_name_choices_separate_portrait_text_and_controls() {
-    let mut shell = core_modular_title_shell_for_test();
-    shell.intro_screen = None;
-    shell.title_menu = None;
-    open_visible_name_choice(&mut shell).unwrap();
+    let mut shell = classic_name_choice_shell_for_test();
     for _ in 0..40 { tick_visible_player_name_choice(&mut shell).unwrap(); }
     mark_runtime_snapshot_dirty(&mut shell);
     let mut app = integrated_shell_test_app(shell);

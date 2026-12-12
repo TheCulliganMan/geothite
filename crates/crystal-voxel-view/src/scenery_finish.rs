@@ -6,6 +6,9 @@ use bevy::prelude::Vec3;
 // Live source paint already contains the current map's time-of-day palette.
 // Retain shadow/contact modulation without applying a second colored light.
 pub(crate) const SOURCE_PAINT_UV: [f32; 2] = [85000., 0.];
+// Northstar studio models have fixed linear pigments. Apply the scene's
+// actual sky and sun to these and their fittings, including at night.
+pub(crate) const ATLAS_PAINT_UV: [f32; 2] = [86_400., 0.];
 // Native dry-stone pigment with the same world-anchored mineral detail as sea stones.
 pub(crate) const SOURCE_STONE_UV: [f32; 2] = [85000., 85000.];
 // Raised brick geometry has already been fitted to its pier's source-corner

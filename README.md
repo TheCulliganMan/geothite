@@ -13,14 +13,28 @@ water, and in battles. Party and Pokédex portraits turn in place. On desktop,
 press F3 for classic graphics. Set `GEOTHITE_REDUCED_MOTION=1` to reduce
 optional movement. The browser reads the device's reduced motion setting.
 
-**Northstar for the browser** brings the full Minnesota game, Northwoods
-Pokédex, Cry & Music Explorer, world atlas, model studio and player’s guide
-together at `/`. Open `/#play` to start the 3D campaign or resume a compatible
-local save. Older `/northstar/` bookmarks redirect to the same sections.
+**North Star for the browser** brings the full Minnesota game, Northwoods
+Pokédex, Sound Explorer, world atlas, model studio and player’s guide
+together at `/`. Open `/#play` to start in 3D or resume a compatible
+local save in your chosen view. Open `/#play/2d` for classic graphics.
+Older `/northstar/` bookmarks redirect to the same sections.
 Switching tools keeps the same game open.
 See [local setup](docs/game-content.md#northstar-website).
 
-**Northstar Sounds** has a [listening guide and offline pack instructions](docs/game-content.md#harbor-soundtrack).
+**Josie's field test** starts on Route 1. Your childhood friend picks the
+starter with an advantage over yours. Meet her at Nelson Farm, beat any two
+of Brook, Lena and Pat, then climb the steps west of the farm. Beat Josie
+on the bluff and deliver the envelope to Ivy in Rochester before challenging
+Varel. Open **Start → Journal** and page right to **Josie** to find her next
+stop. Her team grows with yours through the League and a
+rematch back home. See [the Friend edition](docs/game-content.md#josies-field-test).
+
+**Northstar Sounds** has a [listening guide and offline pack instructions](docs/minnesota-score.md).
+In [First Light](docs/minnesota-score.md#rebuilding-first-light), listen for
+Josie’s whistle in **Six Frames Left** and its return in **Hold Still!**.
+Grand Marais has **Canvas Sails**. The Elite Four share **Four Fronts**.
+The opening film, title, character editor and Professor Tamarack each have
+their own track. Find Reed under **Second Guess** and **Dare You Twice**.
 Open `/#sounds/routes` to hear all 20 routes in order. Choose **Score**
 to follow the melody, harmony, bass and percussion separately.
 
@@ -28,7 +42,8 @@ to follow the melody, harmony, bass and percussion separately.
 to move through Body, Face, Wear and Gear. Use Left and Right to change a
 detail. Switching bases previews each Minnesota lead until you customize a
 detail. After that, changing bases preserves your edits. Both have all 18
-settings. **Select** mixes the look, **B** resets it and **A** accepts it. Name your player in the opening conversation.
+settings. **Select** mixes the look, **B** resets it and **A** accepts it.
+Name your player next, before Professor Tamarack welcomes you.
 
 Press **Start** (Enter) in the editor to see your 12-character design code,
 try on eight coordinated outfits or undo your last appearance change. Select
@@ -371,9 +386,9 @@ user direction and removed from the active sources and rail-stop plan.
 The two native timetables now list the five approved stops. This retains the
 St. Paul facade/waterfront repair, Staples' supplies, Split Rock's clinic/PC,
 fishing homes, shore gate and Winona depot lineage.
-Minnesota starts in 3D in graphical builds, including Northstar Battles. F3
-switches between 3D and classic pixel art on desktop. Browser players can use
-the view chooser. Both views share the same game state and save.
+Minnesota starts in 3D on desktop. Press F3 to switch to classic pixel art.
+The browser also starts in 3D and remembers your view choice.
+Both views share the same game state and save.
 The 719-map interior branch is now **preserved history, not an approved new
 publication parent**: it retains the obsolete coast/Gunflint geometry. Current
 interior publishers refuse it. See [the compact rebase](planning/minnesota/interior-life/COMPACT-REBASE.md) for the protected room work, geometry conflicts
@@ -746,7 +761,7 @@ remains in progress.
 
 ## Features
 
-- Switchable classic and 3D views, with 3D selected by default in Minnesota.
+- Switchable classic and 3D views, with Minnesota starting in 3D.
 - Keyboard, touch, and gamepad controls with responsive browser layouts.
 - Shared-world multiplayer, player chat, battle invitations, and trading.
 - Browser saves tied to a persistent player identity.
@@ -1076,29 +1091,10 @@ quality. Character paintings use filtered mipmaps, and authored 3D textures
 use anisotropic filtering for clearer oblique views and less texture shimmer.
 See [render quality settings](docs/render-quality.md) for presets and fallbacks.
 
-The first Pokémon in your party follows you in classic and 3D views.
-Reorder your party to change companions. Stop, then turn to face your
-companion for a greeting. In 3D, look for a head tilt, crest flick or
-whole-body bob. In classic view, healthy Pokémon hop and close friends
-give a second little hop. Reduced motion skips these greetings.
-If there’s no safe spot behind you, walk a few steps to make room.
-
-Face your companion and press **A** (keyboard **Z**) to check in. In
-Minnesota, every species has a little scene of its own. Close the text and
-press A again to see how it ends. Try Birchit’s dam, then take a walk to
-the harbor in Duluth or the headwaters at Lake Itasca. Companions also
-react to the time of day, friendship and how they feel. Conversations
-restart when you switch partners or reload. People, signs and field moves
-still get the first chance to respond to A.
-
-In 3D, Surf shows the trainer seated on the Pokémon
-that used the move. That Pokémon remains the mount when the party is reordered;
-when it is the lead, it accompanies the trainer by carrying them.
-The rider follows the Pokémon's animated back through turns and swimming bob,
-with a seated pose fitted to its body width.
-This is the sole 3D Surf presentation: the Pokémon recorded by the field move
-carries the trainer. Pokémon retain their pack's Pokédex dimensions in every
-overworld role; mounting never enlarges or shrinks them to fit the rider.
+In 3D, the Pokémon that used Surf carries the trainer even if you reorder
+your party. The trainer's seated pose fits the Pokémon's body width and
+moves with its back as it turns and swims. The Pokémon keeps its Pokédex
+dimensions from the pack.
 
 In 3D, stop on a chair, bench, or stool, or face an empty seat directly ahead.
 After a short pause, the trainer sits automatically. Moving away makes them stand.

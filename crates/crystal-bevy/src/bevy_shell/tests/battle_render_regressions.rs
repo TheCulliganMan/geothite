@@ -5279,22 +5279,30 @@ fn battle_redraw_retains_fixed_canvas_without_image_growth_even_if_overlay_rebui
 
 #[test]
 fn battle_trainer_preserves_authored_palette_colors() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let assets = AssetRoot::new(root);
+    let assets = battle_portrait_test_assets();
     let mut images = Assets::<Image>::default();
-    let frame = load_oak_intro_frame(&assets, "battle-trainer:bug_catcher", &mut images)
-        .expect("trainer frame");
+    let frame = northstar_cast::battle_frame(
+        &mut RenderedTilesetArt::default(),
+        &assets,
+        "battle-trainer:bug_catcher",
+        &mut images,
+    )
+    .expect("trainer frame");
     let source =
-        crate::open_runtime_image(&assets.runtime_assets().join("gfx/trainers/bug_catcher.png"))
-            .unwrap()
-            .to_rgba8();
-    let rendered = &images
+        crate::open_runtime_image(assets.runtime_assets().join("gfx/trainers/bug_catcher.png"))
+            .expect("trainer PNG")
+            .into_rgba8();
+    let rendered = images
         .get(&frame.handle)
-        .unwrap()
+        .expect("trainer image")
         .data
         .as_ref()
-        .expect("CPU image pixels");
-    for (pixel, actual) in source.pixels().zip(rendered.chunks_exact(4)) {
+        .expect("CPU image pixels")
+        .as_chunks::<4>()
+        .0;
+    assert_eq!(rendered[0][3], 0, "exterior white must be transparent");
+    assert_eq!(rendered[40 * 56 + 17], [255; 4], "opaque white shirt");
+    for (pixel, actual) in source.pixels().zip(rendered) {
         if pixel.0[0..3] != [255, 255, 255] {
             assert_eq!(
                 &pixel.0, actual,

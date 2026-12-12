@@ -14,7 +14,8 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
     let short = bare
         || puff
         || rolled
-        || matches!(d.cut, Cut::Shirt | Cut::Shorts | Cut::Jersey | Cut::Vest);
+        || matches!(d.cut, Cut::Shirt | Cut::Shorts | Cut::Jersey)
+        || (d.cut == Cut::Vest && d.source != "mn_trail_photographer");
     let brawn = d.width >= 1.08 || d.mark == Mark::Cuffs;
     let color = if bare {
         d.skin
@@ -382,7 +383,9 @@ pub(super) fn trousers(
     leg: u16,
     bottoms: Option<PlayerBottoms>,
 ) {
-    let short = matches!(bottoms, Some(PlayerBottoms::Shorts | PlayerBottoms::Skirt))
+    let photographer = d.source == "mn_trail_photographer";
+    let short = photographer
+        || matches!(bottoms, Some(PlayerBottoms::Shorts | PlayerBottoms::Skirt))
         || matches!(d.cut, Cut::Shorts | Cut::Skirt | Cut::Race | Cut::Dress)
         || matches!(d.mark, Mark::Whistle | Mark::Net | Mark::Basket)
         || matches!(
@@ -408,7 +411,7 @@ pub(super) fn trousers(
     ) || matches!(
         d.mark,
         Mark::Tackle | Mark::Scarf | Mark::Armor | Mark::Whistle | Mark::Mittens | Mark::Monarch
-    );
+    ) || photographer;
     let full =
         cargo || d.width > 1.08 || matches!(d.cut, Cut::Gi | Cut::Jacket) || d.mark == Mark::Spark;
     let hip = v(0.202 * s, 1.301, 0.031);
@@ -552,7 +555,7 @@ pub(super) fn trousers(
                 );
             }
         }
-        let h = if d.mark == Mark::Whistle {
+        let h = if d.mark == Mark::Whistle || photographer {
             0.753
         } else {
             0.409

@@ -1,7 +1,7 @@
 // Tuck In • E-flat major, café bossa, 4/4
 // Two cups on the counter and a little pickup.
 @mix 8 6 3 0
-A#4:2. -:4 G4:2. -:4 A#3 C4 D#4 F4        | -:3 D4:2. - D#4:2. -:2 A#3:2. -:4          | D#3:5 - A#2:2 -:2 F2:3 A#2:2 -    | b.....b.....g.c.
+A#4:3~ -:3 G4:3 -:3 A#3 C4 D#4 F4         | -:2 G3:2. - A#3:3 - D4:3. -:4              | D#3:4 - A#2:3 G2:3 - A#2:4        | b.....b..c..g...
 @loop
 // The corner table • the melody leans on the ninth while the second pulse picks offbeats
 @pulse 2 1

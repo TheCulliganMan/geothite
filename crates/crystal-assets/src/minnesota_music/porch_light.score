@@ -2,7 +2,7 @@
 // A pair of train whistles across the river. The picked third rings after them.
 @master 3
 @mix 10 8 3 2
-C5>D5:5~ - D5:3~ -:3                      | -:3 B3:2 D4 -:2 A3:2 B3:2               | G2:5 - D3:4 -:2                     | ......b.....
+C5>D5:5~ - B4:4 -:2                       | -:2 B3:3 D4:3 G3:2 A3 B3                | G2:5 - D3:3 B2:3                    | ...b..u...h.
 @loop
 @mix 10 8 3 2
 // On the steps. The answering voice fills the space after each long note.

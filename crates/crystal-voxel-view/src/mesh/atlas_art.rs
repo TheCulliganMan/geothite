@@ -184,8 +184,6 @@ catalog!(
     "oak",
     "pier",
     "skiff",
-    "loon",
-    "chick",
     "buoy",
     "compass",
     "fence"
@@ -197,6 +195,19 @@ pub(crate) fn append(
     base: [f32; 3],
     scale: [f32; 3],
     yaw: f32,
+) -> bool {
+    append_with_phase(out, key, base, scale, yaw, 0.)
+}
+
+// The second paint coordinate is zero on land. A moored hull supplies one
+// positive phase for all its faces, baked once with the ordinary vertex data.
+pub(super) fn append_with_phase(
+    out: &mut SurfaceMeshData,
+    key: &str,
+    base: [f32; 3],
+    scale: [f32; 3],
+    yaw: f32,
+    phase: f32,
 ) -> bool {
     let Some(art) = model(key) else {
         return false;
@@ -220,6 +231,8 @@ pub(crate) fn append(
     out.indices.reserve(art.faces.len() * 6);
     let owner = out.positions.len();
     let mut lit_start = None;
+    let mut paint = crate::scenery_finish::ATLAS_PAINT_UV;
+    paint[1] = phase;
     for face in &art.faces {
         if face.glow {
             lit_start.get_or_insert(out.positions.len());
@@ -232,7 +245,7 @@ pub(crate) fn append(
             out,
             points,
             normal,
-            [crate::scenery_finish::SOURCE_PAINT_UV; 4],
+            [paint; 4],
             face.colors.map(|i| art.paint[usize::from(i)]),
         );
     }

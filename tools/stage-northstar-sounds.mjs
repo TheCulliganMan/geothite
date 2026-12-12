@@ -15,6 +15,12 @@ const page = [];
 const ids = new Set();
 const lines = createInterface({ input: createReadStream(source), crlfDelay: Infinity });
 for await (const line of lines) {
+  if (line.startsWith('<script type="application/json" id="catalog">')) {
+    page.push(line.replaceAll('"Minnesota Route ', '"North Star Route ')
+      .replaceAll('"place":"Minnesota"', '"place":"North Star"')
+      .replaceAll(' · Minnesota River Valley', ' · North Star River Valley'));
+    continue;
+  }
   if (!line.startsWith('<script type="application/octet-stream"')) {
     page.push(line);
     continue;
@@ -36,6 +42,11 @@ for await (const line of lines) {
 }
 if (!ids.size) throw new Error('Missing Explorer recordings');
 const bridge = '<script src="../sounds.js"></script>';
-const html = page.join('\n').replace(bridge, '');
+// Match the Explorer's exact route search to the renamed location captions.
+const html = page.join('\n').replace(bridge, '')
+  .replace('<title>Northstar · ', '<title>North Star · ')
+  .replace('class="wordmark">Northstar<', 'class="wordmark">North Star<')
+  .replace('(?:minnesota )?route', '(?:north star )?route')
+  .replace("place==='Minnesota Route '", "place==='North Star Route '");
 await writeFile(join(destination, 'index.html'), html.replace('</body>', bridge + '</body>'));
 console.log(`Linked ${ids.size} Explorer recordings`);

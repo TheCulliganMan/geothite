@@ -83,9 +83,14 @@ for (const [name, engine] of [['webkit', webkit], ['chromium', chromium]]) {
   };
   for (let i = 0; state.status.screen === 'title' && !/NEW GAME/.test(state.observe.text) && i < 15; i++) await tap('start');
   assert.match(state.observe.text, /NEW GAME/, 'touch START must open the title menu');
+  const nameKeys = ['a', 'left', 'down', 'a', 'up', 'a', 'start', 'a']; // ARI
   for (let i = 0; state.status.screen !== 'overworld' && i < 240; i++) {
    const names = state.observe.menus?.find(menu => menu.kind === 'name_choices');
-   if (names) {
+   if (minnesota && state.observe.menus?.some(menu => menu.kind === 'name_input')) {
+    assert.ok(nameKeys.length, 'creator requested a second name');
+    await tap(nameKeys.shift());
+   } else if (names) {
+    assert.ok(!minnesota, 'unexpected Crystal preset menu');
     const target = names.options.findIndex(option => /CHRIS/.test(option)); assert.ok(target >= 0);
     await tap(names.selected === target ? 'a' : names.selected < target ? 'down' : 'up');
    } else await tap('a');
@@ -93,7 +98,8 @@ for (const [name, engine] of [['webkit', webkit], ['chromium', chromium]]) {
   }
   assert.equal(state.status.screen, 'overworld', `touch opening did not finish: ${state.observe.text}`);
   assert.equal(state.map_info.name, startingMap);
-  assert.equal(state.status.player_name, 'CHRIS');
+  assert.equal(state.status.player_name, minnesota ? 'ARI' : 'CHRIS');
+  if (minnesota) assert.equal(nameKeys.length, 0);
   report.welcome = [...welcome];
   report.newGame = { name: state.status.player_name, map: state.map_info.name, taps };
   const before = state.map_info.player;

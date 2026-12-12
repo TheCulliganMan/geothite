@@ -45,7 +45,7 @@ pub(super) static STREETS: &[Site] = &{
     use Paving::{Brick, Granite, Path, Snow};
     [
         street("MnWinona", 15, 13, Path, pictures::RIVERBOAT),
-        street("MnRochester", 17, 11, Granite, pictures::MONARCH),
+        street("MnRochester", 17, 11, Granite, pictures::CARILLON),
         street("MnMankato", 25, 25, Path, pictures::CONEFLOWER),
         street("MnMoorhead", 19, 13, Granite, pictures::WHEAT),
         street("MnStCloud", 25, 25, Path, pictures::ARCHES),
@@ -60,17 +60,17 @@ pub(super) static STREETS: &[Site] = &{
         street("MnBrainerd", 49, 23, Path, pictures::BOBBER),
         street("MnDetroitLakes", 19, 23, Path, pictures::PARASOL),
         street("MnBemidji", 25, 19, Path, pictures::TOQUE),
-        street("MnLeechLake", 29, 23, Path, pictures::DRAGONFLY),
+        street("MnLeechLake", 29, 23, Path, pictures::CATTAILS),
         street("MnLakeItasca", 17, 25, Path, pictures::LILY),
-        street("MnMilleLacs", 19, 21, Path, pictures::LOON),
+        street("MnMilleLacs", 19, 21, Path, pictures::SUNSET),
         street("MnGrandRapids", 17, 25, Path, pictures::LOG_DRIVE),
         street("MnInternationalFalls", 9, 15, Granite, pictures::MITTENS),
         street("MnBoundaryWaters", 33, 25, Path, pictures::PORTAGE),
-        street("MnEly", 27, 17, Snow, pictures::WOLF),
+        street("MnEly", 27, 17, Snow, pictures::CABIN),
         street("MnDuluth", 53, 55, Path, pictures::FREIGHTER),
         street("MnDuluth", 87, 73, Path, pictures::LIGHTHOUSE),
         street("MnDuluth", 45, 35, Path, pictures::PINES),
-        street("MnGrandMarais", 15, 13, Path, pictures::GULL),
+        street("MnGrandMarais", 15, 13, Path, pictures::PALETTE),
     ]
 };
 

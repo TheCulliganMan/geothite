@@ -9438,11 +9438,11 @@ impl GameState {
 }
 
 fn validate_saved_player_name(player_name: &str) -> Result<(), String> {
-    if player_name.len() > PLAYER_NAME_LENGTH {
+    // The naming keyboard's × occupies one slot, even though UTF-8 uses two bytes.
+    let length = player_name.chars().count();
+    if length > PLAYER_NAME_LENGTH {
         return Err(format!(
-            "player_name length {} exceeds Crystal limit {}",
-            player_name.len(),
-            PLAYER_NAME_LENGTH
+            "player_name length {length} exceeds Crystal limit {PLAYER_NAME_LENGTH}"
         ));
     }
     if player_name.trim() != player_name || player_name.chars().any(char::is_control) {
@@ -11356,6 +11356,7 @@ mod tests {
             )
         );
 
+        assert!(validate_saved_player_name("A×B×CDE").is_ok());
         state = GameState {
             player_name: "GOLDENROD".to_string(),
             ..GameState::default()

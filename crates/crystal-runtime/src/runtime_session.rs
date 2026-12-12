@@ -5149,11 +5149,12 @@ fn validate_saved_battle_references(data: &GameDataSet, state: &GameState) -> Re
                 "battle.trainer.enemy_party",
                 enemy_party,
             )?;
-            data.validate_saved_trainer_enemy_party_for_script(
+            data.validate_saved_trainer_enemy_party_for_player(
                 trainer,
                 enemy_party,
                 enemy_pokemon,
                 source_script,
+                &state.storage.party,
             )
         }
     }

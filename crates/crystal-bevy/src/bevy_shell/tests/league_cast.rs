@@ -7,9 +7,10 @@ use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
 use crystal_runtime::CrystalRuntime;
 
 use super::super::{
-    RenderedTilesetArt, SpriteFrame, battle_sliding_intro_art, load_gbcpal_palette,
-    load_named_predef_palette, load_oak_intro_frame, load_sprite_art,
-    normalize_battle_trainer_sprite_id,
+    PokemonSpriteSide, RenderedTilesetArt, SpriteFrame, battle_sliding_intro_art,
+    load_gbcpal_palette, load_named_predef_palette, load_oak_intro_frame,
+    load_pokemon_animation_frame, load_sprite_art, normalize_battle_trainer_sprite_id,
+    upload_palette_portrait,
 };
 
 fn pixels(images: &Assets<Image>, frame: &SpriteFrame) -> image::RgbaImage {
@@ -20,6 +21,116 @@ fn pixels(images: &Assets<Image>, frame: &SpriteFrame) -> image::RgbaImage {
         image.data.clone().expect("native pixels"),
     )
     .expect("native frame dimensions")
+}
+
+#[test]
+#[ignore = "requires the Minnesota CRYSTAL_RENDER_TEST_PACK"]
+fn battle_back_tail_ink_survives_the_crop_in_both_palettes() -> Result<()> {
+    let root = super::battle_portrait_test_assets();
+    let mut images = Assets::<Image>::default();
+    for shiny in [false, true] {
+        for (species, x, y, bottom, count) in [
+            ("birchit", 8, 34, 8, 1486),
+            ("hareskift", 9, 36, 2, 1441),
+            ("velvawn", 5, 39, 2, 1254),
+            ("shedstag", 21, 38, 21, 1057),
+        ] {
+            let frame = load_pokemon_animation_frame(
+                &root,
+                species,
+                PokemonSpriteSide::Back,
+                shiny,
+                0,
+                &mut images,
+            )?;
+            let back = pixels(&images, &frame);
+            assert_eq!(back.get_pixel(x, y).0, [255; 4], "{species} tail");
+            assert_eq!(back.get_pixel(bottom, 47).0, [255; 4], "{species} crop");
+            assert_eq!(back.get_pixel(0, 0)[3], 0, "{species} background");
+            assert_eq!(
+                back.pixels().filter(|p| p[3] == 255).count(),
+                count,
+                "{species}"
+            );
+        }
+        let frame = load_pokemon_animation_frame(
+            &root,
+            "sparkveil",
+            PokemonSpriteSide::Back,
+            shiny,
+            0,
+            &mut images,
+        )?;
+        assert_eq!(
+            pixels(&images, &frame).get_pixel(11, 47)[3],
+            0,
+            "ribbon gap"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn battle_trainer_preserves_authored_alpha_even_at_white_edges() {
+    let mut images = Assets::<Image>::default();
+    let palette = [[255; 3], [170; 3], [85; 3], [0; 3]];
+    let mut source = image::RgbaImage::from_pixel(3, 3, image::Rgba([255; 4]));
+    source.get_pixel_mut(1, 1)[3] = 0;
+    let frame = upload_palette_portrait(
+        "battle-trainer:custom",
+        source.clone(),
+        &palette,
+        &mut images,
+    );
+    assert_eq!(pixels(&images, &frame), source);
+}
+
+#[test]
+#[ignore = "requires a four-ink CRYSTAL_RENDER_TEST_PACK and the full-color CRYSTAL_CAST_PACK"]
+fn legacy_battle_portraits_match_the_color_cast_through_the_slide() -> Result<()> {
+    let root = super::battle_portrait_test_assets();
+    let pack = read_loaded_verified_compiled_game_pack(PathBuf::from(
+        std::env::var_os("CRYSTAL_CAST_PACK").context("color pack")?,
+    ))?;
+    let mut images = Assets::<Image>::default();
+    let mut cache = RenderedTilesetArt::default();
+    let blackout = load_named_predef_palette(&root, "PREDEFPAL_BLACKOUT")?;
+    let mut count = 0;
+    for (path, bytes) in pack.pack().runtime_files() {
+        let Some(name) = path
+            .strip_prefix("gfx/trainers/mn_")
+            .and_then(|path| path.strip_suffix(".color.png"))
+        else {
+            continue;
+        };
+        if name == "prof_tamarack" {
+            continue;
+        }
+        let stem = name.replace("portrait_city_cyclist_", "city_cyclist_");
+        let id = format!("battle-trainer:mn_{stem}");
+        ensure!(
+            !crate::runtime_asset_exists(root.runtime_assets().join(path)),
+            "expected legacy art"
+        );
+        let expected = image::load_from_memory(bytes)?.into_rgba8();
+        let slide = battle_sliding_intro_art(&mut cache, &root, &mut images, &id)?;
+        let frame =
+            super::super::northstar_cast::battle_frame(&mut cache, &root, &id, &mut images)?;
+        ensure!(
+            pixels(&images, &frame) == expected,
+            "wrong battle art for {id}"
+        );
+        assert!(cache.cast_portraits.contains(&id));
+        for (shadow, actual) in pixels(&images, &slide).pixels().zip(expected.pixels()) {
+            assert_eq!(shadow[3], actual[3], "{id}");
+            if actual[3] != 0 {
+                assert_eq!(shadow.0[..3], blackout[3], "{id}");
+            }
+        }
+        count += 1;
+    }
+    assert_eq!(count, 50);
+    Ok(())
 }
 
 #[test]

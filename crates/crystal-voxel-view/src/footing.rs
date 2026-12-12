@@ -13,8 +13,8 @@ pub fn actor_foot(actor: &VisualActor) -> Vec2 {
 
 /// Ground-rooted 3D characters stand in the center of their gameplay tile.
 /// The source sprite's bottom is on its south edge, one 8px render cell away.
-/// Use the map scale rather than sprite height: followers and large icons can
-/// have different image sizes while occupying the same gameplay tile.
+/// Use the map scale because actors with different sprite heights can
+/// occupy the same gameplay tile.
 pub(crate) fn actor_ground_point(frame: &VisualWorldFrame, actor: &VisualActor) -> Vec2 {
     actor_foot(actor) + Vec2::Y * frame.tile_size.y
 }

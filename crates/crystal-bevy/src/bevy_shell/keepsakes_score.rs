@@ -1,26 +1,13 @@
-//! Undertow. The opening uses the same four staves and cartridge mixer as
+//! Ice-Out. The opening uses the same four staves and cartridge mixer as
 //! the Minnesota trainer and wild cues, with a finite ending for the title.
 use anyhow::{Result, ensure};
 use crystal_assets::MinnesotaTune;
-use crystal_audio::synth::{self, OutputEnvelope, SynthContext};
+use crystal_audio::synth::{self, SynthContext};
 
-const FILM: MinnesotaTune = MinnesotaTune {
-    map: "",
-    id: "MUSIC_MN_UNDERTOW",
-    score: include_str!("keepsakes_score/undertow.score"),
-    frames_per_tick: 5,
-    lead_duty: 2,
-    answer_duty: 1,
-    wave: 3,
-};
+const FILM: MinnesotaTune = MinnesotaTune::ICE_OUT;
 
 pub(super) fn render() -> Result<Vec<i16>> {
-    let mut program = FILM.one_shot()?;
-    program.output_envelope = Some(OutputEnvelope {
-        attack_ms: 2,
-        release_ms: 250,
-        gain_percent: 86,
-    });
+    let program = FILM.program()?;
     let mut rendered = synth::render(&program, SynthContext::cartridge()?)?;
     let ticks = super::keepsakes_movie::FRAMES + super::northstar_opening::REVEAL_FRAMES;
     // Let the mixer finish its release before the two silent subdivisions.
@@ -73,12 +60,12 @@ mod tests {
 
     #[test]
     fn four_parts_land_on_the_title_and_leave_room_for_the_chime() {
-        let program = FILM.one_shot().expect("valid Undertow score");
+        let program = FILM.program().expect("valid Ice-Out score");
         let timing = synth::source_channel_timing(&program).expect("valid channel timing");
         assert!(timing.looping_channels.is_empty());
         assert_eq!(timing.channel_frames.len(), 4);
         assert!(timing.channel_frames.values().all(|&n| n == 2230));
-        let samples = render().expect("render Undertow");
+        let samples = render().expect("render Ice-Out");
         assert_eq!(samples.len(), 1_653_911 * 2);
         let (music, gap) = samples.split_at(1_646_528 * 2);
         assert!(

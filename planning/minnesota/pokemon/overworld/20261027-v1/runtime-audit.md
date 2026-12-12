@@ -85,12 +85,6 @@ walking contracts, not a complete directional returning-species catalog.
   uses an action frame on odd phases and mirrors alternate north/south actions
   on phase 3. This provides the ordinary standing/step/standing/opposite-step
   cadence without inventing a nine-frame art format.
-- [`party_follower.rs`](../../../../../crates/crystal-bevy/src/bevy_shell/party_follower.rs)
-  is compiled behind `voxel-view` and publishes only when voxel settings are
-  enabled. Its presentation-only trail uses a battle-front texture as the card
-  fallback. It is not a classic 2D directional Pokémon follower. The new work
-  must not relabel that existing fallback as custom overworld coverage or change
-  the 3D modeled-follower fallback.
 - [`source_sprite_renderer.rs`](../../../../../crates/crystal-bevy/src/bevy_shell/source_sprite_renderer.rs)
   supplies the existing direct Bevy sprite draw path. New art should retain that
   path, nearest sampling, map anchors, movement ownership and scene priority.
@@ -169,11 +163,6 @@ has that exact asset; normal trainers, generic NPC tokens, variable-sprite
 replacements and returning species retain their existing resolution. A present
 but malformed custom bank must fail visibly rather than silently reuse an icon.
 Missing banks cannot be marked completed in coverage.
-
-A new classic 2D party follower is a separate integration decision: the current
-3D presentation trail is not a second gameplay dispatcher and must not become
-one. The initial approved implementation scope is a genuine species loader and
-existing named-object routes, with the current 3D fallback preserved.
 
 The implementation is in
 [`pokemon_overworld_art.rs`](../../../../../crates/crystal-bevy/src/bevy_shell/pokemon_overworld_art.rs).

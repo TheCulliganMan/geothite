@@ -78,6 +78,104 @@ fn answer(c: &mut VisibleShellController, yes: bool) {
     panic!("no choice after starter picture");
 }
 
+/// Begin directly beside each ball with an empty party. The partner's
+/// nickname prompt must never reopen or overwrite the trainer designer.
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Winona station"]
+fn winona_starter_choices_preserve_the_created_trainer() -> anyhow::Result<()> {
+    use super::super::{mark_runtime_snapshot_dirty, player_creator::Designer};
+
+    let (root, runtime) = load();
+    for (x, species) in [(6, "POUCHID"), (7, "KINDLIT"), (8, "BIRCHIT")] {
+        let mut c = super::interior_life::fixture(&root, &runtime, "MnWinonaFieldStation", (x, 4));
+        let mut look = Designer::for_base(true).appearance;
+        look.glasses = 1;
+        look.outfit = 6;
+        let id = c.shell.shell.session().state().player_id;
+        c.shell.shell.set_trainer_identity("Ari", id)?;
+        c.shell
+            .shell
+            .set_player_gender(super::super::PLAYER_GENDER_FEMALE)?;
+        c.shell.shell.set_player_appearance(Some(look))?;
+        for flag in ["EVENT_MN_HOME_INTRO", "EVENT_MN_TAMARACK_INTRO"] {
+            c.shell
+                .shell
+                .session_mut()
+                .state_mut()
+                .flags
+                .set_event_flag(flag, true)
+                .expect("starter prerequisite");
+        }
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        assert!(c.snapshot()?.party.slots.is_empty());
+        press(&mut c, GameButton::Up);
+        capture_checkpoint(&mut c, &format!("before-{species}"));
+        press(&mut c, GameButton::A);
+        answer(&mut c, false);
+        finish(&mut c);
+        assert!(c.snapshot()?.party.slots.is_empty());
+        assert!(!event(&c, "EVENT_MN_STARTER_RECEIVED"));
+        press(&mut c, GameButton::Up);
+        press(&mut c, GameButton::A);
+        answer(&mut c, true);
+        for _ in 0..32 {
+            if c.shell
+                .pending_name_choice
+                .as_ref()
+                .is_some_and(|choice| choice.nickname_pages.len() == 1)
+            {
+                break;
+            }
+            press(&mut c, GameButton::A);
+        }
+        assert!(
+            c.shell
+                .pending_name_choice
+                .as_ref()
+                .is_some_and(|choice| choice.player_menu.is_none())
+        );
+        if species == "KINDLIT" {
+            press(&mut c, GameButton::A);
+            assert!(c.shell.pending_name_input.is_some());
+            assert!(c.shell.pending_player_name_return.is_none());
+            for key in [GameButton::A, GameButton::Start, GameButton::Start] {
+                press(&mut c, key);
+            }
+            assert_eq!(c.snapshot()?.party.slots[0].pokemon.nickname, "A");
+        } else {
+            press(&mut c, GameButton::Down);
+            press(&mut c, GameButton::A);
+        }
+        // The wording of this page varies between pack revisions. The event
+        // must still wait until the player acknowledges the received partner.
+        assert_eq!(
+            c.snapshot()?.ui.text.expect("partner received").label,
+            "MnOverhaulStarterReceivedText"
+        );
+        assert!(!event(&c, "EVENT_MN_STARTER_RECEIVED"));
+        press(&mut c, GameButton::A);
+        let received = c.snapshot()?;
+        assert_eq!(received.party.slots.len(), 1);
+        assert_eq!(received.party.slots[0].pokemon.species.id, species);
+        assert_eq!(received.trainer.player_name, "Ari");
+        assert_eq!(received.trainer.player_id, id);
+        assert_eq!(received.trainer.player_appearance, Some(look));
+        assert!(event(&c, "EVENT_MN_STARTER_RECEIVED"));
+        for (column, actor) in [
+            (6, "MN_W_CHIKORITA"),
+            (7, "MN_W_CYNDAQUIL"),
+            (8, "MN_W_TOTODILE"),
+        ] {
+            assert_eq!(
+                received.visible_object_runtime_tiles.contains_key(actor),
+                column != x
+            );
+        }
+        at(&mut c, "MnWinonaFieldStation", (4, 2));
+    }
+    Ok(())
+}
+
 pub(super) fn opening(index: usize) -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     let (root, r) = load();
     let mut c = VisibleShellController::new_game(root.clone(), r.clone(), "CHRIS", None)

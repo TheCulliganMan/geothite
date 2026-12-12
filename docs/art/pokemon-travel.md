@@ -22,8 +22,7 @@ spinning, swimming, fish flops, hovering, flight, and gliding.
   lowers the long tail, and fits all four complete paws to the substrate.
   The shared quadruped IK supplies diagonal travelling steps. Its pack
   dimension follows nose-to-tail length instead of the new shoulder height.
-  The compiled front/side studio views show the low posture and forward gaze;
-  production side views and the standing-view spacing regression pass.
+  The compiled front/side studio views show the low posture and forward gaze.
   The canonical upright battle sculpture is retained.
 - Crab and insect pincers sweep sideways. Parasect no longer raises its
   entire body to clear a downward pincer swing.
@@ -101,11 +100,7 @@ against the compiled review artifact before the focused actor tests and captures
   only two support groups. Complete haunch/paw binding and a levelled head fixed
   those defects. The corrected front/side GPU sheets were opened: the body is
   low, the gaze is forward, the tail stays attached, and paw poses alternate.
-  Actor asset-sharing and culling-bound regressions passed. Follower spacing
-  now shares the world reference measurement and caches an envelope of the
-  lowered gait, instead of measuring the upright battle model. Its standing
-  view regression now includes Furret and passes. Production side views and
-  a moving frame were opened and show the low body clear of the trainer.
+  Actor asset-sharing and culling-bound regressions passed.
 - Seel/Dewgong now pull with complete fans and their folds, with delayed trunk
   and tail flex. The belly is anchored first; paddles and a low muzzle clear
   the substrate independently. The strict 64-phase belly-contact check passes,
@@ -155,8 +150,7 @@ contact, final fish folds and grounded tail correction, with two explicit review
 utilities ignored. It included Furret, strict seal contact, slug/tentacle checks, full flight correction, swimming feet,
 ladybird case separation, grounding, loop/blend, bounds, and seam checks.
 A verification runner checked source and model timestamps against that compiled
-artifact and separately executed seven actor/surf tests and all three follower
-tests; all passed. They include:
+artifact. Seven actor and Surf tests passed, including the following.
 
 - `ledyba_world_actor_publishes_its_flight_membranes_with_matching_skin`
 - `aquatic_presentation_requires_real_water_and_unraised_support`
@@ -211,7 +205,7 @@ in a separate rear capture. Neither observation justified speculative geometry
 changes. The Mr. Mime review selector was corrected to the registry spelling
 `MR__MIME` before rendering the remainder of that group.
 
-## Production scene review
+## Historical production scene review
 
 Earlier muted, headless Exeggcute and Voltorb captures at Ecruteak `(18,21)`,
 noon, paired 3D with the same authoritative 2D state and separately opened an
@@ -231,7 +225,6 @@ or invented trail was used. Eight follower regressions passed.
 Paired capture receipts include actual `world_actor_sources`, while
 `actor_sources` describes the authoritative comparison baseline. These help
 distinguish missing publication from framing, but require opening the image.
-`CRYSTAL_POKEMON_FOLLOW_TRACE=1` is opt-in and silent by default.
 
 The latest native capture tools built successfully, and task module timestamps
 were checked against their compilation fingerprint. Paired production scenes
@@ -320,7 +313,9 @@ samples eight travel poses from two angles plus two battle poses. GPU review
 shows canonical rest, two travel poses, and a canonical attack. Its controls are:
 
 - `CRYSTAL_POKEMON_REVIEW_DIR`: ignored output directory.
-- `CRYSTAL_POKEMON_REVIEW_SPECIES`: comma-separated registry names.
+- `CRYSTAL_POKEMON_REVIEW_SPECIES` accepts comma-separated names or
+  `MINNESOTA` for the entire curated roster. Both reviews load the regional
+  models from `CRYSTAL_RENDER_TEST_PACK` when Minnesota species are selected.
 - `CRYSTAL_POKEMON_REVIEW_YAW`: angle in radians (default `0.45`).
 - `CRYSTAL_POKEMON_REVIEW_WING_EXTREMES=1`: opposite actual wingbeat extrema.
 - `CRYSTAL_POKEMON_REVIEW_SWIMMING=1`: opposite water stroke/kick phases.
@@ -330,25 +325,27 @@ GPU/native captures must use `CRYSTAL_RENDER_TEST_HEADLESS=1` and
 and temporary drivers are ignored scratch output, not shipped deliverables.
 Open rendered results before accepting composition, anatomy, or motion.
 
-The production capture tools were built and run with the local core pack:
+To inspect regional models directly without a game session, set
+`CRYSTAL_RENDER_TEST_PACK` to a local Minnesota pack and run the following.
+Replace the three names with `MINNESOTA` to check every active species.
+
+```sh
+CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image \
+  CRYSTAL_POKEMON_REVIEW_DIR="$PWD/target/regional-motion" \
+  CRYSTAL_POKEMON_REVIEW_SPECIES=Pouchid,Hushbat,Millimp \
+  CRYSTAL_POKEMON_REVIEW_WING_EXTREMES=1 \
+  cargo test --locked -p crystal-voxel-view --lib pokemon_motion_gpu_review -- --ignored
+```
+
+For a production Surf capture, use the Route44 fixture with the local core pack.
 
 ```sh
 CARGO_TARGET_DIR=target/human-walk CARGO_BUILD_JOBS=1 \
   cargo build --locked -p crystal-bevy --features location-tester \
-  --example render_at_location --example immersive_battle_3d \
+  --example immersive_battle_3d \
   --config 'profile.dev.package.crystal-voxel-view.opt-level=1' \
   --config 'profile.dev.package.crystal-voxel-view.debug=0' \
   --config 'profile.dev.package.crystal-voxel-view.incremental=true'
-
-CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image \
-  CRYSTAL_PREVIEW_MUTE=1 CRYSTAL_RENDER_TEST_CAMERA='0 2 35' \
-  CRYSTAL_RENDER_TEST_WINDOW_SIZE=1280x960 \
-  CRYSTAL_RENDER_TEST_PARTY_SPECIES=LAPRAS CRYSTAL_RENDER_TEST_PARTY_SIZE=1 \
-  CRYSTAL_RENDER_TEST_WALK_INPUT=synthetic CRYSTAL_RENDER_TEST_WALK_STEPS=1 \
-  target/human-walk/debug/examples/render_at_location \
-  --pack content-packs/core-modular.crystalpack --map EcruteakCity \
-  --x 17 --y 26 --hour 12 --view both --walk DDDD \
-  --screenshot target/lapras-land.png
 
 CRYSTAL_RENDER_TEST_HEADLESS=1 CRYSTAL_RENDER_TEST_CAPTURE_TARGET=image \
   CRYSTAL_PREVIEW_MUTE=1 CRYSTAL_RENDER_TEST_CAMERA='1 6 35' \

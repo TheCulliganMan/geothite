@@ -1288,36 +1288,11 @@ fn overworld_current_music_queues_and_spawns_cached_pcm() {
 
 #[test]
 fn overworld_music_is_not_queued_during_name_entry() {
-    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
-        .canonicalize()
-        .expect("repository root");
-    let asset_root = AssetRoot::new(repo_root);
-    let runtime = CrystalRuntime::load_from_compiled_pack(
-        &asset_root,
-        "content-packs/core-modular.crystalpack",
-    )
-    .expect("load compiled pack");
-    let spawn_identifier = runtime
-        .title_new_game_spawn_identifier()
-        .expect("title new-game spawn");
-    let mut runtime_shell = initialize_bevy_runtime_shell(
-        asset_root,
-        runtime,
-        BevyShellStart::NewGame { spawn_identifier },
-        BevyShellConfig::default(),
-    )
-    .expect("initialize shell");
+    let mut runtime_shell = classic_name_choice_shell_for_test();
     runtime_shell.pending_audio.clear();
     runtime_shell.active_music = None;
-    runtime_shell.pending_name_input = Some(PendingNameInput {
-        label: "YOUR NAME?".to_string(),
-        value: String::new(),
-        max_length: VISIBLE_NAME_ENTRY_MAX_LENGTH,
-        cursor_column: 0,
-        cursor_row: 0,
-        case: NameInputCase::Upper,
-    });
+    runtime_shell.pending_name_choice = None;
+    open_visible_player_name_input(&mut runtime_shell).expect("open player name input");
 
     queue_visible_current_music(&mut runtime_shell).expect("sync current music");
 
@@ -1595,39 +1570,35 @@ fn minnesota_starter_pictures_render_from_the_pack_in_2d() {
             .init_resource::<Assets<Image>>()
             .add_systems(Update, render_playfield);
         app.update();
-        let world = app.world();
+        let world = app.world_mut();
         assert_eq!(world.resource::<BevyRuntimeShell>().last_error, None);
-        let art = world.resource::<RenderedTilesetArt>();
-        let frame = art
-            .pokepic_cache
-            .get(&species.to_ascii_lowercase())
-            .expect("starter front picture loaded");
-        let picture_handle = frame.handle.clone();
+        let picture_handle = world
+            .query_filtered::<&Sprite, (With<PokemonPictureMarker>, With<menu_pokemon::Portrait>)>()
+            .single(world)
+            .expect("one live starter portrait")
+            .image
+            .clone();
         let pixels = world
             .resource::<Assets<Image>>()
-            .get(&frame.handle)
+            .get(&picture_handle)
             .expect("starter picture image")
             .data
             .clone()
             .expect("starter picture pixels");
-        assert!(pixels.chunks_exact(4).any(|pixel| pixel[3] != 0));
+        assert!(
+            pixels.as_chunks::<4>().0.iter().any(|p| p[3] != 0 && p[0] != p[2]),
+            "{species} lost its color"
+        );
         assert!(!images_seen.contains(&pixels), "distinct starter artwork");
         images_seen.push(pixels);
         let world = app.world_mut();
-        assert!(
+        assert_eq!(
             world
                 .query_filtered::<Entity, With<PokemonPictureMarker>>()
                 .iter(world)
-                .count()
-                > 2,
-            "{species} picture and window rendered"
-        );
-        assert!(
-            world
-                .query_filtered::<&Sprite, With<PokemonPictureMarker>>()
-                .iter(world)
-                .any(|sprite| sprite.image == picture_handle),
-            "{species} front picture is attached to the rendered window"
+                .count(),
+            2,
+            "{species} picture and captioned frame rendered"
         );
         if let Some(directory) = std::env::var_os("POKEGEAR_PC_RENDER_DIR") {
             let sprites = world

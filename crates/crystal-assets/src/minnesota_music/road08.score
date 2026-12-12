@@ -2,8 +2,8 @@
 @master 4
 @pulse 0 2
 @mix 10 8 3 0
-G5:3~ D5:2 -:5                   | -:3 G4:3 D4:2~ -:2                | -:5 C3:4 -                      | .....b....
-D#5:2 D5:2 C5:4^ -:2             | -:4 D#4:2 D4:2 C4:2~              | A2:4 F2:2 G2:3 -                | u.....<w>.
+G5:2~ D5:3 -:3 G4:2~             | -:3 G4:2 D4:3~ -:2                | -:2 C3:4 G2:4                   | ..u...b...
+D#5:3 D5 C5:4^ -:2               | -:2 C4:2~ A3:2 C4:2 D4:2          | C3:4 F2:3 G2:3                  | b.....<w>.
 @loop
 
 // Blackwater. Three steps to the edge and two across the roots.

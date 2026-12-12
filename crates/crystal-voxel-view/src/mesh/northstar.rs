@@ -5,6 +5,7 @@
 use bevy::prelude::{Vec2, Vec3};
 use crystal_render_api::VisualTile;
 
+use super::minnesota_architecture::depots;
 use super::{
     BuildingPlacement, GridGeometry, SurfaceMeshData, TerrainMeshData, modeled_interiors,
     rigid_buildings,
@@ -293,8 +294,21 @@ pub(super) fn append_landmark(
     }
     let solid = mesh.solid.positions.len();
     let paint = paintings.surface.positions.len();
-    let ridge = roof_and_front(mesh, g, p, &mut paintings.surface);
-    super::minnesota_architecture::depots::dress(
+    let threshold = [
+        (owner_origin[0] + (p.column + door) as i32).div_euclid(2),
+        (owner_origin[1] + (p.row + p.height - 1) as i32).div_euclid(2),
+    ];
+    let ridge = depots::station::append(
+        &mut mesh.solid,
+        &mut paintings.surface,
+        g,
+        p,
+        (owner, threshold),
+        wall_height(p.height),
+        RISE,
+    )
+    .unwrap_or_else(|| roof_and_front(mesh, g, p, &mut paintings.surface));
+    depots::dress(
         &mut mesh.solid,
         &mut paintings.surface,
         g,
@@ -304,10 +318,6 @@ pub(super) fn append_landmark(
         RISE,
     );
     let (x, _, z, _) = g.bounds(p.column + door, p.row + p.height - 1);
-    let threshold = [
-        (owner_origin[0] + (p.column + door) as i32).div_euclid(2),
-        (owner_origin[1] + (p.row + p.height - 1) as i32).div_euclid(2),
-    ];
     super::minnesota_skyline::append(&mut mesh.solid, owner, threshold, ridge, g.tile_height);
     paintings.link_reveal(mesh, solid, paint, Vec2::new(x, z));
     if label == "northstar/glacier-station" {

@@ -89,7 +89,8 @@ pub(super) fn reconcile(data: &GameDataSet, state: &mut GameState) -> Result<()>
             && room.is_object_visible(actor)
     });
     if overlap {
-        room.player.tile = landing(&room, mode.traversal_state())?;
+        room.player.tile = landing(&room, mode.traversal_state())?
+            .with_context(|| format!("no safe landing beside moved item in {}", room.map.name))?;
         room.finish_map_object_setup()?;
     }
     if let Some(memory) = state.map_object_overrides.get_mut(map_name) {
@@ -111,10 +112,14 @@ pub(super) fn reconcile(data: &GameDataSet, state: &mut GameState) -> Result<()>
     Ok(())
 }
 
-fn landing(room: &OverworldSession, mode: PlayerTraversalState) -> Result<TilePosition> {
+/// Finds a reachable, unoccupied adjacent square without triggering map events.
+pub(super) fn landing(
+    room: &OverworldSession,
+    mode: PlayerTraversalState,
+) -> Result<Option<TilePosition>> {
     let occupied = room.occupied_tiles_checked()?;
     let origin = collision::sample_collision(&room.map, &room.tileset, room.player.tile)
-        .context("missing collision under moved item")?;
+        .context("missing collision at saved position")?;
     for direction in [
         Direction::Down,
         Direction::Left,
@@ -140,10 +145,10 @@ fn landing(room: &OverworldSession, mode: PlayerTraversalState) -> Result<TilePo
                 .iter()
                 .any(|e| matches(e.x, e.y))
         {
-            return Ok(to);
+            return Ok(Some(to));
         }
     }
-    anyhow::bail!("no safe landing beside moved item in {}", room.map.name)
+    Ok(None)
 }
 
 #[cfg(test)]

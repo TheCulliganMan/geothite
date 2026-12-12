@@ -13,14 +13,14 @@ const browser = await chromium.launch({
 
 async function game(page) {
   const frame = await (await page.waitForSelector('iframe[data-section=play]')).contentFrame();
-  // Cold WASM compilation plus software 3D can take several minutes on a
+  // Cold WASM compilation plus software rendering can take several minutes on a
   // busy development host. Poll the readiness flag independently of rendering.
   await frame.waitForFunction(() => document.querySelector('#loading')?.hidden ||
     document.querySelector('#startup-error')?.open, null, { timeout: 280000, polling: 250 });
   assert.equal(await frame.locator('#startup-error[open]').count(), 0, await frame.locator('#startup-error').textContent());
   assert.equal(await frame.locator('body').getAttribute('data-view'), '3d');
   assert.equal(page.url(), new URL('/#play', base).href);
-  assert.equal(frame.url(), new URL('/player.html?view=3d&multiplayer=off', base).href);
+  assert.equal(frame.url(), new URL('/player.html?multiplayer=off', base).href);
   await frame.evaluate(async () => {
     const wasm = await import(new URL(window.__crystalRendererBundle.module, document.baseURI));
     const { createGameBridge } = await import('/webmcp.js');
@@ -31,26 +31,31 @@ async function game(page) {
 
 const observe = frame => frame.evaluate(() => window.testBridge.execute({ kind: 'observe' }));
 async function checkSave(page, frame) {
-  // Confirm defaults only up to the first save boundary. No movement or map review.
+  // Name the trainer on the creator keyboard, then stop at the first save boundary.
   let state = await observe(frame);
+  const keys = ['a', 'left', 'down', 'a', 'up', 'a', 'start', 'a']; // ARI
   for (let step = 0; state.status.screen !== 'overworld' && step < 150; step++) {
-    const names = state.observe.menus?.find(menu => menu.kind === 'name_choices');
-    let button = 'a';
-    if (names) {
-      const target = names.options.indexOf('CHRIS');
-      assert.ok(target >= 0);
-      if (names.selected !== target) button = names.selected < target ? 'down' : 'up';
+    const menus = state.observe.menus ?? [];
+    assert.ok(!menus.some(menu => menu.kind === 'name_choices'), 'unexpected preset menu');
+    const input = menus.find(menu => menu.kind === 'name_input');
+    const button = input ? keys.shift() : 'a';
+    assert.ok(button, 'creator requested a second name');
+    if (state.status.screen === 'introduction') {
+      assert.equal(state.status.player_name, 'ARI');
+      assert.doesNotMatch(state.observe.text, /what is your name/i);
     }
     state = await frame.evaluate(({ button, frames }) => window.testBridge.execute({
       kind: 'press', button, frames,
-    }), { button, frames: names ? 1 : 6 });
+    }), { button, frames: input ? 1 : 6 });
   }
+  assert.equal(keys.length, 0);
   assert.equal(state.status.screen, 'overworld');
+  assert.equal(state.status.player_name, 'ARI');
   await frame.click('#quick-saves');
   await frame.click('#save-games-dialog [data-action=save]:enabled');
   await frame.waitForFunction(() => document.querySelector('#save-games-dialog [role=status]').textContent.includes('Progress saved'));
   const summary = await frame.locator('#save-games-dialog [data-summary]').textContent();
-  assert.match(summary, /CHRIS/);
+  assert.match(summary, /ARI/);
   await page.reload({ timeout: 120000 });
   const reloaded = await game(page);
   const restored = await observe(reloaded);

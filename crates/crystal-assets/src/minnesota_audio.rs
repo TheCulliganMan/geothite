@@ -21,9 +21,10 @@ pub(super) fn install(
     loop_start: Option<usize>,
 ) -> Result<u32> {
     let hash = pcm_hash(pcm);
-    let (directory, kind) = if loop_start.is_some() {
+    let (directory, kind) = if id.starts_with("MUSIC_MN_") {
         ("music", ModpackAudioKind::Music)
     } else {
+        ensure!(loop_start.is_none(), "unexpected loop on {id}");
         ("cries", ModpackAudioKind::Cry)
     };
     let frames = pcm.len() / 2;

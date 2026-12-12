@@ -1,7 +1,7 @@
 // After Hours • Downtown Minneapolis • 4/4
 // Two soft chimes. The whistle leaves a whole beat for the guitar.
 @mix 8 7 3 0
-C5:3~ -:3 G4:3~ -:4 G#4 A#4 C5     | -:3 D#4:2. -:3 C4:3~ A#3 G3:2 -:2 | -:2 C3:4 - G2:3 A#2:2 C3:2 E3:2 | ......b....c....
+C5:3~ -:2 G4:4 -:4 G#4 A#4 C5      | -:2 G3:2 D#4:3. -:2 C4:2 A#3 D#4:2 -:2 | - C3:5 - G2:3 A#2:2 C3:2 E3:2   | ...c..u....b..c.
 @loop
 // Take the Skyway fall off the beat. Let the bass turn first.
 @mix 10 9 2 2

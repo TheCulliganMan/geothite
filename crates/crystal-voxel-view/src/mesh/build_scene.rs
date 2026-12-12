@@ -726,70 +726,7 @@ fn build_terrain_mesh_internal_with_background(
     // vacated floor and pixel mask. A clipped viewport may not carry that
     // evidence; resolve only that shape back to the documented flat baseline
     // instead of failing the complete renderer or guessing from collision.
-    let available_flat_tiles: std::collections::HashSet<_> = cells
-        .iter()
-        .zip(&shapes)
-        .filter_map(|(tile, shape)| {
-            matches!(shape, CellShape::Flat).then_some(tile.source.tile_index)
-        })
-        .collect();
-    // A connected viewport can contain the requested number only in another
-    // atlas. That is not evidence for this cutout's native background.
-    let native_grounds: std::collections::HashSet<_> = cells.iter().zip(&shapes)
-        .filter_map(|(tile, shape)| matches!(shape,
-            CellShape::Flat | CellShape::PlaneAt { height: 0. }
-            | CellShape::RaisedTop { solid: SolidKind::Bank, .. })
-            .then_some((tile.source.tileset_id.as_ref(), tile.source.tile_index)))
-        .collect();
-    let available_relief_base_tiles: std::collections::HashSet<_> = cells
-        .iter()
-        .zip(&shapes)
-        .filter_map(|(tile, shape)| {
-            matches!(
-                shape,
-                CellShape::Flat
-                    | CellShape::Water
-                    | CellShape::RaisedTop {
-                        solid: SolidKind::Bank,
-                        ..
-                    }
-            )
-            .then_some(tile.source.tile_index)
-        })
-        .collect();
-    for (tile, shape) in cells.iter().zip(&mut shapes) {
-        if let CellShape::FacadeBand { ground_tile_index, .. }
-            | CellShape::Cutout { ground_tile_index, .. } = *shape
-            && source_bound_outdoor_ground(&tile.source)
-            && !native_grounds.contains(&(tile.source.tileset_id.as_ref(), ground_tile_index))
-        {
-            *shape = CellShape::Flat;
-        }
-        if let CellShape::FacadeBand {
-            ground_tile_index, ..
-        } = *shape
-            && !available_flat_tiles.contains(&ground_tile_index)
-        {
-            *shape = CellShape::Flat;
-        }
-        if let CellShape::Cutout {
-            ground_tile_index, ..
-        } = *shape
-            && !available_flat_tiles.contains(&ground_tile_index)
-        {
-            *shape = CellShape::Flat;
-        }
-        if let CellShape::Relief {
-            ground_tile_index, ..
-        }
-        | CellShape::FloatingRelief {
-            ground_tile_index, ..
-        } = *shape
-            && !available_relief_base_tiles.contains(&ground_tile_index)
-        {
-            *shape = CellShape::Flat;
-        }
-    }
+    GroundSamples::flatten_unsupported(&cells, &mut shapes);
 
     resolve_authored_mountain_tiers(&mut shapes, width, height);
     if jump_ledges.is_empty() {
@@ -2412,6 +2349,8 @@ fn build_terrain_mesh_internal_with_background(
     }
     crate::loading_trace::phase(&mut trace_phase, "region.build_tiles");
     let bank_runs = bank_column_runs(&shapes, &geometry);
+    // Fallbacks and tier resolution can change which ground actually renders.
+    let grounds = GroundSamples::new(&cells, &shapes);
     if frame.map_id.as_ref()=="UndergroundPath" && std::env::var_os("CRYSTAL_INTERIOR_FLOOR_TRACE").is_some() {
         let floors=original_cells.iter().enumerate().filter(|(_,t)|t.source.tile_index==16).collect::<Vec<_>>();
         eprintln!("interior-floor production tile={:?} live={} floor-claimed={} first={:?}",frame.tile_size,
@@ -2484,7 +2423,7 @@ fn build_terrain_mesh_internal_with_background(
                     ground_tile_index,
                     solid: SolidKind::Flower,
                 } = shapes[index]
-                && let Some(ground) = authored_ground_for_source(&cells, &shapes, ground_tile_index,&cells[index].source)
+                && let Some(ground) = grounds.ground(ground_tile_index, &cells[index].source)
                 && (new_bark::append_flower(
                     &mut mesh.animated_solid,
                     frame.map_id.as_ref(),
@@ -2528,7 +2467,7 @@ fn build_terrain_mesh_internal_with_background(
                     ground_tile_index,
                     solid: SolidKind::Grass,
                 } = shapes[index]
-                && let Some(ground) = authored_ground_for_source(&cells, &shapes, ground_tile_index,&cells[index].source)
+                && let Some(ground) = grounds.ground(ground_tile_index, &cells[index].source)
                 && (new_bark::append_connected_grass(
                     &mut mesh.solid,
                     grass_owner,
@@ -2576,7 +2515,8 @@ fn build_terrain_mesh_internal_with_background(
                     cave_pool_uv(cells[index],geometry.uv(column,row)));
             } else {
                 append_textured_cell(
-                    &mut mesh, &geometry, &cells, &shapes, &bank_runs, column, row, index, images,
+                    &mut mesh, &geometry, &cells, &shapes, &grounds, &bank_runs,
+                    column, row, index, images,
                 )?;
             }
         }
