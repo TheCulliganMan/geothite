@@ -76,8 +76,13 @@ async function check(mobile) {
   await preview(dex, '[data-effect=SFX_RAGE]', 'SFX_RAGE');
   await press(dex.locator('.main-nav a[href="/pokedex/moves.html"]'));
   await dex.waitForSelector('#move-search');
-  assert.equal(await dex.locator('.move-sounds').count(), 18);
-  assert.equal(await dex.locator('#disarming_voice .move-sounds').count(), 0);
+  assert.equal(await dex.locator('.move-sounds').count(), firstLight ? 19 : 18);
+  const voice = dex.locator('#disarming_voice .move-sounds');
+  assert.equal(await voice.count(), firstLight ? 1 : 0);
+  if (firstLight) {
+    assert.deepEqual(await voice.locator('[data-effect]').evaluateAll(
+      buttons => buttons.map(button => button.dataset.effect)), ['SFX_COMET_PUNCH', 'SFX_SING']);
+  }
   await dex.fill('#move-search', 'Magnetic Rail');
   const card = dex.locator('#magnetic_rail');
   await preview(dex, '#magnetic_rail [data-effect=SFX_COMET_PUNCH]', 'SFX_COMET_PUNCH');

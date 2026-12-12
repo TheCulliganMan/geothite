@@ -45,7 +45,9 @@ impl CrownDetail {
         // Each ring edge meets both poles in two triangles.
         const POINTS: usize = FAN_RING.len() + 2;
         const INDICES: usize = FAN_RING.len() * 6;
-        for (i, fan) in full.positions[vertices..].chunks_exact(POINTS).enumerate() {
+        let (fans, remainder) = full.positions[vertices..].as_chunks::<POINTS>();
+        debug_assert!(remainder.is_empty());
+        for (i, fan) in fans.iter().enumerate() {
             if fan.iter().any(|&point| {
                 let p = Vec3::from(point);
                 p.cmplt(low).any() || p.cmpgt(high).any()
