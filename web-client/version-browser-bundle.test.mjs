@@ -5,20 +5,36 @@ import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import test from 'node:test';
 
 const run = promisify(execFile);
 const root = path.resolve(import.meta.dirname, '..');
 
-for (const workers of [false, true]) {
-  test(`versioned renderer bundles preserve WebGPU and matching workers=${workers}`, async t => {
+for (const { workers, shell } of [
+  { workers: false, shell: false },
+  { workers: true, shell: false },
+  { workers: true, shell: true },
+]) {
+  test(`versioned bundles preserve WebGPU and matching workers=${workers} shell=${shell}`, async t => {
     const directory = await mkdtemp(path.join(os.tmpdir(), 'geothite-bundle-'));
     t.after(() => rm(directory, { recursive: true, force: true }));
     for (const file of await readdir(path.join(root, 'web-client'))) {
-      if (file.endsWith('.js') || file === 'index.html') {
+      if (file.endsWith('.js') || file === 'view-navigation.css') {
         await cp(path.join(root, 'web-client', file), path.join(directory, file));
       }
     }
+    const player = shell ? 'player.html' : 'index.html';
+    await cp(path.join(root, 'web-client/index.html'), path.join(directory, player));
+    const home = path.join(root, 'web-client/northstar/index.html');
+    if (shell) await cp(home, path.join(directory, 'index.html'));
+    const tui = path.join(directory, 'tui');
+    await cp(path.join(root, 'web-client/tui'), tui, { recursive: true });
+    await writeFile(path.join(tui, 'ascii-mount.js'), 'export function mount() {}');
+    await writeFile(path.join(tui, 'geothite.js'), "const binary = 'geothite_bg.wasm';");
+    await writeFile(path.join(tui, 'geothite_bg.wasm'), 'test bytes for geothite');
+    await run('sh', [path.join(root, 'tools/version-tui-bundle.sh'), tui]);
+    assert.match(await readFile(path.join(tui, 'index.html'), 'utf8'), /\/tui\/browser-[a-f0-9]{64}\.js/);
     const modules = ['crystal-bevy', 'crystal-bevy-webgpu', 'crystal-audio'];
     if (workers) modules.push('crystal-terrain-worker', 'crystal-actor-worker');
     for (const module of modules) {
@@ -27,6 +43,17 @@ for (const workers of [false, true]) {
     }
     await run('sh', [path.join(root, 'tools/version-browser-bundle.sh'), directory]);
     const files = await readdir(directory);
+    const page = await readFile(path.join(directory, player), 'utf8');
+    assert.match(page, /\.\/renderer-bundle-[a-f0-9]{64}\.js/);
+    assert.match(page, /\.\/audio-worker-[a-f0-9]{64}\.js/);
+    assert.match(page, /\.\/view-navigation-[a-f0-9]{64}\.js/);
+    assert.match(page, /\/view-navigation-[a-f0-9]{64}\.css/);
+    assert.equal(gunzipSync(await readFile(path.join(directory, player + '.gz'))).toString(), page);
+    if (shell) {
+      const original = await readFile(home);
+      assert.deepEqual(await readFile(path.join(directory, 'index.html')), original);
+      assert.deepEqual(gunzipSync(await readFile(path.join(directory, 'index.html.gz'))), original);
+    }
     const manifest = JSON.parse(await readFile(path.join(directory, 'renderer-bundles.json'), 'utf8'));
     assert.deepEqual(Object.keys(manifest), ['webgl', 'webgpu']);
     assert.notEqual(manifest.webgl.binary, manifest.webgpu.binary);
@@ -38,7 +65,6 @@ for (const workers of [false, true]) {
       assert.ok(glue.includes(renderer.binary.slice(2)), 'glue must use its matching binary');
     }
     if (!workers) return;
-    const page = await readFile(path.join(directory, 'index.html'), 'utf8');
     for (const name of ['terrain-worker-client', 'terrain-worker-bridge', 'actor-worker-bridge']) {
       const file = files.find(file => new RegExp(`^${name}-[a-f0-9]{64}\\.js$`).test(file));
       assert.ok(file && page.includes(`./${file}`), `page must load the versioned ${name}`);

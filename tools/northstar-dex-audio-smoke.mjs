@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const base = new URL('/northstar/', process.argv[2] || 'http://127.0.0.1:3047');
+const base = new URL('/', process.argv[2] || 'http://127.0.0.1:3047');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname));
 const browser = await chromium.launch({ channel: process.env.NORTHSTAR_CHROME || undefined });
 
@@ -27,7 +27,10 @@ async function check(mobile) {
   });
   const press = locator => mobile ? locator.tap() : locator.click();
   const companion = async name => (await page.waitForSelector('iframe[data-section=' + name + ']:visible')).contentFrame();
-  await page.goto(base + '#pokedex');
+  // An old bookmark should open the same section as the current link.
+  const entryUrl = new URL(mobile ? '/#pokedex' : '/northstar/#pokedex', base);
+  await page.goto(entryUrl.href, { waitUntil: 'commit' });
+  await page.waitForURL(new URL('/#pokedex', base).href);
   const dex = await companion('pokedex');
   const entry = dex.locator('.main-nav .dex-effects');
   await entry.waitFor();
@@ -36,6 +39,7 @@ async function check(mobile) {
   await dex.waitForFunction(() => document.querySelectorAll('.pokemon-card:not([hidden])').length === 1);
   await press(entry);
   const sounds = await companion('sounds');
+  assert.equal(page.url(), new URL('/#pokedex/effects', base).href);
   const back = sounds.getByRole('button', { name: 'Back to Pokédex' });
   await back.waitFor();
   assert.equal(await sounds.locator('[data-tab=effects]').getAttribute('aria-pressed'), 'true');

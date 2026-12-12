@@ -107,7 +107,7 @@ function addSounds(document) {
   const link = document.createElement('a');
   link.className = 'dex-effects';
   link.textContent = 'Sound Effects';
-  link.href = '/northstar/#pokedex/effects';
+  link.href = '/#pokedex/effects';
   link.target = '_parent';
   required(document, '.main-nav').append(link);
   const script = document.createElement('script');

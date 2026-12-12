@@ -1,10 +1,10 @@
 const byId = id => document.getElementById(id);
 const sections = new Map([
-  ['play', ['Minnesota', '/?view=3d&multiplayer=off']],
+  ['play', ['Minnesota']],
   ['pokedex', ['Northwoods Pokédex', '/pokedex/']],
-  ['sounds', ['Sound Explorer', 'sounds/']],
-  ['atlas', ['World atlas', 'atlas/']],
-  ['studio', ['Model studio', 'studio/']],
+  ['sounds', ['Sound Explorer', '/northstar/sounds/']],
+  ['atlas', ['World atlas', '/northstar/atlas/']],
+  ['studio', ['Model studio', '/northstar/studio/']],
 ]);
 const frames = new Map();
 const landscapes = [
@@ -18,7 +18,7 @@ function turn(delta) {
   slide = (slide + delta + landscapes.length) % landscapes.length;
   const [place, subtitle, source] = landscapes[slide];
   const image = byId('land').cloneNode();
-  image.src = source;
+  image.src = '/northstar/' + source;
   byId('land').replaceWith(image);
   byId('place').textContent = place;
   byId('subtitle').textContent = subtitle;
@@ -51,24 +51,40 @@ const video = document.querySelector('video');
 byId('help').onclick = () => byId('controls').showModal();
 byId('trailer').onclick = () => {
   byId('movie').showModal();
-  if (!video.src) video.src = 'minnesota.mp4';
+  if (!video.src) video.src = '/northstar/minnesota.mp4';
   video.play().catch(() => {});
 };
 byId('movie').onclose = () => video.pause();
 
+// Old player bookmarks used the root query string and save links used a
+// fragment. Hand them to the same frame once, then keep secrets out of links.
+function initialPlayer() {
+  const params = new URLSearchParams(location.search);
+  const save = location.hash.startsWith('#geothite-save=');
+  const direct = ['view', 'multiplayer', 'multiplayer_server', 'player_id', 'token',
+    'preview', 'renderer', 'flygon'].some(key => params.has(key));
+  if (!save && !direct) return;
+  const url = '/player.html' + location.search + (save ? location.hash : '');
+  history.replaceState(null, '', '/#play');
+  return url;
+}
+const playerLink = initialPlayer();
+
 function gameUrl(choice, mode) {
+  if (playerLink) return playerLink;
   const multiplayer = choice === 'multiplayer';
   const view = multiplayer ? mode : choice;
   const renderer = ['2d', 'tui'].includes(view) ? view : '3d';
-  return '/?view=' + renderer + (multiplayer ? '' : '&multiplayer=off');
+  return '/player.html?view=' + renderer + (multiplayer ? '' : '&multiplayer=off');
 }
 
 // Both return links and a subsequent refresh must keep the live save slot
 // and renderer, including changes made by the player's own view controls.
 function rememberGame(frame) {
   const url = new URL(frame.src);
-  const multiplayer = !url.searchParams.has('multiplayer');
-  const view = frame.contentDocument?.body?.dataset.view || url.searchParams.get('view');
+  const multiplayer = url.searchParams.get('multiplayer') !== 'off';
+  const requested = frame.contentDocument?.body?.dataset.view || url.searchParams.get('view');
+  const view = ['2d', 'tui'].includes(requested) ? requested : '3d';
   const hash = '#play' + (multiplayer ? '/multiplayer' : '') + (view === '3d' ? '' : '/' + view);
   byId('play').hash = hash;
   document.querySelector('nav [data-section=play]').hash = hash;
@@ -96,7 +112,7 @@ function attach(frame) {
   const section = frame.dataset.section;
   const sheet = doc.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = new URL('companion.css', location.href).href;
+  sheet.href = '/northstar/companion.css';
   doc.documentElement.dataset.companion = section;
   doc.head.append(sheet);
   if (!frame.hidden) byId('status').hidden = true;
@@ -187,5 +203,10 @@ function navigate() {
     openSection(view, choice, mode, dexEffects);
   }
 }
-window.addEventListener('hashchange', navigate);
-navigate();
+if (playerLink && window !== window.top) {
+  // Existing embeds such as Flygon still point at the old game URL.
+  location.replace(playerLink);
+} else {
+  window.addEventListener('hashchange', navigate);
+  navigate();
+}

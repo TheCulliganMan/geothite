@@ -17,7 +17,7 @@ for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4 atlas/index.html studio/in
     test -s "$source_dir/$file" || { echo "Missing Northstar media $source_dir/$file" >&2; exit 1; }
 done
 mkdir -p "$out/northstar/atlas" "$out/northstar/studio" "$out/pokedex"
-cp web-client/northstar/index.html web-client/northstar/*.js web-client/northstar/*.css "$out/northstar/"
+cp web-client/northstar/*.js web-client/northstar/*.css "$out/northstar/"
 cp web-client/audio-unlock.js "$out/"
 for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4 atlas/index.html studio/index.html; do
     cp "$source_dir/$file" "$out/northstar/$file"
@@ -25,8 +25,21 @@ done
 cp "$guide" "$out/northstar/guide.pdf"
 node tools/stage-northstar-sounds.mjs "$sounds" "$out/northstar/sounds"
 node tools/stage-northstar-dex.mjs "$dex" "$out/pokedex"
-# Keep the direct player at /, including its existing browser save identity.
-sed -e 's|class="wordmark" href="/"|class="wordmark" href="/northstar/"|' \
-    -e 's|href="https://geothite\.ryanculligan\.com/pokedex/"|href="/northstar/#pokedex"|g' \
-    web-client/index.html > "$out/index.html"
-printf '%s\n' "Northstar ready at /northstar/ and /northstar/#play"
+# Keep the game beside its WASM and workers. A pre-versioned web root already
+# has their content hashes in the game document, including on a second run.
+player=web-client/index.html
+for page in "$out/index.html" "$out/player.html"; do
+    if [ -s "$page" ] && grep -Fq 'id="game-client"' "$page"; then
+        player=$page
+        break
+    fi
+done
+sed 's|href="https://geothite\.ryanculligan\.com/pokedex/"|href="/#pokedex"|g' \
+    "$player" > "$out/player.html.next"
+mv "$out/player.html.next" "$out/player.html"
+cp web-client/northstar/index.html "$out/index.html"
+cp web-client/northstar/redirect.html "$out/northstar/index.html"
+for page in index.html player.html northstar/index.html northstar/home.js; do
+    if [ -f "$out/$page.gz" ]; then gzip -9 -c "$out/$page" > "$out/$page.gz"; fi
+done
+printf '%s\n' "Northstar ready at / and /#play"

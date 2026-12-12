@@ -12,6 +12,9 @@ test('bookmark links round-trip and strip authentication and remote server param
   assert.equal(link.includes('SECRET'), false);
   assert.deepEqual(await readSaveLink(url.hash), bytes);
   assert.equal(new URL(await createSaveLink(bytes, 'https://game.example/?multiplayer=off')).search, '?multiplayer=off');
+  const embedded = new URL(await createSaveLink(bytes, 'https://game.example/player.html?view=2d&multiplayer=off'));
+  assert.equal(embedded.pathname + embedded.search, '/?multiplayer=off');
+  assert.deepEqual(await readSaveLink(embedded.hash), bytes);
 });
 test('bad, unsupported and excessive share payloads are rejected', async () => {
   for (const hash of ['#geothite-save=2.abc', '#geothite-save=1.!!!', '#geothite-save=1.abc', '#geothite-save=1.' + 'a'.repeat(64000)]) {

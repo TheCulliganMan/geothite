@@ -104,6 +104,6 @@ cargo run --locked -p crystal-voxel-view --bin bundle_open_people -- \
     "$CRYSTAL_OPEN_MODEL_ROOT" "$OUT/open-people.json"
 entry='/?multiplayer=off&preview=new-bark'
 if [ -n "${CRYSTAL_NORTHSTAR_ASSETS:-}" ]; then
-    entry='/northstar/#play'
+    entry='/#play'
 fi
 printf '\nBuilt %s. Run:\nCRYSTAL_DATA_DIR=target/new-bark-3d-data "%s/debug/crystal-web-server" --dir "%s" --port 3003\nOpen http://localhost:3003%s\n' "$OUT" "$TARGET" "$OUT" "$entry"

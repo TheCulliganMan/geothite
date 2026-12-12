@@ -3,12 +3,14 @@
 set -eu
 cd "${1:?usage: version-browser-bundle.sh WEB_DIRECTORY}"
 if [ "${2:-}" != "--flygon-only" ]; then
+player=index.html
+if test -f player.html; then player=player.html; fi
 test -s crystal-bevy.js
 test -s crystal-bevy_bg.wasm
 if test -f renderer-bundle.js; then
     grep -Fq "'./crystal-bevy.js'" renderer-bundle.js
 else
-    grep -Fq "'./crystal-bevy.js'" index.html
+    grep -Fq "'./crystal-bevy.js'" "$player"
 fi
 grep -Fq "'crystal-bevy_bg.wasm'" crystal-bevy.js
 bundle_hash=$(cat crystal-bevy.js crystal-bevy_bg.wasm | sha256sum | cut -d ' ' -f 1)
@@ -17,8 +19,8 @@ sed "s/crystal-bevy_bg\.wasm/$bundle_name.wasm/g" crystal-bevy.js > "$bundle_nam
 mv crystal-bevy_bg.wasm "$bundle_name.wasm"
 gzip -9 -c "$bundle_name.wasm" > "$bundle_name.wasm.gz"
 gzip -9 -c "$bundle_name.js" > "$bundle_name.js.gz"
-sed "s|'./crystal-bevy.js'|'./$bundle_name.js'|g; s|./crystal-bevy_bg.wasm|./$bundle_name.wasm|g" index.html > index.html.versioned
-mv index.html.versioned index.html
+sed "s|'./crystal-bevy.js'|'./$bundle_name.js'|g; s|./crystal-bevy_bg.wasm|./$bundle_name.wasm|g" "$player" > "$player.versioned"
+mv "$player.versioned" "$player"
 if test -f renderer-bundle.js; then
     # The selector probes this manifest on every startup. Ship its WebGL pair
     # even when this build has no optional WebGPU artifact.
@@ -37,8 +39,8 @@ if test -f renderer-bundle.js; then
     sed "s|./crystal-bevy.js|./$bundle_name.js|g; s|./crystal-bevy_bg.wasm|./$bundle_name.wasm|g" renderer-bundle.js > renderer-bundle.next.js
     selector_hash=$(sha256sum renderer-bundle.next.js | cut -d ' ' -f 1)
     mv renderer-bundle.next.js "renderer-bundle-$selector_hash.js"
-    sed "s|./renderer-bundle.js|./renderer-bundle-$selector_hash.js|g" index.html > index.html.versioned
-    mv index.html.versioned index.html
+    sed "s|./renderer-bundle.js|./renderer-bundle-$selector_hash.js|g" "$player" > "$player.versioned"
+    mv "$player.versioned" "$player"
     rm renderer-bundle.js
 fi
 rm -f crystal-bevy.js crystal-bevy.js.gz crystal-bevy_bg.wasm.gz
@@ -66,7 +68,7 @@ if test "$cpu_workers" = 1; then
     for client in cpu-worker-lifecycle cpu-worker-pool terrain-worker-client terrain-worker-bridge actor-worker-bridge; do
         client_hash=$(sha256sum "$client.js" | cut -d ' ' -f 1)
         mv "$client.js" "$client-$client_hash.js"
-        for source in index.html *.js; do
+        for source in "$player" *.js; do
             # Rewriting even an unchanged file can convert CRLF on Windows,
             # invalidating already published dependency hashes.
             grep -Fq "./$client.js" "$source" || continue
@@ -85,8 +87,8 @@ gzip -9 -c "$audio_name.wasm" > "$audio_name.wasm.gz"
 gzip -9 -c "$audio_name.js" > "$audio_name.js.gz"
 sed "s|'./crystal-audio.js'|'./$audio_name.js'|g; s|./crystal-audio_bg.wasm|./$audio_name.wasm|g" audio-worker.js > audio-worker.versioned.js
 mv audio-worker.versioned.js "audio-worker-$audio_hash.js"
-sed "s|'./audio-worker.js'|'./audio-worker-$audio_hash.js'|g; s|./crystal-audio_bg.wasm|./$audio_name.wasm|g" index.html > index.html.versioned
-mv index.html.versioned index.html
+sed "s|'./audio-worker.js'|'./audio-worker-$audio_hash.js'|g; s|./crystal-audio_bg.wasm|./$audio_name.wasm|g" "$player" > "$player.versioned"
+mv "$player.versioned" "$player"
 rm -f crystal-audio.js crystal-audio_bg.wasm.gz audio-worker.js
 fi
 

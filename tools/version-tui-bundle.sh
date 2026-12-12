@@ -40,6 +40,8 @@ if test -f ../view-navigation.js; then
     view_hash=$(cat ../view-navigation.js ../view-navigation.css | sha256sum | cut -d ' ' -f 1)
     mv ../view-navigation.js "../view-navigation-$view_hash.js"
     mv ../view-navigation.css "../view-navigation-$view_hash.css"
-    sed "s|./view-navigation.js|./view-navigation-$view_hash.js|g; s|/view-navigation.css|/view-navigation-$view_hash.css|g" ../index.html > ../index.html.next
-    mv ../index.html.next ../index.html
+    player=../index.html
+    if test -f ../player.html; then player=../player.html; fi
+    sed "s|./view-navigation.js|./view-navigation-$view_hash.js|g; s|/view-navigation.css|/view-navigation-$view_hash.css|g" "$player" > "$player.next"
+    mv "$player.next" "$player"
 fi

@@ -2,11 +2,15 @@
 
 ## Northstar website
 
-Open `/northstar/` for the collection or `/northstar/#play` to go straight
-to the full game. The latter embeds the normal `/?view=3d&multiplayer=off`
-player on the same origin. New players get the title screen and **New Game**.
-The Rust player automatically continues a compatible browser save. The
-**Continue** button on the collection page returns to the open game.
+Open `/` for Northstar or `/#play` to go straight to the 3D game. The page
+embeds `/player.html?view=3d&multiplayer=off` on the same origin. New players
+get the title screen and **New Game**. The Rust player automatically continues
+a compatible browser save. **Continue** on the homepage returns to the open game.
+
+Old `/northstar/` bookmarks redirect to the same section at `/`. For example,
+`/northstar/#play/2d` opens `/#play/2d`. Existing player links keep their
+query parameters and shared save links keep their `#geothite-save=` fragment
+for the player to read. Local and multiplayer saves remain separate.
 Save from Start or **Save games** before closing the tab. Use the same
 browser profile, host and port to resume. Close an existing player tab
 before opening a second copy of that save.
@@ -15,8 +19,8 @@ The shell loads each companion on first use. The game keeps its canvas,
 input controller, save lock and display settings when you switch tools.
 The Pokédex plays the same linked recordings as the Explorer. Open an entry
 and follow **Open in Sound Explorer** to hear its evolution line. Direct
-links include `/northstar/#sounds/routes`, `/northstar/#sounds/effects`
-and `/northstar/#sounds/MUSIC_MN_ARTIST_POINT` for Harbor Lights. The atlas,
+links include `/#sounds/routes`, `/#sounds/effects`
+and `/#sounds/MUSIC_MN_ARTIST_POINT` for Harbor Lights. The atlas,
 model studio and flyover are separate views of the art. The PDF guide opens
 in a new tab.
 
@@ -60,7 +64,7 @@ linked audio and an isolated first save and reload. Set
 
 ### Northstar Sound Explorer
 
-Open **Pokédex → Sound Effects** or go to `/northstar/#pokedex/effects`.
+Open **Pokédex → Sound Effects** or go to `/#pokedex/effects`.
 On **Moves** and individual species pages, press a named sound beneath a
 battle preview to hear it. Select **Sound Effects** on that card to see
 the recordings credited to the move. **← Pokédex** returns to the same page

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const base = new URL('/northstar/', process.argv[2] || 'http://127.0.0.1:3047');
+const base = new URL('/', process.argv[2] || 'http://127.0.0.1:3047');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname));
 const browser = await chromium.launch({
   channel: process.env.NORTHSTAR_CHROME || undefined,
@@ -19,7 +19,8 @@ async function game(page) {
     document.querySelector('#startup-error')?.open, null, { timeout: 280000, polling: 250 });
   assert.equal(await frame.locator('#startup-error[open]').count(), 0, await frame.locator('#startup-error').textContent());
   assert.equal(await frame.locator('body').getAttribute('data-view'), '3d');
-  assert.equal(frame.url(), new URL('/?view=3d&multiplayer=off', base).href);
+  assert.equal(page.url(), new URL('/#play', base).href);
+  assert.equal(frame.url(), new URL('/player.html?view=3d&multiplayer=off', base).href);
   await frame.evaluate(async () => {
     const wasm = await import(new URL(window.__crystalRendererBundle.module, document.baseURI));
     const { createGameBridge } = await import('/webmcp.js');
@@ -78,6 +79,7 @@ async function check(mobile) {
     return element.contentFrame();
   };
   await page.goto(base.href);
+  assert.equal(page.url(), base.href);
   assert.ok(!paths.some(path => /\.wasm|\.crystalpack|\.mp4|pokedex|sounds|atlas|studio/.test(path)));
   await press(page.locator('#play'));
   const frame = await game(page);
@@ -135,10 +137,11 @@ async function check(mobile) {
   await press(sounds.locator('#play'));
   await sounds.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 0);
   assert.ok(paths.some(path => path.includes('/Recordings/CRY_MN_')));
-  await open('play');
+  assert.equal(await open('play'), frame);
   assert.equal((await observe(frame)).observe.text, title);
   assert.equal(await frame.evaluate(() => document.activeElement.id), 'crystal-canvas');
-  assert.equal(paths.filter(path => /\/crystal-bevy_bg\.wasm$/.test(path)).length, 1);
+  const binary = await frame.evaluate(() => new URL(window.__crystalRendererBundle.binary, document.baseURI).pathname);
+  assert.equal(paths.filter(path => path === binary).length, 1);
   assert.equal(await frame.locator('#mute').getAttribute('data-audible'), 'true');
   if (!mobile) {
     await page.keyboard.press('?');

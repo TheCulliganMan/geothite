@@ -24,7 +24,7 @@ export async function createSaveLink(bytes, href) {
   let binary = '';
   for (const byte of compressed) binary += String.fromCharCode(byte);
   const source = new URL(href);
-  const url = new URL(source.pathname, source.origin);
+  const url = new URL(source.pathname === '/player.html' ? '/' : source.pathname, source.origin);
   if (source.searchParams.get('multiplayer') === 'off') url.searchParams.set('multiplayer', 'off');
   url.hash = PREFIX + btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
   if (url.href.length > MAX_LINK) throw new Error('This save is too large for a bookmark. Download and share the save file instead.');

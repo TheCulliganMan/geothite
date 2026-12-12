@@ -15,12 +15,13 @@ optional movement. The browser reads the device's reduced motion setting.
 
 **Northstar for the browser** brings the full Minnesota game, Northwoods
 Pokédex, Cry & Music Explorer, world atlas, model studio and player’s guide
-together at `/northstar/`. Open `/northstar/#play` to start the 3D campaign
-directly. A compatible local save resumes automatically. Switching tools
-keeps the same game open. See [local setup](docs/game-content.md#northstar-website).
+together at `/`. Open `/#play` to start the 3D campaign or resume a compatible
+local save. Older `/northstar/` bookmarks redirect to the same sections.
+Switching tools keeps the same game open.
+See [local setup](docs/game-content.md#northstar-website).
 
 **Northstar Sounds** has a [listening guide and offline pack instructions](docs/game-content.md#harbor-soundtrack).
-Open `/northstar/#sounds/routes` to hear all 20 routes in order. Choose **Score**
+Open `/#sounds/routes` to hear all 20 routes in order. Choose **Score**
 to follow the melody, harmony, bass and percussion separately.
 
 **Create a player** in Minnesota by choosing **New Game**. Use Up and Down
