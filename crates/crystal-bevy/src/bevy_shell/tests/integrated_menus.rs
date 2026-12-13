@@ -1756,11 +1756,7 @@ fn integrated_title_option_entry_opens_options_before_new_game() {
         .canonicalize()
         .expect("repository root");
     let asset_root = AssetRoot::new(repo_root);
-    let runtime = CrystalRuntime::load_from_compiled_pack(
-        &asset_root,
-        "content-packs/core-modular.crystalpack",
-    )
-    .expect("load compiled pack");
+    let runtime = workspace_desktop_runtime(&asset_root);
     let spawn_identifier = runtime
         .title_new_game_spawn_identifier()
         .expect("title new-game spawn");
@@ -2198,40 +2194,45 @@ fn integrated_title_to_options_menu_schedule_renders_and_changes_with_live_keys(
         .canonicalize()
         .expect("repository root");
     let asset_root = AssetRoot::new(repo_root);
-    let runtime = CrystalRuntime::load_from_compiled_pack(
-        &asset_root,
-        "content-packs/core-modular.crystalpack",
-    )
-    .expect("load compiled pack");
-    let spawn_identifier = runtime
-        .title_new_game_spawn_identifier()
-        .expect("title new-game spawn");
-    let runtime_shell = initialize_bevy_runtime_shell(
-        asset_root,
-        runtime,
-        BevyShellStart::Title {
-            spawn_identifier,
-            save_path: None,
-        },
-        BevyShellConfig::default(),
-    )
-    .expect("initialize title shell");
+    let runtime = workspace_desktop_runtime(&asset_root);
+    let mut app = if startup_policy::is_minnesota(&runtime) {
+        // The regional creator replaces the original gender and clock screens.
+        // Use the production controller's isolated creator fixture for this menu.
+        let controller = VisibleShellController::new_game(asset_root, runtime, "ARI", None)
+            .expect("initialize regional options fixture");
+        integrated_shell_test_app(controller.shell)
+    } else {
+        let spawn_identifier = runtime
+            .title_new_game_spawn_identifier()
+            .expect("title new-game spawn");
+        let runtime_shell = initialize_bevy_runtime_shell(
+            asset_root,
+            runtime,
+            BevyShellStart::Title {
+                spawn_identifier,
+                save_path: None,
+            },
+            BevyShellConfig::default(),
+        )
+        .expect("initialize title shell");
 
-    let mut app = integrated_shell_test_app(runtime_shell);
-    open_title_main_menu_for_test(&mut app);
-    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
-    confirm_gender_for_test(&mut app, VisiblePlayerGender::Boy);
-    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
-    press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowRight);
-    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
-    press_key_for_runtime_hotkey_app(&mut app, KeyCode::Enter);
-    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
-    complete_oak_intro_for_test(&mut app);
+        let mut app = integrated_shell_test_app(runtime_shell);
+        open_title_main_menu_for_test(&mut app);
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+        confirm_gender_for_test(&mut app, VisiblePlayerGender::Boy);
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowRight);
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::Enter);
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+        complete_oak_intro_for_test(&mut app);
+        app
+    };
 
     press_key_for_runtime_hotkey_app(&mut app, KeyCode::Enter);
-    press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowDown);
-    press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowDown);
-    press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowDown);
+    // Options precedes Exit in both the classic and the regional Start menus.
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowUp);
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowUp);
     press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
     {
         let runtime_shell = app.world().resource::<BevyRuntimeShell>();
@@ -2301,12 +2302,22 @@ fn integrated_title_to_options_menu_schedule_renders_and_changes_with_live_keys(
         assert_eq!(
             options_frame_tiles.iter(world).count(),
             battle_window_frame_tile_count(OPTIONS_MENU_WIDTH_TILES, OPTIONS_MENU_HEIGHT_TILES),
-            "live Options menu should render the full-screen TypeScript/ASM options frame"
+            "live Options menu should render the full-screen options frame"
         );
+        let mut sprites = world.query_filtered::<&Sprite, With<FieldCommandWindowFrameMarker>>();
+        let images = world.resource::<Assets<Image>>();
         let rendered_art = world.resource::<RenderedTilesetArt>();
         assert!(rendered_art.font_cache.is_some());
         assert_eq!(rendered_art.font_error, None);
-        assert!(!rendered_art.window_frame_cache.is_empty());
+        if rendered_art.northstar_windows.active && rendered_art.selected_window_frame_id == 1 {
+            // Northstar's default frame is generated directly in its own cache.
+            assert_eq!(
+                sprites.iter(world).filter(|sprite| images.contains(&sprite.image)).count(),
+                battle_window_frame_tile_count(OPTIONS_MENU_WIDTH_TILES, OPTIONS_MENU_HEIGHT_TILES)
+            );
+        } else {
+            assert!(!rendered_art.window_frame_cache.is_empty());
+        }
         assert!(rendered_art.window_frame_errors.is_empty());
     }
 
