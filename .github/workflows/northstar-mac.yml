@@ -2,73 +2,78 @@ name: Northstar Mac installer
 on:
   workflow_dispatch:
     inputs:
-      runner:
-        description: Mac architecture for installation and local server checks
-        type: choice
-        options:
-          - macos-15
-          - macos-15-intel
-        default: macos-15
+      native_run:
+        description: Successful Northstar native build run ID (omit to test the public installer)
+        type: string
       sha256:
-        description: Expected release SHA-256 for Northstar-macOS.pkg
+        description: SHA-256 of the raw game pack for builds or public installer for verification
         required: true
         type: string
-      rebuild:
-        description: Repackage the verified app with Apple pkgbuild
-        type: boolean
-        default: false
+      runner:
+        type: choice
+        options: [macos-15-intel, macos-15]
+        default: macos-15-intel
 permissions:
   contents: read
+  actions: read
 jobs:
   install:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - name: Verify published installer on an isolated Mac
+      - uses: actions/checkout@v4
+        if: inputs.native_run
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - name: Check source of native binaries
+        if: inputs.native_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.native_run }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > "$RUNNER_TEMP/run.json"
+          jq -e '.path == ".github/workflows/northstar-native.yml" and .head_branch=="main" and .event=="workflow_dispatch" and .conclusion=="success"' "$RUNNER_TEMP/run.json"
+      - uses: actions/download-artifact@v4
+        if: inputs.native_run
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.native_run }}
+          path: ${{ runner.temp }}/native
+          merge-multiple: true
+      - name: Verify the installed native client in isolation
         env:
           EXPECTED: ${{ inputs.sha256 }}
-          REBUILD: ${{ inputs.rebuild }}
+          BUILD: ${{ inputs.native_run }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
-          curl -fSL --retry 2 https://geothite.ryanculligan.com/downloads/Northstar-macOS.pkg -o game.pkg
-          echo "$EXPECTED  game.pkg" | shasum -a 256 -c -
-          if [[ "$REBUILD" == true ]]; then
-            xar -xf game.pkg Payload
-            mkdir root
-            (cd root && gzip -dc ../Payload | cpio -idm)
-            codesign --verify --strict --verbose=2 root/Northstar.app
-            pkgbuild --analyze --root root components.plist
-            plutil -replace 0.BundleIsRelocatable -bool NO components.plist
-            pkgbuild --root root --component-plist components.plist --install-location /Applications \
-              --identifier com.ryanculligan.northstar --version 2026.12.13.1 \
-              --ownership recommended component.pkg
-            productbuild --package component.pkg Northstar-macOS.pkg
-            cp Northstar-macOS.pkg game.pkg
-            shasum -a 256 game.pkg
+          if [[ -n "$BUILD" ]]; then
+            curl -fsSL --retry 3 https://geothite.ryanculligan.com/core-modular.browser.crystalpack -o game.pack
+            echo "$EXPECTED  game.pack" | shasum -a 256 -c -
+            python3 "$GITHUB_WORKSPACE/tools/package-northstar-mac.py" native game.pack dist "2026.12.14.$GITHUB_RUN_NUMBER"
+          else
+            mkdir dist
+            curl -fsSL --retry 3 https://geothite.ryanculligan.com/downloads/Northstar-macOS.pkg -o dist/Northstar-macOS.pkg
+            echo "$EXPECTED  dist/Northstar-macOS.pkg" | shasum -a 256 -c -
           fi
-          pkgutil --check-signature game.pkg || echo "::warning::Package signature not trusted"
-          pkgutil --expand-full game.pkg expanded
-          test ! -e /Applications/Northstar.app
-          sudo installer -verboseR -pkg game.pkg -target /
-          pkgutil --pkg-info com.ryanculligan.northstar
+          shasum -a 256 dist/Northstar-macOS.pkg
           app=/Applications/Northstar.app
+          test ! -e "$app"
+          sudo installer -pkg dist/Northstar-macOS.pkg -target /
           codesign --verify --strict --verbose=2 "$app"
-          lipo "$app/Contents/MacOS/NorthStar" -verify_arch arm64 x86_64
-          "$app/Contents/MacOS/NorthStar" --check-installation
-          "$app/Contents/MacOS/NorthStar" --serve &
-          pid=$!
-          trap 'kill "$pid"' EXIT
-          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:43683/ -o player.html
-          grep -q data-pixels-only player.html
-          curl -fsS http://127.0.0.1:43683/crystal-bevy_bg.wasm -o /dev/null
-          curl -fsS http://127.0.0.1:43683/v1/clock
+          lipo "$app/Contents/MacOS/Northstar" -verify_arch arm64 x86_64
+          test ! -d "$app/Contents/Resources/player"
+          "$app/Contents/MacOS/Northstar" --check-installation
+          if "$app/Contents/MacOS/Northstar" --check-installation --multiplayer-server ws://127.0.0.1:1 --multiplayer-player-id 1 --multiplayer-player-name test; then exit 1; fi
+          if [[ -n "$BUILD" ]]; then diff -qr dist/Northstar.app "$app"; fi
       - uses: actions/upload-artifact@v4
-        if: inputs.rebuild
+        if: inputs.native_run
         with:
           name: Northstar-macOS
-          path: ${{ runner.temp }}/Northstar-macOS.pkg
+          path: ${{ runner.temp }}/dist
           retention-days: 1
           compression-level: 0
           if-no-files-found: error

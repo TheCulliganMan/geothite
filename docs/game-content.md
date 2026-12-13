@@ -76,55 +76,47 @@ linked audio and an isolated first save and reload. Set
 
 ### Homepage downloads
 
-For the 2D distribution, build the browser player with
-`--no-default-features --features fullscreen-scaling` and native clients with
-`--no-default-features --features desktop-app,fullscreen-scaling`. Set
-`CRYSTAL_NORTHSTAR_2D=1` when staging the site. This keeps old view links
-on the pixel renderer without changing the player's save slot. Use the
-unversioned 2D WebGL files and staged `player.html` with
-`tools/package-northstar-mac.py --pixels-only`. Publish only the 2D packages,
-omit the terminal and 3D worker bundles and point the old web terminal
-bookmark at `/#play/2d`. Keep the earlier distributions in rollback storage.
-
-Build the [native packages](../README.md#build-and-distribute) for Windows
-and x86-64 Linux with the campaign pack used by the site. The Linux archive
-also serves Steam Deck. The Mac ZIP bundles the offline player and a local
-Rust launcher for both Intel and Apple Silicon. Build `northstar-local` from
-`crystal-web-server` for `x86_64-apple-darwin` and `aarch64-apple-darwin`
-with a macOS 12 deployment target. With the two executable paths, a staged
-WebGL player including its TUI assets and `rcodesign` on PATH, run
+The browser uses `--no-default-features --features fullscreen-scaling`.
+Keep the web chat and multiplayer bindings. Each desktop target uses the same
+Rust game with `--no-default-features --features standalone,fullscreen-scaling`.
+For every desktop release, set a strictly increasing ten-digit
+`NORTHSTAR_RELEASE` before compiling all clients and use that number when
+signing. Never reuse a number for a different set of files.
 
 ```sh
-python3 tools/package-northstar-mac.py "$CRYSTAL_WEB_OUT" "$MAC_INTEL" "$MAC_ARM" "$DIST"
+cargo build --locked --release -p crystal-bevy --bin crystal-bevy \
+  --no-default-features --features standalone,fullscreen-scaling
 ```
 
-The launcher serves only the bundled player and clock on `127.0.0.1:43683`.
-The stable port keeps saves in the same browser profile across launches.
-This ad hoc build has no Apple notarization.
+Run the **Northstar native Mac build** workflow with the release number,
+then **Northstar Mac installer** with that run ID and the SHA-256 of
+`/core-modular.browser.crystalpack`. It uses both native architectures,
+checks the universal executable and installs the PKG on an isolated Mac.
+To test the published package, leave the run ID empty and supply its digest.
 
-Set the three archive paths before staging. Keep each matching `.sha256`
-next to its archive. For example, for version 0.1.0 run
+Prepare a private build directory `INPUT` with Northstar.exe, Northstar
+(Linux x86-64), Northstar.app and Northstar-macOS.pkg from the Mac job,
+core-modular.crystalpack, LICENSE, geothite.ico and geothite.png. Use
+`tools/desktop.py`'s windows_icon and icon functions for the desktop icons.
+Verify the native clients with `--check-installation` and isolate their
+save directories. Use a clean distribution folder and keep the Ed25519
+private key outside the repository and server.
 
 ```sh
-export CRYSTAL_NORTHSTAR_LINUX="$DIST/Geothite-0.1.0-linux-x86_64.tar.gz"
-export CRYSTAL_NORTHSTAR_MAC="$DIST/Geothite-macOS.zip"
-export CRYSTAL_NORTHSTAR_WINDOWS="$DIST/Geothite-0.1.0-windows-x64.zip"
+(cd "$INPUT" && sha256sum Northstar.exe Northstar Northstar-macOS.pkg \
+  core-modular.crystalpack LICENSE geothite.ico geothite.png > SHA256SUMS.txt)
+bash tools/northstar-installers.sh "$INPUT" "$DIST" "$NORTHSTAR_RELEASE"
+python3 tools/northstar-updates.py "$INPUT" "$UPDATES" "$SIGNING_KEY" "$NORTHSTAR_RELEASE"
+export CRYSTAL_NORTHSTAR_2D=1 CRYSTAL_NORTHSTAR_RELEASE=1
+export CRYSTAL_NORTHSTAR_DOWNLOADS="$DIST" CRYSTAL_NORTHSTAR_UPDATES="$UPDATES"
 sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$CRYSTAL_WEB_OUT"
 ```
 
-For deployment, set `CRYSTAL_NORTHSTAR_RELEASE=1` and point
-`CRYSTAL_NORTHSTAR_DOWNLOADS` at a verified desktop distribution with
-`SHA256SUMS.txt` and the three public archive names. Staging can also
-discover this directory beside the media directory as `../downloads`.
-Release staging fails if the packages are missing. Publish the staged
-`downloads/` with the site. Mount the separate terminal distribution at
-`/downloads/terminal` so it leaves the desktop packages visible.
-
-Staging verifies all three archives before replacing the downloads and
-writes `/downloads/SHA256SUMS.txt` with their public filenames. A new
-browser-only build omits the downloads menu until all files are present.
-Add `--downloads` to the North Star smoke command to click each link in
-Chrome and compare the downloaded bytes with the site's checksums.
+Publish the staged downloads and updates together. Each signed platform
+manifest lists SHA-256 file names in the order used by desktop_update.rs.
+The client only activates a newer signed release after checking the files
+and running its installation check. A failed download leaves the installed
+version available. Smoke-test the public files against their staged hashes.
 
 ### Northstar Sound Explorer
 

@@ -805,18 +805,20 @@ server. See the [text-client guide](modpacks/text-tui/README.md).
 
 #### Play from a download
 
-On the North Star homepage, choose **Linux / Steam Deck**, **Mac** or
-**Windows**. Compare your file's SHA-256 with the matching line in
-**SHA-256** before extracting the archive. Each download includes the game
-and its content. You do not need Rust or a checkout to play.
+On the Northstar homepage, open **Downloads** for the standalone 2D game.
+Desktop play is single-player. The web player retains multiplayer and chat.
+The desktop app starts offline and checks for signed releases in the background.
+Restart after a completed download to use the update. Saves stay in the user's
+data folder. An older browser profile and its saves remain separate.
 
-The Mac ZIP contains **North Star.app** for Intel and Apple Silicon. Move
-the app to Applications and open it to play offline in your default WebGL 2
-browser. It requires macOS 12 or newer. The app is ad hoc signed and has no
-Apple notarization. Saves stay in that browser profile on the Mac.
+* **Windows** — run the EXE installer and choose Northstar from Start.
+* **Mac** — install the PKG and open Northstar from Applications on an Intel
+  or Apple silicon Mac. The app is ad hoc signed without Apple notarization.
+* **Linux / Steam Deck** — run `sh Northstar-Linux-x86_64.run` in Desktop Mode.
+  Launch from Games or add `~/.local/share/northstar/Northstar` to Steam.
 
-On Steam Deck, extract the Linux archive in Desktop Mode and add
-`Geothite` to Steam as a non-Steam game. Use a Gamepad layout.
+Use the arrow keys to choose a trait and change its value. Press X to
+proceed to naming, Z for the reset prompt and Enter for more tools.
 
 For the native builds, including the separate macOS DMG, use these paths.
 

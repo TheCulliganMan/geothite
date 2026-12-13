@@ -1,5 +1,5 @@
 #!/bin/bash
-# Linux release host with NSIS, libarchive, GNU cpio and bomutils.
+# Linux release host with NSIS and GNU tar.
 # Inputs are the verified 2D portable builds, including the signed Mac app.
 set -euo pipefail
 input=$(realpath "${1:?2D portable builds}")
@@ -11,7 +11,9 @@ mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
-bsdtar xf "$input/Geothite-Windows.zip"
+mkdir Geothite
+cp "$input"/{core-modular.crystalpack,LICENSE,geothite.ico,geothite.png,Northstar.exe,Northstar} Geothite/
+cp "$input/Northstar-macOS.pkg" .
 cat > setup.nsi <<'EOF'
 Unicode true
 RequestExecutionLevel user
@@ -26,12 +28,15 @@ UninstPage uninstConfirm
 UninstPage instfiles
 Section
   SetOutPath "$INSTDIR"
-  File Geothite\Geothite.exe
+  File Geothite\Northstar.exe
   File Geothite\core-modular.crystalpack
   File Geothite\LICENSE
   File Geothite\geothite.ico
+  ReadRegStr $0 HKCU "${KEY}" "UninstallString"
+  StrCmp $0 '"$INSTDIR\Uninstall.exe"' 0 +2
+  Delete "$INSTDIR\Geothite.exe"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\Northstar.lnk" "$INSTDIR\Geothite.exe" "" "$INSTDIR\geothite.ico"
+  CreateShortcut "$SMPROGRAMS\Northstar.lnk" "$INSTDIR\Northstar.exe" "" "$INSTDIR\geothite.ico"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Northstar"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\geothite.ico"
@@ -39,7 +44,7 @@ Section
 SectionEnd
 Section "Uninstall"
   Delete "$SMPROGRAMS\Northstar.lnk"
-  Delete "$INSTDIR\Geothite.exe"
+  Delete "$INSTDIR\Northstar.exe"
   Delete "$INSTDIR\geothite.ico"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\core-modular.crystalpack"
@@ -49,37 +54,8 @@ Section "Uninstall"
 SectionEnd
 EOF
 makensis -DVERSION="$version" setup.nsi
-mkdir mac pkg
-bsdtar -C mac -xf "$input/Geothite-macOS.zip" "Northstar.app"
-test -x mac/Northstar.app/Contents/MacOS/NorthStar
-(cd mac; find . -print0 | cpio --null -o -H odc --owner=0:0 | gzip -n > ../pkg/Payload)
-mkbom -u 0 -g 0 mac pkg/Bom
-cat > pkg/PackageInfo <<EOF
-<?xml version="1.0" encoding="utf-8"?>
-<pkg-info format-version="2" identifier="com.ryanculligan.northstar" version="$version" install-location="/Applications" auth="root" relocatable="false">
-  <payload installKBytes="$(du -sk mac | cut -f1)" numberOfFiles="$(find mac | wc -l)"/>
-</pkg-info>
-EOF
-# Payload is already a gzip-compressed cpio stream. Apple Installer reads
-# that stream directly, so it must not have a second XAR compression layer.
-bsdtar --format xar --options xar:compression=none -cf Northstar-macOS.pkg -C pkg PackageInfo Bom Payload
-python3 - <<'PY'
-import struct
-import xml.etree.ElementTree as xml
-import zlib
-
-with open("Northstar-macOS.pkg", "rb") as archive:
-    header = struct.unpack(">4sHHQQI", archive.read(28))
-    toc = xml.fromstring(zlib.decompress(archive.read(header[3])))
-    payload = toc.find("toc/file[name='Payload']/data")
-    archive.seek(int(payload.findtext("offset")), 1)
-    if archive.read(2) != b"\x1f\x8b":
-        raise SystemExit("Mac installer requires a directly readable gzip payload")
-PY
-
 # A user-local self-extractor also works on SteamOS with a read-only system.
-tar xzf "$input/Geothite-Linux-x86_64.tar.gz" Geothite/Geothite Geothite/core-modular.crystalpack Geothite/LICENSE Geothite/geothite.png
-tar czf payload.tgz -C Geothite Geothite core-modular.crystalpack LICENSE geothite.png
+tar czf payload.tgz -C Geothite Northstar core-modular.crystalpack LICENSE geothite.png
 cat > Northstar-Linux-x86_64.run <<'EOF'
 #!/bin/sh
 set -eu
@@ -96,13 +72,16 @@ cat >> Northstar-Linux-x86_64.run <<'EOF'
 tar xzf "$tmp/game.tgz" -C "$tmp"
 mkdir -p "$dir" "$data/applications"
 install -m 644 "$tmp/core-modular.crystalpack" "$tmp/geothite.png" "$tmp/LICENSE" "$dir/"
-install -m 755 "$tmp/Geothite" "$dir/"
+install -m 755 "$tmp/Northstar" "$dir/"
+if test -f "$entry" && grep -Fxq "Exec=\"$dir/Geothite\"" "$entry"; then
+    ln -sf Northstar "$dir/Geothite"
+fi
 cat > "$entry" <<END
 [Desktop Entry]
 Name=Northstar
 Type=Application
 Categories=Game;
-Exec="$dir/Geothite"
+Exec="$dir/Northstar"
 Path=$dir
 Icon=$dir/geothite.png
 Terminal=false
@@ -111,7 +90,8 @@ cat > "$dir/uninstall.sh" <<'END'
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-rm -f -- ../applications/northstar.desktop Geothite geothite.png core-modular.crystalpack LICENSE uninstall.sh
+if [ "$(readlink Geothite || true)" = Northstar ]; then rm -f Geothite; fi
+rm -f -- ../applications/northstar.desktop Northstar geothite.png core-modular.crystalpack LICENSE uninstall.sh
 END
 chmod +x "$dir/uninstall.sh"
 echo "Installed Northstar in Games. To remove it, run $dir/uninstall.sh"

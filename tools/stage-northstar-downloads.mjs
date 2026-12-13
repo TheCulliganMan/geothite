@@ -1,6 +1,6 @@
 // Stage the three verified desktop packages without copying other games,
 // loose content packs, or the local build tree into the web root.
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, verify } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -20,6 +20,37 @@ const packages = [
   [windows, 'Northstar-Windows.exe', /windows(-x64)?\.exe$/i],
 ];
 const destination = join(site, 'downloads');
+async function stageUpdates(source, output) {
+  const key = createPublicKey({
+    format: 'der', type: 'spki',
+    key: Buffer.from('302a300506032b6570032100930d10b22be07279833860323829f49ff79bd8100b18cc21f09197263a710ff7', 'hex'),
+  });
+  await mkdir(output, { recursive: true });
+  const versions = new Set(), packs = new Set(), blobs = new Set();
+  for (const platform of ['windows', 'linux', 'macos']) {
+    const name = platform + '.signed';
+    const bytes = await readFile(join(source, name));
+    const body = bytes.subarray(64);
+    if (!verify(null, body, key, bytes.subarray(0, 64))) throw new Error('Invalid signature: ' + name);
+    const release = JSON.parse(body);
+    if (release.platform !== platform || !Number.isSafeInteger(release.version) ||
+        release.files.length !== (platform === 'macos' ? 5 : 2)) throw new Error('Invalid update: ' + name);
+    versions.add(release.version);
+    packs.add(release.files[1]);
+    for (const digest of release.files) {
+      if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error('Invalid blob name');
+      if (blobs.has(digest)) continue;
+      const path = join(output, digest);
+      await copyFile(join(source, digest), path);
+      const hash = createHash('sha256');
+      for await (const block of createReadStream(path)) hash.update(block);
+      if (hash.digest('hex') !== digest) throw new Error('Invalid update blob: ' + digest);
+      blobs.add(digest);
+    }
+    await writeFile(join(output, name), bytes);
+  }
+  if (versions.size !== 1 || packs.size !== 1) throw new Error('Mixed desktop releases');
+}
 await mkdir(destination, { recursive: true });
 const pending = await mkdtemp(join(destination, '.desktop-'));
 try {
@@ -39,6 +70,10 @@ try {
     sums.push(digest + '  ' + name + '\n');
   }
   await writeFile(join(pending, 'SHA256SUMS.txt'), sums.join(''));
+  if (process.env.CRYSTAL_NORTHSTAR_UPDATES) {
+    await stageUpdates(process.env.CRYSTAL_NORTHSTAR_UPDATES, join(pending, 'updates'));
+    await rename(join(pending, 'updates'), join(destination, 'updates'));
+  }
   for (const name of [...packages.map(([, name]) => name), 'SHA256SUMS.txt']) {
     await rename(join(pending, name), join(destination, name));
   }
