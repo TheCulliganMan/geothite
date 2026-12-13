@@ -17,6 +17,15 @@ on:
         type: choice
         options: [macos-15-intel, macos-15]
         default: macos-15-intel
+      upgrade_from:
+        description: Optional archived installer slug for a public auto-update check
+        type: string
+      previous_sha256:
+        description: SHA-256 of that archived installer
+        type: string
+      expected_version:
+        description: Expected signed release number after the upgrade
+        type: string
 permissions:
   contents: read
   actions: read
@@ -78,6 +87,64 @@ jobs:
           "$app/Contents/MacOS/Northstar" --check-installation
           if "$app/Contents/MacOS/Northstar" --check-installation --multiplayer-server ws://127.0.0.1:1 --multiplayer-player-id 1 --multiplayer-player-name test; then exit 1; fi
           if [[ -n "$BUILD" ]]; then diff -qr dist/Northstar.app "$app"; fi
+      - name: Verify automatic update and relaunch from an older Mac app
+        if: inputs.upgrade_from && !inputs.native_run
+        env:
+          OLD: ${{ inputs.upgrade_from }}
+          PREVIOUS: ${{ inputs.previous_sha256 }}
+          VERSION: ${{ inputs.expected_version }}
+        run: |
+          set -euo pipefail
+          [[ "$OLD" =~ ^northstar-[a-z0-9-]+$ && "$PREVIOUS" =~ ^[0-9a-f]{64}$ && "$VERSION" =~ ^[0-9]{10}$ ]]
+          cd "$RUNNER_TEMP"
+          curl -fsS --retry 3 "https://geothite.ryanculligan.com/pokedex/releases/$OLD/Northstar-macOS.pkg" -o prior.pkg
+          echo "$PREVIOUS  prior.pkg" | shasum -a 256 -c -
+          pkgutil --expand-full prior.pkg prior
+          old=$(find "$PWD/prior" -type d -name Northstar.app -print -quit)
+          test -n "$old"
+          codesign --verify --strict "$old"
+          export HOME="$RUNNER_TEMP/upgrade-home"
+          root="$HOME/Library/Application Support/Geothite"
+          next="$root/northstar-updates/$VERSION"
+          mkdir -p "$root/saves"
+          printf 'isolated update check\n' > "$root/saves/fixture.crystalsave"
+          cp "$root/saves/fixture.crystalsave" "$root/saves/fixture.crystalsave.bak"
+          shasum -a 256 "$root"/saves/* > saves.sha256
+          launch() {
+            "$old/Contents/MacOS/Northstar" > "$1.log" 2>&1 &
+            pid=$!
+          }
+          stop() {
+            if [[ -n "${pid:-}" ]]; then
+              kill "$pid" 2>/dev/null || true
+              wait "$pid" || true
+              pid=
+            fi
+          }
+          trap stop EXIT
+          launch download
+          for i in {1..360}; do
+            test ! -f "$next/release.signed" || break
+            kill -0 "$pid" || { tail -20 download.log; exit 1; }
+            sleep 1
+          done
+          test -f "$next/release.signed" || { tail -20 download.log; exit 1; }
+          stop
+          codesign --verify --strict "$next/Northstar.app"
+          diff -qr /Applications/Northstar.app "$next/Northstar.app"
+          launch relaunch
+          for i in {1..60}; do
+            if lsof -a -p "$pid" -d txt -Fn | grep -Fx "n$next/Northstar.app/Contents/MacOS/Northstar" >/dev/null; then
+              echo "Previous app launched signed update $VERSION"
+              sleep 5
+              kill -0 "$pid"
+              shasum -a 256 -c saves.sha256
+              exit 0
+            fi
+            sleep 1
+          done
+          tail -20 relaunch.log
+          exit 1
       - uses: actions/upload-artifact@v4
         if: inputs.native_run
         with:
