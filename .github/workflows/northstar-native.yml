@@ -1,0 +1,50 @@
+name: Northstar native Mac build
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Monotonically increasing Northstar release number
+        required: true
+        type: string
+permissions:
+  contents: read
+env:
+  NORTHSTAR_RELEASE: ${{ inputs.version }}
+  MACOSX_DEPLOYMENT_TARGET: '12.0'
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_RELEASE_LTO: 'false'
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+  CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    runs-on: macos-15-intel
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          [[ "$NORTHSTAR_RELEASE" =~ ^[0-9]{10}$ ]]
+          df -h .
+          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
+          rustup target add ${{ matrix.target }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: northstar-native-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: northstar-native-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}-
+      - name: Build 2D single-player client
+        run: |
+          cargo build -j 4 --locked --release --target ${{ matrix.target }} -p crystal-bevy --bin crystal-bevy --no-default-features --features standalone,fullscreen-scaling --message-format short
+          cp target/${{ matrix.target }}/release/crystal-bevy ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ matrix.target }}
+          retention-days: 2

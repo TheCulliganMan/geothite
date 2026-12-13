@@ -51,6 +51,8 @@ uuid = { workspace = true, features = ["js"] }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 bevy = { workspace = true, optional = true, features = ["multi_threaded", "x11", "bevy_gilrs"] }
 rodio = { version = "0.18.1", default-features = false }
+ring = { version = "0.17.14", optional = true }
+ureq = { version = "2.12", optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.5.2", optional = true }
@@ -88,6 +90,7 @@ intro-certification = ["bevy-shell", "crystal-assets/test-fixtures", "crystal-ru
 fullscreen-scaling = ["bevy-shell"]
 # Per-user saves and window integration also work in native 2D-only builds.
 desktop-app = ["bevy-shell", "dep:objc2", "dep:objc2-foundation"]
+standalone = ["desktop-app", "dep:ring", "dep:ureq"]
 voxel-view = ["bevy-shell", "dep:crystal-voxel-view"]
 # Automatic adapter selection keeps WebGL available when WebGPU is absent.
 browser-webgpu = ["bevy-shell", "bevy/webgpu", "dep:naga"]

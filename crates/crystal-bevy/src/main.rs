@@ -17,6 +17,8 @@ use crystal_runtime::CrystalRuntime;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_paths;
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+mod desktop_update;
 #[cfg(not(target_arch = "wasm32"))]
 mod native_save_selection;
 
@@ -71,7 +73,15 @@ fn run_native() -> Result<()> {
         print_usage();
         return Ok(());
     }
-    let multiplayer = multiplayer_config(&args)?;
+    #[cfg(feature = "standalone")]
+    if env::args_os().len() == 1 && desktop_update::start() {
+        return Ok(());
+    }
+    let multiplayer = if cfg!(feature = "desktop-app") {
+        None
+    } else {
+        multiplayer_config(&args)?
+    };
 
     let requested_pack_path = resolve_pack_path(args.pack.as_deref())?;
     let pack_path = std::fs::canonicalize(&requested_pack_path).with_context(|| {
@@ -159,7 +169,7 @@ fn run_native() -> Result<()> {
         start,
         BevyShellConfig {
             quick_save_path: Some(default_save_path),
-            window_title: Some("Geothite".into()),
+            window_title: Some("Northstar".into()),
             multiplayer,
             ..Default::default()
         },
@@ -962,6 +972,11 @@ fn parse_args_from(values: impl IntoIterator<Item = String>) -> Result<Args> {
     let mut args = Args::default();
     let mut values = values.into_iter();
     while let Some(arg) = values.next() {
+        if cfg!(feature = "desktop-app")
+            && (arg.starts_with("--multiplayer") || arg.starts_with("--meshtastic"))
+        {
+            bail!("Northstar desktop is single-player only");
+        }
         match arg.as_str() {
             "-h" | "--help" => args.help = true,
             "--check-installation" => args.check_installation = true,
@@ -1293,6 +1308,10 @@ fn default_save_path(pack_directory: &Path, runtime: &CrystalRuntime) -> Result<
 }
 
 fn print_usage() {
+    if cfg!(feature = "desktop-app") {
+        println!("Northstar [--check-installation] [--load-save <path.{SAVE_EXTENSION}>]");
+        return;
+    }
     println!(
         "crystal-bevy [--check-installation] [--pack <path.crystalpack>] [--load-save <path.{SAVE_EXTENSION}>] [--save-path <path.{SAVE_EXTENSION}>] [--multiplayer-server <ws-url> --multiplayer-player-id <id> --multiplayer-player-name <name>] [--multiplayer-token <token>] [--multiplayer-world <id>] [--meshtastic-serial <port> | --meshtastic-tcp <host:port> | --meshtastic-ble <name-or-mac>] [--meshtastic-channel <0..7>]"
     );
@@ -1360,6 +1379,19 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "desktop-app")]
+    #[test]
+    fn desktop_rejects_network_sessions() {
+        for flag in ["--multiplayer-server", "--meshtastic-tcp"] {
+            let error = parse_args_from([flag.to_owned(), "localhost".to_owned()]).err();
+            assert_eq!(
+                error.expect("rejected").to_string(),
+                "Northstar desktop is single-player only"
+            );
+        }
+    }
+
+    #[cfg(not(feature = "desktop-app"))]
     #[test]
     fn multiplayer_arguments_require_a_hosted_server_and_complete_identity() {
         let args = parse_args_from([
