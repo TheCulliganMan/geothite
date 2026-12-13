@@ -6774,10 +6774,12 @@ fn render_playfield(
                     // Resolve animation in the original palette first. Keep
                     // bridges on their own clipped texture and colour bank.
                     if bridge_viewport_tiles.last().is_some_and(Option::is_none)
-                        && let Some(paint) = classic.place(
+                        && let Some(paint) = minnesota_field_ink::room_margin(
+                            source, source_x, source_y, transition_tiles.len(), &mut tile,
+                        ).or_else(|| classic.place(
                             transition_tiles.len(), source_tile_index, block,
                             [source_x, source_y], animated, &mut tile,
-                        )
+                        ))
                     {
                         field_slots.push(paint);
                         if priority {

@@ -350,6 +350,29 @@ pub(super) struct Paint<'a> {
     ground: Option<(u8, &'a BattleTransitionTile)>,
 }
 
+/// The expanded desktop camera sees padding beyond small rooms. Leave
+/// connected rooms and all authored tiles inside the resolved map untouched.
+pub(super) fn room_margin(
+    source: &ResolvedRenderSource<'_>,
+    x: i32,
+    y: i32,
+    slot: usize,
+    tile: &mut BattleTransitionTile,
+) -> Option<Paint<'static>> {
+    if cfg!(all(feature = "standalone", not(target_arch = "wasm32")))
+        && (x < 0 || y < 0 || x >= source.width || y >= source.height)
+        && matches!(
+            source.map.attributes.environment.as_deref(),
+            Some("INDOOR" | "GATE")
+        )
+        && source.map.map_name.starts_with("Mn")
+    {
+        tile.palette = [[0; 3]; 4];
+        return Some(Paint { slot, ground: None });
+    }
+    None
+}
+
 impl Sheet<'_> {
     /// Resolve a static drawing at its source coordinates, even when it is
     /// being viewed across a connection from the neighbouring map.
