@@ -41,7 +41,7 @@ pub(super) fn import(runtime: &CrystalRuntime, destination: &Path) -> Result<boo
     fs::create_dir(&scratch)?;
     let staged = scratch.join("native.crystalsave");
     let result = (|| -> Result<()> {
-        save::write_migrated_save_without_backup(
+        save::write_save_game_for_modpack(
             &staged,
             saved.into_state(),
             runtime.modpack(),
@@ -53,6 +53,7 @@ pub(super) fn import(runtime: &CrystalRuntime, destination: &Path) -> Result<boo
         fs::hard_link(&source, &receipt)?;
         Ok(())
     })();
+    let _ = fs::remove_file(save::save_backup_path(&staged));
     let _ = fs::remove_file(staged);
     let _ = fs::remove_dir(scratch);
     result?;
