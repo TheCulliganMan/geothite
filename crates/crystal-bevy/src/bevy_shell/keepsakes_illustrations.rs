@@ -15,6 +15,22 @@ mod partners;
 #[path = "keepsakes_illustrations/shoreline.rs"]
 mod shoreline;
 
+#[path = "keepsakes_illustrations/speakers.rs"]
+mod speakers;
+
+pub(super) fn mother() -> Vec<u8> {
+    let mut frame = Canvas(vec![0; 160 * 96 * 4]);
+    frame.mother();
+    frame.0
+}
+
+pub(super) fn station() -> Vec<u8> {
+    let mut frame = Canvas(vec![0; 160 * 96 * 4]);
+    frame.station();
+    frame.oval(80, 77, 24, 4, PLUM);
+    frame.0
+}
+
 const NIGHT: u32 = 0x15172e;
 const INK: u32 = 0x282342;
 const PLUM: u32 = 0x503354;

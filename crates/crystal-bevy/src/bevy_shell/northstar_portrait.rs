@@ -12,10 +12,9 @@ use super::boot_font::BootFont;
 use super::northstar_lcd::{CREAM, GOLD, MINT, NIGHT, Screen};
 use super::northstar_volume::Model;
 use super::{
-    IntroArtKey, PLAYFIELD_TOP, PokemonPictureMarker, PokemonSpriteSide, RenderedTilesetArt,
-    SOURCE_TILE_SIZE, TILE_SIZE, VisibleOakIntroPhase, VisibleOakIntroSequence,
-    field_window_center, menu_pokemon, northstar_opening, northstar_shore, pokemon_frame_for_art,
-    trainer_card_sprite_frame,
+    PLAYFIELD_TOP, PokemonPictureMarker, PokemonSpriteSide, RenderedTilesetArt, SOURCE_TILE_SIZE,
+    TILE_SIZE, VisibleOakIntroPhase, VisibleOakIntroSequence, menu_pokemon, northstar_opening,
+    northstar_shore, pokemon_frame_for_art,
 };
 
 pub(super) struct Portrait {
@@ -33,23 +32,8 @@ pub(super) fn backdrop() -> &'static RgbaImage {
     LAKE.get_or_init(northstar_shore::welcome)
 }
 
-/// A snapshot from the same dock for the three Field Station choices. The
-/// sprite above it is live, so switching views keeps the same photograph.
-fn partner_photo(species: &str) -> Result<Vec<u8>> {
-    let mut lcd = Screen::new(true);
-    lcd.rect(39, 7, 82, 86, NIGHT);
-    lcd.rect(40, 8, 80, 70, CREAM);
-    for y in 0..66 {
-        let row = 160 * (10 + y) + 42;
-        let source = 160 * (28 + y) + 42;
-        lcd.pixels[row * 4..(row + 76) * 4]
-            .copy_from_slice(&backdrop().as_raw()[source * 4..(source + 76) * 4]);
-    }
-    lcd.rect(40, 78, 80, 1, GOLD);
-    lcd.text(80 - species.len() * 3, 82, species, CREAM)?;
-    Ok(lcd.pixels())
-}
-
+/// Keep the individual partner on the same bench through the picture,
+/// conversation and choice. The script still owns the cry and wait.
 pub(super) fn spawn_partner(
     commands: &mut Commands,
     species: &str,
@@ -60,26 +44,21 @@ pub(super) fn spawn_partner(
     let front = pokemon_frame_for_art(art, root, species, PokemonSpriteSide::Front, false, images)
         .with_context(|| format!("missing partner portrait for {species}"))?;
     let portrait = art.portraits.present(front, images);
-    let key = IntroArtKey {
-        asset_id: format!("partner-photo:{species}"),
-    };
-    if !art.intro_cache.contains_key(&key) {
-        let photo = trainer_card_sprite_frame(partner_photo(species)?, images);
-        art.intro_cache.insert(key.clone(), photo);
-    }
-    let photo = &art.intro_cache[&key];
     let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-    let (x, y) = field_window_center(0., 0., 20., 18.);
     commands.spawn((
-        Sprite {
-            image: photo.handle.clone(),
-            custom_size: Some(photo.size * scale),
-            ..default()
-        },
-        Transform::from_xyz(x, y, 4.0),
+        art.northstar_windows.scene(false, images),
         PokemonPictureMarker,
     ));
-    // Bottom-align the front picture on the dock, above the nameplate.
+    let name = match species {
+        "POUCHID" => "POUCHID",
+        "KINDLIT" => "KINDLIT",
+        "BIRCHIT" => "BIRCHIT",
+        _ => anyhow::bail!("unknown field station partner {species}"),
+    };
+    commands.spawn((
+        art.northstar_windows.speaker(name, images),
+        PokemonPictureMarker,
+    ));
     let size = portrait.size * scale;
     commands.spawn((
         Sprite {
@@ -87,7 +66,7 @@ pub(super) fn spawn_partner(
             custom_size: Some(size),
             ..default()
         },
-        Transform::from_xyz(x, PLAYFIELD_TOP - 71. * scale + size.y * 0.5, 4.1),
+        Transform::from_xyz(0., PLAYFIELD_TOP - 77. * scale + size.y * 0.5, 4.1),
         menu_pokemon::Portrait,
         PokemonPictureMarker,
     ));

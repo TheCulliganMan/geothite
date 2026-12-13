@@ -192,9 +192,8 @@ pub(super) fn draw(
         return;
     }
     let Ok(window) = windows.single() else { return };
-    let scale = (window.width() / 492.0)
-        .min(window.height() / 572.0)
-        .clamp(0.1, 1.4);
+    let size = super::panel_bounds(window).1;
+    let scale = (size.x / 492.0).min(size.y / 572.0).clamp(0.1, 1.4);
     let state = prefs.state;
     let status = desktop_update::status();
     let summary = &prefs.saves.summary;

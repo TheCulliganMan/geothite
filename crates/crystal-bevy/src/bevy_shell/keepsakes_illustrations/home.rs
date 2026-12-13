@@ -67,9 +67,32 @@ impl Canvas {
             self.rect(x, y - 1, 71, 1, RUST);
         }
         self.oval(56, 77, 56, 7, PLUM);
+        self.oval(92, 71, 44, 4, PLUM);
+        self.oval(49, 81, 49, 4, INK);
         self.rect(67, 55, 71, 1, LIGHT);
         self.boot(68, 68, 1);
         self.boot(31, 78, 0);
+        // The back boot is already tied. Its bow casts a short shadow.
+        for dy in (0..=2).rev() {
+            self.path(
+                &[
+                    (92, 34),
+                    (82, 28),
+                    (80, 30),
+                    (82, 34),
+                    (92, 34),
+                    (99, 27),
+                    (104, 27),
+                    (105, 30),
+                    (100, 33),
+                    (92, 34),
+                    (95, 45),
+                ]
+                .map(|(x, y)| (x, y + dy)),
+                [LIGHT, GOLD, NIGHT][dy as usize],
+            );
+        }
+        self.rect(90, 33, 4, 3, LIGHT);
         // One end still loose across the porch.
         let lace = [
             (70, 59),
@@ -210,13 +233,27 @@ impl Canvas {
                 );
             }
         }
+        // Cross-lacing, a leather pull tab, welt stitches and a rubber sole.
+        for (u, v) in [(15, -34), (17, -29), (20, -24)] {
+            self.path(&[(u, v + 1), (u + 11, v + 4)].map(at), RUST);
+            self.path(&[(u, v), (u + 11, v + 3)].map(at), LIGHT);
+            self.dot(x + u - 1, y + v, GOLD);
+        }
+        self.rect(x - 3, y - 48, 3, 9, NIGHT);
+        self.rect(x - 2, y - 47, 1, 6, CORAL);
+        for i in 0..5 {
+            self.rect(x + 35 + 4 * i, y - 6, 2, 1, 0xac6a5d);
+        }
+        for i in 0..8 {
+            self.rect(x + 2 + 7 * i, y + 1, 4, 1, PLUM);
+        }
         self.path(
             &[(23, -45), (27, -43), (27, -36), (31, -27), (41, -18)].map(at),
             LEMON,
         );
     }
 
-    fn kitchen(&mut self, phase: usize) {
+    pub(super) fn kitchen(&mut self, phase: usize) {
         self.lake(45, if phase == 0 { 88 } else { 120 }, phase);
         for x in [74, 88, 145] {
             self.pine(

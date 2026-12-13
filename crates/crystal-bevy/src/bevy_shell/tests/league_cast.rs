@@ -443,6 +443,108 @@ fn northstar_cast_native_portraits_slides_and_all_field_directions() -> Result<(
     Ok(())
 }
 
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the native opening dialogue"]
+fn opening_dialogue_holds_the_subject_until_the_story_cue() -> Result<()> {
+    use crate::bevy_shell::{self as shell, VisibleFieldTextReveal, northstar_cast::Illustration};
+    use bevy::ecs::world::CommandQueue;
+    use bevy::prelude::{Commands, World};
+
+    let (root, runtime) = super::winona::load();
+    let mut images = Assets::<Image>::default();
+    let mut cache = RenderedTilesetArt {
+        selected_window_frame_id: 1,
+        ..Default::default()
+    };
+    cache.northstar_windows.active = true;
+    let lab = "MnWinonaFieldStation";
+    for (map, tile, label, before, after) in [
+        (
+            "MnWinonaHome1F",
+            (8, 4),
+            "MnWHomeIntroText",
+            Illustration::Mom,
+            Illustration::Memory(0),
+        ),
+        (
+            lab,
+            (4, 2),
+            "MnOverhaulTamarackIntroText",
+            Illustration::Tamarack,
+            Illustration::Memory(1),
+        ),
+        (
+            lab,
+            (4, 2),
+            "MN_W_CHIKORITAText",
+            Illustration::Partner("POUCHID"),
+            Illustration::Partner("POUCHID"),
+        ),
+        (
+            lab,
+            (4, 2),
+            "MN_W_CYNDAQUILText",
+            Illustration::Partner("KINDLIT"),
+            Illustration::Partner("KINDLIT"),
+        ),
+        (
+            lab,
+            (4, 2),
+            "MN_W_TOTODILEText",
+            Illustration::Partner("BIRCHIT"),
+            Illustration::Partner("BIRCHIT"),
+        ),
+    ] {
+        let mut shell = super::interior_life::fixture(&root, &runtime, map, tile).shell;
+        let mut snapshot = shell.shell.presentation_snapshot()?;
+        snapshot.ui.text_window_open = true;
+        snapshot.ui.text = Some(shell.shell.text_snapshot(label)?);
+        let pages = shell::visible_field_dialog_pages(&snapshot, &shell).context("native text")?;
+        let mut changed = false;
+        for (page_index, page) in pages.iter().enumerate() {
+            changed |= page.contains("boot") || page.contains("Choose") || page.contains("partner");
+            let expected = if changed { after } else { before };
+            for visible_chars in [0, page.chars().count()] {
+                shell.field_text_reveal = Some(VisibleFieldTextReveal {
+                    text: pages.join("\u{1e}"),
+                    page_index,
+                    visible_chars,
+                    frames_until_next_char: 0,
+                });
+                assert_eq!(
+                    Illustration::visible(&snapshot, &shell),
+                    Some(expected),
+                    "{label} {page_index}: {page}"
+                );
+            }
+            let mut world = World::new();
+            let mut queue = CommandQueue::default();
+            shell::spawn_scene_dialog(
+                &mut Commands::new(&mut queue, &world),
+                &snapshot,
+                &shell,
+                &mut cache,
+                &shell.asset_root,
+                &mut images,
+            )?;
+            queue.apply(&mut world);
+            assert_eq!(
+                *world
+                    .query::<&Illustration>()
+                    .single(&world)
+                    .context("one subject")?,
+                expected
+            );
+            let canvas = super::render_pc_audit_canvas(&mut world, &images, label);
+            if let Some(dir) = std::env::var_os("MN_LEAGUE_RENDER_DIR") {
+                canvas.save(PathBuf::from(dir).join(format!("{label}-{page_index}.png")))?;
+            }
+        }
+        assert!(before == after || changed);
+    }
+    Ok(())
+}
+
 #[cfg(feature = "voxel-view")]
 fn check_professor_welcome(
     shell: &super::super::BevyRuntimeShell,
@@ -562,7 +664,7 @@ fn tamarack_welcome_station_and_field_match_the_color_cast() -> Result<()> {
     // advancing any scripts, issuing inputs, or using a save.
     let mut snapshot = shell.shell.presentation_snapshot()?;
     snapshot.ui.text_window_open = true;
-    snapshot.ui.text = Some(shell.shell.text_snapshot("MnWReadingsText")?);
+    snapshot.ui.text = Some(shell.shell.text_snapshot("MnOverhaulTamarackIntroText")?);
     let pages = shell::visible_field_dialog_pages(&snapshot, &shell).context("river assignment")?;
     ensure!(pages.len() >= 2, "missing Tamarack follow-up");
     let mut cache = RenderedTilesetArt {
@@ -592,8 +694,12 @@ fn tamarack_welcome_station_and_field_match_the_color_cast() -> Result<()> {
             .query::<(&northstar_cast::Illustration, &Sprite)>()
             .single(&world)
             .context("one dialog illustration")?;
-        if page_index == 0 && shell::keepsakes_enabled(&snapshot) {
-            assert_eq!(*illustration, northstar_cast::Illustration::Memory(2));
+        if pages[..=page_index]
+            .iter()
+            .any(|s| s.contains("Choose") || s.contains("partner"))
+            && shell::keepsakes_enabled(&snapshot)
+        {
+            assert_eq!(*illustration, northstar_cast::Illustration::Memory(1));
         } else {
             assert_eq!(*illustration, northstar_cast::Illustration::Tamarack);
             let image = images

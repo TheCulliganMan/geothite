@@ -1,7 +1,7 @@
 use super::{CORAL, Canvas, GOLD, INK, LEMON, LIGHT, NIGHT, PLUM, RED, RUST, TEAL, grain};
 
 impl Canvas {
-    pub(super) fn partners(&mut self) {
+    pub(super) fn station(&mut self) {
         self.lake(48, 35, 0);
         for x in [6, 19, 39, 50, 106, 126, 145, 159] {
             self.pine(x, 48, 12 + grain(x, 19, 17), TEAL);
@@ -42,12 +42,35 @@ impl Canvas {
                 }
             }
         }
+    }
+
+    pub(super) fn partners(&mut self) {
+        self.station();
         for x in [29, 80, 131] {
             self.oval(x, 78, 26, 6, PLUM);
         }
         self.pouchid();
         self.birchit();
         self.kindlit();
+        // The same warm rim and cool reflected light connect the trio.
+        self.path(&[(11, 37), (18, 32), (26, 29), (32, 29)], LIGHT);
+        self.path(&[(12, 57), (15, 62), (20, 65)], 0x69c985);
+        self.path(&[(43, 43), (44, 51), (42, 56)], 0x98de68);
+        self.path(&[(63, 31), (63, 24), (65, 25)], GOLD);
+        self.path(&[(89, 57), (95, 54), (101, 56), (104, 60)], LEMON);
+        self.path(&[(139, 34), (143, 39), (144, 44)], LEMON);
+        // Bright pupils and cheek markings survive at one LCD pixel.
+        for (x, y) in [(20, 57), (36, 57), (63, 51), (90, 51), (113, 49), (136, 49)] {
+            self.rect(x - 1, y, 3, 1, CORAL);
+        }
+        for (x, y) in [(117, 65), (132, 65), (67, 75), (86, 75)] {
+            for dx in [-2, 1] {
+                self.rect(x + dx, y, 1, 2, 0xc98058);
+            }
+        }
+        self.rect(122, 55, 5, 3, NIGHT);
+        self.rect(123, 55, 3, 2, LIGHT);
+        self.dot(124, 56, GOLD);
         for (x, y) in [(21, 24), (61, 9), (138, 18), (39, 18), (110, 36), (45, 86)] {
             self.shine(x, y, 1, LIGHT);
         }

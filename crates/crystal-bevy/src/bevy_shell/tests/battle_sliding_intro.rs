@@ -270,7 +270,7 @@ fn fullscreen_battle_clips_the_final_pass_and_restores_the_window() {
             .map(|v| (v.physical_position, v.physical_size))
     };
     app.update();
-    assert_eq!(camera_state(&app), None, "field spans the window");
+    assert_eq!(camera_state(&app).is_some(), DESKTOP_LCD);
     let canvas = app.world_mut().spawn(FixedBattleCanvasMarker).id();
     for (width, height, origin, size) in [
         (1920, 1080, (400, 36), (1120, 1008)),
@@ -309,6 +309,10 @@ fn fullscreen_battle_clips_the_final_pass_and_restores_the_window() {
     }
     app.world_mut().despawn(canvas);
     app.update();
+    if DESKTOP_LCD {
+        assert_eq!(camera_state(&app), Some((UVec2::ZERO, UVec2::new(640, 576))));
+        return;
+    }
     assert_eq!(camera_state(&app), None);
     assert!(matches!(
         app.world()

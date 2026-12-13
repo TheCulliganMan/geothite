@@ -14,7 +14,8 @@ const PINE: Ink = [29, 94, 105];
 pub(super) struct Windows {
     pub(super) active: bool,
     dialogue: Option<Handle<Image>>,
-    portrait: Option<Handle<Image>>,
+    speakers: std::collections::HashMap<&'static str, Handle<Image>>,
+    scenes: [Option<Handle<Image>>; 2],
     advance: Option<Handle<Image>>,
     menu: Option<WindowFrameArt>,
 }
@@ -52,33 +53,46 @@ impl Windows {
         (sprite, Transform::from_xyz(x, y, z))
     }
 
-    /// A mounted photograph attached to the speech window. Keeping it
-    /// separate from the speaker preserves the trainer's original alpha.
-    pub(super) fn portrait(&mut self, images: &mut Assets<Image>) -> (Sprite, Transform) {
-        let image = match &self.portrait {
-            Some(handle) if images.contains(handle) => handle.clone(),
-            _ => {
-                let mut panel = Panel::new(60, 60);
-                panel.rect(2, 0, 56, 60, INK);
-                panel.rect(0, 2, 60, 58, INK);
-                panel.rect(2, 1, 56, 59, NIGHT);
-                panel.rect(1, 2, 58, 58, NIGHT);
-                panel.rect(3, 2, 54, 58, GOLD);
-                panel.rect(2, 3, 56, 57, GOLD);
-                panel.rect(3, 3, 54, 57, PAPER);
-                // The same shore as the professor's welcome.
-                let lake = super::northstar_portrait::backdrop().as_raw();
-                for row in 0..56 {
-                    let start = ((row + 33) * 160 + 54) * 4;
-                    let dest = ((row + 4) * 60 + 4) * 4;
-                    panel.pixels[dest..dest + 52 * 4].copy_from_slice(&lake[start..start + 52 * 4]);
-                }
-                panel.texture(images, &mut self.portrait)
-            }
-        };
-        let (x, y) = field_window_center(0.25, 4.5, 7.5, 7.5);
-        let mut sprite = Sprite::from_image(image);
-        sprite.custom_size = Some(Vec2::splat(7.5 * TILE_SIZE));
+    pub(super) fn speaker(
+        &mut self,
+        name: &'static str,
+        images: &mut Assets<Image>,
+    ) -> (Sprite, Transform) {
+        let width = name.len() * 6 + 11;
+        let handle = self.speakers.entry(name).or_insert_with(|| {
+            let mut tab = Panel::new(width, 14);
+            tab.rect(0, 2, width, 12, INK);
+            tab.rect(2, 0, width - 4, 14, INK);
+            tab.rect(2, 2, width - 4, 12, NIGHT);
+            tab.rect(3, 1, width - 6, 1, MINT);
+            tab.rect(2, 3, 1, 10, PINE);
+            tab.label(6, 4, name, PAPER);
+            tab.texture(images, &mut None)
+        });
+        let tiles = width as f32 / 8.0;
+        let (x, y) = field_window_center(0.5, 10.25, tiles, 1.75);
+        let mut sprite = Sprite::from_image(handle.clone());
+        sprite.custom_size = Some(Vec2::new(tiles, 1.75) * TILE_SIZE);
+        (sprite, Transform::from_xyz(x, y, 3.95))
+    }
+
+    pub(super) fn scene(
+        &mut self,
+        mother: bool,
+        images: &mut Assets<Image>,
+    ) -> (Sprite, Transform) {
+        let index = usize::from(mother);
+        let image = self.scenes[index].get_or_insert_with(|| {
+            let pixels = if mother {
+                super::keepsakes_illustrations::mother()
+            } else {
+                super::keepsakes_illustrations::station()
+            };
+            Panel { width: 160, pixels }.texture(images, &mut None)
+        });
+        let (x, y) = field_window_center(0., 0., 20., 12.);
+        let mut sprite = Sprite::from_image(image.clone());
+        sprite.custom_size = Some(Vec2::new(20., 12.) * TILE_SIZE);
         (sprite, Transform::from_xyz(x, y, 3.8))
     }
 

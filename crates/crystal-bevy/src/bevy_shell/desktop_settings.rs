@@ -13,6 +13,21 @@ mod store;
 use state::Camera;
 use state::{Action, Preferences};
 
+// Bevy UI coordinates start at the physical camera viewport, while
+// window pointer positions include the black bars.
+#[cfg(feature = "standalone")]
+fn panel_bounds(window: &Window) -> (Vec2, Vec2) {
+    #[cfg(feature = "fullscreen-scaling")]
+    if DESKTOP_LCD {
+        let view = fullscreen_battle_viewport(window.physical_size().as_vec2(), 1.0);
+        return (
+            view.physical_position.as_vec2(),
+            view.physical_size.as_vec2() / window.scale_factor(),
+        );
+    }
+    (Vec2::ZERO, window.size())
+}
+
 #[derive(Resource)]
 pub(super) struct DesktopSettings {
     state: Preferences,
@@ -194,7 +209,8 @@ fn apply_actions(
         let clicked = mouse
             .just_pressed(MouseButton::Left)
             .then(|| {
-                let point = windows.single().ok()?.physical_cursor_position()?;
+                let window = windows.single().ok()?;
+                let point = window.physical_cursor_position()? - panel_bounds(window).0;
                 buttons.iter().find_map(|(control, node, transform)| {
                     node.contains_point(*transform, point).then_some(*control)
                 })
