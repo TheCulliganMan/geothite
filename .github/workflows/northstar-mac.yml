@@ -1,0 +1,39 @@
+name: Northstar Mac installer
+on:
+  workflow_dispatch:
+    inputs:
+      sha256:
+        description: Expected release SHA-256 for Northstar-macOS.pkg
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - name: Verify published installer on an isolated Mac
+        env:
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          curl -fSL --retry 2 https://geothite.ryanculligan.com/downloads/Northstar-macOS.pkg -o game.pkg
+          echo "$EXPECTED  game.pkg" | shasum -a 256 -c -
+          pkgutil --check-signature game.pkg || echo "::warning::Package signature not trusted"
+          pkgutil --expand-full game.pkg expanded
+          test ! -e /Applications/Northstar.app
+          sudo installer -verboseR -pkg game.pkg -target /
+          app=/Applications/Northstar.app
+          codesign --verify --strict --verbose=2 "$app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/NorthStar"
+          "$app/Contents/MacOS/NorthStar" --check-installation
+          "$app/Contents/MacOS/NorthStar" --serve &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:43683/ -o player.html
+          grep -q data-pixels-only player.html
+          curl -fsS http://127.0.0.1:43683/crystal-bevy_bg.wasm -o /dev/null
+          curl -fsS http://127.0.0.1:43683/v1/clock
