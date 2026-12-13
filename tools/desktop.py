@@ -113,31 +113,26 @@ def run(*args, **kwargs):
 
 
 def icon(path, size=1024):
-    """Rasterize the original faceted crystal without packaging dependencies."""
-    facets = [
-        ([(.50, .08), (.81, .35), (.71, .71), (.50, .92), (.19, .64), (.21, .32)], (194, 248, 255, 255)),
-        ([(.50, .11), (.79, .36), (.42, .47)], (118, 229, 241, 255)),
-        ([(.50, .11), (.42, .47), (.23, .33)], (73, 185, 221, 255)),
-        ([(.23, .33), (.42, .47), (.50, .89), (.21, .63)], (39, 135, 182, 255)),
-        ([(.42, .47), (.79, .36), (.69, .70), (.50, .89)], (67, 206, 223, 255)),
-    ]
+    """Render the web header's 32-unit Northstar mark on a midnight tile."""
     pixels = bytearray()
     radius = size * .20
     for y in range(size):
         row = bytearray(size * 4)
         dy = max(radius - y - .5, y + .5 - (size - radius), 0)
         inset = math.ceil(radius - math.sqrt(max(radius * radius - dy * dy, 0)))
-        shade = int(36 - 13 * y / size)
-        row[inset * 4:(size - inset) * 4] = bytes((shade, shade + 9, shade + 25, 255)) * (size - inset * 2)
-        for points, color in facets:
-            intersections = []
-            for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1]):
-                ay, by = ay * size, by * size
-                if min(ay, by) <= y + .5 < max(ay, by):
-                    intersections.append(size * (ax + (bx - ax) * (y + .5 - ay) / (by - ay)))
-            if intersections:
-                left, right = math.ceil(min(intersections)), math.ceil(max(intersections))
-                row[left * 4:right * 4] = bytes(color) * (right - left)
+        for x in range(inset, size - inset):
+            # Four grid units of padding surround the web favicon.
+            dx = abs((x + .5) * 40 / size - 20)
+            dy = abs((y + .5) * 40 / size - 20)
+            a, b = sorted((dx, dy))
+            color = b"\x16\x22\x3a"
+            if b < 2 or (10 <= a < 13 and b < 13):
+                color = b"\xff\xf0\xa8"
+            elif not (a < 2 and b < 6) and (
+                (a < 2 and b < 16) or (a < 4 and b < 10) or b < 6
+            ):
+                color = b"\x72\xef\xc4"
+            row[x * 4:x * 4 + 4] = color + b"\xff"
         pixels.extend(b"\0" + row)
 
     def chunk(kind, data):
@@ -145,6 +140,24 @@ def icon(path, size=1024):
 
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
                      + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+
+def windows_icon(path):
+    """Package native pixel sizes for shortcuts, Explorer and the installer."""
+    images = []
+    with tempfile.TemporaryDirectory() as scratch:
+        png = Path(scratch) / "icon.png"
+        for size in (16, 24, 32, 48, 64, 128, 256):
+            icon(png, size)
+            images.append((size, png.read_bytes()))
+    offset = 6 + 16 * len(images)
+    with path.open("wb") as out:
+        out.write(struct.pack("<HHH", 0, 1, len(images)))
+        for size, image in images:
+            out.write(struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(image), offset))
+            offset += len(image)
+        for _, image in images:
+            out.write(image)
 
 
 def copy_artwork(source, destination):

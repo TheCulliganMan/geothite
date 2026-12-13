@@ -50,8 +50,7 @@ SectionEnd
 EOF
 makensis -DVERSION="$version" setup.nsi
 mkdir mac pkg
-bsdtar -C mac -xf "$input/Geothite-macOS.zip" "North Star.app"
-mv "mac/North Star.app" mac/Northstar.app
+bsdtar -C mac -xf "$input/Geothite-macOS.zip" "Northstar.app"
 test -x mac/Northstar.app/Contents/MacOS/NorthStar
 (cd mac; find . -print0 | cpio --null -o -H odc --owner=0:0 | gzip -n > ../pkg/Payload)
 mkbom -u 0 -g 0 mac pkg/Bom
@@ -106,5 +105,5 @@ __PAYLOAD__
 EOF
 cat payload.tgz >> Northstar-Linux-x86_64.run
 chmod +x Northstar-Linux-x86_64.run
-sha256sum Northstar-* > SHA256SUMS.txt
+sha256sum Northstar-Linux-x86_64.run Northstar-macOS.pkg Northstar-Windows.exe > SHA256SUMS.txt
 cp Northstar-* SHA256SUMS.txt "$out/"

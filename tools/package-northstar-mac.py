@@ -13,14 +13,14 @@ import zipfile
 import desktop
 
 
-README = """North Star for Mac
+README = """Northstar for Mac
 
-Unzip the download and move North Star.app to Applications. Open it to
+Unzip the download and move Northstar.app to Applications. Open it to
 play offline in your default browser. The game is included. You need a
 WebGL 2 browser on an Intel or Apple Silicon Mac running macOS 12 or newer.
 
 Choose Continue at the title to resume. Save from the Start menu before
-closing the game, then choose Quit in the North Star dialog. Reopen Game
+closing the game, then choose Quit in the Northstar dialog. Reopen Game
 opens another tab, so close the previous one first.
 
 Saves belong to the browser profile on this Mac. Use Save games to make
@@ -68,7 +68,7 @@ def copy_player(site, player, pixels_only=False):
 
 
 def package(args, scratch):
-    app = scratch / "North Star.app"
+    app = scratch / "Northstar.app"
     contents = app / "Contents"
     resources = contents / "Resources"
     executable = contents / "MacOS/NorthStar"
@@ -78,7 +78,7 @@ def package(args, scratch):
                 args.intel, args.arm)
     executable.chmod(0o755)
     metadata = desktop.plist("1.0")
-    metadata.update(CFBundleName="North Star", CFBundleDisplayName="North Star",
+    metadata.update(CFBundleName="Northstar", CFBundleDisplayName="Northstar",
                     CFBundleIdentifier="com.geothite.northstar.offline",
                     CFBundleExecutable=executable.name, LSUIElement=True)
     (contents / "Info.plist").write_bytes(plistlib.dumps(metadata))

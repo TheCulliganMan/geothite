@@ -19,31 +19,9 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $PSScriptRoot 'desktop-windows.ps1')
 
 function New-DesktopIcon([string]$IconPath) {
-    # Draw an original crystal icon and write an ICO with a PNG image entry.
-    Add-Type -AssemblyName System.Drawing
-    $bitmap = New-Object Drawing.Bitmap 256,256
-    $graphics = [Drawing.Graphics]::FromImage($bitmap)
-    $graphics.SmoothingMode = 'AntiAlias'
-    $graphics.Clear([Drawing.Color]::FromArgb(255,24,31,49))
-    $points = [Drawing.Point[]]@([Drawing.Point]::new(128,22), [Drawing.Point]::new(207,91), [Drawing.Point]::new(181,183), [Drawing.Point]::new(128,235), [Drawing.Point]::new(49,164), [Drawing.Point]::new(53,83))
-    $brush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(255,76,205,223))
-    $pen = [Drawing.Pen]::new([Drawing.Color]::FromArgb(255,205,251,255),7)
-    $graphics.FillPolygon($brush,$points)
-    $graphics.DrawPolygon($pen,$points)
-    $graphics.DrawLine($pen,128,22,105,124)
-    $graphics.DrawLine($pen,105,124,128,235)
-    $graphics.DrawLine($pen,53,83,105,124)
-    $graphics.DrawLine($pen,105,124,207,91)
-    $stream = [IO.MemoryStream]::new()
-    $bitmap.Save($stream,[Drawing.Imaging.ImageFormat]::Png)
-    $bytes = $stream.ToArray()
-    $writer = [IO.BinaryWriter]::new([IO.File]::Create($iconPath))
-    try {
-        $writer.Write([uint16]0); $writer.Write([uint16]1); $writer.Write([uint16]1)
-        $writer.Write([byte]0); $writer.Write([byte]0); $writer.Write([byte]0); $writer.Write([byte]0)
-        $writer.Write([uint16]1); $writer.Write([uint16]32)
-        $writer.Write([uint32]$bytes.Length); $writer.Write([uint32]22); $writer.Write($bytes)
-    } finally { $writer.Dispose(); $stream.Dispose(); $pen.Dispose(); $brush.Dispose(); $graphics.Dispose(); $bitmap.Dispose() }
+    $python = if (Get-Command py -ErrorAction SilentlyContinue) { 'py' } else { 'python' }
+    & $python -B -c 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import desktop; desktop.windows_icon(pathlib.Path(sys.argv[2]))' $PSScriptRoot $IconPath
+    if ($LASTEXITCODE -ne 0) { throw 'Northstar icon generation failed.' }
 }
 
 # App-data writes can be virtualized by packaged launchers. A user-owned Games
