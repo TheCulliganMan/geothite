@@ -3,6 +3,18 @@
 /// Campaign marker for editions containing the photography trip.
 pub const MANIFEST: &str = "northstar-friend-v1";
 
+/// Nightfall v01 archive and content hashes, standard followed by hosted.
+pub const NIGHTFALL: [(&str, &str); 2] = [
+    (
+        "60f9831a866443bf809933aedc98a10acd8c17b0362100bfefb22d9ce2ed5864",
+        "37301459c4864ec77ecb9ff71a450d2e9877e31fc888b0d797527391a903c5c4",
+    ),
+    (
+        "aba542846ff5d8ca9a63101e95ae804f36f642ac2c4088f454d25a203e81a4ed",
+        "ffb611652be5ecb0a9ab254e276f051f1732ef9caa28dd2c13447ba7799ed4cf",
+    ),
+];
+
 /// Voices v01 archive and content hashes, standard followed by hosted.
 pub const VOICES: [(&str, &str); 2] = [
     (

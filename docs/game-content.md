@@ -102,6 +102,14 @@ export CRYSTAL_NORTHSTAR_WINDOWS="$DIST/Geothite-0.1.0-windows-x64.zip"
 sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$CRYSTAL_WEB_OUT"
 ```
 
+For deployment, set `CRYSTAL_NORTHSTAR_RELEASE=1` and point
+`CRYSTAL_NORTHSTAR_DOWNLOADS` at a verified desktop distribution with
+`SHA256SUMS.txt` and the three public archive names. Staging can also
+discover this directory beside the media directory as `../downloads`.
+Release staging fails if the packages are missing. Publish the staged
+`downloads/` with the site. Mount the separate terminal distribution at
+`/downloads/terminal` so it leaves the desktop packages visible.
+
 Staging verifies all three archives before replacing the downloads and
 writes `/downloads/SHA256SUMS.txt` with their public filenames. A new
 browser-only build omits the downloads menu until all files are present.

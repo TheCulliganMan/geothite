@@ -83,7 +83,7 @@ fn nightfall_preserves_the_voices_checkpoint_and_resumes_in_the_lodge() -> Resul
     )?;
     assert_eq!(
         state.script_runtime.current_music.as_deref(),
-        Some("MUSIC_MN_TUCK_IN")
+        parent.data().map_music(hall)?
     );
     state.script_runtime.waiting_for_sound_effect = true;
     parent.save_game(&previous, state)?;

@@ -6,9 +6,13 @@ import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:
 import { basename, join } from 'node:path';
 
 const [site, linux, mac, windows] = process.argv.slice(2);
-if (!site || !linux || !mac || !windows || process.argv.length !== 6) {
-  throw new Error('Usage: node tools/stage-northstar-downloads.mjs SITE LINUX_TAR_GZ MAC_ZIP WINDOWS_ZIP');
+const bundle = process.argv.length === 4 ? linux : null;
+if (!site || (!bundle && (!linux || !mac || !windows || process.argv.length !== 6))) {
+  throw new Error('Usage: node tools/stage-northstar-downloads.mjs SITE (VERIFIED_DIRECTORY | LINUX_TAR_GZ MAC_ZIP WINDOWS_ZIP)');
 }
+const manifest = bundle
+  ? (await readFile(join(bundle, 'SHA256SUMS.txt'), 'utf8')).trim().split(/\r?\n/)
+  : null;
 
 const packages = [
   [linux, 'Geothite-Linux-x86_64.tar.gz', /linux-x86_64\.tar\.gz$/i],
@@ -20,9 +24,12 @@ await mkdir(destination, { recursive: true });
 const pending = await mkdtemp(join(destination, '.desktop-'));
 try {
   const sums = [];
-  for (const [source, name, pattern] of packages) {
+  for (const [file, name, pattern] of packages) {
+    const source = bundle ? join(bundle, name) : file;
     if (!pattern.test(basename(source))) throw new Error(`Unexpected package for ${name}`);
-    const checksum = (await readFile(source + '.sha256', 'utf8')).trim();
+    const checksum = manifest
+      ? manifest.find(line => line.endsWith('  ' + name))
+      : (await readFile(source + '.sha256', 'utf8')).trim();
     const staged = join(pending, name);
     await copyFile(source, staged);
     const hash = createHash('sha256');

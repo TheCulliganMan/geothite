@@ -31,9 +31,16 @@ for page in "$out/index.html" "$out/player.html"; do
         break
     fi
 done
-if [ -n "${CRYSTAL_NORTHSTAR_LINUX:-}${CRYSTAL_NORTHSTAR_MAC:-}${CRYSTAL_NORTHSTAR_WINDOWS:-}" ]; then
+if [ -n "${CRYSTAL_NORTHSTAR_DOWNLOADS:-}" ]; then
+    node tools/stage-northstar-downloads.mjs "$out" "$CRYSTAL_NORTHSTAR_DOWNLOADS"
+elif [ -n "${CRYSTAL_NORTHSTAR_LINUX:-}${CRYSTAL_NORTHSTAR_MAC:-}${CRYSTAL_NORTHSTAR_WINDOWS:-}" ]; then
     node tools/stage-northstar-downloads.mjs "$out" "${CRYSTAL_NORTHSTAR_LINUX:-}" \
         "${CRYSTAL_NORTHSTAR_MAC:-}" "${CRYSTAL_NORTHSTAR_WINDOWS:-}"
+elif [ -f "$source_dir/../downloads/SHA256SUMS.txt" ]; then
+    node tools/stage-northstar-downloads.mjs "$out" "$source_dir/../downloads"
+elif [ "${CRYSTAL_NORTHSTAR_RELEASE:-0}" = 1 ]; then
+    echo "Release requires verified North Star desktop downloads" >&2
+    exit 1
 fi
 node tools/stage-northstar-pages.mjs "$source_dir" "$out" "$player"
 mv "$out/player.html.next" "$out/player.html"

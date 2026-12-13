@@ -83,6 +83,9 @@ test('staging hides missing downloads and preserves a verified set on checksum f
   assert.doesNotMatch(stage(), /id="(?:links|open-menu)" hidden/);
   const read = name => readFileSync(join(root, 'downloads', name), 'utf8');
   const manifest = read('SHA256SUMS.txt');
+  const release = join(root, 'release');
+  run('downloads', release, join(root, 'downloads'));
+  assert.equal(readFileSync(join(release, 'downloads', 'SHA256SUMS.txt'), 'utf8'), manifest);
   for (const line of manifest.trim().split('\n')) {
     const [digest, name] = line.split('  ');
     assert.equal(createHash('sha256').update(read(name)).digest('hex'), digest);

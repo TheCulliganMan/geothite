@@ -54,12 +54,14 @@ play once in the game, so their scores omit the two loop controls.
 ## Rebuilding Nightfall
 
 Nightfall adds **No One at the Piano** in the dining room north of Grand
-Marais. Search for **Mothlight Lodge** or **Naniboujou** in Sounds. Listen
-for the four-note call from **Canvas Sails** in minor, then in reverse.
+Marais. Search for **Mothlight Lodge** or **Naniboujou** in Sounds. The
+Curtain arrangement moves the bass figure up a semitone under a held
+melody. The bass returns alone as the melody breaks apart.
 The loft keeps **Screen Door Morning**.
 
-Use the matching standard and hosted [Voices](../planning/minnesota/STORY.md#voices)
-packs. Choose fresh ignored pack paths for `RAW` and `HOSTED` and create an
+Use the original Nightfall v01 pair to preserve its save lineage. The
+builder also accepts matching [Voices](../planning/minnesota/STORY.md#voices)
+packs for a separate installation. Choose fresh ignored pack paths for `RAW` and `HOSTED` and create an
 empty external directory for `LISTEN`. Use the same release of the client
 to recognize the new save identity.
 
@@ -67,8 +69,8 @@ to recognize the new save identity.
 cargo build --locked -p crystal-assets --features pack-authoring --bin pack_northstar_harbor --example sound_explorer --example mothlight_session
 BIN="${CARGO_TARGET_DIR:-target}/debug"
 "$BIN/pack_northstar_harbor" --nightfall \
-  content-packs/minnesota-voices-v01.crystalpack \
-  content-packs/minnesota-voices-v01.hosted.crystalpack "$RAW" "$HOSTED"
+  content-packs/minnesota-nightfall-v01.crystalpack \
+  content-packs/minnesota-nightfall-v01.hosted.crystalpack "$RAW" "$HOSTED"
 "$BIN/examples/sound_explorer" --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
 "$BIN/examples/mothlight_session" "$RAW" "$LISTEN/No One at the Piano.wav"
 ```
@@ -77,7 +79,7 @@ The Explorer plays the four-channel game version. It includes 84 tracks,
 336 isolated parts, 225 cries and 176 effects. The last command checks the
 written cue against the pack before rendering a separate ensemble performance.
 For each edition set `CRYSTAL_NIGHTFALL_PARENT` and `CRYSTAL_NIGHTFALL_TARGET`
-to matching Voices and Nightfall archives. Run
+to matching Nightfall and Curtain archives. Run
 `cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored nightfall_`
 to check the lodge, the other map cues and an isolated save upgrade.
 

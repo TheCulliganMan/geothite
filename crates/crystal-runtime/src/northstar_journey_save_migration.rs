@@ -52,6 +52,7 @@ const FRIEND: &str = "+northstar-friend-v1";
 const FIRST_LIGHT: &str = "+northstar-first-light-v1";
 const FIELD_NOTES: &str = "+northstar-field-notes-v1";
 const VOICES: &str = "+northstar-voices-v1";
+const CURTAIN: &str = "+northstar-curtain-v1";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -273,6 +274,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        24 if target_base.ends_with(CURTAIN) => (
+            CURTAIN,
+            NIGHTFALL,
+            northstar_friend::NIGHTFALL.map(|p| p.0),
+            northstar_friend::NIGHTFALL.map(|p| p.1),
+        ),
         23 if target_base.ends_with(NIGHTFALL) => (
             NIGHTFALL,
             VOICES,
@@ -346,6 +353,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | FIELD_NOTES
             | VOICES
             | NIGHTFALL
+            | CURTAIN
             | LAKELIGHT
     ) && target_base != target
     {
@@ -367,7 +375,8 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let voices = base.strip_suffix(NIGHTFALL).unwrap_or(base);
+    let nightfall = base.strip_suffix(CURTAIN).unwrap_or(base);
+    let voices = nightfall.strip_suffix(NIGHTFALL).unwrap_or(nightfall);
     let notes = voices.strip_suffix(VOICES).unwrap_or(voices);
     let score = notes.strip_suffix(FIELD_NOTES).unwrap_or(notes);
     let friend = score.strip_suffix(FIRST_LIGHT).unwrap_or(score);
@@ -410,6 +419,11 @@ pub(super) fn include_lakelight_saves(
 
 pub(super) fn is_audio_only_parent(target: &str, source: &CompatibleSaveSource) -> bool {
     let target_base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
+    if target_base.ends_with(CURTAIN) {
+        let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
+        return northstar_friend::NIGHTFALL.contains(&identity)
+            || northstar_friend::VOICES.contains(&identity);
+    }
     if target_base.ends_with(NIGHTFALL) {
         return northstar_friend::VOICES
             .contains(&(source.modpack_hash.as_str(), source.content_hash.as_str()));
