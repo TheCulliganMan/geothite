@@ -2,6 +2,13 @@ name: Northstar Mac installer
 on:
   workflow_dispatch:
     inputs:
+      runner:
+        description: Mac architecture for installation and local server checks
+        type: choice
+        options:
+          - macos-15
+          - macos-15-intel
+        default: macos-15
       sha256:
         description: Expected release SHA-256 for Northstar-macOS.pkg
         required: true
@@ -14,7 +21,7 @@ permissions:
   contents: read
 jobs:
   install:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 10
     steps:
       - name: Verify published installer on an isolated Mac
