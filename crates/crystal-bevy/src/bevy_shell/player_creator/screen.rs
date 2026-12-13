@@ -188,13 +188,26 @@ impl Designer {
         match self.panel {
             Panel::Tools => return self.tool_screen(),
             Panel::Code => return self.keyboard(),
+            Panel::Reset => {
+                let mut screen = paper("RESET LOOK", "")?;
+                profile(&mut screen, self.appearance);
+                screen.text(67, 36, "RESET LOOK?", NIGHT)?;
+                screen.text(67, 57, "ALL EDITS WILL", LAKE)?;
+                screen.text(67, 68, "BE LOST.", LAKE)?;
+                if cfg!(feature = "standalone") {
+                    screen.footer("X RESET", "Z KEEP LOOK")?;
+                } else {
+                    screen.footer("A RESET", "B KEEP LOOK")?;
+                }
+                return Ok(screen.pixels());
+            }
             Panel::Look => (),
         }
         let (section, range) = self.page(base);
         let status = format!("{} {}/4", SECTIONS[section], section + 1);
         let mut screen = paper(Self::title(base), &status)?;
         preview(&mut screen, self.appearance, section == 1);
-        let step = 72 / range.len();
+        let step = 60 / range.len();
         for (i, (name, value)) in self
             .fields(base)
             .enumerate()
@@ -221,9 +234,19 @@ impl Designer {
             }
             choice(&mut screen, top, left, value, selected)?;
         }
+        // Row movement crosses section boundaries. Show both axes even
+        // when the color palette takes up the entire next line.
+        screen.rect(63, 78, 94, 12, LAKE);
+        for i in 0..3 {
+            screen.rect(67 - i, 80 + i, 1 + 2 * i, 1, MINT);
+            screen.rect(67 - i, 87 - i, 1 + 2 * i, 1, MINT);
+        }
+        screen.text(73, 81, "ROW", CREAM)?;
+        screen.text(99, 81, "<>", MINT)?;
+        screen.text(115, 81, "CHANGE", CREAM)?;
         self.options(&mut screen, base.is_some())?;
         let (apply, back) = if base.is_some() {
-            ("NAME", "RESET")
+            ("NEXT", "RESET")
         } else {
             ("OK", "BACK")
         };
@@ -257,9 +280,10 @@ impl Designer {
                 return Ok(());
             }
         }
-        screen.rect(64, 91, 40, 11, LAKE);
-        screen.text(66, 93, "SELECT", MINT)?;
-        screen.text(108, 93, "MIX", LAKE)
+        if row.is_none() {
+            return screen.text(66, 93, "CHOOSE A BASE", LAKE);
+        }
+        screen.text(66, 93, "OPTION", LAKE)
     }
 
     fn tool_screen(self) -> Result<Vec<u8>> {
@@ -291,8 +315,12 @@ impl Designer {
                 }
             }
         }
-        if self.tool == LOOK {
+        if self.tool == LOOK && cfg!(feature = "standalone") {
+            screen.footer("X USE LOOK", "Z CANCEL")?;
+        } else if self.tool == LOOK {
             screen.footer("A USE LOOK", "B CANCEL")?;
+        } else if cfg!(feature = "standalone") {
+            screen.footer("X CHOOSE", "Z BACK")?;
         } else {
             screen.footer("A CHOOSE", "B BACK")?;
         }
@@ -300,7 +328,14 @@ impl Designer {
     }
 
     fn keyboard(self) -> Result<Vec<u8>> {
-        let mut screen = paper("ENTER CODE", "START BACK")?;
+        let mut screen = paper(
+            "ENTER CODE",
+            if cfg!(feature = "standalone") {
+                "ENTER BACK"
+            } else {
+                "START BACK"
+            },
+        )?;
         screen.rect(6, 18, 148, 18, LAKE);
         screen.text(39, 24, &self.display_code(), CREAM)?;
         for (i, &symbol) in code::SYMBOLS.iter().enumerate() {
@@ -321,7 +356,11 @@ impl Designer {
             "12 SYMBOLS TO PREVIEW"
         };
         screen.text(80 - 3 * status.len(), 116, status, LAKE)?;
-        screen.footer("A TYPE", "B ERASE")?;
+        if cfg!(feature = "standalone") {
+            screen.footer("X TYPE", "Z ERASE")?;
+        } else {
+            screen.footer("A TYPE", "B ERASE")?;
+        }
         Ok(screen.pixels())
     }
 }

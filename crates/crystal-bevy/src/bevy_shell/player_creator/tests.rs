@@ -166,7 +166,13 @@ fn player_creator_exercises_every_option_and_renders_matching_choices() {
     assert_eq!(draft.appearance.choice(17), "NONE");
     draft.input(GameButton::Select, true);
     assert_ne!(draft.appearance, original.appearance);
-    assert_eq!(draft.input(GameButton::B, true), Edit::Reset);
+    let edited = draft;
+    assert_eq!(draft.input(GameButton::B, true), Edit::Preview);
+    draft.render(Some("GIRL")).expect("reset prompt");
+    assert_eq!(draft.input(GameButton::B, true), Edit::Preview);
+    assert_eq!(draft, edited);
+    draft.input(GameButton::B, true);
+    assert_eq!(draft.input(GameButton::A, true), Edit::Reset);
     assert_eq!(draft.appearance, original.appearance);
     assert_eq!(draft.input(GameButton::B, false), Edit::Cancel);
     assert_eq!(draft.input(GameButton::A, true), Edit::Apply);

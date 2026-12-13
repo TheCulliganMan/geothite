@@ -24,7 +24,7 @@ pub(in crate::bevy_shell) fn name_screen(
     );
     let font = BootFont::load(root)?;
     let action = bevy_shell::visible_name_input_action(input);
-    let mut lcd = screen::paper("CREATE PLAYER", "NAME")?;
+    let mut lcd = screen::paper("2/2 YOUR NAME", "TRAINER")?;
     screen::profile(&mut lcd, appearance);
     if count == 0 && action == Some(3) {
         lcd.rect(63, 18, 94, 15, CINNAMON);

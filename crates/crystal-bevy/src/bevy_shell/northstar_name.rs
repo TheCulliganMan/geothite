@@ -188,6 +188,18 @@ pub(super) fn shortcut(
     label: &str,
     ink: Ink,
 ) -> Result<()> {
+    let button = if cfg!(feature = "standalone") {
+        match button {
+            "A" => "X",
+            "B" => "Z",
+            "START" => "ENTER",
+            "A/B" => "X/Z",
+            "A/START" => "X/ENTER",
+            _ => button,
+        }
+    } else {
+        button
+    };
     let width = button.len() * 6 + 4;
     lcd.rect(x + 1, 131, width - 2, 11, ink);
     lcd.rect(x, 132, width, 9, ink);

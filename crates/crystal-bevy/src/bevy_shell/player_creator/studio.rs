@@ -35,6 +35,7 @@ pub(super) enum Panel {
     Look,
     Tools,
     Code,
+    Reset,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -87,6 +88,13 @@ impl Designer {
             Panel::Look => return self.edit(button, creating),
             Panel::Tools => self.tools(button),
             Panel::Code => self.enter(button),
+            Panel::Reset => {
+                self.panel = Panel::Look;
+                if button == GameButton::A {
+                    *self = Self::default();
+                    return Edit::Reset;
+                }
+            }
         }
         Edit::Preview
     }
@@ -111,10 +119,7 @@ impl Designer {
             }
             GameButton::Select => self.shuffle(),
             GameButton::A => return Edit::Apply,
-            GameButton::B if creating => {
-                *self = Self::default();
-                return Edit::Reset;
-            }
+            GameButton::B if creating => self.panel = Panel::Reset,
             GameButton::B => return Edit::Cancel,
         }
         Edit::Preview
@@ -264,7 +269,7 @@ impl Designer {
 
     pub(super) fn title(base: Option<&str>) -> &'static str {
         if base.is_some() {
-            "CREATE PLAYER"
+            "1/2 YOUR LOOK"
         } else {
             "EDIT PLAYER"
         }
@@ -281,6 +286,10 @@ impl Designer {
     pub(in crate::bevy_shell) fn lines(self, base: Option<&str>) -> Vec<String> {
         let mut lines = Vec::new();
         match self.panel {
+            Panel::Reset => {
+                lines.push("Reset your look? All edits will be lost.".into());
+                lines.push("A reset   B keep look".into());
+            }
             Panel::Look => {
                 let (section, range) = self.page(base);
                 lines.push(format!(
