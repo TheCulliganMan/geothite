@@ -5,6 +5,10 @@ on:
       native_run:
         description: Successful Northstar native build run ID (omit to test the public installer)
         type: string
+      staged_pack:
+        description: Use the hash-addressed game pack staged for the upcoming release
+        type: boolean
+        default: false
       sha256:
         description: SHA-256 of the raw game pack for builds or public installer for verification
         required: true
@@ -46,12 +50,17 @@ jobs:
         env:
           EXPECTED: ${{ inputs.sha256 }}
           BUILD: ${{ inputs.native_run }}
+          STAGED: ${{ inputs.staged_pack }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
           if [[ -n "$BUILD" ]]; then
-            curl -fsSL --retry 3 https://geothite.ryanculligan.com/core-modular.browser.crystalpack -o game.pack
+            pack=/core-modular.browser.crystalpack
+            if [[ "$STAGED" == true ]]; then
+              pack="/pokedex/releases/pack-$EXPECTED/core-modular.crystalpack"
+            fi
+            curl -fsSL --retry 3 "https://geothite.ryanculligan.com$pack" -o game.pack
             echo "$EXPECTED  game.pack" | shasum -a 256 -c -
             python3 "$GITHUB_WORKSPACE/tools/package-northstar-mac.py" native game.pack dist "2026.12.14.$GITHUB_RUN_NUMBER"
           else
