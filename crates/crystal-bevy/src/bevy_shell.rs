@@ -383,6 +383,8 @@ const OPTIONS_MENU_ITEMS: &[OptionsMenuItem] = &[
     OptionsMenuItem::Print,
     OptionsMenuItem::MenuAccount,
     OptionsMenuItem::Frame,
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+    OptionsMenuItem::Desktop,
     OptionsMenuItem::Cancel,
 ];
 
@@ -1461,6 +1463,8 @@ struct BevyRuntimeShell {
     trainer_card_badge_frame: u8,
     trainer_card_badge_ticks: u8,
     options_menu_open: bool,
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+    desktop_settings_requested: bool,
     options_cursor: usize,
     save_menu_open: bool,
     save_flow: Option<VisibleSaveFlow>,
@@ -4583,6 +4587,8 @@ enum OptionsMenuItem {
     Print,
     MenuAccount,
     Frame,
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+    Desktop,
     Cancel,
 }
 
@@ -6490,7 +6496,12 @@ pub fn run_bevy_shell(
     };
     #[cfg(feature = "operation-trace")]
     let plugins = plugins.disable::<bevy::log::LogPlugin>();
-    app.insert_resource(ClearColor(Color::srgb(0.05, 0.07, 0.06)))
+    let clear_color = if cfg!(all(feature = "desktop-app", not(target_arch = "wasm32"))) {
+        Color::BLACK
+    } else {
+        Color::srgb(0.05, 0.07, 0.06)
+    };
+    app.insert_resource(ClearColor(clear_color))
         .insert_resource(runtime_shell)
         // Oak fades, script emotes, and WaitSFX are Game Boy frame loops.
         // Keep driving them while the host window is unfocused; reactive
@@ -6911,7 +6922,7 @@ pub fn run_bevy_shell(
     if let Some(request) = audit_request {
         performance_audit::install(&mut app, request)?;
     }
-    #[cfg(all(target_os = "macos", feature = "desktop-app"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "desktop-app"))]
     if !headless_capture {
         desktop_settings::install(&mut app);
     }
@@ -9465,6 +9476,8 @@ fn initialize_bevy_runtime_shell(
         trainer_card_badge_frame: 0,
         trainer_card_badge_ticks: 0,
         options_menu_open: false,
+        #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+        desktop_settings_requested: false,
         options_cursor: 0,
         save_menu_open: false,
         save_flow: None,
@@ -9853,7 +9866,7 @@ include!("bevy_shell/battle_objects.rs");
 
 include!("bevy_shell/catch_tutorial.rs");
 
-#[cfg(all(target_os = "macos", feature = "desktop-app"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "desktop-app"))]
 mod desktop_settings;
 #[cfg(not(target_arch = "wasm32"))]
 mod native_navigation;

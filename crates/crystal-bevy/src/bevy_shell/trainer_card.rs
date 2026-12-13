@@ -3249,6 +3249,8 @@ fn change_visible_options_selection(
         OptionsMenuItem::Frame => {
             options.frame = cycle_frame_type(options.frame, delta);
         }
+        #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+        OptionsMenuItem::Desktop => return Ok(()),
         OptionsMenuItem::Cancel => unreachable!("CANCEL returns before changing options"),
     }
     record_visible_runtime_action(
@@ -3291,6 +3293,11 @@ fn confirm_visible_options_selection(runtime_shell: &mut BevyRuntimeShell) -> Re
                 OPTIONS_MENU_ITEMS.len()
             )
         })?;
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+    if selected == OptionsMenuItem::Desktop {
+        runtime_shell.desktop_settings_requested = true;
+        return Ok(());
+    }
     if selected != OptionsMenuItem::Cancel {
         return Ok(());
     }
@@ -3347,6 +3354,8 @@ fn options_menu_item_label(item: OptionsMenuItem) -> &'static str {
         OptionsMenuItem::Print => "PRINT",
         OptionsMenuItem::MenuAccount => "MENU ACCOUNT",
         OptionsMenuItem::Frame => "FRAME",
+        #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+        OptionsMenuItem::Desktop => "DESKTOP SETTINGS",
         OptionsMenuItem::Cancel => "CANCEL",
     }
 }
@@ -3360,6 +3369,8 @@ fn options_menu_item_id(item: OptionsMenuItem) -> &'static str {
         OptionsMenuItem::Print => "print",
         OptionsMenuItem::MenuAccount => "menu_account",
         OptionsMenuItem::Frame => "frame",
+        #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+        OptionsMenuItem::Desktop => "desktop",
         OptionsMenuItem::Cancel => "cancel",
     }
 }
@@ -3411,6 +3422,8 @@ fn option_value_for_item(options: &crate::core::state::Options, item: OptionsMen
             FrameType::Frame8 => "8",
         }
         .to_string(),
+        #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+        OptionsMenuItem::Desktop => String::new(),
         OptionsMenuItem::Cancel => String::new(),
     }
 }

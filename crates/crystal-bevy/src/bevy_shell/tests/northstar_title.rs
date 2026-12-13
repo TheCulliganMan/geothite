@@ -1220,7 +1220,7 @@ fn northstar_title_menu_with_save_keeps_the_hero_visible() -> Result<()> {
     Ok(())
 }
 
-fn northstar_opening_test_runtime() -> (AssetRoot, CrystalRuntime) {
+pub(super) fn northstar_opening_test_runtime() -> (AssetRoot, CrystalRuntime) {
     let path =
         PathBuf::from(std::env::var_os("CRYSTAL_NORTHSTAR_TITLE_PACK").expect("Northstar pack"));
     let root = AssetRoot::new(path.parent().expect("pack directory"));

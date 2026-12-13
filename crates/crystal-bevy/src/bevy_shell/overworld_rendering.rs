@@ -5713,9 +5713,10 @@ fn spawn_options_menu_command_window(
     );
     for (index, item) in OPTIONS_MENU_ITEMS.iter().copied().enumerate() {
         let row_tile_y = options_menu_row_tile_y(index);
+        let value = option_value_for_item(&snapshot.trainer.options, item);
         if index == selected {
             if keepsakes_enabled(snapshot) {
-                let height = if item == OptionsMenuItem::Cancel { 1.0 } else { 2.0 };
+                let height = if value.is_empty() { 1.0 } else { 2.0 };
                 commands.spawn((
                     northstar_menu::highlight(1.0, row_tile_y, 18.0, height),
                     FieldCommandMarker,
@@ -5742,7 +5743,7 @@ fn spawn_options_menu_command_window(
             row_tile_y,
             3.6,
         );
-        if item == OptionsMenuItem::Cancel {
+        if value.is_empty() {
             continue;
         }
         let value_row_tile_y = row_tile_y + 1.0;
@@ -5778,7 +5779,7 @@ fn spawn_options_menu_command_window(
             rendered_art,
             asset_root,
             images,
-            &option_value_for_item(&snapshot.trainer.options, item),
+            &value,
             value_x,
             value_row_tile_y,
             3.6,
@@ -5809,6 +5810,11 @@ Transform::from_xyz(x, y, z),),
 }
 
 fn options_menu_row_tile_y(index: usize) -> f32 {
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+    if OPTIONS_MENU_ITEMS.contains(&OptionsMenuItem::Desktop) {
+        // The final two actions have no value line.
+        return (1.0 + 2.0 * index as f32).min(16.0);
+    }
     OPTIONS_MENU_FIRST_ROW_TILE_Y + index as f32 * OPTIONS_MENU_ROW_SPACING_TILES
 }
 

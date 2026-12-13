@@ -27,6 +27,16 @@ pub(super) fn take_actions() -> Vec<Action> {
 
 fn action_tag(action: Action) -> isize {
     match action {
+        #[cfg(feature = "standalone")]
+        Action::ShowSettings => 7,
+        #[cfg(feature = "standalone")]
+        Action::AutomaticUpdates => 8,
+        #[cfg(feature = "standalone")]
+        Action::CheckUpdates => 9,
+        #[cfg(feature = "standalone")]
+        Action::Save(super::state::SaveAction::ManageSaves) => 13,
+        #[cfg(feature = "standalone")]
+        Action::Save(_) => unreachable!("only Manage Saves is a native menu item"),
         Action::Mute => 1,
         Action::Toggle3d => 2,
         Action::ResetCamera => 3,
@@ -46,6 +56,14 @@ fn action_tag(action: Action) -> isize {
 
 fn tag_action(tag: isize) -> Option<Action> {
     Some(match tag {
+        #[cfg(feature = "standalone")]
+        7 => Action::ShowSettings,
+        #[cfg(feature = "standalone")]
+        8 => Action::AutomaticUpdates,
+        #[cfg(feature = "standalone")]
+        9 => Action::CheckUpdates,
+        #[cfg(feature = "standalone")]
+        13 => Action::Save(super::state::SaveAction::ManageSaves),
         1 => Action::Mute,
         2 => Action::Toggle3d,
         3 => Action::ResetCamera,
@@ -136,6 +154,19 @@ impl Menu {
             if popup {
                 result.add("Settings", None, target);
             }
+            #[cfg(feature = "standalone")]
+            {
+                result.add("Desktop Settings...", Some(Action::ShowSettings), target);
+                result.add(
+                    "Manage Saves...",
+                    Some(Action::Save(super::state::SaveAction::ManageSaves)),
+                    target,
+                );
+                result.separator();
+                result.add("Check for Updates", Some(Action::CheckUpdates), target);
+                result.add("Automatic Updates", Some(Action::AutomaticUpdates), target);
+                result.separator();
+            }
             let volume = menu("Volume");
             let volume_item = result.add("Volume", None, target);
             let _: () = msg_send![&volume_item, setSubmenu: &*volume];
@@ -144,20 +175,22 @@ impl Menu {
                 result.add_to(&volume, &format!("{level}%"), Action::Volume(level), target);
             }
             result.separator();
-            result.add("3D View", Some(Action::Toggle3d), target);
-            result.add("First Person", Some(Action::ToggleFirstPerson), target);
-            let camera = menu("Camera");
-            let camera_item = result.add("Camera", None, target);
-            let _: () = msg_send![&camera_item, setSubmenu: &*camera];
-            result.camera_menu_item = Some(camera_item);
-            for (label, preset) in [
-                ("Default Orbit", Preset::Default),
-                ("Close Orbit", Preset::Close),
-                ("Wide Orbit", Preset::Wide),
-            ] {
-                result.add_to(&camera, label, Action::Camera(preset), target);
+            if cfg!(feature = "voxel-view") {
+                result.add("3D View", Some(Action::Toggle3d), target);
+                result.add("First Person", Some(Action::ToggleFirstPerson), target);
+                let camera = menu("Camera");
+                let camera_item = result.add("Camera", None, target);
+                let _: () = msg_send![&camera_item, setSubmenu: &*camera];
+                result.camera_menu_item = Some(camera_item);
+                for (label, preset) in [
+                    ("Default Orbit", Preset::Default),
+                    ("Close Orbit", Preset::Close),
+                    ("Wide Orbit", Preset::Wide),
+                ] {
+                    result.add_to(&camera, label, Action::Camera(preset), target);
+                }
+                result.add_to(&camera, "Reset Camera", Action::ResetCamera, target);
             }
-            result.add_to(&camera, "Reset Camera", Action::ResetCamera, target);
             result.add("Fullscreen", Some(Action::Fullscreen), target);
             result.separator();
             result.add("Reset Settings", Some(Action::Reset), target);
@@ -200,6 +233,8 @@ impl Menu {
         for (action, item) in &self.items {
             let checked = match *action {
                 Action::Volume(volume) => volume == prefs.volume,
+                #[cfg(feature = "standalone")]
+                Action::AutomaticUpdates => prefs.auto_updates,
                 Action::Mute => prefs.muted,
                 Action::Toggle3d => prefs.view_3d,
                 Action::ToggleFirstPerson => prefs.view_3d && prefs.camera.first_person,

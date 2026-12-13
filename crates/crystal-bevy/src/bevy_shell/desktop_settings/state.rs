@@ -1,4 +1,6 @@
 //! Presentation preferences stay separate from the cartridge's game options.
+// Camera presets and extra actions are exposed through the AppKit menus.
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Camera {
@@ -23,6 +25,7 @@ impl Default for Camera {
 pub(super) struct Preferences {
     pub volume: u8,
     pub muted: bool,
+    pub auto_updates: bool,
     pub view_3d: bool,
     pub camera: Camera,
     pub fullscreen: bool,
@@ -33,6 +36,7 @@ impl Default for Preferences {
         Self {
             volume: 100,
             muted: false,
+            auto_updates: true,
             view_3d: false,
             camera: Camera::default(),
             fullscreen: false,
@@ -49,6 +53,14 @@ pub(super) enum Preset {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Action {
+    #[cfg(feature = "standalone")]
+    Save(SaveAction),
+    #[cfg(feature = "standalone")]
+    ShowSettings,
+    #[cfg(feature = "standalone")]
+    AutomaticUpdates,
+    #[cfg(feature = "standalone")]
+    CheckUpdates,
     Volume(u8),
     Mute,
     Toggle3d,
@@ -57,6 +69,17 @@ pub(super) enum Action {
     ResetCamera,
     Fullscreen,
     Reset,
+}
+
+#[cfg(feature = "standalone")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SaveAction {
+    ManageSaves,
+    SaveNow,
+    Snapshot,
+    NextBackup,
+    RestoreBackup,
+    OpenFolder,
 }
 
 impl Preferences {
@@ -82,6 +105,10 @@ impl Preferences {
 
     pub fn apply(&mut self, action: Action, facing: [f32; 2]) {
         match action {
+            #[cfg(feature = "standalone")]
+            Action::AutomaticUpdates => self.auto_updates = !self.auto_updates,
+            #[cfg(feature = "standalone")]
+            Action::ShowSettings | Action::CheckUpdates | Action::Save(_) => {}
             Action::Volume(volume) => {
                 self.volume = volume.min(100);
                 self.muted = false;
@@ -198,12 +225,14 @@ mod tests {
 
     #[test]
     fn corrupt_camera_values_are_bounded_and_custom_views_are_not_mislabelled() {
-        let mut prefs = Preferences::default();
-        prefs.camera = Camera {
-            zoom: f32::NAN,
-            rotation: -9.0,
-            pitch: f32::INFINITY,
-            first_person: true,
+        let mut prefs = Preferences {
+            camera: Camera {
+                zoom: f32::NAN,
+                rotation: -9.0,
+                pitch: f32::INFINITY,
+                first_person: true,
+            },
+            ..Preferences::default()
         };
         prefs.sanitize();
         assert_eq!(

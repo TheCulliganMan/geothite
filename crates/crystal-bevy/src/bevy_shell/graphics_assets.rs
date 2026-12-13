@@ -581,7 +581,7 @@ fn play_pending_audio(
     mut runtime_shell: ResMut<BevyRuntimeShell>,
     music_audio: Query<Entity, With<MusicAudioMarker>>,
     transient_audio: Query<Entity, With<TransientAudioMarker>>,
-    #[cfg(all(not(test), target_os = "macos", feature = "desktop-app"))]
+    #[cfg(all(not(test), not(target_arch = "wasm32"), feature = "desktop-app"))]
     desktop_settings: Option<Res<desktop_settings::DesktopSettings>>,
     #[cfg(all(not(test), not(target_arch = "wasm32")))] mut native_audio: NonSendMut<
         NativeAudioBackend,
@@ -603,7 +603,7 @@ fn play_pending_audio(
     }
     #[cfg(all(not(test), not(target_arch = "wasm32")))]
     {
-        #[cfg(all(target_os = "macos", feature = "desktop-app"))]
+        #[cfg(feature = "desktop-app")]
         native_audio.set_master_volume(desktop_settings.as_ref().map_or(1.0, |settings| settings.gain()));
         native_audio.set_music_volume(runtime_shell.music_volume);
         runtime_shell.transient_audio_playing = !native_audio.transient_finished();

@@ -3,7 +3,68 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
 use std::time::Duration;
+
+static STATUS: Mutex<Status> = Mutex::new(Status::Idle);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Status {
+    Idle,
+    Checking,
+    Downloading(u64, usize),
+    Verifying(u64),
+    Current(std::time::SystemTime),
+    Ready(u64),
+    Failed,
+    Unavailable,
+}
+
+pub(crate) fn version() -> Option<u64> {
+    option_env!("NORTHSTAR_RELEASE")?.parse().ok()
+}
+
+pub(crate) fn status() -> Status {
+    *STATUS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn publish(state: Status) {
+    *STATUS.lock().unwrap_or_else(|e| e.into_inner()) = state;
+}
+
+impl Status {
+    fn begin(&mut self) -> bool {
+        if matches!(self, Self::Idle | Self::Current(_) | Self::Failed) {
+            *self = Self::Checking;
+            return true;
+        }
+        false
+    }
+}
+
+/// Startup and user-initiated requests share one worker and one verified result.
+pub(crate) fn check() {
+    if !STATUS.lock().unwrap_or_else(|e| e.into_inner()).begin() {
+        return;
+    }
+    let (Some(version), Some(saves)) = (version(), crate::desktop_paths::save_root()) else {
+        publish(Status::Unavailable);
+        return;
+    };
+    let root = saves.with_file_name("northstar-updates");
+    let worker = std::thread::Builder::new()
+        .name("Northstar update".into())
+        .spawn(move || match stage(&root, version) {
+            Ok(state) => publish(state),
+            Err(error) => {
+                bevy::log::warn!("Northstar update failed: {error:#}");
+                publish(Status::Failed);
+            }
+        });
+    if worker.is_err() {
+        publish(Status::Failed);
+    }
+}
 
 use anyhow::{Context, Result, ensure};
 use ring::signature::{ED25519, UnparsedPublicKey};
@@ -62,7 +123,7 @@ fn fetch(agent: &ureq::Agent, name: &str, limit: u64) -> Result<impl Read> {
     Ok(response.into_reader().take(limit))
 }
 
-fn stage(root: &Path, current: u64) -> Result<()> {
+fn stage(root: &Path, current: u64) -> Result<Status> {
     let agent = ureq::AgentBuilder::new()
         .redirects(0)
         .timeout(Duration::from_secs(240))
@@ -71,14 +132,15 @@ fn stage(root: &Path, current: u64) -> Result<()> {
     fetch(&agent, &format!("{}.signed", std::env::consts::OS), 4096)?.read_to_end(&mut bytes)?;
     let next = release(&bytes)?;
     if next.version <= current {
-        return Ok(());
+        return Ok(Status::Current(std::time::SystemTime::now()));
     }
     fs::create_dir_all(root)?;
     let scratch = root.join(format!(".stage-{}", uuid::Uuid::new_v4()));
     fs::create_dir(&scratch)?;
     let result = install(&agent, root, &scratch, &next, &bytes);
     let _ = fs::remove_dir_all(&scratch);
-    result
+    result?;
+    Ok(Status::Ready(next.version))
 }
 
 fn install(
@@ -88,7 +150,8 @@ fn install(
     next: &Release,
     bytes: &[u8],
 ) -> Result<()> {
-    for (name, expected) in FILES.iter().zip(&next.files) {
+    for (index, (name, expected)) in FILES.iter().zip(&next.files).enumerate() {
+        publish(Status::Downloading(next.version, index + 1));
         let path = scratch.join(name);
         fs::create_dir_all(path.parent().context("update path")?)?;
         let mut file = fs::File::create_new(&path)?;
@@ -103,6 +166,7 @@ fn install(
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(scratch.join(FILES[0]), fs::Permissions::from_mode(0o755))?;
     }
+    publish(Status::Verifying(next.version));
     let status = Command::new(scratch.join(FILES[0]))
         .arg("--check-installation")
         .status()?;
@@ -136,8 +200,8 @@ fn candidate(root: &Path, current: u64) -> Option<PathBuf> {
 }
 
 /// Start the newest trusted client if available. Network failures never block play.
-pub(super) fn start() -> bool {
-    let Some(version) = option_env!("NORTHSTAR_RELEASE").and_then(|s| s.parse::<u64>().ok()) else {
+pub fn start() -> bool {
+    let Some(version) = version() else {
         return false;
     };
     let Some(root) =
@@ -156,19 +220,24 @@ pub(super) fn start() -> bool {
             return true;
         }
     }
-    let _ = std::thread::Builder::new()
-        .name("Northstar update".into())
-        .spawn(move || {
-            if let Err(error) = stage(&root, version) {
-                eprintln!("Skipping update: {error:#}");
-            }
-        });
     false
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manual_and_automatic_requests_share_one_download() {
+        let mut state = Status::Idle;
+        assert!(state.begin());
+        assert!(!state.begin());
+        assert!(!Status::Downloading(2, 1).begin());
+        assert!(!Status::Verifying(2).begin());
+        assert!(!Status::Ready(2).begin());
+        assert!(Status::Current(std::time::SystemTime::now()).begin());
+        assert!(Status::Failed.begin());
+    }
 
     #[test]
     fn invalid_updates_never_run() {

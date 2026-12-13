@@ -122,6 +122,8 @@ Transform::from_xyz(165.0, 216.0, 4.0),),
 const SERVER_CLOCK_UNAVAILABLE: &str = "Server clock unavailable. Restore the connection to resume.";
 
 fn apply_keyboard_input(
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+    desktop: Option<Res<desktop_settings::DesktopSettings>>,
     #[cfg(feature = "voxel-view")] voxel: Option<Res<crystal_voxel_view::VoxelViewSettings>>,
     #[cfg(feature = "voxel-view")] battle_view: Option<Res<crystal_voxel_view::BattleViewStatus>>,
     #[cfg(feature = "voxel-view")] mut mouse_movement: mouse_movement::MouseMovement,
@@ -133,6 +135,11 @@ fn apply_keyboard_input(
     mut runtime_shell: ResMut<BevyRuntimeShell>,
     mut timer: ResMut<RuntimeTickTimer>,
 ) {
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+    if desktop.is_some_and(|prefs| prefs.block_game) {
+        timer.stage_presentation_ticks(0);
+        return;
+    }
     #[cfg(feature = "location-tester")]
     if capture_hold.as_ref().is_some_and(|hold| hold.frozen) {
         timer.stage_presentation_ticks(0);
@@ -3829,11 +3836,17 @@ fn throttle_held_overworld_direction(
 }
 
 fn apply_runtime_hotkeys(
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+    desktop: Option<Res<desktop_settings::DesktopSettings>>,
     keys: Res<ButtonInput<KeyCode>>,
     #[cfg(not(target_arch = "wasm32"))] handheld: Option<Res<handheld_input::HandheldInput>>,
     mut timer: ResMut<RuntimeTickTimer>,
     mut runtime_shell: ResMut<BevyRuntimeShell>,
 ) {
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+    if desktop.is_some_and(|prefs| prefs.block_game) {
+        return;
+    }
     #[cfg(not(target_arch = "wasm32"))]
     let keys = handheld.as_ref().map(|input| &input.keys).unwrap_or(&keys);
     if runtime_shell.last_error.as_deref() == Some(SERVER_CLOCK_UNAVAILABLE) {

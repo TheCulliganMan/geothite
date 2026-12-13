@@ -22,9 +22,9 @@ use crystal_runtime::CrystalRuntime;
 ))]
 mod desktop_import;
 #[cfg(not(target_arch = "wasm32"))]
-mod desktop_paths;
+use crystal_bevy::desktop_paths;
 #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
-mod desktop_update;
+use crystal_bevy::desktop_update;
 #[cfg(not(target_arch = "wasm32"))]
 mod native_save_selection;
 

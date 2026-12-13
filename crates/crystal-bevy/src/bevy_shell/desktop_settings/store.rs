@@ -17,6 +17,9 @@ pub(super) fn load(path: &Path, mut prefs: Preferences) -> io::Result<Preference
     if let Some(muted) = value["muted"].as_bool() {
         prefs.muted = muted;
     }
+    if let Some(auto) = value["auto_updates"].as_bool() {
+        prefs.auto_updates = auto;
+    }
     // Version 1 always wrote false for Minnesota, even after changing
     // unrelated options. Only newer settings can record that choice.
     if (!prefs.view_3d
@@ -61,7 +64,7 @@ pub(super) fn save(path: &Path, prefs: Preferences) -> io::Result<()> {
         .create_new(true)
         .write(true)
         .open(&pending)?;
-    let data = serde_json::json!({ "version": 2, "volume": prefs.volume, "muted": prefs.muted,
+    let data = serde_json::json!({ "version": 2, "auto_updates": prefs.auto_updates, "volume": prefs.volume, "muted": prefs.muted,
     "view_3d": prefs.view_3d, "fullscreen": prefs.fullscreen, "camera": {
         "zoom": prefs.camera.zoom, "rotation": prefs.camera.rotation,
         "pitch": prefs.camera.pitch, "first_person": prefs.camera.first_person,
@@ -89,6 +92,7 @@ mod tests {
         let path = directory.join("settings.json");
         let mut prefs = Preferences {
             volume: 30,
+            auto_updates: false,
             muted: true,
             view_3d: true,
             ..Preferences::default()
@@ -105,6 +109,7 @@ mod tests {
         )
         .unwrap();
         let loaded = load(&path, Preferences::default()).unwrap();
+        assert!(loaded.auto_updates);
         assert_eq!(loaded.volume, 100);
         assert_eq!(loaded.camera.zoom, 1.0);
         assert_eq!(loaded.camera.pitch, 5.0);

@@ -1,14 +1,27 @@
-//! Native presentation controls never synthesize gameplay input or edit saves.
+//! Native desktop controls. Only explicit save commands write game progress.
 use super::*;
 use std::{path::PathBuf, time::Instant};
+#[cfg(target_os = "macos")]
 mod macos;
+#[cfg(feature = "standalone")]
+mod panel;
+#[cfg(feature = "standalone")]
+mod saves;
 mod state;
 mod store;
-use state::{Action, Camera, Preferences};
+#[cfg(feature = "voxel-view")]
+use state::Camera;
+use state::{Action, Preferences};
 
 #[derive(Resource)]
 pub(super) struct DesktopSettings {
     state: Preferences,
+    #[cfg(feature = "standalone")]
+    panel: panel::Panel,
+    #[cfg(feature = "standalone")]
+    saves: saves::Manager,
+    #[cfg(feature = "standalone")]
+    pub(super) block_game: bool,
     path: Option<PathBuf>,
     changed: Option<Instant>,
 }
@@ -35,6 +48,7 @@ impl Drop for DesktopSettings {
 }
 
 struct MenuHost {
+    #[cfg(target_os = "macos")]
     native: Option<macos::NativeMenus>,
     mirrored: Preferences,
 }
@@ -56,10 +70,7 @@ pub(super) fn install(app: &mut App) {
             .unwrap_or_default(),
         ..Preferences::default()
     };
-    let path = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .map(|home| home.join("Library/Application Support/Geothite/settings.json"));
+    let path = crate::desktop_paths::save_root().map(|root| root.with_file_name("settings.json"));
     let mut prefs = path
         .as_ref()
         .map(|path| store::load(path, defaults))
@@ -84,18 +95,34 @@ pub(super) fn install(app: &mut App) {
     if let Ok(mut window) = windows.single_mut(app.world_mut()) {
         apply_fullscreen(&mut window, prefs.fullscreen);
     }
+    #[cfg(feature = "standalone")]
+    {
+        if prefs.auto_updates && std::env::args_os().len() == 1 {
+            crate::desktop_update::check();
+        }
+        app.add_systems(PostUpdate, panel::draw.after(sync_actual_settings));
+    }
     app.insert_resource(DesktopSettings {
+        #[cfg(feature = "standalone")]
+        panel: panel::Panel::default(),
+        #[cfg(feature = "standalone")]
+        saves: saves::Manager::default(),
+        #[cfg(feature = "standalone")]
+        block_game: false,
         state: prefs,
         path,
         changed: None,
     })
     .insert_non_send(MenuHost {
+        #[cfg(target_os = "macos")]
         native: None,
         mirrored: prefs,
     })
     .add_systems(
         Update,
         apply_actions
+            .after(handheld_input::gather_input)
+            .before(apply_keyboard_input)
             .before(play_pending_audio)
             .before(crystal_render_api::WorldRenderSet::PresentationExtract),
     )
@@ -120,14 +147,72 @@ fn apply_fullscreen(window: &mut Window, fullscreen: bool) {
     };
 }
 
+#[cfg(feature = "standalone")]
+#[derive(bevy::ecs::system::SystemParam)]
+struct PanelInput<'w, 's> {
+    runtime: ResMut<'w, BevyRuntimeShell>,
+    input: Res<'w, handheld_input::HandheldInput>,
+    mouse: Res<'w, ButtonInput<MouseButton>>,
+    buttons: Query<
+        'w,
+        's,
+        (
+            &'static panel::Control,
+            &'static bevy::ui::ComputedNode,
+            &'static bevy::ui::UiGlobalTransform,
+        ),
+    >,
+}
+
 fn apply_actions(
     mut prefs: ResMut<DesktopSettings>,
     policy: Res<renderer_policy::RendererPolicy>,
     _host: NonSendMut<MenuHost>,
+    #[cfg(feature = "standalone")] mut panel_input: PanelInput,
     frame: Option<Res<crystal_render_api::VisualWorldFrame>>,
     #[cfg(feature = "voxel-view")] mut view: Option<ResMut<crystal_voxel_view::VoxelViewSettings>>,
     mut windows: Query<&mut Window, With<bevy::window::PrimaryWindow>>,
 ) {
+    #[cfg(target_os = "macos")]
+    let actions = macos::take_actions();
+    #[cfg(not(target_os = "macos"))]
+    let actions: Vec<Action> = Vec::new();
+    #[cfg(feature = "standalone")]
+    let actions = {
+        let mut actions = actions;
+        let was_open = prefs.panel.open;
+        let PanelInput {
+            runtime,
+            input,
+            mouse,
+            buttons,
+        } = &mut panel_input;
+        if runtime.desktop_settings_requested {
+            runtime.desktop_settings_requested = false;
+            actions.push(Action::ShowSettings);
+        }
+        let clicked = mouse
+            .just_pressed(MouseButton::Left)
+            .then(|| {
+                let point = windows.single().ok()?.physical_cursor_position()?;
+                buttons.iter().find_map(|(control, node, transform)| {
+                    node.contains_point(*transform, point).then_some(*control)
+                })
+            })
+            .flatten();
+        let volume = prefs.state.volume;
+        prefs
+            .panel
+            .input(&input.keys, clicked, volume, &mut actions);
+        // Consume the dismissing press until all game controls return to neutral.
+        prefs.block_game = was_open
+            || prefs.panel.open
+            || (prefs.block_game && input.keys.get_pressed().next().is_some());
+        actions
+    };
+    if actions.is_empty() {
+        return;
+    }
     let facing = frame
         .as_ref()
         .and_then(|frame| {
@@ -139,7 +224,27 @@ fn apply_actions(
         })
         .unwrap_or(Vec2::NEG_Y)
         .to_array();
-    for action in macos::take_actions() {
+    for action in actions {
+        #[cfg(feature = "standalone")]
+        if let Action::Save(request) = action {
+            if request == state::SaveAction::ManageSaves {
+                prefs.panel.show(action);
+            }
+            prefs.saves.run(&mut panel_input.runtime, request);
+            let confirming = prefs.saves.summary.confirming;
+            prefs.panel.confirm(confirming);
+            prefs.block_game = true;
+            continue;
+        }
+        #[cfg(feature = "standalone")]
+        if matches!(action, Action::ShowSettings | Action::CheckUpdates) {
+            prefs.panel.show(action);
+            prefs.block_game = true;
+            if action == Action::CheckUpdates {
+                crate::desktop_update::check();
+            }
+            continue;
+        }
         if !policy.voxel_allowed
             && matches!(
                 action,
@@ -152,6 +257,10 @@ fn apply_actions(
             continue;
         }
         prefs.state.apply(action, facing);
+        #[cfg(feature = "standalone")]
+        if action == Action::AutomaticUpdates && prefs.state.auto_updates {
+            crate::desktop_update::check();
+        }
         if action == Action::Reset {
             prefs.state.view_3d = policy.default_3d;
         }
@@ -181,7 +290,7 @@ fn apply_actions(
 
 fn sync_actual_settings(
     mut prefs: ResMut<DesktopSettings>,
-    policy: Res<renderer_policy::RendererPolicy>,
+    #[cfg(target_os = "macos")] policy: Res<renderer_policy::RendererPolicy>,
     mut host: NonSendMut<MenuHost>,
     #[cfg(feature = "voxel-view")] view: Option<Res<crystal_voxel_view::VoxelViewSettings>>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
@@ -207,19 +316,21 @@ fn sync_actual_settings(
             prefs.state.fullscreen = fullscreen;
         }
     }
+    #[cfg(target_os = "macos")]
     let created = host.native.is_none() && {
         if let Ok(window) = windows.single() {
             host.native = macos::NativeMenus::new(&window.title);
         }
         host.native.is_some()
     };
-    if created || host.mirrored != prefs.state {
-        if let Some(native) = &host.native {
-            native.sync(
-                prefs.state,
-                cfg!(feature = "voxel-view") && policy.voxel_allowed,
-            );
-        }
+    #[cfg(target_os = "macos")]
+    if (created || host.mirrored != prefs.state)
+        && let Some(native) = &host.native
+    {
+        native.sync(
+            prefs.state,
+            cfg!(feature = "voxel-view") && policy.voxel_allowed,
+        );
     }
     if host.mirrored != prefs.state {
         if std::env::var_os("CRYSTAL_SETTINGS_TRACE").is_some() {

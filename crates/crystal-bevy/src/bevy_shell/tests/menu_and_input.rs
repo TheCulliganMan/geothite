@@ -2221,7 +2221,7 @@ fn options_directions_redraw_the_cursor_and_wrap_like_asm() {
     }
     assert_eq!(runtime_shell.options_cursor, 0);
     dispatch_visible_options_direction(&mut runtime_shell, GameButton::Up);
-    assert_eq!(runtime_shell.options_cursor, 7);
+    assert_eq!(runtime_shell.options_cursor, OPTIONS_MENU_ITEMS.len() - 1);
     confirm_visible_options_selection(&mut runtime_shell).expect("A on CANCEL");
     assert!(!runtime_shell.options_menu_open);
 }
@@ -2250,6 +2250,12 @@ fn options_live_keys_refresh_settings_and_frame_preview() {
                 textbox_frame_id(snapshot.trainer.options.frame)
             );
         }
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowDown);
+    }
+    #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+    {
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+        assert!(app.world().resource::<BevyRuntimeShell>().desktop_settings_requested);
         press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowDown);
     }
     press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);

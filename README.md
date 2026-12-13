@@ -755,6 +755,20 @@ The desktop app starts offline and checks for signed releases in the background.
 Restart after a completed download to use the update. Saves stay in the user's
 data folder. An older browser profile and its saves remain separate.
 
+Press **F2** or choose **Options → Desktop Settings**. On a Mac, use either
+**Settings** menu or **Command + ,**. Use the mouse, arrow keys and Enter,
+or the controller. **Check for Updates** works even with **Automatic Updates**
+off. The panel shows the running version and check time. When an update is
+ready, save and reopen Northstar.
+
+In **Manage Saves**, use **Save Now** in the overworld after dialogue ends.
+**Back Up Last Save** copies the saved progress into a dated file. Use
+**Open Saves Folder** to find it under `Backups`. To return to a backup,
+open **Manage Saves** at the title screen, use **Next Backup** to check the
+trainer, ID and date, then choose **Restore Backup** and confirm. Northstar
+keeps a copy of the previous save before replacing it. Choose **Continue**
+to load the restored game. **Reset Desktop Settings** leaves saves alone.
+
 **Moving from the previous Mac browser launcher**
 
 Before replacing the launcher, choose **Save games → Download** in the old

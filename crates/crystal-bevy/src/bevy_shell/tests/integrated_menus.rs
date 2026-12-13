@@ -1831,6 +1831,8 @@ fn integrated_title_option_entry_opens_options_before_new_game() {
                 "PRINT",
                 "MENU ACCOUNT",
                 "FRAME",
+                #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+                "DESKTOP SETTINGS",
                 "CANCEL",
             ]
         );
@@ -2269,6 +2271,8 @@ fn integrated_title_to_options_menu_schedule_renders_and_changes_with_live_keys(
                 "PRINT: NORMAL".to_string(),
                 "MENU ACCOUNT: ON".to_string(),
                 "FRAME: 1".to_string(),
+                #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+                "DESKTOP SETTINGS".to_string(),
                 "CANCEL".to_string(),
             ]
         );
@@ -2368,7 +2372,7 @@ fn integrated_title_to_options_menu_schedule_renders_and_changes_with_live_keys(
         );
     }
 
-    for _ in 0..6 {
+    for _ in 0..OPTIONS_MENU_ITEMS.len() - 2 {
         press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowDown);
     }
     {

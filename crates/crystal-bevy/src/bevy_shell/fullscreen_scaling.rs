@@ -422,7 +422,6 @@ fn sync_fullscreen_scene_layout(
     runtime: Res<BevyRuntimeShell>,
     rendered: Res<RenderedViewport>,
     #[cfg(feature = "voxel-view")] battle_view: Option<Res<crystal_voxel_view::BattleViewStatus>>,
-    images: Res<Assets<Image>>,
     mut pieces: ParamSet<(
         Query<(&mut Sprite, &mut Transform), With<VisibleIntroSurface>>,
         Query<(
@@ -486,10 +485,8 @@ fn sync_fullscreen_scene_layout(
             transform.translation.y = 0.0;
             // The original LCD already contains the art, dialogue and menu.
             if rendered.title_active && !window.fit_canvas_to_parent {
-                background = images
-                    .get(&sprite.image)
-                    .and_then(|image| image.data.as_ref().expect("CPU image pixels").get(..4))
-                    .map(|p| Color::srgb_u8(p[0], p[1], p[2]));
+                // Keep the frame independent of the first pixel of the current LCD.
+                background = Some(Color::BLACK);
                 if let Some(choice) = naming {
                     if let Some(menu) = choice.player_menu.as_ref() {
                         let menu_size = Vec2::new(

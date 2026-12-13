@@ -2,6 +2,10 @@
 
 mod battle_anim_machine;
 pub mod capture_archive;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod desktop_paths;
+#[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
+pub mod desktop_update;
 pub use crystal_tui_view::visible_script_menu_option_label;
 #[cfg(all(target_arch = "wasm32", feature = "allocation-tester"))]
 mod browser_allocations;
