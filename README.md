@@ -811,6 +811,16 @@ The desktop app starts offline and checks for signed releases in the background.
 Restart after a completed download to use the update. Saves stay in the user's
 data folder. An older browser profile and its saves remain separate.
 
+**Moving from the previous Mac browser launcher**
+
+Before replacing the launcher, choose **Save games → Download** in the old
+game. Keep the original backup. Copy it to
+`~/Library/Application Support/Geothite/saves/Northstar-Import.crystalsave`
+(create the folders if needed). Launch the native game and choose **Continue**.
+Only the matching Curtain browser export can be imported. An existing native
+slot or recovery backup takes priority. If an export fails validation, move
+the import file out of the folder before relaunching.
+
 * **Windows** — run the EXE installer and choose Northstar from Start.
 * **Mac** — install the PKG and open Northstar from Applications on an Intel
   or Apple silicon Mac. The app is ad hoc signed without Apple notarization.

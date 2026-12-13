@@ -99,6 +99,9 @@ nav a[aria-current]::after {
   box-shadow: 0 14px 38px #02091c99;
 }
 #links.show { display: block; }
+.mac-transfer { padding: 8px 10px; border-top: 1px solid #c4edff30; font: 400 13px/1.5 system-ui, sans-serif; }
+.mac-transfer summary { cursor: pointer; color: var(--mint); }
+.mac-transfer code { overflow-wrap: anywhere; user-select: text; }
 .downloads-info {
   display: flex;
   align-items: center;
