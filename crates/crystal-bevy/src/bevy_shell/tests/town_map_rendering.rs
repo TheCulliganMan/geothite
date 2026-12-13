@@ -275,7 +275,11 @@ fn fullscreen_town_map_owns_one_centered_layer_and_restores_world() {
     }
     let transform = world.get::<Transform>(presenter_parent).unwrap();
     assert_eq!(transform.translation, Vec3::ZERO);
-    assert!(transform.scale.x > 1.0, "the map should use the available screen height");
+    if DESKTOP_LCD {
+        assert_eq!(transform.scale, Vec3::ONE, "the viewport already fits the map");
+    } else {
+        assert!(transform.scale.x > 1.0, "the map should use the available screen height");
+    }
     world.resource_mut::<BevyRuntimeShell>().pokegear_menu_open = false;
     app.update();
     let world = app.world_mut();

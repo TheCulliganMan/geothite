@@ -2781,6 +2781,17 @@ fn fullscreen_room_and_dialogue_resize_independently() {
     app.update();
     let world = app.world_mut();
     let root = *world.query_filtered::<&Transform, With<FullscreenWorldRoot>>().single(world).unwrap();
+    if DESKTOP_LCD {
+        assert_eq!(root.scale, Vec3::ONE);
+        for (width, height) in [(3396., 2114.), (800., 1000.)] {
+            app.world_mut().query::<&mut Window>().single_mut(app.world_mut()).unwrap().resolution.set(width, height);
+            app.update();
+            let world = app.world_mut();
+            assert_eq!(*world.query_filtered::<&Transform, With<FullscreenWorldRoot>>().single(world).unwrap(), root);
+            assert_eq!(*world.query_filtered::<&Transform, With<FullscreenDialogRoot>>().single(world).unwrap(), Transform::IDENTITY);
+        }
+        return;
+    }
     assert!(root.scale.x > 1.5, "small rooms must use the viewport height");
     let dialogue = world.query_filtered::<&Transform, With<FullscreenDialogRoot>>().single(world).unwrap();
     assert_eq!(dialogue.scale, Vec3::ONE);

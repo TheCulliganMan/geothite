@@ -70,7 +70,11 @@ fn check_farmhouse_walk() {
                 .query_filtered::<&Transform, With<FullscreenWorldRoot>>()
                 .single(world)
                 .expect("room root");
-            assert!(root.scale.x > 1.0);
+            if super::super::DESKTOP_LCD {
+                assert_eq!(root.scale.x, 1.0);
+            } else {
+                assert!(root.scale.x > 1.0);
+            }
             let shell = world.resource::<BevyRuntimeShell>();
             assert_eq!(shell.last_error, None);
             let tile = shell.shell.session().overworld().player.tile;
@@ -83,11 +87,15 @@ fn check_farmhouse_walk() {
             // same point in the room fixed on screen while the whole map fits.
             let map_x = base.x - f32::from(x) * TILE_SIZE;
             let screen_x = root.translation.x + root.scale.x * map_x;
-            assert_eq!(
-                screen_x,
-                *fixed_x.get_or_insert(screen_x),
-                "{key:?} at {tile:?}"
-            );
+            if super::super::DESKTOP_LCD {
+                assert_eq!(screen_x, map_x, "the view follows LCD scrolling");
+            } else {
+                assert_eq!(
+                    screen_x,
+                    *fixed_x.get_or_insert(screen_x),
+                    "{key:?} at {tile:?}"
+                );
+            }
             let start = *initial_player_x.get_or_insert(player.x - map_x);
             let advance = direction * (last_x - map_x);
             assert!(

@@ -50,10 +50,19 @@ fn browser_lcd_keeps_camera_and_flashes_together_across_resizes() {
                 .query_filtered::<(&Camera, &Projection), With<MainCameraMarker>>()
                 .single(world)
                 .expect("main camera");
-            assert!(
-                camera.viewport.is_none(),
-                "use the full canvas even in battle"
-            );
+            if super::super::DESKTOP_LCD {
+                let viewport = camera.viewport.as_ref().expect("desktop LCD");
+                let scale = (width / 160).min(height / 144);
+                assert_eq!(
+                    viewport.physical_size.to_array(),
+                    [160 * scale, 144 * scale]
+                );
+            } else {
+                assert!(
+                    camera.viewport.is_none(),
+                    "use the full web canvas even in battle"
+                );
+            }
             let Projection::Orthographic(ortho) = projection else {
                 panic!("the LCD needs an orthographic projection");
             };
@@ -83,6 +92,20 @@ fn browser_lcd_places_the_boot_picture_directly_above_moms_text() {
     let mut controller = interior_life::fixture(&root, &runtime, "MnWinonaHome1F", (6, 5));
     press(&mut controller, GameButton::Down);
     northstar_ice_lair::page(&mut controller, "MnWHomeIntroText");
+    // The boot now appears when Mom reaches for the lace.
+    for _ in 0..16 {
+        if controller
+            .snapshot()
+            .expect("home")
+            .ui
+            .text
+            .and_then(|text| text.asm_text)
+            .is_some_and(|line| line.contains("boot"))
+        {
+            break;
+        }
+        press(&mut controller, GameButton::A);
+    }
     let mut app = integrated_shell_test_app(controller.shell);
     app.world_mut().spawn((browser_window(), PrimaryWindow));
     app.add_systems(Startup, setup_fullscreen_scene)
@@ -98,19 +121,34 @@ fn browser_lcd_places_the_boot_picture_directly_above_moms_text() {
     app.update();
     app.update();
     let world = app.world_mut();
-    let mut roots = world.query_filtered::<&Transform, Or<(
+    let mut roots = world.query_filtered::<(&Transform, Option<&FullscreenWorldRoot>), Or<(
         With<FullscreenWorldRoot>,
         With<FullscreenDialogRoot>,
         With<FullscreenModalRoot>,
     )>>();
     assert_eq!(roots.iter(world).count(), 3);
-    for transform in roots.iter(world) {
-        assert_eq!(*transform, Transform::IDENTITY);
+    for (transform, room) in roots.iter(world) {
+        // Home 1F is 128 pixels tall. Only its desktop terrain receives
+        // the eight-pixel inset, never the artwork, controls or text.
+        let expected = if super::super::DESKTOP_LCD && room.is_some() {
+            Transform::from_xyz(0., -32., 0.)
+        } else {
+            Transform::IDENTITY
+        };
+        assert_eq!(*transform, expected);
     }
     let dialog = world
         .query_filtered::<Entity, With<FullscreenDialogRoot>>()
         .single(world)
         .expect("shared dialog root");
+    let illustration = world
+        .query::<&super::super::northstar_cast::Illustration>()
+        .single(world)
+        .expect("one subject");
+    assert_eq!(
+        *illustration,
+        super::super::northstar_cast::Illustration::Memory(0)
+    );
     let mut picture = false;
     let mut text = false;
     let mut sprites =

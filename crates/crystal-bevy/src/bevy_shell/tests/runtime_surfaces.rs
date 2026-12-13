@@ -1665,6 +1665,13 @@ fn fullscreen_name_choices_separate_portrait_text_and_controls() {
     app.update();
     let world = app.world_mut();
     let (sprite, transform) = world.query_filtered::<(&Sprite, &Transform), With<VisibleIntroSurface>>().single(world).unwrap();
+    if DESKTOP_LCD {
+        assert_eq!(sprite.rect, None);
+        assert_eq!(sprite.custom_size, Some(Vec2::new(640., 576.)));
+        assert_eq!(transform.translation.truncate(), Vec2::ZERO);
+        assert_eq!(*world.query_filtered::<&Visibility, With<FullscreenBootDialogue>>().single(world).unwrap(), Visibility::Hidden);
+        return;
+    }
     assert_eq!(sprite.rect.unwrap().size(), Vec2::splat(56.0));
     assert!(sprite.custom_size.unwrap().y > 800.0);
     assert!(transform.translation.x < 0.0);

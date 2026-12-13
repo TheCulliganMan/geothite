@@ -3602,6 +3602,12 @@ fn fullscreen_main_menu_is_a_panel_not_an_entire_lcd() {
     open_title_main_menu_for_test(&mut app);
     let world = app.world_mut();
     let sprite = world.query_filtered::<&Sprite, With<VisibleIntroSurface>>().single(world).unwrap();
+    if DESKTOP_LCD {
+        assert_eq!(sprite.rect, None);
+        assert_eq!(sprite.custom_size, Some(Vec2::new(640., 576.)));
+        assert_eq!(world.query_filtered::<Entity, With<FullscreenTitlePiece>>().iter(world).count(), 0);
+        return;
+    }
     assert!(sprite.rect.is_some(), "the menu must exclude the unused white LCD canvas");
     assert!(sprite.custom_size.unwrap().y < PLAYFIELD_HEIGHT);
     let (art_entity, art, transform) = world
