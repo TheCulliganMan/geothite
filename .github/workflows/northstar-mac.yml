@@ -39,7 +39,9 @@ jobs:
             mkdir root
             (cd root && gzip -dc ../Payload | cpio -idm)
             codesign --verify --strict --verbose=2 root/Northstar.app
-            pkgbuild --root root --install-location /Applications \
+            pkgbuild --analyze --root root components.plist
+            plutil -replace 0.BundleIsRelocatable -bool NO components.plist
+            pkgbuild --root root --component-plist components.plist --install-location /Applications \
               --identifier com.ryanculligan.northstar --version 2026.12.13.1 \
               --ownership recommended component.pkg
             productbuild --package component.pkg Northstar-macOS.pkg
@@ -50,6 +52,7 @@ jobs:
           pkgutil --expand-full game.pkg expanded
           test ! -e /Applications/Northstar.app
           sudo installer -verboseR -pkg game.pkg -target /
+          pkgutil --pkg-info com.ryanculligan.northstar
           app=/Applications/Northstar.app
           codesign --verify --strict --verbose=2 "$app"
           lipo "$app/Contents/MacOS/NorthStar" -verify_arch arm64 x86_64
