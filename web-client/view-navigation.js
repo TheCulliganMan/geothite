@@ -40,6 +40,15 @@ export function mountViewNavigation({ document, location, history, setMode, curr
 
 export function mountRendererViews(wasm, viewControls, { document, window, canvas, startIn3D = false }) {
   const {location,history,localStorage:storage}=window;
+  if (document.documentElement?.hasAttribute('data-pixels-only')) {
+    const url = new URL(location.href);
+    url.searchParams.set('view', '2d');
+    history.replaceState(null, '', url);
+    document.body.dataset.view = '2d';
+    for (const control of document.querySelectorAll('[data-voxel-controls]')) control.hidden = true;
+    wasm.crystal_configure_text_view(false, 80, 40, true);
+    return;
+  }
   const allow3D = wasm.crystal_voxel_view_allowed?.() !== false;
   const northstar = allow3D && wasm.crystal_voxel_view_default?.() === true;
   for (const control of document.querySelectorAll('[data-voxel-controls]')) control.hidden = !allow3D;

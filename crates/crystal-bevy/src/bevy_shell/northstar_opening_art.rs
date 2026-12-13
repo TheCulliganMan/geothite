@@ -35,8 +35,9 @@ impl Art {
         match &mut art.northstar_opening_art {
             Some(loaded) => Ok(loaded),
             slot @ None => {
-                let view = View::selected(art.portraits.enabled);
-                Ok(slot.insert(Self::load(root, view)?))
+                // The illuminated title is composed into the same 160×144 LCD
+                // in both clients, independently of the overworld renderer.
+                Ok(slot.insert(Self::load(root, View::Modeled)?))
             }
         }
     }

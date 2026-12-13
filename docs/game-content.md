@@ -76,6 +76,16 @@ linked audio and an isolated first save and reload. Set
 
 ### Homepage downloads
 
+For the 2D distribution, build the browser player with
+`--no-default-features --features fullscreen-scaling` and native clients with
+`--no-default-features --features desktop-app,fullscreen-scaling`. Set
+`CRYSTAL_NORTHSTAR_2D=1` when staging the site. This keeps old view links
+on the pixel renderer without changing the player's save slot. Use the
+unversioned 2D WebGL files and staged `player.html` with
+`tools/package-northstar-mac.py --pixels-only`. Publish only the 2D packages,
+omit the terminal and 3D worker bundles and point the old web terminal
+bookmark at `/#play/2d`. Keep the earlier distributions in rollback storage.
+
 Build the [native packages](../README.md#build-and-distribute) for Windows
 and x86-64 Linux with the campaign pack used by the site. The Linux archive
 also serves Steam Deck. The Mac ZIP bundles the offline player and a local

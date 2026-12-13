@@ -46,7 +46,7 @@ test('the homepage offers three direct downloads and their checksums without sta
   assert.equal(button.getAttribute('aria-expanded'), 'true');
   assert.ok(group.classList.contains('show'));
   assert.deepEqual([...group.querySelectorAll('a[download]')].map(link => [
-    link.textContent.trim(), link.getAttribute('href'),
+    link.querySelector('strong').textContent, link.getAttribute('href'),
   ]), [
     ['Linux / Steam Deck', '/downloads/Geothite-Linux-x86_64.tar.gz'],
     ['Mac', '/downloads/Geothite-macOS.zip'],
@@ -94,6 +94,30 @@ test('staging hides missing downloads and preserves a verified set on checksum f
   assert.throws(() => run('downloads', root, ...files), /Checksum mismatch/);
   assert.equal(read('SHA256SUMS.txt'), manifest);
   assert.equal(read('Geothite-Windows.zip'), 'Geothite-0.1.0-windows-x64.zip');
+});
+
+test('the 2D distribution keeps the requested save slot for old renderer links', t => {
+  const root = mkdtempSync(join(tmpdir(), 'northstar-pixels-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync(process.execPath, [
+    fileURLToPath(new URL('../tools/stage-northstar-pages.mjs', import.meta.url)),
+    root, root, fileURLToPath(new URL('./index.html', import.meta.url)),
+  ], { env: { ...process.env, CRYSTAL_NORTHSTAR_2D: '1' } });
+  const shell = readFileSync(join(root, 'index.html.next'), 'utf8');
+  const player = readFileSync(join(root, 'player.html.next'), 'utf8');
+  assert.match(shell, /data-pixels-only/);
+  assert.match(player, /data-pixels-only/);
+  assert.doesNotMatch(shell, /#play\/(3d|tui)|Change view/);
+  assert.doesNotMatch(player, /data-view="(3d|tui)"/);
+  for (const slot of ['', '/multiplayer']) {
+    const window = openHome(t, '/');
+    window.document.documentElement.setAttribute('data-pixels-only', '');
+    window.location.hash = '#play' + slot + '/tui';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    const src = new URL(window.document.querySelector('iframe').src);
+    assert.equal(src.searchParams.get('view'), '2d');
+    assert.equal(src.searchParams.get('multiplayer'), slot ? null : 'off');
+  }
 });
 
 test('landscape previews, arrows and keyboard share one selection without opening the game', t => {

@@ -53,7 +53,7 @@ impl Movie {
         );
         let creature = Creature::from_title(&title, view);
         // Borrow the exact opening pose. The title itself owns the prompt.
-        let landing = super::northstar_title_scene::Scene::new(title, view)?.landing();
+        let landing = super::northstar_title_scene::Scene::new(title, View::Modeled)?.landing();
         let runners = (view == View::Modeled).then(keepsakes_runners::Runners::new);
         Ok(Self {
             creature,

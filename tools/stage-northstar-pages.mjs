@@ -19,6 +19,13 @@ for (const [tool, prepare] of [['atlas', atlasPage], ['studio', studioPage]]) {
 // A previously versioned player must keep its own renderer and worker hashes.
 // Bring its original two-line loading logo up to date from the current template.
 let html = readFileSync(player, 'utf8');
+const pixelsOnly = process.env.CRYSTAL_NORTHSTAR_2D === '1';
+if (pixelsOnly) {
+  html = html.replace('<html lang="en">', '<html lang="en" data-pixels-only>')
+    .replace('/view-navigation.css"', '/view-navigation.css?v=20261213-pixels"')
+    .replace(/<nav id="view-navigation"[\s\S]*?<\/nav>/, '<nav id="view-navigation" hidden></nav>')
+    .replace('./view-navigation.js\'', './view-navigation.js?v=20261213-pixels\'');
+}
 if (html.includes('<title>Northstar · Minnesota</title>')) {
   const template = readFileSync(new URL('../web-client/index.html', import.meta.url), 'utf8');
   const logo = /<h1 class="game-title">[\s\S]*?<\/h1>/;
@@ -33,6 +40,11 @@ writeFileSync(join(output, 'player.html.next'),
 
 // A browser-only preview can be staged without any desktop archives.
 let home = readFileSync(new URL('../web-client/northstar/index.html', import.meta.url), 'utf8');
+if (pixelsOnly) {
+  home = home.replace('<html lang="en">', '<html lang="en" data-pixels-only>')
+    .replace(/\s*<a href="#play\/(?:3d|2d|tui)">[^<]*<\/a>/g, '')
+    .replace(/\s*<div><dt>Change view<\/dt>.*?<\/div>/, '');
+}
 const downloads = [...home.matchAll(/href="(\/downloads\/[^"]+)"/g)];
 if (!downloads.every(([, path]) => existsSync(join(output, path)))) {
   home = home.replace('id="open-menu"', 'id="open-menu" hidden')

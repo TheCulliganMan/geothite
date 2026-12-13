@@ -52,7 +52,13 @@ function menus(id) {
   byId('open-menu').setAttribute('aria-expanded', nav);
   byId('links').classList.toggle('show', nav);
 }
-document.addEventListener('click', event => menus(event.target.closest('button')?.id));
+document.addEventListener('click', event => {
+  if (event.target.closest('#links a[download]')) byId('open-menu').focus();
+  menus(event.target.closest('button')?.id);
+});
+document.addEventListener('focusin', event => {
+  if (byId('links').classList.contains('show') && !event.target.closest('#links, #open-menu')) menus();
+});
 document.addEventListener('keydown', event => {
   if (!byId('postcards').open) {
     if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
@@ -99,6 +105,12 @@ function initialPlayer() {
 const playerLink = initialPlayer();
 
 function gameUrl(choice, mode) {
+  if (document.documentElement.hasAttribute('data-pixels-only')) {
+    const url = new URL(playerLink || '/player.html', location.href);
+    if (!playerLink && choice !== 'multiplayer') url.searchParams.set('multiplayer', 'off');
+    url.searchParams.set('view', '2d');
+    return url.pathname + url.search + url.hash;
+  }
   if (playerLink) return playerLink;
   const multiplayer = choice === 'multiplayer';
   const view = multiplayer ? mode : choice;

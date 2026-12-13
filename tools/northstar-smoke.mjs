@@ -21,9 +21,11 @@ async function game(page) {
   await frame.waitForFunction(() => document.querySelector('#loading')?.hidden ||
     document.querySelector('#startup-error')?.open, null, { timeout: 280000, polling: 250 });
   assert.equal(await frame.locator('#startup-error[open]').count(), 0, await frame.locator('#startup-error').textContent());
-  assert.equal(await frame.locator('body').getAttribute('data-view'), '3d');
-  assert.equal(page.url(), new URL('/#play', base).href);
-  assert.equal(frame.url(), new URL('/player.html?multiplayer=off', base).href);
+  const pixelsOnly = process.argv.includes('--2d');
+  assert.equal(await frame.locator('body').getAttribute('data-view'), pixelsOnly ? '2d' : '3d');
+  assert.equal(page.url(), new URL(pixelsOnly ? '/#play/2d' : '/#play', base).href);
+  assert.equal(frame.url(), new URL('/player.html?multiplayer=off' + (pixelsOnly ? '&view=2d' : ''), base).href);
+  if (pixelsOnly) assert.equal(await frame.locator('#view-navigation a').count(), 0);
   await attachGameBridge(frame);
   return frame;
 }
@@ -72,7 +74,9 @@ async function checkDownloads(page, press, mobile) {
     assert.ok(await downloads.isHidden());
     return;
   }
-  if (await downloads.isVisible()) await press(downloads);
+  assert.ok(await downloads.isVisible());
+  assert.ok(await group.isHidden());
+  await press(downloads);
   const links = group.locator('a[download]:visible');
   assert.deepEqual(await links.evaluateAll(items => items.map(item => item.pathname)), [
     '/downloads/Geothite-Linux-x86_64.tar.gz',
@@ -85,6 +89,7 @@ async function checkDownloads(page, press, mobile) {
     assert.ok(response.ok());
     const sums = [];
     for (const link of await links.all()) {
+      if (await group.isHidden()) await press(downloads);
       const pending = page.waitForEvent('download');
       await press(link);
       const file = await pending;
@@ -96,7 +101,8 @@ async function checkDownloads(page, press, mobile) {
     assert.equal(sums.join('\n'), (await response.text()).trim());
     console.log('All three browser downloads match SHA256SUMS.txt');
   }
-  if (await downloads.isVisible()) await press(downloads);
+  if (await group.isVisible()) await press(downloads);
+  assert.ok(await group.isHidden());
 }
 
 async function check(mobile) {

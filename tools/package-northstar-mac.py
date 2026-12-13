@@ -31,7 +31,7 @@ This build is ad hoc signed and has not been notarized by Apple.
 """
 
 
-def copy_player(site, player):
+def copy_player(site, player, pixels_only=False):
     """Include the game only. Never recurse into downloads or server data."""
     player.mkdir()
     for path in site.iterdir():
@@ -53,6 +53,13 @@ def copy_player(site, player):
             raise ValueError(f"Empty player resource: {name}")
     # The standalone template links to the public Pokédex. The homepage's
     # embedded player would instead send that shortcut to a missing iframe.
+    if pixels_only:
+        page = (site / "player.html").read_text(encoding="utf-8")
+        if "data-pixels-only" not in page or 'data-view="tui"' in page:
+            raise ValueError("Expected the staged 2D player")
+        page = page.replace('href="/#pokedex"', 'href="https://geothite.ryanculligan.com/#pokedex"')
+        (player / "index.html").write_text(page, encoding="utf-8")
+        return
     shutil.copyfile(desktop.ROOT / "web-client/index.html", player / "index.html")
     (player / "tui").mkdir()
     for name in ("ascii-frame.js", "ascii-mount.js", "ASCII-LICENSE.txt", "bridge.js",
@@ -81,7 +88,7 @@ def package(args, scratch):
     (resources / "Geothite.icns").write_bytes(
         struct.pack(">4sI4sI", b"icns", len(png) + 16, b"ic09", len(png) + 8) + png)
     shutil.copyfile(desktop.ROOT / "LICENSE", resources / "LICENSE")
-    copy_player(args.site, resources / "player")
+    copy_player(args.site, resources / "player", args.pixels_only)
     desktop.run(args.rcodesign, "sign", app)
     # rcodesign 0.29's verify expects a CMS certificate even for ad hoc
     # signatures. Check both slices and their bundle digests on cross builds.
@@ -121,6 +128,7 @@ if __name__ == "__main__":
     for argument in ("site", "intel", "arm", "output"):
         parser.add_argument(argument, type=Path)
     parser.add_argument("--rcodesign", default="rcodesign")
+    parser.add_argument("--pixels-only", action="store_true")
     options = parser.parse_args()
     options.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=options.output) as directory:

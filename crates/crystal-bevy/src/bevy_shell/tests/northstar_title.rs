@@ -145,7 +145,10 @@ fn northstar_modeled_opening_surfaces() {
     app.world_mut().resource_mut::<VoxelViewSettings>().enabled = false;
     let classic = capture(&mut app, "classic-title");
     assert_eq!(initial.0, classic.0, "stable surface on view switch");
-    assert!(northstar_changed_pixels(&initial.1, &classic.1) > 5000);
+    assert_eq!(
+        initial.1, classic.1,
+        "the title is independent of the field view"
+    );
     app.world_mut().resource_mut::<VoxelViewSettings>().enabled = true;
     assert_eq!(initial, capture(&mut app, "3d-title-return"));
     let mut previous = initial.1;
@@ -191,7 +194,7 @@ fn northstar_modeled_opening_surfaces() {
     );
     app.world_mut().resource_mut::<VoxelViewSettings>().enabled = false;
     let (_, flat_menu) = capture(&mut app, "classic-menu");
-    assert_ne!(flat_menu[..92 * 640], moved[..92 * 640]);
+    assert_eq!(flat_menu[..92 * 640], moved[..92 * 640]);
     assert_eq!(
         northstar_title_region(&flat_menu, choices),
         northstar_title_region(&moved, choices)
@@ -1414,7 +1417,7 @@ fn northstar_reduced_motion_starts_at_still_title() {
     {
         let shell = app.world().resource::<BevyRuntimeShell>();
         let mut art =
-            northstar_opening_art::Art::load(&shell.asset_root, northstar_volume::View::Classic)
+            northstar_opening_art::Art::load(&shell.asset_root, northstar_volume::View::Modeled)
                 .expect("completed native title artwork");
         let mut images = Assets::<Image>::default();
         let completed = northstar_opening::Opening {
