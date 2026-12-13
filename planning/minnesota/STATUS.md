@@ -4,6 +4,13 @@ This is an ongoing twenty-route implementation. Source review, native publicatio
 controller fixtures and earned regional progression are separate evidence.
 No current route or town has final visual approval from the user.
 
+## Northstar Halls
+
+The [eight gym plans](gyms/halls.json) and [guide](GYMS.md) cover the current
+rooms. The [inspection guide](gyms/README.md) explains how to check their
+geometry, conversations, trainers, exits and badge rewards against a local
+pack. Earlier city and route records below describe their named builds.
+
 ## Reproducible reviewed maps — 2026-11-01
 
 The current selection is the [twenty-two-stage Pine Country revision](routes/r06-pine-fork-v01/README.md),
@@ -216,59 +223,6 @@ This evidence binds the historical 554-map Ely story identity
 It does not migrate saves to the newly published selected-gym result below.
 Wind onward and a compatible earned course on that successor remain open.
 
-## All eight selected gyms in the regional branches — 2026-10-27
-
-The [Rust regional rebuild](gyms/current-regional.md) resolves `gyms/current.json`
-and recompiles all eight reviewed rooms into the frozen 554-map Ely story and
-660-map compact Twin Cities branches. Each parent's indexed city doors, trainer
-rosters/numbers, story scenes, services, encounters, HOME/recovery and audio remain
-intact. Existing flag numbers stay fixed; new gym events append afterward.
-
-All four source/full-dataset preservation cases, both branches' sixteen actual
-carpet/reentry/Continue checks, sixteen inspected exact native room cameras,
-both source terrain/collision projections and both sets of 377 audio checks pass.
-All eight ordinary-party fixed-input courses pass on the integrated story result.
-St. Cloud uses explicit carried medicine after its earlier medicine-free trial
-lost; the shared native Pack helper checks HP effects, unchanged PP and actual
-consumption. Opponents, levels and puzzle designs remain unchanged. Rochester's
-switch course and Bemidji's Cut/victory return also pass on the city branch;
-Duluth's final rerun passes after the helper extraction.
-
-These are local initial party/badge/position/supply fixtures, not one earned
-Winona-to-League party. The city-by-city design and badge order remain intact;
-the remaining earned regional campaign and separately owned Fair/species merge
-are outside this gym publication. The runbook records exact parents, output
-identities, commands, native evidence and save compatibility limits.
-
-## Duluth ice stops and gold gates — 2026-10-27
-
-The [eighth-gym revision](gyms/duluth-gold-gates.md) gives its four moving gates
-native gold panels. Permanent silver stops stay fixed; rough patches stop the
-player for turns. Both short slide courses, all collision quadrants, actors,
-parties, trainer numbers, gates/events, badge 7 requirement and city doors remain
-intact. Livra opens west return/east launch, Tordel opens the cross passage,
-and Anver opens Norek's court. Every required trainer still has to be beaten.
-
-The cumulative 541-map `minnesota-duluth-gold-gates.crystalpack` retains all seven
-earlier revisions. A fixed four-partner level 44 course with native moves/legal
-Surf and Pack medicine earns all three trainers and Norek, checks the blocked
-east launch, opposing input/live slides, rough-patch Continue, east retreat,
-Anver's early refusal, saving, one badge/TM and both city carpets. Initial party,
-seven badges, position, legal Surf and six carried Hyper Potions are fixtures.
-No later state writes supply progress. Smaller three-partner drafts lost; the
-passing course does not establish universal balance or an earned regional run.
-
-All four existing Duluth controller cases pass, including losses and missing
-badge permission. All sixteen revision asset cases and 377 audio checks pass.
-Five inspected native views match all 368,640 source pixels each. All eight
-selected source terrains/collision projections match publication; the whole-room
-overview has been inspected at one native scale. Every render remains archived.
-The current source index and world/interior contracts select all eight revisions.
-Plan validation passes 20 routes/19 hubs/57 chunks/88 contracts/288 maps.
-Later regional city/story integration, the earned city-by-city journey and user
-visual acceptance remain open. The runbook distinguishes this exact pack's
-`(16,12)` city return from the separately expanded current Duluth facade.
-
 ## Fresh Winona through Prairie and the ICE chapter — 2026-10-27
 
 The frozen 554-map [Ely story lineage](playable/ely-league.md) now has a
@@ -388,163 +342,6 @@ after wider-bank imports. Eight native source/GPU frames match every pixel;
 all377 audio checks pass. Native/source renders and previous revisions remain
 retained. Broader pre-existing test/lint limitations are recorded in the runbook.
 This candidate remains separate from later regional pack lineages.
-
-## Bemidji Cut garden return — 2026-10-27
-
-The [seventh-gym revision](gyms/bemidji-return.md) preserves the two native Cut
-hedges, required Moslen/Elvren battles and optional Brindel. A gold gate in the
-south hedge opens only after Orlis; clearing its approach makes a direct18-step
-return, compared with22 through the already-pruned garden. No new switch or
-field move is added.
-
-The cumulative541-map `minnesota-bemidji-return.crystalpack` retains the first
-six revisions. A fixed Typhlosion41/Crobat40/Sandslash39 course earns the required
-battles, uses native Cut, saves/Continues, receives one badge/TM, takes the new
-return and verifies both actual city carpets. Party, six prior badges, taught
-Cut, HM and starting position are initial fixtures, not earned regional progress.
-All four existing Cut/loss/trainer-permission cases pass on the final pack.
-All fourteen revision asset cases and377 audio checks pass. Both inspected
-locked/open native cameras match all368640 source pixels each; all eight source
-terrains/collision projections match publication. Every render remains archived.
-
-The current design index and world/interior contracts select the revision and
-record the existing passive arrival3 and paired carpets. Plan validation passes
-20 routes/19 hubs/57 chunks/88 contracts/288 maps. Duluth, user acceptance,
-later city/story integration and a complete earned campaign remain open.
-
-## Brainerd physical dock control — 2026-10-27
-
-The [sixth-gym revision](gyms/brainerd-winch.md) replaces the right entrance
-statue with one visible blue dock control. A toggles center/left piers;
-Lorla no longer opens a position menu. Beat Lorla, center the walk, beat Bravel,
-return and shift left to Sivren. Six static phases retain safe controls/exits.
-
-The cumulative541-map `minnesota-brainerd-winch.crystalpack` preserves all five
-previous revisions. A fixed course with native Sunflora36/Ampharos35/Venusaur36
-and matchup-based PKMN switches earns all three wins, verifies early presses,
-reversals, real water retraction, Continue, rewards and both city carpets.
-No medicine is used in the final run. Missing badge5, loss and a distinct initial
-poolside-denial case pass. All twelve asset cases and377 audio checks pass.
-The earlier St. Cloud literal course also passes through the unchanged default
-battle-helper path on this cumulative pack.
-
-Three inspected dock-state native cameras match all368640 source pixels each.
-The read-only preview now preserves enclosed sprite highlights using the native
-border-connected background rule; the original9-pixel discrepancy is retained.
-All eight source terrains/collision projections match. The current index and
-world/interior contracts select the revision, recording existing passive arrival3.
-Plan validation passes20 routes/19 hubs/57 chunks/88 contracts/288 maps.
-Bemidji and Duluth, user acceptance, later city/story integration and a complete
-earned regional campaign remain open.
-
-## St. Cloud visible wind directions — 2026-10-27
-
-The [fifth-gym revision](gyms/st-cloud-arrows.md) paints native right-arrow pixels
-on each wooden walking tile and reflects them for westbound lanes. Identical
-slats no longer hide opposite behavior. The geometry, all collisions, actors,
-parties/levels/moves, gates, rewards and indexed city bindings stay exact.
-
-The cumulative541-map `minnesota-st-cloud-arrows.crystalpack` retains the first
-four revisions. An Ampharos31/Graveler30 literal control run earns both trainers
-and Saven, proves all four forced lanes and safe landings, wrong-way entries,
-counter-steering, Continue, reward protection and both city carpets. The same
-party passes after correcting the test helper to use available Rock Throw
-rather than Magnitude against Flying opponents; no battle or level changes
-were made. Loss and missing badge4 cases pass with their explicit local fixtures.
-
-All ten revision asset cases and377 audio checks pass. Both inspected native
-crossing cameras match all368640 source pixels; all eight current terrains and
-collision projections match. The current index and world/interior reservations
-select the new source. Plan validation passes20 routes/19 hubs/57 chunks/88
-contracts/288 maps. Three gym designs, user visual acceptance, latest city/story
-integration and the continuous earned regional campaign remain open.
-
-## St. Paul continuous pad loop — 2026-10-27
-
-The [fourth-gym revision](gyms/st-paul-loop.md) replaces the foyer detour with a
-continuous entrance–Belva–Orven–leader-landing loop and direct return. Two pads
-per chamber give a consistent onward/back rule. Both practice wins open the
-visible metal grille; an early shortcut still cannot bypass it.
-
-The cumulative541-map `minnesota-st-paul-loop.crystalpack` preserves the first
-three revisions and all other maps/battles. Three actual controller cases pass:
-the Quilava27/Geodude25 literal course exercises all eight endpoints, earns all
-wins, checks Continue/no bounce/reward protection and both real city carpets;
-the separate fixtures cover loss, reverse order and missing badge3. Eight
-asset cases and all377 audio checks pass. Both inspected native cameras match
-all368640 source pixels. All eight selected source terrains/collisions match.
-
-Current source selection and reservations reference the revision. The plan
-checker now accepts the existing canonical-room reference form as well as a
-numbered gym, validating its source ID/native constant without rewriting the
-frozen city contract. Plan validation passes20 routes/19 hubs/57 chunks/88
-contracts/288 maps. Four gym designs, user acceptance, latest city/story
-integration and a complete earned campaign remain open.
-
-## Minneapolis staged Electric circuit — 2026-10-27
-
-The [third-gym revision](gyms/minneapolis-circuit.md) moves Jossa between two
-visible red electrical barriers. The player beats Lenvi, opens the first lock,
-beats Jossa, then selects the neighboring second switch to reach Avrin. Wrong
-second choices reset only the locks. Trainer wins survive; solved locks latch.
-
-The cumulative541-map `minnesota-minneapolis-circuit.crystalpack` preserves
-Rochester's lane course and Mankato's terraces. A fixed control run with native
-Geodude23/Bayleef23 earns all three battles, proves denial/reset/Continue,
-earns one badge/TM and uses both real city carpets. The second-trainer loss and
-missing-prior-badge negatives also pass. Both inspected native
-barrier cameras match all368640 source pixels. All six revision asset cases and
-all377 audio checks pass. Scoped all-target Clippy passes with existing warnings;
-full dependency Clippy stops at the pre-existing multiplayer bit-mask error.
-The current source index and room reservations select the revision, with no
-change to the indexed city door contract. Five gyms, user acceptance and full
-earned regional travel remain open; this lineage is separate from later cities.
-
-## Mankato sand terraces and ordinary-party course — 2026-10-27
-
-The current second gym uses light sand for raised terraces, dark soil for the
-middle arena and wood at the entrance. Stairs remain visible behind wooden
-gates, with a required forward hop, optional retreat and faster drop return.
-Unused northwest floor and one redundant boulder are removed. The west ordinary
-return is now 22 rather than 24 steps; native hop/reverse/return checks remain.
-
-[Current source, animation and replay](gyms/mankato-terraces.md).
-The cumulative 541-map `minnesota-mankato-terraces.crystalpack` preserves the
-Rochester gate revision and all other maps, battles, numbers, bindings and
-source audio. Its literal Bayleef 19/Pidgey 17 course passes all three fights,
-required jumps/reverse denial, retreat, Continue, one badge/TM and both city
-carpets. Initial first badge, placement and deterministic RNG are fixtures.
-Three focused prior-badge/loss/drop cases and Rochester's literal course also
-pass. Both native hop cameras match 368640 source pixels each; all 377 audio
-checks and whole-circuit source/native projections pass. Shared rebuild code
-still reproduces Rochester's published identity exactly. Current revision
-metadata is checked against world extents and registered arrival/carpet pairs.
-
-Six other gym designs, user acceptance and a complete earned campaign remain
-open. Older story/city successors retain their earlier gyms until these
-revisions are applied to their lineage.
-
-## Rochester gate revision after the planter rejection — 2026-10-27
-
-The user rejected both planter mazes. The new7×7 room has two blue switches:
-open the left lane to Elvik, open the upper gate from his bay, then return and
-swap to the right lane for Varel. The gold gates change visibly. Trainer wins
-are required before their switches operate; battles alone do not move gates.
-
-[Current source, state animation and replay](gyms/rochester-gates.md).
-The published541-map `minnesota-rochester-gates.crystalpack` preserves all other
-maps, battles, trainer numbers, unrelated art and audio. The literal control
-course passes with initial Totodile16/Hoothoot14, parcel and deterministic RNG
-fixtures, testing wrong-lane return, both denials, gate reversal, Continue,
-badge/single TM and both city exits. Six structural gate states are checked;
-a real half-wall bypass was found, fixed and covered by a corruption negative.
-Both asset cases and all 377 audio checks pass. Native closed/open cameras each
-match 368640 source pixels. The current town binding dossier and world/interior
-reservations now agree on7×7 and arrival `(6,11)` / carpets `(6,13),(7,13)`.
-
-Other story/city successors retain their earlier gym until this revision is
-applied to their lineage. The other seven gym designs and final user visual
-acceptance remain open. Earlier audits are historical implementation evidence.
 
 ## Major cities: smaller, tighter Goldenrod/Saffron activity — 2026-10-27
 
@@ -754,27 +551,6 @@ at164 planned maps in that parent. The Itasca successor is documented above.
 Optional branches, rail, League,
 Kettlurk, early-party balance and the fresh-start full journey remain open.
 
-## Gym interior implementation audit — 2026-10-27
-
-All eight current rooms are implemented with original characters, distinct
-physical puzzles, required trainer wins, native battles/rewards and real city
-facades. A fresh combined eight-city course passes in76.19 seconds; sixteen
-exact loss/prior-badge/court refusal cases also pass. Eight focused native
-required-trainer/puzzle-gate cases pass, including both Cut hedges and all three
-Duluth trainers. The old quiz-room court
-assumption was corrected to check Rochester's actual open-court refusal and
-the remade Mankato/Bemidji physical seals. All eight source terrain/collision
-projections and complete regional-to-current gym module equivalence pass.
-
-The final-gym approach additionally earns the foreman win, separate meter
-recovery and depot handover, walks R09/R10, earns Harbor through Duluth's three
-trainers and ice course, and returns to Grand Rapids. Its two level45 partners,
-seven prior badges and upstream report are fixtures; later native clinic care,
-party survival and PP use remain authoritative. Full regional story playthrough,
-ordinary-party balance and final user visual acceptance remain unclaimed.
-[Requirement-by-requirement audit](gyms/implementation-audit.md) ·
-[Final approach command and evidence](playable/gym-eight-approach.md).
-
 ## Eight-gym border integration — 2026-10-27
 
 All eight actual-city gym courses pass together on the 541-map Leech shore
@@ -914,26 +690,6 @@ still fails to establish the first gym flag before R02; the added diagnostic
 confirms an actual loss result and clinic recovery. No earned Mankato chapter is
 claimed. Cut teaching/cache, R03 links, subsequent chapters and the continuous
 earned journey remain unfinished.
-
-## Current eight gyms in one story candidate — 2026-10-27
-
-The [538-map regional gym successor](playable/eight-gyms.md) now contains all
-eight reviewed interiors and actual city facades with the opening/northern story.
-One production suite passes eight separate local gym courses, including puzzles,
-trainer wins, badges/TMs, saves and both exits. Three preservation/rejection cases,
-the native caught-location boundary regression and existing Rochester chapter
-checks pass. A fresh earned Cyndaquil run also wins the first badge with a caught
-partner, actual medicine purchases, native battles and Continue on this candidate.
-All eight source/native room comparisons and all 377 audio checks pass. Seven
-northern dialogue labels now use the original gym cast.
-
-The integration exposed the native seven-bit caught-location limit. Existing
-landmark IDs remain intact; new cities use an explicit adjacent regional area
-when the table is full, and runtime pack verification rejects invalid map
-locations before play. Full workspace formatting/lint retain unrelated failures;
-scoped affected-crate lint passes with no warnings in changed modules. Missing
-regional links, courier/gates and a continuous earned badge journey remain
-unfinished. Local gym fixtures do not establish that journey.
 
 ## Earned Rochester delivery and native Gym1 — 2026-10-27
 

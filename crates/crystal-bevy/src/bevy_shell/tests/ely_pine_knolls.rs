@@ -131,7 +131,7 @@ fn ely_knolls_grass_climb_ledge_return_clinic_and_continue_use_native_input() {
         }
         press(&mut c, GameButton::Up);
     }
-    assert_eq!(at(&mut c), ("MnSplitRockPokecenter1F".into(), (3, 5)));
+    assert_eq!(at(&mut c), ("MnSplitRockPokecenter1F".into(), (3, 6)));
     walk(&mut c, &r, (3, 3));
     assert!(!talk(&mut c, (3, 2)).is_empty());
     let healed = c.shell.shell.session().state().storage.party.pokemon[0]

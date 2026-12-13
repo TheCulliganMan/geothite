@@ -208,7 +208,7 @@ fixture case also passes after extracting the shared acknowledgment routine
 (10.72 seconds); its saves remain separately in
 `.local/northstar-current-review-saves/` and do not establish earned progress.
 The game pack and audio are unchanged. The later current-gym publication has a
-[different identity](../gyms/current-regional.md); these parent saves must not
+different identity; these parent saves must not
 be relabeled or treated as earned progress on that successor. Wind onward,
 the remaining full campaign and Kettlurk's visible scene remain open.
 

@@ -77,27 +77,16 @@ edition. Look for Fern's monarch cape at the League and Professor Tamarack's
 field notebook in the opening. [Build or open the local edition](docs/game-content.md#northstar-cast)
 with a current client.
 
-**[Puzzle Gyms](planning/minnesota/GYMS.md#puzzle-gyms)** brings the wall
-marks to life on your first visit to all eight Minnesota gyms. Look for
-the Sun, Moon and Star. Tap A to move the quarry hoist, split the fan
-belts or signal across the lake. Watch which way the trainers face.
-The journal's Gym Circuit gives a hint for the current switch settings.
-
-**[Northstar Gyms](planning/minnesota/GYMS.md)** gives all eight Minnesota
-courts new artwork and battle tactics. Ride the fans in St. Cloud, light a
-buoy in Brainerd and skate the harbor course in Duluth. **Start → Journal
-→ Gym Circuit** tracks 18 trainer wins and eight Champion rematches.
-[Build or open the local edition](docs/game-content.md#northstar-gyms)
-using the two Battles packs.
+**[Northstar Halls](planning/minnesota/GYMS.md)** gives each Minnesota gym
+a home. Race at Rochester’s Heartbeat Track, restore power to the mill in
+Minneapolis, or ride the lifts between St. Paul’s archive and workshop.
+Read the three wall marks in each gym and follow **Start → Journal → Gym
+Circuit** for course hints, 18 trainer wins and eight Champion rematches.
+[Build and check the local packs](planning/minnesota/gyms/README.md#build-and-inspect-the-halls).
 
 **[Boundary Intake](docs/game-content.md#boundary-intake)** rebuilds the pump
 room in the Gyms edition. Follow the painted lines between the numbered
 motor, sump wheel and bypass. Either side of each panel works from below.
-
-**[Master Trials](planning/minnesota/GYMS.md#master-trials)** adds a second
-challenge after each badge. Follow the Sun, Moon and Star marks, solve three
-battle puzzles and take on the leader’s full team. The journal shows the
-next mark, the prize and which of the eight gold medals you’ve earned.
 
 **[Northstar Trainers](planning/minnesota/npcs/northstar-v01/README.md)**
 updates Minnesota's eight Gym Leaders, the Elite Four, Champion Casey,
@@ -109,7 +98,7 @@ cyclists. Build it from the two Keepsakes packs.
 12 Minnesota Pokémon their own attacks, battle animations and sounds.
 Goalossus banks an ice puck off the ground. Reverloon answers its own call
 across the lake. See the [learners and levels](planning/minnesota/pokemon/BALANCE.md#lakelight-signatures)
-for both the Harbor Wilds and Puzzle Gyms editions.
+for the signature moves.
 
 **[Northstar Battles](docs/northstar-battles.md)** updates the front and
 back portraits of all 225 active Minnesota Pokémon, fills in the last 43
@@ -436,51 +425,6 @@ separate native Gym1 battles/reward, actual stdio and all 377 audio checks.
 One complete earned Cyndaquil-to-Care-Badge run and its stdio Continue now pass;
 balance/retry coverage and the remaining earned regional journey stay open.
 Start with `target/northstar-story/wasm-dev/geothite play content-packs/minnesota-northstar-rochester.crystalpack`.
-
-The [538-map regional gym successor](planning/minnesota/playable/eight-gyms.md)
-now combines all eight current gym rooms and actual city facades with this
-opening/story lineage. One production suite passes all eight local gym courses,
-including trainer wins, puzzles, badges/TMs, saves and both returns. The earned
-Winona/R01/Rochester chapter checks still pass. The merged native cities retain
-the verified care/PC/mart and R04/R05/R06 seams. Missing regional links, the
-courier, rail and the continuous earned badge journey remain unfinished.
-The linked runbook contains exact Rust inputs, build commands and fixture limits.
-
-The [Rochester two-switch revision](planning/minnesota/gyms/rochester-gates.md)
-replaces the rejected planter maze with a smaller room: open the left lane,
-reach the upper switch, then return and swap to the right lane for the leader.
-Its separate541-map pack passes a literal control course, gate reversals,
-saving and both city exits with Totodile16/Hoothoot14. The runbook records the
-executed Rust publication and native state views.
-
-The cumulative [Mankato terrace revision](planning/minnesota/gyms/mankato-terraces.md)
-adds clear sand levels, visible stairs behind wooden gates and native one-way
-drops. Its fixed Bayleef/Pidgey control run proves the required hop, retreat,
-leader, saving and both city exits while preserving Rochester's gate course.
-The [Minneapolis circuit revision](planning/minnesota/gyms/minneapolis-circuit.md)
-alternates trainer battles and switches, with visible electrical barriers.
-Its Geodude/Bayleef literal course proves both locks, resets, Continue and both
-city exits on the cumulative541-map pack. The [St. Paul pad-loop revision](planning/minnesota/gyms/st-paul-loop.md)
-connects both trainer rooms directly to the leader landing and a short return.
-Its Quilava/Geodude course verifies every reciprocal pad, saving, rewards and
-both city exits. The [St. Cloud arrow revision](planning/minnesota/gyms/st-cloud-arrows.md)
-makes wind direction visible on every lane. Its Ampharos/Graveler course proves
-all four forced crossings, wrong-way entries, saving and both city exits.
-The [Brainerd dock-control revision](planning/minnesota/gyms/brainerd-winch.md)
-replaces a trainer's position-choice menu with one blue fixture that toggles the
-piers on A. Its ordinary-team course verifies both trainers, reversals, saving,
-rewards and city exits. The [Bemidji garden revision](planning/minnesota/gyms/bemidji-return.md)
-keeps the two native Cut hedges and required trainers, then opens a gold gate
-after Orlis for a direct return. Its ordinary-team literal course, Cut denials,
-saving and both city returns pass. The [Duluth ice revision](planning/minnesota/gyms/duluth-gold-gates.md)
-distinguishes moving gold gates from permanent silver stops. Native slides,
-required trainer order, losses, badge permission, saving and both city returns
-pass. A fixed four-partner run also earns all three trainers and Norek through
-native slides, PKMN switches and Pack healing. All eight revisions now also
-rebuild through [the Rust regional gym publisher](planning/minnesota/gyms/current-regional.md)
-in the 554-map story and 660-map compact-city branches. Original city doors,
-story data, parties and audio remain intact; all sixteen native room-camera
-comparisons and both branches' paired city returns/Continue checks pass.
 
 The [prairie story successor](planning/minnesota/playable/prairie-story.md)
 connects Rochester through R02 to Mankato. Care permits departure; return is

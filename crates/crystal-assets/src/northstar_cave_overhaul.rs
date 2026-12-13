@@ -9,8 +9,8 @@ use crate::{CompiledGamePack, MapModule};
 
 /// Installs eight cave revisions on a parent whose cave programs are unchanged.
 ///
-/// Whole-pack identity is deliberately not fixed: reviewed Gym changes may be
-/// installed first. Existing cave actors, warps, story programs, item receipts,
+/// The installer checks each cave's original contents independently of other
+/// overlays. Existing cave actors, warps, story programs, item receipts,
 /// encounters, palettes and map dimensions survive. New actors append at the end.
 /// The caller owns pack identity derivation and bounded save-position migration.
 ///
@@ -18,7 +18,11 @@ use crate::{CompiledGamePack, MapModule};
 /// Rejects source/preimage drift, inaccessible terrain, inactive regional teams,
 /// invalid text, or replacement of any retained cave identity/program.
 /// A rejected installation leaves the input pack unchanged.
-pub(crate) fn install(pack: &mut CompiledGamePack, design: &str, story: &str) -> Result<()> {
+pub fn install_northstar_cave_overhaul(
+    pack: &mut CompiledGamePack,
+    design: &str,
+    story: &str,
+) -> Result<()> {
     let revision: Revision = serde_json::from_str(design)?;
     revision.validate()?;
     ensure!(
@@ -191,7 +195,7 @@ mod tests {
         let revision: crate::northstar_cave_design::Revision =
             serde_json::from_str(source).expect("cave contracts");
         let mut revised = base.clone();
-        super::install(&mut revised, source, story)
+        super::install_northstar_cave_overhaul(&mut revised, source, story)
             .expect("native cave geometry and event contracts");
         assert!(
             revised
@@ -265,7 +269,7 @@ mod tests {
             .expect("source cave")
             .blocks[0] ^= 1;
         let before = drifted.data.clone();
-        assert!(super::install(&mut drifted, source, story).is_err());
+        assert!(super::install_northstar_cave_overhaul(&mut drifted, source, story).is_err());
         assert_eq!(
             before, drifted.data,
             "failed preimage check cannot partially install content"

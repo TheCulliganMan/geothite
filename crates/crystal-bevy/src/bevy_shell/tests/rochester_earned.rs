@@ -1481,31 +1481,8 @@ pub(super) fn care_badge() -> (
     );
     trail(&mut c, &r, (0, 24));
     travel(&mut c, GameButton::Left, "MnRochester", (39, 18));
-    let reviewed_hall = r
-        .pack_identity()
-        .runtime_modpack_id
-        .split('+')
-        .any(|id| id == "minnesota-rochester-training-hall-review-v1");
-    for (tile, facing, id, win) in [
-        (
-            (6, 16),
-            GameButton::Left,
-            "MN_GYM_1_TRAINER_1",
-            "EVENT_MN_GYM_1_TRAINER_1_DEFEATED",
-        ),
-        (
-            (6, 8),
-            GameButton::Left,
-            "MN_GYM_1_TRAINER_2",
-            "EVENT_MN_GYM_1_TRAINER_2_DEFEATED",
-        ),
-        (
-            (6, 4),
-            GameButton::Up,
-            "MN_GYM_1",
-            "EVENT_MN_GYM_1_DEFEATED",
-        ),
-    ] {
+    for id in ["MN_GYM_1_TRAINER_1", "MN_GYM_1_TRAINER_2", "MN_GYM_1"] {
+        let win = &format!("EVENT_{id}_DEFEATED");
         if id == "MN_GYM_1"
             && c.shell
                 .shell
@@ -1592,33 +1569,13 @@ pub(super) fn care_badge() -> (
             heal(&mut c, &r);
             clinic_exit(&mut c, &r);
             indoor_walk(&mut c, &r, gym_front(&r));
-            let selected = northstar_earned_gyms::selected(&r);
-            let arrival = if selected {
-                northstar_earned_gyms::arrival(&r, 1)
-            } else {
-                (6, 17)
-            };
-            travel(&mut c, GameButton::Up, "MnRochesterGym", arrival);
-            if reviewed_hall {
-                let room = &r.data().maps["MnRochesterGym"];
-                let script = if id == "MN_GYM_1" {
-                    "MnRochesterGymLeader"
-                } else {
-                    id
-                };
-                let actor = room
-                    .objects
-                    .iter()
-                    .find(|object| object.script == script)
-                    .unwrap_or_else(|| panic!("reviewed gym actor {id} is missing"));
-                super::minnesota_gyms::interact(&mut c, &r, (actor.x, actor.y));
-            } else if selected {
-                northstar_earned_gyms::rochester_challenge(&mut c, &r, id);
-            } else {
-                indoor_walk(&mut c, &r, tile);
-                press(&mut c, facing);
-                press(&mut c, GameButton::A);
-            }
+            travel(
+                &mut c,
+                GameButton::Up,
+                "MnRochesterGym",
+                northstar_earned_gyms::arrival(&r, 1),
+            );
+            super::minnesota_gyms::interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 1, id));
             if try_battle(&mut c, &r, id, win) {
                 break;
             }
@@ -1632,12 +1589,7 @@ pub(super) fn care_badge() -> (
             event(&c, win),
             "{id}: bounded played retry must earn victory"
         );
-        if northstar_earned_gyms::selected(&r) {
-            northstar_earned_gyms::leave(&mut c, &r, 1, "MnRochester", gym_front(&r));
-        } else {
-            indoor_walk(&mut c, &r, (6, 18));
-            travel(&mut c, GameButton::Down, "MnRochester", gym_front(&r));
-        }
+        northstar_earned_gyms::leave(&mut c, &r, 1, "MnRochester", gym_front(&r));
         c = continued(c, &root, &r, id);
         assert!(event(&c, win));
     }

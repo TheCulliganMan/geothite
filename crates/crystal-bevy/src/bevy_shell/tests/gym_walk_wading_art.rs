@@ -9,7 +9,7 @@ use super::super::{
     BevyRuntimeShell, PlayerMarker, PlayerSpriteFrames, mark_runtime_snapshot_dirty,
 };
 use super::badge_trails::load;
-use super::gym_walk_beach::low_tide_fixture;
+use super::gym_walk_beach::open_shore_fixture;
 use super::menu_render_test_app;
 use super::shore_watch_bank_walk::stride;
 
@@ -52,14 +52,17 @@ fn changed_pixels(app: &mut App) -> Vec<(usize, usize)> {
 }
 
 #[test]
-#[ignore = "requires MN_BADGE_TRAILS_PACK; also runs against either earlier Badge Trails pack"]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
 fn gym_walk_wading_line_follows_each_wet_foot_and_leaves_the_canoe_dry() {
     let (root, runtime) = load();
-    let opted_in = runtime
-        .runtime_file("data/tilesets/mn_gym_6_animations.json")
-        .is_some();
+    assert!(
+        runtime
+            .runtime_file("data/tilesets/mn_gym_6_animations.json")
+            .is_some(),
+        "Brainerd's wave bank"
+    );
     for female in [false, true] {
-        let mut c = low_tide_fixture(&root, &runtime, (8, 4));
+        let mut c = open_shore_fixture(&root, &runtime, (8, 4));
         c.shell.shell.session_mut().state_mut().player_gender = u8::from(female);
         mark_runtime_snapshot_dirty(&mut c.shell);
         let (walker, rider) = if female {
@@ -75,7 +78,7 @@ fn gym_walk_wading_line_follows_each_wet_foot_and_leaves_the_canoe_dry() {
         for y in 5..=11 {
             stride(&mut app, TilePosition::new(8, y), walker, rider, false);
             let delta = changed_pixels(&mut app);
-            if !opted_in || y >= 10 {
+            if y >= 10 {
                 assert!(delta.is_empty(), "untouched feet at (8,{y})");
                 continue;
             }
@@ -88,12 +91,7 @@ fn gym_walk_wading_line_follows_each_wet_foot_and_leaves_the_canoe_dry() {
             );
         }
     }
-    // The preceding dry/old checks apply to original geometry too. Its deep
-    // pockets have a different contour, covered by the original pack suite.
-    if !opted_in {
-        return;
-    }
-    let mut c = low_tide_fixture(&root, &runtime, (10, 7));
+    let mut c = open_shore_fixture(&root, &runtime, (10, 7));
     assert!(
         c.shell
             .shell

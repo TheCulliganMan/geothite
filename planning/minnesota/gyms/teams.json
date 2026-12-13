@@ -1,0 +1,130 @@
+{
+  "MN_GYM_1_TRAINER_1": {
+    "name": "TAVEL",
+    "party": [
+      {"species": "NIBBIN", "level": 8, "moves": ["SCRATCH", "TAIL_WHIP", "ENDURE", "QUICK_ATTACK"]},
+      {"species": "CURDLET", "level": 6, "moves": ["POUND", "GROWL", "ROCK_SMASH", "DEFENSE_CURL"]}
+    ]
+  },
+  "MN_GYM_1_TRAINER_2": {
+    "name": "ELVIK",
+    "party": [
+      {"species": "PIPBOOM", "level": 9, "moves": ["GUST", "GROWL", "FOCUS_ENERGY", "STOMP"]},
+      {"species": "TAPDUCK", "level": 7, "moves": ["POUND", "GROWL", "HEADBUTT", "QUICK_ATTACK"]}
+    ]
+  },
+  "MN_GYM_2_TRAINER_1": {
+    "name": "CALDREN",
+    "party": [
+      {"species": "SODCALF", "level": 12, "moves": ["HORN_ATTACK", "TAIL_WHIP", "ROCK_SMASH", "MUD_SLAP"]},
+      {"species": "CUBLUFF", "level": 10, "moves": ["SCRATCH", "DEFENSE_CURL", "ROCK_THROW", "ROCK_SMASH"]}
+    ]
+  },
+  "MN_GYM_2_TRAINER_2": {
+    "name": "JOREL",
+    "party": [
+      {"species": "MUDNIP", "level": 13, "moves": ["WATER_GUN", "WITHDRAW", "BITE", "DIG"]},
+      {"species": "TRAILPUP", "level": 11, "moves": ["TAIL_WHIP", "TACKLE", "MUD_SLAP", "QUICK_ATTACK"]}
+    ]
+  },
+  "MN_GYM_3_TRAINER_1": {
+    "name": "LENVI",
+    "party": [
+      {"species": "SPARKVEIL", "level": 17, "moves": ["THUNDERSHOCK", "CONFUSION", "THUNDER_WAVE", "LIGHT_SCREEN"]},
+      {"species": "RIFFBIT", "level": 16, "moves": ["THUNDERSHOCK", "TAIL_WHIP", "RAPID_SPIN", "WATER_GUN"]}
+    ]
+  },
+  "MN_GYM_3_TRAINER_2": {
+    "name": "JOSSA",
+    "party": [
+      {"species": "PIPULSE", "level": 18, "moves": ["SPARK", "ROCK_SMASH", "FOCUS_ENERGY", "QUICK_ATTACK"]},
+      {"species": "ZAPSAP", "level": 18, "moves": ["THUNDERSHOCK", "GROWTH", "THUNDER_WAVE", "MEGA_DRAIN"], "item": "MAGNET"}
+    ]
+  },
+  "MN_GYM_4_TRAINER_1": {
+    "name": "BELVA",
+    "party": [
+      {"species": "JIGLET", "level": 19, "moves": ["METAL_CLAW", "SWIFT", "WATER_GUN", "RAIN_DANCE"]},
+      {"species": "PATCHEBEE", "level": 21, "moves": ["METAL_CLAW", "HEADBUTT", "HARDEN", "FURY_CUTTER"], "item": "SILVERPOWDER"}
+    ]
+  },
+  "MN_GYM_4_TRAINER_2": {
+    "name": "ORVEN",
+    "party": [
+      {"species": "SKATUFF", "level": 22, "moves": ["METAL_CLAW", "LEER", "ICY_WIND", "ICE_SHARD"]},
+      {"species": "CARTICK", "level": 22, "moves": ["SLUDGE", "METAL_CLAW", "SHADOW_BALL", "HARDEN"]}
+    ]
+  },
+  "MN_GYM_5_TRAINER_1": {
+    "name": "WYREL",
+    "party": [
+      {"species": "DEEPULSE", "level": 25, "moves": ["PSYBEAM", "WING_ATTACK", "LIGHT_SCREEN", "SWIFT"]},
+      {"species": "BURROWBILL", "level": 23, "moves": ["GUST", "STEEL_WING", "QUICK_ATTACK", "DIG"]}
+    ]
+  },
+  "MN_GYM_5_TRAINER_2": {
+    "name": "HALLEN",
+    "party": [
+      {"species": "SQUALLFIN", "level": 25, "moves": ["WING_ATTACK", "QUICK_ATTACK", "STEEL_WING", "ICY_WIND"]},
+      {"species": "BOOMRUFF", "level": 26, "moves": ["WING_ATTACK", "FOCUS_ENERGY", "MUD_SLAP", "STOMP"], "item": "PRZCUREBERRY"}
+    ]
+  },
+  "MN_GYM_6_TRAINER_1": {
+    "name": "LORLA",
+    "party": [
+      {"species": "YODELOON", "level": 30, "moves": ["BUBBLEBEAM", "SHADOW_BALL", "ICY_WIND", "RAIN_DANCE"]},
+      {"species": "TORROUT", "level": 30, "moves": ["WATERFALL", "LOW_KICK", "COUNTER", "AQUA_JET"], "item": "BITTER_BERRY"}
+    ]
+  },
+  "MN_GYM_6_TRAINER_2": {
+    "name": "BRAVEL",
+    "party": [
+      {"species": "PIKEMAN", "level": 31, "moves": ["WATERFALL", "AQUA_JET", "ENDURE", "REVERSAL"]},
+      {"species": "LEECHURGE", "level": 31, "moves": ["SURF", "PURSUIT", "SLUDGE_BOMB", "HAZE"]}
+    ]
+  },
+  "MN_GYM_7_TRAINER_1": {
+    "name": "MOSLEN",
+    "party": [
+      {"species": "BURROOT", "level": 35, "moves": ["GIGA_DRAIN", "MAGNITUDE", "HEADBUTT", "GROWTH"]},
+      {"species": "PITCHWICK", "level": 32, "moves": ["FLAME_WHEEL", "MEGA_DRAIN", "SUNNY_DAY", "SOLARBEAM"]}
+    ]
+  },
+  "MN_GYM_7_TRAINER_2": {
+    "name": "ELVREN",
+    "party": [
+      {"species": "CIDERMAW", "level": 35, "moves": ["SLUDGE", "MEGA_DRAIN", "BITE", "LEECH_SEED"]},
+      {"species": "TAPACITOR", "level": 32, "moves": ["SPARK", "MEGA_DRAIN", "SWEET_SCENT", "LIGHT_SCREEN"]},
+      {"species": "CYPRIELLE", "level": 36, "moves": ["DAZZLING_GLEAM", "PSYBEAM", "GIGA_DRAIN", "SYNTHESIS"]}
+    ]
+  },
+  "MN_GYM_7_TRAINER_3": {
+    "name": "BRINDEL",
+    "party": [
+      {"species": "MUFFIEND", "level": 36, "moves": ["FAINT_ATTACK", "MEGA_DRAIN", "SHADOW_BALL", "LEECH_SEED"]},
+      {"species": "STEMBOLT", "level": 34, "moves": ["RAZOR_LEAF", "KARATE_CHOP", "FOCUS_ENERGY", "REED_LASH"]}
+    ]
+  },
+  "MN_GYM_8_TRAINER_1": {
+    "name": "LIVRA",
+    "party": [
+      {"species": "WHITEWHIRL", "level": 39, "moves": ["ICE_BEAM", "WING_ATTACK", "HAZE", "ICY_WIND"]},
+      {"species": "PLOWZER", "level": 40, "moves": ["IRON_HEAD", "ROCK_SMASH", "HEADBUTT", "ICE_SHARD"], "item": "ICE_BERRY"}
+    ]
+  },
+  "MN_GYM_8_TRAINER_2": {
+    "name": "TORDEL",
+    "party": [
+      {"species": "BUTTERMUSE", "level": 40, "moves": ["ICY_WIND", "DAZZLING_GLEAM", "ICE_BEAM", "ENCORE"]},
+      {"species": "FENCICLE", "level": 37, "moves": ["ICE_PUNCH", "ROCK_SMASH", "BARRIER", "VITAL_THROW"]},
+      {"species": "THAWBONNET", "level": 38, "moves": ["ICE_BEAM", "PSYBEAM", "GIGA_DRAIN", "AMNESIA"]}
+    ]
+  },
+  "MN_GYM_8_TRAINER_3": {
+    "name": "ANVER",
+    "party": [
+      {"species": "LUTEBRISK", "level": 41, "moves": ["AURORA_BEAM", "SURF", "BODY_SLAM", "LIGHT_SCREEN"]},
+      {"species": "RIMEFOIL", "level": 38, "moves": ["ICE_BEAM", "WING_ATTACK", "SLASH", "RIDGE_COIL"]}
+    ]
+  }
+}

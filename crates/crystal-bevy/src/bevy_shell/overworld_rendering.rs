@@ -560,6 +560,8 @@ fn retained_field_fullscreen_active(runtime_shell: &BevyRuntimeShell) -> bool {
         // MonSubmenu, and StatsScreen. Retain its presenter on idle frames
         // as well as redraws, and apply the same fullscreen transform to OAM.
         || runtime_shell.party_menu_open
+        // Battle STATS uses the same LCD without opening the field party menu.
+        || runtime_shell.battle_party_summary_open
         || (runtime_shell.storage_cursor.is_some() && !runtime_shell.party_menu_open)
         || (runtime_shell.pc_item_cursor.is_some() && !visible_field_pack_is_open(runtime_shell))
         || runtime_shell.bill_pc_box_cursor.is_some()

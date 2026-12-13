@@ -18,7 +18,7 @@ use super::itasca_story::{
 use super::leech_shore::{from_brainerd, to_bemidji};
 use super::northstar_campaign_lake::lake;
 use super::northstar_campaign_review::boost;
-use super::{VisibleShellController, cut_gym_tree, event, interact, learn_gym_cut_replacing};
+use super::{VisibleShellController, event, interact, learn_gym_cut_replacing, prune_hedge};
 
 const CITY: &str = "MnBemidji";
 const CLINIC: &str = "MnBemidjiPokecenter1F";
@@ -190,7 +190,6 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
     {
         super::northstar_arc_campaign::switch_lead(c, slot);
     }
-    let design = northstar_earned_gyms::design(r, 7);
     if !c
         .snapshot()
         .expect("actual Cut knowledge")
@@ -212,7 +211,12 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
                     .iter()
                     .any(|name| name == "CUT"))
         );
-        learn_gym_cut_replacing(c, r, design, Some("SMOKESCREEN"));
+        learn_gym_cut_replacing(
+            c,
+            r,
+            northstar_earned_gyms::guide(r, 7),
+            Some("SMOKESCREEN"),
+        );
         assert!(
             c.snapshot()
                 .expect("actual Cut lesson")
@@ -223,21 +227,33 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         );
         continue_in_place(c, root, r, "campaign-pine-learned-cut");
     }
-    for id in ["MN_GYM_7_TRAINER_1", "MN_GYM_7_TRAINER_2", "MN_GYM_7"] {
+    for id in [
+        "MN_GYM_7_TRAINER_1",
+        "MN_GYM_7_TRAINER_3",
+        "MN_GYM_7_TRAINER_2",
+        "MN_GYM_7",
+    ] {
         let flag = format!("EVENT_{id}_DEFEATED");
         if event(c, &flag) {
             continue;
         }
-        let hedge = match id {
-            "MN_GYM_7_TRAINER_2" => Some(0),
-            "MN_GYM_7" => Some(1),
-            _ => None,
-        };
-        if let Some(index) = hedge {
-            let gate = &design["cut_gates"][index];
-            if !event(c, gate["event"].as_str().expect("native hedge event")) {
-                cut_gym_tree(c, r, gate);
+        let (tree, pruned) = match id {
+            "MN_GYM_7_TRAINER_1" | "MN_GYM_7_TRAINER_3" => {
+                ((3, 12), "EVENT_MN_GYM_7_CUT_SOUTH_HEDGE_PRUNED")
             }
+            _ => ((7, 6), "EVENT_MN_GYM_7_CUT_NORTH_HEDGE_PRUNED"),
+        };
+        if !event(c, pruned) {
+            prune_hedge(c, r, tree, (tree.0, tree.1 + 1), pruned);
+        }
+        if id == "MN_GYM_7" {
+            for student in 1..=3 {
+                assert!(event(
+                    c,
+                    &format!("EVENT_MN_GYM_7_TRAINER_{student}_DEFEATED")
+                ));
+            }
+            assert!(event(c, "EVENT_MN_GYM_7_COURT_OPEN"));
         }
         interact(c, r, northstar_earned_gyms::opponent(r, 7, id));
         assert!(try_battle(c, r, id, &flag), "played Pine opponent {id}");
@@ -249,13 +265,6 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
             travel(c, GameButton::Up, GYM, northstar_earned_gyms::arrival(r, 7));
         }
     }
-    if northstar_earned_gyms::selected(r) {
-        assert!(event(c, "EVENT_MN_GYM_7_RETURN_OPEN"));
-    }
-    assert!(
-        !event(c, "EVENT_MN_GYM_7_TRAINER_3_DEFEATED"),
-        "Brindel stays optional"
-    );
     assert_eq!(
         c.shell
             .shell

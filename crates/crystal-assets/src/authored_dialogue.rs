@@ -95,9 +95,7 @@ mod tests {
             &source["journey_aftermath_dialogue"],
             &source["journey_reminder_dialogue"],
             &source["gym_course_dialogue"],
-            &source["gym_spotlight_dialogue"],
-            &source["gym_masters_dialogue"],
-            &source["gym_puzzle_dialogue"],
+            &source["gym_halls_dialogue"],
             &source["grandstand_dialogue"],
             &source["afterglow_dialogue"],
         ] {

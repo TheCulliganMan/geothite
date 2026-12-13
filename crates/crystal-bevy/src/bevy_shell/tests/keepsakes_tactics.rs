@@ -459,6 +459,96 @@ fn minnesota_battle_party_actions_use_the_live_team_and_hide_the_plates() -> Res
     Ok(())
 }
 
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn minnesota_battle_stats_retain_the_full_screen_until_party_selection() -> Result<()> {
+    use super::super::{RenderedTilesetArt, webmcp_observation};
+    use super::{
+        assert_retained_fullscreen_surface, battle_render_regression_app,
+        retained_fullscreen_surface, save_live_menu_lcd_for_test,
+    };
+    use crystal_core::input::GameButton::{A, B, Down, Right, Up};
+
+    let mut c = fight()?;
+    let partner = c
+        .shell
+        .runtime
+        .data()
+        .create_pokemon("KINDLIT", 25, Dv::default())?;
+    let state = c.shell.shell.session_mut().state_mut();
+    assert!(state.storage.party.add_pokemon(partner));
+    state.sync_party_from_storage();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let before = c.snapshot()?.battle;
+    let mut app = battle_render_regression_app(c.shell);
+    pack_input(&mut app, &[B, Right, A])?;
+    for modeled in [false, true]
+        .into_iter()
+        .take(if cfg!(feature = "voxel-view") { 2 } else { 1 })
+    {
+        #[cfg(feature = "voxel-view")]
+        app.insert_resource(crystal_voxel_view::VoxelViewSettings {
+            enabled: modeled,
+            ..Default::default()
+        });
+        pack_input(&mut app, &[A, Down, A])?;
+        let lcd = retained_fullscreen_surface(app.world_mut());
+        for (button, page, number, label) in [
+            (None, 1, "№.006", "EXP POINTS"),
+            (Some(Right), 2, "№.006", "TIP UP STRIKE"),
+            (Some(A), 3, "№.006", "SPCL.ATK"),
+            (Some(Down), 3, "№.004", "KINDLIT"),
+        ] {
+            if let Some(button) = button {
+                pack_input(&mut app, &[button])?;
+            }
+            app.update();
+            let world = app.world_mut();
+            let shell = world.resource::<BevyRuntimeShell>();
+            assert_eq!(shell.last_error, None);
+            assert!(shell.battle_party_summary_open);
+            assert_eq!(shell.party_summary_page, page);
+            let observation = webmcp_observation(shell, None)?;
+            let menu = &observation["observe"]["menus"][0];
+            assert_eq!(menu["surface"], "party_stats");
+            let rows = menu["entries"].as_array().expect("Stats rows");
+            assert!(
+                rows[0].as_str().expect("Stats header").starts_with(number),
+                "{rows:?}"
+            );
+            assert!(
+                rows.iter()
+                    .any(|row| row.as_str().is_some_and(|s| s.contains(label))),
+                "{rows:?}"
+            );
+            let view = if modeled { "3d" } else { "classic" };
+            let name = format!("battle-stats-{view}-{}-{page}.png", shell.party_cursor);
+            assert_eq!(
+                world.resource::<RenderedTilesetArt>().portraits.enabled,
+                modeled
+            );
+            assert_retained_fullscreen_surface(world, &lcd);
+            save_live_menu_lcd_for_test(world, &name);
+        }
+        pack_input(&mut app, &[B])?;
+        let world = app.world();
+        let shell = world.resource::<BevyRuntimeShell>();
+        assert!(!shell.battle_party_summary_open);
+        assert!(shell.battle_party_action_cursor.is_none());
+        let cursor = shell.battle_switch_cursor.as_ref().expect("party");
+        assert_eq!(cursor.option_index, 1);
+        assert_eq!(shell.shell.snapshot()?.battle, before);
+        assert!(
+            world
+                .resource::<RenderedTilesetArt>()
+                .presented_fullscreen_entity
+                .is_none()
+        );
+        pack_input(&mut app, &[Up])?;
+    }
+    Ok(())
+}
+
 fn battle_pack_fixture() -> Result<App> {
     let mut c = fight()?;
     // A field-only item before Potion catches mismatches between the displayed

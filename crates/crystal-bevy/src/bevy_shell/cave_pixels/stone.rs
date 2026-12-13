@@ -1,30 +1,46 @@
 //! Orthographic tiles for the exposed stone, paths and underground rivers.
 use super::accents::Accent;
 use super::style::Motif;
-use super::{BattleTransitionTile, Color, Site, Style, ice, mix, seed};
+use super::{BattleTransitionTile, Color, Site, Style, Surface, ice, mix, seed};
 
 pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Color; 64] {
-    let solid = site.outside || style.rock(site.block);
+    let solid = site.outside || site.surface.solid(style, site.block);
     let accent = if solid && !site.outside {
         Accent::at(
             style,
             site.x.div_euclid(4),
             site.y.div_euclid(4),
             site.block,
-            !site.rock[2],
+            !site.rock[2] && site.surface == Surface::Native,
         )
     } else {
         None
     };
+    let inlay = site.surface == Surface::Inlay && !accent.as_ref().is_some_and(Accent::machine);
+    let shaft = mine_shaft(style.map, site);
     std::array::from_fn(|i| {
         let x = site.x * 8 + (i % 8) as i32;
         let y = site.y * 8 + (i / 8) as i32;
         let source = tile.palette[tile.indices[i] as usize];
         if solid {
             let color = bedrock(style, site, x, y);
+            if inlay {
+                // Preserve the authored silhouette of each fossil, lamp
+                // and crystal. Let its stone backing join the surrounding
+                // strata instead of framing the motif in a square.
+                return match tile.indices[i] {
+                    0 => mix(style.glow, [255, 249, 222], 22),
+                    1 => mix(style.rock, style.glow, 23),
+                    2 => mix(color, style.rock, 10),
+                    _ => color,
+                };
+            }
             return accent.as_ref().map_or(color, |a| {
                 a.pixel(style, x.rem_euclid(32), y.rem_euclid(32), color)
             });
+        }
+        if site.surface == Surface::Floor {
+            return floor(style, site, x, y);
         }
         if style.motif == Motif::Frost {
             return ice::pixel(style.map, site.block, u16::from(site.tile), x, y, source)
@@ -32,7 +48,24 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
         }
         let u = x.rem_euclid(16);
         let v = y.rem_euclid(16);
+        if shaft {
+            return hatch(style, u, v, false);
+        }
         match site.tile {
+            0x01 if site.block == 0x24 && x.rem_euclid(32) >= 16 && y.rem_euclid(32) >= 16 => {
+                threshold(style, u, v, floor(style, site, x, y))
+            }
+            0x1a | 0x1b if matches!(site.block, 0x4c | 0x63) => {
+                // Daylight through the narrow opening below the walking tile.
+                let edge = u.min(15 - u);
+                if edge * 2 < v {
+                    ledge(style, 0x26, x, y)
+                } else if edge * 2 == v || v == 7 {
+                    style.shadow
+                } else {
+                    mix([255, 249, 207], style.sun, v * 4)
+                }
+            }
             0x01 | 0x16 => floor(style, site, x, y),
             0x14 => pool(style, site, x, y, source),
             0x0c | 0x0d | 0x1c | 0x1d => boulder(style, x, y),
@@ -64,6 +97,9 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
             }
             // Mixed mine blocks still use the standard bank and ledge
             // glyphs alongside their own grilles and machinery.
+            // The top edge blocks northward movement only. Carry the path
+            // right up to the lip so a lateral route still reads as open.
+            0x24 if v >= 4 => floor(style, site, x, y),
             0x15 | 0x17 | 0x24..=0x27 => ledge(style, site.tile, x, y),
             0x36 | 0x37 if !special(style, site.block) => {
                 if u == 0 || u == 15 || v % 4 == 3 {
@@ -79,6 +115,38 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
             _ => source,
         }
     })
+}
+
+// The Iron Range sheets put a shaft in the northeast quadrant, sometimes
+// beside a track or a pump. Only its four glyphs get the brass ladder.
+fn mine_shaft(map: &str, site: Site) -> bool {
+    let first = match (map, site.block) {
+        ("MnIronHaulage" | "MnIronPumpGallery", 0x46 | 0x56 | 0x57)
+        | ("MnIronVentilation", 0x46) => 0x41,
+        ("MnIronSump", 0x46 | 0x4e) => 0x55,
+        ("MnIronDrillCore", 0x47) => 0x52,
+        _ => return false,
+    };
+    let col = site.x.rem_euclid(4) as u8;
+    let row = site.y.rem_euclid(4) as u8;
+    col >= 2 && row < 2 && site.tile == first + 2 * row + col - 2
+}
+
+// Two bands of reflected daylight lead down to the matching sill. Keep
+// them entirely on the exit square, with a clear tread above the opening.
+fn threshold(s: Style, u: i32, v: i32, ground: Color) -> Color {
+    let inset = u.min(15 - u);
+    let light = mix(s.sun, [255, 254, 222], 23);
+    let beam = mix(ground, light, v * 2 - 7);
+    if inset < 2 {
+        return beam;
+    }
+    match v - inset / 2 {
+        5..=6 => light,
+        7 => mix(s.rock, s.ground, 12),
+        11 => s.sun,
+        _ => beam,
+    }
 }
 
 // The four boulder quadrants belong to one movement square. A broken
@@ -234,7 +302,7 @@ fn bedrock(s: Style, site: Site, x: i32, y: i32) -> Color {
     if site.outside {
         return mix(s.shadow, dark, 19);
     }
-    let dark = outcrop(s, x, y, dark);
+    let dark = mix(dark, outcrop(s, x, y, dark), 16);
     if depth > 9 {
         return dark;
     }
@@ -279,8 +347,8 @@ fn ledge(s: Style, id: u8, x: i32, y: i32) -> Color {
     }
 }
 
-// Leave long stretches of still floor between small shale flakes,
-// branching cracks and pockets of ground colour.
+// Keep the centre of each walking lane clear. Only the surrounding bank
+// casts shade here. The placed fossils and mineral seams supply the detail.
 fn floor(s: Style, site: Site, x: i32, y: i32) -> Color {
     let u = x.rem_euclid(32);
     let v = y.rem_euclid(32);
@@ -290,36 +358,11 @@ fn floor(s: Style, site: Site, x: i32, y: i32) -> Color {
             edge = edge.min(d);
         }
     }
-    let row = y.div_euclid(22);
-    let stagger = x + row * 13;
-    let hash = seed(stagger.div_euclid(29), row);
-    let a = stagger.rem_euclid(29) - hash % 14;
-    let b = y.rem_euclid(22) - (hash / 19) % 12;
-    let ripple = (x.div_euclid(5) + y * 2 + (x + y).div_euclid(9) * 3).rem_euclid(61);
-    let base = if ripple < 9 {
-        mix(s.ground, s.sun, 1)
-    } else {
-        s.ground
-    };
-    let tint = mix(
-        base,
+    mix(
+        s.ground,
         s.rock,
         ((10 - edge).max(0) * 2).max((6 - margin(site, x, y)).max(0) * 3),
-    );
-    let light = mix(tint, s.sun, 16);
-    let shade = mix(tint, s.rock, 18);
-    match (a, b) {
-        (3..=6, 2) | (2, 3) | (9..=10, 6) if hash % 4 != 0 => light,
-        (2..=6, 4) | (7, 3) | (9..=11, 7) if hash % 4 != 0 => shade,
-        (3..=6, 3) if hash % 4 != 0 => mix(tint, s.rock, 9),
-        (2..=4, 2) | (5..=6, 3) | (7..=10, 4) | (11, 5) | (6, 5) | (4..=5, 6) if hash % 4 == 0 => {
-            shade
-        }
-        (4, 3) | (7..=9, 5) if hash % 4 == 0 => light,
-        (12, 2) | (1, 7) if hash % 3 == 0 => light,
-        (13, 2) | (2, 7) if hash % 3 == 0 => shade,
-        _ => tint,
-    }
+    )
 }
 
 fn pool(s: Style, site: Site, x: i32, y: i32, source: Color) -> Color {

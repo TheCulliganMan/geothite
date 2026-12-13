@@ -1,4 +1,4 @@
-//! Meet the optional guide from the entrance on four visits to Brainerd's Gym.
+//! Check the Brainerd guide, the shore victories and the leader's gate.
 use std::path::Path;
 
 use bevy::prelude::{Assets, Entity, Image, Mut, With};
@@ -10,7 +10,6 @@ use super::super::{
 };
 use super::badge_trails::load;
 use super::duluth_story::press;
-use super::gym_walk_beach::has_tide_locks;
 use super::interior_life::fixture;
 use super::northstar_dialogue::canonical_pages;
 use super::r10_gallery::settle;
@@ -20,79 +19,50 @@ use super::{menu_render_test_app, pokemon_overworld_context_canvas_scaled};
 const ROOM: &str = "MnBrainerdGym";
 
 #[test]
-#[ignore = "requires a Brainerd Gym in MN_BADGE_TRAILS_PACK"]
-fn opposite_buoy_lowers_the_ford_without_granting_a_trial() {
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
+fn the_shallows_open_only_after_both_shore_wins() {
     let (root, runtime) = load();
-    if !has_tide_locks(&runtime) {
-        return;
-    }
-    for (at, facing, bank, receiver, sender) in [
-        ((15, 6), GameButton::Right, "East", "EAST_LOCK", 1),
-        ((2, 9), GameButton::Left, "West", "WEST_LOCK", 2),
-    ] {
-        for trainer in [1, 2] {
-            let mut c = fixture(&root, &runtime, ROOM, at);
-            let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
+    for (west, east) in [(false, false), (true, false), (false, true), (true, true)] {
+        let mut c = fixture(&root, &runtime, ROOM, (8, 12));
+        let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
+        for (trainer, won) in [(1, west), (2, east)] {
             state
                 .flags
-                .set_event_flag(&format!("EVENT_MN_GYM_6_TRAINER_{trainer}_DEFEATED"), true)
-                .expect("one buoy");
-            runtime
-                .data()
-                .apply_map_setup_callbacks(state, world, ROOM, "MAPSETUP_DOOR")
-                .expect("check both shores on entry");
-            mark_runtime_snapshot_dirty(&mut c.shell);
-            c.wait_frames(2).expect("shore arrival");
-            press(&mut c, facing);
-            press(&mut c, GameButton::A);
-            let matched = trainer == sender;
-            let guard = if matched { "" } else { "Need" };
-            let snapshot = c.snapshot().expect("wall response");
-            assert_eq!(
-                snapshot.ui.text.expect("buoy reply").label,
-                format!("{ROOM}Puzzle{guard}{bank}Text")
-            );
-            settle(&mut c, "shore signal");
-            let state = c.shell.shell.session().state();
-            for key in [receiver, "LOW_TIDE", "COURT_OPEN", "TRIAL_1"] {
-                assert_eq!(
-                    state
-                        .flags
-                        .is_event_flag_set(&format!("EVENT_MN_GYM_6_{key}"))
-                        .expect("shore receipt"),
-                    matched && key != "TRIAL_1",
-                    "{bank}/{trainer}/{key}"
-                );
-            }
-            let crossing = state
-                .map_block_overrides
-                .get(ROOM)
-                .and_then(|m| m.get(&(4, 3)));
-            assert_eq!(crossing == Some(&36), matched);
+                .set_event_flag(&format!("EVENT_MN_GYM_6_TRAINER_{trainer}_DEFEATED"), won)
+                .expect("shore receipt");
         }
+        runtime
+            .data()
+            .apply_map_setup_callbacks(state, world, ROOM, "MAPSETUP_DOOR")
+            .expect("restore Brainerd's crossings");
+        assert_eq!(
+            state
+                .flags
+                .is_event_flag_set("EVENT_MN_GYM_6_COURT_OPEN")
+                .expect("lake court"),
+            west && east
+        );
+        let crossing = state
+            .map_block_overrides
+            .get(ROOM)
+            .and_then(|blocks| blocks.get(&(4, 3)));
+        assert_eq!(crossing == Some(&36), west && east);
     }
 }
 
 #[test]
-#[ignore = "requires the Gym edition in MN_BADGE_TRAILS_PACK"]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
 fn sivren_checks_each_shore_even_when_the_previous_court_flag_is_stale() {
     let (root, runtime) = load();
     const OPEN: &str = "EVENT_MN_GYM_6_COURT_OPEN";
-    let mut visits = vec![
-        (false, 1, true, "MnBrainerdGymRequirementsText"),
-        (true, 0, false, "MnBrainerdGymCourtRequirementsText"),
-        (true, 1, true, "MnBrainerdGymLeaderSeenText"),
-        (true, 2, true, "MnBrainerdGymLeaderSeenText"),
-    ];
-    if has_tide_locks(&runtime) {
-        // Paddling to the sandbar before returning the signal must not
-        // bypass either shore's lock, even when an old save says OPEN.
-        for shore in [1, 2] {
-            visits.push((true, shore, false, "MnBrainerdGymCourtRequirementsText"));
-        }
-    }
-    for (wind, shore, qualified, label) in visits {
-        let mut c = fixture(&root, &runtime, ROOM, (8, 4));
+    for (wind, west, east, label) in [
+        (false, true, true, "MnBrainerdGymRequirementsText"),
+        (true, false, false, "MnBrainerdGymCourtRequirementsText"),
+        (true, true, false, "MnBrainerdGymCourtRequirementsText"),
+        (true, false, true, "MnBrainerdGymCourtRequirementsText"),
+        (true, true, true, "MnBrainerdGymLeaderSeenText"),
+    ] {
+        let mut c = fixture(&root, &runtime, ROOM, (8, 3));
         if wind {
             c.shell
                 .shell
@@ -100,24 +70,12 @@ fn sivren_checks_each_shore_even_when_the_previous_court_flag_is_stale() {
                 .expect("Wind Badge");
         }
         let flags = &mut c.shell.shell.session_mut().state_mut().flags;
+        let qualified = west && east;
         flags.set_event_flag(OPEN, !qualified).expect("old gate");
-        if shore != 0 {
+        for (shore, won) in [(1, west), (2, east)] {
             flags
-                .set_event_flag(&format!("EVENT_MN_GYM_6_TRAINER_{shore}_DEFEATED"), true)
+                .set_event_flag(&format!("EVENT_MN_GYM_6_TRAINER_{shore}_DEFEATED"), won)
                 .expect("shore win");
-        }
-        if qualified && has_tide_locks(&runtime) {
-            let lock = if shore == 1 {
-                "EVENT_MN_GYM_6_EAST_LOCK"
-            } else {
-                "EVENT_MN_GYM_6_WEST_LOCK"
-            };
-            flags
-                .set_event_flag(lock, true)
-                .expect("opposite bank signal");
-            flags
-                .set_event_flag("EVENT_MN_GYM_6_LOW_TIDE", true)
-                .expect("ford drained");
         }
         mark_runtime_snapshot_dirty(&mut c.shell);
         press(&mut c, GameButton::Up);
@@ -183,7 +141,7 @@ pub(super) fn capture(
 }
 
 #[test]
-#[ignore = "requires a Badge Battles edition in MN_BADGE_TRAILS_PACK"]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
 fn badge_battles_brainerd_guide_pages_follow_the_lake_journey() {
     let (root, runtime) = load();
     let output = std::env::var_os("MN_BADGE_BATTLES_GUIDE_FRAMES").map(std::path::PathBuf::from);
@@ -192,7 +150,7 @@ fn badge_battles_brainerd_guide_pages_follow_the_lake_journey() {
         .iter()
         .find(|o| o.script == "MnBrainerdGymGuide")
         .expect("gym guide");
-    assert_eq!((object.x, object.y), (7, 11));
+    assert_eq!((object.x, object.y), (6, 11));
 
     type Visit = (
         usize,
@@ -200,31 +158,26 @@ fn badge_battles_brainerd_guide_pages_follow_the_lake_journey() {
         &'static str,
         &'static [&'static str],
     );
-    let scenarios: [Visit; 4] = [
+    let scenarios: [Visit; 6] = [
         (
             5,
             &[],
             "MnBrainerdGymGuideText",
-            if has_tide_locks(&runtime) {
-                &[
-                    "buoy",
-                    "lorla west",
-                    "east star",
-                    "bravel east",
-                    "west moon",
-                    "heal your team",
-                ]
-            } else {
-                &[
-                    "sand",
-                    "sivren",
-                    "canoe",
-                    "dark pools",
-                    "reedraft drains bankmaw's hp",
-                    "east of town",
-                    "day",
-                ]
-            },
+            &[
+                "lorla", "west", "bravel", "east", "both", "north", "sivren", "canoe",
+            ],
+        ),
+        (
+            5,
+            &["EVENT_MN_GYM_6_TRAINER_1_DEFEATED"],
+            "MnBrainerdShoreEastText",
+            &["bravel", "east"],
+        ),
+        (
+            5,
+            &["EVENT_MN_GYM_6_TRAINER_2_DEFEATED"],
+            "MnBrainerdShoreWestText",
+            &["lorla", "west"],
         ),
         (
             6,
@@ -275,13 +228,13 @@ fn badge_battles_brainerd_guide_pages_follow_the_lake_journey() {
                 .expect("fixture milestone");
         }
         mark_runtime_snapshot_dirty(&mut c.shell);
-        let before_badge = badges == 5;
-        if before_badge {
+        let first_visit = events.is_empty();
+        if first_visit {
             c = capture(c, output.as_deref(), "brainerd-gym-entrance.png");
         }
-        travel(&mut c, GameButton::Left, ROOM, (7, 12));
+        travel(&mut c, GameButton::Left, ROOM, (6, 12));
         press(&mut c, GameButton::Up);
-        at(&mut c, ROOM, (7, 12));
+        at(&mut c, ROOM, (6, 12));
         press(&mut c, GameButton::A);
         let raw = c
             .shell
@@ -298,7 +251,7 @@ fn badge_battles_brainerd_guide_pages_follow_the_lake_journey() {
             let text = snapshot.ui.text.expect("guide still speaking");
             assert_eq!(text.label, label);
             assert_eq!(text.asm_text.as_deref(), Some(words.as_str()));
-            if before_badge && index >= 2 {
+            if first_visit && index >= 2 {
                 c = capture(
                     c,
                     output.as_deref(),

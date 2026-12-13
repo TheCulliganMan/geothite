@@ -228,12 +228,7 @@ fn continue_save(
 #[ignore = "requires the published external three-city pack"]
 fn brainerd_city_controller_all_facades_both_carpets_and_safe_arrivals() {
     let (root, runtime) = load();
-    let source: Value = serde_json::from_str(
-        &std::fs::read_to_string(repo().join("planning/minnesota/gyms/brainerd-winch.json"))
-            .expect("current installed winch Gym source"),
-    )
-    .expect("winch Gym JSON");
-    let gym = &source["gyms"][0];
+    let gym = canonical_gym();
     let actual = &runtime.data().maps["MnBrainerdGym"];
     for (index, expected) in [
         (3, point(&gym["arrival_core"])),

@@ -1,4 +1,4 @@
-use super::Color;
+use super::{Color, mix};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Motif {
@@ -31,12 +31,12 @@ impl Style {
             "MnR01Cave1F" => (
                 "MnR01Cave1F",
                 Calcite,
-                [0x211932, 0x604060, 0xb88170, 0xffd39c, 0xffbc50, 0x394783],
+                [0x261e39, 0x604862, 0xc79a88, 0xffdba5, 0xffbe66, 0x394783],
             ),
             "MnDriftlessLampGallery" => (
                 "MnDriftlessLampGallery",
                 Lamps,
-                [0x1e162c, 0x5d3653, 0xaa6b62, 0xffbe74, 0xff9b38, 0x384573],
+                [0x221a32, 0x5d405b, 0xbb897b, 0xffca8a, 0xffa14d, 0x384573],
             ),
             "MnR03Cave1F" => (
                 "MnR03Cave1F",
@@ -149,6 +149,17 @@ impl Style {
             water,
             motif,
         })
+    }
+
+    /// Cave stone is already lit. A second night tint makes floor markings
+    /// read as holes. Keep them in the local dust and mineral colors.
+    pub(in crate::bevy_shell) fn floor_inks(self) -> [Color; 4] {
+        [
+            mix(self.ground, self.sun, 20),
+            mix(self.ground, self.sun, 9),
+            mix(self.ground, self.rock, 8),
+            mix(self.ground, self.rock, 16),
+        ]
     }
 
     pub(super) fn rock(self, id: u16) -> bool {

@@ -8,7 +8,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result};
 use crystal_assets::{AssetRoot, northstar_friend};
 use crystal_core::save::{SaveModpackIdentity, write_save_game_for_modpack};
-use crystal_core::world::map::TilePosition;
+use crystal_core::state::OverworldMemory;
+use crystal_core::systems::field_moves::{CANOE_ACTIVE_MEMORY, CANOE_ITEM};
+use crystal_core::world::map::{Direction, TilePosition};
+use crystal_core::world::movement::MovementMode;
 use crystal_core::world::session;
 use crystal_runtime::{CrystalRuntime, RuntimeGameShell};
 
@@ -46,6 +49,118 @@ fn ice_out_copies_the_exact_wilds_checkpoint_once() -> Result<()> {
         "CRYSTAL_ICE_OUT_TARGET",
         "+northstar-ice-out-v1",
     )
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_HALLS_PARENT and CRYSTAL_HALLS_TARGET archives"]
+fn halls_reenter_the_eight_gyms_and_preserve_other_checkpoints() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_HALLS_PARENT")?;
+    let (_, target) = load("CRYSTAL_HALLS_TARGET")?;
+    check_sources(&parent, &target)?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let slots =
+        TemporarySlots(env::temp_dir().join(format!("halls-{}-{nonce}", std::process::id())));
+    fs::create_dir(&slots.0)?;
+    let gyms: Vec<_> = parent
+        .data()
+        .maps
+        .keys()
+        .map(String::as_str)
+        .filter(|name| name.starts_with("Mn") && name.ends_with("Gym"))
+        .collect();
+    assert_eq!(gyms.len(), 8);
+    const OUTSIDE: &str = "MnRochesterPokecenter1F";
+    let dry = gyms
+        .iter()
+        .copied()
+        .chain([OUTSIDE])
+        .map(|name| (name, false));
+    for (name, afloat) in dry.chain([("MnBrainerdGym", true)]) {
+        let start = if name == OUTSIDE {
+            TilePosition::new(4, 6)
+        } else {
+            // Each old lobby has a clear walking square east of the entrance.
+            let door = &parent.data().maps[name].events.warps[2];
+            TilePosition::new(i16::try_from(door.x)? + 1, i16::try_from(door.y)?)
+        };
+        let (mut fixture, _) = parent.data().start_overworld_session_at_runtime_tile(
+            name,
+            start,
+            &parent.audio().music_ids(),
+        )?;
+        fixture.script_runtime = Default::default();
+        if afloat {
+            // The old south pool has a legal mid-paddle checkpoint.
+            let OverworldMemory::Active { tile, mode, .. } = &mut fixture.overworld else {
+                anyhow::bail!("missing Brainerd overworld");
+            };
+            *tile = TilePosition::new(11, 9);
+            *mode = MovementMode::Surf;
+            assert!(
+                fixture
+                    .bag
+                    .add_item(parent.data().item(CANOE_ITEM)?, 1)
+                    .map_err(anyhow::Error::msg)?
+            );
+            fixture
+                .script_runtime
+                .memory
+                .insert(CANOE_ACTIVE_MEMORY.into(), "1".into());
+        }
+        fixture
+            .flags
+            .set_event_flag("EVENT_MN_GYM_1_DEFEATED", true)?;
+        fixture
+            .flags
+            .set_event_flag("EVENT_MN_GYM_3_V2_WEST_FEED_ON", true)?;
+        // Old block IDs are local to the original tileset. Even a save made
+        // outside the gyms must forget those drawings and keep the cave's.
+        for map in gyms.iter().copied().chain(["MnIronDrillCore"]) {
+            fixture
+                .map_block_overrides
+                .entry(map.into())
+                .or_default()
+                .insert((0, 0), parent.data().maps[map].blocks[0]);
+        }
+        let slot = if afloat { "canoe" } else { name };
+        let previous = slots.0.join(format!("{slot}.crystalsave"));
+        let destination = slots.0.join(format!("{slot}-copy.crystalsave"));
+        parent.save_game(&previous, fixture)?;
+        let before = fs::read(&previous)?;
+        let mut expected = parent.load_save(&previous)?;
+        if name != OUTSIDE {
+            let door = &target.data().maps[name].events.warps[2];
+            assert_eq!(door.index, 3);
+            let OverworldMemory::Active {
+                tile, facing, mode, ..
+            } = &mut expected.overworld
+            else {
+                anyhow::bail!("missing overworld for {name}");
+            };
+            *tile = TilePosition::new(i16::try_from(door.x)?, i16::try_from(door.y)?);
+            *facing = Direction::Down;
+            if afloat {
+                assert_eq!(*mode, MovementMode::Surf);
+                *mode = MovementMode::Normal;
+                expected.script_runtime.memory.remove(CANOE_ACTIVE_MEMORY);
+            }
+            assert!(expected.map_object_overrides.contains_key(name));
+        }
+        for gym in &gyms {
+            expected.map_block_overrides.remove(*gym);
+            expected.map_object_overrides.remove(*gym);
+        }
+        assert!(
+            crystal_runtime::prepare_runtime_save_slot(&target, &destination, |source| {
+                assert_eq!(source.modpack_hash, parent.modpack().hash());
+                previous.clone()
+            })?,
+            "{slot}"
+        );
+        assert_eq!(target.load_save(&destination)?, expected, "{slot}");
+        assert_eq!(fs::read(&previous)?, before);
+    }
+    Ok(())
 }
 
 #[test]

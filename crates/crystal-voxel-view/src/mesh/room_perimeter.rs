@@ -634,6 +634,24 @@ pub(in crate::mesh) fn append(
         ) {
             return;
         }
+        // The lobby's original plain panel now carries half the heart mural.
+        // Its northwest glyph has a clear field above the pulse line. Sample
+        // that paint for the returns, leaving the actual mural and trim intact.
+        let source = &cells[donor.row * g.width + donor.column].source;
+        if frame.map_id.starts_with("Mn")
+            && crate::pokecenter::is_lobby(&frame.map_id)
+            && donor.kind == ModelKind::WallClinical
+            && source.tileset_id.as_ref() == "pokecenter"
+            && (
+                source.metatile_id,
+                source.subtile_column,
+                source.subtile_row,
+            ) == (2, 2, 0)
+            && plain_panel(donor, cells, g)
+        {
+            let [paint] = native_source_swatches(donor, g, [[4, 4]]);
+            template.textured.uvs.fill(paint);
+        }
         donor.row
     } else if let Some(donor) = dungeon_placements
         .iter()
@@ -915,6 +933,57 @@ pub(in crate::mesh) fn append(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn minnesota_clinic_returns_repeat_the_wall_paint_only() {
+        use crate::mesh::tests::frame;
+
+        // The three lobby layouts share this source panel and its floor.
+        let block = [
+            4, 5, 2, 2, 0x14, 0x15, 2, 2, 0x0a, 0x0b, 1, 1, 0x1a, 0x1b, 0x11, 0x11,
+        ];
+        let sources = block
+            .into_iter()
+            .enumerate()
+            .map(|(i, tile_index)| VisualTileSource {
+                tileset_id: "pokecenter".into(),
+                metatile_id: 2,
+                subtile_column: (i % 4) as u8,
+                subtile_row: (i / 4) as u8,
+                tile_index,
+            })
+            .collect();
+        let mut room = frame(4, 4, sources);
+        room.source_map_size_core_tiles = Some(UVec2::splat(2));
+        let g = GridGeometry {
+            width: 4,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for map in [
+            "MnRochesterPokecenter1F",
+            "MnDuluthPokecenter1F",
+            "MnLeechLakeCareCabin",
+            "VioletPokecenter1F",
+        ] {
+            room.map_id = map.into();
+            let cells = room.tiles.iter().collect::<Vec<_>>();
+            let placements = resolve(map, &cells, &g, None);
+            let mut mesh = TerrainMeshData::default();
+            append(&mut mesh, &room, &cells, &g, &placements, &[], None, None);
+            assert!(!mesh.camera_wall_textured_ranges.is_empty(), "{map}");
+            let field = [20.5 / 32., 4.5 / 32.];
+            assert_eq!(
+                mesh.textured.uvs.iter().all(|uv| *uv == field),
+                map.starts_with("Mn"),
+                "{map}"
+            );
+        }
+    }
+
     #[test]
     fn external_room_wall_donors() {
         let path = std::env::var_os("CRYSTAL_RENDER_TEST_PACK")

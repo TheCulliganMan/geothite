@@ -2,6 +2,9 @@
 
 use anyhow::{Context, Result, ensure};
 use crystal_assets::{GameDataSet, lakelight, northstar_friend};
+use crystal_core::state::{GameState, OverworldMemory};
+use crystal_core::systems::field_moves::CANOE_ACTIVE_MEMORY;
+use crystal_core::world::movement::MovementMode;
 use serde::Deserialize;
 
 use super::{Compatibility, CompatibleSaveSource, cave_audit_save_migration};
@@ -53,6 +56,8 @@ const FIRST_LIGHT: &str = "+northstar-first-light-v1";
 const FIELD_NOTES: &str = "+northstar-field-notes-v1";
 const VOICES: &str = "+northstar-voices-v1";
 const CURTAIN: &str = "+northstar-curtain-v1";
+const LIFELINE: &str = "+northstar-lifeline-v1";
+const HALLS: &str = "+northstar-halls-v1";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -90,7 +95,7 @@ const MASTERS_ARCHIVES: [&str; 2] = [
     "d0918fad221dc84e837240db4854694da3397544e7865585f8bfd7ed9b4a8820",
     "0ef61fc884fc9227d775fc989f87fc17fe10591a9bb35f7394239eee0b2e3e7a",
 ];
-pub(super) const PUZZLE_GYMS: &str = "northstar-puzzle-gyms-v1";
+const PUZZLE_GYMS: &str = "+northstar-puzzle-gyms-v1";
 const TREASURES: &str = "+northstar-treasures-v1";
 const ROLL_CALL: &str = "+northstar-roll-call-v1";
 const GYMS_ARCHIVES: [&str; 2] = [
@@ -265,14 +270,30 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             };
             (FIRST_LIGHT, FRIEND, pair.map(|p| p.0), pair.map(|p| p.1))
         }
-        20 if target_base.ends_with("+northstar-puzzle-gyms-v1") => (
-            "+northstar-puzzle-gyms-v1",
+        20 if target_base.ends_with(PUZZLE_GYMS) => (
+            PUZZLE_GYMS,
             "+northstar-masters-v1",
             MASTERS_ARCHIVES,
             [
                 "8d0d8c82ae9c650929ba8c2600964efa83719c38d26215a67bc332f53395f848",
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
+        ),
+        26 if target_base.ends_with(HALLS) => (
+            HALLS,
+            LIFELINE,
+            northstar_friend::LIFELINE.map(|p| p.0),
+            northstar_friend::LIFELINE.map(|p| p.1),
+        ),
+        25 if target_base.ends_with(LIFELINE) || target_base.ends_with(HALLS) => (
+            if target_base.ends_with(HALLS) {
+                HALLS
+            } else {
+                LIFELINE
+            },
+            CURTAIN,
+            northstar_friend::CURTAIN.map(|p| p.0),
+            northstar_friend::CURTAIN.map(|p| p.1),
         ),
         24 if target_base.ends_with(CURTAIN) => (
             CURTAIN,
@@ -300,7 +321,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
         ),
         21 if target_base.ends_with(LAKELIGHT) => (
             LAKELIGHT,
-            "+northstar-puzzle-gyms-v1",
+            PUZZLE_GYMS,
             lakelight::PUZZLE_GYMS.map(|pair| pair.0),
             lakelight::PUZZLE_GYMS.map(|pair| pair.1),
         ),
@@ -354,6 +375,8 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | VOICES
             | NIGHTFALL
             | CURTAIN
+            | LIFELINE
+            | HALLS
             | LAKELIGHT
     ) && target_base != target
     {
@@ -367,6 +390,39 @@ fn is_wilds_audio_release(target_base: &str) -> bool {
     target_base.ends_with(HARBOR) || target_base.ends_with(ICE_OUT)
 }
 
+// Only checked, idle checkpoints reach here. A later release with the same
+// layouts must preserve the player's exact position and the room's live gates.
+pub(super) fn reenter_changed_gyms(
+    metadata: &Compatibility,
+    target: &str,
+    source: &str,
+    state: &mut GameState,
+) -> Result<()> {
+    let added = |marker: &str| {
+        let name = marker.trim_start_matches('+');
+        target.split('+').any(|part| part == name) && !source.split('+').any(|part| part == name)
+    };
+    let halls = added(HALLS);
+    if !halls && !added(PUZZLE_GYMS) {
+        return Ok(());
+    }
+    let policy = metadata
+        .gym_reentry
+        .as_ref()
+        .context("missing Gym arrivals")?;
+    // Brainerd's old pools supported Surf and the canoe. Its new entrance
+    // is dry, so dismount without touching the player's inventory.
+    if halls
+        && let OverworldMemory::Active { map_name, mode, .. } = &mut state.overworld
+        && map_name == "MnBrainerdGym"
+        && *mode == MovementMode::Surf
+    {
+        *mode = MovementMode::Normal;
+        state.script_runtime.memory.remove(CANOE_ACTIVE_MEMORY);
+    }
+    policy.apply(state, None)
+}
+
 // Ice Out and Harbor share Wilds as their immediate parent. Friend and its
 // score update also accept Harbor Lakelight when the live lessons are present.
 pub(super) fn include_lakelight_saves(
@@ -375,7 +431,9 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let nightfall = base.strip_suffix(CURTAIN).unwrap_or(base);
+    let prior = base.strip_suffix(HALLS).unwrap_or(base);
+    let curtain = prior.strip_suffix(LIFELINE).unwrap_or(prior);
+    let nightfall = curtain.strip_suffix(CURTAIN).unwrap_or(curtain);
     let voices = nightfall.strip_suffix(NIGHTFALL).unwrap_or(nightfall);
     let notes = voices.strip_suffix(VOICES).unwrap_or(voices);
     let score = notes.strip_suffix(FIELD_NOTES).unwrap_or(notes);
@@ -463,6 +521,9 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         .chain(&northstar_friend::FIRST_LIGHT)
         .chain(&northstar_friend::FIELD_NOTES)
         .chain(&northstar_friend::VOICES)
+        .chain(&northstar_friend::NIGHTFALL)
+        .chain(&northstar_friend::CURTAIN)
+        .chain(&northstar_friend::LIFELINE)
         .chain(&northstar_friend::ROUTE_ONE)
         .any(|(hash, _)| source.modpack_hash == *hash)
         || WILDS_ARCHIVES.contains(&source.modpack_hash.as_str())

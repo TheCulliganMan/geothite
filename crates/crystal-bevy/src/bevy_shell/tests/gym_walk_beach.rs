@@ -18,52 +18,40 @@ use super::{menu_render_test_app, record_overworld_frames};
 
 const ROOM: &str = "MnBrainerdGym";
 
-pub(super) fn has_tide_locks(runtime: &CrystalRuntime) -> bool {
-    runtime
-        .modpack()
-        .id()
-        .split('+')
-        .any(|part| part == "northstar-puzzle-gyms-v1")
-}
-
 // Exercise the same door callback used to restore the ford on a return visit.
 // Defeat both shore trainers so that the paddling tests isolate water movement.
-pub(super) fn low_tide_fixture(
+pub(super) fn open_shore_fixture(
     root: &AssetRoot,
     runtime: &CrystalRuntime,
     start: (i16, i16),
 ) -> VisibleShellController {
     let mut c = fixture(root, runtime, ROOM, start);
-    if has_tide_locks(runtime) {
-        let (state, overworld) = c.shell.shell.session_mut().state_and_overworld_mut();
-        for flag in [
-            "EVENT_MN_GYM_6_TRAINER_1_DEFEATED",
-            "EVENT_MN_GYM_6_TRAINER_2_DEFEATED",
-            "EVENT_MN_GYM_6_EAST_LOCK",
-            "EVENT_MN_GYM_6_LOW_TIDE",
-        ] {
-            state
-                .flags
-                .set_event_flag(flag, true)
-                .expect("shore fixture");
-        }
-        runtime
-            .data()
-            .apply_map_setup_callbacks(state, overworld, ROOM, "MAPSETUP_DOOR")
-            .expect("restore Brainerd's low tide");
-        assert!(
-            state
-                .flags
-                .is_event_flag_set("EVENT_MN_GYM_6_COURT_OPEN")
-                .expect("lake court")
-        );
-        assert_eq!(
-            state.map_block_overrides[ROOM][&(4, 3)],
-            36,
-            "central shallows"
-        );
-        mark_runtime_snapshot_dirty(&mut c.shell);
+    let (state, overworld) = c.shell.shell.session_mut().state_and_overworld_mut();
+    for flag in [
+        "EVENT_MN_GYM_6_TRAINER_1_DEFEATED",
+        "EVENT_MN_GYM_6_TRAINER_2_DEFEATED",
+    ] {
+        state
+            .flags
+            .set_event_flag(flag, true)
+            .expect("shore fixture");
     }
+    runtime
+        .data()
+        .apply_map_setup_callbacks(state, overworld, ROOM, "MAPSETUP_DOOR")
+        .expect("restore the exposed shallows");
+    assert!(
+        state
+            .flags
+            .is_event_flag_set("EVENT_MN_GYM_6_COURT_OPEN")
+            .expect("lake court")
+    );
+    assert_eq!(
+        state.map_block_overrides[ROOM][&(4, 3)],
+        36,
+        "central shallows"
+    );
+    mark_runtime_snapshot_dirty(&mut c.shell);
     c
 }
 
@@ -76,12 +64,12 @@ fn beach(shell: BevyRuntimeShell) -> App {
 }
 
 #[test]
-#[ignore = "requires a Gym Walk edition in MN_BADGE_TRAILS_PACK"]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
 fn gym_walk_brainerd_keeps_the_direct_wade_and_launches_in_each_pool() {
     let (root, runtime) = load();
     let evidence = std::env::var_os("MN_GYM_WALK_BEACH_FRAMES").map(std::path::PathBuf::from);
     for owns in [false, true] {
-        let mut c = low_tide_fixture(&root, &runtime, (8, 12));
+        let mut c = open_shore_fixture(&root, &runtime, (8, 12));
         if owns {
             assert!(
                 c.shell
@@ -152,8 +140,9 @@ fn gym_walk_brainerd_keeps_the_direct_wade_and_launches_in_each_pool() {
     for (name, start, steps) in trips {
         // The west launch is deep in the unmodified entrance map. Begin on
         // dry footing and step onto the exposed shoal after the callback.
-        let walk_to_launch = name == "west" && has_tide_locks(&runtime);
-        let mut c = low_tide_fixture(&root, &runtime, if walk_to_launch { (5, 7) } else { start });
+        let walk_to_launch = name == "west";
+        let mut c =
+            open_shore_fixture(&root, &runtime, if walk_to_launch { (5, 7) } else { start });
         let state = c.shell.shell.session_mut().state_mut();
         state.player_gender = 1;
         assert!(
@@ -217,12 +206,13 @@ fn gym_walk_brainerd_keeps_the_direct_wade_and_launches_in_each_pool() {
 }
 
 #[test]
-#[ignore = "requires the gym's native wave clips in MN_BADGE_TRAILS_PACK"]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
 fn gym_walk_deep_and_shallow_ripples_move_while_the_sand_stays_still() {
     let (_, runtime) = load();
     let root = runtime.materialize_runtime_files().expect("native map art");
     let bank = "mn_gym_6";
-    let blocks = &runtime.data().maps[ROOM].blocks;
+    let room = &runtime.data().maps[ROOM];
+    let width = usize::from(room.attributes.width);
     for phase in ["day", "nite"] {
         let mut images = Assets::<Image>::default();
         let art = load_tileset_art(
@@ -234,17 +224,15 @@ fn gym_walk_deep_and_shallow_ripples_move_while_the_sand_stays_still() {
         )
         .expect("Brainerd art and animation bank");
         // Co-ordinates below are 8px native glyphs on the installed map.
-        // The north half of the channel is submerged at high tide. Check
-        // the edge of the deep patch and the shoal immediately to its south.
-        let channel = if has_tide_locks(&runtime) { 17 } else { 16 };
+        // Before the first win the north half of the channel is submerged.
         for (x, y, moves) in [
-            (channel, 13, true),
+            (17, 13, true),
             (18, 14, true),
             (21, 13, true),
             (16, 7, false),
             (14, 23, false),
         ] {
-            let block = blocks[(y / 4) * 9 + x / 4];
+            let block = room.blocks[(y / 4) * width + x / 4];
             let sample = |t| {
                 let h = art
                     .tile_handle_at_frame(block, x % 4, y % 4, t, false)

@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use crystal_assets::AssetRoot;
 use crystal_core::input::GameButton;
 use crystal_runtime::CrystalRuntime;
-use serde_json::Value;
 
 use super::super::authored_route_fixture::indoor_walk;
 use super::super::native_city_ports::{city_port, east_road_port};
@@ -13,7 +12,7 @@ use super::super::rochester_earned::try_battle;
 use super::super::winona::{at as location, continue_in_place, load, travel};
 use super::gym_four_approach::try_crossing;
 use super::northstar_campaign_ice::{care, ice, supplies, train};
-use super::{VisibleShellController, event, interact, point, touch_switch, walk_to};
+use super::{VisibleShellController, event, finish, interact};
 
 fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     let Some(path) = std::env::var_os("CRYSTAL_NORTHSTAR_CURRENT_SAVE") else {
@@ -52,31 +51,6 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     (root, r, c)
 }
 
-fn reviewed_station(r: &CrystalRuntime) -> bool {
-    r.pack_identity()
-        .runtime_modpack_id
-        .split('+')
-        .any(|id| id == "minnesota-minneapolis-electrical-station-review-v1")
-}
-
-fn design(r: &CrystalRuntime) -> Value {
-    if northstar_earned_gyms::selected(r) {
-        return northstar_earned_gyms::design(r, 3).clone();
-    }
-    if reviewed_station(r) {
-        let source: Value = serde_json::from_str(include_str!(
-            "../../../../../planning/minnesota/gyms/minneapolis-electrical-station-v01.json"
-        ))
-        .expect("reviewed station source");
-        return source["gyms"][0].clone();
-    }
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../planning/minnesota/gyms/interiors.json");
-    let gyms: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("gym contract"))
-        .expect("authored gym design");
-    gyms["gyms"][2].clone()
-}
-
 #[test]
 #[ignore = "earned campaign; optional CRYSTAL_NORTHSTAR_CURRENT_SAVE is the actual dispatcher-home save"]
 fn northstar_campaign_earned_current_badge_and_walks_to_st_paul() {
@@ -102,19 +76,13 @@ pub(super) fn current() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         ] {
             assert!(event(&c, flag), "earned Current exit prerequisite {flag}");
         }
-        let gym = design(&r);
-        return depart(root, r, c, gym);
+        return depart(root, r, c);
     }
     let (root, r, mut c) = arrival();
-    let gym = design(&r);
     let (home_door, _) = city_port(&r, "MnMinneapolis", "MnMinneapolisDispatcherHouse");
     indoor_walk(&mut c, &r, (5, 6));
     travel(&mut c, GameButton::Down, "MnMinneapolis", home_door);
-    for (tile, id) in [
-        ((1, 13), "MN_GYM_3_TRAINER_1"),
-        ((8, 10), "MN_GYM_3_TRAINER_2"),
-        ((4, 3), "MN_GYM_3"),
-    ] {
+    for id in ["MN_GYM_3_TRAINER_1", "MN_GYM_3_TRAINER_2", "MN_GYM_3"] {
         let flag = format!("EVENT_{id}_DEFEATED");
         for attempt in 0..4 {
             care(&mut c, &r);
@@ -122,48 +90,26 @@ pub(super) fn current() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             let (door, arrival) = city_port(&r, "MnMinneapolis", "MnMinneapolisGym");
             indoor_walk(&mut c, &r, door);
             travel(&mut c, GameButton::Up, "MnMinneapolisGym", arrival);
-            let selected = northstar_earned_gyms::selected(&r);
-            if selected && id != "MN_GYM_3_TRAINER_1" {
-                if !event(&c, "EVENT_MN_GYM_3_FIRST_SWITCH_ON") {
-                    touch_switch(&mut c, &r, &gym, "UPPER_LEFT");
-                }
-                assert!(event(&c, "EVENT_MN_GYM_3_FIRST_SWITCH_ON"));
-                if id == "MN_GYM_3" && !event(&c, "EVENT_MN_GYM_3_SECOND_SWITCH_ON") {
-                    touch_switch(&mut c, &r, &gym, "UPPER_MIDDLE");
-                }
-            } else if !selected && id == "MN_GYM_3" {
-                for switch in ["UPPER_LEFT", "UPPER_MIDDLE"] {
-                    touch_switch(&mut c, &r, &gym, switch);
+            for (trainer, side) in [(1, "WEST"), (2, "EAST")] {
+                let powered = format!("EVENT_MN_GYM_3_V2_{side}_FEED_ON");
+                if event(&c, &format!("EVENT_MN_GYM_3_TRAINER_{trainer}_DEFEATED"))
+                    && !event(&c, &powered)
+                {
+                    let script = format!("MnMinneapolisGym{side}_FEEDERRouting");
+                    let switch = r.data().maps["MnMinneapolisGym"]
+                        .events
+                        .bg_events
+                        .iter()
+                        .find(|bg| bg.script == script)
+                        .expect("installed feeder switch");
+                    interact(&mut c, &r, (switch.x, switch.y));
+                    finish(&mut c);
+                    assert!(event(&c, &powered));
                 }
             }
-            if id == "MN_GYM_3" {
-                assert!(event(&c, "EVENT_MN_GYM_3_COURT_OPEN"));
-            }
-            let tile = if reviewed_station(&r) {
-                if id == "MN_GYM_3" {
-                    point(&gym["leader_at"])
-                } else {
-                    point(
-                        &gym["trainers"]
-                            .as_array()
-                            .expect("station trainers")
-                            .iter()
-                            .find(|trainer| trainer["id"] == id)
-                            .expect("station trainer")["at"],
-                    )
-                }
-            } else if selected {
-                northstar_earned_gyms::opponent(&r, 3, id)
-            } else {
-                tile
-            };
-            interact(&mut c, &r, tile);
+            interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 3, id));
             if try_battle(&mut c, &r, id, &flag) {
-                // Native move-learning choices remain in force. Victory and
-                // the saved trainer flag below establish the earned battle.
-                let exit = point(&gym["exit_tiles_core"][0]);
-                walk_to(&mut c, &r, (exit.0, exit.1 - 1));
-                travel(&mut c, GameButton::Down, "MnMinneapolis", door);
+                northstar_earned_gyms::leave(&mut c, &r, 3, "MnMinneapolis", door);
                 continue_in_place(&mut c, &root, &r, &format!("campaign-{id}-win"));
                 break;
             }
@@ -180,7 +126,7 @@ pub(super) fn current() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         }
         assert!(event(&c, &flag));
     }
-    depart(root, r, c, gym)
+    depart(root, r, c)
 }
 
 pub(super) fn st_paul_arrival(r: &CrystalRuntime) -> (i16, i16) {
@@ -201,7 +147,6 @@ fn depart(
     root: AssetRoot,
     r: CrystalRuntime,
     mut c: VisibleShellController,
-    gym: Value,
 ) -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     assert_eq!(
         c.shell.shell.session().state().badges.johto,
@@ -240,14 +185,5 @@ fn depart(
     assert!(!event(&c, "EVENT_MN_DEEP_BORE_MANIFEST_READ"));
     assert!(!event(&c, "EVENT_MN_GYM_4_DEFEATED"));
     continue_in_place(&mut c, &root, &r, "campaign-earned-st-paul-arrival");
-    // Verify the actual contract used here still names the frozen room.
-    assert_eq!(
-        point(&gym["arrival_core"]),
-        if reviewed_station(&r) {
-            (6, 19)
-        } else {
-            (4, 15)
-        }
-    );
     (root, r, c)
 }

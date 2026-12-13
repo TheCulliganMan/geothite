@@ -11,7 +11,7 @@ use super::super::prairie_story::{mankato_arrival, road, try_road_with};
 use super::super::rochester::flee;
 use super::super::rochester_earned::{checkout, try_battle};
 use super::super::winona::{at as location, continue_in_place, load, press, travel};
-use super::{VisibleShellController, event, interact, mankato_leave, walk_to};
+use super::{VisibleShellController, event, interact, walk_to};
 
 #[path = "northstar_prairie_recruitment.rs"]
 mod recruitment;
@@ -559,11 +559,7 @@ pub(super) fn prairie() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         }
         assert!(event(&c, flag));
     }
-    for (tile, id) in [
-        ((4, 17), "MN_GYM_2_TRAINER_1"),
-        ((11, 11), "MN_GYM_2_TRAINER_2"),
-        ((11, 3), "MN_GYM_2"),
-    ] {
+    for id in ["MN_GYM_2_TRAINER_1", "MN_GYM_2_TRAINER_2", "MN_GYM_2"] {
         let flag = format!("EVENT_{id}_DEFEATED");
         if event(&c, &flag) {
             continue;
@@ -620,13 +616,9 @@ pub(super) fn prairie() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                     );
                 }
             }
-            interact(&mut c, &r, tile);
+            interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 2, id));
             if try_battle(&mut c, &r, id, &flag) {
-                if northstar_earned_gyms::selected(&r) {
-                    northstar_earned_gyms::leave(&mut c, &r, 2, "MnMankato", (10, 12));
-                } else {
-                    mankato_leave(&mut c, &r, (6, 19), (10, 12));
-                }
+                northstar_earned_gyms::leave(&mut c, &r, 2, "MnMankato", (10, 12));
                 if sand_strategy {
                     restore_starter_lead(&mut c);
                 }

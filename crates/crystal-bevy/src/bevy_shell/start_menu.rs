@@ -2230,7 +2230,12 @@ fn visible_wavy_screen_offsets(
         _ => age,
     } as usize;
     let (phase_step, amplitude) = match effect.effect_id.as_str() {
-        "BATTLE_BG_EFFECT_NIGHT_SHADE" => (effect.param, 2),
+        "BATTLE_BG_EFFECT_NIGHT_SHADE" => {
+            if let Some(wave) = northstar_battle_motion::vertical_wave(animation, effect) {
+                return Some(wave);
+            }
+            (effect.param, 2)
+        }
         _ => (6, 5),
     };
     let mut base = [0_i8; 0x60];
@@ -2483,6 +2488,7 @@ struct VisibleBattleLineOffsets {
 fn visible_battler_line_offsets(
     base: Option<&VisibleBattleLineOffsets>,
     bgp: Option<u8>,
+    extraction: Option<VisibleBattlerRowExtraction>,
 ) -> Option<VisibleBattleLineOffsets> {
     let mut offsets = base.cloned().unwrap_or(VisibleBattleLineOffsets {
         x: [0; 0x5f],
@@ -2491,6 +2497,13 @@ fn visible_battler_line_offsets(
     });
     if let Some(bgp) = bgp {
         offsets.bgp = Some([bgp; 0x5f]);
+    }
+    // BATTLEROBJ protects the overlapping head/feet from the other side's
+    // scroll on a shared tilemap. Our separate textures can protect the
+    // entire picture. Keep palette writes, OAM masks and faint trims intact.
+    if extraction.is_some_and(|row| row.render_extracted) {
+        offsets.x.fill(0);
+        offsets.y.fill(0);
     }
     (base.is_some() || bgp.is_some()).then_some(offsets)
 }
@@ -3023,8 +3036,16 @@ fn spawn_battle_battler_markers(
     let (move_player_shiny, move_enemy_shiny) =
         visible_move_battler_shiny_overrides(move_animation);
     let line_offsets = visible_battle_line_offsets(move_animation);
-    let player_line_offsets = visible_battler_line_offsets(line_offsets.as_ref(), move_player_bgp);
-    let enemy_line_offsets = visible_battler_line_offsets(line_offsets.as_ref(), move_enemy_bgp);
+    let player_line_offsets = visible_battler_line_offsets(
+        line_offsets.as_ref(),
+        move_player_bgp,
+        move_player_row_extraction,
+    );
+    let enemy_line_offsets = visible_battler_line_offsets(
+        line_offsets.as_ref(),
+        move_enemy_bgp,
+        move_enemy_row_extraction,
+    );
     let render_hp = |side, hp| {
         let unchecked_spikes_ko = match side {
             crate::core::battle::turn::BattleSide::Player => battle.player_spikes_zero_hp_unchecked,
@@ -3688,13 +3709,14 @@ fn spawn_battler_marker(
         );
     }
     if let Some(extraction) = row_extraction.filter(|extraction| extraction.render_extracted) {
-        spawn_visible_battler_extracted_rows(
-            commands,
-            &frame,
-            display_size,
-            position - position_offset,
-            extraction,
-        );
+        // The strip shares the battler's cast, recoil and uniform palette
+        // changes. Per-line palette effects still belong to the background.
+        let strip = bgp_frames
+            .values()
+            .next()
+            .filter(|_| bgp_frames.len() == 1)
+            .unwrap_or(&frame);
+        spawn_visible_battler_extracted_rows(commands, strip, display_size, position, extraction);
     }
     Ok(())
 }
@@ -3859,23 +3881,20 @@ Transform::from_translation(position),),
     let top_line = center_line - display_height / 2.0;
     let first_line = top_line.floor() as i32;
     let last_line = (top_line + display_height).ceil() as i32;
-    for line in first_line..last_line {
-        if !(0..0x5f).contains(&line) {
-            continue;
-        }
+    let source_scale = frame.size.y / display_height;
+    for line in first_line.max(0)..last_line.min(96) {
+        // The 95 scroll overrides end one line before the 6x6 backpic.
+        // Carry the last registers through its bottom row, including a
+        // deliberate blank or displacement during Dig and Withdraw.
+        let row = (line as usize).min(line_offsets.y.len() - 1);
         let line_frame = line_offsets
             .bgp
             .as_ref()
-            .and_then(|bgps| bgp_frames?.get(&bgps[line as usize]))
+            .and_then(|bgps| bgp_frames?.get(&bgps[row]))
             .unwrap_or(frame);
-        let sampled_line = line as f32 + f32::from(line_offsets.y[line as usize]);
-        let source_top_ratio = (sampled_line - top_line) / display_height;
-        let source_bottom_ratio = (sampled_line + 1.0 - top_line) / display_height;
-        if source_bottom_ratio <= 0.0 || source_top_ratio >= 1.0 {
-            continue;
-        }
-        let source_top = source_top_ratio.clamp(0.0, 1.0) * frame.size.y;
-        let source_bottom = source_bottom_ratio.clamp(0.0, 1.0) * frame.size.y;
+        let sampled_line = line as f32 + f32::from(line_offsets.y[row]) - top_line;
+        let source_top = (sampled_line * source_scale).max(0.0);
+        let source_bottom = ((sampled_line + 1.0) * source_scale).min(frame.size.y);
         if source_bottom <= source_top {
             continue;
         }
@@ -3894,10 +3913,11 @@ Transform::from_translation(position),),
             continue;
         }
         commands.spawn((
-
-// SCX selects a source column to the right, so the
-// corresponding visible sprite row moves to the left.
-(Sprite { image: line_frame.handle.clone(),
+            // SCX selects a source column to the right, so the
+            // corresponding visible sprite row moves to the left.
+            (
+                Sprite {
+                    image: line_frame.handle.clone(),
                     color: colour,
                     rect: Some(Rect::new(
                         horizontal_rect.map_or(0.0, |rect| rect.min.x),
@@ -3911,11 +3931,8 @@ Transform::from_translation(position),),
                     )),
                     ..default()
                 },
-Transform::from_xyz(
-
-
-                    position.x
-                        - f32::from(line_offsets.x[line as usize]) * scale
+                Transform::from_xyz(
+                    position.x - f32::from(line_offsets.x[row]) * scale
                         + remove_clip.map_or(0.0, |clip| {
                             let displayed_cut = display_size.x
                                 * f32::from(clip.source_pixels).min(frame.size.x)
@@ -3928,7 +3945,8 @@ Transform::from_xyz(
                         }),
                     PLAYFIELD_TOP - (line as f32 + 0.5) * scale,
                     position.z,
-                ),),
+                ),
+            ),
             BattleBattlerMarker,
         ));
     }
@@ -8937,6 +8955,9 @@ fn visible_battle_command_menu_entries(
     }
     if runtime_shell.battle_move_cursor.is_some() {
         return Ok(visible_battle_move_entries(snapshot, runtime_shell, battle));
+    }
+    if runtime_shell.battle_party_summary_open {
+        return visible_party_summary_entries(snapshot, runtime_shell);
     }
     if runtime_shell.battle_switch_cursor.is_some() {
         return Ok(visible_battle_switch_entries(

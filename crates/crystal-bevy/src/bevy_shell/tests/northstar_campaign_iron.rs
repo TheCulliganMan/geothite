@@ -296,6 +296,15 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         if event(c, &flag) {
             continue;
         }
+        if id == "MN_GYM_8" {
+            for student in 1..=3 {
+                assert!(event(
+                    c,
+                    &format!("EVENT_MN_GYM_8_TRAINER_{student}_DEFEATED")
+                ));
+            }
+            assert!(event(c, "EVENT_MN_GYM_8_COURT_OPEN"));
+        }
         interact(c, r, northstar_earned_gyms::opponent(r, 8, id));
         assert!(try_battle(c, r, id, &flag), "played Harbor opponent {id}");
         continue_in_place(c, root, r, &format!("campaign-{id}-win"));

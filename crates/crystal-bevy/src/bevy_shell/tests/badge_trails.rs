@@ -77,7 +77,13 @@ fn badge_trails_leaders_answer_the_players_current_journey() {
         "MnStPaulGymRequirementsText",
         "AVRIN",
     );
-    visit("MnStPaulGym", 3, &[], "MnStPaulGymGuideText", "either wing");
+    visit(
+        "MnStPaulGym",
+        3,
+        &[],
+        "MnStPaulGymCourtRequirementsText",
+        "BELVA",
+    );
     visit(
         "MnDuluthGym",
         6,

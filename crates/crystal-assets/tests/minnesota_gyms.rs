@@ -8,6 +8,29 @@ use crystal_assets::{
 use serde_json::Value;
 
 #[test]
+#[ignore = "requires the compiled Halls edition in CRYSTAL_HALLS_TARGET"]
+fn halls_leader_parties_match_the_campaign_plan() {
+    let path = std::env::var_os("CRYSTAL_HALLS_TARGET").expect("Halls pack");
+    let pack = read_verified_compiled_game_pack(PathBuf::from(path)).expect("verified Halls pack");
+    let story: Value = serde_json::from_str(include_str!("../../../planning/minnesota/story.json"))
+        .expect("campaign plan");
+    let gyms = story["gyms"].as_array().expect("gym progression");
+    assert_eq!(gyms.len(), 8);
+    for (index, gym) in gyms.iter().enumerate() {
+        let id = format!("MN_GYM_{}", index + 1);
+        assert_eq!(gym["battle_id"], id);
+        let leader = &pack.data().trainers.trainers[&id];
+        assert_eq!(gym["leader"], leader.name);
+        let party = gym["party"].as_array().expect("planned party");
+        assert_eq!(party.len(), leader.party.len(), "{id}");
+        for (planned, member) in party.iter().zip(&leader.party) {
+            assert_eq!(planned["species"], member.species, "{id}");
+            assert_eq!(planned["level"], member.level, "{id}");
+        }
+    }
+}
+
+#[test]
 fn minnesota_gyms_publish_all_rooms_native_scripts_and_preserve_source() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
@@ -48,19 +71,6 @@ fn minnesota_gyms_publish_all_rooms_native_scripts_and_preserve_source() {
                     .any(|t| t.name == name),
                 "authored character {name} reuses a source trainer name"
             );
-        }
-        assert_eq!(
-            gym["party"].as_array().expect("gym party").len(),
-            story_gym["party"].as_array().expect("story party").len()
-        );
-        for (member, planned) in gym["party"]
-            .as_array()
-            .expect("design party")
-            .iter()
-            .zip(story_gym["party"].as_array().expect("story party"))
-        {
-            assert_eq!(member["species"], planned["species"]);
-            assert_eq!(member["level"], planned["level"]);
         }
     }
     let result =

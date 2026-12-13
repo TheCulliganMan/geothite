@@ -12,7 +12,7 @@ uninterrupted ordinary-party campaign.
 ## Historical chapter record
 
 The ignored `content-packs/minnesota-northstar-relay-v2.crystalpack` extends the
-[selected-gym story branch](../gyms/current-regional.md) with the existing
+earlier story branch with the existing
 reviewed species/move catalog and a native Kettlurk monitor scene. It contains
 554 maps, 474 species, 270 moves and 377 original audio programs. Its content
 identity is `5328454f7ea4e3b138d4dea6e98e527b1c432b189b0157eb865b62740c15d446`;

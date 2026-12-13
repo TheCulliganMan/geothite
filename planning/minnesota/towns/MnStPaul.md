@@ -1,21 +1,12 @@
 # St Paul — whole-town source review
 
-Current candidate is **SOURCE only**: 32×24 metatiles (64×48 core tiles), native
-Kanto exterior art, three complete local interiors, the canonical Gym reference
-and the public entrance to Root's separately authored Union Depot. The canonical
-gym is separately published in its review pack; this source preview does not
-prove city services, facade binding, regional seams or a rail journey.
-The fairgrounds street is visibly closed while its separate destination is
-unauthored. The ordinary town and its services have no admission fee.
+The [St. Paul hall](../GYMS.md#st-paul) occupies the 16×9 room in the
+[shared plans](../gyms/halls.json). The earlier town review below records
+the exterior, service rooms and Union Depot contracts.
 
 Current whole: [833baf26](../renders/st-paul/whole-town-833baf26.png).
-[Player cameras](../renders/st-paul/viewpoints-833baf26.png) and
-[current canonical gym](../renders/gyms/st-paul-og/St-Paul-review.png) accompanies it.
-The prior room sheet remains an archived source review.
-Layout SHA256 is `6c457277f3c0556fac29e191d849495994d6da9ee75627a86d0e670abb732c73`;
-current gym hashes and anchors are pinned in the town JSON.
-Source geometry is frozen for Root's native implementation review; this does not
-claim final user visual acceptance or native integration.
+[Player cameras](../renders/st-paul/viewpoints-833baf26.png).
+Layout SHA256 is `6c457277f3c0556fac29e191d849495994d6da9ee75627a86d0e670abb732c73`.
 
 The town is organized around the raised Capitol walk, its short one-way bank
 and brick return, west clinic/Mart/fair street, eastern Steel Gym, stone-front
@@ -94,37 +85,13 @@ enclosed and has no outer water seam.
   Records clerk 4,2 has approach 4,4 across COUNTER 4,3. Officer 13,1 directs the
   player to the indoor depot courier. Ordinary information only; no vanilla
   TM gift, MS03 dispatch reward or completion script is claimed.
-- **Gym4:** the single canonical 7×10 `MnStPaulGym` / `mn_gym_4` is
-  authored in `planning/minnesota/gyms/interiors.json`. Four compact chambers
-  use original Saffron gym flooring, walls and reciprocal native pads.
-  Belva `(3,3)`, a generic Cooltrainer F, and Orven `(11,12)`, a generic Pokéfan M,
-  can be battled in either order. The four pairs connect foyer/west room,
-  west/east room, east/foyer and foyer/court. Trying the court early reaches a
-  closed grille at metatile `(5,2)` and a safe return pad. Both trainer wins
-  release the grille. There are no quiz panels, switches or loose book objects.
-  Brannic is a generic Gentleman at `(11,2)` with the unchanged Magnemite23 /
-  Pineco24 / Skarmory25 party and explicit legal moves. Badge 3 is required;
-  victory earns the Capitol badge and one retryable Steel Wing TM.
+- **Gym 4** opens onto the lift lobby at (14,15). Visit both wings and
+  defeat Belva in the archive and Orven in the workshop to face Brannic.
+  Both carpets at (14,17) and (15,17) return to (48,32) in town.
 
-Current file/room SHA256 values and the exact native symbol allocation live in
-`source_reference` in the town JSON. The checker rejects stale hashes, competing
-room geometry, altered allocation and changed carpet/passive anchors. It follows
-the canonical walkthrough and verifies that the closed court denies approach.
-Native controller tests separately exercise all four pad pairs in both
-directions, saving on pads, early-court escape, both trainer orders, battles,
-rewards, loss and badge refusal. These are standalone interior fixtures, not an
-earned city or regional journey.
-
-For native city integration, bind only records 1–3 to the safe exterior return
-record 10. Preserve all eight internal warp records 4–11, their same-map pairings,
-the gate callback, actors, parties and rewards. The city exterior, three local
-service rooms and depot contracts remain separate source work. Prior gym/room
-renders remain archived as historical candidates.
-
-Nine exterior residents, eight signs and thirteen walking-camera anchors are
-explicit in the JSON. Ordinary dialogue fits 18 columns. Native city event binding, shop/care services and city room returns still require
-the published town/controller phase. The separate gym fixture proves its own
-battles, pad travel, rewards, exits and Continue.
+Nine exterior residents, eight signs and thirteen walking-camera anchors
+are explicit in the town dossier. The hashes in that dossier identify the
+inputs for the original city publication.
 
 ## Fast review and evidence
 

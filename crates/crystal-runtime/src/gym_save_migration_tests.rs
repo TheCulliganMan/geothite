@@ -10,14 +10,99 @@ use crystal_core::save::{self, SaveModpackIdentity};
 use crystal_core::state::{
     GameState, OverworldMemory, OverworldObjectMapMemory, OverworldObjectMemory,
 };
+use crystal_core::systems::field_moves::CANOE_ACTIVE_MEMORY;
 use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::movement::MovementMode;
 use serde_json::{Value, json};
 
-use super::{Compatibility, parse_compatibility, read_pair, upgrade_checkpoint};
+use super::{
+    Compatibility, northstar_journey_save_migration, parse_compatibility, read_pair,
+    upgrade_checkpoint,
+};
 use crate::gym_save_migration::GYMS;
 
 const TARGET: &str = "core+northstar-gym-overhaul-v1";
+
+#[test]
+fn gym_reentry_only_crosses_a_new_layout_revision() {
+    let policy = metadata();
+    let old = "core+northstar-curtain-v1";
+    let halls = format!("{old}+northstar-halls-v1");
+    let hosted = format!("{halls}+realtime-clock+player-customization");
+    let later = format!("{halls}+later");
+    let lookalike = format!("{halls}0");
+    let puzzle = "core+northstar-puzzle-gyms-v1+northstar-lakelight-v1";
+    let original = source_state(GYMS[0]);
+    let relocated = upgrade_checkpoint(original.clone(), &policy, None, &data()).expect("lobby");
+    for (target, source, expected) in [
+        (hosted.as_str(), old, &relocated),
+        (later.as_str(), old, &relocated),
+        (later.as_str(), hosted.as_str(), &original),
+        (lookalike.as_str(), old, &original),
+        (puzzle, "core", &relocated),
+    ] {
+        let mut state = original.clone();
+        northstar_journey_save_migration::reenter_changed_gyms(&policy, target, source, &mut state)
+            .expect("idle gym");
+        assert_eq!(&state, expected, "{source} to {target}");
+    }
+}
+
+#[test]
+fn halls_only_disembarks_in_brainerd_when_crossing_the_revision() {
+    let policy = metadata();
+    let source = "core+northstar-lifeline-v1";
+    let halls = "core+northstar-lifeline-v1+northstar-halls-v1";
+    let puzzle = "core+northstar-puzzle-gyms-v1";
+    let mut afloat = source_state("MnBrainerdGym");
+    let expected =
+        upgrade_checkpoint(afloat.clone(), &policy, None, &data()).expect("Brainerd lobby");
+    if let OverworldMemory::Active { mode, .. } = &mut afloat.overworld {
+        *mode = MovementMode::Surf;
+    }
+    let mut swimmer = afloat.clone();
+    northstar_journey_save_migration::reenter_changed_gyms(&policy, halls, source, &mut swimmer)
+        .expect("Surf without a canoe");
+    assert_eq!(swimmer, expected);
+    afloat
+        .script_runtime
+        .memory
+        .insert(CANOE_ACTIVE_MEMORY.into(), "1".into());
+    let mut paddler = afloat.clone();
+    northstar_journey_save_migration::reenter_changed_gyms(&policy, halls, source, &mut paddler)
+        .expect("canoe");
+    assert_eq!(paddler, expected);
+    let mut unchanged = afloat.clone();
+    northstar_journey_save_migration::reenter_changed_gyms(&policy, halls, halls, &mut unchanged)
+        .expect("already on Halls");
+    assert_eq!(unchanged, afloat);
+    assert!(
+        northstar_journey_save_migration::reenter_changed_gyms(
+            &policy,
+            puzzle,
+            "core",
+            &mut afloat
+        )
+        .is_err(),
+        "older migration retains its walking requirement"
+    );
+    for (map, movement) in [
+        ("MnRochesterGym", MovementMode::Surf),
+        ("MnBrainerdGym", MovementMode::Bike),
+    ] {
+        let mut state = source_state(map);
+        if let OverworldMemory::Active { mode, .. } = &mut state.overworld {
+            *mode = movement;
+        }
+        assert!(
+            northstar_journey_save_migration::reenter_changed_gyms(
+                &policy, halls, source, &mut state
+            )
+            .is_err(),
+            "{movement:?} in {map}"
+        );
+    }
+}
 
 pub(super) fn metadata_value() -> Value {
     json!({

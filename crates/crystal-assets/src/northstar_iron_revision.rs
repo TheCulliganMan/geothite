@@ -80,8 +80,7 @@ pub fn revise_iron_workings(
     crate::northstar_regional_sight::install(&mut pack, &sightlines, &story)?;
     let route_source = fs::read_to_string(root.join("routes/exploration-20261117/routes.json"))?;
     crate::northstar_route_exploration::install(&mut pack, &route_source)?;
-    // Reinstalling private Gym graphics republishes their existing markers.
-    // Keep their original positions: their order is part of the public save ID.
+    // Preserve the inherited marker order because it is part of the save ID.
     let mut installed = pack.report.manifests.clone();
     let mut inherited = raw.pack().report.manifests.clone();
     installed.sort();

@@ -427,10 +427,10 @@ fn walk(controller: &mut VisibleShellController, runtime: &CrystalRuntime, to: P
 
 fn enter_room(controller: &mut VisibleShellController, runtime: &CrystalRuntime) {
     walk(controller, runtime, (43, 20));
-    advance(controller, GameButton::Up, ROOM, (8, 9));
+    advance(controller, GameButton::Up, ROOM, (8, 10));
     press(controller, GameButton::A);
     settle(controller);
-    assert_at(controller, ROOM, (8, 9));
+    assert_at(controller, ROOM, (8, 10));
 }
 
 fn return_from_room(

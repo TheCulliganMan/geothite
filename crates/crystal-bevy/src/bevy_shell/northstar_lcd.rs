@@ -11,6 +11,26 @@ pub(super) const MINT: Ink = [130, 231, 203];
 pub(super) const GOLD: Ink = [255, 195, 90];
 pub(super) const CINNAMON: Ink = [136, 46, 40];
 
+/// The same five-pixel glyphs appear on battle panels and field guide pages.
+pub(super) fn letter(c: char) -> [u8; 7] {
+    match c {
+        '%' => [17, 25, 2, 4, 8, 19, 17],
+        'é' | 'É' => [2, 4, 31, 16, 30, 16, 31],
+        '♂' => [7, 3, 5, 28, 20, 20, 28],
+        '♀' => [14, 17, 17, 14, 4, 14, 4],
+        '×' => [0, 17, 10, 4, 10, 17, 0],
+        '¥' => [17, 17, 10, 31, 4, 31, 4],
+        '…' => [0, 0, 0, 0, 0, 0, 21],
+        '(' => [2, 4, 8, 8, 8, 4, 2],
+        ')' => [8, 4, 2, 2, 2, 4, 8],
+        '&' => [12, 18, 20, 8, 21, 18, 13],
+        '→' => [0, 4, 2, 31, 2, 4, 0],
+        '’' => glyph(b'\''),
+        c if c.is_ascii() => glyph(c as u8),
+        _ => glyph(b'?'),
+    }
+}
+
 pub(super) struct Screen {
     pub(super) pixels: Vec<u8>,
     pub(super) labels: Vec<String>,
@@ -67,15 +87,15 @@ impl Screen {
         scale: usize,
     ) -> Result<()> {
         ensure!(
-            s.is_ascii() && x + scale * 6 * s.len() <= 160 && y + 7 * scale <= 144,
+            x + scale * 6 * s.chars().count() <= 160 && y + 7 * scale <= 144,
             "text outside LCD: {s}"
         );
         if self.pixels.is_empty() {
             self.labels.push(s.to_owned());
             return Ok(());
         }
-        for (i, c) in s.bytes().enumerate() {
-            for (row, bits) in glyph(c).into_iter().enumerate() {
+        for (i, c) in s.chars().enumerate() {
+            for (row, bits) in letter(c).into_iter().enumerate() {
                 for col in 0..5 {
                     if bits & (16 >> col) != 0 {
                         self.rect(

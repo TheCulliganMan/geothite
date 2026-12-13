@@ -38,7 +38,12 @@ pub(crate) fn validate_visible_species(pack: &CompiledGamePack, map: &MapModule)
     Ok(())
 }
 
-pub(crate) fn repair_existing(pack: &mut CompiledGamePack, story: &str) -> Result<()> {
+/// Updates the shore partners on a working pack before identity derivation.
+///
+/// # Errors
+/// Returns an error for missing art, changed actors or invalid dialogue. The
+/// caller should discard the working copy on failure.
+pub fn repair_northstar_shore_roster(pack: &mut CompiledGamePack, story: &str) -> Result<()> {
     validate_partner(pack)?;
     let source: Value = serde_json::from_str(story)?;
     for (map_id, actor_id) in [

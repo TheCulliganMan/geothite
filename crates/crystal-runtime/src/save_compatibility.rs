@@ -102,7 +102,7 @@ fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
         schema_version: u8,
     }
     let header: Header = serde_json::from_slice(bytes).context("save compatibility version")?;
-    if matches!(header.schema_version, 13..=24) {
+    if matches!(header.schema_version, 13..=26) {
         return northstar_journey_save_migration::parse(bytes, target_id);
     }
     if header.schema_version == 12 {
@@ -476,22 +476,12 @@ pub fn prepare_runtime_save_slot(
             }
             // Trainer approaches and bridge positions have changed. Let the
             // next tile callback rebuild them from earned wins and switches.
-            if runtime
-                .modpack()
-                .id()
-                .split('+')
-                .any(|part| part == northstar_journey_save_migration::PUZZLE_GYMS)
-                && !source
-                    .modpack_id
-                    .split('+')
-                    .any(|part| part == northstar_journey_save_migration::PUZZLE_GYMS)
-            {
-                metadata
-                    .gym_reentry
-                    .as_ref()
-                    .context("missing Gym arrivals")?
-                    .apply(&mut upgraded, None)?;
-            }
+            northstar_journey_save_migration::reenter_changed_gyms(
+                &metadata,
+                runtime.modpack().id(),
+                &source.modpack_id,
+                &mut upgraded,
+            )?;
             runtime.validate_save_state_for_runtime_pack(&upgraded)?;
             Ok(upgraded)
         }) else {

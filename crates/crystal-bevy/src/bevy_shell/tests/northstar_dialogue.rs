@@ -67,20 +67,6 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
     } else {
         Value::Null
     };
-    let puzzle = runtime
-        .modpack()
-        .id()
-        .split('+')
-        .any(|part| part == "northstar-puzzle-gyms-v1")
-        .then(|| story["gym_puzzle_dialogue"][id][label].as_array())
-        .flatten();
-    let gym = runtime
-        .modpack()
-        .id()
-        .split('+')
-        .any(|part| part == "northstar-gyms-v1")
-        .then(|| story["gym_spotlight_dialogue"][id][label].as_array())
-        .flatten();
     let boundary = runtime
         .modpack()
         .id()
@@ -108,7 +94,15 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
         .any(|part| part == "northstar-voices-v1")
         .then(|| pages_in(&story["voices"]["dialogue"], label))
         .flatten();
-    let reviewed = voices
+    let halls = runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == "northstar-halls-v1")
+        .then(|| pages_in(&story["gym_halls_dialogue"], label))
+        .flatten();
+    let reviewed = halls
+        .or(voices)
         .or_else(|| {
             field_notes
                 .then(|| {
@@ -120,8 +114,6 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
         })
         .or_else(|| pages_in(&reed, label))
         .or(boundary)
-        .or(puzzle)
-        .or(gym)
         .or_else(|| {
             if evidence_opens_rescue(runtime) {
                 pages_in(&story["story_flow_revision"]["dialogue"], label)
@@ -176,6 +168,22 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
                 .join("\n")
         })
         .collect()
+}
+
+/// Verifies each reviewed page in order in an interior conversation.
+pub(super) fn assert_authored_pages(
+    runtime: &CrystalRuntime,
+    map: &str,
+    transcript: &str,
+    label: &str,
+) {
+    let mut rest = transcript;
+    for page in canonical_pages(runtime, map, label) {
+        let (_, after) = rest
+            .split_once(&format!("{label}{page}\n"))
+            .unwrap_or_else(|| panic!("missing {label} page {page:?}: {transcript}"));
+        rest = after;
+    }
 }
 
 pub(super) fn acknowledge(c: &mut VisibleShellController, id: &str, label: &str, event: &str) {

@@ -192,10 +192,11 @@
           "id": "MnRochesterGym",
           "kind": "gym_1",
           "dimensions_metatiles": [
-            6,
+            10,
             9
           ],
-          "authoring_file": "gyms/overhaul-20261117/rochester.json"
+          "native_constant": "MN_ROCHESTER_GYM",
+          "authoring_file": "gyms/halls.json"
         },
         {
           "id": "MnRochesterClerkHouse",
@@ -298,11 +299,11 @@
           "id": "MnMankatoGym",
           "kind": "gym_2",
           "dimensions_metatiles": [
-            8,
+            10,
             10
           ],
-          "gym_revision_file": "gyms/mankato-terraces.json",
-          "authoring_file": "gyms/overhaul-20261117/mankato.json"
+          "native_constant": "MN_MANKATO_GYM",
+          "authoring_file": "gyms/halls.json"
         }
       ],
       "walkable_destinations": [
@@ -381,56 +382,11 @@
           "id": "MnMinneapolisGym",
           "kind": "gym_3",
           "dimensions_metatiles": [
-            7,
+            9,
             11
           ],
           "native_constant": "MN_MINNEAPOLIS_GYM",
-          "template": "installed_native",
-          "tileset": "mn_gym_3",
-          "border_block": 0,
-          "rows": [],
-          "passive_arrival": {
-            "index": 3,
-            "tile": [
-              4,
-              15
-            ]
-          },
-          "exits": [
-            {
-              "index": 1,
-              "tile": [
-                4,
-                17
-              ],
-              "target": "MnMinneapolis",
-              "target_warp": 4
-            },
-            {
-              "index": 2,
-              "tile": [
-                5,
-                17
-              ],
-              "target": "MnMinneapolis",
-              "target_warp": 4
-            }
-          ],
-          "residents": [],
-          "signs": [],
-          "pc": null,
-          "source_reference": {
-            "pack": "content-packs/minnesota-gyms-minneapolis.crystalpack",
-            "file_sha256": "4facc79c0078ecc3648794a7dd42e07f8ff72852573545e4cce1839ce10ae206",
-            "native_content_sha256": "895908cb2cc75dd4b716aa1d51f5da288a41adc76e26bc11c69440e9063b67f9",
-            "hash_excludes": [
-              "events.warps",
-              "map_event_section_commands.warp_event"
-            ],
-            "status": "Canonical original-style switch-pair gym. The city binds its two carpets and passive arrival while preserving terrain, actors, puzzle, parties and rewards."
-          },
-          "gym_revision_file": "gyms/minneapolis-circuit.json",
-          "authoring_file": "gyms/overhaul-20261117/minneapolis.json"
+          "authoring_file": "gyms/halls.json"
         },
         {
           "id": "MnMinneapolisMart",
@@ -952,75 +908,13 @@
         },
         {
           "id": "MnStPaulGym",
-          "kind": "canonical_gym_reference",
+          "kind": "gym_4",
           "dimensions_metatiles": [
-            9,
-            12
+            16,
+            9
           ],
-          "authoring_file": "gyms/overhaul-20261117/st-paul.json",
-          "tileset": "mn_gym_4",
           "native_constant": "MN_ST_PAUL_GYM",
-          "source_reference": {
-            "path": "planning/minnesota/gyms/interiors.json",
-            "gym_id": "MnStPaulGym",
-            "file_sha256": "441d1312d8e94080c7bae58fe93d0dfce3be3dfabf9094c107064ec56c6ecbb7",
-            "room_sha256": "95215c67f1fa16dc7baaf13cc480da9272e7f6689152ea216a7fb3c737378eb4",
-            "native_builder": "gym_art::install + gym_publication::room + gym_scripts",
-            "symbol_blocks": {
-              "#": "00",
-              ".": "01",
-              "L": "02",
-              "M": "03",
-              "R": "04",
-              "W": "05",
-              "X": "06",
-              "j": "07",
-              "p": "08",
-              "s": "09",
-              "u": "0a",
-              "v": "0b"
-            }
-          },
-          "exits": [
-            [
-              2,
-              19
-            ],
-            [
-              3,
-              19
-            ]
-          ],
-          "passive_arrival": {
-            "index": 3,
-            "tile": [
-              2,
-              17
-            ]
-          },
-          "exterior_return_warp": 10,
-          "exit_warps": [
-            {
-              "index": 1,
-              "tile": [
-                2,
-                19
-              ],
-              "target": "MnStPaul",
-              "target_warp": 10
-            },
-            {
-              "index": 2,
-              "tile": [
-                3,
-                19
-              ],
-              "target": "MnStPaul",
-              "target_warp": 10
-            }
-          ],
-          "source_behavior": "Resolve the canonical four-room pad gym and preserve terrain, actors, parties, puzzle and reward. Bind only carpet/passive records 1..3 to city return 10; preserve all eight internal pad records 4..11 and callbacks.",
-          "gym_revision_file": "gyms/st-paul-loop.json"
+          "authoring_file": "gyms/halls.json"
         },
         {
           "id": "MnStPaulCapitolHall",
@@ -1526,120 +1420,13 @@
         },
         {
           "id": "MnStCloudGym",
-          "kind": "canonical_gym_reference",
+          "kind": "gym_5",
           "dimensions_metatiles": [
-            9,
+            11,
             9
           ],
-          "authoring_file": "gyms/continuation-20261117/st-cloud.json",
-          "clear_arrival": [
-            4,
-            15
-          ],
-          "passive_arrival": {
-            "index": 3,
-            "tile": [
-              4,
-              15
-            ],
-            "collision": "FLOOR"
-          },
-          "exits": [
-            {
-              "index": 1,
-              "tile": [
-                4,
-                17
-              ],
-              "target": "MnStCloud",
-              "target_warp": 6,
-              "collision": "WARP_CARPET_DOWN"
-            },
-            {
-              "index": 2,
-              "tile": [
-                5,
-                17
-              ],
-              "target": "MnStCloud",
-              "target_warp": 6,
-              "collision": "WARP_CARPET_DOWN"
-            }
-          ],
           "native_constant": "MN_ST_CLOUD_GYM",
-          "tileset": "mn_gym_5",
-          "source_reference": {
-            "path": "planning/minnesota/gyms/continuation-20261117/st-cloud.json",
-            "gym_id": "MnStCloudGym",
-            "room_sha256": "55aa116a4ba41a4d6b75d880c9f5cac7a5fb4b270fbff720f27177262649f950",
-            "file_sha256_informational": "ea17af263f1bacae7518c35b6ac6fa7b3e47f6af05cdf915854fe8a88a3c9806",
-            "symbol_blocks": {
-              "#": "00",
-              ".": "01",
-              "<": "02",
-              ">": "03",
-              "C": "04",
-              "G": "05",
-              "L": "06",
-              "M": "07",
-              "R": "08",
-              "[": "09",
-              "]": "0a",
-              "b": "0b",
-              "d": "0c",
-              "s": "0d",
-              "t": "0e",
-              "w": "0f"
-            },
-            "native_builder": "gym_art::install + northstar_gym_rooms::install",
-            "scope": "Selected interior geometry and physical controls. story-pokemon.json owns the installed regional teams."
-          },
-          "status": "Selected local shared-relay course with native exterior door bindings.",
-          "source_behavior": "Wyrel qualifies the lower bank. Either reverse the shared relay to WEST on the far bank or win Hallen's optional catwalk battle to reach Saven and TM_SWIFT.",
-          "native_rebinding_contract": "Keep warp indices 1 and 2 paired to the MnStCloud exterior warp 6. Exterior door 5 targets interior passive warp 3.",
-          "viewpoints": [
-            {
-              "id": "entry",
-              "tile": [
-                4,
-                15
-              ],
-              "phase": "ARRIVAL_CLOSED"
-            },
-            {
-              "id": "east-relay",
-              "tile": [
-                7,
-                11
-              ],
-              "phase": "EVENT_MN_GYM_5_V2_RELAY_EAST"
-            },
-            {
-              "id": "west-relay",
-              "tile": [
-                13,
-                3
-              ],
-              "phase": "EVENT_MN_GYM_5_V2_RELAY_WEST"
-            },
-            {
-              "id": "earned-catwalk",
-              "tile": [
-                11,
-                6
-              ],
-              "phase": "EVENT_MN_GYM_5_TRAINER_2_DEFEATED"
-            },
-            {
-              "id": "leader-bank",
-              "tile": [
-                3,
-                4
-              ],
-              "phase": "EVENT_MN_GYM_5_V2_RELAY_WEST"
-            }
-          ],
-          "gym_revision_file": "gyms/continuation-20261117/st-cloud-contract.json"
+          "authoring_file": "gyms/halls.json"
         },
         {
           "id": "MnStCloudStation",
@@ -1752,11 +1539,11 @@
           "id": "MnBrainerdGym",
           "kind": "gym_6",
           "dimensions_metatiles": [
-            5,
-            8
+            9,
+            7
           ],
-          "gym_revision_file": "gyms/continuation-20261117/brainerd-contract.json",
-          "authoring_file": "gyms/overhaul-20261117/brainerd.json"
+          "native_constant": "MN_BRAINERD_GYM",
+          "authoring_file": "gyms/halls.json"
         },
         {
           "id": "MnBrainerdRangerStation",
@@ -1950,11 +1737,11 @@
           "id": "MnBemidjiGym",
           "kind": "gym_7",
           "dimensions_metatiles": [
-            6,
+            9,
             10
           ],
-          "gym_revision_file": "gyms/continuation-20261117/bemidji-contract.json",
-          "authoring_file": "gyms/continuation-20261117/bemidji.json"
+          "native_constant": "MN_BEMIDJI_GYM",
+          "authoring_file": "gyms/halls.json"
         },
         {
           "id": "MnBemidjiShelfHouse",
@@ -2152,144 +1939,13 @@
         },
         {
           "id": "MnDuluthGym",
-          "kind": "canonical_gym_reference",
+          "kind": "gym_8",
           "dimensions_metatiles": [
-            7,
+            9,
             10
           ],
-          "authoring_file": "gyms/overhaul-20261117/duluth.json",
-          "clear_arrival": [
-            6,
-            17
-          ],
-          "passive_arrival": {
-            "index": 3,
-            "tile": [
-              6,
-              17
-            ],
-            "collision": "FLOOR"
-          },
-          "exits": [
-            {
-              "index": 1,
-              "tile": [
-                6,
-                19
-              ],
-              "target": "MnDuluth",
-              "target_warp": 4,
-              "collision": "WARP_CARPET_DOWN"
-            },
-            {
-              "index": 2,
-              "tile": [
-                7,
-                19
-              ],
-              "target": "MnDuluth",
-              "target_warp": 4,
-              "collision": "WARP_CARPET_DOWN"
-            }
-          ],
           "native_constant": "MN_DULUTH_GYM",
-          "tileset": "mn_gym_8",
-          "source_reference": {
-            "path": "planning/minnesota/gyms/interiors.json",
-            "gym_id": "MnDuluthGym",
-            "room_sha256": "1e16fc8a72cff43af098f8f630e2ef9cece5df1c877f74e8c25a1098c0cc1f68",
-            "file_sha256_informational": "441d1312d8e94080c7bae58fe93d0dfce3be3dfabf9094c107064ec56c6ecbb7",
-            "symbol_blocks": {
-              "#": "00",
-              ".": "01",
-              "B": "02",
-              "I": "03",
-              "L": "04",
-              "R": "05",
-              "V": "06",
-              "W": "07",
-              "X": "08",
-              "Y": "09",
-              "Z": "0a",
-              "a": "0b",
-              "b": "0c",
-              "l": "0d",
-              "r": "0e",
-              "s": "0f"
-            },
-            "native_builder": "gym_art::install + gym_publication::room + gym_scripts",
-            "scope": "Canonical Gym8 object alone is authoritative; unrelated gyms and whole-file metadata do not invalidate this reference."
-          },
-          "status": "Canonical 7x10 ice-course remake and native Duluth facade published and controller-verified, including earned badge8 and receiver acknowledgement after explicit upstream fixtures.",
-          "native_rebinding_contract": "Preserve canonical Gym8 module rows, art, objects, flags, scripts, parties, TM and warp indices. Root must retarget existing review-hall destinations on native warp indices1,2,3 to MN_DULUTH passive exterior warp4; exterior gym door3 continues targeting native room passive3.",
-          "source_behavior": "Resolve canonical Gym8 directly. No alternative rows, art, residents, party, stations, gates or reward are owned by this city source.",
-          "viewpoints": [
-            {
-              "id": "arrival",
-              "tile": [
-                6,
-                17
-              ],
-              "phase": "ARRIVAL_CLOSED"
-            },
-            {
-              "id": "west-ice-launch",
-              "tile": [
-                2,
-                16
-              ],
-              "phase": "ARRIVAL_CLOSED"
-            },
-            {
-              "id": "west-ice-stop",
-              "tile": [
-                2,
-                8
-              ],
-              "phase": "ARRIVAL_CLOSED"
-            },
-            {
-              "id": "west-patch",
-              "tile": [
-                4,
-                8
-              ],
-              "phase": "ARRIVAL_CLOSED"
-            },
-            {
-              "id": "east-ice-launch",
-              "tile": [
-                11,
-                16
-              ],
-              "phase": "MN_GYM_8_TRAINER_1"
-            },
-            {
-              "id": "east-patch",
-              "tile": [
-                9,
-                10
-              ],
-              "phase": "MN_GYM_8_TRAINER_1"
-            },
-            {
-              "id": "cross-passage",
-              "tile": [
-                6,
-                7
-              ],
-              "phase": "MN_GYM_8_TRAINER_2"
-            },
-            {
-              "id": "leader",
-              "tile": [
-                7,
-                3
-              ],
-              "phase": "MN_GYM_8_TRAINER_3"
-            }
-          ],
-          "gym_revision_file": "gyms/duluth-gold-gates.json"
+          "authoring_file": "gyms/halls.json"
         },
         {
           "id": "MnDuluthHarborWorkshop",
@@ -12742,7 +12398,6 @@
     "content_identity": "0a93aeca89fb76e46eb17cf3b1941aeea53d9c2ff6fcfe0b7ab8fe7866c9bf80",
     "map_count": 743,
     "runbook": "docs/game-content.md#minnesota-gym-and-cave-overhaul",
-    "gym_design": "planning/minnesota/gyms/overhaul-20261117/README.md",
     "cave_design": "planning/minnesota/caves/overhaul-20261117/README.md",
     "status": "Selected locally. Eight Gyms and five cave rooms rebuilt and statically reviewed. All 18 supporting Gym trainers and three added cave trainers use native sight encounters; leaders require conversation. Pure migration/cave tests, all-target asset/runtime Clippy, native art comparisons, geometry checks and all 602 audio checks pass. No gameplay, controller journeys or client launches. Production publication is pending.",
     "hosted_pack_sha256": "e33f90aaa3fde37b24af9d0afdd8a2173cf4d1977ffa116e2dc154e0dedbd080",
@@ -12756,7 +12411,6 @@
     "content_identity": "1cd664f35594c693a87a68e25c2430a0ad24a814cd1959bf198678dd340c8149",
     "map_count": 743,
     "runbook": "docs/game-content.md#minnesota-gym-and-cave-overhaul",
-    "gym_design": "planning/minnesota/gyms/continuation-20261117/README.md",
     "cave_design": "planning/minnesota/caves/continuation-20261117/README.md",
     "status": "Reviewed locally as the parent of regional_floorplans_revision. Eight Gyms and eight caves passed compiled native geometry, actor, reward, text and art checks.",
     "hosted_pack_sha256": "c0a19e3336c77920a119c7996601aca7f3962cc9b56eca84087ca1d29b1e335a",
@@ -13627,12 +13281,9 @@
     "parent_pack_sha256": "d5d6c970ef2782882177f4d0285ab22c143603ee8ee82c043f7475ce4582016a",
     "pack": "content-packs/minnesota-gym-walk-v01.crystalpack",
     "pack_sha256": "8ea74037ccfdd689232349729676462653a18f1f07ecf685d614b7a47eefb12a",
-    "build_recipe": "planning/minnesota/revisions/gym-walk-v01/field-build.json",
-    "build_recipe_sha256": "38ff01f89c50ab8e647e7c0b9c62387e30cb43e1b2a3e92d9ab0551573da5439",
     "content_identity": "0d52a1dcbe08929248cc59147d497103548d174da2220709e03accd490168699",
     "map_count": 743,
-    "changed_maps_from_parent": 6,
-    "runbook": "revisions/gym-walk-v01/README.md"
+    "changed_maps_from_parent": 6
   },
   "gym_walk_intro_revision": {
     "kind": "campaign_review",
@@ -13641,12 +13292,9 @@
     "parent_pack_sha256": "feb0ca07288d085537c0f9bef2f763e9bcfb1a4ac1428286490bb2ad31868b17",
     "pack": "content-packs/minnesota-intro-gym-walk-v01.crystalpack",
     "pack_sha256": "f6ea6d7c5972166258ec3b8cf97f58208e12f1def06f594fd7f2a884e09cadca",
-    "build_recipe": "planning/minnesota/revisions/gym-walk-v01/intro-build.json",
-    "build_recipe_sha256": "cec42bbcb31fd7aaa1571bbb51a1409ace8e026aadb11736b6669a165cbc2501",
     "content_identity": "ef670632c09b44f703f68524b1e869e5dad58590da7c9e035c19f1c6272db494",
     "map_count": 745,
-    "changed_maps_from_parent": 6,
-    "runbook": "revisions/gym-walk-v01/README.md"
+    "changed_maps_from_parent": 6
   },
   "cave_returns_field_revision": {
     "kind": "campaign_review",

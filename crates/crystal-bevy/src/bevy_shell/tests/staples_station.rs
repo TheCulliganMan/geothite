@@ -54,7 +54,7 @@ fn other_flags(c: &VisibleShellController) -> Value {
 
 fn enter(c: &mut VisibleShellController, r: &CrystalRuntime) {
     walk(c, r, (13, 7));
-    at(c, ROOM, (9, 15));
+    at(c, ROOM, (9, 16));
     assert!(visited(c), "actual room entry records Staples alone");
 }
 

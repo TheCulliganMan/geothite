@@ -360,7 +360,7 @@ fn answer(c: &mut VisibleShellController, yes: bool) {
 fn grand_rapids_controller_requires_both_win_and_recovered_evidence() {
     for (win, recovered) in [(false, false), (true, false), (false, true)] {
         let (root, runtime, mut c) = fixture(win, recovered);
-        enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 17));
+        enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 18));
         walk(&mut c, &runtime, (11, 10));
         let before = c.shell.shell.session().state().clone();
         talk(&mut c, GameButton::Up);
@@ -384,7 +384,7 @@ fn grand_rapids_controller_requires_both_win_and_recovered_evidence() {
 #[ignore = "requires published external Grand Rapids story pack"]
 fn grand_rapids_controller_decline_continue_retry_acknowledgment_and_repeat() {
     let (root, runtime, mut c) = fixture(true, true);
-    enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 17));
+    enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 18));
     walk(&mut c, &runtime, (11, 10));
     let before = c.snapshot().expect("pre-handover");
     let state = c.shell.shell.session().state();
@@ -429,7 +429,7 @@ fn grand_rapids_controller_decline_continue_retry_acknowledgment_and_repeat() {
     assert!(finish(&mut c).contains("MnGrandRapidsDepotDoneText"));
     for carpet in [(12, 19), (13, 19)] {
         exit(&mut c, &runtime, carpet, frontage(&runtime, DEPOT));
-        enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 17));
+        enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 18));
         walk(&mut c, &runtime, (11, 10));
         talk(&mut c, GameButton::Up);
         assert!(finish(&mut c).contains("MnGrandRapidsDepotDoneText"));
@@ -725,7 +725,7 @@ fn grand_rapids_controller_handover_releases_real_r10_and_both_seams_survive_con
         "MnGrandRapidsEastCheckEvidenceText",
     );
     at(&mut c, TOWN, (43, 24));
-    enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 17));
+    enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 18));
     walk(&mut c, &runtime, (11, 10));
     offer(&mut c);
     answer(&mut c, true);

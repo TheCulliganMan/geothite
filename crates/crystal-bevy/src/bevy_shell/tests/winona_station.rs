@@ -37,7 +37,7 @@ fn enter(c: &mut VisibleShellController, r: &CrystalRuntime) {
     assert_eq!(snapshot.overworld.map_name, ROOM);
     assert_eq!(
         (snapshot.overworld.tile.x, snapshot.overworld.tile.y),
-        (11, 15)
+        (11, 16)
     );
     assert!(flag(c, VISITED));
 }

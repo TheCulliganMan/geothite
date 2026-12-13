@@ -11,6 +11,10 @@ use sha2::{Digest, Sha256};
 #[path = "build/cast_sources.rs"]
 mod cast_sources;
 
+#[path = "src/cast_pixels.rs"]
+#[expect(dead_code, reason = "only portrait decoding is needed at build time")]
+mod cast_pixels;
+
 #[derive(Deserialize)]
 struct Portrait {
     id: String,
@@ -48,6 +52,7 @@ impl Portrait {
 fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build/cast_sources.rs");
+    println!("cargo:rerun-if-changed=src/cast_pixels.rs");
     let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?).join("../..");
     let out = PathBuf::from(std::env::var("OUT_DIR")?);
     let npcs = root.join("planning/minnesota/npcs");
@@ -64,14 +69,42 @@ fn main() -> Result<()> {
         let indexed: Portrait =
             cast_sources::read(&npcs.join(format!("northstar-v01/cast/{id}.json")))?;
         ensure!(indexed.id == id, "unexpected portrait for {id}");
-        let hashes = [old.fingerprint()?, indexed.fingerprint()?];
+        let hashes = vec![old.fingerprint()?, indexed.fingerprint()?];
         ensure!(portraits.insert(id, hashes).is_none(), "duplicate portrait");
     }
+    // Josie joined after Cast, with only one native bank and a transparent
+    // companion made from the same three visible inks.
+    let friend: Portrait =
+        cast_sources::read(&npcs.join(
+            "regional-trainers-v01/field-repairs/11-trail-photographer/native-pixels-v2.json",
+        ))?;
+    let hash = friend.fingerprint()?;
+    portraits.insert(friend.id, vec![hash]);
+
+    let updated = npcs.join("northstar-v03/portraits");
+    println!("cargo:rerun-if-changed={}", updated.display());
     let mut source = String::from("&[\n");
     for (id, hashes) in portraits {
-        let path = format!("/../../planning/minnesota/npcs/northstar-v02/portraits/{id}.json");
+        let file = format!("{id}.json");
+        let previous = npcs.join("northstar-v02/portraits").join(&file);
+        let current = updated.join(&file);
+        // Only the latest drawing is bundled. Preserve the exact RGBA
+        // fingerprint of the superseded color sheet for existing packs.
+        let mut color_hash: Option<[u8; 32]> = None;
+        let path = if current.is_file() {
+            if previous.is_file() {
+                println!("cargo:rerun-if-changed={}", previous.display());
+                let pixels = cast_pixels::portrait(&id, &fs::read(previous)?)?;
+                color_hash = Some(Sha256::digest(pixels.as_flattened()).into());
+            }
+            current
+        } else {
+            previous
+        };
+        println!("cargo:rerun-if-changed={}", path.display());
+        cast_pixels::portrait(&id, &fs::read(&path)?)?;
         source.push_str(&format!(
-            "Revision {{ id: {id:?}, hashes: {hashes:?}, art: include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), {path:?})) }},\n"
+            "Revision {{ id: {id:?}, hashes: &{hashes:?}, color_hash: {color_hash:?}, art: include_bytes!({path:?}) }},\n"
         ));
     }
     source.push_str("]\n");

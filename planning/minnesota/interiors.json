@@ -286,40 +286,39 @@
       "interior": "MnRochesterGym",
       "parent": "MnRochester",
       "arrival_core": [
-        6,
-        11
+        12,
+        15
       ],
       "return_trigger_core": [
-        6,
-        13
+        12,
+        17
       ],
-      "exterior_door_status": "Published two-switch revision: 7x7 room, arrival3 at (6,11), both carpets return through existing Rochester return6. Literal controls, trainer requirements and both actual city returns pass; see gyms/rochester-gates.md.",
+      "exterior_door_status": "The city door leads to arrival 3. Both carpets return to the same street tile.",
       "reserved_town_district": "west civic street",
       "requires_real_collision_check": true,
-      "source_file": "towns/MnRochester.gates.json",
+      "source_file": "gyms/halls.json",
       "source_room_id": "MnRochesterGym",
       "arrival_warp_index": 3,
       "return_triggers_core": [
         [
-          6,
-          13
+          12,
+          17
         ],
         [
-          7,
-          13
+          13,
+          17
         ]
       ],
       "exterior_door_core": [
-        30,
-        23
+        26,
+        17
       ],
       "exterior_safe_return_core": [
-        30,
-        24
+        26,
+        18
       ],
       "exterior_warp_index": 5,
-      "exterior_return_warp_index": 6,
-      "revision_source_file": "gyms/rochester-gates.json"
+      "exterior_return_warp_index": 6
     },
     {
       "interior": "MnMankatoPokecenter1F",
@@ -408,10 +407,10 @@
         6,
         19
       ],
-      "exterior_door_status": "Published sand-terrace revision: visible stairs behind wooden gates, required native downward hop, ordinary retreat and both unchanged city carpets. Literal Bayleef/Pidgey course and native hop views pass; see gyms/mankato-terraces.md.",
+      "exterior_door_status": "The city door leads to arrival 3. Both carpets return to the same street tile.",
       "reserved_town_district": "west upper terrace",
       "requires_real_collision_check": true,
-      "source_file": "towns/MnMankato.json",
+      "source_file": "gyms/halls.json",
       "source_room_id": "MnMankatoGym",
       "arrival_warp_index": 3,
       "return_triggers_core": [
@@ -433,8 +432,7 @@
         12
       ],
       "exterior_warp_index": 5,
-      "exterior_return_warp_index": 6,
-      "revision_source_file": "gyms/mankato-terraces.json"
+      "exterior_return_warp_index": 6
     },
     {
       "interior": "MnMinneapolisPokecenter1F",
@@ -518,24 +516,24 @@
       "interior": "MnMinneapolisGym",
       "parent": "MnMinneapolis",
       "arrival_core": [
-        4,
-        15
+        6,
+        19
       ],
       "return_trigger_core": [
-        4,
-        17
+        6,
+        21
       ],
-      "exterior_door_status": "NATIVE VERIFIED: actual facade, passive arrival and paired carpets published; production controller verifies entry/return. See playable/minneapolis.md.",
+      "exterior_door_status": "The city door leads to arrival 3. Both carpets return to the same street tile.",
       "reserved_town_district": "west civic street",
       "requires_real_collision_check": true,
       "return_triggers_core": [
         [
-          4,
-          17
+          6,
+          21
         ],
         [
-          5,
-          17
+          7,
+          21
         ]
       ],
       "exterior_door_core": [
@@ -550,9 +548,8 @@
       "arrival_warp_index": 3,
       "exterior_warp_index": 3,
       "exterior_return_warp_index": 4,
-      "source_file": "towns/MnMinneapolis.json",
-      "source_room_id": "MnMinneapolisGym",
-      "revision_source_file": "gyms/minneapolis-circuit.json"
+      "source_file": "gyms/halls.json",
+      "source_room_id": "MnMinneapolisGym"
     },
     {
       "interior": "MnStPaulPokecenter1F",
@@ -634,26 +631,26 @@
       "interior": "MnStPaulGym",
       "parent": "MnStPaul",
       "arrival_core": [
-        2,
-        17
+        14,
+        15
       ],
       "return_trigger_core": [
-        2,
-        19
+        14,
+        17
       ],
-      "exterior_door_status": "Native facade/passive arrival/all room carpets published and production-controller verified. Gym4 retains all four internal pad pairs. Depot quest/rail remain unfinished; see playable/st-paul.md.",
+      "exterior_door_status": "The city door leads to arrival 3. Both carpets return to the same street tile.",
       "reserved_town_district": "west civic street",
       "requires_real_collision_check": true,
-      "source_file": "towns/MnStPaul.json",
+      "source_file": "gyms/halls.json",
       "source_room_id": "MnStPaulGym",
       "return_triggers_core": [
         [
-          2,
-          19
+          14,
+          17
         ],
         [
-          3,
-          19
+          15,
+          17
         ]
       ],
       "arrival_warp_index": 3,
@@ -666,8 +663,7 @@
         32
       ],
       "exterior_warp_index": 9,
-      "exterior_return_warp_index": 10,
-      "revision_source_file": "gyms/st-paul-loop.json"
+      "exterior_return_warp_index": 10
     },
     {
       "interior": "MnStCloudPokecenter1F",
@@ -750,25 +746,25 @@
       "parent": "MnStCloud",
       "arrival_core": [
         4,
-        19
+        15
       ],
       "return_trigger_core": [
         4,
-        21
+        17
       ],
-      "exterior_door_status": "Native facade/passive arrival/both carpets and production-controller course verified. Station rail remains unfinished; see playable/st-cloud.md.",
+      "exterior_door_status": "The city door leads to arrival 3. Both carpets return to the same street tile.",
       "reserved_town_district": "west civic street",
       "requires_real_collision_check": true,
-      "source_file": "towns/MnStCloud.json",
+      "source_file": "gyms/halls.json",
       "source_room_id": "MnStCloudGym",
       "return_triggers_core": [
         [
           4,
-          21
+          17
         ],
         [
           5,
-          21
+          17
         ]
       ],
       "arrival_warp_index": 3,
@@ -781,8 +777,7 @@
         28
       ],
       "exterior_warp_index": 5,
-      "exterior_return_warp_index": 6,
-      "revision_source_file": "gyms/st-cloud-arrows.json"
+      "exterior_return_warp_index": 6
     },
     {
       "interior": "MnBrainerdPokecenter1F",
@@ -864,27 +859,27 @@
       "interior": "MnBrainerdGym",
       "parent": "MnBrainerd",
       "arrival_core": [
-        4,
-        14
+        8,
+        12
       ],
       "return_trigger_core": [
-        4,
-        15
+        8,
+        13
       ],
-      "exterior_door_status": "Exact authored city door5 and passive6; native binding must reuse the canonical gym room.",
+      "exterior_door_status": "The city door leads to arrival 3. Both carpets return to the same street tile.",
       "reserved_town_district": "west civic street",
       "requires_real_collision_check": true,
       "return_triggers_core": [
         [
-          4,
-          15
+          8,
+          13
         ],
         [
-          5,
-          15
+          9,
+          13
         ]
       ],
-      "source_file": "towns/MnBrainerd.json",
+      "source_file": "gyms/halls.json",
       "source_room_id": "MnBrainerdGym",
       "exterior_door_core": [
         12,
@@ -896,7 +891,6 @@
       ],
       "exterior_warp_index": 5,
       "exterior_return_warp_index": 6,
-      "revision_source_file": "gyms/brainerd-winch.json",
       "arrival_warp_index": 3,
       "interior_passive_arrival_warp": 3
     },
@@ -987,10 +981,9 @@
         4,
         19
       ],
-      "exterior_door_status": "Select a complete authenticated source facade, then freeze its core door and safe exterior floor in this record before export.",
+      "exterior_door_status": "The city door leads to arrival 3. Both carpets return to the same street tile.",
       "reserved_town_district": "west civic street",
       "requires_real_collision_check": true,
-      "revision_source_file": "gyms/bemidji-return.json",
       "arrival_warp_index": 3,
       "interior_passive_arrival_warp": 3,
       "return_triggers_core": [
@@ -1002,7 +995,19 @@
           5,
           19
         ]
-      ]
+      ],
+      "source_file": "gyms/halls.json",
+      "source_room_id": "MnBemidjiGym",
+      "exterior_door_core": [
+        10,
+        9
+      ],
+      "exterior_safe_return_core": [
+        10,
+        10
+      ],
+      "exterior_warp_index": 1,
+      "exterior_return_warp_index": 2
     },
     {
       "interior": "MnGrandRapidsPokecenter1F",
@@ -1207,10 +1212,10 @@
         6,
         19
       ],
-      "exterior_door_status": "Exact authored native DOOR quadrant and reciprocal passive FLOOR contract; consult city runbook for publication/controller status.",
+      "exterior_door_status": "The city door leads to arrival 3. Both carpets return to the same street tile.",
       "reserved_town_district": "west civic street",
       "requires_real_collision_check": true,
-      "source_file": "towns/MnDuluth.json",
+      "source_file": "gyms/halls.json",
       "source_room_id": "MnDuluthGym",
       "return_triggers_core": [
         [
@@ -1225,15 +1230,14 @@
       "arrival_warp_index": 3,
       "exterior_door_core": [
         48,
-        35
+        31
       ],
       "exterior_safe_return_core": [
         48,
-        36
+        32
       ],
       "exterior_warp_index": 3,
-      "exterior_return_warp_index": 4,
-      "revision_source_file": "gyms/duluth-gold-gates.json"
+      "exterior_return_warp_index": 4
     },
     {
       "interior": "MnDuluthHarborWorkshop",

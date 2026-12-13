@@ -3,6 +3,30 @@
 /// Campaign marker for editions containing the photography trip.
 pub const MANIFEST: &str = "northstar-friend-v1";
 
+/// Lifeline v01 archive and content hashes, standard followed by hosted.
+pub const LIFELINE: [(&str, &str); 2] = [
+    (
+        "b49642fd92d9a44b55cc98d69fc857298c7cf2cd0eeaa3e7fd0dd91a21d79c9c",
+        "29d6697f24f15d8cdf8daac27808272e194a885dab947739b4270f08baf2fc0d",
+    ),
+    (
+        "4842e5648fea2ad5ce22cbbad9847669444ca04287d4d764a954fd6efe917ae4",
+        "64b0a084883f1dba2ac8b781ed66cf11af1e57298d410b9ef895c800f7442ad3",
+    ),
+];
+
+/// Curtain v01 archive and content hashes, standard followed by hosted.
+pub const CURTAIN: [(&str, &str); 2] = [
+    (
+        "87003f433de086ce71522ebdb508448fa4bd885e13d19ee169c93f4cf2a93239",
+        "7825e6d68b6db9a5c1693d8d8d0fb8f856fc016229c7f1881097250e7afd87c7",
+    ),
+    (
+        "c6a9bb67bc7f02e323fc434ab553bb4defc7e93887d6005f1a05b903af321608",
+        "d33af33605d50b51331b12ead5c9f42eb6a722f5246692648f3ac7cdb141913d",
+    ),
+];
+
 /// Nightfall v01 archive and content hashes, standard followed by hosted.
 pub const NIGHTFALL: [(&str, &str); 2] = [
     (

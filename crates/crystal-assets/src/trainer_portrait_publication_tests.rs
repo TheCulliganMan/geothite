@@ -93,6 +93,96 @@ fn overrides_isolate_exact_ids_without_changing_shared_classes_or_art() -> Resul
 }
 
 #[test]
+fn minneapolis_cyclists_use_their_original_banks_only_for_display() -> Result<()> {
+    use crate::minnesota_native_npc;
+
+    let mut files = BTreeMap::new();
+    for source in [
+        include_str!(
+            "../../../planning/minnesota/npcs/portrait-cast-v01/camper/native-pixels-v1.json"
+        ),
+        include_str!(
+            "../../../planning/minnesota/npcs/portrait-cast-v01/picnicker/native-pixels-v1.json"
+        ),
+    ] {
+        files.extend(crate::encode_trainer_battle_native(source)?);
+    }
+    for source in [
+        include_str!(
+            "../../../planning/minnesota/npcs/city-cyclists-v01/01-commuter/native-pixels-v2.json"
+        ),
+        include_str!(
+            "../../../planning/minnesota/npcs/city-cyclists-v01/02-city-rider/native-pixels-v1.json"
+        ),
+    ] {
+        files.extend(minnesota_native_npc::compile(source, None)?);
+    }
+    let mut catalog = catalog();
+    let mut trainers = BTreeMap::new();
+    for number in 1..=19 {
+        let id = format!("MN_EXTRA_MPLS_CYCLE_{number:02}");
+        let class = if number % 2 == 1 {
+            "CAMPER"
+        } else {
+            "PICNICKER"
+        };
+        let portrait = format!("mn_portrait_{}", class.to_ascii_lowercase());
+        let mut trainer = catalog
+            .get("MN_TEST_ONE")
+            .context("trainer fixture")?
+            .clone();
+        trainer.trainer_id.clone_from(&id);
+        class.clone_into(&mut trainer.trainer_class);
+        catalog.insert(trainer)?;
+        trainers.insert(id, json!({"trainer_class":class, "portrait":portrait}));
+    }
+    files.insert(
+        TRAINER_PORTRAIT_OVERRIDES_PATH.into(),
+        serde_json::to_vec(&json!({"schema_version":1,"trainers":trainers}))?,
+    );
+    let display = TrainerPortraitOverrides::for_display(&files, &catalog)?;
+    let authored = TrainerPortraitOverrides::from_runtime_files(&files, &catalog)?;
+    for number in 1..=18 {
+        let id = format!("MN_EXTRA_MPLS_CYCLE_{number:02}");
+        let (class, shared, rider) = if number % 2 == 1 {
+            ("CAMPER", "mn_portrait_camper", "mn_city_cyclist_m")
+        } else {
+            ("PICNICKER", "mn_portrait_picnicker", "mn_city_cyclist_f")
+        };
+        assert_eq!(display.resolve(&id, class), rider, "{id}");
+        assert_eq!(authored.resolve(&id, class), shared, "{id}");
+    }
+    assert_eq!(
+        display.resolve("MN_EXTRA_MPLS_CYCLE_19", "CAMPER"),
+        "mn_portrait_camper"
+    );
+    for path in [
+        "mn_portrait_camper.color.png",
+        "mn_portrait_camper.gbcpal",
+        "mn_city_cyclist_m.png",
+        "mn_city_cyclist_m.2bpp",
+    ] {
+        let mut edited = files.clone();
+        let bytes = edited
+            .entry(format!("gfx/trainers/{path}"))
+            .or_insert_with(|| vec![0]);
+        bytes[0] ^= 1;
+        let custom = TrainerPortraitOverrides::for_display(&edited, &catalog)?;
+        assert_eq!(
+            custom.resolve("MN_EXTRA_MPLS_CYCLE_01", "CAMPER"),
+            "mn_portrait_camper",
+            "{path}"
+        );
+        assert_eq!(
+            custom.resolve("MN_EXTRA_MPLS_CYCLE_02", "PICNICKER"),
+            "mn_city_cyclist_f",
+            "{path}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn publication_rejects_wrong_ids_classes_duplicates_collisions_and_stale_art() -> Result<()> {
     let (_root, files, plan) = fixture()?;
     let catalog = catalog();

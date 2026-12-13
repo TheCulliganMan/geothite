@@ -110,7 +110,7 @@ publication/room/geometry modules or gym controller tests.
 
 Initial city placement, level100 Mew, prior badges1–3, injury/empty PP and money
 are explicit local fixtures. These do not prove ordinary-party balance or an
-earned whole-region journey. Later [regional publication](eight-gyms.md) adds
+earned whole-region journey. Later regional publication adds
 St Cloud and all eight city-bound gyms. The [fourth-gym approach](gym-four-approach.md)
 also verifies actual Minneapolis/R04 arrival, earned third/fourth gym courses
 and return from an explicit local fixture; the earned whole journey remains open.

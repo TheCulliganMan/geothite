@@ -176,30 +176,6 @@ fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
     travel(c, GameButton::Down, CITY, door);
 }
 
-fn winch(c: &mut VisibleShellController, r: &CrystalRuntime, flag: &str) {
-    let router = &northstar_earned_gyms::design(r, 6)["routers"][0];
-    let at = super::point(&router["at"]);
-    for _ in 0..2 {
-        if event(c, flag) {
-            return;
-        }
-        interact(c, r, at);
-        if router["operator"].is_string() {
-            let choice = router["modes"]
-                .as_array()
-                .expect("published dock modes")
-                .iter()
-                .position(|mode| mode["event"] == flag)
-                .expect("dock direction");
-            super::choose(c, choice);
-        } else {
-            assert!(c.snapshot().expect("physical winch").ui.menu.is_none());
-        }
-        finish(c);
-    }
-    assert!(event(c, flag), "played dock control {flag}");
-}
-
 fn report(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
     let approach = ranger_approach(r);
     city_walk::walk(c, r, approach);
@@ -341,12 +317,6 @@ pub(super) fn lake() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                     "MnBrainerdGym",
                     northstar_earned_gyms::arrival(&r, 6),
                 );
-                if id == "MN_GYM_6_TRAINER_2" {
-                    winch(&mut c, &r, "EVENT_MN_GYM_6_WALK_CENTER");
-                } else if id == "MN_GYM_6" {
-                    winch(&mut c, &r, "EVENT_MN_GYM_6_WALK_LEFT");
-                    assert!(event(&c, "EVENT_MN_GYM_6_COURT_OPEN"));
-                }
                 interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 6, id));
                 if try_battle(&mut c, &r, id, &flag) {
                     northstar_earned_gyms::leave(&mut c, &r, 6, CITY, (12, 36));

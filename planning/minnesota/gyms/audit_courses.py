@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Audit all eight compiled Northstar walking courses without a game or a save.
 
-The graph assumes wins, a Cut user in Bemidji and the previous badge (parcel in
-Rochester). It retains trainer approach positions and checks the other branches
-of the leader scripts separately. This is a topology test, not a combat test.
+The graph assumes wins, a Cut user in Bemidji and the previous badge (parcel
+and Josie's bluff match in Rochester). It retains trainer approach
+positions and checks the other branches of the leader scripts separately.
 """
 
 import argparse
+import base64
 from collections import defaultdict, deque
 from functools import cache
 import json
@@ -25,30 +26,70 @@ D = lanes["D"]
 LAND = {"FLOOR", "ICE", "WARP_PANEL", "WARP_CARPET_DOWN", "WALK_LEFT", "WALK_RIGHT", "HOP_DOWN"}
 SOLID = {"WALL", "WATER", "WINDOW", "BOOKSHELF", "HEADBUTT_TREE", "CUT_TREE"}
 
-# Every listed combination must reach the leader. Include both the bypasses
-# and the routes that take the optional fights.
+# Every trainer counts, regardless of the order in which they are beaten.
 COURSES = [
-    ("Rochester", "ZEPHYR", "HEADBUTT", {(1,), (1, 2)}),
-    ("Mankato", "HIVE", "MUD_SLAP", {(1, 2)}),
-    ("Minneapolis", "PLAIN", "THUNDERPUNCH", {(1, 2)}),
-    ("StPaul", "FOG", "STEEL_WING", {(1,), (2,), (1, 2)}),
-    ("StCloud", "STORM", "SWIFT", {(1,), (1, 2)}),
-    ("Brainerd", "MINERAL", "RAIN_DANCE", {(1,), (2,), (1, 2)}),
-    ("Bemidji", "GLACIER", "GIGA_DRAIN", {(1, 2), (1, 2, 3)}),
-    ("Duluth", "RISING", "ICY_WIND", {(1, 2), (1, 2, 3)}),
+    ("Rochester", "ZEPHYR", "HEADBUTT"),
+    ("Mankato", "HIVE", "MUD_SLAP"),
+    ("Minneapolis", "PLAIN", "THUNDERPUNCH"),
+    ("StPaul", "FOG", "STEEL_WING"),
+    ("StCloud", "STORM", "SWIFT"),
+    ("Brainerd", "MINERAL", "RAIN_DANCE"),
+    ("Bemidji", "GLACIER", "GIGA_DRAIN"),
+    ("Duluth", "RISING", "ICY_WIND"),
 ]
 
-# Wall order is Sun, Moon, Star. Unused marks stay dark until the trial.
-PUZZLE_LAMPS = {
-    "Rochester": ("CLOCK", "MOON", "STAR"),
-    "Mankato": (None, "LOADED", "BALANCED"),
-    "Minneapolis": (None, "ISOLATED", None),
-    "StPaul": ("MINTED", "DIE", "BLANK"),
-    "StCloud": (None, "CROSSED", None),
-    "Brainerd": (None, "WEST_LOCK", "EAST_LOCK"),
-    "Bemidji": ("SUN", "MOON", "STAR"),
-    "Duluth": (None, "BEACON", None),
-}
+
+def check_hall_plan(pack, room, number, plan, inlays):
+    """Compare each authored room with both copies of the compiled geometry."""
+    data = pack["data"]
+    name, attrs = room["id"], room["attributes"]
+    key = attrs["map_constant"]
+    rows = [line.split() for line in plan["rows"]]
+    size = {"width": len(rows[0]), "height": len(rows)}
+    require(all(len(row) == size["width"] for row in rows)
+            and data["map_dimensions"][key] == size and data["map_attributes"][name] == attrs
+            and all(attrs[k] == data["runtime_map_metadata"][key][k] == v for k, v in size.items()),
+            f"{name}: stale hall dimensions")
+    # Moving passages are published in their closed position. The remaining
+    # blocks, including all wall marks and static scenery, come from the plan.
+    blocks = [int(code, 16) for row in rows for code in row]
+    for change in room["script_block_changes"]:
+        if change["source_script"] == name + "PuzzlePassage":
+            blocks[change["y"] // 2 * size["width"] + change["x"] // 2] = change["block_id"]
+    bank = attrs["tileset_name"]
+    collision = data["tilesets"][bank]["collision"]
+    inks = data["tilesets"][bank]["palette_map"]
+    atlas = pack["runtime_files"][f"data/tilesets/{bank}_metatiles.bin"]
+    pixels = pack["runtime_files"][f"gfx/tilesets/{bank}.2bpp"]
+    marks = {(x, y): tile for tile in inlays.values() for x, y in tile["at"]}
+    require(len(marks) == sum(len(tile["at"]) for tile in inlays.values()), f"{name}: duplicate inlay")
+    for i, (original, painted) in enumerate(zip(blocks, room["blocks"], strict=True)):
+        x, y = i % size["width"] * 2, i // size["width"] * 2
+        require(collision[f"{original:02x}"] == collision[f"{painted:02x}"],
+                f"{name}: changed footing at {x},{y}")
+        for q in range(4):
+            at = x + q % 2, y + q // 2
+            mark = marks.pop(at, None)
+            for part in range(4):
+                dx, dy = part % 2 * 8, part // 2 * 8
+                offset = q // 2 * 8 + q % 2 * 2 + dy // 2 + dx // 8
+                glyph = atlas[painted * 16 + offset]
+                if not mark:
+                    require(glyph == atlas[original * 16 + offset], f"{name}: unexpected art at {at}")
+                    continue
+                require(inks[glyph] & 7 == mark["ink"], f"{name}: wrong ink at {at}")
+                for line in range(8):
+                    start = glyph * 16 + line * 2
+                    lo, hi = pixels[start:start + 2]
+                    shades = "".join(".ox#"[(lo >> b & 1) + 2 * (hi >> b & 1)] for b in reversed(range(8)))
+                    require(shades == mark["rows"][dy + line][dx:dx + 8], f"{name}: bad inlay at {at}")
+    require(not marks and base64.b64decode(data["map_blocks"][attrs["blocks_label"]]) == bytes(room["blocks"]),
+            f"{name}: stale hall blocks")
+    actors = {name + "Guide": plan["guide"], name + "Leader": plan["leader"]}
+    actors.update({f"MN_GYM_{number}_TRAINER_{i}": at for i, at in enumerate(plan["trainers"], 1)})
+    require(data["npcs"][name] == room["objects"]
+            and {o["script"]: list(coords(o)) for o in room["objects"]} == actors,
+            f"{name}: stale hall cast")
 
 
 def check_scripts(data, room):
@@ -98,84 +139,6 @@ def check_dialogue(room, dialogue):
                 f"{label}: missing, stale or overflowing dialogue")
 
 
-def check_masters(room, number, trial, course, puzzles):
-    """Inspect the native menu branches and rewards, independent of the walking graph."""
-    name = room["id"]
-    base = f"EVENT_MN_GYM_{number}"
-    menus = {v["source_script"]: v for v in room["script_vertical_menus"].values()}
-    for station in (1, 2, 3):
-        label = f"{name}Trial{station}"
-        switch = name + f"PuzzleWall{station}"
-        target = switch if puzzles and switch in room["scripts"] else name + "TrialLocked"
-        expected = [("checkevent", base + "_DEFEATED"), ("iffalse", target)]
-        for step, target in enumerate(trial["order"], 1):
-            path = "Ask" if target == station else "Find"
-            expected += [("checkevent", f"{base}_TRIAL_{step}"),
-                         ("iffalse", f"{name}Trial{step}{path}")]
-        expected.append(("sjump", name + "TrialReward"))
-        require(instructions(room, label) == expected, f"{label}: station order or repeat")
-
-    for i, lesson in enumerate(course["lessons"], 1):
-        label = f"{name}Trial{i}"
-        menu = menus[label + "Ask"]
-        ask = instructions(room, label + "Ask")
-        require(menu["options"] == lesson["choices"] + ["HINT", "LEAVE"]
-                and ask[menu["verticalmenu_command_index"]] == ("verticalmenu",)
-                and ask[1:4] == [("writetext", label + "IntroText"), ("waitbutton",),
-                                 ("writetext", label + "QuestionText")]
-                and len(native_pages(room["scripts"][label + "QuestionText"])) == 1,
-                f"{label}: menu must open on the single-page question")
-        branches = [("ifequal", str(row), label + ("Light" if row == lesson["answer"] else "Hint"))
-                    for row in range(1, 5)]
-        require(ask[-5:] == branches + [("sjump", name + "TrialExit")], f"{label}: answer or B")
-        light = instructions(room, label + "Light")
-        require(light[:2] == [("setevent", f"{base}_TRIAL_{i}"), ("scall", name + "RefreshGates")]
-                and light[-1] == (("sjump", name + "TrialReward") if i == 3 else ("end",)),
-                f"{label}: lamp or reward")
-        for path in ("Hint", "Find"):
-            actions, texts, flags = read_branch(room, label + path)
-            require(texts == [label + path + "Text"] and not flags
-                    and not any(op in ("startbattle", "giveitem") for op, *_ in actions),
-                    f"{label}: hint has side effects")
-
-    eligible = {base + suffix for suffix in ("_DEFEATED", "_TM_RECEIVED", "_TRIAL_3",
-                                           "_REMATCH_WON", "_REMATCH_GIFT")}
-    eligible.add("EVENT_MN_LEAGUE_CHAMPION")
-    eligible.update(t["event_flag"] for t in room["trainer_scripts"].values())
-    master = f"MN_GYM_{number}_MASTER"
-    offer = name + "MasterOfferText"
-    for missing in eligible - {base + "_DEFEATED"}:
-        _, texts, _ = read_branch(room, name + "Leader", eligible - {missing}, True)
-        require(offer not in texts, f"{name}: skipped {missing}")
-    actions, texts, _ = read_branch(room, name + "Leader", eligible, False)
-    require(texts[:2] == [offer, name + "RematchOfferText"] and ("startbattle",) not in actions,
-            f"{name}: cannot decline or reach regular rematch")
-    actions, texts, flags = read_branch(room, name + "Leader", eligible, True)
-    require(offer in texts and [op[-1] for op in actions if op[0] == "loadtrainer"] == [master]
-            and actions.count(("startbattle",)) == 1 and flags == eligible | {base + "_MASTER_WON"},
-            f"{name}: wrong Master opponent or victory")
-
-    for label, receipt, item, full in (
-        ("TrialReward", base + "_TRIAL_GIFT", course["item"], "TrialFull"),
-        ("MasterPrize", "EVENT_MN_GYM_MASTER_PRIZE", "MASTER_BALL", "MasterFull"),
-    ):
-        rows = instructions(room, name + label)
-        guard = [("checkevent", receipt),
-                 ("iftrue", name + ("TrialReturn" if label == "TrialReward" else "MasterAfter"))]
-        if label == "MasterPrize":
-            for n in range(1, 9):
-                guard.extend([("checkevent", f"EVENT_MN_GYM_{n}_MASTER_WON"),
-                              ("iffalse", name + "MasterAfter")])
-            require(rows == guard + [("sjump", name + "MasterBall")], f"{name}: incomplete wins")
-            fallback = instructions(room, name + "TrialFull")
-            require(fallback[4:] == [(op, name + "TrialEnd" if op.startswith("if") else arg)
-                                     for op, arg in rows], f"{name}: full ITEMS blocked BALLS")
-            rows = instructions(room, name + "MasterBall")
-            guard = []
-        guard.extend([("giveitem", item, "1"), ("iffalse", name + full), ("setevent", receipt)])
-        require(rows[:len(guard)] == guard, f"{name}: invalid {item} eligibility or retry")
-
-
 def entrances(data, room):
     name = room["id"]
     city = data["maps"][name.removesuffix("Gym")]
@@ -201,39 +164,52 @@ def entrances(data, room):
     return start, exits, lifts
 
 
-def check_leader(data, room, number, previous, badge, prize, refresh, puzzles):
+def check_leader(data, room, number, previous, badge, prize, refresh):
     """Check actual denials and successful binding, then the full-pocket retry."""
     name = room["id"]
     team = f"MN_GYM_{number}"
     win, court, gift = [f"EVENT_{team}_{suffix}" for suffix in ("DEFEATED", "COURT_OPEN", "TM_RECEIVED")]
     label = name + "Leader"
     qualified = {previous, court}
+    if number == 1:
+        # Each prerequisite must still work independently of the others.
+        josie = "EVENT_MN_JOSIE_BLUFF_WON"
+        qualified.add(josie)
+        for missing, denial in ((previous, name + "RequirementsText"),
+                                (josie, "MnJosieGymTrailText"),
+                                (court, name + "CourtRequirementsText")):
+            actions, texts, _ = read_branch(room, label, qualified - {missing})
+            require(("startbattle",) not in actions and texts == [denial],
+                    f"{name}: failed to check {missing}")
     for state in (set(), {court}, {previous}, {win}, {win, gift}):
         actions, texts, _ = read_branch(room, label, state)
         require(("startbattle",) not in actions and texts, f"{name}: invalid denial/revisit {state}")
         require((("giveitem", prize, "1") in actions) == (state == {win}), f"{name}: retry {state}")
     body = instructions(room, label)
-    if number == 6:
-        # A save made on the old open sandbar may have the court flag and no
-        # wins. The leader must refresh it before any eligibility decision.
-        require(body[0] == ("scall", name + "CheckShore")
-                and instructions(room, name + "CheckShore") == [
-                    ("faceplayer",), ("scall", refresh), ("end",)
-                ], "Brainerd: stale court after Continue")
-        shores = {f"EVENT_{team}_TRAINER_{i}_DEFEATED" for i in (1, 2)}
-        qualified.update(shores)
-        for receipts in (set(), {win}, *({s} for s in shores), shores):
-            stale = {previous, court} | receipts
+    require(body[0] == ("scall", name + "CheckTeam")
+            and instructions(room, name + "CheckTeam") == [
+                ("faceplayer",), ("scall", refresh), ("end",)
+            ], f"{name}: recheck trainer wins before a challenge")
+    opponents = {row["event_flag"] for row in room["trainer_scripts"].values()}
+    if number == 3:
+        qualified.update(f"EVENT_{team}_V2_{side}_FEED_ON" for side in ("WEST", "EAST"))
+    for mask in range(1 << len(opponents)):
+        wins = {token for i, token in enumerate(sorted(opponents)) if mask & (1 << i)}
+        for badge_won in (True, False):
+            stale = qualified | wins
+            if badge_won:
+                stale.add(win)
             run(room, refresh, stale, room["blocks"].copy())
-            actions, texts, _ = read_branch(room, label, stale)
-            require((court in stale) == (win in receipts if puzzles else bool(receipts))
-                    and (("startbattle",) in actions) == (not puzzles and bool(shores & receipts))
-                    and (receipts or texts == [name + "CourtRequirementsText"]),
-                    "Brainerd: missing shore challenge or lost legacy victory")
-            for accept in (False, True):
-                guide, _, _ = read_branch(room, name + "Guide", stale, accept)
-                require((("special", "HealParty") in guide) == (accept and receipts == shores),
-                        "Brainerd: heal requires both shore wins and consent")
+            actions, _, _ = read_branch(room, label, stale)
+            require((court in stale) == (badge_won or wins == opponents)
+                    and (("startbattle",) in actions) == (not badge_won and wins == opponents),
+                    f"{name}: incomplete team bypass or lost prior badge for {stale}")
+            if number == 6 and not badge_won:
+                for accept in (False, True):
+                    guide, _, _ = read_branch(room, name + "Guide", stale, accept)
+                    require((("special", "HealParty") in guide) == (accept and wins == opponents),
+                            "Brainerd: heal requires both shore wins and consent")
+    qualified.update(opponents)
     trainer_class = data["trainers"]["trainers"][team]["trainer_class"]
     battle = body.index(("startbattle",))
     require(("startbattle",) in read_branch(room, label, qualified)[0]
@@ -303,18 +279,17 @@ def approach(actor, pos, at, ground, bodies):
     return None
 
 
-def check_gates(city, ground, flags, tokens, win, court, puzzles):
+def check_gates(city, ground, flags, tokens, win, court):
     """A working long way around must not mask a broken shortcut."""
     def gate(x, y, opened, closed="WALL", active="FLOOR"):
         expected = active if opened else closed
         require(ground[x, y] == expected, f"{city}: expected {expected} at {(x, y)} for {flags}")
 
     if city == "Rochester":
-        gate(12, 12, (win in flags or tokens[0] in flags and "EVENT_MN_GYM_1_CLOCK" in flags)
-             if puzzles else tokens[0] in flags)
-        if puzzles:
-            gate(8, 7, court in flags)
-            gate(8, 8, court in flags)
+        gate(12, 12, tokens[0] in flags)
+        for x in (8, 9):
+            gate(x, 7, win in flags)
+            gate(x, 8, win in flags)
     elif city == "Mankato":
         gate(2, 14, tokens[0] in flags)
         gate(12, 6, court in flags)
@@ -324,98 +299,88 @@ def check_gates(city, ground, flags, tokens, win, court, puzzles):
         gate(4, 4, court in flags)
     elif city == "StPaul":
         gate(14, 6, court in flags)
-        gate(14, 10, court in flags or puzzles and bool(set(tokens) & flags))
+        gate(14, 10, court in flags)
     elif city == "StCloud":
         for x in range(4, 12):
             gate(x, 6, win in flags or tokens[1] in flags)
         for x in range(8, 12):
             for y in (2, 3, 10, 11):
                 east = "EVENT_MN_GYM_5_V2_RELAY_EAST" in flags
-                reversed_fan = puzzles and y < 4 and "EVENT_MN_GYM_5_CROSSED" in flags
-                gate(x, y, east != reversed_fan, "WALK_LEFT", "WALK_RIGHT")
-    elif city == "Brainerd" and puzzles:
+                gate(x, y, east, "WALK_LEFT", "WALK_RIGHT")
+    elif city == "Brainerd":
+        gate(4, 3, court in flags, "WATER")
         for x in range(5, 10):
             gate(x, 6, court in flags, "WATER")
     elif city == "Bemidji":
-        gate(6, 12, win in flags or puzzles and "EVENT_MN_GYM_7_BLOOM" in flags)
+        gate(6, 12, win in flags)
         gate(5, 8, tokens[2] in flags and "EVENT_MN_GYM_7_CUT_SOUTH_HEDGE_PRUNED" in flags,
              "HEADBUTT_TREE")
     elif city == "Duluth":
-        gate(10, 10, (win in flags or "EVENT_MN_GYM_8_BEACON" in flags)
-             if puzzles else tokens[0] in flags)
-        if puzzles:
-            gate(7, 8, court in flags, "ICE")
-            gate(3, 11, True)
+        gate(10, 10, tokens[0] in flags)
+        gate(7, 8, court in flags, "ICE")
+        gate(3, 11, True)
         gate(6, 4, court in flags)
         gate(2, 8, win in flags)
         for x, y in ((2, 10), (3, 16), (4, 16), (5, 16)):
             gate(x, y, win in flags, "FLOOR", "ICE")
 
 
-def trial_layout(data, room, trial, installed):
-    """Resolve trial walls separately from the original course controls."""
+def inscriptions(data, room, plan):
+    """Separate the three read-only wall inscriptions from course controls."""
     name = room["id"]
-    stations = list(map(tuple, trial["stations"]))
-    order = trial["order"]
+    stations = list(map(tuple, plan["stations"]))
     blocks = {(x // 2, y // 2) for x, y in stations}
-    require(len(stations) == len(blocks) == 3 and sorted(order) == [1, 2, 3],
-            f"{name}: need three independent stations and a permutation")
+    require(len(stations) == len(blocks) == 3, f"{name}: need three independent inscriptions")
     bg = room["events"]["bg_events"]
     controls = {coords(e): e["script"] for e in bg}
     require(len(controls) == len(bg) and all(e["event_type"] == "BGEVENT_READ" for e in bg),
             f"{name}: duplicate or invalid course control")
-    for i, p in enumerate(stations, 1):
-        require(quadrant(data, name, *p) == "WALL", f"{name}: missing wall at {p}")
-        if installed:
-            label = f"{name}Trial{i}"
-            require(controls.pop(p, None) == label and label in room["scripts"],
-                    f"{name}: missing station {i} at {p}")
+    for suffix, p in zip(("Sun", "Moon", "Star"), stations, strict=True):
+        label = name + suffix
+        require(quadrant(data, name, *p) == "WALL" and controls.pop(p, None) == label
+                and instructions(room, label) == [("jumptext", label + "Text")],
+                f"{name}: missing or interactive inscription {label} at {p}")
     occupied = set(controls) | {coords(e) for k in ("warps", "coord_events") for e in room["events"][k]}
-    if not installed:
-        occupied.update(coords(e) for e in room["script_block_changes"])
     require(blocks.isdisjoint((x // 2, y // 2) for x, y in occupied),
             f"{name}: station overlaps a course mechanism")
-    return controls, [stations[i - 1] for i in order]
+    return controls, stations
 
 
-def check_trial_lights(room, number, stations, states, win, refresh_map, collision, art):
-    """Prove that trial progress leaves the movement graph unchanged."""
+def check_lights(room, stations, states, collision, art, signals):
+    """Check both native drawings and the receipts that light each mark."""
     name = room["id"]
     attrs = room["attributes"]
     paintings = art.blocks(attrs["tileset_name"])
-    layouts = {flags: blocks for flags, blocks in states.items() if win in flags}
-    for step, (x, y) in enumerate(stations, 1):
+    for event, (x, y) in zip(signals, stations, strict=True):
         index = y // 2 * attrs["width"] + x // 2
         off = room["blocks"][index]
         variants = {e["block_id"] for e in room["script_block_changes"]
                     if (e["x"] // 2, e["y"] // 2) == (x // 2, y // 2)}
-        require(len(variants) == 2 and off in variants, f"{name}: missing trial variants at {(x, y)}")
+        require(len(variants) == 2 and off in variants, f"{name}: missing light variants at {(x, y)}")
         on, = variants - {off}
         left, top = x % 2 * 16, y % 2 * 16
         box = left, top, left + 16, top + 16
         require(collision[f"{off:02x}"] == collision[f"{on:02x}"]
                 and paintings[off].crop(box).tobytes() != paintings[on].crop(box).tobytes(),
-                f"{name}: invisible or obstructing trial light at {(x, y)}")
-        advanced = {}
-        for flags, blocks in layouts.items():
-            progress = flags | {f"EVENT_MN_GYM_{number}_TRIAL_{step}"}
-            expected = blocks[:index] + (on,) + blocks[index + 1:]
-            require(blocks[index] == off and refresh_map(progress) == (progress, expected),
-                    f"{name}: incorrect trial light or side effect at step {step} for {flags}")
-            advanced[progress] = expected
-        layouts = advanced
+                f"{name}: invisible or obstructing wall light at {(x, y)}")
+        signal = f"{name}Signal{x // 2 * 2}At{y // 2 * 2}"
+        require(instructions(room, signal)[0] == ("checkevent", event)
+                and {event in flags for flags in states} == {False, True}
+                and all(blocks[index] == (on if event in flags else off)
+                        for flags, blocks in states.items()),
+                f"{name}: wrong inscription light for {event} at {(x, y)}")
 
 
-def audit_room(data, number, previous, art, designs, trial, installed, puzzles=False, sight_only=False,
-               inherited=()):
-    city, engine, move, routes = COURSES[number - 1]
+def audit_room(data, number, previous, art, designs, plan, sight_only):
+    city, engine, move = COURSES[number - 1]
+    routes = {(1, 2, 3) if number >= 7 else (1, 2)}
     name, badge = f"Mn{city}Gym", f"ENGINE_{engine}BADGE"
     room = data["maps"][name]
     check_scripts(data, room)
     start, exits, lifts = entrances(data, room)
     refresh, = [c["args"][1] for c in room["map_script_section_commands"]
                 if c["command"] == "callback" and c["args"][0] == "MAPCALLBACK_TILES"]
-    win, court = check_leader(data, room, number, previous, badge, "TM_" + move, refresh, puzzles)
+    win, court = check_leader(data, room, number, previous, badge, "TM_" + move, refresh)
     static = {o["script"]: coords(o) for o in room["objects"] if o["object_type"] == "OBJECTTYPE_SCRIPT"}
     leader = static[name + "Leader"]
     students = {o["script"]: o for o in room["objects"] if o["object_type"] == "OBJECTTYPE_TRAINER"}
@@ -432,13 +397,7 @@ def audit_room(data, number, previous, art, designs, trial, installed, puzzles=F
                 and instructions(room, label) == [("trainer", t["trainer_class"], label, token,
                                                   t["seen_text"], t["win_text"], t["loss_text"], t["callback"])],
                 f"{name}: lost trainer binding {label}")
-    controls, stations = trial_layout(data, room, trial, installed)
-    switches, lamps = {}, {}
-    if puzzles:
-        for index, (point, key) in enumerate(zip(trial["stations"], PUZZLE_LAMPS[city], strict=True), 1):
-            lamps[tuple(point)] = f"EVENT_MN_GYM_{number}_{key}" if key else None
-            if key:
-                switches[tuple(point)] = f"{name}Trial{index}"
+    controls, stations = inscriptions(data, room, plan)
     hedges = {coords(e): e["script_name"] for e in room["events"]["coord_events"]}
     require(len(set(controls.values())) == {"Minneapolis": 2, "StCloud": 4}.get(city, 0)
             and len(hedges) == (2 if city == "Bemidji" else 0), f"{name}: missing course control")
@@ -464,13 +423,6 @@ def audit_room(data, number, previous, art, designs, trial, installed, puzzles=F
             expected = victories(flags) in routes
             if city == "Minneapolis":
                 expected &= all(f"EVENT_MN_GYM_3_V2_{side}_FEED_ON" in flags for side in ("WEST", "EAST"))
-            if puzzles:
-                requirements = [("CLOCK", "LAP"), ("LOADED", "BALANCED"), ("ISOLATED", "LINKED"),
-                                ("DIE", "BLANK", "MINTED"), ("CROSSED", "V2_RELAY_EAST"),
-                                ("LOW_TIDE",), ("SUN", "MOON", "STAR", "BLOOM"), ("BEACON",)]
-                expected &= all(f"EVENT_MN_GYM_{number}_{key}" in flags for key in requirements[number - 1])
-            elif city == "StCloud":
-                expected &= tokens[1] in flags or "EVENT_MN_GYM_5_V2_RELAY_WEST" in flags
             require((court in flags) == expected, f"{name}: incorrect court eligibility {flags}")
         else:
             require(court in flags, f"{name}: court closed after victory")
@@ -480,13 +432,8 @@ def audit_room(data, number, previous, art, designs, trial, installed, puzzles=F
                 and exits == {p for p, t in surface.items() if t == "WARP_CARPET_DOWN"}
                 and lifts.keys() == {p for p, t in surface.items() if t == "WARP_PANEL"},
                 f"{name}: unsupported terrain or stale warp")
-        check_gates(city, surface, flags, tokens, win, court, puzzles)
+        check_gates(city, surface, flags, tokens, win, court)
         require(all(surface[p] == "WALL" for p in stations), f"{name}: station wall changed for {flags}")
-        if win not in flags:
-            for (x, y), lamp in lamps.items():
-                index = y // 2 * attrs["width"] + x // 2
-                require((blocks[index] != room["blocks"][index]) == (lamp in flags),
-                        f"{name}: incorrect puzzle lamp at {(x, y)} for {flags}")
         return surface
 
     @cache
@@ -501,16 +448,14 @@ def audit_room(data, number, previous, art, designs, trial, installed, puzzles=F
 
     initial = start, refresh_map(frozenset())[0], tuple(coords(students[s]) for s in ids), None
     arrivals = {initial}
-    # An older mid-course save keeps its flags but resumes at the new door.
-    # Rerun the actual callback, including any old bridge or fan setting.
-    for saved in inherited:
-        arrivals.add((start, refresh_map(saved)[0], initial[2], None))
+    # Older editions allowed fewer trainer wins. Keep their cleared courts
+    # accessible without adding a victory the player never earned.
     if city == "Brainerd":
         arrivals.add((start, refresh_map(frozenset({win}))[0], initial[2], None))
     seen, queue = set(arrivals), deque(arrivals)
     reverse, returns = defaultdict(list), defaultdict(set)
     caught, used, earned, audience = set(), set(), set(), set()
-    reached_switches, approached = set(), set()
+    approached = set()
     approaches = {p: set() for p in stations}
     guide_reachable = False
     while queue:
@@ -597,13 +542,6 @@ def audit_room(data, number, previous, art, designs, trial, installed, puzzles=F
         for i, pos in enumerate(positions):
             if not sight_only and pos in neighbors and tokens[i] not in flags:
                 defeat(i, pos)
-        if win not in flags:
-            for p in neighbors & switches.keys():
-                for choice in (1, 2, 3):
-                    changed = apply(flags, switches[p], choice)
-                    if changed != flags:
-                        reached_switches.add(p)
-                        edge(at, changed)
         for p in neighbors & controls.keys():
             for choice in (1, 2):
                 changed = apply(flags, controls[p], choice)
@@ -617,81 +555,61 @@ def audit_room(data, number, previous, art, designs, trial, installed, puzzles=F
                 edge(at, apply(flags, refresh, receipt=win))
 
     require(guide_reachable, f"{name}: no guide access before the first fight")
-    if puzzles:
-        require(reached_switches == switches.keys(), f"{name}: inert or unreachable {switches.keys() - reached_switches}")
-        require(approached == set(ids), f"{name}: no full-range pre-badge challenge from {set(ids) - approached}")
+    require(approached == set(ids), f"{name}: no full-range pre-badge challenge from {set(ids) - approached}")
     require(caught == set(ids) and used == set(controls.values()), f"{name}: lost sight or switch")
     require(routes == earned, f"{name}: unexpected qualifying wins {earned}, expected {routes}")
     missing = arrivals - ancestors(reverse, audience)
     require(not missing and any(win in state[1] for state in arrivals),
             f"{name}: cannot revisit leader from {next(iter(missing), None)}")
-    # A Champion pursuing the journal's last trainer marks must be able to
-    # find every skipped student, even after the badge changes the gates.
-    cleared = {node for node in audience if win in node[1] and set(tokens) <= node[1]}
-    missing = {node for node in arrivals if win in node[1]} - ancestors(reverse, cleared)
-    require(not missing, f"{name}: unreachable optional fight after badge from {next(iter(missing), None)}")
     # Cover every post-badge arrival and every reading position, including
     # alternate trainer landings. No solution may rely on resetting the room.
     postbadge = {node for node in seen if win in node[1]}
     for step, p in enumerate(stations, 1):
         missing = postbadge - ancestors(reverse, approaches[p])
-        require(not missing, f"{name}: trial step {step} at {p} inaccessible from {next(iter(missing), None)}")
+        require(not missing, f"{name}: wall mark {step} at {p} inaccessible from {next(iter(missing), None)}")
     for exit_tile in exits:
         missing = seen - ancestors(reverse, returns[exit_tile])
         require(not missing, f"{name}: stranded before {exit_tile} from {next(iter(missing), None)}")
     states = {flags: refresh_map(flags)[1] for flags in {node[1] for node in seen}}
-    if installed:
-        check_trial_lights(room, number, stations, states, win, refresh_map, collision, art)
+    check_lights(room, stations, states, collision, art, (tokens[0], tokens[1], win))
     check_indicators(art, room, collision, states, win, designs[name]["placements"])
     mode = "sight only" if sight_only else "sight or talk"
-    if inherited:
-        mode += f", including {len(inherited)} Masters settings"
     print(f"{city} ({mode}): {len(seen)} states, {len(caught)} sightlines, qualifying wins {sorted(earned)}, "
           f"three stations from {len(postbadge)} post-badge states, both returns.")
-    return badge, set(states)
+    return badge
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pack", type=Path)
-    parser.add_argument("--masters-parent", type=Path, help="check upgrades from every Masters switch setting")
+    parser.add_argument("--sheet", type=Path, help="render all eight starting rooms with their actors")
     args = parser.parse_args()
     pack = load_pack(args.pack)
     art = SourceArt(pack)
     designs = json.loads(Path(__file__).with_name("spotlight.json").read_text(encoding="utf-8"))["rooms"]
-    trials = json.loads(Path(__file__).with_name("trials.json").read_text(encoding="utf-8"))
-    require(trials.keys() == {f"Mn{city}Gym" for city, *_ in COURSES}, "Missing or extra trial course")
-    installed = "+northstar-masters-v1" in pack["identity"]["runtime_modpack_id"]
-    puzzles = "+northstar-puzzle-gyms-v1" in pack["identity"]["runtime_modpack_id"]
-    parent = load_pack(args.masters_parent) if args.masters_parent else None
-    if parent:
-        require(puzzles and parent["identity"]["runtime_modpack_id"] ==
-                pack["identity"]["runtime_modpack_id"].replace("+northstar-puzzle-gyms-v1", ""),
-                "Expected the corresponding Masters edition as parent")
-        old_art = SourceArt(parent)
-    story = json.loads((REGION / "story.json").read_text(encoding="utf-8"))
-    lessons = json.loads(Path(__file__).with_name("lessons.json").read_text(encoding="utf-8"))
+    require("northstar-halls-v1" in pack["identity"]["runtime_modpack_id"].split("+"), "Expected Northstar Halls")
+    plans = json.loads(Path(__file__).with_name("halls.json").read_text(encoding="utf-8"))
+    inlays = json.loads(Path(__file__).with_name("hall-inlays.json").read_text(encoding="utf-8"))
+    require(plans.keys() == inlays.keys() == {f"Mn{city}Gym" for city, *_ in COURSES}, "Missing or extra hall")
+    dialogue = json.loads((REGION / "story.json").read_text(encoding="utf-8"))["gym_halls_dialogue"]
     previous = "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"
     for number, (city, *_) in enumerate(COURSES, 1):
         name = f"Mn{city}Gym"
         room = pack["data"]["maps"][name]
-        dialogue = story["gym_spotlight_dialogue"][name].copy()
-        if installed:
-            extra = story["gym_masters_dialogue"][name].copy()
-            invite = extra.pop(name + "TrialInviteText")
-            gift = name + "LeaderGiftText"
-            dialogue[gift] = dialogue[gift] + invite
-            dialogue.update(extra)
-            check_masters(room, number, trials[name], lessons[name], puzzles)
-        if puzzles:
-            dialogue.update(story["gym_puzzle_dialogue"][name])
-            if number in (1, 4, 7):
-                dialogue.pop(name + "TrialLockedText")
-        check_dialogue(room, dialogue)
-        if puzzles:
-            audit_room(pack["data"], number, previous, art, designs, trials[name], installed, puzzles, True)
-        inherited = ()
-        if parent:
-            _, inherited = audit_room(parent["data"], number, previous, old_art, designs, trials[name], True)
-        previous, _ = audit_room(pack["data"], number, previous, art, designs, trials[name], installed, puzzles,
-                                 inherited=inherited)
+        town = name.removesuffix("Gym")
+        check_hall_plan(pack, room, number, plans[name], inlays[name])
+        check_dialogue(pack["data"]["maps"][town], dialogue[town])
+        check_dialogue(room, dialogue[name])
+        audit_room(pack["data"], number, previous, art, designs, plans[name], sight_only=True)
+        previous = audit_room(pack["data"], number, previous, art, designs, plans[name], sight_only=False)
+    if args.sheet:
+        from render_archive import save_render
+        from render_progress_atlas import native_room
+        from render_reference import room_sheet
+
+        rooms = []
+        for number, (city, *_) in enumerate(COURSES, 1):
+            room = pack["data"]["maps"][f"Mn{city}Gym"]
+            image = native_room(room, pack, native_origin=True)
+            rooms.append((f"{number:02}   {city.replace('St', 'St. ')}", image))
+        save_render(room_sheet(rooms, columns=2), args.sheet)

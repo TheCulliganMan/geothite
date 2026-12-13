@@ -398,19 +398,17 @@ save in place. The standalone Trainers edition has a separate save history.
 
 ## Northstar Gyms
 
-This local edition builds on the two [Battles v01 archives](northstar-battles.md).
-Follow the [gym build and course checks](../planning/minnesota/GYMS.md#building-and-checking-the-gym-edition)
-to generate the standard and hosted packs. Launch the standard edition from
-the repository root with a current client.
+[Northstar Halls](../planning/minnesota/GYMS.md) contains all eight Minnesota
+gyms. Defeat every trainer in each gym before challenging its leader.
+Use the [paired build and inspection commands](../planning/minnesota/gyms/README.md#build-and-inspect-the-halls)
+with the two local Lifeline packs. Curtain is also supported as a direct
+parent. The Lifeline build accepts both Lifeline and Curtain checkpoints.
+The new slot keeps earned badges and resets positions inside rebuilt gyms
+to their entrance. Existing slots are left intact.
 
-```powershell
-cargo run --locked --release -p crystal-bevy --features desktop-app --bin crystal-bevy -- --pack content-packs/minnesota-gyms-v01.crystalpack
-```
-
-The new save slot accepts compatible Battles checkpoints and keeps the
-source save intact. In Brainerd, a challenger without a Lake Badge needs
-one shore win even if they saved on the sandbar. Existing badge holders
-can return for their TM or a Champion rematch.
+For a local Windows installation, keep the desktop executable beside the
+standard pack named `core-modular.crystalpack` and the repository's `assets`
+directory. The hosted pack remains a separate local output.
 
 ### Northstar Treasures
 
@@ -419,32 +417,6 @@ builds from both Gyms v01 archives. Select
 `content-packs/minnesota-treasures-v01.crystalpack` with the desktop
 command above. Read Winona's Field Station sign for the first tip. Check signs again
 after a find, and revisit the side paths with Cut, Rock Smash and Strength.
-
-### Master Trials
-
-The [Masters edition](../planning/minnesota/GYMS.md#master-trials) builds
-from both **Gyms v01** archives. Use the [paired build instructions](../planning/minnesota/GYMS.md#building-the-masters-edition)
-to produce two fresh local packs. Select `content-packs/minnesota-masters-v01.crystalpack`
-as the desktop pack in the command above. The hosted variant retains the
-hosted settings. Building it does not publish anything.
-
-Open **Start → Journal → Master Trials** just after Gym Circuit. Browse the
-eight gyms with Up and Down. Each gym’s marks and gold medal belong to that
-save. Older editions keep their original journal navigation.
-
-### Puzzle Gyms
-
-Use the [paired Puzzle Gyms build](../planning/minnesota/GYMS.md#build-the-puzzle-gyms-edition)
-with both Masters v01 archives. To open the resulting standard pack from the
-repository root, use the current desktop client.
-
-```powershell
-cargo run --locked --release -p crystal-bevy --features desktop-app --bin crystal-bevy -- --pack content-packs/minnesota-puzzle-gyms-v01.crystalpack
-```
-
-**Start → Journal → Gym Circuit** follows the current puzzle. The wall
-marks become Master Trials after the badge. A compatible older checkpoint
-inside a gym resumes at the entrance with earned wins intact.
 
 ## Boundary Intake
 
@@ -1420,17 +1392,11 @@ a game session.
 ## Minnesota regional floorplans and exploration
 
 The floorplan revision builds on the exact v04 raw pack and its hosted counterpart.
-The authoring command reads the three Gym buildings, Voyageurs ice floors,
-Granite Den, six Iron Range mine rooms, statewide wayfinding dialogue and the
-twenty numbered route designs from `planning/minnesota`.
-
-Rochester introduces a supervised first battle and a choice of approaches to
-Varel. St. Paul connects its archive and workshop to the same court by four
-reciprocal lifts. Brainerd opens onto a shallow lake. Walk into the water and
-head north to Sivren on the far bank. Lorla and Bravel watch the water from
-the shore and stay on dry ground when they approach a challenger.
-Both can challenge you on sight. You can also wade past them before obtaining
-Surf. The shoreline stays in the same place throughout the challenge.
+The cave authoring command reads the Voyageurs ice floors, Granite Den,
+six Iron Range mine rooms, statewide wayfinding dialogue and the twenty
+numbered route designs from `planning/minnesota`. It preserves the gym
+rooms already in that parent. Use the original external floorplan pair
+for downstream tools that require its exact hashes.
 
 The two Voyageurs floors use distinct ice courses. Granite Den places its Revive
 on the upper shelf and its Spell Tag in the rock above the seep. The Iron Range
@@ -1464,13 +1430,13 @@ target/debug/materialize_northstar_hosted content-packs/minnesota-floorplans-v01
 target/debug/verify_crystalpack content-packs/minnesota-floorplans-v01.crystalpack --audio --desktop
 ```
 
-The v04 save upgrade re-enters the six rebuilt Gym and cave rooms at their safe
+The v04 save upgrade re-enters the six affected gym and cave rooms at their safe
 arrivals and preserves progression. In the mine only four former standing tiles
 need local alternatives. Every candidate landing is checked against the saved
 actors and block overrides. The six earlier supported releases also receive
 their previous Gym and cave reentry rules.
 
-## Minnesota Gym and cave overhaul
+## Minnesota cave overhaul
 
 The [cave replacement](../planning/minnesota/caves/crystal-replacement-v02/README.md)
 builds 19 new Minnesota interiors on Fair Presentation. The
@@ -1483,59 +1449,9 @@ reworks all 19 interiors against original Crystal floorplans. It includes the
 room-by-room findings, exact build inputs, and checks for the selected local
 pack.
 
-The combined overlay builds directly on the exact refinement v02 raw and hosted
-packs. It replaces all eight Gym layouts, gives all eighteen supporting Gym
-trainers native sight encounters, preserves talk-initiated leaders, and installs
-twenty-six reviewed teams. Eight cave rooms gain branching routes, nine hidden
-items and three new trainers. Three existing cave trainers gain fixed sightlines.
-St. Cloud's reversible relay, Bemidji's bramble shortcut and Brainerd's bypass
-are described in the [Gym design notes](../planning/minnesota/gyms/continuation-20261117/README.md).
 The [cave design notes](../planning/minnesota/caves/continuation-20261117/README.md)
-document the mainline comparisons, hidden-item landmarks and Surf route.
-
-The builder rejects a changed parent, illegal regional teams, inaccessible
-controls or rewards, trapped return routes, invalid native art and unrelated
-content changes. Its graph checks native trainer approaches and optional paths
-from fresh entrances and required battle completions. It retains original
-numeric event IDs, leader rewards,
-rematches, cave exits and encounter tables, and all audio. Two restoration
-actors use active CHORIP art instead of retired GILLPUP.
-
-Verified build commands, using the retained external parent packs and fresh
-output paths:
-
-```sh
-CARGO_INCREMENTAL=0 cargo build --locked -p crystal-assets \
-  --bin pack_northstar_gyms --bin materialize_northstar_hosted \
-  --bin verify_crystalpack
-target/debug/pack_northstar_gyms \
-  content-packs/minnesota-refinement-v02.crystalpack \
-  target/northstar-refinement/hosted-v02.crystalpack \
-  planning/minnesota/gyms/continuation-20261117 \
-  planning/minnesota/story.json planning/minnesota/story-pokemon.json \
-  content-packs/minnesota-gym-cave-overhaul-v04.crystalpack \
-  planning/minnesota/caves/continuation-20261117/rooms.json
-target/debug/materialize_northstar_hosted \
-  content-packs/minnesota-gym-cave-overhaul-v04.crystalpack \
-  target/northstar-gym-overhaul/hosted-v04.crystalpack
-target/debug/verify_crystalpack \
-  content-packs/minnesota-gym-cave-overhaul-v04.crystalpack --audio --desktop
-```
-
-The eight-cave build adds a distinct manifest ID so earlier local review saves
-retain their own browser storage slots. Schema-2 save compatibility accepts six
-exact previous published release identities. It
-copies an idle overworld checkpoint into the new slot, preserves earned flags
-and rewards, clears only the sixteen revised rooms' terrain/object snapshots,
-and moves a player inside one of those rooms to its reviewed entrance. Other
-positions and state remain intact. Pending scripts and unsafe movement states
-are rejected; previous save files remain untouched. Same-release recovery keeps
-its existing precedence and does not perform this room migration.
-
-Verification uses pure save/geometry tests, static native map renders, compiled
-source/art comparisons and compiled pack comparisons. No controller journey,
-gameplay simulation or client launch is used. Static route reachability assumes
-trainer victories. Actual battle win rates and felt pacing remain unmeasured.
+cover branching routes, nine hidden items and cave trainer sightlines.
+See [Northstar Halls](#northstar-gyms) for the current gym layouts.
 
 ## Minnesota refinement revision
 
@@ -2715,101 +2631,12 @@ the complete canonical wind course, services and reciprocal R05/R06 crossings;
 see [St. Cloud's executed build and fixture scope](../planning/minnesota/playable/st-cloud.md).
 Exact native build inputs, commands and local fixture
 limits are in [the St. Paul runbook](../planning/minnesota/playable/st-paul.md)
-and [the gym circuit](../planning/minnesota/gyms/README.md). These gym/city
-candidates are now combined with the 526-map Rochester story successor in the
-[538-map eight-gym candidate](../planning/minnesota/playable/eight-gyms.md), which
-passes every actual city-facade gym course and the existing Rochester chapter
-regressions. Existing caught-location IDs stay stable; new cities share explicit
-regional areas if the native seven-bit table is full. Minneapolis's
-R03/R04/R05 ports remain unbound in that lineage. The southern
-opening, remaining regional links, courier, League finish and Kettlurk encounter
-still need implementation; local fixtures do not prove the full earned journey.
+and [the gym circuit](../planning/minnesota/gyms/README.md).
 
 See [the exact integrated inputs, build commands and playable saves](../planning/minnesota/playable/minneapolis.md),
 [the cabin's original native proof](../planning/minnesota/playable/ryans-house.md)
 and [the retained northern map lineage](../planning/minnesota/playable/mine-and-hollows.md).
-Generated packs, saves and every render generation remain ignored. Earlier
-records below retain their original pack/source scope.
-
-The [Rochester two-switch revision](../planning/minnesota/gyms/rochester-gates.md)
-publishes `content-packs/minnesota-rochester-gates.crystalpack` through Rust
-`revise_rochester_gates`, using the former readable-maze pack as its parent.
-The new7×7 room requires the left training bay, upper switch and a return to
-swap to the right lane. Its literal controller course, native closed/open
-views, both asset cases and all377 audio checks pass. Other maps and battles
-stay exact. The runbook records exact inputs/commands, current town bindings
-and the remaining lineage/design review scope.
-The [Mankato terrace revision](../planning/minnesota/gyms/mankato-terraces.md)
-publishes `content-packs/minnesota-mankato-terraces.crystalpack` with Rust
-`revise_mankato_terraces` over that Rochester parent. It preserves all indexed
-city doors and battles while replacing the floor/ledge/stair presentation.
-The shared room rebuild retains original trainer numbers and source audio;
-Rochester's identity regression, Mankato's ordinary-party literal course and
-native source comparisons pass. The runbook gives exact executed commands.
-
-The [Minneapolis staged circuit](../planning/minnesota/gyms/minneapolis-circuit.md)
-publishes `content-packs/minnesota-minneapolis-circuit.crystalpack` through Rust
-`revise_minneapolis_circuit` over that Mankato parent. Lenvi powers the first
-switch; Jossa stands beyond its visible electric barrier and powers the second.
-The ordinary-party literal route, reset/Continue, rewards and city exits pass.
-Both native barrier-state cameras match the source at every pixel; audio's377
-PCM hash/frame/loop checks pass. Other maps and trainer rosters remain exact.
-
-The [St. Paul pad loop](../planning/minnesota/gyms/st-paul-loop.md) publishes
-`content-packs/minnesota-st-paul-loop.crystalpack` through Rust
-`revise_st_paul_loop` over that Minneapolis parent. Four pairs connect entrance,
-Belva, Orven, leader landing and a direct return. The ordinary-party literal
-course verifies all eight endpoints, trainer/leader wins, Continue and city
-exits; loss, reverse order and missing badge permission checks pass. Eight
-revision asset cases and all377 audio checks pass. Existing trainer rosters,
-city-door indices, other maps and the first three revisions stay exact.
-
-The [St. Cloud arrow revision](../planning/minnesota/gyms/st-cloud-arrows.md)
-publishes `content-packs/minnesota-st-cloud-arrows.crystalpack` through Rust
-`revise_st_cloud_arrows` over that St. Paul parent. It paints the native arrow
-font pixels on the existing wooden lanes, matching their native forced direction.
-Every collision, battle and door binding stays exact. The ordinary-party literal
-course, loss and missing-badge cases, ten revision asset cases, source/native
-pixel checks and all377 audio checks pass. It preserves the first four revisions.
-
-The [Brainerd dock control](../planning/minnesota/gyms/brainerd-winch.md) publishes
-`content-packs/minnesota-brainerd-winch.crystalpack` through Rust
-`revise_brainerd_winch` over that St. Cloud parent. A visible blue control
-replaces the right statue and toggles center/left piers without a choice menu.
-The ordinary-team literal course, loss/badge/poolside denials, twelve asset
-cases, all377 audio checks and three exact native camera comparisons pass.
-Battles, gate conditions, city bindings and the first five revisions stay exact.
-
-The [Bemidji garden revision](../planning/minnesota/gyms/bemidji-return.md) publishes
-`content-packs/minnesota-bemidji-return.crystalpack` through Rust
-`revise_bemidji_return` over that Brainerd parent. Two native Cut hedges retain
-their original required trainers; a gold gate opens after Orlis for an18-step
-return. The ordinary-team literal course, four existing Cut/controller cases,
-fourteen revision asset cases, all377 audio checks and two exact native camera
-comparisons pass. The first six revisions, parties, Cut replacements and indexed
-city doors remain intact. Later regional lineages still need integration.
-
-The [Duluth ice revision](../planning/minnesota/gyms/duluth-gold-gates.md) publishes
-`content-packs/minnesota-duluth-gold-gates.crystalpack` through Rust
-`revise_duluth_gates` over that Bemidji parent. Four gold gate recipes distinguish
-trainer-operated openings from fixed silver stops; every collision quadrant,
-slide route, battle and indexed city door stays intact. Four existing controller
-cases, sixteen revision asset cases, all377 audio checks and five exact native
-camera comparisons pass. A fixed four-partner level44 route also earns all
-three trainers and Norek through native slides, switches, Pack healing,
-Continue and both city carpets. The cumulative541-map candidate retains all eight
-revisions. The regional integration below supersedes that separate room branch.
-
-The [current regional gym publisher](../planning/minnesota/gyms/current-regional.md)
-now reads `planning/minnesota/gyms/current.json` through Rust and recompiles all
-eight selected rooms inside the frozen Ely story and compact Twin Cities parents.
-The results are `content-packs/minnesota-current-gyms-story.crystalpack` (554 maps)
-and `content-packs/minnesota-current-gyms-cities.crystalpack` (660 maps).
-All four source/preservation cases, both branches' actual city doors/paired
-carpets/Continue, sixteen exact native arrival comparisons and both sets of
-377 audio checks pass. The ordinary-team course replay is recorded separately
-in the runbook; this does not claim a whole earned campaign.
-
+Generated packs, saves and native renders remain ignored.
 
 ### Earlier Duluth harbor reveal
 

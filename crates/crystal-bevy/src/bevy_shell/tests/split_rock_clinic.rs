@@ -37,7 +37,7 @@ fn split_rock_clinic_controller_public_approach_people_both_carpets_and_continue
     let bag = c.shell.shell.session().state().bag.clone();
     let flags = logical_flags(&c);
     walk(&mut c, &r, (33, 33));
-    at(&mut c, ROOM, (3, 5));
+    at(&mut c, ROOM, (3, 6));
     walk(&mut c, &r, (2, 5));
     let words = talk(&mut c, (1, 5));
     assert!(
@@ -56,7 +56,7 @@ fn split_rock_clinic_controller_public_approach_people_both_carpets_and_continue
         let words = talk(&mut c, (30, 34));
         assert!(words.contains("SHORE CLINIC") && words.contains("Care is free"));
         walk(&mut c, &r, (33, 33));
-        at(&mut c, ROOM, (3, 5));
+        at(&mut c, ROOM, (3, 6));
     }
     press(&mut c, GameButton::Start);
     assert!(c.snapshot().expect("native Start").ui.menu.is_some());
@@ -95,7 +95,7 @@ fn split_rock_clinic_controller_free_care_pc_and_actual_poison_recovery() {
     let badges = state.badges.clone();
     mark_runtime_snapshot_dirty(&mut c.shell);
     walk(&mut c, &r, (33, 33));
-    at(&mut c, ROOM, (3, 5));
+    at(&mut c, ROOM, (3, 6));
     walk(&mut c, &r, (3, 3));
     talk(&mut c, (3, 2));
     let snapshot = c.snapshot().expect("production nurse care");

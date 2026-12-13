@@ -11,7 +11,6 @@ uninterrupted ordinary-party campaign.
 
 ## Historical chapter record
 
-[All eight current rooms](../renders/gyms/leech-shore-audit/all-gym-interiors.png) ·
 [Room designs](../GYMS.md) · [City progression](../PROGRESSION.md)
 
 The current 541-map `content-packs/minnesota-northstar-leech-shore.crystalpack`
@@ -80,11 +79,3 @@ remain byte-equivalent as structured data from the 538-map regional gym
 publication to this 541-map story successor: scripts, gates, objects, battle
 requests and city returns are preserved. Every generated source render and
 conversion is retained in the immutable render history.
-
-The final interior audit also passes eight focused required-trainer/puzzle-gate
-cases and sixteen loss/prior-badge/court refusal cases on the canonical room
-pack. The focused return helper derives the actual compiled carpet/arrival
-pair and proves re-entry, so single-room and all-eight review halls no longer
-conflict through a hard-coded door-zero assumption. Scoped formatting and
-all-target Bevy Clippy pass with the existing allowance and unrelated warnings
-recorded in the [implementation audit](../gyms/implementation-audit.md).

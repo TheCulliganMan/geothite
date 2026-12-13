@@ -115,6 +115,166 @@ fn northstar_transition_covers_both_fields_and_releases_the_slide() -> anyhow::R
 }
 
 #[test]
+fn northstar_vertical_waves_keep_detail_and_protect_the_opposite_picture() {
+    for player_move in [false, true] {
+        for rows in [1, 2] {
+            let mut animation = battler_row_regression_synthetic(player_move, rows);
+            animation.bg_events.extend([
+                VisibleMoveBgEvent {
+                    frame: 1,
+                    effect_id: "BATTLE_BG_EFFECT_NORTHSTAR_CAST".into(),
+                    duration: 18,
+                    target: "BG_EFFECT_USER".into(),
+                    param: 2,
+                    incremented: false,
+                },
+                VisibleMoveBgEvent {
+                    frame: 6,
+                    effect_id: "BATTLE_BG_EFFECT_NIGHT_SHADE".into(),
+                    duration: 0,
+                    target: "BG_EFFECT_TARGET".into(),
+                    param: 8,
+                    incremented: false,
+                },
+            ]);
+            for tick in 6..=22 {
+                animation.frame = tick;
+                let wave = visible_battle_line_offsets(Some(&animation)).expect("active wave");
+                let (player, enemy) = visible_move_battler_row_extractions(Some(&animation));
+                let caster = if player_move { player } else { enemy };
+                let protected = visible_battler_line_offsets(Some(&wave), Some(0x90), caster)
+                    .expect("caster palette");
+                assert_eq!(protected.y, [0; 0x5f]);
+                assert_eq!(protected.bgp, Some([0x90; 0x5f]));
+                let target = if player_move {
+                    assert!(wave.y[56..].iter().all(|&dy| dy == 0));
+                    &wave.y[..56]
+                } else {
+                    assert!(wave.y[..48].iter().all(|&dy| dy == 0));
+                    &wave.y[48..]
+                };
+                assert!(target.contains(&2) && target.contains(&-2));
+                assert_eq!(target.first(), Some(&0));
+                assert_eq!(target.last(), Some(&0));
+                for triple in target.windows(3) {
+                    // Never reverse or stretch one source row across three.
+                    assert!(triple[0] < triple[2] + 2);
+                    assert!(triple[0] <= triple[1] + 1);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_BATTLES_PACK"]
+fn northstar_confusion_keeps_the_casting_battler_intact() -> anyhow::Result<()> {
+    let mut controller =
+        keepsakes_tactics::regional_fight(std::env::var("CRYSTAL_BATTLES_PACK")?.into())?;
+    controller.press(GameButton::B)?;
+    let snapshot = controller.shell.shell.snapshot()?;
+    let mut app = battle_render_regression_app(controller.shell);
+    let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
+    for (id, player_move) in ["CONFUSION", "NIGHT_SHADE", "ICY_WIND"]
+        .into_iter()
+        .flat_map(|id| [(id, true), (id, false)])
+    {
+        let mut animation = battler_row_regression_animation(&snapshot, id, player_move);
+        let start = animation
+            .bg_events
+            .iter()
+            .find(|event| event.effect_id == "BATTLE_BG_EFFECT_NIGHT_SHADE")
+            .expect("target wave")
+            .frame;
+        let size = if player_move { 48 } else { 56 };
+        let mut rest = None;
+        // Check the cast, all eight phases after recovery, then cleanup.
+        for tick in [0, start + 3]
+            .into_iter()
+            .chain(start + 16..start + 24)
+            .chain([animation.total_frames - 1])
+        {
+            animation.frame = tick;
+            {
+                let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+                shell.visible_move_animations = VecDeque::from([animation.clone()]);
+                mark_runtime_presentation_dirty(&mut shell);
+            }
+            app.update();
+            let world = app.world_mut();
+            assert_eq!(world.resource::<BevyRuntimeShell>().last_error, None);
+            save_live_battle_canvas_for_test(world, &format!("{id}-{player_move}-{tick}.png"));
+            let mut bodies =
+                world.query_filtered::<(&Sprite, &Transform), With<BattleBattlerMarker>>();
+            let mut sprites = world.query::<(&Sprite, &Transform)>();
+            let origin = |sprite: &Sprite, pose: &Transform| {
+                let size = sprite.custom_size.expect("battler size");
+                pose.translation.truncate() + Vec2::new(-size.x, size.y) * 0.5
+            };
+            // A palette cycle can change the texture handle during Icy Wind.
+            let (body, pose) = bodies
+                .iter(world)
+                .find(|(sprite, pose)| {
+                    sprite
+                        .custom_size
+                        .is_some_and(|s| s.x == size as f32 * scale)
+                        && (pose.translation.x < 0.0) == player_move
+                })
+                .expect("caster body");
+            if tick == 0 {
+                rest = Some(origin(body, pose));
+                continue;
+            }
+            let (player, enemy) = visible_move_battler_offsets(Some(&animation));
+            let expected = rest.expect("baseline picture")
+                + if player_move { player } else { enemy }.truncate();
+            let mut covered = vec![false; size];
+            for (sprite, pose) in sprites.iter(world).filter(|(s, _)| s.image == body.image) {
+                let source = sprite.rect.map_or(Vec2::ZERO, |rect| rect.min);
+                let offset = Vec2::new(source.x, -source.y) * scale;
+                assert_eq!(
+                    origin(sprite, pose),
+                    expected + offset,
+                    "{id} player={player_move}, tick={tick}"
+                );
+                let top = source.y as usize;
+                let rows = (sprite.custom_size.expect("caster strip size").y / scale) as usize;
+                covered[top..top + rows].fill(true);
+            }
+            let clipped = ((expected.y - PLAYFIELD_TOP) / scale).max(0.0) as usize;
+            assert!(
+                covered[clipped..].iter().all(|&visible| visible),
+                "{id} player={player_move}, tick={tick}"
+            );
+            #[cfg(feature = "voxel-view")]
+            {
+                let shell = world.resource::<BevyRuntimeShell>();
+                let frame = extract_immersive_battle_fixture(shell, &snapshot, true);
+                frame.validate().expect("valid immersive frame");
+                assert!(
+                    !frame
+                        .cues
+                        .iter()
+                        .any(|cue| cue.kind == VisualBattleCueKind::SourcePicture)
+                );
+                let source = frame.source.expect("move rendering");
+                assert!(
+                    !source
+                        .objects
+                        .iter()
+                        .any(|obj| obj.object_id.as_ref() == "SOURCE_BATTLER_ROWS")
+                );
+                assert_eq!(
+                    source.line_y_offsets.is_some(),
+                    tick != animation.total_frames - 1
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_BATTLES_PACK"]
 fn northstar_battles_native_catalog_both_sides() -> anyhow::Result<()> {
     let shell =

@@ -51,13 +51,10 @@ fn change(x: u16, y: u16, block: u16) -> Value {
 
 // These passages only open. Badge holders from older editions still have
 // a way through when the new puzzle events are absent.
-fn passage(room: &mut MapModule, slot: usize, switches: &[(u16, u16, u16, u16)]) -> Result<()> {
+fn passage(room: &mut MapModule, event: &str, switches: &[(u16, u16, u16, u16)]) -> Result<()> {
     let label = format!("{}PuzzlePassage", room.id);
     let open = format!("{label}Open");
-    let mut shut = vec![
-        command("checkevent", &[&format!("EVENT_MN_GYM_{slot}_COURT_OPEN")]),
-        command("iftrue", &[&open]),
-    ];
+    let mut shut = vec![command("checkevent", &[event]), command("iftrue", &[&open])];
     let mut cleared = Vec::new();
     for &(x, y, closed, opened) in switches {
         let index = usize::from(y / 2 * room.attributes.width + x / 2);
@@ -84,17 +81,21 @@ pub(super) fn install(
     room: &mut MapModule,
     slot: usize,
 ) -> Result<()> {
+    let court = format!("EVENT_MN_GYM_{slot}_COURT_OPEN");
     match slot {
-        // Drop the rail in front of the track to form a return lane.
-        1 => passage(room, slot, &[(8, 6, 16, 19), (8, 8, 17, 1)]),
+        // Both stairs stay in use until Varel lowers the rail.
+        1 => passage(
+            room,
+            "EVENT_MN_GYM_1_DEFEATED",
+            &[(8, 6, 0x10, 0x13), (8, 8, 0x11, 0x1e)],
+        ),
         6 => {
-            // Keep the center channel deep until the cross-shore signal is
-            // returned. Close the shallow neck behind the west buoy too.
+            // The center channel opens when both shores signal.
             let west = variant(pack, room, [(34, 0), (37, 0), (34, 2), (34, 3)])?;
             let channel = variant(pack, room, [(37, 0), (34, 0), (35, 2), (35, 3)])?;
             passage(
                 room,
-                slot,
+                &court,
                 &[
                     (4, 2, 23, 19),
                     (4, 6, west, 34),
@@ -114,8 +115,8 @@ pub(super) fn install(
                 .context("harbor return")?;
             ensure!(victory.get(1) == Some(&change(2, 10, 8)));
             victory[1] = change(2, 10, landing);
-            // The final amber stop only rises when Tordel's court opens.
-            passage(room, slot, &[(6, 8, 4, 8)])
+            // The final amber stop rises when the court opens.
+            passage(room, &court, &[(6, 8, 4, 8)])
         }
         _ => Ok(()),
     }

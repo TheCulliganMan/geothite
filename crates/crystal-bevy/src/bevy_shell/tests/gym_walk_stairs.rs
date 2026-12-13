@@ -8,7 +8,6 @@ use crystal_runtime::CrystalRuntime;
 
 use super::super::{VisibleShellController, mark_runtime_snapshot_dirty};
 use super::badge_trails::load;
-use super::gym_puzzles::puzzle_gyms;
 use super::interior_life::fixture;
 use super::winona::{at, press, travel};
 
@@ -23,13 +22,7 @@ fn enter(
     let mut c = fixture(root, runtime, city, doorstep);
     // Supply the receipts outside. The actual door callback must restore
     // the appropriate stair before these movement checks.
-    let puzzles: &[&str] = match city {
-        "MnRochester" => &["EVENT_MN_GYM_1_CLOCK"],
-        "MnMankato" => &["EVENT_MN_GYM_2_LOADED", "EVENT_MN_GYM_2_BALANCED"],
-        _ => panic!("unexpected stair fixture {city}"),
-    };
-    let extra = if puzzle_gyms(runtime) { puzzles } else { &[] };
-    for flag in wins.iter().chain(extra) {
+    for flag in wins {
         c.shell
             .shell
             .session_mut()
@@ -50,7 +43,7 @@ fn blocked(c: &mut VisibleShellController, direction: GameButton, map: &str, pos
 }
 
 #[test]
-#[ignore = "requires a Gym Walk edition in MN_BADGE_TRAILS_PACK"]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
 fn gym_walk_court_and_quarry_require_the_visible_stairs() {
     let (root, runtime) = load();
     let mut c = enter(
@@ -60,6 +53,8 @@ fn gym_walk_court_and_quarry_require_the_visible_stairs() {
         (26, 18),
         (12, 15),
         &[
+            "EVENT_MN_JOSIE_BLUFF_WON",
+            "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
             "EVENT_MN_GYM_1_TRAINER_1_DEFEATED",
             "EVENT_MN_GYM_1_TRAINER_2_DEFEATED",
         ],
@@ -72,7 +67,25 @@ fn gym_walk_court_and_quarry_require_the_visible_stairs() {
     blocked(&mut c, Up, room, (15, 7));
     travel(&mut c, Left, room, (14, 7));
     travel(&mut c, Up, room, (14, 6));
-    travel(&mut c, Left, room, (13, 6));
+    travel(&mut c, Left, room, (9, 6));
+    blocked(&mut c, Down, room, (9, 6));
+
+    // Varel's badge opens a direct return lane through the rail.
+    let mut c = enter(
+        &root,
+        &runtime,
+        "MnRochester",
+        (26, 18),
+        (12, 15),
+        &[
+            "EVENT_MN_GYM_1_TRAINER_1_DEFEATED",
+            "EVENT_MN_GYM_1_DEFEATED",
+        ],
+    );
+    travel(&mut c, Up, room, (12, 10));
+    travel(&mut c, Left, room, (9, 10));
+    travel(&mut c, Up, room, (9, 6));
+    travel(&mut c, Down, room, (9, 10));
 
     let mut c = enter(
         &root,
@@ -97,12 +110,13 @@ fn gym_walk_court_and_quarry_require_the_visible_stairs() {
     travel(&mut c, Right, room, (6, 5));
     travel(&mut c, Down, room, (6, 6));
     travel(&mut c, Down, room, (6, 8));
-    travel(&mut c, Down, room, (6, 12));
-    travel(&mut c, Right, room, (9, 12));
-    travel(&mut c, Right, room, (12, 12));
+    travel(&mut c, Down, room, (6, 10));
+    travel(&mut c, Right, room, (10, 10));
+    travel(&mut c, Up, room, (10, 8));
+    travel(&mut c, Right, room, (12, 8));
     travel(&mut c, Up, room, (12, 7));
     blocked(&mut c, Left, room, (12, 7));
-    travel(&mut c, Up, room, (12, 6));
-    travel(&mut c, Left, room, (11, 6));
-    travel(&mut c, Up, room, (11, 4));
+    travel(&mut c, Up, room, (12, 5));
+    travel(&mut c, Right, room, (14, 5));
+    travel(&mut c, Up, room, (14, 3));
 }

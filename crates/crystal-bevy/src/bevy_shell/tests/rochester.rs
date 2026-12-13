@@ -291,43 +291,19 @@ pub(super) fn delivery() -> (
     travel(&mut c, GameButton::Left, "MnRochester", (39, 18));
     assert!(!delivered(&c));
     c = continued(c, &root, &r, "rochester-earned-arrival");
-    // Preview the real room before delivery. The earlier room permits a direct
-    // leader refusal; the revised room first presents its closed lane and guide.
-    // Its separate parcel guard is retained by the local prerequisite cases.
     indoor_walk(&mut c, &r, gym_front(&r));
-    let selected = northstar_earned_gyms::selected(&r);
-    let reviewed_hall = r
-        .pack_identity()
-        .runtime_modpack_id
-        .split('+')
-        .any(|id| id == "minnesota-rochester-training-hall-review-v1");
-    let arrival = if selected {
-        northstar_earned_gyms::arrival(&r, 1)
-    } else {
-        (6, 17)
-    };
-    travel(&mut c, GameButton::Up, "MnRochesterGym", arrival);
-    if reviewed_hall {
-        super::minnesota_gyms::interact(&mut c, &r, (10, 17));
-        assert!(c.snapshot().expect("gym guide").ui.text.is_some());
-        finish(&mut c);
-    } else if selected {
-        northstar_earned_gyms::rochester_preview(&mut c, &r);
-    } else {
-        indoor_walk(&mut c, &r, (6, 4));
-        press(&mut c, GameButton::Up);
-        press(&mut c, GameButton::A);
-        assert!(c.snapshot().expect("gym refusal").ui.text.is_some());
-        finish(&mut c);
-    }
+    travel(
+        &mut c,
+        GameButton::Up,
+        "MnRochesterGym",
+        northstar_earned_gyms::arrival(&r, 1),
+    );
+    super::minnesota_gyms::interact(&mut c, &r, northstar_earned_gyms::guide(&r, 1));
+    assert!(c.snapshot().expect("gym guide").ui.text.is_some());
+    finish(&mut c);
     assert!(!delivered(&c));
     assert!(!c.shell.shell.session().state().badges.johto[0]);
-    if selected {
-        northstar_earned_gyms::leave(&mut c, &r, 1, "MnRochester", gym_front(&r));
-    } else {
-        indoor_walk(&mut c, &r, (6, 18));
-        travel(&mut c, GameButton::Down, "MnRochester", gym_front(&r));
-    }
+    northstar_earned_gyms::leave(&mut c, &r, 1, "MnRochester", gym_front(&r));
     indoor_walk(&mut c, &r, (15, 8));
     travel(&mut c, GameButton::Up, "MnRochesterPokecenter1F", (10, 13));
     indoor_walk(&mut c, &r, (11, 9));
@@ -335,19 +311,11 @@ pub(super) fn delivery() -> (
     press(&mut c, GameButton::A);
     assert!(!delivered(&c));
     let before = c.snapshot().expect("delivery page");
-    let expected = if reviewed_hall {
-        // This review pack predates the newer canonical clinic dialogue.
-        vec![
-            "IVY: You made it.\nNo meters, though.".to_owned(),
-            "ELLIS was bringing\nthe last case.".to_owned(),
-        ]
-    } else {
-        super::northstar_dialogue::canonical_pages(
-            c.shell.shell.runtime(),
-            "MS01",
-            "MnRCDeliveryText",
-        )
-    };
+    let expected = super::northstar_dialogue::canonical_pages(
+        c.shell.shell.runtime(),
+        "MS01",
+        "MnRCDeliveryText",
+    );
     assert_eq!(
         before.ui.text.as_ref().and_then(|t| t.asm_text.as_ref()),
         Some(&expected[0])

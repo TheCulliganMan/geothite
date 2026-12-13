@@ -3,11 +3,11 @@ use anyhow::{Result, ensure};
 use crystal_core::world::encounters::TimeOfDay;
 
 use super::keepsakes_tactics;
-use super::northstar_lcd::{CREAM, GOLD, Ink, LAKE, MINT, NIGHT, Screen};
+use super::northstar_lcd::{self, CREAM, GOLD, Ink, LAKE, MINT, NIGHT, Screen};
 
 pub(super) const PAPER: Ink = [255, 248, 225];
 
-fn icon(lcd: &mut Screen, x: usize, y: usize, rows: [u8; 7], ink: Ink) {
+pub(super) fn icon(lcd: &mut Screen, x: usize, y: usize, rows: [u8; 7], ink: Ink) {
     for (dy, bits) in rows.into_iter().enumerate() {
         for dx in 0..7 {
             if bits & (64 >> dx) != 0 {
@@ -36,12 +36,10 @@ pub(super) fn ball(lcd: &mut Screen, x: usize, y: usize) {
 /// Keep full-height caps, a dark keyline against the daylight sky, and two
 /// pixels of tracking even on ten-letter names.
 pub(super) fn name(lcd: &mut Screen, name: &str) -> Result<()> {
-    ensure!(
-        name.is_ascii() && (1..=10).contains(&name.len()),
-        "invalid regional name: {name}"
-    );
+    let length = name.chars().count();
+    ensure!((1..=10).contains(&length), "invalid regional name: {name}");
     // Omit duplicate interior columns first so the outer stems stay bold.
-    let columns: &[u8] = match name.len() {
+    let columns: &[u8] = match length {
         10 => &[0, 0, 1, 2, 3, 4, 4],
         9 => &[0, 0, 1, 2, 2, 3, 4, 4],
         8 => &[0, 0, 1, 1, 2, 3, 3, 4, 4],
@@ -49,8 +47,8 @@ pub(super) fn name(lcd: &mut Screen, name: &str) -> Result<()> {
     };
     let pitch = columns.len() + 2;
     for (pad, ink) in [(1, NIGHT), (0, CREAM)] {
-        for (i, c) in name.bytes().enumerate() {
-            for (y, bits) in super::northstar_journal::glyph(c).into_iter().enumerate() {
+        for (i, c) in name.chars().enumerate() {
+            for (y, bits) in northstar_lcd::letter(c).into_iter().enumerate() {
                 for (col, &source) in columns.iter().enumerate() {
                     if bits & (16 >> source) != 0 {
                         lcd.rect(
@@ -77,6 +75,25 @@ pub(super) fn kind(lcd: &mut Screen, x: usize, y: usize, name: &str) -> Result<(
 pub(super) fn focus(lcd: &mut Screen, y: usize, h: usize) {
     lcd.rect(0, y, 160, h, LAKE);
     lcd.rect(0, y, 3, h, GOLD);
+}
+
+/// HP, attack, defense, special attack, special defense, speed in guide order.
+pub(super) fn stat_color(index: usize) -> Ink {
+    match index {
+        0 => MINT,
+        1 | 3 => [255, 143, 102],
+        2 | 4 => [117, 201, 254],
+        _ => GOLD,
+    }
+}
+
+pub(super) fn meter(lcd: &mut Screen, y: usize, value: usize, capacity: usize, ink: Ink) {
+    let width = (value * 76).div_ceil(capacity.max(1)).min(76);
+    lcd.rect(76, y, 78, 7, NIGHT);
+    lcd.rect(77, y + 1, width, 5, ink);
+    for tick in [19, 38, 57] {
+        lcd.rect(77 + tick, y, 1, 7, NIGHT);
+    }
 }
 
 /// The Pokégear clock and field guide share the same water, sky and sun.

@@ -1,38 +1,45 @@
 //! Read Saven's first-match tip after opening the upper crossing at the far bank.
 use std::path::PathBuf;
 
-use crystal_core::input::GameButton::{A, Left, Right, Up};
+use crystal_core::input::GameButton::{A, Left, Up};
 use crystal_core::models::Dv;
 use crystal_runtime::RuntimeBattleKind;
 
 use super::super::brainerd_guide::capture;
 use super::super::duluth_story::press;
-use super::{
-    FANS, at, choose_fan, event, expect_page, face_and_read, fixture, load, puzzle_gyms,
-    set_earned, settle, travel,
-};
-use crate::bevy_shell::{
-    RuntimeBadgeRegion, mark_runtime_snapshot_dirty, visible_field_dialog_pages,
-};
+use super::super::northstar_dialogue::canonical_pages;
+use super::{FANS, at, choose_fan, event, expect_page, fixture, load, set_earned, settle, travel};
+use crate::bevy_shell::{RuntimeBadgeRegion, visible_field_dialog_pages};
 
 const COURT: &str = "EVENT_MN_GYM_5_COURT_OPEN";
 const SEEN: &str = "MnStCloudGymLeaderSeenText";
 
 #[test]
-#[ignore = "requires Saven's revised court conversation in MN_BADGE_TRAILS_PACK"]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
 fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
     let (root, runtime) = load();
-    let puzzles = puzzle_gyms(&runtime);
-    // Start beside Saven solely to exercise her guard when the fans are unqualified.
+    // Even the westbound relay does not replace Hallen's match.
     let mut blocked = fixture(&root, &runtime, FANS, (4, 3));
     blocked
         .shell
         .shell
         .award_badge(RuntimeBadgeRegion::Johto, 3)
         .expect("Capitol Badge");
-    mark_runtime_snapshot_dirty(&mut blocked.shell);
+    set_earned(
+        &mut blocked,
+        &[
+            "EVENT_MN_GYM_5_TRAINER_1_DEFEATED",
+            "EVENT_MN_GYM_5_V2_RELAY_WEST",
+        ],
+    );
+    let (state, world) = blocked.shell.shell.session_mut().state_and_overworld_mut();
+    runtime
+        .data()
+        .apply_map_setup_callbacks(state, world, FANS, "MAPSETUP_DOOR")
+        .expect("restore the westbound relay");
+    blocked.wait_frames(2).expect("arrive on the west bank");
     assert!(!event(&blocked, COURT));
-    press(&mut blocked, Left);
+    press(&mut blocked, Up);
     press(&mut blocked, A);
     let denial = blocked
         .snapshot()
@@ -41,20 +48,13 @@ fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
         .text
         .expect("Saven's directions");
     assert_eq!(denial.label, "MnStCloudGymRequirementsText");
-    assert_eq!(
-        denial.asm_text.as_deref(),
-        Some(if puzzles {
-            "Bring the CAPITOL\nBADGE. Beat WYREL."
-        } else {
-            "Show your CAPITOL\nBADGE, then beat"
-        })
-    );
+    let directions = canonical_pages(&runtime, FANS, &denial.label);
+    assert!(directions.join(" ").contains("HALLEN"));
+    assert_eq!(denial.asm_text.as_ref(), directions.first());
     settle(&mut blocked, "leader leaves the match closed");
 
-    // Wyrel is beaten and the lower fan was turned east to reach this bank.
-    // Reverse the upper fan and ride it back without fighting Hallen.
-    let start = if puzzles { (16, 10) } else { (15, 4) };
-    let mut c = fixture(&root, &runtime, FANS, start);
+    // Both students have been beaten. Reverse the upper fan and ride it back.
+    let mut c = fixture(&root, &runtime, FANS, (15, 4));
     for slot in 0..4 {
         c.shell
             .shell
@@ -75,6 +75,7 @@ fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
         &mut c,
         &[
             "EVENT_MN_GYM_5_TRAINER_1_DEFEATED",
+            "EVENT_MN_GYM_5_TRAINER_2_DEFEATED",
             "EVENT_MN_GYM_5_V2_RELAY_EAST",
         ],
     );
@@ -84,27 +85,14 @@ fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
         .apply_map_setup_callbacks(state, overworld, FANS, "MAPSETUP_DOOR")
         .expect("restore eastbound fans");
     c.wait_frames(2).expect("arrive on the far bank");
-    assert!(!event(&c, COURT));
-    if puzzles {
-        face_and_read(&mut c, Right);
-        expect_page(
-            &mut c,
-            "MnStCloudGymPuzzleBeltText",
-            "The belt twists!\nThe upper fan now",
-        );
-        assert!(event(&c, "EVENT_MN_GYM_5_CROSSED"));
-        assert!(event(&c, "EVENT_MN_GYM_5_V2_RELAY_EAST"));
-        travel(&mut c, Up, FANS, (16, 4));
-    } else {
-        choose_fan(&mut c, true);
-        expect_page(
-            &mut c,
-            "MnStCloudGymUPPER_EAST_BANKRoutingWESTSuccessText",
-            "Both fans: WEST.\nFollow the arrows.",
-        );
-    }
+    choose_fan(&mut c, true);
+    expect_page(
+        &mut c,
+        "MnStCloudGymUPPER_EAST_BANKRoutingWESTSuccessText",
+        "Both fans: WEST.\nFollow the arrows.",
+    );
     assert!(event(&c, COURT));
-    assert!(!event(&c, "EVENT_MN_GYM_5_TRAINER_2_DEFEATED"));
+    assert!(event(&c, "EVENT_MN_GYM_5_TRAINER_2_DEFEATED"));
     travel(&mut c, Left, FANS, (12, 4));
     travel(&mut c, Up, FANS, (12, 3));
     press(&mut c, Left);
@@ -119,7 +107,7 @@ fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
     }
     at(&mut c, FANS, (7, 3));
     travel(&mut c, Left, FANS, (4, 3));
-    press(&mut c, Left);
+    press(&mut c, Up);
     at(&mut c, FANS, (4, 3));
     assert!(
         c.snapshot()
@@ -128,11 +116,12 @@ fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
             .is_none()
     );
     press(&mut c, A);
-    let expected = [
-        "SAVEN: Feel that?\nThe wind turned.",
-        "If BANKWING digs,\nsend in a flier.",
-        "Let me see how\nquickly you adapt!",
-    ];
+    let expected = canonical_pages(&runtime, FANS, SEEN);
+    let tip_page = expected
+        .iter()
+        .position(|page| page.contains("send") && page.contains("flier"))
+        .expect("Saven explains the switch before battle");
+    assert!(expected.join(" ").contains("BANKWING"));
     let opening = c.shell.shell.presentation_snapshot().expect("Saven's text");
     assert_eq!(
         visible_field_dialog_pages(&opening, &c.shell).expect("native pages"),
@@ -144,8 +133,8 @@ fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
         assert!(snapshot.battle.is_none());
         let text = snapshot.ui.text.expect("Saven speaks");
         assert_eq!(text.label, SEEN);
-        assert_eq!(text.asm_text.as_deref(), Some(*words));
-        if index == 1 {
+        assert_eq!(text.asm_text.as_deref(), Some(words.as_str()));
+        if index == tip_page {
             c = capture(c, review.as_deref(), "saven-bankwing-tip.png");
         }
         press(&mut c, A);
@@ -166,5 +155,5 @@ fn saven_court_teaches_the_dig_switch_before_the_first_battle() {
         }
         press(&mut c, A);
     }
-    panic!("the first battle did not follow the third page");
+    panic!("the first battle did not follow the final page");
 }

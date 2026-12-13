@@ -13,29 +13,6 @@ use super::super::{
 };
 use super::interior_life;
 
-// Keep the original pack's input sequence, inserting the collection only
-// where the installed edition exposes it.
-fn masters_pages(modpack: &str) -> impl Iterator<Item = (GameButton, Section)> {
-    use GameButton::{A, Down, Left, Right, Up};
-    use Section::{Gyms, Mail, Masters};
-
-    let enabled = modpack
-        .split('+')
-        .any(|part| part == "northstar-masters-v1");
-    [
-        (Right, Masters(0)),
-        (Up, Masters(7)),
-        (Down, Masters(0)),
-        (Down, Masters(1)),
-        (A, Mail),
-        (Left, Masters(0)),
-        (Left, Gyms),
-        (A, Masters(0)),
-    ]
-    .into_iter()
-    .filter(move |_| enabled)
-}
-
 #[test]
 #[ignore = "requires CRYSTAL_GRANDSTAND_PACK containing the external Grandstand edition"]
 fn fair_passport_menu() -> anyhow::Result<()> {
@@ -69,7 +46,6 @@ fn fair_passport_menu() -> anyhow::Result<()> {
         (Right, Gyms),
     ]
     .into_iter()
-    .chain(masters_pages(&initial.boot.modpack_id))
     .chain([(Right, Mail), (Right, Detours(0)), (Right, Passport)])
     {
         controller.press(button)?;
@@ -128,7 +104,6 @@ fn echoes_journal_moves_both_ways_and_returns_to_the_same_cursor() -> anyhow::Re
         (GameButton::A, Section::Gyms),
     ]
     .into_iter()
-    .chain(masters_pages(&initial.boot.modpack_id))
     .chain([
         (GameButton::Right, Section::Mail),
         (GameButton::Right, Section::Detours(0)),

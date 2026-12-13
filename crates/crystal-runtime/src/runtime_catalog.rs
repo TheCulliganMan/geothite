@@ -111,10 +111,8 @@ impl CrystalRuntime {
             audio_compression.as_deref(),
         )?;
         let map_catalog = Self::base_map_catalog_snapshot(&data);
-        let trainer_portraits = crystal_assets::TrainerPortraitOverrides::from_runtime_files(
-            &runtime_files,
-            &data.trainers,
-        )?;
+        let trainer_portraits =
+            crystal_assets::TrainerPortraitOverrides::for_display(&runtime_files, &data.trainers)?;
         let runtime = Self {
             modpack,
             pack_identity,

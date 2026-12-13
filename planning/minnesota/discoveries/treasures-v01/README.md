@@ -27,7 +27,7 @@ the field move. All seven new paths are optional.
 
 ## Building the local edition
 
-Use the [standard and hosted Gyms v01 archives](../../GYMS.md#building-and-checking-the-gym-edition)
+Use the external standard and hosted Gyms v01 archives
 as parents. Run from the repository root with two fresh, ignored output
 paths. The hosted archive retains its own settings. Publishing is separate.
 

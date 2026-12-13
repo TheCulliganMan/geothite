@@ -59,6 +59,50 @@ impl Collection {
             palette: self.palettes.get(palette)?,
         })
     }
+
+    // The three service sheets split the mural, nurse's plant and counter
+    // in different orders. Paint only the shared lobby, leaving the local
+    // panorama, enamel emblem, equipment, seating and exits in their own inks.
+    fn clinic_lobby(&'static self, blocks: &[u16], cells: &mut [Option<Cell>]) -> Option<()> {
+        let (plan, []) = blocks.as_chunks::<5>() else {
+            return Some(());
+        };
+        let [wall, counter, seal, door] = plan else {
+            return Some(());
+        };
+        let split = match (*wall, *counter) {
+            ([1, 2, 3, 0x40, 0x41], [5, 6, 7, 4, 12]) => 0x42,
+            ([1, 2, 0x40, 0x41, 0x42], [5, 6, 7, 4, 12]) => 0x43,
+            ([1, 2, 0x40, 0x41, 0x42], [0x43, 0x44, 0x45, 4, 12]) => 0x46,
+            _ => return Some(()),
+        };
+        if *seal != [4, split, split + 1, split + 2, 0x2f]
+            || *door != [0x12, 0x11, 0x27, 0x2e, 0x2f]
+        {
+            return Some(());
+        }
+        for (index, slot) in cells.iter_mut().enumerate() {
+            let (x, y) = (index % 10, index / 10);
+            let name = match (x, y) {
+                (2, 0) => "pulseLeft",
+                (3, 0) => "heartLeft",
+                (4, 0) => "heartRight",
+                (5, 0) => "pulseRight",
+                (3 | 4 | 6..=8, 1) => "porcelainWall",
+                (1, 2) => "deskRegister",
+                (4, 2) => "deskBell",
+                (5, 2) => "deskEnd",
+                (0 | 3, 2) => "deskFront",
+                (2, 2) => "deskPlanter",
+                (0..=5, 3) => "porcelainShade",
+                (3 | 4, 4 | 5) | (0 | 3 | 4, 7) => continue,
+                (_, 2..=7) if slot.is_none() => "porcelain",
+                _ => continue,
+            };
+            *slot = Some(self.cell(name, plan[y / 2][x / 2], "clinicPorcelain")?);
+        }
+        Some(())
+    }
 }
 
 impl Room {
@@ -137,6 +181,19 @@ impl PublicRoom {
             return None;
         }
         let mut cells = vec![None; blocks.len() * 4];
+        // The original clinic already has the recessed 16x16 bay used by
+        // the six healing sprites and the 3D enclosure. Give the repainted
+        // cabinet the same opening and lamp strip on installed sheets.
+        if tileset.starts_with("mn_clinic_") && blocks[0] == 1 {
+            for (index, name) in [
+                (0, "clinicMachineNW"),
+                (1, "clinicMachineNE"),
+                (width * 2, "clinicMachineSW"),
+                (width * 2 + 1, "clinicMachineSE"),
+            ] {
+                cells[index] = Some(art.cell(name, 1, "mapleChintz")?);
+            }
+        }
         for (x, y, address, name) in &self.details {
             if *x >= width * 2 || *y >= blocks.len() / width * 2 {
                 return None;
@@ -150,6 +207,9 @@ impl PublicRoom {
                 return None;
             }
             *slot = Some(art.cell(name, block, &self.palette)?);
+        }
+        if width == 5 && tileset.starts_with("mn_clinic_") {
+            art.clinic_lobby(blocks, &mut cells)?;
         }
         Some(Interior { sheet: None, cells })
     }
@@ -185,6 +245,63 @@ mod tests {
     use anyhow::{Context, Result};
 
     #[test]
+    fn clinic_floor_stops_at_fixtures_and_the_exit_mat() -> Result<()> {
+        let mut blocks = [
+            1, 2, 3, 0x40, 0x41, 5, 6, 7, 4, 12, 4, 0x42, 0x43, 0x44, 0x2f, 0x12, 0x11, 0x27, 0x2e,
+            0x2f,
+        ];
+        let lobby = |blocks: &[u16]| {
+            resolve(
+                "MnRochesterPokecenter1F",
+                "mn_clinic_rochesterpokecenter1f",
+                5,
+                blocks,
+            )
+        };
+        let room = lobby(&blocks)?.context("clinic")?;
+        let tile = |x: usize, y: usize| room.cells[y * 10 + x].map(|c| c.name);
+        assert_eq!(tile(3, 6), Some("porcelain"));
+        assert_eq!(tile(4, 6), Some("porcelain"));
+        assert_eq!(tile(7, 5), Some("chairTowel"));
+        assert_eq!(tile(3, 2), Some("deskFront"));
+        for (x, y) in [(3, 7), (4, 7), (0, 7), (9, 1), (3, 4), (7, 0)] {
+            assert_eq!(tile(x, y), None, "installed art at {x},{y}");
+        }
+        blocks[16] = 4;
+        assert!(lobby(&blocks)?.context("different entrance")?.cells[63].is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn clinic_cabinet_requires_the_repainted_sheet_and_machine_block() -> Result<()> {
+        const NAME: &str = "MnRochesterPokecenter1F";
+        const SHEET: &str = "mn_clinic_rochesterpokecenter1f";
+        let mut blocks = [0x0c; 20];
+        blocks[0] = 1;
+        // This clinic has two pairs of waiting-room seats.
+        blocks[13..15].copy_from_slice(&[0x44, 0x2f]);
+        blocks[18..20].copy_from_slice(&[0x2e, 0x2f]);
+        let machine = |bank, blocks: &[u16]| -> Result<_> {
+            let room = resolve(NAME, bank, 5, blocks)?.context("clinic plan")?;
+            Ok([0, 1, 10, 11].map(|i| room.cells[i].map(|c| c.name)))
+        };
+        assert_eq!(
+            machine(SHEET, &blocks)?,
+            [
+                "clinicMachineNW",
+                "clinicMachineNE",
+                "clinicMachineSW",
+                "clinicMachineSE"
+            ]
+            .map(Some)
+        );
+        assert_eq!(machine("pokecenter", &blocks)?, [None; 4]);
+        blocks[0] = 0x0c;
+        assert_eq!(machine(SHEET, &blocks)?, [None; 4]);
+        Ok(())
+    }
+
+    #[test]
     fn displayed_inks_match_the_native_two_bit_planes() -> Result<()> {
         let art = drawings()?;
         for (name, tile) in &art.tiles {
@@ -211,12 +328,23 @@ mod tests {
         let pack = crate::read_verified_compiled_game_pack(path)?;
         let data = pack.data();
         let art = drawings()?;
+        let halls = pack
+            .identity()?
+            .runtime_modpack_id
+            .split('+')
+            .any(|id| id == "northstar-halls-v1");
         for name in art.rooms.keys().chain(art.public.keys()) {
             let map = &data.maps[name];
             let tileset = &map.attributes.tileset_name;
             let width = usize::from(map.attributes.width);
-            let room = resolve(name, tileset, width, &map.blocks)?
-                .with_context(|| format!("unmatched plan for {name} on {tileset}"))?;
+            let plan = resolve(name, tileset, width, &map.blocks)?;
+            if halls && name == "MnStPaulGym" {
+                // The new hall retains the sheet name but replaces the
+                // chandelier and desk blocks with its own puzzle layout.
+                assert!(plan.is_none(), "old furniture over the new St. Paul course");
+                continue;
+            }
+            let room = plan.with_context(|| format!("unmatched plan for {name} on {tileset}"))?;
             assert_eq!(room.cells.len(), map.blocks.len() * 4);
             let mut count = 0;
             for (index, cell) in room.cells.iter().enumerate() {
@@ -230,6 +358,13 @@ mod tests {
                         data.tilesets[tileset].collision[&format!("{id:02x}")],
                         data.tilesets[&home.source].collision[&format!("{:02x}", cell.block)],
                         "moved home fixture in {name} at {x},{y}"
+                    );
+                } else if cell.name.starts_with("porcelain") {
+                    // Floor can run under actors and passive arrival markers.
+                    assert_eq!(
+                        data.tilesets[tileset].collision[&format!("{id:02x}")][y % 2 * 2 + x % 2],
+                        "FLOOR",
+                        "clinic floor covered a fixture at {name} {x},{y}"
                     );
                 } else if !matches!(name.as_str(), "MnWinonaHome1F" | "MnWinonaHome2F") {
                     assert!(

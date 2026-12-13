@@ -1530,7 +1530,7 @@ impl GameDataSet {
                     } else if let Some(trigger) = warp_trigger {
                         let map_setup = player_event_warp_map_setup(trigger.permission);
                         let transition =
-                            self.resolve_warp_transition_with_state(&mut staged_state, &trigger)?;
+                            self.resolve_step_warp_transition(&mut staged_state, &trigger)?;
                         self.apply_dig_warp_memory_for_transition(&mut staged_state, &transition)?;
                         let destination = &transition.destination;
                         let mode = staged_session.player.mode;

@@ -10,7 +10,7 @@ use super::northstar_lcd::{CINNAMON, CREAM, GOLD, LAKE, MINT, NIGHT, Screen};
 use super::{
     BevyRuntimeShell, FieldCommandMarker, PLAYFIELD_LEFT, PLAYFIELD_TOP, POKEDEX_SEARCH_TYPES,
     PokemonSpriteSide, PresentedFullscreenFrameSource, RenderedTilesetArt, SOURCE_TILE_SIZE,
-    TILE_SIZE, VisiblePokedexMode, menu_pokemon, northstar_gear,
+    SpriteFrame, TILE_SIZE, VisiblePokedexMode, menu_pokemon, northstar_gear,
 };
 
 pub(super) fn spawn(
@@ -41,26 +41,36 @@ pub(super) fn spawn(
             images,
         )
     {
-        let frame = rendered.portraits.present(front, images);
-        let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-        let size = frame.size * scale;
-        // Align every front picture to the same patch of ground, even the little 40px sprites.
-        commands.spawn((
-            Sprite {
-                image: frame.handle,
-                custom_size: Some(size),
-                ..default()
-            },
-            Transform::from_xyz(
-                PLAYFIELD_LEFT + 126. * scale,
-                PLAYFIELD_TOP - 71. * scale + size.y * 0.5,
-                3.8,
-            ),
-            menu_pokemon::Portrait,
-            FieldCommandMarker,
-        ));
+        spawn_portrait(commands, rendered, images, front, 3.8);
     }
     Ok(())
+}
+
+/// Keep the field guide and partner portraits grounded on the same shoreline.
+pub(super) fn spawn_portrait(
+    commands: &mut Commands,
+    rendered: &mut RenderedTilesetArt,
+    images: &mut Assets<Image>,
+    front: SpriteFrame,
+    z: f32,
+) {
+    let frame = rendered.portraits.present(front, images);
+    let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
+    let size = frame.size * scale;
+    commands.spawn((
+        Sprite {
+            image: frame.handle,
+            custom_size: Some(size),
+            ..default()
+        },
+        Transform::from_xyz(
+            PLAYFIELD_LEFT + 126. * scale,
+            PLAYFIELD_TOP - 71. * scale + size.y * 0.5,
+            z,
+        ),
+        menu_pokemon::Portrait,
+        FieldCommandMarker,
+    ));
 }
 
 pub(super) fn lines(s: &RuntimeShellSnapshot, shell: &BevyRuntimeShell) -> Result<Vec<String>> {
@@ -411,18 +421,7 @@ fn stats(lcd: &mut Screen, mon: &RuntimePokemonCatalogSnapshot) -> Result<()> {
         let y = 31 + i * 13;
         lcd.rect(0, y, 160, 13, if i % 2 == 0 { PAPER } else { CREAM });
         lcd.text(6, y + 3, &format!("{label:<7} {value:>3}"), NIGHT)?;
-        lcd.rect(76, y + 3, 78, 7, NIGHT);
-        let width = (usize::from(value) * 76).div_ceil(255).min(76);
-        let ink = match i {
-            0 => MINT,
-            1 | 3 => [255, 143, 102],
-            2 | 4 => [117, 201, 254],
-            _ => GOLD,
-        };
-        lcd.rect(77, y + 4, width, 5, ink);
-        for tick in [19, 38, 57] {
-            lcd.rect(77 + tick, y + 3, 1, 7, NIGHT);
-        }
+        art::meter(lcd, y + 3, usize::from(value), 255, art::stat_color(i));
     }
     lcd.rect(0, 109, 160, 20, LAKE);
     lcd.text(6, 115, &format!("BASE STAT TOTAL   {total:>3}"), GOLD)?;

@@ -3,8 +3,8 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
-use crystal_core::save::{self, SaveModpackIdentity};
-use crystal_runtime::CrystalRuntime;
+use crystal_core::save;
+use crystal_runtime::{CrystalRuntime, prepare_runtime_save_slot};
 
 pub(super) fn import(runtime: &CrystalRuntime, destination: &Path) -> Result<bool> {
     let directory = destination.parent().context("missing save directory")?;
@@ -17,36 +17,25 @@ pub(super) fn import(runtime: &CrystalRuntime, destination: &Path) -> Result<boo
     {
         return Ok(false);
     }
-    ensure!(
-        runtime.modpack().hash()
-            == "87003f433de086ce71522ebdb508448fa4bd885e13d19ee169c93f4cf2a93239"
-    );
-    let hosted = SaveModpackIdentity::new(
-        format!(
-            "{}+realtime-clock+player-customization",
-            runtime.modpack().id()
-        ),
-        "c6a9bb67bc7f02e323fc434ab553bb4defc7e93887d6005f1a05b903af321608",
-    )?;
     let metadata = source.symlink_metadata()?;
     ensure!(metadata.is_file() && metadata.len() <= 16 << 20);
-    let saved = save::read_save_game_bytes_for_modpack(
-        &fs::read(&source)?,
-        "Northstar-Import.crystalsave",
-        &hosted,
-        "d33af33605d50b51331b12ead5c9f42eb6a722f5246692648f3ac7cdb141913d",
-    )?;
-    runtime.validate_save_state_for_runtime_pack(saved.state())?;
     let scratch = directory.join(format!(".import-{}", std::process::id()));
     fs::create_dir(&scratch)?;
     let staged = scratch.join("native.crystalsave");
     let result = (|| -> Result<()> {
-        save::write_save_game_for_modpack(
-            &staged,
-            saved.into_state(),
-            runtime.modpack(),
-            &runtime.pack_identity().content_hash,
-        )?;
+        // The old launcher saved the hosted Curtain edition. Use the same
+        // release policy and gym reentry checks as ordinary native upgrades.
+        let imported = prepare_runtime_save_slot(runtime, &staged, |parent| {
+            if parent.modpack_hash == crystal_assets::northstar_friend::CURTAIN[1].0 {
+                source.clone()
+            } else {
+                staged.clone()
+            }
+        })?;
+        ensure!(
+            imported,
+            "Expected a valid Curtain browser backup in Northstar-Import.crystalsave"
+        );
         // Publish only complete data. A concurrent save always wins.
         ensure!(!save::save_backup_path(destination).try_exists()?);
         fs::hard_link(&staged, destination)?;

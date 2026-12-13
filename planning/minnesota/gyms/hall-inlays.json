@@ -1,0 +1,392 @@
+{
+  "MnRochesterGym": {
+    "care": {
+      "ink": 3,
+      "at": [[6, 3], [13, 3], [6, 10], [15, 10]],
+      "rows": [
+        "xxxxxxxxxxxxxxxx",
+        "................",
+        "..ooo......ooo..",
+        ".oxxxo....oxxxo.",
+        "ox...xo..oxxxxxo",
+        "oxo.oxxooxxxxxxo",
+        "oxxxxxxxxxxxxxxo",
+        "..oxxxxxxxxxxo..",
+        "..oxxxxxxxxxxo..",
+        "...oxxxxxxxxo...",
+        "....oxxxxxxo....",
+        ".....oxxxxo.....",
+        "......oxxo......",
+        ".......oo.......",
+        "................",
+        "xxxxxxxxxxxxxxxx"
+      ]
+    },
+    "pulse": {
+      "ink": 3,
+      "at": [[7, 10], [8, 10], [9, 10], [10, 10], [11, 10], [12, 10], [13, 10], [14, 10]],
+      "rows": [
+        "xxxxxxxxxxxxxxxx",
+        "................",
+        "................",
+        ".......x........",
+        "......oxo.......",
+        "......x.x.......",
+        "..o...x.x...o...",
+        ".oxo.ox.xo.oxo..",
+        "xx.xxx...xxx.xxx",
+        ".....x...x......",
+        ".....o...x......",
+        ".........o......",
+        "................",
+        "................",
+        "................",
+        "xxxxxxxxxxxxxxxx"
+      ]
+    },
+    "relay": {
+      "ink": 3,
+      "at": [[6, 11], [7, 11], [8, 11], [9, 11], [10, 11], [11, 11], [12, 11], [13, 11], [14, 11], [15, 11]],
+      "rows": [
+        "################",
+        "................",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "o...ooooo...oooo",
+        "o...ooooo...oooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "oooooooooooooooo",
+        "xxxxxxxxxxxxxxxx",
+        "xxxxxxxxxxxxxxxx",
+        "................",
+        "################"
+      ]
+    }
+  },
+  "MnMankatoGym": {
+    "tram ties": {
+      "ink": 2,
+      "at": [[2, 17], [3, 17], [4, 17], [5, 17], [8, 17], [9, 17], [10, 17], [11, 17], [12, 17], [13, 17], [14, 17], [15, 17], [16, 17], [17, 17]],
+      "rows": [
+        "oooooooooooooooo",
+        "ooxxxoooooxxxooo",
+        "..#x#.....#x#...",
+        "xx###xxxxx###xxx",
+        "..o#o.....o#o...",
+        "xxxxxxxxxxxxxxxx",
+        "oo#x#ooooo#x#ooo",
+        "oo#x#ooooo#x#ooo",
+        "oo#x#ooooo#x#ooo",
+        "oo#x#ooooo#x#ooo",
+        "xxxxxxxxxxxxxxxx",
+        "..o#o.....o#o...",
+        "xx###xxxxx###xxx",
+        "..#x#.....#x#...",
+        "oo###ooooo###ooo",
+        "oooooooooooooooo"
+      ]
+    },
+    "riverbed shell": {
+      "ink": 0,
+      "at": [[6, 9], [10, 13], [16, 10]],
+      "rows": [
+        "oooooooooooo.ooo",
+        "ooooooxxxxoooooo",
+        "ooooxx....xxoooo",
+        "ooox..o..o..xooo",
+        "oox.oxxxxx.o.xoo",
+        "oox.x.....x..xoo",
+        "ox.o..xxx..xo.xo",
+        "ox.ox.x..x.xx.xo",
+        "ox..x...ox.xo.xo",
+        "oox.oxxxx..x.xoo",
+        "oox.o....ox..xoo",
+        "ooox.xxxxx..xooo",
+        "oooox..o..oxoooo",
+        "oooooxxxxxxooooo",
+        "oo.oooooooooo.oo",
+        "oooooooooooooooo"
+      ]
+    },
+    "quarry stakes": {
+      "ink": 1,
+      "at": [[6, 5], [7, 5], [10, 5], [11, 5]],
+      "rows": [
+        "................",
+        ".....o.....o....",
+        "................",
+        "................",
+        ".o..............",
+        "................",
+        "..........o.....",
+        "................",
+        "................",
+        "................",
+        "..xo........ox..",
+        "..xxo......oxx..",
+        "...xxo....oxx...",
+        "....xxo..oxx....",
+        ".....xxooxx.....",
+        "......xxxx......"
+      ]
+    }
+  },
+  "MnMinneapolisGym": {
+    "west feed": {
+      "ink": 2,
+      "at": [[4, 12], [4, 13], [4, 16], [4, 17], [4, 6], [4, 7], [4, 8], [4, 9]],
+      "rows": [
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xx.oxxo.xx###",
+        "####x.x##x.x####",
+        "ox##x.x##x.x##xo",
+        "ox##x.x##x.x##xo",
+        "####x.x##x.x####",
+        "###xx.oxxo.xx###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###"
+      ]
+    },
+    "east feed": {
+      "ink": 4,
+      "at": [[9, 8], [9, 9], [9, 12], [9, 13]],
+      "rows": [
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xx.oxxo.xx###",
+        "####x.x##x.x####",
+        "ox##x.x##x.x##xo",
+        "ox##x.x##x.x##xo",
+        "####x.x##x.x####",
+        "###xx.oxxo.xx###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###",
+        "###xo..oo..ox###"
+      ]
+    }
+  },
+  "MnStPaulGym": {
+    "archive seal": {
+      "ink": 0,
+      "at": [[4, 3], [5, 3], [3, 11], [6, 7]],
+      "rows": [
+        "oooooooooooooooo",
+        "ooxooooooooooxoo",
+        "ox.oooooooooo.xo",
+        "oooooooooooooooo",
+        "ooxxxxooooxxxxoo",
+        "ox....xxxx....xo",
+        "ox..o..xx..o..xo",
+        "ox.ooo.xx.ooo.xo",
+        "ox.....xx.....xo",
+        "ox.ooo.xx.ooo.xo",
+        "ox.....xx.....xo",
+        "ooxxxxx..xxxxxoo",
+        "oooooooooooooooo",
+        "ox.oooooooooo.xo",
+        "ooxooooooooooxoo",
+        "oooooooooooooooo"
+      ]
+    },
+    "rotunda": {
+      "ink": 1,
+      "at": [[12, 2], [17, 2], [14, 12], [15, 12]],
+      "rows": [
+        "...ooo.xx.ooo...",
+        "..o...oxxo...o..",
+        ".o..o.oxxo.o..o.",
+        "o..oo.oxxo.oo..o",
+        "o.oo.o.xx.o.oo.o",
+        "o...o..xx..o...o",
+        ".ooo...xx...ooo.",
+        "xxxxxxx..xxxxxxx",
+        "xxxxxxx..xxxxxxx",
+        ".ooo...xx...ooo.",
+        "o...o..xx..o...o",
+        "o.oo.o.xx.o.oo.o",
+        "o..oo.oxxo.oo..o",
+        ".o..o.oxxo.o..o.",
+        "..o...oxxo...o..",
+        "...ooo.xx.ooo..."
+      ]
+    }
+  },
+  "MnStCloudGym": {
+    "windsock": {
+      "ink": 3,
+      "at": [[7, 10], [7, 11]],
+      "rows": [
+        "................",
+        "................",
+        "..xxxx..........",
+        "..ooxxxx........",
+        "....ooxxxx......",
+        "......ooxxxx....",
+        "........ooxxxx..",
+        "..........ooxxx.",
+        "..........ooxxx.",
+        "........ooxxxx..",
+        "......ooxxxx....",
+        "....ooxxxx......",
+        "..ooxxxx........",
+        "..xxxx..........",
+        "................",
+        "................"
+      ]
+    },
+    "runway": {
+      "ink": 1,
+      "at": [[12, 4], [12, 5], [12, 6], [12, 7], [12, 8], [12, 9]],
+      "rows": [
+        "oxooooo..oooooxo",
+        "oxooooo..oooooxo",
+        "oxooooo..oooooxo",
+        "oxooooooooooooxo",
+        "oxooooooooooooxo",
+        "oxooooooooooooxo",
+        "oxooooooooooooxo",
+        "oxooooo..oooooxo",
+        "oxooooo..oooooxo",
+        "oxooooo..oooooxo",
+        "oxooooo..oooooxo",
+        "oxooooo..oooooxo",
+        "oxooooo..oooooxo",
+        "oxooooo..oooooxo",
+        "oxooooo..oooooxo",
+        "oxooooo..oooooxo"
+      ]
+    },
+    "inbound": {
+      "ink": 4,
+      "at": [[12, 2], [12, 3]],
+      "rows": [
+        "................",
+        "................",
+        "..........xxxx..",
+        "........xxxxoo..",
+        "......xxxxoo....",
+        "....xxxxoo......",
+        "..xxxxoo........",
+        ".xxxoo..........",
+        ".xxxoo..........",
+        "..xxxxoo........",
+        "....xxxxoo......",
+        "......xxxxoo....",
+        "........xxxxoo..",
+        "..........xxxx..",
+        "................",
+        "................"
+      ]
+    }
+  },
+  "MnBrainerdGym": {
+    "sandpiper": {
+      "ink": 5,
+      "at": [[5, 11], [9, 11], [14, 2]],
+      "rows": [
+        "................",
+        ".........o......",
+        ".......o.o.o....",
+        "........ooo.....",
+        ".........o......",
+        ".........o......",
+        "................",
+        "................",
+        "....o...........",
+        "..o.o.o.........",
+        "...ooo..........",
+        "....o...........",
+        "....o...........",
+        "................",
+        "................",
+        "................"
+      ]
+    }
+  },
+  "MnBemidjiGym": {
+    "seedlings": {
+      "ink": 0,
+      "at": [[12, 8], [13, 8], [14, 8], [15, 8], [13, 12], [14, 12], [5, 2], [12, 4]],
+      "rows": [
+        "oooooo.ooooooooo",
+        "ooxxxooooooxxxoo",
+        "ox..oxoooox..oxo",
+        "oxo..oxoo.x.oxoo",
+        "ooxxx.oxoxoxxooo",
+        "oooooxxoxxxooooo",
+        "ooooooxxxooooooo",
+        "oooooooxo.oooooo",
+        "ooo.oooxooxxxooo",
+        "oooooooxoox.oxoo",
+        "oooxxxoxox.oxooo",
+        "ooxoooxxxxxooooo",
+        "ooooxxxxxooooooo",
+        "ooooooxxxxoooooo",
+        "oooooooooooooooo",
+        ".ooooooooooooooo"
+      ]
+    },
+    "flagstones": {
+      "ink": 0,
+      "at": [[7, 5], [8, 5], [9, 5], [11, 5], [12, 5], [9, 10], [10, 10], [11, 10], [12, 10], [5, 16], [6, 16], [7, 16], [8, 16], [9, 16]],
+      "rows": [
+        "ooooooo.oooooooo",
+        "oooooooooooooooo",
+        "ooxxxxxooxxxxooo",
+        "ox.....xx....xoo",
+        "ox....ox.....oxo",
+        "ox....ox.....oxo",
+        "ooxxxxooxxxxxooo",
+        "oooooooooooooooo",
+        "oooxxxxxxoxxxxoo",
+        "oox......x....xo",
+        "ox......ox...oxo",
+        "ox.....oox...oxo",
+        "ooxxxxxxooxxxooo",
+        "oooooooooooooooo",
+        "oooooooooooo.ooo",
+        "oooooooooooooooo"
+      ]
+    }
+  },
+  "MnDuluthGym": {
+    "curling house": {
+      "ink": 3,
+      "at": [[4, 2], [11, 2], [6, 16], [7, 16]],
+      "rows": [
+        "................",
+        ".....oooooo.....",
+        "...ooxxxxxxoo...",
+        "..oxxx....xxxo..",
+        "..oxx..oo..xxo..",
+        ".oxx..oxxo..xxo.",
+        ".ox..ox..xo..xo.",
+        ".ox.ox.xx.xo.xo.",
+        ".ox.ox.xx.xo.xo.",
+        ".ox..ox..xo..xo.",
+        ".oxx..oxxo..xxo.",
+        "..oxx..oo..xxo..",
+        "..oxxx....xxxo..",
+        "...ooxxxxxxoo...",
+        ".....oooooo.....",
+        "................"
+      ]
+    }
+  }
+}

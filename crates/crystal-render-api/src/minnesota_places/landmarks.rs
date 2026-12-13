@@ -1,4 +1,4 @@
-//! Public rooms, courts and caverns. Inlays frame the clear approach to
+//! Public rooms and caverns. Inlays frame the clear approach to
 //! each challenge. Worn mine strips and paired lines trace the working
 //! aisles, breaking at walls, water and service hatches.
 
@@ -6,9 +6,9 @@ mod inlays;
 
 use super::Print;
 use inlays::{
-    ANCHOR, Art, BOOK, BORDER, COMPASS, CROWN, DOME, DRAIN, FAN, FLASH, FROST, HELIX, KNOT, LAMP,
-    LOAF, MOTH, PINE, POST, PRAIRIE, PULSE, QUILT_STAR, RAIL, RIPPLE, RIVET, SHALE, SPAR, STITCH,
-    STRIPE, TREAD, TRILOBITE, TWIN, WAKE, WAVE, WIND, WING,
+    ANCHOR, Art, BOOK, BORDER, COMPASS, CROWN, DOME, DRAIN, FAN, FROST, HELIX, KNOT, LAMP, LOAF,
+    MOTH, PINE, POST, PRAIRIE, PULSE, QUILT_STAR, RAIL, RIPPLE, RIVET, SHALE, SPAR, STITCH, STRIPE,
+    TREAD, TRILOBITE, TWIN, WAKE, WAVE, WIND, WING,
 };
 
 type Inks = [[u8; 3]; 4];
@@ -66,14 +66,6 @@ const RUST: Inks = [[251, 215, 151], [196, 125, 79], [117, 86, 77], [69, 59, 69]
 
 pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
     let (inks, details): (Inks, &[Strip]) = match map {
-        "MnBemidjiGym" => (
-            BALSAM,
-            &[
-                (PINE, &[(3, 3), (7, 3), (3, 15), (8, 15)]),
-                (STITCH, &[(4, 15), (7, 15)]),
-                (WING, &[(7, 9), (8, 8)]),
-            ],
-        ),
         "MnBoundaryIntake" => (
             TEAL,
             &[
@@ -117,14 +109,6 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 (PINE, &[(5, 7), (11, 7)]),
             ],
         ),
-        "MnBrainerdGym" => (
-            LAKE,
-            &[
-                (WAVE, &[(6, 9), (9, 9), (7, 3), (9, 3)]),
-                (RIPPLE, &[(4, 6), (11, 8)]),
-                (STITCH, &[(7, 9), (8, 9)]),
-            ],
-        ),
         "MnBrainerdRangerStation" => (
             BALSAM,
             &[
@@ -155,14 +139,6 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 (ANCHOR, &[(8, 7)]),
                 (RAIL, &[(7, 6), (7, 7), (7, 8), (9, 6), (9, 7), (9, 8)]),
                 (WAVE, &[(10, 8), (11, 8)]),
-            ],
-        ),
-        "MnDuluthGym" => (
-            ICE,
-            &[
-                (FROST, &[(5, 3), (10, 3), (7, 17), (8, 17)]),
-                (BORDER, &[(3, 3), (4, 3), (9, 3), (11, 3)]),
-                (STITCH, &[(7, 16), (8, 16)]),
             ],
         ),
         "MnDuluthHarborWorkshop" => (
@@ -244,20 +220,6 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                     &[(10, 12), (10, 11), (10, 10), (14, 12), (14, 11), (14, 10)],
                 ),
                 (WING, &[(8, 7), (9, 6), (15, 7)]),
-            ],
-        ),
-        "MnGymReviewHall" => (
-            NAVY,
-            &[
-                (PULSE, &[(5, 6)]),
-                (PRAIRIE, &[(13, 6)]),
-                (FLASH, &[(21, 6)]),
-                (DOME, &[(29, 6)]),
-                (WIND, &[(5, 13)]),
-                (WAVE, &[(13, 13)]),
-                (PINE, &[(21, 13)]),
-                (FROST, &[(29, 13)]),
-                (COMPASS, &[(16, 9), (18, 9)]),
             ],
         ),
         "MnIceCargoBasement" => (
@@ -591,16 +553,6 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 (BORDER, &[(4, 12), (5, 12), (4, 14), (5, 14)]),
             ],
         ),
-        "MnMankatoGym" => (
-            HONEY,
-            &[
-                (PRAIRIE, &[(3, 4), (12, 4), (3, 16), (12, 16)]),
-                (
-                    STITCH,
-                    &[(2, 4), (4, 4), (11, 4), (13, 4), (4, 16), (11, 16)],
-                ),
-            ],
-        ),
         "MnMinneapolisBattleClub" => (
             ROSE,
             &[
@@ -636,14 +588,6 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         "MnMinneapolisFoundryMuseum" => (
             RUST,
             &[(RIVET, &[(3, 2), (4, 2)]), (TREAD, &[(3, 3), (4, 3)])],
-        ),
-        "MnMinneapolisGym" => (
-            HONEY,
-            &[
-                (FLASH, &[(3, 3), (10, 3), (3, 16), (10, 16)]),
-                (STRIPE, &[(4, 3), (5, 3), (8, 3), (9, 3), (6, 9), (7, 9)]),
-                (TREAD, &[(5, 9), (8, 9)]),
-            ],
         ),
         "MnMinneapolisRiverInn" => (
             LAKE,
@@ -695,23 +639,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         "MnR01Cave1F" => (
             HONEY,
             &[
-                (
-                    SHALE,
-                    &[
-                        (7, 17),
-                        (10, 16),
-                        (15, 13),
-                        (18, 10),
-                        (24, 9),
-                        (30, 12),
-                        (35, 11),
-                        (39, 14),
-                        (36, 18),
-                        (27, 20),
-                        (17, 18),
-                    ],
-                ),
-                (SPAR, &[(6, 20), (15, 16), (20, 20), (38, 9), (31, 18)]),
+                (SPAR, &[(15, 16), (38, 9)]),
                 (TRILOBITE, &[(20, 7), (40, 17)]),
             ],
         ),
@@ -918,21 +846,6 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 (STITCH, &[(3, 5), (6, 5)]),
             ],
         ),
-        "MnRochesterGym" => (
-            ROSE,
-            &[
-                (PULSE, &[(7, 4), (11, 4), (10, 15), (14, 15)]),
-                (STITCH, &[(8, 4), (9, 4), (10, 4), (11, 15), (13, 15)]),
-                (WING, &[(2, 9), (3, 10)]),
-            ],
-        ),
-        "MnStCloudGym" => (
-            NAVY,
-            &[
-                (WIND, &[(3, 10), (5, 10), (14, 5), (6, 2)]),
-                (WING, &[(2, 12), (4, 9), (3, 5), (5, 4), (13, 4), (15, 6)]),
-            ],
-        ),
         "MnStCloudStation" => (
             ICE,
             &[
@@ -958,17 +871,6 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 (BOOK, &[(6, 8), (10, 8)]),
                 (STITCH, &[(7, 8), (8, 8), (9, 8)]),
                 (BORDER, &[(6, 9), (7, 9), (8, 9), (9, 9), (10, 9)]),
-            ],
-        ),
-        "MnStPaulGym" => (
-            NAVY,
-            &[
-                (DOME, &[(4, 7), (24, 7), (14, 14), (15, 14)]),
-                (
-                    RIVET,
-                    &[(3, 10), (4, 10), (5, 10), (24, 10), (25, 10), (26, 10)],
-                ),
-                (STITCH, &[(13, 14), (16, 14)]),
             ],
         ),
         "MnStPaulUnionDepot" => (

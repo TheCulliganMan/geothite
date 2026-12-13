@@ -270,6 +270,27 @@ fn minnesota_restored_centers_heal_through_native_nurse_input() {
 }
 
 #[test]
+#[ignore = "requires the compact Rochester rooms in CRYSTAL_INTERIOR_PACK"]
+fn rochester_center_and_clerk_house_land_just_inside_both_return_carpets() {
+    let (root, runtime, _) = interior_life::load();
+    for (room, porch, x) in [
+        ("MnRochesterPokecenter1F", (15, 8), 3),
+        ("MnRochesterClerkHouse", (7, 8), 5),
+    ] {
+        let mut c = interior_life::fixture(&root, &runtime, "MnRochester", porch);
+        for carpet in [x, x + 1] {
+            // Stop on the first map change so another Up cannot mask a bad landing.
+            interior_life::walk(&mut c, &runtime, (porch.0, porch.1 - 1));
+            winona::at(&mut c, room, (x, 6));
+            c.wait_frames(32).expect("settle doorway");
+            winona::at(&mut c, room, (x, 6));
+            interior_life::walk(&mut c, &runtime, (carpet, 7));
+            winona::at(&mut c, "MnRochester", porch);
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires a restored candidate in CRYSTAL_RENDER_TEST_PACK"]
 fn minnesota_restored_centers_rochester_rival_approaches_before_dialogue() {
     let pack = PathBuf::from(std::env::var_os("CRYSTAL_RENDER_TEST_PACK").expect("candidate pack"));

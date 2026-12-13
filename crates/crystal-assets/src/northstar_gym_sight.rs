@@ -48,11 +48,6 @@ pub(super) fn install(room: &mut MapModule, slot: usize) -> Result<()> {
                 }),
             "invalid sight encounter for {id}"
         );
-        // Lenvi's old post inside the notch beside the console could only
-        // see the adjacent wall-side tile. Watch the entrance to both aisles.
-        if id == "MN_GYM_3_TRAINER_1" {
-            (actor.x, actor.y) = (2, 16);
-        }
         let facing = crate::direction_script_token(direction);
         actor.spritemovedata = format!("SPRITEMOVEDATA_STANDING_{facing}");
         actor.sightline_direction_override = Some(facing.into());
@@ -69,9 +64,9 @@ mod tests {
     use super::{LANES, MAPS};
 
     #[test]
-    #[ignore = "requires a compiled Puzzle Gyms edition in MN_PUZZLE_GYMS_PACK"]
-    fn puzzle_gyms_sight_covers_every_lane_once() -> Result<()> {
-        let path = std::env::var_os("MN_PUZZLE_GYMS_PACK").context("Puzzle Gyms pack")?;
+    #[ignore = "requires a compiled Halls edition in CRYSTAL_HALLS_TARGET"]
+    fn halls_sight_covers_every_lane_once() -> Result<()> {
+        let path = std::env::var_os("CRYSTAL_HALLS_TARGET").context("Halls pack")?;
         let pack = crate::read_verified_compiled_game_pack(path)?;
         let data = pack.data();
         let music = pack.audio_manifest.music.keys().cloned().collect();

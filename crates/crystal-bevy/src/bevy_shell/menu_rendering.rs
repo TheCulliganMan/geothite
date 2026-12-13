@@ -6629,7 +6629,9 @@ fn render_playfield(
     );
     let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y);
     let cave_style = cave_pixels::Style::room(&map.map_name, &map.attributes.tileset_name);
-    rendered.cave_pixels.begin(cave_style.map(|_| map.map_name.as_str()));
+    rendered.cave_pixels.prepare(
+        runtime_shell.shell.runtime(), cave_style, &map.attributes.tileset_name,
+    );
     let mut cave_overhang = false;
     let mut viewport_tile_handles = Vec::with_capacity(
         usize::try_from(CLASSIC_SCROLL_TILES_X * CLASSIC_SCROLL_TILES_Y).unwrap_or_default(),
@@ -6790,7 +6792,8 @@ fn render_playfield(
                         cave_overhang |= priority;
                         let site = cave_pixels::Site::new(
                             style, &source.map.blocks, usize::from(source.map.attributes.width),
-                            (source_x, source_y), block, source_tile_index, &art.metatile_layout,
+                            (source_x, source_y), (block, source_tile_index), &art.metatile_layout,
+                            &rendered.cave_pixels.surfaces,
                         );
                         rendered.cave_pixels.paint(transition_tiles.len(), style, site, &mut tile);
                     } else if building_window

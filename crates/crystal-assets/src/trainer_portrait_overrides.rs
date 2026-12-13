@@ -89,6 +89,49 @@ impl TrainerPortraitOverrides {
         })
     }
 
+    /// Load display bindings, using the dedicated Minneapolis rider portraits
+    /// in older packs that still assign the original Camper and Picnicker art.
+    /// Custom art and the pack's serialized bindings remain untouched.
+    ///
+    /// # Errors
+    /// Returns the same validation errors as [Self::from_runtime_files].
+    pub fn for_display(
+        files: &BTreeMap<String, Vec<u8>>,
+        catalog: &TrainerCatalog,
+    ) -> Result<Self> {
+        let mut bindings = Self::from_runtime_files(files, catalog)?;
+        for (first, class, shared, rider, fingerprint) in [
+            (
+                1,
+                "CAMPER",
+                "mn_portrait_camper",
+                "mn_city_cyclist_m",
+                "2448a915121e507d555fb1c7cbad9e9994cae3f110b8621458f3645b75a6f394",
+            ),
+            (
+                2,
+                "PICNICKER",
+                "mn_portrait_picnicker",
+                "mn_city_cyclist_f",
+                "99c524e65b99909528295f81e15498846f233680118a9701cef763e964b780a0",
+            ),
+        ] {
+            if !original_cyclist_banks(files, shared, rider, fingerprint) {
+                continue;
+            }
+            for number in (first..=18).step_by(2) {
+                let id = format!("MN_EXTRA_MPLS_CYCLE_{number:02}");
+                if let Some(entry) = bindings.trainers.get_mut(&id)
+                    && entry.trainer_class == class
+                    && entry.portrait == shared
+                {
+                    rider.clone_into(&mut entry.portrait);
+                }
+            }
+        }
+        Ok(bindings)
+    }
+
     /// Resolve only an exact ID/class binding; other trainers retain class artwork.
     pub fn resolve(&self, trainer_id: &str, trainer_class: &str) -> String {
         self.trainers
@@ -105,6 +148,32 @@ impl TrainerPortraitOverrides {
             trainers: self.trainers.clone(),
         })?)
     }
+}
+
+// Match both complete legacy banks once at load time. Neither originally had
+// a color companion, so adding one is also an explicit replacement.
+fn original_cyclist_banks(
+    files: &BTreeMap<String, Vec<u8>>,
+    shared: &str,
+    rider: &str,
+    expected: &str,
+) -> bool {
+    use sha2::{Digest, Sha256};
+
+    let mut hash = Sha256::new();
+    for stem in [shared, rider] {
+        if files.contains_key(&format!("gfx/trainers/{stem}.color.png")) {
+            return false;
+        }
+        for extension in ["png", "2bpp", "gbcpal"] {
+            let Some(bytes) = files.get(&format!("gfx/trainers/{stem}.{extension}")) else {
+                return false;
+            };
+            hash.update((bytes.len() as u64).to_le_bytes());
+            hash.update(bytes);
+        }
+    }
+    format!("{:x}", hash.finalize()) == expected
 }
 
 pub(crate) fn valid_portrait_id(id: &str) -> bool {

@@ -163,7 +163,7 @@ mod tests {
             "MnBoundaryRootBeerCabin",
         ] {
             assert_eq!(Section::first(MANIFEST, map), home);
-            assert_eq!(Section::first("northstar-gyms-v1", map), Section::Trail);
+            assert_eq!(Section::first("northstar-halls-v1", map), Section::Trail);
             assert_eq!(position(map, TilePosition::new(0, 0)), None);
         }
         assert_eq!(Section::first(MANIFEST, "MnBoundaryIntake"), Section::Trail);

@@ -173,6 +173,10 @@ pub(super) struct Accent {
 }
 
 impl Accent {
+    pub(super) fn machine(&self) -> bool {
+        self.machine
+    }
+
     pub(super) fn at(style: Style, gx: i32, gy: i32, block: u16, open_south: bool) -> Option<Self> {
         let machine = industry::site(style.map, gx, gy);
         let mounted = match style.map {

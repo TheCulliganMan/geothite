@@ -37,15 +37,9 @@ Their32×24/480-map geometry, planned seam reservations and old pack hashes do
 not describe the current exterior. Use the linked cliff dossier and current
 world selection for new work.
 
-Historical status: local city/gym publication and focused controller checks passed.
-The then-current 480-map candidate binds the remade 7×10 ice room to its actual
-facade. [Review the complete gym](../renders/gyms/duluth-og/Duluth-review.png)
-and [current commands/evidence](../gyms/README.md#duluth-review-loop).
-The room and city preserve the hand-authored 32×24 exterior, six ordinary
-interiors and reciprocal door indices. Regional connections and clinic
-blackout registration remain separate integration work. Older source/native
-hashes and verification sections below describe their named historical tuples;
-their 12×12 gym, borrowed sprites and quiz drafts are superseded.
+The [Duluth hall](../GYMS.md#duluth) now uses the upper rink and west
+return chute. The city publication records below describe the earlier
+480-map build and its pinned inputs.
 
 The exterior uses original `johto_modern` with no derived metatiles or modified
 pixels. Gym8 uses the exact native glyph allocation of the shared gym builder.
@@ -159,46 +153,11 @@ production movement/controller proof.
 
 ## Norek and the receiver story
 
-Norek's room is now a **reference** to `MnDuluthGym` in
-[`planning/minnesota/gyms/interiors.json`](../gyms/interiors.json). That canonical
-object owns every glyph recipe, row, gate, actor, trainer party and move, station
-choice, prerequisite, badge and reward. No alternative functional Gym8 rows,
-actors or parties remain in the city dossier. The reference is pinned by the
-normalized individual Gym8 object SHA; the whole collection-file SHA is only
-informational. Changing an unrelated gym does not invalidate this room.
-
-`gym_art::install` assigns glyph blocks in sorted character order starting at
-zero. This exact mapping, including duplicate recipes kept as distinct symbols,
-is recorded in `source_reference.symbol_blocks`. The canonical source currently
-has the leader at `(12,3)`, three trainers (LIVRA, TORDEL, ANVER), two bay stations,
-and the native guide at `(10,20)`. Its badge is `ENGINE_RISINGBADGE`, its reward
-is `TM_ICY_WIND`, and its explicit party/moves resolve directly from the shared
-object. The old city-owned open ice arena, two alternative assistants, Pryce
-sprite and `(12,5)` leader placement are historical candidates only; exact old
-sources and renders remain preserved in `renders/duluth/canonical-gym-reconciliation/before-02bbba/`.
-
-The canonical order is trainer 1, WEST_BAY release, trainer 2, EAST_BAY release,
-trainer 3, then the leader court. Four full source phases and six real 160×144
-player cameras are saved under
-[`canonical-gym-reconciliation/4e5b9dcb448129eb/`](../renders/duluth/canonical-gym-reconciliation/4e5b9dcb448129eb/).
-The static planner implements the native gym test's ICE advance rule: an input
-continues until ordinary FLOOR or a blocking cell/actor. Camera positions must
-be reachable **resting positions** in their declared phase, not arbitrary ice
-cells or occupied actor anchors. Phase events and victories are explicitly
-source fixtures; these pictures do not dispatch native inputs, execute battles,
-award a badge/TM or prove earned progression.
-
-Root must preserve the existing canonical native room/art/scripts/actors and
-warp indices, and rebind its review-hall destinations on indices 1, 2 and 3 to
-Duluth's passive exterior warp 4. The exterior gym door remains active 3 and
-targets room passive 3. No canonical module is overwritten by this source review.
-
-Existing canonical visual concerns are recorded without changing the shared
-design: repeated gray `lab/01` horizontal floor strips and
-`elite_four_room/14` wall plates dominate the bays; the leader's court is broad
-and largely bare; released gates have little visual distinction beyond a
-wall-to-floor opening. The closed/open comparison and legal player cameras show
-these issues. Matching the canonical source is not a visual-quality acceptance.
+The gym door at (48,31) in town leads to (6,17) in the
+[9×10 hall](../gyms/halls.json). Its two exit carpets at (6,19) and
+(7,19) share the return at (48,32). Livra opens the east launch. Beating
+Tordel adds a stop to the upper ice. Anver watches the side stop. Beat
+all three skaters before challenging Norek.
 
 The workshop preserves `MN_HARBOR_RECEIVER` at `(11,5)` and the existing Q07
 contract. It requires all eight native badges **and**

@@ -1,7 +1,7 @@
 {
   "palettes": {
     "hallPine": [
-      [31,26,18,28,21,14,25,18,12,20,14,9],
+      [31,24,17,28,21,14,27,20,13,23,16,10],
       [31,29,24,25,15,9,17,8,7,6,4,6],
       [31,29,24,16,24,16,6,11,10,6,4,6],
       [31,29,24,30,14,9,21,6,7,6,4,6],
@@ -12,7 +12,7 @@
     ],
     "timberPine": [
       [31,22,12,22,12,6,15,7,4,6,3,3],
-      [31,24,15,27,17,10,22,13,7,7,4,6],
+      [30,23,18,26,17,11,23,14,8,16,8,4],
       [31,29,24,16,24,16,6,11,10,6,4,6],
       [31,29,24,30,14,9,21,6,7,6,4,6],
       [31,30,26,15,23,27,7,12,18,3,4,7],
@@ -22,7 +22,7 @@
     ],
     "timberBrickyard": [
       [30,21,14,22,11,7,15,6,5,6,3,4],
-      [31,24,16,26,16,11,20,11,8,7,4,6],
+      [28,21,19,24,15,12,21,12,9,14,6,5],
       [31,29,24,17,25,22,9,14,12,6,4,6],
       [31,29,24,28,9,8,17,5,8,6,4,6],
       [31,30,26,15,23,27,7,12,18,3,4,7],
@@ -32,7 +32,7 @@
     ],
     "timberHarbor": [
       [30,22,15,22,13,8,14,8,5,4,3,5],
-      [31,27,18,26,18,10,20,13,8,7,4,6],
+      [28,23,19,24,17,12,21,14,9,14,8,5],
       [31,30,26,17,26,19,8,14,11,4,5,8],
       [31,30,26,30,13,10,19,6,7,4,5,8],
       [31,30,26,15,23,27,7,12,18,3,4,7],
@@ -42,7 +42,7 @@
     ],
     "timberFrost": [
       [31,26,19,23,16,11,13,10,9,4,4,6],
-      [31,29,22,27,21,17,22,16,13,7,4,6],
+      [30,26,24,26,20,17,23,17,14,16,11,10],
       [31,30,26,15,24,19,7,13,12,4,4,7],
       [31,30,26,31,14,10,23,7,9,4,4,7],
       [31,30,26,15,23,27,7,12,18,3,4,7],
@@ -51,7 +51,7 @@
       [31,30,26,21,19,25,11,9,17,4,4,7]
     ],
     "hallBrickyard": [
-      [31,25,20,27,20,16,24,16,13,19,12,10],
+      [30,23,19,27,20,16,26,19,15,22,15,12],
       [31,29,24,25,14,10,18,8,8,6,4,6],
       [31,29,24,17,25,22,9,14,12,6,4,6],
       [31,29,24,28,9,8,17,5,8,6,4,6],
@@ -62,7 +62,7 @@
     ],
     "timberOrchard": [
       [31,26,13,23,15,8,15,9,5,6,4,3],
-      [31,29,18,28,21,12,22,15,8,7,4,6],
+      [30,25,19,26,19,12,23,16,9,16,10,5],
       [31,30,25,22,26,12,7,14,9,6,5,7],
       [31,30,25,29,13,9,22,7,7,6,5,7],
       [31,30,26,15,23,27,7,12,18,3,4,7],
@@ -71,7 +71,7 @@
       [31,30,25,27,18,22,15,8,13,6,5,7]
     ],
     "hallFrost": [
-      [31,29,25,28,24,21,24,21,18,19,15,14],
+      [31,27,24,28,24,21,27,23,20,23,19,17],
       [31,30,26,24,16,11,15,8,7,4,4,7],
       [31,30,26,15,24,19,7,13,12,4,4,7],
       [31,30,26,31,14,10,23,7,9,4,4,7],
@@ -82,7 +82,7 @@
     ],
     "timberStudio": [
       [31,22,16,22,13,9,15,7,7,5,3,4],
-      [31,26,20,27,18,13,21,13,10,7,4,6],
+      [29,23,21,25,17,14,22,14,11,15,8,7],
       [31,29,25,15,27,22,8,15,14,6,4,8],
       [31,29,25,29,12,13,21,7,10,6,4,8],
       [31,30,26,15,23,27,7,12,18,3,4,7],
@@ -91,7 +91,7 @@
       [31,29,25,26,19,28,18,10,19,6,4,8]
     ],
     "hallPrint": [
-      [30,27,23,26,21,17,23,18,14,18,13,10],
+      [29,24,20,26,21,17,25,20,16,21,16,13],
       [31,30,25,26,17,10,16,9,7,5,4,7],
       [31,30,25,18,25,20,8,14,11,5,4,7],
       [31,30,25,30,11,9,19,6,8,5,4,7],
@@ -101,7 +101,7 @@
       [31,30,25,24,17,22,13,8,12,5,4,7]
     ],
     "hallOrchard": [
-      [31,29,21,29,24,17,25,21,14,20,16,10],
+      [31,27,20,29,24,17,28,23,16,24,19,13],
       [31,30,25,27,19,10,16,10,7,6,5,7],
       [31,30,25,22,26,12,7,14,9,6,5,7],
       [31,30,25,29,13,9,22,7,7,6,5,7],
@@ -111,7 +111,7 @@
       [31,30,25,27,18,22,15,8,13,6,5,7]
     ],
     "hallMidway": [
-      [31,28,22,27,20,14,24,16,12,19,11,10],
+      [30,23,17,27,20,14,26,19,13,22,15,10],
       [31,30,26,26,17,9,17,9,7,4,3,7],
       [31,30,26,15,26,23,7,14,11,4,3,7],
       [31,30,26,31,13,10,22,4,9,4,3,7],
@@ -121,7 +121,7 @@
       [31,30,26,26,17,24,17,8,16,4,3,7]
     ],
     "hallStudio": [
-      [31,27,23,27,22,18,24,19,16,20,14,13],
+      [30,25,21,27,22,18,26,21,17,22,17,14],
       [31,29,25,26,16,13,17,8,9,6,4,8],
       [31,29,25,15,27,22,8,15,14,6,4,8],
       [31,29,25,29,12,13,21,7,10,6,4,8],
@@ -132,7 +132,7 @@
     ],
     "timberPrint": [
       [30,22,17,21,12,10,13,7,7,4,3,4],
-      [31,27,22,25,18,14,20,13,10,7,4,6],
+      [28,23,21,24,17,14,21,14,11,14,8,7],
       [31,30,25,18,25,20,8,14,11,5,4,7],
       [31,30,25,30,11,9,19,6,8,5,4,7],
       [31,30,26,15,23,27,7,12,18,3,4,7],
@@ -257,35 +257,35 @@
     "galleryEast": {
       "inks": "0101",
       "rows": [
-        "1111111232333333",
-        "2111111132211103",
-        "1211111132211203",
-        "1121111132211103",
-        "1102111132211103",
-        "1111211132211103",
-        "1111121132211103",
-        "1111112132211103",
-        "1111111232211103",
-        "2111111132211103",
-        "1211111132212103",
-        "1121111132211103",
-        "1102111132211103",
-        "1111211132211103",
-        "1111121132211103",
-        "1111112132211103"
+        "1111111132333333",
+        "1111111132211103",
+        "1111111132211203",
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132211103",
+        "2222222232211103",
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132212103",
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132211103",
+        "2222222232211103"
       ]
     },
     "galleryEastCorner": {
       "inks": "0111",
       "rows": [
-        "1111111232333333",
-        "2111111132211103",
-        "1211111132211203",
-        "1121111132211103",
-        "1102111132211103",
-        "1111211132211103",
-        "1111121132211103",
-        "1111112132211103",
+        "1111111132333333",
+        "1111111132211103",
+        "1111111132211203",
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132211103",
+        "2222222232211103",
         "3333333333333333",
         "3333333330000003",
         "2222223230222203",
@@ -303,18 +303,18 @@
         "2222222232211103",
         "2222222232211203",
         "1122222232211103",
-        "1102111132211103",
-        "1111211132211103",
-        "1111121132211103",
-        "1111112132211103",
-        "1111111232211103",
-        "2111111132211103",
-        "1211111132212103",
-        "1121111132211103",
-        "1102111132211103",
-        "1111211132211103",
-        "1111121132211103",
-        "1111112132211103"
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132211103",
+        "2222222232211103",
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132212103",
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132211103",
+        "1111111132211103",
+        "2222222232211103"
       ]
     },
     "oakEast": {
@@ -383,35 +383,35 @@
     "galleryWest": {
       "inks": "1010",
       "rows": [
-        "3333332311111112",
-        "3011122321111111",
-        "3021122312111111",
-        "3011122311211111",
-        "3011122311021111",
-        "3011122311112111",
-        "3011122311111211",
-        "3011122311111121",
-        "3011122311111112",
-        "3011122321111111",
-        "3012122312111111",
-        "3011122311211111",
-        "3011122311021111",
-        "3011122311112111",
-        "3011122311111211",
-        "3011122311111121"
+        "3333332311111111",
+        "3011122311111111",
+        "3021122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122322222222",
+        "3011122311111111",
+        "3011122311111111",
+        "3012122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122322222222"
       ]
     },
     "galleryWestCorner": {
       "inks": "1011",
       "rows": [
-        "3333332311111112",
-        "3011122321111111",
-        "3021122312111111",
-        "3011122311211111",
-        "3011122311021111",
-        "3011122311112111",
-        "3011122311111211",
-        "3011122311111121",
+        "3333332311111111",
+        "3011122311111111",
+        "3021122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122322222222",
         "3333333333333333",
         "3000000333333333",
         "3022220322222232",
@@ -429,18 +429,18 @@
         "3011122322222222",
         "3021122322222222",
         "3011122311222222",
-        "3011122311021111",
-        "3011122311112111",
-        "3011122311111211",
-        "3011122311111121",
-        "3011122311111112",
-        "3011122321111111",
-        "3012122312111111",
-        "3011122311211111",
-        "3011122311021111",
-        "3011122311112111",
-        "3011122311111211",
-        "3011122311111121"
+        "3011122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122322222222",
+        "3011122311111111",
+        "3011122311111111",
+        "3012122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122311111111",
+        "3011122322222222"
       ]
     },
     "oakWest": {
@@ -509,14 +509,14 @@
     "hallRail": {
       "inks": "0011",
       "rows": [
-        "1111111221111111",
-        "2111111111111112",
-        "1211111111111121",
-        "1121111111111211",
-        "1102111111112111",
-        "1111211111121111",
-        "1111121111211111",
-        "1111112112011111",
+        "1111111111111111",
+        "1111111111111111",
+        "1111111111111111",
+        "1111111111111111",
+        "1111111111111111",
+        "1111111111111111",
+        "1111111111111111",
+        "2222222222222222",
         "3333333333333333",
         "3333333333333333",
         "2222223222222222",
@@ -696,7 +696,7 @@
       ]
     },
     "galleryhymnals": {
-      "inks": "4741",
+      "inks": "1711",
       "rows": [
         "3333333333333333",
         "3113113331133113",
@@ -738,7 +738,7 @@
       ]
     },
     "gallerydispatch": {
-      "inks": "4541",
+      "inks": "1111",
       "rows": [
         "3333333333333333",
         "3000000311111113",
@@ -1505,7 +1505,8 @@
       [11,9,"0f","hallRail"],
       [12,9,"0f","hallRail"],
       [13,9,"0f","galleryEastCorner"],
-      [9,10,"0b","galleryEast"]
+      [9,10,"0b","galleryEast"],
+      [8,10,"0b","galleryWest"]
     ],
     "MnBemidjiNorthHouse": [
       [3,0,"04","windowSeatNW"],
@@ -1542,7 +1543,8 @@
       [7,5,"0f","matEastNW"],
       [8,5,"0f","joistsSW"],
       [9,5,"0f","oakEastCorner"],
-      [7,6,"0b","oakEast"]
+      [7,6,"0b","oakEast"],
+      [6,6,"0b","oakWest"]
     ],
     "MnBemidjiShelfHouse": [
       [3,0,"04","windowSeatNW"],
@@ -1581,7 +1583,8 @@
       [7,5,"0f","matEastNW"],
       [8,5,"0f","joistsSW"],
       [9,5,"0f","oakEastCorner"],
-      [7,6,"0b","oakEast"]
+      [7,6,"0b","oakEast"],
+      [6,6,"0b","oakWest"]
     ],
     "MnBoundaryRootBeerCabin": [
       [0,0,"02","chandelierNW"],
@@ -1641,7 +1644,8 @@
       [4,7,"21","joistsSW"],
       [7,7,"22","joistsSE"],
       [8,7,"20","joistsSW"],
-      [9,7,"20","oakEastCorner"]
+      [9,7,"20","oakEastCorner"],
+      [5,6,"21","planksEastNE"]
     ],
     "MnBrainerdOutfitter": [
       [8,0,"04","hallchandelierNW"],
@@ -1659,7 +1663,8 @@
       [5,5,"0c","hallRail"],
       [8,5,"0f","hallRail"],
       [9,5,"0f","galleryEastCorner"],
-      [7,6,"0b","galleryEast"]
+      [7,6,"0b","galleryEast"],
+      [6,6,"0b","galleryWest"]
     ],
     "MnDetroitLakesCanoeCabin": [
       [4,0,"03","hearthNW"],
@@ -1690,7 +1695,8 @@
       [3,6,"06","planksEastNE"],
       [5,6,"07","oakEast"],
       [2,7,"06","oakWestCorner"],
-      [5,7,"07","oakEastCorner"]
+      [5,7,"07","oakEastCorner"],
+      [4,6,"07","planksEastNW"]
     ],
     "MnDetroitLakesRangerCabin": [
       [2,0,"1a","kitchenNW"],
@@ -1720,7 +1726,8 @@
       [3,6,"06","planksEastNE"],
       [5,6,"07","oakEast"],
       [2,7,"06","oakWestCorner"],
-      [5,7,"07","oakEastCorner"]
+      [5,7,"07","oakEastCorner"],
+      [4,6,"07","planksEastNW"]
     ],
     "MnDriftlessFishingGuruHouse": [
       [4,0,"16","windowSeatNW"],
@@ -1740,7 +1747,8 @@
       [3,5,"0c","firelightNE"],
       [4,5,"0d","joistsSW"],
       [5,5,"0d","oakEastCorner"],
-      [3,6,"0b","oakEast"]
+      [3,6,"0b","oakEast"],
+      [2,6,"0b","oakWest"]
     ],
     "MnDuluthBeachShelter": [
       [2,2,"07","kitchenNW"],
@@ -1785,7 +1793,8 @@
       [7,9,"0c","firelightNE"],
       [8,9,"0d","joistsSW"],
       [9,9,"0d","oakEastCorner"],
-      [7,10,"06","oakEast"]
+      [7,10,"06","oakEast"],
+      [6,10,"06","oakWest"]
     ],
     "MnDuluthBoatClub1F": [
       [3,2,"04","chandelierNW"],
@@ -1858,7 +1867,8 @@
       [11,9,"0f","joistsSE"],
       [12,9,"0f","joistsSW"],
       [13,9,"0f","oakEastCorner"],
-      [9,10,"0b","oakEast"]
+      [9,10,"0b","oakEast"],
+      [8,10,"0b","oakWest"]
     ],
     "MnDuluthBoatClub2F": [
       [3,2,"25","firelightNE"],
@@ -1957,7 +1967,8 @@
       [11,9,"03","hallRail"],
       [12,9,"03","hallRail"],
       [13,9,"03","galleryEastCorner"],
-      [9,10,"06","galleryEast"]
+      [9,10,"06","galleryEast"],
+      [8,10,"06","galleryWest"]
     ],
     "MnDuluthCommunityKitchen": [
       [2,2,"07","kitchenNW"],
@@ -2030,7 +2041,8 @@
       [11,9,"03","joistsSE"],
       [12,9,"03","joistsSW"],
       [13,9,"03","oakEastCorner"],
-      [9,10,"06","oakEast"]
+      [9,10,"06","oakEast"],
+      [8,10,"06","oakWest"]
     ],
     "MnDuluthFisherCottage": [
       [7,2,"01","chandelierNW"],
@@ -2074,7 +2086,8 @@
       [7,9,"0c","firelightNE"],
       [8,9,"0d","joistsSW"],
       [9,9,"0d","oakEastCorner"],
-      [7,10,"06","oakEast"]
+      [7,10,"06","oakEast"],
+      [6,10,"06","oakWest"]
     ],
     "MnDuluthForemanHome": [
       [5,2,"01","hearthNW"],
@@ -2119,7 +2132,8 @@
       [7,9,"03","matEastNW"],
       [8,9,"03","joistsSW"],
       [9,9,"03","oakEastCorner"],
-      [7,10,"06","oakEast"]
+      [7,10,"06","oakEast"],
+      [6,10,"06","oakWest"]
     ],
     "MnDuluthHarborHouse": [
       [1,0,"04","canoeRackLeft"],
@@ -2162,7 +2176,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [3,6,"0b","planksEastNE"]
     ],
     "MnDuluthHillGardenHouse": [
       [3,2,"04","windowSeatNW"],
@@ -2205,7 +2220,8 @@
       [6,9,"0f","loungeSE"],
       [7,9,"0f","matEastNW"],
       [8,9,"31","joistsSW"],
-      [7,10,"0b","oakEast"]
+      [7,10,"0b","oakEast"],
+      [6,10,"0b","oakWest"]
     ],
     "MnDuluthHillHouse": [
       [4,0,"03","hearthNW"],
@@ -2234,7 +2250,8 @@
       [3,6,"06","planksEastNE"],
       [5,6,"07","oakEast"],
       [2,7,"06","oakWestCorner"],
-      [5,7,"07","oakEastCorner"]
+      [5,7,"07","oakEastCorner"],
+      [4,6,"07","planksEastNW"]
     ],
     "MnDuluthHillRanger": [
       [5,2,"04","chandelierNW"],
@@ -2275,7 +2292,8 @@
       [5,9,"0d","joistsSE"],
       [6,9,"0f","loungeSE"],
       [7,9,"0f","matEastNW"],
-      [7,10,"0b","oakEast"]
+      [7,10,"0b","oakEast"],
+      [6,10,"0b","oakWest"]
     ],
     "MnDuluthHillsideHostel1F": [
       [3,2,"07","pickles"],
@@ -2347,7 +2365,8 @@
       [11,9,"03","joistsSE"],
       [12,9,"03","joistsSW"],
       [13,9,"03","oakEastCorner"],
-      [9,10,"06","oakEast"]
+      [9,10,"06","oakEast"],
+      [8,10,"06","oakWest"]
     ],
     "MnDuluthHillsideHostel2F": [
       [6,2,"1b","chandelierNW"],
@@ -2432,7 +2451,8 @@
       [7,7,"0f","hallRail"],
       [8,7,"0f","hallRail"],
       [9,7,"0f","galleryEastCorner"],
-      [5,8,"0b","galleryEast"]
+      [5,8,"0b","galleryEast"],
+      [4,8,"0b","galleryWest"]
     ],
     "MnDuluthLakesideHome": [
       [8,2,"04","chandelierNW"],
@@ -2476,7 +2496,8 @@
       [7,9,"0f","matEastNW"],
       [8,9,"0f","joistsSW"],
       [9,9,"0f","oakEastCorner"],
-      [7,10,"0b","oakEast"]
+      [7,10,"0b","oakEast"],
+      [6,10,"0b","oakWest"]
     ],
     "MnDuluthLookoutLodge1F": [
       [3,2,"04","windowSeatNW"],
@@ -2549,7 +2570,8 @@
       [11,9,"06","joistsSE"],
       [12,9,"0f","joistsSW"],
       [13,9,"0f","oakEastCorner"],
-      [9,10,"0b","oakEast"]
+      [9,10,"0b","oakEast"],
+      [8,10,"0b","oakWest"]
     ],
     "MnDuluthLookoutLodge2F": [
       [5,3,"05","hallmorningLightSW"],
@@ -2617,7 +2639,8 @@
       [6,9,"0f","loungeSE"],
       [7,9,"0f","matEastNW"],
       [9,9,"30","oakEastCorner"],
-      [7,10,"0b","oakEast"]
+      [7,10,"0b","oakEast"],
+      [6,10,"0b","oakWest"]
     ],
     "MnDuluthPotteryHouse": [
       [2,2,"04","chandelierNW"],
@@ -2662,7 +2685,8 @@
       [7,9,"0c","firelightNE"],
       [8,9,"0d","joistsSW"],
       [9,9,"0d","oakEastCorner"],
-      [7,10,"0b","oakEast"]
+      [7,10,"0b","oakEast"],
+      [6,10,"0b","oakWest"]
     ],
     "MnDuluthQuarryPractice": [
       [6,2,"04","hallchandelierNW"],
@@ -2687,7 +2711,8 @@
       [7,9,"0f","hallRail"],
       [10,9,"0f","hallRail"],
       [11,9,"0f","hallRail"],
-      [9,10,"0b","galleryEast"]
+      [9,10,"0b","galleryEast"],
+      [8,10,"0b","galleryWest"]
     ],
     "MnDuluthReadingHall1F": [
       [8,2,"04","hallchandelierNW"],
@@ -2716,7 +2741,8 @@
       [11,9,"0f","hallRail"],
       [12,9,"0f","hallRail"],
       [13,9,"0f","galleryEastCorner"],
-      [9,10,"0b","galleryEast"]
+      [9,10,"0b","galleryEast"],
+      [8,10,"0b","galleryWest"]
     ],
     "MnDuluthReadingHall2F": [
       [8,2,"04","hallchandelierNW"],
@@ -2815,7 +2841,8 @@
       [10,9,"0f","joistsSW"],
       [11,9,"0f","joistsSE"],
       [13,9,"06","oakEastCorner"],
-      [9,10,"0b","oakEast"]
+      [9,10,"0b","oakEast"],
+      [8,10,"0b","oakWest"]
     ],
     "MnDuluthSailorClub2F": [
       [3,2,"25","firelightNE"],
@@ -2932,7 +2959,8 @@
       [7,9,"03","matEastNW"],
       [8,9,"03","joistsSW"],
       [9,9,"03","oakEastCorner"],
-      [7,10,"06","oakEast"]
+      [7,10,"06","oakEast"],
+      [6,10,"06","oakWest"]
     ],
     "MnDuluthSlipHouse": [
       [6,2,"04","chandelierNW"],
@@ -2976,7 +3004,8 @@
       [5,9,"0d","joistsSE"],
       [6,9,"0f","loungeSE"],
       [7,9,"0f","matEastNW"],
-      [7,10,"0b","oakEast"]
+      [7,10,"0b","oakEast"],
+      [6,10,"0b","oakWest"]
     ],
     "MnDuluthTerraceHome": [
       [4,2,"03","hearthNW"],
@@ -3019,7 +3048,8 @@
       [5,9,"0d","joistsSE"],
       [6,9,"0f","loungeSE"],
       [7,9,"0f","matEastNW"],
-      [7,10,"0b","oakEast"]
+      [7,10,"0b","oakEast"],
+      [6,10,"0b","oakWest"]
     ],
     "MnDuluthUnionHall1F": [
       [8,2,"04","hallchandelierNW"],
@@ -3048,7 +3078,8 @@
       [5,9,"0d","hallRail"],
       [6,9,"0f","hallRail"],
       [7,9,"0f","hallRail"],
-      [9,10,"0b","galleryEast"]
+      [9,10,"0b","galleryEast"],
+      [8,10,"0b","galleryWest"]
     ],
     "MnDuluthUnionHall2F": [
       [10,2,"04","hallchandelierNW"],
@@ -3103,7 +3134,8 @@
       [7,9,"0f","hallRail"],
       [10,9,"0d","hallRail"],
       [11,9,"0d","hallRail"],
-      [9,10,"0b","galleryEast"]
+      [9,10,"0b","galleryEast"],
+      [8,10,"0b","galleryWest"]
     ],
     "MnDuluthWeatherStudy2F": [
       [12,2,"1d","hallchandelierNW"],
@@ -3367,7 +3399,8 @@
       [4,7,"21","joistsSW"],
       [7,7,"22","joistsSE"],
       [8,7,"20","joistsSW"],
-      [9,7,"20","oakEastCorner"]
+      [9,7,"20","oakEastCorner"],
+      [5,6,"21","planksEastNE"]
     ],
     "MnMinneapolisAnglerHome": [
       [1,0,"04","chandelierNW"],
@@ -3410,7 +3443,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisArrivalInfo": [
       [1,0,"04","railClockLeft"],
@@ -3468,7 +3502,8 @@
       [1,7,"06","joistsSE"],
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
-      [6,7,"07","joistsSW"]
+      [6,7,"07","joistsSW"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisBoatHouse": [
       [1,0,"04","canoeRackLeft"],
@@ -3511,7 +3546,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisBookbinder": [
       [1,0,"04","hallchandelierNW"],
@@ -3571,7 +3607,8 @@
       [2,7,"06","joistsSW"],
       [5,7,"07","joistsSE"],
       [6,7,"2a","joistsSW"],
-      [7,7,"2a","oakEastCorner"]
+      [7,7,"2a","oakEastCorner"],
+      [3,6,"06","planksEastNE"]
     ],
     "MnMinneapolisCedarHome": [
       [1,0,"13","windowSeatNW"],
@@ -3621,7 +3658,8 @@
       [2,7,"06","joistsSW"],
       [5,7,"07","joistsSE"],
       [6,7,"2a","joistsSW"],
-      [7,7,"2a","oakEastCorner"]
+      [7,7,"2a","oakEastCorner"],
+      [3,6,"06","planksEastNE"]
     ],
     "MnMinneapolisCommunityKitchen": [
       [4,0,"02","chandelierNW"],
@@ -3670,7 +3708,8 @@
       [4,7,"01","joistsSW"],
       [5,7,"01","joistsSE"],
       [6,7,"19","joistsSW"],
-      [7,7,"19","oakEastCorner"]
+      [7,7,"19","oakEastCorner"],
+      [2,6,"0c","planksEastNW"]
     ],
     "MnMinneapolisCommunityLibrary": [
       [1,0,"02","hallchandelierNW"],
@@ -3736,7 +3775,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisCornerHome": [
       [0,0,"0e","hallchandelierNW"],
@@ -3918,7 +3958,8 @@
       [8,9,"20","joistsSW"],
       [9,9,"20","joistsSE"],
       [10,9,"20","joistsSW"],
-      [11,9,"20","oakEastCorner"]
+      [11,9,"20","oakEastCorner"],
+      [5,8,"21","planksEastNE"]
     ],
     "MnMinneapolisGardenFlat": [
       [0,1,"0e","galleryWestShade"],
@@ -4036,7 +4077,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisMillForemanHome": [
       [1,0,"04","railClockLeft"],
@@ -4079,7 +4121,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisMillWorkersHouse": [
       [1,0,"04","loftLightLeft"],
@@ -4122,7 +4165,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisMusicRoom": [
       [2,0,"2d","hallchandelierNW"],
@@ -4203,7 +4247,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisPatternStudio": [
       [6,0,"29","kitchenNW"],
@@ -4249,7 +4294,8 @@
       [2,7,"06","joistsSW"],
       [5,7,"07","joistsSE"],
       [6,7,"2a","joistsSW"],
-      [7,7,"2a","oakEastCorner"]
+      [7,7,"2a","oakEastCorner"],
+      [3,6,"06","planksEastNE"]
     ],
     "MnMinneapolisPrintShop": [
       [1,0,"04","hallchandelierNW"],
@@ -4306,7 +4352,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisRiverNaturalist": [
       [1,0,"04","chandelierNW"],
@@ -4346,7 +4393,8 @@
       [1,7,"06","joistsSE"],
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
-      [6,7,"07","joistsSW"]
+      [6,7,"07","joistsSW"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisToolFlat": [
       [1,0,"04","workRailLeft"],
@@ -4389,7 +4437,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnMinneapolisToolWorkshop": [
       [1,0,"04","workRailLeft"],
@@ -4432,7 +4481,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [2,6,"0b","planksEastNW"]
     ],
     "MnNorthShoreSmokehouse": [
       [5,0,"02","chandelierNW"],
@@ -4495,7 +4545,8 @@
       [6,7,"01","joistsSW"],
       [7,7,"01","joistsSE"],
       [8,7,"19","joistsSW"],
-      [9,7,"19","oakEastCorner"]
+      [9,7,"19","oakEastCorner"],
+      [3,6,"0c","planksEastNE"]
     ],
     "MnPineCountryFishingGuruHouse": [
       [4,0,"01","windowSeatNW"],
@@ -4513,7 +4564,8 @@
       [3,5,"03","matEastNW"],
       [4,5,"03","joistsSW"],
       [5,5,"03","oakEastCorner"],
-      [3,6,"06","oakEast"]
+      [3,6,"06","oakEast"],
+      [2,6,"06","oakWest"]
     ],
     "MnR02Farmhouse": [
       [0,1,"03","oakWestShade"],
@@ -4851,7 +4903,8 @@
       [3,7,"20","joistsSE"],
       [4,7,"06","joistsSW"],
       [6,7,"20","joistsSW"],
-      [7,7,"20","oakEastCorner"]
+      [7,7,"20","oakEastCorner"],
+      [5,6,"06","planksEastNE"]
     ],
     "MnRiverValleyFishingGuruHouse": [
       [2,0,"1a","chandelierNW"],
@@ -4872,7 +4925,8 @@
       [5,4,"15","oakEast"],
       [2,5,"14","oakWest"],
       [5,5,"15","oakEastCorner"],
-      [3,6,"0b","oakEastShade"]
+      [3,6,"0b","oakEastShade"],
+      [2,6,"0b","oakWest"]
     ],
     "MnRochesterClerkHouse": [
       [8,0,"1a","hallchandelierNW"],
@@ -4958,7 +5012,8 @@
       [4,7,"21","joistsSW"],
       [7,7,"22","joistsSE"],
       [8,7,"20","joistsSW"],
-      [9,7,"20","oakEastCorner"]
+      [9,7,"20","oakEastCorner"],
+      [5,6,"21","planksEastNE"]
     ],
     "MnStPaulAnglerHouse": [
       [1,0,"04","chandelierNW"],
@@ -5109,7 +5164,8 @@
       [11,11,"0f","joistsSE"],
       [12,11,"0f","joistsSW"],
       [13,11,"0f","joistsSE"],
-      [14,11,"07","joistsSW"]
+      [14,11,"07","joistsSW"],
+      [3,10,"0b","planksEastNE"]
     ],
     "MnStPaulArchiveAnnex": [
       [1,0,"04","hallchandelierNW"],
@@ -5186,7 +5242,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [3,6,"0b","planksEastNE"]
     ],
     "MnStPaulCapitolArchive": [
       [5,0,"03","hallchandelierNW"],
@@ -5320,7 +5377,8 @@
       [11,9,"03","joistsSE"],
       [12,9,"03","joistsSW"],
       [13,9,"03","oakEastCorner"],
-      [2,10,"06","oakWest"]
+      [2,10,"06","oakWest"],
+      [3,10,"06","oakEast"]
     ],
     "MnStPaulEastWorkshop": [
       [1,0,"04","hallchandelierNW"],
@@ -5385,7 +5443,8 @@
       [11,9,"0f","hallRail"],
       [12,9,"0f","hallRail"],
       [13,9,"0f","galleryEastCorner"],
-      [2,10,"0b","galleryWest"]
+      [2,10,"0b","galleryWest"],
+      [3,10,"0b","galleryEast"]
     ],
     "MnStPaulFairBreederBarn": [
       [1,0,"04","hallchandelierNW"],
@@ -5465,7 +5524,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [3,6,"0b","planksEastNE"]
     ],
     "MnStPaulFairExhibitionHall": [
       [8,2,"04","hallchandelierNW"],
@@ -5494,7 +5554,8 @@
       [11,9,"0f","hallRail"],
       [12,9,"25","hallRail"],
       [13,9,"25","galleryEastCorner"],
-      [2,10,"0b","galleryWest"]
+      [2,10,"0b","galleryWest"],
+      [3,10,"0b","galleryEast"]
     ],
     "MnStPaulFairInfoHouse": [
       [1,0,"04","hallchandelierNW"],
@@ -5560,7 +5621,8 @@
       [11,9,"0d","hallRail"],
       [12,9,"03","hallRail"],
       [13,9,"03","galleryEastCorner"],
-      [2,10,"06","galleryWest"]
+      [2,10,"06","galleryWest"],
+      [3,10,"06","galleryEast"]
     ],
     "MnStPaulSouthLandingInn": [
       [5,2,"01","chandelierNW"],
@@ -5635,7 +5697,8 @@
       [11,9,"03","joistsSE"],
       [12,9,"03","joistsSW"],
       [13,9,"03","oakEastCorner"],
-      [2,10,"06","oakWest"]
+      [2,10,"06","oakWest"],
+      [3,10,"06","oakEast"]
     ],
     "MnStPaulSouthLandingSurvey": [
       [5,2,"03","hallchandelierNW"],
@@ -5663,7 +5726,8 @@
       [9,9,"0f","hallRail"],
       [10,9,"0f","hallRail"],
       [11,9,"0f","hallRail"],
-      [2,10,"0b","galleryWest"]
+      [2,10,"0b","galleryWest"],
+      [3,10,"0b","galleryEast"]
     ],
     "MnStPaulStreetGardenHouse": [
       [1,0,"04","loftLightLeft"],
@@ -5706,7 +5770,8 @@
       [4,7,"0f","joistsSW"],
       [5,7,"0f","joistsSE"],
       [6,7,"07","joistsSW"],
-      [7,7,"07","hymnals"]
+      [7,7,"07","hymnals"],
+      [3,6,"0b","planksEastNE"]
     ],
     "MnStPaulSummitExhibitionClub": [
       [1,0,"04","hallchandelierNW"],
@@ -5927,7 +5992,8 @@
       [11,11,"0f","joistsSE"],
       [12,11,"0f","joistsSW"],
       [13,11,"0f","joistsSE"],
-      [14,11,"07","joistsSW"]
+      [14,11,"07","joistsSW"],
+      [3,10,"0b","planksEastNE"]
     ],
     "MnStPaulWestsideArena": [
       [1,0,"04","hallchandelierNW"],
@@ -6112,7 +6178,8 @@
       [11,11,"0f","joistsSE"],
       [12,11,"0f","joistsSW"],
       [13,11,"0f","joistsSE"],
-      [14,11,"07","joistsSW"]
+      [14,11,"07","joistsSW"],
+      [3,10,"0b","planksEastNE"]
     ]
   }
 }

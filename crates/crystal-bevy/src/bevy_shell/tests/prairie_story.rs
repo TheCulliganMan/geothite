@@ -173,28 +173,11 @@ fn read_notebook(c: &mut VisibleShellController, r: &CrystalRuntime) {
     let before = c.snapshot().expect("before notebook");
     press(c, GameButton::A);
     assert!(!event(c, NOTE));
-    let reviewed_hall = r
-        .pack_identity()
-        .runtime_modpack_id
-        .split('+')
-        .any(|id| id == "minnesota-rochester-training-hall-review-v1");
-    let integrated = r
-        .pack_identity()
-        .runtime_modpack_id
-        .split('+')
-        .any(|id| id == "northstar-current-eight-gyms-v1");
-    let expected = if reviewed_hall && !integrated {
-        vec![
-            "Same ink blot.\nThree lake names.".to_owned(),
-            "Someone copied\none sheet twice.".to_owned(),
-        ]
-    } else {
-        super::northstar_dialogue::canonical_pages(
-            c.shell.shell.runtime(),
-            "MS02",
-            "MnMKNotebookText",
-        )
-    };
+    let expected = super::northstar_dialogue::canonical_pages(
+        c.shell.shell.runtime(),
+        "MS02",
+        "MnMKNotebookText",
+    );
     assert_eq!(
         c.snapshot()
             .expect("first page")

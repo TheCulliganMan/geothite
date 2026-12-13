@@ -81,7 +81,7 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
             lcd.label(6, 64, &entry.heading, RUST);
             lcd.rect(6, 74, 148, 1, [215, 183, 137]);
         }
-        Section::Gyms | Section::Masters(_) => lcd.heading(1, &entry.heading),
+        Section::Gyms => lcd.heading(1, &entry.heading),
         Section::Mail => lcd.heading(2, &entry.heading),
         Section::Detours(_) => lcd.heading(3, &entry.heading),
     }

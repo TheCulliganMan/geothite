@@ -30,7 +30,7 @@ fn chamber(map: &str) -> Option<Chamber> {
         // Warm pale limestone through the two Driftless rooms.
         "MnR01Cave1F" => (
             0x554066,
-            0xbe98a1,
+            0xc89e8c,
             0xffbd6a,
             Calcite,
             &[
@@ -45,7 +45,7 @@ fn chamber(map: &str) -> Option<Chamber> {
         ),
         "MnDriftlessLampGallery" => (
             0x49365f,
-            0x9d7e97,
+            0xb78b80,
             0xff9946,
             Lantern,
             &[(13, 4), (7, 12), (21, 14), (13, 18)],
@@ -361,18 +361,20 @@ fn paint(surface: &mut SurfaceMeshData, room: &Chamber, lights: &[Vec3], shade: 
                 mineral.lerp(cap, crest) * face * depth * (1. + strata * 0.54)
             }
             4 | 5 | 12 => {
+                // Keep the dust lane legible between two banks. Reserve
+                // deep shade for the drop below it, even in narrow cuts.
                 let silt = new_bark::meadow_noise(x * 0.24, z * 0.24);
                 let brightness = if p.y < -0.001 {
                     0.45
                 } else if p.y < 0.25 {
-                    0.72
+                    0.88
                 } else {
                     1.
                 };
                 let shoulder = ((p.y - 0.8) * 0.86).clamp(0., 0.65);
                 room.dust.lerp(room.bedrock, shoulder)
                     * brightness
-                    * (0.89 + silt * 0.24)
+                    * (0.95 + silt * 0.13)
                     * (0.54 + normal.y.max(0.) * 0.46)
             }
             6 | 7 | 9 | 14 => {
@@ -393,7 +395,7 @@ fn paint(surface: &mut SurfaceMeshData, room: &Chamber, lights: &[Vec3], shade: 
         let mut pigment = base.lerp(source, if kind == 8 { 0.32 } else { 0.19 });
         if matches!(kind, 4 | 5 | 8 | 12) {
             let contact = shade.sample(surface.positions[i]);
-            let strength = if kind == 8 { 0.24 } else { 0.47 };
+            let strength = if kind == 8 { 0.24 } else { 0.33 };
             pigment *= 1. - strength * contact;
         }
         for &light in lights {
@@ -486,6 +488,31 @@ pub(super) fn finish(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limestone_path_remains_lighter_than_a_drop_beside_the_wall() {
+        let g = GridGeometry {
+            width: 2,
+            height: 1,
+            origin_x: 0.,
+            origin_z: 0.,
+            tile_width: 8.,
+            tile_height: 8.,
+        };
+        let room = chamber("MnR01Cave1F").expect("Driftless limestone");
+        let shade = WallShade::new(&g, &[Some("cave:exterior-rock"), None]);
+        let mut surface = SurfaceMeshData {
+            positions: vec![[8., 0., 4.], [8., -1., 4.]],
+            normals: vec![[0., 1., 0.]; 2],
+            uvs: vec![[100008., 400004.]; 2],
+            colors: vec![[0.1, 0.1, 0.1, 1.]; 2],
+            ..Default::default()
+        };
+        paint(&mut surface, &room, &[], &shade);
+        for channel in 0..3 {
+            assert!(surface.colors[0][channel] > surface.colors[1][channel] * 1.5);
+        }
+    }
 
     #[test]
     fn wall_shadow_follows_the_solid_boundary_and_falls_off_by_the_second_step() {

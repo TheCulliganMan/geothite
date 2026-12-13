@@ -1153,6 +1153,7 @@ fn use_visible_field_bag_item_by_id(
         trim_event_log(&mut runtime_shell.last_audio_events);
         set_shell_action_status(runtime_shell, format!("USED {item_id} ON PARTY"));
         close_visible_field_pack_without_log(runtime_shell);
+        northstar_field_audio::play(runtime_shell, "SFX_FULL_HEAL")?;
         runtime_shell.field_notice = Some(format!(
             "{}'s <PKMN>\nwere all healed!",
             snapshot.trainer.player_name

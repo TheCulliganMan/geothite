@@ -1,7 +1,7 @@
 # Varel: art profile
 
 Role: Rochester's Normal-type Gym Leader. The
-[gym profile](../../../GYMS.md#rochester-varel) owns her course and progression;
+[gym profile](../../../GYMS.md#rochester) owns her course and progression;
 this file records appearance only.
 
 Appearance: adult woman with a cropped, side-parted bob, teal waistcoat, cream

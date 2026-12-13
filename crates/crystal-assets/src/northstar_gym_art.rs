@@ -348,15 +348,14 @@ impl Gallery {
         sheet.write(pack, room, layout)
     }
 
-    /// Embed a dark and a lit face in each fixed wall. Leave the other three
-    /// quadrants, all collision entries and the original animated tiles intact.
-    pub(super) fn install_trials(
+    /// Light each Sun, Moon and Star wall mark from its own earned event.
+    pub(super) fn install_wall_marks(
         &self,
         pack: &mut CompiledGamePack,
         room: &mut MapModule,
         slot: usize,
         stations: [[u16; 2]; 3],
-        order: [usize; 3],
+        events: [String; 3],
     ) -> Result<()> {
         let bank = &room.attributes.tileset_name;
         let data = format!("data/tilesets/{bank}");
@@ -374,7 +373,7 @@ impl Gallery {
                         .script_block_changes
                         .iter()
                         .any(|b| [b.x / 2, b.y / 2] == at),
-                "occupied trial wall {x},{y}"
+                "occupied marker wall {x},{y}"
             );
             let index = usize::from(at[1] * room.attributes.width + at[0]);
             let old = usize::from(room.blocks[index]);
@@ -397,13 +396,7 @@ impl Gallery {
             let dark = variant(7)?;
             let lit = variant(highlight)?;
             room.blocks[index] = dark;
-            let step = order
-                .iter()
-                .position(|&n| n == i + 1)
-                .context("missing trial station")?
-                + 1;
-            let event = format!("EVENT_MN_GYM_{slot}_TRIAL_{step}");
-            install_signal(room, &event, [at[0] * 2, at[1] * 2], dark, lit)?;
+            install_signal(room, &events[i], [at[0] * 2, at[1] * 2], dark, lit)?;
         }
         sheet.write(pack, room, layout)
     }

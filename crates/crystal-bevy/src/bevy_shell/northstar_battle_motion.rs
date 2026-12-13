@@ -4,7 +4,10 @@
 
 use bevy::prelude::Vec3;
 
-use super::{SOURCE_TILE_SIZE, TILE_SIZE, VisibleMoveAnimation, VisibleMoveObjectCommand};
+use super::{
+    SOURCE_TILE_SIZE, TILE_SIZE, VisibleMoveAnimation, VisibleMoveBgEvent,
+    VisibleMoveObjectCommand, target_player_for_effect, visible_battle_anim_sine,
+};
 
 const PREFIX: &str = "BATTLE_BG_EFFECT_NORTHSTAR_";
 
@@ -45,13 +48,51 @@ fn sample(gesture: &str, age: u16, duration: u16, strength: u8) -> (i32, i32) {
     (interpolate(x, next_x), interpolate(y, next_y))
 }
 
-pub(super) fn apply(animation: &VisibleMoveAnimation, player: &mut Vec3, enemy: &mut Vec3) {
-    let Some((cue, gesture)) = animation.bg_events.iter().rev().find_map(|event| {
-        if event.frame > animation.frame {
-            return None;
+// Keep the same presentation through recovery, even after the gesture returns
+// to rest. A longer running background effect can still be active then.
+pub(super) fn gesture(animation: &VisibleMoveAnimation) -> Option<(&VisibleMoveBgEvent, &str)> {
+    animation.bg_events.iter().rev().find_map(|event| {
+        let name = event.effect_id.strip_prefix(PREFIX)?;
+        (event.frame <= animation.frame && poses(name).is_some()).then_some((event, name))
+    })
+}
+
+/// Sample a targeted vertical ripple in the receiving battler's picture bank.
+/// Keep the authored phase advance per tick and the two-pixel peak. Advancing
+/// more than four of the 64 phases per row can stretch one row across five.
+pub(super) fn vertical_wave(
+    animation: &VisibleMoveAnimation,
+    effect: &VisibleMoveBgEvent,
+) -> Option<[i8; 0x5f]> {
+    gesture(animation)?;
+    if !matches!(
+        effect.target.as_str(),
+        "BG_EFFECT_USER" | "BG_EFFECT_TARGET"
+    ) {
+        return None;
+    }
+    let (top, bottom) = if target_player_for_effect(animation, effect) {
+        (48, 95)
+    } else {
+        (0, 55)
+    };
+    let age = animation.frame.saturating_sub(effect.frame);
+    let phase = (age as u8).wrapping_mul(effect.param);
+    Some(std::array::from_fn(|line| {
+        if !(top..=bottom).contains(&line) {
+            return 0;
         }
-        Some((event, event.effect_id.strip_prefix(PREFIX)?))
-    }) else {
+        // Ease into the fixed edges, including the backpic's last line
+        // just outside the scroll buffer. Never sample past either edge.
+        let edge = (line - top).min(bottom - line);
+        let radius = (edge / 2).min(2) as u8;
+        let angle = phase.wrapping_add((line as u8).wrapping_mul(effect.param.min(4)));
+        visible_battle_anim_sine(angle, 2).clamp(-i32::from(radius), i32::from(radius)) as i8
+    }))
+}
+
+pub(super) fn apply(animation: &VisibleMoveAnimation, player: &mut Vec3, enemy: &mut Vec3) {
+    let Some((cue, gesture)) = gesture(animation) else {
         return;
     };
     let end = animation.total_frames.saturating_sub(1);

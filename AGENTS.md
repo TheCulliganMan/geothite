@@ -1,5 +1,17 @@
 # Repository rules
 
+## Keep one current implementation
+
+- Remove dead code, obsolete assets, superseded designs and dialogue,
+  abandoned tools, stale tests and outdated instructions throughout the
+  repository. When replacing a feature, migrate its callers and remove the
+  previous generation in the same change. Use Git history for retired work.
+- Trace references through build inputs, scripts, tests, documentation and
+  shipped clients. Keep compatibility code only where an active workflow
+  still needs it, such as importing existing saves. Test that dependency
+  without keeping a duplicate implementation. Preserve user data and
+  external content packs.
+
 ## Minnesota map and flow reviews
 
 - Never play through the campaign or use a gameplay session to review the

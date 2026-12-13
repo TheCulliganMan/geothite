@@ -535,18 +535,21 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires the external Gym edition in MN_GYM_TACTICS_PACK"]
+    #[ignore = "requires the Halls edition in CRYSTAL_HALLS_TARGET"]
     fn installed_gym_art_matches_every_variant_and_keeps_routes_flat() {
-        let path = std::env::var_os("MN_GYM_TACTICS_PACK").expect("Gym pack");
+        let path = std::env::var_os("CRYSTAL_HALLS_TARGET").expect("Gym pack");
         let pack = crystal_assets::read_verified_compiled_game_pack(path).expect("verified pack");
         let identity = pack.runtime_modpack_id().expect("Gym pack identity");
-        let masters = identity.contains("+northstar-masters-v1");
-        let puzzles = identity.contains("+northstar-puzzle-gyms-v1");
+        assert!(identity.split('+').any(|id| id == "northstar-halls-v1"));
         let lake = &pack.data().tilesets["mn_gym_6"];
-        let mut variants = vec![(0x36, 0x11), (0x38, 0x1a), (0x3a, 0x1d)];
-        if masters {
-            variants.extend([(0x3c, 0x20), (0x3e, 0x20), (0x40, 0x20)]);
-        }
+        let variants = [
+            (0x36, 0x11),
+            (0x38, 0x1a),
+            (0x3a, 0x1d),
+            (0x3c, 0x20),
+            (0x3e, 0x20),
+            (0x40, 0x20),
+        ];
         for (first, original) in variants {
             for id in [first, first + 1] {
                 assert_eq!(
@@ -573,32 +576,34 @@ mod tests {
             let bank = &pack.data().tilesets[course.bank];
             let file = format!("data/tilesets/{}_metatiles.bin", course.bank);
             let atlas = &pack.runtime_files()[&file];
-            let count = course.blocks.len() - if masters { 0 } else { 6 };
+            let count = course.blocks.len();
             let start = usize::from(course.first_block);
-            let extra = match (puzzles, course.map) {
-                (true, "MnBrainerdGym") => {
+            let extra = match course.map {
+                "MnBrainerdGym" => {
                     for key in ["42", "43"] {
                         assert_eq!(bank.collision[key], ["WATER", "WATER", "FLOOR", "FLOOR"]);
                     }
                     2
                 }
-                (true, "MnDuluthGym") => {
+                "MnDuluthGym" => {
                     assert_eq!(bank.collision["1b"], ["ICE", "FLOOR", "ICE", "FLOOR"]);
                     1
                 }
                 _ => 0,
             };
-            assert_eq!(atlas.len(), (start + count + extra) * 16, "{file}");
+            let first_inlay = start + count + extra;
+            assert_eq!(atlas.len(), bank.collision.len() * 16, "{file}");
+            assert!(bank.collision.len() > first_inlay, "{file}");
+            for id in first_inlay..bank.collision.len() {
+                assert_eq!(bank.collision[&format!("{id:02x}")], ["FLOOR"; 4]);
+                assert!(room.blocks.contains(&(id as u16)));
+            }
             for id in 0..start {
                 for q in 0..4 {
                     if let Some((_, glyphs)) = lakeside(id as u16, q) {
                         let i = id * 16 + q / 2 * 8 + q % 2 * 2;
                         assert_eq!(bank.collision[&format!("{id:02x}")][q], "WALL");
-                        let expected = if puzzles {
-                            mural(course.map, id as u16, q).unwrap_or(glyphs)
-                        } else {
-                            glyphs
-                        };
+                        let expected = mural(course.map, id as u16, q).unwrap_or(glyphs);
                         assert_eq!(
                             expected,
                             [atlas[i], atlas[i + 1], atlas[i + 4], atlas[i + 5]]
@@ -612,11 +617,7 @@ mod tests {
                 for (q, (name, glyphs)) in block.iter().enumerate() {
                     let i = id * 16 + q / 2 * 8 + q % 2 * 2;
                     let actual = [atlas[i], atlas[i + 1], atlas[i + 4], atlas[i + 5]];
-                    let expected = if puzzles {
-                        mural(course.map, id as u16, q).unwrap_or(*glyphs)
-                    } else {
-                        *glyphs
-                    };
+                    let expected = mural(course.map, id as u16, q).unwrap_or(*glyphs);
                     assert_eq!(actual, expected, "{file}/{id}/{q}");
                     if relief(name) != 0. {
                         assert!(

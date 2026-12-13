@@ -254,10 +254,10 @@
       "kind": "gym_1",
       "native_constant": "MN_ROCHESTER_GYM",
       "template": "VioletGym",
-      "tileset": "mn_gym_1",
+      "tileset": "mn_gym_1_spotlight",
       "dimensions_metatiles": [
-        7,
-        7
+        10,
+        9
       ],
       "rows": [],
       "residents": [],
@@ -267,21 +267,21 @@
       "passive_arrival": {
         "index": 3,
         "tile": [
-          6,
-          11
+          12,
+          15
         ],
         "collision": "FLOOR"
       },
       "clear_arrival": [
-        6,
-        11
+        12,
+        15
       ],
       "exits": [
         {
           "index": 1,
           "tile": [
-            6,
-            13
+            12,
+            17
           ],
           "target": "MnRochester",
           "target_warp": 6,
@@ -290,15 +290,15 @@
         {
           "index": 2,
           "tile": [
-            7,
-            13
+            13,
+            17
           ],
           "target": "MnRochester",
           "target_warp": 6,
           "collision": "WARP_CARPET_DOWN"
         }
       ],
-      "source_reference": "../gyms/rochester-gates.json"
+      "source_reference": "../gyms/halls.json"
     },
     {
       "id": "MnRochesterClerkHouse",
@@ -494,8 +494,8 @@
       "target": "MnRochesterGym",
       "target_warp": 3,
       "arrival_tile": [
-        6,
-        11
+        12,
+        15
       ],
       "return_tile": [
         30,

@@ -11,11 +11,9 @@ uninterrupted ordinary-party campaign.
 
 ## Historical chapter record
 
-The gym terrain described here is historical. The current
-[sand-terrace revision](../gyms/mankato-terraces.md) keeps this city's indexed
-door contract, original battles and services while replacing the ambiguous
-wooden banks and stair blockers. Its ordinary-party literal course and both
-native hop views pass. This record retains the earlier town/service lineage.
+The [Mankato hall](../GYMS.md#mankato) uses the same city door as this
+historical service and terrain review. See the [gym plans](../gyms/halls.json)
+for the current quarry, stairs and ledges.
 
 [Complete town](../renders/mankato-city/Mankato-whole.png) ·
 [Native facade](../renders/mankato-city/native-gym-facade.png) ·

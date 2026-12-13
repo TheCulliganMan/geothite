@@ -83,6 +83,13 @@ fn point(value: &Value) -> (i16, i16) {
 fn name(stop: &Value) -> &str {
     stop["map"].as_str().expect("station map")
 }
+
+fn public_landing(stop: &Value) -> (i16, i16) {
+    // Each station's passive warp is two steps inside its street exit.
+    let (x, y) = point(&stop["public_arrival_core"]);
+    (x, y + 1)
+}
+
 fn visited(stop: &Value) -> &str {
     stop["visited_flag"].as_str().expect("visit event")
 }
@@ -390,10 +397,7 @@ fn glacier_line_controller_five_real_foot_entries_set_only_their_visit_and_conti
         let mut c = fixture(&root, &r, parent, at);
         assert!(stops.iter().all(|s| !event(&c, visited(s))));
         walk(&mut c, &r, (at.0, at.1 - 1));
-        assert_eq!(
-            location(&mut c),
-            (name(stop).into(), point(&stop["public_arrival_core"]))
-        );
+        assert_eq!(location(&mut c), (name(stop).into(), public_landing(stop)));
         for s in &stops {
             assert_eq!(event(&c, visited(s)), name(s) == name(stop));
         }

@@ -5,12 +5,6 @@
 mod art;
 #[path = "northstar_journal_friend.rs"]
 mod friend;
-#[path = "northstar_journal_masters.rs"]
-mod masters;
-#[path = "northstar_medals.rs"]
-mod medals;
-#[path = "northstar_journal_puzzles.rs"]
-mod puzzles;
 #[path = "northstar_journal_waters.rs"]
 mod waters;
 pub(super) use art::{fair_ticket, glyph};
@@ -28,7 +22,6 @@ pub(super) enum Section {
     Trail,
     Photos(usize),
     Gyms,
-    Masters(usize),
     Mail,
     Detours(usize),
 }
@@ -55,7 +48,6 @@ pub(super) struct Entry {
     body: [String; 4],
     marks: Vec<bool>,
     circuit: Option<[GymRecord; 8]>,
-    trial: Option<masters::Record>,
     trip: Option<(usize, bool)>,
 }
 
@@ -98,9 +90,6 @@ impl Entry {
             }
         }
         lines.extend(self.body.iter().filter(|line| !line.is_empty()).cloned());
-        if let Some(trial) = self.trial {
-            trial.append_status(&mut lines);
-        }
         if let Some(circuit) = &self.circuit {
             for (i, record) in circuit.iter().enumerate() {
                 let results: String = record
@@ -132,9 +121,6 @@ impl Entry {
     }
 
     pub(super) fn render(&self) -> Vec<u8> {
-        if let Some(trial) = self.trial {
-            return trial.render(&self.heading, &self.body);
-        }
         art::render(self)
     }
 }
@@ -163,8 +149,7 @@ impl Section {
             Self::Midway(_) => Self::Passport,
             Self::Trail if friend::enabled(modpack) => Self::Photos(0),
             Self::Trail | Self::Photos(_) => Self::Gyms,
-            Self::Gyms if masters::enabled(modpack) => Self::Masters(0),
-            Self::Gyms | Self::Masters(_) => Self::Mail,
+            Self::Gyms => Self::Mail,
             Self::Mail => Self::Detours(0),
             Self::Detours(_) => first,
         }
@@ -181,7 +166,6 @@ impl Section {
                 index,
                 1 + crystal_assets::boundary_calls::CAMPS.len(),
             ))),
-            Self::Masters(gym) => Some(Self::Masters(wrap(gym, GYM_TOWNS.len()))),
             _ => None,
         }
     }
@@ -194,8 +178,7 @@ impl Section {
             Self::Trail => Self::Detours(0),
             Self::Gyms if friend::enabled(modpack) => Self::Photos(0),
             Self::Gyms | Self::Photos(_) => Self::Trail,
-            Self::Mail if masters::enabled(modpack) => Self::Masters(0),
-            Self::Mail | Self::Masters(_) => Self::Gyms,
+            Self::Mail => Self::Gyms,
             Self::Detours(_) => Self::Mail,
         }
     }
@@ -208,7 +191,6 @@ impl Section {
             Self::Trail => "FIELD NOTES",
             Self::Photos(_) => "JOSIE",
             Self::Gyms => "GYM CIRCUIT",
-            Self::Masters(_) => "MASTER TRIALS",
             Self::Mail => "LAST POST",
             Self::Detours(_) => "SIDE TRIPS",
         }
@@ -235,7 +217,6 @@ impl Section {
             Self::Photos(index) => friend::page(flags, index),
             Self::Waters(index) => waters::entry(snapshot, index),
             Self::Gyms => gym_circuit(flags, badges, &snapshot.boot.modpack_id),
-            Self::Masters(gym) => masters::page(gym, flags),
             Self::Mail => mail(flags),
             Self::Detours(offset) => detours(flags, badges, offset),
         }
@@ -287,7 +268,6 @@ fn passport(flags: &BTreeSet<String>) -> Entry {
         body: [prize, "GRANDSTAND / NORTHWEST", show[0], show[1]].map(str::to_owned),
         marks,
         circuit: None,
-        trial: None,
         trip: None,
     }
 }
@@ -300,7 +280,6 @@ fn note(view: Landscape, heading: &str, lines: [&str; 4]) -> Entry {
         body: lines.map(str::to_owned),
         marks: vec![],
         circuit: None,
-        trial: None,
         trip: None,
     }
 }
@@ -843,9 +822,7 @@ fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
         page.body[2] = "FIELD TEST ON ROUTE 1".into();
         page.body[3] = "SEE JOSIE'S JOURNAL PAGE.".into();
     }
-    let edition = |name: &str| pack.split('+').any(|part| part == name);
-    let puzzle_gyms = edition("northstar-puzzle-gyms-v1");
-    if !puzzle_gyms && !edition("northstar-gyms-v1") {
+    if !pack.split('+').any(|part| part == "northstar-halls-v1") {
         return page;
     }
     let records: [GymRecord; 8] = std::array::from_fn(|i| gym_record(flags, i + 1));
@@ -861,12 +838,9 @@ fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
     }
     if let Some(slot) = badges.iter().position(|&earned| !earned) {
         page.view = [City, Bluffs, City, City, Rail, Harbor, Pines, Harbor][slot];
-        let hint = if puzzle_gyms {
-            puzzles::hint(flags, slot + 1)
-        } else {
-            course_hint(flags, slot + 1)
-        };
-        if let Some([first, second]) = hint {
+        if let Some([first, second]) = course_hint(flags, slot + 1)
+            && !friend::field_test_due(flags, badges, pack)
+        {
             page.body[2] = first.into();
             page.body[3] = second.into();
         }
@@ -894,12 +868,13 @@ fn course_hint(flags: &BTreeSet<String>, gym: usize) -> Option<[&'static str; 2]
     let has = |suffix: &str| flags.contains(&format!("EVENT_MN_GYM_{gym}_{suffix}"));
     let first = has("TRAINER_1_DEFEATED");
     let second = has("TRAINER_2_DEFEATED");
+    let third = has("TRAINER_3_DEFEATED");
     Some(match gym {
         1 if first && flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") => {
             if second {
                 ["BOTH RUNNERS BEATEN.", "TAKE EITHER STAIRCASE."]
             } else {
-                ["WEST STAIRS TO VAREL.", "EAST FOR ELVIK'S MATCH."]
+                ["EAST STAIRS TO ELVIK.", "WIN BEFORE FACING VAREL."]
             }
         }
         2 if first && second => ["EAST STAIRS TO TORVEN.", "FLYERS DODGE DIG."],
@@ -910,18 +885,22 @@ fn course_hint(flags: &BTreeSet<String>, gym: usize) -> Option<[&'static str; 2]
         3 if first && !has("V2_WEST_FEED_ON") => ["WEST POWER OFF.", "USE LENVI'S SWITCH."],
         3 if second => ["EAST POWER OFF.", "USE JOSSA'S SWITCH."],
         3 if first => ["WEST POWER ON.", "CROSS TO JOSSA."],
-        4 if first || second => ["BACK LIFT TO BRANNIC.", "CENTER HALL OPEN, TOO."],
+        4 if first && second => ["BOTH VOTES COUNTED.", "CENTER HALL TO BRANNIC."],
+        4 if first => ["BELVA VOTED YES.", "RIGHT LIFT FOR ORVEN."],
+        4 if second => ["ORVEN VOTED YES.", "LEFT LIFT FOR BELVA."],
         5 if first && second => ["CATWALK OPEN.", "CROSS TO SAVEN'S DECK."],
-        5 if first && has("V2_RELAY_WEST") => ["HIGH LANE TO SAVEN.", "RIDE WEST FROM FAR BANK."],
-        5 if first && has("V2_RELAY_EAST") => ["RIDE THE LOW LANE EAST.", "SET THE HIGH FAN WEST."],
-        5 if first => ["LOW LANE EAST, HIGH WEST.", "OR WIN HALLEN'S MATCH."],
-        6 if first && second => ["BOTH BUOYS LIT. ASK THE", "GUIDE FOR A HEAL."],
-        6 if first || second => ["WADE NORTH TO SIVREN.", "WIN BOTH FOR A HEAL."],
-        6 => ["WIN ON EITHER SHORE.", "LIGHT ONE BUOY TO ENTER."],
-        7 if first && second => ["BOTH KEEPERS BEATEN.", "FIND ORLIS UP NORTH."],
+        5 if first && has("V2_RELAY_EAST") => ["RIDE THE LOW LANE EAST.", "BEAT HALLEN UP TOP."],
+        5 if first => ["SET THE LOW FAN EAST.", "FIND HALLEN ACROSS IT."],
+        6 if first && second => ["WADE NORTH TO SIVREN.", "ASK THE GUIDE TO HEAL."],
+        6 if first => ["FIND BRAVEL IN THE EAST.", "LIGHT THE SECOND BUOY."],
+        6 if second => ["FIND LORLA IN THE WEST.", "LIGHT THE SECOND BUOY."],
+        6 => ["WIN ON BOTH SHORES.", "TWO LIGHTS OPEN THE FORD."],
+        7 if first && second && third => ["ALL THREE MATCHES WON.", "FIND ORLIS UP NORTH."],
+        7 if first && !third => ["BRINDEL IS STILL WEST.", "CHECK THE NORTH CLEARING."],
         7 if first => ["CUT THE NORTH HEDGE.", "FIND ELVREN BEYOND IT."],
         7 if second => ["CUT THE SOUTH HEDGE.", "FIND MOSLEN TO THE WEST."],
-        8 if first && second => ["EAST WALL, THEN SOUTH.", "TURN WEST AND GO NORTH."],
+        8 if first && second && third => ["EAST WALL, THEN SOUTH.", "TURN WEST AND GO NORTH."],
+        8 if first && second => ["FIND ANVER AT THE WEST", "END OF THE UPPER RINK."],
         8 if first => ["EAST ICE OPEN. SLIDE", "NORTH TO REACH TORDEL."],
         _ => return None,
     })
@@ -938,7 +917,7 @@ fn gyms(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
         Some(0) => (
             GYM_TOWNS[0],
             "VAREL / NORMAL LV.12",
-            ["BEAT TAVEL. THE WEST", "STAIRS LEAD TO VAREL."],
+            ["BEAT TAVEL AT THE GATE.", "CLIMB EAST TO ELVIK."],
         ),
         Some(1) => (
             GYM_TOWNS[1],
@@ -953,17 +932,17 @@ fn gyms(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
         Some(3) => (
             GYM_TOWNS[3],
             "BRANNIC / STEEL LV.25",
-            ["TAKE EITHER LIFT. ONE", "WIN OPENS THE CENTER."],
+            ["WIN IN BOTH WINGS.", "THEN TAKE THE CENTER."],
         ),
         Some(4) => (
             GYM_TOWNS[4],
             "SAVEN / FLYING LV.30",
-            ["BEAT WYREL. RIDE EAST", "BELOW, THEN WEST ABOVE."],
+            ["BEAT WYREL. RIDE EAST", "BELOW TO REACH HALLEN."],
         ),
         Some(5) => (
             GYM_TOWNS[5],
             "SIVREN / WATER LV.35",
-            ["WADE EIGHT STEPS NORTH", "BETWEEN THE TWO POSTS."],
+            ["WIN ON BOTH SHORES.", "LIGHT BOTH BUOYS."],
         ),
         Some(6) => (
             GYM_TOWNS[6],
@@ -973,7 +952,7 @@ fn gyms(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
         Some(7) => (
             GYM_TOWNS[7],
             "NOREK / ICE LV.45",
-            ["BEAT LIVRA, THEN TORDEL.", "ROUGH ICE STOPS A SLIDE."],
+            ["BEAT LIVRA, TORDEL AND", "ANVER. AIM FOR ROUGH ICE."],
         ),
         _ => (
             "ALL EIGHT BADGES",
@@ -1049,7 +1028,6 @@ fn mail(flags: &BTreeSet<String>) -> Entry {
             body: lines,
             marks: vec![],
             circuit: None,
-            trial: None,
             trip: None,
         }
     };
@@ -1410,11 +1388,34 @@ mod tests {
     }
 
     #[test]
-    fn gym_circuit_marks_optional_trainers_and_rematches_independently() {
+    fn hall_directions_keep_the_field_test_and_follow_shore_wins() {
+        const PACK: &str = "mn+northstar-friend-v1+northstar-halls-v1+realtime-clock";
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_R01_PARCEL_RECEIVED".into(),
+            "EVENT_MN_DELIVERED_ROCHESTER_PARCEL".into(),
+            "EVENT_MN_GYM_1_TRAINER_1_DEFEATED".into(),
+        ]);
+        let first = super::gym_circuit(&flags, &[false; 8], PACK);
+        assert_eq!(first.body[2], "FIELD TEST ON ROUTE 1");
+        assert!(first.circuit.is_some());
+        let badges = std::array::from_fn(|i| i < 5);
+        let beach = super::gym_circuit(&flags, &badges, PACK);
+        assert_eq!(beach.body[2], "WIN ON BOTH SHORES.");
+        flags.insert("EVENT_MN_GYM_6_TRAINER_2_DEFEATED".into());
+        let west = super::gym_circuit(&flags, &badges, PACK);
+        assert_eq!(west.body[2], "FIND LORLA IN THE WEST.");
+        flags.insert("EVENT_MN_GYM_6_TRAINER_1_DEFEATED".into());
+        let open = super::gym_circuit(&flags, &badges, PACK);
+        assert_eq!(open.body[2], "WADE NORTH TO SIVREN.");
+        native(&open);
+    }
+
+    #[test]
+    fn gym_circuit_marks_trainers_and_rematches_independently() {
         let badges = [true; 8];
         let mut flags = BTreeSet::from(["EVENT_MN_LEAGUE_CHAMPION".to_owned()]);
         let journal = |flags: &BTreeSet<String>| {
-            let page = super::gym_circuit(flags, &badges, "northstar-gyms-v1");
+            let page = super::gym_circuit(flags, &badges, "northstar-halls-v1");
             native(&page);
             page
         };
@@ -1443,7 +1444,7 @@ mod tests {
         assert_eq!(rematch.body[1], "TRAINERS 17/18  STARS 7/8");
         assert_eq!(rematch.body[3], "GYM 6 / BRAINERD");
         if let Some(dir) = std::env::var_os("CRYSTAL_GYM_CAPTURE") {
-            let first = super::gym_circuit(&BTreeSet::new(), &[false; 8], "northstar-gyms-v1");
+            let first = super::gym_circuit(&BTreeSet::new(), &[false; 8], "northstar-halls-v1");
             for (name, page) in [
                 ("first", first),
                 ("rematch", rematch),
@@ -1462,55 +1463,8 @@ mod tests {
     }
 
     #[test]
-    fn puzzle_gym_journal_follows_the_installed_edition_and_live_switches() {
-        const PACK: &str = "mn+northstar-gyms-v1+northstar-puzzle-gyms-v1+realtime-clock";
-        const FIRST: &str = "TRAINER_1_DEFEATED";
-        const SECOND: &str = "TRAINER_2_DEFEATED";
-        let page = |gym: usize, keys: &[&str], pack: &str| {
-            let badges = std::array::from_fn(|i| i + 1 < gym);
-            let mut flags = BTreeSet::from(["EVENT_MN_DELIVERED_ROCHESTER_PARCEL".to_owned()]);
-            flags.extend(
-                keys.iter()
-                    .map(|suffix| format!("EVENT_MN_GYM_{gym}_{suffix}")),
-            );
-            let entry = super::gym_circuit(&flags, &badges, pack);
-            native(&entry);
-            entry
-        };
-        for older in [
-            "mn+northstar-gyms-v1",
-            "mn+northstar-gyms-v1+northstar-puzzle-gyms-v10",
-        ] {
-            assert_eq!(page(1, &[FIRST], older).body[2], "WEST STAIRS TO VAREL.");
-        }
-        let before = super::gym_circuit(&BTreeSet::new(), &[false; 8], PACK);
-        assert!(before.body[2].contains("ENVELOPE"));
-        let lap = page(1, &[FIRST, "CLOCK"], PACK);
-        assert_eq!(lap.body[1], "TRAINERS 1/18  STARS 0/8");
-        assert!(lap.body[2].contains("MOON"));
-        let pit = page(2, &[FIRST, "LOADED", "HEAVY"], PACK);
-        assert!(pit.body[1].contains("YOUR TM"));
-        assert!(pit.body[2].contains("THREE"));
-        let clue = |gym, keys: &[&str]| page(gym, keys, PACK).body[2..].join(" ");
-        assert!(clue(2, &[FIRST, "LOADED"]).contains("ONE IN"));
-        assert!(clue(3, &[FIRST, SECOND, "ISOLATED"]).contains("POWER EAST"));
-        assert!(clue(3, &[FIRST, SECOND, "ISOLATED", "V2_WEST_FEED_ON"]).contains("CUT POWER"));
-        assert!(clue(3, &[FIRST, SECOND, "ISOLATED", "V2_EAST_FEED_ON"]).contains("JOIN"));
-        assert!(clue(4, &[SECOND, "BLANK"]).contains("ARCHIVE"));
-        assert!(clue(4, &[FIRST, "DIE", "BLANK"]).contains("STAMP"));
-        assert!(clue(5, &[FIRST, SECOND, "V2_RELAY_EAST"]).contains("MOON"));
-        assert!(clue(5, &[FIRST, "CROSSED", "V2_RELAY_EAST"]).contains("WEST"));
-        assert!(clue(6, &[FIRST]).contains("EAST STAR"));
-        assert!(clue(6, &[SECOND]).contains("WEST MOON"));
-        assert!(clue(7, &[FIRST, SECOND, "SUN", "STAR"]).contains("WEST MOON"));
-        assert!(clue(7, &[FIRST, SECOND, "MOON", "STAR"]).contains("LOBBY SUN"));
-        assert!(clue(8, &[FIRST]).contains("FACE UP"));
-        assert!(clue(8, &[FIRST, "BEACON"]).contains("TORDEL"));
-    }
-
-    #[test]
-    fn gym_hints_follow_the_switches_and_shore_choice() {
-        for (relay, expected) in [("EAST", "LOW LANE"), ("WEST", "HIGH LANE")] {
+    fn gym_hints_follow_the_switches_and_remaining_trainers() {
+        for (relay, expected) in [("EAST", "LOW LANE"), ("WEST", "LOW FAN EAST")] {
             let flags = BTreeSet::from([
                 "EVENT_MN_GYM_5_TRAINER_1_DEFEATED".into(),
                 format!("EVENT_MN_GYM_5_V2_RELAY_{relay}"),
@@ -1539,8 +1493,9 @@ mod tests {
                     assert!(lines.iter().all(|s| s.len() <= 25), "{lines:?}");
                     if gym == 6 {
                         let key = match mask & 3 {
-                            0 => "EITHER",
-                            3 => "BOTH",
+                            0 => "BOTH",
+                            1 => "BRAVEL",
+                            2 => "LORLA",
                             _ => "SIVREN",
                         };
                         assert!(lines[0].contains(key));

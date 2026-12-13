@@ -13,6 +13,7 @@ fn minnesota_prints_cover_every_map_and_keep_warps_clear() -> Result<()> {
     let pack = crystal_assets::read_verified_compiled_game_pack(path)?;
     let data = pack.data();
     let mut count = 0;
+    let mut gyms = 0;
     for (id, map) in data.maps.iter().filter(|(id, _)| id.starts_with("Mn")) {
         count += 1;
         let width = usize::from(map.attributes.width);
@@ -63,7 +64,31 @@ fn minnesota_prints_cover_every_map_and_keep_warps_clear() -> Result<()> {
             assert!(painted.is_disjoint(&inked), "{id} overlapping floor art");
             painted.extend(inked);
         });
-        assert!(!painted.is_empty(), "{id} missing artwork");
+        // The eight gyms and their review hall use the pack's floor art.
+        // A second floor print here would cover the puzzle markings.
+        if id.ends_with("Gym") || id == "MnGymReviewHall" {
+            assert!(painted.is_empty(), "{id} duplicate floor artwork");
+            let sheet = &map.attributes.tileset_name;
+            if id.ends_with("Gym") {
+                gyms += 1;
+                assert!(sheet.starts_with("mn_gym_"), "{id} missing gym sheet");
+            }
+            let files = pack.runtime_files();
+            let layout = &files[&format!("data/tilesets/{sheet}_metatiles.bin")];
+            let art = &files[&format!("gfx/tilesets/{sheet}.2bpp")];
+            assert!(
+                !art.is_empty() && art.len().is_multiple_of(16),
+                "{id} glyphs"
+            );
+            assert!(
+                map.blocks
+                    .iter()
+                    .all(|&b| usize::from(b) < layout.len() / 16),
+                "{id} missing gym floor block"
+            );
+        } else {
+            assert!(!painted.is_empty(), "{id} missing artwork");
+        }
         let tileset = &data.tilesets[&map.attributes.tileset_name];
         for (x, y) in painted {
             assert!(
@@ -86,5 +111,6 @@ fn minnesota_prints_cover_every_map_and_keep_warps_clear() -> Result<()> {
         }
     }
     assert_eq!(count, 358, "unexpected Minnesota map inventory");
+    assert_eq!(gyms, 8, "unexpected number of pack-drawn gym floors");
     Ok(())
 }

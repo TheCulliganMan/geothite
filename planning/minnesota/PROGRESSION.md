@@ -45,7 +45,7 @@ the two sheets Hale submitted.
 | --- | --- | --- |
 | Winona | Visit Mom, choose Pouchid, Kindlit or Birchit at level 5, and take Ivy's envelope and five Poké Balls from Tamarack before Reed's challenge. | The starter opens Route 1. The aide still holds the Poké Balls if your Pack was full. The Loobit egg is optional. |
 | Driftless Trail | Rest at Nelson Farm or practice with the road trainers and the stronger wild partners at the foot of the bluff. | Outside the practice patch, walking encounters stay at levels 2–4. The road bypass reaches Rochester without entering the practice grass. |
-| Rochester | Deliver the original readings to Ivy; learn Ellis is missing; meet Reed again; defeat Varel | Acknowledged delivery permits the first gym. R02 leads to Mankato |
+| Rochester | Deliver the readings to Ivy, learn Ellis is missing, meet Reed again and defeat Varel | Pass Josie’s field test and beat Tavel and Elvik before Varel. R02 leads to Mankato |
 | Mankato | Defeat Torven; optionally inspect the copied-reading notebook | The gardener allows an early visitor to examine the optional notebook |
 | Minneapolis | Ask Jo about Ellis; witness Reed's recruitment; navigate ICE headquarters; disable holding power; rescue Ellis; hear his next request; defeat Avrin | Ellis points out the broken pump ring on his way home. The player can sketch its stamp at the dispatch desk |
 | St. Paul | Confront the shipment operation and Reed; acknowledge Mina's request; defeat Brannic; return to Minneapolis | The courier responds to the ring evidence. After Reed steps aside Mina immediately offers the date. A declined offer can be accepted later |
@@ -61,7 +61,7 @@ an event's historical name.
 | Stop | Main actions | Progression contract |
 | --- | --- | --- |
 | St. Cloud | Intervene in Sera's forced transfer; defeat Saven | Refusal leaves the intervention retryable. After you help, Sera walks to the square just east of the station entrance. Ask the clerk to radio Nell, then speak to Sera outside. If Finn is already safe, Sera acknowledges his rescue |
-| Brainerd | Beat either shore trainer in Northstar Gyms, defeat Sivren, hear the ranger's conflicting report and collect the optional Surf gift | Meet the ranger on the bank beside the fishing pier. The north shore trail is walkable |
+| Brainerd | Beat both shore trainers, defeat Sivren, hear the ranger's conflicting report and collect the optional Surf gift | Meet the ranger on the bank beside the fishing pier. The north shore trail is walkable |
 | Leech Lake | Rest, speak to shore residents and continue north | The public trail connects Brainerd and Bemidji |
 | Bemidji | Learn Cut and complete Orlis's course; ask the officer for the independent reference | The officer can compare a reading brought from Itasca |
 | Lake Itasca | Copy the independent field readings | At the timber footbridge, read the bank gauge or the notice on its west side. Both record the same date. After meeting the Brainerd ranger, the player recognizes her date |

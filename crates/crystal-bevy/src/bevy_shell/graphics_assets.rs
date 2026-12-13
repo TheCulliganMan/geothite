@@ -658,7 +658,8 @@ fn play_pending_audio(
     if std::mem::take(&mut runtime_shell.pending_victory_music_delay) {
         return;
     }
-    let queued = std::mem::take(&mut runtime_shell.pending_audio);
+    let mut queued = std::mem::take(&mut runtime_shell.pending_audio);
+    let deferred = northstar_field_audio::defer_busy_cues(&runtime_shell, &mut queued);
     let pending = match source_ordered_pending_audio(
         queued,
         runtime_shell.active_transient_kind,
@@ -921,6 +922,7 @@ fn play_pending_audio(
         ));
         trim_event_log(&mut runtime_shell.last_audio_events);
     }
+    runtime_shell.pending_audio.extend(deferred);
 }
 
 fn clear_failed_music_playback_state(

@@ -326,6 +326,8 @@ fn webmcp_observation(
             "item_target"
         } else if runtime.battle_move_cursor.is_some() {
             "moves"
+        } else if runtime.battle_party_summary_open {
+            "party_stats"
         } else if runtime.battle_party_action_cursor.is_some() {
             "party_actions"
         } else if runtime.battle_switch_cursor.is_some() {

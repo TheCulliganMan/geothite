@@ -1492,6 +1492,7 @@ fn confirm_visible_mail_input(runtime_shell: &mut BevyRuntimeShell) -> Result<()
         "Made party #{} hold {}.",
         input.party_index, transfer.item_id
     ));
+    northstar_field_audio::play(runtime_shell, "SFX_SWITCH_POCKETS")?;
     runtime_shell.last_audio_events.push(format!(
         "composed Mail item={} party_index={} checksum={:?}",
         transfer.item_id, input.party_index, transfer.state_checksum

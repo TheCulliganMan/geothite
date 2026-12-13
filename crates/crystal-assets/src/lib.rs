@@ -457,6 +457,7 @@ pub mod lakelight;
 pub use lakelight::LAKELIGHT_MOVES;
 mod minnesota_clinic_recovery;
 mod minnesota_cues;
+mod minnesota_door_arrivals;
 mod minnesota_runtime_policy;
 pub mod northstar_friend;
 mod northstar_friend_matchup;

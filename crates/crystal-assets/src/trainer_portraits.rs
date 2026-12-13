@@ -6,7 +6,8 @@ use crate::cast_pixels;
 
 struct Revision {
     id: &'static str,
-    hashes: [[u8; 32]; 2],
+    hashes: &'static [[u8; 32]],
+    color_hash: Option<[u8; 32]>,
     art: &'static [u8],
 }
 
@@ -15,7 +16,7 @@ const REVISIONS: &[Revision] = include!(concat!(env!("OUT_DIR"), "/trainer_portr
 // The first Cast edition included opaque paper under arms and in props,
 // and transparent ink on clothing. Match the decoded RGBA, including
 // alpha, so an author's own corrections always take priority.
-fn original_color(id: &str, rgba: &[u8]) -> bool {
+fn original_color(id: &str, hash: &sha2::digest::Output<Sha256>) -> bool {
     let expected = match id {
         "mn_elite_fern" => "c0439c9d8c7e552d787e595f7e98e31394d6230b7be847e5b80ec698d0abbd62",
         "mn_elite_halden" => "994e10c86d206e04d757e11feae4bec73ed2cde267c2859c2b4183b484cb999b",
@@ -88,9 +89,13 @@ fn original_color(id: &str, rgba: &[u8]) -> bool {
         }
         "mn_rival_reed" => "106b3a6db4060cda1b5f9951d31fda8911690c9f56b28f2837a4558f251ffc37",
         "mn_timekeeper" => "094429482ec417dba8cf4ee21d5b36417c983f3757c45ed3dd8a8c406ffc6458",
+        // Friend's transparent three-ink companion.
+        "mn_trail_photographer" => {
+            "4b2b470800dada6e6ffc1c04fd4c4d499d2e482b12da095efa3edf7e24a82648"
+        }
         _ => return false,
     };
-    format!("{:x}", Sha256::digest(rgba)) == expected
+    format!("{hash:x}") == expected
 }
 
 /// Refresh an original 56×56 Minnesota trainer portrait in place.
@@ -123,7 +128,8 @@ pub fn refresh(stem: &str, rgba: &mut [u8], palette: Option<&[[u8; 3]; 4]>) -> b
             .into();
         revision.hashes.contains(&hash)
     } else {
-        original_color(id, rgba)
+        let hash = Sha256::digest(&*rgba);
+        revision.color_hash == Some(hash.into()) || original_color(id, &hash)
     };
     if !original {
         return false;
@@ -139,8 +145,9 @@ mod tests {
     use std::path::Path;
 
     use anyhow::{Context, Result};
+    use sha2::{Digest, Sha256};
 
-    use super::{REVISIONS, refresh};
+    use super::{REVISIONS, original_color, refresh};
     use crate::{cast_pixels, minnesota_native_npc, minnesota_pokemon_pixel_art};
 
     #[test]
@@ -170,14 +177,19 @@ mod tests {
 
     #[test]
     #[ignore = "requires the original CRYSTAL_CAST_PACK"]
-    fn released_cast_repairs_only_white_ink_and_empty_space() -> Result<()> {
+    fn released_cast_preserves_alpha_repairs_and_uses_current_portraits() -> Result<()> {
         let path = std::env::var_os("CRYSTAL_CAST_PACK").context("original Cast pack")?;
         let pack = crate::read_verified_compiled_game_pack(path)?;
         let mut corrected = 0;
         let mut opened = 0;
         let mut restored = 0;
+        let cast = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../planning/minnesota/npcs/northstar-v02/portraits");
         for revision in REVISIONS {
             let id = revision.id;
+            if id == "mn_trail_photographer" {
+                continue;
+            }
             let key = format!("gfx/trainers/{id}.color.png");
             let bytes = pack.runtime_files().get(&key).context(key)?;
             let mut image = image::load_from_memory(bytes)?.into_rgba8();
@@ -185,11 +197,21 @@ mod tests {
             image.get_pixel_mut(0, 0)[3] = 255;
             assert!(!refresh(id, &mut image, None), "{id} custom mask");
             image.get_pixel_mut(0, 0)[3] = 0;
-            corrected += usize::from(refresh(id, &mut image, None));
+            refresh(id, &mut image, None);
             let expected = cast_pixels::portrait(id, revision.art)?;
             assert_eq!(image.as_raw().as_slice(), expected.as_flattened(), "{id}");
             assert!(!refresh(id, &mut image, None), "{id} already current");
-            for (old, new) in original.pixels().zip(image.pixels()) {
+            // Check Cast's historical alpha-only edits independently of
+            // subsequent full redraws, including the ones with new outlines.
+            let repaired = cast_pixels::portrait(id, &fs::read(cast.join(format!("{id}.json")))?)?;
+            let changed = original.as_raw().as_slice() != repaired.as_flattened();
+            assert_eq!(
+                original_color(id, &Sha256::digest(original.as_raw())),
+                changed,
+                "{id}"
+            );
+            corrected += usize::from(changed);
+            for (old, new) in original.as_raw().as_chunks::<4>().0.iter().zip(&repaired) {
                 if old == new {
                     continue;
                 }
@@ -204,13 +226,56 @@ mod tests {
                     }
                     _ => anyhow::bail!("{id} changed visible color"),
                 };
-                assert!(
-                    ink.0[..3].iter().all(|c| *c >= 225),
-                    "{id} changed dark ink"
-                );
+                assert!(ink[..3].iter().all(|c| *c >= 225), "{id} changed dark ink");
             }
         }
         assert_eq!((corrected, opened, restored), (37, 259, 107));
+        Ok(())
+    }
+
+    #[test]
+    fn stock_color_portraits_upgrade_once_and_keep_custom_pixels() -> Result<()> {
+        let npcs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../planning/minnesota/npcs");
+        for id in [
+            "mn_trail_photographer",
+            "mn_rival_reed",
+            "mn_portrait_champion",
+            "mn_leader_varel",
+            "mn_portrait_camper",
+            "mn_portrait_picnicker",
+            "mn_portrait_schoolboy",
+        ] {
+            let mut rgba = if id == "mn_trail_photographer" {
+                let source = fs::read_to_string(npcs.join(
+                    "regional-trainers-v01/field-repairs/11-trail-photographer/native-pixels-v2.json",
+                ))?;
+                let files = minnesota_native_npc::compile_with_alpha(&source)?;
+                image::load_from_memory(&files[&format!("gfx/trainers/{id}.color.png")])?
+                    .into_rgba8()
+                    .into_raw()
+            } else {
+                let old = npcs.join(format!("northstar-v02/portraits/{id}.json"));
+                cast_pixels::portrait(id, &fs::read(old)?)?.into_flattened()
+            };
+            let source = npcs.join(format!("northstar-v03/portraits/{id}.json"));
+            let expected = cast_pixels::portrait(id, &fs::read(source)?)?;
+            let visible = rgba
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .position(|p| p[3] == 255)
+                .context("visible trainer")?;
+            for index in [3, visible * 4] {
+                let mut custom = rgba.clone();
+                custom[index] ^= 1;
+                assert!(!refresh(id, &mut custom, None), "{id} custom art");
+                custom[index] ^= 1;
+                assert_eq!(custom, rgba, "{id} changed custom pixels");
+            }
+            assert!(refresh(id, &mut rgba, None), "{id} stock art");
+            assert_eq!(rgba, expected.as_flattened(), "{id} replacement");
+            assert!(!refresh(id, &mut rgba, None), "{id} already current");
+        }
         Ok(())
     }
 
@@ -244,10 +309,17 @@ mod tests {
     #[test]
     fn indexed_cast_and_original_cyclists_match_only_their_own_color_portraits() -> Result<()> {
         let npcs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../planning/minnesota/npcs");
-        assert_eq!(REVISIONS.len(), 50);
+        assert_eq!(REVISIONS.len(), 51);
         for revision in REVISIONS {
             let id = revision.id;
             let expected = cast_pixels::portrait(id, revision.art)?;
+            if id == "mn_trail_photographer" {
+                let source = npcs.join(
+                    "regional-trainers-v01/field-repairs/11-trail-photographer/native-pixels-v2.json",
+                );
+                check_revision(&source, id, expected.as_flattened())?;
+                continue;
+            }
             let indexed = npcs.join(format!("northstar-v01/cast/{id}.json"));
             check_revision(&indexed, id, expected.as_flattened())?;
             let (old_id, original) = match id {

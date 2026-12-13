@@ -11,6 +11,7 @@ use crystal_runtime::RuntimeShellSnapshot;
 
 use super::battle_panel::{CORAL, GOLD, Ink, LAKE, MINT, NIGHT, PAPER, Panel};
 use super::northstar_journal::glyph;
+use super::northstar_lcd::{CINNAMON, CREAM};
 use super::{
     BattleCommandMarker, BevyRuntimeShell, PLAYFIELD_LEFT, PLAYFIELD_TOP, PokemonSpriteSide,
     RenderedTilesetArt, SOURCE_TILE_SIZE, TILE_SIZE, battle_padded_frontpic, menu_pokemon,
@@ -211,9 +212,8 @@ fn render(stats: &VisibleBattleLevelStats, reduced_motion: bool) -> Panel {
     panel.rect(0, 61, 160, 1, GOLD);
     for (i, (name, old, new)) in stats.rows().into_iter().enumerate() {
         let top = 63 + i * 11;
-        if i % 2 == 0 {
-            panel.rect(0, top, 160, 11, [27, 46, 73]);
-        }
+        panel.rect(0, top, 160, 11, if i % 2 == 0 { PAPER } else { CREAM });
+        panel.rect(0, top, 15, 11, if i % 2 == 0 { LAKE } else { NIGHT });
         let gain = i32::from(new) - i32::from(old);
         let (ink, fill) = match gain.cmp(&0) {
             Ordering::Greater => (MINT, [18, 65, 72]),
@@ -222,10 +222,10 @@ fn render(stats: &VisibleBattleLevelStats, reduced_motion: bool) -> Panel {
         };
         let y = top + 2;
         stat_icon(&mut panel, i, y);
-        panel.label(18, y, name, PAPER);
-        panel.label(73, y, &format!("{old:>3}"), DIM);
-        panel.label(95, y, "→", SKY);
-        panel.title(102, y, &format!("{new:>3}"), PAPER);
+        panel.label(18, y, name, NIGHT);
+        panel.label(73, y, &format!("{old:>3}"), LAKE);
+        panel.label(95, y, "→", CINNAMON);
+        panel.title(102, y, &format!("{new:>3}"), NIGHT);
         panel.rect(128, top + 1, 28, 9, fill);
         panel.rect(127, top + 2, 30, 7, fill);
         let change = format!("{gain:+}");

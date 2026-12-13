@@ -4,6 +4,16 @@ fn immersive_picture_extractions(
     animation: Option<&VisibleMoveAnimation>,
     art: &RenderedTilesetArt,
 ) -> [Option<VisibleBattlerRowExtraction>; 2] {
+    // Northstar moves the complete model. A copied strip must neither switch
+    // it to a cut-out picture nor add a second, stationary overlay. The VM
+    // still allocates the row object, and actual picture trims still apply.
+    if animation
+        .and_then(northstar_battle_motion::gesture)
+        .is_some()
+    {
+        let (player, enemy) = visible_move_battler_row_extractions(animation);
+        return [player, enemy].map(|row| row.filter(|r| !r.render_extracted));
+    }
     if let Some(animation) = animation.filter(|a| a.started && visible_battle_uses_implicit_rows(a))
         && let Some(playback) = &art.battle_object_runtime
     {

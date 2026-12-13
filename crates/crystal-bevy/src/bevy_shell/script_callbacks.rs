@@ -2526,6 +2526,19 @@ fn begin_visible_gift_pokemon(
         "gift pokemon {}/{} species={} level={} outcome={:?} checksum={:?}",
         1, 1, gift_species_id, gift_level, granted.outcome, granted.state_checksum
     ));
+    if granted.outcome.location.is_some() {
+        let receipt = if gift.egg {
+            northstar_field_audio::Action::Egg
+        } else {
+            northstar_field_audio::Action::Pokemon
+        };
+        northstar_field_audio::scripted(
+            runtime_shell,
+            &gift_source_script,
+            gift_command_index,
+            receipt,
+        )?;
+    }
     if asks_for_nickname && let Some(location) = granted.outcome.location.clone() {
         let default_name = crate::core::models::pokemon_species_display_name(&gift_species_id);
         let nickname_pages = visible_nickname_prompt_pages(runtime_shell, &default_name, false)?;
@@ -3087,8 +3100,10 @@ fn use_selected_party_item_on(
         format!("USED {item_id} ON PARTY #{party_index}"),
     );
     let notice = if used.item_effect.hp_before == 0 && used.item_effect.hp_after > 0 {
+        northstar_field_audio::play(runtime_shell, "SFX_FULL_HEAL")?;
         format!("{pokemon_name} was revived!")
     } else if used.item_effect.hp_after > used.item_effect.hp_before {
+        northstar_field_audio::play(runtime_shell, "SFX_POTION")?;
         if snapshot
             .items
             .iter()
@@ -3102,6 +3117,7 @@ fn use_selected_party_item_on(
     } else if used.item_effect.status_before != used.item_effect.status_after
         || used.item_effect.confusion_turns_after < used.item_effect.confusion_turns_before
     {
+        northstar_field_audio::play(runtime_shell, "SFX_FULL_HEAL")?;
         format!("{pokemon_name} was cured!")
     } else if used.item_effect.level_after > used.item_effect.level_before {
         format!(
@@ -3114,6 +3130,7 @@ fn use_selected_party_item_on(
         .iter()
         .any(|change| change.pp_after > change.pp_before)
     {
+        northstar_field_audio::play(runtime_shell, "SFX_POTION")?;
         "PP was restored.".to_string()
     } else {
         format!("{pokemon_name}'s stats rose!")
@@ -3146,6 +3163,7 @@ fn use_selected_whole_party_item(runtime_shell: &mut BevyRuntimeShell) -> Result
     trim_event_log(&mut runtime_shell.last_audio_events);
     set_shell_action_status(runtime_shell, format!("USED {item_id} ON PARTY"));
     close_visible_field_pack_without_log(runtime_shell);
+    northstar_field_audio::play(runtime_shell, "SFX_FULL_HEAL")?;
     runtime_shell.field_notice = Some("Your POKéMON were revived!".to_string());
     mark_runtime_snapshot_dirty(runtime_shell);
     continue_visible_script_after_prompt(runtime_shell)?;
@@ -3212,6 +3230,7 @@ fn use_selected_pp_item_on(runtime_shell: &mut BevyRuntimeShell, party_index: us
         ),
     );
     close_visible_field_pack_without_log(runtime_shell);
+    northstar_field_audio::play(runtime_shell, "SFX_POTION")?;
     runtime_shell.field_notice = Some(format!("{move_name}'s PP was restored."));
     mark_runtime_snapshot_dirty(runtime_shell);
     continue_visible_script_after_prompt(runtime_shell)?;
@@ -3592,6 +3611,7 @@ fn give_selected_held_item_with_swap_confirmation(
         }
         None => format!("Made {pokemon_name} hold {new_item_name}."),
     });
+    northstar_field_audio::play(runtime_shell, "SFX_SWITCH_POCKETS")?;
     mark_runtime_snapshot_dirty(runtime_shell);
     continue_visible_script_after_prompt(runtime_shell)?;
     Ok(())
@@ -3667,6 +3687,7 @@ fn take_selected_held_item(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
         "Took {} from {pokemon_name}.",
         item_display_name(&snapshot, &transfer.item_id)
     ));
+    northstar_field_audio::play(runtime_shell, "SFX_SWITCH_POCKETS")?;
     mark_runtime_snapshot_dirty(runtime_shell);
     continue_visible_script_after_prompt(runtime_shell)?;
     Ok(())

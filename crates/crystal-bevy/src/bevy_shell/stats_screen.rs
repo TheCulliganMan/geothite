@@ -100,6 +100,115 @@ fn stats_exp_pixels(
     Ok(64u8.wrapping_sub((product / divisor) as u8))
 }
 
+fn stats_egg_message(cycles: u8) -> &'static [&'static str] {
+    match cycles {
+        0..=5 => &["It's making sounds", "inside. It's going", "to hatch soon!"],
+        6..=10 => &[
+            "It moves around",
+            "inside sometimes.",
+            "It must be close",
+            "to hatching.",
+        ],
+        11..=40 => &["Wonder what's", "inside? It needs", "more time, though."],
+        _ => &["This EGG needs a", "lot more time to", "hatch."],
+    }
+}
+
+fn stats_pokedex_number(
+    snapshot: &RuntimeShellSnapshot,
+    pokemon: &crate::core::models::Pokemon,
+) -> u16 {
+    snapshot
+        .pokemon
+        .iter()
+        .find(|species| species.species_id == pokemon.species.id)
+        .map_or(pokemon.species.int_id, |species| {
+            visible_pokedex_number(snapshot, species)
+        })
+}
+
+fn stats_status(pokemon: &crate::core::models::Pokemon) -> Result<&'static str> {
+    if pokemon.pokerus & 15 != 0 {
+        Ok("POKéRUS")
+    } else if pokemon.hp == 0 {
+        Ok("FNT")
+    } else if pokemon.status.is_none() {
+        Ok("OK")
+    } else {
+        minnesota_battle::battle_status_token(pokemon.status.as_deref())
+            .context("Stats status is invalid")
+    }
+}
+
+fn stats_next_level(
+    shell: &BevyRuntimeShell,
+    pokemon: &crate::core::models::Pokemon,
+) -> Result<(u8, i32)> {
+    if pokemon.level == 100 {
+        return Ok((100, 0));
+    }
+    let next_level = pokemon.level.saturating_add(1).min(100);
+    let next_exp = crate::core::systems::experience::calculate_experience(
+        shell.shell.runtime().growth_rates(),
+        &pokemon.species.growth_rate,
+        next_level,
+    )?;
+    Ok((next_level, (next_exp - pokemon.experience) & 0xffffff))
+}
+
+fn stats_held_item(
+    snapshot: &RuntimeShellSnapshot,
+    pokemon: &crate::core::models::Pokemon,
+) -> Result<String> {
+    let Some(id) = pokemon.item.as_deref() else {
+        return Ok("---".into());
+    };
+    let item = snapshot
+        .items
+        .iter()
+        .find(|item| item.item_id == id)
+        .with_context(|| format!("Stats item {id} is missing"))?;
+    Ok(item.name.replace('_', " "))
+}
+
+struct StatsMove<'a> {
+    name: String,
+    move_type: &'a str,
+    pp: u8,
+    max_pp: u8,
+}
+
+fn stats_moves<'a>(
+    snapshot: &'a RuntimeShellSnapshot,
+    pokemon: &crate::core::models::Pokemon,
+) -> Result<[Option<StatsMove<'a>>; 4]> {
+    let mut moves = [const { None }; 4];
+    for (slot, learned) in moves.iter_mut().zip(&pokemon.moves) {
+        let data = snapshot
+            .moves
+            .iter()
+            .find(|entry| entry.move_id == learned.name)
+            .with_context(|| format!("Stats move {} is missing", learned.name))?;
+        *slot = Some(StatsMove {
+            name: data.name.replace('_', " "),
+            move_type: &data.move_type,
+            pp: learned.current_pp & 0x3f,
+            max_pp: crate::core::models::max_move_pp(data.pp, learned.pp_ups),
+        });
+    }
+    Ok(moves)
+}
+
+fn stats_trainer_gender(pokemon: &crate::core::models::Pokemon) -> Option<&'static str> {
+    let caught = pokemon.caught_data.as_ref()?;
+    let caught_byte = caught.location | (caught.original_trainer_gender << 7);
+    (caught_byte != 0 && caught_byte != 0x7f).then_some(if caught.original_trainer_gender == 0 {
+        "♂"
+    } else {
+        "♀"
+    })
+}
+
 fn source_stats_layout(
     snapshot: &RuntimeShellSnapshot,
     runtime_shell: &BevyRuntimeShell,
@@ -115,22 +224,13 @@ fn source_stats_layout(
         stats_write_text(&mut map, 8, 5, "OT/")?;
         stats_write_text(&mut map, 11, 3, "?????")?;
         stats_write_text(&mut map, 11, 5, "?????")?;
-        let lines: &[&str] = match pokemon.happiness {
-            0..=5 => &["It's making sounds", "inside. It's going", "to hatch soon!"],
-            6..=10 => &[
-                "It moves around",
-                "inside sometimes.",
-                "It must be close",
-                "to hatching.",
-            ],
-            11..=40 => &["Wonder what's", "inside? It needs", "more time, though."],
-            _ => &["This EGG needs a", "lot more time to", "hatch."],
-        };
+        let lines = stats_egg_message(pokemon.happiness);
         for (row, text) in lines.iter().enumerate() {
             stats_write_text(&mut map, 1, 9 + row * 2, text)?;
         }
     } else {
-        stats_write_text(&mut map, 8, 0, &format!("№.{:03}", pokemon.species.int_id))?;
+        let number = stats_pokedex_number(snapshot, pokemon);
+        stats_write_text(&mut map, 8, 0, &format!("№.{number:03}"))?;
         stats_write_text(&mut map, 14, 0, &visible_print_level_text(pokemon.level))?;
         stats_write_text(&mut map, 8, 2, &pokemon.nickname)?;
         stats_write_text(
@@ -180,22 +280,11 @@ fn source_stats_layout(
                 )?;
                 stats_write_text(&mut map, 0, 12, "STATUS/")?;
                 stats_write_text(&mut map, 0, 14, "TYPE/")?;
-                if pokemon.pokerus & 15 != 0 {
-                    stats_write_text(&mut map, 1, 13, "POKéRUS")?;
-                } else {
-                    if pokemon.pokerus & 0xf0 != 0 {
-                        map.tiles[8 * 20 + 8] = 0xe8;
-                    }
-                    let status = if pokemon.hp == 0 {
-                        "FNT"
-                    } else if pokemon.status.is_none() {
-                        "OK"
-                    } else {
-                        battle_status_token(pokemon.status.as_deref())
-                            .context("Stats status is invalid")?
-                    };
-                    stats_write_text(&mut map, 6, 13, status)?;
+                if pokemon.pokerus & 15 == 0 && pokemon.pokerus & 0xf0 != 0 {
+                    map.tiles[8 * 20 + 8] = 0xe8;
                 }
+                let status_column = if pokemon.pokerus & 15 != 0 { 1 } else { 6 };
+                stats_write_text(&mut map, status_column, 13, stats_status(pokemon)?)?;
                 stats_write_text(&mut map, 1, 15, source_type_display_name(&pokemon.species.type1)?)?;
                 if pokemon.species.type2 != pokemon.species.type1 {
                     stats_write_text(&mut map, 1, 16, source_type_display_name(&pokemon.species.type2)?)?;
@@ -211,17 +300,7 @@ fn source_stats_layout(
                     &format!("{:>7}", pokemon.experience & 0xffffff),
                 )?;
                 stats_write_text(&mut map, 10, 12, "LEVEL UP")?;
-                let next_level = pokemon.level.saturating_add(1).min(100);
-                let next_exp = crate::core::systems::experience::calculate_experience(
-                    runtime_shell.shell.runtime().growth_rates(),
-                    &pokemon.species.growth_rate,
-                    next_level,
-                )?;
-                let remaining = if pokemon.level == 100 {
-                    0
-                } else {
-                    (next_exp - pokemon.experience) & 0xffffff
-                };
+                let (next_level, remaining) = stats_next_level(runtime_shell, pokemon)?;
                 stats_write_text(&mut map, 13, 13, &format!("{:>7}", remaining))?;
                 stats_write_text(&mut map, 14, 14, "TO")?;
                 stats_write_text(&mut map, 17, 14, &visible_print_level_text(next_level))?;
@@ -239,32 +318,21 @@ fn source_stats_layout(
             }
             2 => {
                 stats_write_text(&mut map, 0, 8, "ITEM")?;
-                let held = if let Some(id) = pokemon.item.as_deref() {
-                    snapshot
-                        .items
-                        .iter()
-                        .find(|item| item.item_id == id)
-                        .with_context(|| format!("Stats item {id} is missing"))?
-                        .name
-                        .replace('_', " ")
-                } else {
-                    "---".into()
-                };
-                stats_write_text(&mut map, 8, 8, &held)?;
+                let held = stats_held_item(snapshot, pokemon)?;
+                // Keep the original column for short names. Longer regional
+                // names can use the three spare tiles after ITEM and MOVE.
+                let moves = stats_moves(snapshot, pokemon)?;
+                let width = moves
+                    .iter()
+                    .flatten()
+                    .map(|data| data.name.chars().count())
+                    .fold(held.chars().count(), usize::max);
+                let column = 20_usize.saturating_sub(width).clamp(5, 8);
+                stats_write_text(&mut map, column, 8, &held)?;
                 stats_write_text(&mut map, 0, 10, "MOVE")?;
-                for index in 0..4 {
-                    if let Some(learned) = pokemon.moves.get(index) {
-                        let data = snapshot
-                            .moves
-                            .iter()
-                            .find(|entry| entry.move_id == learned.name)
-                            .context("Stats move metadata is missing")?;
-                        stats_write_text(
-                            &mut map,
-                            8,
-                            10 + index * 2,
-                            &data.name.replace('_', " "),
-                        )?;
+                for (index, slot) in moves.into_iter().enumerate() {
+                    if let Some(data) = slot {
+                        stats_write_text(&mut map, column, 10 + index * 2, &data.name)?;
                         map.tiles[(11 + index * 2) * 20 + 12] = 0x3e;
                         map.tiles[(11 + index * 2) * 20 + 13] = 0x3e;
                         map.text[(11 + index * 2) * 20 + 12] = 'P';
@@ -273,14 +341,10 @@ fn source_stats_layout(
                             &mut map,
                             15,
                             11 + index * 2,
-                            &format!(
-                                "{:>2}/{:>2}",
-                                learned.current_pp & 0x3f,
-                                crate::core::models::max_move_pp(data.pp, learned.pp_ups)
-                            ),
+                            &format!("{:>2}/{:>2}", data.pp, data.max_pp),
                         )?;
                     } else {
-                        stats_write_text(&mut map, 8, 10 + index * 2, "-")?;
+                        stats_write_text(&mut map, column, 10 + index * 2, "-")?;
                         stats_write_text(&mut map, 12, 11 + index * 2, "--")?;
                     }
                 }
@@ -298,20 +362,8 @@ fn source_stats_layout(
                 )?;
                 stats_write_text(&mut map, 0, 12, "OT/")?;
                 stats_write_text(&mut map, 2, 13, &pokemon.original_trainer_name)?;
-                if let Some(caught) = &pokemon.caught_data {
-                    let caught_byte = caught.location | (caught.original_trainer_gender << 7);
-                    if caught_byte != 0 && caught_byte != 0x7f {
-                        stats_write_text(
-                            &mut map,
-                            9,
-                            13,
-                            if caught.original_trainer_gender == 0 {
-                                "♂"
-                            } else {
-                                "♀"
-                            },
-                        )?;
-                    }
+                if let Some(gender) = stats_trainer_gender(pokemon) {
+                    stats_write_text(&mut map, 9, 13, gender)?;
                 }
                 for (index, (label, value)) in [
                     ("ATTACK", pokemon.attack),
@@ -445,7 +497,14 @@ fn spawn_source_stats_screen(
     images: &mut Assets<Image>,
     z: f32,
 ) -> Result<()> {
-    let frame = load_source_stats_frame(snapshot, runtime_shell, pokemon, page, images)?;
+    let info = visible_pc_pokemon_info(pokemon);
+    let regional = minnesota_map_active(snapshot);
+    let frame = if regional {
+        let pixels = northstar_stats::render(snapshot, runtime_shell, pokemon, &info, page)?;
+        trainer_card_sprite_frame(pixels, images)
+    } else {
+        load_source_stats_frame(snapshot, runtime_shell, pokemon, page, images)?
+    };
     commit_presented_fullscreen_frame(
         commands,
         rendered_art,
@@ -454,10 +513,23 @@ fn spawn_source_stats_screen(
         z,
         images,
     )?;
+    if regional {
+        let front = pokemon_frame_for_art(
+            rendered_art,
+            &runtime_shell.asset_root,
+            &info.frontpic_asset_id,
+            PokemonSpriteSide::Front,
+            info.is_shiny,
+            images,
+        )
+        .context("missing Stats portrait")?;
+        northstar_dex::spawn_portrait(commands, rendered_art, images, front, z + 0.2);
+        return Ok(());
+    }
     let picture = menu_pokemon::storage_picture(
         rendered_art,
         &runtime_shell.asset_root,
-        Some(&visible_pc_pokemon_info(pokemon)),
+        Some(&info),
         true,
         images,
     )?;

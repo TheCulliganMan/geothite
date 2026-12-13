@@ -57,7 +57,6 @@ fn pages() -> Result<(Rooms, Welcome)> {
         story["refinement_museums"]["dialogue"].take(),
         story["refinement_services"]["dialogue"].take(),
         story["refinement_aftermath"]["dialogue"].take(),
-        story["gym_overhaul"]["dialogue"].take(),
         story["iron_workings_revision"]["dialogue"].take(),
         story["cave_overhaul"]["dialogue"].take(),
         story["league_return_dialogue"].take(),

@@ -13,7 +13,7 @@ use super::super::rochester_earned::{checkout, try_battle};
 use super::super::winona::{at as location, continue_in_place, finish, load, press, travel};
 use super::gym_four_approach::try_crossing;
 use super::northstar_campaign_current::{current, st_paul_arrival};
-use super::{VisibleShellController, event, interact, walk_to};
+use super::{VisibleShellController, event, interact};
 
 const CITY: &str = "MnStPaul";
 const CLINIC: &str = "MnStPaulPokecenter1F";
@@ -244,16 +244,7 @@ pub(super) fn capitol() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     continue_in_place(&mut c, &root, &r, "campaign-earned-manifest-read");
     indoor_walk(&mut c, &r, (15, 21));
     travel(&mut c, GameButton::Down, CITY, city_port(&r, CITY, DEPOT).0);
-    for (tile, id) in [
-        ((3, 3), "MN_GYM_4_TRAINER_1"),
-        ((11, 12), "MN_GYM_4_TRAINER_2"),
-        ((11, 2), "MN_GYM_4"),
-    ] {
-        let reviewed_gym = r
-            .pack_identity()
-            .runtime_modpack_id
-            .split('+')
-            .any(|part| part == "minnesota-st-paul-civic-loop-review-v1");
+    for id in ["MN_GYM_4_TRAINER_1", "MN_GYM_4_TRAINER_2", "MN_GYM_4"] {
         let flag = format!("EVENT_{id}_DEFEATED");
         for attempt in 0..4 {
             care(&mut c, &r);
@@ -261,45 +252,9 @@ pub(super) fn capitol() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             let (door, arrival) = city_port(&r, CITY, "MnStPaulGym");
             indoor_walk(&mut c, &r, door);
             travel(&mut c, GameButton::Up, "MnStPaulGym", arrival);
-            let tile = if reviewed_gym {
-                let script = if id == "MN_GYM_4" {
-                    "MnStPaulGymLeader"
-                } else {
-                    id
-                };
-                let actor = r.data().maps["MnStPaulGym"]
-                    .objects
-                    .iter()
-                    .find(|actor| actor.script == script)
-                    .expect("reviewed St Paul trainer");
-                (actor.x, actor.y)
-            } else if northstar_earned_gyms::selected(&r) {
-                northstar_earned_gyms::opponent(&r, 4, id)
-            } else {
-                tile
-            };
-            interact(&mut c, &r, tile);
+            interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 4, id));
             if try_battle(&mut c, &r, id, &flag) {
-                if northstar_earned_gyms::selected(&r) {
-                    northstar_earned_gyms::leave(
-                        &mut c,
-                        &r,
-                        4,
-                        CITY,
-                        city_port(&r, CITY, "MnStPaulGym").0,
-                    );
-                } else if reviewed_gym {
-                    walk_to(&mut c, &r, (2, 22));
-                    travel(&mut c, GameButton::Down, CITY, door);
-                } else {
-                    walk_to(&mut c, &r, (2, 18));
-                    travel(
-                        &mut c,
-                        GameButton::Down,
-                        CITY,
-                        city_port(&r, CITY, "MnStPaulGym").0,
-                    );
-                }
+                northstar_earned_gyms::leave(&mut c, &r, 4, CITY, door);
                 continue_in_place(&mut c, &root, &r, &format!("campaign-{id}-win"));
                 break;
             }

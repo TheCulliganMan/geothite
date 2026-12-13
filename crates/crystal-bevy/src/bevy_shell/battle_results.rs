@@ -708,7 +708,7 @@ fn apply_visible_script_entry_command(
         return Ok(());
     }
     trim_event_log(&mut runtime_shell.last_audio_events);
-    if activate_visible_script_boundary_after_outcome(runtime_shell, &stepped.mutation)? {
+    if activate_visible_script_boundary_after_step(runtime_shell, &stepped)? {
         arm_visible_active_script_cursor_from_run(runtime_shell, stepped.next_cursor.clone());
         return Ok(());
     }
@@ -1239,7 +1239,7 @@ fn execute_visible_active_script_step(runtime_shell: &mut BevyRuntimeShell) -> R
         arm_visible_active_script_cursor_from_run(runtime_shell, stepped.next_cursor.clone());
         return Ok(());
     }
-    if activate_visible_script_boundary_after_outcome(runtime_shell, &stepped.mutation)? {
+    if activate_visible_script_boundary_after_step(runtime_shell, &stepped)? {
         arm_visible_active_script_cursor_from_run(runtime_shell, stepped.next_cursor.clone());
         return Ok(());
     }
@@ -1266,11 +1266,11 @@ fn execute_visible_active_script_step(runtime_shell: &mut BevyRuntimeShell) -> R
     Ok(())
 }
 
-fn activate_visible_script_boundary_after_outcome(
+fn activate_visible_script_boundary_after_step(
     runtime_shell: &mut BevyRuntimeShell,
-    outcome: &RuntimeMutationOutcome,
+    step: &crate::RuntimeCompiledScriptStep,
 ) -> Result<bool> {
-    match &outcome.result {
+    match &step.mutation.result {
         RuntimeMutationResult::ScriptShopOpened(_) => Ok(true),
         RuntimeMutationResult::ScriptItemGranted(
             crate::core::systems::script_items::ScriptItemGrantOutcome::Granted {
@@ -1293,6 +1293,16 @@ fn activate_visible_script_boundary_after_outcome(
             Ok(true)
         }
         RuntimeMutationResult::SpecialRoutineApplied(special) => {
+            if let SpecialRoutineEffect::HealParty { healed_slots } = &special.effect
+                && !healed_slots.is_empty()
+            {
+                northstar_field_audio::scripted(
+                    runtime_shell,
+                    &step.source_script,
+                    step.command_index,
+                    northstar_field_audio::Action::HealParty,
+                )?;
+            }
             activate_visible_special_routine_boundary(runtime_shell, &special.effect)
         }
         _ => Ok(false),
@@ -1329,7 +1339,7 @@ fn integrate_visible_compiled_script_run(
         }) {
             blocking_movement_precedes_visible_text = true;
         }
-        if activate_visible_script_boundary_after_outcome(runtime_shell, &step.mutation)? {
+        if activate_visible_script_boundary_after_step(runtime_shell, step)? {
             reached_boundary = true;
         }
         // Compiled continuations can reach menus without the single-step
@@ -1397,6 +1407,8 @@ fn integrate_visible_script_mutation_outcome(
             match item {
                 crate::core::systems::script_items::ScriptItemGrantOutcome::Granted {
                     item_id,
+                    source_script,
+                    command_index,
                     verbose,
                     ..
                 } => {
@@ -1431,6 +1443,12 @@ fn integrate_visible_script_mutation_outcome(
                         });
                     } else {
                         runtime_shell.pending_item_notification = Some(item_id.clone());
+                        northstar_field_audio::scripted(
+                            runtime_shell,
+                            source_script,
+                            *command_index,
+                            northstar_field_audio::Action::Item(item_id),
+                        )?;
                     }
                 }
                 crate::core::systems::script_items::ScriptItemGrantOutcome::BagFull {

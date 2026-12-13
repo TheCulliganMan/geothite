@@ -77,7 +77,6 @@ def verify(parent, child):
     for key in ("scripts", "script_text_bodies"):
         only(old[key], new[key], {LABEL}, key)
     story = json.loads((REGION / "story.json").read_text())
-    assert story["gym_overhaul"]["dialogue"][GYM][LABEL] == OLD
     assert story["dialogue_overhaul"]["texts"][GYM][LABEL] == NEW
     for data, room, pages in ((a, old, OLD), (b, new, NEW)):
         rows = text_program(pages)

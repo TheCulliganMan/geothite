@@ -17,7 +17,7 @@ The chapter candidate is `content-packs/minnesota-northstar-prairie-story.crysta
 Internal content identity:
 `f9853ad3269c91f53871f50ce766e4d59b8228bcfdbbeded44243ccad48981be`.
 
-It preserves the [eight-gym regional composition](eight-gyms.md), including
+It preserves the regional composition, including
 Winona's opening, earned Rochester delivery, Minneapolis's ICE rescue/dispatch,
 the northern drainage story and Ryan's Baptism River cabin. The input is frozen
 as `content-packs/minnesota-northstar-prairie-base.crystalpack`, file SHA-256
@@ -55,16 +55,12 @@ or gym victory. Gym2 entry remains independent of this optional clue.
 
 ## Executed publication and checks
 
-The regional builder creates the frozen input from the actual completed
-Rochester pack, current pinned gym donor and authored cities:
+This chapter requires the frozen external prairie base with the identity
+above.
 
 ```sh
 export CARGO_TARGET_DIR=target/northstar-story
 export CARGO_PROFILE_WASM_DEV_OPT_LEVEL=0
-cargo run --locked --profile wasm-dev -p crystal-assets --bin pack_regional_gyms -- \
-  content-packs/minnesota-northstar-rochester.crystalpack \
-  content-packs/minnesota-gyms-remake.crystalpack planning/minnesota \
-  content-packs/minnesota-northstar-prairie-base.crystalpack
 cargo run --locked --profile wasm-dev -p crystal-assets --bin pack_prairie_story -- \
   content-packs/minnesota-northstar-prairie-base.crystalpack \
   planning/minnesota/playable/prairie-story.json planning/minnesota/story.json \

@@ -118,7 +118,7 @@ fn glacier_line_public_roads_reach_all_five_halls_and_return_through_original_ch
         super::super::walk(&mut c, &runtime, point(&access["public_door"]));
         assert_eq!(
             location(&mut c),
-            (name(stop).into(), point(&stop["public_arrival_core"]))
+            (name(stop).into(), super::public_landing(stop))
         );
         for other in &stops {
             assert_eq!(event(&c, visited(other)), name(other) == name(stop));

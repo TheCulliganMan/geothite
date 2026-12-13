@@ -5,11 +5,13 @@ use crystal_core::state::{BattleMemory, OverworldMemory};
 use crystal_core::world::map::{Direction, TilePosition};
 
 use super::super::{
-    mark_runtime_snapshot_dirty, render_visible_script_text_body, visible_rival_name,
+    RuntimeBadgeRegion, mark_runtime_snapshot_dirty, render_visible_script_text_body,
+    visible_rival_name,
 };
 use super::badge_trails::load;
-use super::gym_puzzles::puzzle_gyms;
-use super::interior_life::fixture;
+use super::duluth_story::press;
+use super::interior_life::{fixture, talk};
+use super::northstar_dialogue::assert_authored_pages;
 
 struct Approach {
     from: (i16, i16),
@@ -29,36 +31,35 @@ const fn approach(from: (i16, i16), step: GameButton, flags: &'static [&'static 
 
 const SOUTH_HEDGE: &str = "EVENT_MN_GYM_7_CUT_SOUTH_HEDGE_PRUNED";
 const LIVRA: &str = "EVENT_MN_GYM_8_TRAINER_1_DEFEATED";
-const BEACON: &str = "EVENT_MN_GYM_8_BEACON";
+const JOSIE: &str = "EVENT_MN_JOSIE_BLUFF_WON";
 
-// In badge order, then the map's numbered trainer order. St Paul's students
-// each have an independently accessible wing. Bemidji's third student and
-// Duluth's third student guard optional routes but still initiate on sight.
+// In badge order, then native trainer number. Each approach crosses the
+// outermost square in the lane. The first two Duluth approaches start on
+// dry ground and must interrupt a forced slide four steps later.
 const GYMS: [(&str, &[Approach]); 8] = [
     (
         "MnRochesterGym",
         &[
-            approach((13, 15), Up, &[]),
-            approach((14, 8), Up, &["EVENT_MN_GYM_1_TRAINER_1_DEFEATED"]),
+            approach((14, 15), Up, &[JOSIE]),
+            approach((14, 8), Up, &[JOSIE, "EVENT_MN_GYM_1_TRAINER_1_DEFEATED"]),
         ],
     ),
     (
         "MnMankatoGym",
         &[
-            approach((4, 16), Left, &[]),
-            approach((12, 9), Up, &["EVENT_MN_GYM_2_TRAINER_1_DEFEATED"]),
+            approach((6, 17), Up, &[]),
+            approach((10, 10), Up, &["EVENT_MN_GYM_2_TRAINER_1_DEFEATED"]),
         ],
     ),
     (
         "MnMinneapolisGym",
         &[
-            approach((2, 16), Up, &[]),
+            approach((5, 17), Up, &[]),
             approach(
-                (7, 8),
+                (5, 9),
                 Right,
                 &[
                     "EVENT_MN_GYM_3_TRAINER_1_DEFEATED",
-                    "EVENT_MN_GYM_3_V2_WEST_BRIDGE_OPEN",
                     "EVENT_MN_GYM_3_V2_WEST_FEED_ON",
                 ],
             ),
@@ -66,125 +67,179 @@ const GYMS: [(&str, &[Approach]); 8] = [
     ),
     (
         "MnStPaulGym",
-        &[approach((2, 8), Right, &[]), approach((26, 7), Left, &[])],
+        &[approach((6, 8), Down, &[]), approach((24, 6), Right, &[])],
     ),
     (
         "MnStCloudGym",
         &[
-            approach((5, 12), Up, &[]),
+            approach((7, 10), Down, &[]),
             approach(
                 (12, 7),
                 Up,
                 &[
                     "EVENT_MN_GYM_5_TRAINER_1_DEFEATED",
-                    "EVENT_MN_GYM_5_V2_LOWER_TILE_A",
-                    "EVENT_MN_GYM_5_V2_LOWER_TILE_B",
                     "EVENT_MN_GYM_5_V2_RELAY_EAST",
-                    "EVENT_MN_GYM_5_V2_UPPER_TILE_A",
-                    "EVENT_MN_GYM_5_V2_UPPER_TILE_B",
                 ],
             ),
         ],
     ),
     (
         "MnBrainerdGym",
-        &[approach((7, 8), Left, &[]), approach((11, 6), Up, &[])],
+        &[approach((7, 8), Left, &[]), approach((13, 9), Up, &[])],
     ),
     (
         "MnBemidjiGym",
         &[
             approach((3, 11), Right, &[SOUTH_HEDGE]),
+            approach((6, 5), Right, &["EVENT_MN_GYM_7_CUT_NORTH_HEDGE_PRUNED"]),
             approach(
-                (7, 5),
-                Right,
-                &[
-                    SOUTH_HEDGE,
-                    "EVENT_MN_GYM_7_CUT_NORTH_HEDGE_PRUNED",
-                    "EVENT_MN_GYM_7_TRAINER_3_DEFEATED",
-                    "EVENT_MN_GYM_7_V2_BRAMBLE_LINK_OPEN",
-                ],
+                (4, 9),
+                Up,
+                &[SOUTH_HEDGE, "EVENT_MN_GYM_7_TRAINER_1_DEFEATED"],
             ),
-            approach((3, 9), Up, &[SOUTH_HEDGE]),
         ],
     ),
     (
         "MnDuluthGym",
         &[
-            approach((2, 11), Right, &[]),
-            approach((5, 7), Up, &[LIVRA, "EVENT_MN_GYM_8_TRAINER_3_DEFEATED"]),
-            approach((4, 7), Left, &[LIVRA]),
+            Approach {
+                distance: 4,
+                ..approach((3, 16), Up, &[])
+            },
+            Approach {
+                distance: 4,
+                ..approach((10, 6), Left, &[LIVRA])
+            },
+            approach((5, 7), Left, &[LIVRA, "EVENT_MN_GYM_8_TRAINER_2_DEFEATED"]),
         ],
     ),
 ];
 
-// Cross the outermost square of each revised lane. The two ice approaches
-// begin four squares away, so they must interrupt an actual forced slide.
-const PUZZLE_COURSES: [&[Approach]; 8] = [
-    &[
-        approach((16, 14), Left, &[]),
-        approach(
-            (14, 8),
-            Up,
-            &["EVENT_MN_GYM_1_TRAINER_1_DEFEATED", "EVENT_MN_GYM_1_CLOCK"],
-        ),
-    ],
-    &[
-        approach((6, 17), Up, &[]),
-        approach((10, 9), Up, &["EVENT_MN_GYM_2_TRAINER_1_DEFEATED"]),
-    ],
-    &[
-        approach((5, 17), Up, &[]),
-        approach(
-            (5, 8),
-            Right,
-            &[
-                "EVENT_MN_GYM_3_TRAINER_1_DEFEATED",
-                "EVENT_MN_GYM_3_V2_WEST_FEED_ON",
-            ],
-        ),
-    ],
-    &[approach((7, 8), Down, &[]), approach((24, 5), Right, &[])],
-    &[
-        approach((7, 10), Down, &[]),
-        approach(
-            (12, 7),
-            Up,
-            &[
-                "EVENT_MN_GYM_5_TRAINER_1_DEFEATED",
-                "EVENT_MN_GYM_5_V2_RELAY_EAST",
-            ],
-        ),
-    ],
-    &[approach((8, 8), Left, &[]), approach((13, 10), Up, &[])],
-    &[
-        approach((3, 11), Right, &[SOUTH_HEDGE]),
-        approach((5, 5), Up, &["EVENT_MN_GYM_7_CUT_NORTH_HEDGE_PRUNED"]),
-        approach(
-            (4, 9),
-            Up,
-            &[SOUTH_HEDGE, "EVENT_MN_GYM_7_TRAINER_1_DEFEATED"],
-        ),
-    ],
-    &[
-        Approach {
-            distance: 4,
-            ..approach((3, 16), Up, &[])
-        },
-        Approach {
-            distance: 4,
-            ..approach((10, 6), Left, &[LIVRA, BEACON])
-        },
-        approach(
-            (5, 7),
-            Left,
-            &[LIVRA, BEACON, "EVENT_MN_GYM_8_TRAINER_2_DEFEATED"],
-        ),
-    ],
-];
+#[test]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
+fn every_leader_rechecks_each_trainer_before_the_first_challenge() {
+    let (root, runtime) = load();
+    for (index, (map, students)) in GYMS.into_iter().enumerate() {
+        let slot = index + 1;
+        let leader = runtime.data().maps[map]
+            .objects
+            .iter()
+            .find(|object| object.script == format!("{map}Leader"))
+            .expect("hall leader");
+        let below = (
+            i16::try_from(leader.x).expect("leader x"),
+            i16::try_from(leader.y).expect("leader y") + 1,
+        );
+        let court = format!("EVENT_MN_GYM_{slot}_COURT_OPEN");
+        // The first case has every win. Remove one at a time while keeping
+        // all other prerequisites, including the mill breakers, satisfied.
+        for missing in 0..=students.len() {
+            let mut c = fixture(&root, &runtime, map, below);
+            for badge in 0..index {
+                c.shell
+                    .shell
+                    .award_badge(RuntimeBadgeRegion::Johto, badge)
+                    .expect("prior badge");
+            }
+            let flags = &mut c.shell.shell.session_mut().state_mut().flags;
+            let prerequisites: &[&str] = match slot {
+                1 => &[JOSIE, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"],
+                3 => &[
+                    "EVENT_MN_GYM_3_V2_WEST_FEED_ON",
+                    "EVENT_MN_GYM_3_V2_EAST_FEED_ON",
+                ],
+                5 => &["EVENT_MN_GYM_5_V2_RELAY_WEST"],
+                _ => &[],
+            };
+            for flag in prerequisites {
+                flags.set_event_flag(flag, true).expect("prerequisite");
+            }
+            for student in 1..=students.len() {
+                let won = format!("EVENT_MN_GYM_{slot}_TRAINER_{student}_DEFEATED");
+                flags
+                    .set_event_flag(&won, student != missing)
+                    .expect("student result");
+            }
+            // Simulate a save on the court whose old gate no longer agrees
+            // with the roster. Address the leader without re-entering.
+            flags
+                .set_event_flag(&court, missing != 0)
+                .expect("stale court");
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            press(&mut c, Up);
+            press(&mut c, GameButton::A);
+            let page = c
+                .snapshot()
+                .expect("leader reply")
+                .ui
+                .text
+                .expect("first page");
+            let expected = match (slot, missing) {
+                (1, 0) => "MnJosieGymPassedText".to_owned(),
+                (_, 0) => format!("{map}LeaderSeenText"),
+                (2 | 5, _) => format!("{map}RequirementsText"),
+                _ => format!("{map}CourtRequirementsText"),
+            };
+            assert_eq!(page.label, expected, "{map} missing student {missing}");
+            let flags = &c.shell.shell.session().state().flags;
+            assert_eq!(
+                flags.is_event_flag_set(&court).expect("refreshed court"),
+                missing == 0,
+                "{map} missing student {missing}"
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
+fn guides_distinguish_the_last_match_from_an_open_court() {
+    let (root, runtime) = load();
+    for (slot, remaining, ready) in [
+        (1, "ProgressElvik", "ProgressOpen"),
+        (4, "ProgressArchive", "ProgressOpen"),
+        (8, "ProgressAnver", "ProgressOpen"),
+    ] {
+        let (map, students) = GYMS[slot - 1];
+        let guide = runtime.data().maps[map]
+            .objects
+            .iter()
+            .find(|object| object.script == format!("{map}Guide"))
+            .expect("hall guide");
+        let position = (
+            i16::try_from(guide.x).expect("guide x"),
+            i16::try_from(guide.y).expect("guide y"),
+        );
+        for (count, reply) in [
+            (0, "Guide"),
+            (students.len() - 1, remaining),
+            (students.len(), ready),
+        ] {
+            let mut c = fixture(&root, &runtime, map, (position.0 - 1, position.1));
+            let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
+            if slot == 1 {
+                state.flags.set_event_flag(JOSIE, true).expect("field test");
+            }
+            for student in 1..=count {
+                let won = format!("EVENT_MN_GYM_{slot}_TRAINER_{student}_DEFEATED");
+                state.flags.set_event_flag(&won, true).expect("student win");
+            }
+            runtime
+                .data()
+                .apply_map_setup_callbacks(state, world, map, "MAPSETUP_DOOR")
+                .expect("restore the hall");
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            c.wait_frames(2).expect("arrive at the guide");
+            let label = format!("{map}{reply}Text");
+            let transcript = talk(&mut c, position);
+            assert_authored_pages(&runtime, map, &transcript, &label);
+        }
+    }
+}
 
 #[cfg(feature = "voxel-view")]
 #[test]
-#[ignore = "requires the selected MN_BADGE_TRAILS_PACK"]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
 fn gym_trainer_alert_follows_the_visible_object_only_during_shock() {
     use bevy::prelude::KeyCode;
     use crystal_render_api::VisualActorId;
@@ -194,7 +249,8 @@ fn gym_trainer_alert_follows_the_visible_object_only_during_shock() {
     use super::{menu_render_test_app, press_key_for_runtime_hotkey_app};
 
     let (root, runtime) = load();
-    let mut controller = fixture(&root, &runtime, "MnRochesterGym", (13, 15));
+    let (room, approaches) = GYMS[0];
+    let mut controller = fixture(&root, &runtime, room, approaches[0].from);
     let partner = runtime
         .data()
         .create_pokemon("CROOKIT", 15, Dv::default())
@@ -204,6 +260,7 @@ fn gym_trainer_alert_follows_the_visible_object_only_during_shock() {
         .shell
         .session_mut()
         .state_and_overworld_mut();
+    state.flags.set_event_flag(JOSIE, true).expect("field test");
     assert!(state.storage.party.add_pokemon(partner));
     state.sync_party_from_storage();
     world.set_player_facing(Direction::Up);
@@ -270,13 +327,11 @@ fn gym_trainer_alert_follows_the_visible_object_only_during_shock() {
 }
 
 #[test]
-#[ignore = "requires the selected MN_BADGE_TRAILS_PACK"]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
 fn badge_trails_all_eighteen_trainers_challenge_on_sight() {
     let (root, runtime) = load();
-    let puzzles = puzzle_gyms(&runtime);
     let data = runtime.data();
     for (gym, (map, cases)) in GYMS.into_iter().enumerate() {
-        let cases = if puzzles { PUZZLE_COURSES[gym] } else { cases };
         let students = &data.maps[map].trainer_scripts;
         assert_eq!(students.len(), cases.len(), "{map} sight-test coverage");
         for (number, case) in cases.iter().enumerate() {
@@ -301,7 +356,7 @@ fn badge_trails_all_eighteen_trainers_challenge_on_sight() {
                 }
                 data.apply_map_setup_callbacks(state, overworld, map, "MAPSETUP_DOOR")
                     .expect("install earned bridges, relay settings and cut hedges");
-                if puzzles && id == "MN_GYM_7_TRAINER_3" {
+                if id == "MN_GYM_7_TRAINER_3" {
                     // The first keeper already walked south to meet us.
                     overworld
                         .set_object_runtime_tile("MN_GYM_7_TRAINER_1", TilePosition::new(4, 10))
@@ -375,26 +430,24 @@ fn badge_trails_all_eighteen_trainers_challenge_on_sight() {
             assert!(step.interaction.is_none(), "{id}: no A was pressed");
             assert_eq!(sight.script, id);
             assert_eq!(sight.player_tile, dest, "{id} sight occurs on entry");
-            if puzzles {
-                let actor = data.maps[map]
-                    .objects
-                    .iter()
-                    .find(|o| o.script == id)
-                    .expect("trainer");
-                let distance =
-                    dest.x.abs_diff(sight.target_tile.x) + dest.y.abs_diff(sight.target_tile.y);
-                assert_eq!(distance, actor.radius, "{id} trigger at full range");
-                let world = c.shell.shell.session().overworld();
-                let stop = world
-                    .object_runtime_tile_by_id(&id)
-                    .expect("approached trainer");
-                assert_ne!(sight.target_tile, stop, "{id} must walk up");
-                assert_eq!(
-                    stop,
-                    dest.moved(world.player.facing),
-                    "{id} stopped face-to-face"
-                );
-            }
+            let actor = data.maps[map]
+                .objects
+                .iter()
+                .find(|o| o.script == id)
+                .expect("trainer");
+            let distance =
+                dest.x.abs_diff(sight.target_tile.x) + dest.y.abs_diff(sight.target_tile.y);
+            assert_eq!(distance, actor.radius, "{id} trigger at full range");
+            let world = c.shell.shell.session().overworld();
+            let stop = world
+                .object_runtime_tile_by_id(&id)
+                .expect("approached trainer");
+            assert_ne!(sight.target_tile, stop, "{id} must walk up");
+            assert_eq!(
+                stop,
+                dest.moved(world.player.facing),
+                "{id} stopped face-to-face"
+            );
             let intro = c
                 .shell
                 .pending_trainer_intro

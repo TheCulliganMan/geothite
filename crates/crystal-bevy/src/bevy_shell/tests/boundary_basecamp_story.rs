@@ -190,7 +190,7 @@ fn enter_shelter(controller: &mut VisibleShellController) {
         }
         press(controller, GameButton::Up);
     }
-    assert_at(controller, ROOM, (8, 9));
+    assert_at(controller, ROOM, (8, 10));
 }
 
 fn event(controller: &VisibleShellController, name: &str) -> bool {
@@ -408,7 +408,7 @@ fn boundary_basecamp_story_controller_free_ports_medic_both_carpets_and_continue
         enter_shelter(&mut controller);
         // Passive arrival must remain in the room on an ordinary owned A.
         press(&mut controller, GameButton::A);
-        assert_at(&mut controller, ROOM, (8, 9));
+        assert_at(&mut controller, ROOM, (8, 10));
         let initial = controller
             .snapshot()
             .expect("injured party in actual free room");

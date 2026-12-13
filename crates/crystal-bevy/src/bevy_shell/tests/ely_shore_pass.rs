@@ -128,7 +128,7 @@ fn ely_shore_pass_controller_round_trip_heals_pc_and_continue() {
     cross(&mut c, GameButton::Right, SHORE, (0, 30));
     course(&mut c, "shore_backroad_to_clinic", false);
     save_view(&mut c, "split-rock-center");
-    cross(&mut c, GameButton::Up, CLINIC, (3, 5));
+    cross(&mut c, GameButton::Up, CLINIC, (3, 6));
     walk(&mut c, &r, (3, 3));
     let pages = talk(&mut c, (3, 2));
     assert!(!pages.is_empty());

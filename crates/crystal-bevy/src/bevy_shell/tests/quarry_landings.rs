@@ -6,7 +6,6 @@ use crystal_core::models::Dv;
 use crystal_runtime::{CrystalRuntime, RuntimeBattleKind};
 
 use super::super::badge_trails::load;
-use super::super::gym_puzzles::{load_basket, puzzle_gyms};
 use super::super::interior_life::{fixture, talk};
 use super::super::northstar_ice_lair::event;
 use super::super::rochester_earned::try_battle;
@@ -48,28 +47,20 @@ fn win_on_sight(c: &mut VisibleShellController, runtime: &CrystalRuntime, id: &s
     panic!("{id} failed to start a battle after the sight challenge");
 }
 
-fn climb_west_and_drop_in(c: &mut VisibleShellController, load_moon: bool) {
+fn climb_west_and_drop_in(c: &mut VisibleShellController) {
     walk(c, Up, 3, 9);
     walk(c, Left, 2, 9);
     walk(c, Up, 2, 5);
-    if load_moon {
-        walk(c, Up, 2, 4);
-        walk(c, Left, 1, 4);
-        load_basket(c, Left, Some("THREE STONES"));
-        assert!(event(c, "EVENT_MN_GYM_2_HEAVY"));
-        walk(c, Down, 1, 5);
-    }
     walk(c, Right, 6, 5);
     walk(c, Down, 6, 6);
     walk(c, Down, 6, 8);
-    walk(c, Down, 6, 12);
+    walk(c, Down, 6, 10);
 }
 
 #[test]
-#[ignore = "requires Quarry Landings in MN_BADGE_TRAILS_PACK"]
+#[ignore = "requires Halls in MN_BADGE_TRAILS_PACK"]
 fn quarry_landings_earn_both_stair_gates_and_take_all_eight_drops() {
     let (root, runtime) = load();
-    let puzzles = puzzle_gyms(&runtime);
     let mut c = fixture(&root, &runtime, CITY, (10, 12));
     c.shell
         .shell
@@ -93,42 +84,42 @@ fn quarry_landings_earn_both_stair_gates_and_take_all_eight_drops() {
 
     travel(&mut c, Up, GYM, (6, 17));
     assert!(!event(&c, STAIR) && !event(&c, COURT));
-    walk(&mut c, Right, 8, 17);
-    let guide = talk(&mut c, (9, 17));
-    let clue = if puzzles {
-        "Five stones lift"
-    } else {
-        "West stairs climb."
-    };
+    walk(&mut c, Right, 10, 17);
+    let guide = talk(&mut c, (10, 16));
     assert!(
-        guide.contains("MnMankatoGymGuideText") && guide.contains(clue),
+        guide.contains("MnMankatoGymGuideText") && guide.contains("West stairs climb."),
         "{guide}"
     );
-    walk(&mut c, Left, 3, 17);
-    walk(&mut c, Up, 3, 16);
+    walk(&mut c, Left, 6, 17);
+    walk(&mut c, Up, 6, 16);
     win_on_sight(&mut c, &runtime, "MN_GYM_2_TRAINER_1", "CALDREN:");
     assert!(event(&c, STAIR) && !event(&c, COURT));
 
-    climb_west_and_drop_in(&mut c, puzzles);
-    walk(&mut c, Right, 12, 12);
-    walk(&mut c, Up, 12, 8);
+    walk(&mut c, Down, 6, 17);
+    walk(&mut c, Left, 3, 17);
+    climb_west_and_drop_in(&mut c);
+    walk(&mut c, Right, 10, 10);
+    walk(&mut c, Up, 10, 9);
     win_on_sight(&mut c, &runtime, "MN_GYM_2_TRAINER_2", "JOREL:");
-    if puzzles {
-        assert!(!event(&c, COURT));
-        walk(&mut c, Down, 12, 9);
-        walk(&mut c, Right, 14, 9);
-        load_basket(&mut c, Right, Some("TWO STONES"));
-        assert!(event(&c, "EVENT_MN_GYM_2_BALANCED"));
-        walk(&mut c, Left, 12, 9);
-    }
     assert!(event(&c, STAIR) && event(&c, COURT));
     // The newly opened east stair leads up to Torven. Backtrack into the bowl.
+    walk(&mut c, Up, 10, 8);
+    walk(&mut c, Right, 12, 8);
     walk(&mut c, Up, 12, 6);
-    walk(&mut c, Down, 12, 12);
-    walk(&mut c, Left, 6, 12);
+    walk(&mut c, Down, 12, 8);
+    walk(&mut c, Left, 10, 8);
+    walk(&mut c, Down, 10, 10);
+    walk(&mut c, Left, 6, 10);
 
     let review = std::env::var_os("MN_QUARRY_REVIEW_DIR").map(PathBuf::from);
-    for x in 6..=13 {
+    // Two narrow landings west of the stone divide and six to the east.
+    for x in (6..=7).chain(12..=17) {
+        if x < 8 {
+            walk(&mut c, Down, 6, 12);
+        } else {
+            walk(&mut c, Right, 10, 10);
+            walk(&mut c, Down, 10, 12);
+        }
         walk(&mut c, Right, x, 12);
         walk(&mut c, Down, x, 14);
         for _ in 0..4 {
@@ -138,7 +129,7 @@ fn quarry_landings_earn_both_stair_gates_and_take_all_eight_drops() {
             }
         }
         at(&mut c, GYM, (x, 16));
-        if let Some(directory) = review.as_deref().filter(|_| matches!(x, 9 | 13)) {
+        if let Some(directory) = review.as_deref().filter(|_| matches!(x, 7 | 17)) {
             c.wait_frames(20).expect("settled quarry landing");
             std::fs::create_dir_all(directory).expect("quarry review directory");
             c.save(directory.join(format!("quarry-landed-{x}-16.crystalsave")))
@@ -147,15 +138,17 @@ fn quarry_landings_earn_both_stair_gates_and_take_all_eight_drops() {
         press(&mut c, Up);
         press(&mut c, Up);
         at(&mut c, GYM, (x, 16));
-        // Walk away on the landing strip, past the guide, and climb for the next drop.
-        walk(&mut c, Left, 5, 16);
-        walk(&mut c, Down, 5, 17);
-        if x < 13 {
+        // Pass south of the guide before climbing back up for the next drop.
+        walk(&mut c, Down, x, 17);
+        if x >= 12 {
+            walk(&mut c, Left, 10, 17);
+        }
+        if x < 17 {
             walk(&mut c, Left, 3, 17);
-            climb_west_and_drop_in(&mut c, false);
+            climb_west_and_drop_in(&mut c);
         }
     }
-    walk(&mut c, Right, 6, 17);
+    walk(&mut c, Left, 6, 17);
     travel(&mut c, Down, CITY, (10, 12));
     assert!(event(&c, STAIR) && event(&c, COURT));
 }

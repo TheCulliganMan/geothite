@@ -100,39 +100,35 @@ def check():
     maps={t['id'] for t in towns.values()}|set(chunks)
     parent={}
     room_contracts={c['interior']:c for c in read(ROOT/'interiors.json')['contracts']}
-    revisions=read(ROOT/'gyms/current.json')['overrides']
-    revision_sources={r['map']:'gyms/'+r['source'] for r in revisions}
-    assert len(revision_sources)==len(revisions),'duplicate current gym revision'
-    seen_revisions=set()
+    halls=read(ROOT/'gyms/halls.json')
+    gym_slots={towns[gym['town']]['id']+'Gym':gym['slot'] for gym in story['gyms']}
+    assert set(halls)==set(gym_slots) and set(gym_slots.values())==set(range(1,9))
+    seen_halls=set()
     expansion_links=set()
     for t in towns.values():
         for interior in t['interiors']:
             assert interior['id'] not in maps
             maps.add(interior['id']);parent[interior['id']]=t['id']
-            if interior['id'] in revision_sources:
-                path=revision_sources[interior['id']]
-                # The original regional index owns the legacy street bindings.
-                # Each town also names a subsequent hand-authored gym layout.
-                base=read(ROOT/path)
-                source=read(ROOT/interior['authoring_file'])
-                assert all(s['schema_version']==1 and len(s['gyms'])==1 for s in (base,source))
-                previous=base['gyms'][0];gym=source['gyms'][0];contract=room_contracts[interior['id']]
-                assert gym['id']==previous['id']==interior['id'] and gym['slot']==previous['slot']
-                if interior['kind']=='canonical_gym_reference':
-                    assert interior['source_reference']['gym_id']==gym['id']
-                    assert interior['native_constant']==gym['constant']
-                else:
-                    assert interior['kind']==f"gym_{gym['slot']}"
-                assert gym['dimensions_metatiles']==interior['dimensions_metatiles']
-                assert contract['revision_source_file']==path and contract['parent']==t['id']
-                assert contract['arrival_core']==previous['arrival_core'] and contract['arrival_warp_index']==3
-                assert contract['return_triggers_core']==previous['exit_tiles_core']
-                assert contract['return_trigger_core']==previous['exit_tiles_core'][0]
-                width,height=gym['dimensions_metatiles']
-                assert len(gym['rows'])==height and all(len(row)==width for row in gym['rows'])
-                assert len(gym['exit_tiles_core'])==2
-                assert all(0<=x<2*width and 0<=y<2*height for x,y in [gym['arrival_core'],*gym['exit_tiles_core']])
-                seen_revisions.add(interior['id'])
+            if interior['id'] in halls:
+                name=interior['id']
+                hall=halls[name]
+                contract=room_contracts[name]
+                assert name==t['id']+'Gym' and contract['parent']==t['id']
+                assert interior['kind']==f"gym_{gym_slots[name]}"
+                assert contract['source_file']==interior['authoring_file']=='gyms/halls.json'
+                assert contract['source_room_id']==name and contract['arrival_warp_index']==3
+                width,height=interior['dimensions_metatiles']
+                rows=[row.split() for row in hall['rows']]
+                assert len(rows)==height and all(len(row)==width for row in rows),name
+                assert all(len(code)==2 and 0<=int(code,16)<=255 for row in rows for code in row),name
+                returns=contract['return_triggers_core']
+                assert len(returns)==2 and returns[0]==contract['return_trigger_core']
+                assert len(hall['stations'])==3 and len(hall['trainers']) in (2,3)
+                points=[contract['arrival_core'],*returns,hall['guide'],hall['leader'],
+                        *hall['trainers'],*hall['stations']]
+                assert len(set(map(tuple,points)))==len(points),name
+                assert all(0<=x<2*width and 0<=y<2*height for x,y in points),name
+                seen_halls.add(name)
         if 'authoring_file' not in t:
             continue
         authored=read(ROOT/t['authoring_file'])
@@ -169,7 +165,7 @@ def check():
             expansion_rooms,links=validate_expansion(ROOT,t,authored,room_contracts,world['connections'])
             expansion_links.update(links)
         for interior in t['interiors']:
-            if 'authoring_file' not in interior or interior['id'] in revision_sources:
+            if 'authoring_file' not in interior or interior['id'] in halls:
                 continue
             source=read(ROOT/interior['authoring_file'])
             room=next((r for r in source['interiors'] if r['id']==interior['id']),None) if 'interiors' in source else source
@@ -224,7 +220,7 @@ def check():
                     assert exit['index']==index and exit['target']==t['id'] and exit['target_warp']==door['return_warp_index'],interior['id']+': unsafe carpet destination/index'
             exits=[e['tile'] if isinstance(e,dict) else e for e in exits]
             assert contract['return_triggers_core']==exits and contract['return_trigger_core']==exits[0],interior['id']+': stale carpet exits'
-    assert seen_revisions==set(revision_sources),'unregistered current gym revision'
+    assert seen_halls==set(halls),'unregistered gym hall'
     intake = room_contracts['MnBoundaryIntake']
     assert intake['parent'] in maps and intake['paired_bindings'][0]['parent'] == intake['parent']
     assert read(ROOT / intake['source_file'])['id'] == intake['interior']

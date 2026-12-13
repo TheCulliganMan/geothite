@@ -121,10 +121,6 @@ name = "pack_cave_returns"
 required-features = ["pack-authoring"]
 
 [[example]]
-name = "pack_gym_walk"
-required-features = ["pack-authoring"]
-
-[[example]]
 name = "pack_badge_trails"
 required-features = ["pack-authoring"]
 
@@ -185,23 +181,7 @@ name = "pack_northstar_roll_call"
 required-features = ["pack-authoring"]
 
 [[bin]]
-name = "pack_northstar_spotlight"
-required-features = ["pack-authoring"]
-
-[[bin]]
-name = "pack_northstar_masters"
-required-features = ["pack-authoring"]
-
-[[bin]]
-name = "pack_northstar_puzzle_gyms"
-required-features = ["pack-authoring"]
-
-[[bin]]
 name = "pack_northstar_ely_lodge"
-required-features = ["pack-authoring"]
-
-[[bin]]
-name = "pack_northstar_gyms"
 required-features = ["pack-authoring"]
 
 [[bin]]

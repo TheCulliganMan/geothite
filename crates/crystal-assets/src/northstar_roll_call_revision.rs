@@ -2,10 +2,20 @@
 
 use anyhow::Result;
 
-use crate::northstar_gym_spotlight::BATTLES;
 use crate::{
     CompiledGamePack, LoadedCompiledGamePack, northstar_journey_revision, northstar_roll_call,
 };
+
+const BATTLES: [(&str, &str); 2] = [
+    (
+        "a50767eeb18431883f2dbd2fea20c764df57578c115c3021c107d7ba7f228029",
+        "f3eb661281f187fffb26d587a71235029fe47e0d9cc18bbbbd851c9a3733408b",
+    ),
+    (
+        "792546e9d19cca983bd7f99ccde6bfebd0810301905823f7cf51cd6466bd7a3f",
+        "dc4155ac03c6a2cb02fedef2e5de900d1a201e0c823dcda05113b5c5dab3e025",
+    ),
+];
 
 /// Builds standard and hosted Roll Call packs with inherited Battles saves.
 ///

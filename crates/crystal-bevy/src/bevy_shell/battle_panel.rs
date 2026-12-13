@@ -4,7 +4,7 @@ use bevy::image::ImageSampler;
 use bevy::prelude::{Assets, Handle, Image, Sprite, Transform, Vec2, default};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use super::northstar_journal::glyph;
+use super::northstar_lcd;
 use super::{PLAYFIELD_LEFT, PLAYFIELD_TOP, SOURCE_TILE_SIZE, TILE_SIZE};
 
 pub(super) type Ink = [u8; 3];
@@ -72,22 +72,7 @@ impl Panel {
             if left + 5 > self.width {
                 break;
             }
-            let bitmap = match c {
-                '%' => [17, 25, 2, 4, 8, 19, 17],
-                'é' | 'É' => [2, 4, 31, 16, 30, 16, 31],
-                '♂' => [7, 3, 5, 28, 20, 20, 28],
-                '♀' => [14, 17, 17, 14, 4, 14, 4],
-                '×' => [0, 17, 10, 4, 10, 17, 0],
-                '¥' => [17, 17, 10, 31, 4, 31, 4],
-                '…' => [0, 0, 0, 0, 0, 0, 21],
-                '(' => [2, 4, 8, 8, 8, 4, 2],
-                ')' => [8, 4, 2, 2, 2, 4, 8],
-                '&' => [12, 18, 20, 8, 21, 18, 13],
-                '→' => [0, 4, 2, 31, 2, 4, 0],
-                '’' => glyph(b'\''),
-                c if c.is_ascii() => glyph(c as u8),
-                _ => glyph(b'?'),
-            };
+            let bitmap = northstar_lcd::letter(c);
             for (row, bits) in bitmap.into_iter().enumerate() {
                 for col in 0..5 {
                     if bits & (16 >> col) != 0 {

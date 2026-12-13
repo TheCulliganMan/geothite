@@ -1,12 +1,8 @@
-# Bemidji — native Cut-garden revision
+# Bemidji and the orchard
 
-**Current gym remake:** the native 6×10 Cut garden supersedes the historical
-11×10 quiz previews below. The current source and local-city commands are in
-[the gym runbook](../gyms/README.md#bemidji-review-loop);
-[review the complete room](../renders/gyms/bemidji-og/Bemidji-review.png).
-The 479-map city candidate binds both carpets to the real facade. Q05 and
-regional seams remain separate work. Older hashes and captured input tuples
-below describe their named historical versions.
+In [Bemidji's gym](../GYMS.md#bemidji), two hedges separate the keepers.
+The [hall plan](../gyms/halls.json) gives the current dimensions and actor
+positions. The city publication records below apply to their named packs.
 
 The current local city candidate publishes the hand-authored terrain, six real
 facades and six rooms. Native gym rewards, healing/PC/shop, losing-battle
@@ -77,14 +73,12 @@ native integration; the city itself does not invent a bypass.
 Coordinates below are 16px core tiles. Every visible native DOOR is assigned;
 there are no decorative false doors. Each exterior active warp has a distinct
 safe passive return directly below its door. Every room enters through passive
-FLOOR warp3. The canonical gym currently returns to its separate review hall;
-Root must rebind its two active carpets and passive entry destination to the
-city door contract during the city publication, preserving all puzzle scripts. Two bottom carpet quadrants leave through room warps1 and2,
+FLOOR warp3. Two bottom carpet quadrants leave through room warps 1 and 2,
 returning to the exterior passive warp, never to its active door.
 
 | Exterior | Door | Safe return | Active / passive | Interior | Room arrival / carpets |
 | --- | --- | --- | --- | --- | --- |
-| Gym | 10,9 | 10,10 | 1 / 2 | MnBemidjiGym | 10,17 / 10–11,19 |
+| Gym | 10,9 | 10,10 | 1 / 2 | MnBemidjiGym | 4,17 / 4–5,19 |
 | Shelf cottage | 7,15 | 7,16 | 3 / 4 | MnBemidjiShelfHouse | 6,5 / 6–7,7 |
 | Clinic | 31,9 | 31,10 | 5 / 6 | MnBemidjiPokecenter1F | 10,13 / 10–11,15 |
 | North cottage | 33,17 | 33,18 | 7 / 8 | MnBemidjiNorthHouse | 6,5 / 6–7,7 |
@@ -92,9 +86,8 @@ returning to the exterior passive warp, never to its active door.
 | Heritage hall | 9,37 | 9,38 | 11 / 12 | MnBemidjiHeritageHouse | 8,9 / 8–9,11 |
 
 The clinic and shop preserve their shared reserved interior dimensions and
-arrivals. The current canonical gym is 11×10, arrival10,17; Root must reconcile
-its older 12×12 shared planning reservation before city publication. The three new cottages/hall require Root to add shared interior
-records. Each has explicit native rows, actor coordinates, source sprite,
+arrivals. The two cottages and heritage hall share the same exit convention.
+Each has explicit native rows, actor coordinates, source sprite,
 facing, dialogue, carpets and passive return. All reachable room boundaries
 are closed except their actual two carpet exits. Nurse and clerk have actual
 COUNTER quadrants and reachable approaches. The clinic PC has an actual PC
@@ -110,31 +103,9 @@ points to the mine. The raw reading alone must not open R09. The source checker
 rejects a report contract lacking the independent reading. Root must verify
 native refusal, successful comparison, once-only behavior and save/reload.
 
-The shared `../gyms/interiors.json` gym7 is the sole native authority. The
-city dossier's room maps its current mixed original Park/Gate/Champion glyphs
-into the same sorted symbol IDs used by the native gym compiler. Its canonical
-object SHA is checked, so a shared gym change fails this preview instead of
-silently keeping an alternative. Initial and requirements-complete source views
-are retained. The latest canonical layout deliberately makes Orlis physically
-approachable; shared native script prerequisites enforce the plant-stage
-challenge. The source view does not pretend that logical requirements are a
-physical wall or that the puzzle has been played.
-
-Orlis retains the exact story party and Grass/Pine Badge identity:
-Tangela38, Jumpluff39, Bellossom40; requires BADGE6; win sets BADGE7 and
-EVENT_MN_GYM_7_DEFEATED (native Johto badge index6). Loss must use normal blackout
-without rewards; repeat conversation must not grant another reward. Native
-ERIKA trainer class and the shared original CooltrainerM field sprite remain
-exactly as declared in the canonical gym. The canonical reward is TM_GIGA_DRAIN.
-
-The canonical room requires the SHOOT → BLOOM → SEED station sequence. moss
-(Tangela35) and Elvren (Hoppip35/Gloom36) are required trainers; ash
-(Weepinbell36) is optional. The three stations, guide at8,16, Orlis at10,3,
-canonical requirements refresh at metatile5,1 and all three unique trainer/sequence flags are
-mapped from that shared source. Source dialogue is wrapped for preview; the
-canonical station prompt is separately retained verbatim. Native trainer sight,
-wrong answers, cancellation, real battles/PP, ordered flags, once-only badge/TM,
-blackout and saved puzzle progress remain to be verified by the gym owner.
+The gym guide offers Cut near the entrance. Moslen and Elvren guard
+opposite clearings. Brindel opens a connecting trail when defeated.
+Orlis checks for all three wins before the Pine Badge match.
 
 Canonical healing, recovery registration, shop money/inventory, PC, story text
 and trainer dialogue must flow through production `VisibleShellController`
@@ -298,7 +269,7 @@ room/whole images and conversions remain retained. This is source evidence;
 Root's native tests/captures remain required.
 
 
-## Frozen three-city review candidate (current)
+## Frozen three-city review candidate
 
 Root selected one common all-eight-gym input for the three-city composition:
 `../renders/bemidji/canonical-inputs/gyms-b3f25b09e4ce114fd561ff28309464fb9e45500bb159dcb6d145ce2f06f7bbbb.json`.
@@ -407,7 +378,7 @@ schema drift currently rejects the frozen common input before native city
 fixtures can build; Root is reconciling that builder/input contract.
 
 
-## Current isolated authority epoch887afc43 (live dossier untouched)
+## Historical city fixture 887afc43
 
 Root selected a new exact shared-authority capture:
 `../renders/bemidji/canonical-inputs/gyms-887afc43d19bc0573ca5ec361f4c141771347421040f70f100f02fea4997a189.json`.

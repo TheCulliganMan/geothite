@@ -98,15 +98,15 @@ fn regional_species(out: &Path) {
 // phases, so the source characters uniquely identify the full animation.
 fn gym_drawings(out: &Path) {
     let source = "../../planning/minnesota/gyms/spotlight.json";
-    let trials = "../../planning/minnesota/gyms/trials.json";
+    let halls = "../../planning/minnesota/gyms/halls.json";
     let panels = "../../planning/minnesota/gyms/interior-art.json";
     println!("cargo:rerun-if-changed={source}");
-    println!("cargo:rerun-if-changed={trials}");
+    println!("cargo:rerun-if-changed={halls}");
     println!("cargo:rerun-if-changed={panels}");
     let gallery: serde_json::Value =
         serde_json::from_slice(&fs::read(source).expect("Gym art")).expect("Gym motifs");
-    let trials: serde_json::Value =
-        serde_json::from_slice(&fs::read(trials).expect("Gym trials")).expect("Gym stations");
+    let halls: serde_json::Value =
+        serde_json::from_slice(&fs::read(halls).expect("Gym halls")).expect("Gym stations");
     let panels: serde_json::Value =
         serde_json::from_slice(&fs::read(panels).expect("Gym interiors")).expect("Gym panels");
     let mut replacements = Vec::new();
@@ -176,7 +176,7 @@ fn gym_drawings(out: &Path) {
             (format!("mn_gym_{slot}_spotlight"), 0, next)
         };
         for (i, name) in ["sun", "moon", "star"].into_iter().enumerate() {
-            let point = &trials[map]["stations"][i];
+            let point = &halls[map]["stations"][i];
             let x = point[0].as_u64().expect("station column");
             let y = point[1].as_u64().expect("station row");
             let quadrant = (y % 2 * 2 + x % 2) as usize;
@@ -192,14 +192,14 @@ fn gym_drawings(out: &Path) {
             // two variants differ only in the station's own quadrant.
             for _ in 0..2 {
                 block[quadrant] = (name, [next, next + 1, next + 2, next + 3]);
-                next = next.checked_add(4).expect("trial glyph limit");
+                next = next.checked_add(4).expect("wall glyph limit");
                 blocks.push(block);
             }
         }
         profiles.push_str(&format!(
             "Course {{ map: {map:?}, bank: {bank:?}, first_block: {first_block}, blocks: &{blocks:?} }},\n"
         ));
-        // Panel drawings append after the trial marks. Match the complete
+        // Panel drawings append after the wall marks. Match the complete
         // replacement quadrant just as strictly as the original signature.
         for panel in panels[map]["panels"].as_array().expect("room panels") {
             for (key, quadrants) in panel["targets"].as_object().expect("panel blocks") {
@@ -282,7 +282,7 @@ fn finish_kernel_identity(root: &Path, out: &Path, mut identity: Sha256) {
         workspace.join("planning/minnesota/pokemon/roster-curation.json"),
         workspace.join("planning/minnesota/gyms/spotlight.json"),
         workspace.join("planning/minnesota/gyms/interior-art.json"),
-        workspace.join("planning/minnesota/gyms/trials.json"),
+        workspace.join("planning/minnesota/gyms/halls.json"),
     ];
     println!("cargo:rerun-if-changed={}", root.join("src").display());
     println!(

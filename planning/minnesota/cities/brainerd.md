@@ -1,11 +1,9 @@
 # Brainerd: lake-country hub
 
-**SOURCE ONLY city.** One complete 32×24-metatile town, four city-owned rooms,
-and a reference to the existing canonical Gym6. Original native pixels and the
-reserved regional ports are retained. The source reviewer does not install city
-doors, services, story rewards, recovery or walking seams. The canonical gym has
-a separate Rust publication path; Root owns binding that room to this city and
-verifying actual gameplay.
+The [Brainerd hall](../GYMS.md#brainerd) sits on the southwest terrace. The
+city records below describe the earlier source reviews and frozen inputs for
+city publication. The [shared hall plans](../gyms/halls.json) supply the
+current interiors.
 
 The northern pine trail enters a quiet report court. The western road passes
 short POKECENTER and MART porches. A fishing pier extends into the northeastern
@@ -103,38 +101,10 @@ CUT_TREE collision.
 
 ## Services, story and battle handoff
 
-Gym6 has one authority: [gyms/interiors.json](../gyms/interiors.json), object
-`MnBrainerdGym`, SHA256
-recorded in `MnBrainerd.json` and each immutable source-review report. The
-shared source is changing outside this worker; the native preflight must match
-the exact captured canonical JSON rather than trusting an older hash.
-The city dossier stores its source path, ID and signature, not alternative room
-rows, art, residents, parties, puzzle stations or rewards. The reviewer resolves
-the canonical object in memory and draws every glyph using its exact source
-tileset/block and collision quadrants. It never writes or publishes a gym pack.
-A stale signature or city-owned functional override fails review.
-
-SIVREN's party and moves, sprite/anchor, native badge6, retryable TM_RAIN_DANCE,
-trainers, all stations and the gate come directly from that canonical object.
-LORLA and BRAVEL retain their canonical trainer identities; PINE and REED require
-the respective trainer defeats. CHART requires both markers, offers the exact
-west-to-east order menu, and opens the court only after the correct response.
-The source walkthrough checks trainer1 → PINE → trainer2 → REED → CHART, every
-approach and all prerequisites. Its declared event sets are source fixtures,
-not native script execution or earned wins.
-
-The viewer now takes dimensions, guide position, room arrival, both exits,
-station cameras and leader court directly from the same captured canonical
-source. The room is currently 10×10 with arrival `(10,17)` and carpets `(10,19)` /
-`(11,19)`; the exterior facade and passive6 remain `(12,35)` / `(12,36)`.
-Earlier 12×12 counts and views are historical. Current source-review JSON records
-the exact canonical hash, phase reachability and retained images for each pass.
-No Surf is needed for the dry puzzle or leader approach.
-
-Root must preserve the existing canonical `mn_gym_6` module/art/scripts/flags/
-trainers, then replace the three review-hall destinations with MN_BRAINERD
-passive exterior warp6. City entry targets native room arrival3. The focused
-native builder does that rebinding without replacing the functional gym module.
+Brainerd's door at (12,35) leads to (8,12) in the 9×7 hall. The carpets at
+(8,13) and (9,13) both return to (12,36) in town. Beat Lorla and Bravel
+on opposite banks before challenging Sivren. After both buoy lights come
+on, the guide can heal the team before the badge match.
 
 The story ranger stays at the already reserved outdoor anchor `(25,19)`, with
 an accessible south-facing approach `(25,20)`. MS05 requires BADGE6. The ranger
@@ -346,7 +316,7 @@ an adjacent approach, then press A, without inventing station collision. This
 preview/native station presentation difference remains explicitly reported.
 
 
-## Current887 integration candidate
+## Historical 887 integration candidate
 
 The new isolated candidate uses exact full canonical file887afc43, Gym6 object
 `e2194a0521626c3f8fc786d49bcdcdfbd641b83f4c9c49ec010816a4c6f6dd53`,

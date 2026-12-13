@@ -1,4 +1,4 @@
-//! A second pass on three Gyms, the Voyageurs glacier and Granite Den.
+//! Floorplans for the Voyageurs glacier and Granite Den.
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -8,9 +8,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::CompiledGamePack;
-use crate::gym_design::GymDesign;
 use crate::northstar_cave_design::Cave;
-use crate::northstar_gym_design::RoomContract;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -25,42 +23,35 @@ pub(super) fn install(
     story: &Value,
 ) -> Result<Vec<(String, [u16; 2])>> {
     let mut arrivals = Vec::new();
-    let mut gym_story = story.clone();
-    if let Some(room_texts) = story["floorplan_revision"]["dialogue"].as_object() {
-        for (room, labels) in room_texts {
-            let current = gym_story["gym_overhaul"]["dialogue"][room]
-                .as_object_mut()
-                .context("existing Gym story")?;
-            current.extend(labels.as_object().context("revised room dialogue")?.clone());
-        }
+    // Schema 3 stores the three inherited gym entrances alongside the cave
+    // arrivals. Keep those entries tied to the parent's indexed doorways.
+    for id in ["MnRochesterGym", "MnStPaulGym", "MnBrainerdGym"] {
+        let room = pack.data.maps.get(id).context("inherited gym")?;
+        let arrival = room
+            .events
+            .warps
+            .iter()
+            .find(|warp| warp.index == 3)
+            .context("inherited gym entrance")?;
+        arrivals.push((id.to_owned(), [arrival.x, arrival.y]));
     }
-    let gym_story = serde_json::to_string(&gym_story)?;
-    // The inherited St. Cloud room has four relay menus whose scripts were
-    // shipped without the option records used by both clients.
-    let airworks = pack.data.maps.get_mut("MnStCloudGym").context("St. Cloud Gym")?;
-    crate::northstar_gym_rooms::refresh_control_menus(airworks)?;
-    ensure!(airworks.script_vertical_menus.len() == 4, "four published fan controls");
-    let dir = root.join("gyms/floorplans-20261117");
-    for (slot, name, id) in [
-        (1, "rochester", "MnRochesterGym"),
-        (4, "st-paul", "MnStPaulGym"),
-        (6, "brainerd", "MnBrainerdGym"),
-    ] {
-        let doc: GymDesign = serde_json::from_slice(&fs::read(dir.join(format!("{name}.json")))?)?;
-        let [gym] = doc.gyms.as_slice() else {
-            anyhow::bail!("expected one Gym per source");
-        };
-        let contract: RoomContract =
-            serde_json::from_slice(&fs::read(dir.join(format!("{name}-contract.json")))?)?;
-        ensure!(
-            doc.schema_version == 1 && gym.id == id && gym.slot == slot,
-            "expected {name} Gym"
-        );
-        crate::northstar_gym_design::validate_room(gym, &contract)?;
-        crate::northstar_gym_rooms::install(pack, gym, &contract, &gym_story)
-            .with_context(|| format!("{id} floorplan"))?;
-        arrivals.push((gym.id.clone(), gym.arrival_core));
-    }
+    // The inherited relay menus need their option records in both clients.
+    let airworks = pack
+        .data
+        .maps
+        .get_mut("MnStCloudGym")
+        .context("St. Cloud Gym")?;
+    airworks.script_menu_definitions =
+        crate::parse_script_menu_definitions(&airworks.id, &airworks.scripts)?;
+    airworks.script_vertical_menus = crate::parse_script_vertical_menus(
+        &airworks.id,
+        &airworks.scripts,
+        &airworks.script_menu_definitions,
+    )?;
+    ensure!(
+        airworks.script_vertical_menus.len() == 4,
+        "four published fan controls"
+    );
     let source: IceRooms = serde_json::from_slice(&fs::read(
         root.join("caves/floorplans-20261117/rooms.json"),
     )?)?;

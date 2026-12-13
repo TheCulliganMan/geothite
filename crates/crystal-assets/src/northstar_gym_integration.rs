@@ -6,44 +6,11 @@ use serde::de::DeserializeOwned;
 
 use crate::CompiledGamePack;
 use crate::current_minnesota_release_composition::merge_value;
+use crate::northstar_gym_design::MAPS;
 
-const CURRENT: &str = "38ef157b041a1809cc0aa89cdf4fa3080f46994b56c0dcc1e15365055e6eb693";
 const COMMON: &str = "834d4be07c45079fdc81f1777856a37058d064b4188f548e31616684436da5e3";
 const REVIEWED: &str = "ba3b067a92192dad36d9b8884296dc036653d2acf3e3eb22325cef8b3ee0fd73";
 const MARKER: &str = "northstar-current-eight-gyms-v1";
-const GYMS: [&str; 8] = [
-    "MnRochesterGym",
-    "MnMankatoGym",
-    "MnMinneapolisGym",
-    "MnStPaulGym",
-    "MnStCloudGym",
-    "MnBrainerdGym",
-    "MnBemidjiGym",
-    "MnDuluthGym",
-];
-
-/// Integrates eight reviewed rooms and gym teams into the selected Glacier world.
-///
-/// Only the gym maps, their private tilesets, Cut replacements, gym trainers and
-/// newly required gym events are imported. Newer canoe art, exterior geometry,
-/// regional encounters, services and all audio remain owned by `current`.
-/// Independent script changes merge by program; conflicting changes are errors.
-/// The returned candidate has a new identity. This does not migrate saves.
-///
-/// # Errors
-/// Rejects changed input identities, conflicting edits, shared gym art, invalid
-/// events or invalid resulting content. All inputs remain unchanged on failure.
-pub fn integrate_northstar_gyms(
-    current: &CompiledGamePack,
-    common: &CompiledGamePack,
-    reviewed: &CompiledGamePack,
-) -> Result<CompiledGamePack> {
-    ensure!(
-        current.identity()?.content_hash == CURRENT,
-        "exact Glacier world required"
-    );
-    install_reviewed_gyms(current, common, reviewed)
-}
 
 /// Internal stage after the exact-parent story consolidation. Its caller owns
 /// the current-world identity check; donor identities remain pinned here.
@@ -61,7 +28,7 @@ pub(crate) fn install_reviewed_gyms(
         );
     }
     let mut result = current.clone();
-    for (index, name) in GYMS.iter().enumerate() {
+    for (index, name) in MAPS.iter().enumerate() {
         let tileset = format!("mn_gym_{}", index + 1);
         ensure!(
             current
@@ -229,7 +196,7 @@ pub(crate) fn install_reviewed_gyms(
     crate::verify_compiled_game_pack_for_runtime(&result)?;
     crate::verify_northstar_publication_geometry(&result)?;
     for (name, original) in &current.data.maps {
-        if !GYMS.contains(&name.as_str()) {
+        if !MAPS.contains(&name.as_str()) {
             ensure!(
                 result.data.maps.get(name) == Some(original),
                 "unrelated map changed: {name}"

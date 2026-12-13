@@ -21,6 +21,33 @@ pack identities and recorded checks belong in the
 That record covers a particular publication. It does not certify later source
 edits or an uninterrupted, ordinary-party campaign.
 
+## Lifeline
+
+Ivy hands you the phone in Rochester. A miner has been left behind because
+someone else answered to his number. Use the loudspeaker to call his name,
+relay his whistle to the crew, or let Ivy take the call. If the crew gets
+the wrong message, they reply and you can try again.
+
+Ellis remembers how you helped when you free him at Rail Dispatch.
+At the intake, the miner can tell you what's caught his foot or signal
+when to pull the rope. Ivy reminds you what the whistles mean. If she
+handled the phone, or you delivered the chart in an earlier edition,
+you can hear him directly. Mina still decides how to count the crew with
+you in St. Paul.
+
+The `lifeline` section of [story.json](story.json) contains the pages
+and menu labels. Build both editions from Curtain using fresh output paths.
+
+```sh
+cargo run --locked -p crystal-assets --profile test --bin pack_northstar_dialogue_revision -- \
+  --lifeline content-packs/minnesota-curtain-v01.crystalpack \
+  content-packs/minnesota-curtain-v01.hosted.crystalpack \
+  content-packs/minnesota-lifeline-v01.crystalpack \
+  content-packs/minnesota-lifeline-v01.hosted.crystalpack
+CRYSTAL_LIFELINE_PACK=content-packs/minnesota-lifeline-v01.crystalpack \
+  cargo test --locked -p crystal-runtime --test lifeline -- --ignored --test-threads=1
+```
+
 ## Voices
 
 Give each request to someone who can explain the problem. Name the person

@@ -136,5 +136,6 @@ include!("items.rs");
 include!("script_execution.rs");
 
 include!("connection_collision.rs");
+mod minnesota_door_arrivals;
 
 include!("canoe.rs");

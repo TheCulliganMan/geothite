@@ -3,13 +3,17 @@
 //! cell, an actor, or a tile handle used by the perspective renderer.
 use std::collections::HashMap;
 
+use crystal_runtime::CrystalRuntime;
+
 use super::BattleTransitionTile;
 
 mod accents;
 mod ice;
 mod industry;
+mod scenery;
 mod stone;
 mod style;
+use scenery::Surface;
 pub(super) use style::Style;
 
 type Color = [u8; 3];
@@ -20,6 +24,7 @@ pub(super) struct Site {
     y: i32,
     block: u16,
     tile: u8,
+    surface: Surface,
     // N E S W. Edges outside the map continue through solid bedrock.
     rock: [bool; 4],
     // Neighbouring 8px glyphs that stop the current surface.
@@ -33,9 +38,9 @@ impl Site {
         blocks: &[u16],
         width: usize,
         position: (i32, i32),
-        block: u16,
-        tile: u8,
+        (block, tile): (u16, u8),
         layout: &[u8],
+        surfaces: &[Surface],
     ) -> Self {
         let (x, y) = position;
         let col = x.div_euclid(4);
@@ -46,8 +51,10 @@ impl Site {
             }
             blocks.get(row as usize * width + col as usize).copied()
         };
+        let surface = |id| surfaces.get(usize::from(id)).copied().unwrap_or_default();
+        let solid = |id| surface(id).solid(style, id);
         let rock = [(0, -1), (1, 0), (0, 1), (-1, 0)]
-            .map(|(dx, dy)| at(col + dx, row + dy).is_none_or(|id| style.rock(id)));
+            .map(|(dx, dy)| at(col + dx, row + dy).is_none_or(solid));
         let bank = [
             (0, -1),
             (1, 0),
@@ -63,7 +70,7 @@ impl Site {
             let Some(block) = at(u.div_euclid(4), v.div_euclid(4)) else {
                 return true;
             };
-            if style.rock(block) {
+            if solid(block) {
                 return true;
             }
             let offset = usize::from(block) * 16 + (v.rem_euclid(4) * 4 + u.rem_euclid(4)) as usize;
@@ -81,6 +88,7 @@ impl Site {
             y,
             block,
             tile,
+            surface: surface(block),
             rock,
             bank,
             outside: at(col, row).is_none(),
@@ -98,11 +106,21 @@ struct Cached {
 #[derive(Default)]
 pub(super) struct Cache {
     room: String,
+    pub(super) surfaces: Vec<Surface>,
     cells: HashMap<(i32, i32), Cached>,
     window: Vec<(usize, (i32, i32))>,
 }
 
 impl Cache {
+    pub(super) fn prepare(&mut self, runtime: &CrystalRuntime, style: Option<Style>, sheet: &str) {
+        if let Some(style) = style
+            && self.room != style.map
+        {
+            self.surfaces = scenery::surfaces(runtime, style, sheet);
+        }
+        self.begin(style.map(|style| style.map));
+    }
+
     pub(super) fn begin(&mut self, map: Option<&str>) {
         self.window.clear();
         let map = map.unwrap_or_default();
@@ -230,7 +248,7 @@ fn seed(x: i32, y: i32) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{BattleTransitionTile, Cache, Site, Style, stone};
+    use super::{BattleTransitionTile, Cache, Site, Style, Surface, stone};
 
     fn source() -> BattleTransitionTile {
         BattleTransitionTile {
@@ -255,17 +273,49 @@ mod tests {
     }
 
     #[test]
+    fn driftless_gravel_matches_dust_and_stops_at_the_exit() {
+        let style = Style::room("MnR01Cave1F", "cave").expect("limestone");
+        let mut surfaces = [Surface::Native; 0x72];
+        surfaces[0x6b] = Surface::Bedrock;
+        surfaces[0x70] = Surface::Floor;
+        let draw = |block, tile, pos| {
+            let cells = [0x70, 0x70, 0x70, 0x6b, block, 0x70, 0x70, 0x70, 0x70];
+            let site = Site::new(style, &cells, 3, pos, (block, tile), &[], &surfaces);
+            assert_eq!(site.rock, [false, false, false, true]);
+            stone::draw(style, site, &source())
+        };
+        for row in 4..8 {
+            for col in 4..8 {
+                let pos = (col, row);
+                let floor = draw(2, 1, pos);
+                assert_eq!(draw(0x70, 0x7d, pos), floor);
+                if col >= 6 {
+                    assert_eq!(floor, [style.ground; 64], "clear path away from the bank");
+                }
+                assert_eq!(draw(0x24, 1, pos) != floor, col >= 6 && row >= 6);
+            }
+        }
+    }
+
+    #[test]
     fn mixed_blocks_repaint_the_bank_but_keep_the_control_pixels() {
         let pump = Style::room("MnIronPumpGallery", "mn_iron_haulage_rock").expect("pump art");
         let spring = Style::room("MnR03Cave1F", "cave").expect("spring art");
         let mut tile = source();
         tile.palette[1] = [143, 23, 201];
         let draw = |style, block, id, pos| {
-            let site = Site::new(style, &[block], 1, pos, block, id, &[]);
+            let site = Site::new(style, &[block], 1, pos, (block, id), &[], &[]);
             stone::draw(style, site, &tile)
         };
         assert_eq!(draw(pump, 0x60, 0x24, (0, 0)), draw(pump, 5, 0x24, (0, 0)));
         assert_eq!(draw(pump, 0x60, 0x7a, (0, 2)), [tile.palette[1]; 64]);
+        // The ladder remains clear against the track even on a mixed block.
+        assert_eq!(
+            draw(pump, 0x56, 0x41, (2, 0)),
+            draw(pump, 0x46, 0x41, (2, 0))
+        );
+        assert!(draw(pump, 0x56, 0x41, (2, 0)).contains(&[255, 196, 87]));
+        assert_eq!(draw(pump, 0x56, 0x65, (2, 2)), [tile.palette[1]; 64]);
         assert_eq!(
             draw(spring, 0x4d, 0x50, (0, 2)),
             draw(spring, 2, 0x0c, (0, 2))
@@ -276,7 +326,15 @@ mod tests {
     #[test]
     fn repaint_tracks_map_pixels_and_never_leaks_into_dark_or_unpainted_slots() {
         let style = Style::room("MnR12Cave1F", "cave").expect("spring art");
-        let site = Site::new(style, &[0x0f; 9], 3, (6, 6), 0x0f, 0x14, &[0x14; 256]);
+        let site = Site::new(
+            style,
+            &[0x0f; 9],
+            3,
+            (6, 6),
+            (0x0f, 0x14),
+            &[0x14; 256],
+            &[],
+        );
         let mut cache = Cache::default();
         let mut paint = |index, tile: &mut BattleTransitionTile| {
             let mut data = vec![17; 512];
@@ -313,7 +371,7 @@ mod tests {
         let mut cache = Cache::default();
         let mut draw = |cells: &[u16]| {
             let mut data = vec![255; 256];
-            let site = Site::new(style, cells, 3, (4, 4), 2, 1, &[1; 48]);
+            let site = Site::new(style, cells, 3, (4, 4), (2, 1), &[1; 48], &[]);
             cache.begin(Some(style.map));
             cache.paint(0, style, site, &mut source());
             cache.blit(1, &mut data);

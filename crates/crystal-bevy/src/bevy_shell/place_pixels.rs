@@ -80,6 +80,8 @@ pub(super) fn paint(
         {
             continue;
         }
+        let cave =
+            cave_pixels::Style::room(&source.map.map_name, &source.map.attributes.tileset_name);
         minnesota_places::draw(&source.map.map_name, &mut |print| {
             let left = col + print.x * 2;
             let top = row + print.y * 2;
@@ -90,7 +92,10 @@ pub(super) fn paint(
             {
                 return;
             }
-            let palette = print.inks.map(|color| pigment(color, time));
+            let palette = cave.map_or_else(
+                || print.inks.map(|color| pigment(color, time)),
+                cave_pixels::Style::floor_inks,
+            );
             for (dy, strip) in print.art.chunks_exact(8).enumerate() {
                 let y = print.y * 2 + dy as i32;
                 let sy = row + y;

@@ -41,8 +41,6 @@ mod grand_marais_partner_retry;
 mod grandstand;
 #[path = "tests/gym_badge_sight.rs"]
 mod gym_badge_sight;
-#[path = "tests/gym_puzzles.rs"]
-mod gym_puzzles;
 #[path = "tests/gym_walk_beach.rs"]
 mod gym_walk_beach;
 #[path = "tests/gym_walk_garden.rs"]
@@ -65,8 +63,6 @@ mod keepsakes_tactics;
 mod league_return_trip;
 #[path = "tests/mankato_terrace_pond.rs"]
 mod mankato_terrace_pond;
-#[path = "tests/master_trials.rs"]
-mod master_trials;
 #[path = "tests/minnesota_badges.rs"]
 mod minnesota_badges;
 #[path = "tests/minnesota_castorock.rs"]
@@ -91,6 +87,8 @@ mod northstar_gear;
 mod northstar_pc;
 #[path = "tests/northstar_shop.rs"]
 mod northstar_shop;
+#[path = "tests/northstar_stats.rs"]
+mod northstar_stats;
 
 #[path = "tests/brainerd_lakeside_loop.rs"]
 mod brainerd_lakeside_loop;
@@ -575,6 +573,8 @@ mod northstar_dialogue;
 mod northstar_drill_lair;
 #[path = "tests/northstar_earned_gyms.rs"]
 mod northstar_earned_gyms;
+#[path = "tests/northstar_field_audio.rs"]
+mod northstar_field_audio;
 #[path = "tests/northstar_friend.rs"]
 mod northstar_friend;
 #[path = "tests/northstar_ice_balance.rs"]

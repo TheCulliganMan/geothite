@@ -77,6 +77,24 @@ mod tests {
     }
 
     #[test]
+    fn gym_floor_art_is_owned_by_the_pack() {
+        for city in [
+            "Rochester",
+            "Mankato",
+            "Minneapolis",
+            "StPaul",
+            "StCloud",
+            "Brainerd",
+            "Bemidji",
+            "Duluth",
+        ] {
+            draw(&format!("Mn{city}Gym"), &mut |_| {
+                panic!("duplicate gym floor drawing in {city}")
+            });
+        }
+    }
+
+    #[test]
     fn unknown_and_shared_maps_have_no_art() {
         for id in ["Pokecenter2F", "NewBarkTown", "MnUnknown", "MnWinonaHome3F"] {
             draw(id, &mut |_| panic!("unexpected floor drawing in {id}"));

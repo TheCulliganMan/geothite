@@ -2992,7 +2992,7 @@ fn confirm_visible_day_of_week(runtime_shell: &mut BevyRuntimeShell) -> Result<(
     integrate_visible_script_mutation_outcome(runtime_shell, &stepped.mutation)?;
     runtime_shell.pending_day_of_week = None;
     trim_event_log(&mut runtime_shell.last_audio_events);
-    if activate_visible_script_boundary_after_outcome(runtime_shell, &stepped.mutation)? {
+    if activate_visible_script_boundary_after_step(runtime_shell, &stepped)? {
         arm_visible_active_script_cursor_from_run(runtime_shell, stepped.next_cursor);
         return Ok(());
     }
@@ -4333,7 +4333,7 @@ fn resolve_visible_phone_prompt(
     runtime_shell.pending_phone_prompt = None;
     runtime_shell.yes_no_cursor = None;
     trim_event_log(&mut runtime_shell.last_audio_events);
-    if activate_visible_script_boundary_after_outcome(runtime_shell, &resolved.step.mutation)? {
+    if activate_visible_script_boundary_after_step(runtime_shell, &resolved.step)? {
         return Ok(());
     }
     let reached_boundary =

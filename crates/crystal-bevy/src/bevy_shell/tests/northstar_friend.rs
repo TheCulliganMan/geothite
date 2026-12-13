@@ -398,7 +398,7 @@ fn rochester_entry_checks_the_field_test_before_trainer_sight() {
         assert!(state.storage.party.add_pokemon(partner));
         state.sync_party_from_storage();
         mark_runtime_snapshot_dirty(&mut c.shell);
-        travel(&mut c, GameButton::Up, "MnRochesterGym", (12, 15));
+        travel(&mut c, GameButton::Up, "MnRochesterGym", (12, 16));
         if let Some(label) = refusal {
             page(&mut c, label);
             finish(&mut c);
@@ -406,7 +406,7 @@ fn rochester_entry_checks_the_field_test_before_trainer_sight() {
             travel(&mut c, GameButton::Down, "MnRochester", (26, 19));
         } else {
             c.wait_frames(24).expect("check admission");
-            at(&mut c, "MnRochesterGym", (12, 15));
+            at(&mut c, "MnRochesterGym", (12, 16));
             assert!(!c.has_pending_script_work());
         }
         assert_eq!(event(&c, "EVENT_MN_GYM_1_DEFEATED"), badge);

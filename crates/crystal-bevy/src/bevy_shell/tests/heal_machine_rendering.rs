@@ -13,15 +13,11 @@ fn assert_heal_machine_placement(
     ball: (f32, f32), lamp_x: [f32; 2], lamp_y: f32,
 ) {
     let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
+        .join("../..")
         .canonicalize()
         .expect("repository root");
     let asset_root = AssetRoot::new(repo_root);
-    let runtime = CrystalRuntime::load_from_compiled_pack(
-        &asset_root,
-        "content-packs/core-modular.crystalpack",
-    )
-    .expect("load compiled pack");
+    let runtime = workspace_desktop_runtime(&asset_root);
     let spawn_identifier = runtime
         .title_new_game_spawn_identifier()
         .expect("title new-game spawn");
@@ -137,4 +133,98 @@ fn assert_heal_machine_placement(
         }
     }
 
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_RENDER_TEST_PACK with Northstar clinic art"]
+fn northstar_clinic_healing_tray() {
+    let path = PathBuf::from(std::env::var_os("CRYSTAL_RENDER_TEST_PACK").expect("clinic pack"));
+    let root = AssetRoot::new(path.parent().expect("pack directory"));
+    let runtime = workspace_desktop_runtime(&root);
+    let clinics = runtime
+        .data()
+        .maps
+        .iter()
+        .filter(|(_, room)| room.attributes.tileset_name.starts_with("mn_clinic_"));
+    let mut checked = 0;
+    for (map, _) in clinics {
+        let controller = interior_life::fixture(&root, &runtime, map, (3, 3));
+        let mut app = tile_animation_app(controller.shell);
+        let mut render = |frame: Option<u16>| {
+            let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+            shell.visible_heal_machine = frame.map(|frame| VisibleHealMachine {
+                kind: 0,
+                party_count: 6,
+                frame,
+            });
+            mark_runtime_presentation_dirty(&mut shell);
+            app.update();
+            assert_eq!(app.world().resource::<BevyRuntimeShell>().last_error, None);
+            #[cfg(feature = "voxel-view")]
+            {
+                use crystal_render_api::{VisualActorId, VisualEffectId, VisualWorldFrame};
+                let world = app.world().resource::<VisualWorldFrame>();
+                assert!(
+                    crystal_voxel_view::native_clinic_healing_supported(world),
+                    "{map}"
+                );
+                let balls = world.actors.iter().filter(|actor| {
+                    matches!(
+                        actor.id,
+                        VisualActorId::Effect(VisualEffectId::HealMachineBall(_))
+                    )
+                });
+                assert_eq!(
+                    balls.count(),
+                    frame.map_or(0, |n| usize::from(n / 30 + 1).min(6))
+                );
+            }
+            let canvas = app
+                .world_mut()
+                .resource_scope(|world, images: Mut<Assets<Image>>| {
+                    pokemon_overworld_context_canvas_scaled(world, &images, 4)
+                });
+            if map == "MnRochesterPokecenter1F"
+                && let Some(dir) = std::env::var_os("CRYSTAL_HEAL_REVIEW")
+            {
+                let label = frame.map_or_else(|| "idle".to_string(), |n| n.to_string());
+                image::imageops::resize(&canvas, 960, 864, image::imageops::FilterType::Nearest)
+                    .save(PathBuf::from(dir).join(format!("{map}-{label}.png")))
+                    .expect("review");
+            }
+            image::imageops::crop_imm(&canvas, 0, 0, 32, 32).to_image()
+        };
+        let idle = render(None);
+        let mut phases = std::collections::HashSet::new();
+        for frame in [0, 30, 60, 90, 120, 150, 180, 190, 200] {
+            let active = render(Some(frame));
+            for (x, y, pixel) in active.enumerate_pixels() {
+                let lamp = (11..21).contains(&x) && (3..5).contains(&y);
+                let tray = (8..24).contains(&x) && (8..24).contains(&y);
+                if !lamp && !tray {
+                    assert_eq!(pixel, idle.get_pixel(x, y), "{map} spill at ({x},{y})");
+                }
+            }
+            for slot in 0..6 {
+                let x = 12 + (slot % 2) * 6;
+                let y = 10 + (slot / 2) * 5;
+                let socket = idle.get_pixel(x, y);
+                assert_ne!(
+                    socket,
+                    idle.get_pixel(x - 3, y),
+                    "{map} empty socket {slot}"
+                );
+                assert_eq!(
+                    socket != active.get_pixel(x, y),
+                    slot * 30 <= u32::from(frame),
+                    "{map} socket {slot} at {frame}"
+                );
+            }
+            phases.insert(*active.get_pixel(15, 3));
+        }
+        assert_eq!(phases.len(), 4, "{map} lamp flashes");
+        assert_eq!(render(None), idle, "{map} lingering healing effects");
+        checked += 1;
+    }
+    assert_eq!(checked, 19);
 }

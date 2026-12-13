@@ -98,16 +98,6 @@ fn coherence_ambient_conversations_show_reviewed_pages_and_release_input() {
                 "Our researcher can\ntry to restore it.",
             ],
         ),
-        (
-            "MnRochesterGym",
-            "MnRochesterGymGuide",
-            "MnRochesterGymGuideText",
-            &[
-                "Follow the gaps\nbetween planters.",
-                "Beat TAVEL, then\nELVIK. VAREL waits",
-                "at the far end.",
-            ],
-        ),
     ];
     for (map_name, script, label, expected_pages) in cases {
         let map = &runtime.data().maps[*map_name];

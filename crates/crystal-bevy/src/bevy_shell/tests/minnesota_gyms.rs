@@ -1,16 +1,6 @@
 //! Gym puzzles/battles use production input; prior badges/party are fixture setup.
-#[path = "bemidji_return.rs"]
-mod bemidji_return;
-#[path = "brainerd_winch.rs"]
-mod brainerd_winch;
 #[path = "city_expansions.rs"]
 mod city_expansions;
-#[path = "current_gyms.rs"]
-mod current_gyms;
-#[path = "duluth_gates.rs"]
-mod duluth_gates;
-#[path = "duluth_harbor_ice.rs"]
-mod duluth_harbor_ice;
 #[path = "ely_league.rs"]
 mod ely_league;
 #[path = "ely_pine_camp.rs"]
@@ -21,8 +11,6 @@ mod gym_care;
 mod gym_eight_approach;
 #[path = "gym_four_approach.rs"]
 mod gym_four_approach;
-#[path = "gym_review_migration.rs"]
-mod gym_review_migration;
 #[path = "gym_transition_audit.rs"]
 mod gym_transition_audit;
 #[path = "itasca_story.rs"]
@@ -31,10 +19,6 @@ mod itasca_story;
 mod lake_country_story;
 #[path = "leech_shore.rs"]
 mod leech_shore;
-#[path = "mankato_terraces.rs"]
-mod mankato_terraces;
-#[path = "minneapolis_circuit.rs"]
-mod minneapolis_circuit;
 #[path = "north_shore_journey.rs"]
 mod north_shore_journey;
 #[path = "north_shore_story.rs"]
@@ -75,18 +59,8 @@ mod northstar_iron_course;
 mod northstar_league_dialogue;
 #[path = "river_cities.rs"]
 mod river_cities;
-#[path = "rochester_gates.rs"]
-mod rochester_gates;
-#[path = "rochester_readable.rs"]
-mod rochester_readable;
 #[path = "state_cohesion.rs"]
 mod state_cohesion;
-
-#[path = "st_cloud_arrows.rs"]
-mod st_cloud_arrows;
-
-#[path = "st_paul_loop.rs"]
-mod st_paul_loop;
 
 #[path = "state_fair.rs"]
 mod state_fair;
@@ -1927,7 +1901,12 @@ fn minnesota_rochester_controller_planter_maze_requires_both_trainers_and_persis
 #[ignore = "requires the Northstar canonical-room review pack"]
 fn northstar_gyms_controller_city_doors_and_both_carpets_persist() {
     let (root, runtime, design) = load();
-    if super::gym_puzzles::puzzle_gyms(&runtime) {
+    if runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|id| id == "northstar-gym-overhaul-v1")
+    {
         // The original review halls have different foyers. Check the city
         // doors against the new layouts, without setting up a battle party.
         for (map, x, y, carpet_y) in [
@@ -1940,8 +1919,19 @@ fn northstar_gyms_controller_city_doors_and_both_carpets_persist() {
             ("MnBemidjiGym", 4, 17, 19),
             ("MnDuluthGym", 6, 17, 19),
         ] {
-            let gym = serde_json::json!({"id": map, "arrival_core": [x, y]});
+            let gym = serde_json::json!({"id": map, "arrival_core": [x, carpet_y - 1]});
             let mut c = super::interior_life::fixture(&root, &runtime, map, (x, y));
+            if runtime.data().maps[map]
+                .scripts
+                .contains_key("MnJosieRegister")
+            {
+                let state = c.shell.shell.session_mut().state_mut();
+                state
+                    .flags
+                    .set_event_flag("EVENT_MN_JOSIE_BLUFF_WON", true)
+                    .expect("admission for Rochester doorway checks");
+                mark_runtime_snapshot_dirty(&mut c.shell);
+            }
             for carpet_x in [x, x + 1] {
                 exit_and_reenter(&mut c, &runtime, &gym, (carpet_x as u16, carpet_y));
                 c = continue_save(&mut c, &root, &runtime);
@@ -2503,8 +2493,22 @@ fn minnesota_minneapolis_city_controller_earns_both_switches_and_badge_through_t
 }
 
 fn cut_gym_tree(c: &mut VisibleShellController, runtime: &CrystalRuntime, gate: &Value) {
-    let tree = point(&gate["tree_core"]);
-    let approach = point(&gate["approach_core"]);
+    prune_hedge(
+        c,
+        runtime,
+        point(&gate["tree_core"]),
+        point(&gate["approach_core"]),
+        gate["event"].as_str().expect("pruned hedge event"),
+    );
+}
+
+fn prune_hedge(
+    c: &mut VisibleShellController,
+    runtime: &CrystalRuntime,
+    tree: Point,
+    approach: Point,
+    flag: &str,
+) {
     walk_to(c, runtime, approach);
     assert_eq!(gym_collision(c, runtime, tree), "CUT_TREE");
     let direction = DIRECTIONS
@@ -2521,10 +2525,7 @@ fn cut_gym_tree(c: &mut VisibleShellController, runtime: &CrystalRuntime, gate: 
             finish(c);
             c.wait_frames(80).expect("native Cut animation finishes");
             walk_to(c, runtime, tree);
-            assert!(event(
-                c,
-                gate["event"].as_str().expect("pruned hedge event")
-            ));
+            assert!(event(c, flag));
             return;
         }
         press(c, GameButton::A);
@@ -2556,14 +2557,14 @@ fn minnesota_bemidji_controller_cuts_both_hedges_earns_trainers_and_persists() {
     interact(&mut c, &runtime, elvren);
     battle(&mut c, false);
     finish(&mut c);
+    interact(&mut c, &runtime, point(&gym["trainers"][2]["at"]));
+    battle(&mut c, false);
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_GYM_7_TRAINER_3_DEFEATED"));
     assert!(event(&c, "EVENT_MN_GYM_7_COURT_OPEN"));
     cut_gym_tree(&mut c, &runtime, &gym["cut_gates"][1]);
     c = continue_save(&mut c, &root, &runtime);
     assert_eq!(gym_collision(&mut c, &runtime, (7, 6)), "FLOOR");
-    assert!(
-        !event(&c, "EVENT_MN_GYM_7_TRAINER_3_DEFEATED"),
-        "side battle remains optional"
-    );
     interact(&mut c, &runtime, orlis);
     battle(&mut c, false);
     finish(&mut c);
@@ -2575,10 +2576,6 @@ fn minnesota_bemidji_controller_cuts_both_hedges_earns_trainers_and_persists() {
     interact(&mut c, &runtime, orlis);
     finish(&mut c);
     assert_eq!(c.shell.shell.session().state().bag.quantity(tm), 1);
-    interact(&mut c, &runtime, point(&gym["trainers"][2]["at"]));
-    battle(&mut c, false);
-    finish(&mut c);
-    assert!(event(&c, "EVENT_MN_GYM_7_TRAINER_3_DEFEATED"));
     for carpet in gym["exit_tiles_core"].as_array().expect("both carpets") {
         exit_and_reenter(&mut c, &runtime, gym, point(carpet));
         assert_eq!(gym_collision(&mut c, &runtime, (3, 12)), "FLOOR");
@@ -2652,7 +2649,7 @@ fn minnesota_bemidji_controller_cut_requires_move_badge_and_confirmation() {
 
 #[test]
 #[ignore = "requires the published external Minnesota gym pack"]
-fn minnesota_bemidji_controller_cut_cannot_skip_either_required_trainer() {
+fn minnesota_bemidji_controller_cut_cannot_replace_trainer_wins() {
     let (root, runtime, design) = load();
     let gym = &design["gyms"][6];
     let mut c = controller(&root, &runtime, gym, false);
@@ -2708,13 +2705,13 @@ fn minnesota_bemidji_controller_loss_and_missing_sixth_badge_grant_nothing() {
 }
 
 fn learn_gym_cut_from_guide(c: &mut VisibleShellController, runtime: &CrystalRuntime, gym: &Value) {
-    learn_gym_cut_replacing(c, runtime, gym, None);
+    learn_gym_cut_replacing(c, runtime, point(&gym["guide_at"]), None);
 }
 
 fn learn_gym_cut_replacing(
     c: &mut VisibleShellController,
     runtime: &CrystalRuntime,
-    gym: &Value,
+    guide: Point,
     forgotten: Option<&str>,
 ) {
     let hm = &runtime.data().items["HM_CUT"];
@@ -2749,12 +2746,12 @@ fn learn_gym_cut_replacing(
             })
             .unwrap_or(0)
     });
-    interact(c, runtime, point(&gym["guide_at"]));
+    interact(c, runtime, guide);
     finish(c);
     assert!(event(c, "EVENT_MN_GYM_7_CUT_HM_RECEIVED"));
     assert_eq!(c.shell.shell.session().state().bag.quantity(hm), 1);
     let bag = c.shell.shell.session().state().bag.clone();
-    interact(c, runtime, point(&gym["guide_at"]));
+    interact(c, runtime, guide);
     finish(c);
     assert_eq!(
         c.shell.shell.session().state().bag,
@@ -4302,232 +4299,4 @@ pub(super) fn earned_arc_through_hall_of_fame(verify_service_return: bool) {
     if verify_service_return {
         northstar_earned_return::play(&mut c, &r, &root);
     }
-}
-
-#[test]
-#[ignore = "requires Rochester training-hall progress review pack"]
-fn rochester_training_hall_controller_trainers_badge_and_returns() {
-    let (root, runtime, _) = load();
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../planning/minnesota/gyms/rochester-training-hall-v01.json");
-    let design: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("hall source"))
-        .expect("hall design");
-    let gym = &design["gyms"][0];
-    let mut c = controller(&root, &runtime, gym, false);
-    let tavel = point(&gym["trainers"][0]["at"]);
-    let elvik = point(&gym["trainers"][1]["at"]);
-    let varel = point(&gym["leader_at"]);
-    interact(&mut c, &runtime, elvik);
-    assert_eq!(
-        c.snapshot()
-            .expect("Elvik refusal")
-            .ui
-            .text
-            .expect("guidance")
-            .label,
-        "MnRochesterGymBeatTavelText"
-    );
-    finish(&mut c);
-    interact(&mut c, &runtime, tavel);
-    battle(&mut c, false);
-    finish(&mut c);
-    assert!(event(&c, "EVENT_MN_GYM_1_TRAINER_1_DEFEATED"));
-    c = continue_save(&mut c, &root, &runtime);
-    interact(&mut c, &runtime, varel);
-    assert_eq!(
-        c.snapshot()
-            .expect("leader refusal")
-            .ui
-            .text
-            .expect("guidance")
-            .label,
-        "MnRochesterGymBeatElvikText"
-    );
-    finish(&mut c);
-    interact(&mut c, &runtime, elvik);
-    battle(&mut c, false);
-    finish(&mut c);
-    interact(&mut c, &runtime, varel);
-    battle(&mut c, false);
-    finish(&mut c);
-    assert!(c.shell.shell.session().state().badges.johto[0]);
-    let tm = &runtime.data().items["TM_HEADBUTT"];
-    assert_eq!(c.shell.shell.session().state().bag.quantity(tm), 1);
-    for carpet in gym["exit_tiles_core"].as_array().expect("both exits") {
-        exit_and_reenter(&mut c, &runtime, gym, point(carpet));
-    }
-    c = continue_save(&mut c, &root, &runtime);
-    assert!(event(&c, "EVENT_MN_GYM_1_DEFEATED"));
-    interact(&mut c, &runtime, varel);
-    finish(&mut c);
-    assert_eq!(c.shell.shell.session().state().bag.quantity(tm), 1);
-}
-
-#[test]
-#[ignore = "requires the three-gym electrical station review pack"]
-fn minneapolis_electrical_station_controller_switches_badge_and_returns() {
-    let (root, runtime, _) = load();
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../planning/minnesota/gyms/minneapolis-electrical-station-v01.json");
-    let design: Value =
-        serde_json::from_str(&std::fs::read_to_string(path).expect("station source"))
-            .expect("station design");
-    let gym = &design["gyms"][0];
-    let mut c = controller(&root, &runtime, gym, false);
-    let lenvi = point(&gym["trainers"][0]["at"]);
-    let jossa = point(&gym["trainers"][1]["at"]);
-    let avrin = point(&gym["leader_at"]);
-    assert!(!can_approach(&mut c, &runtime, avrin));
-    for id in [
-        "UPPER_LEFT",
-        "UPPER_MIDDLE",
-        "UPPER_RIGHT",
-        "LOWER_LEFT",
-        "LOWER_MIDDLE",
-        "LOWER_RIGHT",
-    ] {
-        touch_switch(&mut c, &runtime, gym, id);
-        assert_switches(&mut c, false, false);
-    }
-    interact(&mut c, &runtime, lenvi);
-    battle(&mut c, false);
-    finish(&mut c);
-    touch_switch(&mut c, &runtime, gym, "UPPER_LEFT");
-    assert_switches(&mut c, false, false);
-    interact(&mut c, &runtime, jossa);
-    battle(&mut c, false);
-    finish(&mut c);
-    touch_switch(&mut c, &runtime, gym, "UPPER_LEFT");
-    assert_switches(&mut c, true, false);
-    assert!(!can_approach(&mut c, &runtime, avrin));
-    c = continue_save(&mut c, &root, &runtime);
-    touch_switch(&mut c, &runtime, gym, "UPPER_RIGHT");
-    assert_switches(&mut c, false, false);
-    assert!(!can_approach(&mut c, &runtime, avrin));
-    touch_switch(&mut c, &runtime, gym, "UPPER_LEFT");
-    touch_switch(&mut c, &runtime, gym, "UPPER_MIDDLE");
-    assert_switches(&mut c, true, true);
-    interact(&mut c, &runtime, avrin);
-    battle(&mut c, false);
-    finish(&mut c);
-    assert!(c.shell.shell.session().state().badges.johto[2]);
-    let tm = &runtime.data().items["TM_THUNDERPUNCH"];
-    assert_eq!(c.shell.shell.session().state().bag.quantity(tm), 1);
-    for carpet in gym["exit_tiles_core"].as_array().expect("both exits") {
-        exit_and_reenter(&mut c, &runtime, gym, point(carpet));
-        assert_switches(&mut c, true, true);
-    }
-    c = continue_save(&mut c, &root, &runtime);
-    interact(&mut c, &runtime, avrin);
-    finish(&mut c);
-    assert_eq!(c.shell.shell.session().state().bag.quantity(tm), 1);
-}
-
-#[test]
-#[ignore = "requires the four-gym civic loop review pack"]
-fn st_paul_civic_loop_controller_pad_pairs_badge_and_returns() {
-    let (root, runtime, _) = load();
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../planning/minnesota/gyms/st-paul-civic-loop-v01.json");
-    let design: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("civic source"))
-        .expect("civic design");
-    let gym = &design["gyms"][0];
-    let mut c = controller(&root, &runtime, gym, false);
-    let leader = point(&gym["leader_at"]);
-    assert!(!can_approach(&mut c, &runtime, leader));
-    ride_lift(&mut c, &runtime, &gym["lifts"][3], 0);
-    c = continue_save(&mut c, &root, &runtime);
-    assert!(!can_approach(&mut c, &runtime, leader));
-    ride_lift(&mut c, &runtime, &gym["lifts"][3], 1);
-    ride_lift(&mut c, &runtime, &gym["lifts"][0], 0);
-    c = continue_save(&mut c, &root, &runtime);
-    assert_eq!(at(&mut c), point(&gym["lifts"][0]["ends_core"][1]));
-    interact(&mut c, &runtime, point(&gym["trainers"][0]["at"]));
-    battle(&mut c, false);
-    finish(&mut c);
-    assert!(!event(&c, "EVENT_MN_GYM_4_COURT_OPEN"));
-    ride_lift(&mut c, &runtime, &gym["lifts"][0], 1);
-    ride_lift(&mut c, &runtime, &gym["lifts"][0], 0);
-    ride_lift(&mut c, &runtime, &gym["lifts"][1], 0);
-    ride_lift(&mut c, &runtime, &gym["lifts"][1], 1);
-    ride_lift(&mut c, &runtime, &gym["lifts"][1], 0);
-    interact(&mut c, &runtime, point(&gym["trainers"][1]["at"]));
-    battle(&mut c, false);
-    finish(&mut c);
-    assert!(event(&c, "EVENT_MN_GYM_4_COURT_OPEN"));
-    ride_lift(&mut c, &runtime, &gym["lifts"][2], 0);
-    c = continue_save(&mut c, &root, &runtime);
-    ride_lift(&mut c, &runtime, &gym["lifts"][2], 1);
-    ride_lift(&mut c, &runtime, &gym["lifts"][2], 0);
-    interact(&mut c, &runtime, leader);
-    battle(&mut c, false);
-    finish(&mut c);
-    assert!(c.shell.shell.session().state().badges.johto[3]);
-    let tm = &runtime.data().items["TM_STEEL_WING"];
-    assert_eq!(c.shell.shell.session().state().bag.quantity(tm), 1);
-    ride_lift(&mut c, &runtime, &gym["lifts"][3], 1);
-    for carpet in gym["exit_tiles_core"].as_array().expect("both exits") {
-        exit_and_reenter(&mut c, &runtime, gym, point(carpet));
-        assert!(event(&c, "EVENT_MN_GYM_4_COURT_OPEN"));
-    }
-    c = continue_save(&mut c, &root, &runtime);
-    interact(&mut c, &runtime, leader);
-    finish(&mut c);
-    assert_eq!(c.shell.shell.session().state().bag.quantity(tm), 1);
-}
-
-#[test]
-#[ignore = "requires the four-gym civic loop review pack"]
-fn st_paul_civic_loop_controller_loss_keeps_grille_closed() {
-    let (root, runtime, _) = load();
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../planning/minnesota/gyms/st-paul-civic-loop-v01.json");
-    let design: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("civic source"))
-        .expect("civic design");
-    let gym = &design["gyms"][0];
-    let mut c = controller(&root, &runtime, gym, true);
-    ride_lift(&mut c, &runtime, &gym["lifts"][0], 0);
-    interact(&mut c, &runtime, point(&gym["trainers"][0]["at"]));
-    battle(&mut c, true);
-    finish(&mut c);
-    assert!(!event(&c, "EVENT_MN_GYM_4_TRAINER_1_DEFEATED"));
-    assert!(!event(&c, "EVENT_MN_GYM_4_COURT_OPEN"));
-    assert!(!c.shell.shell.session().state().badges.johto[3]);
-    assert_ne!(
-        c.snapshot().expect("loss recovery").overworld.map_name,
-        "MnStPaulGym"
-    );
-}
-
-#[test]
-#[ignore = "requires the four-gym civic loop review pack"]
-fn st_paul_civic_loop_controller_prior_badge_is_required() {
-    let (root, runtime, _) = load();
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../planning/minnesota/gyms/st-paul-civic-loop-v01.json");
-    let design: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("civic source"))
-        .expect("civic design");
-    let gym = &design["gyms"][0];
-    let mut c = controller(&root, &runtime, gym, false);
-    c.shell.shell.session_mut().state_mut().badges.johto[2] = false;
-    mark_runtime_snapshot_dirty(&mut c.shell);
-    ride_lift(&mut c, &runtime, &gym["lifts"][3], 0);
-    ride_lift(&mut c, &runtime, &gym["lifts"][2], 1);
-    interact(&mut c, &runtime, point(&gym["trainers"][1]["at"]));
-    battle(&mut c, false);
-    finish(&mut c);
-    assert!(!event(&c, "EVENT_MN_GYM_4_COURT_OPEN"));
-    ride_lift(&mut c, &runtime, &gym["lifts"][1], 1);
-    interact(&mut c, &runtime, point(&gym["trainers"][0]["at"]));
-    battle(&mut c, false);
-    finish(&mut c);
-    assert!(event(&c, "EVENT_MN_GYM_4_COURT_OPEN"));
-    ride_lift(&mut c, &runtime, &gym["lifts"][1], 0);
-    ride_lift(&mut c, &runtime, &gym["lifts"][2], 0);
-    interact(&mut c, &runtime, point(&gym["leader_at"]));
-    finish(&mut c);
-    assert!(!event(&c, "EVENT_MN_GYM_4_DEFEATED"));
-    assert!(!event(&c, "EVENT_MN_GYM_4_TM_RECEIVED"));
-    assert!(!c.shell.shell.session().state().badges.johto[3]);
-    assert!(c.snapshot().expect("prior badge refusal").battle.is_none());
 }
