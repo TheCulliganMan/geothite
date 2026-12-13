@@ -4,17 +4,17 @@
     <base href="/">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-    <title>North Star</title>
-    <meta name="application-name" content="North Star">
-    <meta name="apple-mobile-web-app-title" content="North Star">
-    <meta name="description" content="Play North Star. Choose your partner in Winona and take on eight gyms to reach the Pokémon League.">
+    <title>Northstar</title>
+    <meta name="application-name" content="Northstar">
+    <meta name="apple-mobile-web-app-title" content="Northstar">
+    <meta name="description" content="Play Northstar. Choose your partner in Winona and take on eight gyms to reach the Pokémon League.">
     <meta name="theme-color" content="#0b0f1b">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="color-scheme" content="dark">
     <meta name="referrer" content="no-referrer">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2372efc4' d='M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z'/%3E%3Cpath fill='%2316223a' d='M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4Z'/%3E%3Cpath fill='%23fff0a8' d='M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z'/%3E%3C/svg%3E">
     <script>
-      // In a North Star distribution only the shared navigation owns the player.
+      // In a Northstar distribution only the shared navigation owns the player.
       if (window === window.top && location.pathname === '/player.html') {
         location.replace('/' + location.search + (location.hash || '#play'));
       }
@@ -30,7 +30,7 @@
     <link rel="stylesheet" href="./northstar-player.css?v=20261212-frame">
   </head>
   <body>
-    <a class="wordmark" href="/" target="_blank" rel="noopener noreferrer" aria-label="North Star home (opens in a new tab)">
+    <a class="wordmark" href="/" target="_blank" rel="noopener noreferrer" aria-label="Northstar home (opens in a new tab)">
       <svg class="brand" viewBox="0 0 32 32" width="37" height="37" aria-hidden="true">
         <g id="northstar-mark">
           <path fill="#72efc4" d="M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z"/>
@@ -38,7 +38,7 @@
           <path fill="#fff0a8" d="M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z"/>
         </g>
       </svg>
-      <span>North Star</span>
+      <span>Northstar</span>
     </a>
     <a id="field-guide" href="https://geothite.ryanculligan.com/pokedex/" target="_blank" rel="noopener noreferrer" aria-label="Northwoods Pokédex (opens in a new tab)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/></svg>Pokédex
@@ -49,7 +49,7 @@
       <a href="/?view=tui" data-view="tui" title="Terminal view"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m3 5 5 5-5 5m7 0h7"/></svg>TUI</a>
       <button id="tui-style-toggle" type="button" hidden>Text</button>
     </nav>
-    <main id="game-stage" aria-label="North Star game">
+    <main id="game-stage" aria-label="Northstar game">
       <div id="game-screen">
         <canvas id="crystal-canvas" tabindex="0" aria-label="Game screen. Arrow keys or WASD move. X confirms. Z goes back or runs. Enter opens the game menu. Backspace is Select. Space opens chat."></canvas>
       </div>
@@ -208,7 +208,7 @@
           </g>
         </svg>
         <h1 class="game-title">
-          <span class="visually-hidden">North Star</span>
+          <span class="visually-hidden">Northstar</span>
           <svg viewBox="0 0 208 46" aria-hidden="true">
             <defs>
               <linearGradient id="ice" x2="0" y2="1">
@@ -218,15 +218,15 @@
               </linearGradient>
               <!-- Draw each letter on the same 18 by 20 grid. -->
               <g id="northstar-letters" fill-rule="evenodd" shape-rendering="crispEdges">
-                <path transform="translate(5)" d="M0 0h6v3h2v3h2v3h2v2h1V0h5v20h-6v-3h-2v-3H8v-3H6V9H5v11H0z"/>
-                <path transform="translate(26)" d="M0 4h2V2h2V0h10v2h2v2h2v12h-2v2h-2v2H4v-2H2v-2H0zM5 5v10h8V5z"/>
-                <path id="northstar-r" transform="translate(47)" d="M0 0h14v2h2v2h2v7h-2v2h-2v1h2v3h2v3h-6v-3h-2v-3H5v6H0zM5 5v5h8V5z"/>
-                <path id="northstar-t" transform="translate(68)" d="M0 0h18v5h-6v15H6V5H0z"/>
-                <path transform="translate(89)" d="M0 0h5v8h8V0h5v20h-5v-7H5v7H0z"/>
-                <path transform="translate(122)" d="M0 4h2V2h2V0h14v5H5v3h10v2h3v7h-2v2h-2v1H0v-5h13v-3H3v-2H0z"/>
-                <use href="#northstar-t" x="75"/>
-                <path transform="translate(164)" d="M0 6h2V3h2V1h2V0h6v1h2v2h2v3h2v14h-5v-5H5v5H0zM5 7v4h8V7h-2V5H7v2z"/>
-                <use href="#northstar-r" x="138"/>
+                <path transform="translate(11)" d="M0 0h6v3h2v3h2v3h2v2h1V0h5v20h-6v-3h-2v-3H8v-3H6V9H5v11H0z"/>
+                <path transform="translate(32)" d="M0 4h2V2h2V0h10v2h2v2h2v12h-2v2h-2v2H4v-2H2v-2H0zM5 5v10h8V5z"/>
+                <path id="northstar-r" transform="translate(53)" d="M0 0h14v2h2v2h2v7h-2v2h-2v1h2v3h2v3h-6v-3h-2v-3H5v6H0zM5 5v5h8V5z"/>
+                <path id="northstar-t" transform="translate(74)" d="M0 0h18v5h-6v15H6V5H0z"/>
+                <path transform="translate(95)" d="M0 0h5v8h8V0h5v20h-5v-7H5v7H0z"/>
+                <path transform="translate(116)" d="M0 4h2V2h2V0h14v5H5v3h10v2h3v7h-2v2h-2v1H0v-5h13v-3H3v-2H0z"/>
+                <use href="#northstar-t" x="63"/>
+                <path transform="translate(158)" d="M0 6h2V3h2V1h2V0h6v1h2v2h2v3h2v14h-5v-5H5v5H0zM5 7v4h8V7h-2V5H7v2z"/>
+                <use href="#northstar-r" x="126"/>
               </g>
             </defs>
             <g shape-rendering="crispEdges">
@@ -277,7 +277,7 @@
       </div>
     </fieldset>
     <dialog id="startup-error" aria-labelledby="error-title" aria-describedby="startup-error-message">
-      <h2 id="error-title">North Star couldn’t start</h2>
+      <h2 id="error-title">Northstar couldn’t start</h2>
       <p id="startup-error-message"></p>
       <button id="retry-start" class="primary" type="button">Try again</button>
     </dialog>
@@ -635,7 +635,7 @@
         touchControls.releaseAll();
         document.querySelector('#touch-controls').disabled = true;
         const loading = document.querySelector('#loading');
-        if (loading.hidden) document.querySelector('#error-title').textContent = 'North Star stopped responding';
+        if (loading.hidden) document.querySelector('#error-title').textContent = 'Northstar stopped responding';
         loading.hidden = true;
         const message = String(error?.message ?? error);
         document.querySelector('#startup-error-message').textContent = /Failed to fetch|NetworkError|Load failed/i.test(message)

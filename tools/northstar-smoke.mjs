@@ -79,9 +79,9 @@ async function checkDownloads(page, press, mobile) {
   await press(downloads);
   const links = group.locator('a[download]:visible');
   assert.deepEqual(await links.evaluateAll(items => items.map(item => item.pathname)), [
-    '/downloads/Geothite-Linux-x86_64.tar.gz',
-    '/downloads/Geothite-macOS.zip',
-    '/downloads/Geothite-Windows.zip',
+    '/downloads/Northstar-Linux-x86_64.run',
+    '/downloads/Northstar-macOS.pkg',
+    '/downloads/Northstar-Windows.exe',
   ]);
   assert.ok(await group.locator('a[href="/downloads/SHA256SUMS.txt"]').isVisible());
   if (verify && !mobile) {

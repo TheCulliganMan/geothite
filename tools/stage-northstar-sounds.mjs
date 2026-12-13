@@ -16,9 +16,9 @@ const ids = new Set();
 const lines = createInterface({ input: createReadStream(source), crlfDelay: Infinity });
 for await (const line of lines) {
   if (line.startsWith('<script type="application/json" id="catalog">')) {
-    page.push(line.replaceAll('"Minnesota Route ', '"North Star Route ')
-      .replaceAll('"place":"Minnesota"', '"place":"North Star"')
-      .replaceAll(' · Minnesota River Valley', ' · North Star River Valley'));
+    page.push(line.replaceAll('"Minnesota Route ', '"Northstar Route ')
+      .replaceAll('"place":"Minnesota"', '"place":"Northstar"')
+      .replaceAll(' · Minnesota River Valley', ' · Northstar River Valley'));
     continue;
   }
   if (!line.startsWith('<script type="application/octet-stream"')) {
@@ -50,9 +50,8 @@ const exported = page.join('\n').replace(bridge, '');
 if (!inlinePlayer.test(exported)) throw new Error('Missing Explorer player');
 // Match the Explorer's exact route search to the renamed location captions.
 const html = exported.replace(inlinePlayer, () => `<script>${player}</script>`)
-  .replace('<title>Northstar · ', '<title>North Star · ')
-  .replace('class="wordmark">Northstar<', 'class="wordmark">North Star<')
+  .replaceAll('North Star', 'Northstar')
   .replace('(?:minnesota )?route', '(?:north star )?route')
-  .replace("place==='Minnesota Route '", "place==='North Star Route '");
+  .replace("place==='Minnesota Route '", "place==='Northstar Route '");
 await writeFile(join(destination, 'index.html'), html.replace('</body>', bridge + '</body>'));
 console.log(`Linked ${ids.size} Explorer recordings`);

@@ -18,23 +18,23 @@ function openHome(t, path) {
   return window;
 }
 
-test('North Star is the single game title on the homepage, player and companion tabs', t => {
+test('Northstar is the single game title on the homepage, player and companion tabs', t => {
   const window = openHome(t, '/');
   const { document } = window;
-  assert.equal(document.title, 'North Star');
-  assert.equal(document.querySelector('h1').textContent.trim(), 'North Star');
-  assert.equal(document.querySelector('.brand').textContent.trim(), 'North Star');
+  assert.equal(document.title, 'Northstar');
+  assert.equal(document.querySelector('h1').textContent.trim(), 'Northstar');
+  assert.equal(document.querySelector('.brand').textContent.trim(), 'Northstar');
   for (const [hash, title] of [
-    ['#play', 'North Star'],
-    ['#pokedex', 'North Star · Northwoods Pokédex'],
-    ['#pokedex/effects', 'North Star · Pokédex sound effects'],
-    ['#home', 'North Star'],
+    ['#play', 'Northstar'],
+    ['#pokedex', 'Northstar · Northwoods Pokédex'],
+    ['#pokedex/effects', 'Northstar · Pokédex sound effects'],
+    ['#home', 'Northstar'],
   ]) {
     window.history.pushState(null, '', hash);
     window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     assert.equal(document.title, title);
   }
-  assert.equal(document.querySelector('iframe[data-section=play]').title, 'North Star');
+  assert.equal(document.querySelector('iframe[data-section=play]').title, 'Northstar');
 });
 
 test('the homepage offers three direct downloads and their checksums without starting the player', t => {
@@ -48,9 +48,9 @@ test('the homepage offers three direct downloads and their checksums without sta
   assert.deepEqual([...group.querySelectorAll('a[download]')].map(link => [
     link.querySelector('strong').textContent, link.getAttribute('href'),
   ]), [
-    ['Linux / Steam Deck', '/downloads/Geothite-Linux-x86_64.tar.gz'],
-    ['Mac', '/downloads/Geothite-macOS.zip'],
-    ['Windows', '/downloads/Geothite-Windows.zip'],
+    ['Linux / Steam Deck', '/downloads/Northstar-Linux-x86_64.run'],
+    ['Mac', '/downloads/Northstar-macOS.pkg'],
+    ['Windows', '/downloads/Northstar-Windows.exe'],
   ]);
   assert.ok(group.querySelector('a[href="/downloads/SHA256SUMS.txt"]'));
   assert.equal(document.querySelector('a[href="#atlas"], a[href="#studio"], a[href$="guide.pdf"]'), null);
@@ -72,8 +72,8 @@ test('staging hides missing downloads and preserves a verified set on checksum f
     return readFileSync(join(root, 'index.html.next'), 'utf8');
   };
   assert.match(stage(), /id="open-menu" hidden/);
-  const files = ['Geothite-0.1.0-linux-x86_64.tar.gz', 'Geothite-macOS.zip',
-    'Geothite-0.1.0-windows-x64.zip'].map(name => {
+  const files = ['Geothite-0.1.0-linux-x86_64.run', 'Northstar-macOS.pkg',
+    'Geothite-0.1.0-windows-x64.exe'].map(name => {
     const path = join(root, name);
     writeFileSync(path, name);
     writeFileSync(path + '.sha256', createHash('sha256').update(name).digest('hex') + '  ' + name + '\n');
@@ -93,7 +93,7 @@ test('staging hides missing downloads and preserves a verified set on checksum f
   writeFileSync(files[2], 'corrupt');
   assert.throws(() => run('downloads', root, ...files), /Checksum mismatch/);
   assert.equal(read('SHA256SUMS.txt'), manifest);
-  assert.equal(read('Geothite-Windows.zip'), 'Geothite-0.1.0-windows-x64.zip');
+  assert.equal(read('Northstar-Windows.exe'), 'Geothite-0.1.0-windows-x64.exe');
 });
 
 test('the 2D distribution keeps the requested save slot for old renderer links', t => {

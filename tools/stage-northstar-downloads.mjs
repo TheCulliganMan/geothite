@@ -8,16 +8,16 @@ import { basename, join } from 'node:path';
 const [site, linux, mac, windows] = process.argv.slice(2);
 const bundle = process.argv.length === 4 ? linux : null;
 if (!site || (!bundle && (!linux || !mac || !windows || process.argv.length !== 6))) {
-  throw new Error('Usage: node tools/stage-northstar-downloads.mjs SITE (VERIFIED_DIRECTORY | LINUX_TAR_GZ MAC_ZIP WINDOWS_ZIP)');
+  throw new Error('Usage: node tools/stage-northstar-downloads.mjs SITE (VERIFIED_DIRECTORY | LINUX_RUN MAC_PKG WINDOWS_EXE)');
 }
 const manifest = bundle
   ? (await readFile(join(bundle, 'SHA256SUMS.txt'), 'utf8')).trim().split(/\r?\n/)
   : null;
 
 const packages = [
-  [linux, 'Geothite-Linux-x86_64.tar.gz', /linux-x86_64\.tar\.gz$/i],
-  [mac, 'Geothite-macOS.zip', /macos\.zip$/i],
-  [windows, 'Geothite-Windows.zip', /windows(-x64)?\.zip$/i],
+  [linux, 'Northstar-Linux-x86_64.run', /linux-x86_64\.run$/i],
+  [mac, 'Northstar-macOS.pkg', /macos\.pkg$/i],
+  [windows, 'Northstar-Windows.exe', /windows(-x64)?\.exe$/i],
 ];
 const destination = join(site, 'downloads');
 await mkdir(destination, { recursive: true });

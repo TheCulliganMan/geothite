@@ -8,11 +8,9 @@ const [media, output, player] = process.argv.slice(2);
 for (const [tool, prepare] of [['atlas', atlasPage], ['studio', studioPage]]) {
   if (!existsSync(join(media, tool, 'index.html'))) continue;
   const page = prepare(readFileSync(join(media, tool, 'index.html'), 'utf8'))
-    .replace('<title>Northstar · ', '<title>North Star · ')
-    .replace('<span>Northstar</span>', '<span>North Star</span>')
-    .replace('Visit three Minnesota towns', 'Visit three North Star towns')
-    .replace('.download="Northstar - "', '.download="North Star - "')
-    .replaceAll('"room":"Minnesota"', '"room":"North Star"');
+    .replaceAll('North Star', 'Northstar')
+    .replace('Visit three Minnesota towns', 'Visit three Northstar towns')
+    .replaceAll('"room":"Minnesota"', '"room":"Northstar"');
   writeFileSync(join(output, 'northstar', tool, 'index.html'), page);
 }
 
@@ -30,10 +28,9 @@ if (html.includes('<title>Northstar · Minnesota</title>')) {
   const template = readFileSync(new URL('../web-client/index.html', import.meta.url), 'utf8');
   const logo = /<h1 class="game-title">[\s\S]*?<\/h1>/;
   html = html.replace(logo, template.match(logo)[0])
-    .replace('Northstar · Minnesota', 'North Star')
-    .replace('Play Northstar in Minnesota', 'Play North Star')
-    .replaceAll('Minnesota Pokédex', 'Northwoods Pokédex')
-    .replaceAll(/(>|aria-label="|content="|textContent = ')Northstar\b/g, '$1North Star');
+    .replace('Northstar · Minnesota', 'Northstar')
+    .replace('Play Northstar in Minnesota', 'Play Northstar')
+    .replaceAll('Minnesota Pokédex', 'Northwoods Pokédex');
 }
 writeFileSync(join(output, 'player.html.next'),
   html.replaceAll('href="https://geothite.ryanculligan.com/pokedex/"', 'href="/#pokedex"'));

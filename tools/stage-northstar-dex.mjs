@@ -143,7 +143,7 @@ function addSounds(document) {
 // Older exports supply the card labels, region options and species copy.
 // Keep filter values, links and embedded data intact across editions.
 function updateRegion(document) {
-  const rename = value => value.replace(/\bMinnesota\b/g, 'North Star');
+  const rename = value => value.replace(/\bMinnesota\b/g, 'Northstar');
   const text = document.createTreeWalker(document, document.defaultView.NodeFilter.SHOW_TEXT);
   while (text.nextNode()) {
     const node = text.currentNode;
