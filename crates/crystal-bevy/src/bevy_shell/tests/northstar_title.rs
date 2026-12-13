@@ -233,7 +233,15 @@ fn northstar_modeled_opening_surfaces() {
         app.world_mut().resource_mut::<VoxelViewSettings>().enabled = false;
         let (_, flat) = capture(&mut app, &format!("classic-welcome-{index}"));
         assert_eq!(pixels[text..], flat[text..], "preserve dialogue window");
-        assert!(northstar_changed_pixels(&pixels[..text], &flat[..text]) > 5000);
+        // The customized player shares the backdrop in both views.
+        // Compare the portrait itself instead of counting background pixels.
+        let face = (48, 16, 64, 72);
+        let modeled = northstar_title_region(&moved, face);
+        let classic = northstar_title_region(&flat, face);
+        assert!(
+            northstar_changed_pixels(&modeled, &classic) > 100,
+            "{sprite}"
+        );
         app.world_mut().resource_mut::<VoxelViewSettings>().enabled = true;
     }
 }
