@@ -6,6 +6,10 @@ on:
         description: Expected release SHA-256 for Northstar-macOS.pkg
         required: true
         type: string
+      rebuild:
+        description: Repackage the verified app with Apple pkgbuild
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -16,12 +20,25 @@ jobs:
       - name: Verify published installer on an isolated Mac
         env:
           EXPECTED: ${{ inputs.sha256 }}
+          REBUILD: ${{ inputs.rebuild }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
           curl -fSL --retry 2 https://geothite.ryanculligan.com/downloads/Northstar-macOS.pkg -o game.pkg
           echo "$EXPECTED  game.pkg" | shasum -a 256 -c -
+          if [[ "$REBUILD" == true ]]; then
+            xar -xf game.pkg Payload
+            mkdir root
+            (cd root && gzip -dc ../Payload | cpio -idm)
+            codesign --verify --strict --verbose=2 root/Northstar.app
+            pkgbuild --root root --install-location /Applications \
+              --identifier com.ryanculligan.northstar --version 2026.12.13.1 \
+              --ownership recommended component.pkg
+            productbuild --package component.pkg Northstar-macOS.pkg
+            cp Northstar-macOS.pkg game.pkg
+            shasum -a 256 game.pkg
+          fi
           pkgutil --check-signature game.pkg || echo "::warning::Package signature not trusted"
           pkgutil --expand-full game.pkg expanded
           test ! -e /Applications/Northstar.app
@@ -37,3 +54,11 @@ jobs:
           grep -q data-pixels-only player.html
           curl -fsS http://127.0.0.1:43683/crystal-bevy_bg.wasm -o /dev/null
           curl -fsS http://127.0.0.1:43683/v1/clock
+      - uses: actions/upload-artifact@v4
+        if: inputs.rebuild
+        with:
+          name: Northstar-macOS
+          path: ${{ runner.temp }}/Northstar-macOS.pkg
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
