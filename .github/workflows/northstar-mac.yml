@@ -45,7 +45,7 @@ jobs:
           sudo installer -verboseR -pkg game.pkg -target /
           app=/Applications/Northstar.app
           codesign --verify --strict --verbose=2 "$app"
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/NorthStar"
+          lipo "$app/Contents/MacOS/NorthStar" -verify_arch arm64 x86_64
           "$app/Contents/MacOS/NorthStar" --check-installation
           "$app/Contents/MacOS/NorthStar" --serve &
           pid=$!

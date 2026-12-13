@@ -60,7 +60,22 @@ cat > pkg/PackageInfo <<EOF
   <payload installKBytes="$(du -sk mac | cut -f1)" numberOfFiles="$(find mac | wc -l)"/>
 </pkg-info>
 EOF
-bsdtar --format xar -cf Northstar-macOS.pkg -C pkg PackageInfo Bom Payload
+# Payload is already a gzip-compressed cpio stream. Apple Installer reads
+# that stream directly, so it must not have a second XAR compression layer.
+bsdtar --format xar --options xar:compression=none -cf Northstar-macOS.pkg -C pkg PackageInfo Bom Payload
+python3 - <<'PY'
+import struct
+import xml.etree.ElementTree as xml
+import zlib
+
+with open("Northstar-macOS.pkg", "rb") as archive:
+    header = struct.unpack(">4sHHQQI", archive.read(28))
+    toc = xml.fromstring(zlib.decompress(archive.read(header[3])))
+    payload = toc.find("toc/file[name='Payload']/data")
+    archive.seek(int(payload.findtext("offset")), 1)
+    if archive.read(2) != b"\x1f\x8b":
+        raise SystemExit("Mac installer requires a directly readable gzip payload")
+PY
 
 # A user-local self-extractor also works on SteamOS with a read-only system.
 tar xzf "$input/Geothite-Linux-x86_64.tar.gz" Geothite/Geothite Geothite/core-modular.crystalpack Geothite/LICENSE Geothite/geothite.png
