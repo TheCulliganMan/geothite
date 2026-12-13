@@ -15,6 +15,12 @@ use crystal_bevy::{
 use crystal_core::save::SAVE_EXTENSION;
 use crystal_runtime::CrystalRuntime;
 
+#[cfg(all(
+    feature = "standalone",
+    any(target_os = "macos", test),
+    not(target_arch = "wasm32")
+))]
+mod desktop_import;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop_paths;
 #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
@@ -153,6 +159,9 @@ fn run_native() -> Result<()> {
         &pack_directory,
         automatic_save_slot,
     )?;
+    #[cfg(all(feature = "standalone", target_os = "macos"))]
+    let save_available =
+        save_available || (automatic_save_slot && desktop_import::import(&runtime, destination)?);
     let start = match args.load_save {
         Some(save_path) => BevyShellStart::LoadSave { save_path },
         None => BevyShellStart::Title {

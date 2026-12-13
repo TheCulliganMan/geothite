@@ -11,6 +11,8 @@ from desktop import sha256
 
 PUBLIC = bytes.fromhex("930d10b22be07279833860323829f49ff79bd8100b18cc21f09197263a710ff7")
 PACK = "core-modular.crystalpack"
+# Save slots include this digest. Certify migration before changing the baseline.
+SAVE_COMPATIBLE_PACK = "87003f433de086ce71522ebdb508448fa4bd885e13d19ee169c93f4cf2a93239"
 FILES = {
     "windows": ["Northstar.exe", PACK],
     "linux": ["Northstar", PACK],
@@ -26,6 +28,8 @@ def openssl(*args):
 
 
 def publish(source, destination, key, version):
+    if sha256(source / PACK) != SAVE_COMPATIBLE_PACK:
+        raise ValueError("New save identity requires a verified migration before publishing")
     if len(str(version)) != 10 or version < 1:
         raise ValueError("Use the ten-digit NORTHSTAR_RELEASE compiled into the game")
     public = openssl("pkey", "-in", key, "-pubout", "-outform", "DER")
