@@ -1,6 +1,6 @@
 //! Inward geological slopes inside permanent native rock footprints.
 use bevy::prelude::Vec2;
-use crystal_render_api::{VisualSourceRegion, VisualTile};
+use crystal_render_api::{VisualSourceRegion, VisualTile, VisualTileSource};
 
 use super::GridGeometry;
 use super::{cave_cliff, outdoor_mountains};
@@ -60,6 +60,125 @@ pub(super) fn height(
     } else {
         body
     }
+}
+
+// The five rock blocks beside Minneapolis's waterfall form a straight
+// west bank and an L-shaped east bank. Include the joins at row 16 and
+// column 76 in the relief. The outer rim stays on the native mountain toe.
+fn waterfall_shelf([x, z]: [i32; 2]) -> Option<f32> {
+    let row = usize::try_from(z - 13).ok()?;
+    let west = [
+        [0.72, 1.02, 1.08],
+        [0.98, 1.43, 1.58],
+        [1.05, 1.54, 1.44],
+        [0.91, 1.36, 1.29],
+        [0.86, 1.31, 1.32],
+        [0.95, 1.19, 1.24],
+        [0.64, 0.80, 0.95],
+    ];
+    let east = [
+        [1.00, 0.94, 0.76],
+        [1.29, 1.14, 0.85],
+        [1.22, 1.31, 0.93],
+        [1.57, 1.41, 1.04],
+        [1.58, 1.49, 1.28],
+        [1.31, 1.35, 1.34],
+        [0.91, 1.02, 0.85],
+    ];
+    let bend = [
+        [0.90, 1.04, 0.97, 0.64],
+        [1.21, 1.26, 1.08, 0.73],
+        [0.78, 0.98, 0.89, 0.62],
+    ];
+    match x {
+        61..=63 => Some(west.get(row)?[(x - 61) as usize]),
+        73..=75 => Some(east.get(row)?[(x - 73) as usize]),
+        76..=79 if row >= 4 => Some(bend.get(row - 4)?[(x - 76) as usize]),
+        _ => None,
+    }
+}
+
+// Isolated shore rocks are only four source cells wide. A
+// distance-to-edge ridge there has just one peak. Set the
+// nine interior corners of each rock to an uneven, weathered shelf and
+// leave every perimeter vertex on the shared mountain toe.
+pub(super) fn lakeside_outcrop(
+    point: Vec2,
+    origin: [i32; 2],
+    regions: &[VisualSourceRegion],
+    cell: &VisualTileSource,
+) -> Option<f32> {
+    if cell.metatile_id != 0x0a {
+        return None;
+    }
+    let col = usize::from(cell.subtile_column);
+    let row = usize::from(cell.subtile_row);
+    let native = [
+        [0x2b, 0x2c, 0x2c, 0x2d],
+        [0x3b, 0x3c, 0x3c, 0x3d],
+        [0x3b, 0x3c, 0x3c, 0x3d],
+        [0x4b, 0x4c, 0x4c, 0x4d],
+    ];
+    if cell.tile_index != *native.get(row)?.get(col)? {
+        return None;
+    }
+    let (p, map) = source_location(point, origin, regions);
+    let base = [p.x as i32 - col as i32, p.y as i32 - row as i32];
+    if map == Some("MnMinneapolis")
+        && cell.tileset_id.as_ref() == "johto_modern"
+        && matches!(base, [60 | 72, 12 | 16] | [76, 16])
+    {
+        return waterfall_shelf([p.x as i32, p.y as i32]);
+    }
+    let col = col.checked_sub(1)?;
+    let row = row.checked_sub(1)?;
+    // First Light's single-block WALL drawings at the water. Match the
+    // source address so inland blocks and contiguous ridges keep their
+    // relief even when the neighboring rock is outside the streamed grid.
+    let shape = match (map?, cell.tileset_id.as_ref(), base) {
+        ("MnGrandMarais", "johto", [20, 36]) | ("MnLakeItasca", "johto", [68, 20]) => 0,
+        ("MnGrandMarais", "johto", [68, 44]) | ("MnMilleLacs", "johto", [68, 56]) => 1,
+        ("MnGrandMarais", "johto", [68, 60]) | ("MnMinneapolis", "johto_modern", [28, 68]) => 2,
+        (
+            "MnDuluth",
+            "johto_modern",
+            [244, 40]
+            | [240, 80]
+            | [192, 92]
+            | [240, 92]
+            | [124, 96]
+            | [144, 100]
+            | [192, 104]
+            | [240, 104]
+            | [124, 112]
+            | [196, 120]
+            | [240, 120]
+            | [60, 124]
+            | [56, 132]
+            | [220, 132]
+            | [156, 136]
+            | [180, 136]
+            | [52, 140]
+            | [188, 140]
+            | [8, 152]
+            | [160, 152]
+            | [228, 152]
+            | [168, 156]
+            | [12, 164]
+            | [48, 168]
+            | [244, 168]
+            | [36, 172]
+            | [216, 172]
+            | [220, 176],
+        ) => (base[0] + 2 * base[1]) / 4 % 3,
+        _ => return None,
+    };
+    let heights = match shape {
+        0 => [[0.84, 1.32, 1.25], [0.93, 1.27, 1.12], [0.72, 0.86, 0.62]],
+        1 => [[0.70, 0.82, 0.97], [1.23, 1.14, 0.96], [1.17, 1.01, 0.65]],
+        _ => [[1.28, 1.11, 0.76], [1.38, 1.26, 0.83], [0.88, 0.96, 0.73]],
+    };
+    Some(heights[row][col])
 }
 
 impl Field {
@@ -201,6 +320,115 @@ mod tests {
                 origin_z: 0.,
             },
         )
+    }
+
+    #[test]
+    fn marais_outcrops_stay_low_on_their_own_native_inner_corners() {
+        let shift = IVec2::new(14, -12);
+        let mut region = VisualSourceRegion {
+            map_id: "MnGrandMarais".into(),
+            origin: shift,
+            size: UVec2::new(80, 76),
+        };
+        let mut rock = super::super::tests::source_with_tile(0x0a, 1, 1, 0x3c);
+        rock.tileset_id = "johto".into();
+        let drawing = [
+            [0x2b, 0x2c, 0x2c, 0x2d],
+            [0x3b, 0x3c, 0x3c, 0x3d],
+            [0x3b, 0x3c, 0x3c, 0x3d],
+            [0x4b, 0x4c, 0x4c, 0x4d],
+        ];
+        for base in [IVec2::new(20, 36), IVec2::new(68, 44), IVec2::new(68, 60)] {
+            let mut heights = Vec::new();
+            for (row, glyphs) in drawing.iter().enumerate() {
+                for (col, &glyph) in glyphs.iter().enumerate() {
+                    rock.subtile_column = col as u8;
+                    rock.subtile_row = row as u8;
+                    rock.tile_index = glyph;
+                    let point = Vec2::new(col as f32, row as f32);
+                    let sample = lakeside_outcrop(
+                        point,
+                        (base + shift).to_array(),
+                        std::slice::from_ref(&region),
+                        &rock,
+                    );
+                    if col == 0 || row == 0 {
+                        assert_eq!(sample, None);
+                    } else {
+                        heights.push(sample.expect("interior bedrock"));
+                    }
+                }
+            }
+            assert!(heights.iter().all(|h| (0.5..1.5).contains(h)));
+            assert!(heights.iter().any(|&h| h > heights[4]));
+        }
+        let point = Vec2::splat(3.);
+        let origin = (IVec2::new(68, 60) + shift).to_array();
+        assert_eq!(
+            lakeside_outcrop(point, [0, 0], std::slice::from_ref(&region), &rock),
+            None
+        );
+        rock.tile_index = 0x14;
+        assert_eq!(
+            lakeside_outcrop(point, origin, std::slice::from_ref(&region), &rock),
+            None
+        );
+        rock.tile_index = 0x4d;
+        region.map_id = "MnDuluth".into();
+        assert_eq!(lakeside_outcrop(point, origin, &[region], &rock), None);
+    }
+
+    #[test]
+    fn minneapolis_waterfall_has_two_coherent_banks_and_an_open_channel() {
+        let regions = [VisualSourceRegion {
+            map_id: "MnMinneapolis".into(),
+            origin: IVec2::new(-16, 8),
+            size: UVec2::new(160, 128),
+        }];
+        let mut rock = super::super::tests::source_with_tile(0x0a, 2, 0, 0x2c);
+        rock.tileset_id = "johto_modern".into();
+        let sample = |x, z, cell: &VisualTileSource| {
+            let origin = IVec2::new(x, z) + regions[0].origin;
+            lakeside_outcrop(Vec2::ZERO, origin.to_array(), &regions, cell)
+        };
+        for x in [62, 74] {
+            let join = sample(x, 16, &rock).expect("shared north-south seam");
+            assert!((1.0..1.6).contains(&join));
+            assert_eq!(sample(x, 12, &rock), None);
+        }
+        assert_eq!(sample(66, 16, &rock), None);
+        rock.subtile_column = 0;
+        rock.subtile_row = 2;
+        rock.tile_index = 0x3b;
+        assert!(sample(76, 18, &rock).is_some());
+        assert_eq!(sample(76, 14, &rock), None);
+        rock.tile_index = 0x14;
+        assert_eq!(sample(76, 18, &rock), None);
+    }
+
+    #[test]
+    fn lakeside_outcrops_require_the_native_town_drawing_at_the_shore() {
+        for (map, family, base) in [
+            ("MnLakeItasca", "johto", [68, 20]),
+            ("MnMilleLacs", "johto", [68, 56]),
+            ("MnMinneapolis", "johto_modern", [28, 68]),
+            ("MnDuluth", "johto_modern", [244, 40]),
+            ("MnDuluth", "johto_modern", [220, 176]),
+        ] {
+            let regions = [VisualSourceRegion {
+                map_id: map.into(),
+                origin: IVec2::ZERO,
+                size: UVec2::splat(256),
+            }];
+            let mut rock = super::super::tests::source_with_tile(0x0a, 2, 2, 0x3c);
+            rock.tileset_id = family.into();
+            let point = Vec2::splat(2.);
+            let cap = lakeside_outcrop(point, base, &regions, &rock).expect("lake rock");
+            assert!((0.5..1.5).contains(&cap));
+            assert_eq!(lakeside_outcrop(point, [0, 0], &regions, &rock), None);
+            rock.tileset_id = "kanto".into();
+            assert_eq!(lakeside_outcrop(point, base, &regions, &rock), None);
+        }
     }
 
     #[test]

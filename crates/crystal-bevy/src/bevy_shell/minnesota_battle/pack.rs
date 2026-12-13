@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use crystal_runtime::{RuntimeItemCatalogSnapshot, RuntimeShellSnapshot};
 
 use super::super::{
-    BevyRuntimeShell, FieldPackPocket, keepsakes_tactics, normalize_boot_text,
+    BevyRuntimeShell, FieldPackPocket, capture_art, keepsakes_tactics, normalize_boot_text,
     source_type_display_name, strict_readonly_cursor_index, visible_field_pack_action_label,
     visible_selected_pack_item_actions, wrap_boot_text_for_box,
 };
@@ -36,7 +36,12 @@ pub(in crate::bevy_shell) fn render(
     };
     let mut panel = Panel::new(160, 144);
     panel.rect(0, 0, 160, 144, NIGHT);
-    header(&mut panel, heading, index, accent);
+    let balls = matches!(pocket, FieldPackPocket::Balls);
+    let preview = items
+        .get(selected)
+        .filter(|_| balls)
+        .map(|(id, _)| id.as_str());
+    header(&mut panel, heading, index, accent, preview);
     let total = items.len() + 1; // The final row always belongs to Cancel.
     let count = (total - first).min(ROWS);
     if let Some(scene) = backdrop {
@@ -49,7 +54,15 @@ pub(in crate::bevy_shell) fn render(
     for i in first..first + count {
         let y = TOP + (i - first) * STRIDE;
         let Some((id, quantity)) = items.get(i) else {
-            row(&mut panel, y, "CANCEL", None, selected == i, false, true);
+            row(
+                &mut panel,
+                y,
+                "CANCEL",
+                None,
+                None,
+                (selected == i).then_some(false),
+                true,
+            );
             continue;
         };
         let item = snapshot
@@ -67,9 +80,9 @@ pub(in crate::bevy_shell) fn render(
             &mut panel,
             y,
             &name,
+            balls.then_some(id.as_str()),
             stack.then_some(*quantity),
-            selected == i,
-            picking,
+            (selected == i).then_some(picking),
             item.battle_usable,
         );
         if i == selected {
@@ -129,7 +142,7 @@ pub(in crate::bevy_shell) fn render(
     Ok(panel)
 }
 
-fn header(panel: &mut Panel, title: &str, index: usize, accent: Ink) {
+fn header(panel: &mut Panel, title: &str, index: usize, accent: Ink, ball: Option<&str>) {
     panel.rect(0, 0, 160, 16, EDGE);
     panel.rect(0, 15, 160, 1, SLATE);
     panel.rect(0, 15, 40, 1, accent);
@@ -149,7 +162,11 @@ fn header(panel: &mut Panel, title: &str, index: usize, accent: Ink) {
     panel.rect(6, 21, 29, 33, LAKE);
     panel.rect(9, 53, 23, 1, accent);
     panel.rect(12, 49, 17, 2, NIGHT);
-    pack_art::icon(panel, 8, 25, index);
+    if let Some(ball) = ball {
+        capture_art::icon(&mut panel.pixels, ball, 9, 25, 23);
+    } else {
+        pack_art::icon(panel, 8, 25, index);
+    }
     panel.rect(40, TOP, 1, ROWS * STRIDE - 1, LAKE);
 }
 
@@ -235,30 +252,41 @@ fn row(
     panel: &mut Panel,
     y: usize,
     name: &str,
+    ball: Option<&str>,
     stack: Option<u16>,
-    selected: bool,
-    picking: bool,
+    selection: Option<bool>,
     usable: bool,
 ) {
-    let (face, text, edge) = match (selected, picking) {
-        (true, false) => (GOLD, NIGHT, SUN),
-        (true, true) => (MINT, NIGHT, PAPER),
-        _ => (LAKE, if usable { PAPER } else { [186, 203, 215] }, SLATE),
+    let (face, text, edge) = match selection {
+        Some(false) => (GOLD, NIGHT, SUN),
+        Some(true) => (MINT, NIGHT, PAPER),
+        None => (LAKE, if usable { PAPER } else { [186, 203, 215] }, SLATE),
     };
     panel.rect(ROW_LEFT + 1, y, 110, 13, face);
     panel.rect(ROW_LEFT, y + 1, 112, 11, face);
     panel.rect(ROW_LEFT + 2, y, 108, 1, edge);
-    if selected {
+    if let Some(picking) = selection {
         panel.label(45, y + 3, if picking { "<" } else { ">" }, text);
     }
     let mut end = 153;
     if let Some(qty) = stack {
         let amount = format!("×{qty}");
         end -= amount.chars().count() * 6;
-        panel.label(end, y + 3, &amount, if selected { PINE } else { SKY });
+        panel.label(
+            end,
+            y + 3,
+            &amount,
+            if selection.is_some() { PINE } else { SKY },
+        );
         end -= 2;
     }
-    panel.label(52, y + 3, &clipped(name, (end - 52) / 6), text);
+    let left = if let Some(ball) = ball {
+        capture_art::icon(&mut panel.pixels, ball, 52, y + 1, 12);
+        66
+    } else {
+        52
+    };
+    panel.label(left, y + 3, &clipped(name, (end - left) / 6), text);
 }
 
 fn action_button(panel: &mut Panel, y: usize, label: &str, selected: bool) {
@@ -311,9 +339,9 @@ mod tests {
                 &mut panel,
                 19,
                 "A VERY LONG POKÉMON ITEM",
+                None,
                 Some(quantity),
-                true,
-                true,
+                Some(true),
                 true,
             );
             action_button(&mut panel, 57, "USE", true);

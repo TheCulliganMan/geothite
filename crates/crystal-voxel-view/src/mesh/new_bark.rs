@@ -973,6 +973,7 @@ fn complete_mixed_tree(
     let origins: &[(u8, u8)] = match (first.tileset_id.as_ref(), first.metatile_id) {
         ("johto", block) => mixed_tree_origins(block),
         ("johto_modern", 0x2f) => &[(0, 0), (2, 0)],
+        ("johto_modern", 0x37) => &[(0, 0)],
         ("johto_modern", 0x3b) => &[(0, 2), (2, 2)],
         _ => &[],
     };
@@ -1001,7 +1002,16 @@ pub(super) fn tree_placements(
     if !supports_grove(map) {
         return result;
     }
+    let minnesota = crate::minnesota::outdoors(map);
     for tile in cells {
+        // The lone northwest crown was verified on Minnesota's modern
+        // sheet. Leave other regions' mixed-block selections intact.
+        if !minnesota
+            && tile.source.metatile_id == 0x37
+            && tile.source.tileset_id.as_ref() == "johto_modern"
+        {
+            continue;
+        }
         let placement = TreePlacement {
             column: tile.column as usize,
             row: tile.row as usize,
@@ -2930,6 +2940,36 @@ struct GroundShadow {
     trunk_center: Option<[f32; 2]>,
 }
 
+// Build the contact-shading index and mark the verified lawn under each
+// tree in the same pass. Partial cells take shade but keep their material.
+fn index_ground_shadows(
+    shadows: &[GroundShadow],
+    materials: &mut [Option<GroundMaterial>],
+    geometry: &GridGeometry,
+) -> Vec<Vec<usize>> {
+    let mut cells = vec![Vec::new(); geometry.width * geometry.height];
+    for (index, shadow) in shadows.iter().enumerate() {
+        let [w, e, n, s] = shadow.bounds;
+        let column = |x: f32| ((x - geometry.origin_x) / geometry.tile_width).floor() as usize;
+        let row = |z: f32| ((z - geometry.origin_z) / geometry.tile_height).floor() as usize;
+        let east = column(e).saturating_add(1).min(geometry.width);
+        let south = row(s).saturating_add(1).min(geometry.height);
+        for y in row(n)..south {
+            for x in column(w)..east {
+                let cell = y * geometry.width + x;
+                cells[cell].push(index);
+                if shadow.tree {
+                    let (x0, x1, z0, z1) = geometry.bounds(x, y);
+                    if x0 >= w && x1 <= e && z0 >= n && z1 <= s {
+                        materials[cell] = Some(GroundMaterial::Lawn);
+                    }
+                }
+            }
+        }
+    }
+    cells
+}
+
 impl GroundShadow {
     fn darkness(self, p: [f32; 3], geometry: &GridGeometry) -> f32 {
         let [w, e, n, s] = self.bounds;
@@ -3167,27 +3207,6 @@ impl<'a> GroundFinish<'a> {
                 trunk_center: None,
             });
         }
-        let mut shadow_cells = vec![Vec::new(); geometry.width * geometry.height];
-        for (index, shadow) in shadows.iter().enumerate() {
-            let [w, e, n, s] = shadow.bounds;
-            let x0 = ((w - geometry.origin_x) / geometry.tile_width)
-                .floor()
-                .max(0.0) as usize;
-            let x1 = ((e - geometry.origin_x) / geometry.tile_width)
-                .floor()
-                .max(0.0) as usize;
-            let y0 = ((n - geometry.origin_z) / geometry.tile_height)
-                .floor()
-                .max(0.0) as usize;
-            let y1 = ((s - geometry.origin_z) / geometry.tile_height)
-                .floor()
-                .max(0.0) as usize;
-            for y in y0..=y1.min(geometry.height.saturating_sub(1)) {
-                for x in x0..=x1.min(geometry.width.saturating_sub(1)) {
-                    shadow_cells[y * geometry.width + x].push(index);
-                }
-            }
-        }
         let mut materials: Vec<_> = cells
             .iter()
             .map(|t| outdoor_material(owner(t.column as usize, t.row as usize), &t.source))
@@ -3226,19 +3245,7 @@ impl<'a> GroundFinish<'a> {
                 ledge_approach::cap_heights(&cell.source, cap_shapes[i], geometry.tile_height)
                     .unwrap_or([shapes[i].surface_height(geometry.tile_height); 4]);
         }
-        // Modeled trees retain their verified lawn underlay. This also blends
-        // the rectangular source plot into a neighboring path.
-        for shadow in shadows.iter().filter(|s| s.tree) {
-            let [w, e, n, s] = shadow.bounds;
-            for row in 0..geometry.height {
-                for col in 0..geometry.width {
-                    let (x0, x1, z0, z1) = geometry.bounds(col, row);
-                    if x0 >= w && x1 <= e && z0 >= n && z1 <= s {
-                        materials[row * geometry.width + col] = Some(GroundMaterial::Lawn);
-                    }
-                }
-            }
-        }
+        let shadow_cells = index_ground_shadows(&shadows, &mut materials, geometry);
         // Ecruteak's residential courtyards continue the town's earth right
         // up to the walls, including the borrowed floor beneath nearby trees.
         // This is terrain styling; the shared house and tree assets stay shared.
@@ -3336,7 +3343,8 @@ impl<'a> GroundFinish<'a> {
                 }
                 flags
             });
-        let blend = ground_blend::GroundBlend::at_corners(&materials, &heights, geometry);
+        let blend =
+            ground_blend::GroundBlend::at_owned_corners(&materials, &heights, geometry, owner);
         Self {
             cerulean_pool: map == "CeruleanGym",
             tower_courtyard,
@@ -5335,6 +5343,65 @@ mod tests {
             ));
         }
     }
+    #[test]
+    fn staples_corner_crown_keeps_three_quadrants_of_open_lawn() {
+        let mut sources = Vec::new();
+        for y in 0..4 {
+            for x in 0..4 {
+                let tile = if x < 2 && y < 2 {
+                    [[0x1e, 0x1f], [0x3e, 0x3f]][y][x]
+                } else {
+                    5
+                };
+                let mut source = source_with_tile(0x37, x as u8, y as u8, tile);
+                source.tileset_id = "johto_modern".into();
+                sources.push(source);
+            }
+        }
+        let mut f = frame(4, 4, sources);
+        f.map_id = "MnStaplesRailJunction".into();
+        let g = geometry(&f);
+        let cells = f.tiles.iter().collect::<Vec<_>>();
+        let plots = tree_placements(&f.map_id, &cells, &g);
+        assert_eq!(plots.len(), 1);
+        assert_eq!((plots[0].column, plots[0].row), (0, 0));
+        assert!(tree_placements("AzaleaTown", &cells, &g).is_empty());
+        let shapes = cells
+            .iter()
+            .map(|c| shape_for_source(&c.source))
+            .collect::<Vec<_>>();
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![None; 16],
+            footing_heights: vec![0.; 16],
+            ..Default::default()
+        };
+        let mut claimed = [false; 16];
+        let grove = claim_grove(
+            &mut mesh,
+            &cells,
+            &shapes,
+            &g,
+            &f.map_id,
+            plots[0],
+            &mut claimed,
+            [0, 0],
+        )
+        .expect("northwest tree over a lawn sample");
+        grove.append(&mut mesh);
+        assert_eq!(claimed, std::array::from_fn(|i| matches!(i, 0 | 1 | 4 | 5)));
+        assert!(mesh.solid.positions.iter().any(|p| p[1] > 1.));
+        let (u0, u1, v0, v1) = g.uv(2, 0);
+        assert!(
+            mesh.textured
+                .uvs
+                .iter()
+                .all(|[u, v]| (u0..=u1).contains(u) && (v0..=v1).contains(v))
+        );
+        f.tiles[5].source.tile_index = 5;
+        let clipped = f.tiles.iter().collect::<Vec<_>>();
+        assert!(tree_placements(&f.map_id, &clipped, &g).is_empty());
+    }
+
     #[test]
     fn modern_mixed_small_trees_replace_both_complete_phases_without_source_cards() {
         let sources = (0..4)
@@ -8041,6 +8108,49 @@ mod tests {
         );
         assert!(mesh.solid.positions.is_empty());
         assert!(claims.iter().all(|&claimed| !claimed));
+    }
+
+    #[test]
+    fn indexed_tree_underlay_matches_full_scan_at_clipped_and_partial_plots() {
+        let g = GridGeometry {
+            width: 128,
+            height: 96,
+            tile_width: 8.,
+            tile_height: 6.,
+            origin_x: -47.5,
+            origin_z: -12.25,
+        };
+        let mut shadows = Vec::new();
+        for row in (0..g.height).step_by(4) {
+            for col in (0..g.width).step_by(4) {
+                let (x, _, z, _) = g.bounds(col, row);
+                shadows.push(GroundShadow {
+                    bounds: [x - 3., x + 16., z + 0.25, z + 19.],
+                    tree: col % 12 != 0,
+                    trunk_center: None,
+                });
+            }
+        }
+        let (x, _, z, _) = g.bounds(g.width - 1, g.height - 1);
+        shadows.push(GroundShadow {
+            bounds: [x, x + 40., z, z + 30.],
+            tree: true,
+            trunk_center: None,
+        });
+        let mut materials = vec![Some(GroundMaterial::Path); g.width * g.height];
+        let cells = index_ground_shadows(&shadows, &mut materials, &g);
+        assert!(cells.iter().map(Vec::len).sum::<usize>() <= 16 * shadows.len());
+        let mut expected = vec![Some(GroundMaterial::Path); materials.len()];
+        for shadow in shadows.iter().filter(|s| s.tree) {
+            let [w, e, n, s] = shadow.bounds;
+            for (i, material) in expected.iter_mut().enumerate() {
+                let (x0, x1, z0, z1) = g.bounds(i % g.width, i / g.width);
+                if x0 >= w && x1 <= e && z0 >= n && z1 <= s {
+                    *material = Some(GroundMaterial::Lawn);
+                }
+            }
+        }
+        assert_eq!(materials, expected);
     }
 
     #[test]

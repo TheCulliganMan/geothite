@@ -351,7 +351,7 @@ fn actor_sources(
             &snapshot.script_events.variable_sprites,
             &snapshot.presentation.menu_icons,
         );
-        sources.push(Arc::from(northstar_models::field(
+        let actor = northstar_models::field(
             runtime.shell.runtime(),
             &map.map_name,
             object,
@@ -359,7 +359,8 @@ fn actor_sources(
             &bitmap,
             &snapshot.script_events.variable_sprites,
             &snapshot.presentation.menu_icons,
-        )));
+        );
+        sources.push(Arc::from(actor.model));
     }
     sources.sort_unstable();
     sources.dedup();

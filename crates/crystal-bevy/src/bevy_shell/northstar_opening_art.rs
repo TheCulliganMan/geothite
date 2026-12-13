@@ -6,10 +6,10 @@ use bevy::prelude::{Assets, Image, Vec2};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crystal_assets::AssetRoot;
 
-use super::SpriteFrame;
 use super::northstar_opening::Opening;
 use super::northstar_title_scene::Scene;
 use super::northstar_volume::View;
+use super::{RenderedTilesetArt, SpriteFrame};
 
 const WIDTH: u32 = 160;
 const HEIGHT: u32 = 144;
@@ -18,9 +18,29 @@ pub(super) struct Art {
     scene: Scene,
     surface: Option<SpriteFrame>,
     previous_frame: Option<u32>,
+    menu: Option<Menu>,
+}
+
+/// The menu owns the lettering and cursor. Only the scene underneath ticks.
+struct Menu {
+    overlay: Vec<u8>,
+    frame: u32,
 }
 
 impl Art {
+    pub(super) fn get<'a>(
+        art: &'a mut RenderedTilesetArt,
+        root: &AssetRoot,
+    ) -> Result<&'a mut Self> {
+        match &mut art.northstar_opening_art {
+            Some(loaded) => Ok(loaded),
+            slot @ None => {
+                let view = View::selected(art.portraits.enabled);
+                Ok(slot.insert(Self::load(root, view)?))
+            }
+        }
+    }
+
     pub(super) fn load(root: &AssetRoot, view: View) -> Result<Self> {
         let title =
             crate::open_runtime_image(root.runtime_assets().join("gfx/title/northstar.png"))?
@@ -29,10 +49,12 @@ impl Art {
             scene: Scene::new(title, view)?,
             surface: None,
             previous_frame: None,
+            menu: None,
         })
     }
 
     pub(super) fn render(&mut self, opening: &Opening, images: &mut Assets<Image>) -> SpriteFrame {
+        self.menu = None;
         let frame = self.frame(opening);
         if self.previous_frame == Some(frame)
             && let Some(surface) = &self.surface
@@ -82,5 +104,46 @@ impl Art {
 
     pub(super) fn needs_frame(&self, opening: &Opening) -> bool {
         self.previous_frame != Some(self.frame(opening))
+    }
+
+    pub(super) fn menu_pixels(&mut self, opening: &Opening, overlay: Vec<u8>) -> Vec<u8> {
+        let frame = self.frame(opening);
+        let menu = self.menu.insert(Menu { overlay, frame });
+        menu.compose(&self.scene)
+    }
+
+    /// Reuse the presented LCD and the previous menu ink. A cosmetic tick
+    /// must not load the save, decode fonts or rerun the menu interpreter.
+    pub(super) fn refresh_menu(
+        &mut self,
+        opening: &Opening,
+        lcd: &SpriteFrame,
+        images: &mut Assets<Image>,
+    ) {
+        let frame = self.frame(opening);
+        if let Some(menu) = &mut self.menu
+            && menu.frame != frame
+            && let Some(mut image) = images.get_mut(&lcd.handle)
+        {
+            menu.frame = frame;
+            image.data = Some(menu.compose(&self.scene));
+        }
+    }
+}
+
+impl Menu {
+    fn compose(&self, scene: &Scene) -> Vec<u8> {
+        let mut pixels = scene.compose(self.frame).into_raw();
+        for (dst, src) in pixels
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(self.overlay.as_chunks::<4>().0)
+        {
+            if src[3] != 0 {
+                *dst = *src;
+            }
+        }
+        pixels
     }
 }

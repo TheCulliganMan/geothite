@@ -2290,58 +2290,20 @@ fn begin_visible_script_movement(
             .as_ref()
             .map(|active| active.object_id.as_str());
         if current_object != Some(movement.object_id.as_str()) {
-            let revealed_object = if !movement.previous_hidden && movement.object_id != "PLAYER" {
-                runtime_shell
-                    .shell
-                    .session()
-                    .overworld()
-                    .objects
-                    .iter()
-                    .enumerate()
-                    .find(|(_, object)| {
-                        object.object_identifier.as_deref() == Some(movement.object_id.as_str())
-                    })
-                    .map(|(slot, object)| (slot, object.clone()))
-            } else {
-                None
-            };
             let scene = Arc::make_mut(
                 runtime_shell
                     .visible_script_movement_scene
                     .as_mut()
                     .context("queued visible script movement has no retained scene")?,
             );
-            if movement.object_id == "PLAYER" {
-                scene.overworld.tile = movement.previous_tile;
-                scene.overworld.facing = movement.previous_facing;
-                scene.overworld_player_hidden = movement.previous_hidden;
-            } else {
-                scene
-                    .visible_object_runtime_tiles
-                    .insert(movement.object_id.clone(), movement.previous_tile);
-                scene
-                    .visible_object_facings
-                    .insert(movement.object_id.clone(), movement.previous_facing);
-                if movement.previous_hidden {
-                    if let Some(index) = scene.visible_objects.iter().position(|object| {
-                        object.object_identifier.as_deref() == Some(movement.object_id.as_str())
-                    }) {
-                        scene.visible_objects.remove(index);
-                        scene.visible_object_slots.remove(index);
-                    }
-                } else if !scene.visible_objects.iter().any(|object| {
-                    object.object_identifier.as_deref() == Some(movement.object_id.as_str())
-                }) {
-                    let (slot, object) = revealed_object.with_context(|| {
-                        format!(
-                            "queued movement cannot restore unknown object {}",
-                            movement.object_id
-                        )
-                    })?;
-                    scene.visible_objects.push(object);
-                    scene.visible_object_slots.push(slot);
-                }
-            }
+            object_presentation::restore_script_origin(
+                scene,
+                runtime_shell.shell.session().overworld(),
+                &movement.object_id,
+                movement.previous_tile,
+                movement.previous_facing,
+                movement.previous_hidden,
+            )?;
         }
         runtime_shell
             .visible_script_movement
@@ -2364,45 +2326,14 @@ fn begin_visible_script_movement(
         return Ok(());
     }
     let mut scene = runtime_shell.shell.snapshot()?;
-    if movement.object_id == "PLAYER" {
-        scene.overworld.tile = movement.previous_tile;
-        scene.overworld.facing = movement.previous_facing;
-        scene.overworld_player_hidden = movement.previous_hidden;
-    } else {
-        scene
-            .visible_object_runtime_tiles
-            .insert(movement.object_id.clone(), movement.previous_tile);
-        scene
-            .visible_object_facings
-            .insert(movement.object_id.clone(), movement.previous_facing);
-        if movement.previous_hidden {
-            if let Some(index) = scene.visible_objects.iter().position(|object| {
-                object.object_identifier.as_deref() == Some(movement.object_id.as_str())
-            }) {
-                scene.visible_objects.remove(index);
-                scene.visible_object_slots.remove(index);
-            }
-        } else if !scene
-            .visible_objects
-            .iter()
-            .any(|object| object.object_identifier.as_deref() == Some(movement.object_id.as_str()))
-        {
-            if let Some((slot, object)) = runtime_shell
-                .shell
-                .session()
-                .overworld()
-                .objects
-                .iter()
-                .enumerate()
-                .find(|(_, object)| {
-                    object.object_identifier.as_deref() == Some(movement.object_id.as_str())
-                })
-            {
-                scene.visible_objects.push(object.clone());
-                scene.visible_object_slots.push(slot);
-            }
-        }
-    }
+    object_presentation::restore_script_origin(
+        &mut scene,
+        runtime_shell.shell.session().overworld(),
+        &movement.object_id,
+        movement.previous_tile,
+        movement.previous_facing,
+        movement.previous_hidden,
+    )?;
     if movement.object_id == "PLAYER" {
         runtime_shell.player_walk_stride = false;
         runtime_shell.player_walk_mirror_stride = false;
@@ -2662,6 +2593,7 @@ fn clear_visible_non_pc_surfaces(runtime_shell: &mut BevyRuntimeShell) {
     runtime_shell.options_menu_open = false;
     runtime_shell.save_menu_open = false;
     runtime_shell.save_flow = None;
+    runtime_shell.move_learn_result = None;
     runtime_shell.special_boundary = None;
     runtime_shell.special_boundary_queue.clear();
     runtime_shell.visible_special_text_pause_frames = None;
@@ -3085,8 +3017,9 @@ fn activate_visible_special_routine_boundary(
                 .iter()
                 .position(|entry| entry.species_id == *species)
                 .with_context(|| format!("new Pokedex entry species {species} is missing"))?;
-            runtime_shell.pokedex_cursor = species_index;
             open_visible_pokedex_menu(runtime_shell)?;
+            // Opening the list restores its last selection. A prize owns its own entry.
+            runtime_shell.pokedex_cursor = species_index;
             inspect_visible_pokedex_selection(runtime_shell)?;
             runtime_shell.pokedex_scripted_entry = true;
             set_shell_action_status(runtime_shell, format!("NEW POKEDEX ENTRY {species}"));
@@ -6316,6 +6249,7 @@ fn reset_visible_selection_cursors(runtime_shell: &mut BevyRuntimeShell) {
     runtime_shell.options_cursor = 0;
     runtime_shell.save_menu_open = false;
     runtime_shell.save_flow = None;
+    runtime_shell.move_learn_result = None;
     runtime_shell.special_boundary = None;
     runtime_shell.special_boundary_queue.clear();
     runtime_shell.visible_special_text_pause_frames = None;

@@ -1792,15 +1792,10 @@ impl OverworldSession {
                             && object
                                 .spritemovedata
                                 .starts_with("SPRITEMOVEDATA_STANDING_"))
+                            || autonomous_walker(object)
                             || matches!(
                                 object.spritemovedata.as_str(),
-                                "SPRITEMOVEDATA_PATROL_CLOCKWISE"
-                                    | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
-                                    | "SPRITEMOVEDATA_WALK_LEFT_RIGHT"
-                                    | "SPRITEMOVEDATA_WALK_UP_DOWN"
-                                    | "SPRITEMOVEDATA_WANDER"
-                                    | "SPRITEMOVEDATA_SWIM_WANDER"
-                                    | "SPRITEMOVEDATA_SPINCLOCKWISE"
+                                "SPRITEMOVEDATA_SPINCLOCKWISE"
                                     | "SPRITEMOVEDATA_SPINCOUNTERCLOCKWISE"
                                     | "SPRITEMOVEDATA_SPINRANDOM_SLOW"
                                     | "SPRITEMOVEDATA_SPINRANDOM_FAST"
@@ -2240,9 +2235,8 @@ impl OverworldSession {
                     let raw = object_tile_position_checked(object)
                         .expect("loaded trainer has valid event coordinates");
                     if !on_circuit(raw) && on_circuit(target) {
-                        // Reallocation uses the raw event coordinates after
-                        // the live sprite scrolls out of view. Once back on
-                        // duty, retire the aisle position written by battle.
+                        // Once back on duty, retire the aisle position written
+                        // by battle so the patrol anchor is on the circuit.
                         self.objects[index].x = u16::try_from(target.x).expect("on-map patrol x");
                         self.objects[index].y = u16::try_from(target.y).expect("on-map patrol y");
                     }
@@ -2300,11 +2294,18 @@ impl OverworldSession {
                 initial,
             ) && !object_event_starts_wont_delete(&object.spritemovedata)
             {
-                if let Some(id) = object.object_identifier.as_ref() {
-                    if let Some(facing) = self.object_facings.get(id).copied() {
-                        self.unloaded_object_presentation
-                            .insert(id.clone(), (current, facing));
-                    }
+                if autonomous_walker(object) {
+                    // The expanded field still shows this walker. Suspend its
+                    // scheduler and release the slot, but resume from this tile
+                    // when it comes back into range. Map memory stays anchored.
+                    self.release_object_slot(index, true);
+                    continue;
+                }
+                if let Some(id) = object.object_identifier.as_ref()
+                    && let Some(facing) = self.object_facings.get(id).copied()
+                {
+                    self.unloaded_object_presentation
+                        .insert(id.clone(), (current, facing));
                 }
                 self.unload_object_struct(index);
             }
@@ -2328,16 +2329,24 @@ impl OverworldSession {
                 continue;
             }
             let current = self.object_runtime_tile_checked(index, object)?;
+            let anchor = if autonomous_walker(object) {
+                object_tile_position_checked(object)
+                    .ok_or_else(|| object_coordinate_out_of_range(index, object))?
+            } else {
+                current
+            };
+            // Original maps schedule loading at the event's home tile.
+            // Minnesota's long patrols can be far from home when they return.
+            let entry = if self.map.name.starts_with("Mn") {
+                current
+            } else {
+                anchor
+            };
             let enters_roster = if initialize || regional_active_trainer(&self.map.name, object) {
-                regional_or_native_object_viewport(
-                    &self.map.name,
-                    object,
-                    self.player.tile,
-                    current,
-                )
+                regional_or_native_object_viewport(&self.map.name, object, self.player.tile, entry)
             } else {
                 entering_direction.is_some_and(|direction| {
-                    object_struct_tile_is_on_entering_edge(self.player.tile, current, direction)
+                    object_struct_tile_is_on_entering_edge(self.player.tile, entry, direction)
                 })
             };
             if enters_roster {
@@ -2346,7 +2355,7 @@ impl OverworldSession {
                     .expect("loaded object count guarantees an available struct slot");
                 self.loaded_object_struct_slots.insert(index, slot);
                 self.loaded_object_struct_initial_tiles
-                    .insert(index, current);
+                    .insert(index, anchor);
             }
         }
         Ok(())
@@ -2373,13 +2382,14 @@ impl OverworldSession {
     /// during this window, and that allocation must retain its earlier slot
     /// priority when the remaining visible objects are initialized.
     pub fn begin_map_object_setup(&mut self) {
-        let loaded_indices = self
-            .loaded_object_struct_slots
-            .keys()
-            .copied()
-            .collect::<Vec<_>>();
-        for index in loaded_indices {
-            self.unload_object_struct(index);
+        // A fresh map setup also retires walkers suspended outside the
+        // simulation viewport, before callbacks can place them again.
+        for index in 0..self.objects.len() {
+            if self.loaded_object_struct_slots.contains_key(&index)
+                || autonomous_walker(&self.objects[index])
+            {
+                self.unload_object_struct(index);
+            }
         }
         self.loaded_object_struct_slots.clear();
         self.loaded_object_struct_initial_tiles.clear();
@@ -2868,6 +2878,10 @@ impl OverworldSession {
     }
 
     fn unload_object_struct(&mut self, index: usize) {
+        self.release_object_slot(index, false);
+    }
+
+    fn release_object_slot(&mut self, index: usize, keep_pose: bool) {
         self.loaded_object_struct_slots.remove(&index);
         self.loaded_object_struct_initial_tiles.remove(&index);
         let Some(object_id) = self
@@ -2877,7 +2891,6 @@ impl OverworldSession {
         else {
             return;
         };
-        self.object_runtime_tiles.remove(&object_id);
         self.object_last_runtime_tiles.remove(&object_id);
         self.object_last_tiles_occupied_until_frame
             .remove(&object_id);
@@ -2898,8 +2911,11 @@ impl OverworldSession {
             self.fixed_facing_object_identifiers.remove(&object_id);
             self.sliding_object_identifiers.remove(&object_id);
         }
-        if let Some(facing) = object_event_initial_facing(&self.objects[index].spritemovedata) {
-            self.object_facings.insert(object_id, facing);
+        if !keep_pose {
+            self.object_runtime_tiles.remove(&object_id);
+            if let Some(facing) = object_event_initial_facing(&self.objects[index].spritemovedata) {
+                self.object_facings.insert(object_id, facing);
+            }
         }
     }
 
@@ -4381,6 +4397,18 @@ fn direction_from_object_token(value: &str) -> Option<Direction> {
     }
 }
 
+fn autonomous_walker(object: &ObjectEvent) -> bool {
+    matches!(
+        object.spritemovedata.as_str(),
+        "SPRITEMOVEDATA_PATROL_CLOCKWISE"
+            | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
+            | "SPRITEMOVEDATA_WALK_LEFT_RIGHT"
+            | "SPRITEMOVEDATA_WALK_UP_DOWN"
+            | "SPRITEMOVEDATA_WANDER"
+            | "SPRITEMOVEDATA_SWIM_WANDER"
+    )
+}
+
 // Regional ordinary trainers use longer sightlines and turn more often. Keep
 // explicitly authored direction overrides and other regions on native rules.
 fn regional_active_trainer(map: &str, object: &ObjectEvent) -> bool {
@@ -4792,6 +4820,7 @@ mod tests {
     use crate::timing::Frame;
     use crate::world::collision::{MetatileCollision, permissions};
     use crate::world::encounters::{WildEncounter, WildEncounterTable};
+    use crate::world::object_capacity::MAX_MAP_OBJECTS;
 
     #[test]
     fn object_schedule_matches_crystals_mask_and_inclusive_hour_branches() {
@@ -4868,6 +4897,78 @@ mod tests {
         );
         assert!(session.fixed_facing_object_identifiers.contains("STILL"));
         assert!(session.sliding_object_identifiers.contains("STILL"));
+    }
+
+    #[test]
+    fn regional_walkers_keep_their_tile_across_the_active_roster_edge() {
+        let initial = TilePosition::new(6, 6);
+        let edge = TilePosition::new(11, 6);
+        for movement in [
+            "SPRITEMOVEDATA_PATROL_CLOCKWISE",
+            "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW",
+            "SPRITEMOVEDATA_WALK_LEFT_RIGHT",
+            "SPRITEMOVEDATA_WANDER",
+        ] {
+            let mut map = map_with_blocks(10, 9, vec![0; 90]);
+            map.name = "MnMinneapolis".into();
+            let mut walker = object("RIDER", 6, 6, "-1");
+            walker.spritemovedata = movement.into();
+            walker.move_range_x = 7;
+            walker.move_range_y = 3;
+            let mut session = OverworldSession::with_events_and_objects(
+                map,
+                MapEvents::default(),
+                vec![walker],
+                tileset(),
+                TilePosition::new(6, 7),
+            );
+            session
+                .set_object_runtime_tile("RIDER", edge)
+                .expect("last step");
+            session
+                .set_object_runtime_facing("RIDER", Direction::Right)
+                .expect("facing");
+            session.object_step_durations.insert("RIDER".into(), 8);
+            let path = (8..=12)
+                .map(|y| TilePosition::new(6, y))
+                .collect::<Vec<_>>();
+            session
+                .advance_object_struct_roster_along_player_path(&path)
+                .expect("leave view");
+            assert!(!session.object_has_loaded_struct(0));
+            assert!(!session.object_step_durations.contains_key("RIDER"));
+            assert_eq!(
+                session
+                    .object_runtime_tile_by_id("RIDER")
+                    .expect("distant walker"),
+                edge
+            );
+            let mut reset = session.clone();
+            reset.begin_map_object_setup();
+            assert_eq!(
+                reset
+                    .object_runtime_tile_by_id("RIDER")
+                    .expect("fresh entry"),
+                initial
+            );
+
+            session
+                .advance_object_struct_roster_along_player_path(&[TilePosition::new(6, 11)])
+                .expect("return into view");
+            assert!(session.object_has_loaded_struct(0));
+            assert_eq!(
+                session
+                    .object_runtime_tile_by_id("RIDER")
+                    .expect("resumed walker"),
+                edge
+            );
+            assert_eq!(session.object_facings["RIDER"], Direction::Right);
+            assert_eq!(session.loaded_object_struct_initial_tiles[&0], initial);
+            assert_eq!(
+                object_tile_position_checked(&session.objects[0]),
+                Some(initial)
+            );
+        }
     }
 
     #[test]
@@ -5308,6 +5409,11 @@ mod tests {
             Some(&TilePosition::new(14, 4)),
             "ordinary walking never writes live coordinates back to map-object memory"
         );
+        assert_eq!(
+            session.object_runtime_tile_by_id("WALKER").expect("walker"),
+            TilePosition::new(13, 4),
+            "reactivating at the original edge must not rewind the last stride"
+        );
     }
 
     #[test]
@@ -5453,7 +5559,8 @@ mod tests {
 
     #[test]
     fn offscreen_wont_delete_struct_keeps_its_allocator_slot() {
-        let mut objects = (0..12)
+        // Fill every byte-sized slot before introducing a synthetic extra event.
+        let mut objects = (0..MAX_MAP_OBJECTS)
             .map(|index| {
                 let mut object = object(&format!("DYNAMIC_{index}"), 4, 4, "-1");
                 object.spritemovedata = "SPRITEMOVEDATA_SCRIPTED".to_string();
@@ -5476,10 +5583,10 @@ mod tests {
                 .expect("fixture object coordinates");
         }
 
-        assert_eq!(session.loaded_object_struct_slots.len(), 12);
-        assert!((0..12).all(|index| session.object_has_loaded_struct(index)));
+        assert_eq!(session.loaded_object_struct_slots.len(), MAX_MAP_OBJECTS);
+        assert!((0..MAX_MAP_OBJECTS).all(|index| session.object_has_loaded_struct(index)));
         assert!(
-            !session.object_has_loaded_struct(12),
+            !session.object_has_loaded_struct(MAX_MAP_OBJECTS),
             "the entering event cannot replace an offscreen WONT_DELETE_F struct"
         );
     }
@@ -5554,7 +5661,7 @@ mod tests {
 
     #[test]
     fn callback_appear_reserves_a_struct_before_visible_initialization() {
-        let mut objects = (0..12)
+        let mut objects = (0..MAX_MAP_OBJECTS)
             .map(|index| object(&format!("VISIBLE_{index}"), 4, 4, "-1"))
             .collect::<Vec<_>>();
         objects.push(object("OFFSCREEN_APPEAR", 16, 4, "-1"));
@@ -5576,9 +5683,9 @@ mod tests {
             .finish_map_object_setup()
             .expect("initialize remaining visible objects");
 
-        assert!(session.object_has_loaded_struct(12));
-        assert!((0..11).all(|index| session.object_has_loaded_struct(index)));
-        assert!(!session.object_has_loaded_struct(11));
+        assert!(session.object_has_loaded_struct(MAX_MAP_OBJECTS));
+        assert!((0..MAX_MAP_OBJECTS - 1).all(|index| session.object_has_loaded_struct(index)));
+        assert!(!session.object_has_loaded_struct(MAX_MAP_OBJECTS - 1));
     }
 
     #[test]
@@ -5750,7 +5857,7 @@ mod tests {
 
     #[test]
     fn slot_unloaded_map_event_cannot_block_interact_or_spot_the_player() {
-        let mut objects = (0..12)
+        let mut objects = (0..MAX_MAP_OBJECTS)
             .map(|index| object(&format!("FILLER_{index}"), 5, 4, "-1"))
             .collect::<Vec<_>>();
         let mut trainer = object("UNLOADED_TRAINER", 6, 5, "-1");

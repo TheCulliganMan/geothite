@@ -1,7 +1,7 @@
 //! Backgrounds and navigation cues for the Northstar menus on the 160×144 LCD.
 //! The existing renderers still supply the labels, icons and cursor positions.
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use bevy::prelude::{Color, Sprite, Transform, Vec2};
 
 use super::boot_font::BootFont;
@@ -9,8 +9,8 @@ use super::northstar_journal::glyph;
 use super::northstar_lcd::Screen;
 use super::{
     BevyRuntimeShell, TILE_SIZE, TitleMenu, VisibleContinueScreen, boot_text_tile_len,
-    draw_time_set_text, field_window_center, northstar_name, northstar_portrait,
-    title_continue_save_path, visible_title_main_menu_clock, visible_title_menu_options,
+    draw_time_set_text, field_window_center, northstar_name, title_continue_save_path,
+    visible_title_main_menu_clock, visible_title_menu_options,
 };
 
 type Ink = [u8; 3];
@@ -20,56 +20,114 @@ const PAPER: Ink = [255, 248, 225];
 const STRIPE: Ink = [238, 232, 209];
 const GOLD: Ink = [255, 201, 100];
 
-fn lakeside() -> Result<Screen> {
+// Leave the sky, both lines of the logo, Kettlurk's face and the falls clear.
+// The opaque footer replaces PRESS START. Everything outside the rim and
+// footer stays transparent for the title animation.
+fn title_window(top: usize, left: usize) -> Screen {
     let mut lcd = Screen::new(true);
-    lcd.pixels
-        .copy_from_slice(northstar_portrait::backdrop().as_raw());
-    // Keep the wordmark clear of the skyline, including the four-item menu.
-    lcd.scaled_text(28, 17, "NORTHSTAR", NIGHT, 2)?;
-    lcd.scaled_text(27, 15, "NORTHSTAR", PAPER, 2)?;
-    for x in [14, 145] {
-        lcd.rect(x, 17, 1, 11, GOLD);
-        lcd.rect(x - 4, 22, 9, 1, GOLD);
-        lcd.rect(x - 1, 21, 3, 3, PAPER);
+    for (inset, ink) in [(0, [6, 13, 36]), (1, MINT), (2, [34, 71, 96]), (3, NIGHT)] {
+        let x = left + inset;
+        let y = top + inset;
+        let width = 160 - 2 * x;
+        let height = 128 - y - inset;
+        lcd.rect(x + 2, y, width - 4, height, ink);
+        lcd.rect(x + 1, y + 1, width - 2, height - 2, ink);
+        lcd.rect(x, y + 2, width, height - 4, ink);
     }
-    Ok(lcd)
+    lcd.rect(0, 129, 160, 15, NIGHT);
+    lcd
+}
+
+// Use the pack's boot font, including its extra name-entry characters. Tint
+// only the glyph ink so unselected labels read against the dark water.
+fn title_label(
+    lcd: &mut Screen,
+    font: &BootFont,
+    text: &str,
+    x: usize,
+    y: usize,
+    ink: Ink,
+) -> Result<()> {
+    let width = 8 * boot_text_tile_len(text);
+    ensure!(x + width <= 160 && y + 8 <= 144, "title label outside LCD");
+    draw_time_set_text(font, text, x, y, &mut lcd.pixels)?;
+    for row in lcd
+        .pixels
+        .as_chunks_mut::<640>()
+        .0
+        .iter_mut()
+        .skip(y)
+        .take(8)
+    {
+        for p in &mut row.as_chunks_mut::<4>().0[x..x + width] {
+            if p[..3] != NIGHT {
+                p[..3].copy_from_slice(&ink);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn focus(lcd: &mut Screen, left: usize, y: usize) {
+    let width = 160 - 2 * left;
+    lcd.rect(left + 2, y, width - 4, 12, [255, 245, 181]);
+    lcd.rect(left, y + 2, width, 9, GOLD);
+    lcd.rect(left + 1, y + 1, width - 2, 10, GOLD);
+    lcd.rect(left + 2, y + 11, width - 4, 1, [225, 137, 71]);
+    for x in [left + 7, 152 - left] {
+        lcd.rect(x, y + 2, 1, 8, NIGHT);
+        lcd.rect(x - 3, y + 5, 7, 1, NIGHT);
+        lcd.rect(x - 1, y + 4, 3, 3, NIGHT);
+        lcd.rect(x, y + 5, 1, 1, PAPER);
+    }
 }
 
 /// Use the controller's live menu variant, including Continue and Mystery Gift.
 pub(super) fn title(shell: &BevyRuntimeShell, title: &TitleMenu) -> Result<Vec<u8>> {
-    let mut lcd = lakeside()?;
     let font = BootFont::load(&shell.asset_root)?;
     let options = visible_title_menu_options(shell, title);
     let selected = title
         .cursor
         .option_index
         .min(options.len().saturating_sub(1));
-    let top = 125 - options.len() * 16;
-    lcd.rect(12, top - 2, 136, options.len() * 16 + 4, NIGHT);
+    ensure!(
+        (1..=4).contains(&options.len()),
+        "unexpected Northstar title menu"
+    );
+    let longest = options
+        .iter()
+        .map(|item| boot_text_tile_len(&item.label))
+        .max()
+        .unwrap_or(0);
+    ensure!(longest <= 12, "Northstar menu label too wide");
+    let left = 60 - 4 * longest.max(8);
+    let pitch = if options.len() == 4 { 12 } else { 14 };
+    let top = 124 - pitch * options.len();
+    let mut lcd = title_window(top - 4, left);
     for (i, option) in options.iter().enumerate() {
-        let y = top + 16 * i;
-        lcd.rect(14, y, 132, 16, if i == selected { GOLD } else { paper(i) });
+        let y = top + pitch * i + (pitch - 12) / 2;
+        let x = 80 - 4 * boot_text_tile_len(&option.label);
         if i == selected {
-            lcd.text(20, y + 4, ">", NIGHT)?;
+            focus(&mut lcd, left + 4, y);
+            draw_time_set_text(&font, &option.label, x, y + 2, &mut lcd.pixels)?;
+        } else {
+            title_label(&mut lcd, &font, &option.label, x, y + 2, PAPER)?;
         }
-        draw_time_set_text(&font, &option.label, 32, y + 4, &mut lcd.pixels)?;
     }
     if title_continue_save_path(shell, title).is_some() {
         let (day, period, hour, minute) = visible_title_main_menu_clock(&shell.shell.snapshot()?);
         lcd.footer(&day, &format!("{period} {hour}:{minute:02}"))?;
     } else {
-        lcd.rect(0, 129, 160, 15, NIGHT);
-        northstar_name::shortcut(&mut lcd, 56, "A", "SELECT", MINT)?;
+        northstar_name::shortcut(&mut lcd, 6, "A", "SELECT", MINT)?;
+        northstar_name::shortcut(&mut lcd, 116, "B", "BACK", GOLD)?;
     }
     Ok(lcd.pixels())
 }
 
 /// Keep the save summary on the same screen until the player confirms it.
 pub(super) fn resume(shell: &BevyRuntimeShell, save: &VisibleContinueScreen) -> Result<Vec<u8>> {
-    let mut lcd = lakeside()?;
+    let mut lcd = title_window(72, 16);
     let font = BootFont::load(&shell.asset_root)?;
-    lcd.rect(12, 51, 136, 73, NIGHT);
-    lcd.text(56, 55, "CONTINUE", MINT)?;
     let time = format!("{}:{:02}", save.hours.min(999), save.minutes.min(59));
     let dex = save
         .pokedex_count
@@ -84,18 +142,12 @@ pub(super) fn resume(shell: &BevyRuntimeShell, save: &VisibleContinueScreen) -> 
     .into_iter()
     .enumerate()
     {
-        let y = 66 + i * 14;
-        lcd.rect(14, y, 132, 14, if i == 0 { GOLD } else { paper(i) });
-        lcd.text(20, y + 3, label, NIGHT)?;
-        draw_time_set_text(
-            &font,
-            value,
-            140 - 8 * boot_text_tile_len(value),
-            y + 3,
-            &mut lcd.pixels,
-        )?;
+        let y = 78 + i * 12;
+        lcd.text(24, y, label, if i == 0 { GOLD } else { MINT })?;
+        let width = 8 * boot_text_tile_len(value);
+        ensure!(width <= 72, "Continue value too wide");
+        title_label(&mut lcd, &font, value, 136 - width, y, PAPER)?;
     }
-    lcd.rect(0, 129, 160, 15, NIGHT);
     northstar_name::shortcut(&mut lcd, 6, "A", "CONTINUE", MINT)?;
     northstar_name::shortcut(&mut lcd, 116, "B", "BACK", GOLD)?;
     Ok(lcd.pixels())

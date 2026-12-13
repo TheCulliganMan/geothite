@@ -129,22 +129,13 @@ fn professor_tamarack_native_art_opening_dialogue_and_continue() {
                 .expect("pixels")
                 .as_chunks::<4>()
                 .0
-                .contains(&light)
+                .contains(&[0x19, 0x17, 0x2c, 255])
         );
     }
-    let portrait = load_oak_intro_frame(&root, &format!("battle-trainer:{stem}"), &mut images)
-        .expect("matched native portrait format");
-    assert!(
-        images
-            .get(&portrait.handle)
-            .expect("portrait")
-            .data
-            .as_ref()
-            .expect("portrait pixels")
-            .as_chunks::<4>()
-            .0
-            .contains(&light)
-    );
+    let (portrait, _) =
+        super::super::load_portrait_source(&root, &format!("battle-trainer:{stem}"))
+            .expect("native four-ink portrait under the color revision");
+    assert!(portrait.pixels().any(|pixel| pixel.0 == light));
 
     indoor_walk(&mut c, &runtime, (6, 6));
     travel(&mut c, GameButton::Down, "MnWinona", (7, 8));

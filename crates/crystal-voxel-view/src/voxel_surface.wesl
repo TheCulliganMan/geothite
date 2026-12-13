@@ -413,6 +413,26 @@ fn coastal_wave_packet(p: vec2<f32>, direction: vec2<f32>, frequency: f32,
     return vec3<f32>(envelope*sin(carrier),gradient)*filtered;
 }
 
+// Two independent envelopes in quadrature let even nearby facets carry
+// different phases. Both have zero mean so no long stripe survives averaging.
+// Compute their slopes with the same four-corner gradients as a coastal packet.
+fn lake_wavelet(p: vec2<f32>, direction: vec2<f32>, frequency: f32,
+    phase: f32, seed: f32, pixel: f32) -> vec3<f32> {
+    let along = vec2<f32>(dot(p, direction), dot(p, vec2<f32>(-direction.y, direction.x)));
+    let q = along * frequency;
+    let a = water_noise_gradient(q * 0.38, seed);
+    let b = water_noise_gradient(q * 0.38 + vec2<f32>(2.51, 1.63), seed + 19.19);
+    let angle = q.x * 0.81 + phase;
+    let s = sin(angle);
+    let c = cos(angle);
+    let height = (a.x - 0.5) * s + (b.x - 0.5) * c;
+    let slope = (a.yz * s + b.yz * c) * 0.38
+        + vec2<f32>(((a.x - 0.5) * c - (b.x - 0.5) * s) * 0.81, 0.0);
+    let gradient = direction * slope.x + vec2<f32>(-direction.y, direction.x) * slope.y;
+    let resolved = 1.0 - smoothstep(0.27, 1.05, pixel * frequency);
+    return vec3<f32>(height, gradient) * (1.38 * resolved);
+}
+
 // The broad shelf follows real land, not every rock foot. Sample it along
 // the refracted view ray so gravel stays on the bed as the surface bends.
 // Alpha carries the focused sunlight, applied after the scene shadow test.
@@ -423,23 +443,24 @@ fn lake_shelf(map: vec2<f32>, path: f32, refracted: vec3<f32>, swell: f32,
     let bed = map + refracted.xz * min(path * 0.22, 0.7);
     let axis = vec2<f32>(bed.x * 0.8 - bed.y * 0.6, bed.x * 0.6 + bed.y * 0.8);
     let bar = town_grain(axis * vec2<f32>(0.26, 0.52));
-    let depth = path * (0.65 + bar * 0.83);
-    let transmission = exp(-depth * 0.54);
-    let turquoise = deep * vec3<f32>(1.1, 1.28, 0.69) + silver * vec3<f32>(0.06, 0.37, 0.23);
-    var body = mix(deep, turquoise, transmission);
-    body *= 0.87 + bar * 0.22 + swell * 0.19;
+    // Red light fades first through a clear shelf. Vary the submerged
+    // slope with the gravel bars, but leave the actual waterline fixed.
+    let depth = path * (0.53 + bar * 0.94);
+    let transmission = exp(-depth * vec3<f32>(1.20, 0.49, 0.62));
+    let shallows = deep * vec3<f32>(1.0, 1.28, 0.70) + silver * vec3<f32>(0.12, 0.29, 0.20);
+    var body = mix(deep, shallows, transmission);
+    body *= 0.93 + bar * 0.13 + swell * 0.095;
     var focus = 0.0;
     if depth < 3.6 {
         let resolved = 1.0 - smoothstep(0.07, 0.25, pixel);
         let gravel = town_grain(axis * vec2<f32>(3.8, 6.2));
-        let sand = silver * vec3<f32>(0.55, 0.56, 0.33);
-        let fringe = 1.0 - smoothstep(0.0, 0.46 + bar * 0.43, depth);
-        body = mix(body, sand, fringe * (0.53 + (gravel - 0.5) * resolved * 0.54));
-        // The two wave groups compress a broken ribbon of light across
-        // the gravel. Let pixel footprint soften the narrowest filaments.
-        let fold = abs(gravel - 0.5 + swell * 0.16 - ripple * 0.20);
-        let thread = 1.0 - smoothstep(0.015, 0.07 + pixel * 0.85, fold);
-        focus = thread * resolved * transmission * (1.0 - smoothstep(2.4, 3.6, depth)) * 0.29;
+        let sand = silver * vec3<f32>(0.46, 0.49, 0.27);
+        let fringe = 1.0 - smoothstep(0.0, 0.75 + bar * 0.92, depth);
+        body = mix(body, sand, fringe * (0.32 + (gravel - 0.5) * resolved * 0.47));
+        // Only short intersecting wave faces concentrate light. Following
+        // the gravel's contour would engrave an unmoving web on the bottom.
+        let focus_band = smoothstep(0.13, 0.51, ripple - swell * 0.42);
+        focus = focus_band * resolved * transmission.y * (1.0 - smoothstep(2.4, 3.6, depth)) * 0.17;
     }
     return vec4<f32>(body, focus);
 }
@@ -448,6 +469,7 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     deep: vec3<f32>, shallow: vec3<f32>, crest: vec3<f32>,
     style: vec4<f32>, view: vec3<f32>) -> WaterOptics {
     let p = map * style.x * 1.75;
+    let lake = terrain.water_deep.w > 3.5;
     let d0 = vec2<f32>(0.940, 0.342);
     let d1 = vec2<f32>(-0.447, 0.894);
     let d2 = vec2<f32>(0.781, -0.625);
@@ -470,19 +492,23 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
         let footprint = pixel*style.x*1.75;
         long0 = coastal_wave_packet(p,d0,0.82,0.63,-phase*2.0,phase,11.7,footprint);
         long1 = coastal_wave_packet(p,d1,1.37,0.91,phase*3.0,-phase*2.0,29.3,footprint);
-        let chop0 = coastal_wave_packet(p,d2,3.10,2.30,-phase*5.0,-phase*3.0,47.1,footprint);
-        let chop1 = coastal_wave_packet(p,d3,6.20,4.10,phase*7.0,phase*2.0,83.9,footprint);
-        // Long swells carry volume, but short crossing wavelets carry most
-        // of the visible normal. Otherwise sunlight and reflected clouds
-        // stretch into parallel ribbons across the entire coastal surface.
-        // Each wavelet has its own bounded crosswind envelope and derivative.
-        slope = long0.yz * 0.18 + long1.yz * 0.13
-            + chop0.yz * 0.42 + chop1.yz * 0.27;
-        // Bright crests need the same finite crossing groups. The former
-        // two nearly parallel carriers painted long silver atlas-like marks
-        // even with all reflection lighting disabled.
-        crest_field = chop0.x * 0.65 + chop1.x * 0.35;
-        ripple = chop0.x;
+        // Short crossing waves carry the reflection. Give the two lake
+        // groups comparable weights so neither dominates the highlights.
+        if lake {
+            let chop0 = lake_wavelet(p,d2,3.65,-phase*5.0,47.1,footprint);
+            let chop1 = lake_wavelet(p,d3,6.20,phase*7.0,83.9,footprint);
+            slope = long0.yz * 0.12 + long1.yz * 0.13
+                + chop0.yz * 0.36 + chop1.yz * 0.34;
+            crest_field = (chop0.x + chop1.x) * 0.55;
+            ripple = crest_field;
+        } else {
+            let chop0 = coastal_wave_packet(p,d2,3.10,2.30,-phase*5.0,-phase*3.0,47.1,footprint);
+            let chop1 = coastal_wave_packet(p,d3,6.20,4.10,phase*7.0,phase*2.0,83.9,footprint);
+            slope = long0.yz * 0.18 + long1.yz * 0.13
+                + chop0.yz * 0.42 + chop1.yz * 0.27;
+            crest_field = chop0.x * 0.65 + chop1.x * 0.35;
+            ripple = chop0.x;
+        }
     }
     // Capillary motion damps at the actual shore rather than clipping through
     // piers and rocks. The same retained distance field gives islands shallows.
@@ -502,7 +528,6 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     // Short broken silver crests leave broad quiet areas between wavelets.
     // Periodic drift stays continuous when the retained motion wraps at TAU.
     let breakup = town_grain(p * 0.72 + vec2<f32>(sin(phase), cos(phase)) * 0.22);
-    let lake = terrain.water_deep.w > 3.5;
     let silver_crests = lake && terrain.water_motion.w >= 0.0;
     let ridge = smoothstep(select(0.72, 0.26, silver_crests), select(0.97, 0.65, silver_crests), crest_field);
     let glint = ridge * smoothstep(0.38, 0.75, breakup) * fine;
@@ -520,9 +545,29 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
         let wash = lace * smoothstep(0.22, 0.62, breakup + ripple * 0.22)
             * (1.0 - rock_contact * 0.79);
         color = shelf.rgb * mix(0.49, 1.0, smoothstep(0.0, lip, distance));
+        // Trace the reflected view toward the nearby bank. The two distance
+        // channels distinguish a solid shore from narrow rocks and pilings.
+        // Only the far side of a ripple can catch that occluded strip of sky.
+        if distance < 3.5 {
+            let ray = reflect(-view, normal);
+            let reach = clamp((0.88 + ripple * 0.48) / max(ray.y, 0.18), 0.4, 3.5);
+            let hit = shore_distances(map + ray.xz * reach);
+            let cover = (1.0 - smoothstep(0.04, 0.38 + pixel, hit.x))
+                * (1.0 - smoothstep(0.12, 3.5, distance));
+            let reflected_bank = mix(vec3<f32>(0.061, 0.089, 0.075),
+                vec3<f32>(0.13, 0.064, 0.032), smoothstep(0.1, 0.8, hit.y));
+            color = mix(color, reflected_bank * crest,
+                cover * clamp(0.46 + ripple * 0.35 + fresnel * 0.47, 0.0, 0.78));
+        }
         color = mix(color, crest, wash * style.z * 1.20);
-        let silver = select(0.06, 0.17 + style.y, silver_crests);
-        color = mix(color, crest, glint * bank_damping * silver);
+        // Fine crossing ripples split the silver into short illuminated
+        // facets. Filter them out well before the horizon to avoid shimmer.
+        let flecks = smoothstep(0.42, 0.72, town_grain(p * vec2<f32>(4.6, 9.0)
+            + vec2<f32>(ripple, swell) * 0.64));
+        let silver = select(0.12, 0.095 + style.y * 0.65, silver_crests);
+        let fringe_light = smoothstep(0.13, 0.42, crest_field) * fine * flecks;
+        color = mix(color, crest, bank_damping * silver *
+            (glint * (0.35 + flecks) + fringe_light * 0.79));
     } else {
         color = mix(color, crest, glint * style.y * 0.60);
         // Refracted light makes a soft moving network in the shallow margin.
@@ -579,7 +624,7 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
         // A single short, breaking face replaces the incident normal only
         // near the contact; it never displaces the level swimming surface.
         reflected_slope = outward * (arrival - 0.35) * sheet * exposed * 0.12;
-        color = mix(color, crest, rock_foam * min(style.z * 1.7, 0.88));
+        color = mix(color, crest, rock_foam * min(style.z * select(1.7, 0.75, lake), 0.88));
     }
     var result: WaterOptics;
     result.color = color;
@@ -931,12 +976,28 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     if masked_cutaway {
         let coverage = fract(52.9829189 * fract(dot(floor(in.position.xy), vec2<f32>(0.06711056, 0.00583715))));
         if terrain.sun_plane.z > 0.0 && terrain.cutaway.bottom_radius.w > 0.0 {
-            // A roof or tree in front of a Minnesota street opens around
-            // the trainer. Keep its far silhouette opaque. Only a thin
-            // boundary needs coverage, even when many leaves overlap.
+            // A blocking roof at the near plane can fill the entire view
+            // in a narrow street. Lower the cut across the whole obstructing
+            // building to its plinth, keeping the footprint legible. Use
+            // the group fade so linked trim opens and closes with its walls.
             let foliage = terrain.cutaway.fade.w < -1.5;
             let opening = smoothstep(0.0, 0.82, terrain.cutaway.fade.x);
-            let size = mix(1.12, select(2.15, 1.68, foliage), opening);
+            if foliage {
+                // Only a tree selected by the visibility test receives
+                // this material. Dissolve its crown as one silhouette so
+                // an upper branch cannot hang above a circular cutout.
+                // Keep the planted base visible as a navigation cue.
+                let foot = terrain.cutaway.bottom_radius;
+                let rise = (surface.world_position.y - foot.y) / foot.w;
+                if coverage < opening * smoothstep(0.25, 0.55, rise) { discard; }
+            } else {
+                let foot = terrain.cutaway.bottom_radius;
+                let height = (surface.world_position.y - foot.y) / foot.w;
+                let sill = 0.65 + 24.0 * (1.0 - opening);
+                if coverage < opening * smoothstep(sill, sill + 0.15, height) { discard; }
+            }
+            // Keep the body clear during the transition as well.
+            let size = mix(1.12, select(2.15, 2.55, foliage), opening);
             let body = player_reveal_strength(surface.world_position, true, size, false);
             if coverage < smoothstep(0.20, 0.40, body) { discard; }
         } else if terrain.cutaway.fade.w < -1.5 && terrain.cutaway.bottom_radius.w > 0.0 {
@@ -1207,8 +1268,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // Mountain material belongs to mountain geometry. A shoreline's
         // source paint must not promote every bank into the canyon finish.
         let canyon = in.uv.y < -30000.0 && !shoreline;
-        let volcanic = in.uv.y < -50000.0 && !shoreline;
-        let tag = select(select(20000.0, 40000.0, canyon), 60000.0, volcanic);
+        let winter = in.uv.y < -70000.0 && !shoreline;
+        let volcanic = in.uv.y < -50000.0 && !shoreline && !winter;
+        let tag = select(select(select(20000.0, 40000.0, canyon), 60000.0, volcanic), 80000.0, winter);
         let rock = select(vec3<f32>(-in.uv.x - 10000.0, surface.world_position.y, -in.uv.y - tag),
             vec3<f32>((in.uv.x - 88000.0) * 8.0, surface.world_position.y, (-in.uv.y - select(20000.0, 70000.0, source_shoreline)) * 8.0), shoreline);
         let rock_dx = select(vec3<f32>(-uv_dx.x, world_dx.y, -uv_dx.y), vec3<f32>(uv_dx.x * 8.0, world_dx.y, -uv_dx.y * 8.0), shoreline);
@@ -1279,8 +1341,20 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             styled = mix(styled, lichen, moss);
             // Keep the recessed tunnel's authored darkness and the broad
             // sculpt's value shading beneath the warm mineral pigment.
-            let shade = min(1.0, dot(surface.material.base_color.rgb / reference,
-                vec3<f32>(0.2126, 0.7152, 0.0722)) * 1.65);
+            var value = dot(surface.material.base_color.rgb / reference,
+                vec3<f32>(0.2126, 0.7152, 0.0722));
+            if winter {
+                // The existing local melt line governs both rock and turf.
+                // Snow gathers on upward shelves and breaks over bare faces.
+                value = surface.material.base_color.r;
+                let cover = surface.material.base_color.g;
+                let pocket = growth * 0.22 + weather * 0.15;
+                let snow = smoothstep(0.54, 0.97, surface.world_normal.y + pocket);
+                let exposed = vec3<f32>(0.19, 0.223, 0.26) * (0.75 + bed * 0.48);
+                let ice = mix(vec3<f32>(0.57, 0.73, 0.84), vec3<f32>(0.90, 0.96, 1.0), growth);
+                styled = mix(styled, mix(exposed, ice, snow) * detail, cover);
+            }
+            let shade = min(1.0, value * 1.65);
             finished_rock = styled * shade;
         }
         surface.material.base_color = vec4<f32>(finished_rock,
@@ -1770,12 +1844,13 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             sky = mix(sky, vec3<f32>(0.80, 0.88, 0.94), cloud * 0.22);
             sky_response = 0.08 + water_reflection.x * 1.1 + water_reflection.y * 0.20;
             if terrain.water_deep.w > 3.5 {
-                // A pale strip of horizon catches the far faces of the swell.
-                // Keep the high sky a richer blue and let shallows show through.
-                let horizon = 1.0 - smoothstep(0.03, 0.55, reflected.y);
-                sky = mix(vec3<f32>(0.105, 0.37, 0.78), vec3<f32>(0.82, 0.91, 0.96),
-                    horizon * 0.82 + cloud * 0.18);
-                sky_response += horizon * 0.24 + cloud * 0.05;
+                // Keep horizon fill broad. Grazing facets already collect
+                // the sky probe through Fresnel and can otherwise clip white.
+                let horizon = 1.0 - smoothstep(0.0, 0.72, reflected.y);
+                sky = mix(vec3<f32>(0.115, 0.36, 0.69), vec3<f32>(0.70, 0.85, 0.93),
+                    horizon * 0.76 + cloud * 0.22);
+                sky_response = 0.13 + water_reflection.x * 0.86 + horizon * 0.23
+                    + water_reflection.y * 0.15;
             }
             if terrain.water_motion.w != 0.0 && sun_gain < 0.68 {
                 // Reflect the sky arc, softened by the wind. The rippled normal
@@ -1783,12 +1858,14 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let phase = mesh_view_bindings::globals.time * 0.251327412
                     * max(0.0, terrain.water_motion.w);
                 let along = dot(reflected.xz, vec2<f32>(0.86, 0.51));
-                let arc = 0.19 + 0.09 * sin(5.0 * along + phase);
+                let side = dot(reflected.xz, vec2<f32>(-0.51, 0.86));
+                let arc = 0.105 + 0.056 * sin(5.0 * along + phase)
+                    + 0.024 * sin(13.0 * along - phase + 2.0 * side);
                 let height = reflected.y - arc;
                 let glow = smoothstep(-0.075, 0.04, height)
                     * (1.0 - smoothstep(0.04, 0.34, height));
                 let night = 1.0 - smoothstep(0.40, 0.68, sun_gain);
-                let tint = mix(vec3<f32>(0.016, 0.21, 0.13), vec3<f32>(0.12, 0.04, 0.22),
+                let tint = mix(vec3<f32>(0.012, 0.295, 0.174), vec3<f32>(0.12, 0.04, 0.22),
                     smoothstep(0.015, 0.19, height));
                 shaded += tint * glow * night * (1.0 - cloud * 0.65) * water_reflection.z;
             }
@@ -1884,6 +1961,18 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // Resolve sky occlusion even on flat painted surfaces that receive
         // direct light. Avoid applying a second directional shadow.
         shaded *= mix(vec3<f32>(1.0), indirect_occlusion, 0.6 * day);
+        // Scatter cool sky light through the middle distance. The near
+        // street keeps its painted colors, while successive blocks and
+        // treelines lose contrast before the far terrain fog takes over.
+        let range_cells = -view_position.z * terrain.sun_plane.z;
+        let air = smoothstep(21.0, 77.0, range_cells);
+        let vapor = mix(vec3<f32>(0.015, 0.043, 0.078),
+            ambient_tint * vec3<f32>(0.47, 0.64, 0.76), ambient_gain);
+        shaded = mix(shaded, vapor, air * (0.13 + 0.08 * day));
+        // Keep the warm key in the sunlit faces without clipping the
+        // brightest autumn reds and golds to the same flat pigment.
+        let excess = max(shaded - vec3<f32>(0.65), vec3<f32>(0.0));
+        shaded -= day * excess * excess / (vec3<f32>(0.42) + excess);
     }
     if terrain.ground_contacts[0].w > 0.0 && surface.world_normal.y > 0.35 && water_reflection.w < 0.5 {
         shaded *= 1.0 - ground_occlusion(surface.world_position.xyz);
@@ -1923,6 +2012,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // naturally soft falloff, rather than point or spotlight hotspots.
         let identity=mat3x3<f32>(vec3<f32>(1.0,0.0,0.0),vec3<f32>(0.0,1.0,0.0),vec3<f32>(0.0,0.0,1.0));
         var window_light=0.0;
+        var glints = 0.0;
+        let lake = terrain.sun_plane.z > 0.0 && wind_water && water_reflection.w > 0.5;
+        let reflected = reflect(-surface.V, water_normal);
         let window_count = min(u32(terrain.city_night.y), 32u);
         for (var i=0u; i<window_count; i+=1u) {
             let window=terrain.city_windows[i];
@@ -1931,6 +2023,17 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let delta=surface.world_position.xyz-window.xyz;
             let reach=96.0+2.0*max(window.w,plane.w);
             let distance=length(delta);
+            // Reflect only real illuminated panes above this body of
+            // water. Roughness spreads each reflection primarily along
+            // the wave train, leaving narrow broken ribbons of light.
+            if lake && delta.y < 0.0 && distance < reach * 2.0 && dot(delta,plane.xyz)>0.0 {
+                let miss = delta + reflected * distance;
+                let spread = vec2<f32>(window.w, plane.w) + distance * vec2<f32>(0.026,0.136);
+                let deviation = vec2<f32>(length(miss.xz), miss.y) / spread;
+                let fresnel = 1.0 - smoothstep(0.35, 0.96, surface.V.y);
+                glints += fresnel * (1.0 - smoothstep(0.0, 3.0, dot(deviation, deviation)))
+                    * (1.0 - smoothstep(reach, 2.0 * reach, distance));
+            }
             if dot(delta,plane.xyz)<=0.0 || distance>=reach {continue;}
             let right=cross(plane.xyz,vec3<f32>(0.0,1.0,0.0))*window.w;
             let up=vec3<f32>(0.0,plane.w,0.0);
@@ -1942,6 +2045,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         }
         shaded+=surface.material.base_color.rgb*vec3<f32>(1.0,0.72,0.36)
             *(window_light/(1.0+6.0*window_light))*(6.0*terrain.city_night.x);
+        shaded += vec3<f32>(0.94,0.46,0.15) * (glints / (1.0 + glints)) * terrain.city_night.x;
 @if(VERTEX_UVS_A) {
         let city_role = in.uv.y - 1248.0;
         if (city_role >= 0.0 && city_role <= 3.0) || city_source_window || luminous_glass {

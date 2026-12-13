@@ -98,7 +98,7 @@ fn main() -> Result<()> {
     let town = runtime.data().map_environment(site.map)? == "TOWN";
     let camera = if town { Some((0, 1)) } else { None };
     let title = format!(
-        "{}  ·  {}    |    Minnesota   /   Northstar 3D     •     Drag to look around     •     Right Shift for camera",
+        "{}  ·  {}    |    Minnesota   /   Northstar 3D     •     Drag to look around     •     Backspace for camera",
         site.name, site.detail
     );
     crystal_bevy::run_bevy_shell(

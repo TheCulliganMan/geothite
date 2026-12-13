@@ -1,6 +1,13 @@
 use super::*;
 use std::sync::Arc;
 
+fn scene(map: &str) -> VisualWorldFrame {
+    VisualWorldFrame {
+        map_id: map.into(),
+        ..Default::default()
+    }
+}
+
 fn fixture(b: &'static Binding) -> (Vec<VisualTile>, GridGeometry) {
     let mut cells = Vec::new();
     for y in 0..4 {
@@ -52,7 +59,7 @@ fn placements(
     profiles: Option<&Document>,
 ) -> Vec<Placement> {
     resolve(
-        "UnlistedNativeMap",
+        &scene("UnlistedNativeMap"),
         &cells.iter().collect::<Vec<_>>(),
         g,
         profiles,
@@ -99,7 +106,16 @@ fn every_changed_identity_and_single_owned_cell_rejects_the_whole_sign() {
             }
             let mut reserved = vec![false; base.len()];
             reserved[index] = true;
-            assert!(resolve("", &base.iter().collect::<Vec<_>>(), &g, None, &reserved).is_empty());
+            assert!(
+                resolve(
+                    &scene(""),
+                    &base.iter().collect::<Vec<_>>(),
+                    &g,
+                    None,
+                    &reserved
+                )
+                .is_empty()
+            );
         }
     }
 }
@@ -163,7 +179,7 @@ fn custom_profiles_protect_single_cells_and_incomplete_cropped_drawings() {
     .unwrap();
     assert!(
         resolve(
-            "CinnabarIsland",
+            &scene("CinnabarIsland"),
             &cells.iter().collect::<Vec<_>>(),
             &g,
             Some(&shipped),
@@ -173,7 +189,7 @@ fn custom_profiles_protect_single_cells_and_incomplete_cropped_drawings() {
     );
     assert_eq!(
         resolve(
-            "CeladonCity",
+            &scene("CeladonCity"),
             &cells.iter().collect::<Vec<_>>(),
             &g,
             Some(&shipped),
@@ -287,6 +303,81 @@ fn cropped_or_revised_frames_fall_back_without_partial_claims() {
         g.width = 1;
         g.height = 16;
         assert!(placements(&cells, &g, None).is_empty());
+    }
+}
+
+#[test]
+fn northstar_frames_keep_native_lettering_and_feet_across_connected_maps() {
+    use bevy::prelude::{IVec2, UVec2};
+    use crystal_render_api::VisualSourceRegion;
+
+    let mut view = scene("Route30");
+    view.grid_origin = IVec2::new(20, 0);
+    view.source_regions = [
+        VisualSourceRegion {
+            map_id: view.map_id.clone(),
+            origin: IVec2::ZERO,
+            size: UVec2::splat(20),
+        },
+        VisualSourceRegion {
+            map_id: "MnWinona".into(),
+            origin: view.grid_origin,
+            size: UVec2::splat(20),
+        },
+    ]
+    .into();
+    for b in BINDINGS
+        .iter()
+        .filter(|b| matches!(b.block, 0x45 | 0x08 | 0x79))
+        .chain([&MODERN_NOTICE])
+    {
+        let (cells, g) = fixture(b);
+        let refs: Vec<_> = cells.iter().collect();
+        let mut placements = resolve(&view, &refs, &g, None, &[false; 16]);
+        assert_eq!(placements.len(), 1, "{b:?}");
+        let mut p = placements.remove(0);
+        assert!(p.northstar);
+        let build = |p: &Placement| {
+            let mut mesh = TerrainMeshData {
+                footing_heights: vec![crate::port::PIER_HEIGHT; cells.len()],
+                authored_cells: vec![None; cells.len()],
+                ..Default::default()
+            };
+            let mut claimed = [false; 16];
+            assert!(append(&mut mesh, &refs, &g, p, &mut claimed));
+            (mesh, claimed)
+        };
+        let (board, claimed) = build(&p);
+        p.northstar = false;
+        let (original, original_claims) = build(&p);
+        assert_eq!(claimed, original_claims);
+        assert_eq!(board.authored_cells, original.authored_cells);
+        assert_eq!(board.textured.positions, original.textured.positions);
+        assert_eq!(board.textured.uvs, original.textured.uvs);
+        assert_ne!(board.solid.positions, original.solid.positions);
+        let base = if b.block == 0x79 {
+            crate::port::PIER_HEIGHT
+        } else {
+            0.
+        };
+        let (west, _, _, south) = g.bounds(1, 2);
+        assert!(board.solid.positions.iter().any(|v| v[1] == base));
+        assert!(board.solid.positions.iter().all(|&[x, y, z]| {
+            (west..=west + 2. * g.tile_width).contains(&x)
+                && (base..=base + b.kind.height() * g.tile_height).contains(&y)
+                && (south - g.tile_height..=south).contains(&z)
+        }));
+        assert!(board.solid.normals.iter().flatten().all(|v| v.is_finite()));
+        let ordinary = resolve(&scene("Route30"), &refs, &g, None, &[false; 16]);
+        assert!(ordinary.iter().all(|p| !p.northstar));
+        assert_eq!(ordinary.is_empty(), b.tileset == "johto_modern");
+        let mut clipped = view.clone();
+        clipped.grid_origin.x -= 2;
+        assert!(
+            resolve(&clipped, &refs, &g, None, &[false; 16])
+                .iter()
+                .all(|p| !p.northstar)
+        );
     }
 }
 

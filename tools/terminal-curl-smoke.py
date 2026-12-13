@@ -80,7 +80,7 @@ def main():
             offset = len(output)
             os.write(master, b"\r")
             wait_for("SAVE", offset, timeout=15)
-            os.write(master, b"x")
+            os.write(master, b"z")
             time.sleep(0.2)
             os.write(master, b"\x1b[15~")  # Production F5 save.
             deadline = time.monotonic() + 15

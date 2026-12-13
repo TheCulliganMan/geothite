@@ -904,7 +904,7 @@ impl MultiplayerRuntime {
                 Some(false)
             } else {
                 runtime_shell.last_action_status = Some(format!(
-                    "{} requests {:?}: Z accept / X decline",
+                    "{} requests {:?}: X accept / Z decline",
                     request.from_display_name, request.kind
                 ));
                 return Ok(());
@@ -1005,7 +1005,7 @@ impl MultiplayerRuntime {
             .context("request hosted player interaction")?;
         self.direct_mode = Some(mode);
         runtime_shell.last_action_status = Some(format!(
-            "Sent {mode:?} request to {} — X cancels",
+            "Sent {mode:?} request to {} — Z cancels",
             target.display_name
         ));
         Ok(())
@@ -2630,17 +2630,17 @@ fn multiplayer_ghost_frame(
         .contains("STATUSFLAGS_FLASH");
     let effective_time_of_day =
         visible_effective_map_time_of_day(map, live_time_of_day, flash_active);
-    sprite_frame_for_art(
+    let art = player_field::art(
         tileset_art,
         &runtime_shell.asset_root,
         sprite_id,
         palette_id,
         effective_time_of_day,
-        direction,
-        walking,
+        player_field::Player::DefaultOn(&presence.map),
         images,
-    )
-    .map(|frame| (frame, Arc::from(sprite_id), direction))
+    )?;
+    let frame = art.views.direction(direction).frame(walking);
+    Some((frame, Arc::from(sprite_id), direction))
 }
 
 fn multiplayer_ghost_color() -> Color {

@@ -2,7 +2,7 @@
 //! Coordinates are local to the owner, even when seen from a connecting road.
 
 use bevy::math::IVec2;
-use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame};
+use crystal_render_api::{VisualTile, VisualTileSource, VisualWorldFrame, glacier_line};
 
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData};
 
@@ -202,18 +202,18 @@ pub(super) fn append(
         // The old pixel buffers on the three intermediate approaches are
         // source fingerprints only. The two terminals face outwards.
         let stop = match (owner, local.x, kind) {
-            ("MnDetroitLakes", 0, _) => Some(End::West),
-            ("MnWinona" | "MnR09C01R00", _, Track::Buffer(end)) => Some(end),
+            ("MnDetroitLakes", 0, _) => Some((End::West, glacier_line::station_height(0))),
+            ("MnWinona" | "MnR09C01R00", _, Track::Buffer(end)) => Some((end, 0.)),
             _ => None,
         };
-        if let Some(end) = stop {
-            finish(&mut mesh.solid, [w, e, n, s], end, siding);
+        if let Some((end, height)) = stop {
+            finish(&mut mesh.solid, [w, e, n, s], end, siding, height * 4.);
         }
     }
     viaduct::append(mesh, frame, g);
 }
 
-fn finish(out: &mut SurfaceMeshData, [w, e, n, s]: [f32; 4], end: End, siding: bool) {
+fn finish(out: &mut SurfaceMeshData, [w, e, n, s]: [f32; 4], end: End, siding: bool, deck: f32) {
     let u = (s - n) / 3.;
     let x = |distance: f32| match end {
         End::West => w + distance * (e - w) / 4.,
@@ -225,8 +225,8 @@ fn finish(out: &mut SurfaceMeshData, [w, e, n, s]: [f32; 4], end: End, siding: b
             [
                 x(a).min(x(b)),
                 x(a).max(x(b)),
-                y * u,
-                h * u,
+                (y + deck) * u,
+                (h + deck) * u,
                 n + z * u,
                 n + t * u,
             ],
@@ -407,6 +407,40 @@ mod tests {
     }
 
     #[test]
+    fn detroit_buffer_and_signal_stand_on_the_elevated_rails() {
+        let view = VisualWorldFrame {
+            map_id: "MnDetroitLakes".into(),
+            ..Default::default()
+        };
+        let block = tiles(
+            "mn_detroit_lakes_glacier_rail",
+            0x89,
+            [0x9d, 0x9e, 0x9f, 0xc0],
+        );
+        let mesh = render(&view, &block, &[false; 16]);
+        let deck = 32. * glacier_line::station_height(0);
+        let on_rail = |point: &[f32; 3]| (point[1] - deck - 1.12).abs() < 0.001;
+        let colored = mesh.solid.positions.iter().zip(&mesh.solid.colors);
+        assert!(colored.clone().any(|(p, c)| c[0] > 1. && p[1] > deck + 12.));
+        for z in [4., 20.] {
+            // Each shoe touches a running rail and straddles it by 1.36 px.
+            for edge in [z - 1.36, z + 1.36] {
+                assert!(
+                    mesh.solid
+                        .positions
+                        .iter()
+                        .any(|p| (p[0] - 0.8).abs() < 0.001
+                            && on_rail(p)
+                            && (p[2] - edge).abs() < 0.001)
+                );
+            }
+        }
+        let mut reserved = [false; 16];
+        reserved[8] = true;
+        assert!(render(&view, &block, &reserved).solid.positions.is_empty());
+    }
+
+    #[test]
     fn siding_crossing_stays_flush_and_custom_art_wins_the_whole_block() {
         let view = VisualWorldFrame {
             map_id: "MnR09C01R00".into(),
@@ -462,7 +496,6 @@ mod tests {
                 for edge in [0., 32.] {
                     let mut height = 1.12;
                     if owner != "MnR09C01R00" {
-                        use crystal_render_api::glacier_line;
                         let [west, north] = glacier_line::map_origin(owner).expect("station city");
                         let endpoint = [
                             west as f32 + x as f32 + edge / 32.,

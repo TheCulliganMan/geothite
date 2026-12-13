@@ -12,6 +12,7 @@ mod battle;
 mod battle_location;
 pub mod glacier_line;
 pub mod minnesota_places;
+pub mod northstar_cast;
 mod player_style;
 mod streamed_images;
 pub mod timber;

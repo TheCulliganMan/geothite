@@ -1,5 +1,24 @@
 //! Transparency for portraits whose background and white details share an ink.
 
+mod pokemon;
+mod trainers;
+
+pub use trainers::trainer_background;
+
+// Fingerprint only the location of ink zero, before recoloring. The same
+// silhouette is valid in every palette, but a redraw needs its own review.
+fn fingerprint(width: usize, height: usize, paper: impl Fn(usize) -> bool) -> u32 {
+    let mut crc = flate2::Crc::new();
+    let mut row = vec![0; width];
+    for y in 0..height {
+        for (x, value) in row.iter_mut().enumerate() {
+            *value = u8::from(paper(y * width + x));
+        }
+        crc.update(&row);
+    }
+    crc.sum()
+}
+
 // Native (x, y, area) for each opening. Check the area as well as the seed
 // so a different drawing in a replacement pack keeps its white markings.
 fn openings(species: &str, width: usize, height: usize) -> &'static [(usize, usize, usize)] {
@@ -108,7 +127,20 @@ pub fn background(
     species: Option<&str>,
     matches_background: impl Fn(usize) -> bool,
 ) -> Vec<bool> {
-    mask(width, height, species, &[], matches_background)
+    let Some(name) = species.filter(|_| (width, height) == (56, 56)) else {
+        return mask(width, height, &[], &[], &[], matches_background);
+    };
+    let hash = fingerprint(width, height, &matches_background);
+    let mut clear = mask(
+        width,
+        height,
+        openings(name, width, height),
+        &[],
+        pokemon::front(name, hash),
+        matches_background,
+    );
+    pokemon::restore_ink(name, width, hash, &mut clear);
+    clear
 }
 
 /// Returns the background of a cropped Pokémon back picture. Preserves white
@@ -119,19 +151,28 @@ pub fn back_background(
     species: &str,
     matches_background: impl Fn(usize) -> bool,
 ) -> Vec<bool> {
-    let ink = if (width, height) == (48, 48) {
-        cropped_ink(species)
-    } else {
-        &[]
-    };
-    mask(width, height, Some(species), ink, matches_background)
+    if (width, height) != (48, 48) {
+        return mask(width, height, &[], &[], &[], matches_background);
+    }
+    let hash = fingerprint(width, height, &matches_background);
+    let mut clear = mask(
+        width,
+        height,
+        openings(species, width, height),
+        cropped_ink(species),
+        pokemon::back(species, hash),
+        matches_background,
+    );
+    pokemon::restore_ink(species, width, hash, &mut clear);
+    clear
 }
 
 fn mask(
     width: usize,
     height: usize,
-    species: Option<&str>,
+    gaps: &[(usize, usize, usize)],
     ink: &[(usize, usize)],
+    seeds: &[(u8, u8)],
     matches_background: impl Fn(usize) -> bool,
 ) -> Vec<bool> {
     if width == 0 || height == 0 {
@@ -187,10 +228,11 @@ fn mask(
     for x in 0..width {
         fill(len - width + x, None);
     }
-    if let Some(name) = species {
-        for &(x, y, area) in openings(name, width, height) {
-            fill(y * width + x, Some(area));
-        }
+    for &(x, y, area) in gaps {
+        fill(y * width + x, Some(area));
+    }
+    for &(x, y) in seeds {
+        fill(usize::from(y) * width + usize::from(x), None);
     }
     for i in preserved {
         clear[i] = false;
@@ -201,6 +243,16 @@ fn mask(
 #[cfg(test)]
 mod tests {
     use super::{back_background, background};
+
+    #[test]
+    fn a_redrawn_portrait_can_put_white_ink_in_a_former_gap() {
+        for (name, x, y) in [("dewdant", 16, 28), ("mosquitan", 22, 43)] {
+            let mark = y * 56 + x;
+            let mask = background(56, 56, Some(name), |i| i < 56 || i == mark);
+            assert!(mask[0]);
+            assert!(!mask[mark], "{name} lost a custom marking");
+        }
+    }
 
     #[test]
     fn cropped_tail_does_not_close_background_gaps() {

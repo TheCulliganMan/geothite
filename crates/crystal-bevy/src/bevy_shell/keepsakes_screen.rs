@@ -4,6 +4,7 @@ pub(super) mod start;
 use anyhow::{Context, Result};
 
 use super::super::northstar_lcd::{CINNAMON, CREAM, GOLD, LAKE, MINT, NIGHT, Screen};
+use super::super::{PokegearPage, northstar_gear};
 use super::{Line, Row, RuntimeShellSnapshot, View, directory, expand, keepsakes_album, service};
 
 pub(super) fn draw(line: Line, s: &RuntimeShellSnapshot) -> Result<Screen> {
@@ -36,18 +37,22 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
         }
         View::Book => {
             let (scene, action) = match rows[cursor] {
-                Row::Person(c) => (c.scene, "A CALL"),
-                Row::Prints => (memories.last().context("album cover")?.scene, "A VIEW"),
-                Row::Numbers => (13, "A OPEN"),
+                Row::Person(c) => (c.scene, "CALL"),
+                Row::Prints => (memories.last().context("album cover")?.scene, "VIEW"),
+                Row::Numbers => (13, "OPEN"),
             };
-            lcd.header(
-                "FIELD LINE",
-                &format!("{:02}/{:02}", cursor + 1, rows.len()),
-                signal,
-            )?;
+            northstar_gear::tabs(&mut lcd, s, PokegearPage::Phone)?;
             let divider = 53 + 14 * 5_usize.saturating_sub(rows.len());
-            lcd.photo(scene, 15, divider - 15);
-            lcd.rect(0, divider, 160, 2, NIGHT);
+            lcd.photo(scene, 15, divider - 26);
+            let count = format!("{:02}/{:02}", cursor + 1, rows.len());
+            let status = if signal { "FIELD LINE" } else { "NO SIGNAL" };
+            if paint {
+                lcd.rect(0, divider - 11, 160, 13, NIGHT);
+                lcd.text(5, divider - 8, status, if signal { MINT } else { GOLD })?;
+                lcd.text(125, divider - 8, &count, CREAM)?;
+            } else {
+                lcd.labels.push(format!("{status}  {count}"));
+            }
             let top = cursor.saturating_sub(2).min(rows.len().saturating_sub(5));
             for (i, row) in rows.iter().enumerate().skip(top).take(5) {
                 let (name, place) = match row {
@@ -78,16 +83,7 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
                     if picked { MINT } else { CINNAMON },
                 )?;
             }
-            let left = if s
-                .progression
-                .active_engine_flags
-                .contains("ENGINE_MAP_CARD")
-            {
-                "<MAP"
-            } else {
-                "<TIME"
-            };
-            lcd.footer(&format!("{left} {action} B BACK"), "RADIO>")?;
+            northstar_gear::controls(&mut lcd, "PICK", action)?;
         }
         View::Call {
             age,
@@ -136,14 +132,16 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
                 }
             }
             lcd.footer(
-                if count > 1 {
+                if count > 1 && !answered {
+                    "^v PICK <>LOG"
+                } else if count > 1 {
                     "<> LOG"
                 } else if answered {
                     "ON THE LINE"
                 } else {
                     "^v PICK"
                 },
-                if answered { "A END" } else { "A ASK  B END" },
+                if answered { "A/B END" } else { "A ASK B END" },
             )?;
         }
         View::Album(i) => {

@@ -86,6 +86,8 @@ impl CrystalRuntime {
                 .context("materialize the pack-backed Surf entry")?;
         }
         outdoor_mods::apply(&mut data);
+        northstar_balls::apply(&mut data);
+        data.materialize_npc_walks()?;
         let audio_manifest = if audio_compression.is_none()
             && audio_manifest.music.is_empty()
             && audio_manifest.sound_effects.is_empty()

@@ -158,7 +158,7 @@ try {
     // Complete authored field dialogue with ordinary browser keyboard input,
     // including its real key-up edge, before taking a stable reference pair.
     await page.locator('canvas').focus();
-    await page.keyboard.press('KeyZ', { delay: 80 });
+    await page.keyboard.press('KeyX', { delay: 80 });
     await page.waitForTimeout(150);
     continue;
    }

@@ -1,16 +1,160 @@
+use std::collections::BTreeMap;
+use std::io::Cursor;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
-use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_assets::tamarack_art::Sheet;
+use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack, trainer_portraits};
 use crystal_bevy::VisibleShellController;
 use crystal_core::world::map::Direction;
 use crystal_runtime::CrystalRuntime;
+use image::{ImageFormat, Rgba, RgbaImage};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 
 use super::PaintedRenderer;
 use crate::{RuntimeTextRenderer, ViewportSize};
+
+fn encoded(image: &RgbaImage) -> Result<Vec<u8>> {
+    let mut png = Cursor::new(Vec::new());
+    image.write_to(&mut png, ImageFormat::Png)?;
+    Ok(png.into_inner())
+}
+
+// Two terminal columns per pixel let the checks below inspect each ink
+// before it is averaged with any neighboring pixels.
+fn paint_portrait(path: &str, image: &RgbaImage) -> Result<Buffer> {
+    let files = BTreeMap::from([(path.to_owned(), encoded(image)?)]);
+    let mut painter = PaintedRenderer::from_pack_assets(&files);
+    let side = image.width() as u16;
+    let area = Rect::new(0, 0, 2 * side, side);
+    let mut buffer = Buffer::empty(area);
+    painter.portrait_asset(&mut buffer, path, path.ends_with("/back.png"), area);
+    Ok(buffer)
+}
+
+#[test]
+fn custom_trainer_pixels_and_color_companions_take_priority() -> Result<()> {
+    let path = "gfx/trainers/mn_portrait_youngster.png";
+    let mut original = RgbaImage::from_pixel(56, 56, Rgba([255; 4]));
+    original.put_pixel(10, 10, Rgba([0, 0, 0, 255]));
+    let palette = [0x7fff, 0x03e0, 0x001f, 0]
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let mut files = BTreeMap::from([
+        (path.to_owned(), encoded(&original)?),
+        ("gfx/trainers/mn_portrait_youngster.gbcpal".into(), palette),
+    ]);
+    let painter = PaintedRenderer::from_pack_assets(&files);
+    let (custom, color) = painter.character_art(path).context("custom trainer")?;
+    assert!(!color);
+    assert_eq!(custom, original);
+    let mut companion = RgbaImage::new(56, 56);
+    companion.put_pixel(0, 0, Rgba([255; 4]));
+    files.insert(
+        "gfx/trainers/mn_portrait_youngster.color.png".into(),
+        encoded(&companion)?,
+    );
+    let painter = PaintedRenderer::from_pack_assets(&files);
+    let (custom, color) = painter
+        .character_art(path)
+        .context("custom color trainer")?;
+    assert!(color);
+    assert_eq!(custom, companion);
+    Ok(())
+}
+
+#[test]
+fn painted_portraits_preserve_white_details_and_respect_frame_alpha() -> Result<()> {
+    for path in [
+        "gfx/pokemon/dewdant/front.png",
+        "gfx/pokemon/dewdant/back.png",
+        "gfx/trainers/mn_portrait_hiker.png",
+    ] {
+        // A transparent second frame must not disable the first frame's mask.
+        let height = if path.ends_with("/front.png") { 10 } else { 5 };
+        let mut image = RgbaImage::new(5, height);
+        for y in 0..5 {
+            for x in 0..5 {
+                let white = x == 0 || y == 0 || x == 4 || y == 4 || (x, y) == (2, 2);
+                image.put_pixel(x, y, Rgba(if white { [255; 4] } else { [0, 0, 0, 255] }));
+            }
+        }
+        image.put_pixel(2, 0, Rgba([255, 249, 248, 255]));
+        let buffer = paint_portrait(path, &image)?;
+        assert_eq!(buffer[(0, 0)].symbol(), " ", "{path} exterior");
+        assert_eq!(buffer[(4, 0)].fg, Color::Rgb(255, 249, 248), "{path} edge");
+        assert_eq!(buffer[(4, 2)].fg, Color::Rgb(255, 255, 255), "{path} eye");
+
+        image.put_pixel(2, 2, Rgba([0; 4]));
+        let masked = paint_portrait(path, &image)?;
+        assert_eq!(
+            masked[(0, 0)].fg,
+            Color::Rgb(255, 255, 255),
+            "{path} border"
+        );
+        assert_eq!(masked[(4, 2)].symbol(), " ", "{path} explicit opening");
+    }
+    Ok(())
+}
+
+#[test]
+fn painted_portrait_uses_the_side_palette_then_normal_ink_zero() {
+    let path = "gfx/pokemon/dewdant/front.png";
+    let mut image = RgbaImage::from_pixel(2, 2, Rgba([255, 0, 0, 255]));
+    image.put_pixel(0, 0, Rgba([0, 255, 0, 255]));
+    let mask = |files: &BTreeMap<String, Vec<u8>>| {
+        PaintedRenderer::from_pack_assets(files)
+            .portrait_background(path, &image, false)
+            .expect("opaque portrait")
+    };
+    let mut files = BTreeMap::new();
+    files.insert(
+        "gfx/pokemon/dewdant/normal.gbcpal".into(),
+        vec![31, 0, 0, 0, 0, 0, 0, 0],
+    );
+    assert_eq!(mask(&files), [false, true, true, true]);
+    files.insert(
+        "gfx/pokemon/dewdant/front.gbcpal".into(),
+        vec![224, 3, 0, 0, 0, 0, 0, 0],
+    );
+    assert_eq!(mask(&files), [true, false, false, false]);
+}
+
+#[test]
+fn painted_back_portrait_keeps_cropped_tail_and_open_gaps() -> Result<()> {
+    let image = RgbaImage::from_fn(48, 48, |x, y| {
+        let tail = (8..18).contains(&x) && y >= 37;
+        let gap = x == 25 && y >= 43;
+        Rgba(if tail || gap || x == 0 {
+            [255; 4]
+        } else {
+            [0, 0, 0, 255]
+        })
+    });
+    let buffer = paint_portrait("gfx/pokemon/birchit/back.png", &image)?;
+    assert_eq!(buffer[(16, 47)].fg, Color::Rgb(255, 255, 255), "tail");
+    assert_eq!(buffer[(50, 47)].symbol(), " ", "gap");
+    assert_eq!(buffer[(0, 47)].symbol(), " ", "exterior");
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a Minnesota CRYSTAL_WINONA_TEST_PACK"]
+fn painted_tamarack_uses_the_same_field_and_portrait_as_the_graphical_client() -> Result<()> {
+    let pack = std::env::var_os("CRYSTAL_WINONA_TEST_PACK").context("Minnesota pack")?;
+    let loaded = read_loaded_verified_compiled_game_pack(pack)?;
+    let painter = PaintedRenderer::from_pack_assets(loaded.pack().runtime_files());
+    for (folder, sheet) in [("sprites", Sheet::Field), ("trainers", Sheet::Portrait)] {
+        let path = format!("gfx/{folder}/mn_prof_tamarack.png");
+        let (image, color) = painter.character_art(&path).context("Tamarack art")?;
+        assert!(color, "{path} must keep its own colors");
+        assert_eq!(image.as_raw(), &sheet.pixels(), "{path}");
+    }
+    Ok(())
+}
 
 #[test]
 #[ignore = "requires CRYSTAL_TRAINERS_PACK"]
@@ -33,7 +177,12 @@ fn painted_minnesota_field_cast_uses_native_inks_and_mirrors_profiles() -> Resul
         let token = format!("SPRITE_{}", stem.to_ascii_uppercase());
         let color = files.get(&format!("gfx/sprites/{stem}.color.png"));
         let bytes = color.unwrap_or_else(|| &files[&format!("gfx/sprites/{stem}.png")]);
-        let sheet = image::load_from_memory(bytes)?.to_rgba8();
+        let professor = stem == "mn_prof_tamarack";
+        let sheet = if professor {
+            image::RgbaImage::from_raw(16, 96, Sheet::Field.pixels()).context("field sheet")?
+        } else {
+            image::load_from_memory(bytes)?.to_rgba8()
+        };
         assert_eq!(sheet.dimensions(), (16, 96));
         for (direction, offset) in [
             (Direction::Down, 0),
@@ -53,7 +202,7 @@ fn painted_minnesota_field_cast_uses_native_inks_and_mirrors_profiles() -> Resul
                 };
                 let pixel = sheet.get_pixel(x, offset + i as u32 / 16);
                 let expected = (pixel[3] != 0).then(|| {
-                    if color.is_some() {
+                    if professor || color.is_some() {
                         return [pixel[0], pixel[1], pixel[2]];
                     }
                     let ink = usize::from(3 - pixel[0] / 85) * 2;
@@ -87,12 +236,24 @@ fn painted_cast_portraits_preserve_explicit_alpha_and_costume_highlights() -> Re
         else {
             continue;
         };
-        let pixels = image::load_from_memory(bytes)?.to_rgba8();
+        let pixels = if stem == "prof_tamarack" {
+            image::RgbaImage::from_raw(56, 56, Sheet::Portrait.pixels()).context("portrait")?
+        } else {
+            let mut rgba = image::load_from_memory(bytes)?.into_rgba8();
+            trainer_portraits::refresh(&format!("mn_{stem}"), &mut rgba, None);
+            rgba
+        };
         assert_eq!(pixels.dimensions(), (56, 56));
         let area = Rect::new(0, 0, 112, 56);
         let mut buffer = Buffer::empty(area);
         let base = format!("gfx/trainers/mn_{stem}.png");
         painter.portrait_asset(&mut buffer, &base, false, area);
+        // The Cast pack keeps the four-ink bank under every color companion.
+        // Decode the original independently of the cached color sprite.
+        painter.assets.as_mut().context("local cache")?.remove(path);
+        let (revised, color) = painter.character_art(&base).context("indexed cast")?;
+        assert!(color, "expected color revision for {stem}");
+        assert_eq!(revised, pixels, "indexed portrait for {stem}");
         let sprite = painter.sprites[&(base, false)]
             .as_ref()
             .context("portrait")?;
@@ -132,18 +293,23 @@ fn painted_trainer_portrait_uses_resolved_pack_pixels_in_desktop_and_mobile_layo
     // is exercised separately by original_npc_controller_talk_battle_turn_and_save.
     battle.trainer_portrait_visible = true;
     let path = format!("gfx/trainers/{expected}.png");
-    let bytes = files
-        .get(&format!("gfx/trainers/{expected}.color.png"))
+    let companion = files.get(&format!("gfx/trainers/{expected}.color.png"));
+    let bytes = companion
         .or_else(|| files.get(&path))
         .context("installed portrait")?;
-    let expected_pixels = image::load_from_memory(bytes)?.to_rgba8();
+    let mut expected_pixels = image::load_from_memory(bytes)?.into_rgba8();
+    let mut painter = PaintedRenderer::from_pack_assets(&files);
+    if companion.is_some() {
+        trainer_portraits::refresh(&expected, &mut expected_pixels, None);
+    } else if let Some(palette) = painter.character_palette(&path) {
+        trainer_portraits::refresh(&expected, &mut expected_pixels, Some(&palette));
+    }
     let text = RuntimeTextRenderer::new(ViewportSize {
         width: 20,
         height: 18,
     })
     .render(&snapshot);
     for (columns, rows, touchscreen) in [(80, 40, false), (40, 60, true), (96, 30, true)] {
-        let mut painter = PaintedRenderer::from_pack_assets(&files);
         let buffer = painter.draw(&snapshot, &text, columns, rows, None, false, touchscreen);
         let sprite = painter
             .sprites

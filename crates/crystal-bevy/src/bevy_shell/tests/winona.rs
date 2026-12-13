@@ -69,6 +69,10 @@ fn count(c: &VisibleShellController) -> usize {
         .count()
 }
 pub(super) fn finish(c: &mut VisibleShellController) -> usize {
+    finish_dialogue(c, false)
+}
+
+pub(super) fn finish_dialogue(c: &mut VisibleShellController, stop_at_choice: bool) -> usize {
     let mut pages = 0;
     for _ in 0..128 {
         c.wait_frames(1).expect("settle the shared native printer");
@@ -128,6 +132,9 @@ pub(super) fn finish(c: &mut VisibleShellController) -> usize {
             c.shell.pending_name_choice.is_none(),
             "nickname needs an explicit answer"
         );
+        if stop_at_choice && s.ui.pending_yes_no.is_some() {
+            return pages;
+        }
         assert!(
             s.ui.pending_yes_no.is_none(),
             "choice needs an explicit answer"

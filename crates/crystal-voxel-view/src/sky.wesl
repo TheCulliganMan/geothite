@@ -44,14 +44,16 @@ fn northern_lights(ray: vec3<f32>) -> vec3<f32> {
     let v = dot(ray.xz, vec2<f32>(-0.51, 0.86));
     let wave = sin(5.0 * u + phase);
     let drift = sin(13.0 * u - phase + 2.0 * v);
-    let h = ray.y - (0.175 + 0.09 * wave + 0.036 * drift);
+    // Put a low green hem just above the ridges as well as the high
+    // violet fold. It remains visible from the walking-height orbit.
+    let h = ray.y - (0.088 + 0.046 * wave + 0.022 * drift);
     let fold = u + 0.042 * drift + 0.018 * sin(18.0 * v + phase);
     let silk = 0.76 + 0.16 * sin(66.0 * fold + phase) + 0.08 * sin(179.0 * fold);
     let veil = smoothstep(-0.024, 0.008, h) * (1.0 - smoothstep(0.0, 0.37 * silk, h));
     let hem = 1.0 - smoothstep(0.0, 0.042, abs(h - 0.012));
-    let echo = ray.y - (0.30 + 0.085 * sin(6.0 * v - phase) + 0.048 * drift);
+    let echo = ray.y - (0.235 + 0.085 * sin(6.0 * v - phase) + 0.048 * drift);
     let halo = smoothstep(-0.033, 0.016, echo) * (1.0 - smoothstep(0.0, 0.22, echo));
-    let tint = mix(vec3<f32>(0.013, 0.22, 0.134), vec3<f32>(0.115, 0.043, 0.24),
+    let tint = mix(vec3<f32>(0.018, 0.39, 0.236), vec3<f32>(0.115, 0.043, 0.24),
         smoothstep(0.04, 0.235, h));
     return silk * (veil * tint + hem * vec3<f32>(0.018, 0.066, 0.017)
         + halo * vec3<f32>(0.032, 0.055, 0.145));
@@ -110,7 +112,7 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
         dot(ray, normalize(sky.sun.xyz + vec3<f32>(0.022, 0.003, 0.013))));
     color += disc * mix(vec3<f32>(0.79, 0.87, 1.0) * (1.0 - cut), vec3<f32>(1.5, 1.32, 0.95), day);
     if night > 0.0 && ray.y > 0.018 {
-        color += northern_stars(ray) * night * smoothstep(0.018, 0.19, ray.y);
+        color += northern_stars(ray) * night * smoothstep(0.018, 0.115, ray.y);
         if ray.y < 0.65 {
             color += northern_lights(ray) * night * night * smoothstep(0.018, 0.08, ray.y);
         }
@@ -144,7 +146,7 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     let shade = mix(blue * 0.76, horizon, 0.32) + sky.cloud.rgb * 0.18;
     let billow = smoothstep(0.32, 0.93, middle + detail * 0.41 + fine * 0.14 - depth * 0.36);
     let body = mix(shade, pearl, (0.17 + 0.43 * billow + 0.29 * rim) * (1.0 - 0.32 * snow));
-    color = mix(color, body, bank * (0.97 - 0.21 * night));
+    color = mix(color, body, bank * (0.97 - 0.36 * night));
     let mist = (0.62 * shore + 0.29 * snow) * smoothstep(0.012, 0.063, h)
         * (1.0 - smoothstep(0.065, 0.24, h)) * (0.57 + 0.43 * streak);
     return mix(color, mix(horizon, sky.cloud.rgb, 0.57), mist);
@@ -168,8 +170,9 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let streak = sheet_noise(band * 7.7);
     let pine = abs(fract((dir.x + 0.37 * dir.y) * 208.0) - 0.5) * 0.016;
     let near_line = slope + 0.007 * streak + pine * (0.29 + 0.71 * hash(vec3<f32>(floor(dir * 116.0), 6.0)));
-    let far_color = mix(sky.horizon.rgb * 0.65, vec3<f32>(0.213, 0.384, 0.405), day);
-    let near_color = mix(sky.horizon.rgb * vec3<f32>(0.29, 0.38, 0.45),
+    let air = sky.horizon.rgb + vec3<f32>(0.009, 0.020, 0.037) * sky.parameters.y;
+    let far_color = mix(air * 0.71, vec3<f32>(0.293, 0.456, 0.485), day);
+    let near_color = mix(air * vec3<f32>(0.29, 0.38, 0.45),
         vec3<f32>(0.111, 0.254, 0.241) * (0.94 + 0.14 * streak), day);
     let sky_blue = mix(sky_color, vec3<f32>(0.212, 0.565, 0.84), day * 0.52);
     let upper = mix(sky_blue, sky_color, smoothstep(0.17, 0.30, height));

@@ -278,9 +278,17 @@ fn geometry_corner<'a>(
             heights(i)
         }
     };
-    super::mountain_flanks::height(point, origin, regions, distance, g.tile_height)
-        + corner_floor(point, g, source, &ground)
-        + structural
+    let outcrop = if distance > 0. && point.x < g.width as f32 && point.y < g.height as f32 {
+        let (cell, _) = source(point.y as usize * g.width + point.x as usize);
+        super::mountain_flanks::lakeside_outcrop(point, origin, regions, cell)
+    } else {
+        None
+    };
+    let rise = outcrop.map_or_else(
+        || super::mountain_flanks::height(point, origin, regions, distance, g.tile_height),
+        |height| height * g.tile_height,
+    );
+    rise + corner_floor(point, g, source, &ground) + structural
 }
 
 pub(super) fn enabled(map: &str) -> bool {

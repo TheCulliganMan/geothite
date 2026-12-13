@@ -5,7 +5,7 @@ use image::{Rgba, RgbaImage};
 use super::northstar_opening::REVEAL_FRAMES;
 use super::northstar_title_creature::{Creature, is_creature_pixel};
 use super::northstar_volume::View;
-use super::{northstar_shore, northstar_title_stage, northstar_title_water};
+use super::{keepsakes_lake, northstar_shore, northstar_title_stage, northstar_title_water};
 
 const WIDTH: u32 = 160;
 const HEIGHT: u32 = 144;
@@ -15,6 +15,7 @@ const GOLD: Rgba<u8> = Rgba([255, 220, 123, 255]);
 pub(super) struct Scene {
     title: RgbaImage,
     background: RgbaImage,
+    name: Vec<(i32, i32)>,
     creature: Creature,
     pub(super) view: View,
 }
@@ -27,9 +28,11 @@ impl Scene {
         );
         let creature = Creature::from_title(&title, view);
         let background = scene_backing(&title);
+        let name = name_strokes(&title, view);
         Ok(Self {
             title,
             background,
+            name,
             creature,
             view,
         })
@@ -40,6 +43,7 @@ impl Scene {
         let mut out = self.background.clone();
         if self.view == View::Modeled {
             northstar_shore::falls(&mut out, frame);
+            northstar_title_stage::starlight(&mut out, frame);
         }
         // Water never freezes during the entrance. Wrapping back by 480 frames
         // preserves its phase when the one-shot choreography becomes idle.
@@ -99,17 +103,34 @@ impl Scene {
     }
 
     fn draw_lettering(&self, out: &mut RgbaImage, frame: u32, ambient: u32) {
+        let modeled = self.view == View::Modeled;
         if frame >= 40 {
             let pokemon_offset = entrance_offset(frame, 40, 24, 4);
-            let gold = if frame < 52 {
-                Rgba([189, 154, 94, 255])
-            } else {
-                GOLD
-            };
+            if modeled {
+                // The same four-point sparks that skim the lake in the film.
+                let reach = ((frame - 40) / 2).min(14) as i32;
+                for side in [-1, 1] {
+                    for i in 0..reach {
+                        dot(out, 80 + side * (47 + i), 14, MIST);
+                    }
+                    let pulse = ((ambient as i32 + side * 30).rem_euclid(120) - 60).abs();
+                    keepsakes_lake::glint(out, 80 + side * (47 + reach), 14, 4 + pulse / 24);
+                }
+            }
             for y in 4..22 {
+                let gold = match y {
+                    _ if frame < 52 => Rgba([189, 154, 94, 255]),
+                    4..=9 if modeled => Rgba([255, 247, 181, 255]),
+                    16.. if modeled => Rgba([255, 183, 80, 255]),
+                    _ => GOLD,
+                };
                 for x in 0..WIDTH {
                     if *self.title.get_pixel(x, y) == GOLD {
-                        dot(out, x as i32, y as i32 - pokemon_offset, gold);
+                        let row = y as i32 - pokemon_offset;
+                        if modeled {
+                            dot(out, x as i32, row + 1, Rgba([151, 78, 60, 255]));
+                        }
+                        dot(out, x as i32, row, gold);
                     }
                 }
             }
@@ -117,32 +138,35 @@ impl Scene {
         // The name enters as one readable word on the creature's release.
         if frame >= 84 {
             let offset = entrance_offset(frame, 84, 24, 2);
-            let sweep = if (108..152).contains(&frame) {
-                20 + (frame - 108) as i32 * 3
+            let sweep = if (108..164).contains(&frame) {
+                (frame - 108) as i32 * 3
             } else if frame >= REVEAL_FRAMES {
                 (ambient / 2) as i32 - 32
             } else {
                 -32
             };
-            for y in 28..42 {
-                for x in 27..133 {
-                    if *self.title.get_pixel(x, y) != MIST {
-                        continue;
+            if modeled {
+                for &(x, y) in &self.name {
+                    for dx in -1..=1 {
+                        dot(out, x + dx, y + offset + 3, Rgba([5, 13, 39, 255]));
                     }
-                    // The reveal moves twelve LCD pixels per cel. A diagonal
-                    // shoulder keeps every letter within a lit band for a beat.
-                    let distance = (x as i32 - sweep + (y as i32 - 34) / 2).abs();
-                    let pixel = if distance < 3 {
-                        Rgba([240, 250, 238, 255])
-                    } else if frame < REVEAL_FRAMES && distance <= 7 {
-                        Rgba([222, 247, 239, 255])
-                    } else if frame < 96 {
-                        Rgba([123, 190, 198, 255])
-                    } else {
-                        MIST
-                    };
-                    dot(out, x as i32, y as i32 + offset, pixel);
+                    dot(out, x, y + offset + 2, Rgba([53, 99, 153, 255]));
                 }
+            }
+            for &(x, y) in &self.name {
+                let distance = (x - sweep + (y - 34) / 2).abs();
+                let pixel = match y {
+                    _ if distance < 3 => Rgba([255, 255, 241, 255]),
+                    _ if frame < REVEAL_FRAMES && distance <= 7 => Rgba([222, 247, 239, 255]),
+                    _ if frame < 96 => Rgba([123, 190, 198, 255]),
+                    _ if !modeled => MIST,
+                    ..=26 => Rgba([255, 246, 206, 255]),
+                    27..=32 => Rgba([237, 250, 255, 255]),
+                    33..=34 => Rgba([193, 250, 255, 255]),
+                    35..=38 => Rgba([131, 234, 218, 255]),
+                    _ => Rgba([83, 188, 191, 255]),
+                };
+                dot(out, x, y + offset, pixel);
             }
         }
         // Input remains available throughout the reveal; keep the prompt legible.
@@ -154,6 +178,33 @@ impl Scene {
             }
         }
     }
+}
+
+/// Read the lettering from the installed title once. In the modeled view,
+/// widen the five columns of each glyph symmetrically to 3, 2, 3, 2, 3
+/// pixels, leaving room below for the ice-blue edge above Kettlurk's crown.
+fn name_strokes(title: &RgbaImage, view: View) -> Vec<(i32, i32)> {
+    let mut strokes = Vec::new();
+    for y in 28..42 {
+        for x in 27..133 {
+            if *title.get_pixel(x, y) != MIST {
+                continue;
+            }
+            if view == View::Classic {
+                strokes.push((x as i32, y as i32));
+            } else {
+                const EDGES: [u32; 13] = [0, 1, 3, 4, 5, 6, 8, 9, 10, 11, 13, 14, 15];
+                let left = 13 + (x - 27) / 12 * 15;
+                let column = ((x - 27) % 12) as usize;
+                let start = left + EDGES[column];
+                let end = left + EDGES[column + 1];
+                for x in start..end {
+                    strokes.push((x as i32, y as i32 - 2));
+                }
+            }
+        }
+    }
+    strokes
 }
 
 fn entrance_color(source: Rgba<u8>, frame: u32) -> Rgba<u8> {

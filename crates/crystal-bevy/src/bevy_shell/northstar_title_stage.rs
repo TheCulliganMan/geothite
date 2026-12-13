@@ -111,6 +111,27 @@ fn entrance_radius(frame: u32) -> Option<i32> {
     }
 }
 
+/// Catch the moving sky on the flag's eight points, preserving the brighter
+/// entrance pulse and leaving the center light behind Kettlurk.
+pub(super) fn starlight(out: &mut RgbaImage, frame: u32) {
+    let phase = frame as f32 * std::f32::consts::TAU / LOOP_FRAMES as f32;
+    let light = (12.0 * (phase * 2.0).sin()) as i32;
+    for y in 55..90 {
+        for x in 17..52 {
+            let p = out.get_pixel_mut(x, y);
+            if *p == STAR {
+                let dx = x as i32 - 34;
+                let dy = y as i32 - 72;
+                let band = (12 - (dx + dy / 2 - light).abs()).max(0);
+                let core = (10 - dx.abs() - dy.abs()).max(0);
+                let glow = (band * 3 + core * 5) as u8;
+                *p = Rgba([65 + glow, 117 + glow, 146 + glow, 255]);
+            }
+        }
+    }
+    keepsakes_lake::glint(out, 34, 72, 5 + light / 6);
+}
+
 fn illuminate_star(out: &mut RgbaImage, title: &RgbaImage, radius: i32, bright_core: Option<i32>) {
     // Use the actual visible eight-point shape from the title, not a second
     // geometric star. Native palette bands advance through that fixed shape.

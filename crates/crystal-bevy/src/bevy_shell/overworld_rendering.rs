@@ -592,6 +592,9 @@ fn spawn_field_command_menu(
     images: &mut Assets<Image>,
     render_error: &mut Option<anyhow::Error>,
 ) {
+    if runtime_shell.move_learn_result.is_some() {
+        return;
+    }
     if runtime_shell
         .visible_bug_contest_replacement
         .as_ref()
@@ -714,7 +717,7 @@ fn spawn_field_command_menu(
 
     if runtime_shell.hall_of_fame_pc_index.is_some() {
         if let Err(error) =
-            spawn_visible_hall_of_fame_pc(commands, runtime_shell, rendered_art, asset_root, images)
+            spawn_visible_hall_of_fame_pc(commands, snapshot, runtime_shell, rendered_art, asset_root, images)
         {
             *render_error = Some(error);
         }
@@ -1263,6 +1266,7 @@ fn spawn_visible_battle_tower_room_menu(
 
 fn spawn_visible_hall_of_fame_pc(
     commands: &mut Commands,
+    snapshot: &RuntimeShellSnapshot,
     runtime_shell: &BevyRuntimeShell,
     rendered_art: &mut RenderedTilesetArt,
     asset_root: &AssetRoot,
@@ -1275,6 +1279,11 @@ fn spawn_visible_hall_of_fame_pc(
     else {
         return Ok(());
     };
+    if minnesota_map_active(snapshot) {
+        let index = runtime_shell.hall_of_fame_pc_index.context("Hall of Fame record missing")?;
+        let panel = northstar_pc::hall_of_fame(snapshot, index)?;
+        return northstar_pc::fullscreen(panel, commands, rendered_art, images, 5.8);
+    }
     commit_presented_fullscreen_solid(commands, rendered_art, [247, 247, 247, 255], 5.8, images)?;
     if let Some(frame) = battle_window_frame_art(rendered_art, asset_root, images) {
         spawn_scene_dialog_window_frame_tiles(commands, frame, 0.0, 0.0, 20, 9, 5.9);
@@ -3263,6 +3272,11 @@ fn spawn_field_pokedex_screen(
     if runtime_shell.pokedex_controls.printer_open {
         return spawn_pokedex_printer_screen(commands, snapshot, rendered_art, asset_root, images);
     }
+    if regional_pokedex(snapshot) {
+        return northstar_dex::spawn(
+            commands, snapshot, runtime_shell, rendered_art, asset_root, images,
+        );
+    }
     if let Some(entries) =
         pokedex_option_entries(runtime_shell).or_else(|| pokedex_search_entries(runtime_shell))
     {
@@ -4183,7 +4197,7 @@ fn spawn_town_map_markers(
             sprite_id,
             palette_id,
             snapshot.progression.time.time_of_day.as_key(),
-            snapshot.trainer.player_appearance,
+            player_field::local(snapshot),
             images,
         )
         .map(|art| (art.views.down.frame(walking), art.strides))
@@ -4753,6 +4767,14 @@ fn spawn_field_pack_screen(
     anyhow::ensure!(list_start <= row_count.saturating_sub(5)
         && selected >= list_start && selected < list_start + 5,
         "Pack cursor is outside its retained scrolling window");
+    if minnesota_map_active(snapshot)
+        && runtime_shell.pc_item_action == Some(VisiblePlayerPcAction::DepositItem)
+    {
+        let panel = northstar_pc::deposit(snapshot, runtime_shell, &pocket, &items, selected, list_start)?;
+        northstar_pc::fullscreen(panel, commands, rendered_art, images, 3.4)?;
+        spawn_field_notice(commands, snapshot, runtime_shell, rendered_art, asset_root, images)?;
+        return northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images);
+    }
     let description = if let Some((item_id, _)) = items.get(selected) {
         snapshot
             .item_description(item_id)
@@ -5915,6 +5937,12 @@ fn spawn_scene_dialog(
 ) -> Result<()> {
     if runtime_shell.kurt_apricorn_cursor.is_some() { return Ok(()); }
 
+    if runtime_shell.move_learn_result.is_some() {
+        return battle_move_learning::spawn(
+            commands, snapshot, runtime_shell, rendered_art, asset_root, images,
+        );
+    }
+
     // The move-learning chooser draws its own complete window. The generic
     // scene dialog would otherwise draw its semantic menu entries over it.
     if snapshot.battle.is_some()
@@ -5934,12 +5962,28 @@ fn spawn_scene_dialog(
     if spawn_visible_incoming_phone(commands, snapshot, runtime_shell, rendered_art, asset_root, images)? {
         return Ok(());
     }
+    if minnesota_map_active(snapshot) && let Some(modal) = northstar_pc::modal(runtime_shell) {
+        return match modal {
+            northstar_pc::Modal::Records =>
+                spawn_visible_hall_of_fame_pc(commands, snapshot, runtime_shell, rendered_art, asset_root, images),
+            northstar_pc::Modal::Pack =>
+                spawn_field_pack_screen(commands, snapshot, runtime_shell, rendered_art, asset_root, images),
+            northstar_pc::Modal::AttachMail => {
+                spawn_field_party_menu(commands, snapshot, runtime_shell, rendered_art, asset_root, images)?;
+                northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images)
+            }
+            northstar_pc::Modal::Connection =>
+                northstar_pc::connection(commands, snapshot, runtime_shell, rendered_art, asset_root, images),
+        };
+    }
     if matches!(runtime_shell.pc_confirmation, Some(VisiblePcConfirmation::OakRating)) {
         return spawn_pc_item_notice(commands, snapshot, runtime_shell, rendered_art, asset_root,
             images, source_map_text_palette(snapshot, asset_root)?);
     }
     if let Some(boundary) = visible_pokecenter_pc_text_boundary(runtime_shell) {
-        if matches!(boundary.label.as_str(), "PokecenterOaksPCText" | "ProfOaksPcBoot" | "OakPCShutdown") {
+        if !minnesota_map_active(snapshot)
+            && matches!(boundary.label.as_str(), "PokecenterOaksPCText" | "ProfOaksPcBoot" | "OakPCShutdown")
+        {
             let palette = source_map_text_palette(snapshot, asset_root)?;
             let frame_id = textbox_frame_id(snapshot.trainer.options.frame);
             let key = (frame_id, palette);
@@ -6096,12 +6140,13 @@ fn spawn_scene_dialog(
         return Ok(());
     }
     if runtime_shell.decoration_menu.is_some() {
-        spawn_visible_decoration_screen(commands, runtime_shell, rendered_art, asset_root, images)?;
+        spawn_visible_decoration_screen(commands, snapshot, runtime_shell, rendered_art, asset_root, images)?;
         return Ok(());
     }
     if runtime_shell.player_pc_action_cursor.is_some() {
         spawn_visible_player_pc_action_screen(
             commands,
+            snapshot,
             runtime_shell,
             rendered_art,
             asset_root,
@@ -6110,6 +6155,9 @@ fn spawn_scene_dialog(
         // MAIL BOX can retain this chooser underneath its empty-mail notice.
         // The notice must still own and visibly cover the lower text window.
         if runtime_shell.pc_notice.is_some() {
+            if minnesota_map_active(snapshot) {
+                return northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images);
+            }
             spawn_pc_item_notice(commands,snapshot,runtime_shell,rendered_art,asset_root,images,
                 source_map_text_palette(snapshot,asset_root)?)?;
         }
@@ -6133,16 +6181,19 @@ fn spawn_scene_dialog(
     if snapshot.battle.is_none()
         && snapshot.pending_move_learn.is_some()
         && runtime_shell.battle_messages.is_empty()
+        && runtime_shell.special_boundary.is_none()
     {
-        commands.spawn((
-            Sprite {
-                color: Color::WHITE,
-                custom_size: Some(Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)),
-                ..default()
-            },
-            Transform::from_xyz(0.0, 0.0, 3.3),
-            BattleCommandMarker,
-        ));
+        if !minnesota_map_active(snapshot) {
+            commands.spawn((
+                Sprite {
+                    color: Color::WHITE,
+                    custom_size: Some(Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)),
+                    ..default()
+                },
+                Transform::from_xyz(0.0, 0.0, 3.3),
+                BattleCommandMarker,
+            ));
+        }
         return spawn_battle_pending_move_learn_screen(
             commands,
             snapshot,
@@ -6367,6 +6418,11 @@ fn spawn_visible_pokecenter_pc_menu(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
+    if minnesota_map_active(snapshot) {
+        let panel = northstar_pc::directory(snapshot, runtime_shell)?;
+        northstar_pc::overlay(panel, commands, rendered_art, images);
+        return northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images);
+    }
     // The hub uses menu_coords 0,0,15,12; BillsPC uses the full 20x18
     // screen. Neither menu fits in the two-line field textbox.
     let hub = runtime_shell.pc_hub_cursor.is_some();
@@ -6437,6 +6493,7 @@ fn spawn_visible_pokecenter_pc_menu(
 
 fn spawn_visible_player_pc_action_screen(
     commands: &mut Commands,
+    snapshot: &RuntimeShellSnapshot,
     runtime_shell: &BevyRuntimeShell,
     rendered_art: &mut RenderedTilesetArt,
     asset_root: &AssetRoot,
@@ -6456,6 +6513,11 @@ fn spawn_visible_player_pc_action_screen(
         actions.len(),
     )
     .context("Player PC action screen requires a valid cursor")?;
+    if minnesota_map_active(snapshot) {
+        let panel = northstar_pc::player(snapshot, actions, selected);
+        northstar_pc::overlay(panel, commands, rendered_art, images);
+        return Ok(());
+    }
     let (center_x, center_y) = field_window_center(LEFT, TOP, WIDTH, HEIGHT);
     commands.spawn((
         (Sprite {
@@ -6503,6 +6565,7 @@ Transform::from_xyz(center_x, center_y, 4.0),),
 
 fn spawn_visible_decoration_screen(
     commands: &mut Commands,
+    snapshot: &RuntimeShellSnapshot,
     runtime_shell: &BevyRuntimeShell,
     rendered_art: &mut RenderedTilesetArt,
     asset_root: &AssetRoot,
@@ -6512,7 +6575,9 @@ fn spawn_visible_decoration_screen(
         .decoration_menu
         .as_ref()
         .context("decoration screen requires an active menu")?;
-    if let VisibleDecorationMenuPhase::Side { decoration_id, .. } = &menu.phase {
+    if !minnesota_map_active(snapshot)
+        && let VisibleDecorationMenuPhase::Side { decoration_id, .. } = &menu.phase
+    {
         spawn_scene_dialog_text_box(commands, rendered_art, asset_root, images, 4.0);
         let (question_x, question_y) = battle_hud_tile_origin(1.0, 13.0);
         spawn_scene_dialog_bitmap_text(
@@ -6584,6 +6649,11 @@ fn spawn_visible_decoration_screen(
         "{surface_id} cursor {selected} exceeds {} entries",
         entries.len()
     );
+    if minnesota_map_active(snapshot) {
+        let panel = northstar_pc::decorations(&menu.phase, &entries, selected);
+        northstar_pc::overlay(panel, commands, rendered_art, images);
+        return northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images);
+    }
     let (center_x, center_y) = field_window_center(left, top, width, height);
     commands.spawn((
         (Sprite {
@@ -7622,6 +7692,14 @@ fn spawn_field_shop_screen(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
+    if minnesota_map_active(snapshot) {
+        let panel = northstar_shop::render(snapshot, runtime_shell, shop)?;
+        commands.spawn((
+            panel.sprite(images, &mut rendered_art.battle_panels.shop, 0., 0., 4.5),
+            SceneDialogMarker,
+        ));
+        return Ok(());
+    }
     // BuyMenu clears the map before drawing its scrolling inventory.
     if runtime_shell.shop_top_cursor.is_none() {
         commit_presented_fullscreen_solid(commands, rendered_art, [255, 255, 255, 255], 4.0, images)?;
@@ -8008,7 +8086,10 @@ fn spawn_field_storage_screen(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     let pc_box = visible_storage_box(snapshot, runtime_shell)?;
-    commit_presented_fullscreen_solid(commands, rendered_art, [255, 255, 255, 255], 4.0, images)?;
+    let northstar = minnesota_map_active(snapshot);
+    if !northstar {
+        commit_presented_fullscreen_solid(commands, rendered_art, [255, 255, 255, 255], 4.0, images)?;
+    }
     let refusal_notice = runtime_shell.pc_transfer_sequence.as_ref().is_some_and(|sequence|
         matches!(sequence.phase, VisiblePcTransferPhase::RefusalWaitSfx | VisiblePcTransferPhase::RefusalHold));
     let waiting_for_cry = runtime_shell.pc_transfer_sequence.as_ref()
@@ -8024,7 +8105,7 @@ fn spawn_field_storage_screen(
         .or_else(|| move_save.map(|save| &save.presentation.names)) };
     let clear_left_info = (runtime_shell.pc_release_sequence.is_some() || transfer_success.is_some()) && !waiting_for_cry;
     let timed_notice = refusal_notice || clear_left_info;
-    if runtime_shell.pc_notice.is_some() && !timed_notice {
+    if !northstar && runtime_shell.pc_notice.is_some() && !timed_notice {
         spawn_pc_notice(commands, runtime_shell, rendered_art, asset_root, images)?;
         return Ok(());
     }
@@ -8063,6 +8144,64 @@ fn spawn_field_storage_screen(
                     pc_box.index
                 )
             })?;
+    // Read the retained selection before drawing either view. The live box
+    // can already have changed when a transfer or a release is still visible.
+    let scroll = move_save.map_or(runtime_shell.pc_list_scroll, |save| save.presentation.scroll);
+    let info = if clear_left_info {
+        None
+    } else if waiting_for_cry {
+        Some(transfer_success.context("PC cry is missing its retained Pokémon")?.pokemon.clone())
+    } else if let Some(save) = move_save {
+        Some(save.presentation.pokemon.clone())
+    } else if let Some(source) = runtime_shell.bill_pc_move_source.as_ref() {
+        // PrepInsertCursor redraws only the list and retains PCMonInfo
+        // and the white submenu palette of the picked-up Pokémon.
+        let location = match source.location {
+            crystal_assets::RuntimePokemonStorageLocation::Party { slot } => VisiblePcPokemonLocation::Party(slot),
+            crystal_assets::RuntimePokemonStorageLocation::Box { box_index, slot } =>
+                VisiblePcPokemonLocation::Box { box_index, box_slot: slot },
+        };
+        Some(visible_pc_pokemon_info(visible_pc_pokemon_at(snapshot, location)?))
+    } else {
+        entries.get(selected).map(|(_, pokemon)| visible_pc_pokemon_info(pokemon))
+    };
+    let prompt_id = if runtime_shell.bill_pc_move_source.is_some() {
+        "PCString_MoveToWhere"
+    } else if runtime_shell.pending_pc_release.is_some() {
+        "PCString_ReleasePKMN"
+    } else if runtime_shell.bill_pc_pokemon_action_cursor.is_some() {
+        "PCString_WhatsUp"
+    } else {
+        "PCString_ChooseaPKMN"
+    };
+    let prompt = if timed_notice {
+        runtime_shell.pc_notice.as_deref().context("PC timed message is missing its notice")?
+    } else if runtime_shell.bill_pc_move_save.is_some() {
+        "Saving… Leave ON!"
+    } else {
+        snapshot.presentation.pc_strings.get(prompt_id)
+            .with_context(|| format!("PC presentation is missing {prompt_id}"))?
+    };
+    if northstar {
+        let names = if let Some(names) = retained_names {
+            names.iter().map(String::as_str).collect()
+        } else {
+            entries.iter().map(|(_, pokemon)| pokemon.nickname.as_str()).collect()
+        };
+        let list = northstar_pc::Roster {
+            names,
+            selected,
+            scroll,
+            party: party_move_view,
+            info: info.as_ref(),
+            prompt,
+        };
+        northstar_pc::roster(commands, snapshot, runtime_shell, rendered_art, asset_root, images, list)?;
+        if !timed_notice {
+            northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images)?;
+        }
+        return Ok(());
+    }
     // BillsPC_BoxName, BillsPC_RefreshTextboxes and BillsPC_PlaceString.
     spawn_battle_window(
         commands,
@@ -8118,7 +8257,6 @@ fn spawn_field_storage_screen(
         y,
         4.2,
     );
-    let scroll = move_save.map_or(runtime_shell.pc_list_scroll, |save| save.presentation.scroll);
     for visible_index in 0..5 {
         let slot_index = scroll + visible_index;
         if slot_index >= option_count {
@@ -8152,22 +8290,6 @@ fn spawn_field_storage_screen(
     // DepositPokemon/TryWithdrawPokemon/ReleasePKMN_ByePKMN clear the left
     // information area while the pre-mutation list and submenu remain intact.
     if !clear_left_info {
-        let info = if waiting_for_cry {
-            Some(transfer_success.context("PC cry is missing its retained Pokémon")?.pokemon.clone())
-        } else if let Some(save) = move_save {
-            Some(save.presentation.pokemon.clone())
-        } else if let Some(source) = runtime_shell.bill_pc_move_source.as_ref() {
-            // PrepInsertCursor redraws only the list and retains PCMonInfo
-            // and the white submenu palette of the picked-up Pokémon.
-            let location = match source.location {
-                crystal_assets::RuntimePokemonStorageLocation::Party { slot } => VisiblePcPokemonLocation::Party(slot),
-                crystal_assets::RuntimePokemonStorageLocation::Box { box_index, slot } =>
-                    VisiblePcPokemonLocation::Box { box_index, box_slot: slot },
-            };
-            Some(visible_pc_pokemon_info(visible_pc_pokemon_at(snapshot, location)?))
-        } else {
-            entries.get(selected).map(|(_, pokemon)| visible_pc_pokemon_info(pokemon))
-        };
         let picture = menu_pokemon::storage_picture(rendered_art, asset_root, info.as_ref(),
             runtime_shell.bill_pc_pokemon_action_cursor.is_some() || runtime_shell.pending_pc_release.is_some()
                 || runtime_shell.bill_pc_move_source.is_some() || move_save.is_some(), images)?;
@@ -8211,23 +8333,6 @@ Transform::from_xyz(x, y, 4.2),), menu_pokemon::Portrait, FieldCommandMarker));
             }
         }
     }
-    let prompt_id = if runtime_shell.bill_pc_move_source.is_some() {
-        "PCString_MoveToWhere"
-    } else if runtime_shell.pending_pc_release.is_some() {
-        "PCString_ReleasePKMN"
-    } else if runtime_shell.bill_pc_pokemon_action_cursor.is_some() {
-        "PCString_WhatsUp"
-    } else {
-        "PCString_ChooseaPKMN"
-    };
-    let prompt = if timed_notice {
-        runtime_shell.pc_notice.as_deref().context("PC timed message is missing its notice")?
-    } else if runtime_shell.bill_pc_move_save.is_some() {
-        "Saving… Leave ON!"
-    } else {
-        snapshot.presentation.pc_strings.get(prompt_id)
-            .with_context(|| format!("PC presentation is missing {prompt_id}"))?
-    };
     let (x, y) = battle_hud_tile_origin(1.0, 16.0);
     spawn_scene_dialog_bitmap_text(
         commands,
@@ -8568,6 +8673,9 @@ fn spawn_pc_notice(
 ) -> Result<()> {
     if runtime_shell.party_menu_open && (runtime_shell.mailbox_attach_index.is_some()
         || runtime_shell.mailbox_attach_return_index.is_some()) {
+        if rendered_art.northstar_windows.active {
+            return northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images);
+        }
         // MailboxPC.AttachMail uses PrintText on the white party LCD. Its
         // authored two baselines replace the small party prompt completely.
         // Keep the general PC/storage notice layout for its other owners.
@@ -8833,6 +8941,11 @@ fn spawn_field_pc_item_screen(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
+    if minnesota_map_active(snapshot) {
+        let panel = northstar_pc::items(snapshot, runtime_shell)?;
+        northstar_pc::fullscreen(panel, commands, rendered_art, images, 4.)?;
+        return northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images);
+    }
     let palette = source_map_text_palette(snapshot, asset_root)?;
     let [r, g, b] = palette[0];
     commit_presented_fullscreen_solid(commands, rendered_art, [r, g, b, 255], 4.0, images)?;
@@ -8982,13 +9095,18 @@ fn spawn_field_pc_box_selection_screen(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
-    commit_presented_fullscreen_solid(commands, rendered_art, [212, 232, 245, 255], 4.0, images)?;
     let selected = strict_readonly_cursor_index(
         &runtime_shell.bill_pc_box_cursor,
         "pc:bill-boxes",
         crate::core::models::MAX_PC_BOXES,
     )
     .context("PC box-selection cursor is invalid")?;
+    if minnesota_map_active(snapshot) {
+        let panel = northstar_pc::boxes(snapshot, runtime_shell, selected)?;
+        northstar_pc::fullscreen(panel, commands, rendered_art, images, 4.)?;
+        return northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images);
+    }
+    commit_presented_fullscreen_solid(commands, rendered_art, [212, 232, 245, 255], 4.0, images)?;
     let (x, y) = battle_hud_tile_origin(1.0, 0.5);
     spawn_scene_dialog_bitmap_text(
         commands,
@@ -9090,8 +9208,8 @@ fn spawn_scene_dialog_text_content(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     let entries = visible_scene_dialog_entries(snapshot, runtime_shell)?;
-    if let Some(scene) = keepsakes_album::visible_scene(snapshot, runtime_shell) {
-        keepsakes_album::spawn(commands, rendered_art, images, scene);
+    if let Some(illustration) = northstar_cast::Illustration::visible(snapshot, runtime_shell) {
+        illustration.spawn(commands, runtime_shell, rendered_art, images);
     }
     let prompt_active = scene_dialog_yes_no_active(snapshot, runtime_shell);
     for (index, entry) in entries
@@ -10745,6 +10863,11 @@ fn spawn_visible_name_choice_screen(
     }
     let background_key = NameChoiceArtKey {
         player_gender: snapshot.trainer.player_gender,
+        appearance: rendered_art.northstar_field.snapshot_portrait(
+            &runtime_shell.asset_root,
+            &snapshot,
+            northstar_field::Portrait::Front,
+        ),
         phase,
         motion_step: if matches!(
             phase,
@@ -10764,6 +10887,7 @@ fn spawn_visible_name_choice_screen(
             rendered_art,
             images,
             choice,
+            &background_key,
         ) {
             Ok(frame) => {
                 rendered_art.name_choice_errors.remove(&background_key);
@@ -10944,8 +11068,8 @@ fn load_visible_player_name_choice_background(
     rendered_art: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
     choice: &VisibleNameChoice,
+    key: &NameChoiceArtKey,
 ) -> Result<SpriteFrame> {
-    let snapshot = runtime_shell.shell.snapshot()?;
     let assets = runtime_shell.asset_root.runtime_assets();
     let font = crate::open_runtime_image(assets.join("gfx/font/font.png"))
         .context("decode player-name background font PNG")?
@@ -10960,11 +11084,13 @@ fn load_visible_player_name_choice_background(
         pixel[3] = 255;
     }
 
-    let asset_id = if snapshot.trainer.player_gender == PLAYER_GENDER_FEMALE {
-        "player:kris"
-    } else {
-        "player:chris"
-    };
+    let asset_id = player_creator::portrait_id(
+        rendered_art,
+        images,
+        key.appearance,
+        key.player_gender == PLAYER_GENDER_FEMALE,
+        false,
+    );
     let art_key = IntroArtKey {
         asset_id: asset_id.to_string(),
     };
@@ -11005,7 +11131,7 @@ fn load_visible_player_name_choice_background(
         );
         blit_sprite_frame_image(
             player_image,
-            tile_x * SOURCE_TILE_SIZE,
+            tile_x * SOURCE_TILE_SIZE + if key.appearance.is_some() { 4 } else { 0 },
             if choice.player_phase == Some(VisiblePlayerNameChoicePhase::CustomFadeIn) {
                 menu.custom_player_y * SOURCE_TILE_SIZE
             } else {
@@ -12758,6 +12884,9 @@ fn visible_scene_dialog_entries(
     if snapshot.ui.active_pokemon_picture.is_some() {
         return Ok(entries);
     }
+    if runtime_shell.move_learn_result.is_some() {
+        return Ok(visible_special_boundary_entries(runtime_shell));
+    }
     if snapshot.pending_move_learn.is_some() {
         push_visible_pending_move_learn_entries(&mut entries, snapshot, runtime_shell)?;
         entries.truncate(SCENE_MENU_VISIBLE_ROWS);
@@ -12870,6 +12999,12 @@ fn scene_dialog_surface_active(
 ) -> bool {
     // Kurt's list/quantity menu replaces the suspended script dialogue.
     if runtime_shell.kurt_apricorn_cursor.is_some() { return false; }
+    if minnesota_map_active(snapshot) && (northstar_pc::modal(runtime_shell).is_some()
+        || runtime_shell.bill_pc_action_cursor.is_some()
+        || runtime_shell.bill_pc_box_cursor.is_some())
+    {
+        return true;
+    }
     runtime_shell.incoming_phone_contact.is_some()
         || runtime_shell.visible_mom_bank.is_some()
         || snapshot.pending_shop.is_some()
@@ -12921,12 +13056,20 @@ fn push_visible_save_dialog_entries(
         VisibleSaveFlowStage::Saved => SAVE_TEXT_SAVED,
         VisibleSaveFlowStage::Error => SAVE_TEXT_CORRUPTED,
     };
-    let text = if matches!(
-        flow.stage,
-        VisibleSaveFlowStage::Prompt | VisibleSaveFlowStage::OverwritePrompt
-    ) {
-        save_prompt_pages::final_page(runtime_shell, snapshot, label)?
-    } else {visible_asm_text(snapshot, label)?};
+    // A stand-alone storage menu skips begin_visible_bill_pc_save_intro.
+    // It must include the reason for saving along with the question.
+    let standalone_pc = !runtime_shell.pc_hub_session_open
+        && matches!(
+            flow.origin,
+            VisibleSaveFlowOrigin::BillsPcMove | VisibleSaveFlowOrigin::BillsPcChangeBox { .. }
+        );
+    let text = match flow.stage {
+        VisibleSaveFlowStage::Prompt if standalone_pc => visible_asm_text(snapshot, label)?,
+        VisibleSaveFlowStage::Prompt | VisibleSaveFlowStage::OverwritePrompt => {
+            save_prompt_pages::final_page(runtime_shell, snapshot, label)?
+        }
+        _ => visible_asm_text(snapshot, label)?,
+    };
     push_wrapped_scene_dialog_lines(entries, &text);
     if matches!(
         flow.stage,
@@ -14158,63 +14301,18 @@ fn spawn_regional_pokedex_area(
     snapshot: &RuntimeShellSnapshot,
     shell: &BevyRuntimeShell,
     art: &mut RenderedTilesetArt,
-    root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
-    let frame = minnesota_map_frame(snapshot, art, root, images, true)?;
+    let data = northstar_dex_area::render(snapshot, shell)?;
+    let frame = trainer_card_sprite_frame(data, images);
     commit_presented_fullscreen_frame(
         commands,
         art,
         &frame,
-        PresentedFullscreenFrameSource::Cached,
+        PresentedFullscreenFrameSource::Transient,
         3.4,
         images,
     )?;
-    let controls = &shell.pokedex_controls;
-    let area = controls.regional_areas.get(controls.area_cursor);
-    let title = area.map_or("AREA UNKNOWN", |a| a.name.as_str());
-    for (row, line) in town_map_label_lines(title).iter().enumerate() {
-        let (x, y) = battle_hud_tile_origin(9.0, row as f32);
-        spawn_field_command_bitmap_text(commands, art, root, images, line, x, y, 3.8);
-    }
-    if let Some(area) = area {
-        let index = format!(
-            "{}/{}",
-            controls.area_cursor + 1,
-            controls.regional_areas.len()
-        );
-        let (x, y) = battle_hud_tile_origin((7.0 - index.len() as f32) * 0.5, 1.0);
-        spawn_field_command_bitmap_text(commands, art, root, images, &index, x, y, 3.8);
-        for (row, line) in [&*area.method, area.time].into_iter().enumerate() {
-            let (x, y) = battle_hud_tile_origin(2.0, 16.0 + row as f32);
-            spawn_field_command_bitmap_text(commands, art, root, images, line, x, y, 3.8);
-        }
-    }
-    let marker = if controls.area_show_player {
-        let player =
-            projected_minnesota_landmark(snapshot, visible_pokegear_player_landmark(snapshot)?);
-        Some((player.x, player.y))
-    } else {
-        area.map(|a| (a.x, a.y))
-    };
-    if let Some((x, y)) = marker {
-        let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-        for (size, color, depth) in [(6.0, Color::BLACK, 3.7), (4.0, Color::WHITE, 3.8)] {
-            commands.spawn((
-                Sprite {
-                    color,
-                    custom_size: Some(Vec2::splat(size * scale)),
-                    ..default()
-                },
-                Transform::from_xyz(
-                    PLAYFIELD_LEFT + f32::from(x - 8) * scale,
-                    PLAYFIELD_TOP - f32::from(y - 16) * scale,
-                    depth,
-                ),
-                FieldCommandMarker,
-            ));
-        }
-    }
     Ok(())
 }
 
@@ -14228,7 +14326,7 @@ fn spawn_pokedex_nest_screen(
     kanto: bool,
 ) -> Result<()> {
     if minnesota_map_active(snapshot) {
-        return spawn_regional_pokedex_area(commands, snapshot, shell, art, root, images);
+        return spawn_regional_pokedex_area(commands, snapshot, shell, art, images);
     }
     let palettes = &snapshot.presentation.pokegear_town_map_palette_map;
     let frame = load_town_map_frame_with_nests(
@@ -14283,16 +14381,16 @@ fn spawn_pokedex_nest_screen(
                 images,
             )?
         } else {
-            sprite_frame_for_art(
+            player_field::art(
                 art,
                 root,
                 if female { "kris" } else { "chris" },
                 palette_id,
                 snapshot.progression.time.time_of_day.as_key(),
-                Direction::Down,
-                false,
+                player_field::local(snapshot),
                 images,
             )
+            .map(|art| art.views.down.frame(false))
             .context("render Pokédex area player")?
         };
         commands.spawn((

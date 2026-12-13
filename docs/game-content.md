@@ -5,9 +5,10 @@
 Open `/` for Northstar or `/#play` to go straight to the game.
 The page embeds `/player.html?multiplayer=off` on the same origin.
 Minnesota starts in 3D and keeps explicit view choices. Open `/#play/2d`
-for classic graphics or `/#play/3d` for the modeled view. New players
-get the title screen and **New Game**. The Rust player automatically continues
-a compatible browser save. **Continue** on the homepage returns to the open game.
+for classic graphics or `/#play/3d` for the modeled view. Each load starts
+with the intro and title screen. Reduced motion skips to the still title.
+Choose **Continue** to resume a compatible browser save or **New Game** to
+begin. **Continue** on the homepage returns to the open game.
 
 The graphical player keeps one centered Game Boy Color screen (160 × 144
 source pixels). The canvas fits between the toolbar and controls, including
@@ -27,9 +28,8 @@ input controller, save lock and display settings when you switch tools.
 The Pokédex plays the same linked recordings as the Explorer. Open an entry
 and follow **Open in Sound Explorer** to hear its evolution line. Direct
 links include `/#sounds/routes`, `/#sounds/effects`
-and `/#sounds/MUSIC_MN_ARTIST_POINT` for Harbor Lights. The atlas,
-model studio and flyover are separate views of the art. The PDF guide opens
-in a new tab.
+and `/#sounds/MUSIC_MN_ARTIST_POINT` for Harbor Lights. Downloads on the
+homepage open directly without starting the game.
 
 ### Local staging
 
@@ -37,10 +37,11 @@ Use Node with the repository's locked dependencies (`npm ci --ignore-scripts`),
 the Rust web server and a compatible browser build. Keep media, the pack,
 generated sites and binaries external. Set `CRYSTAL_NORTHSTAR_ASSETS` to
 the external directory containing `0.webp` through `3.webp`, `minnesota.mp4`
-and the original `atlas/index.html`, `studio/index.html` and
-`sounds/index.html`. Alternatively set `CRYSTAL_NORTHSTAR_SOUNDS` to the
+and `sounds/index.html`. Alternatively set `CRYSTAL_NORTHSTAR_SOUNDS` to the
 Rust export's `Music and Cry Explorer.html`, with `Recordings/` beside it.
-Use the game-only export for the selected pack. [First Light](minnesota-score.md#rebuilding-first-light)
+Use the game-only export for the selected pack. [Nightfall](minnesota-score.md#rebuilding-nightfall)
+adds the Mothlight Lodge dining room cue for a total of 84 songs, 225 cries,
+176 effects and 336 isolated parts. [First Light](minnesota-score.md#rebuilding-first-light)
 provides 225 cries, 83 songs, 176 effects and four isolated parts per song.
 The [Ice-Out editions](minnesota-score.md#rebuilding-the-ice-out-editions)
 provide 225 cries, 80 songs and 152 effects.
@@ -53,9 +54,9 @@ library does not change the campaign pack or its save identity.
 Supply the [exported Pokédex](pokedex-web.md) with its species, versioned
 assets, animations and State Fair media as the sibling `pokedex/` directory,
 or set `CRYSTAL_NORTHSTAR_POKEDEX` to that export. This build used the
-regional-order-48 export with the current repository UI. Supply the guide
-as `guide.pdf` in the media directory, set `CRYSTAL_NORTHSTAR_GUIDE`, or
-use the local `output/pdf/Minnesota-Geothite-Players-Guide.pdf`.
+regional-order-48 export with the current repository UI. Legacy bookmarks
+still work when `atlas/index.html`, `studio/index.html` and `guide.pdf` are
+present. The guide path can also come from `CRYSTAL_NORTHSTAR_GUIDE`.
 
 To stage into a separate existing game web root, set `CRYSTAL_WEB_OUT` to
 that root and run the following from the repository.
@@ -73,6 +74,40 @@ the normal desktop intro, reduced-motion touch controls, game retention,
 linked audio and an isolated first save and reload. Set
 `NORTHSTAR_CHROME=chrome` to use installed Chrome.
 
+### Homepage downloads
+
+Build the [native packages](../README.md#build-and-distribute) for Windows
+and x86-64 Linux with the campaign pack used by the site. The Linux archive
+also serves Steam Deck. The Mac ZIP bundles the offline player and a local
+Rust launcher for both Intel and Apple Silicon. Build `northstar-local` from
+`crystal-web-server` for `x86_64-apple-darwin` and `aarch64-apple-darwin`
+with a macOS 12 deployment target. With the two executable paths, a staged
+WebGL player including its TUI assets and `rcodesign` on PATH, run
+
+```sh
+python3 tools/package-northstar-mac.py "$CRYSTAL_WEB_OUT" "$MAC_INTEL" "$MAC_ARM" "$DIST"
+```
+
+The launcher serves only the bundled player and clock on `127.0.0.1:43683`.
+The stable port keeps saves in the same browser profile across launches.
+This ad hoc build has no Apple notarization.
+
+Set the three archive paths before staging. Keep each matching `.sha256`
+next to its archive. For example, for version 0.1.0 run
+
+```sh
+export CRYSTAL_NORTHSTAR_LINUX="$DIST/Geothite-0.1.0-linux-x86_64.tar.gz"
+export CRYSTAL_NORTHSTAR_MAC="$DIST/Geothite-macOS.zip"
+export CRYSTAL_NORTHSTAR_WINDOWS="$DIST/Geothite-0.1.0-windows-x64.zip"
+sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$CRYSTAL_WEB_OUT"
+```
+
+Staging verifies all three archives before replacing the downloads and
+writes `/downloads/SHA256SUMS.txt` with their public filenames. A new
+browser-only build omits the downloads menu until all files are present.
+Add `--downloads` to the North Star smoke command to click each link in
+Chrome and compare the downloaded bytes with the site's checksums.
+
 ### Northstar Sound Explorer
 
 Open **Pokédex → Sound Effects** or go to `/#pokedex/effects`.
@@ -89,7 +124,7 @@ the one-time opening. Try it on the full mix or isolate the bass first.
 Closing the score restores the repeat setting. The offline player uses the
 same controls and needs the adjacent `Recordings` folder.
 
-For the current player, [build the First Light pair](minnesota-score.md#rebuilding-first-light)
+For the current player, [build the Nightfall pair](minnesota-score.md#rebuilding-nightfall)
 and export directly from either resulting game pack. For the earlier
 regional album, choose a fresh external directory for
 `LISTEN` and a new ignored pack path for `SCORE`. Use the original local
@@ -138,6 +173,71 @@ compares the programs, assignments and unaffected game content. The
 `crystal-runtime` test `harbor_saves` uses temporary slots to verify copying,
 resuming with the new route music and keeping an existing destination.
 
+## Minnesota conversations
+
+The [Voices build and interaction checks](../planning/minnesota/STORY.md#voices)
+use the Field Notes pair and a client with save policy 22. Use the standard
+archive for the desktop client. A new slot can copy an eligible earlier save
+and leaves its original slot intact.
+
+## Early training on Routes 1–4
+
+Each route has two trainers who watch the full width of the path. Each
+brings one partner. Once you win, you can pass freely in either direction.
+All the other trainers can be skipped together. The listed XP totals
+include every trainer on that route, with no wild battles or gym rewards.
+
+| Route | Required trainers | Optional trainers | Levels | Total XP |
+| --- | --- | ---: | ---: | ---: |
+| 1 | Kit and Art | 13 | 2–4 | 868 |
+| 2 | Jeb and Edna | 13 | 6–8 | 1,907 |
+| 3 | Runa and Neve | 14 | 9–12 | 3,883 |
+| 4 | Lou and Van | 12 | 13–16 | 3,792 |
+
+Build from the [Route 1 practice pair](#route-1-practice) below with
+fresh output paths. Keep the matching web client and both packs together.
+The client recognizes the previous Route 1 edition and its parent chain.
+
+```sh
+cargo build --locked --profile test -p crystal-assets --bin pack_northstar_dialogue_revision
+"${CARGO_TARGET_DIR:-target}/debug/pack_northstar_dialogue_revision" --early-routes \
+  content-packs/minnesota-route-one-v01.crystalpack \
+  content-packs/minnesota-route-one-v01.hosted.crystalpack \
+  content-packs/minnesota-early-routes-v01.crystalpack \
+  content-packs/minnesota-early-routes-v01.hosted.crystalpack
+export MN_EARLY_ROUTES_PACK="$PWD/content-packs/minnesota-early-routes-v01.hosted.crystalpack"
+cargo test --locked -p crystal-assets --lib --features test-fixtures \
+  early_route_trainers_trigger_once_and_prepare_each_starter_for_four_gyms -- --ignored
+```
+
+## Route 1 practice
+
+This revision branches from the Mothlight Wilds web campaign. Brook,
+Lena and Pat keep their original positions and victory flags. Twelve
+new trainers each have a separate flag. They give 750 XP together.
+Clearing all 15 with one level 5 starter earns 868 XP and reaches level 12.
+Only the tile directly in front of each trainer starts an automatic battle.
+North of the first grass, Nelson Farm offers free healing.
+
+Use the original Wilds pair and fresh output paths from the repository root.
+Build the matching browser client with the Route 1 compatibility policy.
+
+```sh
+cargo build --locked --profile test -p crystal-assets --bin pack_northstar_dialogue_revision
+"${CARGO_TARGET_DIR:-target}/debug/pack_northstar_dialogue_revision" --route-one \
+  content-packs/minnesota-mothlight-wilds.crystalpack \
+  content-packs/minnesota-mothlight-wilds.hosted.crystalpack \
+  content-packs/minnesota-route-one-v01.crystalpack \
+  content-packs/minnesota-route-one-v01.hosted.crystalpack
+export MN_ROUTE_ONE_PACK="$PWD/content-packs/minnesota-route-one-v01.hosted.crystalpack"
+cargo test --locked -p crystal-assets --lib --features test-fixtures \
+  route_one_trainers_trigger_once_and_prepare_each_starter_for_rochester -- --ignored
+```
+
+Use the standard output for `core-modular.browser.crystalpack` in the
+[web build](#local-staging). The served `/realtime-clock.browser.crystalpack`
+should match the hosted output byte for byte.
+
 ## Josie's field test
 
 Use the standard and hosted [Ice-Out Wilds pair](minnesota-score.md#rebuilding-the-ice-out-editions)
@@ -165,6 +265,10 @@ cargo run --locked --profile test -p crystal-assets --bin pack_northstar_harbor 
   content-packs/minnesota-first-light-v01.crystalpack \
   content-packs/minnesota-first-light-v01.hosted.crystalpack
 ```
+
+For the local [Field Notes dialogue revision](../planning/minnesota/STORY.md#field-notes),
+use both First Light outputs as parents. Its journal, phone calls and
+Tamarack illustrations also require the updated client.
 
 Use the final standard output with the desktop player's `--pack` option or supply it
 as `core-modular.browser.crystalpack` to the server. The server applies the
@@ -228,6 +332,45 @@ there, include `LICENSE` and copy the native pack there as
 `core-modular.crystalpack`. From that folder, run
 `.\Geothite.exe --check-installation` to verify the pack, artwork and save
 directory. Run `.\Geothite.exe` to open the title screen.
+
+### First Light location check
+
+Use the standard First Light pack built from the Friend v02 pair above.
+The native client and the location renderer share the same Minnesota
+scenery. From the repository root in PowerShell, use the pinned Rust
+toolchain, the local artwork in `assets/open-models`, and a Cargo target
+directory with enough space for the optimized development build.
+
+```powershell
+cargo build --locked --profile dev --jobs 3 -p crystal-bevy --features desktop-app,performance-audit --example performance_audit --example render_at_location --bin crystal-bevy
+$target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
+$pack = (Resolve-Path "content-packs/minnesota-first-light-v01.crystalpack").Path
+& "$target/debug/crystal-bevy.exe" --pack $pack --check-installation --save-path "$target/installation-check.crystalsave"
+```
+
+For normal desktop play, start `crystal-bevy.exe` with just `--pack $pack`.
+For a fixed camera on the Mille Lacs fishing pier, use a separate PowerShell
+session with the same `$target` and `$pack` values.
+
+```powershell
+$env:CRYSTAL_RENDER_TEST_HEADLESS = "1"
+$env:CRYSTAL_RENDER_TEST_CAPTURE_TARGET = "image"
+$env:CRYSTAL_RENDER_TEST_CAMERA = "0 0 35 0"
+$env:GEOTHITE_REDUCED_MOTION = "1"
+& "$target/debug/examples/render_at_location.exe" --pack $pack --map MnMilleLacs --x 24 --y 22 --hour 12 --view 3d --screenshot "$target/mille-lacs.png"
+```
+
+Use the Town Map's `TOWN_MAPS` in
+`crates/crystal-bevy/src/bevy_shell/minnesota_atlas_routes.rs` for regional
+coverage. Lake Itasca and Mille Lacs both appear there, though the pack
+classifies their outdoor maps as routes. The State Fairgrounds are an
+additional location.
+
+From the repository root, `./tools/render-minnesota-towns.ps1 -List` checks
+the camera locations against that list. Pass `-Map MnLakeItasca,MnBoundaryWaters`
+to inspect just the two timber crossings. Omit both options to render every
+destination into `$target/town-renders`. The script uses the same location
+renderer, restores the caller's camera settings, and never opens a save.
 
 ## Northstar Cast
 
@@ -673,20 +816,29 @@ to place the painted furniture in 3D. F3 switches to classic art.
 
 ## Minnesota Pokégear
 
-Open **Start → Pokégear**. In Keepsakes and later editions, the Field Line
-opens first. Answer or decline any incoming call to reach the directory.
-From there, press **Left** for the map, **Left** again for the clock, or
-**Right** from the directory to listen to the radio.
+Open **Start → Pokégear**. Use **Left** and **Right** to switch between
+the unlocked tabs. The highlighted tab is your current card. Press **B**
+on a main card to return to Start.
+
+In Keepsakes and later editions, the Field Line opens first. Answer or
+decline any incoming call to reach the directory. From there, press
+**Left** for the map or **Right** for the radio.
 
 | Card | Controls |
 | --- | --- |
-| Map | Up and Down browse stops. Select cycles through all stops, places and numbered roads. A opens the route guide. |
+| Clock | Up and Down cycle through field notes, Gym advice and your pinned trip. A shows the next reminder. |
+| Map | Up and Down browse stops. Select cycles through all stops, places and numbered roads. A shows local exits at your location or directions to another stop. |
 | Route guide | Up and Down change pages. A pins the destination or clears its pin. B returns to the map. |
-| Clock | A switches between field notes, Gym advice and your pinned trip. Right returns to the map. |
-| Radio | Up and Down tune stations. A advances through three bulletins. Left returns to the phone. |
+| Phone | Up and Down pick an entry. A calls a contact or opens the album. Use Left and Right for call history or photos. B returns to the directory. |
+| Radio | Up and Down tune stations. A advances through three bulletins. |
 
-On the desktop keyboard, use **Z** for A, **X** for B and **Right Shift**
-for Select. Press B on a main card to return to Start.
+On the map, press **Start** to jump back to your location. If you have a
+pin, press **Start** from your location to jump to it. The counter tracks
+your position among the filtered stops. A jump switches back to All only
+if the filter would hide the destination.
+
+On the desktop keyboard, use **X** for A, **Z** for B, **Backspace** for
+Select and **Enter** for Start.
 
 The mint diamond marks your location. The gold brackets mark your selection.
 The highlighted line follows the numbered roads. In the guide, `R01 W`
@@ -725,7 +877,7 @@ bars, the main theme loops until you press a button. The graphical client
 plays the new arrangement with the original Stillwater, Compass and Harbor
 packs.
 
-Press Enter, Z or X to skip to the title. Press Enter or Z again to open
+Press Enter, X or Z to skip to the title. Press Enter or X again to open
 the menu. Set `GEOTHITE_REDUCED_MOTION=1` for a still title on desktop.
 The original film remains available in earlier editions.
 
@@ -2707,7 +2859,7 @@ target/northstar-story/wasm-dev/geothite play \
   --load .local/northstar-harbor-review-saves/ms10-ready-82849-1793063368002897000.crystalsave
 ```
 
-Press D to face the technician, then Z to read. Z advances each of nine pages.
+Press D to face the technician, then X to read. X advances each of nine pages.
 The same command with `mcp` instead of `play` starts the checked stdio server;
 its real JSON-RPC inputs read the reveal/repeat, open START and move the player.
 Both actual clients keep stderr empty. This local fixture supplies initial
@@ -2775,7 +2927,7 @@ not a verified earned Winona-to-Ely journey. The Duluth walking/story link,
 earlier chapters and Kettlurk's encounter remain open.
 
 The actual retained before-handover review is runnable from this checkout.
-Press Up then Z to speak to the technician; Enter opens Start.
+Press Up then X to speak to the technician. Enter opens Start.
 
 ```sh
 target/northstar-story/wasm-dev/geothite play \

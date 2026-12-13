@@ -5,12 +5,13 @@ use std::f32::consts::TAU;
 
 use bevy::prelude::Vec3;
 
+use super::native_crown::Cluster;
 use super::spray::Spray;
 use super::{Bough, Canopy, Tree};
 use crate::mesh::SurfaceMeshData;
 
 impl Canopy {
-    pub(super) fn broadleaf(&self, mesh: &mut SurfaceMeshData, tree: Tree, bark: Vec3) {
+    pub(super) fn broadleaf(&mut self, mesh: &mut SurfaceMeshData, tree: Tree, bark: Vec3) {
         let green = match tree {
             Tree::Oak => Vec3::new(0.26, 0.366, 0.052),
             Tree::Birch => Vec3::new(0.27, 0.488, 0.095),
@@ -48,7 +49,7 @@ impl Canopy {
                 phase: turn,
                 pigment,
             }
-            .append(mesh, false);
+            .append(mesh, None);
             for bud in 0..3 {
                 let angle = turn + bud as f32 * TAU / 3.;
                 let axis = super::radial(angle);
@@ -61,6 +62,7 @@ impl Canopy {
                 } else {
                     pigment * (1. + 0.18 * angle.sin())
                 };
+                self.detail.mark(mesh, Cluster::Bud);
                 Bough {
                     center: tip,
                     radius: radius * 0.539,
@@ -68,19 +70,21 @@ impl Canopy {
                     phase: angle,
                     pigment: leaf,
                 }
-                .append(mesh, false);
+                .append(mesh, None);
                 if flowering {
+                    self.detail.mark(mesh, Cluster::Blossom);
                     blossom(mesh, tip, radius, angle);
                 } else {
                     for sign in [-1., 1.] {
                         let reach = super::radial(angle + sign * 0.431) * 0.817;
                         let rise = if tree == Tree::Birch { -0.34 } else { 0.23 };
                         let end = tip + (reach + Vec3::Y * (rise + sign * 0.19)) * radius;
+                        self.detail.mark(mesh, Cluster::Spray);
                         Spray {
                             width: radius.x * (31.8 / 100.0),
                             depth: radius.y * 0.307,
                             pigment: leaf * (1.16 + sign * 0.18),
-                            snow: false,
+                            snow: None,
                         }
                         .append(mesh, tip.lerp(center, 0.34), end);
                     }

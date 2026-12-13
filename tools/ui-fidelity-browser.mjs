@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import { readFile, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { attachGameBridge, continueBrowserSave, observe as observeGame, press as pressButton } from './browser-title.mjs';
 
 const kind = process.argv[2];
 assert.ok(['pc', 'mart', 'elm', 'pokedex', 'battle'].includes(kind));
@@ -19,22 +20,16 @@ try {
   await page.waitForFunction(() => document.querySelector('#startup-error').open ||
     (document.querySelector('#loading').hidden && !document.querySelector('#touch-controls').disabled), null, { timeout: 180000 });
   assert.equal(await page.locator('#startup-error').evaluate(dialog => dialog.open ? dialog.textContent : null), null);
-  await page.evaluate(async () => {
-    const entry = [...document.scripts].map(script => script.textContent).join('\n')
-      .match(/import\(['"]([^'"]*crystal-bevy[^'"]*\.js)['"]\)/)?.[1];
-    if (!entry) throw new Error('The page must declare its game bundle');
-    const wasm = await import(new URL(entry, location.href).href);
-    const { createGameBridge } = await import('/webmcp.js');
-    window.qaBridge = createGameBridge(wasm);
-  });
-  const observe = () => page.evaluate(() => qaBridge.execute({ kind: 'observe' }));
+  await attachGameBridge(page);
+  await continueBrowserSave(page);
+  const observe = () => observeGame(page);
   const press = async button => {
     if (['mart', 'battle'].includes(kind) && button === 'a') {
-      await page.keyboard.down('z');
+      await page.keyboard.down('x');
       await page.waitForTimeout(100);
-      await page.keyboard.up('z');
+      await page.keyboard.up('x');
     } else {
-      await page.evaluate(button => qaBridge.execute({ kind: 'press', button, frames: 1 }), button);
+      await pressButton(page, button);
     }
     await page.waitForTimeout(350);
     return observe();

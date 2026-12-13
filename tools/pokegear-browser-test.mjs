@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
 import { readFile, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { attachGameBridge, continueBrowserSave, observe as observeGame, press as pressButton } from './browser-title.mjs';
 
 const directory = new URL('../output/ui-fidelity/', import.meta.url);
 const save = await readFile(new URL('pokegear-browser.crystalsave', directory));
@@ -19,16 +20,10 @@ try {
     null, { timeout: 180000 });
   await page.screenshot({ path: new URL('browser-startup.png', directory).pathname });
   assert.equal(await page.locator('#startup-error').evaluate(dialog => dialog.open ? dialog.textContent : null), null);
-  await page.evaluate(async () => {
-    const entry = [...document.scripts].map(script => script.textContent).join('\n')
-      .match(/import\(['"]([^'"]*crystal-bevy[^'"]*\.js)['"]\)/)?.[1];
-    if (!entry) throw new Error('The page must declare its game bundle');
-    const wasm = await import(new URL(entry, location.href).href);
-    const { createGameBridge } = await import('/webmcp.js');
-    window.qaBridge = createGameBridge(wasm);
-  });
-  const observe = () => page.evaluate(() => qaBridge.execute({ kind: 'observe' }));
-  const press = button => page.evaluate(button => qaBridge.execute({ kind: 'press', button, frames: 1 }), button);
+  await attachGameBridge(page);
+  await continueBrowserSave(page);
+  const observe = () => observeGame(page);
+  const press = button => pressButton(page, button);
   const menu = (state, kind) => state.observe.menus.find(menu => menu.kind === kind);
   let state = await press('start');
   for (let index = 0; index < 8 && !menu(state, 'start')?.entries.some(entry => /^>.*GEAR/.test(entry)); index++) {
@@ -36,7 +31,7 @@ try {
     state = await press('down');
   }
   assert.ok(menu(state, 'start')?.entries.some(entry => /^>.*GEAR/.test(entry)));
-  await page.keyboard.down('z');
+  await page.keyboard.down('x');
   await page.waitForTimeout(2100);
   state = await observe();
   assert.ok(menu(state, 'pokegear'), 'held opening A must leave Pokégear open');
@@ -51,9 +46,9 @@ try {
   await page.keyboard.press('ArrowLeft', { delay: 100 });
   await page.waitForTimeout(250);
   assert.deepEqual(menu(await observe(), 'pokegear').entries, clock);
-  await page.keyboard.up('z');
+  await page.keyboard.up('x');
   await page.waitForTimeout(100);
-  await page.keyboard.press('z', { delay: 100 });
+  await page.keyboard.press('x', { delay: 100 });
   await page.waitForTimeout(500);
   state = await observe();
   assert.equal(menu(state, 'pokegear'), undefined);

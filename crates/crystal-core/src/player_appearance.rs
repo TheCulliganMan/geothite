@@ -51,6 +51,76 @@ pub struct PlayerAppearance {
 }
 
 impl PlayerAppearance {
+    /// The two Northstar starting outfits, also used on older saves without a design.
+    pub fn field_lead(female: bool) -> Self {
+        if female {
+            Self {
+                skin: 3,
+                hair_style: 4,
+                hair_color: 1,
+                headwear: 2,
+                outfit: 2,
+                accent: 0,
+                jacket: 3,
+                boots: 1,
+                ..Self::default()
+            }
+        } else {
+            Self {
+                hair_color: 1,
+                headwear: 1,
+                accent: 5,
+                boots: 7,
+                ..Self::default()
+            }
+        }
+    }
+
+    /// Starting looks in the editor, separate from the trainer's name and story identity.
+    pub const PRESETS: [&'static str; 3] = ["OWEN", "SCHNADUE", "BROWN"];
+
+    /// Full appearance for a starting look. Unknown indices select the default design.
+    pub fn preset(index: usize) -> Self {
+        match index {
+            0 => Self {
+                skin: 5,
+                hair_style: 6,
+                hair_color: 1,
+                outfit: 5,
+                accent: 1,
+                jacket: 1,
+                pants: 2,
+                boots: 6,
+                bag: 1,
+                emblem: 5,
+                ..Self::default()
+            },
+            1 => Self {
+                skin: 4,
+                hair_style: 7,
+                hair_color: 3,
+                outfit: 2,
+                accent: 1,
+                jacket: 3,
+                pants: 2,
+                boots: 7,
+                bag: 2,
+                emblem: 1,
+                ..Self::default()
+            },
+            2 => Self {
+                hair_style: 3,
+                outfit: 0,
+                accent: 5,
+                jacket: 1,
+                bag: 3,
+                emblem: 5,
+                ..Self::default()
+            },
+            _ => Self::default(),
+        }
+    }
+
     /// Rows in the appearance editor.
     pub const LABELS: [&'static str; 18] = [
         "SKIN", "HAIR", "COLOR", "HAT", "COAT", "TRIM", "EYES", "IRIS", "MARKS", "SPECS", "MOOD",
@@ -60,7 +130,16 @@ impl PlayerAppearance {
     /// Display names in save-file order, sized for the native menu.
     pub const CHOICES: [&'static [&'static str]; 18] = [
         &["WARM", "LIGHT", "GOLD", "TAN", "BROWN", "DEEP"],
-        &["SWEEP", "CURLS", "BOB", "CROP", "PONY", "BRAIDS"],
+        &[
+            "SWEEP",
+            "CURLS",
+            "BOB",
+            "CROP",
+            "PONY",
+            "BRAIDS",
+            "BALD",
+            "HIGH PONY",
+        ],
         &[
             "BROWN", "BLACK", "HONEY", "RED", "SILVER", "PLUM", "BLUE", "PINK",
         ],
@@ -180,7 +259,7 @@ impl PlayerAppearance {
     pub fn back_portrait(&self) -> [u8; 48 * 48 * 4] {
         let mut canvas = Canvas::<48, 48>::new();
         canvas.draw_back(self);
-        canvas.rgba(self, true)
+        canvas.rgba(self, false)
     }
 
     /// Centered, full-figure 48×56 card illustration in row-major RGBA8.
@@ -195,27 +274,27 @@ impl PlayerAppearance {
 // violet so the coat, boots and warm skin stay distinct even in a tiny pose.
 type Ramp = [u32; 3];
 const SKIN: [Ramp; 6] = [
-    [0xc2694e, 0xffbe88, 0xffe3bf],
-    [0xde8b77, 0xffcfac, 0xffebce],
-    [0xb85b38, 0xe6984e, 0xffc373],
-    [0x94442f, 0xc77649, 0xf3a56a],
-    [0x6d352b, 0x9f5337, 0xd78254],
-    [0x482435, 0x733a31, 0xa35c44],
+    [0xd36b58, 0xffb789, 0xffdfbb],
+    [0xe28d80, 0xffccaa, 0xffeed6],
+    [0xb45240, 0xe99a59, 0xffce86],
+    [0x934239, 0xce7651, 0xffb67a],
+    [0x6b3040, 0xa4513c, 0xe08b5e],
+    [0x402038, 0x793c38, 0xaf6751],
 ];
 const HAIR: [Ramp; 8] = [
-    [0x3b202f, 0x713532, 0xbc6342],
-    [0x29223a, 0x393554, 0x645a7b],
+    [0x411d35, 0x803938, 0xc66443],
+    [0x201c39, 0x323259, 0x596099],
     [0x9d502e, 0xe99a42, 0xffdf82],
-    [0x773033, 0xc74b31, 0xff8a40],
+    [0x8c213c, 0xdc3035, 0xff7451],
     [0x706685, 0xb9bbd0, 0xf5f6ea],
     [0x472953, 0x824087, 0xcd77bd],
     [0x283976, 0x3c68b5, 0x7bc6ec],
     [0x88295c, 0xe25a87, 0xffacc0],
 ];
 const COAT: [Ramp; 8] = [
-    [0x172579, 0x3151c8, 0x88acef],
+    [0x203079, 0x3368d5, 0x81c9ff],
     [0x19494c, 0x20784f, 0x79c374],
-    [0x762448, 0xbf3658, 0xf87871],
+    [0x772048, 0xc52e5b, 0xff7475],
     [0xad4c2c, 0xf39221, 0xffdf59],
     [0x4a2f76, 0x8252ba, 0xce95ec],
     [0x251e39, 0x394565, 0x777fa0],
@@ -228,7 +307,7 @@ const TRIM: [Ramp; 8] = [
     [0x2166a1, 0x60c9f6, 0xd5f7ff],
     [0x53762e, 0xb5d644, 0xeafa90],
     [0xa32f66, 0xf76291, 0xffbbca],
-    [0x232247, 0x3f4582, 0x737ed8],
+    [0x202047, 0x394981, 0x728dda],
     [0x968aa4, 0xf8ecd9, 0xffffff],
     [0x594596, 0xab87e4, 0xecd2f9],
 ];
@@ -241,7 +320,7 @@ mod player_field_art;
 mod player_trainer_art;
 
 const IRIS: [Ramp; 6] = [
-    [0x392139, 0x754637, 0xcc9056],
+    [0x41203b, 0x995037, 0xffb553],
     [0x184889, 0x238fda, 0x8be8ff],
     [0x165944, 0x229e62, 0x77eeac],
     [0x3d4961, 0x7989a1, 0xbdcada],
@@ -268,6 +347,7 @@ struct Palette {
     pants: Ramp,
     boots: Ramp,
     hair: Ramp,
+    hair_glint: u32,
     coat: Ramp,
     trim: Ramp,
 }
@@ -277,12 +357,16 @@ impl From<PlayerAppearance> for Palette {
         let ramp = |colors: &[Ramp], index: u8| {
             colors.get(usize::from(index)).copied().unwrap_or(colors[0])
         };
+        let hair = ramp(&HAIR, look.hair_color);
+        // Short, cool streaks across the lit planes of the hair.
+        let [_, r, g, b] = hair[2].to_be_bytes();
         Self {
             skin: ramp(&SKIN, look.skin),
             iris: ramp(&IRIS, look.iris),
             pants: ramp(&PANTS, look.pants),
             boots: ramp(&BOOTS, look.boots),
-            hair: ramp(&HAIR, look.hair_color),
+            hair,
+            hair_glint: u32::from_be_bytes([0, r.midpoint(238), g.midpoint(243), b.midpoint(255)]),
             coat: ramp(&COAT, look.outfit),
             trim: ramp(&TRIM, look.accent),
         }
@@ -298,6 +382,7 @@ impl Palette {
             b'H' => self.hair[0],
             b'h' => self.hair[1],
             b'i' => self.hair[2],
+            b'j' => self.hair_glint,
             b'C' => self.coat[0],
             b'c' => self.coat[1],
             b'v' => self.coat[2],
@@ -306,9 +391,11 @@ impl Palette {
             b't' => self.trim[2],
             b'#' => 0x130e2b,
             b'w' => 0xf7f5f7,
+            b'q' => 0xa6abc9,
             b'k' => 0xe5cca2,
             b'e' => self.iris[1],
             b'E' => self.iris[0],
+            b'I' => self.iris[2],
             b'f' => 0xf53537,
             b'p' => 0xeb7165,
             b'd' => self.pants[1],
@@ -316,6 +403,7 @@ impl Palette {
             b'u' => self.pants[2],
             b'r' => self.boots[1],
             b'R' => self.boots[0],
+            b'o' => self.boots[2],
             b'n' => 0x283352,
             b'm' => 0x79d5f2,
             b'b' => 0xbe683e,
@@ -411,6 +499,54 @@ mod tests {
             }
             assert!((13..=34).contains(&look.portrait_face_x()));
             look.cycle(12, 1);
+        }
+    }
+
+    #[test]
+    fn battle_pose_keeps_the_crown_in_frame_and_the_patch_visible() {
+        let mut look = PlayerAppearance::default();
+        for _ in PlayerAppearance::CHOICES[1] {
+            for _ in PlayerAppearance::CHOICES[3] {
+                for _ in PlayerAppearance::CHOICES[16] {
+                    let mut back = super::Canvas::new();
+                    back.draw_back(&look);
+                    assert_eq!(back.0[0], [b'.'; 48], "cropped crown {look:?}");
+                    let plain = PlayerAppearance { emblem: 5, ..look };
+                    assert_ne!(look.back_portrait(), plain.back_portrait(), "{look:?}");
+                    look.cycle(16, 1);
+                }
+                look.cycle(3, 1);
+            }
+            look.cycle(1, 1);
+        }
+    }
+
+    #[test]
+    fn presets_have_distinct_silhouettes_and_the_high_ponytail_takes_dye() {
+        let [owen, schnadue, brown] = [0, 1, 2].map(PlayerAppearance::preset);
+        assert_eq!(owen.choice(1), "BALD");
+        assert_eq!(schnadue.choice(1), "HIGH PONY");
+        assert_eq!(schnadue.choice(2), "RED");
+        assert_eq!(brown.choice(2), "BROWN");
+        let dyed = PlayerAppearance {
+            hair_color: 6,
+            ..schnadue
+        };
+        for look in [owen, brown, dyed] {
+            assert!(look.is_valid());
+            assert_ne!(look.portrait(), schnadue.portrait());
+            assert_ne!(look.back_portrait(), schnadue.back_portrait());
+            for direction in [
+                Direction::Down,
+                Direction::Up,
+                Direction::Left,
+                Direction::Right,
+            ] {
+                assert_ne!(
+                    look.sprite(direction, true),
+                    schnadue.sprite(direction, true)
+                );
+            }
         }
     }
 

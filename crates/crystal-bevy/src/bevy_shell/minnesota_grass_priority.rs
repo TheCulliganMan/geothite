@@ -126,7 +126,7 @@ pub(super) fn draw(
         && let Ok((player, sprite, frames, visibility)) = players.single()
         && *visibility != Visibility::Hidden
     {
-        let custom = shell.shell.session().state().player_appearance.is_some();
+        let custom = frames.strides.is_some();
         let protected = protected_rows(&frames.source_id, custom);
         let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
         let center = player.translation - ground.translation;

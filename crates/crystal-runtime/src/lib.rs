@@ -7,6 +7,7 @@ pub mod frontpic_animation;
 pub mod hall_of_fame;
 mod map_catalog;
 mod music_catalog;
+mod northstar_balls;
 mod northstar_save_migration;
 pub use northstar_save_migration::migrate_northstar_reviewed_save;
 mod cave_save_migration;

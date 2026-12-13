@@ -5,6 +5,9 @@ mod screen;
 
 use anyhow::{Context, Result};
 
+pub(super) use screen::art::{map, shore};
+pub(super) use screen::{controls, stop_name, strip, tabs};
+
 use super::minnesota_atlas_routes::Stop;
 use super::northstar_directions::{self, Guide};
 use super::{
@@ -61,6 +64,27 @@ impl Gear {
 
     pub(super) fn reading_guide(&self) -> bool {
         self.guide_page.is_some()
+    }
+
+    fn adjacent_reminder(&self, delta: isize) -> Reminder {
+        match (self.reminder, delta < 0) {
+            (Reminder::Trail, false) | (Reminder::Pin, true) => Reminder::Gyms,
+            (Reminder::Trail, true) | (Reminder::Gyms, false) if self.pin.is_some() => {
+                Reminder::Pin
+            }
+            (Reminder::Trail, true) => Reminder::Gyms,
+            _ => Reminder::Trail,
+        }
+    }
+
+    // Start returns to the player first. From there it recalls the pin.
+    fn jump_target(&self, cursor: usize) -> Option<usize> {
+        let here = self.here?;
+        if here == cursor {
+            self.pin.filter(|&id| id != here)
+        } else {
+            Some(here)
+        }
     }
 }
 
@@ -126,14 +150,7 @@ pub(super) fn tune(shell: &mut BevyRuntimeShell) -> Result<()> {
 pub(super) fn choose(shell: &mut BevyRuntimeShell) {
     let gear = &mut shell.northstar_gear;
     match shell.pokegear_page {
-        PokegearPage::Clock => {
-            gear.reminder = match gear.reminder {
-                Reminder::Pin => Reminder::Trail,
-                Reminder::Trail => Reminder::Gyms,
-                Reminder::Gyms if gear.pin.is_some() => Reminder::Pin,
-                Reminder::Gyms => Reminder::Trail,
-            };
-        }
+        PokegearPage::Clock => gear.reminder = gear.adjacent_reminder(1),
         PokegearPage::Map if gear.reading_guide() => {
             if gear.pin == Some(shell.pokegear_cursor) {
                 gear.pin = None;
@@ -172,6 +189,23 @@ pub(super) fn back(shell: &mut BevyRuntimeShell) -> bool {
     true
 }
 
+pub(super) fn jump(shell: &mut BevyRuntimeShell) {
+    let gear = &mut shell.northstar_gear;
+    if gear.reading_guide() {
+        return;
+    }
+    let Some(target) = gear.jump_target(shell.pokegear_cursor) else {
+        return;
+    };
+    if let Some(stop) = shell.minnesota_atlas.iter().find(|s| s.cursor == target) {
+        if !gear.filter.matches(stop) {
+            gear.filter = Filter::All;
+        }
+        shell.pokegear_cursor = target;
+        mark_runtime_presentation_dirty(shell);
+    }
+}
+
 pub(super) fn filter(shell: &mut BevyRuntimeShell) {
     let gear = &mut shell.northstar_gear;
     if gear.reading_guide() {
@@ -205,6 +239,7 @@ pub(super) fn filter(shell: &mut BevyRuntimeShell) {
 pub(super) fn step(shell: &mut BevyRuntimeShell, delta: isize) -> Result<()> {
     let gear = &shell.northstar_gear;
     match shell.pokegear_page {
+        PokegearPage::Clock => shell.northstar_gear.reminder = gear.adjacent_reminder(delta),
         PokegearPage::Radio => {
             let count = northstar_radio::STATIONS.len() as isize;
             shell.northstar_gear.station =
@@ -236,7 +271,7 @@ pub(super) fn step(shell: &mut BevyRuntimeShell, delta: isize) -> Result<()> {
                 }
             }
         }
-        _ => return Ok(()),
+        PokegearPage::Phone => return Ok(()),
     }
     mark_runtime_presentation_dirty(shell);
     Ok(())

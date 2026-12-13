@@ -1,10 +1,10 @@
-//! Minnesota model identities shared by field publication and destination preload.
-//! Keep the classic sprite sheets, movement frames and palettes untouched.
+//! Minnesota identities shared by the field sprites, models and destination preload.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crystal_core::map::ObjectEvent;
+use crystal_render_api::northstar_cast::{self, Design};
 use crystal_runtime::CrystalRuntime;
 
 pub(super) fn player<'a>(map: &str, sprite: &'a str) -> &'a str {
@@ -114,6 +114,11 @@ fn resident(sprite: &str) -> bool {
     )
 }
 
+pub(super) struct Field {
+    pub(super) model: String,
+    pub(super) design: Option<&'static Design>,
+}
+
 pub(super) fn field(
     runtime: &CrystalRuntime,
     map: &str,
@@ -122,7 +127,7 @@ pub(super) fn field(
     bitmap: &str,
     variables: &BTreeMap<String, String>,
     icons: &BTreeMap<String, String>,
-) -> String {
+) -> Field {
     let source = super::visible_map_object_model_source_from_data(
         runtime.data(),
         map,
@@ -132,30 +137,33 @@ pub(super) fn field(
         variables,
         icons,
     );
-    // Regional sheets are already canonical. A replaced sheet, icon or
-    // creature must keep its own visible identity even on a trainer slot.
+    // A replaced sheet, icon or creature must keep its own visible identity
+    // even on a trainer slot, including swaps to another regional sprite.
     if !map.starts_with("Mn")
         || source != bitmap
-        || bitmap.starts_with("mn_")
         || object.sprite != visible_sprite
         || variables.contains_key(visible_sprite)
         || !visible_sprite
             .strip_prefix("SPRITE_")
             .is_some_and(|name| name.eq_ignore_ascii_case(bitmap))
     {
-        return source;
+        return Field {
+            model: source,
+            design: None,
+        };
     }
     let shared = resident(bitmap);
-    if (shared || matches!(bitmap, "bug_catcher" | "falkner" | "lance" | "rocket"))
+    let model = if (shared || matches!(bitmap, "bug_catcher" | "falkner" | "lance" | "rocket"))
         && let Some(model) = legacy_trainer(runtime, map, &object.script)
     {
-        return model;
-    }
-    if shared {
+        model
+    } else if shared {
         format!("mn_resident_{bitmap}")
     } else {
         source
-    }
+    };
+    let design = northstar_cast::find(&model).filter(|d| !d.source.starts_with("mn_player_"));
+    Field { model, design }
 }
 
 #[cfg(test)]
@@ -211,10 +219,14 @@ mod tests {
     #[test]
     #[ignore = "requires CRYSTAL_CAST_PACK with the Minnesota trainer portrait bindings"]
     fn regional_models_cover_compiled_field_and_battle_cast() -> Result<()> {
+        use super::super::northstar_field;
+
         let path = PathBuf::from(std::env::var_os("CRYSTAL_CAST_PACK").context("cast pack")?);
         let root = AssetRoot::new(path.parent().context("pack directory")?);
         let loaded = read_loaded_verified_compiled_game_pack(&path)?;
         let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
+        let assets = runtime.materialize_runtime_files()?;
+        let mut cache = northstar_field::Cache::default();
         let empty = BTreeMap::new();
         let mut humans = BTreeSet::new();
         let mut placements = 0;
@@ -239,7 +251,7 @@ mod tests {
                 {
                     continue;
                 }
-                let source = super::field(
+                let actor = super::field(
                     &runtime,
                     &room.id,
                     object,
@@ -247,6 +259,15 @@ mod tests {
                     &bitmap,
                     &empty,
                     &empty,
+                );
+                let source = actor.model;
+                assert_eq!(actor.design.map(|d| d.source), Some(source.as_str()));
+                // Tamarack has hand-drawn poses in the regular loader.
+                // Her station test compares every pose with the source grid.
+                assert_eq!(
+                    cache.original(&assets, &bitmap),
+                    bitmap != "mn_prof_tamarack",
+                    "unexpected sheet selection for {bitmap}"
                 );
                 assert!(
                     source.starts_with("mn_"),
@@ -262,32 +283,30 @@ mod tests {
                     object.script,
                     room.id
                 );
-                assert_eq!(
-                    super::field(
-                        &runtime,
-                        "NewBarkTown",
-                        object,
-                        &object.sprite,
-                        &bitmap,
-                        &empty,
-                        &empty
-                    ),
-                    bitmap
+                let outside = super::field(
+                    &runtime,
+                    "NewBarkTown",
+                    object,
+                    &object.sprite,
+                    &bitmap,
+                    &empty,
+                    &empty,
                 );
+                assert_eq!(outside.model, bitmap);
+                assert!(outside.design.is_none());
                 let replacement =
-                    BTreeMap::from([(object.sprite.clone(), "SPRITE_TEACHER".into())]);
-                assert_eq!(
-                    super::field(
-                        &runtime,
-                        &room.id,
-                        object,
-                        &object.sprite,
-                        "teacher",
-                        &replacement,
-                        &empty
-                    ),
-                    "teacher"
+                    BTreeMap::from([(object.sprite.clone(), "SPRITE_MN_RIVAL_REED".into())]);
+                let swapped = super::field(
+                    &runtime,
+                    &room.id,
+                    object,
+                    &object.sprite,
+                    "mn_rival_reed",
+                    &replacement,
+                    &empty,
                 );
+                assert_eq!(swapped.model, "mn_rival_reed");
+                assert!(swapped.design.is_none());
                 humans.insert(source);
                 placements += 1;
             }
@@ -319,9 +338,12 @@ mod tests {
             })
             .count();
         assert!(matches!(masters, 0 | 8));
+        // Josie has eight placements and three starter-specific teams at
+        // each of her six battle stops in the Friend and later editions.
+        let friend = usize::from(humans.contains("mn_trail_photographer"));
         assert_eq!(
             (placements, humans.len(), battles),
-            (1235, 78, 337 + masters)
+            (1235 + 8 * friend, 78 + friend, 337 + masters + 18 * friend)
         );
         Ok(())
     }

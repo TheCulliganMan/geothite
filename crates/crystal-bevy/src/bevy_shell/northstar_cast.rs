@@ -1,6 +1,7 @@
 //! Full-color Minnesota artwork shares the original portrait and walking slots.
 
 mod battle;
+mod dialogue;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -11,9 +12,14 @@ use bevy::image::ImageSampler;
 use bevy::prelude::{Assets, Component, Image, Vec2};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crystal_assets::AssetRoot;
+use crystal_assets::tamarack_art::Sheet;
 use image::{RgbaImage, imageops};
 
-use super::{SOURCE_TILE_SIZE, SpriteArt, SpriteFrame, TILE_SIZE};
+use super::{Palette, SOURCE_TILE_SIZE, SpriteArt, SpriteFrame, TILE_SIZE};
+
+const TAMARACK: &str = "battle-trainer:mn_prof_tamarack";
+
+pub(super) use dialogue::Illustration;
 
 /// Minnesota opponents without a modeled counterpart retain their own
 /// portrait above the battle scene, including the slide and final narration.
@@ -86,10 +92,24 @@ pub(super) fn portrait(
     asset_id: &str,
     images: &mut Assets<Image>,
 ) -> Result<Option<SpriteFrame>> {
-    let Some(path) = portrait_path(root, asset_id) else {
-        return Ok(None);
-    };
-    Ok(Some(upload(read(&path, (56, 56))?, 1., images)))
+    if let Some(path) = portrait_path(root, asset_id) {
+        let mut pixels = read(&path, (56, 56))?;
+        if asset_id == TAMARACK {
+            Sheet::Portrait.refresh(&mut pixels, None);
+        } else if let Some(stem) = asset_id.strip_prefix("battle-trainer:") {
+            crystal_assets::trainer_portraits::refresh(stem, &mut pixels, None);
+        }
+        return Ok(Some(upload(pixels, 1., images)));
+    }
+    // The professor never battles. Her introduction and field conversations
+    // must also resolve the matched color revision on older four-ink packs.
+    if asset_id == TAMARACK {
+        let (mut source, palette) = super::load_portrait_source(root, asset_id)?;
+        if source.dimensions() == (56, 56) && Sheet::Portrait.refresh(&mut source, Some(&palette)) {
+            return Ok(Some(upload(source, 1., images)));
+        }
+    }
+    Ok(None)
 }
 
 pub(super) fn field(
@@ -106,15 +126,37 @@ pub(super) fn field(
     if !crate::runtime_asset_exists(&path) {
         return Ok(None);
     }
-    let sheet = read(&path, (16, 96))?;
+    let mut sheet = read(&path, (16, 96))?;
+    if sprite_id == "mn_prof_tamarack" {
+        Sheet::Field.refresh(&mut sheet, None);
+    }
+    Ok(Some(field_frames(&sheet, images)))
+}
+
+pub(super) fn revised_field(
+    sprite_id: &str,
+    source: &mut RgbaImage,
+    palette: &Palette,
+    images: &mut Assets<Image>,
+) -> Option<SpriteArt> {
+    if sprite_id != "mn_prof_tamarack"
+        || source.dimensions() != (16, 96)
+        || !Sheet::Field.refresh(source, Some(palette))
+    {
+        return None;
+    }
+    Some(field_frames(source, images))
+}
+
+fn field_frames(sheet: &RgbaImage, images: &mut Assets<Image>) -> SpriteArt {
     let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-    Ok(Some(super::moving_sprite_art(|frame, mirror| {
-        let mut pixels = imageops::crop_imm(&sheet, 0, frame as u32 * 16, 16, 16).to_image();
+    super::moving_sprite_art(|frame, mirror| {
+        let mut pixels = imageops::crop_imm(sheet, 0, frame as u32 * 16, 16, 16).to_image();
         if mirror {
             imageops::flip_horizontal_in_place(&mut pixels);
         }
         upload(pixels, scale, images)
-    })))
+    })
 }
 
 #[cfg(all(test, feature = "voxel-view"))]

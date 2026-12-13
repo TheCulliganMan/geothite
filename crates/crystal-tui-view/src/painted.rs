@@ -1,6 +1,8 @@
 //! Responsive terminal illustration. Reads real pack art and controller
 //! collision, but never dispatches input or replaces authoritative state.
 use crate::{SnapshotLine, TextSnapshot, snapshot::terrain_glyph};
+use crystal_assets::tamarack_art::Sheet;
+use crystal_assets::{sprite_mask, trainer_portraits};
 use crystal_core::player_appearance::PlayerAppearance;
 use crystal_core::world::{
     encounters::TimeOfDay,
@@ -8,6 +10,7 @@ use crystal_core::world::{
     movement::MovementMode,
 };
 use crystal_runtime::RuntimeShellSnapshot;
+use image::RgbaImage;
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
@@ -68,7 +71,7 @@ struct Sprite {
     size: u32,
     width: u32,
     pixels: Vec<u8>,
-    alpha_only: bool,
+    background: Option<Vec<bool>>,
 }
 fn put(b: &mut Buffer, x: u16, y: u16, text: &str, color: Color) {
     if x < b.area.width && y < b.area.height {
@@ -296,14 +299,19 @@ impl PaintedRenderer {
             None => crystal_runtime::read_runtime_asset(format!("apps/web/assets/{path}")).ok(),
         }
     }
-    fn image(&self, path: &str) -> Option<image::RgbaImage> {
+    fn image(&self, path: &str) -> Option<RgbaImage> {
         image::load_from_memory(&self.bytes(path)?)
             .ok()
             .map(|image| image.to_rgba8())
     }
     // The color companion has explicit alpha, including on bright highlights.
     // Only probe for it when first decoding a Minnesota character.
-    fn character_art(&self, path: &str) -> Option<(image::RgbaImage, bool)> {
+    fn character_art(&self, path: &str) -> Option<(RgbaImage, bool)> {
+        let professor = match path {
+            "gfx/sprites/mn_prof_tamarack.png" => Some(Sheet::Field),
+            "gfx/trainers/mn_prof_tamarack.png" => Some(Sheet::Portrait),
+            _ => None,
+        };
         let size = if path.starts_with("gfx/sprites/mn_") {
             Some((16, 96))
         } else if path.starts_with("gfx/trainers/mn_") {
@@ -313,12 +321,46 @@ impl PaintedRenderer {
         };
         if let Some(size) = size
             && let Some(stem) = path.strip_suffix(".png")
-            && let Some(image) = self.image(&format!("{stem}.color.png"))
+            && let Some(mut image) = self.image(&format!("{stem}.color.png"))
             && image.dimensions() == size
         {
+            if let Some(sheet) = professor {
+                sheet.refresh(&mut image, None);
+            } else if let Some(name) = stem.strip_prefix("gfx/trainers/") {
+                trainer_portraits::refresh(name, &mut image, None);
+            }
             return Some((image, true));
         }
-        self.image(path).map(|image| (image, false))
+        let mut image = self.image(path)?;
+        let revised = if Some(image.dimensions()) != size {
+            false
+        } else if let Some(sheet) = professor {
+            self.character_palette(path)
+                .is_some_and(|palette| sheet.refresh(&mut image, Some(&palette)))
+        } else if let Some(stem) = path
+            .strip_prefix("gfx/trainers/")
+            .and_then(|p| p.strip_suffix(".png"))
+        {
+            self.character_palette(path)
+                .is_some_and(|palette| trainer_portraits::refresh(stem, &mut image, Some(&palette)))
+        } else {
+            false
+        };
+        Some((image, revised))
+    }
+    fn character_palette(&self, path: &str) -> Option<Palette> {
+        let stem = path.strip_suffix(".png")?;
+        self.read_palette(&format!("{stem}.gbcpal"))
+    }
+    fn read_palette(&self, path: &str) -> Option<Palette> {
+        let bytes: [u8; 8] = self.bytes(path)?.try_into().ok()?;
+        Some(std::array::from_fn(|index| {
+            let color = u16::from_le_bytes([bytes[index * 2], bytes[index * 2 + 1]]);
+            std::array::from_fn(|channel| {
+                let value = ((color >> (channel * 5)) & 31) as u8;
+                (value << 3) | (value >> 2)
+            })
+        }))
     }
     fn palette_bank(&mut self, path: &str, group: &str) -> Vec<Palette> {
         let key = (path.to_owned(), group.to_owned());
@@ -412,9 +454,10 @@ impl PaintedRenderer {
             ]
         } else if help {
             vec![
-                "Arrows / WASD / HJKL: move or choose.".into(),
-                "Z / J / Space: A. X / Esc: B. Enter: START.".into(),
-                "A confirms while dialogue or battle owns input.".into(),
+                "Arrows / WASD / HKL move or choose.".into(),
+                "X/J/Space A confirm · Z/Esc B back".into(),
+                "Enter START · Backspace / Tab SELECT".into(),
+                "A confirms in dialogue and battles.".into(),
                 "V: text/paint. F5: save. :wq: save+quit.".into(),
                 "# wall  T tree  arrows: ledges  | barrier  ? unknown".into(),
             ]
@@ -494,7 +537,7 @@ impl PaintedRenderer {
             } else {
                 t.input_hints
                     .first()
-                    .map_or("ARROWS move · Z confirm · X back", |line| {
+                    .map_or("ARROWS move · X confirm · Z back", |line| {
                         line.text.as_str()
                     })
             },
@@ -778,17 +821,7 @@ impl PaintedRenderer {
         let canoe_rider = matches!(name.as_str(), "mn_canoe_chris" | "mn_canoe_kris");
         let actor = self.actors.get(&name)?.as_ref()?;
         let authored_palette = if name.starts_with("mn_") && !canoe_rider && !actor.full_color {
-            self.bytes(&format!("gfx/sprites/{name}.gbcpal"))
-                .and_then(|bytes| {
-                    let bytes: [u8; 8] = bytes.try_into().ok()?;
-                    Some(std::array::from_fn::<_, 4, _>(|index| {
-                        let color = u16::from_le_bytes([bytes[index * 2], bytes[index * 2 + 1]]);
-                        std::array::from_fn(|channel| {
-                            let value = ((color >> (channel * 5)) & 31) as u8;
-                            (value << 3) | (value >> 2)
-                        })
-                    }))
-                })
+            self.character_palette(&format!("gfx/sprites/{name}.png"))
         } else {
             None
         };
@@ -1128,17 +1161,50 @@ impl PaintedRenderer {
         );
         self.portrait_asset(b, &path, back, area);
     }
+    // Match the graphical renderer on the single displayed frame. Later
+    // animation frames can have different masks, even within the same PNG.
+    fn portrait_background(&self, path: &str, image: &RgbaImage, back: bool) -> Option<Vec<bool>> {
+        let width = image.width() as usize;
+        let height = width.min(image.height() as usize);
+        let pixels = &image.as_raw().as_chunks::<4>().0[..width * height];
+        if pixels.iter().any(|pixel| pixel[3] != 255) {
+            return None;
+        }
+        let species = path
+            .strip_prefix("gfx/pokemon/")
+            .and_then(|p| p.split_once('/'))
+            .map(|(id, _)| id);
+        let palette = self
+            .character_palette(path)
+            .or_else(|| self.read_palette(&format!("gfx/pokemon/{}/normal.gbcpal", species?)));
+        let paper = palette.map_or([255; 3], |inks| inks[0]);
+        let matches = |i: usize| pixels[i][..3] == paper;
+        Some(if let Some(id) = species {
+            if back {
+                sprite_mask::back_background(width, height, id, matches)
+            } else {
+                sprite_mask::background(width, height, Some(id), matches)
+            }
+        } else {
+            let stem = path.strip_prefix("gfx/trainers/")?.strip_suffix(".png")?;
+            sprite_mask::trainer_background(width, height, stem, matches)
+        })
+    }
     fn portrait_asset(&mut self, b: &mut Buffer, path: &str, back: bool, area: Rect) {
         if area.height == 0 || area.width == 0 {
             return;
         }
         let key = (path.to_owned(), back);
         if !self.sprites.contains_key(&key) {
-            let sprite = self.character_art(path).map(|(image, alpha_only)| Sprite {
+            let sprite = self.character_art(path).map(|(image, full_color)| Sprite {
                 size: image.width().min(image.height()),
                 width: image.width(),
+                background: if full_color {
+                    None
+                } else {
+                    self.portrait_background(path, &image, back)
+                },
                 pixels: image.into_raw(),
-                alpha_only,
             });
             self.sprites.insert(key.clone(), sprite);
         }
@@ -1175,9 +1241,9 @@ impl PaintedRenderer {
                 let mut edge = 0_u32;
                 for yy in y0..y1 {
                     for xx in x0..x1 {
-                        let i = ((yy * sprite.width + xx) * 4) as usize;
-                        let p = &sprite.pixels[i..i + 4];
-                        if p[3] == 0 || (!sprite.alpha_only && p[..3].iter().all(|v| *v >= 248)) {
+                        let i = (yy * sprite.width + xx) as usize;
+                        let p = &sprite.pixels[i * 4..i * 4 + 4];
+                        if p[3] == 0 || sprite.background.as_ref().is_some_and(|mask| mask[i]) {
                             continue;
                         }
                         count += 1;
@@ -1544,7 +1610,8 @@ mod tests {
                 let visible: String = buffer.content.iter().map(|cell| cell.symbol()).collect();
                 assert!(visible.contains(species));
                 assert!(!visible.contains("frontsprite unavailable"));
-                assert!(painter.sprites[&(species.to_ascii_lowercase(), false)].is_some());
+                let path = format!("gfx/pokemon/{}/front.png", species.to_ascii_lowercase());
+                assert!(painter.sprites[&(path, false)].is_some());
                 assert!(
                     buffer
                         .content

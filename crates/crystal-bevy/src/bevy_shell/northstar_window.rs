@@ -14,6 +14,7 @@ const PINE: Ink = [29, 94, 105];
 pub(super) struct Windows {
     pub(super) active: bool,
     dialogue: Option<Handle<Image>>,
+    portrait: Option<Handle<Image>>,
     advance: Option<Handle<Image>>,
     menu: Option<WindowFrameArt>,
 }
@@ -49,6 +50,36 @@ impl Windows {
         let mut sprite = Sprite::from_image(image);
         sprite.custom_size = Some(Vec2::new(20., 6.) * TILE_SIZE);
         (sprite, Transform::from_xyz(x, y, z))
+    }
+
+    /// A mounted photograph attached to the speech window. Keeping it
+    /// separate from the speaker preserves the trainer's original alpha.
+    pub(super) fn portrait(&mut self, images: &mut Assets<Image>) -> (Sprite, Transform) {
+        let image = match &self.portrait {
+            Some(handle) if images.contains(handle) => handle.clone(),
+            _ => {
+                let mut panel = Panel::new(60, 60);
+                panel.rect(2, 0, 56, 60, INK);
+                panel.rect(0, 2, 60, 58, INK);
+                panel.rect(2, 1, 56, 59, NIGHT);
+                panel.rect(1, 2, 58, 58, NIGHT);
+                panel.rect(3, 2, 54, 58, GOLD);
+                panel.rect(2, 3, 56, 57, GOLD);
+                panel.rect(3, 3, 54, 57, PAPER);
+                // The same shore as the professor's welcome.
+                let lake = super::northstar_portrait::backdrop().as_raw();
+                for row in 0..56 {
+                    let start = ((row + 33) * 160 + 54) * 4;
+                    let dest = ((row + 4) * 60 + 4) * 4;
+                    panel.pixels[dest..dest + 52 * 4].copy_from_slice(&lake[start..start + 52 * 4]);
+                }
+                panel.texture(images, &mut self.portrait)
+            }
+        };
+        let (x, y) = field_window_center(0.25, 4.5, 7.5, 7.5);
+        let mut sprite = Sprite::from_image(image);
+        sprite.custom_size = Some(Vec2::splat(7.5 * TILE_SIZE));
+        (sprite, Transform::from_xyz(x, y, 3.8))
     }
 
     pub(super) fn menu(&mut self, images: &mut Assets<Image>) -> &WindowFrameArt {

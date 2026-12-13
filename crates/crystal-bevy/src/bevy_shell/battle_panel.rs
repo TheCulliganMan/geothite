@@ -24,6 +24,11 @@ pub(super) struct BattlePanels {
     pub(super) party: Option<Handle<Image>>,
     pub(super) pack: Option<Handle<Image>>,
     pub(super) restore: Option<Handle<Image>>,
+    pub(super) level_up: Option<Handle<Image>>,
+    pub(super) move_learning: Option<Handle<Image>>,
+    pub(super) pc: Option<Handle<Image>>,
+    pub(super) pc_prompt: Option<Handle<Image>>,
+    pub(super) shop: Option<Handle<Image>>,
     #[cfg(feature = "voxel-view")]
     pub(super) wide_sides: [Option<Handle<Image>>; 2],
     #[cfg(feature = "voxel-view")]
@@ -73,6 +78,7 @@ impl Panel {
                 '♂' => [7, 3, 5, 28, 20, 20, 28],
                 '♀' => [14, 17, 17, 14, 4, 14, 4],
                 '×' => [0, 17, 10, 4, 10, 17, 0],
+                '¥' => [17, 17, 10, 31, 4, 31, 4],
                 '…' => [0, 0, 0, 0, 0, 0, 21],
                 '(' => [2, 4, 8, 8, 8, 4, 2],
                 ')' => [8, 4, 2, 2, 2, 4, 8],

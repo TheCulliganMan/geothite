@@ -1,7 +1,7 @@
 // Repackage the supplied Explorer HTML in the exporter's existing --linked
 // format. Leave every Rust-produced recording, comparison and part unchanged.
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
@@ -42,8 +42,14 @@ for await (const line of lines) {
 }
 if (!ids.size) throw new Error('Missing Explorer recordings');
 const bridge = '<script src="../sounds.js"></script>';
+// Existing exports embed their own player. Ship playback fixes with the
+// site without requiring the artist to re-export the recording library.
+const player = await readFile(new URL('../crates/crystal-assets/examples/sound_explorer/player.js', import.meta.url), 'utf8');
+const inlinePlayer = /<script>'use strict';[\s\S]*?<\/script>/;
+const exported = page.join('\n').replace(bridge, '');
+if (!inlinePlayer.test(exported)) throw new Error('Missing Explorer player');
 // Match the Explorer's exact route search to the renamed location captions.
-const html = page.join('\n').replace(bridge, '')
+const html = exported.replace(inlinePlayer, () => `<script>${player}</script>`)
   .replace('<title>Northstar · ', '<title>North Star · ')
   .replace('class="wordmark">Northstar<', 'class="wordmark">North Star<')
   .replace('(?:minnesota )?route', '(?:north star )?route')

@@ -16,6 +16,8 @@ fn finish_visible_empty_battle_reward_presentation(
     runtime_shell: &mut BevyRuntimeShell,
 ) -> Result<bool> {
     if !runtime_shell.battle_messages.is_empty()
+        || runtime_shell.move_learn_result.is_some()
+        || runtime_shell.shell.session().state().pending_move_learn.is_some()
         || runtime_shell.battle_exp_tween.is_some()
         || !runtime_shell.pending_battle_exp_tweens.is_empty()
         || !runtime_shell.battle_level_stats.is_empty()
@@ -497,6 +499,11 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
         && runtime_shell.pc_notice.is_none()
     {
         return resolve_visible_buena_prize_selection(runtime_shell, false);
+    }
+    // A resolved move still owns its result pages, even if core has already
+    // staged an evolution, another move, or the next trainer battle turn.
+    if runtime_shell.move_learn_result.is_some() {
+        return close_visible_special_boundary(runtime_shell);
     }
     if !runtime_shell.battle_messages.is_empty() {
         if runtime_shell
@@ -1804,14 +1811,13 @@ fn press_visible_pokedex_a_button(runtime_shell: &mut BevyRuntimeShell) -> Resul
     }
     if runtime_shell.pokedex_controls.unown_cursor.take().is_some() {
         runtime_shell.pokedex_controls.option_cursor =
-            Some(match runtime_shell.pokedex_controls.mode {
-                VisiblePokedexMode::New => 0,
-                VisiblePokedexMode::Old => 1,
-                VisiblePokedexMode::Alphabetical => 2,
-            });
+            Some(runtime_shell.pokedex_controls.mode.index());
         return Ok(());
     }
     if runtime_shell.pokedex_controls.printer_open {
+        return Ok(());
+    }
+    if runtime_shell.pokedex_controls.close_stats() {
         return Ok(());
     }
     if runtime_shell.pokedex_controls.area_region.take().is_some() {
@@ -1842,7 +1848,12 @@ fn press_visible_pokedex_a_button(runtime_shell: &mut BevyRuntimeShell) -> Resul
                 );
             }
             3 => {
-                runtime_shell.pokedex_controls.printer_open = true;
+                if regional_pokedex_active(runtime_shell) {
+                    runtime_shell.pokedex_controls.stats_open = true;
+                    runtime_shell.pokedex_controls.stats_matchups = false;
+                } else {
+                    runtime_shell.pokedex_controls.printer_open = true;
+                }
                 return Ok(());
             }
             _ => {}
@@ -1852,25 +1863,24 @@ fn press_visible_pokedex_a_button(runtime_shell: &mut BevyRuntimeShell) -> Resul
         return press_visible_pokedex_search_a(runtime_shell);
     }
     if let Some(cursor) = runtime_shell.pokedex_controls.option_cursor.take() {
-        if cursor == 3 {
-            runtime_shell.pokedex_controls.unown_cursor = Some(0);
-            return Ok(());
-        }
         let mode = match cursor {
             0 => VisiblePokedexMode::New,
             1 => VisiblePokedexMode::Old,
-            _ => VisiblePokedexMode::Alphabetical,
+            2 => VisiblePokedexMode::Alphabetical,
+            3 if regional_pokedex_active(runtime_shell) => VisiblePokedexMode::Caught,
+            3 => {
+                runtime_shell.pokedex_controls.unown_cursor = Some(0);
+                return Ok(());
+            }
+            _ => anyhow::bail!("invalid Pokedex option {cursor}"),
         };
         if mode == runtime_shell.pokedex_controls.mode {
             return Ok(());
         }
-        runtime_shell.pokedex_controls.mode = mode;
         let snapshot = runtime_shell.shell.snapshot()?;
-        let order = visible_pokedex_order(&snapshot, runtime_shell.pokedex_controls.mode);
-        if let Some(&index) = order.first() {
-            runtime_shell.pokedex_cursor = index;
-        }
-        runtime_shell.pokedex_scroll = 0;
+        let preferred = regional_pokedex(&snapshot).then_some(runtime_shell.pokedex_cursor);
+        runtime_shell.pokedex_controls.mode = mode;
+        focus_visible_pokedex_listing(runtime_shell, &snapshot, preferred);
         return record_visible_runtime_action(runtime_shell, "pokedex:mode");
     }
     if runtime_shell.pokedex_detail_open {
@@ -1883,7 +1893,13 @@ fn press_visible_pokedex_a_button(runtime_shell: &mut BevyRuntimeShell) -> Resul
             .with_context(|| {
                 format!("compiled pack missing Pokedex entry {}", species.species_id)
             })?;
-        let page_count = entry.pages.len();
+        let page_count = if !runtime_shell.pokedex_scripted_entry
+            && regional_seen_only(&snapshot, &species.species_id)
+        {
+            2
+        } else {
+            entry.pages.len()
+        };
         anyhow::ensure!(
             page_count > 0,
             "compiled Pokedex entry {} has no pages",
@@ -1933,18 +1949,40 @@ fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     if runtime_shell.pokedex_menu_open && pokedex_input_delay_active(runtime_shell) { return Ok(()); }
     if runtime_shell.pokedex_menu_open && runtime_shell.pokedex_controls.unown_cursor.is_some() { return press_visible_pokedex_a_button(runtime_shell); }
     if runtime_shell.pokedex_menu_open {
-        if std::mem::take(&mut runtime_shell.pokedex_controls.printer_open) { return Ok(()); }
-        if runtime_shell.pokedex_controls.area_region.take().is_some() { return Ok(()); }
+        if runtime_shell.pokedex_controls.close_stats() {
+            return Ok(());
+        }
+        if std::mem::take(&mut runtime_shell.pokedex_controls.printer_open) {
+            return Ok(());
+        }
+        if runtime_shell.pokedex_controls.area_region.take().is_some() {
+            return Ok(());
+        }
     }
     if runtime_shell.pokedex_menu_open && !runtime_shell.pokedex_detail_open {
-        if runtime_shell.pokedex_controls.search_cursor.take().is_some() { return Ok(()); }
-        if runtime_shell.pokedex_controls.search_results.take().is_some() {
+        if runtime_shell
+            .pokedex_controls
+            .search_cursor
+            .take()
+            .is_some()
+        {
+            runtime_shell.pokedex_controls.search_not_found = false;
+            return Ok(());
+        }
+        if runtime_shell
+            .pokedex_controls
+            .search_results
+            .take()
+            .is_some()
+        {
             if let Some((cursor, scroll)) = runtime_shell.pokedex_controls.search_backup.take() {
                 runtime_shell.pokedex_cursor = cursor;
                 runtime_shell.pokedex_scroll = scroll;
             }
             runtime_shell.pokedex_controls.search_cursor = Some(0);
-            runtime_shell.pokedex_controls.search_types = [1, 0];
+            if !regional_pokedex(&menu_snapshot) {
+                runtime_shell.pokedex_controls.search_types = [1, 0];
+            }
             return Ok(());
         }
     }
@@ -2082,6 +2120,9 @@ fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
             mark_runtime_snapshot_dirty(runtime_shell);
         }
         return Ok(());
+    }
+    if runtime_shell.move_learn_result.is_some() {
+        return close_visible_special_boundary(runtime_shell);
     }
     if !runtime_shell.battle_messages.is_empty() {
         if cancel_visible_battle_evolution(runtime_shell)? {
@@ -3481,6 +3522,10 @@ fn press_visible_start_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()
         return Ok(());
     }
     if runtime_shell.pokegear_menu_open {
+        if northstar_gear::active(runtime_shell) && runtime_shell.pokegear_page == PokegearPage::Map {
+            northstar_gear::jump(runtime_shell);
+            return Ok(());
+        }
         if runtime_shell.pokegear_page == PokegearPage::Clock {
             return request_visible_pokegear_exit(runtime_shell);
         }
@@ -3777,6 +3822,9 @@ fn has_visible_shell_select_action(runtime_shell: &mut BevyRuntimeShell) -> bool
 
 fn has_visible_shell_start_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
     if safari_visible::owns(runtime_shell) { return true; }
+    if northstar_gear::active(runtime_shell) && runtime_shell.pokegear_page == PokegearPage::Map {
+        return true;
+    }
     if runtime_shell.pokedex_menu_open {
         return true;
     }
@@ -5344,6 +5392,7 @@ fn toggle_visible_start_menu(runtime_shell: &mut BevyRuntimeShell) -> Result<()>
     runtime_shell.options_menu_open = false;
     runtime_shell.save_menu_open = false;
     runtime_shell.save_flow = None;
+    runtime_shell.move_learn_result = None;
     runtime_shell.special_boundary = None;
     runtime_shell.special_boundary_queue.clear();
     runtime_shell.visible_special_text_pause_frames = None;

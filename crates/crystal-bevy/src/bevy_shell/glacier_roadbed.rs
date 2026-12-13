@@ -37,7 +37,15 @@ static BANK: LazyLock<Vec<Column>> = LazyLock::new(|| {
     (0..width)
         .map(|column| {
             let distance = start + (column - CENTER) as f32 / SCALE;
-            let height = glacier_line::sample(distance)[2];
+            let point = glacier_line::sample(distance);
+            // Measure the drop to the boarding deck at elevated stations.
+            // Sampling clamps to Detroit's platform beyond the west buffer,
+            // so the gravel continues under the end stop and out of frame.
+            let height = if glacier_line::raised_platform(point) {
+                0.
+            } else {
+                point[2]
+            };
             Column {
                 ground: RAIL + 5 + (height * 11.).round() as i32,
                 bridge: height >= glacier_line::BRIDGE_HEIGHT,
@@ -160,7 +168,7 @@ impl View {
 
 #[cfg(test)]
 mod tests {
-    use super::{BANK, CENTER, GOLD, RAIL, View, WIDTH, last_stop, project};
+    use super::{BANK, BOTTOM, CENTER, GOLD, RAIL, View, WIDTH, last_stop, project};
     use crystal_render_api::glacier_line;
 
     fn section(shift: i32) -> Vec<u8> {
@@ -183,6 +191,24 @@ mod tests {
             assert_eq!(rail(0), i != 0);
             assert_eq!(rail(159), i != 4);
             assert!((8..152).all(rail));
+        }
+    }
+
+    #[test]
+    fn upper_station_beds_and_the_west_buffer_have_solid_footing() {
+        for stop in [0, 2] {
+            let shift = project(glacier_line::station_distance(stop)).round() as i32;
+            let pixels = section(shift);
+            let west = if stop == 0 { 0 } else { CENTER - 20 };
+            for x in west..CENTER + 20 {
+                for y in RAIL + 5..BOTTOM {
+                    let alpha = pixels[((y * WIDTH + x) * 4 + 3) as usize];
+                    assert_eq!(alpha, 255, "gap below station {stop} at {x},{y}");
+                }
+            }
+            // Out past the platform the high spans still clear the ground.
+            let open = BANK[(shift + CENTER + 30) as usize];
+            assert!(open.bridge && open.ground >= BOTTOM);
         }
     }
 

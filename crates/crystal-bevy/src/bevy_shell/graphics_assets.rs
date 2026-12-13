@@ -2461,7 +2461,7 @@ fn format_battle_overlay(
     ));
     append_battle_cursor_context(snapshot, runtime_shell, &mut lines);
     lines.push(
-        "controls arrows=battle action/item cursor | Z/A=select | X/B=cancel/back | Run action=flee | 1-4 direct move"
+        "controls arrows=battle action/item cursor | X/A=select | Z/B=cancel/back | Run action=flee | 1-4 direct move"
             .to_string(),
     );
     let ball_items = carried_ball_item_ids(snapshot);

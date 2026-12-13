@@ -4,6 +4,10 @@ use super::*;
 use crate::live_profiles::{Document, Object};
 use crate::outdoor_sign_models::{Kind, model};
 use bevy::prelude::Vec2;
+use crystal_render_api::VisualWorldFrame;
+
+#[path = "outdoor_signs/northstar.rs"]
+mod northstar;
 
 #[derive(Clone, Copy, Debug)]
 struct Binding {
@@ -18,11 +22,24 @@ struct Binding {
 }
 include!("outdoor_sign_bindings.rs");
 
+// The Minnesota modern sheet also uses Johto's 0x45 drawing. Elsewhere
+// that address stays with the palette-sampled exterior producer.
+const MODERN_NOTICE: Binding = Binding {
+    tileset: "johto_modern",
+    block: 0x45,
+    origin: [0, 0],
+    art: [0x4e, 0x4f, 0x5e, 0x5f],
+    backing: [0x06; 4],
+    kind: Kind::Modern,
+    lettering: [3, 5, 10, 3],
+};
+
 pub(super) struct Placement {
     binding: &'static Binding,
     column: usize,
     row: usize,
     ground: [usize; 4],
+    northstar: bool,
 }
 impl Placement {
     pub(super) fn indices(&self, width: usize) -> impl Iterator<Item = usize> + '_ {
@@ -86,7 +103,7 @@ fn profile_owns_source(map: &str, s: &VisualTileSource, document: Option<&Docume
     })
 }
 pub(super) fn resolve(
-    map: &str,
+    frame: &VisualWorldFrame,
     cells: &[&VisualTile],
     g: &GridGeometry,
     profiles: Option<&Document>,
@@ -101,7 +118,14 @@ pub(super) fn resolve(
     }
     let mut blocked = reserved.to_vec();
     let mut result = Vec::new();
-    for b in BINDINGS {
+    let map = frame.map_id.as_ref();
+    let modern = (map.starts_with("Mn")
+        || frame
+            .source_regions
+            .iter()
+            .any(|r| r.map_id.starts_with("Mn")))
+    .then_some(&MODERN_NOTICE);
+    for b in BINDINGS.iter().chain(modern) {
         let mut ground = [0; 4];
         if !(0..4).all(|i| {
             if let Some(sample) = cells
@@ -121,11 +145,23 @@ pub(super) fn resolve(
                 if !coherent(cells, g, x, y, b) {
                     continue;
                 }
+                let corner = cells[y * g.width + x];
+                let owner = frame.source_map_at(corner.column, corner.row);
+                let northstar = matches!(b.kind, Kind::Modern | Kind::Kanto)
+                    && crate::minnesota::outdoors(owner)
+                    && (0..4).all(|i| {
+                        let tile = cells[(y + i / 2) * g.width + x + i % 2];
+                        frame.source_map_at(tile.column, tile.row) == owner
+                    });
+                if b.tileset == "johto_modern" && b.block == 0x45 && !northstar {
+                    continue;
+                }
                 let p = Placement {
                     binding: b,
                     column: x,
                     row: y,
                     ground,
+                    northstar,
                 };
                 // Source-level ownership protects incomplete/cropped custom
                 // profiles too, even if their ground cannot be resolved. Check
@@ -194,7 +230,11 @@ pub(super) fn append(
     ];
     let height = b.kind.height() * g.tile_height;
     let m = model(b.kind);
-    m.mesh.append_fitted(&mut mesh.solid, fitted, 0.0, height);
+    if p.northstar {
+        northstar::append(&mut mesh.solid, fitted, height, m.face);
+    } else {
+        m.mesh.append_fitted(&mut mesh.solid, fitted, 0.0, height);
+    }
     let [left, right, bottom, top, front] = m.face;
     let fx = |v| fitted[0] + (fitted[1] - fitted[0]) * v;
     let z = fitted[2] + (fitted[3] - fitted[2]) * front;

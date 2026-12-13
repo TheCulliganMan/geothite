@@ -240,10 +240,13 @@ try {
           await page.keyboard.press('Escape');
           assert.ok(await dialog.isVisible(), label + ' Escape dismissed the profile while recording');
           await activate(record);
-          await page.keyboard.press('Space');
+          await page.keyboard.press('Enter');
+          assert.equal(await dialog.locator('#start-key').inputValue(), 'Space');
+          assert.equal(await dialog.locator('#chat-key').inputValue(), 'Enter');
+          await activate('[data-reset-bindings]');
           assert.equal(await dialog.locator('#start-key').inputValue(), 'Enter');
           assert.equal(await dialog.locator('#chat-key').inputValue(), 'Space');
-          await activate('[data-reset-bindings]');
+          assert.equal(await dialog.locator('#select-key').inputValue(), 'Backspace');
           assert.ok(await dialog.evaluate(e => e.scrollWidth <= e.clientWidth + 1), label + ' key bindings');
           await capture('key-bindings');
         }
@@ -264,9 +267,13 @@ try {
       await page.locator('#crystal-canvas').focus();
       await page.keyboard.press('?');
       await page.locator('#help-dialog[open]').waitFor();
+      assert.deepEqual(await page.locator('.help-controls kbd').allTextContents(),
+        ['X', 'Z', 'Enter', 'Backspace'], label + ' default emulator keys');
       await page.keyboard.press('Escape');
       await page.waitForFunction(() => document.activeElement.id === 'crystal-canvas');
-      await activate('.chat-toggle');
+      if (!touch && width === 1024) await page.keyboard.press('Space');
+      else await activate('.chat-toggle');
+      await page.locator('#chat-message').waitFor();
       if (!touch && width >= 1024) {
         const stage = await checkScreen(page, label + ' docked chat');
         const chat = await page.locator('#social-chat').boundingBox();

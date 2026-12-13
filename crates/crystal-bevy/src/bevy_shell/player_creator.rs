@@ -12,7 +12,9 @@ use anyhow::Result;
 use bevy::prelude::{ButtonInput, KeyCode};
 use crystal_core::player_appearance::PlayerAppearance;
 
-use super::{BevyRuntimeShell, GameButton, VisibleTrainerCardPage, startup_policy};
+use super::{
+    BevyRuntimeShell, GameButton, VisibleTrainerCardPage, northstar_field, startup_policy,
+};
 use super::{
     confirm_visible_gender_selection, mark_runtime_presentation_dirty, mark_runtime_snapshot_dirty,
     move_visible_gender_selection, record_visible_runtime_action, run_bevy_nonadvancing_action,
@@ -61,16 +63,15 @@ pub(super) fn portrait_id(
 
 pub(super) fn battle_id(
     art: &mut super::RenderedTilesetArt,
+    root: &crystal_assets::AssetRoot,
     images: &mut super::Assets<super::Image>,
     snapshot: &super::RuntimeShellSnapshot,
 ) -> &'static str {
-    portrait_id(
-        art,
-        images,
-        snapshot.trainer.player_appearance,
-        snapshot.trainer.player_gender == super::PLAYER_GENDER_FEMALE,
-        true,
-    )
+    let female = snapshot.trainer.player_gender == super::PLAYER_GENDER_FEMALE;
+    let design =
+        art.northstar_field
+            .snapshot_portrait(root, snapshot, northstar_field::Portrait::Back);
+    portrait_id(art, images, design, female, true)
 }
 
 pub(super) use studio::Designer;

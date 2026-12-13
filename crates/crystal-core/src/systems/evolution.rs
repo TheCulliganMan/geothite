@@ -1282,6 +1282,7 @@ mod tests {
             .collect(),
         );
         let mut pokemon = pokemon("BULBASAUR", 16);
+        pokemon.capture_ball_id = Some("GREAT_BALL".to_owned());
         pokemon.hp = pokemon.max_hp - 3;
         let old_max_hp = pokemon.max_hp;
         let report = check_and_evolve(
@@ -1295,6 +1296,7 @@ mod tests {
         assert_eq!(report.target_species, Some("IVYSAUR".to_string()));
         assert_eq!(pokemon.species.id, "IVYSAUR");
         assert_eq!(pokemon.nickname, "IVYSAUR");
+        assert_eq!(pokemon.capture_ball_id(), "GREAT_BALL");
         assert_eq!(pokemon.hp, pokemon.max_hp - 3);
         assert!(pokemon.max_hp > old_max_hp);
         assert_eq!(

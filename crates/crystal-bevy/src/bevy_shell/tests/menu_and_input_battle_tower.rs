@@ -1968,11 +1968,7 @@ fn pokedex_visible_data_respects_ownership_and_formats_dimensions() {
         .canonicalize()
         .expect("repository root");
     let asset_root = AssetRoot::new(repo_root);
-    let runtime = CrystalRuntime::load_from_compiled_pack(
-        &asset_root,
-        "content-packs/core-modular.crystalpack",
-    )
-    .expect("load compiled pack");
+    let runtime = workspace_desktop_runtime(&asset_root);
     let spawn_identifier = runtime
         .title_new_game_spawn_identifier()
         .expect("title new-game spawn");
@@ -2038,7 +2034,7 @@ fn pokedex_visible_data_respects_ownership_and_formats_dimensions() {
         "{caught_rows:?}"
     );
     assert!(!caught_rows.join(" ").contains("CATCH"));
-    let asset_root = AssetRoot::new(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let asset_root = runtime_shell.asset_root.clone();
     let caught_species = snapshot.progression.pokedex_caught_species.clone();
     for (label, detail, caught) in [
         ("list", false, true),
@@ -5366,28 +5362,60 @@ fn regional_pokedex_rows_counts_and_order_follow_the_pack_numbers() -> anyhow::R
     let mut snapshot =
         crystal_runtime::RuntimeGameShell::new_game(root, runtime, spawn)?.snapshot()?;
     snapshot.overworld.map_name = "MnWinonaFieldStation".into();
+    snapshot.progression.pokedex_seen_species.clear();
+    snapshot.progression.pokedex_caught_species.clear();
+    assert!(visible_pokedex_order(&snapshot, VisiblePokedexMode::New).is_empty());
+    let full = visible_pokedex_order(&snapshot, VisiblePokedexMode::Old);
+    let regional_count = snapshot
+        .pokemon
+        .iter()
+        .filter(|species| species.minnesota_dex_number.is_some())
+        .count();
+    assert_eq!(full.len(), regional_count);
+    assert_eq!(pokedex_event_name(&snapshot, full[6]), "UNSEEN");
+
+    // Birchit is #007. Its first sighting should put it directly under the cursor.
+    snapshot
+        .progression
+        .pokedex_seen_species
+        .insert("BIRCHIT".into());
+    assert_eq!(
+        visible_pokedex_order(&snapshot, VisiblePokedexMode::New),
+        [full[6]]
+    );
+    assert!(visible_pokedex_order(&snapshot, VisiblePokedexMode::Caught).is_empty());
+    for mode in [VisiblePokedexMode::Old, VisiblePokedexMode::Caught] {
+        assert_eq!(
+            regional_pokedex_matches(&snapshot, mode, [3, 0]),
+            [full[6]],
+            "a Water search includes sightings and conceals undiscovered Water species"
+        );
+    }
     let progress = &mut snapshot.progression;
-    progress.pokedex_seen_species = ["KINDLIT", "POUCHID", "BULBASAUR"]
+    progress.pokedex_seen_species = ["KINDLIT", "POUCHID", "BULBASAUR", "BIRCHIT"]
         .map(str::to_owned)
         .into();
     progress.pokedex_caught_species = ["KINDLIT", "BULBASAUR"].map(str::to_owned).into();
-    progress.pokedex_seen = 3;
+    progress.pokedex_seen = 4;
     progress.pokedex_owned = 2;
-    assert_eq!(visible_pokedex_counts(&snapshot), (2, 1));
-    for mode in [VisiblePokedexMode::New, VisiblePokedexMode::Old] {
-        let order = visible_pokedex_order(&snapshot, mode);
-        assert_eq!(order.len(), 4);
-        let line = |index| pokedex_entry_row(&snapshot, &snapshot.pokemon[index], ">");
-        assert_eq!(line(order[0]), "> 001 POUCHID");
-        assert_eq!(line(order[1]), "> 002 -----");
-        assert_eq!(line(order[3]), ">C004 KINDLIT");
-    }
+    assert_eq!(visible_pokedex_counts(&snapshot), (3, 1));
+    let discoveries = visible_pokedex_order(&snapshot, VisiblePokedexMode::New);
+    assert_eq!(discoveries, [full[0], full[3], full[6]]);
+    assert_eq!(
+        visible_pokedex_order(&snapshot, VisiblePokedexMode::Caught),
+        [full[3]]
+    );
+    let line = |index| pokedex_entry_row(&snapshot, &snapshot.pokemon[index], ">");
+    assert_eq!(line(full[0]), "> 001 POUCHID");
+    assert_eq!(line(full[1]), "> 002 -----");
+    assert_eq!(line(full[3]), ">C004 KINDLIT");
+    assert_eq!(line(full[6]), "> 007 BIRCHIT");
+    assert_eq!(line(full[7]), "> 008 -----");
     let alpha = visible_pokedex_order(&snapshot, VisiblePokedexMode::Alphabetical);
-    assert_eq!(snapshot.pokemon[alpha[0]].species_id, "KINDLIT");
-    assert_eq!(snapshot.pokemon[alpha[1]].species_id, "POUCHID");
+    assert_eq!(alpha, [full[6], full[3], full[0]]);
     snapshot.overworld.map_name = "NewBarkTown".into();
-    assert_eq!(visible_pokedex_counts(&snapshot), (3, 2));
-    let kindlit = &snapshot.pokemon[alpha[0]];
+    assert_eq!(visible_pokedex_counts(&snapshot), (4, 2));
+    let kindlit = &snapshot.pokemon[full[3]];
     assert_eq!(visible_pokedex_number(&snapshot, kindlit), kindlit.int_id);
     Ok(())
 }

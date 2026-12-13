@@ -53,6 +53,13 @@ const SCENES: &[catalog::Track] = &[
         note: "A rocking six-beat tune for the bay. The higher voice picks up speed as the bass takes over the melody.",
     },
     catalog::Track {
+        cue: northstar_score::MOTHLIGHT_LODGE,
+        title: "No One at the Piano",
+        place: "Mothlight Lodge · Naniboujou · Nanabajou",
+        section: "MN · Interiors",
+        note: "A slow dance in the dining room. The whistle from Grand Marais comes back in a minor key, then the room sings it backwards.",
+    },
+    catalog::Track {
         cue: northstar_score::REED,
         title: "Second Guess",
         place: "Reed’s entrance",

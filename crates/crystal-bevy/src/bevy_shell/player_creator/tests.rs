@@ -1,6 +1,128 @@
 use super::{Designer, Edit, GameButton, PlayerAppearance};
 
 #[test]
+fn player_creator_previews_live_sprites() {
+    use super::super::Direction;
+    use image::{RgbaImage, imageops};
+
+    // Check each section, the outfit picker and all three uncommitted looks
+    // directly against the sprites used in the field and in battle.
+    let mut sheet = RgbaImage::new(480, 432);
+    for (i, row) in [0, 3, 5, 12, 17, 0, 0, 0, 0].into_iter().enumerate() {
+        let female = i % 2 == 1;
+        let mut draft = Designer::for_base(female);
+        for _ in 0..row {
+            draft.input(GameButton::Down, true);
+        }
+        if i == 5 {
+            for key in [GameButton::Start, GameButton::Down, GameButton::Right] {
+                draft.input(key, true);
+            }
+            assert_ne!(draft.preview(), draft.appearance);
+        } else if i >= 6 {
+            for key in [GameButton::Start, GameButton::Up, GameButton::Up] {
+                draft.input(key, true);
+            }
+            for _ in 6..i {
+                draft.input(GameButton::Right, true);
+            }
+            assert_eq!(draft.preview(), PlayerAppearance::preset(i - 6));
+        }
+        let look = draft.preview();
+        let base = if female { "GIRL" } else { "BOY" };
+        let lcd = draft.render(Some(base)).expect("creator preview");
+        let check = |x: usize, y: usize, width: usize, rgba: &[u8]| {
+            for (index, pixel) in rgba.as_chunks::<4>().0.iter().enumerate() {
+                if pixel[3] != 0 {
+                    let start = ((y + index / width) * 160 + x + index % width) * 4;
+                    assert_eq!(&lcd[start..start + 4], pixel, "frame {i}, pixel {index}");
+                }
+            }
+        };
+        if draft.page(Some(base)).0 == 1 {
+            let front = RgbaImage::from_raw(48, 56, look.portrait().to_vec()).expect("portrait");
+            let left = look.portrait_face_x() as u32 - 13;
+            let face = imageops::crop_imm(&front, left, 0, 27, 27).to_image();
+            let zoom = imageops::resize(&face, 54, 54, imageops::FilterType::Nearest);
+            check(5, 21, 54, zoom.as_raw());
+        } else {
+            check(8, 19, 48, &look.portrait());
+        }
+        check(8, 77, 48, &look.back_portrait());
+        check(66, 107, 16, &look.sprite(Direction::Down, false));
+        check(84, 107, 16, &look.sprite(Direction::Right, true));
+        check(102, 107, 16, &look.sprite(Direction::Up, false));
+        check(120, 107, 16, &look.bike_sprite(Direction::Right, true));
+        check(138, 107, 16, &look.canoe_sprite(Direction::Left, false));
+        let frame = RgbaImage::from_raw(160, 144, lcd).expect("LCD dimensions");
+        imageops::replace(
+            &mut sheet,
+            &frame,
+            (i % 3) as i64 * 160,
+            (i / 3) as i64 * 144,
+        );
+    }
+    if let Some(directory) = std::env::var_os("CRYSTAL_NORTHSTAR_REVIEW_DIR") {
+        std::fs::create_dir_all(&directory).expect("review directory");
+        sheet
+            .save(std::path::PathBuf::from(directory).join("player-creator.png"))
+            .expect("editor review image");
+    }
+}
+
+#[test]
+fn named_looks_are_editable_and_preserve_the_original_draft_until_chosen() {
+    use super::studio::Panel;
+    use GameButton::{A, B, Down, Left, Right, Start, Up};
+
+    for creating in [false, true] {
+        let mut draft = Designer::for_base(true);
+        let original = draft.original;
+        if creating {
+            draft.input(Down, true);
+        }
+        for key in [Right, Start, Up, Up] {
+            draft.input(key, creating);
+        }
+        let before = draft.appearance;
+        for (i, name) in PlayerAppearance::PRESETS.iter().enumerate() {
+            let look = PlayerAppearance::preset(i);
+            assert_eq!(draft.preview(), look);
+            assert_eq!(draft.appearance, before);
+            assert!(draft.lines(None).contains(&format!("> LOOK < {name} >")));
+            assert_eq!(
+                draft.display_code().replace(' ', ""),
+                super::code::encode(look)
+            );
+            draft.input(Right, creating);
+        }
+        assert_eq!(draft.preview(), PlayerAppearance::preset(0));
+        draft.input(Left, creating);
+        assert_eq!(draft.preview(), PlayerAppearance::preset(2));
+        draft.input(B, creating);
+        assert_eq!(draft.panel, Panel::Look);
+        assert_eq!(draft.preview(), before);
+        for key in [Start, Up, Up, A] {
+            draft.input(key, creating);
+        }
+        assert_eq!(draft.panel, Panel::Look);
+        assert_eq!(draft.appearance, PlayerAppearance::preset(2));
+        assert_eq!(draft.original, original);
+        for key in [Start, Down, Down, Down, A] {
+            draft.input(key, creating);
+        }
+        assert_eq!(draft.appearance, before);
+        for key in [Start, Up, Up, Right, Right, A, Right] {
+            draft.input(key, creating);
+        }
+        let mut edited = PlayerAppearance::preset(1);
+        edited.cycle(0, 1);
+        assert_eq!(draft.appearance, edited);
+        assert_eq!(draft.input(A, creating), Edit::Apply);
+    }
+}
+
+#[test]
 fn player_creator_exercises_every_option_and_renders_matching_choices() {
     let mut draft = Designer::default();
     let original = draft;
@@ -25,6 +147,11 @@ fn player_creator_exercises_every_option_and_renders_matching_choices() {
             let pixels = draft.render(Some("GIRL")).expect("creator frame");
             assert_eq!(pixels.len(), 160 * 144 * 4);
             assert!(pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
+            if matches!(i, 0 | 2 | 4 | 5 | 7 | 14 | 15) {
+                let x = 68 + 9 * usize::from(draft.appearance.value(i));
+                let offset = (96 * 160 + x) * 4;
+                assert_eq!(&pixels[offset..offset + 3], &draft.appearance.swatch(i));
+            }
             draft.input(GameButton::Right, true);
             assert_ne!(*choice, draft.appearance.choice(i));
             assert_ne!(pixels, draft.render(Some("GIRL")).expect("updated frame"));

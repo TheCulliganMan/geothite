@@ -987,6 +987,7 @@ pub fn store_captured_pokemon(
     if !outcome.caught {
         return Ok(None);
     }
+    pokemon.capture_ball_id.clone_from(&outcome.ball_id);
     if outcome.ball_id.as_deref() == Some("FRIEND_BALL") {
         pokemon.happiness = FRIEND_BALL_HAPPINESS;
     }
@@ -1093,6 +1094,8 @@ pub fn complete_active_wild_capture_result_with_transformed_replacement(
     }
     if battle_type == "BATTLETYPE_CONTEST" {
         let mut contest_pokemon = enemy_pokemon;
+        // Contest winners go directly into the contest record until judging.
+        contest_pokemon.capture_ball_id.clone_from(&outcome.ball_id);
         contest_pokemon.status = None;
         contest_pokemon.original_trainer_name = if state.player_name.is_empty() {
             "PLAYER".to_string()
@@ -1198,6 +1201,21 @@ pub fn apply_ball_multiplier(
     )
 }
 
+/// Minnesota capture items and their matching species types, in shop order.
+pub const NORTHSTAR_BALLS: [(&str, &[&str]); 3] = [
+    ("FROST_BALL", &["ICE"]),
+    ("MARSH_BALL", &["GRASS", "BUG"]),
+    ("STORM_BALL", &["ELECTRIC", "FLYING"]),
+];
+
+/// Species types that activate a Minnesota ball's multiplier. Other balls
+/// use their own rules, and a pack must still register the item to allow it.
+pub fn northstar_ball_types(ball_id: &str) -> Option<&'static [&'static str]> {
+    NORTHSTAR_BALLS
+        .into_iter()
+        .find_map(|(id, types)| (ball_id == id).then_some(types))
+}
+
 /// Apply the same native ball rules to a capture-only disposition's adjusted
 /// base rate without changing the Pokémon or the shared species catalog.
 pub(crate) fn apply_ball_multiplier_with_base_rate(
@@ -1248,10 +1266,15 @@ pub(crate) fn apply_ball_multiplier_with_base_rate(
         || (context.player_gender.is_some() && context.player_gender == context.enemy_gender);
     let fast_species_matches =
         !rule.require_fast_species || rules.fast_ball_species.contains(&enemy.species.id);
+    let type_matches = northstar_ball_types(ball_id).is_none_or(|types| {
+        types.contains(&enemy.species.type1.as_str())
+            || types.contains(&enemy.species.type2.as_str())
+    });
     if battle_type_matches
         && species_matches
         && gender_matches
         && fast_species_matches
+        && type_matches
         && (rule.multiplier_numerator != rule.multiplier_denominator
             || rule.multiplier_denominator == 0)
     {
@@ -1644,6 +1667,41 @@ mod tests {
         )
         .expect("poke ball capture rate should resolve");
         assert_eq!(rate, 76);
+    }
+
+    #[test]
+    fn northstar_balls_boost_either_species_type_once_and_respect_the_cap() {
+        let player = pokemon("LEAD", 45, 5, 20, 20);
+        let mut enemy = pokemon("TARGET", 45, 5, 20, 20);
+        let mut rules = capture_rules();
+        for (ball, primary, secondary) in [
+            ("FROST_BALL", "ICE", "ICE"),
+            ("MARSH_BALL", "BUG", "GRASS"),
+            ("STORM_BALL", "ELECTRIC", "FLYING"),
+        ] {
+            let context = CaptureAttemptContext::wild(ball);
+            assert!(matches!(
+                apply_ball_multiplier(ball, &player, &enemy, &context, &rules),
+                Err(CaptureError::UnknownBall(_))
+            ));
+            rules.ball_rules.insert(ball.to_owned(), ball_rule(3, 1));
+            for (first, second, base, expected) in [
+                ("NORMAL", "WATER", 45, 45),
+                (primary, "NORMAL", 45, 135),
+                ("NORMAL", secondary, 45, 135),
+                (primary, secondary, 45, 135),
+                (primary, secondary, 100, 255),
+            ] {
+                enemy.species.type1 = pokemon_type(first);
+                enemy.species.type2 = pokemon_type(second);
+                let result = apply_ball_multiplier_with_base_rate(
+                    base, ball, &player, &enemy, &context, &rules,
+                )
+                .expect("registered ball");
+                assert_eq!(result.rate, expected, "{ball} against {first}/{second}");
+                assert!(!result.skip_hp_calc);
+            }
+        }
     }
 
     #[test]
@@ -2350,6 +2408,11 @@ mod tests {
             .expect("stored capture");
 
         assert_eq!(stored.location, CaptureStorageLocation::Party { slot: 0 });
+        assert_eq!(stored.pokemon.capture_ball_id(), "ULTRA_BALL");
+        assert_eq!(
+            state.storage.party.pokemon[0].as_ref(),
+            Some(&stored.pokemon)
+        );
         assert_eq!(
             stored.pokemon.caught_data.as_ref().map(|data| (
                 data.level,
@@ -2513,6 +2576,11 @@ mod tests {
         );
         assert_eq!(stored.pokemon.happiness, FRIEND_BALL_HAPPINESS);
         assert_eq!(state.storage.pc_boxes[0].filled_slots(), 0);
+        assert_eq!(stored.pokemon.capture_ball_id(), "FRIEND_BALL");
+        assert_eq!(
+            state.storage.pc_boxes[state.current_pc_box].pokemon[0].as_ref(),
+            Some(&stored.pokemon)
+        );
         assert_eq!(
             state.storage.pc_boxes[state.current_pc_box].pokemon[0]
                 .as_ref()
@@ -2544,7 +2612,7 @@ mod tests {
             wobble_count: 4,
             animation_shakes: 4,
             final_catch_rate: u8::MAX,
-            ball_id: None,
+            ball_id: Some("PARK_BALL".to_owned()),
         };
 
         let completion = complete_active_wild_capture_result(&mut state, &outcome)
@@ -2564,6 +2632,7 @@ mod tests {
             .expect("contest capture should be retained");
         assert_eq!(caught.original_trainer_name, "CHRIS");
         assert_eq!(caught.original_trainer_id, 0x1234);
+        assert_eq!(caught.capture_ball_id(), "PARK_BALL");
         assert_eq!(
             state
                 .bug_contest

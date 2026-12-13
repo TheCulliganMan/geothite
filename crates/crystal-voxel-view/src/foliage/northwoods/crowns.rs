@@ -6,22 +6,30 @@ use std::f32::consts::TAU;
 
 use bevy::prelude::Vec3;
 
+use super::native_crown::Cluster;
 use super::spray::Spray;
+use super::winter::Snow;
 use super::{Bough, Canopy};
 use crate::mesh::SurfaceMeshData;
 
 impl Canopy {
     /// Successive whorls turn around the leader. Each low pad forks into
     /// three distinct fans, with shorter, more upright growth at the top.
-    pub(super) fn spruce(&self, mesh: &mut SurfaceMeshData, snow: bool) {
+    pub(super) fn spruce(&mut self, mesh: &mut SurfaceMeshData, snow: bool) {
         let fir = Vec3::new(0.026, 0.19, 0.146).lerp(
             Vec3::new(0.085, 0.285, 0.092),
             0.47 + 0.41 * self.phase.sin(),
         );
+        let snow = snow.then(|| Snow::new(self.phase));
+        let fir = snow.map_or(fir, Snow::needles);
         let windward = super::radial(self.phase * 2.797);
         for tier in 0..7 {
             let age = tier as f32 / 6.;
-            let spread = self.width * (1. - 0.73 * age);
+            let spread = if snow.is_some() {
+                self.width * (1.08 + 0.066 * self.phase.cos()) * (1. - 0.68 * age)
+            } else {
+                self.width * (1. - 0.73 * age)
+            };
             let count = 7 - tier / 2;
             for i in 0..count {
                 let turn = self.phase + tier as f32 * 2.4 + TAU * i as f32 / count as f32;
@@ -31,10 +39,16 @@ impl Canopy {
                 let shelter = 0.86 + 0.114 * axis.dot(windward) + 0.12 * fork;
                 let lift = 0.32 + 0.57 * age + 0.023 * (turn * 3.1).sin();
                 let base = self.root + Vec3::Y * self.height * lift;
+                let droop = if snow.is_some() {
+                    0.075 - 0.054 * age + 0.014 * fork
+                } else {
+                    0.139 - 0.134 * age + 0.029 * fork
+                };
                 let span = (axis * (0.87 * shelter) + side * (0.081 * fork)) * spread
-                    - Vec3::Y * self.height * (0.139 - 0.134 * age + 0.029 * fork);
+                    - Vec3::Y * self.height * droop;
                 let depth = self.height * (0.096 - age * 0.033);
                 let pigment = fir * (0.77 + 0.52 * age + 0.11 * (turn * 4.).sin());
+                self.detail.mark(mesh, Cluster::Spray);
                 Spray {
                     width: 0.234 * spread,
                     depth,
@@ -46,6 +60,7 @@ impl Canopy {
                     let tip =
                         base + span * (0.84 + 0.111 * sign * fork) + side * (sign * spread * 0.29)
                             - Vec3::Y * depth * (0.32 + 0.38 * sign * fork);
+                    self.detail.mark(mesh, Cluster::Lateral);
                     Spray {
                         width: 0.143 * spread,
                         depth: depth * 0.67,
@@ -62,6 +77,7 @@ impl Canopy {
             let tip = self.root
                 + Vec3::Y * self.height * (1.007 - i as f32 * 0.019)
                 + super::radial(turn) * self.width * (0.031 + i as f32 * 0.026);
+            self.detail.mark(mesh, Cluster::Spray);
             Spray {
                 width: self.width * 0.098,
                 depth: self.width * 0.11,
@@ -73,7 +89,7 @@ impl Canopy {
     }
 
     /// A high, wind-bent crown with open sky between the horizontal sprays.
-    pub(super) fn white_pine(&self, mesh: &mut SurfaceMeshData, snow: bool) {
+    pub(super) fn white_pine(&mut self, mesh: &mut SurfaceMeshData, snow: bool) {
         let bark = Vec3::new(0.242, 0.109, 0.052);
         let lee = super::radial(self.phase) * self.width;
         let rise = self.height * 0.93;
@@ -100,6 +116,8 @@ impl Canopy {
             Vec3::new(0.141, 0.353, 0.165),
             self.phase.cos() * 0.46 + 0.5,
         );
+        let snow = snow.then(|| Snow::new(self.phase));
+        let needles = snow.map_or(needles, Snow::needles);
         for i in 0..11 {
             let age = i as f32 / 10.;
             let turn = self.phase + i as f32 * 2.40;
@@ -125,6 +143,7 @@ impl Canopy {
                     + axis * span * (0.519 - side * side * 0.089)
                     + along * span * side * 0.213
                     + Vec3::Y * self.height * (0.022 + 0.043 * (turn + side).sin());
+                self.detail.mark(mesh, Cluster::Spray);
                 Spray {
                     width: span * 0.164,
                     depth: self.height * 0.058,
@@ -144,6 +163,7 @@ impl Canopy {
             let tip = top
                 + direction * self.width * (0.097 + 0.37 * rank)
                 + Vec3::Y * self.height * (0.087 - 0.096 * rank);
+            self.detail.mark(mesh, Cluster::Spray);
             Spray {
                 width: self.width * (0.134 + 0.045 * rank),
                 depth: self.height * 0.057,
@@ -156,7 +176,7 @@ impl Canopy {
 
     /// Long leaf curtains start under the umbrella and stop well above
     /// the approach side of the tree plot.
-    pub(super) fn willow(&self, mesh: &mut SurfaceMeshData) {
+    pub(super) fn willow(&mut self, mesh: &mut SurfaceMeshData) {
         let bark = Vec3::new(0.232, 0.152, 0.091);
         let leaves = Vec3::new(0.191, 0.377, 0.076);
         let crown = self.root + Vec3::Y * self.height * 0.819;
@@ -168,7 +188,7 @@ impl Canopy {
             phase: self.phase,
             pigment: leaves,
         }
-        .append(mesh, false);
+        .append(mesh, None);
         for i in 0..9 {
             let turn = self.phase + TAU * i as f32 / 9.;
             let axis = super::radial(turn);
@@ -183,7 +203,7 @@ impl Canopy {
                 phase: turn,
                 pigment: leaves * (1. + 0.127 * turn.sin()),
             }
-            .append(mesh, false);
+            .append(mesh, None);
             for fringe in 0..4 {
                 let angle = turn + (fringe as f32 - 1.5) * 0.49;
                 let outward = super::radial(angle);
@@ -192,19 +212,21 @@ impl Canopy {
                 let base = fork + outward * self.width * 0.278;
                 let tip = base - Vec3::Y * self.height * length;
                 let pigment = Vec3::new(0.283, 0.472, 0.065) * (1. + angle.cos() * 0.17);
+                self.detail.mark(mesh, Cluster::Spray);
                 Spray {
                     width: self.width * 0.154,
                     depth: self.width * 0.128,
                     pigment,
-                    snow: false,
+                    snow: None,
                 }
                 .append(mesh, start, tip);
                 let sweep = Vec3::Y.cross(outward) * (0.128 * self.width * angle.sin());
+                self.detail.mark(mesh, Cluster::Spray);
                 Spray {
                     width: self.width * 0.092,
                     depth: self.width * 0.075,
                     pigment: pigment * 1.23,
-                    snow: false,
+                    snow: None,
                 }
                 .append(
                     mesh,
@@ -216,7 +238,7 @@ impl Canopy {
     }
 
     /// Fine, separated sprays of copper-gold needles on an upright leader.
-    pub(super) fn tamarack(&self, mesh: &mut SurfaceMeshData) {
+    pub(super) fn tamarack(&mut self, mesh: &mut SurfaceMeshData) {
         let bark = Vec3::new(0.261, 0.144, 0.074);
         let top = self.root + Vec3::Y * (self.height * 0.929);
         super::branch(mesh, self.root, top, self.width * 0.091, bark);
@@ -233,6 +255,7 @@ impl Canopy {
             let to = from + axis * (radius * 0.79) + Vec3::Y * self.height * 0.052;
             super::branch(mesh, from, to, self.width * 0.021, bark);
             let pigment = ochre * (0.69 + 0.28 * age);
+            self.detail.mark(mesh, Cluster::Bud);
             Bough {
                 center: from.lerp(to, 0.48),
                 radius: Vec3::new(radius * 0.32, self.height * 0.071, radius * 0.32),
@@ -240,17 +263,18 @@ impl Canopy {
                 phase: turn,
                 pigment,
             }
-            .append(mesh, false);
+            .append(mesh, None);
             for side in [-1., 0., 1.] {
                 let tip = to
                     + axis * radius * (0.43 - side * side * 0.15)
                     + Vec3::Y.cross(axis) * radius * side * 0.287
                     + Vec3::Y * self.height * (0.061 + 0.018 * (turn + side).cos());
+                self.detail.mark(mesh, Cluster::Spray);
                 Spray {
                     width: radius * 0.196,
                     depth: self.height * 0.044,
                     pigment: pigment * (1.16 + side * 0.14),
-                    snow: false,
+                    snow: None,
                 }
                 .append(mesh, from.lerp(to, 0.34), tip);
             }
@@ -262,6 +286,6 @@ impl Canopy {
             phase: self.phase,
             pigment: ochre * 1.18,
         }
-        .append(mesh, false);
+        .append(mesh, None);
     }
 }

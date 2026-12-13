@@ -1,0 +1,282 @@
+//! Source-space terrain for the classic viewport. Each 8px drawing is
+//! classified once per sheet. Its neighbours come from the live map blocks.
+
+use super::super::tileset_collision_tokens;
+use super::{
+    BattleTransitionTile, Palette, ResolvedRenderSource, crossing, grove, prairie,
+    seasonal_palette, winter,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Surface {
+    Native,
+    Orchard,
+    Maple,
+    Spruce,
+    Fir,
+    Stubble,
+    Wildflower,
+    Wheat,
+    Soil,
+    Road,
+    Snow,
+    Ice,
+    Rush,
+    Trail,
+    Rock,
+    Gravel,
+    Lake,
+    Brick,
+    Wood,
+    Berry,
+    Snowshoe,
+}
+
+#[derive(Clone, Copy)]
+enum Stand {
+    Tree,
+    Headbutt,
+    Detail(winter::Detail),
+}
+
+impl Surface {
+    pub(super) fn tree(self) -> bool {
+        matches!(self, Self::Orchard | Self::Maple | Self::Spruce | Self::Fir)
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Light {
+    Morning,
+    Day,
+    Night,
+}
+
+impl Light {
+    fn illuminate(self, palette: Palette) -> Palette {
+        match self {
+            Self::Day => palette,
+            Self::Morning => palette.map(|[r, g, b]| [r.saturating_add(8), g - g / 24, b - b / 8]),
+            Self::Night => palette.map(|[r, g, b]| {
+                let [r, g, b] = [r, g, b].map(u16::from);
+                [
+                    (r * 9 / 20 + 6) as u8,
+                    (g * 9 / 20 + 10) as u8,
+                    ((b * 12 + r * 3) / 20 + 29) as u8,
+                ]
+            }),
+        }
+    }
+}
+
+pub(super) struct Landscape<'a> {
+    light: Light,
+    farm: bool,
+    width: usize,
+    blocks: &'a [u16],
+    layout: &'a [u8],
+    surfaces: Vec<Surface>,
+    stands: Vec<[Option<Stand>; 4]>,
+}
+
+impl<'a> Landscape<'a> {
+    pub(super) fn new(
+        source: &ResolvedRenderSource<'a>,
+        tiles: &[BattleTransitionTile],
+        layout: &'a [u8],
+    ) -> Option<Self> {
+        let bank = source.tileset.tileset_id.as_str();
+        let farm = bank == "mn_prairie_kanto" && source.map.map_name == "MnR02C00R00";
+        if !farm && !seasonal_palette::is_winter(bank) {
+            return None;
+        }
+        let time = source.art_key.time_of_day.as_str();
+        let light = match time {
+            "morn" | "morning" => Light::Morning,
+            "day" => Light::Day,
+            "nite" | "night" => Light::Night,
+            _ => return None,
+        };
+        let surfaces = if farm {
+            tiles
+                .iter()
+                .enumerate()
+                .map(|(i, tile)| prairie::surface(i, tile))
+                .collect()
+        } else {
+            winter::surfaces(bank, time, tiles)
+        };
+        let stands = layout
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .enumerate()
+            .map(|(block, glyphs)| {
+                let roles = tileset_collision_tokens(source.tileset, block as u16);
+                std::array::from_fn(|q| {
+                    let i = q / 2 * 8 + q % 2 * 2;
+                    let square = [0, 1, 4, 5].map(|offset| {
+                        surfaces
+                            .get(usize::from(glyphs[i + offset]))
+                            .copied()
+                            .unwrap_or(Surface::Native)
+                    });
+                    let role = roles?.get(q)?.as_str();
+                    if square.into_iter().all(Surface::tree) {
+                        match role {
+                            "WALL" => Some(Stand::Tree),
+                            "HEADBUTT_TREE" => Some(Stand::Headbutt),
+                            _ => None,
+                        }
+                    } else if role == "WALL" {
+                        winter::detail(square).map(Stand::Detail)
+                    } else {
+                        None
+                    }
+                })
+            })
+            .collect();
+        Some(Self {
+            stands,
+            light,
+            farm,
+            width: usize::from(source.map.attributes.width),
+            blocks: &source.map.blocks,
+            layout,
+            surfaces,
+        })
+    }
+
+    fn at(&self, block: u16, x: i32, y: i32) -> Surface {
+        let offset = y.rem_euclid(4) * 4 + x.rem_euclid(4);
+        self.layout
+            .get(usize::from(block) * 16 + offset as usize)
+            .and_then(|&i| self.surfaces.get(usize::from(i)))
+            .copied()
+            .unwrap_or(Surface::Native)
+    }
+
+    fn neighbour(&self, x: i32, y: i32) -> Surface {
+        if x < 0 || y < 0 || x as usize / 4 >= self.width {
+            return Surface::Native;
+        }
+        self.blocks
+            .get(y as usize / 4 * self.width + x as usize / 4)
+            .map_or(Surface::Native, |&block| self.at(block, x, y))
+    }
+
+    pub(super) fn meadow(&self) -> Option<Palette> {
+        self.farm.then(|| self.light.illuminate(prairie::MEADOW))
+    }
+
+    pub(super) fn draw(
+        &self,
+        [x, y]: [i32; 2],
+        block: u16,
+        glyph: u8,
+        animated: bool,
+        tile: &mut BattleTransitionTile,
+    ) -> bool {
+        let surface = self.surfaces[usize::from(glyph)];
+        // Retain the exact phase and two-bit indices of water and flowers.
+        if surface == Surface::Lake {
+            tile.palette = self.light.illuminate(winter::WATER);
+            return true;
+        }
+        if animated {
+            return false;
+        }
+        if self.farm && crossing::draw(x, y, block, glyph, tile) {
+            tile.palette = self.light.illuminate(tile.palette);
+            return true;
+        }
+        let q = (y & 2) + ((x & 2) >> 1);
+        let stand = self
+            .stands
+            .get(usize::from(block))
+            .and_then(|s| s[q as usize]);
+        match stand {
+            Some(Stand::Tree) => {
+                grove::draw(tile, !self.farm, x, y, |col, row| {
+                    if col == x.div_euclid(2) && row == y.div_euclid(2) {
+                        return true;
+                    }
+                    if col < 0 || row < 0 || col as usize / 2 >= self.width {
+                        return false;
+                    }
+                    self.blocks
+                        .get(row as usize / 2 * self.width + col as usize / 2)
+                        .and_then(|&id| self.stands.get(usize::from(id)))
+                        .is_some_and(|cells| {
+                            matches!(
+                                cells[(row as usize % 2) * 2 + col as usize % 2],
+                                Some(Stand::Tree)
+                            )
+                        })
+                });
+            }
+            Some(Stand::Headbutt) => grove::headbutt(tile, x, y),
+            Some(Stand::Detail(detail)) => winter::draw_detail(tile, detail, x, y),
+            None => {
+                if surface.tree()
+                    || matches!(
+                        surface,
+                        Surface::Native | Surface::Wood | Surface::Berry | Surface::Snowshoe
+                    )
+                {
+                    return false;
+                }
+                let edges = Edges::around(|dx, dy| self.neighbour(x + dx, y + dy));
+                if self.farm {
+                    prairie::draw(tile, surface, x, y, edges);
+                } else {
+                    winter::draw(tile, surface, x, y, edges);
+                }
+            }
+        }
+        tile.palette = self.light.illuminate(tile.palette);
+        true
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Edges {
+    pub(super) north: Surface,
+    pub(super) west: Surface,
+    pub(super) south: Surface,
+    pub(super) east: Surface,
+}
+
+impl Edges {
+    fn around(get: impl Fn(i32, i32) -> Surface) -> Self {
+        Self {
+            north: get(0, -1),
+            west: get(-1, 0),
+            south: get(0, 1),
+            east: get(1, 0),
+        }
+    }
+
+    /// Distance to the nearest edge with a given neighbour. All coordinates
+    /// are local to this glyph, including on odd camera scroll phases.
+    pub(super) fn distance(self, u: usize, v: usize, matches: impl Fn(Surface) -> bool) -> usize {
+        let mut distance = 8;
+        for (side, d) in [
+            (self.north, v),
+            (self.south, 7 - v),
+            (self.west, u),
+            (self.east, 7 - u),
+        ] {
+            if matches(side) {
+                distance = distance.min(d);
+            }
+        }
+        distance
+    }
+}
+
+// Stable variation in source coordinates, including across map connections.
+pub(super) fn variation(x: i32, y: i32) -> usize {
+    let n = (x as u32).wrapping_mul(0x9e37_79b9) ^ (y as u32).wrapping_mul(0x85eb_ca6b);
+    ((n ^ (n >> 16)).wrapping_mul(0x7feb_352d) >> 16) as usize
+}

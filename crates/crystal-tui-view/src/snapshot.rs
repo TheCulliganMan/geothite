@@ -744,19 +744,19 @@ fn hint_lines(
     has_dialogue: bool,
 ) -> Vec<SnapshotLine> {
     let hints: &[&str] = if source.ui.active_pokemon_picture.is_some() {
-        &["Z/J/Space or X/K/B close picture"]
+        &["X/J/Space or Z/K/B close picture"]
     } else if has_prompt {
-        &["↑/↓ choose", "Z/J/Space confirm", "X/K/B/Esc cancel"]
+        &["↑/↓ choose", "X/J/Space confirm", "Z/K/B/Esc cancel"]
     } else if has_menu {
-        &["↑/↓ choose", "Z/J/Space select", "X/K/B/Esc back"]
+        &["↑/↓ choose", "X/J/Space select", "Z/K/B/Esc back"]
     } else if has_dialogue || matches!(source.phase, RuntimeShellPhase::Text) {
-        &["Z/J/Space advance", "X/K/B skip/back"]
+        &["X/J/Space advance", "Z/K/B skip/back"]
     } else {
         &[
             "Arrows/WASD/HKL move · F5 save · ? help",
-            "Z/J/Space A",
-            "X/K/B back",
-            "Enter Start · Tab Select",
+            "X/J/Space A",
+            "Z/K/B back",
+            "Enter Start · Backspace/Tab Select",
             "? help",
         ]
     };

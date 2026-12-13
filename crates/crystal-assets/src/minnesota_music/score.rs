@@ -504,6 +504,8 @@ fn percussion(part: &mut Vec<AudioCommand>, staff: &str, frames: u8) -> Result<(
             // Wind swells from a low brush into a brighter tail. Repeat
             // the middle stroke to follow the length of the movement.
             '<' => command("noise_note", &["0", "1", "-2", "35"]),
+            // A slower brush swell for long subdivisions at the lodge.
+            'v' => command("noise_note", &["0", "1", "-7", "35"]),
             'w' => command("noise_note", &["0", "3", "0", "34"]),
             '>' => command("noise_note", &["0", "3", "1", "17"]),
             'c' => command("noise_note", &["0", "3", "1", "0"]),

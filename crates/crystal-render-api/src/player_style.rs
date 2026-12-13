@@ -11,6 +11,10 @@ pub enum PlayerHair {
     Crop,
     Ponytail,
     Braids,
+    /// A bare scalp, including the temples and nape.
+    Bald,
+    /// A single dyed ponytail tied at the crown of a shaved head.
+    HighPony,
 }
 
 /// Headwear worn over the selected hair.

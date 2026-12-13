@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { validateProfile, mountPlayerCustomization, loadKeyBindings } from './player-customization.js';
+import { validateProfile, mountPlayerCustomization, loadKeyBindings, mountGameKeyBindings, saveKeyBindings } from './player-customization.js';
 
 test('profile validation matches the Rust field limits', () => {
   assert.equal(validateProfile({ name: 'KRIS', handle: 'Kris_22', sprite: 1 }), null);
@@ -84,23 +84,23 @@ test('key bindings persist independently of profile edits, reject conflicts, and
   const h = harness(); const doc = h.window.document;
   doc.querySelector('#personalization').click();
   const chat = doc.querySelector('#chat-key'), start = doc.querySelector('#start-key');
-  assert.equal(chat.value, 'Enter'); assert.equal(start.value, 'Space');
+  assert.equal(chat.value, 'Space'); assert.equal(start.value, 'Enter');
   chat.value = 'KeyT'; start.value = 'KeyT';
   doc.querySelector('[data-save-bindings]').click();
   assert.match(doc.querySelector('#key-bindings-status').textContent, /different/);
-  assert.deepEqual(loadKeyBindings(h.window), { chat: 'Enter', start: 'Space', select: 'Backspace' });
+  assert.deepEqual(loadKeyBindings(h.window), { chat: 'Space', start: 'Enter', select: 'Backspace' });
   start.value = 'Enter'; doc.querySelector('[data-save-bindings]').click();
   assert.deepEqual(loadKeyBindings(h.window), { chat: 'KeyT', start: 'Enter', select: 'Backspace' });
   assert.equal(h.submitted(), undefined, 'key bindings do not submit the trainer profile');
   h.ui.close(); doc.querySelector('#personalization').click();
   assert.equal(chat.value, 'KeyT'); assert.equal(start.value, 'Enter');
   doc.querySelector('[data-reset-bindings]').click();
-  assert.equal(chat.value, 'Enter'); assert.equal(start.value, 'Space');
+  assert.equal(chat.value, 'Space'); assert.equal(start.value, 'Enter');
   assert.deepEqual(loadKeyBindings(h.window), { chat: 'KeyT', start: 'Enter', select: 'Backspace' });
   doc.querySelector('[data-save-bindings]').click();
-  assert.deepEqual(loadKeyBindings(h.window), { chat: 'Enter', start: 'Space', select: 'Backspace' });
+  assert.deepEqual(loadKeyBindings(h.window), { chat: 'Space', start: 'Enter', select: 'Backspace' });
   h.window.localStorage.setItem('geothite.key-bindings.v1', '{broken');
-  assert.deepEqual(loadKeyBindings(h.window), { chat: 'Enter', start: 'Space', select: 'Backspace' });
+  assert.deepEqual(loadKeyBindings(h.window), { chat: 'Space', start: 'Enter', select: 'Backspace' });
   h.dom.window.close();
 });
 
@@ -115,21 +115,22 @@ test('recording shortcuts handles reserved keys, cancellation and swaps before s
     }));
     record.click();
     assert.equal(key('z', 'KeyZ'), false);
+    assert.equal(key('x', 'KeyX'), false);
     assert.equal(record.getAttribute('aria-pressed'), 'true');
     assert.match(doc.querySelector('#key-bindings-status').textContent, /unavailable/);
     assert.equal(key('Escape', 'Escape'), false);
     assert.equal(record.getAttribute('aria-pressed'), 'false');
     assert.equal(h.dialog.open, true);
     record.click();
-    assert.equal(key(' ', 'Space'), false);
-    assert.equal(doc.querySelector('#chat-key').value, 'Space');
-    assert.equal(doc.querySelector('#start-key').value, 'Enter');
-    assert.equal(loadKeyBindings(h.window).chat, 'Enter');
+    assert.equal(key('Enter', 'Enter'), false);
+    assert.equal(doc.querySelector('#chat-key').value, 'Enter');
+    assert.equal(doc.querySelector('#start-key').value, 'Space');
+    assert.equal(loadKeyBindings(h.window).chat, 'Space');
     const select = doc.querySelector('#select-key');
-    select.value = 'Enter';
+    select.value = 'Space';
     select.dispatchEvent(new h.window.Event('change'));
     doc.querySelector('[data-save-bindings]').click();
-    assert.deepEqual(loadKeyBindings(h.window), { chat: 'Space', start: 'Backspace', select: 'Enter' });
+    assert.deepEqual(loadKeyBindings(h.window), { chat: 'Enter', start: 'Backspace', select: 'Space' });
     assert.equal(h.submitted(), undefined);
   } finally { h.dom.window.close(); }
 });
@@ -151,10 +152,37 @@ test('Select is saved and older preferences migrate without conflicting with a s
 test('WASD is reserved for movement and conflicting older bindings migrate without dropping other preferences', () => {
   const h = harness();
   h.window.localStorage.setItem('geothite.key-bindings.v1', JSON.stringify({ chat: 'KeyW', start: 'KeyT', select: 'KeyQ' }));
-  assert.deepEqual(loadKeyBindings(h.window), { chat: 'Enter', start: 'KeyT', select: 'KeyQ' });
+  assert.deepEqual(loadKeyBindings(h.window), { chat: 'Space', start: 'KeyT', select: 'KeyQ' });
   h.window.document.querySelector('#personalization').click();
   for (const code of ['KeyW','KeyA','KeyS','KeyD']) {
     assert.equal(h.window.document.querySelector(`#chat-key option[value="${code}"]`), null);
   }
   h.dom.window.close();
+});
+
+test('game controls and help follow Start and Select preferences without a chat panel', t => {
+  const { window } = harness();
+  t.after(() => window.close());
+  const { document } = window;
+  const canvas = document.querySelector('canvas');
+  const game = [];
+  const physical = [];
+  canvas.addEventListener('keydown', event => game.push(event.code));
+  mountGameKeyBindings({ document, window, onInput: event => physical.push(event.key) });
+  canvas.focus();
+  const press = (key, code = key) => {
+    for (const type of ['keydown', 'keyup']) canvas.dispatchEvent(new window.KeyboardEvent(type, { key, code, bubbles: true }));
+  };
+  assert.deepEqual([...document.querySelectorAll('.help-controls kbd')].map(k => k.textContent), ['X', 'Z', 'Enter', 'Backspace']);
+  assert.doesNotMatch(canvas.getAttribute('aria-label'), /opens chat/);
+  press('Enter');
+  press('Backspace');
+  saveKeyBindings(window, { chat: 'Enter', start: 'Space', select: 'KeyM' });
+  assert.deepEqual([...document.querySelectorAll('.help-controls kbd')].map(k => k.textContent), ['X', 'Z', 'Space', 'M']);
+  press('Enter');
+  press('Backspace');
+  press(' ', '');
+  press('m', 'KeyM');
+  assert.deepEqual(game, ['Enter', 'ShiftRight', 'Enter', 'ShiftRight']);
+  assert.deepEqual(physical, ['Enter', 'Backspace', ' ', 'm']);
 });

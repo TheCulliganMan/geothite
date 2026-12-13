@@ -1,15 +1,16 @@
-//! Flush mosaics centered on public walks. Each ceramic tessera owns
+//! Flush mosaics centered on public walks. Each piece of stone owns
 //! part of the original ground plane and receives the same ground shading.
 use super::{
     GridGeometry, GroundMaterial, SurfaceMeshData, append_quad_colors, face_bounds,
-    ground_blend::GroundBlend, lattice,
+    ground_blend::GroundBlend,
 };
 use crystal_render_api::VisualWorldFrame;
 
+#[path = "minnesota_mosaic/compass.rs"]
+mod compass;
+
 type Color = [f32; 3];
 
-const GOLD: Color = [0.88, 0.473, 0.094];
-const PEARL: Color = [0.86, 0.79, 0.615];
 const JADE: Color = [0.054, 0.251, 0.236];
 const BLUE: Color = [0.062, 0.166, 0.265];
 const RUSSET: Color = [0.534, 0.16, 0.068];
@@ -17,7 +18,7 @@ const RUSSET: Color = [0.534, 0.16, 0.068];
 #[derive(Clone, Copy)]
 enum Emblem {
     Star,
-    Wheel,
+    Compass,
     Water,
     Bloom,
 }
@@ -28,21 +29,24 @@ pub(super) struct Inlay {
     emblem: Emblem,
     field: Color,
     rim: Color,
+    paving: Color,
 }
 
 impl Inlay {
     pub(super) fn for_map(owner: &str) -> Option<Self> {
-        use Emblem::{Bloom, Star, Water, Wheel};
+        use Emblem::{Bloom, Compass, Star, Water};
         // Local eight-pixel grid intersections below the station, mill,
         // portico, research hall and harbor entrances respectively.
-        let (center, emblem, field, rim) = match owner {
-            "MnWinona" => ([23, 14], Wheel, JADE, RUSSET),
-            "MnDetroitLakes" => ([23, 14], Wheel, BLUE, JADE),
-            "MnStCloud" => ([75, 14], Wheel, RUSSET, BLUE),
-            "MnMinneapolis" => ([45, 22], Water, BLUE, RUSSET),
-            "MnStPaul" => ([82, 26], Star, JADE, BLUE),
-            "MnRochester" => ([47, 22], Bloom, JADE, BLUE),
-            "MnDuluth" => ([145, 86], Star, BLUE, JADE),
+        let (center, emblem, field, rim, paving) = match owner {
+            "MnWinona" => ([23, 14], Compass, JADE, RUSSET, [0.712, 0.538, 0.339]),
+            "MnDetroitLakes" => ([23, 14], Compass, BLUE, JADE, [0.717, 0.582, 0.345]),
+            // The return warp lies on the grade change. Center the compass
+            // on the level east apron, clear of the stair and door seams.
+            "MnStCloud" => ([79, 15], Compass, RUSSET, BLUE, [0.565, 0.452, 0.446]),
+            "MnMinneapolis" => ([45, 22], Water, BLUE, RUSSET, [0.54, 0.357, 0.248]),
+            "MnStPaul" => ([82, 26], Star, JADE, BLUE, [0.76, 0.663, 0.497]),
+            "MnRochester" => ([47, 22], Bloom, JADE, BLUE, [0.68, 0.63, 0.54]),
+            "MnDuluth" => ([145, 86], Star, BLUE, JADE, [0.442, 0.481, 0.509]),
             _ => return None,
         };
         Some(Self {
@@ -50,44 +54,8 @@ impl Inlay {
             emblem,
             field,
             rim,
+            paving,
         })
-    }
-
-    fn ceramic(self, x: f32, z: f32) -> Color {
-        let r = x.hypot(z);
-        let a = z.atan2(x);
-        if r > 0.93 {
-            return if x.abs() + z.abs() > 1.52 {
-                self.rim
-            } else {
-                PEARL
-            };
-        }
-        if r > 0.79 {
-            return if r > 0.865 { self.field } else { GOLD };
-        }
-        let (u, v) = (x.abs().max(z.abs()), x.abs().min(z.abs()));
-        match self.emblem {
-            Emblem::Star if u + v * 3.1 < 0.76 => {
-                if x * z < 0. {
-                    GOLD
-                } else {
-                    PEARL
-                }
-            }
-            Emblem::Star if u + (u - v) * 1.5 < 0.45 => PEARL,
-            Emblem::Wheel if (0.52..0.67).contains(&r) || r < 0.14 => GOLD,
-            Emblem::Wheel if r < 0.59 && (v < 0.063 || u - v < 0.09) => PEARL,
-            Emblem::Water if (z + 0.1).hypot(x) < 0.30 => GOLD,
-            Emblem::Water
-                if (z + 0.095 * (6. * x).sin() - 0.12).rem_euclid(0.32) < 0.133 && z > 0. =>
-            {
-                PEARL
-            }
-            Emblem::Bloom if r < 0.21 => GOLD,
-            Emblem::Bloom if r < 0.5 + 0.2 * (8. * a).cos() => PEARL,
-            _ => self.field,
-        }
     }
 
     pub(super) fn append(
@@ -126,32 +94,8 @@ impl Inlay {
         true
     }
 
-    fn section(self, mesh: &mut SurfaceMeshData, [w, e, n, s]: [f32; 4], dx: i32, dz: i32) {
-        const SIDE: i32 = 8;
-        for row in 0..SIDE {
-            for col in 0..SIDE {
-                let i = dx * SIDE + col;
-                let j = dz * SIDE + row;
-                let x = (i as f32 + 0.5) / (2 * SIDE) as f32;
-                let z = (j as f32 + 0.5) / (2 * SIDE) as f32;
-                let tone = 0.88 + lattice(i, j) * 0.16;
-                let [r, g, b] = self.ceramic(x, z).map(|v| v * tone);
-                let [left, right] = [col, col + 1].map(|k| w + (e - w) * k as f32 / SIDE as f32);
-                let [top, bottom] = [row, row + 1].map(|k| n + (s - n) * k as f32 / SIDE as f32);
-                append_quad_colors(
-                    mesh,
-                    [
-                        [left, 0., top],
-                        [left, 0., bottom],
-                        [right, 0., bottom],
-                        [right, 0., top],
-                    ],
-                    [0., 1., 0.],
-                    [[0.; 2]; 4],
-                    [1.07, 0.95, 0.79, 0.94].map(|t| [r * t, g * t, b * t, 1.]),
-                );
-            }
-        }
+    fn section(self, mesh: &mut SurfaceMeshData, bounds: [f32; 4], dx: i32, dz: i32) {
+        compass::append(mesh, bounds, [dx, dz], self);
     }
 }
 
@@ -227,18 +171,51 @@ mod tests {
             mesh
         };
         let mesh = render(&grid, &materials, [21, 12]);
-        assert_eq!(mesh.positions.len(), 32 * 32 * 4);
-        let mut area = 0.;
-        for q in mesh.positions.as_chunks::<4>().0 {
-            assert!(q.iter().all(|p| p[1] == 0.));
-            area += (q[2][0] - q[0][0]) * (q[2][2] - q[0][2]);
-        }
-        assert_eq!(area, 1024.);
+        assert!(mesh.quad_count() < 32 * 32);
+        assert!(
+            mesh.positions
+                .iter()
+                .any(|&[x, _, z]| x == 16. && (z - 2.864).abs() < 0.001),
+            "the north needle reaches the inside of the ring"
+        );
         grid.origin_x = -40.;
         assert_eq!(mesh.colors, render(&grid, &materials, [21, 12]).colors);
         assert!(render(&grid, &materials, [19, 12]).positions.is_empty());
         materials[14] = Some(GroundMaterial::Lawn);
         assert!(render(&grid, &materials, [21, 12]).positions.is_empty());
         assert!(Inlay::for_map("GoldenrodCity").is_none());
+    }
+
+    #[test]
+    fn inlay_facets_partition_each_paver_exactly_once() {
+        for town in [
+            "MnWinona",
+            "MnStCloud",
+            "MnDetroitLakes",
+            "MnMinneapolis",
+            "MnStPaul",
+            "MnDuluth",
+            "MnRochester",
+        ] {
+            let inlay = Inlay::for_map(town).expect("public inlay");
+            for dz in -2..2 {
+                for dx in -2..2 {
+                    let mut mesh = SurfaceMeshData::default();
+                    inlay.section(&mut mesh, [0., 8., 0., 8.], dx, dz);
+                    for &[x, y, z] in &mesh.positions {
+                        assert_eq!(y, 0.);
+                        assert!((0.0..=8.).contains(&x) && (0.0..=8.).contains(&z));
+                    }
+                    let mut area = 0_f64;
+                    for &[a, b, c] in mesh.indices.as_chunks::<3>().0 {
+                        let [p, q, r] = [a, b, c].map(|i| mesh.positions[i as usize]);
+                        let cross = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]);
+                        assert!(cross > 0., "{town} {dx} {dz} winding at {p:?}");
+                        area += f64::from(cross) * 0.5;
+                    }
+                    assert!((area - 64.).abs() < 0.0001, "{town} {dx} {dz} area {area}");
+                }
+            }
+        }
     }
 }

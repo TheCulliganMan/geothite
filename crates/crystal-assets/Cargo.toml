@@ -6,6 +6,12 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[build-dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
 [dependencies]
 anyhow.workspace = true
 base64.workspace = true
@@ -328,4 +334,8 @@ required-features = ["pack-authoring"]
 
 [[example]]
 name = "sound_explorer"
+required-features = ["pack-authoring"]
+
+[[example]]
+name = "mothlight_session"
 required-features = ["pack-authoring"]

@@ -49,6 +49,129 @@ fn ice_out_copies_the_exact_wilds_checkpoint_once() -> Result<()> {
 }
 
 #[test]
+#[ignore = "requires matching CRYSTAL_NIGHTFALL_PARENT and CRYSTAL_NIGHTFALL_TARGET archives"]
+fn nightfall_preserves_the_voices_checkpoint_and_resumes_in_the_lodge() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_NIGHTFALL_PARENT")?;
+    let (assets, target) = load("CRYSTAL_NIGHTFALL_TARGET")?;
+    check_sources(&parent, &target)?;
+    let hall = "MnMothlightLodge";
+    let music = "MUSIC_MN_MOTHLIGHT_LODGE";
+    assert_eq!(target.data().map_music(hall)?, Some(music));
+    for name in parent
+        .data()
+        .maps
+        .keys()
+        .filter(|name| name.as_str() != hall)
+    {
+        assert_eq!(
+            target.data().map_music(name)?,
+            parent.data().map_music(name)?,
+            "{name}"
+        );
+    }
+
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let root = env::temp_dir().join(format!("nightfall-{}-{nonce}", std::process::id()));
+    fs::create_dir(&root)?;
+    let slots = TemporarySlots(root);
+    let previous = slots.0.join("voices.crystalsave");
+    let destination = slots.0.join("nightfall.crystalsave");
+    let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
+        hall,
+        TilePosition::new(13, 28),
+        &parent.audio().music_ids(),
+    )?;
+    assert_eq!(
+        state.script_runtime.current_music.as_deref(),
+        Some("MUSIC_MN_TUCK_IN")
+    );
+    state.script_runtime.waiting_for_sound_effect = true;
+    parent.save_game(&previous, state)?;
+    let before = fs::read(&previous)?;
+    let expected = parent.load_save(&previous)?;
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        &target,
+        &destination,
+        |source| {
+            assert_eq!(source.modpack_hash, parent.modpack().hash());
+            previous.clone()
+        }
+    )?);
+    assert_eq!(target.load_save(&destination)?, expected);
+    let current = fs::read(&destination)?;
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        &target,
+        &destination,
+        |_| panic!("the Nightfall slot takes precedence")
+    )?);
+    assert_eq!(fs::read(&destination)?, current);
+    let resumed = RuntimeGameShell::resume_from_save(assets, target, &destination)?;
+    assert_eq!(resumed.current_music_id(), Some(music));
+    assert_eq!(fs::read(&previous)?, before);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_FIELD_NOTES_PARENT and CRYSTAL_FIELD_NOTES_PACK archives"]
+fn field_notes_preserves_tamaracks_open_delivery() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_FIELD_NOTES_PARENT")?;
+    let (_, target) = load("CRYSTAL_FIELD_NOTES_PACK")?;
+    check_sources(&parent, &target)?;
+    check_open_delivery(&parent, &target)
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_ICE_OUT_PARENT (Wilds) and CRYSTAL_FIELD_NOTES_PACK"]
+fn field_notes_can_resume_wilds_during_the_delivery() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_ICE_OUT_PARENT")?;
+    let (_, target) = load("CRYSTAL_FIELD_NOTES_PACK")?;
+    check_open_delivery(&parent, &target)
+}
+
+fn check_open_delivery(parent: &CrystalRuntime, target: &CrystalRuntime) -> Result<()> {
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let slots =
+        TemporarySlots(env::temp_dir().join(format!("field-notes-{}-{nonce}", std::process::id())));
+    fs::create_dir(&slots.0)?;
+    let previous = slots.0.join("first-light.crystalsave");
+    let destination = slots.0.join("new.crystalsave");
+    let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
+        "MnWinonaFieldStation",
+        TilePosition::new(4, 2),
+        &parent.audio().music_ids(),
+    )?;
+    state.script_runtime = Default::default();
+    for event in [
+        "EVENT_MN_HOME_INTRO",
+        "EVENT_MN_TAMARACK_INTRO",
+        "EVENT_MN_STARTER_RECEIVED",
+        "EVENT_MN_R01_PARCEL_RECEIVED",
+    ] {
+        state.flags.set_event_flag(event, true)?;
+    }
+    state.money = 729;
+    let flags = state.flags.clone();
+    parent.save_game(&previous, state)?;
+    let before = fs::read(&previous)?;
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        target,
+        &destination,
+        |source| {
+            if source.modpack_hash == parent.modpack().hash() {
+                previous.clone()
+            } else {
+                slots.0.join("absent")
+            }
+        }
+    )?);
+    let resumed = target.load_save(&destination)?;
+    assert_eq!(resumed.flags, flags);
+    assert_eq!(resumed.money, 729);
+    assert_eq!(fs::read(previous)?, before);
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires matching CRYSTAL_ICE_OUT_PARENT (Wilds) and CRYSTAL_FIRST_LIGHT_TARGET"]
 fn first_light_can_resume_wilds_without_an_intermediate_save() -> Result<()> {
     let (_, parent) = load("CRYSTAL_ICE_OUT_PARENT")?;

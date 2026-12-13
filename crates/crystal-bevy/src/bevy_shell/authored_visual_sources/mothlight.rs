@@ -348,7 +348,7 @@ mod tests {
         let name = "mn_boundary_safari";
         let (donor, bindings) = super::bindings(&runtime, name).expect("repaint bindings");
         assert_eq!(donor, name);
-        let shapes = super::super::resolve(&runtime, name).expect("Boundary drawing table");
+        let shapes = super::super::resolve(&runtime, name, false).expect("Boundary drawing table");
         for base in [2, 5, 0x35] {
             let original = shapes[usize::from(base)].expect("native shape");
             assert_eq!((original.tileset, original.block), ("johto", base));

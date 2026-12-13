@@ -85,6 +85,11 @@ fn overhaul_story_cast_resolves_accepted_native_art_and_private_classes() {
                 .join(format!("gfx/sprites/{stem}.gbcpal")),
         )
         .expect("the actor's own native palette");
+        let outline = if stem == "mn_prof_tamarack" {
+            [0x19, 0x17, 0x2c, 255] // Northstar color field sheet.
+        } else {
+            [palette[1][0], palette[1][1], palette[1][2], 255]
+        };
         for direction in [&art.down, &art.up, &art.left, &art.right] {
             let standing = images
                 .get(&direction.standing.handle)
@@ -103,7 +108,7 @@ fn overhaul_story_cast_resolves_accepted_native_art_and_private_classes() {
                     .expect("native pixels")
                     .as_chunks::<4>()
                     .0
-                    .contains(&[palette[1][0], palette[1][1], palette[1][2], 255])
+                    .contains(&outline)
             );
         }
     }

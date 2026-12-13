@@ -5,6 +5,9 @@
 //! It never reads collision and never changes the original footing heights.
 use super::*;
 
+#[path = "minnesota_fieldstone.rs"]
+mod fieldstone;
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Placement {
     pub(super) rect: [usize; 4],
@@ -150,7 +153,9 @@ pub(super) fn append_with_samples(
     map_origin: [i32; 2],
     images: Option<&TerrainImageSamples>,
 ) {
-    append_with_datum(mesh, cells, shapes, g, claimed, map_origin, images, None);
+    append_with_datum(
+        mesh, cells, shapes, g, claimed, map_origin, images, None, None,
+    );
 }
 pub(super) fn append_with_datum(
     mesh: &mut TerrainMeshData,
@@ -161,6 +166,7 @@ pub(super) fn append_with_datum(
     map_origin: [i32; 2],
     images: Option<&TerrainImageSamples>,
     datum: Option<&crystal_render_api::VisualTerraceDatum>,
+    frame: Option<&crystal_render_api::VisualWorldFrame>,
 ) {
     for p in resolve_with_datum(cells, shapes, g, map_origin, datum) {
         if !clear(claimed, g, p.rect) {
@@ -198,15 +204,6 @@ pub(super) fn append_with_datum(
             map_origin[0] + p.rect[0] as i32,
             map_origin[1] + p.rect[1] as i32,
         ];
-        let m = variant_model(p.kind, coordinates);
-        let pose = if p.kind == Kind::KantoBoundaryShore {
-            crate::exterior_models::shore_pose(coordinates)
-        } else {
-            crate::exterior_models::land_pose(coordinates)
-        };
-        // Shared, cached material meshes append to the existing single solid
-        // terrain batch. No per-rock render entities, image copies or textures.
-        let rise = g.tile_height * pose.rise;
         let source = (0..p.rect[3])
             .flat_map(|y| {
                 (0..p.rect[2]).map(move |x| cells[(p.rect[1] + y) * g.width + p.rect[0] + x])
@@ -222,6 +219,22 @@ pub(super) fn append_with_datum(
             }
             fence_palette(images, &source)
         });
+        if p.kind == Kind::KantoBoundaryLand
+            && let (Some(frame), Some(paint)) = (frame, paint)
+            && fieldstone::append(&mut mesh.solid, frame, &source, fitted, p.base, paint)
+        {
+            mark_authored_rect(mesh, g, p.rect, p.kind.label());
+            continue;
+        }
+        let m = variant_model(p.kind, coordinates);
+        let pose = if p.kind == Kind::KantoBoundaryShore {
+            crate::exterior_models::shore_pose(coordinates)
+        } else {
+            crate::exterior_models::land_pose(coordinates)
+        };
+        // Shared, cached material meshes append to the existing single solid
+        // terrain batch. No per-rock render entities, image copies or textures.
+        let rise = g.tile_height * pose.rise;
         let first = mesh.solid.positions.len();
         let body_height = if p.kind == Kind::KantoBoundaryShore {
             m.max[1] - m.min[1]
@@ -359,6 +372,104 @@ mod tests {
 
     fn kinds() -> [Kind; 2] {
         [Kind::KantoBoundaryLand, Kind::KantoBoundaryShore]
+    }
+
+    #[test]
+    fn minnesota_fieldstone_keeps_ownership_support_and_the_native_water_fallback() {
+        use bevy::prelude::{IVec2, UVec2};
+        use crystal_render_api::VisualSourceRegion;
+
+        for kind in kinds() {
+            let (tiles, shapes, grid) = fixture(kind, 8.);
+            let cells = tiles.iter().collect::<Vec<_>>();
+            let mut images = TerrainImageSamples::default();
+            let inks = [
+                [45, 55, 68, 255],
+                [86, 97, 120, 255],
+                [150, 160, 143, 255],
+                [233, 221, 206, 255],
+            ];
+            images.pixels.insert(
+                tiles[0].texture.id(),
+                TileImageSample::Rgba(inks.repeat(16).into_iter().flatten().collect()),
+            );
+            let mut view =
+                crate::mesh::tests::frame(3, 2, tiles.iter().map(|t| t.source.clone()).collect());
+            view.grid_origin = IVec2::new(76, 28);
+            let render = |frame: &VisualWorldFrame| {
+                let mut mesh = TerrainMeshData {
+                    footing_heights: vec![2.25; 6],
+                    authored_cells: vec![None; 6],
+                    ..Default::default()
+                };
+                let mut claimed = [false; 6];
+                append_with_datum(
+                    &mut mesh,
+                    &cells,
+                    &shapes,
+                    &grid,
+                    &mut claimed,
+                    frame.grid_origin.to_array(),
+                    Some(&images),
+                    None,
+                    Some(frame),
+                );
+                assert_eq!(claimed, [true, true, false, true, true, false]);
+                assert_eq!(mesh.footing_heights, [2.25; 6]);
+                assert_eq!(mesh.authored_cells[0], Some(kind.label()));
+                mesh
+            };
+            let ordinary = render(&view);
+            view.map_id = "MnStPaul".into();
+            let city = render(&view);
+            assert_eq!(ordinary.textured, city.textured);
+            if kind == Kind::KantoBoundaryShore {
+                assert_eq!(ordinary.solid, city.solid);
+                continue;
+            }
+            assert_ne!(ordinary.solid.positions, city.solid.positions);
+            assert!(city.solid.indices.len() < ordinary.solid.indices.len());
+            view.map_id = "MnR02C00R00".into();
+            let country = render(&view);
+            let peak = |mesh: &TerrainMeshData| {
+                mesh.solid.positions.iter().map(|p| p[1]).fold(0., f32::max)
+            };
+            assert!(peak(&country) > peak(&city));
+            view.map_id = "MnEly".into();
+            let winter = render(&view);
+            assert_eq!(winter.solid.positions, city.solid.positions);
+            assert_ne!(winter.solid.colors, city.solid.colors);
+
+            view.grid_origin.x += 128;
+            view.source_regions = [
+                VisualSourceRegion {
+                    map_id: view.map_id.clone(),
+                    origin: IVec2::ZERO,
+                    size: UVec2::splat(128),
+                },
+                VisualSourceRegion {
+                    map_id: "MnStPaul".into(),
+                    origin: IVec2::new(128, 0),
+                    size: UVec2::splat(160),
+                },
+            ]
+            .into();
+            assert_eq!(render(&view).solid, city.solid);
+            for x in (0..160).step_by(2) {
+                view.grid_origin.x = 128 + x;
+                let solid = render(&view).solid;
+                assert!(solid.quad_count() <= 64);
+                assert!(solid.positions.iter().all(|&[x, y, z]| {
+                    (-24.0..-8.).contains(&x) && (40.0..56.).contains(&z) && y >= 0.
+                }));
+                assert!(solid.positions.iter().any(|p| p[1] == 0.));
+                for tri in solid.indices.chunks_exact(3) {
+                    let p = |i: usize| Vec3::from_array(solid.positions[tri[i] as usize]);
+                    let n = Vec3::from_array(solid.normals[tri[0] as usize]);
+                    assert!((p(1) - p(0)).cross(p(2) - p(0)).dot(n) > 0.);
+                }
+            }
+        }
     }
 
     #[test]
@@ -583,6 +694,7 @@ mod tests {
                 [0, 0],
                 None,
                 Some(&datum),
+                None,
             );
             assert_eq!(claimed, [true, true, false, true, true, false]);
             assert_eq!(mesh.footing_heights, [3.25; 6]);
@@ -643,6 +755,7 @@ mod tests {
                 [-1, 0],
                 None,
                 Some(&datum),
+                None,
             );
             assert_eq!(
                 mesh.solid, shifted.solid,

@@ -13,10 +13,14 @@ pub(super) fn direction(second: u32) -> Vec3 {
     let hour = (second % 86_400) as f32 / 3600.0;
     let phase = (hour - 12.0) * std::f32::consts::PI / 14.;
     let (west, altitude) = phase.sin_cos();
+    // At midday the old key fell almost directly behind the facades.
+    // Carry the shadow across the footpath. Both ends of the arc still
+    // meet the original dawn and evening directions.
+    let high = altitude.max(0.);
     let daylight = Vec3::new(
-        28. - 410. * west,
-        144. + 211. * altitude.max(0.),
-        118. + 48. * altitude.max(0.),
+        28. - 410. * west - 98. * high * high,
+        144. + 145. * high,
+        118. + 48. * high,
     );
     // The moon keeps the existing night direction, including at midnight.
     let blend = ((hour - 4.).min(20. - hour) * 0.5).clamp(0., 1.);
@@ -116,6 +120,9 @@ mod tests {
         assert!(afternoon.x < -0.7 * afternoon.y);
         assert!(afternoon.z > 0. && afternoon.y > 0.);
         assert_eq!(morning, direction(33 * 3600));
+        let noon = direction(12 * 3600);
+        assert!(noon.x.abs() > 0.2 * noon.y);
+        assert!(noon.y > noon.z);
     }
 
     #[test]

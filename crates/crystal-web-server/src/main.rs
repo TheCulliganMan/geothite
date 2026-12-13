@@ -15,6 +15,7 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use crystal_web_server::clock::server_clock;
 use crystal_web_server::hub::{
     ClientMessage, Delivery, Hub, MAX_RELAY_BYTES, ModpackIdentity, PROTOCOL_VERSION, ServerMessage,
 };
@@ -474,17 +475,6 @@ async fn create_session(State(state): State<AppState>) -> Result<impl IntoRespon
         [(CACHE_CONTROL, "no-store")],
         Json(BrowserSession { token }),
     ))
-}
-
-async fn server_clock() -> Response {
-    match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
-        Ok(now) => (
-            [(CACHE_CONTROL, "no-store")],
-            Json(serde_json::json!({ "unixMillis": now.as_millis() as u64, "timeZone": "UTC" })),
-        )
-            .into_response(),
-        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
-    }
 }
 
 async fn status(State(state): State<AppState>) -> Json<StatusBody> {

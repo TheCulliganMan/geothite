@@ -424,7 +424,7 @@ fn build_terrain_mesh_internal_with_background(
     }
     let outdoor_sign_placements = if images.is_some() && authored_enabled {
         outdoor_signs::resolve(
-            &frame.map_id,
+            frame,
             &original_cells,
             &geometry,
             profiles,
@@ -1098,7 +1098,7 @@ fn build_terrain_mesh_internal_with_background(
             &mut claimed_by_tree,
             images.expect("checked image samples"),
         );
-        modeled_exteriors::append_props_with_datum(
+        modeled_exteriors::append_props_with_frame(
             &mut mesh,
             &cells,
             &shapes,
@@ -1106,7 +1106,7 @@ fn build_terrain_mesh_internal_with_background(
             &mut claimed_by_tree,
             images,
             frame.grid_origin.to_array(),
-            frame.terrace_datum.as_deref(),
+            Some(frame),
         );
     }
     if let Some(images) = images {
@@ -2424,7 +2424,13 @@ fn build_terrain_mesh_internal_with_background(
                     solid: SolidKind::Flower,
                 } = shapes[index]
                 && let Some(ground) = grounds.ground(ground_tile_index, &cells[index].source)
-                && (new_bark::append_flower(
+                && (minnesota_gardens::animated_flower(
+                    &mut mesh.animated_solid,
+                    frame,
+                    cells[index],
+                    &geometry,
+                    shapes[ground].surface_height(geometry.tile_height),
+                ) || new_bark::append_flower(
                     &mut mesh.animated_solid,
                     frame.map_id.as_ref(),
                     cells[index],
@@ -2699,9 +2705,12 @@ fn build_terrain_mesh_internal_with_background(
     if authored_enabled {
         outdoor_water::finish(&mut mesh, &frame.map_id, &original_cells, &geometry);
         beach_banks::finish(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
+        if minnesota {
+            minnesota_banks::finish(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
+        }
         atlas_harbor::append(&mut mesh, frame, &geometry);
         if outdoor_mountains::enabled(&frame.map_id) {
-            mineral_paint::finish(&mut mesh.solid,&geometry,frame.grid_origin.to_array(),&frame.source_regions);
+            mineral_paint::finish_on_map(&mut mesh.solid, &geometry, frame);
         }
     }
     mesh.mineral_cap_ranges=None;

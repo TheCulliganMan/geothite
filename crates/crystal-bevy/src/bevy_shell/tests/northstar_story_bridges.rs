@@ -91,6 +91,9 @@ fn depot_worker_witnesses_courier_then_offers_retryable_acknowledged_quest() {
         .scripts
         .contains_key("MnFlowMinaOfferDate")
     {
+        let waiting = c.snapshot().expect("Reed has walked in");
+        let reed = waiting.visible_object_runtime_tiles["MN_ARC_SP_REED"];
+        assert_eq!((reed.x, reed.y), (22, 17));
         choice(&mut c, true);
         assert!(super::rochester_earned::try_battle(
             &mut c,
@@ -98,6 +101,13 @@ fn depot_worker_witnesses_courier_then_offers_retryable_acknowledged_quest() {
             "MN_REED_STPAUL",
             "EVENT_MN_REED_STPAUL_DEFEATED"
         ));
+        let offer = c.snapshot().expect("Mina resumes after Reed's exit");
+        assert!(
+            !offer
+                .visible_objects
+                .iter()
+                .any(|object| { object.object_identifier.as_deref() == Some("MN_ARC_SP_REED") })
+        );
     }
     page(&mut c, "MnNSTPMinaReadyText");
     choice(&mut c, false);
@@ -108,6 +118,15 @@ fn depot_worker_witnesses_courier_then_offers_retryable_acknowledged_quest() {
     choice(&mut c, true);
     page(&mut c, "MnNSTPMinaQuestText");
     assert!(!event(&c, QUEST));
+    if r.data().maps["MnStPaulUnionDepot"]
+        .scripts
+        .contains_key("MnBlueRollAsk")
+    {
+        page(&mut c, "MnBlueRollAskText");
+        assert!(event(&c, QUEST));
+        choice(&mut c, true);
+        page(&mut c, "MnBlueNamesText");
+    }
     finish(&mut c);
     assert!(event(&c, QUEST));
     c = save(&mut c, &root, &r, "mina-quest-acknowledged");

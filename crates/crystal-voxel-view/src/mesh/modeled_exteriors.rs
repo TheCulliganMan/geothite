@@ -2167,9 +2167,9 @@ pub(super) fn append_props_at_origin(
     images: Option<&TerrainImageSamples>,
     map_origin: [i32; 2],
 ) {
-    append_props_with_datum(mesh, cells, shapes, g, claimed, images, map_origin, None);
+    append_props_with_frame(mesh, cells, shapes, g, claimed, images, map_origin, None);
 }
-pub(super) fn append_props_with_datum(
+pub(super) fn append_props_with_frame(
     mesh: &mut TerrainMeshData,
     cells: &[&VisualTile],
     shapes: &[CellShape],
@@ -2177,11 +2177,19 @@ pub(super) fn append_props_with_datum(
     claimed: &mut [bool],
     images: Option<&TerrainImageSamples>,
     map_origin: [i32; 2],
-    datum: Option<&crystal_render_api::VisualTerraceDatum>,
+    frame: Option<&crystal_render_api::VisualWorldFrame>,
 ) {
     kanto_rock_mound::append(mesh, cells, shapes, g, claimed, map_origin, images);
     kanto_boundary_rocks::append_with_datum(
-        mesh, cells, shapes, g, claimed, map_origin, images, datum,
+        mesh,
+        cells,
+        shapes,
+        g,
+        claimed,
+        map_origin,
+        images,
+        frame.and_then(|f| f.terrace_datum.as_deref()),
+        frame,
     );
     kanto_capped_posts::append_with_samples(mesh, cells, shapes, g, claimed, images);
     kanto_yard_fence::append(mesh, cells, shapes, g, claimed, images);

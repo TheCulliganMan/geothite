@@ -86,7 +86,7 @@ try {
   await key('\r');
   for (let i = 0; i < 20 && !output.includes('SAVE'); i++) await pause();
   assert(output.includes('SAVE'), `Installed client exposes the production Start menu: ${output.slice(-1800)}`);
-  await key('x'); await pause(); await pause(); await key('\x1b[15~'); // B, F5
+  await key('z'); await pause(); await pause(); await key('\x1b[15~'); // B, F5
   let saves = [];
   for (let i = 0; i < 50 && !saves.length; i++) {
     await pause(); saves = (await readdir(join(root, 'installed/saves'))).filter(name => name.endsWith('.crystalsave'));

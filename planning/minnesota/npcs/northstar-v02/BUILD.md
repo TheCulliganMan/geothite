@@ -26,6 +26,14 @@ beside each native bank. The stems match the portrait IDs except for
 Casey (`mn_casey`) and the city cyclists (`mn_city_cyclist_m` and
 `mn_city_cyclist_f`). Their portrait IDs stay unchanged.
 
+Review the portraits over a colored background. The Firebreather's undershirt,
+the Juggler's sash, the cyclist's jersey and the Pokéfan's emblem use visible
+white ink. Spaces between spokes, cage bars and limbs use transparent dots.
+The graphical and painted clients also apply the corrected drawings to exact
+matches of earlier Cast portraits and native trainer banks in memory. This
+keeps existing archives and saves intact. A custom color companion takes
+precedence, including its own transparency.
+
 ## Build both editions
 
 Run from the repository root using the pinned Rust toolchain and Git.

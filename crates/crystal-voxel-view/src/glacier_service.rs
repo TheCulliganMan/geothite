@@ -8,24 +8,23 @@ mod tests;
 
 use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::{
-    App, Assets, Commands, Component, IntoScheduleConfigs, Local, Mat3, Mesh, Mesh3d,
+    App, Assets, Commands, Component, Entity, IntoScheduleConfigs, Local, Mat3, Mesh, Mesh3d,
     MeshMaterial3d, Quat, Query, Res, ResMut, StandardMaterial, Startup, Time, Transform, Update,
     Vec2, Vec3, Visibility,
 };
 use crystal_render_api::{VisualWorldFrame, WorldRenderSet, glacier_line};
 
 use self::schedule::Service;
-use crate::{
-    ReducedMotion, TerrainCacheKey, TerrainRevisionCache, VOXEL_RENDER_LAYER, VoxelViewStatus, mesh,
-};
+use crate::{ReducedMotion, TerrainRevisionCache, VOXEL_RENDER_LAYER, VoxelViewStatus, mesh};
 
 const PITCH: f32 = 5.25;
 const TRUCK: f32 = 1.52;
 
 // Rail samples are in 32px metatiles, geometry in 8px source cells.
-fn rail(distance: f32) -> Vec3 {
+fn rail(terrain: &mesh::RailHeights, distance: f32) -> Vec3 {
     let [east, south, height] = glacier_line::sample(distance);
-    Vec3::new(4. * east, 4. * height + 0.14, 4. * south)
+    let ground = terrain.deck(distance, Vec2::new(east, south) * 4.);
+    Vec3::new(4. * east, ground + 4. * height + 0.14, 4. * south)
 }
 
 fn between(a: Vec3, b: Vec3) -> Transform {
@@ -39,12 +38,12 @@ fn between(a: Vec3, b: Vec3) -> Transform {
     }
 }
 
-fn car_pose(distance: f32, reverse: bool) -> [Transform; 3] {
+fn car_pose(terrain: &mesh::RailHeights, distance: f32, reverse: bool) -> [Transform; 3] {
     let trucks = [-TRUCK, TRUCK].map(|offset| {
         let pivot = distance + offset * 0.25;
         // Align each truck with its own pair of axles. The rigid coach
         // bridges the two pivots rather than twisting around a bend.
-        between(rail(pivot - 0.09), rail(pivot + 0.09))
+        between(rail(terrain, pivot - 0.09), rail(terrain, pivot + 0.09))
     });
     let mut body = between(trucks[0].translation, trucks[1].translation);
     // The overhanging corners swing outside the wheel path on the river bend.
@@ -64,9 +63,14 @@ fn projection(body: Transform, direction: Vec3) -> f32 {
     (2.46 * x + 2.36 * y + 0.52 * z).max(2.31 * x + 2.8 * y + 1.13 * z)
 }
 
-fn motor_car(distance: f32, coach: Transform, side: f32) -> (f32, [Transform; 3], Transform) {
+fn motor_car(
+    terrain: &mesh::RailHeights,
+    distance: f32,
+    coach: Transform,
+    side: f32,
+) -> (f32, [Transform; 3], Transform) {
     let mut pitch = PITCH;
-    let at = |p| car_pose(distance + side * p * 0.25, side < 0.);
+    let at = |p| car_pose(terrain, distance + side * p * 0.25, side < 0.);
     let mut cab = at(pitch);
     for _ in 0..3 {
         let delta = cab[0].translation - coach.translation;
@@ -142,7 +146,8 @@ fn setup(
 
 #[derive(Default)]
 struct Railway {
-    key: Option<TerrainCacheKey>,
+    root: Option<Entity>,
+    terrain: mesh::RailHeights,
     stretches: Vec<[f32; 2]>,
     center: Vec2,
     train: Option<Service>,
@@ -155,6 +160,7 @@ impl Railway {
         self.stretches.clear();
         let Some(start) = mesh::rail_origin(frame) else {
             self.train = None;
+            self.terrain = mesh::RailHeights::default();
             return;
         };
         self.center = start.as_vec2() + frame.grid_size.as_vec2() * 0.5;
@@ -185,8 +191,10 @@ impl Railway {
         }
         if self.stretches.is_empty() {
             self.train = None;
-        } else if self.train.is_none() {
-            self.train = Some(Service::arriving(near));
+            self.terrain = mesh::RailHeights::default();
+        } else {
+            self.terrain = mesh::RailHeights::new(frame, start);
+            self.train.get_or_insert_with(|| Service::arriving(near));
         }
     }
 
@@ -196,9 +204,9 @@ impl Railway {
             .stretches
             .iter()
             .find(|&&[a, b]| a <= distance && distance <= b)?;
-        let coach = car_pose(distance, false);
-        let (back, west, first) = motor_car(distance, coach[0], -1.);
-        let (front, east, last) = motor_car(distance, coach[0], 1.);
+        let coach = car_pose(&self.terrain, distance, false);
+        let (back, west, first) = motor_car(&self.terrain, distance, coach[0], -1.);
+        let (front, east, last) = motor_car(&self.terrain, distance, coach[0], 1.);
         if distance - (back + 2.46) * 0.25 < a || distance + (front + 2.46) * 0.25 > b {
             return None;
         }
@@ -232,13 +240,16 @@ fn sync(
             return None;
         }
         let shift = crate::retained_terrain_transform(&frame, &cache)?.translation;
-        if railway.key != cache.key {
+        // Retained scrolling and animated textures change the live cache
+        // key. Only publication of a new mesh replaces the instance root.
+        let root = cache.instances_root?;
+        if railway.root != Some(root) {
             let eye = Vec2::new(
                 frame.view_center.x - shift.x,
                 -frame.view_center.y - shift.z,
             );
             railway.collect(source, eye);
-            railway.key.clone_from(&cache.key);
+            railway.root = Some(root);
         }
         let delta = if reduced.is_some_and(|r| r.0) {
             0.

@@ -27,10 +27,7 @@ fn tile_animation_provenance_app(tile_index: u8) -> App {
     .unwrap();
     complete_visible_smoke_player_name_if_needed(&mut shell, Some("TEST")).unwrap();
     settle_visible_shell_smoke_until_idle(&mut shell).unwrap();
-    let mut app = battle_render_regression_app(shell);
-    app.init_resource::<crystal_render_api::VisualWorldFrame>()
-        .init_resource::<crystal_render_api::VisualTileAnimationFrame>()
-        .add_systems(Update, publish_visual_world_frame.after(render_playfield));
+    let mut app = tile_animation_app(shell);
     app.update();
     assert_eq!(app.world().resource::<BevyRuntimeShell>().last_error, None);
     let (metatile, static_metatile) = {
@@ -78,6 +75,55 @@ fn tile_animation_provenance_app(tile_index: u8) -> App {
     });
     tile_animation_render_phase(&mut app, 0);
     app
+}
+
+fn tile_animation_app(shell: BevyRuntimeShell) -> App {
+    let mut app = battle_render_regression_app(shell);
+    app.init_resource::<crystal_render_api::VisualWorldFrame>()
+        .init_resource::<crystal_render_api::VisualTileAnimationFrame>()
+        .add_systems(Update, publish_visual_world_frame.after(render_playfield));
+    app
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the repainted Winona clinic"]
+fn winona_clinic_covers_inherited_ripples_while_flowers_animate() {
+    let (root, runtime) = winona::load();
+    let clinic = interior_life::fixture(&root, &runtime, "MnWinona", (18, 8));
+    let mut app = tile_animation_app(clinic.shell);
+    let sample = |app: &App, x: i16, y: i16| {
+        let view = app.world().resource::<RenderedViewport>();
+        let (left, top) = view.viewport_origin.expect("Winona viewport");
+        let col = (x - left + CLASSIC_SCROLL_HALO_TILES) as usize;
+        let row = (y - top + CLASSIC_SCROLL_HALO_TILES) as usize;
+        let width = CLASSIC_SCROLL_TILES_X as usize;
+        let tile = &view.transition_tiles[row * width + col];
+        let images = app.world().resource::<Assets<Image>>();
+        let image = images
+            .get(view.map_texture.as_ref().expect("map"))
+            .expect("LCD image");
+        let pixels = image.data.as_deref().expect("LCD pixels");
+        let strips = pixels.as_chunks::<32>().0;
+        let rgba: [[u8; 32]; 8] = std::array::from_fn(|i| strips[(row * 8 + i) * width + col]);
+        (rgba, tile.indices, tile.palette)
+    };
+
+    // The heart and cornice reuse both Lake Pepin foam glyphs (0x71, 0x72).
+    // Check the LCD and its battle-transition copy through all four phases.
+    tile_animation_render_phase(&mut app, 0);
+    let heart = sample(&app, 35, 10);
+    let cornice = sample(&app, 34, 11);
+    let flower = sample(&app, 41, 9);
+    for tick in [22, 44, 66] {
+        tile_animation_render_phase(&mut app, tick);
+        assert_eq!(sample(&app, 35, 10), heart, "clinic heart at tick {tick}");
+        assert_eq!(sample(&app, 34, 11), cornice, "roof trim at tick {tick}");
+    }
+    assert_ne!(
+        sample(&app, 41, 9).0,
+        flower.0,
+        "the flower bed must still move"
+    );
 }
 
 fn tile_animation_edit_presented_snapshot(

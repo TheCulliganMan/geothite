@@ -109,8 +109,8 @@ cargo run --locked -p crystal-bevy --example new_bark_3d --features location-tes
 
 The native preview starts a fresh real game in New Bark at (13,6), 16:00, without
 loading/overwriting a save, granting a party or unlocking the town's scripts.
-Arrows move, Z interacts/confirms, X cancels, Enter opens Start, Q/E orbit,
-Page Up/Page Down zoom, and F3 switches the 2D/3D view.
+Arrows move, X interacts or confirms, Z cancels, Enter opens Start and
+Backspace is Select. Q/E orbit, Page Up/Page Down zoom, and F3 switches the 2D/3D view.
 
 Inspect other map presets with `--map CherrygroveCity`, `--map VioletCity`,
 `--map Route29`, `--map Route30` or `--map Route31`. Override a preset using
@@ -159,7 +159,7 @@ CRYSTAL_DATA_DIR=target/new-bark-3d-data target/debug/crystal-web-server \
 
 Open `http://localhost:3003/?multiplayer=off&preview=new-bark` for the feature-gated
 fresh preview. Omit `preview=new-bark` for normal title/Continue flow. Browser
-controls use Space for Start and the Settings menu for view/camera controls.
+controls use Enter for Start and the Settings menu for view/camera controls.
 No remote deployment is performed by these commands.
 
 ## Editable art source

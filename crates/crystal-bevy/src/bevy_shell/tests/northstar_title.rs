@@ -165,6 +165,38 @@ fn northstar_modeled_opening_surfaces() {
         assert!(northstar_changed_pixels(&previous, &pixels) > 100);
         previous = pixels;
     }
+    // Check both graphics modes at the same tick. Even the first menu frame
+    // must retain the title's lettering, hero and sky above the choices.
+    startup_policy::open_main_menu(&mut app.world_mut().resource_mut::<BevyRuntimeShell>())
+        .expect("open native menu");
+    let (id, menu) = capture(&mut app, "3d-menu");
+    assert_eq!(id, initial.0);
+    assert_eq!(menu[..92 * 640], previous[..92 * 640]);
+    assert_ne!(menu[129 * 640..], previous[129 * 640..]);
+    let count = app.world().resource::<Assets<Image>>().len();
+    for _ in 0..32 {
+        tick_visible_title_screen_state(&mut app.world_mut().resource_mut::<BevyRuntimeShell>());
+        app.update();
+    }
+    let (id, moved) = capture(&mut app, "3d-menu-idle");
+    assert_eq!(id, initial.0);
+    assert_eq!(app.world().resource::<Assets<Image>>().len(), count);
+    assert!(moved[..92 * 640] == stage.compose(217).as_raw()[..92 * 640]);
+    assert!(northstar_changed_pixels(&menu, &moved) > 100);
+    let choices = (31, 95, 98, 30);
+    assert_eq!(
+        northstar_title_region(&menu, choices),
+        northstar_title_region(&moved, choices),
+        "the cursor and text stay still while the scene moves"
+    );
+    app.world_mut().resource_mut::<VoxelViewSettings>().enabled = false;
+    let (_, flat_menu) = capture(&mut app, "classic-menu");
+    assert_ne!(flat_menu[..92 * 640], moved[..92 * 640]);
+    assert_eq!(
+        northstar_title_region(&flat_menu, choices),
+        northstar_title_region(&moved, choices)
+    );
+    app.world_mut().resource_mut::<VoxelViewSettings>().enabled = true;
     for (index, sprite) in ["battle-trainer:mn_prof_tamarack", "JIGLET", "PLAYER"]
         .into_iter()
         .enumerate()
@@ -637,7 +669,10 @@ fn minnesota_direct_menu_preserves_continue() {
     northstar_wait(&mut app, 32);
     {
         let shell = app.world().resource::<BevyRuntimeShell>();
-        let save = shell.visible_continue_screen.as_ref().expect("continue summary");
+        let save = shell
+            .visible_continue_screen
+            .as_ref()
+            .expect("continue summary");
         let frame = load_visible_continue_screen_frame(shell, save, &mut art, &mut images)
             .expect("save summary");
         review_northstar_frame(&images, &frame, "save-summary");
@@ -1091,6 +1126,89 @@ fn review_northstar_presented_frame(app: &App, name: &str) {
     }
 }
 
+fn northstar_lcd_pixels(app: &App) -> &[u8] {
+    let art = app.world().resource::<RenderedTilesetArt>();
+    let lcd = art.intro_presented_surface.as_ref().expect("presented LCD");
+    app.world()
+        .resource::<Assets<Image>>()
+        .get(&lcd.handle)
+        .and_then(|image| image.data.as_deref())
+        .expect("LCD pixels")
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK"]
+fn northstar_title_menu_with_save_keeps_the_hero_visible() -> Result<()> {
+    let (root, runtime) = northstar_opening_test_runtime();
+    let mut fixture =
+        VisibleShellController::new_game(root.clone(), runtime.clone(), "REED", None)?;
+    for (label, count) in [("continue", 3), ("mystery", 4)] {
+        if count == 4 {
+            fixture
+                .shell
+                .shell
+                .use_mystery_gift(RuntimeMysteryGiftAction::Unlock)?;
+        }
+        let path = std::env::temp_dir().join(format!(
+            "northstar-{label}-{}.crystalsave",
+            uuid::Uuid::new_v4()
+        ));
+        fixture.save(&path)?;
+        let mut shell = initialize_bevy_runtime_shell(
+            root.clone(),
+            runtime.clone(),
+            BevyShellStart::Title {
+                spawn_identifier: runtime.title_new_game_spawn_identifier()?,
+                save_path: Some(path.clone()),
+            },
+            BevyShellConfig::default(),
+        )?;
+        shell.intro_screen = None;
+        shell.intro_display_screen = None;
+        shell.splash_screen = None;
+        shell.title_menu.as_mut().expect("title").northstar_opening =
+            Some(northstar_opening::Opening::new(true));
+        let mut app = integrated_shell_test_app(shell);
+        #[cfg(feature = "voxel-view")]
+        app.insert_resource(crystal_voxel_view::VoxelViewSettings {
+            enabled: true,
+            ..Default::default()
+        });
+        app.update();
+        let still = northstar_lcd_pixels(&app).to_vec();
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+        northstar_wait(&mut app, 64);
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        let title = shell.title_menu.as_ref().expect("title");
+        assert!(visible_title_main_menu_ready(title));
+        assert_eq!(visible_title_menu_options(shell, title).len(), count);
+        let menu = northstar_lcd_pixels(&app).to_vec();
+        assert!(menu[..72 * 640] == still[..72 * 640]);
+        review_northstar_presented_frame(&app, &format!("menu-{label}"));
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+        northstar_wait(&mut app, 32);
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        let summary = shell
+            .visible_continue_screen
+            .as_ref()
+            .expect("save summary");
+        assert_eq!(summary.player_name, "REED");
+        let pixels = northstar_lcd_pixels(&app);
+        assert!(pixels[..72 * 640] == still[..72 * 640]);
+        assert!(northstar_changed_pixels(&menu, pixels) > 500);
+        review_northstar_presented_frame(&app, "menu-summary");
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyX);
+        northstar_wait(&mut app, 8);
+        assert!(northstar_lcd_pixels(&app) == menu, "B restores the menu");
+        let backup = crystal_core::save::save_backup_path(&path);
+        std::fs::remove_file(path)?;
+        if backup.exists() {
+            std::fs::remove_file(backup)?;
+        }
+    }
+    Ok(())
+}
+
 fn northstar_opening_test_runtime() -> (AssetRoot, CrystalRuntime) {
     let path =
         PathBuf::from(std::env::var_os("CRYSTAL_NORTHSTAR_TITLE_PACK").expect("Northstar pack"));
@@ -1126,6 +1244,13 @@ fn northstar_original_movie_skip_preserves_title_and_menu() {
         )
         .expect("opening shell");
         let mut app = integrated_shell_test_app(shell);
+        #[cfg(feature = "voxel-view")]
+        if skip_key == KeyCode::KeyZ {
+            app.insert_resource(crystal_voxel_view::VoxelViewSettings {
+                enabled: true,
+                ..Default::default()
+            });
+        }
         for _ in 0..2048 {
             app.update();
             if app
@@ -1194,6 +1319,16 @@ fn northstar_original_movie_skip_preserves_title_and_menu() {
                 .is_some_and(|opening| opening.frame >= northstar_opening::REVEAL_FRAMES),
             "early confirm finishes the reveal before opening the menu"
         );
+        let menu = northstar_lcd_pixels(&app).to_vec();
+        review_northstar_presented_frame(&app, "skip-menu");
+        press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowDown);
+        let choices = (31, 95, 98, 30);
+        assert_ne!(
+            northstar_title_region(&menu, choices),
+            northstar_title_region(northstar_lcd_pixels(&app), choices),
+            "the retained menu must repaint the selection"
+        );
+        review_northstar_presented_frame(&app, "skip-menu-down");
         press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyX);
         northstar_wait(&mut app, 32);
         let shell = app.world().resource::<BevyRuntimeShell>();
@@ -1207,8 +1342,24 @@ fn northstar_original_movie_skip_preserves_title_and_menu() {
                 .is_some_and(|opening| opening.frame >= northstar_opening::REVEAL_FRAMES),
             "B returns to the completed title without replaying its entrance"
         );
-        press_key_for_runtime_hotkey_app(&mut app, KeyCode::Enter);
-        northstar_wait(&mut app, 64);
+        assert_ne!(menu[129 * 640..], northstar_lcd_pixels(&app)[129 * 640..]);
+        if confirm_key == KeyCode::KeyZ {
+            // Reopen with A from the idle title. Keep the native frames around
+            // the actual input and the menu interpreter's handoff for review.
+            for tick in 0..180 {
+                if tick == 60 {
+                    press_key_for_runtime_hotkey_app(&mut app, confirm_key);
+                } else {
+                    app.update();
+                }
+                if tick % 3 == 0 {
+                    review_northstar_presented_frame(&app, &format!("title-to-menu-{tick:03}"));
+                }
+            }
+        } else {
+            press_key_for_runtime_hotkey_app(&mut app, KeyCode::Enter);
+            northstar_wait(&mut app, 64);
+        }
         assert!(
             app.world()
                 .resource::<BevyRuntimeShell>()
@@ -1313,4 +1464,16 @@ fn northstar_reduced_motion_starts_at_still_title() {
             .is_some_and(visible_title_main_menu_ready)
     );
     assert_eq!(shell.last_error, None);
+    let menu = northstar_lcd_pixels(&app).to_vec();
+    let title = first.expect("original still title");
+    assert_eq!(menu[..92 * 640], title[..92 * 640]);
+    assert_ne!(menu[129 * 640..], title[129 * 640..]);
+    northstar_wait(&mut app, 32);
+    assert!(menu == northstar_lcd_pixels(&app));
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyX);
+    northstar_wait(&mut app, 32);
+    assert!(
+        title == northstar_lcd_pixels(&app),
+        "B restores the full still title"
+    );
 }

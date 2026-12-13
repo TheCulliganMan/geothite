@@ -69,6 +69,13 @@ For an applications menu shortcut, run sh ./install-menu.sh from this folder.
 It registers the current location for your account. No administrator access
 is needed. Run it again if you move the folder.
 
+Steam Deck
+Switch to Desktop Mode and extract the whole folder. In Steam, choose
+Add a Game > Add a Non-Steam Game and browse to the Geothite executable
+inside that folder. Return to Gaming Mode and find it under Library >
+Non-Steam. Use a Gamepad layout. Move with the D-pad or left stick,
+confirm with A, cancel with B and open the menu with Start.
+
 Updating
 Quit the game, unpack the update in a fresh folder and run the menu helper
 from the new folder. Keep the previous copy until you confirm Continue works.

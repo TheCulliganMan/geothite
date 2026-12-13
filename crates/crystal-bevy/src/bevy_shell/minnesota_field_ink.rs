@@ -1,5 +1,11 @@
-//! Four-colour ramps for Minnesota's classic outdoor tiles. The packed 8×8
-//! drawings, including all dithering and animation frames, stay intact.
+//! Minnesota's classic outdoor artwork. Animated frames and clipped priority
+//! masks always come from the pack, including in the seasonal landscapes.
+
+mod crossing;
+mod grove;
+mod landscape;
+mod prairie;
+mod winter;
 
 use std::borrow::Cow;
 
@@ -204,27 +210,49 @@ fn outdoors(map: &str, environment: Option<&str>) -> bool {
 /// Buildings sample this same sheet for the grass and stone between roofs.
 pub(super) struct Sheet<'a> {
     pub(super) tiles: Cow<'a, [BattleTransitionTile]>,
+    meadow: Option<usize>,
+    ground_ink: Vec<Option<u8>>,
+    landscape: Option<landscape::Landscape<'a>>,
+}
+
+impl<'a> Sheet<'a> {
+    fn native(tiles: &'a [BattleTransitionTile]) -> Self {
+        Self {
+            tiles: Cow::Borrowed(tiles),
+            meadow: None,
+            ground_ink: Vec::new(),
+            landscape: None,
+        }
+    }
 }
 
 pub(super) fn sheet<'a>(
-    source: &ResolvedRenderSource<'_>,
+    source: &ResolvedRenderSource<'a>,
     tiles: &'a [BattleTransitionTile],
-    layout: &[u8],
+    layout: &'a [u8],
 ) -> Sheet<'a> {
     if !outdoors(
         &source.map.map_name,
         source.map.attributes.environment.as_deref(),
     ) {
-        return Sheet {
-            tiles: Cow::Borrowed(tiles),
-        };
+        return Sheet::native(tiles);
     }
-    outdoor_sheet(
+    let mut classic = outdoor_sheet(
         &source.tileset.tileset_id,
         &source.art_key.time_of_day,
         tiles,
         layout,
-    )
+    );
+    classic.landscape = landscape::Landscape::new(source, tiles, layout);
+    if let Some(meadow) = classic.meadow
+        && let Some(colors) = classic
+            .landscape
+            .as_ref()
+            .and_then(landscape::Landscape::meadow)
+    {
+        classic.tiles.to_mut()[meadow].palette = colors;
+    }
+    classic
 }
 
 fn outdoor_sheet<'a>(
@@ -233,9 +261,7 @@ fn outdoor_sheet<'a>(
     tiles: &'a [BattleTransitionTile],
     layout: &[u8],
 ) -> Sheet<'a> {
-    let mut classic = Sheet {
-        tiles: Cow::Borrowed(tiles),
-    };
+    let mut classic = Sheet::native(tiles);
     if time == "dark" {
         return classic;
     }
@@ -248,6 +274,7 @@ fn outdoor_sheet<'a>(
             block.starts_with(&[0x1e, 0x1f, 0x1e, 0x1f]) && block.ends_with(&[0x3e, 0x3f])
         })
         .unwrap_or_default();
+    classic.ground_ink.resize(tiles.len(), None);
     for (i, tile) in tiles.iter().enumerate() {
         let pattern = pattern(bank, forest, i, tile);
         let colors = if winter {
@@ -257,41 +284,138 @@ fn outdoor_sheet<'a>(
         };
         if let Some(colors) = colors {
             classic.tiles.to_mut()[i].palette = colors;
+            if matches!(tile.palette, GREEN | NIGHT_GREEN) {
+                match pattern {
+                    Pattern::Meadow => classic.meadow = Some(i),
+                    // Dense forest already contains its own stippled shade.
+                    // Only open corners of the field drawings expose lawn.
+                    Pattern::Other if [0, 7, 56, 63].iter().any(|&p| tile.indices[p] == 0) => {
+                        classic.ground_ink[i] = Some(0);
+                    }
+                    _ => {}
+                }
+            } else if tile.palette[1..] == PINE {
+                classic.ground_ink[i] = Some(0);
+            }
         }
+    }
+    if let Some(meadow) = classic.meadow {
+        mark_ground(layout, tiles, meadow, &mut classic.ground_ink);
     }
     classic
 }
 
+fn mark_ground(
+    layout: &[u8],
+    tiles: &[BattleTransitionTile],
+    meadow: usize,
+    ground: &mut [Option<u8>],
+) {
+    let m = meadow as u8;
+    let flower_bed = [m, m, m, m, m, 3, m, 3, 3, m, 3, m, m, m, m, m];
+    for block in layout.as_chunks::<16>().0 {
+        // Night flowers keep their native petal colours. Verify the flower
+        // bed on this sheet before filling the holes in its animated frames.
+        if *block == flower_bed && ground.len() > 3 {
+            ground[3] = Some(0);
+            continue;
+        }
+        // Both orientations of the limestone foot end in a 16px strip of
+        // ink one with a dark lip. Match the entire pair in the bottom row
+        // so ordinary green fills and leaves keep their ink.
+        for pair in block[12..].as_chunks::<2>().0 {
+            let [left, right] = pair.map(usize::from);
+            let (Some(a), Some(b)) = (tiles.get(left), tiles.get(right)) else {
+                continue;
+            };
+            if !matches!(a.palette, GREEN | NIGHT_GREEN) || a.palette != b.palette {
+                continue;
+            }
+            if a.indices[8..] != [1; 56] || b.indices[8..] != [1; 56] {
+                continue;
+            }
+            if (a.indices[..8] == [2, 2, 2, 2, 2, 1, 1, 1] && b.indices[..8] == [1; 8])
+                || (a.indices[..8] == [1; 8] && b.indices[..8] == [1, 1, 1, 2, 2, 2, 2, 2])
+            {
+                ground[left] = Some(1);
+                ground[right] = Some(1);
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Paint<'a> {
+    slot: usize,
+    ground: Option<(u8, &'a BattleTransitionTile)>,
+}
+
 impl Sheet<'_> {
+    /// Resolve a static drawing at its source coordinates, even when it is
+    /// being viewed across a connection from the neighbouring map.
+    pub(super) fn place(
+        &self,
+        slot: usize,
+        glyph: u8,
+        block: u16,
+        position: [i32; 2],
+        animated: bool,
+        frame: &mut BattleTransitionTile,
+    ) -> Option<Paint<'_>> {
+        if let Some(landscape) = &self.landscape
+            && landscape.draw(position, block, glyph, animated, frame)
+        {
+            return Some(Paint { slot, ground: None });
+        }
+        self.apply(slot, glyph, frame)
+    }
+
     /// Bind colour after resolving the animation, leaving the frame and its
     /// priority mask alone. A borrowed atlas may have custom room drawings.
-    pub(super) fn apply(&self, glyph: u8, frame: &mut BattleTransitionTile) -> bool {
+    pub(super) fn apply(
+        &self,
+        slot: usize,
+        glyph: u8,
+        frame: &mut BattleTransitionTile,
+    ) -> Option<Paint<'_>> {
         let Cow::Owned(tiles) = &self.tiles else {
-            return false;
+            return None;
         };
-        let palette = tiles[usize::from(glyph)].palette;
-        if palette == frame.palette {
-            return false;
+        let i = usize::from(glyph);
+        let mut palette = tiles[i].palette;
+        let ground = self.ground_ink[i].zip(self.meadow.map(|id| &tiles[id]));
+        if let Some((ink, meadow)) = ground {
+            // Battle flashes have only four inks. Keep the base lawn colour
+            // there and the full meadow texture on the scrolling surface.
+            palette[usize::from(ink)] = meadow.palette[0];
+        } else if palette == frame.palette {
+            return None;
         }
         frame.palette = palette;
-        true
+        Some(Paint { slot, ground })
     }
 }
 
 /// The base and priority layers use identical inks. Keep the clipped alpha
 /// mask in the latter, including the holes between individual grass blades.
-pub(super) fn blit(slots: &[usize], tiles: &[BattleTransitionTile], data: &mut [u8]) {
+pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &mut [u8]) {
     let width = CLASSIC_SCROLL_TILES_X as usize;
-    for &slot in slots {
+    for &Paint { slot, ground } in slots {
         let tile = &tiles[slot];
         let left = slot % width * 8;
         let top = slot / width * 8;
         for (y, row) in tile.indices.as_chunks::<8>().0.iter().enumerate() {
             let start = ((top + y) * width * 8 + left) * 4;
             let (pixels, _) = data[start..start + 32].as_chunks_mut::<4>();
-            for (&ink, dst) in row.iter().zip(pixels) {
+            for (x, (&ink, dst)) in row.iter().zip(pixels).enumerate() {
                 if dst[3] != 0 {
-                    dst[..3].copy_from_slice(&tile.palette[usize::from(ink)]);
+                    let color = match ground {
+                        Some((clear, meadow)) if ink == clear => {
+                            meadow.palette[usize::from(meadow.indices[y * 8 + x])]
+                        }
+                        _ => tile.palette[usize::from(ink)],
+                    };
+                    dst[..3].copy_from_slice(&color);
                 }
             }
         }
@@ -309,9 +433,89 @@ mod tests {
 
     use super::super::load_tileset_art;
     use super::{
-        BattleTransitionTile, CLASSIC_SCROLL_TILES_X, GREEN, PINE, Pattern, WATER, blit,
-        field_palette, outdoor_sheet, outdoors, palette, pattern, winter_palette,
+        BattleTransitionTile, CLASSIC_SCROLL_TILES_X, GREEN, NIGHT_GREEN, PINE, Paint, Pattern,
+        WATER, blit, field_palette, outdoor_sheet, outdoors, palette, pattern, winter_palette,
     };
+
+    #[test]
+    fn trees_and_cliff_feet_reveal_the_same_meadow_in_both_directions() {
+        let width = CLASSIC_SCROLL_TILES_X as usize;
+        for (time, palette) in [("day", GREEN), ("morn", GREEN), ("nite", NIGHT_GREEN)] {
+            let mut tiles = vec![
+                BattleTransitionTile {
+                    indices: [1; 64],
+                    palette,
+                    priority_from_row: None,
+                };
+                8
+            ];
+            // The packed lawn has 37, 24 and 3 pixels of its first three inks.
+            tiles[5].indices[0..3].fill(2);
+            tiles[5].indices[27..].fill(0);
+            tiles[1].indices[0..5].fill(2);
+            tiles[2].indices[3..8].fill(2);
+            tiles[4].indices.fill(0);
+            tiles[4].indices[10..20].fill(3);
+            tiles[4].priority_from_row = Some(4);
+            let mut layout = [5; 16];
+            layout[12..].copy_from_slice(&[1, 0, 0, 2]);
+            let sheet = outdoor_sheet("johto", time, &tiles, &layout);
+            let mut frames = tiles.clone();
+            let mut paints = Vec::new();
+            for id in [0, 1, 2, 4, 5, 6] {
+                paints.push(
+                    sheet
+                        .apply(id, id as u8, &mut frames[id])
+                        .expect("field ink"),
+                );
+                assert_eq!(frames[id].indices, tiles[id].indices);
+                assert_eq!(frames[id].priority_from_row, tiles[id].priority_from_row);
+            }
+            let mut data = vec![255; width * 64 * 4];
+            blit(&paints, &frames, &mut data);
+            let pixel = |id, p| {
+                let start = ((p / 8 * width + id) * 8 + p % 8) * 4;
+                &data[start..start + 3]
+            };
+            for p in 0..64 {
+                for id in [0, 1, 2, 4] {
+                    let ink = frames[id].indices[p];
+                    if ink == u8::from(id != 4) {
+                        assert_eq!(pixel(id, p), pixel(5, p), "{id} at {p}, {time}");
+                    } else {
+                        assert_eq!(pixel(id, p), frames[id].palette[usize::from(ink)]);
+                    }
+                }
+                assert_eq!(pixel(6, p), frames[6].palette[1], "unrelated solid fill");
+            }
+        }
+    }
+
+    #[test]
+    fn night_flowers_use_current_frame_ink_over_the_meadow() {
+        let mut tiles = vec![
+            BattleTransitionTile {
+                indices: [0; 64],
+                palette: NIGHT_GREEN,
+                priority_from_row: None,
+            };
+            6
+        ];
+        tiles[5].indices[..24].fill(1);
+        tiles[5].indices[24..27].fill(2);
+        tiles[3].palette = [[12; 3], [80; 3], [150; 3], [200; 3]];
+        let bed = [5, 5, 5, 5, 5, 3, 5, 3, 3, 5, 3, 5, 5, 5, 5, 5];
+        let sheet = outdoor_sheet("johto", "nite", &tiles, &bed);
+        let mut flower = tiles[3].clone();
+        flower.indices[1] = 2;
+        let paint = sheet.apply(0, 3, &mut flower).expect("flower bed");
+        let mut data = vec![255; CLASSIC_SCROLL_TILES_X as usize * 64 * 4];
+        blit(&[paint], &[flower], &mut data);
+        assert_eq!(data[..3], sheet.tiles[5].palette[1]);
+        assert_eq!(data[4..7], tiles[3].palette[2]);
+        let other = outdoor_sheet("johto", "nite", &tiles, &[3; 16]);
+        assert!(other.apply(0, 3, &mut tiles[3].clone()).is_none());
+    }
 
     #[test]
     fn colour_binding_preserves_the_current_wave_and_priority_mask() {
@@ -325,13 +529,13 @@ mod tests {
         animated.indices = std::array::from_fn(|i| (i % 4) as u8);
         let wave = animated.indices;
         let sheet = outdoor_sheet("johto", "day", &atlas, &[]);
-        assert!(sheet.apply(0, &mut animated));
+        assert!(sheet.apply(0, 0, &mut animated).is_some());
         assert_ne!(animated.palette, WATER);
         assert_eq!(animated.indices, wave);
         assert_eq!(animated.priority_from_row, Some(4));
         let palette = animated.palette;
         let dark = outdoor_sheet("johto", "dark", &atlas, &[]);
-        assert!(!dark.apply(0, &mut animated));
+        assert!(dark.apply(0, 0, &mut animated).is_none());
         assert_eq!(animated.palette, palette);
     }
 
@@ -377,7 +581,14 @@ mod tests {
         };
         let mut data = vec![255; CLASSIC_SCROLL_TILES_X as usize * 64 * 4];
         data[32..36].fill(0);
-        blit(&[1], &[tile.clone(), tile], &mut data);
+        blit(
+            &[Paint {
+                slot: 1,
+                ground: None,
+            }],
+            &[tile.clone(), tile],
+            &mut data,
+        );
         assert_eq!(&data[28..36], &[255, 255, 255, 255, 0, 0, 0, 0]);
         assert_eq!(&data[36..39], &tall[1]);
         assert_eq!(data[39], 255);
@@ -425,7 +636,7 @@ mod tests {
             let classic = outdoor_sheet(bank, time, &art.transition_tiles, &art.metatile_layout);
             for (i, tile) in art.transition_tiles.iter().enumerate() {
                 let mut rendered = tile.clone();
-                classic.apply(u8::try_from(i)?, &mut rendered);
+                classic.apply(i, u8::try_from(i)?, &mut rendered);
                 assert_eq!(rendered.indices, tile.indices, "{time} tile {i:#04x}");
                 assert_eq!(rendered.priority_from_row, tile.priority_from_row);
                 assert_eq!(classic.tiles[i].indices, tile.indices);

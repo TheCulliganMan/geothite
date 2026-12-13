@@ -16,10 +16,21 @@ use super::minnesota_atlas_routes;
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(super) struct Area {
     pub name: String,
-    pub x: i16,
-    pub y: i16,
+    /// The shared atlas cursor distinguishes roads and places that occupy
+    /// the same town-map tile, including the preserve and Boundary Waters.
+    pub atlas_cursor: usize,
     pub method: String,
     pub time: &'static str,
+}
+
+impl Area {
+    pub(super) fn availability(&self) -> &'static str {
+        if self.time.is_empty() {
+            "ALL DAY"
+        } else {
+            self.time
+        }
+    }
 }
 
 const TIMES: [TimeOfDay; 3] = [TimeOfDay::Morning, TimeOfDay::Day, TimeOfDay::Night];
@@ -229,10 +240,7 @@ pub(super) fn collect(
                             "PINE_PORTAGE_SOUTH" => "SOUTH PINE PORTAGE".into(),
                             id => id.replace('_', " "),
                         };
-                        rows.insert(
-                            (name, stop.landmark.x, stop.landmark.y, method.to_owned()),
-                            ALL,
-                        );
+                        rows.insert((name, cursor, method.to_owned()), ALL);
                     }
                 }
             }
@@ -247,12 +255,7 @@ pub(super) fn collect(
         let mut add = |method: &str, time: u8| {
             if time != 0 {
                 *rows
-                    .entry((
-                        name.clone(),
-                        stop.landmark.x,
-                        stop.landmark.y,
-                        method.to_owned(),
-                    ))
+                    .entry((name.clone(), cursor, method.to_owned()))
                     .or_insert(0) |= time;
             }
         };
@@ -358,10 +361,9 @@ pub(super) fn collect(
     }
     Ok(rows
         .into_iter()
-        .map(|((name, x, y, method), times)| Area {
+        .map(|((name, atlas_cursor, method), times)| Area {
             name,
-            x,
-            y,
+            atlas_cursor,
             method,
             time: time_label(times),
         })

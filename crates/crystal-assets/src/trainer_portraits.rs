@@ -1,0 +1,267 @@
+//! Shared color portraits for unmodified Minnesota trainer banks.
+
+use sha2::{Digest, Sha256};
+
+use crate::cast_pixels;
+
+struct Revision {
+    id: &'static str,
+    hashes: [[u8; 32]; 2],
+    art: &'static [u8],
+}
+
+const REVISIONS: &[Revision] = include!(concat!(env!("OUT_DIR"), "/trainer_portraits.rs"));
+
+// The first Cast edition included opaque paper under arms and in props,
+// and transparent ink on clothing. Match the decoded RGBA, including
+// alpha, so an author's own corrections always take priority.
+fn original_color(id: &str, rgba: &[u8]) -> bool {
+    let expected = match id {
+        "mn_elite_fern" => "c0439c9d8c7e552d787e595f7e98e31394d6230b7be847e5b80ec698d0abbd62",
+        "mn_elite_halden" => "994e10c86d206e04d757e11feae4bec73ed2cde267c2859c2b4183b484cb999b",
+        "mn_elite_veil" => "51ea84c1cee9b4c348a75d07a3457014e60b407463d4c22059770689def37a5b",
+        "mn_leader_avrin" => "2d844e801907943c195b1c5f384490bac996ecd51c2b193c2d9877743aaf3d06",
+        "mn_leader_brannic" => "c5df8c3c3c6f15346d3ad5602a19da748d73760ef11dda3a8aff1f019e677103",
+        "mn_leader_orlis" => "0ec064e92f53d9887eb63389446e8e84adc96c14ee2849f814ad05017d4e6aec",
+        "mn_leader_sivren" => "f543ccbd8fdc970ebe093ccfc4e202d7992b3c2556a628309af2bff036921349",
+        "mn_leader_torven" => "339194dd5a7a83a70c3f3a13fc93e0d623e403c804449d48d1328bdb2ce9266e",
+        "mn_leader_varel" => "85fe41c483e87fdd63cb13a31dc4feb345769ad3642307f4403c0dfc6507fa64",
+        "mn_portrait_beauty" => "5343c27040019c0eb8edf1f9edeea7cea939336d717bd810ca0cbff6d7796002",
+        "mn_portrait_bird_keeper" => {
+            "ed8ca935e022a6437fa7113b848393edbb5ee1a3ca4084943638dbc87d9a5dcb"
+        }
+        "mn_portrait_boarder" => "5d2f7d8da075f419705506d7ebed01934e2624f5d5ddcbb5c0d30a8694c1247a",
+        "mn_portrait_bug_catcher" => {
+            "d0b02044044782901eb3b22541b8636bf2cddf2d71d6648b8fc3ef0e08166947"
+        }
+        "mn_portrait_city_cyclist_f" => {
+            "36c5815115723d1c5d9fa05aa1163f1cc3d4c2ffe616511247b484ee92b68da8"
+        }
+        "mn_portrait_city_cyclist_m" => {
+            "c5740c7dbef5c0c8c818f401b3f9d1464e2674a490bc67a3ff6e77d7a3d4880d"
+        }
+        "mn_portrait_cooltrainer_m" => {
+            "4f93ddccabe4219b605685fb1ab08d8aec5d538e17a0f82792b069aa2acd7806"
+        }
+        "mn_portrait_firebreather" => {
+            "21ce3437e2d6a6b1d3b81bf7fc80d749717ceab9643ba8da17a69950de1b0d91"
+        }
+        "mn_portrait_fisher" => "a91a7f7bda11833450786dde47250573ab065f0cb2fe1807bbbc43560fd61b4f",
+        "mn_portrait_gentleman" => {
+            "3478de2121d1c32046094a8bfebc2f90f56b4f966f6e5d838ef49ec862bb445a"
+        }
+        "mn_portrait_ice_enforcer" => {
+            "6f74a82dc90ef673da30485307f934d7e7f2a9e723d81cf14962ae31a32143d1"
+        }
+        "mn_portrait_ice_operative" => {
+            "09b1624149deb010851b6758b3de72d07683ffcf8aa30dffa3c7abae9542ed01"
+        }
+        "mn_portrait_juggler" => "5500b81876d5c88f2951ccc084049694d800cc363fc69dab603ec75324d8c750",
+        "mn_portrait_lass" => "1fcef405bef1dd3acbd96cc1fe0b983741c3127dfaf5798440f1c5dcca3a301f",
+        "mn_portrait_lode" => "a764815ccd2c7cf5c182b339c59aab195c4bd2701a868317930b2fa718223883",
+        "mn_portrait_officer" => "54082760acc9ab6445a432674a8b15a7b80f1ef3d3701951104d251acf9f7d5c",
+        "mn_portrait_picnicker" => {
+            "7e38a4a25ec782292b3a73003ad87655d6e861bf9838dd4d955eb92525c2a6a3"
+        }
+        "mn_portrait_pokefan_f" => {
+            "e21cfa05d2139e6b0ef39c743084088051f5f7764aefb204644667a8d816929e"
+        }
+        "mn_portrait_pokefan_m" => {
+            "fa05445cdf963687659f148b7657e734367a01e9be28ea95de43fc7a7646bbe0"
+        }
+        "mn_portrait_pokemaniac" => {
+            "d4cb32195ea8cb3e6f76cc9ccfbf9ffb57b75d08c362731413a6ce55a30d98f8"
+        }
+        "mn_portrait_sailor" => "34f9cab21bb8980a00ceda64a6b31ad8f97d72799abd26f82e45bb79aae8fc83",
+        "mn_portrait_schoolboy" => {
+            "fbcf19d8c6f0acf8c9d6d68244ab1a5d9a7ee7f75d55156f32e6b20b77cdff39"
+        }
+        "mn_portrait_scientist" => {
+            "4d95e056031c3ce2237e675399914fb7565533be68c8fd565113170b154f749d"
+        }
+        "mn_portrait_super_nerd" => {
+            "484bbfda717e0cab89afca830d2c0bdd35077542f136d3811ef00f68edff639a"
+        }
+        "mn_portrait_teacher" => "bd020b88f018a8dabaa7a14e044c55ea124e8e9463ddedb0cdaf2c9846a17184",
+        "mn_portrait_youngster" => {
+            "2f00a0d92197614b56a577e598b943c81c4deb06168020f86d4f25e8d598539f"
+        }
+        "mn_rival_reed" => "106b3a6db4060cda1b5f9951d31fda8911690c9f56b28f2837a4558f251ffc37",
+        "mn_timekeeper" => "094429482ec417dba8cf4ee21d5b36417c983f3757c45ed3dd8a8c406ffc6458",
+        _ => return false,
+    };
+    format!("{:x}", Sha256::digest(rgba)) == expected
+}
+
+/// Refresh an original 56×56 Minnesota trainer portrait in place.
+///
+/// Pass the filename stem, the decoded RGBA image and the expanded palette
+/// for four-ink banks, or `None` for a color companion. Only exact predecessors
+/// are replaced. Returns `false` without changing a custom drawing, palette
+/// or mask. Professor Tamarack uses [crate::tamarack_art::Sheet].
+///
+/// # Panics
+/// Panics if the bundled replacement fails its identity or pixel-grid checks.
+pub fn refresh(stem: &str, rgba: &mut [u8], palette: Option<&[[u8; 3]; 4]>) -> bool {
+    if rgba.len() != 56 * 56 * 4 {
+        return false;
+    }
+    let id = match stem {
+        "mn_city_cyclist_f" => "mn_portrait_city_cyclist_f",
+        "mn_city_cyclist_m" => "mn_portrait_city_cyclist_m",
+        other => other,
+    };
+    let Ok(index) = REVISIONS.binary_search_by_key(&id, |revision| revision.id) else {
+        return false;
+    };
+    let revision = &REVISIONS[index];
+    let original = if let Some(palette) = palette {
+        let hash: [u8; 32] = Sha256::new()
+            .chain_update(palette.as_flattened())
+            .chain_update(&rgba[..])
+            .finalize()
+            .into();
+        revision.hashes.contains(&hash)
+    } else {
+        original_color(id, rgba)
+    };
+    if !original {
+        return false;
+    }
+    let pixels = cast_pixels::portrait(id, revision.art).expect("validated trainer portrait");
+    rgba.copy_from_slice(pixels.as_flattened());
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::Path;
+
+    use anyhow::{Context, Result};
+
+    use super::{REVISIONS, refresh};
+    use crate::{cast_pixels, minnesota_native_npc, minnesota_pokemon_pixel_art};
+
+    #[test]
+    fn costume_whites_and_enclosed_spaces_have_distinct_alpha() -> Result<()> {
+        for (name, x, y, alpha) in [
+            ("bird_keeper", 40, 44, 0),
+            ("bird_keeper", 41, 45, 255),
+            ("bug_catcher", 33, 29, 0),
+            ("officer", 44, 36, 0),
+            ("picnicker", 29, 30, 0),
+            ("city_cyclist_f", 27, 19, 255),
+            ("city_cyclist_f", 40, 42, 0),
+            ("firebreather", 30, 29, 255),
+            ("pokefan_m", 29, 23, 255),
+            ("juggler", 27, 40, 255),
+        ] {
+            let id = format!("mn_portrait_{name}");
+            let revision = REVISIONS
+                .iter()
+                .find(|r| r.id == id)
+                .context("trainer portrait")?;
+            let rgba = cast_pixels::portrait(&id, revision.art)?;
+            assert_eq!(rgba[y * 56 + x][3], alpha, "{id} ({x}, {y})");
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires the original CRYSTAL_CAST_PACK"]
+    fn released_cast_repairs_only_white_ink_and_empty_space() -> Result<()> {
+        let path = std::env::var_os("CRYSTAL_CAST_PACK").context("original Cast pack")?;
+        let pack = crate::read_verified_compiled_game_pack(path)?;
+        let mut corrected = 0;
+        let mut opened = 0;
+        let mut restored = 0;
+        for revision in REVISIONS {
+            let id = revision.id;
+            let key = format!("gfx/trainers/{id}.color.png");
+            let bytes = pack.runtime_files().get(&key).context(key)?;
+            let mut image = image::load_from_memory(bytes)?.into_rgba8();
+            let original = image.clone();
+            image.get_pixel_mut(0, 0)[3] = 255;
+            assert!(!refresh(id, &mut image, None), "{id} custom mask");
+            image.get_pixel_mut(0, 0)[3] = 0;
+            corrected += usize::from(refresh(id, &mut image, None));
+            let expected = cast_pixels::portrait(id, revision.art)?;
+            assert_eq!(image.as_raw().as_slice(), expected.as_flattened(), "{id}");
+            assert!(!refresh(id, &mut image, None), "{id} already current");
+            for (old, new) in original.pixels().zip(image.pixels()) {
+                if old == new {
+                    continue;
+                }
+                let ink = match (old[3], new[3]) {
+                    (255, 0) => {
+                        opened += 1;
+                        old
+                    }
+                    (0, 255) => {
+                        restored += 1;
+                        new
+                    }
+                    _ => anyhow::bail!("{id} changed visible color"),
+                };
+                assert!(
+                    ink.0[..3].iter().all(|c| *c >= 225),
+                    "{id} changed dark ink"
+                );
+            }
+        }
+        assert_eq!((corrected, opened, restored), (37, 259, 107));
+        Ok(())
+    }
+
+    fn check_revision(source: &Path, stem: &str, expected: &[u8]) -> Result<()> {
+        let art = fs::read_to_string(source)?;
+        let files = minnesota_native_npc::compile(&art, None)?;
+        let prefix = format!("gfx/trainers/{stem}");
+        let bytes = &files[&format!("{prefix}.gbcpal")];
+        let words = std::array::from_fn(|i| u16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]));
+        let palette: [[u8; 3]; 4] = minnesota_pokemon_pixel_art::colored(&[0, 1, 2, 3], words)
+            .try_into()
+            .expect("four inks");
+        let mut rgba = image::load_from_memory(&files[&format!("{prefix}.png")])?.into_rgba8();
+        let mut recolored = palette;
+        recolored[1][0] ^= 1;
+        assert!(
+            !refresh(stem, &mut rgba, Some(&recolored)),
+            "{stem} palette edit"
+        );
+        rgba.get_pixel_mut(0, 0)[3] = 0;
+        assert!(
+            !refresh(stem, &mut rgba, Some(&palette)),
+            "{stem} explicit mask"
+        );
+        rgba.get_pixel_mut(0, 0)[3] = 255;
+        assert!(refresh(stem, &mut rgba, Some(&palette)), "{stem} original");
+        assert_eq!(rgba.as_raw().as_slice(), expected, "{stem} color art");
+        Ok(())
+    }
+
+    #[test]
+    fn indexed_cast_and_original_cyclists_match_only_their_own_color_portraits() -> Result<()> {
+        let npcs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../planning/minnesota/npcs");
+        assert_eq!(REVISIONS.len(), 50);
+        for revision in REVISIONS {
+            let id = revision.id;
+            let expected = cast_pixels::portrait(id, revision.art)?;
+            let indexed = npcs.join(format!("northstar-v01/cast/{id}.json"));
+            check_revision(&indexed, id, expected.as_flattened())?;
+            let (old_id, original) = match id {
+                "mn_portrait_city_cyclist_m" => {
+                    ("mn_city_cyclist_m", "01-commuter/native-pixels-v2.json")
+                }
+                "mn_portrait_city_cyclist_f" => {
+                    ("mn_city_cyclist_f", "02-city-rider/native-pixels-v1.json")
+                }
+                _ => continue,
+            };
+            let path = npcs.join("city-cyclists-v01").join(original);
+            check_revision(&path, old_id, expected.as_flattened())?;
+        }
+        Ok(())
+    }
+}

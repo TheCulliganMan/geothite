@@ -6,6 +6,7 @@ use std::io::{self, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::rc::Rc;
 
+pub use crystal_core::multiplayer::LINK_PROTOCOL_VERSION as LINK_FRAME_VERSION;
 use crystal_core::multiplayer::{
     BattleActionFrame, BattleRngState, CommandChecksumResult, DeterministicInputJournalFrame,
     DeterministicReplayBundle, LinkBattleRngFrame, LinkByteFrame, LinkClockSyncFrame,
@@ -27,7 +28,6 @@ pub mod hosted;
 pub mod meshtastic;
 
 const LINK_FRAME_MAGIC: &[u8; 8] = b"CRYSLINK";
-pub const LINK_FRAME_VERSION: u16 = 2;
 pub const DEFAULT_MAX_FRAME_BYTES: usize = 64 * 1024;
 const VERSION_OFFSET: usize = LINK_FRAME_MAGIC.len();
 const LENGTH_OFFSET: usize = VERSION_OFFSET + 2;
@@ -2269,12 +2269,23 @@ mod tests {
     #[test]
     fn binary_link_frame_round_trips_trade_messages() {
         let codec = session_codec();
-        let offer = LinkMessage::TradeOffer(
-            TradeOffer::new("trade-1", 1, 0, pokemon("PIKACHU", Some("MASTER_BALL")))
-                .expect("offer"),
-        );
-        let offer_frame = codec.encode(&offer).expect("encode offer");
+        let mut offered = pokemon("PIKACHU", Some("MASTER_BALL"));
+        offered.capture_ball_id = Some("GREAT_BALL".to_owned());
+        let offer =
+            LinkMessage::TradeOffer(TradeOffer::new("trade-1", 1, 0, offered).expect("offer"));
+        let mut offer_frame = codec.encode(&offer).expect("encode offer");
         assert_eq!(codec.decode(&offer_frame).expect("decode offer"), offer);
+
+        // A v2 peer used a different positional Pokémon layout. Stop at the
+        // frame header before interpreting any of its party or trade data.
+        offer_frame[VERSION_OFFSET..LENGTH_OFFSET].copy_from_slice(&2_u16.to_be_bytes());
+        assert_eq!(
+            codec.decode(&offer_frame),
+            Err(TransportError::VersionMismatch {
+                expected: LINK_FRAME_VERSION,
+                actual: 2,
+            })
+        );
 
         let confirmation = LinkMessage::TradeConfirmation(
             TradeConfirmation::new("trade-1", 1, true).expect("confirmation"),

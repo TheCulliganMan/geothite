@@ -23,7 +23,8 @@ pub use recovery::{
 
 const SAVE_MAGIC: &[u8; 12] = b"CRYSTALSAVE\0";
 pub const SAVE_EXTENSION: &str = "crystalsave";
-pub const SAVE_FORMAT_VERSION: u16 = 28;
+pub const SAVE_FORMAT_VERSION: u16 = 29;
+const PRE_CAPTURE_BALL_SAVE_VERSION: u16 = 28;
 const SIX_CHOICE_APPEARANCE_SAVE_VERSION: u16 = 27;
 const PRE_PLAYER_APPEARANCE_SAVE_VERSION: u16 = 26;
 const PRE_REGIONAL_DAY_CARE_SAVE_VERSION: u16 = 25;
@@ -66,6 +67,22 @@ pub(crate) fn with_v25_day_care_wire<T>(operation: impl FnOnce() -> T) -> T {
 
 pub(crate) fn omit_legacy_appearance(_: &Option<PlayerAppearance>) -> bool {
     SAVE_WIRE_VERSION.get() <= PRE_PLAYER_APPEARANCE_SAVE_VERSION
+}
+
+pub(crate) fn omit_legacy_capture_ball(_: &Option<String>) -> bool {
+    SAVE_WIRE_VERSION.get() <= PRE_CAPTURE_BALL_SAVE_VERSION
+}
+
+pub(crate) fn deserialize_capture_ball<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    // Pre-v29 saves have no option byte between caught data and mail.
+    if !deserializer.is_human_readable() && SAVE_WIRE_VERSION.get() <= PRE_CAPTURE_BALL_SAVE_VERSION
+    {
+        return Ok(None);
+    }
+    Deserialize::deserialize(deserializer)
 }
 
 // The v27 option held six consecutive bytes. Keep the original order here
@@ -1114,6 +1131,7 @@ fn read_save_game_bytes(
             | PRE_REGIONAL_DAY_CARE_SAVE_VERSION
             | PRE_PLAYER_APPEARANCE_SAVE_VERSION
             | SIX_CHOICE_APPEARANCE_SAVE_VERSION
+            | PRE_CAPTURE_BALL_SAVE_VERSION
     ) {
         return Err(SaveError::UnsupportedVersion(version));
     }
@@ -1338,6 +1356,31 @@ mod tests {
 
     fn test_save(state: GameState, modpack: SaveModpackIdentity) -> SaveGame {
         SaveGame::new(state, modpack, pack_content_hash().to_string()).expect("test save")
+    }
+
+    fn assert_invalid_save_identifier(save: &SaveGame, id: &str) {
+        let error = encode_save_game_bytes(save).expect_err("invalid ID must prevent writing");
+        assert!(
+            matches!(error, SaveError::InvalidState(ref message) if message.contains(id)),
+            "{error}"
+        );
+
+        // The writer rejects invalid state. Frame a malformed payload directly
+        // so the reader must check the identifier even with a valid frame hash.
+        let payload = bincode::serde::encode_to_vec(save, save_binary_config()).expect("payload");
+        let mut bytes = Vec::from(*SAVE_MAGIC);
+        bytes.extend_from_slice(&SAVE_FORMAT_VERSION.to_be_bytes());
+        bytes.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        bytes.extend_from_slice(&fnv1a32_bytes(&payload).to_be_bytes());
+        bytes.extend_from_slice(&payload);
+        let error = read_save_game_bytes_for_modpack(
+            &bytes,
+            "slot.crystalsave",
+            save.metadata.modpack(),
+            save.metadata.pack_content_hash(),
+        )
+        .expect_err("invalid ID must prevent loading");
+        assert!(error.to_string().contains(id), "{error}");
     }
 
     #[test]
@@ -1569,6 +1612,53 @@ mod tests {
         assert!(read_save_game_bytes(&fixture(&six_choices, true), "bad hash").is_err());
         assert!(read_save_game_bytes(&fixture(&[1, 5, 4, 7, 4, 6, 2], false), "bad hat").is_err());
         assert_eq!(SAVE_WIRE_VERSION.get(), SAVE_FORMAT_VERSION);
+    }
+
+    #[test]
+    fn binary_save_migrates_v28_and_keeps_capture_balls_in_party_and_pc() {
+        use crate::models::{BaseStats, Dv, Pokemon, PokemonSpecies};
+
+        let mut species =
+            PokemonSpecies::new_for_tests("CHIKORITA", BaseStats::new(45, 49, 65, 45, 49, 65));
+        species.int_id = 152;
+        let mut pokemon = Pokemon::new_for_tests(species, 5, Dv::default());
+        pokemon.item = Some("BERRY".to_owned());
+        let mut state = GameState::default();
+        assert!(state.storage.party.add_pokemon(pokemon.clone()));
+        assert!(state.storage.pc_boxes[0].add_pokemon(pokemon));
+        state.sync_party_from_storage();
+
+        let identity = SaveModpackIdentity::new("core", pack_content_hash()).expect("identity");
+        let mut old = test_save(state, identity.clone());
+        let version = PRE_CAPTURE_BALL_SAVE_VERSION;
+        old.format_version = version;
+        old.metadata.saved_state_hash = with_save_wire(version, || game_state_checksum(&old.state))
+            .expect("v28 checksum")
+            .hash();
+        let mut bytes = with_save_wire(version, || encode_save_game_bytes(&old))
+            .expect("encode original v28 layout");
+        bytes[SAVE_VERSION_OFFSET..SAVE_VERSION_OFFSET + 2].copy_from_slice(&version.to_be_bytes());
+        let loaded = read_save_game_bytes(&bytes, "v28").expect("upgrade a party and box");
+        assert_eq!(loaded.state, old.state);
+        assert_eq!(loaded.format_version, SAVE_FORMAT_VERSION);
+        let mut state = loaded.into_state();
+        let party = state.storage.party.pokemon[0].as_mut().expect("party");
+        let boxed = state.storage.pc_boxes[0].pokemon[0].as_mut().expect("box");
+        assert_eq!(party.capture_ball_id(), "POKE_BALL");
+        assert_eq!(boxed.capture_ball_id(), "POKE_BALL");
+        party.capture_ball_id = Some("GREAT_BALL".to_owned());
+        boxed.capture_ball_id = Some("MASTER_BALL".to_owned());
+        let mut save = test_save(state, identity);
+        let bytes = encode_save_game_bytes(&save).expect("save ball identities");
+        assert_eq!(
+            read_save_game_bytes(&bytes, "current").expect("reload"),
+            save
+        );
+        save.state.storage.pc_boxes[0].pokemon[0]
+            .as_mut()
+            .expect("box")
+            .capture_ball_id = Some("MASTER BALL".into());
+        assert_invalid_save_identifier(&save, "MASTER BALL");
     }
 
     #[test]
@@ -2910,21 +3000,7 @@ mod tests {
             matches!(error, SaveError::InvalidState(message) if message.contains("EVENT_BAD FLAG"))
         );
 
-        let bytes = { encode_save_game_bytes(&save).expect("encode framed save") };
-        let error = read_save_game_bytes_for_modpack(
-            &bytes,
-            "slot.crystalsave",
-            &expected,
-            pack_content_hash(),
-        )
-        .expect_err("binary save load must validate decoded state");
-        assert!(matches!(
-            error,
-            SaveError::Decode(_)
-                | SaveError::InvalidState(_)
-                | SaveError::StateHashMismatch { .. }
-                | SaveError::FrameMismatch { .. }
-        ));
+        assert_invalid_save_identifier(&save, "EVENT_BAD FLAG");
 
         let mut scene_save_json =
             serde_json::to_value(test_save(GameState::default(), expected.clone()))

@@ -22,6 +22,133 @@ fn fight() -> Result<VisibleShellController> {
     regional_fight(PathBuf::from(std::env::var("CRYSTAL_KEEPSAKES_PACK")?))
 }
 
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn level_up_screen_shows_the_bench_recipient_in_both_views() -> Result<()> {
+    use bevy::prelude::{Assets, Image, Sprite, Transform, With};
+    use crystal_core::models::pokemon::CalculatedStats;
+    use crystal_core::systems::experience::calculate_experience;
+
+    use super::super::{BattleCommandMarker, RenderedTilesetArt, claim_visible_battle_rewards};
+    use super::{battle_render_regression_app, save_live_battle_canvas_for_test};
+
+    let mut controller = fight()?;
+    controller.press(GameButton::B)?;
+    let shell = &mut controller.shell;
+    let mut partner = shell
+        .runtime
+        .data()
+        .create_pokemon("BIRCHIT", 9, Dv::default())?;
+    partner.experience = calculate_experience(
+        shell.runtime.growth_rates(),
+        &partner.species.growth_rate,
+        10,
+    )? - 1;
+    let state = shell.shell.session_mut().state_mut();
+    partner.original_trainer_id = state.player_id;
+    let before = CalculatedStats::from(&partner);
+    assert!(state.storage.party.add_pokemon(partner));
+    state.sync_party_from_storage();
+    let BattleMemory::Wild {
+        enemy_party,
+        enemy_pokemon,
+        ..
+    } = &mut state.battle
+    else {
+        panic!("expected a wild battle");
+    };
+    enemy_party[0].hp = 0;
+    enemy_pokemon.hp = 0;
+    mark_runtime_snapshot_dirty(shell);
+    claim_visible_battle_rewards(shell)?;
+    for _ in 0..24 {
+        if controller
+            .shell
+            .battle_level_stats
+            .front()
+            .is_some_and(|s| s.active)
+        {
+            break;
+        }
+        controller.press(GameButton::A)?;
+    }
+    let snapshot = controller.snapshot()?;
+    let recipient = &snapshot.party.slots[1].pokemon;
+    let stats = controller
+        .shell
+        .battle_level_stats
+        .front()
+        .expect("bench level");
+    assert!(stats.active && stats.frames_before_input == 0);
+    assert_eq!(stats.nickname, recipient.nickname);
+    assert_eq!(stats.frontpic, "birchit");
+    assert_eq!(
+        (stats.level_before, stats.level_after),
+        (9, recipient.level)
+    );
+    assert_eq!(stats.before, before);
+    assert_eq!(stats.after, CalculatedStats::from(recipient));
+    let mut app = battle_render_regression_app(controller.shell);
+    for modeled in [false, true]
+        .into_iter()
+        .take(if cfg!(feature = "voxel-view") { 2 } else { 1 })
+    {
+        #[cfg(feature = "voxel-view")]
+        app.insert_resource(crystal_voxel_view::VoxelViewSettings {
+            enabled: modeled,
+            ..Default::default()
+        });
+        app.update();
+        let world = app.world_mut();
+        let shell = world.resource::<BevyRuntimeShell>();
+        assert!(shell.last_error.is_none(), "{:?}", shell.last_error);
+        let art = world.resource::<RenderedTilesetArt>();
+        assert_eq!(art.portraits.enabled, modeled);
+        let texture = art.battle_panels.level_up.clone().expect("level panel");
+        let image = world
+            .resource::<Assets<Image>>()
+            .get(&texture)
+            .expect("pixels");
+        assert_eq!((image.width(), image.height()), (160, 144));
+        assert!(
+            image
+                .data
+                .as_ref()
+                .expect("RGBA")
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|p| p[3] == 255)
+        );
+        let mut sprites =
+            world.query_filtered::<(&Sprite, &Transform), With<BattleCommandMarker>>();
+        let (_, panel) = sprites
+            .iter(world)
+            .find(|(s, _)| s.image == texture)
+            .expect("visible panel");
+        assert!(
+            sprites
+                .iter(world)
+                .any(|(_, t)| t.translation.z > panel.translation.z),
+            "recipient portrait must be in front of the results"
+        );
+        let file = if modeled {
+            "level-up-3d.png"
+        } else {
+            "level-up-classic.png"
+        };
+        save_live_battle_canvas_for_test(world, file);
+    }
+    pack_input(&mut app, &[GameButton::B])?;
+    assert!(
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .battle_level_stats
+            .is_empty()
+    );
+    Ok(())
+}
+
 pub(super) fn regional_fight(path: PathBuf) -> Result<VisibleShellController> {
     let root = AssetRoot::new(path.parent().expect("Keepsakes folder"));
     let runtime = CrystalRuntime::from_loaded_compiled_pack(

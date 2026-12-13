@@ -28,6 +28,59 @@ fn kanto_family<'a>(tiles: impl Iterator<Item = &'a VisualTile>) -> bool {
     kanto
 }
 
+// The viaduct is swept before terrace fitting. Rolling stock is posed
+// afterwards and needs the same field, in source tiles, at each wheel.
+#[derive(Default)]
+pub(crate) struct RailHeights {
+    origin: Vec2,
+    datum: Option<std::sync::Arc<crystal_render_api::VisualTerraceDatum>>,
+    fallback: Option<std::sync::Arc<super::terrace_levels::Levels>>,
+    banks: [f32; 2],
+}
+
+impl RailHeights {
+    pub(crate) fn new(frame: &VisualWorldFrame, start: IVec2) -> Self {
+        let fallback =
+            (!frame.jump_ledges.is_empty() && frame.terrace_datum.is_none()).then(|| {
+                super::terrace_levels::get_for_family(
+                    &frame.jump_ledges,
+                    kanto_family(frame.tiles.iter()),
+                )
+            });
+        let mut field = Self {
+            origin: (start - frame.grid_origin).as_vec2(),
+            datum: frame.terrace_datum.clone(),
+            fallback,
+            banks: [0.; 2],
+        };
+        field.banks = crystal_render_api::glacier_line::winona_descent().map(|d| {
+            let [x, y, _] = crystal_render_api::glacier_line::sample(d);
+            field.ground(Vec2::new(x, y) * 4.)
+        });
+        field
+    }
+
+    // A bridge spans the bank. A step or hollow in the ground between
+    // its abutments must never bend the steel or throw a truck uphill.
+    pub(crate) fn deck(&self, distance: f32, absolute: Vec2) -> f32 {
+        let [top, foot] = crystal_render_api::glacier_line::winona_descent();
+        if !(top..=foot).contains(&distance) {
+            return self.ground(absolute);
+        }
+        let t = (distance - top) / (foot - top);
+        let [a, b] = self.banks;
+        a + (b - a) * (t * t * (3. - 2. * t))
+    }
+
+    pub(super) fn ground(&self, absolute: Vec2) -> f32 {
+        let p = absolute - self.origin;
+        let level = super::terrace_datum::sample(self.datum.as_deref(), p)
+            .or_else(|| self.fallback.as_ref().map(|levels| levels.height(p)))
+            .unwrap_or(0.);
+        level * crate::profile::JUMP_LEDGE_HEIGHT / SOURCE_TILE_HEIGHT
+    }
+}
+
 pub(super) fn support_correction(
     frame: &VisualWorldFrame,
     cell: bevy::prelude::UVec2,

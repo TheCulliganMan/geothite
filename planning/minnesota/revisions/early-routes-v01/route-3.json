@@ -1,0 +1,110 @@
+[
+  {
+    "number": 5, "name": "INGA", "trainer_class": "PICNICKER", "sprite": "SPRITE_LASS",
+    "tile": [15, 12], "facing": "RIGHT",
+    "party": [["RICELING", 9]],
+    "seen": ["See that reed?", "It's on my team."],
+    "won": ["You spotted us!"],
+    "lost": ["Good hiding,", "RICELING!"],
+    "after": ["On calm days,", "one reed waves."]
+  },
+  {
+    "number": 6, "name": "ULF", "trainer_class": "BUG_CATCHER", "sprite": "SPRITE_BUG_CATCHER",
+    "tile": [22, 10], "facing": "UP",
+    "party": [["TESSLARV", 9], ["VELVAWN", 9]],
+    "seen": ["I brought three", "lucky pebbles."],
+    "won": ["Who took the", "striped one?"],
+    "lost": ["Three for three!"],
+    "after": ["Oh, TESSLARV put", "it on its case."]
+  },
+  {
+    "number": 7, "name": "RUNA", "trainer_class": "LASS", "sprite": "SPRITE_LASS",
+    "tile": [27, 6], "facing": "DOWN",
+    "party": [["HISSIP", 9]],
+    "seen": ["On the whistle,", "we battle!"],
+    "won": ["That was quick!", "Still got steam?"],
+    "lost": ["Hear that hiss?", "That's my ace!"],
+    "after": ["I used to carry", "a real whistle."]
+  },
+  {
+    "number": 8, "name": "WEZ", "trainer_class": "CAMPER", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [38, 8], "facing": "LEFT",
+    "party": [["MUDNIP", 10], ["CHORIP", 10]],
+    "seen": ["My boot croaked.", "Guess who's in it!"],
+    "won": ["Out you come,", "little guy."],
+    "lost": ["One boot to go!"],
+    "after": ["MUDNIP gets the", "left one."]
+  },
+  {
+    "number": 9, "name": "MAGDA", "trainer_class": "POKEFANF", "sprite": "SPRITE_POKEFAN_F",
+    "tile": [32, 42], "facing": "LEFT",
+    "party": [["TAPDUCK", 10], ["RICELING", 10]],
+    "seen": ["Duck, duck...", "GRAY DUCK!"],
+    "won": ["You caught me!"],
+    "lost": ["Made it back to", "my spot!"],
+    "after": ["TAPDUCK picks me", "every time."]
+  },
+  {
+    "number": 10, "name": "GUNNAR", "trainer_class": "HIKER", "sprite": "SPRITE_POKEFAN_M",
+    "tile": [40, 39], "facing": "LEFT",
+    "party": [["LOOBIT", 10], ["HISSIP", 10]],
+    "seen": ["I can do a loon", "call. You ready?"],
+    "won": ["Ahem. Wrong key."],
+    "lost": ["A perfect duet!"],
+    "after": ["LOOBIT taught me", "on a foggy dawn."]
+  },
+  {
+    "number": 11, "name": "NEVE", "trainer_class": "PICNICKER", "sprite": "SPRITE_LASS",
+    "tile": [26, 28], "facing": "DOWN",
+    "party": [["VELVAWN", 11]],
+    "seen": ["Hold up! VELVAWN", "wants a turn."],
+    "won": ["You earned that", "little bow."],
+    "lost": ["Look at her go!"],
+    "after": ["She was so shy", "last spring."]
+  },
+  {
+    "number": 12, "name": "KAJ", "trainer_class": "SCHOOLBOY", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [21, 30], "facing": "UP",
+    "party": [["PODLET", 10], ["SCUTLET", 11]],
+    "seen": ["I mark each bout", "on my river map."],
+    "won": ["A gold star goes", "right here!"],
+    "lost": ["My first blue X!"],
+    "after": ["SCUTLET knows", "the river bottom."]
+  },
+  {
+    "number": 13, "name": "JONI", "trainer_class": "LASS", "sprite": "SPRITE_LASS",
+    "tile": [13, 32], "facing": "RIGHT",
+    "party": [["CHORIP", 11], ["TESSLARV", 11]],
+    "seen": ["CHORIP sings.", "I do percussion."],
+    "won": ["I dropped my", "spoons!"],
+    "lost": ["One more verse!"],
+    "after": ["The cave makes", "us sound huge."]
+  },
+  {
+    "number": 14, "name": "SVEN", "trainer_class": "HIKER", "sprite": "SPRITE_POKEFAN_M",
+    "tile": [10, 23], "facing": "LEFT",
+    "party": [["DRIPTIP", 11], ["VELVAWN", 11]],
+    "seen": ["Ever race a rock?", "Give us a start!"],
+    "won": ["You lapped us."],
+    "lost": ["We took the hill!"],
+    "after": ["Downhill, I can", "barely keep up."]
+  },
+  {
+    "number": 15, "name": "SUKI", "trainer_class": "POKEFANF", "sprite": "SPRITE_POKEFAN_F",
+    "tile": [11, 11], "facing": "LEFT",
+    "party": [["MUDNIP", 11], ["TAPDUCK", 12]],
+    "seen": ["Which one left", "these tracks?"],
+    "won": ["Wait. Those are", "my sandals."],
+    "lost": ["We threw you off!"],
+    "after": ["TAPDUCK walks", "right in my steps."]
+  },
+  {
+    "number": 16, "name": "LUKA", "trainer_class": "YOUNGSTER", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [22, 15], "facing": "LEFT",
+    "party": [["ZAPSAP", 12], ["RICELING", 12]],
+    "seen": ["Feel that spark?", "I grew it myself!"],
+    "won": ["Oof. My hair's", "standing up."],
+    "lost": ["That's my beet!"],
+    "after": ["Dad grows acres.", "I grew just one."]
+  }
+]

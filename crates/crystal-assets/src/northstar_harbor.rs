@@ -10,7 +10,7 @@ use crate::{
     CompiledGamePack, LoadedCompiledGamePack, ModpackAudioManifest, northstar_journey_revision,
 };
 
-const WILDS: [(&str, &str); 2] = [
+pub(crate) const WILDS: [(&str, &str); 2] = [
     (
         "6f139f064f0190fd22806968cb7da3416ba95a27aac9718e998f6c95b202cabb",
         "2ae10109b934dde995501bce66548e1f3ea9ebebbf19532af2e9701b1c1946de",

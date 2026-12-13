@@ -422,7 +422,7 @@ pub(super) fn audit(snapshot: &mut RuntimeShellSnapshot) -> Result<()> {
             count += 1;
         }
     }
-    ensure!(count == 55);
+    ensure!(count == 56);
     for key in [
         "EVENT_MN_HOME_INTRO",
         "EVENT_MN_STARTER_RECEIVED",

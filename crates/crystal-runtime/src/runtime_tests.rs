@@ -12,6 +12,10 @@ use crystal_core::world::encounters::FieldEncounterKind;
 use crystal_core::world::fishing::ROD_OLD;
 use crystal_core::world::session::OverworldFollowState;
 
+#[cfg(test)]
+#[path = "runtime_tests/northstar_balls.rs"]
+mod northstar_ball_tests;
+
 fn repository_root_for_tests() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .ancestors()

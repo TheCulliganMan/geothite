@@ -1,6 +1,6 @@
 //! Runtime forest geometry is a bounded library, not a world-sized mesh cache.
 //! Full modeled prototypes share GPU handles and collision trees.
-//! Johto pines and Atlas conifers share render-only distant crowns.
+//! Johto pines and Atlas trees share render-only distant crowns.
 //! Placement, height, rotation, visibility and cutaway state belong to each instance.
 use crate::{
     foliage::{self, GroveFamily},
@@ -585,7 +585,7 @@ mod tests {
     use crate::mesh::SurfaceMeshData;
 
     #[test]
-    fn atlas_conifers_reduce_distant_triangles_without_moving_the_crown() {
+    fn atlas_trees_reduce_distant_triangles_without_moving_the_crown() {
         fn bounds(mesh: &SurfaceMeshData) -> (Vec3, Vec3) {
             mesh.positions.iter().fold(
                 (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
@@ -594,7 +594,18 @@ mod tests {
         }
 
         let library = Library::default();
-        for tree in [Tree::AtlasSpruce, Tree::AtlasCedar] {
+        for tree in [
+            Tree::AtlasSpruce,
+            Tree::AtlasCedar,
+            Tree::AtlasAspen,
+            Tree::AtlasMaple,
+            Tree::AtlasElm,
+            Tree::AtlasOak,
+        ] {
+            let tenths = match tree {
+                Tree::AtlasSpruce | Tree::AtlasCedar => 7,
+                _ => 9,
+            };
             let family = GroveFamily::Minnesota { tree, kanto: false };
             for &at in seeds(family) {
                 let mut prototype = TerrainMeshData::default();
@@ -608,13 +619,18 @@ mod tests {
                     family,
                 );
                 let full = prototype.solid;
-                let distant = detail.distant(&full).expect("Atlas conifer detail");
+                let distant = detail.distant(&full).expect("Atlas crown detail");
                 assert_eq!(distant.cutaway_ranges.len(), 1);
                 assert_eq!(distant.cutaway_ranges[0], 0..distant.positions.len());
                 assert_eq!(bounds(&full), bounds(&distant), "{tree:?} at {at:?}");
                 let near = occluder_fade::geometry_signature(&full, Vec::new());
                 let far = occluder_fade::geometry_signature(&distant, Vec::new());
-                assert!(far.len() * 10 <= near.len() * 7, "{tree:?} at {at:?}");
+                assert!(
+                    far.len() * 10 <= near.len() * tenths,
+                    "{tree:?} at {at:?} kept {} of {} triangles",
+                    far.len(),
+                    near.len()
+                );
                 // Match the complete vertex data, including pigment and wind.
                 assert!(far.iter().all(|tri| near.binary_search(tri).is_ok()));
 

@@ -2,6 +2,7 @@
 import {chromium} from 'playwright';
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { attachGameBridge, continueBrowserSave, observe as observeGame } from './browser-title.mjs';
 const [base, save, output] = process.argv.slice(2);
 assert.ok(base&&save&&output,'usage: node tools/browser-resume-encounters.mjs BASE_URL SAVE_FILE REPORT_JSON');
 const browser=await chromium.launch({headless:true,args:process.platform==='darwin'?['--use-angle=metal','--mute-audio']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
@@ -22,14 +23,17 @@ try {
  await page.locator('#save-games-dialog input[type=file]').setInputFiles(save);
  await page.locator('#save-games-dialog [data-confirmation]').waitFor({state:'visible'});
  await Promise.all([page.waitForEvent('load'),page.locator('#save-games-dialog [data-confirm]').click()]);
- await ready();console.log('Import reload ready');
- await page.reload();await ready();console.log('Browser reload ready'); // actual automatic BevyShellStart::LoadSave path
- await page.evaluate(async()=>{
-  const wasm=await import(new URL(__crystalRendererBundle.module,document.baseURI));
-  const {createGameBridge}=await import('/webmcp.js');window.resumeBridge=createGameBridge(wasm,{timeoutMs:60000});
- });
- const observe=()=>page.evaluate(()=>resumeBridge.execute({kind:'observe'}));
- let state=await observe();report.resumed=state;
+ const resume=async()=>{
+  await ready();
+  await attachGameBridge(page);
+  return continueBrowserSave(page);
+ };
+ const imported=await resume();console.log('Import reload ready');
+ await page.reload();
+ let state=await resume();report.resumed=state;
+ assert.equal(state.status.player_name,imported.status.player_name);
+ assert.deepEqual(state.map_info.player,imported.map_info.player);
+ const observe=()=>observeGame(page);
  assert.equal(state.map_info.name,'Route29');assert.ok(state.status.party.length,'starter survives browser reload');
  const start=state.map_info.player;
  const forward=start.facing.toLowerCase();const reverse={up:'down',down:'up',left:'right',right:'left'}[forward];
@@ -48,7 +52,7 @@ try {
  report.battle=state;assert.ok(state.observe.battle);
  assert.ok(state.observe.rendered_text.length, 'battle must reach visible presentation after arrow-only input');
  const press = async () => {
-  await page.keyboard.press('z', {delay: 80});
+  await page.keyboard.press('x', {delay: 80});
   await page.waitForTimeout(350);
   state=await observe();
  };

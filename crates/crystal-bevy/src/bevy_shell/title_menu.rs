@@ -5400,6 +5400,18 @@ fn tick_visible_title_screen(
 }
 
 fn tick_visible_title_screen_state(runtime_shell: &mut BevyRuntimeShell) {
+    // Keep the same pose clock through the wait between A and the first
+    // menu frame, including while the Continue summary owns input.
+    if !runtime_shell.options_menu_open
+        && let Some(title) = runtime_shell.title_menu.as_mut()
+        && matches!(
+            title.source_phase(),
+            VisibleTitlePhase::Teardown | VisibleTitlePhase::MainMenu
+        )
+        && let Some(opening) = title.northstar_opening.as_mut()
+    {
+        opening.tick();
+    }
     if let Some(screen) = runtime_shell.visible_continue_screen.as_mut() {
         screen.remaining_delay_frames = screen.remaining_delay_frames.saturating_sub(1);
         return;

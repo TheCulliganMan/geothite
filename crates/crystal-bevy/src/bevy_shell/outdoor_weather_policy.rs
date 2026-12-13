@@ -9,25 +9,33 @@ pub(super) struct Weather {
     pub snow: f32,
 }
 
+const WINDOW_SECONDS: u32 = 90;
+const WINDOWS_PER_CYCLE: u32 = 5;
+const FADE_SECONDS: u32 = 12;
+
 fn wet_window(window: u32) -> bool {
-    let mut seed = 1_664_525u32.wrapping_add(window.wrapping_mul(1_013_904_223));
+    // One shower per cycle. Reserve the last window for clear skies so
+    // showers cannot join across cycles, including at midnight.
+    let cycle = window / WINDOWS_PER_CYCLE;
+    let mut seed = 1_664_525u32.wrapping_add(cycle.wrapping_mul(1_013_904_223));
     seed ^= seed >> 16;
     seed = seed.wrapping_mul(0x7feb_352d);
     seed ^= seed >> 15;
-    seed.is_multiple_of(5)
+    window % WINDOWS_PER_CYCLE == seed % (WINDOWS_PER_CYCLE - 1)
 }
 
 fn rain(time: &TimeState) -> f32 {
-    // Twenty-minute weather windows use the saved/synchronized game clock.
-    // No map name, render-frame counter or gameplay RNG enters this schedule.
+    // Center a window on the hour. Connected maps and synchronized players
+    // share the same showers without consuming gameplay RNG.
     let second = u32::from(time.registers.hours) * 3600
         + u32::from(time.registers.minutes) * 60
-        + u32::from(time.registers.seconds);
+        + u32::from(time.registers.seconds)
+        + WINDOW_SECONDS / 2;
     let days = u32::from(compute_day_count(DEFAULT_RTC_ANCHOR, time.current_date));
-    let window = days * 72 + second / 1200;
+    let window = days * (86_400 / WINDOW_SECONDS) + second / WINDOW_SECONDS;
     let current = f32::from(u8::from(wet_window(window)));
     let previous = f32::from(u8::from(wet_window(window.saturating_sub(1))));
-    let blend = ((second % 1200) as f32 / 12.0).min(1.0);
+    let blend = ((second % WINDOW_SECONDS) as f32 / FADE_SECONDS as f32).min(1.0);
     previous + (current - previous) * blend
 }
 
@@ -108,11 +116,44 @@ pub(super) fn sample(
 
 #[cfg(test)]
 mod tests {
-    use super::{rain, sample};
+    use super::{FADE_SECONDS, WINDOW_SECONDS, WINDOWS_PER_CYCLE, rain, sample, wet_window};
     use crystal_core::systems::time::{GameDate, TimeState};
 
     #[test]
-    fn shower_changes_fade_and_midnight_keeps_the_previous_window() {
+    fn showers_have_a_dry_break_and_fade_in_both_directions() {
+        let mut time = TimeState::default();
+        for cycle in 0..(86_400 / WINDOW_SECONDS / WINDOWS_PER_CYCLE) {
+            let start = cycle * WINDOWS_PER_CYCLE;
+            let mut showers = 0;
+            for window in start..start + WINDOWS_PER_CYCLE {
+                if wet_window(window) {
+                    showers += 1;
+                    assert!(!wet_window(window + 1));
+                }
+            }
+            assert_eq!(showers, 1);
+        }
+        let shower = (1..=WINDOWS_PER_CYCLE * 2)
+            .find(|&window| wet_window(window))
+            .expect("a shower in the first two cycles");
+        let start = shower * WINDOW_SECONDS - WINDOW_SECONDS / 2;
+        for (offset, expected) in [
+            (0, 0.0),
+            (FADE_SECONDS / 2, 0.5),
+            (FADE_SECONDS, 1.0),
+            (WINDOW_SECONDS, 1.0),
+            (WINDOW_SECONDS + FADE_SECONDS / 2, 0.5),
+            (WINDOW_SECONDS + FADE_SECONDS, 0.0),
+        ] {
+            let second = start + offset;
+            time.registers.minutes = (second / 60) as u8;
+            time.registers.seconds = (second % 60) as u8;
+            assert_eq!(rain(&time), expected, "{offset}s after shower onset");
+        }
+    }
+
+    #[test]
+    fn midnight_keeps_the_previous_weather() {
         let mut time = TimeState::default();
         time.current_date = GameDate::new(2026, 10, 31);
         time.registers.hours = 23;
@@ -124,10 +165,6 @@ mod tests {
         time.registers.minutes = 0;
         time.registers.seconds = 0;
         assert_eq!(rain(&time), before);
-        time.registers.seconds = 6;
-        let midway = rain(&time);
-        time.registers.seconds = 12;
-        assert!((midway - (before + rain(&time)) * 0.5).abs() < f32::EPSILON);
     }
 
     #[test]

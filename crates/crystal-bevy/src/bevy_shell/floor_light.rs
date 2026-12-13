@@ -1,4 +1,5 @@
-//! Contact light on the walkable side of native walls and at the waterline.
+//! Contact light along the waterline. On land the artwork supplies its own
+//! shadows. A blocking square includes open ground around the silhouette.
 //! Sample one movement square beyond the painted view so that a stationary
 //! edge has identical shading as the camera slides across a map connection.
 
@@ -54,18 +55,8 @@ pub(super) fn open_surface(source: &ResolvedRenderSource<'_>, x: i32, y: i32) ->
     matches!(sample(source, x, y), Surface::Floor | Surface::Water)
 }
 
-impl Surface {
-    fn receives_from(self, neighbour: Self) -> bool {
-        matches!(
-            (self, neighbour),
-            (Self::Floor | Self::Water, Self::Solid) | (Self::Water, Self::Floor)
-        )
-    }
-}
-
-// Each 8px tile touches just two sides of its movement square. Deepest
-// contact falls on north and west edges. An outside corner has a short,
-// rounded falloff instead of projecting a square shadow into open ground.
+// Each 8px tile touches just two sides of its movement square.
+// Outside corners have a short, rounded falloff into the water.
 #[derive(Clone, Copy)]
 struct Edge {
     west: bool,
@@ -73,22 +64,37 @@ struct Edge {
     side: bool,
     end: bool,
     corner: bool,
-    water: bool,
 }
 
 impl Edge {
+    fn at(cells: &[Surface], x: usize, y: usize) -> Option<Self> {
+        let i = (1 + y / 2) * STRIDE + 1 + x / 2;
+        if cells[i] != Surface::Water {
+            return None;
+        }
+        let west = x.is_multiple_of(2);
+        let north = y.is_multiple_of(2);
+        let next = if west { i - 1 } else { i + 1 };
+        let row = |j| if north { j - STRIDE } else { j + STRIDE };
+        let bank = |j: usize| matches!(cells[j], Surface::Floor | Surface::Solid);
+        let side = bank(next);
+        let end = bank(row(i));
+        let corner = bank(row(next));
+        (side || end || corner).then_some(Self {
+            west,
+            north,
+            side,
+            end,
+            corner,
+        })
+    }
+
     fn strength(self, x: usize, y: usize) -> u16 {
         let u = if self.west { x } else { 7 - x };
         let v = if self.north { y } else { 7 - y };
-        let fade = |d: usize, deep: bool| -> u16 {
-            match (self.water, deep) {
-                (true, _) => [63, 34, 14, 0, 0, 0, 0, 0][d],
-                (_, true) => [52, 29, 14, 6, 0, 0, 0, 0][d],
-                _ => [29, 11, 0, 0, 0, 0, 0, 0][d],
-            }
-        };
-        let side = if self.side { fade(u, self.west) } else { 0 };
-        let end = if self.end { fade(v, self.north) } else { 0 };
+        let fade = [63, 34, 14, 0, 0, 0, 0, 0];
+        let side = if self.side { fade[u] } else { 0 };
+        let end = if self.end { fade[v] } else { 0 };
         if self.corner && !self.side && !self.end {
             return match u * u + v * v {
                 0 => 32,
@@ -161,39 +167,15 @@ pub(super) fn paint(
         }
         let x = slot % WIDTH + west.rem_euclid(2) as usize;
         let y = slot / WIDTH + north.rem_euclid(2) as usize;
-        let i = (1 + y / 2) * STRIDE + 1 + x / 2;
-        let center = cells[i];
-        if !matches!(center, Surface::Floor | Surface::Water) {
-            continue;
-        }
-        let west = x.is_multiple_of(2);
-        let north = y.is_multiple_of(2);
-        let next = if west { i - 1 } else { i + 1 };
-        let row = |j| if north { j - STRIDE } else { j + STRIDE };
-        let side = center.receives_from(cells[next]);
-        let end = center.receives_from(cells[row(i)]);
-        let corner = center.receives_from(cells[row(next)]);
-        if side || end || corner {
-            finish(
-                data,
-                slot,
-                tile,
-                Edge {
-                    west,
-                    north,
-                    side,
-                    end,
-                    corner,
-                    water: center == Surface::Water,
-                },
-            );
+        if let Some(edge) = Edge::at(&cells, x, y) {
+            finish(data, slot, tile, edge);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{BattleTransitionTile, Edge, Surface, WIDTH, finish, surface};
+    use super::{BattleTransitionTile, Edge, ROWS, STRIDE, Surface, WIDTH, finish, surface};
 
     #[test]
     fn rejected_tiles_cannot_cast_shadows_or_expose_hidden_routes() {
@@ -207,15 +189,27 @@ mod tests {
             "DOOR",
         ] {
             assert!(surface(token) == Surface::Other);
-            assert!(!Surface::Floor.receives_from(surface(token)));
-            assert!(!surface(token).receives_from(Surface::Solid));
+            let mut cells = [surface(token); STRIDE * ROWS];
+            cells[STRIDE + 1] = Surface::Water;
+            assert!(Edge::at(&cells, 0, 0).is_none());
         }
-        assert!(Surface::Water.receives_from(Surface::Floor));
-        assert!(!Surface::Floor.receives_from(Surface::Water));
     }
 
     #[test]
-    fn light_falls_off_toward_open_floor_and_preserves_alpha_and_indices() {
+    fn collision_boxes_never_outline_floor_or_grass() {
+        for token in ["WALL", "HEADBUTT_TREE", "COUNTER", "BOOKSHELF", "FLOOR"] {
+            let mut cells = [surface(token); STRIDE * ROWS];
+            for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                cells[STRIDE + 1] = Surface::Floor;
+                assert!(Edge::at(&cells, x, y).is_none(), "{token} on land");
+                cells[STRIDE + 1] = Surface::Water;
+                assert!(Edge::at(&cells, x, y).is_some(), "{token} at waterline");
+            }
+        }
+    }
+
+    #[test]
+    fn light_falls_off_toward_open_water_and_preserves_alpha_and_indices() {
         let mut data = vec![192; WIDTH * 64 * 4];
         let mut tile = BattleTransitionTile {
             priority_from_row: None,
@@ -228,7 +222,6 @@ mod tests {
             side: false,
             end: true,
             corner: false,
-            water: false,
         };
         finish(&mut data, 0, &mut tile, edge);
         let stride = WIDTH * 8 * 4;

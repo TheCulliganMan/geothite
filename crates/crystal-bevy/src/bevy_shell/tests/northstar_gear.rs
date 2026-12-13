@@ -6,10 +6,11 @@ use bevy::prelude::{ButtonInput, KeyCode};
 use crystal_core::input::GameButton::{A, B, Down, Left, Right, Select, Start, Up};
 use crystal_core::world::encounters::TimeOfDay;
 
+use super::super::northstar_journal::Section;
 use super::super::{
     PokegearPage, RuntimeShellSnapshot, StartMenuOption, VisibleShellController,
-    apply_visible_pokegear_card_controls, northstar_gear, northstar_radio,
-    visible_pokegear_menu_entries, visible_start_menu_options,
+    apply_visible_pokegear_card_controls, mark_runtime_snapshot_dirty, northstar_gear,
+    northstar_radio, visible_pokegear_menu_entries, visible_start_menu_options,
 };
 use super::keepsakes_phone::setup;
 use super::winona::press;
@@ -58,23 +59,36 @@ fn card(c: &VisibleShellController, s: &RuntimeShellSnapshot, name: &str) -> Res
 fn atlas_pins_and_clock_reminders_follow_the_real_controller() -> Result<()> {
     let mut c = open()?;
     let mut s = c.snapshot()?;
+    let phone = entries(&c)?;
+    assert!(phone.contains("CLOCK MAP [PHONE] RADIO"));
+    assert!(phone.contains("Up/Down PICK  A CALL  B CLOSE"));
     press(&mut c, Down);
     assert!(entries(&c)?.contains(">PHOTO ALBUM"));
+    assert!(entries(&c)?.contains("A VIEW"));
+    press(&mut c, A);
+    assert!(!entries(&c)?.contains("[PHONE]"), "album owns Left/Right");
+    press(&mut c, B);
     press(&mut c, Right);
     press(&mut c, Left);
     assert!(entries(&c)?.contains(">PHOTO ALBUM"));
     press(&mut c, Left);
     assert!(entries(&c)?.contains(">WINONA"));
+    assert!(entries(&c)?.contains("CLOCK [MAP] PHONE RADIO"));
+    assert!(entries(&c)?.contains("ALL 01/40"));
+    assert!(entries(&c)?.contains("A EXITS"));
     card(&c, &s, "here")?;
     press(&mut c, A);
     assert!(entries(&c)?.contains("R01 W > ROCHESTER"));
     press(&mut c, B);
     press(&mut c, Select);
-    assert!(entries(&c)?.contains("PLACES"));
+    assert!(entries(&c)?.contains("PLACES 01/20"));
     press(&mut c, Up);
     assert!(entries(&c)?.contains(">ROCHESTER"));
+    assert!(entries(&c)?.contains("PLACES 02/20"));
+    card(&c, &s, "places")?;
     press(&mut c, Select);
-    assert!(entries(&c)?.contains("ROADS"));
+    assert!(entries(&c)?.contains("ROADS 02/20"));
+    card(&c, &s, "roads")?;
     press(&mut c, Select);
     assert!(entries(&c)?.contains("ALL"));
     for _ in 0..c.shell.minnesota_atlas.len() {
@@ -88,6 +102,9 @@ fn atlas_pins_and_clock_reminders_follow_the_real_controller() -> Result<()> {
     press(&mut c, A);
     card(&c, &s, "guide")?;
     assert!(entries(&c)?.contains("1/2"));
+    assert!(!entries(&c)?.contains("[MAP]"));
+    press(&mut c, Start);
+    assert!(entries(&c)?.contains("DULUTH"));
     press(&mut c, Right);
     assert_eq!(c.shell.pokegear_page, PokegearPage::Map);
     press(&mut c, Down);
@@ -96,11 +113,27 @@ fn atlas_pins_and_clock_reminders_follow_the_real_controller() -> Result<()> {
     assert!(entries(&c)?.contains("A UNPIN"));
     card(&c, &s, "pinned")?;
     press(&mut c, B);
+    let pinned = entries(&c)?;
+    assert!(pinned.contains(">DULUTH  PINNED"));
+    assert!(pinned.contains("A GUIDE"));
+    assert!(pinned.contains("Start: jump to YOU"));
+    card(&c, &s, "destination")?;
+    press(&mut c, Start);
+    assert!(entries(&c)?.contains(">WINONA"));
+    assert!(entries(&c)?.contains("Start: jump to PIN"));
+    card(&c, &s, "recall")?;
+    press(&mut c, Start);
+    assert_eq!(entries(&c)?, pinned);
     press(&mut c, Left);
     assert!(entries(&c)?.contains("PINNED TRIP"));
+    assert!(entries(&c)?.contains("[CLOCK] MAP PHONE RADIO"));
     card(&c, &s, "trip")?;
+    press(&mut c, Up);
+    assert!(entries(&c)?.contains("VAREL"));
+    press(&mut c, Down);
+    assert!(entries(&c)?.contains("PINNED TRIP"));
     press(&mut c, A);
-    assert!(entries(&c)?.contains("THE ORIGINALS"));
+    assert!(entries(&c)?.contains(Section::Trail.entry(&s).reminder().0));
     for (period, hour, name, expected) in [
         (TimeOfDay::Morning, 7, "morning", "7:05 AM"),
         (TimeOfDay::Day, 12, "day", "12:05 PM"),
@@ -131,9 +164,64 @@ fn atlas_pins_and_clock_reminders_follow_the_real_controller() -> Result<()> {
     press(&mut c, A);
     assert!(entries(&c)?.contains("A PIN"));
     press(&mut c, B);
+    press(&mut c, Select);
+    press(&mut c, Start);
+    assert!(entries(&c)?.contains("PLACES 01/20"));
+    press(&mut c, Select);
+    assert!(entries(&c)?.contains("ROADS 01/20"));
+    press(&mut c, Start);
+    let here = entries(&c)?;
+    assert!(
+        here.contains("ALL 01/40"),
+        "jump must reveal the current stop"
+    );
+    assert!(!here.contains("Start:"), "no pin to return to");
     press(&mut c, B);
     c.wait_frames(48)?;
     assert_eq!(s.overworld, c.snapshot()?.overworld);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn gear_tabs_follow_unlocks_and_keep_the_clock_usable_without_a_pin() -> Result<()> {
+    let mut c = setup()?;
+    let flags = &mut c.shell.shell.session_mut().state_mut().flags;
+    for key in ["ENGINE_MAP_CARD", "ENGINE_PHONE_CARD"] {
+        flags.set_engine_flag(key, false)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    super::super::open_visible_pokegear_menu(&mut c.shell)?;
+    let s = c.snapshot()?;
+    let clock = entries(&c)?;
+    assert!(clock.starts_with("Right [CLOCK] RADIO"), "{clock}");
+    card(&c, &s, "two-tabs")?;
+    press(&mut c, Left);
+    assert_eq!(c.shell.pokegear_page, PokegearPage::Clock);
+    press(&mut c, Up);
+    assert!(entries(&c)?.contains("VAREL"));
+    press(&mut c, Down);
+    assert!(entries(&c)?.contains(Section::Trail.entry(&s).reminder().0));
+    press(&mut c, Right);
+    assert!(entries(&c)?.starts_with("Left CLOCK [RADIO]"));
+    press(&mut c, Right);
+    assert_eq!(c.shell.pokegear_page, PokegearPage::Radio);
+    press(&mut c, Left);
+    assert_eq!(c.shell.pokegear_page, PokegearPage::Clock);
+    // Check both long readouts against the lake reflection in the morning.
+    c.shell.pokegear_cursor = c
+        .shell
+        .minnesota_atlas
+        .iter()
+        .find(|stop| stop.landmark.name == "INTERNATIONAL FALLS")
+        .context("International Falls")?
+        .cursor;
+    let mut morning = s;
+    morning.progression.time.day_of_week = 3;
+    morning.progression.time.time_of_day = TimeOfDay::Morning;
+    morning.progression.time.registers.hours = 7;
+    northstar_gear::open(&mut c.shell, &morning);
+    card(&c, &morning, "long-labels")?;
     Ok(())
 }
 
@@ -155,6 +243,7 @@ fn regional_radio_wraps_pages_and_restores_music_on_both_exits() -> Result<()> {
     );
     press(&mut c, Right);
     assert_eq!(c.shell.pokegear_page, PokegearPage::Radio);
+    assert!(entries(&c)?.contains("CLOCK MAP PHONE [RADIO]"));
     for (i, station) in northstar_radio::STATIONS.iter().enumerate() {
         let expected = c
             .shell

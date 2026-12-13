@@ -1,0 +1,110 @@
+[
+  {
+    "number": 3, "name": "FRED", "trainer_class": "SCHOOLBOY", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [7, 16], "facing": "DOWN",
+    "party": [["PODLET", 13]],
+    "seen": ["PODLET came home", "in my book bag."],
+    "won": ["I need a bigger", "bag."],
+    "lost": ["Top marks!"],
+    "after": ["It sleeps in the", "pencil pocket."]
+  },
+  {
+    "number": 4, "name": "JOY", "trainer_class": "BUG_CATCHER", "sprite": "SPRITE_BUG_CATCHER",
+    "tile": [13, 5], "facing": "RIGHT",
+    "party": [["RUSTLEBEE", 13]],
+    "seen": ["Hear that hum?", "Sing along!"],
+    "won": ["I lost the tune."],
+    "lost": ["One more verse!"],
+    "after": ["RUSTLEBEE hums", "in its sleep."]
+  },
+  {
+    "number": 5, "name": "RAE", "trainer_class": "PICNICKER", "sprite": "SPRITE_LASS",
+    "tile": [14, 24], "facing": "DOWN",
+    "party": [["NIBBIN", 13], ["JOTLET", 13]],
+    "seen": ["I packed lunch.", "They found it."],
+    "won": ["Just crumbs left."],
+    "lost": ["They ate well!"],
+    "after": ["Next time I'll", "pack three."]
+  },
+  {
+    "number": 6, "name": "KEN", "trainer_class": "CAMPER", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [20, 30], "facing": "LEFT",
+    "party": [["OATLET", 14]],
+    "seen": ["We're training", "for the fair!"],
+    "won": ["A red ribbon,", "maybe?"],
+    "lost": ["Blue ribbon!"],
+    "after": ["OATLET won best", "in show last fall."]
+  },
+  {
+    "number": 7, "name": "SUE", "trainer_class": "LASS", "sprite": "SPRITE_LASS",
+    "tile": [22, 7], "facing": "RIGHT",
+    "party": [["BURRBUD", 14], ["CLICKIT", 14]],
+    "seen": ["My socks picked", "up two riders."],
+    "won": ["Hop off, you two!"],
+    "lost": ["They hung on!"],
+    "after": ["BURRBUD likes my", "wool socks best."]
+  },
+  {
+    "number": 8, "name": "PAZ", "trainer_class": "POKEFANF", "sprite": "SPRITE_POKEFAN_F",
+    "tile": [24, 17], "facing": "DOWN",
+    "party": [["TAPDUCK", 14]],
+    "seen": ["TAPDUCK leads our", "marching band."],
+    "won": ["Wrong way again!"],
+    "lost": ["Right on beat!"],
+    "after": ["We march in loops", "around the pond."]
+  },
+  {
+    "number": 9, "name": "LOU", "trainer_class": "HIKER", "sprite": "SPRITE_POKEFAN_M",
+    "tile": [28, 18], "facing": "DOWN",
+    "party": [["TOTLIT", 14]],
+    "seen": ["One quick match", "on the bridge!"],
+    "won": ["Safe travels!"],
+    "lost": ["Nice footwork!"],
+    "after": ["The boards creak", "when TOTLIT hops."]
+  },
+  {
+    "number": 10, "name": "RITA", "trainer_class": "LASS", "sprite": "SPRITE_LASS",
+    "tile": [36, 16], "facing": "DOWN",
+    "party": [["RUSTLEBEE", 15]],
+    "seen": ["I made a crown", "out of clover."],
+    "won": ["It flew away!"],
+    "lost": ["A perfect fit!"],
+    "after": ["A bee with a", "crown is a queen."]
+  },
+  {
+    "number": 11, "name": "NAT", "trainer_class": "SCHOOLBOY", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [42, 18], "facing": "LEFT",
+    "party": [["PODLET", 15], ["NIBBIN", 15]],
+    "seen": ["I sketched these", "two in class."],
+    "won": ["Hold still!"],
+    "lost": ["What a pose!"],
+    "after": ["Each time I draw", "them, they swap."]
+  },
+  {
+    "number": 12, "name": "TILLY", "trainer_class": "PICNICKER", "sprite": "SPRITE_LASS",
+    "tile": [40, 31], "facing": "UP",
+    "party": [["JOTLET", 15], ["BURRBUD", 16]],
+    "seen": ["I lost my list.", "JOTLET, help!"],
+    "won": ["It's on my back?"],
+    "lost": ["Found it!"],
+    "after": ["BURRBUD stuck it", "to my jacket."]
+  },
+  {
+    "number": 13, "name": "VAN", "trainer_class": "YOUNGSTER", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [46, 20], "facing": "RIGHT",
+    "party": [["CLICKIT", 16]],
+    "seen": ["One last sprint", "to ST. PAUL!"],
+    "won": ["You got me!"],
+    "lost": ["By a whisker!"],
+    "after": ["CLICKIT counts", "every step I take."]
+  },
+  {
+    "number": 14, "name": "AMY", "trainer_class": "POKEFANF", "sprite": "SPRITE_POKEFAN_F",
+    "tile": [50, 15], "facing": "RIGHT",
+    "party": [["TAPDUCK", 16]],
+    "seen": ["TAPDUCK can hail", "a cab. Watch!"],
+    "won": ["Off duty, huh?"],
+    "lost": ["What a whistle!"],
+    "after": ["I like walking", "better anyway."]
+  }
+]

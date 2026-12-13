@@ -149,7 +149,8 @@ If Windows reports a missing VCRUNTIME140.dll, install Microsoft's
 Visual C++ v14 Redistributable for $architecture, then try again.
 https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist
 
-Use the arrow keys to move, Z to confirm and X to go back.
+Use the arrow keys to move, X to confirm and Z to go back.
+Press Enter for Start and Backspace for Select.
 F3 switches between 3D and classic views when available.
 
 Save from the game's Start menu before closing. Your saves live in

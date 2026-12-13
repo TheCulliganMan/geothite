@@ -60,7 +60,64 @@ fn porter(c: &mut VisibleShellController, r: &CrystalRuntime) -> String {
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_INTERIOR_PACK containing the Winona station"]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK containing Voices"]
+fn voices_porter_offers_one_ice_heal_without_reading_anything() {
+    let (root, r, _) = load();
+    let mut c = fixture(&root, &r, ROOM, (9, 13));
+    c.wait_frames(32).expect("station ready");
+    let before = quantity(&c, &r);
+    let words = talk(&mut c, (9, 12));
+    assert!(
+        words.contains("PORTER:") && words.contains("frozen"),
+        "{words}"
+    );
+    assert!(flag(&c, GIVEN));
+    assert!(!flag(&c, HEARD) && !flag(&c, READ));
+    assert_eq!(quantity(&c, &r), before + 1);
+    let repeat = talk(&mut c, (9, 12));
+    assert!(repeat.contains("quilt"), "{repeat}");
+    assert_eq!(quantity(&c, &r), before + 1);
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK containing Voices"]
+fn voices_winona_station_explains_each_role_on_the_first_visit() {
+    let (root, r, _) = load();
+    let mut c = fixture(&root, &r, "MnWinona", (11, 6));
+    c.wait_frames(32).expect("station entrance ready");
+    walk(&mut c, &r, (11, 5));
+    assert_eq!(c.snapshot().expect("station").overworld.map_name, ROOM);
+    assert!(flag(&c, VISITED));
+    walk(&mut c, &r, (11, 10));
+    let ride = talk(&mut c, (11, 9));
+    assert!(
+        ride.contains("CONDUCTOR:") && ride.contains("second") && ride.contains("free"),
+        "{ride}"
+    );
+    walk(&mut c, &r, (13, 15));
+    let card = talk(&mut c, (14, 15));
+    assert!(
+        card.contains("PADDLER:") && card.contains("red box") && card.contains("ELSIE"),
+        "{card}"
+    );
+    walk(&mut c, &r, (6, 13));
+    let steps = talk(&mut c, (5, 13));
+    assert!(
+        steps.contains("MASON:") && steps.contains("grooves") && steps.contains("ELSIE's mom"),
+        "{steps}"
+    );
+    assert!(flag(&c, HEARD) && !flag(&c, READ) && !flag(&c, GIVEN));
+    let before = quantity(&c, &r);
+    assert!(porter(&mut c, &r).contains("ICE HEAL"));
+    assert_eq!(quantity(&c, &r), before + 1);
+    c = continue_save(root, r.clone(), &mut c);
+    assert!(porter(&mut c, &r).contains("quilt"));
+    assert!(!flag(&c, READ));
+    assert_eq!(quantity(&c, &r), before + 1);
+}
+
+#[test]
+#[ignore = "requires the original Winona station pack with the entrance at (19, 13)"]
 fn winona_station_controller_road_entry_residents_carpets_and_sealed_platform() {
     let (root, r, _) = load();
     let mut c = fixture(&root, &r, "MnR01C00R00", (62, 24));
@@ -147,7 +204,7 @@ fn winona_station_controller_road_entry_residents_carpets_and_sealed_platform() 
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_INTERIOR_PACK containing the Winona station"]
+#[ignore = "requires the original Winona station pack with the two-clue reward"]
 fn winona_station_controller_both_story_orders_and_once_only_continue() {
     let (root, r, _) = load();
     for read_first in [true, false] {
@@ -184,7 +241,7 @@ fn winona_station_controller_both_story_orders_and_once_only_continue() {
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_INTERIOR_PACK containing the Winona station"]
+#[ignore = "requires the original Winona station pack with the two-clue reward"]
 fn winona_station_controller_full_pocket_native_retry_and_no_continue_visit_grant() {
     let (root, r, _) = load();
     let mut c = fixture(&root, &r, "MnWinona", (19, 14));
@@ -205,6 +262,23 @@ fn winona_station_controller_full_pocket_native_retry_and_no_continue_visit_gran
     );
     walk(&mut c, &r, (10, 17));
     enter(&mut c, &r);
+    fill_pocket(&mut c);
+    read_log(&mut c, &r);
+    hear_mason(&mut c, &r);
+    assert!(porter(&mut c, &r).contains("hold it"));
+    assert!(!flag(&c, GIVEN));
+    assert_eq!(quantity(&c, &r), 0);
+    c = continue_save(root.clone(), r.clone(), &mut c);
+    super::detroit_lakes::toss_potion(&mut c);
+    porter(&mut c, &r);
+    assert!(flag(&c, GIVEN));
+    assert_eq!(quantity(&c, &r), 1);
+    c = continue_save(root, r.clone(), &mut c);
+    porter(&mut c, &r);
+    assert_eq!(quantity(&c, &r), 1);
+}
+
+fn fill_pocket(c: &mut VisibleShellController) {
     c.shell.shell.session_mut().state_mut().bag.items.clear();
     c.shell
         .shell
@@ -219,18 +293,24 @@ fn winona_station_controller_full_pocket_native_retry_and_no_continue_visit_gran
             .expect("full physical pocket fixture");
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
-    read_log(&mut c, &r);
-    hear_mason(&mut c, &r);
-    assert!(porter(&mut c, &r).contains("hold it"));
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK containing Voices"]
+fn voices_porter_keeps_the_ice_heal_when_the_pocket_is_full() {
+    let (root, r, _) = load();
+    let mut c = fixture(&root, &r, ROOM, (9, 13));
+    c.wait_frames(32).expect("station ready");
+    fill_pocket(&mut c);
+    let full = porter(&mut c, &r);
+    assert!(full.contains("full") && full.contains("ICE HEAL"), "{full}");
     assert!(!flag(&c, GIVEN));
     assert_eq!(quantity(&c, &r), 0);
-    c = continue_save(root.clone(), r.clone(), &mut c);
-    super::detroit_lakes::toss_potion(&mut c);
-    porter(&mut c, &r);
-    assert!(flag(&c, GIVEN));
-    assert_eq!(quantity(&c, &r), 1);
     c = continue_save(root, r.clone(), &mut c);
-    porter(&mut c, &r);
+    super::detroit_lakes::toss_potion(&mut c);
+    assert!(porter(&mut c, &r).contains("frozen"));
+    assert!(flag(&c, GIVEN));
+    assert!(!flag(&c, HEARD) && !flag(&c, READ));
     assert_eq!(quantity(&c, &r), 1);
 }
 

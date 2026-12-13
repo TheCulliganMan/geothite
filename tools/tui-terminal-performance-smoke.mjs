@@ -60,7 +60,7 @@ try {
     const start=performance.now();child.stdin.write('\r');
     await waitFor(()=>screen.text().includes('SAVE'));
     latency.push(performance.now()-start);
-    child.stdin.write('x');await waitFor(()=>!screen.text().includes('SAVE'));
+    child.stdin.write('z');await waitFor(()=>!screen.text().includes('SAVE'));
     await pause(15);
   }
   const result={fps:(frames.length-beforeFrames)/((performance.now()-begin)/1000),idleFps:frames.slice(beforeFrames).filter(t=>t<begin+duration*1000).length/duration,wireMBps:(bytes-beforeBytes)/((performance.now()-begin)/1000)/1e6,ambientGlyphs:(ambient.match(/[\u2801-\u28ff]/gu)??[]).length,startLatencyMs:latency,maxLatencyMs:Math.max(...latency)};

@@ -1,14 +1,39 @@
 //! Register mineral detail on the completed three-dimensional surface.
 use super::*;
+use crate::minnesota::SnowLine;
 use bevy::prelude::Vec2;
 
-pub(super) fn finish(
+/// Register after the last slope deformation. Winter coverage uses the
+/// original position in the owning map, even on a connected map's shoulder.
+pub(super) fn finish_on_map(
+    surface: &mut SurfaceMeshData,
+    g: &GridGeometry,
+    frame: &VisualWorldFrame,
+) {
+    let cold = |map: &str| !matches!(SnowLine::for_map(map), SnowLine::Clear);
+    let winter = cold(&frame.map_id) || frame.source_regions.iter().any(|r| cold(&r.map_id));
+    register(
+        surface,
+        g,
+        frame.grid_origin.to_array(),
+        &frame.source_regions,
+        winter.then_some(frame),
+    );
+}
+
+fn register(
     surface: &mut SurfaceMeshData,
     g: &GridGeometry,
     origin: [i32; 2],
     regions: &[crystal_render_api::VisualSourceRegion],
+    winter: Option<&VisualWorldFrame>,
 ) {
-    for (position, uv) in surface.positions.iter().zip(&mut surface.uvs) {
+    // Several adjacent facets share an owner. Cache only that tile's
+    // transform and melt line so fractional samples still vary by vertex.
+    let mut last_tile = None;
+    let mut tile_origin = Vec2::ZERO;
+    let mut snow = SnowLine::Clear;
+    for (i, (position, uv)) in surface.positions.iter().zip(&mut surface.uvs).enumerate() {
         if uv[0] >= -9000. {
             continue;
         }
@@ -28,6 +53,25 @@ pub(super) fn finish(
         // source-map phase now follow the real slope in each projection.
         uv[0] -= delta.x;
         uv[1] -= delta.y;
+        if let Some(frame) = winter
+            && (-50_000.0..-30_000.0).contains(&uv[1])
+        {
+            let col = (source.x.floor() as u32).min(frame.grid_size.x.saturating_sub(1));
+            let row = (source.y.floor() as u32).min(frame.grid_size.y.saturating_sub(1));
+            if last_tile != Some((col, row)) {
+                tile_origin = frame.scenery_grid_origin_at(col, row).as_vec2();
+                snow = SnowLine::for_map(frame.scenery_map_at(col, row));
+                last_tile = Some((col, row));
+            }
+            let cover = snow.cover((source + tile_origin).to_array());
+            // The ordinary canyon shader consumes only relative brightness.
+            // Carry that same linear quantity plus snow coverage in the
+            // winter band. Tag the whole face, including its thawed vertices.
+            let [r, g, b, a] = surface.colors[i];
+            let value = 0.2126 * r / 0.35 + 0.7152 * g / 0.245 + 0.0722 * b / 0.12;
+            surface.colors[i] = [value, cover, 0., a];
+            uv[1] -= 40000.;
+        }
     }
 }
 
@@ -35,6 +79,15 @@ pub(super) fn finish(
 mod tests {
     use super::*;
     use bevy::prelude::{IVec2, UVec2, Vec3};
+
+    fn finish(
+        surface: &mut SurfaceMeshData,
+        g: &GridGeometry,
+        origin: [i32; 2],
+        regions: &[crystal_render_api::VisualSourceRegion],
+    ) {
+        register(surface, g, origin, regions, None);
+    }
 
     fn fixture(g: &GridGeometry, origin: [i32; 2], tag: f32) -> SurfaceMeshData {
         let source = [
@@ -98,6 +151,60 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn winter_rock_follows_the_owning_melt_line_without_moving_the_sculpt() {
+        let g = GridGeometry {
+            width: 12,
+            height: 12,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut frame = VisualWorldFrame {
+            map_id: "MnElyShorePass".into(),
+            grid_origin: IVec2::new(10, 8),
+            grid_size: UVec2::splat(12),
+            ..Default::default()
+        };
+        let origin = frame.grid_origin.to_array();
+        let rock = fixture(&g, origin, 40000.);
+        let mut registered = rock.clone();
+        finish(&mut registered, &g, origin, &[]);
+        let mut winter = rock.clone();
+        finish_on_map(&mut winter, &g, &frame);
+        assert_eq!(winter.positions, rock.positions);
+        assert_eq!(winter.normals, rock.normals);
+        assert_eq!(winter.indices, rock.indices);
+        for (i, expected) in [0.5, 0.5, 0.375].into_iter().enumerate() {
+            assert_eq!(winter.colors[i][1], expected);
+            assert_eq!(winter.uvs[i][1], registered.uvs[i][1] - 40000.);
+        }
+        let shift = IVec2::new(-96, 0);
+        frame.source_regions = [crystal_render_api::VisualSourceRegion {
+            map_id: frame.map_id.clone(),
+            origin: shift,
+            size: UVec2::splat(96),
+        }]
+        .into();
+        frame.grid_origin += shift;
+        frame.map_id = "MnGrandMarais".into();
+        let mut connected = rock.clone();
+        finish_on_map(&mut connected, &g, &frame);
+        assert_eq!(winter, connected);
+        frame.source_regions = Default::default();
+        frame.grid_origin -= shift;
+        let mut thawed = rock.clone();
+        finish_on_map(&mut thawed, &g, &frame);
+        assert_eq!(thawed.colors, rock.colors);
+        frame.map_id = "MnBemidji".into();
+        let mut summer = fixture(&g, origin, 60000.);
+        let mut comparison = summer.clone();
+        finish_on_map(&mut summer, &g, &frame);
+        finish(&mut comparison, &g, origin, &[]);
+        assert_eq!(summer, comparison, "volcanic paint has a separate shader");
     }
 
     #[test]

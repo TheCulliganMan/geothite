@@ -292,7 +292,16 @@ fn new_visible_battle_objects(
     if animation.animation_label == "BattleAnim_ThrowPokeBall" {
         let ball = animation.move_id.strip_prefix("THROW_")
             .context("capture animation is missing its item identity")?;
-        machine.write(battle_program::W_CUR_ITEM, capture_source_item_byte(ball)?);
+        // These balls have no item byte in the original throw program.
+        // Borrow the normal throw motion and retain their real ID for art.
+        let motion = if ball == "SAFARI_BALL"
+            || crate::core::battle::capture::northstar_ball_types(ball).is_some()
+        {
+            "POKE_BALL"
+        } else {
+            ball
+        };
+        machine.write(battle_program::W_CUR_ITEM, capture_source_item_byte(motion)?);
     }
     // InitBattleAnimBuffer's three move-ID adjustments are source-owned.
     // move_id retains the canonical invoked move (including called moves),

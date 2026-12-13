@@ -70,10 +70,10 @@ test('hiding the touch layout releases a held button and preserves keyboard move
   const events = [];
   for (const type of ['keydown', 'keyup']) canvas.addEventListener(type, event => events.push([type, event.code]));
   click('[data-game-button=a]');
-  assert.deepEqual(events, [['keydown', 'KeyZ']]);
+  assert.deepEqual(events, [['keydown', 'KeyX']]);
   click('[name=deck]');
   await Promise.resolve();
-  assert.deepEqual(events.at(-1), ['keyup', 'KeyZ']);
+  assert.deepEqual(events.at(-1), ['keyup', 'KeyX']);
   assert.equal(controls.disabled, false);
   for (const type of ['keydown', 'keyup']) window.dispatchEvent(new window.KeyboardEvent(type, { code: 'KeyW' }));
   assert.deepEqual(events.slice(-2), [['keydown', 'ArrowUp'], ['keyup', 'ArrowUp']]);

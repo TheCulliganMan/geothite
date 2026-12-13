@@ -106,6 +106,7 @@ fn idle_sprite_sync_preserves_change_detection_and_effect_transitions() {
                 above_priority: false,
                 standing: standing.clone(),
                 walking: Some(walking.clone()),
+                strides: None,
                 mirror_walking: true,
                 animated: true,
             },
@@ -189,4 +190,35 @@ fn idle_sprite_sync_preserves_change_detection_and_effect_transitions() {
         app.world().resource::<Changes>().0,
         vec![(4, 1), (0, 0), (4, 1), (0, 0), (4, 1), (0, 0)]
     );
+
+    // The same phase on a regional walker selects its opposite footfall
+    // without flipping the face or swapping hands on a held prop.
+    let down = app
+        .world_mut()
+        .resource_mut::<Assets<Image>>()
+        .add(Image::default());
+    let up = app
+        .world_mut()
+        .resource_mut::<Assets<Image>>()
+        .add(Image::default());
+    app.world_mut()
+        .get_mut::<VisibleObjectSprite>(object)
+        .expect("retained NPC")
+        .strides = Some(super::player_field::VerticalStrides {
+        down: down.clone(),
+        up,
+    });
+    {
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        shell
+            .object_walk_from
+            .insert("SPRITE_SYNC_TEST".into(), TilePosition::new(3, 3));
+        shell
+            .object_walk_phases
+            .insert("SPRITE_SYNC_TEST".into(), 3);
+    }
+    app.update();
+    let sprite = app.world().get::<Sprite>(object).expect("second footfall");
+    assert_eq!(sprite.image, down);
+    assert!(!sprite.flip_x);
 }

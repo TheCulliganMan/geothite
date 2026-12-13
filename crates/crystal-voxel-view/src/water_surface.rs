@@ -8,7 +8,7 @@ use bevy::{
 use crystal_render_api::VisualWorldFrame;
 
 mod lakes;
-pub(super) use lakes::Basin;
+pub(super) use lakes::{Basin, fishing_pier, supports_panel};
 
 const SAMPLES: usize = 4;
 const REACH: f32 = 8.0;
@@ -412,6 +412,7 @@ pub(super) fn shoreline(frame: &VisualWorldFrame) -> Option<Image> {
             }
         }
     }
+    lakes::pier_depth(frame, &cells, &mut land_distance);
     for distance in [&mut distance, &mut land_distance] {
         let diagonal = step * std::f32::consts::SQRT_2;
         for y in 0..height {
@@ -935,6 +936,56 @@ mod tests {
             assert!(
                 depth(&shoreline(&f).unwrap(), 5, 5) < 0.,
                 "the same byte outside the course still contributes a bank"
+            );
+        }
+    }
+
+    #[test]
+    fn headwaters_piers_stop_waves_without_drawing_a_sandbar() {
+        for (map, x, y) in [("MnMilleLacs", 40, 44), ("MnLeechLake", 68, 40)] {
+            let sample = |image: &Image, col: usize, row: usize| {
+                let i = ((row * SAMPLES) * image.width() as usize + col * SAMPLES) * 4;
+                let bytes = image.data.as_ref().expect("shore pixels");
+                [bytes[i], bytes[i + 1]]
+            };
+            let mut f = frame(16, 8, |x, _| x == 0);
+            f.map_id = map.into();
+            f.grid_origin = IVec2::new(x - 1, y - 2);
+            let bank = shoreline(&f).expect("lake with a west bank");
+            for row in 2..6 {
+                for col in 1..13 {
+                    let tile = &mut f.tiles[row * 16 + col];
+                    tile.source.tileset_id = "mn_headwaters".into();
+                    tile.source.metatile_id = 0x88;
+                    tile.source.tile_index = 6;
+                }
+            }
+            let original = f.clone();
+            let pier = shoreline(&f).expect("three complete cedar panels");
+            assert_eq!(f, original);
+            for col in 0..16 {
+                let [contact, depth] = sample(&pier, col, 6);
+                assert_eq!(depth, sample(&bank, col, 6)[1], "bank depth at {col}");
+                if (1..13).contains(&col) {
+                    assert!(contact > 127 && contact < 132, "water beside timber");
+                }
+            }
+            // Keep the end panel but crop away the distant bank. At eight
+            // cells' reach both views must agree about deep water here.
+            f.grid_origin.x += 9;
+            f.grid_size.x -= 9;
+            f.tiles.retain(|tile| tile.column >= 9);
+            for tile in &mut f.tiles {
+                tile.column -= 9;
+            }
+            let crop = shoreline(&f).expect("streamed pier tip");
+            assert_eq!(sample(&crop, 2, 6), sample(&pier, 11, 6));
+            f.tiles[2 * 7].source.metatile_id = 0x35;
+            let altered = shoreline(&f).expect("no complete panel");
+            let [contact, depth] = sample(&altered, 2, 6);
+            assert_eq!(
+                depth, contact,
+                "incomplete deck reverts to the authored bank"
             );
         }
     }

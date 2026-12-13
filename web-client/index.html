@@ -51,7 +51,7 @@
     </nav>
     <main id="game-stage" aria-label="North Star game">
       <div id="game-screen">
-        <canvas id="crystal-canvas" tabindex="0" aria-label="Game screen. Use a controller or arrow keys or WASD, Z, X and Space. Enter opens chat."></canvas>
+        <canvas id="crystal-canvas" tabindex="0" aria-label="Game screen. Arrow keys or WASD move. X confirms. Z goes back or runs. Enter opens the game menu. Backspace is Select. Space opens chat."></canvas>
       </div>
       <section id="tui-surface" hidden aria-label="Game terminal"><pre id="tui-screen" aria-live="off"></pre><canvas id="tui-canvas" aria-hidden="true"></canvas></section>
       <div id="loading">
@@ -251,11 +251,11 @@
     </main>
     <footer id="key-reminders" aria-label="Keyboard shortcuts">
       <span><kbd>WASD</kbd> Move</span>
-      <span><kbd>Z</kbd> Confirm</span>
-      <span><kbd>X</kbd> Back</span>
-      <span><kbd data-start-key>Space</kbd> Start</span>
+      <span><kbd>X</kbd> Confirm</span>
+      <span><kbd>Z</kbd> Back</span>
+      <span><kbd data-start-key>Enter</kbd> Start</span>
       <span><kbd data-select-key>Backspace</kbd> Select</span>
-      <span class="chat-key"><kbd data-chat-key>Enter</kbd> Chat</span>
+      <span class="chat-key"><kbd data-chat-key>Space</kbd> Chat</span>
       <button type="button" id="open-controls" aria-haspopup="dialog" aria-keyshortcuts="?" title="Show controls (?)"><kbd aria-hidden="true">?</kbd> All controls</button>
     </footer>
     <fieldset id="touch-controls" aria-label="Game controls" disabled>
@@ -427,7 +427,7 @@
           <button type="button" data-record="start-key" aria-label="Record Game Start key" aria-pressed="false">Record</button>
           <label for="select-key">Game Select</label><select id="select-key" name="select-key"></select>
           <button type="button" data-record="select-key" aria-label="Record Game Select key" aria-pressed="false">Record</button>
-          <small>WASD and arrows move, Z confirms and X goes back. While typing in chat, Enter sends and Escape closes.</small>
+          <small>Arrow keys or WASD move, X confirms and Z goes back or runs. While typing in chat, Enter sends and Escape closes.</small>
           <div class="actions"><button type="button" data-save-bindings>Save key bindings</button><button type="button" data-reset-bindings>Use defaults</button></div>
         </fieldset>
         <p id="key-bindings-status" aria-live="polite"></p>
@@ -442,9 +442,9 @@
           <thead><tr><th>Action</th><th>Game</th><th>Keyboard</th></tr></thead>
           <tbody>
             <tr><th>Move</th><td>D-pad</td><td>Arrows / WASD</td></tr>
-            <tr><th>Talk or confirm</th><td><b class="key-a">A</b></td><td><kbd>Z</kbd></td></tr>
-            <tr><th>Go back</th><td><b class="key-b">B</b></td><td><kbd>X</kbd></td></tr>
-            <tr><th>Menu or skip intro</th><td>Start</td><td><kbd data-start-key>Space</kbd></td></tr>
+            <tr><th>Talk or confirm</th><td><b class="key-a">A</b></td><td><kbd>X</kbd></td></tr>
+            <tr><th>Go back or run</th><td><b class="key-b">B</b></td><td><kbd>Z</kbd></td></tr>
+            <tr><th>Menu or skip intro</th><td>Start</td><td><kbd data-start-key>Enter</kbd></td></tr>
             <tr><th>Registered item</th><td>Select</td><td><kbd data-select-key>Backspace</kbd></td></tr>
           </tbody>
         </table>
@@ -459,7 +459,7 @@
           <p>On Steam Deck, choose a Gamepad layout.</p>
         </details>
         <details><summary>Online &amp; chat</summary>
-          <p>Press <kbd data-chat-key>Enter</kbd> to chat and <kbd>Esc</kbd> to return to the game. Choose Nearby or face a trainer and press A.</p>
+          <p>Press <kbd data-chat-key>Space</kbd> to chat, <kbd>Enter</kbd> to send and <kbd>Esc</kbd> to return to the game. Choose Nearby or face a trainer and press A.</p>
           <p>Open Link Club to battle or trade across maps. Pick a mode to list yourself for five minutes, or invite someone already listed. Both trainers must agree.</p>
           <p>Choose Whisper on a trainer’s name to chat privately. Select × beside their name to return to your public draft.</p>
         </details>
@@ -488,13 +488,13 @@
       import { createGameBridge, registerGameTools } from './webmcp.js';
       import { mountGamepadControls } from './gamepad-controls.js';
       import { mountGameAudio } from './audio-unlock.js?v=20261018-playback';
-      import { mountTouchControls } from './touch-controls.js?v=20261212-2';
+      import { mountTouchControls } from './touch-controls.js?v=20261212-3';
       import { mountRendererViews, mountViewNavigation } from './view-navigation.js';
       import { mountViewToggle } from './view-toggle.js?v=20261212-3';
       import { mountSaveManagement } from './save-management.js?v=3';
-      import { mountPlayerCustomization } from './player-customization.js?v=7';
+      import { mountGameKeyBindings, mountPlayerCustomization } from './player-customization.js?v=8';
       import { mountDisplaySettings } from './player-display.js?v=20261212-2';
-      import { mountSocialChat } from './social-chat.js?v=20261212-club';
+      import { mountSocialChat } from './social-chat.js?v=20261212-keys';
       import { startOnlineSession, runWithPlayerLock } from './browser-session.js';
       import { createMidiPreparation } from './audio-worker-client.js';
       import { prepareMeshtasticBridge } from './meshtastic.js';
@@ -565,12 +565,13 @@
       }, { capture: true });
       let cancelAgentInput = () => {};
       let resumeAudioFromInput = () => {};
-      const touchControls = mountTouchControls({ document, window, canvas, onInput: event => {
+      const onInput = event => {
         cancelAgentInput();
-        // Movement is intercepted at window capture before document audio
+        // Remapped keys are intercepted at window capture before document audio
         // listeners. Preserve the original gesture before synthesizing input.
         resumeAudioFromInput(event);
-      } });
+      };
+      const touchControls = mountTouchControls({ document, window, canvas, onInput });
       let viewControls;
       let movementAxes = () => {};
       mountGamepadControls({ document, window, canvas, controls: touchControls, onInput: () => cancelAgentInput(), onCamera: (axes, dt) => viewControls?.moveCamera(axes, dt), onCameraSelect: () => viewControls?.cycleCamera(), onMovement: (x,y,dpad) => movementAxes(x,y,dpad) });
@@ -731,7 +732,9 @@
           packRequests.clear();
           reportAsset({ label: 'Game data', loaded: gameDataBytes, total: gameDataBytes, phase: 'ready' });
           if (!document.documentElement.classList.contains("flygon-embedded") && !meshtasticBridge) {
-            mountSocialChat(wasm, { document, window, playerId: session.playerId });
+            mountSocialChat(wasm, { document, window, playerId: session.playerId, onInput });
+          } else {
+            mountGameKeyBindings({ document, window, onInput });
           }
           mountPlayerCustomization(wasm, { document, window });
           mountSaveManagement(wasm, { document, window });

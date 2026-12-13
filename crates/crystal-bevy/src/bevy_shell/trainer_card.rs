@@ -530,26 +530,20 @@ fn open_visible_pokedex_menu(runtime_shell: &mut BevyRuntimeShell) -> Result<()>
             snapshot.pokemon.len()
         );
     }
-    let order = visible_pokedex_order(&snapshot, runtime_shell.pokedex_controls.mode);
     // wPrevDexEntry is zero until an entry has actually been displayed.
     // Catalog index zero is a valid species, not that source sentinel.
-    let position = runtime_shell.pokedex_controls.previous_entry
-        .and_then(|previous| order.iter().position(|&i| i == previous))
-        .unwrap_or(0);
-    if let Some(&index) = order.get(position) {
-        runtime_shell.pokedex_cursor = index;
-    } else if minnesota_map_active(&snapshot)
-        && let Some(index) = snapshot.pokemon.iter().position(|p| p.minnesota_dex_number.is_some())
-    {
-        runtime_shell.pokedex_cursor = index;
-    }
-    runtime_shell.pokedex_scroll = position.min(order.len().saturating_sub(7));
+    let previous_entry = runtime_shell.pokedex_controls.previous_entry;
+    let mode = match runtime_shell.pokedex_controls.mode {
+        VisiblePokedexMode::Caught if !regional_pokedex(&snapshot) => VisiblePokedexMode::New,
+        mode => mode,
+    };
     runtime_shell.pokedex_controls = VisiblePokedexControls {
-        mode: runtime_shell.pokedex_controls.mode,
-        previous_entry: runtime_shell.pokedex_controls.previous_entry,
+        mode,
+        previous_entry,
         return_to_start: runtime_shell.start_menu_cursor.is_some(),
         ..Default::default()
     };
+    focus_visible_pokedex_listing(runtime_shell, &snapshot, previous_entry);
     runtime_shell.pokedex_menu_open = true;
     runtime_shell.pokedex_detail_open = false;
     runtime_shell.pokedex_detail_page = 0;
@@ -567,10 +561,19 @@ fn open_visible_pokedex_menu(runtime_shell: &mut BevyRuntimeShell) -> Result<()>
     close_visible_field_pack_without_log(runtime_shell);
     runtime_shell.last_audio_events.push(format!(
         "opened Pokedex selected={}",
-        snapshot.pokemon[runtime_shell.pokedex_cursor].species_id
+        pokedex_event_name(&snapshot, runtime_shell.pokedex_cursor)
     ));
     trim_event_log(&mut runtime_shell.last_audio_events);
     Ok(())
+}
+
+fn pokedex_event_name(snapshot: &RuntimeShellSnapshot, index: usize) -> &str {
+    let id = &snapshot.pokemon[index].species_id;
+    if regional_pokedex(snapshot) && !snapshot.progression.pokedex_seen_species.contains(id) {
+        "UNSEEN"
+    } else {
+        id
+    }
 }
 
 fn close_visible_pokedex_menu(runtime_shell: &mut BevyRuntimeShell) {
@@ -622,13 +625,10 @@ fn move_visible_pokedex_cursor(runtime_shell: &mut BevyRuntimeShell, delta: isiz
         *cursor = (*cursor as isize + delta).clamp(0, 3) as usize;
         return Ok(());
     }
-    let option_count = if pokedex_unown_unlocked(runtime_shell) {
-        4
-    } else {
-        3
-    };
-    if let Some(cursor) = runtime_shell.pokedex_controls.option_cursor.as_mut() {
-        *cursor = (*cursor as isize + delta).clamp(0, option_count - 1) as usize;
+    if let Some(cursor) = runtime_shell.pokedex_controls.option_cursor {
+        let last = pokedex_mode_labels(runtime_shell).len() - 1;
+        runtime_shell.pokedex_controls.option_cursor =
+            Some(cursor.saturating_add_signed(delta).min(last));
         return Ok(());
     }
     let order = visible_pokedex_listing(&snapshot, runtime_shell);
@@ -671,12 +671,18 @@ fn move_visible_pokedex_cursor(runtime_shell: &mut BevyRuntimeShell, delta: isiz
         runtime_shell.pokedex_scroll = next_position + 1 - height;
     }
     runtime_shell.pokedex_detail_page = 0;
-    runtime_shell.pokedex_controls.entry_action = 0;
+    runtime_shell.pokedex_controls.entry_action = if runtime_shell.pokedex_controls.stats_open {
+        3
+    } else if runtime_shell.pokedex_detail_open {
+        initial_pokedex_action(&snapshot, &snapshot.pokemon[next].species_id)
+    } else {
+        0
+    };
     runtime_shell.last_audio_events.push(format!(
         "Pokedex cursor {}->{} {}",
         current + 1,
         next + 1,
-        snapshot.pokemon[next].species_id
+        pokedex_event_name(&snapshot, next)
     ));
     if runtime_shell.pokedex_detail_open {
         runtime_shell.pokedex_controls.previous_entry = Some(next);
@@ -705,6 +711,11 @@ fn page_visible_pokedex_cursor(runtime_shell: &mut BevyRuntimeShell, delta: isiz
         if count > 0 {
             *cursor = (*cursor as isize + delta).clamp(0, count as isize - 1) as usize;
         }
+        return Ok(());
+    }
+    if runtime_shell.pokedex_controls.stats_open {
+        let controls = &mut runtime_shell.pokedex_controls;
+        controls.stats_matchups = !controls.stats_matchups;
         return Ok(());
     }
     if runtime_shell.pokedex_controls.printer_open {
@@ -764,7 +775,7 @@ fn page_visible_pokedex_cursor(runtime_shell: &mut BevyRuntimeShell, delta: isiz
 
 fn inspect_visible_pokedex_selection(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     let snapshot = runtime_shell.shell.snapshot()?;
-    if visible_pokedex_order(&snapshot, runtime_shell.pokedex_controls.mode).is_empty() {
+    if visible_pokedex_listing(&snapshot, runtime_shell).is_empty() {
         return Ok(());
     }
     let species = selected_pokedex_catalog_species(&snapshot, runtime_shell.pokedex_cursor)?;
@@ -773,10 +784,8 @@ fn inspect_visible_pokedex_selection(runtime_shell: &mut BevyRuntimeShell) -> Re
         .pokedex_seen_species
         .contains(&species.species_id)
     {
-        record_visible_runtime_action(
-            runtime_shell,
-            format!("pokedex:unseen:{}", species.species_id),
-        )?;
+        let name = pokedex_event_name(&snapshot, runtime_shell.pokedex_cursor);
+        record_visible_runtime_action(runtime_shell, format!("pokedex:unseen:{name}"))?;
         set_shell_action_status(runtime_shell, "POKEDEX ENTRY NOT SEEN");
         trim_event_log(&mut runtime_shell.last_audio_events);
         return Ok(());
@@ -789,16 +798,22 @@ fn inspect_visible_pokedex_selection(runtime_shell: &mut BevyRuntimeShell) -> Re
     runtime_shell.pokedex_detail_open = true;
     runtime_shell.pokedex_controls.previous_entry = Some(runtime_shell.pokedex_cursor);
     runtime_shell.pokedex_detail_page = 0;
-    runtime_shell.pokedex_controls.entry_action = 0;
-    runtime_shell.last_audio_events.push(format!(
-        "opened Pokedex detail #{} {} class={} h={} w={} pages={}",
-        visible_pokedex_number(&snapshot, species),
-        species.species_id,
-        entry.classification,
-        entry.height_digits,
-        entry.weight_digits,
-        entry.pages.join(" / ")
-    ));
+    runtime_shell.pokedex_controls.entry_action =
+        initial_pokedex_action(&snapshot, &species.species_id);
+    let number = visible_pokedex_number(&snapshot, species);
+    let event = if regional_seen_only(&snapshot, &species.species_id) {
+        format!("opened Pokedex detail #{number} {}", species.species_id)
+    } else {
+        format!(
+            "opened Pokedex detail #{number} {} class={} h={} w={} pages={}",
+            species.species_id,
+            entry.classification,
+            entry.height_digits,
+            entry.weight_digits,
+            entry.pages.join(" / ")
+        )
+    };
+    runtime_shell.last_audio_events.push(event);
     queue_visible_pokemon_cry(runtime_shell, &species.species_id, "pokedex_entry")?;
     trim_event_log(&mut runtime_shell.last_audio_events);
     Ok(())
@@ -1668,6 +1683,22 @@ fn visible_pokegear_radio_station(
     Ok(station)
 }
 
+// Keep the card strip and Left/Right navigation in the same unlock order.
+fn visible_pokegear_pages(snapshot: &RuntimeShellSnapshot, regional_radio: bool) -> Vec<PokegearPage> {
+    let flags = &snapshot.progression.active_engine_flags;
+    let mut pages = vec![PokegearPage::Clock];
+    if flags.contains("ENGINE_MAP_CARD") {
+        pages.push(PokegearPage::Map);
+    }
+    if flags.contains("ENGINE_PHONE_CARD") {
+        pages.push(PokegearPage::Phone);
+    }
+    if regional_radio || flags.contains("ENGINE_RADIO_CARD") {
+        pages.push(PokegearPage::Radio);
+    }
+    pages
+}
+
 fn cycle_visible_pokegear_page(runtime_shell: &mut BevyRuntimeShell, delta: isize) -> Result<()> {
     if runtime_shell.northstar_gear.reading_guide() {
         return Ok(());
@@ -1683,26 +1714,7 @@ fn cycle_visible_pokegear_page(runtime_shell: &mut BevyRuntimeShell, delta: isiz
         return handle_visible_no_active_pokegear(runtime_shell, "page_toggle");
     }
     let snapshot = runtime_shell.shell.snapshot()?;
-    let mut pages = vec![PokegearPage::Clock];
-    if snapshot
-        .progression
-        .active_engine_flags
-        .contains("ENGINE_MAP_CARD")
-    {
-        pages.push(PokegearPage::Map);
-    }
-    if snapshot
-        .progression
-        .active_engine_flags
-        .contains("ENGINE_PHONE_CARD")
-    {
-        pages.push(PokegearPage::Phone);
-    }
-    if northstar_gear::active(runtime_shell)
-        || snapshot.progression.active_engine_flags.contains("ENGINE_RADIO_CARD")
-    {
-        pages.push(PokegearPage::Radio);
-    }
+    let pages = visible_pokegear_pages(&snapshot, northstar_gear::active(runtime_shell));
     let current = pages
         .iter()
         .position(|page| *page == runtime_shell.pokegear_page)
@@ -3049,6 +3061,17 @@ fn close_visible_special_boundary(runtime_shell: &mut BevyRuntimeShell) -> Resul
         runtime_shell,
         &boundary.label,
     )?;
+    if boundary.label == "LearnedMoveText" && runtime_shell.move_learn_result.take().is_some() {
+        // This page replaces the usual final battle message. Give it the
+        // same exit path, including trainer settlement and map callbacks.
+        mark_runtime_snapshot_dirty(runtime_shell);
+        if finish_visible_empty_battle_reward_presentation(runtime_shell)?
+            || runtime_shell.shell.session().state().pending_move_learn.is_some()
+            || !runtime_shell.battle_messages.is_empty()
+        {
+            return Ok(());
+        }
+    }
     if boundary.label == "MoveReminderNoMoves"
         && matches!(
             runtime_shell.pending_script_party_selection,

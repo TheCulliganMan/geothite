@@ -1,45 +1,59 @@
 use bevy::prelude::{IVec2, Transform, UVec2, Vec2, Vec3};
-use crystal_render_api::{VisualWorldFrame, glacier_line};
+use crystal_render_api::{VisualTerraceDatum, VisualWorldFrame, glacier_line};
 
 use super::{PITCH, Railway, TRUCK, car_pose, motor_car, projection, rail};
+use crate::mesh::RailHeights;
 
 #[test]
 fn trucks_follow_both_axles_and_cars_clear_the_neighboring_roofs() {
+    let ground = RailHeights::default();
     let west = glacier_line::station_distance(0);
     let east = glacier_line::station_distance(4);
-    let mut steep = false;
     for &d in glacier_line::distances() {
         if !(west..=east).contains(&d) {
             continue;
         }
-        let [coach, back, front] = car_pose(d, false);
+        let [coach, back, front] = car_pose(&ground, d, false);
         for (truck, pivot) in [(back, -TRUCK), (front, TRUCK)] {
             for axle in [-0.36, 0.36] {
                 let point = truck.transform_point(Vec3::X * axle);
-                let head = rail(d + (pivot + axle) * 0.25);
+                let head = rail(&ground, d + (pivot + axle) * 0.25);
                 assert!(point.distance(head) < 0.01, "axle at {d}");
             }
         }
         for side in [-1., 1.] {
-            let (pitch, [cab, ..], link) = motor_car(d, coach, side);
-            steep |= pitch > PITCH + 0.8;
-            let between = cab.translation - coach.translation;
-            let axis = between.normalize();
-            let room = between.length() - projection(coach, axis) - projection(cab, -axis);
+            let clearance = |cab: Transform| {
+                let between = cab.translation - coach.translation;
+                let axis = between.normalize();
+                between.length() - projection(coach, axis) - projection(cab, -axis)
+            };
+            // Only extend the coupling where the unadjusted cars would
+            // run out of clearance. Level station approaches keep their pitch.
+            let [nominal, ..] = car_pose(&ground, d + side * PITCH * 0.25, side < 0.);
+            let gap = clearance(nominal);
+            let (pitch, [cab, ..], link) = motor_car(&ground, d, coach, side);
+            if gap <= 0. {
+                assert!(pitch > PITCH, "unrelieved overlap at {d} on side {side}");
+            } else if gap >= 0.05 {
+                assert_eq!(pitch, PITCH, "unnecessary extension at {d} on side {side}");
+            }
+            let axis = (cab.translation - coach.translation).normalize();
+            let room = clearance(cab);
             assert!(room > 0., "clearance {room} at {d} on side {side}");
             assert!(link.scale.x.is_finite() && link.scale.x > 0.);
             assert!((cab.rotation * Vec3::X).dot(axis) > 0.85);
         }
     }
-    assert!(steep);
 }
 
 #[test]
 fn both_trucks_stay_on_the_gauge_across_the_winona_bend() {
+    let ground = RailHeights::default();
+    let rail = |distance| super::rail(&ground, distance);
     let station = glacier_line::station_distance(4);
     for i in 0..=180 {
         let d = station - i as f32 * 0.07;
-        let [body, back, front] = car_pose(d, false);
+        let [body, back, front] = car_pose(&ground, d, false);
         for (truck, x) in [(back, -TRUCK), (front, TRUCK)] {
             let t = d + x * 0.25;
             let tangent = (rail(t + 0.05) - rail(t - 0.05)).normalize();
@@ -85,6 +99,20 @@ fn frame_changes_keep_the_pose_and_gaps_never_carry_a_train() {
     let after = pose(&mut railway, Vec3::X * 16.);
     assert_eq!(before, after);
     assert_ne!(after, Transform::IDENTITY);
+    scene.terrace_datum = Some(
+        VisualTerraceDatum {
+            origin: scene.grid_origin,
+            size: scene.grid_size,
+            levels: vec![[3.; 4]; (scene.grid_size.x * scene.grid_size.y) as usize].into(),
+            water_barriers: Default::default(),
+            walkable_mineral: Default::default(),
+            open_water: None,
+        }
+        .into(),
+    );
+    railway.collect(&scene, Vec2::ZERO);
+    let uphill = pose(&mut railway, Vec3::X * 16.);
+    assert!((uphill.translation.y - after.translation.y - 18.).abs() < 0.001);
     railway.stretches.clear();
     assert!(railway.pose(0.1, Vec3::ZERO, 8.).is_none());
     scene.map_id = "MnWinona".into();

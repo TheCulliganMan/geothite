@@ -1,0 +1,114 @@
+//! Wild sites and the trainer's position on the illustrated Pokégear atlas.
+use anyhow::{Context, Result};
+
+use super::minnesota_atlas_routes::{self, Stop};
+use super::northstar_lcd::{CINNAMON, CREAM, GOLD, LAKE, NIGHT, Screen};
+use super::{BevyRuntimeShell, RuntimeShellSnapshot, northstar_directions, northstar_gear};
+
+fn player_stop<'a>(s: &RuntimeShellSnapshot, stops: &'a [Stop]) -> Result<&'a Stop> {
+    let player = super::visible_pokegear_player_landmark(s)?;
+    let cursor =
+        minnesota_atlas_routes::player_cursor(stops, &s.overworld.map_name, &player.constant)
+            .context("trainer location has no Minnesota atlas cursor")?;
+    stops
+        .iter()
+        .find(|stop| stop.cursor == cursor)
+        .context("missing trainer stop")
+}
+
+pub(super) fn render(s: &RuntimeShellSnapshot, shell: &BevyRuntimeShell) -> Result<Vec<u8>> {
+    let species = super::selected_pokedex_catalog_species(s, shell.pokedex_cursor)?;
+    let controls = &shell.pokedex_controls;
+    let stops = &shell.minnesota_atlas;
+    let here = player_stop(s, stops)?;
+    let site = controls.regional_areas.get(controls.area_cursor);
+    let mut lcd = Screen::new(true);
+    let status = if site.is_some() {
+        format!(
+            "{}/{}",
+            controls.area_cursor + 1,
+            controls.regional_areas.len()
+        )
+    } else {
+        "MINNESOTA".to_owned()
+    };
+    northstar_gear::strip(&mut lcd, &format!("{} AREA", species.species_id), &status)?;
+
+    // Select temporarily focuses the trainer without changing either menu's
+    // cursor, the saved travel pin or the currently selected encounter.
+    let destination = if controls.area_show_player {
+        Some(here)
+    } else if let Some(site) = site {
+        Some(
+            stops
+                .iter()
+                .find(|stop| stop.cursor == site.atlas_cursor)
+                .context("habitat has no Minnesota atlas stop")?,
+        )
+    } else {
+        None
+    };
+    let guide =
+        destination.and_then(|to| northstar_directions::guide(stops, here.cursor, to.cursor));
+    let path = guide.as_ref().map_or(&[][..], |trip| trip.path.as_slice());
+    northstar_gear::map(&mut lcd, stops, here, destination, path, None);
+
+    lcd.rect(0, 106, 160, 12, LAKE);
+    lcd.rect(0, 106, 3, 12, GOLD);
+    lcd.rect(0, 118, 160, 11, CREAM);
+    if controls.area_show_player {
+        lcd.text(6, 108, "YOU ARE HERE", CREAM)?;
+        lcd.text(6, 120, &northstar_gear::stop_name(here), LAKE)?;
+        lcd.footer("RELEASE SEL", "B BACK")?;
+    } else if let Some(site) = site {
+        lcd.text(6, 108, &site.name.to_ascii_uppercase(), CREAM)?;
+        let time = site.availability();
+        // Even SUPER ROD SWARM and MORN/NIGHT fit on one line.
+        let inset = if site.method.len() + time.len() > 24 {
+            2
+        } else {
+            6
+        };
+        lcd.text(inset, 120, &site.method, CINNAMON)?;
+        lcd.text(160 - inset - 6 * time.len(), 120, time, LAKE)?;
+        let hint = if controls.regional_areas.len() > 1 {
+            "^v SITE  SEL HERE"
+        } else {
+            "HOLD SEL TO LOCATE"
+        };
+        lcd.footer(hint, "B BACK")?;
+    } else {
+        lcd.text(6, 108, "AREA UNKNOWN", CREAM)?;
+        lcd.text(6, 120, "NO KNOWN WILD SITES", NIGHT)?;
+        lcd.footer("HOLD SEL TO LOCATE", "B BACK")?;
+    }
+    Ok(lcd.pixels())
+}
+
+pub(super) fn lines(s: &RuntimeShellSnapshot, shell: &BevyRuntimeShell) -> Result<Vec<String>> {
+    let species = super::selected_pokedex_catalog_species(s, shell.pokedex_cursor)?;
+    let controls = &shell.pokedex_controls;
+    let mut rows = vec![format!("{} AREA", species.species_id), "MINNESOTA".into()];
+    if let Some(area) = controls.regional_areas.get(controls.area_cursor) {
+        rows.push(format!(
+            "{} / {}",
+            controls.area_cursor + 1,
+            controls.regional_areas.len()
+        ));
+        rows.push(area.name.clone());
+        rows.push(area.method.clone());
+        rows.push(area.availability().into());
+        if controls.regional_areas.len() > 1 {
+            rows.push("Up/Down site".into());
+        }
+    } else {
+        rows.push("AREA UNKNOWN".into());
+    }
+    if controls.area_show_player {
+        let here = player_stop(s, &shell.minnesota_atlas)?;
+        rows.push(format!("You are here: {}", northstar_gear::stop_name(here)));
+    }
+    rows.push("Hold Select to locate".into());
+    rows.push("B Back".into());
+    Ok(rows)
+}

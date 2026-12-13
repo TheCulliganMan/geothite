@@ -1,7 +1,6 @@
 //! Northstar's individual human meshes share the field skeleton and all its
 //! animation controllers. The source name is also the worker cache identity.
 mod clothes;
-mod designs;
 mod face;
 mod gear;
 mod player;
@@ -14,6 +13,7 @@ use crate::open_people::PersonRig;
 use bevy::math::Vec3;
 use bevy::prelude::Mesh;
 use bevy::render::mesh::VertexAttributeValues;
+use crystal_render_api::northstar_cast as designs;
 use designs::{CAST, Cut, Design};
 pub(crate) use surface::Figure;
 

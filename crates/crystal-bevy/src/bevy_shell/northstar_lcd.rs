@@ -126,6 +126,32 @@ impl Screen {
         self.text(155 - status.len() * 6, 4, status, GOLD)
     }
 
+    /// Paint the shared card selector. Text views describe their own actions.
+    pub(super) fn tabs(&mut self, names: &[&str], current: usize) -> Result<()> {
+        let width: usize = names.iter().map(|name| name.len() * 6 + 8).sum();
+        ensure!(width <= 140 && current < names.len(), "invalid LCD tabs");
+        self.rect(0, 0, 160, 14, NIGHT);
+        self.rect(0, 14, 160, 1, GOLD);
+        if current > 0 {
+            self.text(3, 4, "<", MINT)?;
+        }
+        if current + 1 < names.len() {
+            self.text(151, 4, ">", MINT)?;
+        }
+        let mut x = (160 - width) / 2;
+        for (i, name) in names.iter().enumerate() {
+            let w = name.len() * 6 + 8;
+            if i == current {
+                self.rect(x, 1, w, 13, GOLD);
+                self.text(x + 4, 4, name, NIGHT)?;
+            } else {
+                self.text(x + 4, 4, name, CREAM)?;
+            }
+            x += w;
+        }
+        Ok(())
+    }
+
     pub(super) fn footer(&mut self, leading: &str, back: &str) -> Result<()> {
         self.rect(0, 129, 160, 15, NIGHT);
         self.text(5, 133, leading, MINT)?;

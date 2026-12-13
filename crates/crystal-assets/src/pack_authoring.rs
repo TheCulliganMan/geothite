@@ -12,8 +12,12 @@ mod northstar_friend_teams;
 pub use northstar_friend_revision::build_northstar_friend_revision;
 mod northstar_first_light;
 pub use northstar_first_light::build_northstar_first_light_revision;
+mod northstar_nightfall;
+pub use northstar_nightfall::build_northstar_nightfall_revision;
 mod northstar_harbor;
 pub use northstar_harbor::{build_northstar_harbor_revision, build_northstar_ice_out_revision};
+mod northstar_route_one;
+pub use northstar_route_one::{build_northstar_early_routes, build_northstar_route_one};
 #[path = "minnesota_music/scenes.rs"]
 pub mod northstar_score;
 pub mod lakelight_animations;
@@ -1172,7 +1176,10 @@ mod northstar_dialogue_revision;
 mod northstar_dialogue_visits;
 pub use northstar_dialogue_revision::{
     build_northstar_dialogue_revision, build_northstar_dialogue_visits, build_northstar_encounters,
+    build_northstar_field_notes,
 };
+mod northstar_voices;
+pub use northstar_voices::build_northstar_voices;
 mod northstar_drill_rescue_flow;
 mod northstar_driftless_training;
 mod northstar_echoes_art;

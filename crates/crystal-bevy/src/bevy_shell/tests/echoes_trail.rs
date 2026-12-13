@@ -49,7 +49,13 @@ fn read(c: &mut VisibleShellController, choice: Option<&str>) -> String {
             pages.push_str(&text.asm_text.unwrap_or_default());
             pages.push('\n');
         }
-        if let Some(menu) = s.ui.menu.filter(|m| m.window_open) {
+        if s.ui.menu.is_some_and(|m| m.window_open) {
+            // The menu can be visible while the printer still owns A/B.
+            c.wait_frames(96).expect("finish the postcard question");
+            let current = c.snapshot().expect("settled postcard");
+            let Some(menu) = current.ui.menu.filter(|m| m.window_open) else {
+                continue;
+            };
             let choices =
                 selected_vertical_menu(&menu, &c.shell.menu_cursor).expect("postcard menu");
             let options = choices
@@ -176,7 +182,18 @@ fn last_post_every_box_accepts_first_stamp_and_remembers_it() {
         };
         for choice in ["B", "LEAVE", "HINT", wrong] {
             let reply = read(&mut c, Some(choice));
-            assert!(reply.contains("LAST POST"), "{id}: {reply}");
+            assert!(reply.contains("IntroText"), "{id}: {reply}");
+            if runtime.data().maps[map]
+                .scripts
+                .contains_key(&format!("MnLastPost{id}AskStoryText"))
+            {
+                assert!(
+                    reply.contains("ELSIE") && reply.contains("AskStoryText"),
+                    "{id}: {reply}"
+                );
+            } else {
+                assert!(reply.contains("LAST POST"), "{id}: {reply}");
+            }
             assert_eq!(
                 reply.contains("HintText"),
                 matches!(choice, "HINT") || choice == wrong

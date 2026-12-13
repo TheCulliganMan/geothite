@@ -1,0 +1,308 @@
+//! Weathered rock and sedge on the exposed face between a dry terrace
+//! and the lake. This is decorative geometry in the existing solid batch.
+//! Nothing here owns a tile or changes the ground supporting an actor.
+
+use bevy::prelude::{IVec2, Vec3};
+use crystal_render_api::{VisualTile, VisualWorldFrame};
+
+use super::{leaf, margins};
+use crate::mesh::new_bark::{GroundMaterial, ground_material, ledge_finish, meadow_noise};
+use crate::mesh::{Direction, GridGeometry, SurfaceMeshData, TerrainMeshData, kanto_shore};
+use crate::minnesota::{self, habitat::Habitat};
+use crate::profile::CellShape;
+use crate::water_surface;
+
+type Paint = [f32; 4];
+
+/// Local distances are fractions of a source cell, with positive depth
+/// pointing into the water. The origin is at the foot of the dry tile.
+struct Edge {
+    origin: Vec3,
+    along: Vec3,
+    out: Vec3,
+    up: Vec3,
+    lip: f32,
+    rise: f32,
+    span: [f32; 2],
+}
+
+impl Edge {
+    fn point(&self, x: f32, depth: f32, height: f32) -> Vec3 {
+        self.origin + self.along * x + self.out * depth + self.up * height
+    }
+
+    fn stone(
+        &self,
+        mesh: &mut SurfaceMeshData,
+        center: [f32; 2],
+        radii: [f32; 2],
+        height: f32,
+        variant: f32,
+        [mineral, crown]: [Vec3; 2],
+    ) {
+        let [offset, depth] = center;
+        let [width, length] = radii;
+        // Large ledges cross the grid only on a confirmed run of bank.
+        // Clip the whole footprint, keeping the tapered rings concentric.
+        let left = (offset - width).max(self.span[0]);
+        let right = (offset + width).min(self.span[1]);
+        let x = (left + right) * 0.5;
+        let width = (right - left) * 0.5;
+        // Clipped corners on opposing sides differ. Thin shards and thick
+        // shoulders can interlock without laying out a row of equal bricks.
+        let cut = 0.22 + variant * 0.52;
+        let points = [
+            [1., 0.17 - cut * 0.71],
+            [0.41 + cut * 0.52, 0.76],
+            [-0.32 - cut * 0.58, 1.],
+            [-1., cut * 0.55 - 0.12],
+            [-0.87 + cut * 0.56, -0.88],
+            [cut, -1.],
+        ];
+        let ring = |radius: f32, retreat: f32, y: f32, tilt: f32| {
+            points.map(|[u, v]| {
+                self.point(
+                    x + u * width * radius,
+                    depth + length * (v * radius - retreat),
+                    y + tilt * (u * (variant - 0.5) - v),
+                )
+            })
+        };
+        let foot = ring(1., 0., -0.074, 0.);
+        let rim = ring(0.94, 0.023, height * (0.35 + variant * 0.29), height * 0.19);
+        let top = ring(0.25 + cut * 0.43, 0.28, height, 0.);
+        let paint = |rgb: Vec3| -> Paint { rgb.extend(1.).to_array() };
+        let wet = mineral * 0.33 + Vec3::new(0.006, 0.017, 0.023);
+        margins::course(mesh, foot, rim, paint(wet), paint(mineral * 0.91));
+        margins::course(mesh, rim, top, paint(mineral * 0.94), paint(crown));
+        margins::cap(mesh, top, paint(crown));
+    }
+
+    fn sedge(&self, mesh: &mut SurfaceMeshData, x: f32, seed: f32) {
+        let root = self.point(x, -0.81, self.lip + self.rise * 0.81 - 0.09);
+        #[expect(clippy::approx_constant, reason = "linear RGBA leaf pigment")]
+        const LEAF_TIP: [f32; 4] = [0.318, 0.515, 0.082, 1.];
+        for i in 0..7 {
+            let t = i as f32 / 6. - 0.5;
+            let h = (seed + 0.618 * i as f32).fract();
+            let spread = self.along * t + self.out * (h - 0.34);
+            let tip = root + spread * 0.60 + self.up * (0.31 + h * 0.31);
+            leaf(
+                mesh,
+                root + spread * 0.055,
+                tip,
+                (self.along - self.out * t) * 0.084,
+                [0.026, 0.102, 0.031, 1.],
+                LEAF_TIP,
+            );
+        }
+    }
+}
+
+fn granite(area: Habitat, hue: f32) -> Vec3 {
+    let (dark, light) = match area {
+        Habitat::Superior => ([0.073, 0.119, 0.155], [0.297, 0.324, 0.349]),
+        Habitat::Granite | Habitat::Pine => ([0.145, 0.156, 0.165], [0.452, 0.344, 0.306]),
+        Habitat::Iron => ([0.128, 0.067, 0.064], [0.415, 0.168, 0.072]),
+        Habitat::Prairie | Habitat::Bluffs => ([0.222, 0.152, 0.096], [0.504, 0.365, 0.232]),
+        _ => ([0.139, 0.179, 0.211], [0.438, 0.397, 0.304]),
+    };
+    Vec3::from_array(dark).lerp(Vec3::from_array(light), hue)
+}
+
+fn dress(
+    mesh: &mut SurfaceMeshData,
+    edge: &Edge,
+    map: &str,
+    cell: IVec2,
+    grid: &GridGeometry,
+    origin: IVec2,
+) {
+    let [x, z] = cell.as_vec2().to_array();
+    let area = Habitat::at(map, [x, z]);
+    let snow = minnesota::snow_cover(map, [x, z]) > 0.45;
+    let reach = meadow_noise(x * 0.21 + 7., z * 0.21 - 11.) + 0.5;
+    let v = meadow_noise(x + 13., z + 53.) + 0.5;
+    let hue = meadow_noise(z - 83., x + 23.) + 0.5;
+    let steep = edge.rise > 0.24;
+    let marsh = matches!(area, Habitat::Fen | Habitat::Tamarack | Habitat::Bottomland);
+    // Sheltered reaches retain exposed sand or aquatic planting. Steep
+    // reaches have a second, staggered shelf above the water-worn toe.
+    if !steep && reach + v * 0.27 < if marsh { 0.78 } else { 0.43 } {
+        return;
+    }
+    let first = mesh.positions.len();
+    let cap = |rock: Vec3| {
+        if snow {
+            Vec3::new(0.78, 0.878, 0.944)
+        } else {
+            rock * 1.23 + Vec3::splat(0.032)
+        }
+    };
+    let mineral = granite(area, hue);
+    let width = 0.29 + reach * 0.29 + v * 0.16;
+    let toe = edge.lip * (0.62 + 0.72 * reach) + v * 0.16;
+    edge.stone(
+        mesh,
+        [(hue - 0.5) * 0.81, 0.074 + v * 0.095],
+        [width, 0.184 + hue * 0.135],
+        toe,
+        v,
+        [mineral, cap(mineral)],
+    );
+    if steep {
+        let rock = granite(area, 0.17 + v * 0.76);
+        let size = 0.49 + hue * 0.39 + v * 0.30;
+        let moss = if snow || marsh {
+            0.
+        } else {
+            (reach - 0.46).max(0.) * 1.41
+        };
+        edge.stone(
+            mesh,
+            [(0.5 - v) * 0.50, -0.17 - v * 0.18],
+            [size, 0.41 + reach * 0.205],
+            edge.lip + edge.rise * (0.14 + 0.58 * reach + 0.62 * v),
+            hue,
+            [rock, cap(rock).lerp(Vec3::new(0.138, 0.236, 0.053), moss)],
+        );
+    }
+    if hue < 0.54 {
+        let side = if hue < 0.27 { 1. } else { -1. };
+        let rock = granite(area, 1. - hue);
+        edge.stone(
+            mesh,
+            [side * 0.316, 0.175 + 0.13 * v],
+            [0.128 + 0.053 * v, 0.142],
+            toe * (0.36 + v * 0.42),
+            reach,
+            [rock, cap(rock)],
+        );
+    }
+    for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
+        *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
+    }
+    if steep && !snow && (reach > 0.49 || v < 0.32) {
+        edge.sedge(mesh, (hue - 0.5) * 0.35, v);
+    }
+}
+
+// The pier panels may borrow dry ground drawings. Test the owning source
+// coordinates so cropped chunks on both sides of a map seam agree.
+fn deck(map: &str, cell: IVec2) -> bool {
+    water_surface::fishing_pier(map).iter().any(|&p| {
+        let local = cell - IVec2::from_array(p) * 2;
+        (0..4).contains(&local.x) && (0..4).contains(&local.y)
+    }) || (map == "MnGrandMarais"
+        && (((32..52).contains(&cell.x) && (56..60).contains(&cell.y))
+            // The quay stringers continue two cells beyond the boardwalk.
+            || ((36..48).contains(&cell.x) && (60..62).contains(&cell.y))))
+}
+
+fn natural(tile: &VisualTile, shape: CellShape, claim: Option<&str>) -> bool {
+    if tile.priority
+        || !matches!(
+            claim,
+            None | Some("outdoor/johto-shore" | "outdoor/kanto-shore")
+        )
+    {
+        return false;
+    }
+    match shape {
+        CellShape::ShoreBand => true,
+        CellShape::Flat | CellShape::PlaneAt { height: 0. } => {
+            kanto_shore::source_bank(&tile.source)
+                || matches!(
+                    ground_material(&tile.source),
+                    Some(GroundMaterial::Lawn | GroundMaterial::Path)
+                )
+        }
+        _ => false,
+    }
+}
+
+pub(in crate::mesh) fn finish(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    shapes: &[CellShape],
+    grid: &GridGeometry,
+) {
+    let open = |i: usize| {
+        shapes[i] == CellShape::Water
+            && !cells[i].priority
+            && mesh.authored_cells[i].is_none()
+            && !minnesota::rapids(&cells[i].source)
+            && !minnesota::kettle_channel(&cells[i].source)
+    };
+    let neighbor = |index: usize, dx: isize, dz: isize| {
+        let x = (index % grid.width).checked_add_signed(dx)?;
+        let z = (index / grid.width).checked_add_signed(dz)?;
+        (x < grid.width && z < grid.height).then(|| z * grid.width + x)
+    };
+    for i in 0..cells.len() {
+        if !open(i) {
+            continue;
+        }
+        let (x, z) = (i % grid.width, i / grid.width);
+        for dir in Direction::ALL {
+            let (dx, dz) = dir.offset();
+            let Some(j) = neighbor(i, dx, dz) else {
+                continue;
+            };
+            let dry = cells[j];
+            if !natural(dry, shapes[j], mesh.authored_cells[j]) {
+                continue;
+            }
+            let map = frame.scenery_map_at(dry.column, dry.row);
+            let origin = frame.scenery_grid_origin_at(dry.column, dry.row);
+            let cell = origin + IVec2::new(dry.column as i32, dry.row as i32);
+            if !minnesota::outdoors(map) || deck(map, cell) {
+                continue;
+            }
+            // Liquid lies one native half-pixel below actor support. The
+            // final fit lowered support and liquid together on sea-level
+            // maps, while raised pools retained the native separation.
+            let water = mesh.footing_heights[i] + CellShape::Water.surface_height(grid.tile_height);
+            let lip = (-water / grid.tile_height)
+                .max(-crate::profile::WATER_HEIGHT / crate::profile::SOURCE_TILE_HEIGHT);
+            let rise = 2. * ((mesh.footing_heights[j] - water) / grid.tile_height - lip);
+            if !(-0.001..=1.5).contains(&rise) {
+                continue;
+            }
+            let span = [-1, 1].map(|side| {
+                let (a, b) = (-dz * side, dx * side);
+                let continuous = neighbor(i, a, b).is_some_and(|wet| {
+                    open(wet) && mesh.footing_heights[wet] == mesh.footing_heights[i]
+                }) && neighbor(j, a, b).is_some_and(|land| {
+                    let t = cells[land];
+                    natural(t, shapes[land], mesh.authored_cells[land])
+                        && frame.scenery_map_at(t.column, t.row) == map
+                        && !deck(map, cell + IVec2::new(a as i32, b as i32))
+                });
+                side as f32 * if continuous { 1.19 } else { 0.495 }
+            });
+            let (west, east, north, south) = grid.bounds(x, z);
+            let center = Vec3::new((west + east) * 0.5, water, (north + south) * 0.5);
+            let out = Vec3::new(
+                -dx as f32 * grid.tile_width,
+                0.,
+                -dz as f32 * grid.tile_height,
+            );
+            let edge = Edge {
+                origin: center - out * 0.5,
+                along: Vec3::new(
+                    -dz as f32 * grid.tile_width,
+                    0.,
+                    dx as f32 * grid.tile_height,
+                ),
+                out,
+                up: Vec3::Y * grid.tile_height,
+                lip,
+                rise,
+                span,
+            };
+            dress(&mut mesh.solid, &edge, map, cell, grid, origin);
+        }
+    }
+}

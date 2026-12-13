@@ -53,9 +53,15 @@ Custom cues, the on-disk pack and its save identity stay intact. After
 editing `minnesota_music/headwaters.score`, check the rendered loop and
 update the playback hash in `bevy_shell/headwaters.rs`.
 
-Press Enter, Z or X to skip to the title. Press Enter or Z again to open
+Press Enter, X or Z to skip to the title. Press Enter or X again to open
 the menu. Set `GEOTHITE_REDUCED_MOTION=1` for a still title on desktop.
 The original film remains available in earlier editions.
+
+The title stays on screen when you open the menu. The choices replace
+the Start prompt below Kettlurk, leaving the falls and the star in motion.
+The 3D view lights the pack's lettering in gold and ice blue. Classic
+keeps the original pixel lettering. B closes the save summary first,
+then returns to the finished title without replaying the opening.
 
 The shot timing lives in `keepsakes_movie.rs`. The modules in
 `keepsakes_movie/` draw the sky and reflections, the star's flight, the

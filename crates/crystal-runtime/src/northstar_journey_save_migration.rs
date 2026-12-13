@@ -46,8 +46,13 @@ const VISITS: &str = "+northstar-dialogue-v2";
 const RIVERFRONT: &str = "+northstar-winona-riverfront-v1";
 const HARBOR: &str = "+northstar-harbor-v1";
 const ICE_OUT: &str = "+northstar-ice-out-v1";
+const ROUTE_ONE: &str = "+northstar-route-one-v1";
+const EARLY_ROUTES: &str = "+northstar-early-routes-v1";
 const FRIEND: &str = "+northstar-friend-v1";
 const FIRST_LIGHT: &str = "+northstar-first-light-v1";
+const FIELD_NOTES: &str = "+northstar-field-notes-v1";
+const VOICES: &str = "+northstar-voices-v1";
+const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
 const WILDS_ARCHIVES: [&str; 2] = [
@@ -150,6 +155,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "9fd25d570876ab444f53ec3f7f891309cb6e87fc211dec1cd66711b249c77c2c",
             ],
         ),
+        18 if target_base.ends_with(ROUTE_ONE) => (
+            ROUTE_ONE,
+            "+northstar-mothlight-v1",
+            WILDS_ARCHIVES,
+            WILDS_CONTENT,
+        ),
         18 if is_wilds_audio_release(target_base) => (
             if target_base.ends_with(ICE_OUT) {
                 ICE_OUT
@@ -204,6 +215,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "dc4155ac03c6a2cb02fedef2e5de900d1a201e0c823dcda05113b5c5dab3e025",
             ],
         ),
+        19 if target_base.ends_with(EARLY_ROUTES) => (
+            EARLY_ROUTES,
+            ROUTE_ONE,
+            northstar_friend::ROUTE_ONE.map(|p| p.0),
+            northstar_friend::ROUTE_ONE.map(|p| p.1),
+        ),
         19 if target_base.ends_with(FRIEND) => (
             FRIEND,
             ICE_OUT,
@@ -256,6 +273,24 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        23 if target_base.ends_with(NIGHTFALL) => (
+            NIGHTFALL,
+            VOICES,
+            northstar_friend::VOICES.map(|p| p.0),
+            northstar_friend::VOICES.map(|p| p.1),
+        ),
+        22 if target_base.ends_with(VOICES) => (
+            VOICES,
+            FIELD_NOTES,
+            northstar_friend::FIELD_NOTES.map(|p| p.0),
+            northstar_friend::FIELD_NOTES.map(|p| p.1),
+        ),
+        21 if target_base.ends_with(FIELD_NOTES) => (
+            FIELD_NOTES,
+            FIRST_LIGHT,
+            northstar_friend::FIRST_LIGHT.map(|p| p.0),
+            northstar_friend::FIRST_LIGHT.map(|p| p.1),
+        ),
         21 if target_base.ends_with(LAKELIGHT) => (
             LAKELIGHT,
             "+northstar-puzzle-gyms-v1",
@@ -300,8 +335,19 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
     );
     let mut sources = release.sources;
     // Prefer the matching edition when both save slots exist.
-    if matches!(marker, HARBOR | ICE_OUT | FRIEND | FIRST_LIGHT | LAKELIGHT)
-        && target_base != target
+    if matches!(
+        marker,
+        HARBOR
+            | ICE_OUT
+            | ROUTE_ONE
+            | EARLY_ROUTES
+            | FRIEND
+            | FIRST_LIGHT
+            | FIELD_NOTES
+            | VOICES
+            | NIGHTFALL
+            | LAKELIGHT
+    ) && target_base != target
     {
         sources.reverse();
     }
@@ -321,7 +367,10 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let friend = base.strip_suffix(FIRST_LIGHT).unwrap_or(base);
+    let voices = base.strip_suffix(NIGHTFALL).unwrap_or(base);
+    let notes = voices.strip_suffix(VOICES).unwrap_or(voices);
+    let score = notes.strip_suffix(FIELD_NOTES).unwrap_or(notes);
+    let friend = score.strip_suffix(FIRST_LIGHT).unwrap_or(score);
     let Some(wilds) = friend
         .strip_suffix(FRIEND)
         .and_then(|parent| parent.strip_suffix(ICE_OUT))
@@ -354,13 +403,17 @@ pub(super) fn include_lakelight_saves(
     policy
         .unchanged_checkpoint_parents
         .extend(sources.iter().map(|source| source.modpack_id.clone()));
-    // Keep both direct Friend saves ahead of the inherited Lakelight pair.
-    let position = if friend == base { 0 } else { 2 };
+    // Prefer the two editions of each closer ancestor over sibling Lakelight saves.
+    let position = 2 * base[friend.len()..].matches('+').count();
     policy.sources.splice(position..position, sources);
 }
 
 pub(super) fn is_audio_only_parent(target: &str, source: &CompatibleSaveSource) -> bool {
     let target_base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
+    if target_base.ends_with(NIGHTFALL) {
+        return northstar_friend::VOICES
+            .contains(&(source.modpack_hash.as_str(), source.content_hash.as_str()));
+    }
     if target_base.ends_with(FIRST_LIGHT) {
         let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
         return northstar_friend::FRIEND.contains(&identity)
@@ -392,6 +445,11 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         .chain(&lakelight::PUZZLE_GYMS)
         .chain(&northstar_friend::ICE_OUT)
         .chain(&northstar_friend::LAKELIGHT)
+        .chain(&northstar_friend::FRIEND_V02)
+        .chain(&northstar_friend::FIRST_LIGHT)
+        .chain(&northstar_friend::FIELD_NOTES)
+        .chain(&northstar_friend::VOICES)
+        .chain(&northstar_friend::ROUTE_ONE)
         .any(|(hash, _)| source.modpack_hash == *hash)
         || WILDS_ARCHIVES.contains(&source.modpack_hash.as_str())
         || JOURNEY_ARCHIVES.contains(&source.modpack_hash.as_str())

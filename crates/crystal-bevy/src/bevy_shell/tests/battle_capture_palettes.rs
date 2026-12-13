@@ -164,7 +164,7 @@ fn capture_palette_cache_uses_resolved_enemy_colors_and_keeps_transparency() {
                      [[255,255,255], [190,100,30], [80,40,20], [0,0,0]] ] {
         let rendered = battle_anim_rendered_frame_with_battler_palettes(&mut art, &bundle, &assets,
             "BATTLE_ANIM_OBJ_POKE_BALL", &object, "TEST", 0, &frame,
-            false, false, false, None, 0xe4, 0xe4, Some(&oam), &[Some(palette), None], &mut images).unwrap();
+            false, false, false, None, 0xe4, 0xe4, Some(&oam), &[Some(palette), None], None, &mut images).unwrap();
         let data = &images.get(&rendered.sprite.handle).unwrap().data.as_ref().expect("CPU image pixels");
         for (index, pixel) in data.chunks_exact(4).enumerate() {
             let color = index % 4;
@@ -203,7 +203,7 @@ fn capture_palette_restores_enemy_normal_and_shiny_colors_in_both_consumers() {
             object_id, &bundle["objects"][object_id], live.frameset, live.frame,
             &bundle["framesets"][live.frameset][live.frame], false, false, false,
             Some(battle_object_palette_name(live.bytes[5] & 7).unwrap()), 0xe4, 0xe4,
-            Some(&live.oam), &palettes, &mut images).unwrap();
+            Some(&live.oam), &palettes, Some(&capture.ball_id), &mut images).unwrap();
         let source = capture_immersive_source_frame_with_capture(&snapshot, &animation,
             &[None, None], &mut art, &shell.asset_root, &mut images, Some(&capture)).unwrap();
         let source_ball = source.objects.iter().find(|object| object.object_id.as_ref() == object_id.as_str()).unwrap();

@@ -34,7 +34,10 @@ pub(super) fn opacity(ink: Ink, squared: f32) -> u8 {
 // The sun comes from the northwest. Only the raised part projects a
 // shadow, and the offset retreats to the rail as each grade levels out.
 fn cast(surface: &mut Surface, a: [f32; 3], b: [f32; 3]) {
-    if a[2].max(b[2]) < glacier_line::BRIDGE_HEIGHT {
+    // The classic platform is a solid bed, even at the two upper galleries.
+    // Its sleepers and the town frontage stay on the background layer.
+    let middle = std::array::from_fn(|i| a[i].midpoint(b[i]));
+    if a[2].max(b[2]) < glacier_line::BRIDGE_HEIGHT || glacier_line::raised_platform(middle) {
         return;
     }
     let project = |[x, y, z]: [f32; 3]| Vec2::new(x, y) * 32. + Vec2::new(7., 9.) * z;
@@ -44,8 +47,13 @@ fn cast(surface: &mut Surface, a: [f32; 3], b: [f32; 3]) {
     let inverse = span.length_squared().recip();
     let low = ((start.min(end) - 19.) / 8.).floor().as_ivec2();
     let high = ((start.max(end) + 19.) / 8.).ceil().as_ivec2();
-    for y in low.y..high.y {
-        for x in low.x..high.x {
+    for x in low.x..high.x {
+        // Even the next span's rounded shadow reaches over a block into
+        // the station. Clip its spill at the same 8px column as the deck.
+        if glacier_line::raised_platform([x as f32 / 4., middle[1], middle[2]]) {
+            continue;
+        }
+        for y in low.y..high.y {
             let origin = Vec2::new(x as f32, y as f32) * 8. + 0.5 - start;
             let block = cell(surface, x, y);
             for (i, shade) in block.opacity.iter_mut().enumerate() {

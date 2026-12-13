@@ -6,21 +6,33 @@ use std::ops::Range;
 
 use bevy::prelude::Vec3;
 
+use super::native_crown::NativeCrown;
 use super::{Canopy, Tree, caps, radial, vertex};
 use crate::mesh::SurfaceMeshData;
 
-/// The first whorl completes an Atlas conifer's main silhouette. The
-/// remaining fans are independent, closed meshes after this boundary.
+/// Independent, closed fans follow the main crown. Conifers also keep
+/// their lowest whorl as part of the main silhouette.
 pub(crate) enum CrownDetail {
     FullOnly,
-    AtlasConifer { vertices: usize, indices: usize },
+    Native(NativeCrown),
+    TerminalFans { vertices: usize, indices: usize },
 }
 
 impl CrownDetail {
+    fn before_fans(mesh: &SurfaceMeshData) -> Self {
+        Self::TerminalFans {
+            vertices: mesh.positions.len(),
+            indices: mesh.indices.len(),
+        }
+    }
+
     /// Reuse a single prototype's finished geometry and wind weights. Keep
-    /// any upper fan that extends its bounds so the trunk never has to move.
+    /// any fan that extends its bounds so the trunk never has to move.
     pub(crate) fn distant(self, full: &SurfaceMeshData) -> Option<SurfaceMeshData> {
-        let Self::AtlasConifer { vertices, indices } = self else {
+        if let Self::Native(crown) = self {
+            return Some(crown.distant(full));
+        }
+        let Self::TerminalFans { vertices, indices } = self else {
             return None;
         };
         debug_assert_eq!(full.cutaway_ranges.len(), 1);
@@ -47,6 +59,7 @@ impl CrownDetail {
         const INDICES: usize = FAN_RING.len() * 6;
         let (fans, remainder) = full.positions[vertices..].as_chunks::<POINTS>();
         debug_assert!(remainder.is_empty());
+        debug_assert_eq!(full.indices.len() - indices, fans.len() * INDICES);
         for (i, fan) in fans.iter().enumerate() {
             if fan.iter().any(|&point| {
                 let p = Vec3::from(point);
@@ -74,8 +87,11 @@ impl Canopy {
                 self.whorls(mesh, first, tree == Tree::AtlasCedar)
             }
             _ => {
+                // Leaves sculpt the existing broadleaf crown in place and
+                // append only small terminal sprays beyond this boundary.
+                let detail = CrownDetail::before_fans(mesh);
                 self.leaves(mesh, first, tree);
-                CrownDetail::FullOnly
+                detail
             }
         }
     }
@@ -133,10 +149,7 @@ impl Canopy {
             // The widest five fans shape the skirt even at a distance. The
             // remaining sixteen add small serrations to the Atlas silhouette.
             if row == 0 {
-                detail = CrownDetail::AtlasConifer {
-                    vertices: mesh.positions.len(),
-                    indices: mesh.indices.len(),
-                };
+                detail = CrownDetail::before_fans(mesh);
             }
         }
         detail

@@ -1,6 +1,8 @@
 //! Lake Superior's harbor skyline. Permanent boats stay beyond the buoy
 //! courses. The animated fleet handles navigable water and actor clearance.
 
+mod canal;
+
 use bevy::prelude::{IVec2, UVec2};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
@@ -242,14 +244,9 @@ const GRAND_MARAIS: &[Landmark] = &[
     berth("sailboat", 42.35, 32.47, 1.26, 1.21),
 ];
 
+const BRIDGE: Landmark = berth("liftBridge", 119., 98., 1.03, 0.);
 const HARBOR: &[Landmark] = &[
-    Landmark {
-        key: "liftBridge",
-        x: 119.,
-        z: 98.,
-        size: 1.03,
-        yaw: 0.,
-    },
+    BRIDGE,
     Landmark {
         key: "lighthouse",
         x: 111.2,
@@ -259,10 +256,10 @@ const HARBOR: &[Landmark] = &[
     },
     Landmark {
         key: "cutter",
-        x: 122.5,
+        x: 120.5,
         z: 94.3,
         size: 0.82,
-        yaw: 0.24,
+        yaw: 1.18,
     },
     Landmark {
         key: "laker",
@@ -298,12 +295,12 @@ const HARBOR: &[Landmark] = &[
 // Each cluster extends below the waterline. The eastern spur ends well before
 // the ore carrier's northern transit.
 const BREAKWATERS: &[[f32; 4]] = &[
-    [109.7, 93.9, 1.34, 0.43],
-    [110.6, 95.2, 1.52, -0.67],
-    [111.9, 95.3, 0.95, 0.14],
-    [110.2, 96.6, 1.76, 1.24],
-    [109.4, 98., 2.31, -0.16],
-    [110.7, 99.2, 1.17, 0.61],
+    [109.5, 93.9, 1.34, 0.43],
+    [108.9, 95.2, 1.52, -0.67],
+    [109.4, 96.4, 0.95, 0.14],
+    [109.2, 97.6, 1.76, 1.24],
+    [109.4, 99., 2.31, -0.16],
+    [109.8, 100.8, 1.17, 0.61],
     [127.6, 97.2, 1.56, 0.46],
     [128.6, 98.1, 2.17, 0.29],
     [129.3, 99.3, 1.29, -0.32],
@@ -337,9 +334,9 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, grid:
     }
 }
 
-// Fit the granite inside the half-square lip between the first navigable
-// water centre and the edge of the public landing. Leave the deck supports
-// exposed, as well as the launch immediately west of the keeper's steps.
+// The first half of each shore metatile is a sloping bank. Seat the
+// boulders at its toe, one movement square out from the dry paving.
+// Keep the launch west of the light and the timber quay clear.
 fn granite_sill(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -347,12 +344,12 @@ fn granite_sill(
     level: f32,
 ) {
     let groups = [
-        (14.59, 30.0, 0.81, 0.86, 0.04),
-        (15.85, 30.0, 0.89, 1.02, -0.12),
-        (17.44, 30.0, 0.96, 0.77, 0.09),
-        (18.71, 30.0, 0.68, 0.61, -0.17),
-        (24.72, 30.0, 0.78, 0.65, 0.08),
-        (25.78, 30.0, 0.69, 0.93, -0.12),
+        (14.05, 30.0, 0.90, 1.17, 0.03),
+        (15.43, 30.0, 0.97, 1.32, -0.09),
+        (16.77, 30.0, 0.81, 1.02, 0.09),
+        (17.78, 30.0, 0.68, 0.74, -0.07),
+        (24.66, 30.0, 0.78, 0.85, 0.08),
+        (25.66, 30.0, 0.69, 1.03, -0.12),
         (26.48, 32.0, 0.77, 0.82, 0.11),
         (27.84, 32.0, 0.85, 0.62, -0.16),
         (29.28, 32.0, 0.97, 0.94, 0.04),
@@ -362,7 +359,7 @@ fn granite_sill(
     ];
     for (x, z, width, rise, yaw) in groups {
         let u = x * 2. - frame.grid_origin.x as f32;
-        let v = z * 2. - frame.grid_origin.y as f32;
+        let v = (z + 1.) * 2. - frame.grid_origin.y as f32;
         if u < 0. || v < 1. || u >= grid.width as f32 || v >= grid.height as f32 {
             continue;
         }
@@ -381,7 +378,7 @@ fn granite_sill(
             [
                 2. * width * grid.tile_width,
                 2. * rise * grid.tile_height,
-                0.88 * grid.tile_height,
+                1.18 * grid.tile_height,
             ],
             yaw,
         );
@@ -395,6 +392,7 @@ fn append_fleet(
     sites: impl Iterator<Item = Landmark>,
 ) {
     let level = outdoor_water::level(grid.tile_height);
+    let mut quay = false;
     for site in sites {
         let x = site.x * 2. - frame.grid_origin.x as f32;
         let z = site.z * 2. - frame.grid_origin.y as f32;
@@ -415,10 +413,10 @@ fn append_fleet(
         {
             continue;
         }
-        let freeboard = if site.key == "pier" {
-            0.78 * grid.tile_height
-        } else {
-            0.
+        let freeboard = match site.key {
+            "pier" => 0.78 * grid.tile_height,
+            "lighthouse" => 2. * canal::QUAY_HEIGHT * grid.tile_height,
+            _ => 0.,
         };
         let base = [
             grid.origin_x + x * grid.tile_width,
@@ -427,6 +425,17 @@ fn append_fleet(
         ];
         let width = site.size * 2. * grid.tile_width;
         let height = site.size * 2. * grid.tile_height;
+        // The lighthouse may enter a crop before the bridge. Keep its
+        // foundation present in both cases, always at the same world phase.
+        if !quay && matches!(site.key, "liftBridge" | "lighthouse") {
+            let center = [
+                grid.origin_x + (2. * BRIDGE.x - frame.grid_origin.x as f32) * grid.tile_width,
+                level,
+                grid.origin_z + (2. * BRIDGE.z - frame.grid_origin.y as f32) * grid.tile_height,
+            ];
+            canal::append(&mut mesh.solid, center, grid);
+            quay = true;
+        }
         site.append(&mut mesh.solid, base, [width, height, height]);
     }
 }
@@ -437,6 +446,35 @@ mod tests {
     use crystal_render_api::VisualTileSource;
 
     use super::*;
+
+    #[test]
+    fn armor_stones_straddle_the_bank_but_clear_surf_centers() {
+        let frame = VisualWorldFrame {
+            map_id: MARAIS.into(),
+            grid_origin: IVec2::new(24, 56),
+            ..Default::default()
+        };
+        let grid = GridGeometry {
+            width: 48,
+            height: 16,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 192.,
+            origin_z: 448.,
+        };
+        let mut mesh = TerrainMeshData::default();
+        granite_sill(&mut mesh, &frame, &grid, -2.);
+        let points = &mesh.solid.positions;
+        for &[_, _, z] in points {
+            let z = z / 16.;
+            assert!((30.5..31.5).contains(&z) || (32.5..33.5).contains(&z));
+        }
+        for row in [31., 33.] {
+            let at_bank = |p: &&[f32; 3]| (p[2] / 16. - row).abs() < 0.5;
+            assert!(points.iter().filter(at_bank).any(|p| p[1] < -2.));
+            assert!(points.iter().filter(at_bank).any(|p| p[1] > 3.));
+        }
+    }
 
     #[test]
     fn published_trees_and_buoys_remain_intact_while_padding_borrows_live_water() {

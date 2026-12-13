@@ -155,9 +155,9 @@ try {
     }
   }
   await checkHome(observe, async button => {
-    // In the field, lowercase a is WASD-left. Z initiates interaction;
+    // In the field, lowercase a is WASD-left. X initiates interaction and
     // lowercase a must confirm every dialogue-only page thereafter.
-    if (button === 'a') await page.keyboard.press((await observe()).status_line.startsWith('Overworld') ? 'z' : 'a');
+    if (button === 'a') await page.keyboard.press((await observe()).status_line.startsWith('Overworld') ? 'x' : 'a');
     else await page.evaluate(async button => {
       const tool = (await document.modelContext.getTools()).find(t => t.name === 'geothite_tui_execute');
       await document.modelContext.executeTool(tool, { code: `return await tools.press({button:${JSON.stringify(button)}});` });
@@ -247,7 +247,7 @@ try {
       healed ||= /recovered\s+\d+\s*HP/i.test(before.dialogue.map(line => line.text).join(' '));
       const button = nextButton(before);
       usedPotion ||= button === 'a' && before.menu.some(line => line.kind === 'selected' && /POTION/.test(line.text));
-      await page.keyboard.press(({ a: 'a', b: 'x', up: 'ArrowUp', down: 'ArrowDown' })[button]);
+      await page.keyboard.press(({ a: 'a', b: 'z', up: 'ArrowUp', down: 'ArrowDown' })[button]);
       const after = await observe();
       if (!replayChecked && await page.locator('#screen').getAttribute('data-animation') === 'true') {
         await page.evaluate(() => window.geothiteTui.execute('return (await tools.observe()).status_line;'));
@@ -299,7 +299,7 @@ try {
     let keyboardTurn = false;
     const menuPress = async button => {
       keyboardTurn = !keyboardTurn;
-      if (keyboardTurn) await page.keyboard.press(({ a: 'a', b: 'x', start: 'Enter', select: 'Tab', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' })[button]);
+      if (keyboardTurn) await page.keyboard.press(({ a: 'x', b: 'z', start: 'Enter', select: 'Backspace', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' })[button]);
       else await toolPress(button);
     };
     await checkMenus(observe, menuPress, name => page.screenshot({ path: resolve(output, `menu-${name}.png`) }));

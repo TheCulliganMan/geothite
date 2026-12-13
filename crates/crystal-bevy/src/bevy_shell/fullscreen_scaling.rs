@@ -680,7 +680,8 @@ fn fullscreen_modal_active(runtime: &BevyRuntimeShell, rendered: &RenderedViewpo
 }
 
 fn fullscreen_battle_active(runtime: &BevyRuntimeShell) -> bool {
-    fullscreen_regional_battle_transition(runtime)
+    battle_move_learning::active(runtime)
+        || fullscreen_regional_battle_transition(runtime)
         || (runtime.visible_battle_transition.is_none()
         && (safari_visible::battle_active(runtime)
             || runtime.battle_lcd_animation_active
@@ -714,6 +715,8 @@ fn fullscreen_field_panel_active(runtime: &BevyRuntimeShell) -> bool {
         && (runtime.pc_hub_session_open
         || runtime.bill_pc_session_open
         || runtime.player_pc_action_cursor.is_some()
+        || ((runtime.mailbox_cursor.is_some() || runtime.decoration_menu.is_some())
+            && runtime.shell.session().overworld().map.name.starts_with("Mn"))
         // The clerk's top menu overlays the room; inventory submenus own the LCD.
         || (runtime.shell.session().state().script_runtime.pending_shop.is_some()
             && runtime.shop_top_cursor.is_some()))

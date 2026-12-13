@@ -1,5 +1,7 @@
 //! Keep player-specific images separate from the pack art used by other actors.
 
+use std::collections::HashMap;
+
 use bevy::prelude::{Assets, Handle, Image};
 use crystal_assets::AssetRoot;
 use crystal_core::player_appearance::PlayerAppearance;
@@ -27,6 +29,8 @@ pub(super) fn style(design: PlayerAppearance) -> PlayerStyle {
             3 => PlayerHair::Crop,
             4 => PlayerHair::Ponytail,
             5 => PlayerHair::Braids,
+            6 => PlayerHair::Bald,
+            7 => PlayerHair::HighPony,
             _ => PlayerHair::Sweep,
         },
         headwear: match design.headwear {
@@ -102,7 +106,7 @@ pub(super) fn style(design: PlayerAppearance) -> PlayerStyle {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Hash, PartialEq, Eq)]
 enum Pose {
     Walking,
     Cycling,
@@ -121,7 +125,27 @@ impl Pose {
     }
 }
 
+pub(super) enum Player<'a> {
+    Design(PlayerAppearance),
+    DefaultOn(&'a str),
+}
+
+pub(super) fn local(snapshot: &super::RuntimeShellSnapshot) -> Player<'_> {
+    match snapshot.trainer.player_appearance {
+        Some(design) => Player::Design(design),
+        None => Player::DefaultOn(&snapshot.overworld.map_name),
+    }
+}
+
+// Remote presences only include a base trainer. Cache the two leads and
+// their mounts separately so a crowd cannot evict the local player's art.
+#[derive(Default)]
 pub(super) struct Cache {
+    personal: Option<Frames>,
+    leads: HashMap<(bool, Pose), Frames>,
+}
+
+struct Frames {
     design: PlayerAppearance,
     pose: Pose,
     art: SpriteArt,
@@ -130,8 +154,14 @@ pub(super) struct Cache {
 
 #[derive(Clone)]
 pub(super) struct VerticalStrides {
-    down: Handle<Image>,
-    up: Handle<Image>,
+    pub(super) down: Handle<Image>,
+    pub(super) up: Handle<Image>,
+}
+
+impl VerticalStrides {
+    pub(super) fn contains(&self, image: &Handle<Image>) -> bool {
+        image == &self.up || image == &self.down
+    }
 }
 
 pub(super) struct Art<'a> {
@@ -160,7 +190,7 @@ impl PlayerSpriteFrames {
             || self
                 .strides
                 .as_ref()
-                .is_some_and(|steps| image == &steps.up || image == &steps.down)
+                .is_some_and(|steps| steps.contains(image))
     }
 }
 
@@ -182,7 +212,7 @@ impl SpriteArt {
     }
 }
 
-fn build(design: PlayerAppearance, pose: Pose, images: &mut Assets<Image>) -> Cache {
+fn build(design: PlayerAppearance, pose: Pose, images: &mut Assets<Image>) -> Frames {
     let mut upload = |rgba: [u8; 1024]| {
         let pixels = RgbaImage::from_raw(16, 16, rgba.to_vec()).expect("16×16 player pose");
         northstar_cast::upload(pixels, TILE_SIZE / SOURCE_TILE_SIZE as f32, images)
@@ -202,7 +232,7 @@ fn build(design: PlayerAppearance, pose: Pose, images: &mut Assets<Image>) -> Ca
         standing: frame(direction, false),
         walking: Some(frame(direction, true)),
     };
-    Cache {
+    Frames {
         design,
         pose,
         strides,
@@ -221,24 +251,38 @@ pub(super) fn art<'a>(
     sprite_id: &str,
     palette: u8,
     time: &str,
-    design: Option<PlayerAppearance>,
+    player: Player<'_>,
     images: &mut Assets<Image>,
 ) -> Option<Art<'a>> {
-    let Some((design, pose)) = design.zip(Pose::for_sprite(sprite_id)) else {
-        let views = super::cached_sprite_art(tileset, root, sprite_id, palette, time, images)?;
-        return Some(Art {
-            views,
-            strides: None,
-        });
+    let cached = match (player, Pose::for_sprite(sprite_id)) {
+        (Player::Design(design), Some(pose)) => {
+            let cache = &mut tileset.player_art.personal;
+            if cache
+                .as_ref()
+                .is_some_and(|c| c.design != design || c.pose != pose)
+            {
+                *cache = None;
+            }
+            cache.get_or_insert_with(|| build(design, pose, images))
+        }
+        (Player::DefaultOn(map), Some(pose))
+            if map.starts_with("Mn") && tileset.northstar_field.original(root, sprite_id) =>
+        {
+            let female = matches!(sprite_id, "kris" | "kris_bike" | "mn_canoe_kris");
+            tileset
+                .player_art
+                .leads
+                .entry((female, pose))
+                .or_insert_with(|| build(PlayerAppearance::field_lead(female), pose, images))
+        }
+        _ => {
+            let views = super::cached_sprite_art(tileset, root, sprite_id, palette, time, images)?;
+            return Some(Art {
+                views,
+                strides: None,
+            });
+        }
     };
-    let cache = &mut tileset.player_art;
-    if cache
-        .as_ref()
-        .is_some_and(|c| c.design != design || c.pose != pose)
-    {
-        *cache = None;
-    }
-    let cached = cache.get_or_insert_with(|| build(design, pose, images));
     Some(Art {
         views: &cached.art,
         strides: cached.strides.as_ref(),
@@ -248,6 +292,31 @@ pub(super) fn art<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shaved_styles_preserve_the_selected_dye_and_headwear() {
+        for (hair_style, haircut) in [(6, PlayerHair::Bald), (7, PlayerHair::HighPony)] {
+            for (headwear, hat) in [
+                (0, PlayerHeadwear::None),
+                (1, PlayerHeadwear::Cap),
+                (2, PlayerHeadwear::Beanie),
+                (3, PlayerHeadwear::Band),
+            ] {
+                let mut design = PlayerAppearance {
+                    hair_style,
+                    headwear,
+                    ..PlayerAppearance::default()
+                };
+                for _ in PlayerAppearance::CHOICES[2] {
+                    let look = style(design);
+                    assert_eq!(look.haircut, haircut);
+                    assert_eq!(look.hair, design.swatch(2));
+                    assert_eq!(look.headwear, hat);
+                    design.cycle(2, 1);
+                }
+            }
+        }
+    }
 
     #[test]
     fn player_design_alternates_vertical_steps_without_mirroring_the_face() {
@@ -321,8 +390,16 @@ mod tests {
         let root = AssetRoot::new(".");
         let mut design = PlayerAppearance::default();
         for id in ["chris", "kris", "chris_bike", "mn_canoe_kris"] {
-            let frames = art(&mut tileset, &root, id, 1, "day", Some(design), &mut images)
-                .expect("custom field art");
+            let frames = art(
+                &mut tileset,
+                &root,
+                id,
+                1,
+                "day",
+                Player::Design(design),
+                &mut images,
+            )
+            .expect("custom field art");
             let first = frames.views.down.standing.handle.clone();
             for facing in [
                 Direction::Up,
@@ -341,15 +418,110 @@ mod tests {
                     assert_eq!(image.data.as_deref(), Some(expected.as_slice()));
                 }
             }
-            let cached = art(&mut tileset, &root, id, 1, "day", Some(design), &mut images)
-                .expect("cached art");
+            let cached = art(
+                &mut tileset,
+                &root,
+                id,
+                1,
+                "day",
+                Player::Design(design),
+                &mut images,
+            )
+            .expect("cached art");
             assert_eq!(first, cached.views.down.standing.handle);
             design.cycle(4, 1);
-            let changed = art(&mut tileset, &root, id, 1, "day", Some(design), &mut images)
-                .expect("refreshed art");
+            let changed = art(
+                &mut tileset,
+                &root,
+                id,
+                1,
+                "day",
+                Player::Design(design),
+                &mut images,
+            )
+            .expect("refreshed art");
             assert_ne!(first, changed.views.down.standing.handle);
             assert!(tileset.sprite_cache.is_empty());
         }
         assert!(Pose::for_sprite("surf").is_none());
+    }
+
+    #[test]
+    #[ignore = "requires CRYSTAL_CAST_PACK pointing to a Minnesota pack"]
+    fn field_leads_and_multiplayer_keep_personal_and_classic_poses_separate() -> anyhow::Result<()>
+    {
+        use std::path::PathBuf;
+
+        use anyhow::Context;
+        use crystal_runtime::CrystalRuntime;
+
+        let path = PathBuf::from(std::env::var_os("CRYSTAL_CAST_PACK").context("cast pack")?);
+        let runtime = CrystalRuntime::from_loaded_compiled_pack(
+            &AssetRoot::new(path.parent().context("pack directory")?),
+            crystal_assets::read_loaded_verified_compiled_game_pack(&path)?,
+        )?;
+        let root = runtime.materialize_runtime_files()?;
+        let mut tileset = RenderedTilesetArt::default();
+        let mut images = Assets::default();
+        let personal = Player::Design(PlayerAppearance::default());
+        let custom = art(
+            &mut tileset,
+            &root,
+            "chris",
+            0,
+            "day",
+            personal,
+            &mut images,
+        )
+        .expect("personal art")
+        .views
+        .down
+        .frame(false);
+        for (female, ids) in [
+            (false, ["chris", "chris_bike", "mn_canoe_chris"]),
+            (true, ["kris", "kris_bike", "mn_canoe_kris"]),
+        ] {
+            let lead = PlayerAppearance::field_lead(female);
+            for (id, expected) in ids.into_iter().zip([
+                lead.sprite(Direction::Down, true),
+                lead.bike_sprite(Direction::Down, true),
+                lead.canoe_sprite(Direction::Down, true),
+            ]) {
+                let frames = art(
+                    &mut tileset,
+                    &root,
+                    id,
+                    0,
+                    "day",
+                    Player::DefaultOn("MnWinona"),
+                    &mut images,
+                )
+                .expect("regional lead");
+                let frame = frames.views.down.frame(true);
+                let pixels = images.get(&frame.handle).expect("step").data.as_deref();
+                assert_eq!(pixels, Some(expected.as_slice()), "{id}");
+            }
+        }
+        assert_eq!(tileset.player_art.leads.len(), 6);
+        assert!(tileset.sprite_cache.is_empty());
+        let original = tileset
+            .player_art
+            .personal
+            .as_ref()
+            .expect("retained player");
+        assert_eq!(custom.handle, original.art.down.standing.handle);
+        let classic = art(
+            &mut tileset,
+            &root,
+            "chris",
+            0,
+            "day",
+            Player::DefaultOn("NewBarkTown"),
+            &mut images,
+        )
+        .expect("stock sheet");
+        assert!(classic.strides.is_none());
+        assert_eq!(tileset.sprite_cache.len(), 1);
+        Ok(())
     }
 }

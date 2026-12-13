@@ -19,6 +19,29 @@ fn crown(at: Section) -> Section {
     }
 }
 
+// The truss pitch follows the length of the entire railway. A platform can
+// cut a diagonal anywhere between regular posts. Seat the cut chord and its
+// brace on an end post on the bridge side of the joint.
+pub(super) fn end_post(out: &mut SurfaceMeshData, joint: Section, span: Section) {
+    let top = crown(joint);
+    let [x, y, z] = joint.center.to_array();
+    let width = (span.center.x - x).clamp(-0.27 * joint.up.y, 0.27 * joint.up.y);
+    let (w, e) = (x.min(x + width), x.max(x + width));
+    let h = top.center.y;
+    let unit = joint.up.y;
+    for side in [-1., 1.] {
+        let center = z + 1.4 * side * unit;
+        let mut plate = |bottom, cap, depth, color| {
+            let d = depth * unit;
+            super::block(out, [w, e, bottom, cap, center - d, center + d], color);
+        };
+        plate(y + 0.068 * unit, y + 0.38 * unit, 0.098, SLATE);
+        plate(y + 0.38 * unit, h - 0.29 * unit, 0.088, OXIDE);
+        plate(h - 0.29 * unit, h - 0.16 * unit, 0.099, BRASS);
+        plate(h - 0.16 * unit, h + 0.145 * unit, 0.099, OXIDE);
+    }
+}
+
 // Closed underside, open joints. Insets keep the inner face outside the
 // sleepers and the outside face within the original three-cell deck.
 fn member(out: &mut SurfaceMeshData, a: Section, b: Section, bounds: [f32; 4], paint: [f32; 3]) {
@@ -70,8 +93,9 @@ pub(super) fn append(out: &mut SurfaceMeshData, a: Section, b: Section, distance
                 let t = (s - left) / PITCH;
                 let t = if panel % 2 == 0 { t } else { 1. - t };
                 let base = at(s);
+                let foot = base.at(0., 0.06);
                 Section {
-                    center: base.at(0., 0.06).lerp(top(s).center, t),
+                    center: foot + (top(s).center - foot) * t,
                     ..base
                 }
             };

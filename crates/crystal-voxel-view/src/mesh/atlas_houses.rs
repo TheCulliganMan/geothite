@@ -14,6 +14,9 @@ use crate::scenery_finish::ATLAS_PAINT_UV;
 mod footings;
 #[path = "atlas_joinery.rs"]
 mod joinery;
+#[path = "atlas_tulips.rs"]
+mod tulips;
+pub(super) use tulips::tree_border;
 
 #[derive(Clone, Copy)]
 struct House {
@@ -288,7 +291,6 @@ fn planter(
     };
     let frost = [0.768, 0.864, 0.965];
     let pine = [0.022, 0.159, 0.103];
-    let leaf = [0.162, 0.39, 0.059];
     let brass = [0.964, 0.498, 0.058];
     shape(
         0.,
@@ -302,11 +304,10 @@ fn planter(
         &[[0.292, 0.109, 0.043], brass, [0.032, 0.143, 0.141]],
         if snow { frost } else { pine },
     );
-    for i in 0..5 {
-        let offset = if i % 2 == 0 { -0.109 } else { 0.109 };
-        let d = (i as f32 - 2.) * 0.36;
-        let h = [0.674, 0.816, 0.764, 0.714, 0.793][i];
-        if snow {
+    if snow {
+        for (i, h) in [0.674, 0.816, 0.764, 0.714, 0.793].into_iter().enumerate() {
+            let offset = if i % 2 == 0 { -0.109 } else { 0.109 };
+            let d = (i as f32 - 2.) * 0.36;
             shape(
                 offset,
                 d,
@@ -318,26 +319,9 @@ fn planter(
                 &[pine, frost],
                 frost,
             );
-        } else {
-            let petal = if i % 2 == 0 {
-                flowers
-            } else {
-                [1., 0.816, 0.455]
-            };
-            shape(
-                offset,
-                d,
-                &[
-                    [0.143, 0.413, 0.152],
-                    [0.297, h - 0.111, 0.173],
-                    [0.052, h, 0.049],
-                    [0.154, h + 0.102, 0.141],
-                    [0.064, h + 0.166, 0.062],
-                ],
-                &[pine, leaf, petal.map(|c| c * 0.72), petal],
-                brass,
-            );
         }
+    } else {
+        tulips::trough(out, [x, z], [u, v], flowers);
     }
 }
 
@@ -495,6 +479,16 @@ impl Lot<'_> {
             paintwork.flowers,
             snow,
         );
+        if !snow {
+            tulips::beds(
+                &mut mesh.solid,
+                model,
+                [x, south],
+                scale,
+                [u, v],
+                paintwork.flowers,
+            );
+        }
         paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
         plinth(
             mesh,

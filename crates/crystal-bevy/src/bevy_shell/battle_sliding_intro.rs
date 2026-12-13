@@ -177,7 +177,7 @@ fn spawn_visible_battle_sliding_intro(
     let player_id = if battle.battle_type == "BATTLETYPE_TUTORIAL" {
         tutorial_backpic_id(snapshot)
     } else {
-        player_creator::battle_id(art, images, snapshot)
+        player_creator::battle_id(art, root, images, snapshot)
     };
     let enemy_id = match &battle.kind {
         RuntimeBattleKind::Trainer { trainer_class, .. } => format!(

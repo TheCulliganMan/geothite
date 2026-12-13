@@ -5181,7 +5181,7 @@ fn northstar_move_learning_uses_readable_text_and_real_inputs() {
 
 #[test]
 fn pending_battle_move_learning_decline_and_return_preserve_moves() {
-    let mut shell = core_modular_title_shell_for_test();
+    let mut shell = initialized_town_map_location_shell("Pokecenter2F");
     shell
         .shell
         .add_party_pokemon(

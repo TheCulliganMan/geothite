@@ -123,7 +123,7 @@ finally:
     screen.resize(100,32);child.kill('SIGUSR1');
     await waitFor(()=>frames.some(f=>f.width>1000),'Resize repositions and scales the shared scene');
     await key('\r');await waitFor(()=>visible().includes('SAVE'),'Production Start still opens');
-    await key('x');
+    await key('z');
     if(!reduced) {
       const entry=raw.length;
       for(let i=0;i<256&&!visible().includes('WildBattle');i++)await key(Math.floor(i/2)%2?'a':'d');
@@ -131,7 +131,7 @@ finally:
       assert(raw.slice(entry).includes('a=d,d=I,i='),'Battle removes the overworld image before ASCII portraits');
       const battleFrames=frames.length;await pause(300);
       assert.equal(frames.length,battleFrames,'No overworld canvas over battle portraits');
-      for(let i=0;i<4;i++)await key('x');
+      for(let i=0;i<4;i++)await key('z');
       await key('\x1b[A');await key('\x1b[D');
       // Core Overworld and a restored image can precede the last player-owned
       // victory/EXP page. Finish the visible dialogue, not just the core phase.
@@ -140,7 +140,7 @@ finally:
       await waitFor(()=>frames.length>battleFrames,'Victory restores the overworld canvas');
       await key('\r');
       await waitFor(()=>visible().includes('SAVE'),'Post-battle Start remains playable');
-      await key('x');
+      await key('z');
       const position=()=>visible().split('\n')[0].match(/\d+,\d+/)?.[0];
       const before=position();assert(before,'Actual player coordinates in terminal header');
       await key('\x1b[A');await key('\x1b[A');

@@ -127,6 +127,17 @@ pub const GRAND_MARAIS: MinnesotaTune = MinnesotaTune {
     wave: 0,
 };
 
+/// The dining hall on Cedar Approach. Upstairs, the loft keeps its own music.
+pub const MOTHLIGHT_LODGE: MinnesotaTune = MinnesotaTune {
+    map: "MnMothlightLodge",
+    id: "MUSIC_MN_MOTHLIGHT_LODGE",
+    score: include_str!("mothlight_lodge.score"),
+    frames_per_tick: 15,
+    lead_duty: 2,
+    answer_duty: 1,
+    wave: 0,
+};
+
 /// Themes that continue until the scene releases them.
 pub const LOOPS: [MinnesotaTune; 7] = [
     FIRST_PAGE,

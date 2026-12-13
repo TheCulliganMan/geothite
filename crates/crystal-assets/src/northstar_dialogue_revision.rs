@@ -1,7 +1,10 @@
-//! Apply the revised Minnesota dialogue to both Keepsakes editions.
+//! Apply the revised Minnesota dialogue to matching standard and hosted editions.
 
-use anyhow::Result;
+use anyhow::{Context, Result, ensure};
+use serde_json::Value;
 
+use crate::authored_dialogue::{self, AuthoredDialoguePage};
+use crate::grand_marais_modpack::authoring::command;
 use crate::{
     CompiledGamePack, LoadedCompiledGamePack, northstar_dialogue_pages, northstar_journey_revision,
 };
@@ -87,4 +90,78 @@ pub fn build_northstar_encounters(
             crate::northstar_dialogue_visits::install(pack)
         },
     )
+}
+
+/// Adds the regional encounters, return visits and Field Notes dialogue to First Light.
+///
+/// # Errors
+/// Rejects unrecognized parents, incompatible scenes, invalid native pages or
+/// a hosted edition that differs from the independently updated parent.
+pub fn build_northstar_field_notes(
+    standard: &LoadedCompiledGamePack,
+    hosted: &LoadedCompiledGamePack,
+) -> Result<[CompiledGamePack; 2]> {
+    let mut story: Value =
+        serde_json::from_str(include_str!("../../../planning/minnesota/story.json"))?;
+    let request: Vec<AuthoredDialoguePage> =
+        serde_json::from_value(story["field_notes_lighthouse"].take())?;
+    northstar_journey_revision::build_pair(
+        standard,
+        hosted,
+        crate::northstar_friend::FIRST_LIGHT,
+        20,
+        "northstar-field-notes-v1",
+        |pack| {
+            // First Light branched before the Encounters and Visits editions.
+            // Install their branches first so new dialogue can address returns too.
+            northstar_dialogue_pages::install_encounters(pack)?;
+            crate::northstar_dialogue_visits::install(pack)?;
+            lighthouse_request(pack, &request)?;
+            northstar_journey_revision::install_dialogue_section(
+                pack,
+                &story["field_notes_dialogue"],
+            )
+        },
+    )
+}
+
+// The emergency handoff can also run at the exit. Explain the danger before
+// the receipt, keeping the inventory check, retry and partner offer intact.
+fn lighthouse_request(pack: &mut CompiledGamePack, pages: &[AuthoredDialoguePage]) -> Result<()> {
+    const REQUEST: &str = "MnMaraisLighthouseRequestText";
+    let mut room = pack
+        .data
+        .maps
+        .get("MnGrandMaraisFieldStation")
+        .context("Grand Marais station")?
+        .clone();
+    let script = room
+        .scripts
+        .get_mut("MnRewardMachinePart")
+        .and_then(Value::as_array_mut)
+        .context("lighthouse handoff")?;
+    let give = script
+        .windows(2)
+        .position(|pair| {
+            pair[0] == command("opentext", &[])
+                && pair[1] == command("verbosegiveitem", &["MACHINE_PART", "1"])
+        })
+        .context("expected lighthouse part receipt")?
+        + 1;
+    script.splice(
+        give..give,
+        [
+            command("writetext", &[REQUEST]),
+            command("promptbutton", &[]),
+        ],
+    );
+    ensure!(
+        !pack.data.map_scripts.contains_key(REQUEST)
+            && room
+                .scripts
+                .insert(REQUEST.into(), authored_dialogue::compile(pages)?)
+                .is_none(),
+        "occupied lighthouse request label"
+    );
+    crate::northstar_story_revision::publish(pack, room)
 }

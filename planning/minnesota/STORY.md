@@ -21,6 +21,106 @@ pack identities and recorded checks belong in the
 That record covers a particular publication. It does not certify later source
 edits or an uninterrupted, ordinary-party campaign.
 
+## Voices
+
+Give each request to someone who can explain the problem. Name the person
+to meet, where to find them and what to do. A player who talks to the person
+first should understand the exchange. Put optional history on signs and in
+books. If an action matters, say so before the player leaves.
+
+* In Winona the porter offers an Ice Heal on the first conversation. The
+  mason remembers the icy steps. The mail log gives another account of the
+  fall. The five red boxes tell Elsie's stories before they ask a question.
+* Ellis hands over his sketch during the rescue. If he already went home
+  without giving it to the player, talk to him at Jo's in Minneapolis.
+  Take it to the courier beside Mina in St. Paul.
+* Either person at Lake Itasca can supply the readings. The original gauge
+  works too. Bring them to the field officer in Bemidji.
+* In Moorhead, beating Lyle, June and Finch on Route 16 earns the Nugget.
+  Talk to the helper between the Center and Mart to collect it. The clinic
+  volunteer gives out a Full Heal. The flood marker is local history.
+
+The `voices` section in [story.json](story.json) applies to the verified
+Field Notes pair. It contains the revised speeches, vendor greetings,
+postcard stories and trainer display names. Script changes live in
+[northstar_voices.rs](../../crates/crystal-assets/src/northstar_voices.rs)
+and its regional modules. Use fresh ignored output names.
+
+```sh
+cargo run --locked -p crystal-assets --profile test --bin pack_northstar_dialogue_revision -- \
+  --voices content-packs/minnesota-field-notes-v01.crystalpack \
+  content-packs/minnesota-field-notes-v01.hosted.crystalpack \
+  content-packs/minnesota-voices-v01.crystalpack \
+  content-packs/minnesota-voices-v01.hosted.crystalpack
+```
+
+Use a client with the Voices save policy. To check a pair, set
+`CRYSTAL_VOICES_PARENT` to Field Notes and `CRYSTAL_VOICES_PACK` to Voices
+in the same edition. For the isolated controller tests set
+`CRYSTAL_INTERIOR_PACK` and `CRYSTAL_ECHOES_PACK` to Voices.
+
+```sh
+cargo test --locked -p crystal-assets --lib -- --include-ignored --test-threads=1 northstar_voices::
+cargo test --locked -p crystal-bevy --lib --features desktop-app,location-tester -- \
+  --ignored --test-threads=1 voices_porter voices_winona_station voices_moorhead \
+  last_post_every_box_accepts last_post_final_box_holds
+```
+
+## Field Notes
+
+Mom heard the call from the station. The falling river has left nests on dry
+ground. Tamarack stays to look after the chicks and asks the trainer to take
+her chart west on Route 1. Ivy can compare it with the clinic's readings in
+Rochester. If both rivers fell at dawn, other towns need to check their nests.
+Keep that question in the journal through Reed's interruption. Josie's field
+test has its own page. It becomes the lead assignment after the delivery if
+the trainer still needs to finish it.
+
+For each request, introduce the person who needs help, show the problem,
+then give the player an action and a destination. On a return visit, use what
+the player has already done. A reminder should recover the reason for a job.
+A completed job should change what someone says or does.
+
+The Field Notes builder starts from the matching [First Light pair](../../docs/minnesota-score.md#rebuilding-first-light).
+It applies the [Encounters conversations](revisions/dialogue-encounters-v01/dialogue.json),
+then `return_scenes` and `return_conversations` in [story.json](story.json).
+The lighthouse request precedes the item receipt. The last layer,
+`field_notes_dialogue`, supplies the revised handoffs and reminders. The
+[phone conversations](revisions/keepsakes-v01/calls.json), journal and
+Tamarack's portrait ship with the client. Rebuild it alongside the packs.
+
+```sh
+cargo run --locked -p crystal-assets --profile test --bin pack_northstar_dialogue_revision -- \
+  --field-notes content-packs/minnesota-first-light-v01.crystalpack \
+  content-packs/minnesota-first-light-v01.hosted.crystalpack \
+  content-packs/minnesota-field-notes-v01.crystalpack \
+  content-packs/minnesota-field-notes-v01.hosted.crystalpack
+```
+
+Use unused, ignored output paths. The builder checks both parents and reads
+both outputs back. Select the standard output with the desktop client's
+`--pack` option. When the new slot is empty, the client can copy a compatible
+checkpoint from First Light or an earlier supported edition. The original
+slot stays intact.
+
+For a focused check, set `RUST_MIN_STACK=67108864` and point
+`CRYSTAL_WINONA_TEST_PACK` and `CRYSTAL_KEEPSAKES_PACK` at the new archive.
+These fixtures start directly at the interaction under test.
+
+```sh
+cargo test --locked -p crystal-bevy --lib --features desktop-app,location-tester -- \
+  --include-ignored --test-threads=1 field_notes_keeps_the_reason \
+  ivys_delivery_and_josies tamarack_welcome_station_and_field_match_the_color_cast \
+  keepsakes_all_call_branches_and_album_entries_fit keepsakes_real_home_dialogue_owns_art_only_while_open
+```
+
+For save checks, set `CRYSTAL_FIELD_NOTES_PACK` to that same archive,
+`CRYSTAL_FIELD_NOTES_PARENT` to First Light and `CRYSTAL_ICE_OUT_PARENT`
+to Mothlight Wilds. Use matching editions for all three. Run
+`cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored --test-threads=1 field_notes_`.
+Both fixtures create temporary slots and compare the original bytes after
+copying the open assignment.
+
 ## Sources and writing conventions
 
 Read the sources in the order used by the Rust composition:

@@ -14,7 +14,13 @@ const LIME: Paint = [0.288, 0.532, 0.119, 1.];
 
 // Connect matching hexagonal rings, keeping each face independently lit.
 // The lower edge is under water or buried in the next course.
-fn course(mesh: &mut SurfaceMeshData, low: [Vec3; 6], high: [Vec3; 6], base: Paint, top: Paint) {
+pub(super) fn course(
+    mesh: &mut SurfaceMeshData,
+    low: [Vec3; 6],
+    high: [Vec3; 6],
+    base: Paint,
+    top: Paint,
+) {
     for i in 0..6 {
         let j = (i + 1) % 6;
         let side = [low[i], high[i], high[j], low[j]];
@@ -29,7 +35,7 @@ fn course(mesh: &mut SurfaceMeshData, low: [Vec3; 6], high: [Vec3; 6], base: Pai
     }
 }
 
-fn cap(mesh: &mut SurfaceMeshData, ring: [Vec3; 6], color: Paint) {
+pub(super) fn cap(mesh: &mut SurfaceMeshData, ring: [Vec3; 6], color: Paint) {
     for face in [[0, 5, 4, 3], [0, 3, 2, 1]] {
         mesh::append_solid_quad(
             mesh,

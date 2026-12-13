@@ -403,7 +403,7 @@ fn immersive_battle_send_out_smoke_registers_the_production_overlay_slot() {
     let mut world = World::new();
     let mut queue = bevy::ecs::world::CommandQueue::default();
     spawn_visible_send_out_poof(
-        &mut Commands::new(&mut queue, &world), &shell,
+        &mut Commands::new(&mut queue, &world), &shell.shell.snapshot().unwrap(), &shell,
         &mut RenderedTilesetArt::default(), &shell.asset_root,
         &mut Assets::<Image>::default(),
     ).unwrap();

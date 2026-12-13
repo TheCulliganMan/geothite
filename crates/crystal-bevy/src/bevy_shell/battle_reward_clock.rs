@@ -57,7 +57,11 @@ fn advance_visible_battle_reward_frame(runtime_shell: &mut BevyRuntimeShell) -> 
         && stats.active
         && stats.frames_before_input > 0
     {
+        let previous = stats.sparkle_step();
         stats.frames_before_input -= 1;
+        if stats.frames_before_input == 0 || stats.sparkle_step() != previous {
+            mark_runtime_presentation_dirty(runtime_shell);
+        }
         consumed = true;
     }
     Ok(consumed)

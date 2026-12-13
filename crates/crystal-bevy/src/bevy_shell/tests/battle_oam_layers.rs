@@ -329,7 +329,12 @@ fn battle_anim_oam_layer_preserves_source_slot_order_and_mixed_priority_fallback
 
 #[test]
 fn battle_anim_oam_layer_keeps_capture_and_shiny_send_out_presentation_depths() {
-    for (capture, blocked) in [(true, false), (true, true), (false, false)] {
+    for (capture, blocked, frame) in [
+        (true, false, 36),
+        (true, false, 37),
+        (true, true, 12),
+        (false, false, 0),
+    ] {
         let mut shell = route36_battle_shell_for_render_regression();
         let snapshot = shell.shell.snapshot().unwrap();
         shell.visible_move_animations.clear();
@@ -346,7 +351,7 @@ fn battle_anim_oam_layer_keeps_capture_and_shiny_send_out_presentation_depths() 
                 started: true,
                 complete: false,
                 sprites_cleared: false,
-                frame: if blocked { 12 } else { 36 },
+                frame,
             });
         } else {
             shell.visible_send_out_animation = Some(VisibleSendOutAnimation {
@@ -383,7 +388,9 @@ fn battle_anim_oam_layer_keeps_capture_and_shiny_send_out_presentation_depths() 
             "capture={capture} blocked={blocked}: emitted OAM required"
         );
         if capture && !blocked {
-            assert_eq!(depths.len(), 2, "retained ball and lid at source frame 36");
+            // The opening command follows the 36-tick wait.
+            let expected = if frame == 36 { 1 } else { 2 };
+            assert_eq!(depths.len(), expected, "ball and lid at frame {frame}");
         }
         let front = if capture { 4.1 } else { 3.45 };
         let expected = art

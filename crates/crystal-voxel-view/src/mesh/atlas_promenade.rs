@@ -1,7 +1,13 @@
-//! The five floor panels east of the Grand Marais light become a timber
-//! walk. The other painted shore panels carry low grass and shore flowers.
+//! The Grand Marais boardwalk and the Headwaters fishing piers share cedar
+//! decking. The other painted shore panels carry low grass and shore flowers.
 //! All rendering is relative to the existing support surface.
 
+mod crossings;
+mod fishing;
+
+use std::f32::consts::FRAC_PI_6;
+
+use crate::scenery_finish::ATLAS_PAINT_UV;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, atlas_art, modeled_interiors};
@@ -12,14 +18,12 @@ pub(super) fn append(
     cells: &[&VisualTile],
     grid: &GridGeometry,
 ) {
-    if frame.map_id.as_ref() != "MnGrandMarais" {
-        return;
-    }
+    crossings::append(mesh, frame, cells, grid);
     // The Mothlight sheet paints the same floor as native $8a..$8d and
     // $ba..$bd. Geometry projection can replace individual glyphs with
     // donors while retaining the original texture. Address these parcels
-    // using Grand Marais's own movement grid, independent of tile family.
-    for [x, z] in [
+    // on the owning map's movement grid, independent of tile family.
+    const MARAIS: &[[i32; 2]] = &[
         [16, 28],
         [18, 28],
         [20, 28],
@@ -40,7 +44,15 @@ pub(super) fn append(
         [28, 30],
         [30, 30],
         [32, 30],
-    ] {
+    ];
+    // The two Headwaters pier runs are the same ones restored by
+    // northstar_leech_return. Keep the ends and the Surf edges clear.
+    let map = frame.map_id.as_ref();
+    let parcels = match map {
+        "MnGrandMarais" => MARAIS,
+        _ => crate::water_surface::fishing_pier(map),
+    };
+    for (index, &[x, z]) in parcels.iter().enumerate() {
         let Ok(col) = usize::try_from(2 * x - frame.grid_origin.x) else {
             continue;
         };
@@ -52,12 +64,10 @@ pub(super) fn append(
         }
         let start = row * grid.width + col;
         let indices = (0..16).map(|j| start + j / 4 * grid.width + j % 4);
-        if indices.clone().any(|i| {
-            let tile = cells[i];
-            frame.source_map_at(tile.column, tile.row) != "MnGrandMarais"
-                || crate::cave_water::live_outdoor_water(tile, "MnGrandMarais")
-                || matches!(tile.source.metatile_id, 0x35 | 0x76 | 0x79 | 0x7a)
-        }) {
+        if !indices
+            .clone()
+            .all(|i| crate::water_surface::supports_panel(frame, cells[i]))
+        {
             continue;
         }
         // The surface may use a shallow relief mask. Sit the sill above
@@ -75,8 +85,13 @@ pub(super) fn append(
             u: grid.tile_width,
             v: grid.tile_height,
         };
-        if z == 28 {
-            panel.deck(&mut mesh.solid, x);
+        if map != "MnGrandMarais" {
+            fishing::append(&panel, &mut mesh.solid, x, index + 1 == parcels.len());
+            if index == 0 {
+                fishing::landing(&panel, mesh, frame, cells, grid, [col, row]);
+            }
+        } else if z == 28 {
+            panel.boardwalk(&mut mesh.solid, x);
         } else {
             panel.green(&mut mesh.solid, x, z);
         }
@@ -108,7 +123,9 @@ impl Panel {
     ) {
         let [w, lo, n] = self.point(x, y, z);
         let [e, hi, s] = self.point(end, top, back);
+        let start = surface.uvs.len();
         modeled_interiors::architecture_box(surface, [w, e, lo, hi, n, s], tint);
+        surface.uvs[start..].fill(ATLAS_PAINT_UV);
     }
 
     fn deck(&self, surface: &mut SurfaceMeshData, x: i32) {
@@ -139,15 +156,67 @@ impl Panel {
                 [0.351, 0.172, 0.093],
             );
         }
+    }
+
+    fn boardwalk(&self, surface: &mut SurfaceMeshData, x: i32) {
+        self.deck(surface, x);
         // Tie the rope to the lake side only. The path into town and the
         // whole north edge remain open. Leave gaps at both landing ends.
         if matches!(x, 18 | 20 | 22) {
+            self.quay(surface, x);
             atlas_art::append(
                 surface,
                 "fence",
                 self.point(2., 0.074, 3.99),
                 [2. * self.u, 1.7 * self.v, 1.7 * self.v],
                 0.,
+            );
+        }
+    }
+
+    // Continue the deck's cedar stringers onto the sloped bank. Each
+    // fender lines up with a rope stanchion above. Its iron shoe disappears
+    // beneath the waterline, short of the first surfable square centre.
+    fn quay(&self, surface: &mut SurfaceMeshData, x: i32) {
+        let cedar = [0.26, 0.109, 0.047];
+        let iron = [0.059, 0.078, 0.092];
+        self.timber(
+            surface,
+            [0., 4., -0.49, -0.04, 3.97, 6.07],
+            [0.15, 0.17, 0.18],
+        );
+        for i in 0..2 {
+            let a = 2. * i as f32;
+            let tone = [0.97, 1.04, 0.92][(x as usize / 2 + i) % 3];
+            self.timber(
+                surface,
+                [a + 0.014, a + 1.986, -0.39, 0.018, 4.02, 6.18],
+                [0.49 * tone, 0.415 * tone, 0.336 * tone],
+            );
+        }
+        self.timber(
+            surface,
+            [0., 4., 0.016, 0.049, 4., 6.21],
+            [0.63, 0.555, 0.425],
+        );
+        for mid in [0., 4.] {
+            if mid == 0. && x != 18 {
+                continue;
+            }
+            self.timber(
+                surface,
+                [mid - 0.13, mid + 0.13, -0.48, 0.115, 6.09, 6.39],
+                cedar,
+            );
+            self.timber(
+                surface,
+                [mid - 0.15, mid + 0.15, -0.108, -0.035, 6.08, 6.41],
+                iron,
+            );
+            self.timber(
+                surface,
+                [mid - 0.14, mid + 0.14, 0.111, 0.14, 6.08, 6.4],
+                [0.54, 0.319, 0.144],
             );
         }
     }
@@ -163,19 +232,38 @@ impl Panel {
             surface,
             corners.map(|[a, b]| self.point(a, 0.045, b)),
             [0., 1., 0.],
-            [[0.; 2]; 4],
+            [ATLAS_PAINT_UV; 4],
             tones,
         );
+        // The bench sits along the joint between lawns, parallel to the
+        // deck. Leave both ends and the full north-south approach open.
+        if z == 26 && matches!(x, 20 | 22) {
+            let (key, a, size, yaw) = if x == 20 {
+                ("lamp", 0.1, 1.75, FRAC_PI_6)
+            } else {
+                ("bench", 2., 1.92, 0.)
+            };
+            atlas_art::append(
+                surface,
+                key,
+                self.point(a, 0.044, 3.98),
+                [size * self.u, size * self.v, size * self.v],
+                yaw,
+            );
+        }
         // Low wildflowers hug the outside corners of the sea wall.
-        if matches!((x, z), (6, 20) | (18, 24) | (22, 24) | (26, 30) | (30, 30)) {
-            let side = if z == 30 { 3.55 } else { 0.46 };
-            for (a, size) in [(0.57, 0.85), (1.39, 0.64), (3.34, 0.75)] {
+        if matches!(
+            (x, z),
+            (6, 20) | (18, 24) | (22, 24) | (20, 26) | (26, 30) | (30, 30)
+        ) {
+            let side = if z >= 26 { 3.55 } else { 0.46 };
+            for (a, size) in [(0.77, 1.14), (1.69, 0.94), (3.34, 1.10)] {
                 atlas_art::append(
                     surface,
                     "flowers",
                     self.point(a, 0.056, side),
-                    [size * self.u, size * self.v, size * self.v],
-                    0.,
+                    [size * self.u, size * 1.36 * self.v, size * self.v],
+                    a,
                 );
             }
         }
@@ -243,6 +331,82 @@ mod tests {
         );
         assert_eq!(mesh.footing_heights, original);
         mesh
+    }
+
+    #[test]
+    fn quay_fenders_and_lamps_leave_the_boardwalk_open() {
+        let mesh = render(&harbor()).solid;
+        assert!(mesh.positions.iter().any(|p| p[2] > 50. && p[1] < -2.));
+        assert!(
+            crate::city_lights::collect(&mesh)
+                .iter()
+                .any(|lamp| lamp.position.y > 24. && lamp.position.z.abs() < 5.)
+        );
+        for &[_, y, z] in &mesh.positions {
+            if (5.0..27.0).contains(&z) {
+                assert!(y < 1., "a prop crosses the walking lane");
+            }
+        }
+    }
+
+    #[test]
+    fn headwaters_piles_leave_the_fishing_lane_open() {
+        for (map, start, count) in [("MnMilleLacs", [20, 22], 5), ("MnLeechLake", [34, 20], 4)] {
+            let mut frame = harbor();
+            frame.map_id = map.into();
+            frame.grid_origin = IVec2::from_array(start) * 2;
+            frame.source_map_size_core_tiles = Some(UVec2::new(64, 48));
+            for tile in &mut frame.tiles {
+                tile.source.tileset_id = "mn_headwaters".into();
+                tile.source.metatile_id = 0x88;
+            }
+            let deck = render(&frame).solid;
+            for i in 0..count {
+                let center = -144. + 32. * i as f32;
+                assert!(
+                    deck.positions
+                        .iter()
+                        .any(|p| (p[0] - center).abs() < 2. && p[1] < -8.)
+                );
+            }
+            for &[x, y, z] in &deck.positions {
+                // The end fascia projects less than one source pixel below
+                // the walking surface. No new board or post extends past it.
+                let end = -160. + count as f32 * 32.;
+                assert!((-160.0..=end + 1.).contains(&x));
+                if x > end {
+                    assert!(y < 0.7);
+                }
+                if (-60.0..-36.0).contains(&z) {
+                    assert!(y < 1., "fishing lane obstructed on {map}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fishing_landing_stones_require_a_dry_west_bank_and_stay_out_of_the_channel() {
+        let mut frame = harbor();
+        frame.map_id = "MnMilleLacs".into();
+        frame.grid_origin = IVec2::new(36, 40);
+        for tile in &mut frame.tiles {
+            tile.source.tileset_id = "mn_headwaters".into();
+            tile.source.metatile_id = 0x88;
+        }
+        let dry = render(&frame).solid;
+        for row in 8..12 {
+            frame.tiles[row * 40 + 4].source =
+                fixture::source_with_tile(0x35, 0, (row % 4) as u8, 0x14);
+        }
+        let shore = render(&frame).solid;
+        let mut stones = shore.positions.iter().filter(|p| p[2] > 4.).peekable();
+        assert!(stones.peek().is_some());
+        assert!(stones.all(|p| (p[0] + 128.).abs() < 8.));
+        for row in 8..12 {
+            frame.tiles[row * 40 + 3].source =
+                fixture::source_with_tile(0x35, 3, (row % 4) as u8, 0x14);
+        }
+        assert_eq!(render(&frame).solid, dry);
     }
 
     #[test]

@@ -14,7 +14,8 @@ use crate::world::map::{Direction, TilePosition};
 
 pub type PlayerId = u64;
 pub type SessionId = String;
-pub const LINK_PROTOCOL_VERSION: u16 = 2;
+/// Version 3 adds the capture ball to party and trade Pokémon records.
+pub const LINK_PROTOCOL_VERSION: u16 = 3;
 pub const LINK_PREAMBLE_BYTE: u8 = 0x00;
 pub const LINK_PREAMBLE_RESPONSE: u8 = 0x61;
 const LINK_MESSAGE_MAGIC: &[u8; 12] = b"CRYSTALLINK\0";
@@ -8593,7 +8594,7 @@ mod tests {
         let json = serde_json::to_string(&message).expect("serialize hello");
 
         assert!(json.contains(r#""type":"hello""#));
-        assert!(json.contains(r#""protocol_version":2"#));
+        assert!(json.contains(&format!(r#""protocol_version":{LINK_PROTOCOL_VERSION}"#)));
         assert!(json.contains(r#""id":"core-modular""#));
         assert_eq!(
             serde_json::from_str::<LinkMessage>(&json).expect("deserialize hello"),
@@ -8604,33 +8605,35 @@ mod tests {
 
     #[test]
     fn hello_json_deserialization_validates_exact_handshake_identity() {
-        let prior_protocol = serde_json::from_value::<LinkMessage>(serde_json::json!({
-            "type": "hello",
-            "session": {
-                "protocol_version": 1,
-                "session_id": "session-1",
-                "modpack": {
-                    "id": "core-modular",
-                    "hash": "1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd"
+        for prior_version in [1, 2] {
+            let prior_protocol = serde_json::from_value::<LinkMessage>(serde_json::json!({
+                "type": "hello",
+                "session": {
+                    "protocol_version": prior_version,
+                    "session_id": "session-1",
+                    "modpack": {
+                        "id": "core-modular",
+                        "hash": "1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd"
+                    },
+                    "pack_content_hash": "0102030401020304010203040102030401020304010203040102030401020304"
                 },
-                "pack_content_hash": "0102030401020304010203040102030401020304010203040102030401020304"
-            },
-            "player": {
-                "id": 1,
-                "display_name": "P1"
-            }
-        }))
-        .expect_err("protocol v1 has no compatibility path under protocol v2")
-        .to_string();
-        assert!(
-            prior_protocol.contains("protocol version 1"),
-            "{prior_protocol}"
-        );
+                "player": {
+                    "id": 1,
+                    "display_name": "P1"
+                }
+            }))
+            .expect_err("reject peers without capture balls before exchanging parties")
+            .to_string();
+            assert!(
+                prior_protocol.contains(&format!("protocol version {prior_version}")),
+                "{prior_protocol}"
+            );
+        }
 
         let invalid_player = serde_json::from_value::<LinkMessage>(serde_json::json!({
             "type": "hello",
             "session": {
-                "protocol_version": 2,
+                "protocol_version": LINK_PROTOCOL_VERSION,
                 "session_id": "session-1",
                 "modpack": {
                     "id": "core-modular",
@@ -8653,7 +8656,7 @@ mod tests {
         let invalid_session = serde_json::from_value::<LinkMessage>(serde_json::json!({
             "type": "hello",
             "session": {
-                "protocol_version": 2,
+                "protocol_version": LINK_PROTOCOL_VERSION,
                 "session_id": " legacy-session",
                 "modpack": {
                     "id": "core-modular",
@@ -8693,7 +8696,7 @@ mod tests {
         let nested_error = serde_json::from_value::<LinkMessage>(serde_json::json!({
             "type": "hello",
             "session": {
-                "protocol_version": 2,
+                "protocol_version": LINK_PROTOCOL_VERSION,
                 "session_id": "session-1",
                 "modpack": {
                     "id": "core-modular",

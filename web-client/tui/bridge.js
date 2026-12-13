@@ -11,10 +11,10 @@ export function keyButton(key, modal = false) {
   if (['ArrowDown', 's', 'S'].includes(key)) return 'down';
   if (['ArrowLeft', 'a', 'h', 'H'].includes(key)) return 'left';
   if (['ArrowRight', 'd', 'D', 'l', 'L'].includes(key)) return 'right';
-  if (['z', 'Z', 'j', 'J', 'A', ' '].includes(key)) return 'a';
-  if (['x', 'X', 'b', 'B', 'K', 'Escape'].includes(key)) return 'b';
+  if (['x', 'X', 'j', 'J', 'A', ' '].includes(key)) return 'a';
+  if (['z', 'Z', 'b', 'B', 'K', 'Escape'].includes(key)) return 'b';
   if (key === 'Enter') return 'start';
-  if (key === 'Tab') return 'select';
+  if (key === 'Backspace' || key === 'Tab') return 'select';
   return null;
 }
 

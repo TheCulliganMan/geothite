@@ -255,9 +255,103 @@ pub(super) fn append_with_phase(
     true
 }
 
+/// Discard the second triangle of an Atlas face padded as [a, b, c, a].
+///
+/// Call only after the four-corner terrain passes, before the cutaway and
+/// spatial partitions copy referenced vertices. Keep source vertex numbers
+/// intact for building ranges, window owners and linked overlays.
+pub(crate) fn strip_padding(surface: &mut SurfaceMeshData) {
+    let count = surface.positions.len();
+    let (triangles, tail) = surface.indices.as_chunks_mut::<3>();
+    if !tail.is_empty()
+        || surface.uvs.len() != count
+        || surface.normals.len() != count
+        || surface.colors.len() != count
+    {
+        return;
+    }
+    let mut retained = 0;
+    for i in 0..triangles.len() {
+        let [a, c, d] = triangles[i].map(|k| k as usize);
+        if d < count && d.checked_sub(a) == Some(3) && c == a + 2 {
+            let uv = surface.uvs[a];
+            // Include moored boats with nonzero phase and emissive window
+            // faces. A fold with different deformation inputs must survive.
+            if (uv[0] == crate::scenery_finish::ATLAS_PAINT_UV[0]
+                || crate::city_lights::source_window_tag(uv))
+                && surface.positions[a] == surface.positions[d]
+                && uv == surface.uvs[d]
+                && surface.normals[a] == surface.normals[d]
+                && surface.colors[a] == surface.colors[d]
+            {
+                continue;
+            }
+        }
+        if retained != i {
+            triangles[retained] = triangles[i];
+        }
+        retained += 1;
+    }
+    surface.indices.truncate(retained * 3);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upload_preserves_every_painted_triangle_and_cutaway_anchor() {
+        let mut surface = SurfaceMeshData::default();
+        for &key in KEYS {
+            let first = surface.positions.len();
+            assert!(append_with_phase(
+                &mut surface,
+                key,
+                [8., 1., 2.],
+                [1.; 3],
+                0.21,
+                2.3
+            ));
+            surface.cutaway_ranges.push(first..surface.positions.len());
+        }
+        let ranges = surface.cutaway_ranges.clone();
+        let expected: Vec<_> = surface
+            .indices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .filter(|tri| surface.positions[tri[0] as usize] != surface.positions[tri[2] as usize])
+            .copied()
+            .collect();
+        let before = surface.indices.len() / 3;
+        strip_padding(&mut surface);
+        let after = surface.indices.len() / 3;
+        eprintln!("Atlas catalog: {before} prepared triangles, {after} uploaded");
+        assert!(after * 5 < before * 4);
+        assert_eq!(surface.indices.as_chunks::<3>().0, expected);
+        assert_eq!(surface.cutaway_ranges, ranges);
+        strip_padding(&mut surface);
+        assert_eq!(surface.indices.len(), after * 3);
+    }
+
+    #[test]
+    fn identical_positions_with_distinct_wind_phases_are_not_padding() {
+        let mut surface = SurfaceMeshData::default();
+        let mut paint = [crate::scenery_finish::ATLAS_PAINT_UV; 4];
+        paint[3][1] = 1.;
+        super::super::append_quad_colors(
+            &mut surface,
+            [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::ZERO].map(|p| p.to_array()),
+            Vec3::Z.to_array(),
+            paint,
+            [[1.; 4]; 4],
+        );
+        strip_padding(&mut surface);
+        assert_eq!(surface.indices, [0, 1, 2, 0, 2, 3]);
+        surface.uvs[3] = surface.uvs[0];
+        strip_padding(&mut surface);
+        assert_eq!(surface.indices, [0, 1, 2]);
+    }
 
     #[test]
     fn indexed_art_shares_transforms_and_paint_across_all_models() {

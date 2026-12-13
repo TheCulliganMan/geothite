@@ -6051,7 +6051,7 @@ fn complete_visible_standard_capture(
             .map(|slot| slot.pokemon.nickname.clone())
             .context("capture reward recipient is missing")?;
         stage_visible_battle_exp_tween(runtime_shell, &battle_before_completion, rewards)?;
-        stage_visible_battle_level_stats(runtime_shell, &battle_before_completion, rewards)?;
+        battle_level_up::stage(runtime_shell, &battle_before_completion, rewards);
         push_visible_battle_reward_events(runtime_shell, rewards, index, &name)?;
         retain_visible_pre_reward_battle_scene(runtime_shell, &battle_before_completion);
     }
@@ -6182,7 +6182,7 @@ fn claim_visible_battle_rewards(runtime_shell: &mut BevyRuntimeShell) -> Result<
         crate::RuntimeBattleKind::Wild { .. } => {
             let rewards = runtime_shell.shell.claim_active_wild_battle_rewards()?;
             stage_visible_battle_exp_tween(runtime_shell, &snapshot, &rewards.outcome)?;
-            stage_visible_battle_level_stats(runtime_shell, &snapshot, &rewards.outcome)?;
+            battle_level_up::stage(runtime_shell, &snapshot, &rewards.outcome);
             set_shell_action_status(
                 runtime_shell,
                 visible_battle_reward_status(&rewards.outcome),
@@ -6203,7 +6203,7 @@ fn claim_visible_battle_rewards(runtime_shell: &mut BevyRuntimeShell) -> Result<
         crate::RuntimeBattleKind::StaticWild { .. } => {
             let rewards = runtime_shell.shell.claim_active_wild_battle_rewards()?;
             stage_visible_battle_exp_tween(runtime_shell, &snapshot, &rewards.outcome)?;
-            stage_visible_battle_level_stats(runtime_shell, &snapshot, &rewards.outcome)?;
+            battle_level_up::stage(runtime_shell, &snapshot, &rewards.outcome);
             set_shell_action_status(
                 runtime_shell,
                 visible_battle_reward_status(&rewards.outcome),
@@ -6234,7 +6234,7 @@ fn claim_visible_battle_rewards(runtime_shell: &mut BevyRuntimeShell) -> Result<
         crate::RuntimeBattleKind::Trainer { .. } => {
             let rewards = runtime_shell.shell.claim_active_trainer_battle_rewards()?;
             stage_visible_battle_exp_tween(runtime_shell, &snapshot, &rewards.outcome)?;
-            stage_visible_battle_level_stats(runtime_shell, &snapshot, &rewards.outcome)?;
+            battle_level_up::stage(runtime_shell, &snapshot, &rewards.outcome);
             set_shell_action_status(
                 runtime_shell,
                 visible_battle_reward_status(&rewards.outcome),
@@ -6438,77 +6438,6 @@ fn stage_visible_battle_exp_tween(
     }
     runtime_shell.battle_exp_tween = staged.pop_front();
     runtime_shell.pending_battle_exp_tweens = staged;
-    Ok(())
-}
-
-fn stage_visible_battle_level_stats(
-    runtime_shell: &mut BevyRuntimeShell,
-    before: &RuntimeShellSnapshot,
-    outcome: &crate::core::systems::battle_rewards::BattleRewardOutcome,
-) -> Result<()> {
-    let after = runtime_shell.shell.snapshot()?;
-    let recipients = if outcome.recipient_outcomes.is_empty() {
-        before
-            .battle
-            .as_ref()
-            .and_then(|battle| battle.active_player_party_index)
-            .and_then(|party_index| {
-                before
-                    .party
-                    .slots
-                    .iter()
-                    .find(|slot| slot.index == party_index)
-                    .map(|slot| {
-                        vec![(
-                            party_index,
-                            outcome.level_before,
-                            outcome.level_after,
-                            slot.pokemon.nickname.clone(),
-                        )]
-                    })
-            })
-            .unwrap_or_default()
-    } else {
-        outcome
-            .recipient_outcomes
-            .iter()
-            .map(|recipient| {
-                (
-                    recipient.party_index,
-                    recipient.level_before,
-                    recipient.level_after,
-                    recipient.nickname.clone(),
-                )
-            })
-            .collect::<Vec<_>>()
-    };
-    for (party_index, level_before, level_after, nickname) in recipients {
-        if level_after <= level_before {
-            continue;
-        }
-        let Some(pokemon) = after
-            .party
-            .slots
-            .iter()
-            .find(|slot| slot.index == party_index)
-            .map(|slot| &slot.pokemon)
-        else {
-            continue;
-        };
-        runtime_shell
-            .battle_level_stats
-            .push_back(VisibleBattleLevelStats {
-                trigger_message: format!("{nickname} grew to\nlevel {level_after}!"),
-                triggered: false,
-                active: false,
-                frames_before_input: 0,
-                attack: pokemon.attack,
-                defense: pokemon.defense,
-                speed: pokemon.speed,
-                special_attack: pokemon.special_attack,
-                special_defense: pokemon.special_defense,
-            });
-    }
     Ok(())
 }
 

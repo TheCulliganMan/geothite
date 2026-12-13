@@ -107,6 +107,11 @@ impl Bank<'_> {
 pub(super) fn falls(out: &mut RgbaImage, frame: u32) {
     let angle = frame as f32 * std::f32::consts::TAU / 480.0;
     aurora(out, angle);
+    // The distant spruce trunks project to row 114. Join them to the dark
+    // bank before reflecting it in the water between the two falls.
+    for y in 112..122 {
+        keepsakes_lake::bar(out, 0, y, 160, ROCK[0]);
+    }
     let mut bank = Bank {
         out,
         pan: angle.sin() * 1.2,
@@ -160,12 +165,13 @@ fn aurora(out: &mut RgbaImage, angle: f32) {
             };
             let violet = band(high);
             let green = band(low);
-            let glow = (altitude / 110.0).powi(3);
+            // Carry the film's last strip of sunset down to the far treeline.
+            let glow = (altitude / 97.0).min(1.0).powi(5);
             let night = 0.5 + altitude / 255.0;
             *pixel = Rgba([
-                (f32::from(pixel[0]) * night + 40.0 * violet + 21.0 * glow) as u8,
-                (f32::from(pixel[1]) * night + 68.0 * green + 55.0 * glow) as u8,
-                (f32::from(pixel[2]) * night + 57.0 * violet + 35.0 * green + 52.0 * glow) as u8,
+                (f32::from(pixel[0]) * night + 58.0 * violet + 147.0 * glow) as u8,
+                (f32::from(pixel[1]) * night + 93.0 * green + 47.0 * glow) as u8,
+                (f32::from(pixel[2]) * night + 83.0 * violet + 49.0 * green + 66.0 * glow) as u8,
                 255,
             ]);
         }

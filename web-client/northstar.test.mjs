@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
 const source = file => readFileSync(new URL('./northstar/' + file, import.meta.url), 'utf8');
@@ -30,6 +35,62 @@ test('North Star is the single game title on the homepage, player and companion 
     assert.equal(document.title, title);
   }
   assert.equal(document.querySelector('iframe[data-section=play]').title, 'North Star');
+});
+
+test('the homepage offers three direct downloads and their checksums without starting the player', t => {
+  const window = openHome(t, '/');
+  const { document } = window;
+  const button = document.querySelector('button[aria-label="Downloads"]');
+  const group = document.getElementById(button.getAttribute('aria-controls'));
+  button.click();
+  assert.equal(button.getAttribute('aria-expanded'), 'true');
+  assert.ok(group.classList.contains('show'));
+  assert.deepEqual([...group.querySelectorAll('a[download]')].map(link => [
+    link.textContent.trim(), link.getAttribute('href'),
+  ]), [
+    ['Linux / Steam Deck', '/downloads/Geothite-Linux-x86_64.tar.gz'],
+    ['Mac', '/downloads/Geothite-macOS.zip'],
+    ['Windows', '/downloads/Geothite-Windows.zip'],
+  ]);
+  assert.ok(group.querySelector('a[href="/downloads/SHA256SUMS.txt"]'));
+  assert.equal(document.querySelector('a[href="#atlas"], a[href="#studio"], a[href$="guide.pdf"]'), null);
+  group.querySelector('a[download]').focus();
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(button.getAttribute('aria-expanded'), 'false');
+  assert.equal(document.activeElement, button);
+  assert.equal(document.querySelector('iframe'), null);
+});
+
+test('staging hides missing downloads and preserves a verified set on checksum failure', t => {
+  const root = mkdtempSync(join(tmpdir(), 'northstar-downloads-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const run = (name, ...args) => execFileSync(process.execPath, [
+    fileURLToPath(new URL('../tools/stage-northstar-' + name + '.mjs', import.meta.url)), ...args,
+  ], { stdio: 'pipe' });
+  const stage = () => {
+    run('pages', root, root, fileURLToPath(new URL('./index.html', import.meta.url)));
+    return readFileSync(join(root, 'index.html.next'), 'utf8');
+  };
+  assert.match(stage(), /id="open-menu" hidden/);
+  const files = ['Geothite-0.1.0-linux-x86_64.tar.gz', 'Geothite-macOS.zip',
+    'Geothite-0.1.0-windows-x64.zip'].map(name => {
+    const path = join(root, name);
+    writeFileSync(path, name);
+    writeFileSync(path + '.sha256', createHash('sha256').update(name).digest('hex') + '  ' + name + '\n');
+    return path;
+  });
+  run('downloads', root, ...files);
+  assert.doesNotMatch(stage(), /id="(?:links|open-menu)" hidden/);
+  const read = name => readFileSync(join(root, 'downloads', name), 'utf8');
+  const manifest = read('SHA256SUMS.txt');
+  for (const line of manifest.trim().split('\n')) {
+    const [digest, name] = line.split('  ');
+    assert.equal(createHash('sha256').update(read(name)).digest('hex'), digest);
+  }
+  writeFileSync(files[2], 'corrupt');
+  assert.throws(() => run('downloads', root, ...files), /Checksum mismatch/);
+  assert.equal(read('SHA256SUMS.txt'), manifest);
+  assert.equal(read('Geothite-Windows.zip'), 'Geothite-0.1.0-windows-x64.zip');
 });
 
 test('landscape previews, arrows and keyboard share one selection without opening the game', t => {

@@ -6,14 +6,9 @@ source_dir=${1:?Pass a Northstar media directory}
 out=${2:?Pass a web output directory}
 dex=${CRYSTAL_NORTHSTAR_POKEDEX:-"$source_dir/../pokedex"}
 sounds=${CRYSTAL_NORTHSTAR_SOUNDS:-"$source_dir/sounds/index.html"}
-guide=${CRYSTAL_NORTHSTAR_GUIDE:-"$source_dir/guide.pdf"}
-if [ ! -s "$guide" ] && [ -z "${CRYSTAL_NORTHSTAR_GUIDE:-}" ]; then
-    guide=output/pdf/Minnesota-Geothite-Players-Guide.pdf
-fi
-test -s "$guide" || { echo "Missing Northstar player's guide: $guide" >&2; exit 1; }
 test -s "$dex/index.html" || { echo "Missing Northwoods Pokédex export: $dex" >&2; exit 1; }
 test -s "$sounds" || { echo "Missing Northstar Explorer: $sounds" >&2; exit 1; }
-for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4 atlas/index.html studio/index.html; do
+for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4; do
     test -s "$source_dir/$file" || { echo "Missing Northstar media $source_dir/$file" >&2; exit 1; }
 done
 mkdir -p "$out/northstar/atlas" "$out/northstar/studio" "$out/pokedex"
@@ -22,7 +17,9 @@ cp web-client/audio-unlock.js "$out/"
 for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4; do
     cp "$source_dir/$file" "$out/northstar/$file"
 done
-cp "$guide" "$out/northstar/guide.pdf"
+# Preserve direct bookmarks when older companion exports are supplied.
+guide=${CRYSTAL_NORTHSTAR_GUIDE:-"$source_dir/guide.pdf"}
+if [ -s "$guide" ]; then cp "$guide" "$out/northstar/guide.pdf"; fi
 node tools/stage-northstar-sounds.mjs "$sounds" "$out/northstar/sounds"
 node tools/stage-northstar-dex.mjs "$dex" "$out/pokedex"
 # Keep the game beside its WASM and workers. A pre-versioned web root already
@@ -34,9 +31,13 @@ for page in "$out/index.html" "$out/player.html"; do
         break
     fi
 done
+if [ -n "${CRYSTAL_NORTHSTAR_LINUX:-}${CRYSTAL_NORTHSTAR_MAC:-}${CRYSTAL_NORTHSTAR_WINDOWS:-}" ]; then
+    node tools/stage-northstar-downloads.mjs "$out" "${CRYSTAL_NORTHSTAR_LINUX:-}" \
+        "${CRYSTAL_NORTHSTAR_MAC:-}" "${CRYSTAL_NORTHSTAR_WINDOWS:-}"
+fi
 node tools/stage-northstar-pages.mjs "$source_dir" "$out" "$player"
 mv "$out/player.html.next" "$out/player.html"
-cp web-client/northstar/index.html "$out/index.html"
+mv "$out/index.html.next" "$out/index.html"
 cp web-client/northstar/redirect.html "$out/northstar/index.html"
 for page in "$out/index.html" "$out/player.html" "$out/northstar/index.html" \
     "$out/northstar/home.js" "$out/northstar/home.css" "$out"/northstar/*/index.html \

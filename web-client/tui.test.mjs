@@ -7,12 +7,20 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
+test('emulator keys work in the field and in menus', () => {
+  for (const modal of [false, true]) {
+    for (const key of ['x', 'X']) assert.equal(keyButton(key, modal), 'a');
+    for (const key of ['z', 'Z']) assert.equal(keyButton(key, modal), 'b');
+    assert.equal(keyButton('Enter', modal), 'start');
+    assert.equal(keyButton('Backspace', modal), 'select');
+  }
+});
+
 test('browser keys preserve native modal, Game Boy and vim controls', () => {
   assert.equal(keyButton('a'), 'left');
   assert.equal(keyButton('a', true), 'a');
   for (const key of ['ArrowUp', 'w', 'k']) assert.equal(keyButton(key), 'up');
-  for (const key of ['z', ' ', 'j']) assert.equal(keyButton(key), 'a');
-  assert.equal(keyButton('Enter'), 'start');
+  for (const key of [' ', 'j']) assert.equal(keyButton(key), 'a');
   assert.equal(keyButton('Tab'), 'select');
   assert.equal(keyButton('Escape'), 'b');
   assert.equal(keyButton('q'), null);

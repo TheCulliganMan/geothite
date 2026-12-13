@@ -54,8 +54,8 @@ try {
         info.findIndex(row => row.text === 'TRAINER')).filter(row => row.text);
       return { status_line: status, marker, viewport_title: status.match(/PlayersHouse[12]F/)[0], dialogue, menu: status.startsWith('Menu') ? rows : [] };
     };
-    const keys = { up: '\x1b[A', down: '\x1b[B', right: '\x1b[C', left: '\x1b[D', a: 'a', b: 'x', start: '\r' };
-    await checkHome(observe, async button => key(button === 'a' && (await observe()).status_line.startsWith('Overworld') ? 'z' : keys[button]));
+    const keys = { up: '\x1b[A', down: '\x1b[B', right: '\x1b[C', left: '\x1b[D', a: 'a', b: 'z', start: '\r' };
+    await checkHome(observe, async button => key(button === 'a' && (await observe()).status_line.startsWith('Overworld') ? 'x' : keys[button]));
     assert.equal(error, '');
     assert(!/crystal-bevy (?:movement|dialogue)|input_trace/.test(output), 'No debug logs in fullscreen');
     console.log('Native PTY: real lowercase A, Mom repeat dialogue, immediate Start and doormat movement passed.');
@@ -74,7 +74,7 @@ try {
   // actual Game Boy inputs instead of assuming its cursor stayed at zero.
   // Use unambiguous B keys: adjacent bare ESC bytes can be combined by a PTY's
   // escape-sequence parser on Linux, leaving the party submenu open.
-  for (let i = 0; i < 4; i++) await key('x');
+  for (let i = 0; i < 4; i++) await key('z');
   await key('\x1b[A'); await key('\x1b[D');
   for (let i = 0; i < 256 && !output.slice(entry).includes('Overworld'); i++) await key('a');
   assert(output.slice(entry).includes('Overworld'), `Native lowercase A froze battle: ${output.slice(-1800)}`);

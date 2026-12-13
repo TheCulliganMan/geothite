@@ -1,11 +1,12 @@
 // Adapt the standalone exports at build time. The hosted pages need no
 // runtime filters and the original media stays available to the artist.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { atlasPage, studioPage } from './northstar-scenery.mjs';
 
 const [media, output, player] = process.argv.slice(2);
 for (const [tool, prepare] of [['atlas', atlasPage], ['studio', studioPage]]) {
+  if (!existsSync(join(media, tool, 'index.html'))) continue;
   const page = prepare(readFileSync(join(media, tool, 'index.html'), 'utf8'))
     .replace('<title>Northstar · ', '<title>North Star · ')
     .replace('<span>Northstar</span>', '<span>North Star</span>')
@@ -29,3 +30,12 @@ if (html.includes('<title>Northstar · Minnesota</title>')) {
 }
 writeFileSync(join(output, 'player.html.next'),
   html.replaceAll('href="https://geothite.ryanculligan.com/pokedex/"', 'href="/#pokedex"'));
+
+// A browser-only preview can be staged without any desktop archives.
+let home = readFileSync(new URL('../web-client/northstar/index.html', import.meta.url), 'utf8');
+const downloads = [...home.matchAll(/href="(\/downloads\/[^"]+)"/g)];
+if (!downloads.every(([, path]) => existsSync(join(output, path)))) {
+  home = home.replace('id="open-menu"', 'id="open-menu" hidden')
+    .replace('id="links"', 'id="links" hidden');
+}
+writeFileSync(join(output, 'index.html.next'), home);

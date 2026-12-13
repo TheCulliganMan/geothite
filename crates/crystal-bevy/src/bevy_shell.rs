@@ -1,8 +1,12 @@
 mod afterglow;
+mod ball_art;
+mod battle_level_up;
+mod battle_move_learning;
 mod battle_panel;
 mod boot_font;
 mod canoe_cast;
 mod canoe_shore;
+mod capture_art;
 mod evolution_dex_finalization;
 mod glacier_classic;
 mod glacier_coach;
@@ -19,6 +23,7 @@ mod keepsakes_runners;
 mod keepsakes_score;
 mod keepsakes_sunset;
 mod keepsakes_tactics;
+mod keyboard_bindings;
 mod menu_pokemon;
 mod minnesota_atlas_routes;
 mod minnesota_badges;
@@ -30,14 +35,21 @@ mod minnesota_grass_priority;
 mod minnesota_town_map;
 mod name_entry_text;
 mod northstar_cast;
+mod northstar_dex;
+mod northstar_dex_area;
+mod northstar_dex_art;
+mod northstar_dex_matchups;
 mod northstar_directions;
+mod northstar_field;
 mod northstar_gear;
 mod northstar_journal;
 mod northstar_lcd;
 mod northstar_menu;
 mod northstar_models;
 mod northstar_name;
+mod northstar_pc;
 mod northstar_radio;
+mod northstar_shop;
 mod northstar_window;
 mod player_creator;
 mod player_field;
@@ -132,6 +144,7 @@ use crystal_assets::{
     RuntimeTitleMainMenuDefinition, RuntimeTitleMainMenuItem, RuntimeTitlePresentationParameters,
 };
 
+use self::battle_level_up::VisibleBattleLevelStats;
 use crate::assets::{
     ModpackAudioKind, ModpackAudioPlaybackMode, RuntimeMutationOutcome, RuntimeMutationResult,
     RuntimePendingScriptRequestKind, RuntimeScriptEventQueue, RuntimeScriptRuntimeFlag,
@@ -1484,6 +1497,8 @@ struct BevyRuntimeShell {
     move_learn_decision_cursor: Option<MenuCursor>,
     move_learn_decision: Option<VisibleTmHmDecision>,
     move_learn_forget_menu_open: bool,
+    // Core can already have promoted the next learner during the result pages.
+    move_learn_result: Option<crystal_runtime::RuntimePendingMoveLearnSnapshot>,
     battle_pack_target_mode: Option<BattlePackTargetMode>,
     pack_toss: Option<VisiblePackToss>,
     battle_messages: VecDeque<String>,
@@ -4340,19 +4355,6 @@ struct VisibleBattleExpTween {
     steps_in_segment: u16,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct VisibleBattleLevelStats {
-    trigger_message: String,
-    triggered: bool,
-    active: bool,
-    frames_before_input: u8,
-    attack: u16,
-    defense: u16,
-    speed: u16,
-    special_attack: u16,
-    special_defense: u16,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct VisibleEvolutionCancellation {
     party_index: usize,
@@ -5104,7 +5106,8 @@ struct RenderedTilesetArt {
     cache: HashMap<TilesetArtKey, TilesetArt>,
     errors: HashMap<TilesetArtKey, String>,
     sprite_cache: HashMap<SpriteArtKey, SpriteArt>,
-    player_art: Option<player_field::Cache>,
+    northstar_field: northstar_field::Cache,
+    player_art: player_field::Cache,
     sprite_errors: HashMap<SpriteArtKey, String>,
     emote_cache: HashMap<String, SpriteFrame>,
     emote_errors: HashMap<String, String>,
@@ -5145,7 +5148,7 @@ struct RenderedTilesetArt {
     battle_hp_bar_error: Option<String>,
     battle_party_ball_cache: Option<[SpriteFrame; 4]>,
     battle_party_ball_error: Option<String>,
-    battle_send_out_poof_cache: Option<[SpriteFrame; 4]>,
+    battle_send_out_poof_cache: HashMap<String, [SpriteFrame; 4]>,
     battle_send_out_poof_error: Option<String>,
     battle_anim_bundle_cache: Option<Arc<serde_json::Value>>,
     battle_object_runtime: Option<VisibleBattleObjects>,
@@ -5379,6 +5382,7 @@ struct NameEntryArtKey {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct NameChoiceArtKey {
     player_gender: u8,
+    appearance: Option<crystal_core::player_appearance::PlayerAppearance>,
     phase: VisiblePlayerNameChoicePhase,
     motion_step: u8,
 }
@@ -6000,6 +6004,7 @@ struct VisibleObjectSprite {
     above_priority: bool,
     standing: Handle<Image>,
     walking: Option<Handle<Image>>,
+    strides: Option<player_field::VerticalStrides>,
     mirror_walking: bool,
     animated: bool,
 }
@@ -6357,6 +6362,7 @@ pub fn run_bevy_shell(
 
     let mut app = App::new();
     app.insert_resource(renderer_policy);
+    keyboard_bindings::install(&mut app);
     #[cfg(not(target_arch = "wasm32"))]
     native_navigation::install(&mut app);
     #[cfg(not(target_arch = "wasm32"))]
@@ -6610,8 +6616,10 @@ pub fn run_bevy_shell(
             apply_visible_battle_screen_offset.after(render_playfield),
         )
         .add_systems(
-            Update,
-            outdoor_precipitation::animate.after(render_playfield),
+            PostUpdate,
+            outdoor_precipitation::animate
+                .after(bevy::camera::CameraUpdateSystems)
+                .before(bevy::transform::TransformSystems::Propagate),
         )
         .add_systems(
             Update,
@@ -9491,6 +9499,7 @@ fn initialize_bevy_runtime_shell(
         move_learn_decision_cursor: None,
         move_learn_decision: None,
         move_learn_forget_menu_open: false,
+        move_learn_result: None,
         battle_pack_target_mode: None,
         pack_toss: None,
         battle_messages: VecDeque::new(),
@@ -9808,6 +9817,7 @@ mod place_pixels;
 mod seasonal_palette;
 mod tile_foreground;
 mod timber_rooms;
+mod winona_riverbank;
 mod winter_render_behavior;
 include!("bevy_shell/text_battle_replay.rs");
 include!("bevy_shell/bitmap_font.rs");
@@ -9982,14 +9992,7 @@ fn visible_controller_snapshot(
         snapshot.ui.text = Some(RuntimeTextSnapshot {
             label: "visible-shell:level-up-stats".into(),
             source: RuntimeTextSource::AsmText,
-            asm_text: Some(format!(
-                "ATTACK {}\nDEFENSE {}\nSPEED {}\nSPCL.ATK {}\nSPCL.DEF {}",
-                stats.attack,
-                stats.defense,
-                stats.speed,
-                stats.special_attack,
-                stats.special_defense,
-            )),
+            asm_text: Some(stats.text()),
             body: None,
             queued_text_events: 0,
         });

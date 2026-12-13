@@ -1,0 +1,49 @@
+// No One at the Piano • Mothlight Lodge. A slow twelve, D minor.
+// The first knock is on the glass. The next one comes from the room.
+@master 3
+@mix 10 7 2 0
+@pan2 left
+A4:3. -:3 -:3 G#4>A4:3~ | -:4 A3:5^ -:2 C#4. | D2:8 -:3 A2 | u........vw>
+F4:3 E4:2 - C#4:4~ -:2 | -:2 A3:4= -:2 E3:3. - | A#2:5 - A2:3 -:2 C#3 | ...b......b.
+@loop
+// A chair turns. Hold back the downbeat of the tune.
+@pan2 center
+@pulse 2 1
+@mix 10 8 2 0
+-:2 G#4>A4:5 F4:2 E4:2 - | F3:3. -:2 A3:3. -:2 C4:2~ | D2:5 - A2:2 - C3:2 C#3 | u....c...b..
+D4:5= -:2 C#4:2 D4:2 - | -:2 G3:4^ A#3:3~ -:2 A3 | D#2:5 - A#2:3 - D#3:2 | ...b....c...
+A3:4 -:4 -:2 E4:2~ | - F4:2. -:2 C#4:4^ -:3 | D2:5 - A2:2 - C3:2 C#3 | u........b..
+F4:3 G4:2 G#4>A4:5= -:2 | D4:4= -:2 C#4:3. -:3 | D2:3 F2:2 - E2:2 - A2:3 | ...b.vw>....
+-:2 A#4:4 A4:2 F4:3 - | A3:4^ -:2 D4:3~ -:2 E4 | A#2:5 - F2:2 - A2:2 A#2 | u....c...b..
+E4:5= D#4>D4:4 -:3 | -:2 C#4:3~ - A3:3 -:2 C#4 | A2:5 - E2:2 - G2:2 A2 | ...b....c...
+C#4>D4:7 -:5 | F3:2. -:2 A3:3~ -:2 E4:2. - | D2:6 -:2 F2 A2:2 C3 | u........b..
+-:6 A3:3~ -:2 C4 | -:3 C4:2. -:2 F#3:5^ | B2:5 - A#2:3 - A2:2 | ......vw>...
+// The band behind the wall plays the answer first. A displaced six.
+@pulse 1 2
+@pan2 right
+@mix 9 9 2 0
+-:5 D4:4~ -:3 | D4:4 G4:2 F4:2 A4:4~ | G2:4 - F2 D#2:3 - D2:2 | u....c..b...
+C#4:4 -:2 D4:2 E4:4 | -:2 G4:3~ - A#3:5^ - | F#2:5 - A2:2 - C#3:3 | ...b......c.
+F4:6^ -:2 E4:4~ | C4:2. - A3:5= -:2 C4:2~ | F2:4 - E2 F2:3 - C3:2 | u........b..
+D#4:3 -:2 D4:3 -:4 | B3:4~ -:2 G#3:3. -:2 B3 | E2:5 - B2:3 - A#2:2 | ...b...vww>.
+@pan2 center
+@pulse 2 1
+@mix 10 7 2 0
+-:2 F#4>G4:4 A#4:3 A4:3 | A#3:2. -:4 D4:4= -:2 | D#2:5 - A#2:2 - D3:2 D#3 | u....c...b..
+F4:3 E4:3 D4:4 -:2 | A3:5^ - C#4:3~ -:2 E4 | D2:5 - A2:3 - D3:2 | ...b....c...
+-:2 C#4>D4:3 F4:2 E4:4 - | F3:5= - G#3:3. -:3 | A#2:4 - F2 D#2:3 - D2:2 | u........b..
+C#4:6~ -:6 | -:3 A#3:5^ -:2 A3:2. | A2:4 -:2 E2:2 - A2:2 C#3 | ...b....vww>
+// A last turn in the light. Canvas Sails, at the wrong hour.
+@pan2 left
+@mix 10 8 2 0
+A4:4 F4:2 G4:2 D4:4= | -:3 D4:2. -:2 A3:3~ -:2 | D2:5 - A2:2 - C3:2 C#3 | u....c...b..
+-:5 C#4:3 D4:2 -:2 | G3:4^ A#3:3~ -:2 E4:2. - | D#2:5 - A#2:3 - D#3:2 | ...b....c...
+A3:3 -:2 C4:3 D4:3 - | - F4:2. -:2 E4:3~ -:2 A3:2 | D2:5 - A2:2 - C3:2 C#3 | u........b..
+F4:3 G4:2 G#4>A4:5= -:2 | D4:4= -:2 C#4:3. -:3 | D2:3 F2:2 - E2:2 - A2:3 | ...b.vw>....
+@pan2 center
+-:2 A#4:5 A4:2 E4:3 | A3:4^ -:2 D4:3~ -:3 | A#2:5 - F2:2 - A2:2 A#2 | u....c...b..
+F4:2 E4:2 D4:2 C#4:4 -:2 | -:2 A3:4= -:2 G3:3~ - | A2:5 - E2:3 - C#3:2 | ...b....c...
+D4:6~ -:6 | -:3 F3:2. -:2 A3:3. -:2 | D2:6 -:3 D3:2 - | u...........
+// The last two taps fall exactly where the pickup left space.
+@pan2 right
+-:5 A4:2. -:5 | -:2 A#3:4^ -:2 C#4:3~ - | D#2:5 - A2:3 -:2 C#3 | .....b..bvw>

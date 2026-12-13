@@ -53,6 +53,44 @@ fn read_marker(c: &mut VisibleShellController, r: &CrystalRuntime) {
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK containing Voices"]
+fn voices_moorhead_three_wins_pay_without_the_board() {
+    let (root, r, _) = load();
+    let mut c = fixture(&root, &r, CITY, (20, 14));
+    let state = c.shell.shell.session_mut().state_mut();
+    for n in ["01", "04", "09"] {
+        state
+            .flags
+            .set_event_flag(&format!("EVENT_MN_R16_TRAINER_{n}"), true)
+            .expect("trainer win");
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    c.wait_frames(32).expect("levee ready");
+    let prize = &r.data().items["NUGGET"];
+    let count = |c: &VisibleShellController| c.shell.shell.session().state().bag.quantity(prize);
+    let before = count(&c);
+    assert!(talk(&mut c, (20, 13)).contains("NUGGET"));
+    assert!(!flag(&c, READ));
+    assert_eq!(count(&c), before + 1);
+    talk(&mut c, (20, 13));
+    assert_eq!(count(&c), before + 1);
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK containing Voices"]
+fn voices_moorhead_clinic_offers_supplies_on_first_visit() {
+    let (root, r, _) = load();
+    let mut c = fixture(&root, &r, CLINIC, (2, 4));
+    c.wait_frames(32).expect("clinic ready");
+    let before = quantity(&c, &r);
+    talk(&mut c, (2, 3));
+    assert!(!flag(&c, READ) && flag(&c, GIVEN));
+    assert_eq!(quantity(&c, &r), before + 1);
+    talk(&mut c, (2, 3));
+    assert_eq!(quantity(&c, &r), before + 1);
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_INTERIOR_PACK with Moorhead"]
 fn moorhead_controller_all_people_rooms_returns_and_both_prairie_lanes() {
     let (root, r, _) = load();

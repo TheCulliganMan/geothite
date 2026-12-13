@@ -70,6 +70,11 @@ fn spawn_visible_mailbox_screen(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     let (selected, scroll) = visible_mailbox_window(snapshot, shell)?;
+    if minnesota_map_active(snapshot) {
+        let panel = northstar_pc::mailbox(snapshot, shell, selected, scroll)?;
+        northstar_pc::overlay(panel, commands, art, images);
+        return northstar_pc::notice(commands, shell, art, asset_root, images);
+    }
     let palette = source_map_text_palette(snapshot, asset_root)?;
     let frame_id = textbox_frame_id(snapshot.trainer.options.frame);
     let key = (frame_id, palette);

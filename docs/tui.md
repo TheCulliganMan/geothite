@@ -53,9 +53,10 @@ Download time depends on your connection; content is approximately 26 MB.
 
 Play again with `~/.local/share/geothite/bin/geothite` (or
 `$XDG_DATA_HOME/geothite/bin/geothite` if set). Add `mcp` for the stdio MCP server.
-Arrows/WASD move, A/Z/Space confirm, X/B cancel, Enter opens Start, F5 saves,
-and Ctrl-C quits. Completed overworld inputs checkpoint automatically;
-subsequent launches resume them. F5/Start SAVE remain available.
+Arrows/WASD move, X confirms, Z cancels, Enter opens Start and Backspace
+presses Select. Hold Shift with an arrow key to run. F5 saves and Ctrl-C quits.
+Completed overworld inputs checkpoint automatically. Subsequent launches
+resume them. F5/Start SAVE remain available.
 Reinstalling keeps saves. Saves for different pack checksums are kept separately.
 Use `curl -fsSL https://geothite.ryanculligan.com/install.sh | sh -s -- --no-play`
 to install without launching. `GEOTHITE_HOME` selects an absolute install path.
@@ -91,9 +92,9 @@ Open `https://geothite.ryanculligan.com/tui`. It resumes your text-client save
 automatically, or starts CHRIS immediately when no save exists. There is no
 website launcher or toolbar surrounding the terminal.
 The game runs locally in WASM; no server process is allocated per player.
-Use arrows/WASD/HKL, Z/J/Space for A, X/K/B/Escape for B, Enter for Start,
-and Tab for Select. Throughout battles, dialogue and menus, A also confirms;
-it remains WASD-left in the overworld. Touch provides the same
+Use arrows/WASD/HKL, X/J/Space for A, Z/K/B/Escape for B, Enter for Start,
+and Backspace or Tab for Select. Lowercase A confirms in battles, dialogue and
+menus. It moves left in the overworld. Touch provides the same
 inputs through gestures on the terminal: swipe to move, tap A, hold Start,
 two fingers B. Press `?` for controls. Completed overworld inputs automatically
 write a browser-local checkpoint; F5/Start SAVE still work. Closing during a

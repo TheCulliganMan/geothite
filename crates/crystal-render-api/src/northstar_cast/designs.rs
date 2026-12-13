@@ -1,8 +1,9 @@
-//! The Northstar field and portrait designs share a single skinned cast.
+//! The Northstar field sprites and skinned meshes share a single cast.
 //! Dimensions are in scene metres and a lateral scale. Swatches are sRGB.
 
+/// Hair silhouette, including the locks visible under headwear.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Hair {
+pub enum Hair {
     Bob,
     Crop,
     Wave,
@@ -17,8 +18,9 @@ pub(super) enum Hair {
     Puffs,
 }
 
+/// Headwear or equipment worn over the hair.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Hat {
+pub enum Hat {
     None,
     Hardhat,
     Goggles,
@@ -39,8 +41,9 @@ pub(super) enum Hat {
     Nurse,
 }
 
+/// Outfit silhouette shared by the field sprite and character model.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Cut {
+pub enum Cut {
     Vest,
     Work,
     Track,
@@ -61,8 +64,9 @@ pub(super) enum Cut {
     Police,
 }
 
+/// A character's distinguishing accessory, prop or facial detail.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Mark {
+pub enum Mark {
     Whistle,
     Beard,
     Spark,
@@ -104,10 +108,16 @@ pub(super) enum Mark {
     Medic,
     Game,
 }
-pub(super) struct Design {
+
+/// Appearance of one regional character, with colors in 0xRRGGBB format.
+pub struct Design {
+    /// Stable regional art and model identifier.
     pub source: &'static str,
+    /// Which base figure the design uses.
     pub female: bool,
+    /// Standing height in scene metres.
     pub height: f32,
+    /// Lateral scale relative to the base figure.
     pub width: f32,
     pub skin: u32,
     pub hair_color: u32,
@@ -148,7 +158,8 @@ const fn look(
     }
 }
 
-pub(super) const CAST: &[Design] = &[
+/// Regional cast in model index order, including the two player bases.
+pub const CAST: &[Design] = &[
     // Gym Leaders
     look(
         "mn_leader_varel",

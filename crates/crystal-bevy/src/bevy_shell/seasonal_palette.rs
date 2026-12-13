@@ -62,7 +62,7 @@ pub(super) fn is_winter(tileset: &str) -> bool {
 // The native neutral background supplies the clock's light color. Relative to
 // its day value, it tints authored colors without replacing their own hues.
 // Day is an exact identity, and the shared gold/text bank remains untouched.
-fn light_color(color: [u8; 3], light: [u8; 3], daylight: [u8; 3]) -> [u8; 3] {
+pub(super) fn light_color(color: [u8; 3], light: [u8; 3], daylight: [u8; 3]) -> [u8; 3] {
     std::array::from_fn(|channel| {
         let reference = u16::from(daylight[channel]).max(1);
         let value =

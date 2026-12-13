@@ -425,6 +425,7 @@ fn safari_last_ball_catch_storage_pokedex_and_pending_return_survive_binary_cont
             42
         );
         assert_eq!(stored.pokemon.original_trainer_id, state.player_id);
+        assert_eq!(stored.pokemon.capture_ball_id(), "SAFARI_BALL");
         assert!(state.pokedex.has_caught("GILLPUP"));
         assert_eq!(state.bag, before.bag);
         assert_eq!(state.money, before.money);

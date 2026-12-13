@@ -334,6 +334,22 @@
         ]
       },
       {
+        "when": "EVENT_MN_R01_PARCEL_RECEIVED",
+        "unless": "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
+        "title": "The river chart",
+        "hello": "I've got a nest in each hand. Can you hear that peeping?",
+        "topics": [
+          [
+            "Why does Ivy need me?",
+            "Ivy can compare charts. If both rivers fell at dawn, we'll warn other towns to check their nests."
+          ],
+          [
+            "Where do I take it?",
+            "Route 1 west to Rochester. Give Ivy the envelope at the clinic. Nelson Farm is a good stop for a rest."
+          ]
+        ]
+      },
+      {
         "when": "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
         "title": "Two gauges",
         "hello": "Ivy and I used to race sticks down this river. She owes me a nickel.",

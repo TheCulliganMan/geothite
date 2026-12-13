@@ -92,6 +92,84 @@ fn open_pokegear(controller: &mut VisibleShellController) {
 }
 
 #[test]
+#[ignore = "requires the Field Notes edition in CRYSTAL_WINONA_TEST_PACK"]
+fn field_notes_keeps_the_reason_for_ivys_delivery_on_repeat_visits() {
+    use super::northstar_dialogue::acknowledge;
+
+    const PARCEL: &str = "EVENT_MN_R01_PARCEL_RECEIVED";
+    const DELIVERED: &str = "EVENT_MN_DELIVERED_ROCHESTER_PARCEL";
+    let events = [
+        "EVENT_MN_HOME_INTRO",
+        "EVENT_MN_TAMARACK_INTRO",
+        "EVENT_MN_STARTER_RECEIVED",
+        "EVENT_MN_WINONA_CYNDAQUIL",
+        PARCEL,
+        "EVENT_MN_REED_FIRST_MET",
+        "EVENT_MN_REED_WINONA_DEFEATED",
+    ];
+    // Each interaction starts from its own map fixture. An existing trainer
+    // can ask again without replaying Reed, the handoff, or Mom's departure.
+    let (_, _, mut lab) = fixture("MnWinonaFieldStation", (4, 2), &events);
+    let before = lab.shell.shell.session().state().bag.clone();
+    for _ in 0..2 {
+        press(&mut lab, GameButton::Right);
+        press(&mut lab, GameButton::A);
+        acknowledge(&mut lab, "MS00", "MnWReminderText", DELIVERED);
+        finish(&mut lab);
+        assert_eq!(lab.shell.shell.session().state().bag, before);
+        assert!(!lab.has_pending_script_work());
+    }
+
+    let (_, _, mut home) = fixture("MnWinonaHome1F", (8, 4), &events);
+    let state = home.shell.shell.session_mut().state_mut();
+    let partner = state.storage.party.pokemon[0].as_mut().expect("KINDLIT");
+    let full = partner.hp;
+    partner.hp = 1;
+    state.sync_party_from_storage();
+    mark_runtime_snapshot_dirty(&mut home.shell);
+    press(&mut home, GameButton::Left);
+    press(&mut home, GameButton::A);
+    assert_eq!(
+        home.snapshot()
+            .expect("Mom's return")
+            .ui
+            .text
+            .expect("reply")
+            .label,
+        "MN_W_GUARDIANVisit6Text"
+    );
+    finish(&mut home);
+    assert_eq!(
+        home.snapshot().expect("healed party").party.slots[0]
+            .pokemon
+            .hp,
+        full
+    );
+
+    let (_, _, mut clinic) = fixture("MnRochesterPokecenter1F", (2, 4), &events);
+    press(&mut clinic, GameButton::Up);
+    press(&mut clinic, GameButton::A);
+    acknowledge(&mut clinic, "MS01", "MnRCDeliveryText", DELIVERED);
+    finish(&mut clinic);
+    assert!(
+        clinic
+            .snapshot()
+            .expect("clinic")
+            .progression
+            .active_event_flags
+            .contains(DELIVERED)
+    );
+    press(&mut clinic, GameButton::A);
+    acknowledge(
+        &mut clinic,
+        "MS01",
+        "MnRCDeliveryAfterText",
+        "EVENT_MN_ICE_CAPTIVE_RESCUED",
+    );
+    finish(&mut clinic);
+}
+
+#[test]
 #[ignore = "requires revised CRYSTAL_WINONA_TEST_PACK"]
 fn pokegear_opening_and_legacy_home_return() {
     let (root, runtime) = load();

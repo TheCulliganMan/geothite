@@ -626,6 +626,10 @@ fn validate_stored_result(state: &GameState, session: &SafariSession) -> Result<
             state.player_name.clone()
         };
         expected.original_trainer_id = state.player_id;
+        // Older pending results predate capture ball metadata.
+        if stored.pokemon.capture_ball_id.is_some() {
+            expected.capture_ball_id = Some("SAFARI_BALL".to_owned());
+        }
         expected.caught_data = Some(crate::models::pokemon::CaughtData {
             level: expected.level & 0x3f,
             time_of_day: caught.time_of_day,

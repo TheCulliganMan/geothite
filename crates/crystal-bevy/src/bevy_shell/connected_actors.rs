@@ -13,10 +13,9 @@ use crystal_runtime::{RuntimeMapCatalogSnapshot, RuntimePresentationCatalogSnaps
 
 use super::{
     BevyRuntimeShell, Direction, RenderedTilesetArt, RuntimeShellSnapshot, TilePosition,
-    northstar_models, object_event_initial_facing, resolve_visible_object_palette,
-    resolve_visible_object_sprite_asset_id, sprite_frame_for_art,
-    visible_effective_map_time_of_day, visible_map_object_model_palette,
-    visual_actor_intersects_grid, visual_facing,
+    northstar_field, northstar_models, object_event_initial_facing, resolve_visible_object_palette,
+    resolve_visible_object_sprite_asset_id, visible_effective_map_time_of_day,
+    visible_map_object_model_palette, visual_actor_intersects_grid, visual_facing,
 };
 
 /// Last presented source poses; these never become saved game objects.
@@ -335,18 +334,10 @@ pub(super) fn append(
                 object.pal,
                 &snapshot.presentation.sprite_palette_defaults,
             );
-            let picture = sprite_frame_for_art(
-                art,
-                &runtime.asset_root,
-                &sprite_id,
-                palette,
-                period,
-                view,
-                false,
-                images,
-            )
-            .context("neighbor actor source artwork")?;
-            let source = northstar_models::field(
+            let northstar_models::Field {
+                model: source,
+                design,
+            } = northstar_models::field(
                 runtime.shell.runtime(),
                 &map.map_name,
                 object,
@@ -355,6 +346,19 @@ pub(super) fn append(
                 &snapshot.script_events.variable_sprites,
                 &snapshot.presentation.menu_icons,
             );
+            let picture = northstar_field::art(
+                art,
+                &runtime.asset_root,
+                &sprite_id,
+                design,
+                palette,
+                period,
+                images,
+            )
+            .context("neighbor actor source artwork")?
+            .views
+            .direction(view)
+            .frame(false);
             let model_palette = visible_map_object_model_palette(
                 &runtime.asset_root,
                 &map.map_name,

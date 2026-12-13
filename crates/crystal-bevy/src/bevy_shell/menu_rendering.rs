@@ -213,6 +213,12 @@ fn load_visible_field_pack_frame(
     if northstar {
         northstar_menu::pack_header(&mut data, pocket_index, list_start, items.len());
     }
+    if matches!(pocket, FieldPackPocket::Balls) {
+        // The two tile columns before the arrow are free in the Balls pocket.
+        for (row, (ball, _)) in items.iter().skip(list_start).take(5).enumerate() {
+            capture_art::icon(&mut data, ball, 41, 17 + row * 16, 14);
+        }
+    }
     draw_time_set_window(&frame, 0, 12, 20, 6, &mut data)?;
     // ItemDescriptions uses PlaceString/NEXT, which advances two tile rows.
     // Keep the exported source breaks, including deliberate hyphenation.
@@ -628,8 +634,9 @@ fn load_visible_title_main_menu_frame(
     rendered_art: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) -> Result<SpriteFrame> {
-    if northstar_opening::enabled(&runtime_shell.runtime) {
-        let pixels = northstar_menu::title(runtime_shell, title)?;
+    if let Some(opening) = &title.northstar_opening {
+        let art = northstar_opening_art::Art::get(rendered_art, &runtime_shell.asset_root)?;
+        let pixels = art.menu_pixels(opening, northstar_menu::title(runtime_shell, title)?);
         return Ok(trainer_card_sprite_frame(pixels, images));
     }
     let assets = runtime_shell.asset_root.runtime_assets();
@@ -758,8 +765,14 @@ fn load_visible_continue_screen_frame(
     rendered_art: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) -> Result<SpriteFrame> {
-    if northstar_opening::enabled(&runtime_shell.runtime) {
-        let pixels = northstar_menu::resume(runtime_shell, continue_screen)?;
+    if let Some(opening) = runtime_shell
+        .title_menu
+        .as_ref()
+        .and_then(|title| title.northstar_opening.as_ref())
+    {
+        let art = northstar_opening_art::Art::get(rendered_art, &runtime_shell.asset_root)?;
+        let overlay = northstar_menu::resume(runtime_shell, continue_screen)?;
+        let pixels = art.menu_pixels(opening, overlay);
         return Ok(trainer_card_sprite_frame(pixels, images));
     }
     let assets = runtime_shell.asset_root.runtime_assets();
@@ -1123,7 +1136,11 @@ fn trainer_card_art_key(
             VisibleTrainerCardPage::Journal(section) => Some(section.entry(snapshot)),
             _ => None,
         },
-        minnesota: minnesota_trainer_card(snapshot),
+        minnesota: if page == VisibleTrainerCardPage::Info {
+            snapshot.overworld.map_name.starts_with("Mn")
+        } else {
+            minnesota_trainer_card(snapshot)
+        },
         owned_badges: snapshot.progression.badges.johto,
         badge_frame: if page == VisibleTrainerCardPage::JohtoBadges {
             badge_frame & 0x07
@@ -1225,7 +1242,11 @@ fn load_trainer_card_frame(
         return Ok(trainer_card_sprite_frame(draft.render(None)?, images));
     }
     if page == VisibleTrainerCardPage::Info
-        && let Some(appearance) = snapshot.trainer.player_appearance
+        && let Some(appearance) = northstar_field::Cache::default().snapshot_portrait(
+            asset_root,
+            snapshot,
+            northstar_field::Portrait::Card,
+        )
     {
         let pixels = player_creator::card(asset_root, snapshot, appearance, colon_visible)?;
         return Ok(trainer_card_sprite_frame(pixels, images));
@@ -3126,7 +3147,14 @@ fn spawn_visible_oak_intro_screen(
     rendered_art: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) -> Result<()> {
-    let snapshot = runtime_shell.shell.snapshot()?;
+    let mut snapshot = runtime_shell.shell.snapshot()?;
+    if oak_intro.current_sprite.as_deref() == Some("PLAYER") {
+        snapshot.trainer.player_appearance = rendered_art.northstar_field.snapshot_portrait(
+            &runtime_shell.asset_root,
+            &snapshot,
+            northstar_field::Portrait::Front,
+        );
+    }
     let trainer = &snapshot.trainer;
     let mut key = oak_intro_art_key(oak_intro, trainer.player_gender);
     key.appearance = trainer.player_appearance;
@@ -4041,6 +4069,18 @@ fn should_despawn_player_facing_entity(
     !retain_player_sprite || !is_retained_player_sprite
 }
 
+fn object_walking_frame(poses: &OverworldDirectionArt, movement_data: &str) -> Option<SpriteFrame> {
+    if object_sprite_is_animated(movement_data) {
+        return Some(poses.frame(true));
+    }
+    // A stationary NPC can walk without turning first. Retain the walk pose
+    // up front because position-only updates reuse the existing sprite.
+    if crate::core::world::session::object_event_starts_fixed_and_sliding(movement_data) {
+        return None;
+    }
+    poses.walking.clone()
+}
+
 fn scripted_actor_has_active_jump(
     movement: Option<&VisibleScriptMovement>,
     object_id: &str,
@@ -4270,6 +4310,7 @@ struct RenderEntityQueries<'w, 's> {
     map_name_signs: Query<'w, 's, (Entity, &'static MapNameSignMarker)>,
     healing_effects: Query<'w,'s,Entity,With<HealMachineWorldSprite>>,
     scene_dialogs: Query<'w, 's, Entity, With<SceneDialogMarker>>,
+    dialog_illustrations: Query<'w, 's, &'static northstar_cast::Illustration>,
     dialog_glyphs: Query<
         'w,
         's,
@@ -4377,7 +4418,7 @@ fn update_player_facing_art_in_place(
         sprite_id,
         palette_id,
         effective_time_of_day,
-        snapshot.trainer.player_appearance,
+        player_field::local(snapshot),
         images,
     ) else {
         return Ok(false);
@@ -4635,6 +4676,7 @@ fn render_playfield(
         map_name_signs,
         healing_effects,
         scene_dialogs,
+        dialog_illustrations,
         mut dialog_glyphs,
         dialog_frame_tiles,
         dialog_text_box_backgrounds,
@@ -5017,11 +5059,21 @@ fn render_playfield(
     }
     if let Some(title) = runtime_shell.title_menu.as_ref() {
         let shell_render_key = shell_render_key(&runtime_shell);
-        let animated = matches!(title.source_phase(), VisibleTitlePhase::PressStart)
-            && tileset_art.northstar_opening_art.as_ref()
+        let animated = !visible_title_main_menu_active(title)
+            && tileset_art
+                .northstar_opening_art
+                .as_ref()
                 .zip(title.northstar_opening.as_ref())
                 .is_some_and(|(art, opening)| art.needs_frame(opening));
         if rendered.title_active && rendered.shell_render_key == Some(shell_render_key) && !animated {
+            let art = &mut *tileset_art;
+            if let Some(opening) = &title.northstar_opening
+                && visible_title_main_menu_active(title)
+                && let Some(stage) = &mut art.northstar_opening_art
+                && let Some(lcd) = &art.intro_presented_surface
+            {
+                stage.refresh_menu(opening, lcd, &mut images);
+            }
             return;
         }
         // The title owns its own material and pose. Release the movie's
@@ -5394,7 +5446,10 @@ fn render_playfield(
         })
         .cloned()
         .unwrap_or(arrival_snapshot);
-    let retained_battle_presentation = !runtime_shell.battle_messages.is_empty()
+    // Deferred evolutions may already have narration queued behind the
+    // learner's result. Keep its portrait and moves on the current party.
+    let retained_battle_presentation = runtime_shell.move_learn_result.is_none()
+        && (!runtime_shell.battle_messages.is_empty()
         || runtime_shell
             .battle_exp_tween
             .as_ref()
@@ -5402,7 +5457,7 @@ fn render_playfield(
         || runtime_shell
             .battle_level_stats
             .front()
-            .is_some_and(|stats| stats.active);
+            .is_some_and(|stats| stats.active));
     if retained_battle_presentation && runtime_shell.battle_message_scene.is_none() {
         record_visible_render_error(
             &mut commands,
@@ -5515,10 +5570,11 @@ fn render_playfield(
         appearance_key,
     );
     let scene_dialog_entries = visible_scene_dialog_entries(&snapshot, &runtime_shell);
+    let illustration = northstar_cast::Illustration::visible(&snapshot, &runtime_shell);
     let dialog_key = scene_dialog_entries.as_ref().ok().map(|entries| {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         entries.hash(&mut hasher);
-        keepsakes_album::visible_scene(&snapshot, &runtime_shell).hash(&mut hasher);
+        illustration.hash(&mut hasher);
         // Shop entries describe the complete message, while its pixels
         // come from the typewriter. Do not retain the initial blank page
         // when only the revealed character count has changed.
@@ -5549,15 +5605,34 @@ fn render_playfield(
             .hash(&mut hasher);
         hasher.finish()
     });
-    if object_motion_just_landed
-        && rendered.map_name.as_ref() == Some(&snapshot.overworld.map_name)
+    let dialog_visible = snapshot.ui.text.is_some()
+        || snapshot.ui.pending_yes_no.is_some()
+        || runtime_shell.field_notice.is_some()
+        || runtime_shell.pc_notice.is_some()
+        || visible_pokecenter_pc_text_boundary(&runtime_shell).is_some();
+    // A held direction can commit the next tile without a landing frame.
+    // Start that step at the last viewport, even at a room edge where the
+    // viewport no longer moves. Redraws of the same step keep its origin.
+    let same_map = rendered.map_name.as_ref() == Some(&snapshot.overworld.map_name);
+    let player_walking = runtime_shell.player_walk_frame_ticks > 0
+        || runtime_shell.visible_ledge_jump.is_some();
+    if !same_map || rendered.tile != Some(snapshot.overworld.tile) {
+        rendered.walk_viewport_origin = if same_map && player_walking {
+            rendered.viewport_origin
+        } else {
+            None
+        };
+    }
+    let camera_offset =
+        visible_overworld_camera_offset(&rendered, &runtime_shell, movement_subframe);
+    if (object_motion_just_landed || (dialog_visible && object_motion_active))
+        && same_map
         && let Some((start_x, start_y)) = rendered.viewport_origin
     {
         // Object authority commits the destination tile before Bevy finishes
         // interpolating the retained transform. The semantic world/position
-        // keys therefore do not change on the landing tick. Reconcile the
-        // transform explicitly before a following dialog-only update records
-        // the new snapshot revision and returns early.
+        // keys stay constant throughout a stride. Finish each visible substep
+        // even when the dialog-only update below reuses every world entity.
         let _ = update_overworld_sprite_positions(
             &snapshot,
             rendered.bridge_scene,
@@ -5572,7 +5647,7 @@ fn render_playfield(
             runtime_shell.trainer_walk_from.as_ref(),
             runtime_shell.object_walk_frame_ticks,
             runtime_shell.object_walk_total_ticks,
-            visible_overworld_camera_offset(&rendered, &runtime_shell, movement_subframe),
+            camera_offset,
             start_x,
             start_y,
             &mut player_sprites,
@@ -5621,11 +5696,7 @@ fn render_playfield(
         && runtime_shell.pending_day_of_week.is_none()
         && runtime_shell.visible_balance_overlay.is_none()
         && runtime_shell.visible_mom_bank.is_none()
-        && (snapshot.ui.text.is_some()
-            || snapshot.ui.pending_yes_no.is_some()
-            || runtime_shell.field_notice.is_some()
-            || runtime_shell.pc_notice.is_some()
-            || visible_pokecenter_pc_text_boundary(&runtime_shell).is_some());
+        && dialog_visible;
     if dialog_only_update && rendered.dialog_key != dialog_key {
         let retained_yes_no_prompt = yes_no_prompts.iter().next().is_some();
         let desired_yes_no_prompt = scene_dialog_yes_no_active(&snapshot, &runtime_shell);
@@ -5655,7 +5726,10 @@ fn render_playfield(
         // frame mistook orphaned YesNoBox tiles for the next field textbox;
         // its blank surface then survived while the text fast path updated no
         // usable glyphs. Validate the complete layer before mutating it.
-        if !has_retained_dialog_frame {
+        // A page can cut from a keepsake to the speaker without closing
+        // the text window. Glyph updates alone would leave the old picture.
+        let previous_art = dialog_illustrations.iter().next().copied();
+        if !has_retained_dialog_frame || previous_art != illustration {
             for entity in scene_dialogs.iter() {
                 queue_existing_entity_despawn(&mut commands, &mut queued_despawns, entity);
             }
@@ -5836,7 +5910,7 @@ fn render_playfield(
                 runtime_shell.trainer_walk_from.as_ref(),
                 runtime_shell.object_walk_frame_ticks,
                 runtime_shell.object_walk_total_ticks,
-                visible_overworld_camera_offset(&rendered, &runtime_shell, movement_subframe),
+                camera_offset,
                 start_x,
                 start_y,
                 &mut player_sprites,
@@ -5844,10 +5918,8 @@ fn render_playfield(
                 &mut object_sprites,
             )
         {
-            let camera_offset =
-                visible_overworld_camera_offset(&rendered, &runtime_shell, movement_subframe);
             set_overworld_map_scroll(&mut map_sprites, camera_offset);
-            if camera_offset == Vec2::ZERO {
+            if !player_walking {
                 rendered.walk_viewport_origin = None;
             }
             rendered.state_hash = Some(state_hash);
@@ -6268,7 +6340,7 @@ fn render_playfield(
             runtime_shell.trainer_walk_from.as_ref(),
             runtime_shell.object_walk_frame_ticks,
             runtime_shell.object_walk_total_ticks,
-            visible_overworld_camera_offset(&rendered, &runtime_shell, movement_subframe),
+            camera_offset,
             start_x,
             start_y,
             &mut player_sprites,
@@ -6276,6 +6348,7 @@ fn render_playfield(
             &mut object_sprites,
         )
     {
+        set_overworld_map_scroll(&mut map_sprites, camera_offset);
         rendered.tile = Some(snapshot.overworld.tile);
         rendered.world_key = Some(world_key);
         rendered.position_key = Some(position_key);
@@ -6651,7 +6724,11 @@ fn render_playfield(
                 }
             };
             if inside_scroll_surface {
-                viewport_tile_handles.push(tile_handle.clone());
+                let (source_tile_index, tile_handle) = source_art
+                    .and_then(|art| winona_riverbank::tile(
+                        source, art, source_x, source_y, runtime_shell.lcd_animation_frame,
+                    ))
+                    .unwrap_or_else(|| (source_tile_index, tile_handle.clone()));
                 let bridge = if rendered.bridge_scene {
                     match bridge_source_overlay::overlay_spec(
                         source.tileset, block, sub_x, sub_y, &tile_handle,
@@ -6695,11 +6772,14 @@ fn render_playfield(
                     // Resolve animation in the original palette first. Keep
                     // bridges on their own clipped texture and colour bank.
                     if bridge_viewport_tiles.last().is_some_and(Option::is_none)
-                        && classic.apply(source_tile_index, &mut tile)
+                        && let Some(paint) = classic.place(
+                            transition_tiles.len(), source_tile_index, block,
+                            [source_x, source_y], animated, &mut tile,
+                        )
                     {
-                        field_slots.push(transition_tiles.len());
+                        field_slots.push(paint);
                         if priority {
-                            field_priority.push(transition_tiles.len());
+                            field_priority.push(paint);
                         }
                     }
                     if let Some(style) = cave_style
@@ -6714,9 +6794,9 @@ fn render_playfield(
                         );
                         rendered.cave_pixels.paint(transition_tiles.len(), style, site, &mut tile);
                     } else if building_window
-                        && !animated
-                        // Only solid walls, doors and fair counters are in the
-                        // coverage mask. Keep the clipped floor above an eave.
+                        // The plot mask owns walls, doors and counters even when
+                        // their tile numbers inherit an animation from another
+                        // sheet. Keep the clipped floor above an eave.
                         && (!foreground_bottom || sub_y >= 2)
                         && bridge_viewport_tiles.last().is_some_and(Option::is_none)
                     {
@@ -6731,6 +6811,7 @@ fn render_playfield(
                     }
                     transition_tiles.push(tile);
                 }
+                viewport_tile_handles.push(tile_handle);
             }
             #[cfg(any(test, feature = "voxel-view"))]
             if !retain_visual_world {
@@ -6951,10 +7032,7 @@ fn render_playfield(
     let retained_texture_content = rendered.map_texture.is_some()
         && rendered.map_priority_texture.is_some()
         && rendered.tile_frame_key == Some(tile_frame_key);
-    let active_camera_walk = (rendered.map_name.as_ref() == Some(&snapshot.overworld.map_name)
-        || connection_viewport_origin.is_some())
-        && (runtime_shell.player_walk_frame_ticks > 0
-            || runtime_shell.visible_ledge_jump.is_some());
+    let active_camera_walk = (same_map || connection_viewport_origin.is_some()) && player_walking;
     let next_walk_viewport_origin = next_walk_viewport_origin(
         previous_viewport_origin,
         rendered.walk_viewport_origin,
@@ -7264,7 +7342,7 @@ fn render_playfield(
             runtime_shell.trainer_walk_from.as_ref(),
             runtime_shell.object_walk_frame_ticks,
             runtime_shell.object_walk_total_ticks,
-            visible_overworld_camera_offset(&rendered, &runtime_shell, movement_subframe),
+            camera_offset,
             start_x,
             start_y,
             &mut player_sprites,
@@ -7422,7 +7500,7 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
             {
                 sprite_id = shiny;
             }
-            let model_source_id = northstar_models::field(
+            let northstar_models::Field { model: model_source_id, design } = northstar_models::field(
                 runtime_shell.shell.runtime(),
                 &snapshot.overworld.map_name,
                 object,
@@ -7468,53 +7546,46 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                 );
                 return;
             };
-            let render_sprite_id = sprite_id.clone();
-            let sprite_frame = sprite_frame_for_art(
+            let sprite_art = northstar_field::art(
                 &mut tileset_art,
                 &runtime_shell.asset_root,
-                &render_sprite_id,
+                &sprite_id,
+                design,
                 palette_id,
                 effective_time_of_day,
-                direction,
-                false,
                 &mut images,
             );
-            let walking_frame =
-                if object_sprite_is_animated(&object.spritemovedata) && sprite_frame.is_some() {
-                    sprite_frame_for_art(
-                        &mut tileset_art,
-                        &runtime_shell.asset_root,
-                        &render_sprite_id,
-                        palette_id,
-                        effective_time_of_day,
-                        direction,
-                        true,
-                        &mut images,
-                    )
-                } else {
-                    None
-                };
-            if object_sprite_is_animated(&object.spritemovedata)
-                && sprite_frame.is_some()
-                && walking_frame.is_none()
-            {
-                record_visible_render_error(
-                    &mut commands,
-                    &mut runtime_shell,
-                    anyhow::anyhow!(
-                        "animated overworld object {:?} ({render_sprite_id}) has no required action frame",
-                        object.object_identifier,
-                    ),
-                );
-                return;
-            }
-            if let Some(frame) = sprite_frame {
-                let animated = object_sprite_is_animated(&object.spritemovedata);
+            if let Some(art) = sprite_art {
+                let strides = art.strides.cloned();
+                let poses = art.views.direction(direction);
+                let frame = poses.standing.clone();
+                let walking_frame = object_walking_frame(poses, &object.spritemovedata);
+                let animated = walking_frame.is_some();
+                #[cfg(feature = "voxel-view")]
+                let directional_frames = [
+                    Direction::Down,
+                    Direction::Left,
+                    Direction::Up,
+                    Direction::Right,
+                ]
+                .into_iter()
+                .map(|view_direction| {
+                    let view = art.views.direction(view_direction);
+                    let walking = object_walking_frame(view, &object.spritemovedata)
+                        .map(|frame| frame.handle);
+                    (view.standing.handle.clone(), walking)
+                })
+                .collect();
                 let walk_phase = object
                     .object_identifier
                     .as_ref()
                     .and_then(|object_id| runtime_shell.object_walk_phases.get(object_id).copied());
-                let uses_action_frame = walking_from.is_some()
+                let uses_action_frame = animated
+                    && walking_from.is_some()
+                    && !scripted_actor_uses_standing_frame(
+                        runtime_shell.visible_script_movement.as_ref(),
+                        object.object_identifier.as_deref(),
+                    )
                     && walk_phase.map_or(
                         !runtime_shell.object_walk_stride,
                         object_walk_uses_action_frame,
@@ -7603,23 +7674,32 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                     // this stride. A static-position viewport clamp here would
                     // collapse that valid offscreen origin to the destination.
                     let from = render_tile_playfield_position(from_view_x, from_view_y);
-                    let progress = visible_movement_progress(remaining, total_ticks);
-                    overworld_sprite_position_from_base(
-                        from.0 + (target.0 - from.0) * progress,
-                        from.1 + (target.1 - from.1) * progress,
+                    walking_object_sprite_position(
+                        from,
+                        target,
                         display_frame.size,
+                        remaining,
+                        total_ticks,
+                        movement_subframe,
                     )
                 } else {
                     overworld_sprite_position(view_x, view_y, display_frame.size)
                 };
-                let next_sprite = Sprite {
-                    custom_size: Some(display_frame.size),
-                    flip_x: uses_action_frame
+                let (image, flip_x) = player_field::stride(
+                    &display_frame.handle,
+                    uses_action_frame
                         && matches!(direction, Direction::Up | Direction::Down)
                         && walk_phase.map_or(
                             !runtime_shell.object_walk_stride,
                             object_walk_uses_mirrored_action_frame,
                         ),
+                    strides.as_ref(),
+                    direction,
+                );
+                let next_sprite = Sprite {
+                    image: image.clone(),
+                    custom_size: Some(display_frame.size),
+                    flip_x,
                     ..default()
                 };
                 // Match LoadAndSortSprites: objects farther down the map are
@@ -7687,43 +7767,6 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                         );
                     }
                 }
-                #[cfg(feature = "voxel-view")]
-                let directional_frames = [
-                    Direction::Down,
-                    Direction::Left,
-                    Direction::Up,
-                    Direction::Right,
-                ]
-                .into_iter()
-                .filter_map(|view_direction| {
-                    let standing = sprite_frame_for_art(
-                        &mut tileset_art,
-                        &runtime_shell.asset_root,
-                        &render_sprite_id,
-                        palette_id,
-                        effective_time_of_day,
-                        view_direction,
-                        false,
-                        &mut images,
-                    )?;
-                    let walking = animated
-                        .then(|| {
-                            sprite_frame_for_art(
-                                &mut tileset_art,
-                                &runtime_shell.asset_root,
-                                &render_sprite_id,
-                                palette_id,
-                                effective_time_of_day,
-                                view_direction,
-                                true,
-                                &mut images,
-                            )
-                        })
-                        .flatten()
-                        .map(|frame| frame.handle);
-                    Some((standing.handle, walking))
-                })
-                .collect();
                 let next_visible = VisibleObjectSprite {
                     #[cfg(feature = "voxel-view")]
                     directional_frames,
@@ -7735,6 +7778,7 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                     above_priority: objects_above_priority.contains(&index),
                     standing: frame.handle.clone(),
                     walking: walking_frame.as_ref().map(|frame| frame.handle.clone()),
+                    strides,
                     mirror_walking: matches!(direction, Direction::Up | Direction::Down),
                     animated,
                 };
@@ -7750,19 +7794,14 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                 {
                     *rendered = next_visible;
                     *transform = next_transform;
-                    *sprite = Sprite { image: display_frame.handle.clone(), ..next_sprite };
+                    *sprite = next_sprite;
                     reconciled_object_entities.insert(entity);
                 } else {
-                    commands.spawn((
-                        (Sprite { image: display_frame.handle.clone(), ..next_sprite },
-next_transform,),
-                        ObjectMarker,
-                        next_visible,
-                    ));
+                    commands.spawn((next_sprite, next_transform, ObjectMarker, next_visible));
                 }
             } else {
                 let key = SpriteArtKey {
-                    sprite_id: render_sprite_id.clone(),
+                    sprite_id: sprite_id.clone(),
                     palette_id,
                     time_of_day: normalize_tileset_time_of_day(effective_time_of_day),
                 };
@@ -8119,7 +8158,7 @@ Transform::from_xyz(emote_x, emote_y, 3.2),),
         player_sprite_id,
         player_palette_id,
         effective_time_of_day,
-        snapshot.trainer.player_appearance,
+        player_field::local(&snapshot),
         &mut images,
     );
     if snapshot.overworld_player_hidden {
@@ -8136,6 +8175,7 @@ Transform::from_xyz(emote_x, emote_y, 3.2),),
         // The stock fishing pose includes the original trainer's face.
         let fishing_frame = if runtime_shell.visible_fishing_animation.is_some()
             && snapshot.trainer.player_appearance.is_none()
+            && strides.is_none()
             && !matches!(player_sprite_id, "mn_canoe_chris" | "mn_canoe_kris")
         {
             match fishing_player_frame(
@@ -8640,6 +8680,7 @@ Transform::from_xyz(0.0, 0.0, z),),
         }
         if let Err(error) = spawn_visible_send_out_poof(
             &mut commands,
+            &snapshot,
             &runtime_shell,
             &mut tileset_art,
             &runtime_shell.asset_root,
@@ -8739,6 +8780,7 @@ Transform::from_xyz(0.0, 0.0, z),),
             }
             if let Err(error) = spawn_visible_send_out_poof(
                 &mut commands,
+                scene,
                 &runtime_shell,
                 &mut tileset_art,
                 &runtime_shell.asset_root,

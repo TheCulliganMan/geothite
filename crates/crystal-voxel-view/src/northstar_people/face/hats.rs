@@ -3,7 +3,10 @@ use super::Vec3;
 use super::sculpt::{arc, pigment, side, vertex};
 use super::{Design, Figure, H, Hat, INK, Mark, Quat, Ring, WHITE, shade, v};
 use super::{GOLD, mix};
-pub(super) fn draw(m: &mut Figure, d: &Design, accent: Option<u32>) {
+use crystal_render_api::{PlayerHair, PlayerStyle};
+
+pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
+    let accent = style.map(|_| d.accent);
     // A selectable cap can sit over any of the longer hairstyles. Give it
     // enough room at the back while keeping the bill and badge in place.
     let ease = if accent.is_some() { 0.046 } else { 0. };
@@ -46,7 +49,8 @@ pub(super) fn draw(m: &mut Figure, d: &Design, accent: Option<u32>) {
             if matches!(d.hat, Hat::Hardhat | Hat::Cycle) {
                 helmet(m, d, c, ease);
             }
-            if d.hat == Hat::Knit {
+            // The ponytail's tie occupies the pompom opening.
+            if d.hat == Hat::Knit && style.is_none_or(|s| s.haircut != PlayerHair::HighPony) {
                 m.oval(H, d.accent, v(0., 3.936, 0.), v(0.142, 0.152, 0.142));
             }
             if d.mark == Mark::Lamp {

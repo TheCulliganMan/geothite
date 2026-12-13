@@ -5,12 +5,15 @@ use super::{GameButton, PlayerAppearance, code};
 pub(super) const ORDER: [usize; 18] =
     [0, 1, 2, 11, 6, 7, 8, 9, 10, 12, 4, 5, 13, 14, 15, 3, 16, 17];
 pub(super) const SECTIONS: [&str; 4] = ["BODY", "FACE", "WEAR", "GEAR"];
-pub(super) const TOOLS: [&str; 6] = [
+const OUTFIT: usize = 1;
+pub(super) const LOOK: usize = 5;
+pub(super) const TOOLS: [&str; 7] = [
     "ENTER CODE",
     "OUTFITS",
     "MIX LOOK",
     "UNDO",
     "RESET LOOK",
+    "LOOK",
     "BACK",
 ];
 
@@ -43,6 +46,7 @@ pub(in crate::bevy_shell) struct Designer {
     pub(super) panel: Panel,
     pub(super) tool: usize,
     pub(super) outfit: usize,
+    preset: usize,
     pub(super) cursor: usize,
     pub(super) typed: [u8; 12],
     pub(super) length: usize,
@@ -62,27 +66,7 @@ impl Designer {
     /// Match the two Minnesota field leads, down to cap vs knit hat and pack.
     /// A player can edit all traits independently after choosing a starting look.
     pub(in crate::bevy_shell) fn for_base(female: bool) -> Self {
-        let appearance = if female {
-            PlayerAppearance {
-                skin: 3,
-                hair_style: 4,
-                hair_color: 1,
-                headwear: 2,
-                outfit: 2,
-                accent: 0,
-                jacket: 3,
-                boots: 1,
-                ..PlayerAppearance::default()
-            }
-        } else {
-            PlayerAppearance {
-                hair_color: 1,
-                headwear: 1,
-                accent: 5,
-                boots: 7,
-                ..PlayerAppearance::default()
-            }
-        };
+        let appearance = PlayerAppearance::field_lead(female);
         Self {
             appearance,
             original: appearance,
@@ -148,10 +132,18 @@ impl Designer {
     }
 
     pub(super) fn preview(&self) -> PlayerAppearance {
-        if self.panel == Panel::Tools && self.tool == 1 {
-            self.dressed()
-        } else {
-            self.appearance
+        match (self.panel, self.tool) {
+            (Panel::Tools, OUTFIT) => self.dressed(),
+            (Panel::Tools, LOOK) => PlayerAppearance::preset(self.preset),
+            _ => self.appearance,
+        }
+    }
+
+    pub(super) fn tool_value(&self, row: usize) -> Option<&'static str> {
+        match row {
+            OUTFIT => Some(SETS[self.outfit].0),
+            LOOK => Some(PlayerAppearance::PRESETS[self.preset]),
+            _ => None,
         }
     }
 
@@ -167,15 +159,21 @@ impl Designer {
             GameButton::Up => self.tool = (self.tool + TOOLS.len() - 1) % TOOLS.len(),
             GameButton::Down => self.tool = (self.tool + 1) % TOOLS.len(),
             GameButton::B | GameButton::Start => self.panel = Panel::Look,
-            GameButton::Left | GameButton::Right if self.tool == 1 => {
+            GameButton::Left | GameButton::Right => {
+                let (index, count) = match self.tool {
+                    OUTFIT => (&mut self.outfit, SETS.len()),
+                    LOOK => (&mut self.preset, PlayerAppearance::PRESETS.len()),
+                    _ => return,
+                };
                 let delta = if button == GameButton::Right {
                     1
                 } else {
-                    SETS.len() - 1
+                    count - 1
                 };
-                self.outfit = (self.outfit + delta) % SETS.len();
+                *index = (*index + delta) % count;
             }
             GameButton::A => {
+                let preview = self.preview();
                 self.panel = Panel::Look;
                 match self.tool {
                     0 => {
@@ -183,7 +181,7 @@ impl Designer {
                         self.length = 0;
                         self.cursor = 0;
                     }
-                    1 => self.replace(self.dressed()),
+                    OUTFIT | LOOK => self.replace(preview),
                     2 => self.shuffle(),
                     3 => {
                         if let Some(previous) = self.previous {
@@ -312,14 +310,17 @@ impl Designer {
                 lines.push(format!("DESIGN CODE  {}", self.display_code()));
                 for (i, label) in TOOLS.iter().enumerate() {
                     let cursor = if i == self.tool { ">" } else { " " };
-                    let extra = if i == 1 {
-                        format!(" < {} >", SETS[self.outfit].0)
-                    } else {
-                        String::new()
-                    };
+                    let extra = self
+                        .tool_value(i)
+                        .map(|name| format!(" < {name} >"))
+                        .unwrap_or_default();
                     lines.push(format!("{cursor} {label}{extra}"));
                 }
-                lines.push("A choose   B back".into());
+                if self.tool == LOOK {
+                    lines.push("Left/Right preview   A use look   B cancel".into());
+                } else {
+                    lines.push("A choose   B back".into());
+                }
             }
             Panel::Code => {
                 lines.push(format!("ENTER CODE   {}", self.display_code()));

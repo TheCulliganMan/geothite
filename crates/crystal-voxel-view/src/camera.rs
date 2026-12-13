@@ -1,5 +1,7 @@
 //! Pure camera-rig calculation shared by the Bevy system and tests.
 
+mod northstar;
+
 use bevy::prelude::{Quat, Transform, Vec2, Vec3};
 
 use crate::{
@@ -145,6 +147,9 @@ impl VoxelCameraControls {
         let origin = crate::footing::visual_point_to_voxel(pivot, 0.);
         pose.eye += origin;
         pose.target += origin;
+        // Apply the wide lens before foreground clearance so a high bank
+        // can still raise the eye. The final aim never moves the eye.
+        let headroom = northstar::orbit(&mut pose, self, frame, pivot);
         if !self.first_person {
             if let Some(player) = frame
                 .actors
@@ -212,20 +217,10 @@ impl VoxelCameraControls {
                 pose.eye = eye;
             }
         }
-        // Pull the widest orbit back to keep the lighthouse lantern and bridge
-        // trusses inside the frame. Ease back to the regular walking camera on
-        // zoom-in. The camera pivot still tracks the trainer, including ledges.
-        if !self.first_person && self.zoom_step < 1.0 {
-            let (distance, lift) = match frame.map_id.as_ref() {
-                "MnGrandMarais" => (0.34, 1.1),
-                "MnDuluth" => (0.23, 0.72),
-                "MnWinona" => (0.13, 0.32),
-                _ => (0., 0.),
-            };
-            let wide = 1. - self.zoom_step.clamp(0., 1.);
-            let offset = (pose.eye - pose.target) * (1. + wide * distance);
-            pose.target.y += frame.tile_size.y * lift * wide;
-            pose.eye = pose.target + offset;
+        if headroom > 0. {
+            let forward = pose.target - pose.eye;
+            let right = forward.cross(pose.up).normalize_or_zero();
+            pose.target += right.cross(forward) * headroom;
         }
         if crate::summit_vista::enabled(frame) {
             pose.far = pose

@@ -237,6 +237,10 @@ impl Landscape {
 }
 
 impl Palette {
+    pub(super) fn gravel(self) -> bool {
+        matches!(self.paving, Paving::Gravel)
+    }
+
     pub(super) fn for_map(map: &str) -> Option<Self> {
         use Paving::{Brick, Granite, Gravel, Limestone, Quay};
         let (landscape, paving) = if minnesota::route(map) {
@@ -354,7 +358,7 @@ impl Palette {
         };
         let bounds = face_bounds(&positions);
         let sides = blend.lawn_sides(bounds, g);
-        let clip = if material == GroundMaterial::Path && sides.contains(&true) {
+        let clip = if sides.contains(&true) {
             verge::append(
                 mesh,
                 positions[0][1],

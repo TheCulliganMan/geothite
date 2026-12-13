@@ -183,6 +183,7 @@ mod soul_offerings;
 mod source_forest_floor;
 #[path = "mesh/terraces.rs"]
 mod terraces;
+pub(crate) use terraces::RailHeights;
 #[path = "mesh/train_station_scenery.rs"]
 mod train_station_scenery;
 #[path = "mesh/violet_gym_pits.rs"]
@@ -1397,21 +1398,24 @@ pub(crate) fn build_animated_scene(
             .map_or(base_height, |h| {
                 h * geometry.tile_height / SOURCE_TILE_HEIGHT
             });
-        if new_bark::append_flower(
-            &mut solid_mesh,
-            frame.map_id.as_ref(),
-            tile,
-            &geometry,
-            base_height,
-        ) || modeled_exteriors::append_flower(
-            &mut solid_mesh,
-            frame.map_id.as_ref(),
-            tile,
-            &geometry,
-            base_height,
-            frame.grid_origin.to_array(),
-            Some(&samples),
-        ) {
+        if minnesota_gardens::animated_flower(&mut solid_mesh, frame, tile, &geometry, base_height)
+            || new_bark::append_flower(
+                &mut solid_mesh,
+                frame.map_id.as_ref(),
+                tile,
+                &geometry,
+                base_height,
+            )
+            || modeled_exteriors::append_flower(
+                &mut solid_mesh,
+                frame.map_id.as_ref(),
+                tile,
+                &geometry,
+                base_height,
+                frame.grid_origin.to_array(),
+                Some(&samples),
+            )
+        {
             continue;
         }
         // Flower masks use their own palette/outline; the ground sample is

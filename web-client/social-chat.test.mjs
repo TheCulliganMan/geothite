@@ -50,7 +50,7 @@ function chatHarness() {
   return { window, document: window.document, sent, focus, key, poll: next => { state = next; poll(); }, cleanup: () => { cleanup(); window.close(); } };
 }
 
-test('Enter opens and sends without closing chat or leaking into gameplay', () => {
+test('Space opens chat and Enter sends without closing chat or leaking into gameplay', () => {
   const h = chatHarness();
   try {
     const leaked = [];
@@ -58,7 +58,7 @@ test('Enter opens and sends without closing chat or leaking into gameplay', () =
     h.window.addEventListener('keyup', e => leaked.push(e.key));
     h.poll({ connected: true, events: [], players: [] });
     h.document.querySelector('canvas').focus();
-    h.key('Enter'); h.key('Enter', 'keyup');
+    h.key(' ', 'keydown', { code: 'Space' }); h.key(' ', 'keyup', { code: 'Space' });
     assert.equal(h.document.activeElement.id, 'chat-message');
     assert.doesNotMatch(h.document.body.textContent, /World chat|Connected to world chat|Welcome!/);
     h.document.activeElement.value = 'hello';
@@ -77,6 +77,7 @@ test('Enter opens and sends without closing chat or leaking into gameplay', () =
     assert.equal(h.document.activeElement.tagName, 'CANVAS');
     assert.deepEqual(leaked, []);
     h.document.querySelector('#other').focus();
+    h.key(' ', 'keydown', { code: 'Space' });
     h.key('Enter');
     assert.equal(h.document.activeElement.id, 'other');
   } finally { h.cleanup(); }
@@ -112,15 +113,17 @@ test('closed chat exposes only an accessible bubble, with no visible label', () 
 test('Escape keeps drafts, touch Start bypasses chat, and failed accepts can be retried', () => {
   const h = chatHarness();
   try {
+    saveKeyBindings(h.window, { chat: 'Enter', start: 'Space', select: 'Backspace' });
     h.document.querySelector('canvas').focus();
     const start = new h.window.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true });
     Object.defineProperty(start, 'crystalGameControl', { value: true });
     h.document.activeElement.dispatchEvent(start);
     assert.equal(h.document.activeElement.tagName, 'CANVAS');
-    h.key('Enter');
+    h.key('Enter'); h.key('Enter', 'keyup');
+    assert.equal(h.document.activeElement.id, 'chat-message');
     h.document.activeElement.value = 'draft';
     h.key('Escape'); h.key('Escape', 'keyup');
-    h.key('Enter');
+    h.key('Enter'); h.key('Enter', 'keyup');
     assert.equal(h.document.activeElement.value, 'draft');
     h.poll({ connected: true, players: [], events: [{ type: 'interaction_request', request_id: 'req', from_user_id: 'player-2', from_display_name: 'GOLD', kind: 'trade' }] });
     const accept = h.document.querySelector('[data-action="accept"]');
@@ -250,14 +253,16 @@ test('connection status recovers visibly without duplicating reconnect errors in
   } finally { h.cleanup(); }
 });
 
-test('closing chat while its opener is held cannot leak repeated Start presses', () => {
+test('closing chat while a saved Enter opener is held cannot leak repeated Start presses', () => {
   const h = chatHarness();
   try {
     const leaked = [];
     h.window.addEventListener('keydown', event => leaked.push(event.code));
     h.window.addEventListener('keyup', event => leaked.push(event.code));
     h.document.querySelector('canvas').focus();
+    saveKeyBindings(h.window, { chat: 'Enter', start: 'Space', select: 'Backspace' });
     h.key('Enter');
+    assert.equal(h.document.activeElement.id, 'chat-message');
     h.document.querySelector('.chat-close').click();
     h.key('Enter', 'keydown', { repeat: true });
     h.key('Enter', 'keyup');
@@ -267,6 +272,27 @@ test('closing chat while its opener is held cannot leak repeated Start presses',
 });
 
 import { saveKeyBindings } from './player-customization.js';
+test('default Enter sends a single Start press and release, and slash opens commands', async t => {
+  const h = chatHarness();
+  t.after(h.cleanup);
+  const canvas = h.document.querySelector('canvas');
+  assert.match(canvas.getAttribute('aria-label'), /X confirms.*Z goes back.*Enter opens the game menu.*Backspace is Select.*Space opens chat/);
+  assert.equal(h.document.querySelector('.chat-toggle').title, 'Chat (Space)');
+  canvas.focus();
+  const game = [];
+  for (const type of ['keydown', 'keyup']) canvas.addEventListener(type, event => game.push([type, event.code]));
+  h.key('Enter'); h.key('Enter', 'keydown', { repeat: true }); h.key('Enter', 'keyup');
+  assert.equal(h.document.activeElement, canvas);
+  await new Promise(resolve => h.window.setTimeout(resolve, 80));
+  assert.deepEqual(game, [['keydown', 'Enter'], ['keyup', 'Enter']]);
+  h.key(' ', 'keydown', { code: '' }); h.key(' ', 'keyup', { code: '' });
+  assert.equal(h.document.activeElement.id, 'chat-message');
+  h.key('Escape'); h.key('Escape', 'keyup');
+  h.key('/'); h.key('/', 'keyup');
+  assert.equal(h.document.activeElement.id, 'chat-message');
+  assert.equal(h.document.activeElement.value, '/');
+});
+
 test('saved chat and Start bindings apply immediately and unbound Enter never leaks Start', async () => {
   const h = chatHarness();
   try {
@@ -303,6 +329,7 @@ test('Select defaults to Backspace, can be rebound, and old native Select does n
     h.key('Shift', 'keydown', { code: 'ShiftRight' }); h.key('Shift', 'keyup', { code: 'ShiftRight' });
     assert.equal(game.length, 1);
     saveKeyBindings(h.window, { chat: 'Enter', start: 'KeyM', select: 'KeyQ' });
+    h.key('Backspace'); h.key('Backspace', 'keyup');
     h.key('q', 'keydown', { code: 'KeyQ' }); h.key('q', 'keyup', { code: 'KeyQ' });
     assert.deepEqual(game, [['ShiftRight', true], ['ShiftRight', true]]);
     assert.throws(() => saveKeyBindings(h.window, { chat: 'Enter', start: 'KeyM', select: 'Enter' }), /different/);

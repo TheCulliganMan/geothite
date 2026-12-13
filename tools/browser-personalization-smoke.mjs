@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
+import { attachGameBridge, continueBrowserSave, observe, press } from './browser-title.mjs';
 
 const directory = path.resolve(process.argv[2] ?? 'output/profile-browser');
 const fixture = JSON.parse(await fs.readFile(path.join(directory, 'profile-fixture.json'), 'utf8'));
@@ -37,39 +38,36 @@ try {
       await page.goto(url);
       await page.waitForFunction(() => document.querySelector('#loading').hidden || document.querySelector('#startup-error').open, null, {timeout:180000});
       assert.equal(await page.locator('#startup-error').evaluate(el => el.open),false);
-      await page.evaluate(async () => {
-        window.profileWasm = await import('./crystal-bevy.js');
-        const {createGameBridge} = await import('./webmcp.js');
-        window.profileBridge = createGameBridge(window.profileWasm, {timeoutMs:60000});
-      });
-      await page.waitForFunction(() => JSON.parse(profileWasm.crystal_customization_poll()).can_edit, null, {timeout:60000});
+      await attachGameBridge(page);
+      await continueBrowserSave(page);
+      await page.waitForFunction(() => JSON.parse(window.testWasm.crystal_customization_poll()).can_edit, null, {timeout:60000});
     };
     await boot();
     // Enter via the actual START menu and original joypad input.
-    let observed = await page.evaluate(() => profileBridge.execute({kind:'press',button:'start',frames:1}));
+    let observed = await press(page, 'start');
     let menu = observed.observe.menus.find(menu => menu.kind === 'start');
     assert.ok(menu?.entries.some(entry => entry.trim().replace(/^>/,'') === 'PROFILE'), 'default customization pack exposes PROFILE');
     for (let i=0; i<menu.entries.length && !menu.entries.some(entry => entry.startsWith('>PROFILE')); i++) {
-      observed = await page.evaluate(() => profileBridge.execute({kind:'press',button:'down',frames:1}));
+      observed = await press(page, 'down');
       menu = observed.observe.menus.find(menu => menu.kind === 'start');
     }
     assert.ok(menu.entries.some(entry => entry.startsWith('>PROFILE')));
-    await page.evaluate(() => profileBridge.execute({kind:'press',button:'a',frames:1}));
+    await press(page, 'a');
     await page.locator('#personalization-dialog').waitFor({state:'visible'});
     await page.getByLabel('Trainer name',{exact:true}).fill('NOVA');
     await page.getByLabel('Online handle',{exact:true}).fill('Nova_7');
     await page.getByLabel('Player sprite',{exact:true}).selectOption('0');
     await page.getByRole('button',{name:'Save changes'}).click();
     await page.getByText('Saved. Your trainer and online profile are up to date.').waitFor({timeout:60000});
-    const changed = await page.evaluate(() => JSON.parse(profileWasm.crystal_customization_poll()).profile);
+    const changed = await page.evaluate(() => JSON.parse(window.testWasm.crystal_customization_poll()).profile);
     assert.deepEqual(changed,{name:'NOVA',handle:'Nova_7',sprite:0});
     await page.getByRole('button',{name:'Close',exact:true}).click();
-    observed = await page.evaluate(() => profileBridge.execute({kind:'observe'}));
+    observed = await observe(page);
     assert.equal(observed.status.player_name,'NOVA');
     const screenshot = path.join(directory,`personalization-live-${viewport.width}.png`);
     await page.screenshot({path:screenshot});
     await boot();
-    const restored = await page.evaluate(() => JSON.parse(profileWasm.crystal_customization_poll()).profile);
+    const restored = await page.evaluate(() => JSON.parse(window.testWasm.crystal_customization_poll()).profile);
     assert.deepEqual(restored,changed,'all profile fields survive a real WASM reload');
     await page.locator('#player-options').evaluate(el => el.open=true);
     await page.getByRole('button',{name:'Personalization',exact:true}).click();

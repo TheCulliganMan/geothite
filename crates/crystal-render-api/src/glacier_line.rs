@@ -10,6 +10,9 @@ use std::sync::LazyLock;
 /// Height in metatiles at which a gravel bank gives way to a bridge deck.
 pub const BRIDGE_HEIGHT: f32 = 0.5;
 
+/// Rail elevation in metatiles through the two granite bores at Staples.
+pub const TUNNEL_HEIGHT: f32 = 1.;
+
 /// Authored horizontal track blocks in service order, as
 /// `[west, east_exclusive, row]` in global metatiles.
 pub const PLATFORMS: [[i32; 3]; 5] = [
@@ -28,6 +31,36 @@ pub const STATIONS: [[f32; 2]; 5] = [
     [110.5, 133.375],
     [157., 195.375],
 ];
+
+/// Whether a track sample or span midpoint belongs to a raised station.
+///
+/// Uses the plan coordinates from [`path`], independent of height. The west
+/// edge belongs to the platform and the east edge to the next span.
+pub fn raised_platform([x, y, _]: [f32; 3]) -> bool {
+    [PLATFORMS[0], PLATFORMS[2]]
+        .into_iter()
+        .any(|[west, east, row]| y == row as f32 + 0.375 && (west as f32..east as f32).contains(&x))
+}
+
+/// Track bed height above local terrain at a stop, in 32-pixel metatiles.
+/// Excludes sleepers and the rail head.
+///
+/// # Panics
+///
+/// Panics if `index` is outside [`STATIONS`].
+pub fn station_height(index: usize) -> f32 {
+    let [x, y] = STATIONS[index];
+    if raised_platform([x, y, 0.]) {
+        VIADUCT
+    } else {
+        0.
+    }
+}
+
+fn station_point(index: usize) -> [f32; 3] {
+    let [x, y] = STATIONS[index];
+    [x, y, station_height(index)]
+}
 
 /// Returns the northwest corner of a map on or overlooking the passenger
 /// line, or `None` outside the corridor. Origins follow outdoor connections,
@@ -234,6 +267,12 @@ pub fn station_distance(index: usize) -> f32 {
     LINE.stations[index]
 }
 
+/// Distances at the two level ends of the final descent. The train and
+/// viaduct interpolate the banks' terrace heights across this entire run.
+pub fn winona_descent() -> [f32; 2] {
+    LINE.winona_descent
+}
+
 /// Samples the same three-dimensional track used by the terrain mesh.
 /// Distances in metatiles clamp to the two buffers. NaN selects the west end.
 pub fn sample(distance: f32) -> [f32; 3] {
@@ -244,6 +283,9 @@ pub fn sample(distance: f32) -> [f32; 3] {
     if i == LINE.points.len() {
         return LINE.points[i - 1];
     }
+    if distance == LINE.lengths[i] {
+        return LINE.points[i];
+    }
     let start = LINE.lengths[i - 1];
     let t = (distance - start) / (LINE.lengths[i] - start);
     interpolate(LINE.points[i - 1], LINE.points[i], t)
@@ -253,6 +295,7 @@ struct Line {
     points: Vec<[f32; 3]>,
     lengths: Vec<f32>,
     stations: [f32; 5],
+    winona_descent: [f32; 2],
 }
 
 fn separation(a: [f32; 3], b: [f32; 3]) -> f32 {
@@ -272,31 +315,32 @@ fn straight(points: &mut Vec<[f32; 3]>, end: [f32; 3]) {
     let steps = (length * if grading { 8. } else { 4. }).ceil() as usize;
     for i in 1..=steps {
         let t = i as f32 / steps as f32;
-        let mut point = interpolate(start, end, t);
-        if grading {
-            let rise = t * t * (3. - 2. * t);
-            point[2] = start[2] + (end[2] - start[2]) * rise;
-        }
-        points.push(point);
+        points.push(interpolate(start, end, t));
     }
 }
 
 const VIADUCT: f32 = 2.5;
 const EMBANKMENT: f32 = 0.22;
 
+// Join level track with two parabolic vertical curves and a constant
+// middle grade. Each end spends `ease` metatiles changing slope.
+fn grade_height([start, end]: [f32; 2], length: f32, ease: f32, distance: f32) -> f32 {
+    let slope = (end - start) / (length - ease);
+    let remaining = length - distance;
+    if distance < ease {
+        start + slope * distance.powi(2) / (2. * ease)
+    } else if remaining < ease {
+        end - slope * remaining.powi(2) / (2. * ease)
+    } else {
+        end - slope * (remaining - 0.5 * ease)
+    }
+}
+
 // These continuous runs of blocked tree plots can carry a low embankment.
 // The ends are the two banks of each crossing, measured on the main axis
 // of the run. Keep each grade level where it meets the bridge and the bed.
 fn grade_woods([x, y, height]: [f32; 3]) -> [f32; 3] {
-    let (along, start, end) = if x < 30. {
-        (x, 14., 29.) // Detroit gate to the R15 cutting.
-    } else if (51.0..58.0).contains(&x) {
-        if y < 42. {
-            (y, 10., 37.) // Brainerd road to the Route 6 lake.
-        } else {
-            (y, 47., 63.) // West of the lakeside lodge.
-        }
-    } else if (79.0..90.0).contains(&x) {
+    let (along, start, end) = if (79.0..90.0).contains(&x) {
         if y < 87. {
             (y, 68., 85.) // Above the upper river.
         } else {
@@ -311,9 +355,15 @@ fn grade_woods([x, y, height]: [f32; 3]) -> [f32; 3] {
     } else {
         return [x, y, height];
     };
-    let t = ((along - start).min(end - along) / 6.).clamp(0., 1.);
-    let drop = (height - EMBANKMENT) * t * t * (3. - 2. * t);
-    [x, y, height - drop]
+    // Take half a block of the flat bed into each approach. This keeps
+    // the existing pier sites while limiting the grade beside the river.
+    let run = 6.5;
+    let distance = (along - start).min(end - along).clamp(0., run);
+    [
+        x,
+        y,
+        grade_height([height, EMBANKMENT], run, 0.75, distance),
+    ]
 }
 
 fn with_grades(points: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
@@ -335,7 +385,7 @@ fn with_grades(points: Vec<[f32; 3]>) -> Vec<[f32; 3]> {
 // is bounded by three times the longest edge of the control polygon.
 fn bend(points: &mut Vec<[f32; 3]>, a: [f32; 2], b: [f32; 2], end: [f32; 2]) {
     let start = *points.last().expect("a bend follows a tangent");
-    let [a, b, end] = [a, b, end].map(|[x, y]| [x, y, VIADUCT]);
+    let [a, b, end] = [a, b, end].map(|[x, y]| [x, y, start[2]]);
     let longest = separation(start, a)
         .max(separation(a, b))
         .max(separation(b, end));
@@ -353,55 +403,119 @@ fn bend(points: &mut Vec<[f32; 3]>, a: [f32; 2], b: [f32; 2], end: [f32; 2]) {
     }
 }
 
-// Spread the descent over the river bend and the approach instead of
-// dropping the whole height in the four blocks behind the Winona houses.
-// Ease into the constant grade at each end. Use plan distance so the
-// changing sample density on the bend cannot produce a kink.
-fn winona_grade(approach: &mut [[f32; 3]]) {
-    const EASE: f32 = 1.25;
+// Use plan distance so a bend's sample density cannot change the slope.
+fn vertical_curve(approach: &mut [[f32; 3]], ease: f32) {
+    let start = approach[0][2];
+    let end = approach[approach.len() - 1][2];
     let plan = |[x, y, _]: [f32; 3], [u, v, _]: [f32; 3]| (x - u).hypot(y - v);
     let length: f32 = approach.array_windows().map(|&[a, b]| plan(a, b)).sum();
-    let slope = VIADUCT / (length - EASE);
     let mut distance = 0.;
     for i in 0..approach.len() {
         if i > 0 {
             distance += plan(approach[i - 1], approach[i]);
         }
-        let remaining = length - distance;
-        approach[i][2] = if distance < EASE {
-            VIADUCT - slope * distance.powi(2) / (2. * EASE)
-        } else if remaining < EASE {
-            slope * remaining.powi(2) / (2. * EASE)
-        } else {
-            slope * (remaining - 0.5 * EASE)
-        };
+        approach[i][2] = grade_height([start, end], length, ease, distance);
     }
 }
 
-static LINE: LazyLock<Line> = LazyLock::new(|| {
-    let mut points = vec![[0., 0.375, 0.]];
-    // Lift over the Detroit gate, then swing north from Route 15. The two
-    // flanks of the Staples embankment extend beyond its short public map.
-    straight(&mut points, [8., 0.375, 0.]);
-    straight(&mut points, [12., 0.375, VIADUCT]);
-    straight(&mut points, [25., 0.375, VIADUCT]);
+// Preserve the entire flat platform and every point in plan. The bounds
+// are the first and last safe bridge positions along the eastward track.
+fn intermediate_grades(points: &mut [[f32; 3]], station: usize, west: f32, east: f32) {
+    let center = station_point(station);
+    let stop = points
+        .iter()
+        .position(|&p| p == center)
+        .expect("intermediate station on the line");
+    let (approach, departure) = points.split_at_mut(stop);
+    let start = approach
+        .iter()
+        .rposition(|p| p[0] < west)
+        .expect("west span")
+        + 1;
+    let end = approach
+        .iter()
+        .rposition(|p| p[2] > center[2])
+        .expect("west grade")
+        + 1;
+    vertical_curve(&mut approach[start..=end], 0.75);
+    let start = departure
+        .iter()
+        .position(|p| p[2] > center[2])
+        .expect("east grade")
+        - 1;
+    let end = departure
+        .iter()
+        .position(|p| p[0] > east)
+        .expect("east span");
+    vertical_curve(&mut departure[start..end], 0.75);
+}
+
+fn western_line() -> Vec<[f32; 3]> {
+    // The gate roof is only four blocks beyond the stopping train. Carry
+    // its deck straight across the entire Detroit Lakes terminal.
+    let mut points = vec![[0., 0.375, VIADUCT]];
+    straight(&mut points, station_point(0));
+    straight(&mut points, [14., 0.375, VIADUCT]);
+    // Keep the gate roof clear. Run down to the forest floor and use
+    // the whole Route 15 bend to reach the lower of the two bridge levels.
+    let west_bank = points.len() - 1;
+    straight(&mut points, [21., 0.375, EMBANKMENT]);
+    vertical_curve(&mut points[west_bank..], 1.25);
+    straight(&mut points, [22., 0.375, EMBANKMENT]);
+    let cutting = points.len() - 1;
+    straight(&mut points, [25., 0.375, TUNNEL_HEIGHT]);
     bend(&mut points, [28., 0.375], [30., -1.625], [30., -4.625]);
-    straight(&mut points, [30., -7.625, VIADUCT]);
+    vertical_curve(&mut points[cutting..], 1.5);
+    straight(&mut points, [30., -7.625, TUNNEL_HEIGHT]);
     bend(&mut points, [30., -9.875], [31.75, -11.625], [34., -11.625]);
     straight(&mut points, [39., -11.625, 0.]);
     straight(&mut points, [44., -11.625, 0.]);
-    straight(&mut points, [50., -11.625, VIADUCT]);
+    straight(&mut points, [50., -11.625, TUNNEL_HEIGHT]);
     bend(&mut points, [53., -11.625], [55.5, -9.125], [55.5, -6.125]);
+    intermediate_grades(&mut points, 1, 32.25, 51.75);
 
-    // Cross the road on the west edge of Brainerd, then the lake and the
-    // forest west of the Route 6 lodge. Keep the St. Cloud north road open.
+    // Leave the last arch level through its projecting stones. Rise on the
+    // bend to a full-height deck one block before the Brainerd underpass.
     bend(&mut points, [55.5, 0.], [56.5, 2.], [56.5, 7.]);
-    straight(&mut points, [56.5, 20., VIADUCT]);
+    let portal = points
+        .iter()
+        .rposition(|p| p[1] < -4.25)
+        .expect("east bore")
+        + 1;
+    straight(&mut points, [56.5, 8., VIADUCT]);
+    vertical_curve(&mut points[portal..], 1.5);
+    straight(&mut points, [56.5, 10.5, VIADUCT]);
+    let road = points.len() - 1;
+    straight(&mut points, [56.5, 18., EMBANKMENT]);
+    vertical_curve(&mut points[road..], 1.5);
+    straight(&mut points, [56.5, 20., EMBANKMENT]);
+
+    // Ease across the long forest reaches on both banks of the Route 6
+    // lake. Preserve the high water crossing and St. Cloud's road opening.
+    let woods = points.len() - 1;
     bend(&mut points, [56.5, 26.], [52.5, 29.], [52.5, 35.]);
+    straight(&mut points, [52.5, 37., VIADUCT]);
+    vertical_curve(&mut points[woods..], 2.);
+    straight(&mut points, [52.5, 47., VIADUCT]);
+    let lake = points.len() - 1;
+    straight(&mut points, [52.5, 54., EMBANKMENT]);
+    vertical_curve(&mut points[lake..], 1.25);
+    straight(&mut points, [52.5, 55., EMBANKMENT]);
+    let lodge = points.len() - 1;
     straight(&mut points, [52.5, 57.375, VIADUCT]);
     bend(&mut points, [52.5, 61.875], [56., 65.375], [60.5, 65.375]);
-    straight(&mut points, [64.5, 65.375, 0.]);
-    straight(&mut points, [68.5, 65.375, 0.]);
+    let road = points
+        .iter()
+        .rposition(|p| p[0] <= 58.)
+        .expect("north road");
+    vertical_curve(&mut points[lodge..=road], 1.75);
+    points
+}
+
+static LINE: LazyLock<Line> = LazyLock::new(|| {
+    let mut points = western_line();
+    // Stay on the north road deck through St. Cloud to the eastern bluff.
+    straight(&mut points, station_point(2));
     straight(&mut points, [75., 65.375, VIADUCT]);
 
     // Span the eastern bluff, cross the upper river and follow the woods
@@ -422,8 +536,10 @@ static LINE: LazyLock<Line> = LazyLock::new(|| {
         [147.5, 136.875],
         [147.5, 140.875],
     );
-    straight(&mut points, [147.5, 191.875, VIADUCT]);
+    straight(&mut points, [147.5, 190.125, VIADUCT]);
     let approach = points.len() - 1;
+    // Half-tile samples carry the vertical curve ahead of the bend.
+    points.extend((1..=14).map(|i| [147.5, 190.125 + i as f32 * 0.125, VIADUCT]));
     bend(
         &mut points,
         [147.5, 193.875],
@@ -431,8 +547,12 @@ static LINE: LazyLock<Line> = LazyLock::new(|| {
         [151., 195.375],
     );
     straight(&mut points, [155., 195.375, 0.]);
-    winona_grade(&mut points[approach..]);
+    vertical_curve(&mut points[approach..], 0.625);
+    let summit = points[approach];
     straight(&mut points, [164., 195.375, 0.]);
+
+    // Start down on the bend into Union Depot.
+    intermediate_grades(&mut points, 3, 101., 119.5);
 
     let points = with_grades(points);
     let mut lengths = Vec::with_capacity(points.len());
@@ -442,14 +562,20 @@ static LINE: LazyLock<Line> = LazyLock::new(|| {
         distance += separation(pair[0], pair[1]);
         lengths.push(distance);
     }
-    let stations = STATIONS.map(|[x, y]| {
+    let stations = std::array::from_fn(|i| {
+        let center = station_point(i);
         let index = points
             .iter()
-            .position(|&p| p == [x, y, 0.])
+            .position(|&p| p == center)
             .expect("each station has a level sample at the platform center");
         lengths[index]
     });
+    let summit_index = points
+        .iter()
+        .position(|&point| point == summit)
+        .expect("grading preserves the river summit");
     Line {
+        winona_descent: [lengths[summit_index], stations[4] - 2.],
         points,
         lengths,
         stations,
@@ -460,24 +586,132 @@ static LINE: LazyLock<Line> = LazyLock::new(|| {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{EMBANKMENT, LINE, PLATFORMS, STATIONS, VIADUCT};
+    use super::{EMBANKMENT, LINE, PLATFORMS, STATIONS, TUNNEL_HEIGHT, VIADUCT};
+
+    #[test]
+    fn elevated_stations_carry_the_crossing_deck_through_the_whole_stop() {
+        for &[x, y, height] in super::path() {
+            if x <= 14. || (58.0..=75.).contains(&x) {
+                assert_eq!(height, VIADUCT, "grade on station deck at {x}, {y}");
+            }
+        }
+        for (index, &[west, east, row]) in PLATFORMS.iter().enumerate() {
+            let raised = matches!(index, 0 | 2);
+            let height = if raised { VIADUCT } else { 0. };
+            assert_eq!(super::station_height(index), height);
+            let y = row as f32 + 0.375;
+            let on_platform = |x| super::raised_platform([x, y, height]);
+            assert!(!on_platform(west as f32 - 0.125));
+            assert_eq!(on_platform(west as f32), raised);
+            assert_eq!(on_platform(east as f32 - 0.125), raised);
+            assert!(!on_platform(east as f32));
+            assert!(!super::raised_platform([west as f32, y + 1., height]));
+        }
+    }
+
+    #[test]
+    fn every_approach_limits_the_grade_and_the_change_in_slope() {
+        let mut previous = 0.;
+        for &[a, b] in super::path().array_windows() {
+            let run = (b[0] - a[0]).hypot(b[1] - a[1]);
+            let slope = (b[2] - a[2]) / run;
+            assert!(slope.abs() < 0.41, "grade {slope} at {a:?}");
+            assert!((slope - previous).abs() < 0.14, "sharp join at {a:?}");
+            previous = slope;
+        }
+    }
+
+    #[test]
+    fn platform_grades_ease_at_both_ends_and_keep_the_road_open() {
+        // Check the actual sampled alignment, including the portions of
+        // each bend that carry the approach on to the high bridge.
+        for (west, east, rising, limit, deck) in [
+            (32.25, 39., false, 0.17, TUNNEL_HEIGHT),
+            (44., 51.75, true, 0.15, TUNNEL_HEIGHT),
+            (101., 108.5, false, 0.39, VIADUCT),
+            (112.5, 119.5, true, 0.41, VIADUCT),
+        ] {
+            let run = super::path()
+                .iter()
+                .copied()
+                .filter(|p| (west..=east).contains(&p[0]))
+                .collect::<Vec<_>>();
+            let mut slope = 0.;
+            let mut rise = 0.;
+            for &[a, b] in run.array_windows() {
+                let height = if rising { b[2] - a[2] } else { a[2] - b[2] };
+                let grade = height / (b[0] - a[0]).hypot(b[1] - a[1]);
+                assert!((0.0..limit).contains(&grade), "grade {grade} at {a:?}");
+                assert!((grade - slope).abs() < 0.22, "sharp join at {a:?}");
+                slope = grade;
+                rise += height;
+            }
+            assert!((rise - deck).abs() < 0.001 && slope < 0.13);
+        }
+        for &[x, y, height] in super::path() {
+            if (59.0..=60.).contains(&x) && y > 64. {
+                assert_eq!(height, VIADUCT, "St. Cloud north road at {x}");
+            }
+        }
+    }
+
+    #[test]
+    fn staples_bores_are_level_and_brainerd_climbs_across_the_bend() {
+        let mut last_grade = 0.;
+        let mut bores = [0, 0];
+        for &[a, b] in super::path().array_windows() {
+            let [x, y, height] = a;
+            if !(14.0..58.5).contains(&x) {
+                continue;
+            }
+            if y <= -4.625 && !(32.25..51.75).contains(&x) {
+                assert_eq!(height, TUNNEL_HEIGHT, "tilted bore at {a:?}");
+                bores[usize::from(x > 51.)] += 1;
+            }
+            if (8.0..=10.5).contains(&y) || (37.0..=47.).contains(&y) {
+                assert_eq!(height, VIADUCT, "lost clearance at {a:?}");
+            }
+            let grade = (b[2] - height) / (b[0] - x).hypot(b[1] - y);
+            let limit = if x >= 51.75 && y <= 8. {
+                0.145
+            } else if (20.0..37.).contains(&y) {
+                0.15
+            } else if x >= 22. && y < 8. {
+                0.17
+            } else {
+                0.4
+            };
+            assert!(grade.abs() < limit, "grade {grade} at {a:?}");
+            assert!((grade - last_grade).abs() < 0.05, "abrupt bank at {a:?}");
+            last_grade = grade;
+        }
+        assert!(bores.into_iter().all(|samples| samples > 16));
+    }
 
     #[test]
     fn winona_descends_smoothly_from_the_river_to_the_level_platform() {
         let mut grade = 0.;
         let mut samples = 0;
         for &[a, b] in super::path().array_windows() {
-            if a[1] < 191.875 || a[0] >= 155. {
+            if a[1] < 190.125 || a[0] >= 155. {
                 continue;
             }
             let run = (b[0] - a[0]).hypot(b[1] - a[1]);
             let slope = (a[2] - b[2]) / run;
-            assert!((0.0..0.31).contains(&slope), "grade at {a:?} is {slope}");
+            assert!((0.0..0.24).contains(&slope), "grade at {a:?} is {slope}");
             assert!((slope - grade).abs() < 0.065, "abrupt grade at {a:?}");
             grade = slope;
             samples += 1;
         }
-        assert!(samples > 40 && grade < 0.02);
+        assert!(samples > 40 && grade < 0.025);
+        let [top, foot] = super::winona_descent().map(super::sample);
+        assert_eq!(top, [147.5, 190.125, VIADUCT]);
+        assert_eq!(foot, [155., 195.375, 0.]);
+        assert!(
+            super::path().iter().enumerate().any(|(i, p)| {
+                p[0].floor() == 152. && p[1].floor() == 195. && super::has_pier(i)
+            })
+        );
     }
 
     #[test]
@@ -528,6 +762,7 @@ mod tests {
     fn cleared_woods_descend_to_ballast_and_crossings_stay_high() {
         for (x, y, height) in [
             (12, 0, VIADUCT),
+            (13, 0, VIADUCT),
             (21, 0, EMBANKMENT),
             (56, 9, VIADUCT),
             (56, 18, EMBANKMENT),
@@ -578,7 +813,7 @@ mod tests {
             for offset in [-2., 0., 2.] {
                 assert_eq!(
                     super::sample(distance + offset),
-                    [cx + offset, cy, 0.],
+                    [cx + offset, cy, super::station_height(i)],
                     "{map}"
                 );
             }
@@ -588,7 +823,7 @@ mod tests {
     #[test]
     fn arc_length_runs_continuously_through_all_four_legs_in_both_directions() {
         let path = super::path();
-        assert_eq!(super::sample(-1.), [0., 0.375, 0.]);
+        assert_eq!(super::sample(-1.), [0., 0.375, VIADUCT]);
         assert_eq!(super::sample(f32::INFINITY), [164., 195.375, 0.]);
         assert!(LINE.stations.windows(2).all(|pair| pair[0] < pair[1]));
         for (i, pair) in path.windows(2).enumerate() {

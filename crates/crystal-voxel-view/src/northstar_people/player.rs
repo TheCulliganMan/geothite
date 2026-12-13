@@ -90,6 +90,8 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
             PlayerHair::Crop => Hair::Crop,
             PlayerHair::Ponytail => Hair::Pony,
             PlayerHair::Braids => Hair::Braids,
+            // These styles bypass the cast's scalp and fringe entirely.
+            PlayerHair::Bald | PlayerHair::HighPony => base.hair,
         },
         hat: match style.headwear {
             PlayerHeadwear::None => Hat::None,
@@ -155,6 +157,9 @@ pub(super) fn figure(base: &Design, style: PlayerStyle) -> Figure {
         }
     }
     fit::tailor(&mut m, style);
+    if style.haircut == PlayerHair::HighPony {
+        face::high_pony(&mut m, &design);
+    }
     m
 }
 
@@ -395,6 +400,8 @@ mod tests {
                 PlayerHair::Crop,
                 PlayerHair::Ponytail,
                 PlayerHair::Braids,
+                PlayerHair::Bald,
+                PlayerHair::HighPony,
             ][i],
             headwear: [
                 PlayerHeadwear::None,
@@ -438,7 +445,7 @@ mod tests {
                 PlayerJacket::Hoodie,
                 PlayerJacket::Fleece,
                 PlayerJacket::Shell,
-            ][i],
+            ][i % 6],
             bottoms: [
                 PlayerBottoms::Pants,
                 PlayerBottoms::Skirt,
@@ -458,7 +465,7 @@ mod tests {
                 PlayerEmblem::Moon,
                 PlayerEmblem::Bolt,
                 PlayerEmblem::None,
-            ][i],
+            ][i % 6],
         }
     }
 
@@ -501,12 +508,127 @@ mod tests {
     }
 
     #[test]
+    fn male_trouser_front_covers_both_upper_thighs_below_the_jacket() {
+        use super::super::surface::SIDES;
+
+        let base = CAST
+            .iter()
+            .find(|d| d.source == "mn_player_m")
+            .expect("male field lead");
+        for build in [PlayerBuild::Slim, PlayerBuild::Medium, PlayerBuild::Broad] {
+            for bottoms in [
+                PlayerBottoms::Pants,
+                PlayerBottoms::Shorts,
+                PlayerBottoms::Cargo,
+            ] {
+                let model = figure(
+                    base,
+                    PlayerStyle {
+                        build,
+                        bottoms,
+                        ..sample(0)
+                    },
+                );
+                // Measure the exposed rise, excluding the side pockets and coat.
+                let points = || {
+                    model
+                        .positions
+                        .iter()
+                        .zip(&model.joints)
+                        .filter_map(|(p, joints)| {
+                            let [x, y, z] = *p;
+                            ((1.16..1.31).contains(&y) && z > 0. && x.abs() < 0.25)
+                                .then_some((joints[0], x, z))
+                        })
+                };
+                let panel = points()
+                    .filter_map(|(bone, x, z)| (bone == HIPS && x.abs() < 0.001).then_some(z))
+                    .reduce(f32::min)
+                    .expect("centre panel");
+                for (_, _, thigh) in SIDES {
+                    let leg = points()
+                        .filter_map(|(bone, _, z)| (bone == thigh).then_some(z))
+                        .reduce(f32::max)
+                        .expect("upper leg");
+                    assert!(
+                        (0.0..0.08).contains(&(panel - leg)),
+                        "{build:?} {bottoms:?} panel {panel} and leg {leg}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn high_pony_grows_from_the_shaved_crown_and_falls_over_one_shoulder() {
+        for source in ["mn_player_m", "mn_player_f"] {
+            let base = CAST
+                .iter()
+                .find(|d| d.source == source)
+                .expect("field lead");
+            for headwear in [
+                PlayerHeadwear::None,
+                PlayerHeadwear::Cap,
+                PlayerHeadwear::Beanie,
+                PlayerHeadwear::Band,
+            ] {
+                let style = PlayerStyle {
+                    haircut: PlayerHair::Bald,
+                    headwear,
+                    hair: [199, 75, 49],
+                    ..sample(0)
+                };
+                let shaved = figure(base, style);
+                let pony = PlayerStyle {
+                    haircut: PlayerHair::HighPony,
+                    ..style
+                };
+                let red = figure(base, pony);
+                let blue = figure(
+                    base,
+                    PlayerStyle {
+                        hair: [37, 97, 183],
+                        ..pony
+                    },
+                );
+                assert_eq!(red.positions, blue.positions);
+                assert_eq!(red.joints, blue.joints);
+                if headwear == PlayerHeadwear::None {
+                    assert_eq!(
+                        shaved.positions.as_slice(),
+                        &red.positions[..shaved.positions.len()]
+                    );
+                    assert!(shaved.positions.iter().all(|p| p[1] < 3.28));
+                }
+                let mut crest = false;
+                let mut tip = false;
+                for (i, &[x, y, z]) in red.positions.iter().enumerate() {
+                    if red.colors[i] == blue.colors[i] {
+                        continue;
+                    }
+                    let bones = red.joints[i];
+                    crest |= bones[0] == HEAD && x > 0.12 && y > 3.46;
+                    tip |= bones[..2] == [SHOULDERS, CHEST]
+                        && red.weights[i][1] > 0.99
+                        && x > 0.15
+                        && z > 0.33
+                        && y < 1.95;
+                }
+                assert!(
+                    crest && tip,
+                    "{source} {headwear:?} lacks a dyed crest or tip"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn player_designs_preserve_weighted_joint_and_mesh_invariants() {
         for base in CAST
             .iter()
             .filter(|d| matches!(d.source, "mn_player_m" | "mn_player_f"))
         {
-            for i in 0..6 {
+            for i in 0..8 {
                 let style = sample(i);
                 let f = figure(base, style);
                 let n = f.positions.len();

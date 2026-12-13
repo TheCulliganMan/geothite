@@ -47,7 +47,7 @@ fn blend(a: Ink, b: Ink, step: u16, count: u16) -> Ink {
     })
 }
 
-pub(super) fn shore(lcd: &mut Screen, time: TimeOfDay, radio: bool) {
+pub(in crate::bevy_shell) fn shore(lcd: &mut Screen, time: TimeOfDay, radio: bool) {
     let (sky, horizon, sun, water, ridge) = match time {
         TimeOfDay::Morning => (
             [79, 62, 112],
@@ -335,17 +335,32 @@ fn stroke(lcd: &mut Screen, a: Point, b: Point, radius: i16, c: Ink) {
     }
 }
 
-pub(super) fn map(
+// The same diamond identifies the trainer on the map and in its legend.
+pub(super) fn player_marker(lcd: &mut Screen, (x, y): Point) {
+    if !(3..157).contains(&x) || !(3..141).contains(&y) {
+        return;
+    }
+    let (x, y) = (x as usize, y as usize);
+    for i in 0_usize..7 {
+        let r = 3 - i.abs_diff(3);
+        lcd.rect(x - r, y + i - 3, 2 * r + 1, 1, NIGHT);
+        if r > 0 {
+            lcd.rect(x - r + 1, y + i - 3, 2 * r - 1, 1, MINT);
+        }
+    }
+    lcd.rect(x, y, 1, 1, LAKE);
+}
+
+pub(in crate::bevy_shell) fn map(
     lcd: &mut Screen,
     stops: &[Stop],
     here: &Stop,
-    selected: &Stop,
+    selected: Option<&Stop>,
     path: &[usize],
     pin: Option<usize>,
 ) {
     base(lcd);
     let from = point(here);
-    let to = point(selected);
     let town = |i: usize| {
         stops
             .iter()
@@ -393,15 +408,10 @@ pub(super) fn map(
             }
         }
     }
-    let (x, y) = from;
-    for i in -3_i16..=3 {
-        let r = 3 - i.abs();
-        line(lcd, (x - r, y + i), (x + r, y + i), NIGHT);
-        if r > 0 {
-            line(lcd, (x - r + 1, y + i), (x + r - 1, y + i), MINT);
-        }
-    }
-    dot(lcd, from, LAKE);
+    player_marker(lcd, from);
+    let Some(to) = selected.map(point) else {
+        return;
+    };
     let (x, y) = to;
     for dx in [-1, 1] {
         for dy in [-1, 1] {

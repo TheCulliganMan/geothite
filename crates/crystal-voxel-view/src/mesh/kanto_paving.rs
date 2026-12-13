@@ -1297,7 +1297,15 @@ mod tests {
         let mut star = original.clone();
         finish_in_frame(&mut star, &tiles, &shapes, &g, &images, &frame);
         assert_eq!(star.footing_heights, original.footing_heights);
-        assert_eq!(star.solid.positions.len(), 32 * 32 * 4);
+        let mut area = 0_f64;
+        for &[a, b, c] in star.solid.indices.as_chunks::<3>().0 {
+            let [p, q, r] = [a, b, c].map(|i| star.solid.positions[i as usize]);
+            let cross = (q[2] - p[2]) * (r[0] - p[0]) - (q[0] - p[0]) * (r[2] - p[2]);
+            assert!(cross > 0.);
+            area += f64::from(cross) * 0.5;
+        }
+        assert!((area - f64::from(16. * g.tile_width * g.tile_height)).abs() < 0.001);
+        assert!(star.solid.quad_count() < 32 * 32);
         assert!(star.solid.positions.iter().all(|p| p[1] == 0.));
         assert!(star.textured.indices.is_empty());
         assert!(

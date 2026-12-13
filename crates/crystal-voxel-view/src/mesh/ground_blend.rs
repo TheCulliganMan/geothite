@@ -1,5 +1,13 @@
 //! Blend only verified, matching path/lawn edges. Source occupancy stays exact.
-use super::*;
+
+use super::{
+    GridGeometry, GroundMaterial, Palette, cell_at, ground_color_with_path_palette, meadow_noise,
+};
+use crate::minnesota;
+
+#[path = "ground_blend/shoulder.rs"]
+mod shoulder;
+
 #[derive(Default, Clone)]
 pub(super) struct GroundBlend {
     edges: Vec<Edge>,
@@ -13,6 +21,7 @@ struct Edge {
     from: f32,
     to: f32,
     path_positive: bool,
+    regional: bool,
 }
 impl GroundBlend {
     pub(super) fn material_at(&self, p: [f32; 3], g: &GridGeometry) -> Option<GroundMaterial> {
@@ -24,7 +33,10 @@ impl GroundBlend {
         let Some(i) = cell_at(g, (w + e) * 0.5, (n + s) * 0.5) else {
             return sides;
         };
-        if self.materials.get(i) != Some(&Some(GroundMaterial::Path)) {
+        if !matches!(
+            self.materials.get(i),
+            Some(Some(GroundMaterial::Path | GroundMaterial::Pavers))
+        ) {
             return sides;
         }
         for &index in &self.cells[i] {
@@ -39,7 +51,7 @@ impl GroundBlend {
     }
     #[cfg(test)]
     pub(super) fn new(materials: &[Option<GroundMaterial>], g: &GridGeometry) -> Self {
-        Self::build(materials, None, g)
+        Self::at_corners(materials, &vec![[0.; 4]; materials.len()], g)
     }
     #[cfg(test)]
     pub(super) fn at_heights(
@@ -50,18 +62,22 @@ impl GroundBlend {
         let corners: Vec<_> = heights.iter().map(|&h| [h; 4]).collect();
         Self::at_corners(materials, &corners, g)
     }
+    #[cfg(test)]
     pub(super) fn at_corners(
         materials: &[Option<GroundMaterial>],
         heights: &[[f32; 4]],
         g: &GridGeometry,
     ) -> Self {
-        Self::build(materials, Some(heights), g)
+        Self::at_owned_corners(materials, heights, g, |_, _| "")
     }
-    fn build(
+
+    pub(super) fn at_owned_corners<'a>(
         materials: &[Option<GroundMaterial>],
-        heights: Option<&[[f32; 4]]>,
+        heights: &[[f32; 4]],
         g: &GridGeometry,
+        owner: impl Fn(usize, usize) -> &'a str,
     ) -> Self {
+        use GroundMaterial::{Lawn, Path, Pavers};
         let mut result = Self {
             edges: Vec::new(),
             cells: vec![Vec::new(); materials.len()],
@@ -77,53 +93,88 @@ impl GroundBlend {
                     let Some(other) = other else {
                         continue;
                     };
+                    let (street, path_positive) = match (materials[i], materials[other]) {
+                        (Some(Lawn), Some(road @ (Path | Pavers))) => (road, true),
+                        (Some(road @ (Path | Pavers)), Some(Lawn)) => (road, false),
+                        _ => continue,
+                    };
                     let pairs = if axis == 0 {
                         [(3, 0), (2, 1)]
                     } else {
                         [(1, 0), (2, 3)]
                     };
-                    if heights.is_some_and(|h| {
-                        pairs
-                            .iter()
-                            .any(|&(a, b)| (h[i][a] - h[other][b]).abs() > 0.001)
-                    }) {
+                    if pairs
+                        .iter()
+                        .any(|&(a, b)| (heights[i][a] - heights[other][b]).abs() > 0.001)
+                    {
                         continue;
                     }
-                    let (Some(a), Some(b)) = (materials[i], materials[other]) else {
+                    let map = owner(col, row);
+                    let neighbor = owner(other % g.width, other / g.width);
+                    let regional = minnesota::outdoors(map);
+                    if map != neighbor && (regional || minnesota::outdoors(neighbor)) {
                         continue;
-                    };
-                    if !matches!(
-                        (a, b),
-                        (GroundMaterial::Path, GroundMaterial::Lawn)
-                            | (GroundMaterial::Lawn, GroundMaterial::Path)
-                    ) {
-                        continue;
+                    }
+                    // Only the Minnesota stone finisher accepts square pavers.
+                    // Its street face must be level and on the original datum.
+                    if street == Pavers {
+                        let road = if path_positive { other } else { i };
+                        if !regional
+                            || Palette::for_map(map).is_none_or(Palette::gravel)
+                            || heights[road].iter().any(|y| y.abs() > 0.001)
+                        {
+                            continue;
+                        }
                     }
                     let (w, e, n, s) = g.bounds(col, row);
-                    let edge = if axis == 0 {
-                        Edge {
-                            axis,
-                            line: e,
-                            from: n,
-                            to: s,
-                            path_positive: b == GroundMaterial::Path,
-                        }
-                    } else {
-                        Edge {
-                            axis,
-                            line: s,
-                            from: w,
-                            to: e,
-                            path_positive: b == GroundMaterial::Path,
-                        }
-                    };
+                    let (line, from, to) = if axis == 0 { (e, n, s) } else { (s, w, e) };
                     let index = result.edges.len();
-                    result.edges.push(edge);
-                    // Include diagonal corner candidates so adjacent faces sample
-                    // the same transition instead of exposing a tile-shaped seam.
-                    for z in row.saturating_sub(1)..=(row + 1).min(g.height - 1) {
-                        for x in col.saturating_sub(1)..=(col + 1).min(g.width - 1) {
-                            result.cells[z * g.width + x].push(index);
+                    result.edges.push(Edge {
+                        axis,
+                        line,
+                        from,
+                        to,
+                        path_positive,
+                        regional,
+                    });
+                    // A band narrower than a cell reaches the facing pair
+                    // and the four cells touching its ends. Keep the old
+                    // subdivision footprint outside Minnesota.
+                    let z0 = if regional && axis == 2 {
+                        row
+                    } else {
+                        row.saturating_sub(1)
+                    };
+                    let x0 = if regional && axis == 0 {
+                        col
+                    } else {
+                        col.saturating_sub(1)
+                    };
+                    for z in z0..=(row + 1).min(g.height - 1) {
+                        for x in x0..=(col + 1).min(g.width - 1) {
+                            let cell = z * g.width + x;
+                            if regional && cell != i && cell != other {
+                                if !matches!(materials[cell], Some(Lawn | Path | Pavers))
+                                    || owner(x, z) != map
+                                {
+                                    continue;
+                                }
+                                // A diagonal may be on the far side of a
+                                // cliff even though both edge endpoints match.
+                                let (cx, cz) = if axis == 0 {
+                                    (col + 1, row.max(z))
+                                } else {
+                                    (col.max(x), row + 1)
+                                };
+                                // Corners are stored NW, SW, SE, NE.
+                                let corner = [[0, 1], [3, 2]];
+                                let a = heights[i][corner[cx - col][cz - row]];
+                                let b = heights[cell][corner[cx - x][cz - z]];
+                                if (a - b).abs() > 0.001 {
+                                    continue;
+                                }
+                            }
+                            result.cells[cell].push(index);
                         }
                     }
                 }
@@ -154,16 +205,22 @@ impl GroundBlend {
     ) -> Option<[f32; 4]> {
         let cell = cell_at(g, p[0], p[2])?;
         let material = self.materials.get(cell).copied().flatten()?;
-        if !matches!(material, GroundMaterial::Lawn | GroundMaterial::Path) {
-            return None;
-        }
         let candidates = self.cells.get(cell)?;
-        let width = g.tile_width.min(g.tile_height) * 0.65;
+        let first = &self.edges[*candidates.first()?];
         let map_p = [
             p[0] - g.origin_x + origin[0] as f32 * g.tile_width,
             p[1],
             p[2] - g.origin_z + origin[1] as f32 * g.tile_height,
         ];
+        if first.regional
+            && let Some(palette) = path_palette
+        {
+            return shoulder::color(self, candidates, material, p, map_p, g, palette);
+        }
+        if !matches!(material, GroundMaterial::Lawn | GroundMaterial::Path) {
+            return None;
+        }
+        let width = g.tile_width.min(g.tile_height) * 0.65;
         let mut nearest = f32::INFINITY;
         let mut path_weight = 0.;
         let mut total_weight = 0.;
@@ -205,7 +262,11 @@ impl GroundBlend {
         let t = path_weight / total_weight;
         let lawn = ground_color_with_path_palette(GroundMaterial::Lawn, map_p, g, path_palette);
         let path = ground_color_with_path_palette(GroundMaterial::Path, map_p, g, path_palette);
-        let base = ground_color_with_path_palette(material, map_p, g, path_palette);
+        let base = if material == GroundMaterial::Path {
+            path
+        } else {
+            lawn
+        };
         // Wobble can retain mixed color at the geometric cutoff. Feather the
         // outer half back to the owned material before leaving the blend band.
         let fade = (nearest / width * 2. - 1.).clamp(0., 1.);

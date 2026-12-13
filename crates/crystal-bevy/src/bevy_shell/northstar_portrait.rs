@@ -99,7 +99,7 @@ impl Portrait {
         let width = image.texture_descriptor.size.width as usize;
         let height = image.texture_descriptor.size.height as usize;
         let mut pixels = image.data.clone().expect("CPU introduction portrait");
-        if pixels[3] != 0 {
+        if pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 255) {
             // The player's palette-zero matte was opaque on the white LCD.
             let mask = crystal_assets::sprite_mask::background(width, height, None, |index| {
                 pixels[index * 4..index * 4 + 4] == pixels[..4]

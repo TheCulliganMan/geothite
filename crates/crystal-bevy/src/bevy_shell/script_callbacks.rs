@@ -564,6 +564,18 @@ fn sync_visible_stationary_movement_effect(
     }
 }
 
+fn scripted_actor_uses_standing_frame(
+    movement: Option<&VisibleScriptMovement>,
+    object_id: Option<&str>,
+) -> bool {
+    let (Some(movement), Some(id)) = (movement, object_id) else {
+        return false;
+    };
+    (movement.object_id == id && movement.active_uses_standing_frame)
+        || (movement.follower_object_id.as_deref() == Some(id)
+            && movement.follower_active_uses_standing_frame)
+}
+
 fn sync_visible_object_sprites(
     runtime_shell: Res<BevyRuntimeShell>,
     mut rendered: ResMut<RenderedViewport>,
@@ -612,17 +624,10 @@ fn sync_visible_object_sprites(
                             && movement.object_id == *object_id
                     })
         });
-        let scripted_standing =
-            runtime_shell
-                .visible_script_movement
-                .as_ref()
-                .is_some_and(|movement| {
-                    (movement.active_uses_standing_frame
-                        && frames.object_identifier.as_deref() == Some(movement.object_id.as_str()))
-                        || (movement.follower_active_uses_standing_frame
-                            && frames.object_identifier.as_deref()
-                                == movement.follower_object_id.as_deref())
-                });
+        let scripted_standing = scripted_actor_uses_standing_frame(
+            runtime_shell.visible_script_movement.as_ref(),
+            frames.object_identifier.as_deref(),
+        );
         let autonomous_phase = frames.object_identifier.as_ref().and_then(|object_id| {
             (runtime_shell.object_walk_from.contains_key(object_id)
                 || runtime_shell
@@ -651,6 +656,8 @@ fn sync_visible_object_sprites(
                 !runtime_shell.object_walk_stride,
                 object_walk_uses_mirrored_action_frame,
             );
+        let (next, flip_x) =
+            player_field::stride(next, flip_x, frames.strides.as_ref(), frames.world_facing);
         if sprite.flip_x != flip_x {
             sprite.flip_x = flip_x;
         }

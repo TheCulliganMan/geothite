@@ -1,7 +1,10 @@
 // Run only against an independently staged local campaign. Fresh browser
 // contexts keep the title/first-save checks separate from player profiles.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { chromium } from 'playwright';
+import { attachGameBridge, continueBrowserSave, observe, press as pressButton } from './browser-title.mjs';
 
 const base = new URL('/', process.argv[2] || 'http://127.0.0.1:3047');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname));
@@ -21,15 +24,10 @@ async function game(page) {
   assert.equal(await frame.locator('body').getAttribute('data-view'), '3d');
   assert.equal(page.url(), new URL('/#play', base).href);
   assert.equal(frame.url(), new URL('/player.html?multiplayer=off', base).href);
-  await frame.evaluate(async () => {
-    const wasm = await import(new URL(window.__crystalRendererBundle.module, document.baseURI));
-    const { createGameBridge } = await import('/webmcp.js');
-    window.testBridge = createGameBridge(wasm, { timeoutMs: 60000 });
-  });
+  await attachGameBridge(frame);
   return frame;
 }
 
-const observe = frame => frame.evaluate(() => window.testBridge.execute({ kind: 'observe' }));
 async function checkSave(page, frame) {
   // Name the trainer on the creator keyboard, then stop at the first save boundary.
   let state = await observe(frame);
@@ -44,9 +42,7 @@ async function checkSave(page, frame) {
       assert.equal(state.status.player_name, 'ARI');
       assert.doesNotMatch(state.observe.text, /what is your name/i);
     }
-    state = await frame.evaluate(({ button, frames }) => window.testBridge.execute({
-      kind: 'press', button, frames,
-    }), { button, frames: input ? 1 : 6 });
+    state = await pressButton(frame, button, input ? 1 : 6);
   }
   assert.equal(keys.length, 0);
   assert.equal(state.status.screen, 'overworld');
@@ -58,12 +54,49 @@ async function checkSave(page, frame) {
   assert.match(summary, /ARI/);
   await page.reload({ timeout: 120000 });
   const reloaded = await game(page);
-  const restored = await observe(reloaded);
+  const restored = await continueBrowserSave(reloaded, { expectIntro: true });
   assert.equal(restored.status.screen, 'overworld');
   assert.equal(restored.status.player_name, state.status.player_name);
+  assert.equal(restored.map_info.name, state.map_info.name);
+  assert.deepEqual(restored.map_info.player, state.map_info.player);
   await reloaded.click('#quick-saves');
   await reloaded.waitForFunction(text => document.querySelector('#save-games-dialog [data-summary]').textContent === text, summary);
-  console.log('New Game, first save and automatic resume passed');
+  console.log('New Game, first save, opening on reload and Continue passed');
+}
+
+async function checkDownloads(page, press, mobile) {
+  const downloads = page.locator('#open-menu');
+  const group = page.locator('#links');
+  const verify = process.argv.includes('--downloads');
+  if (!verify && await group.evaluate(element => element.hidden)) {
+    assert.ok(await downloads.isHidden());
+    return;
+  }
+  if (await downloads.isVisible()) await press(downloads);
+  const links = group.locator('a[download]:visible');
+  assert.deepEqual(await links.evaluateAll(items => items.map(item => item.pathname)), [
+    '/downloads/Geothite-Linux-x86_64.tar.gz',
+    '/downloads/Geothite-macOS.zip',
+    '/downloads/Geothite-Windows.zip',
+  ]);
+  assert.ok(await group.locator('a[href="/downloads/SHA256SUMS.txt"]').isVisible());
+  if (verify && !mobile) {
+    const response = await page.request.get(new URL('/downloads/SHA256SUMS.txt', base).href);
+    assert.ok(response.ok());
+    const sums = [];
+    for (const link of await links.all()) {
+      const pending = page.waitForEvent('download');
+      await press(link);
+      const file = await pending;
+      const hash = createHash('sha256');
+      for await (const block of createReadStream(await file.path())) hash.update(block);
+      sums.push(hash.digest('hex') + '  ' + file.suggestedFilename());
+      await file.delete();
+    }
+    assert.equal(sums.join('\n'), (await response.text()).trim());
+    console.log('All three browser downloads match SHA256SUMS.txt');
+  }
+  if (await downloads.isVisible()) await press(downloads);
 }
 
 async function check(mobile) {
@@ -85,17 +118,21 @@ async function check(mobile) {
   };
   await page.goto(base.href);
   assert.equal(page.url(), base.href);
+  assert.equal(await page.locator('a[href="#atlas"], a[href="#studio"], a[href$="/guide.pdf"]').count(), 0);
+  await checkDownloads(page, press, mobile);
   assert.ok(!paths.some(path => /\.wasm|\.crystalpack|\.mp4|pokedex|sounds|atlas|studio/.test(path)));
   await press(page.locator('#play'));
   const frame = await game(page);
   assert.equal(await page.locator('iframe').count(), 1);
+  assert.equal((await observe(frame)).status.screen, mobile ? 'title' : 'intro');
   for (let i = 0; i < 8 && !(await observe(frame)).observe.text.includes('NEW GAME'); i++) {
     if (mobile) await frame.tap('[data-game-button=start]');
-    else await page.keyboard.press('Space', { delay: 120 });
+    else await page.keyboard.press('Enter', { delay: 120 });
     await page.waitForTimeout(220);
   }
   const title = (await observe(frame)).observe.text;
-  assert.match(title, /NEW GAME/);
+  assert.match(title, /^> NEW GAME$/m);
+  assert.doesNotMatch(title, /CONTINUE/);
   if (await frame.locator('#mute').getAttribute('data-audible') !== 'true') {
     await press(frame.locator('#mute'));
   }
@@ -119,7 +156,10 @@ async function check(mobile) {
   assert.ok(!paths.some(path => path.includes('/Recordings/')));
   assert.equal(await sounds.locator('#before, #after').count(), 0);
   await press(sounds.locator('[data-tab=effects]'));
-  assert.equal(await sounds.locator('.track').count(), 155);
+  const effects = await sounds.locator('#catalog').evaluate(element =>
+    JSON.parse(element.textContent).filter(track => track.kind === 'sound_effect').length);
+  assert.ok(effects > 0);
+  assert.equal(await sounds.locator('.track').count(), effects);
   await press(sounds.locator('#play'));
   await sounds.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 0);
   await press(sounds.locator('[data-tab=music]'));

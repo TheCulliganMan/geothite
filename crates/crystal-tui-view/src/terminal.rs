@@ -60,14 +60,16 @@ pub fn map_key_event(event: KeyEvent, modal_selection: bool) -> TerminalAction {
         KeyCode::Right | KeyCode::Char('d' | 'D' | 'l' | 'L') => {
             TerminalAction::GameButton(GameButton::Right)
         }
-        KeyCode::Char('z' | 'Z' | 'j' | 'J' | 'A' | ' ') => {
+        KeyCode::Char('x' | 'X' | 'j' | 'J' | 'A' | ' ') => {
             TerminalAction::GameButton(GameButton::A)
         }
-        KeyCode::Char('x' | 'X' | 'b' | 'B' | 'K') | KeyCode::Esc => {
+        KeyCode::Char('z' | 'Z' | 'b' | 'B' | 'K') | KeyCode::Esc => {
             TerminalAction::GameButton(GameButton::B)
         }
         KeyCode::Enter => TerminalAction::GameButton(GameButton::Start),
-        KeyCode::Tab | KeyCode::BackTab => TerminalAction::GameButton(GameButton::Select),
+        KeyCode::Backspace | KeyCode::Tab | KeyCode::BackTab => {
+            TerminalAction::GameButton(GameButton::Select)
+        }
         KeyCode::Char('.') => TerminalAction::Wait,
         KeyCode::Char('r' | 'R') => TerminalAction::Refresh,
         _ => TerminalAction::None,
@@ -288,10 +290,10 @@ impl TerminalUi {
         let text = [
             "ARROWS/WASD/HKL Move or choose",
             "SHIFT + ARROWS  Run (B + direction)",
-            "Z/J/SPACE       A · confirm · interact",
-            "X/K/B/ESC       B · cancel",
+            "X/J/SPACE       A · confirm · interact",
+            "Z/K/B/ESC       B · cancel",
             "ENTER           START",
-            "TAB             SELECT",
+            "BACKSPACE/TAB   SELECT",
             ".               Wait 8 frames",
             "R               Refresh",
             #[cfg(not(target_arch = "wasm32"))]
@@ -406,11 +408,27 @@ mod tests {
     }
 
     #[test]
+    fn emulator_keys_work_in_the_field_and_in_menus() {
+        for (code, button) in [
+            (KeyCode::Char('x'), GameButton::A),
+            (KeyCode::Char('X'), GameButton::A),
+            (KeyCode::Char('z'), GameButton::B),
+            (KeyCode::Char('Z'), GameButton::B),
+            (KeyCode::Enter, GameButton::Start),
+            (KeyCode::Backspace, GameButton::Select),
+        ] {
+            for modal in [false, true] {
+                assert_eq!(
+                    map_key_event(key(code), modal),
+                    TerminalAction::GameButton(button),
+                    "{code:?} with modal={modal}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn game_boy_and_shell_keys_are_distinct() {
-        assert_eq!(
-            map_key_event(key(KeyCode::Char('z')), false),
-            TerminalAction::GameButton(GameButton::A)
-        );
         assert_eq!(
             map_key_event(key(KeyCode::Char('?')), false),
             TerminalAction::ToggleHelp
@@ -422,10 +440,6 @@ mod tests {
         assert_eq!(
             map_key_event(key(KeyCode::Char(' ')), false),
             TerminalAction::GameButton(GameButton::A)
-        );
-        assert_eq!(
-            map_key_event(key(KeyCode::Enter), false),
-            TerminalAction::GameButton(GameButton::Start)
         );
         assert_eq!(
             map_key_event(key(KeyCode::Tab), false),
@@ -495,7 +509,7 @@ mod tests {
             dialogue: Vec::new(),
             action_log: Vec::new(),
             input_hints: vec![SnapshotLine {
-                text: "Z select".to_string(),
+                text: "X select".to_string(),
                 kind: LineKind::Hint,
             }],
             marker: Some((4, 6, '@')),

@@ -88,7 +88,37 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
         .any(|part| part == crystal_assets::boundary_calls::MANIFEST)
         .then(|| pages_in(&story["boundary_calls_dialogue"], label))
         .flatten();
-    let reviewed = pages_in(&reed, label)
+    let field_notes = runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == "northstar-field-notes-v1");
+    let encounters: Value = if field_notes {
+        serde_json::from_str(include_str!(
+            "../../../../../planning/minnesota/revisions/dialogue-encounters-v01/dialogue.json"
+        ))
+        .expect("encounter dialogue")
+    } else {
+        Value::Null
+    };
+    let voices = runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == "northstar-voices-v1")
+        .then(|| pages_in(&story["voices"]["dialogue"], label))
+        .flatten();
+    let reviewed = voices
+        .or_else(|| {
+            field_notes
+                .then(|| {
+                    pages_in(&story["field_notes_dialogue"], label)
+                        .or_else(|| pages_in(&story["return_scenes"], label))
+                        .or_else(|| pages_in(&encounters, label))
+                })
+                .flatten()
+        })
+        .or_else(|| pages_in(&reed, label))
         .or(boundary)
         .or(puzzle)
         .or(gym)

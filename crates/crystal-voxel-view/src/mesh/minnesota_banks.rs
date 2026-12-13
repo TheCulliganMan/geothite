@@ -1,6 +1,6 @@
 //! Small groups of plants and water-worn stones on Minnesota's lake margins.
-//! Work in a single water tile's local frame. Both terrace fitting and the
-//! final outdoor waterline can then move every part with the same water sheet.
+//! Aquatic plants move with their water tile. The exposed strand is fitted
+//! separately, once both the dry terrace and its final waterline are known.
 
 use std::collections::HashMap;
 use std::f32::consts::TAU;
@@ -16,8 +16,12 @@ use crate::minnesota;
 use crate::minnesota::habitat::Habitat;
 use crate::profile::{CellShape, SolidKind};
 
+mod itasca;
 mod kettle;
 mod margins;
+mod strand;
+
+pub(super) use strand::finish;
 
 /// The custom drawings include the small exposed waterline faces. Carry
 /// the same wet stone under the larger joints down to the current.
@@ -337,6 +341,9 @@ pub(super) fn append(
         kettle::append(mesh, frame, cells, shapes, grid);
     }
     for (i, tile) in cells.iter().enumerate() {
+        if tile.source.tile_index == 0xe0 && shapes[i] == CellShape::ShoreBand {
+            itasca::append(&mut mesh.solid, frame, cells, grid, i);
+        }
         if shapes[i] != CellShape::Water || tile.priority || mesh.authored_cells[i].is_some() {
             continue;
         }
@@ -763,5 +770,153 @@ mod tests {
         };
         view.source_regions = [host, coast].into();
         assert_eq!(build(&view, None).solid, expected.solid);
+    }
+
+    // Restrict the 3x3 fixture to one contact, in each cardinal direction.
+    // Water footing sits half a pixel above the final visible waterline.
+    fn strand(view: &VisualWorldFrame, dir: Direction, level: f32) -> SurfaceMeshData {
+        let (dx, dz) = dir.offset();
+        let i = ((1 + dz) * 3 + 1 + dx) as usize;
+        let cells: Vec<_> = view.tiles.iter().collect();
+        let shapes: Vec<_> = cells
+            .iter()
+            .map(|t| profile::shape_for_source(&t.source))
+            .collect();
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![Some("fixture/reserved"); 9],
+            footing_heights: vec![level; 9],
+            ..Default::default()
+        };
+        mesh.authored_cells[i] = Some("outdoor/johto-shore");
+        mesh.authored_cells[4] = None;
+        mesh.footing_heights[i] = level + 3.;
+        if level == 0. {
+            mesh.footing_heights[4] = outdoor_water::level(8.) - profile::WATER_HEIGHT;
+        }
+        let support = mesh.footing_heights.clone();
+        let owners = mesh.authored_cells.clone();
+        finish(&mut mesh, view, &cells, &shapes, &GRID);
+        assert_eq!(mesh.footing_heights, support);
+        assert_eq!(mesh.authored_cells, owners);
+        assert!(mesh.animated_solid.positions.is_empty());
+        mesh.solid
+    }
+
+    #[test]
+    fn strand_meets_both_water_levels_and_leaves_the_swim_center_clear() {
+        for dir in Direction::ALL {
+            let (dx, dz) = dir.offset();
+            let inland = Vec3::new(dx as f32, 0., dz as f32);
+            for level in [0., 6.] {
+                let mut view = waterside("MnMilleLacs", dir);
+                for x in 0..32 {
+                    view.grid_origin = IVec2::new(x, 15);
+                    let solid = strand(&view, dir, level);
+                    assert!((1..=112).contains(&(solid.indices.len() / 3)));
+                    let water = if level == 0. {
+                        outdoor_water::level(8.)
+                    } else {
+                        level + profile::WATER_HEIGHT
+                    };
+                    assert!(solid.positions.iter().any(|p| p[1] < water));
+                    assert!(solid.positions.iter().any(|p| p[1] > level));
+                    for p in &solid.positions {
+                        let point = Vec3::from_array(*p) - Vec3::new(4., 0., 4.);
+                        assert!(point.dot(inland) > 0., "wet center {p:?}");
+                    }
+                    for tri in solid.indices.as_chunks::<3>().0 {
+                        let [a, b, c] = tri.map(|j| Vec3::from_array(solid.positions[j as usize]));
+                        let n = Vec3::from_array(solid.normals[tri[0] as usize]);
+                        assert!((b - a).cross(c - a).dot(n) > 0., "reversed shore facet");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn ledges_overlap_along_an_open_bank_but_stop_at_the_next_claim() {
+        let mut view = waterside("MnLeechLake", Direction::North);
+        view.tiles[0].source = view.tiles[1].source.clone();
+        view.tiles[2].source = view.tiles[1].source.clone();
+        let cells: Vec<_> = view.tiles.iter().collect();
+        let shapes: Vec<_> = cells
+            .iter()
+            .map(|t| profile::shape_for_source(&t.source))
+            .collect();
+        let contact = |clear: bool| {
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; 9],
+                footing_heights: vec![-1.5; 9],
+                ..Default::default()
+            };
+            mesh.footing_heights[..3].fill(3.);
+            if !clear {
+                mesh.authored_cells[0] = Some("fixture/deck");
+                mesh.authored_cells[5] = Some("fixture/buoy");
+            }
+            finish(&mut mesh, &view, &cells, &shapes, &GRID);
+            mesh.solid
+        };
+        let open = contact(true);
+        assert!(open.indices.as_chunks::<3>().0.iter().any(|tri| {
+            let x = tri.map(|i| open.positions[i as usize][0]);
+            x.iter().any(|&v| v < 0.) && x.iter().any(|&v| v > 0.)
+        }));
+        let isolated = contact(false);
+        assert!(!isolated.positions.is_empty());
+        assert!(
+            isolated
+                .positions
+                .iter()
+                .all(|p| (0.0..=8.0).contains(&p[0]))
+        );
+    }
+
+    #[test]
+    fn strand_skips_piers_and_follows_the_owning_map_across_the_halo() {
+        for (map, x, z) in [
+            ("MnMilleLacs", 40, 44),
+            ("MnLeechLake", 68, 40),
+            ("MnGrandMarais", 32, 56),
+            ("MnGrandMarais", 38, 61),
+        ] {
+            let mut view = waterside(map, Direction::North);
+            view.grid_origin = IVec2::new(x - 1, z);
+            assert!(strand(&view, Direction::North, 0.).positions.is_empty());
+        }
+        let mut view = waterside("MnGrandMarais", Direction::North);
+        view.grid_origin = IVec2::new(19, 17);
+        let expected = strand(&view, Direction::North, 0.);
+        assert!(!expected.positions.is_empty());
+        let shift = IVec2::new(-96, 0);
+        let region = VisualSourceRegion {
+            map_id: view.map_id.clone(),
+            origin: shift,
+            size: UVec2::splat(96),
+        };
+        view.map_id = "MnR11C00R02".into();
+        view.grid_origin += shift;
+        view.source_regions = [
+            VisualSourceRegion {
+                map_id: view.map_id.clone(),
+                origin: IVec2::ZERO,
+                size: UVec2::splat(96),
+            },
+            region,
+        ]
+        .into();
+        assert_eq!(strand(&view, Direction::North, 0.), expected);
+        view.tiles[1].priority = true;
+        assert!(strand(&view, Direction::North, 0.).positions.is_empty());
+        assert!(
+            strand(
+                &waterside("Route40", Direction::North),
+                Direction::North,
+                0.
+            )
+            .positions
+            .is_empty()
+        );
     }
 }

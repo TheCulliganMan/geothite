@@ -1426,22 +1426,15 @@ fn title_screen_frame_for_art(
 ) -> Option<SpriteFrame> {
     let key = title_screen_art_key(title);
     if let Some(opening) = &title.northstar_opening {
-        if rendered_art.northstar_opening_art.is_none() {
-            let view = northstar_volume::View::selected(rendered_art.portraits.enabled);
-            match northstar_opening_art::Art::load(asset_root, view) {
-                Ok(art) => rendered_art.northstar_opening_art = Some(art),
-                Err(error) => {
-                    rendered_art
-                        .title_screen_errors
-                        .insert(key, format!("{error:#}"));
-                    return None;
-                }
+        return match northstar_opening_art::Art::get(rendered_art, asset_root) {
+            Ok(art) => Some(art.render(opening, images)),
+            Err(error) => {
+                rendered_art
+                    .title_screen_errors
+                    .insert(key, format!("{error:#}"));
+                None
             }
-        }
-        return rendered_art
-            .northstar_opening_art
-            .as_mut()
-            .map(|art| art.render(opening, images));
+        };
     }
     if !rendered_art.title_screen_cache.contains_key(&key) {
         match load_title_screen_frame(asset_root, title, images) {
@@ -3055,23 +3048,18 @@ fn oak_intro_sprite_frame(
     }
     match sprite {
         sprite if matches!(sprite, "OAK" | "PLAYER") || sprite.starts_with("battle-trainer:") => {
-            let key = IntroArtKey {
-                asset_id: oak_intro_intro_asset_id(sprite, trainer),
-            };
-            if !rendered_art.intro_cache.contains_key(&key) {
-                match load_oak_intro_frame(asset_root, &key.asset_id, images) {
-                    Ok(frame) => {
-                        rendered_art.intro_errors.remove(&key);
-                        rendered_art.intro_cache.insert(key.clone(), frame);
-                    }
-                    Err(error) => {
-                        rendered_art
-                            .intro_errors
-                            .insert(key.clone(), error.to_string());
-                    }
+            // An introduction and the later battle share the same cache entry.
+            let id = oak_intro_intro_asset_id(sprite, trainer);
+            match northstar_cast::battle_frame(rendered_art, asset_root, &id, images) {
+                Ok(frame) => {
+                    rendered_art.intro_errors.remove(&IntroArtKey { asset_id: id });
+                    Some(frame)
+                }
+                Err(error) => {
+                    rendered_art.intro_errors.insert(IntroArtKey { asset_id: id }, error.to_string());
+                    None
                 }
             }
-            rendered_art.intro_cache.get(&key).cloned()
         }
         species => pokemon_frame_for_art(
             rendered_art,
@@ -3157,21 +3145,24 @@ fn upload_palette_portrait(
     palette: &Palette,
     images: &mut Assets<Image>,
 ) -> SpriteFrame {
-    let battle_sprite =
-        asset_id.starts_with("battle-trainer:") || asset_id.starts_with("battle-player:");
+    let battle_stem = asset_id
+        .strip_prefix("battle-trainer:")
+        .or_else(|| asset_id.strip_prefix("battle-player:"));
     // Trainer PNGs use their authored RGB palette, player backpics grayscale.
     for pixel in source.pixels_mut() {
         let index = pokemon_palette_index(pixel, palette);
         pixel.0[..3].copy_from_slice(&palette[index]);
     }
     // Four-ink portraits use the same white for the backdrop and details
-    // inside the outline. Only key the exterior when the PNG has no mask.
-    if battle_sprite && source.pixels().all(|pixel| pixel[3] == 255) {
+    // inside the outline. An explicit mask always takes precedence.
+    if let Some(stem) = battle_stem
+        && source.pixels().all(|pixel| pixel[3] == 255)
+    {
         let pixels = source.as_raw().as_chunks::<4>().0;
-        let background = crystal_assets::sprite_mask::background(
+        let background = crystal_assets::sprite_mask::trainer_background(
             source.width() as usize,
             source.height() as usize,
-            None,
+            stem,
             |i| pixels[i][..3] == palette[0],
         );
         for (pixel, clear) in source.pixels_mut().zip(background) {
@@ -4126,27 +4117,6 @@ fn draw_pokegear_textbox(
     Ok(())
 }
 
-fn sprite_frame_for_art(
-    rendered_art: &mut RenderedTilesetArt,
-    asset_root: &AssetRoot,
-    sprite_id: &str,
-    palette_id: u8,
-    time_of_day: &str,
-    direction: Direction,
-    walking: bool,
-    images: &mut Assets<Image>,
-) -> Option<SpriteFrame> {
-    let art = cached_sprite_art(
-        rendered_art,
-        asset_root,
-        sprite_id,
-        palette_id,
-        time_of_day,
-        images,
-    )?;
-    Some(art.direction(direction).frame(walking))
-}
-
 fn cached_sprite_art<'a>(
     rendered_art: &'a mut RenderedTilesetArt,
     asset_root: &AssetRoot,
@@ -4196,7 +4166,7 @@ fn load_sprite_art(
         return Ok(art);
     }
     let sprite_path = sprite_asset_path(asset_root, sprite_id);
-    let source = crate::open_runtime_image(&sprite_path)
+    let mut source = crate::open_runtime_image(&sprite_path)
         .with_context(|| format!("decode overworld sprite PNG {}", sprite_path.display()))?
         .to_rgba8();
     let (width, height) = source.dimensions();
@@ -4223,6 +4193,9 @@ fn load_sprite_art(
             .get(usize::from(palette_id & 0x7))
             .context("requested NPC sprite palette is missing")?
     };
+    if let Some(art) = northstar_cast::revised_field(sprite_id, &mut source, &palette, images) {
+        return Ok(art);
+    }
     let effective_frame_count = if is_padded_static_sprite_sheet(&source, frame_size, frame_count) {
         1
     } else {

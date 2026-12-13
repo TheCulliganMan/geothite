@@ -1,4 +1,93 @@
 #[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Minnesota stock lead sheets"]
+fn legacy_leads_use_their_field_design_on_the_card_and_in_battle() -> Result<()> {
+    use crystal_core::player_appearance::PlayerAppearance;
+
+    let (_, runtime) = winona::load();
+    let root = runtime.materialize_runtime_files()?;
+    let spawn = runtime.title_new_game_spawn_identifier()?;
+    let shell = RuntimeGameShell::new_game_at_runtime_tile(
+        root.clone(),
+        runtime,
+        spawn,
+        "MnWinonaFieldStation",
+        4,
+        2,
+    )?;
+    let mut art = RenderedTilesetArt::default();
+    let mut images = Assets::<Image>::default();
+    let info = VisibleTrainerCardPage::Info;
+    for (gender, classic) in [
+        (PLAYER_GENDER_MALE, "battle-player:chris_back"),
+        (PLAYER_GENDER_FEMALE, "battle-player:kris_back"),
+    ] {
+        let female = gender == PLAYER_GENDER_FEMALE;
+        let lead = PlayerAppearance::field_lead(female);
+        let mut snapshot = shell.snapshot()?;
+        snapshot.trainer.player_gender = gender;
+        snapshot.trainer.player_appearance = None;
+        let id = player_creator::battle_id(&mut art, &root, &mut images, &snapshot);
+        assert_eq!(id, player_creator::BACK);
+        let frame = northstar_cast::battle_frame(&mut art, &root, id, &mut images)?;
+        assert_eq!(
+            images
+                .get(&frame.handle)
+                .context("lead back")?
+                .data
+                .as_deref(),
+            Some(lead.back_portrait().as_slice()),
+        );
+        let slide = battle_sliding_intro_art(&mut art, &root, &mut images, id)?;
+        let silhouette = images
+            .get(&slide.handle)
+            .context("lead silhouette")?
+            .data
+            .as_deref()
+            .context("silhouette pixels")?;
+        assert!(
+            silhouette
+                .iter()
+                .skip(3)
+                .step_by(4)
+                .eq(lead.back_portrait().iter().skip(3).step_by(4))
+        );
+        let front = art.northstar_field.snapshot_portrait(
+            &root,
+            &snapshot,
+            northstar_field::Portrait::Front,
+        );
+        assert_eq!(front, Some(lead));
+        let id = player_creator::portrait_id(&mut art, &mut images, front, female, false);
+        let frame = &art.intro_cache[&IntroArtKey {
+            asset_id: id.into(),
+        }];
+        assert_eq!(
+            images
+                .get(&frame.handle)
+                .context("lead front")?
+                .data
+                .as_deref(),
+            Some(lead.portrait().as_slice()),
+        );
+        let card = load_trainer_card_frame(&root, &snapshot, info, 0, true, &mut images)?;
+        let expected = player_creator::card(&root, &snapshot, lead, true)?;
+        assert_eq!(
+            images.get(&card.handle).context("lead card")?.data.as_ref(),
+            Some(&expected),
+        );
+        assert_eq!(snapshot.trainer.player_appearance, None);
+        let key = trainer_card_art_key(&snapshot, info, true, 0);
+        snapshot.overworld.map_name = "NewBarkTown".into();
+        assert_ne!(key, trainer_card_art_key(&snapshot, info, true, 0));
+        assert_eq!(
+            player_creator::battle_id(&mut art, &root, &mut images, &snapshot),
+            classic,
+        );
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK pointing to a local Northstar pack"]
 fn northstar_player_creator_preview_commit_cancel_and_restore() -> Result<()> {
     let (root, runtime) = northstar_opening_test_runtime();

@@ -17,6 +17,40 @@ pub(super) struct Drawing<'a> {
     pub glyphs: [u8; 16],
 }
 
+// Grand Marais closes its eastern edge with the left half of a native
+// shoreline and the right half of the buoy course. Neither whole drawing
+// describes both sides of the metatile.
+fn marais_bank(block: u16) -> Option<u16> {
+    match block {
+        0x80 => Some(0x54),
+        0x81 => Some(0x58),
+        0x85 => Some(0x79),
+        _ => None,
+    }
+}
+
+impl<'a> Drawing<'a> {
+    pub(super) fn cell(self, column: usize, row: usize) -> (&'a str, u16, u8) {
+        let glyph = self.glyphs[row * 4 + column];
+        if self.tileset == "mn_marais_shore"
+            && let Some(bank) = marais_bank(self.block)
+        {
+            return ("johto", if column < 2 { bank } else { 0x36 }, glyph);
+        }
+        if self.tileset == "mn_headwaters" && self.block == 0x90 {
+            // Only half of the solid interaction square holds the staff.
+            // Its two original glyphs identify the post on the west bank.
+            let bank = match glyph {
+                0x14 => 0x35,
+                0x4d => 0x79,
+                _ => 0x58,
+            };
+            return ("johto", bank, glyph);
+        }
+        (self.tileset, self.block, glyph)
+    }
+}
+
 /// Restrict matching to the specific art families used to compose each sheet.
 /// The first family wins when two donors use the same indexed pattern.
 fn donors(tileset: &str) -> &'static [&'static str] {
@@ -182,6 +216,61 @@ impl<'a> Sheet<'a> {
                 .is_some_and(|(x, y)| x == y)
         })
     }
+
+    fn marais_reef(
+        &self,
+        donor: &Self,
+        index: u16,
+        collision: &[String],
+    ) -> Option<Drawing<'static>> {
+        let west = donor.layout.get(usize::from(marais_bank(index)?))?;
+        let east = donor.layout.get(0x36)?;
+        let art = self.layout.get(usize::from(index))?;
+        let glyphs = std::array::from_fn(|i| if i % 4 < 2 { west[i] } else { east[i] });
+        if collision != ["WATER", "BUOY", "WATER", "BUOY"]
+            || art != &glyphs
+            || !self.same_art(art, donor, &glyphs)
+        {
+            return None;
+        }
+        Some(Drawing {
+            tileset: "mn_marais_shore",
+            block: index,
+            glyphs,
+        })
+    }
+
+    fn itasca_gauge(&self, donor: &Self, collision: &[String]) -> Option<Drawing<'static>> {
+        let mut glyphs = *donor.layout.get(0x58)?;
+        glyphs[15] = 0x4d;
+        if collision != ["WATER", "WATER", "WALL", "WATER"]
+            || !self.same_art(&glyphs, donor, &glyphs)
+            || self.glyph(0xe0)? == self.glyph(0xe1)?
+        {
+            return None;
+        }
+        glyphs[8] = 0xe0;
+        glyphs[12] = 0xe1;
+        (self.layout.get(0x90)? == &glyphs).then_some(Drawing {
+            tileset: "mn_headwaters",
+            block: 0x90,
+            glyphs,
+        })
+    }
+
+    // The picnic cove combines walkable path, meadow, rock and lake in
+    // one drawing. Its final panel also happens to match a whole Johto
+    // ledge. Keep the mixed identity until projection selects each cell.
+    fn picnic_cove(&self, donor: &Self, index: usize, art: &[u8; 16]) -> bool {
+        (0x96..=0x9f).contains(&index)
+            && art.iter().all(|id| {
+                matches!(
+                    *id,
+                    3 | 5 | 6 | 0x14 | 0x2c | 0x2d | 0x3d | 0x4c | 0x4d | 0x5c
+                )
+            })
+            && self.same_art(art, donor, art)
+    }
 }
 
 /// Called once per distinct source sheet on a terrain rebuild. The hot tile
@@ -189,6 +278,7 @@ impl<'a> Sheet<'a> {
 pub(super) fn resolve<'a>(
     runtime: &CrystalRuntime,
     name: &'a str,
+    marais_only: bool,
 ) -> Option<Vec<Option<Drawing<'a>>>> {
     let bindings = mothlight::bindings(runtime, name);
     if bindings.is_none() && name.starts_with("mn_clinic_") {
@@ -225,6 +315,50 @@ pub(super) fn resolve<'a>(
         }
         let variant = painted_variant(name, index as u16);
         let drawing = sheets.iter().find_map(|&(tileset, ref sheet)| {
+            if name == "mn_headwaters" && index == 0x90 && tileset == "johto" {
+                let data = runtime.data();
+                let map = data.maps.get("MnLakeItasca")?;
+                if map.attributes.tileset_name != name
+                    || (map.attributes.width, map.attributes.height) != (24, 24)
+                    || map.blocks.get(10 * 24 + 11) != Some(&0x90)
+                    || !map.events.bg_events.iter().any(|e| {
+                        (e.x, e.y) == (22, 21)
+                            && e.event_type == "BGEVENT_READ"
+                            && e.script == "MN_ITASCA_MARKER"
+                    })
+                    || data.maps.values().any(|other| {
+                        other.attributes.tileset_name == name
+                            && other.id != map.id
+                            && other.blocks.contains(&0x90)
+                    })
+                {
+                    return None;
+                }
+                return source.itasca_gauge(sheet, data.tilesets.get(name)?.collision.get("90")?);
+            }
+            if name == "mn_marais_shore"
+                && marais_only
+                && tileset == "johto"
+                && marais_bank(index as u16).is_some()
+            {
+                let collision = runtime
+                    .data()
+                    .tilesets
+                    .get(name)?
+                    .collision
+                    .get(&format!("{index:02x}"))?;
+                return source.marais_reef(sheet, index as u16, collision);
+            }
+            if name == "mn_headwaters"
+                && tileset == "johto"
+                && source.picnic_cove(sheet, index, art)
+            {
+                return Some(Drawing {
+                    tileset: name,
+                    block: index as u16,
+                    glyphs: *art,
+                });
+            }
             let block = if let Some((family, block)) = variant {
                 if family != tileset {
                     return None;
@@ -265,6 +399,107 @@ pub(super) fn resolve<'a>(
 #[cfg(test)]
 mod tests {
     use super::{Sheet, painted_variant};
+
+    #[test]
+    fn itasca_gauge_keeps_the_readable_post_and_flows_beside_it() {
+        let mut layout = [[0; 16]; 0x91];
+        layout[0x58] = std::array::from_fn(|i| if i % 4 == 0 { 0x3d } else { 0x14 });
+        layout[0x90] = layout[0x58];
+        layout[0x90][8] = 0xe0;
+        layout[0x90][12] = 0xe1;
+        layout[0x90][15] = 0x4d;
+        let mut pixels = [[1; 16]; 256];
+        pixels[0xe1][0] = 2;
+        let native = Sheet {
+            layout: &layout,
+            pixels: &pixels,
+            palettes: &[0; 256],
+        };
+        let roles = ["WATER", "WATER", "WALL", "WATER"].map(String::from);
+        let staff = native.itasca_gauge(&native, &roles).expect("Itasca staff");
+        for row in 2..=3 {
+            assert_eq!(staff.cell(0, row), ("johto", 0x58, layout[0x90][4 * row]));
+            assert_eq!(staff.cell(1, row), ("johto", 0x35, 0x14));
+        }
+        assert_eq!(staff.cell(3, 3), ("johto", 0x79, 0x4d));
+        assert!(native.itasca_gauge(&native, &roles[..3]).is_none());
+        let mut altered = layout;
+        altered[0x90][9] = 0x3d;
+        let changed = Sheet {
+            layout: &altered,
+            ..native
+        };
+        assert!(changed.itasca_gauge(&native, &roles).is_none());
+    }
+
+    #[test]
+    fn marais_reef_projects_both_native_halves_only_on_the_verified_course() {
+        let mut layout = [[0; 16]; 0x86];
+        layout[0x36] = std::array::from_fn(|i| if i % 4 < 2 { 0x14 } else { 0x58 });
+        for (block, bank, rim) in [(0x80, 0x54, 0x5c), (0x81, 0x58, 0x3d), (0x85, 0x79, 0x4d)] {
+            layout[bank] = [0x14; 16];
+            layout[bank][0] = rim;
+            layout[block] = std::array::from_fn(|i| layout[if i % 4 < 2 { bank } else { 0x36 }][i]);
+        }
+        let native = Sheet {
+            layout: &layout,
+            pixels: &[[1; 16]; 96],
+            palettes: &[0; 96],
+        };
+        let collision = ["WATER", "BUOY", "WATER", "BUOY"].map(String::from);
+        for (block, bank) in [(0x80, 0x54), (0x81, 0x58), (0x85, 0x79)] {
+            let drawing = native
+                .marais_reef(&native, block, &collision)
+                .expect("complete reef");
+            for i in 0..16 {
+                let (sheet, id, glyph) = drawing.cell(i % 4, i / 4);
+                assert_eq!(sheet, "johto");
+                assert_eq!(id, if i % 4 < 2 { bank } else { 0x36 });
+                assert_eq!(glyph, layout[usize::from(id)][i]);
+            }
+        }
+        let mut altered = layout;
+        altered[0x81][10] = 0x14;
+        let shifted = Sheet {
+            layout: &altered,
+            ..native
+        };
+        assert!(shifted.marais_reef(&native, 0x81, &collision).is_none());
+        let mut changed = collision.clone();
+        changed[1] = "WATER".into();
+        assert!(native.marais_reef(&native, 0x81, &changed).is_none());
+        let mut pixels = [[1; 16]; 96];
+        pixels[0x58][5] = 2;
+        let repainted = Sheet {
+            pixels: &pixels,
+            ..native
+        };
+        assert!(repainted.marais_reef(&native, 0x81, &collision).is_none());
+    }
+
+    #[test]
+    fn picnic_cove_requires_native_pixels_for_the_entire_drawing() {
+        let donor = Sheet {
+            layout: &[],
+            pixels: &[[1; 16]; 96],
+            palettes: &[0; 96],
+        };
+        let mut pixels = [[1; 16]; 96];
+        let mut art = [6; 16];
+        art[15] = 0x5c;
+        assert!(donor.picnic_cove(&donor, 0x96, &art));
+        assert!(!donor.picnic_cove(&donor, 0x95, &art));
+        assert!(!donor.picnic_cove(&donor, 0xa0, &art));
+        pixels[0x5c][8] = 2;
+        let altered = Sheet {
+            layout: &[],
+            pixels: &pixels,
+            palettes: &[0; 96],
+        };
+        assert!(!altered.picnic_cove(&donor, 0x96, &art));
+        art[15] = 0x04;
+        assert!(!donor.picnic_cove(&donor, 0x96, &art));
+    }
 
     #[test]
     fn minnesota_winter_crowns_leave_the_ice_sheet_intact() {

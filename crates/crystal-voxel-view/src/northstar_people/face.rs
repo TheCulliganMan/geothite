@@ -16,14 +16,17 @@ mod hats;
 mod ink;
 #[path = "player_face.rs"]
 mod player;
+#[path = "face/high_pony.rs"]
+mod ponytail;
 #[path = "face/sculpt.rs"]
 mod sculpt;
 
 use super::designs::{Design, Hair, Hat, Mark};
 use super::surface::{Figure, HEAD as H, Ring, shade};
 use bevy::math::{Quat, Vec3, vec3 as v};
-use crystal_render_api::PlayerStyle;
+use crystal_render_api::{PlayerHair, PlayerStyle};
 use expression::{Expression, Gaze, Mouth};
+pub(super) use ponytail::high_pony;
 use sculpt::{mix, pigment, vertex};
 
 const INK: u32 = 0x211b30;
@@ -291,6 +294,14 @@ pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> us
     f.draw(m, d.skin);
     features::draw(m, d, &f, &e, style);
     let locks = m.positions.len();
+    if let Some(look) = style
+        && matches!(look.haircut, PlayerHair::Bald | PlayerHair::HighPony)
+    {
+        // Leave both the scalp and nape exposed. The high ponytail crosses
+        // the shoulder, so it is fitted after the head and coat are sized.
+        hats::draw(m, d, style);
+        return locks;
+    }
     // Player curls sit on a short crop. The cast's puffs have two tied
     // bunches that would hide the individual curls around the crown.
     if style.is_some() && d.hair == Hair::Puffs {
@@ -307,7 +318,7 @@ pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> us
     if style.is_some() {
         player::fringe(m, d);
     }
-    hats::draw(m, d, style.map(|_| d.accent));
+    hats::draw(m, d, style);
     locks
 }
 

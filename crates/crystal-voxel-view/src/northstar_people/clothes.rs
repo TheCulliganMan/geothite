@@ -182,21 +182,34 @@ pub(super) fn outfit(m: &mut Figure, d: &Design, bottoms: Option<PlayerBottoms>)
         )
     });
     m.loft(d.skin, Quat::IDENTITY, 16, 0.96, &neck_rings);
+    // On the male player, carry one smooth trouser panel across both thighs.
+    // Adding the same amount to centre and depth leaves the rear unchanged.
+    let waistband = (!d.female && bottoms.is_some_and(|b| b != PlayerBottoms::Skirt))
+        .then_some(body.sections[0].1 - 0.012);
     let seat = [
-        (1.103, 0.151, 0.138),
-        (1.17, 0.324, 0.201),
-        (1.28, 0.389, 0.243),
-        (1.38, 0.364, 0.23),
+        (1.103, 0.151_f32, 0.138, 0.018),
+        (1.17, 0.324, 0.201, 0.026),
+        (1.28, 0.389, 0.243, 0.011),
+        (1.38, 0.364, 0.23, 0.0),
     ]
-    .map(|(y, x, z)| Ring::at(HIPS, v(0., y, 0.009), x, z));
+    .map(|(y, x, z, extra)| {
+        let offset = if waistband.is_some() { extra } else { 0. };
+        // Keep the waistband just inside the jacket, even on the slim build.
+        let width = waistband.map_or(x, |limit| x.min(limit));
+        Ring::at(HIPS, v(0., y, 0.009 + offset), width, z + offset)
+    });
+    let waist = m.positions.len();
     m.loft(d.bottom, Quat::IDENTITY, 18, 0.81, &seat);
+    if waistband.is_some() {
+        smooth_trouser_front(m, waist);
+    }
     hems::build(m, d, &body, bottoms);
     jacket(m, d, &body, bottoms == Some(PlayerBottoms::Skirt));
     embroidery::sew(m, d, &body);
     for (s, arm, leg) in SIDES {
         limbs::sleeve(m, d, s, arm);
         let first = m.positions.len();
-        limbs::trousers(m, d, s, leg, bottoms);
+        limbs::trousers(m, d, s, leg, bottoms, waistband);
         // Fit upper, sole and trim to the same last. Keep the ankle centre
         // and sole height fixed so the walk cycle still plants the foot.
         let width = if d.width > 1.08 {
@@ -225,6 +238,23 @@ pub(super) fn outfit(m: &mut Figure, d: &Design, bottoms: Option<PlayerBottoms>)
         }
     }
     body
+}
+
+// The hip and leg lofts overlap. Give them the same fabric normal across the
+// rise so directional light doesn't draw a hard seam over each thigh.
+fn smooth_trouser_front(m: &mut Figure, start: usize) {
+    for (p, n) in m.positions[start..].iter().zip(&mut m.normals[start..]) {
+        let [x, y, z] = *p;
+        if y <= 0.94 || z <= 0.03 {
+            continue;
+        }
+        let blend = ((y - 0.94) / 0.18).min(1.) * ((z - 0.03) / 0.11).min(1.);
+        let front = v(x * 1.6, -0.08, 1.).normalize();
+        *n = Vec3::from_array(*n)
+            .lerp(front, blend)
+            .normalize()
+            .to_array();
+    }
 }
 
 fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {

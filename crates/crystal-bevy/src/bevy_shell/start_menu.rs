@@ -547,26 +547,10 @@ fn visible_pokedex_menu_entries(
         ]);
     }
     if let Some(kanto) = runtime_shell.pokedex_controls.area_region {
-        let species = selected_pokedex_catalog_species(snapshot, runtime_shell.pokedex_cursor)?;
         if minnesota_map_active(snapshot) {
-            let controls = &runtime_shell.pokedex_controls;
-            let mut lines = vec![format!("{} AREA", species.species_id), "MINNESOTA".into()];
-            if let Some(area) = controls.regional_areas.get(controls.area_cursor) {
-                lines.push(format!(
-                    "{} / {}",
-                    controls.area_cursor + 1,
-                    controls.regional_areas.len()
-                ));
-                lines.push(area.name.clone());
-                lines.push(area.method.clone());
-                if !area.time.is_empty() {
-                    lines.push(area.time.into());
-                }
-            } else {
-                lines.push("AREA UNKNOWN".into());
-            }
-            return Ok(lines);
+            return northstar_dex_area::lines(snapshot, runtime_shell);
         }
+        let species = selected_pokedex_catalog_species(snapshot, runtime_shell.pokedex_cursor)?;
         let mut entries = vec![
             format!(
                 "{}'S NEST",
@@ -602,6 +586,9 @@ fn visible_pokedex_menu_entries(
                 ))
             })
             .collect();
+    }
+    if regional_pokedex(snapshot) {
+        return northstar_dex::lines(snapshot, runtime_shell);
     }
     if let Some(entries) =
         pokedex_option_entries(runtime_shell).or_else(|| pokedex_search_entries(runtime_shell))
@@ -1088,7 +1075,11 @@ fn visible_special_boundary_entries(runtime_shell: &BevyRuntimeShell) -> Vec<Str
 }
 
 fn visible_special_boundary_display_entries(boundary: &SpecialBoundaryDisplay) -> Vec<String> {
-    if boundary.label == "HallOfFamePC" {
+    if matches!(
+        boundary.label.as_str(),
+        "HallOfFamePC" | "Text_1_2_and_Poof" | "MoveForgotPoofText" | "MoveForgotText"
+            | "LearnedMoveText" | "DidNotLearnMoveText"
+    ) {
         return boundary.details.clone();
     }
     if matches!(
@@ -3124,16 +3115,32 @@ fn spawn_battle_battler_markers(
         move_enemy_shiny.unwrap_or_else(|| visible_dvs_are_shiny(enemy_render_dvs));
     let player_render_shiny =
         move_player_shiny.unwrap_or_else(|| player_render_dvs.is_some_and(visible_dvs_are_shiny));
-    let send_out_scale = |side| {
-        send_out_animation
-            .filter(|animation| animation.side == side)
-            .map(VisibleSendOutAnimation::battler_scale)
-            .unwrap_or(1.0)
-    };
-    let send_out_clip_tiles = |side| {
-        send_out_animation
-            .filter(|animation| animation.side == side)
-            .and_then(VisibleSendOutAnimation::battler_clip_tiles)
+    let send_out_reveal = |side| {
+        let Some(animation) = send_out_animation.filter(|animation| animation.side == side) else {
+            return (1.0, None, Vec3::ZERO, None);
+        };
+        let Some(shown) = animation.battler_clip_tiles() else {
+            return (animation.battler_scale(), None, Vec3::ZERO, None);
+        };
+        // PicResize packs the two small reveals against the slot floor.
+        // Trim the empty rows before lifting them into the smoke, so the
+        // opponent's transparent padding never extends above the playfield.
+        let slot_rows = match side {
+            crate::core::battle::turn::BattleSide::Player => 6,
+            crate::core::battle::turn::BattleSide::Enemy => 7,
+        };
+        let trim = VisibleBattlerRowExtraction {
+            rows: slot_rows - shown,
+            top: true,
+            bg_rows_cleared: true,
+            render_extracted: false,
+            oam_row_masks: None,
+            oam_slot: None,
+            oam_layer: VisibleBattleOamLayer::Legacy,
+        };
+        let ring_tiles = SEND_OUT_POOF_SIZE / SOURCE_TILE_SIZE as f32;
+        let lift = Vec3::Y * ((ring_tiles - f32::from(shown)) * TILE_SIZE * 0.5);
+        (animation.battler_scale(), Some(shown), lift, Some(trim))
     };
     let enemy_animation_frame = frontpic_animation
         .filter(|animation| animation.species_id == battle.enemy_pokemon.species.id)
@@ -3167,7 +3174,7 @@ fn spawn_battle_battler_markers(
             true,
             enemy_line_offsets.as_ref(),
         )?;
-        let player_id = player_creator::battle_id(rendered_art, images, snapshot);
+        let player_id = player_creator::battle_id(rendered_art, asset_root, images, snapshot);
         spawn_battle_trainer_marker(
             commands,
             rendered_art,
@@ -3274,7 +3281,7 @@ fn spawn_battle_battler_markers(
                 ),
                 Vec3::new(PLAYFIELD_LEFT + TILE_SIZE * 12.0, PLAYFIELD_TOP, 3.0),
             )?;
-            let player_id = player_creator::battle_id(rendered_art, images, snapshot);
+            let player_id = player_creator::battle_id(rendered_art, asset_root, images, snapshot);
             spawn_battle_trainer_marker(
                 commands,
                 rendered_art,
@@ -3293,7 +3300,7 @@ fn spawn_battle_battler_markers(
             // ShowBattleTextEnemySentOut runs after the enemy trainer has
             // slid away but before ShowSetEnemyMonAndSendOutAnimation. The
             // player's backpic remains; the enemy Pokémon is not visible yet.
-            let player_id = player_creator::battle_id(rendered_art, images, snapshot);
+            let player_id = player_creator::battle_id(rendered_art, asset_root, images, snapshot);
             spawn_battle_trainer_marker(
                 commands,
                 rendered_art,
@@ -3355,7 +3362,8 @@ fn spawn_battle_battler_markers(
             )?;
         }
     }
-    let enemy_scale = send_out_scale(crate::core::battle::turn::BattleSide::Enemy);
+    let (enemy_scale, reveal_tiles, lift, trim) =
+        send_out_reveal(crate::core::battle::turn::BattleSide::Enemy);
     if trainer_result_frame.is_none()
         && !capture_enemy_hidden
         && (move_enemy_visible || move_enemy_row_extraction.is_some())
@@ -3376,15 +3384,15 @@ fn spawn_battle_battler_markers(
             battle.enemy_substitute_hp > 0,
             enemy_render_shiny,
             enemy_animation_frame,
-            enemy_move_offset,
+            enemy_move_offset + lift,
             enemy_scale,
             None,
             move_enemy_art,
             capture_enemy_clip_tiles
-                .or_else(|| send_out_clip_tiles(crate::core::battle::turn::BattleSide::Enemy))
+                .or(reveal_tiles)
                 .or(move_enemy_clip_tiles),
             move_enemy_remove_clip,
-            move_enemy_row_extraction,
+            move_enemy_row_extraction.or(trim),
             move_enemy_visible,
             enemy_line_offsets.as_ref(),
         )?;
@@ -3408,7 +3416,7 @@ fn spawn_battle_battler_markers(
     // InitBattleDisplay leaves the player's backpic on screen throughout
     // WildMonAppearedText as well as the subsequent SendOutMonText.
     if entry_messages_remaining > 0 {
-        let player_id = player_creator::battle_id(rendered_art, images, snapshot);
+        let player_id = player_creator::battle_id(rendered_art, asset_root, images, snapshot);
         spawn_battle_trainer_marker(
             commands,
             rendered_art,
@@ -3426,7 +3434,8 @@ fn spawn_battle_battler_markers(
     let player_pokemon_visible = entry_messages_remaining == 0
         && (move_player_visible || move_player_row_extraction.is_some());
     if player_pokemon_visible {
-        let player_scale = send_out_scale(crate::core::battle::turn::BattleSide::Player);
+        let (player_scale, reveal_tiles, lift, trim) =
+            send_out_reveal(crate::core::battle::turn::BattleSide::Player);
         if player_scale <= 0.0 {
             return Ok(());
         }
@@ -3466,14 +3475,13 @@ fn spawn_battle_battler_markers(
             battle.player_substitute_hp > 0,
             player_render_shiny,
             0,
-            player_move_offset,
+            player_move_offset + lift,
             player_scale,
             None,
             move_player_art,
-            send_out_clip_tiles(crate::core::battle::turn::BattleSide::Player)
-                .or(move_player_clip_tiles),
+            reveal_tiles.or(move_player_clip_tiles),
             move_player_remove_clip,
-            move_player_row_extraction,
+            move_player_row_extraction.or(trim),
             move_player_visible,
             player_line_offsets.as_ref(),
         )?;
@@ -5636,6 +5644,7 @@ fn spawn_visible_move_animation_objects(
             dmg_palettes.obp1,
             Some(&live.oam),
             &battler_palettes,
+            capture.map(|capture| capture.ball_id.as_str()),
             images,
         )?;
         let (source_x, source_y) = live.oam.origin;
@@ -5645,8 +5654,11 @@ fn spawn_visible_move_animation_objects(
             + i32::from(rendered.offset_y)
             + visible_rollout_object_y_offset(animation, slot_index);
         let size = rendered.sprite.size / scale;
+        let destination_y = capture.map_or(destination_y as f32, |capture| {
+            capture_art::classic_top(capture, object_id, destination_y as f32, size.y)
+        });
         let Some(clip) = visible_battle_object_clip(
-            Vec2::new(destination_x as f32, destination_y as f32), size,
+            Vec2::new(destination_x as f32, destination_y), size,
         ) else { continue; };
         commands.spawn((
             (Sprite { image: rendered.sprite.handle.clone(),
@@ -5857,7 +5869,7 @@ fn battle_anim_rendered_frame(
     battle_anim_rendered_frame_with_battler_palettes(rendered_art, bundle, asset_root,
         object_id, object, frameset_name, frame_index, frame, enemy_move,
         extra_yflip, suppress_enemy_flips, palette_override, obp0, obp1,
-        runtime_oam, &[None, None], images)
+        runtime_oam, &[None, None], None, images)
 }
 
 fn battle_anim_rendered_frame_with_battler_palettes(
@@ -5877,6 +5889,7 @@ fn battle_anim_rendered_frame_with_battler_palettes(
     obp1: u8,
     runtime_oam: Option<&VisibleBattleObjectOam>,
     battler_palettes: &[Option<Palette>; 2],
+    ball_id: Option<&str>,
     images: &mut Assets<Image>,
 ) -> Result<BattleAnimRenderedFrame> {
     let flags = object
@@ -5903,7 +5916,7 @@ fn battle_anim_rendered_frame_with_battler_palettes(
     );
     // Species, transform, and shiny colors can change while final OAM is
     // identical. Cache the resolved colors rather than a species-only label.
-    let cache_key = format!("{cache_key}:{battler_palettes:?}");
+    let cache_key = format!("{cache_key}:{battler_palettes:?}:{ball_id:?}");
     let cache_key = if let Some(oam) = runtime_oam {
         format!("{cache_key}:{}", battle_anim_runtime_oam_cache_key(oam))
     } else {
@@ -5934,6 +5947,10 @@ fn battle_anim_rendered_frame_with_battler_palettes(
             .get("tile_offset")
             .and_then(serde_json::Value::as_i64)
             .with_context(|| format!("battle animation OAM set {oam_name} has no tile offset"))?;
+        let shell = ball_id.and_then(|id| {
+            capture_art::Shell::from_frame(object_id, tile_offset, frame_xflip)
+                .map(|shell| (id, shell))
+        });
         let gfx_id = object
             .get("gfx_id")
             .and_then(serde_json::Value::as_str)
@@ -6059,6 +6076,12 @@ fn battle_anim_rendered_frame_with_battler_palettes(
             } else {
                 palette
             };
+            let palette = match ball_id {
+                Some(ball) if object_id == "BATTLE_ANIM_OBJ_BALL_POOF" => {
+                    ball_art::smoke_palette(ball, palette)
+                }
+                _ => palette,
+            };
             let tile_id = entry
                 .get("tile_id")
                 .and_then(serde_json::Value::as_i64)
@@ -6083,6 +6106,12 @@ fn battle_anim_rendered_frame_with_battler_palettes(
                     if runtime_oam.is_some_and(|oam| !oam.rows[piece_index][output_y]) {
                         continue;
                     }
+                    let target = (output_y * 8 + output_x) * 4;
+                    if let Some((ball, shell)) = shell {
+                        let rgba = shell.pixel(ball, x + output_x as i32, y + output_y as i32);
+                        pixels[target..target + 4].copy_from_slice(&rgba);
+                        continue;
+                    }
                     let effective_xflip = runtime_piece
                         .map_or(entry_xflip ^ frame_xflip, |piece| piece[3] & 0x20 != 0);
                     let effective_yflip = runtime_piece
@@ -6104,7 +6133,6 @@ fn battle_anim_rendered_frame_with_battler_palettes(
                         continue;
                     }
                     let mapped_colour = usize::from((object_palette >> (colour * 2)) & 3);
-                    let target = (output_y * 8 + output_x) * 4;
                     pixels[target..target + 4].copy_from_slice(&palette[mapped_colour]);
                     // OBJ colour zero is transparent before palette lookup;
                     // an opaque source colour mapped to DMG shade zero stays visible.
@@ -6252,6 +6280,11 @@ fn spawn_battle_command_menu(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
+    // The result page is drawn by the same compositor after a live or
+    // finished battle. Do not show commands for a turn underneath it.
+    if runtime_shell.move_learn_result.is_some() {
+        return Ok(());
+    }
     require_bitmap_font_art(rendered_art, asset_root, images)?;
     if runtime_shell.visible_battle_sliding_intro.is_some() {
         return Ok(());
@@ -6289,51 +6322,7 @@ fn spawn_battle_command_menu(
         .front()
         .filter(|stats| stats.active)
     {
-        spawn_battle_window(
-            commands,
-            rendered_art,
-            asset_root,
-            images,
-            9.0,
-            0.0,
-            11.0,
-            12.0,
-            4.0,
-        );
-        for (index, (label, value)) in [
-            ("ATTACK", stats.attack),
-            ("DEFENSE", stats.defense),
-            ("SPCL.ATK", stats.special_attack),
-            ("SPCL.DEF", stats.special_defense),
-            ("SPEED", stats.speed),
-        ]
-        .iter()
-        .enumerate()
-        {
-            let label_row = 1.0 + index as f32 * 2.0;
-            let (x, y) = battle_hud_tile_origin(11.0, label_row);
-            spawn_battle_command_bitmap_text(
-                commands,
-                rendered_art,
-                asset_root,
-                images,
-                label,
-                x,
-                y,
-                4.2,
-            );
-            let (x, y) = battle_hud_tile_origin(15.0, label_row + 1.0);
-            spawn_battle_command_bitmap_text(
-                commands,
-                rendered_art,
-                asset_root,
-                images,
-                &format!("{:>3}", value),
-                x,
-                y,
-                4.2,
-            );
-        }
+        battle_level_up::spawn(commands, stats, rendered_art, asset_root, images);
         return Ok(());
     }
     if let Some(message) = runtime_shell.battle_messages.front() {
@@ -6581,6 +6570,11 @@ fn spawn_battle_pending_move_learn_screen(
         .pending_move_learn
         .as_ref()
         .context("battle move-learning screen has no pending move")?;
+    if minnesota_map_active(snapshot) {
+        return battle_move_learning::spawn(
+            commands, snapshot, runtime_shell, rendered_art, asset_root, images,
+        );
+    }
     let pending_move = snapshot
         .moves
         .iter()
@@ -6787,8 +6781,25 @@ Transform::from_xyz(0.0, 0.0, 3.4),),
     Ok(())
 }
 
+const SEND_OUT_POOF_SIZE: f32 = 40.0;
+
+/// Center in LCD pixels, shared by the classic sprite and its 3D overlay.
+fn send_out_poof_center(side: crate::core::battle::turn::BattleSide) -> Vec2 {
+    use crate::core::battle::turn::BattleSide;
+
+    // BattleAnim_SendOutMon.Normal uses BALL_POOF with FIX_COORDS and
+    // FIX_Y = 160. Mirror the enemy's origin before removing the OAM bias.
+    let origin = Vec2::new(44.0, 96.0);
+    let oam = match side {
+        BattleSide::Player => origin,
+        BattleSide::Enemy => Vec2::new(180.0, 160.0) - origin,
+    };
+    oam - Vec2::new(8.0, 16.0)
+}
+
 fn spawn_visible_send_out_poof(
     commands: &mut Commands,
+    snapshot: &RuntimeShellSnapshot,
     runtime_shell: &BevyRuntimeShell,
     rendered_art: &mut RenderedTilesetArt,
     asset_root: &AssetRoot,
@@ -6801,23 +6812,29 @@ fn spawn_visible_send_out_poof(
     if frame_index >= 4 {
         return Ok(());
     }
-    let frames = battle_send_out_poof_frames(rendered_art, asset_root, images)?;
+    let ball = capture_art::send_out_ball(snapshot, animation.side);
+    let frames = battle_send_out_poof_frames(rendered_art, asset_root, images, ball)?;
     let frame = &frames[frame_index];
-    let (screen_x, screen_y) = match animation.side {
-        crate::core::battle::turn::BattleSide::Player => (40.0, 100.0),
-        crate::core::battle::turn::BattleSide::Enemy => (120.0, 36.0),
+    let mut center = send_out_poof_center(animation.side);
+    // Reserve the entire expanding ring from the first frame. The opponent
+    // stands above the player's name and the player above the text box.
+    let bottom_tile = match animation.side {
+        crate::core::battle::turn::BattleSide::Player => BATTLE_TEXT_BOX_TOP_TILE,
+        crate::core::battle::turn::BattleSide::Enemy => 7.0,
     };
+    center.y = center
+        .y
+        .min(bottom_tile * SOURCE_TILE_SIZE as f32 - frame.size.y * 0.5);
     let source_scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-    // The 40x40 smoke cache is already centered about the animation object;
-    // only the Game Boy OAM hardware origin offsets remain.
-    let x = PLAYFIELD_LEFT + (screen_x - 8.0) * source_scale;
-    let y = PLAYFIELD_TOP - (screen_y - 16.0) * source_scale;
+    let x = PLAYFIELD_LEFT + center.x * source_scale;
+    let y = PLAYFIELD_TOP - center.y * source_scale;
     commands.spawn((
-        (Sprite { image: frame.handle.clone(),
-                custom_size: Some(frame.size * source_scale),
-                ..default()
-            },
-Transform::from_xyz(x, y, 4.15),),
+        Sprite {
+            image: frame.handle.clone(),
+            custom_size: Some(frame.size * source_scale),
+            ..default()
+        },
+        Transform::from_xyz(x, y, BATTLE_OAM_LEGACY_Z),
         BattleCommandMarker,
         #[cfg(feature = "voxel-view")]
         ImmersiveBattleReplaced,
@@ -7041,8 +7058,9 @@ fn battle_send_out_poof_frames<'a>(
     rendered_art: &'a mut RenderedTilesetArt,
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
+    ball: &str,
 ) -> Result<&'a [SpriteFrame; 4]> {
-    if rendered_art.battle_send_out_poof_cache.is_none()
+    if !rendered_art.battle_send_out_poof_cache.contains_key(ball)
         && rendered_art.battle_send_out_poof_error.is_none()
     {
         let loaded = (|| -> Result<[SpriteFrame; 4]> {
@@ -7052,6 +7070,8 @@ fn battle_send_out_poof_frames<'a>(
                     .join("gfx/battle_anims/smoke.2bpp"),
             )
             .context("read battle send-out smoke graphics")?;
+            let palette =
+                ball_art::smoke_palette(ball, load_battle_anim_palette(asset_root, "gray")?);
             let compose = |tile_offset: usize,
                            expanded: bool,
                            images: &mut Assets<Image>|
@@ -7092,15 +7112,8 @@ fn battle_send_out_poof_frames<'a>(
                                     continue;
                                 }
                                 let output = ((target_y * 40 + target_x) * 4) as usize;
-                                let shade = match level {
-                                    1 => 224,
-                                    2 => 128,
-                                    _ => 40,
-                                };
-                                pixels[output] = shade;
-                                pixels[output + 1] = shade;
-                                pixels[output + 2] = shade;
-                                pixels[output + 3] = 255;
+                                pixels[output..output + 4]
+                                    .copy_from_slice(&palette[usize::from(level)]);
                             }
                         }
                     }
@@ -7119,7 +7132,7 @@ fn battle_send_out_poof_frames<'a>(
                 image.sampler = ImageSampler::nearest();
                 Ok(SpriteFrame {
                     handle: images.add(image),
-                    size: Vec2::splat(40.0),
+                    size: Vec2::splat(SEND_OUT_POOF_SIZE),
                 })
             };
             Ok([
@@ -7130,13 +7143,17 @@ fn battle_send_out_poof_frames<'a>(
             ])
         })();
         match loaded {
-            Ok(frames) => rendered_art.battle_send_out_poof_cache = Some(frames),
+            Ok(frames) => {
+                rendered_art
+                    .battle_send_out_poof_cache
+                    .insert(ball.to_owned(), frames);
+            }
             Err(error) => rendered_art.battle_send_out_poof_error = Some(error.to_string()),
         }
     }
     rendered_art
         .battle_send_out_poof_cache
-        .as_ref()
+        .get(ball)
         .with_context(|| {
             rendered_art
                 .battle_send_out_poof_error

@@ -869,6 +869,9 @@ fn prepare_runtime_terrain(
     } else {
         Vec::new()
     };
+    if minnesota::outdoors(&build_frame.map_id) {
+        mesh::atlas_art::strip_padding(&mut terrain.solid);
+    }
     let (textured, solid, mut fade_textured_groups, mut fade_solid_groups) = {
         let _trace = loading_trace::span("region.prepare_linked", || {
             serde_json::json!({

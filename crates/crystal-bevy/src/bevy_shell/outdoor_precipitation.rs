@@ -1,17 +1,22 @@
-//! Bounded native 2D rain/snow particles and a subtle world-only rain shade.
+//! A bounded precipitation layer below the field and battle interface.
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::{
-    Color, Commands, Component, Local, Projection, Quat, Query, Res, ResMut, Sprite, Time,
-    Transform, Vec2, Visibility, With, Without,
+    Color, Commands, Component, Local, Projection, Quat, Query, Res, Sprite, Time, Transform, Vec2,
+    Visibility, With, Without,
 };
+use crystal_core::battle::damage::Weather as BattleWeather;
+use crystal_core::state::GameState;
+use crystal_runtime::RuntimeShellSnapshot;
 
 use super::{
-    BevyRuntimeShell, MainCameraMarker, PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH, RenderedViewport,
-    RuntimeTickTimer, TILE_SIZE, outdoor_weather_policy, visible_overworld_camera_offset,
+    BevyRuntimeShell, FixedBattleCanvasMarker, MainCameraMarker, PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH,
+    RenderedViewport, RuntimeTickTimer, TILE_SIZE, outdoor_weather_policy,
+    outdoor_weather_policy::Weather, visible_overworld_camera_offset,
 };
 
 const SNOWFLAKES: usize = 48;
 const RAINDROPS: usize = 80;
+const CLASSIC_BATTLE_PARTICLES: usize = 24;
 
 #[derive(Component)]
 pub(super) struct Particle {
@@ -39,6 +44,7 @@ pub(super) struct WeatherView<'w, 's> {
     time: Res<'w, Time>,
     timer: Res<'w, RuntimeTickTimer>,
     cameras: Query<'w, 's, &'static Projection, With<MainCameraMarker>>,
+    battle_canvas: Query<'w, 's, (), With<FixedBattleCanvasMarker>>,
     #[cfg(feature = "fullscreen-scaling")]
     world_root: Query<
         'w,
@@ -52,6 +58,47 @@ pub(super) struct WeatherView<'w, 's> {
     >,
     #[cfg(feature = "voxel-view")]
     settings: Option<Res<'w, crystal_voxel_view::VoxelViewSettings>>,
+    #[cfg(feature = "voxel-view")]
+    battle_view: Option<Res<'w, crystal_voxel_view::BattleViewStatus>>,
+}
+
+fn scene_weather(snapshot: &RuntimeShellSnapshot, state: &GameState) -> Weather {
+    let world = &snapshot.overworld;
+    if !world.map_name.starts_with("Mn") {
+        return Weather::default();
+    }
+    // A move can replace the ambience even without the competitive HUD.
+    if snapshot.battle.is_some()
+        && let Some(combat) = &state.script_runtime.active_battle_combat
+    {
+        match combat.weather {
+            BattleWeather::Rain => {
+                return Weather {
+                    rain: 1.0,
+                    snow: 0.0,
+                };
+            }
+            BattleWeather::Sun | BattleWeather::Sandstorm => return Weather::default(),
+            BattleWeather::None => {}
+        }
+    }
+    let Some(map) = snapshot.maps.iter().find(|m| m.map_name == world.map_name) else {
+        return Weather::default();
+    };
+    let environment = map
+        .attributes
+        .environment
+        .as_deref()
+        .or_else(|| map.metadata.as_ref().map(|m| m.environment.as_str()))
+        .unwrap_or_default();
+    outdoor_weather_policy::sample(
+        &world.map_name,
+        &map.attributes.tileset_name,
+        environment,
+        world.tile.x,
+        world.tile.y,
+        &state.time,
+    )
 }
 
 fn position(index: usize, seconds: f32, extent: Vec2, rain: bool, scroll_fall: f32) -> Vec2 {
@@ -97,7 +144,7 @@ impl ScrollSample {
 
 pub(super) fn animate(
     mut commands: Commands,
-    mut shell: ResMut<BevyRuntimeShell>,
+    shell: Res<BevyRuntimeShell>,
     view: WeatherView,
     mut initialized: Local<bool>,
     mut scroll_fall: Local<f32>,
@@ -146,33 +193,25 @@ pub(super) fn animate(
             .battle_message_scene
             .as_ref()
             .is_some_and(|scene| scene.battle.is_some());
-    let weather = if native
-        && !view.rendered.title_active
-        && !battle_presented
+    let battle = !view.battle_canvas.is_empty();
+    // RTC updates retain the map snapshot. Read the live clock even while
+    // standing still, without taking another snapshot or ticking the game.
+    let mut weather = Weather::default();
+    if !view.rendered.title_active
         && shell.visible_battle_transition.is_none()
+        && !super::retained_field_fullscreen_active(&shell)
+        && (battle || !battle_presented)
+        && let Some((revision, snapshot)) = &shell.cached_snapshot
+        && *revision == shell.snapshot_revision
+        && snapshot.battle.is_some() == battle
+        && view.rendered.map_name.as_deref() == Some(&snapshot.overworld.map_name)
     {
-        super::cached_runtime_snapshot(&mut shell)
-            .ok()
-            .and_then(|s| {
-                if s.battle.is_some()
-                    || view.rendered.map_name.as_deref() != Some(s.overworld.map_name.as_str())
-                {
-                    return None;
-                }
-                let map = s.maps.iter().find(|m| m.map_name == s.overworld.map_name)?;
-                Some(outdoor_weather_policy::sample(
-                    &map.map_name,
-                    &map.attributes.tileset_name,
-                    map.attributes.environment.as_deref()?,
-                    s.overworld.tile.x,
-                    s.overworld.tile.y,
-                    &s.progression.time,
-                ))
-            })
-            .unwrap_or_default()
-    } else {
-        Default::default()
-    };
+        weather = scene_weather(snapshot, shell.shell.session().state());
+        if !native && !battle {
+            // The modeled field already has world-space snow emitters.
+            weather.snow = 0.0;
+        }
+    }
     let extent = view
         .cameras
         .single()
@@ -183,6 +222,25 @@ pub(super) fn animate(
         })
         .filter(|size| size.min_element() > 0.0)
         .unwrap_or(Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT));
+    #[cfg(feature = "voxel-view")]
+    let classic_battle = battle && !view.battle_view.is_some_and(|status| status.active);
+    #[cfg(not(feature = "voxel-view"))]
+    let classic_battle = battle;
+    #[cfg(not(feature = "fullscreen-scaling"))]
+    let extent = if classic_battle {
+        Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)
+    } else {
+        extent
+    };
+    // The lower six LCD rows belong to the command panel. The immersive
+    // camera fills the entire window and draws its own HUD above this layer.
+    let center = if classic_battle {
+        Vec2::new(0.0, extent.y / 6.0)
+    } else {
+        Vec2::ZERO
+    };
+    let extent = extent - center * 2.0;
+    let depth = if battle { 2.8 } else { 2.65 };
     #[cfg(feature = "fullscreen-scaling")]
     let world_scale = view.world_root.single().map_or(1.0, |root| root.scale.y);
     #[cfg(not(feature = "fullscreen-scaling"))]
@@ -205,20 +263,28 @@ pub(super) fn animate(
         } else {
             weather.snow
         };
-        *visibility = if strength > 0.0 {
+        let visible =
+            strength > 0.0 && (!classic_battle || particle.index < CLASSIC_BATTLE_PARTICLES);
+        *visibility = if visible {
             Visibility::Visible
         } else {
             Visibility::Hidden
         };
-        if strength > 0.0 {
-            let at = position(
-                particle.index,
-                view.time.elapsed_secs(),
-                extent,
-                particle.rain,
-                *scroll_fall,
-            );
-            *transform = Transform::from_xyz(at.x, at.y, 2.65).with_rotation(
+        if visible {
+            let bounds = if classic_battle {
+                (extent - sprite.custom_size.unwrap_or_default()).max(Vec2::ONE)
+            } else {
+                extent
+            };
+            let at = center
+                + position(
+                    particle.index,
+                    view.time.elapsed_secs(),
+                    bounds,
+                    particle.rain,
+                    if battle { 0.0 } else { *scroll_fall },
+                );
+            *transform = Transform::from_xyz(at.x, at.y, depth).with_rotation(
                 Quat::from_rotation_z(if particle.rain { -0.15 } else { 0.0 }),
             );
             sprite.color = if particle.rain {
@@ -236,9 +302,7 @@ pub(super) fn animate(
         };
         sprite.custom_size = Some(extent);
         sprite.color = Color::srgba(0.04, 0.07, 0.12, weather.rain * 0.13);
-        // Same world overlay plane as the old Ely snowfall; modal canvases and
-        // text stay above it. Rain shading never changes native source assets.
-        *transform = Transform::from_xyz(0.0, 0.0, 2.60);
+        *transform = Transform::from_xyz(center.x, center.y, depth - 0.05);
     }
 }
 

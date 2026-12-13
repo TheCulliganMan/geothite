@@ -165,8 +165,8 @@ fn publish_visual_world_frame(
     // These short effects are still authored in classic screen coordinates.
     // Keep the last complete optional-renderer frame underneath them instead
     // of clearing it: clearing deactivates the optional world and visibly
-    // interrupts a manually selected 2.5D view for the duration of an
-    // emote, scripted jump, fishing motion, or dust puff. Ledge traversal
+    // interrupts a manually selected 2.5D view for the duration of a
+    // scripted jump, fishing motion, or dust puff. Ledge traversal
     // publishes its ground endpoints and lift separately. The screen-space effect still
     // composites above the retained world through the normal layer-0 camera.
     // Pack hides the world before USE. If fishing starts from that inactive
@@ -459,7 +459,8 @@ fn publish_visual_world_frame(
             let action = object
                 .walking
                 .as_ref()
-                .is_some_and(|walking| walking == texture);
+                .is_some_and(|walking| walking == texture)
+                || object.strides.as_ref().is_some_and(|steps| steps.contains(texture));
             // Read the current stride, not a value retained when this entity
             // was last reconciled: animation can advance without a map redraw.
             let phase = object.object_identifier.as_ref().and_then(|id| {
@@ -482,13 +483,15 @@ fn publish_visual_world_frame(
                     !runtime_shell.object_walk_stride,
                     object_walk_uses_mirrored_action_frame,
                 );
-            (
+            player_field::stride(
                 if action {
                     walking.as_ref().unwrap_or(standing)
                 } else {
                     standing
                 },
                 flip_x,
+                object.strides.as_ref(),
+                [Direction::Down, Direction::Left, Direction::Up, Direction::Right][side],
             )
         };
         let Some(mut actor) = visual_actor(
@@ -767,10 +770,11 @@ fn voxel_spatial_effects_supported(runtime_shell: &BevyRuntimeShell) -> bool {
                     || movement.stationary_y_offset != 0
             });
 
+    // Emotes have their own sprites. Retaining the previous world during an
+    // alert would freeze every nearby walker until the bubble disappears.
     !scripted_actor_displacement
         && runtime_shell.visible_fishing_animation.is_none()
         && runtime_shell.visible_strength_boulder_dust.is_none()
-        && runtime_shell.visible_overworld_emote.is_none()
 }
 
 fn visual_facing(direction: Direction) -> Vec2 {

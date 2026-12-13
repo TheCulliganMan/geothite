@@ -30,17 +30,17 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "LEAVE WINONA TO THE WEST.",
                 "MEET JOSIE ON ROUTE 1",
                 "BY THE FIRST GRASS.",
-                "SHE RUNS THE FIELD TEST.",
+                "VAREL'S FIELD TEST.",
             ],
         ),
         1 => note(
             Farm,
             "NELSON FARM",
             [
+                "VAREL'S FIELD TEST",
                 "GO WEST FROM WINONA.",
-                "HEAD NORTH PAST THE",
-                "FIRST GRASS. MEET JOSIE",
-                "INSIDE NELSON FARM.",
+                "HEAD NORTH AT THE GRASS.",
+                "FIND JOSIE IN THE FARM.",
             ],
         ),
         2 => {

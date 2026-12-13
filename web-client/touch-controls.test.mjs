@@ -77,9 +77,9 @@ test('quick taps survive pointer capture release long enough to reach a game fra
   pad.fire(pad.buttons[4], 'pointerdown');
   pad.fire(pad.buttons[4], 'pointerup');
   pad.fire(pad.buttons[4], 'lostpointercapture');
-  assert.deepEqual(pad.events, [['keydown', 'KeyZ']]);
+  assert.deepEqual(pad.events, [['keydown', 'KeyX']]);
   pad.flush();
-  assert.deepEqual(pad.events, [['keydown', 'KeyZ'], ['keyup', 'KeyZ']]);
+  assert.deepEqual(pad.events, [['keydown', 'KeyX'], ['keyup', 'KeyX']]);
 });
 
 test('touch cancellation and window blur immediately release all held keys', () => {
@@ -89,7 +89,7 @@ test('touch cancellation and window blur immediately release all held keys', () 
   pad.fire(pad.dpad, 'pointercancel');
   pad.window.dispatchEvent(new Event('blur'));
   pad.flush();
-  assert.deepEqual(pad.events, [['keydown', 'ArrowUp'], ['keydown', 'KeyZ'], ['keyup', 'ArrowUp'], ['keyup', 'KeyZ']]);
+  assert.deepEqual(pad.events, [['keydown', 'ArrowUp'], ['keydown', 'KeyX'], ['keyup', 'ArrowUp'], ['keyup', 'KeyX']]);
 });
 
 function keyboard(pad, type, code, extra = {}) {
@@ -157,7 +157,7 @@ test('the shipped page mounts all eight usable controls through the real touch m
     canvas.addEventListener('keyup', e => keys.push(`release:${e.code}`));
     mountTouchControls({ document, window, canvas });
     pad.disabled = false;
-    for (const [button, code] of [['a', 'KeyZ'], ['b', 'KeyX'], ['start', 'Enter'], ['select', 'ShiftRight'], ['up', 'ArrowUp']]) {
+    for (const [button, code] of [['a', 'KeyX'], ['b', 'KeyZ'], ['start', 'Enter'], ['select', 'ShiftRight'], ['up', 'ArrowUp']]) {
       pad.querySelector(`[data-game-button="${button}"]`).click();
       assert.equal(keys.at(-1), code);
       window.dispatchEvent(new window.Event('blur'));
@@ -192,7 +192,7 @@ test('opening settings releases held touch input before an overlay takes control
   pad.pointer('[data-game-button="a"]');
   pad.document.querySelector('#player-options').open = true;
   pad.document.querySelector('#player-options').dispatchEvent(new pad.window.Event('toggle'));
-  assert.deepEqual(pad.events, [['keydown', 'KeyZ'], ['keyup', 'KeyZ']]);
+  assert.deepEqual(pad.events, [['keydown', 'KeyX'], ['keyup', 'KeyX']]);
   pad.pointer('[data-game-button="b"]', 'pointerdown', 2);
   assert.equal(pad.events.length, 2, 'settings must own input even when focus stayed on the canvas');
 });
@@ -201,12 +201,12 @@ test('touching interface chrome releases a held key and disabling controls relea
   const pad = await mountedDocument(t);
   pad.pointer('[data-game-button="a"]');
   pad.pointer('#help', 'pointerdown', 2);
-  assert.deepEqual(pad.events, [['keydown', 'KeyZ'], ['keyup', 'KeyZ']]);
+  assert.deepEqual(pad.events, [['keydown', 'KeyX'], ['keyup', 'KeyX']]);
   pad.pointer('[data-game-button="b"]');
   pad.pointer('[data-game-button="b"]', 'pointerup');
   pad.pad.disabled = true;
   await Promise.resolve();
-  assert.deepEqual(pad.events.slice(-2), [['keydown', 'KeyX'], ['keyup', 'KeyX']]);
+  assert.deepEqual(pad.events.slice(-2), [['keydown', 'KeyZ'], ['keyup', 'KeyZ']]);
 });
 
 test('touch capability follows hardware rather than viewport width', async t => {

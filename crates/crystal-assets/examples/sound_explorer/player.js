@@ -30,7 +30,7 @@ let favorites = new Set();
 try { favorites = new Set(JSON.parse(localStorage.getItem(favoriteKey) || '[]')); } catch {}
 let tab = 'cries', current = cries[0], shown = [], queue = [], messageTimer;
 let context, gain, source, pending, loop = false, offset = 0, epoch = 0, lastVolume = 65;
-let token = 0, animation, wait, sequence = false;
+let token = 0, animation, wait, audioCheck, sequence = false;
 let solo = 0, page = -1;
 const score = $('score'), voices = [...$('voices').children];
 function notify(message) {
@@ -179,7 +179,8 @@ function select(t,play=true,rest=[],inSeries=false) {
   page=-1;
   solo=0;
   if(!t.chart && score.open) score.close();
-  $('refrain').hidden=$('hearLoop').hidden=t.loopStart==null;
+  $('refrain').hidden=t.loopStart==null;
+  if($('hearLoop')) $('hearLoop').hidden=t.loopStart==null;
   if(t.chart) voices.slice(1).forEach((button,i)=>{
     button.disabled=t.chart.pages.every(parts=>!parts[i]);
     button.title=button.disabled?'This part rests throughout the piece':'Listen to '+button.textContent;
@@ -250,15 +251,18 @@ function tick() {
   progress(position());
   animation=requestAnimationFrame(tick);
 }
-function playing(on) {
-  $('scorePlay').textContent=on?'Pause':'Play';
-  player.classList.toggle('playing',on);
-  symbol($('play'),on?'pause':'play',on?'Pause':'Play');
+function updatePlayback() {
+  const action=source||sequence?'Pause':'Play';
+  $('scorePlay').textContent=pending?'Cancel':action;
+  player.classList.toggle('playing',!!source);
+  if(pending) symbol($('play'),'close','Cancel loading');
+  else symbol($('play'),action.toLowerCase(),action);
   if($('series')) $('series').innerHTML=sequence?icon('pause')+'Stop':icon('play')+(current.number?'Play line':'Play category');
 }
 function stop() {
   token++;
   clearTimeout(wait);
+  clearTimeout(audioCheck);
   cancelAnimationFrame(animation);
   if(source) {
     offset=position();
@@ -266,10 +270,11 @@ function stop() {
     source.stop();
     source.disconnect();
   }
+  if(pending) $('elapsed').textContent=time(current,offset);
   source=pending=null;
   sequence=false;
   queue=[];
-  playing(false);
+  updatePlayback();
 }
 function volume(value) {
   $('volume').value=value;
@@ -288,7 +293,45 @@ function setLoop(on) {
     epoch=context.currentTime;
     source.loop=on;
   }
-  playing(!!(source||pending));
+  updatePlayback();
+}
+function releaseAudio() {
+  if(!context) return;
+  context.onstatechange=null;
+  if(context.state!=='closed') context.close().catch(()=>{});
+  context=gain=null;
+}
+function openAudio() {
+  // Select media playback on iPhone before opening the device. A suspended
+  // or interrupted device left by a previous session may never resume.
+  try {
+    if(navigator.audioSession) navigator.audioSession.type='playback';
+  } catch { /* Session selection is optional in embedded browsers. */ }
+  if(context?.state==='running') return;
+  releaseAudio();
+  context=new AudioContext({sampleRate:22050});
+  gain=context.createGain();
+  gain.connect(context.destination);
+  volume(Number($('volume').value));
+  context.onstatechange=()=>{
+    if(context.state==='running' || (context.state==='suspended' && !source)) return;
+    stop();
+    releaseAudio();
+  };
+}
+// Safari can leave resume() pending or report a running context with a
+// frozen clock after an interruption. Don't time out a slow recording load.
+function checkAudio() {
+  const clock=context.currentTime;
+  audioCheck=setTimeout(()=>{
+    if(source && context.currentTime>clock) {
+      checkAudio();
+      return;
+    }
+    stop();
+    releaseAudio();
+    notify('Audio paused. Tap Play to try again.');
+  },1500);
 }
 let buffered;
 async function start() {
@@ -296,21 +339,26 @@ async function start() {
   const id=solo?t.id+'-'+solo:t.id;
   if(offset>=seconds(t)) offset=0;
   pending=request;
-  playing(true);
+  $('message').hidden=true;
+  $('elapsed').textContent='Loading…';
+  updatePlayback();
   try {
-    if(!context) {
-      context=new AudioContext({sampleRate:22050});
-      gain=context.createGain();
-      gain.connect(context.destination);
-      volume(Number($('volume').value));
+    // Activate inside the tap, before fetching or decoding the recording.
+    openAudio();
+    if(context.state!=='running') {
+      checkAudio();
+      await context.resume();
+      if(request!==token) return;
+      clearTimeout(audioCheck);
     }
-    await context.resume();
-    if(request!==token) return;
     if(buffered?.id!==id) {
-      const data=await context.decodeAudioData(await recording({id}));
+      const wav=await recording({id});
+      if(request!==token) return;
+      const data=await context.decodeAudioData(wav);
       if(request!==token) return;
       buffered={id,data};
     }
+    if(context.state!=='running') throw new Error('Audio interrupted');
     pending=null;
     source=context.createBufferSource();
     source.buffer=buffered.data;
@@ -320,6 +368,7 @@ async function start() {
     source.connect(gain);
     source.onended=()=>{
       if(request!==token) return;
+      clearTimeout(audioCheck);
       cancelAnimationFrame(animation);
       source.disconnect();
       source=null;
@@ -329,16 +378,19 @@ async function start() {
         wait=setTimeout(()=>select(queue[0],true,queue.slice(1),true),t.kind==='music'?50:400);
       } else {
         sequence=false;
-        playing(false);
+        updatePlayback();
       }
     };
     epoch=context.currentTime;
     source.start(0,offset);
+    checkAudio();
+    updatePlayback();
     tick();
   } catch(error) {
     if(request!==token) return;
     stop();
-    notify('Playback failed. Open the file in a current version of Edge, Chrome, Firefox or Safari.');
+    releaseAudio();
+    notify('Could not play this recording. Tap Play to retry.');
     console.error(error);
   }
 }
@@ -404,14 +456,14 @@ function endPreview() {
   if(previewRepeat) setLoop(false);
   previewRepeat=false;
 }
-$('opening').onclick=()=>{
+$('opening')?.addEventListener('click',()=>{
   stop();
   endPreview();
   offset=0;
   start();
-};
+});
 $('refrain').onclick=()=>jump(current.loopStart/22050);
-$('hearLoop').onclick=()=>{
+$('hearLoop')?.addEventListener('click',()=>{
   stop();
   const {ticks,intro}=current.chart;
   const bar=Math.max(intro,ticks.length-3);
@@ -421,7 +473,7 @@ $('hearLoop').onclick=()=>{
     setLoop(true);
   }
   start();
-};
+});
 $('scorePlay').onclick=()=>$('play').click();
 $('exitScore').onclick=()=>score.close();
 score.onclose=()=>{endPreview();if(solo) jump(position(),0);};
@@ -437,7 +489,15 @@ $('download').onclick=async()=>{
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   } catch { notify('Could not open this WAV.'); }
 };
-$('play').onclick=()=>source||pending||sequence?stop():start();
+$('play').onclick=()=>{
+  if(source||pending||sequence) {
+    // A tap can beat the interrupted context's statechange event.
+    const interrupted=!pending && context.state!=='running';
+    stop();
+    if(!interrupted) return;
+  }
+  start();
+};
 $('loop').onclick=()=>setLoop(!loop);
 $('random').onclick=()=>{
   const pool=shown.length>1?shown.filter(t=>t!==current):shown;

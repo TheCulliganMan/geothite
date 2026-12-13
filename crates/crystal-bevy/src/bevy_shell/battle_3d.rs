@@ -451,7 +451,7 @@ fn capture_presented_battle(
     if let Some(send_out) = shell.visible_send_out_animation.as_ref() {
         if !send_out.shiny || send_out.frame < VisibleSendOutAnimation::NORMAL_FRAMES {
             frame.source = Some(capture_immersive_send_out_frame(
-                send_out, &frame.battlers, art, &shell.asset_root, images,
+                snapshot, send_out, &frame.battlers, art, &shell.asset_root, images,
             )?);
         } else {
             frame.source = Some(capture_immersive_source_frame(
@@ -547,6 +547,7 @@ fn capture_presented_battle(
 /// The same four smoke frames and two picture-bank reveals as the classic
 /// renderer, projected over the retained arena. No second animation clock.
 fn capture_immersive_send_out_frame(
+    snapshot: &RuntimeShellSnapshot,
     animation: &VisibleSendOutAnimation,
     battlers: &[Option<VisualBattleBattler>; 2],
     art: &mut RenderedTilesetArt,
@@ -569,7 +570,8 @@ fn capture_immersive_send_out_frame(
     };
     let index = usize::from(animation.frame / 3);
     if index < 4 {
-        let smoke = battle_send_out_poof_frames(art, root, images)?[index].clone();
+        let ball = capture_art::send_out_ball(snapshot, animation.side);
+        let smoke = battle_send_out_poof_frames(art, root, images, ball)?[index].clone();
         let player = animation.side == crate::core::battle::turn::BattleSide::Player;
         let side = if player { VisualBattleSide::Player } else { VisualBattleSide::Enemy };
         source.objects.push(VisualBattleSourceObject {
@@ -577,7 +579,7 @@ fn capture_immersive_send_out_frame(
             object_id: Arc::from("SEND_OUT_POOF"),
             texture: smoke.handle.clone(),
             neutral_texture: smoke.handle,
-            center: if player { Vec2::new(32.0, 84.0) } else { Vec2::new(112.0, 20.0) },
+            center: send_out_poof_center(animation.side),
             size: smoke.size,
             uv_rect: Rect::new(0.0, 0.0, 1.0, 1.0),
             placement: Some(crystal_render_api::VisualBattleSourcePlacement::BattlerLocal { side }),
@@ -735,6 +737,7 @@ fn capture_immersive_source_frame_with_capture(
                 obp1,
                 Some(&live.oam),
                 &battler_palettes,
+                capture.map(|capture| capture.ball_id.as_str()),
                 images,
             )
         };
@@ -2404,6 +2407,7 @@ Visibility::Hidden,),
         *initialized = true;
     }
     let full_modal = shell.battle_switch_cursor.is_some()
+        || battle_move_learning::active(&shell)
         || shell.battle_party_summary_open
         || shell.battle_pack_target_mode.is_some()
         || shell.bag_cursor.is_some()

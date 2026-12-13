@@ -174,6 +174,8 @@ fn renderer_neutral_controller_preserves_snapshot_fields_and_integrity_boundarie
 
 #[test]
 fn renderer_neutral_controller_exposes_retained_level_stats_and_returns_to_walking() {
+    use crystal_core::models::pokemon::CalculatedStats;
+
     let pack = env::var_os("CRYSTAL_RENDER_TEST_PACK")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
@@ -211,11 +213,27 @@ fn renderer_neutral_controller_exposes_retained_level_stats_and_returns_to_walki
             triggered: true,
             active: false,
             frames_before_input: 0,
-            attack: 17,
-            defense: 18,
-            speed: 14,
-            special_attack: 13,
-            special_defense: 16,
+            nickname: "TOTODILE".into(),
+            frontpic: "totodile".into(),
+            shiny: false,
+            level_before: 8,
+            level_after: 9,
+            before: CalculatedStats {
+                max_hp: 26,
+                attack: 16,
+                defense: 16,
+                speed: 14,
+                special_attack: 12,
+                special_defense: 15,
+            },
+            after: CalculatedStats {
+                max_hp: 28,
+                attack: 17,
+                defense: 18,
+                speed: 14,
+                special_attack: 13,
+                special_defense: 16,
+            },
         });
     controller
         .wait_frames(1)
@@ -231,10 +249,11 @@ fn renderer_neutral_controller_exposes_retained_level_stats_and_returns_to_walki
         .as_ref()
         .expect("level stats must be visible");
     assert_eq!(text.label, "visible-shell:level-up-stats");
-    assert!(
-        text.asm_text
-            .as_ref()
-            .is_some_and(|text| { text.contains("ATTACK 17") && text.contains("SPCL.DEF 16") })
+    let lines = text.asm_text.as_deref().expect("level summary");
+    assert_eq!(lines.lines().count(), 4);
+    assert_eq!(
+        lines.split_whitespace().collect::<Vec<_>>().join(" "),
+        "TOTODILE LV 8 → 9 MAX HP 28 (+2) · SPEED 14 (+0) ATTACK 17 (+1) · SPCL.ATK 13 (+1) DEFENSE 18 (+2) · SPCL.DEF 16 (+1)"
     );
     controller
         .press(GameButton::Right)

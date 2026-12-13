@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHmac } from 'node:crypto';
+import { attachGameBridge, continueBrowserSave, observe, press } from './browser-title.mjs';
 
 const origin = process.argv[2] ?? 'http://127.0.0.1:18743/';
 const directory = path.resolve(process.argv[3] ?? 'target/hosted-overworld-fixtures');
@@ -21,8 +22,6 @@ const clients = [];
 const errors = [];
 const checks = [];
 checks.push = function (...items) { for (const item of items) console.log(`PASS ${item}`); return Array.prototype.push.apply(this,items); };
-const observe = page => page.evaluate(() => mpBridge.execute({kind:'observe'}));
-const press = (page, button, frames = 1) => page.evaluate(({button,frames}) => mpBridge.execute({kind:'press',button,frames}), {button,frames});
 const until = async (fn, label, timeout = 30000) => {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) { if (await fn()) return; await new Promise(resolve => setTimeout(resolve,150)); }
@@ -33,13 +32,8 @@ const boot = async (page, url) => {
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#loading').hidden || document.querySelector('#startup-error').open, null, {timeout:180000});
   assert.equal(await page.locator('#startup-error').evaluate(el => el.open), false, await page.locator('#startup-error').textContent());
-  await page.evaluate(async () => {
-    const modulePath = globalThis.__crystalRendererBundle?.module;
-    if (!modulePath) throw new Error('Game module import missing from the served page');
-    const wasm = await import(modulePath);
-    const {createGameBridge} = await import('./webmcp.js');
-    window.mpBridge = createGameBridge(wasm,{timeoutMs:60000});
-  });
+  await attachGameBridge(page);
+  await continueBrowserSave(page);
   await page.locator('.chat-status[data-connected="true"]').waitFor({state:'attached',timeout:60000});
 };
 const say = async (page, message) => {
@@ -120,7 +114,7 @@ try {
   checks.push('three independent authenticated players and identifiable remote sprites');
   await a.bringToFront();
   await a.locator('#crystal-canvas').focus();
-  await a.keyboard.press('z');
+  await a.keyboard.press('x');
   await a.locator('.chat-actions button[data-action="time_capsule"]').waitFor({state:'visible'});
   assert.deepEqual(await a.locator('.chat-actions button').allTextContents(),['Whisper','Battle','Trade','Time Capsule']);
   await close(a);
@@ -170,7 +164,7 @@ try {
 
   await close(a); await a.locator('#crystal-canvas').focus();
   await a.keyboard.down('ArrowRight');
-  await a.keyboard.press('Enter');
+  await a.keyboard.press('Space');
   await a.locator('#chat-message').waitFor({state:'visible'});
   const focused = (await settled(a)).map_info.player;
   await b.bringToFront();
@@ -199,9 +193,9 @@ try {
     await until(async () => await b.locator('.chat-requests button').count() === 0,`${command} invitation cleaned`);
     await b.bringToFront();
     assert.deepEqual(await b.evaluate(()=>({focused:document.hasFocus(),element:document.activeElement.id})),{focused:true,element:'crystal-canvas'});
-    await b.keyboard.press('Space',{delay:80});
+    await b.keyboard.press('Enter',{delay:80});
     await until(async () => (await observe(b)).observe.menus.some(menu=>menu.kind==='start'),'keyboard Start immediately after declining an invitation',5000);
-    await b.keyboard.press('x',{delay:80});
+    await b.keyboard.press('z',{delay:80});
     await until(async () => !(await observe(b)).observe.menus.length,'keyboard B closes Start after declining',5000);
     await close(a);
   }
@@ -223,9 +217,9 @@ try {
   await until(async () => await b.locator('.chat-requests button').count()===0,'sender cancellation removes recipient invitation');
   await until(async () => await a.locator('.chat-requests button').count()===0,'sender cancellation clears its card');
   await a.bringToFront();
-  await a.keyboard.press('Space',{delay:80});
+  await a.keyboard.press('Enter',{delay:80});
   await until(async () => (await observe(a)).observe.menus.some(menu=>menu.kind==='start'),'keyboard Start immediately after cancelling a closed-chat invitation',5000);
-  await a.keyboard.press('x',{delay:80});
+  await a.keyboard.press('z',{delay:80});
   await until(async () => !(await observe(a)).observe.menus.length,'keyboard B closes Start after cancellation',5000);
   await close(a); await close(b);
   checks.push('visible sender cancellation after closing chat removes both invitation states');

@@ -6,9 +6,65 @@
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use crystal_core::world::map::{Direction, TilePosition};
+use crystal_core::world::session::OverworldSession;
 use crystal_runtime::RuntimeShellSnapshot;
 
 use super::BevyRuntimeShell;
+
+// The script VM may have already finished the entire route. Replay from
+// its real origin, including actors who have since left the active roster.
+pub(super) fn restore_script_origin(
+    scene: &mut RuntimeShellSnapshot,
+    world: &OverworldSession,
+    id: &str,
+    tile: TilePosition,
+    facing: Direction,
+    hidden: bool,
+) -> Result<()> {
+    if id == "PLAYER" {
+        scene.overworld.tile = tile;
+        scene.overworld.facing = facing;
+    } else {
+        scene.visible_object_runtime_tiles.insert(id.into(), tile);
+        scene.visible_object_facings.insert(id.into(), facing);
+    }
+    set_script_visibility(scene, world, id, hidden)
+}
+
+pub(super) fn set_script_visibility(
+    scene: &mut RuntimeShellSnapshot,
+    world: &OverworldSession,
+    id: &str,
+    hidden: bool,
+) -> Result<()> {
+    if id == "PLAYER" {
+        scene.overworld_player_hidden = hidden;
+        return Ok(());
+    }
+    // Each sprite needs the matching map slot through hides, reveals and
+    // queued walks. Removing only the sprite shifts every following actor.
+    let index = scene
+        .visible_objects
+        .iter()
+        .position(|object| object.object_identifier.as_deref() == Some(id));
+    if let Some(index) = index {
+        if hidden {
+            scene.visible_objects.remove(index);
+            scene.visible_object_slots.remove(index);
+        }
+    } else if !hidden {
+        let (slot, object) = world
+            .objects
+            .iter()
+            .enumerate()
+            .find(|(_, object)| object.object_identifier.as_deref() == Some(id))
+            .with_context(|| format!("cannot reveal unknown script actor {id}"))?;
+        scene.visible_objects.push(object.clone());
+        scene.visible_object_slots.push(slot);
+    }
+    Ok(())
+}
 
 pub(super) fn expand_shared(
     snapshot: &mut Arc<RuntimeShellSnapshot>,

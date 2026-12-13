@@ -411,6 +411,12 @@ fn load_source_stats_frame(
         };
         pokegear_blit_paletted_tile(source, tile_index, palette, x * 8, y * 8, 160, &mut pixels)?;
     }
+    if !pokemon.is_egg
+        && let Some(ball) = &pokemon.capture_ball_id
+    {
+        // Free space to the left of the page tabs, below the species name.
+        capture_art::icon(&mut pixels, ball, 64, 41, 14);
+    }
     let mut image = Image::new(
         Extent3d {
             width: 160,
@@ -509,6 +515,11 @@ fn visible_stats_screen_entries(
             text.replace(glyph, readable)
         });
         entries.push(text);
+    }
+    if !pokemon.is_egg
+        && let Some(ball) = &pokemon.capture_ball_id
+    {
+        entries.push(format!("CAUGHT IN {}", ball.replace('_', " ")));
     }
     Ok(entries)
 }

@@ -418,7 +418,13 @@ fn rochester_entry_checks_the_field_test_before_trainer_sight() {
 #[ignore = "requires the external friend edition in CRYSTAL_WINONA_TEST_PACK"]
 fn journal_opens_the_earned_print_and_tracks_practice() {
     use GameButton::{A, B, Down, Right, Start};
-    let (_, mut c) = fixture(2, CHOICES[1].0, &PRACTICE[1..2], Party::Trained);
+    // The trail page shows Josie's assignment once Ivy has the envelope.
+    let (_, mut c) = fixture(
+        2,
+        CHOICES[1].0,
+        &[PRACTICE[1], "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"],
+        Party::Trained,
+    );
     press(&mut c, Start);
     let initial = c.snapshot().expect("Start");
     let index = visible_start_menu_options(&c.shell, &initial)

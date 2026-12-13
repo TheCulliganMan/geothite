@@ -56,10 +56,15 @@ impl<'a> Projection<'a> {
         sources: &[super::ResolvedRenderSource<'a>],
     ) -> Self {
         let mut projection = Self::default();
+        // Projection caches by sheet. A shared sheet must keep its generic
+        // appearance regardless of which connected map supplies it first.
+        let marais_only = sources.iter().all(|s| {
+            s.tileset.tileset_id != "mn_marais_shore" || s.map.map_name == "MnGrandMarais"
+        });
         for source in sources {
             let name = source.tileset.tileset_id.as_str();
             if let Entry::Vacant(entry) = projection.sheets.entry(name)
-                && let Some(drawings) = regional_drawings::resolve(runtime, name)
+                && let Some(drawings) = regional_drawings::resolve(runtime, name, marais_only)
             {
                 if name.starts_with("mn_")
                     && let Some(sheet) = runtime.data().tilesets.get(name)
@@ -95,12 +100,13 @@ impl<'a> Projection<'a> {
             .and_then(|blocks| blocks.get(usize::from(block)))
             .copied()
             .flatten();
-        let (name, block, glyph) = match drawing {
-            Some(drawing) => (
-                drawing.tileset,
-                drawing.block,
-                drawing.glyphs[row * 4 + column],
-            ),
+        // Verified Headwaters cove panels have no single native donor.
+        // Water still requires the same live channel check as other banks.
+        let cove = drawing.is_some_and(|d| {
+            d.tileset == "mn_headwaters" && (0x96..=0x9f).contains(&block) && d.block == block
+        });
+        let (name, block, glyph) = match drawing.filter(|_| !cove) {
+            Some(drawing) => drawing.cell(column, row),
             // A narrow channel can combine both banks, surfable water,
             // a corner marker and half a bridge in one 32px drawing.
             // Recover only a proven water cell. Keep the deck and supports.
@@ -115,6 +121,18 @@ impl<'a> Projection<'a> {
                     .is_some_and(|mask| mask[row / 2 * 2 + column / 2]) =>
             {
                 ("johto", 0x35, 0x14)
+            }
+            None if cove && drawing.is_some_and(|d| d.glyphs[row * 4 + column] == glyph) => {
+                match glyph {
+                    0x03 => ("johto", 4, glyph),
+                    0x05 => ("johto", 2, glyph),
+                    0x06 => ("johto", 1, glyph),
+                    0x3d => ("johto", 0x58, glyph),
+                    0x4c | 0x2c => ("johto", 0x76, glyph),
+                    0x4d | 0x2d => ("johto", 0x79, glyph),
+                    0x5c => ("johto", 0x54, glyph),
+                    _ => (tileset, block, glyph),
+                }
             }
             None if tileset == "mn_headwaters" && (0x90..=0x95).contains(&block) => match glyph {
                 0x3d => ("johto", 0x58, glyph),
@@ -256,6 +274,73 @@ mod tests {
     use super::{Projection, same_drawing, tileset_for_block, winter_grass_source};
 
     #[test]
+    fn picnic_cove_uses_native_ground_and_bank_donors_but_checks_water_permissions() {
+        use super::regional_drawings::Drawing;
+        let name = "mn_headwaters";
+        let cove: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../planning/minnesota/revisions/shore-watch-v01/picnic-cove.json"
+        ))
+        .expect("published Mille Lacs shore");
+        let mut projection = Projection::default();
+        let mut sheet = vec![None; 0xa0];
+        let mut masks = vec![[false; 4]; 0xa0];
+        let recipes = cove["recipes"].as_array().expect("picnic panels");
+        for (i, recipe) in recipes.iter().enumerate() {
+            let index = 0x96 + i;
+            let glyphs = serde_json::from_value(recipe["tiles"].clone()).expect("4x4 drawing");
+            sheet[index] = Some(Drawing {
+                tileset: name,
+                block: index as u16,
+                glyphs,
+            });
+            masks[index] = std::array::from_fn(|q| recipe["collision"][q] == "WATER");
+        }
+        projection.sheets.insert(name, sheet);
+        projection.channels.insert(name, masks);
+        for block in 0x96..=0x9f {
+            let art = projection.sheets[name][usize::from(block)].expect("projected cove");
+            for (i, glyph) in art.glyphs.into_iter().enumerate() {
+                let source = projection.tile(name, block, i % 4, i / 4, glyph);
+                let expected = match glyph {
+                    3 => 4,
+                    5 => 2,
+                    6 => 1,
+                    0x14 => 0x35,
+                    0x3d => 0x58,
+                    0x2c | 0x4c => 0x76,
+                    0x2d | 0x4d => 0x79,
+                    0x5c => 0x54,
+                    _ => panic!("unexpected cove glyph"),
+                };
+                assert_eq!(
+                    (
+                        source.tileset_id.as_ref(),
+                        source.metatile_id,
+                        source.tile_index
+                    ),
+                    ("johto", expected, u16::from(glyph))
+                );
+            }
+        }
+        projection.channels.clear();
+        assert_eq!(
+            projection.tile(name, 0x97, 2, 2, 0x14).tileset_id.as_ref(),
+            name
+        );
+        assert_eq!(
+            projection.tile(name, 0x97, 0, 0, 0x06).tileset_id.as_ref(),
+            name
+        );
+        assert_eq!(
+            projection
+                .tile("mn_other", 0x97, 0, 0, 0x05)
+                .tileset_id
+                .as_ref(),
+            "mn_other"
+        );
+    }
+
+    #[test]
     fn boundary_painted_water_follows_native_phases_and_skips_the_bank() {
         use super::super::{TilesetArt, sequential_tileset_animation};
         use super::boundary_water;
@@ -379,7 +464,9 @@ mod tests {
                 continue;
             }
             let mut projection = Projection::default();
-            if let Some(drawings) = super::regional_drawings::resolve(&runtime, sheet) {
+            if let Some(drawings) =
+                super::regional_drawings::resolve(&runtime, sheet, id == "MnGrandMarais")
+            {
                 projection.sheets.insert(sheet, drawings);
             }
             let layout = runtime

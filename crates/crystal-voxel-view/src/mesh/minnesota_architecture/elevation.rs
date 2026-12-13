@@ -632,6 +632,9 @@ mod tests {
                         || y >= 8. * 2.
                         // Rear casements can line up with the front door.
                         || -z >= 8. * street.setback
+                        // Gym door leaves include bronze jambs and handles
+                        // in the same shallow relief as the shopfronts.
+                        || (matches!(style, Gym) && on_wall)
                         // The projecting stone tread lies flush with the ground.
                         || (matches!(style, Clinic | Market) && (on_wall || y <= 8. * 0.02)),
                     "{map} door at {x} {y} {z}"

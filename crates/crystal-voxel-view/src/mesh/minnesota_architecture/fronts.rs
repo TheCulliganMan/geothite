@@ -1,6 +1,8 @@
 //! Projecting ground-floor bays and entrance halls. Positions follow the
 //! painted doorway even when the doorway is off the building's centerline.
 
+mod arena;
+mod capitol;
 mod mills;
 mod waterfront;
 
@@ -46,7 +48,11 @@ pub(super) fn finish(
         house.arena(site, street, town);
         return;
     }
-    if !matches!(site.style, Mill | Harbor | Civic) || street.capitol || site.west_sign {
+    if street.capitol {
+        capitol::finish(house, site, street);
+        return;
+    }
+    if !matches!(site.style, Mill | Harbor | Civic) || site.west_sign {
         return;
     }
     let width = site.width as f32;
@@ -226,6 +232,9 @@ impl Structure<'_> {
                 [0.01, 0.09],
                 GOLD,
             );
+        }
+        if arena::entrance(self, site, street, frame) {
+            return;
         }
         let lintel = 2. * w / (site.height - site.roof_rows) as f32;
         self.block(

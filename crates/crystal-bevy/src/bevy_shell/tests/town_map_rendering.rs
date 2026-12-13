@@ -537,14 +537,7 @@ fn minnesota_town_map_and_fly_share_one_screen_art_and_positions() {
     );
 }
 
-/// Compose the actual production sprites offscreen at native LCD resolution.
-/// This checks the real UI artwork, labels and markers without opening a window.
 fn save_minnesota_screen_sprites(world: &mut World, filename: &str) {
-    assert!(
-        world.resource::<BevyRuntimeShell>().last_error.is_none(),
-        "production render error: {:?}",
-        world.resource::<BevyRuntimeShell>().last_error
-    );
     assert!(
         world
             .resource::<RenderedTilesetArt>()
@@ -552,6 +545,17 @@ fn save_minnesota_screen_sprites(world: &mut World, filename: &str) {
             .keys()
             .any(|(key, _)| key.contains(":minnesota:")),
         "native atlas was not presented"
+    );
+    save_atlas_sprites(world, filename);
+}
+
+/// Compose the actual production sprites offscreen at native LCD resolution.
+/// This checks the real UI artwork, labels and markers without opening a window.
+fn save_atlas_sprites(world: &mut World, filename: &str) -> image::RgbaImage {
+    assert!(
+        world.resource::<BevyRuntimeShell>().last_error.is_none(),
+        "production render error: {:?}",
+        world.resource::<BevyRuntimeShell>().last_error
     );
     let mut sprites = world
         .query::<(&Sprite, &Transform)>()
@@ -610,11 +614,15 @@ fn save_minnesota_screen_sprites(world: &mut World, filename: &str) {
     image::imageops::resize(&output, 640, 576, image::imageops::FilterType::Nearest)
         .save(directory.join(filename.replace(".png", "-4x.png")))
         .expect("save enlarged production sprites");
+    output
 }
 
 #[test]
 #[ignore = "requires a Minnesota pack in MN_FIELD_GUIDE_PACK and CRYSTAL_TOWN_MAP_RENDER_DIR"]
 fn regional_pokedex_area_renders_the_same_fishing_site_as_the_text_view() -> anyhow::Result<()> {
+    use super::northstar_gear as gear;
+    use super::northstar_lcd::{GOLD, LAKE, MINT, Screen};
+
     let path = PathBuf::from(std::env::var_os("MN_FIELD_GUIDE_PACK").expect("regional pack"));
     let root = AssetRoot::new(path.parent().expect("pack directory"));
     let runtime = CrystalRuntime::from_loaded_compiled_pack(
@@ -643,6 +651,62 @@ fn regional_pokedex_area_renders_the_same_fishing_site_as_the_text_view() -> any
     }
     let mut app = integrated_shell_test_app(shell);
     app.update();
-    save_minnesota_screen_sprites(app.world_mut(), "paddarray-area.png");
+    let screen = save_atlas_sprites(app.world_mut(), "paddarray-area.png");
+
+    // Compare every map pixel against the Pokégear artwork before its
+    // filter and travel controls are drawn over the western margins.
+    let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+    let start = visible_pokegear_initial_cursor_index(&snapshot, false)?;
+    let stops = &shell.minnesota_atlas;
+    let here = stops
+        .iter()
+        .find(|s| s.cursor == start)
+        .expect("trainer atlas stop");
+    let winona = stops
+        .iter()
+        .find(|s| s.route.is_none() && s.landmark.name == "WINONA")
+        .expect("Winona atlas stop");
+    let site = &shell.pokedex_controls.regional_areas[shell.pokedex_controls.area_cursor];
+    assert_eq!(site.atlas_cursor, winona.cursor);
+    assert_ne!(start, winona.cursor);
+    let trip = northstar_directions::guide(stops, start, winona.cursor).expect("Winona trip");
+    let mut travel = Screen::new(true);
+    gear::map(&mut travel, stops, here, Some(winona), &trip.path, None);
+    let mut origin = Screen::new(true);
+    gear::map(&mut origin, stops, here, Some(here), &[], None);
+    let mut unmarked = Screen::new(true);
+    gear::map(&mut unmarked, stops, here, None, &[], None);
+    let map = 15 * 640..106 * 640;
+    assert!(
+        screen.as_raw()[map.clone()] == travel.pixels[map.clone()],
+        "the Pokédex must use the complete illustrated Pokégear map"
+    );
+    // Winona sits in the southeast. The mint marker must stay at the
+    // trainer's actual atlas stop, even when a branch shares its landmark.
+    let color = |x, y| screen.get_pixel(x, y).0;
+    assert_eq!(color(124, 99), [249, 95, 67, 255]);
+    assert_eq!(color(128, 103)[..3], GOLD);
+    let player = selected_pokegear_landmark(&snapshot, start)?;
+    let x = u32::try_from(player.x - 8)?;
+    let y = u32::try_from(24 + (player.y - 52) * 15 / 16)?;
+    assert_eq!(color(x, y)[..3], LAKE);
+    assert_eq!(color(x + 1, y)[..3], MINT);
+
+    shell.pokedex_controls.area_show_player = true;
+    let located = northstar_dex_area::render(&snapshot, &shell)?;
+    assert!(located[map.clone()] == origin.pixels[map.clone()]);
+    shell.pokedex_controls.area_show_player = false;
+    assert!(northstar_dex_area::render(&snapshot, &shell)? == *screen.as_raw());
+
+    // Unknown sites leave the player visible without suggesting a destination.
+    shell.pokedex_controls.regional_areas.clear();
+    let unknown = northstar_dex_area::render(&snapshot, &shell)?;
+    assert!(unknown[map.clone()] == unmarked.pixels[map.clone()]);
+    assert!(!unknown[map].as_chunks::<4>().0.contains(&[249, 95, 67, 255]));
+    assert!(
+        visible_pokedex_menu_entries(&snapshot, &shell)?
+            .iter()
+            .any(|s| s == "AREA UNKNOWN")
+    );
     Ok(())
 }

@@ -74,8 +74,8 @@ cargo build --locked --profile wasm-dev -p geothite
 "$CARGO_TARGET_DIR/wasm-dev/geothite" play content-packs/wild-challenge-tui.crystalpack
 ```
 
-Use `mcp` in place of `play` for a stdio MCP session. Enter opens Start, Z or
-Space presses A, and X presses B. Type `:q!` then Enter to quit. To save, launch
+Use `mcp` in place of `play` for a stdio MCP session. Enter opens Start, X or
+Space presses A, and Z presses B. Type `:q!` then Enter to quit. To save, launch
 with `--save saves/wild-challenge.crystalsave`, then use F5 or `:wq`. Resume with
 `--load saves/wild-challenge.crystalsave`. Choose a separate save path: pack
 identities include the rules, and an existing base save does not silently

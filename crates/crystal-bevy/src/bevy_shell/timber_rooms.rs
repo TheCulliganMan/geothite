@@ -43,14 +43,42 @@ pub(super) struct Drawing {
     pub(super) transition: BattleTransitionTile,
 }
 
+// A plain plank has seven bare rows and one joint in both bottom glyphs.
+// Read the colours from the room drawing, including private finishes.
+fn plain_plank(glyphs: &[Glyph; 4]) -> Option<Glyph> {
+    let plain = glyphs[2..]
+        .iter()
+        .all(|glyph| glyph.indices[..56] == [1; 56] && glyph.indices[56..] == [2; 8]);
+    (plain && glyphs[2].colors == glyphs[3].colors).then_some(glyphs[2])
+}
+
+// A run of bare floor at the foot of furniture or a rug can interrupt a
+// board joint. Borrow the edge from the room's own plain plank. Require a
+// whole 16px strip so the same ink inside a tabletop is never replaced.
+fn plank_edge(glyphs: &[Glyph; 4], plank: &Glyph) -> Option<[u8; 3]> {
+    let bare = glyphs[2..]
+        .iter()
+        .all(|glyph| glyph.indices[56..] == [1; 8] && glyph.colors[3..6] == plank.colors[3..6]);
+    bare.then(|| {
+        [plank.colors[6], plank.colors[7], plank.colors[8]].map(normalize_palette_component)
+    })
+}
+
 impl Drawing {
-    fn new(glyph: Glyph, art: &TilesetArt, slot: usize, images: &mut Assets<Image>) -> Self {
+    fn new(
+        glyph: Glyph,
+        edge: Option<[u8; 3]>,
+        art: &TilesetArt,
+        slot: usize,
+        images: &mut Assets<Image>,
+    ) -> Self {
         let palette: [[u8; 3]; 4] = std::array::from_fn(|i| {
             std::array::from_fn(|j| normalize_palette_component(glyph.colors[i * 3 + j]))
         });
         // Rebuilt timber sheets already have these exact images. Keep those
         // handles on both views, including unchanged art on an older sheet.
-        if let Some(native) = art.transition_tiles.get(slot)
+        if edge.is_none()
+            && let Some(native) = art.transition_tiles.get(slot)
             && native.indices == glyph.indices
             && native.palette == palette
         {
@@ -62,8 +90,13 @@ impl Drawing {
         }
         let mut upload = |mask: bool| {
             let mut rgba = Vec::with_capacity(256);
-            for index in glyph.indices {
-                rgba.extend(palette[usize::from(index)]);
+            for (pixel, index) in glyph.indices.into_iter().enumerate() {
+                let color = palette[usize::from(index)];
+                rgba.extend(if pixel >= 56 {
+                    edge.unwrap_or(color)
+                } else {
+                    color
+                });
                 rgba.push(if mask && index == 0 { 0 } else { 255 });
             }
             let mut image = Image::new(
@@ -108,6 +141,11 @@ impl Room {
         let width = usize::from(source.map.attributes.width);
         let mut drawings = Vec::new();
         let mut ids = HashMap::new();
+        let plank = interior
+            .cells
+            .iter()
+            .flatten()
+            .find_map(|cell| plain_plank(&cell.glyphs()));
         let cells = interior
             .cells
             .into_iter()
@@ -127,10 +165,12 @@ impl Room {
                     }
                 }
                 let glyphs = cell.glyphs();
+                let edge = plank.as_ref().and_then(|plank| plank_edge(&glyphs, plank));
                 let drawings = std::array::from_fn(|q| {
                     let glyph = glyphs[q];
-                    *ids.entry(glyph).or_insert_with(|| {
-                        drawings.push(Drawing::new(glyph, art, slots[q], images));
+                    let edge = if q >= 2 { edge } else { None };
+                    *ids.entry((glyph, edge)).or_insert_with(|| {
+                        drawings.push(Drawing::new(glyph, edge, art, slots[q], images));
                         drawings.len() - 1
                     })
                 });
@@ -244,7 +284,28 @@ impl Cache {
 
 #[cfg(test)]
 mod tests {
-    use super::{Assets, Drawing, Glyph, Image, TilesetArt};
+    use super::{Assets, Drawing, Glyph, Image, TilesetArt, plain_plank, plank_edge};
+
+    #[test]
+    fn plank_joint_only_crosses_exposed_matching_floor() {
+        let mut tile = Glyph {
+            indices: [1; 64],
+            colors: [31, 27, 21, 31, 26, 20, 29, 24, 18, 26, 19, 14],
+        };
+        tile.indices[56..].fill(2);
+        let plank = plain_plank(&[tile; 4]).expect("plain floorboard");
+        tile.colors[6..9].copy_from_slice(&[23, 14, 10]);
+        tile.indices[56..].fill(1);
+        tile.indices[19..25].fill(3);
+        let mut legs = [tile; 4];
+        assert!(plain_plank(&legs).is_none());
+        assert_eq!(plank_edge(&legs, &plank), Some([239, 198, 148]));
+        legs[3].indices[58] = 3;
+        assert!(plank_edge(&legs, &plank).is_none());
+        legs[3].indices[58] = 1;
+        legs[2].colors[4] -= 1;
+        assert!(plank_edge(&legs, &plank).is_none());
+    }
 
     #[test]
     fn room_ink_matches_the_wipe_and_reuses_already_painted_tiles() {
@@ -262,7 +323,7 @@ mod tests {
             indices: std::array::from_fn(|i| (i % 4) as u8),
             colors: [30, 21, 12, 23, 13, 7, 15, 7, 4, 6, 3, 3],
         };
-        let tile = Drawing::new(glyph, &art, 0, &mut images);
+        let tile = Drawing::new(glyph, None, &art, 0, &mut images);
         let data = images
             .get(&tile.texture)
             .and_then(|i| i.data.as_ref())
@@ -283,7 +344,7 @@ mod tests {
         art.tile_handles.push(tile.texture);
         art.priority_tile_handles.push(tile.priority);
         art.transition_tiles.push(tile.transition);
-        let cached = Drawing::new(glyph, &art, 0, &mut images);
+        let cached = Drawing::new(glyph, None, &art, 0, &mut images);
         assert_eq!(cached.texture, art.tile_handles[0]);
         assert_eq!(cached.priority, art.priority_tile_handles[0]);
     }

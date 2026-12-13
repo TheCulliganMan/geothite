@@ -567,10 +567,8 @@ fn apply_keyboard_input(
                 runtime_shell.player_walk_total_ticks,
             )
         });
-    // Presentation must cross each LCD boundary one tick at a time. A slow
-    // renderer update can catch simulation time up in bulk, but consuming all
-    // of those ticks here skips visible walk substeps and makes overworld
-    // movement alternate between smooth motion and sudden jumps.
+    // Step the player and cutscene actors once per rendered update. Independent
+    // NPCs also advance with any extra overworld ticks actually simulated below.
     let initial_movement_ticks = visible_walk_ticks_for_host_update(elapsed_input_ticks);
     advance_visible_walk_timers(&mut runtime_shell, initial_movement_ticks);
     if runtime_shell.battle_switch_cursor.is_some() {
@@ -958,7 +956,13 @@ fn apply_keyboard_input(
             match advance_visible_script_movement(&mut runtime_shell) {
                 Ok(active) => {
                     movement_still_active = active;
-                    if !active {
+                    // A held pose can use the remaining budget. A walk must
+                    // show its first substep even when it follows a short hold.
+                    if !active
+                        || runtime_shell.trainer_walk_from.is_some()
+                        || runtime_shell.player_walk_from.is_some()
+                        || !runtime_shell.object_walk_from.is_empty()
+                    {
                         break;
                     }
                 }
@@ -1176,15 +1180,13 @@ fn apply_keyboard_input(
         mark_runtime_snapshot_dirty(&mut runtime_shell);
     }
     if runtime_shell.pending_trainer_sight.is_some() {
-        for _ in 0..elapsed_input_ticks {
-            if runtime_shell.pending_trainer_sight.is_none() {
-                break;
-            }
-            if let Err(error) = advance_visible_trainer_sight_cutscene(&mut runtime_shell) {
-                record_visible_runtime_error(&mut runtime_shell, &error);
-                runtime_shell.last_error = Some(error.to_string());
-                break;
-            }
+        // frames_until_step and the trainer's visible stride share one clock.
+        // Otherwise a slow renderer starts the next tile halfway through this one.
+        if initial_movement_ticks > 0
+            && let Err(error) = advance_visible_trainer_sight_cutscene(&mut runtime_shell)
+        {
+            record_visible_runtime_error(&mut runtime_shell, &error);
+            runtime_shell.last_error = Some(error.to_string());
         }
         return;
     }
@@ -1799,6 +1801,13 @@ fn apply_keyboard_input(
     let mut remaining_catch_up_ticks = 0;
     let mut natural_step = false;
     for tick_index in 0..elapsed_ticks {
+        // A patrol may start its next stride on the very tick this one lands.
+        // Keep its interpolation and occupied origin in sync with core, even
+        // when multiple simulation ticks fit between frames. A freshly started
+        // walk ends the loop below, so it never spends an earlier tick.
+        if tick_index > 0 && !runtime_shell.object_walk_frame_ticks_by_id.is_empty() {
+            advance_visible_object_walk_timers(&mut runtime_shell, 1, false);
+        }
         if plain_input && !shell_consumes_direction {
             match natural_movement::prepare(&mut runtime_shell, movement_vector, &mut buttons) {
                 Ok(active) => natural_step = active,
@@ -2923,6 +2932,14 @@ fn advance_visible_walk_timers(runtime_shell: &mut BevyRuntimeShell, elapsed_tic
         overworld.player_last_runtime_tile = None;
         overworld.player_last_tile_occupied_until_frame = 0;
     }
+    advance_visible_object_walk_timers(runtime_shell, elapsed_ticks, player_landed);
+}
+
+fn advance_visible_object_walk_timers(
+    runtime_shell: &mut BevyRuntimeShell,
+    elapsed_ticks: u8,
+    player_landed: bool,
+) {
     runtime_shell.object_walk_frame_ticks = runtime_shell
         .object_walk_frame_ticks
         .saturating_sub(elapsed_ticks);
@@ -3047,52 +3064,20 @@ fn start_next_visible_script_movement_phase(runtime_shell: &mut BevyRuntimeShell
                         runtime_shell.visible_player_sprite_y_offset = movement.stationary_y_offset;
                     }
                 }
-                let revealed_object = if !program.previous_hidden && program.object_id != "PLAYER" {
-                    runtime_shell
-                        .shell
-                        .session()
-                        .overworld()
-                        .objects
-                        .iter()
-                        .find(|object| {
-                            object.object_identifier.as_deref() == Some(program.object_id.as_str())
-                        })
-                        .cloned()
-                } else {
-                    None
-                };
                 let scene = Arc::make_mut(
                     runtime_shell
                         .visible_script_movement_scene
                         .as_mut()
                         .context("queued visible script movement has no retained scene")?,
                 );
-                if program.object_id == "PLAYER" {
-                    scene.overworld.tile = program.previous_tile;
-                    scene.overworld.facing = program.previous_facing;
-                    scene.overworld_player_hidden = program.previous_hidden;
-                } else {
-                    scene
-                        .visible_object_runtime_tiles
-                        .insert(program.object_id.clone(), program.previous_tile);
-                    scene
-                        .visible_object_facings
-                        .insert(program.object_id.clone(), program.previous_facing);
-                    if program.previous_hidden {
-                        scene.visible_objects.retain(|object| {
-                            object.object_identifier.as_deref() != Some(program.object_id.as_str())
-                        });
-                    } else if !scene.visible_objects.iter().any(|object| {
-                        object.object_identifier.as_deref() == Some(program.object_id.as_str())
-                    }) {
-                        scene.visible_objects.push(revealed_object.with_context(|| {
-                            format!(
-                                "queued movement cannot restore unknown object {}",
-                                program.object_id
-                            )
-                        })?);
-                    }
-                }
+                object_presentation::restore_script_origin(
+                    scene,
+                    runtime_shell.shell.session().overworld(),
+                    &program.object_id,
+                    program.previous_tile,
+                    program.previous_facing,
+                    program.previous_hidden,
+                )?;
                 let movement = runtime_shell
                     .visible_script_movement
                     .as_mut()
@@ -3179,41 +3164,18 @@ fn start_next_visible_script_movement_phase(runtime_shell: &mut BevyRuntimeShell
                 return Ok(true);
             }
             VisibleScriptMovementPhase::Visibility { hidden } => {
-                let revealed_object = if !hidden && object_id != "PLAYER" {
-                    runtime_shell
-                        .shell
-                        .session()
-                        .overworld()
-                        .objects
-                        .iter()
-                        .find(|object| {
-                            object.object_identifier.as_deref() == Some(object_id.as_str())
-                        })
-                        .cloned()
-                } else {
-                    None
-                };
                 let scene = Arc::make_mut(
                     runtime_shell
                         .visible_script_movement_scene
                         .as_mut()
                         .context("visible script visibility change has no retained scene")?,
                 );
-                if object_id == "PLAYER" {
-                    scene.overworld_player_hidden = hidden;
-                } else if hidden {
-                    scene.visible_objects.retain(|object| {
-                        object.object_identifier.as_deref() != Some(object_id.as_str())
-                    });
-                } else if !scene
-                    .visible_objects
-                    .iter()
-                    .any(|object| object.object_identifier.as_deref() == Some(object_id.as_str()))
-                {
-                    scene.visible_objects.push(revealed_object.with_context(|| {
-                        format!("visible script cannot reveal unknown object {object_id}")
-                    })?);
-                }
+                object_presentation::set_script_visibility(
+                    scene,
+                    runtime_shell.shell.session().overworld(),
+                    &object_id,
+                    hidden,
+                )?;
                 mark_runtime_snapshot_dirty(runtime_shell);
                 continue;
             }

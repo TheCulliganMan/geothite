@@ -98,7 +98,7 @@ fn harbor_light(
         return false;
     }
     breakwater(pier);
-    model(pier, "compass", [x, 1.245, 1.78], [0.55; 3], 0.);
+    compass(pier, x);
     for d in [3.9, 6.91] {
         model(pier, "fence", [7.12, 1.23, d], [1.5, 1.62, 1.5], FRAC_PI_2);
     }
@@ -127,6 +127,24 @@ fn harbor_light(
     );
     lamp_post(pier, x - 1.625);
     true
+}
+
+fn compass(pier: &mut Structure<'_>, x: f32) {
+    let start = pier.surface.positions.len();
+    let base = 1.245;
+    model(pier, "compass", [x, base, 1.78], [0.55, 1.12, 0.55], 0.);
+    // The studio renders both sides of the eight enamel points. They were
+    // wound downwards above the cream dial. Orient only the floating points,
+    // leaving the undersides of the brass rings and centre stud intact.
+    let dial = (base + 0.044 * 1.12) * pier.grid.tile_height;
+    let mesh = &mut pier.surface;
+    for i in (start..mesh.positions.len()).step_by(4) {
+        if mesh.normals[i][1] < -0.99 && mesh.positions[i][1] > dial {
+            mesh.positions.swap(i + 1, i + 2);
+            mesh.colors.swap(i + 1, i + 2);
+            mesh.normals[i..i + 4].fill([0., 1., 0.]);
+        }
+    }
 }
 
 #[expect(
@@ -649,6 +667,20 @@ mod tests {
         );
         let mesh = check_lot(&frame);
         assert_eq!(mesh.rigid_buildings[0].doorway, Vec2::new(-8., 120.));
+        let points = mesh
+            .solid
+            .positions
+            .iter()
+            .zip(&mesh.solid.normals)
+            .step_by(4)
+            .filter(|(p, n)| {
+                (p[1] / 8. - (1.245 + 0.048 * 1.12)).abs() < 0.0005
+                    && n[1] > 0.99
+                    && (p[0] + 8.).abs() < 8.
+                    && (p[2] - 113.76).abs() < 8.
+            })
+            .count();
+        assert_eq!(points, 8, "all compass points face the sky");
         assert_eq!(mesh.textured.positions.len(), 4, "door only, no gables");
         let tip = mesh
             .solid

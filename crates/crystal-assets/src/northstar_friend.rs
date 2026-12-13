@@ -3,6 +3,54 @@
 /// Campaign marker for editions containing the photography trip.
 pub const MANIFEST: &str = "northstar-friend-v1";
 
+/// Voices v01 archive and content hashes, standard followed by hosted.
+pub const VOICES: [(&str, &str); 2] = [
+    (
+        "c01bbd69e450e80a56437692c50e2fb89eb085499ea72112b247614adcefd11e",
+        "237fe91a2aa09b35399b80051e35e1ca1325a0da66de36bbdbfdd5ee64419d91",
+    ),
+    (
+        "bfd00899f458f0afc1eff601cdf2247ccdbb2277413507c6346fd9d753c28a3d",
+        "f04111da6e78815101f3583b9a8095e4cb8f5502633017b46c3a235ce2e212d7",
+    ),
+];
+
+/// Field Notes archive and content hashes, standard followed by hosted.
+pub const FIELD_NOTES: [(&str, &str); 2] = [
+    (
+        "89a923f0fcbf2c6a9c9f6afdd3dd6a148608f135be811dc3390ea2b321d58329",
+        "0bf91cc692711872f1571a869fae4e071dd22d2d9e0309e677e179568626aedc",
+    ),
+    (
+        "8dcb51616eb7ff04a804d6f041a2e6c530f3e893134c2f21e2ba1de460f17591",
+        "595ad74a12cb00118298fcb1ba1180cb18e04f2d9a8a2d1cab22fcae21f80df0",
+    ),
+];
+
+/// Route 1 practice edition, standard and hosted archive/content identities.
+pub const ROUTE_ONE: [(&str, &str); 2] = [
+    (
+        "388d72402c96a69a4754e65e32df5f9e9a8790f016c819db968f4caacf490fed",
+        "07365cb1dae5a69f4afc4da92f54361bcc0f1bf641dc5654551b86349e7b659a",
+    ),
+    (
+        "6a163f989852d60c00aa4f27d45648a76cd016408ce64e40786ab74976d16a82",
+        "5a2063f3783db9999297f8c6e5a50d76e271b2cdfa0711e4d5909d92c813e7ad",
+    ),
+];
+
+/// First Light archive and content hashes, standard followed by hosted.
+pub const FIRST_LIGHT: [(&str, &str); 2] = [
+    (
+        "84e9f18b99e6ac786f452a76ae3a3df369b59c116f3f9ac4adef932074257d45",
+        "1d2b5332609bd43e924ebd7fb444ae1e2830d3b3f53ba9b83e0c73116a51457e",
+    ),
+    (
+        "875b643bdc0a82d516c6fa91c843565cbb92c01ec3e70ffb63a9a57387a5a71f",
+        "c474d6a5af98decbd759bda3a317dbb31eb1332da4eac19431eee220e3cf4c5c",
+    ),
+];
+
 /// Ice-Out archive and content hashes, standard followed by hosted.
 pub const ICE_OUT: [(&str, &str); 2] = [
     (

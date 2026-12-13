@@ -1,0 +1,354 @@
+//! Exercise the last reward of an isolated wild battle through the field reload.
+
+use std::path::PathBuf;
+
+use anyhow::Result;
+use bevy::prelude::{
+    App, Assets, ButtonInput, Image, KeyCode, Mut, Sprite, Transform, With, World,
+};
+use crystal_core::input::GameButton;
+use crystal_core::state::BattleMemory;
+use crystal_core::systems::experience::calculate_experience;
+use crystal_core::systems::learnsets::LearnsetEntry;
+
+use super::super::{
+    BattleCommandMarker, BevyRuntimeShell, FieldCommandMarker, RenderedTilesetArt,
+    RenderedViewport, VisibleWalkWarpPhase, claim_visible_battle_rewards,
+    mark_runtime_snapshot_dirty, visible_battle_message_is_complete,
+};
+use super::{keepsakes_tactics, press_key_for_runtime_hotkey_app as press, winona};
+
+#[test]
+#[ignore = "requires an external Northstar pack in CRYSTAL_WINONA_TEST_PACK"]
+fn wild_victory_restores_the_field_after_replacing_or_declining_a_move() -> Result<()> {
+    let (root, runtime) = winona::load();
+    let moves = ["TACKLE", "LEER", "GROWL", "QUICK_ATTACK"];
+    // Use the pack's early encounter table, including its experience award.
+    let map = "MnR01C00R00";
+    let foe = runtime.data().wild_encounters[map]
+        .grass
+        .as_ref()
+        .expect("Route 1 grass")
+        .day
+        .iter()
+        .min_by_key(|slot| slot.level)
+        .expect("daytime opponent");
+    let LearnsetEntry(level, _) = runtime.data().learnsets["BIRCHIT"]
+        .iter()
+        .find(|entry| (6..16).contains(&entry.0) && !moves.contains(&entry.1.as_str()))
+        .expect("early Birchit move outside the full moveset");
+    for (choice, capture) in [
+        (KeyCode::KeyZ, "move-learn-field-return.png"),
+        (KeyCode::KeyX, "move-decline-field-return.png"),
+    ] {
+        let mut controller = keepsakes_tactics::regional_matchup(
+            &root,
+            &runtime,
+            ("BIRCHIT", *level - 1),
+            &moves,
+            (map, &foe.species, foe.level, "TACKLE"),
+        )?;
+        controller.press(GameButton::B)?;
+        // Start at the knockout. Let the real reward handler create the pending
+        // move, retain the old battle scene and defer the map callbacks.
+        let state = controller.shell.shell.session_mut().state_mut();
+        let lead = state.storage.party.pokemon[0].as_mut().expect("Birchit");
+        lead.experience =
+            calculate_experience(runtime.growth_rates(), &lead.species.growth_rate, *level)? - 1;
+        state.sync_party_from_storage();
+        let BattleMemory::Wild {
+            enemy_party,
+            enemy_pokemon,
+            ..
+        } = &mut state.battle
+        else {
+            panic!("expected an isolated wild encounter");
+        };
+        enemy_pokemon.hp = 0;
+        enemy_party[0].hp = 0;
+        mark_runtime_snapshot_dirty(&mut controller.shell);
+        claim_visible_battle_rewards(&mut controller.shell)?;
+        for _ in 0..24 {
+            if controller.shell.battle_messages.is_empty()
+                && controller.shell.battle_level_stats.is_empty()
+            {
+                break;
+            }
+            controller.press(GameButton::A)?;
+        }
+        let queued = controller
+            .shell
+            .shell
+            .session()
+            .state()
+            .pending_move_learn_queue
+            .len();
+        let mut app = reward_app(controller.shell)?;
+        for remaining in (0..=queued).rev() {
+            resolve_move(&mut app, choice, remaining)?;
+        }
+        check_field_and_input(&mut app, capture)?;
+    }
+    Ok(())
+}
+
+fn resolve_move(app: &mut App, choice: KeyCode, remaining: usize) -> Result<()> {
+    let before = shell(app).shell.snapshot()?;
+    let incoming = before
+        .pending_move_learn
+        .expect("pending choice")
+        .learned_move;
+    let intro = move_frame(app, "intro");
+    press(app, KeyCode::KeyZ);
+    let decision = move_frame(app, "decision");
+    assert!(decision != intro);
+    press(app, choice);
+    let expected = if choice == KeyCode::KeyZ {
+        let list = move_frame(app, "list");
+        press(app, KeyCode::ArrowDown);
+        assert!(move_frame(app, "select") != list);
+        press(app, KeyCode::ArrowUp);
+        assert!(move_frame(app, "list") == list);
+        &incoming.name
+    } else {
+        assert!(move_frame(app, "stop") != decision);
+        &before.party.slots[0].pokemon.moves[0].name
+    };
+    press(app, KeyCode::KeyZ);
+    let snapshot = shell(app).shell.snapshot()?;
+    assert_eq!(snapshot.pending_move_learn.is_some(), remaining != 0);
+    assert_eq!(&snapshot.party.slots[0].pokemon.moves[0].name, expected);
+    eprintln!(
+        "After {:?} for {}, first move is {} and {remaining} choices remain",
+        choice, incoming.name, expected
+    );
+    acknowledge_results(app, remaining);
+    Ok(())
+}
+
+fn shell(app: &App) -> &BevyRuntimeShell {
+    app.world().resource::<BevyRuntimeShell>()
+}
+
+fn move_frame(app: &mut App, name: &str) -> Vec<u8> {
+    let world = app.world_mut();
+    let shell = world.resource::<BevyRuntimeShell>();
+    assert_eq!(shell.last_error, None, "{name}");
+    if let Some(page) = &shell.special_boundary {
+        let lines = super::super::visible_special_boundary_entries(shell);
+        assert_eq!(lines, page.details);
+        assert!(lines.iter().all(|line| !line.contains(&page.label)));
+    }
+    // The old result mistakenly emitted a tiny command window over the field.
+    assert!(
+        world
+            .query_filtered::<(), With<FieldCommandMarker>>()
+            .iter(world)
+            .next()
+            .is_none()
+    );
+    let texture = world
+        .resource::<RenderedTilesetArt>()
+        .battle_panels
+        .move_learning
+        .clone()
+        .expect("move screen");
+    let mut sprites = world.query_filtered::<(&Sprite, &Transform), With<BattleCommandMarker>>();
+    let (_, panel) = sprites
+        .iter(world)
+        .find(|(sprite, _)| sprite.image == texture)
+        .expect("visible move screen");
+    assert!(
+        sprites
+            .iter(world)
+            .any(|(_, t)| t.translation.z > panel.translation.z),
+        "missing learner"
+    );
+    let image = world
+        .resource::<Assets<Image>>()
+        .get(&texture)
+        .expect("move pixels");
+    assert_eq!((image.width(), image.height()), (160, 144));
+    let pixels = image.data.clone().expect("RGBA");
+    assert!(pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
+    super::save_live_battle_canvas_for_test(world, &format!("move-learn-{name}.png"));
+    pixels
+}
+
+fn reward_app(shell: BevyRuntimeShell) -> Result<App> {
+    assert!(shell.battle_messages.is_empty() && shell.battle_level_stats.is_empty());
+    let snapshot = shell.shell.snapshot()?;
+    assert!(snapshot.battle.is_none() && snapshot.pending_move_learn.is_some());
+    let scene = shell
+        .battle_message_scene
+        .as_ref()
+        .expect("retained victory");
+    assert!(scene.battle.is_some() && shell.pending_plain_battle_map_reload);
+    let mut app = super::menu_render_test_app(shell);
+    #[cfg(feature = "voxel-view")]
+    {
+        use crystal_render_api::{VisualPokemonDimensions, VisualSurfRider, VisualWorldFrame};
+        use crystal_voxel_view::VoxelViewSettings;
+
+        app.init_resource::<VisualWorldFrame>()
+            .init_resource::<VisualPokemonDimensions>()
+            .init_resource::<VisualSurfRider>()
+            .insert_resource(VoxelViewSettings {
+                enabled: true,
+                ..Default::default()
+            });
+        super::super::install_world_actor_publication(&mut app);
+    }
+    app.update();
+    app.update();
+    Ok(app)
+}
+
+fn acknowledge_results(app: &mut App, remaining: usize) {
+    let mut saw_outcome = false;
+    let mut last_page = None;
+    for _ in 0..300 {
+        let shell = shell(app);
+        assert_eq!(shell.last_error, None);
+        if shell.visible_walk_warp_phase == Some(VisibleWalkWarpPhase::MapReloadFadeIn) {
+            assert_eq!(remaining, 0, "battle exited with another choice queued");
+            assert!(
+                saw_outcome,
+                "map reloaded before the result was acknowledged"
+            );
+            return;
+        }
+        assert!(shell.pending_plain_battle_map_reload && shell.battle_message_scene.is_some());
+        if remaining > 0 && shell.special_boundary.is_none() && shell.battle_messages.is_empty() {
+            assert!(saw_outcome && shell.move_learn_result.is_none());
+            return;
+        }
+        let ready = if let Some(page) = &shell.special_boundary {
+            saw_outcome |= page.label == "LearnedMoveText";
+            shell.visible_special_text_pause_frames.is_none()
+        } else {
+            let message = shell
+                .battle_messages
+                .front()
+                .expect("declined move narration");
+            let complete = visible_battle_message_is_complete(shell, message);
+            saw_outcome |= complete;
+            complete
+        };
+        if let Some(page) = &shell.special_boundary
+            && last_page.as_ref() != Some(&page.label)
+        {
+            last_page = Some(page.label.clone());
+            let name = match page.label.as_str() {
+                "Text_1_2_and_Poof" => "count",
+                "MoveForgotPoofText" => "poof",
+                "MoveForgotText" => "forgot",
+                "LearnedMoveText" => "learned",
+                other => panic!("unexpected page {other}"),
+            };
+            move_frame(app, name);
+        }
+        if ready {
+            press(app, KeyCode::KeyZ);
+        } else {
+            app.update();
+        }
+    }
+    panic!("final move result did not start the battle map reload");
+}
+
+fn check_field_and_input(app: &mut App, capture: &str) -> Result<()> {
+    for _ in 0..16 {
+        app.update();
+    }
+    let world = app.world_mut();
+    let runtime = world.resource::<BevyRuntimeShell>();
+    assert_eq!(runtime.last_error, None);
+    assert!(runtime.special_boundary.is_none() && runtime.battle_message_scene.is_none());
+    assert!(!runtime.pending_plain_battle_map_reload);
+    assert!(runtime.visible_walk_warp_phase.is_none() && runtime.screen_fade.is_none());
+    let before = runtime.shell.snapshot()?.overworld;
+    let viewport = world.resource::<RenderedViewport>();
+    assert_eq!(viewport.map_name.as_ref(), Some(&before.map_name));
+    assert_eq!(viewport.tile, Some(before.tile));
+    #[cfg(feature = "fullscreen-scaling")]
+    assert!(!super::super::fullscreen_modal_active(runtime, viewport));
+    #[cfg(feature = "voxel-view")]
+    {
+        use crystal_render_api::{VisualActorId, VisualWorldFrame};
+
+        let frame = world.resource::<VisualWorldFrame>();
+        assert!(frame.active && frame.map_id.as_ref() == before.map_name);
+        assert!(frame.actors.iter().any(|a| a.id == VisualActorId::Player));
+        eprintln!(
+            "3D world active on {} with player at {:?}",
+            before.map_name, before.tile
+        );
+        world
+            .resource_mut::<crystal_voxel_view::VoxelViewSettings>()
+            .enabled = false;
+        app.update();
+        app.update();
+    }
+    let world = app.world_mut();
+    assert!(
+        world
+            .query_filtered::<(), With<BattleCommandMarker>>()
+            .iter(world)
+            .next()
+            .is_none()
+    );
+    let surfaces = super::retained_map_surface_pair(world);
+    super::assert_base_map_surface_is_fully_opaque(world, &surfaces);
+    save_field(world, capture)?;
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::ArrowLeft);
+    for _ in 0..16 {
+        app.update();
+        if shell(app).player_walk_frame_ticks > 0 {
+            break;
+        }
+    }
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .reset(KeyCode::ArrowLeft);
+    for _ in 0..16 {
+        app.update();
+    }
+    let after = shell(app).shell.snapshot()?.overworld;
+    assert_eq!(after.map_name, before.map_name);
+    assert_eq!(
+        after.tile.x,
+        before.tile.x - 1,
+        "field input must move the player"
+    );
+    save_field(app.world_mut(), &capture.replace("return", "step"))?;
+    press(app, KeyCode::Enter);
+    assert!(shell(app).start_menu_cursor.is_some());
+    eprintln!("Start opened after walking to {:?}", after.tile);
+    save_field(app.world_mut(), &capture.replace("return", "start"))?;
+    Ok(())
+}
+
+fn save_field(world: &mut World, name: &str) -> Result<()> {
+    let canvas = world.resource_scope(|world: &mut World, images: Mut<Assets<Image>>| {
+        super::pokemon_overworld_context_canvas_scaled(world, &images, 1)
+    });
+    // A detached player and a small command window can still leave most
+    // of this image black. Check the composited field, including its edges.
+    for row in [canvas.height() / 4, canvas.height() * 3 / 4] {
+        let visible = canvas
+            .rows()
+            .nth(row as usize)
+            .expect("field row")
+            .filter(|pixel| pixel[3] > 0 && pixel.0[..3] != [0; 3])
+            .count();
+        assert!(visible > canvas.width() as usize / 2, "{name} row {row}");
+    }
+    if let Some(directory) = std::env::var_os("POKEGEAR_PC_RENDER_DIR") {
+        std::fs::create_dir_all(&directory)?;
+        canvas.save(PathBuf::from(directory).join(name))?;
+    }
+    Ok(())
+}

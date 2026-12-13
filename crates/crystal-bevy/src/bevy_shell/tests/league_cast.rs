@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, ensure};
 use bevy::prelude::{Assets, Image};
-use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack, trainer_portraits};
 use crystal_runtime::CrystalRuntime;
 
 use super::super::{
@@ -31,9 +31,9 @@ fn battle_back_tail_ink_survives_the_crop_in_both_palettes() -> Result<()> {
     for shiny in [false, true] {
         for (species, x, y, bottom, count) in [
             ("birchit", 8, 34, 8, 1486),
-            ("hareskift", 9, 36, 2, 1441),
+            ("hareskift", 9, 36, 2, 1437),
             ("velvawn", 5, 39, 2, 1254),
-            ("shedstag", 21, 38, 21, 1057),
+            ("shedstag", 21, 38, 21, 957),
         ] {
             let frame = load_pokemon_animation_frame(
                 &root,
@@ -47,6 +47,14 @@ fn battle_back_tail_ink_survives_the_crop_in_both_palettes() -> Result<()> {
             assert_eq!(back.get_pixel(x, y).0, [255; 4], "{species} tail");
             assert_eq!(back.get_pixel(bottom, 47).0, [255; 4], "{species} crop");
             assert_eq!(back.get_pixel(0, 0)[3], 0, "{species} background");
+            match species {
+                "hareskift" => assert_eq!(back.get_pixel(9, 20)[3], 0, "between the ears"),
+                "shedstag" => {
+                    assert_eq!(back.get_pixel(37, 22)[3], 0, "inside the antler");
+                    assert_eq!(back.get_pixel(41, 24).0, [255; 4], "white antler");
+                }
+                _ => {}
+            }
             assert_eq!(
                 back.pixels().filter(|p| p[3] == 255).count(),
                 count,
@@ -66,6 +74,144 @@ fn battle_back_tail_ink_survives_the_crop_in_both_palettes() -> Result<()> {
             0,
             "ribbon gap"
         );
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a Minnesota CRYSTAL_RENDER_TEST_PACK"]
+fn regional_portraits_keep_the_same_silhouette_in_both_palettes() -> Result<()> {
+    use crystal_assets::sprite_mask;
+    use image::{Rgba, RgbaImage, imageops};
+
+    let assets = AssetRoot::new(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let game = super::workspace_desktop_runtime(&assets);
+    let root = game.materialize_runtime_files()?;
+    let mut images = Assets::default();
+    let mut views = 0;
+    let mut openings = 0;
+    let mut markings = 0;
+    let mut board = RgbaImage::from_pixel(15 * 112, 15 * 56, Rgba([68, 122, 149, 255]));
+    for species in game.data().minnesota_dex_members() {
+        let name = species.to_ascii_lowercase();
+        for side in [PokemonSpriteSide::Front, PokemonSpriteSide::Back] {
+            let path = super::super::pokemon_asset_path(&root, &name, side, "png");
+            let source = crate::open_runtime_image(path)?.into_rgba8();
+            let width = source.width() as usize;
+            let raw = source.as_raw().as_chunks::<4>().0;
+            let exterior = sprite_mask::background(width, width, None, |i| raw[i] == [255; 4]);
+            let frame = load_pokemon_animation_frame(&root, &name, side, false, 0, &mut images)?;
+            let normal = pixels(&images, &frame);
+            let frame = load_pokemon_animation_frame(&root, &name, side, true, 0, &mut images)?;
+            let shiny = pixels(&images, &frame);
+            assert_eq!(normal.dimensions(), source.dimensions());
+            assert_eq!(normal.dimensions(), shiny.dimensions());
+            for (i, (pixel, alt)) in normal.pixels().zip(shiny.pixels()).enumerate() {
+                assert_eq!(pixel[3], alt[3], "{species} {side:?} pixel {i}");
+                if pixel[3] == 0 {
+                    assert_eq!(raw[i], [255; 4], "{species} {side:?} lost ink at {i}");
+                    openings += usize::from(!exterior[i]);
+                } else {
+                    assert_eq!(pixel.0, raw[i], "{species} {side:?} changed ink at {i}");
+                    markings += usize::from(exterior[i]);
+                }
+            }
+            if side == PokemonSpriteSide::Front {
+                let check = |x, y, alpha| {
+                    assert_eq!(normal.get_pixel(x, y)[3], alpha, "{species} ({x}, {y})");
+                };
+                match name.as_str() {
+                    "dewdant" => {
+                        check(16, 28, 0);
+                        check(22, 49, 0);
+                        check(18, 36, 255);
+                        check(37, 34, 255);
+                    }
+                    "midgebit" => {
+                        check(22, 43, 0);
+                        check(43, 25, 255);
+                    }
+                    "skeeterex" => {
+                        check(24, 39, 0);
+                        check(19, 19, 255);
+                    }
+                    "mosquitan" => {
+                        check(22, 43, 0);
+                        check(19, 47, 0);
+                        check(45, 21, 255);
+                    }
+                    _ => {}
+                }
+            }
+            let x = views % 30 * 56;
+            let y = views / 30 * 56 + 56 - i64::from(normal.height());
+            imageops::overlay(&mut board, &normal, x, y);
+            views += 1;
+        }
+    }
+    assert_eq!(views, 450);
+    assert_eq!(openings, 4022, "enclosed paper must show the scene");
+    assert_eq!(markings, 4402, "edge-connected white ink must stay visible");
+    if let Some(path) = std::env::var_os("CRYSTAL_PORTRAIT_REVIEW_PNG") {
+        board.save(path)?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a Minnesota CRYSTAL_RENDER_TEST_PACK"]
+fn every_battle_trainer_preserves_the_portrait_outline_during_entry() -> Result<()> {
+    use image::{Rgba, RgbaImage, imageops};
+
+    let path = PathBuf::from(std::env::var_os("CRYSTAL_RENDER_TEST_PACK").context("trainer pack")?);
+    let loaded = read_loaded_verified_compiled_game_pack(&path)?;
+    let mut names: Vec<_> = loaded
+        .pack()
+        .runtime_files()
+        .keys()
+        .filter_map(|path| path.strip_prefix("gfx/trainers/")?.strip_suffix(".gbcpal"))
+        .map(str::to_owned)
+        .collect();
+    names.sort_unstable();
+    let game = CrystalRuntime::from_loaded_compiled_pack(
+        &AssetRoot::new(path.parent().context("pack directory")?),
+        loaded,
+    )?;
+    let root = game.materialize_runtime_files()?;
+    let mut images = Assets::default();
+    let mut cache = RenderedTilesetArt::default();
+    let rows = names.len().div_ceil(12) as u32;
+    let mut board = RgbaImage::from_pixel(12 * 56, rows * 56, Rgba([68, 122, 149, 255]));
+    let mut regional = 0;
+    for (index, name) in names.iter().enumerate() {
+        let id = format!("battle-trainer:{name}");
+        let entry = battle_sliding_intro_art(&mut cache, &root, &mut images, &id)?;
+        let frame =
+            super::super::northstar_cast::battle_frame(&mut cache, &root, &id, &mut images)?;
+        let normal = pixels(&images, &frame);
+        let slide = pixels(&images, &entry);
+        assert_eq!(normal.dimensions(), (56, 56), "{name}");
+        assert_eq!(slide.dimensions(), normal.dimensions(), "{name}");
+        assert_eq!(normal.get_pixel(0, 0)[3], 0, "{name} background");
+        assert!(normal.pixels().any(|pixel| pixel[3] == 255), "{name}");
+        for (pixel, shadow) in normal.pixels().zip(slide.pixels()) {
+            assert_eq!(pixel[3], shadow[3], "{name} entry silhouette");
+        }
+        if name.starts_with("mn_") {
+            assert!(
+                cache.cast_portraits.contains(&id),
+                "unresolved cast member {name}"
+            );
+            regional += 1;
+        }
+        let x = index as i64 % 12 * 56;
+        let y = index as i64 / 12 * 56;
+        imageops::overlay(&mut board, &normal, x, y);
+    }
+    assert_eq!(names.len() - regional, 67);
+    assert!(regional >= 51);
+    if let Some(path) = std::env::var_os("CRYSTAL_TRAINER_REVIEW_PNG") {
+        board.save(path)?;
     }
     Ok(())
 }
@@ -112,7 +258,8 @@ fn legacy_battle_portraits_match_the_color_cast_through_the_slide() -> Result<()
             !crate::runtime_asset_exists(root.runtime_assets().join(path)),
             "expected legacy art"
         );
-        let expected = image::load_from_memory(bytes)?.into_rgba8();
+        let mut expected = image::load_from_memory(bytes)?.into_rgba8();
+        trainer_portraits::refresh(&format!("mn_{name}"), &mut expected, None);
         let slide = battle_sliding_intro_art(&mut cache, &root, &mut images, &id)?;
         let frame =
             super::super::northstar_cast::battle_frame(&mut cache, &root, &id, &mut images)?;
@@ -236,7 +383,16 @@ fn northstar_cast_native_portraits_slides_and_all_field_directions() -> Result<(
     let mut counts = (0, 0);
     let blackout = load_named_predef_palette(&root, "PREDEFPAL_BLACKOUT")?;
     for key in names {
-        let expected = crate::open_runtime_image(root.runtime_assets().join(&key))?.into_rgba8();
+        let out = PathBuf::from(env!("OUT_DIR"));
+        let mut expected = match key.as_str() {
+            "gfx/trainers/mn_prof_tamarack.color.png" => {
+                image::open(out.join("trainer-mn_prof_tamarack.png"))?.into_rgba8()
+            }
+            "gfx/sprites/mn_prof_tamarack.color.png" => {
+                image::open(out.join("field-mn_prof_tamarack.png"))?.into_rgba8()
+            }
+            _ => crate::open_runtime_image(root.runtime_assets().join(&key))?.into_rgba8(),
+        };
         let Some(id) = key.strip_suffix(".color.png") else {
             continue;
         };
@@ -245,6 +401,7 @@ fn northstar_cast_native_portraits_slides_and_all_field_directions() -> Result<(
             .filter(|s| s.starts_with("mn_"))
         {
             let name = format!("battle-trainer:{stem}");
+            trainer_portraits::refresh(stem, &mut expected, None);
             let frame = load_oak_intro_frame(&root, &name, &mut images)?;
             assert_eq!(pixels(&images, &frame), expected, "{name}");
             let slide = battle_sliding_intro_art(&mut cache, &root, &mut images, &name)?;
@@ -287,7 +444,10 @@ fn northstar_cast_native_portraits_slides_and_all_field_directions() -> Result<(
 }
 
 #[cfg(feature = "voxel-view")]
-fn check_professor_welcome(shell: &super::super::BevyRuntimeShell) -> Result<()> {
+fn check_professor_welcome(
+    shell: &super::super::BevyRuntimeShell,
+    expected: &image::RgbaImage,
+) -> Result<()> {
     use super::super::{
         OAK_INTRO_SPRITE_X, OAK_INTRO_SPRITE_Y, VisibleOakIntroMode,
         empty_visible_oak_intro_sequence, load_oak_intro_screen_frame, oak_intro_sprite_frame,
@@ -297,11 +457,6 @@ fn check_professor_welcome(shell: &super::super::BevyRuntimeShell) -> Result<()>
     let mut intro = empty_visible_oak_intro_sequence(VisibleOakIntroMode::Intro);
     intro.current_sprite = Some("battle-trainer:mn_prof_tamarack".into());
     let root = &shell.asset_root;
-    let expected = crate::open_runtime_image(
-        root.runtime_assets()
-            .join("gfx/trainers/mn_prof_tamarack.color.png"),
-    )?
-    .into_rgba8();
     let mut images = Assets::<Image>::default();
     for modeled in [false, true] {
         let mut art = RenderedTilesetArt::default();
@@ -309,7 +464,7 @@ fn check_professor_welcome(shell: &super::super::BevyRuntimeShell) -> Result<()>
         let screen = load_oak_intro_screen_frame(root, &intro, &trainer, &mut art, &mut images)?;
         let source = oak_intro_sprite_frame(&mut art, root, &intro, &trainer, &mut images)
             .context("Tamarack portrait")?;
-        assert_eq!(pixels(&images, &source), expected);
+        assert_eq!(&pixels(&images, &source), expected);
         let picture = pixels(&images, &screen);
         if modeled {
             let portrait = art.northstar_portrait.context("Tamarack model")?;
@@ -327,6 +482,128 @@ fn check_professor_welcome(shell: &super::super::BevyRuntimeShell) -> Result<()>
             std::fs::create_dir_all(&dir)?;
             let view = if modeled { "3d" } else { "classic" };
             picture.save(dir.join(format!("mn_prof_tamarack_{view}.png")))?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires a Minnesota CRYSTAL_WINONA_TEST_PACK with the river assignment"]
+fn tamarack_welcome_station_and_field_match_the_color_cast() -> Result<()> {
+    use bevy::ecs::world::CommandQueue;
+    use bevy::prelude::{Commands, Sprite, World};
+
+    use crate::bevy_shell::{self as shell, VisibleFieldTextReveal, northstar_cast};
+
+    // Require the exact same authored pixels from the direct loader and the
+    // map compositor. A second, generated set of poses would hide this sheet.
+    let out = PathBuf::from(env!("OUT_DIR"));
+    let portrait = image::open(out.join("trainer-mn_prof_tamarack.png"))?.into_rgba8();
+    let poses = image::open(out.join("field-mn_prof_tamarack.png"))?.into_rgba8();
+    let stem = "mn_prof_tamarack";
+    let (root, runtime) = super::winona::load();
+    let mut shell =
+        super::interior_life::fixture(&root, &runtime, "MnWinonaFieldStation", (4, 2)).shell;
+    check_professor_welcome(&shell, &portrait)?;
+    let mut images = Assets::<Image>::default();
+    let pack = load_sprite_art(&shell.asset_root, stem, 0, "day", &mut images)?;
+    let mut field_cache = RenderedTilesetArt::default();
+    for map in ["MnWinonaFieldStation", "MnGrandMaraisFieldStation"] {
+        let professor = runtime.data().maps[map]
+            .objects
+            .iter()
+            .find(|actor| actor.sprite == "SPRITE_MN_PROF_TAMARACK")
+            .with_context(|| format!("Tamarack at {map}"))?;
+        let field = shell::northstar_models::field(
+            &runtime,
+            map,
+            professor,
+            &professor.sprite,
+            stem,
+            &Default::default(),
+            &Default::default(),
+        );
+        assert_eq!(field.model, stem);
+        let art = shell::northstar_field::art(
+            &mut field_cache,
+            &shell.asset_root,
+            stem,
+            field.design,
+            0,
+            "day",
+            &mut images,
+        )
+        .context("Tamarack field art")?;
+        for views in [&pack, art.views] {
+            for (index, direction) in [&views.down, &views.up, &views.left, &views.right]
+                .into_iter()
+                .enumerate()
+            {
+                let walk = direction.walking.as_ref().context("Tamarack walking")?;
+                let pose = index.min(2);
+                for (row, frame) in [(pose, &direction.standing), (pose + 3, walk)] {
+                    let mut crop =
+                        image::imageops::crop_imm(&poses, 0, row as u32 * 16, 16, 16).to_image();
+                    if index == 3 {
+                        image::imageops::flip_horizontal_in_place(&mut crop);
+                    }
+                    assert_eq!(
+                        pixels(&images, frame),
+                        crop,
+                        "{map} direction {index} pose {row}"
+                    );
+                }
+            }
+        }
+    }
+
+    // Feed the authored assignment directly to the field compositor without
+    // advancing any scripts, issuing inputs, or using a save.
+    let mut snapshot = shell.shell.presentation_snapshot()?;
+    snapshot.ui.text_window_open = true;
+    snapshot.ui.text = Some(shell.shell.text_snapshot("MnWReadingsText")?);
+    let pages = shell::visible_field_dialog_pages(&snapshot, &shell).context("river assignment")?;
+    ensure!(pages.len() >= 2, "missing Tamarack follow-up");
+    let mut cache = RenderedTilesetArt {
+        selected_window_frame_id: 1,
+        ..Default::default()
+    };
+    cache.northstar_windows.active = true;
+    for (page_index, page) in pages.iter().enumerate() {
+        shell.field_text_reveal = Some(VisibleFieldTextReveal {
+            text: pages.join("\u{1e}"),
+            page_index,
+            visible_chars: page.chars().count(),
+            frames_until_next_char: 0,
+        });
+        let mut world = World::new();
+        let mut queue = CommandQueue::default();
+        shell::spawn_scene_dialog(
+            &mut Commands::new(&mut queue, &world),
+            &snapshot,
+            &shell,
+            &mut cache,
+            &shell.asset_root,
+            &mut images,
+        )?;
+        queue.apply(&mut world);
+        let (illustration, sprite) = world
+            .query::<(&northstar_cast::Illustration, &Sprite)>()
+            .single(&world)
+            .context("one dialog illustration")?;
+        if page_index == 0 && shell::keepsakes_enabled(&snapshot) {
+            assert_eq!(*illustration, northstar_cast::Illustration::Memory(2));
+        } else {
+            assert_eq!(*illustration, northstar_cast::Illustration::Tamarack);
+            let image = images
+                .get(&sprite.image)
+                .context("station portrait pixels")?;
+            assert_eq!(image.data.as_ref(), Some(portrait.as_raw()));
+        }
+        if let Some(dir) = std::env::var_os("MN_LEAGUE_RENDER_DIR") {
+            let canvas = super::render_pc_audit_canvas(&mut world, &images, "assignment");
+            canvas.save(PathBuf::from(dir).join(format!("tamarack-station-{page_index}.png")))?;
         }
     }
     Ok(())
@@ -361,7 +638,10 @@ fn northstar_cast_native_welcome_and_battle_use_color_in_3d_and_classic() -> Res
     // Supply the compositor with a read-only shell. Only the two rendering
     // systems below run, with no input, simulation, or save systems.
     let shell = initialize_bevy_runtime_shell(root, game, start, BevyShellConfig::default())?;
-    check_professor_welcome(&shell)?;
+    let professor =
+        image::open(PathBuf::from(env!("OUT_DIR")).join("trainer-mn_prof_tamarack.png"))?
+            .into_rgba8();
+    check_professor_welcome(&shell, &professor)?;
     let mut app = App::new();
     let mut queue = CommandQueue::default();
     let mut images = Assets::<Image>::default();
@@ -381,13 +661,26 @@ fn northstar_cast_native_welcome_and_battle_use_color_in_3d_and_classic() -> Res
         Some(3),
     )?;
     queue.apply(app.world_mut());
-    let expected = crate::open_runtime_image(
+    let mut expected = crate::open_runtime_image(
         shell
             .asset_root
             .runtime_assets()
             .join("gfx/trainers/mn_elite_fern.color.png"),
     )?
     .into_rgba8();
+    // The first Cast pack left paper between Fern's plaits and cloak.
+    // Check the corrected outline independently of the revision matcher.
+    for (x, y) in [
+        (23, 9),
+        (24, 10),
+        (35, 14),
+        (36, 14),
+        (23, 15),
+        (24, 15),
+        (20, 16),
+    ] {
+        expected.put_pixel(x, y, image::Rgba([0; 4]));
+    }
     app.insert_resource(shell)
         .insert_resource(frame)
         .init_resource::<BattleViewStatus>()

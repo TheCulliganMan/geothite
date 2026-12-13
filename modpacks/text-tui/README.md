@@ -54,10 +54,10 @@ Run the local runtime as a stdio MCP server:
 ./target/release/geothite mcp content-packs/text-tui.crystalpack --name CHRIS
 ```
 
-Controls match the established TypeScript CLI: arrows, WASD, or HKL move;
-`Z`/`J`/Space is A; `X`/`K`/`B`/Escape is B; Enter is Start; Tab is Select;
-`Shift` + arrows sends B + direction to run; `.` waits eight frames; `R` refreshes; `?` opens help; F5 saves; and `:q!`
-then Enter quits without saving.
+Arrows, WASD or HKL move. `X`/`J`/Space is A and `Z`/`K`/`B`/Escape is B.
+Enter is Start and Backspace or Tab is Select. Use Shift + arrows to run.
+`.` waits eight frames, `R` refreshes, `?` opens help and F5 saves.
+Type `:q!` then Enter to quit without saving.
 
 ## Renderer features
 

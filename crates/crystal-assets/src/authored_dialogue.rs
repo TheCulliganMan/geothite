@@ -80,8 +80,13 @@ mod tests {
         let source: serde_json::Value =
             serde_json::from_str(include_str!("../../../planning/minnesota/story.json"))
                 .expect("canonical story JSON");
+        let request: Vec<AuthoredDialoguePage> =
+            serde_json::from_value(source["field_notes_lighthouse"].clone())
+                .expect("lighthouse request");
+        compile(&request).expect("native lighthouse request");
         for dialogue in [
             &source["dialogue_overhaul"]["texts"],
+            &source["field_notes_dialogue"],
             &source["friend_dialogue"],
             &source["boundary_calls_dialogue"],
             &source["journey_revision_dialogue"],

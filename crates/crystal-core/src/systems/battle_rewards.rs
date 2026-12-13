@@ -9,7 +9,7 @@ use crate::battle::start::{
 };
 use crate::battle::stats::BattleStatMultiplierTables;
 use crate::battle::turn::{BattleTurnError, recalculate_loaded_stats};
-use crate::models::pokemon::StatExperience;
+use crate::models::pokemon::{CalculatedStats, StatExperience};
 use crate::models::{LearnedMove, Move, Pokemon, PokemonSpecies, calculate_stats};
 use crate::random::{CrystalRandom, DividerSource};
 use crate::state::{BattleMemory, GameState, PendingMomPurchase, PendingMoveLearn};
@@ -377,6 +377,8 @@ pub struct BattleRewardRecipientOutcome {
     pub experience_awarded: i32,
     pub level_before: u8,
     pub level_after: u8,
+    /// Stored totals after this award, before later Exp. Share passes or evolution.
+    pub stats_after: CalculatedStats,
     pub learned_moves: Vec<String>,
     pub pending_move_learns: Vec<LearnedMove>,
     pub evolution: EvolutionReport,
@@ -391,15 +393,16 @@ pub struct BattlePartyEvolutionOutcome {
 
 fn recipient_reward_outcome(
     party_index: usize,
-    nickname: String,
+    pokemon: &Pokemon,
     outcome: &BattleRewardOutcome,
 ) -> BattleRewardRecipientOutcome {
     BattleRewardRecipientOutcome {
         party_index,
-        nickname,
+        nickname: pokemon.nickname.clone(),
         experience_awarded: outcome.experience_awarded,
         level_before: outcome.level_before,
         level_after: outcome.level_after,
+        stats_after: CalculatedStats::from(pokemon),
         learned_moves: outcome.learned_moves.clone(),
         pending_move_learns: outcome.pending_move_learns.clone(),
         evolution: outcome.evolution.clone(),
@@ -795,9 +798,7 @@ pub fn claim_active_trainer_battle_rewards(
             participant_index,
             state.storage.party.pokemon[participant_index]
                 .as_ref()
-                .unwrap()
-                .nickname
-                .clone(),
+                .expect("participant just received experience"),
             &participant_outcome,
         ));
         if participant_index == active_index {
@@ -862,9 +863,7 @@ pub fn claim_active_trainer_battle_rewards(
             share_index,
             state.storage.party.pokemon[share_index]
                 .as_ref()
-                .unwrap()
-                .nickname
-                .clone(),
+                .expect("party member just received shared experience"),
             &share_outcome,
         ));
     }
@@ -1196,9 +1195,7 @@ where
             participant_index,
             state.storage.party.pokemon[participant_index]
                 .as_ref()
-                .unwrap()
-                .nickname
-                .clone(),
+                .expect("participant just received experience"),
             &participant_outcome,
         ));
         if participant_index == active_index {
@@ -1260,9 +1257,7 @@ where
             share_index,
             state.storage.party.pokemon[share_index]
                 .as_ref()
-                .unwrap()
-                .nickname
-                .clone(),
+                .expect("party member just received shared experience"),
             &share_outcome,
         ));
     }
@@ -2532,7 +2527,8 @@ mod tests {
             Dv::default(),
         );
         defeated.hp = 0;
-        let bayleef = species("BAYLEEF", 141, growth_rate("GROWTH_SLOW"));
+        let mut bayleef = species("BAYLEEF", 141, growth_rate("GROWTH_SLOW"));
+        bayleef.base_stats.hp = 60;
         let species = [
             (player.species.id.clone(), player.species.clone()),
             (defeated.species.id.clone(), defeated.species.clone()),
@@ -2625,6 +2621,17 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![1_814, 1_814]
         );
+        let first = &outcome.recipient_outcomes[0];
+        let second = &outcome.recipient_outcomes[1];
+        assert_eq!((first.level_after, second.level_after), (18, 19));
+        assert!(first.stats_after.max_hp < second.stats_after.max_hp);
+        let before_evolution = outcome
+            .evolution
+            .cancel_snapshot
+            .as_deref()
+            .expect("level evolution retains the original species");
+        assert_eq!(second.stats_after, CalculatedStats::from(before_evolution));
+        assert_ne!(second.stats_after.max_hp, rewarded.max_hp);
         assert_eq!(rewarded.level, 19);
         assert_eq!(rewarded.species.id, "BAYLEEF");
         assert_eq!(outcome.evolution.target_species.as_deref(), Some("BAYLEEF"));

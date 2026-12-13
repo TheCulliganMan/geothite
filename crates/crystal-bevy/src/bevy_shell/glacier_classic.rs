@@ -621,6 +621,29 @@ mod tests {
     }
 
     #[test]
+    fn raised_stations_keep_the_classic_platform_and_forecourt_clear() {
+        for stop in [0, 2] {
+            let [west, east, row] = glacier_line::PLATFORMS[stop];
+            for cell in TRACK.iter().filter(|cell| {
+                (west * 4..east * 4).contains(&cell.x) && (row * 4..row * 4 + 8).contains(&cell.y)
+            }) {
+                assert_eq!(
+                    cell.opacity, [0; 64],
+                    "station {stop} at {},{}",
+                    cell.x, cell.y
+                );
+            }
+            // Immediately beyond the station, the approach still casts its
+            // full shadow onto the ground south of the girders.
+            let key = (row * 4 + 5, east * 4 + 3);
+            let index = TRACK
+                .binary_search_by_key(&key, |cell| (cell.y, cell.x))
+                .expect("shadow beside the station");
+            assert_eq!(TRACK[index].opacity[4 * 8], 158);
+        }
+    }
+
+    #[test]
     fn overhead_pass_covers_the_crossing_but_leaves_openings_and_the_station_free() {
         let window = Window::at("MnStCloud", 42, 0).expect("north road and platform");
         let width = CLASSIC_SCROLL_TILES_X as usize * 8;

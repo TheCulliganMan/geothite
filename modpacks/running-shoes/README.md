@@ -1,7 +1,7 @@
 # Running shoes (default)
 
 The default core modpack enables running shoes from the start, including for
-existing external crystalpacks and saves. Hold B (`X` on the graphical keyboard)
+existing external crystalpacks and saves. Hold B (`Z` on the graphical keyboard)
 and a direction to move on foot at twice walking speed. Release B to walk.
 Running is available indoors and outdoors without an item or story unlock.
 

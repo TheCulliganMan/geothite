@@ -1,0 +1,110 @@
+[
+  {
+    "number": 4, "name": "OLLIE", "trainer_class": "YOUNGSTER", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [54, 16], "facing": "LEFT",
+    "party": [["OATLET", 6]],
+    "seen": ["I shook the oats.", "Out came OATLET!"],
+    "won": ["Back in the sack!"],
+    "lost": ["What a way to", "start the day!"],
+    "after": ["I shake the sack", "to wake it up."]
+  },
+  {
+    "number": 5, "name": "ELSIE", "trainer_class": "LASS", "sprite": "SPRITE_LASS",
+    "tile": [49, 12], "facing": "DOWN",
+    "party": [["CRISPIP", 6]],
+    "seen": ["Pick an apple!", "It picked you!"],
+    "won": ["A fine pick!"],
+    "lost": ["It knows how to", "pick a battle!"],
+    "after": ["I leave a gap in", "the apple basket."]
+  },
+  {
+    "number": 6, "name": "TEO", "trainer_class": "CAMPER", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [55, 28], "facing": "LEFT",
+    "party": [["TAPDUCK", 6]],
+    "seen": ["Duck, duck...", "GRAY DUCK!"],
+    "won": ["You tagged us!", "That was fast."],
+    "lost": ["You're it!"],
+    "after": ["TAPDUCK still", "laps the shed."]
+  },
+  {
+    "number": 7, "name": "BESS", "trainer_class": "PICNICKER", "sprite": "SPRITE_LASS",
+    "tile": [53, 39], "facing": "UP",
+    "party": [["BLUESTIP", 6], ["PODLET", 6]],
+    "seen": ["My pair won first", "at the fair!"],
+    "won": ["In the cutest", "pair contest."],
+    "lost": ["Another blue", "ribbon!"],
+    "after": ["PODLET got stuck", "to the ribbon."]
+  },
+  {
+    "number": 8, "name": "LARS", "trainer_class": "HIKER", "sprite": "SPRITE_POKEFAN_M",
+    "tile": [42, 31], "facing": "LEFT",
+    "party": [["ZAPSAP", 7], ["OATLET", 6]],
+    "seen": ["See my hair?", "I hugged ZAPSAP."],
+    "won": ["It's still", "standing up!"],
+    "lost": ["We got a charge", "out of that!"],
+    "after": ["OATLET won't sit", "next to ZAPSAP."]
+  },
+  {
+    "number": 9, "name": "ALF", "trainer_class": "SCHOOLBOY", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [43, 24], "facing": "LEFT",
+    "party": [["PIPBOOM", 7]],
+    "seen": ["PIPBOOM, give me", "a drumroll!"],
+    "won": ["That's enough.", "You can stop!"],
+    "lost": ["Take a bow!"],
+    "after": ["Our school band", "needs a drummer."]
+  },
+  {
+    "number": 10, "name": "PIA", "trainer_class": "LASS", "sprite": "SPRITE_LASS",
+    "tile": [41, 16], "facing": "UP",
+    "party": [["CRISPIP", 7], ["PINIT", 7]],
+    "seen": ["An apple and a", "pine cone. Ready?"],
+    "won": ["Both rolled right", "past me!"],
+    "lost": ["We're on a roll!"],
+    "after": ["I met them here", "at the nursery."]
+  },
+  {
+    "number": 11, "name": "JEB", "trainer_class": "YOUNGSTER", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [27, 25], "facing": "UP",
+    "party": [["NIBBIN", 7]],
+    "seen": ["NIBBIN heard you", "on the bridge!"],
+    "won": ["It thought you", "had seeds."],
+    "lost": ["Sharp ears win!"],
+    "after": ["It can hear a bag", "open a mile off."]
+  },
+  {
+    "number": 12, "name": "ORLA", "trainer_class": "PICNICKER", "sprite": "SPRITE_LASS",
+    "tile": [21, 29], "facing": "UP",
+    "party": [["OATLET", 7], ["BLUESTIP", 7]],
+    "seen": ["Can you stand up", "to prairie winds?"],
+    "won": ["You can!", "There goes my hat."],
+    "lost": ["Didn't budge!"],
+    "after": ["BLUESTIP bends", "when a gust hits."]
+  },
+  {
+    "number": 13, "name": "DOT", "trainer_class": "POKEFANF", "sprite": "SPRITE_POKEFAN_F",
+    "tile": [17, 14], "facing": "UP",
+    "party": [["PODLET", 7], ["TAPDUCK", 7]],
+    "seen": ["Smile! I want a", "team photo."],
+    "won": ["TAPDUCK blinked!"],
+    "lost": ["That's a keeper!"],
+    "after": ["PODLET's in all", "my farm photos."]
+  },
+  {
+    "number": 14, "name": "VIC", "trainer_class": "CAMPER", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [13, 23], "facing": "LEFT",
+    "party": [["PINIT", 8]],
+    "seen": ["One quick match", "before we hop?"],
+    "won": ["You go first!"],
+    "lost": ["Last one down", "packs the tent!"],
+    "after": ["Hop south here", "for MANKATO."]
+  },
+  {
+    "number": 15, "name": "EDNA", "trainer_class": "POKEFANF", "sprite": "SPRITE_POKEFAN_F",
+    "tile": [3, 31], "facing": "UP",
+    "party": [["CRISPIP", 8]],
+    "seen": ["One last match", "before town!"],
+    "won": ["Give my best to", "MANKATO!"],
+    "lost": ["Still got it!"],
+    "after": ["My first win was", "on this very road."]
+  }
+]

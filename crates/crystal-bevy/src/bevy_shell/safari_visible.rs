@@ -384,7 +384,7 @@ pub(super) fn render(
     ));
     // InitBattleDisplay's native 6x6 trainer slot remains occupied throughout
     // a Safari encounter: the trainer throws, rather than sending out a partner.
-    let player_id = super::player_creator::battle_id(art, images, snapshot);
+    let player_id = super::player_creator::battle_id(art, root, images, snapshot);
     spawn_battle_trainer_marker(
         commands,
         art,

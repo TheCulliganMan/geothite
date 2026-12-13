@@ -1,11 +1,36 @@
 // Exercise only the Pokédex and Explorer in a fresh local browser context.
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 const base = new URL('/', process.argv[2] || 'http://127.0.0.1:3047');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname));
 const shell = new URL(process.env.NORTHSTAR_MOUNT === '/northstar/' ? '/northstar/' : '/', base);
-const browser = await chromium.launch({ channel: process.env.NORTHSTAR_CHROME || undefined });
+const browser = process.env.NORTHSTAR_WEBKIT === '1'
+  ? await webkit.launch()
+  : await chromium.launch({ channel: process.env.NORTHSTAR_CHROME || undefined });
+
+// A moving seek bar can outlive audible output. Sample the real full mix
+// downstream of volume control, including after the device is interrupted.
+async function checkResume(sounds, press) {
+  const play = sounds.locator('#play[aria-label=Play]');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await sounds.evaluate(() => context.suspend());
+    await play.waitFor();
+    const paused = await sounds.locator('#seek').inputValue();
+    await press(play);
+    await sounds.waitForFunction(t => document.querySelector('#seek').valueAsNumber > t + 0.1, Number(paused));
+    await sounds.evaluate(() => {
+      const meter = context.createAnalyser();
+      gain.connect(meter);
+      const samples = new Float32Array(meter.fftSize);
+      window.hasSignal = () => {
+        meter.getFloatTimeDomainData(samples);
+        return samples.some(sample => Math.abs(sample) > 0.001);
+      };
+    });
+    await sounds.waitForFunction(() => window.hasSignal());
+  }
+}
 
 async function check(mobile) {
   const context = await browser.newContext({
@@ -124,11 +149,13 @@ async function check(mobile) {
   const returned = await sounds.locator('#seek').inputValue();
   await sounds.waitForFunction(t => document.querySelector('#seek').valueAsNumber > t + 0.25, Number(returned));
   assert.equal(await sounds.locator('.playing').count(), 1);
+  await checkResume(sounds, press);
   console.log('Headwaters opening and loop return passed', mobile ? 'on solo bass' : 'in the full mix');
 
   if (iceOut) {
     const songs = catalog.filter(t => t.kind === 'music');
-    assert.equal(songs.length, firstLight ? 83 : 80);
+    const nightfall = songs.some(t => t.id === 'MUSIC_MN_MOTHLIGHT_LODGE');
+    assert.equal(songs.length, nightfall ? 84 : firstLight ? 83 : 80);
     assert.ok(songs.every(t => t.id.startsWith('MUSIC_MN_') && t.chart));
     for (const [cue, name, loops] of [
       ['KEEPSAKES_OPENING', 'Ice-Out', false],
@@ -148,6 +175,7 @@ async function check(mobile) {
         ['ARTIST_POINT', 'Harbor Lights', true],
         ['FOUR_FRONTS', 'Four Fronts', true],
       ] : []),
+      ...(nightfall ? [['MOTHLIGHT_LODGE', 'No One at the Piano', true]] : []),
     ]) {
       await page.goto(shell + '#sounds/MUSIC_MN_' + cue);
       await sounds.getByRole('heading', {name, exact: true}).first().waitFor();

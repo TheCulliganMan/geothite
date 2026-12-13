@@ -2,8 +2,11 @@
 //! north roof pitch to make a covered platform inside the original drawing.
 //! Dimensions are in source cells, measured north from the street.
 
+mod gallery;
+
 use std::f32::consts::PI;
 
+use self::gallery::Gallery;
 use super::super::{COPPER, CREAM, GOLD, IRON, OXIDE, Paint, SLATE, SPRUCE, STONE, Structure};
 use crate::city_lights;
 use crate::mesh::{self, BuildingPlacement, GridGeometry, SurfaceMeshData, atlas_art};
@@ -17,6 +20,7 @@ struct Station {
     trim: Paint,
     roof: Paint,
     dormers: &'static [f32],
+    gallery: Option<Gallery>,
 }
 
 pub(in crate::mesh) fn append(
@@ -37,18 +41,21 @@ pub(in crate::mesh) fn append(
             trim: SLATE,
             roof: [0.048, 0.188, 0.192],
             dormers: &[6.7, 9.8],
+            gallery: Some(Gallery::StCloud),
         },
         ("MnDetroitLakes", [11, 5]) => Station {
             siding: [0.094, 0.27, 0.32],
             trim: CREAM,
             roof: [0.50, 0.109, 0.049],
             dormers: &[8.95],
+            gallery: Some(Gallery::DetroitLakes),
         },
         ("MnStaplesRailJunction", [13, 7]) => Station {
             siding: OXIDE,
             trim: SPRUCE,
             roof: [0.077, 0.124, 0.166],
             dormers: &[],
+            gallery: None,
         },
         _ => return None,
     };
@@ -71,6 +78,9 @@ pub(in crate::mesh) fn append(
     station.street(&mut house, painting, site);
     station.returns(&mut house, painting, site, wall);
     station.platform(&mut house, wall);
+    if let Some(gallery) = station.gallery {
+        gallery.append(&mut house, &station, wall);
+    }
     // Preserve window emission and the Atlas models' own material tags.
     for uv in &mut house.surface.uvs[first..] {
         if *uv == [0.; 2] {
@@ -325,6 +335,7 @@ impl Station {
 #[cfg(test)]
 mod tests {
     use bevy::prelude::{Vec2, Vec3};
+    use crystal_render_api::glacier_line;
 
     use super::{ATLAS_PAINT_UV, GridGeometry, SurfaceMeshData, append, city_lights};
     use crate::mesh::northstar::{self, Landmark, Paintings};
@@ -411,12 +422,36 @@ mod tests {
             assert_eq!(mesh.textured.uvs[384], [6. / 16., 10. / 12.]);
             assert_eq!(mesh.textured.uvs[416], [4. / 16., 7. / 12.]);
             assert!(mesh.solid.uvs.contains(&ATLAS_PAINT_UV));
-            assert!(city_lights::collect(&mesh.solid).len() >= 4);
-            assert!(mesh.solid.quad_count() < 2100, "{owner} platform budget");
+            let lights = city_lights::collect(&mesh.solid);
+            assert!(lights.len() >= 4);
+            let raised = owner != "MnStaplesRailJunction";
+            let budget = if raised { 2500 } else { 2100 };
+            assert!(mesh.solid.quad_count() < budget, "{owner} platform budget");
+            if raised {
+                let index = if owner == "MnDetroitLakes" { 0 } else { 2 };
+                let rail = 4. * glacier_line::station_height(index) + 0.14;
+                let step = (rail + 0.65) * GRID.tile_height;
+                let mut ends = [false; 2];
+                for &[x, y, z] in &mesh.solid.positions {
+                    if z == -GRID.tile_height && (y - step).abs() < 0.01 {
+                        ends[usize::from(x > 48.)] = true;
+                    }
+                }
+                assert!(ends.into_iter().all(|meets| meets), "{owner} boarding edge");
+                assert!(
+                    lights.iter().any(|light| light.position.y > step),
+                    "{owner} lift"
+                );
+            }
             for surface in [&mesh.solid, &mesh.textured] {
                 for &[x, y, z] in &surface.positions {
+                    // Only the high platform and its brackets project into
+                    // the unoccupied fourth cell, clear of all train poses.
+                    let overhang = raised && (-8.0..0.).contains(&z) && (80.0..87.).contains(&y);
                     assert!(
-                        (0.0..=96.).contains(&x) && (0.0..=64.).contains(&z) && y >= 0.,
+                        (0.0..=96.).contains(&x)
+                            && ((0.0..=64.).contains(&z) || overhang)
+                            && y >= 0.,
                         "{owner} {x}/{y}/{z}"
                     );
                 }

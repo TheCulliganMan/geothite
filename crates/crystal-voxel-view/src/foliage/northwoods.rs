@@ -15,9 +15,13 @@ mod bole;
 mod broadleaf;
 mod crowns;
 mod fringe;
+mod native_crown;
 mod spray;
+mod winter;
 
 pub(crate) use fringe::CrownDetail;
+use native_crown::NativeCrown;
+use winter::Snow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -121,14 +125,21 @@ impl Tree {
             (north + south) * 0.5 + offset.y,
         );
         let shape = super::variation(at[0], at[1]);
+        let height = tile * self.height(at);
+        // Winter paint depends on each spray's slope. Subtracting endpoints
+        // in world space changes low bits of that slope when a chunk moves.
+        // Finish the normals, snow and wind around the trunk before placement.
+        let winter = matches!(self, Self::SnowPine | Self::SnowSpruce);
         let tree = Canopy {
-            root,
+            root: if winter { Vec3::ZERO } else { root },
             width: spacing * shape.width,
-            height: tile * self.height(at),
+            height,
             phase: shape.turn + shape.height * 6.8,
+            detail: NativeCrown::default(),
         };
         let first = mesh.positions.len();
-        let detail = self.append_tree(mesh, &tree, spacing);
+        let trunk_base = tree.root.y;
+        let detail = self.append_tree(mesh, tree, spacing);
         // A cantilever bends most at the tip. All coincident branch and
         // leaf vertices receive the same flex, including prototype seams.
         let stiffness = match self {
@@ -136,17 +147,25 @@ impl Tree {
             Self::SnowPine | Self::SnowSpruce | Self::Oak => 0.023,
             _ => 0.036,
         };
-        for (position, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
-            let t = ((position[1] - base) / tree.height.max(0.001)).clamp(0., 1.);
-            *uv = [
-                crate::north_light::CROWN_UV,
-                tree.height * stiffness * t * t,
-            ];
+        for (position, uv) in mesh.positions[first..]
+            .iter_mut()
+            .zip(&mut mesh.uvs[first..])
+        {
+            let t = ((position[1] - trunk_base) / height.max(0.001)).clamp(0., 1.);
+            *uv = [crate::north_light::CROWN_UV, height * stiffness * t * t];
+            if winter {
+                *position = (Vec3::from_array(*position) + root).to_array();
+            }
         }
         detail
     }
 
-    fn append_tree(self, mesh: &mut SurfaceMeshData, tree: &Canopy, spacing: f32) -> CrownDetail {
+    fn append_tree(
+        self,
+        mesh: &mut SurfaceMeshData,
+        mut tree: Canopy,
+        spacing: f32,
+    ) -> CrownDetail {
         let root = tree.root;
         tree.roots(mesh, self, spacing);
         let first = mesh.positions.len();
@@ -154,11 +173,11 @@ impl Tree {
         {
             return tree.fringe(mesh, first, self);
         }
-        self.append_native(mesh, tree, spacing);
-        CrownDetail::FullOnly
+        self.append_native(mesh, &mut tree, spacing);
+        CrownDetail::Native(tree.detail)
     }
 
-    fn append_native(self, mesh: &mut SurfaceMeshData, tree: &Canopy, spacing: f32) {
+    fn append_native(self, mesh: &mut SurfaceMeshData, tree: &mut Canopy, spacing: f32) {
         let root = tree.root;
         match self {
             Self::WhitePine | Self::SnowPine => {
@@ -195,6 +214,7 @@ struct Canopy {
     width: f32,
     height: f32,
     phase: f32,
+    detail: NativeCrown,
 }
 
 fn radial(angle: f32) -> Vec3 {
@@ -263,7 +283,7 @@ struct Bough {
 impl Bough {
     // Offset three courses around a branch. The outer leaves droop
     // between folds of new growth. Upward facets hold the snow.
-    fn append(&self, mesh: &mut SurfaceMeshData, snow: bool) {
+    fn append(&self, mesh: &mut SurfaceMeshData, snow: Option<Snow>) {
         const SIDES: u32 = 8;
         let first = mesh.positions.len() as u32;
         vertex(
@@ -287,9 +307,8 @@ impl Bough {
                 let light = (0.50 + height * 0.38 + d.z * 0.12 - d.x * 0.07 + fold).clamp(0., 1.);
                 let leaf = self.pigment * (0.31 + light * 0.93)
                     + Vec3::new(0.085, 0.045, 0.) * light * light;
-                let color = if snow {
-                    let ice = Vec3::new(0.44, 0.66, 0.81).lerp(Vec3::new(0.98, 0.99, 1.), light);
-                    leaf.lerp(ice, ((height + fold + 0.1) * 2.6).clamp(0., 1.))
+                let color = if let Some(snow) = snow {
+                    snow.paint(leaf, normal, (height + fold).max(0.))
                 } else {
                     leaf
                 };
@@ -300,8 +319,8 @@ impl Bough {
             }
         }
         let top = mesh.positions.len() as u32;
-        let sun = if snow {
-            Vec3::new(0.92, 0.98, 1.)
+        let sun = if let Some(snow) = snow {
+            snow.paint(self.pigment, Vec3::Y, 1.)
         } else {
             self.pigment * 1.25
         };
@@ -492,7 +511,7 @@ mod tests {
     }
 
     #[test]
-    fn only_atlas_conifers_have_a_distant_crown() {
+    fn every_regional_tree_has_a_distant_crown() {
         for tree in Tree::ALL {
             let mut mesh = TerrainMeshData::default();
             let detail = foliage::append_family_canopy(
@@ -504,11 +523,7 @@ mod tests {
                 [false; 4],
                 GroveFamily::Minnesota { tree, kanto: true },
             );
-            assert_eq!(
-                detail.distant(&mesh.solid).is_some(),
-                matches!(tree, Tree::AtlasSpruce | Tree::AtlasCedar),
-                "{tree:?}"
-            );
+            assert!(detail.distant(&mesh.solid).is_some(), "{tree:?}");
         }
     }
 
@@ -631,6 +646,10 @@ mod tests {
                 tree.append(&mut far, [-32., -16., 16., 32.], 7., 8., at);
                 assert_eq!(near.indices, far.indices);
                 assert_eq!(near.colors, far.colors);
+                if matches!(tree, Tree::SnowPine | Tree::SnowSpruce) {
+                    assert_eq!(near.normals, far.normals);
+                    assert_eq!(near.uvs, far.uvs);
+                }
                 assert_eq!(near.positions.len(), far.positions.len());
                 assert!(
                     near.indices.len() <= 5200 * 3,

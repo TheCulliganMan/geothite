@@ -425,6 +425,7 @@ mod source_placement_tests {
                         0xe4,
                         Some(&live.oam),
                         &[None, None],
+                        None,
                         &mut images,
                     )
                     .unwrap();

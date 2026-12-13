@@ -532,6 +532,9 @@ pub struct Pokemon {
     pub pokerus: u8,
     #[serde(default)]
     pub caught_data: Option<CaughtData>,
+    /// Item used to capture this Pokémon, independent of its current held item.
+    #[serde(skip_serializing_if = "crate::save::omit_legacy_capture_ball")]
+    pub capture_ball_id: Option<String>,
     #[serde(default)]
     pub mail: Option<MailData>,
     pub level: u8,
@@ -581,6 +584,8 @@ impl<'de> Deserialize<'de> for Pokemon {
             pokerus: u8,
             #[serde(default)]
             caught_data: Option<CaughtData>,
+            #[serde(default, deserialize_with = "crate::save::deserialize_capture_ball")]
+            capture_ball_id: Option<String>,
             #[serde(default)]
             mail: Option<MailData>,
             level: u8,
@@ -621,6 +626,7 @@ impl<'de> Deserialize<'de> for Pokemon {
             is_egg: raw.is_egg,
             pokerus: raw.pokerus,
             caught_data: raw.caught_data,
+            capture_ball_id: raw.capture_ball_id,
             mail: raw.mail,
             level: raw.level,
             hp: raw.hp,
@@ -657,6 +663,12 @@ impl<'de> Deserialize<'de> for Pokemon {
 }
 
 impl Pokemon {
+    /// Returns the original ball's item ID. Gifts and older saves use a Poké Ball.
+    #[must_use]
+    pub fn capture_ball_id(&self) -> &str {
+        self.capture_ball_id.as_deref().unwrap_or("POKE_BALL")
+    }
+
     pub fn new_for_tests(species: PokemonSpecies, level: u8, dvs: Dv) -> Self {
         let stats = calculate_stats(&species, level, dvs, StatExperience::default());
         Self {
@@ -668,6 +680,7 @@ impl Pokemon {
             is_egg: false,
             pokerus: 0,
             caught_data: None,
+            capture_ball_id: None,
             mail: None,
             level,
             hp: stats.max_hp,
@@ -725,6 +738,9 @@ impl Pokemon {
         validate_exact_text("pokemon.original_trainer_name", &self.original_trainer_name)?;
         if let Some(item) = &self.item {
             validate_exact_token("pokemon.item", item)?;
+        }
+        if let Some(ball) = &self.capture_ball_id {
+            validate_exact_token("pokemon.capture_ball_id", ball)?;
         }
         if let Some(status) = &self.status {
             validate_exact_token("pokemon.status", status)?;
@@ -989,7 +1005,7 @@ impl StatExperience {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CalculatedStats {
     pub max_hp: u16,
@@ -998,6 +1014,20 @@ pub struct CalculatedStats {
     pub speed: u16,
     pub special_attack: u16,
     pub special_defense: u16,
+}
+
+/// Copies the current totals. Newly earned stat experience may still be unapplied.
+impl From<&Pokemon> for CalculatedStats {
+    fn from(pokemon: &Pokemon) -> Self {
+        Self {
+            max_hp: pokemon.max_hp,
+            attack: pokemon.attack,
+            defense: pokemon.defense,
+            speed: pokemon.speed,
+            special_attack: pokemon.special_attack,
+            special_defense: pokemon.special_defense,
+        }
+    }
 }
 
 pub fn pokemon_species_display_name(id: &str) -> String {
@@ -1136,6 +1166,7 @@ pub fn create_pokemon_from_known_dvs(
         is_egg: false,
         pokerus: 0,
         caught_data: None,
+        capture_ball_id: None,
         mail: None,
         level,
         hp: stats.max_hp,
@@ -1532,6 +1563,22 @@ mod tests {
         .expect("explicit null item and status are valid");
         assert_eq!(explicit_nulls.item, None);
         assert_eq!(explicit_nulls.status, None);
+    }
+
+    #[test]
+    fn capture_ball_id_is_optional_in_older_pokemon_records() {
+        let mut pokemon = Pokemon::new_for_tests(chikorita(), 5, Dv::default());
+        pokemon.capture_ball_id = Some("FROST_BALL".to_owned());
+        let mut record = serde_json::to_value(&pokemon).expect("serialize Pokémon");
+        let restored: Pokemon = serde_json::from_value(record.clone()).expect("capture metadata");
+        assert_eq!(restored.capture_ball_id(), "FROST_BALL");
+
+        record
+            .as_object_mut()
+            .expect("Pokémon record")
+            .remove("capture_ball_id");
+        let legacy: Pokemon = serde_json::from_value(record).expect("legacy Pokémon");
+        assert_eq!(legacy.capture_ball_id(), "POKE_BALL");
     }
 
     #[test]

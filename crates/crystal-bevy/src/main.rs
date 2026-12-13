@@ -484,12 +484,9 @@ async fn run_browser() -> Result<()> {
     crystal_bevy::run_bevy_shell(
         asset_root,
         runtime,
-        match continue_save_path {
-            Some(save_path) => BevyShellStart::LoadSave { save_path },
-            None => BevyShellStart::Title {
-                spawn_identifier,
-                save_path: None,
-            },
+        BevyShellStart::Title {
+            spawn_identifier,
+            save_path: continue_save_path,
         },
         config,
     )

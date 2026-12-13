@@ -24,7 +24,7 @@ impl PlayerAppearance {
         self.field_pose(facing, walking, Travel::Walk, false)
     }
 
-    /// Seated 16×16 cycling pose, alternating legs and spokes.
+    /// Seated 16×16 cycling pose, alternating legs on the pedals.
     pub fn bike_sprite(&self, facing: Direction, walking: bool) -> [u8; 1024] {
         self.field_pose(facing, walking, Travel::Cycle, false)
     }
@@ -57,7 +57,7 @@ impl PlayerAppearance {
         match travel {
             Travel::Walk => canvas.walk(self, pose, step),
             Travel::Cycle => canvas.cycle_pose(self, pose, step),
-            Travel::Paddle => canvas.paddle(pose, step),
+            Travel::Paddle => canvas.canoe(pose),
         }
         if alternate && pose != Pose::Profile {
             for row in &mut canvas.0[10..] {
@@ -67,231 +67,395 @@ impl PlayerAppearance {
         canvas.jacket(self, pose, travel, 10);
         canvas.field_bag(self, pose, travel, 10);
         canvas.head(self, pose);
+        if travel == Travel::Paddle {
+            canvas.paddle(step);
+        }
         canvas.rgba(self, facing == Direction::Right)
     }
 }
 
 impl Canvas<16, 16> {
-    // There are only ten rows above the collar. Reserve a complete strip of
-    // forehead under the brim and keep the locks outside both eye columns.
+    // Each cut has its own silhouette below the brim, even with headwear.
+    // Keep the two eye anchors clear under the bangs in every direction.
     fn head(&mut self, p: &PlayerAppearance, pose: Pose) {
-        self.crown(p, pose);
-        let rows = match pose {
-            Pose::Front => [
-                "..#HssssssssH#..",
-                "..#HssssssssH#..",
-                "..#SssssssssS#..",
-                "...#ssssssss#...",
-                "....##SssS##....",
+        let rows = match (p.hair_style, pose) {
+            // Both shaved styles expose the temples and the nape.
+            (6 | 7, Pose::Front) => [
+                "..#slHHllHHsS#..",
+                "..#lssssssssS#..",
+                ".#sllsssssslsS#.",
+                ".#sSlsssssslSs#.",
+                "..##sllsslls##..",
+                "....##ssss##....",
             ],
-            Pose::Profile => [
-                "...#ssssHhhH#...",
-                "...#ssssHhhH#...",
-                "...#sssssSHH#...",
-                "...#sssssHH#....",
-                "....##ssS##.....",
+            (6 | 7, Pose::Profile) => [
+                "..#sHHHllsssS#..",
+                "..#lssssssssS#..",
+                "...#llsslssSS#..",
+                "..#llssSsSSSS#..",
+                "...#lssssSSS#...",
+                "....#sssS###....",
             ],
-            Pose::Back => [
-                "..#hhhhhhhhHH#..",
-                "..#hhhhhhhHHH#..",
-                "..#SHhhhhHHHS#..",
-                "...#HHHHHHHH#...",
-                "....##HSSH##....",
+            (6 | 7, Pose::Back) => [
+                "..#lllllssssS#..",
+                "..#lllssssssS#..",
+                ".#slssssssssSS#.",
+                ".#sSSssssssSSs#.",
+                "..##SSSSSSSS##..",
+                "....##ssss##....",
+            ],
+            // Curls
+            (1, Pose::Front) => [
+                ".#iihhHhhHhihh#.",
+                "#jhhHssHhssiihH#",
+                "#ihHlsssssslhHH#",
+                ".#hHlsssssslhH#.",
+                ".#HHslssslssHH#.",
+                "..###assssA###..",
+            ],
+            (1, Pose::Profile) => [
+                ".#iihhHhhHhihh#.",
+                "#jhhHssHhihhiih#",
+                "#ih#lssHhlshhhH#",
+                ".##lsssHssShHH#.",
+                "...#lsslsHHhHh#.",
+                "....#sssaA####..",
+            ],
+            (1, Pose::Back) => [
+                ".#iihhHhhHhihh#.",
+                "#jhhHhhHhhhhiih#",
+                "#ihhhHhhHHhhHhH#",
+                ".#hHHhhHhHHhhH#.",
+                ".#HHhhHHHHHhHH#.",
+                "..###tataaA###..",
+            ],
+            // Bob
+            (2, Pose::Front) => [
+                "..#hhhhhHhhhH#..",
+                "..#ihssHsssah#..",
+                "..#issssssssh#..",
+                "..#hssssssssh#..",
+                "..#hssllllssH#..",
+                "..#HH#ssss#Hh#..",
+            ],
+            (2, Pose::Profile) => [
+                "..#hhhhhHhhhH#..",
+                "..#ihsshaihih#..",
+                "..##lsshhhhhh#..",
+                "..#slssHhhhhh#..",
+                "...#lssHhhhhH#..",
+                "....#sss#HHHH#..",
+            ],
+            (2, Pose::Back) => [
+                "..#hhhhhHhhhH#..",
+                "..#iihhhhhhih#..",
+                "..#ihhhhhhhhh#..",
+                "..#hhhhhhhhhh#..",
+                "..#hhHhhhhHhh#..",
+                "..#HHHHHHHHHH#..",
+            ],
+            // Crop
+            (3, Pose::Front) => [
+                "..#hHhHhhHhHH#..",
+                "..#hSssHsssSH#..",
+                "..#slssssssls#..",
+                "..#slssssssls#..",
+                "...#sllsslls#...",
+                "....#assssA#....",
+            ],
+            (3, Pose::Profile) => [
+                "..#hHhHhhHhHH#..",
+                "..#hSssHhHHHH#..",
+                "...#sssHslsHH#..",
+                "..#slsssssSHH#..",
+                "...#lsslsSHH#...",
+                "....#sssaA##....",
+            ],
+            (3, Pose::Back) => [
+                "..#hhhihhhhhH#..",
+                "..#hhhhHhhHHH#..",
+                "..#shhHHHHHHs#..",
+                "..#sSHHHHHHSs#..",
+                "...#SHHSSHHS#...",
+                "....#tataaA#....",
+            ],
+            // Ponytail
+            (4, Pose::Front) => [
+                "..#hhhiHHhihHa##",
+                "..#ihssHhssHahi#",
+                ".#hHlssssssl#hh#",
+                ".#hHlssssssl#Hh#",
+                "..#hSllsslls#hh#",
+                "...##assssA####.",
+            ],
+            (4, Pose::Profile) => [
+                "..#hhhiHHhihHa##",
+                "..#ihsshhihHahi#",
+                "..##lssHhlsh#hh#",
+                "..#slssHssSH#Hh#",
+                "...#lsslsHHH#hh#",
+                "....#sssaA##.##.",
+            ],
+            (4, Pose::Back) => [
+                "..#hhHhaathHh#..",
+                "..#ihi#hhh#hh#..",
+                "..#hh#ijhhh#HH#.",
+                "..#HH#ihhhH#HH#.",
+                "...#H#hhhH##H#..",
+                "....##HhhH##....",
+            ],
+            // Braids
+            (5, Pose::Front) => [
+                "..#hhhHssHhhH#..",
+                "..#ihSssssShh#..",
+                ".#ihsssssssshH#.",
+                ".#hhsssssssshH#.",
+                "..#hsSllllssh#..",
+                ".#ihH#ssss#hhH#.",
+            ],
+            (5, Pose::Profile) => [
+                "..#hhhHhhHhhH#..",
+                "..#ihsshhhihH#..",
+                "..##lssHhlsHH#..",
+                "..#slssHssShH#..",
+                "...#lsslsHhh#...",
+                "....#sss#HihH#..",
+            ],
+            (5, Pose::Back) => [
+                "..#hhhihHhihH#..",
+                "..#ihhhhHhhhH#..",
+                ".#ihHhhHhhHHhH#.",
+                ".#hhHhhHhHHHhH#.",
+                "..#hH#HHHH#Hh#..",
+                ".#ihH#aaaa#hhH#.",
+            ],
+            // Sweep
+            (_, Pose::Front) => [
+                ".#hHhHHhHhhHh#..",
+                "#ihhHsshHsshih#.",
+                ".#hHssssssssHH#.",
+                ".#hHlsssssslHHh#",
+                "..#hSllssllsH##.",
+                "...##assssA##...",
+            ],
+            (_, Pose::Profile) => [
+                ".#hhHhHhihihhH#.",
+                ".#hHHsshjihhhh#.",
+                "..##lssHhlsHhHh#",
+                "..#lsssHssShHH#.",
+                "...#lsslsHHhhH#.",
+                "....#sssaAH##...",
+            ],
+            (_, Pose::Back) => [
+                ".#hhhhhihhhih#..",
+                "#ihhhHhhHhhhhH#.",
+                ".#hhHHihhHhHhH#.",
+                ".#hHhhHhhHHHHHh#",
+                "..#hHHH##HhHH##.",
+                "...##taaaaA##...",
             ],
         };
-        self.layer(0, 5, &rows);
-        self.locks(p.hair_style, pose);
+        self.layer(0, 4, &rows);
+        self.crown(p, pose);
+        if p.hair_style == 7 {
+            self.high_tail(p.headwear, pose);
+        }
         if pose != Pose::Back {
             self.face(p, pose);
+        }
+        if p.hair_style == 5 {
+            // The braids lie on top of the shoulders and backpack straps.
+            if pose == Pose::Profile {
+                self.layer(9, 10, &["#at#", ".#H#", "..#"]);
+            } else {
+                self.layer(2, 10, &["#ta#....#ta#", "#H#......#H#"]);
+            }
+        }
+    }
+
+    fn high_tail(&mut self, hat: u8, pose: Pose) {
+        if pose == Pose::Back {
+            self.layer(
+                6,
+                0,
+                &[
+                    ".##", "#ta#", "#ijh#", "#ihH#", ".#hhH#", "..#hH#", "...#H#", "....#",
+                ],
+            );
+            return;
+        }
+        // The fall turns inwards over the shoulder in the front view.
+        self.layer(
+            7,
+            0,
+            &[
+                ".######",
+                "#tahjih#",
+                ".##HHhih#",
+                ".....#hh#",
+                "......#h#",
+                "......#h#",
+                "......#h#",
+                "......#H#",
+            ],
+        );
+        if !matches!(hat, 1 | 2) {
+            self.layer(7, 2, &["#hH#", ".##"]);
+        }
+        if pose == Pose::Front {
+            self.layer(10, 8, &["..#hH#", ".#ihH#", ".#hh#", "#hH#", ".##"]);
+        } else {
+            self.layer(12, 8, &["#hH#", "#hH#", "###"]);
         }
     }
 
     fn crown(&mut self, p: &PlayerAppearance, pose: Pose) {
-        let rows = match (p.headwear, pose) {
-            (1, Pose::Front) => [
-                ".....######.....",
-                "....#taaaaa#....",
-                "...#taaawaaa#...",
-                "..#aaaawwwAA#...",
-                "..#ccccccccCC#..",
-            ],
-            (1, Pose::Back) => [
-                ".....######.....",
-                "....#taaaaa#....",
-                "...#taaaaaaA#...",
-                "...#aa####aA#...",
-                "..#HaccccccAH#..",
-            ],
-            (1, Pose::Profile) => [
-                ".....######.....",
-                "....#taaaaa#....",
-                "...#twaaaaaA#...",
-                "..##wwaaaaaA#...",
-                ".#vccccCCHhH#...",
-            ],
-            (2, _) => [
-                "......####......",
-                "....##ttaa##....",
-                "...#ttaaaaaA#...",
-                "..#cccccccccc#..",
-                "..#CCCCCCCCCC#..",
-            ],
-            _ => match p.hair_style {
-                1 => [
-                    "....###.###.....",
-                    "...#ihh#hhh##...",
-                    "..#iihhhhhhhH#..",
-                    ".#hhhhhhhhhhHH#.",
-                    "..#HhhHHhhHHH#..",
-                ],
-                2 => [
+        let shaved = matches!(p.hair_style, 6 | 7);
+        match (p.headwear, pose) {
+            (1, Pose::Front) => self.layer(
+                0,
+                0,
+                &[
                     ".....######.....",
-                    "....#iihhhh#....",
-                    "...#iihhhhhh#...",
-                    "..#hhhhhhhhhH#..",
-                    "..#hHHHHHHHHH#..",
+                    "...##ttwwaa##...",
+                    "..#taawggwaaA#..",
+                    "..#cvccwwccCC#..",
+                    if shaved {
+                        "...CCCCCCCCCC..."
+                    } else {
+                        "...HHHHHHHHHH..."
+                    },
                 ],
-                3 => [
-                    "......##.##.....",
-                    "....##hh#hh#....",
-                    "...#iihhhhhh#...",
-                    "...#hhhhhhhH#...",
-                    "...#HHhHHhHH#...",
-                ],
-                4 => [
-                    ".....######.....",
-                    "....#ihhhhh##...",
-                    "...#iihhhhhhh#..",
-                    "...#hhhhhhhHH#..",
-                    "..#HhhHHHHhhH#..",
-                ],
-                5 => [
-                    ".....######.....",
-                    "....#ihhHhh#....",
-                    "...#iihhHhhh#...",
-                    "..#hhhHHHhhhH#..",
-                    "..#hHHHssHHhH#..",
-                ],
-                _ => [
-                    ".....#####......",
-                    "....#ihhhh##....",
-                    "...#iihhhhhh#...",
-                    "..#iihhhhhhhh#..",
-                    "..#hhhHHssHhH#..",
-                ],
-            },
-        };
-        self.layer(0, 0, &rows);
-        if matches!(p.headwear, 0 | 3) {
-            match pose {
-                Pose::Front if p.hair_style == 0 && p.headwear == 0 => {
-                    self.layer(3, 3, &["i...HHsH..", "hh..ssss.."]);
-                }
-                Pose::Profile if p.hair_style == 0 && p.headwear == 0 => {
-                    self.layer(2, 4, &["#HsssHhhhhH#"]);
-                }
-                Pose::Back => self.layer(4, 4, &["hhhhhhhh"]),
-                Pose::Profile => self.layer(2, 4, &["#HsssHHhhh#"]),
-                Pose::Front if p.hair_style == 4 => self.layer(7, 4, &["ss"]),
-                Pose::Front => {}
-            }
-        }
-        if p.headwear == 3 {
-            self.layer(2, 3, &["#taaaaaaaaA#"]);
-            self.layer(12, 4, &[".a#", ".A#", "..#"]);
-        }
-    }
-
-    fn locks(&mut self, style: u8, pose: Pose) {
-        let side = pose == Pose::Profile;
-        // Short cuts expose the ears. Paint after the forehead and before
-        // the face, so the sideburns don't cover the eyes or the glasses.
-        if matches!(style, 0 | 3) {
-            if side {
-                self.layer(7, 5, &["HhhH", "H..H", "...H", ".HH"]);
-            } else {
-                if pose == Pose::Front {
-                    self.layer(2, 5, &["#Hh......hH#"]);
-                }
-                self.layer(
-                    1,
-                    6,
-                    &["##H........H##", "#sS........Ss#", ".##........##."],
-                );
-            }
-        }
-        match style {
-            1 => {
-                self.layer(11, 5, &["hhH#", ".H#"]);
-                if !side {
-                    self.layer(1, 5, &["#hhH", ".#H"]);
-                }
-            }
-            2 => {
-                self.layer(11, 5, &["hH#", "hH#", "hH#", "HH#", "H#", "#"]);
-                if !side {
-                    self.layer(2, 5, &["#ih", "#hh", "#hh", "#HH", ".#H", "..#"]);
-                }
-                if pose == Pose::Back {
-                    self.layer(4, 7, &["hhhhhhHH", "hhhhhHHH", "HHHHHHHH"]);
-                }
-            }
-            3 => {
-                if !side {
-                    self.layer(3, 5, &["S........S"]);
-                } else {
-                    self.layer(9, 5, &["HH#", "H#", "H#"]);
-                }
-            }
-            4 if pose == Pose::Back => self.layer(
-                5,
-                4,
-                &[".#aa#.", "#ihhh#", "#hhhH#", ".#hhH#", ".#hH#.", "..##.."],
             ),
-            4 => self.layer(11, 3, &[".##", "aah#", "#hH#", ".#h#", ".#H#", "..#"]),
-            5 => {
-                self.layer(11, 5, &["Hh#", ".h#", ".h#", "Hh#", "aA#", "H#", "#"]);
-                if !side {
-                    self.layer(
-                        0,
-                        5,
-                        &["..#hH", "..#h", "..#h", "..#hH", "..#aA", "...#H", "....#"],
-                    );
+            (1, Pose::Profile) => self.layer(
+                0,
+                0,
+                &[
+                    ".....######.....",
+                    "...##twwaaa##...",
+                    "..#ttwggaaaaA#..",
+                    if shaved {
+                        "..#vcwwcCaaAA#.."
+                    } else {
+                        "..#vcwwcCahhH#.."
+                    },
+                    if shaved {
+                        "##ccccCC........"
+                    } else {
+                        "##ccccHH........"
+                    },
+                    ".###............",
+                ],
+            ),
+            (1, Pose::Back) => self.layer(
+                0,
+                0,
+                &[
+                    ".....######.....",
+                    "...##taaaaa##...",
+                    "..#taaAAAAaAA#..",
+                    if shaved {
+                        "..#taA#ss#aaa#.."
+                    } else {
+                        "..#taA#hh#aaa#.."
+                    },
+                    "...aavvvvvcaa...",
+                ],
+            ),
+            (2, _) => self.layer(
+                0,
+                0,
+                &[
+                    ".....####.......",
+                    "....#ttaa###....",
+                    "...#taaaaaaA#...",
+                    "..#vvcccccCcC#..",
+                    "..#CcCcCcCcwC#..",
+                ],
+            ),
+            _ => {
+                let hair = match p.hair_style {
+                    6 | 7 => [
+                        "................",
+                        ".....######.....",
+                        "...##llllss##...",
+                        "..#lwwllllssS#..",
+                    ],
+                    1 => [
+                        "....###.###.....",
+                        "..##ihh#ijh##...",
+                        ".#ijhhhiihhih#..",
+                        ".#hhhihiihhhH#..",
+                    ],
+                    2 => [
+                        ".....######.....",
+                        "....#ihhhhh#....",
+                        "...#iihhhhhH#...",
+                        "..#ijiihiihhH#..",
+                    ],
+                    3 => [
+                        "......#..##.....",
+                        "....##h##hH#....",
+                        "...#ijhhihhh#...",
+                        "..#ihhihhhHhH#..",
+                    ],
+                    4 => [
+                        ".....######.....",
+                        "....#ihhhhh##...",
+                        "...#iihhiihhH#..",
+                        "..#ijhhhiihhH#..",
+                    ],
+                    5 => [
+                        ".....######.....",
+                        "....#ihhHhh#....",
+                        "...#iihhHihh#...",
+                        "..#ijhhHhhihH#..",
+                    ],
+                    _ => [
+                        ".....###...#....",
+                        "....#hhh###h#...",
+                        "...#iijhhihH#...",
+                        ".##ijjhhhhhih#..",
+                    ],
+                };
+                self.layer(0, 0, &hair);
+                if p.headwear == 3 {
+                    self.layer(2, 3, &["#ttaaaaaaaA#", "...........a#", "...........A#"]);
                 }
             }
-            _ => {}
         }
     }
 
     fn face(&mut self, p: &PlayerAppearance, pose: Pose) {
         let side = pose == Pose::Profile;
-        // Small, upright eyes stand apart from the fringe in every hat.
+        // A full upper lash, one catchlight and a dark pupil leave room
+        // for the iris even on the deepest skin tones.
         let (left, right) = match p.eyes {
-            1 => ([".#", "wE"], ["#.", "Ew"]),
-            2 => (["##", "wE"], ["##", "Ew"]),
-            3 => (["..", "##"], ["#.", "E."]),
-            4 => (["w#", ".#"], ["#w", "#."]),
-            _ if p.skin >= 4 => (["w#", ".E"], ["#w", "E."]),
-            _ => ([".#", ".E"], ["#.", "E."]),
+            1 => ([".#", "w#", ".e"], ["#.", "#w", "e."]),
+            2 => (["##", "#E", "eI"], ["##", "E#", "Ie"]),
+            3 => (["..", "##", ".."], ["##", "#w", "#e"]),
+            4 => ([".#", "#.", ".."], ["#.", ".#", ".."]),
+            _ => (["##", "w#", "e#"], ["##", "#w", "#e"]),
         };
-        if side {
-            self.layer(5, 6, &right);
-            self.layer(8, 6, &["ss", "SH"]);
-        } else {
-            self.layer(5, 6, &left);
-            self.layer(9, 6, &right);
+        if !matches!(p.glasses, 3 | 4) {
+            if side {
+                self.layer(5, 6, &right);
+            } else {
+                self.layer(5, 6, &left);
+                self.layer(9, 6, &right);
+            }
         }
-        let cheek = if side { 6 } else { 10 };
+        let cheek = if side { 7 } else { 11 };
         match p.marks {
             1 => {
-                self.layer(cheek, 8, &["S.S"]);
+                self.layer(cheek, 8, &["S"]);
                 if !side {
-                    self.layer(4, 8, &["S.S"]);
+                    self.layer(4, 8, &["S"]);
                 }
             }
             2 | 3 => {
                 let mark = if p.marks == 2 { "pp" } else { "aa" };
-                self.layer(cheek, 8, &[mark]);
+                self.layer(cheek - 1, 8, &[mark]);
                 if !side {
                     self.layer(4, 8, &[mark]);
                 }
@@ -299,32 +463,17 @@ impl Canvas<16, 16> {
             4 => self.layer(cheek, 8, &["g"]),
             _ => {}
         }
+        let (front, profile) = match p.expression {
+            1 => ("ww", "w"),
+            2 => ("S.", "S"),
+            3 => ("##", "#"),
+            4 => ("#p", "p"),
+            _ => ("..", "."),
+        };
         if side {
-            self.layer(
-                4,
-                8,
-                &[match p.expression {
-                    1 => "ww",
-                    2 => ".S",
-                    3 => "##",
-                    4 => "#p",
-                    _ if p.skin >= 4 => "#.",
-                    _ => "S.",
-                }],
-            );
+            self.layer(4, 8, &[profile]);
         } else {
-            self.layer(
-                6,
-                8,
-                &[match p.expression {
-                    1 => "SwwS",
-                    2 => ".#..",
-                    3 => "S##S",
-                    4 => ".#p.",
-                    _ if p.skin >= 4 => ".##.",
-                    _ => ".BB.",
-                }],
-            );
+            self.layer(7, 8, &[front]);
         }
         match (p.glasses, side) {
             // A single bridge leaves the nose visible and the lower rims
@@ -343,7 +492,7 @@ impl Canvas<16, 16> {
             (2, true) => self.layer(4, 5, &["nmnn", "n.wnnn", "n.wn"]),
             (3, false) => self.layer(4, 6, &["#m####m#", ".nn..nn."]),
             (3, true) => self.layer(4, 6, &["#m#nnn", "nnn"]),
-            (4, false) => self.layer(4, 6, &["#mmnnmm#", "#nnnnnn#"]),
+            (4, false) => self.layer(4, 6, &["#mmvnmm#", "#nnnnnn#"]),
             (4, true) => self.layer(4, 6, &["#mmnnn", "#nnn#"]),
             _ => {}
         }
@@ -352,80 +501,91 @@ impl Canvas<16, 16> {
     fn walk(&mut self, p: &PlayerAppearance, pose: Pose, step: bool) {
         let rows = match (pose, step) {
             (Pose::Front, false) => [
-                "...#vccaaacc#...",
-                "..#ccCccaccCc#..",
-                "..#ssCccccCss#..",
+                "...#vcctaacC#...",
+                "..#vcCcwgcCCc#..",
+                "..#ls#ccac#sS#..",
                 "...##ddDDdd##...",
-                "....#rr##rr#....",
-                "....###..###....",
+                "....#RR##RR#....",
+                ".....##..##.....",
             ],
             (Pose::Back, false) => [
-                "...#cccccccc#...",
-                "..#ccCccccCcc#..",
-                "..#ssCCCCCCss#..",
+                "...#vctaaacC#...",
+                "..#vcCccccCCc#..",
+                "..#ls#CCCC#sS#..",
                 "...##ddDDdd##...",
-                "....#rR##Rr#....",
-                "....###..###....",
+                "....#RR##RR#....",
+                ".....##..##.....",
             ],
             (Pose::Profile, false) => [
-                "....#aacccc#....",
-                "....#cCcvC#.....",
-                "....#cCssC#.....",
-                "....#dD##D#.....",
-                "...#rrR#.R#.....",
-                "...####.##......",
+                "....#taavcc#....",
+                "....#cCvcCC#....",
+                "....#c#lsC#.....",
+                "....#dd##d#.....",
+                ".....#RR##......",
+                "......##........",
             ],
             (Pose::Front, true) => [
-                "...#ccaaaaac#...",
-                "..#ssCccaccC#...",
-                "...##CcccccCc#..",
-                "...##dD#dd#ss#..",
-                "....###rrR###...",
-                ".......###......",
+                "...#vctaaacC#...",
+                "..#ls#cwgcCc#...",
+                "..#ss#ccac#cC#..",
+                "...##dD#ud#sS#..",
+                ".....###RR#.....",
+                "........##......",
             ],
             (Pose::Back, true) => [
-                "...#ccaaaacc#...",
-                "...#CccccCccC#..",
-                "..#ccCccccCss#..",
-                "..#ss#dd#Dd##...",
-                "...###Rrr###....",
-                "......###.......",
+                "...#vctaaacC#...",
+                "...#vccccCCcC#..",
+                "..#vcCCCCC#sS#..",
+                "..#ls#ud#Dd##...",
+                ".....#RR###.....",
+                "......##........",
             ],
             (Pose::Profile, true) => [
-                "....#aacccC#....",
-                "....#cccvcC#....",
-                "...#ssCcccCs#...",
-                "...#ddD##dd#....",
-                "..#rrR#..#rrR#..",
-                "..####....###...",
+                "....#taacvC#....",
+                "...#lsvvcC#.....",
+                "...#ss#ccC#.....",
+                "....#ddD#dd#....",
+                "....#RR###R#....",
+                ".....##.........",
             ],
         };
         self.layer(0, 10, &rows);
         match p.bottoms {
             1 => {
                 for ink in &mut self.0[13] {
-                    if matches!(*ink, b'd' | b'D') {
+                    if matches!(*ink, b'd' | b'D' | b'u') {
                         *ink = b's';
                     }
                 }
             }
-            2 => self.layer(4, 13, &["DddddddD"]),
-            3 => self.layer(5, 13, &["u....u"]),
+            2 => self.layer(4, 13, &["#udDddD#"]),
+            3 => {
+                for ink in &mut self.0[13] {
+                    if *ink == b'd' {
+                        *ink = b'u';
+                    }
+                }
+            }
             _ => {}
         }
+    }
+
+    fn sleeves(&mut self, build: u8, pose: Pose) {
         // Pull in the sleeve edges only. The boots, bag and collar are
         // registered to the same centre line for all three builds.
         for row in &mut self.0[10..=12] {
-            match p.build {
+            match build {
                 1 => {
                     row.copy_within(1..5, 2);
-                    // The far sleeve ends a pixel earlier in profile.
-                    let edge = if pose == Pose::Profile { 10 } else { 11 };
-                    row.copy_within(edge..15, edge - 1);
+                    if pose != Pose::Profile {
+                        row.copy_within(11..15, 10);
+                    }
                 }
                 2 => {
                     row.copy_within(2..6, 1);
-                    row.copy_within(10..14, 11);
+                    if pose != Pose::Profile {
+                        row.copy_within(10..14, 11);
+                    }
                 }
                 _ => {}
             }
@@ -436,12 +596,12 @@ impl Canvas<16, 16> {
         let side = pose == Pose::Profile;
         let x = if side { 5 } else { 6 };
         let collar = match p.jacket {
-            1 => "CaaC",
-            2 => "wccw",
-            3 => "ccac",
-            4 => "aaga",
-            5 => "Ccvc",
-            _ => "aaaa",
+            1 => "CtaC",
+            2 => "wcaq",
+            3 => "tvac",
+            4 => "tagA",
+            5 => "Cavc",
+            _ => "taaA",
         };
         self.layer(x, y, &[collar]);
         if travel != Travel::Walk {
@@ -451,12 +611,14 @@ impl Canvas<16, 16> {
             1 => self.layer(x, y + 1, &["w..w"]),
             2 if side => self.layer(x + 1, y + 1, &["w.w"]),
             2 => self.layer(4, y + 1, &["w......w"]),
-            3 => self.layer(x - 1, y + 1, &["aaaaaa"]),
+            3 if side => self.layer(x, y + 1, &["tawg"]),
+            3 => self.layer(x - 1, y + 1, &["aawgAA"]),
             4 if side => self.layer(9, y, &["cC#", "ccC#", "cccC#", "CCCCC#"]),
             4 => self.layer(1, y, &["..c........c", ".cc........cc", "#c..........c#"]),
             5 => self.layer(x, y + 1, &["..v"]),
             _ => {}
         }
+        self.sleeves(p.build, pose);
     }
 
     fn field_bag(&mut self, p: &PlayerAppearance, pose: Pose, travel: Travel, y: usize) {
@@ -465,7 +627,7 @@ impl Canvas<16, 16> {
         }
         match (pose, p.bag) {
             (Pose::Back, 0) => {
-                self.layer(5, y, &["BbbbbB", "BbbbbB", "BBBBBB"]);
+                self.layer(5, y, &["BbkbbB", "BbbbbB", "BBBBBB"]);
                 let patch = match p.emblem {
                     0 => [".g.", "ggg", ".g."],
                     1 => ["w.w", "www", ".w."],
@@ -481,7 +643,7 @@ impl Canvas<16, 16> {
                 self.layer(9, y + 1, &["bgb", "BBB"]);
             }
             (Pose::Profile, 0) if travel == Travel::Walk => {
-                self.layer(10, y - 1, &[".##", "#bb#", "#bb#", "#BB#", ".##"]);
+                self.layer(10, y - 1, &[".##", "#kb#", "#bb#", "#BB#"]);
             }
             (Pose::Profile, _) => self.layer(10, 9, &[".##", "#bb#", "#BB#"]),
             (Pose::Front, 0) => self.layer(5, y, &["b....b", "B....B"]),
@@ -497,68 +659,68 @@ impl Canvas<16, 16> {
                 9,
                 &[
                     "..##.#vcccC#....",
-                    "..#ssCccccC##...",
-                    ".#na#ccddD##nn#.",
-                    "#..a.#addA#..a.#",
+                    "..#lsCvcCcC##...",
+                    ".#na#ccduD##nn#.",
+                    "#..t.#adDA#..a.#",
                     "#.mg.#aDa.#.gm.#",
-                    ".#..#aaaAAa#..#.",
+                    ".#..#aaAAta#..#.",
                     "..###......###..",
                 ],
             );
             if step {
-                self.layer(5, 11, &["cdD", "#dd", "#rR", ".##"]);
+                self.layer(5, 11, &["cuD", "#dd", "#RR", ".##"]);
             } else {
-                self.layer(6, 12, &[".dD", ".dD", "rrR#", "###"]);
+                self.layer(6, 12, &[".dD", ".dD", ".RR#", ".##"]);
             }
         } else {
             self.layer(
                 0,
                 9,
                 &[
-                    "....#aaaaaa#....",
-                    "...#vccccccC#...",
-                    "..#ccCccccCcc#..",
-                    "..#ss######ss#..",
-                    "...#dd#mm#dd#...",
+                    "....#taaaaA#....",
+                    "...#vctaaccC#...",
+                    "..#vcCcwgcCCc#..",
+                    ".#nlsnnwgnnsSn#.",
+                    "...#dd#mq#dd#...",
                     "....###nn###....",
                     "......####......",
                 ],
             );
             if pose == Pose::Back {
-                self.layer(4, 12, &["cdD##Ddc"]);
+                self.layer(4, 12, &["cdDffDdc"]);
             }
             self.layer(
                 4,
                 13,
                 if step {
-                    &["rr....dd", "##....Rr", "......##"]
+                    &["RR....dd", "##....RR", "......##"]
                 } else {
-                    &["dd....rr", "rR....##", "##......"]
+                    &["dd....RR", "RR....##", "##......"]
                 },
             );
         }
         if p.bottoms == 1 {
             for ink in self.0[12..=13].iter_mut().flatten() {
-                if *ink == b'd' {
+                if matches!(*ink, b'd' | b'u') {
                     *ink = b's';
                 }
             }
         }
     }
 
-    fn paddle(&mut self, pose: Pose, step: bool) {
+    fn canoe(&mut self, pose: Pose) {
         if pose == Pose::Profile {
             self.layer(
                 0,
                 9,
                 &[
                     "....#aaaccC#....",
-                    "...#scccvccC#...",
-                    "##.#dddssccC#.##",
+                    "...#lcccvccC#...",
+                    "##.#uddlsccC#.##",
                     "#tg##########gt#",
-                    ".#aaaaaaaaaaaa#.",
-                    "..#AAAAAAAAAA#..",
-                    "...##########...",
+                    ".#tttaaaaaaaaA#.",
+                    "..#aaAAAAAAAA#..",
+                    ".mm##########mm.",
                 ],
             );
         } else {
@@ -568,25 +730,29 @@ impl Canvas<16, 16> {
                 &[
                     "....#aaaaaa#....",
                     "...#vccccccC#...",
-                    "..#ssccccccss#..",
-                    "..#gggggggggg#..",
-                    "...#taaaaaaA#...",
-                    "....#taaaaA#....",
-                    ".....######.....",
+                    "..#lsccccccsS#..",
+                    "..#gtggggggtg#..",
+                    "...#ttaaaaaA#...",
+                    "....#taaaAA#....",
+                    "...mm######mm...",
                 ],
             );
         }
+    }
+
+    // The leading hand and the shaft pass in front of the hull and gear.
+    fn paddle(&mut self, step: bool) {
         if step {
             self.layer(
                 8,
                 10,
-                &["#s#", ".#g#", "..#g#", "...#g#", "....#bb#", ".....##"],
+                &["#l#", ".#g#", "..#s#", "...#g#", "....#kb#", ".....##"],
             );
         } else {
             self.layer(
                 0,
                 10,
-                &[".....#s#", "....#g#", "...#g#", "..#g#", "#bb#", ".##"],
+                &[".....#l#", "....#g#", "...#s#", "..#g#", "#bk#", ".##"],
             );
         }
     }
@@ -626,6 +792,50 @@ mod tests {
                 look.cycle(1, 1);
             }
             look.cycle(0, 1);
+        }
+    }
+
+    #[test]
+    fn open_eyes_keep_both_catchlights_and_pupils_under_every_hat() {
+        let mut look = PlayerAppearance::default();
+        for _ in PlayerAppearance::CHOICES[1] {
+            for _ in PlayerAppearance::CHOICES[3] {
+                let palette = Palette::from(look);
+                let image = look.sprite(Direction::Down, false);
+                let pixels = image.as_chunks::<4>().0;
+                for (glint, pupil) in [(5, 6), (10, 9)] {
+                    assert_eq!(pixels[7 * 16 + glint], palette.pixel(b'w'), "{look:?}");
+                    assert_eq!(pixels[8 * 16 + glint], palette.pixel(b'e'), "{look:?}");
+                    for y in 6..=8 {
+                        assert_eq!(pixels[y * 16 + pupil], palette.pixel(b'#'), "{look:?}");
+                    }
+                }
+                look.cycle(3, 1);
+            }
+            look.cycle(1, 1);
+        }
+    }
+
+    #[test]
+    fn every_cut_of_clothing_keeps_two_distinct_footfalls() {
+        let mut look = PlayerAppearance::default();
+        for _ in PlayerAppearance::CHOICES[11] {
+            for _ in PlayerAppearance::CHOICES[12] {
+                for _ in PlayerAppearance::CHOICES[13] {
+                    for facing in [Direction::Down, Direction::Up] {
+                        let idle = look.sprite(facing, false);
+                        let lead = look.sprite(facing, true);
+                        let other = look.alternate_stride(facing, false);
+                        let feet = 14 * 16 * 4;
+                        assert_ne!(&idle[feet..], &lead[feet..], "{look:?} {facing:?}");
+                        assert_ne!(&lead[feet..], &other[feet..], "{look:?} {facing:?}");
+                        assert_eq!(&lead[..10 * 16 * 4], &other[..10 * 16 * 4]);
+                    }
+                    look.cycle(13, 1);
+                }
+                look.cycle(12, 1);
+            }
+            look.cycle(11, 1);
         }
     }
 

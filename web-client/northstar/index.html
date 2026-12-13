@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f1b">
 <title>North Star</title>
-<meta name="description" content="Play North Star in classic 2D or 3D. Explore the Northwoods Pokédex, listen to Pokémon cries and music, and visit the world atlas.">
+<meta name="description" content="Play North Star in your browser or download it for Linux, Steam Deck, Mac, or Windows. Explore the Northwoods Pokédex and listen to Pokémon cries and music.">
 
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="/northstar/home.css?v=20261212-pixels">
+<link rel="stylesheet" href="/northstar/home.css?v=20261212-downloads">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2372efc4' d='M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z'/%3E%3Cpath fill='%2316223a' d='M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4Z'/%3E%3Cpath fill='%23fff0a8' d='M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z'/%3E%3C/svg%3E">
 <script src="/northstar/home.js?v=20261212-views" defer></script>
 </head>
@@ -46,21 +46,40 @@
     <path fill="#fff2af" d="M7 11h4v1h1v3h-1v1H7v-1H6v-3h1zm14 0h4v1h1v3h-1v1h-4v-1h-1v-3h1ZM2 6h28v1H2Z"/>
     <path fill="#72eed4" d="M14 12h4v3h-4Z"/><path fill="#542f60" d="M8 13h2v1H8zm14 0h2v1h-2Z"/>
   </svg><span>Sounds</span></a>
-  <button id="open-menu" aria-expanded="false" aria-controls="links" aria-label="More tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5h18v2H3zM3 11h18v2H3zM3 17h18v2H3z"/></svg></button>
-  <div id="links">
-    <a href="#atlas" data-section="atlas" aria-label="Atlas"><svg viewBox="0 0 32 32" aria-hidden="true">
-    <path fill="#ffd999" d="M1 7h3V6h3V5h3v1h3v1h3v1h3V7h3V6h3V5h3V4h3v21h-3v1h-3v1h-3v1h-3v1h-3v-1h-3v-1h-3v-1H7v1H4v1H1Z"/>
-    <path fill="#df9264" d="M10 5h3v1h3v1h3v22h-3v-1h-3v-1h-3Z"/>
-    <path fill="#328da9" d="M1 19h5v-2h4v2h3v3h6v-3h3v-3h5v-2h4v4h-4v2h-4v3h-2v2h-9v-2H8v-2H6v1H1Z"/>
-    <path fill="#367556" d="M5 10h2v2h1v2h1v1H3v-1h1v-2h1Zm19-1h2v2h1v2h1v1h-6v-1h1v-2h1Z"/>
-  </svg><span>Atlas</span></a>
-    <a href="#studio" data-section="studio" aria-label="Model studio"><svg viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#4989c9" d="M2 6h20v12h-4v2h-4v2h-4v-2H6v-2H2Z"/>
-      <path fill="#80cfff" d="M2 7h10v15h-2v-2H6v-2H2Z"/>
-      <path fill="#c9faff" d="M10 2h4v2h4v2h4v2h-4v2h-4v2h-4v-2H6V8H2V6h4V4h4Z"/>
-      <path fill="#dffaff" d="M4 10h2v6H4Z"/>
-    </svg><span>Model studio</span></a>
-    <a class="guide" href="/northstar/guide.pdf" target="_blank" rel="noopener" aria-label="Player’s guide (PDF, opens in a new tab)"><span>Player’s guide</span><svg viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="M2 0h10v10h-2V4H8v2H6v2H4v2H2v2H0v-2h2V8h2V6h2V4h2V2H2Z"/></svg></a>
+  <button id="open-menu" aria-expanded="false" aria-controls="links" aria-label="Downloads">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#77e7ca" d="M10 2h4v9h4v2h-2v2h-2v2h-4v-2H8v-2H6v-2h4Z"/>
+      <path fill="currentColor" d="M2 15h3v4h14v-4h3v7H2Z"/>
+    </svg><span>Downloads</span>
+  </button>
+  <div id="links" role="group" aria-labelledby="downloads-heading">
+    <div class="downloads-info">
+      <span id="downloads-heading">Downloads</span>
+      <a href="/downloads/SHA256SUMS.txt" aria-label="SHA-256 checksums" target="_blank" rel="noopener">SHA-256</a>
+    </div>
+    <a href="/downloads/Geothite-Linux-x86_64.tar.gz" download aria-label="Download for Linux / Steam Deck (x86-64, tar.gz)">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#b5765f" d="M0 9h24v8h-2v2H2v-2H0Z"/>
+        <path fill="#ffdb96" d="M0 8h2V6h20v2h2v7h-2v2H2v-2H0Z"/>
+        <path fill="#2b3159" d="M6 7h12v9H6Zm-4 2h2v2H2zm18 0h2v2h-2zm-1 4h2v2h-2z"/>
+        <path fill="#80dbc9" d="M7 8h10v7H7Z"/><path fill="#378095" d="M7 13h2v-2h2v2h2v-1h2v1h2v2H7Z"/>
+      </svg>Linux / Steam Deck
+    </a>
+    <a href="/downloads/Geothite-macOS.zip" download aria-label="Download for Mac (offline browser app, ZIP)" title="Offline browser app for Intel and Apple Silicon Macs, macOS 12 or later">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#9591bd" d="M4 2h16v17h-2v3H6v-3H4Z"/>
+        <path fill="#f8efde" d="M4 2h15v16H4Z"/>
+        <path fill="#424060" d="M6 4h11v10H6zm7 11h4v1h-4Z"/>
+        <path fill="#81d1f0" d="M7 5h9v8H7Z"/>
+        <path fill="#22345b" d="M9 6h1v2H9Zm4 0h1v2h-1Zm-4 4h1v1h3v-1h1v1h-1v1h-3v-1H9Z"/>
+      </svg>Mac
+    </a>
+    <a href="/downloads/Geothite-Windows.zip" download aria-label="Download for Windows (ZIP)">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#bcf2ff" d="M3 3h8v8H3Z"/><path fill="#78ceff" d="M13 3h8v8h-8Z"/>
+        <path fill="#56a4ed" d="M3 13h8v8H3Z"/><path fill="#7d8ee2" d="M13 13h8v8h-8Z"/>
+      </svg>Windows
+    </a>
   </div>
 </nav>
 </header>
@@ -453,13 +472,15 @@
 </dialog>
 <dialog id="controls" aria-labelledby="rules">
 <form method="dialog"><button aria-label="Close">✕</button></form>
-<p class="eyebrow">Game controls</p><h2 id="rules">How to play</h2>
-<p>Press Z or tap A to skip the intro. Choose New Game to begin in Winona. If you have a compatible local save, the game continues automatically in this browser.</p>
+<p class="eyebrow">Default controls</p><h2 id="rules">How to play</h2>
+<p>Press X or tap A to skip the intro. Choose Continue to resume a saved game in this browser, or New Game to begin in Winona.</p>
 <dl>
 <div><dt>Move</dt><dd>WASD or arrows</dd></div>
-<div><dt>Talk or confirm</dt><dd>Z</dd></div>
-<div><dt>Back or run</dt><dd>X</dd></div>
-<div><dt>Start menu</dt><dd>Space</dd></div>
+<div><dt>Talk or confirm</dt><dd>X</dd></div>
+<div><dt>Back or run</dt><dd>Z</dd></div>
+<div><dt>Start menu</dt><dd>Enter</dd></div>
+<div><dt>Select</dt><dd>Backspace</dd></div>
+<div><dt>Open chat</dt><dd>Space</dd></div>
 <div><dt>Look around</dt><dd>Drag</dd></div>
 <div><dt>Change view</dt><dd>2D · 3D · TUI</dd></div>
 </dl>

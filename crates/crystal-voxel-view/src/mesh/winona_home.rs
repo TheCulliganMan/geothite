@@ -16,7 +16,7 @@ const LINEN: [f32; 3] = [0.92, 0.775, 0.55];
 enum Frame {
     Window,
     Picture,
-    Tapestry,
+    Railway,
 }
 
 // A shallow reveal keeps the original window art behind the sash. The
@@ -30,7 +30,7 @@ fn framed_art(
     frame: Frame,
 ) {
     let width = match frame {
-        Frame::Window | Frame::Tapestry => 4,
+        Frame::Window | Frame::Railway => 4,
         Frame::Picture => 2,
     };
     let left = 8. * offset as f32 + 1.;
@@ -41,20 +41,24 @@ fn framed_art(
         [left - 0.8, right + 0.8, 12.6, 29.4, -1., 0.2],
         WALNUT,
     );
-    for x in 0..width {
-        let a = left + x as f32 * pitch;
-        let b = a + pitch;
-        for y in 0..2 {
-            let (u, v, s, t) = g.uv(column + offset + x, row + y);
-            let high = 28.5 - y as f32 * 7.5;
-            let low = high - 7.5;
-            append_quad(
-                texture,
-                [[a, low, 0.3], [b, low, 0.3], [b, high, 0.3], [a, high, 0.3]],
-                [0., 0., 1.],
-                [[u, t], [v, t], [v, s], [u, s]],
-                [1.; 4],
-            );
+    if matches!(frame, Frame::Railway) {
+        joinery::river_print(solid, left);
+    } else {
+        for x in 0..width {
+            let a = left + x as f32 * pitch;
+            let b = a + pitch;
+            for y in 0..2 {
+                let (u, v, s, t) = g.uv(column + offset + x, row + y);
+                let high = 28.5 - y as f32 * 7.5;
+                let low = high - 7.5;
+                append_quad(
+                    texture,
+                    [[a, low, 0.3], [b, low, 0.3], [b, high, 0.3], [a, high, 0.3]],
+                    [0., 0., 1.],
+                    [[u, t], [v, t], [v, s], [u, s]],
+                    [1.; 4],
+                );
+            }
         }
     }
     for x in [left, right] {
@@ -88,7 +92,7 @@ fn place_fixture(positions: &mut [[f32; 3]], g: &GridGeometry, column: usize, ro
     }
 }
 
-// The bed fills two blocked cells below the loon picture. Draw its quilt
+// The bed fills two blocked cells below the river print. Draw its quilt
 // from the live atlas, leaving the whole south edge clear for the bedside mat.
 fn bed(mesh: &mut TerrainMeshData, g: &GridGeometry, column: usize, row: usize) {
     let solid = &mut mesh.solid;
@@ -243,14 +247,7 @@ pub(super) fn append(
     );
     // Older sheets have a computer and a plain divider at these positions.
     if atlas == "mn_echo_loft" && has_block(4, 0, 0x50) {
-        framed_art(
-            &mut rear,
-            &mut artwork,
-            g,
-            [column, row],
-            4,
-            Frame::Tapestry,
-        );
+        framed_art(&mut rear, &mut artwork, g, [column, row], 4, Frame::Railway);
         bed(mesh, g, column + 4, row + 2);
     }
     if atlas == "mn_echo_kitchen" && has_block(4, 4, 0x5e) {
@@ -424,10 +421,10 @@ mod tests {
                 ..Default::default()
             };
             assert!(append(&mut mesh, &frame, &cells, &grid));
-            // The quilt is the first surface. Its matching tapestry joins
-            // the window and picture in the camera-facing wall section.
+            // Only the quilt, window and clock sample the live sheet. The
+            // landscape above the bed is part of the solid north wall.
             let quilt = if fixture == 0x50 { 8 * 4 } else { 0 };
-            assert_eq!(mesh.textured.positions.len(), 12 * 4 + quilt * 2);
+            assert_eq!(mesh.textured.positions.len(), 12 * 4 + quilt);
             assert_eq!(mesh.textured.uvs[quilt][0], grid.uv(window + 4, 4).0);
             if fixture == 0x50 {
                 assert_eq!(mesh.textured.uvs[0][0], grid.uv(8, 6).0);

@@ -514,6 +514,18 @@ enum VisiblePokedexMode {
     New,
     Old,
     Alphabetical,
+    Caught,
+}
+
+impl VisiblePokedexMode {
+    fn index(self) -> usize {
+        match self {
+            Self::New => 0,
+            Self::Old => 1,
+            Self::Alphabetical => 2,
+            Self::Caught => 3,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Hash)]
@@ -533,14 +545,25 @@ struct VisiblePokedexControls {
     area_frames: u8,
     area_show_player: bool,
     printer_open: bool,
+    stats_open: bool,
+    stats_matchups: bool,
     unown_cursor: Option<usize>,
     return_to_start: bool,
     search_animation: Option<(u16, Vec<usize>)>,
     not_found_frames: u16,
 }
 
+impl VisiblePokedexControls {
+    fn close_stats(&mut self) -> bool {
+        self.stats_matchups = false;
+        std::mem::take(&mut self.stats_open)
+    }
+}
+
 fn move_regional_area_cursor(controls: &mut VisiblePokedexControls, delta: isize) {
-    controls.area_cursor = controls.area_cursor.saturating_add_signed(delta)
+    controls.area_cursor = controls
+        .area_cursor
+        .saturating_add_signed(delta)
         .min(controls.regional_areas.len().saturating_sub(1));
 }
 
@@ -554,14 +577,17 @@ fn visible_pokedex_number(
     species.int_id
 }
 
-fn visible_pokedex_counts(snapshot: &RuntimeShellSnapshot) -> (usize, usize) {
-    let progress = &snapshot.progression;
-    if minnesota_map_active(snapshot)
+fn regional_pokedex(snapshot: &RuntimeShellSnapshot) -> bool {
+    minnesota_map_active(snapshot)
         && snapshot
             .pokemon
             .iter()
             .any(|p| p.minnesota_dex_number.is_some())
-    {
+}
+
+fn visible_pokedex_counts(snapshot: &RuntimeShellSnapshot) -> (usize, usize) {
+    let progress = &snapshot.progression;
+    if regional_pokedex(snapshot) {
         let regional = snapshot
             .pokemon
             .iter()
@@ -577,19 +603,32 @@ fn visible_pokedex_counts(snapshot: &RuntimeShellSnapshot) -> (usize, usize) {
 }
 
 fn visible_pokedex_order(snapshot: &RuntimeShellSnapshot, mode: VisiblePokedexMode) -> Vec<usize> {
-    let regional = minnesota_map_active(snapshot)
-        && snapshot
-            .pokemon
-            .iter()
-            .any(|p| p.minnesota_dex_number.is_some());
-    let mut order: Vec<usize> = (0..snapshot.pokemon.len())
-        .filter(|&index| !regional || snapshot.pokemon[index].minnesota_dex_number.is_some())
-        .collect();
-    match mode {
-        VisiblePokedexMode::New | VisiblePokedexMode::Old if regional => {
+    let mut order: Vec<usize> = (0..snapshot.pokemon.len()).collect();
+    if regional_pokedex(snapshot) {
+        // Only the full index reserves rows for undiscovered species.
+        let progress = &snapshot.progression;
+        order.retain(|&i| {
+            let species = &snapshot.pokemon[i];
+            species.minnesota_dex_number.is_some()
+                && match mode {
+                    VisiblePokedexMode::New | VisiblePokedexMode::Alphabetical => {
+                        progress.pokedex_seen_species.contains(&species.species_id)
+                    }
+                    VisiblePokedexMode::Old => true,
+                    VisiblePokedexMode::Caught => progress
+                        .pokedex_caught_species
+                        .contains(&species.species_id),
+                }
+        });
+        if mode == VisiblePokedexMode::Alphabetical {
+            order.sort_by_key(|&i| &snapshot.pokemon[i].species_id);
+        } else {
             order.sort_by_key(|&i| snapshot.pokemon[i].minnesota_dex_number);
         }
-        VisiblePokedexMode::New => order.sort_by_key(|&i| {
+        return order;
+    }
+    match mode {
+        VisiblePokedexMode::New | VisiblePokedexMode::Caught => order.sort_by_key(|&i| {
             (
                 POKEDEX_NEW_ORDER
                     .iter()
@@ -606,14 +645,6 @@ fn visible_pokedex_order(snapshot: &RuntimeShellSnapshot, mode: VisiblePokedexMo
                     .pokedex_seen_species
                     .contains(&snapshot.pokemon[i].species_id)
             });
-            if regional {
-                order.sort_by(|&a, &b| {
-                    snapshot.pokemon[a]
-                        .species_id
-                        .cmp(&snapshot.pokemon[b].species_id)
-                });
-                return order;
-            }
             order.sort_by_key(|&i| {
                 (
                     POKEDEX_ALPHA_ORDER
@@ -639,30 +670,56 @@ fn visible_pokedex_order(snapshot: &RuntimeShellSnapshot, mode: VisiblePokedexMo
     order
 }
 
+fn regional_pokedex_active(shell: &BevyRuntimeShell) -> bool {
+    shell.shell.session().overworld().map.name.starts_with("Mn")
+        && shell
+            .shell
+            .runtime()
+            .data()
+            .minnesota_dex_members()
+            .next()
+            .is_some()
+}
+
+fn pokedex_mode_labels(shell: &BevyRuntimeShell) -> &'static [&'static str] {
+    const CLASSIC: &[&str] = &[
+        "NEW #DEX MODE",
+        "OLD #DEX MODE",
+        "A to Z MODE",
+        "UNOWN MODE",
+    ];
+    if regional_pokedex_active(shell) {
+        return &["DISCOVERIES", "FULL INDEX", "A-Z", "CAUGHT"];
+    }
+    let flags = &shell.shell.session().state().flags.engine_flags;
+    if flags.get("ENGINE_UNOWN_DEX") == Some(&true) {
+        CLASSIC
+    } else {
+        &CLASSIC[..3]
+    }
+}
+
 fn pokedex_option_entries(runtime_shell: &BevyRuntimeShell) -> Option<Vec<String>> {
     let cursor = runtime_shell.pokedex_controls.option_cursor?;
-    let mut options = vec!["NEW #DEX MODE", "OLD #DEX MODE", "A to Z MODE"];
-    if pokedex_unown_unlocked(runtime_shell) {
-        options.push("UNOWN MODE");
-    }
     Some(
-        options
-            .into_iter()
+        pokedex_mode_labels(runtime_shell)
+            .iter()
             .enumerate()
             .map(|(i, label)| format!("{}{label}", if i == cursor { ">" } else { " " }))
             .collect(),
     )
 }
 
-fn pokedex_unown_unlocked(shell: &BevyRuntimeShell) -> bool {
-    shell
-        .shell
-        .session()
-        .state()
-        .flags
-        .engine_flags
-        .get("ENGINE_UNOWN_DEX")
-        == Some(&true)
+fn regional_seen_only(snapshot: &RuntimeShellSnapshot, species_id: &str) -> bool {
+    let progress = &snapshot.progression;
+    regional_pokedex(snapshot)
+        && progress.pokedex_seen_species.contains(species_id)
+        && !progress.pokedex_caught_species.contains(species_id)
+}
+
+fn initial_pokedex_action(snapshot: &RuntimeShellSnapshot, species_id: &str) -> usize {
+    // AREA is useful immediately. PAGE becomes the default after capture.
+    usize::from(regional_seen_only(snapshot, species_id))
 }
 
 fn press_visible_pokedex_select(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
@@ -680,11 +737,7 @@ fn press_visible_pokedex_select(runtime_shell: &mut BevyRuntimeShell) -> Result<
         if runtime_shell.pokedex_controls.option_cursor.is_some() {
             None
         } else {
-            Some(match runtime_shell.pokedex_controls.mode {
-                VisiblePokedexMode::New => 0,
-                VisiblePokedexMode::Old => 1,
-                VisiblePokedexMode::Alphabetical => 2,
-            })
+            Some(runtime_shell.pokedex_controls.mode.index())
         };
     record_visible_runtime_action(runtime_shell, "pokedex:options")?;
     Ok(())
@@ -707,11 +760,48 @@ fn visible_pokedex_listing(
 }
 
 fn visible_pokedex_listing_height(shell: &BevyRuntimeShell) -> usize {
-    if shell.pokedex_controls.search_results.is_some() {
+    if shell.pokedex_controls.search_results.is_some() || regional_pokedex_active(shell) {
         4
     } else {
         7
     }
+}
+
+// The cursor stores a catalog index. Scroll tracks a row in the active order,
+// which can be much shorter than the catalog or empty before the first catch.
+fn focus_visible_pokedex_listing(
+    shell: &mut BevyRuntimeShell,
+    snapshot: &RuntimeShellSnapshot,
+    preferred: Option<usize>,
+) {
+    let order = visible_pokedex_listing(snapshot, shell);
+    let position = preferred
+        .and_then(|index| order.iter().position(|&i| i == index))
+        .unwrap_or(0);
+    let regional = regional_pokedex(snapshot);
+    if let Some(&index) = order.get(position) {
+        shell.pokedex_cursor = index;
+    } else if regional
+        && snapshot
+            .pokemon
+            .get(shell.pokedex_cursor)
+            .is_none_or(|species| species.minnesota_dex_number.is_none())
+        && let Some((_, index)) = snapshot
+            .pokemon
+            .iter()
+            .enumerate()
+            .filter_map(|(index, species)| Some((species.minnesota_dex_number?, index)))
+            .min()
+    {
+        shell.pokedex_cursor = index;
+    }
+    let height = visible_pokedex_listing_height(shell);
+    let top = if regional {
+        position.saturating_sub(height / 2)
+    } else {
+        position
+    };
+    shell.pokedex_scroll = top.min(order.len().saturating_sub(height));
 }
 
 fn press_visible_pokedex_start(shell: &mut BevyRuntimeShell) -> Result<()> {
@@ -727,7 +817,9 @@ fn press_visible_pokedex_start(shell: &mut BevyRuntimeShell) -> Result<()> {
     }
     if shell.pokedex_controls.search_cursor.take().is_none() {
         shell.pokedex_controls.search_cursor = Some(0);
-        shell.pokedex_controls.search_types = [1, 0];
+        if shell.pokedex_controls.search_types[0] == 0 || !regional_pokedex_active(shell) {
+            shell.pokedex_controls.search_types = [1, 0];
+        }
     }
     shell.pokedex_controls.search_not_found = false;
     record_visible_runtime_action(shell, "pokedex:search")
@@ -768,37 +860,90 @@ fn pokedex_search_entries(shell: &BevyRuntimeShell) -> Option<Vec<String>> {
     Some(entries)
 }
 
+fn regional_pokedex_matches(
+    snapshot: &RuntimeShellSnapshot,
+    mode: VisiblePokedexMode,
+    types: [usize; 2],
+) -> Vec<usize> {
+    // Type search always covers all discoveries. Keep alphabetical ordering
+    // when selected, otherwise list matches by regional number.
+    let order = if mode == VisiblePokedexMode::Alphabetical {
+        mode
+    } else {
+        VisiblePokedexMode::New
+    };
+    pokedex_matches(
+        snapshot,
+        order,
+        types,
+        &snapshot.progression.pokedex_seen_species,
+    )
+}
+
+fn pokedex_matches(
+    snapshot: &RuntimeShellSnapshot,
+    mode: VisiblePokedexMode,
+    types: [usize; 2],
+    eligible: &BTreeSet<String>,
+) -> Vec<usize> {
+    let mut order = visible_pokedex_order(snapshot, mode);
+    order.retain(|&i| {
+        let species = &snapshot.pokemon[i];
+        eligible.contains(&species.species_id)
+            && types.iter().all(|&kind| {
+                let name = match POKEDEX_SEARCH_TYPES[kind] {
+                    "----" => return true,
+                    "PSYCHIC" => "PSYCHIC_TYPE",
+                    name => name,
+                };
+                species.type1 == name || species.type2 == name
+            })
+    });
+    order
+}
+
 fn press_visible_pokedex_search_a(shell: &mut BevyRuntimeShell) -> Result<()> {
     match shell.pokedex_controls.search_cursor {
         Some(0 | 1) => change_visible_pokedex_search_type(shell, 1),
         Some(2) => {
             let snapshot = shell.shell.snapshot()?;
-            let results = visible_pokedex_order(&snapshot, shell.pokedex_controls.mode)
-                .into_iter()
-                .filter(|&i| {
-                    let mon = &snapshot.pokemon[i];
-                    snapshot
-                        .progression
-                        .pokedex_caught_species
-                        .contains(&mon.species_id)
-                        && shell.pokedex_controls.search_types.iter().all(|&kind| {
-                            let species_type = if kind == 11 {
-                                "PSYCHIC_TYPE"
-                            } else {
-                                POKEDEX_SEARCH_TYPES[kind]
-                            };
-                            kind == 0 || mon.type1 == species_type || mon.type2 == species_type
-                        })
-                })
-                .collect::<Vec<_>>();
-            shell.pokedex_controls.search_animation = Some((0, results));
+            let mode = shell.pokedex_controls.mode;
+            let types = shell.pokedex_controls.search_types;
+            if regional_pokedex(&snapshot) {
+                let results = regional_pokedex_matches(&snapshot, mode, types);
+                finish_visible_pokedex_search(shell, results);
+                mark_runtime_presentation_dirty(shell);
+            } else {
+                let results = pokedex_matches(
+                    &snapshot,
+                    mode,
+                    types,
+                    &snapshot.progression.pokedex_caught_species,
+                );
+                shell.pokedex_controls.search_animation = Some((0, results));
+            }
         }
         Some(3) => {
             shell.pokedex_controls.search_cursor = None;
+            shell.pokedex_controls.search_not_found = false;
         }
         _ => {}
     }
     record_visible_runtime_action(shell, "pokedex:search:confirm")
+}
+
+fn finish_visible_pokedex_search(shell: &mut BevyRuntimeShell, results: Vec<usize>) {
+    let controls = &mut shell.pokedex_controls;
+    controls.search_not_found = results.is_empty();
+    if let Some(&index) = results.first() {
+        controls.search_backup = Some((shell.pokedex_cursor, shell.pokedex_scroll));
+        shell.pokedex_cursor = index;
+        shell.pokedex_scroll = 0;
+        controls.search_results = Some(results);
+        controls.search_cursor = None;
+    } else {
+        controls.search_cursor = Some(0);
+    }
 }
 
 // Local grass habitats must appear in AREA alongside the map's fallback tables.
@@ -993,15 +1138,8 @@ fn advance_visible_pokedex_search(shell: &mut BevyRuntimeShell, frames: u32) {
     if let Some((elapsed, results)) = shell.pokedex_controls.search_animation.take() {
         let elapsed = u32::from(elapsed) + frames;
         if elapsed >= 207 {
-            if let Some(&index) = results.first() {
-                shell.pokedex_controls.search_backup =
-                    Some((shell.pokedex_cursor, shell.pokedex_scroll));
-                shell.pokedex_cursor = index;
-                shell.pokedex_scroll = 0;
-                shell.pokedex_controls.search_results = Some(results);
-                shell.pokedex_controls.search_cursor = None;
-            } else {
-                shell.pokedex_controls.search_cursor = Some(0);
+            finish_visible_pokedex_search(shell, results);
+            if shell.pokedex_controls.search_not_found {
                 shell.pokedex_controls.not_found_frames =
                     128u32.saturating_sub(elapsed - 207) as u16;
                 shell.pokedex_controls.search_not_found =

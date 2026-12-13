@@ -4200,11 +4200,15 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
         title.cursor.option_index.hash(&mut hasher);
         title.source_phase().hash(&mut hasher);
         title.source_suicune_frame().hash(&mut hasher);
-        title
-            .northstar_opening
-            .as_ref()
-            .map(northstar_opening::Opening::image_frame)
-            .hash(&mut hasher);
+        // The open menu paints ambient frames directly into its retained LCD.
+        // Keep the menu ink valid until a cursor, page or other state changes.
+        if !visible_title_main_menu_active(title) {
+            title
+                .northstar_opening
+                .as_ref()
+                .map(northstar_opening::Opening::image_frame)
+                .hash(&mut hasher);
+        }
         title.source_scx().hash(&mut hasher);
         title.source_title_timer().hash(&mut hasher);
         title.crystal_oam_target.hash(&mut hasher);
@@ -5016,15 +5020,13 @@ fn update_overworld_sprite_positions(
                     return false;
                 };
                 let from = render_tile_playfield_position(from_view_x, from_view_y);
-                let progress = visible_movement_progress_with_subframe(
+                walking_object_sprite_position(
+                    from,
+                    target,
+                    size,
                     remaining,
                     total_ticks,
                     movement_subframe,
-                );
-                overworld_sprite_position_from_base(
-                    from.0 + (target.0 - from.0) * progress,
-                    from.1 + (target.1 - from.1) * progress,
-                    size,
                 )
             } else {
                 overworld_sprite_position(view_x, view_y, size)
@@ -5468,8 +5470,7 @@ fn visible_player_playfield_position_for_duration_with_subframe(
     let (from_view_x, from_view_y) = runtime_event_view_tile(from, start_x, start_y)?;
     let from = render_tile_playfield_position(from_view_x, from_view_y);
     // Render continuously from the position before this authoritative tick
-    // toward the next one. The discrete helper below still preserves
-    // TypeScript's exact advance-before-draw samples for scripts and tests.
+    // toward the next one. A subframe of 1.0 samples the completed tick.
     let progress =
         visible_movement_progress_with_subframe(frames_remaining, total_frames, movement_subframe);
     Some((
@@ -5500,16 +5501,22 @@ fn visible_tracking_object_playfield_position(
     Some((x + camera_offset.x, y + camera_offset.y))
 }
 
-fn visible_movement_progress(frames_remaining: u8, total_frames: u8) -> f32 {
-    let total_frames = total_frames.max(1);
-    if frames_remaining == 0 {
-        return 1.0;
-    }
-    f32::from(
-        total_frames
-            .saturating_sub(frames_remaining.min(total_frames))
-            .saturating_add(1),
-    ) / f32::from(total_frames)
+// Both a full redraw and a retained transform must sample the same instant.
+// Advancing a whole tick on redraw makes the next fractional sample go backward.
+fn walking_object_sprite_position(
+    from: (f32, f32),
+    target: (f32, f32),
+    size: Vec2,
+    remaining: u8,
+    total: u8,
+    subframe: f32,
+) -> (f32, f32) {
+    let progress = visible_movement_progress_with_subframe(remaining, total, subframe);
+    overworld_sprite_position_from_base(
+        from.0 + (target.0 - from.0) * progress,
+        from.1 + (target.1 - from.1) * progress,
+        size,
+    )
 }
 
 fn visible_movement_progress_with_subframe(

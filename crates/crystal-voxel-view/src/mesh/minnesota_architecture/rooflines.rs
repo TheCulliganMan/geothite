@@ -1,6 +1,7 @@
 //! Whole roof volumes in building coordinates. The middle of each roof
 //! supports its map's existing landmark, including on connected streets.
 
+mod shakes;
 mod streets;
 
 use bevy::prelude::Vec3;
@@ -18,6 +19,7 @@ const SNOW: Paint = [0.83, 0.91, 0.98];
 #[derive(Clone, Copy)]
 enum Form {
     Pitch,
+    Shakes,
     Hip { inset: f32, run: f32 },
     Mill { west: bool },
     Loft { bays: usize },
@@ -231,6 +233,12 @@ impl Roof {
                 let rise = if market { rise * 0.86 } else { rise };
                 (Form::Hip { inset, run }, rise, cap, trim)
             }
+            // These two cabin drawings have a painted cross gable. The
+            // modeled loft already supplies it, so use continuous shakes
+            // around its valley. Other timber sites can have roof signage.
+            super::Timber if matches!(town, "MnBoundaryWaters" | "MnLeechLake") => {
+                (Form::Shakes, street.rise, SPRUCE, SLATE)
+            }
             _ => (Form::Pitch, street.rise, trim, trim),
         };
         Self {
@@ -259,7 +267,9 @@ impl Roof {
         paint: &mut SurfaceMeshData,
     ) {
         match self.form {
-            Form::Pitch => self.slopes(house, site, street, paint, [0., self.depth / 2.]),
+            Form::Pitch | Form::Shakes => {
+                self.slopes(house, site, street, paint, [0., self.depth / 2.])
+            }
             Form::Hip { inset, run } => {
                 self.slopes(house, site, street, paint, [inset, run]);
                 self.deck(house, inset, run);
@@ -321,6 +331,10 @@ impl Roof {
         let h = self.eave;
         let peak = h + self.rise;
         for rear in [false, true] {
+            if matches!(self.form, Form::Shakes) {
+                self.shakes(house, rear);
+                continue;
+            }
             let rows = if rear {
                 site.roof_rows.min(2)
             } else {

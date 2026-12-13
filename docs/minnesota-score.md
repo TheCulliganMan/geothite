@@ -10,7 +10,7 @@ sound such as **Enter Door**. Filter by category to hear related effects.
 **Play category** leaves a short pause between sounds. The heart saves a
 favorite, and the download button saves the selected sound as a WAV.
 
-In First Light, **Music** opens on **Ice-Out**, the finite film score.
+**Music** opens on **Ice-Out**, the finite film score.
 The title has its own track, **Headwaters**. Search for **Reed** to hear
 **Second Guess**, then **Dare You Twice** to hear the four notes return in battle.
 
@@ -24,6 +24,7 @@ The title has its own track, **Headwaters**. Search for **Reed** to hear
 | Josie’s battles | Hold Still! |
 | Grand Marais and the shore gate | Canvas Sails |
 | Lighthouse and artist’s house | Harbor Lights |
+| Mothlight Lodge dining room | No One at the Piano |
 | Elite Four | Four Fronts |
 | Trainer approaches | Eyes Up and Across the Tracks |
 | Legendary battles | The River Runs Both Ways |
@@ -50,6 +51,36 @@ The player disables parts that rest throughout the piece. **Loop start** skips
 the pickup. **Hear loop** auditions the seam. The film and healing tracks
 play once in the game, so their scores omit the two loop controls.
 
+## Rebuilding Nightfall
+
+Nightfall adds **No One at the Piano** in the dining room north of Grand
+Marais. Search for **Mothlight Lodge** or **Naniboujou** in Sounds. Listen
+for the four-note call from **Canvas Sails** in minor, then in reverse.
+The loft keeps **Screen Door Morning**.
+
+Use the matching standard and hosted [Voices](../planning/minnesota/STORY.md#voices)
+packs. Choose fresh ignored pack paths for `RAW` and `HOSTED` and create an
+empty external directory for `LISTEN`. Use the same release of the client
+to recognize the new save identity.
+
+```sh
+cargo build --locked -p crystal-assets --features pack-authoring --bin pack_northstar_harbor --example sound_explorer --example mothlight_session
+BIN="${CARGO_TARGET_DIR:-target}/debug"
+"$BIN/pack_northstar_harbor" --nightfall \
+  content-packs/minnesota-voices-v01.crystalpack \
+  content-packs/minnesota-voices-v01.hosted.crystalpack "$RAW" "$HOSTED"
+"$BIN/examples/sound_explorer" --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
+"$BIN/examples/mothlight_session" "$RAW" "$LISTEN/No One at the Piano.wav"
+```
+
+The Explorer plays the four-channel game version. It includes 84 tracks,
+336 isolated parts, 225 cries and 176 effects. The last command checks the
+written cue against the pack before rendering a separate ensemble performance.
+For each edition set `CRYSTAL_NIGHTFALL_PARENT` and `CRYSTAL_NIGHTFALL_TARGET`
+to matching Voices and Nightfall archives. Run
+`cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored nightfall_`
+to check the lodge, the other map cues and an isolated save upgrade.
+
 ## Rebuilding First Light
 
 Start with the standard and hosted [Friend v02 packs](game-content.md#josies-field-test).
@@ -74,6 +105,10 @@ preview, use a fresh destination.
 node tools/stage-northstar-sounds.mjs "$LISTEN/Music and Cry Explorer.html" "$PREVIEW/northstar/sounds"
 ```
 
+Staging refreshes the web player from the repository and keeps the exported
+recordings unchanged. To update a standalone offline player, rerun the Rust
+export into a fresh listening folder.
+
 Set `CRYSTAL_FIRST_LIGHT_PARENT` and `CRYSTAL_FIRST_LIGHT_TARGET` to each
 matching Friend v02 and First Light pair in turn. The ignored `prairie_score`
 test `first_light_preserves_the_campaign_and_plays_every_opening` checks
@@ -85,8 +120,10 @@ starter choices.
 For a local shell mounted at `/northstar/`, set `NORTHSTAR_MOUNT=/northstar/`
 and `NORTHSTAR_CHROME=chrome`. Run
 `node tools/northstar-dex-audio-smoke.mjs http://127.0.0.1:3003`
-with the preview's port. The browser check covers desktop and touch, including
-the score, opening playback, loop returns, move effects and Pokédex cries.
+with the preview's port. To run the same check in a Web Audio capable build
+of Playwright WebKit, set `NORTHSTAR_WEBKIT=1`. Both desktop and touch checks
+measure the audio signal after repeated interruptions and cover the score,
+opening playback, loop returns, move effects and Pokédex cries.
 
 ## Rebuilding the Ice-Out editions
 

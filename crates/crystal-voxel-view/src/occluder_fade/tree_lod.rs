@@ -1,4 +1,4 @@
-//! Shared distant pine crowns affect rendering only, never collision or reveal.
+//! Shared distant tree crowns affect rendering only, never collision or reveal.
 use super::{FadeMeshes, OccluderGroup, PreparedGroup, PreparedLeaf, SharedLeaf};
 use crate::{TerrainRevisionCache, VoxelMaterial, VoxelWorldCamera, mesh::SurfaceMeshData};
 use bevy::camera::primitives::Aabb;
@@ -35,24 +35,24 @@ pub(super) fn register(app: &mut App) {
 
 /// Attach a shared render alternative without replacing any collision surface.
 pub(crate) fn link(full: &[PreparedGroup], distant: &[PreparedGroup]) {
-    assert_eq!(full.len(), 1, "one pine prototype owns one reveal group");
+    assert_eq!(full.len(), 1, "one tree prototype owns one reveal group");
     assert_eq!(
         distant.len(),
         1,
-        "one distant crown matches one pine prototype"
+        "one distant crown matches one tree prototype"
     );
     let full = full[0]
         .opaque_leaf
         .as_ref()
         .and_then(|leaf| leaf.shared.as_ref())
-        .expect("pine opaque geometry is shared");
+        .expect("tree opaque geometry is shared");
     let distant = distant[0]
         .opaque_leaf
         .as_ref()
         .and_then(|leaf| leaf.shared.as_ref())
-        .expect("distant pine opaque geometry is shared");
+        .expect("distant tree opaque geometry is shared");
     full.lock()
-        .expect("pine geometry lock is not poisoned")
+        .expect("tree geometry lock is not poisoned")
         .distant = Some(distant.clone());
 }
 
@@ -63,7 +63,7 @@ pub(super) fn insert(entity: &mut EntityCommands, leaf: &PreparedLeaf, full: Han
     let distant = leaf.shared.as_ref().and_then(|shared| {
         shared
             .lock()
-            .expect("pine geometry lock is not poisoned")
+            .expect("tree geometry lock is not poisoned")
             .distant
             .clone()
     });
@@ -199,7 +199,7 @@ fn sync(
                 let mut shared = detail
                     .distant
                     .lock()
-                    .expect("pine geometry lock is not poisoned");
+                    .expect("tree geometry lock is not poisoned");
                 let handle = if let Some(handle) = &shared.uploaded {
                     handle.clone()
                 } else {

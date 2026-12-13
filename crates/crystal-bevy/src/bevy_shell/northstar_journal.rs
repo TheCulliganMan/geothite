@@ -231,10 +231,7 @@ impl Section {
                 page.marks = afterglow::marks(flags);
                 page
             }
-            Self::Trail if friend::field_test_due(flags, badges, &snapshot.boot.modpack_id) => {
-                friend::assignment(flags)
-            }
-            Self::Trail => trail(flags, badges),
+            Self::Trail => field_notes(flags, badges, &snapshot.boot.modpack_id),
             Self::Photos(index) => friend::page(flags, index),
             Self::Waters(index) => waters::entry(snapshot, index),
             Self::Gyms => gym_circuit(flags, badges, &snapshot.boot.modpack_id),
@@ -308,9 +305,24 @@ fn note(view: Landscape, heading: &str, lines: [&str; 4]) -> Entry {
     }
 }
 
+// Josie already has a separate page. Keep the reason for carrying the chart
+// on the first page until Ivy actually receives it, even after a field win.
+fn field_notes(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entry {
+    if flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL")
+        && friend::field_test_due(flags, badges, pack)
+    {
+        return friend::assignment(flags);
+    }
+    trail(
+        flags,
+        badges,
+        pack.split('+').any(|part| part == "northstar-voices-v1"),
+    )
+}
+
 // Read back from the furthest actual evidence. A public-road visit is never
 // treated as proof that the player spoke to someone, or finished a Gym.
-fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
+fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
     let has = |flag: &str| flags.contains(flag);
     if has("EVENT_MN_LEAGUE_RUN_ACTIVE") {
         return note(
@@ -394,9 +406,9 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
             "THE TWO TIMES",
             [
                 "TAKE ROUTE 10 TO DULUTH.",
-                "SHOW THE DEPOT TIMES TO",
-                "THE ENGINEER INSIDE THE",
-                "HARBOR WORKSHOP.",
+                "ASK THE HARBOR WORKSHOP",
+                "ENGINEER IF THE WATER",
+                "FELL WHEN THE PUMPS RAN.",
             ],
         );
     }
@@ -405,10 +417,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
             Mine,
             "A METER FOR TWO",
             [
-                "FINN GAVE YOU THE METER.",
-                "BRING IT TO THE SURVEY",
-                "DEPOT IN GRAND RAPIDS.",
-                "ASK FOR THE LOG.",
+                "WHEN DID THE PUMPS RUN?",
+                "TAKE FINN'S METER TO THE",
+                "GRAND RAPIDS SURVEY",
+                "DEPOT FOR THE LOG.",
             ],
         );
     }
@@ -445,10 +457,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
             Pines,
             "AN INDEPENDENT DATE",
             [
-                "ITASCA IS IN YOUR LOG.",
-                "BRING YOUR READING TO",
-                "THE BEMIDJI OFFICER.",
-                "RETURN VIA ROUTE 14.",
+                "BACK VIA ROUTE 14, SHOW",
+                "THE BEMIDJI OFFICER YOUR",
+                "ITASCA MARKS TO CHECK",
+                "LODE'S NUMBERS.",
             ],
         );
     }
@@ -456,12 +468,21 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
         return note(
             Pines,
             "AT THE HEADWATERS",
-            [
-                "VIA LEECH LAKE, FOLLOW",
-                "ROUTES 7 AND 8 TO BEMIDJI",
-                "THEN 14 TO ITASCA. READ",
-                "THE FOOTBRIDGE GAUGE.",
-            ],
+            if voices {
+                [
+                    "GO WEST FROM BEMIDJI",
+                    "TO LAKE ITASCA. ASK",
+                    "EITHER PERSON THERE",
+                    "FOR THE WATER READINGS.",
+                ]
+            } else {
+                [
+                    "VIA LEECH LAKE, FOLLOW",
+                    "ROUTES 7 AND 8 TO BEMIDJI",
+                    "THEN 14 TO ITASCA. READ",
+                    "THE FOOTBRIDGE GAUGE.",
+                ]
+            },
         );
     }
     if has("EVENT_MN_REED_WORKER_RELEASED") || has("EVENT_MN_DEEP_BORE_MANIFEST_READ") {
@@ -493,10 +514,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
             Pines,
             "TWO REPORTS",
             [
-                "TAKE ROUTE 6 NORTH TO",
-                "BRAINERD. TALK TO THE",
-                "RANGER BY THE FISHING",
-                "PIER ON THE BANK.",
+                "ROUTE 6 TO BRAINERD.",
+                "ASK THE RANGER AT THE",
+                "FISHING PIER WHAT SHE",
+                "SAW ON MINA'S DATE.",
             ],
         );
     }
@@ -525,7 +546,7 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
         );
     }
     if has("EVENT_MN_REED_JOINED_ICE") || has("EVENT_MN_ICE_HOLDING_POWER_OFF") {
-        return dispatch(flags);
+        return dispatch(flags, voices);
     }
     if has("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") {
         return if !badges[0] {
@@ -533,10 +554,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
                 Bluffs,
                 "THE CARE BADGE",
                 [
-                    "IVY HAS THE ORIGINALS.",
-                    "TRY THE ROCHESTER GYM.",
-                    "OPEN THE GYM PAGE FOR",
-                    "A TIP ON THE COURSE.",
+                    "BOTH RIVERS FELL AT DAWN.",
+                    "IVY LOST CONTACT WITH",
+                    "ELLIS. TRY THE ROCHESTER",
+                    "GYM BEFORE HEADING WEST.",
                 ],
             )
         } else if !badges[1] {
@@ -555,10 +576,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
                 City,
                 "WHERE IS ELLIS?",
                 [
-                    "ROUTE 3 GOES TO",
-                    "MINNEAPOLIS. FIND JO",
-                    "AT THE DISPATCH OFFICE.",
-                    "ASK ABOUT ELLIS.",
+                    "ELLIS WENT SILENT WHILE",
+                    "CALLING THE LAKE TOWNS.",
+                    "ROUTE 3 TO MINNEAPOLIS.",
+                    "JO'S SOUTH OF DISPATCH.",
                 ],
             )
         };
@@ -568,17 +589,17 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
             Bluffs,
             "IVY'S ENVELOPE",
             [
-                "TAKE ROUTE 1 TO THE",
-                "ROCHESTER CLINIC. GIVE",
-                "IVY THE ORIGINALS. REST",
-                "AT NELSON FARM EN ROUTE.",
+                "ROUTE 1 WEST. GIVE IVY",
+                "THE CHART AT ROCHESTER",
+                "CLINIC. DID HER RIVER",
+                "DROP AT DAWN TOO?",
             ],
         );
     }
     if has("EVENT_MN_STARTER_RECEIVED") {
         return note(
             Bluffs,
-            "THE ORIGINALS",
+            "THE RIVER CHART",
             [
                 "SPEAK TO TAMARACK IN",
                 "THE FIELD STATION FOR",
@@ -592,10 +613,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
             Bluffs,
             "A FIELD PARTNER",
             [
-                "VISIT TAMARACK AT THE",
-                "WINONA FIELD STATION.",
-                "CHOOSE A PARTNER FOR",
-                "YOUR FIRST TRIP.",
+                "THE RIVER LEFT NESTS",
+                "ON DRY LAND. MEET",
+                "TAMARACK AND YOUR FIRST",
+                "PAL AT THE FIELD STATION.",
             ],
         );
     }
@@ -611,16 +632,25 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
     )
 }
 
-fn dispatch(flags: &BTreeSet<String>) -> Entry {
+fn dispatch(flags: &BTreeSet<String>, voices: bool) -> Entry {
     let (heading, body) = if flags.contains("EVENT_MN_ICE_CAPTIVE_RESCUED") {
         (
             "A BROKEN RING",
-            [
-                "BACK IN DISPATCH, LOOK",
-                "AT THE DESK. SKETCH THE",
-                "STAMP ELLIS SAW ON THE",
-                "BROKEN PUMP RING.",
-            ],
+            if voices {
+                [
+                    "ASK ELLIS FOR A SKETCH",
+                    "OF THE BROKEN RING.",
+                    "HE'S HOME WITH JO JUST",
+                    "SOUTH OF RAIL DISPATCH.",
+                ]
+            } else {
+                [
+                    "BACK IN DISPATCH, LOOK",
+                    "AT THE DESK. SKETCH THE",
+                    "STAMP ELLIS SAW ON THE",
+                    "BROKEN PUMP RING.",
+                ]
+            },
         )
     } else if flags.contains("EVENT_MN_ICE_HOLDING_POWER_OFF") {
         (
@@ -985,10 +1015,10 @@ fn mail(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "DELIVERED",
             [
-                "FIVE STAMPS, ONE LETTER.",
-                "THE LAST POST MADE IT",
-                "ALL THE WAY ALONG THE",
-                "GLACIER LINE.",
+                "ELSIE'S MOM READ ALL",
+                "FIVE CARDS ON HER LAST",
+                "MAIL RUN. SHE PACKED",
+                "YOU LUNCH TO SAY THANKS.",
             ],
         )
     } else if missing.is_empty() {
@@ -996,15 +1026,15 @@ fn mail(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "READY TO SEND",
             [
-                "YOU HAVE ALL FIVE MARKS.",
-                "RETURN TO ANY RED BOX.",
-                "MAKE ROOM IN YOUR PACK",
-                "FOR THE FINAL THANKS.",
+                "ALL FIVE CARDS STAMPED!",
+                "ELSIE'S MOM LEFT YOU",
+                "LUNCH. FREE AN ITEM SLOT",
+                "AND CHECK ANY RED BOX.",
             ],
         )
     } else {
         let mut lines = [
-            "RED BOXES LEFT TO FIND".into(),
+            "RED BOXES FOR ELSIE".into(),
             String::new(),
             String::new(),
             "ANY ORDER.".into(),
@@ -1524,6 +1554,48 @@ mod tests {
     }
 
     #[test]
+    fn ivys_delivery_and_josies_field_test_have_independent_pages() {
+        let badges = [false; 8];
+        let pack = crystal_assets::northstar_friend::MANIFEST;
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_STARTER_RECEIVED".to_owned(),
+            "EVENT_MN_R01_PARCEL_RECEIVED".to_owned(),
+        ]);
+        for visit in crystal_assets::northstar_friend::STOPS.iter().take(3) {
+            let task = super::field_notes(&flags, &badges, pack);
+            native(&task);
+            assert!(
+                task.body
+                    .join(" ")
+                    .contains("DID HER RIVER DROP AT DAWN TOO?")
+            );
+            assert!(task.body.join(" ").contains("ROCHESTER CLINIC"));
+            let test = super::friend::page(&flags, 0);
+            native(&test);
+            assert_ne!(task.heading, test.heading);
+            flags.insert("EVENT_MN_DELIVERED_ROCHESTER_PARCEL".into());
+            assert_eq!(
+                super::field_notes(&flags, &badges, pack).heading,
+                test.heading
+            );
+            assert_eq!(
+                super::field_notes(&flags, &badges, "older").heading,
+                "THE CARE BADGE"
+            );
+            flags.remove("EVENT_MN_DELIVERED_ROCHESTER_PARCEL");
+            flags.insert(visit.done.into());
+        }
+        assert_eq!(
+            super::field_notes(&flags, &badges, pack).heading,
+            "IVY'S ENVELOPE"
+        );
+        flags.insert("EVENT_MN_DELIVERED_ROCHESTER_PARCEL".into());
+        let badge = super::field_notes(&flags, &badges, pack);
+        native(&badge);
+        assert_eq!(badge.heading, "THE CARE BADGE");
+    }
+
+    #[test]
     fn journal_adapts_to_incomplete_badges_and_evidence_out_of_order() {
         let mut flags = BTreeSet::new();
         let mut badges = [false; 8];
@@ -1552,11 +1624,14 @@ mod tests {
             ("LEAGUE_CHAMPION", "THE LONG WAY HOME"),
         ] {
             flags.insert(format!("EVENT_MN_{milestone}"));
-            let entry = trail(&flags, &badges);
+            let entry = trail(&flags, &badges, false);
             assert_eq!(entry.heading, expected);
             native(&entry);
             if milestone == "HEADWATERS_REPORT" {
-                assert_eq!(trail(&flags, &[false; 8]).heading, "THE SIGNED REPORT");
+                assert_eq!(
+                    trail(&flags, &[false; 8], false).heading,
+                    "THE SIGNED REPORT"
+                );
             }
         }
     }

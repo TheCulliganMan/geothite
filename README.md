@@ -13,13 +13,23 @@ water, and in battles. Party and Pokédex portraits turn in place. On desktop,
 press F3 for classic graphics. Set `GEOTHITE_REDUCED_MOTION=1` to reduce
 optional movement. The browser reads the device's reduced motion setting.
 
+For First Light, use the [native 3D build and location check](docs/game-content.md#first-light-location-check)
+with the standard Minnesota pack. The location check renders a single view
+without opening a player save.
+
 **North Star for the browser** brings the full Minnesota game, Northwoods
-Pokédex, Sound Explorer, world atlas, model studio and player’s guide
-together at `/`. Open `/#play` to start in 3D or resume a compatible
-local save in your chosen view. Open `/#play/2d` for classic graphics.
+Pokédex, Sound Explorer and [desktop downloads](#play-from-a-download)
+together at `/`. Open `/#play` for the intro and title screen. Choose
+**Continue** to resume a compatible local save or **New Game** to begin.
+The game starts in 3D by default. Open `/#play/2d` for classic graphics.
 Older `/northstar/` bookmarks redirect to the same sections.
 Switching tools keeps the same game open.
 See [local setup](docs/game-content.md#northstar-website).
+
+In the [Route 1 practice edition](docs/game-content.md#route-1-practice),
+15 trainers between Winona and Rochester bring one or two partners at
+levels 2–4. Walk up to a trainer for a battle, or pass on either side.
+Nelson Farm heals the whole team for free.
 
 **Josie's field test** starts on Route 1. Your childhood friend picks the
 starter with an advantage over yours. Meet her at Nelson Farm, beat any two
@@ -30,6 +40,9 @@ stop. Her team grows with yours through the League and a
 rematch back home. See [the Friend edition](docs/game-content.md#josies-field-test).
 
 **Northstar Sounds** has a [listening guide and offline pack instructions](docs/minnesota-score.md).
+In [Nightfall](docs/minnesota-score.md#rebuilding-nightfall), open
+`/#sounds/MUSIC_MN_MOTHLIGHT_LODGE` to hear **No One at the Piano**,
+the slow dance in the dining room north of Grand Marais.
 In [First Light](docs/minnesota-score.md#rebuilding-first-light), listen for
 Josie’s whistle in **Six Frames Left** and its return in **Hold Still!**.
 Grand Marais has **Canvas Sails**. The Elite Four share **Four Fronts**.
@@ -47,12 +60,12 @@ Name your player next, before Professor Tamarack welcomes you.
 
 Press **Start** (Enter) in the editor to see your 12-character design code,
 try on eight coordinated outfits or undo your last appearance change. Select
-**Enter Code** and use the arrows and **A** (Z) to type a code. **B** (X)
+**Enter Code** and use the arrows and **A** (X) to type a code. **B** (Z)
 erases a symbol. A valid code previews the design without changing your name,
 base or progress. Press **A** again in the editor to accept.
 
 To change an existing character, open **Start → Trainer Card** and press
-**Select** (right Shift). **A** applies the new look and **B** discards the
+**Select** (Backspace). **A** applies the new look and **B** discards the
 draft. Use the normal Save command to keep changes. Versions 24–26 keep their
 original art until edited. Version 27 preserves the original six choices and
 uses defaults for the new details. Version 28 saves need an updated client.
@@ -792,9 +805,20 @@ server. See the [text-client guide](modpacks/text-tui/README.md).
 
 #### Play from a download
 
-Choose a package for your operating system and CPU. Keep the matching
-`.sha256` file next to it. The native game, its content pack, artwork and
-license travel together. You do not need Rust or a checkout to play.
+On the North Star homepage, choose **Linux / Steam Deck**, **Mac** or
+**Windows**. Compare your file's SHA-256 with the matching line in
+**SHA-256** before extracting the archive. Each download includes the game
+and its content. You do not need Rust or a checkout to play.
+
+The Mac ZIP contains **North Star.app** for Intel and Apple Silicon. Move
+the app to Applications and open it to play offline in your default WebGL 2
+browser. It requires macOS 12 or newer. The app is ad hoc signed and has no
+Apple notarization. Saves stay in that browser profile on the Mac.
+
+On Steam Deck, extract the Linux archive in Desktop Mode and add
+`Geothite` to Steam as a non-Steam game. Use a Gamepad layout.
+
+For the native builds, including the separate macOS DMG, use these paths.
 
 | System | First launch | Save directory |
 | --- | --- | --- |
@@ -802,7 +826,7 @@ license travel together. You do not need Rust or a checkout to play.
 | macOS | Open the DMG, drag **Geothite.app** to **Applications**, then eject the DMG. | `~/Library/Application Support/Geothite/saves` |
 | Linux | Extract the tarball, enter the Geothite directory and run `./Geothite`. Run `sh ./install-menu.sh` there for an optional application-menu shortcut. | `$XDG_DATA_HOME/geothite/saves` or `~/.local/share/geothite/saves` |
 
-To check the download before opening it, run `shasum -a 256 -c` on the
+For builds supplied with individual `.sha256` files, run `shasum -a 256 -c` on the
 checksum file on macOS or `sha256sum -c` on Linux from the download directory.
 For example, in Windows PowerShell use the name of your ZIP in this check.
 
@@ -1000,16 +1024,17 @@ waterfall in `.local/loading-trace.json`; browser tracing uses
 | Action | Keyboard |
 | --- | --- |
 | Move | Arrow keys or WASD |
-| Confirm / interact (A) | `Z` |
-| Back / cancel (B) | `X` |
-| Game menu (Start) | `Space` |
+| Confirm / interact (A) | `X` |
+| Back / cancel (B), hold to run | `Z` |
+| Game menu (Start) | `Enter` |
 | Select | `Backspace` |
-| Open chat / send message | `Enter` |
+| Open chat | `Space` |
+| Send message | `Enter` |
 | Close chat | `Esc` |
 
-Rebind Chat, Start, and Select in **Personalization → Keyboard bindings**;
-**Save key bindings** keeps the choice in this browser across reloads. Chat, Start, and
-Select require different keys. Enter still sends messages while typing in chat.
+Rebind Chat, Start, and Select in **Personalization → Keyboard bindings**.
+Use a different key for each action. Previously saved choices take precedence.
+Choose **Use defaults** and **Save key bindings** to restore the layout above.
 Nearby Say messages appear briefly above the speaking trainer in 2D and 2.5D.
 Whispers and global channels stay in the chat panel.
 Phones show a D-pad, A/B, Start and Select below the game. Hold or slide on the
@@ -1040,7 +1065,7 @@ matches are temporary; players reconnect after a server restart. See
 
 ### Multiplayer
 
-In the browser, press **Enter** or tap the chat bubble to open Community.
+In the browser, press **Space** or tap the chat bubble to open Community.
 Choose **Link Club** to find someone to battle or trade with on any map.
 Trainers must be in the same world with compatible game packs.
 
@@ -1121,9 +1146,10 @@ scripts still use the shared production controller. 2D and the text client
 retain their normal tile controls. See [natural movement](modpacks/natural-movement/README.md)
 for the optional pack builder and opt-out setting.
 
-Native controls use `Enter` for Start, alongside the arrow keys, `Z`, `X`,
-and Right Shift. Hold B (`X`) with a direction to run at twice walking speed;
-[running shoes](modpacks/running-shoes/README.md) are enabled by default.
+The native graphical client uses arrows to move, `X` for A, `Z` for B,
+`Enter` for Start and `Backspace` or Right Shift for Select.
+Hold B (`Z`) with a direction to run at twice walking speed.
+[Running shoes](modpacks/running-shoes/README.md) are enabled by default.
 
 The [competitive battle mod](modpacks/competitive-battles/README.md) adds a
 physical/special category for each move, a move inspection board, and a
@@ -1157,7 +1183,7 @@ Steam Input's gamepad output; keyboard mappings remain available alongside it.
 | Toggle borderless fullscreen | X (west), or keyboard `F11` |
 | Toggle optional 2.5D view | Y (north) |
 | Steer 3D camera | Right stick (yaw and pitch), or hold either mouse button and drag |
-| Cycle close orbit / wide orbit / first person | Select / Back, or keyboard right Shift |
+| Cycle close orbit / wide orbit / first person | Select / Back, or keyboard Backspace or Right Shift |
 | Rotate 3D camera continuously | Hold LB / RB, or keyboard `Q` / `E` |
 | Zoom optional 2.5D camera out / in | LT / RT |
 

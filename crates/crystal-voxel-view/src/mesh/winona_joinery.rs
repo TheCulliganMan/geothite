@@ -9,6 +9,55 @@ const TEAL: [f32; 3] = [0.017, 0.186, 0.198];
 const BRASS: [f32; 3] = [0.916, 0.527, 0.126];
 const STEEL: [f32; 3] = [0.101, 0.128, 0.156];
 
+// A little relief print in the loft. The three coaches pass the setting
+// sun above the river, with the near shore cut from a darker layer.
+pub(super) fn river_print(out: &mut SurfaceMeshData, left: f32) {
+    let ink = [0.014, 0.049, 0.081];
+    let gold = [1., 0.79, 0.32];
+    let vermilion = [0.78, 0.092, 0.039];
+    let mut band = |[x, end]: [f32; 2],
+                    [y, low]: [f32; 2],
+                    [h, high]: [f32; 2],
+                    depth,
+                    [r, g, b]: [f32; 3]| {
+        let p = |u: f32, v: f32| [left + u, 13.5 + v, depth];
+        append_solid_quad(
+            out,
+            [p(x, y), p(end, low), p(end, high), p(x, h)],
+            [0., 0., 1.],
+            [r, g, b, 1.],
+        );
+    };
+    band([0., 30.], [4.; 2], [15.; 2], 0.27, [0.96, 0.32, 0.13]);
+    band([0., 30.], [0.; 2], [4.; 2], 0.27, TEAL);
+    for (y, h, radius) in [(7., 8., 2.), (8., 13., 3.3), (13., 14., 2.)] {
+        band([21. - radius, 21. + radius], [y; 2], [h; 2], 0.32, gold);
+    }
+    for (y, x, w) in [(1., 20., 2.), (2., 21., 3.), (3., 20., 4.)] {
+        band([x, x + w], [y; 2], [y + 0.45; 2], 0.32, BRASS);
+    }
+    for (x, h, k) in [(0., 12., 8.), (10., 8., 6.), (20., 6., 11.)] {
+        band([x, x + 10.], [4.; 2], [h, k], 0.38, [0.18, 0.31, 0.34]);
+    }
+    for x in [6., 14., 22.] {
+        band([x, x + 1.], [1.8; 2], [6.; 2], 0.43, ink);
+        band([x - 4., x], [5., 2.], [5.8, 2.8], 0.44, ink);
+        band([x + 1., x + 5.], [2., 5.], [2.8, 5.8], 0.44, ink);
+    }
+    band([0., 30.], [5.5; 2], [6.5; 2], 0.51, ink);
+    for x in [5., 11.5, 18.] {
+        band([x, x + 6.], [6.5; 2], [9.; 2], 0.57, vermilion);
+        band([x, x + 6.], [9.; 2], [9.6; 2], 0.57, ink);
+        for window in [x + 0.6, x + 2.4, x + 4.2] {
+            band([window, window + 1.2], [7.6; 2], [8.7; 2], 0.63, LINEN);
+        }
+    }
+    for (x, h) in [(2.5, 13.5), (5., 8.), (26., 9.), (28., 12.)] {
+        band([x - 1.9, x], [0.; 2], [2., h], 0.71, ink);
+        band([x, x + 1.9], [0.; 2], [h, 2.], 0.71, ink);
+    }
+}
+
 pub(super) fn curtains(out: &mut SurfaceMeshData, left: f32, right: f32) {
     block(
         out,

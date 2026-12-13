@@ -73,7 +73,7 @@ fn publish_browser_text_view(mut runtime: ResMut<BevyRuntimeShell>) {
             let yes_no_index = strict_readonly_cursor_index(&runtime.yes_no_cursor,"ui:yes-no",2).unwrap_or(0);
             view.renderer.set_selection(menu_index,yes_no_index);
             let mut text = view.renderer.render(&snapshot);
-            text.input_hints = vec![SnapshotLine { text: "Arrows/WASD move · Z confirm · X back · Start/Select: game controls".into(), kind: LineKind::Hint }];
+            text.input_hints = vec![SnapshotLine { text: "Arrows/WASD move · X confirm · Z back · Start/Select: game controls".into(), kind: LineKind::Hint }];
             let mut title = "Geothite";
             let opening = if runtime.intro_screen.is_some() { Some(format_intro_dialog(&runtime)) }
                 else if runtime.title_menu.is_some() { Some(format_title_dialog(&runtime)) }
@@ -90,7 +90,7 @@ fn publish_browser_text_view(mut runtime: ResMut<BevyRuntimeShell>) {
                         let mut lines = Vec::new();
                         push_visible_name_input_entries(&mut lines, &runtime)?;
                         title = "Name entry";
-                        text.input_hints[0].text = "Arrows/WASD move · Z = A · X = B".into();
+                        text.input_hints[0].text = "Arrows/WASD move · X = A · Z = B".into();
                         Some(lines.join("\n"))
                     } else {
                         Some(format!("{}\n{}\n{}\nCursor: {}, {}", input.label, input.value,

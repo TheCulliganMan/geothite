@@ -260,5 +260,6 @@ pub(super) fn spawn(
         },
         Transform::from_xyz(x, y, 3.9),
         SceneDialogMarker,
+        super::northstar_cast::Illustration::Memory(scene),
     ));
 }

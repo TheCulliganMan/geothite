@@ -269,7 +269,18 @@ fn render_visible_hall_of_fame_screen(
         Phase::PlayerBack | Phase::PlayerFront | Phase::OakRating | Phase::ClosingFade => {
             let female = state.player_gender == PLAYER_GENDER_FEMALE;
             let back = phase == Phase::PlayerBack;
-            let id = player_creator::portrait_id(art, images, state.player_appearance, female, back);
+            let design = art.northstar_field.portrait(
+                &shell.asset_root,
+                &shell.shell.session().overworld().map.name,
+                state.player_appearance,
+                female,
+                if back {
+                    northstar_field::Portrait::Back
+                } else {
+                    northstar_field::Portrait::Front
+                },
+            );
+            let id = player_creator::portrait_id(art, images, design, female, back);
             let key = IntroArtKey { asset_id: id.into() };
             if !art.intro_cache.contains_key(&key) {
                 let frame = load_oak_intro_frame(&shell.asset_root, id, images)?;

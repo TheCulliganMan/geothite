@@ -68,9 +68,9 @@ try {
   await unlock();
   if (mode === 'skip') {
     await frame.waitForFunction(() => window.playback.some(c => c.frames === 1653911));
-    await page.keyboard.down('z');
+    await page.keyboard.down('x');
     await page.waitForTimeout(120);
-    await page.keyboard.up('z');
+    await page.keyboard.up('x');
   }
   await frame.waitForFunction(() => window.playback.some(c => c.frames === 1417639),
     null, { polling: 200, timeout: 110000 });

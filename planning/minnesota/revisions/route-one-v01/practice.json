@@ -1,0 +1,110 @@
+[
+  {
+    "number": 4, "name": "KIT", "trainer_class": "YOUNGSTER", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [58, 25], "facing": "LEFT",
+    "party": [["PODLET", 2]],
+    "seen": ["First trip out?", "Mine too!"],
+    "won": ["We did it!", "A whole battle!"],
+    "lost": ["That was my first", "win!"],
+    "after": ["NELSON FARM heals", "teams for free."]
+  },
+  {
+    "number": 5, "name": "LIV", "trainer_class": "LASS", "sprite": "SPRITE_LASS",
+    "tile": [53, 26], "facing": "UP",
+    "party": [["PINIT", 3]],
+    "seen": ["PINIT, eyes up!", "That's our cue."],
+    "won": ["We missed the cue", "again."],
+    "lost": ["Right on cue!"],
+    "after": ["The farm is north", "past the grass."]
+  },
+  {
+    "number": 6, "name": "NICO", "trainer_class": "BUG_CATCHER", "sprite": "SPRITE_BUG_CATCHER",
+    "tile": [53, 18], "facing": "LEFT",
+    "party": [["TESSLARV", 3]],
+    "seen": ["Watch TESSLARV", "spin a line!"],
+    "won": ["It's tied my", "shoes together."],
+    "lost": ["What a catch!"],
+    "after": ["The farmer heals", "your whole team."]
+  },
+  {
+    "number": 7, "name": "BEA", "trainer_class": "POKEFANF", "sprite": "SPRITE_POKEFAN_F",
+    "tile": [47, 22], "facing": "RIGHT",
+    "party": [["TAPDUCK", 3]],
+    "seen": ["I taught TAPDUCK", "to count to two."],
+    "won": ["One, two...", "Back in the BALL!"],
+    "lost": ["Two feet, one win!"],
+    "after": ["Every third step", "is a little hop."]
+  },
+  {
+    "number": 8, "name": "LEN", "trainer_class": "BUG_CATCHER", "sprite": "SPRITE_BUG_CATCHER",
+    "tile": [49, 32], "facing": "LEFT",
+    "party": [["RUSTLEBEE", 3]],
+    "seen": ["Hear that buzz?", "We're ready!"],
+    "won": ["Oh! That's my", "phone."],
+    "lost": ["Hear us now?"],
+    "after": ["RUSTLEBEE hums", "in its sleep."]
+  },
+  {
+    "number": 9, "name": "IDA", "trainer_class": "PICNICKER", "sprite": "SPRITE_LASS",
+    "tile": [42, 31], "facing": "LEFT",
+    "party": [["PINIT", 3], ["PODLET", 3]],
+    "seen": ["Two little buds.", "One practice bout!"],
+    "won": ["My buds need a", "water break."],
+    "lost": ["Both still fresh!"],
+    "after": ["I keep two cups", "in my picnic bag."]
+  },
+  {
+    "number": 10, "name": "GUS", "trainer_class": "HIKER", "sprite": "SPRITE_POKEFAN_M",
+    "tile": [40, 25], "facing": "LEFT",
+    "party": [["DRIPTIP", 4]],
+    "seen": ["I sat on a rock.", "It followed me."],
+    "won": ["Come on, DRIPTIP.", "Let's take five."],
+    "lost": ["Solid as a rock!"],
+    "after": ["Now I check each", "rock twice."]
+  },
+  {
+    "number": 11, "name": "ROSA", "trainer_class": "LASS", "sprite": "SPRITE_LASS",
+    "tile": [41, 15], "facing": "LEFT",
+    "party": [["TAPDUCK", 4]],
+    "seen": ["Keep it down?", "TAPDUCK can't."],
+    "won": ["Even the bluffs", "quack back."],
+    "lost": ["That's our cheer!"],
+    "after": ["I heard an echo.", "So did TAPDUCK."]
+  },
+  {
+    "number": 12, "name": "HAL", "trainer_class": "BUG_CATCHER", "sprite": "SPRITE_BUG_CATCHER",
+    "tile": [28, 24], "facing": "RIGHT",
+    "party": [["TESSLARV", 3], ["RUSTLEBEE", 4]],
+    "seen": ["I've got a pair", "from one leaf!"],
+    "won": ["You shook us off!"],
+    "lost": ["Good teamwork!"],
+    "after": ["Look under leaves", "after it rains."]
+  },
+  {
+    "number": 13, "name": "SAM", "trainer_class": "CAMPER", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [23, 20], "facing": "RIGHT",
+    "party": [["NIBBIN", 3], ["PINIT", 4]],
+    "seen": ["No tent poles?", "Time to train!"],
+    "won": ["Back to looking", "for those poles."],
+    "lost": ["Who needs a tent?"],
+    "after": ["NIBBIN buried the", "poles by my pack."]
+  },
+  {
+    "number": 14, "name": "MAE", "trainer_class": "PICNICKER", "sprite": "SPRITE_LASS",
+    "tile": [18, 28], "facing": "RIGHT",
+    "party": [["PODLET", 4], ["TAPDUCK", 4]],
+    "seen": ["Our picnic race", "ends with a bout."],
+    "won": ["You get the last", "piece of pie."],
+    "lost": ["We win the pie!"],
+    "after": ["It's rhubarb.", "I grew it myself."]
+  },
+  {
+    "number": 15, "name": "ART", "trainer_class": "SCHOOLBOY", "sprite": "SPRITE_YOUNGSTER",
+    "tile": [5, 22], "facing": "DOWN",
+    "party": [["TESSLARV", 4], ["NIBBIN", 4]],
+    "seen": ["One last drill", "before the GYM?"],
+    "won": ["I'd say you're", "ready for town."],
+    "lost": ["Let's try again", "after a rest."],
+    "after": ["Heal in ROCHESTER", "before the GYM."]
+  }
+]

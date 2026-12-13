@@ -3021,6 +3021,8 @@ fn replace_visible_pending_move_learn(runtime_shell: &mut BevyRuntimeShell) -> R
         Some(&replaced_move_name),
         &resolution.learned_move,
     )?;
+    runtime_shell.move_learn_result = Some(pending.clone());
+    mark_runtime_snapshot_dirty(runtime_shell);
     push_visible_deferred_evolution_events(
         runtime_shell,
         outcome.deferred_evolution.as_ref(),

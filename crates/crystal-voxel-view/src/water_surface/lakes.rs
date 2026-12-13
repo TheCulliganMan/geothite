@@ -1,10 +1,58 @@
 //! Minnesota water takes its light from the live palette. The basin sets the
 //! absorption of that light and the amount of open water exposed to wind.
 
-use bevy::prelude::{Vec3, Vec4};
+use bevy::prelude::{IVec2, Vec3, Vec4};
+use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use crate::minnesota;
 use crate::minnesota::habitat::Habitat;
+
+/// Authored Headwaters pier panels in movement coordinates, shore to tip.
+/// Each panel spans four source cells. The decking and optics share this run.
+pub(crate) fn fishing_pier(map: &str) -> &'static [[i32; 2]] {
+    match map {
+        "MnMilleLacs" => &[[20, 22], [22, 22], [24, 22], [26, 22], [28, 22]],
+        "MnLeechLake" => &[[34, 20], [36, 20], [38, 20], [40, 20]],
+        _ => &[],
+    }
+}
+
+/// A promenade panel needs all sixteen dry cells on its owning map.
+pub(crate) fn supports_panel(frame: &VisualWorldFrame, tile: &VisualTile) -> bool {
+    let map = frame.map_id.as_ref();
+    frame.source_map_at(tile.column, tile.row) == map
+        && !crate::cave_water::live_outdoor_water(tile, map)
+        && !matches!(tile.source.metatile_id, 0x35 | 0x76 | 0x79 | 0x7a)
+}
+
+// The vertical cedar fascia stops waves but doesn't create a sandbar.
+// Keep its contact channel intact and take depth from the real lake bank.
+pub(super) fn pier_depth(
+    frame: &VisualWorldFrame,
+    cells: &[Option<&VisualTile>],
+    land: &mut [f32],
+) {
+    let cols = frame.grid_size.x as usize;
+    let width = cols * super::SAMPLES;
+    for &parcel in fishing_pier(&frame.map_id) {
+        let local = IVec2::from_array(parcel) * 2 - frame.grid_origin;
+        let (Ok(x), Ok(y)) = (usize::try_from(local.x), usize::try_from(local.y)) else {
+            continue;
+        };
+        if x + 4 > cols || y + 4 > frame.grid_size.y as usize {
+            continue;
+        }
+        if !(0..16).all(|i| {
+            cells[(y + i / 4) * cols + x + i % 4].is_some_and(|tile| supports_panel(frame, tile))
+        }) {
+            continue;
+        }
+        for row in y * super::SAMPLES..(y + 4) * super::SAMPLES {
+            let start = row * width + x * super::SAMPLES;
+            land[start..start + 4 * super::SAMPLES].fill(super::REACH);
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(crate) enum Basin {

@@ -1,7 +1,5 @@
 //! Garden plots along Minnesota streets, St Paul's civic walk and Moorhead's nursery.
 
-use std::f32::consts::TAU;
-
 use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
@@ -11,6 +9,7 @@ use crate::exterior_models::Kind;
 use crate::kanto_cliff;
 use crate::minnesota;
 
+mod planting;
 mod verges;
 
 type Paint = [f32; 4];
@@ -52,52 +51,55 @@ pub(super) fn perennial(
     angle: f32,
     color: Paint,
 ) {
-    for i in 0..11 {
-        let axis = radial(angle + TAU * i as f32 / 11.);
-        let lift = 0.29 + 0.085 * (i % 4) as f32;
-        let green = if i % 2 == 0 {
-            LEAF
-        } else {
-            [0.077, 0.29, 0.094, 1.]
-        };
-        blade(
-            mesh,
-            root,
-            (axis * 0.43 + Vec3::Y * lift) * unit,
-            Vec3::Y.cross(axis) * (0.14 * unit),
-            green,
-        );
+    planting::flowers::<6>(mesh, root, Vec3::splat(unit), angle, [color; 3]);
+}
+
+/// Fit a native animated flower to its single source cell. Reuse this
+/// exact placement on the initial build and each animated-only refresh.
+pub(super) fn animated_flower(
+    mesh: &mut SurfaceMeshData,
+    frame: &VisualWorldFrame,
+    tile: &VisualTile,
+    grid: &GridGeometry,
+    base: f32,
+) -> bool {
+    let source = &tile.source;
+    if !matches!(
+        (source.tileset_id.as_ref(), source.metatile_id),
+        ("johto" | "johto_modern" | "forest", 4) | ("kanto", 0x74)
+    ) || !matches!(
+        (source.subtile_column, source.subtile_row),
+        (1, 1) | (3, 1) | (0, 2) | (2, 2)
+    ) || crate::flower::flower_shape(source).is_none()
+    {
+        return false;
     }
-    for i in 0..3 {
-        let axis = radial(angle + TAU * i as f32 / 3.);
-        let head = root + (axis * 0.22 + Vec3::Y * (0.62 + i as f32 * 0.155)) * unit;
-        for side in [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z] {
-            blade(mesh, root, head - root, side * (0.032 * unit), LEAF);
-        }
-        for petal in 0..7 {
-            let direction = radial(angle + TAU * petal as f32 / 7.);
-            blade(
-                mesh,
-                head,
-                (direction * 0.197 + Vec3::Y * 0.061) * unit,
-                Vec3::Y.cross(direction) * (0.083 * unit),
-                color,
-            );
-        }
-        let disk = head + Vec3::Y * (0.035 * unit);
-        let center = if color == GOLD {
-            [0.21, 0.053, 0.014, 1.]
-        } else {
-            GOLD
-        };
-        super::append_solid_quad(
-            mesh,
-            [Vec3::X, Vec3::NEG_Z, Vec3::NEG_X, Vec3::Z]
-                .map(|v| (disk + v * (0.071 * unit)).to_array()),
-            Vec3::Y.to_array(),
-            center,
-        );
+    let map = frame.scenery_map_at(tile.column, tile.row);
+    let winter = minnesota::outdoors(map) && !minnesota::route(map) && minnesota::snowy(map);
+    let palette = colors(map);
+    if !winter && palette.is_none() {
+        return false;
     }
+    let pos = frame.scenery_grid_origin_at(tile.column, tile.row)
+        + IVec2::new(tile.column as i32, tile.row as i32);
+    let (w, e, n, s) = grid.bounds(tile.column as usize, tile.row as usize);
+    let unit = grid.tile_width.min(grid.tile_height);
+    let angle = pos.x as f32 * 1.137 + pos.y as f32 * 2.41;
+    let root = Vec3::new((w + e) * 0.5, base, (n + s) * 0.5);
+    let scale = Vec3::new(unit, grid.tile_height * 0.65, unit);
+    let first = mesh.positions.len();
+    if let Some([main, accent]) = palette {
+        let swatch = match (pos.x + pos.y * 3).rem_euclid(5) {
+            0 => [main, accent, accent],
+            1 => [accent, GOLD, main],
+            _ => [main, main, accent],
+        };
+        planting::flowers::<10>(mesh, root, scale, angle, swatch);
+    } else {
+        planting::winterberry(mesh, root, scale, angle);
+    }
+    crate::flower::mark_sway(mesh, first, base);
+    true
 }
 
 // A spiral of small florets on a spike rises above the lower rosettes.
@@ -134,6 +136,8 @@ fn spire(mesh: &mut SurfaceMeshData, root: Vec3, unit: f32, angle: f32) {
 
 fn colors(map: &str) -> Option<[Paint; 2]> {
     match map {
+        "MnStPaul" => Some([SCARLET, CREAM]),
+        "MnBoundaryWaters" => Some([VIOLET, GOLD]),
         "MnWinona" | "MnRochester" => Some([ROSE, CREAM]),
         "MnMinneapolis" | "MnStCloud" => Some([VIOLET, CREAM]),
         "MnDuluth" | "MnGrandMarais" => Some([VIOLET, ROSE]),
@@ -169,10 +173,10 @@ fn avenue(
         }
         let map = frame.scenery_map_at(tile.column, tile.row);
         let wild = minnesota::route(map);
+        let winter = !wild && claim == Some("winter/pine") && minnesota::snowy(map);
         if !wild
-            && (claim != Some("johto/tree")
-                || tile.source.metatile_id != 5
-                || colors(map).is_none())
+            && (tile.source.metatile_id != 5
+                || (!winter && (claim != Some("johto/tree") || colors(map).is_none())))
         {
             continue;
         }
@@ -186,7 +190,7 @@ fn avenue(
                 mesh.authored_cells[j] == claim
                     && other.source.metatile_id == tile.source.metatile_id
                     && other.source.tileset_id == tile.source.tileset_id
-                    && (!wild || mesh.footing_heights.get(j) == Some(&height))
+                    && (!(wild || winter) || mesh.footing_heights.get(j) == Some(&height))
                     && usize::from(other.source.subtile_column)
                         == usize::from(tile.source.subtile_column) + i % 2
                     && usize::from(other.source.subtile_row)
@@ -202,6 +206,11 @@ fn avenue(
         if wild {
             // Plant a few connected drifts. Leave bare ground between them.
             if new_bark::meadow_noise(pos.x as f32 * 0.12 + 9., pos.y as f32 * 0.12 - 7.) < 0.11 {
+                continue;
+            }
+        } else if winter {
+            // Retain stretches of unbroken snow between the berry bushes.
+            if !matches!(variant, 1 | 2 | 6) {
                 continue;
             }
         } else if variant == 0 || variant == 5 {
@@ -223,13 +232,14 @@ fn avenue(
             }
             let j = row * grid.width + col;
             let other = cells[j];
-            let open = if wild {
+            let open = if wild || winter {
                 !other.priority
                     && mesh.footing_heights.get(j) == Some(&height)
-                    && matches!(
-                        new_bark::ground_material(&other.source),
-                        Some(GroundMaterial::Lawn | GroundMaterial::Path)
-                    )
+                    && match new_bark::ground_material(&other.source) {
+                        Some(GroundMaterial::Lawn | GroundMaterial::Path) => true,
+                        Some(GroundMaterial::Pavers) => winter,
+                        _ => false,
+                    }
             } else {
                 matches!(other.source.metatile_id, 1 | 2)
             };
@@ -239,7 +249,8 @@ fn avenue(
             continue;
         };
         let (_, east, _, south) = grid.bounds(x, z);
-        let center = Vec3::new(east, if wild { height } else { 0. }, south) + out * (unit * 0.52);
+        let center =
+            Vec3::new(east, if wild || winter { height } else { 0. }, south) + out * (unit * 0.52);
         let across = Vec3::Y.cross(out) * (unit * 0.39);
         let angle = pos.x as f32 * 0.83 + pos.y as f32 * 0.31;
         if wild {
@@ -247,9 +258,23 @@ fn avenue(
             verges::append(&mut mesh.solid, map, point, center, unit, angle);
             continue;
         }
+        if winter {
+            let root = if variant == 2 {
+                center - across
+            } else {
+                center + across
+            };
+            planting::winterberry(&mut mesh.solid, root, Vec3::splat(unit), angle);
+            continue;
+        }
         let Some([main, accent]) = colors(map) else {
             continue;
         };
+        if matches!(variant, 4 | 6) {
+            let [r, g, b, _] = main;
+            super::atlas_houses::tree_border(&mut mesh.solid, center, out, unit, angle, [r, g, b]);
+            continue;
+        }
         if variant == 2 || (main == VIOLET && variant == 1) {
             spire(&mut mesh.solid, center - across, unit, angle);
         } else {
@@ -499,6 +524,145 @@ mod tests {
         assert_eq!(mesh.authored_cells, [Some(claim.label()); 16]);
         assert_eq!(mesh.footing_heights, [0.; 16]);
         mesh.solid
+    }
+
+    #[test]
+    fn every_snow_free_town_has_a_planting_palette() {
+        let streets: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../planning/minnesota/revisions/streets-v01/sites.json"
+        ))
+        .expect("street locations");
+        for town in streets.as_object().expect("street index").keys() {
+            if !minnesota::route(town) {
+                assert_eq!(colors(town).is_some(), !minnesota::snowy(town), "{town}");
+            }
+        }
+    }
+
+    #[test]
+    fn flower_refresh_keeps_the_same_source_roots_and_facets() {
+        use crate::mesh::{
+            TerrainImageSamples, build_animated_flowers, build_terrain_mesh_with_samples,
+        };
+        use bevy::mesh::VertexAttributeValues;
+        use bevy::prelude::{Assets, Image, Mesh};
+
+        let mut view = frame(
+            2,
+            1,
+            vec![source_with_tile(4, 1, 1, 3), source_with_tile(2, 0, 0, 5)],
+        );
+        view.map_id = "MnWinona".into();
+        let built = build_terrain_mesh_with_samples(&view, &TerrainImageSamples::default())
+            .expect("Winona flower bed");
+        let (_, refreshed) = build_animated_flowers(&view, &Assets::<Image>::default(), &[])
+            .expect("flower-only refresh");
+        let Some(VertexAttributeValues::Float32x3(points)) =
+            refreshed.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("missing refreshed flower geometry");
+        };
+        assert_eq!(*points, built.animated_solid.positions);
+        assert_eq!(built.footing_heights, [0., 0.]);
+        assert!(built.animated_solid.colors.contains(&ROSE));
+        assert_eq!(built.animated_solid.quad_count(), 66);
+    }
+
+    #[test]
+    fn town_flowers_follow_the_local_plot_across_a_connected_edge() {
+        use bevy::math::UVec2;
+        use crystal_render_api::VisualSourceRegion;
+
+        let mut view = frame(1, 1, vec![source_with_tile(4, 3, 1, 3)]);
+        let bed = |view: &VisualWorldFrame| {
+            let mut mesh = SurfaceMeshData::default();
+            animated_flower(&mut mesh, view, &view.tiles[0], &GRID, 3.);
+            mesh
+        };
+        view.map_id = "MnBrainerd".into();
+        view.grid_origin = IVec2::new(3, 1);
+        let local = bed(&view);
+        assert!(local.colors.contains(&CREAM));
+        let shift = IVec2::new(64, 0);
+        view.map_id = "MnR06C00R00".into();
+        view.grid_origin += shift;
+        view.source_regions = [VisualSourceRegion {
+            map_id: "MnBrainerd".into(),
+            origin: shift,
+            size: UVec2::splat(32),
+        }]
+        .into();
+        assert_eq!(bed(&view), local);
+        view.tiles[0].source.tile_index = 5;
+        assert!(bed(&view).positions.is_empty());
+        view.tiles[0].source.tile_index = 3;
+        view.source_regions = Default::default();
+        assert!(bed(&view).positions.is_empty());
+        view.map_id = "NewBarkTown".into();
+        assert!(bed(&view).positions.is_empty());
+        for (p, uv) in local.positions.iter().zip(&local.uvs) {
+            assert!(p[0] > 0. && p[0] < 8. && p[2] > 0. && p[2] < 8.);
+            assert!((3.0..8.2).contains(&p[1]));
+            assert_eq!(*uv, [86000., p[1] - 3.]);
+        }
+    }
+
+    #[test]
+    fn winter_branches_stay_inside_the_complete_level_tree_plot() {
+        let mut view = frame(
+            4,
+            4,
+            (0..16)
+                .map(|i| {
+                    let (x, z) = (i % 4, i / 4);
+                    if x < 2 && z < 2 {
+                        source_with_tile(5, x, z, 0x1e + u16::from(x) + 32 * u16::from(z))
+                    } else {
+                        source_with_tile(1, x, z, 6)
+                    }
+                })
+                .collect(),
+        );
+        view.grid_origin = IVec2::new(4, 0);
+        let plant = |view: &VisualWorldFrame, raised: bool| {
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; 16],
+                footing_heights: vec![4.; 16],
+                ..Default::default()
+            };
+            for i in [0, 1, 4, 5] {
+                mesh.authored_cells[i] = Some("winter/pine");
+            }
+            if raised {
+                mesh.footing_heights[5] += 1.;
+            }
+            let plot = mesh.authored_cells.clone();
+            append(
+                &mut mesh,
+                view,
+                &view.tiles.iter().collect::<Vec<_>>(),
+                &GRID,
+            );
+            assert_eq!(mesh.authored_cells, plot);
+            assert_eq!(mesh.footing_heights[0], 4.);
+            mesh.solid
+        };
+        for town in [
+            "MnGrandRapids",
+            "MnInternationalFalls",
+            "MnEly",
+            "MnBemidji",
+        ] {
+            view.map_id = town.into();
+            let shrub = plant(&view, false);
+            assert!((1..=75).contains(&shrub.quad_count()));
+            assert!(shrub.positions.iter().any(|p| p[1] == 4.));
+            assert!(shrub.positions.iter().all(|&[x, y, z]| {
+                x > 0. && x < 16. && z > 0. && z < 16. && (4.0..12.).contains(&y)
+            }));
+            assert!(shrub.colors.iter().any(|c| c[2] > 0.95 && c[0] > 0.8));
+            assert!(plant(&view, true).positions.is_empty());
+        }
     }
 
     #[test]

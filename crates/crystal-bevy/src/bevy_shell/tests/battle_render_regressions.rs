@@ -112,6 +112,127 @@ fn send_out_frames_reuse_the_cached_runtime_snapshot() {
 }
 
 #[test]
+fn classic_send_out_poof_matches_the_pack_on_both_sides() {
+    let mut shell = route36_battle_shell_for_render_regression();
+    shell.visible_battle_transition = None;
+    shell.visible_battle_sliding_intro = None;
+    shell.battle_entry_messages_remaining = 0;
+    shell.battle_player_send_out_pending = false;
+    shell.battle_enemy_send_out_pending = false;
+    shell.battle_messages.clear();
+    shell.battle_message_scenes.clear();
+    check_classic_send_out_poof(shell);
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_BATTLES_PACK"]
+fn northstar_classic_send_out_poof_matches_the_pack_on_both_sides() -> Result<()> {
+    let mut controller =
+        keepsakes_tactics::regional_fight(std::env::var("CRYSTAL_BATTLES_PACK")?.into())?;
+    controller.press(GameButton::B)?;
+    check_classic_send_out_poof(controller.shell);
+    Ok(())
+}
+
+fn check_classic_send_out_poof(shell: BevyRuntimeShell) {
+    use crate::core::battle::turn::BattleSide;
+
+    let snapshot = shell.shell.snapshot().expect("battle snapshot");
+    let bundle = battle_anim_render_bundle(&mut RenderedTilesetArt::default(), &snapshot)
+        .expect("pack animation bundle");
+    let (_, _, _, events, _) =
+        compile_visible_battle_animation_timeline(&snapshot, "BattleAnim_SendOutMon", 0)
+            .expect("normal send-out program");
+    let spawn = events.first().expect("poof spawn").frame;
+    let mut reference = battle_anim_regression_timeline(events, spawn);
+    let mut app = battle_render_regression_app(shell);
+    let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
+    for (side, slot_bottom, size) in [
+        (BattleSide::Player, 96.0, 48.0),
+        (BattleSide::Enemy, 56.0, 56.0),
+    ] {
+        reference.player_move = side == BattleSide::Player;
+        let playback = visible_battle_objects(&bundle, &reference).expect("source send-out OAM");
+        let poof = playback.slots[0].as_ref().expect("pack poof");
+        let (x, y) = poof.oam.origin;
+        let center = Vec2::new((x - 8) as f32, (y - 16) as f32);
+        let root = &app.world().resource::<BevyRuntimeShell>().asset_root;
+        let palette = load_battle_object_palette(root, poof.bytes[5], &[None, None])
+            .expect("pack smoke colors");
+        for frame in [0, 3, 4, 5, 6, 9, 11, 12] {
+            {
+                let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+                shell.visible_send_out_animation = Some(VisibleSendOutAnimation {
+                    side,
+                    frame,
+                    shiny: false,
+                });
+                mark_runtime_presentation_dirty(&mut shell);
+            }
+            app.update();
+            let world = app.world_mut();
+            assert_eq!(world.resource::<BevyRuntimeShell>().last_error, None);
+            let map = &snapshot.overworld.map_name;
+            save_live_battle_canvas_for_test(world, &format!("poof-{map}-{side:?}-{frame}.png"));
+            let art = world.resource::<RenderedTilesetArt>();
+            let frames = art
+                .battle_send_out_poof_cache
+                .get("POKE_BALL")
+                .expect("smoke art");
+            let handles = frames.each_ref().map(|frame| frame.handle.id());
+            let mut commands =
+                world.query_filtered::<(&Sprite, &Transform), With<BattleCommandMarker>>();
+            let mut smoke = commands
+                .iter(world)
+                .filter(|(sprite, _)| handles.contains(&sprite.image.id()));
+            if frame == 12 {
+                assert!(smoke.next().is_none(), "smoke must clear after four frames");
+                continue;
+            }
+            let (sprite, pose) = smoke.next().expect("visible smoke");
+            assert!(smoke.next().is_none(), "only one smoke sprite");
+            assert_eq!(sprite.image.id(), handles[usize::from(frame / 3)]);
+            assert_eq!(sprite.custom_size, Some(Vec2::splat(40.0 * scale)));
+            let position = Vec2::new(
+                pose.translation.x - PLAYFIELD_LEFT,
+                PLAYFIELD_TOP - pose.translation.y,
+            ) / scale;
+            assert_eq!(position.x, center.x, "{side:?} send-out frame {frame}");
+            assert_eq!(position.y + 20.0, slot_bottom, "ring must clear the HUD");
+            assert!(position.y <= center.y && center.y - position.y < 20.0);
+            assert_eq!(pose.translation.z, BATTLE_OAM_LEGACY_Z);
+            let image = world
+                .resource::<Assets<Image>>()
+                .get(&sprite.image)
+                .expect("smoke texture");
+            let rgba = image.data.as_deref().expect("smoke pixels");
+            let (pixels, _) = rgba.as_chunks::<4>();
+            let mut ink = pixels.iter().filter(|pixel| pixel[3] != 0).peekable();
+            assert!(ink.peek().is_some(), "smoke cannot be fully transparent");
+            assert!(ink.all(|pixel| palette.contains(pixel)));
+
+            if frame >= 4 {
+                let height = size - 16.0 * f32::from(6_u8.saturating_sub(frame));
+                let expected_size = Vec2::new(size, height) * scale;
+                let mut battlers =
+                    world.query_filtered::<(&Sprite, &Transform), With<BattleBattlerMarker>>();
+                let (_, transform) = battlers
+                    .iter(world)
+                    .find(|(sprite, _)| sprite.custom_size == Some(expected_size))
+                    .expect("revealed battler");
+                let y = (PLAYFIELD_TOP - transform.translation.y) / scale;
+                assert!(y >= height * 0.5, "sprite stays inside the playfield");
+                if frame < 6 {
+                    assert_eq!(y, position.y, "reveal inside smoke");
+                } else {
+                    assert_eq!(y + height * 0.5, slot_bottom, "battler stays grounded");
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn enemy_replacement_keeps_the_complete_player_exp_bar_visible() {
     let mut shell = route36_battle_shell_for_render_regression();
     shell.visible_battle_transition = None;
@@ -3590,7 +3711,7 @@ fn accepted_evolution_with_a_move_registers_at_the_move_result_boundary() {
 
 #[test]
 fn pending_move_learn_prompt_uses_the_exported_asm_question() {
-    let mut runtime_shell = core_modular_title_shell_for_test();
+    let mut runtime_shell = initialized_town_map_location_shell("Pokecenter2F");
     runtime_shell
         .shell
         .add_party_pokemon(
@@ -3648,7 +3769,7 @@ fn pending_move_learn_prompt_uses_the_exported_asm_question() {
 
 #[test]
 fn pending_move_replacement_uses_source_text_pause_and_sound_boundaries() {
-    let mut runtime_shell = core_modular_title_shell_for_test();
+    let mut runtime_shell = initialized_town_map_location_shell("Pokecenter2F");
     runtime_shell
         .shell
         .add_party_pokemon(
@@ -3725,6 +3846,7 @@ fn pending_move_replacement_uses_source_text_pause_and_sound_boundaries() {
 
 #[test]
 fn shared_experience_groups_equal_awards_without_losing_progression() {
+    use crate::core::models::pokemon::CalculatedStats;
     use crate::core::systems::battle_rewards::{BattleRewardOutcome, BattleRewardRecipientOutcome};
 
     let recipient = |party_index, nickname: &str, experience_awarded, level_after| {
@@ -3734,6 +3856,14 @@ fn shared_experience_groups_equal_awards_without_losing_progression() {
             experience_awarded,
             level_before: 5,
             level_after,
+            stats_after: CalculatedStats {
+                max_hp: 22,
+                attack: 14,
+                defense: 12,
+                speed: 10,
+                special_attack: 11,
+                special_defense: 13,
+            },
             learned_moves: Vec::new(),
             pending_move_learns: Vec::new(),
             evolution: Default::default(),
@@ -4297,6 +4427,9 @@ fn new_contest_capture_stays_live_through_pokedex_then_skips_nickname() {
         else {
             panic!("contest capture fixture requires a static wild battle");
         };
+        // Exercise a mid-contest registration. Zero balls would queue a separate
+        // contest-exit script that this isolated Route36 fixture cannot run.
+        state.bug_contest.park_balls_remaining = 1;
         state.battle = crate::core::state::BattleMemory::Wild {
             battle_type: "BATTLETYPE_CONTEST".to_string(),
             battle_music,
@@ -4552,6 +4685,20 @@ fn battle_screen_hides_field_and_weather_through_capture_rewards() {
 
 #[test]
 fn rain_is_hidden_until_retained_battle_presentation_finishes() {
+    use crystal_core::battle::damage::Weather;
+    use crystal_core::battle::turn::active_battle_combat_state;
+    use crystal_core::systems::time::DEFAULT_RTC_ANCHOR;
+
+    fn set_hour(shell: &mut BevyRuntimeShell, hour: u8) {
+        shell
+            .shell
+            .session_mut()
+            .state_mut()
+            .time
+            .update_server_datetime(DEFAULT_RTC_ANCHOR, hour, 0, 0);
+        mark_runtime_presentation_dirty(shell);
+    }
+
     let mut shell = route36_battle_shell_for_render_regression();
     let battle_scene = Arc::new(shell.shell.snapshot().expect("active battle snapshot"));
     shell.visible_battle_transition = None;
@@ -4567,31 +4714,13 @@ fn rain_is_hidden_until_retained_battle_presentation_finishes() {
     map.map_name = field.overworld.map_name.clone();
     map.attributes.tileset_name = "johto".into();
     map.attributes.environment = Some("ROUTE".into());
-    let mut wet = false;
-    for hour in 0..24 {
-        field.progression.time.registers.hours = hour;
-        for minute in [1, 21, 41] {
-            field.progression.time.registers.minutes = minute;
-            if outdoor_weather_policy::sample(
-                &field.overworld.map_name,
-                "johto",
-                "ROUTE",
-                field.overworld.tile.x,
-                field.overworld.tile.y,
-                &field.progression.time,
-            )
-            .rain > 0.0
-            {
-                wet = true;
-                break;
-            }
-        }
-        if wet {
-            break;
-        }
-    }
-    assert!(wet, "fixture must choose a rainy weather window");
+    // A stationary player can retain this dry snapshot for the whole shower.
+    field
+        .progression
+        .time
+        .update_server_datetime(DEFAULT_RTC_ANCHOR, 12, 0, 0);
     shell.cached_snapshot = Some((shell.snapshot_revision, Arc::new(field)));
+    set_hour(&mut shell, 16);
     let mut app = App::new();
     app.insert_resource(shell)
         .insert_resource(RenderedViewport {
@@ -4600,7 +4729,7 @@ fn rain_is_hidden_until_retained_battle_presentation_finishes() {
         })
         .insert_resource(Time::<()>::default())
         .insert_resource(RuntimeTickTimer::new(f64::from(GAME_TICK_SECONDS)))
-        .add_systems(Update, outdoor_precipitation::animate);
+        .add_systems(PostUpdate, outdoor_precipitation::animate);
     app.update();
     app.update();
 
@@ -4610,12 +4739,78 @@ fn rain_is_hidden_until_retained_battle_presentation_finishes() {
             .iter(world)
             .any(|visibility| *visibility == Visibility::Visible)
     }
-    assert!(rain_visible(app.world_mut()), "rain must be visible on the field");
-    app.world_mut()
-        .resource_mut::<BevyRuntimeShell>()
-        .battle_message_scene = Some(battle_scene);
+    assert!(
+        rain_visible(app.world_mut()),
+        "rain must be visible on the field"
+    );
+    set_hour(&mut app.world_mut().resource_mut::<BevyRuntimeShell>(), 12);
     app.update();
-    assert!(!rain_visible(app.world_mut()), "retained battle text owns the screen");
+    assert!(
+        !rain_visible(app.world_mut()),
+        "the field clears without movement"
+    );
+    {
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        set_hour(&mut shell, 16);
+        let (_, cached) = shell.cached_snapshot.as_mut().expect("regional map");
+        Arc::make_mut(cached)
+            .battle
+            .clone_from(&battle_scene.battle);
+        shell.battle_lcd_animation_active = true;
+    }
+    let canvas = app.world_mut().spawn(FixedBattleCanvasMarker).id();
+    app.update();
+    {
+        let world = app.world_mut();
+        assert!(rain_visible(world), "the same shower continues in battle");
+        let mut rain = world.query_filtered::<
+            (&Visibility, &Transform, &Sprite),
+            With<outdoor_precipitation::Particle>,
+        >();
+        for (_, transform, sprite) in rain
+            .iter(world)
+            .filter(|(v, ..)| **v == Visibility::Visible)
+        {
+            let half_height = sprite.custom_size.expect("raindrop").y * 0.5;
+            assert!(transform.translation.z > 2.7, "above the battle canvas");
+            assert!(transform.translation.y - half_height >= -PLAYFIELD_HEIGHT / 6.0);
+        }
+    }
+    for (hour, weather, visible) in [
+        (16, Weather::Sun, false),
+        (16, Weather::Sandstorm, false),
+        (12, Weather::Rain, true),
+        (12, Weather::None, false),
+        (16, Weather::None, true),
+    ] {
+        {
+            let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+            set_hour(&mut shell, hour);
+            let state = shell.shell.session_mut().state_mut();
+            let mut combat = active_battle_combat_state(state).expect("active battle");
+            combat.weather = weather;
+            state.script_runtime.active_battle_combat = Some(combat);
+        }
+        app.update();
+        assert_eq!(
+            rain_visible(app.world_mut()),
+            visible,
+            "{weather:?} at {hour}"
+        );
+    }
+    {
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        let (_, cached) = shell.cached_snapshot.as_mut().expect("regional map");
+        Arc::make_mut(cached).battle = None;
+        shell.battle_lcd_animation_active = false;
+        shell.battle_message_scene = Some(battle_scene);
+    }
+    app.world_mut().despawn(canvas);
+    app.update();
+    assert!(
+        !rain_visible(app.world_mut()),
+        "retained battle text owns the screen"
+    );
     app.world_mut()
         .resource_mut::<BevyRuntimeShell>()
         .battle_message_scene = None;

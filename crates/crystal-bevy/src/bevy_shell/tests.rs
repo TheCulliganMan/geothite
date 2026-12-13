@@ -79,10 +79,18 @@ mod minnesota_research_access;
 mod minnesota_starter_return;
 #[path = "tests/minnesota_store_dialogue.rs"]
 mod minnesota_store_dialogue;
+#[path = "tests/move_learning_exit.rs"]
+mod move_learning_exit;
 #[path = "tests/native_city_ports.rs"]
 mod native_city_ports;
+#[path = "tests/northstar_dex.rs"]
+mod northstar_dex;
 #[path = "tests/northstar_gear.rs"]
 mod northstar_gear;
+#[path = "tests/northstar_pc.rs"]
+mod northstar_pc;
+#[path = "tests/northstar_shop.rs"]
+mod northstar_shop;
 
 #[path = "tests/brainerd_lakeside_loop.rs"]
 mod brainerd_lakeside_loop;
@@ -93,6 +101,9 @@ mod r16_seed_bank;
 #[cfg(feature = "voxel-view")]
 #[path = "tests/idle_publication.rs"]
 mod idle_publication;
+#[cfg(feature = "fullscreen-scaling")]
+#[path = "tests/indoor_camera.rs"]
+mod indoor_camera;
 #[path = "tests/northstar_dispatch_course.rs"]
 mod northstar_dispatch_course;
 #[path = "tests/r02_working_farmyard.rs"]
@@ -131,6 +142,7 @@ include!("tests/scripted_trainer_anchor.rs");
 include!("tests/fishing_presentation.rs");
 include!("tests/battle_timeline_clock.rs");
 include!("tests/battle_capture_palettes.rs");
+include!("tests/capture_ball_art.rs");
 include!("tests/battle_oam_layers.rs");
 include!("tests/minnesota_signature_animations.rs");
 include!("tests/northstar_battles.rs");
@@ -579,6 +591,8 @@ mod northstar_rival_arc;
 mod northstar_story_bridges;
 #[path = "tests/northstar_story_events.rs"]
 mod northstar_story_events;
+#[path = "tests/npc_walks.rs"]
+mod npc_walks;
 #[path = "tests/prairie_grass_rustle.rs"]
 mod prairie_grass_rustle;
 #[path = "tests/prairie_story.rs"]

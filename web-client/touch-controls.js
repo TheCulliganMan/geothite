@@ -3,7 +3,7 @@ import { mountGameGestures } from './game-gestures.js';
 const keys = {
   up: ['ArrowUp', 'ArrowUp'], down: ['ArrowDown', 'ArrowDown'],
   left: ['ArrowLeft', 'ArrowLeft'], right: ['ArrowRight', 'ArrowRight'],
-  a: ['z', 'KeyZ'], b: ['x', 'KeyX'], start: ['Enter', 'Enter'], select: ['Shift', 'ShiftRight'],
+  a: ['x', 'KeyX'], b: ['z', 'KeyZ'], start: ['Enter', 'Enter'], select: ['Shift', 'ShiftRight'],
 };
 
 export function directionAt(rect, x, y) {

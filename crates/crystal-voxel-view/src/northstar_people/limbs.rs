@@ -382,6 +382,7 @@ pub(super) fn trousers(
     s: f32,
     leg: u16,
     bottoms: Option<PlayerBottoms>,
+    waistband: Option<f32>,
 ) {
     let photographer = d.source == "mn_trail_photographer";
     let short = photographer
@@ -425,7 +426,20 @@ pub(super) fn trousers(
         0.18
     };
     let up = |t: f32, r: f32| {
-        Ring::at(leg, knee.lerp(hip, t), r, r * 1.123).blend(
+        let depth = r * 1.123;
+        let mut center = knee.lerp(hip, t);
+        // Tuck the fronts of the upper legs under the continuous hip panel.
+        // Taper the side seams to meet the jacket without moving the knee.
+        let (width, inset) = if let Some(limit) = waistband {
+            let excess = (center.x.abs() + r - limit).max(0.);
+            let width = r - excess * ((t - 0.75) / 0.28).clamp(0., 1.);
+            let inset = 0.5 * (depth - 0.182).max(0.) * ((t - 0.36) / 0.38).clamp(0., 1.);
+            (width, inset)
+        } else {
+            (r, 0.)
+        };
+        center.z -= inset;
+        Ring::at(leg, center, width, depth - inset).blend(
             if t > 0.56 { HIPS } else { leg + 1 },
             if t > 0.56 {
                 ((t - 0.744) * 1.617).clamp(0., 0.805)
@@ -478,6 +492,7 @@ pub(super) fn trousers(
         low(0.945, radius * 0.75),
         up(0., radius * 0.782),
     ];
+    let first = m.positions.len();
     if short && d.cut != Cut::Race {
         // Stop the thigh under the hem, even when the knee is raised.
         let mut skin = [up(hem + 0.04, radius * 0.913); 10];
@@ -526,6 +541,9 @@ pub(super) fn trousers(
             &leg_rings[..]
         };
         m.loft(sock, Quat::IDENTITY, 15, 0.915, cloth);
+    }
+    if waistband.is_some() {
+        super::smooth_trouser_front(m, first);
     }
     if cargo && !short {
         let p = knee.lerp(hip, 0.56) + v(0.154 * s, 0.0, 0.118);

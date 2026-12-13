@@ -77,7 +77,7 @@ fn lake_vanes_keep_their_lights_on_the_rig_and_clear_the_sign() {
         let bulbs = item.design.lights();
         // Each bulb has eight triangular facets about one attachment point.
         assert_eq!(bulbs.positions.len(), 5 * 8 * 3);
-        for bulb in bulbs.positions.chunks_exact(24) {
+        for bulb in bulbs.positions.as_chunks::<24>().0 {
             let center = bulb.iter().copied().map(Vec3::from).sum::<Vec3>() / 24.;
             assert!(
                 boat.positions

@@ -357,21 +357,21 @@ fn main() -> Result<()> {
             window_title: Some(if surf_encounter {
                 "Geothite | Route44 Surf | Z / Yes / Down into water / Arrows / F3 view".into()
             } else if falkner_encounter {
-                "Geothite | Falkner | Z talk / confirm / F3 view".into()
+                "Geothite | Falkner | X talk / confirm / F3 view".into()
             } else if ice_encounter {
-                "Geothite | Ice Path | Walk on floor / Z confirm / F3 view".into()
+                "Geothite | Ice Path | Walk on floor / X confirm / F3 view".into()
             } else if gym_encounter {
-                "Geothite | Violet Gym | Up into trainer sight / Z confirm / F3 view".into()
+                "Geothite | Violet Gym | Up into trainer sight / X confirm / F3 view".into()
             } else if cave_encounter {
-                "Geothite | UnionCave1F | Walk on floor / Z confirm / F3 view".into()
+                "Geothite | UnionCave1F | Walk on floor / X confirm / F3 view".into()
             } else if walking_encounter {
-                "Geothite | Route29 | Right into grass / Z confirm / F3 view".into()
+                "Geothite | Route29 | Right into grass / X confirm / F3 view".into()
             } else if fishing_encounter {
-                "Geothite | Route32 fishing | Right Shift rod / Z confirm / F3 view".into()
+                "Geothite | Route32 fishing | Backspace rod / X confirm / F3 view".into()
             } else if route36_encounter {
-                "Geothite | Route36 | Right Shift bottle / Z confirm / F3 view".into()
+                "Geothite | Route36 | Backspace bottle / X confirm / F3 view".into()
             } else {
-                "Geothite | 3D battle | Arrows / Z confirm / X cancel / F3 view / F4 flashes".into()
+                "Geothite | 3D battle | Arrows / X confirm / Z cancel / F3 view / F4 flashes".into()
             }),
             render_test_battle: !(route36_encounter
                 || fishing_encounter

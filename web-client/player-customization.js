@@ -1,4 +1,4 @@
-export const DEFAULT_KEY_BINDINGS = Object.freeze({ chat: 'Enter', start: 'Space', select: 'Backspace' });
+export const DEFAULT_KEY_BINDINGS = Object.freeze({ chat: 'Space', start: 'Enter', select: 'Backspace' });
 const KEY_BINDINGS_STORAGE = 'geothite.key-bindings.v1';
 export const BINDABLE_KEYS = ['Enter', 'Space', 'Backspace', 'ShiftRight', ...'BCEFGHIJKLMNOPQRTUVY'.split('').map(key => `Key${key}`), ...'0123456789'.split('').map(key => `Digit${key}`)];
 export const keyLabel = code => code === 'ShiftRight' ? 'Right Shift' : code === 'Space' ? 'Space' : code.replace(/^(Key|Digit)/, '');
@@ -29,6 +29,73 @@ export function saveKeyBindings(window, bindings) {
   if (error) throw new Error(error);
   window.localStorage.setItem(KEY_BINDINGS_STORAGE, JSON.stringify({ chat: bindings.chat, start: bindings.start, select: bindings.select }));
   window.dispatchEvent(new window.Event('geothite-key-bindings-changed'));
+}
+
+function bindingCode({ code, key }) {
+  if (code) return code;
+  if (key === ' ') return 'Space';
+  if (/^[0-9]$/.test(key)) return `Digit${key}`;
+  return key.length === 1 ? `Key${key.toUpperCase()}` : key;
+}
+
+// Apply the same keyboard preferences even on pages without the chat panel.
+export function mountGameKeyBindings({ document, window, signal, onInput, chat }) {
+  const canvas = document.querySelector('canvas');
+  const swallowed = new Set();
+  const captureKeys = event => {
+    if (event.crystalGameControl) return;
+    const key = event.code || event.key;
+    if ((event.type === 'keydown' && event.repeat && swallowed.has(key)) ||
+        (event.type === 'keyup' && swallowed.delete(key))) {
+      event.preventDefault(); event.stopImmediatePropagation(); return;
+    }
+    if (chat?.panel.contains(document.activeElement)) {
+      event.stopImmediatePropagation();
+      if (event.type === 'keydown') {
+        swallowed.add(key);
+        chat.keyDown(event);
+      }
+      return;
+    }
+    if (event.type !== 'keydown' || event.ctrlKey || event.metaKey || event.altKey || event.repeat ||
+        document.querySelector('dialog[open]') || document.activeElement?.isContentEditable ||
+        /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(document.activeElement?.tagName)) return;
+    const bindings = loadKeyBindings(window);
+    const code = bindingCode(event);
+    const openChat = chat && (code === bindings.chat || event.key === '/');
+    const select = code === bindings.select;
+    const start = code === bindings.start;
+    // Block native Start and Select aliases when the player has rebound them.
+    const nativeButton = event.key === 'Enter' || ['Enter', 'Backspace', 'ShiftRight'].includes(code);
+    if (!openChat && !select && !start && !nativeButton) return;
+    event.preventDefault(); event.stopImmediatePropagation(); swallowed.add(key);
+    if (openChat) return chat.open(event);
+    if (!start && !select) return;
+    onInput?.(event);
+    const dispatch = type => {
+      const button = new window.KeyboardEvent(type, { key: select ? 'Shift' : 'Enter', code: select ? 'ShiftRight' : 'Enter', bubbles: true });
+      Object.defineProperty(button, 'crystalGameControl', { value: true });
+      canvas?.dispatchEvent(button);
+    };
+    dispatch('keydown');
+    // Give the game a frame to observe the button before releasing it.
+    window.setTimeout(() => dispatch('keyup'), 60);
+  };
+  const updateLabels = () => {
+    const bindings = loadKeyBindings(window);
+    if (chat) chat.toggle.title = `Chat (${keyLabel(bindings.chat)})`;
+    for (const action of ['chat', 'start', 'select']) {
+      for (const element of document.querySelectorAll(`[data-${action}-key]`)) element.textContent = keyLabel(bindings[action]);
+    }
+    const chatHint = chat ? ` ${keyLabel(bindings.chat)} opens chat.` : '';
+    canvas?.setAttribute('aria-label', `Game screen. Arrow keys or WASD move. X confirms. Z goes back or runs. ${keyLabel(bindings.start)} opens the game menu. ${keyLabel(bindings.select)} is Select.${chatHint}`);
+  };
+  window.addEventListener('geothite-key-bindings-changed', updateLabels, { signal });
+  window.addEventListener('storage', updateLabels, { signal });
+  updateLabels();
+  window.addEventListener('keydown', captureKeys, { capture: true, signal });
+  window.addEventListener('keyup', captureKeys, { capture: true, signal });
+  window.addEventListener('blur', () => swallowed.clear(), { signal });
 }
 
 export function validateProfile(profile) {

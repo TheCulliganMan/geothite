@@ -879,6 +879,162 @@ fn renderer_hitch_never_skips_visible_overworld_walk_substeps() {
     assert_eq!(visible_walk_ticks_for_host_update(4), 1);
 }
 
+fn update_slow_npc_frame(app: &mut App) {
+    // The integrated fixture adds the final tick in RuntimeTickTimer::tick.
+    let mut timer = app.world_mut().resource_mut::<RuntimeTickTimer>();
+    timer.finished_ticks = MAX_RUNTIME_CATCH_UP_TICKS - 1;
+    timer.finished_vblanks = MAX_RUNTIME_CATCH_UP_TICKS - 1;
+    app.update();
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert_eq!(shell.last_error, None);
+}
+
+#[test]
+fn npc_walks_trainer_sight_finishes_both_strides_before_talking() {
+    let mut app = menu_render_test_app(trainer_anchor_fresh_shell());
+    app.update();
+    app.update();
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowUp);
+    let mut samples = Vec::new();
+    let mut saw_alert = false;
+    let mut saw_standing = false;
+    let mut saw_walking = false;
+    for _ in 0..80 {
+        update_slow_npc_frame(&mut app);
+        let world = app.world_mut();
+        let shell = world.resource::<BevyRuntimeShell>();
+        if shell.pending_trainer_intro.is_some() {
+            break;
+        }
+        if shell.visible_overworld_emote.is_some() {
+            saw_alert = true;
+            assert!(
+                voxel_spatial_effects_supported(shell),
+                "the alert must leave the 3D scene live"
+            );
+        }
+        if shell.trainer_walk_from.is_some() {
+            let (actor, transform, sprite) = world
+                .query::<(&VisibleObjectSprite, &Transform, &Sprite)>()
+                .iter(world)
+                .find(|(actor, _, _)| {
+                    actor.object_identifier.as_deref() == Some("VIOLETGYM_YOUNGSTER2")
+                })
+                .expect("visible approaching trainer");
+            let walking = actor.walking.as_ref().expect("trainer has a walking frame");
+            assert_ne!(&actor.standing, walking);
+            saw_standing |= sprite.image == actor.standing;
+            saw_walking |= &sprite.image == walking;
+            samples.push(transform.translation.x);
+        }
+    }
+    assert!(
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .pending_trainer_intro
+            .is_some()
+    );
+    assert!(saw_alert, "trainer must react before approaching");
+    assert!(saw_standing && saw_walking, "trainer must alternate poses");
+    assert_eq!(samples.len(), usize::from(WALK_FRAME_HOLD_TICKS) * 4);
+    let step =
+        TILE_SIZE * f32::from(RENDER_TILES_PER_RUNTIME_TILE) / f32::from(WALK_FRAME_HOLD_TICKS * 2);
+    for pair in samples.windows(2) {
+        assert!(
+            (pair[1] - pair[0] - step).abs() < 0.001,
+            "trainer jumped at {pair:?}"
+        );
+    }
+}
+
+#[test]
+fn npc_walks_script_shows_every_substep_after_a_hold() {
+    let mut shell = trainer_anchor_fresh_shell();
+    let id = "VIOLETGYM_YOUNGSTER2";
+    let from = shell
+        .shell
+        .session()
+        .overworld()
+        .object_runtime_tile_by_id(id)
+        .expect("visible trainer");
+    let mut movement = scripted_walking_pair();
+    movement.object_id = id.into();
+    movement.follower_object_id = None;
+    movement.hold_frames_remaining = 1;
+    let duration = WALK_FRAME_HOLD_TICKS / 2;
+    movement.phases.extend([
+        VisibleScriptMovementPhase::Visibility { hidden: true },
+        VisibleScriptMovementPhase::Visibility { hidden: false },
+    ]);
+    movement.phases.push_back(VisibleScriptMovementPhase::Move {
+        from,
+        to: from.moved(Direction::Right),
+        direction: Direction::Right,
+        duration,
+        jump: false,
+        update_facing: true,
+        standing_frame: false,
+    });
+    shell.visible_script_movement_scene = Some(Arc::new(shell.shell.snapshot().expect("scene")));
+    shell.visible_script_movement = Some(movement);
+    let mut app = menu_render_test_app(shell);
+    for remaining in (1..=duration).rev() {
+        update_slow_npc_frame(&mut app);
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert_eq!(shell.object_walk_frame_ticks, remaining);
+        let scene = shell.visible_script_movement_scene.as_ref().expect("walk");
+        assert_eq!(
+            scene.visible_objects.len(),
+            scene.visible_object_slots.len()
+        );
+        let world = shell.shell.session().overworld();
+        for (object, &slot) in scene
+            .visible_objects
+            .iter()
+            .zip(&scene.visible_object_slots)
+        {
+            assert_eq!(
+                object.object_identifier,
+                world.objects[slot].object_identifier
+            );
+        }
+        assert_eq!(
+            shell.trainer_walk_from.as_ref().map(|(_, tile)| *tile),
+            Some(from)
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires a Minnesota pack with the Minneapolis cyclists in CRYSTAL_WINONA_TEST_PACK"]
+fn npc_walks_patrol_keeps_the_core_cadence_during_catch_up() {
+    let (root, runtime) = winona::load();
+    let fixture = interior_life::fixture(&root, &runtime, "MnMinneapolis", (48, 21));
+    let mut app = menu_render_test_app(fixture.shell);
+    let id = "MN_EXTRA_MPLS_CYCLE_01";
+    let mut saw_catch_up = false;
+    for _ in 0..64 {
+        let before = app
+            .world()
+            .resource::<BevyRuntimeShell>()
+            .shell
+            .session()
+            .overworld()
+            .frame;
+        update_slow_npc_frame(&mut app);
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        let world = shell.shell.session().overworld();
+        if let Some(remaining) = shell.object_walk_frame_ticks_by_id.get(id) {
+            assert_eq!(Some(remaining), world.object_step_durations.get(id));
+            saw_catch_up |= world.frame > before + 1;
+        }
+    }
+    assert!(
+        saw_catch_up,
+        "the patrol must walk across a multi-tick host update"
+    );
+}
+
 #[test]
 fn overworld_walk_advances_one_visible_substep_after_renderer_catch_up() {
     let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -1675,12 +1831,40 @@ fn follow_command_steps_advance_on_the_first_visible_frame() {
     ] {
         let progress = (1..=total)
             .rev()
-            .map(|remaining| visible_movement_progress(remaining, total))
+            .map(|remaining| visible_movement_progress_with_subframe(remaining, total, 1.0))
             .collect::<Vec<_>>();
 
         assert_eq!(progress[0], 1.0 / f32::from(total));
         assert_eq!(progress.last().copied(), Some(1.0));
         assert!(progress.windows(2).all(|frames| frames[0] < frames[1]));
+    }
+}
+
+#[test]
+fn walking_npc_positions_advance_smoothly_between_ticks_and_across_tiles() {
+    let size = Vec2::splat(TILE_SIZE * 2.0);
+    let start = overworld_sprite_position_from_base(0.0, 0.0, size);
+    for total in [
+        WALK_FRAME_HOLD_TICKS / 2,
+        WALK_FRAME_HOLD_TICKS,
+        WALK_FRAME_HOLD_TICKS * 2,
+    ] {
+        let mut previous = start;
+        let delta = size.x / (2.0 * f32::from(total));
+        for tile in [0.0, 1.0] {
+            let from = (tile * size.x, 0.0);
+            let to = (from.0 + size.x, 0.0);
+            for remaining in (1..=total).rev() {
+                let position = |fraction| {
+                    walking_object_sprite_position(from, to, size, remaining, total, fraction)
+                };
+                assert_eq!(position(0.0), previous);
+                assert_eq!(position(0.5), (previous.0 + delta, start.1));
+                assert_eq!(position(1.0), (previous.0 + 2.0 * delta, start.1));
+                previous = position(1.0);
+            }
+        }
+        assert_eq!(previous, (start.0 + 2.0 * size.x, start.1));
     }
 }
 
@@ -1704,14 +1888,13 @@ fn follow_command_jump_arc_uses_the_advanced_movement_frame() {
     );
 }
 
-#[test]
-fn scripted_jump_shadows_cover_the_active_actor_and_follower_only() {
-    let movement = VisibleScriptMovement {
+fn scripted_walking_pair() -> VisibleScriptMovement {
+    VisibleScriptMovement {
         object_id: "LEADER".to_string(),
         phases: VecDeque::new(),
         pending_programs: VecDeque::new(),
         hold_frames_remaining: 0,
-        active_jump_duration: Some(WALK_FRAME_HOLD_TICKS),
+        active_jump_duration: None,
         active_uses_standing_frame: false,
         active_tree_shake_duration: None,
         active_stationary_effect: None,
@@ -1720,9 +1903,47 @@ fn scripted_jump_shadows_cover_the_active_actor_and_follower_only() {
         stationary_initial_facing: Direction::Down,
         follower_object_id: Some("FOLLOWER".to_string()),
         follower_queued_step: None,
-        follower_active_jump_duration: Some(WALK_FRAME_HOLD_TICKS * 2),
+        follower_active_jump_duration: None,
         follower_active_uses_standing_frame: false,
+    }
+}
+
+#[test]
+fn scripted_steps_use_walking_art_for_normally_standing_actors() {
+    let mut images = Assets::<Image>::default();
+    let mut art = moving_sprite_art(|_, _| SpriteFrame {
+        handle: images.add(Image::default()),
+        size: Vec2::splat(64.0),
+    });
+    let standing = "SPRITEMOVEDATA_STANDING_DOWN";
+    for poses in [&art.down, &art.up, &art.left, &art.right] {
+        let walking = &poses.walking.as_ref().expect("six-frame walk art").handle;
+        assert_ne!(walking, &poses.standing.handle);
+        let retained = object_walking_frame(poses, standing).expect("retained walking pose");
+        assert_eq!(&retained.handle, walking);
+    }
+    let boulder = "SPRITEMOVEDATA_STRENGTH_BOULDER";
+    assert!(object_walking_frame(&art.down, boulder).is_none());
+    art.down.walking = None;
+    assert!(object_walking_frame(&art.down, standing).is_none());
+
+    let mut step = scripted_walking_pair();
+    let stands = |step: &VisibleScriptMovement, id: &str| {
+        scripted_actor_uses_standing_frame(Some(step), Some(id))
     };
+    assert!(!stands(&step, "LEADER"));
+    step.active_uses_standing_frame = true;
+    assert!(stands(&step, "LEADER"));
+    assert!(!stands(&step, "FOLLOWER"));
+    step.follower_active_uses_standing_frame = true;
+    assert!(stands(&step, "FOLLOWER"));
+}
+
+#[test]
+fn scripted_jump_shadows_cover_the_active_actor_and_follower_only() {
+    let mut movement = scripted_walking_pair();
+    movement.active_jump_duration = Some(WALK_FRAME_HOLD_TICKS);
+    movement.follower_active_jump_duration = Some(WALK_FRAME_HOLD_TICKS * 2);
 
     assert!(scripted_actor_has_active_jump(Some(&movement), "LEADER", 8));
     assert!(scripted_actor_has_active_jump(Some(&movement), "LEADER", 2));

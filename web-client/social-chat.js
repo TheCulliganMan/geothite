@@ -1,4 +1,4 @@
-import { loadKeyBindings, keyLabel } from './player-customization.js?v=7';
+import { mountGameKeyBindings } from './player-customization.js?v=8';
 import { interactionLabels, mountLinkClub } from './link-club.js?v=1';
 import { mountWhispers } from './whisper.js?v=1';
 
@@ -92,11 +92,11 @@ export function mountSpeechBubbles({ document, window, canvas, selfUserId }) {
   };
 }
 
-export function mountSocialChat(wasm, { document, window, playerId }) {
+export function mountSocialChat(wasm, { document, window, playerId, onInput }) {
   const panel = document.createElement('section');
   panel.id = 'social-chat';
   panel.setAttribute('aria-label', 'Community');
-  panel.innerHTML = `<button class="chat-toggle" type="button" aria-label="Open chat" title="Chat (Enter)" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-3 3V11.5A7.5 7.5 0 0 1 9.5 4h3a7.5 7.5 0 0 1 7.5 7.5Z"/></svg></button>
+  panel.innerHTML = `<button class="chat-toggle" type="button" aria-label="Open chat" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-3 3V11.5A7.5 7.5 0 0 1 9.5 4h3a7.5 7.5 0 0 1 7.5 7.5Z"/></svg></button>
     <header class="chat-header" hidden><div><strong>Community</strong><span class="chat-status" role="status">Connecting…</span></div><button class="chat-nearby" type="button" aria-expanded="false">Nearby · 0</button><button class="chat-close" type="button" aria-label="Close chat" title="Return to game (Esc)" hidden>Close ×</button></header>
     <nav class="community-tabs" role="tablist" aria-label="Community" hidden>
       <button type="button" role="tab" data-tab="chat" aria-selected="true" aria-controls="community-chat">Chat</button>
@@ -188,7 +188,6 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
   let rosterSignature = '';
   const requestCards = new Map();
   let outgoingRequest = null;
-  const swallowed = new Set();
   const speech = mountSpeechBubbles({ document, window, canvas: document.querySelector('canvas'), selfUserId });
   listen(window, 'pagehide', () => speech.clear());
   const help = '/s say · /1 general · /2 trade · /3 LFG · /w trainer-ID message · /r reply · /battle trainer-ID · /tradewith trainer-ID · /timecapsule trainer-ID · /cancel · /join name · /leave name';
@@ -473,18 +472,15 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
   });
   listen(form, 'submit', event => { event.preventDefault(); submit(); });
   listen(input, 'input', () => whispers.bindReply(replyTarget));
-  const captureKeys = event => {
-    if (event.crystalGameControl) return;
-    if (event.type === 'keydown' && event.repeat && swallowed.has(event.code || event.key)) {
-      event.preventDefault(); event.stopImmediatePropagation(); return;
-    }
-    if (event.type === 'keyup' && swallowed.delete(event.code || event.key)) {
-      event.preventDefault(); event.stopImmediatePropagation(); return;
-    }
-    if (panel.contains(document.activeElement)) {
-      event.stopImmediatePropagation();
-      if (event.type === 'keydown') {
-        swallowed.add(event.code || event.key);
+  mountGameKeyBindings({
+    document, window, onInput, signal: controller.signal,
+    chat: {
+      panel, toggle,
+      open(event) {
+        setTab('chat', false);
+        if (event.key === '/' && !input.value) input.value = '/';
+      },
+      keyDown(event) {
         if (document.activeElement?.dataset.tab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
           event.preventDefault();
           const names = [...tabs.children].map(tab => tab.dataset.tab);
@@ -495,47 +491,9 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
         else if (event.key === 'Enter' && document.activeElement === input && !event.isComposing) {
           event.preventDefault(); if (!event.repeat) submit();
         }
-      }
-      return;
-    }
-    if (event.type !== 'keydown' || event.ctrlKey || event.metaKey || event.altKey || event.repeat ||
-        document.querySelector('dialog[open]') || document.activeElement?.isContentEditable ||
-        /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(document.activeElement?.tagName)) return;
-    const bindings = loadKeyBindings(window);
-    const code = event.code || (event.key.length === 1 ? `Key${event.key.toUpperCase()}` : event.key);
-    if (code === bindings.chat || event.key === '/') {
-      event.preventDefault(); event.stopImmediatePropagation(); swallowed.add(event.code || event.key);
-      setTab('chat', false); if (event.key === '/' && !input.value) input.value = '/';
-    } else if (code === bindings.start || code === bindings.select) {
-      event.preventDefault(); event.stopImmediatePropagation(); swallowed.add(event.code);
-      const canvas = document.querySelector('canvas');
-      const isSelect = code === bindings.select;
-      for (const type of ['keydown', 'keyup']) {
-        const start = new window.KeyboardEvent(type, { key: isSelect ? 'Shift' : 'Enter', code: isSelect ? 'ShiftRight' : 'Enter', bubbles: true });
-        Object.defineProperty(start, 'crystalGameControl', { value: true });
-        // Give the game a frame to observe Start before releasing it.
-        if (type === 'keydown') canvas?.dispatchEvent(start);
-        else window.setTimeout(() => canvas?.dispatchEvent(start), 60);
-      }
-    } else if (event.key === 'Enter' || code === 'ShiftRight') {
-      // Only configured physical bindings may forward the engine's internal
-      // Start and Select keys. Touch/controller events bypass this physical-key path.
-      event.preventDefault(); event.stopImmediatePropagation(); swallowed.add(event.code || event.key);
-    }
-  };
-  const updateBindingLabels = () => {
-    const bindings = loadKeyBindings(window);
-    panel.querySelector('.chat-toggle').title = `Chat (${keyLabel(bindings.chat)})`;
-    for (const element of document.querySelectorAll('[data-chat-key]')) element.textContent = keyLabel(bindings.chat);
-    for (const element of document.querySelectorAll('[data-start-key]')) element.textContent = keyLabel(bindings.start);
-    for (const element of document.querySelectorAll('[data-select-key]')) element.textContent = keyLabel(bindings.select);
-    document.querySelector('canvas')?.setAttribute('aria-label', `Game screen. Arrow keys or WASD move; Z confirms; X goes back; ${keyLabel(bindings.start)} opens the game menu; ${keyLabel(bindings.chat)} opens chat; ${keyLabel(bindings.select)} is Select.`);
-  };
-  listen(window, 'geothite-key-bindings-changed', updateBindingLabels);
-  listen(window, 'storage', updateBindingLabels);
-  updateBindingLabels();
-  listen(window, 'keydown', captureKeys, { capture: true });
-  listen(window, 'keyup', captureKeys, { capture: true });
+      },
+    },
+  });
   const syncFocus = () => {
     if (readingChat()) whispers.markRead();
     wasm.crystal_social_focus(windowFocused && !document.hidden && panel.contains(document.activeElement));
@@ -543,7 +501,7 @@ export function mountSocialChat(wasm, { document, window, playerId }) {
   listen(panel, 'focusin', syncFocus);
   listen(panel, 'focusout', () => queueMicrotask(syncFocus));
   listen(window, 'focus', () => { windowFocused = true; syncFocus(); });
-  listen(window, 'blur', () => { windowFocused = false; swallowed.clear(); syncFocus(); });
+  listen(window, 'blur', () => { windowFocused = false; syncFocus(); });
   listen(document, 'visibilitychange', syncFocus);
   const poll = () => {
     for (const line of log.children) line.classList.toggle('chat-faded', window.Date.now() - Number(line.dataset.receivedAt) >= 10000);
