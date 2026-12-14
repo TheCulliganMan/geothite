@@ -1,93 +1,96 @@
 // Whitecaps • Battle on the water, D Dorian.
-// Four breakers before the tune. Let the second guitar get there first.
+// The second guitar whistles first. Hit the downbeat under the bend.
 @drive
 @master 3
 @pulse 2 1
 @mix 13 11 1 5
-A4>D5:5  - D4 F4 A4 C5 D5 F5          | D4:2 A3 C4:2 A3 B3:3 G3:3              | D2:2 D3 D2:2 C3 G2:3 B2:3          | ..uu.un..g.c
-E5:2! - C5:3! -:3 G4 A4 C5            | C4 E4 G4 A4 C5 E5 G5:3 E5:3            | C3:2 G2 C3:2 E3 G2:3 C3:3          | d..u.cn..g.u
-D5:2 A4 C5:2 A4 B4:2 F#4 A4:2 F#4     | F4:2 D4 E4:2 C4 D4:2 B3 C4:2 A3        | F2:2 A2 C3:2 A2 D2:2 F#2 A2:2 C3   | d..u..n..u.g
-G4 A4 A#4 D5 E5 F5 E5:3! -:3          | A#3 C4 D4 F4 G4 A#4 A4:3! -:3          | G2:2 A2 A#2:2 G2 A2:3 -:3          | d..g.un...ct
+A4>D5:5 - D4 F4 A4 C5 D5 F5       | D4:2! A3 C4:2 A3 B3:3 G3:2 -     | D2:3 D2 D3:2 G2:2 D3 B2:2 G2 | d..u.un..g.c
+E5:2! - C5:3! -:3 G4 A4 C5        | C4:2 - E4 G4 A4 E5 G5 E5 C5:2 G4 | C3:3 C3 G2:2 E3:3 G2:2 C3    | d..u..n.cg.u
+D5:2 A4 C5:2 A4 B4:2 F#4 A4:2 F#4 | F4:2 - E4:2 - D4:2 B3 C4:2 A3    | F2:3 C3:2 A2 D2:3 A2:2 C3    | d..u..d.cn.g
+G4 A4 A#4 D5 E5 F5 E5:3! -:3      | A#3 C4 D4 F4 G4 A#4 A4:3! -:3    | G2:2 A2 A#2:2 G2 A2:3 -:3    | d..g.ud...ct
+
 @loop
-// The whistle from Tight Line! leans out over a major IV.
+// Catch the B on the way down. The low strings kick back a tick after the snare.
 @pulse 2 2
 @mix 13 10 1 3
-D5:2 A4 C5:2 A4 B4:4 G4:2             | F4:2 D4 E4:2 C4 D4:2 G3 B3:2 D4        | D2:2 D3 A2:2 C3 G2:2 D3 G2:2 B2    | d.cn.ud.cn.c
-A4:5 F4 G4:2 E4 D4:3!                 | C4:2 F4 A4:2 D4 E4:2 C4 A3:3           | F2:2 C3 D3:2 A2 C3:2 G2 D3:2 C3    | d..n.cu..n.g
-D5:2 A4 C5:2 A4 B4:3 D5:3             | F4:2 D4 E4:2 C4 D4:2 G3 G4:2 B3        | D2:2 D3 A2:2 C3 G2:2 D3 G2:2 B2    | d.cn.ud.cn.c
-F5:3 E5:2 D5 C#5:5 A4                 | D5:3 C5:2 A#4 A4:3 G4:2 E4             | A#2:2 F3 A#2:2 G2 A2:2 E3 A2:2 C#3 | d..n.ud..ng.
-C5:2 G4 A#4:2 G4 A4:4 C5:2            | E4:2 C4 D4:2 C4 F4:2 C4 F4:2 A4        | C3:2 G2 C3:2 E3 F2:2 C3 F2:2 A2    | d.cn.ud.cn.c
-E5:5 D5 C5:2 A4 F4:3                  | C5:2 G4 E4:2 B3 A3:2 C4 D4:3           | E2:2 G2 C3:2 B2 D3:2 A2 D3:2 C3    | d.cng.d..n.u
-B4:2 G4 D5:2 B4 F5:2 D5 B4:2 G4       | G4:2 D4 B4:2 G4 D5:2 B4 G4:2 D4        | G2:3 D3:3 F3:2 D3 B2:2 G2          | d..n.cd..n.g
-A4:2 C#5 E5:2 G5 A#5 A5 G5 E5:2 -     | E4:2 G4 A4:2 C#5 E5 D5 C#5 A4:2 -      | A2:3 A2:3 E3:2 G3 A2:2 -           | d..g.ud.gn..
+D5:2 A4 C5:2 A4 B4:4 C5 B4         | F4:2 - E4:2 - D4:2 G3 B3 D4 G4     | D2:3 D3 A2:2 G2:3 D3 G2:2    | d.cn.ud.cn..
+A4:4 G4 F4 G4:2 E4 D4:2! -         | F4:2 C4 D4:3 E4:2 C4 A3 C4 A3      | F2:3 C3 D3:2 C3:2 G2 D2:2 A2 | d..n.cd..n.g
+D5:2 A4 C5:2 A4 B4:4 C5 B4         | F4:2 - E4:2 - D4:2 G3 B3 D4 G4     | D2:3 D3 A2:2 G2:3 D3 G2:2    | d.cn.ud.cn..
+D5:2 A4 F5:3 E5 D5 C#5:3 A4        | A#3 D4 F4 D5:3 C#5 B4 A4:3 E4      | A#2:3 F3:2 G2 A2:3 E3 A2:2   | d..n.ud.gn.c
+C5:2 G4 A#4:2 G4 A4:4 A#4 A4       | E4:2 - D4:2 - C4:2 F3 A3 C4 F4     | C3:3 G2 E3:2 F2:3 C3 F2:2    | d.cn.ud.cn..
+G4:4 F4 E4 F4:2 C4 D4:3!           | E4:2 C4 G3:3 A3 C4 D4 F4 A4 C5     | E2:3 C3 G2:2 D2:3 D3 C3:2    | d..n.cd..n.u
+B4:2 D5 G5:3 F5 E5 D5 B4:2 G4      | G4:2 B4 D5:3 D5 C5 B4 G4:2 D4      | G2:3 D3:2 G2 F3:2 D3 B2:2 G2 | d..n.ud..ng.
+A4 C#5 E5 G5:2 A5 A#5 A5 G5 E5:2 - | E4 G4 A4 C#5:2 E5 G5 E5 C#5 A4:2 - | A2:3 A2:2 E3 G3:2 E3 A2:2 -  | d..g.ud.gn..
 
-// Cut the shuffle into six straight eighths. The snare refuses to follow.
+// Three strokes across the four beats. Leave holes under the short answers.
 @pulse 2 1
-@mix 12 11 1 5
-A3:2! A3:2 C4:2 D4:2! A3:2 G4:2       | D3:2! D3:2 F3:2 G3:2! D3:2 C4:2        | D2:2 D2:2 F2:2 G2:2 D2:2 C3:2      | d.un..d.un..
-F4:2 E4:2 D4:2 D#4>D4:4 -:2           | A#3:2 A3:2 G3:2 A#3:2 A3 G3:2 F3       | A#2:2 A2:2 G2:2 D#2:2 D2:2 C3:2    | d..n.ud.gn.c
-A3:2! A3:2 C4:2 D4:2! A3:2 G4:2       | D3:2! D3:2 F3:2 G3:2! D3:2 C4:2        | D2:2 D2:2 F2:2 G2:2 D2:2 C3:2      | d.un..d.un..
-A4:2 G#4 G4:2 F4 E4:3! C#4:3!         | D4:2 C#4 C4:2 A#3 A3:3! E3:3!          | D3:2 C#3 C3:2 A#2 A2:3 E2:3        | d..n.gd..n.u
+@mix 13 11 1 5
+A3:2! A3 C4 D4:2! A3 C4 G4:3! F4  | D3:2! D3 F3 G3:2! D3 F3 C4:3! A#3    | D2:2 - F2 G2:2 - F2 C3:3 A#2     | d..nd..udn..
+E4:2 D4 C4:2 A3 D#4>D4:3! -:3     | A3:2 G3 F3:2 D3 A3:3 D4 F4 G4        | A2:2 G2 F2:2 D2 D#2:2 D2 A2:2 C3 | d..n.ud..g.c
+A3:2! A3 C4 D4:2! A3 C4 G4:3! F4  | D3:2! D3 F3 G3:2! D3 F3 C4:3! A#3    | D2:2 - F2 G2:2 - F2 C3:3 A#2     | d..nd..udn..
+E4 D4 C4 A3 G#4:2 G4 E4 A4:3! -   | A3 G3 F3 D3 C#4:2 C4 A3 E4:3! -      | A2 G2 F2 D2 C#3:2 C3 A2 A2:2 -:2 | d..gu..cdn.g
 @pulse 1 2
-A4:2! A4:2 C5:2 D5:2! A4:2 G5:2       | D3:2! D3:2 F3:2 G3:2! D3:2 C4:2        | D2:2 D2:2 F2:2 G2:2 D2:2 C3:2      | d.un..d.un..
-F5:2 E5:2 D5:2 C5:2 A4:2 G4:2         | D4:2 C4:2 A3:2 G3:2 F3:2 E3:2          | A#2:3 F2:3 C3:3 G2:3               | d..n..d..n.c
-F4:2! F4:2 A4:2 A#4:2! F4:2 E5:2      | A#3:2! A#3:2 D4:2 D#4:2! A#3:2 A4:2    | A#2:2 A#2:2 D3:2 D#3:2 A#2:2 A3:2  | d.un..d.un.g
-D5:2 C5 A#4:2 G4 A4:3! -:3            | F4:2 E4 D4:2 A#3 C#4:3! -:3            | F3:2 E3 D3:2 A#2 A2:3 -:3          | d..n.ud...ct
+A4:2! A4 C5 D5:2! A4 C5 G5:3! F5  | D3:2! D3 F3 G3:2! D3 F3 C4:3! A#3    | D2:2 - F2 G2:2 - F2 C3:3 A#2     | d..nd..udn..
+E5:2 D5 C5:2 A4 -:3 G4 A4 C5      | C5:2 A4 G4:2 E4 F4 A4 C5 D5:3        | C3:3 G2:2 E3 F2:3 D3 A2:2        | d..n.cd..n.u
+F4:2! F4 A4 A#4:2! F4 A4 E5:3! D5 | A#3:2! A#3 D4 D#4:2! A#3 D4 A4:3! G4 | A#2:2 - D3 D#3:2 - D3 A3:3 G3    | d..nd..udn.g
+C5:2 A#4 A4 G4 F4 E4:3! -:3       | E4:2 D4 C4 A#3 A3 C#4:3! -:3         | C3:2 A#2 A2 G2 F2 A2:3 -:3       | d..g.ud...ct
 
-// Take the call below deck. One pulse catches the tail, then the other.
+// Drop both pulses for the whistle. First one, then the other finishes the line.
 @pulse 1 0
-@mix 10 9 1 2
--:6 D5:2 A4 G4:3.                     | -:3 A3:2. - G3:2. -:3 D4               | D3:2 A2 C3:2 A2 B2:4 G2:2          | d..g.cu..n.c
--:3 D4 F4 A4 -:6                      | -:6 G4:2 E4 D4:3!                      | A2:5 F2 G2:2 E2 D2:3               | d.cu..d..g..
--:6 D5:2 A4 G4:2 B4                   | -:3 A3:2. - G3:2. - B3:2 D4            | D3:2 A2 C3:2 A2 B2:3 D3:3          | d..g.cu..n.c
-A4:3! -:3 E5:3! -:3                   | -:3 A#3 D4 F4 -:3 C#4 E4 G4            | F3:3 E3:2 D3 C#3:5 A2              | d..n.gd..n.g
-@mix 12 10 1 3
-F5:4 C5:2 D5:4 A4:2                   | A3 C4 F4 A4 F4 C4 F3 A3 D4 F4 D4 A3    | F2:3 A2:3 D3:3 C3:3                | a..n.cd..n.u
-G5:4 D5:2 E5:4 B4:2                   | B3 D4 G4 B4 G4 D4 G3 B3 E4 G4 E4 B3    | G2:3 B2:3 E3:3 D3:3                | d..n.ud..n.c
-A5:4 E5:2 F5:4 C5:2                   | C4 E4 A4 C5 A4 E4 A3 C4 F4 A4 F4 C4    | A2:3 C3:3 F3:3 E3:3                | d..n.cd..n.u
-D5:3! G5:3! C#5>E5:4 -:2              | A#3 D4 G4 A#4 G4 D4 A3 C#4 E4 A4:2 -   | A#2:3 G2:3 A2:2 E3 A2:2 -          | d..u..d.gn.g
-
-// A false landing on B flat. The shore comes into view in D major.
+@mix 11 10 1 2
+-:9 D5:2 B4                  | -:12                                 | D3:2 A2 C3:2 A2 B2:4 C3 B2  | d..g.cu..n..
+A4:3! -:3 G4:2 E4 D4:3       | -:3 D4 F4 A4 -:3 A3:2 F4             | A2:4 G2 F2 G2:2 E2 D2:3     | d.cn..d..g.c
+-:6 B4:4 C5 B4               | -:3 C4:2 A3 -:3 D4:2 G4              | D3:2 A2 C3:2 A2 B2:4 C3 B2  | d..g.cu..n..
+D5:3! -:3 E5:3! -:3          | -:3 A#3 D4 F4 -:3 C#4 E4 G4          | A#2:3 F3:2 D3 A2:3 E3:2 C#3 | d..n.gd..n.g
 @pulse 2 1
-@mix 12 9 2 5
-F5:9 E5:2 D5                          | D4:5 A#3 F4:4 D4:2                     | A#2:6 F3:3 A#2:3                   | a.....g.....
-E5:7 G5 F5 E5:2 C5                    | E4:5 G3 C4:4 E4:2                      | C3:6 G2:3 E3:3                     | d....cu....c
-A4:5 C5 D5:3 C5:2 A4                  | F4:3 E4:3 D4:3 E4:3                    | F2:6 G2:3 A2:3                     | d.....n..g..
-G4:6 F4>F#4:4 A4:2                    | D4:5 A3 D4:3 E4:2 F#4                  | D2:6 A2:3 D3:3                     | d....cu..g.c
-B4:5 A4 G4:2 B4 D5:3                  | G4:5 F#4 E4:2 G4 B4:3                  | G2:5 D3 G2:3 B2:3                  | d..c..n..c.u
-F5:5 E5 D5:2 F5 A5:3                  | D5:5 C5 A#4:2 D5 F5:3                  | A#2:5 F3 A#2:3 G2:3                | d..c..n..c.g
-G5:2 D5 F5:2 D5 E5:4 D5:2             | E5:2 A4 D5:2 A4 C#5:4 B4:2             | A2:3 E3:3 A2:3 G2:3                | d..u..n..u..
 @mix 13 10 1 3
-C#5:6^ A4 C#5 E5 G5 A#5 A5            | G4:6 E4 G4 A4 C#5 E5 C#5               | A2:3 A2:3 A2:2 A2:2 A2:2           | d..g..d.g.n.
+F5:5 C5 D5:3 A4 C5 D5        | A3 C4 F4 A4 F4 C4 F3 A3 D4 F4 D4 A3  | F2:3 C3 F2:2 D2:3 D3 A2:2   | a..n.cd..n.u
+G5:5 D5 E5:3 B4 D5 E5        | B3 D4 G4 B4 G4 D4 G3 B3 E4 G4 E4 B3  | G2:3 D3 G2:2 E2:3 E3 B2:2   | d..n.ud..n.c
+A5:5 E5 F5:3 C5 E5 F5        | C4 E4 A4 C5 A4 E4 A3 C4 F4 A4 F4 C4  | A2:3 E3 A2:2 F2:3 F3 C3:2   | d..n.cd..n.u
+G5:2! - D5:2! - C#5>E5:4 -:2 | A#3 D4 G4 A#4 G4 D4 A3 C#4 E4 A4:2 - | A#2:3 G2:3 A2:2 E3 A2:2 -   | d..u..d.gn.g
 
-// Run before the wind. The first pulse falls through three octaves,
-// the second picks it up at the bottom and races back up.
+// A broad crest over B flat. The answer sneaks the whistle into D major.
+@pulse 2 1
+@mix 13 9 2 5
+F5:9 E5:2 D5               | D4:2 A3 C4:2 A3 A#3:4 C4 D4  | A#2:6 F3:3 A#2:3             | a.....g.....
+E5:7 G5 F5 E5:2 C5         | E4:2 G3 C4:3 G4:3 E4:2 C4    | C3:6 G2:3 E3:3               | d....cu....c
+A4:5 C5 D5:3 C5:2 A4       | F4:2 C4 E4:2 C4 D4:3 E4:2 F4 | F2:6 G2:3 A2:3               | d.....n..g..
+G4:6 F4>F#4:4 A4:2         | D4:2 A3 C4:2 A3 B3:4 D4 F#4  | D2:6 A2:3 D3:3               | d....cu..g.c
+@pulse 1 2
+@mix 13 10 1 3
+B4:4 A4 G4 B4:2 G4 D5:3    | G4:4 F#4 E4 G4:2 E4 B4:3     | G2:3 D3 G2:2 B2:3 D3:2 G2    | d..c.ud..n.c
+F5:4 E5 D5 F5:2 D5 A5:3    | D5:4 C5 A#4 D5:2 A#4 F5:3    | A#2:3 F3 A#2:2 D3:3 F3:2 G3  | d..c.ud..n.g
+G5:2 D5 F5:2 D5 E5:4 F5 E5 | E5:2 A4 D5:2 A4 C#5:4 D5 C#5 | A2:3 E3 A2:2 A2:2 E3 G3:2 E3 | d.cn.ud.cn.u
+C#5:6^ A4 C#5 E5 G5 A#5 A5 | G4:6 E4 G4 A4 C#5 E5 C#5     | A2:3 A2:3 A2:2 A2:2 A2:2     | d..g..d.g.n.
+
+// Run before the wind. The guitars meet at the bottom and race back up.
 @speed 5
 @pulse 0 2
 @mix 12 11 1 2
-D6 A5 F5 E5 D5 C5 B4 A4 G4 F4 E4 D4   | F4:2 D4 F4:3 G3:2 B3 D4:3              | D2:3 A2:3 G2:3 B2:3                | d..n.ud..n.c
-C4 G3 E3 C3:3 -:6                     | -:3 E3 G3 C4 E4 G4 C5 E5 G5 B5         | C3:3 G2:3 C3:2 G2 B2:3             | d..n..d.cn.g
-A5 F5 D5 C5 A4 F4 D4 C4 A3 F3 D3:2    | D4:2 A3 D4:3 F4:2 D4 C4:3              | A#2:3 F3:3 A#2:3 G2:3              | d..n.ud..n.c
-C#3:3 E3:3 A3 E4 A4 C#5 E5 G5         | A3 C#4 E4 G4 A4 C#5 E5:3 C#5:3         | A2:3 E3:3 A2:2 E3 G2:3             | d..n..d.cn.u
+D6 A5 F5 E5 D5 C5 B4 A4 G4 F4 E4 D4   | F4:2 D4 F4:3 G3:2 B3 D4:3              | D2:3 D3 A2:2 G2:3 D3 B2:2   | d..n.ud..n.c
+C4 G3 E3 C3:3 -:6                     | -:3 E3 G3 C4 E4 G4 C5 E5 G5 B5         | C3:3 G2:3 C3:2 G2 B2:3      | d..n..d.cn.g
+A5 F5 D5 C5 A4 F4 D4 C4 A3 F3 D3:2    | D4:2 A3 D4:3 F4:2 D4 C4:3              | A#2:3 F3 A#2:2 F2:3 C3:2 G2 | d..n.ud..n.c
+C#3:3 -:3 A3 E4 A4 C#5 E5 G5          | A3 C#4 E4 G4 A4 C#5 E5:3 C#5:3         | A2:3 E3:3 A2:2 E3 G2:3      | d..n..d.cn.u
 @pulse 1 2
 @mix 13 10 1 3
-F5 A4 D5 F5 A4 D5 F5 G5 A5 C6:3       | D4:3 A3:3 D4 E4 F4 A4:3                | D2:2 D3 A2:2 D3 F2:2 F3 C3:2 F3    | d..n.cd..n.u
-B5 G5 D5 B5 G5 D5 B5 A5 G5 D5:3       | G4:3 D4:3 G4 F4 E4 B3:3                | G2:2 G3 D3:2 G3 G2:2 G3 D3:2 G3    | d..n.ud..n.c
-A#4 D5 F5 A5 G5 F5 E5 D5 C5 A#4 A4 G4 | D4 F4 A#4 D5 C5 A#4 G4 F4 E4 D4 C4 A#3 | A#2:3 F3:3 C3:3 G2:3               | d..n.cd..n.g
-A4 C#5 E5 G5 A#5 A5 E5:2 C#5 A4:2 -   | E4 G4 A4 C#5 E5 D5 C#5:2 A4 E4:2 -     | A2:3 E3:3 A2:2 E3 A2:2 -           | d..g.ud.gn..
+F5 A4 D5 F5 A4 D5 F5 G5 A5 C6:3       | D4:2! - A3 D4:2 F4:2 - A4:3            | D2:2 - A2 D3:2 F2:2 - C3:3  | d..ud.n..d.g
+B5 G5 D5 B5 G5 D5 B5 A5 G5 D5:3       | G4:2! - D4 G4:2 B4:2 - B3:3            | G2:2 - D3 G3:2 G2:2 - B2:3  | d..ud.n..d.c
+A#4 D5 F5 A5 G5 F5 E5 D5 C5 A#4 A4 G4 | D4 F4 A#4 D5 C5 A#4 G4 F4 E4 D4 C4 A#3 | A#2:3 F3:3 C3:3 G2:3        | d..n.cd..n.g
+A4 C#5 E5 G5 A#5 A5 E5:2 C#5 A4:2 -   | E4 G4 A4 C#5 E5 D5 C#5:2 A4 E4:2 -     | A2:3 E3:3 A2:2 E3 A2:2 -    | d..g.ud.gn..
 
-// Both players sing the whistle. Hold the B and let the ground change
-// underneath. The two clicks lead straight back to the call.
+// Now both guitars whistle. Hold the B while the bass pulls sharp.
 @speed 6
 @pulse 2 2
-@mix 13 10 1 5
-D5:2 A4 C5:2 A4 B4:4 G4:2             | A4:2 F4 G4:2 F4 G4:4 D4:2              | D2:2 D3 A2:2 C3 G2:2 D3 G2:2 B2    | d.cn.ud.cn.c
-A4:5 F4 G4:2 E4 D4:3!                 | F4:5 D4 E4:2 C4 A3:3!                  | F2:2 C3 D3:2 A2 C3:2 G2 D3:2 C3    | d..n.cu..n.g
-D5:2 A4 C5:2 A4 B4:6                  | F4:2 D4 E4:2 C4 D4:3 F4:3              | D2:2 D3 A2:2 C3 G2:3 G#2:3         | d.cn.ud..n.u
-C5:2 G4 A#4:2 G4 A4:5 C5              | E4:2 C4 D4:2 C4 C4:3 F4:2 A4           | A2:2 E3 G2:2 E3 F2:2 C3 F2:3       | d..n.ud..n.c
+@mix 13 11 1 5
+D5:2 A4 C5:2 A4 B4:4 C5 B4       | A4:2 F4 G4:2 F4 G4:4 A4 G4        | D2:3 D3 A2:2 G2:3 D3 G2:2    | d.cn.ud.cn..
+A4:4 G4 F4 G4:2 E4 D4:2! -       | F4:4 E4 D4 E4:2 C4 A3:2! -        | F2:3 C3 D3:2 C3:2 G2 D2:2 -  | d..n.cd..n.g
+D5:2 A4 C5:2 A4 B4:6             | F4:2 D4 E4:2 C4 D4:3 F4:3         | D2:3 D3 A2:2 G2:3 G#2:3      | d.cn.ud..n.u
+C5:2 G4 A#4:2 G4 A4:4 A#4 A4     | E4:2 C4 D4:2 C4 C4:3 F4:2 C4      | A2:3 E3 G2:2 F2:3 C3 F2:2    | d..n.ud..n.c
 @pulse 1 2
-F5:2 C5 E5:2 C5 D5:4 A4:2             | D4:2 A3 C4:2 A3 B3:4 G3:2              | D2:3 A2:3 G2:3 B2:3                | d..n.cd..n.u
-G5:2 D5 F5:2 D5 E5:3 G5:3             | E4:2 B3 D4:2 B3 C4:3 E4:3              | E2:3 B2:3 C3:3 E3:3                | d..n.ud..n.c
-A5:3 F5:2 D5 C5:2 A#4 G4:2 E4         | F4:3 D4:2 A#3 G3:2 E3 D3:2 C3          | F3:3 D3:3 A#2:3 G2:3               | d..u..n..g.u
+F5:2 C5 E5:2 C5 D5:4 E5 D5       | D4:2 A3 C4:2 A3 B3:4 C4 B3        | D2:3 D3 A2:2 G2:3 D3 G2:2    | d.cn.ud.cn..
+G5:2 D5 F5:2 D5 E5:3 G5:3        | E4:2 B3 D4:2 B3 C4:3 E4:3         | E2:3 E3 B2:2 C3:3 G2 E3:2    | d..n.ud..n.c
+// One last cross-beat and a hard cutoff before the reel clicks twice.
+@pulse 2 1
+A4:2! A4 C5 D5:2! A4 C5 G5:3! F5 | D3:2! D3 F3 G3:2! D3 F3 C4:3! A#3 | D2:2 - F2 G2:2 - F2 C3:3 A#2 | d..nd..udn.g
 @mix 13 11 1 9
-F4 E4 D4 C#4 E4 G4 A4:3! -:3          | D4 C4 A3 G3 A3 C#4 E4:3! -:3           | D2:2 D3 A2:2 E3 A2:3 -:3           | d..g.ud...gn
+E5 D5 C5 A4 G4 F4 E4:3! -:3      | C5 A#4 A4 F4 E4 D4 C#4:3! -:3     | C3 A#2 A2 F2 E2 D2 A2:3 -:3  | d..g.ud...ct

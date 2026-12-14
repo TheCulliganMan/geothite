@@ -16,7 +16,7 @@ fn trainer_music(class: &str) -> Option<TrainerMusic> {
             approach: "MUSIC_MN_LOOSE_ROCK",
             battle: "MUSIC_MN_SWITCHBACK",
         }),
-        "CAMPER" | "PICNICKER" | "BIRD_KEEPER" | "BUG_CATCHER" => Some(TrainerMusic {
+        "CAMPER" | "BIRD_KEEPER" | "BUG_CATCHER" => Some(TrainerMusic {
             approach: "MUSIC_MN_ON_YOUR_MARK",
             battle: "MUSIC_MN_JACKRABBIT",
         }),
@@ -118,22 +118,28 @@ mod tests {
     fn trainer_classes_pair_their_approach_and_battle_only_in_minnesota() {
         for (classes, cue, approach, battle) in [
             (
-                ["FISHER", "SAILOR", "SWIMMERF", "SWIMMERM"],
+                &["FISHER", "SAILOR", "SWIMMERF", "SWIMMERM"][..],
                 "MUSIC_HIKER_ENCOUNTER",
                 "MUSIC_MN_TIGHT_LINE",
                 "MUSIC_MN_WHITECAPS",
             ),
             (
-                ["HIKER", "BOARDER", "SKIER", "BLACKBELT_T"],
+                &["HIKER", "BOARDER", "SKIER", "BLACKBELT_T"][..],
                 "MUSIC_HIKER_ENCOUNTER",
                 "MUSIC_MN_LOOSE_ROCK",
                 "MUSIC_MN_SWITCHBACK",
             ),
             (
-                ["CAMPER", "PICNICKER", "BIRD_KEEPER", "BUG_CATCHER"],
+                &["CAMPER", "BIRD_KEEPER", "BUG_CATCHER"][..],
                 "MUSIC_YOUNGSTER_ENCOUNTER",
                 "MUSIC_MN_ON_YOUR_MARK",
                 "MUSIC_MN_JACKRABBIT",
+            ),
+            (
+                &["PICNICKER", "YOUNGSTER", "LASS"][..],
+                "MUSIC_LASS_ENCOUNTER",
+                "MUSIC_MN_EYES_UP",
+                "MUSIC_MN_SPARK_PLUG",
             ),
         ] {
             let data = with_music(&[
@@ -143,7 +149,7 @@ mod tests {
                 approach,
                 battle,
             ]);
-            for class in classes {
+            for &class in classes {
                 assert_eq!(
                     data.minnesota_trainer_approach("MnWinona", class, "", cue),
                     Some(approach),

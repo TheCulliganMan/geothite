@@ -184,6 +184,19 @@ fn overture_preserves_the_halls_checkpoint_with_pending_audio() -> Result<()> {
     check_lodge_checkpoint(&parent, assets, target)
 }
 
+#[test]
+#[ignore = "requires matching CRYSTAL_ENCORE_PARENT and CRYSTAL_ENCORE_TARGET archives"]
+fn encore_preserves_the_overture_checkpoint_with_pending_audio() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_ENCORE_PARENT")?;
+    let (assets, target) = load("CRYSTAL_ENCORE_TARGET")?;
+    let id = target.modpack().id();
+    let standard = id
+        .strip_suffix("+realtime-clock+player-customization")
+        .unwrap_or(id);
+    assert!(standard.ends_with("+northstar-overture-v1+northstar-encore-v1"));
+    check_lodge_checkpoint(&parent, assets, target)
+}
+
 fn check_lodge_checkpoint(
     parent: &CrystalRuntime,
     assets: AssetRoot,

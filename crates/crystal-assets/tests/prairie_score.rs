@@ -71,6 +71,64 @@ fn overture_only_changes_the_selected_music() -> Result<()> {
     Ok(())
 }
 
+#[test]
+#[ignore = "requires CRYSTAL_ENCORE_PARENT and CRYSTAL_ENCORE_TARGET"]
+fn encore_keeps_spark_plug_prominent_and_changes_only_three_recordings() -> Result<()> {
+    let read = |key| crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?);
+    let parent = read("CRYSTAL_ENCORE_PARENT")?;
+    let target = read("CRYSTAL_ENCORE_TARGET")?;
+    let data = target.data();
+    let mut restored = data.clone();
+    let mut hashes = BTreeSet::new();
+    for tune in crystal_assets::ENCORE_BATTLES {
+        let index = restored
+            .audio
+            .iter()
+            .position(|a| a.id == tune.id)
+            .context("missing Encore battle")?;
+        let original = &parent.data().audio[index];
+        let asset = &mut restored.audio[index];
+        assert_eq!(original.id, tune.id);
+        assert_ne!(asset.payload_hash, original.payload_hash);
+        assert!(hashes.insert(asset.payload_hash.clone()));
+        assert_eq!(asset.loop_start_sample, original.loop_start_sample);
+        assert_eq!(asset.loop_end_sample, original.loop_end_sample);
+        check_scene_audio(asset, tune)?;
+        asset.clone_from(original);
+    }
+    assert!(
+        &restored == parent.data(),
+        "unexpected change outside Encore battles"
+    );
+    assert!(target.compiled_audio() == parent.compiled_audio());
+    assert_eq!(target.runtime_files().len(), parent.runtime_files().len());
+    for (name, bytes) in parent.runtime_files() {
+        if name != "data/northstar-save-compatibility.json" {
+            assert!(target.runtime_files().get(name) == Some(bytes), "{name}");
+        }
+    }
+
+    let mut count = BTreeMap::new();
+    for (id, trainer) in &data.trainers.trainers {
+        if id.starts_with("MN_") {
+            let cue = data
+                .minnesota_trainer_theme("MnWinona", &trainer.trainer_class, id)
+                .context("trainer missing music")?;
+            *count.entry(cue).or_insert(0usize) += 1;
+        }
+    }
+    let spark = count["MUSIC_MN_SPARK_PLUG"];
+    let mut regular = spark;
+    for tune in crystal_assets::ENCORE_BATTLES {
+        let plays = count[tune.id];
+        assert!(plays > 0 && plays < spark, "{count:?}");
+        regular += plays;
+    }
+    println!("Regular trainers: {spark}/{regular} Spark Plug. All cues: {count:?}");
+    assert!(spark * 100 >= regular * 45, "{count:?}");
+    Ok(())
+}
+
 fn check_scene_audio(asset: &ModpackAudioAsset, tune: MinnesotaTune) -> Result<()> {
     let program = tune.program()?;
     assert_eq!(asset.kind, ModpackAudioKind::Music);

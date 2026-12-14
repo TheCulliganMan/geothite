@@ -83,7 +83,7 @@ pub const WHITECAPS: MinnesotaTune = MinnesotaTune {
     wave: 2,
 };
 
-/// On Your Mark! • Approach for campers, picnickers, bird keepers and bug catchers.
+/// On Your Mark! • Approach for campers, bird keepers and bug catchers.
 pub const ON_YOUR_MARK: MinnesotaTune = MinnesotaTune {
     map: "",
     id: "MUSIC_MN_ON_YOUR_MARK",
@@ -94,7 +94,7 @@ pub const ON_YOUR_MARK: MinnesotaTune = MinnesotaTune {
     wave: 0,
 };
 
-/// Jackrabbit • Battle for campers, picnickers, bird keepers and bug catchers.
+/// Jackrabbit • Battle for campers, bird keepers and bug catchers.
 pub const JACKRABBIT: MinnesotaTune = MinnesotaTune {
     map: "",
     id: "MUSIC_MN_JACKRABBIT",

@@ -97,14 +97,14 @@ const SCENES: &[catalog::Track] = &[
     catalog::Track {
         cue: northstar_score::ON_YOUR_MARK,
         title: "On Your Mark!",
-        place: "Trainer approach · Campers, picnickers, bird keepers and bug catchers",
+        place: "Trainer approach · Campers, bird keepers and bug catchers",
         section: "MN · Story",
         note: "Two heel taps and an octave leap. The second player makes the jump two beats later.",
     },
     catalog::Track {
         cue: northstar_score::JACKRABBIT,
         title: "Jackrabbit",
-        place: "Trainer battle · Campers, picnickers, bird keepers and bug catchers",
+        place: "Trainer battle · Campers, bird keepers and bug catchers",
         section: "MN · Battles",
         note: "The bass takes off early on the first jumps of the refrain. Listen for C sharp slipping down to C natural halfway through.",
     },

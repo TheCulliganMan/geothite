@@ -58,6 +58,7 @@ const VOICES: &str = "+northstar-voices-v1";
 const CURTAIN: &str = "+northstar-curtain-v1";
 const LIFELINE: &str = "+northstar-lifeline-v1";
 const HALLS: &str = "+northstar-halls-v1";
+const ENCORE: &str = "+northstar-encore-v1";
 const OVERTURE: &str = "+northstar-overture-v1";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
@@ -280,6 +281,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        28 if target_base.ends_with(ENCORE) => (
+            ENCORE,
+            OVERTURE,
+            northstar_friend::OVERTURE.map(|p| p.0),
+            northstar_friend::OVERTURE.map(|p| p.1),
+        ),
         27 if target_base.ends_with(OVERTURE) => (
             OVERTURE,
             HALLS,
@@ -385,6 +392,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | LIFELINE
             | HALLS
             | OVERTURE
+            | ENCORE
             | LAKELIGHT
     ) && target_base != target
     {
@@ -439,7 +447,8 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let halls = base.strip_suffix(OVERTURE).unwrap_or(base);
+    let overture = base.strip_suffix(ENCORE).unwrap_or(base);
+    let halls = overture.strip_suffix(OVERTURE).unwrap_or(overture);
     let prior = halls.strip_suffix(HALLS).unwrap_or(halls);
     let curtain = prior.strip_suffix(LIFELINE).unwrap_or(prior);
     let nightfall = curtain.strip_suffix(CURTAIN).unwrap_or(curtain);
@@ -486,6 +495,11 @@ pub(super) fn include_lakelight_saves(
 
 pub(super) fn is_audio_only_parent(target: &str, source: &CompatibleSaveSource) -> bool {
     let target_base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
+    if target_base.ends_with(ENCORE) {
+        let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
+        return northstar_friend::OVERTURE.contains(&identity)
+            || northstar_friend::HALLS.contains(&identity);
+    }
     if target_base.ends_with(OVERTURE) {
         return northstar_friend::HALLS
             .contains(&(source.modpack_hash.as_str(), source.content_hash.as_str()));
@@ -538,6 +552,7 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         .chain(&northstar_friend::CURTAIN)
         .chain(&northstar_friend::LIFELINE)
         .chain(&northstar_friend::HALLS)
+        .chain(&northstar_friend::OVERTURE)
         .chain(&northstar_friend::ROUTE_ONE)
         .any(|(hash, _)| source.modpack_hash == *hash)
         || WILDS_ARCHIVES.contains(&source.modpack_hash.as_str())
