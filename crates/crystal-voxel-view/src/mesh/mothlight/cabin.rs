@@ -274,7 +274,7 @@ mod tests {
         let native = [
             2, 8, 20, 8, 26, 27, 28, 32, 32, 26, 24, 25, 32, 32, 32, 32, 32, 33, 34, 32,
         ];
-        let room = timber_interiors::resolve(MAP, "traditional_house", 5, &native)
+        let room = timber_interiors::resolve(MAP, "traditional_house", 5, &native, &[])
             .expect("valid timber drawings")
             .expect("Ryan's cabin has a native match");
         let sheet = room.sheet.as_deref().expect("private home sheet");

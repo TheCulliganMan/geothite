@@ -1,5 +1,7 @@
-//! One stationary, isolated clerk fixture. No travel, saves or campaign setup.
-use bevy::prelude::{App, Assets, Image, Sprite, With};
+//! Stationary shop and clerk fixtures. No travel, saves or campaign setup.
+use std::path::PathBuf;
+
+use bevy::prelude::{App, Assets, Image, Mut, Sprite, With};
 use crystal_core::input::GameButton;
 
 use super::super::battle_panel::{GOLD, Ink, MINT};
@@ -7,7 +9,85 @@ use super::super::{
     BevyRuntimeShell, RenderedTilesetArt, SceneDialogMarker, VisibleShellController,
     mark_runtime_snapshot_dirty, visible_field_text_reveal_is_complete_for_text,
 };
-use super::{battle_render_regression_app, interior_life, save_live_menu_lcd_for_test, winona};
+use super::{
+    CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X, RenderedViewport,
+    battle_render_regression_app, interior_life, pokemon_overworld_context_canvas_scaled,
+    save_live_menu_lcd_for_test, tile_animation_app, winona,
+};
+
+#[test]
+#[ignore = "requires Minnesota stores in CRYSTAL_WINONA_TEST_PACK"]
+fn store_worktops_stop_at_the_clerks_passage() {
+    let (root, runtime) = winona::load();
+    for (map, player, register, rail) in [
+        ("MnElyMart", (3, 3), (2, 2), true),
+        ("MnRochesterMart", (3, 3), (2, 2), true),
+        ("MnStPaulFairFoodHall", (3, 3), (2, 2), true),
+        ("MnGrandMaraisMart", (3, 3), (2, 2), true),
+        ("MnDuluthLakeOutfitter", (5, 5), (4, 4), true),
+        ("MnBemidjiMart", (3, 3), (2, 2), false),
+        ("MnMinneapolisDepartmentStore2F", (11, 5), (13, 4), false),
+    ] {
+        let controller = interior_life::fixture(&root, &runtime, map, player);
+        let mut app = tile_animation_app(controller.shell);
+        app.update();
+        assert_eq!(app.world().resource::<BevyRuntimeShell>().last_error, None);
+        let view = app.world().resource::<RenderedViewport>();
+        let (left, top) = view.viewport_origin.expect("shop viewport");
+        let tile = |x: i16, y: i16| {
+            let col = (x - left + CLASSIC_SCROLL_HALO_TILES) as usize;
+            let row = (y - top + CLASSIC_SCROLL_HALO_TILES) as usize;
+            &view.transition_tiles[row * CLASSIC_SCROLL_TILES_X as usize + col]
+        };
+        let (x, y) = register;
+        let source = &runtime.data().maps[map];
+        let width = usize::from(source.attributes.width);
+        let layout = format!(
+            "data/tilesets/{}_metatiles.bin",
+            source.attributes.tileset_name
+        );
+        let room = crystal_assets::timber_interiors::resolve(
+            map,
+            &source.attributes.tileset_name,
+            width,
+            &source.blocks,
+            runtime.runtime_file(&layout).expect("store metatiles"),
+        )
+        .expect("store drawings")
+        .expect("matching plan");
+        let till = room.cells[y as usize * width * 2 + x as usize].expect("till");
+        assert!(matches!(till.name, "storeTill" | "storeRegister"));
+        for (q, glyph) in till.glyphs().iter().enumerate() {
+            let key = tile(2 * x + (q as i16 % 2), 2 * y + (q as i16 / 2));
+            assert_eq!(key.indices, glyph.indices, "{map} register");
+        }
+        // The department clerk stands below a horizontal counter. In the
+        // general stores the clerk stands to the left of the till.
+        let clerk_x = if till.name == "storeRegister" {
+            x
+        } else {
+            x - 1
+        };
+        for col in 2 * clerk_x..2 * clerk_x + 2 {
+            let edge = tile(col, 2 * y + 3);
+            assert_eq!(edge.priority_from_row.is_some(), rail, "{map}");
+            if rail {
+                assert_eq!(&edge.indices[..40], &[0; 40], "{map} clerk");
+                assert!(!edge.indices[40..].contains(&0), "{map} woodwork");
+            }
+        }
+        if let Some(dir) = std::env::var_os("CRYSTAL_STORE_REVIEW") {
+            let canvas = app
+                .world_mut()
+                .resource_scope(|world, images: Mut<Assets<Image>>| {
+                    pokemon_overworld_context_canvas_scaled(world, &images, 4)
+                });
+            image::imageops::resize(&canvas, 960, 864, image::imageops::FilterType::Nearest)
+                .save(PathBuf::from(dir).join(format!("{map}.png")))
+                .expect("store review");
+        }
+    }
+}
 
 fn input(app: &mut App, buttons: &[GameButton]) {
     let mut c = VisibleShellController {

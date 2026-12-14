@@ -184,7 +184,36 @@ fn northstar_clinic_healing_tray() {
                 .resource_scope(|world, images: Mut<Assets<Image>>| {
                     pokemon_overworld_context_canvas_scaled(world, &images, 4)
                 });
-            if map == "MnRochesterPokecenter1F"
+            if frame.is_none() {
+                // The nurse stands on floor behind the desk. Check the final
+                // sprite stack as well as the mask used by battle transitions.
+                assert!(
+                    (48..64).any(|x| canvas.get_pixel(x, 28) != canvas.get_pixel(68, 28)),
+                    "{map} nurse must remain visible above the worktop"
+                );
+                for y in 29..32 {
+                    for x in 48..64 {
+                        assert_eq!(
+                            canvas.get_pixel(x, y),
+                            canvas.get_pixel(68, y),
+                            "{map} nurse shows through the desk at {x},{y}"
+                        );
+                    }
+                }
+                let view = app.world().resource::<RenderedViewport>();
+                let (left, top) = view.viewport_origin.expect("clinic viewport");
+                let row = (3 - top + CLASSIC_SCROLL_HALO_TILES) as usize;
+                for x in 6..10 {
+                    let col = (x - left + CLASSIC_SCROLL_HALO_TILES) as usize;
+                    let tile = &view.transition_tiles[row * CLASSIC_SCROLL_TILES_X as usize + col];
+                    assert_eq!(tile.priority_from_row, Some(0), "{map} counter mask");
+                    assert_eq!(tile.indices[..40], [0; 40], "{map} clear above desk");
+                    assert!(!tile.indices[40..].contains(&0), "{map} solid worktop");
+                }
+            }
+            if (map == "MnRochesterPokecenter1F"
+                || (frame.is_none()
+                    && matches!(map.as_str(), "MnElyPokecenter1F" | "MnStCloudPokecenter1F")))
                 && let Some(dir) = std::env::var_os("CRYSTAL_HEAL_REVIEW")
             {
                 let label = frame.map_or_else(|| "idle".to_string(), |n| n.to_string());

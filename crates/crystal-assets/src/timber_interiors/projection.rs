@@ -5,6 +5,8 @@ use anyhow::Result;
 
 use super::{Collection, Palette, PublicRoom, Room, Tile, drawings};
 
+mod shop;
+
 /// Matching furniture and floor cells in row-major order at movement resolution.
 pub struct Interior {
     /// Virtual sheet for a complete home. Public interiors retain their own shapes.
@@ -22,6 +24,7 @@ pub struct Cell {
     pub block: u16,
     tile: &'static Tile,
     palette: &'static Palette,
+    overhang: Option<&'static Tile>,
 }
 
 /// A native 8-pixel tile with its four RGB555 colors.
@@ -47,6 +50,15 @@ impl Cell {
             }
         })
     }
+
+    /// The bottom two glyphs when furniture overlaps this cell in classic view.
+    /// Index zero leaves actors visible. The 3D view uses the bare floor
+    /// and the actual height of the neighbouring counter instead.
+    pub fn overhang(self) -> Option<[Glyph; 2]> {
+        let tile = self.overhang?;
+        let [_, _, left, right] = Self { tile, ..self }.glyphs();
+        Some([left, right])
+    }
 }
 
 impl Collection {
@@ -57,12 +69,13 @@ impl Collection {
             block,
             tile,
             palette: self.palettes.get(palette)?,
+            overhang: None,
         })
     }
 
     // The three service sheets split the mural, nurse's plant and counter
     // in different orders. Paint only the shared lobby, leaving the local
-    // panorama, enamel emblem, equipment, seating and exits in their own inks.
+    // panorama, enamel emblem, regional equipment, seating and exits intact.
     fn clinic_lobby(&'static self, blocks: &[u16], cells: &mut [Option<Cell>]) -> Option<()> {
         let (plan, []) = blocks.as_chunks::<5>() else {
             return Some(());
@@ -83,23 +96,35 @@ impl Collection {
         }
         for (index, slot) in cells.iter_mut().enumerate() {
             let (x, y) = (index % 10, index / 10);
-            let name = match (x, y) {
-                (2, 0) => "pulseLeft",
-                (3, 0) => "heartLeft",
-                (4, 0) => "heartRight",
-                (5, 0) => "pulseRight",
-                (3 | 4 | 6..=8, 1) => "porcelainWall",
-                (1, 2) => "deskRegister",
-                (4, 2) => "deskBell",
-                (5, 2) => "deskEnd",
-                (0 | 3, 2) => "deskFront",
-                (2, 2) => "deskPlanter",
-                (0..=5, 3) => "porcelainShade",
+            let (name, palette) = match (x, y) {
+                (2, 0) => ("pulseLeft", "clinicPorcelain"),
+                (3, 0) => ("heartLeft", "clinicPorcelain"),
+                (4, 0) => ("heartRight", "clinicPorcelain"),
+                (5, 0) => ("pulseRight", "clinicPorcelain"),
+                (9, 0) => ("clinicMonitor", "clinicDesk"),
+                (9, 1) => ("clinicKeyboard", "clinicDesk"),
+                (2, 1) => ("clinicConsole", "clinicDesk"),
+                (3 | 4 | 6..=8, 1) => ("porcelainWall", "clinicPorcelain"),
+                // Only the unsplit bank has the stock plant. The other banks
+                // put local kit (mittens, books, tools) on this return.
+                (5, 1) if wall[2] == 3 => ("deskPlanter", "clinicDesk"),
+                (0, 2) => ("deskLeft", "clinicDesk"),
+                (1, 2) => ("deskTray", "clinicDesk"),
+                (2, 2) => ("deskRegister", "clinicDesk"),
+                (3, 2) => ("deskFront", "clinicDesk"),
+                (4, 2) => ("deskBell", "clinicDesk"),
+                (5, 2) => ("deskEnd", "clinicDesk"),
+                (0..=4, 3) => ("porcelainShade", "clinicPorcelain"),
+                (5, 3) => ("porcelainEnd", "clinicPorcelain"),
                 (3 | 4, 4 | 5) | (0 | 3 | 4, 7) => continue,
-                (_, 2..=7) if slot.is_none() => "porcelain",
+                (_, 2..=7) if slot.is_none() => ("porcelain", "clinicPorcelain"),
                 _ => continue,
             };
-            *slot = Some(self.cell(name, plan[y / 2][x / 2], "clinicPorcelain")?);
+            let mut cell = self.cell(name, plan[y / 2][x / 2], palette)?;
+            if matches!((x, y), (3 | 4, 1)) {
+                cell.overhang = Some(self.tiles.get("porcelainDesk")?);
+            }
+            *slot = Some(cell);
         }
         Some(())
     }
@@ -176,6 +201,7 @@ impl PublicRoom {
         tileset: &str,
         width: usize,
         blocks: &[u16],
+        layout: &[u8],
     ) -> Option<Interior> {
         if self.source != tileset && self.legacy.as_deref() != Some(tileset) {
             return None;
@@ -191,10 +217,14 @@ impl PublicRoom {
                 (width * 2, "clinicMachineSW"),
                 (width * 2 + 1, "clinicMachineSE"),
             ] {
-                cells[index] = Some(art.cell(name, 1, "mapleChintz")?);
+                cells[index] = Some(art.cell(name, 1, "clinicDesk")?);
             }
         }
-        for (x, y, address, name) in &self.details {
+        // Preserve the local finish on the wall and use the full merchandise
+        // palette on the sales floor, including the department counters.
+        let details = self.details.iter().map(|p| (p, self.palette.as_str()));
+        let stock = self.stock.iter().map(|p| (p, "generalStore"));
+        for ((x, y, address, name), palette) in details.chain(stock) {
             if *x >= width * 2 || *y >= blocks.len() / width * 2 {
                 return None;
             }
@@ -206,7 +236,10 @@ impl PublicRoom {
             if !matches || slot.is_some() {
                 return None;
             }
-            *slot = Some(art.cell(name, block, &self.palette)?);
+            *slot = Some(art.cell(name, block, palette)?);
+        }
+        if !self.stock.is_empty() {
+            shop::furnish(art, width, blocks, layout, &mut cells, self.side_counter)?;
         }
         if width == 5 && tileset.starts_with("mn_clinic_") {
             art.clinic_lobby(blocks, &mut cells)?;
@@ -217,11 +250,19 @@ impl PublicRoom {
 
 /// Match an immutable room to the current pack's metatiles, without changing
 /// map data, player positions, collision or the pack's save identity.
+/// Pass the sheet's 4×4 metatile bytes in `layout` so boards can follow the
+/// original floor through mixed blocks. Other interiors accept an empty slice.
 /// Returns `None` when a different edition uses another layout.
 ///
 /// # Errors
 /// Returns an error if the built-in drawing collection is malformed.
-pub fn resolve(map: &str, tileset: &str, width: usize, blocks: &[u16]) -> Result<Option<Interior>> {
+pub fn resolve(
+    map: &str,
+    tileset: &str,
+    width: usize,
+    blocks: &[u16],
+    layout: &[u8],
+) -> Result<Option<Interior>> {
     if !map.starts_with("Mn")
         || width == 0
         || blocks.is_empty()
@@ -233,7 +274,7 @@ pub fn resolve(map: &str, tileset: &str, width: usize, blocks: &[u16]) -> Result
     Ok(if let Some(room) = art.rooms.get(map) {
         room.project(art, map, tileset, width, blocks)
     } else if let Some(room) = art.public.get(map) {
-        room.project(art, tileset, width, blocks)
+        room.project(art, tileset, width, blocks, layout)
     } else {
         None
     })
@@ -256,6 +297,7 @@ mod tests {
                 "mn_clinic_rochesterpokecenter1f",
                 5,
                 blocks,
+                &[],
             )
         };
         let room = lobby(&blocks)?.context("clinic")?;
@@ -264,7 +306,19 @@ mod tests {
         assert_eq!(tile(4, 6), Some("porcelain"));
         assert_eq!(tile(7, 5), Some("chairTowel"));
         assert_eq!(tile(3, 2), Some("deskFront"));
-        for (x, y) in [(3, 7), (4, 7), (0, 7), (9, 1), (3, 4), (7, 0)] {
+        assert_eq!(tile(5, 1), Some("deskPlanter"));
+        assert_eq!(tile(9, 1), Some("clinicKeyboard"));
+        for (i, cell) in room.cells.iter().enumerate() {
+            let edge = cell.and_then(|cell| cell.overhang());
+            assert_eq!(edge.is_some(), matches!(i, 13 | 14), "desk at cell {i}");
+            if let Some(pair) = edge {
+                for glyph in pair {
+                    assert_eq!(glyph.indices[..40], [0; 40], "exposed floor");
+                    assert!(!glyph.indices[40..].contains(&0), "solid desk edge");
+                }
+            }
+        }
+        for (x, y) in [(3, 7), (4, 7), (0, 7), (3, 4), (7, 0)] {
             assert_eq!(tile(x, y), None, "installed art at {x},{y}");
         }
         blocks[16] = 4;
@@ -282,7 +336,7 @@ mod tests {
         blocks[13..15].copy_from_slice(&[0x44, 0x2f]);
         blocks[18..20].copy_from_slice(&[0x2e, 0x2f]);
         let machine = |bank, blocks: &[u16]| -> Result<_> {
-            let room = resolve(NAME, bank, 5, blocks)?.context("clinic plan")?;
+            let room = resolve(NAME, bank, 5, blocks, &[])?.context("clinic plan")?;
             Ok([0, 1, 10, 11].map(|i| room.cells[i].map(|c| c.name)))
         };
         assert_eq!(
@@ -337,7 +391,12 @@ mod tests {
             let map = &data.maps[name];
             let tileset = &map.attributes.tileset_name;
             let width = usize::from(map.attributes.width);
-            let plan = resolve(name, tileset, width, &map.blocks)?;
+            let path = format!("data/tilesets/{tileset}_metatiles.bin");
+            let layout = pack
+                .runtime_files()
+                .get(&path)
+                .map_or(&[][..], Vec::as_slice);
+            let plan = resolve(name, tileset, width, &map.blocks, layout)?;
             if halls && name == "MnStPaulGym" {
                 // The new hall retains the sheet name but replaces the
                 // chandelier and desk blocks with its own puzzle layout.
@@ -346,6 +405,23 @@ mod tests {
             }
             let room = plan.with_context(|| format!("unmatched plan for {name} on {tileset}"))?;
             assert_eq!(room.cells.len(), map.blocks.len() * 4);
+            // Every sales floor has one 2×2 enamel inlay. Count all remaining
+            // floor, including the narrow strips beside shelves and stairs.
+            if art.public.get(name).is_some_and(|r| !r.stock.is_empty()) {
+                let floor = map
+                    .blocks
+                    .iter()
+                    .flat_map(|id| &data.tilesets[tileset].collision[&format!("{id:02x}")])
+                    .filter(|token| token.as_str() == "FLOOR")
+                    .count();
+                let oak = room
+                    .cells
+                    .iter()
+                    .flatten()
+                    .filter(|cell| cell.name.starts_with("storeOak"))
+                    .count();
+                assert_eq!(oak + 4, floor, "incomplete floor in {name}");
+            }
             let mut count = 0;
             for (index, cell) in room.cells.iter().enumerate() {
                 let Some(cell) = cell else { continue };
@@ -359,14 +435,23 @@ mod tests {
                         data.tilesets[&home.source].collision[&format!("{:02x}", cell.block)],
                         "moved home fixture in {name} at {x},{y}"
                     );
-                } else if cell.name.starts_with("porcelain") {
+                } else if cell.name.starts_with("porcelain")
+                    || cell.palette == &art.palettes["shopFloor"]
+                {
                     // Floor can run under actors and passive arrival markers.
                     assert_eq!(
                         data.tilesets[tileset].collision[&format!("{id:02x}")][y % 2 * 2 + x % 2],
                         "FLOOR",
-                        "clinic floor covered a fixture at {name} {x},{y}"
+                        "floor covered a fixture at {name} {x},{y}"
                     );
                 } else if !matches!(name.as_str(), "MnWinonaHome1F" | "MnWinonaHome2F") {
+                    if tileset.starts_with("mn_shop_") {
+                        let collision = &data.tilesets[tileset].collision[&format!("{id:02x}")];
+                        assert!(
+                            matches!(collision[y % 2 * 2 + x % 2].as_str(), "COUNTER" | "WALL"),
+                            "shop fitting on open floor at {name} {x},{y}"
+                        );
+                    }
                     assert!(
                         !map.events
                             .warps
@@ -412,8 +497,8 @@ mod tests {
                 &[4, 1, 3, 2, 5, 6, 5, 5, 5, 5, 7, 5],
             ),
         ] {
-            let room = resolve(name, source, width, blocks)?.context(name)?;
-            let original = resolve(name, legacy, width, old)?.context(legacy)?;
+            let room = resolve(name, source, width, blocks, &[])?.context(name)?;
+            let original = resolve(name, legacy, width, old, &[])?.context(legacy)?;
             assert_eq!(room.cells.len(), blocks.len() * 4);
             assert_eq!(room.cells.len(), original.cells.len());
             for (i, (a, b)) in room.cells.iter().zip(original.cells).enumerate() {
@@ -431,13 +516,13 @@ mod tests {
         const NATIVE: [u16; 20] = [
             2, 8, 20, 8, 26, 27, 28, 32, 32, 26, 24, 25, 32, 32, 32, 32, 32, 33, 34, 32,
         ];
-        let base = resolve(NAME, "traditional_house", 5, &NATIVE)?.context("native room")?;
+        let base = resolve(NAME, "traditional_house", 5, &NATIVE, &[])?.context("native room")?;
         let sheet = base.sheet.as_deref().context("private sheet")?;
         let mut split = [
             2, 8, 20, 64, 26, 27, 28, 32, 65, 66, 24, 25, 67, 68, 69, 70, 71, 33, 34, 72,
         ];
         for id in [sheet, sheet.trim_end_matches("_timber")] {
-            let room = resolve(NAME, id, 5, &split)?.context("repainted room")?;
+            let room = resolve(NAME, id, 5, &split, &[])?.context("repainted room")?;
             assert_eq!(room.cells.len(), 80);
             for (legacy, live) in base.cells.iter().zip(room.cells) {
                 let a = legacy.context("native illustration")?;
@@ -451,12 +536,13 @@ mod tests {
         let preview = [
             2, 8, 20, 64, 26, 27, 28, 32, 65, 26, 24, 25, 66, 67, 68, 69, 70, 33, 34, 71,
         ];
-        let early = resolve(NAME, "mn_home_ryanshouse", 5, &preview)?.context("preview room")?;
+        let early =
+            resolve(NAME, "mn_home_ryanshouse", 5, &preview, &[])?.context("preview room")?;
         assert_eq!(early.cells[38].context("preview stool")?.name, "barSW");
         split.swap(3, 9);
-        assert!(resolve(NAME, sheet, 5, &split)?.is_none());
-        assert!(resolve(NAME, "house", 5, &NATIVE)?.is_none());
-        assert!(resolve("OtherHouse", "traditional_house", 5, &NATIVE)?.is_none());
+        assert!(resolve(NAME, sheet, 5, &split, &[])?.is_none());
+        assert!(resolve(NAME, "house", 5, &NATIVE, &[])?.is_none());
+        assert!(resolve("OtherHouse", "traditional_house", 5, &NATIVE, &[])?.is_none());
         Ok(())
     }
 }

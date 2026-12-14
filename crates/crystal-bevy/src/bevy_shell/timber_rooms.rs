@@ -31,6 +31,7 @@ struct Room {
 struct Cell {
     original: u16,
     drawings: [usize; 4],
+    overhang: Option<[usize; 2]>,
     #[cfg(any(test, feature = "voxel-view"))]
     base: u16,
     #[cfg(any(test, feature = "voxel-view"))]
@@ -166,17 +167,19 @@ impl Room {
                 }
                 let glyphs = cell.glyphs();
                 let edge = plank.as_ref().and_then(|plank| plank_edge(&glyphs, plank));
-                let drawings = std::array::from_fn(|q| {
-                    let glyph = glyphs[q];
+                let mut cache = |q: usize, glyph: Glyph| {
                     let edge = if q >= 2 { edge } else { None };
                     *ids.entry((glyph, edge)).or_insert_with(|| {
                         drawings.push(Drawing::new(glyph, edge, art, slots[q], images));
                         drawings.len() - 1
                     })
-                });
+                };
                 Some(Cell {
                     original,
-                    drawings,
+                    drawings: std::array::from_fn(|q| cache(q, glyphs[q])),
+                    overhang: cell
+                        .overhang()
+                        .map(|[left, right]| [cache(2, left), cache(3, right)]),
                     #[cfg(any(test, feature = "voxel-view"))]
                     base: cell.block,
                     #[cfg(any(test, feature = "voxel-view"))]
@@ -219,6 +222,7 @@ pub(super) fn prepare(
             &map.attributes.tileset_name,
             usize::from(map.attributes.width),
             &map.blocks,
+            &art.metatile_layout,
         )?
         .filter(|room| {
             let width = usize::from(map.attributes.width);
@@ -260,6 +264,22 @@ impl Cache {
         let (room, cell) = self.cell(source, x, y)?;
         room.drawings
             .get(cell.drawings[y as usize % 2 * 2 + x as usize % 2])
+    }
+
+    pub(super) fn classic_drawing(
+        &self,
+        source: &ResolvedRenderSource<'_>,
+        x: i32,
+        y: i32,
+    ) -> Option<(&Drawing, bool)> {
+        let (room, cell) = self.cell(source, x, y)?;
+        let q = y as usize % 2 * 2 + x as usize % 2;
+        if q >= 2
+            && let Some(overhang) = cell.overhang
+        {
+            return Some((&room.drawings[overhang[q - 2]], true));
+        }
+        Some((&room.drawings[cell.drawings[q]], false))
     }
 
     #[cfg(any(test, feature = "voxel-view"))]

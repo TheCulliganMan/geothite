@@ -72,6 +72,10 @@ struct PublicRoom {
     legacy: Option<String>,
     palette: String,
     details: Vec<Placement>,
+    #[serde(default)]
+    side_counter: bool,
+    #[serde(default)]
+    stock: Vec<Placement>,
 }
 
 impl Tile {

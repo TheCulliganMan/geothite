@@ -6724,8 +6724,9 @@ fn render_playfield(
                     return;
                 }
             };
+            let mut room_overhang = None;
             if inside_scroll_surface {
-                let (source_tile_index, tile_handle) = source_art
+                let (source_tile_index, mut tile_handle) = source_art
                     .and_then(|art| winona_riverbank::tile(
                         source, art, source_x, source_y, runtime_shell.lcd_animation_frame,
                     ))
@@ -6746,12 +6747,16 @@ fn render_playfield(
                 bridge_viewport_tiles.push(bridge);
 
                 if let Some((art, classic)) = sheet {
-                    let mut tile = art
-                        .rooms
-                        .drawing(source, source_x, source_y)
-                        .map(|drawing| &drawing.transition)
-                        .unwrap_or(&art.transition_tiles[source_tile_index as usize])
-                        .clone();
+                    let mut tile = match art.rooms.classic_drawing(source, source_x, source_y) {
+                        Some((drawing, overhang)) => {
+                            if overhang {
+                                tile_handle = drawing.texture.clone();
+                                room_overhang = Some((drawing.priority.clone(), 0));
+                            }
+                            drawing.transition.clone()
+                        }
+                        None => art.transition_tiles[source_tile_index as usize].clone(),
+                    };
                     // Animated tiles retain their current frame. Prefer the
                     // source index for equal colours, including colour zero.
                     let animated = art.animated_tiles.contains_key(&(source_tile_index as usize));
@@ -6900,7 +6905,9 @@ fn render_playfield(
                         source, art, block, sub_x, sub_y, source_tile_index,
                     )
                 });
-            let priority_spec = if priority && !cleared && !short_grass {
+            let priority_spec = if room_overhang.is_some() {
+                room_overhang
+            } else if priority && !cleared && !short_grass {
                 let Some(handle) = source_art.and_then(|art| {
                     art.rooms
                         .drawing(source, source_x, source_y)
