@@ -279,11 +279,51 @@ fn prism_preserves_daybreak_party_pokedex_and_pending_audio() -> Result<()> {
     let (_, parent) = load("CRYSTAL_PRISM_PARENT")?;
     let (assets, target) = load("CRYSTAL_PRISM_TARGET")?;
     let id = target.modpack().id();
-    let standard = id
-        .strip_suffix("+realtime-clock+player-customization")
-        .unwrap_or(id);
-    assert!(standard.ends_with("+northstar-daybreak-v1+northstar-prism-v1"));
+    let suffix = "+realtime-clock+player-customization";
+    let standard = id.strip_suffix(suffix).unwrap_or(id);
+    let daybreak = standard
+        .strip_suffix("+northstar-prism-v2")
+        .context("Prism v2 target")?;
+    assert!(daybreak.ends_with("+northstar-daybreak-v1"));
+    let approved = crystal_runtime::compatible_save_sources(&target)?;
+    let hosted = usize::from(id.ends_with(suffix));
+    for (release, pairs, sources) in [
+        (
+            "+northstar-prism-v1",
+            northstar_friend::PRISM_V01,
+            &approved[..2],
+        ),
+        ("", northstar_friend::DAYBREAK, &approved[2..4]),
+    ] {
+        for (index, source) in sources.iter().enumerate() {
+            let edition = hosted ^ index;
+            let (archive, content) = pairs[edition];
+            let end = if edition == 0 { "" } else { suffix };
+            assert_eq!(source.modpack_id, format!("{daybreak}{release}{end}"));
+            assert_eq!(source.modpack_hash, archive);
+            assert_eq!(source.content_hash, content);
+        }
+    }
+    assert_eq!(approved[2].modpack_hash, parent.modpack().hash());
+    check_prism_checkpoint(&parent, assets, target)
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_PRISM_V01 and CRYSTAL_PRISM_TARGET archives"]
+fn prism_preserves_v01_party_pokedex_and_pending_audio() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_PRISM_V01")?;
+    let (assets, target) = load("CRYSTAL_PRISM_TARGET")?;
+    // Both revisions inherit the full Daybreak list, including Lakelight.
+    // The two additional v1 slots must precede that list without reordering it.
     check_sources(&parent, &target)?;
+    check_prism_checkpoint(&parent, assets, target)
+}
+
+fn check_prism_checkpoint(
+    parent: &CrystalRuntime,
+    assets: AssetRoot,
+    target: CrystalRuntime,
+) -> Result<()> {
     let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
         "MnWinonaHome1F",
         TilePosition::new(6, 5),
@@ -302,7 +342,7 @@ fn prism_preserves_daybreak_party_pokedex_and_pending_audio() -> Result<()> {
     state.pokedex.record_seen(&parent.data().pokemon["BIRCHIT"]);
     assert!(!state.pokedex.has_caught("BIRCHIT"));
     state.script_runtime.waiting_for_sound_effect = true;
-    resume_checkpoint(&parent, assets, target, state, "MUSIC_MN_SCREEN_DOOR")
+    resume_checkpoint(parent, assets, target, state, "MUSIC_MN_SCREEN_DOOR")
 }
 
 fn check_skipped_score_releases(parent_var: &str, skipped: usize) -> Result<()> {
