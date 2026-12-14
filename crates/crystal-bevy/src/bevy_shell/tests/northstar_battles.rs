@@ -1,9 +1,107 @@
 #[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
+fn prism_matchups_use_minnesota_plates_and_complete_back_views() -> anyhow::Result<()> {
+    let (root, runtime) = winona::load();
+    let mut art = RenderedTilesetArt::default();
+    let mut images = Assets::<Image>::default();
+    for (player, preferred) in [
+        ("POUCHID", "TESSLARV"),
+        ("KINDLIT", "KEYPOUT"),
+        ("BIRCHIT", "MAYQUIP"),
+        ("SLIPPERINA", "MOTHOSAIC"),
+        ("RIMEPELT", "LATCHUSK"),
+        ("PORTABEAU", "HATCHRUSH"),
+        ("BOREALYNX", "BANKMAW"),
+        ("CYPRIELLE", "MUDNIP"),
+        ("VOYAGEAR", "DRIPTIP"),
+        ("TESSLARV", "MOTHOSAIC"),
+        ("MOTHOSAIC", "TESSLARV"),
+        ("MAYQUIP", "HATCHRUSH"),
+        ("HATCHRUSH", "MAYQUIP"),
+        ("MUDNIP", "BANKMAW"),
+        ("BANKMAW", "MUDNIP"),
+        ("KEYPOUT", "LATCHUSK"),
+        ("LATCHUSK", "KEYPOUT"),
+        ("DRIPTIP", "SINKNOOK"),
+    ] {
+        // Use only verified wild origins. Some evolved forms aren't wild.
+        let (map, opponent, level) = runtime
+            .data()
+            .wild_encounters
+            .iter()
+            .filter(|(id, _)| id.starts_with("Mn"))
+            .find_map(|(id, entry)| {
+                entry
+                    .grass
+                    .iter()
+                    .chain(&entry.water)
+                    .flat_map(|table| table.day.iter().chain(&table.morning).chain(&table.night))
+                    .find(|slot| slot.species == preferred)
+                    .map(|slot| (id.as_str(), preferred, slot.level))
+            })
+            .unwrap_or(("MnMississippiConfluenceC02R00", "BURROWBILL", 26));
+        let mut controller = keepsakes_tactics::regional_matchup_with_dvs(
+            &root,
+            &runtime,
+            (player, 20),
+            &["TACKLE"],
+            (map, opponent, level, "TACKLE"),
+            Dv::from_non_hp(9, 10, 10, 10),
+        )?;
+        controller.press(GameButton::B)?;
+        let mut app = battle_render_regression_app(controller.shell);
+        app.update();
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.resource::<BevyRuntimeShell>().last_error, None);
+        let panels = &world.resource::<RenderedTilesetArt>().battle_panels;
+        assert!(panels.canvas.is_some() && panels.sides.iter().all(Option::is_some));
+        let canvas = render_live_battle_canvas_for_test(world, player);
+        let scale = canvas.width() / 160;
+        // Compare every opaque pixel after compositing the actual arena,
+        // including the command window and the two status plates.
+        let frame = pokemon_frame_for_art(
+            &mut art,
+            &root,
+            player,
+            PokemonSpriteSide::Back,
+            false,
+            &mut images,
+        )
+        .expect("player's complete back view");
+        let pixels = images
+            .get(&frame.handle)
+            .expect("back image")
+            .data
+            .as_deref()
+            .expect("RGBA");
+        for (i, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
+            if pixel[3] != 0 {
+                let (x, y) = (i as u32 % 48, i as u32 / 48);
+                assert!(
+                    (1..47).contains(&x) && (1..47).contains(&y),
+                    "{player} edge at {x},{y}"
+                );
+                let shown = canvas.get_pixel((16 + x) * scale, (48 + y) * scale);
+                assert_eq!(shown.0, *pixel, "{player} back obscured at {x},{y}");
+            }
+        }
+        save_live_battle_canvas_for_test(world, &format!("{player}-{opponent}.png"));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
 fn regional_battle_portraits_keep_their_silhouettes_in_both_palettes() {
     use PokemonSpriteSide::{Back, Front};
 
     let (_, runtime) = winona::load();
+    let full_body = runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|id| id == "northstar-prism-v1");
     let root = runtime.materialize_runtime_files().expect("pack artwork");
     let mut art = RenderedTilesetArt::default();
     let mut images = Assets::<Image>::default();
@@ -35,6 +133,15 @@ fn regional_battle_portraits_keep_their_silhouettes_in_both_palettes() {
                 normal.iter().zip(shiny).all(|(a, b)| a[3] == b[3]),
                 "{id} {side:?}"
             );
+            if full_body && side == Back {
+                for i in 0..size {
+                    for edge in [i, size * size - 1 - i, size * i, (i + 1) * size - 1] {
+                        assert_eq!(normal[edge][3], 0, "{id} clipped at {edge}");
+                    }
+                }
+                assert!(normal.iter().any(|pixel| pixel[3] != 0));
+                continue;
+            }
             for right in [false, true] {
                 let at =
                     |x: usize, y: usize| normal[y * size + if right { size - 1 - x } else { x }];
@@ -76,6 +183,16 @@ fn regional_battle_portraits_keep_their_silhouettes_in_both_palettes() {
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
 fn driptip_back_has_a_continuous_rock_outline_above_the_command_box() -> anyhow::Result<()> {
     let (root, runtime) = winona::load();
+    // The cropped portrait belongs to pre-Prism packs. The complete rock
+    // is checked pixel by pixel in the Minnesota matchup fixture above.
+    if runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|id| id == "northstar-prism-v1")
+    {
+        return Ok(());
+    }
     let map = "MnR01C00R00";
     let foe = &runtime.data().wild_encounters[map]
         .grass

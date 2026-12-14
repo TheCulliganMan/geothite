@@ -64,6 +64,7 @@ const CRESCENDO: &str = "+northstar-crescendo-v1";
 const FINALE: &str = "+northstar-finale-v1";
 const CADENCE: &str = "+northstar-cadence-v1";
 const DAYBREAK: &str = "+northstar-daybreak-v1";
+const PRISM: &str = "+northstar-prism-v1";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -285,6 +286,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        33 if target_base.ends_with(PRISM) => (
+            PRISM,
+            DAYBREAK,
+            northstar_friend::DAYBREAK.map(|p| p.0),
+            northstar_friend::DAYBREAK.map(|p| p.1),
+        ),
         32 if target_base.ends_with(DAYBREAK) => (
             DAYBREAK,
             CADENCE,
@@ -425,6 +432,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | FINALE
             | CADENCE
             | DAYBREAK
+            | PRISM
             | LAKELIGHT
     ) && target_base != target
     {
@@ -479,7 +487,8 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let cadence = base.strip_suffix(DAYBREAK).unwrap_or(base);
+    let daybreak = base.strip_suffix(PRISM).unwrap_or(base);
+    let cadence = daybreak.strip_suffix(DAYBREAK).unwrap_or(daybreak);
     let finale = cadence.strip_suffix(CADENCE).unwrap_or(cadence);
     let crescendo = finale.strip_suffix(FINALE).unwrap_or(finale);
     let encore = crescendo.strip_suffix(CRESCENDO).unwrap_or(crescendo);
@@ -529,11 +538,12 @@ pub(super) fn include_lakelight_saves(
     policy.sources.splice(position..position, sources);
 }
 
-pub(super) fn is_audio_only_parent(target: &str, source: &CompatibleSaveSource) -> bool {
+pub(super) fn is_presentation_only_parent(target: &str, source: &CompatibleSaveSource) -> bool {
     let mut target_base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
     let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
-    // Walk consecutive score updates back to the last gameplay change.
+    // Walk consecutive art and score updates back to the last gameplay change.
     for (marker, parents) in [
+        (PRISM, &northstar_friend::DAYBREAK),
         (DAYBREAK, &northstar_friend::CADENCE),
         (CADENCE, &northstar_friend::FINALE),
         (FINALE, &northstar_friend::CRESCENDO),
@@ -610,15 +620,17 @@ mod tests {
 
     use super::{
         CADENCE, CRESCENDO, CompatibleSaveSource, DAYBREAK, ENCORE, FINALE, HALLS, HOSTED_SUFFIX,
-        OVERTURE,
+        OVERTURE, PRISM,
     };
 
     #[test]
-    fn daybreak_accepts_only_exact_audio_ancestors_since_halls() {
-        let target = format!("{HALLS}{OVERTURE}{ENCORE}{CRESCENDO}{FINALE}{CADENCE}{DAYBREAK}");
+    fn prism_accepts_only_exact_presentation_ancestors_since_halls() {
+        let target =
+            format!("{HALLS}{OVERTURE}{ENCORE}{CRESCENDO}{FINALE}{CADENCE}{DAYBREAK}{PRISM}");
         for suffix in ["", HOSTED_SUFFIX] {
             let id = format!("{target}{suffix}");
             for (release, pairs, accepted) in [
+                (DAYBREAK, northstar_friend::DAYBREAK, true),
                 (CADENCE, northstar_friend::CADENCE, true),
                 (FINALE, northstar_friend::FINALE, true),
                 (CRESCENDO, northstar_friend::CRESCENDO, true),
@@ -634,12 +646,12 @@ mod tests {
                         content_hash: content.into(),
                     };
                     assert_eq!(
-                        super::is_audio_only_parent(&id, &source),
+                        super::is_presentation_only_parent(&id, &source),
                         accepted,
                         "{release}"
                     );
                     source.content_hash.clear();
-                    assert!(!super::is_audio_only_parent(&id, &source));
+                    assert!(!super::is_presentation_only_parent(&id, &source));
                 }
             }
         }

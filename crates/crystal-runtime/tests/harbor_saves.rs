@@ -7,8 +7,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use crystal_assets::{AssetRoot, northstar_friend};
+use crystal_core::models::pokemon::Dv;
 use crystal_core::save::{SaveModpackIdentity, write_save_game_for_modpack};
-use crystal_core::state::OverworldMemory;
+use crystal_core::state::{GameState, OverworldMemory};
 use crystal_core::systems::field_moves::{CANOE_ACTIVE_MEMORY, CANOE_ITEM};
 use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::movement::MovementMode;
@@ -272,6 +273,38 @@ fn daybreak_resumes_screen_door_morning_at_home_with_pending_audio() -> Result<(
     )
 }
 
+#[test]
+#[ignore = "requires matching CRYSTAL_PRISM_PARENT and CRYSTAL_PRISM_TARGET archives"]
+fn prism_preserves_daybreak_party_pokedex_and_pending_audio() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_PRISM_PARENT")?;
+    let (assets, target) = load("CRYSTAL_PRISM_TARGET")?;
+    let id = target.modpack().id();
+    let standard = id
+        .strip_suffix("+realtime-clock+player-customization")
+        .unwrap_or(id);
+    assert!(standard.ends_with("+northstar-daybreak-v1+northstar-prism-v1"));
+    check_sources(&parent, &target)?;
+    let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
+        "MnWinonaHome1F",
+        TilePosition::new(6, 5),
+        &parent.audio().music_ids(),
+    )?;
+    // Retain normal and shiny party members alongside a seen-only Pokédex entry.
+    for (species, attack) in [("POUCHID", 9), ("KINDLIT", 2)] {
+        let member =
+            parent
+                .data()
+                .create_pokemon(species, 12, Dv::from_non_hp(attack, 10, 10, 10))?;
+        state.pokedex.record_caught_pokemon(&member);
+        assert!(state.storage.party.add_pokemon(member));
+    }
+    state.sync_party_from_storage();
+    state.pokedex.record_seen(&parent.data().pokemon["BIRCHIT"]);
+    assert!(!state.pokedex.has_caught("BIRCHIT"));
+    state.script_runtime.waiting_for_sound_effect = true;
+    resume_checkpoint(&parent, assets, target, state, "MUSIC_MN_SCREEN_DOOR")
+}
+
 fn check_skipped_score_releases(parent_var: &str, skipped: usize) -> Result<()> {
     let (_, parent) = load(parent_var)?;
     let (assets, target) = load("CRYSTAL_CADENCE_TARGET")?;
@@ -345,12 +378,6 @@ fn resume_music_checkpoint(
         );
     }
 
-    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let root = env::temp_dir().join(format!("music-{}-{nonce}", std::process::id()));
-    fs::create_dir(&root)?;
-    let slots = TemporarySlots(root);
-    let previous = slots.0.join("parent.crystalsave");
-    let destination = slots.0.join("target.crystalsave");
     let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
         map,
         tile,
@@ -361,6 +388,22 @@ fn resume_music_checkpoint(
         parent.data().map_music(map)?
     );
     state.script_runtime.waiting_for_sound_effect = true;
+    resume_checkpoint(parent, assets, target, state, music)
+}
+
+fn resume_checkpoint(
+    parent: &CrystalRuntime,
+    assets: AssetRoot,
+    target: CrystalRuntime,
+    state: GameState,
+    music: &str,
+) -> Result<()> {
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let root = env::temp_dir().join(format!("checkpoint-{}-{nonce}", std::process::id()));
+    fs::create_dir(&root)?;
+    let slots = TemporarySlots(root);
+    let previous = slots.0.join("parent.crystalsave");
+    let destination = slots.0.join("target.crystalsave");
     parent.save_game(&previous, state)?;
     let before = fs::read(&previous)?;
     let expected = parent.load_save(&previous)?;

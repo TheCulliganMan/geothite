@@ -219,8 +219,7 @@ fn northwoods_starter_backs_render_in_production_classic_battles() {
 }
 
 // Capture the complete regional roster through the same production battler/HUD
-// path as the starter review. Canonical files are checked against the external
-// pack before any retained frame is written.
+// path as the starter review. Prism exercises both palettes for every species.
 #[test]
 fn northwoods_full_roster_renders_front_and_back_in_production_battles() {
     northwoods_capture_battle_species(&[], false, "NORTHWOODS_ROSTER_RENDER_DIR");
@@ -251,7 +250,13 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
         "source-bank portrait review starts with no move OBJ state"
     );
     let data = shell.runtime.data();
-    if data.saved_species("KENSIGARD").is_none() {
+    let prism = shell
+        .runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|id| id == "northstar-prism-v1");
+    if !prism && data.saved_species("KENSIGARD").is_none() {
         assert!(
             output.is_none(),
             "roster capture requires the current complete Northwoods pack"
@@ -371,10 +376,15 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
             );
         }
     }
+    let dex_members = data.minnesota_dex_members().collect::<BTreeSet<_>>();
     let mut actors = data
         .pokemon
         .values()
-        .filter(|species| species.int_id > 251)
+        // The shared archive keeps legacy species data for old saves. Only
+        // the active regional roster has Prism battle artwork.
+        .filter(|species| {
+            species.int_id > 251 && (!prism || dex_members.contains(species.id.as_str()))
+        })
         .collect::<Vec<_>>();
     actors.sort_by_key(|species| species.int_id);
     assert_eq!(
@@ -383,8 +393,11 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
             .map(|species| species.id.clone())
             .collect::<BTreeSet<_>>(),
         expected_actors,
-        "external pack must contain exactly the curated active regional identities"
+        "external pack is missing curated active regional identities"
     );
+    if prism {
+        assert_eq!(actors.len(), 225, "complete Prism roster");
+    }
     if !selected.is_empty() {
         actors.retain(|species| selected.contains(&species.id.as_str()));
         assert_eq!(
@@ -393,7 +406,7 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
             "all selected species exist in the completed pack"
         );
     }
-    let variants: &[bool] = if include_shiny {
+    let variants: &[bool] = if prism || include_shiny {
         &[false, true]
     } else {
         &[false]
@@ -454,47 +467,63 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
         .into_iter()
         .enumerate()
         {
-            let import = manifest["sprites"]
-                .as_array()
-                .expect("canonical selected views")
-                .iter()
-                .find(|sprite| {
-                    sprite["species_id"].as_str() == Some(stable_id)
-                        && sprite["view"].as_str() == Some(view)
-                })
-                .expect("selected canonical view");
-            let stem = format!(
-                "{}.{view}",
-                import["id"].as_str().expect("selected native stem")
-            );
-            let selected = native_root.join(family_id).join(stem);
-            let pack_path =
-                pokemon_asset_path(&shell.asset_root, &actor.to_ascii_lowercase(), side, "2bpp");
-            assert_eq!(
-                crate::read_runtime_asset(&pack_path).expect("pack native bitplanes"),
-                std::fs::read(selected.with_extension(format!("{view}.2bpp")))
-                    .expect("canonical native bitplanes"),
-                "{actor}/{view}: exact selected 2bpp reaches pack"
-            );
-            let png = std::fs::read(selected.with_extension(format!("{view}.png")))
-                .expect("canonical native PNG");
-            let pack_png =
-                pokemon_asset_path(&shell.asset_root, &actor.to_ascii_lowercase(), side, "png");
-            assert_eq!(
-                crate::read_runtime_asset(&pack_png).expect("pack native PNG"),
-                png,
-                "{actor}/{view}: exact selected PNG reaches pack"
-            );
-            let expected_palette = import["normal_palette_rgb555"]
-                .as_array()
-                .expect("independent species palette")
-                .iter()
-                .flat_map(|word| {
-                    u16::try_from(word.as_u64().expect("RGB555 word"))
-                        .expect("RGB555 range")
-                        .to_le_bytes()
-                })
-                .collect::<Vec<_>>();
+            let token = actor.to_ascii_lowercase();
+            let pack_png = pokemon_asset_path(&shell.asset_root, &token, side, "png");
+            let png = crate::read_runtime_asset(&pack_png).expect("pack native PNG");
+            // Prism replaces the native portraits in the verified pack. Its asset
+            // regression independently verifies the PNGs against both tile banks.
+            let expected_palette = if prism {
+                let root = format!("gfx/pokemon/{token}");
+                assert_eq!(
+                    shell.runtime.runtime_file(&format!("{root}/{view}.png")),
+                    Some(png.as_slice()),
+                    "{actor}/{view}: mounted PNG matches the verified pack"
+                );
+                shell
+                    .runtime
+                    .runtime_file(&format!("{root}/normal.gbcpal"))
+                    .expect("Prism normal palette")
+                    .to_vec()
+            } else {
+                let import = manifest["sprites"]
+                    .as_array()
+                    .expect("canonical selected views")
+                    .iter()
+                    .find(|sprite| {
+                        sprite["species_id"].as_str() == Some(stable_id)
+                            && sprite["view"].as_str() == Some(view)
+                    })
+                    .expect("selected canonical view");
+                let stem = format!(
+                    "{}.{view}",
+                    import["id"].as_str().expect("selected native stem")
+                );
+                let selected = native_root.join(family_id).join(stem);
+                let pack_path = pokemon_asset_path(&shell.asset_root, &token, side, "2bpp");
+                assert_eq!(
+                    crate::read_runtime_asset(&pack_path).expect("pack native bitplanes"),
+                    std::fs::read(selected.with_extension(format!("{view}.2bpp")))
+                        .expect("canonical native bitplanes"),
+                    "{actor}/{view}: exact selected 2bpp reaches pack"
+                );
+                assert_eq!(
+                    png,
+                    std::fs::read(selected.with_extension(format!("{view}.png")))
+                        .expect("canonical native PNG"),
+                    "{actor}/{view}: exact selected PNG reaches pack"
+                );
+                import["normal_palette_rgb555"]
+                    .as_array()
+                    .expect("independent species palette")
+                    .iter()
+                    .flat_map(|word| {
+                        u16::try_from(word.as_u64().expect("RGB555 word"))
+                            .expect("RGB555 range")
+                            .to_le_bytes()
+                    })
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(expected_palette.len(), 8, "{actor}/{view}: four GBC inks");
             let side_palette = pokemon_asset_path(
                 &shell.asset_root,
                 &actor.to_ascii_lowercase(),
@@ -583,16 +612,11 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
                     };
                     [channel(0), channel(5), channel(10), 255]
                 };
-                let normal_inks = import["normal_palette_rgb555"]
-                    .as_array()
-                    .expect("normal palette")
+                let normal_inks = expected_palette
+                    .as_chunks::<2>()
+                    .0
                     .iter()
-                    .map(|word| {
-                        rgba(
-                            u16::try_from(word.as_u64().expect("RGB555 word"))
-                                .expect("RGB555 range"),
-                        )
-                    })
+                    .map(|&word| rgba(u16::from_le_bytes(word)))
                     .collect::<Vec<_>>();
                 for pixel in expected.pixels_mut() {
                     let ink = normal_inks
@@ -786,7 +810,7 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
                     .expect("retain readable grouped battle board");
             }
         }
-        records.push(serde_json::json!({"review_index":index+1,"actor":actor,"runtime_id":species.int_id,"family_id":family_id,"stable_id":stable_id,"front_anchor":[96,0],"back_anchor":[16,48],"native_and_pack_bytes_verified":true,"shiny":shiny}));
+        records.push(serde_json::json!({"review_index":index+1,"actor":actor,"runtime_id":species.int_id,"family_id":family_id,"stable_id":stable_id,"front_anchor":[96,0],"back_anchor":[16,48],"native_and_pack_bytes_verified":!prism,"shiny":shiny}));
     }
     if let Some(directory) = &output {
         std::fs::write(
