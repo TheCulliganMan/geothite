@@ -3,108 +3,108 @@
 @master 3
 @pulse 2 2
 @mix 13 10 1 0
-// The challenge • a descending octave against rising roots
-A5:3! F5:3 D5:6           | D5:3! A4:3 F4:4 -:2                | D3:3 A2:3 D2:4 D3:2           | d.....n...u.
--:3 A#4:3 A4:5 -          | D4:3! D#4:3 D4:5 -                 | D2:3 D#2:3 D2:2 A2:2 D3:2     | d..u..n.....
-D5:3 A#4:3 G4:3 A4:3      | G4:3 D4:3 A#3:3 C4:3               | G2:3 A#2:3 G3:2 G2 A2:3       | d....gn..u..
-C#5:2 D5:2 C#5:2 A4:3 -:3 | E4:3 G4:3 E4:3 -:3                 | A2:3 A3:3 A2:2 A2:2 -:2       | d...g.n..g..
+// A–F–D, then the second pulse answers while the bass jumps the octave.
+A5:3! F5:3 D5:6                   | D5:3! A4:3 F4:2 A4 D5 C5 A4        | D3:3 A2:3 D2:2 D3 D2 A2:2          | d..c.un..d.g
+-:2 D5 A#4:3 A4:5 -               | D4:3! D#4:3 D4:2 F4 A4 D5 -        | D2:2 D3 D#2:2 D#3 D2:2 A2:2 D3:2   | d.ud..n..u.c
+D5:3 A#4:3 G4:3 A4:3              | G4:3 D4:3 A#3:2 D4 F4 G4 A4        | G2:2 G3 A#2:2 A#3 G2:2 G3 A2:3     | d..u.gn.ud.c
+C#5:2 D5:2 C#5:2 A4:3! -:3        | E4:2 G4:2 E4:2 C#4:3! -:3          | A2:3 A3:3 A2:2 A2 -:3              | d.cu..n..gnt
 @loop
-// The wall • run the wave part up against a pair of open fifths
-@pulse 2 2
-@mix 11 8 1 4
-A4:3 A#4:3 A4:6           | D4:3 D#4:3 D4:6                    | D2:3 D#2:3 D2:2 D3:2 D2:2     | ...u..n...c.
-F4:3 E4:3 D4:6            | A#3:3 A3:3 G3:6                    | A#2:3 A2:3 G2:2 G3:2 G2:2     | d.....n...u.
-A4:3 A#4:3 A4:6           | D4:3 D#4:3 D4:6                    | D2:3 D#2:3 D2:2 D3:2 D2:2     | d..u..n...c.
-F4:3 A4:3 C5:6            | A#3:3 D4:3 F4:6                    | A#2:3 D3:3 F2:2 F3:2 F2:2     | d....gn.....
-A#4:3 C5:3 A#4:6          | D#4:3 F4:3 D#4:6                   | D#2:3 F2:3 D#2:2 D#3:2 D#2:2  | d..u..n...c.
-G4:3 F4:3 E4:6            | C4:3 A#3:3 A3:6                    | C3:3 A#2:3 A2:2 A3:2 A2:2     | d.....n...u.
-D4:3 E4:3 F4:2 G4:2 A4:2  | G3:3 A3:3 A#3:2 C4:2 D4:2          | G2:3 A2:3 A#2:2 C3:2 D3:2     | d..d..n...u.
-D#5:3 D5:3 C#5:6          | G#4:3 G4:3 F#4:6                   | G#2:3 G2:3 A2:2 A3:2 A2:2     | d.....n...g.
-// The answer • carry the note across the floor
+// The wall • open fifths over a gallop. Answer on the last three ticks.
 @pulse 2 1
-@mix 13 9 1 0
-D5:9 A4:3                 | F4:3 D4:3 F4:3 A4:3                | D2:3 A2:3 D3:3 A2:3           | d..c..n..c..
-A#4:5 A4 G4:6             | G4:3 F4:3 D#4:3 D4:3               | D#2:3 A#2:3 D#3:3 A#2:3       | d....un.....
-C5:9 G4:3                 | E4:3 C4:3 E4:3 G4:3                | C3:3 G2:3 C3:3 G2:3           | d..c..n..c..
-A4:5 G4 F4:6              | F4:3 E4:3 D4:3 C4:3                | D2:3 A2:3 D3:3 A2:3           | d....un....g
-A#4:9 F4:3                | D4:3 A#3:3 D4:3 F4:3               | A#2:3 F2:3 A#2:3 F2:3         | d..c..n..c..
-G4:6 A#4:6                | D#4:3 A#3:3 D#4:3 G4:3             | D#2:3 A#2:3 D#3:3 A#2:3       | d....un..c..
-A4:3 C5:3 E5:3 D5:3       | F4:3 A4:3 C5:3 A#4:3               | F2:3 G2:3 A2:3 G2:3           | d..u..n..u..
-C#5:4 A#4:2 A4:6          | A4:4 G4:2 E4:6                     | A2:2 E3:2 A3:2 A2:2 E3:2 A3:2 | d...g.n...g.
+@mix 13 10 1 3
+A4:3! A#4:3 A4:6                  | D4:3 D#4:3 D4:3 F4 A4 D5           | D2:2 D3 D#2:2 D#3 D2:2 D3 A2:2 D3  | d..u.cn..d.c
+F4:3 E4:3 D4:4 A3 C4              | A#3:3 A3:3 G3:2 A#3:2 D4:2         | A#2:2 F3 A2:2 E3 G2:2 G3 D3:2 G2   | d.ud..n.gu.c
+A4:3 A#4:3 A4:4 D5:2              | D4:3 D#4:3 D4:3 A3 D4 F4           | D2:2 D3 D#2:2 D#3 D2:2 D3 A2:2 D3  | d..u.cn..d.c
+F4:3 A4:3 C5:3 E5 D5 C5           | A#3:3 D4:3 F4:6                    | A#2:2 F3 D3:2 A2 F2:2 F3 C3:3      | d.cu.gn..d.g
+A#4:3! C5:3 A#4:6                 | D#4:3 F4:3 D#4:3 G4 A#4 D#5        | D#2:2 D#3 F2:2 F3 D#2:2 D#3 A#2:2 D#3 | d..u.cn..d.c
+G4:3 F4:3 E4:3 C4 E4 F4           | C4:3 A#3:3 A3:2 C4:2 E4:2          | C3:2 G3 A#2:2 F3 A2:2 A3 E3:2 A2   | d.ud..n.gu.c
+D4:3 E4:3 F4:2 G4:2 A4:2          | G3:3 A3:3 A#3:2 C4:2 D4:2          | G2:3 A2:3 A#2:2 C3:2 D3:2          | d..d..n.u.d.
+D#5:3 D5:3 C#5:4 A4 C#5           | G#4:3 G4:3 F#4:2 E4:2 A4:2         | G#2:2 G#3 G2:2 G3 A2:2 A3 E3 A2 C#3 | d.cu..n.g.un
+// The answer • sing across the bar while the low part pushes the next beat.
+@pulse 2 1
+@mix 13 11 1 5
+D5:9 A4:3                         | F4:3 D4:3 F4:2 A4 D5 C5 A4         | D2:2 D3 A2:3 D2:2 A2 D3:2 A2       | d..c.un..d.c
+A#4:5 A4 G4:6                     | G4:3 F4:3 D#4:2 D4:2 A#3:2         | D#2:2 D#3 A#2:3 D#2:2 A#2 D#3:2 G2 | d..u..n.g.uc
+C5:9 G4:3                         | E4:3 C4:3 E4:2 G4 C5 A#4 G4        | C3:2 C4 G2:3 C3:2 G2 C4:2 G2       | d..c.un..d.c
+A4:5 G4 F4:6                      | F4:3 E4:3 D4:2 C4 D4 E4 F4         | D2:2 D3 A2:3 D2:2 D3 A2:2 D3       | d..u.gn..d.g
+A#4:9 F4:3                        | D4:3 A#3:3 D4:2 F4 A#4 A4 F4       | A#2:2 A#3 F2:3 A#2:2 F3 A#2:2 F2   | d..c.un..d.c
+G4:6 A#4:6                        | D#4:3 A#3:3 D#4:2 G4 A#4 C5 D5     | D#2:2 D#3 A#2:3 D#2:2 A#2 D#3:2 A#2 | d..u..n.g.uc
+A4:3 C5:3 E5:3 D5:3               | F4:3 A4:3 C5:3 A#4:3               | F2:3 G2:3 A2:2 A3 G2:3             | d..u.cn..u.g
+C#5:4 A#4:2 A4:3 E4 G4 A4         | A4:4 G4:2 E4:6                     | A2:2 E3:2 A3:2 A2:2 E3:2 A3:2      | d..g.ud.g.nt
 // Double time • cross the six against four
-@mix 11 9 1 4
+@mix 12 11 1 4
 @pulse 1 2
-D5:3 A#4:3 G4:6           | G3:2 D4:2 G4:2 A#4:2 G4:2 D4:2     | G2:3 D3:3 G3:3 D3:3           | d..n..d..g..
-D5:3 B4:3 G4:6            | G3:2 D4:2 G4:2 B4:2 G4:2 D4:2      | G2:3 D3:3 G3:3 D3:3           | d..n.ud..n..
-D#5:3 C5:3 G#4:6          | G#3:2 D#4:2 G#4:2 C5:2 G#4:2 D#4:2 | G#2:3 D#3:3 G#3:3 D#3:3       | d..n..d..g..
-D#5:3 B4:3 G#4:6          | G#3:2 D#4:2 G#4:2 B4:2 G#4:2 D#4:2 | G#2:3 D#3:3 G#3:3 D#3:3       | d..n.ud..n..
-E5:3 C5:3 A4:6            | A3:2 E4:2 A4:2 C5:2 A4:2 E4:2      | A2:3 E3:3 A3:3 E3:3           | d..n..d..g..
-E5:3 C#5:3 A4:6           | A3:2 E4:2 A4:2 C#5:2 A4:2 E4:2     | A2:3 E3:3 A3:3 E3:3           | d..n.ud..n..
-F5:3 D5:3 A#4:3 F5:3      | A#3:2 F4:2 A#4:2 D5:2 A#4:2 F4:2   | A#2:3 F3:3 A#3:3 F3:3         | d..n..d..n..
-E5:3 D5:3 C#5:4 -:2       | A3:2 E4:2 A4:2 C#5:4 -:2           | A2:3 E3:3 A3:4 -:2            | d..u..n.....
-// Half time • the low strings take the three-note hammer
-@mix 10 9 2 5
+D5:3 A#4:3 G4:6                   | G3:2 D4:2 G4:2 A#4:2 G4:2 D4:2     | G2:3 D3:3 G3:3 D3:3                | d.cn.ud..ng.
+D5:3 B4:3 G4:6                    | G3:2 D4:2 G4:2 B4:2 G4:2 D4:2      | G2:3 D3:3 G3:3 D3:3                | d..n.ud.cn.u
+D#5:3 C5:3 G#4:6                  | G#3:2 D#4:2 G#4:2 C5:2 G#4:2 D#4:2 | G#2:3 D#3:3 G#3:3 D#3:3            | d.cn.ud..ng.
+D#5:3 B4:3 G#4:6                  | G#3:2 D#4:2 G#4:2 B4:2 G#4:2 D#4:2 | G#2:3 D#3:3 G#3:3 D#3:3            | d..n.ud.cn.u
+E5:3 C5:3 A4:6                    | A3:2 E4:2 A4:2 C5:2 A4:2 E4:2      | A2:3 E3:3 A3:3 E3:3                | d.cn.ud..ng.
+E5:3 C#5:3 A4:6                   | A3:2 E4:2 A4:2 C#5:2 A4:2 E4:2     | A2:3 E3:3 A3:3 E3:3                | d..n.ud.cn.u
+F5:3 D5:3 A#4:3 F5:3              | A#3:2 F4:2 A#4:2 D5:2 A#4:2 F4:2   | A#2:3 F3:3 A#3:3 F3:3              | d.cn.ud.un.g
+E5:3 D5:3 C#5:4 -:2               | A3:2 E4:2 A4:2 C#5:4 -:2           | A2:3 E3:3 A3:4 -:2                 | d..ugdnn....
+// Half time • leave the low riff exposed, then build a snare roll underneath.
+@mix 11 9 2 5
 @pulse 2 2
--:6 D5:6                  | -:6 A4:6                           | A2:3 A#2:3 A2:6               | ......d.....
--:6 G4:6                  | -:6 D4:6                           | F2:3 E2:3 D2:6                | ......g.....
--:6 D5:6                  | -:6 A4:6                           | A2:3 A#2:3 A2:6               | ......d.....
--:6 C5:6                  | -:6 F4:6                           | F2:3 A2:3 C3:6                | ......g.....
-A#4:6 G4:6                | D#4:6 A#3:6                        | A#2:3 C3:3 A#2:6              | d.....n.....
-A4:6 F4:6                 | D4:6 A3:6                          | A2:3 A#2:3 A2:6               | d.....n.....
-G4:6 D#4:6                | C4:6 G3:6                          | G2:3 A2:3 G2:6                | d..u..n.....
-A4:6 C#5:6                | E4:6 A4:6                          | A2:3 A#2:3 A2:6               | d..u..n...g.
+-:6 D5:6                          | -:6 A4:6                           | A2:3 A#2:3 A2:3 E3 A3 E3           | d.....n....u
+-:6 G4:6                          | -:6 D4:6                           | F2:3 E2:3 D2:3 A2 D3 A2            | d..c..n...g.
+-:6 D5:4 E5 F5                    | -:6 A4:6                           | A2:3 A#2:3 A2:2 E3 A3:3            | d.....n..u.c
+-:6 C5:6                          | -:6 F4:4 G4 A4                     | F2:3 A2:3 C3:2 G3 C3:3             | d..c..n.g..u
+A#4:6 G4:6                        | D#4:6 A#3:3 D4 F4 G4               | A#2:3 C3:3 A#2:2 F3 A#3:3          | d..u..n.g.c.
+A4:6 F4:6                         | D4:6 A3:3 C4 D4 F4                 | A2:3 A#2:3 A2:2 E3 A3:3            | d..u.gn.g.u.
+G4:6 D#4:6                        | C4:6 G3:2 C4 D#4 G4 A4             | G2:3 A2:3 G2:2 D3 G3:2 D3          | d..g.ud.g.ng
+A4:6 C#5:4 E5 G5                  | E4:6 A4:6                          | A2:2 E3:2 A3:2 A2:2 E3:2 A3:2      | d.gn.gd.ngnt
 // The arena answers in major
-@mix 12 9 1 1
+@mix 13 11 1 1
 @pulse 1 2
-A4:3 D5:3 F#5:6           | F#4:3 A4:3 D5:6                    | D2:3 A2:3 D3:3 A2:3           | a..c..n.....
-E5:6 D5:3 C#5:3           | C#5:6 B4:3 A4:3                    | C#3:3 A2:3 E3:3 A2:3          | d..c..n....u
-F#4:3 B4:3 D5:6           | D4:3 F#4:3 B4:6                    | B2:3 F#3:3 B3:3 F#3:3         | d..c..n.....
-C#5:6 B4:3 A4:3           | A4:6 G4:3 F#4:3                    | A2:3 E3:3 A3:3 E3:3           | d..c..n....g
-D5:3 B4:3 G4:6            | G4:3 D4:3 B3:6                     | G2:3 D3:3 G3:3 D3:3           | d..u..n.....
-D5:3 A#4:3 G4:6           | G4:3 D4:3 A#3:6                    | G2:3 D3:3 G3:3 D3:3           | d..u..n.....
-C5:3 A#4:3 A4:3 G4:3      | F4:3 D#4:3 D4:3 C4:3               | F2:3 D#2:3 D2:3 C2:3          | d..g..d..n..
-F4:4 G4:2 A4:6            | A#3:4 E4:2 C#4:6                   | A#2:4 G2:2 A2:6               | d...u.n....c
-// The wall • run the wave part up against a pair of open fifths
+A4:3 D5:3 F#5:6                   | F#4:3 A4:3 D5:6                    | D2:3 A2:3 D3:3 A2:3                | a..c.un..d.c
+E5:6 D5:3 C#5:3                   | C#5:6 B4:3 A4:3                    | C#3:3 A2:3 E3:3 A2:3               | d..c.un..d.u
+F#4:3 B4:3 D5:6                   | D4:3 F#4:3 B4:6                    | B2:3 F#3:3 B3:3 F#3:3              | d..c.un..d..
+C#5:6 B4:3 A4:3                   | A4:6 G4:3 F#4:3                    | A2:3 E3:3 A3:3 E3:3                | d..c.un..d.g
+D5:3 B4:3 G4:6                    | G4:3 D4:3 B3:6                     | G2:3 D3:3 G3:3 D3:3                | d..u.cn..d.c
+D5:3 A#4:3 G4:6                   | G4:3 D4:3 A#3:6                    | G2:3 D3:3 G3:3 D3:3                | d..u.cn..d.c
+C5:3 A#4:3 A4:3 G4:3              | F4:3 D#4:3 D4:3 C4:3               | F2:3 D#2:3 D2:3 C2:3               | d..g..d..n..
+F4:4 G4:2 A4:6                    | A#3:4 E4:2 C#4:6                   | A#2:4 G2:2 A2:6                    | d..gu.n.g.nt
+// The wall returns. Let the upper voice break free on the second pass.
 @pulse 1 2
 @mix 13 10 1 0
-A4:3 A#4:3 A4:6           | D4:3 D#4:3 D4:6                    | - D2:2 D#2:3 D2:2 D3:2 D2:2   | d..u..n...c.
-F4:3 E4:3 D4:6            | A#3:3 A3:3 G3:6                    | A#2:3 A2:3 G2:2 G3:2 G2:2     | d.....n...u.
-A4:3 A#4:3 A4:6           | D4:3 D#4:3 D4:6                    | D2:3 D#2:3 D2:2 D3:2 D2:2     | d..u..n...c.
-F4:3 A4:3 C5:6            | A#3:3 D4:3 F4:6                    | A#2:3 D3:3 F2:2 F3:2 F2:2     | d....gn.....
-A#4:3 C5:3 A#4:6          | D#4:3 F4:3 D#4:6                   | D#2:3 F2:3 D#2:2 D#3:2 D#2:2  | d..u..n...c.
-G4:3 F4:3 E4:6            | C4:3 A#3:3 A3:6                    | C3:3 A#2:3 A2:2 A3:2 A2:2     | d.....n...u.
-D4:3 E4:3 F4:2 G4:2 A4:2  | G3:3 A3:3 A#3:2 C4:2 D4:2          | G2:3 A2:3 A#2:2 C3:2 D3:2     | d..d..n...u.
-D#5:3 D5:3 C#5:6          | G#4:3 G4:3 F#4:6                   | G#2:3 G2:3 A2:2 A3:2 A2:2     | d.....n...g.
-// The answer • carry the note across the floor
+A4:3! A#4:3 A4:6                  | D4:3 D#4:3 D4:3 F4 A4 D5           | D2:2 D3 D#2:2 D#3 D2:2 D3 A2:2 D3  | d..u.cn..d.c
+F4:3 E4:3 D4:4 A3 C4              | A#3:3 A3:3 G3:2 A#3:2 D4:2         | A#2:2 F3 A2:2 E3 G2:2 G3 D3:2 G2   | d.ud..n.gu.c
+A4:3 A#4:3 A4:2 D5 F5 E5 D5       | D4:3 D#4:3 D4:3 A3 D4 F4           | D2:2 D3 D#2:2 D#3 D2:2 D3 A2:2 D3  | d..u.cn..d.c
+F4:3 A4:3 C5:2 F5 A5 G5 F5        | A#3:3 D4:3 F4:6                    | A#2:2 F3 D3:2 A2 F2:2 F3 C3:3      | d.cu.gn..d.g
+A#4:3! C5:3 A#4:6                 | D#4:3 F4:3 D#4:3 G4 A#4 D#5        | D#2:2 D#3 F2:2 F3 D#2:2 D#3 A#2:2 D#3 | d..u.cn..d.c
+G4:3 F4:3 E4:3 C4 E4 F4           | C4:3 A#3:3 A3:2 C4:2 E4:2          | C3:2 G3 A#2:2 F3 A2:2 A3 E3:2 A2   | d.ud..n.gu.c
+D4:3 E4:3 F4:2 G4:2 A4:2          | G3:3 A3:3 A#3:2 C4:2 D4:2          | G2:3 A2:3 A#2:2 C3:2 D3:2          | d..d..n.u.d.
+D#5:3 D5:3 C#5:4 A4 C#5           | G#4:3 G4:3 F#4:2 E4:2 A4:2         | G#2:2 G#3 G2:2 G3 A2:2 A3 E3 A2 C#3 | d.cu..n.g.un
+// The answer • sing across the bar while the low part pushes the next beat.
 @pulse 2 1
 @mix 13 10 1 4
-D5:9 A4:3                 | F4:3 D4:3 F4:3 A4:3                | D2:3 A2:3 D3:3 A2:3           | d..c..n..c..
-A#4:5 A4 G4:6             | G4:3 F4:3 D#4:3 D4:3               | D#2:3 A#2:3 D#3:3 A#2:3       | d....un.....
-C5:9 G4:3                 | E4:3 C4:3 E4:3 G4:3                | C3:3 G2:3 C3:3 G2:3           | d..c..n..c..
-A4:5 G4 F4:6              | F4:3 E4:3 D4:3 C4:3                | D2:3 A2:3 D3:3 A2:3           | d....un....g
-A#4:9 F4:3                | D4:3 A#3:3 D4:3 F4:3               | A#2:3 F2:3 A#2:3 F2:3         | d..c..n..c..
-G4:6 A#4:6                | D#4:3 A#3:3 D#4:3 G4:3             | D#2:3 A#2:3 D#3:3 A#2:3       | d....un..c..
-A4:3 C5:3 E5:3 D5:3       | F4:3 A4:3 C5:3 A#4:3               | F2:3 G2:3 A2:3 G2:3           | d..u..n..u..
-C#5:4 A#4:2 A4:6          | A4:4 G4:2 E4:6                     | A2:2 E3:2 A3:2 A2:2 E3:2 A3:2 | d...g.n...g.
+A4>D5:6 F5 E5 D5 A4:3             | F4:3 D4:3 F4:2 A4 D5 C5 A4         | D2:2 D3 A2:3 D2:2 A2 D3:2 A2       | d..c.un..d.c
+A#4:5 A4 G4:6                     | G4:3 F4:3 D#4:2 D4:2 A#3:2         | D#2:2 D#3 A#2:3 D#2:2 A#2 D#3:2 G2 | d..u..n.g.uc
+G4>C5:6 E5 D5 C5 G4:3             | E4:3 C4:3 E4:2 G4 C5 A#4 G4        | C3:2 C4 G2:3 C3:2 G2 C4:2 G2       | d..c.un..d.c
+A4:5 G4 F4:6                      | F4:3 E4:3 D4:2 C4 D4 E4 F4         | D2:2 D3 A2:3 D2:2 D3 A2:2 D3       | d..u.gn..d.g
+F4>A#4:6 D5 C5 A#4 F4:3           | D4:3 A#3:3 D4:2 F4 A#4 A4 F4       | A#2:2 A#3 F2:3 A#2:2 F3 A#2:2 F2   | d..c.un..d.c
+G4:6 A#4:6                        | D#4:3 A#3:3 D#4:2 G4 A#4 C5 D5     | D#2:2 D#3 A#2:3 D#2:2 A#2 D#3:2 A#2 | d..u..n.g.uc
+A4:3 C5:3 E5:3 D5:3               | F4:3 A4:3 C5:3 A#4:3               | F2:3 G2:3 A2:2 A3 G2:3             | d..u.cn..u.g
+C#5:4 A#4:2 A4:2 E5 G5 A5 A4      | A4:4 G4:2 E4:6                     | A2:2 E3:2 A3:2 A2:2 E3:2 A3:2      | d..g.ud.g.nt
 // The hammer returns above the octave
 @pulse 2 2
-@mix 11 10 1 0
-A5:3 A#5:3 A5:6           | D4:3 D#4:3 D4:6                    | - D2:2 D#2:3 D2:2 D3:2 D2:2   | d..n..d...g.
-F5:3 E5:3 D5:6            | A#3:3 A3:3 G3:6                    | A#2:3 A2:3 G2:2 G3:2 G2:2     | d..n..d...u.
-A5:3 A#5:3 A5:6           | D4:3 D#4:3 D4:6                    | D2:3 D#2:3 D2:2 D3:2 D2:2     | d..n..d...g.
-F5:3 A5:3 C5:6            | A#3:3 D4:3 F4:6                    | A#2:3 D3:3 F2:2 F3:2 F2:2     | d..n..d..n..
-A#5:3 C5:3 A#5:6          | D#4:3 F4:3 D#4:6                   | D#2:3 F2:3 D#2:2 D#3:2 D#2:2  | d..n..d...g.
-G5:3 F5:3 E5:6            | C4:3 A#3:3 A3:6                    | C3:3 A#2:3 A2:2 A3:2 A2:2     | d..n..d...u.
-D5:3 E5:3 F5:2 G5:2 A5:2  | G3:3 A3:3 A#3:2 C4:2 D4:2          | G2:3 A2:3 A#2:2 C3:2 D3:2     | d..n..d.u.g.
-D#5:3 D5:3 C#5:6          | G#4:3 G4:3 F#4:6                   | G#2:3 G2:3 A2:2 A3:2 A2:2     | d..u..n.....
+@mix 12 10 1 5
+A5:3 A#5:3 A5:6                   | D4:3 D#4:3 D4:6                    | - D2:2 D#2:3 D2:2 D3:2 D2:2        | d.cn.ud..ng.
+F5:3 E5:3 D5:6                    | A#3:3 A3:3 G3:6                    | A#2:3 A2:3 G2:2 G3:2 G2:2          | d..n.ud.cn.u
+A5:3 A#5:3 A5:6                   | D4:3 D#4:3 D4:6                    | D2:3 D#2:3 D2:2 D3:2 D2:2          | d.cn.ud..ng.
+F5:3 A5:3 C5:6                    | A#3:3 D4:3 F4:6                    | A#2:3 D3:3 F2:2 F3:2 F2:2          | d.cn.ud.n.g.
+A#5:3 C5:3 A#5:6                  | D#4:3 F4:3 D#4:6                   | D#2:3 F2:3 D#2:2 D#3:2 D#2:2       | d.cn.ud..ng.
+G5:3 F5:3 E5:6                    | C4:3 A#3:3 A3:6                    | C3:3 A#2:3 A2:2 A3:2 A2:2          | d..n.ud.cn.u
+D5:3 E5:3 F5:2 G5:2 A5:2          | G3:3 A3:3 A#3:2 C4:2 D4:2          | G2:3 A2:3 A#2:2 C3:2 D3:2          | d..n..d.u.g.
+D#5:3 D5:3 C#5:6                  | G#4:3 G4:3 F#4:6                   | G#2:3 G2:3 A2:2 A3:2 A2:2          | d.u.g.n.g.nt
 // Final bell
 @pulse 2 2
 @mix 13 10 1 4
-A4:3 A#4:3 A4:6           | D4:3 D#4:3 D4:6                    | - D2:2 D#2:3 D2:2 D3:2 D2:2   | d..u..n...c.
-F4:3 E4:3 D4:6            | A#3:3 A3:3 G3:6                    | A#2:3 A2:3 G2:2 G3:2 G2:2     | d.....n...u.
-A4:3 A#4:3 A4:6           | D4:3 D#4:3 D4:6                    | D2:3 D#2:3 D2:2 D3:2 D2:2     | d..u..n...c.
-F4:3 A4:3 C5:6            | A#3:3 D4:3 F4:6                    | A#2:3 D3:3 F2:2 F3:2 F2:2     | d....gn.....
-A5:3! F5:3 D5:6           | D4:3 F4:3 A4:6                     | D3:3 A2:3 D2:2 D3:2 C3:2      | d.....n...u.
-F5:3 D5:3 A4:6            | A#3:3 D4:3 F4:6                    | A#2:3 F3:3 A#2:2 A2:2 F2:2    | d..u..n...u.
-D5:3 A#4:3 G4:6           | G3:3 A#3:3 D4:3 E4:3               | G2:3 D3:3 G2:2 A2:2 A#2:2     | d.....n..u..
-C#5:3 A4:3 E4:2 G4:2 -:2  | E4:3 C#4:3 A3:2 C#4:2 -:2          | A2:3 A3:3 A2:2 C#3:2 -:2      | d..u..n..g..
+A4:3 A#4:3 A4:6                   | D4:3 D#4:3 D4:6                    | - D2:2 D#2:3 D2:2 D3:2 D2:2        | d..u..n...c.
+F4:3 E4:3 D4:6                    | A#3:3 A3:3 G3:6                    | A#2:3 A2:3 G2:2 G3:2 G2:2          | d..c.un..d.c
+A4:3 A#4:3 A4:6                   | D4:3 D#4:3 D4:6                    | D2:3 D#2:3 D2:2 D3:2 D2:2          | d..u..n...c.
+F4:3 A4:3 C5:6                    | A#3:3 D4:3 F4:6                    | A#2:3 D3:3 F2:2 F3:2 F2:2          | d....gn.....
+A5:3! F5:3 D5:6                   | D4:3 F4:3 A4:6                     | D3:3 A2:3 D2:2 D3:2 C3:2           | d.....n...u.
+F5:3 D5:3 A4:6                    | A#3:3 D4:3 F4:6                    | A#2:3 F3:3 A#2:2 A2:2 F2:2         | d.ud..n.gu.c
+D5:3 A#4:3 G4:6                   | G3:3 A#3:3 D4:3 E4:3               | G2:3 D3:3 G2:2 A2:2 A#2:2          | d..u.gn.ud.c
+C#5:3 A4:3 E4:2 G4:2 -:2          | E4:3 C#4:3 A3:2 C#4:2 -:2          | A2:3 A3:3 A2:2 C#3:2 -:2           | d..u..n.gg..

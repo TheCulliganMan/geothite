@@ -73,7 +73,7 @@ fn overture_only_changes_the_selected_music() -> Result<()> {
 
 #[test]
 #[ignore = "requires CRYSTAL_ENCORE_PARENT and CRYSTAL_ENCORE_TARGET"]
-fn encore_keeps_spark_plug_prominent_and_changes_only_three_recordings() -> Result<()> {
+fn encore_keeps_spark_plug_prominent_and_changes_only_four_recordings() -> Result<()> {
     let read = |key| crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?);
     let parent = read("CRYSTAL_ENCORE_PARENT")?;
     let target = read("CRYSTAL_ENCORE_TARGET")?;
@@ -91,6 +91,11 @@ fn encore_keeps_spark_plug_prominent_and_changes_only_three_recordings() -> Resu
         assert_eq!(original.id, tune.id);
         assert_ne!(asset.payload_hash, original.payload_hash);
         assert!(hashes.insert(asset.payload_hash.clone()));
+        assert_eq!(
+            asset.pcm_frame_count, original.pcm_frame_count,
+            "{}",
+            tune.id
+        );
         assert_eq!(asset.loop_start_sample, original.loop_start_sample);
         assert_eq!(asset.loop_end_sample, original.loop_end_sample);
         check_scene_audio(asset, tune)?;
@@ -108,24 +113,37 @@ fn encore_keeps_spark_plug_prominent_and_changes_only_three_recordings() -> Resu
         }
     }
 
+    let leader_theme = northstar_score::NO_GROUND_GIVEN.id;
     let mut count = BTreeMap::new();
     for (id, trainer) in &data.trainers.trainers {
         if id.starts_with("MN_") {
             let cue = data
                 .minnesota_trainer_theme("MnWinona", &trainer.trainer_class, id)
                 .context("trainer missing music")?;
+            assert_eq!(
+                cue == leader_theme,
+                trainer.trainer_class.starts_with("MN_LEADER_"),
+                "unexpected Gym Leader routing for {id}: {cue}"
+            );
             *count.entry(cue).or_insert(0usize) += 1;
         }
     }
     let spark = count["MUSIC_MN_SPARK_PLUG"];
+    let leaders = count[leader_theme];
+    assert_eq!(leaders, 16, "eight Gym Leaders and their rematches");
     let mut regular = spark;
     for tune in crystal_assets::ENCORE_BATTLES {
+        if tune.id == leader_theme {
+            continue;
+        }
         let plays = count[tune.id];
         assert!(plays > 0 && plays < spark, "{count:?}");
         regular += plays;
     }
-    println!("Regular trainers: {spark}/{regular} Spark Plug. All cues: {count:?}");
-    assert!(spark * 100 >= regular * 45, "{count:?}");
+    println!(
+        "Regular trainers: {spark}/{regular} Spark Plug. Leader battles: {leaders}. All cues: {count:?}"
+    );
+    assert_eq!((spark, regular), (131, 274), "{count:?}");
     Ok(())
 }
 
@@ -155,9 +173,10 @@ fn check_scene_audio(asset: &ModpackAudioAsset, tune: MinnesotaTune) -> Result<(
     if crystal_assets::OVERTURE_ARRANGEMENTS.contains(&tune.id)
         || northstar_score::TRAINER_THEMES
             .iter()
+            .chain(&crystal_assets::ENCORE_BATTLES)
             .any(|t| t.id == tune.id)
     {
-        let start = start.context("missing Overture loop")?;
+        let start = start.context("missing music loop")?;
         assert!(start > 0 && start < pcm.len() / 2, "{}", tune.id);
         assert!(
             pcm.iter().all(|x| x.unsigned_abs() < 32767),

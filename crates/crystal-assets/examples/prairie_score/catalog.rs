@@ -1,5 +1,5 @@
 //! Album order and listening notes shared by the publisher and the offline explorer.
-use crystal_assets::{MinnesotaTune, WILD_RICE_TUNES};
+use crystal_assets::{MinnesotaTune, WILD_RICE_TUNES, northstar_score};
 
 #[path = "routes.rs"]
 mod routes;
@@ -53,19 +53,11 @@ pub(super) const TRACKS: &[Track] = &[
         note: "Fern bends the opening fifth. Flint drives the low riff, Veil slows it down, and Halden takes it into E major before the final sprint.",
     },
     Track {
-        cue: MinnesotaTune {
-            map: "",
-            id: "MUSIC_MN_NO_GROUND_GIVEN",
-            score: include_str!("../../src/minnesota_music/no_ground_given.score"),
-            frames_per_tick: 5,
-            lead_duty: 2,
-            answer_duty: 1,
-            wave: 2,
-        },
+        cue: northstar_score::NO_GROUND_GIVEN,
         title: "No Ground Given",
         place: "Gym Leaders",
         section: "MN · Battles",
-        note: "The band punches in together. Follow the bass underneath the leader’s high answer.",
+        note: "Listen for the octave leaps in the bass pickups as the drums get busier. The crowd answers in D major before the falling theme returns high above it.",
     },
     Track {
         cue: MinnesotaTune {

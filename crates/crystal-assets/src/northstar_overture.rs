@@ -71,17 +71,18 @@ pub fn build_northstar_overture_revision(
 }
 
 /// Battle arrangements revised after Overture. The approach cues stay intact.
-pub const ENCORE_BATTLES: [MinnesotaTune; 3] = [
+pub const ENCORE_BATTLES: [MinnesotaTune; 4] = [
     northstar_score::WHITECAPS,
     northstar_score::JACKRABBIT,
     northstar_score::SWITCHBACK,
+    northstar_score::NO_GROUND_GIVEN,
 ];
 
 /// Build the Encore mix for both published Overture editions.
 ///
 /// # Errors
 /// Rejects unrecognized parent archives, absent cues and any change to
-/// the hosted overlay beyond the three battle recordings.
+/// the hosted overlay beyond the four battle recordings.
 pub fn build_northstar_encore_revision(
     standard: &LoadedCompiledGamePack,
     hosted: &LoadedCompiledGamePack,

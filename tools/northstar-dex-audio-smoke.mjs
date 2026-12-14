@@ -35,7 +35,7 @@ async function checkResume(sounds, press) {
 // Compare the actual browser buffer with the pack's stereo i16 checksum.
 // Run the same source through a loop boundary without waiting a minute per song.
 async function checkTrainerMix(sounds, press) {
-  for (const cue of ['SPARK_PLUG', 'WHITECAPS', 'JACKRABBIT', 'SWITCHBACK']) {
+  for (const cue of ['SPARK_PLUG', 'WHITECAPS', 'JACKRABBIT', 'SWITCHBACK', 'NO_GROUND_GIVEN']) {
     const id = 'MUSIC_MN_' + cue;
     await sounds.evaluate(id => select(catalog.find(t => t.id === id), false), id);
     await press(sounds.locator('#play'));

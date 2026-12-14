@@ -137,6 +137,17 @@ pub const TRAINER_THEMES: [MinnesotaTune; 6] = [
     SWITCHBACK,
 ];
 
+/// No Ground Given • Gym Leader battles and rematches.
+pub const NO_GROUND_GIVEN: MinnesotaTune = MinnesotaTune {
+    map: "",
+    id: "MUSIC_MN_NO_GROUND_GIVEN",
+    score: include_str!("no_ground_given.score"),
+    frames_per_tick: 5,
+    lead_duty: 2,
+    answer_duty: 1,
+    wave: 2,
+};
+
 /// The River Runs Both Ways • Legendary battle.
 pub const LEGENDARY: MinnesotaTune = MinnesotaTune {
     map: "",

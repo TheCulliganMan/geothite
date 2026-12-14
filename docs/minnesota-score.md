@@ -31,6 +31,7 @@ The title has its own track, **Headwaters**. Search for **Reed** to hear
 | Grand Marais and the shore gate | Canvas Sails |
 | Lighthouse and artist’s house | Harbor Lights |
 | Mothlight Lodge dining room | No One at the Piano |
+| Gym Leaders and rematches | No Ground Given |
 | Elite Four | Four Fronts |
 | Fishers, sailors and swimmers | Tight Line! → Whitecaps |
 | Hikers, boarders, skiers and black belts | Loose Rock! → Switchback |
@@ -62,9 +63,12 @@ play once in the game, so their scores omit the two loop controls.
 
 ## Rebuilding Encore
 
-Encore replaces the battle arrangements of **Whitecaps**, **Jackrabbit**
-and **Switchback**. The approaches, **Spark Plug**, encounter timing and
-loop points stay the same. Regular picnickers now use **Spark Plug**. It plays for
+Encore replaces the battle arrangements of **Whitecaps**, **Jackrabbit**,
+**Switchback** and **No Ground Given**. In the Gym Leader theme, the bass
+jumps up an octave under the opening figure. Listen for the snare build
+into D major and the second voice answering at the end of each phrase.
+The approach recordings, **Spark Plug**, encounter timing and loop points
+stay the same. Regular picnickers now use **Spark Plug**, which plays for
 131 of 274 regular trainer entries.
 Use the two published Overture v01 archives as inputs, fresh ignored paths
 for the outputs and an empty external directory for the listening copy.
