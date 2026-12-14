@@ -1,174 +1,9 @@
 #[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
-fn prism_matchups_use_minnesota_plates_and_complete_back_views() -> anyhow::Result<()> {
-    let (root, runtime) = winona::load();
-    let featured = [
-        ("POUCHID", "TESSLARV"),
-        ("KINDLIT", "KEYPOUT"),
-        ("BIRCHIT", "MAYQUIP"),
-        ("SLIPPERINA", "MOTHOSAIC"),
-        ("RIMEPELT", "LATCHUSK"),
-        ("PORTABEAU", "HATCHRUSH"),
-        ("BOREALYNX", "BANKMAW"),
-        ("CYPRIELLE", "MUDNIP"),
-        ("VOYAGEAR", "DRIPTIP"),
-        ("TESSLARV", "MOTHOSAIC"),
-        ("MOTHOSAIC", "TESSLARV"),
-        ("MAYQUIP", "HATCHRUSH"),
-        ("HATCHRUSH", "MAYQUIP"),
-        ("MUDNIP", "BANKMAW"),
-        ("BANKMAW", "MUDNIP"),
-        ("KEYPOUT", "LATCHUSK"),
-        ("LATCHUSK", "KEYPOUT"),
-        ("DRIPTIP", "SINKNOOK"),
-    ];
-    // Keep the starter comparisons stable. For the rest of the roster,
-    // rotate through other opponents with a real regional encounter slot.
-    let numbers = runtime.data().minnesota_dex_numbers();
-    let mut wild = std::collections::BTreeMap::new();
-    for (map, entry) in &runtime.data().wild_encounters {
-        if !map.starts_with("Mn") {
-            continue;
-        }
-        for slot in entry
-            .grass
-            .iter()
-            .chain(&entry.water)
-            .flat_map(|table| table.day.iter().chain(&table.morning).chain(&table.night))
-        {
-            wild.entry(slot.species.as_str())
-                .or_insert((map.as_str(), slot.level));
-        }
-    }
-    let mut others = numbers
-        .keys()
-        .copied()
-        .filter(|id| !featured.iter().any(|(player, _)| player == id))
-        .collect::<Vec<_>>();
-    let mut opponents = others
-        .iter()
-        .copied()
-        .filter(|id| wild.contains_key(id))
-        .collect::<Vec<_>>();
-    opponents.sort_unstable();
-    assert!(opponents.len() >= 2);
-    others.sort_by_key(|id| std::cmp::Reverse(numbers[id]));
-    let remaining = others.into_iter().enumerate().map(|(i, player)| {
-        let foe = opponents[i % opponents.len()];
-        let opponent = if player == "VERGLOOM" {
-            "TESSLARV"
-        } else if player == foe {
-            opponents[(i + 1) % opponents.len()]
-        } else {
-            foe
-        };
-        (player, opponent)
-    });
-    let matchups = featured
-        .into_iter()
-        .chain(remaining)
-        .map(|(player, opponent)| {
-            let (map, level) = wild[opponent];
-            (player, opponent, map, level)
-        });
-    check_prism_matchups(&root, &runtime, matchups)
-}
-
-#[test]
-#[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
-fn prism_winter_fronts_survive_battle_compositing() -> anyhow::Result<()> {
-    let (root, runtime) = winona::load();
-    // Pucklet is in the Roadside Rink zone, outside Route 5's main grass table.
-    let matchups = [
-        ("DRIFTPEG", "PUCKLET", "MnR05C00R01", 21),
-        ("PUCKLET", "DRIFTPEG", "MnR17C00R00", 38),
-        ("RIMEGUARD", "FENCICLE", "MnR20Cave1F", 46),
-        ("FENCICLE", "RIMEGUARD", "MnR20Cave1F", 48),
-    ];
-    check_prism_matchups(&root, &runtime, matchups)
-}
-
-fn check_prism_matchups<'a>(
-    root: &AssetRoot,
-    runtime: &CrystalRuntime,
-    matchups: impl IntoIterator<Item = (&'a str, &'a str, &'a str, u8)>,
-) -> anyhow::Result<()> {
-    let artwork = runtime.materialize_runtime_files()?;
-    let mut art = RenderedTilesetArt::default();
-    let mut images = Assets::<Image>::default();
-    let capture = std::env::var_os("POKEGEAR_PC_RENDER_DIR").map(PathBuf::from);
-    if let Some(directory) = &capture {
-        std::fs::create_dir_all(directory)?;
-    }
-    for (player, opponent, map, level) in matchups {
-        let mut controller = keepsakes_tactics::regional_matchup_with_dvs(
-            root,
-            runtime,
-            (player, 20),
-            &["TACKLE"],
-            (map, opponent, level, "TACKLE"),
-            Dv::from_non_hp(9, 10, 10, 10),
-        )?;
-        controller.press(GameButton::B)?;
-        let mut app = battle_render_regression_app(controller.shell);
-        app.update();
-        app.update();
-        let world = app.world_mut();
-        assert_eq!(world.resource::<BevyRuntimeShell>().last_error, None);
-        let panels = &world.resource::<RenderedTilesetArt>().battle_panels;
-        assert!(panels.canvas.is_some() && panels.sides.iter().all(Option::is_some));
-        let canvas = render_live_battle_canvas_for_test(world, player);
-        let scale = canvas.width() / 160;
-        // Both portraits must survive compositing the arena, status plates and command window.
-        for (species, side, size, left, top) in [
-            (player, PokemonSpriteSide::Back, 48, 16, 48),
-            (opponent, PokemonSpriteSide::Front, 56, 96, 0),
-        ] {
-            let frame =
-                pokemon_frame_for_art(&mut art, &artwork, species, side, false, &mut images)
-                    .expect("battle portrait");
-            assert_eq!(frame.size, Vec2::splat(size as f32));
-            let rgba = images
-                .get(&frame.handle)
-                .expect("portrait image")
-                .data
-                .as_deref()
-                .expect("RGBA");
-            let pixels = rgba.as_chunks::<4>().0;
-            assert!(pixels.iter().any(|pixel| pixel[3] != 0), "blank {species}");
-            for (i, pixel) in pixels.iter().enumerate() {
-                if pixel[3] == 0 {
-                    continue;
-                }
-                let (x, y) = (i as u32 % size, i as u32 / size);
-                if side == PokemonSpriteSide::Back {
-                    assert!(
-                        (1..47).contains(&x) && (1..47).contains(&y),
-                        "{species} edge at {x},{y}"
-                    );
-                }
-                let shown = canvas.get_pixel((left + x) * scale, (top + y) * scale);
-                assert_eq!(shown.0, *pixel, "{species} {side:?} obscured at {x},{y}");
-            }
-        }
-        if let Some(directory) = &capture {
-            canvas.save(directory.join(format!("{player}-{opponent}.png")))?;
-        }
-    }
-    Ok(())
-}
-
-#[test]
-#[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
 fn regional_battle_portraits_keep_their_silhouettes_in_both_palettes() {
     use PokemonSpriteSide::{Back, Front};
 
     let (_, runtime) = winona::load();
-    let framed_backs = runtime
-        .modpack()
-        .id()
-        .split('+')
-        .any(|id| matches!(id, "northstar-prism-v1" | "northstar-prism-v2"));
     let root = runtime.materialize_runtime_files().expect("pack artwork");
     let mut art = RenderedTilesetArt::default();
     let mut images = Assets::<Image>::default();
@@ -200,15 +35,6 @@ fn regional_battle_portraits_keep_their_silhouettes_in_both_palettes() {
                 normal.iter().zip(shiny).all(|(a, b)| a[3] == b[3]),
                 "{id} {side:?}"
             );
-            if framed_backs && side == Back {
-                for i in 0..size {
-                    for edge in [i, size * size - 1 - i, size * i, (i + 1) * size - 1] {
-                        assert_eq!(normal[edge][3], 0, "{id} clipped at {edge}");
-                    }
-                }
-                assert!(normal.iter().any(|pixel| pixel[3] != 0));
-                continue;
-            }
             for right in [false, true] {
                 let at =
                     |x: usize, y: usize| normal[y * size + if right { size - 1 - x } else { x }];
@@ -250,16 +76,6 @@ fn regional_battle_portraits_keep_their_silhouettes_in_both_palettes() {
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
 fn driptip_back_has_a_continuous_rock_outline_above_the_command_box() -> anyhow::Result<()> {
     let (root, runtime) = winona::load();
-    // The cropped portrait belongs to pre-Prism packs. The complete rock
-    // is checked pixel by pixel in the Minnesota matchup fixture above.
-    if runtime
-        .modpack()
-        .id()
-        .split('+')
-        .any(|id| matches!(id, "northstar-prism-v1" | "northstar-prism-v2"))
-    {
-        return Ok(());
-    }
     let map = "MnR01C00R00";
     let foe = &runtime.data().wild_encounters[map]
         .grass

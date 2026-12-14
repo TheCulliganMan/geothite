@@ -42,9 +42,9 @@ the external directory containing `0.webp` through `3.webp`, `minnesota.mp4`
 and `sounds/index.html`. Alternatively set `CRYSTAL_NORTHSTAR_SOUNDS` to the
 Rust export's `Music and Cry Explorer.html`, with `Recordings/` beside it.
 Use the game-only export for the selected pack.
-[Prism](#prism-battle-portraits) updates the front and back portraits for
-all 225 active species. It retains [Daybreak's](minnesota-score.md#rebuilding-daybreak)
-90 songs, 360 isolated parts, 225 cries and 176 effects.
+[Daybreak](minnesota-score.md#rebuilding-daybreak) updates Screen Door Morning
+in the Cadence pair. It includes 90 songs, 360 isolated parts, 225 cries
+and 176 effects.
 [Nightfall](minnesota-score.md#rebuilding-nightfall)
 adds the Mothlight Lodge dining room cue for a total of 84 songs, 225 cries,
 176 effects and 336 isolated parts. [First Light](minnesota-score.md#rebuilding-first-light)
@@ -73,7 +73,7 @@ crystal-web-server --dir "$CRYSTAL_WEB_OUT" --host 127.0.0.1 --port 3047
 ```
 
 For a clean campaign build, set `CRYSTAL_PACK` to the standard
-[Prism pack](#prism-battle-portraits) and leave the above environment variables set before
+[Daybreak pack](minnesota-score.md#rebuilding-daybreak) and leave the above environment variables set before
 running `sh tools/new-bark-3d-web.sh`. With the server running, use
 `node tools/northstar-smoke.mjs http://127.0.0.1:3047 --save` to check
 the normal desktop intro, reduced-motion touch controls, game retention,
@@ -147,7 +147,7 @@ the one-time opening. Try it on the full mix or isolate the bass first.
 Closing the score restores the repeat setting. The offline player uses the
 same controls and needs the adjacent `Recordings` folder.
 
-For the current player, [build the Prism pair](#prism-battle-portraits)
+For the current player, [build the Daybreak pair](minnesota-score.md#rebuilding-daybreak)
 and export directly from either resulting game pack. For the earlier
 regional album, choose a fresh external directory for
 `LISTEN` and a new ignored pack path for `SCORE`. Use the original local
@@ -165,70 +165,6 @@ Run `node tools/northstar-dex-audio-smoke.mjs http://127.0.0.1:3047` against
 the staged site for desktop and touch checks of the Pokédex previews,
 the opening, and the return from the final bar to the first repeating bar.
 Set `NORTHSTAR_MOUNT=/northstar/` when the shell is mounted under that path.
-
-### Prism battle portraits
-
-Use the two external [Daybreak v01 archives](minnesota-score.md#rebuilding-daybreak)
-as inputs. The five sheets in `planning/minnesota/pokemon/sprites/northstar-v01/prism`
-hold native drawings in regional order. Each dot marks clear paper and
-each digit selects a palette ink, with zero reserved for opaque white.
-The builder checks the in-game masks against the drawings, including
-openings between limbs and the clear border around each rear portrait.
-Prism v02 frames the player from behind at shoulder height. The 48×48
-drawings include the lower contour so the command panel never needs to
-crop a sprite. Vergloom keeps its Daybreak front portrait. Prism v02 builds
-from Daybreak and uses a separate save slot. When resuming an older game,
-the client checks the two verified Prism v01 editions before Daybreak.
-Prism keeps the species numbers, normal and shiny palettes, walking poses and
-audio programs. The builder checks the two parent identities and compares the
-hosted result with a fresh overlay on the standard edition. Choose fresh,
-ignored output paths for each build.
-
-```sh
-cargo build --locked -p crystal-assets --features pack-authoring \
-  --bin pack_northstar_harbor --example sound_explorer
-bin="${CARGO_TARGET_DIR:-target}/debug"
-parent=content-packs/minnesota-daybreak-v01
-target=content-packs/minnesota-prism-v02
-"$bin/pack_northstar_harbor" --prism \
-  "$parent.crystalpack" "$parent.hosted.crystalpack" \
-  "$target.crystalpack" "$target.hosted.crystalpack"
-```
-
-Build the graphical clients with save schema 33. Keep the external Prism
-v01 pair available for the migration test. The portrait check compares
-224 new front and 225 new back PNGs with their native tile banks and checks that all other
-resources except save metadata match Daybreak. The isolated save fixture
-keeps the original file intact and checks party members, Pokédex entries,
-an outstanding sound wait and the resumed map theme.
-
-```sh
-cargo test --locked -p crystal-runtime --lib prism_
-for suffix in '' .hosted; do
-  export CRYSTAL_PRISM_PARENT="$parent$suffix.crystalpack"
-  export CRYSTAL_PRISM_V01="content-packs/minnesota-prism-v01$suffix.crystalpack"
-  export CRYSTAL_PRISM_TARGET="$target$suffix.crystalpack"
-  cargo test --locked -p crystal-assets --features pack-authoring --lib -- --ignored prism_
-  cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored prism_
-done
-CRYSTAL_WINONA_TEST_PACK="$target.crystalpack" RUST_MIN_STACK=67108864 \
-  cargo test --locked -p crystal-bevy --lib -- --ignored --test-threads=1 \
-  prism_matchups_use_minnesota_plates regional_battle_portraits_keep_their_silhouettes \
-  prism_winter_fronts_survive_battle_compositing
-```
-
-Set `POKEGEAR_PC_RENDER_DIR` to an empty external directory to capture the
-225 back views and four winter matchups with the Minnesota arena and command
-panels visible. The tests check each opaque pixel after the interface is drawn.
-
-The Sound Explorer embeds each species' front portrait in its cry entry.
-Set `LISTEN` to an empty external listening directory and re-export the
-player for Prism. Stage the matching Pokédex artwork separately with the
-[website](#local-staging).
-
-```sh
-"$bin/examples/sound_explorer" --linked "$target.crystalpack" "$LISTEN/Music and Cry Explorer.html"
-```
 
 ### Harbor V11 offline game packs
 
