@@ -1,12 +1,92 @@
 //! Explicit room/party fixtures; all traversal and interaction use production input.
 use std::path::PathBuf;
 
+use bevy::prelude::{Assets, Image, Mut};
+use crystal_assets::timber_interiors;
 use crystal_core::input::GameButton;
 use crystal_core::models::Dv;
+use image::imageops;
 use serde_json::Value;
 
-use super::super::{VisibleShellController, mark_runtime_snapshot_dirty};
+use super::super::{BevyRuntimeShell, VisibleShellController, mark_runtime_snapshot_dirty};
 use super::interior_life::{fixture, load, resident, talk, target_name, travel, walk};
+use super::{
+    CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X, RenderedViewport,
+    pokemon_overworld_context_canvas_scaled, tile_animation_app, winona,
+};
+
+#[test]
+#[ignore = "requires Minnesota homes in CRYSTAL_WINONA_TEST_PACK"]
+fn home_furnishings_reach_the_native_viewport() {
+    let (root, runtime) = winona::load();
+    // Stand on open floor immediately behind the furniture in each room.
+    for (map, x, y, chair) in [
+        ("MnWinonaHome1F", 5, 3, true),
+        ("MnWinonaHome2F", 4, 4, false),
+        ("MnRyansHouse", 1, 3, false),
+        ("MnR06NeedleCabin", 1, 3, true),
+        ("MnGrandMaraisArtistHouse", 2, 3, true),
+        ("MnDuluthForemanHome", 4, 7, true),
+        ("MnR01Farmhouse", 6, 5, false),
+        ("MnR02Farmhouse", 4, 5, true),
+        ("MnMinneapolisGardenersHome", 4, 4, false),
+    ] {
+        let controller = fixture(&root, &runtime, map, (x, y - 1));
+        let mut app = tile_animation_app(controller.shell);
+        app.update();
+        assert_eq!(
+            app.world().resource::<BevyRuntimeShell>().last_error,
+            None,
+            "{map}"
+        );
+        let view = app.world().resource::<RenderedViewport>();
+        let (left, top) = view.viewport_origin.expect("home viewport");
+        let source = &runtime.data().maps[map];
+        let width = usize::from(source.attributes.width);
+        let room = timber_interiors::resolve(
+            map,
+            &source.attributes.tileset_name,
+            width,
+            &source.blocks,
+            &[],
+        )
+        .expect("home drawings")
+        .expect("matching floor plan");
+        let index = y as usize * width * 2 + x as usize;
+        let furniture = room.cells[index].expect("furniture drawing");
+        let col = (2 * x - left + CLASSIC_SCROLL_HALO_TILES) as usize;
+        let row = (2 * y - top + CLASSIC_SCROLL_HALO_TILES) as usize;
+        let tile =
+            |x: usize, y: usize| &view.transition_tiles[y * CLASSIC_SCROLL_TILES_X as usize + x];
+        for (q, glyph) in furniture.glyphs().iter().enumerate() {
+            let rendered = tile(col + q % 2, row + q / 2);
+            assert_eq!(
+                rendered.indices, glyph.indices,
+                "{map} {} quadrant {q}",
+                furniture.name
+            );
+        }
+        let floor = room.cells[index - width * 2].expect("floor behind furniture");
+        assert_eq!(floor.overhang().is_some(), chair, "{map} chair placement");
+        if let Some(edge) = floor.overhang() {
+            for (dx, glyph) in edge.iter().enumerate() {
+                let rendered = tile(col + dx, row - 1);
+                assert_eq!(rendered.priority_from_row, Some(0), "{map} foreground");
+                assert_eq!(rendered.indices, glyph.indices, "{map} furniture edge");
+            }
+        }
+        if let Some(dir) = std::env::var_os("CRYSTAL_HOME_REVIEW") {
+            let canvas = app
+                .world_mut()
+                .resource_scope(|world, images: Mut<Assets<Image>>| {
+                    pokemon_overworld_context_canvas_scaled(world, &images, 4)
+                });
+            imageops::resize(&canvas, 960, 864, imageops::FilterType::Nearest)
+                .save(PathBuf::from(dir).join(format!("{map}.png")))
+                .expect("home review");
+        }
+    }
+}
 
 fn press(c: &mut VisibleShellController, button: GameButton) {
     c.press(button).expect("native room input");

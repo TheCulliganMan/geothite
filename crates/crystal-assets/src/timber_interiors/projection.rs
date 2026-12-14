@@ -1,7 +1,7 @@
 //! Resolve the same illustrated floor plan on native, Mothlight and timber
 //! sheets. A different footprint or split order keeps the pack's own artwork.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 use super::{Collection, Palette, PublicRoom, Room, Tile, drawings};
 
@@ -24,7 +24,13 @@ pub struct Cell {
     pub block: u16,
     tile: &'static Tile,
     palette: &'static Palette,
-    overhang: Option<&'static Tile>,
+    overhang: Option<Overhang>,
+}
+
+#[derive(Clone, Copy)]
+enum Overhang {
+    Counter(&'static Tile),
+    Chair(&'static Tile),
 }
 
 /// A native 8-pixel tile with its four RGB555 colors.
@@ -53,10 +59,19 @@ impl Cell {
 
     /// The bottom two glyphs when furniture overlaps this cell in classic view.
     /// Index zero leaves actors visible. The 3D view uses the bare floor
-    /// and the actual height of the neighbouring counter instead.
+    /// and the actual height of the neighbouring furniture instead.
     pub fn overhang(self) -> Option<[Glyph; 2]> {
-        let tile = self.overhang?;
-        let [_, _, left, right] = Self { tile, ..self }.glyphs();
+        let overhang = self.overhang?;
+        let (Overhang::Counter(tile) | Overhang::Chair(tile)) = overhang;
+        let [_, _, mut left, mut right] = Self { tile, ..self }.glyphs();
+        if let Overhang::Chair(_) = overhang {
+            // In the background pass the transparent ink is visible floor.
+            // Keep the room's own plank colour between the chair posts.
+            let wood = self.palette[usize::from(self.tile.inks.as_bytes()[2] - b'0')];
+            for glyph in [&mut left, &mut right] {
+                glyph.colors[..3].copy_from_slice(&wood[3..6]);
+            }
+        }
         Some([left, right])
     }
 }
@@ -122,12 +137,64 @@ impl Collection {
             };
             let mut cell = self.cell(name, plan[y / 2][x / 2], palette)?;
             if matches!((x, y), (3 | 4, 1)) {
-                cell.overhang = Some(self.tiles.get("porcelainDesk")?);
+                cell.overhang = Some(Overhang::Counter(self.tiles.get("porcelainDesk")?));
             }
             *slot = Some(cell);
         }
         Some(())
     }
+}
+
+impl Interior {
+    // A pair of chairs tucked under a dining table. The seat stays inside
+    // the existing table collision. Only the back rises into the aisle.
+    fn seat_tables(&mut self, stride: usize, chair: &'static Tile) {
+        for index in stride..self.cells.len() - 1 {
+            if (index + 1).is_multiple_of(stride) {
+                continue;
+            }
+            let [Some(left), Some(right)] = &self.cells[index..index + 2] else {
+                continue;
+            };
+            let dining = left.name.starts_with("leftBench") && right.name.starts_with("rightBench");
+            if !dining && (left.name, right.name) != ("winonaTableNW", "winonaTableNE") {
+                continue;
+            }
+            // Workbenches, rugs and built-in counters can also directly
+            // adjoin a table. Leave both halves clear in those arrangements.
+            let aisle = &mut self.cells[index - stride..index - stride + 2];
+            if aisle
+                .iter()
+                .all(|slot| slot.is_some_and(|cell| is_plank(cell.name)))
+            {
+                for floor in aisle.iter_mut().flatten() {
+                    floor.overhang = Some(Overhang::Chair(chair));
+                }
+            }
+        }
+    }
+}
+
+fn is_plank(name: &str) -> bool {
+    matches!(
+        name,
+        "oakBoard"
+            | "oakJoin"
+            | "oakShade"
+            | "oakShadeJoin"
+            | "pine"
+            | "ash"
+            | "pineShade"
+            | "ashShade"
+            | "pavers"
+            | "paversShade"
+            | "herringbone"
+            | "herringboneShade"
+            | "winonaMapleA"
+            | "winonaMapleB"
+            | "winonaMapleC"
+            | "winonaMapleD"
+    )
 }
 
 impl Room {
@@ -271,13 +338,20 @@ pub fn resolve(
         return Ok(None);
     }
     let art = drawings()?;
-    Ok(if let Some(room) = art.rooms.get(map) {
+    let mut interior = if let Some(room) = art.rooms.get(map) {
         room.project(art, map, tileset, width, blocks)
     } else if let Some(room) = art.public.get(map) {
         room.project(art, tileset, width, blocks, layout)
     } else {
         None
-    })
+    };
+    if let Some(room) = &mut interior
+        && (room.sheet.is_some() || map == "MnWinonaHome1F")
+    {
+        let chair = art.tiles.get("chairBack").context("missing chair back")?;
+        room.seat_tables(width * 2, chair);
+    }
+    Ok(interior)
 }
 
 #[cfg(test)]
@@ -429,6 +503,14 @@ mod tests {
                 let x = index % (width * 2);
                 let y = index / (width * 2);
                 let id = map.blocks[y / 2 * width + x / 2];
+                if matches!(cell.overhang, Some(super::Overhang::Chair(_))) {
+                    let collision = &data.tilesets[tileset].collision[&format!("{id:02x}")];
+                    assert_eq!(collision[y % 2 * 2 + x % 2], "FLOOR", "{name} seat");
+                    for mask in cell.overhang().context("chair glyphs")? {
+                        assert_eq!(mask.indices[..24], [0; 24], "{name} above chair");
+                        assert!(mask.indices[24..].contains(&3), "{name} chair rail");
+                    }
+                }
                 if let Some(home) = art.rooms.get(name) {
                     assert_eq!(
                         data.tilesets[tileset].collision[&format!("{id:02x}")],
@@ -444,7 +526,10 @@ mod tests {
                         "FLOOR",
                         "floor covered a fixture at {name} {x},{y}"
                     );
-                } else if !matches!(name.as_str(), "MnWinonaHome1F" | "MnWinonaHome2F") {
+                } else if !matches!(
+                    name.as_str(),
+                    "MnWinonaHome1F" | "MnWinonaHome2F" | "MnR01Farmhouse"
+                ) {
                     if tileset.starts_with("mn_shop_") {
                         let collision = &data.tilesets[tileset].collision[&format!("{id:02x}")];
                         assert!(

@@ -1,6 +1,6 @@
 //! Match floorboards to the installed merchandise, inlays and checkout.
 
-use super::{Cell, Collection};
+use super::{Cell, Collection, Overhang};
 
 // A movement cell is a 2×2 group of glyphs inside a 4×4 metatile. A split
 // can put the same plain floor beside an exit, stair, shelf or enamel corner.
@@ -73,7 +73,7 @@ pub(super) fn furnish(
         };
         let mut cell = art.cell(name, block, "shopFloor")?;
         if rail.contains(&index) {
-            cell.overhang = Some(art.tiles.get("storeOakLedge")?);
+            cell.overhang = Some(Overhang::Counter(art.tiles.get("storeOakLedge")?));
         }
         cells[index] = Some(cell);
     }
