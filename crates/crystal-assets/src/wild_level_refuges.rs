@@ -12,7 +12,12 @@ fn preserves_native_level(map: &str, rate_roll: u8) -> bool {
 fn opening_level(map: &str, badges: bool, highest: Option<u8>, authored: u8, level: u8) -> u8 {
     if map.starts_with("Mn") && !badges && authored <= 10 {
         if let Some(highest) = highest {
-            return level.min(highest.saturating_add(1).max(2));
+            // On the walk out of Winona preserve the original habitat and
+            // give a new starter the level advantage. No extra RNG draws.
+            if map.starts_with("MnR01C") {
+                return authored.min(highest.saturating_sub(1).max(2));
+            }
+            return level.min(highest.max(2));
         }
     }
     level
@@ -61,7 +66,9 @@ mod tests {
 
     #[test]
     fn opening_encounters_do_not_jump_five_levels_above_a_starter() {
-        assert_eq!(opening_level("MnR01C00R00", false, Some(5), 10, 10), 6);
+        assert_eq!(opening_level("MnR01C00R00", false, Some(5), 10, 10), 4);
+        assert_eq!(opening_level("MnR01C00R00", false, Some(5), 2, 6), 2);
+        assert_eq!(opening_level("MnR02C00R00", false, Some(5), 7, 7), 5);
         assert_eq!(opening_level("MnR01C00R00", true, Some(5), 10, 10), 10);
         assert_eq!(opening_level("Route29", false, Some(5), 10, 10), 10);
         assert_eq!(opening_level("MnR01C00R00", false, None, 10, 10), 10);

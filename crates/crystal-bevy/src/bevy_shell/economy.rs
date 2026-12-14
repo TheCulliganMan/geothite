@@ -3229,11 +3229,11 @@ fn selected_enemy_battle_move_slot_with_rng(
     rng: &mut dyn BattleRandomSource,
 ) -> Result<crystal_core::battle::turn::EnemyMoveSelection> {
     let RuntimeBattleKind::Trainer {
-        trainer_class, ai_move_flags, ..
+        trainer_id, trainer_class, ai_move_flags, ..
     } = &battle.kind else {
         anyhow::bail!("trainer move scorer received a wild battle");
     };
-    data.select_trainer_enemy_move_for_class(combat, trainer_class, *ai_move_flags, rng)
+    data.select_trainer_enemy_move_for_battle(combat, trainer_id, trainer_class, *ai_move_flags, rng)
 }
 
 

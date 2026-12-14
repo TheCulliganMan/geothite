@@ -1,5 +1,5 @@
-//! The four battle pockets share the controller's five-row scroll window.
-//! Keep the item that owns the action menu visible while choosing Use or Quit.
+//! Field and battle share one five-row Pack. Each controller owns its
+//! own item order, cursor and permitted actions.
 use anyhow::{Context, Result};
 use crystal_runtime::{RuntimeItemCatalogSnapshot, RuntimeShellSnapshot};
 
@@ -18,6 +18,11 @@ const ROW_RIGHT: usize = 155;
 const PINE: Ink = [15, 86, 76];
 const RUST: Ink = [143, 47, 41];
 
+pub(in crate::bevy_shell) enum Mode<'a> {
+    Field,
+    Battle(Option<&'a [u8]>),
+}
+
 pub(in crate::bevy_shell) fn render(
     snapshot: &RuntimeShellSnapshot,
     shell: &BevyRuntimeShell,
@@ -25,14 +30,16 @@ pub(in crate::bevy_shell) fn render(
     items: &[(String, u16)],
     selected: usize,
     first: usize,
-    backdrop: Option<&[u8]>,
+    mode: Mode<'_>,
 ) -> Result<Panel> {
+    let in_battle = matches!(mode, Mode::Battle(_));
+    let giving = !in_battle && shell.party_held_item_give_target.is_some();
     let (index, heading, accent) = match pocket {
         FieldPackPocket::Items => (0, "ITEMS", MINT),
         FieldPackPocket::Balls => (1, "BALLS", CORAL),
         FieldPackPocket::KeyItems => (2, "KEY ITEMS", GOLD),
         FieldPackPocket::TmHm => (3, "TM/HM", SKY),
-        FieldPackPocket::Custom(_) => anyhow::bail!("unrecognized battle pocket"),
+        FieldPackPocket::Custom(_) => anyhow::bail!("unrecognized Pack pocket"),
     };
     let mut panel = Panel::new(160, 144);
     panel.rect(0, 0, 160, 144, NIGHT);
@@ -44,13 +51,20 @@ pub(in crate::bevy_shell) fn render(
     header(&mut panel, heading, index, accent, preview);
     let total = items.len() + 1; // The final row always belongs to Cancel.
     let count = (total - first).min(ROWS);
-    if let Some(scene) = backdrop {
+    if let Mode::Battle(Some(scene)) = mode {
         scenery(&mut panel, scene, count);
     }
-    let picking = shell.field_pack_action_cursor.is_some();
+    let actions = if shell.field_pack_action_cursor.is_some() {
+        visible_selected_pack_item_actions(snapshot, shell, pocket, in_battle)?
+    } else {
+        Vec::new()
+    };
+    let toss = shell.pack_toss.as_ref().filter(|_| !in_battle);
+    let swap = giving && shell.held_item_swap_prompt;
+    let picking = !actions.is_empty() || toss.is_some() || swap;
     let mut title = String::new();
     let mut details = String::new();
-    let mut field_only = false;
+    let mut unavailable = false;
     for i in first..first + count {
         let y = TOP + (i - first) * STRIDE;
         let Some((id, quantity)) = items.get(i) else {
@@ -69,13 +83,19 @@ pub(in crate::bevy_shell) fn render(
             .items
             .iter()
             .find(|it| it.item_id == *id)
-            .with_context(|| format!("missing battle Pack item {id}"))?;
+            .with_context(|| format!("missing Pack item {id}"))?;
         let name = item_name(item, pocket, snapshot)?;
-        let stack = !matches!(pocket, FieldPackPocket::KeyItems)
-            && !item
-                .property
-                .split('|')
-                .any(|flag| flag.trim() == "CANT_TOSS");
+        let can_give = !item
+            .property
+            .split('|')
+            .any(|flag| flag.trim() == "CANT_TOSS");
+        let stack = !matches!(pocket, FieldPackPocket::KeyItems) && can_give;
+        // A ball or a held item can still be given or tossed outside battle.
+        let usable = if in_battle {
+            item.battle_usable
+        } else {
+            !giving || can_give
+        };
         row(
             &mut panel,
             y,
@@ -83,11 +103,11 @@ pub(in crate::bevy_shell) fn render(
             balls.then_some(id.as_str()),
             stack.then_some(*quantity),
             (selected == i).then_some(picking),
-            item.battle_usable,
+            usable,
         );
         if i == selected {
             title = name;
-            field_only = !item.battle_usable;
+            unavailable = !usable;
             details = if matches!(pocket, FieldPackPocket::TmHm) {
                 machine_details(snapshot, item)?
             } else {
@@ -102,24 +122,50 @@ pub(in crate::bevy_shell) fn render(
             "CLOSE PACK"
         }
         .into();
-        details = "RETURN TO BATTLE COMMANDS.".into();
+        details = match mode {
+            Mode::Battle(_) => "RETURN TO BATTLE COMMANDS.",
+            Mode::Field if giving => "RETURN TO YOUR PARTY.",
+            Mode::Field => "PUT AWAY THE PACK.",
+        }
+        .into();
     }
-    let actions = if picking {
-        visible_selected_pack_item_actions(snapshot, shell, pocket, true)?
-    } else {
-        Vec::new()
-    };
-    if picking {
+    if let Some(toss) = toss {
+        if toss.confirming {
+            details = format!("THROW AWAY ×{}?\nTHIS CANNOT BE UNDONE.", toss.quantity);
+            confirm(&mut panel, snapshot, shell)?;
+        } else {
+            details = format!(
+                "TOSS HOW MANY?   ×{}\n^v CHANGE BY 1\n<> CHANGE BY 10",
+                toss.quantity
+            );
+            panel.label(5, 61, "TOSS", CORAL);
+            panel.label(5, 75, &format!("×{}", toss.quantity), GOLD);
+        }
+    } else if swap {
+        let old = snapshot
+            .party
+            .slots
+            .iter()
+            .find(|slot| Some(slot.index) == shell.party_held_item_give_target)
+            .and_then(|slot| slot.pokemon.item.as_deref())
+            .context("missing held item to exchange")?;
+        details = format!(
+            "REPLACE THE HELD ITEM?\n{}",
+            display(&super::super::item_display_name(snapshot, old))
+        );
+        confirm(&mut panel, snapshot, shell)?;
+    } else if picking {
         let choice = strict_readonly_cursor_index(
             &shell.field_pack_action_cursor,
             "pack:actions",
             actions.len(),
         )
-        .context("missing battle Pack action")?;
+        .context("missing Pack action")?;
+        let (top, stride) = action_layout(&mut panel, actions.len());
         for (i, action) in actions.into_iter().enumerate() {
             action_button(
                 &mut panel,
-                57 + 16 * i,
+                top + stride * i,
                 visible_field_pack_action_label(action),
                 choice == i,
             );
@@ -138,7 +184,21 @@ pub(in crate::bevy_shell) fn render(
         panel.rect(157, TOP, 2, track, LAKE);
         panel.rect(157, TOP + start, 2, height, accent);
     }
-    caption(&mut panel, &title, &details, field_only, picking);
+    caption(&mut panel, &title, &details, unavailable);
+    if toss.is_some_and(|prompt| !prompt.confirming) {
+        panel.label(6, 134, "A NEXT", MINT);
+        panel.label(51, 134, "B CANCEL", PAPER);
+        panel.label(110, 134, "^v QTY", GOLD);
+    } else {
+        panel.label(6, 134, "A PICK", MINT);
+        panel.label(51, 134, "B BACK", PAPER);
+        panel.label(
+            94,
+            134,
+            if picking { "^v ACTION" } else { "<> POCKET" },
+            GOLD,
+        );
+    }
     Ok(panel)
 }
 
@@ -289,6 +349,30 @@ fn row(
     panel.label(left, y + 3, &clipped(name, (end - left) / 6), text);
 }
 
+fn confirm(
+    panel: &mut Panel,
+    snapshot: &RuntimeShellSnapshot,
+    shell: &BevyRuntimeShell,
+) -> Result<()> {
+    let choice = super::super::scene_dialog_yes_no_cursor_index(snapshot, shell)?;
+    action_button(panel, 57, "YES", choice == 0);
+    action_button(panel, 73, "NO", choice == 1);
+    Ok(())
+}
+
+fn action_layout(panel: &mut Panel, count: usize) -> (usize, usize) {
+    // Replace the pocket emblem only when the field commands need its space.
+    if count <= 2 {
+        return (57, 16);
+    }
+    panel.rect(0, TOP, 40, ROWS * STRIDE, NIGHT);
+    if count == 5 {
+        (TOP, STRIDE)
+    } else {
+        (TOP + (ROWS * STRIDE - count * 16) / 2, 16)
+    }
+}
+
 fn action_button(panel: &mut Panel, y: usize, label: &str, selected: bool) {
     panel.rect(2, y, 37, 14, if selected { GOLD } else { LAKE });
     if selected {
@@ -297,30 +381,22 @@ fn action_button(panel: &mut Panel, y: usize, label: &str, selected: bool) {
     panel.label(12, y + 3, label, if selected { NIGHT } else { PAPER });
 }
 
-fn caption(panel: &mut Panel, title: &str, details: &str, field_only: bool, picking: bool) {
+fn caption(panel: &mut Panel, title: &str, details: &str, unavailable: bool) {
     panel.rect(3, 92, 154, 37, PAPER);
     panel.rect(2, 94, 156, 33, PAPER);
     panel.rect(3, 92, 154, 1, SUN);
     panel.label(
         6,
         94,
-        &clipped(title, if field_only { 16 } else { 24 }),
+        &clipped(title, if unavailable { 16 } else { 24 }),
         PINE,
     );
-    if field_only {
+    if unavailable {
         panel.label(106, 94, "UNUSABLE", RUST);
     }
     for (i, line) in wrap_boot_text_for_box(details, 25, 3).iter().enumerate() {
         panel.label(6, 103 + 9 * i, line, NIGHT);
     }
-    panel.label(6, 134, "A PICK", MINT);
-    panel.label(51, 134, "B BACK", PAPER);
-    panel.label(
-        94,
-        134,
-        if picking { "^v ACTION" } else { "<> POCKET" },
-        GOLD,
-    );
 }
 
 #[cfg(test)]

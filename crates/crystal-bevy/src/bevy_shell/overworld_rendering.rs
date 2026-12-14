@@ -4777,23 +4777,24 @@ fn spawn_field_pack_screen(
         spawn_field_notice(commands, snapshot, runtime_shell, rendered_art, asset_root, images)?;
         return northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images);
     }
-    let description = if let Some((item_id, _)) = items.get(selected) {
-        snapshot
-            .item_description(item_id)
-            .with_context(|| format!("field PACK item {item_id} is missing"))?
+    let frame = if minnesota_map_active(snapshot) {
+        let panel = minnesota_battle::pack::render(
+            snapshot, runtime_shell, &pocket, &items, selected, list_start,
+            minnesota_battle::pack::Mode::Field,
+        )?;
+        trainer_card_sprite_frame(panel.pixels, images)
     } else {
-        ""
+        let description = if let Some((item_id, _)) = items.get(selected) {
+            snapshot
+                .item_description(item_id)
+                .with_context(|| format!("field PACK item {item_id} is missing"))?
+        } else {
+            ""
+        };
+        load_visible_field_pack_frame(
+            snapshot, runtime_shell, &pocket, &items, selected, list_start, description, images,
+        )?
     };
-    let frame = load_visible_field_pack_frame(
-        snapshot,
-        runtime_shell,
-        &pocket,
-        &items,
-        selected,
-        list_start,
-        description,
-        images,
-    )?;
     commit_presented_fullscreen_frame(
         commands,
         rendered_art,
@@ -5944,6 +5945,16 @@ fn spawn_scene_dialog(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     if runtime_shell.kurt_apricorn_cursor.is_some() { return Ok(()); }
+
+    // These prompts already occupy the Northstar Pack's action column
+    // and caption. The legacy window would cover the quantity and choices.
+    if minnesota_map_active(snapshot)
+        && visible_field_pack_is_open(runtime_shell)
+        && runtime_shell.field_pack_target_mode.is_none()
+        && (runtime_shell.pack_toss.is_some() || runtime_shell.held_item_swap_prompt)
+    {
+        return Ok(());
+    }
 
     if runtime_shell.move_learn_result.is_some() {
         return battle_move_learning::spawn(

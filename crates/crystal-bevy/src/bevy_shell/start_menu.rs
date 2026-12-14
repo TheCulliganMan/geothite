@@ -6303,11 +6303,17 @@ fn spawn_battle_command_menu(
     if runtime_shell.move_learn_result.is_some() {
         return Ok(());
     }
-    require_bitmap_font_art(rendered_art, asset_root, images)?;
-    if runtime_shell.visible_battle_sliding_intro.is_some() {
+    // The opening portraits and wild entrance own the whole scene. The
+    // encounter message is already queued but the printer has not started.
+    if runtime_shell.visible_battle_sliding_intro.is_some()
+        || visible_wild_entrance_animation_active(runtime_shell)
+    {
         return Ok(());
     }
-    if battle_window_frame_art(rendered_art, asset_root, images).is_none() {
+    require_bitmap_font_art(rendered_art, asset_root, images)?;
+    if !minnesota_map_active(snapshot)
+        && battle_window_frame_art(rendered_art, asset_root, images).is_none()
+    {
         let frame_id = rendered_art.selected_window_frame_id.clamp(1, 8);
         anyhow::bail!(
             "{}",
@@ -6344,11 +6350,17 @@ fn spawn_battle_command_menu(
         return Ok(());
     }
     if let Some(message) = runtime_shell.battle_messages.front() {
-        spawn_battle_narration_window(commands, snapshot, battle, rendered_art, asset_root, images);
-        for (line_index, line) in visible_battle_message_lines(runtime_shell, message)
-            .iter()
-            .enumerate()
+        let lines = visible_battle_message_lines(runtime_shell, message);
+        // The final entrance tick and the first printed glyph can be on
+        // different frames. Keep the landscape up for that handoff.
+        if runtime_shell.battle_entry_messages_remaining > 0
+            && runtime_shell.battle_retained_text.is_empty()
+            && lines.iter().all(String::is_empty)
         {
+            return Ok(());
+        }
+        spawn_battle_narration_window(commands, snapshot, battle, rendered_art, asset_root, images);
+        for (line_index, line) in lines.iter().enumerate() {
             // SpeechTextbox prints at TEXTBOX_INNERY and INNERY + 2. Once a
             // third line begins, TextScroll moves the previous baseline up.
             let (x, y) = battle_hud_tile_origin(1.0, 14.0 + line_index as f32 * 2.0);
@@ -7278,7 +7290,8 @@ fn spawn_battle_pack_screen(
             .and_then(|handle| images.get(handle))
             .and_then(|image| image.data.as_deref());
         let panel = minnesota_battle::pack::render(
-            snapshot, runtime_shell, &pocket, &items, selected, list_start, backdrop,
+            snapshot, runtime_shell, &pocket, &items, selected, list_start,
+            minnesota_battle::pack::Mode::Battle(backdrop),
         )?;
         commands.spawn((
             panel.sprite(images, &mut panels.pack, 0., 0., 4.0),

@@ -41,14 +41,6 @@ pub(super) struct Panel {
 }
 
 impl Panel {
-    pub(super) fn battlefield(mut pixels: Vec<u8>) -> Self {
-        // Keep the bottom six rows opaque even before the first command appears.
-        pixels.resize(160 * 144 * 4, 0);
-        let mut panel = Self { width: 160, pixels };
-        panel.rect(0, 96, 160, 48, NIGHT);
-        panel
-    }
-
     pub(super) fn new(width: usize, height: usize) -> Self {
         Self {
             width,

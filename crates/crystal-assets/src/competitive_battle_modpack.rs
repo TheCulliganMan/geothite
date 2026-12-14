@@ -107,8 +107,44 @@ impl BattleRandomSource for PlanningRandom {
 }
 
 impl GameDataSet {
-    /// Production and mutation replay supply the same class. Callers without
-    /// trainer identity retain the equally strong balanced policy.
+    /// Selects a legal move using the same trainer identity for live play and replay.
+    /// The opening trainers choose among their moves without looking ahead.
+    ///
+    /// # Errors
+    /// Returns an error if the loaded battle or move catalog cannot be evaluated.
+    pub fn select_trainer_enemy_move_for_battle(
+        &self,
+        combat: &BattleCombatState,
+        trainer_id: &str,
+        trainer_class: &str,
+        ai_flags: u32,
+        rng: &mut dyn BattleRandomSource,
+    ) -> Result<EnemyMoveSelection> {
+        if !combat.link_battle && self.opening_battle(trainer_id).is_some() {
+            return Ok(self.practice_move(combat, rng));
+        }
+        self.select_trainer_enemy_move_for_class(combat, trainer_class, ai_flags, rng)
+    }
+
+    pub(crate) fn practice_move(
+        &self,
+        combat: &BattleCombatState,
+        rng: &mut dyn BattleRandomSource,
+    ) -> EnemyMoveSelection {
+        let slot = if battle_action_locked_before_menu(combat, BattleSide::Enemy) {
+            select_wild_enemy_move_slot(combat, rng)
+        } else {
+            // Same PP, Disable, Encore and Struggle rules as the full planner.
+            let slots = self.competitive_enemy_move_slots(combat);
+            slots[usize::from(rng.battle_random_byte()) * slots.len() / 256]
+        };
+        EnemyMoveSelection {
+            slot,
+            ai_damage_register: 0,
+        }
+    }
+
+    /// Scores a class without a specific campaign opponent.
     pub fn select_trainer_enemy_move_for_class(
         &self,
         combat: &BattleCombatState,
@@ -302,6 +338,11 @@ impl GameDataSet {
         selected_move_slot: usize,
         profile: TrainerBattleProfile,
     ) -> Result<BattleAction> {
+        if self.opening_battle(trainer_id).is_some() {
+            return Ok(BattleAction::Move {
+                slot: selected_move_slot,
+            });
+        }
         let trainer = self.trainers.trainers.get(trainer_id);
         let mut items = Vec::new();
         if battle_type != "BATTLETYPE_BATTLE_TOWER" {

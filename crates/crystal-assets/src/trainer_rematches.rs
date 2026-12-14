@@ -352,6 +352,10 @@ impl GameDataSet {
         let mut team = if self.uses_scaled_trainer(&request.source_script, &request.trainer_id) {
             let ace = self.scaled_trainer_level(state, trainer)?;
             self.rematch_trainer_at_ace(trainer, ace)?
+        } else if let Some(lesson) = self.opening_battle(&request.trainer_id) {
+            let mut team = trainer.clone();
+            lesson.prepare(self, &mut team, lesson.ace(&state.storage.party))?;
+            team
         } else {
             trainer.clone()
         };

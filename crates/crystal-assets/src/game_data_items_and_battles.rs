@@ -2734,6 +2734,7 @@ impl GameDataSet {
 
     fn choose_competitive_trainer_replacement(&self, state: &GameState) -> Result<Option<usize>> {
         let BattleMemory::Trainer {
+            trainer_id,
             trainer_class,
             battle_type,
             enemy_pokemon,
@@ -2745,6 +2746,7 @@ impl GameDataSet {
         };
         if !self.competitive_battles
             || battle_type == "BATTLETYPE_LINK"
+            || self.opening_battle(trainer_id).is_some()
             || enemy_pokemon.hp > 0
             || !enemy_party
                 .iter()

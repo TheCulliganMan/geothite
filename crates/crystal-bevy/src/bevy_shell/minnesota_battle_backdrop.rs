@@ -4,13 +4,14 @@ use crystal_core::world::encounters::TimeOfDay;
 use crystal_core::world::movement::MovementMode;
 use crystal_runtime::RuntimeShellSnapshot;
 
+use super::battle_panel::Panel;
 use super::outdoor_weather_policy;
 
 const WIDTH: i32 = 160;
-const HEIGHT: i32 = 96;
+const HEIGHT: i32 = 144;
 type Ink = u32;
 
-pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> Vec<u8> {
+pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> Panel {
     let world = &snapshot.overworld;
     let name = &world.map_name;
     let map = snapshot.maps.iter().find(|map| map.map_name == *name);
@@ -69,10 +70,15 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> Vec<u8> {
                 shore
             },
         );
-        scene.foothold(40, 93, 54, if afloat { Shore::Water } else { shore });
+        let bank = if afloat { Shore::Water } else { shore };
+        scene.foothold(40, 93, 54, bank);
+        scene.foreground(bank);
         scene.light(time.time_of_day);
     }
-    scene.0.into_flattened()
+    Panel {
+        width: WIDTH as usize,
+        pixels: scene.0.into_flattened(),
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -260,7 +266,9 @@ impl Scene {
         self.band(40, 9, 0x9ddedb);
         self.band(49, 14, 0x7fced4);
         self.band(63, 16, 0x60b7c6);
-        self.band(79, 17, 0x4597af);
+        self.band(79, 26, 0x4597af);
+        self.band(105, 21, 0x347b9b);
+        self.band(126, HEIGHT - 126, 0x285f87);
         for y in 40..HEIGHT {
             // Break up the reflection with irregular strips of blue water.
             let edge = (70 - (y - 40) * 3 + y * 17 % 13).max(0);
@@ -389,7 +397,7 @@ impl Scene {
         } else {
             (0x529081, 0x94bd76, 0xdfdf88)
         };
-        self.band(40, 56, grass);
+        self.band(40, HEIGHT - 40, grass);
         for x in (0..WIDTH).step_by(6) {
             self.pine(x, 46, 14 + (x * 7) % 17, 0x447d74);
         }
@@ -409,7 +417,7 @@ impl Scene {
     }
 
     fn prairie(&mut self) {
-        self.band(38, 58, 0xe4bb63);
+        self.band(38, HEIGHT - 38, 0xe4bb63);
         for x in 0..WIDTH {
             let ridge = 29 + (x % 91 - 45).abs() / 6;
             for y in ridge..44 {
@@ -499,6 +507,37 @@ impl Scene {
         }
     }
 
+    // The trainer back picture ends at the shoulders on row 95. A close
+    // bank at that edge keeps the silhouette grounded throughout its slide.
+    fn foreground(&mut self, shore: Shore) {
+        let (rim, face, shade, glint) = match shore {
+            Shore::Grass => (0xc7df85, 0x509075, 0x24596a, 0xffd279),
+            Shore::Snow => (0xf3ffff, 0x9bcee4, 0x507aab, 0xc5f0fd),
+            Shore::Water => (0xd6ffed, 0x63c3cd, 0x347b9b, 0xb1eeec),
+            Shore::Rock => (0xacabb0, 0x787b90, 0x454964, 0xe5c199),
+            Shore::Wheat => (0xffe098, 0xdc9849, 0x9d5546, 0xffeba2),
+        };
+        for x in 0..WIDTH {
+            let depth = (x - 116).abs() / 5 + (x % 29 - 14).abs() / 4;
+            let bottom = 101 + depth;
+            for y in 96..bottom {
+                let color = if y < 98 + x % 7 / 4 {
+                    rim
+                } else if y < bottom - 3 {
+                    face
+                } else {
+                    shade
+                };
+                self.span(x, y, 1, color);
+            }
+        }
+        for x in (0..WIDTH).step_by(7) {
+            let y = 99 + x * 11 % 5;
+            self.span(x, y, 4, glint);
+            self.span(x + 3, y + 1, 2, shade);
+        }
+    }
+
     fn gym(&mut self) {
         self.band(0, 39, 0x353a58);
         for y in 3..36 {
@@ -518,7 +557,7 @@ impl Scene {
         }
         self.band(2, 2, 0xd49a66);
         self.band(34, 2, 0xffce88);
-        self.band(39, 57, 0xd7a97b);
+        self.band(39, HEIGHT - 39, 0xd7a97b);
         for y in 39..HEIGHT {
             let spread = 16 + (y - 39) / 2;
             for plank in -5..=5 {
@@ -527,7 +566,7 @@ impl Scene {
             }
             self.span(82 - (y - 39) * 2, y, 2 * spread, 0xf0c791);
         }
-        for y in [40, 45, 52, 61, 72, 85] {
+        for y in [40, 45, 52, 61, 72, 85, 100, 117, 136] {
             self.band(y, 1, 0xb58172);
             self.band(y + 1, 1, 0xf0c58e);
         }
@@ -536,11 +575,24 @@ impl Scene {
             self.oval(x, y, r - 4, r / 4 - 2, 0xc27c69);
             self.oval(x, y, r / 2, r / 8, 0xaa6861);
         }
+        // The polished rail on the near side of the gym floor.
+        for x in [6, 71, 136] {
+            self.span(x + 1, 127, 22, 0x9d6561);
+            for y in 100..127 {
+                self.span(x, y, 13, 0x51394e);
+                self.span(x + 2, y, 7, 0x92504c);
+                self.span(x + 2, y, 2, 0xd58158);
+            }
+            self.oval(x + 6, 109, 2, 2, 0xffda82);
+        }
+        self.band(96, 2, 0xffe3ac);
+        self.band(98, 3, 0xb96149);
+        self.band(101, 2, 0x59384b);
     }
 
     fn cavern(&mut self) {
         self.band(0, 42, 0x37496a);
-        self.band(42, 54, 0x445d79);
+        self.band(42, HEIGHT - 42, 0x445d79);
         for y in 42..HEIGHT {
             let x = 76 - (y - 42);
             let width = 7 + (y - 42) / 3;
@@ -563,6 +615,7 @@ impl Scene {
             self.oval(x, y, r, r / 4, 0x93aaba);
             self.oval(x, y + 1, r / 2, r / 8, 0x697b93);
         }
+        self.foreground(Shore::Rock);
         for (x, y, h) in [
             (5, 56, 21),
             (12, 55, 10),
@@ -622,7 +675,7 @@ mod tests {
     }
 
     #[test]
-    fn scenery_covers_the_upper_lcd_and_keeps_footing_on_the_sprite_baselines() {
+    fn scenery_covers_the_full_lcd_and_keeps_footing_on_the_sprite_baselines() {
         let blank = || Scene(vec![[0; 4]; (WIDTH * HEIGHT) as usize]);
         let mut indoor = blank();
         indoor.gym();

@@ -6077,8 +6077,7 @@ fn render_playfield(
         };
         let scene = terminal_battle_scene.as_deref().unwrap_or(&snapshot);
         if minnesota_map_active(scene) {
-            let backdrop = minnesota_battle_backdrop::render(scene);
-            canvas.image = battle_panel::Panel::battlefield(backdrop)
+            canvas.image = minnesota_battle_backdrop::render(scene)
                 .texture(&mut images, &mut tileset_art.battle_panels.canvas);
         } else {
             tileset_art.battle_panels.canvas = None;

@@ -660,6 +660,117 @@ fn pack_frame(app: &mut App, name: &str) -> Vec<u8> {
     rgba
 }
 
+fn field_frame(app: &mut App, name: &str) -> Vec<u8> {
+    use super::super::RenderedTilesetArt;
+    use bevy::prelude::{Assets, Image};
+
+    let world = app.world_mut();
+    let shell = world.resource::<BevyRuntimeShell>();
+    assert!(shell.last_error.is_none(), "{name} {:?}", shell.last_error);
+    let frame = world
+        .resource::<RenderedTilesetArt>()
+        .intro_presented_surface
+        .as_ref()
+        .expect("field Pack");
+    let image = world
+        .resource::<Assets<Image>>()
+        .get(&frame.handle)
+        .expect("live Pack texture");
+    assert_eq!((image.width(), image.height()), (160, 144));
+    let pixels = image.data.as_ref().expect("Pack pixels").clone();
+    let mut overlays = world.query_filtered::<bevy::prelude::Entity, bevy::prelude::With<super::super::SceneDialogMarker>>();
+    assert_eq!(overlays.iter(world).count(), 0, "extra window on {name}");
+    super::save_live_menu_lcd_for_test(world, &format!("field-pack-{name}.png"));
+    pixels
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
+fn minnesota_field_pack_matches_battle_and_shows_toss_before_removing_items() -> Result<()> {
+    use super::super::{open_visible_field_pack, visible_field_pack_is_open};
+    use GameButton::{A, Down, Left, Right, Up};
+
+    let (root, runtime) = super::winona::load();
+    let mut c = fixture(&root, &runtime, "MnWinonaHome1F", (8, 4));
+    for (id, count) in [
+        ("POTION", 15),
+        ("REPEL", 3),
+        ("SUPER_POTION", 1),
+        ("ANTIDOTE", 1),
+        ("AWAKENING", 1),
+        ("FULL_HEAL", 1),
+        ("ESCAPE_ROPE", 1),
+        ("POKE_BALL", 12),
+        ("GREAT_BALL", 4),
+        ("BICYCLE", 1),
+        ("TM_MUD_SLAP", 1),
+        ("HM_CUT", 1),
+    ] {
+        c.shell.shell.add_bag_item(id, count)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    open_visible_field_pack(&mut c.shell)?;
+    let mut app = super::menu_render_test_app(c.shell);
+    app.update();
+    let items = field_frame(&mut app, "items");
+    let retained = super::retained_fullscreen_surface(app.world_mut());
+    pack_input(&mut app, &[A])?;
+    let actions = field_frame(&mut app, "actions");
+    assert!(items != actions);
+    pack_input(&mut app, &[Down, Down, A])?;
+    let quantity = field_frame(&mut app, "quantity");
+    assert!(quantity != items && quantity != actions);
+    pack_input(&mut app, &[Right, Up])?;
+    assert_eq!(
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .pack_toss
+            .as_ref()
+            .expect("toss")
+            .quantity,
+        12
+    );
+    assert!(field_frame(&mut app, "twelve") != quantity);
+    pack_input(&mut app, &[A])?;
+    let confirm = field_frame(&mut app, "confirm");
+    pack_input(&mut app, &[Down])?;
+    assert!(field_frame(&mut app, "no") != confirm);
+    pack_input(&mut app, &[A])?;
+    assert!(field_frame(&mut app, "cancelled") == items);
+    pack_input(&mut app, &[Down; 6])?;
+    let scrolled = field_frame(&mut app, "scrolled");
+    assert!(scrolled != items);
+    pack_input(&mut app, &[Right])?;
+    let balls = field_frame(&mut app, "balls");
+    let mut battle = battle_pack_fixture()?;
+    pack_input(&mut battle, &[Right])?;
+    let in_battle = pack_frame(&mut battle, "balls-reference");
+    // The battle skyline can occupy the gap below Cancel. The rest of
+    // the frame, including ball art and controls, should match exactly.
+    for y in (0..61).chain(89..144) {
+        let row = 640 * y..640 * (y + 1);
+        assert!(
+            balls[row.clone()] == in_battle[row],
+            "different Pack scanline {y}"
+        );
+    }
+    for screen in ["keys", "machines", "returned"] {
+        pack_input(&mut app, &[Right])?;
+        let frame = field_frame(&mut app, screen);
+        if screen == "returned" {
+            assert!(frame == scrolled);
+        }
+        super::assert_retained_fullscreen_surface(app.world_mut(), &retained);
+    }
+    pack_input(&mut app, &[Left, Down, Down])?;
+    field_frame(&mut app, "cancel");
+    pack_input(&mut app, &[A])?;
+    assert!(!visible_field_pack_is_open(
+        app.world().resource::<BevyRuntimeShell>()
+    ));
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
 fn minnesota_battle_pack_preserves_rows_across_pockets_and_cancel() -> Result<()> {

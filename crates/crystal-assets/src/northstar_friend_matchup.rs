@@ -16,6 +16,11 @@ impl GameDataSet {
     pub(crate) fn adapt_friend_team(&self, trainer: &mut Trainer, party: &Party) -> Result<()> {
         let team = &mut trainer.party;
         let (ace, others) = team.split_last_mut().context("missing Josie's starter")?;
+        // The field lesson sticks to the original pair. Reconstruct the
+        // previous level 8 team with its counters when loading older saves.
+        if trainer.trainer_id.starts_with("MN_JOSIE_FARM_") && ace.level < 8 {
+            return Ok(());
+        }
         ensure_starter_attack(self, ace)?;
         let (duck, slots) = others.split_first_mut().context("missing Josie's duck")?;
 
@@ -158,22 +163,26 @@ mod tests {
                     members.last().context("ace")?.species.id,
                     if scaling { "PORTABEAU" } else { "BIRCHIT" }
                 );
-                let target = &data.pokemon[partner];
-                let mut types = vec![target.type1.clone(), target.type2.clone()];
-                types.dedup();
-                assert!(
-                    members.iter().flat_map(|p| &p.moves).any(|m| {
-                        let attack = &data.moves[&m.name];
-                        attack.power > 1
-                            && calculate_type_effectiveness_multiplier(
-                                &data.type_effectiveness,
-                                &attack.move_type,
-                                &types,
-                            )
-                            .is_ok_and(|m| m.numerator > m.denominator)
-                    }),
-                    "team cannot challenge {partner}"
-                );
+                if scaling {
+                    let target = &data.pokemon[partner];
+                    let mut types = vec![target.type1.clone(), target.type2.clone()];
+                    types.dedup();
+                    assert!(
+                        members.iter().flat_map(|p| &p.moves).any(|m| {
+                            let attack = &data.moves[&m.name];
+                            attack.power > 1
+                                && calculate_type_effectiveness_multiplier(
+                                    &data.type_effectiveness,
+                                    &attack.move_type,
+                                    &types,
+                                )
+                                .is_ok_and(|m| m.numerator > m.denominator)
+                        }),
+                        "team cannot challenge {partner}"
+                    );
+                } else {
+                    assert_eq!(members.len(), 2);
+                }
                 teams.insert(
                     members
                         .iter()
@@ -203,7 +212,11 @@ mod tests {
                     .is_err()
                 );
             }
-            assert!(teams.len() >= 3, "unchanging counters: {teams:?}");
+            if scaling {
+                assert!(teams.len() >= 3, "unchanging counters: {teams:?}");
+            } else {
+                assert_eq!(teams.len(), 1);
+            }
         }
         Ok(())
     }

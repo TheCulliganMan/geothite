@@ -1571,8 +1571,8 @@ impl GameDataSet {
                     };
                     let trainer_ai_move_flags = match &next_state.battle {
                         BattleMemory::Trainer {
-                            trainer_class, ai_move_flags, ..
-                        } => Some((trainer_class.clone(), *ai_move_flags)),
+                            trainer_id, trainer_class, ai_move_flags, ..
+                        } => Some((trainer_id.clone(), trainer_class.clone(), *ai_move_flags)),
                         BattleMemory::Wild { .. } | BattleMemory::StaticWild { .. } => None,
                         BattleMemory::Inactive => {
                             unreachable!("an AI-selected move requires an active battle")
@@ -1645,9 +1645,10 @@ impl GameDataSet {
                             recorded_limit: move_random_calls,
                             exceeded_limit: false,
                         };
-                        let actual = if let Some((trainer_class, ai_move_flags)) = &trainer_ai_move_flags {
-                            self.select_trainer_enemy_move_for_class(
+                        let actual = if let Some((trainer_id, trainer_class, ai_move_flags)) = &trainer_ai_move_flags {
+                            self.select_trainer_enemy_move_for_battle(
                                 combat,
+                                trainer_id,
                                 trainer_class,
                                 *ai_move_flags,
                                 &mut counting,

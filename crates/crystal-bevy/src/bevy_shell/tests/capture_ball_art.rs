@@ -138,7 +138,7 @@ fn northstar_ball_art_follows_pack_selection_and_captured_partner() -> Result<()
             &items,
             i,
             0,
-            None,
+            minnesota_battle::pack::Mode::Battle(None),
         )?;
         let preview: Vec<_> = panel
             .pixels

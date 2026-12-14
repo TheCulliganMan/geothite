@@ -202,21 +202,5 @@ fn spawn_visible_battle_sliding_intro(
     // CopyBackpic's OAM starts at Y=64 (visible Y=48 after the OAM bias).
     let player_origin = Vec2::new(16.0 + player_offset / scale, 48.0);
     spawn_battle_portrait(commands, &player, player_origin, 3.0, None);
-    require_bitmap_font_art(art, root, images)?;
-    anyhow::ensure!(
-        battle_window_frame_art(art, root, images).is_some(),
-        "battle sliding intro requires textbox frame art"
-    );
-    spawn_battle_window(
-        commands,
-        art,
-        root,
-        images,
-        BATTLE_TEXT_BOX_LEFT_TILE,
-        BATTLE_TEXT_BOX_TOP_TILE,
-        BATTLE_TEXT_BOX_WIDTH_TILES,
-        BATTLE_TEXT_BOX_HEIGHT_TILES,
-        3.5,
-    );
     Ok(())
 }

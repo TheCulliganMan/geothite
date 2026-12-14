@@ -115,6 +115,77 @@ fn battle_sliding_intro_renders_trainer_and_wild_without_hud_or_cry() {
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn northstar_battle_intro_waits_for_the_first_printed_glyph() -> anyhow::Result<()> {
+    let path = std::env::var("CRYSTAL_KEEPSAKES_PACK")?;
+    let mut shell = keepsakes_tactics::regional_fight(path.into())?.shell;
+    prepare_visible_battle_entry(&mut shell)?;
+    let transition = shell.visible_battle_transition.as_mut().expect("transition");
+    transition.frame = visible_battle_transition_total_frames(transition) - 1;
+    advance_visible_battle_transition(&mut shell);
+    let messages = shell.battle_messages.clone();
+    let mut app = battle_render_regression_app(shell);
+    let clean_entrance = |app: &mut App, name: &str| {
+        app.update();
+        let world = app.world_mut();
+        let shell = world.resource::<BevyRuntimeShell>();
+        assert!(shell.last_error.is_none(), "{:?}", shell.last_error);
+        assert_eq!(shell.battle_messages, messages);
+        // Sprite rows and HUD patches also use BattleCommandMarker. Compare
+        // the actual composited window area against the untouched scenery.
+        let lcd = render_live_battle_canvas_for_test(world, name);
+        save_live_battle_canvas_for_test(world, name);
+        let art = world.resource::<RenderedTilesetArt>();
+        let scene = art.battle_panels.canvas.as_ref().expect("regional scenery");
+        let image = world.resource::<Assets<Image>>().get(scene).expect("canvas");
+        let pixels = image.data.as_deref().expect("CPU pixels");
+        let lower = &pixels[160 * 96 * 4..];
+        assert_eq!(lower.len(), 160 * 48 * 4);
+        assert!(lower.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255));
+        let scale = lcd.width() / 160;
+        for (i, pixel) in lower.as_chunks::<4>().0.iter().enumerate() {
+            let x = i as u32 % 160;
+            let y = 96 + i as u32 / 160;
+            assert_eq!(&lcd.get_pixel(scale * x, scale * y).0, pixel, "{name} at {x},{y}");
+        }
+    };
+    clean_entrance(&mut app, "northstar-intro-start.png");
+    for frame in 1..=BATTLE_SLIDING_INTRO_FRAMES {
+        advance_visible_battle_sliding_intro(&mut app.world_mut().resource_mut::<BevyRuntimeShell>());
+        if frame == 36 {
+            clean_entrance(&mut app, "northstar-intro-slide.png");
+        }
+    }
+    assert!(visible_wild_entrance_animation_active(app.world().resource::<BevyRuntimeShell>()));
+    clean_entrance(&mut app, "northstar-intro-frontpic.png");
+    {
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        for _ in 0..512 {
+            if shell.visible_frontpic_animation.is_none() {
+                break;
+            }
+            advance_visible_frontpic_animation(&mut shell)?;
+        }
+        assert!(!visible_wild_entrance_animation_active(&shell));
+    }
+    clean_entrance(&mut app, "northstar-intro-arrived.png");
+    {
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        let snapshot = shell.shell.snapshot()?;
+        assert!(advance_visible_battle_text_reveal(&mut shell, &snapshot, false));
+        mark_runtime_presentation_dirty(&mut shell);
+    }
+    app.update();
+    let world = app.world_mut();
+    let art = world.resource::<RenderedTilesetArt>();
+    let panel = art.battle_panels.command.clone().expect("Northstar narration");
+    let mut commands = world.query_filtered::<&Sprite, With<BattleCommandMarker>>();
+    assert!(commands.iter(world).any(|sprite| sprite.image == panel));
+    save_live_battle_canvas_for_test(world, "northstar-intro-narration.png");
+    Ok(())
+}
+
+#[test]
 fn battle_sliding_intro_art_uses_source_blackout_palette() {
     let shell = route36_battle_shell_for_render_regression();
     let mut art = RenderedTilesetArt::default();

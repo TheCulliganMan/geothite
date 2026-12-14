@@ -21,6 +21,58 @@ const WON: &str = "EVENT_MN_REED_WINONA_DEFEATED";
 const EGG: &str = "EVENT_MN_TAMARACK_EGG_RECEIVED";
 static REED_ARRIVALS: AtomicUsize = AtomicUsize::new(0);
 
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Halls campaign"]
+fn opening_battles_reed_move_replays_through_the_production_selector() -> anyhow::Result<()> {
+    use anyhow::Context;
+    use crystal_assets::{RuntimeMutationCommand, decode_runtime_mutation_command_payload};
+    use crystal_core::battle::turn::BattleAction;
+
+    let (root, runtime) = load();
+    let mut c = super::interior_life::fixture(&root, &runtime, LAB, (6, 4));
+    let partner = runtime.data().create_pokemon("BIRCHIT", 5, Dv::default())?;
+    let state = c.shell.shell.session_mut().state_mut();
+    assert!(state.storage.party.add_pokemon(partner));
+    state.sync_party_from_storage();
+    let entry = runtime.data().maps[LAB]
+        .scripted_trainer_battles
+        .iter()
+        .find(|b| b.request.trainer_id == "MN_REED_WINONA")
+        .context("Reed encounter")?;
+    c.shell.shell.start_scripted_trainer_battle(
+        LAB,
+        &entry.source_script,
+        entry.startbattle_command_index,
+    )?;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let battle = c.shell.shell.snapshot()?.battle.context("Reed battle")?;
+    assert_eq!(battle.enemy_pokemon.level, 3);
+    c.set_runtime_journal_enabled(true);
+    c.shell.shell.clear_retained_runtime_commands();
+    // The runtime stages the live decision and applies it using the replay
+    // selector, which rejects different moves or a different random trace.
+    let (enemy, _) = super::super::resolve_active_battle_turn_with_enemy_ai(
+        &mut c.shell,
+        &battle,
+        BattleAction::Move { slot: 0 },
+    )?
+    .context("local trainer turn")?;
+    let BattleAction::Move { slot } = enemy else {
+        anyhow::bail!("opening trainer used an item or switched");
+    };
+    assert!(slot < battle.enemy_moves.len());
+    let commands = c.shell.shell.retained_runtime_commands();
+    assert_eq!(commands.len(), 1);
+    let RuntimeMutationCommand::ResolveActiveBattleTurn(turn) =
+        decode_runtime_mutation_command_payload(commands[0].payload())?
+    else {
+        anyhow::bail!("missing replayable battle turn");
+    };
+    assert_eq!(turn.enemy_ai_selected_move_slot, Some(slot));
+    assert_eq!(turn.enemy_move_ai_random_calls, 1);
+    Ok(())
+}
+
 pub(super) fn observe_reed_arrival(s: &crystal_runtime::RuntimeShellSnapshot) {
     if !s
         .ui

@@ -114,6 +114,16 @@ impl GameDataSet {
         if self.wild_challenge.is_some()
             && !matches!(battle_type, "BATTLETYPE_TUTORIAL" | "BATTLETYPE_CONTEST")
         {
+            if !combat.link_battle
+                && combat.enemy.level <= 6
+                && combat.player.level <= 8
+                && combat.player_party.iter().all(|p| p.is_egg || p.level <= 8)
+                && self
+                    .minnesota_dex_members()
+                    .any(|id| id == combat.enemy.species.id)
+            {
+                return Ok(self.practice_move(combat, rng));
+            }
             self.select_challenge_wild_move(combat, rng)
         } else {
             Ok(crystal_core::battle::turn::EnemyMoveSelection {

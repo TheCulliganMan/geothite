@@ -583,6 +583,7 @@ mod wild_challenge;
 pub use wild_challenge::{
     WILD_CHALLENGE_MANIFEST_ID, WildChallengeRules, build_wild_challenge_modpack,
 };
+mod opening_battles;
 mod trainer_rematches;
 pub use modern_move_split_modpack::{
     MODERN_MOVE_SPLIT_MANIFEST_ID, build_modern_move_split_modpack,
