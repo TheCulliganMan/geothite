@@ -42,8 +42,9 @@ the external directory containing `0.webp` through `3.webp`, `minnesota.mp4`
 and `sounds/index.html`. Alternatively set `CRYSTAL_NORTHSTAR_SOUNDS` to the
 Rust export's `Music and Cry Explorer.html`, with `Recordings/` beside it.
 Use the game-only export for the selected pack.
-[Encore](minnesota-score.md#rebuilding-encore) builds on the Overture pair
-with 90 songs, 360 isolated parts, 225 cries and 176 effects.
+[Crescendo](minnesota-score.md#rebuilding-crescendo) extends the Gym Leader
+theme in the Encore pair. It includes 90 songs, 360 isolated parts, 225 cries
+and 176 effects.
 [Nightfall](minnesota-score.md#rebuilding-nightfall)
 adds the Mothlight Lodge dining room cue for a total of 84 songs, 225 cries,
 176 effects and 336 isolated parts. [First Light](minnesota-score.md#rebuilding-first-light)
@@ -72,7 +73,7 @@ crystal-web-server --dir "$CRYSTAL_WEB_OUT" --host 127.0.0.1 --port 3047
 ```
 
 For a clean campaign build, set `CRYSTAL_PACK` to the standard
-[First Light pack](minnesota-score.md#rebuilding-first-light) and leave the above environment variables set before
+[Crescendo pack](minnesota-score.md#rebuilding-crescendo) and leave the above environment variables set before
 running `sh tools/new-bark-3d-web.sh`. With the server running, use
 `node tools/northstar-smoke.mjs http://127.0.0.1:3047 --save` to check
 the normal desktop intro, reduced-motion touch controls, game retention,
@@ -131,10 +132,12 @@ battle preview to hear it. Select **Sound Effects** on that card to see
 the recordings credited to the move. **← Pokédex** returns to the same page
 and search, including when you opened a direct Pokédex link.
 
-In **Sounds**, each song starts on the full game mix. The player uses the
-pack's stereo PCM at 22,050 Hz, plays the pickup once and repeats from the
-authored loop start. One-shot recordings finish naturally. Turn off **Loop**
-to stop after one pass or use **Play category** to advance automatically.
+**Sounds** opens on **Headwaters** with **Game loop** on. The player shows
+the return time under the waveform. Each song starts on the full game mix
+using the pack's stereo PCM at 22,050 Hz. The pickup plays once and the
+music repeats from the authored loop start. One-shot recordings finish
+naturally. Turn off **Game loop** to stop after one pass or use
+**Play category** to advance automatically.
 
 Open **Music**, select **MN · Routes** and use **Play category**.
 Search for a route number or a place such as Grand Marais. **Score** opens
@@ -144,7 +147,7 @@ the one-time opening. Try it on the full mix or isolate the bass first.
 Closing the score restores the repeat setting. The offline player uses the
 same controls and needs the adjacent `Recordings` folder.
 
-For the current player, [build the Encore pair](minnesota-score.md#rebuilding-encore)
+For the current player, [build the Crescendo pair](minnesota-score.md#rebuilding-crescendo)
 and export directly from either resulting game pack. For the earlier
 regional album, choose a fresh external directory for
 `LISTEN` and a new ignored pack path for `SCORE`. Use the original local

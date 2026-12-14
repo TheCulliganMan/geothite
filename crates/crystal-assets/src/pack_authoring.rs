@@ -16,8 +16,7 @@ mod northstar_nightfall;
 pub use northstar_nightfall::build_northstar_nightfall_revision;
 mod northstar_overture;
 pub use northstar_overture::{
-    ENCORE_BATTLES, OVERTURE_ARRANGEMENTS, build_northstar_encore_revision,
-    build_northstar_overture_revision,
+    OVERTURE_ARRANGEMENTS, build_northstar_crescendo_revision, build_northstar_overture_revision,
 };
 mod northstar_harbor;
 pub use northstar_harbor::{build_northstar_harbor_revision, build_northstar_ice_out_revision};

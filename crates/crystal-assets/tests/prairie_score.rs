@@ -72,38 +72,58 @@ fn overture_only_changes_the_selected_music() -> Result<()> {
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_ENCORE_PARENT and CRYSTAL_ENCORE_TARGET"]
-fn encore_keeps_spark_plug_prominent_and_changes_only_four_recordings() -> Result<()> {
+fn gym_leaders_accelerate_and_keep_four_voices_together() -> Result<()> {
+    let tune = northstar_score::NO_GROUND_GIVEN;
+    let program = tune.program()?;
+    let timing = synth::source_channel_timing(&program)?;
+    assert_eq!(timing.looping_channels, [1, 2, 3, 4]);
+    // The opening has four bars. Each tempo change applies to all four parts,
+    // then the clock resets for the next pass through the refrain.
+    assert!(timing.channel_frames.values().all(|&n| n == 7_120));
+    for channel in program
+        .music_data
+        .channels
+        .values()
+        .filter(|c| c.number != Some(4))
+    {
+        let speeds: Vec<_> = channel
+            .commands
+            .iter()
+            .filter(|c| c.command == "speed")
+            .map(|c| c.args[0].as_str())
+            .collect();
+        assert_eq!(speeds, ["5", "4", "3", "4", "3", "5"]);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_CRESCENDO_PARENT and CRYSTAL_CRESCENDO_TARGET"]
+fn crescendo_extends_only_gym_leaders_and_keeps_regular_trainer_music() -> Result<()> {
     let read = |key| crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?);
-    let parent = read("CRYSTAL_ENCORE_PARENT")?;
-    let target = read("CRYSTAL_ENCORE_TARGET")?;
+    let parent = read("CRYSTAL_CRESCENDO_PARENT")?;
+    let target = read("CRYSTAL_CRESCENDO_TARGET")?;
     let data = target.data();
     let mut restored = data.clone();
-    let mut hashes = BTreeSet::new();
-    for tune in crystal_assets::ENCORE_BATTLES {
-        let index = restored
-            .audio
-            .iter()
-            .position(|a| a.id == tune.id)
-            .context("missing Encore battle")?;
-        let original = &parent.data().audio[index];
-        let asset = &mut restored.audio[index];
-        assert_eq!(original.id, tune.id);
-        assert_ne!(asset.payload_hash, original.payload_hash);
-        assert!(hashes.insert(asset.payload_hash.clone()));
-        assert_eq!(
-            asset.pcm_frame_count, original.pcm_frame_count,
-            "{}",
-            tune.id
-        );
-        assert_eq!(asset.loop_start_sample, original.loop_start_sample);
-        assert_eq!(asset.loop_end_sample, original.loop_end_sample);
-        check_scene_audio(asset, tune)?;
-        asset.clone_from(original);
-    }
+    let tune = northstar_score::NO_GROUND_GIVEN;
+    let index = restored
+        .audio
+        .iter()
+        .position(|a| a.id == tune.id)
+        .context("missing Gym Leader theme")?;
+    let original = &parent.data().audio[index];
+    let asset = &mut restored.audio[index];
+    assert_eq!(original.id, tune.id);
+    assert_ne!(asset.payload_hash, original.payload_hash);
+    assert_eq!(asset.loop_start_sample, original.loop_start_sample);
+    let before = original.pcm_frame_count.context("Encore length")?;
+    let after = asset.pcm_frame_count.context("Crescendo length")?;
+    assert!(after > before + 40 * 22_050);
+    check_scene_audio(asset, tune)?;
+    asset.clone_from(original);
     assert!(
         &restored == parent.data(),
-        "unexpected change outside Encore battles"
+        "unexpected change outside the Gym Leader theme"
     );
     assert!(target.compiled_audio() == parent.compiled_audio());
     assert_eq!(target.runtime_files().len(), parent.runtime_files().len());
@@ -113,7 +133,7 @@ fn encore_keeps_spark_plug_prominent_and_changes_only_four_recordings() -> Resul
         }
     }
 
-    let leader_theme = northstar_score::NO_GROUND_GIVEN.id;
+    let leader_theme = tune.id;
     let mut count = BTreeMap::new();
     for (id, trainer) in &data.trainers.trainers {
         if id.starts_with("MN_") {
@@ -132,10 +152,11 @@ fn encore_keeps_spark_plug_prominent_and_changes_only_four_recordings() -> Resul
     let leaders = count[leader_theme];
     assert_eq!(leaders, 16, "eight Gym Leaders and their rematches");
     let mut regular = spark;
-    for tune in crystal_assets::ENCORE_BATTLES {
-        if tune.id == leader_theme {
-            continue;
-        }
+    for tune in [
+        northstar_score::WHITECAPS,
+        northstar_score::JACKRABBIT,
+        northstar_score::SWITCHBACK,
+    ] {
         let plays = count[tune.id];
         assert!(plays > 0 && plays < spark, "{count:?}");
         regular += plays;
@@ -170,10 +191,10 @@ fn check_scene_audio(asset: &ModpackAudioAsset, tune: MinnesotaTune) -> Result<(
     assert_eq!(asset.pcm_frame_count, Some(pcm.len() / 2));
     assert_eq!(asset.loop_start_sample, start);
     assert_eq!(asset.loop_end_sample, start.map(|_| pcm.len() / 2));
-    if crystal_assets::OVERTURE_ARRANGEMENTS.contains(&tune.id)
+    if tune.id == northstar_score::NO_GROUND_GIVEN.id
+        || crystal_assets::OVERTURE_ARRANGEMENTS.contains(&tune.id)
         || northstar_score::TRAINER_THEMES
             .iter()
-            .chain(&crystal_assets::ENCORE_BATTLES)
             .any(|t| t.id == tune.id)
     {
         let start = start.context("missing music loop")?;

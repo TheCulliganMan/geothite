@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
 const read = name => readFileSync(new URL('../crates/crystal-assets/examples/sound_explorer/' + name, import.meta.url), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
+const cry = { id: 'test', name: 'Test', number: 1, kind: 'cry', types: [], frames: 22050, peaks: [] };
 
-function explorer(t, extra = []) {
-  const track = { id: 'test', name: 'Test', number: 1, kind: 'cry', types: [], frames: 22050, peaks: [] };
-  const html = read('index.html').replace('<!--LIBRARY-->', `<script id="catalog" type="application/json">${JSON.stringify([track, ...extra])}</script>`);
-  const { window } = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true });
+function explorer(t, extra = [], hash = '') {
+  const html = read('index.html').replace('<!--LIBRARY-->', `<script id="catalog" type="application/json">${JSON.stringify([cry, ...extra])}</script>`);
+  const { window } = new JSDOM(html, {
+    runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://example.test/' + hash,
+  });
   t.after(() => window.close());
   t.mock.timers.enable({ apis: ['setTimeout'] });
   window.setTimeout = setTimeout;
@@ -56,6 +62,66 @@ function musicExplorer(t) {
   return { ...player, document, loop: document.getElementById('loop') };
 }
 
+const album = [
+  { id: 'opening', name: 'Opening', kind: 'music', group: 'Title', locations: [], peaks: [],
+    frames: 22050, chart: { pages: [] } },
+  { id: 'theme', name: 'Theme', kind: 'music', group: 'Title', locations: [], peaks: [],
+    frames: 88200, loopStart: 22050, loopEnd: 88200 },
+];
+
+test('staging pairs the current loop controls with recordings from an older export', t => {
+  const root = mkdtempSync(join(tmpdir(), 'northstar-sounds-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = join(root, 'old.html'), output = join(root, 'sounds');
+  writeFileSync(source, [
+    '<div class="cover" style="background-image:url(data:image/png;base64,AA==)"></div>',
+    `<script type="application/json" id="catalog">${JSON.stringify([cry, ...album])}</script>`,
+    '<script type="application/octet-stream" id="wav-test">AA==</script>',
+    '<script type="application/octet-stream" id="wav-opening">AQ==</script>',
+    '<script type="application/octet-stream" id="wav-theme">Ag==</script>',
+  ].join('\n'));
+  execFileSync(process.execPath, [
+    fileURLToPath(new URL('../tools/stage-northstar-sounds.mjs', import.meta.url)), source, output,
+  ]);
+  const html = readFileSync(join(output, 'index.html'), 'utf8');
+  const { window } = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true });
+  t.after(() => window.close());
+  const { document } = window;
+  window.eval(document.querySelector('script:not([type])').textContent);
+  assert.equal(document.getElementById('loopStatus').textContent, 'Game loop on · from 0:01');
+  assert.equal(document.getElementById('wav-theme').dataset.file, 'Recordings/theme.js');
+  assert.equal(readFileSync(join(output, 'Recordings', 'theme.js'), 'utf8'), "document.currentScript.wav='Ag==';\n");
+});
+
+test('Sounds starts on a game loop even when the album opens with a one-shot', async t => {
+  const { window, play, load, sources } = explorer(t, album);
+  const { document } = window;
+  assert.equal(document.querySelector('.track').id, 'row-opening');
+  assert.equal(document.getElementById('name').textContent, 'Theme');
+  assert.equal(document.getElementById('loopStatus').textContent, 'Game loop on · from 0:01');
+  assert.equal(document.getElementById('loop').getAttribute('aria-label'), 'Game loop');
+  assert.equal(sources.length, 0);
+  load.resolve();
+  play.click();
+  await settle();
+  assert.equal(sources[0].loop, true);
+  assert.equal(sources[0].offset, 0);
+  assert.equal(sources[0].loopStart, 1);
+  document.querySelector('[data-tab=cries]').click();
+  document.querySelector('[data-tab=music]').click();
+  assert.equal(document.getElementById('name').textContent, 'Theme');
+});
+
+test('an explicit one-shot link still plays once', async t => {
+  const { window, play, load, sources } = explorer(t, album, '#opening');
+  assert.equal(window.document.getElementById('name').textContent, 'Opening');
+  assert.equal(window.document.getElementById('loopStatus').textContent, 'Plays once');
+  load.resolve();
+  play.click();
+  await settle();
+  assert.equal(sources[0].loop, false);
+});
+
 test('a song plays its pickup once and resumes from the game loop after multiple wraps', async t => {
   const { play, loop, devices, sources } = musicExplorer(t);
   assert.equal(loop.getAttribute('aria-pressed'), 'true');
@@ -80,6 +146,7 @@ test('manual loop changes survive pause but a new selection loops from sample ze
   loop.click();
   assert.equal(sources[0].loop, false);
   assert.equal(loop.getAttribute('aria-pressed'), 'false');
+  assert.equal(document.getElementById('loopStatus').textContent, 'Game loop off');
   play.click();
   play.click();
   await settle();
@@ -99,10 +166,12 @@ test('one-shot songs, cries and effects repeat only when the listener asks', asy
     document.querySelector(`#row-${id} .entry`).click();
     await settle();
     assert.equal(loop.getAttribute('aria-pressed'), 'false', id);
+    assert.equal(document.getElementById('loopStatus').textContent, 'Plays once');
     assert.equal(sources.at(-1).loop, false, id);
     sources.at(-1).onended();
     assert.equal(play.title, 'Play');
     loop.click();
+    assert.equal(document.getElementById('loopStatus').textContent, 'Repeat on');
     play.click();
     await settle();
     assert.equal(sources.at(-1).loop, true, id);
@@ -118,6 +187,7 @@ test('Play category advances past each looping song once and restores single-son
   for (const name of ['Pickup', 'From zero']) {
     assert.equal(document.getElementById('name').textContent, name);
     assert.equal(loop.getAttribute('aria-pressed'), 'false');
+    assert.equal(document.getElementById('loopStatus').textContent, 'Play category · once each');
     assert.equal(sources.at(-1).loop, false);
     sources.at(-1).onended();
     t.mock.timers.tick(1000);
@@ -126,6 +196,7 @@ test('Play category advances past each looping song once and restores single-son
   assert.equal(sources.length, 2);
   assert.equal(play.title, 'Play');
   assert.equal(loop.getAttribute('aria-pressed'), 'true');
+  assert.equal(document.getElementById('loopStatus').textContent, 'Game loop on · from 0:00');
   play.click();
   await settle();
   assert.equal(sources[2].loop, true);

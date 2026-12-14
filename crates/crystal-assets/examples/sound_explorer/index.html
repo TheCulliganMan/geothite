@@ -99,13 +99,17 @@
       <div id="wave" aria-hidden="true"></div>
       <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Playback position">
     </div>
-    <div class="times"><span id="elapsed"></span><span id="duration"></span></div>
+    <div class="times">
+      <span id="elapsed"></span>
+      <span id="loopStatus" role="status"></span>
+      <span id="duration"></span>
+    </div>
     <div class="buttons">
       <button id="random" title="Play a random sound" aria-label="Play a random sound" data-icon="shuffle"></button>
       <button id="prev" title="Previous sound" aria-label="Previous sound" data-icon="prev"></button>
       <button id="play" title="Play" aria-label="Play" data-icon="play"></button>
       <button id="next" title="Next sound" aria-label="Next sound" data-icon="next"></button>
-      <button id="loop" title="Loop recording" aria-label="Loop recording" aria-pressed="false" data-icon="loop"></button>
+      <button id="loop" aria-describedby="loopStatus" aria-pressed="false" data-icon="loop"></button>
     </div>
   </div>
   <div id="related"></div>

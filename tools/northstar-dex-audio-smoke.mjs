@@ -79,6 +79,35 @@ async function checkTrainerMix(sounds, press) {
   }
 }
 
+// Exercise the ordinary Play button without enabling repeat or previewing the score.
+async function checkDefaultLoop(sounds, press, track) {
+  await sounds.getByRole('heading', { name: track.name, exact: true }).waitFor();
+  const repeat = sounds.getByRole('button', { name: 'Game loop', exact: true });
+  assert.equal(await repeat.getAttribute('aria-pressed'), 'true');
+  const caption = sounds.locator('#loopStatus');
+  assert.ok(await caption.isVisible());
+  const seconds = Math.floor(track.loopStart / 22050);
+  assert.equal(await caption.innerText(),
+    'Game loop on · from ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
+  const loaded = sounds.page().waitForResponse(r => new URL(r.url()).pathname.endsWith('/Recordings/' + track.id + '.js'));
+  await press(sounds.locator('#play'));
+  assert.equal(new URL((await loaded).url()).searchParams.get('v'), track.checksum);
+  await sounds.waitForFunction(() => source?.buffer && position() > 0);
+  assert.deepEqual(await sounds.evaluate(() => [
+    source.loop, Math.round(source.loopStart * 22050), Math.round(source.loopEnd * 22050), source.buffer.length,
+  ]), [true, track.loopStart, track.loopEnd, track.frames]);
+  await sounds.locator('#seek').evaluate((seek, end) => {
+    seek.value = end - 0.75;
+    seek.dispatchEvent(new Event('input'));
+  }, track.loopEnd / 22050);
+  await sounds.waitForFunction(start => {
+    const at = document.querySelector('#seek').valueAsNumber;
+    return source?.loop && at >= start && at < start + 1;
+  }, track.loopStart / 22050);
+  await press(sounds.locator('#play'));
+  console.log(track.name, 'returned to its game cue with default playback');
+}
+
 async function check(mobile) {
   const context = await browser.newContext({
     viewport: mobile ? { width: 375, height: 812 } : { width: 1350, height: 910 },
@@ -191,11 +220,11 @@ async function check(mobile) {
   const sounds = await explorer();
   await back.waitFor({ state: 'hidden' });
 
-  await page.goto(new URL('/#sounds/MUSIC_MN_HEADWATERS', base).href);
-  await sounds.getByRole('heading', { name: 'Headwaters' }).waitFor();
+  const headwaters = catalog.find(track => track.id === 'MUSIC_MN_HEADWATERS');
+  await checkDefaultLoop(sounds, press, headwaters);
   const repeat = sounds.locator('#loop');
-  assert.equal(await repeat.getAttribute('aria-pressed'), 'true');
   await press(repeat);
+  assert.equal(await sounds.locator('#loopStatus').innerText(), 'Game loop off');
   await press(sounds.getByRole('button', { name: 'Score', exact: true }));
   const score = sounds.locator('#score');
   await press(score.locator('#opening'));
@@ -203,8 +232,7 @@ async function check(mobile) {
   assert.match(await score.locator('#measure').textContent(), /^Intro 1 /);
   if (mobile) await press(score.getByRole('button', { name: 'Bass' }));
   await press(score.locator('#hearLoop'));
-  const { loopStart, loopEnd } = JSON.parse(await sounds.locator('#catalog').textContent())
-    .find(track => track.id === 'MUSIC_MN_HEADWATERS');
+  const { loopStart, loopEnd } = headwaters;
   await sounds.waitForFunction(end => document.querySelector('#seek').valueAsNumber > end - 1, loopEnd / 22050);
   await sounds.waitForFunction(start => {
     const t = document.querySelector('#seek').valueAsNumber;
@@ -223,7 +251,12 @@ async function check(mobile) {
     const songs = catalog.filter(t => t.kind === 'music');
     const nightfall = songs.some(t => t.id === 'MUSIC_MN_MOTHLIGHT_LODGE');
     const overture = songs.some(t => t.id === 'MUSIC_MN_JACKRABBIT');
-    if (overture && !mobile) await checkTrainerMix(sounds, press);
+    if (overture) {
+      const leader = songs.find(track => track.id === 'MUSIC_MN_NO_GROUND_GIVEN');
+      await page.goto(new URL('/#sounds/' + leader.id, base).href);
+      await checkDefaultLoop(sounds, press, leader);
+      if (!mobile) await checkTrainerMix(sounds, press);
+    }
     assert.equal(songs.length, overture ? 90 : nightfall ? 84 : firstLight ? 83 : 80);
     assert.ok(songs.every(t => t.id.startsWith('MUSIC_MN_') &&
       (t.chart || (!overture && t.note === ''))));

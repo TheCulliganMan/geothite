@@ -15,21 +15,21 @@ fn main() -> Result<()> {
     let edition = args.next_if(|arg| {
         matches!(
             arg.to_str(),
-            Some("--ice-out" | "--first-light" | "--nightfall" | "--overture" | "--encore")
+            Some("--ice-out" | "--first-light" | "--nightfall" | "--overture" | "--crescendo")
         )
     });
     let edition = edition.as_ref().and_then(|arg| arg.to_str());
     let paths: Vec<_> = args.map(PathBuf::from).collect();
     let (raw_parent, hosted_parent, donor, raw, hosted) = match (edition, paths.as_slice()) {
         (
-            Some("--first-light" | "--nightfall" | "--overture" | "--encore"),
+            Some("--first-light" | "--nightfall" | "--overture" | "--crescendo"),
             [standard, browser, raw, hosted],
         ) => (standard, browser, None, raw, hosted),
         (None | Some("--ice-out"), [standard, browser, score, raw, hosted]) => {
             (standard, browser, Some(score), raw, hosted)
         }
         _ => anyhow::bail!(
-            "usage: pack_northstar_harbor --encore RAW_OVERTURE HOSTED_OVERTURE RAW_OUTPUT HOSTED_OUTPUT \
+            "usage: pack_northstar_harbor --crescendo RAW_ENCORE HOSTED_ENCORE RAW_OUTPUT HOSTED_OUTPUT \
              or --overture RAW_HALLS HOSTED_HALLS RAW_OUTPUT HOSTED_OUTPUT \
              or --nightfall RAW_VOICES HOSTED_VOICES RAW_OUTPUT HOSTED_OUTPUT \
              or --first-light RAW_FRIEND HOSTED_FRIEND RAW_OUTPUT HOSTED_OUTPUT \
@@ -63,8 +63,8 @@ fn main() -> Result<()> {
             &browser,
             &crystal_assets::read_loaded_verified_compiled_game_pack(score)?,
         )?
-    } else if edition == Some("--encore") {
-        crystal_assets::build_northstar_encore_revision(&standard, &browser)?
+    } else if edition == Some("--crescendo") {
+        crystal_assets::build_northstar_crescendo_revision(&standard, &browser)?
     } else if edition == Some("--nightfall") {
         crystal_assets::build_northstar_nightfall_revision(&standard, &browser)?
     } else {

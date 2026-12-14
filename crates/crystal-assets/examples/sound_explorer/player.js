@@ -82,7 +82,12 @@ function collection(target,filter='') {
   $('search').placeholder={cries:'Search by name or number',music:'Search tracks or places',
     effects:'Search effects, moves or places',favorites:'Search favorites'}[tab];
   list();
-  if(shown.length && !shown.includes(current)) select(shown[0],false);
+  // Album order may begin with a one-shot opening. Start on a game loop
+  // without moving the opening in the list or overriding a direct choice.
+  if(shown.length && !shown.includes(current)) {
+    const first=tab==='music' ? shown.find(hasGameLoop) : null;
+    select(first ?? shown[0],false);
+  }
   else mark(true);
 }
 function list() {
@@ -188,9 +193,9 @@ function select(t,play=true,rest=[],inSeries=false) {
   // A single selection uses the game's exact loop. A requested sequence
   // must reach onended to advance, even when its entries are battle songs.
   previewRepeat=false;
-  setLoop(!inSeries && hasGameLoop(t));
   queue=rest;
   sequence=inSeries;
+  setLoop(!inSeries && hasGameLoop(t));
   const effect=t.kind==='sound_effect';
   player.classList.toggle('music',t.kind==='music');
   player.classList.toggle('effect',effect);
@@ -235,7 +240,10 @@ async function recording(t) {
   const tag=$(id);
   const text=tag.dataset.file ? await new Promise((resolve,reject)=>{
     const part=document.createElement('script');
-    part.src=tag.dataset.file;
+    // A revised score keeps its track ID. Avoid fetching an older recording
+    // from the browser cache with the new score's length and loop points.
+    const version=t.checksum && /^https?:$/.test(location.protocol) ? '?v='+encodeURIComponent(t.checksum) : '';
+    part.src=tag.dataset.file+version;
     part.onload=()=>{resolve(part.wav);part.remove();};
     part.onerror=()=>{reject(new Error('Missing recording '+t.id));part.remove();};
     document.head.append(part);
@@ -278,8 +286,7 @@ function stop() {
   }
   if(pending) $('elapsed').textContent=time(current,offset);
   source=pending=null;
-  if(sequence) setLoop(hasGameLoop(current));
-  sequence=false;
+  if(sequence) endSequence();
   queue=[];
   updatePlayback();
 }
@@ -294,14 +301,24 @@ function setLoop(on) {
   const s=position();
   loop=on;
   if(loop) {sequence=false;queue=[];clearTimeout(wait);}
+  const game=hasGameLoop(current);
   $('loop').setAttribute('aria-pressed',loop);
-  $('loop').title=hasGameLoop(current)?'Loop from the in-game cue':'Repeat recording';
+  $('loop').setAttribute('aria-label',game?'Game loop':'Repeat recording');
+  $('loop').title=game?'Loop from the in-game cue':'Repeat recording';
+  $('loopStatus').classList.toggle('active',loop);
+  if(sequence) $('loopStatus').textContent=current.number?'Play line · once each':'Play category · once each';
+  else if(!game) $('loopStatus').textContent=loop?'Repeat on':'Plays once';
+  else $('loopStatus').textContent=loop?'Game loop on · from '+clock(current.loopStart/22050):'Game loop off';
   if(source) {
     offset=s;
     epoch=context.currentTime;
     source.loop=on;
   }
   updatePlayback();
+}
+function endSequence() {
+  sequence=false;
+  setLoop(hasGameLoop(current));
 }
 function releaseAudio() {
   if(!context) return;
@@ -360,7 +377,7 @@ async function start() {
       clearTimeout(audioCheck);
     }
     if(buffered?.id!==id) {
-      const wav=await recording({id});
+      const wav=await recording({id,checksum:t.checksum});
       if(request!==token) return;
       const data=await context.decodeAudioData(wav);
       if(request!==token) return;
@@ -385,8 +402,7 @@ async function start() {
       if(queue.length) {
         wait=setTimeout(()=>select(queue[0],true,queue.slice(1),true),t.kind==='music'?50:400);
       } else {
-        if(sequence) setLoop(hasGameLoop(t));
-        sequence=false;
+        if(sequence) endSequence();
         updatePlayback();
       }
     };
@@ -554,6 +570,5 @@ if(requested) {
   collection('music','MN · Routes');
 } else {
   collection(music[0]?.chart?'music':'cries');
-  if(tab==='music') current=music[0];
 }
 select(current,false);

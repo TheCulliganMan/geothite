@@ -70,38 +70,40 @@ pub fn build_northstar_overture_revision(
     )
 }
 
-/// Battle arrangements revised after Overture. The approach cues stay intact.
-pub const ENCORE_BATTLES: [MinnesotaTune; 4] = [
-    northstar_score::WHITECAPS,
-    northstar_score::JACKRABBIT,
-    northstar_score::SWITCHBACK,
-    northstar_score::NO_GROUND_GIVEN,
-];
-
-/// Build the Encore mix for both published Overture editions.
+/// Extend the Gym Leader theme in both published Encore editions.
 ///
 /// # Errors
-/// Rejects unrecognized parent archives, absent cues and any change to
-/// the hosted overlay beyond the four battle recordings.
-pub fn build_northstar_encore_revision(
+/// Rejects unrecognized parents, a missing or invalid arrangement, a loop
+/// that did not grow, or differences in the hosted overlay.
+pub fn build_northstar_crescendo_revision(
     standard: &LoadedCompiledGamePack,
     hosted: &LoadedCompiledGamePack,
 ) -> Result<[CompiledGamePack; 2]> {
     northstar_journey_revision::build_pair(
         standard,
         hosted,
-        northstar_friend::OVERTURE,
-        27,
-        "northstar-encore-v1",
+        northstar_friend::ENCORE,
+        28,
+        "northstar-crescendo-v1",
         |pack| {
-            for tune in ENCORE_BATTLES {
-                ensure!(
-                    pack.data.audio.iter().any(|asset| asset.id == tune.id),
-                    "missing Overture cue {}",
-                    tune.id
-                );
-                minnesota_music::install_program(pack, &tune)?;
-            }
+            let tune = northstar_score::NO_GROUND_GIVEN;
+            let original = pack
+                .data
+                .audio
+                .iter()
+                .find(|asset| asset.id == tune.id)
+                .context("missing Encore Gym Leader theme")?;
+            let old_start = original
+                .loop_start_sample
+                .context("missing Encore loop start")?;
+            let old_end = original
+                .loop_end_sample
+                .context("missing Encore loop end")?;
+            let (start, end) = minnesota_music::install_program(pack, &tune)?;
+            ensure!(
+                start > 0 && (start..end).len() > (old_start..old_end).len(),
+                "expected a longer Gym Leader loop after the opening"
+            );
             pack.audio_manifest =
                 ModpackAudioManifest::from_assets(&pack.data.audio, &pack.compiled_audio)?;
             Ok(())

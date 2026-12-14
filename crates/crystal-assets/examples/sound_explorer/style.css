@@ -68,6 +68,8 @@ h2 {font-weight:710;letter-spacing:-1px;font-size:clamp(27px,2.3vw,34px);line-he
 #wave i.heard {background:#ffdb8e}
 #seek {position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0}
 .times {justify-content:space-between;color:var(--muted);font:12px var(--mono);margin:6px 0 0}
+#loopStatus {font:600 12px/1.4 system-ui,sans-serif;text-align:center;text-wrap:balance}
+#loopStatus.active {color:var(--mint)}
 .buttons {justify-content:center;gap:clamp(10px,2vw,30px);margin-top:clamp(3px,.8vh,10px)}
 .buttons button {width:40px;height:40px;border-radius:50%}
 .buttons svg {width:22px;height:22px}
@@ -76,7 +78,7 @@ h2 {font-weight:710;letter-spacing:-1px;font-size:clamp(27px,2.3vw,34px);line-he
 #play svg {width:26px;height:26px}
 #play:hover {background:#a5ffdd}
 #play:active {transform:scale(.96)}
-#loop[aria-pressed=true] {background:#21433f;color:var(--mint)}
+#loop[aria-pressed=true] {background:#21433f;color:var(--mint);box-shadow:inset 0 0 0 1px #76efc780}
 #related {border-top:1px solid var(--line);padding:clamp(13px,2.1vh,24px) var(--pad) clamp(17px,2.9vh,30px)}
 .related-head {justify-content:space-between;color:var(--muted);font-size:11px;letter-spacing:1.65px;font-weight:680;text-transform:uppercase;min-height:24px}
 .related-head button {color:var(--mint);font-size:13px;letter-spacing:0;font-weight:550;gap:5px;margin:-5px 0;padding:6px 0}

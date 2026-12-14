@@ -11,13 +11,14 @@ sound such as **Enter Door**. Filter by category to hear related effects.
 favorite, and the download button saves the selected sound as a WAV.
 
 Selecting a song plays the full game recording. Its intro plays once, then
-the Explorer repeats the same sample range as the game. Use **Loop** to
+the Explorer repeats the same sample range as the game. Use **Game loop** to
 change that setting for the selected track. Choosing another track restores
 its game setting. **Play category** plays each entry once before advancing.
 Cries, effects, **Ice-Out** and **Right as Rain** play once by default.
 
-**Music** opens on **Ice-Out**, the finite film score.
-The title has its own track, **Headwaters**. Search for **Reed** to hear
+**Music** opens on **Headwaters**, the looping title theme. The label under
+the waveform shows the return time. Choose **Ice-Out** to hear the opening
+film score once. Search for **Reed** to hear
 **Second Guess**, then **Dare You Twice** to hear the four notes return in battle.
 
 | Scene | Music |
@@ -61,31 +62,31 @@ The player disables parts that rest throughout the piece. **Loop start** skips
 the pickup. **Hear loop** auditions the seam. The film and healing tracks
 play once in the game, so their scores omit the two loop controls.
 
-## Rebuilding Encore
+## Rebuilding Crescendo
 
-Encore replaces the battle arrangements of **Whitecaps**, **Jackrabbit**,
-**Switchback** and **No Ground Given**. In the Gym Leader theme, the bass
-jumps up an octave under the opening figure. Listen for the snare build
-into D major and the second voice answering at the end of each phrase.
-The approach recordings, **Spark Plug**, encounter timing and loop points
-stay the same. Regular picnickers now use **Spark Plug**, which plays for
-131 of 274 regular trainer entries.
-Use the two published Overture v01 archives as inputs, fresh ignored paths
+**No Ground Given** opens with a four-second call. The first tempo change
+takes the band into the repeating section. Listen for the faster riff at
+0:36, the bass answering the two pulse channels, and a final sprint at 1:40.
+All eight Minnesota Gym Leaders and their rematches use this arrangement.
+The other recordings stay unchanged. **Spark Plug** still plays for 131 of
+274 regular trainer entries.
+
+Use the two published Encore v03 archives as inputs, fresh ignored paths
 for the outputs and an empty external directory for the listening copy.
 
 ```sh
 cargo build --locked -p crystal-assets --features pack-authoring --bin pack_northstar_harbor --example sound_explorer
-target/debug/pack_northstar_harbor --encore "$OVERTURE" "$HOSTED_OVERTURE" "$RAW" "$HOSTED"
+target/debug/pack_northstar_harbor --crescendo "$ENCORE" "$HOSTED_ENCORE" "$RAW" "$HOSTED"
 target/debug/examples/sound_explorer --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
 ```
 
-Set `CRYSTAL_ENCORE_PARENT` and `CRYSTAL_ENCORE_TARGET` to the matching
-Overture and Encore archives. Run both checks for the standard pair and
+Set `CRYSTAL_CRESCENDO_PARENT` and `CRYSTAL_CRESCENDO_TARGET` to the matching
+Encore and Crescendo archives. Run both checks for the standard pair and
 again for the hosted pair before signing the update.
 
 ```sh
-cargo test --locked -p crystal-assets --test prairie_score -- --ignored encore_ --nocapture
-cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored encore_
+cargo test --locked -p crystal-assets --test prairie_score -- --ignored crescendo_ --nocapture
+cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored crescendo_
 ```
 
 ## Rebuilding Overture
