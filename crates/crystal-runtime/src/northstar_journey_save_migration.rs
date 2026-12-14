@@ -64,10 +64,6 @@ const CRESCENDO: &str = "+northstar-crescendo-v1";
 const FINALE: &str = "+northstar-finale-v1";
 const CADENCE: &str = "+northstar-cadence-v1";
 const DAYBREAK: &str = "+northstar-daybreak-v1";
-const PRISM_V1: &str = "+northstar-prism-v1";
-const PRISM_V2: &str = "+northstar-prism-v2";
-const PRISM_V3: &str = "+northstar-prism-v3";
-const PRISM_MARKERS: [&str; 3] = [PRISM_V1, PRISM_V2, PRISM_V3];
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -289,15 +285,6 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
-        33 => (
-            PRISM_MARKERS
-                .into_iter()
-                .find(|&marker| target_base.ends_with(marker))
-                .context("unsupported Prism revision")?,
-            DAYBREAK,
-            northstar_friend::DAYBREAK.map(|p| p.0),
-            northstar_friend::DAYBREAK.map(|p| p.1),
-        ),
         32 if target_base.ends_with(DAYBREAK) => (
             DAYBREAK,
             CADENCE,
@@ -438,40 +425,13 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | FINALE
             | CADENCE
             | DAYBREAK
-            | PRISM_V1
-            | PRISM_V2
-            | PRISM_V3
             | LAKELIGHT
     ) && target_base != target
     {
         sources.reverse();
     }
     policy.sources.splice(0..0, sources);
-    // Every Prism revision builds from Daybreak. Prepend older revisions in
-    // publication order so the most recent pair of slots takes precedence.
-    for (revision, identities) in prior_prism_revisions(marker) {
-        insert_sibling(
-            &mut policy,
-            0,
-            &format!("{parent}{revision}"),
-            identities,
-            target_base != target,
-        );
-    }
     Ok(policy)
-}
-
-type EditionHashes = [(&'static str, &'static str); 2];
-
-fn prior_prism_revisions(target: &str) -> impl Iterator<Item = (&'static str, EditionHashes)> {
-    let count = PRISM_MARKERS
-        .iter()
-        .position(|&marker| target.ends_with(marker))
-        .unwrap_or(0);
-    PRISM_MARKERS
-        .into_iter()
-        .zip([northstar_friend::PRISM_V01, northstar_friend::PRISM_V02])
-        .take(count)
 }
 
 fn is_wilds_audio_release(target_base: &str) -> bool {
@@ -519,11 +479,7 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let daybreak = PRISM_MARKERS
-        .into_iter()
-        .find_map(|marker| base.strip_suffix(marker))
-        .unwrap_or(base);
-    let cadence = daybreak.strip_suffix(DAYBREAK).unwrap_or(daybreak);
+    let cadence = base.strip_suffix(DAYBREAK).unwrap_or(base);
     let finale = cadence.strip_suffix(CADENCE).unwrap_or(cadence);
     let crescendo = finale.strip_suffix(FINALE).unwrap_or(finale);
     let encore = crescendo.strip_suffix(CRESCENDO).unwrap_or(crescendo);
@@ -553,57 +509,31 @@ pub(super) fn include_lakelight_saves(
     {
         return;
     }
-    // Count actual slots, including sibling releases that share a parent.
-    let position = policy
-        .sources
-        .iter()
-        .take_while(|source| source.modpack_id.starts_with(friend))
-        .count();
-    insert_sibling(
-        policy,
-        position,
-        &format!("{wilds}{HARBOR}{LAKELIGHT}"),
-        northstar_friend::LAKELIGHT,
-        base != target,
-    );
-}
-
-fn insert_sibling(
-    policy: &mut Compatibility,
-    position: usize,
-    base: &str,
-    identities: EditionHashes,
-    hosted: bool,
-) {
     let mut sources = [0, 1].map(|index| {
-        let (archive, content) = identities[index];
+        let (archive, content) = northstar_friend::LAKELIGHT[index];
         let edition = if index == 0 { "" } else { HOSTED_SUFFIX };
         CompatibleSaveSource {
-            modpack_id: format!("{base}{edition}"),
+            modpack_id: format!("{wilds}{HARBOR}{LAKELIGHT}{edition}"),
             modpack_hash: archive.into(),
             content_hash: content.into(),
         }
     });
-    if hosted {
+    if base != target {
         sources.reverse();
     }
     policy
         .unchanged_checkpoint_parents
         .extend(sources.iter().map(|source| source.modpack_id.clone()));
+    // Prefer the two editions of each closer ancestor over sibling Lakelight saves.
+    let position = 2 * base[friend.len()..].matches('+').count();
     policy.sources.splice(position..position, sources);
 }
 
-pub(super) fn is_presentation_only_parent(target: &str, source: &CompatibleSaveSource) -> bool {
+pub(super) fn is_audio_only_parent(target: &str, source: &CompatibleSaveSource) -> bool {
     let mut target_base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
     let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
-    if prior_prism_revisions(target_base).any(|(_, pairs)| pairs.contains(&identity)) {
-        return true;
-    }
-    // Walk consecutive art and score updates back to the last gameplay change.
+    // Walk consecutive score updates back to the last gameplay change.
     for (marker, parents) in [
-        (PRISM_V3, &northstar_friend::DAYBREAK),
-        (PRISM_V2, &northstar_friend::DAYBREAK),
-        (PRISM_V1, &northstar_friend::DAYBREAK),
         (DAYBREAK, &northstar_friend::CADENCE),
         (CADENCE, &northstar_friend::FINALE),
         (FINALE, &northstar_friend::CRESCENDO),
@@ -680,19 +610,15 @@ mod tests {
 
     use super::{
         CADENCE, CRESCENDO, CompatibleSaveSource, DAYBREAK, ENCORE, FINALE, HALLS, HOSTED_SUFFIX,
-        OVERTURE, PRISM_V1, PRISM_V2, PRISM_V3,
+        OVERTURE,
     };
 
     #[test]
-    fn prism_accepts_only_exact_presentation_ancestors_since_halls() {
-        let target =
-            format!("{HALLS}{OVERTURE}{ENCORE}{CRESCENDO}{FINALE}{CADENCE}{DAYBREAK}{PRISM_V3}");
+    fn daybreak_accepts_only_exact_audio_ancestors_since_halls() {
+        let target = format!("{HALLS}{OVERTURE}{ENCORE}{CRESCENDO}{FINALE}{CADENCE}{DAYBREAK}");
         for suffix in ["", HOSTED_SUFFIX] {
             let id = format!("{target}{suffix}");
             for (release, pairs, accepted) in [
-                (PRISM_V2, northstar_friend::PRISM_V02, true),
-                (PRISM_V1, northstar_friend::PRISM_V01, true),
-                (DAYBREAK, northstar_friend::DAYBREAK, true),
                 (CADENCE, northstar_friend::CADENCE, true),
                 (FINALE, northstar_friend::FINALE, true),
                 (CRESCENDO, northstar_friend::CRESCENDO, true),
@@ -708,38 +634,13 @@ mod tests {
                         content_hash: content.into(),
                     };
                     assert_eq!(
-                        super::is_presentation_only_parent(&id, &source),
+                        super::is_audio_only_parent(&id, &source),
                         accepted,
                         "{release}"
                     );
                     source.content_hash.clear();
-                    assert!(!super::is_presentation_only_parent(&id, &source));
+                    assert!(!super::is_audio_only_parent(&id, &source));
                 }
-            }
-        }
-    }
-
-    #[test]
-    fn prism_only_accepts_earlier_revisions_with_matching_editions() {
-        for (revision, pairs) in [
-            (PRISM_V1, northstar_friend::PRISM_V01),
-            (PRISM_V2, northstar_friend::PRISM_V02),
-        ] {
-            for (index, (archive, content)) in pairs.into_iter().enumerate() {
-                let mut source = CompatibleSaveSource {
-                    modpack_id: revision.into(),
-                    modpack_hash: archive.into(),
-                    content_hash: content.into(),
-                };
-                assert!(!super::is_presentation_only_parent(DAYBREAK, &source));
-                assert!(!super::is_presentation_only_parent(PRISM_V1, &source));
-                assert_eq!(
-                    super::is_presentation_only_parent(PRISM_V2, &source),
-                    revision == PRISM_V1
-                );
-                source.content_hash = pairs[1 - index].1.into();
-                assert!(!super::is_presentation_only_parent(PRISM_V2, &source));
-                assert!(!super::is_presentation_only_parent(PRISM_V3, &source));
             }
         }
     }

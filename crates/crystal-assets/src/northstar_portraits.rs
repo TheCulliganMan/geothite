@@ -111,24 +111,15 @@ pub(crate) fn apply(pack: &mut CompiledGamePack) -> Result<()> {
     Ok(())
 }
 
-/// Validates a native portrait and returns its row-major four-ink indices.
-/// Back tiles are stored in columns. Front tiles are stored in rows.
-///
-/// # Errors
-/// Rejects malformed, wrongly sized or translucent images, foreign colors and
-/// tile banks that disagree with the supplied PNG.
-pub fn northstar_portrait_indices(
+fn finish(
     image: &[u8],
     bank: &[u8],
     palette: [u16; 4],
-    back: bool,
-) -> Result<Vec<u8>> {
-    let side = if back {
-        SpriteView::Back
-    } else {
-        SpriteView::Front
-    }
-    .canvas();
+    view: SpriteView,
+    strokes: &[Stroke],
+) -> Result<(Vec<u8>, Vec<u8>)> {
+    let side = view.canvas();
+    let columns = view == SpriteView::Back;
     let sheet = MinnesotaSheet::from_png(image)?;
     ensure!(
         sheet.width == side && sheet.height == side,
@@ -148,23 +139,9 @@ pub fn northstar_portrait_indices(
         }
     }
     ensure!(
-        minnesota_pokemon_graphics::encode_bitplanes(&source, side, back) == bank,
+        minnesota_pokemon_graphics::encode_bitplanes(&source, side, columns) == bank,
         "PNG and native tiles disagree"
     );
-    Ok(source)
-}
-
-fn finish(
-    image: &[u8],
-    bank: &[u8],
-    palette: [u16; 4],
-    view: SpriteView,
-    strokes: &[Stroke],
-) -> Result<(Vec<u8>, Vec<u8>)> {
-    let side = view.canvas();
-    let columns = view == SpriteView::Back;
-    let source = northstar_portrait_indices(image, bank, palette, columns)?;
-    let inks = art::colored(&[0, 1, 2, 3], palette);
     // Several species put their lighter accent in the second slot.
     let luma = |[r, g, b]: [u8; 3]| 299 * u32::from(r) + 587 * u32::from(g) + 114 * u32::from(b);
     let light = if luma(inks[1]) > luma(inks[2]) { 1 } else { 2 };

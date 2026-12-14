@@ -479,7 +479,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
     Ok(rows)
 }
 
-pub(super) fn copy_release(source: &Path, output: &Path, old: &str, new: &str) -> Result<()> {
+fn copy_release(source: &Path, output: &Path, old: &str, new: &str) -> Result<()> {
     fs::create_dir(output)?;
     for entry in fs::read_dir(source)? {
         let entry = entry?;

@@ -1,4 +1,4 @@
-//! Publish paired Northstar music and art revisions without overwriting existing packs.
+//! Publish paired Northstar scores without overwriting existing packs.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -15,29 +15,21 @@ fn main() -> Result<()> {
     let edition = args.next_if(|arg| {
         matches!(
             arg.to_str(),
-            Some(
-                "--ice-out"
-                    | "--first-light"
-                    | "--nightfall"
-                    | "--overture"
-                    | "--daybreak"
-                    | "--prism"
-            )
+            Some("--ice-out" | "--first-light" | "--nightfall" | "--overture" | "--daybreak")
         )
     });
     let edition = edition.as_ref().and_then(|arg| arg.to_str());
     let paths: Vec<_> = args.map(PathBuf::from).collect();
     let (raw_parent, hosted_parent, donor, raw, hosted) = match (edition, paths.as_slice()) {
         (
-            Some("--first-light" | "--nightfall" | "--overture" | "--daybreak" | "--prism"),
+            Some("--first-light" | "--nightfall" | "--overture" | "--daybreak"),
             [standard, browser, raw, hosted],
         ) => (standard, browser, None, raw, hosted),
         (None | Some("--ice-out"), [standard, browser, score, raw, hosted]) => {
             (standard, browser, Some(score), raw, hosted)
         }
         _ => anyhow::bail!(
-            "usage: pack_northstar_harbor --prism RAW_DAYBREAK HOSTED_DAYBREAK RAW_OUTPUT HOSTED_OUTPUT \
-             or --daybreak RAW_CADENCE HOSTED_CADENCE RAW_OUTPUT HOSTED_OUTPUT \
+            "usage: pack_northstar_harbor --daybreak RAW_CADENCE HOSTED_CADENCE RAW_OUTPUT HOSTED_OUTPUT \
              or --overture RAW_HALLS HOSTED_HALLS RAW_OUTPUT HOSTED_OUTPUT \
              or --nightfall RAW_VOICES HOSTED_VOICES RAW_OUTPUT HOSTED_OUTPUT \
              or --first-light RAW_FRIEND HOSTED_FRIEND RAW_OUTPUT HOSTED_OUTPUT \
@@ -71,8 +63,6 @@ fn main() -> Result<()> {
             &browser,
             &crystal_assets::read_loaded_verified_compiled_game_pack(score)?,
         )?
-    } else if edition == Some("--prism") {
-        crystal_assets::build_northstar_prism_revision(&standard, &browser)?
     } else if edition == Some("--daybreak") {
         crystal_assets::build_northstar_daybreak_revision(&standard, &browser)?
     } else if edition == Some("--nightfall") {

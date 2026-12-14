@@ -167,36 +167,24 @@ pub(super) fn regional_fight(path: PathBuf) -> Result<VisibleShellController> {
 pub(super) fn regional_matchup(
     root: &AssetRoot,
     runtime: &CrystalRuntime,
-    player: (&str, u8),
-    moves: &[&str],
-    opponent: (&str, &str, u8, &str),
-) -> Result<VisibleShellController> {
-    regional_matchup_with_dvs(
-        root,
-        runtime,
-        player,
-        moves,
-        opponent,
-        Dv::from_non_hp(10, 10, 10, 10),
-    )
-}
-
-pub(super) fn regional_matchup_with_dvs(
-    root: &AssetRoot,
-    runtime: &CrystalRuntime,
     (actor, level): (&str, u8),
     moves: &[&str],
     (map_name, target, target_level, reply): (&str, &str, u8, &str),
-    dvs: Dv,
 ) -> Result<VisibleShellController> {
     let mut c = fixture(root, runtime, "MnWinonaStation", (6, 11));
     c.shell.shell.set_trainer_identity("CHRIS", 1)?;
-    c.shell
-        .shell
-        .add_party_pokemon(actor, level, None, None, "CHRIS", 1, dvs)?;
+    c.shell.shell.add_party_pokemon(
+        actor,
+        level,
+        None,
+        None,
+        "CHRIS",
+        1,
+        Dv::from_non_hp(10, 10, 10, 10),
+    )?;
     let mut foe = runtime
         .data()
-        .create_pokemon(target, target_level, dvs)
+        .create_pokemon(target, target_level, Dv::from_non_hp(10, 10, 10, 10))
         .expect("regional target");
     let learned = |name: &str| LearnedMove {
         name: name.to_string(),
