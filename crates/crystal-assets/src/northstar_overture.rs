@@ -70,21 +70,21 @@ pub fn build_northstar_overture_revision(
     )
 }
 
-/// Replace the Gym Leader theme in both Crescendo editions.
+/// Apply the Cadence arrangement of the Gym Leader theme to both Finale editions.
 ///
 /// # Errors
 /// Rejects unrecognized parents, missing or unchanged music, invalid loop
 /// points, or differences in the hosted overlay.
-pub fn build_northstar_finale_revision(
+pub fn build_northstar_cadence_revision(
     standard: &LoadedCompiledGamePack,
     hosted: &LoadedCompiledGamePack,
 ) -> Result<[CompiledGamePack; 2]> {
     northstar_journey_revision::build_pair(
         standard,
         hosted,
-        northstar_friend::CRESCENDO,
-        29,
-        "northstar-finale-v1",
+        northstar_friend::FINALE,
+        30,
+        "northstar-cadence-v1",
         |pack| {
             let tune = northstar_score::NO_GROUND_GIVEN;
             let index = pack
@@ -92,7 +92,7 @@ pub fn build_northstar_finale_revision(
                 .audio
                 .iter()
                 .position(|asset| asset.id == tune.id)
-                .context("missing Crescendo Gym Leader theme")?;
+                .context("missing Finale Gym Leader theme")?;
             let previous_hash = pack.data.audio[index].payload_hash.clone();
             let (start, end) = minnesota_music::install_program(pack, &tune)?;
             ensure!(start > 0 && start < end, "invalid Gym Leader loop");

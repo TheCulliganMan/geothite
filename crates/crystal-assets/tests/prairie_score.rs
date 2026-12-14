@@ -74,12 +74,19 @@ fn overture_only_changes_the_selected_music() -> Result<()> {
 #[test]
 fn gym_leaders_accelerate_and_keep_four_voices_together() -> Result<()> {
     let tune = northstar_score::NO_GROUND_GIVEN;
+    let steady = northstar_score::WHITECAPS.frames_per_tick;
+    let fast = catalog::tracks()
+        .find(|track| track.cue.id == "MUSIC_MN_SPARK_PLUG")
+        .context("missing Spark Plug")?
+        .cue
+        .frames_per_tick;
+    assert_eq!((steady, fast), (6, 5));
     let program = tune.program()?;
     let timing = synth::source_channel_timing(&program)?;
     assert_eq!(timing.looping_channels, [1, 2, 3, 4]);
     // The opening has four bars. Each tempo change applies to all four parts,
     // then the clock resets for the next pass through the refrain.
-    assert!(timing.channel_frames.values().all(|&n| n == 8_000));
+    assert!(timing.channel_frames.values().all(|&n| n == 17_408));
     for channel in program
         .music_data
         .channels
@@ -90,19 +97,24 @@ fn gym_leaders_accelerate_and_keep_four_voices_together() -> Result<()> {
             .commands
             .iter()
             .filter(|c| c.command == "speed")
-            .map(|c| c.args[0].as_str())
-            .collect();
-        assert_eq!(speeds, ["3", "2", "3", "2", "3", "2", "3", "2", "3"]);
+            .map(|c| c.args[0].parse::<u8>())
+            .collect::<Result<_, _>>()?;
+        assert_eq!(
+            speeds,
+            [
+                steady, fast, steady, fast, steady, fast, steady, fast, steady
+            ]
+        );
     }
     Ok(())
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_FINALE_PARENT and CRYSTAL_FINALE_TARGET"]
-fn finale_extends_only_gym_leaders_and_keeps_regular_trainer_music() -> Result<()> {
+#[ignore = "requires CRYSTAL_CADENCE_PARENT and CRYSTAL_CADENCE_TARGET"]
+fn cadence_slows_only_gym_leaders_and_keeps_regular_trainer_music() -> Result<()> {
     let read = |key| crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?);
-    let parent = read("CRYSTAL_FINALE_PARENT")?;
-    let target = read("CRYSTAL_FINALE_TARGET")?;
+    let parent = read("CRYSTAL_CADENCE_PARENT")?;
+    let target = read("CRYSTAL_CADENCE_TARGET")?;
     let data = target.data();
     let mut restored = data.clone();
     let tune = northstar_score::NO_GROUND_GIVEN;
@@ -115,10 +127,8 @@ fn finale_extends_only_gym_leaders_and_keeps_regular_trainer_music() -> Result<(
     let asset = &mut restored.audio[index];
     assert_eq!(original.id, tune.id);
     assert_ne!(asset.payload_hash, original.payload_hash);
-    assert_eq!(asset.loop_start_sample, Some(70_882));
-    let before = original.pcm_frame_count.context("Crescendo length")?;
-    let after = asset.pcm_frame_count.context("Finale length")?;
-    assert!(after > before + 14 * 22_050);
+    assert_eq!(asset.loop_start_sample, Some(141_764));
+    assert_eq!(asset.pcm_frame_count, Some(6_426_628));
     check_scene_audio(asset, tune)?;
     asset.clone_from(original);
     assert!(

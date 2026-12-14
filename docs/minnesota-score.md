@@ -62,32 +62,34 @@ The player disables parts that rest throughout the piece. **Loop start** skips
 the pickup. **Hear loop** auditions the seam. The film and healing tracks
 play once in the game, so their scores omit the two loop controls.
 
-## Rebuilding Finale
+## Rebuilding Cadence
 
-**No Ground Given** opens with a rising call in D minor. The repeating
-section starts after the first four bars. Listen for the faster riff at
-0:16, the two pulse channels trading the melody, and the final sprint at 2:01.
+**No Ground Given** opens with a rising call in D minor at the pace of
+**Whitecaps**. The four-bar opening plays once. The low riff picks up
+**Spark Plug**’s beat at 0:32, and the two pulse channels trade the melody.
+The last acceleration starts at 4:19. The loop returns to 0:06.
 All eight Minnesota Gym Leaders and their rematches use this arrangement.
 The other recordings stay unchanged. **Spark Plug** still plays for 131 of
 274 regular trainer entries.
 
-Use the two published Crescendo v01 archives as inputs, fresh ignored paths
+Use the two published Finale v01 archives as inputs, fresh ignored paths
 for the outputs and an empty external directory for the listening copy.
 
 ```sh
 cargo build --locked -p crystal-assets --features pack-authoring --bin pack_northstar_harbor --example sound_explorer
-target/debug/pack_northstar_harbor --finale "$CRESCENDO" "$HOSTED_CRESCENDO" "$RAW" "$HOSTED"
+target/debug/pack_northstar_harbor --cadence "$FINALE" "$HOSTED_FINALE" "$RAW" "$HOSTED"
 target/debug/examples/sound_explorer --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
 ```
 
-Set `CRYSTAL_FINALE_PARENT` and `CRYSTAL_FINALE_TARGET` to the matching
-Crescendo and Finale archives. Set `CRYSTAL_ENCORE_TARGET` to the corresponding
-Encore v03 archive to verify the direct desktop upgrade. Run both checks
+Set `CRYSTAL_CADENCE_PARENT` and `CRYSTAL_CADENCE_TARGET` to the matching
+Finale and Cadence archives. Set `CRYSTAL_ENCORE_TARGET` and
+`CRYSTAL_CRESCENDO_TARGET` to the corresponding Encore v03 and Crescendo v01
+archives to verify upgrades that skip releases. Run both checks
 for the standard pair and again for the hosted pair before signing.
 
 ```sh
-cargo test --locked -p crystal-assets --test prairie_score -- --ignored finale_ --nocapture
-cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored finale_
+cargo test --locked -p crystal-assets --features pack-authoring --test prairie_score -- --ignored cadence_ --nocapture
+cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored cadence_
 ```
 
 ## Rebuilding Overture

@@ -224,30 +224,55 @@ fn finale_preserves_the_crescendo_checkpoint_with_pending_audio() -> Result<()> 
 }
 
 #[test]
-#[ignore = "requires matching CRYSTAL_ENCORE_TARGET and CRYSTAL_FINALE_TARGET archives"]
-fn finale_preserves_the_encore_checkpoint_when_skipping_crescendo() -> Result<()> {
-    let (_, encore) = load("CRYSTAL_ENCORE_TARGET")?;
-    let (assets, finale) = load("CRYSTAL_FINALE_TARGET")?;
-    let sources = crystal_runtime::compatible_save_sources(&finale)?;
-    // The desktop release advanced from Encore while the web ran Crescendo.
-    // Try both Crescendo slots before the matching edition of Encore.
-    let edition = usize::from(
-        encore
-            .modpack()
-            .id()
-            .ends_with("+realtime-clock+player-customization"),
-    );
-    assert_eq!(
-        sources[0].modpack_hash,
-        northstar_friend::CRESCENDO[edition].0
-    );
-    assert_eq!(
-        sources[1].modpack_hash,
-        northstar_friend::CRESCENDO[1 - edition].0
-    );
-    assert_eq!(sources[2].modpack_hash, northstar_friend::ENCORE[edition].0);
-    assert_eq!(sources[2].modpack_hash, encore.modpack().hash());
-    resume_lodge_checkpoint(&encore, assets, finale)
+#[ignore = "requires matching CRYSTAL_CADENCE_PARENT and CRYSTAL_CADENCE_TARGET archives"]
+fn cadence_preserves_the_finale_checkpoint_with_pending_audio() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_CADENCE_PARENT")?;
+    let (assets, target) = load("CRYSTAL_CADENCE_TARGET")?;
+    let id = target.modpack().id();
+    let standard = id
+        .strip_suffix("+realtime-clock+player-customization")
+        .unwrap_or(id);
+    assert!(standard.ends_with("+northstar-finale-v1+northstar-cadence-v1"));
+    check_lodge_checkpoint(&parent, assets, target)
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_CRESCENDO_TARGET and CRYSTAL_CADENCE_TARGET archives"]
+fn cadence_preserves_the_crescendo_checkpoint_with_pending_audio() -> Result<()> {
+    check_skipped_score_releases("CRYSTAL_CRESCENDO_TARGET", 1)
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_ENCORE_TARGET and CRYSTAL_CADENCE_TARGET archives"]
+fn cadence_preserves_the_encore_checkpoint_with_pending_audio() -> Result<()> {
+    check_skipped_score_releases("CRYSTAL_ENCORE_TARGET", 2)
+}
+
+fn check_skipped_score_releases(parent_var: &str, skipped: usize) -> Result<()> {
+    let (_, parent) = load(parent_var)?;
+    let (assets, target) = load("CRYSTAL_CADENCE_TARGET")?;
+    let sources = crystal_runtime::compatible_save_sources(&target)?;
+    // Check both slots for each newer score before moving to an older edition.
+    let hosted = target
+        .modpack()
+        .id()
+        .ends_with("+realtime-clock+player-customization");
+    let mut expected = [
+        northstar_friend::FINALE,
+        northstar_friend::CRESCENDO,
+        northstar_friend::ENCORE,
+    ];
+    if hosted {
+        for pair in &mut expected {
+            pair.reverse();
+        }
+    }
+    for (index, (archive, content)) in expected.into_iter().flatten().enumerate() {
+        assert_eq!(sources[index].modpack_hash, archive);
+        assert_eq!(sources[index].content_hash, content);
+    }
+    assert_eq!(sources[2 * skipped].modpack_hash, parent.modpack().hash());
+    resume_lodge_checkpoint(&parent, assets, target)
 }
 
 fn check_lodge_checkpoint(
@@ -299,6 +324,7 @@ fn resume_lodge_checkpoint(
     parent.save_game(&previous, state)?;
     let before = fs::read(&previous)?;
     let expected = parent.load_save(&previous)?;
+    assert!(expected.script_runtime.waiting_for_sound_effect);
     assert!(crystal_runtime::prepare_runtime_save_slot(
         &target,
         &destination,
