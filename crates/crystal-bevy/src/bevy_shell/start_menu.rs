@@ -3031,6 +3031,17 @@ fn spawn_battle_battler_markers(
         };
     let (move_player_bgp, move_enemy_bgp) = visible_move_battler_bgps(move_animation);
     let (move_player_art, move_enemy_art) = visible_move_battler_art_overrides(move_animation);
+    // Prism's complete backs sit one tile deeper than the original cropped
+    // pictures. Keep the native scale and let the command window cover the feet.
+    let player_move_offset = if minnesota_map_active(snapshot)
+        && snapshot.boot.modpack_id.split('+').any(|id| id == "northstar-prism-v3")
+        && battle.player_substitute_hp == 0
+        && !matches!(move_player_art, VisibleBattlerArtOverride::Substitute | VisibleBattlerArtOverride::Minimize)
+    {
+        player_move_offset - Vec3::Y * TILE_SIZE
+    } else {
+        player_move_offset
+    };
     let (move_player_species, move_enemy_species) =
         visible_move_battler_species_overrides(move_animation);
     let (move_player_shiny, move_enemy_shiny) =

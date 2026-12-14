@@ -29,6 +29,34 @@ previews on desktop and mobile. Keep the source export and build products
 outside tracked files. The revision notes below record authoring inputs and
 verification for their respective editions.
 
+## Refresh battle portraits
+
+Set `CRYSTAL_PACK` to the [Prism v03 pack built from Daybreak](game-content.md#prism-battle-portraits).
+Run the portrait publisher on the original guide export before staging.
+The source directory contains `index.html`, `species/` and the linked
+`releases/<id>/pokedex.json`. Choose a fresh output outside the source.
+
+```sh
+cargo run --locked -p crystal-assets --features pack-authoring \
+  --bin export_minnesota_pokedex_web -- --portraits \
+  "$CRYSTAL_PACK" "$SOURCE_POKEDEX" "$NEW_POKEDEX"
+export CRYSTAL_NORTHSTAR_POKEDEX="$NEW_POKEDEX"
+sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$CRYSTAL_WEB_OUT"
+```
+
+Prism v03 revises 223 fronts and keeps the Daybreak fronts for Mayquip and
+Vergloom. The guide shows all 225 complete 48×48 back portraits with clear
+margins on every side. Minnesota battles draw the player's Pokémon from
+that same back texture at native size, one tile lower behind the command panel.
+
+The publisher checks active identities, regional numbers and PNGs against
+the native tile banks. Both palettes use the battle renderer’s masks.
+The 225 active entries receive 900 normal and shiny front and back
+portraits, updated swatches and a versioned release path.
+Archived portraits, walking thumbnails and move previews keep their original
+bytes. Re-export Sound Explorer from the same pack to refresh the portraits
+embedded in the cry library.
+
 ## Regional ordering
 
 `planning/minnesota/pokemon/pokedex-order.json` lists the authored family

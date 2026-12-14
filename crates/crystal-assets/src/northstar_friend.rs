@@ -3,6 +3,42 @@
 /// Campaign marker for editions containing the photography trip.
 pub const MANIFEST: &str = "northstar-friend-v1";
 
+/// Prism v01 archive and content hashes, standard followed by hosted.
+pub const PRISM_V01: [(&str, &str); 2] = [
+    (
+        "a38f549379599d5643bd42b76ccbd75a1a38ae95718fb8f50add96e63daeb234",
+        "612590b71b729615340089e1560f5bfdfe556d6de9e844429704e062ccc1042b",
+    ),
+    (
+        "2614216e514c703029cb766d7604449d911768ec6ba7798aa81352afcbfa861f",
+        "96419a7fc8763c1cc787430712649858ef52e7c9bfea5d2b1dd95b44072d685b",
+    ),
+];
+
+/// Prism v02 archive and content hashes, standard followed by hosted.
+pub const PRISM_V02: [(&str, &str); 2] = [
+    (
+        "f997e77c2460441c77dfe4f7114988939ffc5ea48ed6874f486ed1df9110d200",
+        "2d0320f4b9dc1366317884b8f8b633d319d23ce8def35bbb9302d50bd374c7fd",
+    ),
+    (
+        "60acf9b3e7a7d37af738ab51a2162a856540cdbde4bcabd320f77a80618a595c",
+        "17452a1efed996c8c0f48ff6f8015d1a74e16993f3dbb559703f77539220f652",
+    ),
+];
+
+/// Daybreak v01 archive and content hashes, standard followed by hosted.
+pub const DAYBREAK: [(&str, &str); 2] = [
+    (
+        "985a403e8eb1d9b39dd7a6dcad6101525f07d7bfe01a5c60a9aeb2e00127d85b",
+        "d7b53edafe05a1ec198825daa575776a22988f4f2017ade948d2f4c94aeca5e9",
+    ),
+    (
+        "37c09869f59642c1df8e843396453a18ba91c13d2479bc0f2d3f7700de4d1215",
+        "977eeb67e03fbc7291346551dd79fa4cd1af2195e19e4faf22341582dccf7d46",
+    ),
+];
+
 /// Cadence v01 archive and content hashes, standard followed by hosted.
 pub const CADENCE: [(&str, &str); 2] = [
     (
