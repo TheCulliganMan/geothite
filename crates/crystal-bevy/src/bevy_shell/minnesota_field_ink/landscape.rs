@@ -46,14 +46,23 @@ impl Surface {
 }
 
 #[derive(Clone, Copy)]
-enum Light {
+pub(super) enum Light {
     Morning,
     Day,
     Night,
 }
 
 impl Light {
-    fn illuminate(self, palette: Palette) -> Palette {
+    pub(super) fn for_time(time: &str) -> Option<Self> {
+        match time {
+            "morn" | "morning" => Some(Self::Morning),
+            "day" => Some(Self::Day),
+            "nite" | "night" => Some(Self::Night),
+            _ => None,
+        }
+    }
+
+    pub(super) fn illuminate(self, palette: Palette) -> Palette {
         match self {
             Self::Day => palette,
             Self::Morning => palette.map(|[r, g, b]| [r.saturating_add(8), g - g / 24, b - b / 8]),
@@ -91,12 +100,7 @@ impl<'a> Landscape<'a> {
             return None;
         }
         let time = source.art_key.time_of_day.as_str();
-        let light = match time {
-            "morn" | "morning" => Light::Morning,
-            "day" => Light::Day,
-            "nite" | "night" => Light::Night,
-            _ => return None,
-        };
+        let light = Light::for_time(time)?;
         let surfaces = if farm {
             tiles
                 .iter()

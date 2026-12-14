@@ -8,6 +8,7 @@ use crystal_runtime::CrystalRuntime;
 use super::BattleTransitionTile;
 
 mod accents;
+mod daylight;
 mod ice;
 mod industry;
 mod scenery;
@@ -107,6 +108,7 @@ struct Cached {
 pub(super) struct Cache {
     room: String,
     pub(super) surfaces: Vec<Surface>,
+    ladders: Vec<daylight::Ladder>,
     cells: HashMap<(i32, i32), Cached>,
     window: Vec<(usize, (i32, i32))>,
 }
@@ -117,6 +119,7 @@ impl Cache {
             && self.room != style.map
         {
             self.surfaces = scenery::surfaces(runtime, style, sheet);
+            self.ladders = daylight::surface_ladders(runtime, style, sheet);
         }
         self.begin(style.map(|style| style.map));
     }
@@ -160,7 +163,10 @@ impl Cache {
             return;
         }
         let original = tile.clone();
-        let rgb = stone::draw(style, site, tile);
+        let mut rgb = stone::draw(style, site, tile);
+        for ladder in &self.ladders {
+            ladder.paint(style, site, &mut rgb);
+        }
         reduce(&rgb, tile);
         self.cells.insert(
             key,

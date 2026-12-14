@@ -1,6 +1,7 @@
 //! Minnesota's classic outdoor artwork. Animated frames and clipped priority
 //! masks always come from the pack, including in the seasonal landscapes.
 
+mod cave_mouth;
 mod crossing;
 mod grove;
 mod landscape;
@@ -213,6 +214,7 @@ pub(super) struct Sheet<'a> {
     meadow: Option<usize>,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
+    mouths: Vec<cave_mouth::Mouth>,
 }
 
 impl<'a> Sheet<'a> {
@@ -222,6 +224,7 @@ impl<'a> Sheet<'a> {
             meadow: None,
             ground_ink: Vec::new(),
             landscape: None,
+            mouths: Vec::new(),
         }
     }
 }
@@ -244,6 +247,7 @@ pub(super) fn sheet<'a>(
         layout,
     );
     classic.landscape = landscape::Landscape::new(source, tiles, layout);
+    classic.mouths = cave_mouth::entrances(source);
     if let Some(meadow) = classic.meadow
         && let Some(colors) = classic
             .landscape
@@ -347,7 +351,14 @@ fn mark_ground(
 #[derive(Clone, Copy)]
 pub(super) struct Paint<'a> {
     slot: usize,
-    ground: Option<(u8, &'a BattleTransitionTile)>,
+    fill: Fill<'a>,
+}
+
+#[derive(Clone, Copy)]
+enum Fill<'a> {
+    Tile,
+    Meadow(u8, &'a BattleTransitionTile),
+    Cave(&'a [Color; 64]),
 }
 
 /// The expanded desktop camera sees padding beyond small rooms. Leave
@@ -368,7 +379,10 @@ pub(super) fn room_margin(
         && source.map.map_name.starts_with("Mn")
     {
         tile.palette = [[0; 3]; 4];
-        return Some(Paint { slot, ground: None });
+        return Some(Paint {
+            slot,
+            fill: Fill::Tile,
+        });
     }
     None
 }
@@ -385,12 +399,28 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
-        if let Some(landscape) = &self.landscape
+        let terrain = if let Some(landscape) = &self.landscape
             && landscape.draw(position, block, glyph, animated, frame)
         {
-            return Some(Paint { slot, ground: None });
+            Some(Paint {
+                slot,
+                fill: Fill::Tile,
+            })
+        } else {
+            self.apply(slot, glyph, frame)
+        };
+        if !animated
+            && let Some(pixels) = self
+                .mouths
+                .iter()
+                .find_map(|mouth| mouth.draw(position, frame))
+        {
+            return Some(Paint {
+                slot,
+                fill: Fill::Cave(pixels),
+            });
         }
-        self.apply(slot, glyph, frame)
+        terrain
     }
 
     /// Bind colour after resolving the animation, leaving the frame and its
@@ -415,7 +445,10 @@ impl Sheet<'_> {
             return None;
         }
         frame.palette = palette;
-        Some(Paint { slot, ground })
+        Some(Paint {
+            slot,
+            fill: ground.map_or(Fill::Tile, |(ink, meadow)| Fill::Meadow(ink, meadow)),
+        })
     }
 }
 
@@ -423,7 +456,7 @@ impl Sheet<'_> {
 /// mask in the latter, including the holes between individual grass blades.
 pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &mut [u8]) {
     let width = CLASSIC_SCROLL_TILES_X as usize;
-    for &Paint { slot, ground } in slots {
+    for &Paint { slot, fill } in slots {
         let tile = &tiles[slot];
         let left = slot % width * 8;
         let top = slot / width * 8;
@@ -432,8 +465,9 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
             let (pixels, _) = data[start..start + 32].as_chunks_mut::<4>();
             for (x, (&ink, dst)) in row.iter().zip(pixels).enumerate() {
                 if dst[3] != 0 {
-                    let color = match ground {
-                        Some((clear, meadow)) if ink == clear => {
+                    let color = match fill {
+                        Fill::Cave(drawing) => drawing[y * 8 + x],
+                        Fill::Meadow(clear, meadow) if ink == clear => {
                             meadow.palette[usize::from(meadow.indices[y * 8 + x])]
                         }
                         _ => tile.palette[usize::from(ink)],
@@ -456,8 +490,9 @@ mod tests {
 
     use super::super::load_tileset_art;
     use super::{
-        BattleTransitionTile, CLASSIC_SCROLL_TILES_X, GREEN, NIGHT_GREEN, PINE, Paint, Pattern,
-        WATER, blit, field_palette, outdoor_sheet, outdoors, palette, pattern, winter_palette,
+        BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Fill, GREEN, NIGHT_GREEN, PINE, Paint,
+        Pattern, WATER, blit, field_palette, outdoor_sheet, outdoors, palette, pattern,
+        winter_palette,
     };
 
     #[test]
@@ -607,7 +642,7 @@ mod tests {
         blit(
             &[Paint {
                 slot: 1,
-                ground: None,
+                fill: Fill::Tile,
             }],
             &[tile.clone(), tile],
             &mut data,

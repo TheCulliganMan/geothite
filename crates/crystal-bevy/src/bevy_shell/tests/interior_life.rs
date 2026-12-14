@@ -66,6 +66,17 @@ pub(super) fn fixture(
         Some("FLOOR"),
         "explicit interior fixture must start on native floor in {map}"
     );
+    fixture_at_tile(root, runtime, map, at)
+}
+
+// A stationary render may start on a warp itself. Movement fixtures
+// continue to require a clear floor square before sending any input.
+pub(super) fn fixture_at_tile(
+    root: &AssetRoot,
+    runtime: &CrystalRuntime,
+    map: &str,
+    at: Point,
+) -> VisibleShellController {
     let mut c = VisibleShellController {
         shell: initialize_bevy_runtime_shell(
             root.clone(),

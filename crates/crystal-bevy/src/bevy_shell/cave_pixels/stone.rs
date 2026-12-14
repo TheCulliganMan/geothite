@@ -1,7 +1,7 @@
 //! Orthographic tiles for the exposed stone, paths and underground rivers.
 use super::accents::Accent;
 use super::style::Motif;
-use super::{BattleTransitionTile, Color, Site, Style, Surface, ice, mix, seed};
+use super::{BattleTransitionTile, Color, Site, Style, Surface, daylight, ice, mix, seed};
 
 pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Color; 64] {
     let solid = site.outside || site.surface.solid(style, site.block);
@@ -53,18 +53,10 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
         }
         match site.tile {
             0x01 if site.block == 0x24 && x.rem_euclid(32) >= 16 && y.rem_euclid(32) >= 16 => {
-                threshold(style, u, v, floor(style, site, x, y))
+                daylight::descent(style, u, v, floor(style, site, x, y))
             }
             0x1a | 0x1b if matches!(site.block, 0x4c | 0x63) => {
-                // Daylight through the narrow opening below the walking tile.
-                let edge = u.min(15 - u);
-                if edge * 2 < v {
-                    ledge(style, 0x26, x, y)
-                } else if edge * 2 == v || v == 7 {
-                    style.shadow
-                } else {
-                    mix([255, 249, 207], style.sun, v * 4)
-                }
+                daylight::descent(style, u, v + 16, style.rock)
             }
             0x01 | 0x16 => floor(style, site, x, y),
             0x14 => pool(style, site, x, y, source),
@@ -130,23 +122,6 @@ fn mine_shaft(map: &str, site: Site) -> bool {
     let col = site.x.rem_euclid(4) as u8;
     let row = site.y.rem_euclid(4) as u8;
     col >= 2 && row < 2 && site.tile == first + 2 * row + col - 2
-}
-
-// Two bands of reflected daylight lead down to the matching sill. Keep
-// them entirely on the exit square, with a clear tread above the opening.
-fn threshold(s: Style, u: i32, v: i32, ground: Color) -> Color {
-    let inset = u.min(15 - u);
-    let light = mix(s.sun, [255, 254, 222], 23);
-    let beam = mix(ground, light, v * 2 - 7);
-    if inset < 2 {
-        return beam;
-    }
-    match v - inset / 2 {
-        5..=6 => light,
-        7 => mix(s.rock, s.ground, 12),
-        11 => s.sun,
-        _ => beam,
-    }
 }
 
 // The four boulder quadrants belong to one movement square. A broken
