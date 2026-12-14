@@ -18,9 +18,9 @@ mod shoreline;
 #[path = "keepsakes_illustrations/speakers.rs"]
 mod speakers;
 
-pub(super) fn mother() -> Vec<u8> {
+pub(super) fn mother(skin: [u32; 3]) -> Vec<u8> {
     let mut frame = Canvas(vec![0; 160 * 96 * 4]);
-    frame.mother();
+    frame.mother(skin);
     frame.0
 }
 

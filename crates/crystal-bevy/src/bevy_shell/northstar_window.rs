@@ -10,12 +10,18 @@ const BRASS: Ink = [186, 117, 54];
 const FOAM: Ink = [199, 255, 238];
 const PINE: Ink = [29, 94, 105];
 
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+pub(super) enum Scene {
+    Mother(super::northstar_field::Skin),
+    Station,
+}
+
 #[derive(Default)]
 pub(super) struct Windows {
     pub(super) active: bool,
     dialogue: Option<Handle<Image>>,
     speakers: std::collections::HashMap<&'static str, Handle<Image>>,
-    scenes: [Option<Handle<Image>>; 2],
+    scenes: std::collections::HashMap<Scene, Handle<Image>>,
     advance: Option<Handle<Image>>,
     menu: Option<WindowFrameArt>,
 }
@@ -78,15 +84,13 @@ impl Windows {
 
     pub(super) fn scene(
         &mut self,
-        mother: bool,
+        scene: Scene,
         images: &mut Assets<Image>,
     ) -> (Sprite, Transform) {
-        let index = usize::from(mother);
-        let image = self.scenes[index].get_or_insert_with(|| {
-            let pixels = if mother {
-                super::keepsakes_illustrations::mother()
-            } else {
-                super::keepsakes_illustrations::station()
+        let image = self.scenes.entry(scene).or_insert_with(|| {
+            let pixels = match scene {
+                Scene::Mother(skin) => super::keepsakes_illustrations::mother(skin),
+                Scene::Station => super::keepsakes_illustrations::station(),
             };
             Panel { width: 160, pixels }.texture(images, &mut None)
         });

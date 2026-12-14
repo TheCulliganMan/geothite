@@ -35,7 +35,7 @@ fn mix(base: u32, tint: u32, weight: u32) -> u32 {
     color
 }
 
-fn palette(d: &Design) -> [[u8; 4]; 128] {
+fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
     let mut colors = [[0; 4]; 128];
     let mut paint = |ink: u8, color: u32| {
         let [_, r, g, b] = color.to_be_bytes();
@@ -57,6 +57,11 @@ fn palette(d: &Design) -> [[u8; 4]; 128] {
         paint(mid, color);
         paint(light, mix(color, 0xffefd8, 36));
     }
+    if let Some(colors) = skin {
+        for (ink, color) in (*b"Ssl").into_iter().zip(colors) {
+            paint(ink, color);
+        }
+    }
     paint(b'j', mix(d.hair_color, 0xedf6ff, 67));
     for (ink, color) in [
         (b'#', 0x130e2b),
@@ -76,8 +81,9 @@ fn palette(d: &Design) -> [[u8; 4]; 128] {
 impl Design {
     /// Return six RGBA8 frames in field sheet order. Down, up and left
     /// at rest are followed by their contact poses. Right mirrors left.
-    pub fn walking_sheet(&self) -> [[u8; 1024]; 6] {
-        let inks = palette(self);
+    /// Optional skin inks replace only shadow, midtone and highlight (0xRRGGBB).
+    pub fn walking_sheet(&self, skin: Option<[u32; 3]>) -> [[u8; 1024]; 6] {
+        let inks = palette(self, skin);
         std::array::from_fn(|index| {
             let facing = [Facing::Front, Facing::Back, Facing::Profile][index % 3];
             let stride = if index < 3 {
@@ -91,8 +97,9 @@ impl Design {
 
     /// Opposite footfalls in down, up order. Hats, badges and props stay
     /// on their original side while the arms and legs change places.
-    pub fn alternate_strides(&self) -> [[u8; 1024]; 2] {
-        let inks = palette(self);
+    /// Use the same optional skin inks as in [`Self::walking_sheet`].
+    pub fn alternate_strides(&self, skin: Option<[u32; 3]>) -> [[u8; 1024]; 2] {
+        let inks = palette(self, skin);
         [Facing::Front, Facing::Back].map(|facing| self.frame(&inks, facing, Stride::Second))
     }
 

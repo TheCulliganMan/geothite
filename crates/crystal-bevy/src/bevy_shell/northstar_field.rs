@@ -7,11 +7,41 @@ use bevy::prelude::{Assets, Image};
 use crystal_assets::AssetRoot;
 use crystal_core::player_appearance::PlayerAppearance;
 use crystal_render_api::northstar_cast::Design;
+use crystal_runtime::RuntimeTrainerSnapshot;
 use image::{RgbaImage, imageops};
 use sha2::{Digest, Sha256};
 
 use super::player_field::{Art, VerticalStrides};
 use super::{RenderedTilesetArt, SOURCE_TILE_SIZE, SpriteArt, TILE_SIZE, northstar_cast};
+
+pub(super) type Skin = [u32; 3];
+
+pub(super) fn family_skin(trainer: &RuntimeTrainerSnapshot) -> Skin {
+    trainer
+        .player_appearance
+        .unwrap_or_else(|| {
+            PlayerAppearance::field_lead(trainer.player_gender == super::PLAYER_GENDER_FEMALE)
+        })
+        .skin_colors()
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Look<'a> {
+    design: &'a Design,
+    skin: Option<Skin>,
+}
+
+impl<'a> Look<'a> {
+    pub(super) fn for_actor(
+        design: &'a Design,
+        map: &str,
+        trainer: &RuntimeTrainerSnapshot,
+    ) -> Self {
+        let skin = (map == "MnWinonaHome1F" && design.source == "mn_resident_mom")
+            .then(|| family_skin(trainer));
+        Self { design, skin }
+    }
+}
 
 struct Character {
     views: SpriteArt,
@@ -22,7 +52,7 @@ struct Character {
 pub(super) struct Cache {
     original: HashMap<String, bool>,
     portraits: HashMap<(bool, Portrait), bool>,
-    characters: HashMap<&'static str, Character>,
+    characters: HashMap<(&'static str, Option<Skin>), Character>,
 }
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
@@ -113,26 +143,29 @@ impl Cache {
         original
     }
 
-    fn character(&mut self, design: &Design, images: &mut Assets<Image>) -> &Character {
-        self.characters.entry(design.source).or_insert_with(|| {
-            let mut upload = |rgba: &[u8], mirror| {
-                let mut pixels =
-                    RgbaImage::from_raw(16, 16, rgba.to_vec()).expect("16×16 regional pose");
-                if mirror {
-                    imageops::flip_horizontal_in_place(&mut pixels);
+    fn character(&mut self, look: Look<'_>, images: &mut Assets<Image>) -> &Character {
+        let Look { design, skin } = look;
+        self.characters
+            .entry((design.source, skin))
+            .or_insert_with(|| {
+                let mut upload = |rgba: &[u8], mirror| {
+                    let mut pixels =
+                        RgbaImage::from_raw(16, 16, rgba.to_vec()).expect("16×16 regional pose");
+                    if mirror {
+                        imageops::flip_horizontal_in_place(&mut pixels);
+                    }
+                    northstar_cast::upload(pixels, TILE_SIZE / SOURCE_TILE_SIZE as f32, images)
+                };
+                let sheet = design.walking_sheet(skin);
+                let views = super::moving_sprite_art(|frame, mirror| upload(&sheet[frame], mirror));
+                let [down, up] = design
+                    .alternate_strides(skin)
+                    .map(|step| upload(&step, false).handle);
+                Character {
+                    views,
+                    strides: VerticalStrides { down, up },
                 }
-                northstar_cast::upload(pixels, TILE_SIZE / SOURCE_TILE_SIZE as f32, images)
-            };
-            let sheet = design.walking_sheet();
-            let views = super::moving_sprite_art(|frame, mirror| upload(&sheet[frame], mirror));
-            let [down, up] = design
-                .alternate_strides()
-                .map(|step| upload(&step, false).handle);
-            Character {
-                views,
-                strides: VerticalStrides { down, up },
-            }
-        })
+            })
     }
 }
 
@@ -140,17 +173,17 @@ pub(super) fn art<'a>(
     tileset: &'a mut RenderedTilesetArt,
     root: &AssetRoot,
     bitmap: &str,
-    design: Option<&Design>,
+    look: Option<Look<'_>>,
     palette: u8,
     time: &str,
     images: &mut Assets<Image>,
 ) -> Option<Art<'a>> {
     // Custom sheets and Tamarack's new hand-drawn poses at both field
     // stations go through the pack loader with their own palettes.
-    if let Some(design) = design
+    if let Some(look) = look
         && tileset.northstar_field.original(root, bitmap)
     {
-        let character = tileset.northstar_field.character(design, images);
+        let character = tileset.northstar_field.character(look, images);
         return Some(Art {
             views: &character.views,
             strides: Some(&character.strides),
@@ -361,12 +394,12 @@ mod tests {
                     design.source
                 );
             }
-            let expected = design.walking_sheet();
-            let character = cache.character(design, &mut images);
+            let expected = design.walking_sheet(None);
+            let character = cache.character(super::Look { design, skin: None }, &mut images);
             let frames = &character.views;
             for (handle, pixels) in [&character.strides.down, &character.strides.up]
                 .into_iter()
-                .zip(design.alternate_strides())
+                .zip(design.alternate_strides(None))
             {
                 let image = images.get(handle).expect("alternate pose");
                 assert_eq!(
@@ -412,7 +445,7 @@ mod tests {
             &mut tileset,
             &root,
             "mn_rival_reed",
-            northstar_cast::find("mn_rival_reed"),
+            northstar_cast::find("mn_rival_reed").map(|design| super::Look { design, skin: None }),
             0,
             "day",
             &mut images,

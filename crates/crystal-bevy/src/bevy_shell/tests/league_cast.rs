@@ -463,7 +463,9 @@ fn opening_dialogue_holds_the_subject_until_the_story_cue() -> Result<()> {
             "MnWinonaHome1F",
             (8, 4),
             "MnWHomeIntroText",
-            Illustration::Mom,
+            Illustration::Mom(
+                crystal_core::player_appearance::PlayerAppearance::field_lead(false).skin_colors(),
+            ),
             Illustration::Memory(0),
         ),
         (
@@ -611,6 +613,7 @@ fn tamarack_welcome_station_and_field_match_the_color_cast() -> Result<()> {
     let mut images = Assets::<Image>::default();
     let pack = load_sprite_art(&shell.asset_root, stem, 0, "day", &mut images)?;
     let mut field_cache = RenderedTilesetArt::default();
+    let trainer = shell.shell.presentation_snapshot()?.trainer;
     for map in ["MnWinonaFieldStation", "MnGrandMaraisFieldStation"] {
         let professor = runtime.data().maps[map]
             .objects
@@ -631,7 +634,9 @@ fn tamarack_welcome_station_and_field_match_the_color_cast() -> Result<()> {
             &mut field_cache,
             &shell.asset_root,
             stem,
-            field.design,
+            field
+                .design
+                .map(|design| shell::northstar_field::Look::for_actor(design, map, &trainer)),
             0,
             "day",
             &mut images,

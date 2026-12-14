@@ -5,14 +5,14 @@ use crystal_runtime::RuntimeShellSnapshot;
 
 use crate::bevy_shell::{
     self as shell, BevyRuntimeShell, RenderedTilesetArt, SceneDialogMarker, TILE_SIZE,
-    keepsakes_album,
+    keepsakes_album, northstar_field, northstar_window::Scene,
 };
 
 #[derive(Component, Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(in crate::bevy_shell) enum Illustration {
     Memory(usize),
     Tamarack,
-    Mom,
+    Mom(northstar_field::Skin),
     Reed,
     Speaker(&'static str),
     Partner(&'static str),
@@ -106,7 +106,14 @@ impl Illustration {
         let map = snapshot.overworld.map_name.as_str();
         let label = text.label.as_str();
         let pages = reveal.map_or("", |reveal| reveal.text.as_str());
-        let selected = Self::select(map, label, page, memory, pages);
+        let selected = Self::select(
+            map,
+            label,
+            page,
+            memory,
+            pages,
+            northstar_field::family_skin(&snapshot.trainer),
+        );
         // Earlier editions sometimes used a different northern researcher.
         if selected == Some(Self::Tamarack)
             && !shell.runtime.data().maps.get(map).is_some_and(|room| {
@@ -126,6 +133,7 @@ impl Illustration {
         page: usize,
         memory: Option<Self>,
         pages: &str,
+        skin: northstar_field::Skin,
     ) -> Option<Self> {
         // Use complete, player-owned pages, never the partially typed line.
         // A change of sentence wrapping must not bring the cut forward.
@@ -140,12 +148,12 @@ impl Illustration {
                 return if reached("boot") {
                     memory
                 } else {
-                    Some(Self::Mom)
+                    Some(Self::Mom(skin))
                 };
             }
             ("MnWinonaHome1F", "MnWHomeGearReceivedText") if memory.is_some() => {
                 return if reached("mom") {
-                    Some(Self::Mom)
+                    Some(Self::Mom(skin))
                 } else {
                     memory
                 };
@@ -186,7 +194,7 @@ impl Illustration {
             .last()?;
         match name {
             "REED" => Some(Self::Reed),
-            "MOM" if map == "MnWinonaHome1F" => Some(Self::Mom),
+            "MOM" if map == "MnWinonaHome1F" => Some(Self::Mom(skin)),
             _ => [
                 "JOSIE", "IVY", "MOM", "COUSIN", "AIDE", "WARDEN", "MINA", "NURSE", "CLERK",
                 "GUIDE",
@@ -215,9 +223,9 @@ impl Illustration {
                 }
             }
             Self::Speaker(name) => name,
-            Self::Mom => {
+            Self::Mom(skin) => {
                 commands.spawn((
-                    art.northstar_windows.scene(true, images),
+                    art.northstar_windows.scene(Scene::Mother(skin), images),
                     SceneDialogMarker,
                     self,
                 ));
@@ -236,7 +244,7 @@ impl Illustration {
                 };
                 let frame = art.portraits.present(front, images);
                 commands.spawn((
-                    art.northstar_windows.scene(false, images),
+                    art.northstar_windows.scene(Scene::Station, images),
                     SceneDialogMarker,
                 ));
                 self.stand(commands, frame);
@@ -252,7 +260,7 @@ impl Illustration {
                     return;
                 };
                 commands.spawn((
-                    art.northstar_windows.scene(false, images),
+                    art.northstar_windows.scene(Scene::Station, images),
                     SceneDialogMarker,
                 ));
                 self.stand(commands, frame);
@@ -291,12 +299,20 @@ mod tests {
     #[test]
     fn tamarack_portrait_follows_station_speech_and_yields_to_other_speakers() {
         let lab = "MnWinonaFieldStation";
-        let select = |map, label, page, memory| Illustration::select(map, label, page, memory, "");
+        let select =
+            |map, label, page, memory| Illustration::select(map, label, page, memory, "", [0; 3]);
         let pages = "Hello!\u{1e}I study the river.\u{1e}Choose a\u{1e}partner.";
         for page in 0..4 {
             let scene = Some(Illustration::Memory(1));
             assert_eq!(
-                Illustration::select(lab, "MnOverhaulTamarackIntroText", page, scene, pages),
+                Illustration::select(
+                    lab,
+                    "MnOverhaulTamarackIntroText",
+                    page,
+                    scene,
+                    pages,
+                    [0; 3]
+                ),
                 if page < 2 {
                     Some(Illustration::Tamarack)
                 } else {

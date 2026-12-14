@@ -43,9 +43,9 @@ fn every_regional_walker_has_one_valid_design() {
 fn six_distinct_frames_per_walker_keep_the_head_still_and_move_the_feet() {
     let mut frames = HashSet::new();
     for design in CAST {
-        let sheet = design.walking_sheet();
+        let sheet = design.walking_sheet(None);
         let id = design.source;
-        for (facing, other) in design.alternate_strides().iter().enumerate() {
+        for (facing, other) in design.alternate_strides(None).iter().enumerate() {
             let step = &sheet[facing + 3];
             assert_eq!(&step[..10 * 16 * 4], &other[..10 * 16 * 4], "{id} turned");
             assert_ne!(&step[14 * 16 * 4..], &other[14 * 16 * 4..], "{id} slid");

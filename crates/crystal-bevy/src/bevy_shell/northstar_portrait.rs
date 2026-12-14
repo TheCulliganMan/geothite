@@ -46,7 +46,8 @@ pub(super) fn spawn_partner(
     let portrait = art.portraits.present(front, images);
     let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
     commands.spawn((
-        art.northstar_windows.scene(false, images),
+        art.northstar_windows
+            .scene(super::northstar_window::Scene::Station, images),
         PokemonPictureMarker,
     ));
     let name = match species {

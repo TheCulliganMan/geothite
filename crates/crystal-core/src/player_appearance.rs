@@ -237,6 +237,12 @@ impl PlayerAppearance {
             .all(|(index, choices)| usize::from(self.value(index)) < choices.len())
     }
 
+    /// Skin colors in shadow, midtone and highlight order, packed as 0xRRGGBB.
+    /// Unknown saved indices use the same fallback as the trainer sprite.
+    pub fn skin_colors(&self) -> [u32; 3] {
+        Palette::from(*self).skin
+    }
+
     /// Primary sRGB ink used by a row. The hat and scarf use the same trim.
     /// Non-appearance rows return black.
     pub fn swatch(&self, index: usize) -> [u8; 3] {

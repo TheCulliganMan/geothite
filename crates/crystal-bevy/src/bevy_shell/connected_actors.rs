@@ -350,7 +350,8 @@ pub(super) fn append(
                 art,
                 &runtime.asset_root,
                 &sprite_id,
-                design,
+                design
+                    .map(|d| northstar_field::Look::for_actor(d, &map.map_name, &snapshot.trainer)),
                 palette,
                 period,
                 images,
