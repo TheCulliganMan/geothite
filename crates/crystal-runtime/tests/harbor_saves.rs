@@ -197,6 +197,19 @@ fn encore_preserves_the_overture_checkpoint_with_pending_audio() -> Result<()> {
     check_lodge_checkpoint(&parent, assets, target)
 }
 
+#[test]
+#[ignore = "requires matching CRYSTAL_CRESCENDO_PARENT and CRYSTAL_CRESCENDO_TARGET archives"]
+fn crescendo_preserves_the_encore_checkpoint_with_pending_audio() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_CRESCENDO_PARENT")?;
+    let (assets, target) = load("CRYSTAL_CRESCENDO_TARGET")?;
+    let id = target.modpack().id();
+    let standard = id
+        .strip_suffix("+realtime-clock+player-customization")
+        .unwrap_or(id);
+    assert!(standard.ends_with("+northstar-encore-v1+northstar-crescendo-v1"));
+    check_lodge_checkpoint(&parent, assets, target)
+}
+
 fn check_lodge_checkpoint(
     parent: &CrystalRuntime,
     assets: AssetRoot,

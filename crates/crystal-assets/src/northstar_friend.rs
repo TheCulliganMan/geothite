@@ -3,6 +3,18 @@
 /// Campaign marker for editions containing the photography trip.
 pub const MANIFEST: &str = "northstar-friend-v1";
 
+/// Encore v03 archive and content hashes, standard followed by hosted.
+pub const ENCORE: [(&str, &str); 2] = [
+    (
+        "c23cf206616fb22f5539f38959ddd5a617dda6d53f4c6bec5fc550a0aaab959b",
+        "eba7ef68619fc8339b9d593e13a5ee1a14d1187b5d085a3ae300269235976bef",
+    ),
+    (
+        "4ba622c3cb5e701ddce0de15b0ea850ada58a5caf5ed57d53bbcdaa15683ccd8",
+        "b8bc881c8c160c0d80cc75625d3f97ca1f48153b8f9fe3df7a09583a4b029113",
+    ),
+];
+
 /// Overture v01 archive and content hashes, standard followed by hosted.
 pub const OVERTURE: [(&str, &str); 2] = [
     (

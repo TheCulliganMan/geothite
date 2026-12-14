@@ -58,8 +58,9 @@ const VOICES: &str = "+northstar-voices-v1";
 const CURTAIN: &str = "+northstar-curtain-v1";
 const LIFELINE: &str = "+northstar-lifeline-v1";
 const HALLS: &str = "+northstar-halls-v1";
-const ENCORE: &str = "+northstar-encore-v1";
 const OVERTURE: &str = "+northstar-overture-v1";
+const ENCORE: &str = "+northstar-encore-v1";
+const CRESCENDO: &str = "+northstar-crescendo-v1";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -281,6 +282,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        29 if target_base.ends_with(CRESCENDO) => (
+            CRESCENDO,
+            ENCORE,
+            northstar_friend::ENCORE.map(|p| p.0),
+            northstar_friend::ENCORE.map(|p| p.1),
+        ),
         28 if target_base.ends_with(ENCORE) => (
             ENCORE,
             OVERTURE,
@@ -393,6 +400,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | HALLS
             | OVERTURE
             | ENCORE
+            | CRESCENDO
             | LAKELIGHT
     ) && target_base != target
     {
@@ -447,7 +455,8 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let overture = base.strip_suffix(ENCORE).unwrap_or(base);
+    let encore = base.strip_suffix(CRESCENDO).unwrap_or(base);
+    let overture = encore.strip_suffix(ENCORE).unwrap_or(encore);
     let halls = overture.strip_suffix(OVERTURE).unwrap_or(overture);
     let prior = halls.strip_suffix(HALLS).unwrap_or(halls);
     let curtain = prior.strip_suffix(LIFELINE).unwrap_or(prior);
@@ -494,27 +503,24 @@ pub(super) fn include_lakelight_saves(
 }
 
 pub(super) fn is_audio_only_parent(target: &str, source: &CompatibleSaveSource) -> bool {
-    let target_base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    if target_base.ends_with(ENCORE) {
-        let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
-        return northstar_friend::OVERTURE.contains(&identity)
-            || northstar_friend::HALLS.contains(&identity);
-    }
-    if target_base.ends_with(OVERTURE) {
-        return northstar_friend::HALLS
-            .contains(&(source.modpack_hash.as_str(), source.content_hash.as_str()));
-    }
-    if target_base.ends_with(CURTAIN) {
-        let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
-        return northstar_friend::NIGHTFALL.contains(&identity)
-            || northstar_friend::VOICES.contains(&identity);
-    }
-    if target_base.ends_with(NIGHTFALL) {
-        return northstar_friend::VOICES
-            .contains(&(source.modpack_hash.as_str(), source.content_hash.as_str()));
+    let mut target_base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
+    let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
+    // Walk consecutive score updates back to the last gameplay change.
+    for (marker, parents) in [
+        (CRESCENDO, &northstar_friend::ENCORE),
+        (ENCORE, &northstar_friend::OVERTURE),
+        (OVERTURE, &northstar_friend::HALLS),
+        (CURTAIN, &northstar_friend::NIGHTFALL),
+        (NIGHTFALL, &northstar_friend::VOICES),
+    ] {
+        if let Some(parent) = target_base.strip_suffix(marker) {
+            if parents.contains(&identity) {
+                return true;
+            }
+            target_base = parent;
+        }
     }
     if target_base.ends_with(FIRST_LIGHT) {
-        let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
         return northstar_friend::FRIEND.contains(&identity)
             || northstar_friend::FRIEND_V02.contains(&identity);
     }
@@ -566,4 +572,40 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         || BATTLES_ARCHIVES.contains(&source.modpack_hash.as_str())
         || GYMS_ARCHIVES.contains(&source.modpack_hash.as_str())
         || MASTERS_ARCHIVES.contains(&source.modpack_hash.as_str())
+}
+
+#[cfg(test)]
+mod tests {
+    use crystal_assets::northstar_friend;
+
+    use super::{CRESCENDO, CompatibleSaveSource, ENCORE, HALLS, HOSTED_SUFFIX, OVERTURE};
+
+    #[test]
+    fn crescendo_accepts_only_exact_audio_ancestors_since_halls() {
+        let target = format!("{HALLS}{OVERTURE}{ENCORE}{CRESCENDO}");
+        for suffix in ["", HOSTED_SUFFIX] {
+            let id = format!("{target}{suffix}");
+            for (release, pairs, accepted) in [
+                (ENCORE, northstar_friend::ENCORE, true),
+                (OVERTURE, northstar_friend::OVERTURE, true),
+                (HALLS, northstar_friend::HALLS, true),
+                (super::LIFELINE, northstar_friend::LIFELINE, false),
+            ] {
+                for (archive, content) in pairs {
+                    let mut source = CompatibleSaveSource {
+                        modpack_id: release.into(),
+                        modpack_hash: archive.into(),
+                        content_hash: content.into(),
+                    };
+                    assert_eq!(
+                        super::is_audio_only_parent(&id, &source),
+                        accepted,
+                        "{release}"
+                    );
+                    source.content_hash.clear();
+                    assert!(!super::is_audio_only_parent(&id, &source));
+                }
+            }
+        }
+    }
 }

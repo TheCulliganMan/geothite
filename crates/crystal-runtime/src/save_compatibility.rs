@@ -102,7 +102,7 @@ fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
         schema_version: u8,
     }
     let header: Header = serde_json::from_slice(bytes).context("save compatibility version")?;
-    if matches!(header.schema_version, 13..=28) {
+    if matches!(header.schema_version, 13..=29) {
         return northstar_journey_save_migration::parse(bytes, target_id);
     }
     if header.schema_version == 12 {
@@ -417,8 +417,8 @@ pub fn prepare_runtime_save_slot(
                 &identity,
                 &source.content_hash,
             )?;
-            // Audio-only revisions can retain a direct parent's script state.
-            // Older checkpoints still need their original migrations.
+            // Consecutive score updates can preserve the original script state.
+            // Earlier gameplay revisions still require their own migrations.
             if northstar_journey_save_migration::is_audio_only_parent(
                 runtime.modpack().id(),
                 source,
