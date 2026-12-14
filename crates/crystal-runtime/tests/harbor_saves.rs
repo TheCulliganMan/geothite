@@ -248,6 +248,30 @@ fn cadence_preserves_the_encore_checkpoint_with_pending_audio() -> Result<()> {
     check_skipped_score_releases("CRYSTAL_ENCORE_TARGET", 2)
 }
 
+#[test]
+#[ignore = "requires matching CRYSTAL_DAYBREAK_PARENT and CRYSTAL_DAYBREAK_TARGET archives"]
+fn daybreak_resumes_screen_door_morning_at_home_with_pending_audio() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_DAYBREAK_PARENT")?;
+    let (assets, target) = load("CRYSTAL_DAYBREAK_TARGET")?;
+    let id = target.modpack().id();
+    let standard = id
+        .strip_suffix("+realtime-clock+player-customization")
+        .unwrap_or(id);
+    assert!(standard.ends_with("+northstar-cadence-v1+northstar-daybreak-v1"));
+    check_sources(&parent, &target)?;
+    let home = "MnWinonaHome1F";
+    let theme = "MUSIC_MN_SCREEN_DOOR";
+    assert_eq!(parent.data().map_music(home)?, Some(theme));
+    resume_music_checkpoint(
+        &parent,
+        assets,
+        target,
+        home,
+        TilePosition::new(6, 5),
+        theme,
+    )
+}
+
 fn check_skipped_score_releases(parent_var: &str, skipped: usize) -> Result<()> {
     let (_, parent) = load(parent_var)?;
     let (assets, target) = load("CRYSTAL_CADENCE_TARGET")?;
@@ -289,14 +313,30 @@ fn resume_lodge_checkpoint(
     assets: AssetRoot,
     target: CrystalRuntime,
 ) -> Result<()> {
-    let hall = "MnMothlightLodge";
-    let music = "MUSIC_MN_MOTHLIGHT_LODGE";
-    assert_eq!(target.data().map_music(hall)?, Some(music));
+    resume_music_checkpoint(
+        parent,
+        assets,
+        target,
+        "MnMothlightLodge",
+        TilePosition::new(13, 28),
+        "MUSIC_MN_MOTHLIGHT_LODGE",
+    )
+}
+
+fn resume_music_checkpoint(
+    parent: &CrystalRuntime,
+    assets: AssetRoot,
+    target: CrystalRuntime,
+    map: &str,
+    tile: TilePosition,
+    music: &str,
+) -> Result<()> {
+    assert_eq!(target.data().map_music(map)?, Some(music));
     for name in parent
         .data()
         .maps
         .keys()
-        .filter(|name| name.as_str() != hall)
+        .filter(|name| name.as_str() != map)
     {
         assert_eq!(
             target.data().map_music(name)?,
@@ -306,19 +346,19 @@ fn resume_lodge_checkpoint(
     }
 
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let root = env::temp_dir().join(format!("lodge-{}-{nonce}", std::process::id()));
+    let root = env::temp_dir().join(format!("music-{}-{nonce}", std::process::id()));
     fs::create_dir(&root)?;
     let slots = TemporarySlots(root);
     let previous = slots.0.join("parent.crystalsave");
     let destination = slots.0.join("target.crystalsave");
     let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
-        hall,
-        TilePosition::new(13, 28),
+        map,
+        tile,
         &parent.audio().music_ids(),
     )?;
     assert_eq!(
         state.script_runtime.current_music.as_deref(),
-        parent.data().map_music(hall)?
+        parent.data().map_music(map)?
     );
     state.script_runtime.waiting_for_sound_effect = true;
     parent.save_game(&previous, state)?;

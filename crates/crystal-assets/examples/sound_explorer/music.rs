@@ -169,7 +169,7 @@ const THEMES: &[Theme] = &[
         name: "Screen Door Morning",
         place: "Homes & farmhouses",
         section: "MN · Interiors",
-        note: "Two knocks. The call leaps to a high E as the bass runs downstairs. The answer catches the tune on the way out.",
+        note: "Two soft knocks over a low G. The tune climbs to a high E, then the lower voice takes it up while the top note lingers.",
     },
     Theme {
         id: "MUSIC_MN_WINDOWS_AT_DAWN",

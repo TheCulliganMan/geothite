@@ -110,30 +110,58 @@ fn gym_leaders_accelerate_and_keep_four_voices_together() -> Result<()> {
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_CADENCE_PARENT and CRYSTAL_CADENCE_TARGET"]
-fn cadence_slows_only_gym_leaders_and_keeps_regular_trainer_music() -> Result<()> {
+fn screen_door_morning_carries_the_tune_between_phrases() -> Result<()> {
+    let tune = WILD_RICE_TUNES
+        .iter()
+        .find(|t| t.id == "MUSIC_MN_SCREEN_DOOR")
+        .context("missing home theme")?;
+    let render = synth::render(&tune.program()?, synth::SynthContext::cartridge()?)?;
+    let pcm = render.downsample();
+    let start = render.loop_samples[&1].div_ceil(2);
+    assert_eq!((start, pcm.len() / 2), (35_441, 1_169_552));
+    for side in 0..2 {
+        assert!(pcm[2 * start + side].abs_diff(pcm[pcm.len() - 2 + side]) < 1_000);
+        // A resting pulse can leave a DC offset. Check the swing within
+        // each 20 ms window so a held voltage cannot hide a dropout.
+        for (index, window) in pcm.chunks_exact(2 * 441).enumerate() {
+            let samples = window[side..].iter().copied().step_by(2);
+            let (low, high) =
+                samples.fold((i16::MAX, i16::MIN), |(lo, hi), s| (lo.min(s), hi.max(s)));
+            assert!(high.abs_diff(low) > 2_048, "dropout at {} ms", index * 20);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_DAYBREAK_PARENT and CRYSTAL_DAYBREAK_TARGET"]
+fn daybreak_changes_only_screen_door_morning_and_keeps_trainer_music() -> Result<()> {
     let read = |key| crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?);
-    let parent = read("CRYSTAL_CADENCE_PARENT")?;
-    let target = read("CRYSTAL_CADENCE_TARGET")?;
+    let parent = read("CRYSTAL_DAYBREAK_PARENT")?;
+    let target = read("CRYSTAL_DAYBREAK_TARGET")?;
     let data = target.data();
     let mut restored = data.clone();
-    let tune = northstar_score::NO_GROUND_GIVEN;
+    let tune = *WILD_RICE_TUNES
+        .iter()
+        .find(|t| t.id == "MUSIC_MN_SCREEN_DOOR")
+        .context("missing home theme")?;
     let index = restored
         .audio
         .iter()
         .position(|a| a.id == tune.id)
-        .context("missing Gym Leader theme")?;
+        .context("missing Screen Door Morning")?;
     let original = &parent.data().audio[index];
     let asset = &mut restored.audio[index];
     assert_eq!(original.id, tune.id);
     assert_ne!(asset.payload_hash, original.payload_hash);
-    assert_eq!(asset.loop_start_sample, Some(141_764));
-    assert_eq!(asset.pcm_frame_count, Some(6_426_628));
+    assert_eq!(asset.loop_start_sample, original.loop_start_sample);
+    assert_eq!(asset.loop_end_sample, original.loop_end_sample);
+    assert_eq!(asset.pcm_frame_count, original.pcm_frame_count);
     check_scene_audio(asset, tune)?;
     asset.clone_from(original);
     assert!(
         &restored == parent.data(),
-        "unexpected change outside the Gym Leader theme"
+        "unexpected change outside Screen Door Morning"
     );
     assert!(target.compiled_audio() == parent.compiled_audio());
     assert_eq!(target.runtime_files().len(), parent.runtime_files().len());
@@ -143,7 +171,7 @@ fn cadence_slows_only_gym_leaders_and_keeps_regular_trainer_music() -> Result<()
         }
     }
 
-    let leader_theme = tune.id;
+    let leader_theme = northstar_score::NO_GROUND_GIVEN.id;
     let mut count = BTreeMap::new();
     for (id, trainer) in &data.trainers.trainers {
         if id.starts_with("MN_") {

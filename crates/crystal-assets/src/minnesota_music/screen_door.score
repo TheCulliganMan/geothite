@@ -1,60 +1,59 @@
-// Screen Door Morning • Winona • G major, straight sixteenths
-// Two knocks. The little climb to the high E is ready before the alarm.
+// Screen Door Morning • Winona • G major
+// Two soft knocks over a held G. The pickup carries into the high E.
 @master 3
 @speed 6
-@drive
-@pulse 1 2
-@mix 10 9 2 0
--:4 D4:2! G4:2 A4:2 B4:2 D5:3 -            | G3:2. -:2 B3:2. -:2 E4:2 D4:2 C4:3 -        | -:4 G2:4 C3:4 D3:3 -               | b...b.....c.g...
+@pulse 2 1
+@mix 9 7 2 0
+-:4 D4:2 G4:2 A4:2 B4:2 D5:4              | G3:4 B3:4 E4:3 D4 C4:4              | G2:8 C3:4 D3:4             | b...b.......c...
 @loop
-// Out the door. The bass runs down five steps as the tune climbs.
+// The call rises while the bass walks downstairs. Let the answer fill each breath.
+@mix 10 7 2 0
 @pulse 2 1
-@mix 10 8 2 0
-- E5:4! D5 B4:2 -:2 A4:3 G4:2 -            | -:3 B3:2. D4 F#4:2 B4:2. -:2 D4:2 B3:2      | G2:6 - G3:3 F#3:2 D3:2 B2:2        | u...c...g.....c.
-B4:3 A4 G4:2 -:2 F#4:4= - D4 E4 F#4        | -:3 D4:2. F#4 A4:2 C5:3~ A4 D4:2 A3:2       | F#2:5 -:2 F#3:3 E3:2 D3:3 -        | u.....c.g..b....
-G4:2 B4:2 D5:3 - E5:2 - G5:3 F#5 E5        | E4:3 B3 D4:3 - G4:3 - D5:2 B4:2             | E2:6 E3:2 G3:4 F#3:2 E3:2          | d...c..ug.....c.
-F#5:5! D5 A4:2 -:4 F#4:2 G4 A4             | A4:4 F#4:3 - D4 E4 F#4 A4 C5:3~ -           | D3:6 -:2 A2:3 C3:2 D3:3            | u.....c.g...b..c
-B4:3 D5 E5:5 - G4:2 B4:2 D5:2              | E4:2. - G4:3 D4:2 E4:3 B3 C4:2 G4:2         | C3:7 - B2:2 C3:4 E3:2              | d...c...g..c....
-A4:3 G4 F#4:3 G4 D5:4! -:2 B4:2            | D4:2. - B3:3 D4:2 G4:2 B4:2 D5:2~ G4:2      | B2:6 D3:2 F#3:4 E3:2 D3:2          | u.....c.g....u..
-C5:3 B4 A4:2 G4:2 A4:3 F#4 D4:2 E4:2       | E4:3 D4 C4:2 B3:2 C4:3 A3 F#3:2 C4:2        | A2:5 B2 C3:2 D3:5 - F#2:2          | d...c..ug.....c.
-G4:6= -:6 D4:2 G4:2                        | B3:2 D4:2 G4:3 A4 B4:3 D5 E5:3~ -           | G2:6 B2:2 D3:3 G3:2 F#3:3          | u.......b.c.g...
+E5:5 D5 B4:4 A4:3 G4:3                    | B3:4 D4:4 G4:3 F#4 D4:2 B3:2        | G2:8 D3:4 B2:4             | u...c...b.....c.
+B4:3 A4 G4:4 F#4:5= D4 E4 F#4             | A3:4 D4:2 F#4:2 A4:4 D4:4           | F#2:8 A2:4 D3:4            | b.....c.....h...
+G4:3 B4 D5:4 E5:3 G5:3 F#5 E5             | B3:4 E4:4 G4:4 B4:4                 | E2:8 B2:4 E3:4             | u...c...b.....c.
+F#5:5 D5 A4:4 -:2 F#4:2 G4 A4             | A4:4 F#4:4 D4:2 E4 F#4 A4:2 C5:2    | D3:8 A2:4 D3:4             | b.....c...h.....
+B4:3 D5 E5:6 G4:2 B4:2 D5:2               | E4:4 G4:4 E4:3 D4 C4:4              | C3:8 G2:4 C3:4             | u...c...b.....c.
+A4:3 G4 F#4:3 G4 D5:6= B4:2               | D4:4 B3:2 D4:2 G4:4 F#4:2 D4:2      | B2:8 D3:4 G3:4             | b.....c.....h...
+C5:3 B4 A4:2 G4:2 A4:4 F#4:2 E4:2         | E4:4 C4:4 D4:3 C4 A3:4              | A2:6 C3:2 D3:6 F#2:2       | u...c...b.....c.
+G4:10= -:2 D4:2 G4:2                      | B3:4 D4:3 G4 A4:2 B4:2 D5:4         | G2:8 B2:4 D3:4             | b.......c...b...
 
-// The answer gets a running start. One long note above it, then a relay.
+// The lower pulse sings the call a second time. Hold the upper voice across it.
+@mix 7 10 2 0
 @pulse 1 2
-@mix 8 10 2 2
-B4:7^ - G5:2. -:2 F#5:2. -:2               | - E4:4! D4 B3:2 -:2 A3:3 G3:2 -             | E3:5 - E2:2 G2:3 B2 C3:2 B2:2      | u...c...g...c...
-C#5:4= B4:2 A4:2 -:3 E5:2 C#5:3            | E4:3 D4 C#4:2 -:2 G4:3 A4 E4:3 -            | A2:5 - A3:2 G3:4 E3:4              | d....c..g..b..c.
--:3 D5:2. - F#5:2 A5:3~ -:5                | F#4:2 A4:2 C#5:3 - D5:2 - F#5:3 E5 D5       | D3:5 -:2 F#3:3 E3:2 C#3:2 B2:2     | u...c..ug.....c.
-G5:4! E5:2 D5:2 B4:3 A4 G4:3 -             | B4:4 G4:2 F4:2 D4:3 C4 B3:3 -               | G2:6 B2:2 D3:4 E3:2 F3:2           | d.....c.g...b.g.
-@mix 10 8 2 0
-E5:3 D5 B4:2 -:2 A4:3 G4 E4:2 G4:2         | G4:3 E4 D4:4 C4:3 B3 G3:2 B3:2              | C3:4 -:2 C4:2 B3:3 G3 E3:2 D3:2    | d...c...g.....c.
-D5:3 B4 G4:2 -:2 F#4:2 G4 A4 B4:3 -        | F#4:3 D4 B3:4 A3:2 B3 C4 D4:3 -             | B2:4 -:2 B3:2 A3:3 F#3 D3:2 B2:2   | u.....c.g..b....
-A4:2 C5:2 E5:4= D5:2 C5 B4 A4:4            | C4:2 E4:2 G4:4 F#4:2 E4 D4 C4:4             | A2:3 B2 C3:2 E3:2 D3:5 - F#2:2     | d...c..ug.....c.
-G4:5! -:3 G4:2 A4:2 B4:2 D5:2              | B3:3 D4 E4:2 G4:2 -:2 D4:2 G4:2 B4:2        | G2:6 -:2 G3:2 F#3:2 E3:2 D3:2      | u...b...c.c.g...
+B4:8= G5:4= F#5:4=                        | E4:5 D4 B3:4 A3:3 G3:3              | E3:8 B2:4 E3:4             | b...h...b.....c.
+C#5:6= B4:2 A4:4 E5:2 C#5:2               | E4:3 D4 C#4:4 G4:3 A4 E4:4          | A2:8 E3:4 G3:4             | u.....c.....h...
+-:2 D5:6 F#5:4 A5:4~                      | F#4:3 A4 C#5:4 D5:3 F#5:3 E5 D5     | D3:8 A2:4 C3:4             | b...h...b.....c.
+G5:4 E5:2 D5:2 B4:4 G4:4                  | B4:4 G4:2 F4:2 D4:3 C4 B3:4         | G2:8 D3:4 F3:4             | u.....c...h.....
+@pulse 2 1
+@mix 10 7 2 0
+E5:3 D5 B4:4 A4:3 G4 E4:2 G4:2            | G4:4 E4:4 C4:4 B3:4                 | C3:8 G2:4 E3:4             | u...c...b.....c.
+D5:3 B4 G4:4 F#4:2 G4 A4 B4:4             | F#4:4 D4:4 A3:3 B3 D4:4             | B2:8 F#3:4 D3:4            | b.....c.....h...
+A4:2 C5:2 E5:4 D5:2 C5 B4 A4:4            | C4:4 G4:4 F#4:4 D4:4                | A2:6 E3:2 D3:6 F#2:2       | u...c...b.....c.
+G4:8= G4:2 A4:2 B4:2 D5:2                 | B3:4 D4:2 E4:2 G4:4 D4:4            | G2:8 B2:4 D3:4             | b.......c...h...
 
-// The view from upstairs. Keep the top voice still as the chords change.
+// Upstairs. The high G floats over the change from E-flat to F.
 @pulse 2 2
-@mix 9 8 3 0
-G5:8^ -:3 F5:2 D5:3                        | -:2 F4 G4 A#4:4 D5:2 A#4:2 G4:2 F4:2        | D#3:10 A#2:2 D3:2 D#3:2            | b.......c.......
-G5:8^ -:3 E5:2 C5:3                        | -:2 G4 A4 C5:4 E5:2 C5:2 A4:2 G4:2          | F3:10 C3:2 D3:2 F3:2               | b.......c.......
-G5:6= F#5:2 E5:3 D5 B4:2 G4:2              | -:2 B3 D4 E4:2 D4:2 G4:3 F#4 E4:2 D4:2      | E3:8 B2:3 D3 E3:2 G3:2             | u.....c.b.......
-A4:6! -:2 C#5:3 B4 A4:2 E4:2               | C#4:4 E4:2 G4:2 E4:3 D4 C#4:2 A3:2          | A2:8 -:2 A3:2 G3:2 E3:2            | u.......b...c.c.
-@pulse 1 2
-@mix 10 8 2 0
-E4:2 G4:2 B4:3 - E5:5! D5 B4:2             | C4:2 E4:2 G4:3 - B4:3 G4 E4:2 D4:2          | C3:6 B2:2 A2:4 B2:2 C3:2           | d...c...g..c....
-D#4:2 G4:2 A4:3 - D5:5! C5 A4:2            | C4:2 D#4:2 G4:3 - A4:3 G4 D#4:2 C4:2        | C3:6 D3:2 D#3:4 C3:2 A2:2          | u.....c.g..c..u.
-D4:2 G4:2 A4:3 B4 D5:2 G5:2 F#5 E5 D5:2    | B3:2 D4:2 E4:3 G4 B4:2 D5:2 C5 B4 A4:2      | B2:4 C3:2 D3:2 E3:4 F#3:2 G3:2     | d...c..ug...c.g.
-A4:5= -:3 D4:2 G4:2 A4 B4 D5:2             | F#4:3 E4 D4:2 C4:2 B3:2 C4:2 D4:3 -         | D3:4 C3:2 B2:2 A2:2 B2:2 C3:2 D3:2 | u...g...c.c.g.b.
-
-// The door swings wide. A higher answer takes the last leap.
+@mix 9 7 2 0
+G5:11= F5:2 D5:3                          | G4:4 A#4:3 D5 A#4:4 G4:2 F4:2       | D#3:8 A#2:4 D#3:4          | b.......c.......
+G5:11= E5:2 C5:3                          | A4:4 C5:3 E5 C5:4 A4:2 G4:2         | F3:8 C3:4 F3:4             | b.......c.......
+G5:6= F#5:2 E5:3 D5 B4:2 G4:2             | B3:4 E4:4 G4:4 D4:4                 | E3:8 B2:4 E3:4             | b.....h.....c...
+A4:8 C#5:3 B4 A4:2 E4:2                   | C#4:4 E4:2 G4:2 E4:4 C#4:4          | A2:8 E3:4 G3:4             | u.......b.....h.
 @pulse 2 1
-@mix 11 9 2 0
-- E5:4! D5 B4:2 -:2 A4:3 G4:2 -            | - B4:4! A4 G4:2 -:2 F#4:3 E4:2 -            | G2:6 - G3:3 F#3:2 D3:2 B2:2        | d...c...g.....c.
-B4:3 A4 G4:2 -:2 F#4:4= - D4 E4 F#4        | G4:3 F#4 E4:2 -:2 D4:4= - A3 B3 D4          | F#2:6 A2:2 D3:3 E3 F#3:3 -         | u.....c.g..b....
-G4:2 B4:2 D5:3 - E5:2 - G5:3 F#5 E5        | E4:2 G4:2 B4:3 - C5:2 - E5:3 D5 C5          | E2:4 E3:3 D3 C3:4 D3:2 E3:2        | d...c..ug.....c.
-A5:4! G5:2 F#5:2 E5:3 D5 A4:3 -            | F#5:4! E5:2 D5:2 C5:3 A4 F#4:3 -            | D3:6 C3:2 B2:3 D3 F#3:4            | d.....c.g...b.g.
-G4:2 B4:2 D5:3 E5 G5:5! E5 D5:2            | E4:2 G4:2 B4:3 C5 E5:5! C5 B4:2             | C3:4 -:2 E3:2 G3:3 E3 D3:2 C3:2    | d...c...g..c....
-B4:3 A4 G4:2 -:2 B4:2 D5:2 F#5:3 -         | D4:3 C4 B3:2 -:2 G4:2 B4:2 D5:3 -           | B2:4 -:2 D3:2 F#3:3 G3 F#3:2 E3:2  | u.....c.g..b..u.
-E5:4! C5:2 A4:2 D5:3 C5 B4:2 A4:2          | C5:4! A4:2 E4:2 A4:3 F#4 D4:2 C4:2          | A2:3 B2 C3:2 E3:2 D3:4 A2:2 F#2:2  | d...c..ug.....c.
-@mix 10 9 2 0
-G4:5= - G4:2 A4:2 B4:2 D5:3 -              | B3:2. -:2 D4:2. -:2 E4:2 D4:2 C4:3 -        | G2:6 -:2 C3:4 D3:3 -               | u...b.....c.g...
+@mix 10 7 2 0
+E4:2 G4:2 B4:4 E5:5 D5 B4:2               | C4:4 E4:4 G4:4 E4:4                 | C3:8 G2:4 C3:4             | u...h...b.....c.
+D#4:2 G4:2 A4:4 D5:5 C5 A4:2              | C4:4 D#4:4 G4:4 D#4:4               | C3:8 G2:4 C3:4             | b.....c.....h...
+D4:2 G4:2 A4:3 B4 D5:2 G5:2 F#5 E5 D5:2   | B3:4 D4:4 G4:4 B4:4                 | B2:8 D3:4 G3:4             | u...c...b.....c.
+A4:8= D4:2 G4:2 A4 B4 D5:2                | F#4:4 E4:2 D4:2 C4:4 F#4:4          | D3:8 A2:4 D3:4             | b.......c...b...
+
+// Home again. The voices meet in thirds, then the pickup leads into the loop.
+@mix 10 8 2 0
+E5:5 D5 B4:4 A4:3 G4:3                    | B4:6 G4:4 F#4:3 E4:3                | G2:8 D3:4 B2:4             | u...c...b.....c.
+B4:3 A4 G4:4 F#4:5= D4 E4 F#4             | G4:4 E4:4 D4:6 B3:2                 | F#2:8 A2:4 D3:4            | b.....c.....h...
+G4:3 B4 D5:4 E5:3 G5:3 F#5 E5             | E4:4 B4:4 C5:3 E5:3 D5 C5           | E2:8 B2:4 E3:4             | u...c...b.....c.
+A5:4 G5:2 F#5:2 E5:3 D5 A4:4              | F#5:4 E5:2 D5:2 C5:4 F#4:4          | D3:8 A2:4 D3:4             | b.....c...h.....
+G4:2 B4:2 D5:3 E5 G5:5 E5 D5:2            | E4:4 B4:4 E5:4 C5:2 B4:2            | C3:8 G2:4 C3:4             | u...c...b.....c.
+B4:3 A4 G4:4 B4:2 D5:2 F#5:4              | D4:4 B3:4 G4:4 D5:4                 | B2:8 D3:4 F#3:4            | b.....c.....h...
+E5:4 C5:2 A4:2 D5:3 C5 B4:2 A4:2          | C5:4 A4:2 E4:2 A4:4 F#4:4           | A2:6 C3:2 D3:6 F#2:2       | u...c...b.....c.
+@mix 9 7 2 0
+G4:4= D4:2 G4:2 A4:2 B4:2 D5:4            | B3:4 D4:4 E4:3 D4 C4:4              | G2:8 C3:4 D3:4             | b...b.......c...

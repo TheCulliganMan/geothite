@@ -70,35 +70,38 @@ pub fn build_northstar_overture_revision(
     )
 }
 
-/// Apply the Cadence arrangement of the Gym Leader theme to both Finale editions.
+/// Replace Screen Door Morning in both Cadence editions without changing map assignments.
 ///
 /// # Errors
 /// Rejects unrecognized parents, missing or unchanged music, invalid loop
 /// points, or differences in the hosted overlay.
-pub fn build_northstar_cadence_revision(
+pub fn build_northstar_daybreak_revision(
     standard: &LoadedCompiledGamePack,
     hosted: &LoadedCompiledGamePack,
 ) -> Result<[CompiledGamePack; 2]> {
     northstar_journey_revision::build_pair(
         standard,
         hosted,
-        northstar_friend::FINALE,
-        30,
-        "northstar-cadence-v1",
+        northstar_friend::CADENCE,
+        31,
+        "northstar-daybreak-v1",
         |pack| {
-            let tune = northstar_score::NO_GROUND_GIVEN;
+            let tune = minnesota_music::WILD_RICE_TUNES
+                .iter()
+                .find(|tune| tune.id == "MUSIC_MN_SCREEN_DOOR")
+                .context("missing Screen Door Morning score")?;
             let index = pack
                 .data
                 .audio
                 .iter()
                 .position(|asset| asset.id == tune.id)
-                .context("missing Finale Gym Leader theme")?;
+                .context("missing Cadence recording of Screen Door Morning")?;
             let previous_hash = pack.data.audio[index].payload_hash.clone();
-            let (start, end) = minnesota_music::install_program(pack, &tune)?;
-            ensure!(start > 0 && start < end, "invalid Gym Leader loop");
+            let (start, end) = minnesota_music::install_program(pack, tune)?;
+            ensure!(start > 0 && start < end, "invalid Screen Door Morning loop");
             ensure!(
                 pack.data.audio[index].payload_hash != previous_hash,
-                "unchanged Gym Leader recording"
+                "unchanged Screen Door Morning recording"
             );
             pack.audio_manifest =
                 ModpackAudioManifest::from_assets(&pack.data.audio, &pack.compiled_audio)?;

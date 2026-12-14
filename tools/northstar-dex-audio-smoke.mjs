@@ -34,8 +34,8 @@ async function checkResume(sounds, press) {
 
 // Compare the actual browser buffer with the pack's stereo i16 checksum.
 // Run the same source through a loop boundary without waiting a minute per song.
-async function checkTrainerMix(sounds, press) {
-  for (const cue of ['SPARK_PLUG', 'WHITECAPS', 'JACKRABBIT', 'SWITCHBACK', 'NO_GROUND_GIVEN']) {
+async function checkGameMixes(sounds, press) {
+  for (const cue of ['SPARK_PLUG', 'WHITECAPS', 'JACKRABBIT', 'SWITCHBACK', 'NO_GROUND_GIVEN', 'SCREEN_DOOR']) {
     const id = 'MUSIC_MN_' + cue;
     await sounds.evaluate(id => select(catalog.find(t => t.id === id), false), id);
     await press(sounds.locator('#play'));
@@ -262,7 +262,7 @@ async function check(mobile) {
       const leader = songs.find(track => track.id === 'MUSIC_MN_NO_GROUND_GIVEN');
       await page.goto(new URL('/#sounds/' + leader.id, base).href);
       await checkDefaultLoop(sounds, press, leader);
-      if (!mobile) await checkTrainerMix(sounds, press);
+      if (!mobile) await checkGameMixes(sounds, press);
     }
     assert.equal(songs.length, overture ? 90 : nightfall ? 84 : firstLight ? 83 : 80);
     assert.ok(songs.every(t => t.id.startsWith('MUSIC_MN_') &&
