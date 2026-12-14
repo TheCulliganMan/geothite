@@ -13,8 +13,8 @@ use super::northstar_lcd::{CREAM, GOLD, MINT, NIGHT, Screen};
 use super::northstar_volume::Model;
 use super::{
     PLAYFIELD_TOP, PokemonPictureMarker, PokemonSpriteSide, RenderedTilesetArt, SOURCE_TILE_SIZE,
-    TILE_SIZE, VisibleOakIntroPhase, VisibleOakIntroSequence, menu_pokemon, northstar_opening,
-    northstar_shore, pokemon_frame_for_art,
+    TILE_SIZE, VisibleOakIntroPhase, VisibleOakIntroSequence, menu_pokemon, northstar_cast,
+    northstar_opening, northstar_shore, pokemon_frame_for_art,
 };
 
 pub(super) struct Portrait {
@@ -152,8 +152,14 @@ impl Portrait {
                 yaw + flit,
             );
         } else {
+            let mut twist = 0.055 * phase.sin();
+            if intro.current_sprite.as_deref() == Some(northstar_cast::TAMARACK) {
+                // Center her gaze on the viewer while her shoulders turn. At
+                // the body's angle the far lens loses a column of the iris.
+                twist -= yaw;
+            }
             self.model
-                .draw_pose(target, 160, [self.left, self.top], yaw, 0.055 * phase.sin());
+                .draw_pose(target, 160, [self.left, self.top], yaw, twist);
         }
     }
 }
@@ -210,4 +216,38 @@ pub(super) fn welcome(
         }
     }
     Ok(lcd.pixels())
+}
+
+#[test]
+fn tamarack_keeps_matching_eyes_through_the_welcome_turn() {
+    use crystal_assets::tamarack_art::Sheet;
+
+    use super::{VisibleOakIntroMode, empty_visible_oak_intro_sequence};
+
+    let sprite = RgbaImage::from_raw(56, 56, Sheet::Portrait.pixels()).expect("trainer portrait");
+    let mut images = Assets::default();
+    let frame = northstar_cast::upload(sprite, 1.0, &mut images);
+    let image = images.get(&frame.handle).expect("uploaded portrait");
+    let mut portrait = Portrait::new(frame.handle.id(), image, false);
+    portrait.still = false;
+    let mut intro = empty_visible_oak_intro_sequence(VisibleOakIntroMode::Intro);
+    intro.current_sprite = Some(northstar_cast::TAMARACK.into());
+    let mut lcd = RgbaImage::new(160, 96);
+    for tick in 0..60 {
+        intro.blink_timer = tick;
+        portrait.draw(&mut lcd, &intro, true);
+        // Each three-pixel iris has a single catchlight and clear space on both sides.
+        for center in [13, 21] {
+            for row in 11..=13 {
+                let y = portrait.top as u32 + row;
+                let x = portrait.left as u32 + center;
+                let white = [x - 2, x - 1, x, x + 1, x + 2].map(|x| lcd.get_pixel(x, y)[2] > 160);
+                assert_eq!(
+                    white,
+                    [true, false, row == 12, false, true],
+                    "eye at {center}, row {row}, tick {tick}"
+                );
+            }
+        }
+    }
 }

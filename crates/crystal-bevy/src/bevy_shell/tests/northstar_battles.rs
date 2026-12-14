@@ -1,4 +1,114 @@
 #[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
+fn regional_battle_portraits_keep_their_silhouettes_in_both_palettes() {
+    use PokemonSpriteSide::{Back, Front};
+
+    let (_, runtime) = winona::load();
+    let root = runtime.materialize_runtime_files().expect("pack artwork");
+    let mut art = RenderedTilesetArt::default();
+    let mut images = Assets::<Image>::default();
+    assert!(
+        runtime
+            .data()
+            .minnesota_dex_members()
+            .any(|id| id == "DRIPTIP")
+    );
+    for id in runtime.data().minnesota_dex_members() {
+        for (side, size) in [(Front, 56_usize), (Back, 48)] {
+            let [normal, shiny] = [false, true].map(|shiny| {
+                let frame = pokemon_frame_for_art(&mut art, &root, id, side, shiny, &mut images)
+                    .unwrap_or_else(|| panic!("missing {id} {side:?}, shiny={shiny}"));
+                assert_eq!(frame.size, Vec2::splat(size as f32));
+                frame.handle
+            });
+            let pixels = |handle: &Handle<Image>| {
+                images
+                    .get(handle)
+                    .expect("portrait")
+                    .data
+                    .as_deref()
+                    .expect("RGBA")
+            };
+            let normal = pixels(&normal).as_chunks::<4>().0;
+            let shiny = pixels(&shiny).as_chunks::<4>().0;
+            assert!(
+                normal.iter().zip(shiny).all(|(a, b)| a[3] == b[3]),
+                "{id} {side:?}"
+            );
+            for right in [false, true] {
+                let at =
+                    |x: usize, y: usize| normal[y * size + if right { size - 1 - x } else { x }];
+                let edge = (0..size)
+                    .find(|&x| (0..size).any(|y| at(x, y)[3] != 0))
+                    .expect("visible portrait");
+                if side == Front {
+                    assert!(edge > 0, "{id} touches the side of the front frame");
+                    continue;
+                }
+                // A straight cut through the body can be outlined in black.
+                // Check the shape as well as any exposed color at the margin.
+                let mut previous = None;
+                let mut straight = 0;
+                let mut exposed = 0;
+                for y in 0..size {
+                    let contour = (0..3).find(|&x| at(x, y)[3] != 0);
+                    straight = if contour.is_some() && contour == previous {
+                        straight + 1
+                    } else {
+                        1
+                    };
+                    previous = contour;
+                    assert!(straight < 8, "{id} flat back at y={y}, right={right}");
+                    let [r, g, b, alpha] = at(edge, y);
+                    if alpha == 0 || [r, g, b] == [0; 3] {
+                        exposed = 0;
+                    } else {
+                        exposed += 1;
+                        assert!(exposed < 5, "{id} back cut at y={y}, right={right}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
+fn driptip_back_has_a_continuous_rock_outline_above_the_command_box() -> anyhow::Result<()> {
+    let (root, runtime) = winona::load();
+    let map = "MnR01C00R00";
+    let foe = &runtime.data().wild_encounters[map]
+        .grass
+        .as_ref()
+        .expect("Route 1 grass")
+        .day[0];
+    let mut controller = keepsakes_tactics::regional_matchup(
+        &root,
+        &runtime,
+        ("DRIPTIP", 20),
+        &["TACKLE"],
+        (map, &foe.species, foe.level, "TACKLE"),
+    )?;
+    controller.press(GameButton::B)?;
+    let mut app = battle_render_regression_app(controller.shell);
+    app.update();
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(world.resource::<BevyRuntimeShell>().last_error, None);
+    let canvas = render_live_battle_canvas_for_test(world, "driptip");
+    save_live_battle_canvas_for_test(world, "driptip.png");
+    let scale = canvas.width() / 160;
+    // The old crop ran straight through the highlight and shadow at x=17.
+    // Follow the left edge to the tip of the shelf and back to the neck.
+    for (y, left) in [(78, 17), (83, 16), (88, 18), (92, 21), (95, 18)] {
+        let pixel = |x| canvas.get_pixel(x * scale, y * scale).0;
+        assert_eq!(pixel(left), [0, 0, 0, 255], "missing outline at y={y}");
+        assert_ne!(pixel(left - 1), pixel(left), "flat edge at y={y}");
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK"]
 fn northstar_transition_covers_both_fields_and_releases_the_slide() -> anyhow::Result<()> {
     use northstar_transition::Cel;

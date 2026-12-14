@@ -63,10 +63,11 @@ the game's full levels.
 
 ### Twelve map themes
 
-Two knocks open **Screen Door Morning** in Winona. The pickup runs down
-D–B–G, three notes that return at the fair and at Lake Itasca. **Grass
-Stains** tosses a quicker tune between the two pulse channels on Route 1.
-The bass keeps running when the drums fall to half time.
+These are the Wild Rice map assignments with the current arrangements.
+The [Overture score](../../../docs/minnesota-score.md#rebuilding-overture)
+uses **Screen Door Morning** in homes and **Along the Fence Line** on Route 2.
+Listen for the two opening knocks in the first tune and the horns changing
+places over the running bass in the second.
 
 Two brushes mark the steps of the Rochester waltz, **Windows at Dawn**.
 In St. Paul the parade takes a turn into a minor-key canon in **Capitol
@@ -76,11 +77,9 @@ in **Five Skips** as a stone skims the water at Grand Marais. **Crown
 of Winter** opens with a minor sixth. Listen for the warmer major sixth
 halfway through, just before the bells start climbing.
 
-In **One More Ride** the
-second pulse climbs behind those falling notes, takes the melody through
-the minor section and trades short calls with the lead. The fast two-step
-plays outdoors at the State Fairgrounds. **The First Mile** stretches the
-same three notes across the bar at Lake Itasca. Listen for the descending
+In **One More Ride** the bass takes over the tune at the top of the wheel.
+**The First Mile** stretches three notes across the bar at Lake Itasca.
+Listen for the descending
 bass under the second phrase and the high answer coming back over the water.
 
 **Lift Bridge Shuffle** opens with a boat's long call and two short ones.
@@ -93,13 +92,13 @@ bass line.
 | Map | Source | Opening | Loop in 22,050 Hz stereo frames |
 | --- | --- | --- | --- |
 | Winona | [Screen Door Morning](../../../crates/crystal-assets/src/minnesota_music/screen_door.score) | 1 bar | [35441, 1169552) |
-| Route 1 | [Grass Stains](../../../crates/crystal-assets/src/minnesota_music/grass_stains.score) | 1 bar | [29534, 974627) |
+| Route 1 | [Along the Fence Line](../../../crates/crystal-assets/src/minnesota_music/grass_stains.score) | 1 bar | [41348, 1033695) |
 | Rochester | [Windows at Dawn](../../../crates/crystal-assets/src/minnesota_music/windows_at_dawn.score) | 1 bar | [48731, 1608134) |
 | St. Paul | [Capitol Steps](../../../crates/crystal-assets/src/minnesota_music/capitol_steps.score) | 1 bar | [41348, 1695260) |
 | Iron Haulage | [Third Shift](../../../crates/crystal-assets/src/minnesota_music/third_shift.score) | 1 bar | [26581, 1089810) |
 | Grand Marais | [Five Skips](../../../crates/crystal-assets/src/minnesota_music/five_skips.score) | 1 bar | [44301, 1461940) |
 | Champion’s room | [Crown of Winter](../../../crates/crystal-assets/src/minnesota_music/crown_of_winter.score) | 1 bar | [47255, 1937440) |
-| State Fairgrounds | [One More Ride](../../../crates/crystal-assets/src/minnesota_music/midway.score) | 1 bar | [22151, 730970) |
+| State Fairgrounds | [One More Ride](../../../crates/crystal-assets/src/minnesota_music/midway.score) | 1 bar | [35441, 1169552) |
 | Lake Itasca | [The First Mile](../../../crates/crystal-assets/src/minnesota_music/first_mile.score) | 1 bar | [44301, 1107530) |
 | Duluth | [Lift Bridge Shuffle](../../../crates/crystal-assets/src/minnesota_music/lift_bridge.score) | 1 bar | [39871, 996777) |
 | Boundary Waters | [Lights Beyond the Pines](../../../crates/crystal-assets/src/minnesota_music/northwind.score) | 1 bar | [35441, 886024) |

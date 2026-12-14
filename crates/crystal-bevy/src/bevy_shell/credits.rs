@@ -2953,21 +2953,22 @@ fn replace_visible_pending_move_learn(runtime_shell: &mut BevyRuntimeShell) -> R
         .pending_move_learn
         .as_ref()
         .context("no pending move learn")?;
-    let move_count = snapshot
+    let learner = snapshot
         .party
         .slots
         .iter()
         .find(|slot| slot.index == pending.party_index)
-        .map(|slot| slot.pokemon.moves.len())
         .with_context(|| {
             format!(
                 "pending move learn party index {} is not in the party",
                 pending.party_index
             )
         })?;
-    if move_slot == move_count {
+    if move_slot == learner.pokemon.moves.len() {
         return decline_visible_pending_move_learn(runtime_shell);
     }
+    // Resolving the move can also evolve and rename its recipient.
+    let recipient_name = &learner.pokemon.nickname;
     record_visible_runtime_action(runtime_shell, format!("move_learn:replace:{move_slot}"))?;
     let outcome = match runtime_shell.shell.replace_pending_move_learn(move_slot) {
         Ok(outcome) => outcome,
@@ -2998,8 +2999,6 @@ fn replace_visible_pending_move_learn(runtime_shell: &mut BevyRuntimeShell) -> R
         Err(error) => return Err(error),
     };
     let resolution = &outcome.resolution;
-    let recipient_name = visible_party_pokemon_name(runtime_shell, resolution.party_index)?;
-    let snapshot = runtime_shell.shell.snapshot()?;
     let replaced_move_name = resolution
         .replaced_move
         .as_deref()
@@ -3018,7 +3017,7 @@ fn replace_visible_pending_move_learn(runtime_shell: &mut BevyRuntimeShell) -> R
     ));
     install_visible_move_learn_result_sequence(
         runtime_shell,
-        &recipient_name,
+        recipient_name,
         Some(&replaced_move_name),
         &resolution.learned_move,
     )?;
@@ -3028,6 +3027,7 @@ fn replace_visible_pending_move_learn(runtime_shell: &mut BevyRuntimeShell) -> R
         runtime_shell,
         outcome.deferred_evolution.as_ref(),
         resolution.party_index,
+        recipient_name,
     )?;
     refresh_visible_battle_scene_after_party_progression(runtime_shell)?;
     set_shell_action_status(
@@ -3042,10 +3042,17 @@ fn replace_visible_pending_move_learn(runtime_shell: &mut BevyRuntimeShell) -> R
 }
 
 fn decline_visible_pending_move_learn(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    let pending = runtime_shell
+        .shell
+        .session()
+        .state()
+        .pending_move_learn
+        .as_ref()
+        .context("no pending move learn")?;
+    let recipient_name = visible_party_pokemon_name(runtime_shell, pending.party_index)?;
     record_visible_runtime_action(runtime_shell, "move_learn:decline")?;
     let outcome = runtime_shell.shell.decline_pending_move_learn()?;
     let resolution = &outcome.resolution;
-    let recipient_name = visible_party_pokemon_name(runtime_shell, resolution.party_index)?;
     runtime_shell.party_move_cursor = None;
     runtime_shell.move_learn_decision_cursor = None;
     runtime_shell.move_learn_decision = None;
@@ -3082,8 +3089,11 @@ fn decline_visible_pending_move_learn(runtime_shell: &mut BevyRuntimeShell) -> R
         runtime_shell,
         outcome.deferred_evolution.as_ref(),
         resolution.party_index,
+        &recipient_name,
     )?;
     refresh_visible_battle_scene_after_party_progression(runtime_shell)?;
+    // The refusal pages already in the queue must precede the next award.
+    battle_reward_dialogue::resume(runtime_shell);
     set_shell_action_status(
         runtime_shell,
         visible_pending_move_learn_resolution_status("DID NOT LEARN", &outcome),
@@ -3121,58 +3131,18 @@ fn push_visible_deferred_evolution_events(
     runtime_shell: &mut BevyRuntimeShell,
     evolution: Option<&crate::core::systems::evolution::EvolutionReport>,
     party_index: usize,
+    recipient_name: &str,
 ) -> Result<()> {
     let Some(evolution) = evolution else {
         return Ok(());
     };
-    let recipient_name = visible_party_pokemon_name(runtime_shell, party_index)?;
     if let Some(target_species) = evolution.target_species.as_ref() {
-        let evolving_message = format!("What? {} is evolving!", recipient_name);
-        let evolved_message = format!(
-            "Congratulations! {} evolved into {}!",
-            recipient_name,
-            crate::core::models::pokemon_species_display_name(target_species)
-        );
-        runtime_shell.battle_messages.push_back(evolving_message.clone());
-        runtime_shell.battle_messages.push_back(evolved_message.clone());
-        let mut pending_move_messages = Vec::new();
-        for learned in &evolution.pending_move_learns {
-            pending_move_messages.extend(visible_pending_move_learn_intro_pages(
-                runtime_shell,
-                &recipient_name,
-                &learned.name,
-            )?);
-        }
-        if evolution.cancel_snapshot.is_some() {
-            runtime_shell.battle_evolution_cancellations.push_back(
-                VisibleEvolutionCancellation {
-                    party_index,
-                    trigger_message: evolving_message.clone(),
-                    evolved_message: evolved_message.clone(),
-                    pending_move_messages,
-                    report: evolution.clone(),
-                    accepted: false,
-                },
-            );
-        }
-        runtime_shell
-            .battle_evolution_cries
-            .push_back((target_species.clone(), evolving_message.clone()));
-        runtime_shell
-            .battle_sounds_after_messages
-            .push_back(("SFX_CAUGHT_MON".to_string(), evolving_message.clone()));
+        battle_reward_dialogue::evolution(runtime_shell, evolution, party_index, recipient_name)?;
         runtime_shell
             .last_audio_events
             .push(format!("deferred evolution evolved {target_species}"));
     }
     for learned in &evolution.pending_move_learns {
-        runtime_shell.battle_messages.extend(
-            visible_pending_move_learn_intro_pages(
-                runtime_shell,
-                &recipient_name,
-                &learned.name,
-            )?,
-        );
         runtime_shell.last_audio_events.push(format!(
             "deferred evolution pending move learn {}",
             learned.name
@@ -3212,12 +3182,14 @@ fn visible_party_pokemon_name(
 ) -> Result<String> {
     runtime_shell
         .shell
-        .snapshot()?
+        .session()
+        .state()
+        .storage
         .party
-        .slots
-        .into_iter()
-        .find(|slot| slot.index == party_index)
-        .map(|slot| slot.pokemon.nickname)
+        .pokemon
+        .get(party_index)
+        .and_then(Option::as_ref)
+        .map(|mon| mon.nickname.clone())
         .with_context(|| format!("party slot {party_index} is missing from visible progression"))
 }
 

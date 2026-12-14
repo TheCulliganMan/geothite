@@ -120,11 +120,14 @@ fn export(
         let audio =
             render_recording(asset, item).with_context(|| format!("render {}", asset.id))?;
         recordings.push((&asset.id, audio));
-        if asset.kind == ModpackAudioKind::Music
-            && let Some(tune) = score::matching(asset)?
-        {
-            item["chart"] = score::chart(&tune)?;
-            charts.push(asset);
+        if asset.kind == ModpackAudioKind::Music {
+            if let Some(tune) = score::matching(asset)? {
+                item["chart"] = score::chart(&tune)?;
+                charts.push(asset);
+            } else {
+                // The listening notes describe the same arrangement as the chart.
+                item["note"] = json!("");
+            }
         }
     }
     let metadata = serde_json::to_string(catalog)?.replace('<', "\\u003c");

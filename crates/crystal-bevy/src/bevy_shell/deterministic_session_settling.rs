@@ -247,6 +247,7 @@ fn cancel_visible_battle_evolution(runtime_shell: &mut BevyRuntimeShell) -> Resu
         .pop_front()
         .expect("checked pending evolution cancellation");
     let source_name = restore_visible_cancelled_evolution(runtime_shell, &mut cancellation)?;
+    battle_reward_dialogue::resume(runtime_shell);
 
     let staged_scenes_aligned =
         runtime_shell.battle_message_scenes.len() == runtime_shell.battle_messages.len();
@@ -287,12 +288,13 @@ fn cancel_visible_battle_evolution(runtime_shell: &mut BevyRuntimeShell) -> Resu
     } else {
         runtime_shell.battle_message_scenes.clear();
     }
+    // Two party members can have the same name and evolution announcement.
     runtime_shell
         .battle_evolution_cries
-        .retain(|(_, trigger)| trigger != &cancellation.trigger_message);
+        .pop_front_if(|(_, trigger)| trigger == &cancellation.trigger_message);
     runtime_shell
         .battle_sounds_after_messages
-        .retain(|(_, trigger)| trigger != &cancellation.trigger_message);
+        .pop_front_if(|(_, trigger)| trigger == &cancellation.trigger_message);
     runtime_shell.last_audio_events.push(format!(
         "battle evolution cancelled party_index={} species={}",
         cancellation.party_index,
@@ -626,24 +628,8 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
                 stats.frames_before_input = 30;
             }
         }
-        if !starts_exp_animation
-            && runtime_shell
-                .battle_fanfare_messages
-                .front()
-                .is_some_and(|fanfare| runtime_shell.battle_messages.front() == Some(fanfare))
-        {
-            if runtime_shell
-                .battle_level_stats
-                .front()
-                .is_some_and(|stats| {
-                    !stats.triggered
-                        && runtime_shell.battle_messages.front() == Some(&stats.trigger_message)
-                })
-            {
-                queue_visible_shell_sound_effect(runtime_shell, "SFX_HIT_END_OF_EXP_BAR")?;
-            }
-            runtime_shell.battle_fanfare_messages.pop_front();
-            queue_visible_shell_sound_effect(runtime_shell, "SFX_DEX_FANFARE_50_79")?;
+        if !starts_exp_animation {
+            battle_reward_dialogue::play_fanfare(runtime_shell)?;
         }
         if starts_exp_animation
             || runtime_shell

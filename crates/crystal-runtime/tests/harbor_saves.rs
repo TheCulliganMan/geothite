@@ -168,7 +168,28 @@ fn halls_reenter_the_eight_gyms_and_preserve_other_checkpoints() -> Result<()> {
 fn nightfall_preserves_the_voices_checkpoint_and_resumes_in_the_lodge() -> Result<()> {
     let (_, parent) = load("CRYSTAL_NIGHTFALL_PARENT")?;
     let (assets, target) = load("CRYSTAL_NIGHTFALL_TARGET")?;
-    check_sources(&parent, &target)?;
+    check_lodge_checkpoint(&parent, assets, target)
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_OVERTURE_PARENT and CRYSTAL_OVERTURE_TARGET archives"]
+fn overture_preserves_the_halls_checkpoint_with_pending_audio() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_OVERTURE_PARENT")?;
+    let (assets, target) = load("CRYSTAL_OVERTURE_TARGET")?;
+    let id = target.modpack().id();
+    let standard = id
+        .strip_suffix("+realtime-clock+player-customization")
+        .unwrap_or(id);
+    assert!(standard.ends_with("+northstar-halls-v1+northstar-overture-v1"));
+    check_lodge_checkpoint(&parent, assets, target)
+}
+
+fn check_lodge_checkpoint(
+    parent: &CrystalRuntime,
+    assets: AssetRoot,
+    target: CrystalRuntime,
+) -> Result<()> {
+    check_sources(parent, &target)?;
     let hall = "MnMothlightLodge";
     let music = "MUSIC_MN_MOTHLIGHT_LODGE";
     assert_eq!(target.data().map_music(hall)?, Some(music));
@@ -186,11 +207,11 @@ fn nightfall_preserves_the_voices_checkpoint_and_resumes_in_the_lodge() -> Resul
     }
 
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let root = env::temp_dir().join(format!("nightfall-{}-{nonce}", std::process::id()));
+    let root = env::temp_dir().join(format!("lodge-{}-{nonce}", std::process::id()));
     fs::create_dir(&root)?;
     let slots = TemporarySlots(root);
-    let previous = slots.0.join("voices.crystalsave");
-    let destination = slots.0.join("nightfall.crystalsave");
+    let previous = slots.0.join("parent.crystalsave");
+    let destination = slots.0.join("target.crystalsave");
     let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
         hall,
         TilePosition::new(13, 28),
@@ -217,7 +238,7 @@ fn nightfall_preserves_the_voices_checkpoint_and_resumes_in_the_lodge() -> Resul
     assert!(crystal_runtime::prepare_runtime_save_slot(
         &target,
         &destination,
-        |_| panic!("the Nightfall slot takes precedence")
+        |_| panic!("the existing slot takes precedence")
     )?);
     assert_eq!(fs::read(&destination)?, current);
     let resumed = RuntimeGameShell::resume_from_save(assets, target, &destination)?;

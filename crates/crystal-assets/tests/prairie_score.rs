@@ -1,15 +1,123 @@
-//! Isolated music routing and preservation checks against the external Wild Rice pack.
+//! Isolated music routing and preservation checks against external Minnesota packs.
 #![cfg(feature = "pack-authoring")]
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result};
 use crystal_assets::modpack::GameDataSet;
-use crystal_assets::{ModpackAudioKind, WILD_RICE_TUNES, northstar_score};
+use crystal_assets::{
+    MinnesotaTune, ModpackAudioAsset, ModpackAudioKind, WILD_RICE_TUNES, northstar_score,
+};
 use crystal_audio::synth;
 use crystal_core::state::GameState;
 use crystal_core::world::encounters::TimeOfDay;
 use crystal_core::world::movement::MovementMode;
+
+#[allow(dead_code)]
+#[path = "../examples/prairie_score/catalog.rs"]
+mod catalog;
+
+#[test]
+#[ignore = "requires CRYSTAL_OVERTURE_PARENT and CRYSTAL_OVERTURE_TARGET"]
+fn overture_only_changes_the_selected_music() -> Result<()> {
+    let read = |key| crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?);
+    let parent = read("CRYSTAL_OVERTURE_PARENT")?;
+    let target = read("CRYSTAL_OVERTURE_TARGET")?;
+    let mut restored = target.data().clone();
+    let added = restored.audio.split_off(parent.data().audio.len());
+    let mut hashes = BTreeSet::new();
+    let album = catalog::tracks()
+        .map(|t| t.cue)
+        .chain(catalog::other_themes());
+    let scores: BTreeMap<_, _> = album.map(|t| (t.id, t)).collect();
+    for &id in crystal_assets::OVERTURE_ARRANGEMENTS {
+        let index = parent
+            .data()
+            .audio
+            .iter()
+            .position(|a| a.id == id)
+            .context("missing Halls cue")?;
+        let original = &parent.data().audio[index];
+        let asset = &mut restored.audio[index];
+        assert_eq!(asset.id, id);
+        assert_ne!(asset.payload_hash, original.payload_hash, "unchanged {id}");
+        check_scene_audio(asset, scores[id])?;
+        assert!(hashes.insert(asset.payload_hash.clone()), "repeated {id}");
+        asset.clone_from(original);
+    }
+    assert!(&restored == parent.data(), "changed Halls data or audio");
+    assert!(target.compiled_audio() == parent.compiled_audio());
+    assert_eq!(target.runtime_files().len(), parent.runtime_files().len());
+    for (name, bytes) in parent.runtime_files() {
+        if name != "data/northstar-save-compatibility.json" {
+            assert!(target.runtime_files().get(name) == Some(bytes), "{name}");
+        }
+    }
+    assert_eq!(added.len(), northstar_score::TRAINER_THEMES.len());
+    for (asset, tune) in added.iter().zip(northstar_score::TRAINER_THEMES) {
+        assert_eq!(asset.id, tune.id);
+        check_scene_audio(asset, tune)?;
+        let start = asset
+            .loop_start_sample
+            .context("missing trainer music loop")?;
+        let end = asset.loop_end_sample.context("missing trainer music end")?;
+        assert!(start > 0 && start < end, "{}", tune.id);
+        assert!(
+            hashes.insert(asset.payload_hash.clone()),
+            "repeated audio for {}",
+            tune.id
+        );
+    }
+    Ok(())
+}
+
+fn check_scene_audio(asset: &ModpackAudioAsset, tune: MinnesotaTune) -> Result<()> {
+    let program = tune.program()?;
+    assert_eq!(asset.kind, ModpackAudioKind::Music);
+    assert_eq!(
+        asset.midi_program.as_ref().context("scene")?.midi_base64,
+        synth::encode_midi(&program)?
+    );
+    let rendered = synth::render(&program, synth::SynthContext::cartridge()?)?;
+    let start = rendered
+        .loop_samples
+        .get(&1)
+        .map(|sample| sample.div_ceil(2));
+    let pcm = rendered.downsample();
+    let hash = pcm
+        .iter()
+        .flat_map(|s| s.to_le_bytes())
+        .fold(2166136261u32, |h, byte| {
+            (h ^ u32::from(byte)).wrapping_mul(16777619)
+        });
+    assert_eq!(asset.payload_hash, Some(format!("{hash:08x}")));
+    assert_eq!(asset.pcm_frame_count, Some(pcm.len() / 2));
+    assert_eq!(asset.loop_start_sample, start);
+    assert_eq!(asset.loop_end_sample, start.map(|_| pcm.len() / 2));
+    if crystal_assets::OVERTURE_ARRANGEMENTS.contains(&tune.id)
+        || northstar_score::TRAINER_THEMES
+            .iter()
+            .any(|t| t.id == tune.id)
+    {
+        let start = start.context("missing Overture loop")?;
+        assert!(start > 0 && start < pcm.len() / 2, "{}", tune.id);
+        assert!(
+            pcm.iter().all(|x| x.unsigned_abs() < 32767),
+            "clipping in {}",
+            tune.id
+        );
+        for side in 0..2 {
+            let step = pcm[2 * start + side].abs_diff(pcm[pcm.len() - 2 + side]);
+            assert!(step < 3000, "loop step {step} in {}", tune.id);
+        }
+    }
+    println!(
+        "{} {hash:08x} frames={} loop={start:?}",
+        tune.id,
+        pcm.len() / 2
+    );
+    Ok(())
+}
 
 #[test]
 #[ignore = "requires CRYSTAL_FIRST_LIGHT_PARENT and CRYSTAL_FIRST_LIGHT_TARGET"]
@@ -367,28 +475,7 @@ fn harbor_preserves_wilds_and_matches_the_explorer() -> Result<()> {
                 .find(|tune| tune.id == asset.id);
             if let Some(tune) = scene {
                 assert!(ice_out);
-                let program = tune.program()?;
-                assert_eq!(asset.kind, ModpackAudioKind::Music);
-                assert_eq!(
-                    asset.midi_program.as_ref().context("scene")?.midi_base64,
-                    synth::encode_midi(&program)?
-                );
-                let rendered = synth::render(&program, synth::SynthContext::cartridge()?)?;
-                let start = rendered
-                    .loop_samples
-                    .get(&1)
-                    .map(|sample| sample.div_ceil(2));
-                let pcm = rendered.downsample();
-                let hash = pcm
-                    .iter()
-                    .flat_map(|s| s.to_le_bytes())
-                    .fold(2166136261u32, |h, byte| {
-                        (h ^ u32::from(byte)).wrapping_mul(16777619)
-                    });
-                assert_eq!(asset.payload_hash, Some(format!("{hash:08x}")));
-                assert_eq!(asset.pcm_frame_count, Some(pcm.len() / 2));
-                assert_eq!(asset.loop_start_sample, start);
-                assert_eq!(asset.loop_end_sample, start.map(|_| pcm.len() / 2));
+                check_scene_audio(asset, tune)?;
                 if tune.id == northstar_score::HEAL.id {
                     let old = parent
                         .data()
@@ -398,11 +485,6 @@ fn harbor_preserves_wilds_and_matches_the_explorer() -> Result<()> {
                         .context("healing")?;
                     assert_eq!(asset.pcm_frame_count, old.pcm_frame_count);
                 }
-                println!(
-                    "{} {hash:08x} frames={} loop={start:?}",
-                    tune.id,
-                    pcm.len() / 2
-                );
             } else {
                 assert!(
                     score.audio.contains(asset),

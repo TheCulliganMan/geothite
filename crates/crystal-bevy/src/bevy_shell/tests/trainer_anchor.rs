@@ -222,73 +222,89 @@ fn trainer_sight_keeps_encounter_music_until_battle_starts() {
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_NORTHSTAR_AUDIO_PACK review candidate"]
-fn trainer_encounter_music_transitions_in_northstar_pack() {
-    let path =
-        PathBuf::from(std::env::var_os("CRYSTAL_NORTHSTAR_AUDIO_PACK").expect("review pack"));
-    let root = AssetRoot::new(path.parent().expect("pack parent"));
-    let loaded =
-        crystal_assets::read_loaded_verified_compiled_game_pack(&path).expect("verified pack");
-    let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded).expect("runtime");
-    let trainer = &runtime.data().trainers.trainers["MN_REED_WINONA"];
-    assert_eq!(trainer.trainer_class, "MN_RIVAL_REED");
-    let encounter_music = trainer.encounter_music.clone();
-    let map = "MnWinonaFieldStation";
-    let script = "MnNSEReedEncounter";
-    let command_index = runtime.data().maps[map].scripts[script]
-        .as_array()
-        .expect("script commands")
-        .iter()
-        .position(|row| row.get("command").and_then(|v| v.as_str()) == Some("startbattle"))
-        .expect("rival startbattle");
-    let mut shell = initialize_bevy_runtime_shell(
-        root,
-        runtime.clone(),
-        BevyShellStart::NewGameAtRuntimeTile {
-            spawn_identifier: runtime.title_new_game_spawn_identifier().expect("spawn"),
-            map_name: map.into(),
-            tile_x: 6,
-            tile_y: 4,
-        },
-        BevyShellConfig {
-            smoke_player_name: Some("CHRIS".into()),
-            ..Default::default()
-        },
-    )
-    .expect("regional shell");
-    complete_visible_smoke_player_name_if_needed(&mut shell, Some("CHRIS")).expect("name");
-    let pokemon = runtime
-        .data()
-        .create_pokemon("CROOKIT", 5, crate::core::models::Dv::default())
-        .expect("regional partner");
-    let state = shell.shell.session_mut().state_mut();
-    assert!(state.storage.party.add_pokemon(pokemon));
-    state.sync_party_from_storage();
-    mark_runtime_snapshot_dirty(&mut shell);
-    shell.pending_audio.clear();
-    shell.audio_source_cache.clear();
-    queue_visible_trainer_encounter_music(&mut shell, &encounter_music).expect("encounter music");
-    let mut app = App::new();
-    app.insert_resource(shell).add_systems(
-        Update,
-        (sync_runtime_battle_music, play_pending_audio).chain(),
-    );
-    app.update();
-    assert_audio_cache_contains_non_silent_pcm(app.world(), 1);
-    {
-        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
-        shell
-            .shell
-            .start_scripted_trainer_battle(map, script, command_index)
-            .expect("rival battle");
+#[ignore = "requires an Overture pack in CRYSTAL_NORTHSTAR_AUDIO_PACK"]
+fn trainer_encounter_music_transitions_in_northstar_pack() -> anyhow::Result<()> {
+    use anyhow::Context;
+
+    let path = PathBuf::from(std::env::var("CRYSTAL_NORTHSTAR_AUDIO_PACK")?);
+    let root = AssetRoot::new(path.parent().context("pack parent")?);
+    let loaded = crystal_assets::read_loaded_verified_compiled_game_pack(&path)?;
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
+    for (id, intro, fight) in [
+        ("MN_R01_T01", "MUSIC_MN_EYES_UP", "MUSIC_MN_SPARK_PLUG"),
+        ("MN_R01_T03", "MUSIC_MN_ON_YOUR_MARK", "MUSIC_MN_JACKRABBIT"),
+        ("MN_R03_T01", "MUSIC_MN_TIGHT_LINE", "MUSIC_MN_WHITECAPS"),
+        ("MN_R05_T01", "MUSIC_MN_LOOSE_ROCK", "MUSIC_MN_SWITCHBACK"),
+        ("MN_REED_WINONA", "MUSIC_MN_REED", "MUSIC_MN_DARE_YOU_TWICE"),
+    ] {
+        // Spawn directly at the encounter. Reed is a scripted battle in the lab.
+        let (map, tile, script, command) = if id == "MN_REED_WINONA" {
+            let map = &runtime.data().maps["MnWinonaFieldStation"];
+            let battle = map
+                .scripted_trainer_battles
+                .iter()
+                .find(|entry| entry.request.trainer_id == id)
+                .context("Reed encounter")?;
+            (
+                map,
+                (6, 4),
+                battle.source_script.as_str(),
+                battle.startbattle_command_index,
+            )
+        } else {
+            let (map, actor) = runtime
+                .data()
+                .maps
+                .values()
+                .find_map(|map| {
+                    let actor = map.objects.iter().find(|actor| actor.script == id)?;
+                    Some((map, actor))
+                })
+                .with_context(|| format!("missing trainer actor for {id}"))?;
+            let (x, y) = (i16::try_from(actor.x)?, i16::try_from(actor.y)?);
+            let tile = [(x - 1, y), (x, y + 1), (x + 1, y), (x, y - 1)]
+                .into_iter()
+                .find(|&at| interior_life::collision(&runtime, map, at) == Some("FLOOR"))
+                .with_context(|| format!("no floor beside {id}"))?;
+            (map, tile, id, 0)
+        };
+        let mut shell = interior_life::fixture(&root, &runtime, &map.id, tile).shell;
+        let partner =
+            runtime
+                .data()
+                .create_pokemon("BIRCHIT", 5, crate::core::models::Dv::default())?;
+        let state = shell.shell.session_mut().state_mut();
+        assert!(state.storage.party.add_pokemon(partner));
+        state.sync_party_from_storage();
         mark_runtime_snapshot_dirty(&mut shell);
+        shell.pending_audio.clear();
+        shell.audio_source_cache.clear();
+        let music = visible_trainer_encounter_music(&shell, id)?;
+        assert_eq!(music, intro, "{id}");
+        queue_visible_trainer_encounter_music(&mut shell, &music)?;
+        let mut app = App::new();
+        app.insert_resource(shell).add_systems(
+            Update,
+            (sync_runtime_battle_music, play_pending_audio).chain(),
+        );
+        app.update();
+        assert_audio_cache_contains_non_silent_pcm(app.world(), 1);
+        {
+            let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+            assert_eq!(shell.active_music.as_deref(), Some(intro), "{id}");
+            shell
+                .shell
+                .start_scripted_trainer_battle(&map.id, script, command)?;
+            mark_runtime_snapshot_dirty(&mut shell);
+        }
+        app.update();
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert!(shell.last_error.is_none(), "{:?}", shell.last_error);
+        assert_eq!(shell.active_music.as_deref(), Some(fight), "{id}");
+        assert!(shell.pending_audio.is_empty());
+        assert_audio_cache_contains_non_silent_pcm(app.world(), 2);
     }
-    app.update();
-    let shell = app.world().resource::<BevyRuntimeShell>();
-    assert!(shell.last_error.is_none(), "{:?}", shell.last_error);
-    assert_eq!(shell.active_music.as_deref(), Some("MUSIC_RIVAL_BATTLE"));
-    assert!(shell.pending_audio.is_empty());
-    assert_audio_cache_contains_non_silent_pcm(app.world(), 2);
+    Ok(())
 }
 
 #[test]

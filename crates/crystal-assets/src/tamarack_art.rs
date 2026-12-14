@@ -87,9 +87,11 @@ impl Sheet {
                 "f6529c37d77a9321aad9cbad30b2eb37388c698316a788cf23888558c124a20f"
                     | "c499bfabc657a452cb7d9039224beb29d261a512b272332be0723cd68030ca14"
             ),
-            (Self::Portrait, None) => {
-                hash == "d366ede8aaaeeed1664e15223a6191a481e6f5f9e589f204c334582528fc7b44"
-            }
+            (Self::Portrait, None) => matches!(
+                hash.as_str(),
+                "d366ede8aaaeeed1664e15223a6191a481e6f5f9e589f204c334582528fc7b44"
+                    | "4003eea330b3bfd2170c4a65bf7c5080416103323a7487c7540d34fc2cb15765"
+            ),
         }
     }
 }

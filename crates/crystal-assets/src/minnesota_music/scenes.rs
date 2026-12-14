@@ -61,6 +61,82 @@ pub const CHALLENGE: MinnesotaTune = MinnesotaTune {
     wave: 2,
 };
 
+/// Tight Line! • Approach for fishers, sailors and swimmers.
+pub const TIGHT_LINE: MinnesotaTune = MinnesotaTune {
+    map: "",
+    id: "MUSIC_MN_TIGHT_LINE",
+    score: include_str!("tight_line.score"),
+    frames_per_tick: 6,
+    lead_duty: 1,
+    answer_duty: 2,
+    wave: 2,
+};
+
+/// Whitecaps • Battle for fishers, sailors and swimmers.
+pub const WHITECAPS: MinnesotaTune = MinnesotaTune {
+    map: "",
+    id: "MUSIC_MN_WHITECAPS",
+    score: include_str!("whitecaps.score"),
+    frames_per_tick: 6,
+    lead_duty: 2,
+    answer_duty: 1,
+    wave: 2,
+};
+
+/// On Your Mark! • Approach for campers, picnickers, bird keepers and bug catchers.
+pub const ON_YOUR_MARK: MinnesotaTune = MinnesotaTune {
+    map: "",
+    id: "MUSIC_MN_ON_YOUR_MARK",
+    score: include_str!("on_your_mark.score"),
+    frames_per_tick: 7,
+    lead_duty: 1,
+    answer_duty: 2,
+    wave: 0,
+};
+
+/// Jackrabbit • Battle for campers, picnickers, bird keepers and bug catchers.
+pub const JACKRABBIT: MinnesotaTune = MinnesotaTune {
+    map: "",
+    id: "MUSIC_MN_JACKRABBIT",
+    score: include_str!("jackrabbit.score"),
+    frames_per_tick: 5,
+    lead_duty: 1,
+    answer_duty: 2,
+    wave: 2,
+};
+
+/// Loose Rock! • Approach for hikers, boarders, skiers and black belts.
+pub const LOOSE_ROCK: MinnesotaTune = MinnesotaTune {
+    map: "",
+    id: "MUSIC_MN_LOOSE_ROCK",
+    score: include_str!("loose_rock.score"),
+    frames_per_tick: 6,
+    lead_duty: 2,
+    answer_duty: 1,
+    wave: 3,
+};
+
+/// Switchback • Battle for hikers, boarders, skiers and black belts.
+pub const SWITCHBACK: MinnesotaTune = MinnesotaTune {
+    map: "",
+    id: "MUSIC_MN_SWITCHBACK",
+    score: include_str!("switchback.score"),
+    frames_per_tick: 5,
+    lead_duty: 2,
+    answer_duty: 1,
+    wave: 3,
+};
+
+/// Overture's trainer scores in listening order.
+pub const TRAINER_THEMES: [MinnesotaTune; 6] = [
+    TIGHT_LINE,
+    WHITECAPS,
+    ON_YOUR_MARK,
+    JACKRABBIT,
+    LOOSE_ROCK,
+    SWITCHBACK,
+];
+
 /// The River Runs Both Ways • Legendary battle.
 pub const LEGENDARY: MinnesotaTune = MinnesotaTune {
     map: "",

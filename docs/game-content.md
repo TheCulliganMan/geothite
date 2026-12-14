@@ -39,7 +39,10 @@ generated sites and binaries external. Set `CRYSTAL_NORTHSTAR_ASSETS` to
 the external directory containing `0.webp` through `3.webp`, `minnesota.mp4`
 and `sounds/index.html`. Alternatively set `CRYSTAL_NORTHSTAR_SOUNDS` to the
 Rust export's `Music and Cry Explorer.html`, with `Recordings/` beside it.
-Use the game-only export for the selected pack. [Nightfall](minnesota-score.md#rebuilding-nightfall)
+Use the game-only export for the selected pack.
+[Overture](minnesota-score.md#rebuilding-overture) builds on the Halls pair
+with 90 songs, 360 isolated parts, 225 cries and 176 effects.
+[Nightfall](minnesota-score.md#rebuilding-nightfall)
 adds the Mothlight Lodge dining room cue for a total of 84 songs, 225 cries,
 176 effects and 336 isolated parts. [First Light](minnesota-score.md#rebuilding-first-light)
 provides 225 cries, 83 songs, 176 effects and four isolated parts per song.
@@ -134,7 +137,7 @@ the one-time opening. Try it on the full mix or isolate the bass first.
 Closing the score restores the repeat setting. The offline player uses the
 same controls and needs the adjacent `Recordings` folder.
 
-For the current player, [build the Nightfall pair](minnesota-score.md#rebuilding-nightfall)
+For the current player, [build the Overture pair](minnesota-score.md#rebuilding-overture)
 and export directly from either resulting game pack. For the earlier
 regional album, choose a fresh external directory for
 `LISTEN` and a new ignored pack path for `SCORE`. Use the original local

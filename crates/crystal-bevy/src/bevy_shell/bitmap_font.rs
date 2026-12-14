@@ -3448,19 +3448,20 @@ fn copy_pokemon_frame_rgba(
     let height = width.min(source.height() as usize);
     let start = source_y * width;
     let pixels = &source.as_raw().as_chunks::<4>().0[start..start + width * height];
-    let indices: Vec<_> = pixels
+    let mut indices: Vec<_> = pixels
         .iter()
         .map(|pixel| pokemon_palette_index(&image::Rgba(*pixel), source_palette))
         .collect();
     // A frame with its own alpha channel already distinguishes paper from
     // white markings. Key only fully opaque frames, before shiny recoloring.
     let clear = pixels.iter().all(|pixel| pixel[3] == 255).then(|| {
-        let paper = |i: usize| indices[i] == 0;
         match side {
             PokemonSpriteSide::Front => {
-                sprite_mask::background(width, height, Some(species), paper)
+                sprite_mask::background(width, height, Some(species), |i| indices[i] == 0)
             }
-            PokemonSpriteSide::Back => sprite_mask::back_background(width, height, species, paper),
+            PokemonSpriteSide::Back => {
+                sprite_mask::back_portrait(width, height, species, &mut indices, 0, 3)
+            }
         }
     });
     for (i, pixel) in target.as_chunks_mut::<4>().0.iter_mut().enumerate() {

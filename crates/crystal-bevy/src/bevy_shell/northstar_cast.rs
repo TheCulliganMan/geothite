@@ -17,7 +17,7 @@ use image::{RgbaImage, imageops};
 
 use super::{Palette, SOURCE_TILE_SIZE, SpriteArt, SpriteFrame, TILE_SIZE};
 
-const TAMARACK: &str = "battle-trainer:mn_prof_tamarack";
+pub(super) const TAMARACK: &str = "battle-trainer:mn_prof_tamarack";
 
 pub(super) use dialogue::Illustration;
 

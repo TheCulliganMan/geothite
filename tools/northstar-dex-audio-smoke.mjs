@@ -155,8 +155,10 @@ async function check(mobile) {
   if (iceOut) {
     const songs = catalog.filter(t => t.kind === 'music');
     const nightfall = songs.some(t => t.id === 'MUSIC_MN_MOTHLIGHT_LODGE');
-    assert.equal(songs.length, nightfall ? 84 : firstLight ? 83 : 80);
-    assert.ok(songs.every(t => t.id.startsWith('MUSIC_MN_') && t.chart));
+    const overture = songs.some(t => t.id === 'MUSIC_MN_JACKRABBIT');
+    assert.equal(songs.length, overture ? 90 : nightfall ? 84 : firstLight ? 83 : 80);
+    assert.ok(songs.every(t => t.id.startsWith('MUSIC_MN_') &&
+      (t.chart || (!overture && t.note === ''))));
     for (const [cue, name, loops] of [
       ['KEEPSAKES_OPENING', 'Ice-Out', false],
       ['FIRST_PAGE', 'First Page', true],
@@ -176,6 +178,14 @@ async function check(mobile) {
         ['FOUR_FRONTS', 'Four Fronts', true],
       ] : []),
       ...(nightfall ? [['MOTHLIGHT_LODGE', 'No One at the Piano', true]] : []),
+      ...(overture ? [
+        ['TIGHT_LINE', 'Tight Line!', true],
+        ['WHITECAPS', 'Whitecaps', true],
+        ['ON_YOUR_MARK', 'On Your Mark!', true],
+        ['JACKRABBIT', 'Jackrabbit', true],
+        ['LOOSE_ROCK', 'Loose Rock!', true],
+        ['SWITCHBACK', 'Switchback', true],
+      ] : []),
     ]) {
       await page.goto(shell + '#sounds/MUSIC_MN_' + cue);
       await sounds.getByRole('heading', {name, exact: true}).first().waitFor();

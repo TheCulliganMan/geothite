@@ -15,20 +15,24 @@ fn main() -> Result<()> {
     let edition = args.next_if(|arg| {
         matches!(
             arg.to_str(),
-            Some("--ice-out" | "--first-light" | "--nightfall")
+            Some("--ice-out" | "--first-light" | "--nightfall" | "--overture")
         )
     });
     let edition = edition.as_ref().and_then(|arg| arg.to_str());
     let paths: Vec<_> = args.map(PathBuf::from).collect();
     let (raw_parent, hosted_parent, donor, raw, hosted) = match (edition, paths.as_slice()) {
-        (Some("--first-light" | "--nightfall"), [standard, browser, raw, hosted]) => {
-            (standard, browser, None, raw, hosted)
-        }
+        (
+            Some("--first-light" | "--nightfall" | "--overture"),
+            [standard, browser, raw, hosted],
+        ) => (standard, browser, None, raw, hosted),
         (None | Some("--ice-out"), [standard, browser, score, raw, hosted]) => {
             (standard, browser, Some(score), raw, hosted)
         }
         _ => anyhow::bail!(
-            "usage: pack_northstar_harbor --nightfall RAW_VOICES HOSTED_VOICES RAW_OUTPUT HOSTED_OUTPUT or --first-light RAW_FRIEND HOSTED_FRIEND RAW_OUTPUT HOSTED_OUTPUT or [--ice-out] RAW_WILDS HOSTED_WILDS SCORE RAW_OUTPUT HOSTED_OUTPUT"
+            "usage: pack_northstar_harbor --overture RAW_HALLS HOSTED_HALLS RAW_OUTPUT HOSTED_OUTPUT \
+             or --nightfall RAW_VOICES HOSTED_VOICES RAW_OUTPUT HOSTED_OUTPUT \
+             or --first-light RAW_FRIEND HOSTED_FRIEND RAW_OUTPUT HOSTED_OUTPUT \
+             or [--ice-out] RAW_WILDS HOSTED_WILDS SCORE RAW_OUTPUT HOSTED_OUTPUT"
         ),
     };
     ensure!(raw != hosted, "choose separate raw and hosted outputs");
@@ -65,7 +69,12 @@ fn main() -> Result<()> {
             .map(|track| track.cue)
             .chain(catalog::other_themes())
             .collect();
-        crystal_assets::build_northstar_first_light_revision(&standard, &browser, &album)?
+        let build = if edition == Some("--overture") {
+            crystal_assets::build_northstar_overture_revision
+        } else {
+            crystal_assets::build_northstar_first_light_revision
+        };
+        build(&standard, &browser, &album)?
     };
     for (pack, path) in editions.into_iter().zip([raw, hosted]) {
         ensure!(!path.try_exists()?, "file exists at {}", path.display());

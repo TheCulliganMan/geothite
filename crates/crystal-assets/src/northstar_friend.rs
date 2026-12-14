@@ -3,6 +3,18 @@
 /// Campaign marker for editions containing the photography trip.
 pub const MANIFEST: &str = "northstar-friend-v1";
 
+/// Halls v01 archive and content hashes, standard followed by hosted.
+pub const HALLS: [(&str, &str); 2] = [
+    (
+        "0f576f1f0bff91942240ebf432e8777ded04a25237c2a07751a43deeede10b93",
+        "201d148a9997709c89a30fac07b2aeddbf9b4ce2d86f19e001e064ed799684c3",
+    ),
+    (
+        "e52dd06de834243c6fac7d0573103ce233618032977029c9d49f25fc44e654c3",
+        "5913b17482978ebc7c40dc8a9603f7be98b20131513907511011f069631fe727",
+    ),
+];
+
 /// Lifeline v01 archive and content hashes, standard followed by hosted.
 pub const LIFELINE: [(&str, &str); 2] = [
     (

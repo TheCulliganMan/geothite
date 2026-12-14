@@ -3,6 +3,7 @@ mod ball_art;
 mod battle_level_up;
 mod battle_move_learning;
 mod battle_panel;
+mod battle_reward_dialogue;
 mod boot_font;
 mod canoe_cast;
 mod canoe_shore;
@@ -147,6 +148,7 @@ use crystal_assets::{
 };
 
 use self::battle_level_up::VisibleBattleLevelStats;
+use self::battle_reward_dialogue::AfterMove;
 use crate::assets::{
     ModpackAudioKind, ModpackAudioPlaybackMode, RuntimeMutationOutcome, RuntimeMutationResult,
     RuntimePendingScriptRequestKind, RuntimeScriptEventQueue, RuntimeScriptRuntimeFlag,
@@ -1508,6 +1510,7 @@ struct BevyRuntimeShell {
     battle_pack_target_mode: Option<BattlePackTargetMode>,
     pack_toss: Option<VisiblePackToss>,
     battle_messages: VecDeque<String>,
+    after_move: VecDeque<AfterMove>,
     battle_text_reveal: Option<VisibleBattleTextReveal>,
     battle_fanfare_messages: VecDeque<String>,
     battle_evolution_cries: VecDeque<(String, String)>,
@@ -9518,6 +9521,7 @@ fn initialize_bevy_runtime_shell(
         battle_pack_target_mode: None,
         pack_toss: None,
         battle_messages: VecDeque::new(),
+        after_move: VecDeque::new(),
         battle_text_reveal: None,
         battle_fanfare_messages: VecDeque::new(),
         battle_evolution_cries: VecDeque::new(),
@@ -10044,10 +10048,14 @@ fn visible_controller_snapshot(
         let mut entries = if let Some(entries) = tower_entries {
             entries
         } else if let Some(battle) = snapshot.battle.as_ref() {
-            if visible_battle_command_animation_active(&runtime_shell) {
+            // The move choice and its result take priority over a staged Shift menu.
+            if visible_battle_command_animation_active(runtime_shell)
+                || runtime_shell.move_learn_result.is_some()
+                || snapshot.pending_move_learn.is_some()
+            {
                 Vec::new()
             } else {
-                visible_battle_command_menu_entries(&snapshot, &runtime_shell, battle)?
+                visible_battle_command_menu_entries(&snapshot, runtime_shell, battle)?
             }
         } else {
             visible_field_command_entries(&snapshot, &runtime_shell)?

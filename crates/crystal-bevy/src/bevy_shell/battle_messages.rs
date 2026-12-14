@@ -5376,8 +5376,7 @@ fn present_visible_trainer_shift_prompt(
     runtime_shell.battle_switch_cursor = None;
     let next_enemy = next_unresolved_trainer_enemy_label(battle)
         .context("trainer Shift prompt requires the next enemy party member")?;
-    runtime_shell
-        .battle_messages
+    battle_reward_dialogue::messages(runtime_shell)
         .push_back(format!("{trainer_name}\nis about to use\n{next_enemy}."));
     runtime_shell.last_audio_events.push(format!(
         "trainer shift switch prompt choices={}",
@@ -6068,7 +6067,7 @@ fn complete_visible_standard_capture(
             "_ContestAlreadyCaughtText",
             Some(&previous_name),
         )?;
-        runtime_shell.battle_messages.extend(
+        battle_reward_dialogue::messages(runtime_shell).extend(
             boundaries
                 .into_iter()
                 .flat_map(|boundary| boundary.details.into_iter()),
@@ -6094,7 +6093,7 @@ fn complete_visible_standard_capture(
             stored.location,
             crate::core::models::CaptureStorageLocation::Pc { .. }
         ) {
-            runtime_shell.battle_messages.push_back(format!(
+            battle_reward_dialogue::messages(runtime_shell).push_back(format!(
                 "{} was\nsent to BILL's PC.",
                 stored.pokemon.nickname
             ));
@@ -6133,8 +6132,7 @@ fn queue_visible_pay_day_payout_for_battle(
         payout = payout.saturating_mul(2).min(0x00ff_ffff);
     }
     if payout > 0 {
-        runtime_shell
-            .battle_messages
+        battle_reward_dialogue::messages(runtime_shell)
             .push_back(format!("{player_name} picked up\n¥{payout}!"));
     }
 }
@@ -6507,7 +6505,7 @@ fn push_visible_battle_reward_events(
     if !outcome.recipient_outcomes.is_empty() {
         let grouped_messages = grouped_battle_experience_messages(&outcome.recipient_outcomes, party_index);
         if let Some(messages) = &grouped_messages {
-            runtime_shell.battle_messages.extend(messages.iter().cloned());
+            battle_reward_dialogue::messages(runtime_shell).extend(messages.iter().cloned());
         }
         for recipient in &outcome.recipient_outcomes {
             let projected = crate::core::systems::battle_rewards::BattleRewardOutcome {
@@ -6553,7 +6551,7 @@ fn push_visible_battle_reward_events(
     }
     let snapshot = runtime_shell.shell.snapshot()?;
     if outcome.experience_awarded > 0 {
-        runtime_shell.battle_messages.push_back(format!(
+        battle_reward_dialogue::messages(runtime_shell).push_back(format!(
             "{} gained\n{} EXP. Points!",
             recipient_name, outcome.experience_awarded
         ));
@@ -6568,7 +6566,7 @@ fn push_visible_battle_reward_events(
             runtime_shell
                 .battle_fanfare_messages
                 .push_back(message.clone());
-            runtime_shell.battle_messages.push_back(message);
+            battle_reward_dialogue::messages(runtime_shell).push_back(message);
         }
         runtime_shell.last_audio_events.push(format!(
             "battle reward level {}->{}",
@@ -6581,7 +6579,7 @@ fn push_visible_battle_reward_events(
         runtime_shell
             .battle_fanfare_messages
             .push_back(message.clone());
-        runtime_shell.battle_messages.push_back(message);
+        battle_reward_dialogue::messages(runtime_shell).push_back(message);
         runtime_shell
             .last_audio_events
             .push(format!("battle reward learned move {move_id}"));
@@ -6593,59 +6591,24 @@ fn push_visible_battle_reward_events(
             .iter()
             .any(|evolution_move| evolution_move.name == learned.name)
     }) {
-        runtime_shell
-            .battle_messages
-            .extend(visible_pending_move_learn_intro_pages(
-                runtime_shell,
-                recipient_name,
-                &learned.name,
-            )?);
+        battle_reward_dialogue::offer(
+            runtime_shell,
+            party_index,
+            recipient_name,
+            &learned.name,
+            None,
+        )?;
         runtime_shell
             .last_audio_events
             .push(format!("battle reward pending move learn {}", learned.name));
     }
     if let Some(target_species) = outcome.evolution.target_species.as_ref() {
-        let species_name = crate::core::models::pokemon_species_display_name(target_species);
-        let evolving_message = format!("What? {} is evolving!", recipient_name);
-        let evolved_message = format!(
-            "Congratulations! {} evolved into {}!",
-            recipient_name, species_name
-        );
-        runtime_shell
-            .battle_messages
-            .push_back(evolving_message.clone());
-        runtime_shell
-            .battle_messages
-            .push_back(evolved_message.clone());
-        let mut pending_move_messages = Vec::new();
-        for learned in &outcome.evolution.pending_move_learns {
-            pending_move_messages.extend(visible_pending_move_learn_intro_pages(
-                runtime_shell,
-                recipient_name,
-                &learned.name,
-            )?);
-        }
-        runtime_shell
-            .battle_messages
-            .extend(pending_move_messages.iter().cloned());
-        if outcome.evolution.cancel_snapshot.is_some() {
-            runtime_shell
-                .battle_evolution_cancellations
-                .push_back(VisibleEvolutionCancellation {
-                    party_index,
-                    trigger_message: evolving_message.clone(),
-                    evolved_message: evolved_message.clone(),
-                    pending_move_messages,
-                    report: outcome.evolution.clone(),
-                    accepted: false,
-                });
-        }
-        runtime_shell
-            .battle_evolution_cries
-            .push_back((target_species.clone(), evolving_message.clone()));
-        runtime_shell
-            .battle_sounds_after_messages
-            .push_back(("SFX_CAUGHT_MON".to_string(), evolving_message.clone()));
+        battle_reward_dialogue::evolution(
+            runtime_shell,
+            &outcome.evolution,
+            party_index,
+            recipient_name,
+        )?;
         runtime_shell
             .last_audio_events
             .push(format!("battle reward evolved {target_species}"));

@@ -105,9 +105,9 @@ fn painted_portrait_uses_the_side_palette_then_normal_ink_zero() {
     let path = "gfx/pokemon/dewdant/front.png";
     let mut image = RgbaImage::from_pixel(2, 2, Rgba([255, 0, 0, 255]));
     image.put_pixel(0, 0, Rgba([0, 255, 0, 255]));
-    let mask = |files: &BTreeMap<String, Vec<u8>>| {
+    let mut mask = |files: &BTreeMap<String, Vec<u8>>| {
         PaintedRenderer::from_pack_assets(files)
-            .portrait_background(path, &image, false)
+            .portrait_background(path, &mut image, false)
             .expect("opaque portrait")
     };
     let mut files = BTreeMap::new();

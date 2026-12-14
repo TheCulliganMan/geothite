@@ -37,7 +37,7 @@ pub(super) const TUNES: [Tune; 12] = [
         map: "MnR01C00R00",
         id: "MUSIC_MN_GRASS_STAINS",
         score: include_str!("grass_stains.score"),
-        frames_per_tick: 9,
+        frames_per_tick: 7,
         lead_duty: 1,
         answer_duty: 2,
         wave: 2,

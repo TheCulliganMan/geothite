@@ -26,7 +26,10 @@ The title has its own track, **Headwaters**. Search for **Reed** to hear
 | Lighthouse and artist’s house | Harbor Lights |
 | Mothlight Lodge dining room | No One at the Piano |
 | Elite Four | Four Fronts |
-| Trainer approaches | Eyes Up and Across the Tracks |
+| Fishers, sailors and swimmers | Tight Line! → Whitecaps |
+| Hikers, boarders, skiers and black belts | Loose Rock! → Switchback |
+| Campers, picnickers, bird keepers and bug catchers | On Your Mark! → Jackrabbit |
+| Other regular trainers | Eyes Up or Across the Tracks → Spark Plug |
 | Legendary battles | The River Runs Both Ways |
 | Healing machine | Right as Rain |
 | Credits and final card | Long Way Home, then Leave the Porch Light On |
@@ -50,6 +53,47 @@ notes. The four part buttons isolate each instrument at the current position.
 The player disables parts that rest throughout the piece. **Loop start** skips
 the pickup. **Hear loop** auditions the seam. The film and healing tracks
 play once in the game, so their scores omit the two loop controls.
+
+## Rebuilding Overture
+
+Overture adds three trainer approaches and three battles to Halls. The
+approach has its own loop while the trainer walks or waits for dialogue.
+The battle starts with a new pickup. Listen for the same octave jump in
+**On Your Mark!** and **Jackrabbit**, the rolling whistle in **Tight Line!**
+and **Whitecaps**, and the falling notes in **Loose Rock!** and **Switchback**.
+Older packs keep their original cue choices.
+
+The two horns trade the melody on Routes 1, 2, 6, 7, 9 and 15. The other
+new arrangements cover Winona, its river mouth, prairie towns, Lake Street,
+the fair, the grain elevator, homes, kitchens and clinics. The map assignments
+stay the same. When exporting an older recording whose score has changed,
+the Explorer omits the current arrangement's chart, parts and listening notes.
+
+Use matching standard and hosted Halls v01 packs. Choose two new ignored
+output paths and an empty listening directory outside the checkout.
+
+```sh
+cargo build --locked -p crystal-assets --features pack-authoring --bin pack_northstar_harbor --example sound_explorer
+target/debug/pack_northstar_harbor --overture "$HALLS" "$HOSTED_HALLS" "$RAW" "$HOSTED"
+target/debug/examples/sound_explorer --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
+```
+
+The linked edition has 90 songs, 360 isolated parts, 225 cries and 176 effects.
+Keep the HTML and its Recordings directory together. Use a client built with
+the Overture trainer routing and save migration.
+
+Set `CRYSTAL_OVERTURE_PARENT` and `CRYSTAL_OVERTURE_TARGET` to each matching
+pair in turn. The first test checks the changed recordings against the
+scores, both ends of every loop, and the remaining data against Halls. The
+second checks a save with a pending sound. Set `CRYSTAL_NORTHSTAR_AUDIO_PACK`
+to the Overture pack for the isolated trainer checks.
+
+```sh
+cargo test --locked -p crystal-assets --test prairie_score -- --ignored overture_
+cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored overture_
+cargo test --locked -p crystal-assets --example sound_explorer -- --include-ignored
+RUST_MIN_STACK=67108864 cargo test --locked -p crystal-bevy --lib -- --ignored trainer_encounter_music_transitions_in_northstar_pack
+```
 
 ## Rebuilding Nightfall
 

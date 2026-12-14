@@ -1163,10 +1163,15 @@ impl PaintedRenderer {
     }
     // Match the graphical renderer on the single displayed frame. Later
     // animation frames can have different masks, even within the same PNG.
-    fn portrait_background(&self, path: &str, image: &RgbaImage, back: bool) -> Option<Vec<bool>> {
+    fn portrait_background(
+        &self,
+        path: &str,
+        image: &mut RgbaImage,
+        back: bool,
+    ) -> Option<Vec<bool>> {
         let width = image.width() as usize;
         let height = width.min(image.height() as usize);
-        let pixels = &image.as_raw().as_chunks::<4>().0[..width * height];
+        let pixels = &mut image.as_mut().as_chunks_mut::<4>().0[..width * height];
         if pixels.iter().any(|pixel| pixel[3] != 255) {
             return None;
         }
@@ -1177,11 +1182,13 @@ impl PaintedRenderer {
         let palette = self
             .character_palette(path)
             .or_else(|| self.read_palette(&format!("gfx/pokemon/{}/normal.gbcpal", species?)));
-        let paper = palette.map_or([255; 3], |inks| inks[0]);
-        let matches = |i: usize| pixels[i][..3] == paper;
+        let [r, g, b] = palette.map_or([255; 3], |inks| inks[0]);
+        let paper = [r, g, b, 255];
+        let matches = |i: usize| pixels[i] == paper;
         Some(if let Some(id) = species {
             if back {
-                sprite_mask::back_background(width, height, id, matches)
+                let [r, g, b] = palette.map_or([0; 3], |inks| inks[3]);
+                sprite_mask::back_portrait(width, height, id, pixels, paper, [r, g, b, 255])
             } else {
                 sprite_mask::background(width, height, Some(id), matches)
             }
@@ -1196,16 +1203,18 @@ impl PaintedRenderer {
         }
         let key = (path.to_owned(), back);
         if !self.sprites.contains_key(&key) {
-            let sprite = self.character_art(path).map(|(image, full_color)| Sprite {
-                size: image.width().min(image.height()),
-                width: image.width(),
-                background: if full_color {
-                    None
-                } else {
-                    self.portrait_background(path, &image, back)
-                },
-                pixels: image.into_raw(),
-            });
+            let sprite = self
+                .character_art(path)
+                .map(|(mut image, full_color)| Sprite {
+                    size: image.width().min(image.height()),
+                    width: image.width(),
+                    background: if full_color {
+                        None
+                    } else {
+                        self.portrait_background(path, &mut image, back)
+                    },
+                    pixels: image.into_raw(),
+                });
             self.sprites.insert(key.clone(), sprite);
         }
         let sprite = &self.sprites[&key];

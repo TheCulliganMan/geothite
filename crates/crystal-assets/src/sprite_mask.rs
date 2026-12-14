@@ -1,5 +1,6 @@
 //! Transparency for portraits whose background and white details share an ink.
 
+mod back_edges;
 mod pokemon;
 mod trainers;
 
@@ -143,18 +144,26 @@ pub fn background(
     clear
 }
 
-/// Returns the background of a cropped Pokémon back picture. Preserves white
-/// tails and markings which reach the crop without closing real openings.
-pub fn back_background(
+/// Masks a back portrait and closes cropped side contours with its outline ink.
+/// White tails and markings that reach the bottom stay visible. Pass one
+/// opaque, row-major frame before recoloring and the lowercase species token.
+///
+/// # Panics
+/// Panics if the frame length differs from `width * height`.
+pub fn back_portrait<T: Copy + Eq>(
     width: usize,
     height: usize,
     species: &str,
-    matches_background: impl Fn(usize) -> bool,
+    pixels: &mut [T],
+    paper: T,
+    outline: T,
 ) -> Vec<bool> {
+    assert_eq!(pixels.len(), width * height);
+    let matches_background = |i: usize| pixels[i] == paper;
     if (width, height) != (48, 48) {
         return mask(width, height, &[], &[], &[], matches_background);
     }
-    let hash = fingerprint(width, height, &matches_background);
+    let hash = fingerprint(width, height, matches_background);
     let mut clear = mask(
         width,
         height,
@@ -164,6 +173,7 @@ pub fn back_background(
         matches_background,
     );
     pokemon::restore_ink(species, width, hash, &mut clear);
+    back_edges::finish(species, hash, &mut clear, |i| pixels[i] = outline);
     clear
 }
 
@@ -242,7 +252,7 @@ fn mask(
 
 #[cfg(test)]
 mod tests {
-    use super::{back_background, background};
+    use super::{back_portrait, background};
 
     #[test]
     fn a_redrawn_portrait_can_put_white_ink_in_a_former_gap() {
@@ -262,15 +272,17 @@ mod tests {
             let (x, y) = (i % 48, i / 48);
             x == 0 || ((8..18).contains(&x) && y >= 37) || x == 25 && y >= 43
         };
-        let mask = back_background(48, 48, "birchit", white);
+        let mut pixels: Vec<_> = (0..48 * 48).map(white).collect();
+        let mask = back_portrait(48, 48, "birchit", &mut pixels, true, false);
         assert!(!mask[37 * 48 + 8]);
         assert!(!mask[47 * 48 + 17]);
         assert!(mask[47 * 48 + 25]);
         assert!(mask[47 * 48]);
         // A front view, an unrelated drawing, or a changed area must not match.
         assert!(background(48, 48, Some("birchit"), white)[47 * 48 + 8]);
-        assert!(back_background(48, 48, "other", white)[47 * 48 + 8]);
-        let changed = back_background(48, 48, "birchit", |i| white(i) && i != 37 * 48 + 8);
+        assert!(back_portrait(48, 48, "other", &mut pixels, true, false)[47 * 48 + 8]);
+        pixels[37 * 48 + 8] = false;
+        let changed = back_portrait(48, 48, "birchit", &mut pixels, true, false);
         assert!(changed[47 * 48 + 8]);
     }
 

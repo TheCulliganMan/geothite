@@ -1,40 +1,45 @@
-// Along the Fence Line • Prairie Farm Road • A Mixolydian • 9 frames.
-// A low guitar plays a bar by itself. A long vocal comes in a half beat late.
-@pulse 1 1
-@mix 10 9 2 2
--:16                                    | A3:3! E4 B3 C#4:2 - A3:3 E4 G4:2 E4:2 | -:16                          | ................
-@loop
-@pulse 1 2
+// Along the Fence Line • Prairie Farm Road • D Lydian, 7 frames.
+// The lower horn calls down the line. The upper one gathers speed on the snare roll.
+@drive
+@master 3
+@pulse 3 2
 @mix 11 8 2 2
--:2 A4:6= G4:2 E4:4 D4:2                | A3:3 E4 C#4:2 A3:2 -:2 E4:2 C#4:4    | - A2:5 -:2 E3:4 G3:2 E3:2     | d...c...n.....c.
-E4:8~ -:6 E4:2                          | A3:3 D4 F#4:2 D4:2 -:2 D4:2 E4:2 F#4:2 | D3:6 A2:2 C3:4 D3:4           | d.....c.g...u...
--:2 A4:6= G4:2 E4:4 D4:2                | A3:3 E4 C#4:2 A3:2 -:2 E4:2 C#4:4    | A2:6 -:2 E3:4 G3:2 E3:2       | d...c...n.....c.
-B4:6 A4:2 G4:4 -:4                      | G3:4 D4:4 B3:2 D4:2 G4:2 A4:2        | G2:6 D3:2 B2:4 G2:4           | d.....c.g...u.c.
-F#4:3 E4 D4:4 A4:6 F#4:2                | A3:4 D4:4 -:4 D4:2 A3:2              | D3:6 A2:2 F#2:4 A2:4          | d...c...n.....c.
-E4:6 C#4:2 A3:6 -:2                     | -:2 A3:2 C#4:4 -:2 C#4:2 E4:2 F#4:2  | C#3:6 E3:2 A2:4 C#3:4         | d.....c.g...u...
-D4:4 E4:2 F#4:2 G4:4 B4:2 A4:2          | B3:2 D4:2 -:4 B3:2 E4:2 D4:4         | B2:6 F#2:2 E3:4 D3:4          | d...c...n...u...
-A4:8= -:4 E4:2 F#4:2                    | C#4:4 E4:2 C#4:2 A3:2 B3:2 C#4:2 D4:2 | A2:6 E3:2 A3:4 -:4            | d.......g...c...
+D5:3! A4 D5:2 E5:2 C#5:3 B4 A4:2 E4 -      | A4:3! G#4 E4:2 D4:2 G4:3 E4 C#4:3 -   | -:4 F#3:2 E3:2 A2:3 E3 C#3:3 -  | d...n..gu..gng..
+@loop
+// Each post casts a shorter shadow. The first note lands a tick before the bass and kick.
+@pulse 3 2
+@mix 11 8 2 2
+A4:3~ G#4 E4:2 D4:2 -:2 A4:2 C#5:4  | -:2 C#4:2. - F#4:3 E4 F#4 A4:2 F#4:3 - | - D3:4 A2:2 D3 F#3:3 - E3:2 D3:2 | .uc.n..cd..ungc.
+B4:2 G#4:5= - C#5:2 B4:2 E5:3 -     | E4:3 - B3:2 E4 G#4:3 - E4:2 B3:2 -   | C#3:3 -:2 G#3:2 E3 C#3:4 - B2:3  | d..gn.c.d.u.n.c.
+A4:3! G#4 E4:2 D4:2 -:2 F#4:2 A4:4  | -:2 D4:2. - F#4:3 D4 E4 F#4:2 D4:3 - | B2:5 F#3:2 A3:2 - B2:3 C#3 D3:2 | d.c.n..cu...n.gc
+G#4:2 E4:4 -:2 C#4 E4 G#4 B4 A4:4   | C#4:2 B3:2 - E4:2 C#4:3 E4:2 C#4:2 E4:2 | A2:3 - C#3:2 E3:4 - G#3:2 E3:3 | u...n.c.d..cn.gu
+B4:3! C#5 D5:5 - B4:2 A4:2 G4:2      | - D4:3 F#4:2 -:2 G4:2. D4 E4 B3:4    | G2:5 D3:2 F#3 G3:3 - D3:2 G2:2 | d.c.n..cd..ug.c.
+A4:3! B4 C#5:5 - A4:2 G4:2 F#4:2     | - C#4:3 E4:2 -:2 F#4:2. C#4 D4 A3:4  | F#2:3 -:2 C#3 E3:3 F#3:2 - A2:4 | d..gn.c.d.u.n.c.
+E4:2 G4 B4 E5:4! D5:2 C#5 A4 B4:3 -  | B3:2 E4:3 G4 B4:2 - C#4:3 G4:2 E4:2  | E2:3 B2 E3:3 F#3 A2:4 - E3:3   | d..un.c.d...n.c.
+A4:7= - E4 F#4 A4 C#5 E5:2 -:2      | F#4:3 D4 E4:2 A3:3 - A4:3 G#4 E4:2   | D3:5 - A2:2 C#3:3 - E3:2 C#3:2 | d...n...u..gn.gg
 
-// The hayloft • sing over the bar lines, then answer from the low strings.
+// Seen through the gaps. The answer becomes the tune, with two blinking notes above it.
+@pulse 0 2
+@mix 8 11 2 3
+- E5:2. -:3 C#5:2. -:4 F#5:2. -:2  | F#4:4 D4:2 E4 F#4 A4:5= - F#4:2      | B2:7 - D3:3 E3 F#3:2 B2:2      | d..c..u.n...g.g.
+- E5:2. -:3 C#5:2. -:4 E5:2. -:2   | E4:4 C#4:2 E4 F#4 G#4:3 F#4 E4:3 -  | A2:5 C#3 E3:2 A3:3 - E3:4      | u..cg.c.n.c..ugn
+- D5:2. -:3 B4:2. -:4 F#5:2. -:2   | D4:4 B3:2 D4 E4 F#4:5= - D4:2       | G2:7 - B2:3 C#3 D3:2 F#3:2     | d..c..u.n...g.g.
+D5:2. - G#4:2. -:3 B4 C#5 D5:2 F5:4 | B3:2 D4:3 - F4:2 G#4:3 F4 D4:2 C#4:2 | G#2:3 B2 D3:3 - C#3:4 G#2:3 - | u.c.g..ud...n..g
 @pulse 2 1
 @mix 10 9 2 0
-C#5:6 A4:2 B4:4 C#5:4                   | F#3:4 A3:4 C#4:4 E4:4                | F#2:4 C#3:4 F#3:4 C#3:4       | u...c...g.....c.
-D5:8~ -:8                               | F#4:4 A4:4 F#4:3 E4 D4:2 A3:2        | D3:6 E3:2 F#3:4 A2:4          | u.....c.g...b...
-C#5:6 A4:2 B4:4 C#5:4                   | E4:4 C#4:4 E4:4 G4:4                 | A2:4 E3:4 C#3:4 A2:4          | u...c...g.....c.
-B4:8= A4:2 G4:4 -:2                     | G4:4 D4:4 B3:4 D4:4                  | G2:6 A2:2 B2:6 A2:2           | u.....c.g...u...
-F#4:3 G4 A4:4 D5:6 A4:2                 | D4:6 F#4:2 -:4 F#4:2 E4:2            | D3:4 A2:4 F#2:4 D3:4          | d...c...n.....c.
-C#5:6 B4:2 A4:4 -:4                     | E4:4 G4:4 -:2 E4:2 C#4:2 A3:2        | C#3:4 E3:4 A2:4 G2:4          | d.....c.g...u...
-B4:4 F#4:4 E4:2 D4:4 C#4:2              | D4:6 A3:2 B3:4 A3:4                  | B2:6 F#2:2 B2:4 D3:4          | d.......n...u.c.
-B3:6= -:6 E4:2 F#4:2                    | G#3:4 B3:2 D4:2 E4:6 -:2             | E2:6 B2:2 E3:4 -:4            | d...c...n......g
+F#5:7! E5 C#5:3 A4 B4:2 C#5:2       | F#3 A3 C#4 E4 F#4:2 -:2 A3 C#4 E4 F#4 A4:4 | F#2:5 - E3:2 C#3:5 F#3:3  | d..gu..cn...u.c.
+B4:6 G#4:2 E4:3 F#4 G#4:2 B4:2      | E3 G#3 B3 C#4 E4:2 -:2 G#3 B3 C#4 E4 G#4:4 | E2:5 - C#3:2 B2:4 C#3:2 E3:2 | u..c..u.n..c..g.
+C#5:5 B4 A4:2 F#4:2 E4:2 D4:4       | D3 F#3 A3 C#4 D4:2 -:2 F#3 A3 C#4 D4 F#4:4 | D2:5 - A2:2 D3:3 C#3 B2:4   | d..gu..cn...u.c.
+B3:3 E4 A4:3 B4 G#4:4 -:2 E5:2.     | A3:4 B3:3 F#4 E4:3 D4 C#4:2 B3:2     | E2:3 B2 D3:2 E3:2 E2:3 - G#2:3 - | u...c..gn..gn.gg
 
-// Return • the guitar threads the ascending answer through a held A.
-@pulse 1 2
+// The two lines cross. A different note under each A changes its color.
+@pulse 3 2
 @mix 11 8 2 2
--:2 A4:6= G4:2 E4:4 D4:2                | A3:3 E4 C#4:2 A3:2 -:2 E4:2 C#4:4    | A2:6 -:2 E3:4 G3:2 E3:2       | d...c...n.....c.
-E4:8~ -:6 E4:2                          | A3:3 D4 F#4:2 D4:2 -:2 D4:2 E4:2 F#4:2 | D3:6 A2:2 C3:4 D3:4           | d.....c.g...u...
--:2 A4:10= B4:2 C#5:2                   | A3:3 E4 C#4:2 A3:2 C#4:2 D4:2 E4:2 G4:2 | A2:6 -:2 E3:4 G3:2 E3:2       | d...c...n.....c.
-D5:6 C#5:2 B4:4 G4:4                    | G4:4 A4:4 G4:4 D4:4                  | G2:6 D3:2 B2:4 G2:4           | d.....c.g...u.c.
-F#4:3 E4 D4:4 A4:6 F#4:2                | A3:4 D4:4 -:4 D4:2 A3:2              | D3:6 A2:2 F#2:4 A2:4          | d...c...n.....c.
-E4:6 C#4:2 A3:6 -:2                     | -:2 A3:2 C#4:4 -:2 C#4:2 E4:2 F#4:2  | C#3:6 E3:2 A2:4 C#3:4         | d.....c.g...u...
-D4:4 E4:2 F#4:2 G4:4 E4:4               | B3:2 D4:2 -:4 B3:2 E4:2 D4:4         | B2:6 F#2:2 E3:4 D3:4          | d...c...n...u...
-A4:9= -:7                               | C#4:3 E4 C#4:2 A3:2 -:2 E4:2 G4:2 E4 - | A2:5 - E3:2 D3:4 G2:3 -       | d.....c.g...u...
+A4:3! G#4 E4:2 D4:2 -:2 A4:2 C#5:4  | F#4:2 E4:2 C#4:2 A3:2 F#4 G#4 A4:2 E4:4 | D3:4 - A2:2 D3 F#3:3 - E3:2 D3:2 | d.c.n..cd..ug.c.
+B4:2 G#4:5= - C#5:2 B4:2 E5:3 -     | - E4:3 B3 C#4 E4 F#4 G#4:2 F#4:2 B4:4 | D3:3 - B2:3 D3 E3:3 G#3 B2:4   | d..gn.c.d.u.n.c.
+A4:3! G#4 E4:2 D4:2 F#4 A4 B4 C#5 E5:4 | F#4:2 E4:2 C#4:2 A3:2 D4:3 E4 B4:4 | B2:5 F#3:2 A3:2 - B2:3 C#3 D3:2 | d.c.n..cu...n.gc
+F#5:3! E5 C#5:4 - A4:2 B4 C#5:2 E5:2 | A4:3 G#4 E4:3 C#4 A3 C#4 E4 G#4 A4:4 | A2:3 - E3:3 G#3 A3:3 - G#3:2 E3:2 | u...n.c.d..cn.gu
+D5:4 B4:2 G4:2 C#5:4 A4:2 F#4:2     | B3 D4 F#4 G4 B4:4 A3 C#4 E4 F#4 A4:4 | G2:5 - D3:2 F#2:5 - C#3:2      | d.c.n..cd...n..c
+B4:4 G4:2 E4:2 A4:3 G4 F#4:2 D4:2   | G3 B3 D4 E4 G4:4 F#3 A3 C#4 D4 E4:4  | E2:5 - B2:2 D2:3 A2 D3:2 F#3:2 | d.c.n..cu..gn...
+C#4 E4 G#4 B4 E5:5^ - C#5:2 B4:4    | G#3:3 B3 E4:4 - B3 D4 E4 G#4:3 -    | C#3:4 E3:2 G#3:2 B2:3 - D3:2 B2:2 | d...g..ud.c.n.g.
+A4:2 E5:3 D5 E5:2 C#5:3 B4 A4:2 E4 - | E4:3 C#4 A3:2 E4:2 G4:3 E4 C#4:3 - | A2:4 F#3:2 E3:2 A2:3 E3 C#3:3 - | u..gn..cu..gng..

@@ -1,4 +1,4 @@
-//! Exercise the last reward of an isolated wild battle through the field reload.
+//! Exercise move choices from an isolated wild battle through the field reload.
 
 use std::path::PathBuf;
 
@@ -9,18 +9,19 @@ use bevy::prelude::{
 use crystal_core::input::GameButton;
 use crystal_core::state::BattleMemory;
 use crystal_core::systems::experience::calculate_experience;
-use crystal_core::systems::learnsets::LearnsetEntry;
 
 use super::super::{
     BattleCommandMarker, BevyRuntimeShell, FieldCommandMarker, RenderedTilesetArt,
-    RenderedViewport, VisibleWalkWarpPhase, claim_visible_battle_rewards,
+    RenderedViewport, VisibleShellController, VisibleWalkWarpPhase, claim_visible_battle_rewards,
     mark_runtime_snapshot_dirty, visible_battle_message_is_complete,
 };
 use super::{keepsakes_tactics, press_key_for_runtime_hotkey_app as press, winona};
 
-#[test]
-#[ignore = "requires an external Northstar pack in CRYSTAL_WINONA_TEST_PACK"]
-fn wild_victory_restores_the_field_after_replacing_or_declining_a_move() -> Result<()> {
+pub(super) fn wild_move_reward(
+    species: &str,
+    level: u8,
+    shared: bool,
+) -> Result<VisibleShellController> {
     let (root, runtime) = winona::load();
     let moves = ["TACKLE", "LEER", "GROWL", "QUICK_ATTACK"];
     // Use the pack's early encounter table, including its experience award.
@@ -33,41 +34,128 @@ fn wild_victory_restores_the_field_after_replacing_or_declining_a_move() -> Resu
         .iter()
         .min_by_key(|slot| slot.level)
         .expect("daytime opponent");
-    let LearnsetEntry(level, _) = runtime.data().learnsets["BIRCHIT"]
-        .iter()
-        .find(|entry| (6..16).contains(&entry.0) && !moves.contains(&entry.1.as_str()))
-        .expect("early Birchit move outside the full moveset");
+    let mut controller = keepsakes_tactics::regional_matchup(
+        &root,
+        &runtime,
+        (species, level - 1),
+        &moves,
+        (map, &foe.species, foe.level, "TACKLE"),
+    )?;
+    controller.press(GameButton::B)?;
+    // Start at the knockout. Let the real reward handler create the pending
+    // move, retain the old battle scene and defer the map callbacks.
+    let state = controller.shell.shell.session_mut().state_mut();
+    let lead = state.storage.party.pokemon[0].as_mut().expect("learner");
+    lead.experience =
+        calculate_experience(runtime.growth_rates(), &lead.species.growth_rate, level)? - 1;
+    if shared {
+        // The same move at the same level must still prompt separately for each slot.
+        lead.nickname = "PINE".into();
+        let mut partner = lead.clone();
+        partner.nickname = "OAK".into();
+        partner.turns_in_battle = 0;
+        assert!(state.storage.party.add_pokemon(partner));
+    }
+    state.sync_party_from_storage();
+    let BattleMemory::Wild {
+        enemy_party,
+        enemy_pokemon,
+        ..
+    } = &mut state.battle
+    else {
+        panic!("expected an isolated wild encounter");
+    };
+    enemy_pokemon.hp = 0;
+    enemy_party[0].hp = 0;
+    mark_runtime_snapshot_dirty(&mut controller.shell);
+    claim_visible_battle_rewards(&mut controller.shell)?;
+    Ok(controller)
+}
+
+#[test]
+#[ignore = "requires an external Northstar pack in CRYSTAL_WINONA_TEST_PACK"]
+fn shared_exp_finishes_each_move_before_the_next_level_up() -> Result<()> {
+    use crystal_core::input::GameButton::{A, B};
+
+    let mut controller = wild_move_reward("BIRCHIT", 9, true)?;
+    controller.wait_frames(1)?;
+    for (index, name) in ["PINE", "OAK"].into_iter().enumerate() {
+        for (offer, move_id) in ["DEFENSE_CURL", "AQUA_JET"].into_iter().enumerate() {
+            let mut saw_stats = false;
+            let mut saw_intro = false;
+            for _ in 0..24 {
+                let shell = &controller.shell;
+                if let Some(stats) = shell.battle_level_stats.front().filter(|s| s.active) {
+                    assert_eq!(stats.nickname, name, "level-up interrupted a move choice");
+                    assert!(!saw_stats);
+                    saw_stats = true;
+                } else if let Some(message) = shell.battle_messages.front() {
+                    if message.contains(name) && message.contains(&move_id.replace('_', " ")) {
+                        saw_intro = true;
+                    }
+                } else {
+                    break;
+                }
+                controller.press(A)?;
+            }
+            assert_eq!(saw_stats, offer == 0, "stats for {name} before {move_id}");
+            assert!(saw_intro, "missing announcement for {name} and {move_id}");
+            let pending = controller.snapshot()?.pending_move_learn.expect("choice");
+            assert_eq!(pending.party_index, index);
+            assert_eq!(pending.learned_move.name, move_id);
+            let replace = offer == index;
+            controller.press(A)?;
+            controller.press(if replace { A } else { B })?;
+            controller.press(A)?;
+            if replace {
+                for _ in 0..8 {
+                    let result = controller.shell.move_learn_result.as_ref().expect("result");
+                    assert_eq!(result.party_index, index);
+                    assert!(controller.shell.battle_messages.is_empty());
+                    let page = controller
+                        .shell
+                        .special_boundary
+                        .as_ref()
+                        .expect("result page");
+                    if page.label == "LearnedMoveText" {
+                        assert!(page.details.join(" ").contains(name));
+                        break;
+                    }
+                    controller.press(A)?;
+                }
+                controller.press(A)?;
+                assert!(controller.shell.move_learn_result.is_none());
+            } else {
+                let message = controller.shell.battle_messages.front().expect("decline");
+                assert!(
+                    message.contains(name) && message.contains("did not learn"),
+                    "{message}"
+                );
+                for _ in super::super::battle_message_pages(message) {
+                    controller.press(A)?;
+                }
+            }
+        }
+    }
+    let snapshot = controller.snapshot()?;
+    assert!(snapshot.pending_move_learn.is_none());
+    assert!(controller.shell.battle_message_scene.is_none());
+    assert_eq!(
+        snapshot.party.slots[0].pokemon.moves[0].name,
+        "DEFENSE_CURL"
+    );
+    assert_eq!(snapshot.party.slots[1].pokemon.moves[0].name, "AQUA_JET");
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires an external Northstar pack in CRYSTAL_WINONA_TEST_PACK"]
+fn wild_victory_restores_the_field_after_replacing_or_declining_a_move() -> Result<()> {
     for (choice, capture) in [
         (KeyCode::KeyZ, "move-learn-field-return.png"),
         (KeyCode::KeyX, "move-decline-field-return.png"),
     ] {
-        let mut controller = keepsakes_tactics::regional_matchup(
-            &root,
-            &runtime,
-            ("BIRCHIT", *level - 1),
-            &moves,
-            (map, &foe.species, foe.level, "TACKLE"),
-        )?;
-        controller.press(GameButton::B)?;
-        // Start at the knockout. Let the real reward handler create the pending
-        // move, retain the old battle scene and defer the map callbacks.
-        let state = controller.shell.shell.session_mut().state_mut();
-        let lead = state.storage.party.pokemon[0].as_mut().expect("Birchit");
-        lead.experience =
-            calculate_experience(runtime.growth_rates(), &lead.species.growth_rate, *level)? - 1;
-        state.sync_party_from_storage();
-        let BattleMemory::Wild {
-            enemy_party,
-            enemy_pokemon,
-            ..
-        } = &mut state.battle
-        else {
-            panic!("expected an isolated wild encounter");
-        };
-        enemy_pokemon.hp = 0;
-        enemy_party[0].hp = 0;
-        mark_runtime_snapshot_dirty(&mut controller.shell);
-        claim_visible_battle_rewards(&mut controller.shell)?;
+        let mut controller = wild_move_reward("BIRCHIT", 9, false)?;
         for _ in 0..24 {
             if controller.shell.battle_messages.is_empty()
                 && controller.shell.battle_level_stats.is_empty()
@@ -207,7 +295,8 @@ fn reward_app(shell: BevyRuntimeShell) -> Result<App> {
 fn acknowledge_results(app: &mut App, remaining: usize) {
     let mut saw_outcome = false;
     let mut last_page = None;
-    for _ in 0..300 {
+    // A second offer now prints its own introduction after this result.
+    for _ in 0..600 {
         let shell = shell(app);
         assert_eq!(shell.last_error, None);
         if shell.visible_walk_warp_phase == Some(VisibleWalkWarpPhase::MapReloadFadeIn) {

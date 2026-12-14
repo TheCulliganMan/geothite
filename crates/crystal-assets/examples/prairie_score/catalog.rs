@@ -192,7 +192,7 @@ pub(super) const TRACKS: &[Track] = &[
             map: "",
             id: "MUSIC_MN_PORCH_LIGHT",
             score: include_str!("../../src/minnesota_music/porch_light.score"),
-            frames_per_tick: 10,
+            frames_per_tick: 8,
             lead_duty: 2,
             answer_duty: 1,
             wave: 0,
@@ -200,14 +200,14 @@ pub(super) const TRACKS: &[Track] = &[
         title: "Leave the Porch Light On",
         place: "Winona",
         section: "MN · Towns",
-        note: "Two distant whistles from the river. A guitar finishes the phrases and takes the melody on the walk home.",
+        note: "Four notes over the river. The lower voice remembers them on the walk home, in the same key where the journey began.",
     },
     Track {
         cue: MinnesotaTune {
             map: "",
             id: "MUSIC_MN_COTTONWOOD",
             score: include_str!("../../src/minnesota_music/cottonwood.score"),
-            frames_per_tick: 10,
+            frames_per_tick: 7,
             lead_duty: 2,
             answer_duty: 1,
             wave: 0,
@@ -215,7 +215,7 @@ pub(super) const TRACKS: &[Track] = &[
         title: "Summer in the Cottonwoods",
         place: "Prairie towns",
         section: "MN · Towns",
-        note: "A field song with a little lift on the second beat. The middle verse slips into B minor.",
+        note: "A parade turns onto the square. The snare falls away and the second horn takes the lead in B minor.",
     },
     Track {
         cue: MinnesotaTune {
@@ -230,7 +230,7 @@ pub(super) const TRACKS: &[Track] = &[
         title: "Kitchen Window",
         place: "Family homes",
         section: "MN · Interiors",
-        note: "A whistle enters just behind the beat. Three taps on the sill bring the tune back.",
+        note: "Three taps on the sill become a fanfare. The second voice follows six steps behind before the two ring out together.",
     },
     Track {
         cue: MinnesotaTune {
@@ -275,7 +275,7 @@ pub(super) const TRACKS: &[Track] = &[
         title: "Postcards from the Bluff",
         place: "Winona river mouth",
         section: "MN · Landmarks",
-        note: "Two train whistles bounce off the bluff. The mandolin carries the tune across the river and back.",
+        note: "Two train whistles grow into a brass fanfare. Under the bridge, listen for the high D over three changing chords.",
     },
     Track {
         cue: MinnesotaTune {
@@ -290,7 +290,7 @@ pub(super) const TRACKS: &[Track] = &[
         title: "Lake Street Saturday",
         place: "Lake towns",
         section: "MN · Towns",
-        note: "A Saturday market jig. The fiddle walks up the scale while the bass walks down.",
+        note: "Two bells open the doors. The high horn jumps a sixth, the bass runs downhill and the low horn takes that jump into B minor.",
     },
     Track {
         cue: MinnesotaTune {
@@ -485,7 +485,7 @@ pub(super) const TRACKS: &[Track] = &[
         title: "In a Patch of Sun",
         place: "Clinics & rest stops",
         section: "MN · Interiors",
-        note: "A short rest in the warmth of a window.",
+        note: "Three lights come on one by one. The bass repeats their chime under two rising bells.",
     },
     Track {
         cue: MinnesotaTune {
@@ -560,7 +560,7 @@ pub(super) const TRACKS: &[Track] = &[
         title: "The Grain Elevator",
         place: "Field Margin & Grain Exchange",
         section: "MN · Landmarks",
-        note: "A thumb picks alternating bass notes. Listen for the bent blue third in the harmonica answer.",
+        note: "The motor clicks in threes against a steady four. A G minor climb turns into a faster B flat major fanfare.",
     },
     Track {
         cue: MinnesotaTune {

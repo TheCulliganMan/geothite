@@ -14,6 +14,8 @@ mod northstar_first_light;
 pub use northstar_first_light::build_northstar_first_light_revision;
 mod northstar_nightfall;
 pub use northstar_nightfall::build_northstar_nightfall_revision;
+mod northstar_overture;
+pub use northstar_overture::{OVERTURE_ARRANGEMENTS, build_northstar_overture_revision};
 mod northstar_harbor;
 pub use northstar_harbor::{build_northstar_harbor_revision, build_northstar_ice_out_revision};
 mod northstar_route_one;

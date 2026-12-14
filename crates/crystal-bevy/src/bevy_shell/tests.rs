@@ -75,6 +75,8 @@ mod minnesota_research_access;
 mod minnesota_starter_return;
 #[path = "tests/minnesota_store_dialogue.rs"]
 mod minnesota_store_dialogue;
+#[path = "tests/move_learning_evolution.rs"]
+mod move_learning_evolution;
 #[path = "tests/move_learning_exit.rs"]
 mod move_learning_exit;
 #[path = "tests/native_city_ports.rs"]

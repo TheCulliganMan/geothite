@@ -3062,6 +3062,8 @@ fn close_visible_special_boundary(runtime_shell: &mut BevyRuntimeShell) -> Resul
         &boundary.label,
     )?;
     if boundary.label == "LearnedMoveText" && runtime_shell.move_learn_result.take().is_some() {
+        battle_reward_dialogue::resume(runtime_shell);
+        battle_reward_dialogue::play_fanfare(runtime_shell)?;
         // This page replaces the usual final battle message. Give it the
         // same exit path, including trainer settlement and map callbacks.
         mark_runtime_snapshot_dirty(runtime_shell);

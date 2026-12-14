@@ -45,6 +45,15 @@ pub(super) fn spawn(
         .find(|slot| slot.index == learning.party_index)
         .context("move recipient is missing from the party")?
         .pokemon;
+    // The result still belongs to the learner whose portrait is on screen.
+    // Its evolution may already be committed behind another recipient's turn.
+    let mon = shell
+        .battle_evolution_cancellations
+        .iter()
+        .find(|event| !event.accepted && event.party_index == learning.party_index)
+        .and_then(|event| event.report.cancel_snapshot.as_deref())
+        .filter(|before| before.species.id == learning.species_id)
+        .unwrap_or(mon);
     let incoming = metadata(snapshot, &learning.learned_move)?;
     let name = battle_move_display_name(snapshot, &incoming.move_id);
     let result = shell

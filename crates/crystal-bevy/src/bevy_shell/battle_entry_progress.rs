@@ -4085,6 +4085,7 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
         .visible_strength_boulder_dust
         .hash(&mut hasher);
     runtime_shell.battle_messages.hash(&mut hasher);
+    runtime_shell.after_move.hash(&mut hasher);
     runtime_shell.battle_fanfare_messages.hash(&mut hasher);
     runtime_shell.battle_evolution_cries.hash(&mut hasher);
     for cancellation in &runtime_shell.battle_evolution_cancellations {
@@ -5744,6 +5745,7 @@ fn reset_visible_battle_presentation(runtime_shell: &mut BevyRuntimeShell) {
     reset_visible_selection_cursors(runtime_shell);
     reset_visible_battle_action_cursors(runtime_shell);
     runtime_shell.battle_messages.clear();
+    runtime_shell.after_move.clear();
     runtime_shell.battle_text_reveal = None;
     runtime_shell.field_text_reveal = None;
     runtime_shell.battle_fanfare_messages.clear();

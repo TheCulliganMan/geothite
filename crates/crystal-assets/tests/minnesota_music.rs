@@ -27,14 +27,14 @@ fn themes_loop_in_time_and_only_replace_their_map_cues() -> Result<()> {
     let album = std::fs::read(directory.join("wildrice-suite.wav"))?;
     let mut remaining = &album[44..];
     for (name, id, bars, subdivisions, speed) in [
-        ("MnWinona", "MUSIC_MN_SCREEN_DOOR", 32, 12, 8),
-        ("MnR01C00R00", "MUSIC_MN_GRASS_STAINS", 24, 16, 9),
+        ("MnWinona", "MUSIC_MN_SCREEN_DOOR", 32, 16, 6),
+        ("MnR01C00R00", "MUSIC_MN_GRASS_STAINS", 24, 16, 7),
         ("MnRochester", "MUSIC_MN_WINDOWS_AT_DAWN", 32, 12, 11),
         ("MnStPaul", "MUSIC_MN_CAPITOL_STEPS", 40, 16, 7),
         ("MnIronHaulage", "MUSIC_MN_THIRD_SHIFT", 40, 12, 6),
         ("MnGrandMarais", "MUSIC_MN_FIVE_SKIPS", 32, 10, 12),
         ("MnLeagueChampion", "MUSIC_MN_CROWN_OF_WINTER", 40, 16, 8),
-        ("MnStateFairgrounds", "MUSIC_MN_MIDWAY", 32, 12, 5),
+        ("MnStateFairgrounds", "MUSIC_MN_MIDWAY", 32, 16, 6),
         ("MnLakeItasca", "MUSIC_MN_FIRST_MILE", 24, 12, 10),
         ("MnDuluth", "MUSIC_MN_LIFT_BRIDGE", 24, 12, 9),
         ("MnBoundaryWaters", "MUSIC_MN_NORTHWIND", 24, 12, 8),
