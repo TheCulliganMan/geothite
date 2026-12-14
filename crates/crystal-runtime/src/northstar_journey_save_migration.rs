@@ -61,6 +61,7 @@ const HALLS: &str = "+northstar-halls-v1";
 const OVERTURE: &str = "+northstar-overture-v1";
 const ENCORE: &str = "+northstar-encore-v1";
 const CRESCENDO: &str = "+northstar-crescendo-v1";
+const FINALE: &str = "+northstar-finale-v1";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -282,6 +283,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        30 if target_base.ends_with(FINALE) => (
+            FINALE,
+            CRESCENDO,
+            northstar_friend::CRESCENDO.map(|p| p.0),
+            northstar_friend::CRESCENDO.map(|p| p.1),
+        ),
         29 if target_base.ends_with(CRESCENDO) => (
             CRESCENDO,
             ENCORE,
@@ -401,6 +408,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | OVERTURE
             | ENCORE
             | CRESCENDO
+            | FINALE
             | LAKELIGHT
     ) && target_base != target
     {
@@ -455,7 +463,8 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let encore = base.strip_suffix(CRESCENDO).unwrap_or(base);
+    let crescendo = base.strip_suffix(FINALE).unwrap_or(base);
+    let encore = crescendo.strip_suffix(CRESCENDO).unwrap_or(crescendo);
     let overture = encore.strip_suffix(ENCORE).unwrap_or(encore);
     let halls = overture.strip_suffix(OVERTURE).unwrap_or(overture);
     let prior = halls.strip_suffix(HALLS).unwrap_or(halls);
@@ -507,6 +516,7 @@ pub(super) fn is_audio_only_parent(target: &str, source: &CompatibleSaveSource) 
     let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
     // Walk consecutive score updates back to the last gameplay change.
     for (marker, parents) in [
+        (FINALE, &northstar_friend::CRESCENDO),
         (CRESCENDO, &northstar_friend::ENCORE),
         (ENCORE, &northstar_friend::OVERTURE),
         (OVERTURE, &northstar_friend::HALLS),
@@ -578,14 +588,15 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
 mod tests {
     use crystal_assets::northstar_friend;
 
-    use super::{CRESCENDO, CompatibleSaveSource, ENCORE, HALLS, HOSTED_SUFFIX, OVERTURE};
+    use super::{CRESCENDO, CompatibleSaveSource, ENCORE, FINALE, HALLS, HOSTED_SUFFIX, OVERTURE};
 
     #[test]
-    fn crescendo_accepts_only_exact_audio_ancestors_since_halls() {
-        let target = format!("{HALLS}{OVERTURE}{ENCORE}{CRESCENDO}");
+    fn finale_accepts_only_exact_audio_ancestors_since_halls() {
+        let target = format!("{HALLS}{OVERTURE}{ENCORE}{CRESCENDO}{FINALE}");
         for suffix in ["", HOSTED_SUFFIX] {
             let id = format!("{target}{suffix}");
             for (release, pairs, accepted) in [
+                (CRESCENDO, northstar_friend::CRESCENDO, true),
                 (ENCORE, northstar_friend::ENCORE, true),
                 (OVERTURE, northstar_friend::OVERTURE, true),
                 (HALLS, northstar_friend::HALLS, true),
