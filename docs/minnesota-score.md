@@ -10,6 +10,12 @@ sound such as **Enter Door**. Filter by category to hear related effects.
 **Play category** leaves a short pause between sounds. The heart saves a
 favorite, and the download button saves the selected sound as a WAV.
 
+Selecting a song plays the full game recording. Its intro plays once, then
+the Explorer repeats the same sample range as the game. Use **Loop** to
+change that setting for the selected track. Choosing another track restores
+its game setting. **Play category** plays each entry once before advancing.
+Cries, effects, **Ice-Out** and **Right as Rain** play once by default.
+
 **Music** opens on **Ice-Out**, the finite film score.
 The title has its own track, **Headwaters**. Search for **Reed** to hear
 **Second Guess**, then **Dare You Twice** to hear the four notes return in battle.
@@ -28,8 +34,8 @@ The title has its own track, **Headwaters**. Search for **Reed** to hear
 | Elite Four | Four Fronts |
 | Fishers, sailors and swimmers | Tight Line! → Whitecaps |
 | Hikers, boarders, skiers and black belts | Loose Rock! → Switchback |
-| Campers, picnickers, bird keepers and bug catchers | On Your Mark! → Jackrabbit |
-| Other regular trainers | Eyes Up or Across the Tracks → Spark Plug |
+| Campers, bird keepers and bug catchers | On Your Mark! → Jackrabbit |
+| Picnickers and other regular trainers | Eyes Up or Across the Tracks → Spark Plug |
 | Legendary battles | The River Runs Both Ways |
 | Healing machine | Right as Rain |
 | Credits and final card | Long Way Home, then Leave the Porch Light On |
@@ -53,6 +59,30 @@ notes. The four part buttons isolate each instrument at the current position.
 The player disables parts that rest throughout the piece. **Loop start** skips
 the pickup. **Hear loop** auditions the seam. The film and healing tracks
 play once in the game, so their scores omit the two loop controls.
+
+## Rebuilding Encore
+
+Encore replaces the battle arrangements of **Whitecaps**, **Jackrabbit**
+and **Switchback**. The approaches, **Spark Plug**, encounter timing and
+loop points stay the same. Regular picnickers now use **Spark Plug**. It plays for
+131 of 274 regular trainer entries.
+Use the two published Overture v01 archives as inputs, fresh ignored paths
+for the outputs and an empty external directory for the listening copy.
+
+```sh
+cargo build --locked -p crystal-assets --features pack-authoring --bin pack_northstar_harbor --example sound_explorer
+target/debug/pack_northstar_harbor --encore "$OVERTURE" "$HOSTED_OVERTURE" "$RAW" "$HOSTED"
+target/debug/examples/sound_explorer --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
+```
+
+Set `CRYSTAL_ENCORE_PARENT` and `CRYSTAL_ENCORE_TARGET` to the matching
+Overture and Encore archives. Run both checks for the standard pair and
+again for the hosted pair before signing the update.
+
+```sh
+cargo test --locked -p crystal-assets --test prairie_score -- --ignored encore_ --nocapture
+cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored encore_
+```
 
 ## Rebuilding Overture
 

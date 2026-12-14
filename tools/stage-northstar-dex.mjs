@@ -1,6 +1,6 @@
 // Update a local copy of a Rust-exported Pokédex. Its catalog and media may
 // belong to a versioned release, so only redirect the presentation files.
-import { copyFileSync, cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
 
@@ -8,9 +8,12 @@ const [input, output] = process.argv.slice(2);
 if (!output || process.argv.length !== 4) {
   throw new Error('Usage: node tools/stage-northstar-dex.mjs EXPORTED_POKEDEX STAGED_SITE/pokedex');
 }
-// Standalone exports can contain individual WAVs. In Northstar both tools
-// use the Explorer recordings, so leave those standalone files at the source.
-cpSync(input, output, { recursive: true, filter: file => !/\.(wav|pcm)$/i.test(file) });
+// Copy only artwork and data. Older export directories contain entire sites.
+const shell = readFileSync(join(output, '../index.html'), 'utf8');
+if (!shell.includes('id="pokedex"')) throw new Error('Stage the Northstar shell before the guide');
+mkdirSync(join(output, 'species'), { recursive: true });
+cpSync(input, output, { recursive: true, filter: file =>
+  statSync(file).isDirectory() || /(?:[/\\]pokedex\.json|\.(?:png|webp|gif|jpg|mp4))$/i.test(file) });
 const source = name => new URL(`../web-client/pokedex/${name}`, import.meta.url);
 const read = name => readFileSync(source(name), 'utf8');
 const entryTemplate = JSDOM.fragment(read('entry.html'));
@@ -58,7 +61,7 @@ function updateIndex(document) {
     return slots[key];
   });
   const updated = new JSDOM(html);
-  for (const selector of ['link[rel=icon]', '.data-download']) {
+  for (const selector of ['.data-download']) {
     required(updated.window.document, selector).replaceWith(required(document, selector));
   }
   const locations = cards.querySelectorAll('.pokemon-card:not([data-cut=true])[data-location-search]');
@@ -108,12 +111,7 @@ function addSounds(document) {
   link.className = 'dex-effects';
   link.textContent = 'Sound Effects';
   link.href = '/#pokedex/effects';
-  link.target = '_parent';
   required(document, '.main-nav').append(link);
-  const script = document.createElement('script');
-  script.src = '/northstar/dex-sounds.js';
-  script.defer = true;
-  document.head.append(script);
   if (document.querySelector('.cut-notice')) return;
   for (const preview of document.querySelectorAll('.battle-preview[data-move-name]')) {
     const move = preview.dataset.moveName;
@@ -162,7 +160,7 @@ function updateRegion(document) {
 
 function stage(file, page) {
   const path = join(output, file);
-  let dom = new JSDOM(readFileSync(path, 'utf8'));
+  let dom = new JSDOM(readFileSync(join(input, file), 'utf8'));
   if (dom.window.document.body.dataset.page !== page) throw new Error(`Unexpected Pokédex page: ${path}`);
   if (page === 'index') {
     const updated = updateIndex(dom.window.document);
@@ -174,37 +172,57 @@ function stage(file, page) {
   if (page === 'moves') updateMoves(document);
   updateRegion(document);
   addSounds(document);
-  document.documentElement.setAttribute('data-northstar', '');
-  required(document, 'meta[name=theme-color]').content = '#0b0f1b';
-  required(document, 'link[rel=stylesheet][href$="/style.css"]').href = '/pokedex/style.css';
-  // Some location releases used a separate sheet. It is bundled below.
-  document.querySelector('link[href$="/locations.css"]')?.remove();
-  const script = page === 'state-fair' ? 'state-fair.js' : 'app.js';
-  required(document, `script[src$="/${script}"]`).src = `/pokedex/${script}`;
-  if (page === 'state-fair') {
-    required(document, 'link[href$="/state-fair.css"]').href = '/pokedex/state-fair.css';
+  // Only generated guide content goes in the shell. Never ship the old
+  // export's scripts, site navigation, icons, or a second audio player.
+  document.querySelectorAll('.site-header .brand, .site-header .play-link, .footer-brand').forEach(node => node.remove());
+  required(document, '.main-nav').setAttribute('aria-label', 'Pokédex sections');
+  const media = document.querySelector('.entry-hero .species-media');
+  const species = document.body.dataset.species;
+  if (media && /^MN_\d+$/.test(species)) {
+    const cry = document.createElement('a');
+    cry.href = '/#sounds/CRY_' + species;
+    cry.className = 'explore-cry';
+    cry.textContent = 'Open in Sound Explorer →';
+    media.after(cry);
   }
-  const theme = '/northstar/pokedex.css';
-  document.querySelector(`link[href="${theme}"]`)?.remove();
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = theme;
-  document.head.append(link);
-  const html = dom.serialize();
+  const title = document.title.replace(/ · Geothite$/, '');
+  const template = document.createElement('template');
+  template.id = 'guide-page';
+  template.dataset.title = 'Northstar · ' + title;
+  template.dataset.page = page;
+  const container = document.createElement('div');
+  container.tabIndex = -1;
+  container.className = 'dex-page';
+  Object.assign(container.dataset, document.body.dataset);
+  for (const node of document.body.querySelectorAll('script, style, link, iframe')) node.remove();
+  container.append(...document.body.childNodes);
+  template.content.append(container);
+  const description = document.querySelector('meta[name=description]');
+  const html = shell
+    .replace('<title>Northstar</title>', () => '<title>Northstar · ' + title.replaceAll('&', '&amp;').replaceAll('<', '&lt;') + '</title>')
+    .replace(/<meta name="description"[^>]*>/, original => description?.outerHTML ?? original)
+    .replace('</body>', () => template.outerHTML.replaceAll('Geothite battles', 'Northstar battles') + '\n</body>');
   if (/(?:\{\{|\}\}|%7B|%7D)/i.test(html)) throw new Error(`Unresolved Pokédex template field in ${path}`);
   writeFileSync(path, html);
   dom.window.close();
 }
 
-const entries = readdirSync(join(output, 'species')).filter(name => name.endsWith('.html'));
+const entries = readdirSync(join(input, 'species')).filter(name => name.endsWith('.html'));
 if (!entries.length) throw new Error('Missing exported Pokédex entries');
 stage('index.html', 'index');
 stage('moves.html', 'moves');
 stage('state-fair.html', 'state-fair');
 for (const file of entries) stage(join('species', file), 'entry');
-const styles = ['style.css', 'media.css', 'locations.css', 'state-fair-nav.css'];
-writeFileSync(join(output, 'style.css'), styles.map(read).join('\n'));
-for (const file of ['app.js', 'state-fair.js', 'state-fair.css']) {
+
+// Scope the export's document selectors to the guide's shadow root. The
+// same source styles still apply directly to the artist's standalone export.
+const styles = ['style.css', 'media.css', 'locations.css', 'state-fair-nav.css', 'state-fair.css', '../northstar/pokedex.css'];
+const scoped = styles.map(read).join('\n')
+  .replaceAll(':root', ':host')
+  .replace(/^html\b/gm, ':host')
+  .replace(/^body\b/gm, '.dex-page');
+writeFileSync(join(output, 'style.css'), scoped);
+for (const file of ['app.js', 'state-fair.js']) {
   copyFileSync(source(file), join(output, file));
 }
 console.log(`Staged the Northwoods Pokédex with ${entries.length} species pages`);

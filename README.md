@@ -1333,7 +1333,7 @@ screenshots for visual changes and the checks you ran in pull requests.
 - [Compact Central Lakes review: one map, one-way ledge, gated dock and lake cabin](planning/minnesota/routes/MN_R15.md)
 - [Wild Challenge: player-relative levels and competitive wild movesets](modpacks/wild-challenge/README.md)
 - [Trainer rematches with level and moveset scaling](modpacks/trainer-rematches/README.md)
-- [Northwoods Pokédex: cries and walking sprites](https://geothite.ryanculligan.com/pokedex/) · [build and deployment notes](docs/pokedex-web.md)
+- [Northwoods Pokédex: cries and walking sprites](https://geothite.ryanculligan.com/pokedex/) · [Northstar staging and verification](docs/pokedex-web.md#stage-with-northstar)
 - [Deployment and maintenance](docs/deployment.md)
 - [Game fidelity audit](FIDELITY_AUDIT.md)
 - [Renderer inspection](RENDER_AT_LOCATION.md)

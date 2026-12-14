@@ -2,17 +2,10 @@
 // runtime filters and the original media stays available to the artist.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { atlasPage, studioPage } from './northstar-scenery.mjs';
+import { stageIcons } from './stage-northstar-icons.mjs';
 
-const [media, output, player] = process.argv.slice(2);
-for (const [tool, prepare] of [['atlas', atlasPage], ['studio', studioPage]]) {
-  if (!existsSync(join(media, tool, 'index.html'))) continue;
-  const page = prepare(readFileSync(join(media, tool, 'index.html'), 'utf8'))
-    .replaceAll('North Star', 'Northstar')
-    .replace('Visit three Minnesota towns', 'Visit three Northstar towns')
-    .replaceAll('"room":"Minnesota"', '"room":"Northstar"');
-  writeFileSync(join(output, 'northstar', tool, 'index.html'), page);
-}
+const [, output, player] = process.argv.slice(2);
+stageIcons(output);
 
 // A previously versioned player must keep its own renderer and worker hashes.
 // Bring its original two-line loading logo up to date from the current template.
@@ -32,9 +25,6 @@ if (html.includes('<title>Northstar · Minnesota</title>')) {
     .replace('Play Northstar in Minnesota', 'Play Northstar')
     .replaceAll('Minnesota Pokédex', 'Northwoods Pokédex');
 }
-writeFileSync(join(output, 'player.html.next'),
-  html.replaceAll('href="https://geothite.ryanculligan.com/pokedex/"', 'href="/#pokedex"'));
-
 // A browser-only preview can be staged without any desktop archives.
 let home = readFileSync(new URL('../web-client/northstar/index.html', import.meta.url), 'utf8');
 if (pixelsOnly) {
@@ -48,3 +38,32 @@ if (!downloads.every(([, path]) => existsSync(join(output, path)))) {
     .replace('id="links"', 'id="links" hidden');
 }
 writeFileSync(join(output, 'index.html.next'), home);
+
+const icons = home.match(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g).join('\n');
+// Raw player and Explorer URLs remain valid bookmarks, but always open in
+// the main navigation. Install these before either embedded client starts.
+function companion(page, section, destination) {
+  const clean = page.replace(/<link rel="stylesheet" href="\/northstar\/companion\.css[^"]*">\s*/g, '')
+    .replace(/<link rel="(?:icon|apple-touch-icon)"[^>]*>\s*/g, '')
+    .replace(/<!-- northstar-frame -->[\s\S]*?<!-- \/northstar-frame -->\s*/, '');
+  const head = [
+    '<!-- northstar-frame -->',
+    icons,
+    // Some versioned game pages already handle direct player links.
+    ...(section === 'play' && clean.includes("location.pathname === '/player.html'") ? [] :
+      ['<script>if (self === top) location.replace(' + destination + ');</script>']),
+    '<!-- /northstar-frame -->',
+  ].join('\n');
+  return clean.replace(/<html([^>]*)>/, (_, attributes) =>
+    '<html' + attributes.replace(/ data-companion="[^"]*"/, '') + ' data-companion="' + section + '">')
+    .replace(/<head>/i, '<head>\n' + head)
+    .replace(/<\/head>/i, '<link rel="stylesheet" href="/northstar/companion.css?v=20261214-guide">\n</head>');
+}
+writeFileSync(join(output, 'player.html.next'), companion(html.replaceAll(
+  'href="https://geothite.ryanculligan.com/pokedex/"', 'href="/pokedex/"'
+).replaceAll('href="/#pokedex"', 'href="/pokedex/"'), 'play', "'/' + location.search + (location.hash.startsWith('#geothite-save=') ? location.hash : '#play')"));
+const explorer = join(output, 'northstar/sounds/index.html');
+if (existsSync(explorer)) {
+  writeFileSync(explorer, companion(readFileSync(explorer, 'utf8'), 'sounds',
+    "'/#sounds' + (location.hash ? '/' + location.hash.slice(1) : '')"));
+}

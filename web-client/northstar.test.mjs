@@ -9,13 +9,48 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
 const source = file => readFileSync(new URL('./northstar/' + file, import.meta.url), 'utf8');
-function openHome(t, path) {
-  const { window } = new JSDOM(source('index.html'), {
+const home = source('index.html');
+const species = [['MN_103', 'Taconarch'], ['MN_276', 'Borealynx']];
+const slots = {
+  HEADER: '<nav class="main-nav"><a class="dex-effects" href="/#pokedex/effects">Sound Effects</a></nav>',
+  CARDS: species.map(([id, name]) =>
+    `<article class="pokemon-card" data-id="${id}" data-family="${name}" data-search="${name}"></article>`).join(''),
+  FAMILIES: species.map(([, name]) => `<article class="family-card" data-family="${name}"></article>`).join(''),
+};
+const index = source('../pokedex/index.html').match(/<body[^>]*>([\s\S]*)<\/body>/)[1]
+  .replace(/\{\{(\w+)\}\}/g, (_, key) => slots[key] ?? '');
+const guide = home.replace('</body>', `
+  <template id="guide-page" data-page="index" data-title="Northstar · Northwoods Pokédex">
+    <div class="dex-page" tabindex="-1" data-page="index">${index}</div>
+  </template></body>`);
+
+function openHome(t, path, { inline = false, requests = [] } = {}) {
+  const { window } = new JSDOM(inline ? guide : home, {
     url: new URL(path, 'https://game.example'), runScripts: 'outside-only',
   });
   t.after(() => window.close());
+  window.fetch = async path => {
+    requests.push(path);
+    return { ok: path === '/pokedex/', text: async () => guide };
+  };
+  window.matchMedia = () => new window.EventTarget();
+  window.HTMLMediaElement.prototype.pause = () => {};
+  window.eval(source('../pokedex/app.js'));
   window.eval(source('home.js'));
   return window;
+}
+
+async function mountGuide(window) {
+  // jsdom does not load the stylesheet inside the shadow root.
+  await new Promise(setImmediate);
+  const host = window.document.getElementById('pokedex');
+  const root = host.shadowRoot;
+  root.querySelector('link[rel=stylesheet]').dispatchEvent(new window.Event('load'));
+  await new Promise(setImmediate);
+  assert.equal(host.hidden, false);
+  assert.equal(root.querySelectorAll('.dex-page').length, 1);
+  assert.equal(root.querySelector('iframe, script'), null);
+  return root;
 }
 
 test('Northstar is the single game title on the homepage, player and companion tabs', t => {
@@ -30,7 +65,7 @@ test('Northstar is the single game title on the homepage, player and companion t
     ['#pokedex/effects', 'Northstar · Pokédex sound effects'],
     ['#home', 'Northstar'],
   ]) {
-    window.history.pushState(null, '', hash);
+    window.history.pushState(null, '', '/' + hash);
     window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     assert.equal(document.title, title);
   }
@@ -107,6 +142,9 @@ test('the 2D distribution keeps the requested save slot for old renderer links',
   const player = readFileSync(join(root, 'player.html.next'), 'utf8');
   assert.match(shell, /data-pixels-only/);
   assert.match(player, /data-pixels-only/);
+  assert.equal(player.match(/location\.replace\(/g)?.length, 1);
+  assert.equal(player.match(/rel="icon"/g)?.length, 1);
+  assert.match(player, /href="\/pokedex\/"/);
   assert.doesNotMatch(shell, /#play\/(3d|tui)|Change view/);
   assert.doesNotMatch(player, /data-view="(3d|tui)"/);
   for (const slot of ['', '/multiplayer']) {
@@ -165,26 +203,93 @@ test('the title and lake are drawn inline without requesting postcards', t => {
   }
 });
 
-test('the homepage opens one player and retains it across companion visits', t => {
-  const window = openHome(t, '/');
+test('the player stays mounted while the inline guide and sound explorer take turns', async t => {
+  const requests = [];
+  const window = openHome(t, '/', { requests });
   const { document } = window;
   assert.equal(document.querySelector('iframe'), null);
   assert.equal(document.querySelector('#play span').textContent, 'Play');
   assert.equal(document.querySelector('#modes a[href="#play/3d"]').textContent, 'Play in 3D');
   assert.equal(document.querySelector('#modes a[href="#play/2d"]').textContent, 'Play in 2D');
-  function visit(hash) {
-    window.history.pushState(null, '', hash);
-    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
-    return document.querySelector('iframe:not([hidden])');
-  }
-  const frame = visit('#play');
+  document.getElementById('play').click();
+  const frame = document.querySelector('iframe');
   assert.equal(frame.getAttribute('src'), '/player.html?multiplayer=off');
-  assert.equal(visit('#pokedex').getAttribute('src'), '/pokedex/');
-  assert.equal(visit('#pokedex/effects').getAttribute('src'), '/northstar/sounds/');
-  assert.equal(visit('#atlas').getAttribute('src'), '/northstar/atlas/');
-  assert.equal(visit('#studio').getAttribute('src'), '/northstar/studio/');
-  assert.equal(visit('#play'), frame);
-  assert.equal(document.querySelectorAll('iframe[data-section=play]').length, 1);
+  document.querySelector('nav [data-section=pokedex]').click();
+  const root = await mountGuide(window);
+  assert.deepEqual(requests, ['/pokedex/']);
+  assert.equal(document.querySelector('iframe:not([hidden])'), null);
+  assert.equal(document.querySelectorAll('.brand').length, 1);
+  root.querySelector('.dex-effects').click();
+  const sounds = document.querySelector('iframe:not([hidden])');
+  assert.equal(sounds.getAttribute('src'), '/northstar/sounds/');
+  assert.equal(root.childElementCount, 0);
+  document.querySelector('nav [data-section=play]').click();
+  assert.equal(sounds.isConnected, false);
+  assert.equal(document.querySelectorAll('iframe').length, 1);
+  assert.equal(document.querySelector('iframe:not([hidden])'), frame);
+});
+
+test('direct family search and Back restore the inline guide without launching the player', async t => {
+  const requests = [];
+  const path = '/pokedex/?view=families&q=Taconarch#guide';
+  const window = openHome(t, path, { inline: true, requests });
+  const { document, location, history } = window;
+  const content = document.getElementById('content');
+  async function checkIndex() {
+    const root = await mountGuide(window);
+    assert.equal(location.pathname + location.search + location.hash, path);
+    assert.equal(document.querySelector('iframe'), null);
+    assert.equal(document.querySelector('nav [aria-current=page]').dataset.section, 'pokedex');
+    assert.equal(root.getElementById('dex-search').value, 'Taconarch');
+    assert.equal(root.getElementById('species-grid').hidden, true);
+    assert.equal(root.getElementById('family-grid').hidden, false);
+    assert.deepEqual([...root.querySelectorAll('.family-card:not([hidden])')].map(card => card.dataset.family), ['Taconarch']);
+    return root;
+  }
+  const root = await checkIndex();
+  content.scrollTop = 230;
+  root.querySelector('.dex-effects').click();
+  assert.equal(location.href, 'https://game.example/#pokedex/effects');
+  assert.ok(document.querySelector('iframe[data-section=sounds][data-dex-effects][data-from-guide]'));
+  const back = new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
+  history.back();
+  await back;
+  await checkIndex();
+  assert.equal(content.scrollTop, 230);
+  assert.deepEqual(requests, []);
+});
+
+test('the old Pokédex hash resolves to the canonical guide in place', async t => {
+  const requests = [];
+  const window = openHome(t, '/#pokedex', { requests });
+  await mountGuide(window);
+  assert.equal(window.location.href, 'https://game.example/pokedex/');
+  assert.equal(window.history.length, 1);
+  assert.deepEqual(requests, ['/pokedex/']);
+  assert.equal(window.document.querySelector('iframe'), null);
+});
+
+test('leaving before a guide request completes discards the late page', async t => {
+  const { document } = openHome(t, '/');
+  document.querySelector('nav [data-section=pokedex]').click();
+  document.querySelector('.brand').click();
+  await new Promise(setImmediate);
+  const host = document.getElementById('pokedex');
+  assert.equal(host.hidden, true);
+  assert.equal(host.shadowRoot.childElementCount, 0);
+  assert.equal(document.getElementById('home').hidden, false);
+  assert.equal(document.getElementById('status').hidden, true);
+});
+
+test('retired section bookmarks never load another app', t => {
+  for (const path of ['/#atlas', '/#studio', '/#flygon', '/?flygon=1']) {
+    const requests = [];
+    const { document } = openHome(t, path, { requests });
+    assert.equal(document.body.dataset.section, 'home', path);
+    assert.equal(document.querySelector('iframe'), null, path);
+    assert.equal(document.getElementById('pokedex').shadowRoot, null, path);
+    assert.deepEqual(requests, []);
+  }
 });
 
 test('both slots leave the default to the player and retain explicit views across refresh', t => {

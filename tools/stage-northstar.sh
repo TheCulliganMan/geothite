@@ -11,17 +11,13 @@ test -s "$sounds" || { echo "Missing Northstar Explorer: $sounds" >&2; exit 1; }
 for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4; do
     test -s "$source_dir/$file" || { echo "Missing Northstar media $source_dir/$file" >&2; exit 1; }
 done
-mkdir -p "$out/northstar/atlas" "$out/northstar/studio" "$out/pokedex"
+mkdir -p "$out/northstar"
 cp web-client/northstar/*.js web-client/northstar/*.css "$out/northstar/"
 cp web-client/audio-unlock.js "$out/"
 for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4; do
     cp "$source_dir/$file" "$out/northstar/$file"
 done
-# Preserve direct bookmarks when older companion exports are supplied.
-guide=${CRYSTAL_NORTHSTAR_GUIDE:-"$source_dir/guide.pdf"}
-if [ -s "$guide" ]; then cp "$guide" "$out/northstar/guide.pdf"; fi
 node tools/stage-northstar-sounds.mjs "$sounds" "$out/northstar/sounds"
-node tools/stage-northstar-dex.mjs "$dex" "$out/pokedex"
 # Keep the game beside its WASM and workers. A pre-versioned web root already
 # has their content hashes in the game document, including on a second run.
 player=web-client/index.html
@@ -45,9 +41,11 @@ fi
 node tools/stage-northstar-pages.mjs "$source_dir" "$out" "$player"
 mv "$out/player.html.next" "$out/player.html"
 mv "$out/index.html.next" "$out/index.html"
+node tools/clean-northstar-web.mjs "$out"
+node tools/stage-northstar-dex.mjs "$dex" "$out/pokedex"
 cp web-client/northstar/redirect.html "$out/northstar/index.html"
 for page in "$out/index.html" "$out/player.html" "$out/northstar/index.html" \
-    "$out/northstar/home.js" "$out/northstar/home.css" "$out"/northstar/*/index.html \
+    "$out"/northstar/*.js "$out"/northstar/*.css "$out"/pokedex/*.js "$out"/pokedex/*.css "$out"/northstar/*/index.html \
     "$out"/pokedex/*.html "$out"/pokedex/species/*.html; do
     if [ -f "$page.gz" ]; then gzip -9 -c "$page" > "$page.gz"; fi
 done

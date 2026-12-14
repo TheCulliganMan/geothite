@@ -2,6 +2,9 @@ FROM node:24-bookworm-slim AS ascii
 WORKDIR /ascii
 COPY tools/tui-ascii/package.json tools/tui-ascii/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY tools/stage-northstar-icons.mjs tools/
+COPY web-client/northstar/icon.svg web-client/northstar/
+RUN node tools/stage-northstar-icons.mjs /icons
 
 FROM rust:1.99.0-bookworm AS build
 WORKDIR /source
@@ -68,6 +71,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 
 # Page, audio, and pack updates do not invalidate the Rust compilation layer.
 COPY web-client /source/web-client
+COPY --from=ascii /icons/ /out/web/
 COPY --from=ascii /ascii/node_modules/ascii.rest/dist/mount.js /out/web/tui/ascii-mount.js
 COPY --from=ascii /ascii/node_modules/ascii.rest/LICENSE /out/web/tui/ASCII-LICENSE.txt
 COPY tools/version-tui-bundle.sh /source/version-tui-bundle.sh

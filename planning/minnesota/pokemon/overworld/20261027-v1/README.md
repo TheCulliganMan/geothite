@@ -103,7 +103,6 @@ target/agent-northwoods-overworld-art-rebuild/debug/pack_reviewed_minnesota_over
   content-packs/northwoods-overworld-v1.crystalpack
 ```
 
-Use the latest verified shared pack as the input when publishing; the example
-base above is the current local Crappeller review pack. The native pack remains local and ignored. The separate
-Pokédex deployment is recorded in the web runbook; it preserves the running game
-container's existing configuration and pack mounts.
+Use the latest verified shared pack as input and keep the native pack local
+and ignored. [Stage the Pokédex with Northstar](../../../../../docs/pokedex-web.md#stage-with-northstar)
+to check the walking thumbnails in the shared site.

@@ -6,8 +6,7 @@ backToDex.textContent = '← Pokédex';
 backToDex.setAttribute('aria-label', 'Back to Pokédex');
 backToDex.hidden = true;
 backToDex.onclick = () => {
-  const panel = window.frameElement.closest('dialog');
-  if (panel) panel.close();
+  if (window.frameElement.hasAttribute('data-from-guide')) window.parent.history.back();
   else window.parent.location.hash = 'pokedex';
 };
 document.querySelector('header h1').before(backToDex);

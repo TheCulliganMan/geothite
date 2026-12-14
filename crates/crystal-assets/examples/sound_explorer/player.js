@@ -166,7 +166,6 @@ function relatives(t) {
   if(t.chart) actionButton('Score',()=>{score.showModal(); progress(position());});
   if($('series')) $('series').onclick=()=>{
     if(sequence) {stop();return;}
-    setLoop(false);
     const start=t.number?0:group.indexOf(t);
     const order=group.slice(start).concat(group.slice(0,start));
     select(order.shift(),true,order,true);
@@ -186,6 +185,10 @@ function select(t,play=true,rest=[],inSeries=false) {
     button.title=button.disabled?'This part rests throughout the piece':'Listen to '+button.textContent;
   });
   offset=0;
+  // A single selection uses the game's exact loop. A requested sequence
+  // must reach onended to advance, even when its entries are battle songs.
+  previewRepeat=false;
+  setLoop(!inSeries && hasGameLoop(t));
   queue=rest;
   sequence=inSeries;
   const effect=t.kind==='sound_effect';
@@ -241,6 +244,9 @@ async function recording(t) {
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   return new Response(stream).arrayBuffer();
 }
+function hasGameLoop(t) {
+  return t.loopStart!=null && t.loopEnd>t.loopStart && t.loopEnd<=t.frames;
+}
 function position() {
   if(!source) return offset;
   const s=offset + context.currentTime-epoch;
@@ -272,6 +278,7 @@ function stop() {
   }
   if(pending) $('elapsed').textContent=time(current,offset);
   source=pending=null;
+  if(sequence) setLoop(hasGameLoop(current));
   sequence=false;
   queue=[];
   updatePlayback();
@@ -288,6 +295,7 @@ function setLoop(on) {
   loop=on;
   if(loop) {sequence=false;queue=[];clearTimeout(wait);}
   $('loop').setAttribute('aria-pressed',loop);
+  $('loop').title=hasGameLoop(current)?'Loop from the in-game cue':'Repeat recording';
   if(source) {
     offset=s;
     epoch=context.currentTime;
@@ -377,6 +385,7 @@ async function start() {
       if(queue.length) {
         wait=setTimeout(()=>select(queue[0],true,queue.slice(1),true),t.kind==='music'?50:400);
       } else {
+        if(sequence) setLoop(hasGameLoop(t));
         sequence=false;
         updatePlayback();
       }
@@ -498,7 +507,7 @@ $('play').onclick=()=>{
   }
   start();
 };
-$('loop').onclick=()=>setLoop(!loop);
+$('loop').onclick=()=>{previewRepeat=false;setLoop(!loop);};
 $('random').onclick=()=>{
   const pool=shown.length>1?shown.filter(t=>t!==current):shown;
   select(pool[Math.floor(Math.random()*pool.length)]);

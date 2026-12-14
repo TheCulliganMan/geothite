@@ -106,10 +106,10 @@ Every output directory must be fresh, so a rerun cannot overwrite retained work.
 `NORTHWOODS_ANIMATION_REVIEW_ONLY=1` produces player-normal design-review clips;
 those clips do not establish the complete four-variant verification.
 
-## Published website
+## Pokédex export and verification
 
-Release `20261027-northwoods-12` is live at
-<https://geothite.ryanculligan.com/pokedex/moves.html>. All nineteen catalog
+Release `20261027-northwoods-12` was the animation export used to verify
+the [Moves page](https://geothite.ryanculligan.com/pokedex/moves.html). All nineteen catalog
 cards and 141 genuinely learned extension-move cards use the packed learnsets.
 The 76 animations retain 5,484 native frames, 76 contact strips and 76 uniform
 filmstrips. All nineteen player-normal effect hashes differ; each clip has at
@@ -141,11 +141,8 @@ target/agent-northwoods-publish/debug/export_minnesota_pokedex_web \
 POKEDEX_WEB_RELEASE=target/minnesota-pokedex-web/pokedex/releases/20261027-northwoods-12 \
 POKEDEX_ANIMATION_SOURCE=planning/minnesota/renders/moves-animation-20261027-v1/captures \
 node web-client/pokedex/app.test.mjs
-
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261027-northwoods-12 \
-  20261027-northwoods-12
 ```
 
-Use a new release ID for any further export or publication. Build products,
-packs and verification output stay ignored; retained render sources are archived.
+Use a fresh release ID for each export. [Stage the verified guide with Northstar](pokedex-web.md#stage-with-northstar)
+and check the Moves page and species previews in the shared site. Keep build
+products, packs and verification output ignored.

@@ -2,8 +2,8 @@
 // The second guitar whistles first. Hit the downbeat under the bend.
 @drive
 @master 3
-@pulse 2 1
-@mix 13 11 1 5
+@pulse 1 2
+@mix 13 10 1 3
 A4>D5:5 - D4 F4 A4 C5 D5 F5       | D4:2! A3 C4:2 A3 B3:3 G3:2 -     | D2:3 D2 D3:2 G2:2 D3 B2:2 G2 | d..u.un..g.c
 E5:2! - C5:3! -:3 G4 A4 C5        | C4:2 - E4 G4 A4 E5 G5 E5 C5:2 G4 | C3:3 C3 G2:2 E3:3 G2:2 C3    | d..u..n.cg.u
 D5:2 A4 C5:2 A4 B4:2 F#4 A4:2 F#4 | F4:2 - E4:2 - D4:2 B3 C4:2 A3    | F2:3 C3:2 A2 D2:3 A2:2 C3    | d..u..d.cn.g
@@ -92,5 +92,5 @@ G5:2 D5 F5:2 D5 E5:3 G5:3        | E4:2 B3 D4:2 B3 C4:3 E4:3         | E2:3 E3 B
 // One last cross-beat and a hard cutoff before the reel clicks twice.
 @pulse 2 1
 A4:2! A4 C5 D5:2! A4 C5 G5:3! F5 | D3:2! D3 F3 G3:2! D3 F3 C4:3! A#3 | D2:2 - F2 G2:2 - F2 C3:3 A#2 | d..nd..udn.g
-@mix 13 11 1 9
+@mix 11 9 1 9
 E5 D5 C5 A4 G4 F4 E4:3! -:3      | C5 A#4 A4 F4 E4 D4 C#4:3! -:3     | C3 A#2 A2 F2 E2 D2 A2:3 -:3  | d..g.ud...ct

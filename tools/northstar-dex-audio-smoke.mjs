@@ -32,6 +32,53 @@ async function checkResume(sounds, press) {
   }
 }
 
+// Compare the actual browser buffer with the pack's stereo i16 checksum.
+// Run the same source through a loop boundary without waiting a minute per song.
+async function checkTrainerMix(sounds, press) {
+  for (const cue of ['SPARK_PLUG', 'WHITECAPS', 'JACKRABBIT', 'SWITCHBACK']) {
+    const id = 'MUSIC_MN_' + cue;
+    await sounds.evaluate(id => select(catalog.find(t => t.id === id), false), id);
+    await press(sounds.locator('#play'));
+    await sounds.waitForFunction(id => current.id === id && source?.buffer, id);
+    const result = await sounds.evaluate(async () => {
+      const { buffer, loop, loopStart, loopEnd } = source;
+      const { sampleRate, numberOfChannels, length } = buffer;
+      const left = buffer.getChannelData(0);
+      const right = buffer.getChannelData(1);
+      // Chrome maps positive i16 samples to [0, 1] using 32767. Other
+      // decoders use 32768 for both signs. Detect that once for the buffer.
+      const positive = left.find(sample => sample > 0);
+      const positiveMax = Number.isInteger(positive * 32768) && positive < 1 ? 32768 : 32767;
+      let hash = 2166136261;
+      for (let i = 0; i < length; i++) {
+        for (const channel of [left, right]) {
+          const sample = Math.round(channel[i] * (channel[i] > 0 ? positiveMax : 32768));
+          hash = Math.imul(hash ^ (sample & 255), 16777619);
+          hash = Math.imul(hash ^ ((sample >> 8) & 255), 16777619);
+        }
+      }
+      const offline = new OfflineAudioContext(2, current.loopEnd + 4096, sampleRate);
+      const voice = offline.createBufferSource();
+      Object.assign(voice, { buffer, loop, loopStart, loopEnd });
+      voice.connect(offline.destination);
+      voice.start();
+      const output = await offline.startRendering();
+      const mismatch = [0, 1].map(channel => {
+        const original = buffer.getChannelData(channel);
+        return output.getChannelData(channel).findIndex((sample, i) =>
+          sample !== original[i < current.loopEnd ? i : current.loopStart + i - current.loopEnd]);
+      });
+      return {
+        actual: [sampleRate, numberOfChannels, length, (hash >>> 0).toString(16).padStart(8, '0'),
+          loop, Math.round(loopStart * sampleRate), Math.round(loopEnd * sampleRate), ...mismatch],
+        expected: [22050, 2, current.frames, current.checksum, true, current.loopStart, current.loopEnd, -1, -1],
+      };
+    });
+    assert.deepEqual(result.actual, result.expected, id + ' PCM or loop mismatch ' + JSON.stringify(result));
+    console.log(id, 'PCM and loop match', result.actual.slice(2, 7));
+  }
+}
+
 async function check(mobile) {
   const context = await browser.newContext({
     viewport: mobile ? { width: 375, height: 812 } : { width: 1350, height: 910 },
@@ -52,55 +99,74 @@ async function check(mobile) {
     }
   });
   const press = locator => mobile ? locator.tap() : locator.click();
-  const companion = async name => (await page.waitForSelector('iframe[data-section=' + name + ']:visible')).contentFrame();
+  const dex = page.locator('#pokedex .dex-page');
+  const explorer = async () => {
+    const element = await page.waitForSelector('iframe[data-section=sounds]:visible');
+    assert.equal(await page.locator('iframe').count(), 1);
+    const frame = await element.contentFrame();
+    await frame.locator('.track').first().waitFor({ state: 'attached' });
+    return frame;
+  };
+  const back = page.frameLocator('iframe[data-section=sounds]').getByRole('button', { name: 'Back to Pokédex' });
+  const checkGuide = async (path, selector, value) => {
+    await page.waitForURL(url => url.pathname === path);
+    await dex.locator('audio[data-preview]').waitFor({ state: 'attached' });
+    const input = dex.locator(selector);
+    await input.waitFor();
+    assert.equal(await page.locator('iframe').count(), 0);
+    assert.equal(await input.inputValue(), value);
+    if (value) assert.equal(new URL(page.url()).searchParams.get('q'), value);
+  };
   // An old bookmark should open the same section as the current link.
   const entryUrl = mobile ? new URL('#pokedex', shell) : new URL('/northstar/#pokedex', base);
   await page.goto(entryUrl.href, { waitUntil: 'commit' });
-  await page.waitForURL(new URL('#pokedex', shell).href);
-  const dex = await companion('pokedex');
+  await checkGuide('/pokedex/', '#dex-search', '');
   const entry = dex.locator('.main-nav .dex-effects');
   await entry.waitFor();
   assert.ok(!paths.some(path => path.includes('/sounds/')));
-  await dex.fill('#dex-search', 'Taconarch');
-  await dex.waitForFunction(() => document.querySelectorAll('.pokemon-card:not([hidden])').length === 1);
+  await dex.locator('#dex-search').fill('Taconarch');
+  await page.waitForFunction(() => document.querySelector('#pokedex').shadowRoot
+    .querySelectorAll('.pokemon-card:not([hidden])').length === 1);
   await press(entry);
-  const sounds = await companion('sounds');
-  assert.equal(page.url(), new URL('#pokedex/effects', shell).href);
-  const back = sounds.getByRole('button', { name: 'Back to Pokédex' });
+  const effects = await explorer();
+  assert.equal(page.url(), new URL('/#pokedex/effects', base).href);
   await back.waitFor();
-  assert.equal(await sounds.locator('[data-tab=effects]').getAttribute('aria-pressed'), 'true');
-  const catalog = JSON.parse(await sounds.locator('#catalog').textContent());
+  assert.equal(await effects.locator('[data-tab=effects]').getAttribute('aria-pressed'), 'true');
+  const catalog = JSON.parse(await effects.locator('#catalog').textContent());
   const iceOut = catalog.some(t => t.id === 'MUSIC_MN_KEEPSAKES_OPENING');
   const firstLight = catalog.some(t => t.id === 'MUSIC_MN_FRIEND');
   // The Wilds script omits three fairground effects from the older edition.
-  assert.equal(await sounds.locator('.track').count(), firstLight ? 176 : iceOut ? 152 : 155);
-  assert.equal(await sounds.locator('#before, #after').count(), 0);
-  await press(sounds.locator('#loop'));
-  await press(sounds.locator('#play'));
-  await sounds.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 0);
+  assert.equal(await effects.locator('.track').count(), firstLight ? 176 : iceOut ? 152 : 155);
+  assert.equal(await effects.locator('#before, #after').count(), 0);
+  await press(effects.locator('#loop'));
+  await press(effects.locator('#play'));
+  await effects.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 0);
   await press(back);
-  await entry.waitFor();
-  assert.equal(await sounds.locator('.playing').count(), 0);
-  assert.equal(await dex.inputValue('#dex-search'), 'Taconarch');
+  await checkGuide('/pokedex/', '#dex-search', 'Taconarch');
 
-  async function preview(frame, selector, id) {
-    const button = frame.locator(selector).first();
+  async function preview(selector, id) {
+    const button = dex.locator(selector).first();
+    const previous = await dex.locator('audio[data-preview]').evaluate(player => player.currentSrc);
     const response = page.waitForResponse(r => r.url().endsWith('/Recordings/' + id + '.js'));
     await press(button);
     assert.ok((await response).ok());
-    await frame.waitForFunction(() => previewPlayer.currentTime > 0 && previewPlayer.readyState >= 2);
-    await frame.waitForFunction(() => !document.querySelector('[data-effect][aria-pressed=true], [data-cry][aria-pressed=true]'));
-    assert.equal(await frame.locator('.media-status').textContent(), '');
+    await page.waitForFunction(src => {
+      const player = document.querySelector('#pokedex').shadowRoot.querySelector('audio[data-preview]');
+      return player.currentSrc !== src && player.currentTime > 0 && player.readyState >= 2;
+    }, previous);
+    await dex.locator('[data-effect][aria-pressed=true], [data-cry][aria-pressed=true]').waitFor({ state: 'detached' });
+    assert.equal(await dex.locator('.media-status').textContent(), '');
   }
 
   await press(dex.locator('.pokemon-card:not([hidden]) .card-link'));
   const cry = dex.locator('.entry-hero [data-cry]');
   await cry.waitFor();
-  const id = await dex.locator('body').getAttribute('data-species');
-  await preview(dex, '.entry-hero [data-cry]', 'CRY_' + id);
-  await preview(dex, '[data-effect=SFX_RAGE]', 'SFX_RAGE');
+  assert.match(new URL(page.url()).pathname, /^\/pokedex\/species\/[^/]+\.html$/);
+  const id = await dex.getAttribute('data-species');
+  await preview('.entry-hero [data-cry]', 'CRY_' + id);
+  await preview('[data-effect=SFX_RAGE]', 'SFX_RAGE');
   await press(dex.locator('.main-nav a[href="/pokedex/moves.html"]'));
-  await dex.waitForSelector('#move-search');
+  await checkGuide('/pokedex/moves.html', '#move-search', '');
   assert.equal(await dex.locator('.move-sounds').count(), firstLight ? 19 : 18);
   const voice = dex.locator('#disarming_voice .move-sounds');
   assert.equal(await voice.count(), firstLight ? 1 : 0);
@@ -108,27 +174,28 @@ async function check(mobile) {
     assert.deepEqual(await voice.locator('[data-effect]').evaluateAll(
       buttons => buttons.map(button => button.dataset.effect)), ['SFX_COMET_PUNCH', 'SFX_SING']);
   }
-  await dex.fill('#move-search', 'Magnetic Rail');
+  await dex.locator('#move-search').fill('Magnetic Rail');
   const card = dex.locator('#magnetic_rail');
-  await preview(dex, '#magnetic_rail [data-effect=SFX_COMET_PUNCH]', 'SFX_COMET_PUNCH');
+  await preview('#magnetic_rail [data-effect=SFX_COMET_PUNCH]', 'SFX_COMET_PUNCH');
   await press(card.locator('.dex-effects'));
+  const magnetic = await explorer();
   await back.waitFor();
-  assert.equal(await sounds.inputValue('#search'), 'Magnetic Rail');
-  assert.deepEqual(await sounds.locator('.track').evaluateAll(rows => rows.map(row => row.id)),
+  assert.equal(await magnetic.inputValue('#search'), 'Magnetic Rail');
+  assert.deepEqual(await magnetic.locator('.track').evaluateAll(rows => rows.map(row => row.id)),
     ['row-SFX_COMET_PUNCH', 'row-SFX_RAGE']);
   if (mobile) await press(back);
   else await page.keyboard.press('Escape');
+  await checkGuide('/pokedex/moves.html', '#move-search', 'Magnetic Rail');
   await card.waitFor();
-  assert.equal(await dex.inputValue('#move-search'), 'Magnetic Rail');
   await press(page.locator('nav [data-section=sounds]'));
-  await sounds.locator('.back-to-dex').waitFor({ state: 'hidden' });
-  assert.equal(await page.locator('iframe[data-section=sounds]').count(), 1);
-  assert.equal(paths.filter(path => path === '/northstar/sounds/').length, 1);
+  const sounds = await explorer();
+  await back.waitFor({ state: 'hidden' });
 
-  await page.goto(shell + '#sounds/MUSIC_MN_HEADWATERS');
+  await page.goto(new URL('/#sounds/MUSIC_MN_HEADWATERS', base).href);
   await sounds.getByRole('heading', { name: 'Headwaters' }).waitFor();
   const repeat = sounds.locator('#loop');
-  if (await repeat.getAttribute('aria-pressed') === 'true') await press(repeat);
+  assert.equal(await repeat.getAttribute('aria-pressed'), 'true');
+  await press(repeat);
   await press(sounds.getByRole('button', { name: 'Score', exact: true }));
   const score = sounds.locator('#score');
   await press(score.locator('#opening'));
@@ -156,6 +223,7 @@ async function check(mobile) {
     const songs = catalog.filter(t => t.kind === 'music');
     const nightfall = songs.some(t => t.id === 'MUSIC_MN_MOTHLIGHT_LODGE');
     const overture = songs.some(t => t.id === 'MUSIC_MN_JACKRABBIT');
+    if (overture && !mobile) await checkTrainerMix(sounds, press);
     assert.equal(songs.length, overture ? 90 : nightfall ? 84 : firstLight ? 83 : 80);
     assert.ok(songs.every(t => t.id.startsWith('MUSIC_MN_') &&
       (t.chart || (!overture && t.note === ''))));
@@ -187,9 +255,10 @@ async function check(mobile) {
         ['SWITCHBACK', 'Switchback', true],
       ] : []),
     ]) {
-      await page.goto(shell + '#sounds/MUSIC_MN_' + cue);
+      await page.goto(new URL('/#sounds/MUSIC_MN_' + cue, base).href);
       await sounds.getByRole('heading', {name, exact: true}).first().waitFor();
       await press(sounds.getByRole('button', { name: 'Score', exact: true }));
+      assert.equal(await repeat.getAttribute('aria-pressed'), String(loops), name);
       assert.equal(await score.locator('#hearLoop').isVisible(), loops);
       assert.equal(await score.locator('#refrain').isVisible(), loops);
       await press(score.locator('#opening'));
@@ -201,10 +270,11 @@ async function check(mobile) {
   }
 
   await page.goto(new URL('/pokedex/moves.html', base).href);
-  await page.fill('#move-search', 'X-Scissor');
-  await press(page.locator('#x_scissor .dex-effects'));
-  const panel = page.frameLocator('.dex-player iframe');
-  await panel.locator('.back-to-dex').waitFor();
+  await checkGuide('/pokedex/moves.html', '#move-search', '');
+  await dex.locator('#move-search').fill('X-Scissor');
+  await press(dex.locator('#x_scissor .dex-effects'));
+  const panel = await explorer();
+  await back.waitFor();
   if (firstLight) {
     assert.deepEqual(await panel.locator('.track').evaluateAll(rows => rows.map(row => row.id)),
       ['row-SFX_COMET_PUNCH', 'row-SFX_CUT']);
@@ -213,12 +283,11 @@ async function check(mobile) {
   assert.equal(await panel.locator('#name').innerText(), 'Cut');
   await press(panel.locator('#play'));
   await panel.locator('#wave .heard').first().waitFor({ state: 'attached' });
-  await press(panel.locator('.back-to-dex'));
-  await page.locator('.dex-player').waitFor({ state: 'detached' });
-  assert.equal(await page.inputValue('#move-search'), 'X-Scissor');
+  await press(back);
+  await checkGuide('/pokedex/moves.html', '#move-search', 'X-Scissor');
   assert.ok(!paths.some(path => /\.crystalpack$|\.wasm$/.test(path)));
   assert.deepEqual(errors, []);
-  console.log((mobile ? 'Touch' : 'Desktop') + ' passed: effects, cries, move previews, filters, return, standalone playback');
+  console.log((mobile ? 'Touch' : 'Desktop') + ' passed effects, cries, move previews, filter restoration and direct links');
   await context.close();
 }
 

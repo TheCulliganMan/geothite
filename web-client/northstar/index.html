@@ -8,9 +8,10 @@
 <meta name="description" content="Play Northstar in your browser or download it for Linux, Steam Deck, Mac, or Windows. Explore the Northwoods Pokédex and listen to Pokémon cries and music.">
 
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="/northstar/home.css?v=20261213-menu">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2372efc4' d='M14 0h4v6h2v4h2v2h4v2h6v4h-6v2h-4v2h-2v4h-2v6h-4v-6h-2v-4h-2v-2H6v-2H0v-4h6v-2h4v-2h2V6h2Z'/%3E%3Cpath fill='%2316223a' d='M14 10h4v4h4v4h-4v4h-4v-4h-4v-4h4Z'/%3E%3Cpath fill='%23fff0a8' d='M14 14h4v4h-4zM3 3h3v3H3zm23 0h3v3h-3zM3 26h3v3H3zm23 0h3v3h-3z'/%3E%3C/svg%3E">
-<script src="/northstar/home.js?v=20261213-menu" defer></script>
+<link rel="stylesheet" href="/northstar/home.css?v=20261214-guide">
+<link rel="icon" href="/northstar/icon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+<script src="/northstar/home.js?v=20261214-guide" defer></script>
 </head>
 <body>
 <header>
@@ -29,7 +30,7 @@
     <path fill="#292652" d="M6 8h2v2h2v2H8v2H6v-2H4v-2h2Z"/>
     <path fill="#ab4185" d="M14 11h2v2h-2zM17 8h2v2h-2z"/>
   </svg><span>Play</span></a>
-  <a href="#pokedex" data-section="pokedex" aria-label="Pokédex"><svg viewBox="0 0 32 32" aria-hidden="true">
+  <a href="/pokedex/" data-section="pokedex" aria-label="Pokédex"><svg viewBox="0 0 32 32" aria-hidden="true">
     <path fill="#24615e" d="M4 5h2V3h20v2h2v24H6v-1H4Z"/>
     <path fill="#ffe4a4" d="M6 24h20v3H6Z"/>
     <path fill="#39b599" d="M5 4h21V3H6v1H5v1H4v20h1v-1h1v-1h21V5h-1V4Z"/>
@@ -451,6 +452,7 @@
     </button>
   </div>
 </section>
+<div id="pokedex" hidden></div>
 <p id="status" role="status" hidden></p>
 </main>
 <dialog id="postcards" aria-label="Northstar postcards">

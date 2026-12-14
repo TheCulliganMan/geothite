@@ -127,7 +127,11 @@ nav a[aria-current]::after {
 #links small { display: block; font: 400 12px/1.5 system-ui, sans-serif; color: var(--muted); }
 #links > a::after { content: "↓"; margin-left: auto; color: var(--mint); font-size: 20px; }
 main { flex: 1; min-height: 0; overflow: auto; position: relative; }
+#pokedex { display: block; min-height: 100%; }
+#content:has(#pokedex:not([hidden])) { scroll-padding-top: 8px; }
+#content.guide-dialog { overflow: hidden; }
 iframe { display: block; height: 100%; width: 100%; border: none; }
+#status button { color: var(--mint); pointer-events: auto; }
 #status { position: absolute; inset: 24% 0 auto; text-align: center; color: var(--muted); pointer-events: none; }
 body:not([data-section=home]) { --head: clamp(56px, 8vh, 72px); }
 body:not([data-section=home]) header::before {

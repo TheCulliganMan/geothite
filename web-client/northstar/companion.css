@@ -1,18 +1,15 @@
 /* The shared navigation supplies the wordmark. Keep each tool's controls. */
 [data-companion=play] body > :is(.wordmark, #field-guide) { display: none; }
 [data-companion=play] #view-navigation { left: var(--edge-left); transform: none; }
-[data-companion=sounds] header > :is(.brand, .wordmark),
-:is([data-companion=atlas], [data-companion=studio]) .mark > :is(.brand, span) { display: none; }
-:is([data-companion=atlas], [data-companion=studio], [data-companion=sounds]) {
+[data-companion=sounds] header > :is(.brand, .wordmark) { display: none; }
+[data-companion=sounds] {
   --muted: #b7c3da;
   --line: #2c3a52;
   --bg: #090f1e;
 }
-:is([data-companion=atlas], [data-companion=studio]) header,
 [data-companion=sounds] body {
   background: radial-gradient(ellipse 90vw 60vh at 24vw 0, #16435275, transparent 75%) var(--bg);
 }
-:is([data-companion=atlas], [data-companion=studio]) .mark small,
 [data-companion=sounds] header h1 {
   margin: 0;
   padding: 0;
@@ -24,9 +21,7 @@
 [data-companion=sounds] { --head: 60px; }
 [data-companion=sounds] header h1 { max-width: none; }
 @media (min-width: 801px) {
-  :is([data-companion=atlas], [data-companion=studio]) .mark small::before,
-  [data-companion=sounds] header h1::before,
-  [data-companion=pokedex] .dex-heading .eyebrow::before {
+  [data-companion=sounds] header h1::before {
     content: "";
     display: inline-block;
     vertical-align: -.07em;
@@ -79,14 +74,6 @@
 [data-companion=sounds] .back-to-dex:not([hidden]) + h1 {
   padding-left: 16px;
   border-left: 1px solid var(--line);
-}
-[data-companion=pokedex] .explore-cry {
-  display: block;
-  margin: 4px auto 12px;
-  text-align: center;
-  color: var(--green);
-  font-weight: 600;
-  font-size: 14px;
 }
 @media (max-width: 590px) {
   [data-companion=sounds] .back-to-dex:not([hidden]) + h1 { display: none; }

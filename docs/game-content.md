@@ -25,7 +25,9 @@ before opening a second copy of that save.
 
 The shell loads each companion on first use. The game keeps its canvas,
 input controller, save lock and display settings when you switch tools.
-The Pokédex plays the same linked recordings as the Explorer. Open an entry
+The Pokédex opens inside this page. Direct links to `/pokedex/`, moves,
+species and the State Fair load the same navigation and icons. The Pokédex
+plays the same linked recordings as the Explorer. Open an entry
 and follow **Open in Sound Explorer** to hear its evolution line. Direct
 links include `/#sounds/routes`, `/#sounds/effects`
 and `/#sounds/MUSIC_MN_ARTIST_POINT` for Harbor Lights. Downloads on the
@@ -40,7 +42,7 @@ the external directory containing `0.webp` through `3.webp`, `minnesota.mp4`
 and `sounds/index.html`. Alternatively set `CRYSTAL_NORTHSTAR_SOUNDS` to the
 Rust export's `Music and Cry Explorer.html`, with `Recordings/` beside it.
 Use the game-only export for the selected pack.
-[Overture](minnesota-score.md#rebuilding-overture) builds on the Halls pair
+[Encore](minnesota-score.md#rebuilding-encore) builds on the Overture pair
 with 90 songs, 360 isolated parts, 225 cries and 176 effects.
 [Nightfall](minnesota-score.md#rebuilding-nightfall)
 adds the Mothlight Lodge dining room cue for a total of 84 songs, 225 cries,
@@ -57,9 +59,9 @@ library does not change the campaign pack or its save identity.
 Supply the [exported Pokédex](pokedex-web.md) with its species, versioned
 assets, animations and State Fair media as the sibling `pokedex/` directory,
 or set `CRYSTAL_NORTHSTAR_POKEDEX` to that export. This build used the
-regional-order-48 export with the current repository UI. Legacy bookmarks
-still work when `atlas/index.html`, `studio/index.html` and `guide.pdf` are
-present. The guide path can also come from `CRYSTAL_NORTHSTAR_GUIDE`.
+regional-order-48 export with the current repository UI. Publish the staged
+site together. Mounting the original guide or historical release directory
+over `/pokedex/` replaces Northstar's navigation and exposes old exports.
 
 To stage into a separate existing game web root, set `CRYSTAL_WEB_OUT` to
 that root and run the following from the repository.
@@ -127,9 +129,14 @@ Open **Pokédex → Sound Effects** or go to `/#pokedex/effects`.
 On **Moves** and individual species pages, press a named sound beneath a
 battle preview to hear it. Select **Sound Effects** on that card to see
 the recordings credited to the move. **← Pokédex** returns to the same page
-and search. The standalone `/pokedex/` view opens the player in a dialog.
+and search, including when you opened a direct Pokédex link.
 
-In **Sounds**, open **Music**, select **MN · Routes** and use **Play category**.
+In **Sounds**, each song starts on the full game mix. The player uses the
+pack's stereo PCM at 22,050 Hz, plays the pickup once and repeats from the
+authored loop start. One-shot recordings finish naturally. Turn off **Loop**
+to stop after one pass or use **Play category** to advance automatically.
+
+Open **Music**, select **MN · Routes** and use **Play category**.
 Search for a route number or a place such as Grand Marais. **Score** opens
 the four parts of a song. **Play opening** starts at the first note.
 **Hear loop** plays the last two bars into the returning phrase, skipping
@@ -137,7 +144,7 @@ the one-time opening. Try it on the full mix or isolate the bass first.
 Closing the score restores the repeat setting. The offline player uses the
 same controls and needs the adjacent `Recordings` folder.
 
-For the current player, [build the Overture pair](minnesota-score.md#rebuilding-overture)
+For the current player, [build the Encore pair](minnesota-score.md#rebuilding-encore)
 and export directly from either resulting game pack. For the earlier
 regional album, choose a fresh external directory for
 `LISTEN` and a new ignored pack path for `SCORE`. Use the original local

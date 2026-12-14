@@ -1,4 +1,33 @@
-# Northwoods Pokédex web app
+# Northwoods Pokédex
+
+## Stage with Northstar
+
+The [Pokédex](https://geothite.ryanculligan.com/pokedex/) shares Northstar’s
+navigation and Sound Explorer. Stage and release the complete web root together.
+A separate mount at `/pokedex/` would hide the pages and assets in that build.
+
+Use `export_minnesota_pokedex_web` from `crystal-assets` to prepare the guide
+from a verified pack and the reviewed artwork. Set `CRYSTAL_NORTHSTAR_POKEDEX`
+to the external input directory containing `index.html`, `moves.html`,
+`state-fair.html` and `species/`. Include the catalog, sprites, animations and
+State Fair media at their referenced paths. For example, an asset URL under
+`/pokedex/releases/<id>/` needs a matching `releases/<id>/` inside this directory.
+
+Follow [local staging](game-content.md#local-staging) for dependencies, media and
+the linked Sound Explorer export. Use a separate, ignored `CRYSTAL_WEB_OUT`
+with the game client already built. From the repository root, run
+
+```sh
+sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$CRYSTAL_WEB_OUT"
+node --test web-client/northstar.test.mjs web-client/sound-explorer.test.mjs
+```
+
+With the staged site running locally, run
+`node tools/northstar-dex-audio-smoke.mjs http://127.0.0.1:3047`.
+Check direct species, Moves and State Fair links, search, Back and audio
+previews on desktop and mobile. Keep the source export and build products
+outside tracked files. The revision notes below record authoring inputs and
+verification for their respective editions.
 
 ## Regional ordering
 
@@ -26,7 +55,7 @@ search terms, page labels and previous/next navigation together. The pack
 recipe is documented in
 [the ordering revision](../planning/minnesota/revisions/pokedex-order-v01/README.md).
 
-The live guide serves `20261124-regional-order-48`. All 225 entries follow the regional order above, including numeric searches and previous/next links. It retains the profiles, acquisition information, archives and media from release 47, including the repaired normal/shiny sprites for Scutlet, Dynarill, Emberm and Mudnip and the Lakeside Gym machine data. [Artwork and verification](../planning/minnesota/pokemon/sprite-edge-cleanup-20261118/README.md)
+The regional ordering baseline is `20261124-regional-order-48`. All 225 entries follow the regional order above, including numeric searches and previous/next links. It retains the profiles, acquisition information, archives and media from release 47, including the repaired normal/shiny sprites for Scutlet, Dynarill, Emberm and Mudnip and the Lakeside Gym machine data. [Artwork and verification](../planning/minnesota/pokemon/sprite-edge-cleanup-20261118/README.md)
 
 Release 45 updated the front and back sprites for entries 181–186 and retained the Cindore refinement and Cascavolt crop repair from release 44. [Native art and media verification](../planning/minnesota/pokemon/NATIVE-ART-20261104.md)
 
@@ -43,8 +72,6 @@ public species pages, the index and catalog matched the generated release.
 python3 planning/minnesota/tools/revise_pokedex_typing.py \
   target/minnesota-pokedex-web/pokedex/releases/20261104-pike-themes-37 \
   target/minnesota-pokedex-web/pokedex/releases/20261104-typing-38
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261104-typing-38 20261104-typing-38
 ```
 
 ## Early research locations (2026-10-31)
@@ -69,13 +96,7 @@ RUST_MIN_STACK=67108864 target/verdigrim-scene/debug/examples/publish_pokedex_lo
   content-packs/minnesota-early-research-v01.crystalpack \
   target/minnesota-pokedex-web/pokedex/releases/20261031-water-caves-28-v06 \
   target/minnesota-pokedex-web/pokedex/releases/20261031-early-research-29
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261031-early-research-29 \
-  20261031-early-research-29
 ```
-
-These are fresh-output publication commands. Static guide deployment preserves
-the game's running image, settings and pack mounts.
 
 ## Water and cave locations (historical release, 2026-10-31)
 
@@ -91,10 +112,8 @@ fishing, Headbutt, conditional gifts/discoveries and incoming level evolutions.
 The guide records 216 species with potential paths and labels nine pending.
 Base-level scaling and story/field-move conditions remain explicit. The
 [water/cave runbook](../planning/minnesota/pokemon/acquisition-v01/water-caves-v01/README.md)
-records gameplay evidence and remaining statewide work. This static guide
-publication preserves the running game's deployment and pack mounts.
-
-The executed build/export/publication commands are:
+records gameplay evidence and remaining statewide work. The following commands
+reproduce the location export for this revision.
 
 ```sh
 CARGO_TARGET_DIR=target/verdigrim-scene CARGO_INCREMENTAL=0 \
@@ -104,9 +123,6 @@ RUST_MIN_STACK=67108864 target/verdigrim-scene/debug/examples/publish_pokedex_lo
   content-packs/minnesota-water-caves-v05.crystalpack \
   target/minnesota-pokedex-web/pokedex/releases/20261031-fossil-lab-27 \
   target/minnesota-pokedex-web/pokedex/releases/20261031-water-caves-28-v06
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261031-water-caves-28-v06 \
-  20261031-water-caves-28-v06
 ```
 
 Use fresh paths to repeat and serialize Cargo through the shared slot. A
@@ -117,8 +133,7 @@ download retains a separate acquisition-source identity, now
 `933857a91d19b2f638e3a1dc592c3eedb786321b73de7c09bb01aa8c75b5f175`.
 All 2,203 remote files match local bytes. Full app/location tests and live
 1280px/390px layout, expanded locations, searches and browser-error checks pass.
-Native and web captures were inspected. Deployment preserves the existing game
-image, environment, ports, networks and mounts.
+Native and web captures were inspected.
 
 ## Verdigrim publication (2026-10-29)
 
@@ -138,21 +153,11 @@ public Verdigrim page passes desktop/mobile front/back/shiny, native walking,
 real audio playing/ended, layout and browser-error checks; captures were
 inspected. All 2,202 remote static files match the checked local export.
 
-```sh
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261029-verdigrim-25 \
-  20261029-verdigrim-25
-```
-
-Audio is external under `/pokedex/media/cries/20261029-verdigrim-v1/`. The
-existing game image, environment and mounts were preserved during this static
-publication. This publishes the species guide and assets; the excavation and
-containment encounter remains in progress in the story task. Auditory design
-acceptance remains open; browser playback is verified.
+The browser checks verified playback of the external Verdigrim cry.
 
 ## State Fair regional-species correction (2026-10-28)
 
-The current fair page is release `20261028-state-fair-originals-23`.
+The State Fair media reference is `20261028-state-fair-originals-23`.
 It replaces the slogan-style copy with direct labels and uses newly captured
 regional-only exhibits: Oatlet, Totlit, Chislet, Riceling, Buttermuse, Zapsap,
 Doughlin, Curdlet, Pipcorn and Cinderfin. The source fair also replaces the barn
@@ -254,9 +259,7 @@ and the compact-navigation CSS. The full Rust exporter writes these through
 species, source profiles, moves, sprites, walking thumbnails, revision-8 cry
 URLs and the existing battle-preview JavaScript from release 20. Existing HTML
 changes only immutable asset URLs and the new navigation link; global CSS adds
-only the small navigation override. All 2,195 deployed files match the checked
-local export. The deployer now publishes the canonical `state-fair.html` alias
-alongside its existing index/species/moves aliases.
+only the small navigation override. All 2,195 files matched the checked export.
 
 The production recorder build completed with the pinned toolchain. Reproduce a
 fresh scene capture with an empty output directory:
@@ -295,15 +298,10 @@ Its normal Cargo frontend is:
 cargo run --locked -p crystal-assets --example publish_pokedex_showcase -- \
   target/minnesota-pokedex-web/pokedex/releases/20261027-cries-v8-20 \
   target/minnesota-pokedex-web/pokedex/releases/20261027-state-fair-21
-
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261027-state-fair-21 \
-  20261027-state-fair-21
 ```
 
-Create a fresh remote media directory and rsync the MP4/PNG before switching the
-release. These commands illustrate the executed publication with immutable IDs;
-use fresh IDs/output directories for another run.
+Keep the MP4 and PNG in the guide input under the referenced `media/showcases/`
+directory. Choose fresh IDs and output directories for another export.
 
 All 17 focused exporter tests, the frozen-content/playback unit regression and
 existing 224-cry/224-walker media regression pass. Real desktop and 390 px browser
@@ -311,23 +309,20 @@ checks cover initial no-autoplay, Play, duration 48 s, chapter seeking and no mo
 horizontal overflow. Source and encoded frames were inspected. The standard
 assets all-target Clippy command remains blocked by the existing core
 `multiplayer/mod.rs:1332` bad-bit-mask error; workspace formatting still reports
-existing `offset-allocator` differences. Changed Rust formatting and deployment
-shell syntax checks pass. Logs/captures remain ignored under
+existing `offset-allocator` differences. The capture logs remain ignored under
 `target/state-fair-showcase`.
 
 ## Cry publication baseline
 
 Release **`20261027-cries-v8-20`** introduced all **224 revision-8 cries**,
-preserved by the current State Fair release. This includes the
+preserved by the State Fair export. This includes the
 full-roster rewrite, refined loon calls, Bristub/Latchquill Velcro peels, and
 longer individually developed legendary/mythical and pseudo-legendary voices.
 The rare adults last 2.71–3.48 seconds.
 
 The Rust publisher `crystal-assets/examples/publish_pokedex_cry_revision.rs`
 reads the verified `minnesota-cries-v8.crystalpack`, decodes each cry through the
-runtime integrity path, and writes canonical WAVs outside this checkout. Audio
-is served separately under `/pokedex/media/cries/20261027-crafted-v8/`; no PCM
-or pack is embedded in the static release. Fresh URLs avoid stale cached cries.
+runtime integrity path, and writes canonical WAVs outside this checkout.
 The catalog records `audio_pack_content_hash` and `cry_audio_base` separately
 from the frozen release's existing content-pack identity and source profiles.
 
@@ -336,9 +331,8 @@ local export. After normalizing immutable release/audio URLs, all page, script,
 style, sprite, thumbnail and move-preview bytes are unchanged. Species profiles,
 learnsets, starter signature moves and all other catalog facts match exactly.
 Every one of the 224 public HTTPS WAVs matches both the runtime export and the
-revision-8 listening gallery byte for byte. The live browser has 224 cry buttons,
-all pointing to the new audio path; Mosquitan playback was checked on the public
-uploaded page before switching the canonical route.
+revision-8 listening gallery byte for byte. The browser checks covered all
+224 cry buttons and verified Mosquitan playback.
 
 The full app and media regressions pass, including all 224 active entries,
 90 cut entries, TM/HM controls, starter signatures and exclusive cry playback.
@@ -364,21 +358,9 @@ CARGO_TARGET_DIR=target/cry-audit cargo run --locked -p crystal-assets \
   /pokedex/releases/20261027-cries-v8-20 \
   /pokedex/media/cries/20261027-crafted-v8 \
   "$HOME/Music/Geothite/minnesota-cries/published-v8-20261027"
-
-rsync -a --checksum \
-  "$HOME/Music/Geothite/minnesota-cries/published-v8-20261027/" \
-  100.101.29.133:/mnt/homelab/config/geothite/pokedex/media/cries/20261027-crafted-v8/
-
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261027-cries-v8-20 \
-  20261027-cries-v8-20
 ```
 
-Create the remote audio directory before rsync. Publication used the existing
-atomic deployer, retaining the previous release and private rollback snapshot.
-It verified exact served HTML, game root and health while preserving the service
-image, environment, ports, networks and existing mounts. Native campaign pack
-mounts were not replaced. Verification logs remain outside tracked source under
+Verification logs remain outside tracked source under
 `$HOME/Music/Geothite/minnesota-cries/crafted-v8/`.
 
 Release **`20261027-starter-signatures-19`** introduced all three
@@ -407,15 +389,10 @@ media and TM/HM tests pass locally and on the public deployment; root reviewed
 the public desktop index and mobile species capture. Exact publication receipts
 are under [overworld verification](../planning/minnesota/pokemon/overworld/20261027-v1/verification).
 
-The 224 public WAVs remain external in
-`$HOME/Music/Geothite/minnesota-cries/spinner-public-v1`, served separately at
-`/pokedex/media/cries/20261027-overworld-01/`. This publication preserves 221
-existing public voices and adds the three Rust-rendered fishing-lure voices.
-The remote WAVs match those source files byte for byte. It does not publish the
-parallel full-cry redesign. No WAVs or game packs belong in the static release or
-tracked repository.
-
-Executed export and atomic deployment (use a fresh release/output for a rerun):
+The external audio baseline at
+`$HOME/Music/Geothite/minnesota-cries/spinner-public-v1` preserved 221 voices
+and added three Rust-rendered fishing-lure voices. Use a fresh output path
+when repeating this export.
 
 ```sh
 target/agent-northwoods-overworld-art-rebuild/debug/export_minnesota_pokedex_web \
@@ -427,16 +404,9 @@ target/agent-northwoods-overworld-art-rebuild/debug/export_minnesota_pokedex_web
   planning/minnesota/renders/moves-animation-20261027-v1/captures \
   planning/minnesota/pokemon/overworld/20261027-v1 \
   /pokedex/media/cries/20261027-overworld-01
-
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261027-overworld-224-18 \
-  20261027-overworld-224-18
 ```
 
-Atomic deployment passed root/health and exact served-HTML checks while
-preserving the service image, environment, ports, networks and existing mounts.
-The native pack remains local; this website deployment preserves the running
-game's pack mounts. Changed Rust formatting passes. Required all-target Clippy
+Changed Rust formatting passed. The all-target Clippy check for this revision
 remains blocked by the existing multiplayer bad-bit-mask error; workspace
 formatting reports existing offset-allocator differences.
 
@@ -474,7 +444,7 @@ stops at the existing `crystal-core/src/multiplayer/mod.rs:1332` bad-bit-mask
 error; whole-workspace formatting still reports existing `offset-allocator`
 differences.
 
-Reproduce the verified publication with a fresh release directory and URL:
+Use a fresh release directory and asset URL to repeat the export.
 
 ```sh
 CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR=target/agent-pokedex-tmhm \
@@ -500,14 +470,11 @@ node web-client/pokedex/machines.browser.test.mjs
 POKEDEX_CRY_GALLERY="$HOME/Music/Geothite/minnesota-cries/roster-v1" \
 POKEDEX_MEDIA_CAPTURES=target/pokedex-media-review \
   node web-client/pokedex/media.browser.test.mjs
-
-bash tools/deploy-pokedex.sh 100.101.29.133 "$POKEDEX_WEB_RELEASE" 20261027-tmhm-16
 ```
 
-Atomic publication16 passed the game-root and health checks while preserving
-the service image, environment, ports, networks and existing mounts. All 2,071
-deployed files match the local release; public desktop/mobile machine and media
-browser checks pass. All 319 public pages/assets match their exact release bytes.
+Release 16 passed the desktop and mobile machine and media checks.
+All 2,071 files matched the local export, including the 319 public pages and
+assets checked individually.
 
 Browser checks are headless. They use the installed full Chromium channel;
 `POKEDEX_BROWSER_CHANNEL=chrome` selects installed Chrome if needed.
@@ -527,18 +494,13 @@ thumbnails stop, and reduced-motion preferences disable automatic animation.
 The remaining 49 species are still undergoing original sprite authoring/review;
 the exporter includes each approved bank on the next publication.
 
-Audio remains in the external Rust-rendered collection at
-`$HOME/Music/Geothite/minnesota-cries/roster-v1`. Its 223 WAVs are served separately
-from `/pokedex/media/cries/20261027-original-01/`, backed by
-`/mnt/homelab/config/geothite/pokedex/media/cries/20261027-original-01/`.
-No audio payload or content pack is copied into the static release or repository.
+Release 15 used the external Rust-rendered collection at
+`$HOME/Music/Geothite/minnesota-cries/roster-v1`.
 The existing Rust cry regression verifies every gallery WAV against runtime PCM,
 frame counts, distinct authored voices and complete preservation of other content.
 
-The commands below reproduce the verified build and publication. Release15 reused
-the unchanged exporter built and tested for release14, then repeated the export,
-web tests and deployment. Build outputs and captures stay ignored. Use a fresh
-release ID for later exports.
+Release 15 reused the exporter from release 14. Use a fresh release ID
+and keep build outputs and captures ignored when repeating these checks.
 
 ```sh
 CARGO_TARGET_DIR=target/agent-northwoods-overworld-art-rebuild \
@@ -564,10 +526,6 @@ POKEDEX_MEDIA_CAPTURES=planning/minnesota/pokemon/overworld/20261027-v1/verifica
 
 CARGO_TARGET_DIR=target/agent-northwoods-overworld-art-rebuild \
   cargo test --locked -p crystal-assets --bin export_minnesota_pokedex_web
-
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261027-media-15 \
-  20261027-media-15
 ```
 
 Publication15 adds nineteen reviewed walking sprites. Full web integration,
@@ -595,8 +553,7 @@ reference has no `x` field. The focused exporter and cry regressions pass.
 The sections below retain earlier publication evidence and its historical roster
 counts. Release13 restored the sticky-note family before this media update.
 
-The Pokédex lives at **https://geothite.ryanculligan.com/pokedex/** alongside
-Geothite. Retained release `20261027-northwoods-12` used the then-authored
+Retained release `20261027-northwoods-12` used the then-authored
 catalog of **220 active species across 100 families**: 39 three-stage families,
 42 two-stage families and 19 single-stage species. The rare tail contains the
 three-stage mosquito pseudo-legendary, six legendaries and two mythicals.
@@ -1128,10 +1085,8 @@ Clippy across assets/core/runtime/bevy remains blocked by the existing
 `clippy::bad_bit_mask` error at
 `crates/crystal-core/src/multiplayer/mod.rs:1332`; this is not a passing check.
 
-Release `20261027-northwoods-09` is published and publicly verified. The deployer
-switched the release atomically while preserving the existing service image,
-environment, ports, networks and mounts. All1,926 public exact-byte checks pass:
-all 1,611 release files, 313 canonical species pages, the index and Moves page.
+Release `20261027-northwoods-09` passed 1,926 public exact-byte checks
+covering 1,611 release files, 313 species pages, the index and Moves page.
 The root and health endpoint return 200. All 93 cut pages return 200 with the
 CUT PROPOSAL banner; unregistered Oreviathan, Vanesail and Sodger routes and
 private backup paths return 404.
@@ -1150,10 +1105,7 @@ PNG/APNG variants. All 100 current review references and 1,320 selected view
 files match the frozen capture inventory; all seven shared source globals
 remain unchanged.
 
-For history, release `20261026-northwoods-08` was published with the deployment script.
-The exact public index, game root and health checks pass, and the existing
-service image, environment, ports, networks and original mounts remain
-unchanged. The public byte comparison passes for all 1,362 checked URLs:
+Release `20261026-northwoods-08` passed byte checks for 1,362 URLs covering
 all 1,141 release files, 219 canonical entries, the index and Moves page. The
 game root and health endpoint return 200, and seven retired/private routes
 return 404. Live Shawlter back/shiny controls use the current 08 assets and work
@@ -1166,9 +1118,7 @@ It includes the live mitten desktop and Shawlter shiny-back proofs, the actual
 starter battle board, every retained source revision and the signature captures.
 
 The extended move pack requires a matching rebuilt engine because move source
-indices are now u16. This release publishes only static Pokédex assets to the
-existing web service; it does not replace the running game's content pack or
-executable.
+indices are now u16.
 
 ## Sprite-only publication
 
@@ -1177,52 +1127,11 @@ in progress, build the Rust `publish_pokedex_sprite_revision` example. It takes
 an existing release, a fresh ignored output path and stable species IDs. It
 copies the baseline with new immutable asset URLs and regenerates only the
 selected normal/shiny sprite pairs from the canonical native indexed art.
-Release11 used baseline10 and `MN_301 MN_302 MN_311`. Exhaustive baseline parity
-and desktop/mobile controls were checked before atomic deployment.
+Release 11 used baseline 10 and `MN_301 MN_302 MN_311`. The checks covered
+baseline parity and desktop and mobile controls.
 
 The accepted release is at
 `target/minnesota-pokedex-web/pokedex/releases/20261027-sprites-11`.
 The [release record](../planning/minnesota/pokemon/expansion/20261027-sprite-publication.md)
 links its native battle captures, browser proof, public verification and retained
-sources. The existing deployment command accepts this new release path and ID.
-
-## Deploy to the homelab
-
-`sshpop` was not a resolvable SSH alias on the authoring machine. Its verified
-Tailscale address is `100.101.29.133` (`pop-server`), with the homelab at
-`/mnt/homelab`. Release 09 was published successfully with the command below. Its local
-production/integration checks and all 1,926 public-byte checks pass:
-
-```sh
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261027-northwoods-09 \
-  20261027-northwoods-09
-```
-
-The deployer transfers only the static release, obtains the homelab Docker
-update lock, and adds one read-only bind to the existing `geothite` Compose
-service:
-
-```text
-/mnt/homelab/config/geothite/pokedex:/srv/crystal/web/pokedex:ro
-```
-
-Only the first deployment needs to recreate that service. Subsequent releases
-switch a relative `current` symlink atomically. Canonical entry routes use
-`/pokedex/species/<name>.html`; assets use immutable release paths under
-`/pokedex/releases/<release-id>/`. Old release assets remain available for open
-browser tabs. The existing Rust static-file service handles these paths.
-
-Before changing Compose, the deployer privately backs up its original bytes and
-container configuration in `/mnt/homelab/config/geothite/pokedex-backups/`, outside the served tree. These files may
-contain secrets: their directory is mode0700, files mode0600, and they must
-never be published or copied into this repository. The deployment compares the
-image, environment, ports, networks and all previous mounts in memory without
-printing secrets. It checks health, the game root and the exact served guide
-HTML, and automatically restores Compose and the old release on failure.
-
-For a content-only rollback, point `current` at a previously retained release
-using a temporary symlink and atomic rename. To remove the integration, restore
-the private Compose backup and recreate only `geothite` using
-`docker compose up -d --no-deps --no-build --pull never geothite` from
-`/mnt/homelab`. Do not run a whole-stack restart or remove the game data volume.
+sources. For a new revision, [stage the updated guide with Northstar](#stage-with-northstar).

@@ -1,13 +1,5 @@
 const byId = id => document.getElementById(id);
-const gameName = document.title;
-const sections = new Map([
-  ['play', [gameName]],
-  ['pokedex', ['Northwoods Pokédex', '/pokedex/']],
-  ['sounds', ['Sound Explorer', '/northstar/sounds/']],
-  ['atlas', ['World atlas', '/northstar/atlas/']],
-  ['studio', ['Model studio', '/northstar/studio/']],
-]);
-const frames = new Map();
+const gameName = 'Northstar';
 const landscapes = [
   ['Grand Marais', 'Northern lights', '3.webp'],
   ['Winona', 'Station square', '1.webp'],
@@ -93,12 +85,14 @@ byId('movie').onclose = () => video.pause();
 // Old player bookmarks used the root query string and save links used a
 // fragment. Hand them to the same frame once, then keep secrets out of links.
 function initialPlayer() {
+  if (location.pathname !== '/') return;
   const params = new URLSearchParams(location.search);
+  params.delete('flygon');
   const save = location.hash.startsWith('#geothite-save=');
   const direct = ['view', 'multiplayer', 'multiplayer_server', 'player_id', 'token',
-    'preview', 'renderer', 'flygon'].some(key => params.has(key));
+    'preview', 'renderer'].some(key => params.has(key));
   if (!save && !direct) return;
-  const url = '/player.html' + location.search + (save ? location.hash : '');
+  const url = '/player.html' + (params.size ? '?' + params : '') + (save ? location.hash : '');
   history.replaceState(null, '', '/#play');
   return url;
 }
@@ -149,15 +143,114 @@ function activate(frame, visible) {
   }
 }
 
+// The guide is part of this document. Its generated pages carry only inert
+// content until mounted. Keep the game's Web Lock and canvas alive across visits.
+const guide = byId('pokedex');
+const content = byId('content');
+const guideLink = document.querySelector('nav [data-section=pokedex]');
+const guidePath = /^\/pokedex\/(?:index\.html|moves\.html|state-fair\.html|species\/[a-z0-9_-]+\.html)?$/i;
+const initialGuide = document.getElementById('guide-page');
+const initialPath = location.pathname;
+let lastGuide = '/pokedex/';
+let activeGuide;
+let game;
+let explorer;
+
+function loadScript(name, ready) {
+  if (window[ready]) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = '/pokedex/' + name + '.js?v=20261214-guide';
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+}
+
+function scrollGuide() {
+  const id = location.hash.slice(1);
+  const anchor = guide.shadowRoot?.getElementById(id);
+  if (history.state?.guideScroll != null) content.scrollTop = history.state.guideScroll;
+  else if (anchor && id !== 'guide') anchor.scrollIntoView({ block: 'start' });
+  else content.scrollTop = 0;
+}
+
+async function showGuide() {
+  const controller = new AbortController();
+  const { signal } = controller;
+  activeGuide = controller;
+  const status = byId('status');
+  status.textContent = 'Opening Northwoods Pokédex…';
+  status.hidden = false;
+  const path = location.pathname;
+  const root = guide.shadowRoot ?? guide.attachShadow({ mode: 'open' });
+  try {
+    let page = initialPath === path ? initialGuide : null;
+    if (!page) {
+      const response = await fetch(path, { signal });
+      if (!response.ok) throw new Error('Guide request failed: ' + response.status);
+      const html = await response.text();
+      if (signal.aborted) return;
+      // Parse as inert markup, so no second home, scripts or media are started.
+      const parsed = document.createElement('template');
+      parsed.innerHTML = html;
+      page = parsed.content.querySelector('#guide-page');
+    }
+    if (!page) throw new Error('Missing guide content');
+    const fair = page.dataset.page === 'state-fair';
+    const style = document.createElement('link');
+    style.rel = 'stylesheet';
+    style.href = '/pokedex/style.css?v=20261214-guide';
+    const styled = new Promise((resolve, reject) => {
+      style.onload = resolve;
+      style.onerror = reject;
+      signal.addEventListener('abort', resolve, { once: true });
+    });
+    root.append(style);
+    await Promise.all([styled, fair ? loadScript('state-fair', 'mountStateFair') : loadScript('app', 'mountPokedex')]);
+    if (signal.aborted) return;
+    document.title = page.dataset.title;
+    root.append(document.importNode(page.content, true));
+    guide.hidden = false;
+    status.hidden = true;
+    if (fair) window.mountStateFair(root, signal);
+    else window.mountPokedex(root, signal);
+    const dialog = root.querySelector('#comparison');
+    const syncDialog = () => content.classList.toggle('guide-dialog', !!dialog?.open);
+    if (dialog) {
+      const observer = new MutationObserver(syncDialog);
+      observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+      signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+      syncDialog();
+    }
+    if (!root.activeElement) root.querySelector('.dex-page').focus({ preventScroll: true });
+    scrollGuide();
+  } catch (error) {
+    if (signal.aborted) return;
+    console.error(error);
+    status.hidden = false;
+    status.textContent = 'Could not open the Pokédex. ';
+    const retry = document.createElement('button');
+    retry.textContent = 'Try again';
+    retry.onclick = navigate;
+    status.append(retry);
+  }
+}
+
+function leaveGuide() {
+  if (!activeGuide) return;
+  activeGuide.abort();
+  activeGuide = null;
+  content.classList.remove('guide-dialog');
+  guide.hidden = true;
+  guide.shadowRoot.replaceChildren();
+}
+
 function attach(frame) {
   const doc = frame.contentDocument;
-  if (!doc) return;
+  if (!doc || !frame.isConnected) return;
   const section = frame.dataset.section;
-  const sheet = doc.createElement('link');
-  sheet.rel = 'stylesheet';
-  sheet.href = '/northstar/companion.css';
   doc.documentElement.dataset.companion = section;
-  doc.head.append(sheet);
   if (!frame.hidden) byId('status').hidden = true;
   doc.addEventListener('pointerdown', () => menus(), true);
   if (section === 'play') {
@@ -165,36 +258,26 @@ function attach(frame) {
     new MutationObserver(() => rememberGame(frame)).observe(doc.body, { attributeFilter: ['data-view'] });
     const link = doc.querySelector('.guide-link');
     if (link) {
+      link.href = '/pokedex/';
       link.textContent = 'Northwoods Pokédex';
-      link.href = new URL('#pokedex', location.href).href;
       link.target = '_parent';
       link.onclick = event => {
         event.preventDefault();
         link.closest('dialog')?.close();
-        location.hash = 'pokedex';
+        goTo(lastGuide);
       };
-    }
-  } else if (section === 'pokedex') {
-    const media = doc.querySelector('.entry-hero .species-media');
-    if (media && /^MN_\d+$/.test(doc.body.dataset.species)) {
-      const link = doc.createElement('a');
-      link.className = 'explore-cry';
-      link.textContent = 'Open in Sound Explorer →';
-      link.target = '_parent';
-      link.href = new URL('#sounds/CRY_' + doc.body.dataset.species, location.href).href;
-      media.after(link);
     }
   }
   activate(frame, !frame.hidden);
 }
 
-function openSection(section, choice, mode, dexEffects) {
-  let frame = frames.get(section);
-  const [title, url] = sections.get(section);
+function openFrame(section, choice, mode, dexEffects) {
+  let frame = section === 'play' ? game : explorer;
   const loaded = !!frame;
   if (!frame) frame = document.createElement('iframe');
   if (section === 'sounds') {
     frame.toggleAttribute('data-dex-effects', dexEffects);
+    frame.toggleAttribute('data-from-guide', !!history.state?.fromGuide);
     frame.dataset.move = dexEffects && /^[A-Z0-9_]+$/.test(mode) ? mode : '';
     frame.dataset.sound = /^(routes|effects|[A-Z0-9_]+)$/.test(choice) ? choice : '';
   }
@@ -203,50 +286,95 @@ function openSection(section, choice, mode, dexEffects) {
     if (section === 'play') rememberGame(frame);
     return;
   }
-  frame.title = title;
+  frame.title = section === 'play' ? gameName : 'Sound Explorer';
   frame.dataset.section = section;
-  frame.allow = 'fullscreen; gamepad';
+  if (section === 'play') frame.allow = 'fullscreen; gamepad';
   frame.addEventListener('load', () => attach(frame));
-  frame.src = section === 'play' ? gameUrl(choice, mode) : url;
-  frames.set(section, frame);
-  byId('status').textContent = 'Opening ' + title + '…';
+  frame.src = section === 'play' ? gameUrl(choice, mode) : '/northstar/sounds/';
+  byId('status').textContent = 'Opening ' + frame.title + '…';
   byId('status').hidden = false;
-  byId('content').append(frame);
+  content.append(frame);
   if (section === 'play') {
+    game = frame;
     rememberGame(frame);
     byId('play').querySelector('span').textContent = 'Continue';
     byId('options').hidden = true;
     document.querySelector('nav [data-section=play] span').textContent = 'Game';
     document.querySelector('nav [data-section=play]').setAttribute('aria-label', 'Return to game');
-  }
+  } else explorer = frame;
 }
 
 function navigate() {
+  if (location.pathname === '/' && location.hash === '#pokedex') {
+    history.replaceState(null, '', lastGuide);
+  }
   const [requested, choice, mode] = location.hash.slice(1).split('/');
-  const section = sections.has(requested) ? requested : 'home';
-  // Keep the current guide page and use the same player as the Sounds tab.
-  const dexEffects = section === 'pokedex' && choice === 'effects';
+  const dexEffects = location.pathname === '/' && requested === 'pokedex' && choice === 'effects';
+  const section = guidePath.test(location.pathname) || dexEffects ? 'pokedex' :
+    ['play', 'sounds'].includes(requested) ? requested : 'home';
   const view = dexEffects ? 'sounds' : section;
   menus();
   document.querySelector('dialog[open]')?.close();
+  leaveGuide();
   document.body.dataset.section = section;
   byId('home').hidden = section !== 'home';
   byId('status').hidden = true;
+  content.scrollTop = 0;
   for (const link of document.querySelectorAll('header a')) {
     if ((link.dataset.section || link.hash.slice(1)) === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  const title = dexEffects ? 'Pokédex sound effects' : sections.get(section)?.[0];
-  document.title = title && title !== gameName ? gameName + ' · ' + title : gameName;
-  for (const [name, frame] of frames) {
-    if (name !== view && !frame.hidden) activate(frame, false);
+  const title = dexEffects ? 'Pokédex sound effects' : { pokedex: 'Northwoods Pokédex', sounds: 'Sound Explorer' }[section];
+  document.title = title ? gameName + ' · ' + title : gameName;
+  if (game && view !== 'play' && !game.hidden) activate(game, false);
+  if (explorer && view !== 'sounds') {
+    activate(explorer, false);
+    explorer.remove();
+    explorer = null;
   }
-  if (section !== 'home') openSection(view, choice, mode, dexEffects);
+  if (view === 'pokedex') {
+    lastGuide = location.pathname + location.search + location.hash;
+    showGuide();
+  } else if (view !== 'home') openFrame(view, choice, mode, dexEffects);
 }
-if (playerLink && window !== window.top) {
-  // Existing embeds such as Flygon still point at the old game URL.
-  location.replace(playerLink);
-} else {
-  window.addEventListener('hashchange', navigate);
+
+function goTo(href) {
+  const url = new URL(href, location.href);
+  const fromGuide = !!activeGuide;
+  if (fromGuide) {
+    lastGuide = location.pathname + location.search + location.hash;
+    history.replaceState({ ...history.state, guideScroll: content.scrollTop }, '', location.href);
+  }
+  const anchorOnly = fromGuide && url.pathname === location.pathname && url.search === location.search;
+  if (url.href !== location.href) history.pushState({ fromGuide }, '', url);
+  if (anchorOnly) scrollGuide();
+  else navigate();
+}
+
+// Route normal in-site clicks without reloading the player. Browser gestures,
+// downloads, new tabs and external sources retain native link behavior.
+document.addEventListener('click', event => {
+  if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  const link = event.composedPath().find(node => node instanceof HTMLAnchorElement);
+  if (!link || link.hasAttribute('download') || link.target === '_blank') return;
+  const url = new URL(link.href);
+  if (url.origin !== location.origin || !(url.pathname === '/' || guidePath.test(url.pathname))) return;
+  event.preventDefault();
+  goTo(link === guideLink && !activeGuide ? lastGuide : url.href);
+});
+
+for (const link of document.querySelectorAll('header a[href^="#"], #play')) {
+  link.setAttribute('href', '/' + link.getAttribute('href'));
+}
+document.documentElement.setAttribute('data-northstar', '');
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+let popped;
+window.addEventListener('popstate', () => {
   navigate();
-}
+  popped = location.href;
+});
+window.addEventListener('hashchange', () => {
+  if (popped !== location.href) navigate();
+  popped = null;
+});
+navigate();

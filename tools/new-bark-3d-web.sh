@@ -83,6 +83,8 @@ fi
 cp web-client/*.js web-client/*.css web-client/index.html "$OUT/"
 if [ -n "${CRYSTAL_NORTHSTAR_ASSETS:-}" ]; then
     sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$OUT"
+else
+    node tools/stage-northstar-icons.mjs "$OUT"
 fi
 # The renderer chooser loads the painted TUI integration on demand.
 if [ -d web-client/tui ]; then

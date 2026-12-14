@@ -374,12 +374,10 @@ make the build much broader than this test target.
 
 ## Web publication
 
-All 224 revision-8 WAVs are live in `20261027-cries-v8-20` under
-`/pokedex/media/cries/20261027-crafted-v8/`. The Rust publication exporter decoded
+The `20261027-cries-v8-20` export used 224 revision-8 WAVs. The Rust exporter decoded
 every cry through the runtime integrity path and produced exact gallery bytes.
 All 224 public HTTPS downloads and all 2,192 remote static files match the local
 outputs. The prior site's profiles, sprite/animation bytes, TM/HM learnsets and
 starter signature content remain exact after URL normalization. Full app/media
-regressions and public root/health checks pass. See the
-[web runbook](../../../docs/pokedex-web.md) for deployment commands and build/lint
-limitations.
+regressions and public root/health checks passed. The current guide plays
+the shared Sound Explorer recordings. See [Stage with Northstar](../../../docs/pokedex-web.md#stage-with-northstar).

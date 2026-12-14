@@ -16,6 +16,7 @@ cargo rustc --locked --profile web-release -p crystal-audio --lib --crate-type c
 wasm-bindgen "$MP_TARGET/wasm32-unknown-unknown/web-release/crystal-bevy.wasm" --target web --no-typescript --out-name crystal-bevy --out-dir "$MP_OUTPUT/web"
 wasm-bindgen "$MP_TARGET/wasm32-unknown-unknown/web-release/crystal_audio.wasm" --target web --no-typescript --out-name crystal-audio --out-dir "$MP_OUTPUT/web"
 cp web-client/*.js web-client/*.css web-client/index.html "$MP_OUTPUT/web/"
+node tools/stage-northstar-icons.mjs "$MP_OUTPUT/web"
 cp content-packs/core-modular.browser.crystalpack "$MP_OUTPUT/web/"
 # Non-Minnesota clients load the shared character artwork during startup,
 # including in 2D. Use the same Rust bundlers as the production Docker build.

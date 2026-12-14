@@ -117,16 +117,16 @@ async function check(mobile) {
   page.on('response', response => { if (response.status() >= 400) errors.push(response.url()); });
   page.on('request', request => paths.push(new URL(request.url()).pathname));
   const press = locator => mobile ? locator.tap() : locator.click();
-  const open = async name => {
-    await press(page.locator('nav [data-section=' + name + ']'));
-    const element = await page.waitForSelector('iframe[data-section=' + name + ']');
-    return element.contentFrame();
-  };
+  const navigate = name => press(page.locator('nav [data-section=' + name + ']'));
+  const visibleFrame = async name =>
+    (await page.waitForSelector('iframe[data-section=' + name + ']:visible')).contentFrame();
   await page.goto(base.href);
   assert.equal(page.url(), base.href);
-  assert.equal(await page.locator('a[href="#atlas"], a[href="#studio"], a[href$="/guide.pdf"]').count(), 0);
+  assert.deepEqual(await page.locator('nav [data-section]').evaluateAll(links =>
+    links.map(link => link.dataset.section)), ['play', 'pokedex', 'sounds']);
+  assert.equal(await page.locator('nav [data-section=pokedex]').getAttribute('href'), '/pokedex/');
   await checkDownloads(page, press, mobile);
-  assert.ok(!paths.some(path => /\.wasm|\.crystalpack|\.mp4|pokedex|sounds|atlas|studio/.test(path)));
+  assert.ok(!paths.some(path => /\.wasm|\.crystalpack|\.mp4|pokedex|sounds/.test(path)));
   await press(page.locator('#play'));
   const frame = await game(page);
   assert.equal(await page.locator('iframe').count(), 1);
@@ -156,7 +156,8 @@ async function check(mobile) {
       });
     }
   }
-  const sounds = await open('sounds');
+  await navigate('sounds');
+  const sounds = await visibleFrame('sounds');
   await sounds.waitForSelector('.track');
   assert.equal(await frame.locator('#mute').getAttribute('data-audible'), 'false');
   assert.ok(!paths.some(path => path.includes('/Recordings/')));
@@ -176,19 +177,28 @@ async function check(mobile) {
   await press(sounds.locator('[data-tab=music]'));
   await press(sounds.locator('#row-MUSIC_MN_ARTIST_POINT .entry'));
   await sounds.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 0);
-  const dex = await open('pokedex');
-  assert.equal(await sounds.locator('.playing').count(), 0);
-  await dex.waitForSelector('#dex-search');
+  await navigate('pokedex');
+  await page.waitForURL(url => url.pathname === '/pokedex/');
+  const dex = page.locator('#pokedex .dex-page');
+  await dex.locator('audio[data-preview]').waitFor({ state: 'attached' });
+  await dex.locator('#dex-search').waitFor();
+  assert.ok(sounds.isDetached());
+  assert.equal(await page.locator('iframe').count(), 1);
   assert.equal(await dex.locator('.pokemon-card:not([hidden])').count(), 225);
-  await dex.fill('#dex-search', 'Borealynx');
-  await dex.waitForFunction(() => document.querySelectorAll('.pokemon-card:not([hidden])').length === 1);
+  await dex.locator('#dex-search').fill('Borealynx');
+  await page.waitForFunction(() => document.querySelector('#pokedex').shadowRoot
+    .querySelectorAll('.pokemon-card:not([hidden])').length === 1);
   await press(dex.locator('.pokemon-card:not([hidden]) .card-link'));
+  await page.waitForURL(url => url.pathname.startsWith('/pokedex/species/'));
   await press(dex.locator('.explore-cry'));
-  await sounds.waitForFunction(() => document.querySelector('#name').textContent === 'Borealynx');
-  await press(sounds.locator('#play'));
-  await sounds.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 0);
+  const cries = await visibleFrame('sounds');
+  await cries.waitForFunction(() => document.querySelector('#name')?.textContent === 'Borealynx');
+  await press(cries.locator('#play'));
+  await cries.waitForFunction(() => document.querySelector('#seek').valueAsNumber > 0);
   assert.ok(paths.some(path => path.includes('/Recordings/CRY_MN_')));
-  assert.equal(await open('play'), frame);
+  await navigate('play');
+  assert.equal(await visibleFrame('play'), frame);
+  assert.ok(cries.isDetached());
   assert.equal((await observe(frame)).observe.text, title);
   assert.equal(await frame.evaluate(() => document.activeElement.id), 'crystal-canvas');
   const binary = await frame.evaluate(() => new URL(window.__crystalRendererBundle.binary, document.baseURI).pathname);
@@ -197,8 +207,9 @@ async function check(mobile) {
   if (!mobile) {
     await page.keyboard.press('?');
     await frame.click('#help-dialog .guide-link');
-    await page.waitForSelector('iframe[data-section=pokedex]:visible');
-    await open('play');
+    await dex.locator('.main-nav').waitFor();
+    await navigate('play');
+    assert.equal(await visibleFrame('play'), frame);
     assert.equal(await frame.locator('dialog[open]').count(), 0);
     assert.equal(await frame.evaluate(() => document.activeElement.id), 'crystal-canvas');
   }

@@ -7,9 +7,8 @@ active mix of 40 three-stage, 42 two-stage and 19 single-stage families. No othe
 family is retired to make room. The six legendaries, two mythicals and mosquito
 pseudo-legendary remain at the end of the regional order.
 
-Release `20261027-sticky-13` is published. Its pack, full web integration and
-three native production tests pass. All 2,038 public exact-byte checks and six
-status checks pass.
+Release `20261027-sticky-13` passed the pack, web integration and three native
+production tests, plus 2,038 public exact-byte checks and six status checks.
 Retained `20261027-northwoods-12` is the frozen 220-species checkpoint.
 
 ## Design and stable identity
@@ -172,19 +171,10 @@ All three native production regressions pass on the exact final pack in 9.81s:
 
 The production log is
 `planning/minnesota/renders/sticky-note-20261027-v2/production-tests.log`.
-Deployment published release 13 atomically, preserving the service image,
-environment, ports, networks and mounts. Exact root HTML and game health checks
-pass. The completed public sweep passes all 2,038 exact-byte checks and six
-status checks, with zero failures. Live browser review accepts all three
-56×56 family fronts and the 223-species index; its screenshot is retained as
-`web-published-family.png` in the verification directory. No complete-playthrough
-claim is made for the regional campaign.
-
-```sh
-bash tools/deploy-pokedex.sh 100.101.29.133 \
-  target/minnesota-pokedex-web/pokedex/releases/20261027-sticky-13 \
-  20261027-sticky-13
-```
+The release 13 browser review covered all three 56×56 family fronts and the
+223-species index. Its screenshot is retained as `web-published-family.png`
+in the verification directory. For a new export, [stage the verified guide
+with Northstar](pokedex-web.md#stage-with-northstar) and check the family pages there.
 
 The [native verification receipt](../planning/minnesota/renders/sticky-note-20261027-v2/verification-summary.json)
 and [public-byte summary](../planning/minnesota/renders/sticky-note-20261027-v2/verification/public-byte-summary.json)

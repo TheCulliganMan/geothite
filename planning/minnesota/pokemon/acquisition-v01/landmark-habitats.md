@@ -61,8 +61,8 @@ Headbutt, conditional gifts/discoveries and incoming level evolutions. A species
 without a source or an acquisition path through evolution is labeled pending.
 Location-source identity is recorded separately from the art/audio source pack.
 
-Use a fresh release directory for every export, then verify desktop/mobile
-pages and deploy with `tools/deploy-pokedex.sh`. Existing releases are retained.
+Use a fresh directory for each export. [Stage the guide with Northstar](../../../../docs/pokedex-web.md#stage-with-northstar)
+and check the location panels and search on desktop and mobile.
 The website's habitat prose describes the natural setting; the separate
 Where to find panel describes installed local-map sources.
 

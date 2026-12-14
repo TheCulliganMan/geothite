@@ -28,6 +28,7 @@ mkdir -p "$OUT"
 "$BINDGEN" --target web --no-typescript --remove-name-section --out-dir "$OUT" \
     --out-name crystal-audio "$TARGET/wasm32-unknown-unknown/wasm-dev/crystal_audio.wasm"
 cp web-client/*.js web-client/*.css web-client/index.html "$OUT/"
+node tools/stage-northstar-icons.mjs "$OUT"
 cp "$PACK" "$OUT/core-modular.browser.crystalpack"
 cp "$PACK" "$OUT/realtime-clock.browser.crystalpack"
 printf 'Built native Rust 2D browser review in %s\n' "$OUT"
