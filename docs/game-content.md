@@ -42,8 +42,8 @@ the external directory containing `0.webp` through `3.webp`, `minnesota.mp4`
 and `sounds/index.html`. Alternatively set `CRYSTAL_NORTHSTAR_SOUNDS` to the
 Rust export's `Music and Cry Explorer.html`, with `Recordings/` beside it.
 Use the game-only export for the selected pack.
-[Crescendo](minnesota-score.md#rebuilding-crescendo) extends the Gym Leader
-theme in the Encore pair. It includes 90 songs, 360 isolated parts, 225 cries
+[Finale](minnesota-score.md#rebuilding-finale) updates the Gym Leader
+theme in the Crescendo pair. It includes 90 songs, 360 isolated parts, 225 cries
 and 176 effects.
 [Nightfall](minnesota-score.md#rebuilding-nightfall)
 adds the Mothlight Lodge dining room cue for a total of 84 songs, 225 cries,
@@ -73,7 +73,7 @@ crystal-web-server --dir "$CRYSTAL_WEB_OUT" --host 127.0.0.1 --port 3047
 ```
 
 For a clean campaign build, set `CRYSTAL_PACK` to the standard
-[Crescendo pack](minnesota-score.md#rebuilding-crescendo) and leave the above environment variables set before
+[Finale pack](minnesota-score.md#rebuilding-finale) and leave the above environment variables set before
 running `sh tools/new-bark-3d-web.sh`. With the server running, use
 `node tools/northstar-smoke.mjs http://127.0.0.1:3047 --save` to check
 the normal desktop intro, reduced-motion touch controls, game retention,
@@ -147,7 +147,7 @@ the one-time opening. Try it on the full mix or isolate the bass first.
 Closing the score restores the repeat setting. The offline player uses the
 same controls and needs the adjacent `Recordings` folder.
 
-For the current player, [build the Crescendo pair](minnesota-score.md#rebuilding-crescendo)
+For the current player, [build the Finale pair](minnesota-score.md#rebuilding-finale)
 and export directly from either resulting game pack. For the earlier
 regional album, choose a fresh external directory for
 `LISTEN` and a new ignored pack path for `SCORE`. Use the original local

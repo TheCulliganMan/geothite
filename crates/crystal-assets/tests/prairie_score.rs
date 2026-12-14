@@ -79,7 +79,7 @@ fn gym_leaders_accelerate_and_keep_four_voices_together() -> Result<()> {
     assert_eq!(timing.looping_channels, [1, 2, 3, 4]);
     // The opening has four bars. Each tempo change applies to all four parts,
     // then the clock resets for the next pass through the refrain.
-    assert!(timing.channel_frames.values().all(|&n| n == 7_120));
+    assert!(timing.channel_frames.values().all(|&n| n == 8_000));
     for channel in program
         .music_data
         .channels
@@ -92,17 +92,17 @@ fn gym_leaders_accelerate_and_keep_four_voices_together() -> Result<()> {
             .filter(|c| c.command == "speed")
             .map(|c| c.args[0].as_str())
             .collect();
-        assert_eq!(speeds, ["5", "4", "3", "4", "3", "5"]);
+        assert_eq!(speeds, ["3", "2", "3", "2", "3", "2", "3", "2", "3"]);
     }
     Ok(())
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_CRESCENDO_PARENT and CRYSTAL_CRESCENDO_TARGET"]
-fn crescendo_extends_only_gym_leaders_and_keeps_regular_trainer_music() -> Result<()> {
+#[ignore = "requires CRYSTAL_FINALE_PARENT and CRYSTAL_FINALE_TARGET"]
+fn finale_extends_only_gym_leaders_and_keeps_regular_trainer_music() -> Result<()> {
     let read = |key| crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?);
-    let parent = read("CRYSTAL_CRESCENDO_PARENT")?;
-    let target = read("CRYSTAL_CRESCENDO_TARGET")?;
+    let parent = read("CRYSTAL_FINALE_PARENT")?;
+    let target = read("CRYSTAL_FINALE_TARGET")?;
     let data = target.data();
     let mut restored = data.clone();
     let tune = northstar_score::NO_GROUND_GIVEN;
@@ -115,10 +115,10 @@ fn crescendo_extends_only_gym_leaders_and_keeps_regular_trainer_music() -> Resul
     let asset = &mut restored.audio[index];
     assert_eq!(original.id, tune.id);
     assert_ne!(asset.payload_hash, original.payload_hash);
-    assert_eq!(asset.loop_start_sample, original.loop_start_sample);
-    let before = original.pcm_frame_count.context("Encore length")?;
-    let after = asset.pcm_frame_count.context("Crescendo length")?;
-    assert!(after > before + 40 * 22_050);
+    assert_eq!(asset.loop_start_sample, Some(70_882));
+    let before = original.pcm_frame_count.context("Crescendo length")?;
+    let after = asset.pcm_frame_count.context("Finale length")?;
+    assert!(after > before + 14 * 22_050);
     check_scene_audio(asset, tune)?;
     asset.clone_from(original);
     assert!(

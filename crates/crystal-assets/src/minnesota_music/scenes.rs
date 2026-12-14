@@ -142,7 +142,7 @@ pub const NO_GROUND_GIVEN: MinnesotaTune = MinnesotaTune {
     map: "",
     id: "MUSIC_MN_NO_GROUND_GIVEN",
     score: include_str!("no_ground_given.score"),
-    frames_per_tick: 5,
+    frames_per_tick: 3,
     lead_duty: 2,
     answer_duty: 1,
     wave: 2,

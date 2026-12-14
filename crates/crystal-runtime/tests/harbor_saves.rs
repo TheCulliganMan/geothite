@@ -223,12 +223,47 @@ fn finale_preserves_the_crescendo_checkpoint_with_pending_audio() -> Result<()> 
     check_lodge_checkpoint(&parent, assets, target)
 }
 
+#[test]
+#[ignore = "requires matching CRYSTAL_ENCORE_TARGET and CRYSTAL_FINALE_TARGET archives"]
+fn finale_preserves_the_encore_checkpoint_when_skipping_crescendo() -> Result<()> {
+    let (_, encore) = load("CRYSTAL_ENCORE_TARGET")?;
+    let (assets, finale) = load("CRYSTAL_FINALE_TARGET")?;
+    let sources = crystal_runtime::compatible_save_sources(&finale)?;
+    // The desktop release advanced from Encore while the web ran Crescendo.
+    // Try both Crescendo slots before the matching edition of Encore.
+    let edition = usize::from(
+        encore
+            .modpack()
+            .id()
+            .ends_with("+realtime-clock+player-customization"),
+    );
+    assert_eq!(
+        sources[0].modpack_hash,
+        northstar_friend::CRESCENDO[edition].0
+    );
+    assert_eq!(
+        sources[1].modpack_hash,
+        northstar_friend::CRESCENDO[1 - edition].0
+    );
+    assert_eq!(sources[2].modpack_hash, northstar_friend::ENCORE[edition].0);
+    assert_eq!(sources[2].modpack_hash, encore.modpack().hash());
+    resume_lodge_checkpoint(&encore, assets, finale)
+}
+
 fn check_lodge_checkpoint(
     parent: &CrystalRuntime,
     assets: AssetRoot,
     target: CrystalRuntime,
 ) -> Result<()> {
     check_sources(parent, &target)?;
+    resume_lodge_checkpoint(parent, assets, target)
+}
+
+fn resume_lodge_checkpoint(
+    parent: &CrystalRuntime,
+    assets: AssetRoot,
+    target: CrystalRuntime,
+) -> Result<()> {
     let hall = "MnMothlightLodge";
     let music = "MUSIC_MN_MOTHLIGHT_LODGE";
     assert_eq!(target.data().map_music(hall)?, Some(music));
@@ -268,8 +303,11 @@ fn check_lodge_checkpoint(
         &target,
         &destination,
         |source| {
-            assert_eq!(source.modpack_hash, parent.modpack().hash());
-            previous.clone()
+            if source.modpack_hash == parent.modpack().hash() {
+                previous.clone()
+            } else {
+                slots.0.join(format!("{}.crystalsave", source.modpack_hash))
+            }
         }
     )?);
     assert_eq!(target.load_save(&destination)?, expected);

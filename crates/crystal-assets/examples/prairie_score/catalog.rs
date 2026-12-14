@@ -57,7 +57,7 @@ pub(super) const TRACKS: &[Track] = &[
         title: "No Ground Given",
         place: "Gym Leaders",
         section: "MN · Battles",
-        note: "The drums push the falling triad into a gallop. At 0:36 the riff takes off. Listen for the bass playing alone between the punches and the last sprint at 1:40.",
+        note: "The challenge climbs from D to A to high D. Listen for the low riff at 0:16, the echo an octave higher and the two voices meeting in the final sprint.",
     },
     Track {
         cue: MinnesotaTune {

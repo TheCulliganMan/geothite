@@ -70,39 +70,35 @@ pub fn build_northstar_overture_revision(
     )
 }
 
-/// Extend the Gym Leader theme in both published Encore editions.
+/// Replace the Gym Leader theme in both Crescendo editions.
 ///
 /// # Errors
-/// Rejects unrecognized parents, a missing or invalid arrangement, a loop
-/// that did not grow, or differences in the hosted overlay.
-pub fn build_northstar_crescendo_revision(
+/// Rejects unrecognized parents, missing or unchanged music, invalid loop
+/// points, or differences in the hosted overlay.
+pub fn build_northstar_finale_revision(
     standard: &LoadedCompiledGamePack,
     hosted: &LoadedCompiledGamePack,
 ) -> Result<[CompiledGamePack; 2]> {
     northstar_journey_revision::build_pair(
         standard,
         hosted,
-        northstar_friend::ENCORE,
-        28,
-        "northstar-crescendo-v1",
+        northstar_friend::CRESCENDO,
+        29,
+        "northstar-finale-v1",
         |pack| {
             let tune = northstar_score::NO_GROUND_GIVEN;
-            let original = pack
+            let index = pack
                 .data
                 .audio
                 .iter()
-                .find(|asset| asset.id == tune.id)
-                .context("missing Encore Gym Leader theme")?;
-            let old_start = original
-                .loop_start_sample
-                .context("missing Encore loop start")?;
-            let old_end = original
-                .loop_end_sample
-                .context("missing Encore loop end")?;
+                .position(|asset| asset.id == tune.id)
+                .context("missing Crescendo Gym Leader theme")?;
+            let previous_hash = pack.data.audio[index].payload_hash.clone();
             let (start, end) = minnesota_music::install_program(pack, &tune)?;
+            ensure!(start > 0 && start < end, "invalid Gym Leader loop");
             ensure!(
-                start > 0 && (start..end).len() > (old_start..old_end).len(),
-                "expected a longer Gym Leader loop after the opening"
+                pack.data.audio[index].payload_hash != previous_hash,
+                "unchanged Gym Leader recording"
             );
             pack.audio_manifest =
                 ModpackAudioManifest::from_assets(&pack.data.audio, &pack.compiled_audio)?;

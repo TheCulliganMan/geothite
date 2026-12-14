@@ -62,31 +62,32 @@ The player disables parts that rest throughout the piece. **Loop start** skips
 the pickup. **Hear loop** auditions the seam. The film and healing tracks
 play once in the game, so their scores omit the two loop controls.
 
-## Rebuilding Crescendo
+## Rebuilding Finale
 
-**No Ground Given** opens with a four-second call. The first tempo change
-takes the band into the repeating section. Listen for the faster riff at
-0:36, the bass answering the two pulse channels, and a final sprint at 1:40.
+**No Ground Given** opens with a rising call in D minor. The repeating
+section starts after the first four bars. Listen for the faster riff at
+0:16, the two pulse channels trading the melody, and the final sprint at 2:01.
 All eight Minnesota Gym Leaders and their rematches use this arrangement.
 The other recordings stay unchanged. **Spark Plug** still plays for 131 of
 274 regular trainer entries.
 
-Use the two published Encore v03 archives as inputs, fresh ignored paths
+Use the two published Crescendo v01 archives as inputs, fresh ignored paths
 for the outputs and an empty external directory for the listening copy.
 
 ```sh
 cargo build --locked -p crystal-assets --features pack-authoring --bin pack_northstar_harbor --example sound_explorer
-target/debug/pack_northstar_harbor --crescendo "$ENCORE" "$HOSTED_ENCORE" "$RAW" "$HOSTED"
+target/debug/pack_northstar_harbor --finale "$CRESCENDO" "$HOSTED_CRESCENDO" "$RAW" "$HOSTED"
 target/debug/examples/sound_explorer --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
 ```
 
-Set `CRYSTAL_CRESCENDO_PARENT` and `CRYSTAL_CRESCENDO_TARGET` to the matching
-Encore and Crescendo archives. Run both checks for the standard pair and
-again for the hosted pair before signing the update.
+Set `CRYSTAL_FINALE_PARENT` and `CRYSTAL_FINALE_TARGET` to the matching
+Crescendo and Finale archives. Set `CRYSTAL_ENCORE_TARGET` to the corresponding
+Encore v03 archive to verify the direct desktop upgrade. Run both checks
+for the standard pair and again for the hosted pair before signing.
 
 ```sh
-cargo test --locked -p crystal-assets --test prairie_score -- --ignored crescendo_ --nocapture
-cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored crescendo_
+cargo test --locked -p crystal-assets --test prairie_score -- --ignored finale_ --nocapture
+cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored finale_
 ```
 
 ## Rebuilding Overture
