@@ -144,6 +144,57 @@ pub fn background(
     clear
 }
 
+/// Finishes the eyes on four original 56 × 56 front drawings. Pass the
+/// lowercase species name and the four inks in native order after keying the
+/// background, before applying any alternate palette. Returns whether the
+/// original white-ink layout matched.
+pub fn finish_front_eyes<T: Copy + Eq>(species: &str, pixels: &mut [T], inks: [T; 4]) -> bool {
+    const SIDE: usize = 56;
+    if pixels.len() != SIDE * SIDE {
+        return false;
+    }
+    let (expected, x, y) = match species {
+        "pucklet" => (0x090a_c62d, 18, 44),
+        "driftpeg" => (0x5a94_508b, 17, 39),
+        "fencicle" => (0x017d_7049, 11, 40),
+        "rimeguard" => (0x6118_2b88, 6, 41),
+        _ => return false,
+    };
+    if fingerprint(SIDE, SIDE, |i| pixels[i] == inks[0]) != expected {
+        return false;
+    }
+    let [white, light, shade, black] = inks;
+    let start = y * SIDE + x;
+    if species == "pucklet" {
+        // Follow the lower rim, keeping the two inner corners level.
+        pixels[start + 2] = white;
+        pixels[start + SIDE + 3] = white;
+        let bottom = start + 2 * SIDE;
+        pixels[bottom..bottom + 5].copy_from_slice(&[black, black, white, white, light]);
+        pixels[bottom + 8] = light;
+    } else {
+        // Clear isolated lid pixels before placing the shared 4 × 4
+        // eye under each snowcap. Leave a single catchlight in the iris.
+        if species == "driftpeg" {
+            pixels[start - SIDE + 1..start - SIDE + 4].fill(white);
+        } else if species == "rimeguard" {
+            pixels[start - SIDE..start - SIDE + 3].copy_from_slice(&[white, light, light]);
+            pixels[start - 1] = white;
+        }
+        let eye = [
+            [white, white, black, black],
+            [black, black, white, black],
+            [black, black, black, black],
+            [white, shade, shade, white],
+        ];
+        for (row, colors) in eye.iter().enumerate() {
+            let i = start + row * SIDE;
+            pixels[i..i + colors.len()].copy_from_slice(colors);
+        }
+    }
+    true
+}
+
 /// Masks a back portrait and closes cropped side contours with its outline ink.
 /// White tails and markings that reach the bottom stay visible. Pass one
 /// opaque, row-major frame before recoloring and the lowercase species token.
@@ -253,6 +304,16 @@ fn mask(
 #[cfg(test)]
 mod tests {
     use super::{back_portrait, background};
+
+    #[test]
+    fn new_front_drawings_keep_their_own_eyes() {
+        let original = [1_u8; 56 * 56];
+        for species in ["pucklet", "driftpeg", "fencicle", "rimeguard"] {
+            let mut frame = original;
+            assert!(!super::finish_front_eyes(species, &mut frame, [0, 1, 2, 3]));
+            assert_eq!(frame, original, "{species}");
+        }
+    }
 
     #[test]
     fn a_redrawn_portrait_can_put_white_ink_in_a_former_gap() {

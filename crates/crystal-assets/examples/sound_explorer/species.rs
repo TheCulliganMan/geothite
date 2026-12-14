@@ -151,37 +151,35 @@ fn front_image(pack: &CompiledGamePack, token: &str) -> Result<String> {
             }
         }
     }
-    let mut pixels: Vec<_> = png::colored(&indices, inks)
-        .into_iter()
-        .map(|[r, g, b]| [r, g, b, 255])
-        .collect();
-    clear_background(&species, &mut pixels);
+    let pixels = front_pixels(&species, &mut indices, inks);
     png::data_url(SIDE as u32, SIDE as u32, pixels.as_flattened())
 }
 
-fn clear_background(species: &str, pixels: &mut [[u8; 4]]) {
-    let mask = crystal_assets::sprite_mask::background(SIDE, SIDE, Some(species), |i| {
-        pixels[i] == [255; 4]
-    });
-    for (pixel, clear) in pixels.iter_mut().zip(mask) {
-        if clear {
-            pixel[3] = 0;
-        }
-    }
+fn front_pixels(species: &str, indices: &mut [u8], inks: [u16; 4]) -> Vec<[u8; 4]> {
+    let mask =
+        crystal_assets::sprite_mask::background(SIDE, SIDE, Some(species), |i| indices[i] == 0);
+    crystal_assets::sprite_mask::finish_front_eyes(species, indices, [0, 1, 2, 3]);
+    png::colored(indices, inks)
+        .into_iter()
+        .zip(mask)
+        .map(|([r, g, b], clear)| [r, g, b, if clear { 0 } else { 255 }])
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{SIDE, clear_background};
+    use super::{SIDE, front_pixels};
+
+    const INKS: [u16; 4] = [32767, 31, 1024, 0];
 
     #[test]
     fn exterior_paper_is_clear_but_eye_whites_remain() {
-        let mut pixels = [[255; 4]; SIDE * SIDE];
+        let mut indices = [0; SIDE * SIDE];
         let eye = SIDE * 2 + 2;
         for i in [eye - SIDE, eye + SIDE, eye - 1, eye + 1] {
-            pixels[i] = [0, 0, 0, 255];
+            indices[i] = 3;
         }
-        clear_background("test", &mut pixels);
+        let pixels = front_pixels("test", &mut indices, INKS);
         assert_eq!(pixels[eye], [255; 4]);
         assert_eq!(pixels[eye + 1], [0, 0, 0, 255]);
         assert_eq!(pixels[eye + 2][3], 0);
@@ -189,13 +187,13 @@ mod tests {
 
     #[test]
     fn pyropine_branch_gap_is_clear_but_flame_is_white() {
-        let mut pixels = [[0, 0, 0, 255]; SIDE * SIDE];
+        let mut indices = [3; SIDE * SIDE];
         for y in 19..22 {
-            pixels[y * SIDE + 32..y * SIDE + 38].fill([255; 4]);
+            indices[y * SIDE + 32..y * SIDE + 38].fill(0);
         }
         let flame = 13 * SIDE + 33;
-        pixels[flame] = [255; 4];
-        clear_background("pyropine", &mut pixels);
+        indices[flame] = 0;
+        let pixels = front_pixels("pyropine", &mut indices, INKS);
         assert_eq!(pixels[20 * SIDE + 35][3], 0);
         assert_eq!(pixels[flame], [255; 4]);
         assert_eq!(pixels.iter().filter(|p| p[3] == 0).count(), 18);

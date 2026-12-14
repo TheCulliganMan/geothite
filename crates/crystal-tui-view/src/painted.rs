@@ -1190,7 +1190,12 @@ impl PaintedRenderer {
                 let [r, g, b] = palette.map_or([0; 3], |inks| inks[3]);
                 sprite_mask::back_portrait(width, height, id, pixels, paper, [r, g, b, 255])
             } else {
-                sprite_mask::background(width, height, Some(id), matches)
+                let mask = sprite_mask::background(width, height, Some(id), matches);
+                if let Some(inks) = palette {
+                    let rgba = inks.map(|[r, g, b]| [r, g, b, 255]);
+                    sprite_mask::finish_front_eyes(id, pixels, rgba);
+                }
+                mask
             }
         } else {
             let stem = path.strip_prefix("gfx/trainers/")?.strip_suffix(".png")?;
