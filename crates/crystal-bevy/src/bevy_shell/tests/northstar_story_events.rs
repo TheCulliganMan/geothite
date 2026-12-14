@@ -49,8 +49,7 @@ fn opening_battles_reed_move_replays_through_the_production_selector() -> anyhow
     assert_eq!(battle.enemy_pokemon.level, 3);
     c.set_runtime_journal_enabled(true);
     c.shell.shell.clear_retained_runtime_commands();
-    // The runtime stages the live decision and applies it using the replay
-    // selector, which rejects different moves or a different random trace.
+    let mut replay = c.shell.shell.session().clone();
     let (enemy, _) = super::super::resolve_active_battle_turn_with_enemy_ai(
         &mut c.shell,
         &battle,
@@ -70,6 +69,8 @@ fn opening_battles_reed_move_replays_through_the_production_selector() -> anyhow
     };
     assert_eq!(turn.enemy_ai_selected_move_slot, Some(slot));
     assert_eq!(turn.enemy_move_ai_random_calls, 1);
+    replay.apply_runtime_command_frame(&runtime, &commands[0])?;
+    assert_eq!(replay.state(), c.shell.shell.session().state());
     Ok(())
 }
 

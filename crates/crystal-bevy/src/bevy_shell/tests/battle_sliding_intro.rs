@@ -131,6 +131,9 @@ fn northstar_battle_intro_waits_for_the_first_printed_glyph() -> anyhow::Result<
         let shell = world.resource::<BevyRuntimeShell>();
         assert!(shell.last_error.is_none(), "{:?}", shell.last_error);
         assert_eq!(shell.battle_messages, messages);
+        let initial_flash = shell.visible_send_out_animation.as_ref().is_some_and(|effect| {
+            effect.shiny && effect.frame == VisibleSendOutAnimation::NORMAL_FRAMES
+        });
         // Sprite rows and HUD patches also use BattleCommandMarker. Compare
         // the actual composited window area against the untouched scenery.
         let lcd = render_live_battle_canvas_for_test(world, name);
@@ -146,7 +149,11 @@ fn northstar_battle_intro_waits_for_the_first_printed_glyph() -> anyhow::Result<
         for (i, pixel) in lower.as_chunks::<4>().0.iter().enumerate() {
             let x = i as u32 % 160;
             let y = 96 + i as u32 / 160;
-            assert_eq!(&lcd.get_pixel(scale * x, scale * y).0, pixel, "{name} at {x},{y}");
+            let mut expected = image::Rgba(*pixel);
+            if initial_flash {
+                image::Pixel::blend(&mut expected, &image::Rgba([255, 255, 255, 96]));
+            }
+            assert_eq!(*lcd.get_pixel(scale * x, scale * y), expected, "{name} at {x},{y}");
         }
     };
     clean_entrance(&mut app, "northstar-intro-start.png");
@@ -157,6 +164,16 @@ fn northstar_battle_intro_waits_for_the_first_printed_glyph() -> anyhow::Result<
         }
     }
     assert!(visible_wild_entrance_animation_active(app.world().resource::<BevyRuntimeShell>()));
+    // The regional fixture's opponent is shiny. Its opening flash is full
+    // screen, then sparkles play before the normal front picture animates.
+    clean_entrance(&mut app, "northstar-intro-flash.png");
+    for frame in 1..=VisibleSendOutAnimation::SHINY_FRAMES {
+        advance_visible_battle_animation_frame(&mut app.world_mut().resource_mut::<BevyRuntimeShell>())?;
+        if frame == 16 {
+            clean_entrance(&mut app, "northstar-intro-sparkles.png");
+        }
+    }
+    assert!(app.world().resource::<BevyRuntimeShell>().visible_frontpic_animation.is_some());
     clean_entrance(&mut app, "northstar-intro-frontpic.png");
     {
         let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
