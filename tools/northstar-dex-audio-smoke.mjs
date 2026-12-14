@@ -49,15 +49,16 @@ async function checkTrainerMix(sounds, press) {
       // decoders use 32768 for both signs. Detect that once for the buffer.
       const positive = left.find(sample => sample > 0);
       const positiveMax = Number.isInteger(positive * 32768) && positive < 1 ? 32768 : 32767;
+      const pcm = value => Math.round(value * (value > 0 ? positiveMax : 32768));
       let hash = 2166136261;
       for (let i = 0; i < length; i++) {
         for (const channel of [left, right]) {
-          const sample = Math.round(channel[i] * (channel[i] > 0 ? positiveMax : 32768));
+          const sample = pcm(channel[i]);
           hash = Math.imul(hash ^ (sample & 255), 16777619);
           hash = Math.imul(hash ^ ((sample >> 8) & 255), 16777619);
         }
       }
-      const offline = new OfflineAudioContext(2, current.loopEnd + 4096, sampleRate);
+      const offline = new OfflineAudioContext(2, current.loopEnd + sampleRate, sampleRate);
       const voice = offline.createBufferSource();
       Object.assign(voice, { buffer, loop, loopStart, loopEnd });
       voice.connect(offline.destination);
@@ -65,8 +66,14 @@ async function checkTrainerMix(sounds, press) {
       const output = await offline.startRendering();
       const mismatch = [0, 1].map(channel => {
         const original = buffer.getChannelData(channel);
-        return output.getChannelData(channel).findIndex((sample, i) =>
-          sample !== original[i < current.loopEnd ? i : current.loopStart + i - current.loopEnd]);
+        return output.getChannelData(channel).findIndex((sample, i) => {
+          if (i < current.loopEnd) return sample !== original[i];
+          // Web Audio subtracts the loop times in seconds. A fraction of a
+          // frame of rounding can change the last float bit on the return.
+          // Require the same i16 sample and bound the float error as well.
+          const expected = original[current.loopStart + i - current.loopEnd];
+          return pcm(sample) !== pcm(expected) || Math.abs(sample - expected) > 2 ** -23;
+        });
       });
       return {
         actual: [sampleRate, numberOfChannels, length, (hash >>> 0).toString(16).padStart(8, '0'),
