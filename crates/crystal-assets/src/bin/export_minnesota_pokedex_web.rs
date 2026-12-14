@@ -503,8 +503,7 @@ fn main() -> Result<()> {
             let folder = native.join(string(&family["id"]));
             let src = folder.join(format!("{stem}.png"));
             let dest = format!("{}-{view}", id.to_ascii_lowercase().replace('_', "-"));
-            fs::copy(&src, output.join("sprites").join(format!("{dest}.png")))
-                .with_context(|| src.display().to_string())?;
+            let normal_path = output.join("sprites").join(format!("{dest}.png"));
             let p = profile_map.get(id).context("missing species profile")?;
             let shiny = [
                 32767,
@@ -513,10 +512,23 @@ fn main() -> Result<()> {
                 0,
             ];
             let indices = read(&folder.join(format!("{stem}.json")))?;
-            let rows = array(&indices["rows"])
+            let mut rows = array(&indices["rows"])
                 .iter()
                 .map(|r| string(r).replace('.', "0"))
                 .collect::<Vec<_>>();
+            let name = string(&manifest["pokemon_palettes"][id]["name"]).to_ascii_lowercase();
+            let mut pixels = rows.concat().into_bytes();
+            if view == "front"
+                && crystal_assets::sprite_mask::finish_front_eyes(&name, &mut pixels, *b"0123")
+            {
+                for (row, corrected) in rows.iter_mut().zip(pixels.chunks_exact(56)) {
+                    *row = std::str::from_utf8(corrected)?.to_owned();
+                }
+                let normal = serde_json::from_value(frame["normal_palette_rgb555"].clone())?;
+                fs::write(normal_path, sprite::indexed_rows_png(&rows, normal)?)?;
+            } else {
+                fs::copy(&src, normal_path).with_context(|| src.display().to_string())?;
+            }
             fs::write(
                 output.join("sprites").join(format!("{dest}-shiny.png")),
                 sprite::indexed_rows_png(&rows, shiny)?,

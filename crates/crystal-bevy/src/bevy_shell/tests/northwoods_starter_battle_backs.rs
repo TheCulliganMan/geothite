@@ -519,9 +519,16 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
             let mut expected = image::load_from_memory(&png)
                 .expect("canonical PNG decode")
                 .to_rgba8();
-            // The pack must match the selected bank exactly. The displayed
-            // portrait also includes the reviewed contour at the side crop.
-            if side == PokemonSpriteSide::Back {
+            // Preserve exact bank checks above. Display corrections apply
+            // before recoloring and never rewrite the pack.
+            if side == PokemonSpriteSide::Front {
+                let palette = load_pokemon_gbcpal(&pack_palette).expect("normal palette");
+                crystal_assets::sprite_mask::finish_front_eyes(
+                    &actor.to_ascii_lowercase(),
+                    expected.as_mut().as_chunks_mut::<4>().0,
+                    palette.map(|[r, g, b]| [r, g, b, 255]),
+                );
+            } else {
                 let pixels = expected.as_mut().as_chunks_mut::<4>().0;
                 let paper = crystal_assets::sprite_mask::back_portrait(
                     48,

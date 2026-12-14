@@ -73,6 +73,39 @@ fn regional_battle_portraits_keep_their_silhouettes_in_both_palettes() {
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with Daybreak portraits"]
+fn winter_eyes_keep_contrast_in_the_battle_menu() -> anyhow::Result<()> {
+    let (root, runtime) = winona::load();
+    for (actor, target, map, level, x, y) in [
+        ("DRIFTPEG", "PUCKLET", "MnR05C00R01", 21, 20, 44),
+        ("PUCKLET", "DRIFTPEG", "MnR17C00R00", 38, 19, 40),
+        ("RIMEGUARD", "FENCICLE", "MnR20Cave1F", 46, 13, 41),
+        ("FENCICLE", "RIMEGUARD", "MnR20Cave1F", 48, 8, 42),
+    ] {
+        let mut controller = keepsakes_tactics::regional_matchup(
+            &root,
+            &runtime,
+            (actor, 20),
+            &["TACKLE"],
+            (map, target, level, "TACKLE"),
+        )?;
+        controller.press(GameButton::B)?;
+        let mut app = battle_render_regression_app(controller.shell);
+        app.update();
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.resource::<BevyRuntimeShell>().last_error, None);
+        let canvas = render_live_battle_canvas_for_test(world, target);
+        let scale = canvas.width() / 160;
+        let pixel = |x: u32| canvas.get_pixel((96 + x) * scale, y * scale).0;
+        assert_eq!(pixel(x), [255; 4], "{target} missing eye white");
+        assert_eq!(pixel(x + 1), [0, 0, 0, 255], "{target} missing outline");
+        save_live_battle_canvas_for_test(world, &format!("{target}.png"));
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
 fn driptip_back_has_a_continuous_rock_outline_above_the_command_box() -> anyhow::Result<()> {
     let (root, runtime) = winona::load();
