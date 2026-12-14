@@ -444,6 +444,156 @@ fn northstar_cast_native_portraits_slides_and_all_field_directions() -> Result<(
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Winona family home"]
+fn mother_matches_the_saved_trainer_across_portraits_and_steps() -> Result<()> {
+    use crate::bevy_shell::{
+        self as shell, VisibleShellController, northstar_cast::Illustration, northstar_field,
+    };
+    use bevy::ecs::world::CommandQueue;
+    use bevy::prelude::{Commands, Sprite, World};
+    use crystal_core::player_appearance::PlayerAppearance;
+
+    let (root, runtime) = super::winona::load();
+    let map = "MnWinonaHome1F";
+    let mom = runtime.data().maps[map]
+        .objects
+        .iter()
+        .find(|actor| actor.sprite == "SPRITE_MOM")
+        .context("Mom at home")?;
+    let mut images = Assets::<Image>::default();
+    let mut cache = RenderedTilesetArt::default();
+    cache.northstar_windows.active = true;
+    let output = std::env::var_os("MN_LEAGUE_RENDER_DIR").map(PathBuf::from);
+    let path = super::authored_route_fixture::reached_save_path(&format!(
+        "family-{}.crystalsave",
+        uuid::Uuid::new_v4()
+    ));
+    let mut trainer = super::interior_life::fixture(&root, &runtime, map, (8, 4));
+    let mut legacy = trainer.shell.shell.presentation_snapshot()?.trainer;
+    legacy.player_appearance = None;
+    for female in [false, true] {
+        legacy.player_gender = if female {
+            shell::PLAYER_GENDER_FEMALE
+        } else {
+            0
+        };
+        assert_eq!(
+            northstar_field::family_skin(&legacy),
+            PlayerAppearance::field_lead(female).skin_colors()
+        );
+    }
+    // Reopen the first tone after the last without clearing either art cache.
+    for skin in (0..PlayerAppearance::CHOICES[0].len() as u8).chain([0]) {
+        let look = PlayerAppearance {
+            skin,
+            ..Default::default()
+        };
+        trainer.shell.shell.set_player_appearance(Some(look))?;
+        trainer.save(&path)?;
+        let mut game =
+            VisibleShellController::load_save(root.clone(), runtime.clone(), path.clone(), None)?
+                .shell;
+        let mut snapshot = game.shell.presentation_snapshot()?;
+        assert_eq!(snapshot.trainer.player_appearance, Some(look));
+        let bitmap = shell::resolve_visible_object_sprite_asset_id(
+            &game.asset_root,
+            &mom.sprite,
+            &snapshot.script_events.variable_sprites,
+            &snapshot.presentation.menu_icons,
+        );
+        let field = shell::northstar_models::field(
+            &runtime,
+            map,
+            mom,
+            &mom.sprite,
+            &bitmap,
+            &snapshot.script_events.variable_sprites,
+            &snapshot.presentation.menu_icons,
+        );
+        let design = field.design.context("Mom's regional design")?;
+        let art = northstar_field::art(
+            &mut cache,
+            &game.asset_root,
+            &bitmap,
+            Some(northstar_field::Look::for_actor(
+                design,
+                map,
+                &snapshot.trainer,
+            )),
+            0,
+            "day",
+            &mut images,
+        )
+        .context("Mom's field art")?;
+        let front = pixels(&images, &art.views.down.standing);
+        let walk = pixels(
+            &images,
+            art.views.down.walking.as_ref().context("first step")?,
+        );
+        let step = images
+            .get(&art.strides.context("alternate step")?.down)
+            .and_then(|img| img.data.as_deref())
+            .context("second step")?;
+        for pose in [front.as_raw().as_slice(), walk.as_raw().as_slice(), step] {
+            assert!(
+                pose.as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|p| p[..3] == look.swatch(0)),
+                "skin {skin}"
+            );
+        }
+        snapshot.ui.text_window_open = true;
+        snapshot.ui.text = Some(game.shell.text_snapshot("MnWHomeIntroText")?);
+        let pages =
+            shell::visible_field_dialog_pages(&snapshot, &game).context("intro dialogue")?;
+        game.field_text_reveal = Some(shell::VisibleFieldTextReveal {
+            text: pages.join("\u{1e}"),
+            page_index: 0,
+            visible_chars: pages[0].chars().count(),
+            frames_until_next_char: 0,
+        });
+        cache.selected_window_frame_id = 1;
+        let mut world = World::new();
+        let mut queue = CommandQueue::default();
+        shell::spawn_scene_dialog(
+            &mut Commands::new(&mut queue, &world),
+            &snapshot,
+            &game,
+            &mut cache,
+            &game.asset_root,
+            &mut images,
+        )?;
+        queue.apply(&mut world);
+        let (subject, sprite) = world
+            .query::<(&Illustration, &Sprite)>()
+            .single(&world)
+            .context("single portrait")?;
+        assert_eq!(*subject, Illustration::Mom(look.skin_colors()));
+        let panel = images
+            .get(&sprite.image)
+            .and_then(|img| img.data.as_deref())
+            .context("Mom's portrait")?;
+        let face = 4 * (42 * 160 + 78);
+        assert_eq!(
+            &panel[face..face + 3],
+            &look.skin_colors()[2].to_be_bytes()[1..]
+        );
+        if let Some(dir) = &output {
+            let canvas = super::render_pc_audit_canvas(&mut world, &images, "Mom");
+            canvas.save(dir.join(format!("mom-{skin}.png")))?;
+            front.save(dir.join(format!("mom-{skin}-field.png")))?;
+            let player = image::RgbaImage::from_raw(48, 56, look.portrait().to_vec())
+                .context("trainer portrait")?;
+            player.save(dir.join(format!("trainer-{skin}.png")))?;
+        }
+    }
+    super::authored_route_fixture::cleanup_reached_save(&path);
+    super::authored_route_fixture::cleanup_reached_save(&path.with_extension("crystalsave.bak"));
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the native opening dialogue"]
 fn opening_dialogue_holds_the_subject_until_the_story_cue() -> Result<()> {
     use crate::bevy_shell::{self as shell, VisibleFieldTextReveal, northstar_cast::Illustration};
