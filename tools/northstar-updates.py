@@ -12,7 +12,7 @@ from desktop import sha256
 PUBLIC = bytes.fromhex("930d10b22be07279833860323829f49ff79bd8100b18cc21f09197263a710ff7")
 PACK = "core-modular.crystalpack"
 # Save slots include this digest. Certify migration before changing the baseline.
-SAVE_COMPATIBLE_PACK = "0f576f1f0bff91942240ebf432e8777ded04a25237c2a07751a43deeede10b93"
+SAVE_COMPATIBLE_PACK = "431d3b258c8a524d00de9e941abf40fea1c35ba8c98eb808c3b9dd046a7bc17f"
 FILES = {
     "windows": ["Northstar.exe", PACK],
     "linux": ["Northstar", PACK],
