@@ -255,7 +255,7 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
         .modpack()
         .id()
         .split('+')
-        .any(|id| id == "northstar-prism-v1");
+        .any(|id| matches!(id, "northstar-prism-v1" | "northstar-prism-v2"));
     if !prism && data.saved_species("KENSIGARD").is_none() {
         assert!(
             output.is_none(),

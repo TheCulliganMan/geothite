@@ -173,8 +173,12 @@ as inputs. The five sheets in `planning/minnesota/pokemon/sprites/northstar-v01/
 hold native drawings in regional order. Each dot marks clear paper and
 each digit selects a palette ink, with zero reserved for opaque white.
 The builder checks the in-game masks against the drawings, including
-openings between limbs and the clear border around each full-body back.
-Vergloom retains its Daybreak front portrait unchanged.
+openings between limbs and the clear border around each rear portrait.
+Prism v02 frames the player from behind at shoulder height. The 48×48
+drawings include the lower contour so the command panel never needs to
+crop a sprite. Vergloom keeps its Daybreak front portrait. Prism v02 builds
+from Daybreak and uses a separate save slot. When resuming an older game,
+the client checks the two verified Prism v01 editions before Daybreak.
 Prism keeps the species numbers, normal and shiny palettes, walking poses and
 audio programs. The builder checks the two parent identities and compares the
 hosted result with a fresh overlay on the standard edition. Choose fresh,
@@ -185,15 +189,15 @@ cargo build --locked -p crystal-assets --features pack-authoring \
   --bin pack_northstar_harbor --example sound_explorer
 bin="${CARGO_TARGET_DIR:-target}/debug"
 parent=content-packs/minnesota-daybreak-v01
-target=content-packs/minnesota-prism-v01
+target=content-packs/minnesota-prism-v02
 "$bin/pack_northstar_harbor" --prism \
   "$parent.crystalpack" "$parent.hosted.crystalpack" \
   "$target.crystalpack" "$target.hosted.crystalpack"
 ```
 
-Build the graphical clients with save schema 33. Before publishing, check
-both pairs of archives. The portrait check compares 224 new front and
-225 new back PNGs with their native tile banks and checks that all other
+Build the graphical clients with save schema 33. Keep the external Prism
+v01 pair available for the migration test. The portrait check compares
+224 new front and 225 new back PNGs with their native tile banks and checks that all other
 resources except save metadata match Daybreak. The isolated save fixture
 keeps the original file intact and checks party members, Pokédex entries,
 an outstanding sound wait and the resumed map theme.
@@ -202,14 +206,20 @@ an outstanding sound wait and the resumed map theme.
 cargo test --locked -p crystal-runtime --lib prism_
 for suffix in '' .hosted; do
   export CRYSTAL_PRISM_PARENT="$parent$suffix.crystalpack"
+  export CRYSTAL_PRISM_V01="content-packs/minnesota-prism-v01$suffix.crystalpack"
   export CRYSTAL_PRISM_TARGET="$target$suffix.crystalpack"
   cargo test --locked -p crystal-assets --features pack-authoring --lib -- --ignored prism_
   cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored prism_
 done
 CRYSTAL_WINONA_TEST_PACK="$target.crystalpack" RUST_MIN_STACK=67108864 \
   cargo test --locked -p crystal-bevy --lib -- --ignored --test-threads=1 \
-  prism_matchups_use_minnesota_plates regional_battle_portraits_keep_their_silhouettes
+  prism_matchups_use_minnesota_plates regional_battle_portraits_keep_their_silhouettes \
+  prism_winter_fronts_survive_battle_compositing
 ```
+
+Set `POKEGEAR_PC_RENDER_DIR` to an empty external directory to capture the
+225 back views and four winter matchups with the Minnesota arena and command
+panels visible. The tests check each opaque pixel after the interface is drawn.
 
 The Sound Explorer embeds each species' front portrait in its cry entry.
 Set `LISTEN` to an empty external listening directory and re-export the

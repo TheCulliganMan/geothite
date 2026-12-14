@@ -147,7 +147,7 @@ pub fn build_northstar_prism_revision(
         hosted,
         northstar_friend::DAYBREAK,
         32,
-        "northstar-prism-v1",
+        "northstar-prism-v2",
         apply,
     )
 }
@@ -259,7 +259,7 @@ mod tests {
             .report
             .manifests
             .iter()
-            .position(|id| id == "northstar-prism-v1")
+            .position(|id| id == "northstar-prism-v2")
             .context("missing Prism marker")?;
         target.report.manifests.remove(index);
         assert!(
