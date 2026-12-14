@@ -2,6 +2,7 @@
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK"]
 fn prism_matchups_use_minnesota_plates_and_complete_back_views() -> anyhow::Result<()> {
     let (root, runtime) = winona::load();
+    let artwork = runtime.materialize_runtime_files()?;
     let mut art = RenderedTilesetArt::default();
     let mut images = Assets::<Image>::default();
     for (player, preferred) in [
@@ -62,7 +63,7 @@ fn prism_matchups_use_minnesota_plates_and_complete_back_views() -> anyhow::Resu
         // including the command window and the two status plates.
         let frame = pokemon_frame_for_art(
             &mut art,
-            &root,
+            &artwork,
             player,
             PokemonSpriteSide::Back,
             false,
