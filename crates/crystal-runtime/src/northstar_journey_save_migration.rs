@@ -63,6 +63,7 @@ const ENCORE: &str = "+northstar-encore-v1";
 const CRESCENDO: &str = "+northstar-crescendo-v1";
 const FINALE: &str = "+northstar-finale-v1";
 const CADENCE: &str = "+northstar-cadence-v1";
+const DAYBREAK: &str = "+northstar-daybreak-v1";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -284,6 +285,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        32 if target_base.ends_with(DAYBREAK) => (
+            DAYBREAK,
+            CADENCE,
+            northstar_friend::CADENCE.map(|p| p.0),
+            northstar_friend::CADENCE.map(|p| p.1),
+        ),
         31 if target_base.ends_with(CADENCE) => (
             CADENCE,
             FINALE,
@@ -417,6 +424,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | CRESCENDO
             | FINALE
             | CADENCE
+            | DAYBREAK
             | LAKELIGHT
     ) && target_base != target
     {
@@ -471,7 +479,8 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let finale = base.strip_suffix(CADENCE).unwrap_or(base);
+    let cadence = base.strip_suffix(DAYBREAK).unwrap_or(base);
+    let finale = cadence.strip_suffix(CADENCE).unwrap_or(cadence);
     let crescendo = finale.strip_suffix(FINALE).unwrap_or(finale);
     let encore = crescendo.strip_suffix(CRESCENDO).unwrap_or(crescendo);
     let overture = encore.strip_suffix(ENCORE).unwrap_or(encore);
@@ -525,6 +534,7 @@ pub(super) fn is_audio_only_parent(target: &str, source: &CompatibleSaveSource) 
     let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
     // Walk consecutive score updates back to the last gameplay change.
     for (marker, parents) in [
+        (DAYBREAK, &northstar_friend::CADENCE),
         (CADENCE, &northstar_friend::FINALE),
         (FINALE, &northstar_friend::CRESCENDO),
         (CRESCENDO, &northstar_friend::ENCORE),
@@ -599,15 +609,17 @@ mod tests {
     use crystal_assets::northstar_friend;
 
     use super::{
-        CADENCE, CRESCENDO, CompatibleSaveSource, ENCORE, FINALE, HALLS, HOSTED_SUFFIX, OVERTURE,
+        CADENCE, CRESCENDO, CompatibleSaveSource, DAYBREAK, ENCORE, FINALE, HALLS, HOSTED_SUFFIX,
+        OVERTURE,
     };
 
     #[test]
-    fn cadence_accepts_only_exact_audio_ancestors_since_halls() {
-        let target = format!("{HALLS}{OVERTURE}{ENCORE}{CRESCENDO}{FINALE}{CADENCE}");
+    fn daybreak_accepts_only_exact_audio_ancestors_since_halls() {
+        let target = format!("{HALLS}{OVERTURE}{ENCORE}{CRESCENDO}{FINALE}{CADENCE}{DAYBREAK}");
         for suffix in ["", HOSTED_SUFFIX] {
             let id = format!("{target}{suffix}");
             for (release, pairs, accepted) in [
+                (CADENCE, northstar_friend::CADENCE, true),
                 (FINALE, northstar_friend::FINALE, true),
                 (CRESCENDO, northstar_friend::CRESCENDO, true),
                 (ENCORE, northstar_friend::ENCORE, true),
