@@ -119,11 +119,12 @@ fn screen_door_morning_carries_the_tune_between_phrases() -> Result<()> {
     let pcm = render.downsample();
     let start = render.loop_samples[&1].div_ceil(2);
     assert_eq!((start, pcm.len() / 2), (35_441, 1_169_552));
+    let (windows, _) = pcm.as_chunks::<{ 2 * 441 }>();
     for side in 0..2 {
         assert!(pcm[2 * start + side].abs_diff(pcm[pcm.len() - 2 + side]) < 1_000);
         // A resting pulse can leave a DC offset. Check the swing within
         // each 20 ms window so a held voltage cannot hide a dropout.
-        for (index, window) in pcm.chunks_exact(2 * 441).enumerate() {
+        for (index, window) in windows.iter().enumerate() {
             let samples = window[side..].iter().copied().step_by(2);
             let (low, high) =
                 samples.fold((i16::MAX, i16::MIN), |(lo, hi), s| (lo.min(s), hi.max(s)));
