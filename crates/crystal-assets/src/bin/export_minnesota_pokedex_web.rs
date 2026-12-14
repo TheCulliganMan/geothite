@@ -521,7 +521,7 @@ fn main() -> Result<()> {
             if view == "front"
                 && crystal_assets::sprite_mask::finish_front_eyes(&name, &mut pixels, *b"0123")
             {
-                for (row, corrected) in rows.iter_mut().zip(pixels.chunks_exact(56)) {
+                for (row, corrected) in rows.iter_mut().zip(pixels.as_chunks::<56>().0) {
                     *row = std::str::from_utf8(corrected)?.to_owned();
                 }
                 let normal = serde_json::from_value(frame["normal_palette_rgb555"].clone())?;
