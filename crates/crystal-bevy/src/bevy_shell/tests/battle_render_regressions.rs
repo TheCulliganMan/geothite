@@ -7823,6 +7823,7 @@ fn transform_keeps_target_shiny_palette_and_unown_form_after_animation() {
                     None,
                     None,
                     animation.as_ref(),
+                    None,
                     [false; 2],
                     &mut art,
                     &shell.asset_root,

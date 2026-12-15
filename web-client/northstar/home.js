@@ -122,7 +122,7 @@ function rememberGame(frame) {
   const url = new URL(frame.src);
   const multiplayer = url.searchParams.get('multiplayer') !== 'off';
   // In-place switches update the player URL without changing the iframe src.
-  const view = new URLSearchParams(frame.contentWindow?.location.search).get('view') ?? url.searchParams.get('view');
+  const view = new URLSearchParams(frame.contentDocument?.location.search).get('view') ?? url.searchParams.get('view');
   const hash = '#play' + (multiplayer ? '/multiplayer' : '') + (['2d', '3d', 'tui'].includes(view) ? '/' + view : '');
   byId('play').hash = hash;
   document.querySelector('nav [data-section=play]').hash = hash;
@@ -156,6 +156,15 @@ let lastGuide = '/pokedex/';
 let activeGuide;
 let game;
 let explorer;
+
+function showRetry(message) {
+  const status = byId('status');
+  const retry = document.createElement('button');
+  retry.textContent = 'Try again';
+  retry.onclick = navigate;
+  status.replaceChildren(message + ' ', retry);
+  status.hidden = false;
+}
 
 function loadScript(name, ready) {
   if (window[ready]) return Promise.resolve();
@@ -229,12 +238,8 @@ async function showGuide() {
   } catch (error) {
     if (signal.aborted) return;
     console.error(error);
-    status.hidden = false;
-    status.textContent = 'Could not open the Pokédex. ';
-    const retry = document.createElement('button');
-    retry.textContent = 'Try again';
-    retry.onclick = navigate;
-    status.append(retry);
+    guide.hidden = true;
+    showRetry('Could not open the Pokédex.');
   }
 }
 
@@ -248,14 +253,29 @@ function leaveGuide() {
 }
 
 function attach(frame) {
+  if (!frame.isConnected) return;
   const doc = frame.contentDocument;
-  if (!doc || !frame.isConnected) return;
   const section = frame.dataset.section;
+  // An iframe also fires load for an HTTP error page or a failed navigation.
+  // Drop only the failed frame. A background failure must leave the active
+  // page (and any running game in the other frame) alone.
+  const marker = section === 'play' ? 'game-client' : 'catalog';
+  if (!doc || (document.documentElement.hasAttribute('data-pixels-only') && !doc.getElementById(marker))) {
+    if (frame === game) game = null;
+    if (frame === explorer) explorer = null;
+    frame.remove();
+    if (!frame.hidden) showRetry('Could not open ' + frame.title + '.');
+    return;
+  }
   doc.documentElement.dataset.companion = section;
   if (!frame.hidden) byId('status').hidden = true;
   doc.addEventListener('pointerdown', () => menus(), true);
   if (section === 'play') {
     rememberGame(frame);
+    byId('play').querySelector('span').textContent = 'Continue';
+    byId('options').hidden = true;
+    document.querySelector('nav [data-section=play] span').textContent = 'Game';
+    document.querySelector('nav [data-section=play]').setAttribute('aria-label', 'Return to game');
     new MutationObserver(() => rememberGame(frame)).observe(doc.body, { attributeFilter: ['data-view'] });
     const link = doc.querySelector('.guide-link');
     if (link) {
@@ -298,10 +318,6 @@ function openFrame(section, choice, mode, dexEffects) {
   if (section === 'play') {
     game = frame;
     rememberGame(frame);
-    byId('play').querySelector('span').textContent = 'Continue';
-    byId('options').hidden = true;
-    document.querySelector('nav [data-section=play] span').textContent = 'Game';
-    document.querySelector('nav [data-section=play]').setAttribute('aria-label', 'Return to game');
   } else explorer = frame;
 }
 

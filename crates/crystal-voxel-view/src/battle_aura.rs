@@ -97,9 +97,9 @@ struct Instance {
 }
 #[derive(Resource, Default)]
 pub(super) struct Auras {
-    instances: [Option<Instance>; 2],
+    instances: [Option<Instance>; 4],
     quads: [Handle<Mesh>; SLOTS],
-    materials: [[Handle<AuraMaterial>; 4]; 2],
+    materials: [[Handle<AuraMaterial>; 4]; 4],
 }
 
 pub(super) fn register(app: &mut App) {
@@ -422,8 +422,8 @@ pub(super) fn sync(
         (Without<BattleActor>, Without<AuraParticle>),
     >,
 ) {
-    for side in 0..2 {
-        let actor = scene.actors[side].as_ref();
+    for side in 0..4 {
+        let actor = scene.actor(side);
         if auras.instances[side].as_ref().map(|i| i.owner) != actor.map(|a| a.entity) {
             // Children retire with their actor, including party switches.
             auras.instances[side] = None;
@@ -491,8 +491,7 @@ pub(super) fn sync(
             }
         }
         let shown = (status.active || status.prepared)
-            && frame.battlers[side]
-                .as_ref()
+            && frame.actor(side)
                 .is_some_and(|b| b.visible && b.allow_species_model);
         let Some(instance) = &mut auras.instances[side] else {
             continue;
@@ -511,15 +510,15 @@ pub(super) fn sync(
             let (cool, hot) = colors(kind);
             let map = |value: Vec4| {
                 let mut color = value.to_array();
-                if let Some(palette) = frame.battlers[side].as_ref().and_then(|b| b.model_palette) {
+                if let Some(palette) = frame.actor(side).and_then(|b| b.model_palette) {
                     color = crate::pokemon_appearance::color(color, palette);
                 }
                 if let Some(source) = &frame.source {
-                    if source.battler_bgps[side] != 0xe4 {
+                    if source.battler_bgps[side % 2] != 0xe4 {
                         color = source_model_color(
                             color,
-                            source.battler_bgps[side],
-                            &source.battler_palettes[side],
+                            source.battler_bgps[side % 2],
+                            &source.battler_palettes[side % 2],
                             *flash,
                         );
                     }
@@ -536,8 +535,7 @@ pub(super) fn sync(
     for (volume, mut transform, mut visibility, mut layers) in &mut surfaces {
         let side = volume.side;
         let shown = (status.active || status.prepared)
-            && frame.battlers[side]
-                .as_ref()
+            && frame.actor(side)
                 .is_some_and(|b| b.visible && b.allow_species_model);
         visibility.set_if_neq(if shown {
             Visibility::Inherited
@@ -565,8 +563,7 @@ pub(super) fn sync(
     for (particle, mut transform, mut visibility, mut layers) in &mut particles {
         let side = particle.side;
         let shown = (status.active || status.prepared)
-            && frame.battlers[side]
-                .as_ref()
+            && frame.actor(side)
                 .is_some_and(|b| b.visible && b.allow_species_model);
         let Some(instance) = &auras.instances[side] else {
             visibility.set_if_neq(Visibility::Hidden);

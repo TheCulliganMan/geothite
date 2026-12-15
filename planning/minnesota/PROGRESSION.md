@@ -110,6 +110,39 @@ The text counts the taps and describes the balloon rising. You have
 unlimited time to answer each cue. You can join the last note or leave
 it to the soloist, then return to the host to conduct again.
 
+### Double battles
+
+Bring two conscious, hatched partners. The first two who can battle lead
+together. You can walk past these trainers with a smaller team and come back
+later. Their usual victory flags, prizes and follow-up conversations still
+apply. With trainer rematches enabled, bring a pair for the return match too.
+
+Choose a command for each partner. Use the arrows to select a target and
+press A to confirm. B cancels the target or takes you back to the first
+partner's command. A fainted partner's replacement can take a hit later
+in the same turn. There is no free switch when the opposing trainer
+sends in a reserve.
+
+Surf and Icy Wind hit both foes for half damage when both are on the field.
+Earthquake hits everyone else at full power, including your partner.
+Protect or a Flying partner can keep your side safe.
+
+| Where to look | Trainer | Opening pair | Reserve |
+| --- | --- | --- | --- |
+| Driftless Hollow, upper path | Nils | Cartick and Pouchid | — |
+| Minneapolis Battle Club | Inez | Sodcalf and Vanechick | — |
+| State Fairgrounds, garden | Fern | Crispip and Pouchid | — |
+| Lower Mississippi Woods | Rory | Berryboo and Tapacitor | — |
+| Upstream Mississippi Woods | Wren | Snowpip and Squallfin | — |
+| Route 19, Prairie Forest Link | Merrit | Velvawn and Burroot | Stembolt |
+| Route 9, Iron Range West | Orin | Taconib and Sinknook | Pelletor |
+| Route 12, Gunflint Trail | Signe | Zizalith and Paddarray | Rimefoil |
+
+Watch for partners that set up each other's moves. Berryboo can call
+sunshine for Tapacitor's SolarBeam. Signe can use Rain Dance to strengthen
+Surf and help Paddarray land Thunder. The optional trainer scaling mod can
+change these teams' evolutions and moves.
+
 ## Main journey
 
 ```mermaid

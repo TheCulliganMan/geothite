@@ -172,6 +172,9 @@ fn use_active_battle_item_by_id(runtime_shell: &mut BevyRuntimeShell, item_id: &
     let Some(battle) = snapshot.battle.as_ref() else {
         return handle_visible_no_active_battle(runtime_shell, "active_item");
     };
+    if battle.is_double {
+        return double_battle::choose(runtime_shell, BattleAction::Item { item_id: item_id.to_owned() });
+    }
     let battle_before_turn = battle.clone();
     record_visible_runtime_action(runtime_shell, format!("battle:item:{item_id}:active"))?;
     let used = match resolve_active_battle_item_turn_with_enemy_ai(
@@ -1761,6 +1764,11 @@ fn use_selected_battle_party_item_on(
         .battle
         .as_ref()
         .context("battle party item requires an active battle")?;
+    if battle.is_double {
+        return double_battle::choose(runtime_shell, BattleAction::PartyItem {
+            item_id, party_index, move_slot: None,
+        });
+    }
     let battle_before_turn = battle.clone();
     record_visible_runtime_action(
         runtime_shell,
@@ -1875,6 +1883,11 @@ fn use_selected_battle_party_move_item_on(
         .battle
         .as_ref()
         .context("battle party move item requires an active battle")?;
+    if battle.is_double {
+        return double_battle::choose(runtime_shell, BattleAction::PartyItem {
+            item_id, party_index, move_slot: Some(move_slot),
+        });
+    }
     let battle_before_turn = battle.clone();
     record_visible_runtime_action(
         runtime_shell,
@@ -2277,6 +2290,9 @@ fn resolve_visible_battle_move(runtime_shell: &mut BevyRuntimeShell, slot: usize
             return Ok(());
         }
     }
+    if battle.is_double {
+        return double_battle::choose(runtime_shell, BattleAction::Move { slot });
+    }
     let Some((enemy_action, turn)) = resolve_active_battle_turn_with_enemy_ai(
         runtime_shell,
         battle,
@@ -2420,6 +2436,11 @@ fn sync_visible_battle_action_cursor(runtime_shell: &mut BevyRuntimeShell) {
         reset_visible_battle_item_cursors(runtime_shell);
         runtime_shell.battle_move_cursor = None;
         runtime_shell.battle_move_swap_origin = None;
+        if battle.is_double && !runtime_shell.battle_messages.is_empty() {
+            runtime_shell.battle_action_cursor = None;
+            runtime_shell.battle_switch_cursor = None;
+            return;
+        }
         if battle.commands.switch_party_indices.is_empty() {
             runtime_shell.battle_action_cursor = None;
             runtime_shell.battle_switch_cursor = None;
@@ -2440,6 +2461,17 @@ fn sync_visible_battle_action_cursor(runtime_shell: &mut BevyRuntimeShell) {
             "battle:switch",
             battle_switch_option_count(&snapshot),
         );
+        return;
+    }
+    if let Some(slot) = battle.double_move_slot {
+        runtime_shell.battle_action_cursor = Some(MenuCursor {
+            surface_id: "battle:actions".to_owned(),
+            option_index: 0,
+        });
+        runtime_shell.battle_move_cursor = Some(MenuCursor {
+            surface_id: "battle:moves".to_owned(),
+            option_index: slot,
+        });
         return;
     }
     let actions = visible_battle_action_ids(&snapshot, battle);
@@ -2931,6 +2963,9 @@ fn press_visible_battle_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result
     let Some(battle) = snapshot.battle.as_ref() else {
         return handle_visible_no_active_battle(runtime_shell, "press_b");
     };
+    if battle.double_target.is_some() {
+        return double_battle::back(runtime_shell);
+    }
     if visible_active_battle_player_fainted(&snapshot) {
         record_visible_runtime_action(runtime_shell, "battle:replacement_required:cancel_ignored")?;
         reset_visible_battle_item_cursors(runtime_shell);
@@ -2990,6 +3025,9 @@ fn press_visible_battle_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result
         record_visible_runtime_action(runtime_shell, "battle:submenu:close")?;
         trim_event_log(&mut runtime_shell.last_audio_events);
         return Ok(());
+    }
+    if battle.choosing_partner {
+        return double_battle::back(runtime_shell);
     }
     record_visible_runtime_action(runtime_shell, "battle:action_menu:cancel_ignored")?;
     runtime_shell

@@ -539,7 +539,19 @@ pub fn sync_active_combat_player_party_from_storage(state: &mut GameState) {
         };
         *combat_pokemon = stored_pokemon.clone();
     }
-    if let Some(Some(active_pokemon)) = state.storage.party.pokemon.get(combat.player_party_index) {
+    sync_player_battler(combat, &state.storage.party);
+    if combat.doubles.is_some() {
+        combat.swap_partner(crate::battle::turn::BattleSide::Player);
+        sync_player_battler(combat, &state.storage.party);
+        combat.swap_partner(crate::battle::turn::BattleSide::Player);
+    }
+}
+
+fn sync_player_battler(
+    combat: &mut crate::battle::turn::BattleCombatState,
+    party: &crate::models::Party,
+) {
+    if let Some(Some(active_pokemon)) = party.pokemon.get(combat.player_party_index) {
         let stat_boosts = combat.player.stat_boosts.clone();
         let flinching = combat.player.flinching;
         let rampage_turns = combat.player.rampage_turns;
@@ -572,7 +584,25 @@ fn sync_active_combat_player_reward_from_storage(
         };
         *combat_pokemon = stored_pokemon.clone();
     }
-    let Some(Some(stored)) = state.storage.party.pokemon.get(combat.player_party_index) else {
+    sync_reward_battler(combat, &state.storage.party, stat_multipliers, leveled_up)?;
+    if combat.doubles.is_some() {
+        combat.swap_partner(crate::battle::turn::BattleSide::Player);
+        let leveled_up = combat.player_party.get(combat.player_party_index)
+            .is_some_and(|p| p.level > combat.player.level);
+        let result = sync_reward_battler(combat, &state.storage.party, stat_multipliers, leveled_up);
+        combat.swap_partner(crate::battle::turn::BattleSide::Player);
+        result?;
+    }
+    Ok(())
+}
+
+fn sync_reward_battler(
+    combat: &mut crate::battle::turn::BattleCombatState,
+    party: &crate::models::Party,
+    stat_multipliers: &BattleStatMultiplierTables,
+    leveled_up: bool,
+) -> Result<(), BattleRewardError> {
+    let Some(Some(stored)) = party.pokemon.get(combat.player_party_index) else {
         return Ok(());
     };
 
@@ -627,11 +657,19 @@ fn sync_active_combat_player_reward_from_storage(
 }
 
 fn reset_trainer_reward_participants(state: &mut GameState, active_index: usize) {
+    let partner = state.script_runtime.active_battle_combat.as_ref()
+        .and_then(|combat| combat.partner_index(crate::battle::turn::BattleSide::Player));
     for pokemon in state.storage.party.pokemon.iter_mut().flatten() {
         pokemon.turns_in_battle = 0;
     }
     if let Some(Some(active)) = state.storage.party.pokemon.get_mut(active_index) {
         active.turns_in_battle = 1;
+    }
+    if let Some(index) = partner
+        && let Some(Some(other)) = state.storage.party.pokemon.get_mut(index)
+        && other.hp > 0
+    {
+        other.turns_in_battle = 1;
     }
 }
 
@@ -738,7 +776,7 @@ pub fn claim_active_trainer_battle_rewards(
     }
     participant_indices.sort_unstable();
     let automatic_share = automatic_party_exp_share(state);
-    if automatic_share {
+    if automatic_share && !state.is_double_battle() {
         participant_indices.clear();
         participant_indices.push(active_index);
     }
@@ -904,7 +942,13 @@ pub fn claim_active_trainer_battle_rewards(
             .all(|(index, pokemon)| index == active_enemy_index || pokemon.hp == 0),
         _ => false,
     };
+    // A spread move can empty both opposing slots. Finish the last EXP award
+    // before checking for evolutions, even if the field is already empty.
     if trainer_defeated
+        && (!state.is_double_battle() || state.script_runtime.active_battle_combat.as_ref()
+            .and_then(|combat| combat.doubles.as_ref())
+            .is_none_or(|field| field.defeated.iter()
+                .all(|index| state.battle_rewarded_enemy_party_indices.contains(index))))
         && state.pending_move_learn.is_none()
         && state.pending_move_learn_queue.is_empty()
     {

@@ -501,6 +501,29 @@ fn webmcp_observation(
     if !name_lines.is_empty() {
         observation["observe"]["rendered_text"] = serde_json::json!(name_lines);
     }
+    if let Some(battle) = snapshot.battle.as_ref().filter(|battle| battle.is_double) {
+        let positions = ["foe_left", "foe_right", "player_left", "player_right"];
+        let formation = battle.double_formation(&snapshot.party);
+        let battlers: Vec<_> = formation.into_iter().enumerate().filter_map(|(index, mon)| {
+            let mon = mon?;
+            Some(serde_json::json!({
+                "position": positions[index],
+                "name": mon.nickname,
+                "level": mon.level,
+                "hp": mon.hp,
+                "max_hp": mon.max_hp,
+                "status": mon.status
+            }))
+        }).collect();
+        observation["observe"]["double_battle"] = serde_json::json!({
+            "battlers": battlers,
+            "command_for": positions[battle.double_actor_position()],
+            "target": battle.double_target_position().map(|index| positions[index]),
+        });
+        let reward = &mut observation["reward_state"]["battle"];
+        reward["player_partner"] = serde_json::json!(battle.player_partner_index);
+        reward["enemy_partner"] = serde_json::json!(battle.enemy_partner_index);
+    }
     Ok(observation)
 }
 

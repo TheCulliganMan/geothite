@@ -195,7 +195,7 @@ fn capture_palette_restores_enemy_normal_and_shiny_colors_in_both_consumers() {
         enemy.enemy_pokemon.species.id = "CYNDAQUIL".into();
         enemy.enemy_pokemon.dvs = dvs;
         enemy.enemy_transformed_species = None; enemy.enemy_transformed_dvs = None;
-        let palettes = visible_battle_object_battler_palettes(&snapshot, &shell.asset_root, &animation, &slots).unwrap();
+        let palettes = visible_battle_object_battler_palettes(&snapshot, &shell.asset_root, &animation, &slots, None).unwrap();
         assert_eq!(palettes[0], Some(load_pokemon_palette(&shell.asset_root, "cyndaquil", PokemonSpriteSide::Front, shiny).unwrap()));
         let live = slots.iter().flatten().next().unwrap();
         let VisibleMoveObjectCommand::Spawn { object_id, .. } = &animation.object_events[live.event_index].command else { panic!() };
@@ -205,7 +205,7 @@ fn capture_palette_restores_enemy_normal_and_shiny_colors_in_both_consumers() {
             Some(battle_object_palette_name(live.bytes[5] & 7).unwrap()), 0xe4, 0xe4,
             Some(&live.oam), &palettes, Some(&capture.ball_id), &mut images).unwrap();
         let source = capture_immersive_source_frame_with_capture(&snapshot, &animation,
-            &[None, None], &mut art, &shell.asset_root, &mut images, Some(&capture)).unwrap();
+            &[None, None], &mut art, &shell.asset_root, &mut images, Some(&capture), None).unwrap();
         let source_ball = source.objects.iter().find(|object| object.object_id.as_ref() == object_id.as_str()).unwrap();
         assert_eq!(images.get(&source_ball.texture).unwrap().data.as_ref().expect("CPU image pixels"), images.get(&rendered.sprite.handle).unwrap().data.as_ref().expect("CPU image pixels"));
         if let Some(previous) = previous { assert_ne!(rendered.sprite.handle.id(), previous); }

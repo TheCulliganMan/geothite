@@ -261,6 +261,40 @@ pub struct VisualBattleTrainer {
     pub visible: bool,
 }
 
+/// One controller-timed pose. Displacements are LCD pixels, positive down.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VisualDoublePose {
+    pub offset: Vec2,
+    pub scale: f32,
+    pub flash: f32,
+    pub highlighted: bool,
+    pub target: bool,
+    pub cue: Option<VisualBattleCue>,
+}
+
+impl Default for VisualDoublePose {
+    fn default() -> Self {
+        Self {
+            offset: Vec2::ZERO,
+            scale: 1.,
+            flash: 0.,
+            highlighted: false,
+            target: false,
+            cue: None,
+        }
+    }
+}
+
+/// Partner models and motion in alternating player/enemy order, left pair first.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct VisualDoubleBattle {
+    pub partners: [Option<VisualBattleBattler>; 2],
+    pub poses: [VisualDoublePose; 4],
+    pub frame: u32,
+    /// A single sample of the source program before projecting to each target.
+    pub objects: Vec<VisualBattleSourceObject>,
+}
+
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct VisualBattleFrame {
     pub active: bool,
@@ -272,6 +306,7 @@ pub struct VisualBattleFrame {
     pub map_id: Arc<str>,
     pub environment: VisualBattleEnvironment,
     pub battlers: [Option<VisualBattleBattler>; 2],
+    pub doubles: Option<VisualDoubleBattle>,
     pub trainers: [Option<VisualBattleTrainer>; 2],
     pub cues: Vec<VisualBattleCue>,
     pub source: Option<VisualBattleSourceFrame>,
@@ -279,6 +314,15 @@ pub struct VisualBattleFrame {
     pub capture: Option<VisualBattleCapture>,
 }
 impl VisualBattleFrame {
+    /// Resolves a physical actor slot, independent of the current command owner.
+    pub fn actor(&self, slot: usize) -> Option<&VisualBattleBattler> {
+        if slot < 2 {
+            self.battlers[slot].as_ref()
+        } else {
+            self.doubles.as_ref()?.partners.get(slot - 2)?.as_ref()
+        }
+    }
+
     /// Source LCD scroll applies to the rendered BG battlers, never OBJ/HUD.
     pub fn uses_source_scanlines(&self) -> bool {
         self.source.as_ref().is_some_and(|source| {
@@ -292,11 +336,23 @@ impl VisualBattleFrame {
         if self.map_id.is_empty() {
             return Err("battle map identity is missing");
         }
-        for (i, battler) in self.battlers.iter().enumerate() {
-            let Some(battler) = battler else {
+        if let Some(doubles) = &self.doubles {
+            for pose in &doubles.poses {
+                if !pose.offset.is_finite()
+                    || !pose.scale.is_finite()
+                    || pose.scale < 0.
+                    || !(0.0..=1.0).contains(&pose.flash)
+                    || pose.cue.as_ref().is_some_and(|cue| !(0.0..=1.0).contains(&cue.progress))
+                {
+                    return Err("invalid doubles actor pose");
+                }
+            }
+        }
+        for i in 0..4 {
+            let Some(battler) = self.actor(i) else {
                 continue;
             };
-            if battler.side.index() != i {
+            if battler.side.index() != i % 2 {
                 return Err("battle side slot mismatch");
             }
             if battler.species_id.is_empty() {
@@ -341,9 +397,6 @@ impl VisualBattleFrame {
             }
         }
         if let Some(source) = &self.source {
-            if source.objects.len() > 10 {
-                return Err("unbounded source battle objects");
-            }
             if !source.screen_offset.is_finite()
                 || source
                     .battler_offsets
@@ -373,7 +426,14 @@ impl VisualBattleFrame {
                     return Err("mixed extracted row depths require separate overlays");
                 }
             }
-            for object in &source.objects {
+        }
+        for objects in self.source.iter().map(|source| &source.objects)
+            .chain(self.doubles.iter().map(|doubles| &doubles.objects))
+        {
+            if objects.len() > 10 {
+                return Err("unbounded source battle objects");
+            }
+            for object in objects {
                 if object.slot >= 10
                     || object.texture == Handle::default()
                     || object.neutral_texture == Handle::default()

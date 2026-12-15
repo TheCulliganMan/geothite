@@ -8993,16 +8993,53 @@ impl GameState {
         Ok(())
     }
 
+    /// Returns whether two living, hatched partners can take the field.
+    pub fn can_start_double_battle(&self) -> bool {
+        self.storage
+            .party
+            .pokemon
+            .iter()
+            .flatten()
+            .filter(|mon| mon.hp > 0 && !mon.is_egg && mon.species.id != "EGG")
+            .nth(1)
+            .is_some()
+    }
+
+    /// Remains true when a trainer is down to their last Pokémon.
+    pub fn is_double_battle(&self) -> bool {
+        self.script_runtime
+            .active_battle_combat
+            .as_ref()
+            .is_some_and(|combat| combat.doubles.is_some())
+    }
+
     /// Living, hatched partners that may replace the active battler, in party order.
     pub fn battle_switch_party_indices(&self) -> impl Iterator<Item = usize> + '_ {
+        use crate::battle::turn::{BattleAction, BattleSide};
+
+        let combat = self.script_runtime.active_battle_combat.as_ref();
+        let partner = combat.and_then(|c| c.partner_index(BattleSide::Player));
+        let reserved = combat
+            .and_then(|c| c.doubles.as_ref())
+            .and_then(|d| d.queued.as_ref())
+            .and_then(|choice| match choice.action {
+                BattleAction::Switch { party_index }
+                | BattleAction::MoveSwitch { party_index, .. } => Some(party_index),
+                _ => None,
+            });
         self.storage
             .party
             .pokemon
             .iter()
             .enumerate()
-            .filter_map(|(index, pokemon)| {
+            .filter_map(move |(index, pokemon)| {
                 let pokemon = pokemon.as_ref()?;
-                (Some(index) != self.battle_active_party_index && pokemon.hp > 0 && !pokemon.is_egg)
+                (Some(index) != self.battle_active_party_index
+                    && Some(index) != partner
+                    && Some(index) != reserved
+                    && pokemon.hp > 0
+                    && !pokemon.is_egg
+                    && pokemon.species.id != "EGG")
                     .then_some(index)
             })
     }
@@ -9083,6 +9120,50 @@ impl GameState {
             );
         }
         if let Some(combat) = &self.script_runtime.active_battle_combat {
+            if let Some(field) = combat.doubles.as_deref() {
+                use crate::battle::doubles::DoubleTarget;
+                use crate::battle::turn::BattleSide;
+
+                if !matches!(self.battle, BattleMemory::Trainer { .. })
+                    || self.link_session.link_mode != 0
+                    || self.battle_active_party_index != Some(combat.player_party_index)
+                    || self.battle_active_enemy_party_index != Some(combat.enemy_party_index)
+                    || combat.player_party.len() != self.storage.party.filled_slots()
+                    || combat.enemy_party.len() != enemy_party_len
+                    || field.defeated.iter().any(|&i| {
+                        combat.enemy_party.get(i).is_none_or(|mon| mon.hp > 0)
+                    })
+                {
+                    return Err("invalid saved double battle parties".to_owned());
+                }
+                if let Some(cursor) = field.target_cursor {
+                    let moves = crate::battle::turn::battle_moves(combat, BattleSide::Player);
+                    let target = match cursor.target {
+                        DoubleTarget::Opponent => Some(&combat.enemy),
+                        DoubleTarget::OtherOpponent => combat.partner(BattleSide::Enemy),
+                        DoubleTarget::Partner => combat.partner(BattleSide::Player),
+                        DoubleTarget::Automatic => None,
+                    };
+                    if field.awaiting_replacement()
+                        || cursor.move_slot >= moves.len()
+                        || target.is_none_or(|p| p.hp == 0)
+                    {
+                        return Err("invalid saved double battle target".to_owned());
+                    }
+                }
+                for (side, active, party) in [
+                    (BattleSide::Player, combat.player_party_index, &combat.player_party),
+                    (BattleSide::Enemy, combat.enemy_party_index, &combat.enemy_party),
+                ] {
+                    let partner = combat.partner_index(side);
+                    if partner == Some(active)
+                        || partner.and_then(|i| party.get(i)).is_none_or(|p| p.is_egg)
+                        || party.get(active).is_none_or(|p| p.is_egg)
+                    {
+                        return Err(format!("invalid saved {side:?} double battle positions"));
+                    }
+                }
+            }
             if combat.enemy_party_index >= enemy_party_len {
                 return Err(format!(
                     "active_battle_combat enemy index {} is outside enemy party range 0..{}",

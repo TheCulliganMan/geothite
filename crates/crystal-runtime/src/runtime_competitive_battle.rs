@@ -93,6 +93,7 @@ impl RuntimeCompetitiveBattleSnapshot {
 
     fn from_state(data: &GameDataSet, state: &GameState) -> Result<Option<Self>> {
         if !data.competitive_battles
+            || state.is_double_battle()
             || battle_tower_opponent_is_staged(state)
             || matches!(state.battle, crystal_core::state::BattleMemory::Inactive)
         {

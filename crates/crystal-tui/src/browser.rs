@@ -323,7 +323,6 @@ mod wasm {
             }
             .map_err(js_error)?;
             game.set_runtime_journal_enabled(false);
-            game.set_battle_replay_enabled(true);
             Ok(Self {
                 game,
                 renderer: RuntimeTextRenderer::default(),
@@ -417,6 +416,14 @@ mod wasm {
         }
         pub fn visual_active(&self) -> bool {
             self.painted.replay_active()
+        }
+        /// Opt painted sessions into finite replays. Text and reduced-motion
+        /// users skip frame generation while keeping every state update.
+        pub fn set_visual_enabled(&mut self, enabled: bool) {
+            self.game.set_battle_replay_enabled(enabled);
+            if !enabled {
+                self.painted.cancel_replay();
+            }
         }
         pub fn cancel_visual(&mut self) {
             self.painted.cancel_replay();

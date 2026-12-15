@@ -440,9 +440,9 @@ fn resolve_battle_profile(
 #[derive(Component)]
 struct BattleLight;
 #[derive(Component)]
-struct BattleArena(VisualBattleEnvironment);
+struct BattleArena(VisualBattleEnvironment, bool);
 #[derive(Component)]
-struct BattleContactShadow(VisualBattleSide, GroundShade);
+struct BattleContactShadow(VisualBattleSide, GroundShade, usize);
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum GroundShade {
     Contact,
@@ -695,6 +695,8 @@ struct BattleScene {
     layout_fits: u64,
     surface_white_strength: Option<f32>,
     actors: [Option<ActorInstance>; 2],
+    partners: [Option<ActorInstance>; 2],
+    formation: Option<double_arena::Formation>,
     species_meshes: HashMap<Arc<str>, Option<&'static SurfaceMeshData>>,
     species_bounds: HashMap<Arc<str>, BattleModelBounds>,
     skin_inverse_binds: HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
@@ -873,6 +875,22 @@ fn layout_uses_species_model(frame: &VisualBattleFrame, battler: &VisualBattleBa
 }
 
 impl BattleScene {
+    fn actor(&self, slot: usize) -> Option<&ActorInstance> {
+        if slot < 2 {
+            self.actors[slot].as_ref()
+        } else {
+            self.partners[slot - 2].as_ref()
+        }
+    }
+
+    fn actor_mut(&mut self, slot: usize) -> &mut Option<ActorInstance> {
+        if slot < 2 {
+            &mut self.actors[slot]
+        } else {
+            &mut self.partners[slot - 2]
+        }
+    }
+
     /// Keep one neutral mesh per immutable rig. Only palette variants and GPU
     /// uploads need their own storage, even after many different encounters.
     fn cache_species(&mut self, id: &str) {
@@ -966,6 +984,27 @@ fn sync_battle_layout(
                 window.physical_height() as f32,
             )
         });
+    if frame.doubles.is_some() {
+        *previous = None;
+        *establishing = None;
+        *pending = PendingBattleCameraFit::default();
+        let bodies = std::array::from_fn(|slot| {
+            let Some(battler) = frame.actor(slot) else {
+                return BattleBody::source_card(1.);
+            };
+            if battler.allow_species_model
+                && let Some(body) = modeled_layout_body(&mut scene, battler)
+            {
+                return body;
+            }
+            BattleBody::source_card(battler.texture_size.x / battler.texture_size.y)
+        });
+        let (arena, formation) = double_arena::layout(bodies, &frame, viewport, &ui_bounds);
+        scene.formation = Some(formation);
+        layout.set_if_neq(arena);
+        return;
+    }
+    scene.formation = None;
     let bodies: [Option<BattleBody>; 2] = std::array::from_fn(|index| {
         let Some(battler) = frame.battlers[index].as_ref() else {
             // A temporarily empty active-party slot is not a renderer switch.
@@ -1553,7 +1592,8 @@ fn setup_battle_scene(
         .id();
     scene.ball = Some(ball);
     let object_mesh = meshes.add(Rectangle::new(1.0, 1.0));
-    for slot in 0..10 {
+    // Each source slot can fan out to the two foes and the user's partner.
+    for slot in 0..30 {
         commands.spawn((
             (
                 Mesh3d(object_mesh.clone()),
@@ -1611,10 +1651,10 @@ fn setup_battle_scene(
         cull_mode: None,
         ..default()
     });
-    for (side, shade) in [VisualBattleSide::Player, VisualBattleSide::Enemy]
-        .into_iter()
-        .flat_map(|side| [GroundShade::LowBody, GroundShade::Contact].map(|shade| (side, shade)))
+    for (slot, shade) in (0..4)
+        .flat_map(|slot| [GroundShade::LowBody, GroundShade::Contact].map(|shade| (slot, shade)))
     {
+        let side = [VisualBattleSide::Player, VisualBattleSide::Enemy][slot % 2];
         commands.spawn((
             (
                 Mesh3d(contact_mesh.clone()),
@@ -1626,7 +1666,7 @@ fn setup_battle_scene(
                 Visibility::Hidden,
             ),
             RenderLayers::layer(BATTLE_LAYER),
-            BattleContactShadow(side, shade),
+            BattleContactShadow(side, shade, slot),
             bevy::light::NotShadowCaster,
             bevy::light::NotShadowReceiver,
         ));
@@ -2055,7 +2095,7 @@ fn sync_battle_scene(
     // have no safe field-camera solution. Keep Northstar in the 3D battle
     // pipeline, without inventing a witnessed location or altering combat.
     // Give pending field work its normal transition budget first.
-    let regional_stage = !scenery.accepted()
+    let regional_stage = frame.doubles.is_some() || !scenery.accepted()
         && frame.map_id.starts_with("Mn")
         && (!frame.preparing || !scenery.preparation_pending());
     let map_ready = scenery.accepted() || regional_stage;
@@ -2095,7 +2135,8 @@ fn sync_battle_scene(
     status.player_on_right =
         active && (layout.origins[0] - layout.origins[1]).dot(*layout.camera.right()) > 0.0;
     status.map_scenery_id = (active && scenery.accepted()).then(|| frame.map_id.to_string());
-    status.map_scenery_fallback_reason = (settings.enabled && frame.active && !scenery.accepted())
+    status.map_scenery_fallback_reason = (settings.enabled && frame.active
+        && frame.doubles.is_none() && !scenery.accepted())
         .then(|| scenery.reason().unwrap_or("no witnessed map geometry"));
     for (mut camera, mut transform, mut fog, mut projection) in &mut cameras {
         if camera.is_active != active {
@@ -2151,7 +2192,7 @@ fn sync_battle_scene(
     for (entity, stage, mut visibility, mut transform) in &mut arenas {
         if !create_stage {
             visibility.set_if_neq(Visibility::Hidden);
-        } else if stage.0 == frame.environment {
+        } else if stage.0 == frame.environment && stage.1 == frame.doubles.is_some() {
             visibility.set_if_neq(Visibility::Visible);
             transform.set_if_neq(stage_pose);
             create_stage = false;
@@ -2160,13 +2201,13 @@ fn sync_battle_scene(
         }
     }
     if create_stage {
-        let mut geometry = arena_mesh(frame.environment);
+        let mut geometry = arena_geometry(frame.environment, frame.doubles.is_some());
         if scene.vertex_lighting {
             geometry.colors = vertex_lit_colors(&geometry, Quat::IDENTITY);
         }
         let stage = commands
             .spawn((
-                BattleArena(frame.environment),
+                BattleArena(frame.environment, frame.doubles.is_some()),
                 Mesh3d(meshes.add(geometry.into_mesh())),
                 MeshMaterial3d(scene.surface_material.clone()),
                 stage_pose,
@@ -2195,10 +2236,8 @@ fn sync_battle_scene(
         status.modeled_species.clear();
         status.source_art_species =
             if frame.active && (frame.use_source_scene || !ground_clearance || !map_ready) {
-                frame
-                    .battlers
-                    .iter()
-                    .flatten()
+                (0..4)
+                    .filter_map(|slot| frame.actor(slot))
                     .map(|battler| battler.species_id.to_string())
                     .collect()
             } else {
@@ -2238,17 +2277,18 @@ fn sync_battle_scene(
     }
     status.modeled_species.clear();
     status.source_art_species.clear();
-    for side in [VisualBattleSide::Player, VisualBattleSide::Enemy] {
-        let index = side.index();
-        let Some(battler) = frame.battlers[index].as_ref() else {
-            if frame.trainers[index].is_some() {
+    let formation = scene.formation.zip(frame.doubles.as_ref());
+    for slot in 0..4 {
+        let index = slot % 2;
+        let Some(battler) = frame.actor(slot) else {
+            if formation.is_none() && slot < 2 && frame.trainers[index].is_some() {
                 // Replacement selection temporarily has no active Pokémon.
                 // Retain its checked water stance and uploaded rig until the
                 // controller selects the next identity; never flash a card.
-                if let Some(instance) = &scene.actors[index] {
+                if let Some(instance) = scene.actor(slot) {
                     commands.entity(instance.entity).insert(Visibility::Hidden);
                 }
-            } else if let Some(instance) = scene.actors[index].take() {
+            } else if let Some(instance) = scene.actor_mut(slot).take() {
                 instance.retire(&mut commands, &mut meshes, &mut materials);
             }
             continue;
@@ -2302,11 +2342,18 @@ fn sync_battle_scene(
                 .source_art_species
                 .push(battler.species_id.to_string());
         }
-        if scene.actors[index]
-            .as_ref()
-            .is_none_or(|instance| instance.key != key)
-        {
-            if let Some(instance) = scene.actors[index].take() {
+        // Compute the same pose for deferred spawns and existing entities.
+        let (base_pose, posed) = if let Some((arena, doubles)) = formation {
+            (arena.poses[slot], arena.present(doubles, slot))
+        } else {
+            let base = layout_actor_pose(battler, modeled_bounds, &layout, modeled_support);
+            let pose = presented_battler_pose(
+                &frame, battler, &layout, modeled_bounds, base, capture_bridge.image_active(),
+            );
+            (base, pose)
+        };
+        if scene.actor(slot).is_none_or(|instance| instance.key != key) {
+            if let Some(instance) = scene.actor_mut(slot).take() {
                 instance.retire(&mut commands, &mut meshes, &mut materials);
             }
             let material = materials.add(if modeled {
@@ -2325,17 +2372,7 @@ fn sync_battle_scene(
                     ..default()
                 }
             });
-            let base_pose = layout_actor_pose(battler, modeled_bounds, &layout, modeled_support);
-            // Deferred entities cannot be reached by the actor query below
-            // until the next update. Present this source offset on spawn too.
-            let transform = presented_battler_pose(
-                &frame,
-                battler,
-                &layout,
-                modeled_bounds,
-                base_pose,
-                capture_bridge.image_active(),
-            );
+            let transform = posed;
             let contact_bounds = if crate::species_rig::motion::battle_hovers(battler.model_id()) {
                 None
             } else {
@@ -2404,7 +2441,7 @@ fn sync_battle_scene(
                     rig,
                 )
             });
-            scene.actors[index] = Some(ActorInstance {
+            *scene.actor_mut(slot) = Some(ActorInstance {
                 entity,
                 key,
                 material,
@@ -2424,8 +2461,7 @@ fn sync_battle_scene(
             });
         }
         let vertex_lighting = scene.vertex_lighting;
-        if let Some(instance) = &mut scene.actors[index] {
-            let base_pose = layout_actor_pose(battler, modeled_bounds, &layout, modeled_support);
+        if let Some(instance) = scene.actor_mut(slot).as_mut() {
             if instance.base_pose != base_pose {
                 instance.base_pose = base_pose;
                 instance.projected_registration = None;
@@ -2479,17 +2515,20 @@ fn sync_battle_scene(
             let unlit = vertex_lighting
                 || !modeled
                 || (bgp != 0xe4 && *flash_mode == BattleFlashMode::Full);
-            if materials
-                .get(&instance.material)
-                .is_some_and(|material| material.unlit != unlit)
-            {
-                materials.get_mut(&instance.material).unwrap().unlit = unlit;
+            let flash = formation.map_or(0., |(_, doubles)| doubles.poses[slot].flash)
+                * flash_mode.palette_strength();
+            let color = Color::srgb(1. + flash, 1. + flash, 1. + flash);
+            let glow = LinearRgba::new(flash, flash, flash, 1.);
+            if materials.get(&instance.material).is_some_and(|material| {
+                material.unlit != unlit || material.base_color != color || material.emissive != glow
+            }) && let Some(mut material) = materials.get_mut(&instance.material) {
+                material.unlit = unlit;
+                material.base_color = color;
+                material.emissive = glow;
             }
             if instance.source_rect != battler.source_rect
                 || instance.source_opaque_rect != battler.source_opaque_rect
             {
-                instance.base_pose =
-                    layout_actor_pose(battler, modeled_bounds, &layout, modeled_support);
                 instance.projected_registration = None;
                 instance.source_rect = battler.source_rect;
                 instance.source_opaque_rect = battler.source_opaque_rect;
@@ -2501,15 +2540,7 @@ fn sync_battle_scene(
                     index,
                     captures.prewarm_actor(&frame, index) && modeled && !instance.is_articulated(),
                 ));
-                let pose = presented_battler_pose(
-                    &frame,
-                    battler,
-                    &layout,
-                    modeled_bounds,
-                    instance.base_pose,
-                    capture_bridge.image_active(),
-                );
-                transform.set_if_neq(pose);
+                transform.set_if_neq(posed);
                 visibility.set_if_neq(if battler.visible {
                     Visibility::Visible
                 } else {
@@ -2529,14 +2560,16 @@ fn sync_battle_scene(
             visibility.set_if_neq(Visibility::Hidden);
             continue;
         }
-        let Some(battler) = frame.battlers[shadow.0.index()]
-            .as_ref()
+        let Some(battler) = frame.actor(shadow.2)
             .filter(|b| b.visible)
         else {
             visibility.set_if_neq(Visibility::Hidden);
             continue;
         };
         let mut position = layout.origin(battler.side.index());
+        if let Some((arena, doubles)) = formation {
+            position = arena.present(doubles, shadow.2).translation;
+        }
         if let Some(source) = &frame.source {
             position += layout.source_displacement(source.battler_offsets[battler.side.index()]);
         }
@@ -2547,14 +2580,13 @@ fn sync_battle_scene(
         };
         transform.translation = Vec3::new(position.x, ground_y, position.z);
         if shadow.1 == GroundShade::LowBody
-            && scene.actors[shadow.0.index()]
-                .as_ref()
+            && scene.actor(shadow.2)
                 .is_none_or(|actor| actor.low_body_bounds.is_none())
         {
             visibility.set_if_neq(Visibility::Hidden);
             continue;
         }
-        if let Some(actor) = scene.actors[shadow.0.index()].as_ref() {
+        if let Some(actor) = scene.actor(shadow.2) {
             if let Some(bounds) = scene
                 .species_bounds
                 .get(battler.model_id())
@@ -2567,13 +2599,15 @@ fn sync_battle_scene(
                 } else {
                     actor.contact_bounds.unwrap_or(*bounds)
                 };
-                let extent = (footprint.max - footprint.min) * actor.base_pose.scale;
-                let center = actor
-                    .base_pose
+                let pose = formation.map_or(actor.base_pose, |(arena, doubles)| {
+                    arena.present(doubles, shadow.2)
+                });
+                let extent = (footprint.max - footprint.min) * pose.scale;
+                let center = pose
                     .transform_point((footprint.min + footprint.max) * 0.5);
-                transform.translation.x += center.x - actor.base_pose.translation.x;
-                transform.translation.z += center.z - actor.base_pose.translation.z;
-                transform.rotation = actor.base_pose.rotation;
+                transform.translation.x += center.x - pose.translation.x;
+                transform.translation.z += center.z - pose.translation.z;
+                transform.rotation = pose.rotation;
                 let (padding, minimum) = if shadow.1 == GroundShade::LowBody {
                     // The mesh's outer radius is 1.25: 0.4 keeps the entire
                     // faint ellipse inside the clipped lower-body footprint.
@@ -2581,7 +2615,7 @@ fn sync_battle_scene(
                 } else if actor.contact_bounds.is_some() {
                     (
                         0.60,
-                        (bounds.max.y - bounds.min.y) * actor.base_pose.scale.y * 0.02,
+                        (bounds.max.y - bounds.min.y) * pose.scale.y * 0.02,
                     )
                 } else {
                     (0.48, 0.0)
@@ -2594,6 +2628,9 @@ fn sync_battle_scene(
             } else {
                 transform.rotation = Quat::IDENTITY;
                 transform.scale = Vec3::new(0.38, 1.0, 0.23) * MODEL_SCALE;
+                if let Some((_, doubles)) = formation {
+                    transform.scale *= doubles.poses[shadow.2].scale;
+                }
             }
         }
         if shadow.0 == VisualBattleSide::Enemy
@@ -2612,15 +2649,18 @@ fn sync_battle_scene(
         }
         visibility.set_if_neq(Visibility::Visible);
     }
-    // Only the move program emits these. The HP tween, capture and reveal
-    // sequences own no trail, even when they overlap a previous move.
-    let trail =
-        flourish::Trail::from_frame(&frame, &layout, reduced.as_deref().is_some_and(|v| v.0));
+    // Only the current move emits a trail. Doubles share the bounded pool
+    // with selection, release and impact cues from the retained clip.
+    let reduced = reduced.as_deref().is_some_and(|v| v.0);
+    let trail = flourish::Trail::from_frame(&frame, &layout, reduced);
+    let doubles_fx = formation.map(|(arena, doubles)| arena.effects(doubles, &frame, reduced));
     for (i, &entity) in scene.particles.iter().enumerate() {
         let Ok((mut transform, mut visibility, mut material)) = effects.get_mut(entity) else {
             continue;
         };
-        if let Some((pose, color)) = trail.as_ref().and_then(|trail| trail.sample(i)) {
+        let effect = trail.as_ref().and_then(|trail| trail.sample(i))
+            .or_else(|| doubles_fx.as_ref().and_then(|fx| fx.sample(i)));
+        if let Some((pose, color)) = effect {
             transform.set_if_neq(pose);
             if material.0 != scene.particle_materials[color] {
                 material.0 = scene.particle_materials[color].clone();
@@ -2644,6 +2684,9 @@ fn sync_grass_visibility(
     mut terrain: ResMut<encounter_terrain::EncounterTerrain>,
     transforms: Query<&Transform, With<BattleActor>>,
 ) {
+    if frame.doubles.is_some() {
+        return;
+    }
     let mut contacts = [None; 2];
     let bodies = std::array::from_fn(|index| {
         if !frame.battlers[index]
@@ -2882,6 +2925,9 @@ fn battle_has_rows(frame: &VisualBattleFrame) -> bool {
 }
 
 fn battle_actor_layers(frame: &VisualBattleFrame, index: usize, prewarm: bool) -> RenderLayers {
+    if frame.doubles.is_some() {
+        return RenderLayers::layer(BATTLE_LAYER);
+    }
     if index == 1
         && frame
             .capture
@@ -3082,6 +3128,7 @@ fn source_battler_displacement(offset: Vec2) -> Vec3 {
 
 fn sync_source_objects(
     layout: Res<BattleSceneLayout>,
+    scene: Res<BattleScene>,
     frame: Res<VisualBattleFrame>,
     status: Res<BattleViewStatus>,
     mode: Res<BattleFlashMode>,
@@ -3094,18 +3141,28 @@ fn sync_source_objects(
     )>,
 ) {
     for (slot, mut transform, mut visibility, material) in &mut objects {
-        let Some(source) = frame.source.as_ref().filter(|_| status.active) else {
+        let object = if let Some((arena, doubles)) = scene.formation.zip(frame.doubles.as_ref()) {
+            let Some((object, pose)) = arena.source_object(doubles, slot.0, layout.camera.rotation)
+                .filter(|_| status.active)
+            else {
+                visibility.set_if_neq(Visibility::Hidden);
+                continue;
+            };
+            transform.set_if_neq(pose);
+            visibility.set_if_neq(Visibility::Visible);
+            object
+        } else {
+            // Singles composite native source OAM after the BG target.
             visibility.set_if_neq(Visibility::Hidden);
-            continue;
+            let Some(source) = frame.source.as_ref().filter(|_| status.active) else {
+                continue;
+            };
+            let Some(object) = source.objects.iter().find(|object| object.slot == slot.0) else {
+                continue;
+            };
+            *transform = source_object_pose(&layout, object.center, object.size);
+            object
         };
-        let Some(object) = source.objects.iter().find(|object| object.slot == slot.0) else {
-            visibility.set_if_neq(Visibility::Hidden);
-            continue;
-        };
-        *transform = source_object_pose(&layout, object.center, object.size);
-        // Native source OAM is composited after this BG target. Retain its
-        // cached pose/material, but never duplicate it inside the scrolled BG.
-        visibility.set_if_neq(Visibility::Hidden);
         let texture = if *mode == BattleFlashMode::Reduced {
             &object.neutral_texture
         } else {
@@ -3290,7 +3347,15 @@ mod flourish;
 #[path = "battle_shore.rs"]
 mod shore;
 
+#[path = "double_arena.rs"]
+mod double_arena;
+
+#[cfg(test)]
 fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
+    arena_geometry(environment, false)
+}
+
+fn arena_geometry(environment: VisualBattleEnvironment, doubles: bool) -> SurfaceMeshData {
     let p = palette(environment);
     let mut mesh = SurfaceMeshData::default();
     append_cylinder(
@@ -3317,8 +3382,12 @@ fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
         64,
         p.stage,
     );
-    for side in [VisualBattleSide::Player, VisualBattleSide::Enemy] {
-        let center = side_position(side) - Vec3::Y * 0.036;
+    for slot in 0..if doubles { 4 } else { 2 } {
+        let center = if doubles {
+            double_arena::STATIONS[slot]
+        } else {
+            side_position([VisualBattleSide::Player, VisualBattleSide::Enemy][slot])
+        } - Vec3::Y * 0.036;
         append_ring(&mut mesh, center, 1.48, 1.53, p.accent);
         append_ring(&mut mesh, center, 1.56, 1.59, p.edge);
     }

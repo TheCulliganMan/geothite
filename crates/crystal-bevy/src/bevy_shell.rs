@@ -4,6 +4,8 @@ mod battle_level_up;
 mod battle_move_learning;
 mod battle_panel;
 mod battle_reward_dialogue;
+mod double_battle;
+mod double_motion;
 mod boot_font;
 mod canoe_cast;
 mod canoe_shore;
@@ -1409,6 +1411,7 @@ struct BevyRuntimeShell {
     visible_catch_tutorial: Option<VisibleCatchTutorial>,
     visible_capture_animation: Option<VisibleCaptureAnimation>,
     visible_move_animations: VecDeque<VisibleMoveAnimation>,
+    double_motion: double_motion::Timeline,
     // Presentation-owned source audio frames, independent of device/mute state.
     visible_move_audio_wait: Option<u16>,
     text_battle_replays: Option<Vec<VisibleBattleReplay>>,
@@ -9489,6 +9492,7 @@ fn initialize_bevy_runtime_shell(
         visible_catch_tutorial: None,
         visible_capture_animation: None,
         visible_move_animations: VecDeque::new(),
+        double_motion: double_motion::Timeline::default(),
         visible_move_audio_wait: None,
         text_battle_replays: None,
         battle_fainted_hud: [false; 2],

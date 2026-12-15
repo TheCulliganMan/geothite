@@ -4771,6 +4771,9 @@ fn move_visible_primary_cursor_left(runtime_shell: &mut BevyRuntimeShell) -> Res
             return Ok(());
         }
         if runtime_shell.battle_move_cursor.is_some() {
+            if snapshot.battle.as_ref().is_some_and(|battle| battle.double_target.is_some()) {
+                return double_battle::move_target(runtime_shell, -1);
+            }
             keepsakes_tactics::show(runtime_shell, &snapshot, keepsakes_tactics::View::List);
             return Ok(());
         }
@@ -5052,6 +5055,9 @@ fn move_visible_primary_cursor_right(runtime_shell: &mut BevyRuntimeShell) -> Re
             return Ok(());
         }
         if runtime_shell.battle_move_cursor.is_some() {
+            if snapshot.battle.as_ref().is_some_and(|battle| battle.double_target.is_some()) {
+                return double_battle::move_target(runtime_shell, 1);
+            }
             keepsakes_tactics::show(runtime_shell, &snapshot, keepsakes_tactics::View::Info);
             return Ok(());
         }
@@ -5807,6 +5813,9 @@ fn move_visible_primary_cursor(runtime_shell: &mut BevyRuntimeShell, delta: isiz
             }
         }
         if runtime_shell.battle_move_cursor.is_some() {
+            if snapshot.battle.as_ref().is_some_and(|battle| battle.double_target.is_some()) {
+                return double_battle::move_target(runtime_shell, delta);
+            }
             if runtime_shell.battle_tactics == keepsakes_tactics::View::Field {
                 return Ok(());
             }

@@ -140,6 +140,7 @@ fn northwoods_starter_backs_render_in_production_classic_battles() {
                 None,
                 None,
                 None,
+                None,
                 [false; 2],
                 &mut art,
                 &shell.asset_root,
@@ -521,23 +522,15 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
                 .to_rgba8();
             // Preserve exact bank checks above. Display corrections apply
             // before recoloring and never rewrite the pack.
+            let palette = load_pokemon_gbcpal(&pack_palette).expect("normal palette");
+            let inks = palette.map(|[r, g, b]| [r, g, b, 255]);
+            let pixels = expected.as_mut().as_chunks_mut::<4>().0;
+            let species = actor.to_ascii_lowercase();
             if side == PokemonSpriteSide::Front {
-                let palette = load_pokemon_gbcpal(&pack_palette).expect("normal palette");
-                crystal_assets::sprite_mask::finish_front_eyes(
-                    &actor.to_ascii_lowercase(),
-                    expected.as_mut().as_chunks_mut::<4>().0,
-                    palette.map(|[r, g, b]| [r, g, b, 255]),
-                );
+                crystal_assets::sprite_mask::finish_portrait(&species, pixels, inks, None);
             } else {
-                let pixels = expected.as_mut().as_chunks_mut::<4>().0;
-                let paper = crystal_assets::sprite_mask::back_portrait(
-                    48,
-                    48,
-                    &actor.to_ascii_lowercase(),
-                    pixels,
-                    [255; 4],
-                    [0, 0, 0, 255],
-                );
+                let paper =
+                    crystal_assets::sprite_mask::back_portrait(48, 48, &species, pixels, inks);
                 for (pixel, clear) in pixels.iter_mut().zip(paper) {
                     if clear {
                         *pixel = [255; 4];
@@ -696,6 +689,7 @@ fn northwoods_capture_battle_species(selected: &[&str], include_shiny: bool, out
                 false,
                 None,
                 false,
+                None,
                 None,
                 None,
                 None,

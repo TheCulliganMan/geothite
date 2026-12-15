@@ -2993,11 +2993,28 @@ fn spawn_battle_battler_markers(
     trainer_exit_animation: Option<&VisibleTrainerExitAnimation>,
     frontpic_animation: Option<&VisibleFrontpicAnimation>,
     move_animation: Option<&VisibleMoveAnimation>,
+    double_clip: Option<&double_motion::DoubleClip>,
     pending_faint_sides: [bool; 2],
     rendered_art: &mut RenderedTilesetArt,
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
+    if battle.is_double && entry_messages_remaining < 2
+        && (!enemy_send_out_pending || double_clip.is_some_and(|clip| clip.send_out[0]))
+        && trainer_result_frame.is_none() && trainer_exit_animation.is_none()
+    {
+        return minnesota_battle::doubles::spawn_field(
+            commands,
+            snapshot,
+            battle,
+            (!player_send_out_pending && entry_messages_remaining == 0)
+                || double_clip.is_some_and(|clip| clip.send_out[2]),
+            double_clip,
+            rendered_art,
+            asset_root,
+            images,
+        );
+    }
     let (player_move_offset, enemy_move_offset) = visible_move_battler_offsets(move_animation);
     let (move_player_visible, move_enemy_visible) = visible_move_battler_visibility(move_animation);
     let move_player_visible = move_player_visible
@@ -4347,6 +4364,10 @@ fn spawn_battle_hud(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
+    // The four-position canvas already includes its own gauges.
+    if battle.is_double && entry_messages_remaining < 2 {
+        return Ok(());
+    }
     require_bitmap_font_art(rendered_art, asset_root, images)?;
     if minnesota_map_active(snapshot) {
         return minnesota_battle::spawn_hud(
@@ -5559,7 +5580,11 @@ fn spawn_visible_move_animation_objects(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     let synthetic_shiny;
-    let animation = if let Some(animation) = runtime_shell
+    let doubles = double_motion::active(runtime_shell);
+    let animation = if let Some(clip) = doubles {
+        let Some(animation) = clip.program() else { return Ok(()); };
+        animation
+    } else if let Some(animation) = runtime_shell
         .visible_move_animations
         .front()
         .filter(|animation| animation.started)
@@ -5612,7 +5637,7 @@ fn spawn_visible_move_animation_objects(
         .filter(|_| animation.animation_label == "BattleAnim_ThrowPokeBall");
     let live_slots = visible_capture_oam_slots(&playback, capture);
     let battler_palettes = visible_battle_object_battler_palettes(
-        snapshot, asset_root, animation, &live_slots)?;
+        snapshot, asset_root, animation, &live_slots, doubles)?;
     let object_obp0_write = playback.obp0_write;
     rendered_art.battle_object_runtime = Some(playback);
     let mut dmg_palettes = visible_battle_dmg_palette_registers(Some(animation));
@@ -5675,6 +5700,36 @@ fn spawn_visible_move_animation_objects(
         let destination_y = capture.map_or(destination_y as f32, |capture| {
             capture_art::classic_top(capture, object_id, destination_y as f32, size.y)
         });
+        if let Some(double) = doubles {
+            // Advance the source object VM once, then draw the same instant
+            // at every affected slot. The bottom 48 rows belong to text.
+            let center = Vec2::new(destination_x as f32, destination_y) + size * 0.5;
+            let field = Vec2::new(160., 96.);
+            for point in double.project(center.to_array()) {
+                let extent = size * 0.75;
+                let corner = (Vec2::from_array(point) - extent * 0.5).round();
+                let min = corner.max(Vec2::ZERO);
+                let max = (corner + extent).min(field);
+                if max.x <= min.x || max.y <= min.y { continue; }
+                let texture = Rect::from_corners((min - corner) / 0.75, (max - corner) / 0.75);
+                let origin = (min + max) * 0.5 * scale;
+                commands.spawn((
+                    Sprite {
+                        image: rendered.sprite.handle.clone(),
+                        rect: Some(texture),
+                        custom_size: Some((max - min) * scale),
+                        ..default()
+                    },
+                    Transform::from_xyz(PLAYFIELD_LEFT + origin.x, PLAYFIELD_TOP - origin.y,
+                        3.25 - slot_index as f32 * BATTLE_OAM_SLOT_Z_STEP),
+                    BattleCommandMarker,
+                    BattleSourceObjectMarker,
+                    #[cfg(feature = "voxel-view")]
+                    ImmersiveBattleReplaced,
+                ));
+            }
+            continue;
+        }
         let Some(clip) = visible_battle_object_clip(
             Vec2::new(destination_x as f32, destination_y), size,
         ) else { continue; };
@@ -6266,6 +6321,7 @@ fn load_battle_anim_palette(asset_root: &AssetRoot, requested: &str) -> Result<[
 
 fn visible_battle_command_animation_active(runtime_shell: &BevyRuntimeShell) -> bool {
     runtime_shell.visible_battle_sliding_intro.is_some()
+        || double_motion::active(runtime_shell).is_some_and(|clip| clip.opening)
         || runtime_shell.visible_capture_animation.as_ref().is_some_and(|capture| {
             // Only an active throw retains text over a queued narration page.
             // With no narration, capture still owns the backdrop (including
@@ -6402,6 +6458,19 @@ fn spawn_battle_command_menu(
             images,
         )?;
         return Ok(());
+    }
+    // The move cursor remains parked on the chosen move during target
+    // selection. This prompt owns the command area until A or B.
+    if battle.double_target.is_some() {
+        let (_, selected, _, _) = battle_move_menu_state(snapshot, runtime_shell, battle)?;
+        return minnesota_battle::doubles::spawn_targets(
+            commands,
+            snapshot,
+            battle,
+            selected,
+            &mut rendered_art.battle_panels,
+            images,
+        );
     }
     if runtime_shell.battle_pack_target_mode == Some(BattlePackTargetMode::PartyPokemon)
         || (runtime_shell.battle_pack_target_mode == Some(BattlePackTargetMode::PartyMove)
@@ -7380,6 +7449,7 @@ fn spawn_battle_party_menu(
             option_count,
             backdrop,
             minnesota_battle_party::switch::preview(snapshot, runtime_shell, selected).as_ref(),
+            snapshot.battle.as_ref().and_then(|b| b.player_partner_index),
         );
         commands.spawn((
             panel.sprite(images, &mut panels.party, 0., 0., 3.8),
@@ -8332,7 +8402,7 @@ fn spawn_battle_move_menu(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
-    if snapshot.competitive_battle.is_some() {
+    if snapshot.competitive_battle.is_some() && !battle.is_double {
         if keepsakes_enabled(snapshot) || minnesota_map_active(snapshot) {
             return keepsakes_tactics::spawn(
                 commands,
@@ -8348,13 +8418,14 @@ fn spawn_battle_move_menu(
     }
     let (_slot, cursor_index, visible_rows, start) =
         battle_move_menu_state(snapshot, runtime_shell, battle)?;
-    if minnesota_map_active(snapshot) {
+    if battle.is_double || minnesota_map_active(snapshot) {
         return minnesota_battle::spawn_moves(
             commands,
             snapshot,
             battle,
             cursor_index,
             runtime_shell.battle_move_swap_origin,
+            minnesota_battle::doubles::scope(snapshot, runtime_shell, battle, cursor_index),
             &mut rendered_art.battle_panels,
             images,
         );
@@ -8958,6 +9029,9 @@ fn visible_battle_command_menu_entries(
     runtime_shell: &BevyRuntimeShell,
     battle: &crate::RuntimeBattleSnapshot,
 ) -> Result<Vec<String>> {
+    if battle.double_target.is_some() {
+        return Ok(visible_battle_move_entries(snapshot, runtime_shell, battle));
+    }
     if runtime_shell.battle_faint_prompt_cursor.is_some() {
         return visible_battle_faint_prompt_entries(runtime_shell);
     }
@@ -9266,6 +9340,31 @@ fn visible_battle_move_entries(
     let Some(selected) = selected else {
         return vec![compact_scene_label("INVALID CURSOR battle:moves", 30)];
     };
+    if battle.double_target.is_some() {
+        let mut entries = minnesota_battle::doubles::target_entries(snapshot, battle);
+        if let Some(learned) = battle.player_moves.get(selected) {
+            let name = battle_move_display_name(snapshot, &learned.name);
+            entries.push(format!("Target for {name} · B Back"));
+        }
+        return entries;
+    }
+    if battle.is_double {
+        let mut entries = Vec::with_capacity(total + 1);
+        for (index, learned) in battle.player_moves.iter().enumerate() {
+            let mark = if index == selected { '>' } else { ' ' };
+            let name = battle_move_display_name(snapshot, &learned.name);
+            let pp = visible_move_pp_text(snapshot, learned);
+            entries.push(format!("{mark}{name}  {pp}"));
+        }
+        let mark = if selected == battle.player_moves.len() { '>' } else { ' ' };
+        entries.push(format!("{mark}CANCEL"));
+        if let Some(scope) =
+            minnesota_battle::doubles::scope(snapshot, runtime_shell, battle, selected)
+        {
+            entries.push(scope.join(" ").trim_end().to_owned());
+        }
+        return entries;
+    }
     if let Some(competitive) = &snapshot.competitive_battle {
         if runtime_shell.battle_tactics == keepsakes_tactics::View::Field {
             let mut lines = competitive.field_detail_lines();

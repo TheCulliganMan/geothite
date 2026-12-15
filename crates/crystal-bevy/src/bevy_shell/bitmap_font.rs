@@ -3459,13 +3459,13 @@ fn copy_pokemon_frame_rgba(
         .all(|pixel| pixel[3] == 255)
         .then(|| match side {
             PokemonSpriteSide::Front => {
-                let mask =
+                let mut mask =
                     sprite_mask::background(width, height, Some(species), |i| indices[i] == 0);
-                sprite_mask::finish_front_eyes(species, &mut indices, [0, 1, 2, 3]);
+                sprite_mask::finish_portrait(species, &mut indices, [0, 1, 2, 3], Some(&mut mask));
                 mask
             }
             PokemonSpriteSide::Back => {
-                sprite_mask::back_portrait(width, height, species, &mut indices, 0, 3)
+                sprite_mask::back_portrait(width, height, species, &mut indices, [0, 1, 2, 3])
             }
         });
     for (i, pixel) in target.as_chunks_mut::<4>().0.iter_mut().enumerate() {

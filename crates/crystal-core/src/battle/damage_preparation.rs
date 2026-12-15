@@ -159,8 +159,9 @@ pub(super) fn finish_damage_hit(
             };
             let critical = rolled_critical;
             if move_data.effect == "MAGNITUDE" {
-                prepared_move_data.power =
-                    dynamic_move_power(side, move_name, &attacker, move_data, rng, events);
+                prepared_move_data.power = state.doubles.as_ref()
+                    .and_then(|doubles| doubles.magnitude)
+                    .unwrap_or_else(|| dynamic_move_power(side, move_name, &attacker, move_data, rng, events));
             }
             let damage_roll = crystal_damage_variation_roll(rng);
             let physical = is_physical_move(type_categories, &prepared_move_data)
@@ -203,6 +204,8 @@ pub(super) fn finish_damage_hit(
                         &prepared_move_data,
                     )?
                     .is_some(),
+                screen_shared: state.partner(side.other()).is_some_and(|mon| mon.hp > 0),
+                spread_penalty: super::doubles::spread_penalty(state, side, move_data),
                 link_colosseum: state.link_colosseum,
                 held_type_boost_percent,
                 pre_stab_multiplier: if prepared_move_data.effect == "TRIPLE_KICK" {

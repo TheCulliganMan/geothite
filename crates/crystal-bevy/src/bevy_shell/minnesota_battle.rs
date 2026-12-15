@@ -15,6 +15,8 @@ use super::{
 };
 
 pub(super) mod dialogue;
+pub(super) mod double_board;
+pub(super) mod doubles;
 pub(super) mod pack;
 mod pack_art;
 pub(super) mod restore;
@@ -389,6 +391,11 @@ pub(super) fn spawn_commands(
     panels: &mut BattlePanels,
     images: &mut Assets<Image>,
 ) {
+    if battle.is_double {
+        let board = double_board::commands(entries, battle.choosing_partner);
+        bottom(commands, board, panels, images);
+        return;
+    }
     let mut panel = plate(160, 48, MINT);
     // A tiny night sky and shoreline frame the current turn or weather.
     for (x, y) in [(6, 7), (13, 14), (32, 8), (39, 13), (12, 4)] {
@@ -625,6 +632,7 @@ pub(super) fn spawn_moves(
     battle: &RuntimeBattleSnapshot,
     selected: usize,
     swap: Option<usize>,
+    scope: Option<[&str; 2]>,
     panels: &mut BattlePanels,
     images: &mut Assets<Image>,
 ) -> Result<()> {
@@ -672,6 +680,9 @@ pub(super) fn spawn_moves(
             panel.label(109, 29, "DISABLED", CORAL);
         } else if learned.current_pp == 0 {
             panel.label(109, 29, "NO PP", CORAL);
+        } else if let Some([first, second]) = scope.filter(|_| swap.is_none()) {
+            panel.label(109, 28, first, GOLD);
+            panel.label(109, 37, second, PAPER);
         } else {
             panel.label(
                 109,

@@ -2293,21 +2293,39 @@ fn format_battle_overlay(
     let active_player = battle
         .active_player_party_index
         .and_then(|index| snapshot.party.slots.iter().find(|slot| slot.index == index));
-    let mut lines = vec![
-        format!("{:?} {}", battle.kind, battle.battle_type),
-        format!(
+    let mut lines = vec![format!("{:?} {}", battle.kind, battle.battle_type)];
+    if battle.is_double {
+        let labels = ["Foe 1", "Foe 2", "Player left", "Player right"];
+        for (position, member) in battle.double_formation(&snapshot.party).into_iter().enumerate() {
+            let Some(mon) = member else { continue };
+            let marker = if battle.double_target_position() == Some(position) {
+                " [target]"
+            } else if battle.double_actor_position() == position {
+                " [command]"
+            } else {
+                ""
+            };
+            lines.push(format!(
+                "{} {} L{} HP {}/{}{}",
+                labels[position], mon.nickname, mon.level, mon.hp, mon.max_hp, marker
+            ));
+        }
+    } else {
+        lines.push(format!(
             "Enemy {} L{} HP {}/{}",
             battle.enemy_pokemon.species.id,
             battle.enemy_pokemon.level,
             battle.enemy_pokemon.hp,
             battle.enemy_pokemon.max_hp
-        ),
-    ];
-    if let Some(slot) = active_player {
-        lines.push(format!(
-            "Player {} L{} HP {}/{}",
-            slot.pokemon.species.id, slot.pokemon.level, slot.pokemon.hp, slot.pokemon.max_hp
         ));
+    }
+    if let Some(slot) = active_player {
+        if !battle.is_double {
+            lines.push(format!(
+                "Player {} L{} HP {}/{}",
+                slot.pokemon.species.id, slot.pokemon.level, slot.pokemon.hp, slot.pokemon.max_hp
+            ));
+        }
         let selected_move_slot = readonly_cursor_index(
             &runtime_shell.battle_move_cursor,
             "battle:moves",
@@ -2338,7 +2356,9 @@ fn format_battle_overlay(
         if !moves.is_empty() {
             lines.push(moves);
         }
-        if let Some(move_index) = readonly_cursor_index(
+        if let Some(target) = battle.double_target {
+            lines.push(format!("battle_move target={target:?}"));
+        } else if let Some(move_index) = readonly_cursor_index(
             &runtime_shell.battle_move_cursor,
             "battle:moves",
             battle.player_moves.len() + 1,

@@ -60,16 +60,12 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> Panel {
             Shore::Grass
         };
         scene.outdoors(landscape, time.time_of_day, snowy, afloat || fishing);
-        scene.foothold(
-            124,
-            54,
-            36,
-            if afloat || fishing {
-                Shore::Water
-            } else {
-                shore
-            },
-        );
+        let opponent_bank = if afloat || fishing { Shore::Water } else { shore };
+        if snapshot.battle.as_ref().is_some_and(|battle| battle.is_double) {
+            scene.foothold(119, 48, 44, opponent_bank);
+        } else {
+            scene.foothold(124, 54, 36, opponent_bank);
+        }
         let bank = if afloat { Shore::Water } else { shore };
         scene.foothold(40, 93, 54, bank);
         scene.foreground(bank);

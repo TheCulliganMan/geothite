@@ -10,6 +10,7 @@ use crystal_render_api::{
 include!("battle_measurements.rs");
 include!("battle_source_picture.rs");
 include!("battle_trainers.rs");
+include!("battle_doubles_3d.rs");
 
 /// The installed pack owns both silhouettes and their shared normal palette.
 /// Prepare one immutable skin per encountered regional species. A missing bank
@@ -79,6 +80,11 @@ fn capture_presented_battle(
         ..Default::default()
     };
     frame.trainers = immersive_battle_trainers(snapshot, battle, shell);
+    if battle.is_double {
+        capture_double_battle(&mut frame, snapshot, battle, shell, art, images)?;
+        commands.insert_resource(frame);
+        return Ok(());
+    }
     let animation = shell.visible_move_animations.front();
     let mut source_pictures: [Option<SpriteFrame>; 2] = [None, None];
     let (player_visible, enemy_visible) = visible_move_battler_visibility(animation);
@@ -446,6 +452,7 @@ fn capture_presented_battle(
             &shell.asset_root,
             images,
             Some(capture),
+            None,
         )?);
     }
     if let Some(send_out) = shell.visible_send_out_animation.as_ref() {
@@ -600,7 +607,7 @@ fn capture_immersive_source_frame(
     images: &mut Assets<Image>,
 ) -> Result<VisualBattleSourceFrame> {
     capture_immersive_source_frame_with_capture(
-        snapshot, animation, battlers, art, asset_root, images, None,
+        snapshot, animation, battlers, art, asset_root, images, None, None,
     )
 }
 
@@ -612,6 +619,7 @@ fn capture_immersive_source_frame_with_capture(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
     capture: Option<&VisibleCaptureAnimation>,
+    clip: Option<&double_motion::DoubleClip>,
 ) -> Result<VisualBattleSourceFrame> {
     #[cfg(feature = "operation-trace")]
     let _span = bevy::log::info_span!("crystal_battle_source_extract").entered();
@@ -633,7 +641,7 @@ fn capture_immersive_source_frame_with_capture(
     let oam_layer = visible_battle_oam_layer(&playback);
     let live_slots = visible_capture_oam_slots(&playback, capture);
     let battler_palettes =
-        visible_battle_object_battler_palettes(snapshot, asset_root, animation, &live_slots)?;
+        visible_battle_object_battler_palettes(snapshot, asset_root, animation, &live_slots, clip)?;
     let live_battler_rows = playback.battler_rows.clone();
     let object_obp0_write = playback.obp0_write;
     art.battle_object_runtime = Some(playback);
@@ -2353,6 +2361,13 @@ fn sync_immersive_battle_ui_layout(
     status: Res<crystal_voxel_view::BattleViewStatus>,
     mut ui_bounds: ResMut<crystal_voxel_view::BattleUiBounds>,
     shell: Res<BevyRuntimeShell>,
+    frame: Option<Res<VisualBattleFrame>>,
+    art: Option<Res<RenderedTilesetArt>>,
+    mut gauges: Query<
+        (&DoubleGauge, &mut Sprite, &mut Transform, &mut Visibility),
+        (With<DoubleGauge>, Without<ImmersiveBattleHudBacking>),
+    >,
+    mut previous_doubles: Local<bool>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     mut ui: Query<
         (
@@ -2374,6 +2389,7 @@ fn sync_immersive_battle_ui_layout(
             Without<BattleBattlerMarker>,
             Without<ImmersiveBattleReplaced>,
             Without<ImmersiveBattleHudBacking>,
+            Without<DoubleGauge>,
         ),
     >,
     mut panels: Query<
@@ -2388,6 +2404,9 @@ fn sync_immersive_battle_ui_layout(
     mut initialized: Local<bool>,
 ) {
     if !*initialized {
+        for slot in 0..4 {
+            commands.spawn((Sprite::default(), Visibility::Hidden, DoubleGauge(slot)));
+        }
         for side in 0..2 {
             for border in [true, false] {
                 commands.spawn((
@@ -2419,6 +2438,19 @@ Visibility::Hidden,),
             .front()
             .is_some_and(|stats| stats.active);
     let active = status.active && !full_modal;
+    let doubles = frame.as_deref().is_some_and(|frame| frame.doubles.is_some());
+    if *previous_doubles != doubles {
+        // A second HUD strip must not constrain a later singles encounter.
+        *ui_bounds = default();
+        *previous_doubles = doubles;
+    }
+    let double_frame = frame.as_deref().filter(|_| active && doubles);
+    let board = art.as_deref().and_then(|art| art.battle_panels.doubles.as_ref());
+    if double_frame.is_none() || board.is_none() {
+        for (_, _, _, mut visibility) in &mut gauges {
+            visibility.set_if_neq(Visibility::Hidden);
+        }
+    }
     if !active {
         for (entity, mut sprite, mut transform, source, _, _, responsive) in &mut ui {
             if let Some(source) = source {
@@ -2468,7 +2500,8 @@ Visibility::Hidden,),
     let display_height = physical.y / display_dpi;
     let command_inset = battle_command_inset(pixels_per_unit, display_dpi);
     let board_scale = immersive_battle_board_scale(physical, pixels_per_unit, display_dpi);
-    let regional = ui.iter().any(|(_, _, _, _, _, plate, layout)| plate || layout.is_some());
+    let regional = double_frame.is_some()
+        || ui.iter().any(|(_, _, _, _, _, plate, layout)| plate || layout.is_some());
     let scale = if regional {
         minnesota_battle_ui_scale(physical, pixels_per_unit, display_dpi)
     } else {
@@ -2508,6 +2541,46 @@ Visibility::Hidden,),
     } else {
         text_height
     };
+    if let (Some(frame), Some(texture)) = (double_frame, board) {
+        let pixel = (scale * TILE_SIZE / SOURCE_TILE_SIZE as f32)
+            .min((view.x - BATTLE_UI_GAP) / 160.)
+            .min(view.y / 196.);
+        let size = Vec2::new(78., 22.) * pixel;
+        let gap = pixel * 2.;
+        let top = view.y * 0.5 - gap - size.y * 0.5;
+        let bottom = -view.y * 0.5 + command_inset + command_height + gap + size.y * 0.5;
+        ui_bounds.reserve(
+            physical,
+            (size.y + 2. * gap) / view.y,
+            1. - (command_inset + command_height + size.y + 2. * gap) / view.y,
+        );
+        for (gauge, mut sprite, mut transform, mut visibility) in &mut gauges {
+            let slot = gauge.0;
+            let ally = slot % 2 == 0;
+            let position = [2, 0, 3, 1][slot];
+            let show = frame.actor(slot).is_some()
+                && shell.visible_battle_sliding_intro.is_none()
+                && shell.visible_battle_transition.is_none()
+                && shell.visible_trainer_exit_animation.is_none()
+                && visible_trainer_result_frame(&shell).is_none()
+                && if ally {
+                    shell.battle_entry_messages_remaining == 0 && !shell.battle_player_send_out_pending
+                } else {
+                    shell.battle_entry_messages_remaining < 2 && !shell.battle_enemy_send_out_pending
+                };
+            visibility.set_if_neq(if show { Visibility::Visible } else { Visibility::Hidden });
+            if !show {
+                continue;
+            }
+            let (x, y) = minnesota_battle::double_board::gauge_origin(position);
+            let origin = Vec2::new(x as f32, y as f32);
+            sprite.image = texture.clone();
+            sprite.rect = Some(Rect::from_corners(origin, origin + Vec2::new(78., 22.)));
+            sprite.custom_size = Some(size);
+            let x = (size.x + gap) * if slot < 2 { -0.5 } else { 0.5 };
+            transform.translation = Vec3::new(x, if ally { bottom } else { top }, 3.25);
+        }
+    }
     let mut bounds = [None::<Rect>; 2];
     let mut backed = [false; 2];
     for (_, sprite, transform, source, hud, plate, _) in &ui {

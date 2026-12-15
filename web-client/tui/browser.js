@@ -30,6 +30,7 @@ let inkLast = performance.now();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function pauseVisual() { clearTimeout(visualTimer); visualTimer = undefined; }
 function stopVisual() { pauseVisual(); game?.cancel_visual(); }
+function configureVisual() { game.set_visual_enabled(painted && !reducedMotion.matches); }
 function stopInk() {clearTimeout(inkTimer);inkTimer=undefined;inkLast=performance.now();}
 function animateInk() {
   if (!painted || reducedMotion.matches || document.hidden || !game.world_bounds().length) {stopInk();return;}
@@ -54,7 +55,7 @@ function replayVisual() {
     try { game.advance_visual(); draw(); replayVisual(); } catch (error) { stopVisual(); report(error); }
   }, 50);
 }
-reducedMotion.addEventListener('change', () => { if (game) { stopVisual(); draw(); } });
+reducedMotion.addEventListener('change', () => { if (game) { stopVisual(); configureVisual(); draw(); } });
 const report = error => { status.textContent = `Geothite: ${error?.message ?? error}`; status.hidden = false; };
 
 function draw() {
@@ -118,6 +119,7 @@ function placeToggle(box) {
 function toggleView() {
   stopVisual();
   painted = !painted;
+  configureVisual();
   try { localStorage.setItem('geothite.tui.view', painted ? 'painted' : 'text'); } catch {}
   draw();
   screen.focus({ preventScroll: true });
@@ -130,7 +132,6 @@ function press(button) {
   try { game.press(button); status.hidden = true; }
   finally {
     // A storage failure must be reported without hiding an applied game input.
-    if (!painted || reducedMotion.matches) game.cancel_visual();
     draw(); replayVisual();
   }
   return observation;
@@ -151,7 +152,6 @@ window.geothiteTui = Object.freeze({
     try { return JSON.parse(game.execute_code(code)); }
     finally {
       // Failed scripts can have applied earlier inputs: paint the actual state.
-      if (!painted || reducedMotion.matches) game.cancel_visual();
       draw(); replayVisual();
     }
   },
@@ -227,6 +227,7 @@ try {
   const [, response] = await Promise.all([init(), fetch('/realtime-clock.browser.crystalpack')]);
   if (!response.ok) throw new Error(`Game pack download failed (${response.status})`);
   game = BrowserTui.open_session(new Uint8Array(await response.arrayBuffer()), session.slot);
+  configureVisual();
   screen.hidden = false; canvas.hidden = false; status.hidden = true;
   draw(); screen.focus(); resolveReady();
 } catch (error) { releaseSession?.(); rejectReady(error); report(error); }

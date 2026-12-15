@@ -17,6 +17,9 @@ use ratatui::{
     style::{Color, Style},
 };
 use std::collections::BTreeMap;
+
+pub(crate) mod doubles;
+
 const INK: Color = Color::Rgb(232, 230, 218);
 const MUTED: Color = Color::Rgb(159, 177, 179);
 const GOLD: Color = Color::Rgb(246, 194, 113);
@@ -279,6 +282,9 @@ impl PaintedRenderer {
     pub fn replay_active(&self) -> bool {
         self.replay_frame.is_some()
     }
+    fn double_replay_active(&self) -> bool {
+        self.replay_frame.as_ref().is_some_and(|frame| frame.doubles.is_some())
+    }
     pub fn from_pack_assets(files: &BTreeMap<String, Vec<u8>>) -> Self {
         Self {
             assets: Some(
@@ -476,9 +482,13 @@ impl PaintedRenderer {
                 "# wall  T tree  v ledge  | barrier".into(),
             ]
         };
-        let height =
-            (context.len() as u16 + 2).min(rows.saturating_sub(if touchscreen { 14 } else { 10 }));
         let controls = rows - if touchscreen { 9 } else { 2 };
+        let max_context = if s.battle.as_ref().is_some_and(|battle| battle.is_double) {
+            controls.saturating_sub(9)
+        } else {
+            rows.saturating_sub(if touchscreen { 14 } else { 10 })
+        };
+        let height = (context.len() as u16 + 2).min(max_context);
         let cy = controls.saturating_sub(height + 1);
         if s.battle.is_some() {
             self.battle(&mut b, s, Rect::new(2, 3, cols - 4, cy.saturating_sub(4)));
@@ -875,7 +885,7 @@ impl PaintedRenderer {
         let mut scene = Buffer::empty(Rect::new(0, 0, split - 2, b.area.height));
         scene.set_style(scene.area, Style::default().fg(INK).bg(PAPER));
         if let Some(battle) = s.battle.as_ref() {
-            if battle.trainer_portrait_visible {
+            if battle.trainer_portrait_visible && !self.double_replay_active() {
                 let label = match &battle.kind {
                     crystal_runtime::RuntimeBattleKind::Trainer { trainer_name, .. } => {
                         trainer_name.as_str()
@@ -885,6 +895,9 @@ impl PaintedRenderer {
                 put(&mut b, split, 3, label, GOLD);
                 let area = Rect::new(2, 3, split - 6, controls.saturating_sub(3));
                 self.enemy_portrait(&mut scene, battle, area);
+            } else if battle.is_double {
+                let area = Rect::new(0, 3, scene.area.width, controls.saturating_sub(3));
+                self.double_battle(&mut scene, s, battle, area);
             } else {
                 let half = controls.saturating_sub(4) / 2;
                 let bounds = Rect::new(0, 3, scene.area.width, controls.saturating_sub(3));
@@ -976,7 +989,11 @@ impl PaintedRenderer {
                 "# wall  T tree  v ledge".to_owned(),
             ]
         };
-        let start = if s.battle.is_some() { 11 } else { 3 };
+        let start = if s.battle.as_ref().is_some_and(|battle| !battle.is_double) {
+            11
+        } else {
+            3
+        };
         let lines: Vec<_> = lines
             .iter()
             .flat_map(|line| wrap(line, usize::from(b.area.width - split - 2)))
@@ -1014,7 +1031,7 @@ impl PaintedRenderer {
         let Some(battle) = &s.battle else { return };
         let half = area.width / 2;
         let height = area.height / 2;
-        if battle.trainer_portrait_visible {
+        if battle.trainer_portrait_visible && !self.double_replay_active() {
             let label = match &battle.kind {
                 crystal_runtime::RuntimeBattleKind::Trainer { trainer_name, .. } => {
                     trainer_name.as_str()
@@ -1035,6 +1052,10 @@ impl PaintedRenderer {
                 Rect::new(area.x + half, area.y, half, area.height)
             };
             self.enemy_portrait(b, battle, portrait);
+            return;
+        }
+        if battle.is_double {
+            self.double_battle(b, s, battle, area);
             return;
         }
         let enemy = &battle.enemy_pokemon;
@@ -1149,17 +1170,19 @@ impl PaintedRenderer {
         if area.height == 0 || area.width == 0 {
             return;
         }
+        self.portrait_asset(b, &Self::portrait_path(species, back), back, area);
+    }
+    fn portrait_path(species: &str, back: bool) -> String {
         let species = species.to_ascii_lowercase().replace('-', "_");
         let species = if species == "unown" {
             "unown_a".to_owned()
         } else {
             species
         };
-        let path = format!(
+        format!(
             "gfx/pokemon/{species}/{}.png",
             if back { "back" } else { "front" }
-        );
-        self.portrait_asset(b, &path, back, area);
+        )
     }
     // Match the graphical renderer on the single displayed frame. Later
     // animation frames can have different masks, even within the same PNG.
@@ -1182,18 +1205,18 @@ impl PaintedRenderer {
         let palette = self
             .character_palette(path)
             .or_else(|| self.read_palette(&format!("gfx/pokemon/{}/normal.gbcpal", species?)));
-        let [r, g, b] = palette.map_or([255; 3], |inks| inks[0]);
-        let paper = [r, g, b, 255];
+        let rgba = palette.map(|inks| inks.map(|[r, g, b]| [r, g, b, 255]));
+        let paper = rgba.map_or([255; 4], |inks| inks[0]);
         let matches = |i: usize| pixels[i] == paper;
         Some(if let Some(id) = species {
             if back {
-                let [r, g, b] = palette.map_or([0; 3], |inks| inks[3]);
-                sprite_mask::back_portrait(width, height, id, pixels, paper, [r, g, b, 255])
+                let outline = [0, 0, 0, 255];
+                let inks = rgba.unwrap_or([paper, paper, outline, outline]);
+                sprite_mask::back_portrait(width, height, id, pixels, inks)
             } else {
-                let mask = sprite_mask::background(width, height, Some(id), matches);
-                if let Some(inks) = palette {
-                    let rgba = inks.map(|[r, g, b]| [r, g, b, 255]);
-                    sprite_mask::finish_front_eyes(id, pixels, rgba);
+                let mut mask = sprite_mask::background(width, height, Some(id), matches);
+                if let Some(inks) = rgba {
+                    sprite_mask::finish_portrait(id, pixels, inks, Some(&mut mask));
                 }
                 mask
             }
@@ -1203,13 +1226,36 @@ impl PaintedRenderer {
         })
     }
     fn portrait_asset(&mut self, b: &mut Buffer, path: &str, back: bool, area: Rect) {
-        if area.height == 0 || area.width == 0 {
+        self.portrait_asset_clipped(b, path, back, area, area.bottom());
+    }
+    fn portrait_asset_clipped(
+        &mut self,
+        b: &mut Buffer,
+        path: &str,
+        back: bool,
+        area: Rect,
+        bottom: u16,
+    ) {
+        if area.height == 0 || area.width == 0 || area.y >= bottom {
             return;
         }
         let key = (path.to_owned(), back);
         if !self.sprites.contains_key(&key) {
             let sprite = self
                 .character_art(path)
+                .map(|(mut image, full_color)| {
+                    if path == "gfx/sprites/monster.png" && image.width() == 16 && image.height() >= 32 {
+                        let row = if back { 16 } else { 0 };
+                        image = image::imageops::crop_imm(&image, 0, row, 16, 16).to_image();
+                        for p in image.pixels_mut() {
+                            if p[0] >= 240 && p[1] >= 240 && p[2] >= 240 {
+                                p[3] = 0;
+                            }
+                        }
+                        return (image, true);
+                    }
+                    (image, full_color)
+                })
                 .map(|(mut image, full_color)| Sprite {
                     size: image.width().min(image.height()),
                     width: image.width(),
@@ -1240,7 +1286,7 @@ impl PaintedRenderer {
         let width = area.width.min(area.height * 2);
         let height = area.height.min(width.div_ceil(2));
         let start = area.x + (area.width - width) / 2;
-        for row in 0..height {
+        for row in 0..height.min(bottom - area.y) {
             for col in 0..width {
                 let x0 = u32::from(col) * sprite.size / u32::from(width);
                 let x1 = (u32::from(col + 1) * sprite.size / u32::from(width))
@@ -1433,6 +1479,21 @@ fn actor_palette(s: &RuntimeShellSnapshot, sprite: &str, override_id: u8) -> u8 
     }
 }
 fn paint_effect(b: &mut Buffer, area: Rect, piece: &crate::VisibleBattleReplayPiece) {
+    paint_effect_at(b, area, piece, |sx, sy| {
+        let x = i32::from(area.x)
+            + (i32::from(piece.x) + i32::from(sx)) * i32::from(area.width) / 160;
+        let y = i32::from(area.y)
+            + (i32::from(piece.y) + i32::from(sy)) * i32::from(area.height) / 112;
+        (x, y)
+    });
+}
+
+fn paint_effect_at(
+    b: &mut Buffer,
+    area: Rect,
+    piece: &crate::VisibleBattleReplayPiece,
+    project: impl Fn(u16, u16) -> (i32, i32),
+) {
     // The actual production OAM raster is reinterpreted as colored ASCII.
     // Anchor sampling to source coordinates, never screen-space random noise.
     for sy in (0..piece.height).step_by(4) {
@@ -1444,10 +1505,7 @@ fn paint_effect(b: &mut Buffer, area: Rect, piece: &crate::VisibleBattleReplayPi
             if p[3] == 0 {
                 continue;
             }
-            let x = i32::from(area.x)
-                + (i32::from(piece.x) + i32::from(sx)) * i32::from(area.width) / 160;
-            let y = i32::from(area.y)
-                + (i32::from(piece.y) + i32::from(sy)) * i32::from(area.height) / 112;
+            let (x, y) = project(sx, sy);
             if x < i32::from(area.x)
                 || y < i32::from(area.y)
                 || x >= i32::from(area.x + area.width)

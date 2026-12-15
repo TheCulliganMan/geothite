@@ -957,6 +957,7 @@ fn northwoods_spawn_battle_layers(
         None,
         None,
         Some(animation),
+        None,
         [false; 2],
         art,
         &shell.asset_root,

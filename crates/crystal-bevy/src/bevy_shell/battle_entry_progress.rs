@@ -3398,6 +3398,10 @@ fn queue_battle_intro_cry(mut runtime_shell: ResMut<BevyRuntimeShell>) {
         runtime_shell.last_battle_cry_key = None;
         return;
     };
+    if battle.is_double && snapshot.trainer.options.battle_scene == BattleScene::On {
+        // Each entering slot owns its cry at the release frame.
+        return;
+    }
     let tutorial = battle.battle_type == "BATTLETYPE_TUTORIAL";
     let enemy_cry_boundary = match battle.kind {
         RuntimeBattleKind::Trainer { .. } => 1,
@@ -4140,6 +4144,8 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
         .hash(&mut hasher);
     runtime_shell.battle_sounds_after_messages.hash(&mut hasher);
     runtime_shell.battle_hp_tween.hash(&mut hasher);
+    double_motion::active(runtime_shell).map(|clip| (clip.frame, clip.actor,
+        clip.move_id.as_deref(), clip.targets, clip.send_out, clip.fainted)).hash(&mut hasher);
     runtime_shell.battle_exp_tween.hash(&mut hasher);
     runtime_shell.pending_battle_exp_tweens.hash(&mut hasher);
     runtime_shell.battle_level_stats.hash(&mut hasher);
@@ -4345,6 +4351,16 @@ fn battle_animated_shell_render_key(
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     base.hash(&mut hasher);
+    if let Some(battle) = snapshot.battle.as_ref().filter(|battle| battle.is_double) {
+        // Presentation snapshots omit the game-state hash. A target change
+        // leaves the move cursor in place and must still redraw immediately.
+        battle.double_target_position().hash(&mut hasher);
+        battle.double_actor_position().hash(&mut hasher);
+        for mon in battle.double_formation(&snapshot.party).into_iter().flatten() {
+            (&mon.species.id, &mon.nickname, mon.level, mon.hp, mon.max_hp, &mon.status)
+                .hash(&mut hasher);
+        }
+    }
     // `visual_state_hash` intentionally removes the semantic frame counter.
     // Battle and party UI still have LCD-time animation: healthy icons change at
     // eight frames and menu cursors alternate at sixteen. Retain the cheapest
@@ -5761,6 +5777,7 @@ fn reset_visible_battle_presentation(runtime_shell: &mut BevyRuntimeShell) {
     runtime_shell.visible_battle_sliding_intro = None;
     runtime_shell.visible_capture_animation = None;
     runtime_shell.visible_move_animations.clear();
+    runtime_shell.double_motion = double_motion::Timeline::default();
     runtime_shell.visible_move_audio_wait = None;
     runtime_shell.battle_fainted_hud = [false; 2];
     runtime_shell.battle_retained_text.clear();

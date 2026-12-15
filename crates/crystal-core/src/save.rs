@@ -23,7 +23,8 @@ pub use recovery::{
 
 const SAVE_MAGIC: &[u8; 12] = b"CRYSTALSAVE\0";
 pub const SAVE_EXTENSION: &str = "crystalsave";
-pub const SAVE_FORMAT_VERSION: u16 = 29;
+pub const SAVE_FORMAT_VERSION: u16 = 30;
+const PRE_DOUBLES_SAVE_VERSION: u16 = 29;
 const PRE_CAPTURE_BALL_SAVE_VERSION: u16 = 28;
 const SIX_CHOICE_APPEARANCE_SAVE_VERSION: u16 = 27;
 const PRE_PLAYER_APPEARANCE_SAVE_VERSION: u16 = 26;
@@ -71,6 +72,24 @@ pub(crate) fn omit_legacy_appearance(_: &Option<PlayerAppearance>) -> bool {
 
 pub(crate) fn omit_legacy_capture_ball(_: &Option<String>) -> bool {
     SAVE_WIRE_VERSION.get() <= PRE_CAPTURE_BALL_SAVE_VERSION
+}
+
+pub(crate) fn omit_legacy_doubles<T>(_: &T) -> bool {
+    SAVE_WIRE_VERSION.get() <= PRE_DOUBLES_SAVE_VERSION
+}
+
+pub(crate) fn deserialize_doubles<'de, D>(
+    deserializer: D,
+) -> Result<Option<Box<crate::battle::doubles::DoubleBattle>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    // Existing active singles end at badge_boosts_enabled. Don't read the
+    // next ScriptRuntimeMemory field as the new option discriminant.
+    if !deserializer.is_human_readable() && SAVE_WIRE_VERSION.get() <= PRE_DOUBLES_SAVE_VERSION {
+        return Ok(None);
+    }
+    Deserialize::deserialize(deserializer)
 }
 
 pub(crate) fn deserialize_capture_ball<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
@@ -1188,6 +1207,7 @@ fn read_save_game_bytes(
             | PRE_PLAYER_APPEARANCE_SAVE_VERSION
             | SIX_CHOICE_APPEARANCE_SAVE_VERSION
             | PRE_CAPTURE_BALL_SAVE_VERSION
+            | PRE_DOUBLES_SAVE_VERSION
     ) {
         return Err(SaveError::UnsupportedVersion(version));
     }
@@ -1668,6 +1688,49 @@ mod tests {
         assert!(read_save_game_bytes(&fixture(&six_choices, true), "bad hash").is_err());
         assert!(read_save_game_bytes(&fixture(&[1, 5, 4, 7, 4, 6, 2], false), "bad hat").is_err());
         assert_eq!(SAVE_WIRE_VERSION.get(), SAVE_FORMAT_VERSION);
+    }
+
+    #[test]
+    fn singles_keep_the_v29_wire_and_doubles_restore_both_decisions() {
+        use crate::battle::doubles::{DoubleAction, DoubleTarget, DoubleTargetCursor};
+        use crate::battle::turn::{BattleAction, BattleCombatState, BattleSide};
+        use crate::models::{BaseStats, Dv, Pokemon, PokemonSpecies};
+        use crate::state::ScriptRuntimeMemory;
+
+        let mut species =
+            PokemonSpecies::new_for_tests("CHIKORITA", BaseStats::new(45, 49, 65, 45, 49, 65));
+        species.int_id = 152;
+        let mon = Pokemon::new_for_tests(species, 12, Dv::default());
+        let party = vec![mon.clone(), mon.clone()];
+        let combat = BattleCombatState::new(mon.clone(), mon).with_parties(party.clone(), party);
+        let mut memory = ScriptRuntimeMemory {
+            active_battle_combat: Some(combat),
+            script_value: Some("7".into()),
+            ..Default::default()
+        };
+        let roundtrip = |version, memory: &ScriptRuntimeMemory| {
+            with_save_wire(version, || {
+                let bytes = bincode::serde::encode_to_vec(memory, save_binary_config())
+                    .expect("encode combat and following fields");
+                let (restored, consumed): (ScriptRuntimeMemory, _) =
+                    bincode::serde::decode_from_slice(&bytes, save_binary_config())
+                        .expect("read combat without consuming the next field");
+                assert_eq!(consumed, bytes.len());
+                assert_eq!(&restored, memory);
+            });
+        };
+        roundtrip(PRE_DOUBLES_SAVE_VERSION, &memory);
+        roundtrip(SAVE_FORMAT_VERSION, &memory);
+        let combat = memory.active_battle_combat.as_mut().expect("active battle");
+        assert!(combat.enable_doubles());
+        combat.swap_partner(BattleSide::Player);
+        let field = combat.doubles.as_mut().expect("double battle");
+        field.queued = Some(DoubleAction {
+            action: BattleAction::Move { slot: 0 },
+            target: DoubleTarget::OtherOpponent,
+        });
+        field.target_cursor = Some(DoubleTargetCursor { move_slot: 2, target: DoubleTarget::Partner });
+        roundtrip(SAVE_FORMAT_VERSION, &memory);
     }
 
     #[test]

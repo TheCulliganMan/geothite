@@ -3189,6 +3189,7 @@ impl GameDataSet {
             &mut EnemyPostOrderActionSelector<'_>,
         )>,
     ) -> Result<BattleTurnOutcome> {
+        anyhow::ensure!(!state.is_double_battle(), "double battles need both commands");
         let active_index =
             require_active_battle_party_index(state).map_err(|error| anyhow::anyhow!("{error}"))?;
         let player = state.storage.party.pokemon[active_index]
@@ -3360,8 +3361,13 @@ impl GameDataSet {
             format!("battle item happiness party index {party_index} is outside the player party")
         })?;
         core_apply_happiness_change(pokemon, changes);
+        let happiness = pokemon.happiness;
         if party_index == combat.player_party_index {
-            combat.player.happiness = pokemon.happiness;
+            combat.player.happiness = happiness;
+        } else if combat.partner_index(BattleSide::Player) == Some(party_index)
+            && let Some(ally) = combat.partner_mut(BattleSide::Player)
+        {
+            ally.happiness = happiness;
         }
         Ok(())
     }
@@ -3724,6 +3730,7 @@ impl GameDataSet {
         enemy_action: BattleAction,
         rng: &mut dyn BattleRandomSource,
     ) -> Result<BattleTurnOutcome> {
+        anyhow::ensure!(!state.is_double_battle(), "double battles need both commands");
         let active_index =
             require_active_battle_party_index(state).map_err(|error| anyhow::anyhow!("{error}"))?;
         let player = state.storage.party.pokemon[active_index]
@@ -4748,7 +4755,9 @@ impl GameDataSet {
         )
         .map_err(|error| anyhow::anyhow!("claim trainer battle rewards: {error:?}"))?;
         // Crystal chooses the enemy before telling the player which partner is coming.
-        self.reserve_trainer_shift_replacement(&mut staged_state)?;
+        if !staged_state.is_double_battle() {
+            self.reserve_trainer_shift_replacement(&mut staged_state)?;
+        }
         *state = staged_state;
         Ok(outcome)
     }

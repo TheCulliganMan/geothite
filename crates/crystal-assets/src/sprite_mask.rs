@@ -1,9 +1,11 @@
-//! Transparency for portraits whose background and white details share an ink.
+//! Transparency and native ink corrections for portraits with shared white ink.
 
 mod back_edges;
 mod pokemon;
+mod shading;
 mod trainers;
 
+use shading::Change;
 pub use trainers::trainer_background;
 
 // Fingerprint only the location of ink zero, before recoloring. The same
@@ -144,11 +146,29 @@ pub fn background(
     clear
 }
 
-/// Finishes the eyes on four original 56 × 56 front drawings. Pass the
-/// lowercase species name and the four inks in native order after keying the
-/// background, before applying any alternate palette. Returns whether the
-/// original white-ink layout matched.
-pub fn finish_front_eyes<T: Copy + Eq>(species: &str, pixels: &mut [T], inks: [T; 4]) -> bool {
+/// Applies authored drawings, shading and eye corrections to matching portraits.
+///
+/// Pass the lowercase species name, one untouched row-major frame and the four
+/// inks in native order. A replacement updates the original background mask
+/// in place, with `true` for clear pixels. Pass `None` for ink-only exports.
+/// Apply alternate palettes afterwards. Returns whether a correction applied.
+/// A mask of the wrong length leaves both the pixels and the mask unchanged.
+/// [`back_portrait`] already performs this step for masked backs.
+pub fn finish_portrait<T: Copy + Eq>(
+    species: &str,
+    pixels: &mut [T],
+    inks: [T; 4],
+    clear: Option<&mut [bool]>,
+) -> bool {
+    if clear.as_ref().is_some_and(|mask| mask.len() != pixels.len()) {
+        return false;
+    }
+    let change = shading::apply(species, pixels, inks, clear);
+    let eyes = change != Some(Change::Replacement) && finish_front_eyes(species, pixels, inks);
+    change.is_some() || eyes
+}
+
+fn finish_front_eyes<T: Copy + Eq>(species: &str, pixels: &mut [T], inks: [T; 4]) -> bool {
     const SIDE: usize = 56;
     if pixels.len() != SIDE * SIDE {
         return false;
@@ -195,9 +215,10 @@ pub fn finish_front_eyes<T: Copy + Eq>(species: &str, pixels: &mut [T], inks: [T
     true
 }
 
-/// Masks a back portrait and closes cropped side contours with its outline ink.
+/// Returns the background mask and finishes shading and cropped side contours.
 /// White tails and markings that reach the bottom stay visible. Pass one
-/// opaque, row-major frame before recoloring and the lowercase species token.
+/// opaque, row-major back frame before recoloring, the lowercase species token
+/// and the four inks in native order.
 ///
 /// # Panics
 /// Panics if the frame length differs from `width * height`.
@@ -206,10 +227,10 @@ pub fn back_portrait<T: Copy + Eq>(
     height: usize,
     species: &str,
     pixels: &mut [T],
-    paper: T,
-    outline: T,
+    inks: [T; 4],
 ) -> Vec<bool> {
     assert_eq!(pixels.len(), width * height);
+    let [paper, _, _, outline] = inks;
     let matches_background = |i: usize| pixels[i] == paper;
     if (width, height) != (48, 48) {
         return mask(width, height, &[], &[], &[], matches_background);
@@ -224,7 +245,10 @@ pub fn back_portrait<T: Copy + Eq>(
         matches_background,
     );
     pokemon::restore_ink(species, width, hash, &mut clear);
-    back_edges::finish(species, hash, &mut clear, |i| pixels[i] = outline);
+    let change = shading::apply(species, pixels, inks, Some(&mut clear));
+    if change != Some(Change::Replacement) {
+        back_edges::finish(species, hash, &mut clear, |i| pixels[i] = outline);
+    }
     clear
 }
 
@@ -310,7 +334,7 @@ mod tests {
         let original = [1_u8; 56 * 56];
         for species in ["pucklet", "driftpeg", "fencicle", "rimeguard"] {
             let mut frame = original;
-            assert!(!super::finish_front_eyes(species, &mut frame, [0, 1, 2, 3]));
+            assert!(!super::finish_portrait(species, &mut frame, [0, 1, 2, 3], None));
             assert_eq!(frame, original, "{species}");
         }
     }
@@ -334,16 +358,17 @@ mod tests {
             x == 0 || ((8..18).contains(&x) && y >= 37) || x == 25 && y >= 43
         };
         let mut pixels: Vec<_> = (0..48 * 48).map(white).collect();
-        let mask = back_portrait(48, 48, "birchit", &mut pixels, true, false);
+        let inks = [true, true, false, false];
+        let mask = back_portrait(48, 48, "birchit", &mut pixels, inks);
         assert!(!mask[37 * 48 + 8]);
         assert!(!mask[47 * 48 + 17]);
         assert!(mask[47 * 48 + 25]);
         assert!(mask[47 * 48]);
         // A front view, an unrelated drawing, or a changed area must not match.
         assert!(background(48, 48, Some("birchit"), white)[47 * 48 + 8]);
-        assert!(back_portrait(48, 48, "other", &mut pixels, true, false)[47 * 48 + 8]);
+        assert!(back_portrait(48, 48, "other", &mut pixels, inks)[47 * 48 + 8]);
         pixels[37 * 48 + 8] = false;
-        let changed = back_portrait(48, 48, "birchit", &mut pixels, true, false);
+        let changed = back_portrait(48, 48, "birchit", &mut pixels, inks);
         assert!(changed[47 * 48 + 8]);
     }
 

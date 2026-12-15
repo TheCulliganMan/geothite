@@ -156,9 +156,9 @@ fn front_image(pack: &CompiledGamePack, token: &str) -> Result<String> {
 }
 
 fn front_pixels(species: &str, indices: &mut [u8], inks: [u16; 4]) -> Vec<[u8; 4]> {
-    let mask =
+    let mut mask =
         crystal_assets::sprite_mask::background(SIDE, SIDE, Some(species), |i| indices[i] == 0);
-    crystal_assets::sprite_mask::finish_front_eyes(species, indices, [0, 1, 2, 3]);
+    crystal_assets::sprite_mask::finish_portrait(species, indices, [0, 1, 2, 3], Some(&mut mask));
     png::colored(indices, inks)
         .into_iter()
         .zip(mask)

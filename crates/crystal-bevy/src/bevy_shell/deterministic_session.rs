@@ -2794,6 +2794,7 @@ fn advance_visible_trainer_sight_cutscene(runtime_shell: &mut BevyRuntimeShell) 
 /// through the normal completion handlers, without dropping narration, scenes,
 /// HP/PP/EXP mutations, capture results, or acknowledgement boundaries.
 fn fast_forward_text_client_battle_visuals(shell: &mut BevyRuntimeShell) {
+    double_motion::fast_forward(shell);
     if shell.text_battle_replays.is_some()
         && let Some(animation) = shell.visible_move_animations.front().filter(|a| a.started && a.frame == 0).cloned()
     {
@@ -2847,7 +2848,8 @@ fn fast_forward_text_client_battle_visuals(shell: &mut BevyRuntimeShell) {
 }
 
 fn visible_battle_animation_owns_frame(runtime_shell: &BevyRuntimeShell) -> bool {
-    visible_trainer_result_animation_active(runtime_shell)
+    double_motion::active(runtime_shell).is_some()
+        || visible_trainer_result_animation_active(runtime_shell)
         || runtime_shell.visible_frontpic_animation.is_some()
         || runtime_shell
             .visible_capture_animation
@@ -2862,6 +2864,10 @@ fn visible_battle_animation_owns_frame(runtime_shell: &BevyRuntimeShell) -> bool
 }
 
 fn advance_visible_battle_animation_frame(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if double_motion::active(runtime_shell).is_some() {
+        double_motion::advance(runtime_shell);
+        return Ok(());
+    }
     if visible_trainer_result_animation_active(runtime_shell) {
         runtime_shell.battle_trainer_result.as_mut().unwrap().1 += 1;
         mark_runtime_presentation_dirty(runtime_shell);
@@ -4772,7 +4778,8 @@ fn apply_visible_time_set_input_keys(
 }
 
 fn visible_noninteractive_battle_animation_owns_input(runtime_shell: &BevyRuntimeShell) -> bool {
-    visible_trainer_result_animation_active(runtime_shell)
+    double_motion::active(runtime_shell).is_some()
+        || visible_trainer_result_animation_active(runtime_shell)
         || runtime_shell.visible_battle_transition.is_some()
         || runtime_shell.visible_battle_sliding_intro.is_some()
         || runtime_shell.visible_frontpic_animation.is_some()

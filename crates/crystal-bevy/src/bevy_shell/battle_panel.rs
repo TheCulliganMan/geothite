@@ -19,6 +19,7 @@ pub(super) const CORAL: Ink = [255, 129, 111];
 #[derive(Default)]
 pub(super) struct BattlePanels {
     pub(super) canvas: Option<Handle<Image>>,
+    pub(super) doubles: Option<Handle<Image>>,
     pub(super) sides: [Option<Handle<Image>>; 2],
     pub(super) command: Option<Handle<Image>>,
     pub(super) party: Option<Handle<Image>>,

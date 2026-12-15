@@ -38,6 +38,16 @@ pub(super) fn stage(
     scene: &RuntimeShellSnapshot,
     outcome: &BattleRewardOutcome,
 ) {
+    stage_after(shell, scene, outcome, &[]);
+}
+
+/// A double knockout can grant two levels in separate, consecutive awards.
+pub(super) fn stage_after(
+    shell: &mut BevyRuntimeShell,
+    scene: &RuntimeShellSnapshot,
+    outcome: &BattleRewardOutcome,
+    earlier: &[BattleRewardOutcome],
+) {
     let recipients = &outcome.recipient_outcomes;
     let member = |index| scene.party.slots.iter().find(|slot| slot.index == index);
     let mut enqueue =
@@ -66,6 +76,7 @@ pub(super) fn stage(
         let before = recipients[..i]
             .iter()
             .rev()
+            .chain(earlier.iter().rev().flat_map(|award| award.recipient_outcomes.iter().rev()))
             .find(|previous| previous.party_index == index)
             .map_or_else(
                 || CalculatedStats::from(&slot.pokemon),

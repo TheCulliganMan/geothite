@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::battle::turn::{
-    BattleSide, SwitchInSpikesOutcome, apply_switch_in_spikes_damage,
+    BattleSide, SwitchInSpikesOutcome, active_battle_combat_state, apply_switch_in_spikes_damage,
     switch_battle_combat_pokemon_normally,
 };
 use crate::models::{
@@ -321,6 +321,8 @@ pub enum TrainerBattleError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 #[serde(deny_unknown_fields)]
 pub enum ActiveBattlePartyError {
+    #[error("party slot {index} is not a free double battle reserve")]
+    UnavailableReserve { index: usize },
     #[error("active battle party index is not set")]
     MissingActivePartyIndex,
     #[error("active battle party index {index} is outside the party")]
@@ -1363,6 +1365,23 @@ pub fn activate_trainer_battle_start_status(
         state.battle = BattleMemory::from(started);
         state.pokedex.record_seen_pokemon(&started.enemy_pokemon);
         reset_active_battle_slots(state, items);
+        if state.link_session.link_mode == 0
+            && started.battle_type != "BATTLETYPE_BATTLE_TOWER"
+            && super::double_trainers::is_double_trainer(&started.trainer_class, &started.trainer_id)
+            && let Ok(mut combat) = active_battle_combat_state(state)
+            && combat.enable_doubles()
+        {
+            if let Some(foe) = combat.partner(BattleSide::Enemy) {
+                state.pokedex.record_seen_pokemon(foe);
+            }
+            state.battle_active_party_index = combat.partner_index(BattleSide::Player);
+            mark_active_party_participant(state);
+            activate_amulet_coin_for_active_party(state, items);
+            state.battle_active_party_index = Some(combat.player_party_index);
+            combat.amulet_coin_active = state.battle_amulet_coin_active;
+            state.script_runtime.active_battle_combat = Some(combat);
+            crate::systems::battle_rewards::sync_active_combat_player_party_from_storage(state);
+        }
     }
     Ok(())
 }
@@ -1441,7 +1460,7 @@ pub fn first_available_battle_party_index(state: &GameState) -> Option<usize> {
         .enumerate()
         .find_map(|(index, pokemon)| {
             let pokemon = pokemon.as_ref()?;
-            (pokemon.hp > 0).then_some(index)
+            (pokemon.hp > 0 && !pokemon.is_egg && pokemon.species.id != "EGG").then_some(index)
         })
 }
 
@@ -1479,9 +1498,14 @@ pub fn switch_active_battle_party_index(
     items: &BTreeMap<String, Item>,
 ) -> Result<ActiveBattlePartySwitchOutcome, ActiveBattlePartyError> {
     validate_active_battle_party_index(state, index)?;
+    let doubles = state.is_double_battle();
+    if doubles && !state.battle_switch_party_indices().any(|slot| slot == index) {
+        return Err(ActiveBattlePartyError::UnavailableReserve { index });
+    }
     // Crystal's DoubleSwitch asks for one mandatory replacement. Rewards here
     // settle after that choice, when the new active partner is already healthy.
-    let double_knockout = state.options.battle_style == crate::state::BattleStyle::Shift
+    let double_knockout = !doubles
+        && state.options.battle_style == crate::state::BattleStyle::Shift
         && state.link_session.link_mode == 0
         && matches!(&state.battle, BattleMemory::Trainer { battle_type, enemy_pokemon, .. }
             if battle_type != "BATTLETYPE_LINK" && enemy_pokemon.hp == 0)

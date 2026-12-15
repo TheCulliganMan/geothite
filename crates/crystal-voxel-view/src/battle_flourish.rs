@@ -131,12 +131,36 @@ impl Trail {
         {
             return None;
         }
+        let start =
+            layout.hit_anchors[user] + layout.source_displacement(source.battler_offsets[user]);
+        Self::between(
+            cue,
+            source.frame,
+            start,
+            layout.hit_anchors[1 - user],
+            [layout.origins[user].y, layout.origins[1 - user].y],
+            (layout.hit_anchors[user].y - layout.origins[user].y).clamp(0.45, 1.55),
+            false,
+        )
+    }
+
+    /// Give each target its own local axes. Regional moves keep their
+    /// authored formations even when two or three trails share an origin.
+    pub(super) fn between(
+        cue: &VisualBattleCue,
+        frame: u16,
+        start: Vec3,
+        end: Vec3,
+        ground: [f32; 2],
+        size: f32,
+        doubles: bool,
+    ) -> Option<Self> {
         let pattern = if let Some(signature) = lakelight::Signature::for_move(cue) {
-            Pattern::Signature(signature.formation(source.frame, cue.progress))
+            Pattern::Signature(signature.formation(frame, cue.progress))
         } else if let Some(formation) = Formation::for_move(cue) {
             Pattern::Regional(formation)
         } else {
-            let gesture = Gesture::for_move(cue)?;
+            let gesture = Gesture::for_move(cue).or(doubles.then_some(Gesture::Stream))?;
             let color = super::element_index(&cue.element);
             let accent = match gesture {
                 Gesture::Wake | Gesture::Bolt => 5,
@@ -153,21 +177,17 @@ impl Trail {
                 accent,
             }
         };
-        let start =
-            layout.hit_anchors[user] + layout.source_displacement(source.battler_offsets[user]);
-        let span = layout.hit_anchors[1 - user] - start;
+        let span = end - start;
         let lateral = span.cross(Vec3::Y).try_normalize()?;
-        let size = (layout.hit_anchors[user].y - layout.origins[user].y)
-            .clamp(0.45, 1.55)
-            .min(span.length() * 0.24);
+        let size = size.min(span.length() * 0.24);
         Some(Self {
             start,
             span,
             lateral,
             size,
             clearance: [
-                (start.y - layout.origins[user].y).max(0.),
-                (layout.hit_anchors[1 - user].y - layout.origins[1 - user].y).max(0.),
+                (start.y - ground[0]).max(0.),
+                (end.y - ground[1]).max(0.),
             ],
             pattern,
         })

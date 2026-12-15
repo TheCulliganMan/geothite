@@ -11,6 +11,9 @@ mod trainer_baton_pass_tests;
 
 #[path = "northwoods_move_tests.rs"]
 mod northwoods_move_tests;
+
+#[path = "doubles/tests.rs"]
+mod doubles_tests;
 use crate::battle::damage::TypeEffectivenessEntry;
 use crate::battle::stats::BattleStatMultiplier;
 use crate::models::{

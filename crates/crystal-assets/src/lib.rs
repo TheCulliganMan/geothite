@@ -609,6 +609,8 @@ pub mod boundary_calls;
 mod safari_admission;
 mod safari_departure;
 mod safari_mutation;
+mod double_battle;
+pub use double_battle::{DoubleBattleInput, DoubleBattleUpdate};
 mod safari_roster;
 mod safari_zone;
 pub use safari_admission::SafariAdmissionOutcome;

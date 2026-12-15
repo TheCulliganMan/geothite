@@ -2756,6 +2756,10 @@ pub enum RuntimeMutationCommand {
     ThrowBallAtActiveBattle(RuntimeBattleItemCommand),
     CompleteActiveWildCapture(RuntimeCaptureCompletionCommand),
     SwitchActiveBattleParty(RuntimePartySlotCommand),
+    DoubleBattle {
+        input: crate::DoubleBattleInput,
+        divider_trace: RuntimeDividerTrace,
+    },
     ResolveActiveBattleTurn(RuntimeBattleTurnCommand),
     ResolveActiveBattleCommand(RuntimeBattleTurnCommand),
     ResolveActiveBattleEnemyAction(RuntimeBattleEnemyActionCommand),
@@ -3754,6 +3758,7 @@ fn standard_script_common_command_supported(command: &str) -> bool {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuntimeMutationResult {
+    DoubleBattleUpdated(crate::DoubleBattleUpdate),
     SafariUpdated(crate::RuntimeSafariOutcome),
     OverworldInputApplied(OverworldInputFrame),
     ScriptItemGranted(ScriptItemGrantOutcome),
@@ -3996,6 +4001,7 @@ pub enum RuntimeMutationResult {
 impl RuntimeMutationResult {
     pub const fn result_tag(&self) -> &'static str {
         match self {
+            Self::DoubleBattleUpdated(_) => "double_battle_updated",
             Self::SafariUpdated(_) => "safari_updated",
             Self::OverworldInputApplied(_) => "overworld_input_applied",
             Self::ScriptItemGranted(_) => "script_item_granted",

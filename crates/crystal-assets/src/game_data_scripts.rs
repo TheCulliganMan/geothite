@@ -551,6 +551,11 @@ impl GameDataSet {
             .with_context(|| format!("missing map module for {}", session.map.name))?;
         let mut eligible_scripts = BTreeSet::new();
         for (source_script, request) in &module.trainer_scripts {
+            if crystal_core::battle::double_trainers::is_double_trainer(
+                &request.trainer_class, &request.trainer_id,
+            ) && !state.can_start_double_battle() {
+                continue;
+            }
             let defeated = !request.event_flag.is_empty()
                 && state
                     .flags
@@ -1636,6 +1641,17 @@ impl GameDataSet {
                 "start scripted trainer battle at {map_name}/{source_script}:{startbattle_command_index}"
             )
         })?;
+        if let TrainerBattleStartStatus::Started(trainer) = &start
+            && crystal_core::battle::double_trainers::is_double_trainer(
+                &trainer.trainer_class, &trainer.trainer_id,
+            )
+        {
+            anyhow::ensure!(
+                state.can_start_double_battle()
+                    && trainer.enemy_party.iter().filter(|p| p.hp > 0 && !p.is_egg).nth(1).is_some(),
+                "both trainers need two healthy Pokémon for a double battle"
+            );
+        }
         let gym_battle_happiness = match &start {
             TrainerBattleStartStatus::Started(started)
                 if is_gym_leader_class(&started.trainer_class) =>

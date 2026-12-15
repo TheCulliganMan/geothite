@@ -2,6 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, ensure};
+use crystal_core::battle::double_trainers;
 use crystal_core::{
     battle::start::{
         TrainerBattleRequest, TrainerBattleStartStatus, trainer_battle_start_from_trainer,
@@ -13,6 +14,10 @@ use crystal_core::{
 use serde_json::{Value, json};
 
 use crate::{CompiledGamePack, GameDataSet};
+
+#[cfg(test)]
+#[path = "double_trainer_tests.rs"]
+mod double_trainer_tests;
 
 pub const TRAINER_REMATCHES_MANIFEST_ID: &str = "trainer-rematches";
 const SCRIPT_PREFIX: &str = "GeothiteRematch_";
@@ -32,6 +37,14 @@ fn win_key(map: &str, trainer: &str) -> String {
 
 fn command(name: &str, args: &[&str]) -> Value {
     json!({"command": name, "args": args})
+}
+
+fn rematch_text([first, second]: [&str; 2]) -> Value {
+    json!([
+        command("text", &[&format!("\"{first}\"")]),
+        command("line", &[&format!("\"{second}\"")]),
+        command("done", &[]),
+    ])
 }
 
 /// Compose with a verified native, browser, or TUI pack without copying source content.
@@ -58,25 +71,28 @@ pub fn build_trainer_rematches_modpack(base: &CompiledGamePack) -> Result<Compil
         if requests.is_empty() {
             continue;
         }
-        let intro = format!("{SCRIPT_PREFIX}{map}_IntroText");
         let victory = format!("{SCRIPT_PREFIX}{map}_WinText");
         let loss = format!("{SCRIPT_PREFIX}{map}_LossText");
         let mut scripts = BTreeMap::new();
         for (label, lines) in [
-            (&intro, ["I've trained hard!", "Let's go again!"]),
             (&victory, ["You win again!", "Come back anytime!"]),
             (&loss, ["Training paid off!", "Try again anytime!"]),
         ] {
-            scripts.insert(
-                label.clone(),
-                json!([
-                    command("text", &[&format!("\"{}\"", lines[0])]),
-                    command("line", &[&format!("\"{}\"", lines[1])]),
-                    command("done", &[]),
-                ]),
-            );
+            scripts.insert(label.clone(), rematch_text(lines));
         }
         for request in requests.values() {
+            let (intro, lines) = if double_trainers::is_double_trainer(
+                &request.trainer_class,
+                &request.trainer_id,
+            ) {
+                ("DoublesIntroText", ["Two on two again!", "Here we go!"])
+            } else {
+                ("IntroText", ["I've trained hard!", "Let's go again!"])
+            };
+            let challenge = format!("{SCRIPT_PREFIX}{map}_{intro}");
+            scripts
+                .entry(challenge.clone())
+                .or_insert_with(|| rematch_text(lines));
             let label = script_label(map, &request.trainer_id);
             ensure!(
                 !module.scripts.contains_key(&label),
@@ -87,7 +103,7 @@ pub fn build_trainer_rematches_modpack(base: &CompiledGamePack) -> Result<Compil
                 json!([
                     command("faceplayer", &[]),
                     command("opentext", &[]),
-                    command("writetext", &[&intro]),
+                    command("writetext", &[&challenge]),
                     command("waitbutton", &[]),
                     command("closetext", &[]),
                     command("winlosstext", &[&victory, &loss]),
@@ -302,6 +318,13 @@ impl GameDataSet {
             let defeated = state.flags.is_event_flag_set(&flag).unwrap_or(false)
                 || (request.event_flag.is_empty() && recorded);
             if defeated {
+                // Keep the ordinary post-battle conversation available even
+                // when the player cannot field both partners for a rematch.
+                if double_trainers::is_double_trainer(&request.trainer_class, &request.trainer_id)
+                    && !state.can_start_double_battle()
+                {
+                    continue;
+                }
                 let trainer = self
                     .trainers
                     .get(&request.trainer_id)

@@ -121,11 +121,23 @@ impl BodyPose {
         }
     }
 
+    #[cfg(test)]
     fn advance(
         &mut self,
         rig: &SpeciesRig,
         frame: &VisualBattleFrame,
         side: VisualBattleSide,
+        shown: bool,
+        delta: f32,
+    ) {
+        self.advance_slot(rig, frame, side.index(), shown, delta);
+    }
+
+    fn advance_slot(
+        &mut self,
+        rig: &SpeciesRig,
+        frame: &VisualBattleFrame,
+        slot: usize,
         shown: bool,
         delta: f32,
     ) {
@@ -150,11 +162,14 @@ impl BodyPose {
             self.idle_seconds =
                 (self.idle_seconds + delta).rem_euclid(rig.clip(Clip::Idle).duration);
         }
-        let attack = frame
-            .cues
+        let side = [VisualBattleSide::Player, VisualBattleSide::Enemy][slot % 2];
+        let cues = frame.doubles.as_ref().map_or(frame.cues.as_slice(), |doubles| {
+            doubles.poses[slot].cue.as_slice()
+        });
+        let attack = cues
             .iter()
             .find(|cue| cue.side == side && cue.kind == VisualBattleCueKind::Move);
-        let impact = frame.cues.iter().find(|cue| {
+        let impact = cues.iter().find(|cue| {
             cue.side == side && cue.kind == VisualBattleCueKind::Impact && cue.damaging
         });
         let hit_started =
@@ -321,24 +336,19 @@ pub(super) fn sync(
         return;
     }
     let reduced = reduced.is_some_and(|r| r.0);
-    for (index, actor) in scene.actors.iter_mut().enumerate() {
-        let Some(actor) = actor else { continue };
+    for slot in 0..4 {
+        let Some(actor) = scene.actor_mut(slot).as_mut() else { continue };
         let Some(skin) = &mut actor.skinned else {
             continue;
         };
-        let side = if index == 0 {
-            VisualBattleSide::Player
-        } else {
-            VisualBattleSide::Enemy
-        };
         let shown = (status.active || status.prepared)
-            && frame.battlers[index].as_ref().is_some_and(|b| {
+            && frame.actor(slot).is_some_and(|b| {
                 b.visible && b.allow_species_model && b.model_id() == actor.key.species.as_ref()
             });
         // Observe semantic transitions even in classic view, so returning with
         // F3 cannot replay a stale hit. Reduced motion pauses only the idle.
         skin.pose
-            .advance(skin.rig, &frame, side, shown && !reduced, time.delta_secs());
+            .advance_slot(skin.rig, &frame, slot, shown && !reduced, time.delta_secs());
         if shown {
             for (&entity, pose) in skin.joints.iter().zip(&skin.pose.current) {
                 if let Ok(mut transform) = joints.get_mut(entity) {

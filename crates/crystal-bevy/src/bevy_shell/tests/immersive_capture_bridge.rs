@@ -78,7 +78,7 @@ fn immersive_capture_source_lifetime_survives_expansion_cue_gap_and_retained_ret
             let next_tick = art.battle_object_runtime.as_ref().unwrap().next_tick;
             let descriptor = visible_capture_source_animation(&capture);
             let repeated = capture_immersive_source_frame_with_capture(&snapshot, &descriptor,
-                &frame.battlers, &mut art, &shell.asset_root, &mut images, Some(&capture)).unwrap();
+                &frame.battlers, &mut art, &shell.asset_root, &mut images, Some(&capture), None).unwrap();
             assert_eq!(repeated, first);
             assert_eq!(art.battle_object_runtime.as_ref().unwrap().next_tick, next_tick);
             assert_eq!(shell.visible_capture_animation.as_ref().unwrap(), &capture);

@@ -5070,7 +5070,9 @@ fn switch_visible_battle_pokemon(runtime_shell: &mut BevyRuntimeShell) -> Result
     }
     let slot = &snapshot.party.slots[selected_index];
     let party_index = slot.index;
-    if battle.active_player_party_index == Some(party_index) {
+    if battle.active_player_party_index == Some(party_index)
+        || (battle.player_partner_index == Some(party_index) && slot.pokemon.hp > 0)
+    {
         record_visible_runtime_action(runtime_shell, "battle:switch:already_active")?;
         runtime_shell
             .battle_messages
@@ -5082,6 +5084,14 @@ fn switch_visible_battle_pokemon(runtime_shell: &mut BevyRuntimeShell) -> Result
             format!("{} IS ALREADY OUT", slot.pokemon.nickname),
         );
         trim_event_log(&mut runtime_shell.last_audio_events);
+        return Ok(());
+    }
+    if battle.is_double && slot.pokemon.hp > 0 && !slot.pokemon.is_egg
+        && !battle.commands.switch_party_indices.contains(&party_index)
+    {
+        runtime_shell.battle_messages.push_back(format!("{} is already\nselected!", slot.pokemon.nickname));
+        runtime_shell.battle_message_scene = Some(Arc::new(snapshot));
+        mark_runtime_snapshot_dirty(runtime_shell);
         return Ok(());
     }
     let baton_pass_target = runtime_shell.pending_battle_move_switch_slot.is_some();
@@ -5185,6 +5195,11 @@ fn resolve_visible_battle_move_switch_to(
         trim_event_log(&mut runtime_shell.last_audio_events);
         return Ok(());
     }
+    if battle.is_double {
+        return double_battle::choose(runtime_shell, BattleAction::MoveSwitch {
+            slot: move_slot, party_index,
+        });
+    }
     let Some((enemy_action, turn)) = resolve_active_battle_turn_with_enemy_ai(
         runtime_shell,
         battle,
@@ -5256,6 +5271,12 @@ fn switch_visible_battle_pokemon_to(
         set_shell_action_status(runtime_shell, "SWITCH UNAVAILABLE");
         trim_event_log(&mut runtime_shell.last_audio_events);
         return Ok(());
+    }
+    if battle.is_double {
+        if visible_active_battle_player_fainted(&snapshot) {
+            return double_battle::replace(runtime_shell, party_index);
+        }
+        return double_battle::choose(runtime_shell, BattleAction::Switch { party_index });
     }
     if visible_active_battle_player_fainted(&snapshot) {
         return switch_visible_battle_party_without_turn(runtime_shell, party_index);
@@ -5836,6 +5857,13 @@ fn throw_visible_battle_ball_id(
     let snapshot = runtime_shell.shell.snapshot()?;
     if snapshot.battle.is_none() {
         return handle_visible_no_active_battle(runtime_shell, "ball_throw_id");
+    }
+    if snapshot.battle.as_ref().is_some_and(|battle| battle.is_double) {
+        reset_visible_battle_item_cursors(runtime_shell);
+        runtime_shell.battle_messages.push_back("You can't catch a\ntrainer's POKéMON!".to_owned());
+        runtime_shell.battle_message_scene = Some(Arc::new(snapshot));
+        mark_runtime_snapshot_dirty(runtime_shell);
+        return Ok(());
     }
     let scripted_static_wild = snapshot
         .battle

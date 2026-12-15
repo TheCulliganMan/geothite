@@ -235,6 +235,18 @@ fn begin_visible_map_trainer_intro(
         // scripttalkafter callback dispatch atomically.
         return Ok(false);
     }
+    let doubles = crate::core::battle::double_trainers::is_double_trainer(
+        &request.trainer_class, &request.trainer_id,
+    );
+    if doubles && !runtime_shell.shell.session().state().can_start_double_battle() {
+        runtime_shell.shell.take_next_script()?;
+        runtime_shell.active_script_cursor = None;
+        runtime_shell.field_notice = Some(
+            "Bring two healthy POKéMON for a DOUBLE BATTLE!".to_owned(),
+        );
+        mark_runtime_snapshot_dirty(runtime_shell);
+        return Ok(true);
+    }
     anyhow::ensure!(
         !request.seen_text.is_empty(),
         "unbeaten map trainer {} has no TRAINERTEXT_SEEN label",
@@ -270,7 +282,11 @@ fn begin_visible_map_trainer_intro(
         command_index: 0,
     });
     runtime_shell.active_script_cursor = None;
-    runtime_shell.field_notice = Some(seen_text);
+    runtime_shell.field_notice = Some(if doubles && !seen_text.to_ascii_uppercase().contains("DOUBLE BATTLE") {
+        format!("DOUBLE BATTLE\n{seen_text}")
+    } else {
+        seen_text
+    });
     set_shell_action_status(runtime_shell, "TRAINER CHALLENGE");
     mark_runtime_snapshot_dirty(runtime_shell);
     Ok(true)
@@ -6035,6 +6051,7 @@ fn reset_visible_navigation_state(runtime_shell: &mut BevyRuntimeShell) {
     runtime_shell.pending_battle_scenes_after_message.clear();
     runtime_shell.visible_capture_animation = None;
     runtime_shell.visible_move_animations.clear();
+    runtime_shell.double_motion = double_motion::Timeline::default();
     runtime_shell.visible_move_audio_wait = None;
     runtime_shell.battle_fainted_hud = [false; 2];
     runtime_shell.battle_retained_text.clear();
@@ -6306,6 +6323,7 @@ fn reset_visible_battle_exit_state(runtime_shell: &mut BevyRuntimeShell) {
     runtime_shell.battle_enemy_hp_at_player_send_out = None;
     runtime_shell.pending_battle_scenes_after_message.clear();
     runtime_shell.visible_move_animations.clear();
+    runtime_shell.double_motion = double_motion::Timeline::default();
     runtime_shell.visible_move_audio_wait = None;
     runtime_shell.battle_fainted_hud = [false; 2];
     runtime_shell.battle_retained_text.clear();

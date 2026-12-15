@@ -518,10 +518,9 @@ fn main() -> Result<()> {
                 .collect::<Vec<_>>();
             let name = string(&manifest["pokemon_palettes"][id]["name"]).to_ascii_lowercase();
             let mut pixels = rows.concat().into_bytes();
-            if view == "front"
-                && crystal_assets::sprite_mask::finish_front_eyes(&name, &mut pixels, *b"0123")
-            {
-                for (row, corrected) in rows.iter_mut().zip(pixels.as_chunks::<56>().0) {
+            if crystal_assets::sprite_mask::finish_portrait(&name, &mut pixels, *b"0123", None) {
+                let width = if view == "back" { 48 } else { 56 };
+                for (row, corrected) in rows.iter_mut().zip(pixels.chunks_exact(width)) {
                     *row = std::str::from_utf8(corrected)?.to_owned();
                 }
                 let normal = serde_json::from_value(frame["normal_palette_rgb555"].clone())?;

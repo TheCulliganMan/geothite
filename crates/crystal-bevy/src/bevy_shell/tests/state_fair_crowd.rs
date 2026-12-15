@@ -86,6 +86,13 @@ fn state_fair_crowd_all_35_trainers_battle_reward_and_remember_defeat() {
         let distance = if range > 0 { range + 1 } else { 1 };
         let spawn: Point = ((x + dx * distance) as u16, (y + dy * distance) as u16);
         let (root, r, mut c) = fixture_at(false, spawn, true);
+        if id == "MN_FAIR_GARDEN_TRAINER" {
+            let partner = r.data().create_pokemon("RILLBOW", 100, Default::default())
+                .expect("Fern requires two healthy regional partners");
+            let state = c.shell.shell.session_mut().state_mut();
+            assert!(state.storage.party.add_pokemon(partner));
+            state.sync_party_from_storage();
+        }
         prior_battles(&mut c, &[id]);
         if range > 0 {
             enter(&mut c, toward);

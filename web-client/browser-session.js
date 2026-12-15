@@ -84,11 +84,13 @@ export async function startOnlineSession(context) {
   const { fetch } = context;
   let session = prepareSession(context);
   if (session.playerId === 'local' || session.url.searchParams.has('multiplayer_server')) return session;
-  const response = await fetch('/v1/status', { cache: 'no-store' });
+  const response = await fetch('/v1/status', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error('The multiplayer server is unavailable. Please reload shortly.');
   const status = await response.json();
   if (status.authRequired && !session.hasToken) {
-    const registration = await fetch('/v1/session', { method: 'POST', cache: 'no-store' });
+    const registration = await fetch('/v1/session', {
+      method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(15_000),
+    });
     if (!registration.ok) throw new Error('Unable to start your online session. Please reload shortly.');
     const { token } = await registration.json();
     if (typeof token !== 'string' || !token) throw new Error('The server returned an invalid player session.');

@@ -124,6 +124,7 @@ fn visible_battle_object_battler_palettes(
     asset_root: &AssetRoot,
     animation: &VisibleMoveAnimation,
     slots: &[Option<VisibleBattleObjectFrame>; 10],
+    clip: Option<&double_motion::DoubleClip>,
 ) -> Result<[Option<Palette>; 2]> {
     let needed = [0_u8, 1].map(|id| slots.iter().flatten().any(|live|
         live.oam.entries.iter().any(|piece| piece[3] & 7 == id)));
@@ -134,7 +135,26 @@ fn visible_battle_object_battler_palettes(
     let global_bgp = visible_battle_dmg_palette_registers(Some(animation)).bgp;
     for index in 0..2 {
         if !needed[index] { continue; }
-        let (species, dvs, side, bgp) = if index == 0 {
+        let (species, dvs, side, bgp) = if let Some(clip) = clip
+            && let Some(actor) = clip.actor
+        {
+            // The source VM has two palette registers. Bind them to the
+            // caster and recipient, including when the target is an ally.
+            let position = if (index == 1) == animation.player_move {
+                actor
+            } else {
+                clip.targets.iter().position(|&target| target).unwrap_or(actor)
+            };
+            let mon = battle.double_formation(&snapshot.party)[position]
+                .context("double battle palette requires an occupied position")?;
+            let (species, dvs) = match battle.double_picture(position, mon) {
+                crystal_runtime::RuntimeDoublePicture::Pokemon { species, dvs } => (species, dvs),
+                _ => (mon.species.id.as_str(), mon.dvs),
+            };
+            let side = if position < 2 { PokemonSpriteSide::Front } else { PokemonSpriteSide::Back };
+            let bgp = if index == 0 { enemy_bgp } else { player_bgp };
+            (species, dvs, side, bgp.unwrap_or(global_bgp))
+        } else if index == 0 {
             (battle.enemy_transformed_species.as_deref().unwrap_or(&battle.enemy_pokemon.species.id),
              battle.enemy_transformed_dvs.unwrap_or(battle.enemy_pokemon.dvs),
              PokemonSpriteSide::Front, enemy_bgp.unwrap_or(global_bgp))

@@ -764,14 +764,16 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
             } else {
                 crate::core::battle::turn::BattleSide::Player
             };
-            let shiny = visible_send_out_side_is_shiny(runtime_shell, side)?;
-            runtime_shell.battle_fainted_hud[usize::from(side == crate::core::battle::turn::BattleSide::Enemy)] = false;
-            runtime_shell.visible_send_out_animation = Some(VisibleSendOutAnimation {
-                side,
-                frame: 0,
-                shiny,
-            });
-            queue_visible_shell_sound_effect(runtime_shell, "SFX_BALL_POOF")?;
+            if !double_motion::start_opening(runtime_shell, side)? {
+                let shiny = visible_send_out_side_is_shiny(runtime_shell, side)?;
+                runtime_shell.battle_fainted_hud[usize::from(side == crate::core::battle::turn::BattleSide::Enemy)] = false;
+                runtime_shell.visible_send_out_animation = Some(VisibleSendOutAnimation {
+                    side,
+                    frame: 0,
+                    shiny,
+                });
+                queue_visible_shell_sound_effect(runtime_shell, "SFX_BALL_POOF")?;
+            }
         }
         runtime_shell.battle_enemy_send_out_pending = false;
         runtime_shell.battle_player_send_out_pending = false;
@@ -795,6 +797,7 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
                 if let Some(scene) = runtime_shell.battle_message_scenes.front().cloned() {
                     retarget_visible_battle_hp_tween(runtime_shell, &scene);
                     runtime_shell.battle_message_scene = Some(scene);
+                    double_motion::start_page(runtime_shell);
                     mark_runtime_snapshot_dirty(runtime_shell);
                 }
             } else {
@@ -893,12 +896,18 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
                 mark_runtime_snapshot_dirty(runtime_shell);
                 return Ok(());
             }
+            if runtime_shell.shell.session().state().is_double_battle()
+                && visible_active_battle_player_fainted(&runtime_shell.shell.presentation_snapshot()?)
+            {
+                runtime_shell.battle_message_scene = None;
+                return settle_visible_battle_after_action(runtime_shell);
+            }
             let automatic_move_slot = runtime_shell
                 .shell
                 .snapshot()?
                 .battle
                 .as_ref()
-                .filter(|battle| battle.commands.player_turn_automatic)
+                .filter(|battle| battle.commands.player_turn_automatic && battle.enemy_pokemon.hp > 0)
                 .and_then(|battle| battle.commands.player_move_slots.first().copied());
             if let Some(slot) = automatic_move_slot {
                 // Recharge and locked multi-turn moves resume immediately

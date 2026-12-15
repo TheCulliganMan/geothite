@@ -8626,6 +8626,7 @@ Transform::from_xyz(0.0, 0.0, z),),
             runtime_shell.visible_trainer_exit_animation.as_ref(),
             runtime_shell.visible_frontpic_animation.as_ref(),
             runtime_shell.visible_move_animations.front(),
+            double_motion::active(&runtime_shell),
             visible_pending_faint_sides(&runtime_shell),
             &mut tileset_art,
             &runtime_shell.asset_root,
@@ -8662,11 +8663,13 @@ Transform::from_xyz(0.0, 0.0, z),),
             record_visible_render_error(&mut commands, &mut runtime_shell, error);
             return;
         }
-        spawn_visible_battle_hud_clear(
-            &mut commands,
-            &runtime_shell,
-            tileset_art.battle_panels.canvas.as_ref(),
-        );
+        if !battle.is_double {
+            spawn_visible_battle_hud_clear(
+                &mut commands,
+                &runtime_shell,
+                tileset_art.battle_panels.canvas.as_ref(),
+            );
+        }
         if let Err(error) = spawn_visible_move_animation_objects(
             &mut commands,
             &snapshot,
@@ -8731,6 +8734,7 @@ Transform::from_xyz(0.0, 0.0, z),),
                 runtime_shell.visible_trainer_exit_animation.as_ref(),
                 runtime_shell.visible_frontpic_animation.as_ref(),
                 runtime_shell.visible_move_animations.front(),
+                double_motion::active(&runtime_shell),
                 visible_pending_faint_sides(&runtime_shell),
                 &mut tileset_art,
                 &runtime_shell.asset_root,
@@ -8762,11 +8766,13 @@ Transform::from_xyz(0.0, 0.0, z),),
                 record_visible_render_error(&mut commands, &mut runtime_shell, error);
                 return;
             }
-            spawn_visible_battle_hud_clear(
-                &mut commands,
-                &runtime_shell,
-                tileset_art.battle_panels.canvas.as_ref(),
-            );
+            if !battle.is_double {
+                spawn_visible_battle_hud_clear(
+                    &mut commands,
+                    &runtime_shell,
+                    tileset_art.battle_panels.canvas.as_ref(),
+                );
+            }
             if let Err(error) = spawn_visible_move_animation_objects(
                 &mut commands,
                 scene,

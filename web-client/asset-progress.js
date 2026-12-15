@@ -53,8 +53,12 @@ export async function fetchAsset(url, {
           if (buffer) buffer.set(value, loaded);
           else if (retainBytes) chunks.push(value);
           loaded += value.byteLength;
-          if (value.byteLength) download.reset();
-          if (performance.now() - last > 80) { update('downloading'); last = performance.now(); }
+          const now = performance.now();
+          if (value.byteLength && now - last > 80) {
+            download.reset();
+            update('downloading');
+            last = now;
+          }
         }
       } catch (error) {
         // A cloned stream can wait for the compiler before cancellation settles.

@@ -848,7 +848,6 @@ fn run_tui(
     let mut ink_clock = VisualClock::new(Instant::now(), Duration::from_secs(1));
     let mut last_ink = Instant::now();
     let mut replay_clock = VisualClock::new(Instant::now(), Duration::from_millis(50));
-    game.set_battle_replay_enabled(!reduced_motion);
     finish_noninteractive_work(&mut game, &mut active_cursor, &mut renderer)?;
     save_after_mcp_action(&mut game, save_path.as_ref())?;
     let mut runtime_snapshot = game.presentation_snapshot()?;
@@ -879,6 +878,7 @@ fn run_tui(
         let redraw =
             surface_dirty || (ink_changed && painted_this_frame && !terminal.canvas.enabled());
         if redraw {
+            let was_painted = painted_this_frame;
             terminal
                 .terminal
                 .draw(|frame| {
@@ -911,6 +911,11 @@ fn run_tui(
                     }
                 })
                 .context("draw terminal UI")?;
+            if was_painted != painted_this_frame {
+                // Also covers a resize across the tiny terminal text fallback.
+                painter.cancel_replay();
+                game.set_battle_replay_enabled(painted_this_frame && !reduced_motion);
+            }
         }
         if painted_this_frame && terminal.canvas.enabled() && (surface_dirty || ink_changed) {
             let bounds = painter.scene_bounds();

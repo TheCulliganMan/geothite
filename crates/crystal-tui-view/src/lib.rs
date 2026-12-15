@@ -8,6 +8,7 @@ pub use menu_labels::visible_script_menu_option_label;
 mod ink;
 mod painted;
 pub use painted::PaintedRenderer;
+pub use painted::doubles::{DoubleReplayFrame, DoubleReplayParticle, DoubleReplayPose};
 mod snapshot;
 mod terminal;
 mod theme;
@@ -26,6 +27,8 @@ pub struct VisibleBattleReplayFrame {
     pub player_offset: [i16; 2],
     pub enemy_offset: [i16; 2],
     pub pieces: Vec<VisibleBattleReplayPiece>,
+    /// Four occupied positions sampled from the presentation clock, if applicable.
+    pub doubles: Option<DoubleReplayFrame>,
 }
 #[derive(Debug, Clone)]
 pub struct VisibleBattleReplayPiece {
@@ -34,6 +37,8 @@ pub struct VisibleBattleReplayPiece {
     pub width: u16,
     pub height: u16,
     pub rgba: Vec<u8>,
+    /// Doubles field centers for this raster. A spread move can supply several.
+    pub projected_centers: Vec<[f32; 2]>,
 }
 #[derive(Debug, Clone)]
 pub struct VisibleBattleReplay {

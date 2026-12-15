@@ -2929,6 +2929,38 @@ impl RuntimeGameShell {
         })
     }
 
+    /// Commits one doubles menu choice, recording any randomness once for replay.
+    ///
+    /// # Errors
+    /// Invalid commands, unavailable actions and failed turn resolution leave the session intact.
+    pub fn double_battle_input(
+        &mut self,
+        input: crystal_assets::DoubleBattleInput,
+    ) -> Result<crystal_assets::DoubleBattleUpdate> {
+        let mut divider_after = self.session.divider.clone();
+        let mut recording = RecordingDivider::new(&mut divider_after);
+        let (state, update) = self.runtime.data.stage_double_battle_input(
+            &self.session.state, input.clone(), &mut recording,
+        )?;
+        let divider_trace = RuntimeDividerTrace::new(recording.samples().iter().copied());
+        drop(recording);
+        let outcome = RuntimeMutationOutcome {
+            result: RuntimeMutationResult::DoubleBattleUpdated(update),
+            state_checksum: game_state_checksum(&state)?,
+        };
+        let mutation = self.apply_recorded_runtime_mutation(RecordedRuntimeMutation {
+            command: RuntimeMutationCommand::DoubleBattle { input, divider_trace },
+            state,
+            overworld: self.session.overworld.clone(),
+            outcome,
+            divider_after: Some(divider_after),
+        })?;
+        let RuntimeMutationResult::DoubleBattleUpdated(update) = mutation.result else {
+            anyhow::bail!("unexpected result for double battle input");
+        };
+        Ok(update)
+    }
+
     pub fn resolve_active_battle_turn_with_enemy_selectors<FM, FP>(
         &mut self,
         player_action: BattleAction,

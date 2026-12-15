@@ -114,6 +114,7 @@ pub(super) fn render(
     option_count: usize,
     backdrop: Option<&[u8]>,
     matchup: Option<&switch::Preview>,
+    partner: Option<usize>,
 ) -> Panel {
     let mut panel = Panel::new(160, 144);
     panel.rect(0, 0, 160, 144, NIGHT);
@@ -163,7 +164,7 @@ pub(super) fn render(
             panel.rect(x, 8, 5, 3, pip);
             panel.rect(x + 1, 7, 3, 5, pip);
         }
-        row(&mut panel, TOP + i * ROW, slot, selected == i);
+        row(&mut panel, TOP + i * ROW, slot, selected == i, partner == Some(slot.index));
     }
     if let Some(preview) = matchup {
         let can_cancel = option_count > slots.len();
@@ -287,7 +288,7 @@ fn nickname(slot: &RuntimePartySlotSnapshot) -> String {
         .collect()
 }
 
-fn row(panel: &mut Panel, y: usize, slot: &RuntimePartySlotSnapshot, selected: bool) {
+fn row(panel: &mut Panel, y: usize, slot: &RuntimePartySlotSnapshot, selected: bool, partner: bool) {
     let mon = &slot.pokemon;
     let (face, text, accent, warning) = if selected {
         (GOLD, NIGHT, PINE, RUST)
@@ -307,7 +308,7 @@ fn row(panel: &mut Panel, y: usize, slot: &RuntimePartySlotSnapshot, selected: b
         return;
     }
     panel.label(89, y, &format!("LV{}", mon.level), text);
-    if slot.is_active_battle_pokemon {
+    if slot.is_active_battle_pokemon || (partner && mon.hp > 0) {
         panel.label(121, y, "ACTIVE", accent);
     }
     let status = super::minnesota_battle::battle_status_token(mon.status.as_deref())
@@ -365,7 +366,7 @@ mod tests {
     #[test]
     fn full_party_keeps_every_hp_row_clear_of_actions() {
         let slots = team();
-        let base = render(&slots, 5, None, None, 7, None, None);
+        let base = render(&slots, 5, None, None, 7, None, None, None);
         for (i, ink) in [(0, SLATE), (1, GOLD), (2, MINT), (3, MINT), (5, CORAL)] {
             assert_eq!(pixel(&base, 42, TOP + ROW * i + 11), ink);
         }
@@ -378,7 +379,7 @@ mod tests {
         assert_eq!(pixel(&base, 139, TOP + 2 * ROW + 8), CORAL, "poison");
         assert_eq!(pixel(&base, 122, TOP + 3 * ROW), MINT, "active");
         for action in 0..3 {
-            let menu = render(&slots, 5, Some(action), None, 7, None, None);
+            let menu = render(&slots, 5, Some(action), None, 7, None, None, None);
             let end = FOOT * 160 * 4;
             assert_eq!(&base.pixels[..end], &menu.pixels[..end]);
             assert_eq!(pixel(&menu, 107, FOOT + 1 + action * 9), GOLD);
@@ -388,7 +389,7 @@ mod tests {
     #[test]
     fn only_cancellable_targets_show_cancel_and_back() {
         let slots = team();
-        let forced = render(&slots[..2], 1, None, None, 2, None, None);
+        let forced = render(&slots[..2], 1, None, None, 2, None, None, None);
         assert_eq!(pixel(&forced, 107, 124), NIGHT);
         assert_eq!(pixel(&forced, 62, 131), NIGHT);
         let scenery = vec![255; 160 * 96 * 4];
@@ -399,7 +400,7 @@ mod tests {
                 effect: Effect::Unknown,
             }),
         ] {
-            let target = render(&slots[..2], 2, None, item, 3, Some(&scenery), None);
+            let target = render(&slots[..2], 2, None, item, 3, Some(&scenery), None, None);
             assert_eq!(pixel(&target, 107, 124), GOLD);
             assert_eq!(pixel(&target, 62, 131), SKY);
             assert_eq!(pixel(&target, 50, TOP + ROW * 2), [255; 3]);

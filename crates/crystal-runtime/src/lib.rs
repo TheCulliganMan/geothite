@@ -5,6 +5,8 @@
 
 pub mod frontpic_animation;
 pub mod hall_of_fame;
+mod double_formation;
+pub use double_formation::RuntimeDoublePicture;
 mod map_catalog;
 mod music_catalog;
 mod northstar_balls;
@@ -110,6 +112,7 @@ use crystal_audio::{AudioKind, AudioPcmFormat, AudioProgram, AudioProgramSource}
 use crystal_core::battle::capture::{CaptureOutcome, StoredCapture};
 use crystal_core::battle::capture::{CaptureRules, CaptureWobbleProbability};
 use crystal_core::battle::damage::{TypeCategories, TypeEffectivenessTable, WeatherModifiers};
+use crystal_core::battle::doubles::PartnerAppearance;
 use crystal_core::battle::start::{
     LinkBattleStart, StaticWildBattleStart, TrainerBattleStartStatus, WildBattleStart,
     activate_link_battle_start, deactivate_battle_after_draw, deactivate_battle_after_loss,
@@ -977,6 +980,23 @@ pub enum RuntimeMenuSource {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeBattleSnapshot {
+    /// Double battles retain the field format through the last knockout.
+    pub is_double: bool,
+    /// The other battlers, relative to the current command owner and focused foe.
+    pub player_partner_index: Option<usize>,
+    pub enemy_partner_index: Option<usize>,
+    /// Temporary battle forms for the two positions outside the command pair.
+    pub player_partner_appearance: Option<PartnerAppearance>,
+    pub enemy_partner_appearance: Option<PartnerAppearance>,
+    /// The first action is queued and the second partner owns the command menu.
+    pub choosing_partner: bool,
+    /// Present while choosing the recipient of a single-target move.
+    pub double_target: Option<crystal_core::battle::doubles::DoubleTarget>,
+    /// The move slot to restore if the target picker reopens after loading.
+    pub double_move_slot: Option<usize>,
+    /// A knockout can finish depleting a gauge before its exit animation.
+    /// Only retained presentation frames set these bits, in screen order.
+    pub double_faint_pending: [bool; 4],
     pub kind: RuntimeBattleKind,
     /// Pack-resolved battle art; never changes trainer class or battle behavior.
     pub trainer_portrait: Option<String>,
@@ -3023,6 +3043,7 @@ impl RuntimeBattleSnapshot {
         let commands = RuntimeBattleCommandSnapshot::from_state(state, &kind, enemy_pokemon)?;
         let battle_music = battle_music_from_kind(&kind);
         let combat = state.script_runtime.active_battle_combat.as_ref();
+        let targeting = combat.and_then(|c| c.doubles.as_ref()).and_then(|d| d.target_cursor);
         let active_player = state
             .battle_active_party_index
             .and_then(|index| state.storage.party.pokemon.get(index))
@@ -3047,6 +3068,15 @@ impl RuntimeBattleSnapshot {
             })
             .unwrap_or_else(|| enemy_pokemon.moves.clone());
         Ok(Self {
+            is_double: state.is_double_battle(),
+            player_partner_index: combat.and_then(|c| c.partner_index(BattleSide::Player)),
+            enemy_partner_index: combat.and_then(|c| c.partner_index(BattleSide::Enemy)),
+            player_partner_appearance: combat.and_then(|c| c.partner_appearance(BattleSide::Player)),
+            enemy_partner_appearance: combat.and_then(|c| c.partner_appearance(BattleSide::Enemy)),
+            choosing_partner: combat.and_then(|c| c.doubles.as_ref()).is_some_and(|d| d.queued.is_some()),
+            double_target: targeting.map(|cursor| cursor.target),
+            double_move_slot: targeting.map(|cursor| cursor.move_slot),
+            double_faint_pending: [false; 4],
             trainer_portrait: match &kind {
                 RuntimeBattleKind::Trainer { trainer_class, .. } => {
                     Some(crystal_assets::trainer_class_portrait(trainer_class))

@@ -107,6 +107,10 @@ pub(in crate::bevy_shell) fn preview(
         return None;
     }
     let battle = snapshot.battle.as_ref()?;
+    // A single incoming matchup would omit the other foe's coverage.
+    if battle.is_double {
+        return None;
+    }
     let combat = turn::active_battle_combat_state(shell.shell.session().state()).ok()?;
     let mut entered =
         turn::preview_battle_replacement(&combat, BattleSide::Player, slot.index).ok()?;

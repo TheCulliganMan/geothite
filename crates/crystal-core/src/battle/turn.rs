@@ -6,6 +6,9 @@ mod damage_preview_cache;
 #[path = "damage_preparation.rs"]
 mod damage_preparation;
 
+#[path = "doubles.rs"]
+pub mod doubles;
+
 #[path = "pokemon_view.rs"]
 mod pokemon_view;
 use pokemon_view::effective_battle_pokemon_borrowed;
@@ -360,6 +363,13 @@ pub struct BattleCombatState {
     pub kanto_badges: [bool; 8],
     #[serde(default)]
     pub badge_boosts_enabled: bool,
+    /// The second slots and pending commands of a trainer double battle.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::save::omit_legacy_doubles",
+        deserialize_with = "crate::save::deserialize_doubles"
+    )]
+    pub doubles: Option<Box<doubles::DoubleBattle>>,
 }
 
 impl BattleCombatState {
@@ -486,6 +496,7 @@ impl BattleCombatState {
             obedience_badges: [false; 8],
             kanto_badges: [false; 8],
             badge_boosts_enabled: false,
+            doubles: None,
         }
     }
 
@@ -509,11 +520,13 @@ impl BattleCombatState {
             BattleSide::Player => (&self.player_party, self.player_party_index),
             BattleSide::Enemy => (&self.enemy_party, self.enemy_party_index),
         };
+        let partner = self.partner_index(side);
         party
             .iter()
             .enumerate()
             .filter_map(move |(index, pokemon)| {
-                (index != active && pokemon.hp > 0 && !pokemon.is_egg).then_some(index)
+                (index != active && Some(index) != partner && pokemon.hp > 0 && !pokemon.is_egg)
+                    .then_some(index)
             })
     }
 
@@ -1012,6 +1025,8 @@ impl MovePriorityTable {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum BattleTurnError {
+    /// A pair was missing, already in progress, or awaiting another command.
+    InvalidDoubleTurn,
     TrainerActionNotAllowed {
         side: BattleSide,
     },
@@ -2529,7 +2544,8 @@ pub fn commit_battle_turn_outcome(
             }
         )
     });
-    if outcome.state.player.hp == 0
+    if outcome.state.doubles.is_none()
+        && outcome.state.player.hp == 0
         && !player_fainted_during_pursuit_switch
         && outcome.events.iter().any(|event| {
             matches!(
@@ -2551,7 +2567,7 @@ pub fn commit_battle_turn_outcome(
         fainted.sleep_turns = 0;
         apply_battle_faint_happiness(fainted, outcome.state.enemy.level);
     }
-    if commit_party_index != active_party_index {
+    if commit_party_index != active_party_index || outcome.state.doubles.is_some() {
         state.battle_active_party_index = Some(commit_party_index);
     }
     if battle_outcome_used_player_heal_bell(outcome) {
@@ -2562,6 +2578,7 @@ pub fn commit_battle_turn_outcome(
     commit_enemy_party_snapshot(state, &persistent_enemy_party)?;
     state.battle_active_enemy_party_index = Some(outcome.state.enemy_party_index);
     update_active_battle_enemy(state, persistent_enemy)?;
+    doubles::record_seen(state, &outcome.state, &outcome.events);
     commit_pay_day_money(state, outcome);
     let mut committed_combat = outcome.state.clone();
     let mut committed_player = state.storage.party.pokemon[commit_party_index]
@@ -3513,13 +3530,13 @@ fn validate_battle_action_switch_target(
         BattleSide::Player => state.player_party_index,
         BattleSide::Enemy => state.enemy_party_index,
     };
-    if party_index == active_index {
+    if party_index == active_index || state.partner_index(side) == Some(party_index) {
         return Err(BattleTurnError::SwitchTargetAlreadyActive { side, party_index });
     }
     let target = party
         .get(party_index)
         .ok_or(BattleTurnError::SwitchTargetOutOfRange { side, party_index })?;
-    if target.hp == 0 {
+    if target.hp == 0 || (state.doubles.is_some() && target.is_egg) {
         return Err(BattleTurnError::SwitchTargetFainted { side, party_index });
     }
     Ok(())
@@ -4554,6 +4571,10 @@ fn execute_party_item(
         item_id: item_id.to_string(),
     });
     state.player_party[party_index] = updated.clone();
+    let partner_target = state.partner_index(side) == Some(party_index);
+    if partner_target {
+        state.swap_partner(side);
+    }
     if party_index == state.player_party_index {
         if pp_item {
             // BattleRestorePP copies restored PP into wBattleMonPP only for
@@ -4581,6 +4602,9 @@ fn execute_party_item(
                 state.player_nightmare_source = None;
             }
         }
+    }
+    if partner_target {
+        state.swap_partner(side);
     }
     reset_bide_state(state, side);
     reset_fury_cutter_chain(state, side);
@@ -4958,7 +4982,9 @@ fn execute_move_slot(
     let disabled_move = disable_state(state, side)
         .filter(|disable| disable.turns_remaining > 0)
         .map(|disable| disable.move_name.as_str());
-    let no_legal_moves = if side == BattleSide::Player && disabled_move.is_some() {
+    let no_legal_moves = if state.doubles.is_none()
+        && side == BattleSide::Player && disabled_move.is_some()
+    {
         // CheckPlayerHasUsableMoves skips the disabled slot but, on this
         // branch only, forgets to mask the packed PP Up bits from every
         // remaining PP byte.  Preserve that player-only cartridge bug: a
@@ -5183,12 +5209,43 @@ fn execute_move_slot(
     Ok(())
 }
 
+#[derive(Clone, Copy)]
 enum MoveSwitchTarget {
     Selected(Option<usize>),
     CalledMove,
 }
 
 fn execute_move_effect(
+    state: &mut BattleCombatState,
+    side: BattleSide,
+    executing_slot: Option<usize>,
+    move_name: &str,
+    move_data: &Move,
+    prepared_bide_release: Option<u16>,
+    move_switch_target: MoveSwitchTarget,
+    target_switching: bool,
+    moves: &BTreeMap<String, Move>,
+    items: &BTreeMap<String, Item>,
+    stat_multipliers: &BattleStatMultiplierTables,
+    type_categories: &TypeCategories,
+    type_effectiveness: &TypeEffectivenessTable,
+    weather_modifiers: &WeatherModifiers,
+    rng: &mut dyn BattleRandomSource,
+    acted_before: &[BattleSide],
+    force_switch_ends_battle: bool,
+    events: &mut Vec<BattleEvent>,
+) -> Result<(), BattleTurnError> {
+    doubles::for_targets(state, side, move_data, acted_before, events, |state, prior, events| {
+        execute_move_on_target(
+            state, side, executing_slot, move_name, move_data, prepared_bide_release,
+            move_switch_target, target_switching, moves, items, stat_multipliers,
+            type_categories, type_effectiveness, weather_modifiers, rng, prior,
+            force_switch_ends_battle, events,
+        )
+    })
+}
+
+fn execute_move_on_target(
     state: &mut BattleCombatState,
     side: BattleSide,
     executing_slot: Option<usize>,
@@ -7956,6 +8013,8 @@ fn apply_confusion_self_damage(
             defender_metal_powder: ditto_holds_metal_powder(state, side),
             attacker_species_item_boost: false,
             defender_screen: screen_turns(state, side, BattleScreen::Reflect) != 0,
+            screen_shared: state.partner(side).is_some_and(|mon| mon.hp > 0),
+            spread_penalty: false,
             link_colosseum: state.link_colosseum,
             held_type_boost_percent,
             pre_stab_multiplier: 1,
@@ -8705,11 +8764,11 @@ fn apply_end_turn_leech_seed(
         }
     }
 
-    let source_hp = state.pokemon(source).hp;
-    let source_max_hp = state.pokemon(source).max_hp;
+    let recipient = doubles::seed_recipient(state, side, source);
+    let source_hp = recipient.hp;
+    let source_max_hp = recipient.max_hp;
     if source_hp != 0 && source_hp < source_max_hp {
         let heal_amount = damage.min(source_max_hp - source_hp);
-        let recipient = state.pokemon_mut(source);
         recipient.hp += heal_amount;
         events.push(BattleEvent::LeechSeedDrain {
             side: source,
@@ -8795,7 +8854,7 @@ fn apply_end_turn_trap(state: &mut BattleCombatState, events: &mut Vec<BattleEve
         if state.pokemon(side).hp == 0 {
             continue;
         }
-        if state.pokemon(trap.source).hp == 0 {
+        if state.doubles.is_none() && state.pokemon(trap.source).hp == 0 {
             clear_trap_state(state, side);
             events.push(BattleEvent::TrapEnded {
                 side,
@@ -9142,13 +9201,14 @@ fn apply_end_turn_weather(state: &mut BattleCombatState, events: &mut Vec<Battle
 }
 
 fn apply_end_turn_sandstorm_damage(state: &mut BattleCombatState, events: &mut Vec<BattleEvent>) {
+    let divisor = if state.doubles.is_some() { 16 } else { 8 };
     for side in between_turn_side_order(state.serial_connection_status) {
         if state.pokemon(side).hp == 0 || pokemon_is_sandstorm_immune(state, side) {
             continue;
         }
         let pokemon = state.pokemon_mut(side);
         let hp_before = pokemon.hp;
-        let damage = (pokemon.max_hp / 8).max(1);
+        let damage = (pokemon.max_hp / divisor).max(1);
         pokemon.hp = pokemon.hp.saturating_sub(damage);
         events.push(BattleEvent::SandstormDamage {
             side,
@@ -11480,6 +11540,10 @@ fn spikes_state(state: &BattleCombatState, side: BattleSide) -> bool {
 }
 
 fn set_spikes_state(state: &mut BattleCombatState, side: BattleSide, active: bool) {
+    if let Some(pair) = state.doubles.as_deref_mut() {
+        let layers = &mut pair.spikes_layers[side as usize];
+        *layers = if active { layers.saturating_add(1).min(3) } else { 0 };
+    }
     match side {
         BattleSide::Player => state.player_spikes = active,
         BattleSide::Enemy => state.enemy_spikes = active,
@@ -11908,26 +11972,32 @@ fn clear_side_volatile_conditions(state: &mut BattleCombatState, side: BattleSid
     set_curse_source(state, side, None);
     set_nightmare_source(state, side, None);
     clear_trap_state(state, side);
-    clear_traps_sourced_by(state, side);
     clear_escape_trap_state(state, side);
-    clear_escape_traps_sourced_by(state, side);
     set_lock_on_target_state(state, side, false);
-    set_lock_on_target_state(state, side.other(), false);
     set_x_accuracy_active(state, side, false);
     set_attracted_by_state(state, side, None);
-    clear_attracted_by_source(state, side);
+    if state.doubles.is_none() {
+        clear_traps_sourced_by(state, side);
+        clear_escape_traps_sourced_by(state, side);
+        set_lock_on_target_state(state, side.other(), false);
+        clear_attracted_by_source(state, side);
+    }
     set_recharge_move_state(state, side, None);
     set_airborne_move_state(state, side, None);
     set_charging_move_state(state, side, None);
     set_destiny_bond_active(state, side, false);
-    set_mist_active(state, side, false);
-    set_safeguard_turns(state, side, 0);
+    if state.doubles.is_none() {
+        set_mist_active(state, side, false);
+        set_safeguard_turns(state, side, 0);
+    }
     set_minimized_state(state, side, false);
     set_toxic_turns(state, side, 0);
     clear_last_moves(state, side);
     // NewBattleMonStatus/ResetEnemyBattleVars also clear the opponent's
     // LAST_COUNTER_MOVE, while deliberately preserving its LAST_MOVE.
-    set_last_counter_move(state, side.other(), None);
+    if state.doubles.is_none() {
+        set_last_counter_move(state, side.other(), None);
+    }
     if side == BattleSide::Player {
         state.player_used_moves.clear();
         state.player_turns_taken = 0;
@@ -11948,8 +12018,9 @@ fn clear_side_volatile_conditions(state: &mut BattleCombatState, side: BattleSid
     set_identified(state, side, false);
     set_type_override(state, side, None);
     set_transform_state(state, side, None);
+    let singles = state.doubles.is_none();
     let pokemon = state.pokemon_mut(side);
-    if pokemon.status.as_deref() == Some("BAD_POISON") {
+    if singles && pokemon.status.as_deref() == Some("BAD_POISON") {
         pokemon.status = Some("POISON".to_string());
     }
     pokemon.flinching = false;
@@ -11960,13 +12031,15 @@ fn clear_side_volatile_conditions(state: &mut BattleCombatState, side: BattleSid
 }
 
 fn clear_baton_pass_non_passable_conditions(state: &mut BattleCombatState, side: BattleSide) {
-    clear_trap_state(state, BattleSide::Player);
-    clear_trap_state(state, BattleSide::Enemy);
+    clear_trap_state(state, side);
+    set_attracted_by_state(state, side, None);
+    if state.doubles.is_none() {
+        clear_trap_state(state, side.other());
+        set_attracted_by_state(state, side.other(), None);
+    }
     if state.link_battle {
         clear_escape_traps_sourced_by(state, side);
     }
-    set_attracted_by_state(state, BattleSide::Player, None);
-    set_attracted_by_state(state, BattleSide::Enemy, None);
     set_recharge_move_state(state, side, None);
     set_airborne_move_state(state, side, None);
     set_charging_move_state(state, side, None);
@@ -14052,7 +14125,12 @@ fn apply_force_switch_effect(
     let alive_reserves = party
         .iter()
         .enumerate()
-        .filter_map(|(index, pokemon)| (index != active_index && pokemon.hp > 0).then_some(index))
+        .filter_map(|(index, pokemon)| {
+            (index != active_index
+                && Some(index) != state.partner_index(target)
+                && (state.doubles.is_none() || !pokemon.is_egg)
+                && pokemon.hp > 0).then_some(index)
+        })
         .collect::<Vec<_>>();
     if alive_reserves.is_empty() || !acted_before.contains(&target) {
         events.push(BattleEvent::ForceSwitchFailed {
@@ -14065,10 +14143,7 @@ fn apply_force_switch_effect(
     let party_count = party.len() as u8;
     let party_index = loop {
         let candidate = usize::from(rng.battle_random_byte() & 0x07);
-        if candidate < usize::from(party_count)
-            && candidate != active_index
-            && party[candidate].hp > 0
-        {
+        if candidate < usize::from(party_count) && alive_reserves.contains(&candidate) {
             break candidate;
         }
     };
@@ -14152,7 +14227,9 @@ fn apply_spikes_effect(
     events: &mut Vec<BattleEvent>,
 ) {
     let target = side.other();
-    if spikes_state(state, target) {
+    if spikes_state(state, target)
+        && state.doubles.as_ref().is_none_or(|pair| pair.spikes_layers[target as usize] >= 3)
+    {
         events.push(BattleEvent::SpikesFailed {
             side,
             move_name: move_name.to_string(),
@@ -14190,7 +14267,12 @@ pub(crate) fn apply_switch_in_spikes_damage(
         return Some(SwitchInSpikesOutcome::Immune);
     }
     let hp_before = state.pokemon(side).hp;
-    let damage = (state.pokemon(side).max_hp / 8).max(1).min(hp_before);
+    let divisor = match state.doubles.as_ref().map(|pair| pair.spikes_layers[side as usize]) {
+        Some(3) => 4,
+        Some(2) => 6,
+        _ => 8,
+    };
+    let damage = (state.pokemon(side).max_hp / divisor).max(1).min(hp_before);
     let pokemon = state.pokemon_mut(side);
     pokemon.hp = pokemon.hp.saturating_sub(damage);
     Some(SwitchInSpikesOutcome::Damaged {
@@ -14489,6 +14571,13 @@ fn roll_protect_success(
     rng: &mut dyn BattleRandomSource,
 ) -> (bool, u8, Option<u8>) {
     let counter_before = protect_counter(state, side);
+    if let Some(doubles) = &state.doubles {
+        let can_protect = !doubles.last_action;
+        let roll = rng.battle_random_byte();
+        let success = can_protect && (counter_before == 0 || roll < (255 >> counter_before.min(7)));
+        set_protect_counter(state, side, if success { counter_before.saturating_add(1) } else { 0 });
+        return (success, counter_before, Some(roll));
+    }
     if acted_before.contains(&side.other()) || substitute_hp(state, side) > 0 {
         reset_protect_counter(state, side);
         return (false, counter_before, None);
@@ -14634,7 +14723,7 @@ fn apply_future_sight_effect(
     events: &mut Vec<BattleEvent>,
 ) -> Result<(), BattleTurnError> {
     let target = side.other();
-    if future_sight_state(state, side).is_some() {
+    if future_sight_state(state, side).is_some() || doubles::sight_queued(state, side) {
         // The duplicate-queue failure explicitly calls ResetDamage.
         clear_turn_last_damage(state);
         events.push(BattleEvent::FutureSightFailed {
@@ -14794,7 +14883,11 @@ fn apply_baton_pass_effect(
         MoveSwitchTarget::CalledMove if trainer => first_reserve,
         MoveSwitchTarget::CalledMove => None,
     };
-    if party_index.is_none() && trainer && first_reserve.is_none() {
+    if (party_index.is_none() && trainer && first_reserve.is_none())
+        || (state.doubles.is_some() && !party_index.is_some_and(|index| {
+            state.living_reserve_indices(side).any(|reserve| reserve == index)
+        }))
+    {
         events.push(BattleEvent::BatonPassFailed {
             side,
             move_name: move_name.to_string(),
@@ -14868,6 +14961,11 @@ pub(crate) fn switch_battle_combat_pokemon(
         BattleSide::Player => state.player_party_index,
         BattleSide::Enemy => state.enemy_party_index,
     };
+    if state.doubles.is_some()
+        && (active_index == party_index || state.partner_index(side) == Some(party_index))
+    {
+        return Err(BattleTurnError::SwitchTargetAlreadyActive { side, party_index });
+    }
     let outgoing = state.pokemon(side).clone();
     let party = match side {
         BattleSide::Player => &mut state.player_party,
@@ -14885,14 +14983,15 @@ pub(crate) fn switch_battle_combat_pokemon(
         .get(party_index)
         .cloned()
         .ok_or(BattleTurnError::SwitchTargetOutOfRange { side, party_index })?;
-    if switched.hp == 0 {
+    if switched.hp == 0 || (state.doubles.is_some() && switched.is_egg) {
         return Err(BattleTurnError::SwitchTargetFainted { side, party_index });
     }
+    doubles::change_occupant(state, side, active_index, party_index);
     clear_switch_in_pokemon_battle_state(&mut switched);
     switched.turns_in_battle = switched.turns_in_battle.saturating_add(1).max(1);
     *state.pokemon_mut(side) = switched;
     if side == BattleSide::Enemy {
-        if state.link_battle || state.sleep_turn_mask == 0x03 {
+        if state.doubles.is_some() || state.link_battle || state.sleep_turn_mask == 0x03 {
             // Link and Battle Tower LoadEnemyMon jump through InitEnemyMon,
             // which applies the loaded major status to battle stats.
             recalculate_enemy_status_penalties(state);
@@ -15319,8 +15418,11 @@ fn seed_counter_damage_from_ai_scratch(
 }
 
 fn clear_turn_last_damage(state: &mut BattleCombatState) {
-    state.player_last_damage = None;
-    state.enemy_last_damage = None;
+    // In doubles each battler keeps its own Counter history until round end.
+    if state.doubles.is_none() {
+        state.player_last_damage = None;
+        state.enemy_last_damage = None;
+    }
 }
 
 fn identified_state(state: &BattleCombatState, side: BattleSide) -> bool {
@@ -15338,6 +15440,9 @@ fn set_identified(state: &mut BattleCombatState, side: BattleSide, identified: b
 }
 
 fn lock_on_target_state(state: &BattleCombatState, side: BattleSide) -> bool {
+    if !doubles::lock_on_applies(state, side) {
+        return false;
+    }
     match side {
         BattleSide::Player => state.player_lock_on_target,
         BattleSide::Enemy => state.enemy_lock_on_target,
@@ -15941,6 +16046,9 @@ fn badge_boost_active(state: &BattleCombatState, side: BattleSide, stat: Stat) -
 }
 
 fn badge_type_boost_active(state: &BattleCombatState, side: BattleSide, move_type: &str) -> bool {
+    if state.doubles.is_some() {
+        return false;
+    }
     const JOHTO_BADGE_TYPES: [&str; 8] = [
         "FLYING", "BUG", "NORMAL", "GHOST", "STEEL", "FIGHTING", "ICE", "DRAGON",
     ];

@@ -157,7 +157,8 @@ impl RuntimeTextRenderer {
         let (viewport_title, viewport) = if let Some(view) = safari::viewport(source) {
             view
         } else if let Some(battle) = &source.battle {
-            ("Battle".to_string(), battle_lines(source, battle))
+            let title = if battle.is_double { "Double Battle" } else { "Battle" };
+            (title.to_owned(), battle_lines(source, battle))
         } else {
             (map_title(source), overworld_lines(source, self.viewport))
         };
@@ -314,6 +315,31 @@ fn battle_lines(
     source: &RuntimeShellSnapshot,
     battle: &crystal_runtime::RuntimeBattleSnapshot,
 ) -> Vec<SnapshotLine> {
+    if battle.is_double {
+        return battle.double_formation(&source.party)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(position, mon)| {
+                let mon = mon?;
+                let label = ["Foe 1", "Foe 2", "You L", "You R"][position];
+                let marker = if battle.double_target_position() == Some(position) {
+                    ">"
+                } else if battle.double_actor_position() == position {
+                    "*"
+                } else {
+                    " "
+                };
+                Some(SnapshotLine::new(
+                    format!(
+                        "{marker}{label} {} L{} HP {}/{}{}",
+                        mon.nickname, mon.level, mon.hp, mon.max_hp,
+                        status_suffix(mon.status.as_deref())
+                    ),
+                    hp_kind(mon.hp, mon.max_hp),
+                ))
+            })
+            .collect();
+    }
     let enemy = &battle.enemy_pokemon;
     let player = source
         .party

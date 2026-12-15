@@ -1,5 +1,8 @@
 # Minnesota Pokémon
 
+The [battle portrait inventory](PORTRAIT-SHADING.md) lists the 116 views with
+shading or framing changes and explains how the game recognizes the original artwork.
+
 ## Current publication — 2026-11-18
 
 The Northwoods Pokédex lists all nine regional Pokémon that learn TM41 Thunder Punch and all ten that learn TM47 Steel Wing. Both machine numbers and move names work in search. Each eligible species has its machine listed in the TM / HM tab. [Pokédex](https://geothite.ryanculligan.com/pokedex/)

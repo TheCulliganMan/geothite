@@ -384,6 +384,21 @@ impl Default for BattleSceneLayout {
     }
 }
 impl BattleSceneLayout {
+    /// Fit every occupied lane with the same projection used by singles.
+    pub(crate) fn fit_formation(
+        &mut self,
+        viewport: Vec2,
+        bounds: &BattleUiBounds,
+        points: &[Vec3],
+    ) {
+        if viewport.is_finite() && viewport.min_element() > 0. {
+            self.viewport = viewport;
+        }
+        self.safe_y = bounds.for_viewport(self.viewport);
+        self.distance = 1.;
+        self.fit_camera(points);
+    }
+
     pub(crate) fn for_bodies(bodies: [Option<BattleBody>; 2], viewport: Vec2) -> Self {
         let mut layout = Self::default();
         let viewport = if viewport.is_finite() && viewport.min_element() > 0.0 {

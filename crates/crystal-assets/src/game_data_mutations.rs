@@ -1527,6 +1527,7 @@ impl GameDataSet {
                 RuntimeMutationResult::ActiveWildCaptureCompleted(completion)
             }
             RuntimeMutationCommand::SwitchActiveBattleParty(command) => {
+                anyhow::ensure!(!state.is_double_battle(), "use a doubles switch or replacement");
                 let outcome = switch_active_battle_party_index(
                     state,
                     command.party_index,
@@ -1534,6 +1535,13 @@ impl GameDataSet {
                 )
                     .map_err(|error| anyhow::anyhow!("switch active battle party: {error}"))?;
                 RuntimeMutationResult::ActiveBattlePartySwitched(outcome)
+            }
+            RuntimeMutationCommand::DoubleBattle { input, divider_trace } => {
+                let mut divider = ReplayDivider::new(divider_trace.samples);
+                let (next_state, update) = self.stage_double_battle_input(state, input, &mut divider)?;
+                require_consumed_divider_trace("double battle", &divider)?;
+                *state = next_state;
+                RuntimeMutationResult::DoubleBattleUpdated(update)
             }
             RuntimeMutationCommand::ResolveActiveBattleTurn(command) => {
                 let mut next_state = state.clone();

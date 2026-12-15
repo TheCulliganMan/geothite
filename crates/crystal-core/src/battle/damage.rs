@@ -686,6 +686,12 @@ pub struct DamageContext {
     /// selected damage stats into the command's byte registers.
     #[serde(default)]
     pub defender_screen: bool,
+    /// Generation III uses a two-thirds screen modifier with two defenders.
+    #[serde(default)]
+    pub screen_shared: bool,
+    /// A move limited to both foes uses half the quotient against a pair.
+    #[serde(default)]
+    pub spread_penalty: bool,
     /// `_BattleRandom` battles use `LINK_COLOSSEUM`; in that mode the ROM's
     /// `TruncateHL_BC` returns after only one paired shift and exposes the low
     /// bytes even when a stat remains wider than eight bits.
@@ -739,6 +745,8 @@ impl Default for DamageContext {
             defender_metal_powder: false,
             attacker_species_item_boost: false,
             defender_screen: false,
+            screen_shared: false,
+            spread_penalty: false,
             link_colosseum: false,
             held_type_boost_percent: 0,
             pre_stab_multiplier: default_pre_stab_multiplier(),
@@ -1108,7 +1116,7 @@ pub(crate) fn calculate_damage_with_inputs(
     {
         defense_value = defense_value.saturating_add(defense_value / 8).min(999);
     }
-    if context.defender_screen && !critical_ignores_stages {
+    if context.defender_screen && !context.screen_shared && !critical_ignores_stages {
         defense_value = defense_value.wrapping_mul(2);
     }
     let (mut attack_value, mut defense_value) =
@@ -1129,6 +1137,12 @@ pub(crate) fn calculate_damage_with_inputs(
         / defense_value as u32)
         / 50;
     base_damage = apply_held_type_boost_to_quotient(base_damage, context.held_type_boost_percent);
+    if context.defender_screen && context.screen_shared && !context.is_critical {
+        base_damage = base_damage.saturating_mul(2) / 3;
+    }
+    if context.spread_penalty {
+        base_damage /= 2;
+    }
     if context.is_critical {
         base_damage = base_damage.saturating_mul(2);
     }

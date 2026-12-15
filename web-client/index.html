@@ -21,6 +21,8 @@
       }
       if (new URLSearchParams(location.search).get("flygon") === "1") document.documentElement.classList.add("flygon-embedded");
     </script>
+    <link rel="modulepreload" href="./server-clock.js">
+    <link rel="modulepreload" href="./renderer-bundle.js">
     <link rel="stylesheet" href="./mobile-player.css?v=20261212-lcd">
     <link rel="stylesheet" href="./player-display.css?v=20261212-2">
     <link rel="stylesheet" href="/view-navigation.css">
@@ -497,7 +499,7 @@
       import { mountGameKeyBindings, mountPlayerCustomization } from './player-customization.js?v=8';
       import { mountDisplaySettings } from './player-display.js?v=20261212-2';
       import { mountSocialChat } from './social-chat.js?v=20261212-keys';
-      import { startOnlineSession, runWithPlayerLock } from './browser-session.js';
+      import { startOnlineSession, runWithPlayerLock } from './browser-session.js?v=20261215';
       import { createMidiPreparation } from './audio-worker-client.js';
       import { prepareMeshtasticBridge } from './meshtastic.js';
 
@@ -642,11 +644,14 @@
         if (loading.hidden) document.querySelector('#error-title').textContent = 'Northstar stopped responding';
         loading.hidden = true;
         const message = String(error?.message ?? error);
-        const networkError = /Failed to fetch|NetworkError|Load failed|download stalled/i.test(message);
+        const networkError = /Failed to fetch|NetworkError|Load failed/i.test(message);
+        const timedOut = error?.name === 'TimeoutError';
         const detail = document.querySelector('#startup-error-message');
-        if (networkError && navigator.onLine === false) {
+        if (navigator.onLine === false && (networkError || timedOut || message.includes('download stalled'))) {
           detail.textContent = 'You’re offline. Reconnect, then try again.';
-        } else if (networkError && !message.includes('download stalled')) {
+        } else if (timedOut) {
+          detail.textContent = 'The server took too long to respond. Check your connection and try again.';
+        } else if (networkError) {
           detail.textContent = 'The game couldn’t download a required file. Check your connection and try again.';
         } else detail.textContent = message;
         startupError.showModal();

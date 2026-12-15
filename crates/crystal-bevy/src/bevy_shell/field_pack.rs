@@ -645,7 +645,9 @@ fn party_slot_summary(
     snapshot: &RuntimeShellSnapshot,
     slot: &crate::RuntimePartySlotSnapshot,
 ) -> String {
-    let active = if slot.is_active_battle_pokemon {
+    let active = if slot.is_active_battle_pokemon
+        || snapshot.battle.as_ref().is_some_and(|b| b.player_partner_index == Some(slot.index))
+    {
         "*"
     } else {
         ""

@@ -95,6 +95,20 @@ fn prepare_visible_battle_entry_with_music_reset(
         true,
     )?;
     match &battle.kind {
+        crate::RuntimeBattleKind::Trainer { trainer_name, .. } if battle.is_double => {
+            // The four independent gauges are sampled from DoubleClip.
+            runtime_shell.battle_hp_tween = None;
+            let ally = battle.player_partner_index
+                .and_then(|i| snapshot.party.slots.iter().find(|slot| slot.index == i))
+                .context("double battle entry needs both player partners")?;
+            let foe = battle.enemy_partner_index.and_then(|i| battle.enemy_party.get(i))
+                .context("double battle entry needs both opponents")?;
+            runtime_shell.battle_messages.extend([
+                format!("{trainer_name}\nwants to battle!"),
+                format!("{trainer_name}\nsent out\n{} and {}!", battle.enemy_pokemon.nickname, foe.nickname),
+                format!("Go! {}\nand {}!", active_player.pokemon.nickname, ally.pokemon.nickname),
+            ]);
+        }
         crate::RuntimeBattleKind::Trainer { trainer_name, .. } => {
             runtime_shell
                 .battle_messages
@@ -995,7 +1009,7 @@ fn advance_visible_trainer_exit_animation(runtime_shell: &mut BevyRuntimeShell) 
         let start_send_out = animation.send_out_after;
         let side = animation.side;
         runtime_shell.visible_trainer_exit_animation = None;
-        if start_send_out {
+        if start_send_out && !double_motion::start_opening(runtime_shell, side)? {
             let shiny = visible_send_out_side_is_shiny(runtime_shell, side)?;
             runtime_shell.battle_fainted_hud[usize::from(side == crate::core::battle::turn::BattleSide::Enemy)] = false;
             runtime_shell.visible_send_out_animation = Some(VisibleSendOutAnimation {

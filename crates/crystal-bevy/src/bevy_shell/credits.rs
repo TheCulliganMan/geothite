@@ -3494,6 +3494,9 @@ fn select_visible_battle_move_swap(runtime_shell: &mut BevyRuntimeShell) -> Resu
         .battle
         .as_ref()
         .context("battle move swap requires an active battle")?;
+    if battle.double_target.is_some() {
+        return Ok(());
+    }
     let active_index = battle
         .active_player_party_index
         .context("battle move swap requires an active player party index")?;
