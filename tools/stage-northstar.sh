@@ -44,6 +44,10 @@ mv "$out/index.html.next" "$out/index.html"
 node tools/clean-northstar-web.mjs "$out"
 node tools/stage-northstar-dex.mjs "$dex" "$out/pokedex"
 cp web-client/northstar/redirect.html "$out/northstar/index.html"
+if [ "${CRYSTAL_NORTHSTAR_RELEASE:-0}" = 1 ]; then
+    mkdir -p "$out/tui"
+    printf '%s' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/#play/2d"><title>Northstar</title><a href="/#play/2d">Play Northstar</a>' > "$out/tui/index.html"
+fi
 for page in "$out/index.html" "$out/player.html" "$out/northstar/index.html" \
     "$out"/northstar/*.js "$out"/northstar/*.css "$out"/pokedex/*.js "$out"/pokedex/*.css "$out"/northstar/*/index.html \
     "$out"/pokedex/*.html "$out"/pokedex/species/*.html; do

@@ -3,8 +3,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: runtime
       additional_contexts:
         game_content: ./content-packs
+        northstar_content: ${NORTHSTAR_CONTENT:?Set NORTHSTAR_CONTENT to the external North Star site inputs}
     image: crystal-multiplayer:local
     logging:
       driver: json-file
@@ -23,7 +25,6 @@ services:
       RUST_LOG: ${RUST_LOG:-crystal_web_server=info,tower_http=info}
     volumes:
       - crystal_multiplayer_data:/srv/crystal/data
-      - ${FLYGON_DATA_DIR:-./flygon-data}:/srv/crystal/web/flygon-data:ro
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -32,9 +33,9 @@ services:
     pids_limit: 512
     stop_grace_period: 15s
     healthcheck:
-      test: ["CMD", "/usr/local/bin/crystal-web-server", "--healthcheck", "127.0.0.1:8080"]
+      test: ["CMD", "/usr/local/bin/crystal-web-server", "--northstar-healthcheck", "127.0.0.1:8080"]
       interval: 10s
-      timeout: 3s
+      timeout: 7s
       retries: 12
       start_period: 10s
     ulimits:

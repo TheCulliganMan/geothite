@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { inspectPlayer, inspectShell, verifyBundle } from '../tools/browser-deployment-smoke.mjs';
@@ -6,6 +7,7 @@ import { inspectPlayer, inspectShell, verifyBundle } from '../tools/browser-depl
 const base = new URL('https://game.example/');
 const player = '/player.html?multiplayer=off&view=2d';
 const frame = '<iframe data-section="play" src="' + player + '"></iframe>';
+const docker = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8').replace(/\\\r?\n\s*/g, ' ');
 
 function documentFor(t, html) {
   const { window } = new JSDOM(html, { url: base.href });
@@ -54,4 +56,30 @@ test('deployment requires the selected versioned pair and a successful hosted pa
     missing.delete(url);
     assert.throws(() => verifyBundle(bundle, missing, base), /Missing successful response/);
   }
+});
+
+test('production builds the 2D game and audio worker, then validates the staged site', () => {
+  assert.match(docker, /--package crystal-bevy .*--no-default-features --features fullscreen-scaling --target wasm32-unknown-unknown/);
+  assert.match(docker, /--package crystal-audio .*--features browser-synth/);
+  assert.deepEqual([...docker.matchAll(/--out-name (\S+)/g)].map(match => match[1]), ['crystal-bevy', 'crystal-audio']);
+  assert.doesNotMatch(docker, /voxel-view|location-tester|open-models|crystal-flygon|browser-webgpu/);
+  assert.match(docker, /CRYSTAL_NORTHSTAR_RELEASE=1/);
+  assert.match(docker, /CRYSTAL_NORTHSTAR_2D=1/);
+  assert.match(docker, /sh tools\/stage-northstar\.sh .*sh tools\/version-browser-bundle\.sh .*node tools\/northstar-release\.mjs check \/out\/web/);
+  assert.match(docker, /COPY --from=site .*\/out\/web \/srv\/crystal\/web/);
+});
+
+test('production requires external inputs and derives both packs from the same release', () => {
+  const compose = readFileSync(new URL('../docker-compose.production.yml', import.meta.url), 'utf8');
+  assert.match(compose, /game_content: \.\/content-packs/);
+  assert.match(compose, /northstar_content: .*NORTHSTAR_CONTENT:\?/);
+  assert.match(compose, /--northstar-healthcheck/);
+  assert.doesNotMatch(compose, /flygon|:\/srv\/crystal\/web/i);
+  assert.match(docker, /from=game_content,target=\/packs\b/);
+  assert.match(docker, /from=northstar_content,target=\/content\b/);
+  assert.match(docker, /northstar-release\.json"\)\.edition/);
+  assert.match(docker, /CRYSTAL_PACK="\/packs\/\$edition\.crystalpack"/);
+  assert.match(docker, /CRYSTAL_HOSTED_PACK="\/packs\/\$edition\.hosted\.crystalpack"/);
+  assert.match(docker, /cp "\$CRYSTAL_PACK" \/out\/web\/core-modular\.browser\.crystalpack/);
+  assert.match(docker, /CRYSTAL_NORTHSTAR_UPDATES=\/content\/downloads\/updates/);
 });

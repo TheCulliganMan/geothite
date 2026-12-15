@@ -68,10 +68,10 @@ test('the served page and Docker build include the gesture handler', async () =>
   const page = await readFile(new URL('./index.html', import.meta.url), 'utf8');
   assert.match(page, /import \{ mountGameAudio \} from '.\/audio-unlock.js\?v=20261018-playback'/);
   assert.match(page, /mountGameAudio\(wasm, document/);
-  for (const path of ['../Dockerfile']) {
-    const build = await readFile(new URL(path, import.meta.url), 'utf8');
-    assert.match(build, /web-client\/audio-unlock.js/);
-  }
+  const build = await readFile(new URL('../Dockerfile', import.meta.url), 'utf8');
+  const stage = await readFile(new URL('../tools/stage-northstar.sh', import.meta.url), 'utf8');
+  assert.match(build, /sh tools\/stage-northstar\.sh /);
+  assert.match(stage, /cp web-client\/audio-unlock\.js "\$out\/"/);
 });
 
 test('selects the iPhone playback session before creating or resuming Web Audio', () => {

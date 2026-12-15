@@ -1,0 +1,43 @@
+name: Northstar Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      sha256:
+        description: SHA-256 of the current public Windows installer
+        required: true
+        type: string
+      upgrade_from:
+        description: Archived release slug with an update-capable Windows installer
+        required: true
+        type: string
+      previous_sha256:
+        description: SHA-256 of that archived installer
+        required: true
+        type: string
+      expected_version:
+        description: Expected signed release number after the upgrade
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+      - name: Verify public installers, signed cache handoff and save migration
+        shell: pwsh
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+          EXPECTED: ${{ inputs.sha256 }}
+          OLD: ${{ inputs.upgrade_from }}
+          PREVIOUS: ${{ inputs.previous_sha256 }}
+          VERSION: ${{ inputs.expected_version }}
+          RUST_MIN_STACK: '67108864'
+          CARGO_INCREMENTAL: '0'
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: ./tools/northstar-windows-smoke.ps1

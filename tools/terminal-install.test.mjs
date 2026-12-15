@@ -85,8 +85,12 @@ test('verified install, launcher args, reinstall preservation and corrupt downlo
   }
 });
 
-// A fresh image must retain the public installer, not just an additive overlay.
-test('production image includes the public installer', async () => {
+test('the production site keeps only a 2D redirect for terminal bookmarks', async () => {
   const dockerfile = await readFile(new URL('../Dockerfile', import.meta.url), 'utf8');
-  assert.match(dockerfile, /cp \/source\/web-client\/install\.sh \/out\/web\/install\.sh/);
+  assert.match(dockerfile, /url=\/#play\/2d.*\/tui\/index\.html/);
+  assert.doesNotMatch(dockerfile, /install\.sh|geothite\.wasm|version-tui-bundle|--package geothite/);
+  const stage = await readFile(new URL('./stage-northstar.sh', import.meta.url), 'utf8');
+  assert.match(stage, /http-equiv="refresh" content="0;url=\/#play\/2d".*href="\/#play\/2d".*"\$out\/tui\/index\.html"/);
+  const compose = await readFile(new URL('../docker-compose.production.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(compose, /terminal-distribution|install\.sh|downloads\/terminal/);
 });

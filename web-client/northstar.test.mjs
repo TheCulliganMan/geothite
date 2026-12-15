@@ -130,7 +130,9 @@ test('staging hides missing downloads and preserves a verified set on checksum f
   ], { stdio: 'pipe', env: { ...process.env, CRYSTAL_NORTHSTAR_RELEASE: '1',
     CRYSTAL_NORTHSTAR_UPDATES: updates } });
   assert.throws(() => stageRelease(''), /require signed updates/);
-  writeFileSync(join(root, 'windows.signed'), 'untrusted');
+  for (const platform of ['linux', 'macos', 'windows']) {
+    writeFileSync(join(root, platform + '.signed'), 'untrusted');
+  }
   assert.throws(() => stageRelease(root), /Invalid signature/);
   assert.equal(read('SHA256SUMS.txt'), manifest);
   const release = join(root, 'release');

@@ -42,8 +42,19 @@ class SigningTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.source = self.root / "build"
+        self.source.mkdir()
+        mac_package = updates.INSTALLERS["macos"]
+        (self.source / mac_package).write_bytes(mac_package.encode())
         self.destination = self.root / "updates"
         self.destination.mkdir()
+        self.installers = self.root / "installers"
+        self.installers.mkdir()
+        sums = []
+        for name in updates.INSTALLERS.values():
+            package = self.installers / name
+            package.write_bytes(name.encode())
+            sums.append(f"{updates.sha256(package)}  {name}\n")
+        (self.installers / "SHA256SUMS.txt").write_text("".join(sums))
         self.key = self.root / "key"
         self.public = self.root / "public"
         updates.openssl("genpkey", "-algorithm", "ED25519", "-out", self.key)
@@ -64,7 +75,7 @@ class SigningTests(unittest.TestCase):
         self.addCleanup(fixtures.stop)
 
     def publish(self):
-        updates.publish(self.source, self.destination, self.key, VERSION)
+        updates.publish(self.source, self.destination, self.key, VERSION, self.installers)
 
     def test_signatures_cover_same_version_and_verified_platform_files(self):
         self.publish()
@@ -77,7 +88,9 @@ class SigningTests(unittest.TestCase):
             updates.openssl("pkeyutl", "-verify", "-rawin", "-pubin", "-inkey", self.public,
                             "-keyform", "DER", "-sigfile", signature, "-in", body)
             hashes = [updates.sha256(self.source / name) for name in names]
-            self.assertEqual(json.loads(signed[64:]), dict(version=VERSION, platform=platform, files=hashes))
+            installer = updates.sha256(self.installers / updates.INSTALLERS[platform])
+            self.assertEqual(json.loads(signed[64:]), dict(version=VERSION, platform=platform,
+                                                         files=hashes, installer=installer))
             for digest in hashes:
                 self.assertEqual(updates.sha256(self.destination / digest), digest)
 
@@ -117,6 +130,10 @@ class SigningTests(unittest.TestCase):
     def test_changed_pack_keeps_previous_manifests(self):
         (self.source / updates.FILES["macos"][1]).write_bytes(b"different pack")
         self.assert_rejected("save identity")
+
+    def test_changed_installer_keeps_previous_manifests(self):
+        (self.installers / updates.INSTALLERS["linux"]).write_bytes(b"other build")
+        self.assert_rejected("Installer checksum")
 
     def test_reused_or_unapproved_version_is_rejected(self):
         for version, previous in [(VERSION, VERSION), (VERSION + 1, VERSION - 1)]:

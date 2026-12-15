@@ -1,7 +1,6 @@
 // Stage the three verified desktop packages without copying other games,
 // loose content packs, or the local build tree into the web root.
-import { createHash, createPublicKey, verify } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { checkInstallers, fileHash, installers, readUpdate, release } from './northstar-release.mjs';
 import { copyFile, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
@@ -15,51 +14,63 @@ const manifest = bundle
   : null;
 
 const packages = [
-  [linux, 'Northstar-Linux-x86_64.run', /linux-x86_64\.run$/i],
-  [mac, 'Northstar-macOS.pkg', /macos\.pkg$/i],
-  [windows, 'Northstar-Windows.exe', /windows(-x64)?\.exe$/i],
+  [linux, installers.linux, /linux-x86_64\.run$/i],
+  [mac, installers.macos, /macos\.pkg$/i],
+  [windows, installers.windows, /windows(-x64)?\.exe$/i],
 ];
 const destination = join(site, 'downloads');
 const updates = process.env.CRYSTAL_NORTHSTAR_UPDATES;
 if (process.env.CRYSTAL_NORTHSTAR_RELEASE === '1' && !updates) {
   throw new Error('Desktop releases require signed updates for Linux / Steam Deck, Mac and Windows. Set CRYSTAL_NORTHSTAR_UPDATES.');
 }
-async function stageUpdates(source, output) {
-  const key = createPublicKey({
-    format: 'der', type: 'spki',
-    key: Buffer.from('302a300506032b6570032100930d10b22be07279833860323829f49ff79bd8100b18cc21f09197263a710ff7', 'hex'),
-  });
-  await mkdir(output, { recursive: true });
-  const versions = new Set(), packs = new Set(), blobs = new Set();
-  for (const platform of ['windows', 'linux', 'macos']) {
+async function stageUpdates(source, pending) {
+  const output = join(pending, 'updates');
+  await mkdir(output);
+  const hashes = await checkInstallers(pending);
+  const files = new Set();
+  for (const platform of Object.keys(installers)) {
     const name = platform + '.signed';
     const bytes = await readFile(join(source, name));
-    const body = bytes.subarray(64);
-    if (!verify(null, body, key, bytes.subarray(0, 64))) throw new Error('Invalid signature: ' + name);
-    const release = JSON.parse(body);
-    if (bytes.length > 4096 || release.platform !== platform ||
-        !Number.isSafeInteger(release.version) || !/^[1-9]\d{9}$/.test(String(release.version)) ||
-        !Array.isArray(release.files) ||
-        release.files.length !== (platform === 'macos' ? 5 : 2)) throw new Error('Invalid update: ' + name);
-    versions.add(release.version);
-    packs.add(release.files[1]);
-    for (const digest of release.files) {
-      if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error('Invalid blob name');
-      if (blobs.has(digest)) continue;
-      const path = join(output, digest);
-      await copyFile(join(source, digest), path);
-      const hash = createHash('sha256');
-      for await (const block of createReadStream(path)) hash.update(block);
-      if (hash.digest('hex') !== digest) throw new Error('Invalid update blob: ' + digest);
-      blobs.add(digest);
-    }
+    const update = readUpdate(bytes, platform);
+    if (update.installer !== hashes[platform]) throw new Error('Unsigned installer replacement: ' + platform);
+    for (const digest of update.files) files.add(digest);
     await writeFile(join(output, name), bytes);
   }
-  if (versions.size !== 1 || packs.size !== 1) throw new Error('Mixed desktop releases');
-  if (process.env.NORTHSTAR_RELEASE && !versions.has(Number(process.env.NORTHSTAR_RELEASE))) {
+  if (process.env.NORTHSTAR_RELEASE && Number(process.env.NORTHSTAR_RELEASE) !== release.version) {
     throw new Error('Signed updates do not match NORTHSTAR_RELEASE');
   }
-  return [...blobs, 'windows.signed', 'linux.signed', 'macos.signed'];
+  for (const digest of files) {
+    const path = join(output, digest);
+    await copyFile(join(source, digest), path);
+    if (await fileHash(path) !== digest) throw new Error('Invalid update blob: ' + digest);
+  }
+  return [...files, ...Object.keys(installers).map(platform => platform + '.signed')];
+}
+
+async function stageArchive(pending) {
+  const folder = join('releases', release.previousRelease);
+  const source = process.env.CRYSTAL_NORTHSTAR_PREVIOUS || (bundle && join(bundle, folder));
+  if (!source) throw new Error('Release staging requires the previous verified installer directory');
+  const archive = join(pending, folder);
+  await mkdir(archive, { recursive: true });
+  const files = [...Object.values(installers), 'SHA256SUMS.txt'];
+  for (const name of files) await copyFile(join(source, name), join(archive, name));
+  await checkInstallers(archive, true);
+  const paths = files.map(name => join(folder, name));
+  if (release.previousPack !== release.raw) {
+    const blob = join('updates', release.previousPack);
+    await copyFile(join(source, blob), join(pending, blob));
+    if (await fileHash(join(pending, blob)) !== release.previousPack) {
+      throw new Error('Wrong previous save-migration pack');
+    }
+    paths.push(blob);
+  }
+  for (const directory of ['releases', folder]) {
+    const target = join(destination, directory);
+    await mkdir(target, { recursive: true });
+    if (!(await lstat(target)).isDirectory()) throw new Error('Unexpected release directory: ' + target);
+  }
+  return paths;
 }
 
 // The web root can be staged repeatedly. Publish immutable blobs before the
@@ -98,16 +109,15 @@ try {
       : (await readFile(source + '.sha256', 'utf8')).trim();
     const staged = join(pending, name);
     await copyFile(source, staged);
-    const hash = createHash('sha256');
-    for await (const block of createReadStream(staged)) hash.update(block);
-    const digest = hash.digest('hex');
+    const digest = await fileHash(staged);
     if (checksum !== digest + '  ' + basename(source)) throw new Error(`Checksum mismatch for ${name}`);
     sums.push(digest + '  ' + name + '\n');
   }
   await writeFile(join(pending, 'SHA256SUMS.txt'), sums.join(''));
   const names = [...packages.map(([, name]) => name), 'SHA256SUMS.txt'];
   if (updates) {
-    const files = await stageUpdates(updates, join(pending, 'updates'));
+    const files = await stageUpdates(updates, pending);
+    if (process.env.CRYSTAL_NORTHSTAR_RELEASE === '1') names.push(...await stageArchive(pending));
     await mkdir(join(destination, 'updates'), { recursive: true });
     if (!(await lstat(join(destination, 'updates'))).isDirectory()) {
       throw new Error('Expected a local updates directory');

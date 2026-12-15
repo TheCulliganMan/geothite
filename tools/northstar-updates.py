@@ -26,6 +26,11 @@ FILES = {
         "Resources/Geothite.icns", "_CodeSignature/CodeResources",
     ]],
 }
+INSTALLERS = {
+    "linux": "Northstar-Linux-x86_64.run",
+    "macos": "Northstar-macOS.pkg",
+    "windows": "Northstar-Windows.exe",
+}
 
 
 def openssl(*args):
@@ -122,7 +127,7 @@ def stage_release(source, destination, staging, version):
     return releases
 
 
-def publish(source, destination, key, version):
+def publish(source, destination, key, version, installers):
     if not 1_000_000_000 <= version < 10_000_000_000:
         raise ValueError("Use the ten-digit NORTHSTAR_RELEASE compiled into the game")
     if version != RELEASE["version"] or version <= RELEASE["previousVersion"]:
@@ -134,12 +139,26 @@ def publish(source, destination, key, version):
     actual = {p.relative_to(source).as_posix() for p in app.rglob("*") if p.is_file() or p.is_symlink()}
     if actual != set(FILES["macos"]):
         raise ValueError("Mac signature must cover exactly the shipped app resources")
+    # Bind the exact installer downloads to the same release as automatic
+    # updates. Existing clients ignore the extra signed JSON field.
+    sums = (installers / "SHA256SUMS.txt").read_text().splitlines()
+    hashes = {}
+    for platform, name in INSTALLERS.items():
+        file = installers / name
+        if file.is_symlink() or not file.is_file() or not 0 < file.stat().st_size <= 512 << 20:
+            raise ValueError(f"Invalid installer: {name}")
+        hashes[platform] = sha256(file)
+        if sums.count(f"{hashes[platform]}  {name}") != 1:
+            raise ValueError(f"Installer checksum mismatch: {name}")
+    if len(sums) != len(INSTALLERS) or hashes["macos"] != sha256(source / INSTALLERS["macos"]):
+        raise ValueError("Unmatched installer set")
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
         staging = Path(tmp)
         releases = stage_release(source, destination, staging, version)
         outputs = [(blob, destination / blob.name) for blob in staging.iterdir()]
         for platform, release in releases.items():
+            release["installer"] = hashes[platform]
             body = staging / (platform + ".signed")
             target = destination / body.name
             if target.is_symlink() or (target.exists() and not target.is_file()):
@@ -160,5 +179,6 @@ if __name__ == "__main__":
     parser.add_argument("destination", type=Path)
     parser.add_argument("key", type=Path)
     parser.add_argument("version", type=int)
+    parser.add_argument("--installers", required=True, type=Path)
     args = parser.parse_args()
-    publish(args.source, args.destination, args.key, args.version)
+    publish(args.source, args.destination, args.key, args.version, args.installers)

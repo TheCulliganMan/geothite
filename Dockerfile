@@ -1,112 +1,74 @@
-FROM node:24-bookworm-slim AS ascii
-WORKDIR /ascii
-COPY tools/tui-ascii/package.json tools/tui-ascii/package-lock.json ./
-RUN npm ci --ignore-scripts --no-audit --no-fund
-COPY tools/stage-northstar-icons.mjs tools/
-COPY web-client/northstar/icon.svg web-client/northstar/
-RUN node tools/stage-northstar-icons.mjs /icons
-
+# syntax=docker/dockerfile:1
 FROM rust:1.99.0-bookworm AS build
-WORKDIR /source
-
 RUN rustup target add wasm32-unknown-unknown \
     && cargo install wasm-bindgen-cli --version 0.2.129 --locked
 
 WORKDIR /source/rust
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
-COPY .cargo ./.cargo
+COPY .cargo/config.toml .cargo/config.toml
 COPY crates ./crates
-COPY assets ./assets
-COPY art/battles/arena-palettes.json ./art/battles/arena-palettes.json
 COPY modpacks/modern-move-split/data.json ./modpacks/modern-move-split/data.json
 COPY modpacks/all-pokemon/encounters.json ./modpacks/all-pokemon/encounters.json
-COPY modpacks/voxel-view/profiles.json ./modpacks/voxel-view/profiles.json
-COPY modpacks/flygon/operant.json ./modpacks/flygon/operant.json
-# Authored JSON inputs are included by the shared Rust libraries. The context
-# allowlist excludes artwork and generated content from this directory.
-COPY planning ./planning
+COPY planning/minnesota ./planning/minnesota
 ARG CARGO_BUILD_JOBS=2
-ARG CRYSTAL_RENDER_FEATURES=fullscreen-scaling,voxel-view,location-tester,terrain-worker-qa,actor-worker-qa
-# Keep dependency and target caches across source edits. Run from the workspace
-# so Cargo reads its WASM target configuration.
-# Git archive mtimes can predate cached artifacts; refresh workspace inputs so
-# Cargo cannot combine a new crate with an old dependency from another release.
+# Refresh archived source timestamps before reusing Cargo's target cache.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
     --mount=type=cache,target=/source/rust/target,sharing=locked \
     find crates -type f -exec touch {} + \
     && cargo build --locked --release --package crystal-web-server --bin crystal-web-server \
-    && cargo build --locked --profile web-release --package crystal-terrain-worker \
-        --package crystal-actor-worker --target wasm32-unknown-unknown \
-    && cargo build --locked --profile web-release --package crystal-bevy \
-        --bin crystal-bevy --features "$CRYSTAL_RENDER_FEATURES" --target wasm32-unknown-unknown \
-    && mkdir -p /out/web/flygon /out/web/tui \
-    && wasm-bindgen --target web --no-typescript --out-dir /out/web --out-name crystal-bevy \
-        target/wasm32-unknown-unknown/web-release/crystal-bevy.wasm \
-    && cargo build --locked --profile web-release --package crystal-bevy \
-        --bin crystal-bevy --features "$CRYSTAL_RENDER_FEATURES,browser-webgpu" --target wasm32-unknown-unknown \
-    && wasm-bindgen --target web --no-typescript --out-dir /out/web --out-name crystal-bevy-webgpu \
-        target/wasm32-unknown-unknown/web-release/crystal-bevy.wasm \
-    && wasm-bindgen --target web --no-typescript --out-dir /out/web --out-name crystal-terrain-worker \
-        target/wasm32-unknown-unknown/web-release/crystal_terrain_worker.wasm \
-    && wasm-bindgen --target web --no-typescript --out-dir /out/web --out-name crystal-actor-worker \
-        target/wasm32-unknown-unknown/web-release/crystal_actor_worker.wasm \
+    && cargo build --locked --profile web-release --package crystal-bevy --bin crystal-bevy \
+        --no-default-features --features fullscreen-scaling --target wasm32-unknown-unknown \
     && cargo rustc --locked --profile web-release --package crystal-audio --lib --crate-type cdylib \
         --features browser-synth --target wasm32-unknown-unknown \
-    && cargo build --locked --profile web-release --package crystal-flygon --lib --target wasm32-unknown-unknown \
-    && cargo build --locked --profile web-release --package geothite --lib --target wasm32-unknown-unknown \
-    && wasm-bindgen --target web --no-typescript --out-dir /out/web/tui --out-name geothite \
-        target/wasm32-unknown-unknown/web-release/geothite.wasm \
-    && cargo run --locked --release -p crystal-voxel-view --bin bundle_open_models -- assets/open-models /out/web/open-models.json \
-    && cargo run --locked --release -p crystal-voxel-view --bin bundle_open_people -- assets/open-models /out/web/open-people.json \
+    && mkdir -p /out/web \
     && cp target/release/crystal-web-server /out/crystal-web-server \
-    && wasm-bindgen --target web --no-typescript --out-dir /out/web --out-name crystal-audio \
-        target/wasm32-unknown-unknown/web-release/crystal_audio.wasm \
-    && wasm-bindgen --target web --no-typescript --out-dir /out/web/flygon \
-        target/wasm32-unknown-unknown/web-release/crystal_flygon.wasm \
-    && wasm-bindgen --target web --no-typescript --out-dir /out/web/tui \
-        target/wasm32-unknown-unknown/web-release/geothite.wasm \
-    && gzip -9 -k /out/web/crystal-audio_bg.wasm \
-    && gzip -9 -k /out/web/crystal-bevy_bg.wasm
+    && wasm-bindgen --target web --no-typescript --remove-name-section --out-dir /out/web --out-name crystal-bevy \
+        target/wasm32-unknown-unknown/web-release/crystal-bevy.wasm \
+    && wasm-bindgen --target web --no-typescript --remove-name-section --out-dir /out/web --out-name crystal-audio \
+        target/wasm32-unknown-unknown/web-release/crystal_audio.wasm
 
-# Page, audio, and pack updates do not invalidate the Rust compilation layer.
-COPY web-client /source/web-client
-COPY --from=ascii /icons/ /out/web/
-COPY --from=ascii /ascii/node_modules/ascii.rest/dist/mount.js /out/web/tui/ascii-mount.js
-COPY --from=ascii /ascii/node_modules/ascii.rest/LICENSE /out/web/tui/ASCII-LICENSE.txt
-COPY tools/version-tui-bundle.sh /source/version-tui-bundle.sh
-COPY tools/version-browser-bundle.sh /source/version-browser-bundle.sh
-COPY tools/version-tui-bundle.sh /source/version-tui-bundle.sh
-COPY --from=ascii /ascii/node_modules/ascii.rest/dist/mount.js /out/web/tui/ascii-mount.js
-COPY --from=ascii /ascii/node_modules/ascii.rest/LICENSE /out/web/tui/ASCII-LICENSE.txt
-# Supply this ignored file locally; see docs/game-content.md.
-COPY --from=game_content /core-modular.browser.crystalpack /out/web/core-modular.browser.crystalpack
-COPY modpacks/flygon /source/flygon-config
-RUN cp /source/web-client/install.sh /out/web/install.sh \
-    && cp /source/web-client/index.html /out/web/ \
-    && cp /source/web-client/audio-unlock.js /out/web/ \
-    && cp /source/web-client/*.js /source/web-client/*.css /out/web/ \
-    && gzip -9 -k /out/web/core-modular.browser.crystalpack \
-    && cp /source/web-client/flygon* /out/web/ \
-    && for source in /source/flygon-config/*.json; do cp "$source" "/out/web/flygon-$(basename "$source")"; done \
-    && cp /source/flygon-config/ATTRIBUTION.md /out/web/FLYGON-ATTRIBUTION.md \
-    && cp /source/flygon-config/README.md /out/web/FLYGON.md \
-    && printf '{"local_clock":false,"live_view":false}\n' > /out/web/flygon-dev.json \
-    && cp /source/web-client/tui/* /out/web/tui/ \
-    && sh /source/version-tui-bundle.sh /out/web/tui \
-    && sh /source/version-browser-bundle.sh /out/web
+FROM node:24-bookworm-slim AS site
+WORKDIR /source
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY web-client ./web-client
+COPY crates/crystal-assets/examples/sound_explorer/ ./crates/crystal-assets/examples/sound_explorer/
+COPY tools/stage-northstar.sh tools/stage-northstar-*.mjs tools/clean-northstar-web.mjs \
+    tools/version-browser-bundle.sh tools/northstar-release.json tools/northstar-release.mjs ./tools/
+# Git for Windows may have checked the shell scripts out with CRLF.
+RUN sed -i 's/\r$//' tools/stage-northstar.sh tools/version-browser-bundle.sh
+COPY --from=build /out/web/ /out/web/
+
+# BuildKit mounts external inputs read-only. Only the checked site and the
+# standard pack used by the Rust server enter the runtime image.
+ENV CRYSTAL_NORTHSTAR_RELEASE=1 \
+    CRYSTAL_NORTHSTAR_2D=1 \
+    CRYSTAL_NORTHSTAR_DOWNLOADS=/content/downloads \
+    CRYSTAL_NORTHSTAR_UPDATES=/content/downloads/updates
+RUN --mount=type=bind,from=game_content,target=/packs \
+    --mount=type=bind,from=northstar_content,target=/content \
+    set -eu; \
+    edition="$(node -p 'require("./tools/northstar-release.json").edition')"; \
+    NORTHSTAR_RELEASE="$(node -p 'require("./tools/northstar-release.json").version')"; \
+    export NORTHSTAR_RELEASE CRYSTAL_PACK="/packs/$edition.crystalpack" CRYSTAL_HOSTED_PACK="/packs/$edition.hosted.crystalpack"; \
+    cp "$CRYSTAL_PACK" /out/web/core-modular.browser.crystalpack; \
+    gzip -n -9 -k /out/web/core-modular.browser.crystalpack; \
+    cp web-client/index.html web-client/*.js web-client/*.css /out/web/; \
+    sh tools/stage-northstar.sh /content/northstar /out/web; \
+    grep -Fq 'url=/#play/2d' /out/web/tui/index.html; \
+    sh tools/version-browser-bundle.sh /out/web; \
+    node tools/northstar-release.mjs check /out/web
 
 FROM gcr.io/distroless/cc-debian12:nonroot AS runtime
-
 COPY --from=build /out/crystal-web-server /usr/local/bin/crystal-web-server
-COPY --from=build --chown=65532:65532 /out/web /srv/crystal/web
+COPY --from=site --chown=65532:65532 /out/web /srv/crystal/web
 COPY --chown=65532:65532 docker/runtime-data /srv/crystal/data
-
 ENV CRYSTAL_HOST=0.0.0.0 \
     CRYSTAL_PORT=8080 \
     CRYSTAL_WEB_ROOT=/srv/crystal/web \
+    CRYSTAL_DATA_DIR=/srv/crystal/data \
     CRYSTAL_PACK_DIR=/srv/crystal/packs
-
 EXPOSE 8080
 USER nonroot:nonroot
 ENTRYPOINT ["/usr/local/bin/crystal-web-server"]
