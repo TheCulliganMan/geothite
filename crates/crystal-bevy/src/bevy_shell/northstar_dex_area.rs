@@ -114,12 +114,19 @@ pub(super) fn render(s: &RuntimeShellSnapshot, shell: &BevyRuntimeShell) -> Resu
         lcd.text(6, 108, &site.name.to_ascii_uppercase(), CREAM)?;
         let time = site.availability();
         // Even SUPER ROD SWARM and MORN/NIGHT fit on one line.
-        let inset = if site.method.len() + time.len() > 24 {
+        let inset = if site.method.len() + time.len() + usize::from(site.chance.is_some()) * 4 > 24
+        {
             2
         } else {
             6
         };
         lcd.text(inset, 120, &site.method, CINNAMON)?;
+        if let Some(chance) = site.chance {
+            let odds = format!("{chance}%");
+            let end = 160 - inset - 6 * time.len();
+            let start = inset + 6 * site.method.len();
+            lcd.text((start + end - 6 * odds.len()) / 2, 120, &odds, LAKE)?;
+        }
         lcd.text(160 - inset - 6 * time.len(), 120, time, LAKE)?;
         let hint = if controls.regional_areas.len() > 1 {
             "^v SITE  SEL HERE"
@@ -148,6 +155,9 @@ pub(super) fn lines(s: &RuntimeShellSnapshot, shell: &BevyRuntimeShell) -> Resul
         ));
         rows.push(area.name.clone());
         rows.push(area.method.clone());
+        if let Some(chance) = area.chance {
+            rows.push(format!("{chance}% OF ENCOUNTERS"));
+        }
         rows.push(area.availability().into());
         if controls.regional_areas.len() > 1 {
             rows.push("Up/Down site".into());

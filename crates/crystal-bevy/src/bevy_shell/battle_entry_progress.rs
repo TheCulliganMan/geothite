@@ -4041,7 +4041,7 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
     runtime_shell.move_learn_forget_menu_open.hash(&mut hasher);
     hash_menu_cursor(&mut hasher, &runtime_shell.battle_action_cursor);
     hash_menu_cursor(&mut hasher, &runtime_shell.battle_move_cursor);
-    runtime_shell.battle_tactics_open.hash(&mut hasher);
+    runtime_shell.battle_tactics.hash(&mut hasher);
     runtime_shell.battle_move_swap_origin.hash(&mut hasher);
     hash_menu_cursor(&mut hasher, &runtime_shell.battle_shift_prompt_cursor);
     hash_menu_cursor(&mut hasher, &runtime_shell.battle_faint_prompt_cursor);

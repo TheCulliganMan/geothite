@@ -13,21 +13,24 @@ have inscriptions, even before they light.
 | Rochester | Beat Tavel at the gate, then race Elvik on the east stairs. Varel opens the center return. |
 | Mankato | Climb the quarry stairs, drop into the pit and earn the east ascent. The ledges lead back to the lobby. |
 | Minneapolis | Power the west feeder to cross the mill. Leave both feeds live for the bridge to Avrin. |
-| St. Paul | Take the lifts to the archive and workshop. Both votes open the council floor. |
+| St. Paul | Win one battle. Earn the other wing’s vote by winning there or passing its wall test. |
 | St. Cloud | Beat Wyrel, ride the low fan east and defeat Hallen to lower the catwalk. |
-| Brainerd | Win on both banks to reveal the shallows to Sivren and unlock a heal. |
-| Bemidji | Beat both keepers and Brindel among the apple trees. Cut through the north hedge and unlock a direct return after Orlis. |
+| Brainerd | Win on one bank and return the float, or win on both banks for a heal. |
+| Bemidji | Beat both keepers and tend the plant at the Sun or beat Brindel. Only Brindel opens the shortcut. |
 | Duluth | Use the rough ice to change direction. Wins over Livra, Tordel and Anver raise a stop on the upper rink. Norek opens the west chute. |
 
 [halls.json](halls.json) uses hexadecimal block IDs. Each block is two
 walking steps square. Actor coordinates and the drawings in
 [hall-inlays.json](hall-inlays.json) use individual steps from the top left.
 The builder checks each floor drawing against collision and moving gates.
-[teams.json](teams.json) sets the 18 required trainer parties. Every leader
-checks every trainer win again when challenged. An existing badge still
-grants access to the TM and rematches on an imported save.
+[teams.json](teams.json) sets the 18 trainer parties. The final
+[course scripts](../../../crates/crystal-assets/src/northstar_polish/world/halls.rs)
+add held items and the alternate qualifications. Leaders and gates share
+the same check. Only trainer victories light their marks. An existing
+badge still grants access to the TM and rematches on an imported save.
 Edit the `gym_halls_dialogue` section in [story.json](../story.json) for
-the guides, trainers, leaders, wall marks, controls and city signs.
+the base guides, trainers, leaders, wall marks, controls and city signs.
+The new wall tests and their directions use `polish_world_dialogue`.
 
 ### Build and inspect the halls
 

@@ -8,7 +8,7 @@ use crystal_assets::northstar_friend::{
 };
 
 use super::Landscape::{City, Farm, Harbor, Pines, Rail, Stars};
-use super::{Entry, TRIPS, Trip, dispatch, first_steps, note, trail};
+use super::{Entry, Road, TRIPS, Town, Trip, dispatch, first_steps, note_at, trail};
 
 const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
 const TITLE: &str = "EVENT_MN_LEAGUE_CHAMPION";
@@ -29,7 +29,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
     }
     if !has(RESTORED) && has("EVENT_MN_LIGHTHOUSE_SIGNAL") {
         if !has("EVENT_MN_SURVEY_CHIEF_DEFEATED") {
-            return note(
+            return note_at(
+                Town("BOUNDARY WATERS"),
                 Harbor,
                 "IVY NEEDS HELP",
                 [
@@ -41,7 +42,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             );
         }
         if !has("EVENT_MN_ARC_LINK_SENT") {
-            return note(
+            return note_at(
+                Town("BOUNDARY WATERS"),
                 Harbor,
                 "RESCUE BOAT",
                 [
@@ -53,7 +55,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             );
         }
         if !has("EVENT_MN_REED_BOUNDARY_DEFEATED") {
-            return note(
+            return note_at(
+                Town("BOUNDARY WATERS"),
                 Harbor,
                 "THE INTAKE",
                 [
@@ -95,7 +98,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         return dispatch(flags, true);
     }
     if !has("EVENT_MN_COURIER_DEFEATED") {
-        return note(
+        return note_at(
+            Town("ST PAUL"),
             City,
             "THE RING STAMP",
             [
@@ -107,7 +111,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         );
     }
     if !has("EVENT_MN_REED_STPAUL_DEFEATED") {
-        return note(
+        return note_at(
+            Town("ST PAUL"),
             City,
             "UNION DEPOT",
             [
@@ -119,7 +124,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         );
     }
     if !has("EVENT_MN_DEEP_BORE_MANIFEST_READ") {
-        return note(
+        return note_at(
+            Town("ST PAUL"),
             City,
             "MINA'S DATE",
             [
@@ -131,7 +137,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         );
     }
     if !has("EVENT_MN_REED_WORKER_RELEASED") {
-        return note(
+        return note_at(
+            Town("ST CLOUD"),
             Rail,
             "WHO WAS ON THE LIFT?",
             [
@@ -143,7 +150,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         );
     }
     if has("EVENT_MN_SURVEY_PROVEN") {
-        return note(
+        return note_at(
+            Town("BEMIDJI"),
             Pines,
             "THE LAST SIGNATURE",
             [
@@ -155,7 +163,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         );
     }
     if has("EVENT_MN_HEADWATERS_READING") {
-        return note(
+        return note_at(
+            Town("BEMIDJI"),
             Pines,
             "TWO LAKES",
             if has("EVENT_MN_PRAIRIE_NOTEBOOK") {
@@ -176,7 +185,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         );
     }
     if !has("EVENT_MN_BRAINERD_REPORT") && !badges[5] {
-        return note(
+        return note_at(
+            Town("BRAINERD"),
             Pines,
             "THE LAKE BADGE",
             [
@@ -188,7 +198,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         );
     }
     if has("EVENT_MN_BRAINERD_REPORT") {
-        note(
+        note_at(
+            Town("LAKE ITASCA"),
             Pines,
             "AT THE HEADWATERS",
             [
@@ -199,7 +210,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             ],
         )
     } else {
-        note(
+        note_at(
+            Town("BRAINERD"),
             Pines,
             "TWO REPORTS",
             [
@@ -224,7 +236,8 @@ fn rescue(flags: &BTreeSet<String>) -> Entry {
     {
         dispatch(flags, true)
     } else {
-        note(
+        note_at(
+            Town("MINNEAPOLIS"),
             City,
             "WHERE IS ELLIS?",
             [
@@ -395,6 +408,7 @@ fn poster(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     };
     Trip {
+        destination: Town("MINNEAPOLIS"),
         view: City,
         title: "A PAINTED ENCORE",
         flag: Some(gift),
@@ -434,6 +448,7 @@ fn rubbing(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     };
     Trip {
+        destination: Town("ST PAUL"),
         view: City,
         title: "TWO LOST VOWELS",
         flag: Some(gift),
@@ -473,6 +488,7 @@ fn canoe(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     };
     Trip {
+        destination: Town("DULUTH"),
         view: Harbor,
         title: "A CEDAR RIB",
         flag: Some(gift),
@@ -575,6 +591,7 @@ fn garden(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     };
     Trip {
+        destination: Town("MANKATO"),
         view: Farm,
         title: "THE PRAIRIE LAB",
         flag: Some(if has("EVENT_MN_PRAIRIE_SEED") {
@@ -629,6 +646,7 @@ fn loon(flags: &BTreeSet<String>, pack: &str) -> Trip {
         ]
     };
     Trip {
+        destination: Town("LEECH LAKE"),
         view: Pines,
         title: "LEECH LAKE LOOBIT",
         flag: Some("EVENT_MN_LOON_CHARM"),
@@ -689,6 +707,7 @@ fn mill(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     };
     Trip {
+        destination: Town("GRAND RAPIDS"),
         view: Rail,
         title: "THE MILL BELL",
         flag: Some(if has("EVENT_MN_MILL_COAT") {
@@ -769,6 +788,15 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     };
     Trip {
+        destination: if has(TITLE) || has(RESTORED) || has("EVENT_MN_CASEY_HORN") {
+            Town("ELY")
+        } else if has("EVENT_MN_GYM_7_DEFEATED") || has("EVENT_MN_CASEY_PIER") {
+            Town("GRAND MARAIS")
+        } else if has("EVENT_MN_GYM_4_DEFEATED") || has("EVENT_MN_CASEY_HILL") {
+            Town("BRAINERD")
+        } else {
+            Town("MANKATO")
+        },
         view: Stars,
         title: "CASEY ON THE ROAD",
         flag: Some("EVENT_MN_ELY_CHEER"),
@@ -840,6 +868,7 @@ fn derby(flags: &BTreeSet<String>, pack: &str) -> Trip {
         ]
     };
     Trip {
+        destination: Town("MILLE LACS"),
         view: Harbor,
         title: "MILLE LACS DERBY",
         flag: Some("EVENT_MN_LAKE_RIBBON"),
@@ -896,6 +925,19 @@ fn carvings(flags: &BTreeSet<String>, pack: &str) -> Trip {
         ]
     };
     Trip {
+        destination: if !received
+            && flags.contains("EVENT_MN_GYM_7_DEFEATED")
+            && !flags.contains("EVENT_MN_CANOE_ITASCA")
+        {
+            Town("LAKE ITASCA")
+        } else if !received
+            && flags.contains("EVENT_MN_CANOE_ITASCA")
+            && !flags.contains("EVENT_MN_CANOE_MILLE")
+        {
+            Town("MILLE LACS")
+        } else {
+            Town("BEMIDJI")
+        },
         view: Pines,
         title: "TWO CARVINGS",
         flag: Some("EVENT_MN_CANOE_LENS"),
@@ -927,6 +969,7 @@ fn granite(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     };
     Trip {
+        destination: Road(17),
         view: Pines,
         title: "GRANITE DEN",
         flag: Some("EVENT_MN_GRANITE_CLAW"),

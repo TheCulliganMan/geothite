@@ -1,6 +1,131 @@
 {
   "schema_version": 1,
   "title": "The Northstar Survey",
+  "polish_battle_dialogue": {
+    "MnR01C00R00": {
+      "MN_R01_T03Seen": [
+        ["I'm PAT. See this", "knot in my laces?"],
+        ["TESSLARV did it", "with STRING SHOT."],
+        ["Try racing her", "like this!"]
+      ],
+      "MN_R01_T03Won": [
+        ["You got past her!", "Can you get this"],
+        ["knot out too?"]
+      ],
+      "MN_R01_T03ReturnText": [
+        ["STRING SHOT cuts", "your SPEED."],
+        ["Switch partners", "to shake it off."],
+        ["I brought a spare", "pair of shoes."]
+      ],
+      "MN_R01_T03AfterVisit0Text": [
+        ["TESSLARV saw your", "photo in the news."],
+        ["She tied a bow", "on the frame."]
+      ]
+    },
+    "MnRochesterGym": {
+      "MN_GYM_1_TRAINER_1Seen": [
+        ["TAVEL: On three,", "CURDLET. One..."],
+        ["CURDLET, I said", "THREE!"]
+      ],
+      "MN_GYM_1_TRAINER_1AfterText": [
+        ["TAVEL: Both my", "pals know DEFENSE"],
+        ["CURL. It softens", "physical hits."],
+        ["Try a special move", "like EMBER."],
+        ["Both stairs open!", "Race ELVIK on"],
+        ["the right before", "you face VAREL."]
+      ],
+      "MN_GYM_1_TRAINER_1AfterVisit0Text": [
+        ["TAVEL: On three!", "CURDLET waits."],
+        ["TAVEL: He's still", "waiting. We can do"],
+        ["this all day now."]
+      ],
+      "MN_GYM_1_TRAINER_2AfterVisit0Text": [
+        ["ELVIK: TAVEL got", "CURDLET to wait."],
+        ["Now PIPBOOM won't", "go till he hears"],
+        ["somebody else get", "a head start."]
+      ]
+    },
+    "MnMinneapolis": {
+      "MN_MP_SOUTH_PARK_GUIDEText": [
+        ["South bridge to", "the GYM."],
+        ["I train new pals", "with the cyclists."],
+        ["One level above", "the foe? Half EXP."],
+        ["My little ones get", "their full share."]
+      ]
+    },
+    "MnStPaulUnionDepot": {
+      "MnArcSPBattleText": [
+        ["REED: Expecting", "CROOKIT again?"],
+        ["WRIGGLET, make it", "rain on this lot!"]
+      ]
+    },
+    "MnMississippiLowerWoodsC00R01": {
+      "MN_RIVER_LOWER_BANK_FISHERReturnText": [
+        ["At dusk I see", "MAYQUIP skimming"],
+        ["the water. Try", "SURF at night."],
+        ["Look up first.", "That oak still has"],
+        ["my last hook."]
+      ]
+    },
+    "MnMississippiConfluenceC01R00": {
+      "MN_RIVER_CONFLUENCE_FISHERReturnText": [
+        ["See that silver", "flash in the silt?"],
+        ["Try a SUPER ROD", "here by day."],
+        ["CRAPPELLER spins", "up its own cover."]
+      ]
+    },
+    "MnMississippiUpstreamWoodsC00R02": {
+      "MN_RIVER_UPSTREAM_BANK_FISHERReturnText": [
+        ["I hooked a", "LATCHUSK here at"],
+        ["night. Bent my", "SUPER ROD!"],
+        ["Want one? Try the", "house above the"],
+        ["lake deck on PINE", "COUNTRY RD, south"],
+        ["of BRAINERD."]
+      ]
+    },
+    "MnLeagueLobby": {
+      "MnElyDefendTitleText": [
+        ["REGISTRAR: Welcome", "back, CHAMPION!"],
+        ["New teams today.", "FERN opens at"],
+        ["Lv.56. CASEY goes", "up to Lv.63."],
+        ["No nurse inside.", "If you lose or"],
+        ["return here, you", "start over."],
+        ["Sign you in?"]
+      ]
+    },
+    "MnLeagueRoom1": {
+      "MnLeagueRoom1RematchText": [
+        ["FERN: Saw that", "nod, CHAMPION."],
+        ["Watch HATCHRUSH.", "She can pass her"],
+        ["speed to someone", "twice her size!"]
+      ]
+    },
+    "MnLeagueRoom3": {
+      "MnLeagueRoom3RematchText": [
+        ["VEIL: She knows", "your steps now."],
+        ["Hear that soft", "hoot?"],
+        ["Last time I did,", "I woke up an hour"],
+        ["later on my feet."]
+      ]
+    },
+    "MnLeagueRoom4": {
+      "MnLeagueRoom4RematchText": [
+        ["HALDEN: Worked out", "our plan in the"],
+        ["canoe. First came", "the rain."],
+        ["Then the thunder.", "Then a very fast"],
+        ["paddle home!"]
+      ]
+    },
+    "MnLeagueChampion": {
+      "MnLeagueChampionRematchText": [
+        ["CASEY: Remember", "that hill?"],
+        ["WAYWOLF beat me", "up it today."],
+        ["Came back down", "with my hat."],
+        ["I was wearing it", "when we started."],
+        ["Ready for our", "title rematch?"]
+      ]
+    }
+  },
   "current_battles": {
     "MnMinneapolis": {
       "MN_MP_PARK_WITNESSText": [
@@ -89679,6 +89804,253 @@
     }
   }
 ,
+  "polish_world_dialogue": {
+    "MnMinneapolisDispatcherHouse": {
+      "MnJoCargoText": [
+        ["JO: Eighteen calls", "from Mom?"],
+        ["I stopped at ten.", "Then I started"],
+        ["counting trains."]
+      ],
+      "MnJoOperationsText": [
+        ["JO: VOSS told them", "to say ELLIS left"],
+        ["by train? I sat", "on that bench"],
+        ["till the last one", "came back."]
+      ],
+      "MnJoRecordsText": [
+        ["JO: They cut out", "the address?"],
+        ["I'll walk ADA", "home tonight."]
+      ],
+      "MnJoMaintenanceText": [
+        ["JO: Twelve badges,", "one number."],
+        ["We thought it was", "one man working"],
+        ["a very long shift."]
+      ],
+      "MnJoTransferText": [
+        ["JO: I asked TESS", "to look for him."],
+        ["That was all it", "took to lock her"],
+        ["up beside him?"]
+      ],
+      "MnJoRelayText": [
+        ["JO: ELLIS kept", "saying the medic"],
+        ["must have had a", "worse call."],
+        ["Nobody even sent", "for one."]
+      ],
+      "MnJoCallsText": [
+        ["JO spreads your", "six notes across"],
+        ["the kitchen table.", "She dials."],
+        ["JO: It's me. I", "have the names."],
+        ["A voice answers.", "Then another."],
+        ["ELLIS pulls up a", "chair and starts"],
+        ["calling families", "from his phone."]
+      ]
+    },
+    "MnR02ToolShed": {
+      "MN_R02_TOOL_KEEPERFieldHMGivenText": [
+        ["Here's HM CUT."],
+        ["Keep it in PACK.", "Face a small tree"],
+        ["and press A. Any", "fit partner can"],
+        ["help. Save those", "four move slots!"]
+      ],
+      "MN_R02_TOOL_KEEPERText": [
+        ["PRAIRIE BADGE", "and HM CUT?"],
+        ["Face a small tree", "and press A."],
+        ["A fit partner can", "help without"],
+        ["learning CUT."]
+      ]
+    },
+    "MnLeagueLobby": {
+      "MnElyMissingBadge7Text": [
+        ["REGISTRAR: Win", "PINE in BEMIDJI."],
+        ["The GYM guide", "has HM CUT."],
+        ["Face a small tree", "and press A."]
+      ]
+    },
+    "MnStPaulGym": {
+      "MnStPaulGymGuideText": [
+        ["GUIDE: Win one", "vote in battle."],
+        ["Left lift, BELVA.", "BUG and STEEL."],
+        ["Right lift, ORVEN.", "ICE and STEEL."],
+        ["Your first vote", "picks BRANNIC's"],
+        ["lead. For vote", "two, battle or"],
+        ["solve the other", "wing's wall test."]
+      ],
+      "MnStPaulGymProgressArchiveText": [
+        ["GUIDE: BELVA voted", "first. BUG/STEEL"],
+        ["opens. Right lift", "to the workshop."],
+        ["Try the STAR on", "the east wall or"],
+        ["battle ORVEN."]
+      ],
+      "MnStPaulGymProgressWorkshopText": [
+        ["GUIDE: ORVEN voted", "first. ICE/STEEL"],
+        ["opens. Left lift", "to the archive."],
+        ["Try the MOON north", "of the lift or"],
+        ["battle BELVA."]
+      ],
+      "MnStPaulGymCourtRequirementsText": [
+        ["BRANNIC: Two votes", "for a hearing!"],
+        ["Win one in battle.", "In the other wing,"],
+        ["win a match or", "try the wall test."]
+      ],
+      "MnMoonQuestionText": [
+        ["Eight rails fit", "the new lifts."],
+        ["Two per lift. How", "many lifts?"]
+      ],
+      "MnMoonMissText": [
+        ["One lift takes a", "pair of rails."],
+        ["Count each pair", "only once."]
+      ],
+      "MnMoonPassText": [
+        ["Four lifts, eight", "rails. You even"],
+        ["left one spare!", "The MOON votes"],
+        ["yes. The center", "gates rise."]
+      ],
+      "MnStarQuestionText": [
+        ["Tap the rails.", "A loose one gives"],
+        ["a dull thud.", "From left to"],
+        ["right, you hear", "TING! TING! THUD!"],
+        ["Which one needs", "a wrench?"]
+      ],
+      "MnStarMissText": [
+        ["That rail rings", "like a bell."],
+        ["Try the dull one."]
+      ],
+      "MnStarPassText": [
+        ["One tight turn.", "TING! TING! TING!"],
+        ["The STAR votes", "yes. The center"],
+        ["gates rise."]
+      ]
+    },
+    "MnBrainerd": {
+      "MN_BRAINERD_GYM_SIGNText": [
+        ["BRAINERD GYM", "GULL LAKE BEACH"],
+        ["SIVREN / WATER", "LAKE BADGE"],
+        ["Ace Lv. 35"],
+        ["Win once. Then win", "again or bring"],
+        ["the red float in."]
+      ]
+    },
+    "MnBrainerdGym": {
+      "MnBrainerdGymGuideText": [
+        ["GUIDE: Beat LORLA", "west or BRAVEL"],
+        ["east. Then choose."],
+        ["Win on both banks", "and I'll heal"],
+        ["your team. Or read", "both buoys and"],
+        ["call YODELOON to", "fetch a red float."],
+        ["Either way, wade", "north to SIVREN."],
+        ["Need a Grass type?", "Try REEDRAFT on"],
+        ["ROUTE 7 by day."]
+      ],
+      "MnBrainerdGymCourtRequirementsText": [
+        ["SIVREN: Pick a", "shore. Win there."],
+        ["Then beat the", "other trainer or"],
+        ["bring the red", "float back."]
+      ],
+      "MnBrainerdShoreEastText": [
+        ["GUIDE: West buoy's", "lit! Try BRAVEL"],
+        ["on the east bank", "or check both"],
+        ["buoys to call", "YODELOON."]
+      ],
+      "MnBrainerdShoreWestText": [
+        ["GUIDE: East buoy's", "lit! Try LORLA"],
+        ["on the west bank", "or check both"],
+        ["buoys to call", "YODELOON."]
+      ],
+      "MnShoreFloatOnlyText": [
+        ["GUIDE: There's the", "float! Wade north"],
+        ["to SIVREN. Win on", "both banks if you"],
+        ["want a free heal."]
+      ],
+      "MN_GYM_6_TRAINER_1AfterText": [
+        ["LORLA: BRAVEL's", "on the east bank."],
+        ["Beat him or check", "both buoys to"],
+        ["call YODELOON.", "Watch out for"],
+        ["SIVREN's rain!"]
+      ],
+      "MN_GYM_6_TRAINER_2AfterText": [
+        ["BRAVEL: Try LORLA", "on the west bank."],
+        ["Or read the buoys", "to call YODELOON."],
+        ["Either way, it's", "a short wade to"],
+        ["SIVREN."]
+      ],
+      "MnFloatDarkText": [
+        ["A red cord slips", "under the water."],
+        ["The tag reads", "WIN ON ONE BANK."],
+        ["Try LORLA west or", "BRAVEL east."]
+      ],
+      "MnFloatFoundText": [
+        ["DING! TAP! TAP!", "YODELOON slides"],
+        ["the float onto", "the sand."],
+        ["A shiny ring", "hangs underneath."],
+        ["BRAVEL: My float!", "Keep the ring!"],
+        ["The sandbar is", "open to SIVREN."]
+      ]
+    },
+    "MnBemidjiGym": {
+      "MnGardenCutText": [
+        ["GUIDE: HM CUT!", "Keep it in PACK."],
+        ["A fit partner can", "help. No need to"],
+        ["teach the move.", "Face a hedge and"],
+        ["press A."]
+      ],
+      "MnGardenForkText": [
+        ["GUIDE: HM CUT in", "PACK? Press A at"],
+        ["each hedge. Take", "on MOSLEN west"],
+        ["and ELVREN north.", "Then face BRINDEL"],
+        ["for a shortcut or", "try the SUN on"],
+        ["the west wall by", "the entrance."]
+      ],
+      "MnGardenBrindelText": [
+        ["GUIDE: BRINDEL's", "west of MOSLEN."],
+        ["Beat him for a", "shortcut or try"],
+        ["the SUN on the", "west lobby wall."]
+      ],
+      "MnGardenLeaderText": [
+        ["GUIDE: You're in!", "Take the path"],
+        ["past the north", "tree. ORLIS is"],
+        ["above ELVREN."]
+      ],
+      "MnBemidjiGymCourtRequirementsText": [
+        ["ORLIS: Beat MOSLEN", "and ELVREN."],
+        ["Then try the SUN", "by the door or"],
+        ["beat BRINDEL in", "the west bed."]
+      ],
+      "MN_GYM_7_TRAINER_1AfterText": [
+        ["MOSLEN: ELVREN's", "up north. Once"],
+        ["you beat us both,", "try the SUN by"],
+        ["the door or face", "BRINDEL here."]
+      ],
+      "MN_GYM_7_TRAINER_2AfterText": [
+        ["ELVREN: MOSLEN", "keeps the west"],
+        ["bed. After us,", "face BRINDEL or"],
+        ["try the SUN near", "the entrance."],
+        ["I'll have my", "glove back now."]
+      ],
+      "MN_GYM_7_TRAINER_3AfterText": [
+        ["BRINDEL: I'll pull", "the vines back."],
+        ["Beat MOSLEN and", "ELVREN and ORLIS"],
+        ["will see you."]
+      ],
+      "MnSunQuestionText": [
+        ["A seedling droops", "in a clay pot."],
+        ["The top looks dry.", "What do you try"],
+        ["first?"]
+      ],
+      "MnCheckSoilText": [
+        ["It's wet under", "the crust. Water"],
+        ["sits at the roots.", "What now?"]
+      ],
+      "MnSunMissText": [
+        ["ORLIS scrawled a", "note on the rim."],
+        ["Feel the soil. Let", "wet roots breathe."]
+      ],
+      "MnSunPassText": [
+        ["You tip the pot.", "A plug of clay"],
+        ["drops out. Water", "trickles away."],
+        ["ORLIS waves you", "up from the north"],
+        ["end of the garden."]
+      ]
+    }
+  },
   "beacon_ice_evidence": {
     "MnIceCargoBasement": {
       "MnIceEvidenceCargoText": [

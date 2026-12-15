@@ -12,6 +12,9 @@ the starter safeguard. Badges matter at Gyms, for field skills and at League
 registration. Characters can encounter evidence, including the Itasca date,
 before meeting the person who would normally send them there.
 
+For the Route 1 lessons, Minneapolis cyclist training, river catches and the
+return to Ely, see [Battles and fishing](revisions/polish-v01/battles.md).
+
 ## Beacon field choices
 
 In **Start → Journal**, Left and Right change sections. The counter beside
@@ -25,6 +28,14 @@ has the same letter. Each of the six rooms also has one piece of
 You can free Ellis without finding all six. If pad H leaves you behind
 the locked RETURN shutter, take H back to Ada for the Card Key. In the
 Maintenance corridor between C and D, use D for Records or C for Operations.
+
+The Journal records each inspection. After the rescue, bring any findings to
+Jo at the dispatcher's home in Minneapolis. Jo responds once to each clue
+and makes a call when you've shared all six. Return for any clues you missed.
+
+With the Prairie Badge and HM Cut in the Pack, press A facing a small tree.
+A conscious Pokémon can help without learning Cut or changing party order.
+The guide in Bemidji Gym has a spare HM if you missed the Route 2 tool shed.
 
 At the cell latch, check both conditions before lifting it. Defeat Voss
 and cut power to CELL LOCK on the relay floor. The breaker in Cargo opens
@@ -150,7 +161,7 @@ an event's historical name.
 | St. Cloud | Help Sera west of the station and defeat Saven | Sera walks to the window, sends her statement and warns Nell about the jammed lift. You both hear Nell answer on the speaker. If an older save stopped midway, speak to Sera or the clerk. |
 | Brainerd | Beat both shore trainers, defeat Sivren, hear the ranger's conflicting report and collect the optional Surf gift | Meet the ranger on the bank beside the fishing pier. The north shore trail is walkable |
 | Leech Lake | Meet Elle at the landing and take the optional canoe trip | Listen at the northern inlet and the island, then return to Elle. You can walk north to Bemidji. |
-| Bemidji | Learn Cut and complete Orlis's course; ask the officer for the independent reference | The officer can compare a reading brought from Itasca |
+| Bemidji | Use Cut to complete Orlis's course and ask the officer for the independent reference | The officer can compare a reading brought from Itasca |
 | Lake Itasca | Copy the independent field readings | At the timber footbridge, read the bank gauge or the notice on its west side. Both record the same date. After meeting the Brainerd ranger, the player recognizes her date |
 | Bemidji, return | Compare the ink blot and the number under the correction. Ask the officer for help at any time. | The officer keeps your findings, including an early comparison. Rescue Ellis, bring the sketch to the courier, beat Reed, accept Mina's date and help Sera. The last witness can send the report if you already proved the forgery. Bring the report and Pine Badge to the mine foreman. |
 

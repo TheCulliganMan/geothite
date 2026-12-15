@@ -441,6 +441,15 @@ fn beacon_prefers_v6_and_preserves_pending_audio_in_the_workshop() -> Result<()>
     resume_open_workshop(parent, assets, target)
 }
 
+#[test]
+#[ignore = "requires matching CRYSTAL_BEACON_TARGET and CRYSTAL_POLISH_TARGET archives"]
+fn polish_keeps_beacon_fieldwork_shutters_and_audio() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_BEACON_TARGET")?;
+    let (assets, target) = load("CRYSTAL_POLISH_TARGET")?;
+    check_sources(&parent, &target)?;
+    resume_open_workshop(parent, assets, target)
+}
+
 fn resume_open_workshop(
     parent: CrystalRuntime,
     assets: AssetRoot,

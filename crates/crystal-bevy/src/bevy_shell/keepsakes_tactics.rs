@@ -1,5 +1,5 @@
 //! A native 20x11 FIGHT panel. The move cursor, previews and all actions still
-//! belong to the normal battle controller. Left and Right only change the view.
+//! belong to the normal battle controller. Start inspects the field in either layout.
 #[path = "keepsakes_move_notes.rs"]
 mod notes;
 pub(super) use notes::effect_note;
@@ -27,14 +27,39 @@ const SKY: Ink = [131, 201, 255];
 const SLATE: Ink = [61, 92, 115];
 const SHADOW: Ink = [9, 18, 36];
 
-pub(super) fn set_open(shell: &mut BevyRuntimeShell, snapshot: &RuntimeShellSnapshot, open: bool) {
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(super) enum View {
+    List,
+    Info,
+    Field,
+}
+
+pub(super) fn show(shell: &mut BevyRuntimeShell, snapshot: &RuntimeShellSnapshot, view: View) {
     if (keepsakes_enabled(snapshot) || super::minnesota_map_active(snapshot))
         && snapshot.competitive_battle.is_some()
-        && shell.battle_tactics_open != open
+        && shell.battle_tactics != view
     {
-        shell.battle_tactics_open = open;
+        shell.battle_tactics = view;
         mark_runtime_presentation_dirty(shell);
     }
+}
+
+pub(super) fn can_inspect(shell: &BevyRuntimeShell, snapshot: &RuntimeShellSnapshot) -> bool {
+    shell.battle_move_cursor.is_some()
+        && shell.battle_move_swap_origin.is_none()
+        && shell.battle_messages.is_empty()
+        && snapshot.competitive_battle.is_some()
+        && super::minnesota_map_active(snapshot)
+}
+
+/// A and B both leave the inspection panel without choosing a hidden move.
+pub(super) fn close_field(shell: &mut BevyRuntimeShell) -> bool {
+    if shell.battle_move_cursor.is_none() || shell.battle_tactics != View::Field {
+        return false;
+    }
+    shell.battle_tactics = View::List;
+    mark_runtime_presentation_dirty(shell);
+    true
 }
 
 pub(super) fn spawn(
@@ -140,16 +165,20 @@ struct Entry<'a> {
     priority: i16,
 }
 
+pub(super) fn fixed_damage(effect: &str) -> bool {
+    matches!(
+        effect,
+        "STATIC_DAMAGE" | "LEVEL_DAMAGE" | "SUPER_FANG" | "PSYWAVE"
+    )
+}
+
 impl Entry<'_> {
     fn uses(&self) -> String {
         format!("{:>2}/{:>2}", self.pp, self.max_pp)
     }
 
     fn fixed(&self) -> bool {
-        matches!(
-            self.data.effect.as_str(),
-            "STATIC_DAMAGE" | "LEVEL_DAMAGE" | "SUPER_FANG" | "PSYWAVE"
-        )
+        fixed_damage(&self.data.effect)
     }
 
     fn matchup(&self) -> (&'static str, &'static str, Ink) {
@@ -258,7 +287,16 @@ fn draw(
     let status = super::minnesota_battle::battle_status_token(mon.status.as_deref());
     panel.summary(&mon.nickname, status, mon.hp, mon.max_hp);
     let swap = shell.battle_move_swap_origin;
-    let info = shell.battle_tactics_open && swap.is_none();
+    if shell.battle_tactics == View::Field && can_inspect(shell, snapshot) {
+        panel.field(view);
+        panel.label(65, 28, "B BACK", MINT);
+        return Ok(Boards {
+            compact: panel,
+            #[cfg(feature = "voxel-view")]
+            expanded: None,
+        });
+    }
+    let info = shell.battle_tactics == View::Info && swap.is_none();
     if info {
         panel.details(rows.get(selected), selected, rows.len());
     } else {
@@ -282,6 +320,27 @@ fn draw(
         let field_hint = (!info && swap.is_none()).then_some(14 + rows.len() * 11);
         two_columns(left, right, field_hint)
     });
+    // The wide layout already has a companion column for the field chart.
+    if can_inspect(shell, snapshot) {
+        if info {
+            panel.rect(42, 102, 65, 9, NIGHT);
+            panel.label(41, 103, "START FIELD", MINT);
+        } else {
+            let y = 36 + rows.len() * 11;
+            panel.rect(53, y, 107, 10, NIGHT);
+            panel.label(54, y + 2, "START FIELD", MINT);
+            panel.label(
+                121,
+                y + 2,
+                if selected == rows.len() {
+                    "> HELP"
+                } else {
+                    "> INFO"
+                },
+                SKY,
+            );
+        }
+    }
     Ok(Boards {
         compact: panel,
         #[cfg(feature = "voxel-view")]
@@ -314,14 +373,13 @@ fn two_columns(left: &Panel, right: &Panel, field_hint: Option<usize>) -> Panel 
 }
 
 impl Panel {
-    #[cfg(feature = "voxel-view")]
     fn field(&mut self, view: &crystal_runtime::RuntimeCompetitiveBattleSnapshot) {
         use crystal_core::battle::damage::Weather;
         use crystal_core::models::pokemon::Stat;
 
         self.rect(0, 24, 160, 88, NIGHT);
         self.rect(0, 24, 160, 1, MINT);
-        let turn = view.turn.saturating_add(1);
+        let turn = view.turn.saturating_add(1).min(9999);
         self.label(4, 28, &format!("TURN {turn}"), PAPER);
         let weather = match view.weather {
             Weather::None => "CLEAR".to_owned(),

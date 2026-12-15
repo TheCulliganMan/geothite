@@ -2,7 +2,8 @@
 //! Cursor order, quantities, prices and the printer all belong to the shell.
 use anyhow::{Context, Result, ensure};
 use crystal_core::state::ScriptShopRequest;
-use crystal_runtime::{RuntimeItemCatalogSnapshot, RuntimeShellSnapshot};
+use crystal_core::systems::tmhm::TmHmLearnError;
+use crystal_runtime::{RuntimeItemCatalogSnapshot, RuntimePartySlotSnapshot, RuntimeShellSnapshot};
 
 use super::battle_panel::{CORAL, GOLD, Ink, LAKE, MINT, NIGHT, PAPER, Panel};
 use super::{
@@ -192,6 +193,121 @@ fn in_pack(shell: &BevyRuntimeShell, id: &str) -> Result<u16> {
     Ok(shell.shell.session().state().bag.quantity(item))
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum MachineFit {
+    Learn,
+    Knows,
+    Unable,
+}
+
+impl MachineFit {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Learn => "CAN LEARN",
+            Self::Knows => "KNOWS",
+            Self::Unable => "UNABLE",
+        }
+    }
+}
+
+/// Ask the same teaching code as the Pack, without buying or spending the TM.
+/// A full moveset needs at least one replaceable move.
+pub(super) fn machine_fit(
+    shell: &BevyRuntimeShell,
+    item: &RuntimeItemCatalogSnapshot,
+    slot: &RuntimePartySlotSnapshot,
+) -> MachineFit {
+    let mon = &slot.pokemon;
+    if mon.is_egg || mon.species.id == "EGG" {
+        return MachineFit::Unable;
+    }
+    if mon
+        .moves
+        .iter()
+        .any(|known| item.tmhm_move.as_ref() == Some(&known.name))
+    {
+        return MachineFit::Knows;
+    }
+    let check = |replace| {
+        shell
+            .shell
+            .preview_tmhm_on_party_pokemon(&item.item_id, slot.index, replace)
+    };
+    match check(None) {
+        Ok(_) => MachineFit::Learn,
+        Err(err)
+            if matches!(err.downcast_ref(), Some(TmHmLearnError::MoveListFull))
+                && (0..mon.moves.len()).any(|i| check(Some(i)).is_ok()) =>
+        {
+            MachineFit::Learn
+        }
+        Err(_) => MachineFit::Unable,
+    }
+}
+
+fn machine_party<'a>(
+    snapshot: &'a RuntimeShellSnapshot,
+    shell: &BevyRuntimeShell,
+    item: &RuntimeItemCatalogSnapshot,
+) -> Vec<(&'a str, MachineFit)> {
+    snapshot
+        .party
+        .slots
+        .iter()
+        .map(|slot| {
+            let name = if slot.pokemon.is_egg {
+                "EGG"
+            } else {
+                &slot.pokemon.nickname
+            };
+            (name, machine_fit(shell, item, slot))
+        })
+        .collect()
+}
+
+pub(super) fn machine_lines(
+    snapshot: &RuntimeShellSnapshot,
+    shell: &BevyRuntimeShell,
+    id: &str,
+) -> Vec<String> {
+    let Ok(item) = catalog(snapshot, id) else {
+        return Vec::new();
+    };
+    if item.tmhm_move.is_none() {
+        return Vec::new();
+    }
+    machine_party(snapshot, shell, item)
+        .into_iter()
+        .map(|(name, fit)| format!("{name} {}", fit.label()))
+        .collect()
+}
+
+fn draw_machine_party(panel: &mut Panel, party: &[(&str, MachineFit)]) {
+    panel.rect(0, 98, 160, 9, LAKE);
+    for (fit, x, label, color) in [
+        (MachineFit::Learn, 5, "+ LEARN", MINT),
+        (MachineFit::Knows, 65, "! KNOW", GOLD),
+        (MachineFit::Unable, 119, "- NO", SKY),
+    ] {
+        let count = party.iter().filter(|(_, value)| *value == fit).count();
+        panel.label(x, 99, &format!("{label} {count}"), color);
+    }
+    for (i, (name, fit)) in party.iter().take(6).enumerate() {
+        let (symbol, color) = match fit {
+            MachineFit::Learn => ('+', MINT),
+            MachineFit::Knows => ('!', GOLD),
+            MachineFit::Unable => ('-', SKY),
+        };
+        let name = clipped(&name.to_uppercase(), 10);
+        panel.label(
+            5 + i % 2 * 78,
+            107 + i / 2 * 8,
+            &format!("{symbol} {name}"),
+            color,
+        );
+    }
+}
+
 fn inventory(
     panel: &mut Panel,
     snapshot: &RuntimeShellSnapshot,
@@ -215,14 +331,25 @@ fn inventory(
     };
     let selected = selected.context("shop item cursor is invalid")?;
     let count = items.len() + usize::from(!selling);
-    let first = visible_window_start(selected, count, ROWS);
+    let machine = items
+        .get(selected)
+        .filter(|_| !selling)
+        .map(|id| catalog(snapshot, id))
+        .transpose()?
+        .filter(|item| item.tmhm_move.is_some());
+    let (rows, height) = if machine.is_some() {
+        (3, 12)
+    } else {
+        (ROWS, 13)
+    };
+    let first = visible_window_start(selected, count, rows);
     panel.label(6, 19, "ITEM", SKY);
     right(panel, 116, 19, "PACK", SKY);
     right(panel, 153, 19, if selling { "OFFER" } else { "PRICE" }, SKY);
     let mut title = "CANCEL".to_owned();
     let mut description = "RETURN TO THE COUNTER.".to_owned();
-    for i in first..(first + ROWS).min(count) {
-        let top = 29 + (i - first) * 13;
+    for i in first..(first + rows).min(count) {
+        let top = 29 + (i - first) * height;
         let selected_row = i == selected;
         let ink = row(panel, top, 12, selected_row, accent);
         let Some(id) = items.get(i) else {
@@ -264,22 +391,30 @@ fn inventory(
             };
         }
     }
-    if count < ROWS {
+    let bottom = 29 + rows * height;
+    if count < rows {
         // The lake through the counter window is visible below short lists.
-        let height = 13 * (ROWS - count);
+        let gap = height * (rows - count);
         let lake = northstar_portrait::backdrop().as_raw();
-        panel.pixels[(94 - height) * 640..94 * 640]
-            .copy_from_slice(&lake[(76 - height) * 640..76 * 640]);
-    } else if count > ROWS {
-        let h = (64 * ROWS / count).max(4);
-        panel.rect(157, 29, 2, 64, LAKE);
-        panel.rect(157, 29 + first * (64 - h) / (count - ROWS), 2, h, accent);
+        panel.pixels[(bottom - gap) * 640..bottom * 640]
+            .copy_from_slice(&lake[(76 - gap) * 640..76 * 640]);
+    } else if count > rows {
+        let track = height * rows - 1;
+        let h = (track * rows / count).max(4);
+        panel.rect(157, 29, 2, track, LAKE);
+        panel.rect(157, 29 + first * (track - h) / (count - rows), 2, h, accent);
     }
-    panel.rect(0, 94, 160, 1, LAKE);
-    panel.label(5, 96, &clipped(&title, 25), accent);
+    let stride = if let Some(item) = machine {
+        draw_machine_party(panel, &machine_party(snapshot, shell, item));
+        8
+    } else {
+        9
+    };
+    panel.rect(0, bottom, 160, 1, LAKE);
+    panel.label(5, bottom + stride - 7, &clipped(&title, 25), accent);
     let lines = wrap_scene_dialog_line(&description, 25);
     for (index, line) in lines.iter().take(3).enumerate() {
-        let y = 105 + index * 9;
+        let y = bottom + stride - 7 + (index + 1) * stride;
         if index == 2 && lines.len() > 3 {
             let mut last: String = line.chars().take(24).collect();
             last.push('…');

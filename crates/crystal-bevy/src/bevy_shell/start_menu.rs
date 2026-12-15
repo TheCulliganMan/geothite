@@ -7379,6 +7379,7 @@ fn spawn_battle_party_menu(
             minnesota_battle_party::target(snapshot, runtime_shell, selected)?,
             option_count,
             backdrop,
+            minnesota_battle_party::switch::preview(snapshot, runtime_shell, selected).as_ref(),
         );
         commands.spawn((
             panel.sprite(images, &mut panels.party, 0., 0., 3.8),
@@ -9094,7 +9095,12 @@ fn visible_battle_switch_entries(
             party_slot_entry(snapshot, slot, index == selected)
         }),
     );
-    entries.into_iter().take(SCENE_MENU_VISIBLE_ROWS).collect()
+    entries.truncate(SCENE_MENU_VISIBLE_ROWS);
+    if let Some(guide) = minnesota_battle_party::switch::preview(snapshot, runtime_shell, selected)
+    {
+        entries.extend([guide.opponent, guide.types, guide.incoming, guide.coverage]);
+    }
+    entries
 }
 
 fn visible_battle_shift_prompt_entries(
@@ -9261,12 +9267,20 @@ fn visible_battle_move_entries(
         return vec![compact_scene_label("INVALID CURSOR battle:moves", 30)];
     };
     if let Some(competitive) = &snapshot.competitive_battle {
+        if runtime_shell.battle_tactics == keepsakes_tactics::View::Field {
+            let mut lines = competitive.field_detail_lines();
+            lines.push("B Back to moves".into());
+            return lines;
+        }
         let mut entries = battle.player_moves.iter().enumerate().map(|(index, learned)| {
             format!("{}{}  {}", if index == selected { ">" } else { " " },
                 battle_move_display_name(snapshot, &learned.name), visible_move_pp_text(snapshot, learned))
         }).collect::<Vec<_>>();
         entries.push(format!("{}CANCEL", if selected == battle.player_moves.len() { ">" } else { " " }));
         entries.extend(competitive.move_detail_lines(selected));
+        if keepsakes_tactics::can_inspect(runtime_shell, snapshot) {
+            entries.push("Start Field".into());
+        }
         return entries;
     }
     let mut entries = Vec::new();

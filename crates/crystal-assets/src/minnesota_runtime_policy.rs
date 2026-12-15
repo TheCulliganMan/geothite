@@ -2,8 +2,10 @@
 
 pub(crate) mod field_partner;
 
+use crystal_core::models::Item;
 use crystal_core::state::GameState;
 use crystal_core::systems::battle_rewards::TrainerExperience;
+use crystal_core::systems::field_moves;
 
 use crate::GameDataSet;
 
@@ -12,8 +14,31 @@ pub(crate) const DEX_CAUGHT_VARIABLE: &str = "VAR_MINNESOTA_DEX_CAUGHT";
 pub(crate) const SHORE_TRAINING: &str = "MN_NORTH_SHORE_TRAINING";
 pub(crate) const EXPEDITION_TRAINING: &str = "MN_EXPEDITION_TRAINING";
 pub(crate) const FIELD_TRAINING: &str = "MN_FIELD_TRAINING";
+pub(crate) const CYCLE_TRAINING: &str = "MN_MINNEAPOLIS_CYCLE_TRAINING";
+pub(crate) const CUT_MANUAL: &str = "MN_FIELD_CUT_MANUAL";
 
 impl GameDataSet {
+    pub(crate) fn cut_manual(&self, map: &str) -> Option<&Item> {
+        if map.starts_with("Mn")
+            && self.story_event_script_constants.global.get(CUT_MANUAL) == Some(&1)
+        {
+            self.items.get("HM_CUT")
+        } else {
+            None
+        }
+    }
+
+    /// Returns the first healthy partner who can follow the Cut manual
+    /// in the Pack. The contextual prompt also checks the badge and terrain.
+    pub fn cut_manual_helper(&self, state: &GameState, map: &str) -> Option<usize> {
+        let manual = self.cut_manual(map)?;
+        state.storage.party.pokemon.iter().position(|slot| {
+            slot.as_ref().is_some_and(|partner| {
+                field_moves::can_follow_cut_manual(state, partner, Some(manual))
+            })
+        })
+    }
+
     pub(crate) fn trainer_experience(&self, map: &str, trainer: &str) -> TrainerExperience {
         let road = matches!(
             (map.get(..7), trainer.get(..8)),
@@ -25,6 +50,9 @@ impl GameDataSet {
         if (road && training.get(SHORE_TRAINING) == Some(&1))
             || (training.get(EXPEDITION_TRAINING) == Some(&1) && expedition_trainer(map, trainer))
             || (training.get(FIELD_TRAINING) == Some(&1) && field_trainer(map, trainer))
+            || (map == "MnMinneapolis"
+                && trainer.starts_with("MN_EXTRA_MPLS_CYCLE_")
+                && training.get(CYCLE_TRAINING) == Some(&1))
         {
             TrainerExperience::Diminishing
         } else {

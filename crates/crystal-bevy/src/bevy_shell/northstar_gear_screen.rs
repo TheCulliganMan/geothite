@@ -223,7 +223,7 @@ fn directions(lcd: &mut Screen, trip: &Guide, page: usize, pinned: bool) -> Resu
         lcd.labels.push(format!("{scroll}{action}  B MAP"));
         lcd.labels
             .extend(trip.rows.iter().skip(page * STEPS).take(STEPS).cloned());
-        lcd.labels.push("GATES MAY BE CLOSED".into());
+        lcd.labels.push("MAP SHOWS WALKING ROUTE".into());
         return Ok(());
     }
     strip(lcd, status, &count)?;
@@ -238,7 +238,7 @@ fn directions(lcd: &mut Screen, trip: &Guide, page: usize, pinned: bool) -> Resu
         }
         lcd.text(7, y + 3, row, NIGHT)?;
     }
-    lcd.text(7, 118, "GATES MAY BE CLOSED", CINNAMON)?;
+    lcd.text(7, 118, "MAP SHOWS WALKING ROUTE", CINNAMON)?;
     lcd.footer(paging, "B MAP")?;
     lcd.text(80 - action.len() * 3, 133, action, CREAM)
 }

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use crystal_assets::northstar_friend::{MANIFEST, PRACTICE, STOPS, current_stop};
 
 use super::Landscape::{Bluffs, Farm, Harbor, Pines, Stars};
-use super::{Entry, Section, note};
+use super::{Entry, Road, Section, Town, note, note_at};
 
 pub(super) fn enabled(pack: &str) -> bool {
     pack.split('+').any(|part| part == MANIFEST)
@@ -19,11 +19,17 @@ pub(super) fn field_test_due(flags: &BTreeSet<String>, badges: &[bool; 8], pack:
         && !flags.contains(STOPS[2].done)
 }
 
+pub(super) fn ready_for_bluff(flags: &BTreeSet<String>) -> bool {
+    current_stop(|flag| flags.contains(flag)) == 2
+        && PRACTICE.iter().filter(|&&f| flags.contains(f)).count() >= 2
+}
+
 pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
     let has = |name: &str| flags.contains(name);
     let index = current_stop(has);
     let mut entry = match index {
-        0 => note(
+        0 => note_at(
+            Road(1),
             Bluffs,
             "A FRIEND WITH A CAMERA",
             [
@@ -33,7 +39,8 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "VAREL'S FIELD TEST.",
             ],
         ),
-        1 => note(
+        1 => note_at(
+            Road(1),
             Farm,
             "NELSON FARM",
             [
@@ -47,18 +54,20 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
             let [brook, lena, pat] = PRACTICE.map(has);
             let wins = [brook, lena, pat].into_iter().filter(|won| *won).count();
             if wins >= 2 {
-                note(
+                note_at(
+                    Road(1),
                     Bluffs,
                     "FIELD TEST / 2 OF 2",
                     [
                         "WEST OF NELSON FARM,",
                         "CLIMB THE BLUFF STEPS.",
-                        "BEAT JOSIE'S TEAM. LV 8",
+                        "BEAT JOSIE'S TEAM.",
                         "REST FREE AT THE FARM.",
                     ],
                 )
             } else {
-                let mut practice = note(
+                let mut practice = note_at(
+                    Road(1),
                     Farm,
                     "ROUTE 1 / WIN TWO",
                     [
@@ -75,7 +84,8 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 practice
             }
         }
-        3 => note(
+        3 => note_at(
+            Road(2),
             Farm,
             "PRAIRIE BRIDGE",
             [
@@ -85,7 +95,8 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "AT THE BRIDGE. LV 16",
             ],
         ),
-        4 => note(
+        4 => note_at(
+            Town("BRAINERD"),
             Pines,
             "THE NEST",
             [
@@ -95,7 +106,8 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "PIER. LV 28",
             ],
         ),
-        5 => note(
+        5 => note_at(
+            Town("DULUTH"),
             Harbor,
             "THE BASKETS",
             [
@@ -105,7 +117,8 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "JUST NORTH. LV 38",
             ],
         ),
-        6 => note(
+        6 => note_at(
+            Town("ELY"),
             Stars,
             "ONE FRAME LEFT",
             [
@@ -115,7 +128,8 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "ENTRANCE. LV 47",
             ],
         ),
-        _ if has(STOPS[7].done) => note(
+        _ if has(STOPS[7].done) => note_at(
+            Town("WINONA"),
             Bluffs,
             "THE TIN IS YOURS",
             [
@@ -125,7 +139,8 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "EAST OF THE LAB. LV 60",
             ],
         ),
-        _ => note(
+        _ => note_at(
+            Town("WINONA"),
             Bluffs,
             "BACK TO THE FORT",
             [
@@ -137,7 +152,8 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
         ),
     };
     if !has("EVENT_MN_STARTER_RECEIVED") {
-        entry = note(
+        entry = note_at(
+            Town("WINONA"),
             Bluffs,
             "THE FIRST PHOTO",
             [
@@ -270,7 +286,7 @@ mod tests {
                 flags.insert(PRACTICE[1].into());
                 assert!(assignment(&flags).body[1].starts_with("+ LENA"));
                 flags.insert(PRACTICE[2].into());
-                assert!(assignment(&flags).body[2].contains("LV 8"));
+                assert_eq!(assignment(&flags).body[2], "BEAT JOSIE'S TEAM.");
             }
             flags.insert(stop.done.into());
         }

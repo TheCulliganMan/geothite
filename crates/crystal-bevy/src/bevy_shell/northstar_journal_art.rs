@@ -72,7 +72,11 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
         }
         Section::Passport => lcd.stamp_strip(entry),
         Section::Midway(_) => unreachable!("midway games use the entire page"),
-        Section::Trail | Section::Gyms | Section::Mail => {
+        Section::Evidence(index) => {
+            lcd.label(90, 4, &format!("^v CLUE {}/6", index + 1), MINT);
+            lcd.subtitle(&entry.heading);
+        }
+        Section::Trail | Section::Hint(_) | Section::Gyms | Section::Mail => {
             if let Some(next) = entry.next_label() {
                 let label = format!("{next} >");
                 let x = 154 - label.len() as i32 * 6;
@@ -122,14 +126,24 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
     lcd.label(30, 133, &position, PAPER);
     lcd.label(116, 133, "B", OCHRE);
     lcd.label(128, 133, "BACK", PAPER);
+    if entry.destination.is_some() {
+        lcd.label(61, 133, "SEL MAP", MINT);
+    }
+    if let Some(level) = entry.hint {
+        lcd.rect(44, 44, 72, 12, NAVY);
+        lcd.label(47, 46, &format!("^v HINT {level}/2"), MINT);
+    }
     if matches!(entry.section, Section::Waters(_)) {
         lcd.label(61, 133, "^v CAMPS", MINT);
         return lcd.0;
     }
     if let Some(trip) = entry.trip {
+        if entry.destination.is_some() {
+            lcd.rect(55, 44, 59, 12, NAVY);
+        }
         lcd.label(
             59,
-            133,
+            if entry.destination.is_some() { 46 } else { 133 },
             &format!("^v {:02}/{}", trip.number, trip.total),
             MINT,
         );
@@ -151,12 +165,20 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
         }
         return lcd.0;
     }
+    // Gym pennants already display each badge and trainer win.
+    if entry.circuit.is_some() && entry.destination.is_some() {
+        return lcd.0;
+    }
+    if entry.destination.is_some() && !entry.marks.is_empty() {
+        lcd.rect(54, 46, 52, 11, NAVY);
+    }
+    let mark_y = if entry.destination.is_some() { 49 } else { 134 };
     let n = entry.marks.len() as i32;
     for (i, &marked) in entry.marks.iter().enumerate() {
         let x = 83 - n * 3 + (i as i32 * 6);
-        lcd.rect(x, 134, 5, 5, if marked { MINT } else { [110, 129, 149] });
+        lcd.rect(x, mark_y, 5, 5, if marked { MINT } else { [110, 129, 149] });
         if !marked {
-            lcd.rect(x + 1, 135, 3, 3, NAVY);
+            lcd.rect(x + 1, mark_y + 1, 3, 3, NAVY);
         }
     }
     lcd.0

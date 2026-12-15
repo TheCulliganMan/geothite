@@ -7,6 +7,8 @@ mod art;
 mod current;
 #[path = "northstar_journal_friend.rs"]
 mod friend;
+#[path = "northstar_journal_guidance.rs"]
+mod guidance;
 #[path = "northstar_journal_local.rs"]
 mod local;
 #[path = "northstar_journal_waters.rs"]
@@ -19,6 +21,8 @@ use crystal_assets::northstar_friend::BEACON;
 
 use super::{RuntimeShellSnapshot, afterglow};
 use Landscape::{Bluffs, City, Farm, Harbor, Mine, Pines, Rail, Stars};
+use guidance::Destination;
+use guidance::Destination::{Road, Town};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(super) enum Section {
@@ -26,6 +30,8 @@ pub(super) enum Section {
     Passport,
     Midway(afterglow::Game),
     Trail,
+    Hint(usize),
+    Evidence(usize),
     Photos(usize),
     Gyms,
     Mail,
@@ -59,6 +65,8 @@ pub(super) struct Entry {
     circuit: Option<[GymRecord; 8]>,
     trip: Option<TripPosition>,
     position: Option<PagePosition>,
+    destination: Option<Destination>,
+    hint: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -100,8 +108,12 @@ impl Entry {
     }
 
     /// A compact reminder for the clock, without journal navigation or stamp rows.
-    pub(super) fn reminder(&self) -> (&str, &[String; 4]) {
-        (&self.heading, &self.body)
+    pub(super) fn reminder(&self) -> (&str, [&str; 4]) {
+        let mut lines = self.body.each_ref().map(String::as_str);
+        if self.hint == Some(0) {
+            lines[3] = "JOURNAL FOR CLUES.";
+        }
+        (&self.heading, lines)
     }
 
     /// Returns each stop and its stamp state for a fair passport.
@@ -164,6 +176,15 @@ impl Entry {
                 if done { " DONE" } else { "" }
             ));
         }
+        if self.destination.is_some() {
+            lines.push("SELECT MAP".into());
+        }
+        if let Some(level) = self.hint {
+            lines.push(format!("UP/DOWN HINT {level}/2"));
+        }
+        if let Section::Evidence(index) = self.section {
+            lines.push(format!("UP/DOWN CLUE {}/6", index + 1));
+        }
         let position = self.page_label();
         lines.push(if matches!(self.section, Section::Detours(_)) {
             format!("LEFT/RIGHT {position}  A INDEX  B BACK")
@@ -185,6 +206,17 @@ impl Entry {
             Section::Trail | Section::Gyms | Section::Mail => Some(self.position?.next),
             _ => None,
         }
+    }
+
+    pub(super) fn has_hint(&self) -> bool {
+        self.hint.is_some()
+    }
+
+    pub(super) fn map_cursor(
+        &self,
+        stops: &[super::minnesota_atlas_routes::Stop],
+    ) -> Option<usize> {
+        self.destination?.cursor(stops)
     }
 
     pub(super) fn render(&self) -> Vec<u8> {
@@ -219,10 +251,11 @@ impl Section {
         match self {
             Self::Passport | Self::Waters(_) => Self::Trail,
             Self::Midway(_) => Self::Passport,
-            Self::Trail if friend::enabled(modpack) => Self::Photos(0),
-            Self::Trail | Self::Photos(_) => Self::Gyms,
+            Self::Trail | Self::Hint(_) if friend::enabled(modpack) => Self::Photos(0),
+            Self::Trail | Self::Hint(_) | Self::Photos(_) => Self::Gyms,
             Self::Gyms => Self::Mail,
-            Self::Mail => Self::Detours(0),
+            Self::Mail if guidance::enabled(modpack) => Self::Evidence(0),
+            Self::Mail | Self::Evidence(_) => Self::Detours(0),
             Self::Detours(_) => first,
             Self::TripIndex { .. } => self.index_page(1, modpack),
         }
@@ -247,6 +280,7 @@ impl Section {
             (offset as isize + delta).rem_euclid(count as isize) as usize
         };
         match self {
+            Self::Evidence(index) => Some(Self::Evidence(wrap(index, guidance::CLUES.len()))),
             Self::Photos(index) => Some(Self::Photos(wrap(index, 7))),
             Self::Detours(offset) => {
                 Some(Self::Detours(wrap(offset, current::trip_count(modpack))))
@@ -267,12 +301,15 @@ impl Section {
         match self {
             Self::Passport | Self::Waters(_) => Self::Detours(0),
             Self::Midway(_) => Self::Passport,
-            Self::Trail if matches!(first, Self::Passport | Self::Waters(_)) => first,
-            Self::Trail => Self::Detours(0),
+            Self::Trail | Self::Hint(_) if matches!(first, Self::Passport | Self::Waters(_)) => {
+                first
+            }
+            Self::Trail | Self::Hint(_) => Self::Detours(0),
             Self::Gyms if friend::enabled(modpack) => Self::Photos(0),
             Self::Gyms | Self::Photos(_) => Self::Trail,
             Self::Mail => Self::Gyms,
-            Self::Detours(_) => Self::Mail,
+            Self::Detours(_) if guidance::enabled(modpack) => Self::Evidence(0),
+            Self::Detours(_) | Self::Evidence(_) => Self::Mail,
             Self::TripIndex { .. } => self.index_page(-1, modpack),
         }
     }
@@ -282,7 +319,8 @@ impl Section {
             Self::Passport => "FAIR PASSPORT",
             Self::Waters(_) => "BOUNDARY WATERS",
             Self::Midway(_) => "MIDWAY GAMES",
-            Self::Trail => "FIELD NOTES",
+            Self::Trail | Self::Hint(_) => "FIELD NOTES",
+            Self::Evidence(_) => "ICE EVIDENCE",
             Self::Photos(_) => "JOSIE",
             Self::Gyms => "GYM CIRCUIT",
             Self::Mail => "LAST POST",
@@ -294,6 +332,9 @@ impl Section {
     // Count the same pages that Left/Right visit. Prints, camps and individual
     // side trips are selections inside a page.
     fn page_position(self, snapshot: &RuntimeShellSnapshot) -> Option<PagePosition> {
+        if matches!(self, Self::Hint(_)) {
+            return Self::Trail.page_position(snapshot);
+        }
         let modpack = &snapshot.boot.modpack_id;
         let first = Self::first(modpack, &snapshot.overworld.map_name);
         let mut page = first;
@@ -332,7 +373,8 @@ impl Section {
                 page.marks = afterglow::marks(flags);
                 page
             }
-            Self::Trail => local::entry(snapshot)
+            Self::Evidence(index) => guidance::evidence(flags, index),
+            Self::Trail | Self::Hint(_) => local::entry(snapshot)
                 .unwrap_or_else(|| field_notes(flags, badges, &snapshot.boot.modpack_id)),
             Self::Photos(index) => friend::page(flags, index),
             Self::Waters(index) => waters::entry(snapshot, index),
@@ -343,6 +385,31 @@ impl Section {
                 trip_index(flags, cursor, origin, &snapshot.boot.modpack_id)
             }
         };
+        if let Some(levels) = snapshot.opening_levels {
+            if matches!(self, Self::Trail | Self::Photos(0))
+                && page.destination == Some(Road(1))
+                && flags.contains("EVENT_MN_STARTER_RECEIVED")
+                && friend::ready_for_bluff(flags)
+                && (self == Self::Photos(0)
+                    || (friend::field_test_due(flags, badges, &snapshot.boot.modpack_id)
+                        && flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL")))
+            {
+                page.body[2] = format!("BEAT JOSIE'S TEAM. LV {}", levels.josie);
+            }
+            if self == Self::Gyms && !badges[0] {
+                page.body[0] = format!("VAREL / NORMAL LV.{}", levels.varel);
+            }
+        }
+        if matches!(self, Self::Trail | Self::Hint(_)) {
+            guidance::hints(&mut page, flags, self);
+        }
+        if !snapshot
+            .progression
+            .active_engine_flags
+            .contains("ENGINE_MAP_CARD")
+        {
+            page.destination = None;
+        }
         page.position = self.page_position(snapshot);
         page
     }
@@ -395,7 +462,15 @@ fn passport(flags: &BTreeSet<String>) -> Entry {
         circuit: None,
         trip: None,
         position: None,
+        destination: None,
+        hint: None,
     }
+}
+
+fn note_at(destination: Destination, view: Landscape, heading: &str, lines: [&str; 4]) -> Entry {
+    let mut entry = note(view, heading, lines);
+    entry.destination = Some(destination);
+    entry
 }
 
 fn note(view: Landscape, heading: &str, lines: [&str; 4]) -> Entry {
@@ -408,6 +483,8 @@ fn note(view: Landscape, heading: &str, lines: [&str; 4]) -> Entry {
         circuit: None,
         trip: None,
         position: None,
+        destination: None,
+        hint: None,
     }
 }
 
@@ -434,7 +511,8 @@ fn field_notes(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
 fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
     let has = |flag: &str| flags.contains(flag);
     if has("EVENT_MN_LEAGUE_RUN_ACTIVE") {
-        return note(
+        return note_at(
+            Town("ELY"),
             Stars,
             "ELY LEAGUE",
             [
@@ -447,7 +525,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
     }
     if has("EVENT_MN_LEAGUE_CHAMPION") {
         return if !has("EVENT_MN_WINONA_CHAMPION_SUPPER") {
-            note(
+            note_at(
+                Town("WINONA"),
                 Bluffs,
                 "THE LONG WAY HOME",
                 [
@@ -458,7 +537,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
                 ],
             )
         } else if !has("EVENT_MN_REED_CHAMPION_DEFEATED") {
-            note(
+            note_at(
+                Town("ST CLOUD"),
                 Rail,
                 "ONE MORE TICKET",
                 [
@@ -469,7 +549,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
                 ],
             )
         } else {
-            note(
+            note_at(
+                Town("ELY"),
                 Stars,
                 "CHAMPION",
                 [
@@ -483,7 +564,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
     }
     if has("EVENT_MN_SURVEY_RESTORED") {
         return if badges.iter().all(|&b| b) {
-            note(
+            note_at(
+                Town("ELY"),
                 Stars,
                 "ROAD TO ELY",
                 [
@@ -510,7 +592,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
         return intake(flags);
     }
     if has("EVENT_MN_DEPOT_CLEARED") {
-        return note(
+        return note_at(
+            Town("DULUTH"),
             Harbor,
             "THE TWO TIMES",
             [
@@ -522,7 +605,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
         );
     }
     if has("EVENT_MN_MINE_INSTRUMENT_RECOVERED") {
-        return note(
+        return note_at(
+            Town("GRAND RAPIDS"),
             Mine,
             "A METER FOR TWO",
             [
@@ -549,7 +633,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
                 ],
             )
         } else {
-            note(
+            note_at(
+                Road(9),
                 Mine,
                 "IRON RANGE",
                 [
@@ -562,7 +647,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
         };
     }
     if has("EVENT_MN_HEADWATERS_READING") {
-        return note(
+        return note_at(
+            Town("BEMIDJI"),
             Pines,
             "AN INDEPENDENT DATE",
             [
@@ -574,7 +660,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
         );
     }
     if has("EVENT_MN_BRAINERD_REPORT") {
-        return note(
+        return note_at(
+            Town("LAKE ITASCA"),
             Pines,
             "AT THE HEADWATERS",
             if voices {
@@ -596,7 +683,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
     }
     if has("EVENT_MN_REED_WORKER_RELEASED") || has("EVENT_MN_DEEP_BORE_MANIFEST_READ") {
         if !has("EVENT_MN_DEEP_BORE_MANIFEST_READ") && has("EVENT_MN_REED_STPAUL_DEFEATED") {
-            return note(
+            return note_at(
+                Town("ST PAUL"),
                 City,
                 "MINA'S DATE",
                 [
@@ -608,7 +696,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
             );
         }
         if !has("EVENT_MN_REED_WORKER_RELEASED") && has("EVENT_MN_REED_STPAUL_DEFEATED") {
-            return note(
+            return note_at(
+                Town("ST CLOUD"),
                 Rail,
                 "THE TRANSFER",
                 [
@@ -619,7 +708,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
                 ],
             );
         }
-        return note(
+        return note_at(
+            Town("BRAINERD"),
             Pines,
             "TWO REPORTS",
             [
@@ -631,7 +721,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
         );
     }
     if has("EVENT_MN_COURIER_DEFEATED") {
-        return note(
+        return note_at(
+            Town("ST PAUL"),
             City,
             "UNION DEPOT",
             [
@@ -643,7 +734,8 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
         );
     }
     if has("EVENT_MN_DISPATCH_NOTE") {
-        return note(
+        return note_at(
+            Town("ST PAUL"),
             City,
             "THE RING STAMP",
             [
@@ -664,7 +756,8 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
     let has = |flag: &str| flags.contains(flag);
     if has("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") {
         return if !badges[0] {
-            note(
+            note_at(
+                Town("ROCHESTER"),
                 Bluffs,
                 "THE CARE BADGE",
                 if has("EVENT_MN_ICE_CAPTIVE_RESCUED") {
@@ -684,7 +777,8 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
                 },
             )
         } else if !badges[1] {
-            note(
+            note_at(
+                Town("MANKATO"),
                 Bluffs,
                 "ACROSS THE PRAIRIE",
                 [
@@ -695,7 +789,8 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
                 ],
             )
         } else {
-            note(
+            note_at(
+                Town("MINNEAPOLIS"),
                 City,
                 "WHERE IS ELLIS?",
                 [
@@ -708,7 +803,8 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
         };
     }
     if has("EVENT_MN_R01_PARCEL_RECEIVED") {
-        return note(
+        return note_at(
+            Town("ROCHESTER"),
             Bluffs,
             "IVY'S ENVELOPE",
             [
@@ -720,7 +816,8 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
         );
     }
     if has("EVENT_MN_STARTER_RECEIVED") {
-        return note(
+        return note_at(
+            Town("WINONA"),
             Bluffs,
             "THE RIVER CHART",
             [
@@ -732,7 +829,8 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
         );
     }
     if has("EVENT_MN_HOME_INTRO") {
-        return note(
+        return note_at(
+            Town("WINONA"),
             Bluffs,
             "A FIELD PARTNER",
             [
@@ -743,7 +841,8 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
             ],
         );
     }
-    note(
+    note_at(
+        Town("WINONA"),
         Bluffs,
         "FIRST MORNING",
         [
@@ -835,7 +934,11 @@ fn dispatch(flags: &BTreeSet<String>, voices: bool) -> Entry {
             ],
         )
     };
-    note(City, heading, body)
+    let mut page = note_at(Town("MINNEAPOLIS"), City, heading, body);
+    if !flags.contains("EVENT_MN_ICE_CAPTIVE_RESCUED") {
+        page.hint = Some(0);
+    }
+    page
 }
 
 fn mine(flags: &BTreeSet<String>) -> Entry {
@@ -914,7 +1017,11 @@ fn mine(flags: &BTreeSet<String>) -> Entry {
             ],
         )
     };
-    note(Mine, heading, body)
+    let mut page = note_at(Road(9), Mine, heading, body);
+    if !flags.contains("EVENT_MN_DRILL_STOPPED") {
+        page.hint = Some(0);
+    }
+    page
 }
 
 fn intake(flags: &BTreeSet<String>) -> Entry {
@@ -979,7 +1086,11 @@ fn intake(flags: &BTreeSet<String>) -> Entry {
             ],
         )
     };
-    note(Harbor, heading, body)
+    let mut page = note_at(Town("BOUNDARY WATERS"), Harbor, heading, body);
+    if flags.contains("EVENT_MN_REED_BOUNDARY_DEFEATED") {
+        page.hint = Some(0);
+    }
+    page
 }
 
 const GYM_TOWNS: [&str; 8] = [
@@ -1073,6 +1184,47 @@ fn course_hint(flags: &BTreeSet<String>, gym: usize, pack: &str) -> Option<[&'st
     let second = has("TRAINER_2_DEFEATED");
     let third = has("TRAINER_3_DEFEATED");
     let new_courses = pack.split('+').any(|id| id == BEACON);
+    if guidance::enabled(pack) {
+        match gym {
+            4 if first != second => {
+                return Some(if has("STAR_SOLVED") || has("MOON_SOLVED") {
+                    ["VOTE AND LESSON DONE.", "CENTER HALL TO BRANNIC."]
+                } else if first {
+                    ["RIGHT LIFT TO WORKSHOP.", "SOLVE STAR OR WIN THERE."]
+                } else {
+                    ["LEFT LIFT TO ARCHIVE.", "SOLVE MOON OR WIN THERE."]
+                });
+            }
+            6 if !first && !second => {
+                return Some(["WIN ON EITHER SHORE.", "THEN FLOAT OR OTHER WIN."]);
+            }
+            6 if first != second && !has("FLOAT_FOUND") => {
+                return Some(["WIN THE OTHER SHORE OR", "TRY BOTH BUOYS FOR FLOAT."]);
+            }
+            6 if first != second && has("FLOAT_FOUND") => {
+                return Some([
+                    "WADE NORTH TO SIVREN.",
+                    if has("MAGNET") {
+                        "BOTH WINS UNLOCK HEALING."
+                    } else {
+                        "MAGNET AT EITHER BUOY."
+                    },
+                ]);
+            }
+            7 if first && second && !third => {
+                return Some(if has("GARDEN_SOLVED") {
+                    ["GARDEN LESSON COMPLETE.", "FIND ORLIS UP NORTH."]
+                } else {
+                    ["SOLVE SUN BY ENTRANCE", "OR WIN AGAINST BRINDEL."]
+                });
+            }
+            7 if first && !second => {
+                return Some(["CUT THE NORTH HEDGE.", "ELVREN IS ON THE RIGHT."]);
+            }
+            7 if !first => return Some(["HM CUT IN PACK. PRESS A", "BY WEST HEDGE FOR MOSLEN."]),
+            _ => {}
+        }
+    }
     Some(match gym {
         1 if first && flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") => {
             if second {
@@ -1135,12 +1287,12 @@ fn gyms(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
     let (place, detail, clues) = match next {
         Some(0) if !flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") => (
             GYM_TOWNS[0],
-            "VAREL / NORMAL LV.12",
+            "VAREL / NORMAL",
             ["DELIVER THE ENVELOPE TO", "IVY BEFORE THE MATCH."],
         ),
         Some(0) => (
             GYM_TOWNS[0],
-            "VAREL / NORMAL LV.12",
+            "VAREL / NORMAL",
             ["BEAT TAVEL AT THE GATE.", "CLIMB EAST TO ELVIK."],
         ),
         Some(1) => (
@@ -1185,6 +1337,7 @@ fn gyms(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
         ),
     };
     let mut page = note(City, place, [detail, "", clues[0], clues[1]]);
+    page.destination = next.map(|i| Town(GYM_TOWNS[i]));
     page.section = Section::Gyms;
     page.marks = badges.to_vec();
     for (i, earned) in badges.iter().enumerate() {
@@ -1254,6 +1407,8 @@ fn mail(flags: &BTreeSet<String>) -> Entry {
             circuit: None,
             trip: None,
             position: None,
+            destination: None,
+            hint: None,
         }
     };
     if marks.iter().any(|&mark| mark) && !flags.contains("EVENT_MN_LAST_POST_BALLS") {
@@ -1266,6 +1421,13 @@ fn mail(flags: &BTreeSet<String>) -> Entry {
             ]);
         }
     }
+    page.destination = missing.first().map(|&place| {
+        if place == "STAPLES" {
+            Road(15)
+        } else {
+            Town(place)
+        }
+    });
     page.section = Section::Mail;
     page.marks = marks;
     page
@@ -1276,6 +1438,7 @@ fn mail(flags: &BTreeSet<String>) -> Entry {
 // rewards, when the player browses with Up or Down.
 #[derive(Clone, Copy)]
 struct Trip {
+    destination: Destination,
     view: Landscape,
     title: &'static str,
     flag: Option<&'static str>,
@@ -1284,6 +1447,7 @@ struct Trip {
 
 const TRIPS: &[Trip] = &[
     Trip {
+        destination: Road(1),
         view: Farm,
         title: "DRIFTLESS TRAIL",
         flag: None,
@@ -1295,6 +1459,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("WINONA"),
         view: Rail,
         title: "THE ICY STEP",
         flag: Some("EVENT_MN_WINONA_DEPOT_DRY_KIT_GIVEN"),
@@ -1306,6 +1471,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("ROCHESTER"),
         view: Bluffs,
         title: "FIRST STEPS",
         flag: Some("EVENT_MN_PIPULSE_COMPANION_RECEIVED"),
@@ -1317,6 +1483,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("MANKATO"),
         view: Farm,
         title: "THE GARDEN",
         flag: Some("EVENT_MN_PRAIRIE_NOTEBOOK"),
@@ -1328,6 +1495,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("MINNEAPOLIS"),
         view: City,
         title: "TWO WHEELS",
         flag: Some("EVENT_MN_BICYCLE_RECEIVED"),
@@ -1339,6 +1507,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("MINNEAPOLIS"),
         view: City,
         title: "THE WRONG DOOR",
         flag: Some("EVENT_MN_MP_PRINT_MAIL_DELIVERED"),
@@ -1350,6 +1519,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("ST PAUL"),
         view: Farm,
         title: "FAIR QUIZ",
         flag: Some("EVENT_MN_SPX_QUIZ_REWARDED"),
@@ -1361,6 +1531,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("ST CLOUD"),
         view: Rail,
         title: "A CALL FOR SERA",
         flag: Some("EVENT_MN_SERA_RADIO_REPORTED"),
@@ -1372,6 +1543,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("DETROIT LAKES"),
         view: Pines,
         title: "A CROOKED ARROW",
         flag: Some("EVENT_MN_LAKE_OBSERVATIONS_REWARDED"),
@@ -1383,6 +1555,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("BEMIDJI"),
         view: Pines,
         title: "TALL TALES",
         flag: Some("EVENT_MN_TALL_TALE_OX_REVEALED"),
@@ -1394,6 +1567,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("DULUTH"),
         view: Harbor,
         title: "THE NIGHT SHIFT",
         flag: Some("EVENT_MN_INTERIOR_UNION_REWARD"),
@@ -1405,6 +1579,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("GRAND MARAIS"),
         view: Stars,
         title: "THE MISSING CAKE",
         flag: Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD"),
@@ -1416,6 +1591,7 @@ const TRIPS: &[Trip] = &[
         ],
     },
     Trip {
+        destination: Town("GRAND MARAIS"),
         view: Harbor,
         title: "DEVIL'S KETTLE",
         flag: Some("EVENT_MN_DEVILS_KETTLE_CAUGHT"),
@@ -1587,6 +1763,7 @@ fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize, pack: &s
     let i = (recommended_trip(flags, badges, pack) + offset) % total;
     let trip = Trip::at(i, flags, pack);
     let mut page = note(trip.view, trip.title, trip.clues);
+    page.destination = Some(trip.destination);
     page.section = Section::Detours(offset);
     page.trip = Some(TripPosition {
         number: i + 1,
@@ -2090,6 +2267,33 @@ mod tests {
     }
 
     #[test]
+    fn polish_alternatives_follow_actual_lessons_and_buoys() {
+        let mut flags = BTreeSet::new();
+        let pack = format!(
+            "{}+{}",
+            super::BEACON,
+            crystal_assets::northstar_friend::POLISH
+        );
+        for (gym, event, phrase) in [
+            (6, "", "EITHER SHORE"),
+            (6, "TRAINER_2_DEFEATED", "BOTH BUOYS"),
+            (6, "FLOAT_FOUND", "SIVREN"),
+            (4, "TRAINER_1_DEFEATED", "SOLVE STAR"),
+            (4, "STAR_SOLVED", "BRANNIC"),
+            (7, "TRAINER_1_DEFEATED", "ELVREN"),
+            (7, "TRAINER_2_DEFEATED", "SOLVE SUN"),
+            (7, "GARDEN_SOLVED", "ORLIS"),
+        ] {
+            if !event.is_empty() {
+                flags.insert(format!("EVENT_MN_GYM_{gym}_{event}"));
+            }
+            let lines = super::course_hint(&flags, gym, &pack).expect("course");
+            assert!(lines.join(" ").contains(phrase), "{lines:?}");
+            assert!(lines.iter().all(|line| line.len() <= 25), "{lines:?}");
+        }
+    }
+
+    #[test]
     fn gym_circuit_marks_trainers_and_rematches_independently() {
         let badges = [true; 8];
         let mut flags = BTreeSet::from(["EVENT_MN_LEAGUE_CHAMPION".to_owned()]);
@@ -2245,7 +2449,12 @@ mod tests {
         for i in 0..8 {
             let page = gyms(&flags, &badges);
             native(&page);
-            assert!(page.body[0].contains("LV."));
+            if i == 0 {
+                // The party-dependent level is added when projecting the live snapshot.
+                assert_eq!(page.body[0], "VAREL / NORMAL");
+            } else {
+                assert!(page.body[0].contains("LV."));
+            }
             flags.insert("EVENT_MN_DELIVERED_ROCHESTER_PARCEL".into());
             badges[i] = true;
         }

@@ -1,6 +1,6 @@
 # Minnesota gym guide
 
-Northstar Halls has eight badge challenges. All 18 gym trainers can spot you when you cross their line of sight. Beat every trainer in the gym, then face the leader and press A. You can leave to heal between fights. Your wins carry over. Varel checks that Ivy has the chart and that you passed Josie’s field test on Route 1. Each later leader checks the preceding badge. A win lights the badge crest in the room.
+Minnesota has eight badge challenges. All 18 gym trainers can spot you when you cross their line of sight. You can qualify by beating every trainer. St. Paul, Brainerd and Bemidji each let you substitute a field test for one fight. Face the leader and press A when the court opens. You can leave to heal between fights. Your wins and completed tests carry over. Varel checks that Ivy has the chart and that you passed Josie’s field test on Route 1. Each later leader checks the preceding badge. A win lights the badge crest in the room.
 
 Open **Gym Circuit** in the journal for your next step and any unclaimed TM. Read the eight banners from left to right in badge order. Each mint light marks a trainer you beat. A gold star above a banner means you won that leader’s Champion rematch. After the last badge, the journal points you to unfinished challenges.
 
@@ -23,7 +23,7 @@ Read the Sun, Moon and Star on each gym wall. The first two light up for the two
 
 Cross the red lane in front of Tavel. Beat him to open the gate. Follow the heartbeat stripe to the east stairs for Elvik. Varel waits on the raised green track. After the badge, walk down the middle where Varel lowers the rail.
 
-Tavel’s Nibbin can hang on with Endure and strike first with Quick Attack. Save enough HP to survive the same quick finish from Varel’s Crookit.
+Tavel’s Curdlet and Bristub both know Defense Curl. Use a special attack like Ember to get past the Defense boost. Varel opens with Nibbin. Keep enough HP for Crookit’s Quick Attack at the finish.
 
 ## Mankato
 
@@ -41,7 +41,7 @@ Try physical attacks when Light Screen goes up. Bring a way to cure paralysis.
 
 Your first win picks Brannic’s opening partner. Take the left lift and beat Belva in the archives first for a Bug/Steel lead. At the usual badge levels, that’s Patchebee. Fire is strong against both types. Take the right lift and beat Orven in the workshop first for an Ice/Steel lead. Fighting moves hit both of Skatuff’s types for extra damage.
 
-Use the paired lifts to visit the other wing. Both votes are required. After both wins, the grilles in the center hall rise. Leaving to heal or losing to Brannic preserves your first vote. If both votes were already in before Fieldwork, Brannic keeps his original Bug/Steel lead.
+Take the lift to the other wing. You can earn its vote by battling the trainer or solving the wall test. In the archives, read the Moon and count the pairs of rails. In the workshop, check the Star and listen for the loose rail. Orven’s Skatuff holds NeverMeltIce. Both votes raise the center grilles. Leaving to heal or losing to Brannic preserves your first vote.
 
 Look for matching lift emblems at the two ends of each trip. Brannic’s Trollure uses Rain Dance to strengthen Water Pulse.
 
@@ -53,15 +53,17 @@ Saven can use Swift against evasive partners. Bankwing can also Dig. A Flying pa
 
 ## Brainerd
 
-Beat **Lorla on the west shore and Bravel on the east shore**. Each win lights a buoy. With both lit, the guide can heal your team and the shallows open to the sandbar. Wade north to Sivren without a canoe.
+Beat **Lorla on the west shore or Bravel on the east shore**. To open the shallows, win on the other shore or return the missing red float. Each win lights a buoy. Winning both fights also unlocks healing at the entrance before the badge. Bravel’s Leechurge holds Mystic Water. Wade north to Sivren without a canoe.
 
-For Bravel’s missing red float, press A facing each lit buoy in either order. The west buoy has a tag and the east buoy spells out a rhythm. Choose the three notes that call Yodeloon back. A wrong call or B keeps both clues. You can try again at either buoy, even after the badge. The prize is a Magnet, which strengthens the holder’s Electric moves. If your Pack is full, check either buoy later to collect it.
+For Bravel’s missing red float, press A facing each buoy in either order after your first win. You can read the dark buoy too. The west buoy has a tag and the east buoy spells out a rhythm. Choose the three notes that call Yodeloon back. A wrong call or B keeps both clues. You can try again at either buoy, even after the badge. The prize is a Magnet, which strengthens the holder’s Electric moves. If your Pack is full, check either buoy later to collect it.
 
 Rain strengthens Water moves. Sivren’s Torrout knows Aqua Jet, which shows why speed alone won’t save a weakened partner.
 
 ## Bemidji
 
-The entrance guide offers HM Cut if you need it. Teach it from the TM/HM pocket. The south hedge leads to Moslen in the west clearing. The north hedge leads to Elvren. Beat both keepers and Brindel in the west clearing to face Orlis. Walking through a cut opening keeps it clear on return. Brindel also opens a trail between the clearings.
+The entrance guide offers HM Cut if you need it. With the Prairie Badge and HM Cut in your Pack, press A facing a hedge. Any conscious Pokémon can help and keep all four moves. The south hedge leads to Moslen in the west clearing. The north hedge leads to Elvren. Walking through a cut opening keeps it clear on return.
+
+After beating both keepers, tend the plant at the Sun on the west wall of the lobby or battle Brindel in the west clearing. Either choice opens the way to Orlis. Brindel’s Stembolt holds a Scope Lens. A win over Brindel also opens the shortcut between clearings.
 
 When Zizalith brings out the sun, your Fire moves get stronger too. Watch out for Burroot’s Earthquake.
 

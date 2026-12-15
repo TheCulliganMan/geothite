@@ -1,5 +1,5 @@
-//! Portable Minnesota cards. Cursors and the travel pin belong to this
-//! controller only. No new flags, save fields or changes to the source tuner.
+//! Minnesota cards. A save remembers a landmark constant or route number,
+//! never an atlas cursor whose meaning could change in a newer edition.
 #[path = "northstar_gear_screen.rs"]
 mod screen;
 
@@ -88,11 +88,42 @@ impl Gear {
     }
 }
 
+const TRAVEL_PIN: &str = "wMnTravelPin";
+
+fn pin_key(stop: &Stop) -> String {
+    match stop.route {
+        Some(n) => format!("R{n}"),
+        None => stop.landmark.constant.clone(),
+    }
+}
+
+pub(super) fn journal_guide(shell: &mut BevyRuntimeShell, target: usize) {
+    shell.pokegear_page = PokegearPage::Map;
+    shell.keepsakes_line = None;
+    reveal(shell, target);
+    shell.northstar_gear.guide_page = Some(0);
+    mark_runtime_presentation_dirty(shell);
+}
+
 pub(super) fn open(shell: &mut BevyRuntimeShell, s: &RuntimeShellSnapshot) {
     let gear = &mut shell.northstar_gear;
     gear.close();
     if minnesota_map_active(s) {
         gear.here = Some(shell.pokegear_cursor);
+        gear.pin = shell
+            .shell
+            .session()
+            .state()
+            .script_runtime
+            .memory
+            .get(TRAVEL_PIN)
+            .and_then(|id| {
+                shell
+                    .minnesota_atlas
+                    .iter()
+                    .find(|stop| pin_key(stop) == *id)
+            })
+            .map(|stop| stop.cursor);
         gear.reminder = Reminder::Trail;
         if s.progression
             .active_engine_flags
@@ -121,12 +152,19 @@ pub(super) fn custom_card(shell: &BevyRuntimeShell) -> bool {
 }
 
 fn guide(shell: &BevyRuntimeShell, destination: usize) -> Result<Guide> {
-    northstar_directions::guide(
+    let mut trip = northstar_directions::guide(
         &shell.minnesota_atlas,
         shell.northstar_gear.here.context("missing atlas origin")?,
         destination,
     )
-    .context("unknown Minnesota stop")
+    .context("unknown Minnesota stop")?;
+    if shell.northstar_gear.reading_guide() || shell.pokegear_page == PokegearPage::Clock {
+        let flags = &shell.shell.session().state().flags;
+        northstar_directions::add_rail(&mut trip, &shell.minnesota_atlas, |flag| {
+            flags.is_event_flag_set(flag).unwrap_or(false)
+        });
+    }
+    Ok(trip)
 }
 
 pub(super) fn render(shell: &BevyRuntimeShell, s: &RuntimeShellSnapshot) -> Result<Vec<u8>> {
@@ -155,13 +193,24 @@ pub(super) fn choose(shell: &mut BevyRuntimeShell) {
     match shell.pokegear_page {
         PokegearPage::Clock => gear.reminder = gear.adjacent_reminder(1),
         PokegearPage::Map if gear.reading_guide() => {
+            let memory = &mut shell.shell.session_mut().state_mut().script_runtime.memory;
             if gear.pin == Some(shell.pokegear_cursor) {
+                memory.remove(TRAVEL_PIN);
                 gear.pin = None;
                 gear.reminder = Reminder::Trail;
             } else {
+                let Some(stop) = shell
+                    .minnesota_atlas
+                    .iter()
+                    .find(|stop| stop.cursor == shell.pokegear_cursor)
+                else {
+                    return;
+                };
+                memory.insert(TRAVEL_PIN.into(), pin_key(stop));
                 gear.pin = Some(shell.pokegear_cursor);
                 gear.reminder = Reminder::Pin;
             }
+            super::mark_runtime_snapshot_dirty(shell);
         }
         PokegearPage::Map => gear.guide_page = Some(0),
         PokegearPage::Radio => gear.bulletin = (gear.bulletin + 1) % northstar_radio::PAGES,

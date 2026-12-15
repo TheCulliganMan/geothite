@@ -97,6 +97,8 @@ mod northstar_pc;
 mod northstar_shop;
 #[path = "tests/northstar_stats.rs"]
 mod northstar_stats;
+#[path = "tests/polish_cut.rs"]
+mod polish_cut;
 
 #[path = "tests/brainerd_lakeside_loop.rs"]
 mod brainerd_lakeside_loop;

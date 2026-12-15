@@ -142,6 +142,118 @@ fn highlighted(pixels: &[u8], y: usize, accent: Ink) {
 
 #[test]
 #[ignore = "requires the regional pack in CRYSTAL_WINONA_TEST_PACK"]
+fn northstar_shop_machine_fit_checks_six_slots_without_buying() -> anyhow::Result<()> {
+    use crystal_core::models::{Dv, LearnedMove};
+    use crystal_core::state::ScriptShopRequest;
+
+    use super::super::{MenuCursor, northstar_shop, shop_cursor_surface_id};
+
+    let (root, runtime) = winona::load();
+    let mut c =
+        interior_life::fixture_at_tile(&root, &runtime, "MnMinneapolisDepartmentStore5F", (8, 3));
+    let data = runtime.data();
+    let mart_id = "MART_MN_MP_DEPT_5_CLERK";
+    let shop = ScriptShopRequest {
+        mart_type: "MARTTYPE_STANDARD".into(),
+        mart_id: mart_id.into(),
+        inventory: data.marts.0[mart_id].clone(),
+        source_script: "MN_MP_DEPT_5_CLERK".into(),
+        command_index: 0,
+    };
+    let selected = shop
+        .inventory
+        .iter()
+        .position(|id| id == "TM_DIG")
+        .expect("Dig counter");
+    let eligible = |can_learn| {
+        data.minnesota_dex_members()
+            .find(|id| data.pokemon[*id].tmhm_learnset.iter().any(|m| m == "DIG") == can_learn)
+            .expect("representative species for Dig")
+    };
+    let moves = |ids: &[&str]| {
+        ids.iter()
+            .map(|&id| LearnedMove {
+                name: id.into(),
+                current_pp: data.moves[id].pp,
+                pp_ups: 0,
+            })
+            .collect()
+    };
+    let state = c.shell.shell.session_mut().state_mut();
+    state.storage.party = Default::default();
+    for (i, name) in ["READY", "DIGGER", "UNABLE", "LOCKED", "EGG", "FULL"]
+        .into_iter()
+        .enumerate()
+    {
+        let mut mon = data.create_pokemon(eligible(i != 2), 30, Dv::default())?;
+        mon.nickname = name.into();
+        mon.is_egg = i == 4;
+        mon.moves = match i {
+            1 => moves(&["DIG"]),
+            3 => moves(&["SURF", "CUT", "FLASH", "FLY"]),
+            5 => moves(&["SURF", "CUT", "FLASH", "TACKLE"]),
+            _ => moves(&["TACKLE"]),
+        };
+        assert!(state.storage.party.add_pokemon(mon));
+    }
+    state.sync_party_from_storage();
+    c.shell.shop_welcome_seen = true;
+    c.shell.shop_top_cursor = None;
+    c.shell.menu_cursor = Some(MenuCursor {
+        surface_id: shop_cursor_surface_id(&shop),
+        option_index: selected,
+    });
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let before = c.snapshot()?;
+    let rows = northstar_shop::machine_lines(&before, &c.shell, "TM_DIG");
+    assert_eq!(
+        rows,
+        [
+            "READY CAN LEARN",
+            "DIGGER KNOWS",
+            "UNABLE UNABLE",
+            "LOCKED UNABLE",
+            "EGG UNABLE",
+            "FULL CAN LEARN",
+        ]
+    );
+    assert!(northstar_shop::machine_lines(&before, &c.shell, "POTION").is_empty());
+    let board = northstar_shop::render(&before, &c.shell, &shop)?;
+    assert_eq!(board.pixels.len(), 160 * 144 * 4);
+    for (index, ink) in [
+        MINT,
+        GOLD,
+        [150, 208, 245],
+        [150, 208, 245],
+        [150, 208, 245],
+        MINT,
+    ]
+    .iter()
+    .enumerate()
+    {
+        let first = 4 * ((107 + 8 * (index / 2)) * 160 + 5 + (index % 2) * 78);
+        assert!(
+            board.pixels[first..first + 7 * 160 * 4]
+                .as_chunks::<{ 160 * 4 }>()
+                .0
+                .iter()
+                .any(|row| row[..5 * 4]
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|p| &p[..3] == ink)),
+            "missing compatibility marker for party member {index}"
+        );
+    }
+    let after = c.snapshot()?;
+    assert_eq!(before.party, after.party);
+    assert_eq!(before.bag, after.bag);
+    assert_eq!(before.trainer.money, after.trainer.money);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the regional pack in CRYSTAL_WINONA_TEST_PACK"]
 fn northstar_shop_buy_and_sell() {
     use GameButton::{A, B, Down, Left, Right, Up};
     let (root, runtime) = winona::load();

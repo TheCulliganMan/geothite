@@ -13645,6 +13645,11 @@ fn push_visible_shop_dialog_entries(
             )
         }),
     );
+    if minnesota_map_active(snapshot)
+        && let Some(id) = shop.inventory.get(cursor_index)
+    {
+        entries.extend(northstar_shop::machine_lines(snapshot, runtime_shell, id));
+    }
     Ok(())
 }
 

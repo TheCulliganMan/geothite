@@ -24,6 +24,12 @@ For First Light, use the [native 3D build and location check](docs/game-content.
 with the standard Minnesota pack. The location check renders a single view
 without opening a player save.
 
+The [Minnesota gameplay update](docs/game-content.md#minnesota-gameplay-update)
+builds locally from Beacon v7. Open the Journal for live opening levels,
+optional puzzle hints and a record of the Dispatch investigation. Press
+Select on a marked page to open directions. In battle, press Start on the
+move list for field conditions, or highlight a reserve to check its matchup.
+
 In the [Route 1 practice edition](docs/game-content.md#route-1-practice),
 15 trainers between Winona and Rochester bring one or two partners at
 levels 2–4. Walk up to a trainer for a battle, or pass on either side.

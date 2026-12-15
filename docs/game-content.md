@@ -492,6 +492,46 @@ to inspect just the two timber crossings. Omit both options to render every
 destination into `$target/town-renders`. The script uses the same location
 renderer, restores the caller's camera settings, and never opens a save.
 
+## Minnesota gameplay update
+
+Use the updated client and both verified [Beacon v7 archives](#northstar-beacon).
+This local revision needs two fresh output paths in the ignored content
+directory. The Rust builder verifies the parents, applies the same changes
+to the standard and hosted editions and reads back both archives.
+
+```sh
+cargo run --locked --profile test -p crystal-assets --bin pack_northstar_dialogue_revision -- \
+  --polish content-packs/minnesota-beacon-fieldwork-v07.crystalpack \
+  content-packs/minnesota-beacon-fieldwork-v07.hosted.crystalpack \
+  content-packs/minnesota-polish-v01.crystalpack \
+  content-packs/minnesota-polish-v01.hosted.crystalpack
+```
+
+Use the standard output for the [local desktop build](#minnesota-in-3d).
+Continue imports compatible Beacon progress into a separate slot. These
+files stay local until a separate release.
+
+* The Journal shows the levels Josie and Varel will use against your party.
+  At Dispatch, in the mine and at the intake, press Down for a clue and
+  again for exact directions. Up hides a hint. ICE Evidence tracks six
+  optional discoveries. After the rescue, tell Jo at home what you found.
+* With the Map Card, press Select on a marked Journal page to open its
+  guide. The guide offers train connections between stations you have
+  visited when a ride saves walking. A pins or unpins the trip. Saving
+  remembers your pin.
+* The Pokédex Area page distinguishes patches, route sections and river
+  reaches. A percentage is the share of grass or Surf encounters at the
+  listed site and time. It does not include the chance of starting a battle.
+* Press Start on the compact move list to check the field. Highlight a
+  healthy reserve to see its matchup and entry hazards. TM counters
+  show which party members can learn or already know the move.
+* With HM Cut and the Prairie Badge, face a tree and press A. A healthy
+  partner can help without replacing a move. The [Gym guide](../planning/minnesota/GYMS.md)
+  covers alternate routes in St. Paul, Brainerd and Bemidji.
+* See the [battle and fishing notes](../planning/minnesota/revisions/polish-v01/battles.md)
+  for opening trainers, Minneapolis EXP, Reed at Union Depot, Mississippi
+  encounters and the five League rematches.
+
 ## Northstar Beacon
 
 Start with the exact standard and hosted [Returning Current](#northstar-returning-current)

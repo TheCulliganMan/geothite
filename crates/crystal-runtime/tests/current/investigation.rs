@@ -49,8 +49,20 @@ fn gauge_inspections_and_witnesses_each_supply_the_readings_once() -> Result<()>
             &["EVENT_MN_BRAINERD_REPORT"]
         };
         place(&mut shell, map, flags)?;
-        let pages = scene(&mut shell, map, marker, &[Answer::Menu(index, choice)])?;
-        assert!(pages.iter().any(|page| page == reply));
+        let mut answers = vec![Answer::Menu(index, choice)];
+        let reply = if choice == "CHECK THE BANK"
+            && shell.runtime().data().maps[map]
+                .scripts
+                .contains_key("MnAssistBank")
+        {
+            // Beacon offers partner help. Decline to keep testing the manual observation.
+            answers.push(Answer::YesNo(false));
+            "MnAssistBankAloneText"
+        } else {
+            reply
+        };
+        let pages = scene(&mut shell, map, marker, &answers)?;
+        assert!(pages.iter().any(|page| page == reply), "{pages:?}");
         assert!(shell.session().state().flags.is_event_flag_set(READING)?);
         assert_eq!(
             scene(&mut shell, map, marker, &[])?,

@@ -1271,6 +1271,12 @@ where
     })
 }
 
+/// Applies Cut and records the resulting block override. A regional pack
+/// may also let healthy partners follow its Cut manual outside battle.
+///
+/// # Errors
+/// Rejects an invalid actor, missing badge, unsupported block or malformed
+/// rule before changing the map. Without a held manual the actor must know Cut.
 pub fn apply_cut_field_move(
     catalog: &FieldMoveCatalog,
     state: &mut GameState,
@@ -1281,6 +1287,7 @@ pub fn apply_cut_field_move(
     party_index: usize,
     metatile_x: u16,
     metatile_y: u16,
+    manual: Option<&Item>,
 ) -> Result<FieldMoveBlockOutcome, FieldMoveError> {
     apply_block_field_move(
         &catalog.cut,
@@ -1292,6 +1299,7 @@ pub fn apply_cut_field_move(
         party_index,
         metatile_x,
         metatile_y,
+        manual,
     )
 }
 
@@ -1316,6 +1324,7 @@ pub fn apply_whirlpool_field_move(
         party_index,
         metatile_x,
         metatile_y,
+        None,
     )
 }
 
@@ -1329,9 +1338,20 @@ fn apply_block_field_move(
     party_index: usize,
     metatile_x: u16,
     metatile_y: u16,
+    manual: Option<&Item>,
 ) -> Result<FieldMoveBlockOutcome, FieldMoveError> {
     require_block_rule_shape(rule)?;
-    let actor = require_party_move(storage, party_index, &rule.move_id)?;
+    let actor = match storage
+        .party
+        .pokemon
+        .get(party_index)
+        .and_then(Option::as_ref)
+    {
+        Some(partner) if can_follow_cut_manual(state, partner, manual) && rule.move_id == "CUT" => {
+            partner
+        }
+        _ => require_party_move(storage, party_index, &rule.move_id)?,
+    };
     require_badge(state, &rule.move_id, &rule.badge)?;
     let (index, previous_block_id, collisions) =
         target_metatile(map, tileset, metatile_x, metatile_y)?;
@@ -1370,6 +1390,22 @@ fn apply_block_field_move(
         replacement_block_id,
         variant: replacement.variant.clone(),
     })
+}
+
+/// Checks whether this partner can use the Cut manual in the Pack without
+/// learning the attack. Badge and target checks still apply separately.
+pub fn can_follow_cut_manual(
+    state: &GameState,
+    partner: &crate::models::Pokemon,
+    manual: Option<&Item>,
+) -> bool {
+    !partner.is_egg
+        && partner.hp > 0
+        && manual.is_some_and(|item| {
+            item.script_name == "HM_CUT"
+                && item.tmhm_move.as_deref() == Some("CUT")
+                && state.bag.has_item(item)
+        })
 }
 
 pub fn apply_strength_field_move(
@@ -2683,6 +2719,7 @@ mod tests {
             0,
             0,
             0,
+            None,
         )
         .expect("cut tree");
 
@@ -2720,6 +2757,7 @@ mod tests {
                 0,
                 0,
                 0,
+                None,
             ),
             Err(FieldMoveError::InvalidRuleField {
                 field: "replacement_block_id".to_string(),
@@ -2746,6 +2784,7 @@ mod tests {
             0,
             0,
             0,
+            None,
         )
         .expect_err("missing badge");
 
@@ -2778,6 +2817,7 @@ mod tests {
             0,
             u16::MAX,
             0,
+            None,
         )
         .expect_err("oversized coordinate must reject");
 

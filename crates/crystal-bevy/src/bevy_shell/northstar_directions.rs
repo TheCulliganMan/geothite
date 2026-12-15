@@ -1,5 +1,4 @@
-//! Minnesota road itineraries. These describe the numbered roads in the
-//! loaded atlas, not player permissions, field moves or train service.
+//! Minnesota itineraries on the loaded atlas, with optional Glacier Line rides.
 
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -181,6 +180,79 @@ fn directions(chain: &[Place]) -> Vec<String> {
     rows
 }
 
+// The station at Staples is a siding on Route 15. A town and its feeder
+// road can share a map constant, so resolve the actual atlas cursor first.
+const STATIONS: [(&str, &str); 5] = [
+    ("DETROIT LAKES", "EVENT_MN_STATION_DETROIT_LAKES_VISITED"),
+    ("STAPLES", "EVENT_MN_STATION_STAPLES_VISITED"),
+    ("ST CLOUD", "EVENT_MN_STATION_ST_CLOUD_VISITED"),
+    ("ST PAUL", "EVENT_MN_STATION_ST_PAUL_VISITED"),
+    ("WINONA", "EVENT_MN_STATION_WINONA_VISITED"),
+];
+
+/// Prefer an unlocked ride when it saves walking. Keep the full walking
+/// directions as an alternative and leave their map highlight intact.
+pub(super) fn add_rail(trip: &mut Guide, stops: &[Stop], visited: impl Fn(&str) -> bool) {
+    let (Some(&from), Some(&to)) = (trip.path.first(), trip.path.last()) else {
+        return;
+    };
+    let open: Vec<_> = STATIONS
+        .iter()
+        .filter(|(_, flag)| visited(flag))
+        .filter_map(|&(name, _)| {
+            let stop = stops.iter().find(|s| match name {
+                "STAPLES" => s.route == Some(15),
+                _ => s.route.is_none() && s.landmark.name == name,
+            })?;
+            Some((name, stop.cursor))
+        })
+        .collect();
+    if open.len() < 2 {
+        return;
+    }
+    // Each walking leg depends on just one station. Compute it once even
+    // when several train connections share the same destination.
+    let legs = |boarding: bool| {
+        open.iter()
+            .filter_map(|&(name, station)| {
+                let (a, b) = if boarding {
+                    (from, station)
+                } else {
+                    (station, to)
+                };
+                let leg = guide(stops, a, b)?;
+                (a == b || !leg.path.is_empty()).then_some((name, station, leg))
+            })
+            .collect::<Vec<_>>()
+    };
+    let arrivals = legs(false);
+    let departures = legs(true);
+    let mut best = trip.path.len() - 1;
+    let mut ride = None;
+    for (board, start, before) in &departures {
+        for (alight, end, after) in &arrivals {
+            let walk = before.path.len().saturating_sub(1) + after.path.len().saturating_sub(1);
+            if start != end && walk < best {
+                best = walk;
+                ride = Some((board, *start, before, alight, *end, after));
+            }
+        }
+    }
+    if let Some((board, start, before, alight, end, after)) = ride {
+        let mut alternative = Vec::new();
+        if from != start {
+            alternative.extend(before.rows.iter().cloned());
+        }
+        alternative.push(format!("TRAIN AT {board}"));
+        alternative.push(format!("RIDE TO {alight}"));
+        if end != to {
+            alternative.extend(after.rows.iter().cloned());
+        }
+        alternative.push("OR WALK ALL THE WAY".into());
+        trip.rows.splice(0..0, alternative);
+    }
+}
+
 /// Resolves two atlas cursors. An unknown cursor returns None. A legitimate
 /// landmark outside the numbered network gets a readable fallback instead.
 pub(super) fn guide(stops: &[Stop], here: usize, selected: usize) -> Option<Guide> {
@@ -308,6 +380,22 @@ mod tests {
         let junction = guide(&stops, 6, 6).expect("Brainerd exits");
         assert_eq!(junction.rows.len(), 4);
         assert!(junction.rows.contains(&"R15 W > DETROIT LAKES".to_owned()));
+    }
+
+    #[test]
+    fn train_requires_visited_stops_and_leaves_the_walk_available() {
+        let stops = atlas();
+        let mut trip = guide(&stops, 4, 5).expect("St Paul to St Cloud");
+        let path = trip.path.clone();
+        add_rail(&mut trip, &stops, |flag| flag.contains("ST_PAUL"));
+        assert_eq!(trip.rows.len(), 2);
+        add_rail(&mut trip, &stops, |_| true);
+        assert_eq!(trip.rows[0..2], ["TRAIN AT ST PAUL", "RIDE TO ST CLOUD"]);
+        assert_eq!(trip.path, path);
+        assert!(trip.rows.last().is_some_and(|last| last.contains("R05")));
+        let mut trip = guide(&stops, 0, 115).expect("Winona to Staples");
+        add_rail(&mut trip, &stops, |_| true);
+        assert_eq!(trip.rows[1], "RIDE TO STAPLES");
     }
 
     #[test]

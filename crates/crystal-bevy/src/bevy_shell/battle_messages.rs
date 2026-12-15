@@ -4046,7 +4046,8 @@ fn snapshot_has_field_move_actor_and_badge(
             .moves
             .iter()
             .any(|learned| learned.name == move_id)
-    }) {
+    }) && contextual_cut_helper(snapshot, shell, rule_id).is_none()
+    {
         return Ok(false);
     }
     match (rule.badge_region.as_deref(), rule.badge_index) {
@@ -4838,6 +4839,20 @@ fn sellable_carried_item_ids(snapshot: &RuntimeShellSnapshot) -> Vec<String> {
     item_ids
 }
 
+fn contextual_cut_helper(
+    snapshot: &RuntimeShellSnapshot,
+    shell: &RuntimeGameShell,
+    rule_id: &str,
+) -> Option<usize> {
+    if rule_id != "cut" {
+        return None;
+    }
+    shell
+        .runtime()
+        .data()
+        .cut_manual_helper(shell.session().state(), &snapshot.overworld.map_name)
+}
+
 fn party_index_for_field_move_rule(
     snapshot: &RuntimeShellSnapshot,
     shell: &RuntimeGameShell,
@@ -4873,6 +4888,7 @@ fn party_index_for_field_move_rule(
                 .any(|learned| learned.name == move_id)
         })
         .map(|slot| slot.index)
+        .or_else(|| contextual_cut_helper(snapshot, shell, rule_id))
         .with_context(|| {
             format!("party has no Pokemon with field move {move_id} for rule {rule_id}")
         })

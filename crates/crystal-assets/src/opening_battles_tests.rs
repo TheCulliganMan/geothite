@@ -110,10 +110,10 @@ fn opening_battles_scale_at_five_and_resume_prior_teams() -> Result<()> {
 }
 
 fn check_move_choices(data: &GameDataSet) -> Result<()> {
-    let trainer = data.trainers.get("MN_R01_T03").context("Nibbin trainer")?;
+    let trainer = data.trainers.get("MN_R01_T03").context("Pat")?;
     let mut combat = BattleCombatState::new(
         data.create_pokemon("BIRCHIT", 5, Dv::default())?,
-        data.create_pokemon("NIBBIN", 4, Dv::default())?,
+        data.create_pokemon(&trainer.party[0].species, 4, Dv::default())?,
     );
     combat.enemy.moves = trainer.party[0].moves[..2].to_vec();
     for (draw, slot) in [(0, 0), (255, 1)] {

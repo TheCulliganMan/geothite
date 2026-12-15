@@ -101,7 +101,25 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
         .any(|part| part == "northstar-halls-v1")
         .then(|| pages_in(&story["gym_halls_dialogue"], label))
         .flatten();
-    let reviewed = halls
+    // Match the installed revision before looking up earlier lines that
+    // reuse the same native text labels.
+    let installed = |id: &str| runtime.modpack().id().split('+').any(|part| part == id);
+    let polish = installed(crystal_assets::northstar_friend::POLISH)
+        .then(|| {
+            pages_in(&story["polish_world_dialogue"], label)
+                .or_else(|| pages_in(&story["polish_battle_dialogue"], label))
+        })
+        .flatten();
+    let beacon = installed(crystal_assets::northstar_friend::BEACON)
+        .then(|| pages_in(&story["beacon_dialogue"], label))
+        .flatten();
+    let investigation = installed(crystal_assets::northstar_friend::CURRENT)
+        .then(|| pages_in(&story["current_investigation"]["dialogue"], label))
+        .flatten();
+    let reviewed = polish
+        .or(beacon)
+        .or(investigation)
+        .or(halls)
         .or(voices)
         .or_else(|| {
             field_notes

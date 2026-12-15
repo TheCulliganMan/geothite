@@ -1,0 +1,43 @@
+{
+  "MN_GYM_1_TRAINER_1": [
+    {"species":"CURDLET","level":8,"moves":["POUND","GROWL","ROCK_SMASH","DEFENSE_CURL"]},
+    {"species":"BRISTUB","level":6,"moves":["TACKLE","DEFENSE_CURL","PROTECT","HEADBUTT"]}
+  ],
+  "MN_REED_STPAUL": [
+    {"species":"WRIGGLET","level":26,"moves":["RAIN_DANCE","WATER_GUN","GIGA_DRAIN","FURY_CUTTER"],"item":"MYSTIC_WATER"},
+    {"species":"VANECHICK","level":25,"moves":["FAINT_ATTACK","STEEL_WING","WING_ATTACK","ROAR"]},
+    {"species":"CROOKIT","level":26,"moves":["SLASH","QUICK_ATTACK","THIEF","PROTECT"]}
+  ],
+  "MN_LEAGUE_1_REMATCH": [
+    {"species":"HATCHRUSH","level":56,"moves":["AGILITY","BATON_PASS","SURF","SIGNAL_BEAM"],"item":"PRZCUREBERRY"},
+    {"species":"RIVETQUEEN","level":57,"moves":["HIVE_RIVET","X_SCISSOR","HEAL_BELL","DOUBLE_EDGE"],"item":"METAL_COAT"},
+    {"species":"MOTHOSAIC","level":57,"moves":["TILE_VEIL","SIGNAL_BEAM","ANCIENTPOWER","SAFEGUARD"],"item":"TWISTEDSPOON"},
+    {"species":"MOSQUITAN","level":58,"moves":["MEGAHORN","POISON_JAB","GIGA_DRAIN","HYDRO_PUMP"],"item":"SILVERPOWDER"}
+  ],
+  "MN_LEAGUE_2_REMATCH": [
+    {"species":"FORTIGARD","level":57,"moves":["SANDSTORM","REFLECT","PSYCHIC_M","ANCIENTPOWER"],"item":"HARD_STONE"},
+    {"species":"MESABLAST","level":58,"moves":["IRON_HEAD","FLAMETHROWER","EARTHQUAKE","THUNDERPUNCH"],"item":"CHARCOAL"},
+    {"species":"KARSTALKER","level":58,"moves":["ROCK_SLIDE","CRUNCH","EARTHQUAKE","ROAR"],"item":"BLACKGLASSES"},
+    {"species":"TALURSA","level":59,"moves":["DEFENSE_CURL","ROLLOUT","EARTHQUAKE","CRUNCH"],"item":"SOFT_SAND"}
+  ],
+  "MN_LEAGUE_3_REMATCH": [
+    {"species":"GLOAMOWL","level":58,"moves":["HYPNOSIS","DREAM_EATER","GALE_ARC","SHADOW_BALL"],"item":"SHARP_BEAK"},
+    {"species":"SHEDSTAG","level":59,"moves":["LEECH_SEED","REED_LASH","MEGAHORN","SYNTHESIS"],"item":"MIRACLE_SEED"},
+    {"species":"DOUBLEHEX","level":59,"moves":["SWORDS_DANCE","WRAITH_HOOK","IRON_HEAD","CRUNCH"],"item":"MINT_BERRY"},
+    {"species":"REVERLOON","level":60,"moves":["SING","NIGHTMARE","LOON_ECHO","SURF"],"item":"SPELL_TAG"}
+  ],
+  "MN_LEAGUE_4": [
+    {"species":"CASCAVOLT","level":59,"moves":["RAIN_DANCE","THUNDER","SURF","DRAGONBREATH"],"item":"MAGNET"},
+    {"species":"TORROUT","level":60,"moves":["WATERFALL","AQUA_JET","ENDURE","REVERSAL"],"item":"BLACKBELT_I"},
+    {"species":"RIMEFOIL","level":60,"moves":["RIDGE_COIL","ICE_BEAM","WING_ATTACK","SLASH"],"item":"NEVERMELTICE"},
+    {"species":"BARBELISK","level":61,"moves":["RAIN_DANCE","WATERFALL","RIDGE_COIL","IRON_TAIL"],"item":"DRAGON_SCALE"}
+  ],
+  "MN_CHAMPION_REMATCH": [
+    {"species":"POLARISMA","level":60,"moves":["LIGHT_SCREEN","POLE_STAR","PSYCHIC_M","AURORA_BEAM"],"item":"MAGNET"},
+    {"species":"WAYWOLF","level":61,"moves":["EARTHQUAKE","PAW_TRAIL","EXTREMESPEED","CRUNCH"],"item":"SOFT_SAND"},
+    {"species":"PYROPINE","level":61,"moves":["SUNNY_DAY","SOLARBEAM","SAP_FLARE","SYNTHESIS"],"item":"CHARCOAL"},
+    {"species":"CHOIRBOG","level":62,"moves":["BOG_CHORD","DAZZLING_GLEAM","PSYCHIC_M","HYPNOSIS"],"item":"POISON_BARB"},
+    {"species":"MUSKETUNGE","level":62,"moves":["PIKE_DRILL","ORE_GLINT","AQUA_JET","CRUNCH"],"item":"MYSTIC_WATER"},
+    {"species":"TACONARCH","level":63,"moves":["MAGNETIC_RAIL","OUTRAGE","EARTHQUAKE","ROCK_SLIDE"],"item":"BITTER_BERRY"}
+  ]
+}

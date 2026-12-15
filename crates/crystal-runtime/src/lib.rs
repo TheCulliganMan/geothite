@@ -489,6 +489,8 @@ fn reject_unexpected_gift_pokemon_inputs(
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeShellSnapshot {
+    /// Minnesota's first two lesson levels, computed from the battle rules.
+    pub opening_levels: Option<crystal_assets::OpeningLevels>,
     /// Capture expedition state; ordinary combat remains independent.
     pub safari: Option<crystal_core::systems::safari::SafariSession>,
     pub safari_catch_presentation:

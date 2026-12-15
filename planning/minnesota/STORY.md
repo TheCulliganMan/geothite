@@ -34,7 +34,9 @@ A phone in Cargo shows eighteen missed calls from Mom. A tag on the bars
 gives the reason for holding Tess. She asked where Ellis was. Listen to
 her again to hear how she learns the other prisoners' names. After the
 rescue, the guard who pulled the phone cord reveals who got those names to Jo.
-Examining the evidence is optional.
+Examining the evidence is optional. The Journal keeps each discovery. After
+the rescue, bring any of them to Jo in Minneapolis. She responds to each
+new detail once. With all six, she gets the families calling one another.
 
 At Rail Dispatch, the Lake Itasca bank and the intake rope, the player can
 choose a healthy Pokémon to help without reordering the party. When several
@@ -65,7 +67,8 @@ leads to a clue and another look.
 
 In [story.json](story.json), `beacon_dialogue` covers conversations,
 choices and signs. `beacon_ice_evidence` supplies the six inspections
-in Team ICE headquarters. `beacon_places` covers the new room displays
+in Team ICE headquarters. `polish_world_dialogue` supplies Jo's responses,
+the Cut instructions and the alternative gym tests. `beacon_places` covers the new room displays
 and returning wildlife. `beacon_trails` covers field skills and rewards.
 `beacon_fair` covers the stamp challenges and
 ring toss. `grandstand_dialogue` supplies The Last Note, including the

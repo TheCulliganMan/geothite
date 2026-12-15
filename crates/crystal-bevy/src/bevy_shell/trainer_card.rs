@@ -4771,7 +4771,7 @@ fn move_visible_primary_cursor_left(runtime_shell: &mut BevyRuntimeShell) -> Res
             return Ok(());
         }
         if runtime_shell.battle_move_cursor.is_some() {
-            keepsakes_tactics::set_open(runtime_shell, &snapshot, false);
+            keepsakes_tactics::show(runtime_shell, &snapshot, keepsakes_tactics::View::List);
             return Ok(());
         }
         return move_visible_battle_action_cursor_axis(
@@ -5052,7 +5052,7 @@ fn move_visible_primary_cursor_right(runtime_shell: &mut BevyRuntimeShell) -> Re
             return Ok(());
         }
         if runtime_shell.battle_move_cursor.is_some() {
-            keepsakes_tactics::set_open(runtime_shell, &snapshot, true);
+            keepsakes_tactics::show(runtime_shell, &snapshot, keepsakes_tactics::View::Info);
             return Ok(());
         }
         return move_visible_battle_action_cursor_axis(
@@ -5300,6 +5300,24 @@ fn move_visible_primary_cursor(runtime_shell: &mut BevyRuntimeShell, delta: isiz
         let key = if delta < 0 { GameButton::Up } else { GameButton::Down };
         if afterglow::handle(runtime_shell, key)? {
             return Ok(());
+        }
+        use northstar_journal::Section;
+        if matches!(section, Section::Trail | Section::Hint(_))
+            && section.entry(&runtime_shell.shell.snapshot()?).has_hint()
+        {
+            let level = match section {
+                Section::Hint(n) => n,
+                _ => 0,
+            };
+            let next = level.saturating_add_signed(delta).min(2);
+            return turn_journal_page(
+                runtime_shell,
+                if next == 0 {
+                    Section::Trail
+                } else {
+                    Section::Hint(next)
+                },
+            );
         }
         if let Some(page) = section.browse(delta, runtime_shell.shell.runtime().modpack().id()) {
             return turn_journal_page(runtime_shell, page);
@@ -5789,6 +5807,9 @@ fn move_visible_primary_cursor(runtime_shell: &mut BevyRuntimeShell, delta: isiz
             }
         }
         if runtime_shell.battle_move_cursor.is_some() {
+            if runtime_shell.battle_tactics == keepsakes_tactics::View::Field {
+                return Ok(());
+            }
             return move_visible_battle_move_cursor(runtime_shell, delta);
         }
         if runtime_shell.battle_party_action_cursor.is_some() {

@@ -168,7 +168,8 @@ fn check_road(pack: &CompiledGamePack) -> Result<()> {
             frost,
             0,
             10,
-            5
+            5,
+            None,
         )
         .is_err(),
         "missing field move opened the crown"
@@ -192,7 +193,8 @@ fn check_road(pack: &CompiledGamePack) -> Result<()> {
             frost,
             0,
             10,
-            5
+            5,
+            None,
         )
         .is_err(),
         "Cut opened the crown before its badge"
@@ -208,6 +210,7 @@ fn check_road(pack: &CompiledGamePack) -> Result<()> {
         0,
         10,
         5,
+        None,
     )?;
     ensure!(
         cleared.variant == "tree"

@@ -351,3 +351,75 @@ fn discoveries_search_and_detail_use_the_production_cursor() -> Result<()> {
     assert!(caught.contains("BIRCHIT") && !caught.contains("LOOBIT"));
     Ok(())
 }
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK with regional routes and river encounters"]
+fn polish_area_separates_route_odds_and_mississippi_reaches() -> Result<()> {
+    let c = setup()?;
+    let data = c.shell.runtime.data();
+    let deer = regional_dex_areas::collect(data, "VELVAWN", &[])?;
+    let grass = |name| {
+        deer.iter().find(|site| {
+            site.name == name && site.method == "GRASS" && site.availability() == "MORN/DAY"
+        })
+    };
+    let north = grass("ROUTE 3 NORTH").expect("northern grass on Route 3");
+    let south = grass("ROUTE 3 SOUTH").expect("southern grass on Route 3");
+    assert_eq!(north.atlas_cursor, south.atlas_cursor);
+    assert_eq!((north.chance, south.chance), (Some(20), Some(30)));
+    assert!(grass("ROUTE 3").is_none());
+
+    let fish = regional_dex_areas::collect(data, "PINGLET", &[])?;
+    for name in [
+        "WINONA RIVER MOUTH",
+        "LOWER WOODS NORTHWEST",
+        "CONFLUENCE MID WEST",
+        "UPSTREAM WOODS NORTHWEST",
+    ] {
+        assert!(
+            fish.iter()
+                .any(|site| site.name == name && site.method == "SURF"),
+            "missing river site {name}"
+        );
+    }
+    for site in deer.iter().chain(&fish) {
+        assert!(site.name.len() <= 24, "site exceeds the LCD: {site:?}");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK with landmark grass"]
+fn polish_area_distinguishes_smokehouse_patches_and_slot_chances() -> Result<()> {
+    let mut c = setup()?;
+    let mut s = c.shell.shell.presentation_snapshot()?;
+    c.shell.pokedex_cursor = s
+        .pokemon
+        .iter()
+        .position(|p| p.species_id == "CINDERFIN")
+        .expect("Cinderfin");
+    s.progression
+        .pokedex_seen_species
+        .insert("CINDERFIN".into());
+    let sites =
+        regional_dex_areas::collect(c.shell.runtime.data(), "CINDERFIN", &s.roaming_pokemon)?;
+    let patches: std::collections::BTreeSet<_> = sites
+        .iter()
+        .filter(|site| site.name.starts_with("R11 SMOKEHOUSE"))
+        .map(|site| site.name.clone())
+        .collect();
+    assert_eq!(patches.len(), 4, "{sites:?}");
+    c.shell.pokedex_controls.regional_areas = sites;
+    for index in 0..c.shell.pokedex_controls.regional_areas.len() {
+        c.shell.pokedex_controls.area_cursor = index;
+        let site = &c.shell.pokedex_controls.regional_areas[index];
+        if site.name.starts_with("R11 SMOKEHOUSE") {
+            assert!(site.chance.is_some_and(|n| n >= 30));
+            let text = northstar_dex_area::lines(&s, &c.shell)?.join(" ");
+            assert!(text.contains("% OF ENCOUNTERS"));
+            let pixels = northstar_dex_area::render(&s, &c.shell)?;
+            assert_eq!(pixels.len(), 160 * 144 * 4);
+        }
+    }
+    Ok(())
+}

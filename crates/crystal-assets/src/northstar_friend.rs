@@ -27,6 +27,21 @@ pub const BEACON_V6: &str = "northstar-beacon-v6";
 /// Beacon's seventh edition adds field choices and neighborhood activities.
 pub const BEACON: &str = "northstar-beacon-v7";
 
+/// Campaign marker for the battle, field and investigation revision of Beacon.
+pub const POLISH: &str = "northstar-polish-v1";
+
+/// Seventh Beacon edition archive and content hashes, standard followed by hosted.
+pub const BEACON_V7_PAIR: [(&str, &str); 2] = [
+    (
+        "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",
+        "e06d129d8289c87e5903f82de4409821b07267be8f021655e423febf6c56512e",
+    ),
+    (
+        "dc1906bcdeda57fa2afcb2187e0bdfcc7a19104196aa71841c23b9c634eacdae",
+        "6857c022d3d9b27b48a11f7a6f6ec13708de5dd0ef323710bbb886b781af8ea6",
+    ),
+];
+
 /// Sixth Beacon edition archive and content hashes, standard followed by hosted.
 pub const BEACON_V6_PAIR: [(&str, &str); 2] = [
     (

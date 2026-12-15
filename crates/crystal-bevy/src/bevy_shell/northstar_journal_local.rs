@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::Landscape::{City, Stars};
-use super::{Entry, RuntimeShellSnapshot, current, note};
+use super::{Entry, RuntimeShellSnapshot, Town, current, note, note_at};
 
 pub(super) fn entry(snapshot: &RuntimeShellSnapshot) -> Option<Entry> {
     if !current::enabled(&snapshot.boot.modpack_id) {
@@ -34,7 +34,8 @@ fn league(room: &str, wins: usize) -> Option<Entry> {
         } else {
             ["TAKE THE NORTH DOORS TO", "THE HALL OF FAME."]
         };
-        return Some(note(
+        return Some(note_at(
+            Town("ELY"),
             Stars,
             "ELY LEAGUE / 5 OF 5",
             [
@@ -221,7 +222,9 @@ fn dispatch(flags: &BTreeSet<String>, room: &str, x: i16, y: i16) -> Option<Entr
         ],
         _ => return None,
     };
-    Some(note(City, "FREE ELLIS", lines))
+    let mut page = note_at(Town("MINNEAPOLIS"), City, "FREE ELLIS", lines);
+    page.hint = Some(0);
+    Some(page)
 }
 
 #[cfg(test)]

@@ -243,6 +243,120 @@ fn frame(c: &mut VisibleShellController, name: &str) -> Result<Vec<u8>> {
 
 #[test]
 #[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn northstar_compact_field_keeps_the_move_and_turn() -> Result<()> {
+    use crystal_core::input::GameButton::{A, B, Down, Select, Start, Up};
+    use crystal_core::models::Stat;
+
+    use super::super::{keepsakes_tactics::View, visible_battle_move_entries};
+
+    let mut c = fight()?;
+    let state = c.shell.shell.session_mut().state_mut();
+    let mut combat = active_battle_combat_state(state).expect("battle fixture");
+    combat.player_reflect_turns = 3;
+    combat.enemy_spikes = true;
+    combat.enemy.stat_boosts.insert(Stat::Speed, -1);
+    state.script_runtime.active_battle_combat = Some(combat);
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    c.press(Down)?;
+    let before = c.snapshot()?;
+    let rng = c.shell.shell.session().state().random_state;
+    let moves = frame(&mut c, "compact-moves")?;
+    for close in [B, Start, A] {
+        c.press(Start)?;
+        assert_eq!(c.shell.battle_tactics, View::Field);
+        let s = c.snapshot()?;
+        let rows = visible_battle_move_entries(&s, &c.shell, s.battle.as_ref().expect("battle"));
+        let labels = rows.join(" ");
+        for label in ["Reflect 3", "Spikes true", "Speed -1", "B Back"] {
+            assert!(labels.contains(label), "{labels}");
+        }
+        let field = frame(&mut c, "compact-field")?;
+        assert_ne!(field, moves);
+        c.press(Up)?;
+        c.press(Select)?;
+        assert!(c.shell.battle_move_swap_origin.is_none());
+        assert_eq!(field, frame(&mut c, "compact-field")?);
+        c.press(close)?;
+        assert_eq!(c.shell.battle_tactics, View::List);
+        assert_eq!(moves, frame(&mut c, "compact-moves")?);
+        assert_eq!(before.battle, c.snapshot()?.battle);
+        assert_eq!(before.competitive_battle, c.snapshot()?.competitive_battle);
+        assert_eq!(rng, c.shell.shell.session().state().random_state);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn northstar_switch_preview_projects_entry_without_spending_a_turn() -> Result<()> {
+    use crystal_core::input::GameButton::{A, B, Down, Right};
+
+    use super::super::minnesota_battle_party::switch;
+    use super::super::visible_battle_switch_entries;
+
+    let mut c = fight()?;
+    let mut partner = c
+        .shell
+        .runtime
+        .data()
+        .create_pokemon("BIRCHIT", 30, Dv::default())?;
+    partner.moves = ["ICE_BEAM", "GROWL", "THUNDERSHOCK"]
+        .map(|id| LearnedMove {
+            name: id.into(),
+            current_pp: 1,
+            pp_ups: 0,
+        })
+        .into();
+    let state = c.shell.shell.session_mut().state_mut();
+    assert!(state.storage.party.add_pokemon(partner));
+    state.sync_party_from_storage();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    for key in [B, Right, A, Down] {
+        c.press(key)?;
+    }
+    let before = c.snapshot()?;
+    let rng = c.shell.shell.session().state().random_state;
+    let battle = before.battle.as_ref().expect("switch prompt");
+    assert!(switch::preview(&before, &c.shell, 0).is_none());
+    assert!(switch::preview(&before, &c.shell, 2).is_none());
+    let rows = visible_battle_switch_entries(&before, &c.shell, battle);
+    for label in [
+        "VS BURROWBILL",
+        "WATER",
+        "IN GROUND X1 FLYING X1",
+        "OUT ICE BEAM X4",
+    ] {
+        assert!(
+            rows.iter().any(|s| s == label),
+            "missing {label} in {rows:?}"
+        );
+    }
+    assert_eq!(before.battle, c.snapshot()?.battle);
+    assert_eq!(before.party, c.snapshot()?.party);
+    assert_eq!(rng, c.shell.shell.session().state().random_state);
+
+    let state = c.shell.shell.session_mut().state_mut();
+    let mut combat = active_battle_combat_state(state).expect("battle fixture");
+    combat.player_party[1].moves[0].current_pp = 0;
+    combat.player_party[1].hp = 1;
+    state.script_runtime.active_battle_combat = Some(combat);
+    let preview = switch::preview(&before, &c.shell, 1).expect("usable reserve");
+    assert!(preview.coverage.ends_with(" X0"), "{}", preview.coverage);
+    let state = c.shell.shell.session_mut().state_mut();
+    state
+        .script_runtime
+        .active_battle_combat
+        .as_mut()
+        .expect("combat")
+        .player_spikes = true;
+    let preview = switch::preview(&before, &c.shell, 1).expect("hazard preview");
+    assert!(preview.coverage.contains("SPIKES"));
+    assert_eq!(c.shell.shell.session().state().random_state, rng);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
 fn keepsakes_tactics_in_place_navigation_and_real_turn() -> Result<()> {
     let mut c = fight()?;
     let initial = c.snapshot()?;
@@ -257,7 +371,10 @@ fn keepsakes_tactics_in_place_navigation_and_real_turn() -> Result<()> {
     let list = frame(&mut c, "fight-list")?;
     let key = shell_render_key(&c.shell);
     c.press(GameButton::Right)?;
-    assert!(c.shell.battle_tactics_open);
+    assert_eq!(
+        c.shell.battle_tactics,
+        super::super::keepsakes_tactics::View::Info
+    );
     assert_ne!(key, shell_render_key(&c.shell));
     let ice = frame(&mut c, "fight-strong")?;
     assert_ne!(list, ice);

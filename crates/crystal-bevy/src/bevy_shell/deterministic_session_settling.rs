@@ -357,6 +357,9 @@ fn visible_pc_printer_status(runtime_shell: &BevyRuntimeShell) -> bool {
 
 fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     if safari_visible::press(runtime_shell, GameButton::A)? { return Ok(()); }
+    if keepsakes_tactics::close_field(runtime_shell) {
+        return Ok(());
+    }
     if runtime_shell.visible_battle_sliding_intro.is_some() {
         return Ok(());
     }
@@ -1921,6 +1924,9 @@ fn press_visible_pokedex_a_button(runtime_shell: &mut BevyRuntimeShell) -> Resul
 
 fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     if safari_visible::press(runtime_shell, GameButton::B)? { return Ok(()); }
+    if keepsakes_tactics::close_field(runtime_shell) {
+        return Ok(());
+    }
     let menu_snapshot = runtime_shell.shell.snapshot()?;
     // A source menu can remain underneath a purchase/PC notice. Let its
     // existing modal handler own B, as it already owns A, before cancelling
@@ -3224,6 +3230,21 @@ fn move_visible_mom_bank(runtime_shell: &mut BevyRuntimeShell, delta: isize, hor
 }
 
 fn press_visible_select_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if runtime_shell.trainer_card_open
+        && let VisibleTrainerCardPage::Journal(section) = runtime_shell.trainer_card_page
+    {
+        let snapshot = runtime_shell.shell.snapshot()?;
+        if let Some(target) = section
+            .entry(&snapshot)
+            .map_cursor(&runtime_shell.minnesota_atlas)
+        {
+            close_visible_trainer_card(runtime_shell);
+            open_visible_pokegear_menu(runtime_shell)?;
+            northstar_gear::journal_guide(runtime_shell, target);
+            mark_runtime_snapshot_dirty(runtime_shell);
+        }
+        return Ok(());
+    }
     if casino::active(runtime_shell) {
         return casino::select(runtime_shell);
     }
@@ -3352,6 +3373,9 @@ fn press_visible_select_button(runtime_shell: &mut BevyRuntimeShell) -> Result<(
         .is_some()
     {
         if runtime_shell.battle_move_cursor.is_some() {
+            if runtime_shell.battle_tactics == keepsakes_tactics::View::Field {
+                return Ok(());
+            }
             return select_visible_battle_move_swap(runtime_shell);
         }
         record_visible_runtime_action(runtime_shell, "battle:select:ignored")?;
@@ -3484,6 +3508,15 @@ fn switch_visible_pack_item(runtime_shell: &mut BevyRuntimeShell) -> Result<()> 
 
 fn press_visible_start_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     if safari_visible::press(runtime_shell, GameButton::Start)? { return Ok(()); }
+    if runtime_shell.battle_move_cursor.is_some() {
+        let snapshot = cached_runtime_snapshot(runtime_shell)?;
+        if keepsakes_tactics::can_inspect(runtime_shell, &snapshot) {
+            if !keepsakes_tactics::close_field(runtime_shell) {
+                keepsakes_tactics::show(runtime_shell, &snapshot, keepsakes_tactics::View::Field);
+            }
+            return Ok(());
+        }
+    }
     if runtime_shell.mailbox_confirmation_response.is_some() {return Ok(());}
     // ReadMailMessage waits for A/B; retain every covered menu unchanged.
     if runtime_shell.pending_mail_read.is_some() { return Ok(()); }
@@ -3827,6 +3860,12 @@ fn has_visible_shell_select_action(runtime_shell: &mut BevyRuntimeShell) -> bool
 
 fn has_visible_shell_start_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
     if safari_visible::owns(runtime_shell) { return true; }
+    if runtime_shell.battle_move_cursor.is_some()
+        && cached_runtime_snapshot(runtime_shell)
+            .is_ok_and(|snapshot| keepsakes_tactics::can_inspect(runtime_shell, &snapshot))
+    {
+        return true;
+    }
     if northstar_gear::active(runtime_shell) && runtime_shell.pokegear_page == PokegearPage::Map {
         return true;
     }

@@ -511,6 +511,7 @@ impl GameDataSet {
         metatile_y: u16,
     ) -> Result<FieldMoveBlockOutcome> {
         let tileset_name = self.map_tileset_name(&map.name)?;
+        let manual = self.cut_manual(&map.name);
         core_apply_cut_field_move(
             &self.field_moves,
             state,
@@ -521,6 +522,7 @@ impl GameDataSet {
             party_index,
             metatile_x,
             metatile_y,
+            manual,
         )
         .map_err(anyhow::Error::new)
         .context("use CUT field move")
@@ -927,7 +929,13 @@ impl GameDataSet {
             actor
                 .moves
                 .iter()
-                .any(|known| known.name == pending.move_id),
+                .any(|known| known.name == pending.move_id)
+                || (pending.move_id == "CUT"
+                    && crystal_core::systems::field_moves::can_follow_cut_manual(
+                        state,
+                        actor,
+                        self.cut_manual(&pending.map_name),
+                    )),
             "saved pending {} actor no longer knows the move",
             pending.move_id
         );

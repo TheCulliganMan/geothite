@@ -113,7 +113,7 @@ pub fn build_northstar_beacon(
 
 // Several stories share the same towns. Publish each completed room once,
 // rebuilding both script indexes and the split event tables from the final edits.
-fn publish(pack: &mut CompiledGamePack, parent: &CompiledGamePack) -> Result<()> {
+pub(crate) fn publish(pack: &mut CompiledGamePack, parent: &CompiledGamePack) -> Result<()> {
     let changed: Vec<_> = pack
         .data
         .maps
@@ -139,7 +139,7 @@ fn publish(pack: &mut CompiledGamePack, parent: &CompiledGamePack) -> Result<()>
     Ok(())
 }
 
-fn put(room: &mut MapModule, label: &str, rows: Vec<Value>) -> Result<()> {
+pub(crate) fn put(room: &mut MapModule, label: &str, rows: Vec<Value>) -> Result<()> {
     ensure!(
         !rows.is_empty() && !room.scripts.contains_key(label),
         "empty or duplicate {}/{label}",
@@ -149,14 +149,14 @@ fn put(room: &mut MapModule, label: &str, rows: Vec<Value>) -> Result<()> {
     Ok(())
 }
 
-fn script<'a>(room: &'a mut MapModule, label: &str) -> Result<&'a mut Vec<Value>> {
+pub(crate) fn script<'a>(room: &'a mut MapModule, label: &str) -> Result<&'a mut Vec<Value>> {
     room.scripts
         .get_mut(label)
         .and_then(Value::as_array_mut)
         .with_context(|| format!("missing {}/{label}", room.id))
 }
 
-fn dialogue(room: &mut MapModule, section: &Value) -> Result<()> {
+pub(crate) fn dialogue(room: &mut MapModule, section: &Value) -> Result<()> {
     let labels = section[&room.id]
         .as_object()
         .with_context(|| format!("dialogue for {}", room.id))?;
@@ -188,7 +188,7 @@ fn dialogue(room: &mut MapModule, section: &Value) -> Result<()> {
 
 // Keep the printer open for the selected response. B has its own destination,
 // so looking at the evidence never implies making a choice.
-fn choice(
+pub(crate) fn choice(
     room: &mut MapModule,
     label: &str,
     prompt: &str,

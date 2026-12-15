@@ -1,4 +1,6 @@
 //! Full-screen switch and item targets for the Minnesota battle controller.
+#[path = "minnesota_switch.rs"]
+pub(super) mod switch;
 use anyhow::{Context, Result};
 use crystal_assets::GameDataSet;
 use crystal_core::models::{Item, Pokemon};
@@ -111,6 +113,7 @@ pub(super) fn render(
     target: Option<Target<'_>>,
     option_count: usize,
     backdrop: Option<&[u8]>,
+    matchup: Option<&switch::Preview>,
 ) -> Panel {
     let mut panel = Panel::new(160, 144);
     panel.rect(0, 0, 160, 144, NIGHT);
@@ -137,7 +140,9 @@ pub(super) fn render(
                 .collect()
         },
     );
-    if target.is_some() {
+    if let Some(preview) = matchup {
+        panel.label(20, 6, &preview.opponent, PAPER);
+    } else if target.is_some() {
         panel.label(20, 6, &title, PAPER);
     } else {
         panel.title(20, 6, &title, PAPER);
@@ -146,24 +151,47 @@ pub(super) fn render(
     for i in 0..6 {
         let x = 58 + i * 7;
         let Some(slot) = slots.get(i) else {
-            if target.is_none() {
+            if target.is_none() && matchup.is_none() {
                 panel.rect(x + 1, 8, 3, 3, SLATE);
             }
             continue;
         };
         let available = !slot.pokemon.is_egg && slot.pokemon.hp > 0;
         ready += usize::from(available);
-        if target.is_none() {
+        if target.is_none() && matchup.is_none() {
             let pip = if available { MINT } else { CORAL };
             panel.rect(x, 8, 5, 3, pip);
             panel.rect(x + 1, 7, 3, 5, pip);
         }
         row(&mut panel, TOP + i * ROW, slot, selected == i);
     }
-    panel.label(103, 6, &format!("{ready}/{} READY", slots.len()), MINT);
+    if let Some(preview) = matchup {
+        let can_cancel = option_count > slots.len();
+        panel.label(
+            103,
+            6,
+            if can_cancel { "B CANCEL" } else { "SEND OUT" },
+            MINT,
+        );
+        panel.rect(0, FOOT, 160, 1, MINT);
+        panel.label(5, 119, &preview.types, GOLD);
+        panel.label(120, 119, "A PICK", MINT);
+        panel.label(5, 128, &preview.incoming, SKY);
+        panel.label(
+            5,
+            137,
+            &preview.coverage,
+            if preview.fatal { CORAL } else { PAPER },
+        );
+    } else {
+        panel.label(103, 6, &format!("{ready}/{} READY", slots.len()), MINT);
+    }
     panel.rect(0, 17, 160, 1, LAKE);
     panel.rect(4, 17, 49, 1, MINT);
     panel.rect(55, 17, 3, 1, GOLD);
+    if matchup.is_some() {
+        return panel;
+    }
     let can_cancel = option_count > slots.len();
     panel.rect(0, FOOT, 160, 1, MINT);
     if let Some(action) = action {
@@ -337,7 +365,7 @@ mod tests {
     #[test]
     fn full_party_keeps_every_hp_row_clear_of_actions() {
         let slots = team();
-        let base = render(&slots, 5, None, None, 7, None);
+        let base = render(&slots, 5, None, None, 7, None, None);
         for (i, ink) in [(0, SLATE), (1, GOLD), (2, MINT), (3, MINT), (5, CORAL)] {
             assert_eq!(pixel(&base, 42, TOP + ROW * i + 11), ink);
         }
@@ -350,7 +378,7 @@ mod tests {
         assert_eq!(pixel(&base, 139, TOP + 2 * ROW + 8), CORAL, "poison");
         assert_eq!(pixel(&base, 122, TOP + 3 * ROW), MINT, "active");
         for action in 0..3 {
-            let menu = render(&slots, 5, Some(action), None, 7, None);
+            let menu = render(&slots, 5, Some(action), None, 7, None, None);
             let end = FOOT * 160 * 4;
             assert_eq!(&base.pixels[..end], &menu.pixels[..end]);
             assert_eq!(pixel(&menu, 107, FOOT + 1 + action * 9), GOLD);
@@ -360,7 +388,7 @@ mod tests {
     #[test]
     fn only_cancellable_targets_show_cancel_and_back() {
         let slots = team();
-        let forced = render(&slots[..2], 1, None, None, 2, None);
+        let forced = render(&slots[..2], 1, None, None, 2, None, None);
         assert_eq!(pixel(&forced, 107, 124), NIGHT);
         assert_eq!(pixel(&forced, 62, 131), NIGHT);
         let scenery = vec![255; 160 * 96 * 4];
@@ -371,7 +399,7 @@ mod tests {
                 effect: Effect::Unknown,
             }),
         ] {
-            let target = render(&slots[..2], 2, None, item, 3, Some(&scenery));
+            let target = render(&slots[..2], 2, None, item, 3, Some(&scenery), None);
             assert_eq!(pixel(&target, 107, 124), GOLD);
             assert_eq!(pixel(&target, 62, 131), SKY);
             assert_eq!(pixel(&target, 50, TOP + ROW * 2), [255; 3]);

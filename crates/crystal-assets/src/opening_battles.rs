@@ -13,7 +13,35 @@ pub(crate) struct OpeningBattle {
     lead: u8,
 }
 
+/// Highest opponent levels used in the introductory Journal assignments.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct OpeningLevels {
+    /// Josie's test at the bluff.
+    pub josie: u8,
+    /// Varel's first badge challenge.
+    pub varel: u8,
+}
+
 impl GameDataSet {
+    /// Returns the actual opening levels for this party, when the pack contains
+    /// both Minnesota opponents. The three starter variants share a lesson.
+    pub fn opening_levels(&self, party: &Party) -> Option<OpeningLevels> {
+        let level = |id: &str| {
+            let trainer = self.trainers.get(id)?;
+            if let Some(lesson) = self.opening_battle(id) {
+                Some(lesson.ace(party))
+            } else if self.minnesota_trainer_scaling || self.trainer_rematches {
+                None
+            } else {
+                trainer.party.iter().map(|slot| slot.level).max()
+            }
+        };
+        Some(OpeningLevels {
+            josie: level("MN_JOSIE_FARM_BIRCHIT")?,
+            varel: level("MN_GYM_1")?,
+        })
+    }
+
     pub(crate) fn opening_battle(&self, id: &str) -> Option<OpeningBattle> {
         // The optional collection-scaling mod has its own level and evolution
         // contract. Neither it nor a rematch should become a practice fight.
