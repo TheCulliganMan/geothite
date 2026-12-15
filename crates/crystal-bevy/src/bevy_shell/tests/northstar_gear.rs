@@ -129,9 +129,16 @@ fn atlas_pins_and_clock_reminders_follow_the_real_controller() -> Result<()> {
     assert!(entries(&c)?.contains("[CLOCK] MAP PHONE RADIO"));
     card(&c, &s, "trip")?;
     assert!(entries(&c)?.contains("SELECT MORE"));
-    // Browsing away from a pin must not send the shortcut to another stop.
+    // A compatible filter should still be in effect on return.
     press(&mut c, Right);
     press(&mut c, Select);
+    assert!(entries(&c)?.contains("PLACES"));
+    press(&mut c, Left);
+    press(&mut c, Select);
+    assert!(entries(&c)?.contains("ROUTE GUIDE  PINNED"));
+    press(&mut c, B);
+    assert!(entries(&c)?.contains("PLACES"));
+    // Browsing away from a pin must not send the shortcut to another stop.
     press(&mut c, Select);
     assert!(entries(&c)?.contains("ROADS"));
     press(&mut c, Left);

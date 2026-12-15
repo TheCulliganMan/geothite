@@ -31,6 +31,7 @@ fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
         ("MnWinona", Section::Photos(0), "2/5", "josie"),
         ("MnWinona", Section::Photos(3), "2/5", "print"),
         ("MnWinona", Section::Gyms, "3/5", "gyms"),
+        ("MnWinona", Section::Mail, "4/5", "mail"),
         ("MnStateFairgrounds", Section::Passport, "1/6", "fair"),
         ("MnStateFairgrounds", Section::Trail, "2/6", "fair-notes"),
         ("MnStateFairgrounds", Section::Detours(2), "6/6", "trips"),
@@ -52,6 +53,9 @@ fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
     for (section, expected, text) in readouts {
         assert!(text.contains(&format!("LEFT/RIGHT {expected}")), "{text}");
         match section {
+            Section::Trail => assert!(text.contains("NEXT JOSIE"), "{text}"),
+            Section::Gyms => assert!(text.contains("NEXT LAST POST"), "{text}"),
+            Section::Mail => assert!(text.contains("NEXT SIDE TRIPS"), "{text}"),
             Section::Photos(0) => assert!(text.contains("6/6 READY"), "{text}"),
             Section::Photos(3) => assert!(text.contains("PRINT 3/6"), "{text}"),
             _ => {}

@@ -189,7 +189,7 @@ fn dispatch(flags: &BTreeSet<String>, room: &str, x: i16, y: i16) -> Option<Entr
             "TO MAINTENANCE, THEN",
             "TAKE PAD A AND PAD B.",
         ],
-        "MnIceMaintenance" if !key && x < 14 => [
+        "MnIceMaintenance" if !key && (x < 14 || y >= 14) => [
             "TAKE NORTHWEST PAD A TO",
             "TRANSFER. GO NORTH TO",
             "PAD B. ASK ADA FOR HER",
@@ -268,6 +268,10 @@ mod tests {
             dispatch(flags, "MnIceOperations", 4, 5).expect("pad H arrival")
         };
         check(pocket(&flags), "PAD H BACK TO ADA");
+        check(
+            dispatch(&flags, "MnIceMaintenance", 17, 19).expect("west of corridor wall"),
+            "PAD A",
+        );
         for x in [20, 26] {
             check(
                 dispatch(&flags, "MnIceMaintenance", x, 19).expect("service corridor"),

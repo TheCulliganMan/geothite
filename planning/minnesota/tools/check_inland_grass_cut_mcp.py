@@ -101,7 +101,9 @@ def symbol(client, x, y):
 def open_cut(client, folder, no_cut=False):
     client.press('start')
     menu = client.observe()['structuredContent']['menu']
-    assert any(v['kind'] == 'selected' and v['text'].strip() == '> #MON' for v in menu), menu
+    party_labels = {'#MON', 'POKéMON', 'PARTY'}
+    assert any(v['kind'] == 'selected' and v['text'].strip().removeprefix('>').strip() in party_labels
+               for v in menu), menu
     client.press('a')
     menu = client.observe()['structuredContent']['menu']
     assert any(v['kind'] == 'selected' and 'VOYAGEAR' in v['text'] for v in menu), menu
