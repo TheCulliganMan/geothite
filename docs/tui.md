@@ -1,94 +1,68 @@
-# Web renderer views
+# Local Geothite text clients
 
-Use the always-visible **2D / 3D / TUI** chooser to swap renderers immediately.
-All three views share the running Rust game: position, trainer, dialogue pages,
-menus, battles, and saves remain intact. A view change never creates a second
-controller, reloads the page, or submits a game input.
+North Star's [production site](deployment.md) serves only the 2D game.
+The `/tui` and `/tui/` bookmarks redirect to `/#play/2d`. The production
+image omits the browser terminal, native terminal downloads and `/install.sh`.
+Use a separate local build for the workflows below.
 
-Direct links are `/?view=2d`, `/?view=3d`, and `/?view=tui`. The `/tui` and `/tui/`
-routes host the independent resumable terminal sessions described below. In TUI mode, **Text**
-and **Paint** switch between the original painted dot surface and text cells.
-The standard keyboard, controller, touch, audio, and save controls work in all
-three views. The selected view is remembered in this browser.
+## Web renderer views
 
-Rust produces the shared Ratatui buffer from the live production controller's
-visible snapshot. JavaScript only paints that buffer and selects the renderer.
-The standalone text client reuses the same renderer crate; see
-[the native text-client guide](../modpacks/text-tui/README.md).
+A graphical development build with all renderers enabled offers a
+**2D / 3D / TUI** chooser. It keeps the same Rust game, position, trainer,
+dialogue, menus, battles and saves as you change views. Use `/?view=2d`,
+`/?view=3d` or `/?view=tui` on that build. **Text** and **Paint** switch
+between text cells and the painted dot surface. The browser remembers the
+selected view. The standalone terminal preview below has its own save slots.
 
-Validate a running deployment headlessly with:
+Rust produces the Ratatui buffer from the controller's visible snapshot.
+JavaScript paints the buffer. The [native client](../modpacks/text-tui/README.md)
+and standalone browser client share `crystal_bevy::VisibleShellController`.
+Painted mode is the default on native terminals and both desktop and mobile
+browsers. Small terminals fall back to text.
 
-```sh
-node tools/browser-view-smoke.mjs https://geothite.ryanculligan.com /tmp/geothite-views.json
-```
+## Play in your terminal
 
-This opens the direct TUI URL, starts CHRIS's game through the production input
-path, checks nine in-place renderer swaps, retains Start-menu selection, walks
-into Mom's dialogue, verifies input ownership and dialogue advancement, and
-checks the phone chooser. Reports and screenshots stay outside the repository.
-On macOS the headless test uses Metal; other platforms use SwiftShader.
-# Geothite text UI
-
-The native terminal and browser WASM clients share
-`crystal_bevy::VisibleShellController` and Rust Ratatui rendering. The text client is a real game frontend,
-not a snapshot viewer or a separate simulation.
-Painted is the default on native terminals and browser desktop/mobile. Text
-remains an explicit toggle; successful launches go directly into the game.
-
-## Play in your terminal — no build required
+Use the local text pack from the [content build](game-content.md) and the
+repository's pinned Rust toolchain. Choose a separate path for your save.
 
 ```sh
-curl -fsSL https://geothite.ryanculligan.com/install.sh | sh
+cargo build --release --locked -p geothite
+mkdir -p .local/saves
+./target/release/geothite play content-packs/text-tui.crystalpack --save .local/saves/local.crystalsave
 ```
 
-Downloads the native client and game content, checks SHA256, and launches it.
-Successful installs are silent: the first visible output is the game, with no
-download logs or installer banner. Failures still report an error on stderr.
-The native client starts in painted mode using artwork from the downloaded pack.
-Press V to toggle the traditional text view; very small terminals use text as a
-readable fallback. No separate artwork download or source checkout is needed.
-No sudo or Rust installation. Prebuilt releases support Apple Silicon and Intel
-macOS and x86-64 Linux (glibc 2.34+). On Windows, use WSL.
-Download time depends on your connection; content is approximately 26 MB.
-
-Play again with `~/.local/share/geothite/bin/geothite` (or
-`$XDG_DATA_HOME/geothite/bin/geothite` if set). Add `mcp` for the stdio MCP server.
 Arrows/WASD move, X confirms, Z cancels, Enter opens Start and Backspace
-presses Select. Hold Shift with an arrow key to run. F5 saves and Ctrl-C quits.
-Completed overworld inputs checkpoint automatically. Subsequent launches
-resume them. F5/Start SAVE remain available.
-Reinstalling keeps saves. Saves for different pack checksums are kept separately.
-Use `curl -fsSL https://geothite.ryanculligan.com/install.sh | sh -s -- --no-play`
-to install without launching. `GEOTHITE_HOME` selects an absolute install path.
+presses Select. Hold Shift with an arrow key to run. V toggles text and paint.
+F5 saves and Ctrl-C quits. Completed overworld inputs checkpoint automatically
+when a save path is configured.
 
-### Publishing native downloads
+### Local installer tests
 
-Build the release executable for each target. Produce ignored output with
-`sh tools/terminal-release.sh RELEASE target/terminal-release PACK TARGET=BINARY…`.
-Never include the external pack in distribution archives: the installer reads
-the existing hosted pack endpoint. The manifest hashes compressed binaries,
-launcher, and pack. Publish the installer, manifest, and immutable release
-directory together using `tools/terminal-overlay.Dockerfile` with an explicitly
-pinned live image. Retain those downloads during future full-image deployments.
-Only list targets that have actually built and been tested; a source build or
-snapshot dump is not an installer/gameplay test.
-For a combined update, place the built `tui/` beside `install.sh` and
-`downloads/` in an ignored release context, then use
-`tools/tui-release-overlay.Dockerfile` with the exact verified live base image.
-It replaces both TUIs while retaining the graphical site, server, packs,
-Flygon assets, and previous immutable native releases. Verify the candidate
-before swapping the live tag; preserve the deployment lock/rollback guard.
-Run `node tools/terminal-curl-smoke.mjs` against the candidate download endpoint
-and again against production: it requires painted startup, V text/paint switching,
-Start, save/resume and MCP movement outside the checkout. Publishing a new
-manifest is required to deliver source changes to curl users.
-Verify both the public browser WASM and every published native target when
-deploying a TUI update. Browser-only overlays must preserve the silent installer
-and its immutable downloads; native-only overlays do not update `/tui`.
+For a separate terminal distribution, build the release executable on each
+target. Use `sh tools/terminal-release.sh RELEASE target/terminal-release PACK TARGET=BINARY…`
+to generate an ignored installer, immutable binaries, launcher and manifest.
+Serve that directory on a separate local origin with the same external pack
+available as `/realtime-clock.browser.crystalpack`. The manifest checks
+the pack, launcher and compressed binary hashes. Keep the pack outside the
+binary archives.
+
+Set `GEOTHITE_DOWNLOAD_URL` to that origin and use a disposable absolute
+`GEOTHITE_HOME` when checking the installer. Success with `--no-play`
+must emit no output. Omit the flag to launch directly into painted mode.
+For an existing installation, run `$GEOTHITE_HOME/bin/geothite` or its
+default path `$HOME/.local/share/geothite/bin/geothite`. Append `mcp` for
+the stdio server. Reinstallation preserves saves by pack checksum.
+
+```sh
+export GEOTHITE_DOWNLOAD_URL=http://127.0.0.1:8081
+export GEOTHITE_HOME="$(mktemp -d)"
+curl -fsSL "$GEOTHITE_DOWNLOAD_URL/install.sh" | sh -s -- --no-play
+```
 
 ## Browser
 
-Open `https://geothite.ryanculligan.com/tui`. It resumes your text-client save
+[Build the standalone preview](#build-and-preview-locally), then open
+`http://localhost:8080/tui/`. It resumes your text-client save
 automatically, or starts CHRIS immediately when no save exists. There is no
 website launcher or toolbar surrounding the terminal.
 The game runs locally in WASM; no server process is allocated per player.
@@ -120,8 +94,8 @@ session names can play concurrently. A name is not a password or share token.
 
 Installed terminal clients similarly support `geothite play --session alice`
 and `geothite mcp --session alice`. MCP reconnects to the same session via the
-same name. In a checkout use `./target/release/geothite mcp content-packs/text-tui.crystalpack --save saves/alice.crystalsave`;
-an existing configured save resumes automatically. An OS-held file lock rejects
+same name. In a checkout use `./target/release/geothite mcp content-packs/text-tui.crystalpack --save .local/saves/alice.crystalsave`.
+An existing configured save resumes automatically. An OS-held file lock rejects
 a second writer and releases even after abrupt process termination. Saves are
 isolated by pack identity; the install/reinstall never removes them.
 
@@ -213,24 +187,20 @@ execute call, in addition to the existing keyboard and mobile tests.
 
 ## Build and preview locally
 
-From `/Users/ryanculligan/GitHub/geothite`:
+From the repository root, use Node, npm and the `wasm-bindgen-cli`
+version pinned by `Cargo.lock`.
 
 ```sh
 rustup target add wasm32-unknown-unknown
 sh tools/tui-build.sh
-python3 -m http.server 8080 --directory target/tui-web
+python3 -m http.server 8080 --bind 127.0.0.1 --directory target/tui-web
 ```
 
-Open `http://localhost:8080/tui/`. Install `wasm-bindgen-cli` at the version
-matching Cargo.lock (currently 0.2.128). The builder uses the existing ignored
-`content-packs/realtime-clock.browser.crystalpack`; `TUI_LOCAL_PACK` overrides
-that preview pack, and `TUI_WEB_ROOT` overrides the ignored build directory.
-Game content is not included in Git.
-
-The Dockerfile builds the TUI alongside the existing clients. Its entry page,
-glue, WASM and adapters form a content-addressed deployment unit so cached
-JavaScript cannot accidentally load a different WASM version. Both `/tui` and
-`/tui/` are served by the Rust server; assets use absolute `/tui/` URLs.
+Open `http://localhost:8080/tui/`. The builder uses the ignored
+`content-packs/realtime-clock.browser.crystalpack`. `TUI_LOCAL_PACK`
+overrides that pack and `TUI_WEB_ROOT` overrides the preview directory.
+Keep the entry page, glue, WASM and adapters together so cached JavaScript
+loads the correct WASM. The preview uses absolute `/tui/` asset URLs.
 
 ## Verification
 
@@ -407,8 +377,8 @@ save/resume, a real battle victory, and restored movement/Start afterward.
 It also requires visible Route29 ledges and rejects repeated unchanged battle
 inputs waiting for invisible animations. The fixture sets up a battle-ready save for testing only; the browser then
 plays through the normal controller. Screenshots and saves stay under ignored
-`target/tui-smoke/`. For a public release, download its exact served pack,
-generate the fixture from it, and set `TUI_TEST_URL` to the deployed `/tui` URL.
+`target/tui-smoke/`. Generate the fixture from the exact pack used by
+the local preview and set `TUI_TEST_URL` to `http://localhost:8080/tui/`.
 The starter-level browser test uses actual lowercase keyboard A through an
 entire multi-turn fight. This catches a menu-only input check accidentally
 mapping A to WASD-left during battle text. The native PTY test reproduces the

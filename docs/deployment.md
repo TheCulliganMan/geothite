@@ -1,91 +1,102 @@
-# Deploy Geothite multiplayer
+# Deploy North Star
 
-The browser game serves [North Star](https://geothite.ryanculligan.com/#play).
-Build [Beacon](game-content.md#northstar-beacon) from the Returning Current
-pair with its matching browser client. Supply the standard Beacon pack as
-the server input. The served campaign must
-match the hosted output byte for byte.
-
-For sshpop on the same LAN, try `pop-server.local` first. The following
-command uses the existing SSH configuration and pinned host key for
-`100.101.29.133` while connecting directly over the LAN. It requires no
-Tailscale sign-in. Check that the host reports `pop-server` before deploying.
-
-```sh
-ssh -o HostName=pop-server.local -o HostKeyAlias=100.101.29.133 -o StrictHostKeyChecking=yes 100.101.29.133 hostname
-```
+The production image serves the [2D Minnesota game](https://geothite.ryanculligan.com/#play),
+Northwoods Pokédex, Sound Explorer and desktop downloads. `/#play` opens a
+local game. `/#play/multiplayer` uses the same 2D player with online features.
+Old 3D and TUI links open 2D. Both `/tui` and `/tui/` redirect to `/#play/2d`.
+Keep the [terminal clients](tui.md), 3D builds and Flygon in separate local
+environments. Remove any legacy mounts over the site or its downloads when
+switching to this image.
 
 ## Requirements
 
-Use Docker Engine with BuildKit and the Docker Compose plugin. Run commands
-from the repository root. The Dockerfile includes the Rust and WASM toolchains;
-no host Rust installation is required for the Docker build. Install Git LFS and
-run `git lfs pull` before building so the tracked 3D artwork contains its actual
-payloads. Build from that hydrated local checkout; a remote Git build context
-does not hydrate LFS artwork. Supply the browser
-pack first using [Game content setup](game-content.md). The initial build
-compiles the game and takes substantially longer than a cached rebuild.
+Run from a checkout of the intended release with Docker BuildKit and Compose
+support for `additional_contexts`. The Dockerfile supplies Rust, WASM and Node.
+Use [the release plan](../tools/northstar-release.json) for the edition,
+archive digests, desktop version and previous release. Prepare both read-only
+build inputs before starting.
 
-## Start the server
+* **`game_content`** maps to the ignored `./content-packs` directory.
+  Build the standard and hosted [Beacon pair](game-content.md#northstar-beacon).
+  Compose expects `<edition>.crystalpack` and `<edition>.hosted.crystalpack`.
+  The server uses the standard archive to generate the hosted response.
+  The second file supplies the reference bytes for verification.
+* **`northstar_content`** maps to `NORTHSTAR_CONTENT`, an external directory
+  with the following layout. Keep private keys and player data outside both
+  contexts. Use the [website export instructions](game-content.md#local-staging)
+  and [desktop packaging steps](game-content.md#homepage-downloads).
 
-Create an ignored `.env` file containing a stable random signing secret:
-
-```sh
-umask 077
-printf 'CRYSTAL_AUTH_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+```text
+northstar/0.webp through 3.webp, minnesota.mp4
+northstar/sounds/index.html and Recordings/
+pokedex/index.html and the rest of the exported guide
+downloads/SHA256SUMS.txt and the three current installers
+downloads/updates/{linux,macos,windows}.signed and every referenced SHA-256 blob
+downloads/releases/<previousRelease>/SHA256SUMS.txt and the three previous installers
+downloads/releases/<previousRelease>/updates/<previousPack> when the pack changed
 ```
 
-Run this once for a new deployment. Preserve the secret during updates;
-replacing it invalidates existing browser identity tokens. If `.env` already
-exists, add the variable without overwriting the other settings.
-
-```sh
-docker compose -f docker-compose.production.yml up -d --build
-docker compose -f docker-compose.production.yml ps
-curl --fail http://localhost:3003/healthz
-curl --fail http://localhost:3003/v1/clock
-```
-
-Open `http://localhost:3003` for local play. The view chooser swaps supported renderers in the same
-running game, preserving position, dialogue, menus, battles, and saves. Minnesota
-offers **3D / 2D / TUI** and defaults to 3D on a fresh profile. Direct
-links use `?view=2d`, `?view=3d`, or `?view=tui`; `/tui` and `/tui/` select the
-same terminal renderer. See [web renderer views](tui.md). Remote browser play requires HTTPS
-for the per-player Web Lock. The browser obtains its identity automatically
-from `POST /v1/session`; no manually issued token or account is required.
-
-Touchscreens reserve space for all eight game buttons; narrow non-touch windows
-keep the keyboard layout. Gameplay suppresses browser pinch and double-tap zoom,
-and settings/chat fields use 16px text to avoid iOS focus zoom. Opening settings,
-switching apps, or canceling a touch releases held game inputs. Online invitations
-stay cancellable when chat is closed. Use
-`sh tools/overworld-multiplayer-smoke.sh` to build and exercise three independent
-players, actual trades and link battles, reconnects, phone layouts and pinch
-handling against a local authenticated server before releasing browser changes.
-
-The image contains the server, WASM client, browser assets, and your locally supplied
-browser pack. The repository does not distribute the game pack. The embedded modpack JSON is included in the repository.
-Generated pack data should be regenerated through the canonical exporter when
-content changes, not edited by hand.
+Preserve the previous checksum file byte for byte. Its digest must match
+`previousChecksums`. Each current Ed25519 manifest must bind the installer
+digest, version and update files for its platform. A legacy signed manifest
+without the installer digest cannot authenticate a new release. Sign with the
+matching key offline. Updating a checksum list alone cannot repair a mismatch.
 
 ## Configuration
 
-The image also serves the Rust/WASM text client at `/tui` and `/tui/`, using
-the same hosted game pack. See [Text UI](tui.md) for build, controls, isolated
-browser saves, WebMCP and real-game browser verification. Keep the entire
-content-addressed TUI bundle together when deploying; do not mix its glue and
-WASM from different builds.
+Set `NORTHSTAR_CONTENT` in the shell or ignored `.env` file for all Compose
+commands. Create `CRYSTAL_AUTH_SECRET` once for a new server. For an existing
+installation preserve the original value and any other settings. Replacing
+the secret invalidates browser identity tokens.
+
+```sh
+export NORTHSTAR_CONTENT=/absolute/path/to/northstar-content
+# Only for a new installation with no .env file
+umask 077
+test -e .env || printf 'CRYSTAL_AUTH_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+```
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `CRYSTAL_AUTH_SECRET` | Required | Stable signing secret, at least 32 bytes. |
-| `POKECRYSTAL_PORT` | `3003` | Published host port; the container listens on 8080. |
+| `NORTHSTAR_CONTENT` | Required | Local build input directory. |
+| `CRYSTAL_AUTH_SECRET` | Required | Stable signing secret of at least 32 bytes. |
+| `POKECRYSTAL_PORT` | `3003` | Published host port. The container listens on 8080. |
 | `CRYSTAL_MAX_CLIENTS` | `20000` | Maximum concurrent client connections. |
 | `CRYSTAL_MODPACKS` | Empty | Optional additional accepted pack identities. |
 | `RUST_LOG` | Server and HTTP info logs | Runtime log filter. |
 
-The browser server adds its generated multiplayer pack identity automatically.
-The Compose file stores server data at `/srv/crystal/data` in a named volume.
+The server adds its generated multiplayer pack identity automatically.
+Compose stores server data in a named volume at `/srv/crystal/data`.
+
+## Build a candidate
+
+Before replacing an existing image, tag the running image by ID for rollback
+and retain its Compose configuration, signing secret and data volume. Use the
+same checkout for the browser, server and release plan. The build compiles
+the 2D WebGL client with `--no-default-features --features fullscreen-scaling`
+and a separate audio WASM worker. It stages the site with
+`CRYSTAL_NORTHSTAR_RELEASE=1`, versions the bundles, then runs
+`node tools/northstar-release.mjs check /out/web`. A failed check blocks
+image creation. The release check validates files on disk. Also verify the
+hosted bytes generated at runtime.
+
+```sh
+docker compose -f docker-compose.production.yml build
+docker run -d --rm --name northstar-candidate -p 127.0.0.1:3047:8080 \
+  -e CRYSTAL_AUTH_SECRET="$(openssl rand -hex 32)" crystal-multiplayer:local
+```
+
+This disposable server has its own data and secret. Once it has generated
+the hosted pack, run the [browser checks](#validate-browser-releases-through-the-public-url)
+and [save checks](#check-save-upgrades-on-the-local-candidate) on
+`http://127.0.0.1:3047` before promotion. The build uses two Cargo jobs
+by default. Override with `build --build-arg CARGO_BUILD_JOBS=1` when needed.
+
+For a separately assembled Linux image, the
+[Northstar production server workflow](../.github/workflows/northstar-server.yml)
+builds only the Rust server. Dispatch it on the matching revision, verify
+`sha256sum -c server.sha256` in the extracted `northstar-server` artifact and
+restore the executable bit. Verify the complete staged site separately.
 
 ## HTTPS and WebSockets
 
@@ -105,75 +116,30 @@ WebSocket upgrades automatically. Configure DNS and certificate issuance for
 your environment. Container-to-container proxies can instead use service
 `pokecrystal-multiplayer` on port 8080 when they share a Docker network.
 
-## Update
+## Start or update the server
+
+Promote the exact candidate image after the local checks pass. Confirm its
+image ID still matches `crystal-multiplayer:local` before using Compose.
 
 ```sh
-git pull --ff-only
-docker compose -f docker-compose.production.yml up -d --build
+docker inspect --format '{{.Image}}' northstar-candidate
+docker image inspect --format '{{.Id}}' crystal-multiplayer:local
+docker compose -f docker-compose.production.yml up -d --no-build --wait
 docker compose -f docker-compose.production.yml ps
+docker stop northstar-candidate
 ```
 
-Rebuilding compiles the checked-out revision and recreates the service when
-its image changes. Plain Compose up against a local checkout does not fetch
-Git changes. For a stack deploying a feature branch, check out and hydrate that
-branch locally, then point its build context at that checkout. Pin the image to the
-verified commit and keep the previous image for rollback.
-Do not use `--no-build` when you need a fresh build.
+Open `http://localhost:3003` or the configured port. Remote browser play needs
+HTTPS for the per-player Web Lock. The browser obtains an identity from
+`POST /v1/session`. Repeat the [public checks](#validate-browser-releases-through-the-public-url)
+through the proxy. Run the [three desktop upgrade jobs](game-content.md#homepage-downloads)
+against the public files.
 
-BuildKit caches dependencies and compiled targets. The build uses two Cargo
-jobs by default; override with `docker compose -f docker-compose.production.yml
-build --build-arg CARGO_BUILD_JOBS=4` when resources allow. The browser build
-uses the `web-release` profile to limit linker memory use.
-
-## Keep terminal downloads available
-
-The Dockerfile explicitly includes `web-client/install.sh`. Release publishing
-also requires a native executable for each supported platform and a manifest:
-
-```sh
-docker buildx build --build-arg CARGO_BUILD_JOBS=1 \
-  -f tools/terminal-build.Dockerfile \
-  --output type=local,dest=.local/terminal-linux .
-sh tools/terminal-release.sh RELEASE .local/terminal-distribution \
-  content-packs/realtime-clock.browser.crystalpack \
-  aarch64-apple-darwin=target/release/geothite \
-  x86_64-unknown-linux-gnu=.local/terminal-linux/geothite
-```
-
-Build the macOS executable on that host with `cargo build --release --locked
--p geothite`. Hash the actual pack served by `/realtime-clock.browser.crystalpack`
-when it differs from the input pack. Publish binaries and launcher before
-atomically replacing `downloads/terminal/current.txt`; retain previous releases.
-Generated downloads and game packs remain outside tracked source.
-
-The terminal manifest may include `pack-path` with a relative, versioned pack
-URL. This pins an existing terminal release to its verified content when the
-browser receives a newer story pack. Without that field, the installer uses
-`realtime-clock.browser.crystalpack` as before.
-
-The homelab deployment keeps these files in
-`/mnt/homelab/config/geothite/terminal-distribution`, with read-only service mounts:
-
-```yaml
-- /mnt/homelab/config/geothite/terminal-distribution/install.sh:/srv/crystal/web/install.sh:ro
-- /mnt/homelab/config/geothite/terminal-distribution/downloads:/srv/crystal/web/downloads:ro
-```
-
-Preserve both mounts when replacing the web image. They keep the curl installer
-and native downloads available across browser releases. Verify the actual curl
-pipeline from a fresh directory on each published platform:
-
-```sh
-node --test tools/terminal-install.test.mjs
-python3 tools/terminal-curl-smoke.py https://geothite.ryanculligan.com
-```
-
-The process check enters fullscreen play, opens Start, saves, reinstalls without
-changing that save, then loads it and drives authoritative movement and Start
-through MCP. The controller also has an external-pack regression for bedroom
-Continue: completed decoration callbacks must release input before movement.
-The macOS binary enables crossterm's portable `/dev/tty` poller because the
-installer reopens terminal input after reading its script from curl's pipe.
+For rollback, restore the retained image tag and its matching configuration
+with the same Compose project and data volume. Use `up -d --no-build --wait`
+and repeat the public checks for that revision. A server rollback cannot
+downgrade already updated desktop clients. Publish a higher signed version
+for desktop fixes.
 
 ## Persistence and cleanup
 
@@ -206,38 +172,76 @@ target. Keep useful cache to avoid recompiling the game on every update.
 ```sh
 docker compose -f docker-compose.production.yml logs --tail=100 pokecrystal-multiplayer
 docker compose -f docker-compose.production.yml exec pokecrystal-multiplayer \
-  /usr/local/bin/crystal-web-server --healthcheck 127.0.0.1:8080
+  /usr/local/bin/crystal-web-server --northstar-healthcheck 127.0.0.1:8080
 ```
 
-If a build fails, fix the reported error before treating the update as complete.
-Check container health and the public HTTPS endpoint after deployment. A healthy
-backend alone does not verify DNS or reverse-proxy configuration.
+For the isolated candidate, use `docker exec northstar-candidate
+/usr/local/bin/crystal-web-server --northstar-healthcheck 127.0.0.1:8080`.
+The production probe checks the clock, shell, 2D player, renderer manifest
+and key asset routes over loopback. The general `--healthcheck` covers the
+clock only. Neither exercises the public proxy or starts a browser.
 
 ### Validate browser releases through the public URL
 
-The Docker build gives each generated JavaScript/WASM pair a content-derived
-filename and rewrites the page to import that pair. Do not publish generated
-files under a reused URL: an intermediary cache can retain the old JavaScript
-while fetching new WASM, causing a missing function-import startup failure.
-For manually assembled browser distributions, run
-`sh tools/version-browser-bundle.sh /path/to/web` after copying the page and
-wasm-bindgen output.
-
-Before rollout, run `npm ci`, `npm run test:browser`, and install the test
-browsers with `npx playwright install chromium webkit`. Validate the candidate
-and then repeat against the public HTTPS URL:
+Run `npm ci --ignore-scripts`, `npm run test:browser` and
+`npx playwright install chromium webkit`. Check the candidate before rollout.
 
 ```sh
-BROWSER_HEADLESS=1 node tools/browser-deployment-smoke.mjs \
-  'https://your-game.example/?multiplayer=off' \
-  /path/to/previous-release/crystal-bevy.js /tmp/deployment-proof.json
+verify_northstar_origin() {
+  curl -fsS "$1/v1/status" || return 1
+  printf '\n'
+  curl -fsS --compressed "$1/realtime-clock.browser.crystalpack" | sha256sum
+  curl -fsS "$1/downloads/SHA256SUMS.txt" || return 1
+  node tools/browser-deployment-smoke.mjs "$1" "target/deployment/$2.json"
+}
+verify_northstar_origin http://127.0.0.1:3047 candidate
 ```
 
-The check reaches the New Game menu in Chromium and mobile WebKit with both
-fresh assets and an intentionally stale unversioned JavaScript response. It
-fails on startup errors or missing game state and records screenshots. This is
-WebKit with an iPhone viewport, not a physical-device Safari test. A container
-healthcheck or a localhost-only check does not validate public cache behavior.
+After publication, run `verify_northstar_origin https://geothite.ryanculligan.com public`
+in the same shell. For both origins, check the reported values against the
+release plan and verified candidate.
+
+Compare the Beacon entry's `content_hash` in `/v1/status` with `content`
+in the release plan. The SHA-256 of the served archive must match `hosted`.
+Compare the desktop checksums with the candidate's verified downloads.
+
+Each run opens `/#play` in headless Chromium and WebKit with an iPhone 13
+profile. It repeats with an old `/#play/3d` bookmark in Chromium and
+`/#play/tui` in WebKit. Those runs intercept unversioned game JavaScript
+with a failing module. To supply a previous release's glue instead, pass
+its path between the origin and the JSON output. Any request for that module
+fails the check.
+
+All four isolated contexts must load the North Star shell, its local 2D
+player iframe, the selected module and WASM pair, and the hosted pack. The
+check reads the renderer policy and title menu from the running WASM and
+stops at **New Game** without starting a campaign. Review the JSON and
+screenshots in `target/deployment/`. WebKit uses an emulated viewport.
+
+### Check save upgrades on the local candidate
+
+Use the hosted Beacon v6 and v7 archives to generate fixtures in a fresh
+directory. The Rust test creates the final directory itself. The local-only
+browser check uses disposable profiles and title-screen controls to check
+automatic migration, recovery copies, storage failure, deletion and restore
+from a file or link. Keep both fixtures out of the web root and Git.
+
+```sh
+mkdir -p target/deployment
+fixtures="$(mktemp -d "$PWD/target/deployment/saves.XXXXXX")/browser"
+NORTHSTAR_BROWSER_SAVE_FIXTURES="$fixtures" \
+CRYSTAL_BEACON_V6="$PWD/content-packs/minnesota-beacon-score-v06.hosted.crystalpack" \
+CRYSTAL_BEACON_TARGET="$PWD/content-packs/minnesota-beacon-fieldwork-v07.hosted.crystalpack" \
+CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864 cargo test --locked -p crystal-runtime \
+  --test browser_saves -- --ignored
+node tools/northstar-save-smoke.mjs http://127.0.0.1:3047 "$fixtures"
+```
+
+## Archived releases
+
+The dated records below describe earlier images. Their commands, private
+paths, renderer choices and rollback targets apply only to those releases.
+Use the [current build procedure](#build-a-candidate) for North Star.
 
 ## Verified homelab release, 2026-10-25
 
@@ -558,26 +562,11 @@ python3 /mnt/homelab/config/geothite/releases/reviewed-v11-20261101t134616z/depl
 
 ## Optional Flygon
 
-`/flygon` serves the local neural controller. It has no link from the root game.
-The page autoloads its brain; Run starts submitting game inputs. The same Rust
-server serves the game, neural WASM, viewer, and prepared connectome files.
-
-The Docker build requires the BuildKit named context `game_content`. The supplied
-Compose file maps it to the ignored `./content-packs` directory. With a remote Git
-build context, set `additional_contexts.game_content` to an external directory on
-the build host containing `core-modular.browser.crystalpack`.
-
-Mount the prepared `graph.bin` and `metadata.json` read-only at
-`/srv/crystal/web/flygon-data` (the supplied Compose file uses `FLYGON_DATA_DIR`,
-default `./flygon-data`). Their combined SHA256 must match
-`modpacks/flygon/dataset.json`. Without these optional files, the main game still
-works and Flygon reports its missing data. Keep all data outside Git.
-
-Validate `/healthz`, `/`, `/flygon`, `/flygon/`, the hashed Flygon worker imports,
-and graph accessibility after rollout. Run the render review against the actual
-HTTPS route and check manual takeover followed by Run resumes button submissions.
-Keep the previous image, Compose configuration, signing secret and named data
-volume for rollback; redeploy only the Geothite service.
+For a separate local setup, use the [Flygon modpack](../modpacks/flygon/README.md).
+Keep its prepared `graph.bin` and `metadata.json` outside Git. Check the
+combined SHA-256 against `modpacks/flygon/dataset.json` before making those
+files available read-only to the local viewer. The North Star production
+configuration has no Flygon mount or viewer.
 
 ## Integrated Minnesota release (2026-11-16)
 

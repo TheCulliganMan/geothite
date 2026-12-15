@@ -2,23 +2,23 @@
 
 ## Northstar website
 
-Open `/` for Northstar or `/#play` to go straight to the game.
-The page embeds `/player.html?multiplayer=off` on the same origin.
-Minnesota starts in 3D and keeps explicit view choices. Open `/#play/2d`
-for classic graphics or `/#play/3d` for the modeled view. Each load starts
-with the intro and title screen. Reduced motion skips to the still title.
-Choose **Continue** to resume a compatible browser save or **New Game** to
-begin. **Continue** on the homepage returns to the open game.
+In production, open `/` for North Star or `/#play` for the 2D game.
+The shell embeds `/player.html?multiplayer=off&view=2d` on the same origin.
+Use `/#play/multiplayer` for online play. Each load starts with the intro
+and title screen. Reduced motion skips to the still title. Choose **Continue**
+to resume a compatible browser save or **New Game** to begin. **Continue**
+on the homepage returns to the open game.
 
 The graphical player keeps one centered Game Boy Color screen (160 × 144
 source pixels). The canvas fits between the toolbar and controls, including
 when you rotate a phone or dock chat. Field illustrations fill the area above
 the dialogue box. Fades, flashes and battle transitions stay inside the canvas.
 
-Old `/northstar/` bookmarks redirect to the same section at `/`. For example,
-`/northstar/#play/3d` opens `/#play/3d`. Existing player links keep their
-query parameters and shared save links keep their `#geothite-save=` fragment
-for the player to read. Local and multiplayer saves remain separate.
+Old `/northstar/` bookmarks redirect to the same section at `/`. Production
+always selects 2D, including for old `/#play/3d` and `/#play/tui` links.
+The `/tui` and `/tui/` routes redirect to `/#play/2d`. Shared save links
+keep their `#geothite-save=` fragment for the player to read. Local and
+multiplayer saves remain separate.
 Save from Start or **Save games** before closing the tab. Use the same
 browser profile, host and port to resume. Close an existing player tab
 before opening a second copy of that save.
@@ -41,18 +41,8 @@ generated sites and binaries external. Set `CRYSTAL_NORTHSTAR_ASSETS` to
 the external directory containing `0.webp` through `3.webp`, `minnesota.mp4`
 and `sounds/index.html`. Alternatively set `CRYSTAL_NORTHSTAR_SOUNDS` to the
 Rust export's `Music and Cry Explorer.html`, with `Recordings/` beside it.
-Use the game-only export for the selected pack.
-[Daybreak](minnesota-score.md#rebuilding-daybreak) updates Screen Door Morning
-in the Cadence pair. It includes 90 songs, 360 isolated parts, 225 cries
-and 176 effects.
-[Nightfall](minnesota-score.md#rebuilding-nightfall)
-adds the Mothlight Lodge dining room cue for a total of 84 songs, 225 cries,
-176 effects and 336 isolated parts. [First Light](minnesota-score.md#rebuilding-first-light)
-provides 225 cries, 83 songs, 176 effects and four isolated parts per song.
-The [Ice-Out editions](minnesota-score.md#rebuilding-the-ice-out-editions)
-provide 225 cries, 80 songs and 152 effects.
-The older Turnaround V12 includes three extra effects from fairground scripts
-absent in Wilds. Stage in a fresh output
+For Beacon v7, export the [Sound Explorer](#northstar-sound-explorer)
+from the standard [Beacon archive](#northstar-beacon). Use a fresh output
 directory when changing editions so no obsolete recordings remain. The
 stager preserves compressed recording bytes. Replacing the listening
 library does not change the campaign pack or its save identity.
@@ -64,40 +54,66 @@ regional-order-48 export with the current repository UI. Publish the staged
 site together. Mounting the original guide or historical release directory
 over `/pokedex/` replaces Northstar's navigation and exposes old exports.
 
-To stage into a separate existing game web root, set `CRYSTAL_WEB_OUT` to
-that root and run the following from the repository.
+For a local 2D preview, set `CRYSTAL_WEB_OUT` to a separate web root with
+a 2D game build, audio worker and standard pack. The preview flag selects
+the 2D shell. It cannot change the features compiled into the game. Desktop
+downloads are optional for previews.
 
 ```sh
-sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$CRYSTAL_WEB_OUT"
+CRYSTAL_NORTHSTAR_2D=1 sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$CRYSTAL_WEB_OUT"
 crystal-web-server --dir "$CRYSTAL_WEB_OUT" --host 127.0.0.1 --port 3047
 ```
 
-For a clean campaign build, set `CRYSTAL_PACK` to the standard
-[Daybreak pack](minnesota-score.md#rebuilding-daybreak) and leave the above environment variables set before
-running `sh tools/new-bark-3d-web.sh`. With the server running, use
-`node tools/northstar-smoke.mjs http://127.0.0.1:3047 --save` to check
-the normal desktop intro, reduced-motion touch controls, game retention,
-linked audio and an isolated first save and reload. Set
-`NORTHSTAR_CHROME=chrome` to use installed Chrome.
+From a second terminal run
+`node tools/northstar-smoke.mjs http://127.0.0.1:3047 --2d` to check the
+title, touch controls, Pokédex, audio and return to the same game. Add
+`--downloads` to check all three desktop downloads against their checksums.
+Set `NORTHSTAR_CHROME=chrome` to use installed Chrome.
+
+For optional 3D development, set `CRYSTAL_PACK` to the standard archive
+and use `sh tools/new-bark-3d-web.sh` with separate output. Leave
+`CRYSTAL_NORTHSTAR_2D` and `CRYSTAL_NORTHSTAR_RELEASE` unset and omit
+`--2d` from the local smoke command. For production use the
+[2D deployment procedure](deployment.md#build-a-candidate).
 
 ### Homepage downloads
 
-The browser uses `--no-default-features --features fullscreen-scaling`.
-Keep the web chat and multiplayer bindings. Each desktop target uses the same
-Rust game with `--no-default-features --features standalone,fullscreen-scaling`.
-For every desktop release, set a strictly increasing ten-digit
-`NORTHSTAR_RELEASE` before compiling all clients and use that number when
-signing. Never reuse a number for a different set of files.
+Build the 2D browser client with `--no-default-features --features fullscreen-scaling`
+to keep web chat and multiplayer. Each standalone desktop client uses the
+same game with `standalone,fullscreen-scaling`. Before compiling the desktop
+clients, set a strictly increasing ten-digit `version` in
+[the release plan](../tools/northstar-release.json). Use that number for
+all three builds and signing. Never reuse a number for a different file set.
 
 ```sh
+export NORTHSTAR_RELEASE="$(node -p 'require("./tools/northstar-release.json").version')"
 cargo build --locked --release -p crystal-bevy --bin crystal-bevy \
   --no-default-features --features standalone,fullscreen-scaling
 ```
 
-Run **Northstar native Mac and Linux build** with the release number and
-the raw pack SHA-256 to exercise the Linux installation check. Select
-`staged_pack` when using the hash-addressed pack for a pending release.
-The same run builds both native Mac architectures and the x86-64 Linux
+Run **Northstar native Mac and Linux build** with `version` and `raw` from
+[`tools/northstar-release.json`](../tools/northstar-release.json) as the
+release number and `pack_sha256`. Leave `staged_pack` off when
+`/core-modular.browser.crystalpack` already has that digest. Select it to use
+`/downloads/updates/<raw SHA-256>` for a pending release. Both paths check the Linux
+installation and certify the save transition before packaging.
+
+For Beacon v7 the Linux job retrieves the Daybreak desktop pack by
+`previousPack` from `/downloads/updates/` and verifies its SHA-256. It creates
+an isolated Daybreak checkpoint with a party, a badge and a pending sound,
+imports it directly into Beacon and checks the full saved state, recovery
+copies and resume position. When the two pack digests match, the job instead
+checks that the existing slot survives a code update. To repeat the Daybreak
+check locally with the standard archives, run
+
+```sh
+export CRYSTAL_DAYBREAK_TARGET="$PWD/content-packs/minnesota-daybreak-v01.crystalpack"
+export CRYSTAL_BEACON_TARGET="$PWD/content-packs/minnesota-beacon-fieldwork-v07.crystalpack"
+CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864 cargo test --locked -p crystal-runtime \
+  --test harbor_saves beacon_v7_imports_daybreak -- --ignored --exact
+```
+
+The native workflow also builds both Mac architectures and the x86-64 Linux
 client used on Steam Deck. Download the `x86_64-unknown-linux-gnu` artifact
 and restore its executable bit with `chmod +x "$INPUT/Northstar"`.
 Then run **Northstar Mac installer** with that run ID, the same pack digest
@@ -115,34 +131,76 @@ number used for signing. The signer checks that number in each executable,
 including both Mac slices. Use a clean distribution folder and keep the Ed25519
 private key outside the repository and server.
 
+Set `NORTHSTAR_CONTENT` to the external [site input directory](deployment.md#requirements).
+Package on Linux with NSIS and GNU tar. Use OpenSSL and the existing North
+Star Ed25519 key to sign the manifests for the finished installers and updates.
+
 ```sh
+DIST="$NORTHSTAR_CONTENT/downloads"
+UPDATES="$DIST/updates"
 (cd "$INPUT" && sha256sum Northstar.exe Northstar Northstar-macOS.pkg \
   core-modular.crystalpack LICENSE geothite.ico geothite.png > SHA256SUMS.txt)
 bash tools/northstar-installers.sh "$INPUT" "$DIST" "$NORTHSTAR_RELEASE"
-python3 tools/northstar-updates.py "$INPUT" "$UPDATES" "$SIGNING_KEY" "$NORTHSTAR_RELEASE"
-export CRYSTAL_NORTHSTAR_2D=1 CRYSTAL_NORTHSTAR_RELEASE=1
-export CRYSTAL_NORTHSTAR_DOWNLOADS="$DIST" CRYSTAL_NORTHSTAR_UPDATES="$UPDATES"
-sh tools/stage-northstar.sh "$CRYSTAL_NORTHSTAR_ASSETS" "$CRYSTAL_WEB_OUT"
+python3 tools/northstar-updates.py "$INPUT" "$UPDATES" "$SIGNING_KEY" "$NORTHSTAR_RELEASE" \
+  --installers "$DIST"
 ```
 
-Publish the staged downloads and updates together. Each signed platform
-manifest lists SHA-256 file names in the order used by desktop_update.rs.
-The client only activates a newer signed release after checking the files
-and running its installation check. A failed download leaves the installed
-version available. Release staging requires the full signed update set.
-Use a separate staging directory and switch the web root only after success.
+The signer includes each installer's SHA-256 in its platform's signed
+manifest. Repacking after signing breaks this binding. Old manifests
+without `installer` cannot pass release staging. The Ed25519 signature
+authenticates the update and installer digest. Platform trust is separate.
+The Mac packaging script signs the app ad hoc and does not notarize it.
+The Windows packaging step does not apply Authenticode.
 
-Keep the previous verified installers in the archived release directory.
-After publication, run **Northstar Linux / Steam Deck installer** with the
-current Linux installer digest (`sha256`), the prior release slug
-(`upgrade_from`), its installer digest (`previous_sha256`) and the new
-ten-digit `expected_version`. Run **Northstar Mac installer** without a
-native run ID and with the corresponding Mac digests and the same version.
-Use an older installer that supports automatic updates. Both checks launch
-in isolated homes, verify the downloaded files against the new installation,
-relaunch through the original target and check save and backup hashes.
+Before staging, copy the three previous installers and the original
+`SHA256SUMS.txt` into `$DIST/releases/<previousRelease>/`. Preserve the
+checksum file exactly as verified by `previousChecksums`. When `previousPack`
+differs from `raw`, put the previous standard pack at
+`$DIST/releases/<previousRelease>/updates/<previousPack>`. The stager
+verifies it and publishes it at `/downloads/updates/<previousPack>` for
+migration checks. Keep all archives outside Git.
 
-For local Linux verification, use two checksum-verified installers.
+The [Docker build](deployment.md#build-a-candidate) handles release staging.
+For manual assembly, start with a clean `CRYSTAL_WEB_OUT` containing the
+2D game and audio worker with fresh wasm-bindgen output, the player's
+HTML, JS and CSS and the standard pack as `core-modular.browser.crystalpack`.
+Use Node with the locked dependencies. Stage the shell and downloads, version
+the assets once, then check the result before switching the web root.
+
+```sh
+export CRYSTAL_NORTHSTAR_RELEASE=1
+export CRYSTAL_NORTHSTAR_DOWNLOADS="$DIST" CRYSTAL_NORTHSTAR_UPDATES="$UPDATES"
+edition="$(node -p 'require("./tools/northstar-release.json").edition')"
+export CRYSTAL_HOSTED_PACK="$PWD/content-packs/$edition.hosted.crystalpack"
+sh tools/stage-northstar.sh "$NORTHSTAR_CONTENT/northstar" "$CRYSTAL_WEB_OUT"
+sh tools/version-browser-bundle.sh "$CRYSTAL_WEB_OUT"
+node tools/northstar-release.mjs check "$CRYSTAL_WEB_OUT"
+```
+
+After publication, dispatch the [Linux / Steam Deck](../.github/workflows/northstar-linux.yml),
+[Mac](../.github/workflows/northstar-mac.yml) and
+[Windows](../.github/workflows/northstar-windows.yml) installer workflows.
+Use the same release plan for all three jobs. Leave `native_run` empty
+for the public Mac check.
+
+| Input | Value |
+| --- | --- |
+| `sha256` | Current installer digest for this platform |
+| `upgrade_from` | `previousRelease` from the plan |
+| `previous_sha256` | Matching installer digest in `/downloads/releases/<previousRelease>/SHA256SUMS.txt` |
+| `expected_version` | Ten-digit `version` from the plan |
+
+For Beacon v7, the previous update-capable desktop release is
+`northstar-daybreak-desktop-20261214`.
+The jobs use the two installed packs to generate isolated fixtures. Only
+the old save and its backup exist before relaunch. Each job compares the
+updated files with the fresh install, launches the original target and
+checks the resulting saves and backups. The Windows job explicitly fills
+the update cache to test the signed handoff. It does not exercise the
+background download timer.
+
+For local Linux verification, use two checksum-verified installers and the
+repository's pinned Rust toolchain to generate the temporary checkpoints.
 The current build must print its release number. This check uses Xvfb,
 Openbox, xdotool and a Vulkan driver to verify the updated game opens
 fullscreen at 1280×800 without controller input or player saves.
@@ -177,9 +235,18 @@ the one-time opening. Try it on the full mix or isolate the bass first.
 Closing the score restores the repeat setting. The offline player uses the
 same controls and needs the adjacent `Recordings` folder.
 
-For the current player, [build the Daybreak pair](minnesota-score.md#rebuilding-daybreak)
-and export directly from either resulting game pack. For the earlier
-regional album, choose a fresh external directory for
+To prepare the current Explorer, build the [Beacon pair](#northstar-beacon)
+and use a fresh `$NORTHSTAR_CONTENT/northstar/sounds` directory. Keep the
+resulting `Recordings/` beside the HTML file.
+
+```sh
+mkdir -p "$NORTHSTAR_CONTENT/northstar/sounds"
+cargo run --locked -p crystal-assets --features pack-authoring --example sound_explorer -- \
+  --linked content-packs/minnesota-beacon-fieldwork-v07.crystalpack \
+  "$NORTHSTAR_CONTENT/northstar/sounds/index.html"
+```
+
+For the earlier regional album, choose a fresh external directory for
 `LISTEN` and a new ignored pack path for `SCORE`. Use the original local
 Wild Rice score pack as input. The graphical client plays *Ice-Out* once
 during the opening film, then starts the separate title track *Headwaters*.
@@ -3528,11 +3595,9 @@ cargo run --release --locked -p crystal-bevy --features voxel-view -- \
   --save-path content-packs/player.crystalsave
 ```
 
-Press F3 to switch between 2D and 3D. To deploy the generated browser pack:
-
-```sh
-docker compose -f docker-compose.production.yml up -d --build
-```
+Press F3 to switch between 2D and 3D in this local build. The
+[production site](deployment.md#requirements) uses the 2D renderer and
+the pinned Beacon pair.
 
 ## Serve a prepared browser copy
 

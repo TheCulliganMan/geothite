@@ -8,19 +8,13 @@ or generated pixels.
 
 ## Run it
 
-For the hosted prebuilt client on Apple Silicon macOS or Linux x86_64:
+North Star's production site offers the 2D game and desktop downloads.
+It omits the terminal installer and redirects `/tui/` to `/#play/2d`.
+Use the [local terminal guide](../../docs/tui.md) for the standalone browser
+preview or installer tests. An existing installation keeps its own saves.
 
-```sh
-curl -fsSL https://geothite.ryanculligan.com/install.sh | sh
-~/.local/share/geothite/bin/geothite mcp
-```
-
-The installer verifies hashes and preserves saves across reinstalls. Set
-`GEOTHITE_HOME` to an absolute path to choose another installation directory.
-The client uses its built-in theme unless `--theme FILE` supplies a custom one;
-it does not require the source checkout at runtime.
-
-To build from source with the external pack:
+Build the native client from source with the external pack. The client
+uses its built-in theme unless `--theme FILE` supplies a custom one.
 
 ```sh
 cargo run --release --locked -p crystal-assets --bin pack_text_tui -- . \

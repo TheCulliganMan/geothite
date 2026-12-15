@@ -4,27 +4,25 @@ A Rust implementation of Pokémon Crystal with browser and desktop clients,
 multiplayer, and classic and 3D graphics. Game logic, rendering, audio, and
 networking are implemented in this repository.
 
-Already have a desktop download? Follow the [Windows, macOS and Linux
-instructions](#native-desktop-app) to verify it and start playing.
+**[Play North Star](https://geothite.ryanculligan.com/#play)** in classic 2D.
+The browser game, Northwoods Pokédex, Sound Explorer and
+[desktop downloads](#play-from-a-download) share one homepage. Choose
+**Continue** to resume a compatible local save or **New Game** to begin.
+Switching tools keeps the game open. Use `/#play/multiplayer` for online
+play. Old 3D and terminal links open the 2D game.
 
-**Minnesota in 3D** starts with the pack's opening sequence. The 3D view
-uses the pack's regional artwork for creature models in the field, on the
-water, and in battles. Party and Pokédex portraits turn in place. On desktop,
-press F3 for classic graphics. Set `GEOTHITE_REDUCED_MOTION=1` to reduce
-optional movement. The browser reads the device's reduced motion setting.
+The [Windows, macOS and Linux downloads](#play-from-a-download) run the
+standalone 2D game. For development, see [local setup](docs/game-content.md#northstar-website).
+
+**Local Minnesota 3D builds** use the pack's regional artwork for creature
+models in the field, on the water and in battles. Party and Pokédex portraits
+turn in place. On desktop, press F3 for classic graphics. Set
+`GEOTHITE_REDUCED_MOTION=1` to reduce optional movement. The browser reads
+the device's reduced motion setting.
 
 For First Light, use the [native 3D build and location check](docs/game-content.md#first-light-location-check)
 with the standard Minnesota pack. The location check renders a single view
 without opening a player save.
-
-**North Star for the browser** brings the full Minnesota game, Northwoods
-Pokédex, Sound Explorer and [desktop downloads](#play-from-a-download)
-together at `/`. Open `/#play` for the intro and title screen. Choose
-**Continue** to resume a compatible local save or **New Game** to begin.
-The game starts in 3D by default. Open `/#play/2d` for classic graphics.
-Older `/northstar/` bookmarks redirect to the same sections.
-Switching tools keeps the same game open.
-See [local setup](docs/game-content.md#northstar-website).
 
 In the [Route 1 practice edition](docs/game-content.md#route-1-practice),
 15 trainers between Winona and Rochester bring one or two partners at
@@ -421,9 +419,8 @@ user direction and removed from the active sources and rail-stop plan.
 The two native timetables now list the five approved stops. This retains the
 St. Paul facade/waterfront repair, Staples' supplies, Split Rock's clinic/PC,
 fishing homes, shore gate and Winona depot lineage.
-Minnesota starts in 3D on desktop. Press F3 to switch to classic pixel art.
-The browser also starts in 3D and remembers your view choice.
-Both views share the same game state and save.
+In local builds with 3D enabled, press F3 on desktop to switch to classic
+pixel art. Both views share the same game state and save.
 The 719-map interior branch is now **preserved history, not an approved new
 publication parent**: it retains the obsolete coast/Gunflint geometry. Current
 interior publishers refuse it. See [the compact rebase](planning/minnesota/interior-life/COMPACT-REBASE.md) for the protected room work, geometry conflicts
@@ -751,7 +748,7 @@ remains in progress.
 
 ## Features
 
-- Switchable classic and 3D views, with Minnesota starting in 3D.
+- Classic 2D in production, with optional local 3D and terminal clients.
 - Keyboard, touch, and gamepad controls with responsive browser layouts.
 - Shared-world multiplayer, player chat, battle invitations, and trading.
 - Browser saves tied to a persistent player identity.
@@ -763,20 +760,12 @@ for implementation status and remaining differences from the original game.
 
 ## Setup
 
-### Terminal install
+### Local terminal clients
 
-Install the prebuilt Rust client and start playing:
-
-```sh
-curl -fsSL https://geothite.ryanculligan.com/install.sh | sh
-```
-
-Downloads are published for Apple Silicon macOS and Linux x86_64. The installer
-checks executable, launcher and content SHA-256 hashes. It installs under
-`~/.local/share/geothite`; rerunning it preserves `saves/`. Use
-`sh -s -- --no-play` at the end of the pipeline to install without starting.
-Run `~/.local/share/geothite/bin/geothite` later, or append `mcp` for the stdio
-server. See the [text-client guide](modpacks/text-tui/README.md).
+The [text-client guide](docs/tui.md) covers native builds, the browser
+preview and independent terminal saves. North Star's production site
+offers desktop installers in **Downloads**. The `/tui` and `/tui/`
+bookmarks redirect to `/#play/2d`.
 
 ### Native desktop app
 
@@ -968,11 +957,10 @@ Apple, and staples/validates the notarization ticket. It requires your Apple
 Developer credentials; the local package is not notarized. See
 [Apple's distribution guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution).
 
-Generate local game content with the repository's Rust builders, then use Docker
-with Compose for your own server. [Game content setup](docs/game-content.md)
-contains the required tools, pinned source inputs, validation, and play commands.
+### Build local game content
 
-### 1. Clone and initialize game content
+[Game content setup](docs/game-content.md) covers the required tools,
+pinned source inputs, validation and play commands for local builds.
 
 ```sh
 git clone https://github.com/TheCulliganMan/geothite.git
@@ -1006,34 +994,14 @@ and separate Cargo target directories; see the [build runbook](docs/game-content
 Publication also checks an earned Lance victory through the Hall of Fame,
 credits, title return and the production Continue transaction to New Bark.
 
-### 2. Create your server secret
+### Deploy North Star
 
-Create a signing secret once for a new installation:
-
-```sh
-umask 077
-printf 'CRYSTAL_AUTH_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
-```
-
-### 3. Start the server
-
-```sh
-docker compose -f docker-compose.production.yml up -d --build
-```
-
-Open [localhost:3003](http://localhost:3003). The first build compiles Rust and
-WebAssembly dependencies and can take several minutes. Docker includes the
-required toolchains and copies your locally supplied game pack into the image;
-a separate Rust installation is unnecessary for the Docker build.
-
-Keep `.env` across updates. For remote access, put the server behind HTTPS.
-The web **2D / 3D / TUI** chooser swaps renderers within the same game session.
-Use `/?view=tui` or `/tui/` to open the original painted terminal surface;
-`/?view=2d` and `/?view=3d` select the graphical views. Switching keeps the
-current trainer, position, dialogue, battle, menu, and save state.
-
-See the [deployment guide](docs/deployment.md) for configuration, reverse
-proxying, upgrades, health checks, persistence, and cleanup.
+The production Docker build requires the [Beacon archive pair](docs/game-content.md#northstar-beacon)
+in `content-packs/` and an external `NORTHSTAR_CONTENT` directory containing
+the website media, guide, Sound Explorer, signed desktop updates and
+previous installers. The generic packs above are for local use. Follow the
+[deployment guide](docs/deployment.md) to prepare the inputs, retain the
+server secret and data volume, and verify a candidate before promotion.
 
 ## Playing
 
@@ -1071,15 +1039,14 @@ Nearby Say messages appear briefly above the speaking trainer in 2D and 2.5D.
 Whispers and global channels stay in the chat panel.
 Phones show a D-pad, A/B, Start and Select below the game. Hold or slide on the
 D-pad to move; Start opens the game menu and skips the opening movie. Rotate the
-phone for controls beside the game. The same controls work in 2D, 3D and TUI;
-standard gamepads are also supported.
+phone for controls beside the game. Standard gamepads are also supported.
 Click or press a key in the game to enable browser audio. Press `?` while the
 game has focus to see the controls. On a touchscreen, open **Settings →
 Display & controls** to change the button size, move the D-pad to the right,
 or turn off on-screen controls when using a keyboard or gamepad. Choose
 **Done** to remember the layout in this browser.
 
-Choose **3D** to rotate and zoom the field camera. Minnesota's 3D view
+In local builds with **3D** enabled, rotate and zoom the field camera. The 3D view
 also animates battle models and menu portraits. Dialogue, commands, health
 bars and other interface elements stay anchored to the screen. **Settings →
 Reset 3D camera** restores the initial angle and zoom and leaves first person.

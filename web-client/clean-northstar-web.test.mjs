@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
-  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -88,7 +88,7 @@ test('root, app, companion and individual file links never lead cleanup outside 
   symlinkSync(linked, join(root, 'northstar'), 'junction');
   cleanNorthstarWeb(root);
   assert.equal(readFileSync(join(linked, 'guide.pdf'), 'utf8'), 'external');
-  rmSync(join(root, 'northstar'));
+  unlinkSync(join(root, 'northstar'));
   mkdirSync(join(root, 'northstar'));
   symlinkSync(linked, join(root, 'northstar/atlas'), 'junction');
   put('northstar/home.js');
