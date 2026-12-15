@@ -501,7 +501,9 @@
       import { createMidiPreparation } from './audio-worker-client.js';
       import { prepareMeshtasticBridge } from './meshtastic.js';
 
-      import { fetchAsset, loadWasm, mountAssetProgress } from './asset-progress.js?v=20261212-2';
+      import { fetchAsset, loadWasm, mountAssetProgress } from './asset-progress.js?v=20261215';
+      const pixelsOnly = document.documentElement.hasAttribute('data-pixels-only');
+      const downloadOptions = { idleMs: pixelsOnly ? 60_000 : 0 };
       const reportAsset = mountAssetProgress(document.querySelector('#game-loading-assets'),
         ['Game engine', 'Game data', 'Audio engine'], document.querySelector('#loading-message'));
       const meshtasticBridge = prepareMeshtasticBridge({ global: globalThis, navigator, document, location });
@@ -509,7 +511,7 @@
       globalThis.__crystalFetchPack = url => {
         const key = new URL(url, document.baseURI).href;
         if (!packRequests.has(key)) {
-          packRequests.set(key, fetchAsset(key, { label: 'Game data', report: reportAsset })
+          packRequests.set(key, fetchAsset(key, { label: 'Game data', report: reportAsset, ...downloadOptions })
             .then(bytes => {
               reportAsset({ label: 'Game data', loaded: bytes.byteLength, total: bytes.byteLength, phase: 'initializing' });
               return bytes;
@@ -640,9 +642,13 @@
         if (loading.hidden) document.querySelector('#error-title').textContent = 'Northstar stopped responding';
         loading.hidden = true;
         const message = String(error?.message ?? error);
-        document.querySelector('#startup-error-message').textContent = /Failed to fetch|NetworkError|Load failed/i.test(message)
-          ? 'The game couldn’t download a required file. Check your connection and try again.'
-          : message;
+        const networkError = /Failed to fetch|NetworkError|Load failed|download stalled/i.test(message);
+        const detail = document.querySelector('#startup-error-message');
+        if (networkError && navigator.onLine === false) {
+          detail.textContent = 'You’re offline. Reconnect, then try again.';
+        } else if (networkError && !message.includes('download stalled')) {
+          detail.textContent = 'The game couldn’t download a required file. Check your connection and try again.';
+        } else detail.textContent = message;
         startupError.showModal();
       };
       const handleGlobalError = error => {
@@ -669,22 +675,12 @@
         });
         if (pendingRendererView) session.url.searchParams.set('view', pendingRendererView);
         history.replaceState(null, '', session.url);
-        await runWithPlayerLock(navigator.locks, session.playerId, async () => {
-          let audioResolve, audioReject;
-          const audioReady = new Promise((resolve, reject) => { audioResolve = resolve; audioReject = reject; });
-          audioReady.catch(() => {});
-          const audioWorker = new Worker(new URL('./audio-worker.js', document.baseURI), { type: 'module' });
-          globalThis.__crystalPollMidi = createMidiPreparation(audioWorker, { onProgress: progress => { reportAsset(progress); if (progress.phase === 'ready') audioResolve(); if (progress.phase === 'error') audioReject(Error(progress.error)); } });
-          // The browser build always opens this generated pack. Begin it beside
-          // the game and audio WASM downloads; __crystalFetchPack reuses it.
-          const gameDataReady = globalThis.__crystalFetchPack('./realtime-clock.browser.crystalpack')
-            .then(bytes => bytes.byteLength);
+        async function loadEngine() {
           const { selectRendererBundle } = await import('./renderer-bundle.js');
-          const bundle = await selectRendererBundle({ fetch, navigator, url: location.href });
+          const bundle = await selectRendererBundle({ fetch, navigator, url: location.href, pixelsOnly });
           globalThis.__crystalRendererBundle = bundle;
           const wasm = await import(bundle.module);
-          const { cpuWorkerPolicy } = await import('./cpu-worker-policy.js');
-          const workerPolicy = cpuWorkerPolicy({
+          const workerPolicy = pixelsOnly ? { preview3D: false } : (await import('./cpu-worker-policy.js')).cpuWorkerPolicy({
             params: new URLSearchParams(location.search), wasm, storage: localStorage,
             embedded: document.documentElement.classList.contains('flygon-embedded'),
             workerSupported: typeof Worker === 'function' && typeof WebAssembly === 'object',
@@ -712,10 +708,23 @@
             });
             window.addEventListener('pagehide', () => actorWorker?.dispose(), { once: true });
           }
-          const { installGpuShaderNormalization } = await import('./gpu-shaders.js');
-          installGpuShaderNormalization(wasm);
-          const { default: init } = wasm;
-          await loadWasm(init, bundle.binary, 'Game engine', reportAsset);
+          if (!pixelsOnly) {
+            const { installGpuShaderNormalization } = await import('./gpu-shaders.js');
+            installGpuShaderNormalization(wasm);
+          }
+          if (!startupError.open) await loadWasm(wasm.default, bundle.binary, 'Game engine', reportAsset, downloadOptions);
+          return { wasm, workerPolicy };
+        }
+        await runWithPlayerLock(navigator.locks, session.playerId, async () => {
+          const audioWorker = new Worker(new URL('./audio-worker.js', document.baseURI), { type: 'module' });
+          globalThis.__crystalPollMidi = createMidiPreparation(audioWorker, { onProgress: reportAsset });
+          // Rust reuses the in-flight pack request. Handle either failure now
+          // and give the game its full response window once both files arrive.
+          const [gameDataBytes, { wasm, workerPolicy }] = await Promise.all([
+            globalThis.__crystalFetchPack('./realtime-clock.browser.crystalpack').then(bytes => bytes.byteLength),
+            loadEngine(),
+          ]);
+          if (startupError.open) return;
           movementAxes = wasm.crystal_set_movement_axes ?? (() => {});
           await meshtasticBridge?.connect(wasm);
           const resumeAudio = mountGameAudio(wasm, document, {
@@ -727,7 +736,6 @@
           // WASM initialization starts asynchronous pack loading. Enable input
           // only after the actual game loop has produced its first observation.
           await createGameBridge(wasm, { timeoutMs: 120000 }).execute({ kind: 'observe' });
-          const gameDataBytes = await gameDataReady;
           if (startupError.open) return;
           // The first observation proves Rust has consumed its owned pack.
           // Keep only progress counts after startup, not the download buffer.
@@ -742,7 +750,7 @@
           mountSaveManagement(wasm, { document, window });
           viewControls = mountViewToggle(wasm, {
             button: document.querySelector('#view-toggle'), canvas, storage: localStorage,
-            startIn2D: document.documentElement.classList.contains("flygon-embedded") || new URLSearchParams(location.search).get("view") === "2d",
+            startIn2D: pixelsOnly || document.documentElement.classList.contains("flygon-embedded") || new URLSearchParams(location.search).get("view") === "2d",
             startIn3D: workerPolicy.preview3D,
           });
           mountRendererViews(wasm, viewControls, { document, window, canvas, startIn3D: workerPolicy.preview3D });
