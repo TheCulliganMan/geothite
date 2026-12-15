@@ -34,6 +34,9 @@ mod northstar_battles_save_migration;
 #[path = "northstar_friend_save_migration.rs"]
 mod northstar_friend_save_migration;
 
+#[path = "northstar_current_save_migration.rs"]
+mod northstar_current_save_migration;
+
 #[path = "northstar_treasure_save_migration.rs"]
 mod northstar_treasure_save_migration;
 
@@ -102,7 +105,7 @@ fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
         schema_version: u8,
     }
     let header: Header = serde_json::from_slice(bytes).context("save compatibility version")?;
-    if matches!(header.schema_version, 13..=32) {
+    if matches!(header.schema_version, 13..=33) {
         return northstar_journey_save_migration::parse(bytes, target_id);
     }
     if header.schema_version == 12 {
@@ -482,6 +485,14 @@ pub fn prepare_runtime_save_slot(
                 &source.modpack_id,
                 &mut upgraded,
             )?;
+            if runtime
+                .modpack()
+                .id()
+                .split('+')
+                .any(|id| id == crystal_assets::northstar_friend::CURRENT)
+            {
+                northstar_current_save_migration::check_landing(runtime.data(), &mut upgraded)?;
+            }
             runtime.validate_save_state_for_runtime_pack(&upgraded)?;
             Ok(upgraded)
         }) else {
@@ -514,6 +525,14 @@ fn upgrade_source_checkpoint(
         .unchanged_checkpoint_parents
         .contains(&source.modpack_id)
     {
+        // Daybreak and Current share the complete audio bank. Preserve an
+        // outstanding sound completion, still rejecting every active script,
+        // unconsumed audio event, movement and battle below.
+        if crystal_assets::northstar_friend::DAYBREAK
+            .contains(&(source.modpack_hash.as_str(), source.content_hash.as_str()))
+        {
+            return normalize_checkpoint(state, data, true);
+        }
         return normalize_upgrade_checkpoint(state, data);
     }
     if !metadata.regional_parents.is_empty() {
@@ -730,8 +749,16 @@ fn read_pair(
 // copy reaches us. Completed source-command positions are presentation history,
 // not executable work; edited dialogue may legitimately move those positions.
 // Never clear active ownership or gameplay state to make an upgrade validate.
-fn normalize_upgrade_checkpoint(mut state: GameState, data: &GameDataSet) -> Result<GameState> {
-    validate_upgrade_checkpoint(&state, data)?;
+fn normalize_upgrade_checkpoint(state: GameState, data: &GameDataSet) -> Result<GameState> {
+    normalize_checkpoint(state, data, false)
+}
+
+fn normalize_checkpoint(
+    mut state: GameState,
+    data: &GameDataSet,
+    daybreak_checkpoint: bool,
+) -> Result<GameState> {
+    validate_checkpoint(&state, data, daybreak_checkpoint)?;
     state.script_runtime.script_ended = None;
     state.script_runtime.text_events.clear();
     state.script_runtime.active_text_label = None;
@@ -739,6 +766,14 @@ fn normalize_upgrade_checkpoint(mut state: GameState, data: &GameDataSet) -> Res
 }
 
 fn validate_upgrade_checkpoint(state: &GameState, data: &GameDataSet) -> Result<()> {
+    validate_checkpoint(state, data, false)
+}
+
+fn validate_checkpoint(
+    state: &GameState,
+    data: &GameDataSet,
+    daybreak_checkpoint: bool,
+) -> Result<()> {
     ensure!(
         matches!(state.battle, BattleMemory::Inactive)
             && state.pending_static_wild_terminal.is_none()
@@ -779,12 +814,14 @@ fn validate_upgrade_checkpoint(state: &GameState, data: &GameDataSet) -> Result<
             && script.active_pokemon_picture.is_none()
             && script.pending_screen_fade.is_none()
             && script.pending_music_fade.is_none()
-            && !script.waiting_for_sound_effect
+            && (daybreak_checkpoint || !script.waiting_for_sound_effect)
             && script.audio_events.is_empty()
             && script.graphics_events.is_empty()
             && script.money_events.is_empty()
             && script.map_events.is_empty()
-            && script.control_events.is_empty()
+            && (script.control_events.is_empty()
+                || (daybreak_checkpoint
+                    && northstar_current_save_migration::completed_home_setup(state)))
             && script.shop_events.is_empty()
             && script.item_use_events.is_empty()
             && script.command_queue.is_empty(),

@@ -20,6 +20,7 @@ mod fronts;
 mod homes;
 mod marais;
 mod north_bays;
+mod prairie_lab;
 mod rooflines;
 mod shopfronts;
 mod warehouse;
@@ -594,7 +595,9 @@ fn match_drawing(
         let door = (0..width).step_by(2).find(|&x| has_door(x))?;
         (door, door + 4 <= width && has_door(door + 2))
     };
-    if matches!(drawing.style, Clinic | Market) {
+    if matches!(drawing.style, Clinic | Market)
+        || (owner == "MnMankato" && drawing.roof[0] == J(0x08))
+    {
         let expected = match drawing.roof[0] {
             K(_) => [0x0b, 0x0c, 0x1b, 0x1c],
             _ => [0x37, 0x38, 0x39, 0x3a],
@@ -624,12 +627,21 @@ fn match_drawing(
 }
 
 impl Facade {
+    // Mankato's other timber drawings are one course high. The two-course
+    // lab also shares its native drawing with a gate on unrelated routes.
+    fn prairie_lab(self, owner: &str) -> bool {
+        owner == "MnMankato" && self.style == Timber && self.width == 8 && self.height == 8
+    }
+
     fn at_address(self, owner: &str, door: [i32; 2]) -> bool {
         // A single left-hand bay is a complete townhouse only at the
         // Street Garden. The lab and both houses on Rochester's western
         // street share a drawing, as do several unrelated route gates.
         if self.width == 4 {
             return owner == "MnStPaul" && door == [15, 33];
+        }
+        if self.prairie_lab(owner) {
+            return door == [15, 27];
         }
         match (owner, self.style) {
             (_, Warehouse) => owner == "MnDuluth" && door == [13, 35],
@@ -1227,6 +1239,10 @@ fn build(
     if owner == "MnGrandMarais" && marais::append(mesh, grid, site, door, paintings) {
         return;
     }
+    if site.prairie_lab(owner) {
+        prairie_lab::append(mesh, grid, site, paintings);
+        return;
+    }
     if !site.west_sign
         && !site.double
         && !site.book_arcade(owner)
@@ -1725,6 +1741,55 @@ mod tests {
             };
         }
         assert!(!render(&gate, &[false; 64]).1.contains(&true));
+    }
+
+    #[test]
+    fn prairie_lab_owns_the_full_glasshouse_and_keeps_the_live_threshold() {
+        let mut frame = mill();
+        frame.map_id = "MnMankato".into();
+        frame.grid_origin = IVec2::new(28, 48);
+        for tile in &mut frame.tiles {
+            let (x, y) = (tile.column as usize, tile.row as usize);
+            tile.source.tileset_id = "johto".into();
+            tile.source.metatile_id = [0x08, 0x09, 0x1a, 0x11][y / 4 * 2 + x / 4];
+            tile.source.tile_index = if y >= 6 && (2..4).contains(&x) {
+                [0x37, 0x38, 0x39, 0x3a][(y - 6) * 2 + x - 2]
+            } else {
+                6
+            };
+        }
+        let (mesh, claimed) = render(&frame, &[false; 64]);
+        assert!(claimed.into_iter().all(|cell| cell));
+        assert_eq!(mesh.cutaway_links.len(), 1);
+        assert_eq!(mesh.rigid_buildings[0].doorway, Vec2::new(-8., 24.));
+        assert_eq!(mesh.rigid_paint[0].doorway, mesh.rigid_buildings[0].doorway);
+        assert_eq!(
+            mesh.textured.uvs,
+            [[0.5, 1.], [0.5, 0.75], [0.25, 0.75], [0.25, 1.]]
+        );
+        assert_eq!(crate::city_lights::collect(&mesh.solid).len(), 2);
+        // The ground under the cutaway includes the walkable porch itself.
+        // Test every part of the building, including posts rooted at y = 0.
+        let structure = mesh.rigid_buildings[0].vertices.clone();
+        assert!(
+            mesh.solid.positions[..structure.start]
+                .iter()
+                .all(|p| p[1] == 0.)
+        );
+        for &[x, y, z] in &mesh.solid.positions[structure] {
+            assert!(x.abs() <= 32. && z.abs() <= 32., "off lot at {x}, {y}, {z}");
+            if y < 20. && z > 26. {
+                assert!(!(-16.0..0.0).contains(&x), "blocked porch at {x}, {y}, {z}");
+            }
+        }
+        let mut occupied = [false; 64];
+        occupied[8] = true;
+        assert!(!render(&frame, &occupied).1.contains(&true));
+        frame.grid_origin.x += 2;
+        assert!(!render(&frame, &[false; 64]).1.contains(&true));
+        frame.grid_origin.x -= 2;
+        frame.tiles[6 * 8 + 2].source.tile_index = 6;
+        assert!(!render(&frame, &[false; 64]).1.contains(&true));
     }
 
     #[test]

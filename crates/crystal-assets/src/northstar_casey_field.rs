@@ -22,6 +22,23 @@ const POSES: &str = include_str!(
 /// Rejects stale field bindings, occupied sprite resources, missing Casey art,
 /// or an invalid resulting pack.
 pub fn build_northstar_casey_field(base: &CompiledGamePack) -> Result<CompiledGamePack> {
+    let mut pack = base.clone();
+    install(&mut pack)?;
+    pack.report
+        .manifests
+        .push("northstar-casey-field-v1".into());
+    pack.identity = crate::derive_compiled_game_pack_identity_from_manifest(
+        pack.format_version,
+        &pack.data,
+        &pack.audio_manifest,
+        &pack.runtime_files,
+        &pack.report,
+    )?;
+    crate::verify_compiled_game_pack_for_runtime(&pack)?;
+    Ok(pack)
+}
+
+pub(crate) fn install(base: &mut CompiledGamePack) -> Result<()> {
     let palette = base
         .runtime_files
         .get("gfx/trainers/mn_portrait_champion.gbcpal")
@@ -77,20 +94,7 @@ pub fn build_northstar_casey_field(base: &CompiledGamePack) -> Result<CompiledGa
     event.args[2] = SPRITE.into();
     minnesota_trainer_art::rebind_actor_event_source(&mut room, SCRIPT, [5, 7], SPRITE)?;
 
-    let mut pack = base.clone();
-    pack.data.sprite_palette_defaults.insert(SPRITE.into(), 0);
-    pack.runtime_files.extend(art);
-    authored_town_publication::replace(&mut pack, room)?;
-    pack.report
-        .manifests
-        .push("northstar-casey-field-v1".into());
-    pack.identity = crate::derive_compiled_game_pack_identity_from_manifest(
-        pack.format_version,
-        &pack.data,
-        &pack.audio_manifest,
-        &pack.runtime_files,
-        &pack.report,
-    )?;
-    crate::verify_compiled_game_pack_for_runtime(&pack)?;
-    Ok(pack)
+    base.data.sprite_palette_defaults.insert(SPRITE.into(), 0);
+    base.runtime_files.extend(art);
+    authored_town_publication::replace(base, room)
 }

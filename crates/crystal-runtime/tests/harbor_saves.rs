@@ -272,6 +272,71 @@ fn daybreak_resumes_screen_door_morning_at_home_with_pending_audio() -> Result<(
     )
 }
 
+#[test]
+#[ignore = "requires matching CRYSTAL_CURRENT_PARENT and CRYSTAL_CURRENT_TARGET archives"]
+fn current_preserves_daybreak_progress_and_avoids_new_visitors() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_CURRENT_PARENT")?;
+    let (assets, target) = load("CRYSTAL_CURRENT_TARGET")?;
+    check_sources(&parent, &target)?;
+    check_open_delivery(&parent, &target)?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let slots =
+        TemporarySlots(env::temp_dir().join(format!("current-{}-{nonce}", std::process::id())));
+    fs::create_dir(&slots.0)?;
+    for (map, x, y, flag, occupied) in [
+        ("MnMankato", 13, 14, None, true),
+        ("MnMankato", 13, 14, Some("EVENT_MN_GYM_4_DEFEATED"), false),
+        ("MnMilleLacs", 21, 22, None, true),
+        ("MnEly", 23, 17, Some("EVENT_MN_LEAGUE_CHAMPION"), true),
+        ("MnEly", 23, 17, Some("EVENT_MN_SURVEY_RESTORED"), false),
+    ] {
+        let before_tile = TilePosition::new(x, y);
+        let previous = slots.0.join(format!("{map}-{occupied}-parent.crystalsave"));
+        let destination = slots.0.join(format!("{map}-{occupied}.crystalsave"));
+        let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
+            map,
+            before_tile,
+            &parent.audio().music_ids(),
+        )?;
+        state.script_runtime = Default::default();
+        if let Some(flag) = flag {
+            state.flags.set_event_flag(flag, true)?;
+        }
+        let flags = state.flags.clone();
+        parent.save_game(&previous, state)?;
+        let bytes = fs::read(&previous)?;
+        assert!(crystal_runtime::prepare_runtime_save_slot(
+            &target,
+            &destination,
+            |source| {
+                if source.modpack_hash == parent.modpack().hash() {
+                    previous.clone()
+                } else {
+                    slots.0.join("absent")
+                }
+            }
+        )?);
+        let saved = target.load_save(&destination)?;
+        let (name, tile, _, _) = saved.overworld.snapshot_identity().context("overworld")?;
+        assert_eq!(name, map);
+        assert_eq!(
+            tile.x.abs_diff(x) + tile.y.abs_diff(y),
+            u16::from(occupied),
+            "{map}"
+        );
+        assert_eq!(saved.flags, flags);
+        assert_eq!(fs::read(previous)?, bytes);
+    }
+    resume_music_checkpoint(
+        &parent,
+        assets,
+        target,
+        "MnWinonaHome1F",
+        TilePosition::new(6, 5),
+        "MUSIC_MN_SCREEN_DOOR",
+    )
+}
+
 fn check_skipped_score_releases(parent_var: &str, skipped: usize) -> Result<()> {
     let (_, parent) = load(parent_var)?;
     let (assets, target) = load("CRYSTAL_CADENCE_TARGET")?;

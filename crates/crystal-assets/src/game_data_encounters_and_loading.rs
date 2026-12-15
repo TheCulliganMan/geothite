@@ -3129,6 +3129,30 @@ impl GameDataSet {
             .insert("wBattleScriptFlags".to_string(), "0".to_string());
         activate_wild_battle_start(state, &battle, &self.items)
             .context("activate exact fishing battle")?;
+        // Only credit a bite that actually starts a fishing battle here.
+        // The cast transaction commits this together with the battle and RNG.
+        if map_name == "MnMilleLacs"
+            && self
+                .story_event_script_constants
+                .global
+                .contains_key("EVENT_MN_LAKE_DERBY")
+            && state.flags.is_event_flag_set("EVENT_MN_LAKE_DERBY")?
+        {
+            let sighting = match battle.enemy_pokemon.species.id.as_str() {
+                "KEYPOUT" => Some("EVENT_MN_LAKE_KEYPOUT"),
+                "CRAPPELLER" => Some("EVENT_MN_LAKE_CRAPPELLER"),
+                "LATCHUSK"
+                    if time == TimeOfDay::Night
+                        && state.flags.is_event_flag_set("EVENT_MN_SURVEY_RESTORED")? =>
+                {
+                    Some("EVENT_MN_LAKE_LATCHUSK")
+                }
+                _ => None,
+            };
+            if let Some(flag) = sighting {
+                state.flags.set_event_flag(flag, true)?;
+            }
+        }
         crate::nuzlocke::register_wild_encounter(
             self.nuzlocke_rules,
             state,

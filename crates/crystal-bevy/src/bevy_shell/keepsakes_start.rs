@@ -354,12 +354,12 @@ fn footer(
     option: StartMenuOption,
 ) -> Result<()> {
     lcd.rect(0, 117, 160, 1, GOLD);
-    if let Some(caller) = caller {
+    if let Some(caller) = caller.filter(|_| option == StartMenuOption::Pokegear) {
         icon(lcd, 4, 121, PHONE, CORAL);
         lcd.text(
             15,
             121,
-            &format!("CALL FROM {}", caller.to_ascii_uppercase()),
+            &format!("OPTIONAL CALL  {}", caller.to_ascii_uppercase()),
             CREAM,
         )?;
     } else {
@@ -437,5 +437,18 @@ fn northstar_pause_keeps_ten_line_journal_directions_complete() -> Result<()> {
     assert_eq!(lcd.labels.len(), 10);
     assert!(lcd.labels.iter().all(|line| line.len() <= 12));
     assert_eq!(lcd.labels.join(" "), lead);
+    Ok(())
+}
+
+#[test]
+fn optional_call_leaves_the_next_destination_visible_outside_gear() -> Result<()> {
+    for option in [StartMenuOption::Journal, StartMenuOption::Pokegear] {
+        let mut lcd = Screen::new(false);
+        footer(&mut lcd, "BOUNDARY SHELTER", Some("Tamarack"), option)?;
+        let text = lcd.labels.join(" ");
+        let gear = option == StartMenuOption::Pokegear;
+        assert_eq!(text.contains("BOUNDARY SHELTER"), !gear);
+        assert_eq!(text.contains("OPTIONAL CALL  TAMARACK"), gear);
+    }
     Ok(())
 }

@@ -233,9 +233,14 @@ fn keepsakes_incoming_calls_offer_once_per_milestone_and_respect_decline() -> Re
         press(&mut c, Down);
     }
     press(&mut c, A);
-    check(&mut c, "incoming", "INCOMING CALL LIVE TAMARACK")?;
+    check(
+        &mut c,
+        "incoming",
+        "INCOMING CALL OPTIONAL TAMARACK FIELD STN. THE CASE",
+    )?;
+    check(&mut c, "decline", "A PICK UP B LATER")?;
     press(&mut c, B);
-    check(&mut c, "later", "FIELD LINE")?;
+    check(&mut c, "later", "FIELD LINE OPTIONAL")?;
     press(&mut c, A);
     check(&mut c, "callback", "THE CASE")?;
     press(&mut c, B);
@@ -253,7 +258,11 @@ fn keepsakes_incoming_calls_offer_once_per_milestone_and_respect_decline() -> Re
         .set_event_flag("EVENT_MN_DELIVERED_ROCHESTER_PARCEL", true)?;
     mark_runtime_snapshot_dirty(&mut c.shell);
     press(&mut c, A);
-    check(&mut c, "mom", "INCOMING CALL LIVE MOM")?;
+    check(
+        &mut c,
+        "mom",
+        "INCOMING CALL OPTIONAL MOM WINONA FIRST NIGHT",
+    )?;
     press(&mut c, A);
     check(&mut c, "answered", "FIRST NIGHT")?;
     Ok(())

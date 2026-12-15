@@ -1,5 +1,5 @@
-//! Minnesota expedition rooms. Replace only complete, blocked drawings.
-//! The room's scripts, support heights and live tile atlas remain authoritative.
+//! Minnesota expedition fixtures. Replace only complete, blocked drawings.
+//! The map's scripts, support heights and live tile atlas remain authoritative.
 
 use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
@@ -14,6 +14,7 @@ mod chambers;
 mod field;
 mod harbor;
 mod league;
+mod mill;
 mod model;
 #[cfg(test)]
 mod tests;
@@ -38,6 +39,7 @@ fn sheet(map: &str) -> Option<&'static str> {
         "MnDuluthHarborWorkshop" => "mn_echo_harbor",
         "MnR01Farmhouse" => "mn_echo_farm",
         "MnGrandRapidsSurveyDepot" => "mn_echo_depot",
+        "MnGrandRapids" => mill::ATLAS,
         "MnLeagueLobby" => "mn_echo_league",
         "MnLeagueChampion" => "mn_echo_champion",
         "MnLeagueHallOfFame" => "mn_ely_register",
@@ -55,6 +57,7 @@ fn sculpt(model: &mut Model, site: Site) {
         return;
     }
     match site.atlas {
+        mill::ATLAS => mill::build(model, site),
         "mn_echo_ranger" | "mn_echo_shelter" | "mn_echo_marais" | "mn_echo_fossil" => {
             field::build(model, site)
         }
@@ -77,7 +80,13 @@ pub(super) fn append(
     claimed: &mut [bool],
     reserved: &[bool],
 ) {
-    let Some(atlas) = sheet(&frame.map_id) else {
+    let Some(atlas) = sheet(&frame.map_id).or_else(|| {
+        frame
+            .source_regions
+            .iter()
+            .any(|region| region.map_id.as_ref() == "MnGrandRapids")
+            .then_some(mill::ATLAS)
+    }) else {
         return;
     };
     let mut model = Model::default();
@@ -93,7 +102,15 @@ pub(super) fn append(
         {
             continue;
         }
-        let local = frame.grid_origin + IVec2::new(x as i32, z as i32);
+        let origin = if atlas == mill::ATLAS {
+            if frame.source_map_at(tile.column, tile.row) != "MnGrandRapids" {
+                continue;
+            }
+            frame.source_grid_origin_at(tile.column, tile.row)
+        } else {
+            frame.grid_origin
+        };
+        let local = origin + IVec2::new(x as i32, z as i32);
         if local.x < 0 || local.y < 0 || local.x % 2 != 0 || local.y % 2 != 0 {
             continue;
         }
@@ -171,6 +188,7 @@ fn place(
     let oak = match site.atlas {
         "mn_echo_fossil" | "mn_echo_marais" => [0.21, 0.32, 0.34],
         "mn_echo_champion" | "mn_echo_league" | "mn_ely_register" => [0.16, 0.12, 0.15],
+        mill::ATLAS => [0.42, 0.27, 0.16],
         _ => [0.29, 0.145, 0.074],
     };
     for i in 0..4 {

@@ -1,0 +1,284 @@
+{
+  "MN_ICE_CARGO_GUARD": [
+    {"species": "CINDORE", "level": 18, "moves": ["EMBER", "LEER", "ROCK_THROW", "TACKLE"]},
+    {"species": "MIDGEBIT", "level": 19, "moves": ["LEECH_LIFE", "POISON_STING", "BITE", "SUPERSONIC"]}
+  ],
+  "MN_ICE_HQ_CARGO_SEARCH": [
+    {"species": "SNOWPIP", "level": 18, "moves": ["ICY_WIND", "GUST", "MIST", "PECK"]},
+    {"species": "CARTICK", "level": 19, "moves": ["METAL_CLAW", "SMOG", "MUD_SLAP", "HARDEN"]}
+  ],
+  "MN_ICE_HQ_CARGO_MANIFEST": [
+    {"species": "CLINKLAW", "level": 19, "moves": ["VICEGRIP", "METAL_CLAW", "LEER", "LEECH_LIFE"]},
+    {"species": "LEECHIMP", "level": 19, "moves": ["WATER_GUN", "LEECH_LIFE", "THIEF", "SCARY_FACE"]}
+  ],
+  "MN_ICE_HQ_OPERATIONS_GUARD": [
+    {"species": "CINDORE", "level": 19, "moves": ["ROCK_THROW", "EMBER", "HARDEN", "LEER"]},
+    {"species": "PIPULSE", "level": 20, "moves": ["SPARK", "QUICK_ATTACK", "FOCUS_ENERGY", "ROCK_SMASH"]}
+  ],
+  "MN_ICE_HQ_DISPATCH": [
+    {"species": "JOTLET", "level": 19, "moves": ["CONFUSION", "STRING_SHOT", "SWIFT", "MIMIC"]},
+    {"species": "MIDGEBIT", "level": 20, "moves": ["LEECH_LIFE", "BITE", "THIEF", "POISON_STING"]}
+  ],
+  "MN_ICE_HQ_OPERATIONS_PATROL": [
+    {"species": "DRIFTPEG", "level": 20, "moves": ["ICY_WIND", "ENDURE", "HEADBUTT", "ROCK_SMASH"]},
+    {"species": "CARTICK", "level": 20, "moves": ["METAL_CLAW", "POISON_GAS", "TACKLE", "MUD_SLAP"]}
+  ],
+  "MN_ICE_HQ_RECORDS_GUARD": [
+    {"species": "KEYPOUT", "level": 20, "moves": ["DISABLE", "WATER_GUN", "BITE", "SPITE"]},
+    {"species": "CARTICK", "level": 20, "moves": ["METAL_CLAW", "SMOG", "HARDEN", "MUD_SLAP"]}
+  ],
+  "MN_ICE_HQ_ARCHIVE": [
+    {"species": "LEECHIMP", "level": 20, "moves": ["WATER_GUN", "SCARY_FACE", "THIEF", "LEECH_LIFE"]},
+    {"species": "HATCHIT", "level": 21, "moves": ["METAL_CLAW", "SPITE", "FURY_CUTTER", "ROCK_SMASH"]}
+  ],
+  "MN_ICE_HQ_MAINTENANCE_GUARD": [
+    {"species": "SCRAPLOW", "level": 19, "moves": ["METAL_CLAW", "ICE_SHARD", "LEER", "ROCK_SMASH"]},
+    {"species": "MIDGEBIT", "level": 20, "moves": ["BITE", "FURY_CUTTER", "POISON_STING", "SUPERSONIC"]}
+  ],
+  "MN_ICE_HQ_WORKSHOP": [
+    {"species": "CINDORE", "level": 21, "moves": ["EMBER", "ROCK_THROW", "SMOKESCREEN", "TACKLE"]},
+    {"species": "SCRAPLOW", "level": 21, "moves": ["ICE_SHARD", "METAL_CLAW", "HEADBUTT", "HARDEN"]}
+  ],
+  "MN_ICE_HQ_TRANSFER_GUARD": [
+    {"species": "LEECHIMP", "level": 21, "moves": ["WATER_GUN", "THIEF", "SCARY_FACE", "LEECH_LIFE"]},
+    {"species": "CLICKIT", "level": 21, "moves": ["SCREECH", "DOUBLE_KICK", "FURY_CUTTER", "QUICK_ATTACK"]}
+  ],
+  "MN_ICE_HQ_ESCORT": [
+    {"species": "SLUDGESKI", "level": 20, "moves": ["POWDER_SNOW", "SLUDGE", "HARDEN", "ICY_WIND"]},
+    {"species": "VANECHICK", "level": 21, "moves": ["WING_ATTACK", "THIEF", "PURSUIT", "LEER"]}
+  ],
+  "MN_ICE_RELAY_GUARD": [
+    {"species": "SPARKVEIL", "level": 20, "moves": ["SPARK", "CONFUSION", "LIGHT_SCREEN", "THUNDERSHOCK"]},
+    {"species": "CARTICK", "level": 21, "moves": ["METAL_CLAW", "SMOG", "MUD_SLAP", "HARDEN"]}
+  ],
+  "MN_ICE_HQ_RELAY_PATROL": [
+    {"species": "RIFFBIT", "level": 21, "moves": ["SPARK", "WATER_GUN", "RAPID_SPIN", "TAIL_WHIP"]},
+    {"species": "MIDGEBIT", "level": 21, "moves": ["BITE", "FURY_CUTTER", "LEECH_LIFE", "POISON_STING"]}
+  ],
+  "MN_ICE_ENFORCER": [
+    {"species": "LEECHIMP", "level": 21, "moves": ["SCARY_FACE", "WATER_GUN", "THIEF", "LEECH_LIFE"]},
+    {"species": "PUCKLET", "level": 21, "moves": ["ICE_SHARD", "HEADBUTT", "RAPID_SPIN", "ROCK_SMASH"]},
+    {"species": "SLUDGESKI", "level": 19, "moves": ["POWDER_SNOW", "SMOG", "HARDEN", "MUD_SLAP"]},
+    {"species": "WRIGGLET", "level": 23, "moves": ["WATER_GUN", "GIGA_DRAIN", "FURY_CUTTER", "BIDE"], "item": "BERRY"}
+  ],
+  "MN_REED_RELAY": [
+    {"species": "CROOKIT", "level": 20, "moves": ["QUICK_ATTACK", "HEADBUTT", "BITE", "PURSUIT"]},
+    {"species": "VANECHICK", "level": 21, "moves": ["WING_ATTACK", "THIEF", "PURSUIT", "LEER"]},
+    {"species": "WRIGGLET", "level": 22, "moves": ["BUBBLE", "FURY_CUTTER", "LEECH_LIFE", "BIDE"], "item": "BERRY"}
+  ],
+  "MN_LODE_FOREMAN": [
+    {"species": "BANDRAKE", "level": 38, "moves": ["REFLECT", "ANCIENTPOWER", "PSYBEAM", "SANDSTORM"]},
+    {"species": "BRACLAW", "level": 38, "moves": ["KARATE_CHOP", "VITAL_THROW", "SLASH", "DIG"]},
+    {"species": "MESABLAST", "level": 39, "moves": ["ORE_GLINT", "ROCK_SLIDE", "IRON_HEAD", "FIRE_PUNCH"]}
+  ],
+  "MN_LODE_ARC_ACCESS": [
+    {"species": "AGATOT", "level": 36, "moves": ["ANCIENTPOWER", "PSYBEAM", "REFLECT", "ROCK_THROW"]},
+    {"species": "CARTICK", "level": 36, "moves": ["IRON_TAIL", "SLUDGE", "SHADOW_BALL", "HAZE"]}
+  ],
+  "MN_LODE_ARC_SPOIL": [
+    {"species": "CINDORE", "level": 36, "moves": ["FLAME_WHEEL", "LEER", "ROCK_SLIDE", "IRON_TAIL"]},
+    {"species": "BRACLAW", "level": 37, "moves": ["DIG", "VITAL_THROW", "SLASH", "DEFENSE_CURL"]}
+  ],
+  "MN_LODE_ARC_CONVEYOR": [
+    {"species": "LATCHQUILL", "level": 37, "moves": ["DEFENSE_CURL", "ROLLOUT", "HEADBUTT", "IRON_HEAD"]},
+    {"species": "PELLETOR", "level": 37, "moves": ["FLAME_WHEEL", "METAL_CLAW", "ROCK_SLIDE", "HARDEN"]}
+  ],
+  "MN_LODE_ARC_WEIGH": [
+    {"species": "JIGLET", "level": 37, "moves": ["WATER_PULSE", "IRON_TAIL", "PURSUIT", "AGILITY"]},
+    {"species": "PELLETANK", "level": 38, "moves": ["IRON_HEAD", "DRAGONBREATH", "BARRIER", "ROCK_SLIDE"]}
+  ],
+  "MN_LODE_ARC_DRAIN": [
+    {"species": "POTHOLLOW", "level": 38, "moves": ["BUBBLEBEAM", "SLUDGE", "HAZE", "MIST"]},
+    {"species": "CARTICK", "level": 38, "moves": ["ORE_GLINT", "SLUDGE_BOMB", "IRON_TAIL", "SHADOW_BALL"]}
+  ],
+  "MN_LODE_ARC_SUMP": [
+    {"species": "LEECHURGE", "level": 38, "moves": ["RAIN_DANCE", "BUBBLEBEAM", "PURSUIT", "SCREECH"]},
+    {"species": "PIKEMAN", "level": 39, "moves": ["WATERFALL", "AQUA_JET", "LOW_KICK", "CRUNCH"]}
+  ],
+  "MN_LODE_ARC_INTAKE": [
+    {"species": "CARTICK", "level": 38, "moves": ["METAL_CLAW", "ORE_GLINT", "SLUDGE_BOMB", "HAZE"]},
+    {"species": "SMOULDEN", "level": 38, "moves": ["SLUDGE", "NIGHT_SHADE", "FIRE_SPIN", "SPITE"]}
+  ],
+  "MN_LODE_ARC_PUMP": [
+    {"species": "CANALARM", "level": 38, "moves": ["SPARK", "LIGHT_SCREEN", "SLUDGE", "HAZE"]},
+    {"species": "PELLETOR", "level": 39, "moves": ["ROCK_SLIDE", "FLAME_WHEEL", "IRON_TAIL", "EARTHQUAKE"]}
+  ],
+  "MN_LODE_ARC_SHIFT": [
+    {"species": "SINKNOOK", "level": 39, "moves": ["PURSUIT", "MAGNITUDE", "ANCIENTPOWER", "FAINT_ATTACK"]},
+    {"species": "SLUDGESKI", "level": 39, "moves": ["ICY_WIND", "ICE_BEAM", "SLUDGE", "HAZE"]}
+  ],
+  "MN_LODE_ARC_VENT": [
+    {"species": "SILOHAWK", "level": 39, "moves": ["DRILL_PECK", "FAINT_ATTACK", "PURSUIT", "ROAR"]},
+    {"species": "BANDRAKE", "level": 39, "moves": ["PSYBEAM", "REFLECT", "ROCK_SLIDE", "SANDSTORM"]}
+  ],
+  "MN_LODE_ARC_CORE_WEST": [
+    {"species": "HAULGEIST", "level": 39, "moves": ["SHADOW_BALL", "IRON_TAIL", "SLUDGE", "HAZE"]},
+    {"species": "LEECHURGE", "level": 40, "moves": ["SURF", "BITE", "SCARY_FACE", "PURSUIT"]}
+  ],
+  "MN_LODE_ARC_CORE_EAST": [
+    {"species": "PELLETOR", "level": 40, "moves": ["FLAMETHROWER", "METAL_CLAW", "ROCK_SLIDE", "IRON_TAIL"]},
+    {"species": "DOUBLEHEX", "level": 40, "moves": ["IRON_HEAD", "SCREECH", "SHADOW_BALL", "ROCK_SMASH"]}
+  ],
+  "MN_REED_MINE": [
+    {"species": "CROOKVEIL", "level": 40, "moves": ["SLASH", "QUICK_ATTACK", "FAINT_ATTACK", "SCREECH"]},
+    {"species": "SILOHAWK", "level": 40, "moves": ["DRILL_PECK", "FAINT_ATTACK", "PURSUIT", "ROAR"]},
+    {"species": "PELLETOR", "level": 40, "moves": ["FLAMETHROWER", "IRON_TAIL", "ROCK_SLIDE", "HARDEN"]},
+    {"species": "PUPUMP", "level": 41, "moves": ["SIGNAL_BEAM", "BUBBLEBEAM", "ACID", "HAZE"], "item": "BERRY"}
+  ],
+  "MN_LODE_CHIEF": [
+    {"species": "PUPUMP", "level": 45, "moves": ["RAIN_DANCE", "BUBBLEBEAM", "SIGNAL_BEAM", "SLUDGE"]},
+    {"species": "LEECHURGE", "level": 45, "moves": ["SURF", "CRUNCH", "HAZE", "SCARY_FACE"]},
+    {"species": "CANALARM", "level": 46, "moves": ["LIGHT_SCREEN", "THUNDER", "SLUDGE_BOMB", "RAIN_DANCE"]},
+    {"species": "WRECKQUIEM", "level": 47, "moves": ["WRAITH_HOOK", "IRON_HEAD", "HYDRO_PUMP", "SHADOW_BALL"], "item": "MYSTIC_WATER"}
+  ],
+  "MN_ICE_ARC_INTAKE_WEST": [
+    {"species": "SKEETEREX", "level": 44, "moves": ["X_SCISSOR", "PURSUIT", "WING_ATTACK", "CRUNCH"]},
+    {"species": "PLOWZER", "level": 45, "moves": ["ICE_SHARD", "IRON_HEAD", "HAZE", "ICE_BEAM"]}
+  ],
+  "MN_ICE_ARC_INTAKE_RECORDS": [
+    {"species": "LATCHUSK", "level": 44, "moves": ["DISABLE", "WATER_PULSE", "SHADOW_BALL", "SPITE"]},
+    {"species": "SLUDGESKI", "level": 44, "moves": ["ICY_WIND", "SLUDGE", "HAZE", "ICE_BEAM"]},
+    {"species": "HAULGEIST", "level": 45, "moves": ["SHADOW_BALL", "SLUDGE_BOMB", "IRON_TAIL", "SPITE"]}
+  ],
+  "MN_LODE_ARC_INTAKE_CONTROL": [
+    {"species": "PELLETANK", "level": 44, "moves": ["RIDGE_COIL", "IRON_HEAD", "ROCK_SLIDE", "BARRIER"]},
+    {"species": "SILOHAWK", "level": 44, "moves": ["DRILL_PECK", "CRUNCH", "PURSUIT", "ROAR"]},
+    {"species": "CANALARM", "level": 45, "moves": ["THUNDERBOLT", "SLUDGE", "HAZE", "LIGHT_SCREEN"]}
+  ],
+  "MN_LODE_ARC_INTAKE_EAST": [
+    {"species": "RUMBLEHIDE", "level": 45, "moves": ["MAGNITUDE", "ROAR", "SPARK", "TAKE_DOWN"]},
+    {"species": "MESABLAST", "level": 46, "moves": ["ORE_GLINT", "ROCK_SLIDE", "IRON_HEAD", "FLAMETHROWER"]}
+  ],
+  "MN_REED_BOUNDARY": [
+    {"species": "CROOKVEIL", "level": 46, "moves": ["SCREECH", "SLASH", "QUICK_ATTACK", "CRUNCH"]},
+    {"species": "SILOHAWK", "level": 46, "moves": ["DRILL_PECK", "CRUNCH", "PURSUIT", "STEEL_WING"]},
+    {"species": "HAULGEIST", "level": 47, "moves": ["SHADOW_BALL", "SLUDGE_BOMB", "IRON_TAIL", "PAIN_SPLIT"]},
+    {"species": "PUPUMP", "level": 48, "moves": ["SIGNAL_BEAM", "GIGA_DRAIN", "HAZE", "SLUDGE_BOMB"], "item": "GOLD_BERRY"}
+  ],
+  "MN_R11_T01": [
+    {"species": "BANDRAKE", "level": 42, "moves": ["REFLECT", "PSYBEAM", "SANDSTORM", "ROCK_SLIDE"]},
+    {"species": "PELLETANK", "level": 43, "moves": ["IRON_HEAD", "BARRIER", "DRAGONBREATH", "ROCK_SLIDE"]}
+  ],
+  "MN_R11_T02": [
+    {"species": "PITCHWICK", "level": 43, "moves": ["LEECH_SEED", "FLAME_WHEEL", "GIGA_DRAIN", "AMNESIA"]},
+    {"species": "BANKWING", "level": 43, "moves": ["DRILL_PECK", "QUICK_ATTACK", "DIG", "DETECT"]}
+  ],
+  "MN_R11_T03": [
+    {"species": "AURORILL", "level": 43, "moves": ["THUNDERBOLT", "AURORA_BEAM", "PSYBEAM", "LIGHT_SCREEN"]},
+    {"species": "MANTLSNAIL", "level": 44, "moves": ["ANCIENTPOWER", "CHARM", "DAZZLING_GLEAM", "SAFEGUARD"]}
+  ],
+  "MN_R11_T04": [
+    {"species": "STACKAJACK", "level": 43, "moves": ["DEFENSE_CURL", "ROLLOUT", "BODY_SLAM", "FLAME_WHEEL"]},
+    {"species": "TALURSA", "level": 44, "moves": ["MAGNITUDE", "ROCK_SLIDE", "BITE", "PROTECT"]}
+  ],
+  "MN_R11_T05": [
+    {"species": "HATCHRUSH", "level": 43, "moves": ["RAIN_DANCE", "SIGNAL_BEAM", "BUBBLEBEAM", "QUICK_ATTACK"]},
+    {"species": "TORROUT", "level": 44, "moves": ["WATERFALL", "AQUA_JET", "VITAL_THROW", "AGILITY"]}
+  ],
+  "MN_R11_T06": [
+    {"species": "DEEPULSE", "level": 43, "moves": ["PSYCHIC_M", "WING_ATTACK", "LIGHT_SCREEN", "DETECT"]},
+    {"species": "GREYTAG", "level": 44, "moves": ["DOUBLE_KICK", "GREY_TAG", "QUICK_ATTACK", "ENCORE"]}
+  ],
+  "MN_R11_T07": [
+    {"species": "LATCHQUILL", "level": 44, "moves": ["IRON_HEAD", "HEADBUTT", "PROTECT", "COUNTER"]},
+    {"species": "SMOULDEN", "level": 44, "moves": ["FLAMETHROWER", "SLUDGE", "SHADOW_BALL", "SPITE"]}
+  ],
+  "MN_R11_T08": [
+    {"species": "BURROOT", "level": 44, "moves": ["EARTHQUAKE", "GIGA_DRAIN", "HEADBUTT", "GROWTH"]},
+    {"species": "BEETYNAMO", "level": 45, "moves": ["THUNDERBOLT", "LIGHT_SCREEN", "GIGA_DRAIN", "THUNDER_WAVE"]}
+  ],
+  "MN_R11_T09": [
+    {"species": "PIKEMAN", "level": 44, "moves": ["AQUA_JET", "WATERFALL", "CRUNCH", "LOW_KICK"]},
+    {"species": "TROLLURE", "level": 45, "moves": ["WAKE_SPLIT", "IRON_HEAD", "AGILITY", "PURSUIT"]}
+  ],
+  "MN_R11_T10": [
+    {"species": "SQUALLFIN", "level": 44, "moves": ["ICY_WIND", "QUICK_ATTACK", "WING_ATTACK", "WHIRLWIND"]},
+    {"species": "PRAIRONDO", "level": 45, "moves": ["DRILL_PECK", "BODY_SLAM", "DIG", "MIRROR_MOVE"]}
+  ],
+  "MN_COHESION_MARAIS_WALKER": [
+    {"species": "MOTHOSAIC", "level": 44, "moves": ["SIGNAL_BEAM", "PSYBEAM", "SAFEGUARD", "ANCIENTPOWER"]},
+    {"species": "CROOKVEIL", "level": 45, "moves": ["SLASH", "FAINT_ATTACK", "QUICK_ATTACK", "AGILITY"]}
+  ],
+  "MN_COHESION_MARAIS_KEEPER": [
+    {"species": "BOOMRUFF", "level": 44, "moves": ["DRILL_PECK", "BODY_SLAM", "MAGNITUDE", "MIRROR_MOVE"]},
+    {"species": "INVERVEIL", "level": 45, "moves": ["GALE_ARC", "ICY_WIND", "CRUNCH", "HAZE"]}
+  ],
+  "MN_R12_T01": [
+    {"species": "LATCHQUILL", "level": 43, "moves": ["DEFENSE_CURL", "HEADBUTT", "ROLLOUT", "IRON_HEAD"]},
+    {"species": "STACKAJACK", "level": 44, "moves": ["BODY_SLAM", "ENCORE", "FLAME_WHEEL", "AMNESIA"]},
+    {"species": "SINKNOOK", "level": 44, "moves": ["MAGNITUDE", "ANCIENTPOWER", "FAINT_ATTACK", "PURSUIT"]}
+  ],
+  "MN_R12_T02": [
+    {"species": "HARESKIFT", "level": 44, "moves": ["ICY_WIND", "PLAY_ROUGH", "QUICK_ATTACK", "DOUBLE_KICK"]},
+    {"species": "SILOHAWK", "level": 45, "moves": ["DRILL_PECK", "CRUNCH", "PURSUIT", "ROAR"]}
+  ],
+  "MN_R12_T03": [
+    {"species": "WINDHOPPER", "level": 44, "moves": ["QUICK_ATTACK", "X_SCISSOR", "THUNDER_WAVE", "SPARK"]},
+    {"species": "RIVETQUEEN", "level": 45, "moves": ["HIVE_RIVET", "IRON_HEAD", "HEAL_BELL", "PROTECT"]}
+  ],
+  "MN_R12_T04": [
+    {"species": "FORTIGARD", "level": 45, "moves": ["SANDSTORM", "ROCK_SLIDE", "PSYBEAM", "REFLECT"]},
+    {"species": "PLOWZER", "level": 45, "moves": ["IRON_HEAD", "ICE_SHARD", "FLOE_RAM", "HAZE"]}
+  ],
+  "MN_R12_T05": [
+    {"species": "PARAFLOSS", "level": 44, "moves": ["COTTON_SPORE", "GALE_ARC", "SLUDGE", "WHIRLWIND"]},
+    {"species": "PYROPINE", "level": 45, "moves": ["FLAMETHROWER", "GIGA_DRAIN", "PIN_MISSILE", "GROWTH"]}
+  ],
+  "MN_R12_T06": [
+    {"species": "SHEDSTAG", "level": 45, "moves": ["REED_LASH", "SHADOW_BALL", "GIGA_DRAIN", "STOMP"]},
+    {"species": "CROOKVEIL", "level": 45, "moves": ["SLASH", "FAINT_ATTACK", "SCREECH", "QUICK_ATTACK"]}
+  ],
+  "MN_R12_T07": [
+    {"species": "BARRICANT", "level": 43, "moves": ["X_SCISSOR", "PROTECT", "POISON_JAB", "CRUNCH"]},
+    {"species": "HATCHRUSH", "level": 44, "moves": ["SIGNAL_BEAM", "AGILITY", "BUBBLEBEAM", "QUICK_ATTACK"]},
+    {"species": "TRAPNACK", "level": 44, "moves": ["X_SCISSOR", "IRON_HEAD", "CRABHAMMER", "SCREECH"]}
+  ],
+  "MN_R12_T08": [
+    {"species": "POTHOLLOW", "level": 44, "moves": ["RAIN_DANCE", "SLUDGE_BOMB", "SURF", "MIST"]},
+    {"species": "TORROUT", "level": 44, "moves": ["WATERFALL", "AQUA_JET", "ENDURE", "REVERSAL"]},
+    {"species": "LATCHUSK", "level": 45, "moves": ["WATER_PULSE", "SHADOW_BALL", "DISABLE", "ICY_WIND"]}
+  ],
+  "MN_R12_T09": [
+    {"species": "BOOMRUFF", "level": 45, "moves": ["DRILL_PECK", "BODY_SLAM", "MAGNITUDE", "ROAR"]},
+    {"species": "BANKMAW", "level": 46, "moves": ["EARTHQUAKE", "WATERFALL", "CRUNCH", "PROTECT"]}
+  ],
+  "MN_R12_T10": [
+    {"species": "ZIZALITH", "level": 45, "moves": ["RAIN_DANCE", "SURF", "ENERGY_BALL", "AMNESIA"]},
+    {"species": "PADDARRAY", "level": 45, "moves": ["THUNDER", "PSYBEAM", "WATER_GUN", "LIGHT_SCREEN"]},
+    {"species": "RIMEFOIL", "level": 46, "moves": ["ICE_BEAM", "DRAGONBREATH", "QUICK_ATTACK", "AGILITY"]}
+  ],
+  "MN_CAVE_GUNFLINT_ANGLER": [
+    {"species": "PIKEMAN", "level": 44, "moves": ["WATERFALL", "AQUA_JET", "PURSUIT", "LOW_KICK"]},
+    {"species": "REVERLOON", "level": 45, "moves": ["LOON_ECHO", "SURF", "MIST", "ICY_WIND"]}
+  ],
+  "MN_R13_T01": [
+    {"species": "FORTIGARD", "level": 46, "moves": ["REFLECT", "ROCK_SLIDE", "PSYCHIC_M", "SANDSTORM"]},
+    {"species": "PELLETANK", "level": 46, "moves": ["IRON_HEAD", "RIDGE_COIL", "ROCK_SLIDE", "BARRIER"]}
+  ],
+  "MN_R13_T02": [
+    {"species": "RIFTMAUL", "level": 45, "moves": ["EARTHQUAKE", "VITAL_THROW", "SLASH", "DIG"]},
+    {"species": "PLOWZER", "level": 46, "moves": ["FLOE_RAM", "IRON_HEAD", "HAZE", "ICE_SHARD"]},
+    {"species": "RIMEGUARD", "level": 46, "moves": ["ICE_PUNCH", "COUNTER", "BARRIER", "VITAL_THROW"]}
+  ],
+  "MN_R13_T03": [
+    {"species": "CANALARM", "level": 45, "moves": ["THUNDERBOLT", "LIGHT_SCREEN", "HAZE", "SLUDGE_BOMB"]},
+    {"species": "LATCHQUILL", "level": 46, "moves": ["IRON_HEAD", "HEADBUTT", "COUNTER", "PROTECT"]}
+  ],
+  "MN_R13_T04": [
+    {"species": "GREYTAG", "level": 46, "moves": ["GREY_TAG", "DOUBLE_KICK", "QUICK_ATTACK", "ENCORE"]},
+    {"species": "CROOKVEIL", "level": 47, "moves": ["CRUNCH", "QUICK_ATTACK", "SCREECH", "SLASH"]}
+  ],
+  "MN_R13_T05": [
+    {"species": "RECALLISK", "level": 46, "moves": ["FUTURE_SIGHT", "PSYCHIC_M", "LIGHT_SCREEN", "ENCORE"]},
+    {"species": "GLOAMOWL", "level": 47, "moves": ["GALE_ARC", "SHADOW_BALL", "NIGHT_SHADE", "CONFUSE_RAY"]}
+  ],
+  "MN_R13_T07": [
+    {"species": "PARAFLOSS", "level": 47, "moves": ["GALE_ARC", "SLUDGE_BOMB", "COTTON_SPORE", "WHIRLWIND"]},
+    {"species": "CRAPPELLER", "level": 47, "moves": ["IRON_HEAD", "WATERFALL", "TIP_UP_STRIKE", "SWORDS_DANCE"]}
+  ],
+  "MN_R13_T10": [
+    {"species": "MOTHOSAIC", "level": 46, "moves": ["TILE_VEIL", "PSYCHIC_M", "SIGNAL_BEAM", "ANCIENTPOWER"]},
+    {"species": "SILOHAWK", "level": 47, "moves": ["DRILL_PECK", "CRUNCH", "STEEL_WING", "ROAR"]},
+    {"species": "GREYTAG", "level": 48, "moves": ["GREY_TAG", "DOUBLE_EDGE", "DETECT", "DOUBLE_KICK"]}
+  ]
+}

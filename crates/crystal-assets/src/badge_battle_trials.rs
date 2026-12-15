@@ -5,6 +5,8 @@ mod badge_battle_parties;
 mod badge_battle_retry;
 #[path = "badge_battle_saven.rs"]
 mod badge_battle_saven;
+#[path = "northstar_current/battles/trials.rs"]
+mod current_boss_trials;
 #[path = "ely_challenge_run.rs"]
 mod ely_challenge_run;
 #[path = "ely_challenger_parties.rs"]

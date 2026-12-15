@@ -71,6 +71,13 @@ original art until edited. Version 27 preserves the original six choices and
 uses defaults for the new details. Version 28 saves need an updated client.
 Keep a backup before saving if you still use an older build.
 
+**[Northstar Returning Current](docs/game-content.md#northstar-returning-current)** builds
+locally from the Daybreak pair. Investigate the copied water readings with the
+Bemidji officer, meet Casey on the road, and come back to the lake towns after
+the rescue. Ivy gets Iver help with one choice. The shelter crew handles the
+boat call. The [field guide](planning/minnesota/revisions/current-v01/field-guide.md)
+lists fishing spots, new teams and the Mille Lacs survey.
+
 **[Northstar Cast](planning/minnesota/npcs/northstar-v02/README.md)** adds
 51 full-color portraits and 306 walking and standing poses to the Gyms
 edition. Look for Fern's monarch cape at the League and Professor Tamarack's

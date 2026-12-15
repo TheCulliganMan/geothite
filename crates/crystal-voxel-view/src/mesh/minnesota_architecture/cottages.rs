@@ -9,6 +9,7 @@ mod tests;
 // partial roof at a connection never takes ownership of its neighbour.
 pub(super) fn drawings(owner: &str) -> &'static [Drawing] {
     match owner {
+        "MnMankato" => const { &[shop(Timber, &[J(0x08), J(0x09)], &[J(0x1a), J(0x11)])] },
         "MnBrainerd" => const { &[shop(Timber, &[J(0x18), J(0x19)], &[J(0x16), J(0x1e)])] },
         "MnDetroitLakes" => {
             const {

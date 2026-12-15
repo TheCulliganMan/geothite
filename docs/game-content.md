@@ -395,6 +395,45 @@ to inspect just the two timber crossings. Omit both options to render every
 destination into `$target/town-renders`. The script uses the same location
 renderer, restores the caller's camera settings, and never opens a save.
 
+## Northstar Returning Current
+
+Build both local editions from the exact [Daybreak archives](minnesota-score.md#rebuilding-daybreak).
+Run from the repository root with the pinned Rust toolchain and fresh ignored
+output paths. The publisher checks the two parents, rebuilds the hosted
+overlay, compares its gameplay data with a direct update, and reads both
+archives back. It keeps the Daybreak audio bank. Use the updated client for
+the new journal, fishing survey and save imports.
+
+```sh
+cargo run --locked --profile test -p crystal-assets --bin pack_northstar_dialogue_revision -- \
+  --current content-packs/minnesota-daybreak-v01.crystalpack \
+  content-packs/minnesota-daybreak-v01.hosted.crystalpack \
+  content-packs/minnesota-current-v01.crystalpack \
+  content-packs/minnesota-current-v01.hosted.crystalpack
+```
+
+The standard archive is for local play. The hosted archive retains the
+real-time clock and player customization. Building the pair leaves existing
+archives, player slots and the published downloads in place. The save importer
+checks the original archive and content identities before writing a new slot.
+Finish any active scene or battle on the prior edition before upgrading.
+
+The [progression guide](../planning/minnesota/PROGRESSION.md) covers the
+NPC handoffs. The [field guide](../planning/minnesota/revisions/current-v01/field-guide.md)
+describes the habitat and trainer checks. These tests use independent
+fixtures and temporary slots. Set both environment variables to the hosted
+pair to check its save import.
+
+```sh
+export CRYSTAL_CURRENT_PARENT=content-packs/minnesota-daybreak-v01.crystalpack
+export CRYSTAL_CURRENT_TARGET=content-packs/minnesota-current-v01.crystalpack
+cargo test --locked -p crystal-runtime --test current -- --ignored --test-threads=2
+cargo test --locked -p crystal-runtime --test harbor_saves current_preserves_daybreak -- --ignored
+cargo test --locked -p crystal-bevy -p crystal-voxel-view --lib -- northstar_journal prairie_lab mill_clues
+CRYSTAL_KEEPSAKES_PACK="$CRYSTAL_CURRENT_TARGET" cargo test --locked -p crystal-bevy --lib -- --include-ignored 'keepsakes_phone::'
+cargo test --locked -p crystal-assets --lib -- --include-ignored 'northstar_current::' 'authored_dialogue::'
+```
+
 ## Northstar Cast
 
 This edition combines the [new character art](../planning/minnesota/npcs/northstar-v02/README.md)

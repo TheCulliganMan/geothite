@@ -335,7 +335,9 @@
       },
       {
         "when": "EVENT_MN_R01_PARCEL_RECEIVED",
-        "unless": "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
+        "unless": [
+          "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"
+        ],
         "title": "The river chart",
         "hello": "I've got a nest in each hand. Can you hear that peeping?",
         "topics": [
@@ -367,21 +369,22 @@
       {
         "when": "EVENT_MN_HEADWATERS_REPORT",
         "title": "The signature",
-        "hello": "Did you see how long the officer held that pen before signing?",
+        "hello": "The field officer signed your report! That took courage.",
         "topics": [
           [
             "Why hesitate?",
             "That signature says the director lied. That's quite a thing to put in writing."
           ],
           [
-            "What do I do now?",
-            "Put the date on your own copy too. Right next to that signature."
+            "Where do I go?",
+            "Get the Pine Badge in Bemidji. Go east on Route 9. Show the mine foreman your badge and signed report."
           ]
         ]
       },
       {
         "when": "EVENT_MN_LIGHTHOUSE_SIGNAL",
-        "title": "What to hear",
+        "unless": ["EVENT_MN_SURVEY_CHIEF_DEFEATED"],
+        "title": "The shelter route",
         "hello": "At the intake, keep listening when the tapping stops.",
         "topics": [
           [
@@ -463,16 +466,90 @@
       },
       {
         "when": "EVENT_MN_LIGHTHOUSE_SIGNAL",
-        "title": "The landing",
-        "hello": "We're on the steps, passing the lamp hand to hand. Everyone's soaked.",
+        "title": "Boundary shelter",
+        "hello": "The harbor crew is ready. We need you at the Boundary survey shelter.",
         "topics": [
           [
-            "What do you need?",
-            "Call the skipper on the shelter radio. Read out both pump times. Tell them I'm here."
+            "Where is it?",
+            "From Duluth take Route 11 to Grand Marais. Follow Route 12 to Boundary Waters. Go inside the shelter."
           ],
           [
-            "Tell them I'm here.",
-            "You're on speaker. Hear that? They all stamped their boots at once."
+            "Who do I look for?",
+            "Battle Hale inside the survey shelter. The assistant there has the radio. You won't need your Gear."
+          ]
+        ],
+        "current": false
+      },
+      {
+        "when": "EVENT_MN_SURVEY_CHIEF_DEFEATED",
+        "current": false,
+        "unless": [
+          "EVENT_MN_ARC_LINK_SENT"
+        ],
+        "title": "Shelter radio",
+        "hello": "You beat Hale! If the hatch is still shut, check the radio inside the shelter.",
+        "topics": [
+          [
+            "Which radio?",
+            "Use the receiver inside the Boundary survey shelter. The skipper needs both pump times to open the link."
+          ],
+          [
+            "Do I call you?",
+            "No. The skipper needs the shelter radio. Your Gear can't open the hatch."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SURVEY_CHIEF_DEFEATED",
+        "current": true,
+        "unless": [
+          "EVENT_MN_ARC_LINK_SENT"
+        ],
+        "title": "The rescue boat",
+        "hello": "You beat Hale! If the hatch is still shut, the shelter crew can help.",
+        "topics": [
+          [
+            "Who can open it?",
+            "Talk to the assistant at the top left inside the Boundary survey shelter. They'll reach the skipper."
+          ],
+          [
+            "Do I use my Gear?",
+            "No. The assistant has the crew's radio. They'll send the pump times to the boat for you."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_LIGHTHOUSE_SIGNAL",
+        "current": true,
+        "unless": [
+          "EVENT_MN_SURVEY_CHIEF_DEFEATED"
+        ],
+        "title": "Hale at the shelter",
+        "hello": "The harbor crew is ready. We need you at the Boundary survey shelter.",
+        "topics": [
+          [
+            "Where is it?",
+            "From Duluth take Route 11 to Grand Marais. Follow Route 12 to Boundary Waters. Go inside the shelter."
+          ],
+          [
+            "Who do I look for?",
+            "Battle Hale in the shelter. The assistant calls the skipper for you. You don't have to dial anyone."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_ARC_LINK_SENT",
+        "unless": ["EVENT_MN_SURVEY_RESTORED"],
+        "title": "The open hatch",
+        "hello": "The boat can't get through. The shelter hatch is open. Come down to the intake!",
+        "topics": [
+          [
+            "Where's the hatch?",
+            "Inside the Boundary survey shelter, use the hatch at the lower right. It leads to the intake."
+          ],
+          [
+            "Another call?",
+            "No. Take the hatch. Walk up from the landing. Finn will show you which switch stops the drill."
           ]
         ]
       },
@@ -515,7 +592,9 @@
       },
       {
         "when": "EVENT_MN_SLIP_DECIDED",
-        "unless": "EVENT_MN_SLIP_RETURNED",
+        "unless": [
+          "EVENT_MN_SLIP_RETURNED"
+        ],
         "title": "A folded corner",
         "hello": "You kept Reed's slip? Look at that corner. Folded up like a little sail.",
         "topics": [
@@ -550,8 +629,8 @@
         "hello": "That squeak's Ellis leaning back in his chair. I nearly fixed it yesterday.",
         "topics": [
           [
-            "Don't fix it.",
-            "I won't. Did you sketch the stamp on the broken ring at his Dispatch desk? Mina needs it."
+            "Where's the sketch?",
+            "Ellis drew it for you. Missing it? Ask him here at home, south of Rail Dispatch in Minneapolis."
           ],
           [
             "Do it again.",
@@ -561,22 +640,43 @@
       },
       {
         "when": "EVENT_MN_SURVEY_RESTORED",
-        "title": "One last errand",
-        "hello": "Ellis has my recorder. He's rewound that tape thirty times now.",
+        "unless": [
+          "EVENT_MN_ICE_CAPTIVE_RESCUED"
+        ],
+        "title": "Where's Ellis?",
+        "hello": "The mine crew is safe. Ellis is still locked up at Rail Dispatch in Minneapolis.",
         "topics": [
           [
-            "Can I come over?",
-            "Please. Come to the house in Minneapolis. Ellis wants you to hear it first."
+            "Where do I go?",
+            "Go to Rail Dispatch in Minneapolis. Look for the cell. Ellis can tell you how to cut power to the lock."
           ],
           [
-            "What's on it?",
-            "The roll call at the intake. Listen for the second voice when they get to twelve."
+            "What unlocks it?",
+            "Cut the cargo breaker, then switch off CELL LOCK on the relay floor. Go back upstairs and lift the latch."
           ]
         ]
       },
       {
+        "when": "EVENT_MN_SURVEY_RESTORED",
+        "title": "Ellis's recording",
+        "hello": "Ellis has my recorder. He's rewound that tape thirty times now.",
+        "topics": [
+          [
+            "Where do I listen?",
+            "Visit our house south of Rail Dispatch in Minneapolis. Talk to Ellis here. He can play it for you."
+          ],
+          [
+            "Do I have to share it?",
+            "No. You can listen here, then tell Ellis whether to broadcast it or keep it in the family."
+          ]
+        ],
+        "requires": "EVENT_MN_ICE_CAPTIVE_RESCUED"
+      },
+      {
         "when": "EVENT_MN_TAPE_DECIDED",
-        "unless": "EVENT_MN_TAPE_AIRED",
+        "unless": [
+          "EVENT_MN_TAPE_AIRED"
+        ],
         "title": "A private copy",
         "hello": "The tape's in the spoon drawer. Ellis keeps reaching for it at breakfast.",
         "topics": [
@@ -588,7 +688,8 @@
             "Who came first?",
             "Iver. He played his part twice, then rolled up his sleeves and did the dishes."
           ]
-        ]
+        ],
+        "requires": "EVENT_MN_ICE_CAPTIVE_RESCUED"
       },
       {
         "when": "EVENT_MN_TAPE_AIRED",
@@ -603,7 +704,8 @@
             "Is everyone all right?",
             "Some. A woman heard her brother on that tape. She'd been ringing the wrong mine."
           ]
-        ]
+        ],
+        "requires": "EVENT_MN_ICE_CAPTIVE_RESCUED"
       }
     ]
   },
@@ -644,7 +746,9 @@
       },
       {
         "when": "EVENT_MN_ROLL_DECIDED",
-        "unless": "EVENT_MN_ROLL_NAMES",
+        "unless": [
+          "EVENT_MN_ROLL_NAMES"
+        ],
         "title": "Twelve A and B",
         "hello": "Twelve A. One answer. Twelve B. Another. Two men on one pay envelope.",
         "topics": [
@@ -670,6 +774,27 @@
           [
             "What about Reed?",
             "First to answer. Asked when his check would clear."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_DEEP_BORE_MANIFEST_READ",
+        "unless": [
+          "EVENT_MN_REED_WORKER_RELEASED",
+          "EVENT_MN_DRILL_STOPPED",
+          "EVENT_MN_SURVEY_RESTORED"
+        ],
+        "current": true,
+        "title": "Find Sera",
+        "hello": "I sent the roll call. Sera saw the lift jam. She needs help in St. Cloud.",
+        "topics": [
+          [
+            "Where's Sera?",
+            "Take Route 4 west to Minneapolis, then Route 5 north. Talk to Sera west of the St. Cloud station."
+          ],
+          [
+            "Do I call her?",
+            "No. Stand beside Sera on the road. She'll walk to the station. The clerk will warn Nell for her."
           ]
         ]
       },
@@ -705,8 +830,109 @@
             "He scratched it in with a nail when we were kids. I said it stood for firefly."
           ],
           [
-            "Any word?",
-            "Lift's still stuck, but I can get a message out now. I'll take it."
+            "Does it still work?",
+            "Sure. I keep the glass clean with my sleeve. Finn says the sleeve used to be white."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_REED_WORKER_RELEASED",
+        "unless": [
+          "EVENT_MN_SERA_RADIO_SENT",
+          "EVENT_MN_SERA_RADIO_REPORTED",
+          "EVENT_MN_DRILL_STOPPED",
+          "EVENT_MN_SURVEY_RESTORED"
+        ],
+        "current": false,
+        "title": "Warn Nell",
+        "hello": "Nell needs to know the lift is jammed. She can get the crew out by ladder.",
+        "topics": [
+          [
+            "Who warns Nell?",
+            "Go inside St. Cloud station. Ask the clerk to radio Nell. Tell me what she says. I'll be outside."
+          ],
+          [
+            "Which desk?",
+            "The clerk on the left has the radio. I'll wait by the front door."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_REED_WORKER_RELEASED",
+        "unless": [
+          "EVENT_MN_SERA_RADIO_SENT",
+          "EVENT_MN_SERA_RADIO_REPORTED",
+          "EVENT_MN_DRILL_STOPPED",
+          "EVENT_MN_SURVEY_RESTORED"
+        ],
+        "current": true,
+        "title": "The station desk",
+        "hello": "We still need to warn Nell about the lift. The clerk has the station radio.",
+        "topics": [
+          [
+            "Where should I go?",
+            "Talk to me outside St. Cloud station or to the clerk inside. Either way, the clerk will warn Nell."
+          ],
+          [
+            "Do I use my Gear?",
+            "No. Come see either of us in person. The clerk will make sure I hear Nell's reply."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SERA_RADIO_SENT",
+        "unless": [
+          "EVENT_MN_SERA_RADIO_REPORTED",
+          "EVENT_MN_DRILL_STOPPED",
+          "EVENT_MN_SURVEY_RESTORED"
+        ],
+        "current": false,
+        "title": "Nell answered",
+        "hello": "The clerk reached Nell! Did she hear about the lift?",
+        "topics": [
+          [
+            "Where are you?",
+            "Right outside the St. Cloud station door. Come tell me what Nell said. No need to call anyone."
+          ],
+          [
+            "Where's Nell?",
+            "She's with the crew at the mine. I'll stay by the station door until you get here."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SERA_RADIO_SENT",
+        "unless": [
+          "EVENT_MN_SERA_RADIO_REPORTED",
+          "EVENT_MN_DRILL_STOPPED",
+          "EVENT_MN_SURVEY_RESTORED"
+        ],
+        "current": true,
+        "title": "A missed reply",
+        "hello": "The clerk reached Nell, but I missed her reply. Did she hear about the lift?",
+        "topics": [
+          [
+            "Where should I go?",
+            "Talk to me outside St. Cloud station or to the clerk inside. Either of us can get the message."
+          ],
+          [
+            "Who needs the reply?",
+            "Just me. My brother Finn's down there. I want to know if they'll use the ladder."
+          ]
+        ]
+      },
+      {
+        "when": "EVENT_MN_SERA_RADIO_REPORTED",
+        "title": "Two taps",
+        "hello": "I heard Nell's answer. They'll use the ladder. I'll keep Finn's lamp lit.",
+        "topics": [
+          [
+            "How does Finn signal?",
+            "Two taps. We used to talk through the wall like that after bedtime."
+          ],
+          [
+            "Anyone else to call?",
+            "No. Nell has what she needs. I'll stay here with the lamp."
           ]
         ]
       },
@@ -809,7 +1035,9 @@
       },
       {
         "when": "EVENT_MN_TAPE_DECIDED",
-        "unless": "EVENT_MN_TAPE_AIRED",
+        "unless": [
+          "EVENT_MN_TAPE_AIRED"
+        ],
         "title": "In the drawer",
         "hello": "I went over to Jo's. Ellis pulled the tape out of the spoon drawer.",
         "topics": [

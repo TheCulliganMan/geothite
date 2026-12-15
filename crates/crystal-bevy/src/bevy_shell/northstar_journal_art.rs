@@ -106,14 +106,14 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
         lcd.label(61, 133, "^v CAMPS", MINT);
         return lcd.0;
     }
-    if let Some((index, done)) = entry.trip {
+    if let Some(trip) = entry.trip {
         lcd.label(
             59,
             133,
-            &format!("^v {index:02}/{}", super::TRIPS.len()),
+            &format!("^v {:02}/{}", trip.number, trip.total),
             MINT,
         );
-        if done {
+        if trip.done {
             lcd.rect(124, 61, 30, 12, BLUE);
             lcd.label(127, 64, "DONE", MINT);
         }

@@ -1,6 +1,893 @@
 {
   "schema_version": 1,
   "title": "The Northstar Survey",
+  "current_battles": {
+    "MnMinneapolis": {
+      "MN_MP_PARK_WITNESSText": [
+        ["ELLIS used to wave", "from those steps."],
+        ["VOSS took him into", "RAIL DISPATCH."],
+        ["Only VOSS came", "back out, spinning"],
+        ["his keys. I sent", "CACHEEK after him."],
+        ["His PUCKLET used", "ICE SHARD. We got"],
+        ["hit before we", "could even move!"],
+        ["I'd save a FIRE or", "ROCK move for it."],
+        ["JO's in the house", "south of DISPATCH."]
+      ]
+    }
+  },
+  "current_places": {
+    "MnMankato": {
+      "MnMKGardenSignText": [
+        ["UNIVERSITY GARDEN", "Prairie flowers."],
+        ["Try a class at", "the lab just west."]
+      ],
+      "MnPrairieNoticeText": [
+        ["PRAIRIE LAB", "Open to everyone."],
+        ["Dirty boots? Good.", "Come on in."]
+      ],
+      "MnPrairieViewText": [
+        ["A bee lands on", "the clover."],
+        ["Its knees are", "bright yellow."]
+      ],
+      "MnPrairieInviteText": [
+        ["Two empty trays.", "A note in one."],
+        ["Need a hand?", "Try the lab by"],
+        ["the garden. Ask", "for DR. KIT."]
+      ],
+      "MnPrairieWaitText": [
+        ["The ditch is dry."],
+        ["KIT left a note.", "Come back after"],
+        ["the pumps stop in", "BOUNDARY WATERS."]
+      ],
+      "MnPrairiePickText": [
+        ["What goes by", "the wet ditch?"]
+      ],
+      "MnPrairieHighText": [
+        ["Clover roots need", "air. Best save"],
+        ["those pots for", "higher ground."]
+      ],
+      "MnPrairieLeaveText": [
+        ["You tuck the roots", "under damp burlap."]
+      ],
+      "MnPrairieLowText": [
+        ["You set marigolds", "in the soft bank."],
+        ["You plant clover", "above the ditch."],
+        ["From the far bank", "the gardener waves"],
+        ["both muddy gloves", "in the air."]
+      ],
+      "MnPrairieGardenerText": [
+        ["GARDENER: I could", "see those golden"],
+        ["flowers from here!", "Thanks for putting"],
+        ["my pots back.", "KIT will be proud."]
+      ],
+      "MnPrairieStoneText": [
+        ["You turn up a", "warm SUN STONE"],
+        ["in the last pot.", "You got it!"]
+      ],
+      "MnPrairieStoneFullText": [
+        ["A SUN STONE! No", "room. You leave"],
+        ["it on the bench", "for later."]
+      ]
+    },
+    "MnMankatoPrairieLab": {
+      "MnPrairieSandText": [
+        ["WEST TRAY", "Prairie clover."],
+        ["You tip a spoon", "of water in."],
+        ["It runs right out", "the bottom."]
+      ],
+      "MnPrairieMudText": [
+        ["EAST TRAY", "Marsh marigold."],
+        ["The mud holds a", "print of your"],
+        ["thumb. A new leaf", "is coming up."]
+      ],
+      "MnPrairiePressText": [
+        ["Two dried flowers", "under glass."],
+        ["A crooked label", "on the back."],
+        ["KIT, age six.", "Helped by Grandpa."]
+      ],
+      "MnPrairieWestText": [
+        ["KIT: I mixed up", "the tags for our"],
+        ["outdoor beds."],
+        ["Try the two trays", "by the door. Start"],
+        ["on the left. Tell", "me which plant"],
+        ["likes dry ground.", "Mind your shoes!"]
+      ],
+      "MnPrairieEastText": [
+        ["KIT: Feel the", "soil in the tray"],
+        ["right of the door.", "Go on. Dig in."]
+      ],
+      "MnPrairieTestText": [
+        ["KIT: Clover on", "the dry ridge?"]
+      ],
+      "MnPrairieTryAgainText": [
+        ["KIT: Here, lift", "both trays."],
+        ["Same size, but", "one still holds"],
+        ["a whole cup of", "water!"]
+      ],
+      "MnPrairieResultText": [
+        ["KIT: Right! And", "marigolds by the"],
+        ["ditch. When it's", "wet again, plant"],
+        ["both pots at the", "sign just south"],
+        ["of our front door."]
+      ],
+      "MnPrairieSeedText": [
+        ["KIT: A MIRACLE", "SEED for you."],
+        ["Let a Grass type", "hold it."]
+      ],
+      "MnPrairieSeedFullText": [
+        ["KIT: Pack full?", "I can keep your"],
+        ["MIRACLE SEED here."]
+      ],
+      "MnPrairieReturnText": [
+        ["KIT: When the", "ditch fills up,"],
+        ["check the sign by", "the pots just"],
+        ["south of this lab."],
+        ["Clover up high.", "Marigolds low."]
+      ],
+      "MnPrairieReadyText": [
+        ["KIT: Water's back!", "Plant both pots"],
+        ["at the sign just", "south of the lab."],
+        ["Clover up high.", "Marigolds low."]
+      ],
+      "MnPrairieGraduationText": [
+        ["KIT: Grandpa and I", "used to count bees"],
+        ["here. We ran out", "of fingers today."]
+      ]
+    },
+    "MnGrandRapids": {
+      "MnMillRopeText": [
+        ["A brass mill bell.", "The rope swings"],
+        ["just above the", "snow."],
+        ["There is flour on", "the very end."]
+      ],
+      "MnMillSackText": [
+        ["A flour sack with", "a pinhole in it."],
+        ["Tiny tracks start", "at the hole and"],
+        ["run off toward", "the west trail."]
+      ],
+      "MnMillOatletText": [
+        ["OATLET sneezes."],
+        ["For a moment you", "can see the whole"],
+        ["path in white."]
+      ],
+      "MnMillWestText": [
+        ["MIRI: Our wheel", "froze fast when"],
+        ["the river fell."],
+        ["So who rings the", "bell each dawn?"],
+        ["Follow the west", "road. Turn north"],
+        ["past the CENTER.", "Check the bell."],
+        ["Then take the east", "trail north and"],
+        ["check my flour.", "Tell me what you"],
+        ["find. I'll wait", "by the depot."]
+      ],
+      "MnMillEastText": [
+        ["MIRI: Flour? I", "keep the sacks"],
+        ["up the east trail.", "Follow the road"],
+        ["east, then turn", "north. Check the"],
+        ["sack for tracks", "and come tell me."]
+      ],
+      "MnMillAfterText": [
+        ["MIRI: I set out", "a dish at dusk."],
+        ["Empty by dawn.", "Bell still rings."],
+        ["I think that part", "is for fun."]
+      ],
+      "MnMillAskText": [
+        ["MIRI: Who rings", "the mill bell?"]
+      ],
+      "MnMillIceText": [
+        ["MIRI: That wheel", "has ice up to the"],
+        ["axle. And wheels", "leave tracks in"],
+        ["pairs, I suppose,", "but not toes."]
+      ],
+      "MnMillShiftText": [
+        ["MIRI: I work", "nights. My feet"],
+        ["are a bit bigger", "than that."]
+      ],
+      "MnMillLaterText": [
+        ["MIRI: Bell to the", "west, flour east."],
+        ["Think it over."]
+      ],
+      "MnMillRingerText": [
+        ["MIRI: OATLET!", "Fits through any"],
+        ["gap, leaves flour", "where it goes."],
+        ["If it hangs on", "that rope..."]
+      ],
+      "MnMillDashText": [
+        ["A white streak", "crosses the road."],
+        ["MIRI: There it", "goes! Back up the"],
+        ["east trail to", "the flour sack."]
+      ],
+      "MnMillCoatText": [
+        ["MIRI: Thanks for", "finding my alarm"],
+        ["clock! Take this", "METAL COAT from"],
+        ["the mill. Still", "shines right up."]
+      ],
+      "MnMillCoatFullText": [
+        ["MIRI: Pack full.", "Your METAL COAT"],
+        ["is safe with me."]
+      ],
+      "MnMillWonderText": [
+        ["FINN: Every dawn", "on the river, one"],
+        ["ring. Even with", "the mill shut."],
+        ["Ask MIRI by the", "depot. I'll wait"],
+        ["here by the bell", "till you solve it."]
+      ],
+      "MnMillHomeText": [
+        ["FINN: One bell", "starts a shift."],
+        ["Two means every", "single one of us"],
+        ["is home."],
+        ["I waited a long", "time for that."],
+        ["Will you give me", "the second ring?"]
+      ],
+      "MnMillWaitText": [
+        ["FINN: All right.", "I can wait."]
+      ],
+      "MnMillFirstText": [
+        ["FINN pulls once.", "He holds out"],
+        ["the rope. The bell", "is still humming."]
+      ],
+      "MnMillRingText": [
+        ["You pull."],
+        ["A window slides", "open at the depot."],
+        ["TECH: Everyone?"],
+        ["FINN: Everyone."],
+        ["A mitten goes up.", "Then six more."]
+      ],
+      "MnMillSupperText": [
+        ["FINN: They made", "enough soup for"],
+        ["two shifts."],
+        ["Good thing.", "We ate like four."]
+      ],
+      "MnMillHomeHintText": [
+        ["MIRI: FINN walked", "up the west trail"],
+        ["this morning."],
+        ["He wants you to", "meet him under"],
+        ["the bell."]
+      ]
+    },
+    "MnLeechLake": {
+      "MnLoonNorthText": [
+        ["ELLE: I hear a", "LOOBIT here."],
+        ["Then another one", "answers."],
+        ["Take a CANOE past", "the pier. Go up"],
+        ["to LOOBIT on the", "far north bank."],
+        ["Then check the", "rock on the island"],
+        ["to the south.", "Come tell me how"],
+        ["many you heard!"]
+      ],
+      "MnLoonIslandText": [
+        ["ELLE: Now land on", "the island to the"],
+        ["southeast. Try", "the big rock"],
+        ["above the ledge.", "Listen close."],
+        ["Then paddle back", "to me at the pier."]
+      ],
+      "MnLoonTogetherText": [
+        ["ELLE: Now I know", "why it picked"],
+        ["this lake."],
+        ["Sometimes I sing", "along. Very badly."]
+      ],
+      "MN_LOON_INLETText": [
+        ["LOOBIT calls.", "Two short notes,"],
+        ["then a long one.", "A cough at the"],
+        ["end."],
+        ["A faint answer", "from the island!"]
+      ],
+      "MN_LOON_INLETReplyText": [
+        ["LOOBIT waits for", "the last note to"],
+        ["come back before", "it dives."]
+      ],
+      "MnLoonEchoText": [
+        ["The sound bounces", "off the stone."],
+        ["Two short, one", "long. Then a"],
+        ["little cough."],
+        ["Even the cough", "comes back!"]
+      ],
+      "MnLoonEchoReplyText": [
+        ["You whisper into", "the hollow."],
+        ["Your voice comes", "back, tiny and"],
+        ["far away."]
+      ],
+      "MnLoonCountText": [
+        ["ELLE: What did", "you hear?"]
+      ],
+      "MnLoonTwoText": [
+        ["ELLE: Both with", "a cough? Try"],
+        ["saying your name", "by that rock."]
+      ],
+      "MnLoonLaterText": [
+        ["ELLE: North bank", "for the bird."],
+        ["Island rock for", "the reply."]
+      ],
+      "MnLoonOneText": [
+        ["ELLE: An echo!", "Watch its head."],
+        ["It turns to the", "island and waits."]
+      ],
+      "MnLoonCharmText": [
+        ["ELLE: Here. Hold", "it to your ear."],
+        ["You got MYSTIC", "WATER!"],
+        ["For just a moment", "you hear the lake."]
+      ],
+      "MnLoonCharmFullText": [
+        ["ELLE: No room for", "MYSTIC WATER?"],
+        ["Find me here when", "you have space."]
+      ]
+    }
+  },
+  "current_investigation": {
+    "menus": {
+      "MnSurveyGauge": ["TUG THE POST", "CHECK THE BANK", "READ THE LOG"],
+      "MnSurveyCompare": ["SAME DATE", "SAME INK BLOT", "ASK OFFICER"],
+      "MnSurveyNumber": ["SEVEN", "SIX", "ASK OFFICER"]
+    },
+    "dialogue": {
+      "MnLakeItasca": {
+        "MN_ITASCA_MARKERText": [
+          ["The date on the", "post matches the"],
+          ["one the BRAINERD", "ranger gave you."],
+          ["Two marks. Was", "the gauge loose,"],
+          ["or did the water", "really fall?"]
+        ],
+        "MnFlowItascaOwnDateText": [
+          ["LAKE ITASCA", "Water level log"],
+          ["Two marks in one", "day. Was the post"],
+          ["loose, or did the", "water really fall?"]
+        ],
+        "MnSurveyGaugeText": [
+          ["How will you", "check the marks?"]
+        ],
+        "MnSurveyPostText": [
+          ["You lean back", "with both hands"],
+          ["on the gauge.", "Your feet slide."],
+          ["The post holds.", "Both bolts are"],
+          ["tight. The lake", "fell twice."],
+          ["You copy the date", "and both levels."]
+        ],
+        "MnSurveyBankText": [
+          ["Two lines of dry", "pine needles on"],
+          ["the bank. You", "sight along each"],
+          ["one. They match", "the marks!"],
+          ["The gauge held.", "You copy the date"],
+          ["and both levels."]
+        ],
+        "MnSurveyLogText": [
+          ["DAWN. Water down", "one mark. Both"],
+          ["bolts tight.", "NOON. Down one"],
+          ["more. Checked the", "bolts again."],
+          ["You copy the date", "and both levels."]
+        ],
+        "MN_ITASCA_OBSERVERText": [
+          ["I painted those", "marks. See how"],
+          ["the paint runs", "over both bolts?"],
+          ["No cracks. The", "gauge held. The"],
+          ["lake fell twice.", "Here's a copy of"],
+          ["both readings."]
+        ],
+        "MN_ITASCA_TRAIL_WALKERText": [
+          ["The water fell at", "dawn. By noon it"],
+          ["was lower still.", "I checked both"],
+          ["bolts each time.", "They held."],
+          ["Here, take a copy", "of my readings."]
+        ]
+      },
+      "MnBemidji": {
+        "MnBemidjiComparisonText": [
+          ["OFFICER: Your", "ITASCA marks show"],
+          ["two drops. The", "gauge held."],
+          ["HALE blames a bad", "gauge. Here are"],
+          ["his reports for", "two lakes."],
+          ["She pins them up", "against the sun."],
+          ["The dates match.", "Both read SIX."],
+          ["A dot of ink sits", "under each six."],
+          ["A little tail on", "each dot, too."]
+        ],
+        "MnSurveyCompareText": [
+          ["What gives away", "a copy?"]
+        ],
+        "MnSurveyDateText": [
+          ["OFFICER: My crew", "calls every lake"],
+          ["on the same day.", "Look under the"],
+          ["sixes. Even the", "tails curl left."]
+        ],
+        "MnSurveyInkText": [
+          ["You slide one page", "over the other."],
+          ["Two spots become", "one. Even the"],
+          ["little tails line", "up."],
+          ["OFFICER: The same", "ink blot. Got him."]
+        ],
+        "MnSurveyTraceText": [
+          ["Use your MANKATO", "copy to check?"]
+        ],
+        "MnBemidjiNotebookMatchText": [
+          ["You fit the sheet", "from MANKATO over"],
+          ["both reports. The", "same ink blot!"],
+          ["The marks you", "traced are darker"],
+          ["than the ones on", "HALE's sheets."]
+        ],
+        "MnSurveyUnderText": [
+          ["You hold a page up", "to the window."],
+          ["Under the loop of", "the six you see"],
+          ["a bar across the", "top and a slant"],
+          ["down to the left.", "No loop at all."]
+        ],
+        "MnSurveyNumberText": [
+          ["Which number was", "there first?"]
+        ],
+        "MnSurveySixText": [
+          ["OFFICER: The loop", "is still shiny."],
+          ["See the dry line", "under it? Cover"],
+          ["the loop. One bar", "and one slant."]
+        ],
+        "MnSurveyHelpText": [
+          ["OFFICER: Here.", "Fold at the six."],
+          ["The dots meet.", "Even the little"],
+          ["tails match. Both", "reports came off"],
+          ["one sheet. Now", "cover that loop."],
+          ["A bar and a slant.", "That's a SEVEN."]
+        ],
+        "MnSurveySevenText": [
+          ["You trace a SEVEN", "on the window."],
+          ["She lines it up", "with the page."],
+          ["A perfect fit."]
+        ],
+        "MnSurveyProofText": [
+          ["OFFICER: At seven", "the mine closes."],
+          ["Someone drew a six", "over it and made"],
+          ["two copies. HALE", "signed them both."],
+          ["She pins your", "proof to the map."]
+        ],
+        "MnSurveyLeaveText": [
+          ["OFFICER: I'll keep", "the pages here."],
+          ["Come back any time", "to look again."]
+        ],
+        "MnSurveyEllisText": [
+          ["OFFICER: We need", "a witness who saw"],
+          ["that pump. ELLIS", "called once from"],
+          ["RAIL DISPATCH in", "MINNEAPOLIS."],
+          ["Then silence.", "Please check on"],
+          ["him. I'll keep", "your proof here."]
+        ],
+        "MnSurveySketchText": [
+          ["OFFICER: ELLIS", "saw the pump."],
+          ["Ask him to draw", "the broken ring."],
+          ["He's home with JO", "south of DISPATCH"],
+          ["in MINNEAPOLIS."]
+        ],
+        "MnSurveyCourierText": [
+          ["OFFICER: See this", "stamp? A pump like"],
+          ["that is bound for", "the mine."],
+          ["Show your sketch", "to the courier at"],
+          ["UNION DEPOT in", "ST PAUL."]
+        ],
+        "MnSurveyReedText": [
+          ["OFFICER: I need", "the flood date."],
+          ["REED's keeping", "MINA from her"],
+          ["desk. Find her at", "UNION DEPOT in"],
+          ["ST PAUL. Stand up", "to him."]
+        ],
+        "MnSurveyMinaText": [
+          ["OFFICER: I need", "the day the mine"],
+          ["flooded. Talk to", "MINA at UNION"],
+          ["DEPOT in ST PAUL.", "Take her note."],
+          ["She'll send me", "a copy herself."]
+        ],
+        "MnSurveySeraText": [
+          ["OFFICER: The date", "fits. But what"],
+          ["jammed the lift?", "SERA saw it."],
+          ["Find her west of", "the ST CLOUD"],
+          ["station. Help her", "get past REED."],
+          ["The clerk can send", "me her report."]
+        ],
+        "MnSurveySignedText": [
+          ["OFFICER: MINA's", "date. SERA's word"],
+          ["about the lift.", "And your proof."],
+          ["She signs across", "both sheets."],
+          ["OFFICER: Let's see", "him copy that."]
+        ]
+      },
+      "MnStCloud": {
+        "MnSurveySeraSignsText": [
+          ["The station clerk", "calls out the"],
+          ["window.", "CLERK: SERA's note"],
+          ["went through!", "The BEMIDJI field"],
+          ["officer signed and", "sent your report"],
+          ["to the mine on", "ROUTE 9. Show the"],
+          ["foreman your", "PINE BADGE!"]
+        ],
+        "MnArcSCStandText": [
+          ["SERA: See that F", "cut in the brass?"],
+          ["REED: I see it.", "SERA: Tell HALE"],
+          ["I'm keeping FINN's", "lamp lit."],
+          ["REED: Fine. I'll", "tell him you quit."],
+          ["I'm going north.", "The mine pays"],
+          ["better anyway."]
+        ],
+        "MnSurveyReedBlockingText": [
+          ["REED: SERA thinks", "she can use the"],
+          ["station radio.", "HALE says no."],
+          ["SERA: My brother's", "trapped! Please,"],
+          ["come talk to me."]
+        ],
+        "MnArcSCReleasedText": [
+          ["SERA: Thanks! See", "that window over"],
+          ["there? That's the", "station."],
+          ["I'll give the", "clerk my notes for"],
+          ["BEMIDJI and warn", "NELL at the mine."],
+          ["Listen! You can", "hear the radio all"],
+          ["the way out here."]
+        ],
+        "MnSurveySeraNorthText": [
+          ["SERA: Our mine", "flooded the day"],
+          ["the lake fell in", "BRAINERD!"],
+          ["Take ROUTE 6 north", "to BRAINERD. Ask"],
+          ["the ranger on the", "pier when it fell."]
+        ],
+        "MnRefineSeraHandoffText": [
+          ["SERA: NELL! It's", "SERA! That lift's"],
+          ["jammed. The cable", "could snap!"],
+          ["A voice crackles", "over the station"],
+          ["speaker."]
+        ],
+        "MnRefineSeraHeardText": [
+          ["NELL: I hear you,", "SERA! We'll use"],
+          ["the ladder. Is", "FINN still below?"],
+          ["SERA: Yes! Listen", "for two taps."],
+          ["That's how he", "knocks on my door."]
+        ],
+        "MnSeraAskMinaText": [
+          ["SERA: MINA knows", "the day our mine"],
+          ["flooded. Ask her", "at UNION DEPOT in"],
+          ["ST PAUL. Take her", "note with you."]
+        ],
+        "MnSeraOfficerText": [
+          ["SERA: You've got", "the ITASCA marks!"],
+          ["Take them to the", "field officer in"],
+          ["BEMIDJI. I'll get", "my notes to her."]
+        ],
+        "MnSeraGaugeText": [
+          ["SERA: Did another", "lake drop too?"],
+          ["Go west from", "BEMIDJI on ROUTE"],
+          ["14. Check the post", "at LAKE ITASCA."]
+        ],
+        "MnRefineSeraWaitingText": [
+          ["SERA: Two knocks", "meant 'Still up?'"],
+          ["FINN had the top", "bunk. Sometimes"],
+          ["he'd knock before", "Mom got the door"],
+          ["shut. NELL knows", "to listen for him."]
+        ]
+      },
+      "MnStPaulUnionDepot": {
+        "MnSurveyMinaSignsText": [
+          ["MINA: I'll send", "the flood date to"],
+          ["BEMIDJI now.", "The fax rattles."],
+          ["MINA: Here's the", "answer! SERA's"],
+          ["note was there.", "The officer signed"],
+          ["your report. Take", "it and your PINE"],
+          ["BADGE to the mine", "on ROUTE 9."]
+        ],
+        "MnSurveyMinaLateText": [
+          ["MINA: The crew's", "out. And here we"],
+          ["are, keeping the", "next pump off"],
+          ["the truck.", "Hear that?"],
+          ["She taps the ring.", "Same thin spot."]
+        ],
+        "MnSurveyDepotWaitingText": [
+          ["REED: I'm working", "for HALE now."],
+          ["That pump goes", "north when the"],
+          ["courier says so.", "Go on. Show him"],
+          ["your sketch."]
+        ],
+        "MnSurveyMinaSeraText": [
+          ["MINA: FINN worked", "the lift when our"],
+          ["mine flooded. His", "sister SERA saw"],
+          ["what happened.", "She went to the"],
+          ["ST CLOUD station", "to radio for help."],
+          ["Find her on the", "road west of it."],
+          ["ROUTE 4 back to", "MINNEAPOLIS, then"],
+          ["ROUTE 5 north."]
+        ],
+        "MnArcSPWonText": [
+          ["REED: Keep your", "pump. HALE has"],
+          ["another job for", "me in ST CLOUD."],
+          ["MINA: Then go.", "This one's staying"],
+          ["right here."]
+        ],
+        "MnSPCourierAfterText": [
+          ["COURIER: I won't", "sign for this."],
+          ["REED's waiting in", "the east aisle."],
+          ["He works for HALE", "now. Talk to MINA"],
+          ["beside me before", "he takes the pump."]
+        ],
+        "MnSurveyCourierDoneText": [
+          ["COURIER: HALE can", "hire somebody else"],
+          ["to move that pump.", "I saw the crack."],
+          ["My name stays off", "that order."]
+        ],
+        "MnBlueRollAskText": [
+          ["MINA: If REED says", "'Twelve' they may"],
+          ["leave IVER below!", "I'll radio the"],
+          ["crew myself. Two", "names or two new"],
+          ["numbers. Should I", "use their names?"]
+        ],
+        "MnBlueNamesText": [
+          ["MINA: I'll call", "REED, then IVER."],
+          ["The crew must wait", "for two answers."],
+          ["She sends the", "new roll call."]
+        ],
+        "MnBlueNumbersText": [
+          ["MINA: REED is 12A.", "IVER is 12B."],
+          ["The crew must wait", "for two answers."],
+          ["She sends the", "new roll call."]
+        ],
+        "MnNSTPMinaInterruptText": [
+          ["MINA: A split ring", "flooded our mine."],
+          ["This courier wants", "to ship a second"],
+          ["pump just like it!", "Talk to him. He"],
+          ["needs a sketch of", "the ring from"],
+          ["ELLIS in", "MINNEAPOLIS."]
+        ]
+      },
+      "MnMankato": {
+        "MnMKNotebookText": [
+          ["Two lakes. Both", "marked SIX."],
+          ["Under each six", "there's a seven."],
+          ["A blot of ink", "under both. Same"],
+          ["little tail, too.", "You lay a scrap"],
+          ["of paper over the", "page and trace it."]
+        ],
+        "MnMKNotebookAfterText": [
+          ["You line up your", "copy. The tail on"],
+          ["the blot points", "left on both."]
+        ]
+      },
+      "MnMinneapolisGym": {
+        "MnSurveyAvrinSketchText": [
+          ["AVRIN: Ask ELLIS", "about the broken"],
+          ["ring. He's home", "with JO south of"],
+          ["RAIL DISPATCH."]
+        ]
+      },
+      "MnStPaulGym": {
+        "MnSurveyBrannicLostText": [
+          ["BRANNIC: MINA's", "trying to stop a"],
+          ["bad pump at UNION", "DEPOT. She needs"],
+          ["a sketch from", "ELLIS. Can you"],
+          ["check on him in", "MINNEAPOLIS?"]
+        ],
+        "MnSurveyBrannicSeraText": [
+          ["BRANNIC: MINA got", "a call from SERA."],
+          ["Find her west of", "the station in"],
+          ["ST CLOUD. Take", "ROUTE 4 back to"],
+          ["MINNEAPOLIS, then", "ROUTE 5 north."]
+        ]
+      },
+      "MnStCloudGym": {
+        "MnSurveySavenEllisText": [
+          ["SAVEN: A pump", "broke at the mine."],
+          ["ELLIS knows why.", "Check on him at"],
+          ["RAIL DISPATCH in", "MINNEAPOLIS, south"],
+          ["on ROUTE 5."]
+        ],
+        "MnSurveySavenMinaText": [
+          ["SAVEN: A crew at", "the station needs"],
+          ["news of a pump.", "Can you find MINA"],
+          ["at UNION DEPOT in", "ST PAUL?"]
+        ],
+        "MnSurveySavenSeraText": [
+          ["SAVEN: SERA never", "came in to warm"],
+          ["up. She's out on", "the road west of"],
+          ["the station. Would", "you check on her?"]
+        ]
+      },
+      "MnStCloudStation": {
+        "MnSurveyClerkSeraText": [
+          ["CLERK: SERA was", "coming here to"],
+          ["call the mine.", "She's been stopped"],
+          ["west of here. Can", "you go help her?"]
+        ],
+        "MnRefineRadioSentText": [
+          ["CLERK: SERA saw", "the lift jam. I'll"],
+          ["warn NELL at the", "mine right now."],
+          ["NELL? Stay off the", "lift! Use the"],
+          ["ladder for FINN!"]
+        ],
+        "MnRefineRadioRepeatText": [
+          ["The clerk turns", "the speaker toward"],
+          ["the open window."],
+          ["NELL: Ladder it", "is! Can you hear"],
+          ["me, SERA?"],
+          ["SERA: Yes! Listen", "for FINN. He'll"],
+          ["tap twice!"]
+        ],
+        "MnSurveyClerkDoneText": [
+          ["CLERK: SERA heard", "NELL promise to"],
+          ["use the ladder."],
+          ["Now she's tapping", "twice on the glass"],
+          ["every time I look", "up."]
+        ]
+      },
+      "MnBrainerd": {
+        "MnSurveyRangerEarlyText": [
+          ["RANGER: You went", "to ITASCA? Good."],
+          ["My boat hit mud", "that very day."],
+          ["HALE blamed a", "gauge. He ought"],
+          ["to see my keel.", "Show your marks"],
+          ["to the BEMIDJI", "field officer."]
+        ],
+        "MnSurveyRangerReturnText": [
+          ["RANGER: There's", "the scrape on my"],
+          ["boat. Same day as", "both your marks."],
+          ["Bring them to the", "field officer in"],
+          ["BEMIDJI."]
+        ]
+      },
+      "MnBoundaryWatersSurveyShelter": {
+        "MnSurveyMissingEllisText": [
+          ["HARBOR: The crew", "is clear. Still"],
+          ["no word from", "ELLIS. JO says"],
+          ["TEAM ICE has him", "at RAIL DISPATCH"],
+          ["in MINNEAPOLIS.", "Please go. Over."]
+        ]
+      },
+      "MnBoundaryIntake": {
+        "MnSurveyFinnMissingText": [
+          ["FINN: We got out.", "ELLIS didn't."],
+          ["He's being held at", "RAIL DISPATCH in"],
+          ["MINNEAPOLIS.", "Find him, please."]
+        ]
+      },
+      "MnMinneapolisDispatchOffice": {
+        "MnSurveyLateSketchText": [
+          ["ELLIS: I heard it", "on the radio. You"],
+          ["got them out! Now", "look at this."],
+          ["They're trying to", "ship another pump"],
+          ["like the one that", "split. Show this"],
+          ["sketch to the", "courier at UNION"],
+          ["DEPOT in ST PAUL."]
+        ],
+        "MnSurveyEarlyLineText": [
+          ["ELLIS: A miner", "called to ask for"],
+          ["a recount. I tried", "to put him through"],
+          ["to IVY. VOSS cut", "the line. Ask him"],
+          ["who gave him that", "police badge."]
+        ],
+        "MnSurveyLatePostText": [
+          ["VOSS: Back on", "shift, REED."],
+          ["We keep that door", "shut. HALE pays"],
+          ["double till his", "pump ships."]
+        ],
+        "MnSurveyLateReedText": [
+          ["REED: A shift on", "the lock while"],
+          ["they fix the", "drill. Overtime."],
+          ["Want in? Too bad."]
+        ],
+        "MnFlowEllisAtDeskText": [
+          ["ELLIS: This ring", "split and flooded"],
+          ["MINA's mine. They", "want to ship a"],
+          ["second pump with", "the same defect."],
+          ["I drew the stamp", "for you. Take it"],
+          ["east on ROUTE 4", "to UNION DEPOT in"],
+          ["ST PAUL. Show the", "courier by MINA."],
+          ["I'll go home now.", "JO's waiting."]
+        ]
+      },
+      "MnRochesterPokecenter1F": {
+        "MnSurveyIvySafeText": [
+          ["IVY: TAMARACK's", "chart! Her river"],
+          ["fell at dawn too.", "ELLIS called from"],
+          ["home. He said you", "got him out of"],
+          ["that cell.", "Thank you!"]
+        ],
+        "MnSurveyLateIvyText": [
+          ["IVY: TAMARACK's", "chart! Her river"],
+          ["fell at dawn too.", "You saw ELLIS in"],
+          ["a cell? He tried", "to put a miner"],
+          ["through to me.", "I heard one word."],
+          ["'Again.' Then the", "line went dead."],
+          ["Get ELLIS out of", "RAIL DISPATCH in"],
+          ["MINNEAPOLIS.", "Please."]
+        ]
+      },
+      "MnIceRelayFloor": {
+        "MnSurveyReedAgainText": [
+          ["REED: HALE's got", "the crew out"],
+          ["fixing your mess.", "I'm down here"],
+          ["keeping ELLIS off", "that phone."],
+          ["Easier money."]
+        ],
+        "MnNICEHoldingDoneText": [
+          ["The hum dies.", "REED: I'm through"],
+          ["with ICE. HALE", "needs a man at"],
+          ["UNION DEPOT in", "ST PAUL."],
+          ["ELLIS calls from", "upstairs."],
+          ["ELLIS: The lock's", "off! Come back to"],
+          ["RAIL DISPATCH and", "lift the latch!"]
+        ]
+      },
+      "MnMinneapolisDispatcherHouse": {
+        "MnSurveyJoSketchText": [
+          ["JO: ELLIS is", "right over there."],
+          ["Ask him for a", "sketch of the ring"],
+          ["that split. MINA", "needs your help."]
+        ],
+        "MnNICEEllisQuestText": [
+          ["ELLIS: See this?", "I drew the stamp"],
+          ["on the ring that", "broke. DEEP BORE."],
+          ["Take my sketch to", "UNION DEPOT in"],
+          ["ST PAUL. Show the", "courier, then talk"],
+          ["to MINA nearby."]
+        ],
+        "MnNICEEllisAfterText": [
+          ["ELLIS: Take my", "sketch to UNION"],
+          ["DEPOT in ST PAUL.", "Show the courier,"],
+          ["then talk to MINA", "beside him."]
+        ],
+        "MnBlueEllisGiveText": [
+          ["ELLIS: REED got", "number twelve?"],
+          ["I gave that one", "to IVER! If one"],
+          ["man answers, who", "looks for the"],
+          ["other? Show the", "courier my sketch"],
+          ["at UNION DEPOT in", "ST PAUL. Then tell"],
+          ["MINA about REED."]
+        ],
+        "MnBlueEllisKeepText": [
+          ["ELLIS: That's my", "carbon paper!"],
+          ["Twelve belongs to", "IVER. One answer"],
+          ["could clear both", "men. At UNION"],
+          ["DEPOT in ST PAUL,", "show my sketch to"],
+          ["the courier. Then", "show MINA REED's"],
+          ["pay slip."]
+        ],
+        "MnSurveyEllisMinaText": [
+          ["ELLIS: Good. The", "courier held the"],
+          ["pump. Go see MINA", "beside him at"],
+          ["UNION DEPOT in", "ST PAUL. Ask for"],
+          ["the flood date."]
+        ],
+        "MnArcJoAfterText": [
+          ["JO: The phone", "rang at dawn."],
+          ["First time in days", "I got to it before"],
+          ["ELLIS woke up.", "He's here if you"],
+          ["want to hear his", "rescue tape."]
+        ],
+        "MnBlueTapeAskText": [
+          ["ELLIS: I recorded", "the last call from"],
+          ["the intake. REED", "and IVER were both"],
+          ["on the payroll as", "number twelve."],
+          ["Want to hear it", "here with me?"]
+        ],
+        "MnBlueTapeAskAirText": [
+          ["ELLIS: Both said", "I could air this."],
+          ["Say yes and I'll", "play it on the"],
+          ["radio tonight.", "Say no and it'll"],
+          ["stay private.", "Broadcast it?"]
+        ],
+        "MnBlueAirText": [
+          ["ELLIS: I'll play", "it on the radio"],
+          ["at eight. All of", "it. Even this bit."],
+          ["IVER: Did the kid", "get out too?"],
+          ["IVY: Yes."]
+        ],
+        "MnBluePrivateText": [
+          ["ELLIS: It'll stay", "in the family."],
+          ["Listen to the last", "few seconds."],
+          ["IVER: Did the kid", "get out too?"],
+          ["IVY: Yes."]
+        ],
+        "MnSurveyEllisDoneText": [
+          ["ELLIS: MINA kept", "that pump off the"],
+          ["train. It's good", "to hear her voice"],
+          ["on the radio", "again."]
+        ]
+      },
+      "MnR09Cave1F": {
+        "MnRefineNellRadioText": [
+          ["NELL: SERA got", "through! We tied"],
+          ["off the lift and", "put a ladder down."],
+          ["Hear that tapping?", "That's FINN!"]
+        ]
+      }
+    }
+  },
   "lifeline": {
     "dialogue": {
       "MnDuluthHarborWorkshop": {
@@ -87505,6 +88392,942 @@
           }
         ]
       }
+    }
+  },
+  "current_champion": {
+    "MnMankato": {
+      "MnCaseyGreyText": [
+        ["GREYTAG keeps one", "eye on CASEY."],
+        ["He's got a foot on", "the starting line."]
+      ],
+      "MnCaseyHillText": [
+        ["CASEY: Hi! I'm", "CASEY, the LEAGUE"],
+        ["CHAMPION. This is", "my coach."],
+        ["GREYTAG: Waak!"],
+        ["CASEY: He makes me", "run this hill."],
+        ["Want to time him", "for a change?"]
+      ],
+      "MnCaseySitText": [
+        ["CASEY: Mind if I", "sit with you?"],
+        ["I've run it six", "times already."]
+      ],
+      "MnCaseyFinishText": [
+        ["He's at the top!", "What do you call?"]
+      ],
+      "MnCaseyTimeText": [
+        ["Four seconds!"],
+        ["CASEY: That's a", "new record!"],
+        ["Hey, why are you", "coming back?"]
+      ],
+      "MnCaseyBackText": [
+        ["Come on back!"],
+        ["CASEY: What? His", "time was..."],
+        ["Oh! Look at him", "go!"]
+      ],
+      "MnCaseyRaceEndText": [
+        ["CASEY: He came", "back for me!"],
+        ["I used to come in", "last every time."],
+        ["He'd run back down", "to finish with me."],
+        ["We'll rest here,", "then hike north."],
+        ["After your fourth", "BADGE, come see us"],
+        ["on the fishing", "pier in BRAINERD!"]
+      ],
+      "MnCaseyRestText": [
+        ["CASEY: One more", "lap? No, coach!"],
+        ["Next stop's the", "BRAINERD pier."],
+        ["Show me BADGE", "number four there!"]
+      ]
+    },
+    "MnBrainerd": {
+      "MnCaseyRememberText": [
+        ["CASEY: You timed", "my coach!"],
+        ["He still beats me", "up that hill."]
+      ],
+      "MnCaseyPierText": [
+        ["CASEY: Even the", "CHAMPION gets dock"],
+        ["duty. Help me tie", "this boat up?"],
+        ["The lake's been", "dropping fast."],
+        ["The dock stays up", "here. The boat"],
+        ["goes down with", "the water."]
+      ],
+      "MnCaseyLineText": [
+        ["How do we tie it?"]
+      ],
+      "MnCaseyTautText": [
+        ["CASEY: See how it", "tips? Too tight!"],
+        ["We need room for", "the boat to drop."]
+      ],
+      "MnCaseySlackText": [
+        ["CASEY: A loop for", "my hand..."],
+        ["There! The boat", "can float level."]
+      ],
+      "MnCaseyTiedText": [
+        ["CASEY: Ask the", "ranger on the pier"],
+        ["when the lake", "started to drop."],
+        ["I'll finish here,", "then catch the bus"],
+        ["to GRAND MARAIS."],
+        ["See you on the", "coast after BADGE"],
+        ["number seven!"]
+      ]
+    },
+    "MnGrandMarais": {
+      "MnCaseyFogText": [
+        ["CASEY: A boat's", "out in that fog!"],
+        ["The LIGHTHOUSE", "lamp won't turn."],
+        ["Ask GALE for a", "spare part at the"],
+        ["FIELD STATION in", "the northwest."],
+        ["Take it south to", "the LIGHTHOUSE!"]
+      ],
+      "MnCaseyWhistleText": [
+        ["CASEY: It works!", "The lamp's fixed."],
+        ["That kid's dad is", "bringing his boat"],
+        ["in. He sounds the", "horn twice."],
+        ["We whistle twice", "so he knows we're"],
+        ["here. Want to help", "us whistle?"]
+      ],
+      "MnCaseyAnswerText": [
+        ["You whistle twice", "with the kid."],
+        ["The skipper waves", "both arms!"],
+        ["KID: He heard me!", "He really did!"],
+        ["CASEY: I'll help", "him tie up, then"],
+        ["I'm heading back", "to ELY."],
+        ["Get eight BADGES", "and help the crew"],
+        ["at the intake.", "Then come take my"],
+        ["title. Bring that", "whistle!"]
+      ],
+      "MnCaseyHomeText": [
+        ["CASEY: I'll be in", "ELY by the time"],
+        ["you get there.", "At the LEAGUE,"],
+        ["beat all four in a", "row to face me."]
+      ],
+      "MnCaseyChildText": [
+        ["Dad heard us from", "way out there!"],
+        ["He says it was the", "best bit by far."]
+      ]
+    },
+    "MnLeagueChampion": {
+      "MnCaseyTitleHornText": [
+        ["CASEY: Two short", "whistles."],
+        ["I heard them clear", "through the walls."],
+        ["That kid from the", "harbor came all"],
+        ["the way to ELY to", "cheer for you!"],
+        ["Let's give him a", "title match he'll"],
+        ["never forget!"]
+      ],
+      "MnCaseyTitlePierText": [
+        ["CASEY: I took that", "boat out again."],
+        ["We had to climb UP", "to get into it!"],
+        ["You got the water", "flowing again."],
+        ["Now see if you can", "take my title!"]
+      ],
+      "MnCaseyTitleLapText": [
+        ["CASEY: 'Come on", "back!'"],
+        ["You called it. He", "ran right back for"],
+        ["me. And you went", "back for a whole"],
+        ["crew."],
+        ["GREYTAG and I will", "give you our best."],
+        ["Let's battle for", "the title!"]
+      ],
+      "MnCaseyTitleHillText": [
+        ["CASEY: Four whole", "seconds uphill."],
+        ["My coach still", "hasn't beaten that"],
+        ["time. He wants you", "to see what he's"],
+        ["been practicing", "instead."],
+        ["Ready, GREYTAG?", "Title match!"]
+      ]
+    },
+    "MnLeagueHallOfFame": {
+      "MnElyRecordText": [
+        ["RECORDER: Bring", "them all up here."],
+        ["Even the ones who", "sat out that last"],
+        ["match. They got", "you here too."],
+        ["CASEY's taking the", "side door to meet"],
+        ["the crowd. Meet up", "outside in ELY!"],
+        ["CHAMPION, welcome", "to the HALL OF"],
+        ["FAME!"]
+      ]
+    },
+    "MnEly": {
+      "MnElyScarfText": [
+        ["I knit this scarf", "for our new champ."],
+        ["Wove in the color", "of every BADGE."],
+        ["I hope they like", "long scarves."]
+      ],
+      "MnElyScarfAfterText": [
+        ["Hold that end!", "The whole team can"],
+        ["fit under your", "scarf!"]
+      ],
+      "MnElyRadioText": [
+        ["We're live from", "ELY! The intake"],
+        ["crew is safe, and", "LEAGUE matches are"],
+        ["back on! Who will", "win the title?"]
+      ],
+      "MnElyRadioAfterText": [
+        ["Our lights are", "blinking like mad!"],
+        ["Everyone wants to", "say YOUR name on"],
+        ["the radio!"]
+      ],
+      "MnElyNellText": [
+        ["NELL: Rode up from", "the mine. FINN"],
+        ["packed me a lunch."],
+        ["He put a note in.", "'Cheer for two.'"]
+      ],
+      "MnElyNellAfterText": [
+        ["NELL: FINN just", "called. Said he"],
+        ["heard me all the", "way down the line."]
+      ],
+      "MnElyTamarackText": [
+        ["TAMARACK: I caught", "the early bus."],
+        ["I wanted to see", "that first partner"],
+        ["of yours walk out", "a CHAMPION."]
+      ],
+      "MnElyTamarackAfterText": [
+        ["TAMARACK: I took", "the first bus up"],
+        ["from WINONA. I'm", "on the last one"],
+        ["back. Worth every", "mile to see you"],
+        ["two finish!"]
+      ],
+      "MnElyTagText": [
+        ["GREYTAG is warming", "up beside CASEY."],
+        ["One foot, then the", "other. Faster!"]
+      ],
+      "MnElyHillAgainText": [
+        ["GREYTAG plants one", "foot on a crack in"],
+        ["the snow. Just", "like the start of"],
+        ["the MANKATO race!"]
+      ],
+      "MnElyFirstLapText": [
+        ["CASEY: The crowd", "lined up all the"],
+        ["way to the doors!", "It's your turn to"],
+        ["lead the cheer."],
+        ["I'll hold the mic.", "Who gets the first"],
+        ["one?"]
+      ],
+      "MnElyForWhomText": [
+        ["Who do we cheer?"]
+      ],
+      "MnElyTeamLapText": [
+        ["For my team!"],
+        ["CASEY reads every", "name in the book."],
+        ["The crowd shouts", "each one back!"]
+      ],
+      "MnElyCrewLapText": [
+        ["For the crew!"],
+        ["NELL: IVER, can", "you hear us?"],
+        ["A laugh crackles", "over the radio."],
+        ["IVER: Count us in!"]
+      ],
+      "MnElyHomeLapText": [
+        ["For WINONA!"],
+        ["A little voice on", "the radio shouts,"],
+        ["That's my cousin!"],
+        ["Somebody drops a", "pan."]
+      ],
+      "MnElyOvationText": [
+        ["GREYTAG: WAAAK!"],
+        ["CASEY: I think my", "coach just quit."],
+        ["He wants to run", "with you!"]
+      ]
+    }
+  },
+  "current_shores": {
+    "MnWinona": {
+      "MnRestoreWinonaWatcherText": [
+        ["That bottom step", "was bone dry."],
+        ["Look now! The", "river's back under"],
+        ["the boards. My kid", "wants to chalk a"],
+        ["new line. I say", "let the river draw"],
+        ["it this time."]
+      ]
+    },
+    "MnBrainerd": {
+      "MN_BRAINERD_FISHERJourneyAftermathText": [
+        ["My kid's fishing", "again. See that"],
+        ["rock just west of", "the pier? A whole"],
+        ["family of TAPDUCK", "came back with the"],
+        ["water. One stole", "her red line!"]
+      ],
+      "MnPierNestText": [
+        ["TAPDUCK tucks a", "bit of red line"],
+        ["into the nest."],
+        ["Three little beaks", "poke out!"]
+      ]
+    },
+    "MnDetroitLakes": {
+      "MnDetroitSpringText": [
+        ["That rock I used", "to sit on? It's"],
+        ["underwater again!"],
+        ["I tossed my line", "in just above it."],
+        ["Had a bite before", "I sat down."]
+      ]
+    },
+    "MnMilleLacs": {
+      "MnLakeStartText": [
+        ["DOT: I count fish", "at MILLE LACS."],
+        ["Hook two kinds for", "me and I'll give"],
+        ["you MYSTIC WATER.", "Want to join in?"]
+      ],
+      "MnLakeBothText": [
+        ["DOT: Fish here at", "MILLE LACS."],
+        ["Hook KEYPOUT with", "the GOOD ROD from"],
+        ["the dock ranger on", "ROUTE 18."],
+        ["Use the SUPER ROD", "from the ROUTE 6"],
+        ["guru to hook a", "CRAPPELLER."],
+        ["No need to catch", "them. I'll mark"],
+        ["each bite. Come", "back after both!"]
+      ],
+      "MnLakeCrappieText": [
+        ["DOT: KEYPOUT's in", "the book!"],
+        ["Hook CRAPPELLER", "here with a SUPER"],
+        ["ROD. See the guru", "on ROUTE 6."]
+      ],
+      "MnLakeKeyText": [
+        ["DOT: CRAPPELLER!", "That's one."],
+        ["For KEYPOUT, get a", "GOOD ROD from the"],
+        ["dock ranger on", "ROUTE 18. Try it"],
+        ["here at night!"]
+      ],
+      "MnLakeAwardText": [
+        ["DOT: A pair! And", "now we know both"],
+        ["kinds still feed", "off this pier."],
+        ["You got MYSTIC", "WATER!"],
+        ["DOT: There's a", "night prize too."],
+        ["Ask me about it!"]
+      ],
+      "MnLakeAwardFullText": [
+        ["DOT: That's both!", "Make room in ITEMS"],
+        ["for MYSTIC WATER.", "I'll hold it here."]
+      ],
+      "MnLakeLowText": [
+        ["DOT: See the low", "rocks north of"],
+        ["this pier? Our", "night count starts"],
+        ["when the water", "covers them again."],
+        ["Come back once", "the intake crew is"],
+        ["safe."]
+      ],
+      "MnLakeNightText": [
+        ["DOT: The rocks are", "underwater again!"],
+        ["Try the new cove", "north of the pier."],
+        ["Hook LATCHUSK at", "night in this lake"],
+        ["with a SUPER ROD.", "I'll give you my"],
+        ["KING'S ROCK!"]
+      ],
+      "MnLakeNightPrizeText": [
+        ["DOT: LATCHUSK!", "That's the third."],
+        ["I thought my dad", "made that one up."],
+        ["You got a KING'S", "ROCK!"],
+        ["DOT: Stay a bit.", "I'm calling Dad."]
+      ],
+      "MnLakeNightPrizeFullText": [
+        ["DOT: LATCHUSK's in", "the book. Make"],
+        ["room in ITEMS for", "your KING'S ROCK."]
+      ],
+      "MnLakeWinnerText": [
+        ["DOT: Dad asked how", "big it was."],
+        ["I held my hands", "out this far."],
+        ["Then I remembered", "it was a call."]
+      ]
+    }
+  },
+  "current_travel": {
+    "MnR01C00R00": {
+      "MnJosieNextTrailText": [
+        ["JOSIE: I'll take", "one more picture,"],
+        ["then head west to", "NELSON FARM."],
+        ["Look for the house", "past the grass."],
+        ["Meet me inside!"]
+      ],
+      "MnJosieNextBluffText": [
+        ["JOSIE: Take the", "envelope to IVY at"],
+        ["the clinic. Then", "try VAREL's GYM."],
+        ["I'll be at the", "ROUTE 2 bridge."]
+      ]
+    },
+    "MnR01Farmhouse": {
+      "MnJosieNextNelsonText": [
+        ["JOSIE: I'll climb", "the steps west of"],
+        ["here. Beat two", "trainers on ROUTE"],
+        ["1, then meet me up", "on the bluff!"]
+      ]
+    },
+    "MnR02C00R00": {
+      "MnJosieNextPrairieText": [
+        ["JOSIE: I'm taking", "the bus north."],
+        ["After the ST PAUL", "GYM, find me by"],
+        ["the fishing pier", "in BRAINERD."]
+      ]
+    },
+    "MnBrainerd": {
+      "MnJosieNextLakeText": [
+        ["JOSIE: Off to the", "coast after this!"],
+        ["Get the PINE BADGE", "and meet me on the"],
+        ["pier in DULUTH."]
+      ]
+    },
+    "MnDuluth": {
+      "MnJosieNextHarborText": [
+        ["JOSIE: I'm riding", "up to ELY next."],
+        ["Eight BADGES, OK?", "Meet me left of"],
+        ["the LEAGUE doors."]
+      ]
+    },
+    "MnEly": {
+      "MnJosieNextLeagueText": [
+        ["JOSIE: I'll ride", "home with my team."],
+        ["Once you're champ,", "meet me by the"],
+        ["river in WINONA.", "East of the lab!"]
+      ]
+    },
+    "MnWinonaFieldStation": {
+      "MnReedDoorText": [
+        ["TAMARACK: Who's at", "the door?"],
+        ["REED: Delivery!", "Mind the case."]
+      ],
+      "MnNSEReedAfterText": [
+        ["REED: Come on,", "CROOKIT. Let's try"],
+        ["the clinic over in", "ROCHESTER."],
+        ["If they won't pay", "us, LODE will."],
+        ["They pay by the", "head at the mine."],
+        ["That's two wages!"]
+      ]
+    },
+    "MnIronDrillCore": {
+      "MnFinnLadderText": [
+        ["The drill stops.", "Two taps below."],
+        ["FINN: Look down!", "I'm coming up the"],
+        ["ladder below you!"]
+      ],
+      "MnNDrillPowerDoneText": [
+        ["FINN: SERA? Oh...", "I thought she'd"],
+        ["come back down for", "me."],
+        ["Thanks for coming", "after us. The crew"],
+        ["can climb out now."]
+      ],
+      "MnNDrillMeterQuestText": [
+        ["FINN: Keep this", "meter latched."],
+        ["Take it to the", "GRAND RAPIDS"],
+        ["survey depot. Ask"],
+        ["the tech when both", "pumps ran."],
+        ["I'm going back for", "the others. We'll"],
+        ["follow the pipe to", "the intake in the"],
+        ["BOUNDARY WATERS."]
+      ],
+      "MnNDrillReedAfterText": [
+        ["REED: HALE was", "going to give me"],
+        ["my own crew!"],
+        ["Go on. Shut off", "the motor in the"],
+        ["northeast corner."],
+        ["There's a bigger", "drill at the"],
+        ["BOUNDARY WATERS", "intake. I'll get"],
+        ["paid to run it."]
+      ],
+      "MnNDrillMeterAfterText": [
+        ["FINN: That meter", "can tell us when"],
+        ["HALE ran both", "pumps. Keep the"],
+        ["latch shut till", "you reach the tech"],
+        ["at the survey", "depot in GRAND"],
+        ["RAPIDS."]
+      ],
+      "MnReedNorthText": [
+        ["REED: That's one", "drill you stopped."],
+        ["I'll take the road", "north. HALE needs"],
+        ["me at the BOUNDARY", "WATERS intake."]
+      ]
+    },
+    "MnBoundaryIntake": {
+      "MnIvyCrossingText": [
+        ["IVY: KETTLURK's", "out! The water's"],
+        ["low enough to take", "the stairs."],
+        ["I'll lead. FINN,", "help IVER down."],
+        ["Meet us at the", "bottom!"]
+      ],
+      "MnArcIntakeReedExitText": [
+        ["IVY: REED! Get off", "the stairs. We've"],
+        ["got people coming", "through!"],
+        ["REED: I'm going!", "HALE owes me a"],
+        ["full shift. I'll", "head back to ST"],
+        ["CLOUD for my pay."]
+      ],
+      "MnArcIntakeDoneText": [
+        ["IVY: That's the", "last of them."],
+        ["IVER: Count us", "again."],
+        ["IVY takes his hand", "and starts at one."],
+        ["FINN: I'll ride", "with the crew to"],
+        ["GRAND RAPIDS. Find", "me at the old mill"],
+        ["bell, up the west", "trail."],
+        ["IVY: The drill's", "off. Clean water's"],
+        ["flowing back into", "the lakes!"],
+        ["I'll stay here to", "watch the gate."],
+        ["You can head to", "ELY now. Bring all"],
+        ["eight BADGES to", "the LEAGUE desk!"]
+      ],
+      "MnArcIntakeCrewText": [
+        ["FINN: Lean on me,", "IVER. One more"],
+        ["step. There!"],
+        ["IVER: Where's the", "kid who helped me?"],
+        ["IVY: Right here."],
+        ["IVER: You saved", "me twice! How can"],
+        ["I pay you back?"],
+        ["FINN: Start by", "getting your foot"],
+        ["off mine!"]
+      ],
+      "MnArcFinalAfterText": [
+        ["REED: Quit asking", "me! You got me off"],
+        ["the switch!"],
+        ["FINN: Stand below", "the DRILL DRIVE"],
+        ["by REED. Face up.", "Switch it off!"]
+      ],
+      "MnFlowFinalDriveClearText": [
+        ["IVY: Now! Stand", "below the DRILL"],
+        ["DRIVE next to", "REED. Face up and"],
+        ["switch it off!"]
+      ],
+      "MnVerdigrimDrillDoneText": [
+        ["The drill stops."],
+        ["FINN: See the", "green water? It's"],
+        ["still leaking out!"],
+        ["Go down and right", "to SUMP OUTLET."],
+        ["Face up. Close it!"]
+      ],
+      "MnVerdigrimOutletDoneText": [
+        ["The green water", "stays in the sump."],
+        ["IVY: Good! Now we", "can free KETTLURK!"],
+        ["Go left of the", "DRILL DRIVE. Face"],
+        ["up and open the", "CLEAN BYPASS."]
+      ],
+      "MnVerdigrimCounterText": [
+        ["FINN: VERDIGRIM's", "tail is plugging"],
+        ["the drain! If it", "moves, that green"],
+        ["water will hit", "the lake!"],
+        ["Battle REED by", "the DRILL DRIVE."],
+        ["Hurry!"]
+      ],
+      "MnArcIntakeFinnText": [
+        ["FINN: First, stop", "the DRILL DRIVE."],
+        ["It's beside REED.", "Stand below it and"],
+        ["face up. I'll call", "out the next step!"]
+      ],
+      "MnLifeHoldText": [
+        ["You whistle twice.", "One note comes"],
+        ["back through the", "spray."],
+        ["IVY: That's IVER!", "He's not ready."],
+        ["Wait till he gives", "us TWO whistles."]
+      ],
+      "MnLifeOldText": [
+        ["IVY: IVER! We got", "you out once. We"],
+        ["can do it again!"],
+        ["IVER: My boot's", "caught under that"],
+        ["step! Don't pull!"]
+      ],
+      "MnLifeCallText": [
+        ["You shout IVER's", "name."],
+        ["IVER: I know that", "voice! Just like"],
+        ["at the mine!"],
+        ["My boot's caught", "under a step."],
+        ["Don't pull yet!"]
+      ],
+      "MnFlowFinnBypassText": [
+        ["FINN: The sump's", "closed. Good!"],
+        ["Go left of the", "DRILL DRIVE. Face"],
+        ["up and open the", "CLEAN BYPASS."]
+      ],
+      "MnFlowFinnOutletText": [
+        ["FINN: The drill's", "off! Go down and"],
+        ["right from the", "DRILL DRIVE. Face"],
+        ["up and shut the", "SUMP OUTLET!"]
+      ],
+      "MnLifeAgainText": [
+        ["Two more whistles!"],
+        ["IVY: Now! Pull", "with me!"]
+      ],
+      "MnLifeTugText": [
+        ["The rope catches."],
+        ["IVY: Stop! Help me", "lift that step so"],
+        ["he can get free."]
+      ],
+      "MnLifeEarlyText": [
+        ["IVY: Easy! He", "needs a second to"],
+        ["kick off his boot."],
+        ["Wait for two", "whistles."]
+      ],
+      "MnLifeHelpText": [
+        ["IVY: I have him!", "Brace my feet!"],
+        ["You dig in. IVY", "and FINN haul IVER"],
+        ["up the steps."],
+        ["IVER: Anyone see", "my other boot?"]
+      ],
+      "MnArcIntakeEscapeText": [
+        ["KETTLURK pulls", "free. One fin"],
+        ["trails behind."],
+        ["IVY: Come on.", "You can do it!"],
+        ["One wide turn..."],
+        ["Both fins beat the", "water! KETTLURK"],
+        ["swims out into", "the lake."]
+      ]
+    },
+    "MnGrandMarais": {
+      "MnGrandMaraisHarborMasterText": [
+        ["The lamp's stuck!", "Our skipper can't"],
+        ["see the rocks in", "this fog."],
+        ["GALE has a spare", "part at the FIELD"],
+        ["STATION. Take it", "to the LIGHTHOUSE"],
+        ["keeper!"]
+      ],
+      "MnGrandMaraisSign0Text": [
+        ["GRAND MARAIS", "FIELD STATION"],
+        ["Ask for GALE.", "Boat reports here."]
+      ]
+    },
+    "MnGrandMaraisLighthouse": {
+      "MnGrandMaraisSignalMissingText": [
+        ["KEEPER: Hear that?", "The motor's fine."],
+        ["The lamp won't", "turn. Can you get"],
+        ["a spare part from", "GALE? She's at the"],
+        ["FIELD STATION in", "the northwest."]
+      ]
+    },
+    "MnGrandMaraisFieldStation": {
+      "MnMaraisLighthouseRequestText": [
+        ["GALE: I'm GALE. I", "watch the boats"],
+        ["for this station."],
+        ["See that fog? Our", "LIGHTHOUSE lamp's"],
+        ["stuck. The skipper", "can't see the"],
+        ["rocks on his way", "in!"],
+        ["I found a spare", "MACHINE PART."],
+        ["Take it to the", "keeper. I'll stay"],
+        ["here and listen", "for the boat."]
+      ],
+      "MnGrandMaraisPartnerText": [
+        ["BIRCHIT joined", "you!"],
+        ["GALE: First time", "I've seen it turn"],
+        ["its back on that", "pier! Here, take"],
+        ["these along!"]
+      ],
+      "MnGrandMaraisReminderText": [
+        ["GALE: Still no", "horn. Take that"],
+        ["MACHINE PART down", "the stone walk to"],
+        ["the LIGHTHOUSE."],
+        ["Give it to the", "keeper."]
+      ],
+      "MnGrandMaraisTamarackThanksText": [
+        ["GALE: Two flashes!", "The skipper saw"],
+        ["them both. He's", "coming in!"],
+        ["I made soup for", "the crew. Have a"],
+        ["bowl with us!"]
+      ],
+      "MnGrandMaraisTamarackThanksVisit0NoText": [
+        ["GALE: Neither do", "I. We ran out of"],
+        ["spoons halfway", "down the dock."]
+      ],
+      "MnGrandMaraisTamarackThanksVisit0Text": [
+        ["GALE: I made soup", "for one boat. The"],
+        ["whole dock came", "to help!"],
+        ["Know the trick to", "feeding a crowd?"]
+      ],
+      "MnGrandMaraisTamarackThanksVisit0YesText": [
+        ["GALE: Pass the", "ladle to a new"],
+        ["cook every minute."],
+        ["Soon everybody's", "had a taste!"]
+      ],
+      "MnGrandMaraisWelcomeText": [
+        ["GALE: Look who's", "at the window!"],
+        ["BIRCHIT watches", "every boat leave."],
+        ["Then it looks up", "at me. I think it"],
+        ["wants to see the", "rest of the coast."],
+        ["Will you take", "BIRCHIT with you?"]
+      ],
+      "MnMaraisGiftAfterRepairText": [
+        ["GALE: Your part", "worked! Watch how"],
+        ["BIRCHIT turns with", "the lamp. Every"],
+        ["time around!"],
+        ["Will you take", "BIRCHIT with you?"]
+      ],
+      "MnMaraisPartnerAfterRepairText": [
+        ["BIRCHIT joined", "you!"],
+        ["GALE: Look at it", "keeping pace with"],
+        ["you! Take these", "along too."]
+      ],
+      "MnMaraisPartnerBoxText": [
+        ["GALE: BIRCHIT went", "to your PC. Pick"],
+        ["it up at a clinic.", "I've got supplies"],
+        ["for you both."]
+      ],
+      "MnMaraisPartnerDeclinedText": [
+        ["GALE: That's fine.", "BIRCHIT can stay"],
+        ["with me. Come back", "if you change your"],
+        ["mind."]
+      ],
+      "MnMaraisPartnerFullText": [
+        ["GALE: Your team", "and PC box are"],
+        ["full. Make room", "for BIRCHIT first."]
+      ],
+      "MnRewardMachinePartFullText": [
+        ["GALE: No room in", "KEY ITEMS? I'll"],
+        ["hold the part for", "you. Hurry back!"]
+      ],
+      "MnRewardMachinePartGivenText": [
+        ["GALE: Follow the", "stone walk south"],
+        ["to the LIGHTHOUSE."],
+        ["Give the keeper", "the MACHINE PART."],
+        ["Hear two blasts", "on the horn?"],
+        ["That's our boat!"]
+      ]
+    }
+  },
+  "current_calls": {
+    "MnRochesterPokecenter1F": {
+      "MnRCDeliveryText": [
+        ["IVY: TAMARACK's", "chart! Both rivers"],
+        ["fell at dawn. I'll", "call my friend at"],
+        ["RAIL DISPATCH."],
+        ["ELLIS: IVY! I've", "got the mine crew"],
+        ["on the line. One", "man's still below!"],
+        ["IVER: I'm stuck", "under the steps!"],
+        ["Somebody answered", "to my number."],
+        ["They think I'm", "already out!"],
+        ["IVY: The crew can", "hear us. Let's"],
+        ["help them find", "IVER!"]
+      ],
+      "MnLifePhoneAskText": [
+        ["How can we help", "IVER?"]
+      ],
+      "MnLifeFoundText": [
+        ["You shout IVER's", "name."],
+        ["IVER: Down here!", "Under the steps!"],
+        ["Boots pound down", "the stairs."],
+        ["IVER: They heard", "me! I see a rope!"]
+      ],
+      "MnLifeEchoText": [
+        ["You whistle twice.", "Two notes come"],
+        ["back from below."],
+        ["MINER: I hear him!", "Under the steps!"],
+        ["IVER: Easy on that", "boot!"]
+      ],
+      "MnLifeAssistText": [
+        ["You hand IVY the", "phone."],
+        ["IVY: Look under", "the steps! He's"],
+        ["still down there!"],
+        ["IVER: They've got", "me!"]
+      ],
+      "MnLifeCutText": [
+        ["ELLIS: IVER's out!", "Thanks for..."],
+        ["VOSS: Put down", "that phone."],
+        ["ELLIS: TEAM ICE!", "IVY, get JO..."],
+        ["Click."],
+        ["IVY: ELLIS? Hello?"],
+        ["That was VOSS.", "He runs TEAM ICE."],
+        ["I'm worried about", "ELLIS. Will you"],
+        ["check on him?"],
+        ["Go west through", "MANKATO to"],
+        ["MINNEAPOLIS. Ask", "his partner JO at"],
+        ["the house south of", "RAIL DISPATCH."]
+      ],
+      "MnOverhaulIvyHarborText": [
+        ["IVY: Take the pump", "times to DULUTH."],
+        ["Ask the engineer", "at HARBOR WORKSHOP"],
+        ["to check them."],
+        ["I'm heading north", "to help FINN at"],
+        ["the intake."]
+      ],
+      "MnOverhaulClinicAideAwayText": [
+        ["AIDE: IVY left for", "the intake to help"],
+        ["FINN. Go to the", "survey shelter in"],
+        ["BOUNDARY WATERS.", "Ask the crew."]
+      ],
+      "MnArcRCWonText": [
+        ["REED: CROOKIT's", "limping again!"],
+        ["Nurse, over here!"],
+        ["Once he's up, I'm", "taking that pump"],
+        ["to RAIL DISPATCH", "in MINNEAPOLIS."],
+        ["VOSS can pay me", "there."]
+      ],
+      "MnArcRCAfterText": [
+        ["REED: We're off to", "RAIL DISPATCH in"],
+        ["MINNEAPOLIS once", "CROOKIT can walk."],
+        ["I've got to sign", "him in. He hates"],
+        ["it when he can't", "see me."],
+        ["Sit with him for", "a minute?"]
+      ],
+      "MnOverhaulIvyNorthText": [
+        ["IVY: MINA gave you", "the flood date!"],
+        ["Her friend SERA", "saw the lift jam."],
+        ["Try the road west", "of the ST CLOUD"],
+        ["station. Ask SERA", "what happened."]
+      ],
+      "MnIvyRangerText": [
+        ["IVY: SERA says", "the mine flooded"],
+        ["when BRAINERD's", "lake dropped."],
+        ["Take ROUTE 6 north", "from ST CLOUD."],
+        ["Ask the ranger on", "the BRAINERD pier"],
+        ["when it fell."]
+      ]
+    },
+    "MnDuluthHarborWorkshop": {
+      "MN_HARBOR_RECEIVERText": [
+        ["ENGINEER: FINN's", "pump times! Let's"],
+        ["check my chart."],
+        ["Dawn. Noon. Both", "times HALE ran a"],
+        ["pump, the lake", "fell. He's pumping"],
+        ["it dry!"],
+        ["Wait, that's IVY", "on the radio!"],
+        ["IVY, can you hear", "us?"]
+      ],
+      "MnArcHarborIntakeText": [
+        ["IVY: I found FINN!", "He led the crew"],
+        ["up the pipe from", "the mine."],
+        ["HALE started the", "drill again. We're"],
+        ["stuck on the steps", "at the intake!"],
+        ["He's using a caged", "KETTLURK to power"],
+        ["his pumps. Please", "send a boat!"]
+      ],
+      "MnOverhaulHarborDirectionsText": [
+        ["ENGINEER: Hold on,", "IVY! Help's near."],
+        ["HALE has the radio", "at the BOUNDARY"],
+        ["WATERS shelter.", "He's blocking the"],
+        ["rescue boat crew."],
+        ["Go to the shelter", "and battle HALE."],
+        ["Take ROUTE 11 to", "GRAND MARAIS, then"],
+        ["ROUTE 12. You can", "skip the SAFARI."]
+      ],
+      "MN_HARBOR_RECEIVERDoneText": [
+        ["ENGINEER: IVY and", "FINN are trapped."],
+        ["Battle HALE at the", "survey shelter in"],
+        ["BOUNDARY WATERS.", "He has the radio."],
+        ["Take ROUTE 11 to", "GRAND MARAIS, then"],
+        ["12 to the shelter."]
+      ]
+    },
+    "MnBoundaryWatersSurveyShelter": {
+      "MN_BOUNDARY_SURVEY_ASSISTANTText": [
+        ["ASSISTANT: IVY's", "crew is trapped"],
+        ["below us. HALE has", "the rescue radio."],
+        ["Battle him here.", "I'll call the boat"],
+        ["as soon as we win."]
+      ],
+      "MnBoundarySurveyReceiverLockedText": [
+        ["ASSISTANT: HALE's", "on this line."],
+        ["He's in the middle", "of the room."],
+        ["Talk to him. I'll", "handle the radio."]
+      ],
+      "MnBoundarySurveyChiefSignalDeniedText": [
+        ["HALE: You say my", "pumps drained the"],
+        ["lake? Prove it."],
+        ["Go show the pump", "times to the"],
+        ["engineer at the", "HARBOR WORKSHOP in"],
+        ["DULUTH. Then come", "back here."]
+      ],
+      "MnArcLinkText": [
+        ["ASSISTANT: We've", "got the radio!"],
+        ["Skipper, the pumps", "ran at dawn and"],
+        ["noon. Can you get", "a boat to IVY?"],
+        ["SKIPPER: We hit", "rock at dawn. By"],
+        ["noon that rock was", "dry land. I can't"],
+        ["get a boat in."],
+        ["IVY: We can climb", "out if you stop"],
+        ["the drill!"],
+        ["ASSISTANT: I'll", "open the hatch!"]
+      ],
+      "MnArcLinkAfterText": [
+        ["ASSISTANT: Look", "in the lower right"],
+        ["corner. The hatch", "is open!"],
+        ["Go down to IVY.", "REED's guarding"],
+        ["the drill switch."]
+      ],
+      "MnWayStopDriveText": [
+        ["ASSISTANT: The", "boat can't get in."],
+        ["Go down the hatch", "on the right."],
+        ["IVY needs you to", "stop the drill."]
+      ],
+      "MnShelterRadioBelowText": [
+        ["IVY: Come down the", "hatch at the lower"],
+        ["right. We're by", "the drill switch."]
+      ],
+      "MnBoundarySurveyChiefSeenText": [
+        ["HALE: Yes, I ran", "both pumps. Feel"],
+        ["that bolt shaking?"],
+        ["KETTLURK powers", "the whole line."],
+        ["It tires. Then", "its power returns."],
+        ["Every time."],
+        ["Drain this lake", "and we can reach"],
+        ["the copper. Then", "the nickel below."],
+        ["You want a boat", "for that crew?"],
+        ["You'll have to", "take this radio"],
+        ["from me."]
+      ],
+      "MnBoundarySurveyChiefWonText": [
+        ["HALE: My gauge hit", "seven. At seven we"],
+        ["close the mine."],
+        ["I signed a six.", "I paid TEAM ICE"],
+        ["to keep ELLIS", "quiet."],
+        ["I'd sign it again."],
+        ["Here. Take the", "radio."]
+      ]
+    },
+    "MnBoundaryIntake": {
+      "MnIntakeRadioHintText": [
+        ["FINN: Go up to the", "shelter and talk"],
+        ["to HALE. The crew", "needs his radio to"],
+        ["reach the boat."]
+      ]
+    },
+    "MnGrandRapidsSurveyDepot": {
+      "MnOverhaulDepotNorthText": [
+        ["TECH: IVY needs a", "rescue boat."],
+        ["Battle HALE for", "the radio at the"],
+        ["BOUNDARY WATERS", "survey shelter."],
+        ["It's just past", "GRAND MARAIS."]
+      ],
+      "MnGrandRapidsDepotReadText": [
+        ["TECH: Two starts.", "Dawn and noon."],
+        ["That's when the", "water fell, right?"],
+        ["I'll keep FINN's", "meter safe. Here's"],
+        ["a copy of both", "times for you."],
+        ["IVY just left for", "the intake. She'll"],
+        ["meet FINN there."],
+        ["Take the times to", "the engineer at"],
+        ["HARBOR WORKSHOP,", "across the canal"],
+        ["in DULUTH."]
+      ]
+    },
+    "MnBemidji": {
+      "MnOverhaulOfficerIntakeText": [
+        ["OFFICER: The hatch", "in the BOUNDARY"],
+        ["WATERS shelter is", "open. Go down to"],
+        ["IVY and FINN."]
+      ],
+      "MnOverhaulOfficerNorthText": [
+        ["OFFICER: HALE has", "the rescue radio."],
+        ["Find him in the", "BOUNDARY WATERS"],
+        ["survey shelter,", "past GRAND MARAIS."]
+      ]
+    },
+    "MnGrandMarais": {
+      "MnWayTowardShelterText": [
+        ["IVY needs help!", "Take ROUTE 12 to"],
+        ["BOUNDARY WATERS.", "Talk to HALE in"],
+        ["the shelter. Stay", "outside the"],
+        ["SAFARI fence. It's", "free all the way."]
+      ]
+    },
+    "MnLeagueLobby": {
+      "MnElyFindShelterText": [
+        ["REGISTRAR: The", "intake crew needs"],
+        ["a boat. HALE has", "the rescue radio."],
+        ["ROUTE 13 north to", "BOUNDARY WATERS."],
+        ["Battle HALE in the", "survey shelter."]
+      ],
+      "MnElyReadPumpTimesText": [
+        ["REGISTRAR: Take", "ROUTE 13 north to"],
+        ["BOUNDARY WATERS.", "Ask the assistant"],
+        ["in the shelter to", "call the boat."]
+      ]
+    },
+    "MnWinonaFieldStation": {
+      "MnWTamarackGuideBoundaryText": [
+        ["TAMARACK: IVY's", "trapped. Find HALE"],
+        ["at the BOUNDARY", "WATERS shelter."],
+        ["Battle him for the", "rescue radio."]
+      ]
     }
   }
 }

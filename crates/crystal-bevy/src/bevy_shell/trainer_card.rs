@@ -5270,7 +5270,7 @@ fn move_visible_primary_cursor(runtime_shell: &mut BevyRuntimeShell, delta: isiz
         if afterglow::handle(runtime_shell, key)? {
             return Ok(());
         }
-        if let Some(page) = section.browse(delta) {
+        if let Some(page) = section.browse(delta, runtime_shell.shell.runtime().modpack().id()) {
             return turn_journal_page(runtime_shell, page);
         }
         return Ok(());

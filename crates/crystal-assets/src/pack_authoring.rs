@@ -167,6 +167,8 @@ mod northstar_cave_journey;
 mod northstar_northern_trails;
 mod northstar_casey_field;
 pub use northstar_casey_field::build_northstar_casey_field;
+mod northstar_current;
+pub use northstar_current::build_northstar_current;
 mod northstar_champion_invitation;
 mod northstar_fair_approach;
 mod northstar_league_and_fair;

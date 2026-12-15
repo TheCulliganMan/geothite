@@ -3,6 +3,21 @@
 /// Campaign marker for editions containing the photography trip.
 pub const MANIFEST: &str = "northstar-friend-v1";
 
+/// The Returning Current campaign, including the evidence board and lake trips.
+pub const CURRENT: &str = "northstar-current-v1";
+
+/// Daybreak v01 archive and content hashes, standard followed by hosted.
+pub const DAYBREAK: [(&str, &str); 2] = [
+    (
+        "985a403e8eb1d9b39dd7a6dcad6101525f07d7bfe01a5c60a9aeb2e00127d85b",
+        "d7b53edafe05a1ec198825daa575776a22988f4f2017ade948d2f4c94aeca5e9",
+    ),
+    (
+        "37c09869f59642c1df8e843396453a18ba91c13d2479bc0f2d3f7700de4d1215",
+        "977eeb67e03fbc7291346551dd79fa4cd1af2195e19e4faf22341582dccf7d46",
+    ),
+];
+
 /// Cadence v01 archive and content hashes, standard followed by hosted.
 pub const CADENCE: [(&str, &str); 2] = [
     (

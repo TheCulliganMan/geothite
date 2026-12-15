@@ -1,0 +1,134 @@
+{
+  "MnR07C00R01": {
+    "entry": [20, 47],
+    "grass": {
+      "morning": ["RICELING", "TAPDUCK", "CHORIP", "REEDRAFT", "CLINKLAW", "HATCHRUSH", "DARTDUCK"],
+      "day": ["REEDRAFT", "TAPDUCK", "CLINKLAW", "VELVAWN", "MOTHOSAIC", "HATCHRUSH", "DARTDUCK"],
+      "night": ["REEDRAFT", "BARRICANT", "LEECHIMP", "MIDGEBIT", "MOTHOSAIC", "CHORIP", "DARTDUCK"]
+    },
+    "surf": {
+      "morning": ["LOOBIT", "MAYQUIP", "YODELOON"],
+      "day": ["PIKELING", "HATCHRUSH", "TROLLURE"],
+      "night": ["LEECHIMP", "SCUTLET", "LEECHURGE"]
+    },
+    "rods": {
+      "good": ["MAYQUIP", "PIKELING", "JIGLET", {"day": "SCUTLET", "night": "LEECHIMP"}],
+      "super": ["HATCHRUSH", {"day": "TROLLURE", "night": "LEECHURGE"}, "PIKEMAN", "TAPDUCK"],
+      "swarm": {"good": "CLINKLAW", "super": "TRAPNACK"}
+    }
+  },
+  "MnR07C00R00": {
+    "entry": [16, 47],
+    "grass": {
+      "morning": ["YODELOON", "WADEBUD", "REEDRAFT", "VELVAWN", "HATCHRUSH", "DARTDUCK", "RAKEHORN"],
+      "day": ["WADEBUD", "REEDRAFT", "YODELOON", "DARTDUCK", "CLINKLAW", "RAKEHORN", "MOTHOSAIC"],
+      "night": ["HOLLOWL", "YODELOON", "MIDGEBIT", "HISSIP", "REEDRAFT", "BARRICANT", "RAKEHORN"]
+    },
+    "surf": {
+      "morning": ["YODELOON", "LOOBIT", "HATCHRUSH"],
+      "day": ["LOOBIT", "PIKELING", "RAKEHORN"],
+      "night": ["YODELOON", "LEECHURGE", "SCUTLET"]
+    },
+    "rods": {
+      "good": ["LOOBIT", "SCUTLET", "PIKELING", {"day": "MAYQUIP", "night": "CHORIP"}],
+      "super": ["YODELOON", {"day": "HATCHRUSH", "night": "REVERLOON"}, "SCUTLET", "RAKEHORN"],
+      "swarm": {"good": "JIGLET", "super": "PIKEMAN"}
+    }
+  },
+  "MnR15C00R00": {
+    "entry": [63, 24],
+    "grass": {
+      "morning": ["CHORIP", "FLOSSAIL", "TUSSNIP", "TAPDUCK", "RONDIVE", "POTHOLLOW", "LOOBIT"],
+      "day": ["FLOSSAIL", "CACHEEK", "TAPDUCK", "RONDIVE", "SILKSOD", "POTHOLLOW", "LOOBIT"],
+      "night": ["CHORIP", "CROOKIT", "HISSIP", "LEECHIMP", "CACHEEK", "POTHOLLOW", "CROOKVEIL"]
+    },
+    "surf": {
+      "morning": ["RONDIVE", "CHORIP", "POTHOLLOW"],
+      "day": ["MUDNIP", "RONDIVE", "POTHOLLOW"],
+      "night": ["CHORIP", "POTHOLLOW", "CROSSPOUT"]
+    },
+    "rods": {
+      "good": ["CHORIP", "MUDNIP", "TAPDUCK", {"day": "RONDIVE", "night": "HISSIP"}],
+      "super": ["RONDIVE", {"day": "DARTDUCK", "night": "POTHOLLOW"}, "CROSSPOUT", "SCUTLET"],
+      "swarm": {"good": "MAYQUIP", "super": "HATCHRUSH"}
+    }
+  },
+  "MnDetroitLakesApproach": {
+    "entry": [47, 18],
+    "grass": {
+      "morning": ["VELVAWN", "TUSSNIP", "TAPDUCK", "REEDRAFT", "MOTHOSAIC", "HATCHRUSH", "SHEDSTAG"],
+      "day": ["CACHEEK", "VELVAWN", "SILKSOD", "FLOSSAIL", "DARTDUCK", "SHEDSTAG", "HATCHRUSH"],
+      "night": ["HOLLOWL", "CHORIP", "CROOKIT", "REEDRAFT", "MOTHOSAIC", "SHEDSTAG", "BARRICANT"]
+    }
+  },
+  "MnR18C00R00": {
+    "entry": [0, 10],
+    "grass": {
+      "morning": ["TESSLARV", "MAYQUIP", "CLINKLAW", "TAPDUCK", "HATCHRUSH", "MOTHOSAIC", "SQUALLFIN"],
+      "day": ["CLINKLAW", "TESSLARV", "HATCHRUSH", "SQUALLFIN", "MOTHOSAIC", "DARTDUCK", "TRAPNACK"],
+      "night": ["MOTHOSAIC", "MIDGEBIT", "LEECHIMP", "CLINKLAW", "BARRICANT", "HATCHRUSH", "TRAPNACK"]
+    },
+    "surf": {
+      "morning": ["MAYQUIP", "PIKELING", "HATCHRUSH"],
+      "day": ["PIKELING", "SCUTLET", "PIKEMAN"],
+      "night": ["SKIMNYMPH", "PIKELING", "PIKEMAN"]
+    },
+    "rods": {
+      "good": ["PIKELING", "MAYQUIP", "SCUTLET", {"day": "JIGLET", "night": "SKIMNYMPH"}],
+      "super": ["PIKEMAN", {"day": "HATCHRUSH", "night": "SKIMNYMPH"}, "TROLLURE", "TRAPNACK"],
+      "swarm": {"good": "CLINKLAW", "super": "RIMEFOIL"}
+    }
+  },
+  "MnR18C01R00": {
+    "entry": [0, 4],
+    "grass": {
+      "morning": ["SNOWPIP", "TAPDUCK", "MAYQUIP", "DRIFTPEG", "SQUALLFIN", "FENCICLE", "TRAPNACK"],
+      "day": ["SQUALLFIN", "TAPDUCK", "DRIFTPEG", "CLINKLAW", "DARTDUCK", "TRAPNACK", "FENCICLE"],
+      "night": ["SKIMNYMPH", "FLURRIT", "SNOWPIP", "FENCICLE", "MOTHOSAIC", "HARESKIFT", "RIMEFOIL"]
+    },
+    "surf": {
+      "morning": ["JIGLET", "PIKEMAN", "TROLLURE"],
+      "day": ["TROLLURE", "JIGLET", "SCUTLET"],
+      "night": ["SKIMNYMPH", "SCUTLET", "RIMEFOIL"]
+    },
+    "rods": {
+      "good": ["JIGLET", "PIKELING", "SKIMNYMPH", {"day": "SCUTLET", "night": "LEECHIMP"}],
+      "super": ["TROLLURE", {"day": "PIKEMAN", "night": "RIMEFOIL"}, "SKIMNYMPH", "BARBELISK"],
+      "swarm": {"good": "MAYQUIP", "super": "TRAPNACK"}
+    }
+  },
+  "MnMilleLacs": {
+    "entry": [0, 12],
+    "grass": {
+      "morning": ["MAYQUIP", "SQUALLFIN", "CHORIP", "CLINKLAW", "DARTDUCK", "HATCHRUSH", "RIMEFOIL"],
+      "day": ["DARTDUCK", "SQUALLFIN", "TRAPNACK", "TESSLARV", "CLINKLAW", "HATCHRUSH", "RIMEFOIL"],
+      "night": ["SKIMNYMPH", "MOTHOSAIC", "HISSIP", "SQUALLFIN", "RIMEFOIL", "LEECHURGE", "TRAPNACK"]
+    },
+    "surf": {
+      "morning": ["JIGLET", "SCUTLET", "PIKEMAN"],
+      "day": ["PIKEMAN", "TROLLURE", "BARBELISK"],
+      "night": ["KEYPOUT", "PIKEMAN", "LATCHUSK"]
+    },
+    "rods": {
+      "good": ["KEYPOUT", "JIGLET", "PIKELING", {"day": "SCUTLET", "night": "KEYPOUT"}],
+      "super": ["PIKEMAN", {"day": "TROLLURE", "night": "LATCHUSK"}, "CRAPPELLER", "BARBELISK"],
+      "swarm": {"good": "SKIMNYMPH", "super": "RIMEFOIL"}
+    }
+  },
+  "MnMississippiUpstreamWoodsC00R01": {
+    "entry": [44, 0],
+    "grass": {
+      "morning": ["RICELING", "TAPDUCK", "TESSLARV", "VELVAWN", "PINIT", "HISSIP", "HATCHRUSH"],
+      "day": ["TESSLARV", "REEDRAFT", "DARTDUCK", "PATCHEBEE", "BRISTUB", "FLOSSAIL", "MOTHOSAIC"],
+      "night": ["HUSHISS", "OWLETCH", "CHORIP", "CROOKIT", "HISSIP", "MOTHOSAIC", "LEECHURGE"]
+    }
+  },
+  "MnR20C01R00": {
+    "entry": [0, 32],
+    "grass": {
+      "morning": ["SNOWPIP", "TRAILPUP", "SQUALLFIN", "PITCHWICK", "HARESKIFT", "HOLLOWL", "WAYWOLF"],
+      "day": ["SQUALLFIN", "HARESKIFT", "FENCICLE", "PYROPINE", "RIMEPELT", "RIMEFOIL", "WAYWOLF"],
+      "night": ["HOLLOWL", "FLURRIT", "RIMEPELT", "BITTERRY", "SPARKVEIL", "RIMEFOIL", "GLOAMOWL"]
+    }
+  }
+}

@@ -116,7 +116,7 @@ fn purpose(target: &str) -> Kind {
         Civic
     } else if has(&["BARN", "DAIRY", "Farmhouse"]) {
         Barn
-    } else if has(&["GREENHOUSE", "GARDEN_SHOP", "GARDEN_STAND"]) {
+    } else if has(&["GREENHOUSE", "GARDEN_SHOP", "GARDEN_STAND", "PRAIRIE_LAB"]) {
         Glasshouse
     } else if has(&[
         "BAKERY",
@@ -443,6 +443,45 @@ mod tests {
         Kind, RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot, build, purpose,
         tileset_collision_tokens,
     };
+
+    #[test]
+    fn prairie_lab_has_glass_roofs_and_a_lit_porch_at_the_live_door() {
+        let door = (15, 27);
+        let (offset, width, height) = super::elevation("MnMankato", door);
+        let destination = "MN_MANKATO_PRAIRIE_LAB";
+        let plot = super::Plot {
+            x: (door.0 - offset) * 2,
+            y: (door.1 + 1 - height) * 2,
+            door: offset * 16 + 8,
+            width: width * 2,
+            height: height * 2,
+            full_height: height * 16,
+            crop: 0,
+            double: false,
+            snow: false,
+            seed: super::facade_seed(destination),
+            kind: purpose(destination),
+        };
+        assert_eq!(plot.kind, Kind::Glasshouse);
+        assert_eq!((plot.x, plot.y, plot.width, plot.height), (28, 48, 8, 8));
+        let draw = super::super::art::draw;
+        let day = draw(plot, "day");
+        let night = draw(plot, "nite");
+        assert_eq!(day.len(), 64 * 64);
+        assert_ne!(day, night);
+        assert_ne!(
+            day,
+            draw(
+                super::Plot {
+                    kind: Kind::House,
+                    ..plot
+                },
+                "day"
+            )
+        );
+        // The familiar four-pixel threshold sits one square left of centre.
+        assert_eq!(&night[62 * 64 + 22..62 * 64 + 26], &[[255, 207, 96]; 4]);
+    }
 
     #[test]
     fn services_follow_the_destination_instead_of_the_city_prefix() {

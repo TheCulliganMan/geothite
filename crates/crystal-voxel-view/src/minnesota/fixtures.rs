@@ -23,6 +23,16 @@ pub(crate) fn shape(source: &VisualTileSource) -> Option<CellShape> {
     }
     let quadrant = source.subtile_row / 2 * 2 + source.subtile_column / 2;
     let height = match (source.tileset_id.as_ref(), source.metatile_id, quadrant) {
+        // The other three quadrants are open snow. Require each original
+        // glyph as well as the bank so a partial redraw stays on its tiles.
+        ("mn_winter_grand_rapids", id @ (0x91 | 0x92), NW) => {
+            let glyph = if id == 0x91 { 0xeb } else { 0xef };
+            let offset = u16::from(2 * source.subtile_row + source.subtile_column);
+            if source.tile_index != glyph + offset {
+                return None;
+            }
+            if id == 0x91 { 16. } else { 11. }
+        }
         // Window courses, maps and the two stair landings.
         ("mn_echo_loft" | "mn_echo_kitchen", 0x40, NW | NE)
         | ("mn_echo_loft" | "mn_echo_kitchen", 0x41, NW)

@@ -244,7 +244,7 @@ mod tests {
         assert_eq!(photos.next(trail, MANIFEST), gyms);
         assert_eq!(gyms.previous(trail, MANIFEST), photos);
         assert_eq!(photos.previous(trail, MANIFEST), trail);
-        assert_eq!(photos.browse(-1), Some(Section::Photos(6)));
+        assert_eq!(photos.browse(-1, ""), Some(Section::Photos(6)));
         let mut flags = BTreeSet::from([
             "EVENT_MN_STARTER_RECEIVED".to_owned(),
             "EVENT_MN_R01_PARCEL_RECEIVED".to_owned(),

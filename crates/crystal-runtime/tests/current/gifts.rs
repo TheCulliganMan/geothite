@@ -1,0 +1,239 @@
+//! Each discovery is permanent even when the item pocket is full.
+
+use anyhow::{Context, Result, ensure};
+use crystal_core::models::bag::{Bag, ITEM_POCKET_CAPACITY, MAX_ITEM_STACK};
+use crystal_runtime::RuntimeGameShell;
+
+use super::Answer::{Back, Menu, YesNo};
+use super::{Answer, earned, place, scene, set, shell};
+
+const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
+
+struct Gift {
+    item: &'static str,
+    receipt: &'static str,
+    grant: &'static str,
+    repeat: &'static str,
+}
+
+fn retry_gift(
+    shell: &mut RuntimeGameShell,
+    map: &str,
+    source: &str,
+    answers: &[Answer],
+    gift: Gift,
+) -> Result<()> {
+    let potion = shell.runtime().data().item("POTION")?;
+    let mut bag = Bag::default();
+    let count = u16::try_from(ITEM_POCKET_CAPACITY)? * MAX_ITEM_STACK;
+    ensure!(bag.add_item(potion, count).map_err(anyhow::Error::msg)?);
+    shell.session_mut().state_mut().bag = bag;
+    let pages = scene(shell, map, source, answers)?;
+    assert_eq!(
+        pages.last().context("full pocket")?,
+        &format!("{}FullText", gift.grant)
+    );
+    assert!(!earned(shell, gift.receipt)?);
+    let mut bag = shell.session().state().bag.clone();
+    let potion = shell.runtime().data().item("POTION")?;
+    ensure!(
+        bag.remove_item(potion, MAX_ITEM_STACK)
+            .map_err(anyhow::Error::msg)?
+    );
+    shell.session_mut().state_mut().bag = bag;
+    // No second answer, announcement or animation should be required.
+    assert_eq!(
+        scene(shell, map, source, &[])?,
+        [format!("{}Text", gift.grant)]
+    );
+    assert!(earned(shell, gift.receipt)?);
+    assert_eq!(scene(shell, map, source, &[])?, [gift.repeat]);
+    let item = shell.runtime().data().item(gift.item)?;
+    assert_eq!(shell.session().state().bag.quantity(item), 1);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_CURRENT_TARGET"]
+fn the_judge_accepts_either_first_catch_and_awards_each_prize_once() -> Result<()> {
+    const STARTED: &str = "EVENT_MN_LAKE_DERBY";
+    const KEY: &str = "EVENT_MN_LAKE_KEYPOUT";
+    const CRAPPIE: &str = "EVENT_MN_LAKE_CRAPPELLER";
+    const PRIZE: &str = "EVENT_MN_LAKE_PRIZE";
+    let mut shell = shell()?;
+    let map = "MnMilleLacs";
+    let judge = "MnLakeJudge";
+    place(&mut shell, map, &[])?;
+    scene(&mut shell, map, judge, &[YesNo(false)])?;
+    assert!(!earned(&shell, STARTED)?);
+    scene(&mut shell, map, judge, &[YesNo(true)])?;
+    assert!(earned(&shell, STARTED)?);
+    assert_eq!(scene(&mut shell, map, judge, &[])?, ["MnLakeBothText"]);
+    for (caught, text) in [(KEY, "MnLakeCrappieText"), (CRAPPIE, "MnLakeKeyText")] {
+        place(&mut shell, map, &[STARTED, caught])?;
+        assert_eq!(scene(&mut shell, map, judge, &[])?, [text]);
+        assert!(!earned(&shell, PRIZE)?);
+    }
+    set(&mut shell, KEY)?;
+    retry_gift(
+        &mut shell,
+        map,
+        judge,
+        &[],
+        Gift {
+            item: "MYSTIC_WATER",
+            receipt: PRIZE,
+            grant: "MnLakeAward",
+            repeat: "MnLakeLowText",
+        },
+    )?;
+    set(&mut shell, RESTORED)?;
+    assert_eq!(scene(&mut shell, map, judge, &[])?, ["MnLakeNightText"]);
+    set(&mut shell, "EVENT_MN_LAKE_LATCHUSK")?;
+    retry_gift(
+        &mut shell,
+        map,
+        judge,
+        &[],
+        Gift {
+            item: "KINGS_ROCK",
+            receipt: "EVENT_MN_LAKE_RIBBON",
+            grant: "MnLakeNightPrize",
+            repeat: "MnLakeWinnerText",
+        },
+    )?;
+    assert!(earned(&shell, PRIZE)?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_CURRENT_TARGET"]
+fn prairie_study_and_planting_persist_separately_from_their_gifts() -> Result<()> {
+    let mut shell = shell()?;
+    let lab = "MnMankatoPrairieLab";
+    let tutor = "MnPrairieTutor";
+    place(&mut shell, lab, &[])?;
+    assert_eq!(scene(&mut shell, lab, tutor, &[])?, ["MnPrairieWestText"]);
+    scene(&mut shell, lab, "MnPrairieSand", &[])?;
+    assert_eq!(scene(&mut shell, lab, tutor, &[])?, ["MnPrairieEastText"]);
+    scene(&mut shell, lab, "MnPrairieMud", &[])?;
+    scene(&mut shell, lab, tutor, &[YesNo(false)])?;
+    let study = "EVENT_MN_PRAIRIE_STUDY";
+    assert!(!earned(&shell, study)?);
+    retry_gift(
+        &mut shell,
+        lab,
+        tutor,
+        &[YesNo(true)],
+        Gift {
+            item: "MIRACLE_SEED",
+            receipt: "EVENT_MN_PRAIRIE_SEED",
+            grant: "MnPrairieSeed",
+            repeat: "MnPrairieReturnText",
+        },
+    )?;
+    assert!(earned(&shell, study)?);
+
+    let town = "MnMankato";
+    let beds = "MnPrairieBeds";
+    place(&mut shell, town, &[study])?;
+    assert_eq!(scene(&mut shell, town, beds, &[])?, ["MnPrairieWaitText"]);
+    set(&mut shell, RESTORED)?;
+    let bloom = "EVENT_MN_PRAIRIE_BLOOM";
+    for answer in [Back, Menu(2, "LATER"), Menu(0, "PRAIRIE CLOVER")] {
+        scene(&mut shell, town, beds, &[answer])?;
+        assert!(!earned(&shell, bloom)?);
+    }
+    retry_gift(
+        &mut shell,
+        town,
+        beds,
+        &[Menu(1, "MARSH MARIGOLD")],
+        Gift {
+            item: "SUN_STONE",
+            receipt: "EVENT_MN_PRAIRIE_STONE",
+            grant: "MnPrairieStone",
+            repeat: "MnPrairieViewText",
+        },
+    )?;
+    assert!(earned(&shell, bloom)?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_CURRENT_TARGET"]
+fn the_listener_waits_for_both_calls_and_lets_the_player_change_their_answer() -> Result<()> {
+    let mut shell = shell()?;
+    let map = "MnLeechLake";
+    let listener = "MnLoonListener";
+    let found = "EVENT_MN_LOON_RETURN";
+    place(&mut shell, map, &[])?;
+    assert_eq!(scene(&mut shell, map, listener, &[])?, ["MnLoonNorthText"]);
+    scene(&mut shell, map, "MN_LOON_INLET", &[])?;
+    assert_eq!(scene(&mut shell, map, listener, &[])?, ["MnLoonIslandText"]);
+    scene(&mut shell, map, "MnLoonEcho", &[])?;
+    for answer in [Back, Menu(0, "TWO LOOBIT"), Menu(2, "LISTEN AGAIN")] {
+        scene(&mut shell, map, listener, &[answer])?;
+        assert!(!earned(&shell, found)?);
+    }
+    retry_gift(
+        &mut shell,
+        map,
+        listener,
+        &[Menu(1, "ONE AND AN ECHO")],
+        Gift {
+            item: "MYSTIC_WATER",
+            receipt: "EVENT_MN_LOON_CHARM",
+            grant: "MnLoonCharm",
+            repeat: "MnLoonTogetherText",
+        },
+    )?;
+    assert!(earned(&shell, found)?);
+    assert_eq!(
+        scene(&mut shell, map, "MnLoonEcho", &[])?,
+        ["MnLoonEchoReplyText"]
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_CURRENT_TARGET"]
+fn mill_chase_does_not_repeat_and_finn_can_ring_the_bell_on_return() -> Result<()> {
+    let mut shell = shell()?;
+    let map = "MnGrandRapids";
+    let miri = "MnMillMiri";
+    let bell = "EVENT_MN_MILL_BELL";
+    let home = "EVENT_MN_MILL_HOME";
+    place(&mut shell, map, &[])?;
+    scene(&mut shell, map, "MnMillActors", &[])?;
+    scene(&mut shell, map, "MnMillSack", &[])?;
+    assert_eq!(scene(&mut shell, map, miri, &[])?, ["MnMillWestText"]);
+    scene(&mut shell, map, "MnMillRope", &[])?;
+    for answer in [Back, Menu(0, "WATER WHEEL"), Menu(2, "NIGHT SHIFT")] {
+        scene(&mut shell, map, miri, &[answer])?;
+        assert!(!earned(&shell, bell)?);
+    }
+    retry_gift(
+        &mut shell,
+        map,
+        miri,
+        &[Menu(1, "OATLET")],
+        Gift {
+            item: "METAL_COAT",
+            receipt: "EVENT_MN_MILL_COAT",
+            grant: "MnMillCoat",
+            repeat: "MnMillAfterText",
+        },
+    )?;
+    assert!(earned(&shell, bell)?);
+    set(&mut shell, RESTORED)?;
+    scene(&mut shell, map, "MnMillActors", &[])?;
+    assert_eq!(scene(&mut shell, map, miri, &[])?, ["MnMillHomeHintText"]);
+    let finn = "MN_MILL_FINN";
+    scene(&mut shell, map, finn, &[YesNo(false)])?;
+    assert!(!earned(&shell, home)?);
+    scene(&mut shell, map, finn, &[YesNo(true)])?;
+    assert!(earned(&shell, home)?);
+    assert_eq!(scene(&mut shell, map, finn, &[])?, ["MnMillSupperText"]);
+    Ok(())
+}

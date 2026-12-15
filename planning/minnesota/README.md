@@ -1,8 +1,9 @@
 # Minnesota mod pack implementation plan
 
-Minnesota uses native 2D only for the entire session. 3D and 2.5D are unavailable
-through desktop menus, F3, browser controls, saved preferences and previews,
-including on original maps retained in the regional pack. Text view remains available.
+Graphical clients start Minnesota in 3D. Players can select classic pixel art
+and keep that preference. Both views use the same collision, events and save.
+The terminal stays north-up. See [Returning Current](../../docs/game-content.md#northstar-returning-current)
+for the local build and [field guide](revisions/current-v01/field-guide.md) for the lake roads.
 
 Minnesota is an authored Geothite region using native Crystal art. The journey
 starts in Winona, follows eight gyms to Duluth, resolves the Northstar Survey

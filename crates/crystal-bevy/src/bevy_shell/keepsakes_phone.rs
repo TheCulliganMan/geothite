@@ -1,9 +1,9 @@
 //! Minnesota's field line. Story progress unlocks calls and the print album.
 //! Contact selection is transient. A save never depends on the order of the book.
-use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use anyhow::{Context, Result};
+use crystal_assets::northstar_friend::CURRENT;
 use serde::Deserialize;
 
 use super::{
@@ -30,7 +30,10 @@ struct Contact<'a> {
 #[serde(deny_unknown_fields)]
 struct Exchange<'a> {
     when: &'a str,
-    unless: Option<&'a str>,
+    requires: Option<&'a str>,
+    #[serde(default, borrow)]
+    unless: Vec<&'a str>,
+    current: Option<bool>,
     title: &'a str,
     hello: &'a str,
     topics: [[&'a str; 2]; 2],
@@ -44,12 +47,27 @@ static BOOK: LazyLock<Vec<Contact<'static>>> = LazyLock::new(|| {
 });
 
 impl Contact<'_> {
-    fn history(&self, flags: &BTreeSet<String>) -> Vec<&Exchange<'_>> {
+    fn location(&self, snapshot: &RuntimeShellSnapshot) -> &str {
+        let flags = &snapshot.progression.active_event_flags;
+        match self.name {
+            "Ivy" if flags.contains("EVENT_MN_LIGHTHOUSE_SIGNAL") => "Intake",
+            "Finn" if flags.contains("EVENT_MN_SURVEY_RESTORED") => "Grand Rapids",
+            "Finn" if flags.contains("EVENT_MN_LIGHTHOUSE_SIGNAL") => "Intake",
+            _ => self.place,
+        }
+    }
+
+    fn history(&self, snapshot: &RuntimeShellSnapshot) -> Vec<&Exchange<'_>> {
+        let flags = &snapshot.progression.active_event_flags;
+        let current = snapshot.boot.modpack_id.split('+').any(|id| id == CURRENT);
         self.updates
             .iter()
             .rev()
             .filter(|update| {
-                flags.contains(update.when) && !update.unless.is_some_and(|f| flags.contains(f))
+                flags.contains(update.when)
+                    && update.requires.is_none_or(|flag| flags.contains(flag))
+                    && update.current.is_none_or(|edition| edition == current)
+                    && !update.unless.iter().any(|flag| flags.contains(*flag))
             })
             .collect()
     }
@@ -63,10 +81,9 @@ enum Row {
 }
 
 fn directory(s: &RuntimeShellSnapshot) -> Vec<Row> {
-    let flags = &s.progression.active_event_flags;
     let mut rows: Vec<_> = BOOK
         .iter()
-        .filter(|c| !c.history(flags).is_empty())
+        .filter(|c| !c.history(s).is_empty())
         .map(Row::Person)
         .collect();
     if !keepsakes_album::unlocked(s).is_empty() {
@@ -145,6 +162,8 @@ fn pending(
         ("EVENT_MN_TAPE_AIRED", "Mina"),
         ("EVENT_MN_TAPE_DECIDED", "Finn"),
         ("EVENT_MN_SURVEY_RESTORED", "Jo"),
+        ("EVENT_MN_ARC_LINK_SENT", "Ivy"),
+        ("EVENT_MN_SURVEY_CHIEF_DEFEATED", "Ivy"),
         ("EVENT_MN_LIGHTHOUSE_SIGNAL", "Ivy"),
         ("EVENT_MN_DEPOT_CLEARED", "Finn"),
         ("EVENT_MN_MINE_INSTRUMENT_RECOVERED", "Sera"),
@@ -215,7 +234,6 @@ pub(super) fn input(shell: &mut BevyRuntimeShell, input: Input) -> Result<bool> 
         return Ok(false);
     }
     let snapshot = shell.shell.snapshot()?;
-    let flags = &snapshot.progression.active_event_flags;
     let rows = directory(&snapshot);
     line.cursor = line.cursor.min(rows.len() - 1);
     let selected = rows[line.cursor];
@@ -300,7 +318,7 @@ pub(super) fn input(shell: &mut BevyRuntimeShell, input: Input) -> Result<bool> 
                 anyhow::bail!("expected an active contact")
             };
             line.view = View::Call {
-                age: wrap(age, -delta, contact.history(flags).len()),
+                age: wrap(age, -delta, contact.history(&snapshot).len()),
                 choice: 0,
                 answered: false,
             };
@@ -370,29 +388,49 @@ impl Line {
 pub(super) fn audit(snapshot: &mut RuntimeShellSnapshot) -> Result<()> {
     use anyhow::ensure;
     snapshot.trainer.player_name = "MMMMMMMMMM".into();
+    let original = snapshot.boot.modpack_id.clone();
     let mut count = 0;
     for person in BOOK.iter() {
         for exchange in &person.updates {
+            snapshot.boot.modpack_id = match exchange.current {
+                Some(true) => format!("northstar-keepsakes-v1+{CURRENT}"),
+                Some(false) => "northstar-keepsakes-v1".into(),
+                None => original.clone(),
+            };
             let flags = &mut snapshot.progression.active_event_flags;
             flags.clear();
             flags.insert(exchange.when.into());
-            if let Some(blocker) = exchange.unless {
-                flags.insert(blocker.into());
+            if let Some(required) = exchange.requires {
                 ensure!(
                     !person
-                        .history(flags)
+                        .history(snapshot)
                         .iter()
                         .any(|c| c.title == exchange.title)
                 );
-                flags.remove(blocker);
+                snapshot
+                    .progression
+                    .active_event_flags
+                    .insert(required.into());
             }
-            let flags = &snapshot.progression.active_event_flags;
+            for &blocker in &exchange.unless {
+                snapshot
+                    .progression
+                    .active_event_flags
+                    .insert(blocker.into());
+                ensure!(
+                    !person
+                        .history(snapshot)
+                        .iter()
+                        .any(|c| c.title == exchange.title)
+                );
+                snapshot.progression.active_event_flags.remove(blocker);
+            }
             let cursor = directory(snapshot)
                 .iter()
                 .position(|r| matches!(r,Row::Person(c) if c.name==person.name))
                 .context("reachable contact")?;
             let age = person
-                .history(flags)
+                .history(snapshot)
                 .iter()
                 .position(|r| r.title == exchange.title)
                 .context("reachable call")?;
@@ -401,6 +439,18 @@ pub(super) fn audit(snapshot: &mut RuntimeShellSnapshot) -> Result<()> {
                 view: View::Book,
             };
             book.render(snapshot)?;
+            let incoming = Line {
+                cursor,
+                view: View::Incoming,
+            };
+            incoming.render(snapshot)?;
+            let preview = incoming.lines(snapshot)?.join(" ");
+            let latest = person.history(snapshot)[0];
+            ensure!(
+                preview.contains("OPTIONAL")
+                    && preview.contains(&latest.title.to_ascii_uppercase())
+            );
+            ensure!(!preview.contains(&expand(latest.hello, snapshot)));
             for choice in 0..2 {
                 for answered in [false, true] {
                     let view = View::Call {
@@ -422,7 +472,33 @@ pub(super) fn audit(snapshot: &mut RuntimeShellSnapshot) -> Result<()> {
             count += 1;
         }
     }
-    ensure!(count == 56);
+    ensure!(count == 67, "unexpected number of call topics");
+    // Old station errands must never appear in Current, including when
+    // paging back through the log after the clerk has finished the call.
+    let sera = BOOK.iter().find(|c| c.name == "Sera").context("Sera")?;
+    for (edition, first, sent) in [
+        ("northstar-daybreak-v1", "Warn Nell", "Nell answered"),
+        (CURRENT, "The station desk", "A missed reply"),
+    ] {
+        snapshot.boot.modpack_id = format!("northstar-keepsakes-v1+{edition}");
+        snapshot.progression.active_event_flags.clear();
+        for (flag, title) in [
+            ("EVENT_MN_REED_WORKER_RELEASED", first),
+            ("EVENT_MN_SERA_RADIO_SENT", sent),
+            ("EVENT_MN_SERA_RADIO_REPORTED", "Two taps"),
+        ] {
+            snapshot.progression.active_event_flags.insert(flag.into());
+            let history = sera.history(snapshot);
+            ensure!(history.first().context("station topic")?.title == title);
+            ensure!(
+                history
+                    .iter()
+                    .all(|entry| entry.title == title || entry.title == "Brass handle")
+            );
+        }
+    }
+    snapshot.boot.modpack_id = original;
+    snapshot.progression.active_event_flags.clear();
     for key in [
         "EVENT_MN_HOME_INTRO",
         "EVENT_MN_STARTER_RECEIVED",

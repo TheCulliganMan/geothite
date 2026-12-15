@@ -21,6 +21,39 @@ pack identities and recorded checks belong in the
 That record covers a particular publication. It does not certify later source
 edits or an uninterrupted, ordinary-party campaign.
 
+## Returning Current
+
+In Rochester, Ivy has Ellis and the mine crew on the line. Shout Iver's name,
+whistle twice or let Ivy take over. All three get him out. His response on
+the intake steps remembers what you did. After the line goes dead, Ivy sends
+you to Jo's house just south of Rail Dispatch in Minneapolis.
+
+At Union Depot, Mina sends the corrected roll call to the mine. In St. Cloud,
+stand beside Sera when Reed blocks her way. She walks to the station window
+and warns Nell about the jammed lift. You both hear Nell agree to use the
+ladder. Later, the two taps she listens for lead you to Finn.
+
+Finn gives you his meter before he goes back for the crew. The Grand Rapids
+technician reads the pump times and tells you Ivy has gone north. In Duluth
+the engineer matches both times to the falling lake. Ivy comes through on
+the workshop radio from the intake. She and the miners need a boat.
+
+Gale runs the Grand Marais field station. She has a spare part for the
+lighthouse keeper if you choose to help the skipper through the fog.
+At the Boundary Waters shelter, the assistant gets the radio as soon as
+you beat Hale. The skipper explains why the boat can't land. The assistant
+opens the lower-right hatch to the crew. At the intake, Finn repeats the
+next step if you check a control you already used.
+
+The Pokégear is optional throughout. It previews the caller and topic.
+Press B to leave a call for later. The people involved give directions
+in person, including on a return visit.
+
+The current sections of [story.json](story.json) supply the authored pages
+for these conversations. The [build guide](../../docs/game-content.md#northstar-returning-current)
+covers the paired archives. The following release records refer to their
+individual parents and outputs.
+
 ## Lifeline
 
 Ivy hands you the phone in Rochester. A miner has been left behind because
@@ -343,7 +376,7 @@ workers whose safety it disregards.
 | Brainerd, Itasca and Bemidji | Independent records expose copied surveys | Obtain the reference and complete the officer's comparison; the Mankato notebook is supporting evidence |
 | Iron Range and Grand Rapids | The supposed surveys are pump tests conducted over the crew's objections | Work the mine controls, defeat the guards, stop the drive, speak to Finn and hand the recovered meter to the depot technician |
 | Duluth and the North Shore | The pump design reveals Kettlurk's intended use and the threat to the lakes | Earn Harbor, show the depot log to the harbor crew and follow their directions through Grand Marais |
-| Boundary Waters | A warning becomes a coordinated rescue | Defeat the chief, acknowledge the live link, reach the intake, defeat Reed, stop the local drive and witness Kettlurk and the crew move clear |
+| Boundary Waters | A warning becomes a coordinated rescue | Defeat Hale, follow the assistant's directions through the hatch, defeat Reed, stop the drive and watch Kettlurk and the crew move clear |
 | Ely and return visits | The crews can assess the damage; the gym journey ends in the League | Complete the League and Hall of Fame; revisit allies who react to the outcome |
 
 The optional egg, Mankato notebook, Fair, fishing, cabin visits and

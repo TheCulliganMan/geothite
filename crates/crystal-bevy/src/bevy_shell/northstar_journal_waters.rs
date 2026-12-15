@@ -186,8 +186,8 @@ mod tests {
             position("MnBoundarySafariC01R02", TilePosition::new(63, 16)),
             None
         );
-        assert_eq!(home.browse(-1), Some(Section::Waters(4)));
-        assert_eq!(Section::Waters(4).browse(1), Some(home));
+        assert_eq!(home.browse(-1, ""), Some(Section::Waters(4)));
+        assert_eq!(Section::Waters(4).browse(1, ""), Some(home));
         assert_eq!(home.next(home, MANIFEST), Section::Trail);
         assert_eq!(Section::Trail.previous(home, MANIFEST), home);
         assert_eq!(home.previous(home, MANIFEST), Section::Detours(0));

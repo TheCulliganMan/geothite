@@ -299,7 +299,7 @@ impl Sprite {
             }
         }
         self.cross_gable(self.door, 5, h - 26, 22);
-        if nursery {
+        if nursery || self.is_site("MN_MANKATO_PRAIRIE_LAB") {
             self.rect(self.door - 8, 19, 17, 15, LINE);
             self.sprout_sign(self.door, 20);
         }

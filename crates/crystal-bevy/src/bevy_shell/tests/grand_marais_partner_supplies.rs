@@ -325,7 +325,7 @@ fn cross_door(c: &mut VisibleShellController, direction: GameButton, destination
 
 #[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with separate Grand Marais exit triggers"]
-fn marais_partner_controller_both_exit_lanes_leave_the_offer_at_tamaracks_desk() {
+fn marais_partner_controller_both_exit_lanes_leave_the_offer_at_the_station_desk() {
     let (root, runtime) = load();
     let reference = runtime.data().maps["MnWinonaFieldStation"]
         .objects
@@ -334,14 +334,23 @@ fn marais_partner_controller_both_exit_lanes_leave_the_offer_at_tamaracks_desk()
         .expect("Tamarack in Winona");
     assert_eq!(reference.sprite, "SPRITE_MN_PROF_TAMARACK");
     let station = &runtime.data().maps[STATION];
-    let professor = station
+    let researcher = station
         .objects
         .iter()
         .find(|actor| actor.script == "MnGrandMaraisWelcome")
-        .expect("professor at the station");
-    assert_eq!((professor.x, professor.y), (5, 3));
-    assert_eq!(professor.sprite, reference.sprite);
-    assert!(professor.sprite_has_facings);
+        .expect("researcher at the station");
+    assert_eq!((researcher.x, researcher.y), (5, 3));
+    if runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|id| id == crystal_assets::northstar_friend::CURRENT)
+    {
+        assert_eq!(researcher.sprite, "SPRITE_SCIENTIST");
+    } else {
+        assert_eq!(researcher.sprite, reference.sprite);
+    }
+    assert!(researcher.sprite_has_facings);
     let town = "MnGrandMarais";
     let outside = runtime.data().maps[town]
         .events

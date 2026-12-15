@@ -17,7 +17,6 @@ pub(super) fn lines(line: Line, s: &RuntimeShellSnapshot) -> Result<Vec<String>>
 
 fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> {
     let mut lcd = Screen::new(paint);
-    let flags = &s.progression.active_event_flags;
     let rows = directory(s);
     let memories = keepsakes_album::unlocked(s);
     let cursor = line.cursor.min(rows.len() - 1);
@@ -28,11 +27,16 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
             let Row::Person(c) = rows[cursor] else {
                 anyhow::bail!("missing incoming caller")
             };
-            lcd.header("INCOMING CALL", "LIVE", true)?;
-            lcd.photo(c.scene, 15, 80);
-            lcd.rect(0, 95, 160, 2, NIGHT);
-            lcd.text(7, 103, &c.name.to_ascii_uppercase(), CINNAMON)?;
-            lcd.text(7, 116, &c.place.to_ascii_uppercase(), LAKE)?;
+            let history = c.history(s);
+            let topic = history.first().context("incoming call topic")?;
+            lcd.header("INCOMING CALL", "OPTIONAL", true)?;
+            lcd.photo(c.scene, 15, 68);
+            lcd.rect(0, 83, 160, 15, LAKE);
+            lcd.text(7, 87, &c.name.to_ascii_uppercase(), GOLD)?;
+            let location = c.location(s).to_ascii_uppercase();
+            lcd.text(153 - location.len() * 6, 87, &location, CREAM)?;
+            lcd.text(7, 103, &topic.title.to_ascii_uppercase(), NIGHT)?;
+            lcd.text(7, 116, "CALL BACK ANYTIME", CINNAMON)?;
             lcd.footer("A PICK UP", "B LATER")?;
         }
         View::Book => {
@@ -45,7 +49,11 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
             let divider = 53 + 14 * 5_usize.saturating_sub(rows.len());
             lcd.photo(scene, 15, divider - 26);
             let count = format!("{:02}/{:02}", cursor + 1, rows.len());
-            let status = if signal { "FIELD LINE" } else { "NO SIGNAL" };
+            let status = if signal {
+                "FIELD LINE OPTIONAL"
+            } else {
+                "NO SIGNAL"
+            };
             if paint {
                 lcd.rect(0, divider - 11, 160, 13, NIGHT);
                 lcd.text(5, divider - 8, status, if signal { MINT } else { GOLD })?;
@@ -56,7 +64,10 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
             let top = cursor.saturating_sub(2).min(rows.len().saturating_sub(5));
             for (i, row) in rows.iter().enumerate().skip(top).take(5) {
                 let (name, place) = match row {
-                    Row::Person(c) => (c.name.to_ascii_uppercase(), c.place.to_ascii_uppercase()),
+                    Row::Person(c) => (
+                        c.name.to_ascii_uppercase(),
+                        c.location(s).to_ascii_uppercase(),
+                    ),
                     Row::Prints => (
                         "PHOTO ALBUM".into(),
                         format!("{:02}/{:02}", memories.len(), keepsakes_album::total(s)),
@@ -93,7 +104,7 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
             let Row::Person(c) = rows[cursor] else {
                 anyhow::bail!("field line lost its contact")
             };
-            let history = c.history(flags);
+            let history = c.history(s);
             let call = history.get(age).context("field line entry")?;
             let title = c.name.to_ascii_uppercase();
             let count = history.len();

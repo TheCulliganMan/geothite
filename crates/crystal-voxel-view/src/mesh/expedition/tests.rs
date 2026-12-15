@@ -12,6 +12,19 @@ fn section(
     glyphs: [u16; 4],
     taken: Option<usize>,
 ) -> TerrainMeshData {
+    let origin = IVec2::new(8 + 2 * i32::from(q % 2), 12 + 2 * i32::from(q / 2));
+    section_at(map, bank, id, q, glyphs, taken, origin)
+}
+
+fn section_at(
+    map: &str,
+    bank: &str,
+    id: u16,
+    q: u8,
+    glyphs: [u16; 4],
+    taken: Option<usize>,
+    origin: IVec2,
+) -> TerrainMeshData {
     let grid = GridGeometry {
         width: 2,
         height: 2,
@@ -39,7 +52,7 @@ fn section(
             .collect(),
     );
     view.map_id = map.into();
-    view.grid_origin = IVec2::new(8 + 2 * i32::from(q % 2), 12 + 2 * i32::from(q / 2));
+    view.grid_origin = origin;
     let mut mesh = TerrainMeshData {
         authored_cells: vec![None; 4],
         footing_heights: vec![3.; 4],
@@ -76,6 +89,47 @@ fn section(
         assert_eq!(part.positions.len() * 3, part.indices.len() * 2);
     }
     mesh
+}
+
+#[test]
+fn mill_clues_stay_inside_one_square_and_require_the_complete_drawing() {
+    for (id, first, column) in [(0x91, 0xeb, 8), (0x92, 0xef, 84)] {
+        let origin = IVec2::new(column, 20);
+        let glyphs = [first, first + 1, first + 2, first + 3];
+        let clue = |at, q, glyphs, occupied| {
+            section_at(
+                "MnGrandRapids",
+                super::mill::ATLAS,
+                id,
+                q,
+                glyphs,
+                occupied,
+                at,
+            )
+        };
+        let mesh = clue(origin, 0, glyphs, None);
+        assert!(mesh.solid.positions.len() > 200);
+        assert_eq!(!mesh.solid.cutaway_ranges.is_empty(), id == 0x91);
+        for &[x, y, z] in &mesh.solid.positions {
+            assert!((7.0..=23.0).contains(&x) && (-15.0..=1.0).contains(&z));
+            assert!((-0.001..=19.0).contains(&y));
+        }
+        for i in 0..4 {
+            let mut changed = glyphs;
+            changed[i] = 0;
+            assert!(clue(origin, 0, changed, None).solid.positions.is_empty());
+            assert!(clue(origin, 0, glyphs, Some(i)).solid.positions.is_empty());
+        }
+        assert!(
+            clue(origin + IVec2::X * 2, 0, glyphs, None)
+                .solid
+                .positions
+                .is_empty()
+        );
+        for q in 1..=3 {
+            assert!(clue(origin, q, glyphs, None).solid.positions.is_empty());
+        }
+    }
 }
 
 #[test]

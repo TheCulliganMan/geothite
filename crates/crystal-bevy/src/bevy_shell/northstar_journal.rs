@@ -3,6 +3,8 @@
 
 #[path = "northstar_journal_art.rs"]
 mod art;
+#[path = "northstar_journal_current.rs"]
+mod current;
 #[path = "northstar_journal_friend.rs"]
 mod friend;
 #[path = "northstar_journal_waters.rs"]
@@ -48,7 +50,14 @@ pub(super) struct Entry {
     body: [String; 4],
     marks: Vec<bool>,
     circuit: Option<[GymRecord; 8]>,
-    trip: Option<(usize, bool)>,
+    trip: Option<TripPosition>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+struct TripPosition {
+    number: usize,
+    total: usize,
+    done: bool,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -101,10 +110,14 @@ impl Entry {
                 lines.push(format!("GYM {} TRAINERS {results}{star}", i + 1));
             }
         }
-        if let Some((index, done)) = self.trip {
+        if let Some(TripPosition {
+            number,
+            total,
+            done,
+        }) = self.trip
+        {
             lines.push(format!(
-                "UP/DOWN {index}/{}{}",
-                TRIPS.len(),
+                "UP/DOWN {number}/{total}{}",
                 if done { " DONE" } else { "" }
             ));
         }
@@ -155,13 +168,15 @@ impl Section {
         }
     }
 
-    pub(super) fn browse(self, delta: isize) -> Option<Self> {
+    pub(super) fn browse(self, delta: isize, modpack: &str) -> Option<Self> {
         let wrap = |offset: usize, count: usize| {
             (offset as isize + delta).rem_euclid(count as isize) as usize
         };
         match self {
             Self::Photos(index) => Some(Self::Photos(wrap(index, 7))),
-            Self::Detours(offset) => Some(Self::Detours(wrap(offset, TRIPS.len()))),
+            Self::Detours(offset) => {
+                Some(Self::Detours(wrap(offset, current::trip_count(modpack))))
+            }
             Self::Waters(index) => Some(Self::Waters(wrap(
                 index,
                 1 + crystal_assets::boundary_calls::CAMPS.len(),
@@ -218,7 +233,7 @@ impl Section {
             Self::Waters(index) => waters::entry(snapshot, index),
             Self::Gyms => gym_circuit(flags, badges, &snapshot.boot.modpack_id),
             Self::Mail => mail(flags),
-            Self::Detours(offset) => detours(flags, badges, offset),
+            Self::Detours(offset) => detours(flags, badges, offset, &snapshot.boot.modpack_id),
         }
     }
 }
@@ -287,6 +302,9 @@ fn note(view: Landscape, heading: &str, lines: [&str; 4]) -> Entry {
 // Josie already has a separate page. Keep the reason for carrying the chart
 // on the first page until Ivy actually receives it, even after a field win.
 fn field_notes(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entry {
+    if current::enabled(pack) {
+        return current::lead(flags, badges, pack);
+    }
     if flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL")
         && friend::field_test_due(flags, badges, pack)
     {
@@ -527,6 +545,11 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
     if has("EVENT_MN_REED_JOINED_ICE") || has("EVENT_MN_ICE_HOLDING_POWER_OFF") {
         return dispatch(flags, voices);
     }
+    first_steps(flags, badges)
+}
+
+fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
+    let has = |flag: &str| flags.contains(flag);
     if has("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") {
         return if !badges[0] {
             note(
@@ -1049,6 +1072,7 @@ fn mail(flags: &BTreeSet<String>) -> Entry {
 // Use the same flags as each local activity. The recommended trip is offset
 // zero. Keep the complete list available, including past stops and unclaimed
 // rewards, when the player browses with Up or Down.
+#[derive(Clone, Copy)]
 struct Trip {
     view: Landscape,
     title: &'static str,
@@ -1202,7 +1226,7 @@ const TRIPS: &[Trip] = &[
     },
 ];
 
-fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize) -> Entry {
+fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize, pack: &str) -> Entry {
     let preferred = if flags.contains("EVENT_MN_SURVEY_RESTORED") {
         12
     } else if badges[7] {
@@ -1230,15 +1254,28 @@ fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize) -> Entry
     } else {
         0
     };
-    let completed = |trip: &Trip| trip.flag.is_some_and(|flag| flags.contains(flag));
-    let start = (0..=preferred)
-        .rev()
-        .find(|&i| !completed(&TRIPS[i]))
-        .unwrap_or(0);
-    let i = (start + offset) % TRIPS.len();
-    let trip = &TRIPS[i];
+    let radio_closed = current::enabled(pack) && current::radio_closed(flags);
+    let completed = |trip: &Trip| {
+        (radio_closed && trip.title == "A CALL FOR SERA")
+            || trip.flag.is_some_and(|flag| flags.contains(flag))
+    };
+    let total = current::trip_count(pack);
+    let start = current::recommend(pack, flags, badges).unwrap_or_else(|| {
+        (0..=preferred)
+            .rev()
+            .find(|&i| !completed(&TRIPS[i]))
+            .unwrap_or(0)
+    });
+    let i = (start + offset) % total;
+    let trip = TRIPS
+        .get(i)
+        .copied()
+        .unwrap_or_else(|| current::trip(i - TRIPS.len(), flags));
     let mut page = note(trip.view, trip.title, trip.clues);
-    if trip.title == "A CALL FOR SERA" && flags.contains("EVENT_MN_DRILL_STOPPED") {
+    if trip.title == "A CALL FOR SERA" && current::enabled(pack) {
+        page.heading = "SERA'S WARNING".into();
+        page.body = current::radio(flags).map(str::to_owned);
+    } else if trip.title == "A CALL FOR SERA" && flags.contains("EVENT_MN_DRILL_STOPPED") {
         page.body = [
             "THE DRILL HAS STOPPED.",
             "VISIT SERA JUST EAST",
@@ -1248,15 +1285,21 @@ fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize) -> Entry
         .map(str::to_owned);
     }
     page.section = Section::Detours(offset);
-    page.trip = Some((i + 1, completed(trip)));
+    page.trip = Some(TripPosition {
+        number: i + 1,
+        total,
+        done: completed(&trip),
+    });
     page
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        Entry, FAIR_STOPS, Section, TRIPS, course_hint, detours, gyms, mail, passport, trail,
+        Entry, FAIR_STOPS, Section, TRIPS, course_hint, current, detours, field_notes, gyms, mail,
+        passport, trail,
     };
+    use crystal_assets::northstar_friend::CURRENT;
     use std::collections::BTreeSet;
     use std::path::PathBuf;
 
@@ -1600,20 +1643,265 @@ mod tests {
             }
             let mut found = BTreeSet::new();
             for offset in 0..TRIPS.len() {
-                let entry = detours(&flags, &[done; 8], offset);
+                let entry = detours(&flags, &[done; 8], offset, "");
                 native(&entry);
-                let (number, marked) = entry.trip.expect("trip number");
+                let super::TripPosition {
+                    number,
+                    total,
+                    done: marked,
+                } = entry.trip.expect("trip number");
+                assert_eq!(total, TRIPS.len());
                 assert_eq!(marked, done && TRIPS[number - 1].flag.is_some());
                 assert!(found.insert(number));
             }
         }
         assert_eq!(
-            Section::Detours(0).browse(-1),
+            Section::Detours(0).browse(-1, ""),
             Some(Section::Detours(TRIPS.len() - 1))
         );
         assert_eq!(
-            Section::Detours(TRIPS.len() - 1).browse(1),
+            Section::Detours(TRIPS.len() - 1).browse(1, ""),
             Some(Section::Detours(0))
         );
+    }
+
+    #[test]
+    fn current_early_comparison_keeps_the_missing_witness_in_view() {
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_DELIVERED_ROCHESTER_PARCEL".to_owned(),
+            "EVENT_MN_HEADWATERS_READING".to_owned(),
+            "EVENT_MN_SURVEY_PROVEN".to_owned(),
+        ]);
+        assert_eq!(
+            field_notes(&flags, &[false; 8], CURRENT).heading,
+            "THE CARE BADGE"
+        );
+        let badges = [true; 8];
+        assert_eq!(
+            field_notes(&flags, &badges, "northstar-daybreak-v1").heading,
+            "AN INDEPENDENT DATE"
+        );
+        for (heading, milestone) in [
+            ("WHERE IS ELLIS?", "EVENT_MN_REED_JOINED_ICE"),
+            ("BEHIND DISPATCH", "EVENT_MN_ICE_HQ_CARD_RECEIVED"),
+            ("THE CARGO FEED", "EVENT_MN_ICE_CARGO_FEED_OFF"),
+            ("THE RELAY", "EVENT_MN_ICE_HOLDING_POWER_OFF"),
+            ("NO POWER", "EVENT_MN_ICE_CAPTIVE_RESCUED"),
+            ("A BROKEN RING", "EVENT_MN_DISPATCH_NOTE"),
+            ("THE RING STAMP", "EVENT_MN_COURIER_DEFEATED"),
+            ("UNION DEPOT", "EVENT_MN_REED_STPAUL_DEFEATED"),
+            ("MINA'S DATE", "EVENT_MN_DEEP_BORE_MANIFEST_READ"),
+            ("WHO WAS ON THE LIFT?", "EVENT_MN_REED_WORKER_RELEASED"),
+            ("THE LAST SIGNATURE", "EVENT_MN_HEADWATERS_REPORT"),
+        ] {
+            let page = field_notes(&flags, &badges, CURRENT);
+            native(&page);
+            assert_eq!(page.heading, heading);
+            flags.insert(milestone.to_owned());
+        }
+        assert_eq!(field_notes(&flags, &badges, CURRENT).heading, "IRON RANGE");
+        flags.remove("EVENT_MN_HEADWATERS_REPORT");
+        flags.remove("EVENT_MN_SURVEY_PROVEN");
+        let compare = field_notes(&flags, &badges, CURRENT);
+        native(&compare);
+        assert!(compare.body.join(" ").contains("ASK FOR HELP"));
+        flags.insert("EVENT_MN_PRAIRIE_NOTEBOOK".to_owned());
+        let copy = field_notes(&flags, &badges, CURRENT);
+        native(&copy);
+        assert!(copy.body.join(" ").contains("MANKATO COPY"));
+        flags.remove("EVENT_MN_HEADWATERS_READING");
+        assert_eq!(field_notes(&flags, &badges, CURRENT).heading, "TWO REPORTS");
+        flags.insert("EVENT_MN_BRAINERD_REPORT".to_owned());
+        assert_eq!(
+            field_notes(&flags, &badges, CURRENT).heading,
+            "AT THE HEADWATERS"
+        );
+    }
+
+    #[test]
+    fn current_prior_reports_and_league_runs_remain_valid() {
+        let mut flags = BTreeSet::from(["EVENT_MN_HEADWATERS_REPORT".to_owned()]);
+        let heading = |flags: &BTreeSet<String>| field_notes(flags, &[true; 8], CURRENT).heading;
+        assert_eq!(heading(&flags), "IRON RANGE");
+        flags.insert("EVENT_MN_SURVEY_RESTORED".to_owned());
+        assert_eq!(heading(&flags), "WHERE IS ELLIS?");
+        flags.insert("EVENT_MN_ICE_CAPTIVE_RESCUED".to_owned());
+        assert_eq!(heading(&flags), "ROAD TO ELY");
+        flags.remove("EVENT_MN_ICE_CAPTIVE_RESCUED");
+        flags.insert("EVENT_MN_LEAGUE_RUN_ACTIVE".to_owned());
+        assert_eq!(heading(&flags), "ELY LEAGUE");
+        flags.remove("EVENT_MN_LEAGUE_RUN_ACTIVE");
+        flags.insert("EVENT_MN_LEAGUE_CHAMPION".to_owned());
+        assert_eq!(heading(&flags), "THE LONG WAY HOME");
+    }
+
+    #[test]
+    fn current_shelter_never_sends_the_player_to_find_a_skipper() {
+        let mut flags = BTreeSet::new();
+        for (event, heading) in [
+            ("LIGHTHOUSE_SIGNAL", "IVY NEEDS HELP"),
+            ("SURVEY_CHIEF_DEFEATED", "RESCUE BOAT"),
+            ("ARC_LINK_SENT", "THE INTAKE"),
+            ("REED_BOUNDARY_DEFEATED", "THE DRIVE"),
+        ] {
+            flags.insert(format!("EVENT_MN_{event}"));
+            assert_eq!(field_notes(&flags, &[true; 8], CURRENT).heading, heading);
+        }
+    }
+
+    fn current_trip(flags: &BTreeSet<String>, title: &str) -> Entry {
+        let entry = (0..current::trip_count(CURRENT))
+            .map(|offset| detours(flags, &[false; 8], offset, CURRENT))
+            .find(|page| page.heading == title)
+            .expect("trip in Current journal");
+        native(&entry);
+        assert!(entry.heading.len() <= 19, "must clear DONE stamp");
+        entry
+    }
+
+    #[test]
+    fn current_warning_records_the_reply_and_preserves_older_station_directions() {
+        let mut flags = BTreeSet::from(["EVENT_MN_REED_WORKER_RELEASED".to_owned()]);
+        let older = "northstar-daybreak-v1";
+        let manual = (0..TRIPS.len())
+            .map(|offset| detours(&flags, &[false; 8], offset, older))
+            .find(|entry| entry.heading == "A CALL FOR SERA")
+            .expect("original station directions");
+        assert!(manual.body.join(" ").contains("CLERK TO RADIO NELL"));
+        for milestone in ["EVENT_MN_REED_WORKER_RELEASED", "EVENT_MN_SERA_RADIO_SENT"] {
+            flags.insert(milestone.into());
+            let visit = current_trip(&flags, "SERA'S WARNING");
+            let directions = visit.body.join(" ");
+            assert!(directions.contains("SERA OUTSIDE OR THE CLERK INSIDE"));
+            assert!(!visit.trip.expect("unfinished warning").done);
+        }
+        flags.insert("EVENT_MN_SERA_RADIO_REPORTED".into());
+        let done = current_trip(&flags, "SERA'S WARNING");
+        assert!(done.trip.expect("warning complete").done);
+        assert!(done.body.join(" ").contains("SERA HEARD HER REPLY"));
+    }
+
+    #[test]
+    fn current_trip_navigation_wraps_and_renders_each_page_once() {
+        let pack = format!("northstar-daybreak-v1+{CURRENT}+realtime-clock");
+        assert_eq!(current::trip_count("northstar-current-v10"), TRIPS.len());
+        let count = current::trip_count(&pack);
+        assert_eq!(count, TRIPS.len() + 5);
+        assert_eq!(
+            Section::Detours(0).browse(-1, &pack),
+            Some(Section::Detours(count - 1))
+        );
+        assert_eq!(
+            Section::Detours(count - 1).browse(1, &pack),
+            Some(Section::Detours(0))
+        );
+        let mut found = BTreeSet::new();
+        for offset in 0..count {
+            let entry = detours(&BTreeSet::new(), &[false; 8], offset, &pack);
+            native(&entry);
+            let trip = entry.trip.expect("trip number");
+            assert_eq!(trip.total, count);
+            assert!(
+                entry
+                    .lines()
+                    .contains(&format!("UP/DOWN {}/{count}", trip.number))
+            );
+            assert!(found.insert(entry.heading));
+        }
+    }
+
+    #[test]
+    fn current_clues_and_pack_full_retries_follow_local_progress() {
+        type ClueSteps<'a> = &'a [(&'a str, &'a str)];
+        let scenarios: &[(&str, ClueSteps<'_>)] = &[
+            (
+                "THE PRAIRIE LAB",
+                &[
+                    ("EVENT_MN_PRAIRIE_MUD", "LEFT"),
+                    ("EVENT_MN_PRAIRIE_SAND", "TAGS"),
+                    ("EVENT_MN_PRAIRIE_STUDY", "MIRACLE SEED"),
+                    ("EVENT_MN_PRAIRIE_SEED", "DITCH IS STILL DRY"),
+                    ("EVENT_MN_SURVEY_RESTORED", "PLANT BOTH POTS"),
+                    ("EVENT_MN_PRAIRIE_BLOOM", "SUN STONE"),
+                    ("EVENT_MN_PRAIRIE_STONE", "IN BLOOM"),
+                ],
+            ),
+            (
+                "LEECH LAKE LOOBIT",
+                &[
+                    ("EVENT_MN_LOON_ISLAND", "NORTH BANK"),
+                    ("EVENT_MN_LOON_NORTH", "HOW MANY"),
+                    ("EVENT_MN_LOON_RETURN", "MYSTIC WATER"),
+                    ("EVENT_MN_LOON_CHARM", "AN ECHO"),
+                ],
+            ),
+            (
+                "THE MILL BELL",
+                &[
+                    ("EVENT_MN_MILL_EAST", "WEST"),
+                    ("EVENT_MN_MILL_WEST", "TELL MIRI"),
+                    ("EVENT_MN_MILL_BELL", "METAL COAT"),
+                    ("EVENT_MN_MILL_COAT", "FLOWING AGAIN"),
+                    ("EVENT_MN_SURVEY_RESTORED", "FINN IS HOME"),
+                    ("EVENT_MN_MILL_HOME", "TWO RINGS"),
+                ],
+            ),
+            (
+                "MILLE LACS DERBY",
+                &[
+                    ("EVENT_MN_LAKE_DERBY", "GOOD ROD"),
+                    ("EVENT_MN_LAKE_KEYPOUT", "SUPER ROD"),
+                    ("EVENT_MN_LAKE_CRAPPELLER", "MYSTIC WATER"),
+                    ("EVENT_MN_LAKE_PRIZE", "WATER RISES"),
+                    ("EVENT_MN_SURVEY_RESTORED", "NIGHT"),
+                    ("EVENT_MN_LAKE_LATCHUSK", "KING'S ROCK"),
+                    ("EVENT_MN_LAKE_RIBBON", "THREE CATCHES"),
+                ],
+            ),
+            (
+                "CASEY ON THE ROAD",
+                &[
+                    ("EVENT_MN_GYM_4_DEFEATED", "BRAINERD"),
+                    ("EVENT_MN_GYM_7_DEFEATED", "GRAND MARAIS"),
+                    ("EVENT_MN_GRAND_MARAIS_SIGNAL", "WHISTLE"),
+                    ("EVENT_MN_SURVEY_RESTORED", "LEAGUE"),
+                    ("EVENT_MN_LEAGUE_CHAMPION", "FIRST LAP"),
+                    ("EVENT_MN_ELY_CHEER", "ELY CHEERED"),
+                ],
+            ),
+            (
+                "SERA'S WARNING",
+                &[
+                    ("EVENT_MN_REED_STPAUL_DEFEATED", "STAND WITH SERA"),
+                    ("EVENT_MN_REED_WORKER_RELEASED", "SERA OUTSIDE OR"),
+                    ("EVENT_MN_SERA_RADIO_SENT", "NELL ANSWERED"),
+                    ("EVENT_MN_SERA_RADIO_REPORTED", "SERA HEARD HER REPLY"),
+                ],
+            ),
+        ];
+        for &(title, steps) in scenarios {
+            let mut flags = BTreeSet::new();
+            for (index, &(event, clue)) in steps.iter().enumerate() {
+                flags.insert(event.to_owned());
+                let entry = current_trip(&flags, title);
+                assert!(entry.body.join(" ").contains(clue), "{entry:?}");
+                assert_eq!(
+                    entry.trip.expect("trip number").done,
+                    index + 1 == steps.len()
+                );
+            }
+        }
+        for (title, first, second) in [
+            ("THE PRAIRIE LAB", "EVENT_MN_PRAIRIE_SAND", "RIGHT"),
+            ("THE MILL BELL", "EVENT_MN_MILL_WEST", "EAST"),
+            ("LEECH LAKE LOOBIT", "EVENT_MN_LOON_NORTH", "ISLAND"),
+        ] {
+            let entry = current_trip(&BTreeSet::from([first.to_owned()]), title);
+            assert!(entry.body.join(" ").contains(second));
+        }
+        for event in ["EVENT_MN_DRILL_STOPPED", "EVENT_MN_SURVEY_RESTORED"] {
+            let entry = current_trip(&BTreeSet::from([event.to_owned()]), "SERA'S WARNING");
+            assert!(entry.trip.expect("trip number").done);
+        }
     }
 }

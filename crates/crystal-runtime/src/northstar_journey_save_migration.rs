@@ -64,6 +64,7 @@ const CRESCENDO: &str = "+northstar-crescendo-v1";
 const FINALE: &str = "+northstar-finale-v1";
 const CADENCE: &str = "+northstar-cadence-v1";
 const DAYBREAK: &str = "+northstar-daybreak-v1";
+const CURRENT: &str = "+northstar-current-v1";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -285,6 +286,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        33 if target_base.ends_with(CURRENT) => (
+            CURRENT,
+            DAYBREAK,
+            northstar_friend::DAYBREAK.map(|p| p.0),
+            northstar_friend::DAYBREAK.map(|p| p.1),
+        ),
         32 if target_base.ends_with(DAYBREAK) => (
             DAYBREAK,
             CADENCE,
@@ -425,6 +432,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | FINALE
             | CADENCE
             | DAYBREAK
+            | CURRENT
             | LAKELIGHT
     ) && target_base != target
     {
@@ -479,7 +487,8 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let cadence = base.strip_suffix(DAYBREAK).unwrap_or(base);
+    let daybreak = base.strip_suffix(CURRENT).unwrap_or(base);
+    let cadence = daybreak.strip_suffix(DAYBREAK).unwrap_or(daybreak);
     let finale = cadence.strip_suffix(CADENCE).unwrap_or(cadence);
     let crescendo = finale.strip_suffix(FINALE).unwrap_or(finale);
     let encore = crescendo.strip_suffix(CRESCENDO).unwrap_or(crescendo);
@@ -589,6 +598,11 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         .chain(&northstar_friend::LIFELINE)
         .chain(&northstar_friend::HALLS)
         .chain(&northstar_friend::OVERTURE)
+        .chain(&northstar_friend::ENCORE)
+        .chain(&northstar_friend::CRESCENDO)
+        .chain(&northstar_friend::FINALE)
+        .chain(&northstar_friend::CADENCE)
+        .chain(&northstar_friend::DAYBREAK)
         .chain(&northstar_friend::ROUTE_ONE)
         .any(|(hash, _)| source.modpack_hash == *hash)
         || WILDS_ARCHIVES.contains(&source.modpack_hash.as_str())

@@ -98,6 +98,13 @@ mod tests {
             &source["gym_halls_dialogue"],
             &source["grandstand_dialogue"],
             &source["afterglow_dialogue"],
+            &source["current_investigation"]["dialogue"],
+            &source["current_places"],
+            &source["current_champion"],
+            &source["current_shores"],
+            &source["current_battles"],
+            &source["current_travel"],
+            &source["current_calls"],
         ] {
             for (map, labels) in dialogue.as_object().expect("authored dialogue maps") {
                 for (label, raw_pages) in labels.as_object().expect("dialogue labels") {
