@@ -14,10 +14,51 @@ Open **Pack → Key Items → Coin Case → Use** to see your current balance.
 The back-left counter sells 50 coins for 1,000 money or 500 for 10,000. Purchases
 require the case, sufficient money and room below the 9,999-coin limit.
 
-The left machines run native **slots**, with one-to-three-coin bets and three
-individually stopped reels. The right machines run native **Card Flip**, with
-a three-coin stake, a shuffled 24-card deck and the original group/card wagers.
-Both use the authoritative coin balance and return control when quitting.
+## Two casinos, one Coin Case
+
+Face a machine and press **A**. Each seat opens the floor with a game
+highlighted. The northernmost seats go straight to Slots or Card Flip.
+Press **Select** at those machines before betting or at the replay prompt
+to open their floor.
+
+| Seat from the north | Gold stars on the left · Starlight | Teal diamonds on the right · Aurora |
+| --- | --- | --- |
+| First | Slots, quick play | Card Flip, quick play |
+| Second | Blackjack | Draw Poker |
+| Third | Roulette | Baccarat |
+| Fourth | Lucky Dice | High Low |
+| Fifth and sixth | Slots | Card Flip |
+
+Use the D-pad to pick a table. **Select** (Right Shift on the default
+keyboard) switches casinos at the same seat. **A** opens the highlighted
+game and **B** leaves the floor. You can browse with an empty Coin Case.
+The minimum bet appears beside your balance.
+
+### Starlight Casino
+
+| Game | How to play | Return including the stake |
+| --- | --- | --- |
+| Slots | Up/Down bets 1–3 coins. A spins, then stops one reel at a time. One coin activates the middle line, two activate all rows and three add diagonals. | Three matching symbols pay 6 for cherries, 8 for plums, 10 for bells, 15 for stars, 50 for gems or 300 for sevens. |
+| Blackjack | Left/Right bets 2–10 coins in pairs. A deals or hits. B stands. Up doubles the opening bet for one last card. Aces count as 1 or 11. The dealer stands on 17, including soft 17. | A win returns 2×. A two-card natural returns 2.5× unless the dealer also has one. Ties return the stake. |
+| Roulette | Left/Right picks red, black, 1–6, 7–12 or one number. Up/Down bets 1–5. A spins. Green zero only wins on a direct bet on zero. | Groups return 2× and a single number returns 12×. |
+| Lucky Dice | Left/Right picks under, over or exactly seven. Up/Down bets 1–5. A rolls. After a win, B banks the return or A risks it again, up to three rolls. | Under or over returns 2×. Seven returns 6×. |
+
+### Aurora Casino
+
+| Game | How to play | Return including the stake |
+| --- | --- | --- |
+| Card Flip | A deals for 3 coins. Left/Right picks a card and A keeps it. Choose a square with the D-pad and flip with A. Move up for suit or color and left for rank or paired ranks. Seen cards are marked until the deck reshuffles. | Color pays 6, two ranks 9, suit 12, rank 18, exact card 72. |
+| Draw Poker | Up/Down bets 1–5. A deals five cards. Move with Left/Right and press A to hold or release a card. **B draws replacements** for all unheld cards, once. | Jacks or better returns 1×, two pair 2×, three of a kind 3×, straight 4×, flush 6×, full house 9×, four of a kind 25×, straight flush 50× and royal flush 250×. |
+| Baccarat | Left/Right picks Player, Banker or Tie. Up/Down bets 1–5. A deals. Aces count as one and tens and faces count as zero. Only the last digit of the total counts. Third cards are automatic. Closest to nine wins. | Player and Banker return 2× and push on a tie. A winning Tie bet returns 9×. |
+| High Low | Up/Down sets 1–5 coins. A shows a free starter. Call higher with Up or lower with Down. A commits the bet and flips. Aces are low. After a win, B banks or A risks the return on another call, up to three. | Ties return the stake. The offer depends on the remaining cards. When two returns are shown, the fraction is the chance of earning the extra coin on a correct call. |
+
+Press **A** at a skip prompt to see the result immediately. Use **B** at
+the betting screen to return to the floor. Slots and Card Flip settle each
+prize before offering another round and let you leave the machine directly.
+The graphical client and text controllers share the
+wagers, choices and outcomes. Other regions keep their native machines.
+
+## Prizes
 
 The two back-right counters offer six repeatable prizes.
 
@@ -31,10 +72,9 @@ The two back-right counters offer six repeatable prizes.
 | TMs | TM38 Fire Blast | 5,500 |
 
 Each redemption delivers one item. Declining, insufficient coins, a full Item
-pocket or a full TM stack leaves the coins untouched. The room's two former
-residents become the attendant and a patron. Native art and machine geometry
-are read from the supplied pack's Goldenrod Game Corner; Johto/Kanto maps,
-regional encounters, trainers, Pokemon, art and audio are preserved.
+pocket or a full TM stack leaves the coins untouched. The room geometry comes
+from the supplied pack. Rust draws the cabinet screens. The additional games
+work with existing Game Corner packs and preserve the original save identity.
 
 Give the Quick Claw to a partner from the Items pocket for a chance to move first.
 Thunder, Blizzard and Fire Blast have 22, 23 and 31 eligible Minnesota species respectively.
@@ -71,88 +111,28 @@ The publisher requires a fresh, ignored output filename; choose another name
 when replaying it. Packs, captures, fixture saves and build products are ignored.
 It does not deploy the browser release or migrate saves between pack identities.
 
-Card Flip's renderer reads the existing compiled 2bpp banks. Native tile IDs
-address deduplicated 62/52-tile banks, while the source PNGs contain 64/60 tiles.
-The board also requires 11 columns and 12 rows. These fixes retain every source
-asset and restore the native board, portraits, cards and readable prompts.
-Renderer-neutral input advances the same slot/card animation clocks once per
-frame; the graphical client retains its regular update schedule.
+## Focused verification
 
-## Original v06 verification
-
-Local verification output is retained under
-`planning/minnesota/renders/game-corner-v01/`. Position and wallet fixtures are
-explicit test setup; they do not establish earned regional story progression.
-All subsequent actions use `VisibleShellController::press` or production stdio
-MCP inputs. The Rust `game_corner_fixture` example creates those isolated saves
-and inspects results without editing a live game.
-
-The MCP course is `tools/check_game_corner_mcp.py`, covering the attendant,
-both exits, Continue, all six prizes, declined purchases, insufficient coins,
-full-pocket/full-TM refusals, coin purchases and capacity/funds guards, complete
-slot and Card Flip rounds, payouts, and returning to movement. Every spawned
-client must leave stderr empty. Native screenshots and the final regression
-results are retained alongside its receipt.
-
-The retained v06 review client can still open its matching pack.
+Point `CRYSTAL_INTERIOR_PACK` at an external Minnesota pack that includes
+the Minneapolis Game Corner. Use an absolute path. The tests use isolated
+placements and temporary saves.
 
 ```sh
-.local/minnesota-game-corner-client/crystal-bevy \
-  --pack content-packs/minnesota-game-corner-v06.crystalpack \
-  --save-path .local/minnesota-game-corner-client/play.crystalsave
+cargo test --locked -p crystal-core --lib -- slot_machine slot_reel card_flip game_corner
+cargo test --locked -p crystal-bevy --lib --features voxel-view -- casino:: ring_toss
+cargo test --locked -p crystal-bevy --lib --features voxel-view -- \
+  --include-ignored game_corner:: slot_machine card_flip --test-threads=1
 ```
 
-Verification passed: the four pack/controller regressions, the tile-bank decoder,
-11 baseline production-controller regressions (including battle PP mutation and
-Mom/New Bark), the production MCP movement/Start regression, and clean stderr.
-The Card Flip controller case selects an exact-match fixture wager, receives 72
-coins (20 minus the 3-coin stake plus 72 = 89), quits, moves, saves and Continues
-with 89 coins. Seventeen MCP scenarios cover games, prizes and the coin service.
-Their receipts are `mcp-final-v08/receipt.json` (16 scenarios) and
-`mcp-games-final-v10/receipt.json` (the completed game course). The v06 room is
-byte-for-byte identical to that tested v04 room, and `current-fresh-v11` repeats
-entry, attendant, refusal, both exits and Continue on v05. The complete 17-scenario course is repeated on v06 in
-`current-all-v12/receipt.json`. The current-parent preservation comparison is
-`current-r16-parent-preservation.json`.
+The tests exercise payouts, deck and reveal rules, input and wallet ownership,
+both cabinet banks, retained Bevy textures, and Continue. Set
+`CRYSTAL_CASINO_CAPTURE` to an ignored scratch directory to inspect the
+LCD frames from `illustrated_tables_fill_the_lcd`. Controller tests can place
+wagers without waiting for a host animation clock.
 
-Actual headless native 2D review includes the room, entrance, slots, idle Card
-Flip choice, dealing/selection, quitting back to the room, and the prize menu and
-confirmation. `native-prize-menu-v06.png` shows the actual item counter. The idle YES/NO
-and message windows retain their own input-screen ownership; pixel checks in
-`screen-contract-v03.json` catch disappearing panels, missing text and absent
-cards. All earlier/rejected captures are retained. Run
-`tools/check_game_corner_screens.py` with the accepted prompt/deal PNGs to repeat
-those checks. The native review client was also built with Cargo's test profile
-for these offscreen captures; the ordinary build command above remains available.
-
-All 377 audio programs pass PCM hashes, frame counts and loop ranges. The
-preservation comparison allows changes only to the room, its entrance sign and
-their compiled mirrors/event constant. Current route/cave work, encounters,
-trainers, source files, HOME and all other game data remain intact.
-
-Clippy for both affected crates and all targets passes with existing warnings.
-Changed leaf Rust files pass rustfmt. The workspace-wide formatting check still
-reports pre-existing formatting differences. The focused roster audit passes for
-both touched maps, 319 regional trainers and the 225-species active evolution
-closure. The broader regional audit still reports pre-existing foreign-species
-fishing-group references on other maps; those unrelated tables are unchanged.
-
-To repeat the external-pack regression, set `RUST_MIN_STACK=67108864`,
-`CRYSTAL_INTERIOR_PACK` to the completed Game Corner pack and
-`CRYSTAL_GAME_CORNER_PARENT` to its parent. Run:
-
-```sh
-cargo test --locked -p crystal-assets -p crystal-bevy --lib \
-  --features crystal-bevy/location-tester minnesota_game_corner \
-  -- --ignored --nocapture --test-threads=1
-python3 planning/minnesota/tools/check_game_corner_mcp.py \
-  --pack content-packs/minnesota-game-corner-v06.crystalpack \
-  --client .local/minnesota-game-corner-client/geothite \
-  --fixture-tool target/game-corner-ui/debug/examples/game_corner_fixture \
-  --output planning/minnesota/renders/game-corner-v01/new-review --case all
-```
-
-The Python inspection harness requires Pillow and cbor2. Build the fixture
-example with `cargo build --locked -p crystal-assets --example game_corner_fixture`
-and the same `CARGO_TARGET_DIR` first. Saved review clients remain under `.local`;
-disposable task Cargo caches are removed after verification.
+For a separate stdio check on a system with selectable pipes, run the
+[MCP harness](tools/check_game_corner_mcp.py) with `--case games`. Supply
+`--pack`, `--client`, `--fixture-tool` and `--output` for the external pack,
+matching native `geothite` client, `game_corner_fixture` Rust example and a
+fresh scratch directory. It checks all eight seats, three stops, a color
+bet and the balance after leaving each machine.

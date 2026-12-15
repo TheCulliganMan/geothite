@@ -1,0 +1,182 @@
+{
+  "MnMinneapolisAnglerHome": {
+    "rows": [
+      "04 1e 05 1d 04",
+      "0f 42 0f 44 07",
+      "42 44 44 44 07",
+      "06 0b 44 44 07"
+    ],
+    "display": [9, 5]
+  },
+  "MnMinneapolisArrivalInfo": {
+    "rows": [
+      "04 1e 05 1d 04 04",
+      "0f 01 02 44 06 07",
+      "42 44 44 0f 06 07",
+      "06 0b 44 44 44 44"
+    ],
+    "display": [8, 4]
+  },
+  "MnMinneapolisBoatHouse": {
+    "rows": [
+      "04 1e 05 1d 05 1d",
+      "0f 42 44 44 01 02",
+      "42 0f 44 44 0c 0d",
+      "06 0b 44 44 44 07"
+    ],
+    "display": [9, 4]
+  },
+  "MnMinneapolisCooperativeFlat": {
+    "rows": [
+      "04 1e 05 1d 04",
+      "0f 01 02 44 07",
+      "42 0c 0d 44 07",
+      "06 0b 44 0f 44"
+    ],
+    "display": [9, 4]
+  },
+  "MnMinneapolisCouriersDesk": {
+    "rows": [
+      "04 1e 05 1d 04 04",
+      "0f 01 02 44 01 02",
+      "42 0c 0d 44 0c 0d",
+      "06 0b 44 44 44 07"
+    ],
+    "display": [9, 4]
+  },
+  "MnMinneapolisLakeCabin": {
+    "rows": [
+      "04 1e 05 1d",
+      "0f 42 44 41",
+      "42 44 0f 43",
+      "06 0b 44 07"
+    ],
+    "display": [7, 6]
+  },
+  "MnMinneapolisMillForemanHome": {
+    "rows": [
+      "04 1e 05 1d 04",
+      "0f 01 02 44 41",
+      "42 44 44 0f 43",
+      "06 0b 44 44 07"
+    ],
+    "display": [4, 3]
+  },
+  "MnMinneapolisMillWorkersHouse": {
+    "rows": [
+      "04 1e 05 1d 04 04",
+      "0f 42 44 44 0f 07",
+      "42 44 44 44 01 02",
+      "06 0b 44 44 0c 0d"
+    ],
+    "display": [9, 5]
+  },
+  "MnMinneapolisNortheastHome": {
+    "rows": [
+      "04 1e 05 1d 04 04",
+      "0f 01 02 44 44 07",
+      "42 44 44 44 01 02",
+      "06 0b 0f 44 0c 0d"
+    ],
+    "display": [9, 5]
+  },
+  "MnMinneapolisRiverFamilyHome": {
+    "rows": [
+      "04 1e 05 1d 05 1d",
+      "0f 01 02 44 44 41",
+      "42 0c 0d 0f 44 43",
+      "06 0b 44 44 06 07"
+    ],
+    "display": [8, 6]
+  },
+  "MnMinneapolisToolFlat": {
+    "rows": [
+      "04 1e 05 1d 04",
+      "0f 42 44 44 07",
+      "42 0c 0d 0f 07",
+      "06 0b 44 44 07"
+    ],
+    "display": [3, 4]
+  },
+  "MnMinneapolisToolWorkshop": {
+    "rows": [
+      "04 1e 05 1d 04 04 04 04",
+      "0f 42 44 44 01 02 01 02",
+      "42 0f 44 44 0c 0d 0c 0d",
+      "06 0b 44 44 44 44 44 07"
+    ],
+    "display": [9, 4]
+  },
+  "MnStPaulBoatCoop": {
+    "rows": [
+      "04 1e 05 1d 05 1d 04",
+      "0f 42 0f 44 01 02 07",
+      "42 44 44 44 0c 0d 07",
+      "06 0b 44 44 44 44 07"
+    ],
+    "display": [9, 4]
+  },
+  "MnStPaulFairCraftHouse": {
+    "rows": [
+      "04 1e 05 1d 04 04",
+      "0f 42 44 44 01 02",
+      "42 0c 0d 0f 0c 0d",
+      "06 0b 44 44 44 07"
+    ],
+    "display": [9, 4]
+  },
+  "MnStPaulFairInfoHouse": {
+    "rows": [
+      "04 1e 05 1d 04 04",
+      "0f 42 44 44 06 07",
+      "42 44 44 0f 44 43",
+      "06 0b 44 44 06 07"
+    ],
+    "display": [8, 3]
+  },
+  "MnStPaulFairQuizPavilion": {
+    "rows": [
+      "04 1e 05 1d 04 04 04",
+      "0f 42 44 44 01 02 07",
+      "42 44 0f 44 44 44 07",
+      "06 0b 44 44 01 02 07"
+    ],
+    "display": [9, 3]
+  },
+  "MnStPaulStreetGardenHouse": {
+    "rows": [
+      "04 1e 05 1d 05 1d",
+      "0f 42 44 44 06 07",
+      "42 44 0f 44 06 07",
+      "06 0b 44 44 44 07"
+    ],
+    "display": [8, 4]
+  },
+  "MnStPaulSummitMoveStudyHouse": {
+    "rows": [
+      "04 1e 05 1d 04 04",
+      "0f 42 0f 44 44 41",
+      "42 44 44 44 01 02",
+      "06 0b 44 44 0c 0d"
+    ],
+    "display": [9, 5]
+  },
+  "MnStPaulSummitPressHouse": {
+    "rows": [
+      "04 1e 05 1d 04 04 04",
+      "0f 01 02 44 44 44 07",
+      "42 0c 0d 44 01 02 07",
+      "06 0b 44 0f 0c 0d 07"
+    ],
+    "display": [9, 5]
+  },
+  "MnStPaulTransitHeritageHouse": {
+    "rows": [
+      "04 1e 05 1d 04 04 04",
+      "0f 42 44 44 06 44 07",
+      "42 44 44 44 06 0f 07",
+      "06 0b 44 44 44 44 07"
+    ],
+    "display": [8, 4]
+  }
+}

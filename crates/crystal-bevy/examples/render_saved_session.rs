@@ -10,19 +10,27 @@ fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let pack = PathBuf::from(
         args.next()
-            .context("usage: render_saved_session PACK SAVE OUTPUT [--2d | --pair] [--walk ROUTE] [--quick-save PATH]")?,
+            .context("usage: render_saved_session PACK SAVE OUTPUT [--2d | --pair] [--walk ROUTE] [--record SECONDS] [--quick-save PATH]")?,
     );
     let save_path = PathBuf::from(args.next().context("missing SAVE")?);
     let output = PathBuf::from(args.next().context("missing OUTPUT")?);
     let mut pair = false;
     let mut two_d = false;
     let mut walk = None;
+    let mut seconds = None;
     let mut quick_save_path = None;
     while let Some(option) = args.next() {
         match option.as_str() {
             "--pair" => pair = true,
             "--2d" => two_d = true,
             "--walk" => walk = Some(args.next().context("--walk requires a route")?),
+            "--record" => {
+                seconds = Some(
+                    args.next()
+                        .context("--record requires seconds")?
+                        .parse::<u32>()?,
+                )
+            }
             "--quick-save" => {
                 quick_save_path = Some(PathBuf::from(
                     args.next().context("--quick-save requires a path")?,
@@ -32,6 +40,7 @@ fn main() -> Result<()> {
         }
     }
     anyhow::ensure!(!(two_d && pair), "--2d captures only the native 2D view");
+    anyhow::ensure!(!pair || seconds.is_none(), "record one view at a time");
     let root = AssetRoot::new(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
@@ -67,7 +76,9 @@ fn main() -> Result<()> {
         BevyShellStart::LoadSave { save_path },
         BevyShellConfig {
             voxel_view_enabled: Some(start_in_3d),
-            render_test_screenshot: Some(first),
+            render_test_screenshot: seconds.is_none().then_some(first),
+            #[cfg(not(target_arch = "wasm32"))]
+            render_test_record: seconds.map(|duration| (output, duration)),
             render_test_second_screenshot: second,
             render_test_walk: walk,
             // Explicit opt-in for authored save transactions during a review.

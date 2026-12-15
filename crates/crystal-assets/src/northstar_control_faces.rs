@@ -89,13 +89,6 @@ pub(super) fn install(pack: &mut CompiledGamePack) -> Result<()> {
             &[[29, 16], [28, 17], [29, 17]],
         ),
         (
-            "MnIceCargoBasement",
-            "MnNICEBreaker",
-            [23, 17],
-            &[[22, 16], [23, 16], [22, 17]],
-        ),
-        ("MnIceRelayFloor", "MnNICEHolding", [20, 2], &[[21, 2]]),
-        (
             "MnGrandRapidsSurveyDepot",
             "MN_GR_ARCHIVE",
             [7, 5],
@@ -108,13 +101,45 @@ pub(super) fn install(pack: &mut CompiledGamePack) -> Result<()> {
             &[[13, 7]],
         ),
     ] {
-        let mut map = pack.data.maps.get(name).context(name)?.clone();
-        check_read(&map, anchor, script)?;
-        read_faces(pack, &mut map, script, faces)?;
-        authoring::refresh_event_section(&mut map);
-        authored_town_publication::replace(pack, map)?;
+        widen_control(pack, name, anchor, script, faces)?;
+    }
+    headquarters(pack)
+}
+
+// Both the intake and Beacon are built from earlier, independent archives.
+// Apply the same switch footprints and panel addresses in either build.
+pub(super) fn headquarters(pack: &mut CompiledGamePack) -> Result<()> {
+    for (name, script, anchor, faces) in [
+        (
+            "MnIceCargoBasement",
+            "MnNICEBreaker",
+            [23, 17],
+            [[22, 16], [23, 16], [22, 17]].as_slice(),
+        ),
+        ("MnIceRelayFloor", "MnNICEHolding", [20, 2], &[[21, 2]]),
+    ] {
+        widen_control(pack, name, anchor, script, faces)?;
     }
     transfer_panels(pack)
+}
+
+fn widen_control(
+    pack: &mut CompiledGamePack,
+    name: &str,
+    anchor: [u16; 2],
+    script: &str,
+    faces: &[[u16; 2]],
+) -> Result<()> {
+    let mut map = pack
+        .data
+        .maps
+        .get(name)
+        .with_context(|| format!("missing {name}"))?
+        .clone();
+    check_read(&map, anchor, script)?;
+    read_faces(pack, &mut map, script, faces)?;
+    authoring::refresh_event_section(&mut map);
+    authored_town_publication::replace(pack, map)
 }
 
 fn check_read(map: &MapModule, at: [u16; 2], script: &str) -> Result<()> {
@@ -131,7 +156,7 @@ fn check_read(map: &MapModule, at: [u16; 2], script: &str) -> Result<()> {
     Ok(())
 }
 
-fn read_faces(
+pub(super) fn read_faces(
     pack: &CompiledGamePack,
     map: &mut MapModule,
     script: &str,

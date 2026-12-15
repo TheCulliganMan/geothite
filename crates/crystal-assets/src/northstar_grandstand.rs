@@ -1,8 +1,5 @@
 //! The Last Note, a player-paced call and response in the State Fair Grandstand.
-use std::collections::BTreeMap;
-
 use anyhow::{Context, Result, ensure};
-use serde::Deserialize;
 use serde_json::Value;
 
 use crate::authored_dialogue::{self, AuthoredDialoguePage};
@@ -15,47 +12,52 @@ const ENCORE: &str = "EVENT_MN_FAIR_ENCORE";
 const DUET: &str = "EVENT_MN_FAIR_DUET";
 const CARD: &str = "EVENT_MN_FAIR_PRIZE_CLAIMED";
 
-#[derive(Deserialize)]
-struct Story {
-    grandstand_dialogue: BTreeMap<String, BTreeMap<String, Vec<AuthoredDialoguePage>>>,
-}
-
 /// Adds the show without changing actor slots, terrain, or prize scripts.
 /// Fails on changed speaker bindings, invalid pages or occupied event names.
 pub(crate) fn apply(pack: &mut CompiledGamePack) -> Result<()> {
-    let story: Story =
+    let story: Value =
         serde_json::from_str(include_str!("../../../planning/minnesota/story.json"))?;
+    let fair = &story["grandstand_dialogue"];
+    install(pack, fair)?;
+    for name in fair.as_object().context("Grandstand rooms")?.keys() {
+        let map = pack.data.maps[name].clone();
+        northstar_story_revision::publish(pack, map)?;
+    }
+    Ok(())
+}
+
+/// Installs the show before the caller publishes the completed Fair maps.
+pub(crate) fn install(pack: &mut CompiledGamePack, fair: &Value) -> Result<()> {
     for flag in [FIDDLE, CHORUS, ENCORE, DUET] {
         northstar_lair_authoring::flag(pack, flag)?;
     }
-    for (name, lines) in story.grandstand_dialogue {
-        let mut map = pack
+    for (name, lines) in fair.as_object().context("Grandstand rooms")? {
+        let map = pack
             .data
             .maps
-            .get(&name)
-            .with_context(|| format!("missing {name}"))?
-            .clone();
-        for (label, pages) in lines {
+            .get_mut(name)
+            .with_context(|| format!("missing {name}"))?;
+        for (label, raw) in lines.as_object().context("Grandstand speakers")? {
             let new = label.starts_with("MnGrand");
             ensure!(
                 if new {
-                    !map.scripts.contains_key(&label) && !pack.data.map_scripts.contains_key(&label)
+                    !map.scripts.contains_key(label) && !pack.data.map_scripts.contains_key(label)
                 } else {
-                    map.script_text_bodies.contains_key(&label)
+                    map.script_text_bodies.contains_key(label)
                 },
                 "unexpected fair label {name}/{label}"
             );
+            let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(raw.clone())?;
             let body =
                 authored_dialogue::compile(&pages).with_context(|| format!("{name}/{label}"))?;
-            map.scripts.insert(label, body);
+            map.scripts.insert(label.clone(), body);
         }
         match name.as_str() {
-            "MnFairGrandstand" => stage(&mut map)?,
-            "MnStateFairgrounds" => crowd(&mut map)?,
+            "MnFairGrandstand" => stage(map)?,
+            "MnStateFairgrounds" => crowd(map)?,
             "MnFairBarn" | "MnFairDairy" => {}
             _ => anyhow::bail!("unexpected fair location {name}"),
         }
-        northstar_story_revision::publish(pack, map)?;
     }
     Ok(())
 }
@@ -70,19 +72,23 @@ fn add(map: &mut MapModule, label: &str, rows: Vec<Value>) -> Result<()> {
     Ok(())
 }
 
-fn speaker(map: &mut MapModule, name: &str, rows: Vec<Value>) -> Result<()> {
+// Current added repeat conversations after local battles. Keep those as
+// alternate lines without letting a battle take precedence over a show cue.
+fn replace_speaker(map: &mut MapModule, name: &str, rows: Vec<Value>) -> Result<Vec<Value>> {
     let body = map
         .scripts
         .get_mut(name)
+        .and_then(Value::as_array_mut)
         .with_context(|| format!("fair speaker {name}"))?;
     ensure!(
-        body.as_array()
-            .is_some_and(|commands| commands.as_slice()
-                == [c("jumptextfaceplayer", &[&format!("{name}Text")])]),
+        body.pop() == Some(c("jumptextfaceplayer", &[&format!("{name}Text")]))
+            && (body.is_empty()
+                || (body.len() == 2
+                    && body[0]["command"] == "checkevent"
+                    && body[1] == c("iftrue", &[&format!("{name}Visit0")]))),
         "changed speaker {name}"
     );
-    *body = Value::Array(rows);
-    Ok(())
+    Ok(std::mem::replace(body, rows))
 }
 
 fn question(text: &str, yes: &str, no: &str) -> Vec<Value> {
@@ -104,7 +110,7 @@ fn stage(map: &mut MapModule) -> Result<()> {
         ),
         ("MnFairRangeChorus", CHORUS, "SFX_SING", "MnGrandChoirAfter"),
     ] {
-        speaker(
+        let mut visits = replace_speaker(
             map,
             actor,
             vec![
@@ -121,9 +127,10 @@ fn stage(map: &mut MapModule) -> Result<()> {
                 c("end", &[]),
             ],
         )?;
-        add(map, after, vec![c("jumptext", &[&format!("{after}Text")])])?;
+        visits.push(c("jumptext", &[&format!("{after}Text")]));
+        add(map, after, visits)?;
     }
-    speaker(
+    let mut visits = replace_speaker(
         map,
         "MnFairShowHost",
         vec![
@@ -134,9 +141,11 @@ fn stage(map: &mut MapModule) -> Result<()> {
             c("iftrue", &["MnGrandCheckChoir"]),
             c("checkevent", &[CHORUS]),
             c("iftrue", &["MnGrandFindFiddle"]),
-            c("jumptext", &["MnFairShowHostText"]),
+            c("sjump", &["MnGrandWelcome"]),
         ],
     )?;
+    visits.push(c("jumptext", &["MnFairShowHostText"]));
+    add(map, "MnGrandWelcome", visits)?;
     add(
         map,
         "MnGrandFindFiddle",
@@ -270,12 +279,15 @@ fn crowd(map: &mut MapModule) -> Result<()> {
                 vec![c("jumptext", &["MnGrandKidDuetText"])],
             )?;
         }
+        let welcome = format!("{after}Before");
         rows.extend([
             c("checkevent", &[ENCORE]),
             c("iftrue", &[after]),
-            c("jumptext", &[&format!("{actor}Text")]),
+            c("sjump", &[&welcome]),
         ]);
-        speaker(map, actor, rows)?;
+        let mut visits = replace_speaker(map, actor, rows)?;
+        visits.push(c("jumptext", &[&format!("{actor}Text")]));
+        add(map, &welcome, visits)?;
         add(map, after, vec![c("jumptext", &[&format!("{after}Text")])])?;
     }
     Ok(())

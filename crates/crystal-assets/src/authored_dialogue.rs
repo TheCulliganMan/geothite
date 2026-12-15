@@ -105,6 +105,11 @@ mod tests {
             &source["current_battles"],
             &source["current_travel"],
             &source["current_calls"],
+            &source["beacon_dialogue"],
+            &source["beacon_ice_evidence"],
+            &source["beacon_fair"],
+            &source["beacon_places"],
+            &source["beacon_trails"],
         ] {
             for (map, labels) in dialogue.as_object().expect("authored dialogue maps") {
                 for (label, raw_pages) in labels.as_object().expect("dialogue labels") {

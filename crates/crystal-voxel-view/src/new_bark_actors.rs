@@ -1591,9 +1591,18 @@ fn contact_shadow() -> Mesh {
 }
 
 impl ModeledActors {
+    pub(super) fn wrists(&self, id: VisualActorId) -> Option<[Entity; 2]> {
+        self.instances.get(&id)?.person.wrists()
+    }
+
     /// The root transform already includes the model's authored stature and
     /// terrain height. Project the crown in the rig's original units.
-    pub(super) fn trainer_anchor(&self, id: VisualActorId) -> Option<(Entity, Vec3)> {
+    pub(super) fn emote_anchor(&self, id: VisualActorId) -> Option<(Entity, Vec3)> {
+        if let Some(prop) = self.props.get(&id)
+            && let Some(skin) = &prop.skin
+        {
+            return Some((prop.entity, Vec3::Y * skin.rig.neutral_bounds.1.y));
+        }
         let actor = self.instances.get(&id)?;
         Some((actor.entity, Vec3::Y * actor.person.rig.height))
     }
@@ -1660,6 +1669,7 @@ pub(crate) fn sync(
         Option<Res<crystal_render_api::VisualBattleFrame>>,
         Option<Res<crate::ReducedMotion>>,
         Option<Res<VisualPlayerAppearance>>,
+        Option<Res<crate::RescueCrew>>,
     ),
     footing: Res<TerrainRevisionCache>,
     cards: Res<ActorIdCache>,
@@ -1677,7 +1687,7 @@ pub(crate) fn sync(
         "frame.modeled_actors",
         || serde_json::json!({"map":frame.map_id.as_ref()}),
     );
-    let (surf_rider, traversal, dimensions, _destination, battle, reduced, appearance) =
+    let (surf_rider, traversal, dimensions, _destination, battle, reduced, appearance, crew) =
         presentation;
     let reduce_motion = reduced.is_some_and(|r| r.0);
     let regional = frame.map_id.starts_with("Mn");
@@ -2624,10 +2634,13 @@ pub(crate) fn sync(
                         .sample(&previous, &instance.motion, time.delta_secs())
                 };
                 let action = person.trainer_pose.and_then(|pose| pose.town);
+                let grip = crew.as_deref().and_then(|crew| crew.grip(actor.id));
                 let resample = sample.is_none()
                     || sample != instance.last_idle_sample
+                    || grip != person.grip
                     || action.is_some() != instance.carried.is_some();
                 if resample {
+                    person.grip = grip;
                     person.update(
                         phase,
                         instance.motion.walk_weight * (1.0 - hop_weight),

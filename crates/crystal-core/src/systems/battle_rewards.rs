@@ -635,9 +635,35 @@ fn reset_trainer_reward_participants(state: &mut GameState, active_index: usize)
     }
 }
 
+/// How a trainer win affects a partner already above the defeated foe's level.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TrainerExperience {
+    /// Pay normal trainer awards at every level.
+    Standard,
+    /// Halve each partner's share per level ahead, up to four halvings.
+    Diminishing,
+}
+
+impl TrainerExperience {
+    /// Adjusts one recipient's share before trade and Lucky Egg bonuses.
+    /// Positive shares always pay at least one point.
+    pub fn award(self, share: i32, level: u8, defeated_level: u8) -> i32 {
+        if self == Self::Standard || share <= 0 {
+            return share;
+        }
+        let lead = level.saturating_sub(defeated_level).min(4);
+        (share >> lead).max(1)
+    }
+}
+
+/// Grants trainer rewards once per defeated foe, including shared experience.
+///
+/// # Errors
+/// Returns an error if the active battle, party, reward data or level-up is invalid.
 pub fn claim_active_trainer_battle_rewards(
     state: &mut GameState,
     rules: &BattleRewardRules,
+    experience: TrainerExperience,
     species: &BTreeMap<String, PokemonSpecies>,
     moves: &BTreeMap<String, Move>,
     learnsets: &SpeciesLearnsets,
@@ -771,6 +797,7 @@ pub fn claim_active_trainer_battle_rewards(
                 .ok_or(ActiveBattlePartyError::EmptyPartySlot {
                     index: participant_index,
                 })?;
+            let award = experience.award(participant_experience, participant.level, enemy.level);
             apply_battle_rewards_with_experience(
                 rules,
                 participant,
@@ -784,7 +811,7 @@ pub fn claim_active_trainer_battle_rewards(
                 time_of_day,
                 false,
                 participant_traded,
-                participant_experience,
+                award,
                 stat_experience_divisor,
             )?
         };
@@ -835,6 +862,12 @@ pub fn claim_active_trainer_battle_rewards(
         let Some(holder) = state.storage.party.pokemon[share_index].as_mut() else {
             continue;
         };
+        let share = if automatic_share {
+            participant_experience / exp_share_divisor
+        } else {
+            split_experience_award(rules, &enemy, exp_share_divisor, true)?
+        };
+        let award = experience.award(share, holder.level, enemy.level);
         let share_outcome = apply_battle_rewards_with_experience(
             rules,
             holder,
@@ -848,11 +881,7 @@ pub fn claim_active_trainer_battle_rewards(
             time_of_day,
             false,
             holder_traded,
-            if automatic_share {
-                split_experience_award(rules, &enemy, 1, true)? / exp_share_divisor
-            } else {
-                split_experience_award(rules, &enemy, exp_share_divisor, true)?
-            },
+            award,
             exp_share_divisor,
         )?;
         if share_outcome.level_after > share_outcome.level_before {
@@ -2970,6 +2999,25 @@ mod tests {
     }
 
     #[test]
+    fn beacon_training_keeps_full_awards_for_partners_catching_up() {
+        let training = TrainerExperience::Diminishing;
+        for (level, expected) in [
+            (40, 97),
+            (44, 97),
+            (45, 48),
+            (46, 24),
+            (47, 12),
+            (48, 6),
+            (99, 6),
+        ] {
+            assert_eq!(training.award(97, level, 44), expected);
+            assert_eq!(TrainerExperience::Standard.award(97, level, 44), 97);
+        }
+        assert_eq!(training.award(1, 99, 44), 1);
+        assert_eq!(training.award(0, 99, 44), 0);
+    }
+
+    #[test]
     fn active_trainer_battle_rewards_follow_party_slot_order_and_commit_enemy() {
         let growth_rates = crystal_growth_rate_catalog_for_tests();
         let mut player = Pokemon::new_for_tests(
@@ -3063,9 +3111,39 @@ mod tests {
         unheld.item = None;
         minnesota_state.storage.party.pokemon[3] = Some(unheld);
         minnesota_state.storage.party.pokemon[2] = Some(bench);
+        let mut training_state = minnesota_state.clone();
+        let partner = training_state.storage.party.pokemon[2]
+            .as_mut()
+            .expect("training partner");
+        partner.level = 5;
+        partner.experience = 125;
+        let training = claim_active_trainer_battle_rewards(
+            &mut training_state,
+            &reward_rules(),
+            TrainerExperience::Diminishing,
+            &species,
+            &moves,
+            &learnsets,
+            &growth_rates,
+            &evolutions,
+            &battle_stat_multipliers(),
+            level_up_happiness(),
+            TimeOfDay::Day,
+        )
+        .expect("claim separate trainer awards for each recipient");
+        assert_eq!(
+            training
+                .recipient_outcomes
+                .iter()
+                .map(|recipient| (recipient.party_index, recipient.experience_awarded))
+                .collect::<Vec<_>>(),
+            vec![(1, 6), (0, 6), (2, 97), (3, 3)]
+        );
+        assert_eq!(training.recipient_outcomes[2].level_after, 6);
         let minnesota_outcome = claim_active_trainer_battle_rewards(
             &mut minnesota_state,
             &reward_rules(),
+            TrainerExperience::Standard,
             &species,
             &moves,
             &learnsets,
@@ -3097,6 +3175,7 @@ mod tests {
         let tower_outcome = claim_active_trainer_battle_rewards(
             &mut tower_state,
             &reward_rules(),
+            TrainerExperience::Standard,
             &species,
             &moves,
             &learnsets,
@@ -3120,6 +3199,7 @@ mod tests {
         let outcome = claim_active_trainer_battle_rewards(
             &mut state,
             &reward_rules(),
+            TrainerExperience::Standard,
             &species,
             &moves,
             &learnsets,
@@ -3260,6 +3340,7 @@ mod tests {
         let outcome = claim_active_trainer_battle_rewards(
             &mut state,
             &reward_rules(),
+            TrainerExperience::Standard,
             &species,
             &BTreeMap::new(),
             &learnsets,
@@ -3294,6 +3375,7 @@ mod tests {
         let final_outcome = claim_active_trainer_battle_rewards(
             &mut state,
             &reward_rules(),
+            TrainerExperience::Standard,
             &species,
             &BTreeMap::new(),
             &learnsets,
@@ -3389,6 +3471,7 @@ mod tests {
         let outcome = claim_active_trainer_battle_rewards(
             &mut state,
             &reward_rules(),
+            TrainerExperience::Standard,
             &species,
             &BTreeMap::new(),
             &learnsets,

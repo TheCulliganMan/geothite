@@ -8,8 +8,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{Context, Result};
 use crystal_assets::{AssetRoot, northstar_friend};
 use crystal_core::save::{SaveModpackIdentity, write_save_game_for_modpack};
-use crystal_core::state::OverworldMemory;
+use crystal_core::state::{GameState, OverworldMemory};
 use crystal_core::systems::field_moves::{CANOE_ACTIVE_MEMORY, CANOE_ITEM};
+use crystal_core::world::collision;
 use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::movement::MovementMode;
 use crystal_core::world::session;
@@ -273,6 +274,102 @@ fn daybreak_resumes_screen_door_morning_at_home_with_pending_audio() -> Result<(
 }
 
 #[test]
+#[ignore = "requires matching CRYSTAL_CURRENT_TARGET and CRYSTAL_BEACON_TARGET archives"]
+fn beacon_preserves_current_checkpoints_and_pending_music() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_CURRENT_TARGET")?;
+    let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
+    let sources = crystal_runtime::compatible_save_sources(&target)?;
+    assert_eq!(sources[8].modpack_hash, parent.modpack().hash());
+    resume_lodge_checkpoint(&parent, assets, target)
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_BEACON_V1 and CRYSTAL_BEACON_TARGET archives"]
+fn beacon_prefers_original_beacon_checkpoints_over_returning_current() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_BEACON_V1")?;
+    let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
+    let sources = crystal_runtime::compatible_save_sources(&target)?;
+    assert_eq!(sources[6].modpack_hash, parent.modpack().hash());
+    resume_lodge_checkpoint(&parent, assets, target)
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_BEACON_V2 and CRYSTAL_BEACON_TARGET archives"]
+fn beacon_preserves_the_v2_international_falls_road_checkpoint() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_BEACON_V2")?;
+    let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
+    let sources = crystal_runtime::compatible_save_sources(&target)?;
+    assert_eq!(sources[4].modpack_hash, parent.modpack().hash());
+    let map = "MnInternationalFalls";
+    let tile = TilePosition::new(20, 19);
+    let old = &parent.data().maps[map];
+    let index = usize::try_from(tile.y / 2)? * usize::from(old.attributes.width)
+        + usize::try_from(tile.x / 2)?;
+    assert_ne!(old.blocks[index], target.data().maps[map].blocks[index]);
+    resume_music_checkpoint(&parent, assets, target, map, tile, "MUSIC_MN_RIVER_LIGHTS")
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_BEACON_V3 and CRYSTAL_BEACON_TARGET archives"]
+fn beacon_keeps_the_v3_ice_workshop_open_on_continue() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_BEACON_V3")?;
+    let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
+    let sources = crystal_runtime::compatible_save_sources(&target)?;
+    assert_eq!(sources[2].modpack_hash, parent.modpack().hash());
+    resume_open_workshop(parent, assets, target)
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_BEACON_V4 and CRYSTAL_BEACON_TARGET archives"]
+fn beacon_prefers_v4_and_keeps_the_ice_workshop_open_on_continue() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_BEACON_V4")?;
+    let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
+    check_sources(&parent, &target)?;
+    resume_open_workshop(parent, assets, target)
+}
+
+fn resume_open_workshop(
+    parent: CrystalRuntime,
+    assets: AssetRoot,
+    target: CrystalRuntime,
+) -> Result<()> {
+    let map = "MnIceMaintenance";
+    let tile = TilePosition::new(13, 7);
+    let (mut state, mut room) = parent.data().start_overworld_session_at_runtime_tile(
+        map,
+        tile,
+        &parent.audio().music_ids(),
+    )?;
+    for flag in [
+        "EVENT_MN_ICE_HQ_CARD_RECEIVED",
+        "EVENT_MN_ICE_HQ_DOOR_WORKSHOP",
+    ] {
+        state.flags.set_event_flag(flag, true)?;
+    }
+    assert!(
+        state
+            .bag
+            .add_item(parent.data().item("CARD_KEY")?, 1)
+            .map_err(anyhow::Error::msg)?
+    );
+    // Save the actual open shutter after the tile callback finishes.
+    parent
+        .data()
+        .apply_map_setup_callbacks(&mut state, &mut room, map, "MAPSETUP_CONTINUE")?;
+    assert_eq!(state.map_block_overrides[map][&(7, 3)], 7);
+    state.script_runtime.control_events.clear();
+    let resumed = copy_music_checkpoint(&parent, assets, target, state, "MUSIC_MN_COLD_STORAGE")?;
+    let room = resumed.session().overworld();
+    assert_eq!(room.map.name, map);
+    assert_eq!(room.player.tile, tile);
+    let shutter =
+        collision::sample_collision(&room.map, &room.tileset, tile.moved(Direction::Right))
+            .context("workshop threshold")?;
+    assert_eq!(shutter.permission, collision::permissions::FLOOR);
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires matching CRYSTAL_CURRENT_PARENT and CRYSTAL_CURRENT_TARGET archives"]
 fn current_preserves_daybreak_progress_and_avoids_new_visitors() -> Result<()> {
     let (_, parent) = load("CRYSTAL_CURRENT_PARENT")?;
@@ -410,12 +507,6 @@ fn resume_music_checkpoint(
         );
     }
 
-    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let root = env::temp_dir().join(format!("music-{}-{nonce}", std::process::id()));
-    fs::create_dir(&root)?;
-    let slots = TemporarySlots(root);
-    let previous = slots.0.join("parent.crystalsave");
-    let destination = slots.0.join("target.crystalsave");
     let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
         map,
         tile,
@@ -425,6 +516,48 @@ fn resume_music_checkpoint(
         state.script_runtime.current_music.as_deref(),
         parent.data().map_music(map)?
     );
+    if let Some(version) = parent.modpack().id().split('+').find(|&id| {
+        matches!(
+            id,
+            northstar_friend::BEACON_V1 | northstar_friend::BEACON_V2
+        )
+    }) {
+        // Start with an idle checkpoint after the town's Fly callback.
+        if version == northstar_friend::BEACON_V2 {
+            state.script_runtime.control_events.clear();
+            state
+                .script_runtime
+                .named_buffers
+                .insert("VAR_MN_PARTNER_CELL".into(), "FIREFLY".into());
+        }
+        // An original Beacon save can have earned credits without nicknames.
+        for flag in [
+            "EVENT_MN_PARTNER_CELL",
+            "EVENT_MN_PARTNER_ROPE",
+            "EVENT_MN_FAIR_GAME_PENDING",
+            "EVENT_MN_FAIR_BARN_STAMP",
+            "EVENT_MN_FAIR_MIDWAY_STAMP",
+        ] {
+            state.flags.set_event_flag(flag, true)?;
+        }
+    }
+    copy_music_checkpoint(parent, assets, target, state, music)?;
+    Ok(())
+}
+
+fn copy_music_checkpoint(
+    parent: &CrystalRuntime,
+    assets: AssetRoot,
+    target: CrystalRuntime,
+    mut state: GameState,
+    music: &str,
+) -> Result<RuntimeGameShell> {
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let root = env::temp_dir().join(format!("music-{}-{nonce}", std::process::id()));
+    fs::create_dir(&root)?;
+    let slots = TemporarySlots(root);
+    let previous = slots.0.join("parent.crystalsave");
+    let destination = slots.0.join("target.crystalsave");
     state.script_runtime.waiting_for_sound_effect = true;
     parent.save_game(&previous, state)?;
     let before = fs::read(&previous)?;
@@ -452,7 +585,7 @@ fn resume_music_checkpoint(
     let resumed = RuntimeGameShell::resume_from_save(assets, target, &destination)?;
     assert_eq!(resumed.current_music_id(), Some(music));
     assert_eq!(fs::read(&previous)?, before);
-    Ok(())
+    Ok(resumed)
 }
 
 #[test]

@@ -5,7 +5,7 @@ use crystal_core::models::bag::{Bag, ITEM_POCKET_CAPACITY, MAX_ITEM_STACK};
 use crystal_runtime::RuntimeGameShell;
 
 use super::Answer::{Back, Menu, YesNo};
-use super::{Answer, earned, place, scene, set, shell};
+use super::{Answer, earned, place, scene, set, shell, shell_for};
 
 const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
 
@@ -50,6 +50,94 @@ fn retry_gift(
     assert_eq!(scene(shell, map, source, &[])?, [gift.repeat]);
     let item = shell.runtime().data().item(gift.item)?;
     assert_eq!(shell.session().state().bag.quantity(item), 1);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_BEACON_TARGET"]
+fn beacon_lake_prizes_wait_for_space_and_keep_the_original_receipts() -> Result<()> {
+    let mut shell = shell_for("CRYSTAL_BEACON_TARGET")?;
+    let lake = "MnLeechLake";
+    place(
+        &mut shell,
+        lake,
+        &["EVENT_MN_LOON_NORTH", "EVENT_MN_LOON_ISLAND"],
+    )?;
+    retry_gift(
+        &mut shell,
+        lake,
+        "MnLoonListener",
+        &[Menu(1, "ONE AND AN ECHO")],
+        Gift {
+            item: "BRIGHTPOWDER",
+            receipt: "EVENT_MN_LOON_CHARM",
+            grant: "MnLoonCharm",
+            repeat: "MnLoonTogetherText",
+        },
+    )?;
+    let lake = "MnMilleLacs";
+    place(
+        &mut shell,
+        lake,
+        &[
+            "EVENT_MN_LAKE_DERBY",
+            "EVENT_MN_LAKE_KEYPOUT",
+            "EVENT_MN_LAKE_CRAPPELLER",
+        ],
+    )?;
+    retry_gift(
+        &mut shell,
+        lake,
+        "MnLakeJudge",
+        &[],
+        Gift {
+            item: "FOCUS_BAND",
+            receipt: "EVENT_MN_LAKE_PRIZE",
+            grant: "MnLakeAward",
+            repeat: "MnLakeLowText",
+        },
+    )
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_BEACON_TARGET"]
+fn beacon_fisher_names_only_missing_carvings_and_reveals_dads_notes() -> Result<()> {
+    const ITASCA: &str = "EVENT_MN_CANOE_ITASCA";
+    const MILLE: &str = "EVENT_MN_CANOE_MILLE";
+    const LENS: &str = "EVENT_MN_CANOE_LENS";
+    const PIER: &str = "MnBemidji";
+    const FISHER: &str = "MN_BEMIDJI_PIER_FISHERFieldHM";
+    let mut shell = shell_for("CRYSTAL_BEACON_TARGET")?;
+    for (flags, page) in [
+        (&[][..], "MnCanoeFindBothText"),
+        (&[ITASCA], "MnCanoeFindMilleText"),
+        (&[MILLE], "MnCanoeFindItascaText"),
+        (&[ITASCA, MILLE], "MnCanoeLensText"),
+    ] {
+        place(&mut shell, PIER, flags)?;
+        let mut bag = Bag::default();
+        ensure!(
+            bag.add_item(shell.runtime().data().item("HM_WHIRLPOOL")?, 1)
+                .map_err(anyhow::Error::msg)?
+        );
+        shell.session_mut().state_mut().bag = bag;
+        assert_eq!(scene(&mut shell, PIER, FISHER, &[])?, [page]);
+        assert_eq!(earned(&shell, LENS)?, flags.len() == 2);
+    }
+    assert_eq!(scene(&mut shell, PIER, FISHER, &[])?, ["MnCanoeHomeText"]);
+    let lens = shell.runtime().data().item("SCOPE_LENS")?;
+    assert_eq!(shell.session().state().bag.quantity(lens), 1);
+    for (map, rock) in [
+        ("MnLakeItasca", "MnCanoeItasca"),
+        ("MnMilleLacs", "MnCanoeMille"),
+    ] {
+        place(&mut shell, map, &[ITASCA, MILLE])?;
+        let pages = scene(&mut shell, map, rock, &[])?;
+        assert_eq!(pages.last(), Some(&format!("{rock}BothText")));
+        set(&mut shell, LENS)?;
+        let pages = scene(&mut shell, map, rock, &[])?;
+        assert_eq!(pages.last(), Some(&format!("{rock}DoneText")));
+    }
     Ok(())
 }
 

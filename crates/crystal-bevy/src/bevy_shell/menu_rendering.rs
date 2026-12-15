@@ -5494,6 +5494,7 @@ fn render_playfield(
                 .insert(object_id.clone(), *tile);
         }
     }
+    let shiny_partner_index = northstar_rescue::stage(&mut snapshot, &runtime_shell);
     tileset_art.selected_window_frame_id = textbox_frame_id(snapshot.trainer.options.frame);
     tileset_art.northstar_windows.active = minnesota_map_active(&snapshot);
     if rendered
@@ -7504,9 +7505,10 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                 &snapshot.script_events.variable_sprites,
                 &snapshot.presentation.menu_icons,
             );
-            if resident
+            if (resident
                 .and_then(|resident| resident.pokemon.as_ref())
                 .is_some_and(visible_pokemon_is_shiny)
+                || shiny_partner_index == Some(index))
                 && let Some(shiny) = pokemon_overworld_art::shiny_variant(&sprite_id)
             {
                 sprite_id = shiny;

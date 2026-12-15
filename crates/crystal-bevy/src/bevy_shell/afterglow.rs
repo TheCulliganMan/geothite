@@ -1,5 +1,7 @@
 //! Input-paced midway games in the Fair Passport. The current puzzle lives
 //! only on its journal page. Ribbons are ordinary, persistent story events.
+pub(super) mod slide;
+
 use std::collections::BTreeSet;
 
 use anyhow::Result;
@@ -133,6 +135,10 @@ pub(super) fn cross(cell: u8) -> u16 {
     mask
 }
 
+pub(super) fn roast_counts(cursor: u8, raw: u16) -> (u32, u32) {
+    (9 - raw.count_ones(), 9 - (raw ^ cross(cursor)).count_ones())
+}
+
 pub(super) fn fences(gold: bool) -> [u8; 8] {
     if gold {
         [3, 9, 14, 20, 24, 26, 31, 37]
@@ -158,8 +164,12 @@ pub(super) fn target(gold: bool, taken: u8) -> (&'static str, i16, i16) {
     SIGHTS[usize::from(gold) * 3 + usize::from(taken)]
 }
 
+pub(super) fn focused(dx: i16, dy: i16) -> bool {
+    dx.abs() <= 8 && dy.abs() <= 8
+}
+
 pub(super) fn aim(dx: i16, dy: i16) -> &'static str {
-    if dx.abs() <= 8 && dy.abs() <= 8 {
+    if focused(dx, dy) {
         "IN FRAME"
     } else if dx.abs() > dy.abs() {
         if dx < 0 { "LEFT" } else { "RIGHT" }
@@ -220,27 +230,13 @@ impl Game {
                     self.moves = 0;
                     return;
                 }
-                let mut x = i16::from(*at % 8);
-                let mut y = i16::from(*at / 8);
-                let before = *at;
-                while (dx != 0 || dy != 0)
-                    && (0..8).contains(&(x + dx))
-                    && (0..5).contains(&(y + dy))
-                {
-                    let next = (x + dx + 8 * (y + dy)) as u8;
-                    if fences(self.gold).contains(&next) {
-                        break;
-                    }
-                    *at = next;
-                    *feed &= !(1u64 << next);
-                    x += dx;
-                    y += dy;
-                }
-                if *at != before {
+                if let Some(path) = slide::trace(*at, self.gold, key) {
+                    *at = path.stop;
+                    *feed &= !path.tiles;
                     self.moves = self.moves.saturating_add(1);
-                }
-                if *feed == 0 {
-                    self.round = Round::Photo;
+                    if *feed == 0 {
+                        self.round = Round::Photo;
+                    }
                 }
             }
             Round::Lens { x, y, taken, miss } => {
@@ -250,7 +246,7 @@ impl Game {
                 if key == A {
                     self.moves = self.moves.saturating_add(1);
                     let (_, tx, ty) = target(self.gold, *taken);
-                    if (tx - *x).abs() <= 8 && (ty - *y).abs() <= 8 {
+                    if focused(tx - *x, ty - *y) {
                         *taken += 1;
                         if *taken == 3 {
                             self.round = Round::Photo;
@@ -299,17 +295,24 @@ impl Game {
                 lines.push("UP/DOWN PICK   LEFT/RIGHT COURSE   A PLAY".into());
             }
             Round::Grill { cursor, raw } => {
-                lines.push("A TURNS A PLUS. MAKE ALL CORN GOLD.".into());
+                let (gold, next) = roast_counts(cursor, raw);
+                lines.push(format!("GOLD {gold}/9  NEXT {next}/9"));
+                lines.push("A FLIPS + TO GOLD AND - TO RAW.".into());
+                let flip = cross(cursor);
                 for y in 0..3 {
                     lines.push(
                         (0..3)
                             .map(|x| {
                                 let i = x + 3 * y;
-                                format!(
-                                    "{}{}",
-                                    if cursor == i { ">" } else { " " },
-                                    if raw & (1 << i) != 0 { "RAW" } else { "GOLD" }
-                                )
+                                let selected = if cursor == i { '>' } else { ' ' };
+                                let uncooked = raw & (1 << i) != 0;
+                                let mark = match (flip & (1 << i) != 0, uncooked) {
+                                    (true, true) => '+',
+                                    (true, false) => '-',
+                                    (false, _) => ' ',
+                                };
+                                let ear = if uncooked { "RAW" } else { "GOLD" };
+                                format!("{selected}{mark}{ear:<4}")
                             })
                             .collect::<Vec<_>>()
                             .join(" "),
@@ -317,6 +320,7 @@ impl Game {
                 }
             }
             Round::Slide { at, feed } => {
+                lines.push(slide::hint(at, feed, self.gold));
                 lines.push("SLIDE TO ALL HAY. # FENCE, O OATLET, + HAY. A RESET".into());
                 for y in 0..5 {
                     lines.push(
@@ -344,11 +348,16 @@ impl Game {
                     taken + 1,
                     aim(tx - x, ty - y)
                 ));
-                if miss {
+                if focused(tx - x, ty - y) {
+                    lines.push("FOCUS LOCKED. PRESS A.".into());
+                } else if miss {
                     lines.push("MISSED. TRY AGAIN.".into());
                 }
             }
             Round::Photo => {
+                if self.booth == Booth::Sky {
+                    lines.push("3/3 PHOTOS IN FOCUS".into());
+                }
                 lines.push("RIBBON WON / PHOTO ALBUM".into());
                 lines.push(next_stop(marks).into());
             }
@@ -453,7 +462,65 @@ pub(super) fn handle(shell: &mut BevyRuntimeShell, key: GameButton) -> Result<bo
 mod tests {
     use crystal_core::input::GameButton::{A, Down, Left, Right, Up};
 
-    use super::{Booth, Game, Round, SIGHTS, aim};
+    use super::{Booth, Game, Round, SIGHTS, aim, roast_counts};
+
+    #[test]
+    fn grill_preview_matches_the_next_board_for_every_handle() {
+        for cursor in 0..9 {
+            for raw in 1..512 {
+                let mut game = Game {
+                    booth: Booth::Roast,
+                    gold: false,
+                    round: Round::Grill { cursor, raw },
+                    moves: 0,
+                };
+                let (_, next) = roast_counts(cursor, raw);
+                game.play(A);
+                assert_eq!(game.moves, 1);
+                match game.round {
+                    Round::Photo => assert_eq!(next, 9),
+                    Round::Grill { raw, .. } => assert_eq!(9 - raw.count_ones(), next),
+                    _ => panic!("leaving the grill without a photo"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn lens_shutter_accepts_exactly_the_focus_box() {
+        for (index, &(name, tx, ty)) in SIGHTS.iter().enumerate() {
+            let taken = (index % 3) as u8;
+            for x in (80..=304).step_by(8) {
+                for y in (40..=120).step_by(8) {
+                    let mut game = Game {
+                        booth: Booth::Sky,
+                        gold: index >= 3,
+                        round: Round::Lens {
+                            x,
+                            y,
+                            taken,
+                            miss: false,
+                        },
+                        moves: 0,
+                    };
+                    let lock = (tx - x).abs() <= 8 && (ty - y).abs() <= 8;
+                    assert_eq!(game.lines(&[]).join(" ").contains("FOCUS LOCKED"), lock);
+                    game.play(A);
+                    let expected = if lock && taken == 2 {
+                        Round::Photo
+                    } else {
+                        Round::Lens {
+                            x,
+                            y,
+                            taken: taken + u8::from(lock),
+                            miss: !lock,
+                        }
+                    };
+                    assert_eq!(game.round, expected, "{name} at ({x}, {y})");
+                }
+            }
+        }
+    }
 
     #[test]
     fn afterglow_gold_corn_and_camera_have_playable_solutions() {

@@ -219,53 +219,62 @@ class Review:
     def games(self):
         fixture = self.fixture("fresh", "games")
         c, active, errors = self.open(fixture, "games")
-        def wait(frames=120):
-            c.call("hold_button", button="select", frames=frames)
         def display():
             return [row["text"] for row in c.observe()["structuredContent"]["dialogue"]]
-
-        def play(button):
-            c.press(button)
-            wait()
 
         try:
             self.enter(c)
             walk(c, self.pack, (3, 9)); c.press("left"); c.press("a"); finish(c)
-            walk(c, self.pack, (5, 6)); c.press("right"); play("a")
-            assert display() == ["SLOT MACHINE", "COINS 0020", "BET 3 PAY 0000", "BET 3"]
-            play("a")
-            assert display() == ["SLOT MACHINE", "COINS 0017", "BET 3 PAY 0000", "PRESS A"]
-            for _ in range(3):
-                play("a")
-            for _ in range(10):
-                wait()
+            walk(c, self.pack, (5, 6)); c.press("right"); c.press("a")
+            assert display()[0] == "SLOTS  COINS 20  BET 3", display()
+            c.press("select")
+            assert "> SLOTS" in "\n".join(display())
+            for direction, table in (
+                ("down", "BLACKJACK"), ("right", "LUCKY DICE"),
+                ("up", "ROULETTE"), ("right", "CARD FLIP"),
+                ("down", "DRAW POKER"), ("right", "HIGH LOW"),
+                ("up", "BACCARAT"), ("right", "SLOTS"),
+            ):
+                c.press(direction)
+                assert f"> {table}" in "\n".join(display())
+            c.press("a")
+            c.press("a")
+            for reel in (1, 2, 3):
+                rows = display()
+                assert rows[0] == "SLOTS  COINS 17  BET 3", rows
+                assert f"REEL {reel} OF 3" in rows[-2] and rows[-1] == "A STOP REEL", rows
+                c.press("a")
             slot_result = display()
-            slot_coins = int(slot_result[1].removeprefix("COINS "))
+            slot_coins = int(slot_result[0].split()[2])
             slot_payout = slot_coins - 17
             assert slot_payout in (0, 6, 8, 10, 15, 50, 300), slot_result
-            assert slot_result[-1] == (f"WIN {slot_payout}" if slot_payout else "DARN"), slot_result
-            play("a")
-            assert display()[-1] == "PLAY AGAIN?"
-            play("b"); finish(c)
+            expected = f"WIN {slot_payout}" if slot_payout else "NO MATCH"
+            assert expected in slot_result[-2] and slot_result[-1] == "A CONTINUE", slot_result
+            c.press("a")
+            assert "PLAY AGAIN?" in display()[-2]
+            c.press("b"); finish(c)
             c.at(ROOM, 5, 6)
             walk(c, self.pack, (14, 6))
             # The native client writes its autosave after control returns to the map.
             state = self.inspect(active)
             assert state["coins"] == slot_coins, state
-            c.press("left"); play("a")
-            assert display() == ["CARD FLIP", f"COINS {slot_coins:04} PAY 00", "PLAY WITH THREE", "COINS?"]
-            play("a")
-            assert display() == ["CARD FLIP", f"COINS {slot_coins-3:04} PAY 00", "CHOOSE A CARD."]
-            play("a")
-            assert display()[-1] == "PLACE YOUR BET."
-            # The native top-row group wager covers half the deck and pays six.
-            play("up"); play("up"); play("a")
-            for _ in range(10):
-                wait()
+            c.press("left"); c.press("a")
+            assert display()[0] == f"Card Flip. {slot_coins} coins.", display()
+            assert "Deal 3 coins" in display()[-2]
+            c.press("a")
+            assert display()[0] == f"Card Flip. {slot_coins-3} coins.", display()
+            c.press("right")
+            assert "RIGHT card." in display()
+            c.press("a")
+            # The top row covers both red suits. No animation wait is needed.
+            c.press("up"); c.press("up")
+            assert "RED pays 6" in "\n".join(display())
+            c.press("a")
             card_result = display()
-            play("a")
-            assert display()[-2:] == ["WANT TO PLAY", "AGAIN?"]
-            play("b"); finish(c)
+            assert card_result[-1] == "A CONTINUE", card_result
+            c.press("a")
+            assert "Deal 3 coins" in display()[-2]
+            c.press("b"); finish(c)
             c.at(ROOM, 14, 6)
             c.move("down")
             c.at(ROOM, 14, 7)
@@ -275,7 +284,7 @@ class Review:
             assert sum(cards["discard_pile"]) == 1, cards
             payout = 6 if cards["face_up_card"] & 3 < 2 else 0
             assert state["coins"] == slot_coins - 3 + payout, state
-            assert card_result[-1] == ("YEAH!" if payout else "DARN…"), card_result
+            assert ("WIN 6" if payout else "NO MATCH") in card_result[-2], card_result
         finally:
             self.close(c, errors)
         self.passed("slots stake, three reel stops and result; Card Flip stake, reveal and result; quit to movement",

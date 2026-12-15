@@ -1199,6 +1199,16 @@ impl RuntimeGameShell {
                 .then_some(RuntimeCompiledScriptBoundary::ScriptMovement)
             })
             .or_else(|| {
+                matches!(
+                    &mutation.result,
+                    RuntimeMutationResult::SpecialRoutineApplied(SpecialRoutineOutcome {
+                        effect: SpecialRoutineEffect::FairRingToss,
+                        ..
+                    })
+                )
+                .then_some(RuntimeCompiledScriptBoundary::FairRingToss)
+            })
+            .or_else(|| {
                 if let RuntimeMutationResult::ScriptRuntimeApplied(
                     _,
                     crate::core::systems::script_runtime::ScriptRuntimeOutcome::PhoneCallasmPresentation {

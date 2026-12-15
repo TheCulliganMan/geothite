@@ -6,6 +6,12 @@ mod afterglow_games;
 mod afterglow_story;
 #[path = "tests/badge_trails.rs"]
 mod badge_trails;
+#[path = "tests/beacon_hall.rs"]
+mod beacon_hall;
+#[path = "tests/beacon_rescues.rs"]
+mod beacon_rescues;
+#[path = "tests/beacon_trainer.rs"]
+mod beacon_trainer;
 #[path = "tests/brainerd_guide.rs"]
 mod brainerd_guide;
 #[cfg(feature = "fullscreen-scaling")]

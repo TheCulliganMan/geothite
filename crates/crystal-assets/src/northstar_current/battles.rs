@@ -27,6 +27,13 @@ pub(super) fn install(pack: &mut CompiledGamePack, root: &Path, pages: &Value) -
         .get_mut("MnMinneapolis")
         .context("park witness")?;
     dialogue(park, pages)?;
+    install_teams(pack, plans(root)?)
+}
+
+pub(super) fn install_teams(
+    pack: &mut CompiledGamePack,
+    teams: BTreeMap<String, Vec<AuthoredMember>>,
+) -> Result<()> {
     let roster = RegionalRoster::current()?;
     let mut bound = BTreeSet::new();
     for room in pack.data.maps.values().filter(|m| m.id.starts_with("Mn")) {
@@ -38,7 +45,7 @@ pub(super) fn install(pack: &mut CompiledGamePack, root: &Path, pages: &Value) -
         }
     }
 
-    for (id, design) in plans(root)? {
+    for (id, design) in teams {
         ensure!(
             id.starts_with("MN_") && bound.contains(id.as_str()),
             "unbound regional trainer {id}"

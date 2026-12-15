@@ -3680,6 +3680,11 @@ impl GameDataSet {
                 .variables
                 .insert(variable.clone(), count.to_string());
         }
+        if command.command == "readvar"
+            && let Some(variable) = command.target.as_deref()
+        {
+            crate::minnesota_runtime_policy::field_partner::read(state, variable);
+        }
         core_apply_script_variable_command(state, command, time_of_day)
             .map_err(|error| anyhow::anyhow!("apply script variable command: {error:?}"))
     }

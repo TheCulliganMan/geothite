@@ -1,4 +1,5 @@
 fn advance_visible_card_flip_animation(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    let local = casino::in_corner(runtime_shell);
     let animation = runtime_shell
         .visible_card_flip
         .as_ref()
@@ -24,8 +25,28 @@ fn advance_visible_card_flip_animation(runtime_shell: &mut BevyRuntimeShell) -> 
         }
         VisibleCardFlipAnimation::WaitReveal => {
             if visible_wait_sfx_finished(runtime_shell) {
-                reveal_visible_card_flip(runtime_shell)?;
+                if local {
+                    runtime_shell.visible_card_flip.as_mut().expect("open table").animation =
+                        VisibleCardFlipAnimation::Turn { frame: 0 };
+                    mark_runtime_snapshot_dirty(runtime_shell);
+                } else {
+                    reveal_visible_card_flip(runtime_shell)?;
+                }
             }
+            return Ok(());
+        }
+        VisibleCardFlipAnimation::Turn { frame } => {
+            // Commit at the edge-on frame, before painting the face.
+            if frame == 11 {
+                return reveal_visible_card_flip(runtime_shell);
+            }
+            let game = runtime_shell.visible_card_flip.as_mut().expect("open table");
+            game.animation = if frame == 23 {
+                VisibleCardFlipAnimation::WaitResult { payout: game.payout }
+            } else {
+                VisibleCardFlipAnimation::Turn { frame: frame + 1 }
+            };
+            mark_runtime_snapshot_dirty(runtime_shell);
             return Ok(());
         }
         VisibleCardFlipAnimation::WaitResult { payout } => {
@@ -124,6 +145,7 @@ fn advance_visible_card_flip_animation(runtime_shell: &mut BevyRuntimeShell) -> 
             };
             sound = Some("SFX_KINESIS");
         }
+        VisibleCardFlipAnimation::Cycle { .. } if local => return Ok(()),
         VisibleCardFlipAnimation::Cycle {
             frames_until_toggle,
         } if frames_until_toggle > 1 => {
@@ -150,6 +172,7 @@ fn advance_visible_card_flip_animation(runtime_shell: &mut BevyRuntimeShell) -> 
         VisibleCardFlipAnimation::WaitStake
         | VisibleCardFlipAnimation::WaitBeforeReveal
         | VisibleCardFlipAnimation::WaitReveal
+        | VisibleCardFlipAnimation::Turn { .. }
         | VisibleCardFlipAnimation::WaitResult { .. }
         | VisibleCardFlipAnimation::QuitWaitBefore
         | VisibleCardFlipAnimation::QuitWaitAfter => unreachable!("handled above"),
@@ -4001,6 +4024,8 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
     runtime_shell.visible_unown_printer.hash(&mut hasher);
     runtime_shell.visible_slot_machine.hash(&mut hasher);
     runtime_shell.visible_card_flip.hash(&mut hasher);
+    runtime_shell.ring_toss.hash(&mut hasher);
+    runtime_shell.casino.hash(&mut hasher);
     runtime_shell.party_move_reorder_open.hash(&mut hasher);
     runtime_shell.party_move_reorder_origin.hash(&mut hasher);
     hash_menu_cursor(&mut hasher, &runtime_shell.party_switch_cursor);

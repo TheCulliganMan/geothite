@@ -71,12 +71,24 @@ original art until edited. Version 27 preserves the original six choices and
 uses defaults for the new details. Version 28 saves need an updated client.
 Keep a backup before saving if you still use an older build.
 
-**[Northstar Returning Current](docs/game-content.md#northstar-returning-current)** builds
-locally from the Daybreak pair. Investigate the copied water readings with the
-Bemidji officer, meet Casey on the road, and come back to the lake towns after
-the rescue. Ivy gets Iver help with one choice. The shelter crew handles the
-boat call. The [field guide](planning/minnesota/revisions/current-v01/field-guide.md)
-lists fishing spots, new teams and the Mille Lacs survey.
+**[Northstar Beacon](docs/game-content.md#northstar-beacon)** builds locally
+from Returning Current. Ask a partner to help free Ellis or find Finn by his
+two knocks. Put your chosen helper first in the party. The crew remembers
+each helper by name. Watch Ivy and Finn pull Iver up the intake stairs.
+NPCs explain where to go and what to do, even with sound off. Check the
+Journal when you return to the League. For an evolution you've seen but
+can't find in the wild, check AREA in the Pokédex for the species to raise
+and its level. At Team ICE headquarters, match the letters on transfer pads
+and inspect six pieces of evidence to learn what Voss ordered his guards
+to do. Explore the Twin Cities workshops, take Whirlpool to two
+hidden carvings and bring Flash into Granite Den. At the State Fair, open
+your Journal for a passport, aim into the wind at the
+[ring toss booth](planning/minnesota/PROGRESSION.md#state-fair) or conduct
+The Last Note at the Grandstand. Every cue is printed. Follow the new
+boardwalk through Grand Rapids or the ski tracks in International Falls
+on [eight revised maps](planning/minnesota/revisions/beacon-v01/streets). The
+[road guide](planning/minnesota/revisions/beacon-v01/balance.md) covers
+the new teams and how partners earn EXP on the roads and in the two lairs.
 
 **[Northstar Cast](planning/minnesota/npcs/northstar-v02/README.md)** adds
 51 full-color portraits and 306 walking and standing poses to the Gyms
@@ -117,9 +129,11 @@ edition from the two Keepsakes packs using the linked instructions.
 the Star Garden behind the Grandstand and Lemonade Lookout beyond Food Row.
 Walk under the East Gate marquee and follow the gold arrows through
 the Minnesota State Fair. Open **Start → Journal** at
-the fair. Press Up for the pocket map or Down for the games. Roast sweet
-corn, slide through the barn with Oatlet and take pictures from the Giant
-Wheel. Win all three and lead the show, then look for the red balloon.
+the fair. Press Up for the pocket map or Down for the games. Left and
+Right switch between Open and Gold courses. Preview how many ears will
+turn gold in **Corn Roast**, follow Oatlet’s stopping points in **Hay Slide**
+and line up three photos in **Giant Wheel**. Win all three and lead the
+show, then look for the red balloon.
 The [local build](docs/game-content.md#local-build) uses both Grandstand
 archives and the desktop client with its external artwork.
 
@@ -216,9 +230,12 @@ The [city cyclist revision](planning/minnesota/npcs/city-cyclists-v01/README.md)
 gives all 18 Minneapolis riders their own helmeted NPC bicycle sprites, separate
 from the player characters, while preserving their patrols and battles.
 
-The [Minneapolis Game Corner](planning/minnesota/game-corner.md) adds native
-slots and Card Flip, a free Coin Case, starter coins and six item/TM prizes.
-Its runbook records the local pack and production controller checks.
+At the [Minneapolis Game Corner](planning/minnesota/game-corner.md), collect
+a free Coin Case and 20 starter coins from the attendant. Follow the gold
+stars to **Starlight Casino** for Slots, Blackjack, Roulette and Lucky Dice.
+The teal diamonds lead to **Aurora Casino** for Card Flip, Draw Poker,
+Baccarat and High Low. Press **Select** on the floor to change casinos.
+Both share the same six item and TM prizes.
 
 The [Cedar Shelter revision](planning/minnesota/caves/r13-cedar-basin-v01/README.md)
 fits the care stair and opens a sheltered fishing bank while preserving Harper's

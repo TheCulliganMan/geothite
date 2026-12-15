@@ -395,6 +395,19 @@ fn apply_keyboard_input(
     // Modal profile editing blocks gameplay input, while the presentation clock
     // keeps input release, browser observation, and real-time clock updates live.
     if customization_is_open() || save_manager_is_open() { return; }
+    if let Some(table) = runtime_shell.casino.as_mut() {
+        if table.tick(elapsed_input_ticks as usize) {
+            mark_runtime_presentation_dirty(&mut runtime_shell);
+        }
+        return;
+    }
+    if let Some(game) = runtime_shell.ring_toss.as_mut() {
+        if elapsed_input_ticks > 0 {
+            game.tick(elapsed_input_ticks as usize);
+            mark_runtime_presentation_dirty(&mut runtime_shell);
+        }
+        return;
+    }
     match advance_visible_poison_flash(&mut runtime_shell, elapsed_input_ticks) {
         Ok(true) => return,
         Ok(false) => {}
@@ -748,6 +761,7 @@ fn apply_keyboard_input(
                     | VisibleCardFlipAnimation::SelectFlash { .. }
                     | VisibleCardFlipAnimation::WaitBeforeReveal
                     | VisibleCardFlipAnimation::WaitReveal
+                    | VisibleCardFlipAnimation::Turn { .. }
                     | VisibleCardFlipAnimation::WaitResult { .. }
                     | VisibleCardFlipAnimation::Payout { .. }
                     | VisibleCardFlipAnimation::QuitWaitBefore
@@ -764,6 +778,7 @@ fn apply_keyboard_input(
                     VisibleCardFlipAnimation::Deal { .. }
                         | VisibleCardFlipAnimation::Cycle { .. }
                         | VisibleCardFlipAnimation::SelectFlash { .. }
+                        | VisibleCardFlipAnimation::Turn { .. }
                         | VisibleCardFlipAnimation::Payout { .. }
                 )
             });
@@ -784,6 +799,7 @@ fn apply_keyboard_input(
                             VisibleCardFlipAnimation::Deal { .. }
                                 | VisibleCardFlipAnimation::Cycle { .. }
                                 | VisibleCardFlipAnimation::SelectFlash { .. }
+                                | VisibleCardFlipAnimation::Turn { .. }
                                 | VisibleCardFlipAnimation::Payout { .. }
                         )
                     })
@@ -3853,6 +3869,35 @@ fn apply_runtime_hotkeys(
         return;
     }
     let elapsed_input_ticks = timer.take_presentation_ticks();
+    if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+        // Never replay a booth input as a field interaction on the way out.
+        runtime_shell.pending_ui_button_presses.clear();
+        runtime_shell.pending_overworld_direction_press = None;
+        if customization_is_open() || save_manager_is_open() {
+            return;
+        }
+        let button = if keys.just_pressed(KeyCode::KeyX) {
+            Some(GameButton::B)
+        } else if keys.just_pressed(KeyCode::KeyZ) {
+            Some(GameButton::A)
+        } else if runtime_shell.casino.is_some() && keys.just_pressed(KeyCode::ShiftRight) {
+            Some(GameButton::Select)
+        } else {
+            #[cfg(target_arch = "wasm32")]
+            let keys = &keys;
+            just_pressed_overworld_direction(keys)
+        };
+        if let Some(button) = button {
+            run_bevy_nonadvancing_action(&mut runtime_shell, |shell| {
+                if shell.casino.is_some() {
+                    casino::press(shell, button)
+                } else {
+                    ring_toss::press(shell, button)
+                }
+            });
+        }
+        return;
+    }
     let alt_pressed = keys.pressed(KeyCode::AltLeft) || keys.pressed(KeyCode::AltRight);
     let ctrl_pressed = keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
     // The frame system above advances these effects and returns before the
@@ -4568,6 +4613,9 @@ fn apply_visible_runtime_controls(
             Ok(true) => {
                 let pokegear_was_open = runtime_shell.pokegear_menu_open;
                 run_bevy_action(runtime_shell, press_visible_a_button);
+                if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+                    return;
+                }
                 if runtime_shell.mailbox_cursor.is_some() {
                     // The parent VerticalMenu already sampled this A. Carry
                     // its physical history into MailboxPC so a held opening
@@ -4591,9 +4639,14 @@ fn apply_visible_runtime_controls(
             }
         }
     }
-    if keys.just_pressed(KeyCode::ShiftRight) && !alt_pressed && !ctrl_pressed {
-        if has_visible_shell_select_action(runtime_shell) {
-            run_bevy_action(runtime_shell, press_visible_select_button);
+    if keys.just_pressed(KeyCode::ShiftRight)
+        && !alt_pressed
+        && !ctrl_pressed
+        && has_visible_shell_select_action(runtime_shell)
+    {
+        run_bevy_action(runtime_shell, press_visible_select_button);
+        if runtime_shell.casino.is_some() {
+            return;
         }
     }
     if keys.just_pressed(KeyCode::KeyX) && plain_input && !runtime_shell.field_text_consumed_b {
@@ -4990,6 +5043,8 @@ fn visible_non_text_player_boundary(
         || runtime_shell.visible_heal_machine.is_some()
         || runtime_shell.visible_magnet_train.is_some()
         || runtime_shell.visible_card_flip.is_some()
+        || runtime_shell.ring_toss.is_some()
+        || runtime_shell.casino.is_some()
         || runtime_shell.visible_slot_machine.is_some()
         || runtime_shell.visible_unown_puzzle.is_some()
         || runtime_shell.visible_unown_printer.is_some()

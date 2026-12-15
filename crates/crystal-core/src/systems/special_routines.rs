@@ -739,6 +739,8 @@ pub enum SpecialRoutineEffect {
         losses: u16,
         draws: u16,
     },
+    /// The Fair host waits for the player's ring toss result.
+    FairRingToss,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -3633,6 +3635,7 @@ fn has_reserved_pack_prefix(value: &str) -> bool {
 }
 
 pub const EXECUTABLE_SPECIAL_ROUTINES: &[&str] = &[
+    "MnFairRingToss",
     "WarpToSpawnPoint",
     "HealParty",
     "FadeOutMusic",
@@ -4041,6 +4044,15 @@ pub fn apply_special_routine_with_context(
     routine: &str,
 ) -> Result<SpecialRoutineOutcome, SpecialRoutineError> {
     match routine {
+        "MnFairRingToss" => {
+            // Discard the invitation's YES. Only a completed game may grant corn.
+            set_script_bool_value(state, false);
+            state.script_runtime.last_special_routine = Some(routine.to_owned());
+            Ok(SpecialRoutineOutcome {
+                routine: routine.to_owned(),
+                effect: SpecialRoutineEffect::FairRingToss,
+            })
+        }
         "WarpToSpawnPoint" => warp_to_spawn_point(state, routine),
         "HealParty" => heal_party(state, context.move_catalog, routine),
         "FadeOutMusic" => fade_out_music(state, routine),
@@ -7018,7 +7030,8 @@ fn bank_of_mom(
     })
 }
 
-const GAME_CORNER_MAX_COINS: u16 = 9999;
+/// Maximum number of coins the Coin Case can hold across all machines.
+pub const GAME_CORNER_MAX_COINS: u16 = 9999;
 const SLOT_REEL_LENGTH: usize = 15;
 const SLOT_PERCENT_1: u8 = 0x02;
 const SLOT_PERCENT_3: u8 = 0x07;
@@ -7559,7 +7572,13 @@ where
                 }
                 .into());
             }
-            machine.phase = SlotMachinePhase::Quit;
+            // No completed wager exists to retain if the player leaves at the
+            // first betting prompt. Zero is only valid on the open prompt.
+            if machine.bet == 0 {
+                state.script_runtime.slot_machine = None;
+            } else {
+                machine.phase = SlotMachinePhase::Quit;
+            }
             Ok(SpecialRoutineOutcome {
                 routine: routine.to_string(),
                 effect: SpecialRoutineEffect::SlotMachineExited {
@@ -7819,7 +7838,8 @@ where
     coin_game_service(state, item_catalog, routine, divider)
 }
 
-fn slot_symbol_name(symbol: SlotSymbol) -> &'static str {
+/// Returns the symbol identifier used in slot reel windows.
+pub fn slot_symbol_name(symbol: SlotSymbol) -> &'static str {
     match symbol {
         SlotSymbol::Seven => "SEVEN",
         SlotSymbol::Pokeball => "POKEBALL",
@@ -7830,7 +7850,8 @@ fn slot_symbol_name(symbol: SlotSymbol) -> &'static str {
     }
 }
 
-fn slot_symbol_payout(symbol: SlotSymbol) -> u16 {
+/// Coins returned for three matching symbols on the winning line.
+pub fn slot_symbol_payout(symbol: SlotSymbol) -> u16 {
     match symbol {
         SlotSymbol::Seven => 300,
         SlotSymbol::Pokeball => 50,
@@ -7856,7 +7877,9 @@ fn slot_window(reel: &[SlotSymbol; SLOT_REEL_LENGTH], offset: usize) -> [SlotSym
     ]
 }
 
-fn slot_windows(offsets: [usize; 3]) -> [[SlotSymbol; 3]; 3] {
+/// Returns each reel's top, middle and bottom symbols at the given offsets.
+pub fn slot_windows(offsets: [usize; 3]) -> [[SlotSymbol; 3]; 3] {
+    let offsets = offsets.map(|offset| offset % SLOT_REEL_LENGTH);
     [
         slot_window(&SLOT_REELS[0], offsets[0]),
         slot_window(&SLOT_REELS[1], offsets[1]),
@@ -7864,7 +7887,8 @@ fn slot_windows(offsets: [usize; 3]) -> [[SlotSymbol; 3]; 3] {
     ]
 }
 
-fn slot_windows_named(offsets: [usize; 3]) -> [[String; 3]; 3] {
+/// Returns the same reel windows as [`slot_windows`] using symbol identifiers.
+pub fn slot_windows_named(offsets: [usize; 3]) -> [[String; 3]; 3] {
     slot_windows(offsets).map(|window| window.map(|symbol| slot_symbol_name(symbol).to_string()))
 }
 
@@ -7872,37 +7896,30 @@ fn slot_advance(offset: usize, step: usize) -> usize {
     (offset + step) % SLOT_REEL_LENGTH
 }
 
-fn slot_line_order(bet: u8) -> &'static [&'static str] {
+/// Active lines in evaluation order. Each line lists one row per reel.
+/// The last matching line determines the payout. Bets outside 1..=3
+/// have no active lines.
+pub fn slot_lines(bet: u8) -> &'static [(&'static str, [usize; 3])] {
+    const LINES: [(&str, [usize; 3]); 5] = [
+        ("diagonal_up", [2, 1, 0]),
+        ("diagonal_down", [0, 1, 2]),
+        ("bottom", [2, 2, 2]),
+        ("top", [0, 0, 0]),
+        ("middle", [1, 1, 1]),
+    ];
     match bet {
-        1 => &["middle"],
-        2 => &["bottom", "top", "middle"],
-        _ => &["diagonal_up", "diagonal_down", "bottom", "top", "middle"],
-    }
-}
-
-fn slot_line_symbols(windows: &[[SlotSymbol; 3]; 3], line: &str) -> [SlotSymbol; 3] {
-    match line {
-        "middle" => [windows[0][1], windows[1][1], windows[2][1]],
-        "top" => [windows[0][0], windows[1][0], windows[2][0]],
-        "bottom" => [windows[0][2], windows[1][2], windows[2][2]],
-        "diagonal_up" => [windows[0][2], windows[1][1], windows[2][0]],
-        "diagonal_down" => [windows[0][0], windows[1][1], windows[2][2]],
-        _ => unreachable!("slot line comes from static line table"),
+        1 => &LINES[4..],
+        2 => &LINES[2..],
+        3 => &LINES,
+        _ => &[],
     }
 }
 
 fn slot_check_first_two(windows: &[[SlotSymbol; 3]; 2], bet: u8) -> (Option<SlotSymbol>, bool) {
     let mut matched_symbol = None;
     let mut saw_seven = false;
-    for line in slot_line_order(bet) {
-        let [first, second] = match *line {
-            "middle" => [windows[0][1], windows[1][1]],
-            "top" => [windows[0][0], windows[1][0]],
-            "bottom" => [windows[0][2], windows[1][2]],
-            "diagonal_up" => [windows[0][2], windows[1][1]],
-            "diagonal_down" => [windows[0][0], windows[1][1]],
-            _ => unreachable!("slot line comes from static line table"),
-        };
+    for &(_, [a, b, _]) in slot_lines(bet) {
+        let [first, second] = [windows[0][a], windows[1][b]];
         if first == second {
             matched_symbol = Some(first);
             saw_seven |= first == SlotSymbol::Seven;
@@ -7917,11 +7934,11 @@ fn slot_check_all_three(
 ) -> (Option<SlotSymbol>, Vec<String>) {
     let mut matched_symbol = None;
     let mut winning_lines = Vec::new();
-    for line in slot_line_order(bet) {
-        let [first, second, third] = slot_line_symbols(windows, line);
+    for &(line, [a, b, c]) in slot_lines(bet) {
+        let [first, second, third] = [windows[0][a], windows[1][b], windows[2][c]];
         if first == second && second == third {
             matched_symbol = Some(first);
-            winning_lines.push((*line).to_string());
+            winning_lines.push(line.to_string());
         }
     }
     (matched_symbol, winning_lines)
@@ -8248,7 +8265,12 @@ fn card_flip_identity(face: u8) -> (&'static str, u8) {
     (species, (face >> 2) + 1)
 }
 
-fn card_flip_payout(face: u8, cursor_x: usize, cursor_y: usize) -> u16 {
+/// Gross coins returned for a Card Flip face and a zero-based wager square.
+/// The low two face bits select the column and the upper bits select the row.
+pub fn card_flip_payout(face: u8, cursor_x: usize, cursor_y: usize) -> u16 {
+    if face >= 24 {
+        return 0;
+    }
     let species = usize::from(face & 3);
     let level = usize::from((face >> 2) + 1);
     match (cursor_x, cursor_y) {

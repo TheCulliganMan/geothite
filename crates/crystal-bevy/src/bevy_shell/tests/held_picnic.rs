@@ -126,7 +126,7 @@ fn capture_recovery(
     }
 }
 
-fn at_battle_menu(c: &VisibleShellController) -> bool {
+pub(super) fn at_battle_menu(c: &VisibleShellController) -> bool {
     c.shell.battle_action_cursor.is_some()
         && c.shell.battle_move_cursor.is_none()
         && c.shell.battle_messages.is_empty()

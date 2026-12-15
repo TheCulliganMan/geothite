@@ -543,6 +543,8 @@ fn retained_field_fullscreen_active(runtime_shell: &BevyRuntimeShell) -> bool {
         || runtime_shell.pending_egg_hatch_nickname.is_some()
         || runtime_shell.visible_slot_machine.is_some()
         || runtime_shell.visible_card_flip.is_some()
+        || runtime_shell.ring_toss.is_some()
+        || runtime_shell.casino.is_some()
         || runtime_shell.visible_unown_puzzle.is_some()
         || runtime_shell.visible_unown_printer.is_some()
         || runtime_shell.visible_diploma.is_some()
@@ -594,6 +596,25 @@ fn spawn_field_command_menu(
     images: &mut Assets<Image>,
     render_error: &mut Option<anyhow::Error>,
 ) {
+    if let Some(pixels) = runtime_shell
+        .ring_toss
+        .as_ref()
+        .map(ring_toss::Game::render)
+        .or_else(|| casino::render(runtime_shell))
+    {
+        let frame = trainer_card_sprite_frame(pixels, images);
+        if let Err(error) = commit_presented_fullscreen_frame(
+            commands,
+            rendered_art,
+            &frame,
+            PresentedFullscreenFrameSource::Transient,
+            3.4,
+            images,
+        ) {
+            *render_error = Some(error);
+        }
+        return;
+    }
     if runtime_shell.move_learn_result.is_some() {
         return;
     }
@@ -1645,6 +1666,7 @@ fn render_visible_card_flip_frame(
             | VisibleCardFlipAnimation::WaitStake
             | VisibleCardFlipAnimation::WaitBeforeReveal
             | VisibleCardFlipAnimation::WaitReveal
+            | VisibleCardFlipAnimation::Turn { .. }
             | VisibleCardFlipAnimation::WaitResult { .. }
             | VisibleCardFlipAnimation::Payout { .. }
             | VisibleCardFlipAnimation::AwaitResult
@@ -5944,7 +5966,11 @@ fn spawn_scene_dialog(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
-    if runtime_shell.kurt_apricorn_cursor.is_some() { return Ok(()); }
+    if runtime_shell.kurt_apricorn_cursor.is_some() || runtime_shell.ring_toss.is_some()
+        || casino::active(runtime_shell)
+    {
+        return Ok(());
+    }
 
     // These prompts already occupy the Northstar Pack's action column
     // and caption. The legacy window would cover the quantity and choices.
@@ -13016,8 +13042,12 @@ fn scene_dialog_surface_active(
     snapshot: &RuntimeShellSnapshot,
     runtime_shell: &BevyRuntimeShell,
 ) -> bool {
-    // Kurt's list/quantity menu replaces the suspended script dialogue.
-    if runtime_shell.kurt_apricorn_cursor.is_some() { return false; }
+    // These surfaces replace the dialogue while retaining its script cursor.
+    if runtime_shell.kurt_apricorn_cursor.is_some() || runtime_shell.ring_toss.is_some()
+        || casino::active(runtime_shell)
+    {
+        return false;
+    }
     if minnesota_map_active(snapshot) && (northstar_pc::modal(runtime_shell).is_some()
         || runtime_shell.bill_pc_action_cursor.is_some()
         || runtime_shell.bill_pc_box_cursor.is_some())

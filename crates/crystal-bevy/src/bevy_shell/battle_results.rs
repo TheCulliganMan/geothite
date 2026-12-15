@@ -2543,6 +2543,8 @@ fn clear_visible_non_pc_surfaces(runtime_shell: &mut BevyRuntimeShell) {
     runtime_shell.visible_unown_printer = None;
     runtime_shell.visible_slot_machine = None;
     runtime_shell.visible_card_flip = None;
+    runtime_shell.ring_toss = None;
+    runtime_shell.casino = None;
     close_visible_party_detail_state(runtime_shell);
     runtime_shell.pokedex_menu_open = false;
     runtime_shell.pokedex_detail_open = false;
@@ -2576,6 +2578,11 @@ fn activate_visible_special_routine_boundary(
     effect: &SpecialRoutineEffect,
 ) -> Result<bool> {
     match effect {
+        SpecialRoutineEffect::FairRingToss => {
+            runtime_shell.ring_toss = Some(ring_toss::Game::new());
+            mark_runtime_snapshot_dirty(runtime_shell);
+            Ok(true)
+        }
         SpecialRoutineEffect::PokemonCenterPc { .. } => {
             let snapshot = runtime_shell.shell.snapshot()?;
             clear_visible_non_pc_surfaces(runtime_shell);
@@ -3786,6 +3793,10 @@ fn start_visible_catch_tutorial(
 
 fn special_boundary_display(effect: &SpecialRoutineEffect) -> SpecialBoundaryDisplay {
     match effect {
+        SpecialRoutineEffect::FairRingToss => SpecialBoundaryDisplay {
+            label: "FairRingToss".into(),
+            details: Vec::new(),
+        },
         SpecialRoutineEffect::FadeOutMusic {
             audio_id,
             fade_frames,
@@ -5943,6 +5954,10 @@ fn load_visible_runtime_save(
     arrival_reason: &str,
 ) -> Result<()> {
     runtime_shell.shell.load(path)?;
+    runtime_shell.ring_toss = None;
+    runtime_shell.casino = None;
+    runtime_shell.visible_slot_machine = None;
+    runtime_shell.visible_card_flip = None;
     if startup_policy::is_minnesota(&runtime_shell.runtime)
         && let Some(sample) = runtime_shell.latest_rtc_sample
     {

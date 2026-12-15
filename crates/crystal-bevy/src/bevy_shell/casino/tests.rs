@@ -1,0 +1,140 @@
+use std::path::PathBuf;
+
+use crystal_core::input::GameButton::{A, Down, Left, Right, Select, Up};
+
+use super::{
+    Cabinet, Lobby, Session, Table, Wallet, baccarat, blackjack, cards, dice, high_low, poker,
+    roulette, slots,
+};
+use crate::bevy_shell::ring_toss;
+
+#[test]
+fn wallet_rejects_unfunded_bets_and_caps_actual_credits() {
+    let mut coins = 1;
+    let mut random = 0;
+    let mut wallet = Wallet::new(&mut coins, &mut random);
+    assert!(!wallet.bet(2));
+    assert!(!wallet.bet(0));
+    assert!(wallet.bet(1));
+    assert!(!wallet.bet(1));
+    assert_eq!(wallet.pay(9900), 9900);
+    assert_eq!(wallet.pay(500), 99);
+    assert_eq!(wallet.pay(3), 0);
+    assert_eq!(wallet.coins(), 9999);
+}
+
+#[test]
+fn every_cabinet_is_selectable_from_both_banks() {
+    for origin in [Cabinet::Slots, Cabinet::CardFlip] {
+        let mut lobby = Lobby::new(origin);
+        let mut visited = std::collections::HashSet::new();
+        for _ in 0..4 {
+            for _ in 0..2 {
+                assert!(visited.insert(lobby.choice));
+                assert!(lobby.lines(0).contains("NEED MORE COINS"));
+                assert!(lobby.lines(3).contains("A PLAY"));
+                assert_eq!(lobby.render(9999).len(), 160 * 144 * 4);
+                let before = lobby.choice;
+                for key in [Left, Right, Up, Down, Select, Select] {
+                    lobby.navigate(key);
+                }
+                assert_eq!(lobby.choice, before);
+                lobby.navigate(Down);
+            }
+            lobby.navigate(Right);
+        }
+        assert_eq!(visited.len(), 8);
+        assert_eq!(lobby.choice, origin);
+    }
+}
+
+#[test]
+fn opening_lights_stop_without_changing_the_selected_game() {
+    let mut lobby = Lobby::new(Cabinet::Slots);
+    for _ in 0..2 {
+        let text = lobby.lines(7);
+        let initial = lobby.render(7);
+        assert!(lobby.tick(8));
+        assert_ne!(initial, lobby.render(7));
+        assert!(lobby.tick(usize::MAX));
+        assert!(!lobby.tick(10));
+        assert_eq!(lobby.lines(7), text);
+        lobby.navigate(Select);
+    }
+    assert_eq!(lobby.choice, Cabinet::Slots);
+}
+
+#[test]
+fn only_moving_tables_request_idle_redraws() {
+    for table in [
+        Table::Blackjack(blackjack::Game::new()),
+        Table::Roulette(roulette::Game::new()),
+        Table::Dice(dice::Game::new()),
+        Table::Poker(poker::Game::new()),
+        Table::Baccarat(baccarat::Game::new()),
+        Table::HighLow(high_low::Game::new()),
+    ] {
+        let mut session = Session { table, random: 42 };
+        assert!(!session.tick(1));
+        let mut coins = 20;
+        let mut wallet = Wallet::new(&mut coins, &mut session.random);
+        match &mut session.table {
+            Table::Lobby(_) => unreachable!("table under test"),
+            Table::Blackjack(game) => game.input(A, &mut wallet),
+            Table::Roulette(game) => game.input(A, &mut wallet),
+            Table::Dice(game) => game.input(A, &mut wallet),
+            Table::Poker(game) => game.input(A, &mut wallet),
+            Table::Baccarat(game) => game.input(A, &mut wallet),
+            Table::HighLow(game) => {
+                game.input(A, &mut wallet);
+                game.input(A, &mut wallet)
+            }
+        };
+        assert!(!session.tick(0));
+        assert!(session.tick(1));
+        assert!(session.tick(usize::MAX));
+        assert!(!session.tick(1));
+    }
+}
+
+#[test]
+fn illustrated_tables_fill_the_lcd() -> anyhow::Result<()> {
+    let output = std::env::var_os("CRYSTAL_CASINO_CAPTURE").map(PathBuf::from);
+    let mut game = roulette::Game::new();
+    let mut frames = vec![
+        ("floor", Lobby::new(Cabinet::Roulette).render(20)),
+        ("aurora", Lobby::new(Cabinet::Poker).render(20)),
+        ("roulette", game.render(20)),
+    ];
+    let mut coins = 20;
+    let mut random = 72;
+    let mut wallet = Wallet::new(&mut coins, &mut random);
+    game.input(Left, &mut wallet);
+    game.input(A, &mut wallet);
+    game.tick(72);
+    frames.push(("wheel", game.render(wallet.coins())));
+    game.tick(72);
+    frames.push(("pocket", game.render(wallet.coins())));
+    frames.extend(slots::previews());
+    frames.extend(cards::previews());
+    frames.extend(blackjack::previews());
+    frames.extend(dice::previews());
+    frames.extend(poker::previews());
+    frames.extend(baccarat::previews());
+    frames.extend(high_low::previews());
+    frames.extend(ring_toss::previews());
+    for (name, pixels) in frames {
+        assert_eq!(pixels.len(), 160 * 144 * 4, "{name}");
+        assert!(
+            pixels.as_chunks::<4>().0.iter().all(|rgba| rgba[3] == 255),
+            "{name}"
+        );
+        if let Some(dir) = &output {
+            std::fs::create_dir_all(dir)?;
+            let frame = image::RgbaImage::from_raw(160, 144, pixels).expect("full LCD");
+            image::imageops::resize(&frame, 480, 432, image::imageops::FilterType::Nearest)
+                .save(dir.join(format!("{name}.png")))?;
+        }
+    }
+    Ok(())
+}

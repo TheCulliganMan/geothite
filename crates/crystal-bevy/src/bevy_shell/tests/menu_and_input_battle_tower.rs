@@ -498,11 +498,7 @@ fn every_asm_mail_type_builds_its_source_stationery_lcd() {
 
 #[test]
 fn card_flip_lcd_composes_source_cards_instead_of_text_placeholders() {
-    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("repository root");
-    let asset_root = AssetRoot::new(repo_root);
+    let asset_root = game_corner::native_art_root();
     let sources = load_card_flip_render_sources(&asset_root).expect("Card Flip source art");
     let mut images = Assets::<Image>::default();
     let mut game = VisibleCardFlip {
@@ -557,12 +553,8 @@ fn card_flip_lcd_composes_source_cards_instead_of_text_placeholders() {
 
 #[test]
 fn card_flip_group_bet_cursors_use_the_complete_asm_oam_extents() {
-    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("repository root");
-    let sources =
-        load_card_flip_render_sources(&AssetRoot::new(repo_root)).expect("Card Flip source art");
+    let asset_root = game_corner::native_art_root();
+    let sources = load_card_flip_render_sources(&asset_root).expect("Card Flip source art");
 
     let mut poke_group = vec![0_u8; 160 * 144 * 4];
     draw_card_flip_bet_cursor(&sources, 2, 1, &mut poke_group);
@@ -1329,11 +1321,7 @@ fn visible_slot_machine_runs_exact_golem_and_chansey_phase_counts() {
 
 #[test]
 fn slot_machine_renderer_composites_source_oam_actors_and_scy_shake() {
-    let repository_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("repository root");
-    let asset_root = AssetRoot::new(repository_root);
+    let asset_root = game_corner::native_art_root();
     let sources = load_slot_machine_render_sources(&asset_root).expect("load slot source art");
     let offsets = [14_usize; 3];
     let mut machine = VisibleSlotMachine {

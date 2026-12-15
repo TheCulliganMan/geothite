@@ -74,7 +74,7 @@ fn overture_only_changes_the_selected_music() -> Result<()> {
 #[test]
 fn gym_leaders_accelerate_and_keep_four_voices_together() -> Result<()> {
     let tune = northstar_score::NO_GROUND_GIVEN;
-    let steady = northstar_score::WHITECAPS.frames_per_tick;
+    let steady = tune.frames_per_tick;
     let fast = catalog::tracks()
         .find(|track| track.cue.id == "MUSIC_MN_SPARK_PLUG")
         .context("missing Spark Plug")?
@@ -110,6 +110,37 @@ fn gym_leaders_accelerate_and_keep_four_voices_together() -> Result<()> {
 }
 
 #[test]
+fn trainer_battles_keep_a_steady_beat_through_the_loop() -> Result<()> {
+    for (tune, ticks_per_beat) in [
+        (northstar_score::JACKRABBIT, 4),
+        (northstar_score::WHITECAPS, 3),
+        (northstar_score::SWITCHBACK, 4),
+    ] {
+        // The whistle swings in triplets. All three riffs resolve in four beats.
+        for line in tune.score.lines().map(str::trim) {
+            if line.starts_with("//") {
+                continue;
+            }
+            assert!(!line.starts_with("@speed"), "{}: {line}", tune.id);
+            if let Some((_, drums)) = line.rsplit_once('|') {
+                assert_eq!(
+                    drums.trim().len(),
+                    4 * ticks_per_beat,
+                    "{}: {line}",
+                    tune.id
+                );
+            }
+        }
+        let render = synth::render(&tune.program()?, synth::SynthContext::cartridge()?)?;
+        let pcm = render.downsample();
+        let start = render.loop_samples[&1].div_ceil(2);
+        assert_clean_loop(&pcm, start, tune.id);
+        assert_no_dropouts(&pcm, tune.id);
+    }
+    Ok(())
+}
+
+#[test]
 fn screen_door_morning_carries_the_tune_between_phrases() -> Result<()> {
     let tune = WILD_RICE_TUNES
         .iter()
@@ -119,19 +150,29 @@ fn screen_door_morning_carries_the_tune_between_phrases() -> Result<()> {
     let pcm = render.downsample();
     let start = render.loop_samples[&1].div_ceil(2);
     assert_eq!((start, pcm.len() / 2), (35_441, 1_169_552));
-    let (windows, _) = pcm.as_chunks::<{ 2 * 441 }>();
     for side in 0..2 {
         assert!(pcm[2 * start + side].abs_diff(pcm[pcm.len() - 2 + side]) < 1_000);
+    }
+    assert_no_dropouts(&pcm, tune.id);
+    Ok(())
+}
+
+fn assert_no_dropouts(pcm: &[i16], id: &str) {
+    let (windows, _) = pcm.as_chunks::<{ 2 * 441 }>();
+    for side in 0..2 {
         // A resting pulse can leave a DC offset. Check the swing within
         // each 20 ms window so a held voltage cannot hide a dropout.
         for (index, window) in windows.iter().enumerate() {
             let samples = window[side..].iter().copied().step_by(2);
             let (low, high) =
                 samples.fold((i16::MAX, i16::MIN), |(lo, hi), s| (lo.min(s), hi.max(s)));
-            assert!(high.abs_diff(low) > 2_048, "dropout at {} ms", index * 20);
+            assert!(
+                high.abs_diff(low) > 2_048,
+                "dropout in {id} at {} ms",
+                index * 20
+            );
         }
     }
-    Ok(())
 }
 
 #[test]
@@ -237,16 +278,7 @@ fn check_scene_audio(asset: &ModpackAudioAsset, tune: MinnesotaTune) -> Result<(
             .any(|t| t.id == tune.id)
     {
         let start = start.context("missing music loop")?;
-        assert!(start > 0 && start < pcm.len() / 2, "{}", tune.id);
-        assert!(
-            pcm.iter().all(|x| x.unsigned_abs() < 32767),
-            "clipping in {}",
-            tune.id
-        );
-        for side in 0..2 {
-            let step = pcm[2 * start + side].abs_diff(pcm[pcm.len() - 2 + side]);
-            assert!(step < 3000, "loop step {step} in {}", tune.id);
-        }
+        assert_clean_loop(&pcm, start, tune.id);
     }
     println!(
         "{} {hash:08x} frames={} loop={start:?}",
@@ -254,6 +286,18 @@ fn check_scene_audio(asset: &ModpackAudioAsset, tune: MinnesotaTune) -> Result<(
         pcm.len() / 2
     );
     Ok(())
+}
+
+fn assert_clean_loop(pcm: &[i16], start: usize, id: &str) {
+    assert!(start > 0 && start < pcm.len() / 2, "{id}");
+    assert!(
+        pcm.iter().all(|x| x.unsigned_abs() < 32767),
+        "clipping in {id}"
+    );
+    for side in 0..2 {
+        let step = pcm[2 * start + side].abs_diff(pcm[pcm.len() - 2 + side]);
+        assert!(step < 3000, "loop step {step} in {id}");
+    }
 }
 
 #[test]

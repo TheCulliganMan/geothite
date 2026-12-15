@@ -7,6 +7,8 @@ mod art;
 mod current;
 #[path = "northstar_journal_friend.rs"]
 mod friend;
+#[path = "northstar_journal_local.rs"]
+mod local;
 #[path = "northstar_journal_waters.rs"]
 mod waters;
 pub(super) use art::{fair_ticket, glyph};
@@ -138,6 +140,13 @@ impl Entry {
     }
 }
 
+pub(super) fn has_grandstand(modpack: &str) -> bool {
+    modpack
+        .split('+')
+        .any(|part| part == "northstar-grandstand-v1")
+        || current::beacon_midway_or_later(modpack)
+}
+
 impl Section {
     pub(super) fn first(modpack: &str, map: &str) -> Self {
         if waters::local(modpack, map) {
@@ -146,9 +155,7 @@ impl Section {
         if matches!(
             map,
             "MnStateFairgrounds" | "MnFairGrandstand" | "MnFairBarn" | "MnFairDairy"
-        ) && modpack
-            .split('+')
-            .any(|part| part == "northstar-grandstand-v1")
+        ) && has_grandstand(modpack)
         {
             Self::Passport
         } else {
@@ -228,7 +235,8 @@ impl Section {
                 page.marks = afterglow::marks(flags);
                 page
             }
-            Self::Trail => field_notes(flags, badges, &snapshot.boot.modpack_id),
+            Self::Trail => local::entry(snapshot)
+                .unwrap_or_else(|| field_notes(flags, badges, &snapshot.boot.modpack_id)),
             Self::Photos(index) => friend::page(flags, index),
             Self::Waters(index) => waters::entry(snapshot, index),
             Self::Gyms => gym_circuit(flags, badges, &snapshot.boot.modpack_id),
@@ -339,10 +347,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
                 Bluffs,
                 "THE LONG WAY HOME",
                 [
-                    "YOU MADE THE HALL.",
                     "GO HOME TO WINONA.",
-                    "MOM HAS A PLACE SET",
-                    "FOR YOU.",
+                    "IN THE NORTHWEST HOUSE,",
+                    "TALK TO MOM DOWNSTAIRS",
+                    "FOR A CHAMPION'S SUPPER.",
                 ],
             )
         } else if !has("EVENT_MN_REED_CHAMPION_DEFEATED") {
@@ -350,10 +358,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
                 Rail,
                 "ONE MORE TICKET",
                 [
-                    "FIND REED IN ST. CLOUD",
-                    "AT THE STATION. BRING",
-                    "YOUR BEST TEAM FOR",
-                    "ANOTHER CHALLENGE.",
+                    "ENTER ST. CLOUD STATION.",
+                    "REED IS IN THE LOWER",
+                    "RIGHT CORNER. TALK TO",
+                    "HIM FOR A REMATCH.",
                 ],
             )
         } else {
@@ -403,9 +411,9 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
             "THE TWO TIMES",
             [
                 "TAKE ROUTE 10 TO DULUTH.",
-                "ASK THE HARBOR WORKSHOP",
-                "ENGINEER IF THE WATER",
-                "FELL WHEN THE PUMPS RAN.",
+                "HARBOR WORKSHOP, SOUTH",
+                "OF THE CLINIC. SHOW BOTH",
+                "TIMES TO THE ENGINEER.",
             ],
         );
     }
@@ -414,10 +422,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
             Mine,
             "A METER FOR TWO",
             [
-                "WHEN DID THE PUMPS RUN?",
-                "TAKE FINN'S METER TO THE",
-                "GRAND RAPIDS SURVEY",
-                "DEPOT FOR THE LOG.",
+                "GRAND RAPIDS SURVEY DEPOT",
+                "EAST OF THE CLINIC.",
+                "GIVE FINN'S METER TO THE",
+                "TECHNICIAN IN THE MIDDLE.",
             ],
         );
     }
@@ -569,8 +577,8 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
                 [
                     "TAKE ROUTE 2 TO MANKATO.",
                     "TORVEN RUNS THE GYM.",
-                    "ASK THE GARDENER ABOUT",
-                    "THE NOTEBOOK.",
+                    "THE NOTEBOOK IS LEFT OF",
+                    "THE GARDENER IN TOWN.",
                 ],
             )
         } else {
@@ -615,10 +623,10 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
             Bluffs,
             "A FIELD PARTNER",
             [
-                "THE RIVER LEFT NESTS",
-                "ON DRY LAND. MEET",
-                "TAMARACK AND YOUR FIRST",
-                "PAL AT THE FIELD STATION.",
+                "WINONA FIELD STATION IS",
+                "SOUTHEAST OF HOME.",
+                "CHOOSE A PARTNER TO THE",
+                "RIGHT OF TAMARACK.",
             ],
         );
     }
@@ -657,41 +665,60 @@ fn dispatch(flags: &BTreeSet<String>, voices: bool) -> Entry {
     } else if flags.contains("EVENT_MN_ICE_HOLDING_POWER_OFF") {
         (
             "NO POWER",
-            [
-                "BACK AT THE DISPATCH",
-                "OFFICE, GET PAST THE",
-                "ENFORCER. CHECK THE",
-                "CELL LATCH FOR ELLIS.",
-            ],
+            if flags.contains("EVENT_MN_ICE_ENFORCER_DEFEATED") {
+                [
+                    "BACK IN RAIL DISPATCH,",
+                    "FIND THE NORTHEAST CELL.",
+                    "LIFT THE LATCH ON ITS",
+                    "WEST SIDE TO FREE ELLIS.",
+                ]
+            } else {
+                [
+                    "RETURN TO RAIL DISPATCH.",
+                    "BEAT VOSS WEST OF THE",
+                    "ENTRANCE. OPEN ELLIS'S",
+                    "CELL TO THE NORTHEAST.",
+                ]
+            },
         )
-    } else if flags.contains("EVENT_MN_ICE_CARGO_FEED_OFF") {
+    } else if flags.contains("EVENT_MN_REED_RELAY_DEFEATED") {
         (
             "THE RELAY",
             [
-                "BEAT REED ON THE RELAY",
-                "FLOOR. SHUT DOWN THE",
-                "HOLDING POWER BEFORE",
-                "RETURNING TO DISPATCH.",
+                "REED LOST. CUT POWER TO",
+                "THE CELL LOCK AT THE",
+                "NORTHEAST SWITCH ON",
+                "THE RELAY FLOOR.",
+            ],
+        )
+    } else if !flags.contains("EVENT_MN_ICE_CARGO_FEED_OFF") {
+        (
+            "THE CARGO FEED",
+            [
+                "TAKE THE NORTHWEST",
+                "STAIRS IN DISPATCH.",
+                "IN CARGO, SWITCH OFF THE",
+                "SOUTHEAST BREAKER.",
             ],
         )
     } else if flags.contains("EVENT_MN_ICE_HQ_CARD_RECEIVED") {
         (
-            "THE CARGO FEED",
+            "THE RELAY",
             [
-                "FIND THE BREAKER IN",
-                "THE CARGO BASEMENT.",
-                "CUT THE FEED BEFORE",
-                "TRYING THE RELAY.",
+                "PAD H TO OPERATIONS.",
+                "USE CARD KEY ON RETURN,",
+                "THEN OPERATIONS. GO",
+                "SOUTHEAST TO THE RELAY.",
             ],
         )
     } else {
         (
             "BEHIND DISPATCH",
             [
-                "FIND ADA IN RECORDS",
-                "AT ICE HEADQUARTERS.",
-                "HER CARD CAN GET YOU",
-                "THROUGH THE DOORS.",
+                "CARGO TO OPERATIONS.",
+                "NORTH THROUGH RECORDS",
+                "TO MAINTENANCE. TAKE PAD",
+                "A THEN B TO REACH ADA.",
             ],
         )
     };
@@ -709,6 +736,18 @@ fn mine(flags: &BTreeSet<String>) -> Entry {
                 "AND ACCEPT HIS OFFER.",
             ],
         )
+    } else if flags.contains("EVENT_MN_REED_MINE_DEFEATED")
+        && flags.contains("EVENT_MN_DRILL_FEED_ISOLATED")
+    {
+        (
+            "THE DRILL CORE",
+            [
+                "REED LOST. IN THE DRILL",
+                "CORE GO TO THE NORTH",
+                "WALL. USE THE CONTROL TO",
+                "STOP THE DRIVE.",
+            ],
+        )
     } else if flags.contains("EVENT_MN_DRILL_FEED_ISOLATED") {
         (
             "THE DRILL CORE",
@@ -719,34 +758,46 @@ fn mine(flags: &BTreeSet<String>) -> Entry {
                 "TO STOP THE DRIVE.",
             ],
         )
-    } else if flags.contains("EVENT_MN_IRON_VENT_PRESSURE_OFF") {
+    } else if flags.contains("EVENT_MN_IRON_VENT_PRESSURE_OFF")
+        && flags.contains("EVENT_MN_IRON_HAUL_PRESSURE_OFF")
+    {
         (
             "THE RED PIPE",
             [
-                "FOLLOW THE RED PIPE TO",
-                "THE PUMP GALLERY. CUT",
-                "THE FEED BEFORE YOU",
-                "ENTER THE DRILL CORE.",
+                "FAR NORTHEAST SHAFT IN",
+                "HAULAGE TO EAST SUMP.",
+                "NORTH TO PUMP GALLERY.",
+                "CUT FEED IN SOUTHEAST.",
             ],
         )
     } else if flags.contains("EVENT_MN_IRON_HAUL_PRESSURE_OFF") {
         (
             "VENTILATION",
             [
-                "PASS THROUGH THE SUMP",
-                "TO VENTILATION. FIND",
-                "THE SECOND PRESSURE",
-                "CONTROL THERE.",
+                "USE THE SHAFT JUST",
+                "NORTHWEST OF HAUL VALVE.",
+                "SOUTH THEN EAST TO VENT.",
+                "SHUT THE VALVE.",
+            ],
+        )
+    } else if flags.contains("EVENT_MN_IRON_VENT_PRESSURE_OFF") {
+        (
+            "HAULAGE",
+            [
+                "IN VENTILATION TAKE",
+                "THE NORTHWEST SHAFT TO",
+                "HAULAGE. CLOSE THE VALVE",
+                "JUST SOUTHEAST OF IT.",
             ],
         )
     } else {
         (
             "DOWN THE SHAFT",
             [
-                "FOLLOW THE MINE RAILS",
-                "INTO HAULAGE. FIND THE",
-                "PRESSURE CONTROL ON",
-                "THE WAY TO THE SUMP.",
+                "HAULAGE'S NORTHWEST",
+                "SHAFT TO SUMP. GO NORTH",
+                "ALONG THE WEST BANK.",
+                "EAST TO THE VENT VALVE.",
             ],
         )
     };
@@ -758,30 +809,30 @@ fn intake(flags: &BTreeSet<String>) -> Entry {
         (
             "CLEAN WATER",
             [
-                "THE SUMP IS CLOSED.",
-                "OPEN THE CLEAN BYPASS",
-                "AT THE INTAKE. STAY",
-                "UNTIL THE CREW IS SAFE.",
+                "SUMP CLOSED. FROM THE",
+                "DRIVE GO FOUR STEPS",
+                "WEST. FACE NORTH AND",
+                "OPEN THE CLEAN BYPASS.",
             ],
         )
     } else if flags.contains("EVENT_MN_VERDIGRIM_DRILL_STOPPED") {
         (
             "THE SUMP",
             [
-                "THE DRIVE HAS STOPPED.",
-                "CLOSE THE SUMP OUTLET",
-                "BEFORE OPENING THE",
-                "CLEAN WATER BYPASS.",
+                "FROM THE DRIVE, GO EIGHT",
+                "STEPS SOUTH, FOUR EAST.",
+                "FACE NORTH AND CLOSE",
+                "THE OUTLET.",
             ],
         )
     } else if flags.contains("EVENT_MN_REED_BOUNDARY_DEFEATED") {
         (
             "THE DRIVE",
             [
-                "REED HAS STEPPED ASIDE.",
-                "FIND THE DRIVE CONTROL",
-                "AT THE INTAKE. STOP IT",
-                "BEFORE THE SUMP.",
+                "REED LOST. THE DRIVE IS",
+                "SOUTHEAST OF HIM AT",
+                "THE INTAKE. FACE NORTH",
+                "TO STOP THE DRIVE.",
             ],
         )
     } else if flags.contains("EVENT_MN_ARC_LINK_SENT") {
@@ -870,9 +921,17 @@ fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
     } else if flags.contains("EVENT_MN_LEAGUE_CHAMPION") {
         page.view = Stars;
         page.body[0] = "CHAMPION CIRCUIT".into();
-        if let Some(i) = records.iter().position(|r| !r.rematch) {
+        if let Some(i) = records.iter().enumerate().position(|(i, r)| {
+            r.rematch && !flags.contains(&format!("EVENT_MN_GYM_{}_REMATCH_GIFT", i + 1))
+        }) {
+            page.body[2] = "ASK LEADER FOR YOUR GIFT.".into();
+            page.body[3] = format!("GYM {} / {}", i + 1, GYM_TOWNS[i]);
+        } else if let Some(i) = records.iter().position(|r| !r.rematch) {
             page.body[2] = "REMATCH FOR A GOLD STAR.".into();
             page.body[3] = format!("GYM {} / {}", i + 1, GYM_TOWNS[i]);
+        } else if !flags.contains("EVENT_MN_REMATCH_CIRCUIT_PRIZE") {
+            page.body[2] = "FREE AN ITEM SLOT. ASK".into();
+            page.body[3] = "ANY GUIDE FOR LEFTOVERS.".into();
         } else if let Some(i) = records.iter().position(|r| r.trainers.contains(&false)) {
             page.body[2] = "TRAINER STILL WAITING!".into();
             page.body[3] = format!("GYM {} / {}", i + 1, GYM_TOWNS[i]);
@@ -919,9 +978,10 @@ fn course_hint(flags: &BTreeSet<String>, gym: usize) -> Option<[&'static str; 2]
         6 if second => ["FIND LORLA IN THE WEST.", "LIGHT THE SECOND BUOY."],
         6 => ["WIN ON BOTH SHORES.", "TWO LIGHTS OPEN THE FORD."],
         7 if first && second && third => ["ALL THREE MATCHES WON.", "FIND ORLIS UP NORTH."],
-        7 if first && !third => ["BRINDEL IS STILL WEST.", "CHECK THE NORTH CLEARING."],
+        7 if first && !third => ["BRINDEL IS STILL WEST.", "ONE ROW ABOVE MOSLEN."],
         7 if first => ["CUT THE NORTH HEDGE.", "FIND ELVREN BEYOND IT."],
-        7 if second => ["CUT THE SOUTH HEDGE.", "FIND MOSLEN TO THE WEST."],
+        7 if third => ["CUT THE SOUTH HEDGE.", "FIND MOSLEN TO THE WEST."],
+        7 => ["MOSLEN AND BRINDEL WEST.", "CUT NORTH FOR ELVREN."],
         8 if first && second && third => ["EAST WALL, THEN SOUTH.", "TURN WEST AND GO NORTH."],
         8 if first && second => ["FIND ANVER AT THE WEST", "END OF THE UPPER RINK."],
         8 if first => ["EAST ICE OPEN. SLIDE", "NORTH TO REACH TORDEL."],
@@ -1097,10 +1157,10 @@ const TRIPS: &[Trip] = &[
         title: "THE ICY STEP",
         flag: Some("EVENT_MN_WINONA_DEPOT_DRY_KIT_GIVEN"),
         clues: [
-            "IN WINONA STATION, READ",
-            "THE LOG. HEAR WHAT",
-            "MASON SAW. TALK TO THE",
-            "PORTER ABOUT THE STEP.",
+            "AT WINONA STATION, ASK",
+            "THE PORTER NORTHWEST OF",
+            "THE DOOR FOR AN ICE HEAL.",
+            "MASON'S STORY IS EXTRA.",
         ],
     },
     Trip {
@@ -1119,10 +1179,10 @@ const TRIPS: &[Trip] = &[
         title: "THE GARDEN",
         flag: Some("EVENT_MN_PRAIRIE_NOTEBOOK"),
         clues: [
-            "MANKATO'S GARDENER HAS",
-            "A NOTEBOOK. ASK TO SEE",
-            "THE NUMBERS COPIED",
-            "ONTO ITS PAGES.",
+            "VISIT MANKATO'S GARDEN",
+            "IN THE SOUTH OF TOWN.",
+            "READ THE NOTEBOOK LEFT",
+            "OF THE GARDENER.",
         ],
     },
     Trip {
@@ -1152,10 +1212,10 @@ const TRIPS: &[Trip] = &[
         title: "FAIR QUIZ",
         flag: Some("EVENT_MN_SPX_QUIZ_REWARDED"),
         clues: [
-            "TAKE THE WOODED PATH",
-            "OFF ROUTE 5. ANSWER",
-            "THREE QUESTIONS AT THE",
-            "FAIR QUIZ PAVILION.",
+            "ST. PAUL, NORTHEAST OF",
+            "FESTIVAL MAIL. VISIT THE",
+            "FAIR QUIZ PAVILION. GET",
+            "THREE ANSWERS RIGHT.",
         ],
     },
     Trip {
@@ -1207,21 +1267,21 @@ const TRIPS: &[Trip] = &[
         title: "THE MISSING CAKE",
         flag: Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD"),
         clues: [
-            "AT MOTHLIGHT LODGE ON",
-            "THE NORTH SHORE, ASK",
-            "ABOUT THE MISSING CAKE.",
+            "NORTH OF GRAND MARAIS,",
+            "GO EAST ON THE CEDAR",
+            "APPROACH TO MOTHLIGHT.",
             "CHECK BEHIND THE BOOKS.",
         ],
     },
     Trip {
         view: Harbor,
         title: "DEVIL'S KETTLE",
-        flag: None,
+        flag: Some("EVENT_MN_DEVILS_KETTLE_CAUGHT"),
         clues: [
-            "AFTER THE RESCUE, CHECK",
-            "THE QUIET POOL AT THE",
-            "KETTLE. YOU CAN LEAVE",
-            "ITS VISITOR IN THE WILD.",
+            "AFTER THE RESCUE, GO",
+            "NORTH OF GRAND MARAIS.",
+            "TAKE THE NORTHWEST TRAIL.",
+            "KETTLURK CAN STAY WILD.",
         ],
     },
 ];
@@ -1270,9 +1330,17 @@ fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize, pack: &s
     let trip = TRIPS
         .get(i)
         .copied()
-        .unwrap_or_else(|| current::trip(i - TRIPS.len(), flags));
+        .unwrap_or_else(|| current::trip(i - TRIPS.len(), flags, pack));
     let mut page = note(trip.view, trip.title, trip.clues);
-    if trip.title == "A CALL FOR SERA" && current::enabled(pack) {
+    if trip.title == "DEVIL'S KETTLE" && completed(&trip) {
+        page.body = [
+            "YOU CAUGHT KETTLURK AT",
+            "DEVIL'S KETTLE. THE POOL",
+            "IS QUIET AGAIN. THE",
+            "CURRENT STILL FLOWS.",
+        ]
+        .map(str::to_owned);
+    } else if trip.title == "A CALL FOR SERA" && current::enabled(pack) {
         page.heading = "SERA'S WARNING".into();
         page.body = current::radio(flags).map(str::to_owned);
     } else if trip.title == "A CALL FOR SERA" && flags.contains("EVENT_MN_DRILL_STOPPED") {
@@ -1299,7 +1367,7 @@ mod tests {
         Entry, FAIR_STOPS, Section, TRIPS, course_hint, current, detours, field_notes, gyms, mail,
         passport, trail,
     };
-    use crystal_assets::northstar_friend::CURRENT;
+    use crystal_assets::northstar_friend::{BEACON, BEACON_V2, BEACON_V3, BEACON_V4, CURRENT};
     use std::collections::BTreeSet;
     use std::path::PathBuf;
 
@@ -1309,6 +1377,91 @@ mod tests {
             "{entry:?}"
         );
         assert_eq!(entry.render().len(), 160 * 144 * 4);
+    }
+
+    #[test]
+    fn beacon_routes_follow_the_player_in_either_order() {
+        let pack = format!("{CURRENT}+{BEACON}");
+        let badges = [true; 8];
+        let mut flags = BTreeSet::from(["EVENT_MN_SURVEY_RESTORED".to_owned()]);
+        let count = current::trip_count(&pack);
+        let trip = |flags: &BTreeSet<String>, title: &str| {
+            let entry = (0..count)
+                .map(|offset| detours(flags, &badges, offset, &pack))
+                .find(|page| page.heading == title)
+                .expect("Beacon trip");
+            native(&entry);
+            entry
+        };
+        assert_eq!(count, current::trip_count(CURRENT) + 2);
+        assert!(trip(&flags, "FAIR QUIZ").body[0].contains("ST. PAUL"));
+        assert!(
+            trip(&flags, "THE ICY STEP")
+                .body
+                .join(" ")
+                .contains("PORTER")
+        );
+        assert_eq!(detours(&flags, &badges, 0, &pack).heading, "DEVIL'S KETTLE");
+        flags.insert("EVENT_MN_DEVILS_KETTLE_CAUGHT".to_owned());
+        assert_ne!(detours(&flags, &badges, 0, &pack).heading, "DEVIL'S KETTLE");
+        assert!(trip(&flags, "DEVIL'S KETTLE").trip.expect("Kettle").done);
+        flags.insert("EVENT_MN_GYM_7_DEFEATED".to_owned());
+        for (first, next) in [("ITASCA", "MILLE LACS"), ("MILLE", "ITASCA")] {
+            let mut visit = flags.clone();
+            visit.insert(format!("EVENT_MN_CANOE_{first}"));
+            let first_page = detours(&visit, &badges, 0, &pack);
+            native(&first_page);
+            assert!(first_page.body.join(" ").contains(next));
+        }
+        for (event, title, expected) in [
+            ("CANOE_ITASCA", "TWO CARVINGS", "MILLE LACS"),
+            ("CANOE_MILLE", "TWO CARVINGS", "SCOPE LENS"),
+            ("CANOE_LENS", "TWO CARVINGS", "CRITICAL HITS"),
+            ("CANOE_LENS", "TWO CARVINGS", "NOTES UNDER EACH BOW"),
+            ("GRANITE_STUDY", "GRANITE DEN", "ITEM SLOT"),
+            ("GRANITE_CLAW", "GRANITE DEN", "QUICK CLAW"),
+            ("LAKE_DERBY", "MILLE LACS DERBY", "ROUTE 3"),
+            ("LAKE_CRAPPELLER", "MILLE LACS DERBY", "GOOD ROD"),
+            ("LAKE_KEYPOUT", "MILLE LACS DERBY", "FOCUS BAND"),
+            ("LOON_NORTH", "LEECH LAKE LOOBIT", "ISLAND"),
+            ("LOON_ISLAND", "LEECH LAKE LOOBIT", "ELLE"),
+            ("LOON_RETURN", "LEECH LAKE LOOBIT", "BRIGHTPOWDER"),
+        ] {
+            flags.insert(format!("EVENT_MN_{event}"));
+            assert!(
+                trip(&flags, title).body.join(" ").contains(expected),
+                "{event}"
+            );
+        }
+    }
+
+    #[test]
+    fn journal_respects_the_ranger_badge_and_the_remaining_garden_trainer() {
+        let mut flags: BTreeSet<_> = [
+            "DELIVERED_ROCHESTER_PARCEL",
+            "ICE_CAPTIVE_RESCUED",
+            "DISPATCH_NOTE",
+            "COURIER_DEFEATED",
+            "REED_STPAUL_DEFEATED",
+            "DEEP_BORE_MANIFEST_READ",
+            "REED_WORKER_RELEASED",
+            "GYM_7_TRAINER_1_DEFEATED",
+            "GYM_7_TRAINER_2_DEFEATED",
+        ]
+        .iter()
+        .map(|flag| format!("EVENT_MN_{flag}"))
+        .collect();
+        let mut badges = std::array::from_fn(|i| i < 5);
+        let next = field_notes(&flags, &badges, CURRENT);
+        native(&next);
+        assert_eq!(next.heading, "THE LAKE BADGE");
+        badges[5] = true;
+        assert_eq!(field_notes(&flags, &badges, CURRENT).heading, "TWO REPORTS");
+        badges[5] = false;
+        flags.insert("EVENT_MN_HEADWATERS_READING".to_owned());
+        assert_eq!(field_notes(&flags, &badges, CURRENT).heading, "TWO LAKES");
+        let hint = course_hint(&flags, 7).expect("garden hint").join(" ");
+        assert!(hint.contains("BRINDEL") && hint.contains("WEST") && !hint.contains("NORTH"));
     }
 
     #[test]
@@ -1323,6 +1476,11 @@ mod tests {
             "MnFairGrandstand",
         ] {
             assert_eq!(Section::first(new, map), Passport);
+            for marker in [BEACON_V2, BEACON_V3, BEACON_V4, BEACON] {
+                let beacon = format!("{CURRENT}+{marker}+realtime-clock+player-customization");
+                assert_eq!(Section::first(&beacon, map), Passport, "{marker} {map}");
+            }
+            assert_eq!(Section::first("minnesota+northstar-beacon-v1", map), Trail);
             assert_eq!(
                 Section::first("minnesota+northstar-keepsakes-v1", map),
                 Trail
@@ -1454,6 +1612,22 @@ mod tests {
     }
 
     #[test]
+    fn mine_directions_change_with_either_valve() {
+        let haul = "EVENT_MN_IRON_HAUL_PRESSURE_OFF".to_owned();
+        let vent = "EVENT_MN_IRON_VENT_PRESSURE_OFF".to_owned();
+        for (flags, expected) in [
+            (BTreeSet::new(), "WEST BANK"),
+            (BTreeSet::from([vent.clone()]), "NORTHWEST SHAFT"),
+            (BTreeSet::from([haul.clone()]), "EAST TO VENT"),
+            (BTreeSet::from([haul, vent]), "EAST SUMP"),
+        ] {
+            let page = super::mine(&flags);
+            native(&page);
+            assert!(page.body.join(" ").contains(expected));
+        }
+    }
+
+    #[test]
     fn gym_circuit_marks_trainers_and_rematches_independently() {
         let badges = [true; 8];
         let mut flags = BTreeSet::from(["EVENT_MN_LEAGUE_CHAMPION".to_owned()]);
@@ -1466,11 +1640,20 @@ mod tests {
         for gym in 1..=8 {
             flags.insert(format!("EVENT_MN_GYM_{gym}_TM_RECEIVED"));
             flags.insert(format!("EVENT_MN_GYM_{gym}_REMATCH_WON"));
+            flags.insert(format!("EVENT_MN_GYM_{gym}_REMATCH_GIFT"));
             for n in 1..=if gym < 7 { 2 } else { 3 } {
                 flags.insert(format!("EVENT_MN_GYM_{gym}_TRAINER_{n}_DEFEATED"));
             }
         }
+        assert!(journal(&flags).body[3].contains("LEFTOVERS"));
+        flags.remove("EVENT_MN_GYM_6_REMATCH_GIFT");
+        let pending = journal(&flags);
+        assert!(pending.body[2].contains("GIFT"));
+        assert_eq!(pending.body[3], "GYM 6 / BRAINERD");
+        flags.insert("EVENT_MN_GYM_6_REMATCH_GIFT".into());
+        flags.insert("EVENT_MN_REMATCH_CIRCUIT_PRIZE".into());
         let complete = journal(&flags);
+        assert_eq!(complete.body[2], "ALL EIGHT STARS!");
         assert_eq!(complete.body[1], "TRAINERS 18/18  STARS 8/8");
         assert!(
             complete
@@ -1683,8 +1866,8 @@ mod tests {
         );
         for (heading, milestone) in [
             ("WHERE IS ELLIS?", "EVENT_MN_REED_JOINED_ICE"),
-            ("BEHIND DISPATCH", "EVENT_MN_ICE_HQ_CARD_RECEIVED"),
             ("THE CARGO FEED", "EVENT_MN_ICE_CARGO_FEED_OFF"),
+            ("BEHIND DISPATCH", "EVENT_MN_ICE_HQ_CARD_RECEIVED"),
             ("THE RELAY", "EVENT_MN_ICE_HOLDING_POWER_OFF"),
             ("NO POWER", "EVENT_MN_ICE_CAPTIVE_RESCUED"),
             ("A BROKEN RING", "EVENT_MN_DISPATCH_NOTE"),
@@ -1745,7 +1928,20 @@ mod tests {
             ("REED_BOUNDARY_DEFEATED", "THE DRIVE"),
         ] {
             flags.insert(format!("EVENT_MN_{event}"));
-            assert_eq!(field_notes(&flags, &[true; 8], CURRENT).heading, heading);
+            let page = field_notes(&flags, &[true; 8], CURRENT);
+            assert_eq!(page.heading, heading);
+            native(&page);
+            if let Some(dir) = std::env::var_os("CRYSTAL_RESCUE_CAPTURE") {
+                std::fs::create_dir_all(&dir).expect("journal capture directory");
+                image::save_buffer(
+                    PathBuf::from(dir).join(format!("journal-{event}.png")),
+                    &page.render(),
+                    160,
+                    144,
+                    image::ColorType::Rgba8,
+                )
+                .expect("save the shelter directions");
+            }
         }
     }
 

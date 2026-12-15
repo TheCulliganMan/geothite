@@ -1,0 +1,308 @@
+//! Local directions for rooms with multiple entrances or a saved challenge.
+
+use std::collections::BTreeSet;
+
+use super::Landscape::{City, Stars};
+use super::{Entry, RuntimeShellSnapshot, current, note};
+
+pub(super) fn entry(snapshot: &RuntimeShellSnapshot) -> Option<Entry> {
+    if !current::enabled(&snapshot.boot.modpack_id) {
+        return None;
+    }
+    let flags = &snapshot.progression.active_event_flags;
+    let room = &snapshot.overworld;
+    if flags.contains("EVENT_MN_LEAGUE_RUN_ACTIVE") {
+        let wins = snapshot
+            .script_events
+            .memory
+            .get("wMnLeagueRun")?
+            .parse()
+            .ok()?;
+        return league(&room.map_name, wins);
+    }
+    if flags.contains("EVENT_MN_ICE_CAPTIVE_RESCUED") {
+        return None;
+    }
+    dispatch(flags, &room.map_name, room.tile.x, room.tile.y)
+}
+
+// The title survives a loss. Only the current run counter opens the next door.
+fn league(room: &str, wins: usize) -> Option<Entry> {
+    if wins == 5 {
+        let directions = if room == "MnLeagueHallOfFame" {
+            ["TALK TO THE ATTENDANT", "LEFT OF THE REGISTER."]
+        } else {
+            ["TAKE THE NORTH DOORS TO", "THE HALL OF FAME."]
+        };
+        return Some(note(
+            Stars,
+            "ELY LEAGUE / 5 OF 5",
+            [
+                directions[0],
+                directions[1],
+                "RECORD YOUR TEAM BEFORE",
+                "RETURNING TO THE LOBBY.",
+            ],
+        ));
+    }
+    let &(target, next) = [
+        ("MnLeagueRoom1", "FERN"),
+        ("MnLeagueRoom2", "FLINT"),
+        ("MnLeagueRoom3", "VEIL"),
+        ("MnLeagueRoom4", "HALDEN"),
+        ("MnLeagueChampion", "CASEY"),
+    ]
+    .get(wins)?;
+    let heading = format!("ELY LEAGUE / {wins} OF 5");
+    let challenge = format!("TALK TO {next} TO BATTLE.");
+    let path = if room == target {
+        "CHECK YOUR PARTY AND PP."
+    } else {
+        "FOLLOW THE NORTH DOORS."
+    };
+    Some(note(
+        Stars,
+        &heading,
+        [
+            path,
+            &challenge,
+            "A LOSS OR A LOBBY VISIT",
+            "ENDS THIS RUN.",
+        ],
+    ))
+}
+
+fn dispatch(flags: &BTreeSet<String>, room: &str, x: i16, y: i16) -> Option<Entry> {
+    let has = |event: &str| flags.contains(event);
+    let key = has("EVENT_MN_ICE_HQ_CARD_RECEIVED");
+    let off = has("EVENT_MN_ICE_HOLDING_POWER_OFF");
+    let lines = match room {
+        "MnMinneapolisDispatchOffice" if !has("EVENT_MN_ICE_ENFORCER_DEFEATED") => [
+            "BEAT VOSS JUST LEFT OF",
+            "THE DISPATCH ENTRANCE.",
+            "ELLIS IS IN THE CELL IN",
+            "THE NORTHEAST CORNER.",
+        ],
+        "MnMinneapolisDispatchOffice" if off => [
+            "BOTH LOCKS ARE CLEAR.",
+            "GO TO THE CELL IN THE",
+            "NORTHEAST. LIFT THE",
+            "LATCH ON ITS WEST SIDE.",
+        ],
+        "MnMinneapolisDispatchOffice" if has("EVENT_MN_ICE_CARGO_FEED_OFF") => [
+            "NORTHWEST STAIRS TO",
+            "CARGO. THE NORTHEAST",
+            "STAIRS THERE ARE OPEN.",
+            "GO TO OPERATIONS.",
+        ],
+        "MnMinneapolisDispatchOffice" => [
+            "NORTHWEST STAIRS TO",
+            "CARGO. THE BREAKER THERE",
+            "OPENS THE STAIRS TO",
+            "OPERATIONS.",
+        ],
+        "MnIceCargoBasement" if off => [
+            "TAKE THE SOUTHWEST STAIRS",
+            "BACK TO RAIL DISPATCH.",
+            "CHECK THE WEST SIDE OF",
+            "ELLIS'S CELL.",
+        ],
+        "MnIceCargoBasement" if !has("EVENT_MN_ICE_CARGO_FEED_OFF") => [
+            "SWITCH OFF THE BREAKER",
+            "TWO STEPS EAST OF UMA.",
+            "TAKE THE NORTHEAST STAIRS",
+            "TO OPERATIONS.",
+        ],
+        "MnIceCargoBasement" => [
+            "THE BREAKER IS OFF.",
+            "TAKE THE NORTHEAST STAIRS",
+            "TO OPERATIONS. CELL LOCK",
+            "IS ON THE RELAY FLOOR.",
+        ],
+        "MnIceOperations" if off => [
+            "SOUTHWEST STAIRS TO",
+            "CARGO. TAKE THE SOUTHWEST",
+            "STAIRS THERE BACK TO",
+            "RAIL DISPATCH.",
+        ],
+        "MnIceOperations" if !key => [
+            "NORTH STAIRS TO RECORDS.",
+            "NORTH TO MAINTENANCE.",
+            "TAKE PAD A, THEN PAD B",
+            "TO ADA FOR THE CARD KEY.",
+        ],
+        "MnIceOperations" if has("EVENT_MN_ICE_HQ_DOOR_OPERATIONS") => [
+            "THE SHUTTER IS OPEN.",
+            "SOUTHEAST STAIRS TO THE",
+            "RELAY FLOOR. CELL LOCK",
+            "IS IN THE NORTHEAST.",
+        ],
+        "MnIceOperations" if !has("EVENT_MN_ICE_HQ_DOOR_RETURN") && y < 8 && x < 12 => [
+            "USE THE CARD KEY ON",
+            "RETURN SOUTH OF PAD H.",
+            "THEN OPEN OPERATIONS TO",
+            "THE SOUTHEAST.",
+        ],
+        "MnIceOperations" => [
+            "USE THE CARD KEY ON THE",
+            "OPERATIONS SHUTTER IN",
+            "THE MIDDLE. GO SOUTHEAST",
+            "TO THE RELAY STAIRS.",
+        ],
+        // Records has a sealed NE office. The north stairs in the public
+        // hall lead away from Ada once the player has reached her via pad B.
+        "MnIceRecords" if x >= 20 && y < 12 && key => [
+            "PAD H SOUTHEAST OF ADA",
+            "RETURNS TO OPERATIONS.",
+            "OPEN RETURN, THEN THE",
+            "OPERATIONS SHUTTER.",
+        ],
+        "MnIceRecords" if x >= 20 && y < 12 => [
+            "YOU REACHED ADA'S OFFICE.",
+            "ASK HER FOR THE CARD KEY.",
+            "PAD H IS SOUTHEAST OF",
+            "HER DESK.",
+        ],
+        "MnIceRecords" if x < 18 && !key => [
+            "ADA IS BEHIND THE WALL.",
+            "NORTH TO MAINTENANCE.",
+            "TAKE PAD A, THEN PAD B",
+            "TO HER DESK IN RECORDS.",
+        ],
+        "MnIceMaintenance" if !key && x < 14 => [
+            "TAKE NORTHWEST PAD A TO",
+            "TRANSFER. GO NORTH TO",
+            "PAD B. ASK ADA FOR HER",
+            "CARD KEY IN RECORDS.",
+        ],
+        "MnIceTransfer" if !key && x < 16 => [
+            "STEP ON PAD B IN THE",
+            "NORTH TO REACH RECORDS.",
+            "ADA IS EAST OF THE PAD.",
+            "ASK FOR HER CARD KEY.",
+        ],
+        "MnIceRelayFloor" if off => [
+            "CELL LOCK IS OFF.",
+            "GO SOUTHWEST TO THE",
+            "OPERATIONS STAIRS. BACK",
+            "VIA CARGO TO DISPATCH.",
+        ],
+        "MnIceRelayFloor" if has("EVENT_MN_REED_RELAY_DEFEATED") => [
+            "REED IS BEATEN. USE THE",
+            "CELL LOCK SWITCH ON THE",
+            "NORTHEAST WALL. RETURN",
+            "TO RAIL DISPATCH.",
+        ],
+        "MnIceRelayFloor" => [
+            "BEAT REED IN THE",
+            "NORTHEAST CORNER.",
+            "THEN TURN OFF CELL LOCK",
+            "ON THE WALL BEHIND HIM.",
+        ],
+        _ => return None,
+    };
+    Some(note(City, "FREE ELLIS", lines))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::super::Entry;
+    use super::{dispatch, league};
+
+    fn check(page: Entry, expected: &str) {
+        assert!(
+            page.heading.len() <= 25 && page.body.iter().all(|line| line.len() <= 25),
+            "{page:?}"
+        );
+        assert!(page.body.join(" ").contains(expected), "{page:?}");
+        assert_eq!(page.render().len(), 160 * 144 * 4);
+    }
+
+    #[test]
+    fn league_uses_run_wins_even_when_backtracking() {
+        for (wins, opponent) in ["FERN", "FLINT", "VEIL", "HALDEN", "CASEY"]
+            .into_iter()
+            .enumerate()
+        {
+            let page = league("MnLeagueRoom1", wins).expect("running challenge");
+            assert_eq!(page.body[0].contains("NORTH"), wins > 0);
+            check(page, opponent);
+        }
+        check(
+            league("MnLeagueChampion", 5).expect("final win"),
+            "NORTH DOORS",
+        );
+        check(
+            league("MnLeagueHallOfFame", 5).expect("need to record"),
+            "ATTENDANT",
+        );
+        assert!(league("MnLeagueRoom1", 6).is_none());
+    }
+
+    #[test]
+    fn dispatch_distinguishes_separated_rooms_and_open_shutters() {
+        let mut flags = BTreeSet::new();
+        for (new_flag, map, x, y, instruction) in [
+            ("", "MnMinneapolisDispatchOffice", 10, 14, "VOSS"),
+            (
+                "ICE_ENFORCER_DEFEATED",
+                "MnMinneapolisDispatchOffice",
+                10,
+                14,
+                "NORTHWEST",
+            ),
+            ("", "MnIceCargoBasement", 4, 19, "UMA"),
+            (
+                "ICE_CARGO_FEED_OFF",
+                "MnIceCargoBasement",
+                22,
+                5,
+                "NORTHEAST",
+            ),
+            ("", "MnIceOperations", 4, 19, "NORTH STAIRS"),
+            ("", "MnIceRecords", 8, 19, "MAINTENANCE"),
+            ("", "MnIceMaintenance", 4, 19, "PAD A"),
+            ("", "MnIceTransfer", 4, 19, "PAD B"),
+            ("", "MnIceRecords", 20, 5, "ASK HER"),
+            ("ICE_HQ_CARD_RECEIVED", "MnIceRecords", 20, 5, "PAD H"),
+            ("", "MnIceOperations", 4, 5, "RETURN"),
+            (
+                "ICE_HQ_DOOR_RETURN",
+                "MnIceOperations",
+                6,
+                10,
+                "OPERATIONS SHUTTER",
+            ),
+            (
+                "ICE_HQ_DOOR_OPERATIONS",
+                "MnIceOperations",
+                18,
+                14,
+                "SOUTHEAST",
+            ),
+            ("", "MnIceRelayFloor", 4, 15, "BEAT REED"),
+            ("REED_RELAY_DEFEATED", "MnIceRelayFloor", 21, 4, "CELL LOCK"),
+            (
+                "ICE_HOLDING_POWER_OFF",
+                "MnIceRelayFloor",
+                21,
+                4,
+                "SOUTHWEST",
+            ),
+            ("", "MnIceOperations", 26, 19, "CARGO"),
+            ("", "MnIceCargoBasement", 22, 5, "DISPATCH"),
+            ("", "MnMinneapolisDispatchOffice", 5, 2, "WEST SIDE"),
+        ] {
+            if !new_flag.is_empty() {
+                flags.insert(format!("EVENT_MN_{new_flag}"));
+            }
+            check(
+                dispatch(&flags, map, x, y).expect("room instructions"),
+                instruction,
+            );
+        }
+        assert!(dispatch(&flags, "MnMinneapolis", 25, 33).is_none());
+    }
+}

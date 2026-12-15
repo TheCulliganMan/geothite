@@ -1,0 +1,146 @@
+{
+  "MnR02C00R00": {
+    "entry": [59, 15],
+    "grass": {
+      "morning": ["OATLET", "BLUESTIP", "PIPBOOM", "CRISPIP", "NIBBIN", "ZAPSAP", "PODLET"],
+      "day": ["CRISPIP", "OATLET", "PIPBOOM", "BLUESTIP", "PODLET", "ZAPSAP", "NIBBIN"],
+      "night": ["DEWDANT", "VANECHICK", "NIBBIN", "CRISPIP", "OATLET", "ZAPSAP", "BLUESTIP"]
+    }
+  },
+  "MnR04C00R00": {
+    "entry": [55, 19],
+    "grass": {
+      "morning": ["BURRBUD", "CLICKIT", "NIBBIN", "PODLET", "JOTLET", "MILLIMP", "RUSTLEBEE"],
+      "day": ["CLICKIT", "JOTLET", "BURRBUD", "NIBBIN", "PODLET", "MILLIMP", "RUSTLEBEE"],
+      "night": ["MIDGEBIT", "CACHEEK", "DEWDANT", "BURRBUD", "JOTLET", "MILLIMP", "RUSTLEBEE"]
+    }
+  },
+  "MnR05C00R02": {
+    "entry": [23, 0],
+    "grass": {
+      "morning": ["TESSLARV", "VELVAWN", "AGATOT", "PATCHEBEE", "HISSIP", "PINIT", "SNUGSLUG"],
+      "day": ["TESSLARV", "VELVAWN", "SNUGSLUG", "PATCHEBEE", "HISSIP", "PINIT", "AGATOT"],
+      "night": ["CROOKIT", "OWLETCH", "BURRBUD", "PATCHEBEE", "HISSIP", "PINIT", "SNUGSLUG"]
+    }
+  },
+  "MnR06C00R00": {
+    "entry": [51, 47],
+    "grass": {
+      "morning": ["PINIT", "PITCHWICK", "BRISTUB", "PASQUIB", "REEDRAFT", "TRAILPUP", "OWLETCH"],
+      "day": ["PINIT", "PITCHWICK", "BRISTUB", "PASQUIB", "TRAILPUP", "REEDRAFT", "OWLETCH"],
+      "night": ["HATCHIT", "CROOKIT", "DEWDANT", "PASQUIB", "TRAILPUP", "LOOBIT", "OWLETCH"]
+    }
+  },
+  "MnR11C00R03": {
+    "entry": [63, 35],
+    "grass": {
+      "morning": ["BRISTUB", "SQUALLFIN", "VELVAWN", "SLIPPERINA", "SHEDSTAG", "MOTHOSAIC", "BANDRAKE"],
+      "day": ["TESSLARV", "BRISTUB", "VELVAWN", "SLIPPERINA", "SHEDSTAG", "MOTHOSAIC", "BANDRAKE"],
+      "night": ["LATCHQUILL", "HATCHIT", "OWLETCH", "SLIPPERINA", "SHEDSTAG", "MOTHOSAIC", "BANDRAKE"]
+    }
+  },
+  "MnR11C00R02": {
+    "entry": [55, 0],
+    "grass": {
+      "morning": ["VELVAWN", "PITCHWICK", "TESSLARV", "BANDRAKE", "SLIPPERINA", "SHEDSTAG", "MOTHOSAIC"],
+      "day": ["PITCHWICK", "SHEDSTAG", "TESSLARV", "BANDRAKE", "SLIPPERINA", "BRISTUB", "MOTHOSAIC"],
+      "night": ["CROOKVEIL", "MOTHOSAIC", "HATCHIT", "BANDRAKE", "SLIPPERINA", "SHEDSTAG", "LATCHQUILL"]
+    }
+  },
+  "MnR11C00R01": {
+    "entry": [49, 47],
+    "grass": {
+      "morning": ["AGATOT", "CUBLUFF", "BANDRAKE", "LATCHQUILL", "TALURSA", "INVERVEIL", "MANTLSNAIL"],
+      "day": ["CUBLUFF", "AGATOT", "BANDRAKE", "LATCHQUILL", "TALURSA", "INVERVEIL", "MANTLSNAIL"],
+      "night": ["HOLLOWL", "LOOMLET", "CROOKVEIL", "LATCHQUILL", "TALURSA", "INVERVEIL", "MANTLSNAIL"]
+    }
+  },
+  "MnR11C00R00": {
+    "entry": [63, 13],
+    "grass": {
+      "morning": ["TESSLARV", "LATCHQUILL", "PITCHWICK", "BANDRAKE", "SLIPPERINA", "LOOMLET", "CUBLUFF"],
+      "day": ["BANKWING", "SQUALLFIN", "TESSLARV", "BANDRAKE", "SLIPPERINA", "BRISTUB", "CUBLUFF"],
+      "night": ["GLOAMOWL", "BRISTUB", "HATCHIT", "BANDRAKE", "SLIPPERINA", "LOOMLET", "CROOKVEIL"]
+    }
+  },
+  "MnR08C00R01": {
+    "entry": [26, 47],
+    "grass": {
+      "morning": ["WRIGGLET", "EMBERM", "TESSLARV", "WADEBUD", "REEDRAFT", "CROSSPOUT", "SMOULDEN"],
+      "day": ["WRIGGLET", "TESSLARV", "EMBERM", "POTHOLLOW", "CROSSPOUT", "WADEBUD", "SMOULDEN"],
+      "night": ["SKEETEREX", "PUPUMP", "REEDRAFT", "POTHOLLOW", "CROSSPOUT", "WADEBUD", "HATCHRUSH"]
+    }
+  },
+  "MnR08C01R01": {
+    "entry": [0, 7],
+    "grass": {
+      "morning": ["WADEBUD", "CHORIP", "WRIGGLET", "REEDRAFT", "HISSIP", "LEECHIMP", "CROSSPOUT"],
+      "day": ["EMBERM", "TAPDUCK", "REEDRAFT", "WADEBUD", "SMOULDEN", "POTHOLLOW", "CROSSPOUT"],
+      "night": ["LEECHIMP", "MIDGEBIT", "TESSLARV", "WADEBUD", "LEECHURGE", "POTHOLLOW", "CROSSPOUT"]
+    }
+  },
+  "MnR08C00R00": {
+    "entry": [24, 0],
+    "grass": {
+      "morning": ["REEDRAFT", "TESSLARV", "WRIGGLET", "SMOULDEN", "POTHOLLOW", "CROSSPOUT", "WADEBUD"],
+      "day": ["REEDRAFT", "WADEBUD", "WRIGGLET", "SMOULDEN", "POTHOLLOW", "CROSSPOUT", "TESSLARV"],
+      "night": ["LEECHURGE", "HISSIP", "PUPUMP", "SMOULDEN", "POTHOLLOW", "CROSSPOUT", "SKEETEREX"]
+    }
+  },
+  "MnR08C01R00": {
+    "entry": [0, 8],
+    "grass": {
+      "morning": ["VELVAWN", "PINIT", "BRISTUB", "FLAPIP", "BITTERRY", "LATCHQUILL", "SHEDSTAG"],
+      "day": ["BRISTUB", "VELVAWN", "PINIT", "BITTERRY", "FLAPIP", "LATCHQUILL", "SHEDSTAG"],
+      "night": ["DEWDANT", "OWLETCH", "PITCHWICK", "BITTERRY", "FLAPIP", "LATCHQUILL", "SHEDSTAG"]
+    }
+  },
+  "MnR09C00R01": {
+    "entry": [34, 0],
+    "grass": {
+      "morning": ["TACONIB", "BRISTUB", "PITCHWICK", "PELLETOR", "BANDRAKE", "CANALARM", "LATCHQUILL"],
+      "day": ["TACONIB", "PITCHWICK", "BRISTUB", "PELLETOR", "BANDRAKE", "CANALARM", "LATCHQUILL"],
+      "night": ["BARRICANT", "CROOKIT", "AGATOT", "PELLETOR", "BANDRAKE", "CANALARM", "LATCHQUILL"]
+    }
+  },
+  "MnR09C00R00": {
+    "entry": [5, 47],
+    "grass": {
+      "morning": ["AGATOT", "CARTICK", "TACONIB", "LATCHQUILL", "PELLETOR", "BANDRAKE", "CANALARM"],
+      "day": ["CARTICK", "AGATOT", "TACONIB", "LATCHQUILL", "PELLETOR", "BANDRAKE", "CANALARM"],
+      "night": ["HATCHIT", "DOUBLEHEX", "CARTICK", "LATCHQUILL", "PELLETOR", "BANDRAKE", "CANALARM"]
+    }
+  },
+  "MnR09C01R01": {
+    "entry": [24, 0],
+    "grass": {
+      "morning": ["DRIPTIP", "CUBLUFF", "AGATOT", "RUMBLEHIDE", "LATCHQUILL", "PELLETOR", "BANDRAKE"],
+      "day": ["RUMBLEHIDE", "CUBLUFF", "TACONIB", "DRIPTIP", "LATCHQUILL", "PELLETOR", "BANDRAKE"],
+      "night": ["DRIPTIP", "SINKNOOK", "AGATOT", "RUMBLEHIDE", "LATCHQUILL", "PELLETOR", "BANDRAKE"]
+    }
+  },
+  "MnR09C01R00": {
+    "entry": [63, 24],
+    "grass": {
+      "morning": ["PITCHWICK", "HATCHIT", "BRISTUB", "BANDRAKE", "CANALARM", "LATCHQUILL", "PELLETOR"],
+      "day": ["HATCHIT", "PELLETOR", "BRISTUB", "BANDRAKE", "CANALARM", "LATCHQUILL", "TACONIB"],
+      "night": ["CROOKVEIL", "CANALARM", "PITCHWICK", "BANDRAKE", "TACONIB", "LATCHQUILL", "PELLETOR"]
+    }
+  },
+  "MnR10C00R00": {
+    "entry": [63, 24],
+    "grass": {
+      "morning": ["BURROWBILL", "TRAILPUP", "AGATOT", "CACHEEK", "BRACLAW", "BANDRAKE", "CINDORE"],
+      "day": ["TRAILPUP", "BANKWING", "AGATOT", "CACHEEK", "TALURSA", "PELLETOR", "CINDORE"],
+      "night": ["HOLLOWL", "CACHEEK", "BRACLAW", "SINKNOOK", "AGATOT", "PELLETOR", "CINDORE"]
+    }
+  },
+  "MnR10C01R00": {
+    "entry": [31, 24],
+    "grass": {
+      "morning": ["HISSIP", "SNOWPIP", "PITCHWICK", "VELVAWN", "CROSSPOUT", "SQUALLFIN", "TACONIB"],
+      "day": ["SQUALLFIN", "HISSIP", "BRISTUB", "CROSSPOUT", "BANKWING", "LATCHQUILL", "TACONIB"],
+      "night": ["LOOMLET", "CROSSPOUT", "HISSIP", "HOLLOWL", "OWLETCH", "SHEDSTAG", "TACONIB"]
+    }
+  }
+}

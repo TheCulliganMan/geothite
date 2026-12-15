@@ -2,6 +2,7 @@
 //! Each placement stays on plain boards or tile,
 //! leaving the existing woven picture, enamel seal and entrance mat exposed.
 
+mod casino;
 mod patterns;
 
 use super::Print;
@@ -187,7 +188,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         "MnMinneapolisCommunityKitchen" => (WALNUT, &[(3, 4, WHEAT)]),
         "MnMinneapolisCommunityLibrary" => (MAPLE, &[(3, 3, BINDING)]),
         "MnMinneapolisCooperativeFlat" => (WALNUT, &[(6, 3, TULIP)]),
-        "MnMinneapolisCornerHome" => (MAPLE, &[(2, 4, KEYS)]),
+        "MnMinneapolisCornerHome" => return casino::draw(put),
         "MnMinneapolisCouriersDesk" => (MAPLE, &[(3, 5, PARQUET)]),
         "MnMinneapolisDispatcherHouse" => (MAPLE, &[(5, 5, COG)]),
         "MnMinneapolisFieldClub" => (WALNUT, &[(4, 7, PINE)]),

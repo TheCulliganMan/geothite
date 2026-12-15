@@ -180,16 +180,79 @@ impl Sheet {
                 == 1,
             "shared {source} atlas"
         );
+        Self::for_additions(pack, room)
+    }
+
+    /// Append variants without disturbing drawings shared with other maps.
+    pub(super) fn for_additions(pack: &CompiledGamePack, room: &MapModule) -> Result<Self> {
         Self::open(
             pack,
             room,
             &Scene {
-                source: source.clone(),
+                source: room.attributes.tileset_name.clone(),
                 private: None,
                 surfaces: BTreeMap::new(),
                 layers: Vec::new(),
             },
         )
+    }
+
+    /// Reclaim retired drawings on a dedicated, unanimated sheet. Call after
+    /// assigning the new block addresses, before drawing the replacements.
+    pub(super) fn retain_drawings(&mut self, pack: &CompiledGamePack, bank: &str) -> Result<()> {
+        for suffix in ["animations", "native_backgrounds"] {
+            ensure!(
+                !pack
+                    .runtime_files
+                    .contains_key(&format!("data/tilesets/{bank}_{suffix}.json")),
+                "reserved glyphs in {bank}"
+            );
+        }
+        let mut keep = BTreeSet::new();
+        for room in pack
+            .data
+            .maps
+            .values()
+            .filter(|m| m.attributes.tileset_name == bank)
+        {
+            keep.extend(room.blocks.iter().copied().map(usize::from));
+            keep.insert(usize::from(room.attributes.border_block));
+            keep.extend(
+                room.script_block_changes
+                    .iter()
+                    .map(|e| usize::from(e.block_id)),
+            );
+        }
+        ensure!(!keep.is_empty(), "empty {bank}");
+        let path = format!("data/tilesets/{bank}_repaint.json");
+        if let Some(bytes) = pack.runtime_files.get(&path) {
+            let (source, shapes): (String, BTreeMap<u16, u16>) = serde_json::from_slice(bytes)?;
+            ensure!(source == bank, "external shape bank {source}");
+            for (variant, base) in shapes {
+                if keep.contains(&usize::from(variant)) {
+                    keep.insert(usize::from(base));
+                }
+            }
+        }
+        for (i, cells) in self.layout.as_chunks_mut::<16>().0.iter_mut().enumerate() {
+            if !keep.contains(&i) {
+                cells.fill(0);
+            }
+        }
+        let used: BTreeSet<_> = self.layout.iter().copied().collect();
+        self.shades.retain(|id, _| used.contains(id));
+        self.available = available_glyphs(&used);
+        Ok(())
+    }
+
+    /// Return the 4×4 array of native glyphs for a metatile.
+    pub(super) fn drawing(&self, block: u16) -> Result<[u8; 16]> {
+        self.layout
+            .as_chunks::<16>()
+            .0
+            .get(usize::from(block))
+            .copied()
+            .context("missing drawing")
     }
 
     /// Assign an opaque native glyph with its own three foreground shades.
@@ -334,9 +397,7 @@ impl Sheet {
         if !scene.surfaces.is_empty() {
             used.extend([0x20, 0x38, 0x40, 0x5b, 0xb1, 0xb5]);
         }
-        let available = (32..=254)
-            .filter(|i| !used.contains(i) && !matches!(i, 0x71 | 0x72))
-            .collect();
+        let available = available_glyphs(&used);
         Ok(Self {
             definition,
             layout,
@@ -507,6 +568,12 @@ impl Sheet {
         }
         Ok(())
     }
+}
+
+fn available_glyphs(used: &BTreeSet<u8>) -> Vec<u8> {
+    (32..=254)
+        .filter(|i| !used.contains(i) && !matches!(i, 0x71 | 0x72))
+        .collect()
 }
 
 fn install(pack: &mut CompiledGamePack, name: &str, scene: &Scene, atlas: &Atlas) -> Result<()> {

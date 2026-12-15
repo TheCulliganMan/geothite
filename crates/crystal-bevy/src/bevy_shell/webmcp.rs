@@ -167,6 +167,10 @@ fn webmcp_observation(
         ("gender", format_gender_dialog(runtime))
     } else if runtime.credits_screen.is_some() {
         ("credits", format_credits_dialog(runtime))
+    } else if let Some(game) = &runtime.ring_toss {
+        ("ring_toss", game.lines())
+    } else if let Some(table) = casino::lines(runtime) {
+        table
     } else if runtime.pending_name_input.is_some() && startup_policy::is_minnesota(&runtime.runtime) {
         push_visible_name_input_entries(&mut name_lines, runtime)?;
         ("naming", name_lines.join("\n"))

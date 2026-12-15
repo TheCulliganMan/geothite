@@ -65,6 +65,11 @@ const FINALE: &str = "+northstar-finale-v1";
 const CADENCE: &str = "+northstar-cadence-v1";
 const DAYBREAK: &str = "+northstar-daybreak-v1";
 const CURRENT: &str = "+northstar-current-v1";
+const BEACON_V1: &str = "+northstar-beacon-v1";
+const BEACON_V2: &str = "+northstar-beacon-v2";
+const BEACON_V3: &str = "+northstar-beacon-v3";
+const BEACON_V4: &str = "+northstar-beacon-v4";
+const BEACON: &str = "+northstar-beacon-v5";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -286,6 +291,15 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        34 => {
+            let (_, marker) = split_beacon(target_base).context("unknown Beacon release")?;
+            (
+                marker,
+                CURRENT,
+                northstar_friend::CURRENT_PAIR.map(|p| p.0),
+                northstar_friend::CURRENT_PAIR.map(|p| p.1),
+            )
+        }
         33 if target_base.ends_with(CURRENT) => (
             CURRENT,
             DAYBREAK,
@@ -433,6 +447,11 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | CADENCE
             | DAYBREAK
             | CURRENT
+            | BEACON_V1
+            | BEACON_V2
+            | BEACON_V3
+            | BEACON_V4
+            | BEACON
             | LAKELIGHT
     ) && target_base != target
     {
@@ -479,6 +498,50 @@ pub(super) fn reenter_changed_gyms(
     policy.apply(state, None)
 }
 
+fn split_beacon(base: &str) -> Option<(&str, &'static str)> {
+    for marker in [BEACON, BEACON_V4, BEACON_V3, BEACON_V2, BEACON_V1] {
+        if let Some(parent) = base.strip_suffix(marker) {
+            return Some((parent, marker));
+        }
+    }
+    None
+}
+
+// All Beacon releases share Returning Current as their direct parent.
+// Prepend only older releases so the most recent matching slot wins.
+pub(super) fn include_beacon_saves(policy: &mut Compatibility, target: &str) {
+    let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
+    let Some((current, marker)) = split_beacon(base) else {
+        return;
+    };
+    for (version, pair) in [
+        (BEACON_V1, northstar_friend::BEACON_V1_PAIR),
+        (BEACON_V2, northstar_friend::BEACON_V2_PAIR),
+        (BEACON_V3, northstar_friend::BEACON_V3_PAIR),
+        (BEACON_V4, northstar_friend::BEACON_V4_PAIR),
+    ] {
+        if version == marker {
+            break;
+        }
+        let mut sources = [0, 1].map(|index| {
+            let (archive, content) = pair[index];
+            let edition = if index == 0 { "" } else { HOSTED_SUFFIX };
+            CompatibleSaveSource {
+                modpack_id: format!("{current}{version}{edition}"),
+                modpack_hash: archive.into(),
+                content_hash: content.into(),
+            }
+        });
+        if base != target {
+            sources.reverse();
+        }
+        policy
+            .unchanged_checkpoint_parents
+            .extend(sources.iter().map(|source| source.modpack_id.clone()));
+        policy.sources.splice(0..0, sources);
+    }
+}
+
 // Ice Out and Harbor share Wilds as their immediate parent. Friend and its
 // score update also accept Harbor Lakelight when the live lessons are present.
 pub(super) fn include_lakelight_saves(
@@ -487,7 +550,8 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let daybreak = base.strip_suffix(CURRENT).unwrap_or(base);
+    let current = split_beacon(base).map_or(base, |(parent, _)| parent);
+    let daybreak = current.strip_suffix(CURRENT).unwrap_or(current);
     let cadence = daybreak.strip_suffix(DAYBREAK).unwrap_or(daybreak);
     let finale = cadence.strip_suffix(CADENCE).unwrap_or(cadence);
     let crescendo = finale.strip_suffix(FINALE).unwrap_or(finale);
@@ -603,6 +667,11 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         .chain(&northstar_friend::FINALE)
         .chain(&northstar_friend::CADENCE)
         .chain(&northstar_friend::DAYBREAK)
+        .chain(&northstar_friend::CURRENT_PAIR)
+        .chain(&northstar_friend::BEACON_V1_PAIR)
+        .chain(&northstar_friend::BEACON_V2_PAIR)
+        .chain(&northstar_friend::BEACON_V3_PAIR)
+        .chain(&northstar_friend::BEACON_V4_PAIR)
         .chain(&northstar_friend::ROUTE_ONE)
         .any(|(hash, _)| source.modpack_hash == *hash)
         || WILDS_ARCHIVES.contains(&source.modpack_hash.as_str())

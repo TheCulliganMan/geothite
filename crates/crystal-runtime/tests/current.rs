@@ -15,7 +15,11 @@ use crystal_runtime::{
 };
 
 fn shell() -> Result<RuntimeGameShell> {
-    let path = PathBuf::from(env::var_os("CRYSTAL_CURRENT_TARGET").context("Current pack")?);
+    shell_for("CRYSTAL_CURRENT_TARGET")
+}
+
+fn shell_for(variable: &str) -> Result<RuntimeGameShell> {
+    let path = PathBuf::from(env::var_os(variable).with_context(|| format!("missing {variable}"))?);
     let root = AssetRoot::new(path.parent().context("pack directory")?);
     let loaded = crystal_assets::read_loaded_verified_compiled_game_pack(path)?;
     let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
@@ -45,8 +49,23 @@ fn place(shell: &mut RuntimeGameShell, map: &str, flags: &[&str]) -> Result<()> 
         "MnStCloud" => TilePosition::new(24, 6),
         "MnStCloudStation" => TilePosition::new(3, 14),
         "MnIceRelayFloor" => TilePosition::new(20, 3),
+        "MnMinneapolisDispatchOffice" => TilePosition::new(11, 6),
+        "MnIronDrillCore" => TilePosition::new(18, 5),
+        "MnLeagueHallOfFame" => TilePosition::new(5, 6),
+        "MnFairBarn" => TilePosition::new(5, 4),
+        "MnFairDairy" => TilePosition::new(3, 3),
+        "MnStateFairgrounds" => TilePosition::new(9, 26),
         _ => bail!("no interaction tile for {map}"),
     };
+    place_at(shell, map, tile, flags)
+}
+
+fn place_at(
+    shell: &mut RuntimeGameShell,
+    map: &str,
+    tile: TilePosition,
+    flags: &[&str],
+) -> Result<()> {
     let runtime = shell.runtime();
     let (mut state, world) = runtime.data().start_overworld_session_at_runtime_tile(
         map,
@@ -67,6 +86,7 @@ enum Answer {
     Menu(usize, &'static str),
     Back,
     YesNo(bool),
+    RingToss(bool),
 }
 
 fn set(shell: &mut RuntimeGameShell, flag: &str) -> Result<()> {
@@ -146,6 +166,20 @@ fn scene(
                 };
                 shell.resolve_pending_yes_no(answer)?;
             }
+            Some(Boundary::FairRingToss) => {
+                let Some(Answer::RingToss(won)) = answers.next() else {
+                    bail!("unexpected ring toss at {label} after {labels:?}");
+                };
+                let step = run.steps.last().context("ring toss")?;
+                assert_eq!(step.command, "special");
+                let resume = run.next_cursor.as_ref().context("resume ring toss")?;
+                assert_eq!(resume.source_script, step.source_script);
+                assert_eq!(resume.command_index, step.command_index + 1);
+                let script = &shell.session().state().script_runtime;
+                assert_eq!(script.script_value.as_deref(), Some("0"));
+                assert!(!script.text_window_open && script.active_menu.is_none());
+                shell.set_script_runtime_accumulator(if won { "1" } else { "0" })?;
+            }
             Some(Boundary::ActiveMenu(menu)) => {
                 let step = run.steps.last().context("vertical menu")?;
                 assert_eq!(step.command, "verticalmenu");
@@ -190,6 +224,8 @@ fn scene(
     bail!("{label} never reached its end")
 }
 
+#[path = "current/beacon.rs"]
+mod beacon;
 #[path = "current/calls.rs"]
 mod calls;
 #[path = "current/champion.rs"]

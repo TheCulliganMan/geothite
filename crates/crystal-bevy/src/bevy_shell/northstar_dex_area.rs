@@ -1,9 +1,59 @@
 //! Wild sites and the trainer's position on the illustrated Pokégear atlas.
 use anyhow::{Context, Result};
+use crystal_core::systems::evolution::METHOD_LEVEL;
+use crystal_runtime::RuntimePokemonCatalogSnapshot;
 
 use super::minnesota_atlas_routes::{self, Stop};
 use super::northstar_lcd::{CINNAMON, CREAM, GOLD, LAKE, NIGHT, Screen};
 use super::{BevyRuntimeShell, RuntimeShellSnapshot, northstar_directions, northstar_gear};
+
+/// Only disclose how to obtain an evolution after the player has seen it.
+/// Follow the installed regional family, including its actual level threshold.
+pub(super) fn level_evolution<'a>(
+    s: &'a RuntimeShellSnapshot,
+    shell: &BevyRuntimeShell,
+    target: &RuntimePokemonCatalogSnapshot,
+) -> Option<(&'a str, u8)> {
+    if target.minnesota_dex_number.is_none()
+        || !s
+            .progression
+            .pokedex_seen_species
+            .contains(&target.species_id)
+    {
+        return None;
+    }
+    let table = &shell.runtime.data().evolutions;
+    for source in s
+        .pokemon
+        .iter()
+        .filter(|mon| mon.minnesota_dex_number.is_some())
+    {
+        let Ok(entries) = table.entries_for(&source.species_id) else {
+            continue;
+        };
+        for rule in entries {
+            if rule.method == METHOD_LEVEL && rule.species == target.species_id {
+                return Some((&source.species_id, rule.level?));
+            }
+        }
+    }
+    None
+}
+
+fn no_site(
+    s: &RuntimeShellSnapshot,
+    shell: &BevyRuntimeShell,
+    species: &RuntimePokemonCatalogSnapshot,
+) -> [String; 2] {
+    if let Some((source, level)) = level_evolution(s, shell, species) {
+        [
+            "NO KNOWN WILD SITES".into(),
+            format!("RAISE {source} TO LV{level}"),
+        ]
+    } else {
+        ["AREA UNKNOWN".into(), "NO KNOWN WILD SITES".into()]
+    }
+}
 
 fn player_stop<'a>(s: &RuntimeShellSnapshot, stops: &'a [Stop]) -> Result<&'a Stop> {
     let player = super::visible_pokegear_player_landmark(s)?;
@@ -78,8 +128,9 @@ pub(super) fn render(s: &RuntimeShellSnapshot, shell: &BevyRuntimeShell) -> Resu
         };
         lcd.footer(hint, "B BACK")?;
     } else {
-        lcd.text(6, 108, "AREA UNKNOWN", CREAM)?;
-        lcd.text(6, 120, "NO KNOWN WILD SITES", NIGHT)?;
+        let [status, hint] = no_site(s, shell, species);
+        lcd.text(6, 108, &status, CREAM)?;
+        lcd.text(6, 120, &hint, NIGHT)?;
         lcd.footer("HOLD SEL TO LOCATE", "B BACK")?;
     }
     Ok(lcd.pixels())
@@ -102,7 +153,7 @@ pub(super) fn lines(s: &RuntimeShellSnapshot, shell: &BevyRuntimeShell) -> Resul
             rows.push("Up/Down site".into());
         }
     } else {
-        rows.push("AREA UNKNOWN".into());
+        rows.extend(no_site(s, shell, species));
     }
     if controls.area_show_player {
         let here = player_stop(s, &shell.minnesota_atlas)?;

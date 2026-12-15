@@ -425,6 +425,92 @@ to inspect just the two timber crossings. Omit both options to render every
 destination into `$target/town-renders`. The script uses the same location
 renderer, restores the caller's camera settings, and never opens a save.
 
+## Northstar Beacon
+
+Start with the exact standard and hosted [Returning Current](#northstar-returning-current)
+archives. Use the updated client for party assistance, Journal directions,
+trainer rewards and save import. The builder checks both parents, compares
+the hosted rebuild with a direct update and verifies each output on disk.
+It requires two fresh, ignored output paths. The hosted file stays local
+until explicitly deployed.
+
+```sh
+cargo run --locked --profile test -p crystal-assets --bin pack_northstar_dialogue_revision -- \
+  --beacon content-packs/minnesota-current-v01.crystalpack \
+  content-packs/minnesota-current-v01.hosted.crystalpack \
+  content-packs/minnesota-beacon-trails-v05.crystalpack \
+  content-packs/minnesota-beacon-trails-v05.hosted.crystalpack
+```
+
+For local desktop play, use the standard archive with the
+[Windows build](../tools/build-desktop.ps1) tools. To keep an existing
+installation separate, give the new copy a fresh directory and omit the
+shortcut. The installer checks the archive and 3D art before installing.
+
+```powershell
+./tools/build-desktop.ps1 -Action Install -NoShortcut -Pack content-packs/minnesota-beacon-trails-v05.crystalpack -InstallDirectory "$env:USERPROFILE/Games/Northstar-Beacon-v5"
+```
+
+Open `Geothite.exe` in that folder. Finish an active battle or scene on
+the old edition before switching. An eligible idle checkpoint imports into
+a separate slot. Beacon v5 checks Beacon v4, v3, v2, the original Beacon and
+Returning Current in order, preferring the matching edition. Existing Fair stamps,
+partner assistance and unclaimed ring toss prizes carry over.
+
+In Minneapolis, the six rooms of Team ICE headquarters each have a piece
+of [evidence](../planning/minnesota/STORY.md#beacon). The updated 3D client
+shows the dispatch desk, badge press, shredder and transfer cage. The
+[classic drawings](../planning/minnesota/revisions/beacon-v01/headquarters.json)
+mark the same fixtures and lettered pads.
+
+The [street plans](../planning/minnesota/revisions/beacon-v01/streets)
+open the mill yard in Grand Rapids, distinguish the ski trail from the
+south road in International Falls and mark the approaches to the Gyms,
+station and lake crossings. To review a location directly, pass the new
+standard archive to `tools/render-minnesota-towns.ps1 -Pack` with
+`-Map MnGrandRapids,MnInternationalFalls`.
+
+At the State Fair, the ring toss booth is just east of the quiz. For the
+[two-ring challenge](../planning/minnesota/PROGRESSION.md#state-fair),
+steer with Left and Right. The desktop keyboard uses X for the game's A
+button and Z for B. Press X to start the meter and X again to throw.
+Use Up and Down to set the power without a timer, then press X once.
+
+The [story](../planning/minnesota/STORY.md#beacon) and
+[field choices](../planning/minnesota/PROGRESSION.md#beacon-field-choices)
+describe the investigation. The [road guide](../planning/minnesota/revisions/beacon-v01/balance.md)
+explains the encounter and EXP changes. These checks use isolated fixtures.
+Use matching `.hosted.crystalpack` paths for all six archives to repeat the
+archive checks with the hosted edition.
+
+```sh
+export RUST_MIN_STACK=33554432 CARGO_INCREMENTAL=0
+export CRYSTAL_CURRENT_TARGET=content-packs/minnesota-current-v01.crystalpack
+export CRYSTAL_BEACON_V1=content-packs/minnesota-beacon-v01.crystalpack
+export CRYSTAL_BEACON_V2=content-packs/minnesota-beacon-midway-v02.crystalpack
+export CRYSTAL_BEACON_V3=content-packs/minnesota-beacon-streets-v03.crystalpack
+export CRYSTAL_BEACON_V4=content-packs/minnesota-beacon-ice-v04.crystalpack
+export CRYSTAL_BEACON_TARGET=content-packs/minnesota-beacon-trails-v05.crystalpack
+export CRYSTAL_GRANDSTAND_PACK="$CRYSTAL_BEACON_TARGET"
+export CRYSTAL_KEEPSAKES_PACK="$CRYSTAL_BEACON_TARGET"
+export CRYSTAL_RESCUE_CAPTURE="$(mktemp -d)"
+cargo test --locked -p crystal-assets --lib -- --include-ignored beacon_ canonical_dialogue_fits_native_pages --test-threads=2
+cargo test --locked -p crystal-runtime --test current --test harbor_saves beacon -- --ignored --test-threads=2
+cargo test --locked -p crystal-core --lib -- systems::battle_rewards::tests:: fair_ring_toss
+cargo test --locked -p crystal-voxel-view -p crystal-bevy --lib --features crystal-bevy/voxel-view -- headquarters_ northstar_journal ring_toss:: rescue_line:: northstar_rescue
+cargo test --locked -p crystal-bevy --lib --features voxel-view -- --include-ignored grandstand:: fair_passport beacon_hall_ beacon_trainer_ beacon_rescues northstar_dex:: --test-threads=2
+```
+
+The dispatch, mine and intake fixtures write isolated checkpoints to
+`CRYSTAL_RESCUE_CAPTURE`. Use a fresh directory for each run. Pass a
+checkpoint to `render_saved_session` with `--pair` to see the same moment
+in both graphical views.
+
+To inspect the other displays, point `CRYSTAL_GRANDSTAND_CAPTURE` at a fresh
+ignored directory before running the two Bevy commands. The fixtures
+write PNGs of the Fair, trainer and Hall scenes. The throw test records
+`toss.rgba` as 600 consecutive 160×144 RGBA frames at 60 Hz.
+
 ## Northstar Returning Current
 
 Build both local editions from the exact [Daybreak archives](minnesota-score.md#rebuilding-daybreak).
@@ -707,9 +793,9 @@ A starts a round. B backs out. Practice costs nothing and has no timer.
 
 | Game | How to play |
 | --- | --- |
-| Corn Roast | Move the brackets. A turns that ear and its horizontal and vertical neighbors. Get all nine golden at once. |
-| Hay Slide | Steer Oatlet. She slides to the next fence, picking up hay on the way. Collect it all. A resets the board. |
-| Giant Wheel | Pan across the sunset. Find each of three subjects and press A when the frame turns green. A missed shot gives you another try. |
+| Corn Roast | A turns the selected ear and its horizontal and vertical neighbors. A plus marks an ear that will turn gold and a minus marks one that will turn raw. Watch NEXT to plan a flip that gets all nine golden at once. |
+| Hay Slide | Steer Oatlet along the dotted paths. Brackets show where she will stop. Gold marks a route that picks up hay. Collect every bale. A resets the board. |
+| Giant Wheel | Follow the arrow across the sunset. Press A when focus locks. Each of the three subjects fills a frame on the film strip. You can retry a missed shot. |
 
 Both courses count toward the picture. Gold offers a different grill,
 barn layout and three new camera subjects. Ribbons persist after saving.
@@ -2043,12 +2129,18 @@ while preserving the full v02 revision and every exposed boundary buoy.
 
 ## Minneapolis Game Corner
 
-The [Game Corner runbook](../planning/minnesota/game-corner.md) documents its
-southern Minneapolis entrance, native slots and Card Flip, free Coin Case,
-coin exchange and six repeatable prizes. The Rust `pack_minnesota_game_corner`
+The machines in southern Minneapolis open two casinos. Starlight offers
+Slots, Blackjack, Roulette and Lucky Dice. Aurora offers Card Flip, Draw
+Poker, Baccarat and High Low. Press **Select** on the floor to switch
+casinos. All eight games use your Coin Case.
+The [Game Corner guide](../planning/minnesota/game-corner.md)
+covers the free case and starting coins, controls, payouts and six repeatable
+prizes. These games work with existing Game Corner packs.
+
+The Rust `pack_minnesota_game_corner`
 publisher consumes the selected current Minnesota pack and
 `planning/minnesota/game-corner.json`. It preserves every unrelated map,
-encounter, source asset and audio program; generated packs remain ignored.
+encounter, source asset and audio program. Generated packs remain ignored.
 
 ## North Shore smokehouse and pie shop
 

@@ -1,13 +1,35 @@
 //! Runtime rules shared with Minnesota pack authoring.
 
+pub(crate) mod field_partner;
+
 use crystal_core::state::GameState;
+use crystal_core::systems::battle_rewards::TrainerExperience;
 
 use crate::GameDataSet;
 
 pub(crate) const DEX_MEMBER_PREFIX: &str = "MN_DEX_MEMBER_";
 pub(crate) const DEX_CAUGHT_VARIABLE: &str = "VAR_MINNESOTA_DEX_CAUGHT";
+pub(crate) const SHORE_TRAINING: &str = "MN_NORTH_SHORE_TRAINING";
+pub(crate) const EXPEDITION_TRAINING: &str = "MN_EXPEDITION_TRAINING";
 
 impl GameDataSet {
+    pub(crate) fn trainer_experience(&self, map: &str, trainer: &str) -> TrainerExperience {
+        let road = matches!(
+            (map.get(..7), trainer.get(..8)),
+            (Some("MnR11C0"), Some("MN_R11_T"))
+                | (Some("MnR12C0"), Some("MN_R12_T"))
+                | (Some("MnR13C0"), Some("MN_R13_T"))
+        );
+        let training = &self.story_event_script_constants.global;
+        if (road && training.get(SHORE_TRAINING) == Some(&1))
+            || (training.get(EXPEDITION_TRAINING) == Some(&1) && expedition_trainer(map, trainer))
+        {
+            TrainerExperience::Diminishing
+        } else {
+            TrainerExperience::Standard
+        }
+    }
+
     fn minnesota_dex_markers(&self) -> impl Iterator<Item = (&str, i64)> {
         self.story_event_script_constants
             .global
@@ -36,6 +58,32 @@ impl GameDataSet {
             .into_iter()
             .filter_map(|(name, value)| Some((name, u16::try_from(value).ok()?)))
             .collect()
+    }
+}
+
+// The same buildings also host scripted bosses. Only ordinary opponents
+// earn diminishing returns, even if Reed is fought on a guard's floor.
+fn expedition_trainer(map: &str, trainer: &str) -> bool {
+    match map {
+        "MnIceCargoBasement" | "MnIceOperations" | "MnIceRecords" | "MnIceMaintenance"
+        | "MnIceTransfer" | "MnIceRelayFloor" => {
+            trainer.starts_with("MN_ICE_HQ_")
+                || matches!(trainer, "MN_ICE_CARGO_GUARD" | "MN_ICE_RELAY_GUARD")
+        }
+        "MnIronDrillApproach"
+        | "MnIronHaulage"
+        | "MnIronPumpGallery"
+        | "MnIronSump"
+        | "MnIronVentilation"
+        | "MnIronDrillCore" => trainer.starts_with("MN_LODE_ARC_"),
+        _ => matches!(
+            (map.get(..7), trainer.get(..8)),
+            (Some("MnR16C0"), Some("MN_R16_T"))
+                | (Some("MnR17C0"), Some("MN_R17_T"))
+                | (Some("MnR18C0"), Some("MN_R18_T"))
+                | (Some("MnR19C0"), Some("MN_R19_T"))
+                | (Some("MnR20C0"), Some("MN_R20_T"))
+        ),
     }
 }
 

@@ -1546,6 +1546,22 @@ fn play_cur_mon_cry_requires_declared_modpack_cry() {
 }
 
 #[test]
+fn fair_ring_toss_waits_for_a_result_after_accepting_the_invitation() {
+    let mut state = GameState::default();
+    state.script_runtime.script_value = Some("1".into());
+    let routine = "MnFairRingToss";
+    assert!(is_known_special_routine(routine));
+    let outcome =
+        apply_special_routine(&mut state, &BTreeMap::new(), routine).expect("start ring toss");
+    assert_eq!(outcome.effect, SpecialRoutineEffect::FairRingToss);
+    assert_eq!(state.script_runtime.script_value.as_deref(), Some("0"));
+    assert_eq!(
+        state.script_runtime.last_special_routine.as_deref(),
+        Some(routine)
+    );
+}
+
+#[test]
 fn heal_party_restores_hp_status_and_pp_from_exact_move_catalog() {
     let mut state = GameState::default();
     state
@@ -6070,6 +6086,36 @@ fn slot_machine_stakes_before_paying_each_award_coin_separately() {
         }
     ));
     assert_eq!(state.coins, 97);
+}
+
+#[test]
+fn slot_machine_can_leave_before_the_first_bet_without_invalidating_saves() {
+    let move_catalog = moves();
+    let coin_case = item_data("COIN_CASE");
+    let item_catalog = BTreeMap::from([("COIN_CASE".to_string(), coin_case.clone())]);
+    let context = full_context(
+        &move_catalog,
+        &EMPTY_TEST_SPECIES,
+        &EMPTY_TEST_LEARNSETS,
+        &item_catalog,
+    );
+    let mut state = GameState {
+        coins: 1,
+        ..GameState::default()
+    };
+    state.bag.add_item(&coin_case, 1).expect("add coin case");
+    let mut divider = ReplayDivider::new([0, 0]);
+    for input in [
+        SlotMachineInput::Enter { lucky: false },
+        SlotMachineInput::Quit,
+    ] {
+        state.script_runtime.pending_slot_machine_input = Some(input);
+        apply_random_special_routine_with_context(&mut state, context, "SlotMachine", &mut divider)
+            .expect("open and leave an idle cabinet");
+        state.script_runtime.validate().expect("valid checkpoint");
+        assert_eq!(state.coins, 1);
+    }
+    assert!(state.script_runtime.slot_machine.is_none());
 }
 
 #[test]

@@ -9,8 +9,8 @@ use crystal_core::input::GameButton::{A, B, Down, Left, Right, Select, Start, Up
 use super::super::{
     RenderedTilesetArt, SpecialRoutineEffect, VisiblePokedexMode, VisibleShellController,
     activate_visible_special_routine_boundary, mark_runtime_snapshot_dirty, menu_pokemon,
-    northstar_dex, open_visible_pokedex_menu, spawn_field_pokedex_screen,
-    visible_pokedex_menu_entries, visible_pokedex_order,
+    northstar_dex, northstar_dex_area, open_visible_pokedex_menu, regional_dex_areas,
+    spawn_field_pokedex_screen, visible_pokedex_menu_entries, visible_pokedex_order,
 };
 use super::keepsakes_phone::setup;
 use super::winona::press;
@@ -53,6 +53,97 @@ fn screen(c: &VisibleShellController, name: &str, portrait: bool) -> Result<Stri
         }
     }
     Ok(lines)
+}
+
+#[test]
+#[ignore = "requires the regional CRYSTAL_KEEPSAKES_PACK"]
+fn seen_evolutions_explain_how_to_get_them_without_inventing_wild_sites() -> Result<()> {
+    let mut c = setup()?;
+    let mut s = c.shell.shell.presentation_snapshot()?;
+    c.shell.pokedex_menu_open = true;
+    c.shell.pokedex_detail_open = true;
+    c.shell.pokedex_controls.area_region = Some(false);
+    for (target, source, level) in [
+        ("PORTABEAU", "BIRCHIT", 16),
+        ("VOYAGEAR", "PORTABEAU", 36),
+        ("CADENSET", "PIPULSE", 22),
+    ] {
+        c.shell.pokedex_cursor = s
+            .pokemon
+            .iter()
+            .position(|p| p.species_id == target)
+            .expect("regional evolution");
+        c.shell.pokedex_controls.regional_areas =
+            regional_dex_areas::collect(c.shell.runtime.data(), target, &s.roaming_pokemon)?;
+        assert!(
+            c.shell.pokedex_controls.regional_areas.is_empty(),
+            "{target}"
+        );
+        let unknown = northstar_dex_area::render(&s, &c.shell)?;
+        assert!(
+            visible_pokedex_menu_entries(&s, &c.shell)?
+                .iter()
+                .any(|line| line == "AREA UNKNOWN")
+        );
+        s.progression.pokedex_seen_species.insert(target.into());
+        let lines = visible_pokedex_menu_entries(&s, &c.shell)?;
+        assert!(
+            lines.contains(&format!("RAISE {source} TO LV{level}")),
+            "{lines:?}"
+        );
+        assert!(!lines.iter().any(|line| line == "AREA UNKNOWN"));
+        let guided = northstar_dex_area::render(&s, &c.shell)?;
+        let map_end = 106 * 160 * 4;
+        assert!(
+            unknown[..map_end] == guided[..map_end],
+            "a level is not a map pin"
+        );
+        assert!(
+            unknown[map_end..] != guided[map_end..],
+            "missing evolution advice"
+        );
+        if let Some(dir) = std::env::var_os("POKEDEX_RENDER_DIR") {
+            let dir = PathBuf::from(dir);
+            std::fs::create_dir_all(&dir)?;
+            image::save_buffer(
+                dir.join(format!("northstar-{target}-area.png")),
+                &guided,
+                160,
+                144,
+                image::ColorType::Rgba8,
+            )?;
+        }
+        c.shell.pokedex_controls.area_region = None;
+        let notes = northstar_dex::lines(&s, &c.shell)?.join(" ");
+        assert!(
+            notes.contains(&format!("raise {source} to level {level}.")),
+            "{notes}"
+        );
+        northstar_dex::compose(&s, &c.shell, true)?;
+        c.shell.pokedex_controls.area_region = Some(false);
+    }
+    // Wild sites still take priority for species that can also evolve.
+    c.shell.pokedex_cursor = s
+        .pokemon
+        .iter()
+        .position(|p| p.species_id == "PADDARRAY")
+        .expect("regional ray");
+    s.progression
+        .pokedex_seen_species
+        .insert("PADDARRAY".into());
+    c.shell.pokedex_controls.regional_areas =
+        regional_dex_areas::collect(c.shell.runtime.data(), "PADDARRAY", &s.roaming_pokemon)?;
+    c.shell.pokedex_controls.area_cursor = c
+        .shell
+        .pokedex_controls
+        .regional_areas
+        .iter()
+        .position(|site| site.name == "WINONA" && site.method == "SUPER ROD")
+        .expect("known rod site");
+    let lines = visible_pokedex_menu_entries(&s, &c.shell)?;
+    assert!(lines.iter().any(|line| line == "SUPER ROD"));
+    assert!(!lines.iter().any(|line| line.starts_with("RAISE ")));
+    Ok(())
 }
 
 #[test]

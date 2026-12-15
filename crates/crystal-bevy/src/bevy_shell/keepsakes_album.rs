@@ -184,11 +184,7 @@ const AFTERGLOW: &[Memory] = &[
 // The prize flag predates the photographs. Show returning fairgoers their
 // print on upgrade without changing the album in the previous edition.
 fn collection(s: &RuntimeShellSnapshot) -> impl Iterator<Item = &'static Memory> {
-    let fair = s
-        .boot
-        .modpack_id
-        .split('+')
-        .any(|id| id == "northstar-grandstand-v1");
+    let fair = super::northstar_journal::has_grandstand(&s.boot.modpack_id);
     let games = super::afterglow::enabled(&s.boot.modpack_id);
     MEMORIES
         .iter()
@@ -220,6 +216,17 @@ pub(super) fn visible_scene(
         return None;
     }
     let label = snapshot.ui.text.as_ref()?.label.as_str();
+    // Kettlurk ends its swim on the right, behind the keepsake panel on
+    // wide screens. Give the live exit and Ivy's encouragement the first
+    // three pages. Cut to the lake illustration on the wide turn.
+    if label == "MnArcIntakeEscapeText"
+        && shell
+            .field_text_reveal
+            .as_ref()
+            .is_none_or(|page| page.page_index < 3)
+    {
+        return None;
+    }
     if label == "MnGrandBowText" {
         return Some(16);
     }

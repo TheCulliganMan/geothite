@@ -1,15 +1,18 @@
-//! Machinery fitted to the live Iron Range and Boundary Waters drawings.
+//! Machinery and steelwork fitted to the live Northstar rescue sites.
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
-use bevy::prelude::Vec3;
+use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::modeled_dungeons::{cave_hatch, cave_stones};
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, cave_cliff, modeled_interiors};
 use crate::profile::{self, SOURCE_TILE_HEIGHT};
 
+mod dispatch;
+mod headquarters;
 mod intake;
+mod rescue_hatch;
 mod wall_works;
 
 type Paint = [f32; 3];
@@ -49,9 +52,8 @@ impl Machine<'_> {
         );
     }
 
-    fn shutter(&mut self, sump: bool) {
-        // The sump gate spans the north stair. The other four span east-west drifts.
-        let axis = |a, h, b| if sump { [a, h, b] } else { [b, h, a] };
+    fn shutter(&mut self, along_x: bool) {
+        let axis = |a, h, b| if along_x { [a, h, b] } else { [b, h, a] };
         self.plate([0., 0.25, 0.], [32., 0.5, 32.], STEEL);
         for side in [-14., 14.] {
             self.plate(axis(side, 9., 0.), axis(4., 18., 15.), IRON);
@@ -237,6 +239,42 @@ fn block(cells: &[&VisualTile], g: &GridGeometry, sheet: &str, x: usize, z: usiz
     Some(id)
 }
 
+// Repaints can replace the floor drawing with tiles from a donor sheet.
+// The rescue scripts keep their entrances at the same map coordinates.
+fn rescue_entrance(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, grid: &GridGeometry) {
+    let (block, offset) = match frame.map_id.as_ref() {
+        // Finn emerges on (17, 11), in the southeast quarter of the block.
+        "MnIronDrillCore" => (IVec2::new(16, 10), 3),
+        "MnBoundaryIntake" => (IVec2::new(10, 16), 2),
+        _ => return,
+    };
+    let corner = block * 2 - frame.grid_origin;
+    let (Ok(x), Ok(z)) = (usize::try_from(corner.x), usize::try_from(corner.y)) else {
+        return;
+    };
+    if x + 4 > grid.width || z + 4 > grid.height {
+        return;
+    }
+    let (west, _, north, _) = grid.bounds(x + offset, z + offset);
+    // The drill aisle sits on a raised cave shelf. Use the same walkable
+    // surface as the actor so the shelf cannot cover the rungs.
+    let support = mesh
+        .footing_heights
+        .get((z + offset) * grid.width + x + offset)
+        .copied()
+        .unwrap_or_default();
+    let mut part = Machine {
+        out: &mut mesh.solid,
+        center: Vec3::new(west, support, north),
+        scale: Vec3::new(grid.tile_width, grid.tile_height, grid.tile_height) / SOURCE_TILE_HEIGHT,
+    };
+    if frame.map_id.as_ref() == "MnIronDrillCore" {
+        rescue_hatch::draw(&mut part);
+    } else {
+        intake::rescue_steps(&mut part);
+    }
+}
+
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -246,13 +284,15 @@ pub(super) fn append(
     let map = frame.map_id.as_ref();
     wall_works::append(mesh, frame, g);
     let sheet = match map {
+        "MnMinneapolisDispatchOffice" => return dispatch::append(mesh, frame, cells, g),
         "MnBoundaryIntake" => "mn_verdigrim_intake",
         "MnIronHaulage" | "MnIronPumpGallery" => "mn_iron_haulage_rock",
         "MnIronVentilation" => "mn_iron_vent_rock",
         "MnIronSump" => "mn_iron_sump_rock",
         "MnIronDrillCore" => "mn_iron_core_rock",
-        _ => return,
+        _ => return headquarters::append(mesh, frame, cells, g),
     };
+    rescue_entrance(mesh, frame, g);
     let scale = Vec3::new(g.tile_width, g.tile_height, g.tile_height) / SOURCE_TILE_HEIGHT;
     for (i, tile) in cells.iter().enumerate() {
         let source = &tile.source;
@@ -402,7 +442,6 @@ pub(super) fn append(
 
 #[cfg(test)]
 mod tests {
-    use bevy::prelude::IVec2;
     use crystal_render_api::VisualTileSource;
 
     use super::*;
@@ -469,6 +508,148 @@ mod tests {
             1,
             &[(id, 0)],
         )
+    }
+
+    #[test]
+    fn headquarters_workstations_require_a_complete_pair_and_keep_the_stamped_paper() {
+        for (map, pos, id) in [
+            ("MnIceOperations", [8, 8], 0x5f),
+            ("MnIceMaintenance", [6, 8], 0x61),
+            ("MnIceRecords", [10, 14], 0x63),
+            ("MnIceTransfer", [10, 10], 0x65),
+        ] {
+            let draw = |origin, right| {
+                fixture(
+                    map,
+                    "mn_ice_headquarters",
+                    origin,
+                    2,
+                    &[(id, 0), (right, 0)],
+                )
+            };
+            let desk = draw(pos, id + 1);
+            assert_eq!(desk.cutaway_ranges.len(), 1, "{map}");
+            assert!(desk.positions.iter().all(|p| p[1] < 25.));
+            assert!(
+                desk.positions
+                    .iter()
+                    .zip(&desk.colors)
+                    .any(|(&[x, y, z], c)| {
+                        (21.0..28.).contains(&x)
+                            && (21.0..28.).contains(&z)
+                            && y > 10.
+                            && c[0] > 0.7
+                            && c[1] < 0.15
+                    }),
+                "missing stamp on {map}"
+            );
+            assert!(draw(pos, 0x45).positions.is_empty());
+            assert!(draw([0, 0], id + 1).positions.is_empty());
+        }
+    }
+
+    #[test]
+    fn headquarters_cargo_and_relay_leave_switch_approaches_clear() {
+        let cargo = |pos, a, b| {
+            fixture(
+                "MnIceCargoBasement",
+                "underground",
+                pos,
+                2,
+                &[(a, 0), (b, 0)],
+            )
+        };
+        assert_eq!(cargo([12, 14], 0x55, 0x56).cutaway_ranges.len(), 1);
+        assert!(cargo([12, 14], 0x55, 0x48).positions.is_empty());
+        for pos in [[8, 16], [22, 6]] {
+            assert_eq!(cargo(pos, 0x38, 0x58).cutaway_ranges.len(), 1);
+            assert!(cargo(pos, 0x0d, 0x58).positions.is_empty());
+            assert!(cargo(pos, 0x38, 0x48).positions.is_empty());
+        }
+        let relay = |id| {
+            fixture(
+                "MnIceRelayFloor",
+                "facility",
+                [20, 2],
+                2,
+                &[(0x28, 0), (id, 0)],
+            )
+        };
+        let panel = relay(0x7d);
+        assert_eq!(panel.cutaway_ranges.len(), 1);
+        assert!(panel.positions.iter().all(|p| p[2] <= 16. && p[0] <= 32.));
+        assert!(relay(0x5b).positions.is_empty());
+        let call = fixture("MnIceRelayFloor", "facility", [12, 8], 1, &[(0x7d, 0)]);
+        assert_eq!(call.cutaway_ranges.len(), 1);
+    }
+
+    #[test]
+    fn headquarters_pads_mark_only_the_active_square() {
+        let mut letters = Vec::new();
+        for id in [0x67, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76] {
+            let pad = fixture(
+                "MnIceOperations",
+                "mn_ice_headquarters",
+                [4, 4],
+                1,
+                &[(id, 0)],
+            );
+            assert!(!pad.indices.is_empty());
+            assert!(pad.cutaway_ranges.is_empty());
+            assert!(
+                pad.positions
+                    .iter()
+                    .all(|&[x, y, z]| x >= 16. && y < 1. && z <= 16.)
+            );
+            assert!(!letters.contains(&pad.positions));
+            letters.push(pad.positions);
+        }
+    }
+
+    #[test]
+    fn headquarters_shutters_follow_the_live_block_only_on_the_new_floors() {
+        for (map, pos, floor) in [
+            ("MnIceOperations", [6, 8], 0x57),
+            ("MnIceOperations", [16, 14], 0x57),
+            ("MnIceMaintenance", [14, 6], 0x58),
+            ("MnIceRecords", [18, 16], 0x59),
+            ("MnIceTransfer", [16, 6], 0x5a),
+            ("MnIceTransfer", [20, 16], 0x5a),
+        ] {
+            let draw = |gate, neighbor| {
+                fixture(
+                    map,
+                    "mn_ice_headquarters",
+                    pos,
+                    2,
+                    &[(gate, 0), (neighbor, 0)],
+                )
+            };
+            let shut = draw(0x19, floor);
+            assert_eq!(shut.cutaway_ranges.len(), 1);
+            assert!(shut.positions.iter().all(|p| p[0] <= 32.));
+            assert!(draw(0x07, floor).positions.is_empty());
+            assert!(draw(0x19, 0x45).positions.is_empty());
+        }
+    }
+
+    #[test]
+    fn intake_rescue_steps_leave_ivers_route_clear() {
+        let steps = intake_at([10, 16], 0x4d);
+        assert!(steps.positions.iter().any(|&[x, y, _]| x > 26. && y > 6.));
+        assert!(
+            steps
+                .positions
+                .iter()
+                .all(|&[x, y, _]| y < 8. && (x > 13. || y < 0.6))
+        );
+        assert!(steps.cutaway_ranges.is_empty());
+        assert!(intake_at([10, 14], 0x4d).positions.is_empty());
+        assert_eq!(steps, intake_at([10, 16], 0x07));
+        assert_eq!(
+            steps,
+            fixture("MnBoundaryIntake", "facility", [10, 16], 1, &[(7, 1)])
+        );
     }
 
     #[test]
@@ -635,6 +816,86 @@ mod tests {
         );
         assert!(!drain.indices.is_empty());
         assert!(drain.positions.iter().all(|p| p[2] <= 8. && p[1] < 1.));
+    }
+
+    #[test]
+    fn dispatch_latch_slides_clear_of_both_exit_squares() {
+        let draw = |gate, corner| {
+            let mut blocks = [(0x48, 1); 12];
+            blocks[0].0 = 0x47;
+            blocks[3].0 = 0x47;
+            blocks[6].0 = gate;
+            blocks[9].0 = corner;
+            blocks[10].0 = 0x4a;
+            blocks[11].0 = 0x4a;
+            fixture(
+                "MnMinneapolisDispatchOffice",
+                "mn_northstar_holding",
+                [12, 2],
+                3,
+                &blocks,
+            )
+        };
+        let closed = draw(0x38, 0x49);
+        let open = draw(5, 0x49);
+        assert!(!open.indices.is_empty());
+        for z in [64., 80.] {
+            let blocked = |mesh: &SurfaceMeshData| {
+                mesh.positions
+                    .iter()
+                    .any(|&[x, y, depth]| x < 16. && y > 6. && depth > z && depth < z + 16.)
+            };
+            assert!(blocked(&closed));
+            assert!(!blocked(&open));
+        }
+        assert!(draw(0x38, 5).indices.is_empty());
+        assert!(draw(0x0b, 0x49).indices.is_empty());
+    }
+
+    #[test]
+    fn rescue_hatch_clears_the_raised_cave_floor() {
+        let grid = GridGeometry {
+            width: 4,
+            height: 4,
+            tile_width: 32.,
+            tile_height: 32.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let frame = VisualWorldFrame {
+            map_id: "MnIronDrillCore".into(),
+            grid_origin: IVec2::new(32, 20),
+            ..Default::default()
+        };
+        let mut mesh = TerrainMeshData {
+            footing_heights: vec![24.; 16],
+            ..Default::default()
+        };
+        rescue_entrance(&mut mesh, &frame, &grid);
+        assert!(!mesh.solid.indices.is_empty());
+        assert!(mesh.solid.positions.iter().all(|p| p[1] >= 24.));
+        assert!(mesh.solid.positions.iter().any(|p| p[1] > 36.));
+    }
+
+    #[test]
+    fn finn_climbs_out_of_a_single_low_hatch_on_the_east_aisle() {
+        let draw = |map, pos, floor| fixture(map, "cave", pos, 1, &[(floor, 1)]);
+        let map = "MnIronDrillCore";
+        let hatch = draw(map, [16, 10], 2);
+        assert!(!hatch.indices.is_empty());
+        assert!(hatch.cutaway_ranges.is_empty());
+        assert_eq!(hatch, draw(map, [16, 10], 0x6f));
+        assert!(draw(map, [18, 10], 2).indices.is_empty());
+        assert!(draw(map, [15, 10], 2).indices.is_empty());
+        assert!(draw("MnIronSump", [16, 10], 2).indices.is_empty());
+        for &[x, y, z] in &hatch.positions {
+            assert!((16.0..=32.).contains(&x) && (16.0..=32.).contains(&z));
+            assert!(y <= 5., "rail above knee level");
+            assert!(
+                y < 1. || (x - 24.).abs() > 5.,
+                "keep the northward stride clear"
+            );
+        }
     }
 
     #[test]

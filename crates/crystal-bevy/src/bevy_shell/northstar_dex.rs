@@ -322,6 +322,14 @@ fn detail(
     let notes = if caught {
         let text = entry.pages.get(page).context("regional field notes page")?;
         super::wrap_boot_text_for_box(text, 18, 3)
+    } else if page == 0
+        && let Some((source, level)) = super::northstar_dex_area::level_evolution(s, shell, mon)
+    {
+        vec![
+            format!("To get {},", mon.species_id),
+            format!("raise {source}"),
+            format!("to level {level}."),
+        ]
     } else if page == 0 {
         vec![
             "Catch this Pokemon to".into(),

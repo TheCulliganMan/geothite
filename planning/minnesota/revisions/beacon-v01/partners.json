@@ -1,0 +1,30 @@
+{
+  "MN_R04_T02": {
+    "JOTLET": {"species": "VELVAWN", "moves": ["VINE_WHIP", "LEECH_SEED", "STOMP", "GROWL"]}
+  },
+  "MN_R14_T04": {
+    "VELVAWN": {"species": "TRAILPUP", "moves": ["DIG", "FAIRY_WIND", "BITE", "QUICK_ATTACK"]}
+  },
+  "MN_R15_T02": {
+    "RILLBOW": {"species": "RONDIVE", "moves": ["BUBBLEBEAM", "SIGNAL_BEAM", "QUICK_ATTACK", "RAPID_SPIN"]}
+  },
+  "MN_GYM_1_REMATCH": {
+    "FURROWBANK": {"species": "STACKAJACK", "moves": ["DEFENSE_CURL", "ROLLOUT", "BODY_SLAM", "FLAME_WHEEL"]},
+    "LATCHQUILL": {"species": "SQUEAKURD", "moves": ["ENDURE", "REVERSAL", "MACH_PUNCH", "BODY_SLAM"]}
+  },
+  "MN_GYM_3_REMATCH": {
+    "HAULGEIST": {"species": "VALORYTHM", "moves": ["THUNDERPUNCH", "MACH_PUNCH", "VITAL_THROW", "HEAL_BELL"]},
+    "PADDARRAY": {"species": "POLARISMA", "moves": ["POLE_STAR", "AURORA_BEAM", "THUNDER_WAVE", "PSYCHIC_M"]}
+  },
+  "MN_GYM_4_REMATCH": {
+    "HAULGEIST": {"species": "DOUBLEHEX", "moves": ["IRON_HEAD", "WRAITH_HOOK", "SCREECH", "CRUNCH"]},
+    "PLOWZER": {"species": "RIVETQUEEN", "moves": ["HIVE_RIVET", "IRON_HEAD", "HEAL_BELL", "PROTECT"]}
+  },
+  "MN_GYM_7_REMATCH": {
+    "BURROOT": {"species": "SHEDSTAG", "moves": ["REED_LASH", "MEGAHORN", "LEECH_SEED", "SHADOW_BALL"]},
+    "BEETYNAMO": {"species": "MARSHRACK", "moves": ["SURF", "REED_LASH", "BODY_SLAM", "RAIN_DANCE"]}
+  },
+  "MN_GYM_8_REMATCH": {
+    "CROOKVEIL": {"species": "WHITEWHIRL", "moves": ["GALE_ARC", "ICE_BEAM", "ICY_WIND", "HAZE"]}
+  }
+}

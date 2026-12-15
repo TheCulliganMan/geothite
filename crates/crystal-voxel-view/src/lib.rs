@@ -270,8 +270,10 @@ use bevy::{
     shader::ShaderRef,
 };
 mod healing_effects;
+mod rescue_line;
 use crystal_render_api::{VisualActor, VisualActorId, VisualWorldFrame, WorldRenderSet};
 pub use healing_effects::{native_clinic_healing_map, native_clinic_healing_supported};
+pub use rescue_line::RescueCrew;
 
 pub use camera::{CAMERA_PITCH_DEGREES, VoxelCameraControls, VoxelCameraPose, camera_pose};
 pub use cave_water::outdoor as outdoor_water_map;
@@ -441,6 +443,13 @@ impl Plugin for VoxelViewPlugin {
             )
             .init_resource::<ActorIdCache>()
             .init_resource::<PlayerSilhouetteCache>()
+            .init_resource::<RescueCrew>()
+            .add_systems(
+                PostUpdate,
+                rescue_line::draw
+                    .after(bevy::transform::TransformSystems::Propagate)
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            )
             .add_systems(
                 PostUpdate,
                 project_actor_heads
@@ -579,7 +588,7 @@ fn project_actor_heads(
             if !camera.is_active || status.scene_held {
                 continue;
             }
-            let crown = if let Some((entity, local)) = actors.trainer_anchor(*id) {
+            let crown = if let Some((entity, local)) = actors.emote_anchor(*id) {
                 let Ok(anchor) = models.get(entity) else {
                     continue;
                 };

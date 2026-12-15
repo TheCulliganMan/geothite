@@ -3217,6 +3217,9 @@ fn move_visible_mom_bank(runtime_shell: &mut BevyRuntimeShell, delta: isize, hor
 }
 
 fn press_visible_select_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if casino::active(runtime_shell) {
+        return casino::select(runtime_shell);
+    }
     if player_creator::can_open(runtime_shell) {
         return player_creator::open(runtime_shell);
     }
@@ -3577,6 +3580,9 @@ fn press_visible_start_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()
 }
 
 fn has_visible_shell_b_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
+    if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+        return true;
+    }
     if safari_visible::owns(runtime_shell) { return true; }
     if runtime_shell.pending_name_choice.is_some() {
         return true;
@@ -3722,6 +3728,9 @@ fn has_visible_shell_b_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
 }
 
 fn has_visible_shell_select_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
+    if casino::active(runtime_shell) {
+        return true;
+    }
     if player_creator::can_open(runtime_shell) {
         return true;
     }
@@ -3930,6 +3939,9 @@ fn visible_script_or_dialogue_owns_start_input(
 }
 
 fn has_visible_shell_direction_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
+    if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+        return true;
+    }
     if safari_visible::owns(runtime_shell) { return true; }
     if runtime_shell.mailbox_cursor.is_some() || runtime_shell.mailbox_action_cursor.is_some() {
         return true;
@@ -5009,6 +5021,9 @@ fn close_visible_diploma(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
 fn continue_visible_script_after_prompt(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     const MAX_CONTINUE_STEPS: usize = 2048;
     for _ in 0..MAX_CONTINUE_STEPS {
+        if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+            return Ok(());
+        }
         // The gift handler retains the next source cursor while naming owns
         // input. Only completing that owner may advance the quest commands.
         if runtime_shell.pending_name_choice.is_some() || runtime_shell.pending_name_input.is_some()

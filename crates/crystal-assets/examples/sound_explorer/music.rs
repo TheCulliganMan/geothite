@@ -92,7 +92,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Whitecaps",
         place: "Trainer battle · Fishers, sailors and swimmers",
         section: "MN · Battles",
-        note: "The whistle rides a rolling shuffle. Listen for those five notes in the bass when the guitars drop out.",
+        note: "The bass takes up the whistle as the guitar holds an A. Listen for two clicks of the reel just before the tune comes around again.",
     },
     catalog::Track {
         cue: northstar_score::ON_YOUR_MARK,
@@ -106,7 +106,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Jackrabbit",
         place: "Trainer battle · Campers, bird keepers and bug catchers",
         section: "MN · Battles",
-        note: "The bass takes off early on the first jumps of the refrain. Listen for C sharp slipping down to C natural halfway through.",
+        note: "Two taps and an octave jump. Listen for the other guitar jumping a beat later and for C sharp slipping down to C natural halfway through.",
     },
     catalog::Track {
         cue: northstar_score::LOOSE_ROCK,
@@ -120,7 +120,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Switchback",
         place: "Trainer battle · Hikers, boarders, skiers and black belts",
         section: "MN · Battles",
-        note: "The short bars keep stealing a beat from the climb. The guitars finally get a clear run at the top.",
+        note: "Three falling notes lean across the backbeat. Listen for the guitars trading those notes in half time, then taking turns on the climb back up.",
     },
     catalog::Track {
         cue: northstar_score::LEGENDARY,

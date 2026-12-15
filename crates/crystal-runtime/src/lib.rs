@@ -208,7 +208,7 @@ use crystal_core::systems::script_variables::ScriptVariableOutcome;
 use crystal_core::systems::script_warps::ScriptMapAction;
 use crystal_core::systems::shop::{ScriptShopOutcome, ShopResult};
 use crystal_core::systems::special_routines::{
-    SpecialRoutineOutcome, saved_special_battle_type_builtin_routines,
+    SpecialRoutineEffect, SpecialRoutineOutcome, saved_special_battle_type_builtin_routines,
 };
 use crystal_core::systems::step_events::StepEventResult;
 use crystal_core::systems::time::{ClockTime, GameDate};
@@ -2404,6 +2404,8 @@ pub enum RuntimeCompiledScriptBoundary {
     Earthquake(ScriptRuntimeEarthquake),
     Emote(ScriptRuntimeEmote),
     ScriptMovement,
+    /// Resume with the script accumulator set to 1 on a win or 0 on exit.
+    FairRingToss,
     VerboseItemGrant,
     WaitForSoundEffect,
     PhoneCallasm(crystal_core::systems::script_runtime::ScriptPhoneCallasmPresentation),

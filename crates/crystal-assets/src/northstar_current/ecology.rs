@@ -19,7 +19,7 @@ const SOURCE: &str = "revisions/current-v01/ecology.json";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Habitat {
+pub(super) struct Habitat {
     entry: [u16; 2],
     grass: Periods,
     surf: Option<Periods>,
@@ -203,7 +203,13 @@ fn check_habitat(pack: &CompiledGamePack, map: &str, habitat: &Habitat) -> Resul
 }
 
 pub(super) fn install(pack: &mut CompiledGamePack, root: &Path) -> Result<()> {
-    let plans: BTreeMap<String, Habitat> = serde_json::from_slice(&fs::read(root.join(SOURCE))?)?;
+    install_habitats(pack, serde_json::from_slice(&fs::read(root.join(SOURCE))?)?)
+}
+
+pub(super) fn install_habitats(
+    pack: &mut CompiledGamePack,
+    plans: BTreeMap<String, Habitat>,
+) -> Result<()> {
     let roster = RegionalRoster::current()?;
     let mut changes = Changes::default();
     for (map, habitat) in plans {

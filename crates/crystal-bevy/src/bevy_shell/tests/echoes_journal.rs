@@ -14,7 +14,7 @@ use super::super::{
 use super::interior_life;
 
 #[test]
-#[ignore = "requires CRYSTAL_GRANDSTAND_PACK containing the external Grandstand edition"]
+#[ignore = "requires CRYSTAL_GRANDSTAND_PACK with the Grandstand show"]
 fn fair_passport_menu() -> anyhow::Result<()> {
     use GameButton::{A, B, Down, Left, Right, Start};
     use Section::{Detours, Gyms, Mail, Passport, Trail};
@@ -35,6 +35,11 @@ fn fair_passport_menu() -> anyhow::Result<()> {
     for _ in 0..index {
         controller.press(Down)?;
     }
+    let photos = initial
+        .boot
+        .modpack_id
+        .split('+')
+        .any(|id| id == crystal_assets::northstar_friend::MANIFEST);
     for (button, section) in [
         (A, Passport),
         (Left, Detours(0)),
@@ -43,11 +48,15 @@ fn fair_passport_menu() -> anyhow::Result<()> {
         (A, Trail),
         (Left, Passport),
         (Right, Trail),
-        (Right, Gyms),
     ]
     .into_iter()
-    .chain([(Right, Mail), (Right, Detours(0)), (Right, Passport)])
-    {
+    .chain(photos.then_some((Right, Section::Photos(0))))
+    .chain([
+        (Right, Gyms),
+        (Right, Mail),
+        (Right, Detours(0)),
+        (Right, Passport),
+    ]) {
         controller.press(button)?;
         let snapshot = controller.snapshot()?;
         let page = VisibleTrainerCardPage::Journal(section);

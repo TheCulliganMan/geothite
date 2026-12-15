@@ -16,31 +16,91 @@ struct View<'a> {
     lcd: &'a mut Canvas,
     dx: i32,
     dy: i32,
+    print: Option<(i32, i32)>,
 }
 
 impl Canvas {
     pub(super) fn panorama(&mut self, x: i16, y: i16) {
-        let mut view = View {
+        View {
             lcd: self,
             dx: 80 - i32::from(x),
             dy: 64 - i32::from(y),
-        };
-        view.sunset();
-        view.skyline();
-        view.wheel();
-        view.coaster();
-        view.chairlift();
-        view.clock();
-        view.balloon();
-        view.kite();
-        view.avenue();
+            print: None,
+        }
+        .paint();
+    }
+
+    // Each filled film frame is a centered 32 by 30 crop of the same scene.
+    pub(super) fn subject_print(&mut self, x: i16, y: i16, left: i32, top: i32) {
+        View {
+            lcd: self,
+            dx: 16 - i32::from(x),
+            dy: 15 - i32::from(y),
+            print: Some((left, top)),
+        }
+        .paint();
+    }
+}
+
+#[test]
+fn film_frames_sample_the_six_centered_landmarks() {
+    use crate::bevy_shell::afterglow::SIGHTS;
+
+    for (name, tx, ty) in SIGHTS {
+        let mut camera = Canvas(vec![0; 160 * 144 * 4]);
+        let mut film = Canvas(vec![0; 160 * 144 * 4]);
+        camera.panorama(tx, ty);
+        film.subject_print(tx, ty, 6, 109);
+        for y in 0..15 {
+            for x in 0..16 {
+                let source = ((49 + 2 * y) * 160 + 64 + 2 * x) * 4;
+                let printed = ((109 + y) * 160 + 6 + x) * 4;
+                assert_eq!(
+                    &film.0[printed..printed + 4],
+                    &camera.0[source..source + 4],
+                    "{name} at ({x}, {y})"
+                );
+            }
+        }
+        assert_eq!(
+            film.0
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[3] != 0)
+                .count(),
+            16 * 15
+        );
     }
 }
 
 impl View<'_> {
+    fn paint(&mut self) {
+        self.sunset();
+        self.skyline();
+        self.wheel();
+        self.coaster();
+        self.chairlift();
+        self.clock();
+        self.balloon();
+        self.kite();
+        self.avenue();
+    }
+
     fn fill(&mut self, x: i32, y: i32, w: i32, h: i32, ink: Ink) {
         let u = x + self.dx;
         let v = y + self.dy;
+        if let Some((left, top)) = self.print {
+            // Sample every other pixel without allocating a second LCD.
+            let x0 = (u.max(0) + 1) / 2;
+            let x1 = ((u + w).min(32) + 1) / 2;
+            let y0 = (v.max(0) + 1) / 2;
+            let y1 = ((v + h).min(30) + 1) / 2;
+            if x0 < x1 && y0 < y1 {
+                self.lcd.rect(left + x0, top + y0, x1 - x0, y1 - y0, ink);
+            }
+            return;
+        }
         let top = v.max(24);
         let bottom = (v + h).min(104);
         if u + w > 0 && u < 160 && top < bottom {

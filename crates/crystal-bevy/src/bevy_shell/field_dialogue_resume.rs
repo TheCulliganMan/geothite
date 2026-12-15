@@ -6,12 +6,15 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     BevyRuntimeShell, MenuCursor, VisibleFieldTextReveal, arm_visible_active_script_cursor,
-    strict_readonly_cursor_index, visible_field_dialog_pages,
+    selected_vertical_menu, strict_readonly_cursor_index, vertical_menu_surface_id,
+    visible_field_dialog_pages,
 };
 use crate::core::state::ScriptTextRuntimeKind;
+use crate::{RuntimeMenuSnapshot, RuntimeMenuSource};
 
 const PAGE_KEY: &str = "GEOTHITE_FIELD_DIALOGUE_PAGE_V1";
 const CHOICE_KEY: &str = "GEOTHITE_FIELD_YES_NO_V1";
+const MENU_KEY: &str = "GEOTHITE_FIELD_VERTICAL_MENU_V1";
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -32,7 +35,17 @@ struct SavedChoice {
     selected: usize,
 }
 
-/// Persist an ordinary script's later page and yes/no choice on a checkpoint copy.
+fn script_menu(menu: &RuntimeMenuSnapshot) -> bool {
+    menu.window_open
+        && matches!(menu.source, RuntimeMenuSource::ScriptDefinition { .. })
+        && menu
+            .layout
+            .vertical_menus
+            .iter()
+            .any(|row| !row.options.is_empty())
+}
+
+/// Persist an ordinary script's later page and choice on a checkpoint copy.
 /// Saves without that owner retain their existing representation. The live
 /// state, script continuation and printer are never changed by saving.
 pub(super) fn save(shell: &mut BevyRuntimeShell, path: &Path) -> Result<()> {
@@ -77,7 +90,23 @@ pub(super) fn save(shell: &mut BevyRuntimeShell, path: &Path) -> Result<()> {
             })
         })
         .transpose()?;
-    if page.is_none() && choice.is_none() && capture.is_none() {
+    let selection = if let Some(menu) = snapshot.ui.menu.as_ref().filter(|menu| script_menu(menu)) {
+        let rows = selected_vertical_menu(menu, &shell.menu_cursor)?;
+        Some(SavedChoice {
+            version: 1,
+            source_script: rows.source_script.clone(),
+            command_index: rows.verticalmenu_command_index,
+            selected: strict_readonly_cursor_index(
+                &shell.menu_cursor,
+                &vertical_menu_surface_id(menu, rows),
+                rows.options.len(),
+            )
+            .context("cannot save an invalid script menu selection")?,
+        })
+    } else {
+        None
+    };
+    if page.is_none() && choice.is_none() && selection.is_none() && capture.is_none() {
         return shell.shell.save(path);
     }
     let mut checkpoint = shell.shell.clone();
@@ -97,12 +126,21 @@ pub(super) fn save(shell: &mut BevyRuntimeShell, path: &Path) -> Result<()> {
             serde_json::to_string(&choice).context("encode current field yes/no choice")?,
         );
     }
+    if let Some(selection) = selection {
+        memory.insert(
+            MENU_KEY.into(),
+            serde_json::to_string(&selection).context("encode current script menu choice")?,
+        );
+    }
     checkpoint.save(path)
 }
 
 pub(super) fn restore(shell: &mut BevyRuntimeShell) -> Result<()> {
+    let menu = restore_menu(shell)?;
     let memory = &shell.shell.session().state().script_runtime;
-    let continuation = if let Some(wait) = &memory.pending_text_wait {
+    let continuation = if let Some(target) = menu {
+        Some(target)
+    } else if let Some(wait) = &memory.pending_text_wait {
         Some((wait.source_script.clone(), wait.command_index))
     } else if let Some(choice) = &memory.pending_yes_no {
         Some((choice.source_script.clone(), choice.command_index))
@@ -126,6 +164,69 @@ pub(super) fn restore(shell: &mut BevyRuntimeShell) -> Result<()> {
     restore_choice(shell)?;
     restore_page(shell)?;
     super::standard_capture_resume::restore(shell)
+}
+
+// The header is already open in the save. Rebuild its cursor without replaying
+// loadmenu, and resume *after* verticalmenu when the player selects or cancels.
+fn restore_menu(shell: &mut BevyRuntimeShell) -> Result<Option<(String, usize)>> {
+    let memory = &shell.shell.session().state().script_runtime;
+    let encoded = memory.memory.get(MENU_KEY);
+    if memory.active_menu.is_none() && encoded.is_none() {
+        return Ok(None);
+    }
+    let snapshot = shell.shell.presentation_snapshot()?;
+    let Some(menu) = snapshot.ui.menu.as_ref().filter(|menu| script_menu(menu)) else {
+        ensure!(
+            encoded.is_none(),
+            "saved menu cursor has no active script owner"
+        );
+        return Ok(None);
+    };
+    let mut candidates = menu
+        .layout
+        .vertical_menus
+        .iter()
+        .filter(|row| !row.options.is_empty());
+    let (rows, selected) = if let Some(encoded) = encoded {
+        let choice: SavedChoice =
+            serde_json::from_str(encoded).context("decode saved script menu")?;
+        let rows = candidates
+            .find(|row| {
+                row.source_script == choice.source_script
+                    && row.verticalmenu_command_index == choice.command_index
+            })
+            .context("saved menu cursor does not match its script owner")?;
+        ensure!(
+            choice.version == 1 && choice.selected < rows.options.len(),
+            "invalid saved script menu choice"
+        );
+        (rows, choice.selected)
+    } else {
+        // A legacy header alone identifies its continuation only when it has
+        // one call site. Use the same initial selection as the original menu.
+        let rows = candidates.next().context("missing script menu options")?;
+        ensure!(
+            candidates.next().is_none(),
+            "ambiguous saved script menu {}",
+            menu.menu_id
+        );
+        (rows, 0)
+    };
+    shell.menu_cursor = Some(MenuCursor {
+        surface_id: vertical_menu_surface_id(menu, rows),
+        option_index: selected,
+    });
+    shell
+        .shell
+        .session_mut()
+        .state_mut()
+        .script_runtime
+        .memory
+        .remove(MENU_KEY);
+    Ok(Some((
+        rows.source_script.clone(),
+        rows.verticalmenu_command_index,
+    )))
 }
 
 fn restore_choice(shell: &mut BevyRuntimeShell) -> Result<()> {

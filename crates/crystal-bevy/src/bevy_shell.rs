@@ -8,6 +8,7 @@ mod boot_font;
 mod canoe_cast;
 mod canoe_shore;
 mod capture_art;
+mod casino;
 mod evolution_dex_finalization;
 mod glacier_classic;
 mod glacier_coach;
@@ -51,6 +52,7 @@ mod northstar_models;
 mod northstar_name;
 mod northstar_pc;
 mod northstar_radio;
+mod northstar_rescue;
 mod northstar_shop;
 mod northstar_stats;
 mod northstar_window;
@@ -60,6 +62,7 @@ mod player_field;
 mod preview_audio_policy;
 mod regional_dex_areas;
 mod renderer_policy;
+mod ring_toss;
 mod save_prompt_pages;
 mod wading_waterline;
 pub use renderer_policy::{runtime_defaults_to_voxel_view, runtime_supports_voxel_view};
@@ -1394,6 +1397,8 @@ struct BevyRuntimeShell {
     visible_unown_printer: Option<VisibleUnownPrinter>,
     visible_slot_machine: Option<VisibleSlotMachine>,
     visible_card_flip: Option<VisibleCardFlip>,
+    ring_toss: Option<ring_toss::Game>,
+    casino: Option<casino::Session>,
     visible_heal_machine: Option<VisibleHealMachine>,
     visible_magnet_train: Option<VisibleMagnetTrain>,
     visible_unown_words: Option<String>,
@@ -3759,6 +3764,9 @@ enum VisibleCardFlipAnimation {
     },
     WaitBeforeReveal,
     WaitReveal,
+    Turn {
+        frame: u8,
+    },
     WaitResult {
         payout: u16,
     },
@@ -6679,8 +6687,11 @@ pub fn run_bevy_shell(
     #[cfg(feature = "dev-tools")]
     dev_tools::install(&mut app);
     source_sprite_renderer::install(&mut app);
+    northstar_rescue::ascent::install(&mut app);
     #[cfg(feature = "voxel-view")]
     gym_alert::install(&mut app);
+    #[cfg(feature = "voxel-view")]
+    northstar_rescue::signal::install(&mut app);
     // Native 2D map composites use retained GPU uploads too. Install their
     // image pipeline even when the optional voxel renderer is not compiled.
     app.add_plugins(crystal_render_api::VisualWorldRenderPlugin);
@@ -8139,6 +8150,33 @@ fn apply_visible_shell_smoke_frame(
     runtime_shell: &mut BevyRuntimeShell,
     buttons: &[GameButton],
 ) -> Result<VisibleShellSmokeFrameOutcome> {
+    if let Some(table) = runtime_shell.casino.as_mut() {
+        table.tick(1);
+        if let Some(&button) = buttons.first() {
+            casino::press(runtime_shell, button)?;
+        }
+        return Ok(VisibleShellSmokeFrameOutcome {
+            frame: None,
+            interaction: false,
+        });
+    }
+    if let Some(game) = runtime_shell.ring_toss.as_mut() {
+        // Without a Bevy clock, one controller frame is one tick, even at rest.
+        game.tick(1);
+        if let Some(button) = buttons
+            .iter()
+            .copied()
+            .find(|button| !matches!(button, GameButton::Start | GameButton::Select))
+        {
+            ring_toss::press(runtime_shell, button)?;
+        } else {
+            mark_runtime_presentation_dirty(runtime_shell);
+        }
+        return Ok(VisibleShellSmokeFrameOutcome {
+            frame: None,
+            interaction: false,
+        });
+    }
     if runtime_shell.pending_name_input.is_some() {
         // Renderer-neutral input must drive the native naming owner too.
         // Adapt joypad buttons to its existing key handler; never maintain
@@ -8248,6 +8286,13 @@ fn apply_visible_shell_smoke_frame(
             }
             button => overworld_buttons.push(button),
         }
+        if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+            // The invitation consumed this chord. Wait for a fresh press.
+            return Ok(VisibleShellSmokeFrameOutcome {
+                frame: None,
+                interaction,
+            });
+        }
     }
     let overworld_a = overworld_buttons.contains(&GameButton::A);
     // An idle overworld frame still polls the joypad, even when no moving
@@ -8310,6 +8355,9 @@ fn settle_visible_shell_controller(
     const MAX_IDLE_SETTLE_STEPS: usize = 1024;
     let mut radio_call_completed = false;
     for _ in 0..MAX_IDLE_SETTLE_STEPS {
+        if runtime_shell.ring_toss.is_some() {
+            return Ok(());
+        }
         field_text_timing::settle_sound(runtime_shell);
         runtime_shell.pokegear_exit_input_blocked = false;
         if !auto_input {
@@ -8321,6 +8369,12 @@ fn settle_visible_shell_controller(
                 .pending_audio
                 .retain(|command| matches!(command.kind, ModpackAudioKind::Music));
             runtime_shell.transient_audio_playing = false;
+            if casino::active(runtime_shell) {
+                if casino::settle_automatic_frame(runtime_shell)? {
+                    continue;
+                }
+                return Ok(());
+            }
             if runtime_shell.visible_wait_sfx_boundary {
                 let presentation = runtime_shell.shell.presentation_snapshot()?;
                 // Audio completion does not run the printer. Reveal its
@@ -9422,6 +9476,8 @@ fn initialize_bevy_runtime_shell(
         visible_unown_printer: None,
         visible_slot_machine: None,
         visible_card_flip: None,
+        ring_toss: None,
+        casino: None,
         visible_heal_machine: None,
         visible_magnet_train: None,
         visible_unown_words: None,
@@ -9914,6 +9970,27 @@ fn visible_controller_snapshot(
     runtime_shell: &mut BevyRuntimeShell,
 ) -> Result<RuntimeShellSnapshot> {
     let mut snapshot = runtime_shell.shell.presentation_snapshot()?;
+    if let Some((label, lines)) = runtime_shell
+        .ring_toss
+        .as_ref()
+        .map(|game| ("ring-toss", game.lines()))
+        .or_else(|| casino::lines(runtime_shell))
+    {
+        snapshot.phase = RuntimeShellPhase::Text;
+        snapshot.ui.menu = None;
+        snapshot.ui.pending_yes_no = None;
+        snapshot.ui.pending_text_wait = None;
+        snapshot.ui.text = Some(RuntimeTextSnapshot {
+            label: format!("visible-shell:{label}"),
+            source: RuntimeTextSource::AsmText,
+            asm_text: Some(lines),
+            body: None,
+            queued_text_events: 0,
+        });
+        snapshot.ui.text_window_open = true;
+        snapshot.ui.window_open = true;
+        return Ok(snapshot);
+    }
     if let Some(battle) = &mut snapshot.battle {
         battle.trainer_portrait_visible = battle.trainer_portrait.is_some()
             && (runtime_shell.visible_battle_sliding_intro.is_some()

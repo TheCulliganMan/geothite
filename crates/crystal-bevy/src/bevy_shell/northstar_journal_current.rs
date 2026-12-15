@@ -3,7 +3,9 @@
 
 use std::collections::BTreeSet;
 
-use crystal_assets::northstar_friend::CURRENT;
+use crystal_assets::northstar_friend::{
+    BEACON, BEACON_V1, BEACON_V2, BEACON_V3, BEACON_V4, CURRENT,
+};
 
 use super::Landscape::{City, Farm, Harbor, Pines, Rail, Stars};
 use super::{Entry, TRIPS, Trip, dispatch, first_steps, note, trail};
@@ -97,10 +99,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             City,
             "THE RING STAMP",
             [
-                "TAKE ROUTE 4 FROM",
-                "MINNEAPOLIS TO ST. PAUL.",
-                "SHOW ELLIS'S SKETCH TO",
-                "UNION DEPOT'S COURIER.",
+                "ROUTE 4 EAST TO ST. PAUL.",
+                "AT UNION DEPOT IN THE",
+                "NORTHWEST, SHOW ELLIS'S",
+                "SKETCH TO THE COURIER.",
             ],
         );
     }
@@ -109,10 +111,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             City,
             "UNION DEPOT",
             [
-                "REED IS BLOCKING MINA'S",
-                "DESK AT UNION DEPOT IN",
-                "ST. PAUL. TALK TO MINA",
-                "TO CHALLENGE HIM.",
+                "ST. PAUL UNION DEPOT.",
+                "MINA IS JUST LEFT OF",
+                "THE COURIER. TALK TO HER",
+                "TO CHALLENGE REED.",
             ],
         );
     }
@@ -135,8 +137,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             [
                 "FROM MINNEAPOLIS TAKE",
                 "ROUTE 5 TO ST. CLOUD.",
-                "STAND WITH SERA WEST",
-                "OF THE STATION.",
+                "TALK TO SERA OUTSIDE,",
+                "WEST OF THE STATION.",
             ],
         );
     }
@@ -173,15 +175,27 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             },
         );
     }
+    if !has("EVENT_MN_BRAINERD_REPORT") && !badges[5] {
+        return note(
+            Pines,
+            "THE LAKE BADGE",
+            [
+                "THE BRAINERD RANGER",
+                "NEEDS THE LAKE BADGE.",
+                "FOLLOW THE GYM PAGE",
+                "THROUGH SIVREN'S GYM.",
+            ],
+        );
+    }
     if has("EVENT_MN_BRAINERD_REPORT") {
         note(
             Pines,
             "AT THE HEADWATERS",
             [
-                "FROM BEMIDJI TAKE ROUTE",
-                "14 WEST TO LAKE ITASCA.",
-                "CHECK THE GAUGE OR ASK",
-                "FOR THE WATER READINGS.",
+                "ROUTES 7 AND 8 NORTH TO",
+                "BEMIDJI. TAKE ROUTE 14",
+                "WEST TO LAKE ITASCA.",
+                "READ THE BRIDGE GAUGE.",
             ],
         )
     } else {
@@ -190,7 +204,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             "TWO REPORTS",
             [
                 "ROUTE 6 TO BRAINERD.",
-                "AT THE FISHING PIER,",
+                "AT THE EAST PIER,",
                 "ASK THE RANGER WHEN",
                 "THE LAKE DROPPED.",
             ],
@@ -216,8 +230,8 @@ fn rescue(flags: &BTreeSet<String>) -> Entry {
             [
                 "ROUTE 3 NORTH OF MANKATO",
                 "LEADS TO MINNEAPOLIS.",
-                "LOOK FOR ELLIS INSIDE",
-                "RAIL DISPATCH.",
+                "RAIL DISPATCH IS WEST",
+                "OF THE GYM. GO INSIDE.",
             ],
         )
     }
@@ -273,18 +287,35 @@ pub(super) fn radio(flags: &BTreeSet<String>) -> [&'static str; 4] {
     }
 }
 
-const TRIPS_CURRENT: [fn(&BTreeSet<String>) -> Trip; 5] = [garden, loon, mill, casey, derby];
+type TripPage = fn(&BTreeSet<String>, &str) -> Trip;
+const TRIPS_CURRENT: [TripPage; 5] = [garden, loon, mill, casey, derby];
+const TRIPS_BEACON: [TripPage; 2] = [carvings, granite];
+
+fn beacon(pack: &str) -> bool {
+    beacon_midway_or_later(pack) || pack.split('+').any(|id| id == BEACON_V1)
+}
+
+pub(super) fn beacon_midway_or_later(pack: &str) -> bool {
+    pack.split('+')
+        .any(|id| matches!(id, BEACON | BEACON_V4 | BEACON_V3 | BEACON_V2))
+}
 
 pub(super) fn trip_count(pack: &str) -> usize {
-    if enabled(pack) {
+    if beacon(pack) {
+        TRIPS.len() + TRIPS_CURRENT.len() + TRIPS_BEACON.len()
+    } else if enabled(pack) {
         TRIPS.len() + TRIPS_CURRENT.len()
     } else {
         TRIPS.len()
     }
 }
 
-pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
-    TRIPS_CURRENT[i](flags)
+pub(super) fn trip(i: usize, flags: &BTreeSet<String>, pack: &str) -> Trip {
+    if let Some(trip) = TRIPS_CURRENT.get(i) {
+        trip(flags, pack)
+    } else {
+        TRIPS_BEACON[i - TRIPS_CURRENT.len()](flags, pack)
+    }
 }
 
 pub(super) fn recommend(pack: &str, flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<usize> {
@@ -293,6 +324,19 @@ pub(super) fn recommend(pack: &str, flags: &BTreeSet<String>, badges: &[bool; 8]
     }
     let has = |flag: &str| flags.contains(flag);
     let restored = has(RESTORED);
+    if beacon(pack) {
+        let pending = [
+            has("EVENT_MN_CANOE_ITASCA")
+                || has("EVENT_MN_CANOE_MILLE")
+                || (badges[6] && !badges[7]),
+            has("EVENT_MN_GRANITE_STUDY"),
+        ];
+        for (i, active) in pending.into_iter().enumerate().rev() {
+            if active && !TRIPS_BEACON[i](flags, pack).flag.is_some_and(has) {
+                return Some(TRIPS.len() + TRIPS_CURRENT.len() + i);
+            }
+        }
+    }
     let active = [
         (has("EVENT_MN_PRAIRIE_SAND") || has("EVENT_MN_PRAIRIE_MUD") || (badges[0] && !badges[1]))
             && (!has("EVENT_MN_PRAIRIE_SEED") || restored),
@@ -305,11 +349,11 @@ pub(super) fn recommend(pack: &str, flags: &BTreeSet<String>, badges: &[bool; 8]
     // A celebration or a pending catch takes priority over revisits.
     (0..TRIPS_CURRENT.len())
         .rev()
-        .find(|&i| active[i] && !trip(i, flags).flag.is_some_and(has))
+        .find(|&i| active[i] && !trip(i, flags, pack).flag.is_some_and(has))
         .map(|i| TRIPS.len() + i)
 }
 
-fn garden(flags: &BTreeSet<String>) -> Trip {
+fn garden(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if !has("EVENT_MN_PRAIRIE_SAND") {
         [
@@ -380,7 +424,7 @@ fn garden(flags: &BTreeSet<String>) -> Trip {
     }
 }
 
-fn loon(flags: &BTreeSet<String>) -> Trip {
+fn loon(flags: &BTreeSet<String>, pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if !has("EVENT_MN_LOON_NORTH") {
         [
@@ -406,7 +450,11 @@ fn loon(flags: &BTreeSet<String>) -> Trip {
     } else if !has("EVENT_MN_LOON_CHARM") {
         [
             "FREE AN ITEM SLOT FOR",
-            "MYSTIC WATER. ELLE HAS",
+            if beacon_midway_or_later(pack) {
+                "BRIGHTPOWDER. ELLE HAS"
+            } else {
+                "MYSTIC WATER. ELLE HAS"
+            },
             "IT FOR YOU AT THE PIER",
             "ON LEECH LAKE.",
         ]
@@ -426,7 +474,7 @@ fn loon(flags: &BTreeSet<String>) -> Trip {
     }
 }
 
-fn mill(flags: &BTreeSet<String>) -> Trip {
+fn mill(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if !has("EVENT_MN_MILL_WEST") {
         [
@@ -490,7 +538,7 @@ fn mill(flags: &BTreeSet<String>) -> Trip {
     }
 }
 
-fn casey(flags: &BTreeSet<String>) -> Trip {
+fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if has("EVENT_MN_ELY_CHEER") {
         [
@@ -566,7 +614,7 @@ fn casey(flags: &BTreeSet<String>) -> Trip {
     }
 }
 
-fn derby(flags: &BTreeSet<String>) -> Trip {
+fn derby(flags: &BTreeSet<String>, pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if has("EVENT_MN_LAKE_RIBBON") {
         [
@@ -584,10 +632,10 @@ fn derby(flags: &BTreeSet<String>) -> Trip {
         ]
     } else if !has("EVENT_MN_LAKE_KEYPOUT") {
         [
-            "GET A GOOD ROD FROM",
-            "THE ROUTE 18 RANGER.",
-            "TRY FOR KEYPOUT AT",
-            "MILLE LACS AT NIGHT.",
+            "GET A GOOD ROD AT THE",
+            "ROUTE 3 FISHING HOUSE.",
+            "USE IT AT MILLE LACS",
+            "AT NIGHT FOR KEYPOUT.",
         ]
     } else if !has("EVENT_MN_LAKE_CRAPPELLER") {
         [
@@ -599,8 +647,12 @@ fn derby(flags: &BTreeSet<String>) -> Trip {
     } else if !has("EVENT_MN_LAKE_PRIZE") {
         [
             "YOU HOOKED BOTH FISH.",
-            "MAKE ROOM FOR MYSTIC",
-            "WATER. SEE DOT ON",
+            "FREE AN ITEM SLOT FOR",
+            if beacon_midway_or_later(pack) {
+                "A FOCUS BAND. SEE DOT ON"
+            } else {
+                "MYSTIC WATER. SEE DOT ON"
+            },
             "THE MILLE LACS DOCK.",
         ]
     } else if !has(RESTORED) {
@@ -629,6 +681,93 @@ fn derby(flags: &BTreeSet<String>) -> Trip {
         view: Harbor,
         title: "MILLE LACS DERBY",
         flag: Some("EVENT_MN_LAKE_RIBBON"),
+        clues,
+    }
+}
+
+fn carvings(flags: &BTreeSet<String>, pack: &str) -> Trip {
+    let received = flags.contains("EVENT_MN_CANOE_LENS");
+    let clues = if received && beacon_midway_or_later(pack) {
+        [
+            "SCOPE LENS HELPS LAND",
+            "CRITICAL HITS. CHECK BOTH",
+            "ROCKS AGAIN FOR DAD'S",
+            "NOTES UNDER EACH BOW.",
+        ]
+    } else if received {
+        [
+            "YOU READ BOTH CARVINGS",
+            "TO THE BEMIDJI FISHER.",
+            "THE SCOPE LENS HELPS",
+            "LAND CRITICAL HITS.",
+        ]
+    } else if !flags.contains("EVENT_MN_GYM_7_DEFEATED")
+        && !flags.contains("EVENT_MN_CANOE_ITASCA")
+        && !flags.contains("EVENT_MN_CANOE_MILLE")
+    {
+        [
+            "BRING THE PINE BADGE TO",
+            "THE BEMIDJI PIER FISHER",
+            "FOR WHIRLPOOL. TEACH IT",
+            "AND BRING SURF TOO.",
+        ]
+    } else if !flags.contains("EVENT_MN_CANOE_ITASCA") {
+        [
+            "GET WHIRLPOOL AT BEMIDJI",
+            "PIER. SURF TO ITASCA'S",
+            "NORTH BANK. CLEAR THE",
+            "EDDY. CHECK RIGHT.",
+        ]
+    } else if !flags.contains("EVENT_MN_CANOE_MILLE") {
+        [
+            "SURF TO THE NORTHEAST",
+            "COVE AT MILLE LACS.",
+            "CLEAR THE EDDY. ENTER",
+            "THE GAP AND CHECK RIGHT.",
+        ]
+    } else {
+        [
+            "BOTH CARVINGS FOUND.",
+            "MAKE ROOM IN ITEMS FOR",
+            "A SCOPE LENS. TALK TO",
+            "THE BEMIDJI PIER FISHER.",
+        ]
+    };
+    Trip {
+        view: Pines,
+        title: "TWO CARVINGS",
+        flag: Some("EVENT_MN_CANOE_LENS"),
+        clues,
+    }
+}
+
+fn granite(flags: &BTreeSet<String>, _pack: &str) -> Trip {
+    let clues = if flags.contains("EVENT_MN_GRANITE_CLAW") {
+        [
+            "THE LICHEN CROSSED THE",
+            "CRACK IN GRANITE DEN.",
+            "THE RESEARCHER GAVE",
+            "YOU A QUICK CLAW.",
+        ]
+    } else if flags.contains("EVENT_MN_GRANITE_STUDY") {
+        [
+            "FREE AN ITEM SLOT FOR A",
+            "QUICK CLAW. ASK THE",
+            "RESEARCHER IN GRANITE",
+            "DEN ON ROUTE 17.",
+        ]
+    } else {
+        [
+            "BRING FLASH FROM ROUTE 1",
+            "TO ROUTE 17'S GRANITE",
+            "DEN. GO EAST THEN NORTH",
+            "TO THE RESEARCHER.",
+        ]
+    };
+    Trip {
+        view: Pines,
+        title: "GRANITE DEN",
+        flag: Some("EVENT_MN_GRANITE_CLAW"),
         clues,
     }
 }

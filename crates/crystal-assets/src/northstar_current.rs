@@ -1,6 +1,15 @@
 //! The Returning Current campaign, installed on the verified Daybreak pair.
 
 mod battles;
+mod beacon_battles;
+mod beacon_fair;
+mod beacon_ice;
+mod beacon_partners;
+mod beacon_places;
+mod beacon_streets;
+mod beacon_trails;
+#[cfg(test)]
+mod beacon_training;
 mod calls;
 mod champion;
 mod departures;
@@ -50,6 +59,47 @@ pub fn build_northstar_current(
             shores::install(pack, &story["current_shores"])?;
             departures::install(pack, &story["current_travel"])?;
             calls::install(pack, &story["current_calls"])?;
+            publish(pack, standard.pack())
+        },
+    )
+}
+
+/// Builds both Beacon editions from the matching Returning Current archives.
+///
+/// # Errors
+/// Rejects other parents, invalid dialogue or maps, and divergent hosted data.
+pub fn build_northstar_beacon(
+    standard: &LoadedCompiledGamePack,
+    hosted: &LoadedCompiledGamePack,
+) -> Result<[CompiledGamePack; 2]> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../planning/minnesota");
+    let story: Value = serde_json::from_slice(&std::fs::read(root.join("story.json"))?)?;
+    northstar_journey_revision::build_pair(
+        standard,
+        hosted,
+        northstar_friend::CURRENT_PAIR,
+        33,
+        northstar_friend::BEACON,
+        |pack| {
+            crate::northstar_control_faces::headquarters(pack)?;
+            beacon_battles::install(pack, &root)?;
+            ensure!(
+                pack.data
+                    .story_event_script_constants
+                    .global
+                    .insert(
+                        crate::minnesota_runtime_policy::EXPEDITION_TRAINING.into(),
+                        1
+                    )
+                    .is_none(),
+                "expedition training already installed"
+            );
+            beacon_places::install(pack, &story)?;
+            beacon_trails::install(pack, &story)?;
+            beacon_partners::install(pack, &story["beacon_dialogue"])?;
+            beacon_fair::install(pack, &story)?;
+            beacon_streets::install(pack, &root)?;
+            beacon_ice::install(pack, standard.pack(), &story, &root)?;
             publish(pack, standard.pack())
         },
     )

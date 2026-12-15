@@ -1,0 +1,1067 @@
+{
+  "inks": {
+    "hall": [
+      [132, 166, 174],
+      [102, 135, 148],
+      [76, 104, 123]
+    ],
+    "oil": [
+      [165, 153, 133],
+      [133, 123, 113],
+      [99, 92, 90]
+    ],
+    "ink": [
+      [163, 141, 154],
+      [130, 112, 131],
+      [101, 83, 99]
+    ],
+    "iron": [
+      [155, 164, 184],
+      [117, 130, 154],
+      [83, 95, 123]
+    ],
+    "teal": [
+      [138, 249, 236],
+      [34, 131, 144],
+      [17, 39, 60]
+    ],
+    "brass": [
+      [255, 211, 101],
+      [160, 83, 42],
+      [51, 39, 50]
+    ],
+    "wine": [
+      [236, 170, 146],
+      [142, 62, 91],
+      [47, 30, 56]
+    ],
+    "red": [
+      [255, 174, 112],
+      [198, 52, 62],
+      [46, 30, 51]
+    ],
+    "blue": [
+      [185, 221, 235],
+      [60, 99, 130],
+      [20, 34, 58]
+    ],
+    "steel": [
+      [166, 182, 196],
+      [71, 91, 111],
+      [26, 40, 60]
+    ],
+    "gold": [
+      [255, 238, 156],
+      [219, 156, 56],
+      [73, 50, 50]
+    ],
+    "paper": [
+      [255, 244, 194],
+      [178, 145, 122],
+      [68, 46, 57]
+    ],
+    "seal": [
+      [255, 239, 188],
+      [204, 49, 54],
+      [72, 40, 53]
+    ],
+    "pad": [
+      [216, 255, 247],
+      [26, 199, 203],
+      [23, 56, 83]
+    ],
+    "crate": [
+      [239, 179, 97],
+      [165, 98, 61],
+      [68, 48, 59]
+    ],
+    "stone": [
+      [188, 191, 203],
+      [144, 151, 170],
+      [102, 111, 138]
+    ]
+  },
+  "glyphs": {
+    "plate": [
+      "32222222",
+      "21222222",
+      "22222222",
+      "22222222",
+      "22222222",
+      "22222222",
+      "22222222",
+      "22222222"
+    ],
+    "path": [
+      "22222222",
+      "12222221",
+      "22222222",
+      "22222222",
+      "22222222",
+      "22222222",
+      "12222221",
+      "22222222"
+    ],
+    "seam": [
+      "22222223",
+      "22222223",
+      "22222223",
+      "22222223",
+      "22222223",
+      "22222223",
+      "22222233",
+      "33333333"
+    ],
+    "rail": [
+      "33333333",
+      "22222222",
+      "11111111",
+      "22222222",
+      "33222233",
+      "33333333",
+      "33333333",
+      "33333333"
+    ],
+    "bulbs": [
+      "33333333",
+      "22222222",
+      "23333333",
+      "23113133",
+      "23333333",
+      "22222222",
+      "33333333",
+      "33333333"
+    ],
+    "vent": [
+      "33333333",
+      "22222222",
+      "23333332",
+      "22222222",
+      "23333332",
+      "22222222",
+      "23333332",
+      "33333333"
+    ],
+    "tread": [
+      "22222222",
+      "22222222",
+      "21222212",
+      "22122122",
+      "22211222",
+      "22222222",
+      "22222222",
+      "22222222"
+    ],
+    "grille": [
+      "33333333",
+      "22222222",
+      "33222233",
+      "33322333",
+      "33333333",
+      "11111111",
+      "22222222",
+      "33333333"
+    ],
+    "pipe": [
+      "22333322",
+      "22311322",
+      "22312322",
+      "22312322",
+      "22312322",
+      "22312322",
+      "22322322",
+      "33333333"
+    ],
+    "file": [
+      "33333333",
+      "22222223",
+      "21111223",
+      "21221223",
+      "22222223",
+      "23333223",
+      "22222223",
+      "33333333"
+    ],
+    "bar": [
+      "33213233",
+      "33213333",
+      "33213333",
+      "33213333",
+      "33213333",
+      "33213333",
+      "33213333",
+      "33232333"
+    ],
+    "rim": [
+      "11111111",
+      "12222222",
+      "12333333",
+      "12322222",
+      "12322222",
+      "12322222",
+      "12322222",
+      "12333333"
+    ],
+    "trace": [
+      "33333333",
+      "22222222",
+      "23333333",
+      "23333133",
+      "23331113",
+      "21111311",
+      "23333333",
+      "23333333"
+    ],
+    "monitor": [
+      "23333333",
+      "23312223",
+      "23322222",
+      "23311123",
+      "23333333",
+      "23311223",
+      "22222222",
+      "33333333"
+    ],
+    "keys": [
+      "33333333",
+      "22222222",
+      "31313133",
+      "22222222",
+      "33131313",
+      "22222222",
+      "31111313",
+      "33333333"
+    ],
+    "counter": [
+      "11111111",
+      "22222222",
+      "22222222",
+      "22222222",
+      "22222222",
+      "22222222",
+      "33333333",
+      "22222222"
+    ],
+    "note": [
+      "33111113",
+      "32111111",
+      "32122211",
+      "32111111",
+      "32112221",
+      "32112221",
+      "32111211",
+      "33333333"
+    ],
+    "signal": [
+      "33333333",
+      "31333313",
+      "33133133",
+      "33333333",
+      "31111113",
+      "31111113",
+      "32222223",
+      "33333333"
+    ],
+    "receiver": [
+      "33333333",
+      "33111113",
+      "31222221",
+      "31233321",
+      "33233323",
+      "33333333",
+      "33113113",
+      "33333333"
+    ],
+    "tools": [
+      "33333333",
+      "21331233",
+      "21111233",
+      "32112333",
+      "33212333",
+      "33212331",
+      "33212331",
+      "33333333"
+    ],
+    "clamp": [
+      "33333333",
+      "33322333",
+      "33312333",
+      "33312333",
+      "33312333",
+      "32222223",
+      "32111123",
+      "33333333"
+    ],
+    "badge": [
+      "33311333",
+      "31111113",
+      "31211213",
+      "32122123",
+      "32111123",
+      "33211233",
+      "33322333",
+      "33333333"
+    ],
+    "press": [
+      "33333333",
+      "21111112",
+      "22222222",
+      "33211233",
+      "33211233",
+      "32111123",
+      "32222223",
+      "33333333"
+    ],
+    "stack": [
+      "33333333",
+      "31111233",
+      "32222213",
+      "33111113",
+      "32222213",
+      "31111123",
+      "32222223",
+      "33333333"
+    ],
+    "teeth": [
+      "33333333",
+      "12121212",
+      "31313131",
+      "32323232",
+      "23232323",
+      "32323232",
+      "33333333",
+      "22222222"
+    ],
+    "scraps": [
+      "31312133",
+      "31321123",
+      "31313123",
+      "32313133",
+      "33231123",
+      "33323133",
+      "33133213",
+      "33333333"
+    ],
+    "flag": [
+      "33333333",
+      "33311333",
+      "33111133",
+      "33311333",
+      "33111133",
+      "33222233",
+      "32222223",
+      "33333333"
+    ],
+    "lock": [
+      "33333333",
+      "33111333",
+      "31233133",
+      "31111113",
+      "31133113",
+      "32133123",
+      "32222223",
+      "33333333"
+    ],
+    "A0": [
+      "22222222",
+      "23333111",
+      "23333111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311111"
+    ],
+    "A1": [
+      "22222222",
+      "11133332",
+      "11133332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "11111332"
+    ],
+    "A2": [
+      "23311111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "22222222"
+    ],
+    "A3": [
+      "11111332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "22222222"
+    ],
+    "B0": [
+      "22222222",
+      "23311111",
+      "23311111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311111"
+    ],
+    "B1": [
+      "22222222",
+      "11133332",
+      "11133332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "11133332"
+    ],
+    "B2": [
+      "23311111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311111",
+      "23311111",
+      "22222222"
+    ],
+    "B3": [
+      "11133332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "11133332",
+      "11133332",
+      "22222222"
+    ],
+    "C0": [
+      "22222222",
+      "23333111",
+      "23333111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333"
+    ],
+    "C1": [
+      "22222222",
+      "11111332",
+      "11111332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332"
+    ],
+    "C2": [
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23333111",
+      "23333111",
+      "22222222"
+    ],
+    "C3": [
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "11111332",
+      "11111332",
+      "22222222"
+    ],
+    "D0": [
+      "22222222",
+      "23311111",
+      "23311111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333"
+    ],
+    "D1": [
+      "22222222",
+      "11133332",
+      "11133332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332"
+    ],
+    "D2": [
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311111",
+      "23311111",
+      "22222222"
+    ],
+    "D3": [
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "11133332",
+      "11133332",
+      "22222222"
+    ],
+    "E0": [
+      "22222222",
+      "23311111",
+      "23311111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311111"
+    ],
+    "E1": [
+      "22222222",
+      "11111332",
+      "11111332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "11133332"
+    ],
+    "E2": [
+      "23311111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311111",
+      "23311111",
+      "22222222"
+    ],
+    "E3": [
+      "11133332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "11111332",
+      "11111332",
+      "22222222"
+    ],
+    "F0": [
+      "22222222",
+      "23311111",
+      "23311111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311111"
+    ],
+    "F1": [
+      "22222222",
+      "11111332",
+      "11111332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "11133332"
+    ],
+    "F2": [
+      "23311111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "22222222"
+    ],
+    "F3": [
+      "11133332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "22222222"
+    ],
+    "G0": [
+      "22222222",
+      "23333111",
+      "23333111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311331"
+    ],
+    "G1": [
+      "22222222",
+      "11111332",
+      "11111332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "33333332",
+      "11111332"
+    ],
+    "G2": [
+      "23311331",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23333111",
+      "23333111",
+      "22222222"
+    ],
+    "G3": [
+      "11111332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "11111332",
+      "11111332",
+      "22222222"
+    ],
+    "H0": [
+      "22222222",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311111"
+    ],
+    "H1": [
+      "22222222",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "11111332"
+    ],
+    "H2": [
+      "23311111",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "23311333",
+      "22222222"
+    ],
+    "H3": [
+      "11111332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "33311332",
+      "22222222"
+    ],
+    "slat": [
+      "22222223",
+      "11111112",
+      "22222223",
+      "33333333",
+      "22222223",
+      "22222222",
+      "22222223",
+      "33333333"
+    ],
+    "tag": [
+      "22222223",
+      "22111123",
+      "22122223",
+      "22111123",
+      "22111123",
+      "22222223",
+      "33333333",
+      "33333333"
+    ],
+    "chain": [
+      "11112222",
+      "11122221",
+      "11222211",
+      "12222111",
+      "22221111",
+      "22211112",
+      "22111122",
+      "21111222"
+    ],
+    "rivet": [
+      "12222223",
+      "21222232",
+      "22222322",
+      "22223222",
+      "22232222",
+      "22322222",
+      "23222212",
+      "32222221"
+    ]
+  },
+  "sheets": {
+    "mn_ice_headquarters": {
+      "57": {
+        "from": "44",
+        "rows": [
+          "hall.plate hall.path hall.plate hall.path",
+          "hall.path hall.seam hall.path hall.seam",
+          "hall.plate hall.path hall.plate hall.path",
+          "hall.path hall.seam hall.path hall.seam"
+        ]
+      },
+      "58": {
+        "from": "44",
+        "rows": [
+          "oil.plate oil.path oil.plate oil.path",
+          "oil.path oil.seam oil.path oil.seam",
+          "oil.plate oil.path oil.plate oil.path",
+          "oil.path oil.seam oil.path oil.seam"
+        ]
+      },
+      "59": {
+        "from": "44",
+        "rows": [
+          "ink.plate ink.path ink.plate ink.path",
+          "ink.path ink.seam ink.path ink.seam",
+          "ink.plate ink.path ink.plate ink.path",
+          "ink.path ink.seam ink.path ink.seam"
+        ]
+      },
+      "60": {
+        "from": "45",
+        "rows": [
+          "steel.vent steel.vent steel.vent steel.rim",
+          "teal.trace teal.trace red.signal red.receiver",
+          "teal.monitor teal.monitor steel.keys steel.keys",
+          "steel.counter steel.counter teal.bulbs teal.bulbs"
+        ]
+      },
+      "61": {
+        "from": "45",
+        "rows": [
+          "brass.rail brass.rail brass.rail brass.rail",
+          "steel.tools steel.tools brass.clamp brass.clamp",
+          "brass.counter gold.badge gold.badge brass.counter",
+          "brass.vent seal.note brass.vent brass.vent"
+        ]
+      },
+      "62": {
+        "from": "45",
+        "rows": [
+          "brass.rail brass.rail brass.rail brass.rail",
+          "brass.clamp brass.clamp steel.tools steel.tools",
+          "brass.press brass.press gold.badge gold.badge",
+          "brass.vent brass.vent brass.vent brass.vent"
+        ]
+      },
+      "63": {
+        "from": "45",
+        "rows": [
+          "wine.rail wine.rail wine.rail wine.rail",
+          "paper.stack paper.stack paper.stack paper.stack",
+          "steel.teeth steel.teeth steel.teeth steel.teeth",
+          "paper.scraps seal.note paper.scraps paper.scraps"
+        ]
+      },
+      "64": {
+        "from": "45",
+        "rows": [
+          "wine.rail wine.rail wine.rail wine.rail",
+          "paper.stack paper.stack red.bulbs steel.vent",
+          "steel.teeth steel.teeth wine.file wine.file",
+          "paper.scraps paper.scraps wine.file wine.file"
+        ]
+      },
+      "65": {
+        "from": "45",
+        "rows": [
+          "steel.rail steel.rail red.flag steel.rail",
+          "blue.bar blue.bar blue.bar blue.bar",
+          "blue.bar blue.bar blue.bar blue.bar",
+          "red.rail seal.note red.rail red.rail"
+        ]
+      },
+      "66": {
+        "from": "45",
+        "rows": [
+          "steel.rail steel.rail red.flag steel.rail",
+          "blue.bar blue.bar blue.bar blue.bar",
+          "blue.bar gold.lock blue.bar blue.bar",
+          "red.rail red.rail red.rail red.rail"
+        ]
+      },
+      "67": {
+        "from": "40",
+        "rows": [
+          "iron.plate iron.path pad.A0 pad.A1",
+          "iron.path iron.seam pad.A2 pad.A3",
+          "iron.plate iron.path iron.plate iron.path",
+          "iron.path iron.seam iron.path iron.seam"
+        ]
+      },
+      "68": {
+        "from": "44",
+        "rows": [
+          "hall.seam hall.seam hall.seam hall.seam",
+          "hall.path hall.tread hall.tread hall.path",
+          "hall.path hall.path hall.path hall.path",
+          "hall.plate hall.plate hall.plate hall.plate"
+        ]
+      },
+      "69": {
+        "from": "44",
+        "rows": [
+          "oil.seam oil.seam oil.seam oil.seam",
+          "oil.path oil.tread oil.tread oil.path",
+          "oil.path oil.path oil.path oil.path",
+          "oil.plate oil.plate oil.plate oil.plate"
+        ]
+      },
+      "70": {
+        "from": "40",
+        "rows": [
+          "iron.plate iron.path pad.B0 pad.B1",
+          "iron.path iron.seam pad.B2 pad.B3",
+          "iron.plate iron.path iron.plate iron.path",
+          "iron.path iron.seam iron.path iron.seam"
+        ]
+      },
+      "71": {
+        "from": "40",
+        "rows": [
+          "iron.plate iron.path pad.C0 pad.C1",
+          "iron.path iron.seam pad.C2 pad.C3",
+          "iron.plate iron.path iron.plate iron.path",
+          "iron.path iron.seam iron.path iron.seam"
+        ]
+      },
+      "72": {
+        "from": "40",
+        "rows": [
+          "iron.plate iron.path pad.D0 pad.D1",
+          "iron.path iron.seam pad.D2 pad.D3",
+          "iron.plate iron.path iron.plate iron.path",
+          "iron.path iron.seam iron.path iron.seam"
+        ]
+      },
+      "73": {
+        "from": "40",
+        "rows": [
+          "iron.plate iron.path pad.E0 pad.E1",
+          "iron.path iron.seam pad.E2 pad.E3",
+          "iron.plate iron.path iron.plate iron.path",
+          "iron.path iron.seam iron.path iron.seam"
+        ]
+      },
+      "74": {
+        "from": "40",
+        "rows": [
+          "iron.plate iron.path pad.F0 pad.F1",
+          "iron.path iron.seam pad.F2 pad.F3",
+          "iron.plate iron.path iron.plate iron.path",
+          "iron.path iron.seam iron.path iron.seam"
+        ]
+      },
+      "75": {
+        "from": "40",
+        "rows": [
+          "iron.plate iron.path pad.G0 pad.G1",
+          "iron.path iron.seam pad.G2 pad.G3",
+          "iron.plate iron.path iron.plate iron.path",
+          "iron.path iron.seam iron.path iron.seam"
+        ]
+      },
+      "76": {
+        "from": "40",
+        "rows": [
+          "iron.plate iron.path pad.H0 pad.H1",
+          "iron.path iron.seam pad.H2 pad.H3",
+          "iron.plate iron.path iron.plate iron.path",
+          "iron.path iron.seam iron.path iron.seam"
+        ]
+      },
+      "5b": {
+        "from": "45",
+        "rows": [
+          "teal.rail teal.rail teal.rail teal.rail",
+          "teal.bulbs teal.vent teal.bulbs teal.vent",
+          "teal.vent teal.vent teal.vent teal.vent",
+          "teal.vent teal.vent teal.vent teal.vent"
+        ]
+      },
+      "6c": {
+        "from": "41",
+        "rows": [
+          "teal.vent teal.vent teal.vent teal.vent",
+          "teal.grille teal.grille teal.grille teal.grille",
+          "teal.rail teal.rail teal.rail teal.rail",
+          "teal.vent teal.vent teal.vent teal.vent"
+        ]
+      },
+      "5c": {
+        "from": "45",
+        "rows": [
+          "brass.rail brass.rail brass.rail brass.rail",
+          "brass.pipe brass.vent brass.pipe brass.vent",
+          "brass.pipe brass.grille brass.pipe brass.grille",
+          "brass.vent brass.vent brass.vent brass.vent"
+        ]
+      },
+      "6d": {
+        "from": "41",
+        "rows": [
+          "brass.vent brass.vent brass.vent brass.vent",
+          "brass.grille brass.grille brass.grille brass.grille",
+          "brass.rail brass.rail brass.rail brass.rail",
+          "brass.vent brass.vent brass.vent brass.vent"
+        ]
+      },
+      "5d": {
+        "from": "45",
+        "rows": [
+          "wine.rail wine.rail wine.rail wine.rail",
+          "wine.file wine.file wine.file wine.file",
+          "wine.file wine.file wine.file wine.file",
+          "wine.vent wine.vent wine.vent wine.vent"
+        ]
+      },
+      "6a": {
+        "from": "44",
+        "rows": [
+          "ink.seam ink.seam ink.seam ink.seam",
+          "ink.path ink.tread ink.tread ink.path",
+          "ink.path ink.path ink.path ink.path",
+          "ink.plate ink.plate ink.plate ink.plate"
+        ]
+      },
+      "6e": {
+        "from": "41",
+        "rows": [
+          "wine.vent wine.vent wine.vent wine.vent",
+          "wine.grille wine.grille wine.grille wine.grille",
+          "wine.rail wine.rail wine.rail wine.rail",
+          "wine.vent wine.vent wine.vent wine.vent"
+        ]
+      },
+      "5a": {
+        "from": "44",
+        "rows": [
+          "iron.plate iron.path iron.plate iron.path",
+          "iron.path iron.seam iron.path iron.seam",
+          "iron.plate iron.path iron.plate iron.path",
+          "iron.path iron.seam iron.path iron.seam"
+        ]
+      },
+      "5e": {
+        "from": "45",
+        "rows": [
+          "red.rail red.rail red.rail red.rail",
+          "red.bar red.bar red.bar red.bar",
+          "red.bar red.bar red.bar red.bar",
+          "red.vent red.vent red.vent red.vent"
+        ]
+      },
+      "6b": {
+        "from": "44",
+        "rows": [
+          "iron.seam iron.seam iron.seam iron.seam",
+          "iron.path iron.tread iron.tread iron.path",
+          "iron.path iron.path iron.path iron.path",
+          "iron.plate iron.plate iron.plate iron.plate"
+        ]
+      },
+      "6f": {
+        "from": "41",
+        "rows": [
+          "red.vent red.vent red.vent red.vent",
+          "red.grille red.grille red.grille red.grille",
+          "red.rail red.rail red.rail red.rail",
+          "red.vent red.vent red.vent red.vent"
+        ]
+      },
+      "5f": {
+        "from": "45",
+        "rows": [
+          "steel.rim steel.vent steel.vent steel.vent",
+          "teal.trace teal.trace teal.monitor teal.monitor",
+          "teal.monitor teal.monitor steel.keys steel.keys",
+          "steel.counter seal.note steel.counter steel.counter"
+        ]
+      }
+    },
+    "underground": {
+      "55": {
+        "from": "0b",
+        "rows": [
+          "crate.slat crate.slat crate.slat crate.slat",
+          "steel.receiver red.signal steel.receiver red.signal",
+          "blue.keys teal.monitor blue.keys teal.monitor",
+          "crate.slat seal.note crate.slat crate.slat"
+        ]
+      },
+      "56": {
+        "from": "0b",
+        "rows": [
+          "crate.slat crate.slat crate.slat crate.slat",
+          "red.signal blue.receiver paper.stack blue.receiver",
+          "blue.keys teal.monitor paper.stack teal.monitor",
+          "crate.slat crate.tag crate.slat crate.slat"
+        ]
+      },
+      "57": {
+        "from": "0b",
+        "rows": [
+          "crate.slat red.chain red.chain crate.slat",
+          "crate.rivet red.rail red.rail crate.rivet",
+          "crate.rivet crate.tag crate.tag crate.rivet",
+          "crate.slat red.chain red.chain crate.slat"
+        ]
+      },
+      "58": {
+        "from": "48",
+        "rows": [
+          "stone.plate stone.path stone.plate stone.path",
+          "stone.path stone.path stone.path stone.path",
+          "stone.path stone.path stone.path stone.path",
+          "brass.chain brass.chain brass.chain brass.chain"
+        ]
+      }
+    },
+    "facility": {
+      "7d": {
+        "from": "5b",
+        "rows": [
+          ".. .. .. ..",
+          "red.rail red.rail red.rail red.rail",
+          "red.signal red.receiver red.signal red.receiver",
+          "steel.counter seal.note steel.counter steel.counter"
+        ]
+      }
+    }
+  }
+}

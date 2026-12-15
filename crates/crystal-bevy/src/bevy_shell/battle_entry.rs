@@ -3587,35 +3587,10 @@ fn visible_buena_prize_choices(snapshot: &RuntimeShellSnapshot) -> Result<Vec<(S
         .collect()
 }
 
-const VISIBLE_SLOT_REELS: [[&str; 15]; 3] = [
-    [
-        "SEVEN", "CHERRY", "STARYU", "PIKACHU", "SQUIRTLE", "SEVEN", "CHERRY", "STARYU", "PIKACHU",
-        "SQUIRTLE", "POKEBALL", "CHERRY", "STARYU", "PIKACHU", "SQUIRTLE",
-    ],
-    [
-        "SEVEN", "PIKACHU", "CHERRY", "SQUIRTLE", "STARYU", "POKEBALL", "PIKACHU", "CHERRY",
-        "SQUIRTLE", "STARYU", "POKEBALL", "PIKACHU", "CHERRY", "SQUIRTLE", "STARYU",
-    ],
-    [
-        "SEVEN", "PIKACHU", "CHERRY", "SQUIRTLE", "STARYU", "PIKACHU", "CHERRY", "SQUIRTLE",
-        "STARYU", "PIKACHU", "POKEBALL", "CHERRY", "SQUIRTLE", "STARYU", "PIKACHU",
-    ],
-];
-
-fn visible_slot_windows(offsets: [usize; 3]) -> [[String; 3]; 3] {
-    std::array::from_fn(|reel| {
-        std::array::from_fn(|row| VISIBLE_SLOT_REELS[reel][(offsets[reel] + row) % 15].to_string())
-    })
-}
+use crystal_core::systems::special_routines::slot_windows_named as visible_slot_windows;
 
 fn visible_slot_has_match(machine: &VisibleSlotMachine) -> bool {
-    let windows = &machine.windows;
-    let same = |a: (usize, usize), b: (usize, usize), c: (usize, usize)| {
-        windows[a.0][a.1] == windows[b.0][b.1] && windows[b.0][b.1] == windows[c.0][c.1]
-    };
-    same((0, 1), (1, 1), (2, 1))
-        || machine.bet >= 2 && (same((0, 0), (1, 0), (2, 0)) || same((0, 2), (1, 2), (2, 2)))
-        || machine.bet >= 3 && (same((0, 2), (1, 1), (2, 0)) || same((0, 0), (1, 1), (2, 2)))
+    casino::slots::winning_line(machine).is_some()
 }
 
 fn open_visible_slot_machine_for_script_command(
@@ -3629,9 +3604,14 @@ fn open_visible_slot_machine_for_script_command(
         return Ok(false);
     }
     let snapshot = runtime_shell.shell.snapshot()?;
+    // Browsing the casino floor is free even with an empty Coin Case.
+    let has_case = carried_item_quantity(&snapshot, "COIN_CASE").unwrap_or(0) > 0;
+    if has_case && casino::open_floor(runtime_shell, snapshot.overworld.tile.y, false)? {
+        return Ok(true);
+    }
     let unavailable = if snapshot.trainer.coins == 0 {
         Some(("_NoCoinsText", vec!["You have no coins.".to_string()]))
-    } else if carried_item_quantity(&snapshot, "COIN_CASE").unwrap_or(0) == 0 {
+    } else if !has_case {
         Some((
             "_NoCoinCaseText",
             vec!["You don't have a".to_string(), "COIN CASE.".to_string()],
@@ -3647,15 +3627,24 @@ fn open_visible_slot_machine_for_script_command(
         mark_runtime_snapshot_dirty(runtime_shell);
         return Ok(true);
     }
+    enter_visible_slot_machine(runtime_shell, snapshot.trainer.coins)?;
+    Ok(true)
+}
+
+fn enter_visible_slot_machine(runtime_shell: &mut BevyRuntimeShell, coins: u16) -> Result<()> {
     clear_visible_slot_runtime_state(runtime_shell);
-    let lucky = runtime_shell
-        .shell
-        .session()
-        .state()
-        .script_runtime
-        .script_value
-        .as_deref()
-        == Some("1");
+    // Minneapolis always uses the ordinary cabinet. Switching from another
+    // table may have left a one-coin balance in the script accumulator.
+    let local = casino::in_corner(runtime_shell);
+    let lucky = !local
+        && runtime_shell
+            .shell
+            .session()
+            .state()
+            .script_runtime
+            .script_value
+            .as_deref()
+            == Some("1");
     runtime_shell
         .shell
         .session_mut()
@@ -3672,12 +3661,13 @@ fn open_visible_slot_machine_for_script_command(
         anyhow::bail!("SlotMachine entry returned a different special effect");
     }
     let offsets = [14; 3];
+    let bet = if local { coins.min(3) as u8 } else { 3 };
     runtime_shell.visible_slot_machine = Some(VisibleSlotMachine {
         phase: VisibleSlotMachinePhase::Betting,
         animation: VisibleSlotMachineAnimation::None,
         yes_no_index: 0,
-        bet: 3,
-        coins: snapshot.trainer.coins,
+        bet,
+        coins,
         payout: 0,
         offsets,
         spin_ticks: [0; 3],
@@ -3687,11 +3677,11 @@ fn open_visible_slot_machine_for_script_command(
         secondary_actor: None,
         background_y_offset: 0,
         windows: visible_slot_windows(offsets),
-        message: "BET 3".to_string(),
+        message: format!("BET {bet}"),
     });
     set_shell_action_status(runtime_shell, "SLOT MACHINE");
     mark_runtime_snapshot_dirty(runtime_shell);
-    Ok(true)
+    Ok(())
 }
 
 fn change_visible_slot_machine_bet(runtime_shell: &mut BevyRuntimeShell, delta: i8) -> Result<()> {
@@ -3959,6 +3949,15 @@ fn resolve_visible_slot_stop(runtime_shell: &mut BevyRuntimeShell) -> Result<()>
     Ok(())
 }
 
+fn visible_slot_stop_interval(mode: VisibleSlotStopMode) -> u8 {
+    match mode {
+        VisibleSlotStopMode::Normal => 4,
+        VisibleSlotStopMode::SkipToSeven | VisibleSlotStopMode::Golem => 2,
+        VisibleSlotStopMode::Slow => 16,
+        VisibleSlotStopMode::Chansey => 1,
+    }
+}
+
 fn advance_visible_spinning_reels(machine: &mut VisibleSlotMachine, except: Option<usize>) {
     for reel in 0..3 {
         if !machine.spinning[reel] || except == Some(reel) {
@@ -4063,12 +4062,18 @@ fn resolve_visible_slot_result(runtime_shell: &mut BevyRuntimeShell) -> Result<(
         "POKEBALL" => "SFX_3RD_PLACE",
         _ => "SFX_PRESENT",
     });
+    let credited = if casino::in_corner(runtime_shell) {
+        let limit = crystal_core::systems::special_routines::GAME_CORNER_MAX_COINS;
+        payout.min(limit.saturating_sub(coins))
+    } else {
+        payout
+    };
     let machine = runtime_shell.visible_slot_machine.as_mut().unwrap();
     machine.phase = VisibleSlotMachinePhase::Result;
     machine.coins = coins;
     machine.payout = payout;
     machine.message = if payout > 0 {
-        format!("WIN {payout}")
+        format!("WIN {credited}")
     } else {
         "DARN".to_string()
     };
@@ -4559,12 +4564,7 @@ fn advance_visible_slot_machine_animation(runtime_shell: &mut BevyRuntimeShell) 
                 mark_runtime_snapshot_dirty(runtime_shell);
                 return Ok(());
             }
-            let interval = match mode {
-                VisibleSlotStopMode::Normal => 4,
-                VisibleSlotStopMode::SkipToSeven | VisibleSlotStopMode::Golem => 2,
-                VisibleSlotStopMode::Slow => 16,
-                VisibleSlotStopMode::Chansey => 1,
-            };
+            let interval = visible_slot_stop_interval(mode);
             let at_target = machine.offsets[selected] == target && steps >= minimum_steps;
             if at_target {
                 machine.spinning[selected] = false;
@@ -4845,6 +4845,13 @@ fn open_visible_card_flip_for_script_command(
         mark_runtime_snapshot_dirty(runtime_shell);
         return Ok(true);
     }
+    if !casino::open_floor(runtime_shell, snapshot.overworld.tile.y, true)? {
+        enter_visible_card_flip(runtime_shell, snapshot.trainer.coins);
+    }
+    Ok(true)
+}
+
+fn enter_visible_card_flip(runtime_shell: &mut BevyRuntimeShell, coins: u16) {
     runtime_shell.visible_card_flip = Some(VisibleCardFlip {
         phase: VisibleCardFlipPhase::AskPlay,
         animation: VisibleCardFlipAnimation::None,
@@ -4854,7 +4861,7 @@ fn open_visible_card_flip_for_script_command(
         bet_y: 2,
         round: 0,
         face_card: None,
-        coins: snapshot.trainer.coins,
+        coins,
         payout: 0,
         deck: Vec::new(),
         revealed: vec![false; 24],
@@ -4865,7 +4872,6 @@ fn open_visible_card_flip_for_script_command(
     script_runtime.pending_card_flip_input = None;
     set_shell_action_status(runtime_shell, "CARD FLIP");
     mark_runtime_snapshot_dirty(runtime_shell);
-    Ok(true)
 }
 
 fn move_visible_card_flip_cursor(
@@ -4873,14 +4879,28 @@ fn move_visible_card_flip_cursor(
     dx: isize,
     dy: isize,
 ) -> Result<()> {
+    let local = casino::in_corner(runtime_shell);
     let game = runtime_shell
         .visible_card_flip
         .as_mut()
         .context("no Card Flip game is open")?;
+    if local && game.phase == VisibleCardFlipPhase::PlaceBet
+        && game.animation != VisibleCardFlipAnimation::None
+    {
+        return Ok(());
+    }
     let sound = match game.phase {
         VisibleCardFlipPhase::AskPlay | VisibleCardFlipPhase::PlayAgain => {
-            game.yes_no_index = (game.yes_no_index as isize + dy.signum()).clamp(0, 1) as usize;
+            let step = if local && dx != 0 { dx } else { dy };
+            game.yes_no_index = (game.yes_no_index as isize + step.signum()).clamp(0, 1) as usize;
             // YesNoBox uses VerticalMenu; only confirmation/cancellation clicks.
+            mark_runtime_snapshot_dirty(runtime_shell);
+            return Ok(());
+        }
+        VisibleCardFlipPhase::ChooseCard
+            if local && dx != 0 && matches!(game.animation, VisibleCardFlipAnimation::Cycle { .. }) =>
+        {
+            game.which_card = usize::from(dx > 0);
             mark_runtime_snapshot_dirty(runtime_shell);
             return Ok(());
         }
@@ -4950,26 +4970,26 @@ fn move_visible_card_flip_cursor(
 }
 
 fn flip_visible_card(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
-    let phase = runtime_shell
+    let local = casino::in_corner(runtime_shell);
+    let game = runtime_shell
         .visible_card_flip
-        .as_ref()
-        .map(|game| (game.phase.clone(), game.yes_no_index, game.coins))
+        .as_mut()
         .context("no Card Flip game is open")?;
-    match phase {
-        (VisibleCardFlipPhase::AskPlay, 1, _) | (VisibleCardFlipPhase::PlayAgain, 1, _) => {
+    match game.phase {
+        VisibleCardFlipPhase::AskPlay | VisibleCardFlipPhase::PlayAgain
+            if game.yes_no_index == 1 =>
+        {
             return close_visible_card_flip(runtime_shell);
         }
-        (VisibleCardFlipPhase::AskPlay, _, _) => {
+        VisibleCardFlipPhase::AskPlay
+        | VisibleCardFlipPhase::PlayAgain
+        | VisibleCardFlipPhase::Shuffled => {
             return start_visible_card_flip_round(runtime_shell);
         }
-        (VisibleCardFlipPhase::PlayAgain, _, _) => {
-            return start_visible_card_flip_round(runtime_shell);
-        }
-        (VisibleCardFlipPhase::NotEnoughCoins, _, _) => {
+        VisibleCardFlipPhase::NotEnoughCoins => {
             return close_visible_card_flip(runtime_shell);
         }
-        (VisibleCardFlipPhase::ChooseCard, _, _) => {
-            let game = runtime_shell.visible_card_flip.as_mut().unwrap();
+        VisibleCardFlipPhase::ChooseCard => {
             if !matches!(game.animation, VisibleCardFlipAnimation::Cycle { .. }) {
                 return Ok(());
             }
@@ -4978,19 +4998,19 @@ fn flip_visible_card(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
             mark_runtime_snapshot_dirty(runtime_shell);
             return Ok(());
         }
-        (VisibleCardFlipPhase::Result, _, _) => {
+        VisibleCardFlipPhase::Result => {
             return acknowledge_visible_card_flip_result(runtime_shell);
         }
-        (VisibleCardFlipPhase::Shuffled, _, _) => {
-            return start_visible_card_flip_round(runtime_shell);
+        VisibleCardFlipPhase::PlaceBet => {
+            if local
+                && (game.animation != VisibleCardFlipAnimation::None
+                    || !casino::cards::available(game))
+            {
+                return Ok(());
+            }
         }
-        (VisibleCardFlipPhase::PlaceBet, _, _) => {}
     }
-    runtime_shell
-        .visible_card_flip
-        .as_mut()
-        .context("no Card Flip game is open")?
-        .animation = VisibleCardFlipAnimation::WaitBeforeReveal;
+    game.animation = VisibleCardFlipAnimation::WaitBeforeReveal;
     mark_runtime_snapshot_dirty(runtime_shell);
     Ok(())
 }
@@ -5026,6 +5046,7 @@ fn reveal_visible_card_flip(runtime_shell: &mut BevyRuntimeShell) -> Result<()> 
     else {
         anyhow::bail!("CardFlip returned a different special effect");
     };
+    let local = casino::in_corner(runtime_shell);
     let game = runtime_shell
         .visible_card_flip
         .as_mut()
@@ -5036,7 +5057,11 @@ fn reveal_visible_card_flip(runtime_shell: &mut BevyRuntimeShell) -> Result<()> 
     game.revealed = revealed;
     game.face_card = Some((card_name.clone(), card_level));
     game.phase = VisibleCardFlipPhase::Result;
-    game.animation = VisibleCardFlipAnimation::WaitResult { payout };
+    game.animation = if local {
+        VisibleCardFlipAnimation::Turn { frame: 12 }
+    } else {
+        VisibleCardFlipAnimation::WaitResult { payout }
+    };
     game.yes_no_index = 0;
     game.message = if payout > 0 {
         "YEAH!".to_string()

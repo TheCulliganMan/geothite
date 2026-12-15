@@ -1,8 +1,13 @@
 //! Explicit placement/wallet fixtures; all game actions use production input.
 
+#[path = "game_corner_lcd.rs"]
+mod lcd;
+#[path = "game_corner_tables.rs"]
+mod tables;
 #[path = "game_corner_wallet.rs"]
 mod wallet;
 
+use crystal_assets::AssetRoot;
 use crystal_core::input::GameButton;
 use crystal_core::state::SlotSymbol;
 
@@ -13,6 +18,22 @@ use super::super::{
 use super::interior_life::{fixture, load};
 
 const ROOM: &str = "MnMinneapolisCornerHome";
+
+// The original machines still use their native tile banks outside Minneapolis.
+// Use the pack's owned mount for those checks on pack-only installations.
+pub(super) fn native_art_root() -> AssetRoot {
+    if std::env::var_os("CRYSTAL_INTERIOR_PACK").is_some() {
+        let (_, runtime, _) = load();
+        return runtime
+            .materialize_runtime_files()
+            .expect("native packed art root");
+    }
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("repository root");
+    AssetRoot::new(root)
+}
 
 fn ready(at: (i16, i16)) -> VisibleShellController {
     let (root, runtime, _) = load();
@@ -162,16 +183,13 @@ fn minnesota_game_corner_controller_card_flip_wager_pays_and_continues() {
         continued.snapshot().expect("continued coins").trainer.coins,
         89
     );
-    std::fs::remove_file(path).expect("remove temporary test save");
+    crystal_core::save::erase_save_game(path).expect("remove test save and backup");
 }
 
 #[test]
 #[ignore = "requires CRYSTAL_INTERIOR_PACK with corrected native Card Flip banks"]
 fn minnesota_game_corner_card_flip_board_does_not_wrap_into_card_area() {
-    let (_root, runtime, _) = load();
-    let root = runtime
-        .materialize_runtime_files()
-        .expect("native packed art root");
+    let root = native_art_root();
     let sources = load_card_flip_render_sources(&root).expect("packed Card Flip art");
     let green = &sources.base[..4];
     for y in 0..96 {

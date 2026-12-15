@@ -6,6 +6,81 @@ pub const MANIFEST: &str = "northstar-friend-v1";
 /// The Returning Current campaign, including the evidence board and lake trips.
 pub const CURRENT: &str = "northstar-current-v1";
 
+/// Beacon adds partner-assisted rescues, field discoveries and regional training.
+pub const BEACON_V1: &str = "northstar-beacon-v1";
+
+/// The second Beacon edition introduced The Last Note and the Fair Passport.
+pub const BEACON_V2: &str = "northstar-beacon-v2";
+
+/// The third Beacon edition revised Minnesota streets.
+pub const BEACON_V3: &str = "northstar-beacon-v3";
+
+/// The fourth Beacon edition revised Team ICE headquarters.
+pub const BEACON_V4: &str = "northstar-beacon-v4";
+
+/// Beacon's current edition revises regional encounters and local directions.
+pub const BEACON: &str = "northstar-beacon-v5";
+
+/// Fourth Beacon edition archive and content hashes, standard followed by hosted.
+pub const BEACON_V4_PAIR: [(&str, &str); 2] = [
+    (
+        "d95f7d7a6b29e7f68cadcccaf03d1a647bb5729c3a4e13387e557133eb56ea82",
+        "e67b0c8cd3c434c079c4bd2edd4d4fd8dcb85798b1551d828fc1499fee2e24c6",
+    ),
+    (
+        "92d6b3aab93a0702898397bd8ffa85b953051e5af4d5f8f1579ff747146f855f",
+        "25383253cd2bd3e715b0ace4ae6ebacf24196489dca7460a5e6bdb1a08033892",
+    ),
+];
+
+/// Third Beacon edition archive and content hashes, standard followed by hosted.
+pub const BEACON_V3_PAIR: [(&str, &str); 2] = [
+    (
+        "45f7c52059d4fd22a9d3efe546f88575224f8656127bdd32e565f494eeaa7df9",
+        "cf35350a03f0089a0efc969d884040591018fa92800fec0f6f2f6dce7d882351",
+    ),
+    (
+        "1c0775a86d6d000bb2e5c418b3f155c73809902ec707a651b92c296a6df1ec62",
+        "69f2095d612a1d66ef2fc4aaf26c563b46c7f7045c2fd7eb26b68ba8f022c3dc",
+    ),
+];
+
+/// Second Beacon edition archive and content hashes, standard followed by hosted.
+pub const BEACON_V2_PAIR: [(&str, &str); 2] = [
+    (
+        "f61d7f2146639769c1ba054be3b30d792a65de154cefd733a6b0456421f87147",
+        "9a4e150241099b23d0115098196bf91faa0d3af1cfc26eac975cbad733b25081",
+    ),
+    (
+        "78e37633580ebf4860f6c112d82331529d66f97dd5b949411753bd29d0476dee",
+        "7ecc5d212c49500efc132916c04a736b70c0ca7a9beb6545bef1501c77077138",
+    ),
+];
+
+/// First Beacon edition archive and content hashes, standard followed by hosted.
+pub const BEACON_V1_PAIR: [(&str, &str); 2] = [
+    (
+        "70e0e6c3319819ecac4d731e93372977a35ab99c19193785f41314813833b583",
+        "7bfe66302918518bc13e591d1e5456c4a96b46b12a7852aa053a91e368e16042",
+    ),
+    (
+        "2ce6410520781986c318feb35178ad384425b04ace9f9433e69530948193d903",
+        "770f374205b4674bdf3f6715671380269d1a508c9d18ad297c29ae8dbbb513ad",
+    ),
+];
+
+/// Returning Current archive and content hashes, standard followed by hosted.
+pub const CURRENT_PAIR: [(&str, &str); 2] = [
+    (
+        "dcce7871942ee1957712ee4926adb588140585306d64c42d2d2b71ade26b9238",
+        "bb80d281a634fabc10c5a2b7c9609b9955a64f3611b1435633b11b1390e248ba",
+    ),
+    (
+        "01b7acb4d9a571ed0831af1289ba3911e7e155bf6efbbd53b0a3313a5b7ff199",
+        "ae1b17ece892cbe79202ced0611d93636d08c5a787a03988d8fa3a9fd7d28dd6",
+    ),
+];
+
 /// Daybreak v01 archive and content hashes, standard followed by hosted.
 pub const DAYBREAK: [(&str, &str); 2] = [
     (

@@ -12,6 +12,67 @@ the starter safeguard. Badges matter at Gyms, for field skills and at League
 registration. Characters can encounter evidence, including the Itasca date,
 before meeting the person who would normally send them there.
 
+## Beacon field choices
+
+At Team ICE headquarters, face a lettered pad and press A to check its
+destination. Step onto the letter to travel. The pad at the other end
+has the same letter. Each of the six rooms also has one piece of
+[evidence](STORY.md#beacon). Read it from the front of the fixture.
+You can free Ellis without finding all six.
+
+At the cell latch, check both conditions before lifting it. Defeat Voss
+and cut power to CELL LOCK on the relay floor. The breaker in Cargo opens
+only the stairs. Partner help is optional at the latch, on the Itasca bank,
+at the mine ladder and on the intake steps. In the mine, answer two knocks
+or ask a partner to locate Finn. B calls to him directly. Accept his meter
+to continue the investigation. To choose a helper, put that Pokémon first in
+your party before starting the scene. Eggs and fainted Pokémon are skipped.
+The crew remembers each helper by name. A symbol above the helper shows
+which action it used. At the intake, watch the two lengths of rope as Ivy
+and Finn bring Iver up one step at a time. The crew lets go on the landing.
+
+For a Pokémon you've already seen, open AREA in the Pokédex. If it has
+wild sites, cycle through them to find a place to look. If it only appears
+through leveling up, AREA gives the previous species and the level to reach.
+
+For the optional canoe carvings, get Whirlpool from the Bemidji pier fisher
+after earning Pine. Surf to the north bank of Lake Itasca and the northeast
+cove of Mille Lacs in either order. Clear each eddy and move into the gap.
+Face right and press A to read the rock. Return to the fisher for a Scope
+Lens, then revisit the carvings to read Dad's notes.
+
+Help Elle identify the echo at Leech Lake for BrightPowder. At Mille Lacs,
+hook Keypout and Crappeller for Dot's Focus Band. Her night prize is separate.
+Bring Flash from Route 1 to the researcher in Granite Den on Route 17 for
+a Quick Claw. If your Pack is full, make space and return for the prize.
+
+### State Fair
+
+On the fairgrounds and in the three halls, the Journal opens to your Fair
+Passport. Earn the three stamps in any order. Help Oatlet at the southwest
+Barn, prepare a tray at the southeast Dairy and answer two questions at
+the northwest Midway. A missed answer gives a hint. B lets you leave
+without losing any stamps. Claim the postcard and Rare Candy at the
+southwest prize desk.
+
+East of the quiz, land two rings on the striped peg. Left and Right move
+the ring one step. If the wind reads RIGHT 3, start three steps left of
+center. Press A to start the power meter and A again to throw near 50.
+For an untimed throw, use Up and Down to set the power, then press A.
+The wind reverses after the first hit. Misses tell you which way to
+adjust, and the first ring stays on the peg. The highlighted part of the
+meter shows which throws will clear the rim at your current aim. Land both
+rings in two throws for a perfect score. B leaves the booth.
+
+The first win earns Sweet Corn. If your Pack is full, make room and
+talk to the host again to collect it. You can keep playing for free.
+
+For The Last Note, enter the northwest Grandstand. Meet the fiddler on
+the left and the choir on the right, then return to the host by the door.
+The text counts the taps and describes the balloon rising. You have
+unlimited time to answer each cue. You can join the last note or leave
+it to the soloist, then return to the host to conduct again.
+
 ## Main journey
 
 ```mermaid

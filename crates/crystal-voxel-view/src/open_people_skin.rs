@@ -401,6 +401,7 @@ pub(crate) struct Person {
     pub run_blend: f32,
     /// Optional field gestures or a battle command, sampled on the same skin.
     pub trainer_pose: Option<TrainerPose>,
+    pub(crate) grip: Option<crate::rescue_line::Grip>,
     locomotion: crate::human_locomotion::HumanLocomotion,
     idle_motion: crate::human_idle::HumanIdle,
     pub bicycle: bool,
@@ -1011,6 +1012,7 @@ impl PeopleGpu {
             arm_skin,
             run_blend: 0.0,
             trainer_pose: None,
+            grip: None,
             locomotion,
             idle_motion,
             bicycle,
@@ -1034,6 +1036,13 @@ impl PeopleGpu {
     }
 }
 impl Person {
+    pub(crate) fn wrists(&self) -> Option<[Entity; 2]> {
+        let [left, right] = self.wrist_nodes.as_slice() else {
+            return None;
+        };
+        Some([self.nodes[*left], self.nodes[*right]])
+    }
+
     /// Local transforms of the last sampled body, before actor placement.
     pub(crate) fn sampled_pose(&self) -> &[Transform] {
         &self.posed
@@ -1289,6 +1298,9 @@ impl Person {
                     Quat::from_euler(EulerRot::YXZ, yaw, tilt, roll),
                 );
             }
+        }
+        if let Some(grip) = self.grip {
+            grip.pose(&self.rig, &mut self.posed, &self.wrist_nodes);
         }
         self.publish_pose(|entity, pose| {
             if let Ok(mut transform) = transforms.get_mut(entity) {

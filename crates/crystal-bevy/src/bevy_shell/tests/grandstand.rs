@@ -80,6 +80,262 @@ fn answer(c: &mut VisibleShellController, label: &str, yes: bool) {
     choice(c, yes);
 }
 
+fn beacon() -> bool {
+    use crystal_assets::northstar_friend::{BEACON, BEACON_V2, BEACON_V3, BEACON_V4};
+
+    let (_, runtime) = load();
+    runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|id| matches!(id, BEACON | BEACON_V4 | BEACON_V3 | BEACON_V2))
+}
+
+// The menu can open before the last printed page releases the cursor.
+// Verify the selected choice on the same frame that we send for capture.
+fn highlight(c: &mut VisibleShellController, option: &str) {
+    use super::super::selected_vertical_menu;
+
+    for _ in 0..16 {
+        c.wait_frames(96).expect("finish Fair prompt");
+        let raw = c.shell.shell.presentation_snapshot().expect("Fair prompt");
+        if !super::super::visible_field_dialogue_is_entirely_consumed(&c.shell, &raw) {
+            press(c, GameButton::A);
+            continue;
+        }
+        let s = c.snapshot().expect("Fair choice");
+        if let Some(menu) = s.ui.menu.filter(|m| m.window_open)
+            && let Ok(choices) = selected_vertical_menu(&menu, &c.shell.menu_cursor)
+        {
+            let target = choices
+                .options
+                .iter()
+                .position(|s| s.trim_start_matches(['>', ' ']) == option)
+                .expect("Fair option");
+            let index = c
+                .shell
+                .menu_cursor
+                .as_ref()
+                .expect("menu cursor")
+                .option_index;
+            if index == target {
+                return;
+            }
+            press(c, GameButton::Down);
+            if c.shell
+                .menu_cursor
+                .as_ref()
+                .is_some_and(|m| m.option_index != index)
+            {
+                continue;
+            }
+        }
+        press(c, GameButton::A);
+    }
+    panic!("could not select {option}");
+}
+
+#[test]
+#[ignore = "requires Beacon v2 or later in CRYSTAL_GRANDSTAND_PACK"]
+fn grandstand_beacon_illustrated_cues() {
+    use super::brainerd_guide::capture;
+    use GameButton::{A, Up};
+
+    if !beacon() {
+        return;
+    }
+    let dir = std::env::var_os("CRYSTAL_GRANDSTAND_CAPTURE").map(PathBuf::from);
+    let out = dir.as_deref();
+    let mut barn = setup("MnFairBarn", (5, 4), &[]);
+    talk(&mut barn, Up);
+    page(&mut barn, "MnFairBarnVolunteerText");
+    press(&mut barn, A);
+    page(&mut barn, "MnFairBarnVolunteerText");
+    barn = capture(barn, out, "barn-clue.png");
+    highlight(&mut barn, "BRUSH NECK");
+    barn = capture(barn, out, "barn-choice.png");
+    press(&mut barn, A);
+    page(&mut barn, "MnFairBarnVolunteerStampText");
+    settle(&mut barn, "barn stamp");
+    assert!(event(&barn, STAMPS[0]));
+
+    let mut dairy = setup("MnFairDairy", (3, 3), &[]);
+    talk(&mut dairy, Up);
+    page(&mut dairy, "MnFairDairyDemonstratorText");
+    dairy = capture(dairy, out, "dairy-clue.png");
+    highlight(&mut dairy, "CHILL TRAY");
+    dairy = capture(dairy, out, "dairy-choice.png");
+    press(&mut dairy, A);
+    page(&mut dairy, "MnFairDairyDemonstratorStampText");
+    settle(&mut dairy, "dairy stamp");
+    assert!(event(&dairy, STAMPS[1]));
+
+    let mut quiz = setup(GROUNDS, (9, 26), &[]);
+    talk(&mut quiz, Up);
+    page(&mut quiz, "MnFairQuizQuestionText");
+    highlight(&mut quiz, "BUTTER");
+    quiz = capture(quiz, out, "quiz-butter.png");
+    press(&mut quiz, A);
+    page(&mut quiz, "MnFairMidwayHostText");
+    assert!(!event(&quiz, STAMPS[2]), "one answer cannot earn the stamp");
+    highlight(&mut quiz, "OATLET");
+    quiz = capture(quiz, out, "quiz-oatlet.png");
+    press(&mut quiz, A);
+    page(&mut quiz, "MnFairQuizCorrectText");
+    settle(&mut quiz, "midway stamp");
+    assert!(event(&quiz, STAMPS[2]));
+
+    let mut stage = setup(SHOW, (5, 10), &[FIDDLE, CHORUS]);
+    talk(&mut stage, Up);
+    answer(&mut stage, "MnGrandStartText", true);
+    page(&mut stage, "MnGrandFirstText");
+    stage = capture(stage, out, "show-cue.png");
+    choice(&mut stage, false);
+    answer(&mut stage, "MnGrandSecondText", true);
+    page(&mut stage, "MnGrandBowText");
+    photo(&mut stage, Some(16));
+    stage = capture(stage, out, "show-fiddle.png");
+    answer(&mut stage, "MnGrandHoldText", true);
+    answer(&mut stage, "MnGrandSilenceText", true);
+    page(&mut stage, "MnGrandSkyText");
+    photo(&mut stage, Some(17));
+    stage = capture(stage, out, "show-finale.png");
+    settle(&mut stage, "duet");
+    assert!(event(&stage, ENCORE) && event(&stage, DUET));
+}
+
+#[test]
+#[ignore = "requires Beacon v2 or later in CRYSTAL_GRANDSTAND_PACK"]
+fn grandstand_beacon_toss_owns_the_lcd_and_releases_it_on_cancel() {
+    use bevy::prelude::{Assets, Image, KeyCode};
+
+    use super::super::{BevyRuntimeShell, RenderedTilesetArt};
+    use super::{
+        menu_render_test_app, press_key_for_runtime_hotkey_app, retained_fullscreen_surface,
+    };
+
+    if !beacon() {
+        return;
+    }
+    let mut c = setup(GROUNDS, (17, 26), &[]);
+    talk(&mut c, GameButton::Up);
+    answer(&mut c, "MnFairGameInviteText", true);
+    let mut app = menu_render_test_app(c.shell);
+    app.update();
+    app.update();
+    // Feed the same post-binding keys as the gamepad adapter.
+    for (key, label) in [
+        (KeyCode::ArrowLeft, "Aim LEFT 1"),
+        (KeyCode::ArrowUp, "Power 10 of 100"),
+    ] {
+        press_key_for_runtime_hotkey_app(&mut app, key);
+        app.update();
+        retained_fullscreen_surface(app.world_mut());
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert_eq!(shell.last_error, None);
+        let game = shell.ring_toss.as_ref().expect("booth still open");
+        assert!(game.lines().contains(label), "{}", game.lines());
+        let art = app.world().resource::<RenderedTilesetArt>();
+        let frame = art
+            .intro_presented_surface
+            .as_ref()
+            .expect("full-screen booth");
+        let texture = app
+            .world()
+            .resource::<Assets<Image>>()
+            .get(&frame.handle)
+            .expect("LCD");
+        assert!(
+            texture.data.as_deref() == Some(game.render().as_slice()),
+            "stale booth frame"
+        );
+    }
+    press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyX);
+    app.update();
+    let shell = app.world().resource::<BevyRuntimeShell>();
+    assert!(shell.ring_toss.is_none());
+    assert_eq!(shell.last_error, None);
+    let exit = shell
+        .shell
+        .presentation_snapshot()
+        .expect("back at the booth");
+    assert_eq!(
+        exit.ui.text.expect("host's farewell").label,
+        "MnFairGameEndText"
+    );
+}
+
+#[test]
+#[ignore = "requires Beacon v2 or later in CRYSTAL_GRANDSTAND_PACK"]
+fn grandstand_beacon_ring_toss_from_invite_through_prize() {
+    use GameButton::{A, Left, Right, Up};
+    const PRIZE: &str = "EVENT_MN_FAIR_GAME_PRIZE";
+    const PENDING: &str = "EVENT_MN_FAIR_GAME_PENDING";
+
+    if !beacon() {
+        return;
+    }
+    let mut c = setup(GROUNDS, (17, 26), &[]);
+    talk(&mut c, Up);
+    answer(&mut c, "MnFairGameInviteText", true);
+    let read = |c: &mut VisibleShellController| {
+        assert!(c.shell.ring_toss.is_some(), "the toss owns input");
+        let snapshot = c.snapshot().expect("ring toss snapshot");
+        assert_eq!(snapshot.overworld.map_name, GROUNDS);
+        let tile = snapshot.overworld.tile;
+        assert_eq!((tile.x, tile.y), (17, 26), "aiming moved the player");
+        assert!(snapshot.ui.text_window_open && snapshot.ui.pending_yes_no.is_none());
+        let text = snapshot.ui.text.expect("ring toss text");
+        assert_eq!(text.label, "visible-shell:ring-toss");
+        text.asm_text.expect("ring toss cues")
+    };
+    let start = read(&mut c);
+    for cue in ["0 of 2", "Wind RIGHT 3", "Aim CENTER", "Target 50"] {
+        assert!(start.contains(cue), "missing {cue} in {start}");
+    }
+    for _ in 0..3 {
+        c.press(Left).expect("aim against wind");
+    }
+    assert!(read(&mut c).contains("Aim LEFT 3"));
+    c.press(A).expect("start power meter");
+    c.wait_frames(49).expect("time the release");
+    c.press(A).expect("throw the first ring");
+    let flight = read(&mut c);
+    assert!(
+        flight.contains("IN FLIGHT") && flight.contains("Power 50 of 100"),
+        "{flight}"
+    );
+    c.wait_frames(80).expect("first landing");
+    assert!(read(&mut c).contains("ON THE PEG! WIND REVERSES"));
+    assert!(!event(&c, PRIZE) && !event(&c, PENDING));
+
+    c.press(A).expect("next ring");
+    assert!(read(&mut c).contains("Wind LEFT 4"));
+    for _ in 0..4 {
+        c.press(Right).expect("aim into the reversed wind");
+    }
+    for _ in 0..5 {
+        c.press(Up).expect("set power without timing");
+    }
+    let ready = read(&mut c);
+    assert!(
+        ready.contains("Aim RIGHT 4") && ready.contains("Power 50 of 100"),
+        "{ready}"
+    );
+    c.press(A).expect("throw the second ring");
+    c.wait_frames(80).expect("second landing");
+    assert!(read(&mut c).contains("BOTH RINGS ON THE PEG!"));
+    assert!(!event(&c, PRIZE) && !event(&c, PENDING));
+    c.press(A).expect("return the result to the booth host");
+    assert!(c.shell.ring_toss.is_none());
+    page(&mut c, "MnFairGameWinText");
+    settle(&mut c, "sweet corn prize");
+    assert!(event(&c, PRIZE) && !event(&c, PENDING));
+    let (_, runtime) = load();
+    let corn = &runtime.data().items["FAIR_CORN_STICK"];
+    assert_eq!(c.shell.shell.session().state().bag.quantity(corn), 1);
+}
+
 #[test]
 #[ignore = "requires CRYSTAL_GRANDSTAND_PACK"]
 fn grandstand_rehearsal_in_either_order_and_decline() {

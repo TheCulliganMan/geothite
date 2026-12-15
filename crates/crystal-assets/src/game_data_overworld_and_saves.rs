@@ -926,7 +926,27 @@ impl GameDataSet {
         self.sync_current_map_music(&mut state, &map_name, mode, music_ids)?;
         self.sync_current_map_scene(&mut state, &map_name)?;
         self.init_map_name_sign(&mut state, &map_name)?;
+        // The dispatch tile callback checks Ellis's departure flag, which
+        // stays clear while he talks at the desk. On Continue keep the
+        // latch he already walked through open, including during a subcall.
+        let script = &state.script_runtime;
+        let at_desk = map_name == "MnMinneapolisDispatchOffice"
+            && overworld.map.metatile_at(6, 3) == Some(5)
+            && script.pending_text_wait.as_ref().is_some_and(|wait| {
+                wait.source_script == "MnMPCellLatch"
+                    || script.call_stack.iter().any(|frame| {
+                        frame.origin_map_name == map_name && frame.source_script == "MnMPCellLatch"
+                    })
+            });
         self.apply_map_setup_callbacks(&mut state, &mut overworld, &map_name, "MAPSETUP_CONTINUE")?;
+        if at_desk {
+            state
+                .map_block_overrides
+                .entry(map_name)
+                .or_default()
+                .insert((6, 3), 5);
+            apply_state_block_overrides(&mut overworld, &state)?;
+        }
         self.commit_overworld_snapshot(&mut state, &overworld, SpawnMemoryUpdate::Preserve);
         overworld.set_time(state.time.registers.hours, state.time.time_of_day);
         if let Some(music) = state.script_runtime.current_music.as_deref() {

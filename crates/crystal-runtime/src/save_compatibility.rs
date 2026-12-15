@@ -96,6 +96,7 @@ fn runtime_compatibility(runtime: &CrystalRuntime) -> Result<Option<Compatibilit
     let target = runtime.modpack().id();
     let mut policy = parse_compatibility(bytes, target)?;
     northstar_journey_save_migration::include_lakelight_saves(&mut policy, target, runtime.data());
+    northstar_journey_save_migration::include_beacon_saves(&mut policy, target);
     Ok(Some(policy))
 }
 
@@ -105,7 +106,7 @@ fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
         schema_version: u8,
     }
     let header: Header = serde_json::from_slice(bytes).context("save compatibility version")?;
-    if matches!(header.schema_version, 13..=33) {
+    if matches!(header.schema_version, 13..=34) {
         return northstar_journey_save_migration::parse(bytes, target_id);
     }
     if header.schema_version == 12 {
@@ -525,11 +526,16 @@ fn upgrade_source_checkpoint(
         .unchanged_checkpoint_parents
         .contains(&source.modpack_id)
     {
-        // Daybreak and Current share the complete audio bank. Preserve an
+        // Daybreak, Current and Beacon share the complete audio bank. Preserve an
         // outstanding sound completion, still rejecting every active script,
         // unconsumed audio event, movement and battle below.
-        if crystal_assets::northstar_friend::DAYBREAK
-            .contains(&(source.modpack_hash.as_str(), source.content_hash.as_str()))
+        let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
+        if crystal_assets::northstar_friend::DAYBREAK.contains(&identity)
+            || crystal_assets::northstar_friend::CURRENT_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::BEACON_V1_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::BEACON_V2_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::BEACON_V3_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::BEACON_V4_PAIR.contains(&identity)
         {
             return normalize_checkpoint(state, data, true);
         }

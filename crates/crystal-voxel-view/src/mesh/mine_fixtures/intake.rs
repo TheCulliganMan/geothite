@@ -64,6 +64,45 @@ pub(super) fn draw(m: &mut Machine<'_>, position: [i32; 2], block: u16) {
     }
 }
 
+// The west half is Iver's climb from (10, 17) to (10, 15). Keep the treads
+// flush with the same walkable floor and bend the handrail toward the drain.
+pub(super) fn rescue_steps(m: &mut Machine<'_>) {
+    m.plate([0., 0.08, 0.], [31.7, 0.16, 31.7], IRON);
+    for step in 0..5 {
+        let z = -12. + 6. * step as f32;
+        let shade = 1. - step as f32 * 0.1;
+        m.plate([-1., 0.21, z], [27., 0.2, 5.4], STEEL.map(|c| c * shade));
+        for dz in [-1.5, 0.] {
+            m.plate([-1., 0.34, z + dz], [25., 0.1, 0.7], IRON);
+        }
+        m.plate(
+            [-1., 0.39, z + 2.],
+            [27., 0.22, 0.8],
+            RIM.map(|c| c * shade),
+        );
+        m.plate([-15., 0.3, z], [1.4, 0.36, 4.], AMBER);
+    }
+    for z in [-12., 12.] {
+        m.plate([13., 0.58, z], [4., 0.92, 4.], STEEL);
+        m.pipe([13., 1., z], [13., 5.4, z], 1.6, RIM);
+        m.pipe([13., 1., z], [13., 2.5, z], 2.3, ENAMEL);
+    }
+    m.pipe([13., 5.4, -12.6], [13., 5.4, 12.6], 1.8, ENAMEL);
+    // The line itself follows the crew's hands. Leave the cleat and steel
+    // eye here when the crew takes the rope away.
+    let ring = |i| {
+        let (sin, cos) = (i as f32 * FRAC_PI_4).sin_cos();
+        [-1., 1. + 2. * sin, 10. + 2. * cos]
+    };
+    for i in 0..4 {
+        m.pipe(ring(i), ring(i + 1), 0.9, RIM);
+    }
+    m.plate([-1., 0.64, 10.], [3., 0.76, 6.], COPPER);
+    for z in [-12., 12.] {
+        m.plate([13., 6.1, z], [2.6, 1.1, 2.6], AMBER);
+    }
+}
+
 fn station(m: &mut Machine<'_>, kind: Station, block: u16) {
     let panel = match block {
         0x16 => Panel::RightOnly,

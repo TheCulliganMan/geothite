@@ -4721,9 +4721,14 @@ impl GameDataSet {
     ) -> Result<BattleRewardOutcome> {
         let mut staged_state = state.clone();
         let level_up_happiness = self.level_up_happiness_context(&staged_state)?;
+        let trainer = match &state.battle {
+            BattleMemory::Trainer { trainer_id, .. } => trainer_id.as_str(),
+            _ => "",
+        };
         let outcome = core_claim_active_trainer_battle_rewards(
             &mut staged_state,
             &self.battle_reward_rules,
+            self.trainer_experience(&state.scenes.current_map_name, trainer),
             &self.pokemon,
             &self.moves,
             &self.learnsets,

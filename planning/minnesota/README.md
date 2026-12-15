@@ -2,8 +2,8 @@
 
 Graphical clients start Minnesota in 3D. Players can select classic pixel art
 and keep that preference. Both views use the same collision, events and save.
-The terminal stays north-up. See [Returning Current](../../docs/game-content.md#northstar-returning-current)
-for the local build and [field guide](revisions/current-v01/field-guide.md) for the lake roads.
+The terminal stays north-up. See [Beacon](../../docs/game-content.md#northstar-beacon)
+for the local build and [road guide](revisions/beacon-v01/balance.md) for the northern routes.
 
 Minnesota is an authored Geothite region using native Crystal art. The journey
 starts in Winona, follows eight gyms to Duluth, resolves the Northstar Survey

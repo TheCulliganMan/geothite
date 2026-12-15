@@ -69,8 +69,8 @@ The two voices take turns carrying the tune. The tempo, the four-beat
 pickup and the loop point are unchanged. This is the only recording
 updated from Cadence.
 
-**No Ground Given** opens with a rising call in D minor at the pace of
-**Whitecaps**. The four-bar opening plays once. The low riff picks up
+**No Ground Given** opens with a rising call in D minor.
+The four-bar opening plays once. The low riff picks up
 **Spark Plug**’s beat at 0:32, and the two pulse channels trade the melody.
 The last acceleration starts at 4:19. The loop returns to 0:06.
 All eight Minnesota Gym Leaders and their rematches use this arrangement.

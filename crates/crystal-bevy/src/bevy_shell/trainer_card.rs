@@ -4576,6 +4576,9 @@ fn move_visible_primary_cursor_left(runtime_shell: &mut BevyRuntimeShell) -> Res
         return move_visible_card_flip_cursor(runtime_shell, -1, 0);
     }
     if runtime_shell.visible_slot_machine.is_some() {
+        if casino::slot_replay_open(runtime_shell) {
+            return change_visible_slot_machine_bet(runtime_shell, 1);
+        }
         return Ok(());
     }
     if runtime_shell.visible_mom_bank.is_some() {
@@ -4854,6 +4857,9 @@ fn move_visible_primary_cursor_right(runtime_shell: &mut BevyRuntimeShell) -> Re
         return move_visible_card_flip_cursor(runtime_shell, 1, 0);
     }
     if runtime_shell.visible_slot_machine.is_some() {
+        if casino::slot_replay_open(runtime_shell) {
+            return change_visible_slot_machine_bet(runtime_shell, -1);
+        }
         return Ok(());
     }
     if runtime_shell.visible_mom_bank.is_some() {

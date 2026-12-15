@@ -2693,7 +2693,11 @@ fn build_terrain_mesh_internal_with_background(
         new_bark::ledge_finish::continue_shore_cap_ground(&mut mesh,&original_cells,&geometry,frame.grid_origin.to_array());
     }
     background::finish_water_apron(&mut mesh, coastal_apron);
-    if authored_enabled && (northstar_cave || frame.map_id.as_ref() == "MnBoundaryIntake") {
+    if authored_enabled
+        && (northstar_cave
+            || frame.map_id.starts_with("MnIce")
+            || matches!(frame.map_id.as_ref(), "MnBoundaryIntake" | "MnMinneapolisDispatchOffice"))
+    {
         mine_fixtures::append(&mut mesh, frame, &original_cells, &geometry);
     }
     if authored_enabled && northstar_cave {

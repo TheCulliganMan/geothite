@@ -21,6 +21,50 @@ pack identities and recorded checks belong in the
 That record covers a particular publication. It does not certify later source
 edits or an uninterrupted, ordinary-party campaign.
 
+## Beacon
+
+When Reed asks which law Ellis broke, Voss admits there wasn't one.
+Hale wants the copper. Voss wants the people on the lakeshore gone.
+The guards put that threat into practice. They send Jo to wait for a
+train, strip the inside handles from the vans and save the addresses
+from complaints before shredding them.
+
+Six objects in Team ICE headquarters let the player check those stories.
+A phone in Cargo shows eighteen missed calls from Mom. A tag on the bars
+gives the reason for holding Tess. She asked where Ellis was. Listen to
+her again to hear how she learns the other prisoners' names. After the
+rescue, the guard who pulled the phone cord reveals who got those names to Jo.
+Examining the evidence is optional.
+
+At Rail Dispatch, the Lake Itasca bank and the intake rope, the player can
+ask the first healthy Pokémon on the team to help. In the mine, Finn knocks
+twice while the pump ticks steadily. Answer his knocks, ask a partner or
+call down the shaft yourself. Each response describes what happened. A wrong
+guess identifies the pump and lets the player try again. The rescue still
+works with an exhausted team. The officer remembers the reading and the
+crew can thank both helpers at the intake. In the Hall of Fame, the
+recorder reads every earned note in order. Ellis writes from home,
+Bemidji explains the two waterlines, Finn signs with two dots for his
+two taps and Iver draws a boot. Each rescue remembers the helper's name at
+the time, even after it evolves or leaves the party. An older save with only
+the rescue flag still gets the note without guessing which Pokémon helped.
+
+Have the person giving a task explain where to go and what to do there.
+Name the menu choice or button when it matters. Sera tells you to listen
+for two knocks and knock twice back. The clerk can repeat that instruction.
+Keep essential clues in the text even when a sound plays. At Leech
+Lake, for example, the island repeats both the bird's call and its cough.
+The player can work out the answer without hearing the cry.
+
+In [story.json](story.json), `beacon_dialogue` covers conversations,
+choices and signs. `beacon_ice_evidence` supplies the six inspections
+in Team ICE headquarters. `beacon_places` covers the new room displays
+and returning wildlife. `beacon_trails` covers field skills and rewards.
+`beacon_fair` covers the stamp challenges and
+ring toss. `grandstand_dialogue` supplies The Last Note, including the
+printed taps, the balloon cue and the crowd's response to the ending.
+See the [paired build](../../docs/game-content.md#northstar-beacon).
+
 ## Returning Current
 
 In Rochester, Ivy has Ellis and the mine crew on the line. Shout Iver's name,
