@@ -5,8 +5,8 @@ use crystal_runtime::{RuntimeItemCatalogSnapshot, RuntimeShellSnapshot};
 
 use super::super::{
     BevyRuntimeShell, FieldPackPocket, capture_art, keepsakes_tactics, normalize_boot_text,
-    source_type_display_name, strict_readonly_cursor_index, visible_field_pack_action_label,
-    visible_selected_pack_item_actions, wrap_boot_text_for_box,
+    northstar_postcard, northstar_shop, source_type_display_name, strict_readonly_cursor_index,
+    visible_field_pack_action_label, visible_selected_pack_item_actions, wrap_boot_text_for_box,
 };
 use super::{CORAL, EDGE, GOLD, Ink, LAKE, MINT, NIGHT, PAPER, Panel, SKY, SLATE, SUN, pack_art};
 
@@ -51,8 +51,17 @@ pub(in crate::bevy_shell) fn render(
     header(&mut panel, heading, index, accent, preview);
     let total = items.len() + 1; // The final row always belongs to Cancel.
     let count = (total - first).min(ROWS);
-    if let Mode::Battle(Some(scene)) = mode {
-        scenery(&mut panel, scene, count);
+    match mode {
+        Mode::Battle(Some(scene)) => scenery(&mut panel, scene, count),
+        Mode::Field => northstar_postcard::landscape(
+            &mut panel,
+            snapshot,
+            ROW_LEFT,
+            TOP + STRIDE * count + 1,
+            ROW_RIGHT - ROW_LEFT,
+            89,
+        ),
+        Mode::Battle(None) => {}
     }
     let actions = if shell.field_pack_action_cursor.is_some() {
         visible_selected_pack_item_actions(snapshot, shell, pocket, in_battle)?
@@ -100,7 +109,7 @@ pub(in crate::bevy_shell) fn render(
             &mut panel,
             y,
             &name,
-            balls.then_some(id.as_str()),
+            Some(item),
             stack.then_some(*quantity),
             (selected == i).then_some(picking),
             usable,
@@ -209,15 +218,7 @@ fn header(panel: &mut Panel, title: &str, index: usize, accent: Ink, ball: Optio
     super::super::northstar_window::star(panel, 6, 7, GOLD);
     panel.title(13, 4, "PACK", PAPER);
     panel.label(46, 4, title, accent);
-    for i in 0..4 {
-        let x = 111 + 12 * i;
-        let ink = if index == i { accent } else { SLATE };
-        panel.rect(x, 6, 9, 3, ink);
-        if index == i {
-            panel.rect(x + 2, 4, 5, 7, ink);
-            panel.rect(x + 3, 5, 3, 5, EDGE);
-        }
-    }
+    pack_art::tabs(panel, index, accent);
     panel.rect(3, 24, 35, 27, LAKE);
     panel.rect(6, 21, 29, 33, LAKE);
     panel.rect(9, 53, 23, 1, accent);
@@ -312,7 +313,7 @@ fn row(
     panel: &mut Panel,
     y: usize,
     name: &str,
-    ball: Option<&str>,
+    item: Option<&RuntimeItemCatalogSnapshot>,
     stack: Option<u16>,
     selection: Option<bool>,
     usable: bool,
@@ -340,9 +341,18 @@ fn row(
         );
         end -= 2;
     }
-    let left = if let Some(ball) = ball {
-        capture_art::icon(&mut panel.pixels, ball, 52, y + 1, 12);
+    // Spend two glyphs on an emblem only if the entire name still fits.
+    // Ball sprites retain the same dedicated column at every stack size.
+    let left = if let Some(item) = item
+        && item.pocket == "BALL"
+    {
+        capture_art::icon(&mut panel.pixels, &item.item_id, 52, y + 1, 12);
         66
+    } else if let Some(item) = item
+        && name.chars().count() * 6 <= end - 64
+    {
+        northstar_shop::item_icon(panel, item, 52, y + 2);
+        64
     } else {
         52
     };

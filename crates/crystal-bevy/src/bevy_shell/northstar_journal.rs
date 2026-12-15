@@ -13,7 +13,7 @@ mod guidance;
 mod local;
 #[path = "northstar_journal_waters.rs"]
 mod waters;
-pub(super) use art::{fair_ticket, glyph};
+pub(super) use art::{fair_ticket, glyph, panorama};
 
 use std::collections::BTreeSet;
 

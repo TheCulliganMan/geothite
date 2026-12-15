@@ -186,7 +186,7 @@ pub(in crate::bevy_shell) fn shore(lcd: &mut Screen, time: TimeOfDay, radio: boo
     }
 }
 
-fn point(stop: &Stop) -> Point {
+pub(in crate::bevy_shell) fn point(stop: &Stop) -> Point {
     // Compress just the vertical margins to clear both cards' navigation bars.
     // Move the preserve off Boundary Waters, and separate roads 8 and 9.
     if stop.landmark.constant == "LANDMARK_MN_BOUNDARY_SAFARI" {

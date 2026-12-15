@@ -1,6 +1,42 @@
 //! Pocket emblems drawn at native resolution. Spaces leave the underlying
 //! command panel visible, including through the center of the disc.
-use super::{CORAL, EDGE, GOLD, MINT, PAPER, Panel, SKY, SUN};
+use super::{CORAL, EDGE, GOLD, Ink, LAKE, MINT, PAPER, Panel, SKY, SUN};
+
+/// A bottle, ball, key and disc keep the other pockets identifiable while
+/// scrolling. The raised tab and dark glyph mark the selection in grayscale.
+pub(super) fn tabs(panel: &mut Panel, selected: usize, accent: Ink) {
+    let icons = [
+        [28, 8, 62, 34, 42, 34, 62],
+        [28, 62, 119, 8, 99, 34, 28],
+        [14, 17, 21, 17, 46, 48, 104],
+        [28, 54, 99, 107, 99, 54, 28],
+    ];
+    for (i, shape) in icons.into_iter().enumerate() {
+        let x = 105 + i * 13;
+        let active = i == selected;
+        let face = if active { accent } else { LAKE };
+        let top = if active { 1 } else { 3 };
+        panel.rect(x + 1, top, 10, 15 - top, face);
+        panel.rect(x, top + 1, 12, 14 - top, face);
+        if active {
+            panel.rect(x + 1, top, 10, 1, PAPER);
+            panel.rect(x, 15, 12, 1, accent);
+        }
+        for (dy, bits) in shape.into_iter().enumerate() {
+            for dx in 0..7 {
+                if bits & (64 >> dx) != 0 {
+                    panel.rect(
+                        x + 2 + dx,
+                        top + 2 + dy,
+                        1,
+                        1,
+                        if active { EDGE } else { PAPER },
+                    );
+                }
+            }
+        }
+    }
+}
 
 const POCKETS: [[&str; 23]; 4] = [
     // Items

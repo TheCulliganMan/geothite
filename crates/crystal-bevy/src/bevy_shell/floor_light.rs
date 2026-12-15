@@ -105,6 +105,28 @@ impl Edge {
         }
         side.max(end) + side.min(end) / 3
     }
+
+    // The bank's reflection falls further into the water on the south
+    // side of a bank. Break the rim into short strokes along the shore.
+    fn reflection(self, [sx, sy]: [i32; 2], x: usize, y: usize) -> (u16, bool) {
+        const WRINKLE: [usize; 24] = [
+            0, 0, 0, 1, 1, 1, 2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 0,
+        ];
+        let across = (sx * 8 + x as i32).rem_euclid(24) as usize;
+        let along = (sy * 8 + y as i32).rem_euclid(24) as usize;
+        let u = if self.west { x } else { 7 - x };
+        let v = if self.north { y } else { 7 - y };
+        let side = 3 + WRINKLE[along];
+        let end = 3 + WRINKLE[across] + usize::from(self.north);
+        let reach = |distance: usize, depth: usize| {
+            [0, 11, 17, 22, 25, 28, 31][depth.saturating_sub(distance)]
+        };
+        let shadow = (if self.side { reach(u, side) } else { 0 })
+            .max(if self.end { reach(v, end) } else { 0 });
+        let rim = (self.side && u == side && matches!(along, 3..=4 | 12 | 20..=21))
+            || (self.end && v == end && matches!(across, 0..=2 | 6..=7 | 13..=15 | 17));
+        (shadow, rim && shadow == 0)
+    }
 }
 
 fn shade(color: &mut [u8], strength: u16) {
@@ -114,22 +136,35 @@ fn shade(color: &mut [u8], strength: u16) {
     }
 }
 
-fn finish(data: &mut [u8], slot: usize, tile: &mut BattleTransitionTile, edge: Edge) {
+fn finish(
+    data: &mut [u8],
+    slot: usize,
+    tile: &mut BattleTransitionTile,
+    edge: Edge,
+    bank: Option<[i32; 2]>,
+) {
     // The battle flash keeps four colors and its original indices. Carry
     // the mean received light per ink to preserve the native silhouette.
     let mut shade_sum = [0_u16; 4];
     let mut counts = [0_u16; 4];
     for (i, &ink) in tile.indices.iter().enumerate() {
         let (x, y) = (i % 8, i / 8);
-        let strength = edge.strength(x, y);
+        let (extra, rim) = bank.map_or((0, false), |origin| edge.reflection(origin, x, y));
+        let strength = edge.strength(x, y) + extra;
         counts[usize::from(ink)] += 1;
-        if strength == 0 {
+        if strength == 0 && !rim {
             continue;
         }
         let row = slot / WIDTH * 8 + y;
         let col = slot % WIDTH * 8 + x;
         let start = (row * WIDTH * 8 + col) * 4;
-        shade(&mut data[start..start + 3], strength);
+        let pixel = &mut data[start..start + 3];
+        shade(pixel, strength);
+        if rim {
+            for (value, sky) in pixel.iter_mut().zip(tile.palette[0]) {
+                *value = ((u16::from(*value) * 5 + u16::from(sky) * 3 + 4) / 8) as u8;
+            }
+        }
         shade_sum[usize::from(ink)] += strength;
     }
     for (i, color) in tile.palette.iter_mut().enumerate() {
@@ -168,7 +203,18 @@ pub(super) fn paint(
         let x = slot % WIDTH + west.rem_euclid(2) as usize;
         let y = slot / WIDTH + north.rem_euclid(2) as usize;
         if let Some(edge) = Edge::at(&cells, x, y) {
-            finish(data, slot, tile, edge);
+            let (source, sx, sy) = resolved_render_source_at(
+                sources,
+                west + (slot % WIDTH) as i32,
+                north + (slot / WIDTH) as i32,
+            );
+            let bank = (source.map.map_name.starts_with("Mn")
+                && matches!(
+                    source.map.attributes.environment.as_deref(),
+                    Some("TOWN" | "ROUTE" | "FOREST")
+                ))
+            .then_some([sx, sy]);
+            finish(data, slot, tile, edge, bank);
         }
     }
 }
@@ -223,7 +269,7 @@ mod tests {
             end: true,
             corner: false,
         };
-        finish(&mut data, 0, &mut tile, edge);
+        finish(&mut data, 0, &mut tile, edge, None);
         let stride = WIDTH * 8 * 4;
         assert!(data[0] < data[stride] && data[stride] < data[stride * 2]);
         assert_eq!(data[stride * 4], 192);

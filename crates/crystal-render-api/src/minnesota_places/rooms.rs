@@ -1,9 +1,9 @@
-//! Homes and clinics keep one tonal inlay in the surrounding floor material.
-//! Each placement stays on plain boards or tile,
-//! leaving the existing woven picture, enamel seal and entrance mat exposed.
+//! Home inlays, checkout runners and public lobby mosaics. The native
+//! woven pictures, enamel seals and entrance mats stay exposed.
 
 mod casino;
 mod patterns;
+mod service;
 
 use super::Print;
 use patterns::{
@@ -12,6 +12,7 @@ use patterns::{
     RAPIDS, REED, RIVET, RUFFLES, SHEAF, SHELL, SPINDLE, SPOOL, SPRIG, STAR, TRESTLE, TULIP, WHEAT,
     WINDROSE,
 };
+use service::{CHECKOUT, LANDING};
 
 type Inks = [[u8; 3]; 4];
 
@@ -245,36 +246,52 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         "MnStPaulWestsideArena" => (MAPLE, &[(4, 8, WINDROSE)]),
         "MnStPaulWestsideCommunity" => (WALNUT, &[(3, 8, QUATREFOIL)]),
         // Markets, clinics and public services.
-        "MnBemidjiMart" => (MOSS, &[(4, 3, PINE), (9, 3, PINE), (6, 5, LINSEY)]),
-        "MnBemidjiPokecenter1F" => (PORCELAIN, &[(1, 4, PINE)]),
-        "MnBrainerdMart" => (GOLD, &[(4, 3, COG), (9, 3, COG), (6, 5, PARQUET)]),
-        "MnBrainerdPokecenter1F" => (PORCELAIN, &[(1, 4, COG)]),
-        "MnDetroitLakesMart" => (LAKE, &[(4, 6, CANOE), (9, 3, REED)]),
-        "MnDetroitLakesPokecenter1F" => (PORCELAIN, &[(1, 4, DORY)]),
-        "MnDuluthDockSupplies" => (LAKE, &[(8, 9, RUFFLES), (6, 8, REED)]),
-        "MnDuluthFieldClinic" => (PORCELAIN, &[(1, 4, REED)]),
-        "MnDuluthHillSupplies" => (MOSS, &[(5, 8, PINE), (8, 8, PINE), (9, 4, BIRCH_BARK)]),
-        "MnDuluthLakeOutfitter" => (GOLD, &[(9, 4, CATTAILS), (5, 8, CANOE)]),
-        "MnDuluthMaritimeCoop1F" => (LOON, &[(8, 8, WINDROSE), (6, 8, DORY), (11, 8, DORY)]),
-        "MnDuluthMaritimeCoop2F" => (SLATE, &[(5, 8, RUFFLES), (8, 8, RUFFLES), (9, 4, REED)]),
-        "MnDuluthMart" => (BRICK, &[(3, 6, DORY), (4, 6, RAPIDS)]),
-        "MnDuluthPointOutfitter" => (BRICK, &[(5, 8, DORY), (6, 9, CANOE)]),
-        "MnDuluthPokecenter1F" => (PORCELAIN, &[(1, 4, SHELL)]),
-        "MnDuluthToolExchange" => (GRAPE, &[(5, 8, COG), (6, 9, KEYS), (8, 8, COG)]),
-        "MnElyMart" => (CEDAR, &[(9, 6, BIRCH_BARK), (5, 6, PINE), (8, 6, PINE)]),
-        "MnElyPokecenter1F" => (PORCELAIN, &[(1, 4, PINE)]),
-        "MnGrandMaraisMart" => (LAKE, &[(5, 6, CANOE), (9, 3, STAR)]),
-        "MnGrandMaraisPokecenter" => (PORCELAIN, &[(1, 4, STAR)]),
-        "MnGrandRapidsMart" => (TARN, &[(10, 4, CATTAILS), (3, 6, RAPIDS)]),
-        "MnGrandRapidsPokecenter1F" => (PORCELAIN, &[(1, 4, REED)]),
-        "MnInternationalFallsMart" => (GLACIER, &[(4, 6, RUFFLES), (9, 3, SPINDLE)]),
-        "MnInternationalFallsPokecenter1F" => (PORCELAIN, &[(1, 4, SPINDLE)]),
-        "MnLeechLakeCareCabin" => (PORCELAIN, &[(1, 4, REED)]),
-        "MnMankatoMart" => (CIDER, &[(3, 6, WHEAT), (9, 3, SHEAF)]),
-        "MnMankatoPokecenter1F" => (PORCELAIN, &[(1, 4, STAR)]),
+        "MnBemidjiMart" => (MOSS, &[(3, 2, CHECKOUT), (4, 3, PINE), (9, 3, PINE), (6, 5, LINSEY)]),
+        "MnBemidjiPokecenter1F" => return service::clinic(put, MOSS, (1, 4, PINE)),
+        "MnBrainerdMart" => (GOLD, &[(3, 2, CHECKOUT), (4, 3, COG), (9, 3, COG), (6, 5, PARQUET)]),
+        "MnBrainerdPokecenter1F" => return service::clinic(put, GOLD, (1, 4, COG)),
+        "MnDetroitLakesMart" => (LAKE, &[(3, 2, CHECKOUT), (4, 6, CANOE), (9, 3, REED)]),
+        "MnDetroitLakesPokecenter1F" => return service::clinic(put, LAKE, (1, 4, DORY)),
+        "MnDuluthDockSupplies" => (LAKE, &[(5, 4, CHECKOUT), (8, 9, RUFFLES), (6, 8, REED)]),
+        "MnDuluthFieldClinic" => return service::clinic(put, LAKE, (1, 4, REED)),
+        "MnDuluthHillSupplies" => (
+            MOSS,
+            &[(5, 4, CHECKOUT), (5, 8, PINE), (8, 8, PINE), (9, 4, BIRCH_BARK)],
+        ),
+        "MnDuluthLakeOutfitter" => (GOLD, &[(5, 4, CHECKOUT), (9, 4, CATTAILS), (5, 8, CANOE)]),
+        "MnDuluthMaritimeCoop1F" => (
+            LOON,
+            &[(5, 4, CHECKOUT), (8, 8, WINDROSE), (6, 8, DORY), (11, 8, DORY)],
+        ),
+        "MnDuluthMaritimeCoop2F" => (
+            SLATE,
+            &[(5, 4, CHECKOUT), (5, 8, RUFFLES), (8, 8, RUFFLES), (9, 4, REED)],
+        ),
+        "MnDuluthMart" => (BRICK, &[(3, 2, CHECKOUT), (3, 6, DORY), (4, 6, RAPIDS)]),
+        "MnDuluthPointOutfitter" => (BRICK, &[(5, 4, CHECKOUT), (5, 8, DORY), (6, 9, CANOE)]),
+        "MnDuluthPokecenter1F" => return service::clinic(put, ROSE, (1, 4, SHELL)),
+        "MnDuluthToolExchange" => (
+            GRAPE,
+            &[(5, 4, CHECKOUT), (5, 8, COG), (6, 9, KEYS), (8, 8, COG)],
+        ),
+        "MnElyMart" => (CEDAR, &[(3, 2, CHECKOUT), (9, 6, BIRCH_BARK), (5, 6, PINE), (8, 6, PINE)]),
+        "MnElyPokecenter1F" => return service::clinic(put, MOSS, (1, 4, PINE)),
+        "MnGrandMaraisMart" => (LAKE, &[(3, 2, CHECKOUT), (5, 6, CANOE), (9, 3, STAR)]),
+        "MnGrandMaraisPokecenter" => return service::clinic(put, IRIS, (1, 4, STAR)),
+        "MnGrandRapidsMart" => (TARN, &[(3, 2, CHECKOUT), (10, 4, CATTAILS), (3, 6, RAPIDS)]),
+        "MnGrandRapidsPokecenter1F" => return service::clinic(put, GOLD, (1, 4, REED)),
+        "MnInternationalFallsMart" => (
+            GLACIER,
+            &[(3, 2, CHECKOUT), (4, 6, RUFFLES), (9, 3, SPINDLE)],
+        ),
+        "MnInternationalFallsPokecenter1F" => return service::clinic(put, IRIS, (1, 4, SPINDLE)),
+        "MnLeechLakeCareCabin" => return service::clinic(put, MOSS, (1, 4, REED)),
+        "MnMankatoMart" => (CIDER, &[(3, 2, CHECKOUT), (3, 6, WHEAT), (9, 3, SHEAF)]),
+        "MnMankatoPokecenter1F" => return service::clinic(put, ROSE, (1, 4, STAR)),
         "MnMinneapolisDepartmentStore1F" => (
             IRIS,
             &[
+                (1, 1, LANDING),
                 (11, 4, WINDROSE),
                 (5, 2, SPINDLE),
                 (3, 3, TRESTLE),
@@ -283,47 +300,86 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         ),
         "MnMinneapolisDepartmentStore2F" => (
             SLATE,
-            &[(2, 3, KEYS), (7, 3, KEYS), (1, 6, BINDING), (5, 6, BINDING)],
+            &[
+                (1, 1, LANDING),
+                (2, 3, KEYS),
+                (7, 3, KEYS),
+                (1, 6, BINDING),
+                (5, 6, BINDING),
+            ],
         ),
-        "MnMinneapolisDepartmentStore3F" => (LAKE, &[(9, 2, RUFFLES), (4, 5, DORY), (8, 5, DORY)]),
+        "MnMinneapolisDepartmentStore3F" => (
+            LAKE,
+            &[
+                (1, 1, LANDING),
+                (9, 2, RUFFLES),
+                (4, 5, DORY),
+                (8, 5, DORY),
+            ],
+        ),
         "MnMinneapolisDepartmentStore4F" => (
             PLUM,
             &[
+                (1, 1, LANDING),
                 (2, 6, HOPVINE),
                 (7, 6, HOPVINE),
-                (2, 1, STAR),
                 (13, 1, STAR),
             ],
         ),
         "MnMinneapolisDepartmentStore5F" => (
             GOLD,
             &[
+                (1, 1, LANDING),
                 (10, 1, PENNONS),
                 (13, 1, PENNONS),
                 (2, 5, COG),
                 (11, 5, COG),
             ],
         ),
-        "MnMinneapolisGardenShop" => (MOSS, &[(3, 6, LAUREL), (10, 3, TULIP)]),
-        "MnMinneapolisMart" => (IRIS, &[(3, 6, TRESTLE), (9, 3, RIVET)]),
-        "MnMinneapolisPokecenter1F" => (PORCELAIN, &[(1, 4, RIVET)]),
-        "MnMinneapolisSouthMarket" => (FLAX, &[(3, 6, SHEAF), (4, 6, WHEAT), (9, 3, SHEAF)]),
+        "MnMinneapolisGardenShop" => (MOSS, &[(3, 2, CHECKOUT), (3, 6, LAUREL), (10, 3, TULIP)]),
+        "MnMinneapolisMart" => (IRIS, &[(3, 2, CHECKOUT), (3, 6, TRESTLE), (9, 3, RIVET)]),
+        "MnMinneapolisPokecenter1F" => return service::clinic(put, IRIS, (1, 4, RIVET)),
+        "MnMinneapolisSouthMarket" => (
+            FLAX,
+            &[(3, 2, CHECKOUT), (3, 6, SHEAF), (4, 6, WHEAT), (9, 3, SHEAF)],
+        ),
         "MnMinneapolisStoreElevator" => (SLATE, &[(1, 1, KEYS)]),
-        "MnMinneapolisSupplyCoop" => (TARN, &[(3, 6, RIVET), (4, 6, KEYS), (9, 3, RIVET)]),
-        "MnMoorheadMart" => (FLAX, &[(4, 6, WHEAT), (9, 3, SHEAF), (8, 6, SHEAF)]),
-        "MnMoorheadPokecenter1F" => (PORCELAIN, &[(1, 4, SHEAF)]),
-        "MnRochesterMart" => (ROSE, &[(3, 6, HOPVINE), (9, 3, HEART)]),
-        "MnRochesterPokecenter1F" => (PORCELAIN, &[(7, 2, LAUREL)]),
-        "MnSplitRockPokecenter1F" => (PORCELAIN, &[(1, 4, STAR)]),
-        "MnStCloudMart" => (CEDAR, &[(4, 3, SPOOL), (9, 3, SPOOL), (6, 5, KEYS)]),
-        "MnStCloudPokecenter1F" => (PORCELAIN, &[(1, 4, BINDING)]),
-        "MnStPaulEastAidClinic" => (PORCELAIN, &[(1, 4, HEART)]),
-        "MnStPaulFairBerrySnack" => (ROSE, &[(9, 3, BLOSSOM), (5, 6, LAUREL), (8, 6, BLOSSOM)]),
-        "MnStPaulFairFestivalMail" => (IRIS, &[(9, 3, RIVET), (5, 6, KEYS), (8, 6, RIVET)]),
-        "MnStPaulFairFoodHall" => (CIDER, &[(9, 3, SHEAF), (5, 6, WHEAT), (8, 6, SHEAF)]),
-        "MnStPaulFairGardenStand" => (MOSS, &[(9, 2, TULIP), (5, 6, HOPVINE)]),
-        "MnStPaulLowertownCafe" => (COPPER, &[(9, 3, CUP), (5, 6, BROCADE), (8, 6, CUP)]),
-        "MnStPaulLowertownCrafts" => (PLUM, &[(9, 3, SPOOL), (5, 6, LINSEY), (8, 6, SPOOL)]),
+        "MnMinneapolisSupplyCoop" => (
+            TARN,
+            &[(3, 2, CHECKOUT), (3, 6, RIVET), (4, 6, KEYS), (9, 3, RIVET)],
+        ),
+        "MnMoorheadMart" => (
+            FLAX,
+            &[(3, 2, CHECKOUT), (4, 6, WHEAT), (9, 3, SHEAF), (8, 6, SHEAF)],
+        ),
+        "MnMoorheadPokecenter1F" => return service::clinic(put, GOLD, (1, 4, SHEAF)),
+        "MnRochesterMart" => (ROSE, &[(3, 2, CHECKOUT), (3, 6, HOPVINE), (9, 3, HEART)]),
+        "MnRochesterPokecenter1F" => return service::clinic(put, ROSE, (7, 2, LAUREL)),
+        "MnSplitRockPokecenter1F" => return service::clinic(put, LAKE, (1, 4, STAR)),
+        "MnStCloudMart" => (CEDAR, &[(3, 2, CHECKOUT), (4, 3, SPOOL), (9, 3, SPOOL), (6, 5, KEYS)]),
+        "MnStCloudPokecenter1F" => return service::clinic(put, MOSS, (1, 4, BINDING)),
+        "MnStPaulEastAidClinic" => return service::clinic(put, MOSS, (1, 4, HEART)),
+        "MnStPaulFairBerrySnack" => (
+            ROSE,
+            &[(3, 2, CHECKOUT), (9, 3, BLOSSOM), (5, 6, LAUREL), (8, 6, BLOSSOM)],
+        ),
+        "MnStPaulFairFestivalMail" => (
+            IRIS,
+            &[(3, 2, CHECKOUT), (9, 3, RIVET), (5, 6, KEYS), (8, 6, RIVET)],
+        ),
+        "MnStPaulFairFoodHall" => (
+            CIDER,
+            &[(3, 2, CHECKOUT), (9, 3, SHEAF), (5, 6, WHEAT), (8, 6, SHEAF)],
+        ),
+        "MnStPaulFairGardenStand" => (MOSS, &[(3, 2, CHECKOUT), (9, 2, TULIP), (5, 6, HOPVINE)]),
+        "MnStPaulLowertownCafe" => (
+            COPPER,
+            &[(3, 2, CHECKOUT), (9, 3, CUP), (5, 6, BROCADE), (8, 6, CUP)],
+        ),
+        "MnStPaulLowertownCrafts" => (
+            PLUM,
+            &[(3, 2, CHECKOUT), (9, 3, SPOOL), (5, 6, LINSEY), (8, 6, SPOOL)],
+        ),
         "MnStPaulLowertownExchange" => (COPPER, &[(5, 3, COG), (11, 4, MARQUETRY), (5, 6, RIVET)]),
         "MnStPaulLowertownExchange2F" => (
             PLUM,
@@ -335,12 +391,15 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
             ],
         ),
         "MnStPaulLowertownExchange3F" => (MOSS, &[(4, 5, COG), (8, 5, COG), (6, 3, TRESTLE)]),
-        "MnStPaulMart" => (LAKE, &[(4, 6, TRESTLE), (9, 3, DORY)]),
-        "MnStPaulPokecenter1F" => (PORCELAIN, &[(1, 4, REED)]),
-        "MnStPaulRiversideSupplies" => (TARN, &[(9, 3, REED), (5, 6, CANOE)]),
-        "MnStPaulWestSeventhBakery" => (GOLD, &[(9, 3, CUP), (5, 6, HOPVINE), (8, 6, SHEAF)]),
-        "MnWinonaMart" => (BRICK, &[(9, 3, STAR), (3, 6, BAY), (5, 6, STAR)]),
-        "MnWinonaPokecenter1F" => (PORCELAIN, &[(1, 4, STAR)]),
+        "MnStPaulMart" => (LAKE, &[(3, 2, CHECKOUT), (4, 6, TRESTLE), (9, 3, DORY)]),
+        "MnStPaulPokecenter1F" => return service::clinic(put, LAKE, (1, 4, REED)),
+        "MnStPaulRiversideSupplies" => (TARN, &[(3, 2, CHECKOUT), (9, 3, REED), (5, 6, CANOE)]),
+        "MnStPaulWestSeventhBakery" => (
+            GOLD,
+            &[(3, 2, CHECKOUT), (9, 3, CUP), (5, 6, HOPVINE), (8, 6, SHEAF)],
+        ),
+        "MnWinonaMart" => (BRICK, &[(3, 2, CHECKOUT), (9, 3, STAR), (3, 6, BAY), (5, 6, STAR)]),
+        "MnWinonaPokecenter1F" => return service::clinic(put, ROSE, (1, 4, STAR)),
         _ => return,
     };
     for &(x, y, art) in details {

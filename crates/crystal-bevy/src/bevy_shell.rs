@@ -50,6 +50,7 @@ mod northstar_gear;
 mod northstar_journal;
 mod northstar_lcd;
 mod northstar_menu;
+mod northstar_postcard;
 mod northstar_models;
 mod northstar_name;
 mod northstar_pc;

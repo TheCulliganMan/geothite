@@ -5,7 +5,7 @@ mod screen;
 
 use anyhow::{Context, Result};
 
-pub(super) use screen::art::{map, shore};
+pub(super) use screen::art::{map, point, shore};
 pub(super) use screen::{controls, stop_name, strip, tabs};
 
 use super::minnesota_atlas_routes::Stop;

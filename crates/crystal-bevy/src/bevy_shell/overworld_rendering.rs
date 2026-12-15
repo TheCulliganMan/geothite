@@ -110,7 +110,12 @@ fn spawn_visible_map_name_sign(
         label: sign.label.clone(),
         palette: normalize_tileset_time_of_day(snapshot.progression.time.time_of_day.as_key()),
     };
-    if northstar_journal::at_fair_gate(snapshot) {
+    if minnesota_map_active(snapshot) {
+        let pixels = if northstar_journal::at_fair_gate(snapshot) {
+            northstar_journal::fair_ticket()
+        } else {
+            northstar_postcard::arrival(&marker.map, &marker.landmark, &marker.label)
+        };
         let mut image = Image::new(
             Extent3d {
                 width: 160,
@@ -118,7 +123,7 @@ fn spawn_visible_map_name_sign(
                 depth_or_array_layers: 1,
             },
             TextureDimension::D2,
-            northstar_journal::fair_ticket(),
+            pixels,
             TextureFormat::Rgba8UnormSrgb,
             RenderAssetUsages::default(),
         );
@@ -5492,12 +5497,14 @@ fn spawn_field_party_menu(
         3.4,
         images,
     )?;
+    // The regional sheet shares the battle roster's one-row title rail.
+    let header_rows = usize::from(minnesota_map_active(snapshot));
     for (row_index, slot) in snapshot.party.slots.iter().enumerate().take(6) {
         spawn_battle_party_icon(
             commands,
             snapshot,
             slot,
-            row_index,
+            row_index + header_rows,
             runtime_shell.lcd_animation_frame,
             selected == row_index,
             true,

@@ -4,6 +4,7 @@
 mod cave_mouth;
 mod crossing;
 mod grove;
+mod lake;
 mod landscape;
 mod prairie;
 mod winter;
@@ -212,6 +213,7 @@ fn outdoors(map: &str, environment: Option<&str>) -> bool {
 pub(super) struct Sheet<'a> {
     pub(super) tiles: Cow<'a, [BattleTransitionTile]>,
     meadow: Option<usize>,
+    lake: bool,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
     mouths: Vec<cave_mouth::Mouth>,
@@ -222,6 +224,7 @@ impl<'a> Sheet<'a> {
         Self {
             tiles: Cow::Borrowed(tiles),
             meadow: None,
+            lake: false,
             ground_ink: Vec::new(),
             landscape: None,
             mouths: Vec::new(),
@@ -269,6 +272,7 @@ fn outdoor_sheet<'a>(
     if time == "dark" {
         return classic;
     }
+    classic.lake = tiles.get(lake::GLYPH as usize).is_some_and(lake::native_water);
     let winter = seasonal_palette::is_winter(bank);
     // Block 05 uses the lightest ink between the trees on the shared
     // forest sheets. Other sheets reuse those slots for different objects.
@@ -357,6 +361,7 @@ pub(super) struct Paint<'a> {
 #[derive(Clone, Copy)]
 enum Fill<'a> {
     Tile,
+    Lake(lake::Ripples),
     Meadow(u8, &'a BattleTransitionTile),
     Cave(&'a [Color; 64]),
 }
@@ -409,6 +414,14 @@ impl Sheet<'_> {
         } else {
             self.apply(slot, glyph, frame)
         };
+        // Use the resolved wave frame and seasonal palette. Glints are tied
+        // to the owning map, including when viewed across a connection.
+        if self.lake && animated && glyph == lake::GLYPH {
+            return Some(Paint {
+                slot,
+                fill: Fill::Lake(lake::Ripples::at(position)),
+            });
+        }
         if !animated
             && let Some(pixels) = self
                 .mouths
@@ -466,6 +479,7 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
             for (x, (&ink, dst)) in row.iter().zip(pixels).enumerate() {
                 if dst[3] != 0 {
                     let color = match fill {
+                        Fill::Lake(ripples) => ripples.color(x, y, ink, &tile.palette),
                         Fill::Cave(drawing) => drawing[y * 8 + x],
                         Fill::Meadow(clear, meadow) if ink == clear => {
                             meadow.palette[usize::from(meadow.indices[y * 8 + x])]

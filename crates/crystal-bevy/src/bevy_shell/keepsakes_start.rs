@@ -1,13 +1,15 @@
 //! Northstar pause screen, drawn from the same active options and snapshot as Start.
 use anyhow::{Context, Result, ensure};
+use crystal_core::player_appearance::PlayerAppearance;
 use crystal_core::world::encounters::TimeOfDay;
 
 use super::super::super::northstar_journal::{Entry, Section};
 use super::super::super::northstar_lcd::{CINNAMON, CREAM, GOLD, Ink, LAKE, MINT, NIGHT, Screen};
 use super::super::super::{
-    OptionsMenuItem, StartMenuOption, keepsakes_illustrations, minnesota_atlas_routes,
-    northstar_gear, option_value_for_item, party_status_token, town_map_label_lines,
-    visible_pokedex_counts, visible_pokegear_player_landmark, wrap_scene_dialog_line,
+    OptionsMenuItem, PLAYER_GENDER_FEMALE, StartMenuOption, keepsakes_illustrations,
+    minnesota_atlas_routes, northstar_gear, northstar_postcard, option_value_for_item,
+    party_status_token, town_map_label_lines, visible_pokedex_counts,
+    visible_pokegear_player_landmark, wrap_scene_dialog_line,
 };
 use super::super::{
     BevyRuntimeShell, RuntimeShellSnapshot, expand, keepsakes_album, pending, service,
@@ -101,26 +103,101 @@ fn choices(
     // needs room for Profile, giving it ten rows to the desktop's nine.
     let spacing = (102 / options.len()).min(17);
     let top = 15 + (102 - options.len() * spacing) / 2;
-    lcd.rect(80, 15, 80, 102, PAPER);
+    lcd.rect(80, 15, 80, 102, NIGHT);
+    lcd.rect(81, 15, 79, 102, PAPER);
+    lcd.rect(81, 15, 15, 102, [193, 227, 201]);
     for (i, &option) in options.iter().enumerate() {
         let y = top + i * spacing;
         let baseline = y + (spacing - 7) / 2;
         let (label, shape) = menu_item(option);
         let active = i == selected;
         if active {
-            lcd.rect(80, y, 80, spacing, GOLD);
-            lcd.rect(80, y, 3, spacing, CINNAMON);
-            lcd.rect(83, y + spacing - 1, 77, 1, [222, 146, 67]);
+            lcd.rect(81, y, 79, spacing, GOLD);
+            lcd.rect(81, y, 15, spacing, NIGHT);
+            lcd.rect(96, y, 64, 1, [255, 230, 152]);
+            lcd.rect(96, y + spacing - 1, 64, 1, [222, 146, 67]);
             lcd.text(150, baseline, ">", NIGHT)?;
         }
-        let color = if active { NIGHT } else { PINE };
-        icon(lcd, 87, baseline, shape, color);
+        let color = if active { GOLD } else { PINE };
+        icon(lcd, 85, baseline, shape, color);
         lcd.text(98, baseline, label, NIGHT)?;
         if incoming && option == StartMenuOption::Pokegear && !active {
             lcd.text(150, baseline, "!", CINNAMON)?;
         }
     }
     Ok(())
+}
+
+fn trainer(lcd: &mut Screen, s: &RuntimeShellSnapshot) {
+    let look = s.trainer.player_appearance.unwrap_or_else(|| {
+        PlayerAppearance::field_lead(s.trainer.player_gender == PLAYER_GENDER_FEMALE)
+    });
+    let scene = northstar_postcard::panorama(s);
+    lcd.rect(3, 18, 74, 59, NIGHT);
+    lcd.rect(4, 19, 72, 57, CREAM);
+    for y in 0..41 {
+        let from = (y * 160 + 70) * 4;
+        let to = ((y + 20) * 160 + 5) * 4;
+        lcd.pixels[to..to + 280].copy_from_slice(&scene[from..from + 280]);
+    }
+    lcd.rect(5, 61, 70, 14, PINE);
+    for x in [11, 66] {
+        icon(lcd, x - 3, 65, STAR, GOLD);
+    }
+    for (i, pixel) in look.portrait().as_chunks::<4>().0.iter().enumerate() {
+        if pixel[3] != 0 {
+            lcd.rect(
+                16 + i % 48,
+                19 + i / 48,
+                1,
+                1,
+                [pixel[0], pixel[1], pixel[2]],
+            );
+        }
+    }
+}
+
+fn here<'a>(
+    shell: &'a BevyRuntimeShell,
+    s: &RuntimeShellSnapshot,
+) -> Option<&'a minnesota_atlas_routes::Stop> {
+    let landmark = visible_pokegear_player_landmark(s).ok()?;
+    let stops = &shell.minnesota_atlas;
+    let cursor =
+        minnesota_atlas_routes::player_cursor(stops, &s.overworld.map_name, &landmark.constant)?;
+    stops.iter().find(|stop| stop.cursor == cursor)
+}
+
+fn map_preview(
+    lcd: &mut Screen,
+    stops: &[minnesota_atlas_routes::Stop],
+    place: &minnesota_atlas_routes::Stop,
+) -> Result<()> {
+    let mut map = Screen::new(true);
+    northstar_gear::map(&mut map, stops, place, None, &[], None);
+    // Halve the atlas, then stamp the pin at native resolution so even a
+    // one-pixel shift of the sampling grid can't erase the player's marker.
+    for y in 0..46 {
+        for x in 0..80 {
+            let src = ((15 + y * 2) * 160 + x * 2) * 4;
+            let dst = ((17 + y) * 160 + x) * 4;
+            lcd.pixels[dst..dst + 4].copy_from_slice(&map.pixels[src..src + 4]);
+        }
+    }
+    let (x, y) = northstar_gear::point(place);
+    let x = (x / 2).clamp(4, 75) as usize;
+    let y = (17 + (y - 15) / 2).clamp(21, 58) as usize;
+    for i in 0usize..9 {
+        let r = 4 - i.abs_diff(4);
+        lcd.rect(x - r, y + i - 4, 1 + 2 * r, 1, NIGHT);
+        if r > 0 {
+            lcd.rect(x - r + 1, y + i - 4, 2 * r - 1, 1, GOLD);
+        }
+    }
+    lcd.rect(x - 1, y - 1, 3, 3, NIGHT);
+    lcd.rect(0, 63, 80, 13, NIGHT);
+    icon(lcd, 6, 66, PIN, GOLD);
+    lcd.text(17, 66, "YOUR STOP", CREAM)
 }
 
 fn photo(lcd: &mut Screen, scene: usize, count: usize, total: usize) -> Result<()> {
@@ -292,19 +369,13 @@ fn preview(
             lcd.text(4, 105, "AND STYLE", CREAM)
         }
         StartMenuOption::Exit => {
-            let location = visible_pokegear_player_landmark(s)
-                .map(|landmark| {
-                    let stops = &shell.minnesota_atlas;
-                    minnesota_atlas_routes::player_cursor(
-                        stops,
-                        &s.overworld.map_name,
-                        &landmark.constant,
-                    )
-                    .and_then(|cursor| stops.iter().find(|stop| stop.cursor == cursor))
-                    .map(northstar_gear::stop_name)
-                    .unwrap_or_else(|| display_name(&landmark.name))
-                })
-                .unwrap_or_else(|_| "THE FIELD".to_owned());
+            let location = here(shell, s)
+                .map(northstar_gear::stop_name)
+                .unwrap_or_else(|| {
+                    visible_pokegear_player_landmark(s)
+                        .map(|landmark| display_name(&landmark.name))
+                        .unwrap_or_else(|_| "THE FIELD".to_owned())
+                });
             let [first, second] = town_map_label_lines(&location);
             lcd.text(4, 81, "RETURN TO", GOLD)?;
             lcd.text(4, 93, &first, CREAM)?;
@@ -427,13 +498,29 @@ pub(in crate::bevy_shell) fn pause(
     if option == StartMenuOption::Journal {
         journal(&mut lcd, &entry, first)?;
     } else {
-        let photos = keepsakes_album::unlocked(s);
-        let scene = if caller.is_some() && option == StartMenuOption::Pokegear {
-            13
+        let incoming = caller.is_some() && option == StartMenuOption::Pokegear;
+        if matches!(
+            option,
+            StartMenuOption::TrainerCard | StartMenuOption::Personalization
+        ) {
+            trainer(&mut lcd, s);
+        } else if matches!(option, StartMenuOption::Pokegear | StartMenuOption::Exit)
+            && !incoming
+            && s.progression
+                .active_engine_flags
+                .contains("ENGINE_MAP_CARD")
+            && let Some(place) = here(shell, s)
+        {
+            map_preview(&mut lcd, &shell.minnesota_atlas, place)?;
         } else {
-            photos.last().map_or(0, |memory| memory.scene)
-        };
-        photo(&mut lcd, scene, photos.len(), keepsakes_album::total(s))?;
+            let photos = keepsakes_album::unlocked(s);
+            let scene = if incoming {
+                13
+            } else {
+                photos.last().map_or(0, |memory| memory.scene)
+            };
+            photo(&mut lcd, scene, photos.len(), keepsakes_album::total(s))?;
+        }
         preview(&mut lcd, shell, s, option)?;
     }
     let hint = if option == StartMenuOption::Journal

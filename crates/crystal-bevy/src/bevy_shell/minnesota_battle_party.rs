@@ -1,4 +1,6 @@
-//! Full-screen switch and item targets for the Minnesota battle controller.
+//! The Minnesota team sheet and its battle, switch and item targets.
+#[path = "northstar_party.rs"]
+pub(super) mod field;
 #[path = "minnesota_switch.rs"]
 pub(super) mod switch;
 use anyhow::{Context, Result};
@@ -125,75 +127,24 @@ pub(super) fn render(
     if let Some(scene) = backdrop.and_then(|rgba| rgba.get(..lines * stride)) {
         panel.pixels[(FOOT - lines) * stride..FOOT * stride].copy_from_slice(scene);
     }
-    for (delta, half) in [5, 2, 1, 1, 0, 0].into_iter().enumerate() {
-        panel.rect(10 - half, 9 - delta, half * 2 + 1, 1, GOLD);
-        panel.rect(10 - half, 9 + delta, half * 2 + 1, 1, GOLD);
-    }
-    panel.rect(9, 8, 3, 3, PAPER);
-    let title = target.as_ref().map_or_else(
-        || "PARTY".to_owned(),
-        |t| {
-            normalize_boot_text(t.item)
-                .replace('_', " ")
-                .to_uppercase()
-                .chars()
-                .take(13)
-                .collect()
-        },
+    roster(
+        &mut panel,
+        slots,
+        selected,
+        target.as_ref(),
+        matchup,
+        Mode::Battle { partner },
     );
-    if let Some(preview) = matchup {
-        panel.label(20, 6, &preview.opponent, PAPER);
-    } else if target.is_some() {
-        panel.label(20, 6, &title, PAPER);
-    } else {
-        panel.title(20, 6, &title, PAPER);
-    }
-    let mut ready = 0;
-    for i in 0..6 {
-        let x = 58 + i * 7;
-        let Some(slot) = slots.get(i) else {
-            if target.is_none() && matchup.is_none() {
-                panel.rect(x + 1, 8, 3, 3, SLATE);
-            }
-            continue;
-        };
-        let available = !slot.pokemon.is_egg && slot.pokemon.hp > 0;
-        ready += usize::from(available);
-        if target.is_none() && matchup.is_none() {
-            let pip = if available { MINT } else { CORAL };
-            panel.rect(x, 8, 5, 3, pip);
-            panel.rect(x + 1, 7, 3, 5, pip);
-        }
-        row(&mut panel, TOP + i * ROW, slot, selected == i, partner == Some(slot.index));
-    }
-    if let Some(preview) = matchup {
-        let can_cancel = option_count > slots.len();
+    let can_cancel = option_count > slots.len();
+    if matchup.is_some() {
         panel.label(
             103,
             6,
             if can_cancel { "B CANCEL" } else { "SEND OUT" },
             MINT,
         );
-        panel.rect(0, FOOT, 160, 1, MINT);
-        panel.label(5, 119, &preview.types, GOLD);
-        panel.label(120, 119, "A PICK", MINT);
-        panel.label(5, 128, &preview.incoming, SKY);
-        panel.label(
-            5,
-            137,
-            &preview.coverage,
-            if preview.fatal { CORAL } else { PAPER },
-        );
-    } else {
-        panel.label(103, 6, &format!("{ready}/{} READY", slots.len()), MINT);
-    }
-    panel.rect(0, 17, 160, 1, LAKE);
-    panel.rect(4, 17, 49, 1, MINT);
-    panel.rect(55, 17, 3, 1, GOLD);
-    if matchup.is_some() {
         return panel;
     }
-    let can_cancel = option_count > slots.len();
     panel.rect(0, FOOT, 160, 1, MINT);
     if let Some(action) = action {
         if let Some(slot) = slots.get(selected) {
@@ -228,6 +179,91 @@ pub(super) fn render(
         panel.label(75, 132, "BACK", PAPER);
     }
     panel
+}
+
+#[derive(Clone, Copy)]
+enum Mode {
+    Battle { partner: Option<usize> },
+    Field { moving: Option<usize> },
+}
+
+fn roster(
+    panel: &mut Panel,
+    slots: &[RuntimePartySlotSnapshot],
+    selected: usize,
+    target: Option<&Target<'_>>,
+    matchup: Option<&switch::Preview>,
+    mode: Mode,
+) {
+    for (delta, half) in [5, 2, 1, 1, 0, 0].into_iter().enumerate() {
+        panel.rect(10 - half, 9 - delta, half * 2 + 1, 1, GOLD);
+        panel.rect(10 - half, 9 + delta, half * 2 + 1, 1, GOLD);
+    }
+    panel.rect(9, 8, 3, 3, PAPER);
+    let title = target.map_or_else(
+        || "PARTY".to_owned(),
+        |t| {
+            normalize_boot_text(t.item)
+                .replace('_', " ")
+                .to_uppercase()
+                .chars()
+                .take(13)
+                .collect()
+        },
+    );
+    if let Some(preview) = matchup {
+        panel.label(20, 6, &preview.opponent, PAPER);
+    } else if target.is_some() {
+        panel.label(20, 6, &title, PAPER);
+    } else {
+        panel.title(20, 6, &title, PAPER);
+    }
+    let mut ready = 0;
+    for i in 0..6 {
+        let x = 58 + i * 7;
+        let Some(slot) = slots.get(i) else {
+            if target.is_none() && matchup.is_none() {
+                panel.rect(x + 1, 8, 3, 3, SLATE);
+            }
+            continue;
+        };
+        let available = !slot.pokemon.is_egg && slot.pokemon.hp > 0;
+        ready += usize::from(available);
+        if target.is_none() && matchup.is_none() {
+            let pip = if available { MINT } else { CORAL };
+            panel.rect(x, 8, 5, 3, pip);
+            panel.rect(x + 1, 7, 3, 5, pip);
+        }
+        let label = match mode {
+            Mode::Field { moving } if moving == Some(i) => "MOVING",
+            Mode::Field { .. } if available && ready == 1 => "LEAD",
+            Mode::Battle { partner }
+                if slot.is_active_battle_pokemon
+                    || (partner == Some(slot.index) && slot.pokemon.hp > 0) =>
+            {
+                "ACTIVE"
+            }
+            _ => "",
+        };
+        row(panel, TOP + i * ROW, slot, selected == i, label);
+    }
+    if let Some(preview) = matchup {
+        panel.rect(0, FOOT, 160, 1, MINT);
+        panel.label(5, 119, &preview.types, GOLD);
+        panel.label(120, 119, "A PICK", MINT);
+        panel.label(5, 128, &preview.incoming, SKY);
+        panel.label(
+            5,
+            137,
+            &preview.coverage,
+            if preview.fatal { CORAL } else { PAPER },
+        );
+    } else {
+        panel.label(103, 6, &format!("{ready}/{} READY", slots.len()), MINT);
+    }
+    panel.rect(0, 17, 160, 1, LAKE);
+    panel.rect(4, 17, 49, 1, MINT);
+    panel.rect(55, 17, 3, 1, GOLD);
 }
 
 fn effect_caption(
@@ -288,10 +324,12 @@ fn nickname(slot: &RuntimePartySlotSnapshot) -> String {
         .collect()
 }
 
-fn row(panel: &mut Panel, y: usize, slot: &RuntimePartySlotSnapshot, selected: bool, partner: bool) {
+fn row(panel: &mut Panel, y: usize, slot: &RuntimePartySlotSnapshot, selected: bool, label: &str) {
     let mon = &slot.pokemon;
     let (face, text, accent, warning) = if selected {
         (GOLD, NIGHT, PINE, RUST)
+    } else if label == "MOVING" {
+        (MINT, NIGHT, PINE, RUST)
     } else {
         (LAKE, PAPER, MINT, CORAL)
     };
@@ -303,14 +341,12 @@ fn row(panel: &mut Panel, y: usize, slot: &RuntimePartySlotSnapshot, selected: b
         panel.label(2, y + 4, ">", NIGHT);
     }
     panel.label(28, y, &nickname(slot), text);
+    panel.label(121, y, label, accent);
     if mon.is_egg {
         panel.label(28, y + 8, "EGG", accent);
         return;
     }
-    panel.label(89, y, &format!("LV{}", mon.level), text);
-    if slot.is_active_battle_pokemon || (partner && mon.hp > 0) {
-        panel.label(121, y, "ACTIVE", accent);
-    }
+    panel.label(91, y, &format!("LV{}", mon.level), text);
     let status = super::minnesota_battle::battle_status_token(mon.status.as_deref())
         .filter(|_| mon.hp != 0)
         .unwrap_or_else(|| party_status_token(mon));

@@ -380,6 +380,10 @@ fn load_visible_field_party_frame(
     selected: usize,
     images: &mut Assets<Image>,
 ) -> Result<SpriteFrame> {
+    if minnesota_map_active(snapshot) {
+        let panel = minnesota_battle_party::field::render(snapshot, runtime_shell, selected)?;
+        return Ok(trainer_card_sprite_frame(panel.pixels, images));
+    }
     let assets = runtime_shell.asset_root.runtime_assets();
     let font = crate::open_runtime_image(assets.join("gfx/font/font.png"))
         .context("decode party-menu font PNG")?

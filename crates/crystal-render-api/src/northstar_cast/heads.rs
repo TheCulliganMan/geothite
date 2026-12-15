@@ -1,5 +1,5 @@
-//! The cast shares the player's eye line. The crown ends at row three so
-//! brims and headbands can sit over the bangs without covering either eye.
+//! The crown ends at row three so brims and headbands can sit over the
+//! bangs without covering either eye.
 
 use super::{Canvas, Design, Facing, Hair, Hat, Mark};
 
@@ -346,14 +346,14 @@ fn locks(canvas: &mut Canvas, hair: Hair, facing: Facing) {
 fn fringe(canvas: &mut Canvas, hair: Hair) {
     let [forelock, temples] = match hair {
         Hair::Bob => ["hhhHhihi", "HssHsssh"],
-        Hair::Crop => ["HSsSssSH", "S......S"],
+        Hair::Crop => ["HSsSssSH", "SllssssS"],
         Hair::Wave => ["hihHhhhi", "HHssHssh"],
-        Hair::Fringe => ["lsssssss", "S......S"],
+        Hair::Fringe => ["lsssssss", "SllssssS"],
         Hair::Windswept => ["hhhhiHhi", "HshHHssH"],
         Hair::Pony => ["ihhHhiih", "HssHhssH"],
         Hair::Mane => ["ihHssHih", "hHssssHh"],
         Hair::Braids => ["hhHssHhh", "HSssssSH"],
-        Hair::Hawk => ["HSihhHSH", "S..H...S"],
+        Hair::Hawk => ["HSihhHSH", "SlsHsssS"],
         Hair::Bun => ["hiHshiih", "HsssHssH"],
         Hair::Shag => ["hihhhiih", "HhshHshH"],
         Hair::Puffs => ["hhhiihhh", "HshsshsH"],
@@ -651,36 +651,42 @@ fn hood(canvas: &mut Canvas, facing: Facing) {
 
 fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
     let side = facing == Facing::Profile;
-    let lake = matches!(
-        design.mark,
-        Mark::Whistle | Mark::Scarf | Mark::Spectacles | Mark::Watch | Mark::Spark
-    );
-    // The dark inner column anchors the eye under a white reflection.
-    if side {
-        canvas.layer(5, 6, &["##", "#w", if lake { "#m" } else { "#e" }]);
-    } else {
-        canvas.layer(
-            5,
-            6,
-            &["##..##", "w#..#w", if lake { "m#..#m" } else { "e#..#e" }],
-        );
-        if design.female {
-            canvas.layer(4, 6, &["#......#"]);
+    // Keep the gaze towards the left edge on every profile. The opposing
+    // diagonals on the front view distinguish a grin from a lowered brow.
+    let (front, profile) = match design.source {
+        "mn_resident_nurse" | "mn_resident_twin" | "mn_portrait_juggler" => {
+            ([".##..##.", "#......#", "bllwwllb"], [".##.", "#..s", "wslb"])
         }
+        "mn_resident_mom" | "mn_resident_receptionist" | "mn_resident_clerk" => {
+            (["..#..#..", ".w#..#w.", "be.ww.eb"], [".#..", ".#w.", "w.eb"])
+        }
+        "mn_portrait_ice_agent"
+        | "mn_portrait_ice_enforcer"
+        | "mn_portrait_ice_operative"
+        | "mn_portrait_executive_m"
+        | "mn_elite_flint"
+        | "mn_portrait_blackbelt_t" => {
+            (["##....##", ".w#..#w.", "Se#SS#eS"], ["##..", ".#ws", "S#eS"])
+        }
+        "mn_rival_reed" | "mn_casey" | "mn_leader_avrin" | "mn_trail_photographer" => {
+            (["###..##.", ".w#..#w.", ".e#ww#e."], [".###", ".#ws", "w#es"])
+        }
+        _ if design.small_frame() => {
+            ([".##..##.", ".w#..#w.", "bm#Sl#mb"], [".##s", ".#ws", "S#mb"])
+        }
+        _ if matches!(design.mark, Mark::Whistle | Mark::Scarf | Mark::Watch) => {
+            ([".##..##.", ".w#..#w.", ".m#ls#m."], [".##.", ".#w.", ".#m."])
+        }
+        _ if design.female => (["##....##", ".w#..#w.", "be#ls#eb"], ["..##", ".#ws", "l#eb"]),
+        _ => ([".##..##.", ".w#..#w.", ".e#ls#e."], [".##.", ".#w.", ".#e."]),
+    };
+    if side {
+        canvas.layer(4, 6, &profile);
+    } else {
+        canvas.layer(4, 6, &front);
+        canvas.layer(5, 9, &["#SssS#"]);
         if design.hair == Hair::Fringe && design.hat == Hat::None {
             canvas.layer(5, 5, &["hh..hh"]);
-        }
-        if design.height < 1.22 {
-            canvas.layer(4, 8, &["p..lS..p"]);
-        } else if matches!(
-            design.mark,
-            Mark::Cape | Mark::Map | Mark::Armor | Mark::Spark | Mark::Game | Mark::Ball
-        ) {
-            canvas.layer(7, 8, &["wS"]);
-        } else if design.female {
-            canvas.layer(4, 8, &["p..sS..p"]);
-        } else {
-            canvas.layer(7, 8, &["ls"]);
         }
     }
     match design.mark {
@@ -688,8 +694,10 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
         Mark::Beard => canvas.layer(3, 8, &["hH..ll..Hh", "#hih##hih#", "..#HhhH#"]),
         Mark::Mustache | Mark::Case if side => canvas.layer(3, 8, &["#h..H", ".#ihH"]),
         Mark::Mustache | Mark::Case => canvas.layer(4, 8, &["h..ss..h", "#ihHhhi#"]),
-        Mark::Spectacles if side => canvas.layer(4, 5, &[".qq", "n..nnn", "q..q"]),
-        Mark::Spectacles => canvas.layer(4, 5, &[".qwnnwq.", "q......q", "n......n"]),
+        Mark::Spectacles if side => canvas.layer(4, 5, &[".nn", "n#wnnn", "q#mn", ".nn"]),
+        Mark::Spectacles => {
+            canvas.layer(4, 5, &[".nn..nn.", "nw#nn#wn", "qm#..#mq", ".nn..nn."])
+        }
         Mark::Earrings | Mark::Spark | Mark::Monarch | Mark::Juggle => {
             if side {
                 canvas.layer(9, 8, &["g", "a"]);

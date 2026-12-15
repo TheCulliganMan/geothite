@@ -69,7 +69,8 @@ fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
         (b'q', 0xa6abc9),
         (b'n', 0x293153),
         (b'g', 0xffc34e),
-        (b'p', 0xe96668),
+        (b'p', 0xe5464b),
+        (b'b', mix(skin.map_or(d.skin, |tones| tones[1]), 0xe45960, 55)),
         (b'e', 0x864833),
         (b'm', 0x79d5f2),
     ] {
@@ -79,6 +80,10 @@ fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
 }
 
 impl Design {
+    pub(super) fn small_frame(&self) -> bool {
+        self.height < 1.22
+    }
+
     /// Return six RGBA8 frames in field sheet order. Down, up and left
     /// at rest are followed by their contact poses. Right mirrors left.
     /// Optional skin inks replace only shadow, midtone and highlight (0xRRGGBB).
@@ -107,6 +112,12 @@ impl Design {
         let mut canvas = Canvas([[b'.'; 16]; 16]);
         outfits::draw(&mut canvas, self, facing, stride);
         heads::draw(&mut canvas, self, facing);
+        if self.small_frame() {
+            // Let the chin cover the collar. Keep the same shoe line and
+            // the full width of hats and pigtails.
+            canvas.0.copy_within(0..10, 1);
+            canvas.0[0].fill(b'.');
+        }
         let mut rgba = [0; 1024];
         for (pixel, &ink) in rgba
             .as_chunks_mut::<4>()

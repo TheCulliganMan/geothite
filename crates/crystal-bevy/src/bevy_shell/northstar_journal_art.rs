@@ -27,6 +27,54 @@ const MINT: Ink = [121, 218, 191];
 
 struct Canvas(Vec<u8>);
 
+/// The field menus use the full 160 × 41 strip. A narrow sign centers on
+/// the subject, keeping both the roof of a tower and a low canoe in frame.
+pub(in crate::bevy_shell) struct Panorama {
+    pub(in crate::bevy_shell) pixels: Vec<u8>,
+    pub(in crate::bevy_shell) focus: (usize, usize),
+}
+
+pub(in crate::bevy_shell) fn panorama(landmark: &str) -> Panorama {
+    let view = match landmark.strip_prefix("LANDMARK_MN_").unwrap_or(landmark) {
+        "WINONA" | "WINONA_STATION" | "DRIFTLESS" | "RIVER_VALLEY" | "RIVER_BLUFFS" => {
+            Landscape::Bluffs
+        }
+        "PRAIRIE_FARM" | "MANKATO" | "PRAIRIE_FOREST_LINK" | "RED_RIVER_PRAIRIE" | "MOORHEAD" => {
+            Landscape::Farm
+        }
+        "ST_PAUL" | "MINNEAPOLIS" | "TWIN_CITIES" | "ROCHESTER" | "ST_CLOUD" => Landscape::City,
+        "DULUTH" | "GRAND_MARAIS" | "NORTH_SHORE" | "MARAIS_GATE" | "SHORE_GATE"
+        | "SPLIT_ROCK_CLINIC" => Landscape::Harbor,
+        "IRON_RANGE" | "IRON_RANGE_DESCENT" | "GRAND_RAPIDS" | "ELY" => Landscape::Mine,
+        "CENTRAL_LAKES" | "BRAINERD" | "STAPLES_JUNCTION" => Landscape::Rail,
+        "GUNFLINT"
+        | "BORDER_PINES"
+        | "VOYAGEURS_BORDER_LOOP"
+        | "BOUNDARY_WATERS"
+        | "INTERNATIONAL_FALLS"
+        | "LEAGUE_APPROACH"
+        | "VOYAGEURS_ICE"
+        | "BOUNDARY_BASECAMP"
+        | "BOUNDARY_SAFARI" => Landscape::Stars,
+        _ => Landscape::Pines,
+    };
+    let mut lcd = Canvas(vec![0; 57 * 640]);
+    lcd.landscape(view);
+    lcd.0.drain(..16 * 640);
+    let focus = match view {
+        Landscape::Bluffs => (89, 9),
+        Landscape::Pines | Landscape::Stars => (72, 9),
+        Landscape::City => (90, 1),
+        Landscape::Mine => (96, 1),
+        Landscape::Rail => (104, 7),
+        _ => (107, 1),
+    };
+    Panorama {
+        pixels: lcd.0,
+        focus,
+    }
+}
+
 // Keep the ordinary four-row map sign footprint. The wheel and balloon
 // are cropped from the same drawing players will see in their journal.
 pub(in crate::bevy_shell) fn fair_ticket() -> Vec<u8> {
@@ -261,7 +309,7 @@ impl Canvas {
     }
 
     fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, ink: Ink) {
-        for row in y.max(0)..(y + h).min(144) {
+        for row in y.max(0)..(y + h).min((self.0.len() / 640) as i32) {
             for col in x.max(0)..(x + w).min(160) {
                 let i = ((row * 160 + col) * 4) as usize;
                 self.0[i..i + 4].copy_from_slice(&[ink[0], ink[1], ink[2], 255]);
