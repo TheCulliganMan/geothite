@@ -72,6 +72,7 @@ const BEACON_V4: &str = "+northstar-beacon-v4";
 const BEACON_V5: &str = "+northstar-beacon-v5";
 const BEACON_V6: &str = "+northstar-beacon-v6";
 const POLISH: &str = "+northstar-polish-v1";
+const LAKECOUNTRY: &str = "+lakecountry-moves-v1";
 const BEACON_V7: &str = "+northstar-beacon-v7";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
@@ -294,6 +295,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        36 => (
+            LAKECOUNTRY,
+            POLISH,
+            northstar_friend::POLISH_PAIR.map(|p| p.0),
+            northstar_friend::POLISH_PAIR.map(|p| p.1),
+        ),
         35 => (
             POLISH,
             BEACON_V7,
@@ -464,6 +471,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | BEACON_V6
             | BEACON_V7
             | POLISH
+            | LAKECOUNTRY
             | LAKELIGHT
     ) && target_base != target
     {
@@ -521,13 +529,18 @@ fn split_beacon(base: &str) -> Option<(&str, &'static str)> {
     None
 }
 
+fn beacon_base(base: &str) -> &str {
+    let polish = base.strip_suffix(LAKECOUNTRY).unwrap_or(base);
+    polish.strip_suffix(POLISH).unwrap_or(polish)
+}
+
 // All Beacon releases share Returning Current as their direct parent.
 // Prepend only older releases so the most recent matching slot wins.
 pub(super) fn include_beacon_saves(policy: &mut Compatibility, target: &str) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    // The direct Fieldwork parent is already first in this revision's policy.
-    let beacon = base.strip_suffix(POLISH).unwrap_or(base);
-    let insert = if beacon == base { 0 } else { 2 };
+    // Keep both editions of each direct ancestor ahead of older Beacon slots.
+    let beacon = beacon_base(base);
+    let insert = 2 * base[beacon.len()..].matches('+').count();
     let Some((current, marker)) = split_beacon(beacon) else {
         return;
     };
@@ -569,7 +582,7 @@ pub(super) fn include_lakelight_saves(
     data: &GameDataSet,
 ) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    let beacon = base.strip_suffix(POLISH).unwrap_or(base);
+    let beacon = beacon_base(base);
     let current = split_beacon(beacon).map_or(beacon, |(parent, _)| parent);
     let daybreak = current.strip_suffix(CURRENT).unwrap_or(current);
     let cadence = daybreak.strip_suffix(DAYBREAK).unwrap_or(daybreak);
@@ -700,6 +713,7 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         .chain(&northstar_friend::BEACON_V5_PAIR)
         .chain(&northstar_friend::BEACON_V6_PAIR)
         .chain(&northstar_friend::BEACON_V7_PAIR)
+        .chain(&northstar_friend::POLISH_PAIR)
         .chain(&northstar_friend::ROUTE_ONE)
         .any(|(hash, _)| source.modpack_hash == *hash)
         || WILDS_ARCHIVES.contains(&source.modpack_hash.as_str())

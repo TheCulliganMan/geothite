@@ -3,10 +3,11 @@
 
 use std::f32::consts::{PI, TAU};
 
-use bevy::prelude::{Quat, Transform, Vec3};
+use bevy::prelude::{Transform, Vec3};
 use crystal_render_api::VisualBattleCue;
 
 use super::Trail;
+use super::formation::{Cel, Mark, Motion};
 use crate::battle_view;
 
 #[derive(Clone, Copy)]
@@ -61,7 +62,7 @@ impl Signature {
         }
     }
 
-    pub(super) fn formation(self, frame: u16) -> Formation {
+    pub(super) fn formation(self, frame: u16, progress: f32) -> Formation {
         // First traveling cel and first hit star in the corresponding pack
         // script. Pole Star gathers light well before the bolt leaves.
         let (launch, hit, main, accent) = match self {
@@ -80,7 +81,12 @@ impl Signature {
         };
         Formation {
             signature: self,
-            flight: (f32::from(frame) - launch) / (hit - launch),
+            // The original twelve programs last 62–74 frames. Retain their
+            // exact puck bank, arc and strike timing with older external packs.
+            // The extended cuts all run longer and share their VM cue phases.
+            flight: (f32::from(frame) <= progress * 75.)
+                .then(|| (f32::from(frame) - launch) / (hit - launch)),
+            progress,
             main: battle_view::element_index(main),
             accent: battle_view::element_index(accent),
         }
@@ -91,14 +97,27 @@ impl Signature {
 #[derive(Clone, Copy)]
 pub(super) struct Formation {
     signature: Signature,
-    flight: f32,
+    flight: Option<f32>,
+    progress: f32,
     main: usize,
     accent: usize,
 }
 
 impl Formation {
     pub(super) fn sample(&self, path: &Trail, index: usize) -> Option<(Transform, usize)> {
-        let flight = self.flight;
+        let Some(flight) = self.flight else {
+            let motion = match self.signature {
+                Signature::Rivet | Signature::Herd => Motion::Volley,
+                Signature::Flare | Signature::Tag => Motion::Arch,
+                Signature::Bank | Signature::Fang => Motion::Rush,
+                Signature::Echo => Motion::Echo,
+                Signature::Trail | Signature::Stomp => Motion::Stamp,
+                Signature::Veil | Signature::Star | Signature::Chord => Motion::Fan,
+            };
+            let cel = Cel::new(index, self.progress, motion)?;
+            let mark = self.signature.mark(cel.t, index, cel.row, index % 8);
+            return cel.present(mark, path, [self.main, self.accent]);
+        };
         let group = (index / 8) as f32;
         let bead = index % 8;
         let age = match self.signature {
@@ -120,16 +139,7 @@ impl Formation {
             return None;
         }
         let mark = self.signature.mark(age.clamp(0., 1.), index, group, bead);
-        let forward = path.lateral.cross(Vec3::NEG_Y);
-        let axis = forward * mark.axis.x + Vec3::Y * mark.axis.y + path.lateral * mark.axis.z;
-        let center = path.start
-            + path.span * mark.offset.x
-            + (Vec3::Y * mark.offset.y + path.lateral * mark.offset.z) * path.size;
-        let transform = Transform::from_translation(center)
-            .with_rotation(Quat::from_rotation_arc(Vec3::Y, axis.try_normalize()?))
-            .with_scale(Vec3::new(mark.width, mark.length, mark.width) * (path.size * fade));
-        let material = if mark.accent { self.accent } else { self.main };
-        Some((transform, material))
+        mark.place(path, [self.main, self.accent], fade)
     }
 }
 
@@ -142,15 +152,15 @@ impl Signature {
         match self {
             Self::Rivet => {
                 // Six flat edges spin down onto the central shaft.
-                let (s, c) = (TAU * b / 6. + 1.7 * t + group).sin_cos();
-                let center = Vec3::new(along, lane * 0.26 * arch, 0.);
+                let (s, c) = (TAU * b / 6. + PI * t + group).sin_cos();
+                let center = Vec3::new(along, lane * 0.32 * arch, lane * 0.2 * (TAU * t).sin());
                 if bead < 6 {
-                    let radius = 0.19 - 0.08 * t;
+                    let radius = 0.28 - 0.16 * t * t;
                     let rim = Vec3::new(0., c, s) * radius;
                     Mark::new(
                         center + rim,
                         Vec3::new(0., -s, c),
-                        0.055,
+                        0.074,
                         radius * 0.65,
                         false,
                     )
@@ -167,28 +177,33 @@ impl Signature {
             Self::Flare => {
                 // Each scale of the rising pine cone peels away as a cinder.
                 let (s, c) = (TAU * b / 8. + 0.8 * group + 2.1 * t).sin_cos();
-                let radius = 0.07 + 0.56 * t * t;
-                let lift = 0.96 * arch + 0.28 * t;
+                let radius = 0.09 + 0.58 * t * t + 0.16 * arch;
+                let lift = 1.07 * arch + 0.22 * t;
                 let center = Vec3::new(along, lift + radius * c, radius * s);
                 Mark::new(
                     center,
                     Vec3::new(1., 0.9 - 1.6 * t + c, s),
-                    0.072,
-                    0.18,
+                    0.103,
+                    0.23,
                     bead.is_multiple_of(3),
                 )
             }
             Self::Bank => {
-                // The puck banks nine frames into its 24-frame flight.
+                // Round the corner low, leaving a spray of ice at the turn.
                 let bank = t - 0.375;
-                let edge = 0.42 - 1.16 * bank.abs();
-                let offset = Vec3::new(along, -0.46 + 0.54 * bank.abs() + 0.09 * lane, edge);
+                let edge = 0.58 - 1.5 * bank.abs();
+                let spray = (PI * bank.max(0.) * 1.6).sin() * b / 7.;
+                let offset = Vec3::new(
+                    along - 0.09 * spray,
+                    -0.46 + 0.61 * bank.abs() + 0.09 * lane + spray * 0.67,
+                    edge + spray * 0.22 * lane,
+                );
                 let axis = Vec3::new(1., 0.26 * bank.signum(), -0.59 * bank.signum());
                 Mark::new(
                     offset,
                     axis,
-                    0.084 - b * 0.007,
-                    0.21 - b * 0.013,
+                    0.11 - b * 0.009,
+                    0.26 - b * 0.018,
                     group == 1.,
                 )
             }
@@ -202,24 +217,28 @@ impl Signature {
                 let x = 0.2 + (b - 3.5) * 0.042 * (1. - focus) + 0.53 * bolt;
                 let y = (0.62 + ripple * 0.25 * (1. - focus)) * (1. - bolt);
                 let axis = Vec3::new(0.32 * ripple + bolt, 1. - 1.6 * bolt, lane * 0.29);
-                let center = Vec3::new(x, y + 0.18 * kink + 0.12 * lane, 0.1 * ripple);
+                let center = Vec3::new(
+                    x,
+                    y + 0.21 * kink + 0.17 * lane,
+                    0.17 * ripple + 0.35 * lane * kink,
+                );
                 Mark::new(
                     center,
                     axis,
-                    0.051,
-                    0.19,
+                    0.07,
+                    0.27,
                     bead.is_multiple_of(2) != (bolt > 0.),
                 )
             }
             Self::Echo => {
                 let (s, c) = (TAU * b / 8. + group * 0.31 - t).sin_cos();
-                let radius = 0.14 + 0.48 * t;
+                let radius = 0.17 + 0.58 * t;
                 let center = Vec3::new(along + 0.04 * s, 0.12 + radius * c, radius * s);
                 Mark::new(
                     center,
                     Vec3::new(0.32 * c, -s, c),
-                    0.055,
-                    0.44 * radius,
+                    0.072,
+                    0.55 * radius,
                     bead < 2,
                 )
             }
@@ -227,12 +246,16 @@ impl Signature {
                 let vault = ((t - 0.4) / 0.6).max(0.);
                 let stride = (PI * 5. * t).sin() * (1. - vault);
                 let lift = 0.27 * stride.abs() + 0.93 * (PI * vault).sin();
-                let center = Vec3::new(along, -0.35 + lift + lane * 0.11, 0.35 * stride);
+                let center = Vec3::new(
+                    along - 0.008 * b,
+                    -0.35 + lift + lane * 0.13,
+                    0.45 * stride + b * 0.035 * arch,
+                );
                 Mark::new(
                     center,
                     Vec3::new(1., 0.63 - vault, stride),
-                    0.09 - b * 0.008,
-                    0.17,
+                    0.12 - b * 0.01,
+                    0.23,
                     bead < 2,
                 )
             }
@@ -240,13 +263,17 @@ impl Signature {
                 // Horn tips curve upwards on each side of the rushing brow.
                 let horn = (b - 3.5) / 3.5;
                 let bounce = (TAU * 2.1 * t + group).sin().abs() * 0.27;
-                let y = -0.24 + bounce + 0.28 * horn.powi(4);
-                let center = Vec3::new(along + 0.02 * horn.abs(), y, lane * 0.36 + horn * 0.19);
+                let y = -0.24 + bounce + 0.43 * horn.powi(4);
+                let center = Vec3::new(
+                    along + 0.043 * horn.abs(),
+                    y,
+                    lane * (0.36 + arch * 0.16) + horn * 0.24,
+                );
                 Mark::new(
                     center,
                     Vec3::new(1., horn.powi(4), horn),
-                    0.064,
-                    0.17,
+                    0.093,
+                    0.23,
                     horn.abs() < 0.5,
                 )
             }
@@ -258,24 +285,24 @@ impl Signature {
                 let (s, c) = (TAU * t).sin_cos();
                 let center = Vec3::new(
                     along,
-                    0.12 + voice * 0.37 * c + wave * 0.16,
-                    0.42 * voice * s,
+                    0.12 + voice * 0.53 * c + wave * 0.22,
+                    0.56 * voice * s,
                 );
                 if note < 8. {
                     let (s, c) = (TAU * note / 8.).sin_cos();
-                    let radius = 0.1 + 0.065 * arch;
+                    let radius = 0.13 + 0.091 * arch;
                     let offset = Vec3::new(c * 0.031, s * radius, -c * 0.09);
                     Mark::new(center + offset, Vec3::new(-s, c, 0.), 0.067, 0.09, false)
                 } else {
-                    let stem = Vec3::new(0.03, 0.1 + (note - 8.) * 0.13, -0.09);
-                    Mark::new(center + stem, Vec3::Y, 0.043, 0.089, true)
+                    let stem = Vec3::new(0.03, 0.16 + (note - 8.) * 0.17, -0.09);
+                    Mark::new(center + stem, Vec3::Y, 0.063, 0.12, true)
                 }
             }
             Self::Veil => {
                 let side = if index < 16 { -1. } else { 1. };
                 let row = ((index / 4) % 4) as f32 - 1.5;
                 let tile = (index % 4) as f32;
-                let spread = (0.1 + 0.16 * tile) * (0.16 + arch);
+                let spread = (0.12 + 0.21 * tile) * (0.16 + arch);
                 let (s, c) = (TAU * t).sin_cos();
                 let axis = Vec3::new(side * arch, 1., -side * 0.7);
                 let center = Vec3::new(
@@ -286,8 +313,8 @@ impl Signature {
                 Mark::new(
                     center,
                     axis,
-                    0.098,
-                    0.146,
+                    0.123,
+                    0.194,
                     (index + index / 4).is_multiple_of(2),
                 )
             }
@@ -298,32 +325,32 @@ impl Signature {
                 let tilt = if branch { 1. } else { -1. };
                 let center = Vec3::new(
                     0.15 + 0.18 * group + side * 0.014,
-                    -0.56 + row * 0.16 + arch * 0.22,
-                    side * 0.12,
+                    -0.56 + row * 0.19 + arch * 0.38,
+                    side * (0.14 + 0.1 * arch),
                 );
                 Mark::new(
                     center,
                     Vec3::new(side, 0.85 * tilt, side),
-                    0.053,
-                    0.18,
+                    0.082,
+                    0.23,
                     branch,
                 )
             }
             Self::Fang => {
                 let side = if index < 16 { -1. } else { 1. };
                 let row = ((index / 8) % 2) as f32 - 0.5;
-                let opening = 0.17 + 0.39 * arch;
+                let opening = 0.16 + 0.52 * arch;
                 let lag = if side < 0. { arch * 0.09 } else { 0. };
                 let offset = Vec3::new(
                     along - 0.024 * b * t - lag,
                     side * (opening + 0.01 * b),
                     0.31 * row,
                 );
-                let tooth = 0.14 + 0.14 * (1. - b / 7.);
+                let tooth = 0.18 + 0.16 * (1. - b / 7.);
                 Mark::new(
                     offset,
                     Vec3::new(0.22, -side, -row * 0.26),
-                    0.083,
+                    0.106,
                     tooth,
                     bead.is_multiple_of(3),
                 )
@@ -337,10 +364,10 @@ impl Signature {
                 let x = 0.11 + 0.18 * group + 0.026 * side + if pad { 0. } else { 0.038 };
                 let center = Vec3::new(
                     x,
-                    -0.48 + 0.16 * group + 0.12 * arch + toe * 0.065,
-                    side * (0.55 - 0.12 * group) + toe * 0.11,
+                    -0.48 + 0.16 * group + 0.34 * arch + toe * 0.083,
+                    side * (0.68 - 0.16 * group) + toe * 0.14,
                 );
-                let width = if pad { 0.128 } else { 0.064 };
+                let width = if pad { 0.165 } else { 0.073 };
                 Mark::new(
                     center,
                     Vec3::new(1., 0.24, -side * 0.36),
@@ -349,28 +376,6 @@ impl Signature {
                     !pad,
                 )
             }
-        }
-    }
-}
-
-// X is a fraction of the battler separation. Y and Z use body heights,
-// keeping the formation legible on both a short stage and a wide field.
-struct Mark {
-    offset: Vec3,
-    axis: Vec3,
-    width: f32,
-    length: f32,
-    accent: bool,
-}
-
-impl Mark {
-    fn new(offset: Vec3, axis: Vec3, width: f32, length: f32, accent: bool) -> Self {
-        Self {
-            offset,
-            axis,
-            width,
-            length,
-            accent,
         }
     }
 }

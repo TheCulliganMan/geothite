@@ -1,0 +1,1428 @@
+{
+  "schema_version": 1,
+  "id": "lakecountry-moves-v1",
+  "rules": "Every active Minnesota family has at least one lesson on its normal evolution path. The three starters each gain a move at level 22 and a second move at level 42. All lessons use the modern physical and special split.",
+  "training": [],
+  "moves": [
+    {
+      "id": "AGATE_PRISM",
+      "display_name": "Agate Prism",
+      "kind": "regional",
+      "category": "special",
+      "description": "Bands of lake agate split a beam into rings of color. The glare has a 30% chance to lower Special Defense by one stage.",
+      "battle": {
+        "source_index": 292,
+        "name": "AGATE_PRISM",
+        "type": "ROCK",
+        "power": 70,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "SPECIAL_DEFENSE_DOWN_HIT",
+        "effect_chance": 30,
+        "stat": "SPECIAL_DEFENSE",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_017",
+          "runtime_name": "BANDRAKE",
+          "level": 33
+        },
+        {
+          "species_id": "MN_322",
+          "runtime_name": "CLOISTERRA",
+          "level": 39
+        },
+        {
+          "species_id": "MN_347",
+          "runtime_name": "PENDULOP",
+          "level": 32
+        },
+        {
+          "species_id": "MN_204",
+          "runtime_name": "OBELURK",
+          "level": 40
+        },
+        {
+          "species_id": "MN_215",
+          "runtime_name": "TESSLARV",
+          "level": 26
+        }
+      ],
+      "trainer": {
+        "id": "MN_R09_T01",
+        "runtime_name": "BANDRAKE",
+        "replaces": "ANCIENTPOWER"
+      }
+    },
+    {
+      "id": "RICE_RIPPLE",
+      "display_name": "Rice Ripple",
+      "kind": "regional",
+      "category": "special",
+      "description": "Ripples draw wild rice stems into a ring around the foe. Their roots restore HP equal to half the damage dealt.",
+      "battle": {
+        "source_index": 293,
+        "name": "RICE_RIPPLE",
+        "type": "GRASS",
+        "power": 55,
+        "accuracy": 100,
+        "pp": 20,
+        "effect": "LEECH_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_014",
+          "runtime_name": "REEDRAFT",
+          "level": 26
+        },
+        {
+          "species_id": "MN_002",
+          "runtime_name": "SLIPPERINA",
+          "level": 22
+        },
+        {
+          "species_id": "MN_296",
+          "runtime_name": "RAKEHORN",
+          "level": 33
+        },
+        {
+          "species_id": "MN_149",
+          "runtime_name": "POTHOLLOW",
+          "level": 25
+        }
+      ],
+      "trainer": {
+        "id": "MN_FAIR_EXHIBITOR_11_TRAINER",
+        "runtime_name": "SLIPPERINA",
+        "replaces": "MEGA_DRAIN"
+      }
+    },
+    {
+      "id": "PORTAGE",
+      "display_name": "Portage",
+      "kind": "regional",
+      "category": "physical",
+      "description": "The user hoists a canoe of water and drives one shoulder forward. The lift has a 20% chance to raise its Attack by one stage.",
+      "battle": {
+        "source_index": 294,
+        "name": "PORTAGE",
+        "type": "FIGHTING",
+        "power": 70,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "ATTACK_UP_HIT",
+        "effect_chance": 20,
+        "stat": "ATTACK",
+        "amount": 1
+      },
+      "learners": [
+        {
+          "species_id": "MN_011",
+          "runtime_name": "PORTABEAU",
+          "level": 22
+        },
+        {
+          "species_id": "MN_117",
+          "runtime_name": "STEMBOLT",
+          "level": 30
+        },
+        {
+          "species_id": "MN_098",
+          "runtime_name": "BUNJANT",
+          "level": 32
+        },
+        {
+          "species_id": "MN_260",
+          "runtime_name": "TORROUT",
+          "level": 41
+        }
+      ],
+      "trainer": {
+        "id": "MN_R16_T06",
+        "runtime_name": "STEMBOLT",
+        "replaces": "KARATE_CHOP"
+      }
+    },
+    {
+      "id": "MILL_RUSH",
+      "display_name": "Mill Rush",
+      "kind": "regional",
+      "category": "special",
+      "description": "A spinning millstone whips up flour. A hit frees the user from binding moves and Leech Seed and clears Spikes from its side.",
+      "battle": {
+        "source_index": 295,
+        "name": "MILL_RUSH",
+        "type": "NORMAL",
+        "power": 55,
+        "accuracy": 100,
+        "pp": 20,
+        "effect": "RAPID_SPIN",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_029",
+          "runtime_name": "MILLIMP",
+          "level": 26
+        },
+        {
+          "species_id": "MN_316",
+          "runtime_name": "RONDIVE",
+          "level": 22
+        },
+        {
+          "species_id": "MN_144",
+          "runtime_name": "WINDHOPPER",
+          "level": 33
+        },
+        {
+          "species_id": "MN_046",
+          "runtime_name": "STACKAJACK",
+          "level": 33
+        }
+      ],
+      "trainer": {
+        "id": "MN_R09_T03",
+        "runtime_name": "MILLIMP",
+        "replaces": "RAPID_SPIN"
+      }
+    },
+    {
+      "id": "MIDWAY_POP",
+      "display_name": "Midway Pop",
+      "kind": "regional",
+      "category": "physical",
+      "description": "Hot kernels burst against the foe like popcorn on the fair midway. The sudden noise has a 30% chance to make the foe flinch.",
+      "battle": {
+        "source_index": 296,
+        "name": "MIDWAY_POP",
+        "type": "FIRE",
+        "power": 65,
+        "accuracy": 100,
+        "pp": 20,
+        "effect": "FLINCH_HIT",
+        "effect_chance": 30,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_231",
+          "runtime_name": "PUFFLARE",
+          "level": 26
+        },
+        {
+          "species_id": "MN_080",
+          "runtime_name": "SQUEAKURD",
+          "level": 30
+        },
+        {
+          "species_id": "MN_196",
+          "runtime_name": "CRUMCONE",
+          "level": 26
+        },
+        {
+          "species_id": "MN_078",
+          "runtime_name": "CASSEROGRE",
+          "level": 34
+        }
+      ],
+      "trainer": {
+        "id": "MN_GYM_1_REMATCH",
+        "runtime_name": "CASSEROGRE",
+        "replaces": "FLAMETHROWER"
+      }
+    },
+    {
+      "id": "SKATE_STOP",
+      "display_name": "Skate Stop",
+      "kind": "regional",
+      "category": "physical",
+      "description": "The user skids sideways, spraying a fan of ice shavings. The spray has a 50% chance to lower Speed by one stage.",
+      "battle": {
+        "source_index": 297,
+        "name": "SKATE_STOP",
+        "type": "ICE",
+        "power": 65,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "SPEED_DOWN_HIT",
+        "effect_chance": 50,
+        "stat": "SPEED",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_035",
+          "runtime_name": "SKATUFF",
+          "level": 25
+        },
+        {
+          "species_id": "MN_088",
+          "runtime_name": "PLOWZER",
+          "level": 40
+        },
+        {
+          "species_id": "MN_324",
+          "runtime_name": "HARESKIFT",
+          "level": 32
+        },
+        {
+          "species_id": "MN_343",
+          "runtime_name": "RIMEFOIL",
+          "level": 33
+        }
+      ],
+      "trainer": {
+        "id": "MN_R18_T03",
+        "runtime_name": "SKATUFF",
+        "replaces": "AURORA_BEAM"
+      }
+    },
+    {
+      "id": "WRECK_BELL",
+      "display_name": "Wreck Bell",
+      "kind": "regional",
+      "category": "physical",
+      "description": "A sunken freighter’s bell strikes the hull. Its shock wave has a 30% chance to lower Special Attack by one stage.",
+      "battle": {
+        "source_index": 298,
+        "name": "WRECK_BELL",
+        "type": "GHOST",
+        "power": 75,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "SPECIAL_ATTACK_DOWN_HIT",
+        "effect_chance": 30,
+        "stat": "SPECIAL_ATTACK",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_094",
+          "runtime_name": "WRECKQUIEM",
+          "level": 39
+        },
+        {
+          "species_id": "MN_048",
+          "runtime_name": "DOUBLEHEX",
+          "level": 44
+        },
+        {
+          "species_id": "MN_258",
+          "runtime_name": "CASTANAKE",
+          "level": 34
+        },
+        {
+          "species_id": "MN_318",
+          "runtime_name": "CRAPPELLER",
+          "level": 49
+        }
+      ],
+      "trainer": {
+        "id": "MN_LODE_CHIEF",
+        "runtime_name": "WRECKQUIEM",
+        "replaces": "SHADOW_BALL"
+      }
+    },
+    {
+      "id": "FALLS_VOLT",
+      "display_name": "Falls Volt",
+      "kind": "regional",
+      "category": "special",
+      "description": "Falling water spins a turbine and sends a charge through the spray. It has a 20% chance to paralyze the foe.",
+      "battle": {
+        "source_index": 299,
+        "name": "FALLS_VOLT",
+        "type": "ELECTRIC",
+        "power": 80,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "PARALYZE_HIT",
+        "effect_chance": 20,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_190",
+          "runtime_name": "DYNARILL",
+          "level": 37
+        },
+        {
+          "species_id": "MN_212",
+          "runtime_name": "PADDARRAY",
+          "level": 33
+        },
+        {
+          "species_id": "MN_076",
+          "runtime_name": "SPLITBEAM",
+          "level": 33
+        },
+        {
+          "species_id": "MN_150",
+          "runtime_name": "CANALARM",
+          "level": 32
+        }
+      ],
+      "trainer": {
+        "id": "MN_GYM_3_REMATCH",
+        "runtime_name": "CANALARM",
+        "replaces": "THUNDERBOLT"
+      }
+    },
+    {
+      "id": "IRON_RANGE",
+      "display_name": "Iron Range",
+      "kind": "regional",
+      "category": "physical",
+      "description": "Taconite pellets crash together into a ridge of ore. A coating of iron has a 20% chance to raise the user’s Defense by one stage.",
+      "battle": {
+        "source_index": 300,
+        "name": "IRON_RANGE",
+        "type": "STEEL",
+        "power": 85,
+        "accuracy": 100,
+        "pp": 10,
+        "effect": "DEFENSE_UP_HIT",
+        "effect_chance": 20,
+        "stat": "DEFENSE",
+        "amount": 1
+      },
+      "learners": [
+        {
+          "species_id": "MN_102",
+          "runtime_name": "PELLETANK",
+          "level": 44
+        },
+        {
+          "species_id": "MN_006",
+          "runtime_name": "MESABLAST",
+          "level": 46
+        },
+        {
+          "species_id": "MN_319",
+          "runtime_name": "VERDIGRIM",
+          "level": 38
+        },
+        {
+          "species_id": "MN_202",
+          "runtime_name": "PANOPLITE",
+          "level": 40
+        }
+      ],
+      "trainer": {
+        "id": "MN_LODE_ARC_INTAKE_CONTROL",
+        "runtime_name": "PELLETANK",
+        "replaces": "IRON_HEAD"
+      }
+    },
+    {
+      "id": "PRAIRIE_BEAT",
+      "display_name": "Prairie Beat",
+      "kind": "regional",
+      "category": "physical",
+      "description": "A stamping rhythm travels through the prairie sod. The foe takes one hit on each of two beats.",
+      "battle": {
+        "source_index": 301,
+        "name": "PRAIRIE_BEAT",
+        "type": "GROUND",
+        "power": 35,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "DOUBLE_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_105",
+          "runtime_name": "RUMBLEHIDE",
+          "level": 30
+        },
+        {
+          "species_id": "MN_114",
+          "runtime_name": "BOOMRUFF",
+          "level": 26
+        },
+        {
+          "species_id": "MN_095",
+          "runtime_name": "BABEHEMOTH",
+          "level": 32
+        },
+        {
+          "species_id": "MN_200",
+          "runtime_name": "VALORYTHM",
+          "level": 42
+        },
+        {
+          "species_id": "MN_118",
+          "runtime_name": "PRAIRION",
+          "level": 46
+        }
+      ],
+      "trainer": {
+        "id": "MN_R16_T07",
+        "runtime_name": "RUMBLEHIDE",
+        "replaces": "MAGNITUDE"
+      }
+    },
+    {
+      "id": "SILK_STITCH",
+      "display_name": "Silk Stitch",
+      "kind": "regional",
+      "category": "special",
+      "description": "A strand of silk stitches blades of grass around the foe. The tangle has a 50% chance to lower Speed by one stage.",
+      "battle": {
+        "source_index": 302,
+        "name": "SILK_STITCH",
+        "type": "BUG",
+        "power": 50,
+        "accuracy": 100,
+        "pp": 20,
+        "effect": "SPEED_DOWN_HIT",
+        "effect_chance": 50,
+        "stat": "SPEED",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_108",
+          "runtime_name": "SILKSOD",
+          "level": 17
+        },
+        {
+          "species_id": "MN_064",
+          "runtime_name": "HATCHRUSH",
+          "level": 22
+        },
+        {
+          "species_id": "MN_126",
+          "runtime_name": "FLOSSAIL",
+          "level": 26
+        },
+        {
+          "species_id": "MN_164",
+          "runtime_name": "MISPAIR",
+          "level": 25
+        }
+      ],
+      "trainer": {
+        "id": "MN_EXTRA_LEECH_MAINLAND_FLY_TIER",
+        "runtime_name": "HATCHRUSH",
+        "replaces": "SIGNAL_BEAM"
+      }
+    },
+    {
+      "id": "SKY_FERRY",
+      "display_name": "Sky Ferry",
+      "kind": "regional",
+      "category": "physical",
+      "description": "The user slips into a flock of migrating birds and surges ahead of the V. The attack has increased priority.",
+      "battle": {
+        "source_index": 303,
+        "name": "SKY_FERRY",
+        "type": "FLYING",
+        "power": 45,
+        "accuracy": 100,
+        "pp": 20,
+        "effect": "PRIORITY_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_135",
+          "runtime_name": "VANECHICK",
+          "level": 19
+        },
+        {
+          "species_id": "MN_338",
+          "runtime_name": "BANKWING",
+          "level": 32
+        },
+        {
+          "species_id": "MN_268",
+          "runtime_name": "DARTDUCK",
+          "level": 20
+        },
+        {
+          "species_id": "MN_175",
+          "runtime_name": "INVERVEIL",
+          "level": 36
+        }
+      ],
+      "trainer": {
+        "id": "MN_REED_RELAY",
+        "runtime_name": "VANECHICK",
+        "replaces": "WING_ATTACK"
+      }
+    },
+    {
+      "id": "SEICHE",
+      "display_name": "Seiche",
+      "kind": "regional",
+      "category": "special",
+      "description": "The whole lake rocks from shore to shore. One wave hits the foe on the way out and a second hits on the way back.",
+      "battle": {
+        "source_index": 304,
+        "name": "SEICHE",
+        "type": "WATER",
+        "power": 40,
+        "accuracy": 100,
+        "pp": 10,
+        "effect": "DOUBLE_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_041",
+          "runtime_name": "YODELOON",
+          "level": 32
+        },
+        {
+          "species_id": "MN_096",
+          "runtime_name": "KETTLURK",
+          "level": 39
+        },
+        {
+          "species_id": "MN_156",
+          "runtime_name": "CONTRAKETT",
+          "level": 46
+        },
+        {
+          "species_id": "MN_265",
+          "runtime_name": "MUSKETUNGE",
+          "level": 50
+        },
+        {
+          "species_id": "MN_052",
+          "runtime_name": "LEECHURGE",
+          "level": 34
+        },
+        {
+          "species_id": "MN_132",
+          "runtime_name": "LAKERNAUT",
+          "level": 40
+        }
+      ],
+      "trainer": {
+        "id": "MN_RIVER_FUN_UPSTREAM_DAWN",
+        "runtime_name": "YODELOON",
+        "replaces": "BUBBLEBEAM"
+      }
+    },
+    {
+      "id": "PEAT_LIGHT",
+      "display_name": "Peat Light",
+      "kind": "regional",
+      "category": "special",
+      "description": "Green flames creep through buried peat and flare beneath the foe. The fire has a 30% chance to burn.",
+      "battle": {
+        "source_index": 305,
+        "name": "PEAT_LIGHT",
+        "type": "FIRE",
+        "power": 65,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "BURN_HIT",
+        "effect_chance": 30,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_222",
+          "runtime_name": "SMOULDEN",
+          "level": 31
+        },
+        {
+          "species_id": "MN_026",
+          "runtime_name": "PITCHWICK",
+          "level": 33
+        },
+        {
+          "species_id": "MN_181",
+          "runtime_name": "BRINEBRAZE",
+          "level": 33
+        },
+        {
+          "species_id": "MN_075",
+          "runtime_name": "WICKIT",
+          "level": 25
+        }
+      ],
+      "trainer": {
+        "id": "MN_R09_T05",
+        "runtime_name": "PITCHWICK",
+        "replaces": "FLAME_WHEEL"
+      }
+    },
+    {
+      "id": "WHITEOUT",
+      "display_name": "Whiteout",
+      "kind": "regional",
+      "category": "special",
+      "description": "A wall of blowing snow erases the horizon. It has a 20% chance to lower accuracy by one stage.",
+      "battle": {
+        "source_index": 306,
+        "name": "WHITEOUT",
+        "type": "ICE",
+        "power": 75,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "ACCURACY_DOWN_HIT",
+        "effect_chance": 20,
+        "stat": "ACCURACY",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_341",
+          "runtime_name": "WHITEWHIRL",
+          "level": 44
+        },
+        {
+          "species_id": "MN_089",
+          "runtime_name": "LUTEBRISK",
+          "level": 32
+        },
+        {
+          "species_id": "MN_090",
+          "runtime_name": "SLUDGESKI",
+          "level": 26
+        },
+        {
+          "species_id": "MN_175",
+          "runtime_name": "INVERVEIL",
+          "level": 44
+        }
+      ],
+      "trainer": {
+        "id": "MN_EXTRA_FALLS_SKIER",
+        "runtime_name": "LUTEBRISK",
+        "replaces": "AURORA_BEAM"
+      }
+    },
+    {
+      "id": "TWINE_TOSS",
+      "display_name": "Twine Toss",
+      "kind": "regional",
+      "category": "physical",
+      "description": "A ball of twine unspools around the foe. Tightening loops trap it and deal damage over several turns.",
+      "battle": {
+        "source_index": 307,
+        "name": "TWINE_TOSS",
+        "type": "DRAGON",
+        "power": 55,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "TRAP_TARGET",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_137",
+          "runtime_name": "KNOTLET",
+          "level": 20
+        },
+        {
+          "species_id": "MN_183",
+          "runtime_name": "BARBELISK",
+          "level": 42
+        },
+        {
+          "species_id": "MN_346",
+          "runtime_name": "REVERTAIL",
+          "level": 38
+        },
+        {
+          "species_id": "MN_068",
+          "runtime_name": "TRAPNACK",
+          "level": 40
+        }
+      ],
+      "trainer": {
+        "id": "MN_GYM_6_REMATCH",
+        "runtime_name": "BARBELISK",
+        "replaces": "DRAGONBREATH"
+      }
+    },
+    {
+      "id": "SOUR_PRESS",
+      "display_name": "Sour Press",
+      "kind": "regional",
+      "category": "special",
+      "description": "The user presses fermented fruit into a jet of sour juice. It has a 40% chance to poison the foe.",
+      "battle": {
+        "source_index": 308,
+        "name": "SOUR_PRESS",
+        "type": "POISON",
+        "power": 70,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "POISON_HIT",
+        "effect_chance": 40,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_054",
+          "runtime_name": "CIDERMAW",
+          "level": 34
+        },
+        {
+          "species_id": "MN_328",
+          "runtime_name": "BITTERRY",
+          "level": 28
+        },
+        {
+          "species_id": "MN_084",
+          "runtime_name": "MUFFIEND",
+          "level": 38
+        },
+        {
+          "species_id": "MN_152",
+          "runtime_name": "PUPUMP",
+          "level": 40
+        }
+      ],
+      "trainer": {
+        "id": "MN_GYM_7_TRAINER_2",
+        "runtime_name": "CIDERMAW",
+        "replaces": "SLUDGE"
+      }
+    },
+    {
+      "id": "SUGAR_SURGE",
+      "display_name": "Sugar Surge",
+      "kind": "regional",
+      "category": "special",
+      "description": "A sugar beet draws an electric charge through its roots. The user regains HP equal to half the damage dealt.",
+      "battle": {
+        "source_index": 309,
+        "name": "SUGAR_SURGE",
+        "type": "ELECTRIC",
+        "power": 65,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "LEECH_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_219",
+          "runtime_name": "TAPACITOR",
+          "level": 29
+        },
+        {
+          "species_id": "MN_199",
+          "runtime_name": "CADENSET",
+          "level": 33
+        },
+        {
+          "species_id": "MN_046",
+          "runtime_name": "STACKAJACK",
+          "level": 39
+        },
+        {
+          "species_id": "MN_066",
+          "runtime_name": "SKEETEREX",
+          "level": 33
+        }
+      ],
+      "trainer": {
+        "id": "MN_R16_T04",
+        "runtime_name": "TAPACITOR",
+        "replaces": "SPARK"
+      }
+    },
+    {
+      "id": "NOTE_FOLD",
+      "display_name": "Note Fold",
+      "kind": "regional",
+      "category": "special",
+      "description": "A chain of sticky notes folds the foe’s thoughts out of order. It has a 30% chance to confuse the foe.",
+      "battle": {
+        "source_index": 310,
+        "name": "NOTE_FOLD",
+        "type": "PSYCHIC_TYPE",
+        "power": 65,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "CONFUSE_HIT",
+        "effect_chance": 30,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_187",
+          "runtime_name": "MEMOFOLD",
+          "level": 30
+        },
+        {
+          "species_id": "MN_216",
+          "runtime_name": "MOTHOSAIC",
+          "level": 36
+        },
+        {
+          "species_id": "MN_164",
+          "runtime_name": "MISPAIR",
+          "level": 34
+        }
+      ],
+      "trainer": {
+        "id": "MN_MOTHLIGHT_CAFE",
+        "runtime_name": "MOTHOSAIC",
+        "replaces": "CONFUSION"
+      }
+    },
+    {
+      "id": "NIGHT_CACHE",
+      "display_name": "Night Cache",
+      "kind": "regional",
+      "category": "physical",
+      "description": "The user slips a prize into a hidden cache. If empty-handed, it can steal the foe’s held item, except Mail.",
+      "battle": {
+        "source_index": 311,
+        "name": "NIGHT_CACHE",
+        "type": "DARK",
+        "power": 55,
+        "accuracy": 100,
+        "pp": 20,
+        "effect": "THIEF",
+        "effect_chance": 100,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_112",
+          "runtime_name": "FURROWBANK",
+          "level": 39
+        },
+        {
+          "species_id": "MN_308",
+          "runtime_name": "CROOKIT",
+          "level": 18
+        },
+        {
+          "species_id": "MN_136",
+          "runtime_name": "SILOHAWK",
+          "level": 33
+        },
+        {
+          "species_id": "MN_147",
+          "runtime_name": "CROWSCARE",
+          "level": 20
+        },
+        {
+          "species_id": "MN_084",
+          "runtime_name": "MUFFIEND",
+          "level": 33
+        }
+      ],
+      "trainer": {
+        "id": "MN_REED_STPAUL",
+        "runtime_name": "CROOKIT",
+        "replaces": "THIEF"
+      }
+    },
+    {
+      "id": "BOG_LANTERN",
+      "display_name": "Bog Lantern",
+      "kind": "regional",
+      "category": "special",
+      "description": "Marsh lights drift along the foe’s trail. Their glow guides this attack past changes to accuracy and evasion.",
+      "battle": {
+        "source_index": 312,
+        "name": "BOG_LANTERN",
+        "type": "GHOST",
+        "power": 65,
+        "accuracy": 100,
+        "pp": 20,
+        "effect": "ALWAYS_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_146",
+          "runtime_name": "HAULGEIST",
+          "level": 41
+        },
+        {
+          "species_id": "MN_140",
+          "runtime_name": "CHOIRBOG",
+          "level": 40
+        },
+        {
+          "species_id": "MN_327",
+          "runtime_name": "GLOAMOWL",
+          "level": 44
+        },
+        {
+          "species_id": "MN_313",
+          "runtime_name": "SHEDSTAG",
+          "level": 39
+        },
+        {
+          "species_id": "MN_223",
+          "runtime_name": "CINDERFEN",
+          "level": 45
+        }
+      ],
+      "trainer": {
+        "id": "MN_R13_T05",
+        "runtime_name": "GLOAMOWL",
+        "replaces": "NIGHT_SHADE"
+      }
+    },
+    {
+      "id": "DRIFTLESS",
+      "display_name": "Driftless",
+      "kind": "regional",
+      "category": "physical",
+      "description": "A limestone shelf gives way beneath the foe. The collapse has a 20% chance to lower Defense by one stage.",
+      "battle": {
+        "source_index": 313,
+        "name": "DRIFTLESS",
+        "type": "GROUND",
+        "power": 80,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "DEFENSE_DOWN_HIT",
+        "effect_chance": 20,
+        "stat": "DEFENSE",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_194",
+          "runtime_name": "KARSTALKER",
+          "level": 48
+        },
+        {
+          "species_id": "MN_330",
+          "runtime_name": "TALURSA",
+          "level": 38
+        },
+        {
+          "species_id": "MN_292",
+          "runtime_name": "BANKMAW",
+          "level": 38
+        },
+        {
+          "species_id": "MN_350",
+          "runtime_name": "RIFTMAUL",
+          "level": 38
+        },
+        {
+          "species_id": "MN_277",
+          "runtime_name": "KENSIGARD",
+          "level": 29
+        },
+        {
+          "species_id": "MN_344",
+          "runtime_name": "TACTUNNEL",
+          "level": 38
+        }
+      ],
+      "trainer": {
+        "id": "MN_R20_T03",
+        "runtime_name": "BANKMAW",
+        "replaces": "DIG"
+      }
+    },
+    {
+      "id": "COLD_SNAP",
+      "display_name": "Cold Snap",
+      "kind": "regional",
+      "category": "special",
+      "description": "Frost streaks across a window and cracks the instant it reaches the foe. The attack has increased priority.",
+      "battle": {
+        "source_index": 314,
+        "name": "COLD_SNAP",
+        "type": "ICE",
+        "power": 40,
+        "accuracy": 100,
+        "pp": 25,
+        "effect": "PRIORITY_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_275",
+          "runtime_name": "RIMEPELT",
+          "level": 22
+        },
+        {
+          "species_id": "MN_213",
+          "runtime_name": "CHISLET",
+          "level": 19
+        },
+        {
+          "species_id": "MN_119",
+          "runtime_name": "PASQUIB",
+          "level": 15
+        },
+        {
+          "species_id": "MN_261",
+          "runtime_name": "KEYPOUT",
+          "level": 20
+        }
+      ],
+      "trainer": {
+        "id": "MN_FAIR_EXHIBITOR_02_TRAINER",
+        "runtime_name": "CHISLET",
+        "replaces": "ICY_WIND"
+      }
+    },
+    {
+      "id": "PINECONE",
+      "display_name": "Pinecone",
+      "kind": "regional",
+      "category": "physical",
+      "description": "A red pine cone bursts open. Scales fly off in a spiral and strike two to five times.",
+      "battle": {
+        "source_index": 315,
+        "name": "PINECONE",
+        "type": "GRASS",
+        "power": 22,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "MULTI_HIT",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_025",
+          "runtime_name": "PINIT",
+          "level": 20
+        },
+        {
+          "species_id": "MN_299",
+          "runtime_name": "LATCHQUILL",
+          "level": 31
+        },
+        {
+          "species_id": "MN_294",
+          "runtime_name": "BURROOT",
+          "level": 32
+        },
+        {
+          "species_id": "MN_099",
+          "runtime_name": "VERGLOOM",
+          "level": 31
+        },
+        {
+          "species_id": "MN_313",
+          "runtime_name": "SHEDSTAG",
+          "level": 44
+        }
+      ],
+      "trainer": {
+        "id": "MN_RIVER_LOWER_PINE_KEEPER",
+        "runtime_name": "PINIT",
+        "replaces": "MEGA_DRAIN"
+      }
+    },
+    {
+      "id": "FAIR_RIBBON",
+      "display_name": "Fair Ribbon",
+      "kind": "regional",
+      "category": "special",
+      "description": "A blue ribbon curls around the foe and opens into a prize rosette. It has a 30% chance to lower Attack by one stage.",
+      "battle": {
+        "source_index": 316,
+        "name": "FAIR_RIBBON",
+        "type": "FAIRY",
+        "power": 80,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "ATTACK_DOWN_HIT",
+        "effect_chance": 30,
+        "stat": "ATTACK",
+        "amount": -1
+      },
+      "learners": [
+        {
+          "species_id": "MN_214",
+          "runtime_name": "BUTTERMUSE",
+          "level": 40
+        },
+        {
+          "species_id": "MN_165",
+          "runtime_name": "SHAWLTER",
+          "level": 44
+        },
+        {
+          "species_id": "MN_346",
+          "runtime_name": "REVERTAIL",
+          "level": 44
+        },
+        {
+          "species_id": "MN_003",
+          "runtime_name": "CYPRIELLE",
+          "level": 42
+        }
+      ],
+      "trainer": {
+        "id": "MN_GYM_8_TRAINER_2",
+        "runtime_name": "BUTTERMUSE",
+        "replaces": "DAZZLING_GLEAM"
+      }
+    },
+    {
+      "id": "AURORA_DOME",
+      "display_name": "Aurora Dome",
+      "kind": "regional",
+      "category": "status",
+      "description": "Curtains of northern light close over the user, raising its Special Defense by two stages.",
+      "battle": {
+        "source_index": 317,
+        "name": "AURORA_DOME",
+        "type": "PSYCHIC_TYPE",
+        "power": 0,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "SPECIAL_DEFENSE_UP_2",
+        "effect_chance": 0,
+        "stat": "SPECIAL_DEFENSE",
+        "amount": 2
+      },
+      "learners": [
+        {
+          "species_id": "MN_038",
+          "runtime_name": "AURORILL",
+          "level": 33
+        },
+        {
+          "species_id": "MN_336",
+          "runtime_name": "NOCTECTOR",
+          "level": 44
+        },
+        {
+          "species_id": "MN_018",
+          "runtime_name": "FORTIGARD",
+          "level": 46
+        },
+        {
+          "species_id": "MN_276",
+          "runtime_name": "BOREALYNX",
+          "level": 42
+        }
+      ],
+      "trainer": {
+        "id": "MN_DULUTH_X_T06",
+        "runtime_name": "AURORILL",
+        "replaces": "SAFEGUARD"
+      }
+    },
+    {
+      "id": "HIVE_PATCH",
+      "display_name": "Hive Patch",
+      "kind": "regional",
+      "category": "status",
+      "description": "The user seals its wounds with a patch of warm honeycomb. It restores half its maximum HP.",
+      "battle": {
+        "source_index": 318,
+        "name": "HIVE_PATCH",
+        "type": "BUG",
+        "power": 0,
+        "accuracy": 100,
+        "pp": 10,
+        "effect": "HEAL",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_023",
+          "runtime_name": "PATCHEBEE",
+          "level": 24
+        },
+        {
+          "species_id": "MN_242",
+          "runtime_name": "BARRICANT",
+          "level": 36
+        },
+        {
+          "species_id": "MN_068",
+          "runtime_name": "TRAPNACK",
+          "level": 44
+        },
+        {
+          "species_id": "MN_216",
+          "runtime_name": "MOTHOSAIC",
+          "level": 40
+        }
+      ],
+      "trainer": {
+        "id": "MN_R16_T08",
+        "runtime_name": "PATCHEBEE",
+        "replaces": "HARDEN"
+      }
+    },
+    {
+      "id": "ICE_ROAD",
+      "display_name": "Ice Road",
+      "kind": "regional",
+      "category": "status",
+      "description": "A path freezes across the lake. Gliding over the smooth ice raises the user’s Speed by two stages.",
+      "battle": {
+        "source_index": 319,
+        "name": "ICE_ROAD",
+        "type": "ICE",
+        "power": 0,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "SPEED_UP_2",
+        "effect_chance": 0,
+        "stat": "SPEED",
+        "amount": 2
+      },
+      "learners": [
+        {
+          "species_id": "MN_036",
+          "runtime_name": "GOALOSSUS",
+          "level": 46
+        },
+        {
+          "species_id": "MN_130",
+          "runtime_name": "RIMEGUARD",
+          "level": 50
+        },
+        {
+          "species_id": "MN_088",
+          "runtime_name": "PLOWZER",
+          "level": 44
+        },
+        {
+          "species_id": "MN_262",
+          "runtime_name": "LATCHUSK",
+          "level": 33
+        }
+      ],
+      "trainer": {
+        "id": "MN_ICE_SKIER_ELSA",
+        "runtime_name": "PLOWZER",
+        "replaces": "HAZE"
+      }
+    },
+    {
+      "id": "LOG_JAM",
+      "display_name": "Log Jam",
+      "kind": "regional",
+      "category": "status",
+      "description": "The user wedges fallen timber into a dam and braces against it, raising its Defense by two stages.",
+      "battle": {
+        "source_index": 320,
+        "name": "LOG_JAM",
+        "type": "GRASS",
+        "power": 0,
+        "accuracy": 100,
+        "pp": 15,
+        "effect": "DEFENSE_UP_2",
+        "effect_chance": 0,
+        "stat": "DEFENSE",
+        "amount": 2
+      },
+      "learners": [
+        {
+          "species_id": "MN_050",
+          "runtime_name": "CASTOROAR",
+          "level": 40
+        },
+        {
+          "species_id": "MN_012",
+          "runtime_name": "VOYAGEAR",
+          "level": 42
+        },
+        {
+          "species_id": "MN_294",
+          "runtime_name": "BURROOT",
+          "level": 36
+        },
+        {
+          "species_id": "MN_297",
+          "runtime_name": "MARSHRACK",
+          "level": 43
+        }
+      ],
+      "trainer": {
+        "id": "MN_R11_T08",
+        "runtime_name": "BURROOT",
+        "replaces": "GROWTH"
+      }
+    },
+    {
+      "id": "THAW_SONG",
+      "display_name": "Thaw Song",
+      "kind": "regional",
+      "category": "status",
+      "description": "Melting icicles chime in time with the user’s song. The sound cures status ailments across the party.",
+      "battle": {
+        "source_index": 321,
+        "name": "THAW_SONG",
+        "type": "FAIRY",
+        "power": 0,
+        "accuracy": 100,
+        "pp": 5,
+        "effect": "HEAL_BELL",
+        "effect_chance": 0,
+        "stat": null,
+        "amount": null
+      },
+      "learners": [
+        {
+          "species_id": "MN_120",
+          "runtime_name": "THAWBONNET",
+          "level": 33
+        },
+        {
+          "species_id": "MN_042",
+          "runtime_name": "REVERLOON",
+          "level": 46
+        },
+        {
+          "species_id": "MN_333",
+          "runtime_name": "WAYWOLF",
+          "level": 44
+        },
+        {
+          "species_id": "MN_341",
+          "runtime_name": "WHITEWHIRL",
+          "level": 50
+        }
+      ],
+      "trainer": {
+        "id": "MN_GYM_8_REMATCH",
+        "runtime_name": "WHITEWHIRL",
+        "replaces": "HAZE"
+      }
+    }
+  ]
+}

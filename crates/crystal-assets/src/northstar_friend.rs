@@ -30,6 +30,21 @@ pub const BEACON: &str = "northstar-beacon-v7";
 /// Campaign marker for the battle, field and investigation revision of Beacon.
 pub const POLISH: &str = "northstar-polish-v1";
 
+/// Campaign marker for the regional move catalog and choreography revision.
+pub const LAKECOUNTRY: &str = "lakecountry-moves-v1";
+
+/// Polish archive and content hashes, standard followed by hosted.
+pub const POLISH_PAIR: [(&str, &str); 2] = [
+    (
+        "2aed5b550978cf0c2a2657e17e54557795cf832ea3d5e67e60b8c279b7658465",
+        "2b4590c72f41115483ce15439a15999965400103b745c678c70262bc7f0bff1e",
+    ),
+    (
+        "76b35964f65275a9cb4635070f863c54e4f6ea55cf4d47e6a7457f7cc316b82c",
+        "6a5c4fd95eef8b01004bd3e35263f9f6a8bccc79a4ceec60ae3d85c62af48f97",
+    ),
+];
+
 /// Seventh Beacon edition archive and content hashes, standard followed by hosted.
 pub const BEACON_V7_PAIR: [(&str, &str); 2] = [
     (

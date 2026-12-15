@@ -16,6 +16,7 @@ pub(super) fn load(root: &Path, moves: &BTreeMap<String, Move>) -> Result<Value>
         "starter-signature-moves.json",
         "northstar-moves.json",
         "lakelight-moves.json",
+        "lakecountry-moves.json",
     ] {
         let path = root.join(filename);
         if path.try_exists()? {
@@ -193,12 +194,12 @@ pub(super) fn animation_cards(
     catalog: &Value,
     members: &[(&Value, &Value)],
     base: &str,
-    kind: Option<&str>,
+    kinds: &[&str],
     learned: Option<&[(String, String)]>,
 ) -> String {
     array(&catalog["moves"])
         .iter()
-        .filter(|entry| kind.is_none_or(|kind| string(&entry["kind"]) == kind))
+        .filter(|entry| kinds.is_empty() || kinds.contains(&string(&entry["kind"])))
         .filter(|entry| learned.is_none_or(|moves| moves.iter().any(|(_, id)| id == string(&entry["id"]))))
         .map(|entry| {
             let move_id = string(&entry["id"]);
@@ -206,9 +207,11 @@ pub(super) fn animation_cards(
             let name = esc(string(&entry["display_name"]));
             let animation = format!("{base}/animations/{id}");
             let battle = &entry["battle"];
-            let signature = string(&entry["kind"]) == "signature";
-            let card_class = if signature { "signature-card" } else { "imported-animation-card" };
-            let label = if signature { "SIGNATURE MOVE" } else { "IMPORTED MOVE" };
+            let (card_class, label) = match string(&entry["kind"]) {
+                "signature" => ("signature-card", "SIGNATURE MOVE"),
+                "regional" => ("regional-animation-card", "MINNESOTA MOVE"),
+                _ => ("imported-animation-card", "IMPORTED MOVE"),
+            };
             let learning = learned.map(|moves| {
                 let methods = moves.iter().filter(|(_, id)| id == move_id).map(|(method, _)| esc(method)).collect::<Vec<_>>().join(" · ");
                 format!("<p class=\"move-learning\"><span class=\"eyebrow\">THIS POKÉMON</span> {methods}</p>")
@@ -283,13 +286,13 @@ mod tests {
             ("Lv. 16".into(), "FAIRY_WIND".into()),
             ("Inherited".into(), "FAIRY_WIND".into()),
         ];
-        let html = animation_cards(&catalog, &[], "/pokedex", None, Some(&learned));
+        let html = animation_cards(&catalog, &[], "/pokedex", &[], Some(&learned));
         assert!(html.contains("imported-animation-card"));
         assert!(html.contains("Lv. 16 · Inherited"));
         assert!(html.contains("data-move-id=\"FAIRY_WIND\""));
         assert!(!html.contains("bog_siphon"));
-        assert!(animation_cards(&catalog, &[], "/pokedex", None, Some(&[])).is_empty());
-        let signatures = animation_cards(&catalog, &[], "/pokedex", Some("signature"), None);
+        assert!(animation_cards(&catalog, &[], "/pokedex", &[], Some(&[])).is_empty());
+        let signatures = animation_cards(&catalog, &[], "/pokedex", &["signature"], None);
         assert!(signatures.contains("bog_siphon"));
         assert!(!signatures.contains("fairy_wind"));
     }

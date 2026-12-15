@@ -869,7 +869,7 @@ fn main() -> Result<()> {
                     .cloned()
                     .collect::<Vec<_>>();
                 let cards =
-                    web_moves::animation_cards(&move_catalog, &members, base, None, Some(&learned));
+                    web_moves::animation_cards(&move_catalog, &members, base, &[], Some(&learned));
                 if cards.is_empty() {
                     String::new()
                 } else {
@@ -908,7 +908,7 @@ fn main() -> Result<()> {
                         &move_catalog,
                         active_members,
                         base,
-                        Some("signature"),
+                        &["signature", "regional"],
                         None,
                     ),
                 ),
@@ -922,7 +922,7 @@ fn main() -> Result<()> {
                         &move_catalog,
                         active_members,
                         base,
-                        Some("imported"),
+                        &["imported"],
                         None,
                     ),
                 ),

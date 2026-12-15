@@ -455,6 +455,25 @@ fn main() -> Result<()> {
         );
         extensions.moves.extend(supplement.moves);
     }
+    if data.moves.contains_key("AGATE_PRISM") {
+        let supplement: Extensions = read(&root.join("lakecountry-moves.json"))?;
+        ensure!(
+            supplement
+                .moves
+                .iter()
+                .map(|entry| entry.battle.source_index)
+                .eq(292..=321)
+                && supplement.moves.iter().all(|entry| {
+                    !entry.learners.is_empty()
+                        && entry.learners.iter().all(|learner| {
+                            learner.national_number.is_none()
+                                && active_names.contains(&learner.runtime_name)
+                        })
+                }),
+            "incomplete Lake Country moves or inactive learners"
+        );
+        extensions.moves.extend(supplement.moves);
+    }
     let names: BTreeMap<_, _> = roster
         .families
         .iter()

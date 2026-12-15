@@ -274,6 +274,30 @@ fn daybreak_resumes_screen_door_morning_at_home_with_pending_audio() -> Result<(
 }
 
 #[test]
+#[ignore = "requires matching CRYSTAL_POLISH_TARGET and CRYSTAL_LAKECOUNTRY_PACK archives"]
+fn lakecountry_imports_polish_party_without_reteaching_moves() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_POLISH_TARGET")?;
+    let (assets, target) = load("CRYSTAL_LAKECOUNTRY_PACK")?;
+    check_sources(&parent, &target)?;
+    let mut state = desktop_checkpoint(&parent)?;
+    let mut partner = parent
+        .data()
+        .create_pokemon("GOALOSSUS", 43, Default::default())?;
+    let old_move = partner
+        .moves
+        .iter_mut()
+        .find(|slot| slot.name == "BANK_SHOT")
+        .context("missing prior signature")?;
+    old_move.current_pp -= 1;
+    assert!(state.storage.party.add_pokemon(partner));
+    state.sync_party_from_storage();
+    let resumed =
+        copy_music_checkpoint(&parent, assets, target, state, "MUSIC_MN_SCREEN_DOOR", None)?;
+    check_desktop_resume(&resumed);
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires matching NORTHSTAR_PREVIOUS_PACK and CRYSTAL_POLISH_TARGET archives"]
 fn polish_imports_desktop_checkpoint() -> Result<()> {
     let (_, parent) = load("NORTHSTAR_PREVIOUS_PACK")?;

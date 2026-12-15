@@ -107,8 +107,13 @@ const starterAdditions = catalog.moves.filter(move => ['RIMEBRAND', 'PADDLE_SWEE
 assert.ok(starterAdditions.length === 0 || starterAdditions.length === 2, 'starter signatures must be published together');
 const regionalAdditions = catalog.moves.filter(move => move.battle.source_index >= 273);
 if (regionalAdditions.length) {
- const supplement = JSON.parse(fs.readFileSync('planning/minnesota/pokemon/northstar-moves.json', 'utf8'));
- assert.deepEqual(regionalAdditions, supplement.moves);
+ const expected = [];
+ for (const [first, name] of [[273, 'northstar'], [280, 'lakelight'], [292, 'lakecountry']]) {
+  if (regionalAdditions.at(-1).battle.source_index < first) break;
+  const supplement = JSON.parse(fs.readFileSync(`planning/minnesota/pokemon/${name}-moves.json`, 'utf8'));
+  expected.push(...supplement.moves);
+ }
+ assert.deepEqual(regionalAdditions, expected);
  assert.equal(starterAdditions.length, 2);
 }
 assert.equal(catalog.moves.length, 19 + starterAdditions.length + regionalAdditions.length);
@@ -540,7 +545,8 @@ for (const [id, category, power, effect] of [
  assert.equal(move.battle.effect, effect);
 }
 const movePage = page('moves.html'); const md = movePage.window.document;
-assert.equal(md.querySelectorAll('.signature-card').length, 5 + starterAdditions.length + regionalAdditions.length);
+assert.equal(md.querySelectorAll('.signature-card').length, catalog.moves.filter(move => move.kind === 'signature').length);
+assert.equal(md.querySelectorAll('.regional-animation-card').length, catalog.moves.filter(move => move.kind === 'regional').length);
 assert.equal(md.querySelectorAll('.imported-animation-card').length, 14);
 assert.equal(md.querySelectorAll('.move-animation-card').length, catalog.moves.length);
 assert.equal(md.querySelectorAll('.move-index a').length, catalog.moves.length);

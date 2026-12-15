@@ -1,5 +1,68 @@
 # Northwoods roster balance
 
+## Lake Country moves
+
+The [30 Lake Country moves](lakecountry-moves.json) cover all 18 types and
+all 99 active Minnesota families. There are 128 new level-up lessons for
+117 species. Each lesson falls between the levels at which that Pokémon
+evolves into and out of its current form, leaving existing lessons intact.
+
+Each starter line gets a new attack at level 22. Slipperina can recover HP
+with Rice Ripple, Portabeau can build Attack with Portage, and Rimepelt
+can finish off faster foes with Cold Snap. At 42, Cyprielle can weaken
+physical attackers with Fair Ribbon, Voyagear can fortify its Defense with
+Log Jam, and Borealynx can shore up its Special Defense with Aurora Dome.
+The level-36 signatures remain available.
+
+All moves have 100 base accuracy. Power is per hit. Levels refer to the
+form listed, so plan ahead for moves like Silk Stitch, which Silksod
+learns five levels before evolving into Dakotaskip.
+
+### Physical attacks
+
+| Move | Type | Power | PP | Effect | Learners and levels |
+| --- | --- | ---: | ---: | --- | --- |
+| Driftless | Ground | 80 | 15 | 20% chance to lower Defense | Kensigard 29, Talursa 38, Bankmaw 38, Riftmaul 38, Tactunnel 38, Karstalker 48 |
+| Iron Range | Steel | 85 | 10 | 20% chance to raise the user’s Defense | Verdigrim 38, Panoplite 40, Pelletank 44, Mesablast 46 |
+| Midway Pop | Fire | 65 | 20 | 30% chance to make the foe flinch | Pufflare 26, Crumcone 26, Squeakurd 30, Casserogre 34 |
+| Night Cache | Dark | 55 | 20 | Can steal an item if the user holds nothing | Crookit 18, Crowscare 20, Silohawk 33, Muffiend 33, Furrowbank 39 |
+| Pinecone | Grass | 22 | 15 | Hits two to five times | Pinit 20, Latchquill 31, Vergloom 31, Burroot 32, Shedstag 44 |
+| Portage | Fighting | 70 | 15 | 20% chance to raise the user’s Attack | Portabeau 22, Stembolt 30, Bunjant 32, Torrout 41 |
+| Prairie Beat | Ground | 35 | 15 | Hits twice | Boomruff 26, Rumblehide 30, Babehemoth 32, Valorythm 42, Prairion 46 |
+| Skate Stop | Ice | 65 | 15 | 50% chance to lower Speed | Skatuff 25, Hareskift 32, Rimefoil 33, Plowzer 40 |
+| Sky Ferry | Flying | 45 | 20 | Increased priority | Vanechick 19, Dartduck 20, Bankwing 32, Inverveil 36 |
+| Twine Toss | Dragon | 55 | 15 | Traps the foe for two to five turns | Knotlet 20, Revertail 38, Trapnack 40, Barbelisk 42 |
+| Wreck Bell | Ghost | 75 | 15 | 30% chance to lower Special Attack | Castanake 34, Wreckquiem 39, Doublehex 44, Crappeller 49 |
+
+### Special attacks
+
+| Move | Type | Power | PP | Effect | Learners and levels |
+| --- | --- | ---: | ---: | --- | --- |
+| Agate Prism | Rock | 70 | 15 | 30% chance to lower Special Defense | Tesslarv 26, Pendulop 32, Bandrake 33, Cloisterra 39, Obelurk 40 |
+| Bog Lantern | Ghost | 65 | 20 | Ignores accuracy and evasion | Shedstag 39, Choirbog 40, Haulgeist 41, Gloamowl 44, Cinderfen 45 |
+| Cold Snap | Ice | 40 | 25 | Increased priority | Pasquib 15, Chislet 19, Keypout 20, Rimepelt 22 |
+| Fair Ribbon | Fairy | 80 | 15 | 30% chance to lower Attack | Buttermuse 40, Cyprielle 42, Shawlter 44, Revertail 44 |
+| Falls Volt | Electric | 80 | 15 | 20% chance to paralyze | Canalarm 32, Paddarray 33, Splitbeam 33, Dynarill 37 |
+| Mill Rush | Normal | 55 | 20 | Clears binding moves, Leech Seed and Spikes on the user’s side | Rondive 22, Millimp 26, Windhopper 33, Stackajack 33 |
+| Note Fold | Psychic | 65 | 15 | 30% chance to confuse | Memofold 30, Mispair 34, Mothosaic 36 |
+| Peat Light | Fire | 65 | 15 | 30% chance to burn | Wickit 25, Smoulden 31, Pitchwick 33, Brinebraze 33 |
+| Rice Ripple | Grass | 55 | 20 | Restores half the damage dealt as HP | Slipperina 22, Pothollow 25, Reedraft 26, Rakehorn 33 |
+| Seiche | Water | 40 | 10 | Hits twice | Yodeloon 32, Leechurge 34, Kettlurk 39, Lakernaut 40, Contrakett 46, Musketunge 50 |
+| Silk Stitch | Bug | 50 | 20 | 50% chance to lower Speed | Silksod 17, Hatchrush 22, Mispair 25, Flossail 26 |
+| Sour Press | Poison | 70 | 15 | 40% chance to poison | Bitterry 28, Cidermaw 34, Muffiend 38, Pupump 40 |
+| Sugar Surge | Electric | 65 | 15 | Restores half the damage dealt as HP | Tapacitor 29, Cadenset 33, Skeeterex 33, Stackajack 39 |
+| Whiteout | Ice | 75 | 15 | 20% chance to lower accuracy | Sludgeski 26, Lutebrisk 32, Whitewhirl 44, Inverveil 44 |
+
+### Status moves
+
+| Move | Type | PP | Effect | Learners and levels |
+| --- | --- | ---: | --- | --- |
+| Aurora Dome | Psychic | 15 | Raises Special Defense by two stages | Aurorill 33, Borealynx 42, Noctector 44, Fortigard 46 |
+| Hive Patch | Bug | 10 | Restores half the user’s maximum HP | Patchebee 24, Barricant 36, Mothosaic 40, Trapnack 44 |
+| Ice Road | Ice | 15 | Raises Speed by two stages | Latchusk 33, Plowzer 44, Goalossus 46, Rimeguard 50 |
+| Log Jam | Grass | 15 | Raises Defense by two stages | Burroot 36, Castoroar 40, Voyagear 42, Marshrack 43 |
+| Thaw Song | Fairy | 5 | Cures status ailments across the party | Thawbonnet 33, Waywolf 44, Reverloon 46, Whitewhirl 50 |
+
 ## Lakelight signatures
 
 Each [signature](lakelight-moves.json) belongs to one active Minnesota

@@ -3018,10 +3018,21 @@ fn lake_shiny_model_matches_the_pack_forced_shiny_object_and_rejects_replacement
 }
 
 fn render_pc_audit_canvas(world: &mut World, images: &Assets<Image>, label: &str) -> image::RgbaImage {
+    render_pc_audit_canvas_at_scale(world, images, label, 1.0)
+}
+
+// For native captures, rasterize directly at the requested pixel scale.
+// Sprite rectangles still refer to the original unscaled texture.
+fn render_pc_audit_canvas_at_scale(
+    world: &mut World,
+    images: &Assets<Image>,
+    label: &str,
+    scale: f32,
+) -> image::RgbaImage {
         let mut query = world.query::<(&Sprite, &Transform)>();
         let mut sprites = query.iter(&world).collect::<Vec<_>>();
         sprites.sort_by(|a, b| a.1.translation.z.total_cmp(&b.1.translation.z));
-        let mut canvas = image::RgbaImage::new(PLAYFIELD_WIDTH as u32, PLAYFIELD_HEIGHT as u32);
+        let mut canvas = image::RgbaImage::new((PLAYFIELD_WIDTH * scale) as u32, (PLAYFIELD_HEIGHT * scale) as u32);
         for (sprite, transform) in sprites {
             let handle = &sprite.image;
             let size = sprite.custom_size.expect("explicit sprite size");
@@ -3052,9 +3063,9 @@ fn render_pc_audit_canvas(world: &mut World, images: &Assets<Image>, label: &str
             }
             if sprite.flip_x { image::imageops::flip_horizontal_in_place(&mut raster); }
             if sprite.flip_y { image::imageops::flip_vertical_in_place(&mut raster); }
-            let scaled = image::imageops::resize(&raster, size.x as u32, size.y as u32,
+            let scaled = image::imageops::resize(&raster, (size.x * scale) as u32, (size.y * scale) as u32,
                 image::imageops::FilterType::Nearest);
-            image::imageops::overlay(&mut canvas, &scaled, left.round() as i64, top.round() as i64);
+            image::imageops::overlay(&mut canvas, &scaled, (left * scale).round() as i64, (top * scale).round() as i64);
         }
     canvas
 }

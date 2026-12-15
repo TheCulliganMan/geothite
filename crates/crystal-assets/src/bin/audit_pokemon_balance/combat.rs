@@ -185,10 +185,8 @@ impl CombatReview {
         // every new lesson in its own turn at the level it is actually earned.
         if self.data.moves.contains_key("GALE_ARC") {
             for lesson in &self.data.learnsets[&name] {
-                if (273..=279).contains(&self.data.moves[&lesson.1].source_index)
-                    || crystal_assets::LAKELIGHT_MOVES.contains(&lesson.1.as_str())
-                    || lesson.1 == "TIP_UP_STRIKE"
-                {
+                let technique = &self.data.moves[&lesson.1];
+                if technique.source_index >= 273 || lesson.1 == "TIP_UP_STRIKE" {
                     let departure = profile.evolution.as_ref().map_or(100, |e| e.level);
                     ensure!(
                         (arrival..=departure).contains(&lesson.0)
@@ -197,7 +195,11 @@ impl CombatReview {
                         lesson.1,
                         lesson.0
                     );
-                    trials.push((lesson.0, Some(lesson.1.as_str())));
+                    // Support moves have separate effect tests. Only attacks
+                    // can satisfy a damage trial or the repeatable attack floor.
+                    if technique.power > 0 {
+                        trials.push((lesson.0, Some(lesson.1.as_str())));
+                    }
                 }
             }
         }
@@ -206,8 +208,10 @@ impl CombatReview {
                 .iter()
                 .filter(|(name, at)| {
                     **at <= level
-                        && required.is_none_or(|id| id == name.as_str())
-                        && reliable(&self.data.moves[*name])
+                        && required.map_or_else(
+                            || reliable(&self.data.moves[*name]),
+                            |id| id == name.as_str(),
+                        )
                 })
                 .collect();
             candidates.sort_by(|(left, _), (right, _)| {

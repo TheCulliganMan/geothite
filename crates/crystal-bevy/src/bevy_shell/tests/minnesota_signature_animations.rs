@@ -30,6 +30,7 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
     shell.visible_move_audio_wait = None;
     shell.battle_fainted_hud = [false; 2];
     let base_snapshot = shell.shell.snapshot().expect("battle snapshot");
+    let lakecountry = base_snapshot.moves.len() == 321;
     let selection = northwoods_animation_selection(
         std::env::var("NORTHWOODS_ANIMATION_MOVES").ok().as_deref(),
         base_snapshot.moves.len(),
@@ -70,15 +71,23 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
             } else {
                 50
             };
-            (
-                id,
-                northwoods_animation_actor(shell.runtime.data(), id, level),
-                level,
-            )
+            let data = shell.runtime.data();
+            let actor = northwoods_animation_actor(data, id, level);
+            let level = if lakecountry {
+                data.learnsets[&actor]
+                    .iter()
+                    .find(|row| row.1 == id)
+                    .expect("earned move")
+                    .0
+            } else {
+                level
+            };
+            (id, actor, level)
         })
         .collect::<Vec<_>>();
     let mut fingerprints = std::collections::BTreeSet::new();
     for (move_id, actor, actor_level) in actors {
+        let targets_user = shell.runtime.data().moves[move_id].power == 0;
         let (label, duration, sounds, cries, objects, effects) =
             visible_move_animation_definition(&base_snapshot, move_id, 0)
                 .expect("signature must resolve through the production move table");
@@ -92,6 +101,7 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                 || crystal_assets::minnesota_signature_animations::NORTHSTAR_MOVES
                     .contains(&move_id)
                 || crystal_assets::LAKELIGHT_MOVES.contains(&move_id)
+                || crystal_assets::lakecountry_animations::NEW_MOVES.contains(&move_id)
             {
                 crystal_assets::minnesota_signature_animations::animation_label(move_id)
             } else {
@@ -112,6 +122,20 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
             assert!(objects.iter().any(|event| event.frame == sounds[1].0
                 && matches!(&event.command, VisibleMoveObjectCommand::Spawn { object_id, .. }
                     if object_id == "BATTLE_ANIM_OBJ_HIT_YFIX")));
+        } else if lakecountry {
+            assert_eq!(effects.len(), 1, "{move_id}: battler windup");
+            assert!(
+                effects[0]
+                    .effect_id
+                    .starts_with("BATTLE_BG_EFFECT_NORTHSTAR_")
+            );
+            assert_eq!(sounds.len(), 2);
+            let hit = objects.iter().any(|event| {
+                event.frame == sounds[1].0
+                    && matches!(&event.command, VisibleMoveObjectCommand::Spawn { object_id, .. }
+                    if object_id == "BATTLE_ANIM_OBJ_HIT_YFIX")
+            });
+            assert_eq!(hit, shell.runtime.data().moves[move_id].power > 0);
         } else {
             assert!(
                 effects.is_empty(),
@@ -343,13 +367,9 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                             "a GBC object has three visible inks"
                         );
                     }
-                    let effect_only = render_pc_audit_canvas(&mut world, &images, move_id);
-                    let effect_only = image::imageops::resize(
-                        &effect_only,
-                        160,
-                        144,
-                        image::imageops::FilterType::Nearest,
-                    );
+                    let scale = SOURCE_TILE_SIZE as f32 / TILE_SIZE;
+                    let effect_only =
+                        render_pc_audit_canvas_at_scale(&mut world, &images, move_id, scale);
                     effect_fingerprint.update(effect_only.as_raw());
                     unique_effect_frames
                         .insert(sha2::Sha256::digest(effect_only.as_raw()).to_vec());
@@ -358,7 +378,7 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                     for (x, y, pixel) in effect_only.enumerate_pixels() {
                         if pixel[3] != 0 {
                             activity += 1;
-                            let target = if player_move {
+                            let target = if player_move != targets_user {
                                 (132_i32, 55_i32)
                             } else {
                                 (48_i32, 88_i32)
@@ -389,13 +409,8 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                         );
                     }
                     queue.apply(&mut world);
-                    let full = render_pc_audit_canvas(&mut world, &images, move_id);
-                    let mut native = image::imageops::resize(
-                        &full,
-                        160,
-                        144,
-                        image::imageops::FilterType::Nearest,
-                    );
+                    let mut native =
+                        render_pc_audit_canvas_at_scale(&mut world, &images, move_id, scale);
                     for pixel in native.pixels_mut() {
                         assert!(
                             pixel[3] == 0 || pixel[3] == 255,
@@ -431,6 +446,16 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                     unique_frames.len() >= 6,
                     "{move_id} must visibly progress through authored poses"
                 );
+                if lakecountry {
+                    assert!(
+                        unique_effect_frames.len() >= 24,
+                        "{move_id}: stalled choreography"
+                    );
+                    assert!(
+                        contact_scores.iter().any(|&(contact, _)| contact > 50),
+                        "{move_id}: no visible contact at the intended battler"
+                    );
+                }
                 assert!(
                     rendered.first() == rendered.last(),
                     "{move_id}: object cleanup must restore exact initial battle layers"
@@ -522,11 +547,17 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                     contacts
                         .save(parent.join(format!("{variant}-contact-strip.png")))
                         .expect("retain contact poses");
+                    let data = shell.runtime.data();
+                    let mov = &data.moves[move_id];
                     std::fs::write(
                         parent.join(format!("{variant}-keyframes.json")),
                         serde_json::to_vec_pretty(
                             &serde_json::json!({"move_id":move_id,"variant":variant,
                             "pack_hash":shell.runtime.pack_identity().content_hash,
+                            "actor":actor, "level":actor_level, "type":mov.move_type,
+                            "category":data.type_categories.moves[move_id],
+                            "power":mov.power,"pp":mov.pp,"accuracy":mov.accuracy,
+                            "name":data.move_names[usize::from(mov.source_index)-1],
                             "cues":sounds.iter().map(|(frame, sound)| (*frame, sound.id.as_str())).collect::<Vec<_>>(),
                             "review_only":review_only,"contact_indices":indices,"frames":duration,
                             "effect_sha256":effect_fingerprint.iter().map(|byte| format!("{byte:02x}")).collect::<String>(),
@@ -680,6 +711,9 @@ fn northwoods_animation_selection(
     if catalog_size >= 291 {
         all.extend(crystal_assets::LAKELIGHT_MOVES);
     }
+    if catalog_size >= 321 {
+        all.extend(crystal_assets::lakecountry_animations::NEW_MOVES);
+    }
     let Some(value) = value else {
         return Ok(all);
     };
@@ -727,6 +761,13 @@ fn northwoods_animation_filter_rejects_unknown_empty_and_duplicate_ids() {
         40
     );
     assert!(northwoods_animation_selection(Some("HIVE_RIVET"), 279).is_err());
+    assert_eq!(
+        northwoods_animation_selection(None, 321)
+            .expect("Lake Country")
+            .len(),
+        70
+    );
+    assert!(northwoods_animation_selection(Some("AGATE_PRISM"), 291).is_err());
     for invalid in [
         "",
         "SOUND",

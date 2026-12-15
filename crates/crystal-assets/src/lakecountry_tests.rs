@@ -1,0 +1,228 @@
+//! Isolated lesson, trainer, animation and turn checks against the actual release.
+
+use std::collections::BTreeSet;
+use std::env;
+
+use anyhow::{Context, Result};
+use crystal_core::battle::start::{TrainerBattleRequest, TrainerBattleStartStatus};
+use crystal_core::battle::turn::{
+    BattleAction, BattleCombatState, BattleEvent, BattleSide, BattleTurnInput, BattleTurnOutcome,
+};
+use crystal_core::models::{Dv, LearnedMove, Move, Stat};
+use crystal_core::random::Random;
+use crystal_core::state::GameState;
+use crystal_core::systems::move_reminder;
+
+use super::{Lesson, RegionalRoster, lessons};
+use crate::GameDataSet;
+
+#[test]
+fn regional_lessons_cover_the_active_families_and_all_types() -> Result<()> {
+    let roster = RegionalRoster::current()?;
+    let catalog = lessons()?;
+    let mut slots = BTreeSet::new();
+    let mut learners = BTreeSet::new();
+    let mut types = BTreeSet::new();
+    for entry in &catalog {
+        types.insert(&entry.battle.move_type);
+        for learner in &entry.learners {
+            assert!(roster.allowed.contains(&learner.runtime_name));
+            assert!(slots.insert((&learner.runtime_name, learner.level)));
+            learners.insert(learner.runtime_name.as_str());
+        }
+    }
+    assert_eq!(types.len(), 18);
+    let source: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../planning/minnesota/pokemon/roster.json"
+    ))?;
+    for family in source["families"].as_array().context("families")? {
+        let mut names = family["members"]
+            .as_array()
+            .context("members")?
+            .iter()
+            .filter_map(|member| member["name"].as_str())
+            .map(str::to_ascii_uppercase);
+        if names.clone().any(|name| roster.allowed.contains(&name)) {
+            assert!(
+                names.any(|name| learners.contains(name.as_str())),
+                "{}",
+                family["id"]
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_POLISH_TARGET and CRYSTAL_LAKECOUNTRY_PACK"]
+fn lakecountry_preserves_crystal_and_updates_every_regional_script() -> Result<()> {
+    let parent = crate::read_verified_compiled_game_pack(env::var("CRYSTAL_POLISH_TARGET")?)?;
+    let pack = crate::read_verified_compiled_game_pack(env::var("CRYSTAL_LAKECOUNTRY_PACK")?)?;
+    let old = parent.data();
+    let data = pack.data();
+    assert_eq!(data.moves.len(), 321);
+    assert_eq!(data.audio, old.audio);
+    assert_eq!(data.pokemon, old.pokemon);
+    for species in old.pokemon.values().filter(|p| p.int_id <= 251) {
+        assert_eq!(data.learnsets[&species.id], old.learnsets[&species.id]);
+    }
+    for (name, battle) in &old.moves {
+        assert_eq!(data.moves[name], *battle);
+        assert_eq!(
+            data.type_categories.moves[name],
+            old.type_categories.moves[name]
+        );
+        let slot = usize::from(battle.source_index);
+        assert_eq!(data.move_names[slot - 1], old.move_names[slot - 1]);
+        let previous = &old.battle_animation_table[slot];
+        let current = &data.battle_animation_table[slot];
+        let changed = old.battle_animations[previous] != data.battle_animations[current];
+        assert_eq!(changed, slot > 251, "{name}");
+    }
+    let scripts: BTreeSet<_> = data.battle_animation_table[252..]
+        .iter()
+        .map(|label| &data.battle_animations[label])
+        .collect();
+    assert_eq!(scripts.len(), 70);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_LAKECOUNTRY_PACK"]
+fn lakecountry_lessons_reminder_trainers_and_effects() -> Result<()> {
+    let pack = crate::read_verified_compiled_game_pack(env::var("CRYSTAL_LAKECOUNTRY_PACK")?)?;
+    let data = pack.data();
+    let state = GameState::reset_wram_for_new_game();
+    for lesson in lessons()? {
+        let id = &lesson.id;
+        assert_eq!(data.moves[id], lesson.battle);
+        assert_eq!(data.type_categories.moves[id], lesson.category);
+        let index = usize::from(lesson.battle.source_index);
+        assert_eq!(data.move_names[index - 1], lesson.display_name);
+        for learner in &lesson.learners {
+            let name = &learner.runtime_name;
+            let level = learner.level;
+            let before = data.create_pokemon(name, level - 1, Dv::default())?;
+            assert!(!before.moves.iter().any(|slot| slot.name == *id));
+            assert!(!move_reminder::relearnable_moves(&data.learnsets, &before)?.contains(id));
+            let mut actor = data.create_pokemon(name, level, Dv::default())?;
+            let learned = actor.moves.pop().context("level-up lesson")?;
+            assert_eq!(learned.name, *id, "{name} at {level}");
+            assert_eq!(learned.current_pp, lesson.battle.pp);
+            assert!(move_reminder::relearnable_moves(&data.learnsets, &actor)?.contains(id));
+        }
+        let trainer = data
+            .trainers
+            .get(&lesson.trainer.id)
+            .context("authored trainer")?;
+        let request = TrainerBattleRequest::new(&trainer.trainer_class, &trainer.trainer_id, "");
+        let TrainerBattleStartStatus::Started(start) =
+            data.trainer_battle_start(&state, request)?
+        else {
+            anyhow::bail!("{} failed to start", lesson.trainer.id);
+        };
+        assert!(
+            start.enemy_party.iter().any(|member| {
+                member.species.id == lesson.trainer.runtime_name
+                    && member
+                        .moves
+                        .iter()
+                        .any(|slot| slot.name == *id && slot.current_pp == lesson.battle.pp)
+            }),
+            "{} lacks {id}",
+            lesson.trainer.id
+        );
+        check_effect(data, &lesson).with_context(|| format!("checking {id}"))?;
+    }
+    Ok(())
+}
+
+fn check_effect(data: &GameDataSet, lesson: &Lesson) -> Result<()> {
+    let learner = &lesson.learners[0];
+    let mut player = data.create_pokemon(&learner.runtime_name, learner.level, Dv::default())?;
+    let slot = player.moves.len() - 1;
+    let battle = &lesson.battle;
+    let effect = battle.effect.as_str();
+    // The flinch move needs a slower foe. The priority moves need a faster one.
+    let level = if effect == "FLINCH_HIT" { 42 } else { 100 };
+    let mut foe = data.create_pokemon("RIMEGUARD", level, Dv::default())?;
+    foe.moves = vec![LearnedMove {
+        name: "SPLASH".into(),
+        current_pp: data.moves["SPLASH"].pp,
+        pp_ups: 0,
+    }];
+    match effect {
+        "HEAL" | "LEECH_HIT" => player.hp = 1,
+        "HEAL_BELL" => player.status = Some("POISON".into()),
+        "THIEF" => foe.item = Some("TWISTEDSPOON".into()),
+        "ALWAYS_HIT" => {
+            player.stat_boosts.insert(Stat::Accuracy, -6);
+            foe.stat_boosts.insert(Stat::Evasion, 6);
+        }
+        _ => {}
+    }
+    let mut initial = BattleCombatState::new(player, foe);
+    if effect == "RAPID_SPIN" {
+        initial.player_spikes = true;
+        initial.player_leech_seed_source = Some(BattleSide::Enemy);
+    }
+    if effect == "HEAL_BELL" {
+        let mut reserve = data.create_pokemon("POUCHID", 10, Dv::default())?;
+        reserve.status = Some("BURN".into());
+        initial.player_party.push(reserve);
+    }
+    if effect == "PRIORITY_HIT" {
+        assert!(initial.enemy_loaded_stats.speed > initial.player_loaded_stats.speed);
+    }
+    let mut rolls = Random::new(93);
+    for _ in 0..64 {
+        let outcome = data.resolve_battle_turn_with_items(
+            initial.clone(),
+            BattleTurnInput {
+                player: BattleAction::Move { slot },
+                enemy: BattleAction::Move { slot: 0 },
+            },
+            &mut rolls,
+        )?;
+        assert_eq!(outcome.state.player.moves[slot].current_pp, battle.pp - 1);
+        let damaged = outcome.state.enemy.hp < initial.enemy.hp;
+        if damaged == (battle.power > 0) && effect_occurred(battle, &outcome) {
+            return Ok(());
+        }
+    }
+    anyhow::bail!("missing battle effect {effect}")
+}
+
+fn effect_occurred(battle: &Move, outcome: &BattleTurnOutcome) -> bool {
+    let state = &outcome.state;
+    let user = &state.player;
+    let foe = &state.enemy;
+    if let (Some(stat), Some(amount)) = (battle.stat, battle.amount) {
+        let target = if amount < 0 { foe } else { user };
+        return target.stat_boosts.get(&stat) == Some(&amount);
+    }
+    match battle.effect.as_str() {
+        "LEECH_HIT" | "HEAL" => user.hp > 1,
+        "HEAL_BELL" => {
+            user.status.is_none() && state.player_party.iter().all(|p| p.status.is_none())
+        }
+        "RAPID_SPIN" => !state.player_spikes && state.player_leech_seed_source.is_none(),
+        "PRIORITY_HIT" => outcome.order.first() == Some(&BattleSide::Player),
+        "FLINCH_HIT" => outcome
+            .events
+            .iter()
+            .any(|event| matches!(event, BattleEvent::FlinchApplied { .. })),
+        "BURN_HIT" => foe.status.as_deref() == Some("BURN"),
+        "PARALYZE_HIT" => foe.status.as_deref() == Some("PARALYSIS"),
+        "POISON_HIT" => foe.status.as_deref() == Some("POISON"),
+        "CONFUSE_HIT" => foe.confusion_turns > 0,
+        "TRAP_TARGET" => state.enemy_trap.is_some(),
+        "THIEF" => foe.item.is_none() && user.item.as_deref() == Some("TWISTEDSPOON"),
+        "DOUBLE_HIT" | "MULTI_HIT" => outcome.events.iter().any(|event| {
+            matches!(event, BattleEvent::MultiHitCount { hits, .. } if
+                (2..=5).contains(hits) && (battle.effect != "DOUBLE_HIT" || *hits == 2))
+        }),
+        "ALWAYS_HIT" => true,
+        other => panic!("untested Lake Country effect {other}"),
+    }
+}

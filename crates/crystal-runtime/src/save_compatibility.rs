@@ -106,7 +106,7 @@ fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
         schema_version: u8,
     }
     let header: Header = serde_json::from_slice(bytes).context("save compatibility version")?;
-    if matches!(header.schema_version, 13..=35) {
+    if matches!(header.schema_version, 13..=36) {
         return northstar_journey_save_migration::parse(bytes, target_id);
     }
     if header.schema_version == 12 {
@@ -581,7 +581,7 @@ fn upgrade_source_checkpoint(
         .unchanged_checkpoint_parents
         .contains(&source.modpack_id)
     {
-        // Daybreak, Current and Beacon share sound effect IDs. Preserve an
+        // Daybreak and its successors share sound effect IDs. Preserve an
         // outstanding effect completion while still rejecting active scripts,
         // unconsumed audio events, movement and battles.
         let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
@@ -594,6 +594,7 @@ fn upgrade_source_checkpoint(
             || crystal_assets::northstar_friend::BEACON_V5_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::BEACON_V6_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::BEACON_V7_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::POLISH_PAIR.contains(&identity)
         {
             return normalize_checkpoint(state, data, true);
         }

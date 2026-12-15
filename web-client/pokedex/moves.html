@@ -13,13 +13,13 @@
   <main class="wrap moves-page" id="moves">
     <div class="breadcrumb"><a href="/pokedex/">← Regional index</a><span>NORTHWOODS BATTLE CATALOG</span></div>
     <span class="eyebrow">REGIONAL TECHNIQUES</span><h1>Moves</h1>
-    <p class="moves-intro">Explore Northwoods signature attacks and later-generation techniques. See who learns each move, play its battle animation from either side, or compare normal and shiny Pokémon.</p>
+    <p class="moves-intro">Explore Minnesota attacks, support moves and later-generation techniques. See who learns each move, play its battle animation from either side, or compare normal and shiny Pokémon.</p>
     <div class="move-tools">
       <div class="search"><label class="sr-only" for="move-search">Search moves by name, type or Pokémon</label><input id="move-search" type="search" placeholder="Move, type or Pokémon" autocomplete="off"></div>
       <p id="move-count" role="status"></p>
       <details><summary>Jump to a move</summary><nav class="move-index" aria-label="Jump to a move animation">{{MOVE_INDEX}}</nav></details>
     </div>
-    <section aria-labelledby="signature-title"><div class="panel-title"><h2 id="signature-title">Signature moves</h2><span class="move-note">160 × 144 · native battle renderer</span></div><div class="signature-grid">{{SIGNATURE_MOVES}}</div></section>
+    <section aria-labelledby="signature-title"><div class="panel-title"><h2 id="signature-title">Minnesota moves</h2><span class="move-note">160 × 144 · native battle renderer</span></div><div class="signature-grid">{{SIGNATURE_MOVES}}</div></section>
     <section class="move-panel" aria-labelledby="import-title"><div class="panel-title"><h2 id="import-title">Later-generation moves</h2><span class="move-note">Adapted for Geothite battles</span></div><div class="signature-grid">{{IMPORTED_ANIMATIONS}}</div><details class="training-notes"><summary>Compare move statistics <span>＋</span></summary>{{IMPORTED_MOVES}}</details><details class="training-notes"><summary>Battle rules &amp; source <span>＋</span></summary><p>{{MOVE_RULES}}</p><p><a href="{{MOVE_SOURCE}}" target="_blank" rel="noopener noreferrer">Move definitions · pinned source ↗</a></p></details></section>
   </main>
   {{FOOTER}}

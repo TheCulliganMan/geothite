@@ -83,15 +83,7 @@ pub(super) fn shot(
     let (sweep, dip) = if regional && cue.kind == VisualBattleCueKind::Move {
         // Sweep with the release, then coast back to the same framing. Keep
         // short gestures tame. The layout still has final say on body fit.
-        let (arc, dip, release) = match cue.move_id.as_ref() {
-            "PADDLE_SWEEP" => (14., 7., 0.49),
-            "SLIPPER_WALTZ" => (12., 4., 0.57),
-            "RIMEBRAND" => (9., 8., 0.42),
-            _ if !cue.damaging => (4., 2., 0.6),
-            _ => {
-                flourish::Signature::for_move(cue).map_or((7., 4., 0.48), flourish::Signature::shot)
-            }
-        };
+        let (arc, dip, release) = flourish::shot(cue);
         let t = ((progress - release) / 0.6 + 0.5).clamp(0., 1.);
         let track = t * t * (3. - 2. * t);
         (

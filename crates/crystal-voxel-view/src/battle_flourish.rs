@@ -9,9 +9,27 @@ use crystal_render_api::{VisualBattleCue, VisualBattleCueKind, VisualBattleFrame
 use crate::battle_layout::BattleSceneLayout;
 use crate::mesh::SurfaceMeshData;
 
+#[path = "battle_formation.rs"]
+mod formation;
 #[path = "battle_lakelight.rs"]
 mod lakelight;
-pub(super) use lakelight::Signature;
+use formation::Formation;
+
+pub(super) fn shot(cue: &VisualBattleCue) -> (f32, f32, f32) {
+    if let Some(signature) = lakelight::Signature::for_move(cue) {
+        return signature.shot();
+    }
+    Formation::for_move(cue).map_or_else(
+        || {
+            if cue.damaging {
+                (7., 4., 0.48)
+            } else {
+                (4., 2., 0.6)
+            }
+        },
+        |formation| formation.motion.shot(),
+    )
+}
 
 /// A pair of tapered pyramids, shared by the whole pool. The brighter ridge
 /// is ahead of center, leaving a longer, translucent tail.
@@ -32,11 +50,6 @@ pub(super) fn crystal() -> Mesh {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Gesture {
-    Claw,
-    Rail,
-    Siphon,
-    Jaw,
-    Drill,
     Wake,
     Bloom,
     Frost,
@@ -51,24 +64,15 @@ impl Gesture {
         if !cue.damaging {
             return Some(Self::Gather);
         }
-        Some(match cue.move_id.as_ref() {
-            "PADDLE_SWEEP" => Self::Wake,
-            "SLIPPER_WALTZ" => Self::Bloom,
-            "RIMEBRAND" => Self::Claw,
-            "MAGNETIC_RAIL" => Self::Rail,
-            "BOG_SIPHON" => Self::Siphon,
-            "TIP_UP_STRIKE" => Self::Jaw,
-            "PIKE_DRILL" => Self::Drill,
-            _ => match cue.element.as_ref() {
-                "FIRE" => Self::Ember,
-                "ELECTRIC" => Self::Bolt,
-                "GRASS" | "BUG" | "FAIRY" => Self::Bloom,
-                "WATER" => Self::Wake,
-                "ICE" => Self::Frost,
-                "DRAGON" | "GHOST" | "PSYCHIC" | "POISON" | "DARK" | "FLYING" => Self::Stream,
-                // Physical contact moves keep their authored smears and poses.
-                _ => return None,
-            },
+        Some(match cue.element.as_ref() {
+            "FIRE" => Self::Ember,
+            "ELECTRIC" => Self::Bolt,
+            "GRASS" | "BUG" | "FAIRY" => Self::Bloom,
+            "WATER" => Self::Wake,
+            "ICE" => Self::Frost,
+            "DRAGON" | "GHOST" | "PSYCHIC" | "POISON" | "DARK" | "FLYING" => Self::Stream,
+            // Physical contact moves keep their authored smears and poses.
+            _ => return None,
         })
     }
 }
@@ -82,6 +86,7 @@ enum Pattern {
         accent: usize,
     },
     Signature(lakelight::Formation),
+    Regional(Formation),
 }
 
 pub(super) struct Trail {
@@ -89,6 +94,7 @@ pub(super) struct Trail {
     span: Vec3,
     lateral: Vec3,
     size: f32,
+    clearance: [f32; 2],
     pattern: Pattern,
 }
 
@@ -125,18 +131,19 @@ impl Trail {
         {
             return None;
         }
-        let pattern = if let Some(signature) = Signature::for_move(cue) {
-            Pattern::Signature(signature.formation(source.frame))
+        let pattern = if let Some(signature) = lakelight::Signature::for_move(cue) {
+            Pattern::Signature(signature.formation(source.frame, cue.progress))
+        } else if let Some(formation) = Formation::for_move(cue) {
+            Pattern::Regional(formation)
         } else {
             let gesture = Gesture::for_move(cue)?;
             let color = super::element_index(&cue.element);
             let accent = match gesture {
-                Gesture::Wake | Gesture::Bolt | Gesture::Drill | Gesture::Rail => 5,
-                Gesture::Siphon => 7,
-                Gesture::Frost | Gesture::Jaw => 2,
+                Gesture::Wake | Gesture::Bolt => 5,
+                Gesture::Frost => 2,
                 Gesture::Bloom if color == 8 => 0,
                 Gesture::Bloom => 8,
-                Gesture::Ember | Gesture::Claw => 4,
+                Gesture::Ember => 4,
                 _ => 0,
             };
             Pattern::Sweep {
@@ -158,6 +165,10 @@ impl Trail {
             span,
             lateral,
             size,
+            clearance: [
+                (start.y - layout.origins[user].y).max(0.),
+                (layout.hit_anchors[1 - user].y - layout.origins[1 - user].y).max(0.),
+            ],
             pattern,
         })
     }
@@ -169,28 +180,6 @@ impl Trail {
         let turn = u * TAU + strand * 2.094_395;
         let (s, c) = turn.sin_cos();
         let (forward, rise, across) = match gesture {
-            // Three hot claw tips climb together and fan out in the downswing.
-            Gesture::Claw => (
-                0.08 + 0.72 * u,
-                -0.14 + arch * (0.92 + 0.44 * u) + strand * 0.16,
-                0.26 * arch + strand * (0.09 + 0.26 * u),
-            ),
-            Gesture::Rail => (0.09 + 0.71 * u * u, strand * (0.44 - 0.38 * u), 0.),
-            // Stagger the returning pulses behind the leading needle.
-            Gesture::Siphon => {
-                let travel = if strand < 0. { u } else { 1. - u };
-                (0.11 + 0.64 * travel, 0.22 * c * arch, 0.28 * s * arch)
-            }
-            Gesture::Jaw => (
-                0.08 + 0.68 * u,
-                -0.29 + 0.57 * u.powi(3) + strand * 0.21 * arch,
-                0.23 * strand,
-            ),
-            Gesture::Drill => {
-                let (spin, lift) = (turn + TAU * u).sin_cos();
-                let radius = 0.40 - 0.31 * u;
-                (0.04 + 0.76 * u, lift * radius, spin * radius)
-            }
             Gesture::Wake => (
                 0.06 + 0.74 * u,
                 -0.38 + arch * u * (1.46 + 0.42 * strand) + 0.29 * u,
@@ -221,6 +210,7 @@ impl Trail {
     pub(super) fn sample(&self, index: usize) -> Option<(Transform, usize)> {
         let (gesture, phase, color, accent) = match self.pattern {
             Pattern::Signature(formation) => return formation.sample(self, index),
+            Pattern::Regional(formation) => return formation.sample(self, index),
             Pattern::Sweep {
                 gesture,
                 phase,
@@ -238,12 +228,7 @@ impl Trail {
         } else {
             (lane + 1.) * 0.035 + bead * 0.24
         };
-        let age = match gesture {
-            Gesture::Siphon if lane < 0. => (phase - delay * 0.37) / 0.31,
-            Gesture::Siphon => (phase - 0.23 - delay) / 0.49,
-            Gesture::Rail | Gesture::Jaw | Gesture::Drill => (phase - 0.21 - delay) / 0.50,
-            _ => (phase - delay) / 0.70,
-        };
+        let age = (phase - delay) / 0.70;
         if !(age > 0. && age < 1.) {
             return None;
         }
@@ -254,7 +239,7 @@ impl Trail {
             self.point(gesture, u + 0.014, lane) - self.point(gesture, u - 0.014, lane);
         let (radius, length) = if loose {
             let (s, c) = (bead * TAU).sin_cos();
-            let lift = if matches!(gesture, Gesture::Ember | Gesture::Claw) {
+            let lift = if matches!(gesture, Gesture::Ember) {
                 1.25
             } else {
                 0.67
@@ -266,7 +251,7 @@ impl Trail {
         } else {
             let width = match gesture {
                 Gesture::Bloom => 0.135,
-                Gesture::Bolt | Gesture::Rail => 0.044,
+                Gesture::Bolt => 0.044,
                 Gesture::Gather => 0.060,
                 _ => 0.102,
             };
@@ -454,47 +439,91 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn signature_moves_follow_fitted_bodies_in_both_directions() {
+    fn regional_formations_have_distinct_flights_and_recover_on_both_sides() {
         let app = study(release());
         let layout = BattleSceneLayout::default();
         let mut frame = app.world().resource::<VisualBattleFrame>().clone();
+        let catalogs = [
+            include_str!("../../../planning/minnesota/pokemon/northwoods-moves.json"),
+            include_str!("../../../planning/minnesota/pokemon/fairy-moves.json"),
+            include_str!("../../../planning/minnesota/pokemon/starter-signature-moves.json"),
+            include_str!("../../../planning/minnesota/pokemon/northstar-moves.json"),
+            include_str!("../../../planning/minnesota/pokemon/lakelight-moves.json"),
+            include_str!("../../../planning/minnesota/pokemon/lakecountry-moves.json"),
+        ]
+        .map(|json| serde_json::from_str::<Value>(json).expect("regional move catalog"));
+
         for side in [VisualBattleSide::Player, VisualBattleSide::Enemy] {
+            let mut profiles = Vec::new();
             frame.cues[0].side = side;
-            let mut poses = Vec::new();
-            let moves = [
-                "PADDLE_SWEEP",
-                "RIMEBRAND",
-                "SLIPPER_WALTZ",
-                "MAGNETIC_RAIL",
-                "BOG_SIPHON",
-                "TIP_UP_STRIKE",
-                "PIKE_DRILL",
-            ];
-            for name in moves {
-                frame.cues[0].move_id = Arc::from(name);
-                for tick in 1..100 {
-                    frame.cues[0].progress = tick as f32 / 100.;
-                    let Some(path) = Trail::from_frame(&frame, &layout, false) else {
-                        continue;
-                    };
+            for entry in catalogs
+                .iter()
+                .flat_map(|c| c["moves"].as_array().expect("moves"))
+            {
+                let id = entry["id"].as_str().expect("move ID");
+                let damaging = entry["battle"]["power"].as_u64().expect("move power") > 0;
+                let learner = entry["learners"]
+                    .as_array()
+                    .expect("level-up lessons")
+                    .iter()
+                    .filter_map(|lesson| lesson["runtime_name"].as_str())
+                    .find(|name| crate::is_regional_species(name))
+                    .expect("active learner");
+                frame.battlers[side.index()]
+                    .as_mut()
+                    .expect("caster")
+                    .species_id = Arc::from(learner);
+                frame.cues[0].move_id = Arc::from(id);
+                frame.cues[0].element = Arc::from(entry["battle"]["type"].as_str().expect("type"));
+                frame.cues[0].damaging = damaging;
+                let mut midflight = Vec::new();
+                let mut extent = 0_f32;
+                let mut hues = 0_u16;
+                let mut visible = 0;
+                for tick in 4..=85 {
+                    frame.cues[0].progress = f32::from(tick) / 90.;
+                    frame.source.as_mut().expect("source clock").frame = tick;
+                    assert!(Trail::from_frame(&frame, &layout, true).is_none());
+                    let path = Trail::from_frame(&frame, &layout, false).expect("regional move");
+                    assert!(
+                        !matches!(path.pattern, Pattern::Sweep { .. }),
+                        "generic {id}"
+                    );
+                    let mut count = 0;
                     for i in 0..PARTICLES {
                         let Some((pose, color)) = path.sample(i) else {
                             continue;
                         };
-                        assert!(pose.is_finite() && pose.translation.y > 0.);
-                        assert!(pose.scale.min_element() > 0.);
-                        assert!(color < 9);
-                        let along = (pose.translation - path.start).dot(path.span)
+                        assert!(tick < 83, "{id} outlived the cue");
+                        assert_eq!(path.sample(i), Some((pose, color)), "held {id}");
+                        assert!(pose.is_finite() && pose.translation.y > 0., "{id}");
+                        assert!(pose.scale.min_element() > 0. && color < 9, "{id}");
+                        let travel = (pose.translation - path.start).dot(path.span)
                             / path.span.length_squared();
-                        assert!(along < 0.9, "release crossed into the target anchor");
-                        if tick == 50 && i == 9 {
-                            assert!(!poses.contains(&pose));
-                            poses.push(pose);
+                        assert!(travel < 0.85, "{id} reached the opponent");
+                        extent = extent.max(travel);
+                        hues |= 1 << color;
+                        count += 1;
+                        if tick == 42 {
+                            midflight.push(pose);
                         }
                     }
+                    visible += usize::from(count >= 8);
                 }
+                assert!(visible >= 45, "short release for {id}");
+                assert_eq!(hues.count_ones(), 2, "{id} lost its accent");
+                if damaging {
+                    assert!(extent > 0.60, "short path for {id}");
+                } else {
+                    assert!(extent < 0.34, "{id} left the user");
+                }
+                assert!(
+                    !midflight.is_empty() && !profiles.contains(&midflight),
+                    "{id}"
+                );
+                profiles.push(midflight);
             }
-            assert_eq!(poses.len(), moves.len());
+            assert_eq!(profiles.len(), 70);
         }
     }
 

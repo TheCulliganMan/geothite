@@ -425,8 +425,20 @@ fn northstar_battles_native_catalog_both_sides() -> anyhow::Result<()> {
     let snapshot = shell.shell.snapshot()?;
     let bundle = serde_json::from_str(&snapshot.presentation.battle_anim_bundle)?;
     let mut labels = std::collections::BTreeSet::new();
-    let lakelight = shell.runtime.data().moves.contains_key("HIVE_RIVET");
-    assert_eq!(snapshot.moves.len(), if lakelight { 291 } else { 279 });
+    let expected = if shell
+        .runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == crystal_assets::northstar_friend::LAKECOUNTRY)
+    {
+        321
+    } else if shell.runtime.data().moves.contains_key("HIVE_RIVET") {
+        291
+    } else {
+        279
+    };
+    assert_eq!(snapshot.moves.len(), expected);
     for entry in snapshot.moves.iter() {
         let id = &entry.move_id;
         for param in 0..=4 {
