@@ -149,7 +149,10 @@ export async function checkSite(root) {
   assert.match(home, /<html\b[^>]*\bdata-pixels-only\b/);
   assert.match(home, /\/northstar\/home\.js/);
   assert.doesNotMatch(home, /href="#play\/(?:3d|tui)"|id="open-menu" hidden/);
-  for (const name of Object.values(installers)) assert.ok(home.includes('/downloads/' + name), name);
+  for (const name of Object.values(installers)) {
+    const link = 'href="/downloads/' + name + '?v=' + release.version + '"';
+    assert.ok(home.includes(link), 'Missing versioned installer link for ' + name);
+  }
   assert.match(player, /<html\b[^>]*\bdata-pixels-only\b/);
   assert.match(player, /id="game-client"/);
   assert.match(player, /id="view-navigation" hidden><\/nav>/);

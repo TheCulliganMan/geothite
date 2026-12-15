@@ -63,7 +63,7 @@ if ((Get-Content -LiteralPath "$work\previous.txt") -cnotcontains "$env:PREVIOUS
     throw 'Archived Windows installer checksum does not match the release.'
 }
 Get-NorthstarDownload "$archive/Northstar-Windows.exe" "$work\previous.exe" $env:PREVIOUS
-Get-NorthstarDownload 'Northstar-Windows.exe' "$work\current.exe" $env:EXPECTED
+Get-NorthstarDownload "Northstar-Windows.exe?v=$env:VERSION" "$work\current.exe" $env:EXPECTED
 [void][IO.Directory]::CreateDirectory($cache)
 Get-NorthstarDownload 'updates/windows.signed' "$cache\release.signed" ''
 # Verify the current installer against the project's public key before running

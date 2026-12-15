@@ -166,6 +166,8 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
     }
   };
   await replace(join(site, result.binary), 'mixed game', /Bundle digest mismatch for crystal-bevy/);
+  const homepage = await readFile(join(site, 'index.html'), 'utf8');
+  await replace(join(site, 'index.html'), homepage.replace('?v=' + release.version, ''), /versioned installer link/);
   await replace(join(site, result.audio), 'mixed synth', /Bundle digest mismatch for crystal-audio/);
   await replace(join(site, 'core-modular.browser.crystalpack'), 'other', /Wrong desktop pack/);
   await replace(join(site, 'realtime-clock.browser.crystalpack'), 'other', /Wrong hosted pack/);

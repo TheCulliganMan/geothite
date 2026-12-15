@@ -34,6 +34,7 @@ jobs:
           EXPECTED: ${{ inputs.sha256 }}
           OLD: ${{ inputs.upgrade_from }}
           PREVIOUS: ${{ inputs.previous_sha256 }}
+          VERSION: ${{ inputs.expected_version }}
         run: |
           set -euo pipefail
           [[ "$OLD" =~ ^northstar-[a-z0-9-]+$ ]]
@@ -41,7 +42,8 @@ jobs:
           cd "$RUNNER_TEMP"
           site=https://geothite.ryanculligan.com
           package=Northstar-Linux-x86_64.run
-          curl -fsS --retry 3 "$site/downloads/$package" -o current.run
+          [[ "$VERSION" =~ ^[0-9]{10}$ ]]
+          curl -fsS --retry 3 "$site/downloads/$package?v=$VERSION" -o current.run
           curl -fsS --retry 3 "$site/downloads/releases/$OLD/$package" -o previous.run
           echo "$EXPECTED  current.run" | sha256sum -c -
           echo "$PREVIOUS  previous.run" | sha256sum -c -

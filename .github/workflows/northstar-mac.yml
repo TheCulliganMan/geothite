@@ -62,6 +62,7 @@ jobs:
           EXPECTED: ${{ inputs.sha256 }}
           BUILD: ${{ inputs.native_run }}
           STAGED: ${{ inputs.staged_pack }}
+          VERSION: ${{ inputs.expected_version }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
@@ -79,7 +80,8 @@ jobs:
             python3 "$GITHUB_WORKSPACE/tools/package-northstar-mac.py" native game.pack dist "$version"
           else
             mkdir dist
-            curl -fsSL --retry 3 https://geothite.ryanculligan.com/downloads/Northstar-macOS.pkg -o dist/Northstar-macOS.pkg
+            [[ -z "$VERSION" || "$VERSION" =~ ^[0-9]{10}$ ]]
+            curl -fsSL --retry 3 "https://geothite.ryanculligan.com/downloads/Northstar-macOS.pkg${VERSION:+?v=$VERSION}" -o dist/Northstar-macOS.pkg
             echo "$EXPECTED  dist/Northstar-macOS.pkg" | shasum -a 256 -c -
           fi
           shasum -a 256 dist/Northstar-macOS.pkg

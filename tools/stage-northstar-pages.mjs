@@ -39,6 +39,11 @@ const downloads = [...home.matchAll(/href="(\/downloads\/[^"]+)"/g)];
 if (!downloads.every(([, path]) => existsSync(join(output, path)))) {
   home = home.replace('id="open-menu"', 'id="open-menu" hidden')
     .replace('id="links"', 'id="links" hidden');
+} else if (process.env.CRYSTAL_NORTHSTAR_RELEASE === '1') {
+  // Edge caches can retain a prior installer for hours at the stable URL.
+  // Use the signed release number for a fresh cache key on every platform.
+  const { release } = await import('./northstar-release.mjs');
+  home = home.replace(/href="(\/downloads\/Northstar-[^"]+)"/g, 'href="$1?v=' + release.version + '"');
 }
 writeFileSync(join(output, 'index.html.next'), home);
 

@@ -38,7 +38,9 @@ downloads/releases/<previousRelease>/updates/<previousPack> when the pack change
 
 Preserve the previous checksum file byte for byte. Its digest must match
 `previousChecksums`. Each current Ed25519 manifest must bind the installer
-digest, version and update files for its platform. A legacy signed manifest
+digest, version and update files for its platform. The homepage uses
+`?v=<version>` on installer links to avoid reusing old CDN responses.
+Verify those links and check the unversioned URLs separately. A legacy signed manifest
 without the installer digest cannot authenticate a new release. Sign with the
 matching key offline. Updating a checksum list alone cannot repair a mismatch.
 
