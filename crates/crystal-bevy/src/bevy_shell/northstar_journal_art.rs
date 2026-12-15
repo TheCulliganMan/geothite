@@ -75,8 +75,8 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
         Section::Trail | Section::Gyms | Section::Mail => {
             if let Some(next) = entry.next_label() {
                 let label = format!("{next} >");
-                let x = 151 - label.len() as i32 * 6;
-                lcd.rect(x - 4, 2, 159 - x, 11, BLUE);
+                let x = 154 - label.len() as i32 * 6;
+                lcd.rect(x - 3, 2, 160 - x, 11, BLUE);
                 lcd.label(x, 4, &label, MINT);
             }
             lcd.subtitle(&entry.heading);

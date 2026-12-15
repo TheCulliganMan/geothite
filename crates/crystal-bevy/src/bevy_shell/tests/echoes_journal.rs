@@ -36,7 +36,6 @@ fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
         let status = album.entry(&snapshot).lines().join(" ");
         assert!(status.contains(&format!("{index}/6 READY")), "{status}");
     }
-    let mut readouts = Vec::new();
     for (map, section, expected, name) in [
         ("MnWinona", Section::Trail, "1/5", "notes"),
         ("MnWinona", Section::Photos(0), "2/5", "josie"),
@@ -59,9 +58,7 @@ fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
                 image::ColorType::Rgba8,
             )?;
         }
-        readouts.push((section, expected, page.lines().join(" ")));
-    }
-    for (section, expected, text) in readouts {
+        let text = page.lines().join(" ");
         assert!(text.contains(&format!("LEFT/RIGHT {expected}")), "{text}");
         match section {
             Section::Trail => assert!(text.contains("NEXT JOSIE"), "{text}"),
@@ -71,6 +68,18 @@ fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
             Section::Photos(3) => assert!(text.contains("PRINT 3/6"), "{text}"),
             _ => {}
         }
+    }
+    // Without Josie's page the longer GYM CIRCUIT hint must leave the
+    // whole FIELD NOTES title intact, including the last two columns.
+    snapshot.overworld.map_name = "MnWinona".into();
+    let with_album = Section::Trail.entry(&snapshot).render();
+    snapshot.boot.modpack_id = "northstar-echoes-v1".into();
+    let notes = Section::Trail.entry(&snapshot);
+    assert!(notes.lines().join(" ").contains("1/4  NEXT GYM CIRCUIT"));
+    let without_album = notes.render();
+    for y in 4..11 {
+        let title = y * 160 * 4..(y * 160 + 6 + Section::Trail.title().len() * 6) * 4;
+        assert_eq!(with_album[title.clone()], without_album[title]);
     }
     Ok(())
 }
