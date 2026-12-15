@@ -816,6 +816,43 @@ covers all 51 character designs, the two Keepsakes inputs, native sprite
 checks and checkpoint compatibility. Trainers is a separate local edition
 from Battles and Grandstand.
 
+## Lake Country moves
+
+Lake Country adds 60 shared moves to the Polish edition and replaces the
+animations for its 40 regional moves. The original 251 moves keep their
+programs. Each new move has three to seven learners, and all 225 active
+Minnesota Pokémon learn at least one.
+The [lesson guide](../planning/minnesota/pokemon/BALANCE.md#lake-country-moves)
+lists all 280 lessons, including which form learns each move. Each new
+move also appears on a different trainer team. An eligible idle Polish or
+Lake Country v01 checkpoint keeps its party moves and spent PP. Visit the
+Move Reminder for missed lessons.
+
+The builder takes both local Polish archives and writes a fresh pair.
+Keep the inputs, outputs, and saved games outside version control.
+
+```sh
+cargo run --locked -p crystal-assets --bin pack_northstar_dialogue_revision -- \
+  --lakecountry \
+  content-packs/minnesota-polish-v01.crystalpack \
+  content-packs/minnesota-polish-v01.hosted.crystalpack \
+  content-packs/minnesota-lakecountry-v02.crystalpack \
+  content-packs/minnesota-lakecountry-v02.hosted.crystalpack
+```
+
+For local play use the standard `minnesota-lakecountry-v02.crystalpack`
+with a client from this checkout. The hosted archive is a separate output.
+The drawings use the existing object commands, palettes and audio bank.
+The second 30 moves cycle through four poses as they travel. All eleven
+support moves omit the hit star that triggers recoil. Talus Trap raises
+spikes on the opposing side, while Prairie Sun and Squall Line change
+the weather overhead.
+
+For a browser release set `CRYSTAL_NORTHSTAR_MOVE_GALLERY` to the external
+`Minnesota-Moves.html` capture gallery before staging the pages. The stager
+publishes it at `/minnesota-moves.html` and links it from the Pokédex Moves
+page. Keep the generated gallery and frame captures out of Git.
+
 ## Lakelight signatures
 
 The [twelve signature moves](../planning/minnesota/pokemon/BALANCE.md#lakelight-signatures)

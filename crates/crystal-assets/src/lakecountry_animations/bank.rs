@@ -28,6 +28,7 @@ impl Bank {
                     continue;
                 }
                 let motif = match picture.0 {
+                    Motif::Cel(scene, phase) => format!("{scene:?}_{phase}"),
                     Motif::Burst(phase) => format!("BURST_{phase}"),
                     other => format!("{other:?}"),
                 };
@@ -61,7 +62,7 @@ pub(crate) fn install(data: &mut GameDataSet, files: &mut BTreeMap<String, Vec<u
         let design =
             design::for_move(id).with_context(|| format!("missing choreography for {id}"))?;
         ensure!(
-            design.motion.targets_user() == (mov.power == 0),
+            design.motion.hits_foe() == (mov.power > 0),
             "incorrect contact target for {id}"
         );
         for cue in [design.cast, design.impact] {
@@ -78,7 +79,10 @@ pub(crate) fn install(data: &mut GameDataSet, files: &mut BTreeMap<String, Vec<u
         ensure!(scripts.insert(label), "duplicate regional program {label}");
         data.battle_animations.insert(label.clone(), program);
     }
-    ensure!(scripts.len() == 70, "incomplete Lake Country catalog");
+    ensure!(
+        scripts.len() == 40 + design::NEW_MOVES.len(),
+        "incomplete Lake Country catalog"
+    );
     let mut bundle: Value = serde_json::from_str(&data.battle_anim_bundle)?;
     remove_unused_art(data, &mut bundle, files)?;
     for (name, (tile, Picture(motif, ink), offset)) in bank.tiles {

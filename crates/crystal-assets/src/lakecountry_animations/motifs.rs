@@ -9,6 +9,7 @@ pub(super) fn draw(shape: Motif) -> Drawing {
     use Motif::*;
     let mut d = Drawing::new();
     match shape {
+        Cel(scene, phase) => scene.draw(&mut d, phase),
         Burst(phase) => {
             // A torn rim opens into ten tapering shards. Stagger the ray
             // lengths so the gaps reveal the battler through the impact.

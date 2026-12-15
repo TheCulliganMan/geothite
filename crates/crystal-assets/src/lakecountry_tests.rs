@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::env;
 
 use anyhow::{Context, Result};
+use crystal_core::battle::damage::Weather;
 use crystal_core::battle::start::{TrainerBattleRequest, TrainerBattleStartStatus};
 use crystal_core::battle::turn::{
     BattleAction, BattleCombatState, BattleEvent, BattleSide, BattleTurnInput, BattleTurnOutcome,
@@ -60,7 +61,7 @@ fn lakecountry_preserves_crystal_and_updates_every_regional_script() -> Result<(
     let pack = crate::read_verified_compiled_game_pack(env::var("CRYSTAL_LAKECOUNTRY_PACK")?)?;
     let old = parent.data();
     let data = pack.data();
-    assert_eq!(data.moves.len(), 321);
+    assert_eq!(data.moves.len(), 351);
     assert_eq!(data.audio, old.audio);
     assert_eq!(data.pokemon, old.pokemon);
     for species in old.pokemon.values().filter(|p| p.int_id <= 251) {
@@ -83,7 +84,7 @@ fn lakecountry_preserves_crystal_and_updates_every_regional_script() -> Result<(
         .iter()
         .map(|label| &data.battle_animations[label])
         .collect();
-    assert_eq!(scripts.len(), 70);
+    assert_eq!(scripts.len(), 100);
     Ok(())
 }
 
@@ -202,6 +203,13 @@ fn effect_occurred(battle: &Move, outcome: &BattleTurnOutcome) -> bool {
         return target.stat_boosts.get(&stat) == Some(&amount);
     }
     match battle.effect.as_str() {
+        "RECOIL_HIT" => user.hp < user.max_hp,
+        "REFLECT" => state.player_reflect_turns > 0,
+        "SUNNY_DAY" => state.weather == Weather::Sun,
+        "RAIN_DANCE" => state.weather == Weather::Rain,
+        "SPIKES" => state.enemy_spikes,
+        "SAFEGUARD" => state.player_safeguard_turns > 0,
+        "SPECIAL_ATTACK_UP" => user.stat_boosts.get(&Stat::SpecialAttack) == Some(&1),
         "LEECH_HIT" | "HEAL" => user.hp > 1,
         "HEAL_BELL" => {
             user.status.is_none() && state.player_party.iter().all(|p| p.status.is_none())

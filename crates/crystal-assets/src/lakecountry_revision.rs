@@ -51,7 +51,7 @@ fn lessons() -> Result<Vec<Lesson>> {
                 .iter()
                 .map(|entry| entry.id.as_str())
                 .eq(lakecountry_animations::NEW_MOVES),
-        "expected all thirty Lake Country lessons"
+        "expected all sixty Lake Country lessons in animation order"
     );
     let mut trainers = BTreeSet::new();
     for (index, entry) in catalog.moves.iter().enumerate() {
@@ -83,7 +83,8 @@ fn lessons() -> Result<Vec<Lesson>> {
 }
 
 /// Add Lake Country moves to the standard and hosted Polish editions.
-/// Both resulting packs accept idle checkpoints from either parent.
+/// Both resulting packs accept idle checkpoints from either parent and from
+/// the first Lake Country edition.
 ///
 /// # Errors
 /// Rejects mismatched editions, invalid lessons, incomplete animations or

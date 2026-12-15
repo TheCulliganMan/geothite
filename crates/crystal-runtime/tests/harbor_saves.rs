@@ -276,18 +276,28 @@ fn daybreak_resumes_screen_door_morning_at_home_with_pending_audio() -> Result<(
 #[test]
 #[ignore = "requires matching CRYSTAL_POLISH_TARGET and CRYSTAL_LAKECOUNTRY_PACK archives"]
 fn lakecountry_imports_polish_party_without_reteaching_moves() -> Result<()> {
-    let (_, parent) = load("CRYSTAL_POLISH_TARGET")?;
+    lakecountry_checkpoint("CRYSTAL_POLISH_TARGET", 43, "BANK_SHOT")
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_LAKECOUNTRY_V1 and CRYSTAL_LAKECOUNTRY_PACK archives"]
+fn lakecountry_keeps_first_edition_moves_and_spent_pp() -> Result<()> {
+    lakecountry_checkpoint("CRYSTAL_LAKECOUNTRY_V1", 46, "ICE_ROAD")
+}
+
+fn lakecountry_checkpoint(source: &str, level: u8, learned: &str) -> Result<()> {
+    let (_, parent) = load(source)?;
     let (assets, target) = load("CRYSTAL_LAKECOUNTRY_PACK")?;
     check_sources(&parent, &target)?;
     let mut state = desktop_checkpoint(&parent)?;
     let mut partner = parent
         .data()
-        .create_pokemon("GOALOSSUS", 43, Default::default())?;
+        .create_pokemon("GOALOSSUS", level, Default::default())?;
     let old_move = partner
         .moves
         .iter_mut()
-        .find(|slot| slot.name == "BANK_SHOT")
-        .context("missing prior signature")?;
+        .find(|slot| slot.name == learned)
+        .context("missing prior lesson")?;
     old_move.current_pp -= 1;
     assert!(state.storage.party.add_pokemon(partner));
     state.sync_party_from_storage();
@@ -1238,10 +1248,14 @@ fn check_sources(parent: &CrystalRuntime, target: &CrystalRuntime) -> Result<()>
     let approved = crystal_runtime::compatible_save_sources(target)?;
     let target_id = target.modpack().id();
     let base = target_id.strip_suffix(suffix).unwrap_or(target_id);
-    let approved = if base.rsplit('+').next() == Some(northstar_friend::MANIFEST)
-        && target.data().moves.contains_key("HIVE_RIVET")
+    let target_marker = base.rsplit('+').next();
+    let parent_marker = id.strip_suffix(suffix).unwrap_or(id).rsplit('+').next();
+    // A closer sibling takes precedence over Ice-Out or Polish respectively.
+    let approved = if (target_marker == Some(northstar_friend::MANIFEST)
+        && target.data().moves.contains_key("HIVE_RIVET"))
+        || (target_marker == Some(northstar_friend::LAKECOUNTRY)
+            && parent_marker == Some(northstar_friend::POLISH))
     {
-        // The live Lakelight pair takes precedence over the Ice-Out parents.
         &approved[2..]
     } else {
         &approved[..]

@@ -30,7 +30,7 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
     shell.visible_move_audio_wait = None;
     shell.battle_fainted_hud = [false; 2];
     let base_snapshot = shell.shell.snapshot().expect("battle snapshot");
-    let lakecountry = base_snapshot.moves.len() == 321;
+    let lakecountry = base_snapshot.moves.len() >= 321;
     let selection = northwoods_animation_selection(
         std::env::var("NORTHWOODS_ANIMATION_MOVES").ok().as_deref(),
         base_snapshot.moves.len(),
@@ -87,7 +87,8 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
         .collect::<Vec<_>>();
     let mut fingerprints = std::collections::BTreeSet::new();
     for (move_id, actor, actor_level) in actors {
-        let targets_user = shell.runtime.data().moves[move_id].power == 0;
+        let targets_user =
+            shell.runtime.data().moves[move_id].power == 0 && move_id != "TALUS_TRAP";
         let (label, duration, sounds, cries, objects, effects) =
             visible_move_animation_definition(&base_snapshot, move_id, 0)
                 .expect("signature must resolve through the production move table");
@@ -716,7 +717,11 @@ fn northwoods_animation_selection(
         all.extend(crystal_assets::LAKELIGHT_MOVES);
     }
     if catalog_size >= 321 {
-        all.extend(crystal_assets::lakecountry_animations::NEW_MOVES);
+        all.extend(
+            crystal_assets::lakecountry_animations::NEW_MOVES
+                .into_iter()
+                .take(catalog_size - 291),
+        );
     }
     let Some(value) = value else {
         return Ok(all);
@@ -772,6 +777,13 @@ fn northwoods_animation_filter_rejects_unknown_empty_and_duplicate_ids() {
         70
     );
     assert!(northwoods_animation_selection(Some("AGATE_PRISM"), 291).is_err());
+    assert!(northwoods_animation_selection(Some("MINNOW_RUN"), 321).is_err());
+    assert_eq!(
+        northwoods_animation_selection(None, 351)
+            .expect("Lake Country second edition")
+            .len(),
+        100
+    );
     for invalid in [
         "",
         "SOUND",

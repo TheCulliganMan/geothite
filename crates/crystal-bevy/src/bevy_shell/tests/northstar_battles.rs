@@ -425,13 +425,17 @@ fn northstar_battles_native_catalog_both_sides() -> anyhow::Result<()> {
     let snapshot = shell.shell.snapshot()?;
     let bundle = serde_json::from_str(&snapshot.presentation.battle_anim_bundle)?;
     let mut labels = std::collections::BTreeSet::new();
-    let expected = if shell
-        .runtime
-        .modpack()
-        .id()
-        .split('+')
-        .any(|part| part == crystal_assets::northstar_friend::LAKECOUNTRY)
-    {
+    let installed = |id: &str| {
+        shell
+            .runtime
+            .modpack()
+            .id()
+            .split('+')
+            .any(|part| part == id)
+    };
+    let expected = if installed(crystal_assets::northstar_friend::LAKECOUNTRY) {
+        351
+    } else if installed(crystal_assets::northstar_friend::LAKECOUNTRY_V1) {
         321
     } else if shell.runtime.data().moves.contains_key("HIVE_RIVET") {
         291

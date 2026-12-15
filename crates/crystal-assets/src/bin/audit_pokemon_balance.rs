@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
-use crystal_assets::GameDataSet;
+use crystal_assets::{GameDataSet, northstar_friend};
 use crystal_core::battle::damage::{MoveCategory, is_physical_move};
 use crystal_core::models::{BaseStats, Move};
 use serde::Deserialize;
@@ -455,14 +455,22 @@ fn main() -> Result<()> {
         );
         extensions.moves.extend(supplement.moves);
     }
-    if data.moves.contains_key("AGATE_PRISM") {
-        let supplement: Extensions = read(&root.join("lakecountry-moves.json"))?;
+    let installed = |name: &str| pack.report().manifests.iter().any(|id| id == name);
+    if installed(northstar_friend::LAKECOUNTRY_V1) || installed(northstar_friend::LAKECOUNTRY) {
+        let mut supplement: Extensions = read(&root.join("lakecountry-moves.json"))?;
+        let last = if installed(northstar_friend::LAKECOUNTRY_V1) {
+            // The original edition uses the same first thirty entries.
+            supplement.moves.truncate(30);
+            321
+        } else {
+            351
+        };
         ensure!(
             supplement
                 .moves
                 .iter()
                 .map(|entry| entry.battle.source_index)
-                .eq(292..=321)
+                .eq(292..=last)
                 && supplement.moves.iter().all(|entry| {
                     !entry.learners.is_empty()
                         && entry.learners.iter().all(|learner| {

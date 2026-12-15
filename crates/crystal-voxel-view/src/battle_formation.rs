@@ -12,6 +12,8 @@ use crate::battle_view;
 
 #[path = "battle_lakecountry.rs"]
 mod lakecountry;
+#[path = "battle_north_shore_moves.rs"]
+mod north_shore;
 #[path = "battle_northwoods.rs"]
 mod northwoods;
 
@@ -26,8 +28,9 @@ pub(super) struct Formation {
 impl Formation {
     pub(super) fn for_move(cue: &VisualBattleCue) -> Option<Self> {
         let id = cue.move_id.as_ref();
-        let (draw, motion, main, accent) =
-            northwoods::design(id).or_else(|| lakecountry::design(id))?;
+        let (draw, motion, main, accent) = northwoods::design(id)
+            .or_else(|| lakecountry::design(id))
+            .or_else(|| north_shore::design(id))?;
         Some(Self {
             draw,
             motion,
@@ -56,6 +59,8 @@ pub(super) enum Motion {
     Echo,
     Draw,
     Ward,
+    Weather,
+    Trap,
 }
 
 impl Motion {
@@ -69,6 +74,8 @@ impl Motion {
             Self::Echo => (8., 4., 0.53),
             Self::Draw => (10., 5., 0.58),
             Self::Ward => (6., 2., 0.56),
+            Self::Weather => (6., 7., 0.50),
+            Self::Trap => (8., 1., 0.54),
         }
     }
 }
@@ -98,13 +105,14 @@ impl Cel {
             Motion::Echo | Motion::Volley => 0.039 * row,
             Motion::Stamp => 0.081 * row,
             Motion::Arch => 0.017 * row + 0.007 * bead,
-            Motion::Fan | Motion::Ward => 0.,
+            Motion::Trap => 0.027 * row,
+            Motion::Fan | Motion::Ward | Motion::Weather => 0.,
         };
-        let start = 0.24 + delay;
+        let start = 0.20 + delay;
         let end = match motion {
             Motion::Stamp => start + 0.16,
-            Motion::Ward => 0.82,
-            _ => 0.62 + delay * 0.55,
+            Motion::Ward | Motion::Weather | Motion::Trap => 0.82,
+            _ => 0.60 + delay * 0.55,
         };
         let charge = ((start - progress) / 0.18).max(0.);
         let recovery = ((progress - end) / (0.92 - end).min(0.3)).max(0.);
@@ -117,7 +125,7 @@ impl Cel {
             Motion::Fan => time * time * (3. - 2. * time),
             // Even while fading up or down the dome turns and the skateway
             // keeps passing underfoot.
-            Motion::Ward => ((progress - 0.06) / 0.86).clamp(0., 1.),
+            Motion::Ward | Motion::Weather => ((progress - 0.04) / 0.88).clamp(0., 1.),
             _ => time,
         };
         Some(Self {
@@ -159,7 +167,7 @@ impl Cel {
     ) -> Option<(Transform, usize)> {
         let gather = self.charge;
         let drift = self.recovery;
-        if gather > 0. && self.motion != Motion::Stamp && self.motion != Motion::Ward {
+        if gather > 0. && !matches!(self.motion, Motion::Stamp | Motion::Ward | Motion::Weather) {
             // Fold the actual profile into the casting gesture. On release
             // each facet arrives at the first point of its own path.
             let (s, c) = self.ring(0.7 * self.row - 3.2 * gather);
@@ -173,7 +181,7 @@ impl Cel {
             mark.offset = mark.offset.lerp(origin, gather);
             mark.axis += Vec3::new(0.32, s, -c) * gather;
         }
-        if drift > 0. && self.motion != Motion::Ward {
+        if drift > 0. && !matches!(self.motion, Motion::Ward | Motion::Weather | Motion::Trap) {
             // Let the outer shards peel away as the source program lands.
             // Draining moves reverse into a corkscrew towards the caster.
             let (s, c) = self.ring(self.row * 0.79 + drift * TAU);

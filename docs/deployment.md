@@ -16,8 +16,9 @@ are unchanged. Keep the signed desktop downloads, update manifests and
 installer link version together until a desktop release is requested.
 Choosing `target=desktop` starts the Mac and Linux builds separately.
 
-The Minnesota gameplay update shipped to the 2D browser on December 15,
-2026 at revision `3f90b5ec`. Its web release is `2026121502`. Desktop
+Lake Country web release `2026121503` follows the Minnesota gameplay update
+at `3f90b5ec`. The [move gallery](https://geothite.ryanculligan.com/minnesota-moves.html)
+uses silent player-side captures of all 100 regional moves. Desktop
 downloads continue to use the signed Beacon release `2026121501`.
 For a browser-only rollout, check the live 2D player once with its expected
 WASM bundle and hosted pack. The installer procedures below apply only
@@ -32,7 +33,8 @@ archive digests, desktop version and previous release. Prepare both read-only
 build inputs before starting.
 
 * **`game_content`** maps to the ignored `./content-packs` directory.
-  Build the [Minnesota gameplay update](game-content.md#minnesota-gameplay-update) from Beacon v7.
+  Build [Lake Country v02](game-content.md#lake-country-moves) from the
+  [Minnesota gameplay update](game-content.md#minnesota-gameplay-update).
   Compose expects `<edition>.crystalpack` and `<edition>.hosted.crystalpack`.
   The server uses the standard archive to generate the hosted response.
   The second file supplies the reference bytes for verification.

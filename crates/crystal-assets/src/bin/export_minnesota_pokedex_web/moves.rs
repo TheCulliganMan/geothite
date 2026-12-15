@@ -298,6 +298,31 @@ mod tests {
     }
 
     #[test]
+    fn both_lakecountry_editions_export_only_their_installed_lessons() {
+        let supplement: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../../planning/minnesota/pokemon/lakecountry-moves.json"
+        ))
+        .expect("Lake Country catalog");
+        let entries = supplement["moves"].as_array().expect("regional lessons");
+        assert_eq!(entries.len(), 60);
+        for count in [30, 60] {
+            let moves = entries[..count]
+                .iter()
+                .map(|entry| {
+                    let battle: Move =
+                        serde_json::from_value(entry["battle"].clone()).expect("valid lesson");
+                    (battle.name.clone(), battle)
+                })
+                .collect();
+            let mut catalog = json!({"moves": [], "rules": ""});
+            merge_supplement(&mut catalog, &supplement, &moves).expect("installed lessons");
+            assert_eq!(catalog["moves"], json!(entries[..count]));
+            let cards = animation_cards(&catalog, &[], "/pokedex", &["regional"], None);
+            assert_eq!(cards.matches("regional-animation-card").count(), count);
+        }
+    }
+
+    #[test]
     fn campaign_training_applies_only_when_the_new_moves_are_installed() {
         let supplement: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../../planning/minnesota/pokemon/northstar-moves.json"

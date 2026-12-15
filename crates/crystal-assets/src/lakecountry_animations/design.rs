@@ -1,8 +1,10 @@
 //! The two drawings and palettes are scored together. The second drawing
 //! can act as a projectile, a second voice, a trail, or a returning pulse.
 
+use super::scene::{self, Scene};
+
 /// Added level-up moves in the order of the new presentation slots.
-pub const NEW_MOVES: [&str; 30] = [
+pub const NEW_MOVES: [&str; 60] = [
     "AGATE_PRISM",
     "RICE_RIPPLE",
     "PORTAGE",
@@ -33,10 +35,41 @@ pub const NEW_MOVES: [&str; 30] = [
     "ICE_ROAD",
     "LOG_JAM",
     "THAW_SONG",
+    "MINNOW_RUN",
+    "SHORE_SKIP",
+    "KILN_KICK",
+    "STORM_HOOF",
+    "BUR_BURST",
+    "HATCH_CLOUD",
+    "CURD_CRUNCH",
+    "ORE_FANG",
+    "RAIL_SPIKE",
+    "RINK_CHECK",
+    "OWL_HUSH",
+    "DECOY_DASH",
+    "SOD_BREAK",
+    "TAIL_GUST",
+    "CAVE_SONAR",
+    "DEW_CHIME",
+    "SAP_STING",
+    "TAG_TEAM",
+    "SNACK_STACK",
+    "ROD_BEND",
+    "COLD_SMOKE",
+    "BUOY_BEAM",
+    "NEEDLE_SIP",
+    "SKY_SERPENT",
+    "SNOW_FENCE",
+    "PRAIRIE_SUN",
+    "SQUALL_LINE",
+    "FLASHBACK",
+    "TALUS_TRAP",
+    "DUSK_CHORUS",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Motif {
+    Cel(Scene, u8),
     Burst(u8),
     Tide,
     Ripple,
@@ -136,6 +169,7 @@ impl Ink {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Motion {
+    Scene(Scene),
     Pulse,
     Rush,
     Volley,
@@ -180,8 +214,19 @@ impl Motion {
     pub(super) fn targets_user(self) -> bool {
         matches!(
             self,
-            Self::Dome | Self::Mend | Self::Skateway | Self::Barricade | Self::Thaw
+            Self::Dome
+                | Self::Mend
+                | Self::Skateway
+                | Self::Barricade
+                | Self::Thaw
+                | Self::Scene(
+                    Scene::Fence | Scene::Sun | Scene::Squall | Scene::Rewind | Scene::Chorus
+                )
         )
+    }
+
+    pub(super) fn hits_foe(self) -> bool {
+        !self.targets_user() && self != Self::Scene(Scene::Talus)
     }
 }
 
@@ -851,7 +896,7 @@ pub(super) fn for_move(id: &str) -> Option<Design> {
             "SFX_SING",
             "SFX_MOONLIGHT",
         ),
-        _ => return None,
+        _ => return scene::design(id),
     };
     Some(Design {
         main,

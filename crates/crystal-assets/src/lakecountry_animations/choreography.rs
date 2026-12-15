@@ -3,6 +3,8 @@
 //! overlapping pieces. A large drawing uses two per row, leaving one layer
 //! for contrasting ink. Even the busiest pose uses only 36 of the 40 tiles.
 
+mod cycles;
+
 use super::bank::{Bank, Picture};
 use super::design::{Design, Ink, Motif, Motion};
 use super::drawing::Point;
@@ -64,6 +66,7 @@ impl Stage<'_> {
         let gap = 24 - 2 * t;
         let bob = wave(t, 6);
         match motion {
+            Scene(scene) => self.gather(scene, t),
             Cross | Rush | Stampede | Feint | Jab | Sweep => {
                 let x = 54 - bob;
                 self.small(b, x - 12, 86 - gap);
@@ -114,6 +117,7 @@ impl Stage<'_> {
         let rise = wave(t, 13);
         let gap = 16 - t;
         match motion {
+            Scene(scene) => self.action(scene, t),
             Pulse => {
                 self.small(b, x - 27, y + 14);
                 self.small(b, x - 12, y - 4);
@@ -358,7 +362,7 @@ impl Stage<'_> {
         };
         let arc = wave(t, 14);
         let spread = 8 + 2 * t;
-        if !motion.targets_user() && t < 3 {
+        if motion.hits_foe() && t < 3 {
             self.small(b, x - spread, y + spread);
             self.small(b, x + spread, y - spread);
             self.large(Picture(Motif::Burst(t as u8), a.1), x, y);
@@ -366,6 +370,7 @@ impl Stage<'_> {
             return;
         }
         match motion {
+            Scene(scene) => self.release(scene, t),
             Leech => {
                 let (u, v) = travel(16 - (t - 3) * 3);
                 self.small(b, u, v - arc);
@@ -451,19 +456,23 @@ pub(super) fn program(design: &Design, bank: &mut Bank) -> Vec<String> {
     }
     // A dedicated overshoot cel on the last two approach ticks freezes the
     // move's silhouette before contact. Only hits produce target recoil.
-    let (x, y) = if motion.targets_user() {
-        (52, 82)
-    } else {
-        (132, 54)
+    let (x, y) = match motion {
+        Motion::Scene(scene) => scene.focus(),
+        _ if motion.targets_user() => (52, 82),
+        _ => (132, 54),
     };
     stage.small(stage.foil, x - 16, y + 10);
     stage.large(stage.lead, x, y);
     stage.hold(2);
-    if motion.targets_user() {
+    if !motion.hits_foe() {
         stage.script.sound(design.impact);
         for t in 0..3 {
-            stage.small(Picture(Motif::Sparks, Ink::Gold), x + 8 * t - 9, y - 10);
-            stage.large(stage.lead, x, y - t * 2);
+            if let Motion::Scene(scene) = motion {
+                stage.field(scene, t);
+            } else {
+                stage.small(Picture(Motif::Sparks, Ink::Gold), x + 8 * t - 9, y - 10);
+                stage.large(stage.lead, x, y - t * 2);
+            }
             stage.hold(2);
         }
     } else {

@@ -107,11 +107,13 @@ const starterAdditions = catalog.moves.filter(move => ['RIMEBRAND', 'PADDLE_SWEE
 assert.ok(starterAdditions.length === 0 || starterAdditions.length === 2, 'starter signatures must be published together');
 const regionalAdditions = catalog.moves.filter(move => move.battle.source_index >= 273);
 if (regionalAdditions.length) {
+ const last = regionalAdditions.at(-1).battle.source_index;
+ assert.ok([279, 291, 321, 351].includes(last), 'incomplete Minnesota move supplement');
  const expected = [];
  for (const [first, name] of [[273, 'northstar'], [280, 'lakelight'], [292, 'lakecountry']]) {
-  if (regionalAdditions.at(-1).battle.source_index < first) break;
+  if (last < first) break;
   const supplement = JSON.parse(fs.readFileSync(`planning/minnesota/pokemon/${name}-moves.json`, 'utf8'));
-  expected.push(...supplement.moves);
+  expected.push(...supplement.moves.filter(move => move.battle.source_index <= last));
  }
  assert.deepEqual(regionalAdditions, expected);
  assert.equal(starterAdditions.length, 2);

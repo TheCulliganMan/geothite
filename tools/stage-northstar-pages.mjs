@@ -1,11 +1,29 @@
 // Adapt the standalone exports at build time. The hosted pages need no
 // runtime filters and the original media stays available to the artist.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { stageIcons } from './stage-northstar-icons.mjs';
 
 const [, output, player] = process.argv.slice(2);
 stageIcons(output);
+
+// The self-contained gallery is an external render, like the sound library.
+// Keep the guide usable when a local preview has no gallery.
+const gallery = process.env.CRYSTAL_NORTHSTAR_MOVE_GALLERY;
+if (gallery) {
+  const destination = join(output, 'minnesota-moves.html');
+  copyFileSync(gallery, destination);
+  writeFileSync(destination + '.gz', gzipSync(readFileSync(destination), { level: 9 }));
+  const guide = join(output, 'pokedex', 'moves.html');
+  if (existsSync(guide)) {
+    const original = readFileSync(guide, 'utf8');
+    const link = '<p><a href="/minnesota-moves.html" target="_blank" rel="noopener">Watch all 100 Minnesota moves ↗</a></p>';
+    const updated = original.replace(link, '').replace('<h1>Moves</h1>', '<h1>Moves</h1>' + link);
+    writeFileSync(guide, updated);
+    writeFileSync(guide + '.gz', gzipSync(updated));
+  }
+}
 
 // A previously versioned player must keep its own renderer and worker hashes.
 // Bring its original two-line loading logo up to date from the current template.

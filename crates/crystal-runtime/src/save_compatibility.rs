@@ -97,6 +97,7 @@ fn runtime_compatibility(runtime: &CrystalRuntime) -> Result<Option<Compatibilit
     let mut policy = parse_compatibility(bytes, target)?;
     northstar_journey_save_migration::include_lakelight_saves(&mut policy, target, runtime.data());
     northstar_journey_save_migration::include_beacon_saves(&mut policy, target);
+    northstar_journey_save_migration::include_lakecountry_saves(&mut policy, target);
     Ok(Some(policy))
 }
 
@@ -595,6 +596,7 @@ fn upgrade_source_checkpoint(
             || crystal_assets::northstar_friend::BEACON_V6_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::BEACON_V7_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::POLISH_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::LAKECOUNTRY_V1_PAIR.contains(&identity)
         {
             return normalize_checkpoint(state, data, true);
         }

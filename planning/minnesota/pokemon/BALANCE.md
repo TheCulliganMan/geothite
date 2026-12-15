@@ -2,17 +2,25 @@
 
 ## Lake Country moves
 
-The [30 Lake Country moves](lakecountry-moves.json) cover all 18 types and
-all 99 active Minnesota families. There are 128 new level-up lessons for
-117 species. Each lesson falls between the levels at which that Pokémon
-evolves into and out of its current form, leaving existing lessons intact.
+The [60 shared Lake Country moves](lakecountry-moves.json) cover all 18 types.
+Each is available to three to seven Pokémon through ordinary level-up.
+The 280 level-up lessons span all 225 active species in 99 families.
+Each move also appears on a Minnesota trainer’s team. A damaging move
+takes the place of another attack of the same type. A status move
+takes a support slot.
 
-Each starter line gets a new attack at level 22. Slipperina can recover HP
-with Rice Ripple, Portabeau can build Attack with Portage, and Rimepelt
-can finish off faster foes with Cold Snap. At 42, Cyprielle can weaken
-physical attackers with Fair Ribbon, Voyagear can fortify its Defense with
-Log Jam, and Borealynx can shore up its Special Defense with Aurora Dome.
-The level-36 signatures remain available.
+Each starter gets three new lessons around its level-36 signature.
+
+| Starter family | Level 12 | Level 22 | Level 36 signature | Level 42 |
+| --- | --- | --- | --- | --- |
+| Pouchid | Dew Chime | Rice Ripple | Slipper Waltz | Fair Ribbon |
+| Kindlit | Kiln Kick | Cold Snap | Rimebrand | Aurora Dome |
+| Birchit | Rod Bend | Portage | Paddle Sweep | Log Jam |
+
+Tugget can call rain with Squall Line to strengthen its Water attacks.
+If a rival calls up Prairie Sun instead, Tugget can switch to its Fire
+attacks. Talus Trap punishes an opponent who switches Pokémon to answer
+the weather. Mill Rush clears the spikes from your own side.
 
 All moves have 100 base accuracy. Power is per hit. Levels refer to the
 form listed, so plan ahead for moves like Silk Stitch, which Silksod
@@ -22,46 +30,60 @@ learns five levels before evolving into Dakotaskip.
 
 | Move | Type | Power | PP | Effect | Learners and levels |
 | --- | --- | ---: | ---: | --- | --- |
+
+
+
+
+### Special attacks
+### Status moves
+| --- | --- | ---: | --- | --- |
+| --- | --- | ---: | ---: | --- | --- |
+| Agate Prism | Rock | 70 | 15 | 30% chance to lower Special Defense | Tesslarv 26, Pendulop 32, Bandrake 33, Cloisterra 39, Obelurk 40 |
+| Aurora Dome | Psychic | 15 | Raises Special Defense by two stages | Aurorill 33, Borealynx 42, Noctector 44, Fortigard 46 |
+| Bog Lantern | Ghost | 65 | 20 | Ignores accuracy and evasion | Shedstag 39, Choirbog 40, Haulgeist 41, Gloamowl 44, Cinderfen 45 |
+| Bur Burst | Grass | 45 | 20 | 50% chance to lower Speed | Bluestip 11, Wadebud 12, Burrbud 14, Velvawn 15, Bristub 16 |
+| Cold Snap | Ice | 40 | 25 | Increased priority | Pasquib 15, Chislet 19, Keypout 20, Rimepelt 22 |
+| Curd Crunch | Normal | 23 | 25 | Hits twice | Pipboom 11, Nibbin 12, Tapduck 12, Curdlet 15, Flapip 15 |
+| Decoy Dash | Dark | 60 | 20 | Ignores accuracy and evasion | Loomlet 21, Cacheek 22, Sinknook 30, Crookveil 33, Pailbaron 43 |
 | Driftless | Ground | 80 | 15 | 20% chance to lower Defense | Kensigard 29, Talursa 38, Bankmaw 38, Riftmaul 38, Tactunnel 38, Karstalker 48 |
+| Fair Ribbon | Fairy | 80 | 15 | 30% chance to lower Attack | Buttermuse 40, Cyprielle 42, Shawlter 44, Revertail 44 |
+| Falls Volt | Electric | 80 | 15 | 20% chance to paralyze | Canalarm 32, Paddarray 33, Splitbeam 33, Dynarill 37 |
+| Hive Patch | Bug | 10 | Restores half the user’s maximum HP | Patchebee 24, Barricant 36, Mothosaic 40, Trapnack 44 |
+| Ice Road | Ice | 15 | Raises Speed by two stages | Latchusk 33, Plowzer 44, Goalossus 46, Rimeguard 50 |
 | Iron Range | Steel | 85 | 10 | 20% chance to raise the user’s Defense | Verdigrim 38, Panoplite 40, Pelletank 44, Mesablast 46 |
+| Kiln Kick | Fire | 50 | 20 | 20% chance to raise the user’s Attack | Kindlit 12, Cindore 14, Doughlin 16, Pelletor 23, Popummel 39 |
+| Log Jam | Grass | 15 | Raises Defense by two stages | Burroot 36, Castoroar 40, Voyagear 42, Marshrack 43 |
 | Midway Pop | Fire | 65 | 20 | 30% chance to make the foe flinch | Pufflare 26, Crumcone 26, Squeakurd 30, Casserogre 34 |
+| Mill Rush | Normal | 55 | 20 | Clears binding moves, Leech Seed and Spikes on the user’s side | Rondive 22, Millimp 26, Windhopper 33, Stackajack 33 |
+| Move | Type | Power | PP | Effect | Learners and levels |
+| Move | Type | PP | Effect | Learners and levels |
+| Needle Sip | Bug | 55 | 15 | Restores half the damage dealt as HP | Midgebit 18, Dewdant 24, Clinklaw 25, Rivetqueen 45, Mosquitan 57 |
 | Night Cache | Dark | 55 | 20 | Can steal an item if the user holds nothing | Crookit 18, Crowscare 20, Silohawk 33, Muffiend 33, Furrowbank 39 |
+| Note Fold | Psychic | 65 | 15 | 30% chance to confuse | Memofold 30, Mispair 34, Mothosaic 36 |
+| Ore Fang | Dragon | 70 | 15 | 30% chance to lower Defense | Taconib 25, Lasserp 30, Knotitan 47, Taconarch 50 |
+| Peat Light | Fire | 65 | 15 | 30% chance to burn | Wickit 25, Smoulden 31, Pitchwick 33, Brinebraze 33 |
 | Pinecone | Grass | 22 | 15 | Hits two to five times | Pinit 20, Latchquill 31, Vergloom 31, Burroot 32, Shedstag 44 |
 | Portage | Fighting | 70 | 15 | 20% chance to raise the user’s Attack | Portabeau 22, Stembolt 30, Bunjant 32, Torrout 41 |
 | Prairie Beat | Ground | 35 | 15 | Hits twice | Boomruff 26, Rumblehide 30, Babehemoth 32, Valorythm 42, Prairion 46 |
+| Rail Spike | Steel | 45 | 20 | Increased priority | Scraplow 16, Jiglet 16, Hatchit 18, Clinklaw 21, Rivetqueen 42 |
+| Rice Ripple | Grass | 55 | 20 | Restores half the damage dealt as HP | Slipperina 22, Pothollow 25, Reedraft 26, Rakehorn 33 |
+| Rink Check | Ice | 85 | 15 | The user takes recoil damage | Pucklet 20, Driftpeg 20, Skimnymph 23, Flurrit 24, Fencicle 33 |
+| Rod Bend | Water | 45 | 15 | Traps the foe for two to five turns | Birchit 12, Leechimp 15, Rillbow 16, Scutlet 18, Trollure 30, Pikeman 30 |
+| Sap Sting | Poison | 50 | 20 | 30% chance to poison | Rustlebee 14, Podlet 14, Dewdant 15, Cartick 16, Hushiss 18, Mosquitan 56 |
+| Seiche | Water | 40 | 10 | Hits twice | Yodeloon 32, Leechurge 34, Kettlurk 39, Lakernaut 40, Contrakett 46, Musketunge 50 |
+| Shore Skip | Rock | 60 | 15 | 30% chance to make the foe flinch | Agatot 20, Cubluff 23, Castorock 23, Siphlet 26, Obelurk 43 |
+| Silk Stitch | Bug | 50 | 20 | 50% chance to lower Speed | Silksod 17, Hatchrush 22, Mispair 25, Flossail 26 |
 | Skate Stop | Ice | 65 | 15 | 50% chance to lower Speed | Skatuff 25, Hareskift 32, Rimefoil 33, Plowzer 40 |
 | Sky Ferry | Flying | 45 | 20 | Increased priority | Vanechick 19, Dartduck 20, Bankwing 32, Inverveil 36 |
-| Twine Toss | Dragon | 55 | 15 | Traps the foe for two to five turns | Knotlet 20, Revertail 38, Trapnack 40, Barbelisk 42 |
-| Wreck Bell | Ghost | 75 | 15 | 30% chance to lower Special Attack | Castanake 34, Wreckquiem 39, Doublehex 44, Crappeller 49 |
-
-### Special attacks
-
-| Move | Type | Power | PP | Effect | Learners and levels |
-| --- | --- | ---: | ---: | --- | --- |
-| Agate Prism | Rock | 70 | 15 | 30% chance to lower Special Defense | Tesslarv 26, Pendulop 32, Bandrake 33, Cloisterra 39, Obelurk 40 |
-| Bog Lantern | Ghost | 65 | 20 | Ignores accuracy and evasion | Shedstag 39, Choirbog 40, Haulgeist 41, Gloamowl 44, Cinderfen 45 |
-| Cold Snap | Ice | 40 | 25 | Increased priority | Pasquib 15, Chislet 19, Keypout 20, Rimepelt 22 |
-| Fair Ribbon | Fairy | 80 | 15 | 30% chance to lower Attack | Buttermuse 40, Cyprielle 42, Shawlter 44, Revertail 44 |
-| Falls Volt | Electric | 80 | 15 | 20% chance to paralyze | Canalarm 32, Paddarray 33, Splitbeam 33, Dynarill 37 |
-| Mill Rush | Normal | 55 | 20 | Clears binding moves, Leech Seed and Spikes on the user’s side | Rondive 22, Millimp 26, Windhopper 33, Stackajack 33 |
-| Note Fold | Psychic | 65 | 15 | 30% chance to confuse | Memofold 30, Mispair 34, Mothosaic 36 |
-| Peat Light | Fire | 65 | 15 | 30% chance to burn | Wickit 25, Smoulden 31, Pitchwick 33, Brinebraze 33 |
-| Rice Ripple | Grass | 55 | 20 | Restores half the damage dealt as HP | Slipperina 22, Pothollow 25, Reedraft 26, Rakehorn 33 |
-| Seiche | Water | 40 | 10 | Hits twice | Yodeloon 32, Leechurge 34, Kettlurk 39, Lakernaut 40, Contrakett 46, Musketunge 50 |
-| Silk Stitch | Bug | 50 | 20 | 50% chance to lower Speed | Silksod 17, Hatchrush 22, Mispair 25, Flossail 26 |
+| Sod Break | Ground | 50 | 20 | 30% chance to lower Defense | Settkit 12, Trailpup 14, Sodcalf 15, Mudnip 16, Burrowbill 16, Braclaw 26 |
 | Sour Press | Poison | 70 | 15 | 40% chance to poison | Bitterry 28, Cidermaw 34, Muffiend 38, Pupump 40 |
+| Storm Hoof | Electric | 70 | 15 | 30% chance to paralyze | Pipulse 20, Clickit 25, Windhopper 36, Thundraze 47 |
 | Sugar Surge | Electric | 65 | 15 | Restores half the damage dealt as HP | Tapacitor 29, Cadenset 33, Skeeterex 33, Stackajack 39 |
-| Whiteout | Ice | 75 | 15 | 20% chance to lower accuracy | Sludgeski 26, Lutebrisk 32, Whitewhirl 44, Inverveil 44 |
-
-### Status moves
-
-| Move | Type | PP | Effect | Learners and levels |
-| --- | --- | ---: | --- | --- |
-| Aurora Dome | Psychic | 15 | Raises Special Defense by two stages | Aurorill 33, Borealynx 42, Noctector 44, Fortigard 46 |
-| Hive Patch | Bug | 10 | Restores half the user’s maximum HP | Patchebee 24, Barricant 36, Mothosaic 40, Trapnack 44 |
-| Ice Road | Ice | 15 | Raises Speed by two stages | Latchusk 33, Plowzer 44, Goalossus 46, Rimeguard 50 |
-| Log Jam | Grass | 15 | Raises Defense by two stages | Burroot 36, Castoroar 40, Voyagear 42, Marshrack 43 |
+| Tag Team | Fighting | 33 | 15 | Hits twice | Rillbow 23, Braclaw 31, Pikeman 36, Lasserp 37, Greytag 42, Popummel 42, Knotitan 49 |
 | Thaw Song | Fairy | 5 | Cures status ailments across the party | Thawbonnet 33, Waywolf 44, Reverloon 46, Whitewhirl 50 |
+| Twine Toss | Dragon | 55 | 15 | Traps the foe for two to five turns | Knotlet 20, Revertail 38, Trapnack 40, Barbelisk 42 |
+| Whiteout | Ice | 75 | 15 | 20% chance to lower accuracy | Sludgeski 26, Lutebrisk 32, Whitewhirl 44, Inverveil 44 |
+| Wreck Bell | Ghost | 75 | 15 | 30% chance to lower Special Attack | Castanake 34, Wreckquiem 39, Doublehex 44, Crappeller 49 |
 
 ## Lakelight signatures
 

@@ -512,7 +512,7 @@ pub(super) mod tests {
                 }
                 assert!(visible >= 45, "short release for {id}");
                 assert_eq!(hues.count_ones(), 2, "{id} lost its accent");
-                if damaging {
+                if damaging || matches!(id, "PRAIRIE_SUN" | "SQUALL_LINE" | "TALUS_TRAP") {
                     assert!(extent > 0.60, "short path for {id}");
                 } else {
                     assert!(extent < 0.34, "{id} left the user");
@@ -523,7 +523,7 @@ pub(super) mod tests {
                 );
                 profiles.push(midflight);
             }
-            assert_eq!(profiles.len(), 70);
+            assert_eq!(profiles.len(), 100);
         }
     }
 
