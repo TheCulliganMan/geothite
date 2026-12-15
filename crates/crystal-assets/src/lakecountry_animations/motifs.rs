@@ -9,6 +9,34 @@ pub(super) fn draw(shape: Motif) -> Drawing {
     use Motif::*;
     let mut d = Drawing::new();
     match shape {
+        Burst(phase) => {
+            // A torn rim opens into ten tapering shards. Stagger the ray
+            // lengths so the gaps reveal the battler through the impact.
+            let phase = i32::from(phase);
+            for (i, (x, y)) in [
+                (21, -5),
+                (8, -9),
+                (3, -14),
+                (-6, -10),
+                (-17, -11),
+                (-22, 2),
+                (-15, 10),
+                (-3, 14),
+                (6, 9),
+                (20, 10),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let start = 1 + 3 * phase + i as i32 % 2;
+                let end = 8 + phase;
+                let (u, v) = (x * start / 10, y * start / 10);
+                let tip = (x * end / 10, y * end / 10);
+                let (dx, dy) = (y * (4 - phase) / 14, x * (4 - phase) / 16);
+                d.polygon(&[(u - dx, v + dy), tip, (u + dx, v - dy)], 2);
+                d.line((u, v), tip, 0, 1);
+            }
+        }
         Tide => {
             d.polygon(
                 &[

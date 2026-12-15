@@ -16,7 +16,7 @@ pub(super) struct Picture(pub(super) Motif, pub(super) Ink);
 pub(super) struct Bank {
     // Each entry contains one or four centered pieces and their anchor offsets.
     objects: BTreeMap<(Picture, bool), Vec<(String, i32, i32)>>,
-    tiles: BTreeMap<String, ([u8; 384], Ink)>,
+    tiles: BTreeMap<String, ([u8; 384], Picture, i32)>,
 }
 
 impl Bank {
@@ -27,19 +27,22 @@ impl Bank {
                 if pixels.iter().all(|&p| p == 0) {
                     continue;
                 }
+                let motif = match picture.0 {
+                    Motif::Burst(phase) => format!("BURST_{phase}"),
+                    other => format!("{other:?}"),
+                };
                 let name = format!(
-                    "LC_{:?}_{:?}_{}",
-                    picture.0,
+                    "LC_{motif}_{:?}_{}",
                     picture.1,
                     if large { i + 1 } else { 0 }
                 )
                 .to_ascii_uppercase();
-                self.tiles.insert(name.clone(), (pixels, picture.1));
                 let (x, y) = if large {
                     ([-12, 12][i % 2], [-8, 8][i / 2])
                 } else {
                     (0, 0)
                 };
+                self.tiles.insert(name.clone(), (pixels, picture, y));
                 parts.push((name, x, y));
             }
             parts
@@ -78,7 +81,7 @@ pub(crate) fn install(data: &mut GameDataSet, files: &mut BTreeMap<String, Vec<u
     ensure!(scripts.len() == 70, "incomplete Lake Country catalog");
     let mut bundle: Value = serde_json::from_str(&data.battle_anim_bundle)?;
     remove_unused_art(data, &mut bundle, files)?;
-    for (name, (tile, ink)) in bank.tiles {
+    for (name, (tile, Picture(motif, ink), offset)) in bank.tiles {
         minnesota_signature_animations::install_pose(
             &mut bundle,
             files,
@@ -86,6 +89,25 @@ pub(crate) fn install(data: &mut GameDataSet, files: &mut BTreeMap<String, Vec<u
             ink.palette(),
             &tile,
         )?;
+        // Projectiles turn with their trajectory. A bell, bird or mountain
+        // should stay upright. Mirror the shared centre and retain each
+        // quadrant's signed offset from it, even on the opponent's turn.
+        if !matches!(
+            motif,
+            Motif::Needle
+                | Motif::Shard
+                | Motif::Shear
+                | Motif::Slug
+                | Motif::Rail
+                | Motif::Claw
+                | Motif::Bolt
+                | Motif::Hook
+                | Motif::Crescent
+        ) {
+            let object = &mut bundle["objects"][format!("BATTLE_ANIM_OBJ_MN_{name}")];
+            object["flags"] = 33.into();
+            object["fix_y"] = (144 + 2 * offset).into();
+        }
     }
     data.battle_anim_bundle = serde_json::to_string(&bundle)?;
     Ok(())

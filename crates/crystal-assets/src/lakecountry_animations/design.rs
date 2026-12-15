@@ -37,6 +37,7 @@ pub const NEW_MOVES: [&str; 30] = [
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Motif {
+    Burst(u8),
     Tide,
     Ripple,
     Wake,

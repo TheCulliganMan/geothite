@@ -1,20 +1,42 @@
+// Bound silence before headers and between chunks, never total transfer time.
+// The streaming compiler and its progress reader share one fetch signal.
+function watchDownload(label, idleMs) {
+  const controller = new AbortController();
+  let timer;
+  const stop = () => clearTimeout(timer);
+  const reset = () => {
+    if (!idleMs || controller.signal.aborted) return;
+    stop();
+    timer = setTimeout(() => {
+      controller.abort(Error(`${label} download stalled. Check your connection and try again.`));
+    }, idleMs);
+  };
+  reset();
+  return { controller, reset, stop };
+}
+
 // Browser transport only; byte counts come from the response stream.
-export async function fetchAsset(url, { label, expectedBytes, maxBytes = 256 * 1024 * 1024, report = () => {}, response: suppliedResponse, retainBytes = true, onError = () => {} } = {}) {
+export async function fetchAsset(url, {
+  label, expectedBytes, maxBytes = 256 * 1024 * 1024, report = () => {},
+  response: suppliedResponse, retainBytes = true, onError = () => {},
+  idleMs = 0, download = watchDownload(label, idleMs),
+} = {}) {
   let loaded = 0, total = null;
   const update = phase => report({ label, loaded, total, phase });
-  update('connecting');
+  const { signal } = download.controller;
   try {
+    update('connecting');
     if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0 ||
         (expectedBytes !== undefined && (!Number.isSafeInteger(expectedBytes) || expectedBytes < 0 || expectedBytes > maxBytes)))
       throw Error(`${label}: invalid download size limit`);
-    const response = suppliedResponse ?? await fetch(url);
+    const response = suppliedResponse ?? await fetch(url, { signal });
+    download.reset();
     if (!response.ok) throw Error(`${label}: HTTP ${response.status}`);
     const size = expectedBytes ?? response.headers.get('x-asset-bytes') ??
       (!response.headers.get('content-encoding') ? response.headers.get('content-length') : null);
     total = Number(size) > 0 ? Number(size) : null;
     if (total !== null && (!Number.isSafeInteger(total) || total > maxBytes)) {
-      onError(Error(`${label}: download exceeds size limit`));
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       throw Error(`${label}: download exceeds size limit`);
     }
     const buffer = retainBytes && total ? new Uint8Array(total) : null;
@@ -28,16 +50,15 @@ export async function fetchAsset(url, { label, expectedBytes, maxBytes = 256 * 1
           if (done) break;
           if (loaded + value.byteLength > maxBytes) throw Error(`${label}: download exceeds size limit`);
           if (total !== null && loaded + value.byteLength > total) throw Error(`${label}: unexpected download size`);
-          if (buffer) {
-            if (loaded + value.byteLength > buffer.length) throw Error(`${label}: unexpected download size`);
-            buffer.set(value, loaded);
-          } else if (retainBytes) chunks.push(value);
+          if (buffer) buffer.set(value, loaded);
+          else if (retainBytes) chunks.push(value);
           loaded += value.byteLength;
+          if (value.byteLength) download.reset();
           if (performance.now() - last > 80) { update('downloading'); last = performance.now(); }
         }
       } catch (error) {
-        onError(error);
-        await reader.cancel().catch(() => {});
+        // A cloned stream can wait for the compiler before cancellation settles.
+        void reader.cancel().catch(() => {});
         throw error;
       } finally { reader.releaseLock(); }
     } else {
@@ -53,7 +74,14 @@ export async function fetchAsset(url, { label, expectedBytes, maxBytes = 256 * 1
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
     update('downloaded');
     return bytes;
-  } catch (error) { onError(error); report({ label, loaded, total, phase: 'error', error: String(error.message || error) }); throw error; }
+  } catch (error) {
+    const failure = signal.reason ?? error;
+    onError(failure);
+    report({ label, loaded, total, phase: 'error', error: String(failure.message || failure) });
+    throw failure;
+  } finally {
+    download.stop();
+  }
 }
 // Dataset identity, not a reusable file URL, keys the persistent large assets.
 const CONNECTOME_CACHE = 'flygon-connectome-v1';
@@ -103,10 +131,13 @@ export async function pruneConnectomeCache(graphId) {
     }
   } catch { /* Best-effort cleanup after the current dataset has been stored. */ }
 }
-export async function loadWasm(init, url, label, report) {
-  const controller = new AbortController();
+export async function loadWasm(init, url, label, report, { idleMs = 0 } = {}) {
+  const download = watchDownload(label, idleMs);
+  const { controller } = download;
   let finished = false;
-  const progressReport = event => { if (!finished) report(event); };
+  const progressReport = event => {
+    if (!finished && event.phase !== 'error' && event.phase !== 'connecting') report(event);
+  };
   try {
     report({ label, loaded: 0, total: null, phase: 'connecting' });
     const response = await fetch(url, { signal: controller.signal });
@@ -115,16 +146,20 @@ export async function loadWasm(init, url, label, report) {
     // transfer and the browser can cache compiled code by its response URL.
     // The progress branch counts bytes without retaining another module copy.
     const progress = fetchAsset(url, { label, report: progressReport, response: response.clone(),
-      retainBytes: false, onError: () => controller.abort() });
-    const [runtime, loaded] = await Promise.all([init({ module_or_path: response }), progress]);
+      retainBytes: false, download, onError: error => controller.abort(error) });
+    const compile = Promise.resolve().then(() => init({ module_or_path: response }));
+    const [runtime, loaded] = await Promise.all([compile, progress]);
     finished = true;
     report({ label, loaded, total: loaded, phase: 'ready' });
     return runtime;
   } catch (error) {
     finished = true;
-    controller.abort();
-    report({ label, phase: 'error', error: String(error.message || error) });
-    throw error;
+    const failure = controller.signal.reason ?? error;
+    controller.abort(failure);
+    report({ label, phase: 'error', error: String(failure.message || failure) });
+    throw failure;
+  } finally {
+    download.stop();
   }
 }
 export function mountAssetProgress(container, labels, status) {

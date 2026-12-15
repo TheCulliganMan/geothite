@@ -282,7 +282,11 @@ fn northwoods_moves_render_native_frames_both_sides_and_cleanup() {
                                 let expected_y = if flags & 0x40 != 0 {
                                     136 - i32::from(expected[0])
                                 } else {
-                                    i32::from(expected[0]) + 144 - 2 * i32::from(*y)
+                                    let baseline = bundle["objects"][object_id]["fix_y"]
+                                        .as_i64()
+                                        .expect("upright anchor")
+                                        as i32;
+                                    i32::from(expected[0]) + baseline - 2 * i32::from(*y)
                                 };
                                 assert_eq!(
                                     actual[0], expected_y as u8,

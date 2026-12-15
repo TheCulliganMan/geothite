@@ -358,9 +358,16 @@ impl Stage<'_> {
         };
         let arc = wave(t, 14);
         let spread = 8 + 2 * t;
+        if !motion.targets_user() && t < 3 {
+            self.small(b, x - spread, y + spread);
+            self.small(b, x + spread, y - spread);
+            self.large(Picture(Motif::Burst(t as u8), a.1), x, y);
+            self.hold(2);
+            return;
+        }
         match motion {
             Leech => {
-                let (u, v) = travel(16 - t * 2);
+                let (u, v) = travel(16 - (t - 3) * 3);
                 self.small(b, u, v - arc);
                 self.small(b, u + 12, v + 7 - arc);
                 if t >= 6 {
@@ -462,7 +469,7 @@ pub(super) fn program(design: &Design, bank: &mut Bank) -> Vec<String> {
     } else {
         stage.script.hit_with_sound(design.impact);
     }
-    for t in 0..10 {
+    for t in 0..12 {
         stage.resolution(motion, t);
     }
     stage.script.finish()
