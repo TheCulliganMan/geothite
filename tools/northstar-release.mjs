@@ -43,7 +43,7 @@ export function validateRelease(plan) {
     assert.ok(Number.isSafeInteger(plan[field]) && /^[1-9]\d{9}$/.test(String(plan[field])));
   }
   assert.ok(plan.version > plan.previousVersion, 'Release numbers must increase');
-  for (const field of ['raw', 'hosted', 'content', 'previousPack', 'previousChecksums']) {
+  for (const field of ['raw', 'hosted', 'content', 'previousPack', 'previousChecksums', 'previousWindowsClient']) {
     assert.match(plan[field], digest);
   }
   assert.notEqual(plan.raw, plan.hosted, 'Desktop and hosted archives must be distinct');

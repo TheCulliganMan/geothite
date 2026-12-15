@@ -43,6 +43,9 @@ digest, version and update files for its platform. The homepage uses
 Verify those links and check the unversioned URLs separately. A legacy signed manifest
 without the installer digest cannot authenticate a new release. Sign with the
 matching key offline. Updating a checksum list alone cannot repair a mismatch.
+Set `previousWindowsClient` from `files[0]` of the previous verified
+`windows.signed`. The upgrade check compares the installed executable against
+that digest even for releases that predate the printed version number.
 
 ## Configuration
 

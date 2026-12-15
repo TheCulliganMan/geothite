@@ -19,7 +19,7 @@ test('release plan requires a newer version, safe slugs and separate archive has
   for (const change of [
     { version: release.previousVersion }, { version: 123 }, { edition: '../other' },
     { previousRelease: '../../old' }, { previousChecksums: 'bad' },
-    { content: 'A'.repeat(64) }, { hosted: release.raw },
+    { content: 'A'.repeat(64) }, { hosted: release.raw }, { previousWindowsClient: undefined },
   ]) assert.throws(() => validateRelease({ ...release, ...change }));
 });
 
