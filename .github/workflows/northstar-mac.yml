@@ -53,6 +53,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.native_run }}
+          pattern: '*-apple-darwin'
           path: ${{ runner.temp }}/native
           merge-multiple: true
       - name: Verify the installed native client in isolation
@@ -132,6 +133,7 @@ jobs:
           stop
           codesign --verify --strict "$next/Northstar.app"
           diff -qr /Applications/Northstar.app "$next/Northstar.app"
+          "$next/Northstar.app/Contents/MacOS/Northstar" --check-installation | grep -Fx "Northstar release: $VERSION"
           launch relaunch
           for i in {1..60}; do
             if lsof -a -p "$pid" -d txt -Fn | grep -Fx "n$next/Northstar.app/Contents/MacOS/Northstar" >/dev/null; then

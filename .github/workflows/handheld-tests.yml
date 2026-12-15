@@ -24,4 +24,4 @@ jobs:
       - run: cargo test --locked -p crystal-bevy --features voxel-view,dev-tools --lib native_navigation::tests
       - run: cargo test --locked -p crystal-bevy --features voxel-view,dev-tools --lib fullscreen_scaling_tests
       - run: cargo test --locked -p crystal-bevy --features voxel-view,dev-tools --lib responsive_world_tests::fullscreen_
-      - run: cargo test --locked -p crystal-bevy --features voxel-view,dev-tools --lib dev_tools::
+      - run: 'cargo test --locked -p crystal-bevy --features voxel-view,dev-tools --lib dev_tools::'

@@ -94,10 +94,15 @@ cargo build --locked --release -p crystal-bevy --bin crystal-bevy \
   --no-default-features --features standalone,fullscreen-scaling
 ```
 
-Run the **Northstar native Mac build** workflow with the release number,
-then **Northstar Mac installer** with that run ID and the SHA-256 of
-`/core-modular.browser.crystalpack`. It uses both native architectures,
-checks the universal executable and installs the PKG on an isolated Mac.
+Run **Northstar native Mac and Linux build** with the release number and
+the raw pack SHA-256 to exercise the Linux installation check. Select
+`staged_pack` when using the hash-addressed pack for a pending release.
+The same run builds both native Mac architectures and the x86-64 Linux
+client used on Steam Deck. Download the `x86_64-unknown-linux-gnu` artifact
+and restore its executable bit with `chmod +x "$INPUT/Northstar"`.
+Then run **Northstar Mac installer** with that run ID, the same pack digest
+and the same staged pack choice. It checks the universal executable and
+installs the PKG on an isolated Mac.
 To test the published package, leave the run ID empty and supply its digest.
 
 Prepare a private build directory `INPUT` with Northstar.exe, Northstar
@@ -105,7 +110,9 @@ Prepare a private build directory `INPUT` with Northstar.exe, Northstar
 core-modular.crystalpack, LICENSE, geothite.ico and geothite.png. Use
 `tools/desktop.py`'s windows_icon and icon functions for the desktop icons.
 Verify the native clients with `--check-installation` and isolate their
-save directories. Use a clean distribution folder and keep the Ed25519
+save directories. Confirm that the printed Northstar release matches the
+number used for signing. The signer checks that number in each executable,
+including both Mac slices. Use a clean distribution folder and keep the Ed25519
 private key outside the repository and server.
 
 ```sh
@@ -122,7 +129,30 @@ Publish the staged downloads and updates together. Each signed platform
 manifest lists SHA-256 file names in the order used by desktop_update.rs.
 The client only activates a newer signed release after checking the files
 and running its installation check. A failed download leaves the installed
-version available. Smoke-test the public files against their staged hashes.
+version available. Release staging requires the full signed update set.
+Use a separate staging directory and switch the web root only after success.
+
+Keep the previous verified installers in the archived release directory.
+After publication, run **Northstar Linux / Steam Deck installer** with the
+current Linux installer digest (`sha256`), the prior release slug
+(`upgrade_from`), its installer digest (`previous_sha256`) and the new
+ten-digit `expected_version`. Run **Northstar Mac installer** without a
+native run ID and with the corresponding Mac digests and the same version.
+Use an older installer that supports automatic updates. Both checks launch
+in isolated homes, verify the downloaded files against the new installation,
+relaunch through the original target and check save and backup hashes.
+
+For local Linux verification, use two checksum-verified installers.
+The current build must print its release number. This check uses Xvfb,
+Openbox, xdotool and a Vulkan driver to verify the updated game opens
+fullscreen at 1280×800 without controller input or player saves.
+
+```sh
+bash tools/test-northstar-installers.sh
+python3 -B tools/test_northstar_updates.py
+xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" \
+  bash tools/northstar-linux-smoke.sh "$CURRENT_RUN" "$PREVIOUS_RUN" "$NORTHSTAR_RELEASE"
+```
 
 ### Northstar Sound Explorer
 

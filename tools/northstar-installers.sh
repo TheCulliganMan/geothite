@@ -4,8 +4,8 @@
 set -euo pipefail
 input=$(realpath "${1:?2D portable builds}")
 out=$(realpath -m "${2:?installer output directory}")
-version=${3:?numeric release version}
-[[ $version =~ ^[0-9]+(\.[0-9]+)*$ ]]
+version=${3:?ten-digit NORTHSTAR_RELEASE}
+[[ $version =~ ^[1-9][0-9]{9}$ ]] || { echo 'Expected a ten-digit NORTHSTAR_RELEASE' >&2; exit 1; }
 (cd "$input"; sha256sum --check --strict SHA256SUMS.txt)
 mkdir -p "$out"
 work=$(mktemp -d)
@@ -59,42 +59,101 @@ tar czf payload.tgz -C Geothite Northstar core-modular.crystalpack LICENSE geoth
 cat > Northstar-Linux-x86_64.run <<'EOF'
 #!/bin/sh
 set -eu
-data=${XDG_DATA_HOME:-"$HOME/.local/share"}
+case "${XDG_DATA_HOME:-}" in
+    /*) data=$XDG_DATA_HOME ;;
+    *) data="$HOME/.local/share" ;;
+esac
+case "$data" in
+    *[[:cntrl:]]*) echo "Invalid data directory." >&2; exit 1 ;;
+    /*) ;;
+    *) echo "Use an absolute home directory." >&2; exit 1 ;;
+esac
 dir="$data/northstar"
 entry="$data/applications/northstar.desktop"
-case "$data" in /*) ;; *) exit 1;; esac
-tmp=$(mktemp -d)
-trap 'rm -rf -- "$tmp"' EXIT
-tail -n +"$(awk '/^__PAYLOAD__$/ {print NR+1;exit}' "$0")" "$0" > "$tmp/game.tgz"
+mkdir -p "$dir" "$data/applications"
+exec 9<"$dir"
+flock -n 9 || { echo "Northstar installation already in progress." >&2; exit 1; }
+
+# Stage on the installation filesystem. /tmp can be small or mounted noexec.
+tmp=$(mktemp -d "$dir/.install.XXXXXXXX")
+menu=
+pending=
+cleanup() {
+    # Roll back a failed rename, including failure to publish the menu entry.
+    for name in $pending; do
+        if [ -e "$tmp/$name" ] || [ -L "$tmp/$name" ]; then continue; fi
+        if [ -e "$tmp/old/$name" ] || [ -L "$tmp/old/$name" ]; then
+            mv -fT "$tmp/old/$name" "$dir/$name"
+        else
+            rm -f "$dir/$name"
+        fi
+    done
+    if [ -n "$menu" ]; then rm -f "$menu"; fi
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+tail -n +"$(awk '/^__PAYLOAD__$/ {print NR+1;exit}' "$0")" -- "$0" > "$tmp/game.tgz"
 EOF
+echo "version=$version" >> Northstar-Linux-x86_64.run
 echo "echo '$(sha256sum payload.tgz | cut -d' ' -f1)  game.tgz' | (cd \"\$tmp\" && sha256sum -c -)" >> Northstar-Linux-x86_64.run
 cat >> Northstar-Linux-x86_64.run <<'EOF'
 tar xzf "$tmp/game.tgz" -C "$tmp"
-mkdir -p "$dir" "$data/applications"
-install -m 644 "$tmp/core-modular.crystalpack" "$tmp/geothite.png" "$tmp/LICENSE" "$dir/"
-install -m 755 "$tmp/Northstar" "$dir/"
-if test -f "$entry" && grep -Fxq "Exec=\"$dir/Geothite\"" "$entry"; then
-    ln -sf Northstar "$dir/Geothite"
+rm "$tmp/game.tgz"
+chmod 644 "$tmp/core-modular.crystalpack" "$tmp/geothite.png" "$tmp/LICENSE"
+chmod 755 "$tmp/Northstar"
+if ! HOME="$tmp" XDG_DATA_HOME="$tmp/data" "$tmp/Northstar" --check-installation > "$tmp/check" ||
+   ! grep -Fxq "Northstar release: $version" "$tmp/check"; then
+    echo "Northstar could not verify release $version. Installation cancelled." >&2
+    exit 1
 fi
-cat > "$entry" <<END
+
+# Desktop entries encode Exec arguments separately from plain path fields.
+exec_path=$(printf '%s' "$dir" | sed 's/[\\`"$]/\\&/g; s/\\/\\\\/g; s/%/%%/g')
+path=$(printf '%s' "$dir" | sed 's/\\/\\\\/g')
+menu=$(mktemp "$data/applications/.northstar.XXXXXXXX")
+cat > "$menu" <<END
 [Desktop Entry]
 Name=Northstar
 Type=Application
 Categories=Game;
-Exec="$dir/Northstar"
-Path=$dir
-Icon=$dir/geothite.png
+Exec="$exec_path/Northstar"
+Path=$path
+Icon=$path/geothite.png
 Terminal=false
 END
-cat > "$dir/uninstall.sh" <<'END'
+chmod 644 "$menu"
+cat > "$tmp/uninstall.sh" <<'END'
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+exec 9<.
+flock -n 9 || { echo "Northstar installation already in progress." >&2; exit 1; }
 if [ "$(readlink Geothite || true)" = Northstar ]; then rm -f Geothite; fi
 rm -f -- ../applications/northstar.desktop Northstar geothite.png core-modular.crystalpack LICENSE uninstall.sh
 END
-chmod +x "$dir/uninstall.sh"
-echo "Installed Northstar in Games. To remove it, run $dir/uninstall.sh"
+chmod 755 "$tmp/uninstall.sh"
+
+# Keep Steam's original target and any older Geothite shortcut working.
+files="LICENSE geothite.png uninstall.sh core-modular.crystalpack Northstar"
+if [ -f "$entry" ] && grep -Fxq "Exec=\"$dir/Geothite\"" "$entry"; then
+    ln -s Northstar "$tmp/Geothite"
+    files="$files Geothite"
+fi
+mkdir "$tmp/old"
+for name in $files; do
+    if [ -e "$dir/$name" ] || [ -L "$dir/$name" ]; then
+        ln -P "$dir/$name" "$tmp/old/$name"
+    fi
+    pending="$name $pending"
+    mv -fT "$tmp/$name" "$dir/$name"
+done
+mv -fT "$menu" "$entry"
+pending=
+printf 'Installed Northstar %s in Games.\n' "$version"
+printf 'On Steam Deck, add "%s/Northstar" as a non-Steam game and use a Gamepad layout.\n' "$dir"
+printf 'Updates apply when you quit and reopen Northstar from the same shortcut.\n'
+printf 'To uninstall, run "%s/uninstall.sh". Saves are kept.\n' "$dir"
 exit 0
 __PAYLOAD__
 EOF

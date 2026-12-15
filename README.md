@@ -758,15 +758,19 @@ server. See the [text-client guide](modpacks/text-tui/README.md).
 
 On the Northstar homepage, open **Downloads** for the standalone 2D game.
 Desktop play is single-player. The web player retains multiplayer and chat.
-The desktop app starts offline and checks for signed releases in the background.
-Restart after a completed download to use the update. Saves stay in the user's
-data folder. An older browser profile and its saves remain separate.
+The desktop app starts offline. On a normal launch, it checks for signed
+releases in the background. It checks again after six hours and retries
+failed checks after five minutes. Downloading never restarts a running game.
+Saves stay in the user's data folder. An older browser profile and its saves
+remain separate.
 
 Press **F2** or choose **Options → Desktop Settings**. On a Mac, use either
-**Settings** menu or **Command + ,**. Use the mouse, arrow keys and Enter,
-or the controller. **Check for Updates** works even with **Automatic Updates**
-off. The panel shows the running version and check time. When an update is
-ready, save and reopen Northstar.
+**Settings** menu or **Command + ,**. Press **Down** three times to reach
+**Automatic Updates**. It defaults to On. **Enter** toggles it.
+One row below, **Check for Updates** works even with automatic checks off.
+The panel shows the running version, download progress and check time.
+When an update is ready, save, quit and reopen Northstar. Turning off automatic
+checks leaves completed downloads available on the next launch.
 
 In **Manage Saves**, use **Save Now** in the overworld after dialogue ends.
 **Back Up Last Save** copies the saved progress into a dated file. Use
@@ -789,13 +793,38 @@ the import file out of the folder before relaunching.
 * **Windows** — run the EXE installer and choose Northstar from Start.
 * **Mac** — install the PKG and open Northstar from Applications on an Intel
   or Apple silicon Mac. The app is ad hoc signed without Apple notarization.
-* **Linux / Steam Deck** — run `sh Northstar-Linux-x86_64.run` in Desktop Mode.
-  Launch from Games or add `~/.local/share/northstar/Northstar` to Steam.
+* **Linux** — run `sh Northstar-Linux-x86_64.run` in the download folder and
+  launch Northstar from Games.
+
+**Steam Deck**
+
+1. In Desktop Mode, download the Linux installer. Open Konsole in the
+   download folder and run `sh Northstar-Linux-x86_64.run`. It installs for
+   your account without sudo.
+2. In Steam, choose **Add a Non-Steam Game** and select **Northstar**.
+   If needed, browse to `~/.local/share/northstar/Northstar`. Keep that
+   shortcut, leave launch options empty and leave forced compatibility off.
+3. In Gaming Mode, choose a **Gamepad** layout. Click the right stick
+   (**R3**) for Desktop Settings. Move with the D-pad, press **A** to select
+   and **B** to go back. **Fullscreen** is on by default for launches with
+   `SteamDeck=1`. Your saved choice takes priority.
+4. Leave **Automatic Updates** on to receive the same releases as Mac.
+   Once the download is ready, save, quit and open the same Steam shortcut.
+   Waking from sleep resumes the running version. To retry after connecting
+   to Wi-Fi, use **R3 → Check for Updates**.
+
+The Steam shortcut always points at the installed game. Northstar checks
+the signed files again on launch and falls back to a working copy if needed.
+Saves and backups live under `~/.local/share/geothite/saves` and downloads
+under `~/.local/share/geothite/northstar-updates`. A custom `XDG_DATA_HOME`
+replaces `~/.local/share` throughout. Reinstalling preserves these folders.
+
+#### Separate portable builds
 
 Use the arrow keys to choose a trait and change its value. Press X to
 proceed to naming, Z for the reset prompt and Enter for more tools.
 
-For the native builds, including the separate macOS DMG, use these paths.
+For portable builds, including the separate macOS DMG, use these paths.
 
 | System | First launch | Save directory |
 | --- | --- | --- |
@@ -818,7 +847,7 @@ If Windows reports a missing `VCRUNTIME140.dll`, install the
 for the architecture on the ZIP. Linux builds need compatible graphics drivers
 and system libraries. See the included `README.txt` for platform details.
 
-To update, save from the Start menu, close the game and back up the save
+To update a portable build, save from the Start menu, close the game and back up the save
 directory. Keep the old download until **Continue** works in the new one.
 Changing game packs can select a separate save slot. On Linux, run the menu
 helper again if the new game folder has a different path.

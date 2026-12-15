@@ -98,7 +98,11 @@ mod tests {
             ..Preferences::default()
         };
         save(&path, prefs).unwrap();
-        assert_eq!(load(&path, Preferences::default()).unwrap(), prefs);
+        let other_display = Preferences {
+            fullscreen: !prefs.fullscreen,
+            ..Preferences::default()
+        };
+        assert_eq!(load(&path, other_display).unwrap(), prefs);
         prefs.volume = 80;
         save(&path, prefs).unwrap();
         assert_eq!(load(&path, Preferences::default()).unwrap(), prefs);

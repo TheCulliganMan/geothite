@@ -7,6 +7,21 @@ mod trainer_portraits;
 
 fn main() -> anyhow::Result<()> {
     println!("cargo:rerun-if-changed=build.rs");
+    if std::env::var_os("CARGO_FEATURE_STANDALONE").is_some() {
+        println!("cargo:rerun-if-env-changed=NORTHSTAR_RELEASE");
+        if let Some(value) = std::env::var_os("NORTHSTAR_RELEASE") {
+            let version = value.to_string_lossy();
+            anyhow::ensure!(
+                version.len() == 10
+                    && !version.starts_with('0')
+                    && version.bytes().all(|digit| digit.is_ascii_digit()),
+                "NORTHSTAR_RELEASE must be a ten-digit release number"
+            );
+            println!("cargo:rustc-env=NORTHSTAR_RELEASE_LABEL=Northstar release: {version}");
+        } else {
+            println!("cargo:rustc-env=NORTHSTAR_RELEASE_LABEL=Local build");
+        }
+    }
     if std::env::var_os("CARGO_FEATURE_BEVY_SHELL").is_some() {
         println!("cargo:rerun-if-changed=build/trainer_portraits.rs");
         let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?).join("../..");

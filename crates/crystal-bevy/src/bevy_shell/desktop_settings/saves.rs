@@ -148,7 +148,7 @@ impl Manager {
                         && visible_quick_save_blockers(shell, &snapshot, false, false, false)
                             .iter()
                             .all(|reason| matches!(*reason, "options" | "start_menu")),
-                    "Use F2 in the overworld after dialogue ends."
+                    "Save in the overworld after dialogue ends."
                 );
                 shell.shell.save(&slot)?;
                 mark_runtime_snapshot_dirty(shell);
@@ -289,15 +289,24 @@ mod tests {
     };
 
     #[test]
-    #[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK and matching CRYSTAL_NORTHSTAR_SAVE_FIXTURE"]
+    #[ignore = "requires CRYSTAL_NORTHSTAR_TITLE_PACK"]
     fn desktop_settings_preserve_and_validate_backups() -> Result<()> {
         let (root, runtime) = northstar_opening_test_runtime();
         let temp = std::env::temp_dir().join(format!("save-manager-{}", uuid::Uuid::new_v4()));
         fs::create_dir(&temp)?;
         let slot = temp.join("trainer.crystalsave");
-        let fixture =
-            PathBuf::from(std::env::var_os("CRYSTAL_NORTHSTAR_SAVE_FIXTURE").context("fixture")?);
-        let mut state = runtime.load_save(&fixture)?;
+        let mut state = if let Some(fixture) = std::env::var_os("CRYSTAL_NORTHSTAR_SAVE_FIXTURE") {
+            runtime.load_save(PathBuf::from(fixture))?
+        } else {
+            crystal_runtime::RuntimeGameShell::new_game(
+                root.clone(),
+                runtime.clone(),
+                runtime.title_new_game_spawn_identifier()?,
+            )?
+            .session()
+            .state()
+            .clone()
+        };
         state.player_name = "PINE".into();
         runtime.save_game(&slot, state.clone())?;
         let mut shell = initialize_bevy_runtime_shell(

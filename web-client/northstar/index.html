@@ -8,10 +8,10 @@
 <meta name="description" content="Play Northstar in your browser or download it for Linux, Steam Deck, Mac, or Windows. Explore the Northwoods Pokédex and listen to Pokémon cries and music.">
 
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="/northstar/home.css?v=20261214-guide">
+<link rel="stylesheet" href="/northstar/home.css?v=20261214-deck">
 <link rel="icon" href="/northstar/icon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<script src="/northstar/home.js?v=20261214-guide" defer></script>
+<script src="/northstar/home.js?v=20261214-deck" defer></script>
 </head>
 <body>
 <header>
@@ -81,7 +81,14 @@
         <path fill="#56a4ed" d="M3 13h8v8H3Z"/><path fill="#7d8ee2" d="M13 13h8v8h-8Z"/>
       </svg><span><strong>Windows</strong><small>64-bit · EXE installer</small></span>
     </a>
-    <details class="mac-transfer">
+    <details>
+      <summary>Set up Steam Deck and automatic updates</summary>
+      <p>In Desktop Mode, download the Linux installer. Open Konsole in your Downloads folder and run <code>sh Northstar-Linux-x86_64.run</code>.</p>
+      <p>In Steam, choose <b>Add a Non-Steam Game</b> and select Northstar. To browse for it, press Ctrl+H and choose <code>~/.local/share/northstar/Northstar</code>. Use a Gamepad layout and leave forced compatibility off.</p>
+      <p>Click the right stick (R3) or press F2 for Desktop Settings. Move down three rows to <b>Automatic Updates</b>. Press A or Enter to toggle it. Choose <b>Check for Updates</b> just below it to check now.</p>
+      <p>Updates download automatically by default. When one is ready, save, quit and reopen the same shortcut.</p>
+    </details>
+    <details>
       <summary>Upgrading from the Mac browser app?</summary>
       <p>Before installing, open the old app and choose <b>Save games → Download</b>. Keep the original backup.</p>
       <p>Install Northstar. Before starting a new game, use Finder’s Go to Folder (⇧⌘G) to open <code>~/Library/Application Support/Geothite/saves</code>. Create the folders if missing.</p>

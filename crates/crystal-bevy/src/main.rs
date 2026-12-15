@@ -150,6 +150,13 @@ fn run_native() -> Result<()> {
             resources.display(),
             default_save_path.display()
         );
+        #[cfg(feature = "standalone")]
+        {
+            // The offline signer checks this exact marker in each native binary.
+            use std::io::Write;
+            std::io::stdout()
+                .write_all(concat!(env!("NORTHSTAR_RELEASE_LABEL"), "\n").as_bytes())?;
+        }
         return Ok(());
     }
     let destination = args.load_save.as_deref().unwrap_or(&default_save_path);

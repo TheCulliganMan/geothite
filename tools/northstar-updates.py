@@ -2,12 +2,15 @@
 """Sign platform-specific Northstar updates. Keep the signing key outside Git."""
 import argparse
 import json
+import mmap
 from pathlib import Path
+import re
 import shutil
+import struct
 import subprocess
 import tempfile
 
-from desktop import sha256
+from desktop import replace_outputs, sha256
 
 PUBLIC = bytes.fromhex("930d10b22be07279833860323829f49ff79bd8100b18cc21f09197263a710ff7")
 PACK = "core-modular.crystalpack"
@@ -27,44 +30,124 @@ def openssl(*args):
     return subprocess.check_output(["openssl", *args])
 
 
+def mac_slices(data):
+    """Read the two Mach-O ranges from lipo's big-endian universal header."""
+    # FAT_MAGIC and FAT_MAGIC_64 use different widths for offsets and lengths.
+    magic = int.from_bytes(data[:4], "big")
+    count = int.from_bytes(data[4:8], "big")
+    layout = {0xCAFEBABE: struct.Struct(">IIIII"), 0xCAFEBABF: struct.Struct(">IIQQII")}.get(magic)
+    if not layout or count != 2 or len(data) < 8 + count * layout.size:
+        raise ValueError("Expected a universal Northstar Mac executable")
+    expected = {0x01000007, 0x0100000C}  # CPU_TYPE_X86_64 and CPU_TYPE_ARM64
+    ranges = []
+    for index in range(count):
+        cpu, _, start, size, *_ = layout.unpack_from(data, 8 + index * layout.size)
+        if cpu not in expected or size < 32 or start + size > len(data):
+            raise ValueError("Expected native Intel and Apple Silicon Mac executables")
+        # The inner 64-bit Mach-O header must name the advertised CPU and MH_EXECUTE.
+        if struct.unpack_from("<II4xI", data, start) != (0xFEEDFACF, cpu, 2):
+            raise ValueError("Mac executable slice does not match the universal header")
+        expected.remove(cpu)
+        ranges.append((start, start + size))
+    ranges.sort()
+    if ranges[0][0] < 8 + count * layout.size or ranges[0][1] > ranges[1][0]:
+        raise ValueError("Invalid Mac executable boundaries")
+    return ranges
+
+
+def linux_executable(data):
+    """Check ELF64 architecture and an entry point backed by executable bytes."""
+    if len(data) < 64 or data[:7] != b"\x7fELF\2\1\1" or data[7] not in (0, 3):
+        return False
+    kind, machine, version, entry, offset = struct.unpack_from("<HHIQQ", data, 16)
+    # Both fixed and PIE executables are valid on the Steam Deck.
+    if kind not in (2, 3) or machine != 62 or version != 1 or not entry:
+        return False
+    size, count = struct.unpack_from("<HH", data, 54)
+    if size != 56 or offset < 64 or offset + size * count > len(data):
+        return False
+    for index in range(count):
+        segment, flags, start, address, _, length = struct.unpack_from("<IIQQQQ", data, offset + index * size)
+        if segment == 1 and flags & 1 and address <= entry < address + length:  # PT_LOAD, PF_X
+            return start + length <= len(data)
+    return False
+
+
+def check_client(path, platform, version):
+    """Validate the exact bytes to be signed without running foreign executables."""
+    with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        ranges = [(0, len(data))]
+        if platform == "linux" and not linux_executable(data):
+            raise ValueError("Expected a native Linux x86-64 executable for Steam Deck")
+        elif platform == "macos":
+            ranges = mac_slices(data)
+        elif platform == "windows":
+            pe = int.from_bytes(data[60:64], "little")
+            if data[:2] != b"MZ" or data[pe:pe + 6] != b"PE\0\0\x64\x86":
+                raise ValueError("Expected a native Windows x64 executable")
+        marker = re.compile(rb"Northstar release: ([0-9]+)\n")
+        for start, end in ranges:
+            if set(marker.findall(data, start, end)) != {str(version).encode("ascii")}:
+                raise ValueError(f"{platform} client must embed NORTHSTAR_RELEASE {version}")
+
+
+def stage_release(source, destination, staging, version):
+    """Check all platforms and their content-addressed copies before signing any."""
+    releases = {}
+    blobs = {}
+    for platform, names in FILES.items():
+        hashes = []
+        for name in names:
+            file = source / name
+            if not file.is_file() or file.is_symlink() or not 0 < file.stat().st_size <= 512 << 20:
+                raise ValueError(f"Invalid release input: {name}")
+            digest = sha256(file)
+            if digest not in blobs:
+                blob = destination / digest
+                if blob.is_symlink():
+                    raise ValueError(f"Unexpected link for update blob: {name}")
+                if not blob.exists():
+                    blob = staging / digest
+                    shutil.copyfile(file, blob)
+                if not blob.is_file() or sha256(blob) != digest:
+                    raise ValueError(f"Update blob failed verification: {name}")
+                blobs[digest] = blob
+            hashes.append(digest)
+        check_client(blobs[hashes[0]], platform, version)
+        if hashes[1] != SAVE_COMPATIBLE_PACK:
+            raise ValueError("New save identity requires a verified migration before publishing")
+        releases[platform] = dict(version=version, platform=platform, files=hashes)
+    return releases
+
+
 def publish(source, destination, key, version):
-    if sha256(source / PACK) != SAVE_COMPATIBLE_PACK:
-        raise ValueError("New save identity requires a verified migration before publishing")
-    if len(str(version)) != 10 or version < 1:
+    if not 1_000_000_000 <= version < 10_000_000_000:
         raise ValueError("Use the ten-digit NORTHSTAR_RELEASE compiled into the game")
     public = openssl("pkey", "-in", key, "-pubout", "-outform", "DER")
     if public[-32:] != PUBLIC:
         raise ValueError("Key does not match the installed Northstar clients")
-    if sha256(source / PACK) != sha256(source / FILES["macos"][1]):
-        raise ValueError("Mac and desktop game packs differ")
     app = source / "Northstar.app"
-    actual = {str(p.relative_to(source).as_posix()) for p in app.rglob("*") if p.is_file()}
+    actual = {p.relative_to(source).as_posix() for p in app.rglob("*") if p.is_file() or p.is_symlink()}
     if actual != set(FILES["macos"]):
         raise ValueError("Mac signature must cover exactly the shipped app resources")
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination) as tmp:
-        body = Path(tmp) / "manifest"
-        for platform, names in FILES.items():
-            hashes = []
-            for name in names:
-                file = source / name
-                if not file.is_file() or file.is_symlink() or not 0 < file.stat().st_size <= 512 << 20:
-                    raise ValueError(f"Invalid release input: {name}")
-                digest = sha256(file)
-                blob = destination / digest
-                if not blob.exists():
-                    shutil.copyfile(file, blob)
-                if sha256(blob) != digest:
-                    raise ValueError(f"Update blob failed verification: {name}")
-                hashes.append(digest)
-            data = json.dumps(dict(version=version, platform=platform, files=hashes),
-                              separators=(",", ":")).encode("ascii")
+        staging = Path(tmp)
+        releases = stage_release(source, destination, staging, version)
+        outputs = [(blob, destination / blob.name) for blob in staging.iterdir()]
+        for platform, release in releases.items():
+            body = staging / (platform + ".signed")
+            target = destination / body.name
+            if target.is_symlink() or (target.exists() and not target.is_file()):
+                raise ValueError(f"Invalid manifest destination: {target}")
+            data = json.dumps(release, separators=(",", ":")).encode("ascii")
             body.write_bytes(data)
             signature = openssl("pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", body)
             if len(signature) != 64:
                 raise ValueError("Expected Ed25519 signature")
             body.write_bytes(signature + data)
-            body.replace(destination / (platform + ".signed"))
+            outputs.append((body, target))
+        replace_outputs(outputs)
 
 
 if __name__ == "__main__":

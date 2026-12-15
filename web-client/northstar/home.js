@@ -45,6 +45,7 @@ function menus(id) {
   byId('links').classList.toggle('show', nav);
 }
 document.addEventListener('click', event => {
+  if (event.target.closest('#links details')) return;
   if (event.target.closest('#links a[download]')) byId('open-menu').focus();
   menus(event.target.closest('button')?.id);
 });

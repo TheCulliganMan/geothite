@@ -1,22 +1,42 @@
 //! Desktop releases are immutable. Only a fully verified release becomes active.
-use std::fs;
-use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::fs::{self, File};
+use std::io::{self, Read, Write};
+use std::path::Path;
 use std::process::Command;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
-static STATUS: Mutex<Status> = Mutex::new(Status::Idle);
+use anyhow::{Context, Result, ensure};
+use ring::signature::{ED25519, UnparsedPublicKey};
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use uuid::Uuid;
+
+static UPDATE: Mutex<Update> = Mutex::new(Update {
+    status: Status::Idle,
+    next_check: None,
+});
+
+struct Update {
+    status: Status,
+    next_check: Option<Instant>,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Status {
     Idle,
     Checking,
-    Downloading(u64, usize),
+    Downloading {
+        version: u64,
+        file: usize,
+        total: usize,
+        percent: Option<u8>,
+    },
     Verifying(u64),
-    Current(std::time::SystemTime),
+    Current(SystemTime),
     Ready(u64),
     Failed,
+    NoSpace,
     Unavailable,
 }
 
@@ -25,26 +45,53 @@ pub(crate) fn version() -> Option<u64> {
 }
 
 pub(crate) fn status() -> Status {
-    *STATUS.lock().unwrap_or_else(|e| e.into_inner())
+    UPDATE.lock().unwrap_or_else(|e| e.into_inner()).status
 }
 
 fn publish(state: Status) {
-    *STATUS.lock().unwrap_or_else(|e| e.into_inner()) = state;
+    UPDATE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .set(state, Instant::now());
 }
 
-impl Status {
-    fn begin(&mut self) -> bool {
-        if matches!(self, Self::Idle | Self::Current(_) | Self::Failed) {
-            *self = Self::Checking;
-            return true;
+impl Update {
+    fn set(&mut self, status: Status, now: Instant) {
+        self.status = status;
+        self.next_check = match status {
+            Status::Current(_) => Some(now + Duration::from_hours(6)),
+            Status::Failed => Some(now + Duration::from_mins(5)),
+            Status::NoSpace => Some(now + Duration::from_hours(1)),
+            _ => None,
+        };
+    }
+
+    fn begin(&mut self, request: Request, now: Instant) -> bool {
+        if !matches!(
+            self.status,
+            Status::Idle | Status::Current(_) | Status::Failed | Status::NoSpace
+        ) || (request == Request::Scheduled && self.next_check.is_some_and(|next| now < next))
+        {
+            return false;
         }
-        false
+        self.set(Status::Checking, now);
+        true
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Request {
+    Scheduled,
+    Manual,
+}
+
 /// Startup and user-initiated requests share one worker and one verified result.
-pub(crate) fn check() {
-    if !STATUS.lock().unwrap_or_else(|e| e.into_inner()).begin() {
+pub(crate) fn check(request: Request) {
+    if !UPDATE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .begin(request, Instant::now())
+    {
         return;
     }
     let (Some(version), Some(saves)) = (version(), crate::desktop_paths::save_root()) else {
@@ -58,7 +105,14 @@ pub(crate) fn check() {
             Ok(state) => publish(state),
             Err(error) => {
                 bevy::log::warn!("Northstar update failed: {error:#}");
-                publish(Status::Failed);
+                let full = error
+                    .downcast_ref::<io::Error>()
+                    .is_some_and(|e| e.kind() == io::ErrorKind::StorageFull);
+                publish(if full {
+                    Status::NoSpace
+                } else {
+                    Status::Failed
+                });
             }
         });
     if worker.is_err() {
@@ -66,12 +120,9 @@ pub(crate) fn check() {
     }
 }
 
-use anyhow::{Context, Result, ensure};
-use ring::signature::{ED25519, UnparsedPublicKey};
-use serde::Deserialize;
-use sha2::{Digest, Sha256};
-
 const SITE: &str = "https://geothite.ryanculligan.com/downloads/updates";
+const MANIFEST_LIMIT: u64 = 4096;
+const FILE_LIMIT: u64 = 512 << 20;
 const KEY: [u8; 32] = [
     0x93, 0x0D, 0x10, 0xB2, 0x2B, 0xE0, 0x72, 0x79, 0x83, 0x38, 0x60, 0x32, 0x38, 0x29, 0xF4, 0x9F,
     0xF7, 0x9B, 0xD8, 0x10, 0x0B, 0x18, 0xCC, 0x21, 0xF0, 0x91, 0x97, 0x26, 0x3A, 0x71, 0x0F, 0xF7,
@@ -96,70 +147,156 @@ struct Release {
     files: Vec<String>,
 }
 
-fn release(bytes: &[u8]) -> Result<Release> {
+fn release(bytes: &[u8], key: &[u8]) -> Result<Release> {
+    ensure!(bytes.len() as u64 <= MANIFEST_LIMIT, "oversized update");
     let (signature, body) = bytes.split_at_checked(64).context("short update")?;
-    UnparsedPublicKey::new(&ED25519, KEY)
+    UnparsedPublicKey::new(&ED25519, key)
         .verify(body, signature)
         .map_err(|_| anyhow::anyhow!("untrusted update"))?;
     let item: Release = serde_json::from_slice(body)?;
     ensure!(item.platform == std::env::consts::OS && item.files.len() == FILES.len());
-    ensure!(
-        item.files
-            .iter()
-            .all(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
-    );
+    ensure!((1_000_000_000..=9_999_999_999).contains(&item.version));
+    ensure!(item.files.iter().all(|s| {
+        s.len() == 64
+            && s.bytes()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+    }));
     Ok(item)
 }
 
 fn digest(file: &Path) -> Result<String> {
+    let metadata = file.symlink_metadata()?;
+    ensure!(metadata.is_file() && (1..=FILE_LIMIT).contains(&metadata.len()));
     let mut hash = Sha256::new();
-    std::io::copy(&mut fs::File::open(file)?, &mut hash)?;
+    io::copy(&mut File::open(file)?, &mut hash)?;
     Ok(format!("{:x}", hash.finalize()))
 }
 
-fn fetch(agent: &ureq::Agent, name: &str, limit: u64) -> Result<impl Read> {
+fn fetch(agent: &ureq::Agent, name: &str) -> Result<ureq::Response> {
     let response = agent.get(&format!("{SITE}/{name}")).call()?;
     ensure!(response.status() == 200);
-    Ok(response.into_reader().take(limit))
+    Ok(response)
 }
 
 fn stage(root: &Path, current: u64) -> Result<Status> {
+    fs::create_dir_all(root)?;
+    // Serialize cache repair and publication across multiple app launches.
+    // The OS releases this lock even if Steam stops the process mid-download.
+    let lock = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(root.join(".lock"))?;
+    lock.try_lock().context("another update is in progress")?;
+    cache::maintain(root, current, &KEY)?;
     let agent = ureq::AgentBuilder::new()
         .redirects(0)
-        .timeout(Duration::from_secs(240))
+        .timeout_connect(Duration::from_secs(15))
+        .timeout_read(Duration::from_secs(30))
+        .timeout(Duration::from_secs(600))
         .build();
+    let manifest = fetch(&agent, &format!("{}.signed", std::env::consts::OS))?;
     let mut bytes = Vec::new();
-    fetch(&agent, &format!("{}.signed", std::env::consts::OS), 4096)?.read_to_end(&mut bytes)?;
-    let next = release(&bytes)?;
+    manifest
+        .into_reader()
+        .take(MANIFEST_LIMIT + 1)
+        .read_to_end(&mut bytes)?;
+    let next = release(&bytes, &KEY)?;
     if next.version <= current {
-        return Ok(Status::Current(std::time::SystemTime::now()));
+        return Ok(Status::Current(SystemTime::now()));
     }
-    fs::create_dir_all(root)?;
-    let scratch = root.join(format!(".stage-{}", uuid::Uuid::new_v4()));
+    let destination = root.join(next.version.to_string());
+    if cache::verified(&destination, next.version, &KEY) {
+        return Ok(Status::Ready(next.version));
+    }
+    let scratch = root.join(format!(".pending-{}", Uuid::new_v4()));
     fs::create_dir(&scratch)?;
-    let result = install(&agent, root, &scratch, &next, &bytes);
+    let result = install(&agent, &destination, &scratch, &next, &bytes);
     let _ = fs::remove_dir_all(&scratch);
     result?;
     Ok(Status::Ready(next.version))
 }
 
+fn download(
+    mut source: impl Read,
+    file: &mut File,
+    length: Option<u64>,
+    mut report: impl FnMut(Option<u8>),
+) -> Result<()> {
+    ensure!(
+        length.is_none_or(|n| (1..=FILE_LIMIT).contains(&n)),
+        "invalid download size"
+    );
+    let mut buffer = vec![0; 128 * 1024];
+    let mut written = 0;
+    let mut last = length.map(|_| 0);
+    report(last);
+    loop {
+        let count = source.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        written += count as u64;
+        ensure!(
+            written <= length.unwrap_or(FILE_LIMIT),
+            "oversized download"
+        );
+        file.write_all(&buffer[..count])?;
+        let progress = length.map(|n| (100 * written / n) as u8);
+        if progress != last {
+            report(progress);
+            last = progress;
+        }
+    }
+    ensure!(
+        written > 0 && length.is_none_or(|n| written == n),
+        "incomplete download"
+    );
+    file.sync_all()?;
+    Ok(())
+}
+
 fn install(
     agent: &ureq::Agent,
-    root: &Path,
+    destination: &Path,
     scratch: &Path,
     next: &Release,
     bytes: &[u8],
 ) -> Result<()> {
+    let installed_pack = crate::desktop_paths::resources(&std::env::current_exe()?)
+        .map(|resources| resources.join("core-modular.crystalpack"));
     for (index, (name, expected)) in FILES.iter().zip(&next.files).enumerate() {
-        publish(Status::Downloading(next.version, index + 1));
         let path = scratch.join(name);
         fs::create_dir_all(path.parent().context("update path")?)?;
-        let mut file = fs::File::create_new(&path)?;
-        std::io::copy(&mut fetch(agent, expected, 512 << 20)?, &mut file)?;
-        file.flush()?;
-        file.sync_all()?;
-        drop(file);
-        ensure!(digest(&path)? == *expected, "incomplete download");
+        // A code-only release shouldn't redownload the entire game on mobile Wi-Fi.
+        if index == 1
+            && let Some(pack) = &installed_pack
+            && digest(pack).is_ok_and(|hash| hash == *expected)
+        {
+            let mut file = File::create_new(&path)?;
+            io::copy(&mut File::open(pack)?, &mut file)?;
+            file.sync_all()?;
+        } else {
+            let response = fetch(agent, expected)?;
+            let length = response
+                .header("Content-Length")
+                .map(str::parse)
+                .transpose()?;
+            download(
+                response.into_reader(),
+                &mut File::create_new(&path)?,
+                length,
+                |percent| {
+                    publish(Status::Downloading {
+                        version: next.version,
+                        file: index + 1,
+                        total: FILES.len(),
+                        percent,
+                    });
+                },
+            )?;
+        }
+        ensure!(digest(&path)? == *expected, "update checksum mismatch");
     }
     #[cfg(unix)]
     {
@@ -171,33 +308,14 @@ fn install(
         .arg("--check-installation")
         .status()?;
     ensure!(status.success(), "update failed installation check");
-    fs::write(scratch.join("release.signed"), bytes)?;
-    fs::rename(scratch, root.join(next.version.to_string()))?;
-    Ok(())
+    let mut manifest = File::create_new(scratch.join("release.signed"))?;
+    manifest.write_all(bytes)?;
+    manifest.sync_all()?;
+    drop(manifest);
+    cache::activate(scratch, destination).context("activate verified update")
 }
 
-fn candidate(root: &Path, current: u64) -> Option<PathBuf> {
-    let mut versions: Vec<_> = fs::read_dir(root)
-        .ok()?
-        .flatten()
-        .filter_map(|entry| entry.file_name().to_str()?.parse::<u64>().ok())
-        .filter(|v| *v > current)
-        .collect();
-    versions.sort_unstable();
-    versions.into_iter().rev().find_map(|v| {
-        let path = root.join(v.to_string());
-        let info = release(&fs::read(path.join("release.signed")).ok()?).ok()?;
-        if info.version != v
-            || !FILES
-                .iter()
-                .zip(info.files)
-                .all(|(name, hash)| digest(&path.join(name)).ok() == Some(hash))
-        {
-            return None;
-        }
-        Some(path.join(FILES[0]))
-    })
-}
+mod cache;
 
 /// Start the newest trusted client if available. Network failures never block play.
 pub fn start() -> bool {
@@ -209,7 +327,7 @@ pub fn start() -> bool {
     else {
         return false;
     };
-    if let Some(executable) = candidate(&root, version) {
+    for executable in cache::candidates(&root, version, &KEY) {
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
@@ -224,29 +342,4 @@ pub fn start() -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn manual_and_automatic_requests_share_one_download() {
-        let mut state = Status::Idle;
-        assert!(state.begin());
-        assert!(!state.begin());
-        assert!(!Status::Downloading(2, 1).begin());
-        assert!(!Status::Verifying(2).begin());
-        assert!(!Status::Ready(2).begin());
-        assert!(Status::Current(std::time::SystemTime::now()).begin());
-        assert!(Status::Failed.begin());
-    }
-
-    #[test]
-    fn invalid_updates_never_run() {
-        assert!(release(&[]).is_err());
-        assert!(release(&[0; 128]).is_err());
-        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
-        fs::create_dir_all(root.join("99")).unwrap();
-        fs::write(root.join("99/release.signed"), [0; 128]).unwrap();
-        assert!(candidate(&root, 1).is_none());
-        fs::remove_dir_all(root).unwrap();
-    }
-}
+mod tests;

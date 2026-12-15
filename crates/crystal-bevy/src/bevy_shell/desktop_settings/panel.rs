@@ -1,5 +1,7 @@
 //! The game stays mounted while this panel owns the controls.
-use super::{Action, DesktopSettings, Preferences, saves, state::SaveAction};
+use super::state::SaveAction;
+use super::{Action, DesktopSettings, Preferences, saves};
+use crate::bevy_shell::handheld_input::HandheldInput;
 use crate::desktop_update::{self, Status};
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
@@ -78,13 +80,20 @@ impl Panel {
         }
     }
 
+    fn close(&mut self, input: &mut HandheldInput) {
+        self.open = false;
+        // Include partially deflected sticks that don't produce a directional key.
+        input.require_controller_release();
+    }
+
     pub(super) fn input(
         &mut self,
-        keys: &ButtonInput<KeyCode>,
+        input: &mut HandheldInput,
         clicked: Option<Control>,
         volume: u8,
         actions: &mut Vec<Action>,
     ) {
+        let keys = &input.keys;
         let shortcut = keys.just_pressed(KeyCode::F2)
             || (keys.just_pressed(KeyCode::Comma)
                 && keys.any_pressed([
@@ -94,22 +103,25 @@ impl Panel {
                     KeyCode::ControlRight,
                 ]));
         if shortcut {
-            *self = Self {
-                open: !self.open,
-                ..Self::default()
-            };
+            if self.open {
+                self.close(input);
+            } else {
+                self.show(Action::ShowSettings);
+            }
             return;
         }
         if !self.open {
             return;
         }
-        if keys.any_just_pressed([KeyCode::Escape, KeyCode::KeyZ]) {
+        // The keyboard adapter has already mapped physical X/Z to the game's
+        // internal Z/X buttons, shared with gamepad south (A) and east (B).
+        if keys.any_just_pressed([KeyCode::Escape, KeyCode::KeyX]) {
             if self.confirming {
                 actions.push(Action::Save(SaveAction::ManageSaves));
             } else if self.saves {
                 self.show(Action::ShowSettings);
             } else {
-                self.open = false;
+                self.close(input);
             }
             return;
         }
@@ -123,7 +135,7 @@ impl Panel {
         let control = if let Some(button) = clicked {
             self.row = rows.iter().position(|c| *c == button).unwrap_or(0);
             button
-        } else if keys.any_just_pressed([KeyCode::Enter, KeyCode::KeyX, KeyCode::Space]) {
+        } else if keys.any_just_pressed([KeyCode::Enter, KeyCode::KeyZ, KeyCode::Space]) {
             current
         } else if current == Control::Louder
             && keys.any_just_pressed([KeyCode::ArrowLeft, KeyCode::KeyA])
@@ -148,7 +160,7 @@ impl Panel {
             Control::Check => Action::CheckUpdates,
             Control::Reset => Action::Reset,
             Control::Done => {
-                self.open = false;
+                self.close(input);
                 return;
             }
         });
@@ -160,20 +172,37 @@ fn message(status: Status, auto: bool) -> String {
         Status::Idle if auto => "Updates download at startup.".into(),
         Status::Idle => "Automatic updates off. Check anytime.".into(),
         Status::Checking => "Checking for updates...".into(),
-        Status::Downloading(v, file) => format!("Downloading {v} · File {file}"),
+        Status::Downloading {
+            version,
+            file,
+            total,
+            percent,
+        } => {
+            let progress = percent.map_or_else(String::new, |n| format!(" · {n}%"));
+            format!("Downloading {version} · {file}/{total}{progress}")
+        }
         Status::Verifying(v) => format!("Verifying version {v}..."),
         Status::Current(time) => format!(
             "Up to date. Checked at {}",
             chrono::DateTime::<chrono::Local>::from(time).format("%H:%M:%S")
         ),
         Status::Ready(v) => format!("{v} ready. Save, then reopen Northstar."),
+        Status::Failed if auto => "Update failed. Retrying in 5 minutes.".into(),
         Status::Failed => "Update failed. Check connection and retry.".into(),
+        Status::NoSpace => "Free up disk space, then check again.".into(),
         Status::Unavailable => "Updates are unavailable in this build.".into(),
     }
 }
 
 #[derive(PartialEq)]
-pub(super) struct View(Panel, Preferences, Status, f32, Option<saves::Summary>);
+pub(super) struct View {
+    panel: Panel,
+    state: Preferences,
+    status: Status,
+    scale: f32,
+    saves: Option<saves::Summary>,
+    gamepad_prompts: bool,
+}
 
 const MINT: Color = Color::srgb(0.46, 0.95, 0.81);
 const INK: Color = Color::srgb(0.05, 0.06, 0.07);
@@ -182,6 +211,7 @@ const DIM: Color = Color::srgb(0.73, 0.76, 0.8);
 pub(super) fn draw(
     mut commands: Commands,
     prefs: Res<DesktopSettings>,
+    input: Res<HandheldInput>,
     windows: Query<&Window, With<PrimaryWindow>>,
     mut last: Local<Option<(View, Entity)>>,
 ) {
@@ -197,13 +227,14 @@ pub(super) fn draw(
     let state = prefs.state;
     let status = desktop_update::status();
     let summary = &prefs.saves.summary;
-    let view = View(
-        prefs.panel,
+    let view = View {
+        panel: prefs.panel,
         state,
         status,
         scale,
-        prefs.panel.saves.then(|| summary.clone()),
-    );
+        saves: prefs.panel.saves.then(|| summary.clone()),
+        gamepad_prompts: input.gamepad_prompts,
+    };
     if last.as_ref().is_some_and(|(previous, _)| *previous == view) {
         return;
     }
@@ -219,6 +250,11 @@ pub(super) fn draw(
         )
     };
     let on = |active| if active { "On" } else { "Off" };
+    let (back, hints) = if input.gamepad_prompts {
+        ("B", "R3  Settings    D-pad  Move    A  Select    B  Back")
+    } else {
+        ("Esc", "F2  Settings    Arrows  Move    Enter  Select")
+    };
     let version = desktop_update::version()
         .map_or_else(|| "Local build".to_string(), |v| format!("Version {v}"));
     let mut root = commands.spawn((
@@ -326,10 +362,10 @@ pub(super) fn draw(
                             "",
                         ),
                         Control::Saves(SaveAction::OpenFolder) => ("Open Saves Folder", ""),
-                        Control::Back => ("Back", "Esc"),
-                        Control::Cancel => ("Cancel", "Esc"),
+                        Control::Back => ("Back", back),
+                        Control::Cancel => ("Cancel", back),
                         Control::Reset => ("Reset Desktop Settings", ""),
-                        Control::Done => ("Done", "Esc"),
+                        Control::Done => ("Done", back),
                     };
                     let focused = prefs.panel.row == i;
                     let fg = if focused { INK } else { Color::WHITE };
@@ -382,7 +418,7 @@ pub(super) fn draw(
                         }
                     });
                     if control == Control::Check {
-                        let color = if status == Status::Failed {
+                        let color = if matches!(status, Status::Failed | Status::NoSpace) {
                             Color::srgb(1., 0.72, 0.4)
                         } else {
                             MINT
@@ -392,11 +428,7 @@ pub(super) fn draw(
                         });
                     }
                 }
-                card.spawn(text(
-                    "F2  Settings    Arrows  Move    Enter  Select".into(),
-                    14.,
-                    DIM,
-                ));
+                card.spawn(text(hints.into(), 14., DIM));
             });
     });
     *last = Some((view, root.id()));
@@ -405,6 +437,71 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::bevy_shell::handheld_input;
+
+    #[test]
+    fn handheld_update_controls_match_gameplay_and_wait_for_release() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .add_message::<bevy::window::WindowFocused>();
+        handheld_input::install(&mut app);
+        let pad = app.world_mut().spawn(Gamepad::default()).id();
+        let mut panel = Panel::default();
+        let mut actions = Vec::new();
+        for button in [
+            GamepadButton::RightThumb,
+            GamepadButton::DPadDown,
+            GamepadButton::DPadDown,
+            GamepadButton::DPadDown,
+            GamepadButton::South,
+            GamepadButton::DPadDown,
+            GamepadButton::South,
+        ] {
+            for held in [true, true, false] {
+                let mut gamepad = app.world_mut().get_mut::<Gamepad>(pad).expect("test pad");
+                if held {
+                    gamepad.digital_mut().press(button);
+                } else {
+                    gamepad.digital_mut().reset_all();
+                }
+                app.update();
+                let mut input = app.world_mut().resource_mut::<HandheldInput>();
+                assert!(input.gamepad_prompts);
+                panel.input(&mut input, None, 100, &mut actions);
+                assert!(panel.open);
+            }
+        }
+        assert_eq!(actions, [Action::AutomaticUpdates, Action::CheckUpdates]);
+        let mut gamepad = app.world_mut().get_mut::<Gamepad>(pad).expect("test pad");
+        gamepad.digital_mut().press(GamepadButton::East);
+        gamepad.analog_mut().set(GamepadAxis::LeftStickX, 0.4);
+        app.update();
+        panel.input(
+            &mut app.world_mut().resource_mut::<HandheldInput>(),
+            None,
+            100,
+            &mut actions,
+        );
+        assert!(!panel.open);
+        app.update();
+        let input = app.world().resource::<HandheldInput>();
+        assert!(!input.keys.pressed(KeyCode::KeyX));
+        assert_eq!(input.movement, Vec2::ZERO);
+        app.world_mut().entity_mut(pad).insert(Gamepad::default());
+        app.update();
+        app.world_mut()
+            .get_mut::<Gamepad>(pad)
+            .expect("test pad")
+            .digital_mut()
+            .press(GamepadButton::South);
+        app.update();
+        assert!(
+            app.world()
+                .resource::<HandheldInput>()
+                .keys
+                .just_pressed(KeyCode::KeyZ)
+        );
+    }
 
     #[test]
     fn keyboard_and_menu_share_update_selection() {
@@ -418,16 +515,16 @@ mod tests {
             KeyCode::ArrowUp,
             KeyCode::Enter,
         ] {
-            let mut keys = ButtonInput::default();
-            keys.press(key);
-            panel.input(&keys, None, 100, &mut actions);
+            let mut input = HandheldInput::default();
+            input.keys.press(key);
+            panel.input(&mut input, None, 100, &mut actions);
         }
         assert_eq!(actions, [Action::CheckUpdates]);
         let mut native = Panel::default();
         native.show(Action::CheckUpdates);
         assert!(native.open && native.row == panel.row);
         panel.input(
-            &ButtonInput::default(),
+            &mut HandheldInput::default(),
             Some(Control::Done),
             100,
             &mut actions,

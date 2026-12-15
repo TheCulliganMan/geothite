@@ -1,5 +1,8 @@
 //! Native desktop controls. Only explicit save commands write game progress.
 use super::*;
+#[cfg(feature = "standalone")]
+use crate::desktop_update::{self, Request};
+use bevy::window::MonitorSelection;
 use std::{path::PathBuf, time::Instant};
 #[cfg(target_os = "macos")]
 mod macos;
@@ -108,14 +111,30 @@ pub(super) fn install(app: &mut App) {
         .world_mut()
         .query_filtered::<&mut Window, With<bevy::window::PrimaryWindow>>();
     if let Ok(mut window) = windows.single_mut(app.world_mut()) {
-        apply_fullscreen(&mut window, prefs.fullscreen);
+        // There is no current monitor before Winit creates the window.
+        apply_fullscreen(&mut window, prefs.fullscreen, MonitorSelection::Primary);
     }
     #[cfg(feature = "standalone")]
     {
-        if prefs.auto_updates && std::env::args_os().len() == 1 {
-            crate::desktop_update::check();
+        if std::env::args_os().len() == 1 {
+            if prefs.auto_updates {
+                desktop_update::check(Request::Scheduled);
+            }
+            // A handheld can stay open for days or start without Wi-Fi.
+            app.add_systems(
+                Update,
+                scheduled_update.run_if(bevy::time::common_conditions::on_real_timer(
+                    Duration::from_secs(30),
+                )),
+            );
         }
         app.add_systems(PostUpdate, panel::draw.after(sync_actual_settings));
+        app.configure_sets(
+            Update,
+            handheld_input::WindowAndCameraInput
+                .after(apply_actions)
+                .run_if(|prefs: Res<DesktopSettings>| !prefs.block_game),
+        );
     }
     app.insert_resource(DesktopSettings {
         #[cfg(feature = "standalone")]
@@ -144,6 +163,13 @@ pub(super) fn install(app: &mut App) {
     .add_systems(PostUpdate, sync_actual_settings);
 }
 
+#[cfg(feature = "standalone")]
+fn scheduled_update(prefs: Res<DesktopSettings>) {
+    if prefs.state.auto_updates {
+        desktop_update::check(Request::Scheduled);
+    }
+}
+
 #[cfg(feature = "voxel-view")]
 fn camera_controls(camera: Camera) -> crystal_voxel_view::VoxelCameraControls {
     crystal_voxel_view::VoxelCameraControls::with_pose(
@@ -154,9 +180,9 @@ fn camera_controls(camera: Camera) -> crystal_voxel_view::VoxelCameraControls {
     )
 }
 
-fn apply_fullscreen(window: &mut Window, fullscreen: bool) {
+fn apply_fullscreen(window: &mut Window, fullscreen: bool, monitor: MonitorSelection) {
     window.mode = if fullscreen {
-        bevy::window::WindowMode::BorderlessFullscreen(bevy::window::MonitorSelection::Current)
+        bevy::window::WindowMode::BorderlessFullscreen(monitor)
     } else {
         bevy::window::WindowMode::Windowed
     };
@@ -166,7 +192,7 @@ fn apply_fullscreen(window: &mut Window, fullscreen: bool) {
 #[derive(bevy::ecs::system::SystemParam)]
 struct PanelInput<'w, 's> {
     runtime: ResMut<'w, BevyRuntimeShell>,
-    input: Res<'w, handheld_input::HandheldInput>,
+    input: ResMut<'w, handheld_input::HandheldInput>,
     mouse: Res<'w, ButtonInput<MouseButton>>,
     buttons: Query<
         'w,
@@ -217,9 +243,7 @@ fn apply_actions(
             })
             .flatten();
         let volume = prefs.state.volume;
-        prefs
-            .panel
-            .input(&input.keys, clicked, volume, &mut actions);
+        prefs.panel.input(input, clicked, volume, &mut actions);
         // Consume the dismissing press until all game controls return to neutral.
         prefs.block_game = was_open
             || prefs.panel.open
@@ -257,7 +281,7 @@ fn apply_actions(
             prefs.panel.show(action);
             prefs.block_game = true;
             if action == Action::CheckUpdates {
-                crate::desktop_update::check();
+                desktop_update::check(Request::Manual);
             }
             continue;
         }
@@ -274,8 +298,8 @@ fn apply_actions(
         }
         prefs.state.apply(action, facing);
         #[cfg(feature = "standalone")]
-        if action == Action::AutomaticUpdates && prefs.state.auto_updates {
-            crate::desktop_update::check();
+        if matches!(action, Action::AutomaticUpdates | Action::Reset) && prefs.state.auto_updates {
+            desktop_update::check(Request::Manual);
         }
         if action == Action::Reset {
             prefs.state.view_3d = policy.default_3d;
@@ -299,7 +323,11 @@ fn apply_actions(
         if matches!(action, Action::Fullscreen | Action::Reset)
             && let Ok(mut window) = windows.single_mut()
         {
-            apply_fullscreen(&mut window, prefs.state.fullscreen);
+            apply_fullscreen(
+                &mut window,
+                prefs.state.fullscreen,
+                MonitorSelection::Current,
+            );
         }
     }
 }

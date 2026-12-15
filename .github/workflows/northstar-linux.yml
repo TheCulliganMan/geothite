@@ -1,0 +1,55 @@
+name: Northstar Linux / Steam Deck installer
+on:
+  workflow_dispatch:
+    inputs:
+      sha256:
+        description: SHA-256 of the current public Linux installer
+        required: true
+        type: string
+      upgrade_from:
+        description: Archived release slug with an older update-capable Linux installer
+        required: true
+        type: string
+      previous_sha256:
+        description: SHA-256 of that archived installer
+        required: true
+        type: string
+      expected_version:
+        description: Expected signed release number after the upgrade
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - name: Fetch and verify both public installers
+        env:
+          EXPECTED: ${{ inputs.sha256 }}
+          OLD: ${{ inputs.upgrade_from }}
+          PREVIOUS: ${{ inputs.previous_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$OLD" =~ ^northstar-[a-z0-9-]+$ ]]
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ && "$PREVIOUS" =~ ^[0-9a-f]{64}$ ]]
+          cd "$RUNNER_TEMP"
+          site=https://geothite.ryanculligan.com
+          package=Northstar-Linux-x86_64.run
+          curl -fsS --retry 3 "$site/downloads/$package" -o current.run
+          curl -fsS --retry 3 "$site/pokedex/releases/$OLD/$package" -o previous.run
+          echo "$EXPECTED  current.run" | sha256sum -c -
+          echo "$PREVIOUS  previous.run" | sha256sum -c -
+      - name: Verify automatic download and relaunch at Steam Deck resolution
+        env:
+          VERSION: ${{ inputs.expected_version }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth xdotool openbox libasound2t64 libudev1 libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2 mesa-vulkan-drivers
+          xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" \
+            bash tools/northstar-linux-smoke.sh "$RUNNER_TEMP/current.run" "$RUNNER_TEMP/previous.run" "$VERSION"

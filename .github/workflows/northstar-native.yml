@@ -1,4 +1,4 @@
-name: Northstar native Mac build
+name: Northstar native Mac and Linux build
 on:
   workflow_dispatch:
     inputs:
@@ -6,6 +6,13 @@ on:
         description: Monotonically increasing Northstar release number
         required: true
         type: string
+      pack_sha256:
+        description: SHA-256 of the raw pack to check against the Linux build
+        type: string
+      staged_pack:
+        description: Check the Linux build against the staged hash-addressed pack
+        type: boolean
+        default: false
 permissions:
   contents: read
 env:
@@ -20,18 +27,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
-    runs-on: macos-15-intel
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15-intel
+            binary: aarch64-apple-darwin
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+            binary: x86_64-apple-darwin
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-22.04
+            binary: Northstar
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 115
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: |
-          [[ "$NORTHSTAR_RELEASE" =~ ^[0-9]{10}$ ]]
-          df -h .
-          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
+          [[ "$NORTHSTAR_RELEASE" =~ ^[1-9][0-9]{9}$ ]]
           rustup target add ${{ matrix.target }}
+      - name: Check user-local Linux installer and install build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          bash tools/test-northstar-installers.sh
+          python3 -B tools/test_northstar_updates.py
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libudev-dev libasound2-dev libx11-dev libxi-dev libxrandr-dev
       - uses: actions/cache@v4
         with:
           path: |
@@ -41,10 +62,54 @@ jobs:
           restore-keys: northstar-native-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}-
       - name: Build 2D single-player client
         run: |
+          df -h .
+          if [[ -d target ]]; then du -sh target; fi
+          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
           cargo build -j 4 --locked --release --target ${{ matrix.target }} -p crystal-bevy --bin crystal-bevy --no-default-features --features standalone,fullscreen-scaling --message-format short
-          cp target/${{ matrix.target }}/release/crystal-bevy ${{ matrix.target }}
+          cp target/${{ matrix.target }}/release/crystal-bevy ${{ matrix.binary }}
+      - name: Test the standalone updater and controller settings
+        if: runner.os == 'Linux'
+        env:
+          RUST_MIN_STACK: '67108864'
+        run: |
+          df -h .
+          du -sh target
+          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
+          cargo test -j 4 --locked --release --target ${{ matrix.target }} -p crystal-bevy --lib \
+            --no-default-features --features standalone,fullscreen-scaling \
+            -- desktop_update:: desktop_settings:: handheld_input::tests
+      - name: Verify the Linux artifact with an external pack
+        if: runner.os == 'Linux' && (inputs.pack_sha256 || inputs.staged_pack)
+        env:
+          EXPECTED: ${{ inputs.pack_sha256 }}
+          STAGED: ${{ inputs.staged_pack }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          pack=/core-modular.browser.crystalpack
+          if [[ "$STAGED" == true ]]; then
+            pack="/pokedex/releases/pack-$EXPECTED/core-modular.crystalpack"
+          fi
+          cd "$RUNNER_TEMP"
+          export HOME="$RUNNER_TEMP/build-home" XDG_DATA_HOME="$RUNNER_TEMP/build-data"
+          mkdir -p "$HOME"
+          cp "$GITHUB_WORKSPACE/Northstar" .
+          curl -fsSL --retry 3 "https://geothite.ryanculligan.com$pack" -o core-modular.crystalpack
+          echo "$EXPECTED  core-modular.crystalpack" | sha256sum -c -
+          ./Northstar --check-installation | tee check.log
+          grep -Fx "Northstar release: $NORTHSTAR_RELEASE" check.log
+      - name: Verify save and backup handling with the same pack
+        if: runner.os == 'Linux' && inputs.pack_sha256
+        env:
+          CRYSTAL_NORTHSTAR_TITLE_PACK: ${{ runner.temp }}/core-modular.crystalpack
+          RUST_MIN_STACK: '67108864'
+        run: |
+          cargo test -j 4 --locked --release --target ${{ matrix.target }} -p crystal-bevy --lib \
+            --no-default-features --features standalone,fullscreen-scaling \
+            -- --ignored desktop_settings_preserve_and_validate_backups
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
-          path: ${{ matrix.target }}
+          path: ${{ matrix.binary }}
+          if-no-files-found: error
           retention-days: 2

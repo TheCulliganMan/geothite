@@ -2,7 +2,7 @@
 // loose content packs, or the local build tree into the web root.
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 const [site, linux, mac, windows] = process.argv.slice(2);
@@ -20,6 +20,10 @@ const packages = [
   [windows, 'Northstar-Windows.exe', /windows(-x64)?\.exe$/i],
 ];
 const destination = join(site, 'downloads');
+const updates = process.env.CRYSTAL_NORTHSTAR_UPDATES;
+if (process.env.CRYSTAL_NORTHSTAR_RELEASE === '1' && !updates) {
+  throw new Error('Desktop releases require signed updates for Linux / Steam Deck, Mac and Windows. Set CRYSTAL_NORTHSTAR_UPDATES.');
+}
 async function stageUpdates(source, output) {
   const key = createPublicKey({
     format: 'der', type: 'spki',
@@ -33,7 +37,9 @@ async function stageUpdates(source, output) {
     const body = bytes.subarray(64);
     if (!verify(null, body, key, bytes.subarray(0, 64))) throw new Error('Invalid signature: ' + name);
     const release = JSON.parse(body);
-    if (release.platform !== platform || !Number.isSafeInteger(release.version) ||
+    if (bytes.length > 4096 || release.platform !== platform ||
+        !Number.isSafeInteger(release.version) || !/^[1-9]\d{9}$/.test(String(release.version)) ||
+        !Array.isArray(release.files) ||
         release.files.length !== (platform === 'macos' ? 5 : 2)) throw new Error('Invalid update: ' + name);
     versions.add(release.version);
     packs.add(release.files[1]);
@@ -50,6 +56,35 @@ async function stageUpdates(source, output) {
     await writeFile(join(output, name), bytes);
   }
   if (versions.size !== 1 || packs.size !== 1) throw new Error('Mixed desktop releases');
+  if (process.env.NORTHSTAR_RELEASE && !versions.has(Number(process.env.NORTHSTAR_RELEASE))) {
+    throw new Error('Signed updates do not match NORTHSTAR_RELEASE');
+  }
+  return [...blobs, 'windows.signed', 'linux.signed', 'macos.signed'];
+}
+
+// The web root can be staged repeatedly. Publish immutable blobs before the
+// manifests that reference them, keeping the previous files until all succeed.
+async function publish(pending, names) {
+  const changes = [];
+  try {
+    for (const name of names) {
+      const target = join(destination, name);
+      const old = await lstat(target).catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+      if (old && !old.isFile()) throw new Error('Unexpected download destination: ' + name);
+      const backup = old && join(pending, 'old-' + changes.length);
+      if (backup) await rename(target, backup);
+      changes.push({ target, backup });
+      await rename(join(pending, name), target);
+    }
+  } catch (error) {
+    for (const { target, backup } of changes.reverse()) {
+      if (backup) await rename(backup, target);
+      else await rm(target, { force: true });
+    }
+    throw error;
+  }
 }
 await mkdir(destination, { recursive: true });
 const pending = await mkdtemp(join(destination, '.desktop-'));
@@ -70,13 +105,16 @@ try {
     sums.push(digest + '  ' + name + '\n');
   }
   await writeFile(join(pending, 'SHA256SUMS.txt'), sums.join(''));
-  if (process.env.CRYSTAL_NORTHSTAR_UPDATES) {
-    await stageUpdates(process.env.CRYSTAL_NORTHSTAR_UPDATES, join(pending, 'updates'));
-    await rename(join(pending, 'updates'), join(destination, 'updates'));
+  const names = [...packages.map(([, name]) => name), 'SHA256SUMS.txt'];
+  if (updates) {
+    const files = await stageUpdates(updates, join(pending, 'updates'));
+    await mkdir(join(destination, 'updates'), { recursive: true });
+    if (!(await lstat(join(destination, 'updates'))).isDirectory()) {
+      throw new Error('Expected a local updates directory');
+    }
+    names.push(...files.map(file => join('updates', file)));
   }
-  for (const name of [...packages.map(([, name]) => name), 'SHA256SUMS.txt']) {
-    await rename(join(pending, name), join(destination, name));
-  }
+  await publish(pending, names);
 } finally {
   await rm(pending, { recursive: true, force: true });
 }

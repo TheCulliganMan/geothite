@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -88,6 +88,12 @@ test('the homepage offers three direct downloads and their checksums without sta
     ['Windows', '/downloads/Northstar-Windows.exe'],
   ]);
   assert.ok(group.querySelector('a[href="/downloads/SHA256SUMS.txt"]'));
+  const guide = group.querySelector('details');
+  guide.querySelector('summary').click();
+  assert.ok(guide.open && group.classList.contains('show'));
+  assert.match(guide.textContent, /sh Northstar-Linux-x86_64\.run/);
+  assert.match(guide.textContent, /\.local\/share\/northstar\/Northstar/);
+  assert.match(guide.textContent, /reopen the same shortcut/);
   assert.equal(document.querySelector('a[href="#atlas"], a[href="#studio"], a[href$="guide.pdf"]'), null);
   group.querySelector('a[download]').focus();
   document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }));
@@ -118,9 +124,26 @@ test('staging hides missing downloads and preserves a verified set on checksum f
   assert.doesNotMatch(stage(), /id="(?:links|open-menu)" hidden/);
   const read = name => readFileSync(join(root, 'downloads', name), 'utf8');
   const manifest = read('SHA256SUMS.txt');
+  const stageRelease = updates => execFileSync(process.execPath, [
+    fileURLToPath(new URL('../tools/stage-northstar-downloads.mjs', import.meta.url)),
+    root, join(root, 'downloads'),
+  ], { stdio: 'pipe', env: { ...process.env, CRYSTAL_NORTHSTAR_RELEASE: '1',
+    CRYSTAL_NORTHSTAR_UPDATES: updates } });
+  assert.throws(() => stageRelease(''), /require signed updates/);
+  writeFileSync(join(root, 'windows.signed'), 'untrusted');
+  assert.throws(() => stageRelease(root), /Invalid signature/);
+  assert.equal(read('SHA256SUMS.txt'), manifest);
   const release = join(root, 'release');
   run('downloads', release, join(root, 'downloads'));
   assert.equal(readFileSync(join(release, 'downloads', 'SHA256SUMS.txt'), 'utf8'), manifest);
+  // A late copy failure must restore a Linux installer already replaced.
+  const previous = join(release, 'downloads', 'Northstar-Linux-x86_64.run');
+  writeFileSync(previous, 'previous installer');
+  const blocked = join(release, 'downloads', 'Northstar-Windows.exe');
+  rmSync(blocked);
+  mkdirSync(blocked);
+  assert.throws(() => run('downloads', release, join(root, 'downloads')), /Unexpected download destination/);
+  assert.equal(readFileSync(previous, 'utf8'), 'previous installer');
   for (const line of manifest.trim().split('\n')) {
     const [digest, name] = line.split('  ');
     assert.equal(createHash('sha256').update(read(name)).digest('hex'), digest);

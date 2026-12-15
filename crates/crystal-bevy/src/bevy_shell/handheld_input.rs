@@ -14,6 +14,8 @@ const STICK_RELEASE: f32 = 0.35;
 #[derive(Resource, Default)]
 pub(super) struct HandheldInput {
     pub(super) keys: ButtonInput<KeyCode>,
+    #[cfg(feature = "standalone")]
+    pub(super) gamepad_prompts: bool,
     /// Camera-local right/down axes; the field controller applies the current yaw.
     pub(super) movement: Vec2,
     controller_keys: ButtonInput<KeyCode>,
@@ -24,6 +26,9 @@ pub(super) struct HandheldInput {
     camera_rotation: Option<f32>,
     camera_field_blocked: bool,
 }
+
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub(super) struct WindowAndCameraInput;
 
 pub(super) fn install(app: &mut App) {
     app.init_resource::<HandheldInput>()
@@ -36,7 +41,8 @@ pub(super) fn install(app: &mut App) {
                 .after(poll_multiplayer)
                 .before(apply_keyboard_input),
         )
-        .add_systems(Update, toggle_fullscreen.after(gather_input));
+        .configure_sets(Update, WindowAndCameraInput.after(gather_input))
+        .add_systems(Update, toggle_fullscreen.in_set(WindowAndCameraInput));
     #[cfg(feature = "fullscreen-scaling")]
     app.add_systems(Update, fit_initial_window.before(toggle_fullscreen));
     #[cfg(feature = "voxel-view")]
@@ -49,7 +55,7 @@ pub(super) fn install(app: &mut App) {
     .add_systems(
         Update,
         controller_camera
-            .after(gather_input)
+            .in_set(WindowAndCameraInput)
             .after(crystal_voxel_view::VoxelCameraInput)
             .before(apply_keyboard_input),
     );
@@ -107,6 +113,8 @@ fn sample_pad(pad: &Gamepad, previous: Option<KeyCode>) -> Vec<KeyCode> {
         (GamepadButton::East, KeyCode::KeyX),
         (GamepadButton::Start, KeyCode::Enter),
         (GamepadButton::Select, KeyCode::ShiftRight),
+        #[cfg(feature = "standalone")]
+        (GamepadButton::RightThumb, KeyCode::F2),
         (GamepadButton::West, KeyCode::F11),
         (GamepadButton::North, KeyCode::F3),
         (GamepadButton::LeftTrigger, KeyCode::KeyQ),
@@ -175,6 +183,11 @@ fn camera_relative_direction(key: KeyCode, yaw: f32) -> KeyCode {
 }
 
 impl HandheldInput {
+    pub(super) fn require_controller_release(&mut self) {
+        self.wait_for_neutral = true;
+        self.direction = None;
+    }
+
     fn update<'a>(
         &mut self,
         keyboard: &ButtonInput<KeyCode>,
@@ -185,8 +198,7 @@ impl HandheldInput {
         if let Some(focused) = focus {
             self.unfocused = !focused;
             if !focused {
-                self.wait_for_neutral = true;
-                self.direction = None;
+                self.require_controller_release();
             }
         }
         let mut pads = pads.into_iter().collect::<Vec<_>>();
@@ -295,6 +307,12 @@ impl HandheldInput {
         for key in controller {
             self.controller_keys.press(key);
         }
+        #[cfg(feature = "standalone")]
+        if self.active.is_none() || keyboard.get_just_pressed().next().is_some() {
+            self.gamepad_prompts = false;
+        } else if self.controller_keys.get_just_pressed().next().is_some() {
+            self.gamepad_prompts = true;
+        }
         // A physical key and its controller equivalent are one logical held input.
         let mut desired: HashSet<_> = keyboard.get_pressed().copied().collect();
         let keyboard_direction = DIRECTIONS.iter().any(|key| keyboard.pressed(*key));
@@ -322,30 +340,45 @@ impl HandheldInput {
     }
 }
 
+#[cfg(feature = "voxel-view")]
+#[derive(SystemParam)]
+pub(super) struct CameraContext<'w> {
+    frame: Option<Res<'w, crystal_render_api::VisualWorldFrame>>,
+    settings: Option<Res<'w, crystal_voxel_view::VoxelViewSettings>>,
+    shell: Option<ResMut<'w, BevyRuntimeShell>>,
+    #[cfg(feature = "standalone")]
+    desktop: Option<Res<'w, desktop_settings::DesktopSettings>>,
+}
+
 pub(super) fn gather_input(
     keyboard: Res<ButtonInput<KeyCode>>,
     pads: Query<(Entity, &Gamepad)>,
     mut focus: MessageReader<WindowFocused>,
     mut input: ResMut<HandheldInput>,
-    #[cfg(feature = "voxel-view")] frame: Option<Res<crystal_render_api::VisualWorldFrame>>,
-    #[cfg(feature = "voxel-view")] settings: Option<Res<crystal_voxel_view::VoxelViewSettings>>,
-    #[cfg(feature = "voxel-view")] mut shell: Option<ResMut<BevyRuntimeShell>>,
+    #[cfg(feature = "voxel-view")] mut camera: CameraContext,
 ) {
     let events = focus.read().map(|event| event.focused).collect::<Vec<_>>();
     if events.iter().any(|focused| !focused) {
-        input.wait_for_neutral = true;
-        input.direction = None;
+        input.require_controller_release();
     }
     let focused = events.last().copied();
     #[cfg(feature = "voxel-view")]
     {
-        input.camera_field_blocked = shell
+        input.camera_field_blocked = camera
+            .shell
             .as_mut()
             .is_some_and(|shell| has_visible_shell_direction_action(shell));
-        input.camera_rotation = settings
+        #[cfg(feature = "standalone")]
+        if camera.desktop.is_some_and(|prefs| prefs.block_game) {
+            input.camera_field_blocked = true;
+        }
+        input.camera_rotation = camera
+            .settings
             .as_ref()
             .filter(|s| s.enabled)
-            .filter(|_| !input.camera_field_blocked && frame.as_ref().is_some_and(|f| f.active))
+            .filter(|_| {
+                !input.camera_field_blocked && camera.frame.as_ref().is_some_and(|f| f.active)
+            })
             .map(|s| s.camera.rotation_step * std::f32::consts::FRAC_PI_4);
     }
     input.update(
@@ -356,7 +389,7 @@ pub(super) fn gather_input(
     );
     #[cfg(feature = "voxel-view")]
     if (input.unfocused || input.wait_for_neutral)
-        && let Some(mut shell) = shell
+        && let Some(mut shell) = camera.shell
     {
         let _ = shell.natural_movement.take_input(Vec2::ZERO);
     }

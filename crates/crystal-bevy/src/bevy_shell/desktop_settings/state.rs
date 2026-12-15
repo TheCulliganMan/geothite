@@ -39,7 +39,10 @@ impl Default for Preferences {
             auto_updates: true,
             view_3d: false,
             camera: Camera::default(),
-            fullscreen: false,
+            // Steam's handheld launch hint only supplies the initial preference.
+            // A saved window choice still wins, including on a docked Deck.
+            fullscreen: cfg!(all(target_os = "linux", feature = "standalone"))
+                && std::env::var_os("SteamDeck").is_some_and(|value| value == "1"),
         }
     }
 }
