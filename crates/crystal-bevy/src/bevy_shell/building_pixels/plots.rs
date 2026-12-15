@@ -32,6 +32,10 @@ pub(super) enum Kind {
     GiantWheel,
     LiftBridge,
     Counterweight,
+    FlourMill,
+    WaterTower,
+    LogSled,
+    WindPump,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -394,6 +398,10 @@ pub(super) fn build(
         }
     };
     match id {
+        "MnMinneapolis" => add(42, 28, 6, 8, 5, 5, Kind::FlourMill, -1, 128),
+        "MnBrainerd" => add(54, 32, 4, 6, 5, 5, Kind::WaterTower, -1, 96),
+        "MnBemidji" => add(16, 30, 8, 6, 5, 5, Kind::LogSled, -1, 96),
+        "MnR02C00R00" => add(12, 36, 6, 6, 0x96, 0x85, Kind::WindPump, -1, 96),
         "MnR11C00R01" => add(50, 42, 4, 6, 8, 0x0f, Kind::Beacon, 24, 160),
         "MnR17C00R00" => add(44, 44, 6, 4, 0x1d, 0x23, Kind::Lodge, 24, 96),
         "MnDuluth" => {

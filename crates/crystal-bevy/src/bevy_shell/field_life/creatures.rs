@@ -12,6 +12,8 @@ pub(super) struct Pose {
 pub(super) enum Accent {
     Chorus(u8),
     Paddle(u8),
+    Chuff(u8),
+    TwinStacks(u8),
     Current(u8),
     Chips(u8),
     Leaf(u8),
@@ -26,6 +28,8 @@ pub(super) fn pose(species: &str, tick: u64) -> Option<Pose> {
         "CHORIP" | "CHOIRBOG" => (47, Accent::Chorus, 2, 8),
         "LOOBIT" | "YODELOON" | "REVERLOON" => (36, Accent::Paddle, 2, 9),
         "BIRCHIT" | "PORTABEAU" | "VOYAGEAR" => (49, Accent::Paddle, 3, 0),
+        "TUGGET" => (42, Accent::Chuff, 2, 8),
+        "LAKERNAUT" => (56, Accent::TwinStacks, 3, 0),
         "KETTLURK" => (15, Accent::Current, 3, 0),
         "CASTOROCK" | "CASTOROAR" => (63, Accent::Chips, 2, 0),
         "VERGLOOM" => (72, Accent::Leaf, 4, 0),
@@ -84,6 +88,57 @@ impl Accent {
                 if beat == 1 {
                     dab(1, 11, light);
                     dab(14, 12, aqua);
+                }
+            }
+            Self::Chuff(beat) | Self::TwinStacks(beat) => {
+                // Steam leaves the orange stack tips, curls outward, then
+                // breaks up. In profile the two vents overlap at the stern.
+                let twin = matches!(self, Self::TwinStacks(_));
+                let side = matches!(direction, Direction::Left | Direction::Right);
+                let vents: &[(usize, usize)] = match (twin, side) {
+                    (false, false) => &[(9, 2)],
+                    (false, true) => &[(8, 2)],
+                    (true, false) => &[(5, 3), (10, 3)],
+                    (true, true) => &[(8, 3), (11, 3)],
+                };
+                let mist = [159, 188, 203];
+                let warm = [255, 232, 187];
+                for &(x, y) in vents {
+                    let outward = |n: usize| if x < 8 { x - n } else { x + n };
+                    match beat {
+                        0 => {
+                            dab(x, y, warm);
+                            dab(outward(1), y, mist);
+                            dab(x, y - 1, light);
+                        }
+                        1 => {
+                            dab(x, y - 1, mist);
+                            dab(outward(1), y - 1, light);
+                            dab(outward(1), y - 2, light);
+                            dab(outward(2), y - 1, mist);
+                            dab(outward(2), y - 2, light);
+                        }
+                        _ => {
+                            dab(outward(2), 0, mist);
+                            dab(outward(3), 0, light);
+                            dab(outward(4), 1, mist);
+                        }
+                    }
+                }
+                // The boiler kick pushes a pair of low bow waves outwards.
+                // Leave a gap at the feet as the foam flattens into wakes.
+                let edge = (if twin { 3 } else { 4 }) - usize::from(beat);
+                for x in [edge, 15 - edge] {
+                    let outside = if x < 8 { x - 1 } else { x + 1 };
+                    dab(x, 14, if beat == 2 { aqua } else { light });
+                    dab(outside, 14, aqua);
+                    dab(x, 15, teal);
+                    if twin {
+                        dab(if x < 8 { x + 1 } else { x - 1 }, 15, aqua);
+                    }
+                    if beat == 1 {
+                        dab(outside, 13, light);
+                    }
                 }
             }
             Self::Current(beat) => {

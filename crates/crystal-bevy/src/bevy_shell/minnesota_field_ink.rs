@@ -4,14 +4,18 @@
 mod cave_mouth;
 mod crossing;
 mod grove;
+mod harbor;
 mod lake;
 mod landscape;
 mod motion;
+mod pier;
 mod prairie;
+mod ship;
 mod winter;
 
 use std::borrow::Cow;
 
+pub(super) use harbor::HarborView;
 pub(super) use motion::{Motion, animate};
 
 use super::{

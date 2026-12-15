@@ -1,6 +1,8 @@
 //! Compose both native pixels and semantic rows from the same card.
 #[path = "northstar_gear_art.rs"]
 pub(in crate::bevy_shell) mod art;
+#[path = "northstar_gear_dials.rs"]
+mod dials;
 
 use anyhow::{Context, Result};
 
@@ -272,12 +274,13 @@ fn clock(
             .push(format!("{day} {period} / {}", stop_name(here)));
     } else {
         art::shore(lcd, time.time_of_day, false);
+        dials::watch(lcd, h, time.registers.minutes, time.day_of_week);
         lcd.scaled_text(6, 20, &face, CREAM, 2)?;
         lcd.text(7 + face.len() * 12, 27, meridiem, GOLD)?;
         // Keep longer readouts legible over the sun and its reflection.
         for (y, text, ink) in [
-            (40, format!("{day}  {period}"), MINT),
-            (53, stop_name(here), CREAM),
+            (41, format!("{day}  {period}"), MINT),
+            (55, stop_name(here), CREAM),
         ] {
             lcd.rect(3, y - 2, (text.len() * 6 + 5).min(157), 11, NIGHT);
             lcd.text(6, y, &text, ink)?;
@@ -285,6 +288,10 @@ fn clock(
     }
     lcd.rect(0, 68, 160, 14, LAKE);
     let gear = &shell.northstar_gear;
+    let rule_spacing = if gear.reminder == Reminder::Pin { 10 } else { 11 };
+    for i in 0..4 {
+        lcd.rect(4, 94 + i * rule_spacing, 152, 1, [227, 214, 186]);
+    }
     match gear.reminder {
         Reminder::Pin => {
             let pin = gear.pin.context("missing travel pin")?;
@@ -341,6 +348,7 @@ fn radio(lcd: &mut Screen, shell: &BevyRuntimeShell, s: &RuntimeShellSnapshot) -
         lcd.labels.push(format!("{channel}  {page}"));
     } else {
         art::shore(lcd, s.progression.time.time_of_day, true);
+        dials::broadcast(lcd, gear.station);
         lcd.scaled_text(6, 21, station.frequency, CREAM, 2)?;
         lcd.text(8 + station.frequency.len() * 12, 28, "FM", MINT)?;
         lcd.text(6, 41, station.name, GOLD)?;
@@ -348,18 +356,6 @@ fn radio(lcd: &mut Screen, shell: &BevyRuntimeShell, s: &RuntimeShellSnapshot) -
         lcd.text(6, 71, &channel, MINT)?;
         lcd.text(154 - page.len() * 6, 71, &page, CREAM)?;
     }
-    lcd.rect(0, 56, 160, 12, NIGHT);
-    for k in 0..=32 {
-        let height = if k % 8 == 0 {
-            7
-        } else if k % 2 == 0 {
-            4
-        } else {
-            2
-        };
-        lcd.rect(16 + k * 4, 60, 1, height, MINT);
-    }
-    lcd.rect(15 + gear.station * 32, 56, 3, 12, GOLD);
     lcd.prose(
         87,
         4,

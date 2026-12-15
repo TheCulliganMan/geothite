@@ -7103,7 +7103,8 @@ fn render_playfield(
                 track.paint(data, &mut transition_tiles, effective_time_of_day);
             }
             let beacon = rendered.building_pixels.evening(&render_sources, data);
-            rendered.water_motion.bind(&field_slots, &transition_tiles, beacon, data);
+            let harbor = minnesota_field_ink::HarborView::new(map, start_x, start_y, effective_time_of_day);
+            rendered.water_motion.bind(&field_slots, &transition_tiles, beacon, harbor, data);
         }
         base
     };

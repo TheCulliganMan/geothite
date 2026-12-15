@@ -6,7 +6,7 @@ use super::super::{
     BevyRuntimeShell, CLASSIC_SCROLL_TILES_Y, RenderedViewport, northstar_opening,
     retained_field_fullscreen_active,
 };
-use super::{BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Fill, Paint, Palette, lake};
+use super::{BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Fill, Paint, Palette, harbor, lake};
 
 const WIDTH: usize = CLASSIC_SCROLL_TILES_X as usize * 8;
 const HEIGHT: usize = CLASSIC_SCROLL_TILES_Y as usize * 8;
@@ -90,6 +90,7 @@ impl Beam {
 pub(in crate::bevy_shell) struct Motion {
     rows: Vec<Row>,
     beam: Option<Beam>,
+    traffic: harbor::Traffic,
     last: Option<usize>,
 }
 
@@ -99,11 +100,13 @@ impl Motion {
         slots: &[Paint<'_>],
         tiles: &[BattleTransitionTile],
         beacon: Option<[i32; 2]>,
-        data: &[u8],
+        harbor: Option<harbor::HarborView>,
+        data: &mut [u8],
     ) {
         self.rows.clear();
         self.last = None;
         self.beam = beacon.and_then(|lens| Beam::new(lens, data));
+        self.traffic.bind(harbor, data);
         for &Paint { slot, fill } in slots {
             let Fill::Lake(wave) = fill else { continue };
             let tile = &tiles[slot];
@@ -158,7 +161,9 @@ pub(in crate::bevy_shell) fn animate(
         || shell.visible_battle_transition.is_some()
         || shell.battle_lcd_animation_active
         || retained_field_fullscreen_active(&shell)
-        || (view.water_motion.rows.is_empty() && view.water_motion.beam.is_none())
+        || (view.water_motion.rows.is_empty()
+            && view.water_motion.beam.is_none()
+            && !view.water_motion.traffic.active())
         || view.water_motion.last == Some(tick)
         || !view
             .map_name
@@ -187,6 +192,7 @@ pub(in crate::bevy_shell) fn animate(
     };
     let motion = &mut view.water_motion;
     motion.last = Some(tick);
+    motion.traffic.restore(data);
     if let Some(beam) = &motion.beam {
         beam.restore(data);
     }
@@ -202,4 +208,5 @@ pub(in crate::bevy_shell) fn animate(
     if let Some(beam) = &motion.beam {
         beam.paint(data, tick);
     }
+    motion.traffic.paint(data, tick, still);
 }

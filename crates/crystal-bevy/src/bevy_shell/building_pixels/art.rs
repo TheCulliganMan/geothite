@@ -104,7 +104,9 @@ fn render(
     let night = time.eq_ignore_ascii_case("nite") || time.eq_ignore_ascii_case("night");
     let morning = time.eq_ignore_ascii_case("morn") || time.eq_ignore_ascii_case("morning");
     let (mut roof, mut wall) = match plot.kind {
-        SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight => (SLATE, STONE),
+        SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight | WaterTower => (SLATE, STONE),
+        FlourMill => (COPPER, BRICK),
+        LogSled | WindPump => (BERRY, CEDAR),
         Clinic => (BERRY, IVORY),
         Market => (LAKE, IVORY),
         Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
@@ -161,7 +163,11 @@ fn render(
     if edges.is_empty() {
         sprite.street();
     }
-    if matches!(plot.kind, SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight) {
+    if matches!(
+        plot.kind,
+        SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight | FlourMill
+            | WaterTower | LogSled | WindPump
+    ) {
         sprite.scenery(plot, street);
     } else if let Some(front) = front {
         front.paint(&mut sprite, fixtures);

@@ -9,20 +9,20 @@ use super::super::super::northstar_lcd::{CREAM, GOLD, Ink, LAKE, MINT, NIGHT, Sc
 type Point = (i16, i16);
 const CORAL: Ink = [249, 95, 67];
 
-fn dot(lcd: &mut Screen, (x, y): Point, c: Ink) {
+pub(super) fn dot(lcd: &mut Screen, (x, y): Point, c: Ink) {
     if (0..160).contains(&x) && (15..106).contains(&y) {
         lcd.rect(x as usize, y as usize, 1, 1, c);
     }
 }
 
-fn line(lcd: &mut Screen, (x, y): Point, (u, v): Point, c: Ink) {
+pub(super) fn line(lcd: &mut Screen, (x, y): Point, (u, v): Point, c: Ink) {
     let len = (x - u).abs().max((y - v).abs()).max(1);
     for t in 0..=len {
         dot(lcd, (x + (u - x) * t / len, y + (v - y) * t / len), c);
     }
 }
 
-fn pine(lcd: &mut Screen, x: i16, y: i16, h: i16, c: Ink) {
+pub(super) fn pine(lcd: &mut Screen, x: i16, y: i16, h: i16, c: Ink) {
     if h <= 6 {
         line(lcd, (x, y), (x, y - h + 1), c);
         line(lcd, (x - 1, y - 1), (x + 1, y - 1), c);
@@ -325,7 +325,7 @@ fn base(lcd: &mut Screen) {
     line(lcd, (137, 69), (147, 69), CREAM);
 }
 
-fn stroke(lcd: &mut Screen, a: Point, b: Point, radius: i16, c: Ink) {
+pub(super) fn stroke(lcd: &mut Screen, a: Point, b: Point, radius: i16, c: Ink) {
     for j in -radius..=radius {
         for i in -radius..=radius {
             if i.abs() + j.abs() <= radius {

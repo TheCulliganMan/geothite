@@ -1,5 +1,7 @@
 //! The clerk, the shop shelves and the player's Pack share one LCD.
 //! Cursor order, quantities, prices and the printer all belong to the shell.
+mod stock;
+
 use anyhow::{Context, Result, ensure};
 use crystal_core::state::ScriptShopRequest;
 use crystal_core::systems::tmhm::TmHmLearnError;
@@ -57,12 +59,12 @@ pub(super) fn render(
     // A sale can remove the last stack and retire the cursor before the
     // clerk has finished talking. Never look up an item to draw that message.
     if let Some(message) = notice {
-        counter(&mut panel, 96);
+        counter(&mut panel, snapshot, shop, 96);
         dialogue(&mut panel, shell, message);
     } else if shell.shop_top_cursor.is_some() {
         let selected = strict_readonly_cursor_index(&shell.shop_top_cursor, "shop:top", 3)
             .context("shop top-menu cursor is invalid")?;
-        counter(&mut panel, 78);
+        counter(&mut panel, snapshot, shop, 78);
         for (index, (action, hint)) in [
             ("BUY", "BROWSE STOCK"),
             ("SELL", "FROM YOUR PACK"),
@@ -540,10 +542,13 @@ fn dialogue(panel: &mut Panel, shell: &BevyRuntimeShell, message: &str) {
     }
 }
 
-/// One 10×10 pocket emblem, shared by shop rows and PC item storage.
+/// One 10×10 pocket emblem shared by the Pack, shop rows and PC item storage.
 pub(super) fn item_icon(panel: &mut Panel, item: &RuntimeItemCatalogSnapshot, x: usize, y: usize) {
     if item.pocket == "BALL" {
         capture_art::icon(&mut panel.pixels, &item.item_id, x, y, 10);
+        return;
+    }
+    if stock::draw(panel, item, x, y) {
         return;
     }
     if item.tmhm_move.is_some() {
@@ -562,14 +567,8 @@ pub(super) fn item_icon(panel: &mut Panel, item: &RuntimeItemCatalogSnapshot, x:
         }
         panel.rect(x + 4, y + 2, 1, 4, PAPER);
         panel.rect(x + 5, y + 4, 2, 2, CORAL);
-    } else if item.party_hp_restore || !item.status_heals.is_empty() || item.repel_steps.is_some() {
-        let tint = if item.party_hp_restore {
-            CORAL
-        } else if item.repel_steps.is_some() {
-            SKY
-        } else {
-            MINT
-        };
+    } else if item.party_hp_restore || !item.status_heals.is_empty() {
+        let tint = if item.party_hp_restore { CORAL } else { MINT };
         bottle(panel, x, y, tint);
     } else {
         panel.rect(x, y + 1, 10, 8, EDGE);
@@ -591,8 +590,45 @@ fn bottle(panel: &mut Panel, x: usize, y: usize, color: Ink) {
     panel.rect(x + 5, y + 7, 2, 1, LAKE);
 }
 
-// Framed lake view, striped canvas awning, stocked shelves and a till.
-fn counter(panel: &mut Panel, bottom: usize) {
+// Keep the vendor's actual face and clothes. Indirect scripts without a
+// matching actor retain the window view instead of inventing a shopkeeper.
+fn vendor(
+    panel: &mut Panel,
+    snapshot: &RuntimeShellSnapshot,
+    shop: &ScriptShopRequest,
+    shelf: usize,
+) {
+    let Some(role) = snapshot
+        .maps
+        .iter()
+        .find(|map| map.map_name == snapshot.overworld.map_name)
+        .and_then(|map| {
+            map.objects
+                .iter()
+                .find(|actor| actor.script == shop.source_script)
+        })
+        .and_then(|actor| actor.sprite.strip_prefix("SPRITE_"))
+    else {
+        return;
+    };
+    let model = format!("mn_resident_{}", role.to_ascii_lowercase());
+    let Some(design) = crystal_render_api::northstar_cast::find(&model) else {
+        return;
+    };
+    let [front, ..] = design.walking_sheet(None);
+    for (i, &[r, g, b, a]) in front.as_chunks::<4>().0.iter().take(13 * 16).enumerate() {
+        if a != 0 {
+            panel.rect(56 + i % 16 * 3, shelf - 39 + i / 16 * 3, 3, 3, [r, g, b]);
+        }
+    }
+}
+
+fn counter(
+    panel: &mut Panel,
+    snapshot: &RuntimeShellSnapshot,
+    shop: &ScriptShopRequest,
+    bottom: usize,
+) {
     const OAK: Ink = [137, 74, 58];
     const MAPLE: Ink = [217, 136, 76];
     let shelf = bottom - 11;
@@ -606,23 +642,41 @@ fn counter(panel: &mut Panel, bottom: usize) {
         panel.rect(x, 16, 3, shelf - 16, EDGE);
         panel.rect(x, 16, 1, shelf - 16, OAK);
     }
+    // Draw from the merchant's own stock, independent of the sale cursor.
+    let mut products = shop
+        .inventory
+        .iter()
+        .filter_map(|id| snapshot.items.iter().find(|item| &item.item_id == id))
+        .cycle();
     for x in [0, 126] {
         panel.rect(x, 16, 34, shelf - 16, OAK);
         panel.rect(x + 2, 16, 30, shelf - 16, SHADE);
         for row in 0..(shelf - 28) / 13 {
             let y = shelf - (row + 1) * 13;
             for i in 0..3 {
-                let color = [CORAL, SKY, MINT, GOLD][(row + i + x / 126) % 4];
-                bottle(panel, x + 2 + i * 10, y, color);
+                if let Some(item) = products.next() {
+                    item_icon(panel, item, x + 2 + i * 10, y);
+                }
             }
             panel.rect(x + 1, y + 10, 32, 3, OAK);
             panel.rect(x + 1, y + 10, 32, 1, MAPLE);
+            for tag in [5, 15, 25] {
+                panel.rect(x + tag, y + 10, 4, 2, PAPER);
+                panel.rect(x + tag + 1, y + 11, 2, 1, OAK);
+            }
         }
     }
+    let stripe = if snapshot.overworld.map_name.contains("Fair") {
+        (CORAL, [148, 53, 67])
+    } else if shop.inventory.iter().any(|id| id.starts_with("MN_")) {
+        (GOLD, OAK)
+    } else {
+        (MINT, PINE)
+    };
     for i in 0..16 {
         let x = 10 * i;
         let (face, hem) = if i % 2 == 0 {
-            (MINT, PINE)
+            stripe
         } else {
             (PAPER, MAPLE)
         };
@@ -631,14 +685,30 @@ fn counter(panel: &mut Panel, bottom: usize) {
         panel.rect(x + 2, 27, 6, 1, EDGE);
         panel.rect(x, 22, 10, 1, hem);
     }
+    vendor(panel, snapshot, shop, shelf);
     panel.rect(0, shelf, 160, 10, OAK);
     panel.rect(0, shelf, 160, 5, MAPLE);
     panel.rect(0, shelf + 5, 160, 1, GOLD);
     for x in (2..160).step_by(12) {
         panel.rect(x, shelf + 6, 1, 4, EDGE);
     }
-    panel.rect(30, shelf + 1, 28, 2, OAK);
-    capture_art::icon(&mut panel.pixels, "POKE_BALL", 34, shelf - 16, 18);
+    // Polished service bell with a plunger and a stepped enamel foot.
+    panel.rect(31, shelf + 1, 28, 2, OAK);
+    panel.rect(34, shelf - 2, 21, 4, EDGE);
+    panel.rect(36, shelf - 1, 17, 1, PINE);
+    panel.rect(42, shelf - 14, 5, 4, EDGE);
+    panel.rect(43, shelf - 13, 3, 1, GOLD);
+    for (dy, half) in [4, 6, 7, 8, 8, 9, 9, 9, 10].into_iter().enumerate() {
+        let y = shelf - 11 + dy;
+        panel.rect(44 - half, y, 2 * half + 1, 1, EDGE);
+        if dy > 0 {
+            panel.rect(45 - half, y, 2 * half - 1, 1, MAPLE);
+            panel.rect(45 - half, y, 2 * half - 4, 1, GOLD);
+        }
+    }
+    panel.rect(40, shelf - 9, 4, 1, PAPER);
+    panel.rect(39, shelf - 8, 2, 3, PAPER);
+    panel.rect(36, shelf - 4, 17, 1, OAK);
     panel.rect(101, shelf - 18, 21, 16, EDGE);
     panel.rect(102, shelf - 17, 19, 6, MINT);
     panel.rect(103, shelf - 16, 17, 4, PINE);

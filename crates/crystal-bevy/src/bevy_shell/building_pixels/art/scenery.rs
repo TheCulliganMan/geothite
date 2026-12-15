@@ -2,8 +2,11 @@
 //! occupied buildings. Their footprints are checked in the street plan.
 
 mod harbor;
+mod logging;
 mod midway;
 mod outcrops;
+mod river;
+mod windpump;
 
 use super::super::Street;
 use super::{
@@ -59,6 +62,10 @@ impl Sprite {
         }
         self.depth = super::EAVE;
         match plot.kind {
+            Kind::FlourMill => self.flour_mill(),
+            Kind::WaterTower => self.water_tower(),
+            Kind::LogSled => self.logging_exhibit(),
+            Kind::WindPump => self.wind_pump(),
             Kind::SugarLoaf => self.bluff(),
             Kind::GiantWheel => self.midway(),
             Kind::Headframe => self.hoist(),
