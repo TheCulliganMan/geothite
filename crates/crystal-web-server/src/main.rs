@@ -1,3 +1,5 @@
+mod healthcheck;
+
 use std::collections::HashMap;
 use std::env;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -23,7 +25,6 @@ use futures_util::{SinkExt, StreamExt};
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::{Mutex, Notify, OwnedSemaphorePermit, Semaphore, mpsc, watch};
 use tokio::time::{Instant, timeout};
 use tower_http::services::{ServeDir, ServeFile};
@@ -88,7 +89,7 @@ impl Config {
                 "--port" => port = args.next().context("--port requires a number")?.parse()?,
                 "-h" | "--help" => {
                     println!(
-                        "crystal-web-server [--dir web-dist] [--pack-dir packs] [--host 127.0.0.1] [--port 8080]"
+                        "crystal-web-server [--dir web-dist] [--pack-dir packs] [--host 127.0.0.1] [--port 8080]\ncrystal-web-server (--healthcheck | --northstar-healthcheck) [127.0.0.1:8080]"
                     );
                     std::process::exit(0);
                 }
@@ -193,9 +194,14 @@ struct AuthClaims {
 #[tokio::main]
 async fn main() -> Result<()> {
     let args = env::args().skip(1).collect::<Vec<_>>();
-    if args.first().is_some_and(|arg| arg == "--healthcheck") {
+    let scope = match args.first().map(String::as_str) {
+        Some("--healthcheck") => Some(healthcheck::Scope::Clock),
+        Some("--northstar-healthcheck") => Some(healthcheck::Scope::Northstar),
+        _ => None,
+    };
+    if let Some(scope) = scope {
         let address = args.get(1).map(String::as_str).unwrap_or("127.0.0.1:8080");
-        return run_healthcheck(address).await;
+        return healthcheck::run(address, scope).await;
     }
     if args.first().is_some_and(|arg| arg == "--issue-token") {
         let user_id = args.get(1).context("--issue-token requires a user id")?;
@@ -306,28 +312,6 @@ async fn main() -> Result<()> {
         .await
         .context("rating persistence shutdown timed out")?
         .context("rating persistence task failed")?;
-    Ok(())
-}
-
-async fn run_healthcheck(address: &str) -> Result<()> {
-    let mut stream = timeout(
-        Duration::from_secs(2),
-        tokio::net::TcpStream::connect(address),
-    )
-    .await
-    .context("healthcheck connection timed out")?
-    .with_context(|| format!("connect healthcheck endpoint {address}"))?;
-    // Browser startup requires the clock API, not just a reachable HTTP server.
-    stream
-        .write_all(b"GET /v1/clock HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-        .await?;
-    let mut response = Vec::with_capacity(256);
-    timeout(Duration::from_secs(2), stream.read_to_end(&mut response))
-        .await
-        .context("healthcheck response timed out")??;
-    if !response.starts_with(b"HTTP/1.1 200") {
-        bail!("healthcheck returned a non-200 response");
-    }
     Ok(())
 }
 
@@ -1038,6 +1022,7 @@ async fn shutdown_signal() {
 mod tests {
     use super::*;
     use crystal_net::hosted::{MatchMode, MatchOutcome};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[tokio::test]
     async fn community_files_survive_restart() {
@@ -1093,7 +1078,7 @@ mod tests {
             };
             stream.write_all(response).await.unwrap();
         });
-        let result = run_healthcheck(&address.to_string()).await;
+        let result = healthcheck::run(&address.to_string(), healthcheck::Scope::Clock).await;
         server.await.unwrap();
         assert!(
             result.is_err(),
@@ -1113,7 +1098,7 @@ mod tests {
             .await
             .unwrap();
         });
-        let result = run_healthcheck(&address.to_string()).await;
+        let result = healthcheck::run(&address.to_string(), healthcheck::Scope::Clock).await;
         server.abort();
         result.unwrap();
     }

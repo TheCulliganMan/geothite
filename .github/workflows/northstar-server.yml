@@ -1,0 +1,36 @@
+name: Northstar production server
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_RELEASE_LTO: 'false'
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+jobs:
+  server:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+      - name: Verify site health checks and build the Linux server
+        run: |
+          set -euo pipefail
+          df -h .
+          if [[ -d target ]]; then du -sh target; fi
+          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
+          cargo test --locked --release -p crystal-web-server --bin crystal-web-server healthcheck
+          cargo build --locked --release -p crystal-web-server --bin crystal-web-server
+          cd target/release
+          sha256sum crystal-web-server > server.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: northstar-server
+          path: |
+            target/release/crystal-web-server
+            target/release/server.sha256
+          if-no-files-found: error
+          retention-days: 2
