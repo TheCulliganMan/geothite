@@ -526,9 +526,9 @@ fn upgrade_source_checkpoint(
         .unchanged_checkpoint_parents
         .contains(&source.modpack_id)
     {
-        // Daybreak, Current and Beacon share the complete audio bank. Preserve an
-        // outstanding sound completion, still rejecting every active script,
-        // unconsumed audio event, movement and battle below.
+        // Daybreak, Current and Beacon share sound effect IDs. Preserve an
+        // outstanding effect completion while still rejecting active scripts,
+        // unconsumed audio events, movement and battles.
         let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
         if crystal_assets::northstar_friend::DAYBREAK.contains(&identity)
             || crystal_assets::northstar_friend::CURRENT_PAIR.contains(&identity)

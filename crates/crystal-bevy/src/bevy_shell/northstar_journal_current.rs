@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use crystal_assets::northstar_friend::{
-    BEACON, BEACON_V1, BEACON_V2, BEACON_V3, BEACON_V4, CURRENT,
+    BEACON, BEACON_V1, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, CURRENT,
 };
 
 use super::Landscape::{City, Farm, Harbor, Pines, Rail, Stars};
@@ -297,7 +297,7 @@ fn beacon(pack: &str) -> bool {
 
 pub(super) fn beacon_midway_or_later(pack: &str) -> bool {
     pack.split('+')
-        .any(|id| matches!(id, BEACON | BEACON_V4 | BEACON_V3 | BEACON_V2))
+        .any(|id| matches!(id, BEACON | BEACON_V5 | BEACON_V4 | BEACON_V3 | BEACON_V2))
 }
 
 pub(super) fn trip_count(pack: &str) -> usize {

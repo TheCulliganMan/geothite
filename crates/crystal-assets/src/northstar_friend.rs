@@ -18,8 +18,23 @@ pub const BEACON_V3: &str = "northstar-beacon-v3";
 /// The fourth Beacon edition revised Team ICE headquarters.
 pub const BEACON_V4: &str = "northstar-beacon-v4";
 
-/// Beacon's current edition revises regional encounters and local directions.
-pub const BEACON: &str = "northstar-beacon-v5";
+/// The fifth Beacon edition revised regional encounters and local directions.
+pub const BEACON_V5: &str = "northstar-beacon-v5";
+
+/// Beacon's current edition updates the three trainer battle themes.
+pub const BEACON: &str = "northstar-beacon-v6";
+
+/// Fifth Beacon edition archive and content hashes, standard followed by hosted.
+pub const BEACON_V5_PAIR: [(&str, &str); 2] = [
+    (
+        "117485a8995c7c3e6cc99626392d7b9fb53001d281928389fd62c5bbf521211a",
+        "0bd4ba500f1e26ceb9308ec6e24ce822bf074f15464e021aec7cc0607027a1cd",
+    ),
+    (
+        "4e8b255ecba0c0950e540b81d90f81f28216a98ea49285bbbb18e362011d354f",
+        "84e2aa326d5cf706cbe2b0cbef106f7880bdfaf0c3d63fb49d56b37866408f92",
+    ),
+];
 
 /// Fourth Beacon edition archive and content hashes, standard followed by hosted.
 pub const BEACON_V4_PAIR: [(&str, &str); 2] = [

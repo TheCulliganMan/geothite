@@ -1,10 +1,19 @@
 # Deploy Geothite multiplayer
 
 The browser game serves [North Star](https://geothite.ryanculligan.com/#play).
-Build [First Light](minnesota-score.md#rebuilding-first-light) from the
-[Friend pair](game-content.md#josies-field-test) with its matching client.
-Supply the standard First Light pack as the server input. The served campaign must
+Build [Beacon](game-content.md#northstar-beacon) from the Returning Current
+pair with its matching browser client. Supply the standard Beacon pack as
+the server input. The served campaign must
 match the hosted output byte for byte.
+
+For sshpop on the same LAN, try `pop-server.local` first. The following
+command uses the existing SSH configuration and pinned host key for
+`100.101.29.133` while connecting directly over the LAN. It requires no
+Tailscale sign-in. Check that the host reports `pop-server` before deploying.
+
+```sh
+ssh -o HostName=pop-server.local -o HostKeyAlias=100.101.29.133 -o StrictHostKeyChecking=yes 100.101.29.133 hostname
+```
 
 ## Requirements
 

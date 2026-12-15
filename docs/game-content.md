@@ -438,8 +438,8 @@ until explicitly deployed.
 cargo run --locked --profile test -p crystal-assets --bin pack_northstar_dialogue_revision -- \
   --beacon content-packs/minnesota-current-v01.crystalpack \
   content-packs/minnesota-current-v01.hosted.crystalpack \
-  content-packs/minnesota-beacon-trails-v05.crystalpack \
-  content-packs/minnesota-beacon-trails-v05.hosted.crystalpack
+  content-packs/minnesota-beacon-score-v06.crystalpack \
+  content-packs/minnesota-beacon-score-v06.hosted.crystalpack
 ```
 
 For local desktop play, use the standard archive with the
@@ -448,14 +448,19 @@ installation separate, give the new copy a fresh directory and omit the
 shortcut. The installer checks the archive and 3D art before installing.
 
 ```powershell
-./tools/build-desktop.ps1 -Action Install -NoShortcut -Pack content-packs/minnesota-beacon-trails-v05.crystalpack -InstallDirectory "$env:USERPROFILE/Games/Northstar-Beacon-v5"
+./tools/build-desktop.ps1 -Action Install -NoShortcut -Pack content-packs/minnesota-beacon-score-v06.crystalpack -InstallDirectory "$env:USERPROFILE/Games/Northstar-Beacon-v6"
 ```
 
 Open `Geothite.exe` in that folder. Finish an active battle or scene on
 the old edition before switching. An eligible idle checkpoint imports into
-a separate slot. Beacon v5 checks Beacon v4, v3, v2, the original Beacon and
+a separate slot. Beacon v6 checks Beacon v5, v4, v3, v2, the original Beacon and
 Returning Current in order, preferring the matching edition. Existing Fair stamps,
 partner assistance and unclaimed ring toss prizes carry over.
+
+Beacon v6 replaces the battle recordings of Jackrabbit, Whitecaps and
+Switchback. The three trainer approach cues stay the same. Build Sound
+Explorer from the new standard archive so its full mixes, isolated parts
+and loop points match the game.
 
 In Minneapolis, the six rooms of Team ICE headquarters each have a piece
 of [evidence](../planning/minnesota/STORY.md#beacon). The updated 3D client
@@ -480,20 +485,23 @@ The [story](../planning/minnesota/STORY.md#beacon) and
 [field choices](../planning/minnesota/PROGRESSION.md#beacon-field-choices)
 describe the investigation. The [road guide](../planning/minnesota/revisions/beacon-v01/balance.md)
 explains the encounter and EXP changes. These checks use isolated fixtures.
-Use matching `.hosted.crystalpack` paths for all six archives to repeat the
+Use matching `.hosted.crystalpack` paths for all seven archives to repeat the
 archive checks with the hosted edition.
 
 ```sh
 export RUST_MIN_STACK=33554432 CARGO_INCREMENTAL=0
-export CRYSTAL_CURRENT_TARGET=content-packs/minnesota-current-v01.crystalpack
-export CRYSTAL_BEACON_V1=content-packs/minnesota-beacon-v01.crystalpack
-export CRYSTAL_BEACON_V2=content-packs/minnesota-beacon-midway-v02.crystalpack
-export CRYSTAL_BEACON_V3=content-packs/minnesota-beacon-streets-v03.crystalpack
-export CRYSTAL_BEACON_V4=content-packs/minnesota-beacon-ice-v04.crystalpack
-export CRYSTAL_BEACON_TARGET=content-packs/minnesota-beacon-trails-v05.crystalpack
+export CRYSTAL_CURRENT_TARGET="$PWD/content-packs/minnesota-current-v01.crystalpack"
+export CRYSTAL_BEACON_V1="$PWD/content-packs/minnesota-beacon-v01.crystalpack"
+export CRYSTAL_BEACON_V2="$PWD/content-packs/minnesota-beacon-midway-v02.crystalpack"
+export CRYSTAL_BEACON_V3="$PWD/content-packs/minnesota-beacon-streets-v03.crystalpack"
+export CRYSTAL_BEACON_V4="$PWD/content-packs/minnesota-beacon-ice-v04.crystalpack"
+export CRYSTAL_BEACON_V5="$PWD/content-packs/minnesota-beacon-trails-v05.crystalpack"
+export CRYSTAL_BEACON_TARGET="$PWD/content-packs/minnesota-beacon-score-v06.crystalpack"
 export CRYSTAL_GRANDSTAND_PACK="$CRYSTAL_BEACON_TARGET"
 export CRYSTAL_KEEPSAKES_PACK="$CRYSTAL_BEACON_TARGET"
 export CRYSTAL_RESCUE_CAPTURE="$(mktemp -d)"
+cargo test --locked -p crystal-assets --test prairie_score -- --include-ignored beacon_only_replaces trainer_battles_keep
+cargo test --locked -p crystal-runtime --lib beacon_v6_
 cargo test --locked -p crystal-assets --lib -- --include-ignored beacon_ canonical_dialogue_fits_native_pages --test-threads=2
 cargo test --locked -p crystal-runtime --test current --test harbor_saves beacon -- --ignored --test-threads=2
 cargo test --locked -p crystal-core --lib -- systems::battle_rewards::tests:: fair_ring_toss

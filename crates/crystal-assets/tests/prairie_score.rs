@@ -72,6 +72,37 @@ fn overture_only_changes_the_selected_music() -> Result<()> {
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_BEACON_V5 and CRYSTAL_BEACON_V6"]
+fn beacon_only_replaces_the_three_trainer_battles() -> Result<()> {
+    let read = |key| crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?);
+    let parent = read("CRYSTAL_BEACON_V5")?;
+    let target = read("CRYSTAL_BEACON_V6")?;
+    let mut restored = target.data().clone();
+    for tune in [
+        northstar_score::JACKRABBIT,
+        northstar_score::WHITECAPS,
+        northstar_score::SWITCHBACK,
+    ] {
+        let index = parent
+            .data()
+            .audio
+            .iter()
+            .position(|asset| asset.id == tune.id)
+            .context("missing Beacon trainer theme")?;
+        let original = &parent.data().audio[index];
+        let asset = &mut restored.audio[index];
+        assert_eq!(asset.id, tune.id);
+        assert_ne!(asset.payload_hash, original.payload_hash, "{}", tune.id);
+        check_scene_audio(asset, tune)?;
+        asset.clone_from(original);
+    }
+    assert!(&restored == parent.data(), "other Beacon data changed");
+    assert!(target.compiled_audio() == parent.compiled_audio());
+    assert!(target.runtime_files() == parent.runtime_files());
+    Ok(())
+}
+
+#[test]
 fn gym_leaders_accelerate_and_keep_four_voices_together() -> Result<()> {
     let tune = northstar_score::NO_GROUND_GIVEN;
     let steady = tune.frames_per_tick;
@@ -131,7 +162,21 @@ fn trainer_battles_keep_a_steady_beat_through_the_loop() -> Result<()> {
                 );
             }
         }
-        let render = synth::render(&tune.program()?, synth::SynthContext::cartridge()?)?;
+        // Count across bar lines. A short pickup is fine, but the old
+        // Jackrabbit solo ran for 29 consecutive attacks at the shortest step.
+        let program = tune.program()?;
+        for (name, channel) in &program.music_data.channels {
+            let mut run = 0;
+            for command in &channel.commands {
+                match command.command.as_str() {
+                    "note" if command.args[1] == "1" => run += 1,
+                    "note" | "rest" => run = 0,
+                    _ => continue,
+                }
+                assert!(run < 4, "unbroken run of single ticks in {name}");
+            }
+        }
+        let render = synth::render(&program, synth::SynthContext::cartridge()?)?;
         let pcm = render.downsample();
         let start = render.loop_samples[&1].div_ceil(2);
         assert_clean_loop(&pcm, start, tune.id);

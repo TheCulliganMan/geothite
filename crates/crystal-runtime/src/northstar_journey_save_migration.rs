@@ -69,7 +69,8 @@ const BEACON_V1: &str = "+northstar-beacon-v1";
 const BEACON_V2: &str = "+northstar-beacon-v2";
 const BEACON_V3: &str = "+northstar-beacon-v3";
 const BEACON_V4: &str = "+northstar-beacon-v4";
-const BEACON: &str = "+northstar-beacon-v5";
+const BEACON_V5: &str = "+northstar-beacon-v5";
+const BEACON_V6: &str = "+northstar-beacon-v6";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -451,7 +452,8 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | BEACON_V2
             | BEACON_V3
             | BEACON_V4
-            | BEACON
+            | BEACON_V5
+            | BEACON_V6
             | LAKELIGHT
     ) && target_base != target
     {
@@ -499,7 +501,9 @@ pub(super) fn reenter_changed_gyms(
 }
 
 fn split_beacon(base: &str) -> Option<(&str, &'static str)> {
-    for marker in [BEACON, BEACON_V4, BEACON_V3, BEACON_V2, BEACON_V1] {
+    for marker in [
+        BEACON_V6, BEACON_V5, BEACON_V4, BEACON_V3, BEACON_V2, BEACON_V1,
+    ] {
         if let Some(parent) = base.strip_suffix(marker) {
             return Some((parent, marker));
         }
@@ -519,6 +523,7 @@ pub(super) fn include_beacon_saves(policy: &mut Compatibility, target: &str) {
         (BEACON_V2, northstar_friend::BEACON_V2_PAIR),
         (BEACON_V3, northstar_friend::BEACON_V3_PAIR),
         (BEACON_V4, northstar_friend::BEACON_V4_PAIR),
+        (BEACON_V5, northstar_friend::BEACON_V5_PAIR),
     ] {
         if version == marker {
             break;
@@ -605,6 +610,11 @@ pub(super) fn include_lakelight_saves(
 pub(super) fn is_audio_only_parent(target: &str, source: &CompatibleSaveSource) -> bool {
     let mut target_base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
     let identity = (source.modpack_hash.as_str(), source.content_hash.as_str());
+    // Beacon v6 revises only the trainer score. Older siblings changed maps
+    // or scripts and must still pass the checkpoint migration.
+    if target_base.ends_with(BEACON_V6) {
+        return northstar_friend::BEACON_V5_PAIR.contains(&identity);
+    }
     // Walk consecutive score updates back to the last gameplay change.
     for (marker, parents) in [
         (DAYBREAK, &northstar_friend::CADENCE),
@@ -672,6 +682,7 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         .chain(&northstar_friend::BEACON_V2_PAIR)
         .chain(&northstar_friend::BEACON_V3_PAIR)
         .chain(&northstar_friend::BEACON_V4_PAIR)
+        .chain(&northstar_friend::BEACON_V5_PAIR)
         .chain(&northstar_friend::ROUTE_ONE)
         .any(|(hash, _)| source.modpack_hash == *hash)
         || WILDS_ARCHIVES.contains(&source.modpack_hash.as_str())
@@ -692,9 +703,34 @@ mod tests {
     use crystal_assets::northstar_friend;
 
     use super::{
-        CADENCE, CRESCENDO, CompatibleSaveSource, DAYBREAK, ENCORE, FINALE, HALLS, HOSTED_SUFFIX,
-        OVERTURE,
+        BEACON_V4, BEACON_V5, BEACON_V6, CADENCE, CRESCENDO, CURRENT, CompatibleSaveSource,
+        DAYBREAK, ENCORE, FINALE, HALLS, HOSTED_SUFFIX, OVERTURE,
     };
+
+    #[test]
+    fn beacon_v6_only_preserves_script_state_for_exact_v5_archives() {
+        for suffix in ["", HOSTED_SUFFIX] {
+            let target = format!("{CURRENT}{BEACON_V6}{suffix}");
+            for (marker, pairs) in [
+                (BEACON_V4, northstar_friend::BEACON_V4_PAIR),
+                (BEACON_V5, northstar_friend::BEACON_V5_PAIR),
+            ] {
+                for (archive, content) in pairs {
+                    let mut source = CompatibleSaveSource {
+                        modpack_id: format!("{CURRENT}{marker}{suffix}"),
+                        modpack_hash: archive.into(),
+                        content_hash: content.into(),
+                    };
+                    assert_eq!(
+                        super::is_audio_only_parent(&target, &source),
+                        marker == BEACON_V5
+                    );
+                    source.content_hash.clear();
+                    assert!(!super::is_audio_only_parent(&target, &source));
+                }
+            }
+        }
+    }
 
     #[test]
     fn daybreak_accepts_only_exact_audio_ancestors_since_halls() {

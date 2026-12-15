@@ -1367,7 +1367,9 @@ mod tests {
         Entry, FAIR_STOPS, Section, TRIPS, course_hint, current, detours, field_notes, gyms, mail,
         passport, trail,
     };
-    use crystal_assets::northstar_friend::{BEACON, BEACON_V2, BEACON_V3, BEACON_V4, CURRENT};
+    use crystal_assets::northstar_friend::{
+        BEACON, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, CURRENT,
+    };
     use std::collections::BTreeSet;
     use std::path::PathBuf;
 
@@ -1476,7 +1478,7 @@ mod tests {
             "MnFairGrandstand",
         ] {
             assert_eq!(Section::first(new, map), Passport);
-            for marker in [BEACON_V2, BEACON_V3, BEACON_V4, BEACON] {
+            for marker in [BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, BEACON] {
                 let beacon = format!("{CURRENT}+{marker}+realtime-clock+player-customization");
                 assert_eq!(Section::first(&beacon, map), Passport, "{marker} {map}");
             }

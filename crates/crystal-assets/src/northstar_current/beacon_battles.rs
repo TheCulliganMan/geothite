@@ -9,9 +9,9 @@ use serde::Deserialize;
 
 use super::battles;
 use super::ecology::{self, Habitat};
-use crate::CompiledGamePack;
 use crate::minnesota_runtime_policy::SHORE_TRAINING;
 use crate::northstar_battle_balance::AuthoredMember;
+use crate::{CompiledGamePack, ModpackAudioManifest, minnesota_music, northstar_score};
 
 const SOURCE: &str = "revisions/beacon-v01";
 
@@ -61,6 +61,26 @@ fn change_partners(pack: &mut CompiledGamePack, source: &Path) -> Result<()> {
     battles::install_teams(pack, teams)
 }
 
+// Returning Current already contains all six trainer cues. Keep the three
+// approach themes and replace only the music that loops during battle.
+fn install_battle_music(pack: &mut CompiledGamePack) -> Result<()> {
+    for tune in [
+        northstar_score::JACKRABBIT,
+        northstar_score::WHITECAPS,
+        northstar_score::SWITCHBACK,
+    ] {
+        ensure!(
+            pack.data.audio.iter().any(|asset| asset.id == tune.id),
+            "missing trainer battle theme {}",
+            tune.id
+        );
+        minnesota_music::install_program(pack, &tune)?;
+    }
+    pack.audio_manifest =
+        ModpackAudioManifest::from_assets(&pack.data.audio, &pack.compiled_audio)?;
+    Ok(())
+}
+
 pub(super) fn install(pack: &mut CompiledGamePack, root: &Path) -> Result<()> {
     let source = root.join(SOURCE);
     let teams = teams(&source)?;
@@ -107,7 +127,7 @@ pub(super) fn install(pack: &mut CompiledGamePack, root: &Path) -> Result<()> {
             .is_none(),
         "North Shore training already installed"
     );
-    Ok(())
+    install_battle_music(pack)
 }
 
 #[cfg(test)]
