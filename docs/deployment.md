@@ -8,6 +8,21 @@ Keep the [terminal clients](tui.md), 3D builds and Flygon in separate local
 environments. Remove any legacy mounts over the site or its downloads when
 switching to this image.
 
+## Browser-only updates
+
+The [2D build workflow](../.github/workflows/northstar-native.yml) defaults to
+`target=browser`. Reuse the existing 2D client or server when its inputs
+are unchanged. Keep the signed desktop downloads, update manifests and
+installer link version together until a desktop release is requested.
+Choosing `target=desktop` starts the Mac and Linux builds separately.
+
+The Minnesota gameplay update shipped to the 2D browser on December 15,
+2026 at revision `3f90b5ec`. Its web release is `2026121502`. Desktop
+downloads continue to use the signed Beacon release `2026121501`.
+For a browser-only rollout, check the live 2D player once with its expected
+WASM bundle and hosted pack. The installer procedures below apply only
+when publishing new desktop downloads.
+
 ## Requirements
 
 Run from a checkout of the intended release with Docker BuildKit and Compose

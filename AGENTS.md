@@ -1,5 +1,24 @@
 # Repository rules
 
+## Time, cost and verification
+
+- These instructions take precedence over every build, test and release
+  checklist below. They apply to the lead agent and all delegated work.
+- Verify only when deploying. The only exception is when an image is
+  needed to judge a visual change. In that case, produce and inspect only
+  the necessary image or images using existing tools and assets.
+- For ordinary work, make the requested edits and finish. Do not start
+  builds for verification, run tests, lint, smoke checks or audits, trigger
+  CI, or wait for background jobs. Do not push just to run checks.
+- Deploy only 2D. Build only what the requested deployment needs. Reuse
+  existing artifacts and run one focused check of the changed live target.
+  Do not check every distribution, operating system, browser or device.
+  Do not launch a release matrix unless the user explicitly requests it.
+- Coordinate parallel work so one agent owns any necessary build. Stop
+  duplicate work and avoid repeated polling and status messages. Resolve
+  routine decisions independently. Do not ask the user questions or send
+  approval prompts. Report any unavoidable blocker briefly and stop.
+
 ## Keep one current implementation
 
 - Remove dead code, obsolete assets, superseded designs and dialogue,
@@ -82,7 +101,8 @@
 
 ## Minnesota Pokemon roster
 
-- Minnesota graphical clients start in 3D across all pack revisions. Keep
+- Local development builds of Minnesota graphical clients start in 3D.
+  Public deployments are exclusively 2D. Keep
   classic pixel art selectable, preserve explicit view choices and use the
   same gameplay, collision, and save state across views. Keep TUIs north-up.
 - Minnesota uses only original Minnesota Pokemon from the active roster in
@@ -112,11 +132,8 @@
   messages over `unwrap`.
 - Document public API behavior, errors, panics, and safety contracts. Prefer safe
   Rust; justify necessary unsafe code and explain correctness with `SAFETY:` comments.
-- Use the toolchain pinned in `rust-toolchain.toml`. Format changed Rust code and
-  check it with `cargo fmt --all -- --check`. Run
-  `cargo clippy --locked -p <affected-crate> --all-targets` with the applicable
-  features, plus relevant tests. Fix warnings introduced by the change and report
-  pre-existing failures. Keep formatting and refactoring within the task's scope.
+- Use the toolchain pinned in `rust-toolchain.toml`. Keep formatting and
+  refactoring within the task's scope. Follow the verification limits above.
 
 ## Crystalpack build and local runbook
 
@@ -148,10 +165,8 @@
   browser mobile. Text is an explicit presentation toggle (or tiny-terminal
   fallback), not a second default. Start directly in the game, without launch
   chrome or successful-installer logs. Keep explicit user view choices and
-  saves intact. A TUI deployment must verify both the public `/tui` WASM and
-  every native target listed by `current.txt`; deploying one does not deploy
-  the other. Additive browser releases must retain the silent installer,
-  immutable native downloads, existing pack, graphical assets and save data.
+  saves intact. The following terminal instructions apply to local work.
+  Keep terminal clients out of the public 2D deployment.
 
 ### One-command terminal install
 
