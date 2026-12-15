@@ -1110,7 +1110,7 @@ fn source_for_visible_audio_command(
     };
     if command.cry_parameters.is_none() {
         if command.kind == ModpackAudioKind::Music {
-            return headwaters::music_source(
+            return music_revisions::music_source(
                 &command.audio_id,
                 runtime.data().runtime_title_screen.title_music.as_deref(),
                 &program.source,

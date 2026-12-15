@@ -164,6 +164,39 @@ impl Tune {
         wave: 2,
     };
 
+    /// Whitecaps • Battle for fishers, sailors and swimmers.
+    pub const WHITECAPS: Self = Self {
+        map: "",
+        id: "MUSIC_MN_WHITECAPS",
+        score: include_str!("whitecaps.score"),
+        frames_per_tick: 6,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 2,
+    };
+
+    /// Jackrabbit • Battle for campers, bird keepers and bug catchers.
+    pub const JACKRABBIT: Self = Self {
+        map: "",
+        id: "MUSIC_MN_JACKRABBIT",
+        score: include_str!("jackrabbit.score"),
+        frames_per_tick: 4,
+        lead_duty: 1,
+        answer_duty: 2,
+        wave: 2,
+    };
+
+    /// Switchback • Battle for hikers, boarders, skiers and black belts.
+    pub const SWITCHBACK: Self = Self {
+        map: "",
+        id: "MUSIC_MN_SWITCHBACK",
+        score: include_str!("switchback.score"),
+        frames_per_tick: 4,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 3,
+    };
+
     /// Compile the four parts with their pickup, loop or timed release.
     ///
     /// # Errors

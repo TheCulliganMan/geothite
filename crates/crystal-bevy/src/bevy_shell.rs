@@ -17,7 +17,6 @@ mod glacier_coach;
 mod glacier_ride;
 #[cfg(feature = "voxel-view")]
 mod gym_alert;
-mod headwaters;
 mod keepsakes_album;
 mod keepsakes_illustrations;
 mod keepsakes_lake;
@@ -28,6 +27,7 @@ mod keepsakes_score;
 mod keepsakes_sunset;
 mod keepsakes_tactics;
 mod keyboard_bindings;
+mod music_revisions;
 mod menu_pokemon;
 mod minnesota_atlas_routes;
 mod minnesota_badges;

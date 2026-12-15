@@ -120,7 +120,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Switchback",
         place: "Trainer battle · Hikers, boarders, skiers and black belts",
         section: "MN · Battles",
-        note: "Three notes tumble down to a low B. The guitars turn the fall into a climb, then chase each other down a beat apart.",
+        note: "Three high notes drop to B. Listen for the guitar picking out a low fifth between the peaks while the snare keeps driving the climb.",
     },
     catalog::Track {
         cue: northstar_score::LEGENDARY,

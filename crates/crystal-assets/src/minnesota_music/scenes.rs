@@ -73,15 +73,7 @@ pub const TIGHT_LINE: MinnesotaTune = MinnesotaTune {
 };
 
 /// Whitecaps • Battle for fishers, sailors and swimmers.
-pub const WHITECAPS: MinnesotaTune = MinnesotaTune {
-    map: "",
-    id: "MUSIC_MN_WHITECAPS",
-    score: include_str!("whitecaps.score"),
-    frames_per_tick: 6,
-    lead_duty: 2,
-    answer_duty: 1,
-    wave: 2,
-};
+pub const WHITECAPS: MinnesotaTune = MinnesotaTune::WHITECAPS;
 
 /// On Your Mark! • Approach for campers, bird keepers and bug catchers.
 pub const ON_YOUR_MARK: MinnesotaTune = MinnesotaTune {
@@ -95,15 +87,7 @@ pub const ON_YOUR_MARK: MinnesotaTune = MinnesotaTune {
 };
 
 /// Jackrabbit • Battle for campers, bird keepers and bug catchers.
-pub const JACKRABBIT: MinnesotaTune = MinnesotaTune {
-    map: "",
-    id: "MUSIC_MN_JACKRABBIT",
-    score: include_str!("jackrabbit.score"),
-    frames_per_tick: 4,
-    lead_duty: 1,
-    answer_duty: 2,
-    wave: 2,
-};
+pub const JACKRABBIT: MinnesotaTune = MinnesotaTune::JACKRABBIT;
 
 /// Loose Rock! • Approach for hikers, boarders, skiers and black belts.
 pub const LOOSE_ROCK: MinnesotaTune = MinnesotaTune {
@@ -117,15 +101,7 @@ pub const LOOSE_ROCK: MinnesotaTune = MinnesotaTune {
 };
 
 /// Switchback • Battle for hikers, boarders, skiers and black belts.
-pub const SWITCHBACK: MinnesotaTune = MinnesotaTune {
-    map: "",
-    id: "MUSIC_MN_SWITCHBACK",
-    score: include_str!("switchback.score"),
-    frames_per_tick: 5,
-    lead_duty: 2,
-    answer_duty: 1,
-    wave: 3,
-};
+pub const SWITCHBACK: MinnesotaTune = MinnesotaTune::SWITCHBACK;
 
 /// Overture's trainer scores in listening order.
 pub const TRAINER_THEMES: [MinnesotaTune; 6] = [
