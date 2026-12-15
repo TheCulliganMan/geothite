@@ -6469,6 +6469,21 @@ pub fn run_bevy_shell(
     };
     #[cfg(not(target_arch = "wasm32"))]
     let plugins = plugins.set(native_tasks::plugin());
+    #[cfg(all(target_os = "windows", feature = "desktop-app"))]
+    let plugins = {
+        use bevy::render::settings::{Backends, WgpuSettings};
+
+        // Some Windows Vulkan drivers select an adapter but report no usable
+        // present modes when the window opens. Keep WGPU_BACKEND selectable.
+        let settings = WgpuSettings {
+            backends: Some(Backends::from_env().unwrap_or(Backends::DX12)),
+            ..default()
+        };
+        plugins.set(bevy::render::RenderPlugin {
+            render_creation: settings.into(),
+            ..default()
+        })
+    };
     #[cfg(all(target_arch = "wasm32", feature = "browser-webgpu"))]
     let plugins = plugins.set(bevy::render::RenderPlugin {
         render_creation: bevy::render::settings::RenderCreation::Automatic(Box::new(
