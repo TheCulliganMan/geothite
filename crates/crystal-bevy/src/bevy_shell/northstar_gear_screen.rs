@@ -290,12 +290,19 @@ fn clock(
             let pin = gear.pin.context("missing travel pin")?;
             let trip = guide(shell, pin)?;
             lcd.text(6, 71, &trip.title, GOLD)?;
+            const PREVIEW_ROWS: usize = 3;
+            let action = if trip.rows.len() > PREVIEW_ROWS {
+                "SELECT MORE"
+            } else {
+                "SELECT GUIDE"
+            };
+            lcd.text(154 - action.len() * 6, 86, action, LAKE)?;
             if pin == here.cursor {
-                lcd.text(6, 88, "YOU ARE HERE", CINNAMON)?;
-                lcd.text(6, 102, "UNPIN IN ROUTE GUIDE", NIGHT)?;
+                lcd.text(6, 86, "YOU ARE HERE", CINNAMON)?;
+                lcd.text(6, 102, "A IN GUIDE TO UNPIN", NIGHT)?;
             } else {
                 lcd.text(6, 86, "PINNED TRIP", CINNAMON)?;
-                for (i, line) in trip.rows.iter().take(3).enumerate() {
+                for (i, line) in trip.rows.iter().take(PREVIEW_ROWS).enumerate() {
                     lcd.text(6, 97 + 10 * i, line, NIGHT)?;
                 }
             }

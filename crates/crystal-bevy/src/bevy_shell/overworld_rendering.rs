@@ -5557,12 +5557,7 @@ fn spawn_start_menu_command_window(
     .with_context(|| format!("START menu cursor is invalid for {} options", options.len()))?;
     let width_tiles = (START_MENU_RIGHT_TILE - START_MENU_LEFT_TILE + 1.0) as usize;
     let height_tiles = START_MENU_MIN_HEIGHT_TILES.max(options.len() as f32 + 2.0) as usize;
-    let contest_active = snapshot.bug_contest.timer_active
-        || snapshot
-            .progression
-            .active_engine_flags
-            .contains("ENGINE_BUG_CONTEST_TIMER");
-    if keepsakes_enabled(snapshot) && !contest_active && snapshot.link_session.link_mode == 0 {
+    if keepsakes_phone::uses_pause_screen(snapshot) {
         let data = keepsakes_phone::pause(runtime_shell, snapshot, &options, selected)?;
         let frame = trainer_card_sprite_frame(data, images);
         let (x, y) = field_window_center(0., 0., 20., 18.);
@@ -5577,6 +5572,7 @@ fn spawn_start_menu_command_window(
         ));
         return Ok(());
     }
+    let contest_active = start_menu_contest_active(snapshot);
     let top_tile = if contest_active {
         2.0
     } else {

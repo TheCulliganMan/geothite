@@ -1,0 +1,162 @@
+{
+  "MN_RIVER_FUN_LOWER_REED": [
+    {"species": "BANKWING", "level": 30, "moves": ["QUICK_ATTACK", "DIG", "WING_ATTACK", "DETECT"]},
+    {"species": "SNUGSLUG", "level": 31, "moves": ["CHARM", "ROCK_THROW", "FAIRY_WIND", "LIGHT_SCREEN"]}
+  ],
+  "MN_RIVER_FUN_LOWER_RORY": [
+    {"species": "BERRYBOO", "level": 29, "moves": ["SUNNY_DAY", "MEGA_DRAIN", "BITE", "LICK"]},
+    {"species": "TAPACITOR", "level": 30, "moves": ["SOLARBEAM", "THUNDER_WAVE", "SPARK", "GROWTH"]}
+  ],
+  "MN_RIVER_FUN_LOWER_TOM": [
+    {"species": "CASTOROCK", "level": 29, "moves": ["DEFENSE_CURL", "ROLLOUT", "HEADBUTT", "BUBBLEBEAM"]},
+    {"species": "TRILUME", "level": 30, "moves": ["ANCIENTPOWER", "FURY_CUTTER", "PROTECT", "BIDE"]}
+  ],
+  "MN_RIVER_FUN_LOWER_LENA": [
+    {"species": "RILLBOW", "level": 29, "moves": ["WATER_PULSE", "AQUA_JET", "LOW_KICK", "FOCUS_ENERGY"]},
+    {"species": "LEECHURGE", "level": 30, "moves": ["SCARY_FACE", "PURSUIT", "BUBBLEBEAM", "LEECH_LIFE"]}
+  ],
+  "MN_RIVER_FUN_LOWER_MIRA": [
+    {"species": "FLOSSAIL", "level": 29, "moves": ["COTTON_SPORE", "ACID", "GUST", "STUN_SPORE"]},
+    {"species": "WINDHOPPER", "level": 30, "moves": ["QUICK_ATTACK", "DOUBLE_KICK", "SPARK", "X_SCISSOR"]}
+  ],
+  "MN_RIVER_LOWER_BANK_FISHER": [
+    {"species": "RICELING", "level": 30, "moves": ["LEECH_SEED", "RAIN_DANCE", "RAZOR_LEAF", "MEGA_DRAIN"]},
+    {"species": "TROLLURE", "level": 29, "moves": ["METAL_CLAW", "WAKE_SPLIT", "SWIFT", "PURSUIT"]}
+  ],
+  "MN_RIVER_FUN_LOWER_BROOK": [
+    {"species": "PIKEMAN", "level": 32, "moves": ["WATERFALL", "AQUA_JET", "ENDURE", "REVERSAL"]},
+    {"species": "REEDRAFT", "level": 33, "moves": ["MEGA_DRAIN", "SYNTHESIS", "RAZOR_LEAF", "GROWTH"]}
+  ],
+  "MN_RIVER_FUN_LOWER_LARK": [
+    {"species": "AGATOT", "level": 31, "moves": ["DEFENSE_CURL", "ROLLOUT", "REFLECT", "PSYBEAM"]},
+    {"species": "BRACLAW", "level": 32, "moves": ["DIG", "KARATE_CHOP", "VITAL_THROW", "SLASH"]}
+  ],
+  "MN_RIVER_FUN_LOWER_BEAU": [
+    {"species": "BANDRAKE", "level": 30, "moves": ["SANDSTORM", "REFLECT", "CONFUSION", "ANCIENTPOWER"]},
+    {"species": "SETTKIT", "level": 31, "moves": ["MUD_SLAP", "DIG", "VITAL_THROW", "DEFENSE_CURL"]}
+  ],
+  "MN_RIVER_FUN_LOWER_BIRCH": [
+    {"species": "BURRBUD", "level": 30, "moves": ["MEGA_DRAIN", "GROWTH", "RAZOR_LEAF", "HEADBUTT"]},
+    {"species": "LATCHQUILL", "level": 31, "moves": ["DEFENSE_CURL", "ROLLOUT", "METAL_CLAW", "BIND"]}
+  ],
+  "MN_RIVER_FUN_LOWER_FERN": [
+    {"species": "BRISTUB", "level": 29, "moves": ["HEADBUTT", "BIND", "HARDEN", "TAKE_DOWN"]},
+    {"species": "MUFFIEND", "level": 30, "moves": ["BITE", "LICK", "MEGA_DRAIN", "FAINT_ATTACK"]}
+  ],
+  "MN_RIVER_FUN_LOWER_IVY": [
+    {"species": "BOOMRUFF", "level": 29, "moves": ["STOMP", "WING_ATTACK", "ROAR", "MUD_SLAP"]},
+    {"species": "BOOMRUFF", "level": 30, "moves": ["BELLY_DRUM", "WING_ATTACK", "MAGNITUDE", "HEADBUTT"]}
+  ],
+  "MN_RIVER_FUN_LOWER_EDDY": [
+    {"species": "BURROWBILL", "level": 30, "moves": ["QUICK_ATTACK", "DIG", "FURY_ATTACK", "STEEL_WING"]},
+    {"species": "TAPDUCK", "level": 31, "moves": ["ENCORE", "AGILITY", "HEADBUTT", "PURSUIT"]}
+  ],
+  "MN_RIVER_FUN_LOWER_MARSH": [
+    {"species": "SCUTLET", "level": 30, "moves": ["RAIN_DANCE", "BUBBLEBEAM", "ANCIENTPOWER", "DRAGONBREATH"]},
+    {"species": "RONDIVE", "level": 31, "moves": ["SIGNAL_BEAM", "BUBBLEBEAM", "QUICK_ATTACK", "ICY_WIND"]}
+  ],
+  "MN_RIVER_FUN_LOWER_WADE": [
+    {"species": "JIGLET", "level": 30, "moves": ["WATER_PULSE", "METAL_CLAW", "RAIN_DANCE", "ATTRACT"]},
+    {"species": "TORROUT", "level": 31, "moves": ["LOW_KICK", "WATER_PULSE", "COUNTER", "AQUA_JET"]}
+  ],
+  "MN_RIVER_LOWER_PINE_KEEPER": [
+    {"species": "PINIT", "level": 31, "moves": ["LEECH_SEED", "MEGA_DRAIN", "FLAME_WHEEL", "AMNESIA"]},
+    {"species": "VANECHICK", "level": 30, "moves": ["SCARY_FACE", "WING_ATTACK", "THIEF", "PURSUIT"]}
+  ],
+  "MN_RIVER_FUN_LOWER_BANKS": [
+    {"species": "DARTDUCK", "level": 31, "moves": ["QUICK_ATTACK", "AGILITY", "LOW_KICK", "SLAM"]},
+    {"species": "DEEPULSE", "level": 32, "moves": ["PSYBEAM", "LIGHT_SCREEN", "WING_ATTACK", "SWIFT"]}
+  ],
+  "MN_RIVER_FUN_LOWER_CLAY": [
+    {"species": "BURROOT", "level": 31, "moves": ["GROWTH", "RAZOR_LEAF", "MUD_SLAP", "MAGNITUDE"]},
+    {"species": "CACHEEK", "level": 32, "moves": ["DIG", "HEADBUTT", "THIEF", "SUPER_FANG"]}
+  ],
+  "MN_RIVER_FUN_LOWER_IRIS": [
+    {"species": "SLIPPERINA", "level": 31, "moves": ["RAZOR_LEAF", "MIMIC", "DAZZLING_GLEAM", "PSYBEAM"]},
+    {"species": "VELVAWN", "level": 32, "moves": ["STOMP", "RAZOR_LEAF", "LEECH_SEED", "HEADBUTT"]}
+  ],
+  "MN_RIVER_FUN_LOWER_ROSE": [
+    {"species": "CRISPIP", "level": 30, "moves": ["POISONPOWDER", "MEGA_DRAIN", "ACID", "BITE"]},
+    {"species": "CIDERMAW", "level": 31, "moves": ["LEECH_SEED", "SLUDGE", "GIGA_DRAIN", "PROTECT"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_GUS": [
+    {"species": "HOLLOWL", "level": 32, "moves": ["HYPNOSIS", "DREAM_EATER", "WING_ATTACK", "NIGHT_SHADE"]},
+    {"species": "SILOHAWK", "level": 33, "moves": ["PURSUIT", "WING_ATTACK", "STEEL_WING", "SCARY_FACE"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_KIP": [
+    {"species": "TESSLARV", "level": 33, "moves": ["STRING_SHOT", "ANCIENTPOWER", "SIGNAL_BEAM", "CONFUSION"]},
+    {"species": "TALURSA", "level": 34, "moves": ["DEFENSE_CURL", "ROLLOUT", "MAGNITUDE", "SLASH"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_FINN": [
+    {"species": "CHORIP", "level": 31, "moves": ["HYPNOSIS", "PSYBEAM", "BUBBLEBEAM", "NIGHTMARE"]},
+    {"species": "DRIFTPEG", "level": 32, "moves": ["ICY_WIND", "ROCK_SMASH", "AURORA_BEAM", "HEADBUTT"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_JET": [
+    {"species": "SCUTLET", "level": 31, "moves": ["DRAGONBREATH", "BUBBLEBEAM", "MUD_SLAP", "RAIN_DANCE"]},
+    {"species": "CASTOROAR", "level": 32, "moves": ["WATERFALL", "ANCIENTPOWER", "SUPER_FANG", "BITE"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_MAPLE": [
+    {"species": "PITCHWICK", "level": 31, "moves": ["SUNNY_DAY", "FLAME_WHEEL", "LEECH_SEED", "MEGA_DRAIN"]},
+    {"species": "STEMBOLT", "level": 32, "moves": ["SOLARBEAM", "REED_LASH", "KARATE_CHOP", "DETECT"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_WREN": [
+    {"species": "SNOWPIP", "level": 32, "moves": ["HAZE", "QUICK_ATTACK", "ICY_WIND", "STEEL_WING"]},
+    {"species": "SQUALLFIN", "level": 33, "moves": ["WING_ATTACK", "MIST", "ICY_WIND", "SWIFT"]}
+  ],
+  "MN_RIVER_UPSTREAM_BANK_FISHER": [
+    {"species": "LATCHUSK", "level": 31, "moves": ["DISABLE", "WATER_PULSE", "CONFUSE_RAY", "NIGHT_SHADE"]},
+    {"species": "TUGGET", "level": 32, "moves": ["FIRE_SPIN", "BODY_SLAM", "BUBBLEBEAM", "SMOKESCREEN"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_DAWN": [
+    {"species": "PIPBOOM", "level": 33, "moves": ["ROAR", "STOMP", "MAGNITUDE", "WING_ATTACK"]},
+    {"species": "YODELOON", "level": 34, "moves": ["SING", "NIGHTMARE", "BUBBLEBEAM", "NIGHT_SHADE"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_HOLLY": [
+    {"species": "HISSIP", "level": 33, "moves": ["SCARY_FACE", "FLAME_WHEEL", "WATER_GUN", "PURSUIT"]},
+    {"species": "HATCHRUSH", "level": 34, "moves": ["SIGNAL_BEAM", "BUBBLEBEAM", "QUICK_ATTACK", "SUPERSONIC"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_ROWAN": [
+    {"species": "HARESKIFT", "level": 32, "moves": ["ICY_WIND", "AGILITY", "FAIRY_WIND", "DOUBLE_KICK"]},
+    {"species": "DAKOTASKIP", "level": 33, "moves": ["QUICK_ATTACK", "SIGNAL_BEAM", "GALE_ARC", "DIG"]}
+  ],
+  "MN_RIVER_UPSTREAM_WOODS_KEEPER": [
+    {"species": "BOOMRUFF", "level": 32, "moves": ["WING_ATTACK", "STOMP", "FOCUS_ENERGY", "MAGNITUDE"]},
+    {"species": "BANKWING", "level": 31, "moves": ["WING_ATTACK", "STEEL_WING", "DIG", "SAND_ATTACK"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_ALDER": [
+    {"species": "BRISTUB", "level": 32, "moves": ["BIND", "DEFENSE_CURL", "ROLLOUT", "HEADBUTT"]},
+    {"species": "SHEDSTAG", "level": 33, "moves": ["LEECH_SEED", "CONFUSE_RAY", "RAZOR_LEAF", "SHADOW_BALL"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_FLINT": [
+    {"species": "PELLETANK", "level": 32, "moves": ["SANDSTORM", "METAL_CLAW", "DRAGONBREATH", "SLAM"]},
+    {"species": "PENDULOP", "level": 33, "moves": ["ROLLOUT", "PSYBEAM", "QUICK_ATTACK", "DETECT"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_HANK": [
+    {"species": "RUMBLEHIDE", "level": 32, "moves": ["STOMP", "MAGNITUDE", "SPARK", "ROAR"]},
+    {"species": "PATHFANG", "level": 33, "moves": ["FAIRY_WIND", "DIG", "BITE", "QUICK_ATTACK"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_OTTO": [
+    {"species": "CLINKLAW", "level": 32, "moves": ["RAIN_DANCE", "METAL_CLAW", "CLAMP", "X_SCISSOR"]},
+    {"species": "CROSSPOUT", "level": 33, "moves": ["WAKE_SPLIT", "FLAME_WHEEL", "SCARY_FACE", "FAINT_ATTACK"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_PETAL": [
+    {"species": "SODCALF", "level": 32, "moves": ["SPARK", "DIG", "ROAR", "TAKE_DOWN"]},
+    {"species": "PIPCORN", "level": 33, "moves": ["ENCORE", "FLAME_WHEEL", "BODY_SLAM", "QUICK_ATTACK"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_STONE": [
+    {"species": "KEYPOUT", "level": 32, "moves": ["RAIN_DANCE", "NIGHT_SHADE", "WATER_PULSE", "SPITE"]},
+    {"species": "RAKEHORN", "level": 33, "moves": ["MEGA_DRAIN", "WAKE_SPLIT", "HEADBUTT", "GROWTH"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_COVE": [
+    {"species": "HUSHBAT", "level": 31, "moves": ["LIGHT_SCREEN", "PSYBEAM", "GUST", "DETECT"]},
+    {"species": "CHOIRBOG", "level": 32, "moves": ["DISARMING_VOICE", "SLUDGE", "HYPNOSIS", "PSYBEAM"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_NELL": [
+    {"species": "JOTLET", "level": 31, "moves": ["REFLECT", "MIMIC", "PSYBEAM", "SWIFT"]},
+    {"species": "TACTUNNEL", "level": 32, "moves": ["DETECT", "DIG", "PSYBEAM", "MAGNITUDE"]}
+  ],
+  "MN_RIVER_FUN_UPSTREAM_SAGE": [
+    {"species": "MOTHOSAIC", "level": 31, "moves": ["SIGNAL_BEAM", "ANCIENTPOWER", "PSYCH_UP", "CONFUSION"]},
+    {"species": "THAWBONNET", "level": 32, "moves": ["SAFEGUARD", "ICY_WIND", "PSYBEAM", "GIGA_DRAIN"]}
+  ]
+}

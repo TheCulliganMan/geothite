@@ -438,8 +438,8 @@ until explicitly deployed.
 cargo run --locked --profile test -p crystal-assets --bin pack_northstar_dialogue_revision -- \
   --beacon content-packs/minnesota-current-v01.crystalpack \
   content-packs/minnesota-current-v01.hosted.crystalpack \
-  content-packs/minnesota-beacon-score-v06.crystalpack \
-  content-packs/minnesota-beacon-score-v06.hosted.crystalpack
+  content-packs/minnesota-beacon-fieldwork-v07.crystalpack \
+  content-packs/minnesota-beacon-fieldwork-v07.hosted.crystalpack
 ```
 
 For local desktop play, use the standard archive with the
@@ -448,19 +448,31 @@ installation separate, give the new copy a fresh directory and omit the
 shortcut. The installer checks the archive and 3D art before installing.
 
 ```powershell
-./tools/build-desktop.ps1 -Action Install -NoShortcut -Pack content-packs/minnesota-beacon-score-v06.crystalpack -InstallDirectory "$env:USERPROFILE/Games/Northstar-Beacon-v6"
+./tools/build-desktop.ps1 -Action Install -NoShortcut -Profile dev `
+  -Pack content-packs/minnesota-beacon-fieldwork-v07.crystalpack `
+  -InstallDirectory "$env:USERPROFILE/Games/Northstar-Beacon-v7"
 ```
 
-Open `Geothite.exe` in that folder. Finish an active battle or scene on
-the old edition before switching. An eligible idle checkpoint imports into
-a separate slot. Beacon v6 checks Beacon v5, v4, v3, v2, the original Beacon and
+For a fresh dev executable already in `$env:CARGO_TARGET_DIR/debug` and
+existing release validators, add `-SkipBuild` and
+`-ValidatorDirectory "$env:CARGO_TARGET_DIR/release"` to that command.
+
+Finish an active battle or scene on the old edition before switching.
+Open `Geothite.exe` in the new folder. An eligible idle checkpoint imports into
+a separate slot. Beacon v7 checks Beacon v6, v5, v4, v3, v2, the original Beacon and
 Returning Current in order, preferring the matching edition. Existing Fair stamps,
 partner assistance and unclaimed ring toss prizes carry over.
 
-Beacon v6 replaces the battle recordings of Jackrabbit, Whitecaps and
-Switchback. The three trainer approach cues stay the same. Build Sound
+Beacon v7 builds Jackrabbit, Whitecaps and Switchback from the current
+trainer scores. The three trainer approach cues stay the same. Build Sound
 Explorer from the new standard archive so its full mixes, isolated parts
 and loop points match the game.
+
+The [Side Trips index](../planning/minnesota/PROGRESSION.md#neighborhoods)
+opens with A from any Side Trips card. Beacon v7 adds three pairs of rooms
+with shared activities. Use the updated client to choose a rescue partner,
+see the new gym hints and apply reduced EXP for overleveled partners at the
+State Fair and in the Mississippi woods.
 
 In Minneapolis, the six rooms of Team ICE headquarters each have a piece
 of [evidence](../planning/minnesota/STORY.md#beacon). The updated 3D client
@@ -485,7 +497,7 @@ The [story](../planning/minnesota/STORY.md#beacon) and
 [field choices](../planning/minnesota/PROGRESSION.md#beacon-field-choices)
 describe the investigation. The [road guide](../planning/minnesota/revisions/beacon-v01/balance.md)
 explains the encounter and EXP changes. These checks use isolated fixtures.
-Use matching `.hosted.crystalpack` paths for all seven archives to repeat the
+Use matching `.hosted.crystalpack` paths for all eight archives to repeat the
 archive checks with the hosted edition.
 
 ```sh
@@ -496,17 +508,18 @@ export CRYSTAL_BEACON_V2="$PWD/content-packs/minnesota-beacon-midway-v02.crystal
 export CRYSTAL_BEACON_V3="$PWD/content-packs/minnesota-beacon-streets-v03.crystalpack"
 export CRYSTAL_BEACON_V4="$PWD/content-packs/minnesota-beacon-ice-v04.crystalpack"
 export CRYSTAL_BEACON_V5="$PWD/content-packs/minnesota-beacon-trails-v05.crystalpack"
-export CRYSTAL_BEACON_TARGET="$PWD/content-packs/minnesota-beacon-score-v06.crystalpack"
+export CRYSTAL_BEACON_V6="$PWD/content-packs/minnesota-beacon-score-v06.crystalpack"
+export CRYSTAL_BEACON_TARGET="$PWD/content-packs/minnesota-beacon-fieldwork-v07.crystalpack"
 export CRYSTAL_GRANDSTAND_PACK="$CRYSTAL_BEACON_TARGET"
 export CRYSTAL_KEEPSAKES_PACK="$CRYSTAL_BEACON_TARGET"
 export CRYSTAL_RESCUE_CAPTURE="$(mktemp -d)"
 cargo test --locked -p crystal-assets --test prairie_score -- --include-ignored beacon_only_replaces trainer_battles_keep
 cargo test --locked -p crystal-runtime --lib beacon_v6_
-cargo test --locked -p crystal-assets --lib -- --include-ignored beacon_ canonical_dialogue_fits_native_pages --test-threads=2
+cargo test --locked -p crystal-assets --lib -- --include-ignored beacon_ neighborhoods:: field_battles:: field_gyms:: brainerd_north_grass canonical_dialogue_fits_native_pages --test-threads=2
 cargo test --locked -p crystal-runtime --test current --test harbor_saves beacon -- --ignored --test-threads=2
 cargo test --locked -p crystal-core --lib -- systems::battle_rewards::tests:: fair_ring_toss
 cargo test --locked -p crystal-voxel-view -p crystal-bevy --lib --features crystal-bevy/voxel-view -- headquarters_ northstar_journal ring_toss:: rescue_line:: northstar_rescue
-cargo test --locked -p crystal-bevy --lib --features voxel-view -- --include-ignored grandstand:: fair_passport beacon_hall_ beacon_trainer_ beacon_rescues northstar_dex:: --test-threads=2
+cargo test --locked -p crystal-bevy --lib --features voxel-view -- --include-ignored grandstand:: fair_passport beacon_hall_ beacon_trainer_ beacon_trip_index beacon_rescues northstar_dex:: --test-threads=2
 ```
 
 The dispatch, mine and intake fixtures write isolated checkpoints to
@@ -984,7 +997,7 @@ decline any incoming call to reach the directory. From there, press
 
 | Card | Controls |
 | --- | --- |
-| Clock | Up and Down cycle through field notes, Gym advice and your pinned trip. A shows the next reminder. |
+| Clock | Up and Down cycle through field notes, Gym advice and your pinned trip. A shows the next reminder. On the pinned trip, Select opens the full route guide. |
 | Map | Up and Down browse stops. Select cycles through all stops, places and numbered roads. A shows local exits at your location or directions to another stop. |
 | Route guide | Up and Down change pages. A pins the destination or clears its pin. B returns to the map. |
 | Phone | Up and Down pick an entry. A calls a contact or opens the album. Use Left and Right for call history or photos. B returns to the directory. |

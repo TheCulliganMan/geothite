@@ -32,22 +32,25 @@ function harness(url = 'https://game.example') {
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; };
   let result, imported = 0, deleted = 0, invalid = false;
+  const current = { save: {trainer:'KRIS',trainer_id:24}, can_save:true, can_replace:true };
+  let snapshot = bytes;
   const actions = [];
   const wasm = {
     crystal_save_manager_open() {}, crystal_save_manager_close() {},
     crystal_save_manager_request(action) {
       actions.push(action);
-      result = action === 'status' ? { save: {trainer:'KRIS',trainer_id:24},can_save:true,can_replace:true }
+      result = action === 'status' ? current
         : action === 'inspect' ? invalid ? {error:'Different pack'} : {save:{trainer:'NOVA',trainer_id:77}}
         : {};
       if (action === 'import') imported++;
       if (action === 'delete') deleted++;
+      if (action === 'save') snapshot = new TextEncoder().encode('newer progress');
     },
     crystal_save_manager_poll: () => JSON.stringify({result}),
-    crystal_save_manager_take_bytes: () => bytes,
+    crystal_save_manager_take_bytes: () => snapshot,
   };
   const manager = mountSaveManagement(wasm,{document,window});
-  return { dom, document, dialog, manager, actions, get imported(){return imported},get deleted(){return deleted},set invalid(value){invalid=value} };
+  return { dom, document, dialog, manager, actions, current, get imported(){return imported},get deleted(){return deleted},set invalid(value){invalid=value} };
 }
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
 test('save UI supports saving and requires explicit deletion confirmation', async () => {
@@ -81,4 +84,85 @@ test('opening a shared bookmark previews it without overwriting a save', async (
     h.document.querySelector('[data-confirm]').click(); await settle();
     assert.equal(h.imported,1);
   } finally { h.dom.window.close(); }
+});
+
+test('save availability explains blocked actions and preserves access to backups', async t => {
+  const h = harness();
+  t.after(() => h.dom.window.close());
+  const save = h.dialog.querySelector('[data-action=save]');
+  const file = h.dialog.querySelector('input[type=file]');
+  const hint = () => h.document.getElementById(save.getAttribute('aria-describedby'))?.textContent ?? '';
+  h.current.can_save = h.current.can_replace = false;
+  await h.manager.open();
+  assert.equal(save.disabled, true);
+  assert.equal(file.disabled, true);
+  assert.equal(h.dialog.querySelector('[data-action=delete]').disabled, true);
+  assert.equal(h.dialog.querySelector('[data-action=download]').disabled, false);
+  assert.equal(h.dialog.querySelector('[data-action=share]').disabled, false);
+  assert.match(hint(), /map/);
+  h.manager.close();
+  h.current.save = null;
+  h.current.can_replace = true;
+  await h.manager.open();
+  assert.match(hint(), /Start or continue/);
+  assert.equal(file.disabled, false, 'the title screen allows restoring a backup');
+  assert.equal(h.dialog.querySelector('[data-action=download]').disabled, true);
+  h.manager.close();
+  h.current.can_save = true;
+  await h.manager.open();
+  assert.equal(save.disabled, false);
+  assert.equal(hint(), '');
+});
+
+test('an unreadable replacement file disarms any prior restore or delete', async t => {
+  const h = harness();
+  t.after(() => h.dom.window.close());
+  await h.manager.open();
+  const file = h.dialog.querySelector('input[type=file]');
+  const confirmation = h.dialog.querySelector('[data-confirmation]');
+  const choose = async selected => {
+    Object.defineProperty(file, 'files', { value: [selected], configurable: true });
+    file.dispatchEvent(new h.dom.window.Event('change'));
+    await new Promise(setImmediate);
+  };
+  await choose({ size: bytes.length, arrayBuffer: async () => bytes.buffer });
+  assert.equal(confirmation.hidden, false);
+  await choose({ size: 4 * 1024 * 1024 + 1 });
+  assert.match(h.dialog.querySelector('[role=status]').textContent, /4 MB/);
+  assert.equal(confirmation.hidden, true);
+  h.dialog.querySelector('[data-confirm]').click();
+  assert.equal(h.imported, 0);
+  h.dialog.querySelector('[data-action=delete]').click();
+  await choose({ size: 200, arrayBuffer: async () => { throw Error('Cannot read that file'); } });
+  assert.equal(confirmation.hidden, true);
+  h.dialog.querySelector('[data-confirm]').click();
+  assert.equal(h.deleted, 0);
+  await choose({ size: bytes.length, arrayBuffer: async () => bytes.buffer });
+  assert.equal(confirmation.hidden, false);
+  h.dialog.querySelector('[data-confirm]').click();
+  assert.equal(h.imported, 1);
+});
+
+test('Save now retires the previous share link and the next copy contains the new progress', async t => {
+  const h = harness();
+  t.after(() => h.dom.window.close());
+  await h.manager.open();
+  const link = h.dialog.querySelector('[data-link]');
+  const box = h.dialog.querySelector('[data-link-box]');
+  const share = async () => {
+    h.dialog.querySelector('[data-action=share]').click();
+    for (let i = 0; i < 50 && box.hidden; i++) await settle();
+    assert.equal(box.hidden, false);
+    return readSaveLink(new URL(link.value).hash);
+  };
+  assert.deepEqual(await share(), bytes);
+  h.dialog.querySelector('[data-action=delete]').click();
+  h.dialog.querySelector('[data-action=save]').click();
+  await new Promise(setImmediate);
+  assert.equal(h.dialog.querySelector('[data-confirmation]').hidden, true);
+  assert.match(h.dialog.querySelector('[data-action=save]').nextElementSibling.textContent, /saved in this browser/);
+  assert.equal(box.hidden, true);
+  assert.equal(box.open, false);
+  assert.equal(link.value, '');
+  assert.equal(new TextDecoder().decode(await share()), 'newer progress');
 });

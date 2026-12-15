@@ -11,9 +11,9 @@ pub(super) use screen::{controls, stop_name, strip, tabs};
 use super::minnesota_atlas_routes::Stop;
 use super::northstar_directions::{self, Guide};
 use super::{
-    BevyRuntimeShell, PokegearPage, RuntimeShellSnapshot, mark_runtime_presentation_dirty,
-    minnesota_map_active, northstar_radio, queue_visible_pokegear_restored_music,
-    set_visible_stopped_music_state, visible_minnesota_cue,
+    BevyRuntimeShell, PokegearPage, RuntimeShellSnapshot, cycle_visible_pokegear_page,
+    mark_runtime_presentation_dirty, minnesota_map_active, northstar_radio,
+    queue_visible_pokegear_restored_music, set_visible_stopped_music_state, visible_minnesota_cue,
 };
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -94,9 +94,12 @@ pub(super) fn open(shell: &mut BevyRuntimeShell, s: &RuntimeShellSnapshot) {
     if minnesota_map_active(s) {
         gear.here = Some(shell.pokegear_cursor);
         gear.reminder = Reminder::Trail;
-        if let Some(pin) = gear
-            .pin
-            .filter(|&id| shell.minnesota_atlas.iter().any(|s| s.cursor == id))
+        if s.progression
+            .active_engine_flags
+            .contains("ENGINE_MAP_CARD")
+            && let Some(pin) = gear
+                .pin
+                .filter(|&id| shell.minnesota_atlas.iter().any(|s| s.cursor == id))
         {
             shell.pokegear_cursor = pin;
             gear.reminder = Reminder::Pin;
@@ -189,6 +192,21 @@ pub(super) fn back(shell: &mut BevyRuntimeShell) -> bool {
     true
 }
 
+/// Follow the Clock reminder even if the player has since browsed to another stop.
+pub(super) fn open_pinned_guide(shell: &mut BevyRuntimeShell) -> Result<bool> {
+    if !active(shell) || shell.northstar_gear.reminder != Reminder::Pin {
+        return Ok(false);
+    }
+    let pin = shell.northstar_gear.pin.context("missing travel pin")?;
+    cycle_visible_pokegear_page(shell, 1)?;
+    if shell.pokegear_page != PokegearPage::Map {
+        return Ok(false);
+    }
+    reveal(shell, pin);
+    choose(shell);
+    Ok(true)
+}
+
 pub(super) fn jump(shell: &mut BevyRuntimeShell) {
     let gear = &mut shell.northstar_gear;
     if gear.reading_guide() {
@@ -197,6 +215,12 @@ pub(super) fn jump(shell: &mut BevyRuntimeShell) {
     let Some(target) = gear.jump_target(shell.pokegear_cursor) else {
         return;
     };
+    reveal(shell, target);
+}
+
+// Both shortcuts retain a compatible list filter when the guide closes.
+fn reveal(shell: &mut BevyRuntimeShell, target: usize) {
+    let gear = &mut shell.northstar_gear;
     if let Some(stop) = shell.minnesota_atlas.iter().find(|s| s.cursor == target) {
         if !gear.filter.matches(stop) {
             gear.filter = Filter::All;

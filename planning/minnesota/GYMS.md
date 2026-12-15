@@ -39,7 +39,9 @@ Try physical attacks when Light Screen goes up. Bring a way to cure paralysis.
 
 ## St. Paul
 
-Choose a lift from the lobby. The left lift leads to Belva in the archives. The right lift leads to Orven in the workshop. Both votes are required. Use the paired lifts to visit the other wing. After both wins, the grilles in the center hall rise.
+Your first win picks Brannic’s opening partner. Take the left lift and beat Belva in the archives first for a Bug/Steel lead. At the usual badge levels, that’s Patchebee. Fire is strong against both types. Take the right lift and beat Orven in the workshop first for an Ice/Steel lead. Fighting moves hit both of Skatuff’s types for extra damage.
+
+Use the paired lifts to visit the other wing. Both votes are required. After both wins, the grilles in the center hall rise. Leaving to heal or losing to Brannic preserves your first vote. If both votes were already in before Fieldwork, Brannic keeps his original Bug/Steel lead.
 
 Look for matching lift emblems at the two ends of each trip. Brannic’s Trollure uses Rain Dance to strengthen Water Pulse.
 
@@ -52,6 +54,8 @@ Saven can use Swift against evasive partners. Bankwing can also Dig. A Flying pa
 ## Brainerd
 
 Beat **Lorla on the west shore and Bravel on the east shore**. Each win lights a buoy. With both lit, the guide can heal your team and the shallows open to the sandbar. Wade north to Sivren without a canoe.
+
+For Bravel’s missing red float, press A facing each lit buoy in either order. The west buoy has a tag and the east buoy spells out a rhythm. Choose the three notes that call Yodeloon back. A wrong call or B keeps both clues. You can try again at either buoy, even after the badge. The prize is a Magnet, which strengthens the holder’s Electric moves. If your Pack is full, check either buoy later to collect it.
 
 Rain strengthens Water moves. Sivren’s Torrout knows Aqua Jet, which shows why speed alone won’t save a weakened partner.
 

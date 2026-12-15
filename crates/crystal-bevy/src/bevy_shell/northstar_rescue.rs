@@ -25,8 +25,9 @@ const IVER: &str = "MN_RESCUE_IVER";
 fn pose(snapshot: &RuntimeShellSnapshot) -> Option<Pose> {
     let text = snapshot.ui.text.as_ref()?.label.as_str();
     let helping = |prefix: &str| {
-        text.strip_prefix(prefix)
-            .is_some_and(|suffix| !matches!(suffix, "AskText" | "RestText" | "AloneText"))
+        text.strip_prefix(prefix).is_some_and(|suffix| {
+            !matches!(suffix, "AskText" | "ChooseText" | "RestText" | "AloneText")
+        })
     };
     // Keep the helper in the shot for the response, but only when this
     // scene actually earned the partner flag. Leave the exit lane clear.
@@ -123,12 +124,25 @@ pub(super) fn stage(
         place(view, slot, worker, IVER.into(), "SPRITE_SAILOR".into());
     }
     let pose = pose(view)?;
-    let partner = view
+    // Earlier packs never set a slot and use the first fit partner.
+    let selected = shell
+        .shell
+        .session()
+        .state()
+        .script_runtime
+        .variables
+        .get("VAR_MN_HELP_SLOT")
+        .and_then(|s| s.parse::<usize>().ok());
+    let partner = &view
         .party
         .slots
         .iter()
-        .map(|s| &s.pokemon)
-        .find(|mon| !mon.is_egg && mon.hp > 0)?;
+        .find(|slot| {
+            selected.is_none_or(|index| slot.index == index)
+                && !slot.pokemon.is_egg
+                && slot.pokemon.hp > 0
+        })?
+        .pokemon;
     let species = &partner.species.id;
     if !shell
         .runtime

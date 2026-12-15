@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import { gamepadButtons, createGamepadInput } from './gamepad-controls.js';
 const pad = (pressed = [], axes = [0, 0]) => ({ index: 0, connected: true, mapping: 'standard', axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i) })) });
 test('standard Steam Deck and console layout maps face buttons, menu buttons and D-pad', () => {
@@ -45,6 +46,41 @@ test('browser polling hides touch controls on controller input and releases when
   pads = [];
   window.dispatchEvent(new Event('gamepaddisconnected'));
   assert.equal(classes.has('controller-active'), false);
+});
+
+test('Community tabs keep gamepad input and camera motion out of the game until canvas refocus', t => {
+  const { window } = new JSDOM(`
+    <canvas tabindex="0"></canvas><fieldset id="touch-controls"></fieldset>
+    <section id="social-chat"><button role="tab">Link Club</button></section>
+  `, { pretendToBeVisual: true });
+  t.after(() => window.close());
+  const { document } = window;
+  const canvas = document.querySelector('canvas');
+  const tab = document.querySelector('[role=tab]');
+  let frame, controller = pad([0], [1, 0, 1, 0]);
+  window.requestAnimationFrame = callback => { frame = callback; };
+  window.navigator.getGamepads = () => [controller];
+  const buttons = [], movement = [], camera = [];
+  mountGamepadControls({ document, window, canvas, onInput() {},
+    controls: { setButton: (...event) => buttons.push(event) },
+    onMovement: (x, y) => { movement.push([x, y]); return Boolean(x || y); },
+    onCamera: axes => { camera.push(axes); return Boolean(axes.yaw); },
+  });
+  canvas.focus();
+  frame(0);
+  tab.focus();
+  controller = pad([1], [-1, 0, -1, 0]);
+  frame(16);
+  assert.equal(document.activeElement, tab);
+  assert.deepEqual(buttons, [
+    ['gamepad:a', 'a'], ['gamepad:right', 'right'], ['gamepad:a', null], ['gamepad:right', null],
+  ]);
+  assert.deepEqual(movement.at(-1), [0, 0]);
+  assert.deepEqual(camera.at(-1), { yaw: 0, zoom: 0 });
+  canvas.focus();
+  frame(32);
+  assert.deepEqual(movement.at(-1), [-1, 0]);
+  assert.deepEqual(buttons.slice(-2), [['gamepad:b', 'b'], ['gamepad:left', 'left']]);
 });
 
 test('stick hysteresis prevents repeated presses around the deadzone and diagonal boundary', () => {

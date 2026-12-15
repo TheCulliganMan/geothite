@@ -89723,7 +89723,77 @@
     }
   },
   "beacon_dialogue": {
+    "MnDuluthHarborHouse": {
+      "MnLaunchGiftFullText": [
+        ["Pack full? Your", "MAX REPEL is here."]
+      ],
+      "MnLaunchGiftText": [
+        ["Take a MAX REPEL", "for the way home!"]
+      ],
+      "MnLaunchWinText": [
+        ["A shoreward wave.", "The new rib holds!"],
+        ["My brother plays", "a low note."],
+        ["A boat answers.", "Now they're both"],
+        ["playing the scale."]
+      ],
+      "MnLaunchRetryText": [
+        ["A tug backs into", "the slip. Close!"],
+        ["Let's try a spot", "no one can rent."]
+      ],
+      "MnLaunchText": [
+        ["West slip empty.", "Where to launch?"]
+      ],
+      "MnLaunchTipText": [
+        ["No canoe today.", "One broken rib."],
+        ["The apprentice at", "the BOAT BUILDER"],
+        ["could use a hand."]
+      ]
+    },
+    "MnStPaulBoatCoop": {
+      "MnCoopTraceText": [
+        ["Under three sets", "of initials, a"],
+        ["boat name. M NN W.", "Two vowels gone."],
+        ["There's a book of", "boats at the"],
+        ["CAPITOL LIBRARY."]
+      ],
+      "MnCoopText": [
+        ["A screwdriver!", "Make a rubbing?"]
+      ]
+    },
+    "MnMinneapolisMusicRoom": {
+      "MnEncoreGiftFullText": [
+        ["I'll hang on to", "your MYSTERYBERRY."],
+        ["Free an item slot."]
+      ],
+      "MnEncoreGiftText": [
+        ["A MYSTERYBERRY", "from the pianist!"]
+      ],
+      "MnEncoreWinText": [
+        ["The ceiling knocks", "back in time."],
+        ["That last knock", "brings the whole"],
+        ["band to its feet!"]
+      ],
+      "MnEncoreRetryText": [
+        ["The pianist taps", "the bright keys."],
+        ["Sunlight up here,", "water down low."],
+        ["Try the last bar", "with me."]
+      ],
+      "MnRiverEchoText": [
+        ["Wave, sun, wave.", "Play my part!"]
+      ],
+      "MnSunEchoText": [
+        ["Sun, river, sun.", "Play my part!"]
+      ],
+      "MnEncoreTipText": [
+        ["Our last bar needs", "a splash of color."],
+        ["Could you paint a", "poster at the ARTS"],
+        ["STUDIO? We'll play", "it tonight."]
+      ]
+    },
     "MnMinneapolisDispatchOffice": {
+      "MnAssistCellChooseText": [
+        ["Send {name}", "to help?"]
+      ],
       "MnAssistCellFairyText": [
         [
           "{name}",
@@ -89886,21 +89956,7 @@
         ["Will you lift it", "while I push?"]
       ],
       "MnAssistCellAskText": [
-        [
-          "ELLIS: Lift the",
-          "latch as I push."
-        ],
-        [
-          "It's rusty. Ask",
-          "your first healthy"
-        ],
-        [
-          "POKEMON to help?",
-          "Pick NO to do it"
-        ],
-        [
-          "yourself."
-        ]
+        ["Ask a POKEMON", "to help?"]
       ],
       "MnAssistCellGrassText": [
         [
@@ -90093,6 +90149,9 @@
       ]
     },
     "MnLakeItasca": {
+      "MnAssistBankChooseText": [
+        ["Send {name}", "to help?"]
+      ],
       "MnAssistBankFairyText": [
         [
           "{name}",
@@ -90254,18 +90313,8 @@
         ["check the gauge?"]
       ],
       "MnAssistBankAskText": [
-        [
-          "Check the needles",
-          "on the bank."
-        ],
-        [
-          "Ask your first",
-          "healthy POKEMON"
-        ],
-        [
-          "to help? Pick NO",
-          "to look yourself."
-        ]
+        ["Check the needles", "on the bank."],
+        ["Ask a POKEMON", "to help?"]
       ],
       "MnAssistBankGrassText": [
         [
@@ -90365,35 +90414,29 @@
         ]
       ],
       "MnBemidjiComparisonText": [
-        ["OFFICER: ITASCA", "fell twice."],
-        ["HALE blamed", "the gauge."],
-        ["He sent me reports", "for two lakes."],
+        ["OFFICER: HALE sent", "two lake reports."],
         ["Same date.", "Both say SIX."],
-        ["See the ink blot", "under each SIX?"],
-        ["Both tails curl", "to the left."],
-        ["Two lakes can have", "the same reading."],
-        ["The same ink blot", "means he copied"],
-        ["the report."]
+        ["Each SIX sits on", "an ink blot with"],
+        ["a little tail", "curling left."]
       ],
       "MnSurveyCompareText": [
-        ["What proves HALE", "copied a report?"]
+        ["Which detail", "betrays the copy?"]
       ],
       "MnSurveyDateText": [
         ["OFFICER: We check", "both lakes on the"],
         ["same day. The date", "should match."],
-        ["Look at the blots", "under the sixes."],
-        ["The same ink blot."]
+        ["A pen can slip.", "Twice in exactly"],
+        ["the same spot?"]
       ],
       "MnSurveySixText": [
-        ["OFFICER: The SIX", "is fresh ink."],
-        ["The SEVEN under", "it is dry."],
-        ["See the flat top", "and the slant?"]
+        ["OFFICER: Cover", "the fresh SIX."],
+        ["The dry ink runs", "straight across,"],
+        ["then down to the", "left. No loop."]
       ],
       "MnSurveyUnderText": [
         ["You hold the page", "up to the light."],
-        ["OFFICER: See that", "flat top under the"],
-        ["SIX? Then a slant", "down to the left."],
-        ["That's a SEVEN."]
+        ["Under the loop of", "the SIX, a flat"],
+        ["top and a slant", "down to the left."]
       ],
       "MnSurveyProofText": [
         ["OFFICER: At SEVEN", "we close the mine."],
@@ -90447,6 +90490,14 @@
       ]
     },
     "MnIronDrillCore": {
+      "MnAssistLadderChooseText": [
+        ["Send {name}", "to help?"]
+      ],
+      "MnNDrillMeterQuestText": [
+        ["FINN: Keep this", "meter latched."],
+        ["The tech at GRAND", "RAPIDS survey"],
+        ["depot can read it.", "I'll get the crew."]
+      ],
       "MnAssistLadderFairyText": [
         [
           "{name}",
@@ -90608,12 +90659,8 @@
       "MnFindFinnText": [
         ["The drill stops.", "A steady tick."],
         ["Two knocks on a", "ladder rung."],
-        ["SERA's words come", "back to you."],
-        ["'Knock twice back", "so he hears you.'"],
-        ["Pick TWO KNOCKS", "to answer FINN."],
-        ["ASK PARTNER sends", "your first healthy"],
-        ["POKEMON to help."],
-        ["Press B to call", "down yourself."]
+        ["Then silence.", "B calls out."],
+        ["How do you answer?"]
       ],
       "MnFindPumpText": [
         ["The steady tick", "is the pump."],
@@ -90701,19 +90748,31 @@
         ["The crew can use", "the ladder now."],
         ["I've got the meter", "we need."]
       ],
+      "MnBlueMineGiveText": [
+        ["REED: You gave me", "that slip back."],
+        ["VOSS's signature", "got me this job."],
+        ["HALE will hear who", "cost me my crew."],
+        ["FINN: Shut off the", "DRILL MOTOR!"],
+        ["Northeast corner!"]
+      ],
+      "MnBlueMineKeepText": [
+        ["REED: Still got my", "slip? Keep it."],
+        ["HALE gave me a", "whole pad of them."],
+        ["You cost me my", "crew. You owe me."],
+        ["FINN: Shut off the", "DRILL MOTOR!"],
+        ["Northeast corner!"]
+      ],
       "MnNDrillReedAfterText": [
         ["REED: HALE runs", "a bigger drill"],
         ["at the BOUNDARY", "WATERS intake."],
         ["I'll get that job.", "I'll beat you."],
-        ["The drill is", "still running."],
-        ["Shut it off at the", "northeast switch."]
+        ["FINN: Shut off the", "DRILL MOTOR!"],
+        ["Northeast corner!"]
       ],
       "MnNDrillReedWonText": [
         ["REED: Easy, pal.", "Off that sore leg."],
         ["I had my own", "crew lined up!"],
-        ["REED steps back."],
-        ["Shut off the drill", "at the northeast"],
-        ["motor switch."]
+        ["REED steps back.", "The drill pounds."]
       ],
       "MnNDrillForemanStoppedVisit1Text": [
         ["FOREMAN: I marked", "the spot where we"],
@@ -90744,6 +90803,9 @@
       ]
     },
     "MnBoundaryIntake": {
+      "MnAssistRopeChooseText": [
+        ["Send {name}", "to help?"]
+      ],
       "MnAssistRopeFairyText": [
         [
           "{name}",
@@ -90873,26 +90935,35 @@
           "You pull it loose."
         ]
       ],
+      "MnIvyCrossingText": [
+        ["IVY: KETTLURK's", "out!"],
+        ["The water's low", "enough to cross."],
+        ["FINN, with me!", "Check the stairs!"]
+      ],
+      "MnLifeOldText": [
+        ["IVY: Who's there?", "IVER: It's IVER!"],
+        ["My boot's caught", "under that step!"],
+        ["Don't pull!"]
+      ],
+      "MnArcIntakeAfterText": [
+        ["IVY: 'Count us", "again.'"],
+        ["I held IVER's hand", "the whole time."],
+        ["I got to the end", "and started over."],
+        ["Everyone got out.", "Even KETTLURK."]
+      ],
+      "MnArcIntakeAfterVisit0Text": [
+        ["IVY: Remember how", "KETTLURK sent us"],
+        ["two ripples?", "Want to tap the"],
+        ["rail once more?"]
+      ],
       "MnLifeRopeText": [
-        ["IVY hands you a", "rope. Someone on"],
-        ["the steps below is", "holding the"],
-        ["other end."],
-        ["IVY: The spray's", "too thick. Who's"],
-        ["still down there?"]
+        ["IVY hands you a", "rope. It tightens."],
+        ["A hand grips it", "through the spray."],
+        ["IVY: Someone's", "still down there!"]
       ],
       "MnAssistRopeAskText": [
-        [
-          "IVY: Free the rope",
-          "from the rail."
-        ],
-        [
-          "Ask your first",
-          "healthy POKEMON"
-        ],
-        [
-          "to help? Pick NO",
-          "to do it yourself."
-        ]
+        ["IVY: The rope's", "snagged on a rail!"],
+        ["Ask a POKEMON", "to help?"]
       ],
       "MnAssistRopeGrassText": [
         [
@@ -91016,12 +91087,9 @@
         ["Tap twice on the", "rail to answer?"]
       ],
       "MnVerdigrimDrillDoneText": [
-        ["The drill stops."],
-        ["FINN: Green water", "is rising in"],
-        ["the sump!"],
-        ["Go southeast from", "the DRILL DRIVE."],
-        ["Face north at the", "SUMP OUTLET and"],
-        ["shut it!"]
+        ["The drill stops.", "FINN: Green water!"],
+        ["Close the SUMP", "OUTLET southeast"],
+        ["of here!"]
       ],
       "MnVerdigrimGreenText": [
         ["Green water pours", "from the broken"],
@@ -91055,42 +91123,30 @@
         ["the lake!"]
       ],
       "MnArcIntakeCrewText": [
-        ["FINN: Lean on me,", "IVER. One"],
-        ["last step."],
-        ["IVER reaches the", "landing safely."],
-        ["IVER: You saved me", "twice! How can I"],
-        ["pay you back?"],
+        ["FINN: Lean on me,", "IVER. One step."],
+        ["There!"],
+        ["IVER: How can I", "pay you back?"],
         ["FINN: Get your", "foot off mine!"]
       ],
       "MnArcIntakeDoneText": [
-        ["REED leaves."],
-        ["IVY: That's the", "last of them."],
+        ["IVY: All here."],
         ["IVER: Count us", "again."],
         ["IVY takes his hand", "and starts at one."],
-        ["IVY: All here!"],
-        ["FINN: I'll ride", "with the crew to"],
-        ["GRAND RAPIDS."],
-        ["Meet me at the old", "mill bell, up the"],
-        ["west trail."],
-        ["IVY: Clean water", "is flowing back"],
-        ["into the lakes!"],
-        ["I'll stay and", "watch the gate."],
-        ["Take ROUTE 13 to", "ELY. Bring all"],
-        ["eight BADGES to", "the LEAGUE desk."]
+        ["FINN: Meet me at", "the mill bell in"],
+        ["GRAND RAPIDS, by", "the west trail."],
+        ["Head north past", "the CENTER."],
+        ["IVY: I'll stay.", "Take ROUTE 13"],
+        ["south to ELY. Show", "your eight BADGES."]
       ],
       "MnBlueStairsNamesText": [
-        ["FINN: Is REED", "clear?"],
-        ["IVY: Yes!"],
-        ["FINN: IVER?"],
-        ["IVER raises a hand", "from the"],
-        ["last step."]
+        ["FINN: REED?", "REED: Mark me in."],
+        ["IVY: IVER?", "IVER: Here!"],
+        ["He raises a hand", "on the last step."]
       ],
       "MnBlueStairsNumbersText": [
-        ["FINN: Twelve A?"],
-        ["IVY: REED's clear!"],
-        ["FINN: Twelve B?"],
-        ["IVER raises a hand", "from the"],
-        ["last step."]
+        ["FINN: Twelve A?", "REED: Mark me in."],
+        ["IVY: Twelve B?", "IVER: Here!"],
+        ["He raises a hand", "on the last step."]
       ],
       "MnArcFinalWonText": [
         ["REED: Get up, pal!"],
@@ -91199,12 +91255,9 @@
         ["turn it off."]
       ],
       "MnVerdigrimOutletDoneText": [
-        ["The green water", "stays in the sump."],
-        ["IVY: Now we can", "free KETTLURK!"],
-        ["Go west of the", "DRILL DRIVE."],
-        ["Stand below", "the CLEAN BYPASS."],
-        ["Face north and", "open it to lift"],
-        ["the cage gate."]
+        ["The sump holds.", "IVY: KETTLURK!"],
+        ["Open the CLEAN", "BYPASS west of"],
+        ["the DRILL DRIVE.", "Lift that gate!"]
       ],
       "MnArcIntakeReedExitText": [
         ["IVY: REED,", "clear the stairs!"],
@@ -91645,28 +91698,10 @@
       ]
     },
     "MnStPaulGym": {
-      "MnStPaulGymGuideText": [
-        ["GUIDE: You need", "two votes to face"],
-        ["BRANNIC. Win one", "battle in"],
-        ["each wing."],
-        ["The left lift goes", "to BELVA in the"],
-        ["archive. The right", "goes to ORVEN in"],
-        ["the workshop."]
-      ],
       "MnStPaulGymProgressOpenText": [
         ["GUIDE: Both votes", "are in! The center"],
         ["gates are open.", "Walk north to face"],
         ["BRANNIC."]
-      ],
-      "MnStPaulGymProgressArchiveText": [
-        ["GUIDE: BELVA voted", "yes! Take the"],
-        ["right lift from", "the lobby. Beat"],
-        ["ORVEN for the", "second vote."]
-      ],
-      "MnStPaulGymProgressWorkshopText": [
-        ["GUIDE: ORVEN voted", "yes! Take the left"],
-        ["lift from the", "lobby. Beat BELVA"],
-        ["for the last vote."]
       ],
       "MnStPaulGymProgressBadgeText": [
         ["GUIDE: You won", "both votes and the"],
@@ -91820,13 +91855,14 @@
     },
     "MnBrainerdGym": {
       "MnBrainerdGymGuideText": [
-        ["GUIDE: Beat LORLA", "on the west bank"],
-        ["and BRAVEL on the", "east bank."],
-        ["After both wins, I", "can heal your"],
-        ["team. Wade north", "on the sandbar to"],
-        ["SIVREN. No boat", "needed."],
-        ["Need a Grass type?", "Try REEDRAFT in"],
-        ["the grass east of", "town by day."]
+        ["GUIDE: Beat LORLA", "west and BRAVEL"],
+        ["east. Then I can", "heal your team."],
+        ["Wade north on the", "sandbar to SIVREN."],
+        ["No canoe needed."],
+        ["Need a Grass type?", "Try REEDRAFT just"],
+        ["north of town on", "ROUTE 7 by day."],
+        ["Lost a red float.", "Check both buoys"],
+        ["once they're lit.", "There's a prize!"]
       ],
       "MN_GYM_6_TRAINER_2AfterText": [
         ["BRAVEL: I lit the", "east buoy. Beat"],
@@ -92325,55 +92361,71 @@
       ]
     },
     "MnWinonaFieldStation": {
+      "MnNSETamarackRestText": [
+        ["TAMARACK: All", "healed! ROUTE 1"],
+        ["west to IVY at the", "ROCHESTER clinic."]
+      ],
+      "MnNSEReedChallengeText": [
+        ["REED: That kid", "gets a partner?"],
+        ["CROOKIT! Show her", "who to hire!"]
+      ],
+      "MnNSEReedDismissText": [
+        ["REED: Hire us,", "then. Any shift."]
+      ],
+      "MnNSETamarackCaseText": [
+        ["TAMARACK: No sale.", "What happens to"],
+        ["the next nest", "you find, REED?"]
+      ],
+      "MnNSEReedArrivalText": [
+        ["REED: Delivery!", "Mind the case."]
+      ],
+      "MnReedDoorText": [
+        ["Two taps at the", "door. Then two"],
+        ["more, much softer."]
+      ],
+      "MnWBallsText": [
+        ["Got 5 POKE BALLS!"],
+        ["Weaken a wild", "POKEMON. Use a"],
+        ["BALL from your", "PACK to catch it."]
+      ],
+      "MnOverhaulTamarackIntroText": [
+        ["TAMARACK: Our", "river fell today."],
+        ["I've got chicks", "to feed."],
+        ["Will you take a", "chart to IVY?"],
+        ["Pick a partner", "for the trip."]
+      ],
       "MnNSEReedCaseText": [
-        ["REED opens his", "case. An EGG taps"],
-        ["twice inside."],
+        ["An EGG taps twice."],
         ["REED: Found it", "below the mine."],
-        ["It tapped all the", "way here. Drove"],
-        ["me nuts."],
-        ["What's a live EGG", "worth to you?"]
+        ["What's it worth?"]
       ],
       "MnNSETamarackWarmText": [
-        ["TAMARACK: I have", "no work for"],
-        ["you, REED."],
-        ["She wraps the EGG", "in her coat."],
-        ["TAMARACK: Easy,", "little one."],
-        ["The EGG taps back."]
+        ["TAMARACK: No."],
+        ["She tucks the EGG", "in her coat."]
       ],
       "MnWReadingsText": [
-        ["TAMARACK: I had to", "paddle to a nest"],
-        ["yesterday. Today", "I walked there."],
-        ["At dawn our river", "fell so far the"],
-        ["chicks couldn't", "reach the water."],
-        ["Take ROUTE 1 west", "to ROCHESTER."],
-        ["Give my chart to", "IVY at the clinic."],
-        ["If her river fell", "at dawn too,"],
-        ["we'll warn the", "other towns."]
+        ["TAMARACK: See", "this nest?"],
+        ["Yesterday I had to", "paddle out to it."],
+        ["Today I walked."],
+        ["Ask IVY if her", "river fell at dawn"],
+        ["too. If so, we'll", "warn the towns."]
       ],
       "MnWPokedexReceivedText": [
         ["You get a POKEDEX", "and an envelope."],
-        ["TAMARACK: My chart", "is sealed inside."],
-        ["Your POKEDEX will", "record the POKEMON"],
-        ["you meet."]
+        ["TAMARACK: That's", "my chart for IVY."],
+        ["The DEX records", "each new POKEMON."]
       ],
       "MnNSETamarackQuestText": [
-        ["TAMARACK: You and", "your partner both"],
-        ["leaned into that", "last turn."],
-        ["You chose well.", "I'll keep the"],
-        ["EGG warm."],
-        ["Please get my", "chart to IVY. More"],
-        ["nests could be at", "risk."]
+        ["TAMARACK: You both", "leaned into that"],
+        ["last turn. Even", "the EGG leaned!"]
       ],
       "MnNSEReedWonText": [
         ["REED: You only", "met today!"],
         ["I want another", "match."]
       ],
       "MnNSEReedAfterText": [
-        ["REED: Come on,", "CROOKIT."],
-        ["Let's try the", "ROCHESTER clinic."],
-        ["Next time we", "beat that kid."],
-        ["LODE pays by the", "head at the mine."],
-        ["That's two wages", "between us."]
+        ["REED: Come on,", "pal. LODE pays by"],
+        ["the head. That's", "two wages for us."]
       ],
       "MnWinonaAideMeetText": [
         ["AIDE: See", "the three BALLS"],
@@ -92601,22 +92653,19 @@
       "MnBlueRollAskText": [
         ["MINA: If REED", "answers to twelve,"],
         ["who looks", "for IVER?"],
-        ["I'll radio", "the mine now."],
-        ["We can use names", "or new numbers."],
-        ["12A and 12B would", "keep them private."],
-        ["Should I use", "their names?"]
+        ["I'll radio FINN.", "I can use 12A and"],
+        ["12B to keep names", "off the air."],
+        ["Should I use", "names instead?"]
       ],
       "MnBlueNamesText": [
-        ["MINA radios the", "mine."],
+        ["MINA radios FINN."],
         ["MINA: Call REED", "first, then IVER."],
-        ["Wait for both men", "to answer before"],
-        ["you leave."]
+        ["Two voices, FINN.", "Wait for both."]
       ],
       "MnBlueNumbersText": [
-        ["MINA radios the", "mine."],
-        ["MINA: REED is 12A.", "IVER is 12B."],
-        ["Wait for both men", "to answer before"],
-        ["you leave."]
+        ["MINA radios FINN."],
+        ["MINA: Driller 12A.", "Lift oiler 12B."],
+        ["Two voices, FINN.", "Wait for both."]
       ],
       "MnSurveyMinaLateText": [
         ["MINA: The crew's", "out. We're keeping"],
@@ -93468,6 +93517,26 @@
       ]
     },
     "MnR01C00R00": {
+      "MnJosieFarmAfterText": [
+        ["JOSIE: All healed!", "Grass in your ear."],
+        ["There. I sent the", "photo to VAREL!"],
+        ["Still got the", "chart? IVY's at"],
+        ["the clinic. After", "the GYM, meet me"],
+        ["at ROUTE 2 bridge!"]
+      ],
+      "MnJosieTrailPlanText": [
+        ["JOSIE: VAREL put", "me in charge of"],
+        ["the CARE BADGE", "field test!"],
+        ["Meet me inside", "NELSON FARM. West"],
+        ["through the grass,", "then north."]
+      ],
+      "MnJosieTrailHelloText": [
+        ["JOSIE: Hold it!", "Click!"],
+        ["Got your boot.", "Just the boot."],
+        ["Found our old film", "in the fort."],
+        ["Five shots left.", "How far can we get"],
+        ["on one roll?"]
+      ],
       "MN_R01_T02Seen": [
         ["Name's LENA.", "One sock's drying"],
         ["on the bank. The", "other's taking a"],
@@ -93532,12 +93601,11 @@
       ],
       "MnJosieNextBluffText": [
         ["JOSIE: You passed!", "I sent VAREL"],
-        ["the picture."],
-        ["Head west", "to ROCHESTER."],
-        ["Give IVY the chart", "at the clinic,"],
-        ["then try", "VAREL's GYM."],
-        ["After you win", "the CARE BADGE,"],
-        ["meet me on ROUTE 2", "by the bridge."]
+        ["the picture. Head", "west to ROCHESTER."],
+        ["Still got the", "chart? Find IVY at"],
+        ["the clinic. Try", "VAREL's GYM, too!"],
+        ["Meet me on ROUTE 2", "by the bridge"],
+        ["when you have the", "CARE BADGE."]
       ],
       "MnFossilDirectionsText": [
         ["Take your fossil", "west to ROCHESTER."],
@@ -95197,6 +95265,30 @@
       ]
     },
     "MnGrandRapidsSurveyDepot": {
+      "MnMeterMatchText": [
+        ["You mark dawn and", "noon on the log."],
+        ["TECH: Two starts.", "Both in one day."]
+      ],
+      "MnMeterShowText": [
+        ["TECH: First mark", "at dawn. Next at"],
+        ["noon. I'll trace", "both for you."]
+      ],
+      "MnMeterTryText": [
+        ["TECH: At dusk the", "sun's low."],
+        ["Where's the second", "needle pointing?"]
+      ],
+      "MnMeterAskText": [
+        ["Pump start times?", "B asks the tech."]
+      ],
+      "MnMeterDialsText": [
+        ["Two needles stuck", "in the paper."],
+        ["One points to the", "rising sun. One"],
+        ["points straight up", "at the high sun."]
+      ],
+      "MnGrandRapidsDepotOfferText": [
+        ["TECH: Let's read", "the pump times."],
+        ["Can I keep FINN's", "meter for repairs?"]
+      ],
       "MnGrandRapidsDepotDeclinedText": [
         ["TECH: Keep FINN's", "meter latched."],
         ["Water could ruin", "the readings."],
@@ -95204,13 +95296,9 @@
         ["you're ready."]
       ],
       "MnGrandRapidsDepotReadText": [
-        ["TECH: I can see", "both starts."],
-        ["One at dawn.", "One at noon."],
-        ["I'll keep FINN's", "meter dry."],
-        ["Here's your copy", "of the pump times."],
-        ["IVY just left", "to meet FINN"],
-        ["at the intake."],
-        ["Take ROUTE 10", "to DULUTH."],
+        ["TECH: IVY's going", "north to help FINN"],
+        ["at the intake.", "Take both times"],
+        ["to DULUTH on", "ROUTE 10."],
         ["Cross the canal to", "HARBOR WORKSHOP."],
         ["Ask the engineer", "if the lake fell"],
         ["at both times."]
@@ -95345,17 +95433,13 @@
         ["Then come", "back to me."]
       ],
       "MnPrairieTestText": [
-        ["KIT: Clover", "needs dry soil."],
-        ["Marigolds like", "wet roots."],
-        ["Clover on the dry", "ridge, then?"]
+        ["KIT: Put one on", "the dry ridge."],
+        ["Would the clover", "do well there?"]
       ],
       "MnPrairieResultText": [
-        ["KIT: Yes! Clover", "on the ridge,"],
-        ["marigolds", "by the ditch."],
-        ["Once the water", "returns, check"],
-        ["the pots southeast", "of the lab door."],
-        ["Plant the MARSH", "MARIGOLD"],
-        ["by the ditch."]
+        ["KIT: You got it!", "Keep those trays"],
+        ["in mind. Check the", "pots southeast of"],
+        ["the lab when the", "water comes back."]
       ],
       "MnPrairieSeedFullText": [
         ["KIT: Your ITEM", "pocket's full."],
@@ -95363,22 +95447,15 @@
         ["MIRACLE SEED."]
       ],
       "MnPrairieReturnText": [
-        ["KIT: That ditch", "is still dry."],
-        ["Come back after", "the pumps stop in"],
-        ["BOUNDARY WATERS."],
-        ["Check the pots", "southeast"],
-        ["of the lab door."],
-        ["Put the MARSH", "MARIGOLD"],
-        ["in the wet bed."]
+        ["KIT: Our ditch is", "still dry. Stop"],
+        ["the pumps up north", "and check the pots"],
+        ["southeast of here."]
       ],
       "MnPrairieReadyText": [
-        ["KIT: Hear", "that? Water"],
-        ["in the ditch!"],
-        ["Check the pots", "southeast"],
+        ["KIT: Hear that?", "A running ditch!"],
+        ["Time to plant the", "two pots southeast"],
         ["of the lab door."],
-        ["Choose MARSH", "MARIGOLD"],
-        ["for the ditch."],
-        ["The clover goes", "on the dry ridge."]
+        ["The trays are here", "if you need them."]
       ],
       "MnPrairieGraduationText": [
         ["KIT: Grandpa and I", "counted bees by"],
@@ -95670,6 +95747,20 @@
       ]
     },
     "MnMinneapolisArtsStudio": {
+      "MnPosterRiverText": [
+        ["Gray river. Just", "a speck of sun."],
+        ["Take it to the", "MUSIC ROOM!"],
+        ["Light notes high,", "water notes low."]
+      ],
+      "MnPosterSunText": [
+        ["You paint a big", "copper sun."],
+        ["The pianist at the", "MUSIC ROOM will"],
+        ["play your colors.", "High for sunlight,"],
+        ["low for water."]
+      ],
+      "MnPosterText": [
+        ["A concert poster!", "Paint the sky?"]
+      ],
       "MN_MP_ARTSSTUDIO_HOSTText": [
         ["At sunset the", "river went copper."],
         ["By the time I got", "the paint right,"],
@@ -96027,6 +96118,20 @@
       ]
     },
     "MnDuluthBoatBuilder": {
+      "MnCedarBendText": [
+        ["The cedar softens.", "You ease it over"],
+        ["the frame. A fit!"],
+        ["They're waiting at", "HARBOR HOUSE to"],
+        ["launch the canoe."]
+      ],
+      "MnCedarRetryText": [
+        ["Crack! You set the", "split rib aside."],
+        ["The apprentice", "sets a kettle on"],
+        ["the stove."]
+      ],
+      "MnCedarText": [
+        ["A stiff cedar rib.", "How to curve it?"]
+      ],
       "MN_DULUTH_X_BOATBUILDER_F1_HOSTVisit0Text": [
         ["My apprentice put", "a patch on our"],
         ["little CANOE."],
@@ -96071,16 +96176,12 @@
         ["Rest your team?"]
       ],
       "MnJosieNelsonVisitText": [
-        ["JOSIE: Here. Your", "first road photo."],
-        ["One boot,", "in perfect focus!"],
-        ["Now for VAREL's", "field test."],
-        ["Beat any two", "trainers on"],
-        ["ROUTE 1. Earlier", "wins count."],
-        ["Take the steps", "by the cave west"],
-        ["of this farm."],
-        ["Beat me up on the", "bluff to pass."],
-        ["NELSON can", "heal your team"],
-        ["here for free."]
+        ["JOSIE: Your boot.", "Perfect focus!"],
+        ["Pass my test for", "VAREL. Beat any"],
+        ["two ROUTE 1", "trainers. Earlier"],
+        ["wins count! Then", "battle me up on"],
+        ["the bluff. Steps", "by the cave west"],
+        ["of here. NELSON", "heals for free."]
       ],
       "MnJosieNextNelsonText": [
         ["JOSIE: Win two", "battles against"],
@@ -96094,6 +96195,30 @@
       ]
     },
     "MnStPaulCapitolLibrary": {
+      "MnBookGiftFullText": [
+        ["Make room for the", "ETHER. I'll save"],
+        ["your place."]
+      ],
+      "MnBookGiftText": [
+        ["You got an ETHER", "for the rubbing!"]
+      ],
+      "MnBookWinText": [
+        ["MINNOW! A race", "boat. Three names"],
+        ["on the crew list.", "Same initials as"],
+        ["on the handle!"]
+      ],
+      "MnBookRetryText": [
+        ["Line up the last", "letter with W."],
+        ["Two N's, see?", "Try this column."]
+      ],
+      "MnBookText": [
+        ["Boat index, 1932.", "Find M NN W."]
+      ],
+      "MnBookTipText": [
+        ["Got a tool from", "the BOAT CO-OP?"],
+        ["Bring me a rubbing", "of its name."],
+        ["I'll look it up."]
+      ],
       "MN_SP_INTERIOR_LIBRARY_READERInteriorText": [
         ["A bird hops down a", "tree headfirst."],
         ["My aunt calls it a", "hatchet."]

@@ -72,9 +72,18 @@ uses defaults for the new details. Version 28 saves need an updated client.
 Keep a backup before saving if you still use an older build.
 
 **[Northstar Beacon](docs/game-content.md#northstar-beacon)** builds locally
-from Returning Current. Ask a partner to help free Ellis or find Finn by his
-two knocks. Put your chosen helper first in the party. The crew remembers
-each helper by name. Watch Ivy and Finn pull Iver up the intake stairs.
+from Returning Current. In Beacon v7, check the two reports in Bemidji,
+listen for Finn in the mine and read his meter with the Grand Rapids tech.
+Choose **Next Partner** and **Send** when several Pokémon can help. The crew
+remembers each helper by name. Your battle order stays the same.
+
+Open **Start → Journal → Side Trips** and press **A** for an index.
+Pick a poster design for the Minneapolis band, trace a boat name in St. Paul
+or help launch a canoe in Duluth. Your first vote in the St. Paul Gym
+changes Brannic's opening partner. Check both buoys in Brainerd's Gym
+for an optional prize. [Field choices and controls](planning/minnesota/PROGRESSION.md#beacon-field-choices)
+
+Watch Ivy and Finn pull Iver up the intake stairs.
 NPCs explain where to go and what to do, even with sound off. Check the
 Journal when you return to the League. For an evolution you've seen but
 can't find in the wild, check AREA in the Pokédex for the species to raise

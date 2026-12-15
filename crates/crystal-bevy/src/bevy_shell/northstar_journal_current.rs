@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use crystal_assets::northstar_friend::{
-    BEACON, BEACON_V1, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, CURRENT,
+    BEACON, BEACON_V1, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, BEACON_V6, CURRENT,
 };
 
 use super::Landscape::{City, Farm, Harbor, Pines, Rail, Stars};
@@ -290,19 +290,44 @@ pub(super) fn radio(flags: &BTreeSet<String>) -> [&'static str; 4] {
 type TripPage = fn(&BTreeSet<String>, &str) -> Trip;
 const TRIPS_CURRENT: [TripPage; 5] = [garden, loon, mill, casey, derby];
 const TRIPS_BEACON: [TripPage; 2] = [carvings, granite];
+const FIRST_NEIGHBORHOOD: usize = TRIPS.len() + TRIPS_CURRENT.len() + TRIPS_BEACON.len();
+const NEIGHBORHOODS: [([&str; 3], TripPage); 3] = [
+    (
+        [
+            "MnMinneapolis",
+            "MnMinneapolisArtsStudio",
+            "MnMinneapolisMusicRoom",
+        ],
+        poster,
+    ),
+    (
+        ["MnStPaul", "MnStPaulBoatCoop", "MnStPaulCapitolLibrary"],
+        rubbing,
+    ),
+    (
+        ["MnDuluth", "MnDuluthBoatBuilder", "MnDuluthHarborHouse"],
+        canoe,
+    ),
+];
 
 fn beacon(pack: &str) -> bool {
     beacon_midway_or_later(pack) || pack.split('+').any(|id| id == BEACON_V1)
 }
 
 pub(super) fn beacon_midway_or_later(pack: &str) -> bool {
-    pack.split('+')
-        .any(|id| matches!(id, BEACON | BEACON_V5 | BEACON_V4 | BEACON_V3 | BEACON_V2))
+    pack.split('+').any(|id| {
+        matches!(
+            id,
+            BEACON | BEACON_V6 | BEACON_V5 | BEACON_V4 | BEACON_V3 | BEACON_V2
+        )
+    })
 }
 
 pub(super) fn trip_count(pack: &str) -> usize {
-    if beacon(pack) {
-        TRIPS.len() + TRIPS_CURRENT.len() + TRIPS_BEACON.len()
+    if pack.split('+').any(|id| id == BEACON) {
+        FIRST_NEIGHBORHOOD + NEIGHBORHOODS.len()
+    } else if beacon(pack) {
+        FIRST_NEIGHBORHOOD
     } else if enabled(pack) {
         TRIPS.len() + TRIPS_CURRENT.len()
     } else {
@@ -313,8 +338,145 @@ pub(super) fn trip_count(pack: &str) -> usize {
 pub(super) fn trip(i: usize, flags: &BTreeSet<String>, pack: &str) -> Trip {
     if let Some(trip) = TRIPS_CURRENT.get(i) {
         trip(flags, pack)
+    } else if let Some(trip) = TRIPS_BEACON.get(i - TRIPS_CURRENT.len()) {
+        trip(flags, pack)
     } else {
-        TRIPS_BEACON[i - TRIPS_CURRENT.len()](flags, pack)
+        let (_, page) = NEIGHBORHOODS[i + TRIPS.len() - FIRST_NEIGHBORHOOD];
+        page(flags, pack)
+    }
+}
+
+// Entering the second workshop first sets no flags. Point back to the first
+// from either end of the trip, including the streets between the two rooms.
+pub(super) fn nearby_trip(pack: &str, map: &str, flags: &BTreeSet<String>) -> Option<usize> {
+    if !pack.split('+').any(|id| id == BEACON) {
+        return None;
+    }
+    let i = NEIGHBORHOODS
+        .iter()
+        .position(|(maps, _)| maps.contains(&map))?;
+    let (_, page) = NEIGHBORHOODS[i];
+    (!page(flags, pack).completed(flags, pack)).then_some(FIRST_NEIGHBORHOOD + i)
+}
+
+fn poster(flags: &BTreeSet<String>, _pack: &str) -> Trip {
+    let gift = "EVENT_MN_ENCORE_GIFT";
+    let clues = if flags.contains(gift) {
+        [
+            "THE WHOLE BAND STOOD UP",
+            "FOR YOUR ENCORE IN",
+            "MINNEAPOLIS. EVEN THE",
+            "CEILING KEPT THE BEAT.",
+        ]
+    } else if flags.contains("EVENT_MN_ENCORE_PLAYED") {
+        [
+            "MAKE ROOM IN ITEMS.",
+            "THE PIANIST HAS YOUR",
+            "MYSTERYBERRY IN THE",
+            "MINNEAPOLIS MUSIC ROOM.",
+        ]
+    } else if flags.contains("EVENT_MN_ENCORE_POSTER") {
+        [
+            if flags.contains("EVENT_MN_ENCORE_SUN") {
+                "TAKE YOUR COPPER SUN TO"
+            } else {
+                "TAKE YOUR GRAY RIVER TO"
+            },
+            "THE MUSIC ROOM IN NORTH",
+            "MINNEAPOLIS, WEST OF THE",
+            "LIBRARY. ECHO THE TUNE.",
+        ]
+    } else {
+        [
+            "PAINT A CONCERT POSTER",
+            "IN MINNEAPOLIS. FIND THE",
+            "ARTS STUDIO EAST OF THE",
+            "FOUNDRY MUSEUM.",
+        ]
+    };
+    Trip {
+        view: City,
+        title: "A PAINTED ENCORE",
+        flag: Some(gift),
+        clues,
+    }
+}
+
+fn rubbing(flags: &BTreeSet<String>, _pack: &str) -> Trip {
+    let gift = "EVENT_MN_COOP_GIFT";
+    let clues = if flags.contains(gift) {
+        [
+            "YOUR RUBBING MATCHED",
+            "THREE SETS OF INITIALS",
+            "TO ONE RACING CREW IN",
+            "THE ST. PAUL RECORDS.",
+        ]
+    } else if flags.contains("EVENT_MN_COOP_BOOK") {
+        [
+            "YOU FOUND THE BOAT!",
+            "FREE AN ITEM SLOT FOR",
+            "YOUR ETHER. RETURN TO",
+            "ST. PAUL CAPITOL LIBRARY.",
+        ]
+    } else if flags.contains("EVENT_MN_COOP_RUBBING") {
+        [
+            "IN ST. PAUL, THE CAPITOL",
+            "LIBRARY IS EAST OF",
+            "CAPITOL HALL. MATCH YOUR",
+            "RUBBING TO A BOAT NAME.",
+        ]
+    } else {
+        [
+            "AT ST. PAUL'S SOUTH END,",
+            "THE BOAT CO-OP IS WEST OF",
+            "SOUTH LANDING INN. TRACE",
+            "THE NAME ON A TOOL.",
+        ]
+    };
+    Trip {
+        view: City,
+        title: "TWO LOST VOWELS",
+        flag: Some(gift),
+        clues,
+    }
+}
+
+fn canoe(flags: &BTreeSet<String>, _pack: &str) -> Trip {
+    let gift = "EVENT_MN_CEDAR_GIFT";
+    let clues = if flags.contains(gift) {
+        [
+            "THE NEW RIB HELD!",
+            "A BOAT IN DULUTH HARBOR",
+            "ANSWERED THE FIRST NOTE",
+            "OF THE LAUNCH.",
+        ]
+    } else if flags.contains("EVENT_MN_CEDAR_LAUNCH") {
+        [
+            "THE CANOE IS AFLOAT.",
+            "FREE AN ITEM SLOT FOR",
+            "YOUR MAX REPEL AT HARBOR",
+            "HOUSE IN DULUTH.",
+        ]
+    } else if flags.contains("EVENT_MN_CEDAR_RIB") {
+        [
+            "HELP LAUNCH THE CANOE.",
+            "IN DULUTH, HARBOR HOUSE",
+            "IS WEST OF HISTORY HOUSE",
+            "AND SOUTH OF THE GYM.",
+        ]
+    } else {
+        [
+            "IN EAST DULUTH, FIND THE",
+            "BOAT BUILDER SOUTH OF",
+            "THE FIELD CLINIC. HELP",
+            "THE APPRENTICE FIT A RIB.",
+        ]
+    };
+    Trip {
+        view: Harbor,
+        title: "A CEDAR RIB",
+        flag: Some(gift),
+        clues,
     }
 }
 

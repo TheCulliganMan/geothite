@@ -59,6 +59,32 @@ fn check(c: &mut VisibleShellController, name: &str, expected: &str) -> Result<(
 
 #[test]
 #[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
+fn northstar_pause_readout_uses_the_drawn_labels_only_on_the_regional_screen() -> Result<()> {
+    use super::super::{start_menu_option_display_label, visible_start_menu_entries};
+    let mut c = setup()?;
+    press(&mut c, GameButton::Start);
+    let entries = visible_start_menu_entries(&c.shell)?.join(" ");
+    for label in ["POKEGEAR", "TRAINER", "OPTIONS"] {
+        assert!(entries.contains(label), "{entries}");
+    }
+    let mut s = c.snapshot()?;
+    let label = |s: &crystal_runtime::RuntimeShellSnapshot| {
+        start_menu_option_display_label(StartMenuOption::Pokemon, s)
+    };
+    assert_eq!(label(&s), "PARTY");
+    s.bug_contest.timer_active = true;
+    assert_eq!(label(&s), "#MON");
+    s.bug_contest.timer_active = false;
+    s.link_session.link_mode = 1;
+    assert_eq!(label(&s), "#MON");
+    s.link_session.link_mode = 0;
+    s.boot.modpack_id.clear();
+    assert_eq!(label(&s), "#MON");
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
 fn northstar_pause_previews_follow_the_snapshot_and_fit_all_ten_rows() -> Result<()> {
     use crystal_core::models::Dv;
 
@@ -145,6 +171,29 @@ fn northstar_pause_previews_follow_the_snapshot_and_fit_all_ten_rows() -> Result
         passport, stamped,
         "the Journal preview must update on a stamp"
     );
+    // Compare the actual glyphs in the preview to the atlas road. Several
+    // interiors share a caught-location ID with a different town or road.
+    for (map, road) in [
+        ("MnStateFairgrounds", "ROUTE 5"),
+        ("MnSplitRockPokecenter1F", "ROUTE 11"),
+        ("MnStaplesStation", "ROUTE 15"),
+    ] {
+        use super::super::northstar_lcd::{CREAM, Screen};
+        s.overworld.map_name = map.into();
+        let exit = render(&s, &options, StartMenuOption::Exit, map)?;
+        let mut expected = Screen::new(true);
+        expected.text(4, 93, road, CREAM)?;
+        for y in 93..100 {
+            for x in 4..76 {
+                let i = (y * 160 + x) * 4;
+                assert_eq!(
+                    exit[i..i + 3] == CREAM,
+                    expected.pixels[i..i + 3] == CREAM,
+                    "{map} should show {road} at ({x},{y})"
+                );
+            }
+        }
+    }
     Ok(())
 }
 

@@ -81,14 +81,17 @@ fn answer(c: &mut VisibleShellController, label: &str, yes: bool) {
 }
 
 fn beacon() -> bool {
-    use crystal_assets::northstar_friend::{BEACON, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5};
+    use crystal_assets::northstar_friend::{
+        BEACON, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, BEACON_V6,
+    };
 
     let (_, runtime) = load();
-    runtime
-        .modpack()
-        .id()
-        .split('+')
-        .any(|id| matches!(id, BEACON | BEACON_V5 | BEACON_V4 | BEACON_V3 | BEACON_V2))
+    runtime.modpack().id().split('+').any(|id| {
+        matches!(
+            id,
+            BEACON | BEACON_V6 | BEACON_V5 | BEACON_V4 | BEACON_V3 | BEACON_V2
+        )
+    })
 }
 
 // The menu can open before the last printed page releases the cursor.

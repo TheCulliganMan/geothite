@@ -9,9 +9,11 @@ Velvawn, which can plant Leech Seed before switching to Totlit.
 
 On Route 5, try the morning grass nearest Minneapolis for Agatot. A
 level 23 catch can pair Defense Curl with Rollout before the Flying Gym.
-On Route 6, the Brainerd end offers level 29 Reedraft in the morning
-and by day. Its Grass moves hit Sivren's Water and Ground partner Bankmaw
-for four times the usual damage.
+For Sivren's gym, take the north road out of Brainerd. In the first
+stretch of Route 7, Reedraft accounts for 30% of daytime grass encounters.
+A level 29 catch can drain Bankmaw, whose Water and Ground types make it
+take four times the usual damage from Grass moves. Reedraft also appears
+in the grass near the Brainerd end of Route 6, less often.
 
 The four land sections on Route 11 each have their own common catches
 in every time period. Look for Shedstag near the lighthouse by day and
@@ -59,6 +61,30 @@ distinct sets of four moves. Each trainer introduces their lead. Route 20
 alone has 30 different species in 30 slots. Reverloon can set up Nightmare
 with Sing. Another trainer pairs Talursa's Defense Curl with Rollout.
 On the last team, Pyropine and Zizalith can both bring out the sun.
+
+## State Fair and Mississippi woods
+
+In the revised [river teams](../fieldwork-v07/river-battles.json), 40
+trainers bring 75 species and 80 different movesets. Cam still has her two
+Boomruff. The first can use Roar to force a switch, while the second can
+trade HP for Attack with Belly Drum. Farther upstream, Dawn's Yodeloon
+can put a partner to sleep with Sing and follow up with Nightmare.
+
+The new pack applies the same EXP rule as guard battles to the 35 fairground
+trainers and the 20 trainers on each wooded section of the Mississippi.
+Each row starts a fresh pair of Slipperina at the listed level threshold
+and counts all trainers in ID order. The lead takes every knockout. The
+healthy reserve receives half the base award. Neither gets a bonus.
+
+| Detour | Starting level | Lead after all wins | Reserve after all wins |
+| --- | ---: | ---: | ---: |
+| State Fair | 25 | 27 | 26 |
+| Lower woods | 30 | 33 | 32 |
+| Upstream woods | 30 | 35 | 34 |
+
+With the previous fairground rewards the same pair reached 34 and 30.
+Saven's strongest partner is level 30. The fair remains a place to train
+new catches while leaving the lead room to grow before the gym.
 
 ## Guard battles and road training
 
@@ -122,5 +148,5 @@ Cyprielle's level 46 and 48 move offers, route teams and habitats.
 
 ```sh
 cargo test --locked -p crystal-core --lib systems::battle_rewards::tests::
-cargo test --locked -p crystal-assets --lib -- --include-ignored beacon_battles:: beacon_training::
+cargo test --locked -p crystal-assets --lib -- --include-ignored beacon_battles:: beacon_training:: field_battles:: brainerd_north_grass
 ```

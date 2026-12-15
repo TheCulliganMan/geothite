@@ -536,6 +536,8 @@ fn upgrade_source_checkpoint(
             || crystal_assets::northstar_friend::BEACON_V2_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::BEACON_V3_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::BEACON_V4_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::BEACON_V5_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::BEACON_V6_PAIR.contains(&identity)
         {
             return normalize_checkpoint(state, data, true);
         }

@@ -1,5 +1,5 @@
 //! Echoes field journal. Every page is derived from the current checkpoint.
-//! No new quest state, save fields, or input loop are needed.
+//! The side trip bookmark belongs to the current session, outside the save.
 
 #[path = "northstar_journal_art.rs"]
 mod art;
@@ -15,6 +15,8 @@ pub(super) use art::{fair_ticket, glyph};
 
 use std::collections::BTreeSet;
 
+use crystal_assets::northstar_friend::BEACON;
+
 use super::{RuntimeShellSnapshot, afterglow};
 use Landscape::{Bluffs, City, Farm, Harbor, Mine, Pines, Rail, Stars};
 
@@ -28,7 +30,10 @@ pub(super) enum Section {
     Gyms,
     Mail,
     Detours(usize),
+    TripIndex { cursor: usize, origin: usize },
 }
+
+const TRIPS_PER_PAGE: usize = 4;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum Landscape {
@@ -53,6 +58,14 @@ pub(super) struct Entry {
     marks: Vec<bool>,
     circuit: Option<[GymRecord; 8]>,
     trip: Option<TripPosition>,
+    position: Option<PagePosition>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+struct PagePosition {
+    number: usize,
+    total: usize,
+    next: &'static str,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -69,6 +82,23 @@ struct GymRecord {
 }
 
 impl Entry {
+    fn page_label(&self) -> String {
+        self.position.map_or_else(
+            || "PAGE".to_string(),
+            |page| format!("{}/{}", page.number, page.total),
+        )
+    }
+
+    fn photo_status(&self, index: usize) -> String {
+        let total = self.marks.len();
+        if index == 0 {
+            let ready = self.marks.iter().filter(|&&ready| ready).count();
+            format!("{ready}/{total} READY")
+        } else {
+            format!("PRINT {index}/{total}")
+        }
+    }
+
     /// A compact reminder for the clock, without journal navigation or stamp rows.
     pub(super) fn reminder(&self) -> (&str, &[String; 4]) {
         (&self.heading, &self.body)
@@ -87,9 +117,20 @@ impl Entry {
             return game.lines(&self.marks);
         }
         let mut lines = vec![self.section.title().to_owned(), self.heading.clone()];
-        if matches!(self.section, Section::Photos(_)) {
-            let prints = self.marks.iter().filter(|&&ready| ready).count();
-            lines.push(format!("UP/DOWN PHOTOS  {prints}/6"));
+        if let Section::TripIndex { cursor, .. } = self.section {
+            let start = cursor / TRIPS_PER_PAGE * TRIPS_PER_PAGE;
+            for (row, (title, &done)) in self.body.iter().zip(&self.marks).enumerate() {
+                let index = start + row;
+                let arrow = if index == cursor { ">" } else { " " };
+                let status = if done { " DONE" } else { "" };
+                lines.push(format!("{arrow}{:02} {title}{status}", index + 1));
+            }
+            lines.push("UP/DOWN MOVE  LEFT/RIGHT PAGE".into());
+            lines.push("A OPEN AND REMEMBER  B BACK".into());
+            return lines;
+        }
+        if let Section::Photos(index) = self.section {
+            lines.push(format!("UP/DOWN PHOTOS  {}", self.photo_status(index)));
         }
         if matches!(self.section, Section::Waters(_)) {
             waters::append_camps(self, &mut lines);
@@ -123,16 +164,27 @@ impl Entry {
                 if done { " DONE" } else { "" }
             ));
         }
-        lines.push(
-            if self.section == Section::Passport && self.marks.len() > FAIR_STOPS.len() {
-                "UP MAP  DOWN GAMES  LEFT/RIGHT PAGE  B BACK".into()
-            } else if self.section == Section::Passport {
-                "LEFT/RIGHT A NEXT B BACK".into()
-            } else {
-                "LEFT/RIGHT   B BACK".into()
-            },
-        );
+        let position = self.page_label();
+        lines.push(if matches!(self.section, Section::Detours(_)) {
+            format!("LEFT/RIGHT {position}  A INDEX  B BACK")
+        } else if self.section == Section::Passport && self.marks.len() > FAIR_STOPS.len() {
+            format!("UP MAP  DOWN GAMES  LEFT/RIGHT {position}  B BACK")
+        } else if self.section == Section::Passport {
+            format!("LEFT/RIGHT {position}  A NEXT B BACK")
+        } else if let Some(next) = self.next_label() {
+            format!("LEFT/RIGHT {position}  NEXT {next}  B BACK")
+        } else {
+            format!("LEFT/RIGHT {position}  B BACK")
+        });
         lines
+    }
+
+    // The other sections use the right side of the header for local controls.
+    fn next_label(&self) -> Option<&'static str> {
+        match self.section {
+            Section::Trail | Section::Gyms | Section::Mail => Some(self.position?.next),
+            _ => None,
+        }
     }
 
     pub(super) fn render(&self) -> Vec<u8> {
@@ -172,6 +224,21 @@ impl Section {
             Self::Gyms => Self::Mail,
             Self::Mail => Self::Detours(0),
             Self::Detours(_) => first,
+            Self::TripIndex { .. } => self.index_page(1, modpack),
+        }
+    }
+
+    fn index_page(self, delta: isize, modpack: &str) -> Self {
+        let Self::TripIndex { cursor, origin } = self else {
+            return self;
+        };
+        let total = current::trip_count(modpack);
+        let pages = total.div_ceil(TRIPS_PER_PAGE);
+        let page = ((cursor / TRIPS_PER_PAGE) as isize + delta).rem_euclid(pages as isize);
+        let index = page as usize * TRIPS_PER_PAGE + cursor % TRIPS_PER_PAGE;
+        Self::TripIndex {
+            cursor: index.min(total - 1),
+            origin,
         }
     }
 
@@ -184,6 +251,10 @@ impl Section {
             Self::Detours(offset) => {
                 Some(Self::Detours(wrap(offset, current::trip_count(modpack))))
             }
+            Self::TripIndex { cursor, origin } => Some(Self::TripIndex {
+                cursor: wrap(cursor, current::trip_count(modpack)),
+                origin,
+            }),
             Self::Waters(index) => Some(Self::Waters(wrap(
                 index,
                 1 + crystal_assets::boundary_calls::CAMPS.len(),
@@ -202,6 +273,7 @@ impl Section {
             Self::Gyms | Self::Photos(_) => Self::Trail,
             Self::Mail => Self::Gyms,
             Self::Detours(_) => Self::Mail,
+            Self::TripIndex { .. } => self.index_page(-1, modpack),
         }
     }
 
@@ -215,13 +287,38 @@ impl Section {
             Self::Gyms => "GYM CIRCUIT",
             Self::Mail => "LAST POST",
             Self::Detours(_) => "SIDE TRIPS",
+            Self::TripIndex { .. } => "TRIP INDEX",
+        }
+    }
+
+    // Count the same pages that Left/Right visit. Prints, camps and individual
+    // side trips are selections inside a page.
+    fn page_position(self, snapshot: &RuntimeShellSnapshot) -> Option<PagePosition> {
+        let modpack = &snapshot.boot.modpack_id;
+        let first = Self::first(modpack, &snapshot.overworld.map_name);
+        let mut page = first;
+        let mut number = None;
+        let mut count = 0;
+        loop {
+            count += 1;
+            if std::mem::discriminant(&page) == std::mem::discriminant(&self) {
+                number = Some(count);
+            }
+            page = page.next(first, modpack);
+            if page == first {
+                return Some(PagePosition {
+                    number: number?,
+                    total: count,
+                    next: self.next(first, modpack).title(),
+                });
+            }
         }
     }
 
     pub(super) fn entry(self, snapshot: &RuntimeShellSnapshot) -> Entry {
         let flags = &snapshot.progression.active_event_flags;
         let badges = &snapshot.progression.badges.johto;
-        match self {
+        let mut page = match self {
             Self::Passport => {
                 let mut page = passport(flags);
                 if afterglow::enabled(&snapshot.boot.modpack_id) {
@@ -242,7 +339,12 @@ impl Section {
             Self::Gyms => gym_circuit(flags, badges, &snapshot.boot.modpack_id),
             Self::Mail => mail(flags),
             Self::Detours(offset) => detours(flags, badges, offset, &snapshot.boot.modpack_id),
-        }
+            Self::TripIndex { cursor, origin } => {
+                trip_index(flags, cursor, origin, &snapshot.boot.modpack_id)
+            }
+        };
+        page.position = self.page_position(snapshot);
+        page
     }
 }
 
@@ -292,6 +394,7 @@ fn passport(flags: &BTreeSet<String>) -> Entry {
         marks,
         circuit: None,
         trip: None,
+        position: None,
     }
 }
 
@@ -304,6 +407,7 @@ fn note(view: Landscape, heading: &str, lines: [&str; 4]) -> Entry {
         marks: vec![],
         circuit: None,
         trip: None,
+        position: None,
     }
 }
 
@@ -563,12 +667,21 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
             note(
                 Bluffs,
                 "THE CARE BADGE",
-                [
-                    "BOTH RIVERS FELL AT DAWN.",
-                    "IVY LOST CONTACT WITH",
-                    "ELLIS. TRY THE ROCHESTER",
-                    "GYM BEFORE HEADING WEST.",
-                ],
+                if has("EVENT_MN_ICE_CAPTIVE_RESCUED") {
+                    [
+                        "ELLIS IS SAFE AT HOME.",
+                        "IVY HAS THE CHART.",
+                        "BEAT VAREL AT ROCHESTER",
+                        "GYM BEFORE HEADING WEST.",
+                    ]
+                } else {
+                    [
+                        "BOTH RIVERS FELL AT DAWN.",
+                        "IVY LOST CONTACT WITH",
+                        "ELLIS. TRY THE ROCHESTER",
+                        "GYM BEFORE HEADING WEST.",
+                    ]
+                },
             )
         } else if !badges[1] {
             note(
@@ -906,13 +1019,21 @@ fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
         .filter(|&&won| won)
         .count();
     let stars = records.iter().filter(|r| r.rematch).count();
-    // An uncollected machine takes priority over the totals.
+    // Keep the machine first. A full bag can also leave the buoy prize
+    // waiting after the badge has moved the course hints on to the next Gym.
     if page.body[1].is_empty() {
-        page.body[1] = format!("TRAINERS {wins}/18  STARS {stars}/8");
+        page.body[1] = if badges[5]
+            && flags.contains("EVENT_MN_GYM_6_FLOAT_FOUND")
+            && !flags.contains("EVENT_MN_GYM_6_MAGNET")
+        {
+            "BRAINERD BUOY HAS MAGNET.".into()
+        } else {
+            format!("TRAINERS {wins}/18  STARS {stars}/8")
+        };
     }
     if let Some(slot) = badges.iter().position(|&earned| !earned) {
         page.view = [City, Bluffs, City, City, Rail, Harbor, Pines, Harbor][slot];
-        if let Some([first, second]) = course_hint(flags, slot + 1)
+        if let Some([first, second]) = course_hint(flags, slot + 1, pack)
             && !friend::field_test_due(flags, badges, pack)
         {
             page.body[2] = first.into();
@@ -946,11 +1067,12 @@ fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
 
 // Use the same receipts that drive the gates. A visit alone cannot complete
 // a lesson, and toggling a feeder back off must also change the hint.
-fn course_hint(flags: &BTreeSet<String>, gym: usize) -> Option<[&'static str; 2]> {
+fn course_hint(flags: &BTreeSet<String>, gym: usize, pack: &str) -> Option<[&'static str; 2]> {
     let has = |suffix: &str| flags.contains(&format!("EVENT_MN_GYM_{gym}_{suffix}"));
     let first = has("TRAINER_1_DEFEATED");
     let second = has("TRAINER_2_DEFEATED");
     let third = has("TRAINER_3_DEFEATED");
+    let new_courses = pack.split('+').any(|id| id == BEACON);
     Some(match gym {
         1 if first && flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") => {
             if second {
@@ -967,12 +1089,31 @@ fn course_hint(flags: &BTreeSet<String>, gym: usize) -> Option<[&'static str; 2]
         3 if first && !has("V2_WEST_FEED_ON") => ["WEST POWER OFF.", "USE LENVI'S SWITCH."],
         3 if second => ["EAST POWER OFF.", "USE JOSSA'S SWITCH."],
         3 if first => ["WEST POWER ON.", "CROSS TO JOSSA."],
+        4 if new_courses => match (first, second) {
+            (false, false) => ["LEFT BUG. RIGHT ICE.", "FIRST VOTE SETS THE LEAD."],
+            (true, false) => ["RIGHT LIFT FOR ORVEN.", "BUG/STEEL OPENS."],
+            (false, true) => ["LEFT LIFT FOR BELVA.", "ICE/STEEL OPENS."],
+            (true, true) if has("WORKSHOP_FIRST") => {
+                ["CENTER HALL TO BRANNIC.", "ICE/STEEL OPENS."]
+            }
+            (true, true) => ["CENTER HALL TO BRANNIC.", "BUG/STEEL OPENS."],
+        },
         4 if first && second => ["BOTH VOTES COUNTED.", "CENTER HALL TO BRANNIC."],
         4 if first => ["BELVA VOTED YES.", "RIGHT LIFT FOR ORVEN."],
         4 if second => ["ORVEN VOTED YES.", "LEFT LIFT FOR BELVA."],
         5 if first && second => ["CATWALK OPEN.", "CROSS TO SAVEN'S DECK."],
         5 if first && has("V2_RELAY_EAST") => ["RIDE THE LOW LANE EAST.", "BEAT HALLEN UP TOP."],
         5 if first => ["SET THE LOW FAN EAST.", "FIND HALLEN ACROSS IT."],
+        6 if first && second && new_courses && !has("MAGNET") => [
+            "WADE NORTH TO SIVREN.",
+            match (has("WEST_CALL"), has("EAST_CALL")) {
+                _ if has("FLOAT_FOUND") => "MAGNET AT EITHER BUOY.",
+                (true, true) => "PLAY THE CALL AT A BUOY.",
+                (true, false) => "CHECK THE EAST BUOY.",
+                (false, true) => "CHECK THE WEST BUOY.",
+                (false, false) => "CHECK BOTH LIT BUOYS.",
+            },
+        ],
         6 if first && second => ["WADE NORTH TO SIVREN.", "ASK THE GUIDE TO HEAL."],
         6 if first => ["FIND BRAVEL IN THE EAST.", "LIGHT THE SECOND BUOY."],
         6 if second => ["FIND LORLA IN THE WEST.", "LIGHT THE SECOND BUOY."],
@@ -1112,6 +1253,7 @@ fn mail(flags: &BTreeSet<String>) -> Entry {
             marks: vec![],
             circuit: None,
             trip: None,
+            position: None,
         }
     };
     if marks.iter().any(|&mark| mark) && !flags.contains("EVENT_MN_LAST_POST_BALLS") {
@@ -1270,7 +1412,7 @@ const TRIPS: &[Trip] = &[
             "NORTH OF GRAND MARAIS,",
             "GO EAST ON THE CEDAR",
             "APPROACH TO MOTHLIGHT.",
-            "CHECK BEHIND THE BOOKS.",
+            "LOOK FOR CRUMBS INSIDE.",
         ],
     },
     Trip {
@@ -1286,7 +1428,64 @@ const TRIPS: &[Trip] = &[
     },
 ];
 
-fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize, pack: &str) -> Entry {
+impl Trip {
+    fn at(index: usize, flags: &BTreeSet<String>, pack: &str) -> Self {
+        let Some(mut trip) = TRIPS.get(index).copied() else {
+            return current::trip(index - TRIPS.len(), flags, pack);
+        };
+        match trip.flag {
+            Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD") if trip.completed(flags, pack) => {
+                trip.clues = [
+                    "MARNIE HAS HER CAKE.",
+                    "THE COOK AT MOTHLIGHT",
+                    "LODGE HAD HIDDEN IT",
+                    "HIMSELF!",
+                ];
+            }
+            Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD")
+                if flags.contains("EVENT_MN_MOTHLIGHT_CAKE_FOUND") =>
+            {
+                trip.clues = [
+                    "YOU FOUND THE CAKE!",
+                    "KEEP AN ITEM SLOT FREE.",
+                    "TELL MARNIE INSIDE",
+                    "MOTHLIGHT LODGE.",
+                ];
+            }
+            Some("EVENT_MN_DEVILS_KETTLE_CAUGHT") if trip.completed(flags, pack) => {
+                trip.clues = [
+                    "YOU CAUGHT KETTLURK AT",
+                    "DEVIL'S KETTLE. THE POOL",
+                    "IS QUIET AGAIN. THE",
+                    "CURRENT STILL FLOWS.",
+                ];
+            }
+            Some("EVENT_MN_SERA_RADIO_REPORTED") if current::enabled(pack) => {
+                trip.title = "SERA'S WARNING";
+                trip.clues = current::radio(flags);
+            }
+            Some("EVENT_MN_SERA_RADIO_REPORTED") if flags.contains("EVENT_MN_DRILL_STOPPED") => {
+                trip.clues = [
+                    "THE DRILL HAS STOPPED.",
+                    "VISIT SERA JUST EAST",
+                    "OF ST. CLOUD STATION",
+                    "TO SHARE THE NEWS.",
+                ];
+            }
+            _ => {}
+        }
+        trip
+    }
+
+    fn completed(&self, flags: &BTreeSet<String>, pack: &str) -> bool {
+        self.flag.is_some_and(|flag| flags.contains(flag))
+            || (self.flag == Some("EVENT_MN_SERA_RADIO_REPORTED")
+                && current::enabled(pack)
+                && current::radio_closed(flags))
+    }
+}
+
+fn recommended_trip(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> usize {
     let preferred = if flags.contains("EVENT_MN_SURVEY_RESTORED") {
         12
     } else if badges[7] {
@@ -1314,49 +1513,85 @@ fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize, pack: &s
     } else {
         0
     };
-    let radio_closed = current::enabled(pack) && current::radio_closed(flags);
-    let completed = |trip: &Trip| {
-        (radio_closed && trip.title == "A CALL FOR SERA")
-            || trip.flag.is_some_and(|flag| flags.contains(flag))
-    };
-    let total = current::trip_count(pack);
-    let start = current::recommend(pack, flags, badges).unwrap_or_else(|| {
+    current::recommend(pack, flags, badges).unwrap_or_else(|| {
         (0..=preferred)
             .rev()
-            .find(|&i| !completed(&TRIPS[i]))
+            .find(|&i| !TRIPS[i].completed(flags, pack))
             .unwrap_or(0)
-    });
-    let i = (start + offset) % total;
-    let trip = TRIPS
-        .get(i)
-        .copied()
-        .unwrap_or_else(|| current::trip(i - TRIPS.len(), flags, pack));
-    let mut page = note(trip.view, trip.title, trip.clues);
-    if trip.title == "DEVIL'S KETTLE" && completed(&trip) {
-        page.body = [
-            "YOU CAUGHT KETTLURK AT",
-            "DEVIL'S KETTLE. THE POOL",
-            "IS QUIET AGAIN. THE",
-            "CURRENT STILL FLOWS.",
-        ]
-        .map(str::to_owned);
-    } else if trip.title == "A CALL FOR SERA" && current::enabled(pack) {
-        page.heading = "SERA'S WARNING".into();
-        page.body = current::radio(flags).map(str::to_owned);
-    } else if trip.title == "A CALL FOR SERA" && flags.contains("EVENT_MN_DRILL_STOPPED") {
-        page.body = [
-            "THE DRILL HAS STOPPED.",
-            "VISIT SERA JUST EAST",
-            "OF ST. CLOUD STATION",
-            "TO SHARE THE NEWS.",
-        ]
-        .map(str::to_owned);
+    })
+}
+
+fn trip_index(flags: &BTreeSet<String>, cursor: usize, origin: usize, pack: &str) -> Entry {
+    let total = current::trip_count(pack);
+    let page = cursor / TRIPS_PER_PAGE;
+    let start = page * TRIPS_PER_PAGE;
+    let mut entry = note(Trip::at(cursor, flags, pack).view, "", [""; TRIPS_PER_PAGE]);
+    entry.section = Section::TripIndex { cursor, origin };
+    entry.heading = format!("{}/{}", page + 1, total.div_ceil(TRIPS_PER_PAGE));
+    for index in start..(start + TRIPS_PER_PAGE).min(total) {
+        let trip = Trip::at(index, flags, pack);
+        entry.body[index - start] = trip.title.into();
+        entry.marks.push(trip.completed(flags, pack));
     }
+    entry
+}
+
+// Cards wrap relative to the current recommendation. Keep an absolute index
+// in the bookmark so earning a badge cannot silently swap the chosen trip.
+pub(super) fn first_trip(snapshot: &RuntimeShellSnapshot, bookmark: &mut Option<usize>) -> Section {
+    let flags = &snapshot.progression.active_event_flags;
+    let badges = &snapshot.progression.badges.johto;
+    let pack = &snapshot.boot.modpack_id;
+    let total = current::trip_count(pack);
+    if let Some(index) = *bookmark
+        && (index >= total || Trip::at(index, flags, pack).completed(flags, pack))
+    {
+        *bookmark = None;
+    }
+    let Some(index) =
+        bookmark.or_else(|| current::nearby_trip(pack, &snapshot.overworld.map_name, flags))
+    else {
+        return Section::Detours(0);
+    };
+    Section::Detours((index + total - recommended_trip(flags, badges, pack)) % total)
+}
+
+impl Section {
+    pub(super) fn open_index(
+        self,
+        snapshot: &RuntimeShellSnapshot,
+        bookmark: &mut Option<usize>,
+    ) -> Self {
+        let flags = &snapshot.progression.active_event_flags;
+        let badges = &snapshot.progression.badges.johto;
+        let pack = &snapshot.boot.modpack_id;
+        let total = current::trip_count(pack);
+        let start = recommended_trip(flags, badges, pack);
+        match self {
+            Self::Detours(origin) => Self::TripIndex {
+                cursor: (start + origin) % total,
+                origin,
+            },
+            Self::TripIndex { cursor, .. } => {
+                let trip = Trip::at(cursor, flags, pack);
+                *bookmark = (trip.flag.is_some() && !trip.completed(flags, pack)).then_some(cursor);
+                Self::Detours((cursor + total - start) % total)
+            }
+            _ => self,
+        }
+    }
+}
+
+fn detours(flags: &BTreeSet<String>, badges: &[bool; 8], offset: usize, pack: &str) -> Entry {
+    let total = current::trip_count(pack);
+    let i = (recommended_trip(flags, badges, pack) + offset) % total;
+    let trip = Trip::at(i, flags, pack);
+    let mut page = note(trip.view, trip.title, trip.clues);
     page.section = Section::Detours(offset);
     page.trip = Some(TripPosition {
         number: i + 1,
         total,
-        done: completed(&trip),
+        done: trip.completed(flags, pack),
     });
     page
 }
@@ -1368,7 +1603,7 @@ mod tests {
         passport, trail,
     };
     use crystal_assets::northstar_friend::{
-        BEACON, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, CURRENT,
+        BEACON, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, BEACON_V6, CURRENT,
     };
     use std::collections::BTreeSet;
     use std::path::PathBuf;
@@ -1379,6 +1614,227 @@ mod tests {
             "{entry:?}"
         );
         assert_eq!(entry.render().len(), 160 * 144 * 4);
+    }
+
+    #[test]
+    fn trip_index_shows_each_card_once_and_wraps_short_pages() {
+        use super::{TRIPS_PER_PAGE, Trip, trip_index};
+        let flags = BTreeSet::from([
+            "EVENT_MN_DRILL_STOPPED".to_owned(),
+            "EVENT_MN_BICYCLE_RECEIVED".to_owned(),
+        ]);
+        let beacon = format!("{CURRENT}+{BEACON}");
+        for pack in ["", CURRENT, beacon.as_str()] {
+            let total = current::trip_count(pack);
+            let pages = total.div_ceil(TRIPS_PER_PAGE);
+            let mut index = Section::TripIndex {
+                cursor: 0,
+                origin: 1,
+            };
+            let last = Section::TripIndex {
+                cursor: total - 1,
+                origin: 1,
+            };
+            assert_eq!(index.browse(-1, pack), Some(last));
+            assert_eq!(last.browse(1, pack), Some(index));
+            let mut names = BTreeSet::new();
+            for page in 0..pages {
+                let Section::TripIndex { cursor, origin } = index else {
+                    panic!("turning a page must stay in the trip index");
+                };
+                assert_eq!(cursor, page * TRIPS_PER_PAGE);
+                let entry = trip_index(&flags, cursor, origin, pack);
+                native(&entry);
+                assert_eq!(entry.heading, format!("{}/{}", page + 1, pages));
+                assert!(entry.lines()[2].starts_with('>'));
+                for (row, &done) in entry.marks.iter().enumerate() {
+                    let trip = Trip::at(cursor + row, &flags, pack);
+                    assert_eq!(entry.body[row], trip.title);
+                    assert!(trip.title.len() <= 17, "overlaps DONE: {}", trip.title);
+                    assert!(names.insert(trip.title));
+                    assert_eq!(done, matches!(trip.title, "TWO WHEELS" | "SERA'S WARNING"));
+                }
+                let next = index.next(Section::Trail, pack);
+                assert_eq!(next.previous(Section::Trail, pack), index);
+                index = next;
+            }
+            assert_eq!(names.len(), total);
+        }
+    }
+
+    #[test]
+    fn neighborhood_cards_work_from_either_room_and_retain_unclaimed_gifts() {
+        let pack = format!("{CURRENT}+{BEACON}");
+        let old = format!("{CURRENT}+{BEACON_V6}");
+        assert_eq!(current::trip_count(&old), 20);
+        assert_eq!(current::trip_count(&pack), 23);
+        let jobs = [
+            (
+                [
+                    "MnMinneapolis",
+                    "MnMinneapolisArtsStudio",
+                    "MnMinneapolisMusicRoom",
+                ],
+                "ARTS STUDIO",
+                [
+                    ("ENCORE_POSTER", "MUSIC ROOM"),
+                    ("ENCORE_PLAYED", "MYSTERYBERRY"),
+                    ("ENCORE_GIFT", "BAND"),
+                ],
+            ),
+            (
+                ["MnStPaul", "MnStPaulBoatCoop", "MnStPaulCapitolLibrary"],
+                "BOAT CO-OP",
+                [
+                    ("COOP_RUBBING", "CAPITOL LIBRARY"),
+                    ("COOP_BOOK", "ETHER"),
+                    ("COOP_GIFT", "CREW"),
+                ],
+            ),
+            (
+                ["MnDuluth", "MnDuluthBoatBuilder", "MnDuluthHarborHouse"],
+                "BOAT BUILDER",
+                [
+                    ("CEDAR_RIB", "HARBOR HOUSE"),
+                    ("CEDAR_LAUNCH", "MAX REPEL"),
+                    ("CEDAR_GIFT", "HELD"),
+                ],
+            ),
+        ];
+        for (row, (maps, first, stages)) in jobs.into_iter().enumerate() {
+            let mut flags = BTreeSet::new();
+            let index = 20 + row;
+            for map in maps {
+                assert_eq!(current::nearby_trip(&old, map, &flags), None);
+                assert_eq!(current::nearby_trip(&pack, map, &flags), Some(index));
+            }
+            let card = |flags: &BTreeSet<String>| {
+                let offset = (index + 23 - super::recommended_trip(flags, &[false; 8], &pack)) % 23;
+                let page = detours(flags, &[false; 8], offset, &pack);
+                native(&page);
+                let text = page.body.join(" ");
+                for answer in ["HIGH LOW", "LOW HIGH", "MINNOW", "STEAM IT", "PUBLIC PIER"] {
+                    assert!(!text.contains(answer), "{text}");
+                }
+                text
+            };
+            assert!(card(&flags).contains(first));
+            for (stage, (flag, expected)) in stages.into_iter().enumerate() {
+                flags.insert(format!("EVENT_MN_{flag}"));
+                let text = card(&flags);
+                assert!(text.contains(expected), "{flag}: {text}");
+                if flag == "ENCORE_POSTER" {
+                    assert!(text.contains("GRAY RIVER"));
+                    flags.insert("EVENT_MN_ENCORE_SUN".into());
+                    assert!(card(&flags).contains("COPPER SUN"));
+                }
+                if stage == 1 {
+                    assert!(text.contains("ITEM"));
+                }
+                let entry = super::trip_index(&flags, index, 0, &pack);
+                native(&entry);
+                assert_eq!(entry.heading, "6/6");
+                assert_eq!(entry.marks.len(), 3);
+                assert_eq!(entry.marks[row], stage == 2);
+                assert_eq!(
+                    current::nearby_trip(&pack, maps[2], &flags),
+                    (stage < 2).then_some(index)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn mothlight_hints_keep_the_hiding_place_a_secret_and_follow_the_reward() {
+        let mut flags = BTreeSet::new();
+        let cake = |flags: &BTreeSet<String>| {
+            (0..current::trip_count(CURRENT))
+                .map(|offset| detours(flags, &[false; 8], offset, CURRENT))
+                .find(|card| card.heading == "THE MISSING CAKE")
+                .expect("Mothlight side trip")
+        };
+        let first = cake(&flags);
+        native(&first);
+        assert!(first.body.join(" ").contains("CRUMBS"));
+        assert!(!first.body.join(" ").contains("BOOK"));
+        flags.insert("EVENT_MN_MOTHLIGHT_CAKE_FOUND".to_owned());
+        let found = cake(&flags);
+        native(&found);
+        assert!(found.body.join(" ").contains("MARNIE"));
+        assert!(!found.trip.expect("found").done);
+        flags.insert("EVENT_MN_MOTHLIGHT_CAKE_REWARD".to_owned());
+        let paid = cake(&flags);
+        native(&paid);
+        assert!(paid.trip.expect("reward").done);
+        assert!(!paid.body.join(" ").contains("ITEM SLOT"));
+    }
+
+    #[test]
+    fn care_badge_remembers_an_early_rescue() {
+        let mut flags = BTreeSet::from(["EVENT_MN_DELIVERED_ROCHESTER_PARCEL".to_owned()]);
+        let page = |flags: &BTreeSet<String>| field_notes(flags, &[false; 8], CURRENT);
+        assert!(page(&flags).body.join(" ").contains("LOST CONTACT"));
+        flags.insert("EVENT_MN_ICE_CAPTIVE_RESCUED".into());
+        let rescued = page(&flags);
+        assert_eq!(rescued.heading, "THE CARE BADGE");
+        let text = rescued.body.join(" ");
+        assert!(text.contains("ELLIS") && text.contains("HOME"), "{text}");
+        assert!(text.contains("ROCHESTER GYM"));
+        native(&rescued);
+    }
+
+    #[test]
+    fn badge_six_keeps_the_unclaimed_buoy_prize_visible() {
+        let pack = format!("northstar-halls-v1+{BEACON}");
+        let badges = std::array::from_fn(|i| i < 6);
+        let page = |flags: &BTreeSet<String>| super::gym_circuit(flags, &badges, &pack);
+        let mut flags: BTreeSet<_> = (1..=5)
+            .map(|gym| format!("EVENT_MN_GYM_{gym}_TM_RECEIVED"))
+            .collect();
+        flags.insert("EVENT_MN_GYM_6_FLOAT_FOUND".into());
+        assert!(page(&flags).body[1].contains("YOUR TM"));
+        flags.insert("EVENT_MN_GYM_6_TM_RECEIVED".into());
+        let pending = page(&flags);
+        native(&pending);
+        assert!(pending.body[1].contains("MAGNET"), "{pending:?}");
+        assert!(pending.body[1].contains("BUOY"));
+        assert!(pending.body[0].contains("ORLIS"));
+        flags.insert("EVENT_MN_GYM_6_MAGNET".into());
+        assert!(page(&flags).body[1].starts_with("TRAINERS"));
+    }
+
+    #[test]
+    fn gym_notes_follow_the_first_vote_and_only_offer_an_unclaimed_magnet() {
+        let pack = format!("northstar-halls-v1+{CURRENT}+{BEACON}");
+        let votes = std::array::from_fn(|i| i < 3);
+        let mut flags = BTreeSet::new();
+        let card = |flags: &BTreeSet<String>| {
+            let entry = super::gym_circuit(flags, &votes, &pack);
+            native(&entry);
+            entry.body[3].clone()
+        };
+        assert!(card(&flags).contains("FIRST VOTE"));
+        flags.insert("EVENT_MN_GYM_4_TRAINER_2_DEFEATED".to_owned());
+        assert_eq!(card(&flags), "ICE/STEEL OPENS.");
+        flags.insert("EVENT_MN_GYM_4_TRAINER_1_DEFEATED".to_owned());
+        assert_eq!(card(&flags), "BUG/STEEL OPENS.");
+        flags.insert("EVENT_MN_GYM_4_WORKSHOP_FIRST".to_owned());
+        assert_eq!(card(&flags), "ICE/STEEL OPENS.");
+        for n in 1..=2 {
+            flags.insert(format!("EVENT_MN_GYM_6_TRAINER_{n}_DEFEATED"));
+        }
+        let hint = |flags: &BTreeSet<String>, pack| course_hint(flags, 6, pack).expect("buoys")[1];
+        assert_eq!(hint(&flags, &pack), "CHECK BOTH LIT BUOYS.");
+        assert_eq!(hint(&flags, BEACON_V6), "ASK THE GUIDE TO HEAL.");
+        for (event, expected) in [
+            ("EAST_CALL", "CHECK THE WEST BUOY."),
+            ("WEST_CALL", "PLAY THE CALL AT A BUOY."),
+            ("FLOAT_FOUND", "MAGNET AT EITHER BUOY."),
+            ("MAGNET", "ASK THE GUIDE TO HEAL."),
+        ] {
+            flags.insert(format!("EVENT_MN_GYM_6_{event}"));
+            assert_eq!(hint(&flags, &pack), expected);
+        }
     }
 
     #[test]
@@ -1395,7 +1851,7 @@ mod tests {
             native(&entry);
             entry
         };
-        assert_eq!(count, current::trip_count(CURRENT) + 2);
+        assert_eq!(count, current::trip_count(CURRENT) + 5);
         assert!(trip(&flags, "FAIR QUIZ").body[0].contains("ST. PAUL"));
         assert!(
             trip(&flags, "THE ICY STEP")
@@ -1462,7 +1918,9 @@ mod tests {
         badges[5] = false;
         flags.insert("EVENT_MN_HEADWATERS_READING".to_owned());
         assert_eq!(field_notes(&flags, &badges, CURRENT).heading, "TWO LAKES");
-        let hint = course_hint(&flags, 7).expect("garden hint").join(" ");
+        let hint = course_hint(&flags, 7, BEACON)
+            .expect("garden hint")
+            .join(" ");
         assert!(hint.contains("BRINDEL") && hint.contains("WEST") && !hint.contains("NORTH"));
     }
 
@@ -1478,7 +1936,9 @@ mod tests {
             "MnFairGrandstand",
         ] {
             assert_eq!(Section::first(new, map), Passport);
-            for marker in [BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, BEACON] {
+            for marker in [
+                BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, BEACON_V6, BEACON,
+            ] {
                 let beacon = format!("{CURRENT}+{marker}+realtime-clock+player-customization");
                 assert_eq!(Section::first(&beacon, map), Passport, "{marker} {map}");
             }
@@ -1697,7 +2157,7 @@ mod tests {
                 "EVENT_MN_GYM_5_TRAINER_1_DEFEATED".into(),
                 format!("EVENT_MN_GYM_5_V2_RELAY_{relay}"),
             ]);
-            let lines = course_hint(&flags, 5).expect("relay directions");
+            let lines = course_hint(&flags, 5, BEACON).expect("relay directions");
             assert!(lines[0].contains(expected));
             assert!(lines.iter().all(|line| line.len() <= 25));
         }
@@ -1717,7 +2177,7 @@ mod tests {
                         flags.insert(format!("EVENT_MN_GYM_{gym}_{suffix}"));
                     }
                 }
-                if let Some(lines) = course_hint(&flags, gym) {
+                if let Some(lines) = course_hint(&flags, gym, BEACON) {
                     assert!(lines.iter().all(|s| s.len() <= 25), "{lines:?}");
                     if gym == 6 {
                         let key = match mask & 3 {
@@ -2004,6 +2464,7 @@ mod tests {
                     .lines()
                     .contains(&format!("UP/DOWN {}/{count}", trip.number))
             );
+            assert!(entry.lines().iter().any(|line| line.contains("A INDEX")));
             assert!(found.insert(entry.heading));
         }
     }

@@ -37,7 +37,8 @@ rescue, the guard who pulled the phone cord reveals who got those names to Jo.
 Examining the evidence is optional.
 
 At Rail Dispatch, the Lake Itasca bank and the intake rope, the player can
-ask the first healthy Pokémon on the team to help. In the mine, Finn knocks
+choose a healthy Pokémon to help without reordering the party. When several
+can help, NEXT PARTNER cycles through them and SEND confirms. In the mine, Finn knocks
 twice while the pump ticks steadily. Answer his knocks, ask a partner or
 call down the shaft yourself. Each response describes what happened. A wrong
 guess identifies the pump and lets the player try again. The rescue still
@@ -55,6 +56,12 @@ for two knocks and knock twice back. The clerk can repeat that instruction.
 Keep essential clues in the text even when a sound plays. At Leech
 Lake, for example, the island repeats both the bird's call and its cough.
 The player can work out the answer without hearing the cry.
+
+In Bemidji, players compare the date and the shape of the ink blot before
+the officer explains the forgery. The Mankato notebook and ASK OFFICER
+remain available. The Grand Rapids technician can help read Finn's meter.
+Players can also read the sun positions themselves. A missed reading
+leads to a clue and another look.
 
 In [story.json](story.json), `beacon_dialogue` covers conversations,
 choices and signs. `beacon_ice_evidence` supplies the six inspections

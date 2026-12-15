@@ -59,6 +59,10 @@ impl Review {
         let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
         let data = self.runtime.data();
         assert_eq!(data.pokemon["PIPULSE"].type1, "ELECTRIC");
+        if map == "MnIronDrillCore" {
+            let lead = data.create_pokemon("BIRCHIT", 30, Default::default())?;
+            assert!(state.storage.party.add_pokemon(lead));
+        }
         let partner = data.create_pokemon("PIPULSE", 30, Default::default())?;
         assert!(state.storage.party.add_pokemon(partner));
         state.sync_party_from_storage();
@@ -209,6 +213,8 @@ fn finn_climbs_from_the_ladder() -> Result<()> {
     actor(&c, "MN_NDRILL_FINN", None)?;
     review.save(&mut c, "02-knocks")?;
     review.decision(&mut c, "03-choice", "ASK PARTNER")?;
+    review.decision(&mut c, "03-first", "NEXT PARTNER")?;
+    review.decision(&mut c, "03-second", "SEND")?;
     page(&mut c, "MnAssistLadderElectricText");
     check_staging(&c, &[("PIPULSE", 16, 9)])?;
     review.save(&mut c, "04-flash")?;

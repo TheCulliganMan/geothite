@@ -152,7 +152,15 @@ fn address_partner(room: &mut MapModule, label: &str, variable: &str) -> Result<
         .and_then(|line| line.strip_prefix('"'))
         .and_then(|line| line.strip_suffix("{name}\""))
         .with_context(|| format!("missing partner name in {label}"))?;
-    ensure!(prefix.len() + 10 <= 18, "partner line too long in {label}");
+    let width = if variable == field_partner::PREVIEW {
+        12
+    } else {
+        10
+    };
+    ensure!(
+        prefix.len() + width <= 18,
+        "partner line too long in {label}"
+    );
     let first = if prefix.is_empty() { "@" } else { prefix };
     lines[0] = c("text", &[&format!("\"{first}\"")]);
     lines.insert(1, c("text_ram", &[variable]));
@@ -171,7 +179,34 @@ fn help(room: &mut MapModule, scene: &str, event: &str) -> Result<()> {
         ]);
     }
     let variable = event.replacen("EVENT_", "VAR_", 1);
-    rows.push(c("readvar", &[&variable]));
+    let pick = format!("{scene}Choose");
+    let prompt = format!("{pick}Text");
+    let confirm = format!("{scene}Send");
+    let advance = format!("{scene}Next");
+    address_partner(room, &prompt, field_partner::PREVIEW)?;
+    choice(
+        room,
+        &pick,
+        &prompt,
+        &[
+            ("SEND", &confirm),
+            ("NEXT PARTNER", &advance),
+            ("GO ALONE", &alone),
+        ],
+        &alone,
+    )?;
+    put(
+        room,
+        &advance,
+        vec![c("readvar", &[field_partner::NEXT]), c("sjump", &[&pick])],
+    )?;
+    rows.extend([
+        c("readvar", &[field_partner::FIRST]),
+        c("ifequal", &["1", &pick]),
+        c("sjump", &[&confirm]),
+    ]);
+    put(room, scene, rows)?;
+    let mut rows = vec![c("readvar", &[&variable])];
     let rest = format!("{scene}Rest");
     rows.push(c("ifequal", &["0", &rest]));
     reply(room, &rest, &format!("{rest}Text"), None)?;
@@ -184,7 +219,7 @@ fn help(room: &mut MapModule, scene: &str, event: &str) -> Result<()> {
     }
     rows.push(c("sjump", &[&alone]));
     reply(room, &alone, &format!("{alone}Text"), None)?;
-    put(room, scene, rows)
+    put(room, &confirm, rows)
 }
 
 // Each check has its own return address. Reading one note or skipping it

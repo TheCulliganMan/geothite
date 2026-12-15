@@ -9,12 +9,18 @@ use serde::Deserialize;
 use super::{
     BevyRuntimeShell, PokegearPage, RuntimeShellSnapshot, keepsakes_album, keepsakes_enabled,
     mark_runtime_presentation_dirty, queue_visible_shell_sound_effect,
-    record_visible_runtime_action,
+    record_visible_runtime_action, start_menu_contest_active,
 };
 
 #[path = "keepsakes_screen.rs"]
 mod screen;
-pub(super) use screen::start::pause;
+pub(super) use screen::start::{pause, pause_label};
+
+pub(super) fn uses_pause_screen(snapshot: &RuntimeShellSnapshot) -> bool {
+    keepsakes_enabled(snapshot)
+        && snapshot.link_session.link_mode == 0
+        && !start_menu_contest_active(snapshot)
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

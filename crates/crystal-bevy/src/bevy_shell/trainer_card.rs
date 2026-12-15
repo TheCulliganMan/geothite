@@ -67,11 +67,20 @@ fn first_journal_section(runtime_shell: &BevyRuntimeShell) -> northstar_journal:
 }
 
 fn advance_visible_trainer_card(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    use northstar_journal::Section;
+
     if afterglow::handle(runtime_shell, GameButton::A)? {
         return Ok(());
     }
     match runtime_shell.trainer_card_page {
         VisibleTrainerCardPage::Designer(_) => player_creator::press(runtime_shell, GameButton::A),
+        VisibleTrainerCardPage::Journal(
+            section @ (Section::Detours(_) | Section::TripIndex { .. }),
+        ) => {
+            let snapshot = runtime_shell.shell.snapshot()?;
+            let next = section.open_index(&snapshot, &mut runtime_shell.journal_trip_bookmark);
+            turn_journal_page(runtime_shell, next)
+        }
         VisibleTrainerCardPage::Journal(section) => {
             let next = section.next(
                 first_journal_section(runtime_shell),
@@ -97,8 +106,20 @@ fn advance_visible_trainer_card(runtime_shell: &mut BevyRuntimeShell) -> Result<
 
 fn turn_journal_page(
     runtime_shell: &mut BevyRuntimeShell,
-    section: northstar_journal::Section,
+    mut section: northstar_journal::Section,
 ) -> Result<()> {
+    use northstar_journal::Section;
+
+    if section == Section::Detours(0)
+        && !matches!(
+            runtime_shell.trainer_card_page,
+            VisibleTrainerCardPage::Journal(Section::Detours(_) | Section::TripIndex { .. })
+        )
+    {
+        let snapshot = runtime_shell.shell.snapshot()?;
+        section =
+            northstar_journal::first_trip(&snapshot, &mut runtime_shell.journal_trip_bookmark);
+    }
     record_visible_runtime_action(runtime_shell, format!("journal:{}", section.title()))?;
     runtime_shell.trainer_card_page = VisibleTrainerCardPage::Journal(section);
     mark_runtime_snapshot_dirty(runtime_shell);
@@ -183,16 +204,20 @@ fn select_visible_start_menu_option_exact(
     Ok(())
 }
 
+fn start_menu_contest_active(snapshot: &RuntimeShellSnapshot) -> bool {
+    snapshot.bug_contest.timer_active
+        || snapshot
+            .progression
+            .active_engine_flags
+            .contains("ENGINE_BUG_CONTEST_TIMER")
+}
+
 fn visible_start_menu_options(
     _runtime_shell: &BevyRuntimeShell,
     snapshot: &RuntimeShellSnapshot,
 ) -> Vec<StartMenuOption> {
     let mut options = Vec::new();
-    let contest_active = snapshot.bug_contest.timer_active
-        || snapshot
-            .progression
-            .active_engine_flags
-            .contains("ENGINE_BUG_CONTEST_TIMER");
+    let contest_active = start_menu_contest_active(snapshot);
     let link_mode = snapshot.link_session.link_mode != 0;
     if snapshot
         .progression

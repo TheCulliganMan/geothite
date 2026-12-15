@@ -2785,6 +2785,13 @@ fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
         if afterglow::handle(runtime_shell, GameButton::B)? {
             return Ok(());
         }
+        if let VisibleTrainerCardPage::Journal(northstar_journal::Section::TripIndex {
+            origin,
+            ..
+        }) = runtime_shell.trainer_card_page
+        {
+            return turn_journal_page(runtime_shell, northstar_journal::Section::Detours(origin));
+        }
         record_visible_runtime_action(runtime_shell, "trainer_card:close")?;
         close_visible_trainer_card(runtime_shell);
         continue_visible_script_after_prompt(runtime_shell)?;
@@ -3357,6 +3364,9 @@ fn press_visible_select_button(runtime_shell: &mut BevyRuntimeShell) -> Result<(
             return Ok(());
         }
         if runtime_shell.pokegear_page == PokegearPage::Clock {
+            if northstar_gear::open_pinned_guide(runtime_shell)? {
+                return Ok(());
+            }
             return request_visible_pokegear_exit(runtime_shell);
         }
         return Ok(());

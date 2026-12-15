@@ -21,8 +21,23 @@ pub const BEACON_V4: &str = "northstar-beacon-v4";
 /// The fifth Beacon edition revised regional encounters and local directions.
 pub const BEACON_V5: &str = "northstar-beacon-v5";
 
-/// Beacon's current edition updates the three trainer battle themes.
-pub const BEACON: &str = "northstar-beacon-v6";
+/// The sixth edition updated the three trainer battle themes.
+pub const BEACON_V6: &str = "northstar-beacon-v6";
+
+/// Beacon's seventh edition adds field choices and neighborhood activities.
+pub const BEACON: &str = "northstar-beacon-v7";
+
+/// Sixth Beacon edition archive and content hashes, standard followed by hosted.
+pub const BEACON_V6_PAIR: [(&str, &str); 2] = [
+    (
+        "a5f6263cf5441e7fd6f9cbbbc2a630e18d11887aa37f9a2d92f836c23fa3e12d",
+        "31e8beb8427edc897cb7f99f447e7cfbd0bef10830f55aa0624118e44e426633",
+    ),
+    (
+        "14704f11ea9ecaeacbb3233b9d3c65885c2e63a390a0d9577bcfc8d68c56c1ad",
+        "6ec7a0f6b74a8cee322ed51fa8423e5dba7aaf73fc8af7914ea7ee70f0c43598",
+    ),
+];
 
 /// Fifth Beacon edition archive and content hashes, standard followed by hosted.
 pub const BEACON_V5_PAIR: [(&str, &str); 2] = [

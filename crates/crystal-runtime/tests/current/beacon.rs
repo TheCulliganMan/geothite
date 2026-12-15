@@ -1,4 +1,7 @@
 //! Each scene starts independently. No travel or player saves.
+#[path = "beacon/field.rs"]
+mod field;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result, ensure};
@@ -16,16 +19,20 @@ fn every_revised_page_reaches_the_runtime_printer_in_order() -> Result<()> {
     let shell = shell_for("CRYSTAL_BEACON_TARGET")?;
     let story: Value =
         serde_json::from_str(include_str!("../../../../planning/minnesota/story.json"))?;
+    let gyms: Value = serde_json::from_str(include_str!(
+        "../../../../planning/minnesota/revisions/fieldwork-v07/gyms.json"
+    ))?;
     let mut seen = BTreeSet::new();
     for section in [
-        "beacon_dialogue",
-        "beacon_ice_evidence",
-        "beacon_places",
-        "beacon_trails",
-        "beacon_fair",
-        "grandstand_dialogue",
+        &story["beacon_dialogue"],
+        &story["beacon_ice_evidence"],
+        &story["beacon_places"],
+        &story["beacon_trails"],
+        &story["beacon_fair"],
+        &story["grandstand_dialogue"],
+        &gyms["dialogue"],
     ] {
-        for (map, entries) in story[section].as_object().context("dialogue maps")? {
+        for (map, entries) in section.as_object().context("dialogue maps")? {
             let room = &shell.runtime().data().maps[map];
             let labels: BTreeMap<String, Vec<Vec<String>>> =
                 serde_json::from_value(entries.clone())?;
@@ -47,6 +54,10 @@ fn every_revised_page_reaches_the_runtime_printer_in_order() -> Result<()> {
                             assert_eq!(op.args, [format!("\"{first}\"")], "{map}/{label}");
                             let name = commands.next().context("missing partner name")?;
                             assert_eq!(name.command, "text_ram");
+                            if label.ends_with("ChooseText") {
+                                assert_eq!(name.args, ["VAR_MN_HELP_PREVIEW"]);
+                                continue;
+                            }
                             let action = ["Cell", "Bank", "Ladder", "Rope"]
                                 .into_iter()
                                 .find(|part| label.contains(part))
@@ -131,10 +142,10 @@ fn rescue_notes_keep_the_helpers_name_after_a_party_change() -> Result<()> {
     let mut shell = shell_for("CRYSTAL_BEACON_TARGET")?;
     let map = "MnLakeItasca";
     place(&mut shell, map, &[])?;
-    partner(&mut shell, "PIPULSE", true, false)?;
     partner(&mut shell, "BIRCHIT", true, false)?;
+    partner(&mut shell, "PIPULSE", true, false)?;
     let state = shell.session_mut().state_mut();
-    state.storage.party.pokemon[0]
+    state.storage.party.pokemon[1]
         .as_mut()
         .context("lead")?
         .nickname = "FIREFLY".into();
@@ -143,9 +154,26 @@ fn rescue_notes_keep_the_helpers_name_after_a_party_change() -> Result<()> {
         &mut shell,
         map,
         "MN_ITASCA_MARKER",
-        &[Menu(1, "CHECK THE BANK"), YesNo(true)],
+        &[
+            Menu(1, "CHECK THE BANK"),
+            YesNo(true),
+            Menu(1, "NEXT PARTNER"),
+            Menu(0, "SEND"),
+        ],
     )?;
     assert!(pages.iter().any(|p| p == "MnAssistBankElectricText"));
+    assert_eq!(
+        shell.session().state().script_runtime.variables["VAR_MN_HELP_SLOT"],
+        "1"
+    );
+    assert_eq!(
+        shell.session().state().storage.party.pokemon[0]
+            .as_ref()
+            .context("lead")?
+            .species
+            .id,
+        "BIRCHIT"
+    );
     let state = shell.session_mut().state_mut();
     state.storage.party.pokemon.swap(0, 1);
     state.sync_party_from_storage();

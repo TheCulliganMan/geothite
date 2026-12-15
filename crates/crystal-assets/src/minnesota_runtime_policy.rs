@@ -11,6 +11,7 @@ pub(crate) const DEX_MEMBER_PREFIX: &str = "MN_DEX_MEMBER_";
 pub(crate) const DEX_CAUGHT_VARIABLE: &str = "VAR_MINNESOTA_DEX_CAUGHT";
 pub(crate) const SHORE_TRAINING: &str = "MN_NORTH_SHORE_TRAINING";
 pub(crate) const EXPEDITION_TRAINING: &str = "MN_EXPEDITION_TRAINING";
+pub(crate) const FIELD_TRAINING: &str = "MN_FIELD_TRAINING";
 
 impl GameDataSet {
     pub(crate) fn trainer_experience(&self, map: &str, trainer: &str) -> TrainerExperience {
@@ -23,6 +24,7 @@ impl GameDataSet {
         let training = &self.story_event_script_constants.global;
         if (road && training.get(SHORE_TRAINING) == Some(&1))
             || (training.get(EXPEDITION_TRAINING) == Some(&1) && expedition_trainer(map, trainer))
+            || (training.get(FIELD_TRAINING) == Some(&1) && field_trainer(map, trainer))
         {
             TrainerExperience::Diminishing
         } else {
@@ -59,6 +61,27 @@ impl GameDataSet {
             .filter_map(|(name, value)| Some((name, u16::try_from(value).ok()?)))
             .collect()
     }
+}
+
+// Only the fairground and the two wooded reaches have large optional groups.
+// Keep the confluence, the river mouths and any scripted challenges separate.
+fn field_trainer(map: &str, trainer: &str) -> bool {
+    if map == "MnStateFairgrounds" {
+        return trainer.starts_with("MN_FAIR_") && trainer.ends_with("_TRAINER");
+    }
+    if map.starts_with("MnMississippiLowerWoodsC") {
+        return trainer.starts_with("MN_RIVER_FUN_LOWER_")
+            || matches!(
+                trainer,
+                "MN_RIVER_LOWER_BANK_FISHER" | "MN_RIVER_LOWER_PINE_KEEPER"
+            );
+    }
+    map.starts_with("MnMississippiUpstreamWoodsC")
+        && (trainer.starts_with("MN_RIVER_FUN_UPSTREAM_")
+            || matches!(
+                trainer,
+                "MN_RIVER_UPSTREAM_BANK_FISHER" | "MN_RIVER_UPSTREAM_WOODS_KEEPER"
+            ))
 }
 
 // The same buildings also host scripted bosses. Only ordinary opponents

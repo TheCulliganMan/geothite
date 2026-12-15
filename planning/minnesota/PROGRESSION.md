@@ -14,19 +14,27 @@ before meeting the person who would normally send them there.
 
 ## Beacon field choices
 
+In **Start → Journal**, Left and Right change sections. The counter beside
+the arrows includes local pages, such as the Fair Passport. On Josie's
+assignment, READY counts developed prints. Use Up and Down to browse them.
+
 At Team ICE headquarters, face a lettered pad and press A to check its
 destination. Step onto the letter to travel. The pad at the other end
 has the same letter. Each of the six rooms also has one piece of
 [evidence](STORY.md#beacon). Read it from the front of the fixture.
-You can free Ellis without finding all six.
+You can free Ellis without finding all six. If pad H leaves you behind
+the locked RETURN shutter, take H back to Ada for the Card Key. In the
+Maintenance corridor between C and D, use D for Records or C for Operations.
 
 At the cell latch, check both conditions before lifting it. Defeat Voss
 and cut power to CELL LOCK on the relay floor. The breaker in Cargo opens
 only the stairs. Partner help is optional at the latch, on the Itasca bank,
 at the mine ladder and on the intake steps. In the mine, answer two knocks
 or ask a partner to locate Finn. B calls to him directly. Accept his meter
-to continue the investigation. To choose a helper, put that Pokémon first in
-your party before starting the scene. Eggs and fainted Pokémon are skipped.
+to continue the investigation. With two or more eligible helpers, choose
+NEXT PARTNER to cycle through party slots, then SEND. GO ALONE and B take
+the solo route. A single eligible helper can step in immediately. Eggs and
+fainted Pokémon are skipped. The party keeps its battle order.
 The crew remembers each helper by name. A symbol above the helper shows
 which action it used. At the intake, watch the two lengths of rope as Ivy
 and Finn bring Iver up one step at a time. The crew lets go on the landing.
@@ -45,6 +53,24 @@ Help Elle identify the echo at Leech Lake for BrightPowder. At Mille Lacs,
 hook Keypout and Crappeller for Dot's Focus Band. Her night prize is separate.
 Bring Flash from Route 1 to the researcher in Granite Den on Route 17 for
 a Quick Claw. If your Pack is full, make space and return for the prize.
+In Brainerd, either Gym buoy holds your Magnet if you solve the puzzle
+with a full Pack. You can still collect it after earning the Lake Badge.
+
+### Neighborhoods
+
+Open **Start → Journal → Side Trips** and press **A** for the index.
+Up and Down select a trip, Left and Right turn pages and B cancels.
+Press A to open a card. The Journal remembers the selected unfinished
+trip for this session. Completed trips show DONE.
+
+| City | Start | Follow up |
+| --- | --- | --- |
+| Minneapolis | At the Arts Studio, choose the sky for the band's poster. | The pianist in the Music Room plays a different bar for each poster. Read the colors or listen, then echo it. |
+| St. Paul | Trace the letters on a tool at the Boat Co-op. | Look for the matching entry in the Capitol Library boat index. |
+| Duluth | Help the apprentice at the Boat Builder shape a new canoe rib. | Go to Harbor House to find a place to launch. |
+
+Visiting the second room first gives a lead. B returns to the local conversation.
+Each prize waits if the Pack is full. Talk to the same person after making room.
 
 ### State Fair
 
@@ -137,7 +163,7 @@ supply for every northern story site.
 | Stop | Main actions | Progression contract |
 | --- | --- | --- |
 | Iron Range | Defeat the foreman, navigate haulage, sump and ventilation, then isolate the feed. Defeat Reed, stop the drive and accept Finn's offer. | The shutdown brings Finn to the east aisle, where he offers the meter. Decline and he will wait there. The empty case cannot award Finn's quest |
-| Grand Rapids | Offer the recovered meter to the technician and acknowledge the log review | The depot keeps the meter; the player takes a log copy. The technician recovers the two pump times for Duluth |
+| Grand Rapids | Offer the recovered meter to the technician and read the two dials or ask for help | The depot keeps the meter; the player takes a log copy. The technician recovers the two pump times for Duluth |
 | Duluth | Bring the depot times to the engineer and hear Ivy on the radio | The harbor signal follows the evidence. The player can respond immediately and earn Harbor separately |
 | Grand Marais | Rest, resupply and follow Gunflint | Gale at the field station has the spare part for the lighthouse keeper. The repair and Ryan's Baptism River cabin are optional. |
 | Boundary Waters shelter | Battle Hale after meeting the Duluth engineer | The assistant calls the boat crew and opens the hatch in the lower right. On an older save after the battle, speak to the assistant, Hale or the radio to finish this step. |

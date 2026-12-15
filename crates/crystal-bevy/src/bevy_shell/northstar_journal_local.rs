@@ -119,6 +119,20 @@ fn dispatch(flags: &BTreeSet<String>, room: &str, x: i16, y: i16) -> Option<Entr
             "TO OPERATIONS. CELL LOCK",
             "IS ON THE RELAY FLOOR.",
         ],
+        // Pad H lands north of RETURN. Even an open OPERATIONS shutter
+        // does not connect this pocket to the rest of the floor.
+        "MnIceOperations" if x < 12 && y < 8 && !key => [
+            "TAKE PAD H BACK TO ADA.",
+            "ASK FOR THE CARD KEY.",
+            "TAKE H HERE AGAIN AND",
+            "OPEN RETURN TO THE SOUTH.",
+        ],
+        "MnIceOperations" if x < 12 && y < 8 && !has("EVENT_MN_ICE_HQ_DOOR_RETURN") => [
+            "USE THE CARD KEY ON",
+            "RETURN SOUTH OF PAD H.",
+            "GO THROUGH THE SHUTTER",
+            "TO THE MAIN FLOOR.",
+        ],
         "MnIceOperations" if off => [
             "SOUTHWEST STAIRS TO",
             "CARGO. TAKE THE SOUTHWEST",
@@ -136,12 +150,6 @@ fn dispatch(flags: &BTreeSet<String>, room: &str, x: i16, y: i16) -> Option<Entr
             "SOUTHEAST STAIRS TO THE",
             "RELAY FLOOR. CELL LOCK",
             "IS IN THE NORTHEAST.",
-        ],
-        "MnIceOperations" if !has("EVENT_MN_ICE_HQ_DOOR_RETURN") && y < 8 && x < 12 => [
-            "USE THE CARD KEY ON",
-            "RETURN SOUTH OF PAD H.",
-            "THEN OPEN OPERATIONS TO",
-            "THE SOUTHEAST.",
         ],
         "MnIceOperations" => [
             "USE THE CARD KEY ON THE",
@@ -168,6 +176,18 @@ fn dispatch(flags: &BTreeSet<String>, room: &str, x: i16, y: i16) -> Option<Entr
             "NORTH TO MAINTENANCE.",
             "TAKE PAD A, THEN PAD B",
             "TO HER DESK IN RECORDS.",
+        ],
+        "MnIceMaintenance" if x >= 20 && y >= 14 && key => [
+            "TAKE PAD C ON THE LEFT",
+            "BACK TO OPERATIONS.",
+            "THE CARD KEY OPENS THE",
+            "SHUTTER IN THE MIDDLE.",
+        ],
+        "MnIceMaintenance" if x >= 20 && y >= 14 => [
+            "TAKE PAD D ON THE RIGHT",
+            "TO RECORDS. GO UPSTAIRS",
+            "TO MAINTENANCE, THEN",
+            "TAKE PAD A AND PAD B.",
         ],
         "MnIceMaintenance" if !key && x < 14 => [
             "TAKE NORTHWEST PAD A TO",
@@ -239,6 +259,32 @@ mod tests {
             "ATTENDANT",
         );
         assert!(league("MnLeagueRoom1", 6).is_none());
+    }
+
+    #[test]
+    fn dispatch_directions_stay_on_the_accessible_side_of_each_shutter() {
+        let mut flags = BTreeSet::new();
+        let pocket = |flags: &BTreeSet<String>| {
+            dispatch(flags, "MnIceOperations", 4, 5).expect("pad H arrival")
+        };
+        check(pocket(&flags), "PAD H BACK TO ADA");
+        for x in [20, 26] {
+            check(
+                dispatch(&flags, "MnIceMaintenance", x, 19).expect("service corridor"),
+                "PAD D",
+            );
+        }
+        flags.insert("EVENT_MN_ICE_HQ_CARD_RECEIVED".into());
+        flags.insert("EVENT_MN_ICE_HQ_DOOR_OPERATIONS".into());
+        check(pocket(&flags), "RETURN");
+        check(
+            dispatch(&flags, "MnIceMaintenance", 26, 19).expect("return from Records"),
+            "PAD C",
+        );
+        flags.insert("EVENT_MN_ICE_HQ_DOOR_RETURN".into());
+        check(pocket(&flags), "RELAY");
+        flags.insert("EVENT_MN_ICE_HOLDING_POWER_OFF".into());
+        check(pocket(&flags), "CARGO");
     }
 
     #[test]

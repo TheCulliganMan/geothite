@@ -74,20 +74,16 @@ fn party_menus_use_native_species_sprites_and_preserve_shiny_eggs_and_overlays()
         .press(GameButton::Start)
         .expect("production Start menu");
     for _ in 0..10 {
-        if visible_start_menu_entries(&controller.shell)
-            .expect("Start entries")
-            .iter()
-            .any(|entry| entry == ">#MON")
+        if selected_visible_start_menu_option(&mut controller.shell).expect("Start selection")
+            == StartMenuOption::Pokemon
         {
             break;
         }
         controller.press(GameButton::Down).expect("select POKEMON");
     }
-    assert!(
-        visible_start_menu_entries(&controller.shell)
-            .expect("Start selection")
-            .iter()
-            .any(|entry| entry == ">#MON")
+    assert_eq!(
+        selected_visible_start_menu_option(&mut controller.shell).expect("Start selection"),
+        StartMenuOption::Pokemon
     );
     controller
         .press(GameButton::A)

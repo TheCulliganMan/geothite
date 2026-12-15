@@ -128,6 +128,24 @@ fn atlas_pins_and_clock_reminders_follow_the_real_controller() -> Result<()> {
     assert!(entries(&c)?.contains("PINNED TRIP"));
     assert!(entries(&c)?.contains("[CLOCK] MAP PHONE RADIO"));
     card(&c, &s, "trip")?;
+    assert!(entries(&c)?.contains("SELECT MORE"));
+    // Browsing away from a pin must not send the shortcut to another stop.
+    press(&mut c, Right);
+    press(&mut c, Select);
+    press(&mut c, Select);
+    assert!(entries(&c)?.contains("ROADS"));
+    press(&mut c, Left);
+    press(&mut c, Select);
+    let guide = entries(&c)?;
+    assert!(
+        guide.contains("ROUTE GUIDE  PINNED") && guide.contains("DULUTH"),
+        "{guide}"
+    );
+    press(&mut c, Down);
+    assert!(entries(&c)?.contains("R10 E > DULUTH"));
+    press(&mut c, B);
+    assert!(entries(&c)?.contains(">DULUTH  PINNED"));
+    press(&mut c, Left);
     press(&mut c, Up);
     assert!(entries(&c)?.contains("VAREL"));
     press(&mut c, Down);

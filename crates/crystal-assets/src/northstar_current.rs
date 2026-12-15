@@ -14,7 +14,10 @@ mod calls;
 mod champion;
 mod departures;
 mod ecology;
+mod field_battles;
+mod field_gyms;
 mod investigation;
+mod neighborhoods;
 mod places;
 mod shores;
 #[cfg(test)]
@@ -100,6 +103,9 @@ pub fn build_northstar_beacon(
             beacon_fair::install(pack, &story)?;
             beacon_streets::install(pack, &root)?;
             beacon_ice::install(pack, standard.pack(), &story, &root)?;
+            field_battles::install(pack, &root)?;
+            field_gyms::install(pack, &root)?;
+            neighborhoods::install(pack)?;
             publish(pack, standard.pack())
         },
     )

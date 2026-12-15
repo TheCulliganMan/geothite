@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="/view-navigation.css">
     <link rel="stylesheet" href="./social-chat.css?v=20261212-lcd">
     <link rel="stylesheet" href="./player-customization.css?v=20261212">
-    <link rel="stylesheet" href="./save-management.css?v=20261212">
+    <link rel="stylesheet" href="./save-management.css?v=20261215">
     <link rel="stylesheet" href="./loading-progress.css?v=20261212-lcd">
     <link rel="stylesheet" href="./northstar-player.css?v=20261212-frame">
   </head>
@@ -370,7 +370,8 @@
           <svg viewBox="48 56 302 82" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#north-shore"/></svg>
           <div><small>Local save</small><p data-summary class="save-summary"></p></div>
         </div>
-        <button class="primary save-primary" type="button" data-action="save">Save now</button>
+        <button class="primary save-primary" type="button" data-action="save" aria-describedby="save-availability">Save now</button>
+        <p id="save-availability"></p>
         <p class="menu-caption">Back up or share your last saved progress.</p>
         <div class="save-actions">
           <button type="button" data-action="download">Download backup</button>
@@ -385,7 +386,7 @@
         </details>
         <div class="save-restore">
           <div><strong>Restore a backup</strong><small>Choose a .crystalsave file</small></div>
-          <label class="save-file-button" for="save-import">Choose file<input id="save-import" type="file" accept=".crystalsave,application/octet-stream"></label>
+          <label class="save-file-button" for="save-import">Choose file<input id="save-import" type="file" aria-describedby="save-availability" accept=".crystalsave,application/octet-stream"></label>
         </div>
         <section data-confirmation hidden aria-label="Confirm save replacement">
           <p id="save-confirmation-message"></p>
@@ -395,7 +396,7 @@
           </div>
         </section>
         <p role="status" aria-live="polite"></p>
-        <button type="button" data-action="delete">Delete saved game</button>
+        <button type="button" data-action="delete" aria-describedby="save-availability">Delete saved game</button>
       </div>
     </dialog>
     <dialog id="personalization-dialog" aria-labelledby="personalization-title">
@@ -487,12 +488,12 @@
     </script>
     <script type="module" id="game-client">
       import { createGameBridge, registerGameTools } from './webmcp.js';
-      import { mountGamepadControls } from './gamepad-controls.js';
+      import { mountGamepadControls } from './gamepad-controls.js?v=20261215';
       import { mountGameAudio } from './audio-unlock.js?v=20261018-playback';
       import { mountTouchControls } from './touch-controls.js?v=20261212-3';
       import { mountRendererViews, mountViewNavigation } from './view-navigation.js';
       import { mountViewToggle } from './view-toggle.js?v=20261212-3';
-      import { mountSaveManagement } from './save-management.js?v=3';
+      import { mountSaveManagement } from './save-management.js?v=4';
       import { mountGameKeyBindings, mountPlayerCustomization } from './player-customization.js?v=8';
       import { mountDisplaySettings } from './player-display.js?v=20261212-2';
       import { mountSocialChat } from './social-chat.js?v=20261212-keys';

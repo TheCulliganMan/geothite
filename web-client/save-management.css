@@ -1,6 +1,8 @@
 #save-games-dialog .trainer-card small { margin: 0; font-weight: 650; color: #a2f0dd; }
 #save-games-dialog .save-summary { margin: 3px 0 0; max-width: 70%; color: white; font-size: 17px; font-weight: 650; text-shadow: 0 1px 4px #000; }
 #save-games-dialog .save-primary, #save-games-dialog [data-copy] { width: 100%; }
+#save-availability:empty { display: none; }
+#save-availability { margin: 8px 0 0; color: var(--ink); font-size: 14px; }
 #save-games-dialog .menu-caption { margin: 18px 0 10px; font-size: 14px; }
 #save-games-dialog .save-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #save-games-dialog .save-actions button { padding-inline: 8px; }
@@ -16,6 +18,7 @@
 }
 #save-games-dialog .save-restore strong { font-size: 15px; font-weight: 600; }
 #save-games-dialog .save-file-button { position: relative; display: grid; place-items: center; overflow: hidden; cursor: pointer; }
+#save-games-dialog .save-file-button:has(:disabled) { opacity: .55; pointer-events: none; }
 #save-games-dialog input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 #save-games-dialog textarea { width: 100%; height: 80px; resize: vertical; }
 #save-games-dialog [data-link-box] { margin-top: 16px; }

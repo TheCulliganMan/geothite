@@ -279,7 +279,7 @@ fn beacon_preserves_current_checkpoints_and_pending_music() -> Result<()> {
     let (_, parent) = load("CRYSTAL_CURRENT_TARGET")?;
     let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
     let sources = crystal_runtime::compatible_save_sources(&target)?;
-    assert_eq!(sources[10].modpack_hash, parent.modpack().hash());
+    assert_eq!(sources[12].modpack_hash, parent.modpack().hash());
     resume_lodge_checkpoint(&parent, assets, target)
 }
 
@@ -289,7 +289,7 @@ fn beacon_prefers_original_beacon_checkpoints_over_returning_current() -> Result
     let (_, parent) = load("CRYSTAL_BEACON_V1")?;
     let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
     let sources = crystal_runtime::compatible_save_sources(&target)?;
-    assert_eq!(sources[8].modpack_hash, parent.modpack().hash());
+    assert_eq!(sources[10].modpack_hash, parent.modpack().hash());
     resume_lodge_checkpoint(&parent, assets, target)
 }
 
@@ -299,7 +299,7 @@ fn beacon_preserves_the_v2_international_falls_road_checkpoint() -> Result<()> {
     let (_, parent) = load("CRYSTAL_BEACON_V2")?;
     let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
     let sources = crystal_runtime::compatible_save_sources(&target)?;
-    assert_eq!(sources[6].modpack_hash, parent.modpack().hash());
+    assert_eq!(sources[8].modpack_hash, parent.modpack().hash());
     let map = "MnInternationalFalls";
     let tile = TilePosition::new(20, 19);
     let old = &parent.data().maps[map];
@@ -315,7 +315,7 @@ fn beacon_keeps_the_v3_ice_workshop_open_on_continue() -> Result<()> {
     let (_, parent) = load("CRYSTAL_BEACON_V3")?;
     let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
     let sources = crystal_runtime::compatible_save_sources(&target)?;
-    assert_eq!(sources[4].modpack_hash, parent.modpack().hash());
+    assert_eq!(sources[6].modpack_hash, parent.modpack().hash());
     resume_open_workshop(parent, assets, target)
 }
 
@@ -325,14 +325,24 @@ fn beacon_keeps_the_v4_ice_workshop_open_on_continue() -> Result<()> {
     let (_, parent) = load("CRYSTAL_BEACON_V4")?;
     let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
     let sources = crystal_runtime::compatible_save_sources(&target)?;
-    assert_eq!(sources[2].modpack_hash, parent.modpack().hash());
+    assert_eq!(sources[4].modpack_hash, parent.modpack().hash());
     resume_open_workshop(parent, assets, target)
 }
 
 #[test]
 #[ignore = "requires matching CRYSTAL_BEACON_V5 and CRYSTAL_BEACON_TARGET archives"]
-fn beacon_prefers_v5_and_preserves_pending_audio_after_the_score_update() -> Result<()> {
+fn beacon_keeps_the_v5_ice_workshop_open_on_continue() -> Result<()> {
     let (_, parent) = load("CRYSTAL_BEACON_V5")?;
+    let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
+    let sources = crystal_runtime::compatible_save_sources(&target)?;
+    assert_eq!(sources[2].modpack_hash, parent.modpack().hash());
+    resume_open_workshop(parent, assets, target)
+}
+
+#[test]
+#[ignore = "requires matching CRYSTAL_BEACON_V6 and CRYSTAL_BEACON_TARGET archives"]
+fn beacon_prefers_v6_and_preserves_pending_audio_in_the_workshop() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_BEACON_V6")?;
     let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
     check_sources(&parent, &target)?;
     resume_open_workshop(parent, assets, target)

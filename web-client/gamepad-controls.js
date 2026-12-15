@@ -79,6 +79,7 @@ export function mountGamepadControls({ document, window, canvas, controls, onInp
   const blocked = () => document.hidden || !document.hasFocus() ||
     document.querySelector('#touch-controls').disabled ||
     document.querySelector('dialog[open], #player-options[open]') ||
+    document.activeElement?.closest?.('#social-chat') ||
     /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
   let lastFrame;
   let cameraActive = false;

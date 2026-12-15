@@ -448,9 +448,13 @@ impl GameDataSet {
     // A Minnesota leader demonstrates the TM they hand over after this match.
     // Read the reward from the same gym script the player will actually run.
     fn retain_gym_prize_move(&self, authored: &Trainer, scaled: &mut Trainer) -> Result<()> {
+        // Brannic's two opening orders share the Capitol Badge and prize.
+        let challenge_id = match authored.trainer_id.as_str() {
+            "MN_GYM_4_WORKSHOP" => "MN_GYM_4",
+            id => id,
+        };
         if !self.minnesota_trainer_scaling
-            || !authored
-                .trainer_id
+            || !challenge_id
                 .strip_prefix("MN_GYM_")
                 .is_some_and(|id| matches!(id.as_bytes(), [b'1'..=b'8']))
         {
@@ -464,7 +468,7 @@ impl GameDataSet {
                 let challenge = gym
                     .scripted_trainer_battles
                     .iter()
-                    .find(|b| b.request.trainer_id == authored.trainer_id)?;
+                    .find(|b| b.request.trainer_id == challenge_id)?;
                 let reward = format!("{}Reward", challenge.source_script);
                 gym.script_item_grants
                     .iter()

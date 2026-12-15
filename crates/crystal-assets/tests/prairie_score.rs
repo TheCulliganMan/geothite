@@ -5,10 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result};
 use crystal_assets::modpack::GameDataSet;
+use crystal_assets::northstar_friend::{BEACON_V5_PAIR, BEACON_V6_PAIR};
 use crystal_assets::{
     MinnesotaTune, ModpackAudioAsset, ModpackAudioKind, WILD_RICE_TUNES, northstar_score,
 };
-use crystal_audio::synth;
+use crystal_audio::synth::{self, Program};
 use crystal_core::state::GameState;
 use crystal_core::world::encounters::TimeOfDay;
 use crystal_core::world::movement::MovementMode;
@@ -77,6 +78,17 @@ fn beacon_only_replaces_the_three_trainer_battles() -> Result<()> {
     let read = |key| crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?);
     let parent = read("CRYSTAL_BEACON_V5")?;
     let target = read("CRYSTAL_BEACON_V6")?;
+    // The live scores have moved on. Pin the matching editions before rendering
+    // the programs stored in v6, so the archive remains the source for that mix.
+    let v5 = parent.identity()?.content_hash;
+    let v6 = target.identity()?.content_hash;
+    assert!(
+        BEACON_V5_PAIR
+            .into_iter()
+            .zip(BEACON_V6_PAIR)
+            .any(|((_, before), (_, after))| v5 == before && v6 == after),
+        "expected matching Beacon v5 and v6 editions"
+    );
     let mut restored = target.data().clone();
     for tune in [
         northstar_score::JACKRABBIT,
@@ -93,7 +105,8 @@ fn beacon_only_replaces_the_three_trainer_battles() -> Result<()> {
         let asset = &mut restored.audio[index];
         assert_eq!(asset.id, tune.id);
         assert_ne!(asset.payload_hash, original.payload_hash, "{}", tune.id);
-        check_scene_audio(asset, tune)?;
+        let midi = asset.midi_program.as_ref().context("missing v6 program")?;
+        check_music_program(asset, &synth::decode_midi(&midi.midi_base64)?)?;
         asset.clone_from(original);
     }
     assert!(&restored == parent.data(), "other Beacon data changed");
@@ -147,7 +160,7 @@ fn trainer_battles_keep_a_steady_beat_through_the_loop() -> Result<()> {
         (northstar_score::WHITECAPS, 3),
         (northstar_score::SWITCHBACK, 4),
     ] {
-        // The whistle swings in triplets. All three riffs resolve in four beats.
+        // Whitecaps uses triplets. All three themes resolve in four beats.
         for line in tune.score.lines().map(str::trim) {
             if line.starts_with("//") {
                 continue;
@@ -169,6 +182,9 @@ fn trainer_battles_keep_a_steady_beat_through_the_loop() -> Result<()> {
             let mut run = 0;
             for command in &channel.commands {
                 match command.command.as_str() {
+                    "pitch_slide" | "pitch_sweep" | "sweep" => {
+                        panic!("unexpected {} in {name}", command.command);
+                    }
                     "note" if command.args[1] == "1" => run += 1,
                     "note" | "rest" => run = 0,
                     _ => continue,
@@ -294,13 +310,18 @@ fn daybreak_changes_only_screen_door_morning_and_keeps_trainer_music() -> Result
 }
 
 fn check_scene_audio(asset: &ModpackAudioAsset, tune: MinnesotaTune) -> Result<()> {
-    let program = tune.program()?;
+    assert_eq!(asset.id, tune.id);
+    check_music_program(asset, &tune.program()?)
+}
+
+fn check_music_program(asset: &ModpackAudioAsset, program: &Program) -> Result<()> {
+    let id = asset.id.as_str();
     assert_eq!(asset.kind, ModpackAudioKind::Music);
     assert_eq!(
         asset.midi_program.as_ref().context("scene")?.midi_base64,
-        synth::encode_midi(&program)?
+        synth::encode_midi(program)?
     );
-    let rendered = synth::render(&program, synth::SynthContext::cartridge()?)?;
+    let rendered = synth::render(program, synth::SynthContext::cartridge()?)?;
     let start = rendered
         .loop_samples
         .get(&1)
@@ -316,20 +337,14 @@ fn check_scene_audio(asset: &ModpackAudioAsset, tune: MinnesotaTune) -> Result<(
     assert_eq!(asset.pcm_frame_count, Some(pcm.len() / 2));
     assert_eq!(asset.loop_start_sample, start);
     assert_eq!(asset.loop_end_sample, start.map(|_| pcm.len() / 2));
-    if tune.id == northstar_score::NO_GROUND_GIVEN.id
-        || crystal_assets::OVERTURE_ARRANGEMENTS.contains(&tune.id)
-        || northstar_score::TRAINER_THEMES
-            .iter()
-            .any(|t| t.id == tune.id)
+    if id == northstar_score::NO_GROUND_GIVEN.id
+        || crystal_assets::OVERTURE_ARRANGEMENTS.contains(&id)
+        || northstar_score::TRAINER_THEMES.iter().any(|t| t.id == id)
     {
         let start = start.context("missing music loop")?;
-        assert_clean_loop(&pcm, start, tune.id);
+        assert_clean_loop(&pcm, start, id);
     }
-    println!(
-        "{} {hash:08x} frames={} loop={start:?}",
-        tune.id,
-        pcm.len() / 2
-    );
+    println!("{id} {hash:08x} frames={} loop={start:?}", pcm.len() / 2);
     Ok(())
 }
 

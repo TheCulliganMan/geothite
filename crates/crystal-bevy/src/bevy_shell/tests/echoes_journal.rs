@@ -14,6 +14,143 @@ use super::super::{
 use super::interior_life;
 
 #[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK with Josie's album and the fair"]
+fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
+    use crystal_assets::northstar_friend::STOPS;
+
+    let mut snapshot = super::keepsakes_phone::setup()?.snapshot()?;
+    for stop in &STOPS[1..=6] {
+        snapshot
+            .progression
+            .active_event_flags
+            .insert(stop.done.into());
+    }
+    let mut readouts = Vec::new();
+    for (map, section, expected, name) in [
+        ("MnWinona", Section::Trail, "1/5", "notes"),
+        ("MnWinona", Section::Photos(0), "2/5", "josie"),
+        ("MnWinona", Section::Photos(3), "2/5", "print"),
+        ("MnWinona", Section::Gyms, "3/5", "gyms"),
+        ("MnStateFairgrounds", Section::Passport, "1/6", "fair"),
+        ("MnStateFairgrounds", Section::Trail, "2/6", "fair-notes"),
+        ("MnStateFairgrounds", Section::Detours(2), "6/6", "trips"),
+    ] {
+        snapshot.overworld.map_name = map.to_owned();
+        let page = section.entry(&snapshot);
+        let pixels = page.render();
+        if let Some(dir) = std::env::var_os("CRYSTAL_ECHOES_FRAMES") {
+            image::save_buffer(
+                PathBuf::from(dir).join(format!("journal-{name}.png")),
+                &pixels,
+                160,
+                144,
+                image::ColorType::Rgba8,
+            )?;
+        }
+        readouts.push((section, expected, page.lines().join(" ")));
+    }
+    for (section, expected, text) in readouts {
+        assert!(text.contains(&format!("LEFT/RIGHT {expected}")), "{text}");
+        match section {
+            Section::Photos(0) => assert!(text.contains("6/6 READY"), "{text}"),
+            Section::Photos(3) => assert!(text.contains("PRINT 3/6"), "{text}"),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_BEACON_TARGET, optional CRYSTAL_ECHOES_FRAMES"]
+fn beacon_trip_index_tracks_the_opened_trip_across_journal_visits() -> anyhow::Result<()> {
+    use GameButton::{A, B, Down, Left, Right, Start, Up};
+
+    let path = PathBuf::from(std::env::var("CRYSTAL_BEACON_TARGET")?);
+    let root = AssetRoot::new(path.parent().expect("pack directory"));
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(
+        &root,
+        read_loaded_verified_compiled_game_pack(&path)?,
+    )?;
+    let mut controller = interior_life::fixture(&root, &runtime, "MnWinonaStation", (6, 11));
+    controller.press(Start)?;
+    let initial = controller.snapshot()?;
+    let index = visible_start_menu_options(&controller.shell, &initial)
+        .iter()
+        .position(|&option| option == StartMenuOption::Journal)
+        .expect("Journal in Beacon");
+    for _ in 0..index {
+        controller.press(Down)?;
+    }
+    let lines = |c: &mut VisibleShellController| -> anyhow::Result<Vec<String>> {
+        Ok(visible_trainer_card_entries(&c.snapshot()?, &c.shell))
+    };
+    for key in [A, Left] {
+        controller.press(key)?;
+    }
+    let original = lines(&mut controller)?;
+    assert!(original.iter().any(|line| line.contains("A INDEX")));
+    for key in [A, Right, Down, B] {
+        controller.press(key)?;
+    }
+    assert_eq!(lines(&mut controller)?, original, "B cancels browsing");
+    assert_eq!(controller.shell.journal_trip_bookmark, None);
+    // Start with the first row highlighted, then jump a page to the bicycle.
+    for key in [A, Right, Down, Up] {
+        controller.press(key)?;
+    }
+    let rows = lines(&mut controller)?;
+    let beacon = initial
+        .boot
+        .modpack_id
+        .split('+')
+        .any(|id| id == crystal_assets::northstar_friend::BEACON);
+    assert_eq!(rows[1], if beacon { "2/6" } else { "2/5" });
+    assert_eq!(rows[2], ">05 TWO WHEELS");
+    if let Some(dir) = std::env::var_os("CRYSTAL_ECHOES_FRAMES") {
+        let VisibleTrainerCardPage::Journal(section) = controller.shell.trainer_card_page else {
+            anyhow::bail!("expected the side trip index");
+        };
+        image::save_buffer(
+            PathBuf::from(dir).join("trip-index.png"),
+            &section.entry(&controller.snapshot()?).render(),
+            160,
+            144,
+            image::ColorType::Rgba8,
+        )?;
+    }
+    controller.press(A)?;
+    assert_eq!(lines(&mut controller)?[1], "TWO WHEELS");
+    controller.press(B)?;
+    let after = controller.snapshot()?;
+    assert_eq!(initial.overworld, after.overworld);
+    assert_eq!(
+        initial.progression.active_event_flags,
+        after.progression.active_event_flags
+    );
+    assert_eq!(initial.progression.badges, after.progression.badges);
+    for (event, expected) in [
+        ("EVENT_MN_STARTER_RECEIVED", "TWO WHEELS"),
+        ("EVENT_MN_BICYCLE_RECEIVED", "THE ICY STEP"),
+    ] {
+        controller
+            .shell
+            .shell
+            .session_mut()
+            .state_mut()
+            .flags
+            .set_event_flag(event, true)?;
+        super::super::mark_runtime_snapshot_dirty(&mut controller.shell);
+        for key in [A, Left] {
+            controller.press(key)?;
+        }
+        assert_eq!(lines(&mut controller)?[1], expected, "{event}");
+        controller.press(B)?;
+    }
+    assert_eq!(controller.shell.journal_trip_bookmark, None);
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_GRANDSTAND_PACK with the Grandstand show"]
 fn fair_passport_menu() -> anyhow::Result<()> {
     use GameButton::{A, B, Down, Left, Right, Start};

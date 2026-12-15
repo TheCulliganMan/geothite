@@ -132,7 +132,7 @@ fn every_authored_assist_has_its_own_signal() {
             if !label.starts_with("MnAssist") {
                 continue;
             }
-            if ["AskText", "AloneText", "RestText"]
+            if ["AskText", "ChooseText", "AloneText", "RestText"]
                 .iter()
                 .any(|s| label.ends_with(s))
             {

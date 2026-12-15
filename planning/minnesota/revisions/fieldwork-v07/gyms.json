@@ -1,0 +1,104 @@
+{
+  "calls": ["TAP TAP DING", "DING TAP TAP", "TAP DING TAP"],
+  "dialogue": {
+    "MnStPaulGym": {
+      "MnStPaulGymGuideText": [
+        ["GUIDE: You need", "two votes to face"],
+        ["BRANNIC. The first", "vote picks who he"],
+        ["sends out first."],
+        ["Left lift to the", "archive. BELVA"],
+        ["backs BUG/STEEL."],
+        ["Right lift to the", "workshop. ORVEN"],
+        ["backs ICE/STEEL."]
+      ],
+      "MN_GYM_4_TRAINER_1AfterText": [
+        ["BELVA: I drew you", "winning my vote."],
+        ["Here, look. I even", "got the shadow."],
+        ["If mine came", "first, his bee"],
+        ["opens. See those", "steel wings? FIRE"],
+        ["hits both BUG", "and STEEL hard."]
+      ],
+      "MN_GYM_4_TRAINER_2AfterText": [
+        ["ORVEN: See that", "dent? Your vote."],
+        ["If I voted first,", "his skater opens."],
+        ["Try a FIGHTING", "move. It'll crack"],
+        ["both ICE and", "STEEL."]
+      ],
+      "MnStPaulGymProgressArchiveText": [
+        ["GUIDE: BELVA voted", "first. BUG/STEEL"],
+        ["opens the match.", "Take the right"],
+        ["lift to ORVEN for", "the second vote."]
+      ],
+      "MnStPaulGymProgressWorkshopText": [
+        ["GUIDE: ORVEN voted", "first. ICE/STEEL"],
+        ["opens the match.", "Take the left lift"],
+        ["to BELVA for the", "second vote."]
+      ],
+      "MnStPaulGymLeaderSeenText": [
+        ["BRANNIC: Order!"],
+        ["A tiny claw taps", "twice on steel."],
+        ["BRANNIC: That's", "my gavel."],
+        ["My bee has the", "floor. She moves"],
+        ["we get straight", "to the battle."],
+        ["All in favor?"]
+      ],
+      "MnCapitolWorkshopText": [
+        ["BRANNIC: Order!"],
+        ["A shard of ice", "dents the rail."],
+        ["BRANNIC: ORVEN's", "vote came first."],
+        ["Skater, you have", "the floor."],
+        ["Leave me enough", "rail for a gavel!"]
+      ]
+    },
+    "MnBrainerdGym": {
+      "MnFloatDarkText": [
+        ["A red cord slips", "under the water."],
+        ["The tag says", "LIGHT BOTH BUOYS."],
+        ["Beat LORLA on the", "west bank and"],
+        ["BRAVEL on the", "east bank."]
+      ],
+      "MnFloatWestText": [
+        ["A tag flaps on", "the west buoy."],
+        ["To call YODELOON,", "play the EAST"],
+        ["buoy's three notes", "backwards."],
+        ["Signed, BRAVEL."]
+      ],
+      "MnFloatEastText": [
+        ["A red float pulls", "the east buoy."],
+        ["TAP. TAP. DING!"],
+        ["A hooked beak", "peeks out. Check"],
+        ["the west buoy for", "BRAVEL's tag."]
+      ],
+      "MnFloatCallText": [
+        ["YODELOON waits.", "Play the call?"]
+      ],
+      "MnFloatWrongText": [
+        ["A webbed foot", "splashes you."],
+        ["Start with the", "last sound you"],
+        ["heard on the east", "buoy. Try again!"]
+      ],
+      "MnFloatFoundText": [
+        ["DING! TAP! TAP!"],
+        ["YODELOON slides", "the red float up"],
+        ["onto the sand.", "A dozen hooks"],
+        ["cling to a shiny", "ring underneath."],
+        ["BRAVEL: My float!", "You keep the ring!"]
+      ],
+      "MnFloatMagnetText": [
+        ["Got a MAGNET!"],
+        ["A partner holding", "it hits harder"],
+        ["with ELECTRIC", "moves."]
+      ],
+      "MnFloatMagnetFullText": [
+        ["BRAVEL: PACK full?", "I'll hang the"],
+        ["MAGNET here. Check", "either buoy when"],
+        ["you have room."]
+      ],
+      "MnFloatDoneText": [
+        ["YODELOON taps the", "ring on the buoy."],
+        ["DING! TAP! TAP!"],
+        ["BRAVEL taps back."]
+      ]
+    }
+  }
+}

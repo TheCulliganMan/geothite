@@ -14,7 +14,7 @@ mod photos;
 #[path = "afterglow_sky.rs"]
 mod sky;
 
-use super::{Entry, Landscape, Section};
+use super::{Entry, Landscape, Section, TRIPS_PER_PAGE};
 
 type Ink = [u8; 3];
 const NAVY: Ink = [24, 39, 67];
@@ -72,18 +72,37 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
         }
         Section::Passport => lcd.stamp_strip(entry),
         Section::Midway(_) => unreachable!("midway games use the entire page"),
-        Section::Trail => lcd.heading(0, &entry.heading),
+        Section::Trail | Section::Gyms | Section::Mail => {
+            if let Some(next) = entry.next_label() {
+                let label = format!("{next} >");
+                let x = 151 - label.len() as i32 * 6;
+                lcd.rect(x - 4, 2, 159 - x, 11, BLUE);
+                lcd.label(x, 4, &label, MINT);
+            }
+            lcd.subtitle(&entry.heading);
+        }
         Section::Photos(index) => {
             if (1..=6).contains(&index) && entry.marks.get(index - 1) == Some(&true) {
                 photos::draw(&mut lcd, index);
             }
-            lcd.label(62, 4, &format!("^v PHOTOS  {index}/6"), OCHRE);
-            lcd.label(6, 64, &entry.heading, RUST);
-            lcd.rect(6, 74, 148, 1, [215, 183, 137]);
+            let status = entry.photo_status(index);
+            let label = if index == 0 {
+                format!("^v ALBUM {status}")
+            } else {
+                format!("^v {status}")
+            };
+            lcd.label(154 - label.len() as i32 * 6, 4, &label, OCHRE);
+            lcd.subtitle(&entry.heading);
         }
-        Section::Gyms => lcd.heading(1, &entry.heading),
-        Section::Mail => lcd.heading(2, &entry.heading),
-        Section::Detours(_) => lcd.heading(3, &entry.heading),
+        Section::Detours(_) => {
+            lcd.rect(100, 2, 55, 12, OCHRE);
+            lcd.label(107, 4, "A INDEX", NAVY);
+            lcd.subtitle(&entry.heading);
+        }
+        Section::TripIndex { cursor, .. } => {
+            lcd.trip_index(entry, cursor);
+            return lcd.0;
+        }
     }
     for (i, text) in entry.body.iter().enumerate() {
         let accent = matches!(
@@ -99,7 +118,8 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
     }
     lcd.rect(0, 128, 160, 16, NAVY);
     lcd.label(6, 133, "< >", OCHRE);
-    lcd.label(30, 133, "PAGE", PAPER);
+    let position = entry.page_label();
+    lcd.label(30, 133, &position, PAPER);
     lcd.label(116, 133, "B", OCHRE);
     lcd.label(128, 133, "BACK", PAPER);
     if matches!(entry.section, Section::Waters(_)) {
@@ -123,7 +143,7 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
             lcd.rect(0, 128, 160, 16, NAVY);
             lcd.label(4, 133, "^ MAP", MINT);
             lcd.label(42, 133, "v GAMES", OCHRE);
-            lcd.label(92, 133, "<> PAGE", PAPER);
+            lcd.label(92, 133, &format!("<> {position}"), PAPER);
             lcd.label(149, 133, "B", OCHRE);
         } else {
             lcd.label(67, 133, "A", OCHRE);
@@ -143,6 +163,30 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
 }
 
 impl Canvas {
+    fn trip_index(&mut self, entry: &Entry, cursor: usize) {
+        self.label(110, 4, &format!("< {} >", entry.heading), OCHRE);
+        let start = cursor / TRIPS_PER_PAGE * TRIPS_PER_PAGE;
+        for (row, (title, &done)) in entry.body.iter().zip(&entry.marks).enumerate() {
+            let index = start + row;
+            let y = 64 + 17 * row as i32;
+            let active = cursor == index;
+            if active {
+                self.rect(0, y - 4, 160, 16, BLUE);
+                self.rect(0, y - 4, 3, 16, OCHRE);
+            }
+            let number = format!("{:02}", index + 1);
+            self.label(6, y, &number, if active { OCHRE } else { RUST });
+            self.label(24, y, title, if active { PAPER } else { NAVY });
+            if done {
+                self.label(130, y, "DONE", if active { MINT } else { BLUE });
+            }
+        }
+        self.rect(0, 128, 160, 16, NAVY);
+        self.label(6, 133, "^v MOVE", MINT);
+        self.label(66, 133, "A OPEN", OCHRE);
+        self.label(118, 133, "B BACK", PAPER);
+    }
+
     fn gym_pennants(&mut self, records: &[super::GymRecord; 8], badges: &[bool]) {
         // Nine-pixel silhouettes in badge order. The small lamps below each
         // emblem correspond to the trainers in that hall, including guests
@@ -189,19 +233,7 @@ impl Canvas {
         }
     }
 
-    fn heading(&mut self, tab: usize, heading: &str) {
-        for (i, c) in ["I", "II", "III", "IV"].iter().enumerate() {
-            let x = 82 + i as i32 * 19;
-            if i == tab {
-                self.rect(x, 2, 19, 13, OCHRE);
-            }
-            self.label(
-                x + 10 - (c.len() as i32 * 3),
-                5,
-                c,
-                if i == tab { NAVY } else { MINT },
-            );
-        }
+    fn subtitle(&mut self, heading: &str) {
         self.label(6, 64, heading, RUST);
         self.rect(6, 74, 148, 1, [215, 183, 137]);
     }

@@ -5,9 +5,9 @@ use crystal_core::world::encounters::TimeOfDay;
 use super::super::super::northstar_journal::{Entry, Section};
 use super::super::super::northstar_lcd::{CINNAMON, CREAM, GOLD, Ink, LAKE, MINT, NIGHT, Screen};
 use super::super::super::{
-    OptionsMenuItem, StartMenuOption, keepsakes_illustrations, option_value_for_item,
-    party_status_token, town_map_label_lines, visible_pokedex_counts,
-    visible_pokegear_player_landmark, wrap_scene_dialog_line,
+    OptionsMenuItem, StartMenuOption, keepsakes_illustrations, minnesota_atlas_routes,
+    northstar_gear, option_value_for_item, party_status_token, town_map_label_lines,
+    visible_pokedex_counts, visible_pokegear_player_landmark, wrap_scene_dialog_line,
 };
 use super::super::{
     BevyRuntimeShell, RuntimeShellSnapshot, expand, keepsakes_album, pending, service,
@@ -29,6 +29,10 @@ fn icon(lcd: &mut Screen, x: usize, y: usize, rows: [u8; 7], ink: Ink) {
             }
         }
     }
+}
+
+pub(in crate::bevy_shell) fn pause_label(option: StartMenuOption) -> &'static str {
+    menu_item(option).0
 }
 
 fn menu_item(option: StartMenuOption) -> (&'static str, [u8; 7]) {
@@ -209,7 +213,12 @@ fn party(lcd: &mut Screen, s: &RuntimeShellSnapshot) -> Result<()> {
     Ok(())
 }
 
-fn preview(lcd: &mut Screen, s: &RuntimeShellSnapshot, selected: StartMenuOption) -> Result<()> {
+fn preview(
+    lcd: &mut Screen,
+    shell: &BevyRuntimeShell,
+    s: &RuntimeShellSnapshot,
+    selected: StartMenuOption,
+) -> Result<()> {
     let time = &s.progression.time;
     let play_time = format!("{}:{:02}", time.game_time_hours, time.game_time_minutes);
     match selected {
@@ -284,7 +293,17 @@ fn preview(lcd: &mut Screen, s: &RuntimeShellSnapshot, selected: StartMenuOption
         }
         StartMenuOption::Exit => {
             let location = visible_pokegear_player_landmark(s)
-                .map(|landmark| display_name(&landmark.name))
+                .map(|landmark| {
+                    let stops = &shell.minnesota_atlas;
+                    minnesota_atlas_routes::player_cursor(
+                        stops,
+                        &s.overworld.map_name,
+                        &landmark.constant,
+                    )
+                    .and_then(|cursor| stops.iter().find(|stop| stop.cursor == cursor))
+                    .map(northstar_gear::stop_name)
+                    .unwrap_or_else(|| display_name(&landmark.name))
+                })
                 .unwrap_or_else(|_| "THE FIELD".to_owned());
             let [first, second] = town_map_label_lines(&location);
             lcd.text(4, 81, "RETURN TO", GOLD)?;
@@ -415,7 +434,7 @@ pub(in crate::bevy_shell) fn pause(
             photos.last().map_or(0, |memory| memory.scene)
         };
         photo(&mut lcd, scene, photos.len(), keepsakes_album::total(s))?;
-        preview(&mut lcd, s, option)?;
+        preview(&mut lcd, shell, s, option)?;
     }
     let hint = if option == StartMenuOption::Journal
         && first == Section::Passport

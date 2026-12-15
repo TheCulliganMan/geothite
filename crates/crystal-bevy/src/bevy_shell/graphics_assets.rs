@@ -3043,6 +3043,9 @@ fn start_menu_option_display_label(
     option: StartMenuOption,
     snapshot: &RuntimeShellSnapshot,
 ) -> String {
+    if keepsakes_phone::uses_pause_screen(snapshot) {
+        return keepsakes_phone::pause_label(option).to_owned();
+    }
     match option {
         StartMenuOption::TrainerCard => {
             let name = snapshot.trainer.player_name.trim();

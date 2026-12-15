@@ -71,6 +71,7 @@ const BEACON_V3: &str = "+northstar-beacon-v3";
 const BEACON_V4: &str = "+northstar-beacon-v4";
 const BEACON_V5: &str = "+northstar-beacon-v5";
 const BEACON_V6: &str = "+northstar-beacon-v6";
+const BEACON_V7: &str = "+northstar-beacon-v7";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
 // Wilds and the earlier Mothlight edition share a manifest but differ on disk.
@@ -454,6 +455,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | BEACON_V4
             | BEACON_V5
             | BEACON_V6
+            | BEACON_V7
             | LAKELIGHT
     ) && target_base != target
     {
@@ -502,7 +504,7 @@ pub(super) fn reenter_changed_gyms(
 
 fn split_beacon(base: &str) -> Option<(&str, &'static str)> {
     for marker in [
-        BEACON_V6, BEACON_V5, BEACON_V4, BEACON_V3, BEACON_V2, BEACON_V1,
+        BEACON_V7, BEACON_V6, BEACON_V5, BEACON_V4, BEACON_V3, BEACON_V2, BEACON_V1,
     ] {
         if let Some(parent) = base.strip_suffix(marker) {
             return Some((parent, marker));
@@ -524,6 +526,7 @@ pub(super) fn include_beacon_saves(policy: &mut Compatibility, target: &str) {
         (BEACON_V3, northstar_friend::BEACON_V3_PAIR),
         (BEACON_V4, northstar_friend::BEACON_V4_PAIR),
         (BEACON_V5, northstar_friend::BEACON_V5_PAIR),
+        (BEACON_V6, northstar_friend::BEACON_V6_PAIR),
     ] {
         if version == marker {
             break;
@@ -683,6 +686,7 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         .chain(&northstar_friend::BEACON_V3_PAIR)
         .chain(&northstar_friend::BEACON_V4_PAIR)
         .chain(&northstar_friend::BEACON_V5_PAIR)
+        .chain(&northstar_friend::BEACON_V6_PAIR)
         .chain(&northstar_friend::ROUTE_ONE)
         .any(|(hash, _)| source.modpack_hash == *hash)
         || WILDS_ARCHIVES.contains(&source.modpack_hash.as_str())
