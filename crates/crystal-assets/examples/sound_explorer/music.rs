@@ -92,7 +92,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Whitecaps",
         place: "Trainer battle · Fishers, sailors and swimmers",
         section: "MN · Battles",
-        note: "The whistle from Tight Line! gives way to a rising tune in triplets. Listen for the bass whistling back under a long A.",
+        note: "The whistle from Tight Line! cuts across a low D. Listen for the bass picking up the whistle as the guitars strike short chords.",
     },
     catalog::Track {
         cue: northstar_score::ON_YOUR_MARK,
@@ -106,7 +106,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Jackrabbit",
         place: "Trainer battle · Campers, bird keepers and bug catchers",
         section: "MN · Battles",
-        note: "Two heel taps, then an octave jump just ahead of the beat. Listen for the taps spreading apart as the tune turns to A minor.",
+        note: "Two heel taps and an octave jump in A minor. The bass jumps with the lead, then the second guitar takes off on its own.",
     },
     catalog::Track {
         cue: northstar_score::LOOSE_ROCK,
@@ -120,7 +120,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Switchback",
         place: "Trainer battle · Hikers, boarders, skiers and black belts",
         section: "MN · Battles",
-        note: "Three notes tumble down to a low B. The guitars take turns climbing back up, then sing together in D major.",
+        note: "Three notes tumble down to a low B against a steady snare. Listen for the same fall in half time, with an echo from the other guitar.",
     },
     catalog::Track {
         cue: northstar_score::LEGENDARY,
