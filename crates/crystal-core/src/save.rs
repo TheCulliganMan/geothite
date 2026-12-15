@@ -792,6 +792,48 @@ pub fn save_backup_path(path: &Path) -> PathBuf {
     PathBuf::from(format!("{}.bak", path.display()))
 }
 
+#[cfg(target_arch = "wasm32")]
+fn browser_deletion_key(path: &Path) -> String {
+    // The full slot key can be tens of kilobytes. Keep the marker small and
+    // distinct for each pack and local or multiplayer identity.
+    let digest = sha256_hex(browser_save_storage_key(path).as_bytes());
+    format!("crystal.deleted.v1.{digest}")
+}
+
+/// Reports explicit browser deletion to automatic save migration.
+///
+/// A new save or a manual restore takes precedence over the marker. Native
+/// saves have no browser deletion history.
+///
+/// # Errors
+/// Returns an error if browser storage cannot be inspected.
+pub fn save_slot_was_deleted(path: &Path) -> Result<bool, SaveError> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let storage = browser_save_storage().map_err(|source| SaveError::Read {
+            path: path.display().to_string(),
+            source,
+        })?;
+        storage
+            .get_item(&browser_deletion_key(path))
+            .map(|value| value.is_some())
+            .map_err(|error| SaveError::Read {
+                path: path.display().to_string(),
+                source: browser_storage_error("check save deletion", error),
+            })
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = path;
+        Ok(false)
+    }
+}
+
+/// Removes the current primary and backup, returning whether either existed.
+/// In browsers, also prevents automatic migration from older editions.
+///
+/// # Errors
+/// Rejects invalid paths and reports failures to inspect or change storage.
 pub fn erase_save_game(path: impl AsRef<Path>) -> Result<bool, SaveError> {
     let path = path.as_ref();
     validate_save_path(path)?;
@@ -801,10 +843,24 @@ pub fn erase_save_game(path: impl AsRef<Path>) -> Result<bool, SaveError> {
             path: path.display().to_string(),
             source,
         })?;
+        // Record intent first. If storage is full, leave both copies intact.
+        storage
+            .set_item(&browser_deletion_key(path), "1")
+            .map_err(|error| SaveError::Write {
+                path: path.display().to_string(),
+                source: browser_storage_error("record save deletion", error),
+            })?;
         let mut removed = false;
         for artifact in [path.to_path_buf(), save_backup_path(path)] {
             let key = browser_save_storage_key(&artifact);
-            if storage.get_item(&key).ok().flatten().is_some() {
+            if storage
+                .get_item(&key)
+                .map_err(|error| SaveError::Read {
+                    path: artifact.display().to_string(),
+                    source: browser_storage_error("inspect browser save", error),
+                })?
+                .is_some()
+            {
                 storage
                     .remove_item(&key)
                     .map_err(|error| SaveError::Write {

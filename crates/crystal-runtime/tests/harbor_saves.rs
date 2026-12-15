@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use crystal_assets::{AssetRoot, northstar_friend};
-use crystal_core::save::{SaveModpackIdentity, write_save_game_for_modpack};
+use crystal_core::save::{self, SaveModpackIdentity, write_save_game_for_modpack};
 use crystal_core::state::{GameState, OverworldMemory};
 use crystal_core::systems::field_moves::{CANOE_ACTIVE_MEMORY, CANOE_ITEM};
 use crystal_core::world::collision;
@@ -274,6 +274,99 @@ fn daybreak_resumes_screen_door_morning_at_home_with_pending_audio() -> Result<(
 }
 
 #[test]
+#[ignore = "requires matching CRYSTAL_DAYBREAK_TARGET and CRYSTAL_BEACON_TARGET archives"]
+fn beacon_v7_imports_daybreak() -> Result<()> {
+    let (_, parent) = load("CRYSTAL_DAYBREAK_TARGET")?;
+    let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
+    let suffix = "+realtime-clock+player-customization";
+    let id = parent.modpack().id();
+    let standard = id.strip_suffix(suffix).unwrap_or(id);
+    let hosted = standard != id;
+    let (archive, content) = northstar_friend::DAYBREAK[usize::from(hosted)];
+    assert_eq!(parent.modpack().hash(), archive);
+    assert_eq!(parent.pack_identity().content_hash, content);
+    let edition = if hosted { suffix } else { "" };
+    assert_eq!(
+        target.modpack().id(),
+        format!("{standard}+northstar-current-v1+northstar-beacon-v7{edition}")
+    );
+
+    // Upgrade directly from the published desktop game, skipping Returning
+    // Current and every earlier Beacon edition.
+    let state = desktop_checkpoint(&parent)?;
+    let fixtures = env::var_os("NORTHSTAR_UPGRADE_FIXTURES").map(PathBuf::from);
+    let resumed = copy_music_checkpoint(
+        &parent,
+        assets,
+        target,
+        state,
+        "MUSIC_MN_SCREEN_DOOR",
+        fixtures,
+    )?;
+    check_desktop_resume(&resumed);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_BEACON_TARGET and a fresh NORTHSTAR_UPGRADE_FIXTURES directory"]
+fn desktop_code_update_keeps_the_existing_slot() -> Result<()> {
+    let (assets, runtime) = load("CRYSTAL_BEACON_TARGET")?;
+    let directory = PathBuf::from(
+        env::var_os("NORTHSTAR_UPGRADE_FIXTURES").context("missing NORTHSTAR_UPGRADE_FIXTURES")?,
+    );
+    fs::create_dir(&directory)?;
+    let slot = directory.join("beacon.crystalsave");
+    runtime.save_game(&slot, desktop_checkpoint(&runtime)?)?;
+    let checkpoint = fs::read(&slot)?;
+    assert!(crystal_runtime::prepare_runtime_save_slot(
+        &runtime,
+        &slot,
+        |_| { panic!("a code-only update must use the existing slot") }
+    )?);
+    let resumed = RuntimeGameShell::resume_from_save(assets, runtime, &slot)?;
+    check_desktop_resume(&resumed);
+    assert_eq!(fs::read(&slot)?, checkpoint);
+    assert_eq!(fs::read(save::save_backup_path(&slot))?, checkpoint);
+    Ok(())
+}
+
+fn desktop_checkpoint(parent: &CrystalRuntime) -> Result<GameState> {
+    // Keep the completed Gear callback and an earned badge with a real party.
+    let (mut state, _) = parent.data().start_overworld_session_at_runtime_tile(
+        "MnWinonaHome1F",
+        TilePosition::new(6, 5),
+        &parent.audio().music_ids(),
+    )?;
+    state.money = 605;
+    for flag in [
+        "EVENT_MN_STARTER_RECEIVED",
+        "EVENT_MN_WINONA_CYNDAQUIL",
+        "EVENT_MN_GYM_1_DEFEATED",
+    ] {
+        state.flags.set_event_flag(flag, true)?;
+    }
+    state.badges.johto[0] = true;
+    state.flags.set_engine_flag(
+        crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[0],
+        true,
+    )?;
+    let partner = parent
+        .data()
+        .create_pokemon("POUCHID", 12, Default::default())?;
+    assert!(state.storage.party.add_pokemon(partner));
+    state.sync_party_from_storage();
+    Ok(state)
+}
+
+fn check_desktop_resume(resumed: &RuntimeGameShell) {
+    let room = resumed.session().overworld();
+    assert_eq!(room.map.name, "MnWinonaHome1F");
+    assert_eq!(room.player.tile, TilePosition::new(6, 5));
+    assert_eq!(resumed.session().state().money, 605);
+    assert!(resumed.session().state().badges.johto[0]);
+}
+
+#[test]
 #[ignore = "requires matching CRYSTAL_CURRENT_TARGET and CRYSTAL_BEACON_TARGET archives"]
 fn beacon_preserves_current_checkpoints_and_pending_music() -> Result<()> {
     let (_, parent) = load("CRYSTAL_CURRENT_TARGET")?;
@@ -378,7 +471,14 @@ fn resume_open_workshop(
         .apply_map_setup_callbacks(&mut state, &mut room, map, "MAPSETUP_CONTINUE")?;
     assert_eq!(state.map_block_overrides[map][&(7, 3)], 7);
     state.script_runtime.control_events.clear();
-    let resumed = copy_music_checkpoint(&parent, assets, target, state, "MUSIC_MN_COLD_STORAGE")?;
+    let resumed = copy_music_checkpoint(
+        &parent,
+        assets,
+        target,
+        state,
+        "MUSIC_MN_COLD_STORAGE",
+        None,
+    )?;
     let room = resumed.session().overworld();
     assert_eq!(room.map.name, map);
     assert_eq!(room.player.tile, tile);
@@ -561,7 +661,7 @@ fn resume_music_checkpoint(
             state.flags.set_event_flag(flag, true)?;
         }
     }
-    copy_music_checkpoint(parent, assets, target, state, music)?;
+    copy_music_checkpoint(parent, assets, target, state, music, None)?;
     Ok(())
 }
 
@@ -571,6 +671,7 @@ fn copy_music_checkpoint(
     target: CrystalRuntime,
     mut state: GameState,
     music: &str,
+    fixtures: Option<PathBuf>,
 ) -> Result<RuntimeGameShell> {
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let root = env::temp_dir().join(format!("music-{}-{nonce}", std::process::id()));
@@ -605,6 +706,15 @@ fn copy_music_checkpoint(
     let resumed = RuntimeGameShell::resume_from_save(assets, target, &destination)?;
     assert_eq!(resumed.current_music_id(), Some(music));
     assert_eq!(fs::read(&previous)?, before);
+    assert_eq!(fs::read(save::save_backup_path(&previous))?, before);
+    assert_eq!(fs::read(save::save_backup_path(&destination))?, current);
+    if let Some(directory) = fixtures {
+        // Installer smokes seed only the source. The relaunched desktop client
+        // must produce the verified target bytes itself in the real new slot.
+        fs::create_dir(&directory)?;
+        fs::write(directory.join("daybreak.crystalsave"), before)?;
+        fs::write(directory.join("beacon.crystalsave"), current)?;
+    }
     Ok(resumed)
 }
 

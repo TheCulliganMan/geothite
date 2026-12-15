@@ -14,8 +14,10 @@ from desktop import replace_outputs, sha256
 
 PUBLIC = bytes.fromhex("930d10b22be07279833860323829f49ff79bd8100b18cc21f09197263a710ff7")
 PACK = "core-modular.crystalpack"
-# Save slots include this digest. Certify migration before changing the baseline.
-SAVE_COMPATIBLE_PACK = "985a403e8eb1d9b39dd7a6dcad6101525f07d7bfe01a5c60a9aeb2e00127d85b"
+# The raw archive selects the desktop save slot. Only promote a release after
+# checking the exact previous and new packs with the runtime migration test.
+RELEASE = json.loads(Path(__file__).with_name("northstar-release.json").read_text())
+SAVE_COMPATIBLE_PACK = RELEASE["raw"]
 FILES = {
     "windows": ["Northstar.exe", PACK],
     "linux": ["Northstar", PACK],
@@ -123,6 +125,8 @@ def stage_release(source, destination, staging, version):
 def publish(source, destination, key, version):
     if not 1_000_000_000 <= version < 10_000_000_000:
         raise ValueError("Use the ten-digit NORTHSTAR_RELEASE compiled into the game")
+    if version != RELEASE["version"] or version <= RELEASE["previousVersion"]:
+        raise ValueError("NORTHSTAR_RELEASE must match the new release and advance the previous version")
     public = openssl("pkey", "-in", key, "-pubout", "-outform", "DER")
     if public[-32:] != PUBLIC:
         raise ValueError("Key does not match the installed Northstar clients")

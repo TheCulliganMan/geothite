@@ -58,6 +58,7 @@ class SigningTests(unittest.TestCase):
             (self.source / names[0]).write_bytes(client)
             (self.destination / (platform + ".signed")).write_bytes(b"previous")
         fixtures = patch.multiple(updates, PUBLIC=self.public.read_bytes()[-32:],
+                                  RELEASE={"version": VERSION, "previousVersion": VERSION - 1},
                                   SAVE_COMPATIBLE_PACK=updates.sha256(self.source / updates.PACK))
         fixtures.start()
         self.addCleanup(fixtures.stop)
@@ -116,6 +117,11 @@ class SigningTests(unittest.TestCase):
     def test_changed_pack_keeps_previous_manifests(self):
         (self.source / updates.FILES["macos"][1]).write_bytes(b"different pack")
         self.assert_rejected("save identity")
+
+    def test_reused_or_unapproved_version_is_rejected(self):
+        for version, previous in [(VERSION, VERSION), (VERSION + 1, VERSION - 1)]:
+            with patch.dict(updates.RELEASE, version=version, previousVersion=previous):
+                self.assert_rejected("advance the previous version")
 
     def test_final_signature_failure_preserves_previous_release(self):
         openssl = updates.openssl

@@ -154,13 +154,13 @@ test('staging hides missing downloads and preserves a verified set on checksum f
   assert.equal(read('Northstar-Windows.exe'), 'Geothite-0.1.0-windows-x64.exe');
 });
 
-test('the 2D distribution keeps the requested save slot for old renderer links', t => {
+test('a production release always uses 2D and preserves the requested save slot', t => {
   const root = mkdtempSync(join(tmpdir(), 'northstar-pixels-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync(process.execPath, [
     fileURLToPath(new URL('../tools/stage-northstar-pages.mjs', import.meta.url)),
     root, root, fileURLToPath(new URL('./index.html', import.meta.url)),
-  ], { env: { ...process.env, CRYSTAL_NORTHSTAR_2D: '1' } });
+  ], { env: { ...process.env, CRYSTAL_NORTHSTAR_RELEASE: '1', CRYSTAL_NORTHSTAR_2D: '0' } });
   const shell = readFileSync(join(root, 'index.html.next'), 'utf8');
   const player = readFileSync(join(root, 'player.html.next'), 'utf8');
   assert.match(shell, /data-pixels-only/);

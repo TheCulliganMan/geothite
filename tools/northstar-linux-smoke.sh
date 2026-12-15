@@ -2,6 +2,8 @@
 # Use only checksum-verified installers. The client receives no inputs and
 # stays at startup, with all installs, saves and updates in temporary homes.
 set -euo pipefail
+tools=$(cd "$(dirname "$0")" && pwd)
+build_home=$HOME
 current=$(realpath "${1:?current .run}")
 previous=$(realpath "${2:?older .run}")
 version=${3:?expected release number}
@@ -54,13 +56,13 @@ root="$XDG_DATA_HOME/geothite"
 next="$root/northstar-updates/$version"
 shortcut="$XDG_DATA_HOME/northstar/Northstar"
 mkdir -p "$root/saves"
-printf 'isolated update check\n' > "$root/saves/fixture.crystalsave"
-cp "$root/saves/fixture.crystalsave" "$root/saves/fixture.crystalsave.bak"
-sha256sum "$root"/saves/* > saves.sha256
 sh "$previous"
 grep -Fx "Exec=\"$shortcut\"" "$XDG_DATA_HOME/applications/northstar.desktop"
 "$shortcut" --check-installation > previous.log
-grep -F "Save: $root/saves/" previous.log
+"$fresh/Northstar" --check-installation > upgraded.log
+HOME="$build_home" bash "$tools/northstar-upgrade-saves.sh" \
+    "$root/saves" "$work/expected" previous.log upgraded.log
+sha256sum "$root"/saves/* > saves.sha256
 sha256sum "$shortcut" > shortcut.sha256
 test ! -e "$next"
 
@@ -78,7 +80,8 @@ test "$(readlink "/proc/$pid/exe")" = "$shortcut"
 stop
 cmp "$fresh/Northstar" "$next/Northstar"
 cmp "$fresh/core-modular.crystalpack" "$next/core-modular.crystalpack"
-sha256sum -c shortcut.sha256
+sha256sum -c saves.sha256 shortcut.sha256
+test "$(find "$root/saves" -type f | wc -l)" -eq 2
 
 # A second launch from the same Steam target must exec the verified version.
 "$shortcut" > relaunch.log 2>&1 &
@@ -91,7 +94,8 @@ for _ in {1..60}; do
         xdotool getwindowgeometry "$window" | grep -Fx '  Geometry: 1280x800'; then
         sleep 5
         kill -0 "$pid"
-        sha256sum -c saves.sha256 shortcut.sha256
+        sha256sum -c shortcut.sha256
+        diff -qr "$work/expected" "$root/saves"
         echo "Linux installer launched signed update $version from the original Steam target"
         exit 0
     fi

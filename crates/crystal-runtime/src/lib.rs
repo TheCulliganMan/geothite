@@ -17,7 +17,7 @@ mod room_save_migration;
 mod save_compatibility;
 pub use save_compatibility::{
     CompatibleSaveSource, SAVE_COMPATIBILITY_FILE, SAVE_COMPATIBILITY_MANIFEST,
-    compatible_save_sources, prepare_runtime_save_slot,
+    compatible_save_sources, prepare_runtime_save_slot, read_runtime_save_import,
 };
 mod gym_review_save_migration;
 pub use gym_review_save_migration::migrate_gym_review_save;

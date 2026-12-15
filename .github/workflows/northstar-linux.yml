@@ -23,12 +23,12 @@ permissions:
 jobs:
   install:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: tools
+      - uses: Swatinem/rust-cache@v2
       - name: Fetch and verify both public installers
         env:
           EXPECTED: ${{ inputs.sha256 }}
@@ -42,7 +42,7 @@ jobs:
           site=https://geothite.ryanculligan.com
           package=Northstar-Linux-x86_64.run
           curl -fsS --retry 3 "$site/downloads/$package" -o current.run
-          curl -fsS --retry 3 "$site/pokedex/releases/$OLD/$package" -o previous.run
+          curl -fsS --retry 3 "$site/downloads/releases/$OLD/$package" -o previous.run
           echo "$EXPECTED  current.run" | sha256sum -c -
           echo "$PREVIOUS  previous.run" | sha256sum -c -
       - name: Verify automatic download and relaunch at Steam Deck resolution

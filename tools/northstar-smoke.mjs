@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { chromium } from 'playwright';
 import { attachGameBridge, continueBrowserSave, observe, press as pressButton } from './browser-title.mjs';
+import { waitForNorthstarPlayer } from './browser-deployment-smoke.mjs';
 
 const base = new URL('/', process.argv[2] || 'http://127.0.0.1:3047');
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname));
@@ -15,17 +16,7 @@ const browser = await chromium.launch({
 });
 
 async function game(page) {
-  const frame = await (await page.waitForSelector('iframe[data-section=play]')).contentFrame();
-  // Cold WASM compilation plus software rendering can take several minutes on a
-  // busy development host. Poll the readiness flag independently of rendering.
-  await frame.waitForFunction(() => document.querySelector('#loading')?.hidden ||
-    document.querySelector('#startup-error')?.open, null, { timeout: 280000, polling: 250 });
-  assert.equal(await frame.locator('#startup-error[open]').count(), 0, await frame.locator('#startup-error').textContent());
-  const pixelsOnly = process.argv.includes('--2d');
-  assert.equal(await frame.locator('body').getAttribute('data-view'), pixelsOnly ? '2d' : '3d');
-  assert.equal(page.url(), new URL(pixelsOnly ? '/#play/2d' : '/#play', base).href);
-  assert.equal(frame.url(), new URL('/player.html?multiplayer=off' + (pixelsOnly ? '&view=2d' : ''), base).href);
-  if (pixelsOnly) assert.equal(await frame.locator('#view-navigation a').count(), 0);
+  const frame = await waitForNorthstarPlayer(page, base, process.argv.includes('--2d'));
   await attachGameBridge(frame);
   return frame;
 }

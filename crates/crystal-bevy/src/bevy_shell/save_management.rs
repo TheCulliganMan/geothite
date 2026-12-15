@@ -69,7 +69,7 @@ fn apply_save_management(
         keys.reset_all();
         let Some((action, bytes)) = bridge.pending.take() else { return; };
         let result = (|| -> Result<serde_json::Value> {
-            use crystal_core::save::{read_save_game_for_modpack, read_save_game_bytes_for_modpack, encode_save_game_bytes, erase_save_game};
+            use crystal_core::save::{read_save_game_for_modpack, encode_save_game_bytes, erase_save_game};
             let path = runtime.quick_save_path.clone().context("No save slot is available.")?;
             let can_save = customization_can_edit(&mut runtime, multiplayer.as_deref(), true)
                 .unwrap_or(false);
@@ -97,13 +97,12 @@ fn apply_save_management(
                     Ok(serde_json::json!({"message": "Saved progress is ready.", "save": summary(save.state())}))
                 }
                 "inspect" | "import" => {
-                    let save = read_save_game_bytes_for_modpack(&bytes, "shared.crystalsave", runtime.shell.runtime().modpack(), &runtime.shell.runtime().pack_identity().content_hash)
+                    let state = crystal_runtime::read_runtime_save_import(runtime.shell.runtime(), &bytes)
                         .context("This save is damaged or belongs to a different game pack.")?;
-                    runtime.shell.runtime().validate_save_state_for_runtime_pack(save.state())?;
-                    let preview = summary(save.state());
+                    let preview = summary(&state);
                     if action == "import" {
                         anyhow::ensure!(can_replace, "Return to the title screen or overworld and finish online interactions before restoring.");
-                        runtime.shell.runtime().save_game(&path, save.into_state())?;
+                        runtime.shell.runtime().save_game(&path, state)?;
                         // Prevent the old live session from autosaving over the import before reload.
                         runtime.quick_save_path = None;
                     }

@@ -32,13 +32,14 @@ permissions:
 jobs:
   install:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-        if: inputs.native_run
+        if: inputs.native_run || inputs.upgrade_from
         with:
           persist-credentials: false
-          sparse-checkout: tools
+      - uses: Swatinem/rust-cache@v2
+        if: inputs.upgrade_from && !inputs.native_run
       - name: Check source of native binaries
         if: inputs.native_run
         env:
@@ -68,7 +69,7 @@ jobs:
           if [[ -n "$BUILD" ]]; then
             pack=/core-modular.browser.crystalpack
             if [[ "$STAGED" == true ]]; then
-              pack="/pokedex/releases/pack-$EXPECTED/core-modular.crystalpack"
+              pack="/downloads/updates/$EXPECTED"
             fi
             curl -fsSL --retry 3 "https://geothite.ryanculligan.com$pack" -o game.pack
             echo "$EXPECTED  game.pack" | shasum -a 256 -c -
@@ -98,18 +99,21 @@ jobs:
           set -euo pipefail
           [[ "$OLD" =~ ^northstar-[a-z0-9-]+$ && "$PREVIOUS" =~ ^[0-9a-f]{64}$ && "$VERSION" =~ ^[0-9]{10}$ ]]
           cd "$RUNNER_TEMP"
-          curl -fsS --retry 3 "https://geothite.ryanculligan.com/pokedex/releases/$OLD/Northstar-macOS.pkg" -o prior.pkg
+          curl -fsS --retry 3 "https://geothite.ryanculligan.com/downloads/releases/$OLD/Northstar-macOS.pkg" -o prior.pkg
           echo "$PREVIOUS  prior.pkg" | shasum -a 256 -c -
           pkgutil --expand-full prior.pkg prior
           old=$(find "$PWD/prior" -type d -name Northstar.app -print -quit)
           test -n "$old"
           codesign --verify --strict "$old"
+          build_home=$HOME
           export HOME="$RUNNER_TEMP/upgrade-home"
           root="$HOME/Library/Application Support/Geothite"
           next="$root/northstar-updates/$VERSION"
           mkdir -p "$root/saves"
-          printf 'isolated update check\n' > "$root/saves/fixture.crystalsave"
-          cp "$root/saves/fixture.crystalsave" "$root/saves/fixture.crystalsave.bak"
+          "$old/Contents/MacOS/Northstar" --check-installation > previous.log
+          /Applications/Northstar.app/Contents/MacOS/Northstar --check-installation > upgraded.log
+          HOME="$build_home" bash "$GITHUB_WORKSPACE/tools/northstar-upgrade-saves.sh" \
+            "$root/saves" "$RUNNER_TEMP/expected" previous.log upgraded.log
           shasum -a 256 "$root"/saves/* > saves.sha256
           launch() {
             "$old/Contents/MacOS/Northstar" > "$1.log" 2>&1 &
@@ -134,13 +138,15 @@ jobs:
           codesign --verify --strict "$next/Northstar.app"
           diff -qr /Applications/Northstar.app "$next/Northstar.app"
           "$next/Northstar.app/Contents/MacOS/Northstar" --check-installation | grep -Fx "Northstar release: $VERSION"
+          shasum -a 256 -c saves.sha256
+          test "$(find "$root/saves" -type f | wc -l)" -eq 2
           launch relaunch
           for i in {1..60}; do
             if lsof -a -p "$pid" -d txt -Fn | grep -Fx "n$next/Northstar.app/Contents/MacOS/Northstar" >/dev/null; then
               echo "Previous app launched signed update $VERSION"
               sleep 5
               kill -0 "$pid"
-              shasum -a 256 -c saves.sha256
+              diff -qr "$RUNNER_TEMP/expected" "$root/saves"
               exit 0
             fi
             sleep 1

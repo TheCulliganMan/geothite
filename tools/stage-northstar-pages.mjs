@@ -10,7 +10,10 @@ stageIcons(output);
 // A previously versioned player must keep its own renderer and worker hashes.
 // Bring its original two-line loading logo up to date from the current template.
 let html = readFileSync(player, 'utf8');
-const pixelsOnly = process.env.CRYSTAL_NORTHSTAR_2D === '1';
+// Public Northstar releases always use the classic renderer. The separate
+// preview flag lets a local build exercise the same routes without signing.
+const pixelsOnly = process.env.CRYSTAL_NORTHSTAR_RELEASE === '1' ||
+  process.env.CRYSTAL_NORTHSTAR_2D === '1';
 if (pixelsOnly) {
   html = html.replace('<html lang="en">', '<html lang="en" data-pixels-only>')
     .replace('/view-navigation.css"', '/view-navigation.css?v=20261213-pixels"')

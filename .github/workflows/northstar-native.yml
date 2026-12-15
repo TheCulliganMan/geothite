@@ -8,6 +8,7 @@ on:
         type: string
       pack_sha256:
         description: SHA-256 of the raw pack to check against the Linux build
+        required: true
         type: string
       staged_pack:
         description: Check the Linux build against the staged hash-addressed pack
@@ -23,6 +24,38 @@ env:
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
   CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
 jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the release and prepare the pinned Rust target
+        env:
+          EXPECTED: ${{ inputs.pack_sha256 }}
+        run: |
+          jq -e --arg raw "$EXPECTED" --arg version "$NORTHSTAR_RELEASE" \
+            '.raw == $raw and (.version | tostring) == $version and .version > .previousVersion' tools/northstar-release.json
+          rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Build only the 2D WebGL client and Rust synthesizer
+        run: |
+          df -h .
+          if [[ -d target ]]; then du -sh target; fi
+          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
+          cargo build --locked --profile web-release --target wasm32-unknown-unknown \
+            -p crystal-bevy --bin crystal-bevy --no-default-features --features fullscreen-scaling
+          cargo rustc --locked --profile web-release --target wasm32-unknown-unknown \
+            -p crystal-audio --lib --crate-type cdylib --features browser-synth
+      - uses: actions/upload-artifact@v4
+        with:
+          name: northstar-2d-wasm
+          path: |
+            target/wasm32-unknown-unknown/web-release/crystal-bevy.wasm
+            target/wasm32-unknown-unknown/web-release/crystal_audio.wasm
+          if-no-files-found: error
+          retention-days: 2
   native:
     strategy:
       fail-fast: false
@@ -88,7 +121,7 @@ jobs:
           [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
           pack=/core-modular.browser.crystalpack
           if [[ "$STAGED" == true ]]; then
-            pack="/pokedex/releases/pack-$EXPECTED/core-modular.crystalpack"
+            pack="/downloads/updates/$EXPECTED"
           fi
           cd "$RUNNER_TEMP"
           export HOME="$RUNNER_TEMP/build-home" XDG_DATA_HOME="$RUNNER_TEMP/build-data"
@@ -107,6 +140,30 @@ jobs:
           cargo test -j 4 --locked --release --target ${{ matrix.target }} -p crystal-bevy --lib \
             --no-default-features --features standalone,fullscreen-scaling \
             -- --ignored desktop_settings_preserve_and_validate_backups
+      - name: Certify the desktop save transition before packaging
+        if: runner.os == 'Linux' && inputs.pack_sha256
+        env:
+          EXPECTED: ${{ inputs.pack_sha256 }}
+          CRYSTAL_BEACON_TARGET: ${{ runner.temp }}/core-modular.crystalpack
+          CRYSTAL_DAYBREAK_TARGET: ${{ runner.temp }}/previous.crystalpack
+          NORTHSTAR_UPGRADE_FIXTURES: ${{ runner.temp }}/upgrade-fixtures
+          RUST_MIN_STACK: '67108864'
+        run: |
+          set -euo pipefail
+          PREVIOUS=$(jq -er .previousPack tools/northstar-release.json)
+          [[ "$PREVIOUS" =~ ^[0-9a-f]{64}$ && "$EXPECTED" == "$(jq -er .raw tools/northstar-release.json)" ]]
+          if [[ "$PREVIOUS" == "$EXPECTED" ]]; then
+            check=desktop_code_update_keeps_the_existing_slot
+          else
+            check=beacon_v7_imports_daybreak
+            curl -fsS --retry 3 "https://geothite.ryanculligan.com/downloads/updates/$PREVIOUS" -o "$CRYSTAL_DAYBREAK_TARGET"
+            echo "$PREVIOUS  $CRYSTAL_DAYBREAK_TARGET" | sha256sum -c -
+          fi
+          df -h .
+          du -sh target
+          df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
+          cargo test --locked -p crystal-runtime --test harbor_saves "$check" -- --ignored --exact
+          test -s "$NORTHSTAR_UPGRADE_FIXTURES/beacon.crystalsave"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}

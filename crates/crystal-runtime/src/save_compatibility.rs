@@ -393,8 +393,75 @@ pub fn prepare_runtime_save_slot(
         }
         return Ok(true);
     }
-    let Some(metadata) = runtime_compatibility(runtime)? else {
+    if save::save_slot_was_deleted(destination)? {
         return Ok(false);
+    }
+    let Some(metadata) = migration_policy(runtime)? else {
+        return Ok(false);
+    };
+    for source in &metadata.sources {
+        let path = previous_path(source);
+        if path == destination {
+            continue;
+        }
+        let Some(selected) = read_pair(&path, |bytes| {
+            read_prior_checkpoint(runtime, &metadata, source, bytes)
+        }) else {
+            // A player who deleted an upgraded slot must not get an even older
+            // checkpoint back when the next edition first opens.
+            if save::save_slot_was_deleted(&path)? {
+                break;
+            }
+            continue;
+        };
+        save::write_new_compatible_save(
+            destination,
+            selected.state,
+            runtime.modpack(),
+            &runtime.pack_identity().content_hash,
+        )?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// Validates an imported save without opening or changing any save slot.
+///
+/// Accepts current saves and the same approved earlier checkpoints as Continue.
+/// The returned state has been migrated and validated against the current pack.
+///
+/// # Errors
+/// Rejects damaged saves, unknown or mismatched pack identities, invalid release
+/// metadata and checkpoints that cannot safely migrate.
+pub fn read_runtime_save_import(runtime: &CrystalRuntime, bytes: &[u8]) -> Result<GameState> {
+    match save::read_save_game_bytes_for_modpack(
+        bytes,
+        "shared.crystalsave",
+        runtime.modpack(),
+        &runtime.pack_identity().content_hash,
+    ) {
+        Ok(saved) => {
+            runtime.validate_save_state_for_runtime_pack(saved.state())?;
+            Ok(saved.into_state())
+        }
+        Err(save::SaveError::ModpackIdMismatch { actual, .. }) => {
+            // Only an earlier ID can select a migration. Its archive and content
+            // hashes must still match the exact authorized pair.
+            let metadata = migration_policy(runtime)?.context("no approved prior editions")?;
+            let source = metadata
+                .sources
+                .iter()
+                .find(|source| source.modpack_id == actual)
+                .context("save belongs to an unsupported edition")?;
+            read_prior_checkpoint(runtime, &metadata, source, bytes)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn migration_policy(runtime: &CrystalRuntime) -> Result<Option<Compatibility>> {
+    let Some(metadata) = runtime_compatibility(runtime)? else {
+        return Ok(None);
     };
     if let Some(policy) = &metadata.gym_reentry {
         policy.validate_arrivals(runtime.data())?;
@@ -408,106 +475,94 @@ pub fn prepare_runtime_save_slot(
     if let Some(policy) = &metadata.cave_audit_reentry {
         cave_audit_save_migration::validate_arrivals(policy, runtime.data())?;
     }
-    for source in &metadata.sources {
-        let path = previous_path(source);
-        if path == destination {
-            continue;
-        }
-        let identity = SaveModpackIdentity::new(&source.modpack_id, &source.modpack_hash)?;
-        let Some(selected) = read_pair(&path, |bytes| {
-            let saved = save::read_save_game_bytes_for_modpack(
-                bytes,
-                path.display().to_string(),
-                &identity,
-                &source.content_hash,
-            )?;
-            // Consecutive score updates can preserve the original script state.
-            // Earlier gameplay revisions still require their own migrations.
-            if northstar_journey_save_migration::is_audio_only_parent(
-                runtime.modpack().id(),
-                source,
-            ) {
-                runtime.validate_save_state_for_runtime_pack(saved.state())?;
-                return Ok(saved.into_state());
-            }
-            let mut upgraded =
-                upgrade_source_checkpoint(saved.into_state(), &metadata, source, runtime.data())?;
-            if runtime.modpack().id().split('+').any(|part| {
-                matches!(
-                    part,
-                    "northstar-battles-v1" | crystal_assets::lakelight::MANIFEST
-                ) || (part == crystal_assets::northstar_friend::MANIFEST
-                    && runtime
-                        .data()
-                        .pokemon
-                        .get("HISSIP")
-                        .is_some_and(|species| species.type2 == "WATER"))
-            }) {
-                northstar_battles_save_migration::update_turtles(&mut upgraded);
-            }
-            let journey_parent = northstar_journey_save_migration::is_direct_parent(source);
-            let repaired_drill = northstar_journey_save_migration::already_has_drill_repair(source);
-            if !dex_order_save_migration::preserves_fair_layout(source)
-                && !cave_audit_save_migration::is_direct_parent(source)
-                && !journey_parent
-                && !repaired_drill
-            {
-                fair_save_migration::reconcile(
-                    &mut upgraded,
-                    runtime.data(),
-                    &metadata.fair_layouts,
-                    source,
-                )?;
-            }
-            if !repaired_drill && let Some(policy) = &metadata.cave_audit_reentry {
-                cave_audit_save_migration::reenter(
-                    policy,
-                    &mut upgraded,
-                    runtime.data(),
-                    journey_parent.then_some(northstar_journey_save_migration::DRILL_ROOM),
-                )?;
-            }
-            if northstar_journey_save_migration::is_treasure_release(runtime.modpack().id()) {
-                northstar_treasure_save_migration::reconcile(runtime.data(), &mut upgraded)?;
-            }
-            if runtime
-                .modpack()
-                .id()
-                .split('+')
-                .any(|id| id == crystal_assets::northstar_friend::MANIFEST)
-            {
-                northstar_friend_save_migration::reconcile(runtime.data(), &mut upgraded)?;
-            }
-            // Trainer approaches and bridge positions have changed. Let the
-            // next tile callback rebuild them from earned wins and switches.
-            northstar_journey_save_migration::reenter_changed_gyms(
-                &metadata,
-                runtime.modpack().id(),
-                &source.modpack_id,
-                &mut upgraded,
-            )?;
-            if runtime
-                .modpack()
-                .id()
-                .split('+')
-                .any(|id| id == crystal_assets::northstar_friend::CURRENT)
-            {
-                northstar_current_save_migration::check_landing(runtime.data(), &mut upgraded)?;
-            }
-            runtime.validate_save_state_for_runtime_pack(&upgraded)?;
-            Ok(upgraded)
-        }) else {
-            continue;
-        };
-        save::write_new_compatible_save(
-            destination,
-            selected.state,
-            runtime.modpack(),
-            &runtime.pack_identity().content_hash,
-        )?;
-        return Ok(true);
+    Ok(Some(metadata))
+}
+
+fn read_prior_checkpoint(
+    runtime: &CrystalRuntime,
+    metadata: &Compatibility,
+    source: &CompatibleSaveSource,
+    bytes: &[u8],
+) -> Result<GameState> {
+    let identity = SaveModpackIdentity::new(&source.modpack_id, &source.modpack_hash)?;
+    let saved = save::read_save_game_bytes_for_modpack(
+        bytes,
+        "prior checkpoint",
+        &identity,
+        &source.content_hash,
+    )?;
+    // Consecutive score updates can preserve the original script state.
+    // Earlier gameplay revisions still require their own migrations.
+    if northstar_journey_save_migration::is_audio_only_parent(runtime.modpack().id(), source) {
+        runtime.validate_save_state_for_runtime_pack(saved.state())?;
+        return Ok(saved.into_state());
     }
-    Ok(false)
+    let mut upgraded =
+        upgrade_source_checkpoint(saved.into_state(), metadata, source, runtime.data())?;
+    if runtime.modpack().id().split('+').any(|part| {
+        matches!(
+            part,
+            "northstar-battles-v1" | crystal_assets::lakelight::MANIFEST
+        ) || (part == crystal_assets::northstar_friend::MANIFEST
+            && runtime
+                .data()
+                .pokemon
+                .get("HISSIP")
+                .is_some_and(|species| species.type2 == "WATER"))
+    }) {
+        northstar_battles_save_migration::update_turtles(&mut upgraded);
+    }
+    let journey_parent = northstar_journey_save_migration::is_direct_parent(source);
+    let repaired_drill = northstar_journey_save_migration::already_has_drill_repair(source);
+    if !dex_order_save_migration::preserves_fair_layout(source)
+        && !cave_audit_save_migration::is_direct_parent(source)
+        && !journey_parent
+        && !repaired_drill
+    {
+        fair_save_migration::reconcile(
+            &mut upgraded,
+            runtime.data(),
+            &metadata.fair_layouts,
+            source,
+        )?;
+    }
+    if !repaired_drill && let Some(policy) = &metadata.cave_audit_reentry {
+        cave_audit_save_migration::reenter(
+            policy,
+            &mut upgraded,
+            runtime.data(),
+            journey_parent.then_some(northstar_journey_save_migration::DRILL_ROOM),
+        )?;
+    }
+    if northstar_journey_save_migration::is_treasure_release(runtime.modpack().id()) {
+        northstar_treasure_save_migration::reconcile(runtime.data(), &mut upgraded)?;
+    }
+    if runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|id| id == crystal_assets::northstar_friend::MANIFEST)
+    {
+        northstar_friend_save_migration::reconcile(runtime.data(), &mut upgraded)?;
+    }
+    // Trainer approaches and bridge positions have changed. Let the
+    // next tile callback rebuild them from earned wins and switches.
+    northstar_journey_save_migration::reenter_changed_gyms(
+        metadata,
+        runtime.modpack().id(),
+        &source.modpack_id,
+        &mut upgraded,
+    )?;
+    if runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|id| id == crystal_assets::northstar_friend::CURRENT)
+    {
+        northstar_current_save_migration::check_landing(runtime.data(), &mut upgraded)?;
+    }
+    runtime.validate_save_state_for_runtime_pack(&upgraded)?;
+    Ok(upgraded)
 }
 
 fn upgrade_source_checkpoint(

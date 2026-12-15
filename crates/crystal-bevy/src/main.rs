@@ -533,6 +533,7 @@ fn select_browser_save(
     // destination. Unknown older releases must never prevent New Game.
     if runtime.pack_identity().content_hash
         == "d13645cf90952b8be4211918093acb7cb158afd0082226227caed1602a6e5878"
+        && !crystal_core::save::save_slot_was_deleted(save_path)?
     {
         return Ok(select_legacy_northstar_save(runtime, save_path, player_id).unwrap_or(None));
     }
