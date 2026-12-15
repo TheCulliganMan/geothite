@@ -1,12 +1,12 @@
 {
-  "version": 2026121501,
-  "edition": "minnesota-beacon-fieldwork-v07",
-  "raw": "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",
-  "hosted": "dc1906bcdeda57fa2afcb2187e0bdfcc7a19104196aa71841c23b9c634eacdae",
-  "content": "6857c022d3d9b27b48a11f7a6f6ec13708de5dd0ef323710bbb886b781af8ea6",
-  "previousVersion": 2026121406,
-  "previousWindowsClient": "f47de7a7a1ac33ebe28f46b6bd788def8aaa39622ac84b617a4e756b5d7cd91f",
-  "previousPack": "985a403e8eb1d9b39dd7a6dcad6101525f07d7bfe01a5c60a9aeb2e00127d85b",
-  "previousRelease": "northstar-daybreak-desktop-20261214",
-  "previousChecksums": "5244fdb5894aac75bec63c29016e7a279642ba7109cac977571f5e8f60f914c5"
+  "version": 2026121502,
+  "edition": "minnesota-polish-v01",
+  "raw": "2aed5b550978cf0c2a2657e17e54557795cf832ea3d5e67e60b8c279b7658465",
+  "hosted": "76b35964f65275a9cb4635070f863c54e4f6ea55cf4d47e6a7457f7cc316b82c",
+  "content": "6a5c4fd95eef8b01004bd3e35263f9f6a8bccc79a4ceec60ae3d85c62af48f97",
+  "previousVersion": 2026121501,
+  "previousWindowsClient": "10666c3cf9939e16d4daccd499bf7c354b4f76a90149389dfce37c2b51e66a74",
+  "previousPack": "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",
+  "previousRelease": "northstar-beacon-2d-2026121501",
+  "previousChecksums": "a5893665beb40f7a762d8a9aa1a041c1aeb07171683070b8782c5913764a4a6f"
 }

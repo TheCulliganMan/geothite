@@ -24,14 +24,14 @@ for name in "$previous" "$previous.bak" "$current" "$current.bak"; do
     [[ ! -e "$saves/$name" && ! -L "$saves/$name" ]]
 done
 
-CRYSTAL_DAYBREAK_TARGET=$(sed -n 's/^Verified game pack: //p' "$old")
-CRYSTAL_BEACON_TARGET=$(sed -n 's/^Verified game pack: //p' "$new")
-[[ -f "$CRYSTAL_DAYBREAK_TARGET" && -f "$CRYSTAL_BEACON_TARGET" ]]
-export CRYSTAL_DAYBREAK_TARGET CRYSTAL_BEACON_TARGET NORTHSTAR_UPGRADE_FIXTURES="$expected"
+NORTHSTAR_PREVIOUS_PACK=$(sed -n 's/^Verified game pack: //p' "$old")
+CRYSTAL_POLISH_TARGET=$(sed -n 's/^Verified game pack: //p' "$new")
+[[ -f "$NORTHSTAR_PREVIOUS_PACK" && -f "$CRYSTAL_POLISH_TARGET" ]]
+export NORTHSTAR_PREVIOUS_PACK CRYSTAL_POLISH_TARGET NORTHSTAR_UPGRADE_FIXTURES="$expected"
 export RUST_MIN_STACK=67108864 CARGO_INCREMENTAL=0
-check=beacon_v7_imports_daybreak
+check=polish_imports_desktop_checkpoint
 if [[ "$previous" = "$current" ]]; then
-    cmp "$CRYSTAL_DAYBREAK_TARGET" "$CRYSTAL_BEACON_TARGET"
+    cmp "$NORTHSTAR_PREVIOUS_PACK" "$CRYSTAL_POLISH_TARGET"
     check=desktop_code_update_keeps_the_existing_slot
 fi
 cd "$(dirname "$0")/.."
@@ -42,11 +42,11 @@ cargo test --locked -p crystal-runtime --test harbor_saves "$check" -- --ignored
 
 # The Rust check validated both recovery copies and resumed the migrated save.
 # Compare both generations against these bytes after the real client relaunches.
-mv "$expected/beacon.crystalsave" "$expected/$current"
+mv "$expected/current.crystalsave" "$expected/$current"
 if [[ "$previous" = "$current" ]]; then
-    mv "$expected/beacon.crystalsave.bak" "$expected/$current.bak"
+    mv "$expected/current.crystalsave.bak" "$expected/$current.bak"
 else
-    mv "$expected/daybreak.crystalsave" "$expected/$previous"
+    mv "$expected/previous.crystalsave" "$expected/$previous"
     cp "$expected/$previous" "$expected/$previous.bak"
     cp "$expected/$current" "$expected/$current.bak"
 fi

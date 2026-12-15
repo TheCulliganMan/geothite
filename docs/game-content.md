@@ -98,19 +98,18 @@ release number and `pack_sha256`. Leave `staged_pack` off when
 `/downloads/updates/<raw SHA-256>` for a pending release. Both paths check the Linux
 installation and certify the save transition before packaging.
 
-For Beacon v7 the Linux job retrieves the Daybreak desktop pack by
-`previousPack` from `/downloads/updates/` and verifies its SHA-256. It creates
-an isolated Daybreak checkpoint with a party, a badge and a pending sound,
-imports it directly into Beacon and checks the full saved state, recovery
-copies and resume position. When the two pack digests match, the job instead
-checks that the existing slot survives a code update. To repeat the Daybreak
-check locally with the standard archives, run
+For the gameplay update, the Linux job retrieves the previous Beacon v7
+desktop archive by its signed digest. It imports an isolated checkpoint
+with a party, badge and pending sound and checks the complete saved state,
+recovery copies and resume position. A code-only update instead checks
+that the existing slot survives. To verify the desktop transition locally,
+use the standard archives.
 
 ```sh
-export CRYSTAL_DAYBREAK_TARGET="$PWD/content-packs/minnesota-daybreak-v01.crystalpack"
-export CRYSTAL_BEACON_TARGET="$PWD/content-packs/minnesota-beacon-fieldwork-v07.crystalpack"
+export NORTHSTAR_PREVIOUS_PACK="$PWD/content-packs/minnesota-beacon-fieldwork-v07.crystalpack"
+export CRYSTAL_POLISH_TARGET="$PWD/content-packs/minnesota-polish-v01.crystalpack"
 CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864 cargo test --locked -p crystal-runtime \
-  --test harbor_saves beacon_v7_imports_daybreak -- --ignored --exact
+  --test harbor_saves polish_imports_desktop_checkpoint -- --ignored --exact
 ```
 
 The native workflow also builds both Mac architectures and the x86-64 Linux
@@ -190,8 +189,8 @@ for the public Mac check.
 | `previous_sha256` | Matching installer digest in `/downloads/releases/<previousRelease>/SHA256SUMS.txt` |
 | `expected_version` | Ten-digit `version` from the plan |
 
-For Beacon v7, the previous update-capable desktop release is
-`northstar-daybreak-desktop-20261214`.
+The previous desktop release for this update is
+`northstar-beacon-2d-2026121501`.
 The jobs use the two installed packs to generate isolated fixtures. Only
 the old save and its backup exist before relaunch. Each job compares the
 updated files with the fresh install, launches the original target and

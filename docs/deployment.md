@@ -17,7 +17,7 @@ archive digests, desktop version and previous release. Prepare both read-only
 build inputs before starting.
 
 * **`game_content`** maps to the ignored `./content-packs` directory.
-  Build the standard and hosted [Beacon pair](game-content.md#northstar-beacon).
+  Build the [Minnesota gameplay update](game-content.md#minnesota-gameplay-update) from Beacon v7.
   Compose expects `<edition>.crystalpack` and `<edition>.hosted.crystalpack`.
   The server uses the standard archive to generate the hosted response.
   The second file supplies the reference bytes for verification.
@@ -225,7 +225,7 @@ screenshots in `target/deployment/`. WebKit uses an emulated viewport.
 
 ### Check save upgrades on the local candidate
 
-Use the hosted Beacon v6 and v7 archives to generate fixtures in a fresh
+Use the hosted Beacon v7 and Polish archives to generate fixtures in a fresh
 directory. The Rust test creates the final directory itself. The local-only
 browser check uses disposable profiles and title-screen controls to check
 automatic migration, recovery copies, storage failure, deletion and restore
@@ -235,8 +235,8 @@ from a file or link. Keep both fixtures out of the web root and Git.
 mkdir -p target/deployment
 fixtures="$(mktemp -d "$PWD/target/deployment/saves.XXXXXX")/browser"
 NORTHSTAR_BROWSER_SAVE_FIXTURES="$fixtures" \
-CRYSTAL_BEACON_V6="$PWD/content-packs/minnesota-beacon-score-v06.hosted.crystalpack" \
 CRYSTAL_BEACON_TARGET="$PWD/content-packs/minnesota-beacon-fieldwork-v07.hosted.crystalpack" \
+CRYSTAL_POLISH_TARGET="$PWD/content-packs/minnesota-polish-v01.hosted.crystalpack" \
 CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864 cargo test --locked -p crystal-runtime \
   --test browser_saves -- --ignored
 node tools/northstar-save-smoke.mjs http://127.0.0.1:3047 "$fixtures"

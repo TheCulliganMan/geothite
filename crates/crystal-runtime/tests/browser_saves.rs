@@ -11,6 +11,9 @@ use crystal_core::save::{self, SaveModpackIdentity};
 use crystal_core::world::map::TilePosition;
 use crystal_runtime::CrystalRuntime;
 
+const PREVIOUS: &str = "previous.crystalsave";
+const CURRENT: &str = "current.crystalsave";
+
 fn hosted_runtime(variable: &str) -> Result<CrystalRuntime> {
     let path = PathBuf::from(env::var_os(variable).with_context(|| format!("missing {variable}"))?);
     let assets = AssetRoot::new(path.parent().context("pack directory")?);
@@ -35,21 +38,32 @@ impl Drop for TemporarySlots {
 }
 
 #[test]
-#[ignore = "requires hosted CRYSTAL_BEACON_V6 and CRYSTAL_BEACON_TARGET archives"]
+#[ignore = "requires hosted CRYSTAL_BEACON_TARGET and CRYSTAL_POLISH_TARGET archives"]
 fn browser_import_matches_automatic_migration_and_rejects_unsafe_checkpoints() -> Result<()> {
-    let parent = hosted_runtime("CRYSTAL_BEACON_V6")?;
-    let target = hosted_runtime("CRYSTAL_BEACON_TARGET")?;
-    assert!(target.modpack().id().contains("+northstar-beacon-v7+"));
+    let parent = hosted_runtime("CRYSTAL_BEACON_TARGET")?;
+    let target = hosted_runtime("CRYSTAL_POLISH_TARGET")?;
+    assert!(
+        parent
+            .modpack()
+            .id()
+            .ends_with("+northstar-beacon-v7+realtime-clock+player-customization")
+    );
+    assert!(
+        target.modpack().id().ends_with(
+            "+northstar-beacon-v7+northstar-polish-v1+realtime-clock+player-customization"
+        )
+    );
     let sources = crystal_runtime::compatible_save_sources(&target)?;
     assert_eq!(parent.modpack().id(), sources[0].modpack_id);
-    assert!(parent.modpack().id().contains("+northstar-beacon-v6+"));
+    assert_eq!(parent.modpack().hash(), sources[0].modpack_hash);
+    assert_eq!(parent.pack_identity().content_hash, sources[0].content_hash);
 
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let root = env::temp_dir().join(format!("browser-saves-{}-{nonce}", std::process::id()));
     fs::create_dir(&root)?;
     let slots = TemporarySlots(root);
-    let previous = slots.0.join("v6.crystalsave");
-    let current = slots.0.join("v7.crystalsave");
+    let previous = slots.0.join(PREVIOUS);
+    let current = slots.0.join(CURRENT);
     let invalid = slots.0.join("invalid.crystalsave");
     let (mut checkpoint, _) = parent.data().start_overworld_session_at_runtime_tile(
         "MnWinonaHome1F",
@@ -111,8 +125,8 @@ fn browser_import_matches_automatic_migration_and_rejects_unsafe_checkpoints() -
     if let Some(directory) = env::var_os("NORTHSTAR_BROWSER_SAVE_FIXTURES") {
         let directory = PathBuf::from(directory);
         fs::create_dir(&directory)?;
-        fs::write(directory.join("v6.crystalsave"), original)?;
-        fs::write(directory.join("v7.crystalsave"), expected)?;
+        fs::write(directory.join(PREVIOUS), original)?;
+        fs::write(directory.join(CURRENT), expected)?;
     }
     Ok(())
 }

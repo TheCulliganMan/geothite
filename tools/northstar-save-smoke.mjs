@@ -1,4 +1,4 @@
-// Local Beacon upgrade check. Use fresh, disposable profiles and title-screen
+// Local Beacon v7 to Polish upgrade check. Use disposable profiles and title-screen
 // save controls only. No controller input or access to an existing browser.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -11,8 +11,9 @@ const [url, fixtures] = process.argv.slice(2);
 assert.ok(url && fixtures, 'usage: node tools/northstar-save-smoke.mjs LOCAL_URL FIXTURE_DIRECTORY');
 const base = new URL('/', url);
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname), 'Requires a local candidate');
-const previous = await readFile(join(fixtures, 'v6.crystalsave'));
-const expected = await readFile(join(fixtures, 'v7.crystalsave'));
+const previousPath = join(fixtures, 'previous.crystalsave');
+const previous = await readFile(previousPath);
+const expected = await readFile(join(fixtures, 'current.crystalsave'));
 const browser = await chromium.launch({
   channel: process.env.NORTHSTAR_CHROME || undefined,
   headless: true,
@@ -72,10 +73,11 @@ async function check(useLink) {
     const response = await page.request.get(new URL('/v1/status', base).href, { maxRedirects: 0 });
     assert.ok(response.ok(), 'Expected local Rust server status');
     const { modpacks } = await response.json();
-    const packs = modpacks.filter(pack => pack.id.endsWith('+northstar-beacon-v7+realtime-clock+player-customization'));
-    assert.equal(packs.length, 1, 'Expected a single hosted Beacon v7 campaign');
+    const packs = modpacks.filter(pack => pack.id.endsWith(
+      '+northstar-beacon-v7+northstar-polish-v1+realtime-clock+player-customization'));
+    assert.equal(packs.length, 1, 'Expected a single hosted Polish campaign');
     const key = 'crystal.save.v1.saves/' + packs[0].id + '-local.crystalsave';
-    const oldKey = key.replace('+northstar-beacon-v7+', '+northstar-beacon-v6+');
+    const oldKey = key.replace('+northstar-polish-v1+', '+');
     const assertCopies = async present => {
       const unchanged = await page.evaluate(({ oldKey, key, before, after }) =>
         ['', '.bak'].every(suffix => localStorage.getItem(oldKey + suffix) === before
@@ -107,7 +109,7 @@ async function check(useLink) {
       await confirmRestart(frame, 'Delete & restart');
       await assertCopies(false);
       await frame.click('#quick-saves');
-      await frame.locator('#save-import:enabled').setInputFiles(join(fixtures, 'v6.crystalsave'));
+      await frame.locator('#save-import:enabled').setInputFiles(previousPath);
     }
     await frame.locator('#save-games-dialog [data-confirm]:enabled').waitFor({ state: 'visible' });
     assert.match(await frame.textContent('#save-confirmation-message'), /^Restore .+ \(ID \d+\)\?/);
@@ -115,8 +117,8 @@ async function check(useLink) {
     await confirmRestart(frame, 'Restore & restart');
     await assertCopies(true);
     assert.deepEqual(errors, []);
-    console.log(useLink ? 'Beacon v6 link restored in a fresh profile' :
-      'Automatic migration, failed deletion at quota, retry, reload and Beacon v6 file restore passed');
+    console.log(useLink ? 'Beacon v7 link restored in a fresh profile' :
+      'Automatic migration, failed deletion at quota, retry, reload and Beacon v7 file restore passed');
   } finally {
     await context.close();
   }

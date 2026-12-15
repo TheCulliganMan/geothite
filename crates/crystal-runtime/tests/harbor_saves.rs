@@ -274,25 +274,37 @@ fn daybreak_resumes_screen_door_morning_at_home_with_pending_audio() -> Result<(
 }
 
 #[test]
-#[ignore = "requires matching CRYSTAL_DAYBREAK_TARGET and CRYSTAL_BEACON_TARGET archives"]
-fn beacon_v7_imports_daybreak() -> Result<()> {
-    let (_, parent) = load("CRYSTAL_DAYBREAK_TARGET")?;
-    let (assets, target) = load("CRYSTAL_BEACON_TARGET")?;
+#[ignore = "requires matching NORTHSTAR_PREVIOUS_PACK and CRYSTAL_POLISH_TARGET archives"]
+fn polish_imports_desktop_checkpoint() -> Result<()> {
+    let (_, parent) = load("NORTHSTAR_PREVIOUS_PACK")?;
+    let (assets, target) = load("CRYSTAL_POLISH_TARGET")?;
     let suffix = "+realtime-clock+player-customization";
     let id = parent.modpack().id();
     let standard = id.strip_suffix(suffix).unwrap_or(id);
     let hosted = standard != id;
-    let (archive, content) = northstar_friend::DAYBREAK[usize::from(hosted)];
+    // The signed desktop line can skip the browser's intermediate editions.
+    // Verify both the archived bytes and the exact campaign lineage.
+    let (source, beacon) = match standard.rsplit('+').next() {
+        Some("northstar-daybreak-v1") => (
+            northstar_friend::DAYBREAK,
+            format!(
+                "{standard}+{}+{}",
+                northstar_friend::CURRENT,
+                northstar_friend::BEACON
+            ),
+        ),
+        Some(northstar_friend::BEACON) => (northstar_friend::BEACON_V7_PAIR, standard.to_owned()),
+        _ => anyhow::bail!("unrecognized prior desktop campaign"),
+    };
+    let (archive, content) = source[usize::from(hosted)];
     assert_eq!(parent.modpack().hash(), archive);
     assert_eq!(parent.pack_identity().content_hash, content);
     let edition = if hosted { suffix } else { "" };
     assert_eq!(
         target.modpack().id(),
-        format!("{standard}+northstar-current-v1+northstar-beacon-v7{edition}")
+        format!("{beacon}+{}{edition}", northstar_friend::POLISH)
     );
 
-    // Upgrade directly from the published desktop game, skipping Returning
-    // Current and every earlier Beacon edition.
     let state = desktop_checkpoint(&parent)?;
     let fixtures = env::var_os("NORTHSTAR_UPGRADE_FIXTURES").map(PathBuf::from);
     let resumed = copy_music_checkpoint(
@@ -308,14 +320,14 @@ fn beacon_v7_imports_daybreak() -> Result<()> {
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_BEACON_TARGET and a fresh NORTHSTAR_UPGRADE_FIXTURES directory"]
+#[ignore = "requires CRYSTAL_POLISH_TARGET and a fresh NORTHSTAR_UPGRADE_FIXTURES directory"]
 fn desktop_code_update_keeps_the_existing_slot() -> Result<()> {
-    let (assets, runtime) = load("CRYSTAL_BEACON_TARGET")?;
+    let (assets, runtime) = load("CRYSTAL_POLISH_TARGET")?;
     let directory = PathBuf::from(
         env::var_os("NORTHSTAR_UPGRADE_FIXTURES").context("missing NORTHSTAR_UPGRADE_FIXTURES")?,
     );
     fs::create_dir(&directory)?;
-    let slot = directory.join("beacon.crystalsave");
+    let slot = directory.join("current.crystalsave");
     runtime.save_game(&slot, desktop_checkpoint(&runtime)?)?;
     let checkpoint = fs::read(&slot)?;
     assert!(crystal_runtime::prepare_runtime_save_slot(
@@ -721,8 +733,8 @@ fn copy_music_checkpoint(
         // Installer smokes seed only the source. The relaunched desktop client
         // must produce the verified target bytes itself in the real new slot.
         fs::create_dir(&directory)?;
-        fs::write(directory.join("daybreak.crystalsave"), before)?;
-        fs::write(directory.join("beacon.crystalsave"), current)?;
+        fs::write(directory.join("previous.crystalsave"), before)?;
+        fs::write(directory.join("current.crystalsave"), current)?;
     }
     Ok(resumed)
 }

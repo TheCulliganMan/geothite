@@ -99,10 +99,10 @@ if ($update.files[0] -cne $newDigest) { throw 'Windows client differs from the s
 Get-NorthstarDownload "updates/$newDigest" "$cache\Northstar.exe" $newDigest
 Get-NorthstarDownload "updates/$($release.raw)" "$cache\core-modular.crystalpack" $release.raw
 
-$env:CRYSTAL_DAYBREAK_TARGET = "$work\previous\core-modular.crystalpack"
-$env:CRYSTAL_BEACON_TARGET = "$work\current\core-modular.crystalpack"
+$env:NORTHSTAR_PREVIOUS_PACK = "$work\previous\core-modular.crystalpack"
+$env:CRYSTAL_POLISH_TARGET = "$work\current\core-modular.crystalpack"
 $env:NORTHSTAR_UPGRADE_FIXTURES = "$work\fixtures"
-$check = if ($previous -eq $current) { 'desktop_code_update_keeps_the_existing_slot' } else { 'beacon_v7_imports_daybreak' }
+$check = if ($previous -eq $current) { 'desktop_code_update_keeps_the_existing_slot' } else { 'polish_imports_desktop_checkpoint' }
 & 'C:\Program Files\Git\usr\bin\df.exe' -h .
 if (Test-Path -LiteralPath 'target') { & 'C:\Program Files\Git\usr\bin\du.exe' -sh target }
 $volume = Get-PSDrive -Name (Get-Location).Drive.Name
@@ -112,8 +112,8 @@ if ($volume.Free -lt $size * 0.15 -or ($size -ge 500GB -and $volume.Free -lt 100
 }
 cargo test --locked -p crystal-runtime --test harbor_saves $check -- --ignored --exact
 if ($LASTEXITCODE -ne 0) { throw 'Desktop save certification failed.' }
-$target = "$work\fixtures\beacon.crystalsave"
-$source = if ($previous -eq $current) { $target } else { "$work\fixtures\daybreak.crystalsave" }
+$target = "$work\fixtures\current.crystalsave"
+$source = if ($previous -eq $current) { $target } else { "$work\fixtures\previous.crystalsave" }
 foreach ($suffix in @('', '.bak')) { [IO.File]::Copy($source, "$previous$suffix", $false) }
 
 # Only normal startup checks the Ed25519 signature and launches the newer

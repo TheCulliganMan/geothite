@@ -144,8 +144,8 @@ jobs:
         if: runner.os == 'Linux' && inputs.pack_sha256
         env:
           EXPECTED: ${{ inputs.pack_sha256 }}
-          CRYSTAL_BEACON_TARGET: ${{ runner.temp }}/core-modular.crystalpack
-          CRYSTAL_DAYBREAK_TARGET: ${{ runner.temp }}/previous.crystalpack
+          CRYSTAL_POLISH_TARGET: ${{ runner.temp }}/core-modular.crystalpack
+          NORTHSTAR_PREVIOUS_PACK: ${{ runner.temp }}/previous.crystalpack
           NORTHSTAR_UPGRADE_FIXTURES: ${{ runner.temp }}/upgrade-fixtures
           RUST_MIN_STACK: '67108864'
         run: |
@@ -155,15 +155,15 @@ jobs:
           if [[ "$PREVIOUS" == "$EXPECTED" ]]; then
             check=desktop_code_update_keeps_the_existing_slot
           else
-            check=beacon_v7_imports_daybreak
-            curl -fsS --retry 3 "https://geothite.ryanculligan.com/downloads/updates/$PREVIOUS" -o "$CRYSTAL_DAYBREAK_TARGET"
-            echo "$PREVIOUS  $CRYSTAL_DAYBREAK_TARGET" | sha256sum -c -
+            check=polish_imports_desktop_checkpoint
+            curl -fsS --retry 3 "https://geothite.ryanculligan.com/downloads/updates/$PREVIOUS" -o "$NORTHSTAR_PREVIOUS_PACK"
+            echo "$PREVIOUS  $NORTHSTAR_PREVIOUS_PACK" | sha256sum -c -
           fi
           df -h .
           du -sh target
           df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
           cargo test --locked -p crystal-runtime --test harbor_saves "$check" -- --ignored --exact
-          test -s "$NORTHSTAR_UPGRADE_FIXTURES/beacon.crystalsave"
+          test -s "$NORTHSTAR_UPGRADE_FIXTURES/current.crystalsave"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
