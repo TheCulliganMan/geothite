@@ -64,15 +64,24 @@ impl Windows {
         name: &'static str,
         images: &mut Assets<Image>,
     ) -> (Sprite, Transform) {
-        let width = name.len() * 6 + 11;
+        let width = name.len() * 6 + 24;
         let handle = self.speakers.entry(name).or_insert_with(|| {
+            let (trim, face) = match name {
+                "MOM" | "JOSIE" | "NURSE" => ([255, 164, 137], [81, 42, 63]),
+                "REED" | "CASEY" | "WARDEN" => (GOLD, [70, 47, 55]),
+                "FERN" | "FLINT" | "VEIL" | "HALDEN" => ([204, 183, 255], [53, 43, 85]),
+                "TAMARACK" | "AIDE" | "GUIDE" => (MINT, [17, 65, 67]),
+                _ => (FOAM, NIGHT),
+            };
             let mut tab = Panel::new(width, 14);
             tab.rect(0, 2, width, 12, INK);
             tab.rect(2, 0, width - 4, 14, INK);
-            tab.rect(2, 2, width - 4, 12, NIGHT);
-            tab.rect(3, 1, width - 6, 1, MINT);
-            tab.rect(2, 3, 1, 10, PINE);
-            tab.label(6, 4, name, PAPER);
+            tab.rect(2, 2, width - 4, 12, face);
+            tab.rect(3, 1, width - 6, 1, trim);
+            tab.rect(13, 4, 1, 7, trim);
+            tab.rect(width - 4, 5, 1, 5, trim);
+            star(&mut tab, 7, 7, trim);
+            tab.label(17, 4, name, PAPER);
             tab.texture(images, &mut None)
         });
         let tiles = width as f32 / 8.0;

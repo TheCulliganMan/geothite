@@ -2,8 +2,9 @@
 use super::outfits::Stride;
 use super::{Design, heads, outfits};
 
+/// The three drawings in a walking bank. Right-facing profiles mirror left.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Facing {
+pub enum Facing {
     Front,
     Back,
     Profile,
@@ -35,7 +36,7 @@ fn mix(base: u32, tint: u32, weight: u32) -> u32 {
     color
 }
 
-fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
+pub(super) fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
     let mut colors = [[0; 4]; 128];
     let mut paint = |ink: u8, color: u32| {
         let [_, r, g, b] = color.to_be_bytes();

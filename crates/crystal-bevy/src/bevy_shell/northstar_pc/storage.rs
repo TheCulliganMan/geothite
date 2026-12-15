@@ -6,7 +6,7 @@ use crystal_core::models::{MAX_BOX_MONS, MAX_PC_BOXES, PARTY_SIZE};
 use crystal_runtime::RuntimeShellSnapshot;
 
 use super::art;
-use crate::bevy_shell::battle_panel::{CORAL, GOLD, LAKE, MINT, NIGHT, PAPER, Panel};
+use crate::bevy_shell::battle_panel::{CORAL, GOLD, Ink, LAKE, MINT, NIGHT, PAPER, Panel};
 use crate::bevy_shell::{
     self as ui, BevyRuntimeShell, FieldCommandMarker, PLAYFIELD_LEFT, PLAYFIELD_TOP,
     PokemonSpriteSide, RenderedTilesetArt, SOURCE_TILE_SIZE, TILE_SIZE, VisiblePcPokemonInfo,
@@ -46,6 +46,16 @@ pub(in crate::bevy_shell) fn roster(
         format!("{} {count}/{MAX_BOX_MONS}", art::name(&pc_box.name, 8))
     };
     let mut p = art::heading(title, &status);
+    let (tray, trim) = if list.party {
+        (LAKE, MINT)
+    } else {
+        match pc_box.index % 4 {
+            0 => ([24, 75, 83], [130, 226, 194]),
+            1 => ([69, 57, 105], [217, 184, 239]),
+            2 => ([105, 56, 60], [255, 178, 126]),
+            _ => ([38, 67, 111], [169, 220, 247]),
+        }
+    };
     art::card(&mut p, 72, 18, 86, 89, PAPER);
     ensure!(
         list.scroll <= list.selected && list.selected < list.scroll + 5,
@@ -78,7 +88,12 @@ pub(in crate::bevy_shell) fn roster(
                 art::row(&mut p, 75, 38 + i * 16, 80, 16, label, i == action);
             }
         }
-    } else {
+    } else if shell.pc_transfer_sequence.is_some()
+        || shell.pc_release_sequence.is_some()
+        || shell.bill_pc_move_save.is_some()
+    {
+        // A transfer can retain the old names after the slot array changes.
+        // Never place a new occupant's icon beside an old occupant's name.
         for index in list.scroll..(list.scroll + 5).min(count + 1) {
             let end = if moving { "AT END" } else { "CANCEL" };
             let label = list.names.get(index).copied().unwrap_or(end);
@@ -89,6 +104,31 @@ pub(in crate::bevy_shell) fn roster(
             }
         }
         art::scroll(&mut p, 22, 80, list.scroll, 5, count + 1);
+    } else {
+        // Down advances to the next slot. Fill each column top to bottom,
+        // preserving the existing left/right box controls.
+        let capacity = if list.party { PARTY_SIZE } else { MAX_BOX_MONS };
+        let rows = if list.party { 3 } else { 5 };
+        p.rect(72, 16, 86, 93, NIGHT);
+        p.rect(73, 17, 84, 91, tray);
+        for i in 0..capacity {
+            let (x, y) = if list.party {
+                (84 + i / rows * 42, 24 + i % rows * 29)
+            } else {
+                (75 + i / rows * 20, 18 + i % rows * 18)
+            };
+            let selected = i == list.selected && i < count;
+            let mon = if list.party {
+                s.party.slots.get(i).map(|slot| &slot.pokemon)
+            } else {
+                pc_box.slots.get(i).map(|slot| &slot.pokemon)
+            };
+            let icon = mon
+                .and_then(|mon| ui::battle_party_icon_frames(s, mon, art, root, images).ok())
+                .and_then(|frames| images.get(&frames[0].handle))
+                .and_then(|image| image.data.as_deref());
+            cell(&mut p, x, y, trim, selected, icon, i < count);
+        }
     }
 
     if let Some(info) = list.info {
@@ -97,18 +137,24 @@ pub(in crate::bevy_shell) fn roster(
         } else {
             ui::canonical_species_display_name(&info.species_id)
         };
-        art::card(&mut p, 2, 79, 68, 28, NIGHT);
-        p.label(6, 83, &art::name(&species, 10), PAPER);
+        art::card(&mut p, 2, 77, 68, 32, tray);
+        let name = if list.selected == count {
+            if moving { "AT END" } else { "CANCEL" }
+        } else {
+            list.names[list.selected]
+        };
+        p.label(6, 80, &art::name(name, 10), GOLD);
+        p.label(6, 89, &art::name(&species, 10), PAPER);
         if !info.is_egg {
             let level = format!("LV{} {}", info.level, info.gender.unwrap_or(' '));
-            p.label(6, 95, &level, MINT);
+            p.label(6, 98, &level, MINT);
             if info.is_shiny {
                 northstar_window::star(&mut p, 8, 24, GOLD);
             }
             if let Some(item) = info.held_item.as_ref()
                 && let Some(entry) = s.items.iter().find(|entry| entry.item_id == *item)
             {
-                northstar_shop::item_icon(&mut p, entry, 54, 93);
+                northstar_shop::item_icon(&mut p, entry, 54, 96);
             }
         }
         // Both views use the transparent, palette-correct front. Keep the model
@@ -133,15 +179,20 @@ pub(in crate::bevy_shell) fn roster(
             },
             Transform::from_xyz(
                 PLAYFIELD_LEFT + 36. * scale,
-                PLAYFIELD_TOP - 78. * scale + size.y / 2.,
+                PLAYFIELD_TOP - 77. * scale + size.y / 2.,
                 4.2,
             ),
             menu_pokemon::Portrait,
             FieldCommandMarker,
         ));
-    } else if count == 0 {
-        art::card(&mut p, 4, 80, 64, 18, NIGHT);
-        p.label(21, 85, "EMPTY", GOLD);
+    } else if list.selected == count {
+        let end = if moving { "AT END" } else { "CANCEL" };
+        art::card(&mut p, 3, 79, 67, 28, tray);
+        p.title(16, 90, end, GOLD);
+        if count == 0 {
+            art::card(&mut p, 4, 40, 64, 18, NIGHT);
+            p.label(21, 45, "EMPTY", GOLD);
+        }
     }
     p.rect(0, 110, 160, 1, GOLD);
     let prompt = list
@@ -180,6 +231,40 @@ pub(in crate::bevy_shell) fn roster(
         }
     }
     art::fullscreen(p, commands, art, images, 4.)
+}
+
+fn cell(
+    panel: &mut Panel,
+    x: usize,
+    y: usize,
+    trim: Ink,
+    selected: bool,
+    icon: Option<&[u8]>,
+    occupied: bool,
+) {
+    let rim = if selected { GOLD } else { NIGHT };
+    panel.rect(x, y + 1, 19, 16, rim);
+    panel.rect(x + 1, y, 17, 18, rim);
+    if !occupied {
+        panel.rect(x + 8, y + 8, 3, 2, LAKE);
+        return;
+    }
+    panel.rect(x + 1, y + 1, 17, 16, if selected { PAPER } else { trim });
+    if let Some(rgba) = icon {
+        for (i, &[r, g, b, a]) in rgba.as_chunks::<4>().0.iter().take(256).enumerate() {
+            if a != 0 {
+                panel.rect(x + 2 + i % 16, y + 1 + i / 16, 1, 1, [r, g, b]);
+            }
+        }
+    } else {
+        panel.label(x + 7, y + 5, "?", NIGHT);
+    }
+    if selected {
+        for corner in [x, x + 15] {
+            panel.rect(corner, y, 4, 2, GOLD);
+            panel.rect(corner, y + 16, 4, 2, GOLD);
+        }
+    }
 }
 
 pub(in crate::bevy_shell) fn boxes(

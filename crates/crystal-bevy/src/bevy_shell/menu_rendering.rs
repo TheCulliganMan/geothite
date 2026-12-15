@@ -6081,18 +6081,23 @@ fn render_playfield(
             ..default()
         };
         let scene = terminal_battle_scene.as_deref().unwrap_or(&snapshot);
-        if minnesota_map_active(scene) {
-            canvas.image = minnesota_battle_backdrop::render(scene)
-                .texture(&mut images, &mut tileset_art.battle_panels.canvas);
+        let motion = if minnesota_map_active(scene) {
+            let (panel, motion) = minnesota_battle_backdrop::render(scene);
+            canvas.image = panel.texture(&mut images, &mut tileset_art.battle_panels.canvas);
+            motion
         } else {
             tileset_art.battle_panels.canvas = None;
-        }
-        commands.spawn((
+            None
+        };
+        let mut backdrop = commands.spawn((
             canvas,
             Transform::from_xyz(0.0, 0.0, 2.7),
             BattleCommandMarker,
             FixedBattleCanvasMarker,
         ));
+        if let Some(water) = motion {
+            backdrop.insert(water);
+        }
     }
 
     let Some(map) = snapshot
@@ -7097,6 +7102,8 @@ fn render_playfield(
             if let Some(track) = &railway {
                 track.paint(data, &mut transition_tiles, effective_time_of_day);
             }
+            let beacon = rendered.building_pixels.evening(&render_sources, data);
+            rendered.water_motion.bind(&field_slots, &transition_tiles, beacon, data);
         }
         base
     };
@@ -7578,6 +7585,16 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                 let frame = poses.standing.clone();
                 let walking_frame = object_walking_frame(poses, &object.spritemovedata);
                 let animated = walking_frame.is_some();
+                // Keep the second authored pose for fixed creature actors
+                // without giving their scripted slides a walking cycle.
+                let alternate = if !animated
+                    && snapshot.overworld.map_name.starts_with("Mn")
+                    && field_life::creature(&model_source_id).is_some()
+                {
+                    poses.walking.clone()
+                } else {
+                    None
+                };
                 #[cfg(feature = "voxel-view")]
                 let directional_frames = [
                     Direction::Down,
@@ -7794,7 +7811,7 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                     model_palette,
                     above_priority: objects_above_priority.contains(&index),
                     standing: frame.handle.clone(),
-                    walking: walking_frame.as_ref().map(|frame| frame.handle.clone()),
+                    walking: walking_frame.or(alternate).map(|frame| frame.handle),
                     strides,
                     mirror_walking: matches!(direction, Direction::Up | Direction::Down),
                     animated,

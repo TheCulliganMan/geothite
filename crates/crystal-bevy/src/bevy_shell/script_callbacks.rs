@@ -580,6 +580,7 @@ fn sync_visible_object_sprites(
     runtime_shell: Res<BevyRuntimeShell>,
     mut rendered: ResMut<RenderedViewport>,
     mut objects: Query<(&VisibleObjectSprite, &mut Sprite)>,
+    mut life: field_life::Presentation,
 ) {
     let walking_phase = (runtime_shell.object_walk_frame_ticks > 0
         && runtime_shell.object_walk_stride)
@@ -602,8 +603,9 @@ fn sync_visible_object_sprites(
                         && movement.hold_frames_remaining % 2 == 0)
             });
     rendered.object_sprite_walking = Some(walking_phase);
+    let scene = life.scene(&runtime_shell, &rendered);
     for (frames, mut sprite) in &mut objects {
-        if !frames.animated {
+        if !frames.animated && frames.strides.is_none() && frames.walking.is_none() {
             continue;
         }
         let object_is_moving = frames.object_identifier.as_ref().is_some_and(|object_id| {
@@ -643,7 +645,7 @@ fn sync_visible_object_sprites(
             })
         });
         let scripted_action = walking_phase && object_is_moving && autonomous_phase.is_none();
-        let action_frame = !scripted_standing
+        let action_frame = frames.animated && !scripted_standing
             && autonomous_phase.map_or(scripted_action, object_walk_uses_action_frame);
         let next = if action_frame {
             frames.walking.as_ref().unwrap_or(&frames.standing)
@@ -658,6 +660,7 @@ fn sync_visible_object_sprites(
             );
         let (next, flip_x) =
             player_field::stride(next, flip_x, frames.strides.as_ref(), frames.world_facing);
+        let next = life.image(&scene, frames, next, object_is_moving);
         if sprite.flip_x != flip_x {
             sprite.flip_x = flip_x;
         }

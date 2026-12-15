@@ -20,8 +20,13 @@ Johto and Kanto keep their original water-travel requirements.
 
 In 3D, the red canoe has a cedar interior, ash trim and a bladed paddle.
 The trainer sits on the center bench. Both hands follow the paddle through
-the pull and recovery. Reduced motion keeps the paddle at rest and hides
-the wake. The classic view uses the existing directional sprites.
+the pull and recovery.
+
+In classic 2D, each movement step drives a six-pose stroke with a brief lift
+of the hull, spray at the blade and a wake trailing the stern. The wake
+clears for casting and portages. Custom replacement sheets keep their own
+poses. Reflections continue to move when the canoe stops. Reduced motion
+keeps the paddle at rest and hides the wake.
 These changes work with canoe-equipped packs and require no new save.
 
 St. Paul's existing `MnStPaulAnglerHouse` becomes the canoe shop. Its owner at

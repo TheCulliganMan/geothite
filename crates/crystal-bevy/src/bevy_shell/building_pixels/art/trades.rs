@@ -43,7 +43,7 @@ impl Sprite {
         // The large maritime cooperative has a projecting glazed pilot house.
         if self.h > 128 {
             let x = self.w / 2;
-            for floor in 0..4 {
+            for floor in 0..3 {
                 let top = y + 5 + floor * 25;
                 self.rect(x - 22, top, 45, 25, LINE);
                 self.rect(x - 21, top + 1, 43, 23, p[1]);
@@ -52,6 +52,7 @@ impl Sprite {
                 }
                 self.courses(x - 24, top + 21, 49, &[LINE, IVORY[4], CEDAR[3], BEAM]);
             }
+            self.freighter();
             // Brass anchor over the pilot house.
             self.rect(x - 10, y - 18, 21, 22, LINE);
             self.rect(x - 9, y - 17, 19, 20, p[1]);

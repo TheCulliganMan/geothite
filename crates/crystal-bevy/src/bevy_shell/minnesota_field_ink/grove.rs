@@ -6,6 +6,102 @@ use super::landscape;
 
 type Tree = [&'static [u8; 16]; 16];
 
+const BIRCH: Tree = [
+    b"......333.......",
+    b"....3311133.....",
+    b"...310111113....",
+    b"...3111021133...",
+    b"..31111112223...",
+    b"...3112122223...",
+    b"..311121122223..",
+    b"..312221212223..",
+    b"...3211222233...",
+    b"....3330233.....",
+    b".....33003......",
+    b"......3203......",
+    b"......3003......",
+    b"......3023......",
+    b"......3003......",
+    b".....333333.....",
+];
+
+const WHITE_PINE: Tree = [
+    b"......333.......",
+    b".....31113......",
+    b"...33111223.....",
+    b"....33222233....",
+    b".....311133.....",
+    b"...331122233....",
+    b"..31112222233...",
+    b"...333211333....",
+    b"....31112233....",
+    b"..33112222233...",
+    b".31112222222233.",
+    b"..333322233333..",
+    b"......3223......",
+    b"......3223......",
+    b"......3223......",
+    b".....333333.....",
+];
+
+// The full forest block on these sheets is permanently solid. Preserve lone
+// interaction trees, signs, ledges and the mixed shoreline drawings.
+pub(super) fn northwoods(source: &super::ResolvedRenderSource<'_>) -> Option<landscape::Light> {
+    if !matches!(
+        source.map.map_name.as_str(),
+        "MnLeechLake" | "MnLakeItasca" | "MnMilleLacs" | "MnBrainerd" | "MnGrandMarais"
+            | "MnDetroitLakes" | "MnR14C00R00"
+    ) {
+        return None;
+    }
+    let cells = super::super::tileset_collision_tokens(source.tileset, 5)?;
+    if cells.len() != 4 || cells.iter().any(|token| token != "WALL") {
+        return None;
+    }
+    landscape::Light::for_time(&source.art_key.time_of_day)
+}
+
+pub(super) fn mixed_stand(
+    tile: &mut BattleTransitionTile,
+    [x, y]: [i32; 2],
+    light: landscape::Light,
+) {
+    let (col, row) = (x.div_euclid(4), y.div_euclid(4));
+    let (u, v) = (x.rem_euclid(4) * 8, y.rem_euclid(4) * 8);
+    tile.palette = light.illuminate([
+        [255, 243, 204],
+        [159, 210, 94],
+        [53, 138, 87],
+        [23, 74, 66],
+    ]);
+    tile.indices.fill(2);
+    let seed = landscape::variation(col, row);
+    // Two offset ranks, with a smaller silhouette in the gap behind them.
+    stamp(tile, [9 - u, 6 - v], &SPRUCE, 15, seed, [1, 2, 2, 3]);
+    for (i, (left, top)) in [(0, 0), (15, 0), (0, 15), (15, 15)].into_iter().enumerate() {
+        let pick = landscape::variation(2 * col + i as i32 % 2, 2 * row + i as i32 / 2);
+        let birch = cluster(col, row) || seed.is_multiple_of(5);
+        let (tree, inks) = match (birch, pick % 5) {
+            (true, 0..=2) | (false, 0) => (&BIRCH, [0, 1, 2, 3]),
+            (_, 1 | 3) => (&WHITE_PINE, [1, 1, 2, 3]),
+            _ => (&SPRUCE, [1, 2, 2, 3]),
+        };
+        let size = 15 + (pick % 3) as i32;
+        let dx = ((pick / 4) % (18 - size) as usize) as i32;
+        stamp(tile, [left + dx - u, top + 17 - size - v], tree, size, pick, inks);
+    }
+    // Ferns along the roots, with occasional light-catching fiddleheads.
+    if seed % 4 != 0 {
+        let side = if seed & 8 == 0 { 2 } else { 12 };
+        for (dx, dy, ink) in [(0, 1, 3), (1, 2, 1), (2, 3, 3), (2, 1, 1), (3, 2, 1), (4, 1, 0)] {
+            let (a, b) = (side + dx - u, 27 + dy - v);
+            if (0..8).contains(&a) && (0..8).contains(&b) {
+                tile.indices[(b * 8 + a) as usize] = ink;
+            }
+        }
+    }
+}
+
 const OAK: Tree = [
     b"......3333......",
     b"....33111133....",
@@ -209,7 +305,11 @@ pub(super) fn draw(
             let origin = [(col - gx) * 16 - left - dx, (row - gy) * 16 - top - dy];
             let (tree, inks) = if snowy {
                 (
-                    if seed & 2 == 0 { &SPRUCE } else { &FIR },
+                    match seed % 9 {
+                        0 => &BIRCH,
+                        1..=4 => &SPRUCE,
+                        _ => &FIR,
+                    },
                     [u8::from(cluster(col, row)), 1, 2, 3],
                 )
             } else {

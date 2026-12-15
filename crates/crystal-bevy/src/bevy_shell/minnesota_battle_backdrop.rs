@@ -1,5 +1,10 @@
 //! Classic Minnesota battle scenery, in native LCD pixels. The two footholds
 //! line up with the bottom edges of the 48 px back and 56 px front pictures.
+mod halls;
+mod water;
+use water::Water;
+pub(super) use water::animate;
+
 use crystal_core::world::encounters::TimeOfDay;
 use crystal_core::world::movement::MovementMode;
 use crystal_runtime::RuntimeShellSnapshot;
@@ -11,7 +16,7 @@ const WIDTH: i32 = 160;
 const HEIGHT: i32 = 144;
 type Ink = u32;
 
-pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> Panel {
+pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Water>) {
     let world = &snapshot.overworld;
     let name = &world.map_name;
     let map = snapshot.maps.iter().find(|map| map.map_name == *name);
@@ -23,9 +28,18 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> Panel {
                 .or_else(|| map.metadata.as_ref().map(|m| m.environment.as_str()))
         })
         .unwrap_or_default();
-    let mut scene = Scene(vec![[0; 4]; (WIDTH * HEIGHT) as usize]);
+    let mut scene = Scene::new(0);
+    let mut motion = None;
+    let doubles = snapshot
+        .battle
+        .as_ref()
+        .is_some_and(|battle| battle.is_double);
     if matches!(environment, "INDOOR" | "GATE" | "DUNGEON") || name.ends_with("Gym") {
-        scene.gym();
+        if name == "MnBrainerdGym" {
+            motion = Some(Water::boathouse(doubles));
+        } else if !halls::paint(&mut scene, name, doubles) {
+            scene.gym();
+        }
     } else if environment == "CAVE" || name.contains("Tunnel") {
         scene.cavern();
     } else {
@@ -59,22 +73,31 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> Panel {
         } else {
             Shore::Grass
         };
-        scene.outdoors(landscape, time.time_of_day, snowy, afloat || fishing);
-        let opponent_bank = if afloat || fishing { Shore::Water } else { shore };
-        if snapshot.battle.as_ref().is_some_and(|battle| battle.is_double) {
-            scene.foothold(119, 48, 44, opponent_bank);
+        let setting = Water::outdoor(
+            landscape,
+            time.time_of_day,
+            snowy,
+            afloat,
+            fishing,
+            shore,
+            doubles,
+        );
+        if setting.visible() {
+            motion = Some(setting);
         } else {
-            scene.foothold(124, 54, 36, opponent_bank);
+            setting.draw(&mut scene);
         }
-        let bank = if afloat { Shore::Water } else { shore };
-        scene.foothold(40, 93, 54, bank);
-        scene.foreground(bank);
-        scene.light(time.time_of_day);
     }
-    Panel {
-        width: WIDTH as usize,
-        pixels: scene.0.into_flattened(),
+    if let Some(water) = &motion {
+        water.draw(&mut scene);
     }
+    (
+        Panel {
+            width: WIDTH as usize,
+            pixels: scene.0.into_flattened(),
+        },
+        motion,
+    )
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -116,9 +139,47 @@ impl Landscape {
     }
 }
 
-struct Scene(Vec<[u8; 4]>);
+struct Scene(Vec<[u8; 4]>, i32);
+
+/// Paint a type-themed field vignette behind the summary portrait using
+/// the region's own scenery. These are illustrations, not encounter data.
+pub(super) fn habitat(lcd: &mut [u8], kind: &str, time: TimeOfDay) {
+    let landscape = match kind {
+        "GRASS" | "BUG" | "FAIRY" => Landscape::Pines,
+        "ELECTRIC" | "STEEL" => Landscape::TwinCities,
+        "WATER" | "FLYING" => Landscape::Superior,
+        "ICE" | "DRAGON" => Landscape::Kettle,
+        _ => Landscape::Prairie,
+    };
+    let mut s = Scene::new(0);
+    if matches!(kind, "GHOST" | "DARK" | "ROCK" | "POISON") {
+        s.cavern();
+    } else {
+        s.outdoors(landscape, time, kind == "ICE", kind == "WATER");
+        s.light(time);
+    }
+    for y in 0..58 {
+        for x in 0..160 {
+            let mut pixel = s.0[y * 160 + x];
+            let shade = (104_usize.saturating_sub(x)).min(16) as u16;
+            for (channel, base) in pixel.iter_mut().zip([17, 30, 56]) {
+                *channel = ((u16::from(*channel) * (20 - shade) + base * shade) / 20) as u8;
+            }
+            let start = ((y + 15) * 160 + x) * 4;
+            lcd[start..start + 4].copy_from_slice(&pixel);
+        }
+    }
+}
 
 impl Scene {
+    fn new(phase: i32) -> Self {
+        Self(vec![[0; 4]; (WIDTH * HEIGHT) as usize], phase)
+    }
+
+    fn drift(&self, row: i32) -> i32 {
+        const CREST: [i32; 12] = [0, 1, 2, 3, 3, 2, 1, 0, -1, -2, -2, -1];
+        CREST[(row + self.1).rem_euclid(12) as usize]
+    }
     fn span(&mut self, x: i32, y: i32, width: i32, ink: Ink) {
         if !(0..HEIGHT).contains(&y) || width <= 0 {
             return;
@@ -269,13 +330,14 @@ impl Scene {
             // Break up the reflection with irregular strips of blue water.
             let edge = (70 - (y - 40) * 3 + y * 17 % 13).max(0);
             self.span(0, y, edge, if y % 3 == 1 { 0x78bec0 } else { 0x529a9c });
-            self.span(96 - y * 7 % 10, y, 3 + y * 13 % 11, light);
+            self.span(96 - y * 7 % 10 + self.drift(y), y, 3 + y * 13 % 11, light);
             for i in 0..3 {
-                let x = (y * y + i * 57 + y * i * 13) % WIDTH;
+                let x = (y * y + i * 57 + y * i * 13) % WIDTH + self.drift(3 * i + y / 2);
                 self.span(x, y, 2 + x % 9, if i == 0 { 0xd0f2e3 } else { 0x89d5d3 });
             }
         }
         for (x, y) in [(12, 46), (70, 51), (78, 42), (57, 65), (8, 74)] {
+            let x = x + self.drift(y);
             self.span(x - 1, y, 3, light);
             self.span(x, y - 1, 1, light);
             self.span(x, y + 1, 1, light);
@@ -310,14 +372,18 @@ impl Scene {
                 self.span(x - drift, y, w + drift * 2, 0x5eb4c8);
                 self.span(x + 1 + drift, y, w - 4, 0xbbeef0);
                 self.span(x + 2 + drift, y, 3, 0xf3fff7);
-                self.span(x + w - 4, y, if y % 9 < 5 { 2 } else { 1 }, 0x81d8df);
+                let fall = (y - self.1 * 2).rem_euclid(8);
+                self.span(x + w - 4, y, if fall < 5 { 2 } else { 1 }, 0x81d8df);
+                if fall < 3 {
+                    self.span(x + w / 2 + drift, y, 2, 0xf3fff7);
+                }
                 if y < 36 {
                     self.span(x - 2, y, w + 4, 0xeaffee);
                 }
             }
             for i in 0..7 {
                 let cx = x - 2 + (w + 4) * i / 6;
-                let cy = bottom - 1 - i * 5 % 3;
+                let cy = bottom - 1 - (i * 5 + self.1 / 2) % 3;
                 self.oval(cx, cy, 3, 2, 0xc6f5ef);
                 self.span(cx - 1, cy - 2, 2, 0xffffff);
                 self.span(cx + 1, cy - 5 - i % 4, 1, 0xffffff);
@@ -467,7 +533,13 @@ impl Scene {
             if shore == Shore::Water { shadow } else { edge },
         );
         for i in -10_i32..=10 {
-            let px = x + (radius - 7) * i / 10;
+            let px = x
+                + (radius - 7) * i / 10
+                + if shore == Shore::Water {
+                    self.drift(i)
+                } else {
+                    0
+                };
             let py = y - depth + i * i * depth / 150;
             if shore == Shore::Rock {
                 if i.abs() >= 6 {
@@ -647,7 +719,7 @@ mod tests {
             ("MnLeechLake", Landscape::Lake),
         ] {
             assert_eq!(Landscape::at(map), landscape);
-            let mut scene = Scene(vec![[0; 4]; (WIDTH * HEIGHT) as usize]);
+            let mut scene = Scene::new(0);
             scene.outdoors(landscape, TimeOfDay::Day, false, false);
             assert!(scene.0.iter().all(|pixel| pixel[3] == 255), "{map}");
             let visible: Vec<_> = scene
@@ -672,7 +744,7 @@ mod tests {
 
     #[test]
     fn scenery_covers_the_full_lcd_and_keeps_footing_on_the_sprite_baselines() {
-        let blank = || Scene(vec![[0; 4]; (WIDTH * HEIGHT) as usize]);
+        let blank = || Scene::new(0);
         let mut indoor = blank();
         indoor.gym();
         let mut cave = blank();

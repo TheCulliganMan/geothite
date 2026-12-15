@@ -1,4 +1,5 @@
 //! Station conversations share the welcome portrait and the regular field box.
+mod portrait;
 
 use bevy::prelude::{Assets, Commands, Component, Image, Sprite, Transform, default};
 use crystal_runtime::RuntimeShellSnapshot;
@@ -13,9 +14,16 @@ pub(in crate::bevy_shell) enum Illustration {
     Memory(usize),
     Tamarack,
     Mom(northstar_field::Skin),
-    Reed,
+    Visitor(&'static str, &'static str, Reaction),
     Speaker(&'static str),
     Partner(&'static str),
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(in crate::bevy_shell) enum Reaction {
+    Listening,
+    Question,
+    Emphasis,
 }
 
 // Bind the speaker to the authored cue. A mention of Tamarack by the aide
@@ -192,12 +200,22 @@ impl Illustration {
             .take(page + 1)
             .filter_map(|line| line.trim_start().split_once(':').map(|(who, _)| who))
             .last()?;
+        if let Some(&(speaker, id)) = portrait::CAST.iter().find(|(who, _)| *who == name) {
+            let current = pages.split('\u{1e}').nth(page).unwrap_or_default();
+            let reaction = if current.contains('?') {
+                Reaction::Question
+            } else if current.contains('!') {
+                Reaction::Emphasis
+            } else {
+                Reaction::Listening
+            };
+            return Some(Self::Visitor(speaker, id, reaction));
+        }
         match name {
-            "REED" => Some(Self::Reed),
             "MOM" if map == "MnWinonaHome1F" => Some(Self::Mom(skin)),
             _ => [
-                "JOSIE", "IVY", "MOM", "COUSIN", "AIDE", "WARDEN", "MINA", "NURSE", "CLERK",
-                "GUIDE",
+                "IVY", "MOM", "COUSIN", "AIDE", "WARDEN", "MINA", "NURSE", "CLERK",
+                "GUIDE", "FINN", "VOSS", "ELLIS", "SERA", "IVER",
             ]
             .into_iter()
             .find(|who| *who == name)
@@ -250,13 +268,22 @@ impl Illustration {
                 self.stand(commands, frame);
                 species
             }
-            Self::Reed | Self::Tamarack => {
-                let (id, name) = if self == Self::Reed {
-                    ("battle-trainer:mn_rival_reed", "REED")
-                } else {
-                    (super::TAMARACK, "TAMARACK")
-                };
-                let Ok(frame) = super::battle_frame(art, &shell.asset_root, id, images) else {
+            Self::Visitor(name, id, reaction) => {
+                if let Ok(frame) = super::battle_frame(art, &shell.asset_root, id, images)
+                    && let Some(source) = images.get(&frame.handle)
+                    && let Some(pixels) = source.data.as_deref()
+                    && pixels.len() == 56 * 56 * 4
+                {
+                    let card = portrait::card(name, reaction, pixels);
+                    commands.spawn((
+                        card.sprite(images, &mut None, 4., 20., 3.9),
+                        SceneDialogMarker,
+                    ));
+                }
+                name
+            }
+            Self::Tamarack => {
+                let Ok(frame) = super::battle_frame(art, &shell.asset_root, super::TAMARACK, images) else {
                     return;
                 };
                 commands.spawn((
@@ -264,14 +291,14 @@ impl Illustration {
                     SceneDialogMarker,
                 ));
                 self.stand(commands, frame);
-                name
+                "TAMARACK"
             }
         };
         let mut tab = commands.spawn((
             art.northstar_windows.speaker(name, images),
             SceneDialogMarker,
         ));
-        if matches!(self, Self::Speaker(_)) {
+        if matches!(self, Self::Speaker(_) | Self::Visitor(..)) {
             tab.insert(self);
         }
     }

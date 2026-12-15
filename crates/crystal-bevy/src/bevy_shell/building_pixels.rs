@@ -7,6 +7,7 @@ use super::{
 
 mod art;
 mod breakwater;
+mod evening;
 mod plots;
 
 /// Borrow the current map's already-coloured terrain only while rasterizing a plot.

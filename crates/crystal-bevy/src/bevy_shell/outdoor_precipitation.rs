@@ -62,7 +62,7 @@ pub(super) struct WeatherView<'w, 's> {
     battle_view: Option<Res<'w, crystal_voxel_view::BattleViewStatus>>,
 }
 
-fn scene_weather(snapshot: &RuntimeShellSnapshot, state: &GameState) -> Weather {
+pub(super) fn scene_weather(snapshot: &RuntimeShellSnapshot, state: &GameState) -> Weather {
     let world = &snapshot.overworld;
     if !world.map_name.starts_with("Mn") {
         return Weather::default();

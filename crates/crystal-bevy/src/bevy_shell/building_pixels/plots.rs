@@ -27,6 +27,11 @@ pub(super) enum Kind {
     Mothlight,
     Bakery,
     Glasshouse,
+    SugarLoaf,
+    Headframe,
+    GiantWheel,
+    LiftBridge,
+    Counterweight,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -364,7 +369,14 @@ pub(super) fn build(
     let mut add = |x, y, w, h, first, last, kind, door, full_height| {
         if get(x, y) == Some(first)
             && get(x + w - 1, y + h - 1) == Some(last)
-            && (y..y + h).all(|ty| (x..x + w).all(|tx| terrain(tx, ty) == Some("WALL")))
+            && (y..y + h).all(|ty| {
+                let surface = if kind == Kind::LiftBridge && (1..=2).contains(&(ty - y)) {
+                    "FLOOR"
+                } else {
+                    "WALL"
+                };
+                (x..x + w).all(|tx| terrain(tx, ty) == Some(surface))
+            })
         {
             plots.push(Plot {
                 x: x * 2,
@@ -384,12 +396,20 @@ pub(super) fn build(
     match id {
         "MnR11C00R01" => add(50, 42, 4, 6, 8, 0x0f, Kind::Beacon, 24, 160),
         "MnR17C00R00" => add(44, 44, 6, 4, 0x1d, 0x23, Kind::Lodge, 24, 96),
-        "MnDuluth" => add(10, 30, 6, 6, 0x82, 0x88, Kind::Hall, -1, 96),
+        "MnDuluth" => {
+            add(10, 30, 6, 6, 0x82, 0x88, Kind::Hall, -1, 96);
+            add(62, 48, 2, 2, 0x0a, 0x0a, Kind::Counterweight, -1, 32);
+            add(72, 50, 2, 2, 0x0a, 0x0a, Kind::Counterweight, -1, 32);
+            add(64, 50, 8, 4, 0x41, 0x49, Kind::LiftBridge, -1, 64);
+        }
+        "MnWinona" => add(0, 10, 4, 8, 5, 0x89, Kind::SugarLoaf, -1, 128),
+        "MnR09C00R00" => add(36, 8, 4, 6, 0xa8, 0x91, Kind::Headframe, -1, 96),
         "MnLakeItasca" => add(44, 22, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
         "MnR14C00R00" => add(0, 40, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
         "MnMaraisCedarApproach" => add(20, 12, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
         "MnR19C00R01" => add(24, 10, 4, 2, 8, 9, Kind::Pavilion, -1, 32),
         "MnStateFairgrounds" => {
+            add(0, 20, 4, 6, 5, 5, Kind::GiantWheel, -1, 96);
             add(54, 8, 32, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);
             add(36, 60, 12, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);
             add(52, 60, 14, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);

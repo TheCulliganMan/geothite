@@ -18,23 +18,26 @@ pub(super) fn render(
     ensure!((1..=3).contains(&page), "Stats page {page} is invalid");
     let mut lcd = Screen::new(true);
     lcd.rect(0, 0, 160, 144, NIGHT);
-    art::shore(&mut lcd, snapshot.progression.time.time_of_day, true);
+    let time = snapshot.progression.time.time_of_day;
     let in_box = shell
         .bill_pc_pokemon_summary
         .as_ref()
         .is_some_and(|summary| matches!(summary.location, VisiblePcPokemonLocation::Box { .. }));
     if mon.is_egg {
+        art::shore(&mut lcd, time, true);
         // Browsing through an egg retains the previous tab for the next
         // partner, but never reveals the egg's species or inherited stats.
         art::masthead(&mut lcd, if in_box { "PC BOX" } else { "PARTY" }, "PROFILE")?;
         egg(&mut lcd, mon)?;
     } else {
+        super::minnesota_battle_backdrop::habitat(&mut lcd.pixels, &mon.species.type1, time);
+        art::bank(&mut lcd);
         lcd.tabs(&["PROFILE", "MOVES", "STATS"], usize::from(page - 1))?;
         identity(&mut lcd, snapshot, mon, info, page)?;
         match page {
             1 => profile(&mut lcd, shell, mon)?,
             2 => moves(&mut lcd, snapshot, mon)?,
-            _ => stats(&mut lcd, mon)?,
+            _ => stats(&mut lcd, mon, snapshot)?,
         }
     }
     let browse = if in_box { "^v BOX" } else { "^v PARTY" };
@@ -80,12 +83,11 @@ fn identity(
     } else {
         let first = super::source_type_display_name(&mon.species.type1)?;
         if mon.species.type1 == mon.species.type2 {
-            art::kind(lcd, 6, 55, first)?;
+            type_badge(lcd, 55, first)?;
         } else {
-            art::kind(lcd, 6, 50, first)?;
-            art::kind(
+            type_badge(lcd, 50, first)?;
+            type_badge(
                 lcd,
-                6,
                 61,
                 super::source_type_display_name(&mon.species.type2)?,
             )?;
@@ -95,6 +97,15 @@ fn identity(
         capture_art::icon(&mut lcd.pixels, ball, 80, 52, 14);
     }
     Ok(())
+}
+
+fn type_badge(lcd: &mut Screen, y: usize, kind: &str) -> Result<()> {
+    let (ink, glyph) = super::keepsakes_tactics::type_icon(kind);
+    lcd.rect(5, y - 1, 65, 9, NIGHT);
+    lcd.rect(6, y - 1, 11, 9, ink);
+    lcd.rect(68, y, 2, 7, ink);
+    art::icon(lcd, 8, y, glyph, NIGHT);
+    lcd.text(19, y, kind, ink)
 }
 
 fn right(lcd: &mut Screen, y: usize, text: &str, ink: Ink) -> Result<()> {
@@ -178,32 +189,44 @@ fn moves(lcd: &mut Screen, snapshot: &RuntimeShellSnapshot, mon: &Pokemon) -> Re
     Ok(())
 }
 
-fn stats(lcd: &mut Screen, mon: &Pokemon) -> Result<()> {
-    let values = [
-        ("ATTACK", mon.attack),
-        ("DEFENSE", mon.defense),
-        ("SP. ATK", mon.special_attack),
-        ("SP. DEF", mon.special_defense),
-        ("SPEED", mon.speed),
-    ];
-    // One scale per level keeps starter stats legible. Allow exceptional
-    // values above four points per level to extend the whole chart.
-    let scale = values
-        .iter()
-        .fold(5 + 4 * usize::from(mon.level), |max, &(_, value)| {
-            max.max(usize::from(value))
-        });
-    for (i, (label, value)) in values.into_iter().enumerate() {
-        let y = 74 + i * 11;
-        lcd.rect(0, y, 160, 11, if i % 2 == 0 { PAPER } else { CREAM });
-        lcd.text(6, y + 2, &format!("{label:<7} {value:>3}"), NIGHT)?;
-        art::meter(
-            lcd,
-            y + 2,
-            usize::from(value),
-            scale,
-            art::stat_color(i + 1),
-        );
+fn values(mon: &Pokemon) -> [usize; 5] {
+    [mon.attack, mon.defense, mon.special_attack, mon.special_defense, mon.speed]
+        .map(usize::from)
+}
+
+fn stats(lcd: &mut Screen, mon: &Pokemon, snapshot: &RuntimeShellSnapshot) -> Result<()> {
+    let mut sums = [0_usize; 5];
+    let mut count = 0_usize;
+    for slot in &snapshot.party.slots {
+        if slot.pokemon.is_egg {
+            continue;
+        }
+        for (sum, value) in sums.iter_mut().zip(values(&slot.pokemon)) {
+            *sum += value;
+        }
+        count += 1;
+    }
+    let averages = sums.map(|sum| (sum + count / 2) / count.max(1));
+    let own = values(mon);
+    let scale = own.iter().chain(&averages).copied().max().unwrap_or(1).max(1);
+    art::focus(lcd, 74, 10);
+    lcd.text(6, 75, "STAT    NOW", GOLD)?;
+    if count > 0 {
+        lcd.text(99, 75, "PARTY AVG", MINT)?;
+    }
+    let labels = ["ATTACK", "DEFENSE", "SP. ATK", "SP. DEF", "SPEED"];
+    for (i, label) in labels.into_iter().enumerate() {
+        let y = 84 + i * 9;
+        lcd.rect(0, y, 160, 9, if i % 2 == 0 { PAPER } else { CREAM });
+        lcd.text(6, y + 1, &format!("{label:<7} {:>3}", own[i]), NIGHT)?;
+        lcd.rect(76, y + 1, 55, 7, NIGHT);
+        lcd.rect(77, y + 2, (53 * own[i]).div_ceil(scale), 5, art::stat_color(i + 1));
+        if count > 0 {
+            let mark = 77 + 52 * averages[i] / scale;
+            lcd.rect(mark - 1, y + 1, 3, 7, NIGHT);
+            lcd.rect(mark, y + 1, 1, 7, MINT);
+            right(lcd, y + 1, &averages[i].to_string(), LAKE)?;
+        }
     }
     Ok(())
 }

@@ -1,0 +1,276 @@
+//! Layers for the regional 16×16 cast. All poses keep the eyes, feet and
+//! carried gear registered to the same anchors as the original walking art.
+
+use super::{Canvas, Design, Facing, Hair, Hat, Mark, walking};
+
+/// Additional outerwear for the current outdoor conditions.
+#[derive(Clone, Copy, Default, Eq, Hash, PartialEq)]
+pub enum Outerwear {
+    #[default]
+    Fair,
+    Rain,
+    Snow,
+}
+
+/// An idle drawing selected on the presentation clock.
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+pub enum Gesture {
+    Rest,
+    Blink,
+    Reach,
+    Hold,
+}
+
+impl Design {
+    /// Select an idle drawing for this actor at a staggered tenth of a second.
+    pub fn gesture(&self, facing: Facing, tick: u64) -> Gesture {
+        let period = match self.source {
+            "mn_resident_fisher" | "mn_portrait_fisher" | "mn_resident_fishing_guru" => Some(51),
+            "mn_resident_clerk" | "mn_resident_receptionist" | "mn_resident_nurse" => Some(43),
+            "mn_portrait_scientist" | "mn_resident_scientist" => Some(62),
+            "mn_rival_reed" | "mn_trail_photographer" => Some(59),
+            _ => None,
+        };
+        if let Some(period) = period {
+            match tick % period {
+                0..=2 | 9..=11 => return Gesture::Reach,
+                3..=8 => return Gesture::Hold,
+                _ => {}
+            }
+        }
+        if tick % 39 == 31
+            && facing != Facing::Back
+            && self.mark != Mark::Spectacles
+            && !matches!(
+                self.source,
+                "mn_resident_nurse" | "mn_resident_twin" | "mn_portrait_juggler"
+            )
+        {
+            Gesture::Blink
+        } else {
+            Gesture::Rest
+        }
+    }
+
+    /// Paint a transparent detail layer for a field drawing, in row-major
+    /// RGBA8. Mirror it with the source when displaying a right profile.
+    pub fn field_details(
+        &self,
+        facing: Facing,
+        outerwear: Outerwear,
+        gesture: Gesture,
+        skin: Option<[u32; 3]>,
+    ) -> [u8; 1024] {
+        let mut art = Canvas([[b'.'; 16]; 16]);
+        clothing(&mut art, self, facing, outerwear);
+        match gesture {
+            Gesture::Blink => {
+                let eyes = 6 + usize::from(self.small_frame());
+                if facing == Facing::Front {
+                    art.layer(4, eyes, &["lssssssS", "s##ss##s", "sss..sss"]);
+                } else if facing == Facing::Profile {
+                    art.layer(5, eyes, &["ss", "##", "ss"]);
+                }
+            }
+            Gesture::Reach | Gesture::Hold => {
+                activity(&mut art, self, facing, gesture == Gesture::Hold);
+            }
+            Gesture::Rest => {}
+        }
+        let inks = walking::palette(self, skin);
+        let mut rgba = [0; 1024];
+        for (pixel, &ink) in rgba
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(art.0.as_flattened())
+        {
+            *pixel = inks[usize::from(ink)];
+        }
+        rgba
+    }
+}
+
+fn clothing(art: &mut Canvas, d: &Design, facing: Facing, outerwear: Outerwear) {
+    // A hood can go over short hair. Keep helmets, caps, braids and tall
+    // hair visible and give those actors a shoulder cape instead.
+    let hood = d.hat == Hat::None
+        && matches!(d.hair, Hair::Crop | Hair::Fringe | Hair::Bob | Hair::Shag);
+    let y = usize::from(d.small_frame());
+    let side = facing == Facing::Profile;
+    let back = facing == Facing::Back;
+    match outerwear {
+        Outerwear::Fair => {}
+        Outerwear::Rain => {
+            if hood {
+                let rows = if side {
+                    [
+                        ".....######",
+                        "...##ttaaaa##",
+                        "..#wtaaaaaaaA#",
+                        ".#taAA##aaaaAA#",
+                        ".#a#....#aaaAA#",
+                        "........#aaAaA#",
+                        ".........#aaAA#",
+                        ".........#aaAA#",
+                        ".........#aAAA#",
+                        "..........#AA#",
+                    ]
+                } else if back {
+                    [
+                        ".....######",
+                        "...##ttaaaa##",
+                        "..#wtaaaaaaaA#",
+                        ".#taaaaAaaaaAA#",
+                        ".#taaaaAaaaaAA#",
+                        ".#aaaaaAaaaAAA#",
+                        ".#aaaaaAaaaAAA#",
+                        ".#aaaaaAaaAAAA#",
+                        "..#AaaaaaAAAA#",
+                        "...#AAAAAAAA#",
+                    ]
+                } else {
+                    [
+                        ".....######",
+                        "...##ttaaaa##",
+                        "..#wtaaaaaaaA#",
+                        ".#taaAA##AAaAA#",
+                        ".#ta#......#aA#",
+                        ".#a#........#A#",
+                        ".#a#........#A#",
+                        ".#A#........#A#",
+                        ".#AA........AA#",
+                        "..#A........A#",
+                    ]
+                };
+                art.layer(0, y, &rows);
+            }
+            if side {
+                art.layer(5, 10 + y, &["ttaaaA#", "..#aaaA#", "....#zZ#"]);
+            } else {
+                let middle = if back { "#ttaaaaaaAA#" } else { "#ttaa##aaAA#" };
+                art.layer(2, 10 + y, &[middle, "Zza......azZ"]);
+            }
+        }
+        Outerwear::Snow => {
+            if hood {
+                if side {
+                    art.layer(7, 3 + y, &["..a", "..a", ".##", "#ta#", "#aA#", ".##"]);
+                } else {
+                    art.layer(
+                        0,
+                        5 + y,
+                        &[
+                            ".##..........##",
+                            "#ta#........#ta#",
+                            "#aA#........#aA#",
+                            ".##..........##",
+                        ],
+                    );
+                }
+            }
+            if side {
+                art.layer(5, 9 + y, &[".ttaaaA", "aazaaAA#", ".....#aZ#", "......##"]);
+            } else {
+                art.layer(4, 9 + y, &[".ttaaaA", "aazzaaAA"]);
+                art.layer(if back { 9 } else { 4 }, 11 + y, &["zaA", "aaA", "z.z"]);
+            }
+        }
+    }
+}
+
+fn activity(art: &mut Canvas, d: &Design, facing: Facing, high: bool) {
+    let side = facing == Facing::Profile;
+    let back = facing == Facing::Back;
+    // Replace the lowered hands with folded sleeves before placing the
+    // hand at the reel, around the flask, or beneath the parcel.
+    if side {
+        art.layer(5, 11, &["#vcC", "vcC#"]);
+    } else {
+        let two_hands = matches!(
+            d.source,
+            "mn_resident_clerk" | "mn_resident_receptionist" | "mn_rival_reed"
+                | "mn_trail_photographer"
+        );
+        let inset = if d.width >= 1.075 { 1 } else { 2 };
+        if back || two_hands {
+            art.layer(inset, 11, &["#vcc", "#ccC", ".##"]);
+        }
+        if !back || two_hands {
+            art.layer(12 - inset, 11, &["vcc#", "ccC#", ".##"]);
+        }
+    }
+    match d.source {
+        "mn_resident_fisher" | "mn_portrait_fisher" | "mn_resident_fishing_guru" => {
+            // The reel stays in the hand as the bamboo tip bends and lifts.
+            if side {
+                let rod = if high {
+                    ["g", "e", ".e", ".e", "..e", "..e", "...e", "...e"]
+                } else {
+                    [".", ".", ".", ".", "g", ".e", "..e", "...e"]
+                };
+                art.layer(0, 3, &rod);
+                art.layer(2, 11, &["#gs#", ".#ss#"]);
+            } else {
+                let rod: &[usize] = if high {
+                    &[0, 1, 1, 2, 2, 2, 2, 1]
+                } else {
+                    &[0, 1, 2, 2, 2]
+                };
+                for (rise, &offset) in rod.iter().enumerate() {
+                    let x = if back { 2 - offset } else { 13 + offset };
+                    art.0[10 - rise][x] = if rise + 1 == rod.len() { b'g' } else { b'e' };
+                }
+                art.layer(if back { 1 } else { 11 }, 11, &["#gs#", "#ls#"]);
+            }
+        }
+        "mn_resident_clerk" | "mn_resident_receptionist" => {
+            let x = match facing {
+                Facing::Profile => 1,
+                Facing::Back => 10,
+                Facing::Front => 5,
+            };
+            let y = if high { 9 } else { 10 };
+            art.layer(x, y, &[".####", "#tgzt#", "#aaza#", "ls##sS"]);
+        }
+        "mn_resident_nurse" => {
+            let x = if side || back { 0 } else { 12 };
+            let y = if high { 7 } else { 9 };
+            art.layer(x, y, &[".##", "#ls#", "#ss#", "#zZ#", ".cc"]);
+        }
+        "mn_resident_scientist" | "mn_portrait_scientist" => {
+            let x = match facing {
+                Facing::Profile => 0,
+                Facing::Back => 1,
+                Facing::Front => 11,
+            };
+            if high {
+                art.layer(x, 6, &[".ww", ".qm", ".wm", "#wmq#", "#mmq#", "s##s"]);
+            } else {
+                art.layer(x, 8, &[".ww", ".qw", "#wmq#", "#mmq#", "s##s"]);
+            }
+        }
+        "mn_trail_photographer" => {
+            if back {
+                art.layer(2, if high { 8 } else { 9 }, &["#cc#....#cc#", "cC#......#Cc"]);
+            } else {
+                let x = if side { 0 } else { 4 };
+                art.layer(x, if high { 7 } else { 9 }, &["#nqmmnn#", "lsnwmnsS", ".#nmmn#"]);
+                art.layer(if side { 4 } else { 5 }, 11, &["#vzzcC", ".zwwz"]);
+            }
+        }
+        "mn_rival_reed" => {
+            if back {
+                art.layer(1, if high { 9 } else { 10 }, &["#wz#", "#sm#"]);
+            } else {
+                let x = if side { 0 } else { 3 };
+                art.layer(
+                    x,
+                    if high { 9 } else { 10 },
+                    &["#ww#zzw#", "#mwpzww#", "lsmmzmss", ".######"],
+                );
+            }
+        }
+        _ => {}
+    }
+}

@@ -6,10 +6,13 @@ mod crossing;
 mod grove;
 mod lake;
 mod landscape;
+mod motion;
 mod prairie;
 mod winter;
 
 use std::borrow::Cow;
+
+pub(super) use motion::{Motion, animate};
 
 use super::{
     BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Palette, ResolvedRenderSource, seasonal_palette,
@@ -214,6 +217,7 @@ pub(super) struct Sheet<'a> {
     pub(super) tiles: Cow<'a, [BattleTransitionTile]>,
     meadow: Option<usize>,
     lake: bool,
+    woods: Option<landscape::Light>,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
     mouths: Vec<cave_mouth::Mouth>,
@@ -225,6 +229,7 @@ impl<'a> Sheet<'a> {
             tiles: Cow::Borrowed(tiles),
             meadow: None,
             lake: false,
+            woods: None,
             ground_ink: Vec::new(),
             landscape: None,
             mouths: Vec::new(),
@@ -237,6 +242,14 @@ pub(super) fn sheet<'a>(
     tiles: &'a [BattleTransitionTile],
     layout: &'a [u8],
 ) -> Sheet<'a> {
+    if source.map.map_name.starts_with("Mn")
+        && source.map.attributes.environment.as_deref() == Some("WATER")
+    {
+        let mut water = Sheet::native(tiles);
+        water.lake = source.art_key.time_of_day != "dark"
+            && tiles.get(lake::GLYPH as usize).is_some_and(lake::native_water);
+        return water;
+    }
     if !outdoors(
         &source.map.map_name,
         source.map.attributes.environment.as_deref(),
@@ -250,6 +263,7 @@ pub(super) fn sheet<'a>(
         layout,
     );
     classic.landscape = landscape::Landscape::new(source, tiles, layout);
+    classic.woods = grove::northwoods(source);
     classic.mouths = cave_mouth::entrances(source);
     if let Some(meadow) = classic.meadow
         && let Some(colors) = classic
@@ -404,6 +418,16 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
+        if let Some(light) = self.woods
+            && block == 5
+            && !animated
+        {
+            grove::mixed_stand(frame, position, light);
+            return Some(Paint {
+                slot,
+                fill: Fill::Tile,
+            });
+        }
         let terrain = if let Some(landscape) = &self.landscape
             && landscape.draw(position, block, glyph, animated, frame)
         {

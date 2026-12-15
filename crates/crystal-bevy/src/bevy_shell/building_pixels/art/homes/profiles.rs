@@ -5,6 +5,65 @@ use super::super::{
 };
 
 impl Sprite {
+    // Winona's home pairs a painted scallop bargeboard with an oriel
+    // and a six-point quilt in the gable over the front door.
+    pub(super) fn river_cottage(&mut self, c: i32, end: i32, y: i32) {
+        self.shakes(y);
+        self.chimney(end - 3);
+        self.oriel(end, y);
+        self.depth = PORCH;
+        for d in -20i32..=20 {
+            let x = c + d;
+            let top = 1 + d.abs() * 6 / 5;
+            self.rect(x, top, 1, y - top + 3, IVORY[3]);
+            self.courses(x, top, 1, &[LINE, BERRY[4], BERRY[2], BERRY[1], LINE, LIGHT]);
+            if d % 4 == 0 {
+                self.courses(x, top + 6, 1, &[BRASS, BEAM]);
+            }
+        }
+        self.motif(
+            c - 6,
+            y - 19,
+            &[
+                "     ooo     ", " ooo o+o ooo ", " o##o+++o##o ", " o#+++++++#o ",
+                "  o++===++o  ", "oo++=###=++oo", "o+++=#+#=+++o", "oo++=###=++oo",
+                "  o++===++o  ", " o#+++++++#o ", " o##o+++o##o ", " ooo o+o ooo ", "     ooo     ",
+            ],
+            [BEAM, BRASS, BERRY[2], COPPER[3], LIGHT | LIT],
+        );
+        self.courses(c - 18, y - 3, 37, &[BEAM, IVORY[4], IVORY[2], BEAM, LINE]);
+        self.depth = EAVE;
+    }
+
+    // Paired party walls, a recessed attic and cast stone corbels along
+    // the parapet. The ground floor keeps the live, often asymmetric entry.
+    pub(super) fn row_house(&mut self, y: i32) {
+        let w = self.w;
+        let p = self.roof;
+        for x in 1..w - 1 {
+            let edge = x.min(w - 1 - x);
+            let top = match edge {
+                1..=8 => 3,
+                9..=15 => 6,
+                _ if (x - w / 2).abs() < 10 => 1,
+                _ => 9,
+            };
+            self.rect(x, top, 1, y - top, self.wall[2]);
+            self.courses(x, top, 1, &[LINE, STONE[4], STONE[2], BEAM]);
+            if x % 8 == 1 {
+                self.rect(x, top + 4, 1, y - top - 4, self.wall[1]);
+            }
+        }
+        for x in (7..w - 9).step_by(14) {
+            self.window(x, y - 16, 9, 11, false);
+        }
+        self.courses(0, y - 5, w, &[LINE, p[4], p[3], p[1], LINE, BEAM]);
+        for x in (2..w - 3).step_by(6) {
+            self.courses(x, y - 3, 3, &[LIGHT, STONE[2], STONE[1], LINE]);
+        }
+        self.motif(w / 2 - 4, 5, &["   ooo   ", " oo+++oo ", "o++###++o", " oo+++oo ", "   ooo   "], p);
+    }
+
     // A gambrel's lower slope is steeper and darker than its crown. Wooden
     // shakes laid in alternating courses hang over the rafters below it.
     pub(super) fn shakes(&mut self, y: i32) {

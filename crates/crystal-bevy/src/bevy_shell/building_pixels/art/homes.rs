@@ -80,7 +80,19 @@ impl Sprite {
     }
 
     fn townhouse(&mut self, c: i32, end: i32, y: i32) {
-        if self.is_site("MN_MINNEAPOLIS_GARDENERS_HOME")
+        if self.is_site("MN_WINONA_HOME_1F") {
+            self.river_cottage(c, end, y);
+        } else if self.is_site("MN_DULUTH_HILL_HOUSE") {
+            self.slope(10, y);
+            self.turret(end, y);
+            self.cross_gable(c, 2, y, 16);
+            self.veranda();
+        } else if self.is_site("MN_MINNEAPOLIS_MILL_WORKERS_HOUSE")
+            || self.is_site("MN_MINNEAPOLIS_TOOL_FLAT")
+            || self.is_site("MN_SPX_SUMMIT_MOVE_STUDY_HOUSE")
+        {
+            self.row_house(y);
+        } else if self.is_site("MN_MINNEAPOLIS_GARDENERS_HOME")
             || self.is_site("MN_DULUTH_X_HILLGARDENHOUSE")
             || self.is_site("MN_MINNEAPOLIS_GARDEN_FLAT")
         {
@@ -99,7 +111,6 @@ impl Sprite {
             }
             self.greenery(end, y + 4, 4);
         } else if self.is_site("MN_MINNEAPOLIS_COOPERATIVE_FLAT")
-            || self.is_site("MN_MINNEAPOLIS_MILL_WORKERS_HOUSE")
             || self.is_site("MN_ROCHESTER_CLERK_HOUSE")
             || self.is_site("MN_MINNEAPOLIS_MILL_FOREMAN_HOME")
         {
@@ -148,7 +159,6 @@ impl Sprite {
             self.shed_dormer(c, y);
             self.veranda();
         } else if self.is_site("MN_MINNEAPOLIS_NORTHEAST_HOME")
-            || self.is_site("MN_WINONA_HOME_1F")
             || self.is_site("MN_SPX_TRANSIT_HERITAGE_HOUSE")
         {
             if self.is_site("MN_SPX_TRANSIT_HERITAGE_HOUSE") {

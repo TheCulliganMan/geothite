@@ -14,6 +14,7 @@ mod landmarks;
 mod light;
 mod marais;
 mod roofs;
+mod scenery;
 mod services;
 mod signs;
 mod storefronts;
@@ -102,7 +103,8 @@ fn render(
     let seed = plot.seed;
     let night = time.eq_ignore_ascii_case("nite") || time.eq_ignore_ascii_case("night");
     let morning = time.eq_ignore_ascii_case("morn") || time.eq_ignore_ascii_case("morning");
-    let (roof, wall) = match plot.kind {
+    let (mut roof, mut wall) = match plot.kind {
+        SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight => (SLATE, STONE),
         Clinic => (BERRY, IVORY),
         Market => (LAKE, IVORY),
         Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
@@ -133,6 +135,9 @@ fn render(
             [IVORY, CEDAR, STONE, BRICK, IVORY][seed / 7 % 5],
         ),
     };
+    if let Some(street) = street {
+        scenery::district(&street.map.map_name, plot, &mut roof, &mut wall);
+    }
     let mut sprite = Sprite {
         depth: 0,
         w,
@@ -156,7 +161,9 @@ fn render(
     if edges.is_empty() {
         sprite.street();
     }
-    if let Some(front) = front {
+    if matches!(plot.kind, SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight) {
+        sprite.scenery(plot, street);
+    } else if let Some(front) = front {
         front.paint(&mut sprite, fixtures);
     } else if plot.kind == Stall {
         // A stand has no door destination. The counter's address identifies its wares.

@@ -8,6 +8,7 @@ mod double_battle;
 mod double_motion;
 mod boot_font;
 mod canoe_cast;
+mod canoe_motion;
 mod canoe_shore;
 mod capture_art;
 mod casino;
@@ -78,6 +79,7 @@ mod battle_anim_graphics;
 mod dev_tools;
 mod elevator_menu;
 mod field_fly;
+mod field_life;
 mod field_move_prompt_projection;
 mod field_notice_effects;
 mod field_waterfall;
@@ -4965,6 +4967,7 @@ impl VisibleSequenceTickClock {
 struct RenderedViewport {
     map_name: Option<String>,
     building_pixels: building_pixels::Cache,
+    water_motion: minnesota_field_ink::Motion,
     cave_pixels: cave_pixels::Cache,
     connected_blocks: connected_world_sources::BlockIdentity,
     /// Effective palette period of the retained successfully rendered map.
@@ -6597,7 +6600,9 @@ pub fn run_bevy_shell(
         )
         .add_systems(
             Update,
-            sync_visible_object_sprites.after(drain_unused_runtime_ticks),
+            sync_visible_object_sprites
+                .after(drain_unused_runtime_ticks)
+                .after(render_playfield),
         )
         .add_systems(
             Update,
@@ -6658,6 +6663,11 @@ pub fn run_bevy_shell(
         .add_systems(
             Update,
             apply_visible_battle_screen_offset.after(render_playfield),
+        )
+        .add_systems(
+            PostUpdate,
+            (minnesota_field_ink::animate, canoe_motion::animate, minnesota_battle_backdrop::animate)
+                .before(bevy::transform::TransformSystems::Propagate),
         )
         .add_systems(
             PostUpdate,

@@ -8,8 +8,7 @@ pub(super) const GLYPH: u8 = 0x14;
 pub(super) fn native_water(tile: &BattleTransitionTile) -> bool {
     // Mixed sheets can override the first ink for the clock. Only the
     // standard day and night ramps share this drawing at the lake address.
-    tile.palette[1..] == WATER[1..]
-        || tile.palette[1..] == [[41, 41, 140], [24, 24, 82], [0, 0, 0]]
+    tile.palette[1..] == WATER[1..] || tile.palette[1..] == [[41, 41, 140], [24, 24, 82], [0, 0, 0]]
 }
 
 type Strokes = [&'static [u8; 32]; 8];
@@ -63,6 +62,8 @@ pub(super) struct Ripples {
     strokes: &'static Strokes,
     left: usize,
     top: i32,
+    delay: usize,
+    sparkle: Option<(usize, usize)>,
 }
 
 impl Ripples {
@@ -72,36 +73,107 @@ impl Ripples {
         let band = y.div_euclid(2);
         let column = x + (landscape::variation(0, band) % 4) as i32;
         let choice = landscape::variation(column.div_euclid(4), band);
-        let strokes = match choice % 5 {
-            0 => &SWELL,
-            1 => &CHOP,
-            2 => &GLITTER,
-            _ => &LEE,
+        let (strokes, sparkle) = match choice % 5 {
+            0 => (&SWELL, None),
+            1 => (&CHOP, Some((22, 2))),
+            2 => (&GLITTER, Some((17, 4))),
+            _ => (&LEE, None),
         };
         Self {
             strokes,
+            sparkle,
             left: column.rem_euclid(4) as usize * 8,
             top: y.rem_euclid(2) * 8 - (choice / 5 % 9) as i32,
+            delay: choice / 45 % 32,
         }
     }
 
-    pub(super) fn color(self, x: usize, y: usize, ink: u8, palette: &Palette) -> Color {
-        let stroke = self
-            .strokes
-            .get((self.top + y as i32) as usize)
-            .map_or(b'.', |line| line[self.left + x]);
-        let moving = matches!(ink, 0 | 1);
-        let (light, shade): (u16, u16) = match stroke {
-            b'*' => (if moving { 16 } else { 11 }, 0),
-            b'+' => (if moving { 13 } else { 7 }, 0),
-            b':' => (if moving { 9 } else { 3 }, 0),
-            b'-' => (if moving { 4 } else { 0 }, 2),
-            _ => (0, 0),
-        };
-        std::array::from_fn(|i| {
-            let sky = u16::from(palette[0][i]);
-            let depth = u16::from(palette[2][i]);
-            ((depth * (16 - light - shade) + sky * light + 8) / 16) as u8
+    pub(super) fn line(self, y: usize) -> Option<Line> {
+        let row = (self.top + y as i32) as usize;
+        let strokes = *self.strokes.get(row)?;
+        let left = self.left.saturating_sub(3);
+        let right = (self.left + 11).min(strokes.len());
+        let flash = self
+            .sparkle
+            .filter(|&(x, y)| x >= left && x < right && y.abs_diff(row) <= 2)
+            .map(|(x, y)| (x, y.abs_diff(row)));
+        if flash.is_none() && strokes[left..right].iter().all(|&cell| cell == b'.') {
+            return None;
+        }
+        Some(Line {
+            strokes,
+            flash,
+            left: self.left,
+            delay: self.delay,
         })
     }
+
+    pub(super) fn color(self, x: usize, y: usize, ink: u8, palette: &Palette) -> Color {
+        let Some(strokes) = self.strokes.get((self.top + y as i32) as usize) else {
+            return palette[2];
+        };
+        shade(strokes[self.left + x], ink, palette, 0)
+    }
+}
+
+pub(super) struct Line {
+    strokes: &'static [u8; 32],
+    flash: Option<(usize, usize)>,
+    left: usize,
+    delay: usize,
+}
+
+impl Line {
+    // The crest rolls in and back. A separate, faster flash crosses the
+    // windward face. All four tiles in a strip share its phase and drawing.
+    pub(super) fn draw(&self, tick: usize, wet: u8, crest: u8, palette: &Palette, data: &mut [u8]) {
+        const DRIFT: [i32; 16] = [0, 1, 2, 3, 3, 3, 2, 1, 0, -1, -2, -3, -3, -3, -2, -1];
+        let cycle = tick.wrapping_add(self.delay);
+        let drift = DRIFT[cycle % DRIFT.len()];
+        for (x, pixel) in data.chunks_exact_mut(4).enumerate() {
+            if wet & (1 << x) == 0 {
+                continue;
+            }
+            let col = self.left + x;
+            let cell = self
+                .strokes
+                .get((col as i32 - drift) as usize)
+                .copied()
+                .unwrap_or(b'.');
+            let distance = (cycle % 16 * 2).abs_diff(col);
+            let glint = 6_usize.saturating_sub(distance) as u16;
+            let ink = if crest & (1 << x) != 0 { 1 } else { 2 };
+            pixel[..3].copy_from_slice(&shade(cell, ink, palette, glint));
+            // Only the two sharpest crest drawings catch a four-point glint.
+            // Keep the moon's reflection cooler than the midday sun.
+            if let Some((center, dy)) = self.flash {
+                let pulse = (cycle % 32).abs_diff(11);
+                let dx = col.abs_diff((center as i32 + drift) as usize);
+                if (dx == 0 || dy == 0) && dx + dy + pulse <= 2 {
+                    let intensity = 3 - (dx + dy + pulse) as u16;
+                    for (c, sky) in pixel.iter_mut().zip(palette[0]) {
+                        let white = (u16::from(sky) + 108).min(255);
+                        *c = ((u16::from(*c) * (3 - intensity) + white * intensity) / 3) as u8;
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn shade(stroke: u8, ink: u8, palette: &Palette, glint: u16) -> Color {
+    let moving = matches!(ink, 0 | 1);
+    let (light, shade): (u16, u16) = match stroke {
+        b'*' => (if moving { 16 } else { 13 }, 0),
+        b'+' => (if moving { 13 } else { 9 }, 0),
+        b':' => (if moving { 9 } else { 4 }, 0),
+        b'-' => (if moving { 3 } else { 0 }, 2),
+        _ => return palette[2],
+    };
+    let light = (light + glint).min(16 - shade);
+    std::array::from_fn(|i| {
+        let sky = u16::from(palette[0][i]) + glint * 10;
+        let depth = u16::from(palette[2][i]);
+        ((depth * (16 - light - shade) + sky * light + 8) / 16).min(255) as u8
+    })
 }

@@ -107,6 +107,10 @@ pub(super) fn shore(lcd: &mut Screen, time: TimeOfDay, portrait: bool) {
     if !portrait {
         return;
     }
+    bank(lcd);
+}
+
+pub(super) fn bank(lcd: &mut Screen) {
     for (y, half, color) in [
         (68, 19, LAKE),
         (69, 25, MINT),
