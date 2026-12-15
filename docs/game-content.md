@@ -522,6 +522,20 @@ cargo test --locked -p crystal-voxel-view -p crystal-bevy --lib --features cryst
 cargo test --locked -p crystal-bevy --lib --features voxel-view -- --include-ignored grandstand:: fair_passport beacon_hall_ beacon_trainer_ beacon_trip_index beacon_rescues northstar_dex:: --test-threads=2
 ```
 
+To check the Start menu, Journal and pinned routes against the same pack,
+run these isolated fixtures from the repository root. The Rust test
+writes native 160 × 144 previews into a fresh temporary directory. The
+browser tests use simulated saves and gamepads.
+
+```sh
+export CRYSTAL_KEEPSAKES_CAPTURE="$(mktemp -d)"
+export CRYSTAL_ECHOES_FRAMES="$CRYSTAL_KEEPSAKES_CAPTURE"
+cargo test --locked -p crystal-bevy --lib -- --include-ignored --test-threads=2 \
+  northstar_pause_ journal_navigation_counts tests::northstar_gear:: \
+  dispatch_directions_stay care_badge_remembers badge_six_keeps
+node --test web-client/save-management.test.mjs web-client/gamepad-controls.test.mjs
+```
+
 The dispatch, mine and intake fixtures write isolated checkpoints to
 `CRYSTAL_RESCUE_CAPTURE`. Use a fresh directory for each run. Pass a
 checkpoint to `render_saved_session` with `--pair` to see the same moment

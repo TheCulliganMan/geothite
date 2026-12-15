@@ -19,11 +19,22 @@ fn journal_navigation_counts_local_pages_and_prints() -> anyhow::Result<()> {
     use crystal_assets::northstar_friend::STOPS;
 
     let mut snapshot = super::keepsakes_phone::setup()?.snapshot()?;
-    for stop in &STOPS[1..=6] {
+    let album = Section::Photos(0);
+    assert!(
+        album
+            .entry(&snapshot)
+            .lines()
+            .join(" ")
+            .contains("0/6 READY")
+    );
+    for (index, stop) in STOPS.iter().take(7).enumerate() {
         snapshot
             .progression
             .active_event_flags
             .insert(stop.done.into());
+        // Meeting Josie starts the assignment. Each subsequent visit adds a print.
+        let status = album.entry(&snapshot).lines().join(" ");
+        assert!(status.contains(&format!("{index}/6 READY")), "{status}");
     }
     let mut readouts = Vec::new();
     for (map, section, expected, name) in [
