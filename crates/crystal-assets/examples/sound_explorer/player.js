@@ -109,6 +109,7 @@ function list() {
     }
     if(/^\d+$/.test(q) && t.number) return dex(t).includes(q);
     const fields=[t.name,t.id,...(t.types||[]),t.place,t.group,...(t.locations||[])];
+    if(t.group==='MN · Minigames & Casino') fields.push(t.note);
     if(t.legendary) fields.push('Legendary');
     return dex(t).includes(q) || norm(fields.join(' ')).includes(q);
   });

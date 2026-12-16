@@ -53,15 +53,17 @@ notes run in reverse. The legendary theme stays in **MN · Battles**.
 
 Choose **Music → MN · Minigames & Casino**, open `/#sounds/games` on the
 website or add `#games` to the offline player’s address. Search by game
-name to find a track. **Play category** follows the three Minneapolis
-floors, the State Fair, the quiz pavilion, outings and the museums.
+name or try a style such as **funk**, **ska** or **bluegrass**. **Play
+category** follows the three Minneapolis floors, the State Fair, the
+quiz pavilion, outings and the museums.
 
 | Games | Listen for |
 | --- | --- |
-| Starlight Casino | Three reel stops in **Three in a Row**, the late entrance in **Soft Seventeen**, roulette in waltz time and the seven-note Lucky Dice phrase. |
-| Aurora Casino | The Card Flip figure turns upside down. Draw Poker swings, Baccarat counts to five and High Low gives its leap to the bass. |
-| Midway Arcade | The repeated notes in **Hold That Note**, cascading chords in **Chain Reaction**, a shot between flippers in **Bank Shot** and the falling **Three Bells**. |
-| State Fair and St. Paul | Corn Roast, Hay Slide, Giant Wheel, Ring Toss, the three stamp games, the Grandstand show and the 4-H quiz each have a tune. |
+| Starlight Casino | Slots hits the jackpot over disco octaves. Blackjack deals in jump blues. Roulette sends a surf guitar around all thirteen pockets. Lucky Dice rolls a seven to Minneapolis funk. |
+| Aurora Casino | Card Flip turns a ska horn line upside down. Draw Poker deals five notes over a country rock train beat. Baccarat counts to nine over a salsa clave. High Low mirrors the lakeshore lights over electro breaks. |
+| Midway Arcade | Loobit Lock puts two taps over drum and bass. Party Rush chains a Eurodance hook from row to row. Pinball launches a pop-punk chorus. Pachinko drops three bells over a hip-hop breakbeat. |
+| Fair rides and games | Corn Roast has calypso pans, Hay Slide has dueling fiddles and the Giant Wheel has a calliope hook in **Top of the Midway**. A pep band cheers on Ring Toss. |
+| Fair stamps and shows | The Midway Quiz opens with game show buzzers. The barn has a bluegrass band and the dairy has a ragtime piano. The Grandstand crowd stomps along to the chorus. The 4-H quiz gets a bubblegum pop singalong. |
 | Outings | Try the kitchen, Fetch, petting, the camera and the town stage. The ice hut has its own music. The derby keeps the fishing tune through the result. |
 | Museums | Compare the wheel moving against the beat in **Turning the Mill** with the two river levels in **Tracing the River**. |
 
