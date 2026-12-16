@@ -51,6 +51,9 @@ notes run in reverse. The legendary theme stays in **MN · Battles**.
 
 ## Minigames & Casino
 
+For the writing choices behind these tracks, see
+[Write a minigame like a playful battle](composing.md#write-a-minigame-like-a-playful-battle).
+
 Choose **Music → MN · Minigames & Casino**, open `/#sounds/games` on the
 website or add `#games` to the offline player’s address. Search by game
 name or try a style such as **jazz funk**, **samba** or **Eurobeat**.
@@ -60,7 +63,7 @@ the quiz pavilion, outings and the museums.
 | Games | Listen for |
 | --- | --- |
 | Starlight Casino | A jazz funk riff jumps to the bass as the reels line up. The blackjack dealer plays against a descending bass. The roulette guitars divide thirteen notes into seven and six. Two taps shake the dice before the leap to high D. |
-| Aurora Casino | The Card Flip shuffle changes from major to minor. The poker dealer cuts a gallop into pairs. Nine notes lead into a samba at the baccarat table. In High Low the players climb and descend over a house beat. |
+| Aurora Casino | The Card Flip shuffle changes from major to minor. Two short Gs are the pair of jacks in Draw Poker. The baccarat horns split nine notes into four and five. In High Low the players climb and descend over a house beat. |
 | Midway Arcade | Loobit Lock steals a tick from the beat. Party Rush passes a rave hook between players. Pinball turns the guitar jump upside down on the Garden table. Three bells fall onto festival drums in Pachinko. |
 | Fair rides and games | Corn Roast tumbles over a soca beat. Hay Slide races into triplets. Three clicks set off the Giant Wheel chase. Two brass players trade places over a New Orleans second line in Ring Toss. |
 | Fair stamps and shows | Midway Quiz fits a five-beat question into four beats. Barn Brushing gives the drummer a solo. Dairy Tray tips on a piano shuffle. The Grandstand choir drops out a beat before the girl. In the pavilion, two high C sharps call up the Eurobeat chorus. |

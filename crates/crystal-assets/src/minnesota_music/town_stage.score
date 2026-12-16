@@ -3,56 +3,57 @@
 @master 3
 @pulse 1 2
 @mix 13 10 1 3
-// Step across, jump back. Leave exactly eight ticks for the other dancer.
-G4:2! - F4 A#4:3! - -:8                 | -:8 G4:2! - F4 A#4:3! -               | D#2:2 A#2:2 D#3:2 G3:2 F3:2 D#3:2 A#2:2 D3:2 | d..un.c.d..un.c.
-C5:3! A#4 G4:2 F4:2 G4 A#4 C5 D5 D#5:2! -:2 | G4:3 F4 D#4:2 D4:2 D#4:4 G4:2! -:2    | G#2:2 D#3:2 G#3:2 C3:2 A#2:2 F3:2 A#2:2 D3:2 | d.c.n..ud.g.S...
-@loop
-@pulse 1 2
-@mix 13 9 1 3
-// Step on one. Snap back just before three. The crowd owns the offbeats.
-G4:2! - F4 A#4:3! G4 C5:4. -:2 A#4 G4   | -:2 A#3:2. -:2 D#4:2. -:2 G4:2. -:2 D#4:2. | D#2:2 A#2 D#2:2 G3 D#3:2 D#2:2 G3:2 D#3:2 A#2:2 | d.t.n..u..d.n.c.
-F4:3! D4 D#4:2 F4:2 G4:3. - D#4:2 F4:2  | D4:3 A#3 G3:2 A#3:2 D#4:3. - G3:2 A#3:2 | A#2:2 F3 A#2:2 D3 F3:2 A#2:2 D3:2 F3:2 A#2:2 | d.c.n.ucd..un.ct
-G4:2! - F4 A#4:3! G4 D#5:4. -:2 C5 A#4  | -:2 D#4:2. -:2 G4:2. -:2 A#4:2. -:2 F4:2. | C2:2 G2 C2:2 D#3 C3:2 C2:2 G3:2 D#3:2 G2:2 | d.t.n..u..d.n.c.
-G#4:3! F4 D#4:2 D4:2 C4:4. - C4 D4 D#4  | F4:3 D4 C4:2 A#3:2 G#3:3. -:2 G#3 A#3 C4 | G#2:2 D#3:4 G#2:2 C2:2 C3:4 A#2:2       | d.c.n.u.d.cun.g.
-F4:2! - D4 G#4:3! F4 A#4:4. -:2 G#4 F4  | -:2 G#3:2. -:2 C4:2. -:2 F4:2. -:2 C4:2. | F2:2 C3 F2:2 G#2 C3:2 F2:2 F3:2 C3:2 G#2:2 | d.t.n..u..d.n.c.
-G4:3! D#4 F4:2 G4:2 A#4:3. G4 D#4:2 G4:2 | D#4:3 A#3 C4:2 D#4:2 G4:3 D#4 A#3:2 D#4:2 | D#2:2 A#2 D#2:2 G3 D#3:2 D#2:2 G3:2 D#3:2 A#2:2 | d.c.n.ucd..un.ct
-A#4:2. A#4 C5 D5:3! C5 A#4:2 G4:2 F4:2 C4:2 | D4:3. - F4:2 D4:2 C4:2 A#3:2 A3:2 F3:2 | F2:2 C3:2 F3:2 D3:2 A2:2 C3:2 F3:2 A2:2 | d.t.n..u..d.n.c.
-D4:4! - D4 F4 G4 G#4:2 F4:2 D4:2 A#4:2  | A#3:2 F4:2 D4:2. -:2 F4:2. -:2 A#3:2 D4:2 | A#2:2 F3:2 A#2:2 F3:2 G#2:2 F3:2 D3:2 A#2:2 | d..un.tud.g.S.gg
 
-// Crowd takes the lead. Spot the first dancer's answers in the gaps.
+// Two beats across the stage. Two beats back.
+G4:2! F4 A#4:3. -:6                 | -:6 G4:2! F4 A#4:3.                | D#2:3 A#2:3 D#3:3 A#2:3          | d..n..d..n.c
+C5:3! A#4:3 G4:4. -:2               | G4:3 F4:3 D#4:4. -:2               | G#2:3 A#2:3 D#3:3 A#2:3          | d..n..d.gn.u
+
+@loop
+@mix 13 9 1 3
+// The jump lands a little higher each time.
+G4:2! F4 A#4:3 C5:5! -              | -:3 D#4:2. - G4:3. -:3             | D#2:3 A#2:3 D#3:3 G2:3           | d..n.ud..n.c
+F4:3! D4:3 D#4:3 F4:3               | -:3 A#3:2. - G3:2 A#3 C4:3         | A#2:3 F3:3 D#3:3 A#2:3           | d.cn..d.un..
+G4:2! F4 A#4:3 D#5:5! -             | -:3 D#4:2. - G4:3. -:3             | D#2:3 A#2:3 D#3:3 G2:3           | d..n.ud..n.c
+C5:3! G#4:3 D#4:4. -:2              | -:3 D#4:2. - C4:3 G#3:3            | G#2:3 D#3:3 C3:3 G#2:3           | d.cn..d.un..
+F4:2! D4 G#4:3 A#4:5! -             | -:3 C4:2. - F4:3. -:3              | F2:3 C3:3 F3:3 C3:3              | d..n.ud..n.c
+G4:3! D#4:3 F4:3 G4:3               | D#4:3 A#3:2. - A#3:3 C4:3          | D#2:3 A#2:3 D#3:3 G2:3           | d.cn..d.un..
+A#4:4! G4:2 F4:3 C4:3               | D4:3. -:3 C4:3 A3:3                | F2:3 A2:3 C3:3 F3:3              | d..n.ud..n.c
+D4:5! - F4:2 G4 G#4:3               | A#3:3 F4:3 D4:3 A#3:3              | A#2:3 F3:3 D3:3 A#2:3            | d..n..d.gn.u
+
 @pulse 2 1
 @mix 11 11 1 2
--:4 D#5:3. - -:4 C5:3. -                | G3:2! - F3 A#3:3! G3 C4:4. -:2 A#3 G3 | C2:2 G2 C2:2 D#3 C3:2 C2:2 G3:2 D#3:2 G2:2 | d..un.ctd..un.c.
--:4 D5:3. - -:4 A#4:3. -                | F3:3! D3 D#3:2 F3:2 G3:3. - D#3:2 F3:2 | A#2:4 D3:2 F3:2 A#2:4 F3:4              | d.c.n.ucd..un.ct
--:4 C5:3. - -:4 G#4:3. -                | G3:2! - F3 A#3:3! G3 D#4:4. -:2 C4 A#3 | G#2:4 D#3:2 G#3:2 F2:4 C3:4             | d..un.ctd..un.c.
--:4 B4:3. - D5:4! G4:2 B4:2             | G3:3! D3 G3:2 B3:2 G3:2. -:2 D3:2 G3:2 | G2:2 D3:2 G2:2 G3:2 B2:4 D3:4           | d.c.n.u.d.cun.g.
-C5:5! G4 D#4 G4 C5:2. -:2 G4:2 D#4:2    | G3:2. - F3 A#3:3! G3 C4:4. -:2 A#3 G3 | C2:2 G2 C2:2 D#3 C3:2 C2:2 G3:2 D#3:2 G2:2 | d.t.n..u..d.n.c.
-D5:5! F4 D4 F4 A#4:2. -:2 G#4:2 F4:2    | A#3:2. - F3 D3:3! F3 G#3:4. -:2 D3 F3 | A#2:4 D3:2 F3:2 A#2:4 F3:4              | d.c.n.ucd..un.ct
-D#5:4! C5:2 A#4:2 G#4:3 F4 D#4:2 C4:2   | C4:4 G#4:2 G4:2 F4:3 D4 C4:2 G#3:2    | G#2:4 D#3:2 G#3:2 F2:4 C3:4             | d.t.n..u..d.n.c.
-D4:2 F4:2 A#4:2 C5:2 D5:2 D#5 D5 C5:2 A#4:2 | A#3:2 D4:2 F4:2 G#4:2 A#4:2 G#4 F4 D4:2 A#3:2 | A#2:4 D3:4 F3:4 G#3:4                   | d..un.tud.g.S.gg
+// Turn to the crowd. They finish each other's calls.
+G4:2! F4 A#4:3. -:6                 | -:6 G4:2! F4 A#4:3.                | D#2:3 A#2:3 D#3:3 G2:3           | d..n..d..n.t
+-:6 C5:3! A#4:3                     | D#4:3. -:3 G#4:3 F4:3              | G#2:3 D#3:3 C3:3 G#2:3           | d.cn..d.un..
+F4:2! D4 G#4:3. -:6                 | -:6 F4:2! D4 G#4:3.                | A#2:3 F3:3 D3:3 A#2:3            | d..n..d..n.t
+-:6 A#4:3! G4:3                     | D4:3. -:3 F4:3 D#4:3               | D#2:3 A#2:3 D#3:3 G2:3           | d.cn..d.un..
+D#4:2! C4 G4:3. -:6                 | -:6 D#4:2! C4 G4:3.                | C2:3 G2:3 C3:3 G2:3              | d..n..d..n.t
+-:6 G#4:3! F4:3                     | C4:3. -:3 F4:3 C4:3                | F2:3 C3:3 F3:3 C3:3              | d.cn..d.un..
+G4:2! A#4 C5:3 D#5:3 C5:3           | D#4:2 F4 G#4:3 G4:3 D#4:3          | G#2:3 D#3:3 C3:3 G#2:3           | d..n.ud..n.c
+A#4:6! -:3 D4:2 F4                  | F4:3 D4:3 A#3:3 F4:3               | A#2:3 F3:3 D3:3 A#2:3            | d..n..d.gn.u
 
-// Four beats in threes. Spin through the flat seventh and back.
-@speed 6
+@speed 5
 @pulse 1 2
 @mix 13 8 1 3
-G4:2 F4 A#4:2 G4 C5:4! A#4 G4           | -:2 A#3 -:2 D#4 -:2 G4 -:2 D#4        | D#2:2 A#2 D#3:2 G3 D#2:2 A#2 D#3:2 G3   | d..n.ud..n.c
-G#4:2 G4 F4:2 D#4 C#4:4. D#4 F4         | C4:2 A#3 G#3:2 G3 F3:3. G#3:3         | C#2:2 G#2 C#3:2 F3 G#2:3 C#3:3          | d.un..d.tn.u
-G4:2 F4 A#4:2 G4 D#5:4! C5 A#4          | -:2 C4 -:2 G4 -:2 A#4 -:2 G4          | C2:2 G2 C3:2 D#3 C2:2 G2 C3:2 D#3       | d..n.ud..n.c
-C5:2 A#4 G#4:2 G4 F4:4. G4 G#4          | F4:2 D#4 C4:2 A#3 G#3:3. C4:3         | F2:2 C3 F3:2 C3 F2:2 C3 G#2:3           | d.un..d.tn.u
-G4:3! C5:3! D#5:3! C5:2 A#4             | D#4:2 G3 C4:2 G3 G4:3 F4:3            | G#2:2 D#3 G#3:2 D#3 G#2:3 D#3:3         | d..n.ud..n.c
-F4:3! A#4:3! D5:3! A#4:2 G#4            | D4:2 F3 A#3:2 F3 F4:3 D4:3            | A#2:2 F3 A#2:2 D3 F3:3 A#2:3            | d.un..d.tn.u
-G4:2 F4 D#4:2 F4 G4:2 A#4 C5:2 D5       | D#4:2 C4 A#3:2 C4 D#4:2 F4 G4:2 A#4   | D#2:2 A#2 D#3:2 G3 C2:2 G2 C3:2 D#3     | d..n.ud..n.c
-D#5:4! -:2 D4 F4 G4 G#4:2 F4            | G4:4. -:2 A#3:3 D4:3                  | G#2:2 D#3 G#2:2 D#3 A#2:3 D3:3          | d..n..d.gS.g
+// The dancers straighten the beat. The crowd keeps clapping on two and four.
+G4:3! F4 A#4:4 C5:6! -:2            | -:4 D#4:3. - -:4 G4:3. -           | D#2:4 A#2:4 G3:4 A#2:4           | d...n.c.d...n.c.
+C5:4! A#4:3 G#4 F4:6 -:2            | -:4 F4:3. - -:4 C4:3. -            | C#2:4 G#2:4 C#3:4 G#2:4          | d.c.n..ud.c.n..u
+G4:3! F4 A#4:4 D#5:6! -:2           | -:4 D#4:3. - -:4 G4:3. -           | C2:4 G2:4 C3:4 G3:4              | d...n.c.d...n.c.
+C5:4! A#4:3 G#4 F4:4 G4:4           | G#4:4 -:4 C4:4 D#4:4               | G#2:4 D#3:4 C3:4 A#2:4           | d.c.n..ud.c.n..u
+G4:3! F4 A#4:4 C5:6! -:2            | G4:3 F4 D4:4 G4:6 -:2              | G2:4 D3:4 A#2:4 D3:4             | d...n.c.d...n.c.
+C5:4! A#4:3 G#4 F4:6 -:2            | G#4:4 F4:3 D#4 C4:6 -:2            | F2:4 C3:4 G#2:4 C3:4             | d.c.n..ud.c.n..u
+D#4:4! F4:4 G4:4 A#4:4              | C4:4 D4:4 D#4:4 F4:4               | G#2:4 A#2:4 C3:4 D#3:4           | d...n.c.d...n.c.
+D5:7! A#4:3 F4:4 -:2                | F4:3. -:3 D4:4 A#3:4 -:2           | A#2:4 F3:4 D3:4 A#2:4            | d.c.n..ud.g.n..u
 
-// The town dances the call in harmony.
-@speed 5
+@speed 7
 @pulse 2 2
-@mix 13 10 1 3
-G4:2! - F4 A#4:3! G4 C5:4. -:2 A#4 G4   | D#4:2! - D4 F4:3! D#4 G#4:4. -:2 F4 D#4 | D#2:2 A#2 D#2:2 G3 D#3:2 D#2:2 G3:2 D#3:2 A#2:2 | d.t.n..u..d.n.c.
-F4:3! D4 D#4:2 F4:2 G4:3. - D#4:2 F4:2  | D4:3 A#3 G3:2 A#3:2 D#4:3. - G3:2 A#3:2 | A#2:2 F3 A#2:2 D3 F3:2 A#2:2 D3:2 F3:2 A#2:2 | d.c.n.ucd..un.ct
-G4:2! - F4 A#4:3! G4 D#5:4. -:2 C5 A#4  | D#4:2! - D4 F4:3! D#4 A#4:4. -:2 G4 F4 | C2:2 G2 C2:2 D#3 C3:2 C2:2 G3:2 D#3:2 G2:2 | d.t.n..u..d.n.c.
-G#4:3! F4 D#4:2 D4:2 C4:4. - C4 D4 D#4  | F4:3 D4 C4:2 A#3:2 G#3:3. -:2 G#3 A#3 C4 | G#2:2 D#3:4 G#2:2 C2:2 C3:4 A#2:2       | d.c.n.u.d.cun.g.
-F4:2! - D4 G#4:3! F4 A#4:4. -:2 G#4 F4  | -:2 G#3:2. -:2 C4:2. -:2 F4:2. -:2 C4:2. | F2:2 C3 F2:2 G#2 C3:2 F2:2 F3:2 C3:2 G#2:2 | d.t.n..u..d.n.c.
-G4:3! D#4 F4:2 G4:2 A#4:3. G4 D#4:2 G4:2 | D#4:3 A#3 C4:2 D#4:2 G4:3 D#4 A#3:2 D#4:2 | D#2:2 A#2 D#2:2 G3 D#3:2 D#2:2 G3:2 D#3:2 A#2:2 | d.c.n.ucd..un.ct
-D#5:4! C5:2 A#4:2 G#4:3 F4 D#4:2 C4:2   | C4:4 G#4:2 G4:2 F4:3 D4 C4:2 G#3:2    | G#2:4 D#3:2 G#3:2 F2:4 C3:4             | d.t.n..u..d.n.c.
-D5:4! -:2 A#4:2 F4:2. -:2 D#4:2 D4:2    | A#4:4. -:2 F4:2 D4:2. -:2 C4:2 A#3:2  | A#2:2 F3:2 A#2:2 D3:2 F3:4 A#2:4        | d..un.tud.g.S.gg
+@mix 13 9 1 3
+// The whole street swings the step together.
+G4:2! F4 A#4:3 C5:5! -              | D#4:2 D4 F4:3 G4:5 -               | D#2:3 A#2:3 D#3:3 G2:3           | d..n.ud..n.c
+F4:3! D4:3 D#4:3 F4:3               | D4:3 A#3:3 G3:3 A#3:3              | A#2:3 F3:3 D#3:3 A#2:3           | d.cn..d.un..
+G4:2! F4 A#4:3 D#5:5! -             | D#4:2 D4 F4:3 G4:5 -               | D#2:3 A#2:3 D#3:3 G2:3           | d..n.ud..n.c
+C5:3! G#4:3 D#4:4. -:2              | G#4:3 F4:3 C4:4. -:2               | G#2:3 D#3:3 C3:3 G#2:3           | d.cn..d.un..
+F4:2! D4 G#4:3 A#4:5! -             | -:3 C4:2. - F4:3. -:3              | F2:3 C3:3 F3:3 C3:3              | d..n.ud..n.c
+G4:3! D#4:3 F4:3 G4:3               | D#4:3 A#3:2. - A#3:3 C4:3          | D#2:3 A#2:3 D#3:3 G2:3           | d.cn..d.un..
+A#4:3! C5:3 D#5:4 C5:2              | F4:3 G#4:3 G4:4 F4:2               | G#2:3 F3:3 D#3:3 C3:3            | d..n..d..n.t
+D5:5! A#4 F4:3 D4:3                 | F4:3 -:3 D4:3 A#3:3                | A#2:3 F3:3 D3:3 A#2:3            | d..n..d.gn.u

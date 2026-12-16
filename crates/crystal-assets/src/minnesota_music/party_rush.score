@@ -2,68 +2,66 @@
 @drive
 @master 3
 @pulse 2 2
-@mix 13 9 1 3
-// A single row lights up in the left hand, then the right.
-- F4:2! F4 A4:5= -:3 C5:4.              | -:8 - D4:2! D4 F4:4=                    | A#2:4 F3:4 A#2:4 D3:4                   | d...d...d.c.n.c.
-- G4:2! G4 A#4:5= -:3 D5:4.             | -:8 - E4:2! E4 G4:4=                    | C3:4 G3:4 C3:4 E3:4                     | d.c.d.c.d.a.n.hh
-C5:2! D5 E5 F5:4! -:2 E5:2 D5:2 C5:2    | A4:2 A#4 C5 D5:4 -:2 C4:2 D4:2 E4:2     | D3:4 C3:4 A#2:4 A2:4                    | d.chn.h.d.chn.h.
-A#4:4! G4:3 E4 F4:3 -:3 C4:2            | G4:4 E4:3 C4 A3:3 - F3 G3 A3:2          | G2:4 D3:4 C3:4 G3:4                     | d.c.nn..d.c.nugg
+@mix 13 10 1 3
+
+// One player starts behind the kick. The other takes the rest of the bar.
+- F4:3! F4:2 A4:2 -:8                | -:9 D4:3! D4:2 F4:2               | A#2:4 F3:4 A#2:4 D3:4               | d...d...d.c.n.c.
+- G4:3! G4:2 A#4:2 -:8               | -:9 E4:3! E4:2 G4:2               | C3:4 G3:4 C3:4 E3:4                 | d.c.d.c.d..un..g
 
 @loop
-@pulse 2 2
-@mix 13 9 1 3
-// Give the empty downbeat to the kick. Four syllables, then jump over the row.
-- F4:2! F4 A4:5= - C5:2 A4 G4:2 F4      | -:2 F4:2. -:2 D4:2. -:2 F4:2. -:2 D4:2. | A#2:2 A#3 A#2 -:2 F3:2 A#2:2 A#3:2 -:2 F3:2 | d.a.n.a.d.a.n.a.
-G4:4! -:2 G4:2 C5:3! - A#4 A4 G4:2      | -:2 G4:2. -:2 E4:2. -:2 G4:2. -:2 E4:2. | C3:2 C4 C3 -:2 G3:2 C3:2 C4:2 -:2 G3:2  | d.a.nhc.d.a.n.h.
-- F4:2! F4 A4:5= - C5:2 A4 G4:2 F4      | -:2 E4:2. -:2 C4:2. -:2 E4:2. -:2 C4:2. | A2:2 A3 A2 -:2 E3:2 A2:2 A3:2 -:2 E3:2  | d.a.n.a.d.a.n.a.
-D5:3! C5 A4:3 F4 G4:2. -:2 F4 G4 A4:2   | F4:3 E4 D4:3 A3 D4:2. -:2 D4:4          | D3:2 D4 D3 -:2 A2:2 D3:2 D4:2 -:2 A2:2  | d.c.nn..d.c.nugg
-- A4:2! A4 C5:5= - F5:2 E5 D5:2 C5      | -:2 F4:2. -:2 D4:2. -:2 F4:2. -:2 D4:2. | A#2:2 A#3 A#2 -:2 F3:2 A#2:2 A#3:2 -:2 F3:2 | d.a.n.a.d.a.n.a.
-D5:4! -:2 D5:2 E5:3! - D5 C5 A#4:2      | -:2 G4:2. -:2 E4:2. -:2 G4:2. -:2 E4:2. | C3:2 C4 C3 -:2 G3:2 C3:2 C4:2 -:2 G3:2  | d.a.nhc.d.a.n.h.
-A4:3! A#4 C5:2 A4 F4 D5:3! C5 A4:3 G4   | F4:3 G4 A4:2 F4 C4 A4:3 E4 D4:3 C4      | A2:4 E3:4 D3:4 A2:4                     | d.chn.h.d.chn.h.
-F4:7= -:4 F4 G4 A4 A#4 C5               | C4:2 F4 A3 C4:2 F4 A3 C4:2 F4 A3 C4:4   | F2:4 C3:4 F2:4 A2:4                     | d.c.nn..d.c.nugg
+@mix 13 8 1 3
+// Four lights in a row. Hold the third light until the bass jumps.
+- F4:3! F4:2 A4:6= - C5:3.           | -:2 D4:2. -:2 F4:2. -:4 D4:3. -   | A#2:4 F3:3 - A#2:4 D3:4             | d.c.n.c.d.c.n.c.
+G4:6! -:2 E4:2 G4:2 A#4:4            | -:2 E4:2. -:2 C4:2. -:4 G4:3. -   | C3:4 G3:3 - C3:4 E3:4               | d.h.n...d.hun.c.
+- F4:3! F4:2 A4:6= - C5:3.           | -:2 C4:2. -:2 E4:2. -:4 E4:3. -   | A2:4 E3:3 - A2:4 C3:4               | d.c.n.c.d.c.n.c.
+D5:4! C5:3 A4 F4:6 -:2               | F4:4 -:4 D4:3 C4 A3:4             | D3:4 A2:3 - D3:4 F3:4               | d.c.n.ucd...n..u
+- A4:3! A4:2 C5:6= - D5:3.           | -:2 D4:2. -:2 F4:2. -:4 D4:3. -   | A#2:4 F3:3 - A#2:4 D3:4             | d.c.n.c.d.c.n.c.
+E5:4! -:2 C5:2 G4:6 -:2              | G4:4 E4:4 -:2 E4:2. C4:4          | C3:4 G3:3 - C3:4 E3:4               | d.h.n...d.hun.c.
+A4:3! G4:3 F4:4 -:2 A4:4             | F4:3 E4:3 D4:4 -:2 F4:4           | D3:4 A2:4 G2:4 D3:4                 | d.c.n.c.d.c.n.c.
+G4:6! -:2 C5:6! -:2                  | E4:4 C4:4 G4:4 E4:4               | C3:4 G3:4 C3:6 E3:2                 | d.c.n.c.d..un.gg
 
-// Player two gets the same four syllables at the top of the board.
+// Player two takes the lights. Let the high voice wait for a gap.
 @pulse 1 2
 @mix 12 11 1 2
-F5:6! -:2 D5:4 C5:4                     | - F3:2! F3 A3:5= - C4:2 A3 G3:2 F3      | A#2:2 A#3 A#2 -:2 F3:2 A#2:2 A#3:2 -:2 F3:2 | d.a.d.a.d.a.d.a.
-E5:4 G5:2 E5:2 C5:6= -:2                | G3:4! -:2 G3:2 C4:3! - A#3 A3 G3:2      | C3:2 C4 C3 -:2 G3:2 C3:2 C4:2 -:2 G3:2  | d.a.n.a.d.a.n.a.
-E5:6! -:2 C5:4 A4:4                     | - F3:2! F3 A3:5= - C4:2 A3 G3:2 F3      | A2:2 A3 A2 -:2 E3:2 A2:2 A3:2 -:2 E3:2  | d.a.d.a.d.a.d.a.
-D5:4 F5:2 D5:2 A4:3! -:2 F4 G4 A4       | D4:3! C4 A3:3 F3 G3:2. -:2 F3 G3 A3:2   | D3:2 D4 D3 -:2 A2:2 D3:2 D4:2 -:2 A2:2  | d.c.nn..d.c.nugg
-D5:2! C5 A#4 G4:6= A4:2 A#4:2 C5:2      | G4:2. -:2 D4:2. -:2 G4:2. -:2 D4:2. -:2 | G2:2 G3 G2 -:2 D3:2 G2:2 G3:2 -:2 D3:2  | d.a.nhc.d.a.n.h.
-C5:2! A4 F4 C5:6= A#4:2 A4:2 G4:2       | F4:2. -:2 C4:2. -:2 F4:2. -:2 C4:2. -:2 | F2:2 F3 F2 -:2 C3:2 F2:2 F3:2 -:2 C3:2  | d.a.nhc.d.a.n.h.
-A#4:2! A4 G4 F4:6= -:2 F4 G4 A4 A#4     | D4:4 A#3 D4 F4 A#4 F4:4 -:2 D4:2        | A#2:4 F3:4 A#2:4 D3:4                   | d.chn.h.d.chn.h.
-C5:4! G5:4 E5:6! -:2                    | E4:4 C4:4 G4:4 C4:4                     | C3:4 G3:4 C3:4 E3:4                     | d.c.nn..d.c.nugg
+-:8 D5:6! C5:2                       | - F3:3! F3:2 A3:6= - C4:3.        | A#2:4 F3:3 - A#2:4 D3:4             | d.c.d.c.d.c.d.c.
+E5:6! C5:2 -:8                       | -:8 G3:3 B3:3 C4:2                | C3:4 G3:3 - C3:4 E3:4               | d.c.n.c.d.c.n.c.
+-:8 C5:6! A4:2                       | - F3:3! F3:2 A3:6= - C4:3.        | A2:4 E3:3 - A2:4 C3:4               | d.c.d.c.d.c.d.c.
+D5:6! A4:2 -:8                       | -:8 D4:3 C4:3 A3:2                | D3:4 A2:3 - D3:4 F3:4               | d.c.n.ucd...n..u
+A#4:8= A4:4 G4:4                     | D4:3. - G4:3. - D4:4 -:4          | G2:4 D3:3 - A#2:4 D3:4              | d.c.d.c.d.c.d.c.
+A4:8= G4:4 F4:4                      | C4:3. - F4:3. - C4:4 -:4          | F2:4 C3:3 - A2:4 C3:4               | d.c.n.c.d.c.n.c.
+G4:3! A4:3 A#4:6 C5:4                | D4:3 F4:3 G4:6 A#4:4              | A#2:4 F3:4 G2:4 D3:4                | d.h.n...d.hun.c.
+D5:4 C5:4 G4:6! -:2                  | G4:4 E4:4 -:2 D4:2 C4:4           | C3:4 G3:3 - C3:4 E3:4               | d.c.n.c.d..un.gg
 
-// A two-player run in triplets. Borrow the flat sixth, then climb out in thirds.
-@speed 6
+// Split each beat in three. Turn A flat into A natural on the third bar.
+@speed 7
 @pulse 2 1
-@mix 12 9 1 5
-C5:5! G#4 F4:2 G4 G#4:2 C5              | G#4:2 F4 C4:2 G#3 C4:2 F4 G#4:2 F4      | C#3:3 G#3:3 C#3:3 G#3:3                 | d.cn..d.cn..
-D#5:4! C5:2 A#4:3 -:2 G4                | G4:3 A#3 D#4 G4 A#4:3 G4:3              | D#3:3 A#2:3 D#3:3 A#2:3                 | d.cn..d..n.u
-C5:5! A4 F4:2 G4 A4:2 C5                | A4:2 F4 C4:2 A3 C4:2 F4 A4:2 F4         | F3:3 C3:3 F3:3 C3:3                     | d.cn..d.cn..
-D5:4! C5:2 A4:3 - F4 G4                 | F4:3 C4 F4 A4 C5:3 A4:3                 | D3:3 A2:3 D3:3 A2:3                     | d.cn.ud..n.g
-A#4:5! G#4 F4:2 G4 G#4:2 A#4            | F4:3 C#4:3 F4:3 G#4:3                   | C#3:3 G#3:3 C#3:3 G#3:3                 | d.cn..d.cn..
-C5:4 D#5:2 G5:3 -:2 D#5                 | G4:3 A#4:3 D#5:3 G4:3                   | D#3:3 A#2:3 D#3:3 A#2:3                 | d.cn..d..n.u
-E5:3! F5:2 D5 E5:3! D5:2 C5             | G4:3 A4:2 F4 G4:3 F4:2 E4               | C3:3 G3:3 C3:3 G3:3                     | d..n..d..n..
-G4:4! -:2 C5:3. -:3                     | E4:4 -:2 G4:3. -:3                      | C3:3 G3:3 E3:3 -:3                      | d..n..d.gn.g
+@mix 13 8 1 2
+- F4:2! F4:2 G#4:4 C5:3              | -:2 C#4 -:2 C#4 F4:3 G#4:3        | C#3:3 G#2:3 C#3:3 F3:3              | d.cn..d.cn..
+D#5:4! C5:2 A#4:5 -                  | G4:3 -:3 D#4:3 G4:3               | D#3:3 A#2:3 D#3:3 G3:3              | d..n.ud..n.c
+- F4:2! F4:2 A4:4 C5:3               | -:2 C4 -:2 C4 F4:3 A4:3           | F2:3 C3:3 F3:3 A2:3                 | d.cn..d.cn..
+D5:4! C5:2 A4:5 -                    | F4:3 -:3 D4:3 F4:3                | D3:3 A2:3 D3:3 F3:3                 | d..n..d.gn.g
+A#4:6! G#4:3 F4:3                    | -:3 F4:2 G#4 C#4:3 G#3:3          | C#3:3 G#2:3 C#3:3 F3:3              | d.cn..d.cn..
+G4:4! A#4:2 D#5:5 -                  | A#3:3 -:3 G4:3 D#4:3              | D#3:3 A#2:3 D#3:3 G3:3              | d..n.ud..n.c
+E5:3! D5:3 C5:3 A#4:3                | G4:3 F4:3 E4:3 D4:3               | C3:3 G3:3 E3:3 C3:3                 | d.cn..d.cn..
+G4:6! C5:3. -:3                      | E4:3 C4:3 G4:3. -:3               | C3:3 G3:3 C3:3 -:3                  | d..n..d.gn.g
 
-// Chain the calls across three registers. No one repeats a call until the bass joins.
+// Pass the chain to the bass. Keep the other voices off the pickup.
 @speed 5
-@pulse 0 2
-@mix 12 10 1 3
-- F4:2! F4 A4:5= - C5:2 A4 G4:2 F4      | -:10 D4:2. -:2 F4:2.                    | A#2:2 A#3 A#2 -:2 F3:2 A#2:2 A#3:2 -:2 F3:2 | d.a.d.a.d.a.d.a.
--:8 C5:4! -:2 A#4:2                     | - G3:2! G3 A#3:5= - D4:2 A#3 A3:2 G3    | C3:2 C4 C3 -:2 G3:2 C3:2 C4:2 -:2 G3:2  | d.a.nhc.d.a.n.h.
--:4 A4:3. -:2 E5:4! -:3                 | -:4 C4:3. -:2 A4:4! -:3                 | - F2:2! F2 A2:5= - C3:2 A2 G2:2 F2      | d.a.n.a.d.a.n.a.
-D5:4! -:2 D5:2 F5:4! E5 D5 C5:2         | A4:4 -:2 A4:2 D5:4 C4 A4 F4:2           | D3:2 D4 D3 -:2 A2:2 D3:2 D4:2 -:2 A2:2  | d.c.nn..d.c.nugg
-
-// Clear the board. The line lands on beat one for the first time.
 @pulse 2 2
-@mix 13 10 1 2
-F5:5! E5 D5:2 C5:4 -:2 A4:2             | D4 G4 A4 C5 A4 G4 D4 C4 D4:4 F4:4       | A#2:4 F3:4 A#2:4 D3:4                   | d.chn.h.d.chn.h.
-G5:5! F5 E5:2 C5:4 -:2 G4:2             | E4 G4 C5 D5 C5 G4 E4 C4 E4:4 G4:4       | C3:4 G3:4 C3:4 E3:4                     | d.chn.h.d.chn.h.
-E5:4! C5:3 A4 C5:3 A4 G4:2 F4:2         | A4:4 F4:3 C4 E4:3 C4 A3:2 F3:2          | A2:2 A3 A2 -:2 E3:2 A2:2 A3:2 -:2 E3:2  | d.a.n.a.d.a.n.a.
-D5:4! C5:3 A4 F4:3 -:2 F4 G4 A4         | F4:4 E4:3 C4 A3:3 -:2 A3 C4 D4          | D3:2 D4 D3 -:2 A2:2 D3:2 D4:2 -:2 A2:2  | d.c.nn..d.c.nugg
-- A4:2! A4 C5:5= - F5:2 E5 D5:2 C5      | -:2 F4:2. -:2 D4:2. -:2 F4:2. -:2 D4:2. | A#2:2 A#3 A#2 -:2 F3:2 A#2:2 A#3:2 -:2 F3:2 | d.a.n.a.d.a.n.a.
-D5:4! -:2 D5:2 E5:3! - D5 C5 A#4:2      | -:2 G4:2. -:2 E4:2. -:2 G4:2. -:2 E4:2. | C3:2 C4 C3 -:2 G3:2 C3:2 C4:2 -:2 G3:2  | d.a.nhc.d.a.n.h.
-A4:3! A#4 C5:2 A4 F4 D5:3! C5 A4:3 G4   | F4:3 G4 A4:2 F4 C4 A4:3 E4 D4:3 C4      | A2:4 E3:4 D3:4 A2:4                     | d.chn.h.d.chn.h.
-F4:5! -:3 C5:2. A#4 A4 G4:3 -           | C4:3 F4:3 A4:2 G4:2. F4 D4 C4:3 -       | F2:4 C3:4 C3:4 E3:4                     | d.c.nn..d.c.nugg
+@mix 12 10 1 3
+- F4:3! F4:2 A4:6= - C5:3.           | -:8 D4:3. - F4:3. -               | A#2:4 F3:3 - A#2:4 D3:4             | d.c.n.c.d.c.n.c.
+-:8 C5:4! A#4:4                      | - G3:3! G3:2 A#3:6= - D4:3.       | C3:4 G3:3 - C3:4 E3:4               | d.h.n...d.hun.c.
+-:6 C5:6! -:2 A4:2                   | -:6 F4:6 -:2 E4:2                 | - F2:3 F2:2 A2:6 - C3:3             | d.c.d.c.d.c.d.c.
+D5:4! A4:4 F4:6 -:2                  | A4:4 F4:4 D4:4 C4:4               | D3:4 A2:3 - D3:4 F3:4               | d.c.n.ucd...n..u
+
+// The whole row lights on beat one. Bring the original delay back on the repeat.
+@pulse 2 1
+@mix 13 9 1 3
+F4:3! F4:3 A4:6 C5:4                 | D4:3. F4:3. D4:6 F4:4             | A#2:4 F3:3 - A#2:4 D3:4             | d.c.d.c.d.c.d.c.
+E5:6! C5:2 G4:6 -:2                  | G4:4 E4:4 -:2 E4:2. C4:4          | C3:4 G3:3 - C3:4 E3:4               | d.c.n.c.d.c.n.c.
+F4:3! F4:3 A4:6 C5:4                 | C4:3. E4:3. C4:6 E4:4             | A2:4 E3:3 - A2:4 C3:4               | d.c.d.c.d.c.d.c.
+D5:4! C5:3 A4 F4:6 -:2               | F4:4 -:4 D4:3 C4 A3:4             | D3:4 A2:3 - D3:4 F3:4               | d.c.n.ucd...n..u
+- A4:3! A4:2 C5:6= - F5:3.           | -:2 D4:2. -:2 F4:2. -:4 D4:3. -   | A#2:4 F3:3 - A#2:4 D3:4             | d.c.n.c.d.c.n.c.
+E5:4! D5:3 C5 A#4:6 -:2              | G4:4 E4:4 D4:4 G4:4               | C3:4 G3:3 - C3:4 E3:4               | d.h.n...d.hun.c.
+A4:3! G4:3 F4:4 -:2 A4:4             | F4:3 E4:3 D4:4 -:2 F4:4           | D3:4 A2:4 G2:4 D3:4                 | d.c.d.c.d.c.d.c.
+G4:6! -:2 F4:5! -:3                  | E4:4 C4:4 A3:4 -:2 C4:2           | C3:4 G3:4 F2:6 A2:2                 | d.c.n.c.d..un.gg

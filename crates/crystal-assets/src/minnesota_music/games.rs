@@ -196,13 +196,13 @@ pub static CARD_FLIP: Game = Game::new(
 pub static DRAW_POKER: Game = Game::new(
     "MUSIC_MN_DRAW_POKER",
     include_str!("draw_poker.score"),
-    5,
+    6,
     [2, 1, 2],
-    Recording::new("5514bb4d", 44_301, 847_630),
+    Recording::new("c19db2f5", 70_882, 1_204_993),
     [
         "Jacks or Better",
         "Draw Poker · Aurora Casino",
-        "A quick guitar draw gallops in six. The dealer cuts the same bar into pairs, then the whole band breaks into straight eighths.",
+        "Two clipped Gs make a pair of jacks. Listen for the second guitar to answer in the gaps before the bass gets the pair.",
     ],
 );
 
@@ -212,11 +212,11 @@ pub static BACCARAT: Game = Game::new(
     include_str!("baccarat.score"),
     5,
     [1, 2, 3],
-    Recording::new("f9ec6af5", 44_301, 930_326),
+    Recording::new("c68a73c9", 59_068, 1_004_161),
     [
         "Nine at Midnight",
         "Baccarat · Aurora Casino",
-        "Nine quick notes deal the first hand. The samba turns to triplets and the same figure comes back in F major.",
+        "Count four notes in the first hand and five in the reply. The samba bass leans into the next chord before the horns turn the same nine notes from minor to major.",
     ],
 );
 
@@ -226,11 +226,11 @@ pub static HIGH_LOW: Game = Game::new(
     include_str!("high_low.score"),
     5,
     [2, 1, 2],
-    Recording::new("9e303995", 59_068, 1_122_297),
+    Recording::new("f283b81d", 59_068, 1_004_161),
     [
         "Higher or Lower",
         "High Low · Aurora Casino",
-        "A house beat anchors the deal. The lead climbs a step at a time, then the other player walks the same line back down.",
+        "The bass answers each kick on the offbeat. Follow the lead up four steps, then listen for the other player to bring the cards back down.",
     ],
 );
 
@@ -238,13 +238,13 @@ pub static HIGH_LOW: Game = Game::new(
 pub static LOOBIT_LOCK: Game = Game::new(
     "MUSIC_MN_LOOBIT_LOCK",
     include_str!("loobit_lock.score"),
-    5,
+    6,
     [1, 2, 2],
-    Recording::new("e98e8a4d", 57_222, 1_114_914),
+    Recording::new("29a75755", 68_667, 1_335_682),
     [
         "Hold That Note",
         "Loobit Lock · Midway Arcade",
-        "Listen for a tick missing from the techno beat every fourth turn. The bass tries the combination and the latch clicks into place.",
+        "Two taps turn the dial. Hold B through the techno beat, then listen for the bass to try the same combination. The last turn puts the missing tick back.",
     ],
 );
 
@@ -254,11 +254,11 @@ pub static PARTY_RUSH: Game = Game::new(
     include_str!("party_rush.score"),
     5,
     [2, 2, 3],
-    Recording::new("d462d7c9", 118_137, 1_157_738),
+    Recording::new("c6096619", 59_068, 1_134_111),
     [
         "Chain Reaction",
         "Party Rush · Midway Arcade",
-        "A rave hook jumps from player to player, always one tick behind the kick. Listen for the triplet run before the chain reaches the bass.",
+        "The rave hook starts just behind the kick. Each player passes four lights down the board until the bass joins in and the whole row lands on beat one.",
     ],
 );
 
@@ -266,13 +266,13 @@ pub static PARTY_RUSH: Game = Game::new(
 pub static PINBALL: Game = Game::new(
     "MUSIC_MN_PINBALL",
     include_str!("pinball.score"),
-    4,
+    6,
     [2, 1, 3],
-    Recording::new("84624439", 94_509, 1_134_111),
+    Recording::new("33465071", 70_882, 1_204_993),
     [
         "Bank Shot",
         "North Star Pinball · Midway Arcade",
-        "A power pop guitar drops a fifth and springs up a step on Lake. The bass plays the shot at Foundry. In Garden the jump goes up instead.",
+        "A power pop guitar drops a fifth and bounces up a step on Lake. Foundry puts that shot in the bass, then Garden sends the ball back up.",
     ],
 );
 
@@ -294,13 +294,13 @@ pub static PACHINKO: Game = Game::new(
 pub static CORN_ROAST: Game = Game::new(
     "MUSIC_MN_CORN_ROAST",
     include_str!("corn_roast.score"),
-    5,
+    6,
     [1, 2, 3],
-    Recording::new("c17dfd91", 59_068, 1_004_161),
+    Recording::new("55a8fa3d", 70_882, 1_204_993),
     [
         "Nine Ears of Gold",
         "Corn Roast · Fair Passport",
-        "The high pans tumble down to a soca beat. On the golden row, B flat turns to B natural and the whole grill lights up.",
+        "Three notes climb over the soca beat. The pans split the call on the last row, where a B natural shines through the minor key.",
     ],
 );
 
@@ -308,13 +308,13 @@ pub static CORN_ROAST: Game = Game::new(
 pub static HAY_SLIDE: Game = Game::new(
     "MUSIC_MN_HAY_SLIDE",
     include_str!("hay_slide.score"),
-    4,
+    6,
     [2, 1, 3],
-    Recording::new("c6a7c255", 47_255, 980_534),
+    Recording::new("04a95a91", 70_882, 1_204_993),
     [
         "Fence Dash",
         "Hay Slide · Fair Passport",
-        "A skate punk riff takes two strokes on D and springs up an octave. The band cuts to triplets at the bend and the bass races ahead.",
+        "Two short pushes launch a ringing octave. The skate punk band swings around the bend, then the bass makes the jump in D major.",
     ],
 );
 
@@ -336,9 +336,9 @@ pub static GIANT_WHEEL: Game = Game::new(
 pub static RING_TOSS: Game = Game::new(
     "MUSIC_MN_RING_TOSS",
     include_str!("ring_toss.score"),
-    6,
+    7,
     [2, 2, 3],
-    Recording::new("c3ee6b7d", 53_161, 1_116_391),
+    Recording::new("ac82ea31", 62_022, 1_302_456),
     [
         "Two for Two",
         "Ring Toss · State Fair",
@@ -350,13 +350,13 @@ pub static RING_TOSS: Game = Game::new(
 pub static FAIR_QUIZ: Game = Game::new(
     "MUSIC_MN_FAIR_QUIZ",
     include_str!("fair_quiz.score"),
-    5,
+    6,
     [1, 2, 2],
-    Recording::new("3504d495", 73_835, 1_210_900),
+    Recording::new("befad5f9", 66_452, 1_182_842),
     [
         "A Pat of Butter",
         "Midway Quiz · State Fair",
-        "The host asks a question in five. The same notes fit four beats when the breakbeat starts, and the bass slips in an answer of its own.",
+        "Two taps and a rising question take five beats. The breakbeat fits them into four and the bass asks for another turn in five.",
     ],
 );
 
@@ -364,13 +364,13 @@ pub static FAIR_QUIZ: Game = Game::new(
 pub static BARN_BRUSH: Game = Game::new(
     "MUSIC_MN_BARN_BRUSH",
     include_str!("barn_brush.score"),
-    5,
+    6,
     [2, 1, 3],
-    Recording::new("e33ee6bd", 59_068, 1_240_434),
+    Recording::new("fc900949", 70_882, 1_204_993),
     [
         "With the Grain",
         "Barn Brushing · State Fair",
-        "The garage band hits B twice and jumps down to a different note on each stroke. Even the drummer gets a turn with the brush.",
+        "Two quick strokes on B land on E, D and C sharp. Each landing rings a little longer before the drummer gets the brush.",
     ],
 );
 
@@ -392,13 +392,13 @@ pub static DAIRY_TRAY: Game = Game::new(
 pub static GRANDSTAND: Game = Game::new(
     "MUSIC_MN_GRANDSTAND",
     include_str!("grandstand.score"),
-    5,
+    6,
     [2, 1, 2],
-    Recording::new("79f0209d", 59_068, 1_098_670),
+    Recording::new("c9b202f9", 70_882, 1_311_316),
     [
         "One More Breath",
         "The Last Note · Grandstand",
-        "The fiddle hops over an open D and the choir takes up the reel. Hear the girl hold the last note for one beat after the choir stops.",
+        "Two taps on an open D start the reel. The choir echoes the fiddle, then the girl holds her last note a whole beat longer.",
     ],
 );
 
@@ -406,13 +406,13 @@ pub static GRANDSTAND: Game = Game::new(
 pub static PAVILION: Game = Game::new(
     "MUSIC_MN_PAVILION",
     include_str!("pavilion.score"),
-    5,
+    6,
     [2, 2, 3],
-    Recording::new("4545064d", 118_137, 1_299_502),
+    Recording::new("e09fac55", 70_882, 1_346_757),
     [
         "Hand in the Air",
         "4-H Quiz Pavilion · St. Paul",
-        "Two high C sharps and a pause are the signal to raise your hand. Listen for the whole Eurobeat chorus to answer the opening four notes.",
+        "Two high C sharps leave a beat for hands to go up. When the Eurobeat chorus hits A major the crowd fills that gap.",
     ],
 );
 
@@ -434,9 +434,9 @@ pub static CAMP_KITCHEN: Game = Game::new(
 pub static FETCH: Game = Game::new(
     "MUSIC_MN_FETCH",
     include_str!("fetch.score"),
-    6,
+    7,
     [1, 2, 3],
-    Recording::new("7991c609", 53_161, 903_745),
+    Recording::new("cac08355", 62_022, 1_054_369),
     [
         "Bring It Back",
         "Fetch · Partners",
@@ -462,13 +462,13 @@ pub static PETTING: Game = Game::new(
 pub static VIEWFINDER: Game = Game::new(
     "MUSIC_MN_VIEWFINDER",
     include_str!("viewfinder.score"),
-    4,
+    6,
     [1, 2, 2],
-    Recording::new("9523a1d5", 94_509, 945_093),
+    Recording::new("6aa6eead", 70_882, 1_204_993),
     [
         "Hold That Light",
         "Camera · Outings",
-        "Five notes trace a star, with the sharp fourth glinting at the tip. Follow the shape into the bass and then up under a high D.",
+        "Five notes trace the star. The first shutter click leaves a gap for the second one, and the same five points turn up in the bass.",
     ],
 );
 
@@ -504,13 +504,13 @@ pub static ICE_FISHING: Game = Game::new(
 pub static TOWN_STAGE: Game = Game::new(
     "MUSIC_MN_TOWN_STAGE",
     include_str!("town_stage.score"),
-    5,
+    7,
     [1, 2, 3],
-    Recording::new("deb91a1d", 59_068, 980_534),
+    Recording::new("d9086201", 62_022, 1_042_555),
     [
         "Follow My Lead",
         "Town Festival · Stage",
-        "A pair of dancers trade eight steps. The crowd jumps in on the offbeats, takes the lead and swings the whole street into triplets.",
+        "One dancer gets two beats and the other gets two back. The crowd claps straight through the middle and brings the swing back for the last jump.",
     ],
 );
 
@@ -518,13 +518,13 @@ pub static TOWN_STAGE: Game = Game::new(
 pub static MILL_MODEL: Game = Game::new(
     "MUSIC_MN_MILL_MODEL",
     include_str!("mill_model.score"),
-    5,
+    6,
     [1, 2, 2],
-    Recording::new("20fec949", 55_377, 1_066_921),
+    Recording::new("d8d07f79", 66_452, 1_147_401),
     [
         "Turning the Mill",
         "Mill Model · Minneapolis Foundry Museum",
-        "Count the five teeth on the wheel. A sixteenth slips into place halfway through the tune and the factory starts dancing in four.",
+        "Four heavy steps and a click on the fifth tooth. When the belt catches, the band plays in four until the bass winds the handle again.",
     ],
 );
 
@@ -532,13 +532,13 @@ pub static MILL_MODEL: Game = Game::new(
 pub static FLOOD_CHART: Game = Game::new(
     "MUSIC_MN_FLOOD_CHART",
     include_str!("flood_chart.score"),
-    5,
+    6,
     [2, 1, 3],
-    Recording::new("a1c61df1", 118_137, 1_429_452),
+    Recording::new("e5def8d5", 70_882, 1_311_316),
     [
         "Tracing the River",
         "Flood Charts · St. Paul Civic Museum",
-        "Two short skips and a surge downstream. At flood stage the horns play in threes against a bass in twos, then the whole river turns from B minor to B major.",
+        "Two skipping stones send a horn up to D. At flood stage the horns play four beats against three in the bass. One last skip lands on D sharp and turns the river to B major.",
     ],
 );
 

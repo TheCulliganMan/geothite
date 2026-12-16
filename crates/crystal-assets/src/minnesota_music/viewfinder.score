@@ -2,67 +2,56 @@
 @drive
 @master 3
 @pulse 1 2
-@mix 12 8 1 2
+@mix 13 8 1 2
 
-// Trace a star in one stroke. The second shutter click misses the beat.
-G4:3! D4:2 B4:5= A4:2 C#5:4!             |G4:3. -:3 D4:3 -:3 B3:4                  |G2:4 D3:4 G3:4 D3:4                           | d.....n.d.....n.
-D5:5! -:3 D5:4. -:4                      |G3:3! D3:2 B3:5= A3:2 C#4:4!             |G3:3 G2 D3:4 C#3:3 A2 B2:4                    | d..u..g.d....n..
-A4:3! E4:2 C#5:5= B4:2 D#5:4!            |A4:3 -:3 E4:3 -:3 C4:4                   |A2:4 E3:4 A2:4 E3:4                           | d.....n.d.....n.
-E5:6! D5:2 C#5:6 -:2                     |G4:4 F#4:4 E4:4. - D4:2 A3               |E3:4 D3:4 A2:4 D2:2 A2:2                      | d..c..u.d..ggn..
+// The shutter opens twice. The second click is just before the beat.
+G4:3! D4:3 B4:7! -:3                | B3:3. -:3 D4:5 -:5                 | G2:6 D3:6 G2:4                   | d..c..d.....n...
+-:3 A4:3 C#5:4 D5:4! -:2            | -:3 E4:3 A4:4 F#4:4 -:2            | A2:6 E3:4 D3:6                   | d..un..t..d.n...
 
 @loop
+@mix 13 8 1 2
+// Trace the five points in one stroke. Let the second voice catch the light.
+G4:3! D4:3 B4:6 A4:2 C#5:2          | -:3 B3:3 D4:4 -:2 E4:3. -          | G2:4 D3:3 G2:3 B2:4 -:2          | d.c.n..ud...n.c.
+D5:7! B4:3 A4:4. -:2                | -:2 F#4:3 - D4:4 C#4:2 B3:2 A3:2   | F#2:4 D3:4 A2:4 D3:4             | d...n.c.d..un..t
+G4:3! D4:3 B4:6 A4:2 C#5:2          | -:3 B3:3 D4:4 -:2 E4:3. -          | G2:4 D3:3 G2:3 B2:4 -:2          | d.c.n..ud...n.c.
+E5:7! D5:3 B4:4. -:2                | -:2 G4:3 - E4:4 D4:4 -:2           | E2:4 B2:3 E3:3 D3:4 -:2          | d...n.c.d..un..t
+A4:3! E4:3 B4:6 A4:2 C#5:2          | -:3 C#4:3 E4:4 -:2 A3:2 -:2        | A2:4 E3:4 C#3:4 A2:4             | d.c.n..ud...n.c.
+D5:6! B4:4 G4:4. -:2                | -:2 G4:3 - D4:4 B3:2 A3:2 G3:2     | G2:4 D3:3 G2:3 B2:4 -:2          | d...n.c.d..un..t
+F#4:3! D4:3 A4:6 G4:2 F#4:2         | -:3 A3:3 D4:4 -:2 E4:2 -:2         | F#2:4 A2:4 D3:4 F#3:4            | d.c.n..ud...n.c.
+E4:5 D4:5! -:2 D4:2 E4:2            | C#4:4 A3:2 -:2 F#4:4 D4:4          | A2:4 E3:4 D3:4 A2:4              | d.c.n...d..gn.cu
+
 @pulse 2 1
-@mix 13 9 1 3
-// The point above the staff. Open fifths pluck out the corners.
-G4:3! D4:2 B4:5= A4:2 C#5:4!             |B3:3. - D4:2. -:2 G4:3. - E4:3. -        |G2:2 G3:2 G2:2 D3:2 G3:2 G2:2 F#3:2 D3:2      | d..un.c.d..un..c
-D5:5! C#5 B4:2 A4:5 - D4 E4              |F#4:3 D4:3 A3:2 E4:3. - G3:4             |F#3:2 D3:2 A2:2 D3:2 F#3:2 E3:2 D3:2 A2:2     | d.c.n..ud.c.n.g.
-G4:3! D4:2 B4:5= A4:2 C#5:4!             |B3:3. - D4:2. -:2 G4:3. - E4:3. -        |G2:2 G3:2 G2:2 D3:2 G3:2 G2:2 F#3:2 D3:2      | d..un.c.d..un..c
-D5:5! C#5 B4:2 E5:5! - D5:2              |G4:3 E4:3 B3:2 G4:4. - B3:3              |E3:2 B2:2 E2:2 B2:2 E3:2 D3:2 B2:2 G2:2       | d.c.n..ud.c.n.g.
-A4:4! E4:4 A4:3 B4 C#5:4                 |A3:3 - A3:2. -:2 E4:3 D4:2 A3:3          |A2:2 E3:2 A2:2 E2:2 A2:2 B2:2 C#3:2 E3:2      | d..un.c.d..un..c
-B4:4 G4:2 E4:2 D5:4! B4:2 G4:2           |G4:4 D4:2 B3:2 E4:4 D4:2 B3:2            |B2:4 F#3:4 G3:4 F#3:4                         | d.c.n..ud.c.n.g.
-A4:4! E4:4 A4:2 B4 C#5 E5:4              |C4:3. - C4:3. - A3:3 - E4:4              |C3:4 G2:2 C3:2 A2:4 E3:4                      | d..un.c.d..un..c
-D5:9= -:2 A4 B4:2 C#5:2                  |F#4:3 D4:3 A3:2 D4:3 C#4:3 A3:2          |D3:2 D2:2 A2:2 D2:2 D3:2 D2:2 F#3:2 D3:2      | d..un.c.d..gn.gu
+@mix 12 9 1 3
+// A cloud passes. The star moves up a step and loses its sharp.
+A4:3! E4:3 C5:6 B4:2 D5:2           | -:3 C4:3 E4:4 -:2 G4:3. -          | A2:6 E3:4 C3:4 -:2               | d..un.c.d.c.n..u
+E5:6! C5:4 A4:4 -:2                 | G4:4 -:2 E4:4 C4:3 B3:3            | F2:4 C3:3 F3:3 C3:4 -:2          | d...n.c.d..un..t
+A4:3! E4:3 C5:6 B4:2 D5:2           | -:3 C4:3 E4:4 -:2 G4:3. -          | A2:6 E3:4 C3:4 -:2               | d..un.c.d.c.n..u
+G4:6! E4:4 D4:4 -:2                 | E4:4 -:2 C4:4 G3:3 A3:3            | C2:4 G2:3 C3:3 E3:4 -:2          | d...n.c.d..un..t
+F4:5! E4:3 D4:4 A4:4                | D4:3. -:5 A3:4 F4:4                | D2:4 A2:4 D3:4 C3:4              | d..un.c.d.c.n..u
+G4:5! F4:3 E4:4 B4:4                | E4:3. -:5 B3:4 G4:4                | E2:4 B2:4 E3:4 D3:4              | d..un.c.d.c.n..u
+C5:6! A4:2 G4:4 E4:4                | A4:4 -:2 F4:2 E4:4 C4:4            | F2:6 C3:2 G2:4 C3:4              | d.c.n..ud...n.c.
+F#4:8! -:4 D4:2 F#4:2               | D4:4 -:2 A3:2 D4:3 E4:3 F#4:2      | D3:6 A2:4 D3:4 -:2               | d.c.n...d..gn.cu
 
-// Half press. Keep the high notes floating and let the dim stars glitter.
-@pulse 1 0
-@mix 12 8 1 2
-E5:7! D5 B4:5 -:3                        |E3 G3 B3 E4 G4 E4 B3 G3 E3 G3 B3 E4 G4 E4 B3 G3 |E3:4 B2:4 E2:4 B2:4                           | d...n...d...n..u
-G4:3 A4 B4:4 D5:4 A4:4                   |E4:2 A3:2 B3:2 D4:2 F#4:3 A3:2 D4:3      |G2:2 G3:2 G2:2 D3:2 G3:2 G2:2 F#3:2 D3:2      | d.c.n..ud.c.n.g.
-D5:7! B4 A4:5 -:3                        |A3 C4 E4 G4 E4 C4 A3 G3 A3 C4 E4 G4 E4 C4 A3 G3 |A2:4 E3:4 A2:4 E3:4                           | d...n...d...n..u
-F#4:3 G4 A4:4 B4:4 E4:4                  |D4:2 E4:2 F#4:2 A3:2 B3:3 E4:2 B3:3      |E3:2 B2:2 E2:2 B2:2 E3:2 B2:2 G3:2 E3:2       | d.c.n..ud.c.n.g.
-C5:7! B4 G4:5 -:3                        |C4 E4 G4 E4 D4 C4 A3 G3 C4 E4 G4 E4 D4 C4 A3 G3 |C3:4 G2:4 C3:4 G3:4                           | d...n...d...n..u
-E4:3 F#4 G4:4 A4:4 D5:4                  |C4:4 E4:4 D4:4 F#4:4                     |C3:4 B2:2 G2:2 D3:4 F#3:4                     | d.c.n..ud.c.n.g.
-B4:3! A4 G4:3 F#4 E4:3 D4 C4:4           |G4:3 F#4 E4:3 D4 C4:3 B3 G3:4            |E3:4 B2:4 C3:4 G2:4                           | d...n...d...n..u
-D4:6! -:2 D4:3 E4 F#4:3 A4               |F#4:3 A3:3 D4:2 F#4:4. -:4               |D3:4 A2:2 D2:2 D3:2 E3:2 F#3:2 A2:2           | d..un.c.d..gn.gu
-
-// The star stops on a different point. A minor, the fifth turns dark.
-@pulse 2 2
-@mix 12 10 1 4
-A4:6! -:2 C4 E4 A4:2! G4:2 E4:2          |E4:2 A3 E4:2 A3 E4:2 -:3 C4:3 A3:2       |A2:2 E3:2 A2:2 E2:2 A2:2 B2:2 C#3:2 E3:2      | d.c.d..un.c.d..u
-F4:5! E4 D4:2 C4:4. -:4                  |C4:3. -:3 A3:3 - F3 G3 A3 C4 D4 E4       |F2:2 C3:2 F3:2 C3:2 A2:2 C3:2 F2:2 G2:2       | d...n.u.d..gn..c
-A4:6! -:2 E4 G4 C5:2! B4:2 A4:2          |E4:2 A3 E4:2 A3 E4:2 -:3 C4:3 A3:2       |A2:2 E3:2 A2:2 E2:2 A2:2 B2:2 C#3:2 E3:2      | d.c.d..un.c.d..u
-G4:5! F4 E4:2 D4:4. -:4                  |D4:3. -:3 B3:3 - G3 A3 B3 D4 E4 G4       |G2:2 D3:2 G3:2 D3:2 B2:2 D3:2 G2:2 D3:2       | d...n.u.d..gn..c
--:2 D4:3 F4 A4:4 C4:2 D4:4               |A3:2. -:2 C4:2 A3:3 - F3:3 A3:3          |D2:3 D3 F2:2 A2:2 D3:4 C3:2 A2:2              | d.c.d..un.c.d..u
--:2 E4:3 G4 B4:4 D4:2 E4:4               |B3:2. -:2 D4:2 B3:3 - G3:3 B3:3          |E2:3 E3 G2:2 B2:2 E3:4 D3:2 B2:2              | d.c.d..un.c.d..u
-F4:4! C5:2 A4:2 G4:4! D5:2 B4:2          |C4:4 F4:2 C4:2 D4:4 G4:2 D4:2            |F2:4 C3:4 G2:4 D3:4                           | d.c.n..ud.c.n.g.
-A4:6! -:2 A4:3! G4 E4:2 D4:2             |E4:4 C4:2 -:2 E4:4. -:4                  |A2:2 E3:2 A2:2 E3:2 A2:2 G3:2 E3:2 D3:2       | d..un.c.d..gn.gu
-
-// Pull back. Now the star itself is in the bass.
 @pulse 1 2
-@mix 12 8 1 2
--:4 B4:7! - G4:2 F#4:2                   |D4:3. -:3 G4:3 -:3 D4:4                  |G2:3! D2:2 B2:5= A2:2 C#3:4!                  | d..un.c.d..un..c
-E4:4 G4:4 D5:5! B4 A4:2                  |B3:4 E4:4 G4:4 F#4:4                     |E3:2 B2:2 E2:2 B2:2 E3:2 B2:2 G3:2 E3:2       | d.c.n..ud.c.n.g.
--:4 C5:7! - A4:2 G4:2                    |E4:3. -:3 A4:3 -:3 E4:4                  |A2:3! E2:2 C#3:5= B2:2 D#3:4!                 | d..un.c.d..un..c
-F#4:4 A4:4 D5:5! - D5:2                  |D4:4 F#4:4 A4:4 F#4:4                    |D3:2 A2:2 D2:2 A2:2 D3:2 E3:2 F#3:2 D3:2      | d..un.c.d..gn.gu
+@mix 12 10 1 2
+// Half press. Put the five points in the echo, then down in the bass.
+-:4 D5:8! B4:4                      | G3:3! D3:3 B3:6 A3:2 C#4:2         | G2:4 D3:3 G2:3 B2:4 -:2          | d.c.n..ud...n.c.
+A4:5 G4:3 E4:5. -:3                 | E4:3 -:3 B3:4 G3:4 -:2             | E2:4 B2:4 E3:4 A2:4              | d...n.c.d..un..t
+-:4 E5:8! C#5:4                     | A3:3! E3:3 E4:6 D4:2 E4:2          | A2:4 E3:4 C#3:4 A2:4             | d.c.n..ud...n.c.
+D5:5 C#5:3 B4:5. -:3                | F#4:3 -:3 D4:4 B3:4 -:2            | D3:4 A2:4 G2:4 D3:4              | d.c.n...d..gn.cu
+D5:8= -:2 B4:4 -:2                  | B3:4. -:6 D4:3. -:3                | G2:3 D2:3 B2:6 A2:2 C#3:2        | d..un.c.d.c.n..u
+A4:4! G4:4 D4:4 E4:4                | F#4:4 D4:4 A3:4 B3:4               | F#2:4 D3:4 G2:4 A2:4             | d...n.c.d..un..t
+E5:8= -:2 C#5:4 -:2                 | C#4:4. -:6 E4:3. -:3               | A2:3 E2:3 B2:6 A2:2 C#3:2        | d..un.c.d.c.n..u
+D5:6! -:4 A4:3 F#4:3                | F#4:3 D4:3 -:2 A3:4 D4:4           | D3:4 A2:4 D3:4 F#3:4             | d.c.n...d..gn.cu
 
-// Full press. The little corner notes now make a line above the star.
 @pulse 2 1
-@mix 13 10 1 3
-D5:8! B4:4 G4:4                          |G3:3! D3:2 B3:5= A3:2 C#4:4!             |G2:2 G3:2 G2:2 D3:2 G3:2 G2:2 F#3:2 D3:2      | d..un.c.d..un..c
-D5:5! C#5 B4:2 A4:5 - D4 E4              |F#4:3 D4:3 A3:2 E4:3. - G3:4             |F#3:2 D3:2 A2:2 D3:2 F#3:2 E3:2 D3:2 A2:2     | d.c.n..ud.c.n.g.
-E5:8! D5:4 B4:4                          |G3:3! D3:2 B3:5= A3:2 C#4:4!             |G2:2 G3:2 G2:2 D3:2 G3:2 G2:2 F#3:2 D3:2      | d..un.c.d..un..c
-D5:5! C#5 B4:2 E5:5! - D5:2              |G4:3 E4:3 B3:2 G4:4. - B3:3              |E3:2 B2:2 E2:2 B2:2 E3:2 D3:2 B2:2 G2:2       | d.c.n..ud.c.n.g.
-C5:5! A4:3 G4:4 E4:4                     |E4:5 C4:3 B3:4 G3:4                      |A2:2 E3:2 A2:2 E2:2 A2:2 B2:2 C#3:2 E3:2      | d..un.c.d..un..c
-B4:5! G4:3 F#4:4 D4:4                    |D4:5 B3:3 A3:4 F#3:4                     |B2:4 F#3:4 G3:4 F#3:4                         | d.c.n..ud.c.n.g.
-A4:4! E4:4 A4:2 B4 C#5 E5:4              |C4:3. - C4:3. - A3:3 - E4:4              |C3:4 G2:2 C3:2 A2:4 E3:4                      | d..un.c.d..un..c
-D5:8! -:3 D4:2 E4 F#4:2                  |F#4:3 D4:3 A3:2 D4:4. -:2 F#4:2          |D3:2 D2:2 A2:2 D2:2 D3:2 D2:2 F#3:2 D3:2      | d..un.c.d..gn.gu
+@mix 13 8 1 2
+// Full press. Join the bright notes for the last frame.
+G4:3! D4:3 B4:6 A4:2 C#5:2          | D4:3 A3:3 G4:6 F#4:2 A4:2          | G2:4 D3:3 G2:3 B2:4 -:2          | d.c.n..ud...n.c.
+D5:7! B4:3 A4:4. -:2                | F#4:6 D4:4 C#4:4 -:2               | F#2:4 D3:4 A2:4 D3:4             | d...n.c.d..un..t
+G4:3! D4:3 B4:6 A4:2 C#5:2          | D4:3 A3:3 G4:6 F#4:2 A4:2          | G2:4 D3:3 G2:3 B2:4 -:2          | d.c.n..ud...n.c.
+E5:7! D5:3 B4:4. -:2                | G4:6 F#4:4 E4:4 -:2                | E2:4 B2:3 E3:3 D3:4 -:2          | d...n.c.d..un..t
+C5:6! B4:4 G4:4 -:2                 | E4:4 -:2 D4:4 B3:4 -:2             | C2:4 G2:4 C3:4 E3:4              | d..un.c.d.c.n..u
+B4:6! A4:4 F#4:4 -:2                | D4:4 -:2 C#4:4 A3:4 -:2            | B2:4 F#3:4 D3:4 B2:4             | d..un.c.d.c.n..u
+A4:3! E4:3 B4:6 A4:2 C#5:2          | -:3 C#4:3 E4:4 -:2 A3:2 -:2        | A2:4 E3:4 C#3:4 A2:4             | d.c.n..ud...n.c.
+D5:9! -:3 F#4:2 A4:2                | F#4:4 -:2 D4:4 A3:4 -:2            | D3:6 A2:4 D3:4 -:2               | d.c.n...d..gn.cu

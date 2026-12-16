@@ -87,6 +87,49 @@ For a battle, let the bass and drums announce the threat immediately.
 For a scene with dialogue, leave room after each question so the next
 line of text can arrive at an unpredictable time.
 
+## Write a minigame like a playful battle
+
+Score the round. The barn tells you what a brush stroke might sound
+like. The race to finish tells you how it should feel. Take the immediate
+bass and drum attack from [Spark Plug](../crates/crystal-assets/src/minnesota_music/spark_plug.score)
+and give the player a tune they can answer before the round ends.
+
+### Put the game in the first phrase
+
+1. Tap the action. In [With the Grain](../crates/crystal-assets/src/minnesota_music/barn_brush.score),
+   two quick B notes are the brush strokes. Keep those taps and change
+   the landing from E to D to C sharp. The player can predict when the
+   next stroke will come and still be surprised by where it lands.
+2. Give the action a reply. In [Come Up Seven](../crates/crystal-assets/src/minnesota_music/lucky_dice.score),
+   two shakes lead into the throw. The tune flicks around A, drops to F
+   and leaps to a high D. Hold that D long enough to hear the bass moving
+   underneath. Later, let the bass make the throw.
+3. Save a payoff for the replay. In [One More Breath](../crates/crystal-assets/src/minnesota_music/grandstand.score),
+   both singers first hold for three beats. The next time, the choir
+   stops after three and the girl holds for four. The bass keeps dancing
+   through that extra beat.
+
+### Give neighboring games different beats
+
+Try clapping the two openings without pitches. In
+[Both Sides Up](../crates/crystal-assets/src/minnesota_music/card_flip.score),
+divide each beat into three and tap the last subdivision. That little
+flick turns the card. In [Higher or Lower](../crates/crystal-assets/src/minnesota_music/high_low.score),
+stamp all four beats evenly and sing a rising line over them. Keep
+stamping as the other voice takes the line back down.
+
+### Listen for the hook at two distances
+
+Play the opening for five seconds, stop and sing it back. If all you
+remember is the rush of notes, pick one leap to keep, put a breath
+before it and hold the landing. Leave the drums running.
+
+Then listen across the loop. If the high notes start to grate, try the
+phrase in a lower key. We moved [Hold That Light](../crates/crystal-assets/src/minnesota_music/viewfinder.score)
+down four semitones from B to G and kept the bright raised fourth.
+If the snare hides the start of the tune, try a lighter hit before
+changing the tempo.
+
 ## Make a longer piece earn its return
 
 Sketch the form before filling in every bar. Here is one possible plan.
