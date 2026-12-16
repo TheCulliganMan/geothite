@@ -59,13 +59,13 @@ quiz pavilion, outings and the museums.
 
 | Games | Listen for |
 | --- | --- |
-| Starlight Casino | The reels climb three notes over a disco beat. Blackjack deals in jump blues. Roulette sends a surf guitar around all thirteen pockets. In Lucky Dice, four notes roll and three land over a Minneapolis funk groove. |
-| Aurora Casino | Card Flip plays a ska horn line forwards and backwards. Draw Poker deals five notes on a blues rock guitar. Baccarat counts to nine over a salsa clave. High Low turns from D minor to D major as the cards climb. |
-| Midway Arcade | Loobit Lock holds one note over a drum and bass break. Party Rush chains a Eurodance hook from row to row. Pinball launches a pop-punk chorus. Pachinko drops three bells over a hip-hop beat. |
-| Fair rides and games | Corn Roast has calypso pans. Hay Slide races around three corners in **Fence Dash**. The Giant Wheel has a calliope hook in **Top of the Midway**. A pep band cheers on Ring Toss. |
-| Fair stamps and shows | The Midway Quiz asks three questions in brass. Barn Brushing opens with an arena rock riff. Dairy Tray balances a high C over a funk bass. The Grandstand crowd stomps along to the chorus. The 4-H quiz gets a bubblegum pop singalong. |
-| Outings | Try the kitchen cook-off, Fetch, the petting duet, the camera chase and the town dance. Two taps start Ice Fishing. The derby keeps the fishing tune through the result. |
-| Museums | Compare the wheel moving against the beat in **Turning the Mill** with the two river levels in **Tracing the River**. |
+| Starlight Casino | Slots turns a three-note disco hook from minor to major. Blackjack pits two jump-blues horns against each other. A surf guitar rounds the roulette wheel. Listen for the bass to steal the seven-note funk riff in Lucky Dice. |
+| Aurora Casino | The ska horns in Card Flip leap in opposite directions. Draw Poker deals five notes over a metal riff. Baccarat splits nine notes between two mambo horns. High Low raises the top note of each hand over a drum and bass break. |
+| Midway Arcade | Loobit Lock fights over a held G sharp. Party Rush passes a Eurodance tune between players. Pinball brings in a second guitar for multiball. Three uneven bells bounce over a hip-hop beat in Pachinko. |
+| Fair rides and games | Corn Roast turns a Latin rock riff on the grill. The bass jumps four fences in **Fence Dash**. The Giant Wheel climbs to a high E. A second horn throws the first horn’s notes backwards in Ring Toss. |
+| Fair stamps and shows | The bass answers the Midway Quiz. Punk guitars race through Barn Brushing. The bass slips down by half steps in Dairy Tray. Listen for the extra beat at the end of the Grandstand duet and the turn to major in the 4-H quiz. |
+| Outings | The cooks chase a brass riff. Fetch and Pet trade calls with a partner. The camera locks onto a high B. Fishing pairs surf guitars an octave apart while Ice Fishing puts the tune in the metal bass. The town crowd takes over the go-go band’s dance. |
+| Museums | The gears in **Turning the Mill** slip out of time and lock together again. In **Tracing the River**, the high and low horns follow different channels to the same note. |
 
 The original room music plays in the casino lobby. Replay a game to stay
 in its loop. Leaving the game brings back the room or the station you had

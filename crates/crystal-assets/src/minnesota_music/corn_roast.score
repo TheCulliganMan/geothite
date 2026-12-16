@@ -1,51 +1,53 @@
-// Nine Ears of Gold • C major • Calypso on the food row
+// Nine Ears of Gold • Corn Roast • D minor
 @drive
 @master 3
-@pulse 1 2
-@mix 11 8 1 2
-G4:3 A4:3 B4:4 G4:2 F4:4                | -:6 D4:4 B3:6                       | G2:4 D3:2 G2:4 B2:2 D3:2 B2:2       | d..tn..ud.t.n..u
+@mix 12 9 1 3
+// Washed in orange light. One electric guitar flips the central ear, the second cuts across it.
+A4:3! D5:3 C5:4 F4:2 A4:4                | F4:3 A4:3 G4:4 D4:2 F4:4               | D2:3 D3:3 A2:4 C3:2 D3:2 A2:2      | d..un.c.d...n.u.
+A#4:4 A4:2 E5:2 C#5:4 A4:4               | E4:6 G4:2 E4:4 C#4:4                   | A2:3 E3:3 G2:2 A2:4 C#3:2 E3:2     | d..un.c.d.g.n.gg
 @loop
-@mix 11 8 1 2
+@mix 12 9 1 3
 
-// Pop three ears in a row. The low pan plays in the gaps.
-E4:3 G4:3 C5:6! A4:2 G4:2               | -:2 C4:4 -:2 E4:4 -:4               | C3:4 G2:2 C3:4 E3:2 G2:4            | d..tn..ud..tn.c.
-F4:3 A4:3 C5:6! G4:2 A4:2               | -:2 C4:4 -:2 F4:4 -:4               | F2:4 C3:2 F2:4 A2:2 C3:4            | d..tn..ud..tn.c.
-G4:3 E4:3 C4:6 -:4                      | -:2 C4:4 -:2 G3:4 C4:2 E4:2         | E2:4 G2:2 C3:4 G2:2 E3:4            | d..tn..ud..tn.c.
-D4:3 F4:3 E4:2 D4:4 -:2 G4:2~           | B3:4 -:2 G3:2 B3:4 D4:2~ -:2        | G2:4 D3:2 G2:4 B2:2 D3:2 B2:2       | d.t.n..ud..tn.gu
+// Five notes trace a cross, climbing above A and dipping below it before coming home.
+A4:3! D5:3 C5:4 F4:2 A4:4                | D4:6 -:3 F4:4 A4:3                     | D2:3 D3:3 A2:4 C3:2 D3:2 A2:2      | d..un.c.d...n.u.
+G4:2 E4:3 G4:3 C5:4! B4:4                | C4:6 G3:4 E4:6                         | C3:4 G2:2 C3:4 D3:2 E3:4           | d.c.n.d...u.n...
+A4:3! D5:3 C5:4 F4:2 A4:4                | D4:6 -:3 F4:4 D4:3                     | A#2:3 F3:3 A#2:4 A2:2 G2:2 F2:2    | d..un.c.d...n.u.
+G4:2 E4:3 A4:3 C#5:4 D5:2 E5:2           | C#4:4 E4:5 G4:3 E4:4                   | A2:4 E3:2 A2:4 C#3:2 E3:4          | d.c.n.d...u.n...
+D5:3! F5:3 D5:4 A#4:2 D5:4               | A#3:6 -:3 D4:4 G4:3                    | G2:3 G3:3 D3:4 A#2:2 G2:2 F2:2     | d..un.c.d...n.u.
+C5:4 A4:2 F4:4 A4:2 C5:4                 | A3:4 C4:4 F4:4 D4:4                    | F2:4 C3:2 F3:4 E3:2 C3:4           | d.c.n.d...u.n...
+A#4:3 D5:3 F5:2 E5:4 D5:2 C5:2           | F4:6 A#4:6 G4:4                        | A#2:4 F3:4 G2:4 D3:4               | d..un.c.d...n.u.
+C#5:4 A4:4 E4:4 G4:4                     | E4:6 G4:4 C#4:4 E4:2                   | A2:3 E3:3 G2:2 A2:4 C#3:2 E3:2     | d..un.c.d.g.n.gg
 
-// Flip the cross. The middle note changes, the corners stay put.
-E4:3 G4:3 C5:6! A4:2 G4:2               | -:2 C4:4 -:2 E4:4 -:4               | C3:4 G2:2 C3:4 E3:2 G2:4            | d..tn..ud..tn.c.
-F4:3 A4:3 D5:6 C5:2 A4:2                | -:2 D4:4 -:2 F4:4 -:4               | D3:4 A2:2 D3:4 F3:2 A2:4            | d..tn..ud..tn.c.
-B4:3 G4:3 F4:6 E4:2 D4:2                | -:2 D4:4 -:2 B3:4 -:4               | G2:4 D3:2 G2:4 B2:2 D3:2 B2:2       | d..tn..ud..tn.c.
-C4:6 -:2 G4:4 A4:2 A#4:2                | E4:3 G4:3 C5:6! -:4                 | C3:6 G2:4 C3:4 E3:2                 | d..tn.c.d..gn..u
-
-// The grill turns. Lower steel takes the tune, high pan strikes on the offbeat.
-@pulse 2 1
-@mix 8 11 1 2
--:2 A4:4 -:2 C5:4 -:4                   | C4:3 A3:3 C4:2 F4:6 E4:2            | F2:3 A2:3 C3:4 F2:4 A2:2            | d..tn.u.d.t.n..u
--:2 B4:4 -:2 D5:4 -:4                   | D4:3 B3:3 D4:2 G4:4 F4:2 D4:2       | G2:3 B2:3 D3:4 G2:4 B2:2            | d..tn.u.d.t.n..u
--:2 G4:4 -:2 C5:4 -:4                   | C4:3 G3:3 C4:2 E4:6 D4:2            | E2:3 G2:3 C3:4 E3:4 G2:2            | d..tn.u.d.t.n..u
-A4:3 E4:3 A4:6 G4:2 E4:2                | C4:6 -:2 E4:4 -:4                   | A2:3 C3:3 E3:4 A2:4 C3:2            | d..tn..ud..tn.c.
--:2 F4:4 -:2 A4:4 -:4                   | A3:3 C4:3 D4:2 F4:4 E4:2 D4:2       | D3:3 F3:3 A2:4 F2:4 A2:2            | d..tn.u.d.t.n..u
--:2 F#4:4 -:2 A4:4 -:4                  | A3:3 C4:3 D4:2 F#4:4 E4:2 D4:2      | D3:3 F#3:3 A2:4 F#2:4 A2:2          | d..tn.u.d.t.n..u
-B4:3 G4:3 D4:2 F4:6 E4:2                | -:2 D4:4 -:2 B3:4 -:4               | G2:3 B2:3 D3:4 G2:4 B2:2            | d..tn..ud..tn.c.
-D4:6 -:2 B4:4 G4:2 F4:2                 | G3:3 B3:3 D4:6 -:4                  | G2:4 D3:2 G3:2 F3:4 D3:4            | d..gn..ud..tn.gu
-
-// Wipe the grill clean for the bass solo. Three rows, then a shout from the stall.
+// Gold through the center. The five-note cross moves into the bass over a second clave.
 @pulse 1 2
-@mix 10 8 1 3
--:10 C5:4 G4:2                          | -:2 G3:3 -:5 E4:4 C4:2              | C3:3 E3:3 G3:4 -:2 E3:2 C3:2        | d..tn.u.d.c.n..u
--:10 A4:4 F4:2                          | -:2 C4:3 -:5 F4:4 C4:2              | F2:3 A2:3 C3:4 -:2 D3:2 F3:2        | d..tn.u.d.c.n..u
--:10 G4:4 B4:2                          | -:2 D4:3 -:5 B3:4 G4:2              | G3:3 D3:3 G2:4 -:2 B2:2 D3:2        | d..tn.u.d.c.n..u
-B4:3 G4:3 D4:4 E4:2 F4:4                | G4:3 D4:3 B3:4 -:6                  | G2:4 D3:2 G2:4 B2:2 D3:2 B2:2       | d..tn..ud.t.n..u
+@mix 11 8 1 2
+F5:8 E5:4 D5:4                           | D4:4 F4:6 A4:6                         | A2:3 D3:3 C3:4 F2:2 A2:4           | d..c..n.d.c.n...
+E5:6 D5:4 C5:2 G4:4                      | G4:4 E4:4 C4:4 G3:4                    | C3:4 G2:4 E3:4 C3:4                | d...n.c.n..ud...
+D5:8 C5:4 A#4:4                          | D4:4 A#3:6 F4:6                        | A2:3 D3:3 C3:4 F2:2 A2:4           | d..c..n.d.c.n...
+E5:6 C#5:2 A4:4 G4:4                     | C#4:6 E4:6 C#4:4                       | A2:4 E3:4 C#3:4 A2:4               | d...n.c.n..ud...
+A#4:6 C5:4 D5:2 G4:4                     | D4:4 G4:4 F4:4 D4:4                    | D3:3 G3:3 F3:4 A#2:2 D3:4          | d..c..n.d.c.n...
+C#5:4 D5:2 E5:4 C#5:2 A4:4               | E4:4 F4:4 G4:4 E4:4                    | A2:4 E3:4 A2:4 C#3:4               | d...n.c.n..ud...
+A4:4 G4:2 F4:2 E4:4 F4:2 G4:2            | D4:10 A3:6                             | D3:4 A2:4 D3:4 A2:4                | d.c.n.d...u.n...
+A4:4 E4:4 C#4:4 E4:2 A4:2                | E4:6 G4:4 C#4:4 E4:2                   | A2:3 E3:3 G2:2 A2:4 C#3:2 E3:2     | d..un.c.d.g.n.gg
 
-// A fresh batch. The second pan plays the high corners on the last pass.
-@mix 11 9 1 2
-E4:3 G4:3 C5:6! A4:2 G4:2               | C4:3 E4:3 G4:6 -:4                  | C3:4 G2:2 C3:4 E3:2 G2:4            | d..tn..ud..tn.c.
-F4:3 A4:3 C5:6! G4:2 A4:2               | D4:3 F4:3 A4:6 -:4                  | F2:4 C3:2 F2:4 A2:2 C3:4            | d..tn..ud..tn.c.
-G4:3 E4:3 C4:6 -:4                      | -:2 C4:4 -:2 G3:4 C4:2 E4:2         | E2:4 G2:2 C3:4 G2:2 E3:4            | d..tn..ud..tn.c.
-D4:3 F4:3 E4:2 D4:4 -:2 G4:2~           | B3:4 -:2 G3:2 B3:4 D4:2~ -:2        | G2:4 D3:2 G2:4 B2:2 D3:2 B2:2       | d.t.n..ud..tn.gu
-C5:3 A4:3 F4:6 G4:2 A4:2                | -:2 F4:4 -:2 C4:4 -:4               | F2:4 C3:2 F2:4 A2:2 C3:4            | d..tn..ud..tn.c.
-D5:3 A4:3 F#4:6 A4:2 C5:2               | -:2 F#4:4 -:2 D4:4 -:4              | D3:4 A2:2 D3:4 F#3:2 A2:4           | d..tn..ud..tn.c.
-E5:4 D5:2 C5:2 B4:3 G4:3 D4:2           | C5:4 -:4 D4:4 -:2 B3:2              | G2:6 C3:2 G2:6 B2:2                 | d.t.n..ud..tn.g.
-C4:6 -:2 G4:4 D4:2 F4:2                 | E4:3 G4:3 C5:4 B4:6                 | C3:6 E3:2 G2:6 B2:2                 | d..tn.c.d..gn..u
+// Brass over the rail. A player on each side of the grill takes a whole bar.
+@pulse 2 1
+@mix 12 10 1 3
+C5:3! F5:3 E5:4 A4:2 C5:4                | A4:8 G4:4 F4:4                         | F2:4 C3:2 F3:4 E3:2 C3:4           | d.c.n.d...u.n...
+E5:8 D5:4 C5:4                           | G4:3! C5:3 A#4:4 E4:2 G4:4             | C3:4 G2:2 C3:4 D3:2 E3:4           | d.c.n.d...u.n...
+D5:3! F5:3 D5:4 A#4:2 D5:4               | A#4:8 G4:4 F4:4                        | G2:3 G3:3 D3:4 A#2:2 G2:2 F2:2     | d..un.c.d...n.u.
+F5:8 E5:4 D5:4                           | A4:3! D5:3 C5:4 F4:2 A4:4              | D2:3 D3:3 A2:4 C3:2 D3:2 A2:2      | d..un.c.d...n.u.
+A#4:3 D5:3 C5:4 G4:2 A#4:4               | F4:6 G4:6 D4:4                         | A#2:3 F3:3 A#2:4 A2:2 G2:2 F2:2    | d..un.c.d...n.u.
+C5:3 E5:3 D5:4 G4:2 C5:4                 | E4:6 G4:6 E4:4                         | C3:4 G2:2 C3:4 D3:2 E3:4           | d.c.n.d...u.n...
+D5:4 F5:2 E5:2 D5:4 A#4:4                | A#4:4 D5:4 A#4:4 G4:4                  | G2:3 G3:3 D3:4 A#2:2 G2:2 F2:2     | d..un.c.d...n.u.
+C#5:2 E5:3 D5:3 C#5:4 A4:4               | E4:6 G4:4 C#4:4 E4:2                   | A2:3 E3:3 G2:2 A2:4 C#3:2 E3:2     | d..un.c.d.g.n.gg
+
+// Flip the outer four. Start the cross a beat early in the third row.
+A4:3! D5:3 C5:4 F4:2 A4:4                | F4:3 A4:3 G4:4 D4:2 F4:4               | D2:3 D3:3 A2:4 C3:2 D3:2 A2:2      | d..un.c.d...n.u.
+G4:2 E4:3 G4:3 C5:4 B4:4                 | C4:6 G3:4 E4:6                         | C3:4 G2:2 C3:4 D3:2 E3:4           | d.c.n.d...u.n...
+A4:3! D5:3 C5:4 F4:2 A4:4                | F4:3 A#4:3 A4:4 D4:2 F4:4              | A#2:3 F3:3 A#2:4 A2:2 G2:2 F2:2    | d..un.c.d...n.u.
+G4:2 E4:3 A4:3 C#5:4 D5:2 E5:2           | C#4:4 E4:5 G4:3 E4:4                   | A2:4 E3:2 A2:4 C#3:2 E3:4          | d.c.n.d...u.n...
+D5:3 F5:3 D5:4 A#4:2 D5:4                | A#3:6 -:3 D4:4 G4:3                    | G2:3 G3:3 D3:4 A#2:2 G2:2 F2:2     | d..un.c.d...n.u.
+C5:4 A4:2 F4:2 G4:4 A4:4!                | A3:4 C4:4 F4:4 D4:4                    | F2:4 C3:2 F3:4 E3:2 C3:4           | d.c.n.d...u.n...
+D5:2 C5:4 F4:2 A4:4 A#4:4                | F4:4 D4:4 C4:4 G4:4                    | A#2:3 F3:3 A#2:4 A2:2 G2:2 F2:2    | d..un.c.d...n.u.
+C#5:3 D5:3 E5:2 C#5:4 A4:4               | E4:6 G4:4 C#4:4 E4:2                   | A2:3 E3:3 G2:2 A2:4 C#3:2 E3:2     | d..un.c.d.g.n.gg

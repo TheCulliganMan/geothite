@@ -1,56 +1,55 @@
-// Follow My Lead • Town festival stage • Dance contest in G
+// Follow My Lead • Town Festival • Go-go brass in B
 @drive
 @master 3
-
-@mix 11 9 1 3
-// Two steps on the stage and two back from the crowd.
-G4:4! B4:4 -:8                         | -:8 G4:4 B4:4                          | -:2 G2:4 B2:4 D3:6                     | d...d.c.d...d.c.
-A4:6 F#4:6 D4:4                        | D4:8 A3:8                              | -:2 D3:4 A2:4 F#2:6                    | d...d.c.d...n.g.
+@pulse 1 2
+@mix 12 9 1 3
+// The band shows two steps. The street gives them straight back.
+F#4:3! B4:5! -:8                       | -:8 D#4:3 F#4:5!                    | B2:3 F#3:3 B2:2 D#3:3 F#3:3 A3:2      | d..un.cg..d.n.uc
+A4:3! C#5:5! B4:4 A4:2 F#4:2           | -:4 E4:4 D#4:4 C#4:2 B3:2           | A3:4 E3:4 F#3:4 A2:4                  | d.c.n.ud..g.S.gg
 
 @loop
-@mix 11 8 1 3
-// Kick on the floor. The bass slides its entrance an eighth late.
-G4:4! B4:6 A4:6                        | D4:8 -:8                               | -:2 G2:4 B2:4 D3:6                     | d...d.c.d...d.c.
-G4:8= -:8                              | E4:8 G4:4 E4:4                         | -:2 C3:4 E3:4 G3:6                     | d.c.d...d.c.d...
-G4:4 B4:6 D5:6                         | D4:8 -:8                               | -:2 G2:4 B2:4 D3:6                     | d...d.c.d...d.c.
-A4:8= -:8                              | F#4:8 A4:4 F#4:4                       | -:2 D3:4 A2:4 F#2:6                    | d...d.c.d...n.g.
-G4:4 B4:6 A4:6                         | E4:8 -:8                               | -:2 E2:4 G2:4 B2:6                     | d...d.c.d...d.c.
-G4:8= -:8                              | E4:8 G4:4 B4:4                         | -:2 C3:4 E3:4 G3:6                     | d.c.d...d.c.d...
-C5:6 B4:6 A4:4                         | E4:8 C4:8                              | -:2 A2:4 C3:4 E3:6                     | d...d.c.d...d.c.
-F#4:4 A4:4 D5:8=                       | D4:8 F#4:8                             | -:2 D3:4 A2:4 F#2:6                    | d...d.c.d...n.g.
+@mix 12 9 1 3
+// Pull against the congas, short then long. Answer on beat three.
+F#4:3! B4:5! -:4 A4:2 B4:2             | -:8 D#4:3 F#4:5!                    | B2:3 F#3:3 B2:2 D#3:3 F#3:3 A3:2      | d..un.cg..d.n.uc
+B4:6! A4:4 F#4:3 E4:3                  | D#4:6 C#4:4 B3:3 G#3:3              | B2:4 F#3:3 A3:3 F#3:4 D#3:2           | d.c.n..ud.g.n..u
+E4:3! A4:5! -:4 G#4:2 A4:2             | -:8 C#4:3 E4:5!                     | A2:3 E3:3 A2:2 C#3:3 E3:3 F#3:2       | d..un.cg..d.n.uc
+C#5:6! B4:4 A4:4 F#4:2                 | E4:6 D#4:4 C#4:4 B3:2               | A3:3 E3:3 A3:2 F#3:4 E3:4             | d.c.n.ud..g.S.gg
+F#4:3! B4:5! -:4 A4:2 B4:2             | -:8 D#4:3 F#4:5!                    | B2:3 F#3:3 B2:2 D#3:3 F#3:3 A3:2      | d..un.cg..d.n.uc
+B4:4 A4:3 F#4:3 D#4:4 F#4:2            | F#4:4 E4:3 D#4:3 B3:4 D#4:2         | B2:4 F#3:3 A3:3 F#3:4 D#3:2           | d.c.n..ud.g.n..u
+G#4:3! B4:5! -:4 A4:2 G#4:2            | -:8 E4:3 G#4:5!                     | E2:3 B2:3 E3:2 G#3:3 F#3:3 E3:2       | d..un.cg..d.n.uc
+F#4:4 A#4:3 C#5:3 E5:4 C#5:2           | C#4:4 F#4:3 A#4:3 C#4:4 F#4:2       | F#2:3 C#3:3 F#3:2 A#3:3 F#3:3 C#3:2   | d.c.n.ud..g.S.gg
 
-// Spin the line around. The crowd starts each move before the band.
-
-@pulse 1 2
-@mix 9 10 1 3
--:8 A4:4 G4:4                          | E4:4 G4:6 B4:6                         | -:2 E2:4 G2:4 B2:6                     | d...d.c.d...d.c.
-E4:8 -:8                               | C4:4 E4:6 G4:6                         | -:2 C3:4 E3:4 G3:6                     | d.c.d...d.c.d...
--:8 G4:4 B4:4                          | D4:4 G4:6 A4:6                         | -:2 G2:4 B2:4 D3:6                     | d...d.c.d...d.c.
-A4:8 -:8                               | D4:4 F#4:6 A4:6                        | -:2 D3:4 A2:4 F#2:6                    | d...d.c.d...n.g.
--:8 A4:4 B4:4                          | E4:4 G4:6 B4:6                         | -:2 E2:4 G2:4 B2:6                     | d...d.c.d...d.c.
-C5:8 -:8                               | E4:4 G4:6 C5:6                         | -:2 C3:4 E3:4 G3:6                     | d.c.d...d.c.d...
-A4:6 G4:6 E4:4                         | E4:8 C4:8                              | -:2 A2:4 C3:4 E3:6                     | d...d.c.d...d.c.
-F#4:8= -:8                             | D4:8 F#4:4 A4:4                        | -:2 D3:4 A2:4 F#2:6                    | d...d.c.d...n.g.
-
-// Stomp down the middle. A second voice answers each long note.
-
+// Let the crowd call. The baritone plays around a high, held answer.
 @pulse 2 1
-@mix 11 8 1 3
-C5:8= B4:4 A4:4                        | G4:8 E4:8                              | C3:4 G2:4 C3:8                         | d...n.c.d...n...
-G4:4 A4:4 B4:8=                        | D4:8 G4:8                              | B2:4 D3:4 B2:8                         | d...n.c.d...n...
-A4:8= G4:4 E4:4                        | E4:8 C4:8                              | A2:4 C3:4 A2:8                         | d...n.c.d...n...
-F#4:4 G4:4 A4:8=                       | D4:8 F#4:8                             | D3:4 C3:4 A2:8                         | d...n.c.d...n...
-C5:8= B4:4 A4:4                        | G4:8 E4:8                              | -:2 C3:4 E3:4 G3:6                     | d...d.c.d...d.c.
-B4:4 C5:4 D5:8=                        | D4:8 G4:8                              | -:2 G2:4 B2:4 D3:6                     | d.c.d...d.c.d...
-C5:6 A4:6 G4:4                         | E4:8 C4:8                              | -:2 A2:4 C3:4 E3:6                     | d...d.c.d...d.c.
-F#4:8 -:8                              | D4:8 F#4:4 A4:4                        | -:2 D3:4 A2:4 F#2:6                    | d...d.c.d...n.g.
+@mix 11 10 1 3
+-:6 B4:8! A4:2                         | E4:3! G#4:5! F#4:3 E4:3 C#4:2       | E2:3 B2:3 E3:2 G#3:3 F#3:3 E3:2       | d..un.gcd..un.cg
+G#4:4 B4:4 E5:6! B4:2                  | B3:4 E4:4 G#4:6 E4:2                | E2:3 B2:3 E3:2 G#3:3 F#3:3 E3:2       | d.c.n..ud.g.n..u
+-:6 C#5:8! B4:2                        | F#4:3! A#4:5! G#4:3 F#4:3 E4:2      | F#2:3 C#3:3 F#3:2 A#3:3 F#3:3 C#3:2   | d..un.gcd..un.cg
+A#4:4 C#5:4 D#5:6! A#4:2               | C#4:4 F#4:4 A#4:6 F#4:2             | F#2:3 C#3:3 F#3:2 A#3:3 F#3:3 C#3:2   | d.c.n.ud..g.S.gg
+-:6 B4:8! G#4:2                        | D#4:3! G#4:5! F#4:3 D#4:3 B3:2      | G#2:3 D#3:3 F#3:2 G#3:3 F#3:3 D#3:2   | d..un.cg..d.n.uc
+-:6 C#5:8! A4:2                        | E4:3! A4:5! G#4:3 E4:3 C#4:2        | A2:3 E3:3 A2:2 C#3:3 E3:3 F#3:2       | d.c.n..ud.g.n..u
+B4:3 A4:3 G#4:4 E4:4 G#4:2             | G#4:3 E4:3 B3:4 G#3:4 B3:2          | E2:3 B2:3 E3:2 G#3:3 F#3:3 E3:2       | d..un.cg..d.n.uc
+A#4:3 C#5:3 E5:4 D#5:4 C#5:2           | F#4:3 A#4:3 C#4:4 B4:4 A#4:2        | F#2:3 C#3:3 F#3:2 A#3:3 F#3:3 C#3:2   | d.c.n.ud..g.S.gg
 
-// Put the two steps together in the last round.
-G4:4! B4:6 A4:6                        | D4:8 -:8                               | -:2 G2:4 B2:4 D3:6                     | d...d.c.d...d.c.
-G4:8= -:8                              | E4:8 G4:4 E4:4                         | -:2 C3:4 E3:4 G3:6                     | d.c.d...d.c.d...
-G4:4 B4:6 D5:6                         | D4:4 G4:6 B4:6                         | -:2 G2:4 B2:4 D3:6                     | d...d.c.d...d.c.
-A4:8= -:8                              | F#4:8 A4:4 F#4:4                       | -:2 D3:4 A2:4 F#2:6                    | d...d.c.d...n.g.
-G4:4 B4:6 A4:6                         | E4:4 G4:6 F#4:6                        | -:2 E2:4 G2:4 B2:6                     | d...d.c.d...d.c.
-G4:8= -:8                              | E4:8 G4:4 B4:4                         | -:2 C3:4 E3:4 G3:6                     | d.c.d...d.c.d...
-C5:6 B4:6 A4:4                         | E4:8 C4:8                              | -:2 A2:4 C3:4 E3:6                     | d...d.c.d...d.c.
-A4:4 G4:4 F#4:8=                       | D4:8 A3:8                              | -:2 D3:4 A2:4 F#2:6                    | d...d.c.d...n.g.
+// Everybody up. Both steps now land together.
+@pulse 1 2
+@mix 13 9 1 3
+D#5:3! F#5:5! D#5:4 B4:4               | F#4:3! B4:5! F#4:4 D#4:4            | B2:3 F#3:3 B2:2 D#3:3 F#3:3 A3:2      | d.ctn..ud.cun.cg
+C#5:6! B4:3 A4:3 E4:4                  | A4:6 E4:3 C#4:3 A3:4                | A2:3 E3:3 A2:2 C#3:3 E3:3 F#3:2       | d.ctn..ud.cun.cg
+G#4:3! B4:5! G#4:4 E4:4                | E4:3! G#4:5! E4:4 B3:4              | E2:3 B2:3 E3:2 G#3:3 F#3:3 E3:2       | d.ctn..ud.cun.cg
+F#4:4 D#4:3 F#4:3 A4:4 B4:2            | D#4:4 B3:3 D#4:3 F#4:4 G#4:2        | B2:4 F#3:3 A3:3 F#3:4 D#3:2           | d.c.n.ud..g.S.gg
+D#5:3! F#5:5! D#5:4 B4:4               | F#4:3! B4:5! F#4:4 D#4:4            | B2:3 F#3:3 B2:2 D#3:3 F#3:3 A3:2      | d.ctn..ud.cun.cg
+C#5:6! E5:4 C#5:4 B4:2                 | A4:6 C#4:4 A4:4 E4:2                | A2:3 E3:3 A2:2 C#3:3 E3:3 F#3:2       | d.ctn..ud.cun.cg
+B4:4 G#4:3 E4:3 F#4:4 G#4:2            | E4:4 B3:3 G#3:3 B3:4 E4:2           | E2:3 B2:3 E3:2 G#3:3 F#3:3 E3:2       | d..un.cg..d.n.uc
+A#4:6! C#5:4 F#5:4 C#5:2               | F#4:6 A#4:4 F#4:4 A#4:2             | F#2:3 C#3:3 F#3:2 A#3:3 F#3:3 C#3:2   | d.c.n.ud..g.S.gg
+
+// Two short exchanges. Walk the bass back through the original steps.
+@mix 12 9 1 3
+F#4:3! B4:5! -:4 A4:2 B4:2             | -:8 D#4:3 F#4:5!                    | B2:3 F#3:3 B2:2 D#3:3 F#3:3 A3:2      | d..un.cg..d.n.uc
+E4:3! A4:5! -:4 B4:4                   | -:8 C#4:3 E4:5!                     | A2:3 E3:3 A2:2 C#3:3 E3:3 F#3:2       | d..un.cg..d.n.uc
+G#4:3! B4:5! -:4 G#4:4                 | -:8 E4:3 G#4:5!                     | E2:3 B2:3 E3:2 G#3:3 F#3:3 E3:2       | d..un.cg..d.n.uc
+A#4:4 C#5:4 B4:3 A4:3 F#4:2            | F#4:4 A#4:4 F#4:3 E4:3 D#4:2        | F#2:3 C#3:3 F#3:2 A#3:3 F#3:3 C#3:2   | d.c.n.ud..g.S.gg
+B4:8! A4:4 F#4:4                       | D#4:4 F#4:4 E4:4 D#4:4              | F#2:3 B2:5 F#3:3 B3:5                 | d..un.gcd..un.cg
+A4:8! G#4:4 E4:4                       | C#4:4 E4:4 C#4:4 A3:4               | E2:3 A2:5 E3:3 A3:5                   | d..un.gcd..un.cg
+G#4:6! E4:4 F#4:4 G#4:2                | E4:6 B3:4 D#4:4 E4:2                | E2:3 B2:3 E3:2 G#3:3 F#3:3 E3:2       | d.c.n..ud.g.n..u
+A#4:3! C#5:5! -:4 A#4:2 F#4:2          | F#4:3 A#4:5 -:4 C#4:2 A#3:2         | F#3:4 C#3:4 F#3:4 A#2:4               | d.c.n.ud..g.S.gg

@@ -1,53 +1,55 @@
-// Three in a Row • Starlight Casino • Disco in A
-// The reels rise a third at a time. The guitar answers the bass halfway through each bar.
+// Three in a Row • Starlight Casino • Disco duel in E minor
 @drive
 @master 3
-@mix 11 7 1 3
-A4:4 C#5:4 E5:5 B4:3                     | E4:4 A4:4 C#5:5 G#4:3                  | A2:8 E3:4 G#2:4                    | d...d...d...d.c.
+
+@mix 12 9 1 3
+// Throw the lever. The first two reels fall together and the third waits.
+B4:3! A4:3 G4:2 B4:3! A4:3 G4:2        | E4:8 D4:8                              | E2:3 B2:3 E3:2 D3:3 C3:3 B2:2          | d..ud.n.d..ud.n.
+F#4:4 A4:4 D#5:8!                      | B3:4 D#4:4 F#4:8                       | B2:4 F#3:2 D#3:2 B2:4 A2:2 F#2:2       | d...n..ud.c.n.g.
+
 @loop
-@mix 11 7 1 3
+@mix 12 9 1 3
+// The third note comes down late. The guitar answers on the upstroke.
+B4:6! G4:3 E4:4 F#4:3                  | -:2 B3:6 E4:4 -:4                      | E2:4 E3:2 B2:2 E2:4 G2:2 B2:2          | d.c.d...d.c.d.u.
+G4:4 A4:4 B4:8=                        | -:2 E4:6 G4:4 -:4                      | C3:4 G2:2 B2:2 C3:4 E3:2 G2:2          | d...n.c.d.u.n.c.
+A4:6 F#4:3 D4:4 E4:3                   | -:2 A3:6 D4:4 -:4                      | D3:4 A2:2 C3:2 D3:4 F#3:2 A2:2         | d.c.d...d.c.d.u.
+F#4:6 D#4:6 B3:4                       | D#4:8 B3:4 F#3:4                       | B2:4 F#3:2 D#3:2 B2:4 A2:2 F#2:2       | d...n..ud.c.n.g.
+B4:6! G4:3 E4:4 F#4:3                  | -:2 B3:6 E4:4 -:4                      | E2:4 E3:2 B2:2 E2:4 G2:2 B2:2          | d.c.d...d.c.d.u.
+A4:4 B4:4 C5:8=                        | -:2 E4:6 G4:4 -:4                      | A2:4 E3:2 C3:2 A2:4 C3:2 E3:2          | d...n.c.d.u.n.c.
+D5:4 C5:4 B4:4 G4:4                    | G4:8 E4:8                              | C3:4 G2:2 B2:2 C3:4 E3:2 G2:2          | d.c.d.u.d.c.d...
+F#4:8 -:8                              | D#4:8 A4:4 F#4:4                       | B2:4 F#3:2 D#3:2 B2:4 A2:2 F#2:2       | d...n..ud.c.n.g.
 
-// One spin. The three notes land on the beat, then lean into the next chord.
-E4:4 A4:4 C#5:6 B4:2                     | -:6 C#4:4 -:4 E4:2                     | A2:6 A3:2 E3:4 A2:4                | d...d.c.d...d.c.
-G#4:6 B4:4 C#5:6                         | E4:8 -:2 G#4:4 -:2                     | C#3:6 G#2:2 B2:4 C#3:4             | d...n...d.c.n...
-F#4:4 A4:4 D5:6 C#5:2                    | -:6 F#4:4 -:4 A4:2                     | D3:6 A2:2 D3:4 F#2:4               | d...d.c.d...d.c.
-B4:6 G#4:4 E4:3 F#4:3                    | G#4:6 -:4 E4:4 -:2                     | E2:6 E3:2 B2:4 G#2:4               | d...n...d.c.n...
-E4:4 A4:4 C#5:6 E5:2                     | -:6 C#4:4 -:4 E4:2                     | A2:6 A3:2 E3:4 A2:4                | d...d.c.d...d.c.
-C#5:6 B4:4 G#4:4 A4:2                    | E4:8 -:2 G#4:4 -:2                     | C#3:6 G#2:2 B2:4 C#3:4             | d...n...d.c.n...
-F#4:4 A4:4 D5:4 C#5:4                    | -:6 D4:4 -:4 F#4:2                     | B2:6 B3:2 F#3:4 B2:4               | d...d.c.d...d.c.
-B4:8 G#4:4 E4:4                          | D4:8 B3:4 E4:4                         | E2:6 B2:4 D3:4 G#2:2               | d...n...d.c.n.g.
+// The bell stays on B while each reel spins underneath.
 
-// Strings sail over the dancers. A bell answers the ends of the long notes.
 @pulse 2 1
-@mix 10 7 1 3
-A4:6 C#5:2 E5:8                          | F#4:8 -:4 A4:4                         | D3:6 A2:2 D3:4 F#2:4               | d...d.c.d...d.c.
-C#5:6 B4:4 A4:6                          | E4:8 -:2 C#5:4 A4:2                    | A2:6 A3:2 E3:4 A2:4                | d...d.c.d...d.c.
-B4:6 C#5:2 D5:8                          | F#4:8 -:4 A4:4                         | B2:6 B3:2 F#3:4 B2:4               | d...d.c.d...d.c.
-C#5:8 G#4:4 E4:4                         | E4:8 -:4 B4:4                          | C#3:6 G#2:2 B2:4 C#3:4             | d...n...d.c.n...
-F#4:4 A4:4 C#5:8                         | A3:8 -:4 F#4:4                         | F#2:6 F#3:2 C#3:4 F#2:4            | d...n...d.c.n...
-G#4:4 B4:4 E5:8                          | E4:8 -:4 G#4:4                         | E2:6 E3:2 B2:4 G#2:4               | d...n...d.c.n...
-D5:6 C#5:4 B4:4 F#4:2                    | -:6 D4:4 -:4 F#4:2                     | B2:6 B3:2 F#3:4 B2:4               | d...d.c.d...d.c.
-G#4:8 B4:4 D5:4                          | D4:8 B3:4 E4:4                         | E2:6 B2:4 D3:4 G#2:2               | d...n...d.c.n.g.
+@mix 10 11 1 3
+B4:8= -:8                              | D4:6 B3:3 G3:4 A3:3                    | G2:4 D3:2 B2:2 G2:4 A2:2 B2:2          | d.c.d...d.c.d.u.
+A4:8 F#4:4 A4:4                        | D4:8 A3:8                              | D3:4 A2:2 C3:2 D3:4 F#3:2 A2:2         | d.c.d.u.d.c.d...
+B4:8= -:8                              | G4:6 E4:3 B3:4 D4:3                    | E2:4 E3:2 B2:2 E2:4 G2:2 B2:2          | d.c.d...d.c.d.u.
+C5:8 B4:4 G4:4                         | E4:8 C4:8                              | C3:4 G2:2 B2:2 C3:4 E3:2 G2:2          | d.c.d.u.d.c.d...
+A4:8= -:8                              | E4:6 C4:3 A3:4 B3:3                    | A2:4 E3:2 C3:2 A2:4 C3:2 E3:2          | d.c.d...d.c.d.u.
+G4:4 A4:4 B4:8                         | B3:8 E4:8                              | E2:4 E3:2 B2:2 E2:4 G2:2 B2:2          | d...n.c.d.u.n.c.
+C5:6 A4:6 F#4:4                        | E4:8 C4:8                              | F#2:3 A2:3 C3:2 E3:3 C3:3 A2:2         | d.c.d.u.d.c.d...
+D#4:4 F#4:4 B4:8=                      | B3:8 D#4:4 F#4:4                       | B2:4 F#3:2 D#3:2 B2:4 A2:2 F#2:2       | d...n..ud.c.n.g.
 
-// The bass plays the three steps. The pulse answers on the third reel.
+// A near miss holds the bass on E. The tune gets as far as F before the reels catch.
+
+@pulse 2 2
+@mix 12 9 1 3
+E4:6! F4:2 E4:6 D4:2                   | B3:8 A3:8                              | E2:3 B2:3 E3:2 E2:3 A2:3 C3:2          | d..ud.n.d..ud.n.
+E4:4 G4:4 B4:8                         | B3:4 E4:4 G4:8                         | E2:3 G2:3 B2:2 E2:3 G2:3 B2:2          | d...n.c.d.u.n.c.
+A4:6! B4:2 A4:6 G4:2                   | E4:8 C4:8                              | E2:3 A2:3 C3:2 E2:3 A2:3 C3:2          | d..ud.n.d..ud.n.
+F#4:4 G4:4 E4:8                        | B3:4 D4:4 B3:8                         | E2:3 G2:3 B2:2 E2:3 G2:3 B2:2          | d...n.c.d.u.n.c.
+B4:6 G4:3 E4:4 G4:3                    | G4:8 C4:8                              | C3:4 G2:2 B2:2 C3:4 E3:2 G2:2          | d.c.d...d.c.d.u.
+C5:6 A4:3 F#4:4 A4:3                   | F#4:8 D4:8                             | D3:4 A2:2 C3:2 D3:4 F#3:2 A2:2         | d.c.d.u.d.c.d...
+E5:4 D5:4 C5:4 A4:4                    | C5:4 B4:4 A4:4 F#4:4                   | A2:4 E3:2 C3:2 A2:4 C3:2 E3:2          | d...n.c.d.u.n.c.
+B4:8 A4:4 F#4:4                        | D#4:8 F#4:8                            | B2:4 F#3:2 D#3:2 B2:4 A2:2 F#2:2       | d...n..ud.c.n.g.
+
+// Three matching symbols turn the opening descent into E major.
+
 @pulse 1 2
-@mix 10 7 1 3
-C#5:8 A4:4 E5:4                          | -:6 E4:4 C#4:6                         | A2:4 C#3:4 E3:6 C#3:2              | d...d.c.d...d.c.
-B4:8 G#4:4 E4:4                          | B3:8 E4:4 G#4:4                        | E2:6 E3:2 B2:4 G#2:4               | d...n...d.c.n...
-B4:8 G4:4 D5:4                           | -:6 D4:4 B3:6                          | G2:4 B2:4 D3:6 B2:2                | d...d.c.d...d.c.
-A4:8 F#4:4 D4:4                          | D4:8 A3:4 F#3:4                        | D3:6 A2:2 D3:4 F#2:4               | d...d.c.d...d.c.
-C#5:8 A4:4 E5:4                          | -:6 F#4:4 C#4:6                        | F#2:4 A2:4 C#3:6 A2:2              | d...n...d.c.n...
-D#5:6 B4:4 F#4:4 A4:2                    | F#4:8 D#4:8                            | B2:6 B3:2 F#3:4 B2:4               | d...d.c.d...d.c.
-B4:6 D5:4 C#5:4 B4:2                     | -:6 D4:4 -:4 F#4:2                     | B2:6 B3:2 F#3:4 B2:4               | d...d.c.d...d.c.
-G#4:8 E4:4 G#4:4                         | D4:8 B3:4 E4:4                         | E2:6 B2:4 D3:4 G#2:2               | d...n...d.c.n.g.
-
-// Line up all three. The bell joins the hook in harmony.
-@mix 11 8 1 3
-E4:4 A4:4 C#5:6 B4:2                     | C#4:4 E4:4 A4:6 G#4:2                  | A2:6 A3:2 E3:4 A2:4                | d...d.c.d...d.c.
-G#4:6 B4:4 C#5:6                         | E4:8 -:2 G#4:4 -:2                     | C#3:6 G#2:2 B2:4 C#3:4             | d...n...d.c.n...
-F#4:4 A4:4 D5:6 C#5:2                    | D4:4 F#4:4 A4:6 G#4:2                  | D3:6 A2:2 D3:4 F#2:4               | d...d.c.d...d.c.
-B4:6 G#4:4 E4:3 F#4:3                    | G#4:6 -:4 E4:4 -:2                     | E2:6 E3:2 B2:4 G#2:4               | d...n...d.c.n...
-A4:4 C#5:4 E5:6 C#5:2                    | E4:4 A4:4 C#5:6 A4:2                   | A2:6 A3:2 E3:4 A2:4                | d...d.c.d...d.c.
-A4:6 F#4:4 C#5:6                         | A3:8 -:2 C#4:4 -:2                     | F#2:6 F#3:2 C#3:4 F#2:4            | d...n...d.c.n...
-D5:6 C#5:4 A4:4 F#4:2                    | -:6 F#4:4 -:4 A4:2                     | D3:6 A2:2 D3:4 F#2:4               | d...d.c.d...d.c.
-G#4:4 B4:4 E5:4 B4:4                     | D4:8 B3:4 E4:4                         | E2:6 B2:4 D3:4 G#2:2               | d...n...d.c.n.g.
+@mix 12 9 1 3
+B4:6! G#4:3 E4:4 F#4:3                 | G#4:6 E4:3 B3:4 C#4:3                  | E2:4 E3:2 B2:2 E2:4 G#2:2 B2:2         | d.c.d...d.c.d.u.
+G#4:4 B4:4 C#5:8=                      | E4:8 G#4:8                             | C#3:4 G#2:2 B2:2 C#3:4 E3:2 G#2:2      | d.c.d.u.d.c.d...
+E5:8 C#5:4 A4:4                        | A4:8 E4:8                              | A2:4 E3:2 C#3:2 A2:4 C#3:2 E3:2        | d.c.d...d.c.d.u.
+B4:4 A4:4 F#4:4 D#4:4                  | F#4:8 B3:8                             | B2:4 F#3:2 D#3:2 B2:4 A2:2 F#2:2       | d...n..ud.c.n.g.

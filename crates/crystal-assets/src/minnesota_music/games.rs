@@ -126,13 +126,13 @@ pub static ALL: &[&Game] = &[
 pub static SLOTS: Game = Game::new(
     "MUSIC_MN_SLOTS",
     include_str!("slots.score"),
-    7,
+    6,
     [1, 2, 3],
-    Recording::new("df34b5f1", 41_348, 1_364_477),
+    Recording::new("8f95886d", 70_882, 1_063_229),
     [
         "Three in a Row",
         "Slots · Starlight Casino",
-        "Three notes climb with the reels over a disco beat. The bass takes a spin before the bell joins in harmony.",
+        "The third reel comes down late in a disco duel. The same three notes change from minor to major when the symbols match.",
     ],
 );
 
@@ -140,13 +140,13 @@ pub static SLOTS: Game = Game::new(
 pub static BLACKJACK: Game = Game::new(
     "MUSIC_MN_BLACKJACK",
     include_str!("blackjack.score"),
-    9,
+    7,
     [2, 1, 2],
-    Recording::new("54d7b151", 39_871, 1_475_230),
+    Recording::new("94b2d251", 62_022, 1_054_369),
     [
         "Soft Seventeen",
         "Blackjack · Starlight Casino",
-        "Two horns trade a rising phrase over three rounds of jump blues. The bass keeps walking as the horns join up.",
+        "Two jump-blues horns spar over a walking bass. At seventeen the bass stands on G while the horns play for the last card.",
     ],
 );
 
@@ -154,13 +154,13 @@ pub static BLACKJACK: Game = Game::new(
 pub static ROULETTE: Game = Game::new(
     "MUSIC_MN_ROULETTE",
     include_str!("roulette.score"),
-    6,
+    5,
     [1, 2, 3],
-    Recording::new("c753e1b9", 35_441, 1_169_552),
+    Recording::new("4f471c0d", 59_068, 886_024),
     [
         "Thirteen Pockets",
         "Roulette · Starlight Casino",
-        "A surf guitar circles all thirteen pockets in four bars. A second guitar spins the same line through D minor.",
+        "A surf guitar chases the ball past thirteen pockets in four bars. Listen for the low guitar steering the next turn.",
     ],
 );
 
@@ -168,13 +168,13 @@ pub static ROULETTE: Game = Game::new(
 pub static LUCKY_DICE: Game = Game::new(
     "MUSIC_MN_LUCKY_DICE",
     include_str!("lucky_dice.score"),
-    7,
+    5,
     [2, 1, 3],
-    Recording::new("f130ef01", 82_696, 1_736_607),
+    Recording::new("af11a6b5", 59_068, 1_004_161),
     [
         "Come Up Seven",
         "Lucky Dice · Starlight Casino",
-        "The dice roll on four notes and land on three. Listen for the bass playing all seven under a Minneapolis funk groove.",
+        "A Minneapolis funk band bets on seven. Six notes ride the backbeat and the seventh rings out. Listen for the bass to take the bet.",
     ],
 );
 
@@ -182,13 +182,13 @@ pub static LUCKY_DICE: Game = Game::new(
 pub static CARD_FLIP: Game = Game::new(
     "MUSIC_MN_CARD_FLIP",
     include_str!("card_flip.score"),
-    6,
-    [1, 2, 2],
-    Recording::new("7a5ad2ed", 70_882, 1_346_757),
+    5,
+    [1, 2, 3],
+    Recording::new("084484c1", 59_068, 1_004_161),
     [
         "Both Sides Up",
         "Card Flip · Aurora Casino",
-        "One horn turns four notes face up, then plays them backwards. Two guitar upstrokes keep the ska beat light.",
+        "One ska horn jumps up a fourth and the other drops a fourth. Listen for them to swap hands before they play the chorus together.",
     ],
 );
 
@@ -196,13 +196,13 @@ pub static CARD_FLIP: Game = Game::new(
 pub static DRAW_POKER: Game = Game::new(
     "MUSIC_MN_DRAW_POKER",
     include_str!("draw_poker.score"),
-    6,
-    [1, 2, 3],
-    Recording::new("993530bd", 35_441, 1_311_316),
+    5,
+    [2, 1, 2],
+    Recording::new("1bc9817d", 59_068, 1_004_161),
     [
         "Jacks or Better",
         "Draw Poker · Aurora Casino",
-        "A blues rock guitar deals five cards. The fifth lands an octave higher as the bass pushes ahead of the snare.",
+        "Keep two, draw three. A metal guitar sticks to the low E while the other plays the five-card riff. Hear the guitars trade places on the second deal.",
     ],
 );
 
@@ -211,12 +211,12 @@ pub static BACCARAT: Game = Game::new(
     "MUSIC_MN_BACCARAT",
     include_str!("baccarat.score"),
     6,
-    [2, 1, 3],
-    Recording::new("d0408bc1", 70_882, 1_346_757),
+    [1, 2, 3],
+    Recording::new("af68de51", 70_882, 1_204_993),
     [
         "Nine at Midnight",
         "Baccarat · Aurora Casino",
-        "Three groups of three notes make nine over a salsa clave. The second hand goes to the piano.",
+        "The mambo horns deal six notes and answer with three. The bass gives away the next chord a beat before the brass gets there.",
     ],
 );
 
@@ -224,13 +224,13 @@ pub static BACCARAT: Game = Game::new(
 pub static HIGH_LOW: Game = Game::new(
     "MUSIC_MN_HIGH_LOW",
     include_str!("high_low.score"),
-    6,
-    [2, 1, 3],
-    Recording::new("9f43a881", 70_882, 1_488_521),
+    5,
+    [1, 2, 2],
+    Recording::new("8bfaf1a5", 59_068, 1_004_161),
     [
         "Higher or Lower",
         "High Low · Aurora Casino",
-        "A rising line and its reflection meet at A over an electro beat. Listen for the turn from D minor to D major.",
+        "Every hand starts on F sharp, then the top card rises from A to B to C sharp. The bass climbs as the melody falls over a drum and bass break.",
     ],
 );
 
@@ -238,13 +238,13 @@ pub static HIGH_LOW: Game = Game::new(
 pub static LOOBIT_LOCK: Game = Game::new(
     "MUSIC_MN_LOOBIT_LOCK",
     include_str!("loobit_lock.score"),
-    6,
+    5,
     [1, 2, 2],
-    Recording::new("32d04f2d", 35_441, 1_169_552),
+    Recording::new("21c95981", 59_068, 886_024),
     [
         "Hold That Note",
         "Loobit Lock · Midway Arcade",
-        "The long A locks the first reel in place. Listen for the bass catching the tune beneath the drum and bass break.",
+        "The two players fight over a held G sharp above the drum and bass break. Each try climbs higher until the bass finds the combination.",
     ],
 );
 
@@ -252,13 +252,13 @@ pub static LOOBIT_LOCK: Game = Game::new(
 pub static PARTY_RUSH: Game = Game::new(
     "MUSIC_MN_PARTY_RUSH",
     include_str!("party_rush.score"),
-    7,
+    6,
     [2, 1, 3],
-    Recording::new("4332f62d", 82_696, 1_405_825),
+    Recording::new("4ae49881", 70_882, 1_204_993),
     [
         "Chain Reaction",
         "Party Rush · Midway Arcade",
-        "Three lights come on in a row. The last one stays lit as the Eurodance bass steps in between kicks.",
+        "Catch the upbeat between the Eurodance kicks. A chain passes between players and the bass drops a half step at a time as the board fills.",
     ],
 );
 
@@ -266,13 +266,13 @@ pub static PARTY_RUSH: Game = Game::new(
 pub static PINBALL: Game = Game::new(
     "MUSIC_MN_PINBALL",
     include_str!("pinball.score"),
-    6,
+    5,
     [2, 1, 3],
-    Recording::new("9250fae1", 35_441, 1_453_080),
+    Recording::new("127df241", 59_068, 886_024),
     [
         "Bank Shot",
         "North Star Pinball · Midway Arcade",
-        "A pop-punk guitar sends the ball up the ramp. The flippers trade the verse before a trapdoor turns D major into D minor.",
+        "Follow the pop-punk riff down the ramp. When multiball starts, the second guitar takes that riff under a new tune.",
     ],
 );
 
@@ -280,13 +280,13 @@ pub static PINBALL: Game = Game::new(
 pub static PACHINKO: Game = Game::new(
     "MUSIC_MN_PACHINKO",
     include_str!("pachinko.score"),
-    7,
+    6,
     [2, 1, 2],
-    Recording::new("057d212d", 82_696, 1_405_825),
+    Recording::new("f7c07a79", 70_882, 1_204_993),
     [
         "Three Bells",
         "Lake Superior Pachinko · Midway Arcade",
-        "Three bells fall over a hip-hop breakbeat at Lake Superior. The bass catches each bell and the last peg sends them back up.",
+        "Three uneven bells mark the ricochet over a hip-hop beat. As Lake Superior rises, the horns tighten around G before a bright D major jackpot.",
     ],
 );
 
@@ -295,12 +295,12 @@ pub static CORN_ROAST: Game = Game::new(
     "MUSIC_MN_CORN_ROAST",
     include_str!("corn_roast.score"),
     6,
-    [1, 2, 2],
-    Recording::new("c13eaa55", 35_441, 1_027_788),
+    [2, 1, 3],
+    Recording::new("8a8d8549", 70_882, 1_204_993),
     [
         "Nine Ears of Gold",
         "Corn Roast · Fair Passport",
-        "The pans pop three times for each row of corn. The bass flips the calypso rhythm back to the high pan.",
+        "A Latin rock riff jumps above A, ducks below and comes back to the middle. Its five notes flip the cross on the grill.",
     ],
 );
 
@@ -308,13 +308,13 @@ pub static CORN_ROAST: Game = Game::new(
 pub static HAY_SLIDE: Game = Game::new(
     "MUSIC_MN_HAY_SLIDE",
     include_str!("hay_slide.score"),
-    6,
+    5,
     [1, 2, 3],
-    Recording::new("0cc41211", 35_441, 1_027_788),
+    Recording::new("4aec6cd9", 118_137, 1_004_161),
     [
         "Fence Dash",
         "Hay Slide · Fair Passport",
-        "Three quick turns launch an arcade chase. A low racing riff takes the corners under a long high answer.",
+        "A power metal guitar drops a fourth and springs back a step at every fence. On the gold run, listen for the bass taking all four turns.",
     ],
 );
 
@@ -324,11 +324,11 @@ pub static GIANT_WHEEL: Game = Game::new(
     include_str!("giant_wheel.score"),
     6,
     [2, 1, 2],
-    Recording::new("a8914db5", 35_441, 1_027_788),
+    Recording::new("c3c06b49", 70_882, 1_134_111),
     [
         "Top of the Midway",
         "Giant Wheel · Fair Passport",
-        "A calliope climbs over a pop backbeat. Three flashes light up the view before the chorus comes around again.",
+        "The synth climbs into a high E and tips over the rim. Listen for three camera flashes on B, C sharp and D sharp as the wheel turns.",
     ],
 );
 
@@ -336,13 +336,13 @@ pub static GIANT_WHEEL: Game = Game::new(
 pub static RING_TOSS: Game = Game::new(
     "MUSIC_MN_RING_TOSS",
     include_str!("ring_toss.score"),
-    6,
-    [1, 2, 3],
-    Recording::new("8fa57125", 35_441, 1_027_788),
+    5,
+    [2, 2, 3],
+    Recording::new("227c30b9", 59_068, 1_063_229),
     [
         "Two for Two",
         "Ring Toss · State Fair",
-        "A pep band sends two rings flying. The drumline marches through the gap and the brass land together.",
+        "A horn throws the first ring in five notes. When the wind changes, the other horn throws the same five pitches in reverse over a marching drumline.",
     ],
 );
 
@@ -351,12 +351,12 @@ pub static FAIR_QUIZ: Game = Game::new(
     "MUSIC_MN_FAIR_QUIZ",
     include_str!("fair_quiz.score"),
     6,
-    [2, 1, 2],
-    Recording::new("51fe5ffd", 35_441, 744_261),
+    [1, 2, 2],
+    Recording::new("bb301ff5", 141_764, 1_134_111),
     [
         "A Pat of Butter",
         "Midway Quiz · State Fair",
-        "Game show brass asks three questions, then climbs a step on every right answer.",
+        "The host jumps from E to A sharp and nudges up to B. The jazz-rock bass finds the answer in the question.",
     ],
 );
 
@@ -364,13 +364,13 @@ pub static FAIR_QUIZ: Game = Game::new(
 pub static BARN_BRUSH: Game = Game::new(
     "MUSIC_MN_BARN_BRUSH",
     include_str!("barn_brush.score"),
-    6,
-    [2, 1, 2],
-    Recording::new("d18625b5", 70_882, 1_204_993),
+    5,
+    [2, 1, 3],
+    Recording::new("39d18c49", 59_068, 945_093),
     [
         "With the Grain",
         "Barn Brushing · State Fair",
-        "The arena rock riff leaps up a fifth and drops a third. The bass and second guitar race the crowd to the finish.",
+        "The punk guitars brush down from Oatlet’s neck in two long strokes. Halfway through, the bass goes against the grain.",
     ],
 );
 
@@ -380,11 +380,11 @@ pub static DAIRY_TRAY: Game = Game::new(
     include_str!("dairy_tray.score"),
     6,
     [1, 2, 3],
-    Recording::new("5bca6125", 70_882, 1_204_993),
+    Recording::new("7a109925", 141_764, 1_204_993),
     [
         "Steady Hands",
         "Dairy Tray · State Fair",
-        "Jump with the funk bass just before beat three. The top note balances on C as the bass bounces down three ledges.",
+        "The guitar curls down past A and back up. As the butter melts the bass sinks in half steps, then catches the curl on the cold tray.",
     ],
 );
 
@@ -392,13 +392,13 @@ pub static DAIRY_TRAY: Game = Game::new(
 pub static GRANDSTAND: Game = Game::new(
     "MUSIC_MN_GRANDSTAND",
     include_str!("grandstand.score"),
-    6,
+    5,
     [2, 1, 3],
-    Recording::new("3d9218c1", 70_882, 1_488_521),
+    Recording::new("5d93865d", 59_068, 1_004_161),
     [
         "One More Breath",
         "The Last Note · Grandstand",
-        "Two taps cue a stadium rock stomp. The fiddle and choir trade the chorus, then the girl holds her high D one beat longer than her duet partner.",
+        "The fiddler races up to a high D and the choir answers over an arena rock beat. The girl holds the last D a beat longer than her partner.",
     ],
 );
 
@@ -406,13 +406,13 @@ pub static GRANDSTAND: Game = Game::new(
 pub static PAVILION: Game = Game::new(
     "MUSIC_MN_PAVILION",
     include_str!("pavilion.score"),
-    6,
-    [1, 2, 3],
-    Recording::new("c835ac51", 35_441, 886_024),
+    5,
+    [2, 1, 2],
+    Recording::new("c7695525", 59_068, 945_093),
     [
         "Hand in the Air",
         "4-H Quiz Pavilion · St. Paul",
-        "The crowd raises a hand with each leap in the bubblegum pop chorus. After four answers even the bass puts its hand up.",
+        "Yes, no, yes. The first three answers rise, fall and rise again. Listen for the whole pavilion to switch from minor back to major on one note.",
     ],
 );
 
@@ -422,11 +422,11 @@ pub static CAMP_KITCHEN: Game = Game::new(
     include_str!("camp_kitchen.score"),
     6,
     [1, 2, 3],
-    Recording::new("82af2e7d", 35_441, 1_169_552),
+    Recording::new("31c50c01", 35_441, 886_024),
     [
         "Three Little Taps",
         "Camp Kitchen · Outings",
-        "Three taps on the pot start a funk cook-off. The bass counts in the next order as the two cooks trade the tune.",
+        "Three brass hits chase a moving target in a funk groove. The second cook starts half a beat late and still beats the timer.",
     ],
 );
 
@@ -434,13 +434,13 @@ pub static CAMP_KITCHEN: Game = Game::new(
 pub static FETCH: Game = Game::new(
     "MUSIC_MN_FETCH",
     include_str!("fetch.score"),
-    6,
+    5,
     [2, 1, 3],
-    Recording::new("537dd1f1", 35_441, 886_024),
+    Recording::new("5eb0657d", 29_534, 738_354),
     [
         "Bring It Back",
         "Fetch · Partners",
-        "One whistle tosses the tune up a sixth. The other catches it and throws it back.",
+        "A stadium rock riff takes off just after the kick. The catcher throws it back under a long high note.",
     ],
 );
 
@@ -448,13 +448,13 @@ pub static FETCH: Game = Game::new(
 pub static PETTING: Game = Game::new(
     "MUSIC_MN_PETTING",
     include_str!("petting.score"),
-    7,
+    6,
     [2, 1, 2],
-    Recording::new("06a496bd", 41_348, 1_364_477),
+    Recording::new("a00c946d", 35_441, 886_024),
     [
         "Under the Chin",
         "Pet · Partners",
-        "A bubblegum pop duet for two hands. A little skip passes to the bass before both hands play together.",
+        "Two players trade three-note calls like a rhythm battle. Hear the bass sneak a blue note into the last round.",
     ],
 );
 
@@ -463,12 +463,12 @@ pub static VIEWFINDER: Game = Game::new(
     "MUSIC_MN_VIEWFINDER",
     include_str!("viewfinder.score"),
     6,
-    [1, 2, 2],
-    Recording::new("a60a355d", 35_441, 1_169_552),
+    [1, 2, 3],
+    Recording::new("60469ee9", 35_441, 886_024),
     [
         "Hold That Light",
         "Camera · Outings",
-        "Two shutter clicks launch a synth-pop chase. The camera freezes on D as the bass races through three different backgrounds.",
+        "The camera catches a gold spark on a long high B. Five bass notes trace the star and the shutter clicks twice.",
     ],
 );
 
@@ -476,13 +476,13 @@ pub static VIEWFINDER: Game = Game::new(
 pub static FISHING: Game = Game::new(
     "MUSIC_MN_FISHING",
     include_str!("fishing.score"),
-    6,
-    [2, 1, 3],
-    Recording::new("9e3705f1", 70_882, 921_465),
+    5,
+    [2, 2, 3],
+    Recording::new("df161371", 59_068, 767_888),
     [
         "Watch the Float",
         "Fishing · Outings",
-        "A quick tug sends the float up an octave. The bass climbs against the diving melody, then the low voice takes the line.",
+        "A surf guitar dips from G to F sharp at the first tug. Two guitars strike together an octave apart when the catch comes in.",
     ],
 );
 
@@ -490,13 +490,13 @@ pub static FISHING: Game = Game::new(
 pub static ICE_FISHING: Game = Game::new(
     "MUSIC_MN_ICE_FISHING",
     include_str!("ice_fishing.score"),
-    6,
-    [1, 2, 2],
-    Recording::new("d7e22365", 70_882, 921_465),
+    5,
+    [1, 2, 3],
+    Recording::new("eb2d4105", 59_068, 767_888),
     [
         "Through the Ice",
         "Ice Fishing · Outings",
-        "Two taps send the flag up. The bass pushes ahead of the beat as the lower voice catches the hook.",
+        "A high C sharp cracks up a half step. A heavy metal bass keeps the reel moving, then takes that icy figure below the surface.",
     ],
 );
 
@@ -504,13 +504,13 @@ pub static ICE_FISHING: Game = Game::new(
 pub static TOWN_STAGE: Game = Game::new(
     "MUSIC_MN_TOWN_STAGE",
     include_str!("town_stage.score"),
-    7,
-    [2, 1, 3],
-    Recording::new("1136ff6d", 82_696, 1_405_825),
+    6,
+    [1, 2, 3],
+    Recording::new("b49bbd61", 70_882, 1_204_993),
     [
         "Follow My Lead",
         "Town Festival · Stage",
-        "The band shows the first two steps. The crowd answers over a four-on-the-floor dance beat, then takes the lead.",
+        "A go-go band shows two steps and the crowd echoes them on beat three. Listen for the crowd to take over and lead the dance.",
     ],
 );
 
@@ -520,11 +520,11 @@ pub static MILL_MODEL: Game = Game::new(
     include_str!("mill_model.score"),
     6,
     [2, 1, 3],
-    Recording::new("5cf71249", 35_441, 886_024),
+    Recording::new("88b82449", 70_882, 921_465),
     [
         "Turning the Mill",
         "Mill Model · Minneapolis Foundry Museum",
-        "The wheel keeps turning in the lower strings. A five-note figure catches on a different beat each time.",
+        "An industrial breakbeat powers the water wheel. One gear catches two ticks early, then the belt and wheel lock together.",
     ],
 );
 
@@ -532,13 +532,13 @@ pub static MILL_MODEL: Game = Game::new(
 pub static FLOOD_CHART: Game = Game::new(
     "MUSIC_MN_FLOOD_CHART",
     include_str!("flood_chart.score"),
-    6,
-    [2, 1, 2],
-    Recording::new("26207b4d", 35_441, 886_024),
+    5,
+    [2, 1, 3],
+    Recording::new("6c4630d5", 59_068, 767_888),
     [
         "Tracing the River",
         "Flood Charts · St. Paul Civic Museum",
-        "Four notes race down the chart against a climbing bass. The second river channel runs one step higher.",
+        "The brass races downstream on today’s map. Low horns climb the old channel until both routes meet on the same note.",
     ],
 );
 

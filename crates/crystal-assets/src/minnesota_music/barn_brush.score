@@ -1,53 +1,53 @@
-// With the Grain • Barn Brushing • Arcade rock in D
+// With the Grain • Barn Brushing • F sharp minor
 @drive
 @master 3
-@mix 11 8 1 2
-D4:3! A4:3 F#4:4 D5:6                    | A3:6 D4:4 A4:6                         | D3:6 A2:2 D3:4 F#3:4               | d...n.d.u...n.c.
-C#5:4 A4:4 E4:4 A4:4                     | E4:8 C#4:8                             | A2:6 E3:2 A2:4 C#3:4               | d...n.u.d.c.n.g.
+@mix 12 9 1 3
+// Two guitars burst out in octaves. The arc of the riff always runs from high to low.
+F#5:3! E5 C#5:4 A4:4 F#4:4               | F#4:3 E4 C#4:4 A3:4 F#3:4              | F#2:4 F#3:2 C#3:2 F#2:2 A2:4 C#3:2 | d.c.n.d.u.c.n.u.
+G#4:4 A4:2 G#4:2 C#5:4 D5:2 F5:2         | C#4:4 F4:4 G#4:4 C#5:4                 | C#3:4 G#2:2 C#3:2 D3:4 C#3:2 G#2:2 | d...n..ud..gn.u.
 @loop
-@mix 11 8 1 2
+@mix 12 9 1 3
 
-// Sprint. The first two strokes kick the riff up a fifth and back a third.
-D4:3! A4:3 F#4:4 D5:6                    | A3:6 D4:4 A3:6                         | D3:6 A2:2 D3:4 A2:4                | d...n.u.d.c.n...
-C#5:6 B4:4 A4:2 E4:4                     | C#4:8 E4:8                             | A2:4 E3:4 A2:4 C#3:4               | d.c.n...d.u.n.c.
-G4:3 D5:3 B4:4 A4:6                      | D4:6 G3:4 D4:6                         | G2:6 D3:2 G2:4 D3:4                | d...n.u.d.c.n...
-F#4:6 A4:2 D5:4 A4:4                     | F#4:8 A3:8                             | D3:4 A2:4 D3:4 E3:4                | d.c.n...d.u.n.c.
-D4:3 A4:3 F#4:4 D5:6                     | F#3:6 B3:4 D4:6                        | B2:6 F#3:2 B2:4 F#2:4              | d...n.u.d.c.n...
-E5:6 D5:4 B4:2 G4:4                      | B3:8 D4:8                              | G2:4 D3:4 G2:4 B2:4                | d.c.n...d.u.n.c.
-A4:3 E5:3 C#5:4 B4:6                     | E4:6 A3:4 E4:6                         | A2:6 E3:2 A2:4 E3:4                | d...n.u.d.c.n...
-A4:4 E4:4 F#4:4 A4:4                     | E4:8 A3:4 C#4:4                        | A2:6 E3:2 A2:4 C#3:4               | d...n.u.d.c.n.g.
+// Brush from Oatlet's neck. Two downward strokes, a tone apart. Push the backbeat through both.
+F#5:3! E5 C#5:4 A4:4 F#4:4               | C#4:4 F#4:6 A3:3 C#4:3                 | F#2:4 F#3:2 C#3:2 F#2:2 A2:4 C#3:2 | d.c.n.d.u.c.n.u.
+E5:3 D5 B4:4 G#4:4 E4:4                  | B3:6 E4:2 G#4:4 E4:4                   | E2:3 B2:3 D3:2 E3:4 G#2:4          | d..un.c.d...n..u
+F#4:3 A4:3 D5:4 E5:2 C#5:4               | A3:4 D4:6 F#4:3 D4:3                   | D3:4 A2:2 D3:2 F#3:2 D3:4 A2:2     | d.c.n.d.u.c.n.u.
+D5:4 C#5:2 G#4:4 F4:2 G#4:4              | C#4:6 F4:2 D4:4 G#3:4                  | C#3:4 G#2:2 C#3:2 D3:4 C#3:2 G#2:2 | d...n..ud..gn.u.
+F#5:3! E5 C#5:4 A4:4 F#4:4               | C#4:4 F#4:6 A3:3 C#4:3                 | F#2:4 F#3:2 C#3:2 F#2:2 A2:4 C#3:2 | d.c.n.d.u.c.n.u.
+E5:3 D5 B4:4 G#4:4 E4:4                  | B3:6 E4:2 G#4:4 E4:4                   | E2:3 B2:3 D3:2 E3:4 G#2:4          | d..un.c.d...n..u
+B4:3 A4:3 F#4:2 D4:2 F#4:2 B4:4          | F#4:8 B3:8                             | B2:3 F#3:3 D3:2 B2:4 D3:4          | d..un.c.d...n..u
+G#4:4 C#5:4 F5:4 D5:2 C#5:2              | G#3:4 C#4:6 F4:3 D4:3                  | C#3:4 G#2:2 C#3:2 F3:2 D3:4 C#3:2  | d.c.n.d.u.c.n.u.
 
-// Chase. Hold the high answer while the bass starts the riff two octaves down.
+// Party in the stands. Open the chords into A major while the second guitar plays the strokes.
 @pulse 1 2
-@mix 11 7 1 2
-B4:8 D5:8                                | G4:8 B4:8                              | G2:3 D3:3 B2:4 G3:6                | d...n.u.d.c.n...
-A4:6 F#4:6 D4:4                          | F#4:8 D4:8                             | F#2:4 A2:4 D3:4 A2:4               | d.c.n...d.u.n.c.
-G4:8 B4:8                                | E4:8 G4:8                              | E2:3 B2:3 G2:4 E3:6                | d.c.n...d.u.n.c.
-A4:6 C#5:6 A4:4                          | E4:8 A4:8                              | A2:4 E3:4 A2:4 C#3:4               | d.c.n...d.u.n.c.
-B4:8 D5:8                                | G4:8 B4:8                              | G2:3 D3:3 B2:4 G3:6                | d...n.u.d.c.n...
-F#5:6 D5:6 B4:4                          | D5:8 B4:8                              | B2:4 F#2:4 B2:4 A2:4               | d.c.n...d.u.n.c.
-G4:4 B4:4 E5:4 D5:4                      | E4:8 B4:8                              | E2:4 B2:4 E3:4 D3:4                | d.c.n...d.u.n.c.
-C#5:6 B4:4 A4:6                          | E4:8 A3:4 C#4:4                        | A2:6 E3:2 A2:4 C#3:4               | d...n.u.d.c.n.g.
+@mix 11 10 1 3
+C#5:6 E5:6 C#5:4                         | E4:3 D4 C#4:4 A3:4 E3:4                | A2:4 E3:4 C#3:4 E3:4               | d...n.c.d.u.n.c.
+B4:8 E5:4 D5:4                           | G#4:3 F#4 E4:4 B3:4 G#3:4              | G#2:4 B2:4 E3:4 B2:4               | d.c.n.u.d...n.g.
+C#5:6 B4:4 A4:2 C#5:4                    | F#4:8 C#4:8                            | F#2:3 C#3:3 E3:2 F#3:4 C#3:4       | d..un.c.d...n..u
+D5:4 A4:4 F#4:2 A4:2 D5:4                | A3:8 D4:8                              | D3:4 A2:2 D3:2 F#3:2 D3:4 A2:2     | d.c.n.d.u.c.n.u.
+C#5:6 E5:6 C#5:4                         | E4:3 D4 C#4:4 A3:4 E3:4                | A2:4 E3:4 C#3:4 E3:4               | d...n.c.d.u.n.c.
+B4:8 E5:4 D5:4                           | G#4:3 F#4 E4:4 B3:4 G#3:4              | G#2:4 B2:4 E3:4 B2:4               | d.c.n.u.d...n.g.
+F#5:3 D5:3 B4:4 A4:2 F#4:4               | D4:8 F#4:8                             | B2:3 F#3:3 D3:2 B2:4 D3:4          | d..un.c.d...n..u
+G#4:4 A4:2 G#4:2 C#5:4 D5:2 F5:2         | C#4:4 F4:4 G#4:4 C#5:4                 | C#3:4 G#2:2 C#3:2 D3:4 C#3:2 G#2:2 | d...n..ud..gn.u.
 
-// The low guitar wins a lap. The crowd's reply always lands on three.
+// The bass tries going against the grain. Lean into G natural, then spring back to F sharp.
+@pulse 2 2
+@mix 12 9 1 2
+A4:8 C#5:4 E5:4                          | F#4:8 A4:8                             | F#2:4 A2:4 C#3:4 E3 F#3:3          | d...n.d.d.c.n...
+D5:8 B4:4 G4:4                           | D4:8 B3:8                              | G2:4 B2:4 D3:4 F#3 G3:3            | d...n.d.d.c.n...
+A4:8 C#5:4 E5:4                          | F#4:8 A4:8                             | F#2:4 A2:4 C#3:4 E3 F#3:3          | d...n.d.d.c.n...
+F5:4 D5:2 C#5:2 G#4:4 F4:4               | G#4:8 C#4:8                            | C#3:4 G#2:2 C#3:2 D3:4 C#3:2 G#2:2 | d...n..ud..gn.u.
+D5:3 B4:3 C#5:2 A4:4 F#4:4               | F#4:6 D4:2 B3:4 F#4:4                  | B2:3 F#3:3 D3:2 B2:4 D3:4          | d..un.c.d...n..u
+G#4:4 A4:2 G#4:2 C#5:4 D5:2 F5:2         | C#4:6 F4:2 D4:4 G#3:4                  | C#3:4 G#2:2 C#3:2 D3:4 C#3:2 G#2:2 | d...n..ud..gn.u.
+
+// Put the two strokes back in the high guitar. The low one follows into thirds.
 @pulse 2 1
-@mix 9 10 1 2
--:8 A4:8                                 | D4:3 A4:3 F#4:4 D5:6                   | D3:6 A2:2 D3:4 A2:4                | d...n.u.d.c.n...
-C#5:6 B4:4 A4:6                          | E4:8 C#4:8                             | A2:4 E3:4 A2:4 C#3:4               | d.c.n...d.u.n.c.
--:8 E5:8                                 | G3:3 D4:3 B3:4 G4:6                    | G2:6 D3:2 G2:4 D3:4                | d...n.u.d.c.n...
-D5:6 A4:4 F#4:6                          | A3:8 D4:8                              | D3:4 A2:4 D3:4 E3:4                | d.c.n...d.u.n.c.
--:8 F#5:8                                | D4:3 A4:3 F#4:4 D5:6                   | B2:6 F#3:2 B2:4 F#2:4              | d...n.u.d.c.n...
-E5:6 D5:4 B4:6                           | B3:8 G4:8                              | G2:4 D3:4 G2:4 B2:4                | d.c.n...d.u.n.c.
-C#5:8 E5:8                               | A3:3 E4:3 C#4:4 A4:6                   | A2:6 E3:2 A2:4 E3:4                | d...n.u.d.c.n...
-C#5:6 B4:4 A4:6                          | E4:8 C#4:8                             | A2:6 E3:2 A2:4 C#3:4               | d...n.u.d.c.n.g.
-
-// Full speed to the line. The upper guitar joins the riff and takes a longer landing.
-@mix 11 8 1 2
-D4:3! A4:3 F#4:4 D5:6                    | A3:6 D4:4 A4:6                         | D3:6 A2:2 D3:4 A2:4                | d...n.u.d.c.n...
-C#5:6 B4:4 A4:2 E4:4                     | A4:8 E4:8                              | A2:4 E3:4 A2:4 C#3:4               | d.c.n...d.u.n.c.
-G4:3 D5:3 B4:4 A4:6                      | D4:6 G4:4 F#4:6                        | G2:6 D3:2 G2:4 D3:4                | d...n.u.d.c.n...
-F#4:6 A4:2 D5:4 A4:4                     | F#4:8 A3:8                             | D3:4 A2:4 D3:4 E3:4                | d.c.n...d.u.n.c.
-D4:3 A4:3 F#4:4 D5:6                     | B3:6 D4:4 A4:6                         | B2:6 F#3:2 B2:4 F#2:4              | d...n.u.d.c.n...
-E5:6 D5:4 B4:2 G4:4                      | D4:6 G3:4 D4:6                         | G2:6 D3:2 G2:4 D3:4                | d...n.u.d.c.n...
-G4:4 B4:4 D5:4 E5:4                      | E4:8 G4:8                              | E2:4 B2:4 G2:4 E3:4                | d.c.n...d.u.n.c.
-C#5:4 A4:4 E4:4 A4:4                     | E4:8 C#4:8                             | A2:6 E3:2 A2:4 C#3:4               | d...n.u.d.c.n.g.
+@mix 12 9 1 3
+F#5:3! E5 C#5:4 A4:4 F#4:4               | C#5:3 B4 A4:4 F#4:4 C#4:4              | F#2:4 F#3:2 C#3:2 F#2:2 A2:4 C#3:2 | d.c.n.d.u.c.n.u.
+E5:3 D5 B4:4 G#4:4 E4:4                  | B4:3 A4 G#4:4 E4:4 B3:4                | E2:3 B2:3 D3:2 E3:4 G#2:4          | d..un.c.d...n..u
+F#4:3 A4:3 D5:4 E5:2 C#5:4               | A3:4 D4:6 F#4:3 D4:3                   | D3:4 A2:2 D3:2 F#3:2 D3:4 A2:2     | d.c.n.d.u.c.n.u.
+D5:4 C#5:2 G#4:4 F4:2 G#4:4              | C#4:6 F4:2 D4:4 G#3:4                  | C#3:4 G#2:2 C#3:2 D3:4 C#3:2 G#2:2 | d...n..ud..gn.u.
+E5:3 D5 C#5:4 A4:4 E4:4                  | E4:4 A3:6 C#4:3 E4:3                   | A2:4 A3:2 E3:2 A2:2 C#3:4 E3:2     | d.c.n.d.u.c.n.u.
+D5:3 C#5 B4:4 A4:4 F#4:4                 | F#4:6 D4:2 B3:4 F#4:4                  | B2:3 F#3:3 D3:2 B2:4 D3:4          | d..un.c.d...n..u
+F#4:3 A4:3 D5:2 C#5:2 B4:2 A4:4          | D4:8 F#4:8                             | D3:4 A2:2 D3:2 F#3:2 D3:4 A2:2     | d.c.n.d.u.c.n.u.
+G#4:4 C#5:4 F5:4 D5:2 C#5:2              | C#4:6 F4:2 D4:4 G#3:4                  | C#3:4 G#2:2 C#3:2 D3:4 C#3:2 G#2:2 | d...n..ud..gn.u.

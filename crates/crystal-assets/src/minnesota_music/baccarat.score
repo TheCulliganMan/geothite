@@ -1,60 +1,55 @@
-// Nine at Midnight • Baccarat • D minor
-// Son clave in two bars. Leave the middle of the brass line to the two notes of the tumbao.
+// Nine at Midnight • Baccarat • Mambo in G minor
 @drive
 @master 3
-@mix 11 7 1 3
-A4:6 C#5:6 E5:4                          | E4:6 A4:6 C#5:4                        | A2:6 E3:6 A2:4                     | n...u.n.....n...
-D5:4 C#5:4 A4:8                          | -:4 G4:4 E4:8                          | -:6 E3:6 D3:4                      | u...n...n...u.c.
-@loop
-@mix 11 7 1 3
-
-// Three notes, then three more, then three for nine. Follow the clave on the first deal.
-A4:6 D5:6 C5:4                           | -:2 F4:4 -:4 A4:4 -:2                  | -:6 A2:6 D3:4                      | n...u.n.....n...
-A4:4 F4:4 A4:8                           | -:4 F4:4 -:4 A4:4                      | -:6 A2:6 G2:4                      | u...n...n...u...
-A#4:6 D5:6 A#4:4                         | -:2 D4:4 -:4 G4:4 -:2                  | -:6 D3:6 G2:4                      | n...u.n.....n...
-G4:10 A#4:6                              | -:4 D4:4 G4:4 E4:4                     | -:6 D3:6 C3:4                      | u...n...n...u...
-G4:6 C5:6 A#4:4                          | -:2 E4:4 -:4 G4:4 -:2                  | -:6 G2:6 C3:4                      | n...u.n.....n...
-G4:4 E4:4 G4:8                           | -:4 G4:4 -:4 E4:4                      | -:6 G2:6 F2:4                      | u...n...n...u...
-A4:6 C5:6 A4:4                           | -:2 A4:4 -:4 F4:4 -:2                  | -:6 C3:6 F2:4                      | n...u.n.....n...
-F4:10 A4:6                               | -:4 C4:4 F4:4 A4:4                     | -:6 C3:6 A#2:4                     | u...n...n...u...
-
-// The second voice stretches out beneath the trumpet.
-@mix 11 8 1 3
-D5:10 A#4:6                              | F4:6 D4:6 F4:4                         | -:6 F3:6 A#2:4                     | n...u.n.....n...
-D5:6 F5:6 D5:4                           | A#4:8 A4:8                             | -:6 F3:6 G2:4                      | u...n...n...u...
-A#4:6 G4:6 D5:4                          | G4:6 D4:6 F4:4                         | -:6 D3:6 G2:4                      | n...u.n.....n...
-C5:8 A#4:8                               | -:4 G4:4 F4:4 E4:4                     | -:6 D3:6 A2:4                      | u...n...n...u...
-A4:6 C#5:6 E5:4                          | -:2 E4:4 -:4 G4:4 -:2                  | -:6 E3:6 A2:4                      | n...u.n.....n...
-D5:4 C#5:4 A4:8                          | -:4 G4:4 -:4 E4:4                      | -:6 E3:6 D3:4                      | u...n...n...u.c.
-D5:6 C5:6 A4:4                           | -:2 F4:4 -:4 A4:4 -:2                  | -:6 A2:6 D3:4                      | n...u.n.....n...
-E4:4 A4:4 C#5:8                          | -:4 C#4:4 E4:8                         | -:6 E3:6 D3:4                      | u...n...n...u.c.
-
-// Player and banker exchange the last card. The piano gets the low hand.
 @pulse 1 2
-@mix 9 10 1 3
--:8 F5:8                                 | A3:6 D4:6 C4:4                         | -:6 A2:6 D3:4                      | n...u.n.....n...
-E5:8 C5:8                                | A3:4 F3:4 A3:8                         | -:6 A2:6 G2:4                      | u...n...n...u...
--:8 D5:8                                 | A#3:6 D4:6 A#3:4                       | -:6 D3:6 G2:4                      | n...u.n.....n...
-A#4:6 G4:6 D4:4                          | G3:8 D4:8                              | -:6 D3:6 C3:4                      | u...n...n...u...
--:8 E5:8                                 | G3:6 C4:6 A#3:4                        | -:6 G2:6 C3:4                      | n...u.n.....n...
-D5:8 A#4:8                               | G3:4 E3:4 G3:8                         | -:6 G2:6 F2:4                      | u...n...n...u...
--:8 C5:8                                 | A3:6 C4:6 A3:4                         | -:6 C3:6 F2:4                      | n...u.n.....n...
-A4:6 F4:6 C5:4                           | F3:8 C4:8                              | -:6 C3:6 G2:4                      | u...n...n...u...
+@mix 12 9 1 3
+// Brass on the three side. Bass anticipates the next chord.
+D4:6! G4:6! A4:4!                      | A#3:6 D4:6 F4:4                     | G2:6 D3:6 A#2:4                       | d.ct..n.d.c.n..u
+-:4 A#4:4! A4:4! G4:2 F#4:2            | -:4 G4:4 F#4:4 D4:2 C4:2            | D3:4 A2:4 D3:4 G2:4                   | d..un.c.n.ucd..c
 
-// One chord per bar, keeping the same sway through the faster changes.
+@loop
+@mix 12 9 1 3
+// One hand plays six strokes, the reply takes three.
+G4:3! A#4:3 A4:2 G4:4 D4:2 F4:2        | -:3 D4:3 -:2 A#3:2 -:2 D4:4         | G2:6 D3:6 A#2:4                       | d.ct..n.d.c.n..u
+A#4:6! A4:4 F4:6                       | -:2 D4:2 -:2 F4:2 -:2 D4:4 -:2      | A#2:6 F3:6 F3:4                       | d..un.c.n.ucd..c
+F4:3! A4:3 G4:2 F4:4 D4:2 C4:2         | -:3 C4:3 -:2 A3:2 -:2 C4:4          | F3:6 C3:6 D3:4                        | d.ct..n.d.c.n..u
+D4:6! F#4:4 A4:6!                      | C4:6 D4:4 F#4:6                     | D3:4 A2:2 F#3:6 G2:4                  | d.c.n.ucn..ud.g.
+G4:3! A#4:3 A4:2 G4:4 D4:2 F4:2        | -:3 D4:3 -:2 A#3:2 -:2 D4:4         | G2:6 D3:6 A#2:4                       | d.ct..n.d.c.n..u
+D5:6! C5:4 A#4:6!                      | F4:6 D4:4 F4:6                      | A#2:6 F3:6 F3:4                       | d..un.c.n.ucd..c
+G4:3! A#4:3 G4:2 D5:4 C5:2 A#4:2       | G4:3 -:3 D4:2 G4:4 F4:2 D4:2        | D#3:6 A#2:6 C3:4                      | d.ct..n.d.c.n..u
+A4:4! F#4:6 D4:4 F#4:2                 | C4:4 D4:6 A3:4 C4:2                 | D3:4 A2:2 F#3:6 C3:4                  | d..un.c.n.u.d.gg
+
+// Low brass calls on two and three, high brass comes in early.
 @pulse 2 1
-@mix 11 7 1 3
-D5:6 A#4:6 G4:4                          | -:2 D4:4 -:4 G4:4 -:2                  | -:6 D3:6 C3:4                      | n...u.n.....n...
-E5:6 D5:4 A#4:6                          | -:4 G4:4 -:4 E4:4                      | -:6 G2:6 F2:4                      | u...n...n...u...
-A4:8 C5:4 F5:4                           | -:2 A4:4 -:4 F4:4 -:2                  | -:6 C3:6 A#2:4                     | n...u.n.....n...
-D5:6 A#4:6 A4:4                          | -:4 D4:4 -:4 F4:4                      | -:6 F3:6 G2:4                      | u...n...n...u...
-G4:6 A#4:6 D5:4                          | -:2 D4:4 -:4 G4:4 -:2                  | -:6 D3:6 A2:4                      | n...u.n.....n...
-C#5:4 E5:4 A4:8                          | -:4 G4:4 -:4 E4:4                      | -:6 E3:6 D3:4                      | u...n...n...u.c.
-A4:6 D5:6 C5:4                           | F4:6 A4:6 G4:4                         | -:6 A2:6 D3:4                      | n...u.n.....n...
-A4:4 F4:4 A4:8                           | F4:4 D4:4 F4:8                         | -:6 A2:6 G2:4                      | u...n...n...u...
+@mix 11 10 1 3
+-:4 G4:6! -:2 A#4:4                    | C4:3 D#4:3 G4:2 D#4:4 D4:2 C4:2     | C3:6 G3:6 F3:4                        | d.ct..n.d.c.n..u
+A4:6 F4:4 -:2 F4:4                     | -:4 C4:4 D#4:4 C4:2 A3:2            | F3:6 C3:6 A#2:4                       | d..un.c.n.ucd..c
+-:4 F4:6! -:2 A#4:4                    | A#3:3 D4:3 F4:2 D4:4 C4:2 A#3:2     | A#2:6 F3:6 D#3:4                      | d.ct..n.d.c.n..u
+G4:6! D#4:4 -:2 G4:4                   | -:4 A#3:4 D#4:4 F4:2 G4:2           | D#3:6 A#2:6 A2:4                      | d.c.n.ucn..ud.g.
+A4:6! G4:4 D#4:6                       | C4:6 A3:4 G3:6                      | A2:6 C3:6 D3:4                        | d.ct..n.d.c.n..u
+F#4:4 A4:4 C5:4 A4:2 F#4:2             | D4:4 -:2 F#4:4 D4:2 C4:4            | D3:6 A2:6 G2:4                        | d..un.c.n.ucd..c
+G4:3! A#4:3 D5:2 C5:4 A#4:2 A4:2       | D4:3 G4:3 A#3:2 G4:4 F4:2 D4:2      | G2:6 D3:6 D#3:4                       | d.ct..n.d.c.n..u
+G4:4 D#4:4 F#4:6! D4:2                 | A#3:4 G3:4 A3:6 C4:2                | D#3:4 A#2:4 D3:4 G2:4                 | d..un.c.n.u.d.gg
 
-// Both horns close out the nine. The bass catches the next downbeat early.
-A#4:6 D5:6 A#4:4                         | G4:6 A#4:6 G4:4                        | -:6 D3:6 G2:4                      | n...u.n.....n...
-G4:8 D4:4 G4:4                           | -:4 G4:4 -:4 D4:4                      | -:6 D3:6 A2:4                      | u...n...n...u...
-A4:6 C#5:6 E5:4                          | E4:6 A4:6 C#5:4                        | A2:6 E3:6 A2:4                     | n...u.n.....n...
-D5:4 C#5:4 A4:8                          | -:4 G4:4 E4:8                          | -:6 E3:6 D3:4                      | u...n...n...u.c.
+// Open up for the high stakes hand. Keep the clave under the long notes.
+@pulse 1 2
+@mix 13 9 1 3
+D5:10! A#4:3 G4:3                      | -:3 G4:3 A#4:4 F4:4 D4:2            | G2:6 D3:6 A#2:4                       | d.ct..n.d.c.n..u
+C5:6! A#4:4 F4:6                       | A4:6 F4:4 C4:6                      | A#2:6 F3:6 F3:4                       | d..un.c.n.ucd..c
+A4:8! G4:4 C4:4                        | -:3 F4:3 C4:4 D#4:4 A3:2            | F3:6 C3:6 D3:4                        | d.ct..n.d.c.n..u
+D4:4 F#4:3 A4:3 C5:6!                  | A3:4 C4:3 F#4:3 A4:6                | D3:4 A2:2 F#3:6 D#3:4                 | d.c.n.ucn..ud.g.
+A#4:10! G4:3 D#4:3                     | G4:6 -:2 G4:4 F4:4                  | D#3:6 A#2:6 C3:4                      | d.ct..n.d.c.n..u
+G4:6! A#4:4 C5:4 G4:2                  | D#4:6 G4:4 A#4:4 D#4:2              | C3:6 G3:6 D3:4                        | d..un.c.n.ucd..c
+A4:3! G4:3 F#4:2 A4:4 C5:2 A4:2        | F#4:3 D4:3 C4:2 F#4:4 A4:2 F#4:2    | D3:6 A2:6 D3:4                        | d.ct..n.d.c.n..u
+D5:6! -:2 D4:3 G4:3 A4:2               | G4:6 -:2 A#3:3 D4:3 F4:2            | G2:4 A#2:4 D3:4 G2:4                  | d..un.c.n.u.d.gg
+
+// Call nine together. Split the cadence across the loop.
+@mix 12 9 1 3
+G4:3! A#4:3 A4:2 G4:4 D4:2 F4:2        | D4:3 G4:3 D4:2 F4:4 D4:2 C4:2       | G2:6 D3:6 A#2:4                       | d.ct..n.d.c.n..u
+A#4:6! A4:4 F4:6                       | F4:6 D4:4 A#3:6                     | A#2:6 F3:6 F3:4                       | d..un.c.n.ucd..c
+C5:3! A4:3 F4:2 A4:4 G4:2 F4:2         | A4:3 F4:3 C4:2 F4:4 D#4:2 C4:2      | F3:6 C3:6 D3:4                        | d.ct..n.d.c.n..u
+A4:6! F#4:4 D4:6                       | F#4:6 D4:4 A3:6                     | D3:4 A2:2 F#3:6 D#3:4                 | d.c.n.ucn..ud.g.
+G4:6! A#4:6! D5:4!                     | D#4:6 G4:6 A#4:4                    | D#3:6 A#2:6 C3:4                      | d.ct..n.d.c.n..u
+-:4 C5:4! G4:4! D#4:2 G4:2             | -:4 G4:4 D#4:4 C4:2 D#4:2           | C3:6 G3:6 A2:4                        | d..un.c.n.ucd..c
+F#4:3 A4:3 C5:2 A4:4 F#4:2 D4:2        | D4:3 F#4:3 A4:2 F#4:4 D4:2 A3:2     | A2:6 C3:6 D3:4                        | d.ct..n.d.c.n..u
+-:4 F#4:4! A4:4! D5:4!                 | -:4 C4:4 F#4:4 A4:4                 | D3:6 A2:6 G2:4                        | d..un.c.n.u.d.gg

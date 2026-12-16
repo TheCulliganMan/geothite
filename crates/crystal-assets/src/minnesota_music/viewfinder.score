@@ -1,55 +1,46 @@
-// Hold That Light • Camera • Snapshot chase in G Lydian
+// Hold That Light • Camera • B minor electro rock
 @drive
 @master 3
-
-@mix 11 8 1 2
-// Frame the shot between the two clicks.
-F#4:4 A4:4 B4:4 C#5:4                  | D4:4 -:8 F#4:4                         | D3:7 C#3:3 A2:6                        | d.c.n..ud...n...
-
-@loop
-@mix 11 8 1 2
-// Chase the light up to D, freeze it, then run again.
-D5:8! C#5:4 B4:4                       | G4:8 D4:8                              | G2:7 B2:3 D3:6                         | d.c.n..ud...n...
-A4:3 B4:5 C#5:5 A4:3                   | F#4:8 E4:8                             | F#2:7 A2:3 D3:6                        | d...n..ud.c.n.c.
-G4:4 B4:4 D5:8=                        | E4:8 G4:8                              | E2:7 G2:3 B2:6                         | d.c.n..ud...n...
-C#5:8 -:8                              | E4:8 A4:4 B4:4                         | A2:7 E3:3 C#3:6                        | d.c.n...d..un..g
-D5:8! C#5:4 B4:4                       | G4:8 D4:8                              | G2:7 B2:3 D3:6                         | d.c.n..ud...n...
-A4:3 B4:5 C#5:5 A4:3                   | F#4:8 E4:8                             | F#2:7 A2:3 D3:6                        | d...n..ud.c.n.c.
-G4:4 F#4:4 E4:8                        | B3:8 G3:8                              | E2:7 G2:3 B2:6                         | d...n.d...u.n...
-F#4:4 A4:4 C#5:8                       | D4:8 E4:8                              | D3:7 C#3:3 A2:6                        | d.c.n...d..un..g
-
-// Turn to follow the subject. The lower line runs while the lens holds still.
-
-@pulse 2 1
-@mix 10 9 1 2
-B4:8= -:8                              | D4:3 F#4:5 A4:5 F#4:3                  | B2:4 F#3:4 D3:8                        | d...n.d...u.n...
-A4:8= G4:4 E4:4                        | C#4:8 -:8                              | A2:4 E3:4 C#3:8                        | d.c.n..ud...n...
-G4:8= -:8                              | B3:3 D4:5 F#4:5 D4:3                   | G2:4 D3:4 B2:8                         | d...n.d...u.n...
-F#4:8= E4:4 D4:4                       | A3:8 -:8                               | D3:4 A2:4 D3:8                         | d...n..ud.c.n.c.
-F#4:8= -:8                             | D4:3 F#4:5 A4:5 F#4:3                  | B2:7 D3:3 F#3:6                        | d...n.d...u.n...
-E4:4 G4:4 A4:8                         | C#4:8 E4:8                             | A2:7 E3:3 C#3:6                        | d.c.n..ud...n...
-B4:6 A4:6 G4:4                         | D4:8 B3:8                              | G2:7 B2:3 D3:6                         | d...n..ud.c.n.c.
-F#4:4 A4:4 C#5:8                       | D4:8 F#4:8                             | D3:7 C#3:3 A2:6                        | d.c.n...d..un..g
-
-// A moving reflection. Three takes with a different chord behind the same D.
-
 @pulse 1 2
-@mix 11 7 1 2
-D5:8= -:8                              | B3:8 D4:4 G4:4                         | G2:7 B2:3 D3:6                         | d.c.n..ud...n...
-A4:3 B4:5 C#5:5 A4:3                   | F#4:8 D4:8                             | F#2:7 A2:3 D3:6                        | d...n..ud.c.n.c.
-D5:8= -:8                              | E4:8 G4:4 B4:4                         | E2:7 G2:3 B2:6                         | d.c.n..ud...n...
-A4:3 B4:5 C#5:5 A4:3                   | E4:8 C#4:8                             | A2:7 E3:3 C#3:6                        | d...n..ud.c.n.c.
-D5:8= -:8                              | D4:8 F#4:4 A4:4                        | B2:7 D3:3 F#3:6                        | d.c.n..ud...n...
-C#5:6 B4:6 A4:4                        | E4:8 C#4:8                             | A2:7 E3:3 C#3:6                        | d...n.d...u.n...
-B4:3 A4:5 G4:5 E4:3                    | D4:8 B3:8                              | G2:7 B2:3 D3:6                         | d.c.n..ud...n...
-F#4:4 A4:4 C#5:8                       | D4:8 E4:8                              | D3:7 C#3:3 A2:6                        | d.c.n...d..un..g
+@mix 12 9 1 5
+B4:6! A4:2 F#4:4 D4:4                   | F#4:4 E4:2 D4:6 B3:4                | B2:2 B3:2 F#3:4 F#2:4 A#2:2 C#3:2   | d.u.n..ud.g.n.tc
+@loop
+@mix 12 9 1 5
 
-// Lock focus. The last run draws a clean line back into the first frame.
-D5:8! C#5:4 B4:4                       | G4:8 D4:8                              | G2:7 B2:3 D3:6                         | d.c.n..ud...n...
-A4:3 B4:5 C#5:5 A4:3                   | F#4:8 E4:8                             | F#2:7 A2:3 D3:6                        | d...n..ud.c.n.c.
-G4:4 B4:4 D5:8=                        | E4:4 G4:4 B4:8                         | E2:7 G2:3 B2:6                         | d.c.n..ud...n...
-C#5:8 -:8                              | E4:8 A4:4 B4:4                         | A2:7 E3:3 C#3:6                        | d.c.n...d..un..g
-D5:8! C#5:4 B4:4                       | G4:8 D4:8                              | G2:7 B2:3 D3:6                         | d.c.n..ud...n...
-A4:3 B4:5 C#5:5 A4:3                   | F#4:8 E4:8                             | F#2:7 A2:3 D3:6                        | d...n..ud.c.n.c.
-B4:6 G4:6 E4:4                         | E4:8 B3:8                              | E2:7 G2:3 B2:6                         | d...n.d...u.n...
-F#4:4 A4:4 B4:4 C#5:4                  | D4:4 -:8 F#4:4                         | D3:7 C#3:3 A2:6                        | d.c.n...d..un..g
+// Lock on to the gold spark. The second hit in the shutter comes just ahead of the downbeat.
+F#4:4! D4:2 E4:2 B4:8!                  | -:2 B3:4 D4:4 F#4:4 E4:2            | B2:2 F#3:4 B2:2 D3:2 F#3:4 A2:2     | d.c.n.u.d.c.n..t
+A4:3 C#5:3 B4:2 F#4:4 E4:4              | C#4:4 E4:2 F#4:4 -:2 C#4:2 A3:2     | A2:2 E3:4 A2:2 C#3:2 E3:4 A2:2      | d..un..cd.u.n.tc
+F#4:4! D4:2 E4:2 D5:8!                  | -:2 B3:4 D4:4 G4:4 F#4:2            | G2:2 D3:4 G2:2 B2:2 D3:4 G2:2       | d.c.n.u.d.c.n..t
+C#5:3 B4:3 A#4:2 F#4:4 E4:2 C#4:2       | F#4:6 E4:2 C#4:4 A#3:4              | F#2:4 C#3:2 F#3:2 A#2:4 F#2:2 A#2:2 | d.u.n..ud..gn.ct
+F#4:4! D4:2 E4:2 B4:8!                  | -:2 B3:4 D4:4 F#4:4 E4:2            | B2:2 F#3:4 B2:2 D3:2 F#3:4 A2:2     | d.c.n.u.d.c.n..t
+A4:3 C#5:3 B4:2 E5:4 C#5:4              | C#4:4 E4:2 F#4:4 -:2 C#4:2 A3:2     | A2:2 E3:4 A2:2 C#3:2 E3:4 A2:2      | d..un..cd.u.n.tc
+D5:6! B4:2 G4:4 A4:2 B4:2               | G4:4 F#4:2 E4:2 D4:4 B3:4           | G2:3 D3:3 G3:2 E3:3 B2:3 E2:2       | d..un.c.d.u.n..c
+A#4:4! G#4:2 F#4:6! C#4:2 E4:2          | F#4:4 E4:4 C#4:4 A#3:4              | F#2:2 F#3:2 C#3:4 F#2:4 A#2:2 C#3:2 | d.u.n..ud.g.n.tc
+
+// Pull focus. Move the same silhouette into the rear pulse while the first holds a high reflection.
+@pulse 2 1
+@mix 10 12 1 3
+D5:8= B4:6 G4:2                         | D4:4! B3:2 C#4:2 G4:8!              | G2:4 B2:2 D3:2 G2:4 D3:2 F#3:2      | d.c.n..ud.c.n.tc
+C#5:8= A4:4 E4:4                        | C#4:4! A3:2 B3:2 E4:8!              | A2:4 C#3:2 E3:2 A2:4 E3:2 C#3:2     | d.c.n..ud.c.n.tc
+B4:8= A4:6 G4:2                         | B3:4! G3:2 A3:2 E4:8!               | E2:4 G2:2 B2:2 E2:4 B2:2 G2:2       | d.c.n..ud.c.n.tc
+A#4:6 B4:2 C#5:2 F#4:4 A#4:2            | C#4:3 E4:3 C#4:2 A#3:4 C#4:4        | F#2:3 C#3:3 F#3:2 E3:3 C#3:3 A#2:2  | d.u.n..ud..gn.ct
+
+// Freeze the pose. The moving bass outlines the five points of the star.
+@pulse 2 2
+@mix 12 9 1 5
+B4:12= A4:4                             | F#4:4! D4:2 E4:2 F#4:8=             | B2:4 D3:2 F#3:2 A3:4 F#3:4          | d..un.c.d.u.n..c
+B4:12= G#4:4                            | E4:4! C#4:2 D4:2 E4:8=              | G#2:4 B2:2 D3:2 F#3:4 E3:4          | d..un.c.d.u.n..c
+B4:12= G4:4                             | D4:4! B3:2 C#4:2 D4:8=              | G2:4 B2:2 D3:2 F#3:4 D3:4           | d..un.c.d.u.n..c
+A#4:4! C#5:2 B4:2 A#4:4 F#4:2 E4:2      | C#4:4 E4:4 C#4:2 B3:2 A#3:4         | F#2:4 A#2:2 C#3:2 E3:4 C#3:4        | d.u.n..ud.g.n.tc
+
+// Pull back for a wide shot and hit the shutter on the last high E.
+@pulse 1 2
+@mix 12 10 1 5
+F#4:4! D4:2 E4:2 B4:8!                  | D4:4! B3:2 C#4:2 F#4:8!             | B2:2 F#3:4 B2:2 D3:2 F#3:4 A2:2     | d.c.n.u.d.c.n..t
+A4:3 C#5:3 B4:2 F#4:4 E4:4              | C#4:4 E4:2 F#4:4 -:2 C#4:2 A3:2     | A2:2 E3:4 A2:2 C#3:2 E3:4 A2:2      | d..un..cd.u.n.tc
+F#4:4! D4:2 E4:2 D5:8!                  | D4:4! B3:2 C#4:2 G4:8!              | G2:2 D3:4 G2:2 B2:2 D3:4 G2:2       | d.c.n.u.d.c.n..t
+C#5:3 B4:3 A#4:2 F#4:4 E4:2 C#4:2       | F#4:6 E4:2 C#4:4 A#3:4              | F#2:4 C#3:2 F#3:2 A#2:4 F#2:2 A#2:2 | d.u.n..ud..gn.ct
+B4:4! G4:2 A4:2 E5:8!                   | G4:4! E4:2 F#4:2 B4:8!              | E2:2 B2:4 E2:2 G2:2 B2:4 D3:2       | d.c.n.u.d.c.n..t
+D5:3 C#5:3 B4:2 A4:4 F#4:4              | B4:6 G4:2 F#4:4 D4:4                | D3:2 A2:4 D3:2 F#3:2 A2:4 F#3:2     | d..un..cd.u.n.tc
+G4:6! A4:2 B4:4 C#5:2 D5:2              | E4:4 F#4:2 G4:2 F#4:4 E4:4          | E2:3 B2:3 E3:2 G2:3 D3:3 G3:2       | d..un.c.d.u.n..c
+C#5:4! A#4:2 F#4:6! D4:2 E4:2           | F#4:4 E4:4 C#4:4 A#3:4              | F#2:2 F#3:2 C#3:4 F#2:4 A#2:2 C#3:2 | d.u.n..ud.g.n.tc
