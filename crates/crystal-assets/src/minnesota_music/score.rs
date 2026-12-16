@@ -180,7 +180,7 @@ impl Tune {
         map: "",
         id: "MUSIC_MN_JACKRABBIT",
         score: include_str!("jackrabbit.score"),
-        frames_per_tick: 4,
+        frames_per_tick: 5,
         lead_duty: 1,
         answer_duty: 2,
         wave: 2,
