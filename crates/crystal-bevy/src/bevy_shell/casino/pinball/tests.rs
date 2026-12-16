@@ -1,17 +1,49 @@
+use crystal_core::input::GameButton;
 use crystal_core::input::GameButton::{A, B, Down, Left, Right, Select, Start, Up};
 use crystal_core::systems::special_routines::GAME_CORNER_MAX_COINS;
 
 use super::{AURORA, Cue, Game, Phase, Wallet};
+
+impl Game {
+    pub(in crate::bevy_shell::casino) fn preview_tap(&self) -> Option<GameButton> {
+        let position = self.ball.position();
+        if self.ball.in_lane() || self.ball.velocity().y <= 0.0 || position.y < 106.0 {
+            return None;
+        }
+        let right = position.x >= 56.5;
+        (self.flippers[usize::from(right)] == 0).then_some(if right { Right } else { Left })
+    }
+}
+
+#[test]
+fn an_early_tap_buffers_one_full_stroke_and_cannot_cross_a_drain() {
+    let mut game = Game::new();
+    game.phase = Phase::Live;
+    game.ball = super::Ball::launch(2, 8);
+    game.tap(0);
+    game.tick(11);
+    game.tap(0);
+    game.tap(0);
+    assert_eq!(game.queued, [true, false]);
+    game.tick(4);
+    assert_eq!(game.flippers, [1, 0]);
+    assert_eq!(game.queued, [false; 2]);
+    game.tick(11);
+    game.tap(0);
+    game.drain();
+    assert_eq!(game.queued, [false; 2]);
+    assert_eq!(game.flippers, [0; 2]);
+}
 
 pub(in crate::bevy_shell::casino) fn previews() -> Vec<(&'static str, Vec<u8>)> {
     let mut coins = 14;
     let mut seed = 123;
     let mut wallet = Wallet::new(&mut coins, &mut seed);
     let mut game = Game::new();
-    let ready = game.render(wallet.coins());
+    let ready = game.render(wallet.coins(), Default::default());
     game.input(A, &mut wallet);
     game.tick(32);
-    let live = game.render(wallet.coins());
+    let live = game.render(wallet.coins(), Default::default());
     for star in 0..3 {
         game.flashes[star] = 0;
         game.hit(star);
@@ -21,7 +53,7 @@ pub(in crate::bevy_shell::casino) fn previews() -> Vec<(&'static str, Vec<u8>)> 
     vec![
         ("pinball", ready),
         ("pinball-live", live),
-        ("pinball-aurora", game.render(wallet.coins())),
+        ("pinball-aurora", game.render(wallet.coins(), Default::default())),
     ]
 }
 
@@ -146,9 +178,9 @@ fn no_free_launch_and_text_turns_never_debit_a_second_coin() {
         game.input(button, &mut wallet);
         game.tick(1);
         game.text_turn();
-        assert_eq!(game.render(wallet.coins()).len(), 160 * 144 * 4);
+        assert_eq!(game.render(wallet.coins(), Default::default()).len(), 160 * 144 * 4);
     }
     assert_eq!(game.phase, Phase::Live);
     assert_eq!(wallet.coins(), 0);
-    assert!(game.lines(0).contains("UP WAIT"));
+    assert!(game.lines(0, Default::default()).contains("UP WAIT"));
 }

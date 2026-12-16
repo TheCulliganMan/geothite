@@ -86,6 +86,7 @@ trait Page: Send + Sync {
         button: GameButton,
     ) -> Result<Action>;
     fn draw(&self, c: &mut Canvas, shell: &BevyRuntimeShell, visit: &Visit);
+    fn held(&mut self, _action: bool, _left: bool, _right: bool) {}
     fn tick(
         &mut self,
         _shell: &mut BevyRuntimeShell,
@@ -295,6 +296,16 @@ pub(super) fn press(shell: &mut BevyRuntimeShell, button: GameButton) -> Result<
     s.finish(shell, action, true)
 }
 
+pub(super) fn held(shell: &mut BevyRuntimeShell, action: bool, left: bool, right: bool) {
+    if let Some(s) = &mut shell.outings
+        && !s.visit.text
+        && s.message.is_none()
+        && let Some(page) = &mut s.page
+    {
+        page.held(action, left, right);
+    }
+}
+
 pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: usize) -> Result<()> {
     if ticks == 0 {
         return Ok(());
@@ -317,7 +328,12 @@ pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: usize) -> Result<()> 
     } else {
         Action::Stay
     };
-    if before / 3 != s.visit.clock / 3 && (!s.visit.reduced || s.page.is_some()) {
+    let frames = if s.chosen == Destination::Angling && s.page.is_some() {
+        2
+    } else {
+        3
+    };
+    if before / frames != s.visit.clock / frames && (!s.visit.reduced || s.page.is_some()) {
         mark_runtime_presentation_dirty(shell);
     }
     s.finish(shell, action, false)

@@ -225,7 +225,7 @@ impl Play {
     }
 
     fn duration(&self) -> u32 {
-        100 - u32::from(self.rallies) * 9
+        145 - u32::from(self.rallies) * 10
     }
 
     pub(super) fn input(&mut self, state: &mut GameState, v: &Visit, b: GameButton) -> Action {

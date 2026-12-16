@@ -98,12 +98,17 @@ One shot can earn several awards.
 
 Bring a rod, face fishable water on foot or by canoe and choose **Fishing**.
 Use **Left/Right** for your rod and **Up/Down** for your lure. **A** starts
-aiming, **Up/Down** sets depth and **A** casts. In winter, sheltered inland
-spots open an ice hut with a vertical line.
+aiming. **Select** shows the current rod’s local catches, preferred lures
+and depths. Back at the marker, **Up/Down** sets depth, **Left/Right**
+switches to manual aim and **A** casts. In winter, sheltered inland spots
+open an ice hut with a vertical line.
 
 Guide the lure toward a shadow. Wait through the nibble and press **A** at
-**Hook Now**. Tap **A** to reel, **B** to ease tension and lean against a
-run as prompted. **Start** pauses the fight. In text mode **Select** waits.
+**Hook Now**. Tap or hold **A** to reel. Release it at **Brace**. Lean
+against a run as prompted and tap **B** to ease tension. **Down** loosens
+the drag and **Up** tightens it. **Start** pauses the fight. Use **Left/Right**
+to pick Calm, Steady or Sport and **A** to resume. In text mode **Select**
+waits after casting.
 Once landed, **A** starts the regular encounter and **B** releases the
 Pokémon. Both count for records. Catching still requires the encounter.
 

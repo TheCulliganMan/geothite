@@ -23,6 +23,7 @@ pub(super) fn draw(c: &mut Canvas, shell: &BevyRuntimeShell, v: &Visit, f: &Fish
             tackle(c, f, v, records, berries);
         }
         View::Log => log(c, v, records, f.record),
+        View::Local(index) => local(c, v, &f.local, index, records),
         View::Derby => derby(c, v, records, f.class),
         View::Guide(page) => guide(c, v, page),
         View::Fishing => {
@@ -94,6 +95,39 @@ fn tackle(c: &mut Canvas, f: &Fishing, v: &Visit, records: &Angling, berries: u1
     c.footer("A FISH   B BACK");
 }
 
+pub(super) fn local(c: &mut Canvas, v: &Visit, pool: &[String], index: usize, records: &Angling) {
+    let name = &pool[index];
+    let p = super::water::behavior(name);
+    let t = v.time();
+    scenery::shore(c, v.sky, t);
+    c.header("HERE NOW", &format!("{} OF {}", index + 1, pool.len()));
+    c.frame(1, 17, 64, 70, SKY, NAVY);
+    c.oval(33, 78, 24, 3, NIGHT);
+    if let Some(art) = v.art.portrait(name, false, t / 24) {
+        c.portrait(art, 33, 78 - wave(t, 32, 2), art.width().min(56) as i32);
+    } else {
+        c.walker(v.art.get(name, false), 33, 72, 3, 0, t / 24);
+    }
+    c.frame(66, 17, 93, 70, SEA, NIGHT);
+    c.middle(112, 22, name, GOLD);
+    c.middle(112, 35, p.name, PAPER);
+    c.middle(112, 48, &format!("DEPTH {}", p.depth), SKY);
+    c.middle(112, 61, &format!("LIKES {}", p.lure.name()), MINT);
+    c.text(73, 74, "PULL", SKY);
+    for i in 0..5 {
+        c.rect(104 + i * 9, 75, 7, 5, if i < p.power { GOLD } else { SEA });
+    }
+    c.frame(1, 88, 158, 41, SEA, NIGHT);
+    c.center(93, p.tip, GOLD);
+    if let Some(mm) = records.longest.get(name) {
+        c.center(105, &format!("RECORD  {mm} MM"), MINT);
+    } else {
+        c.center(105, "NO LANDING YET", SKY);
+    }
+    c.center(117, "L/R BROWSE LOCAL CATCHES", PAPER);
+    c.footer("A PICK LURE    B BACK");
+}
+
 fn log(c: &mut Canvas, v: &Visit, records: &Angling, selected: usize) {
     c.header("CATCH LOG", &format!("{} KINDS", records.longest.len()));
     c.frame(2, 17, 156, 55, GOLD, NAVY);
@@ -134,7 +168,7 @@ fn log(c: &mut Canvas, v: &Visit, records: &Angling, selected: usize) {
         },
         MINT,
     );
-    c.footer("A HOW TO FISH   B TACKLE");
+    c.footer("A HELP  SEL LOCAL  B BACK");
 }
 
 fn derby(c: &mut Canvas, v: &Visit, records: &Angling, class: usize) {
@@ -171,12 +205,12 @@ fn derby(c: &mut Canvas, v: &Visit, records: &Angling, class: usize) {
     c.footer("L/R CLASS A CLAIM B BACK");
 }
 
-const HELP: [[&str; 7]; 4] = [
+pub(super) const HELP: [[&str; 7]; 5] = [
     [
         "FACE WATER ON FOOT",
         "OR FROM YOUR CANOE.",
-        "PICK A ROD AND LURE.",
-        "A OPENS THE RANGE.",
+        "AT AIM SELECT SCOUTS.",
+        "L/R AIMS BY HAND.",
         "U/D SETS THE DEPTH.",
         "A CASTS AT THE MARK.",
         "WINTER? DRILL THE ICE.",
@@ -191,13 +225,22 @@ const HELP: [[&str; 7]; 4] = [
         "IN TEXT MODE.",
     ],
     [
-        "TAP A TO REEL IN.",
+        "TAP OR HOLD A TO REEL.",
         "B PAYS OUT SLACK.",
         "LEAN AS THE ARROW",
         "SHOWS TO FIGHT A RUN.",
         "STAY OFF BOTH ENDS",
         "OF THE TENSION BAR.",
-        "START PAUSES THE FIGHT.",
+        "UP/DOWN SETS DRAG.",
+    ],
+    [
+        "START PAUSES THE LINE.",
+        "THEN L/R SETS PACE.",
+        "CALM GIVES MORE TIME.",
+        "RELEASE A BEFORE RUNS.",
+        "EASE DRAG TO LET GO.",
+        "FIRM DRAG HAULS FAST",
+        "BUT ADDS TENSION.",
     ],
     [
         "ALL LANDINGS COUNT.",
@@ -212,7 +255,7 @@ const HELP: [[&str; 7]; 4] = [
 
 fn guide(c: &mut Canvas, v: &Visit, page: usize) {
     scenery::shore(c, v.sky, v.time());
-    c.header("ROD GUIDE", &format!("{}/4", page + 1));
+    c.header("ROD GUIDE", &format!("{}/{}", page + 1, HELP.len()));
     c.frame(2, 27, 156, 91, GOLD, NIGHT);
     for (i, line) in HELP[page].iter().enumerate() {
         c.center(33 + i as i32 * 11, line, if i == 0 { GOLD } else { PAPER });
@@ -228,6 +271,37 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
         status = "A GIANT BELOW".into();
     }
     c.header(RODS[line.class], &status);
+    if !line.paused {
+        match line.stage {
+            Stage::Aim => {
+                c.frame(2, 15, 104, 12, SEA, NIGHT);
+                c.middle(54, 18, "SELECT LOCAL FISH", MINT);
+            }
+            Stage::Fight => {
+                let (label, color) = if line.tension >= 82 {
+                    ("B EASE", RED)
+                } else if line.tension <= 16 {
+                    ("A REEL", RED)
+                } else if line.jumping() {
+                    ("JUMP", GOLD)
+                } else if line.surging() {
+                    ("RUN", RED)
+                } else if line.warning() {
+                    ("BRACE", GOLD)
+                } else if line.perfect && line.age < 47 {
+                    ("GREAT!", GOLD)
+                } else {
+                    ("REEL", MINT)
+                };
+                c.frame(2, 15, 51, 12, color, NIGHT);
+                c.middle(27, 18, label, color);
+                c.frame(80, 15, 78, 12, SEA, NIGHT);
+                c.middle(119, 18, &format!("DRAG {}", line.drag_name()), SKY);
+                c.meter(56, 18, 21, line.stamina, 100, GOLD);
+            }
+            _ => {}
+        }
+    }
     c.rect(0, 104, 160, 26, NIGHT);
     c.rect(0, 103, 160, 1, SKY);
     let controls = match line.stage {
@@ -237,9 +311,9 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
             c.text(105, 108, &format!("WIND {:+}", line.wind), SKY);
             c.meter(4, 120, 152, line.x, line.reach, GOLD);
             if line.water == Habitat::Ice {
-                "U/D DEPTH  A DRILL B BACK"
+                "A DRILL  L/R AIM U/D DEEP"
             } else {
-                "U/D DEPTH  A CAST  B BACK"
+                "A CAST  L/R AIM U/D DEPTH"
             }
         }
         Stage::Flight => {
@@ -256,13 +330,33 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
             "SELECT WAIT  START PAUSE"
         }
         Stage::Drift => {
-            c.center(108, "MOVE TOWARD A SHADOW", PAPER);
+            c.center(
+                108,
+                if line.matched {
+                    "FAVORITE LURE"
+                } else if line.jig > 0 {
+                    "LURE DANCING"
+                } else if line.interest > 0 {
+                    "FOLLOWING YOUR LURE"
+                } else {
+                    "MOVE TOWARD A SHADOW"
+                },
+                if line.matched { GOLD } else { PAPER },
+            );
             c.text(4, 120, "LURE", GOLD);
             c.meter(34, 121, 122, line.interest, 100, MINT);
             "D-PAD MOVE  A JIG  B OUT"
         }
         Stage::Nibble => {
-            c.center(108, "NIBBLE...  WAIT", GOLD);
+            c.center(
+                108,
+                if line.early {
+                    "TOO SOON  WAIT FOR HOOK"
+                } else {
+                    "NIBBLE...  WAIT"
+                },
+                GOLD,
+            );
             c.center(120, "WATCH THE FLOAT", PAPER);
             "SELECT WAIT   START PAUSE"
         }
@@ -297,7 +391,11 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
             c.rect(43, 121, 92, 5, MINT);
             c.rect(23 + line.tension * 128 / 100, 119, 4, 9, NIGHT);
             c.rect(24 + line.tension * 128 / 100, 119, 2, 9, WHITE);
-            "A REEL B SLACK START PAUSE"
+            if line.age < 90 || (line.age / 130) % 2 == 0 {
+                "A REEL B SLACK START PAUSE"
+            } else {
+                "UP FIRM  DOWN LIGHT DRAG"
+            }
         }
         Stage::Lost(reason) => {
             c.center(108, reason, RED);
@@ -306,12 +404,33 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
         }
         Stage::Landed => {
             let name = &line.catch().name;
-            c.frame(16, 22, 128, 75, GOLD, NIGHT);
-            c.center(28, name, GOLD);
-            c.oval(80, 73, 20, 3, SEA);
-            c.walker(v.art.get(name, false), 80, 73, 2, 0, t / 15);
+            c.frame(16, 17, 128, 83, GOLD, NIGHT);
+            c.center(21, name, GOLD);
+            for i in 0..9 {
+                let d = 27 + i * 3;
+                let y = 34 + 5 * i;
+                c.line(80 - d, y, 80 - d + 5, y, NAVY);
+                c.line(80 + d, y, 80 + d - 5, y, NAVY);
+            }
+            for (i, (x, y)) in [(34, 40), (46, 67), (120, 45), (125, 73)]
+                .into_iter()
+                .enumerate()
+            {
+                c.star(
+                    x,
+                    y,
+                    1 + wave(t + 13 * i as i32, 23, 3),
+                    if i % 2 == 0 { GOLD } else { MINT },
+                );
+            }
+            c.oval(80, 81, 24, 2, SEA);
+            if let Some(art) = v.art.portrait(name, false, t / 25) {
+                c.portrait(art, 80, 79 - wave(t, 32, 2), 48);
+            } else {
+                c.walker(v.art.get(name, false), 80, 76, 2, 0, t / 15);
+            }
             c.center(
-                82,
+                88,
                 &format!("{} MM   {} PTS", line.length(), line.score()),
                 PAPER,
             );
@@ -333,11 +452,12 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
     };
     c.footer(controls);
     if line.paused {
-        c.frame(9, 30, 142, 66, GOLD, NIGHT);
-        c.center(37, "LINE PAUSED", GOLD);
-        c.center(51, "WAIT FOR HOOK NOW", SKY);
-        c.center(63, "LEAN AGAINST THE PULL", PAPER);
-        c.center(75, "KEEP TENSION IN GREEN", PAPER);
+        c.frame(5, 28, 150, 72, GOLD, NIGHT);
+        c.center(34, "LINE PAUSED", GOLD);
+        c.center(47, &format!("< PACE  {} >", line.pace.name()), MINT);
+        c.center(60, "L/R CHANGE SPEED", SKY);
+        c.center(73, "RELEASE A BEFORE RUNS", PAPER);
+        c.center(85, "UP/DOWN ADJUST DRAG", PAPER);
         c.footer("A RESUME   B CUT LINE");
     }
     if c.0.pixels.is_empty() {

@@ -38,6 +38,7 @@ pub(super) enum Hunt {
 pub(super) struct Bonus {
     shot: Ball,
     flippers: [u8; 2],
+    queued: [bool; 2],
     flashes: [u8; 8],
     pub(super) forge: bool,
     pub(super) targets: u8,
@@ -45,10 +46,6 @@ pub(super) struct Bonus {
 }
 
 impl Bonus {
-    pub(super) fn seconds(self) -> u16 {
-        self.time.div_ceil(60)
-    }
-
     pub(super) fn goal(self) -> &'static str {
         if self.forge {
             if self.targets == 7 { "HIT A STAR" } else { "HIT ALL 3" }
@@ -142,12 +139,14 @@ impl Game {
                     self.bonus = Some(Bonus {
                         shot: self.ball,
                         flippers: self.flippers,
+                        queued: self.queued,
                         flashes: self.flashes,
                         forge: self.table == 1,
                         targets: 0,
                         time: BONUS_TIME,
                     });
                     self.flippers = [0; 2];
+                    self.queued = [false; 2];
                     self.flashes = [0; 8];
                     self.celebrate = 0;
                     self.phase = Phase::Launch;
@@ -182,6 +181,7 @@ impl Game {
         }
         self.ball = stage.shot;
         self.flippers = stage.flippers;
+        self.queued = stage.queued;
         self.flashes = stage.flashes;
         self.phase = Phase::Return(won);
         self.cue = Some(if won { Cue::Win } else { Cue::Stop });

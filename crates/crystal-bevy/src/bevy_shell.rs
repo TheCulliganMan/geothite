@@ -4768,6 +4768,10 @@ struct RuntimeTickTimer {
     finished_vblanks: u32,
     finished_ticks: u32,
     presentation_ticks: u32,
+    activity_delta: std::time::Duration,
+    activity_phase: u64,
+    field_game_phase: u64,
+    field_game_ticks: u32,
 }
 
 impl RuntimeTickTimer {
@@ -4778,6 +4782,10 @@ impl RuntimeTickTimer {
             finished_vblanks: 0,
             finished_ticks: 0,
             presentation_ticks: 0,
+            activity_delta: std::time::Duration::ZERO,
+            activity_phase: 0,
+            field_game_phase: 0,
+            field_game_ticks: 0,
         }
     }
 
@@ -4830,6 +4838,34 @@ impl RuntimeTickTimer {
 
     fn take_presentation_ticks(&mut self) -> u32 {
         std::mem::take(&mut self.presentation_ticks)
+    }
+
+    /// Use wall time rather than the RPG's speed control. Never simulate a
+    /// hidden tab's backlog or consume a whole reaction window in one update.
+    fn stage_activity_time(&mut self, wall: std::time::Duration, field_rate: u64) {
+        self.activity_delta = wall;
+        if field_rate == 0 {
+            self.field_game_phase = 0;
+            self.field_game_ticks = 0;
+        } else {
+            let steps = Self::wall_steps(&mut self.field_game_phase, self.activity_delta, field_rate);
+            self.field_game_ticks = (self.field_game_ticks + steps).min(3);
+        }
+    }
+
+    fn wall_steps(phase: &mut u64, dt: std::time::Duration, hz: u64) -> u32 {
+        if dt > std::time::Duration::from_millis(100) {
+            *phase = 0;
+            return u32::from(dt < std::time::Duration::from_millis(250));
+        }
+        *phase += dt.as_nanos().min(67_000_000) as u64 * hz;
+        let ticks = *phase / 1_000_000_000;
+        *phase %= 1_000_000_000;
+        ticks as u32
+    }
+
+    fn outing_steps(&mut self) -> usize {
+        Self::wall_steps(&mut self.activity_phase, self.activity_delta, 60) as usize
     }
 }
 

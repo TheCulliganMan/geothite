@@ -1,14 +1,14 @@
 //! Launch cards and the six-stamp collection, separate from campaign catches.
 use super::{
     BLACK, BLUE, BRASS, CREAM, GOLD, Game, ICE, MINT, OXIDE, PEARL, SHADOW, SILVER, Screen,
-    VIOLET, creatures, label, star,
+    VIOLET, Pace, creatures, label, star,
 };
 
 fn centered(lcd: &mut Screen, x: usize, y: usize, text: &str, ink: [u8; 3]) {
     label(lcd, x - 3 * text.chars().count(), y, text, ink);
 }
 
-pub(super) fn launch(lcd: &mut Screen, game: &Game, coins: u16) -> &'static str {
+pub(super) fn launch(lcd: &mut Screen, game: &Game, coins: u16, pace: Pace) -> &'static str {
     let accent = [ICE, GOLD, MINT][game.table];
     let selectable = game.bonus.is_some() || game.number == 1;
     for (i, color) in [BLACK, accent, BLUE, SHADOW].into_iter().enumerate() {
@@ -31,8 +31,8 @@ pub(super) fn launch(lcd: &mut Screen, game: &Game, coins: u16) -> &'static str 
     centered(lcd, 70, 91, creatures::NAMES[n], CREAM);
     let task = if game.bonus.is_some() { "EVOLVED!".to_string() } else { game.goal() };
     centered(lcd, 70, 101, &task, MINT);
-    let info = if game.bonus.is_some() {
-        "FREE BALL   30S".into()
+    let info = if let Some(stage) = game.bonus {
+        format!("FREE BALL   {}S", pace.pin_seconds(stage.time))
     } else if let Some(paid) = game.paid {
         format!("PAID {paid}   BET 1")
     } else if game.number > 1 {

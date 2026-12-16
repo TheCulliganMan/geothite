@@ -167,7 +167,7 @@ impl Show {
         let dancer = if self.ready {
             self.current * 4 / self.notes.len()
         } else {
-            (v.clock.wrapping_sub(self.preview) as usize / 27) % self.notes.len()
+            (v.clock.wrapping_sub(self.preview) as usize / 48) % self.notes.len()
         };
         let note = self.notes[dancer.min(self.notes.len() - 1)];
         c.oval(80, 65, 20, 3, NAVY);

@@ -13,6 +13,7 @@ mod deck;
 mod dice;
 mod floor;
 mod high_low;
+mod pace;
 mod pachinko;
 mod pinball;
 mod poker;
@@ -23,7 +24,11 @@ mod roulette;
 pub(super) mod slots;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use tests::pace_previews;
 mod trim;
+
+use std::time::Duration;
 
 use anyhow::{Context, Result};
 use crystal_core::input::GameButton;
@@ -73,6 +78,7 @@ pub(super) struct Session {
     random: u64,
     desk: Option<club::Desk>,
     notice: Option<club::Notice>,
+    clock: pace::Clock,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -154,7 +160,7 @@ impl Table {
 impl Session {
     // A stationary bet or result can reuse its retained LCD indefinitely.
     pub(super) fn tick(&mut self, ticks: usize) -> bool {
-        if ticks == 0 {
+        if ticks == 0 || self.clock.menu {
             return false;
         }
         if let Some(desk) = &mut self.desk {
@@ -173,6 +179,16 @@ impl Session {
             Table::Pachinko(game) => game.tick(ticks),
         }
     }
+}
+
+/// Graphical hosts supply unscaled frame time. Discrete clients call
+/// `advance` directly, so their input windows never depend on host FPS.
+pub(super) fn advance_realtime(shell: &mut BevyRuntimeShell, elapsed: Duration) -> Result<()> {
+    let Some(session) = &mut shell.casino else {
+        return Ok(());
+    };
+    let ticks = session.paced_ticks(elapsed);
+    advance(shell, ticks)
 }
 
 pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: usize) -> Result<()> {
@@ -196,6 +212,9 @@ pub(super) fn text_turn(shell: &mut BevyRuntimeShell) {
     let Some(session) = &mut shell.casino else {
         return;
     };
+    if session.clock.menu {
+        return;
+    }
     let changed = match &mut session.table {
         Table::Pinball(game) => game.text_turn(),
         Table::Pachinko(game) => game.text_turn(),
@@ -281,6 +300,7 @@ impl Session {
             random,
             desk: None,
             notice: None,
+            clock: pace::Clock::default(),
         })
     }
 }
@@ -346,6 +366,8 @@ pub(super) fn press(shell: &mut BevyRuntimeShell, button: GameButton) -> Result<
                 Cue::Select
             }
         });
+    } else if session.pace_input(button) {
+        cue = Some(Cue::Select);
     } else {
         match &mut session.table {
             Table::Lobby(lobby) => match button {
@@ -472,6 +494,9 @@ pub(super) fn render(shell: &BevyRuntimeShell) -> Option<Vec<u8>> {
     if let Some(desk) = session.desk {
         return Some(desk.render(coins, &state.northstar.arcade));
     }
+    if session.clock.menu {
+        return Some(session.clock.render());
+    }
     Some(match &session.table {
         Table::Lobby(choice) => choice.render(coins, &state.northstar.arcade, session.notice),
         Table::Blackjack(game) => game.render(coins),
@@ -481,7 +506,7 @@ pub(super) fn render(shell: &BevyRuntimeShell) -> Option<Vec<u8>> {
         Table::Baccarat(game) => game.render(coins),
         Table::HighLow(game) => game.render(coins),
         Table::LoobitLock(game) | Table::PartyRush(game) => game.render(coins),
-        Table::Pinball(game) => game.render(coins),
+        Table::Pinball(game) => game.render(coins, session.clock.pace),
         Table::Pachinko(game) => game.render(coins),
     })
 }
@@ -502,6 +527,9 @@ pub(super) fn lines(shell: &BevyRuntimeShell) -> Option<(&'static str, String)> 
     if let Some(desk) = session.desk {
         return Some(("game_corner", desk.lines(coins, &state.northstar.arcade)));
     }
+    if session.clock.menu {
+        return Some(("game_corner", session.clock.lines()));
+    }
     Some(match &session.table {
         Table::Lobby(choice) => (
             "game_corner",
@@ -515,7 +543,7 @@ pub(super) fn lines(shell: &BevyRuntimeShell) -> Option<(&'static str, String)> 
         Table::HighLow(game) => ("high_low", game.lines(coins)),
         Table::LoobitLock(game) => ("loobit_lock", game.lines(coins)),
         Table::PartyRush(game) => ("party_rush", game.lines(coins)),
-        Table::Pinball(game) => ("pinball", game.lines(coins)),
+        Table::Pinball(game) => ("pinball", game.lines(coins, session.clock.pace)),
         Table::Pachinko(game) => ("pachinko", game.lines(coins)),
     })
 }

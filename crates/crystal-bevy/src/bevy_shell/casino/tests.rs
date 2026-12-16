@@ -1,5 +1,7 @@
 use std::path::PathBuf;
+use std::time::Duration;
 
+use crystal_core::input::GameButton;
 use crystal_core::input::GameButton::{A, B, Down, Left, Right, Select, Start, Up};
 
 use super::{
@@ -7,6 +9,110 @@ use super::{
     pachinko, pinball, poker, reels, roulette, slots,
 };
 use crate::bevy_shell::ring_toss;
+
+fn cabinet(table: Table, random: u64) -> Session {
+    Session {
+        table,
+        random,
+        desk: None,
+        notice: None,
+        clock: Default::default(),
+    }
+}
+
+fn press(session: &mut Session, coins: &mut u16, key: GameButton) {
+    if !session.pace_input(key) {
+        let mut wallet = Wallet::new(coins, &mut session.random);
+        assert!(!session.table.play(key, &mut wallet).1);
+    }
+    let _ = session.table.take_cue();
+}
+
+fn frame_duration(frame: u64, fps: u64) -> Duration {
+    let end = |i: u64| (i * 1_000_000_000).div_ceil(fps);
+    Duration::from_nanos(end(frame + 1) - end(frame))
+}
+
+/// Isolated LCD sequences at 30 fps. The identical frame deltas feed the
+/// cabinet clock for both games. Neither clip reads the field or a save.
+pub(in crate::bevy_shell) fn pace_previews() -> Vec<(&'static str, Vec<Vec<u8>>)> {
+    let mut clips = Vec::new();
+    for (name, table) in [
+        ("pinball", Table::Pinball(pinball::Game::new())),
+        ("pachinko", Table::Pachinko(pachinko::Game::new())),
+    ] {
+        let mut session = cabinet(table, 123);
+        let mut coins = 20;
+        let mut frames = Vec::new();
+        let mut still = 0;
+        for frame in 0..270 {
+            let key = match frame {
+                0..=11 => None,
+                12 => Some(A),
+                _ => match &session.table {
+                    Table::Pinball(game) if game.flippers_active() => game.preview_tap(),
+                    _ if still == 17 => Some(A),
+                    _ => None,
+                },
+            };
+            if let Some(key) = key {
+                press(&mut session, &mut coins, key);
+            }
+            let ticks = session.paced_ticks(frame_duration(frame, 30));
+            let moving = session.tick(ticks);
+            still = if moving { 0 } else { still + 1 };
+            let _ = session.table.take_cue();
+            frames.push(match &session.table {
+                Table::Pinball(game) => game.render(coins, session.clock.pace),
+                Table::Pachinko(game) => game.render(coins),
+                _ => unreachable!("the two rolling ball cabinets"),
+            });
+        }
+        clips.push((name, frames));
+    }
+    clips
+}
+
+#[test]
+fn real_time_pacing_is_independent_of_frame_rate_and_discards_stalls() {
+    for fps in [30, 60, 90, 120, 144] {
+        let mut session = cabinet(Table::Pinball(pinball::Game::new()), 17);
+        let mut coins = 12;
+        press(&mut session, &mut coins, A);
+        for (choice, expected) in [(None, 30), (Some(Left), 20), (Some(Left), 60)] {
+            if let Some(key) = choice {
+                press(&mut session, &mut coins, Start);
+                press(&mut session, &mut coins, key);
+                assert_eq!(session.paced_ticks(Duration::from_secs(2)), 0);
+                press(&mut session, &mut coins, A);
+            }
+            let n = (0..fps)
+                .map(|frame| session.paced_ticks(frame_duration(frame, fps)))
+                .sum::<usize>();
+            assert_eq!(n, expected);
+            assert_eq!(session.paced_ticks(Duration::from_secs(2)), 0);
+            assert!(session.paced_ticks(Duration::from_millis(99)) <= 2);
+            assert_eq!(session.paced_ticks(Duration::ZERO), 0);
+            assert_eq!(coins, 11);
+        }
+    }
+}
+
+#[test]
+fn pace_menu_cannot_respin_or_repay_a_pachinko_ball() {
+    let mut session = cabinet(Table::Pachinko(pachinko::Game::new()), 27);
+    let mut coins = 4;
+    press(&mut session, &mut coins, A);
+    let committed = (session.table.clone(), coins, session.random);
+    press(&mut session, &mut coins, Start);
+    press(&mut session, &mut coins, Left);
+    assert!(session.clock.lines().contains("RELAXED"));
+    assert!(!session.tick(100));
+    assert_eq!(session.paced_ticks(Duration::from_millis(20)), 0);
+    press(&mut session, &mut coins, A);
+    assert_eq!((session.table.clone(), coins, session.random), committed);
+    assert_eq!(session.paced_ticks(Duration::from_millis(40)), 1);
+}
 
 #[test]
 fn wallet_rejects_unfunded_bets_and_caps_actual_credits() {
@@ -103,12 +209,7 @@ fn only_moving_tables_request_idle_redraws() {
         Table::PartyRush(reels::Game::cascade()),
         Table::Pachinko(pachinko::Game::new()),
     ] {
-        let mut session = Session {
-            table,
-            random: 42,
-            desk: None,
-            notice: None,
-        };
+        let mut session = cabinet(table, 42);
         assert!(!session.tick(1));
         let mut coins = 20;
         let mut wallet = Wallet::new(&mut coins, &mut session.random);

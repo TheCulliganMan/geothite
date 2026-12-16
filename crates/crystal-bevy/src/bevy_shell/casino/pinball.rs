@@ -11,6 +11,7 @@ mod tests;
 use crystal_core::input::GameButton;
 use crystal_core::systems::special_routines::GAME_CORNER_MAX_COINS;
 
+use super::pace::Pace;
 use super::{Cue, Wallet, club};
 use field::Ball;
 pub(super) use missions::Book;
@@ -49,6 +50,7 @@ pub(super) struct Game {
     flashes: [u8; 8],
     clock: u16,
     flippers: [u8; 2],
+    queued: [bool; 2],
     ball: Ball,
     paid: Option<u16>,
     cue: Option<Cue>,
@@ -73,6 +75,7 @@ impl Game {
             flashes: [0; 8],
             clock: 0,
             flippers: [0; 2],
+            queued: [false; 2],
             ball: Ball::default(),
             paid: None,
             cue: None,
@@ -94,6 +97,10 @@ impl Game {
 
     pub(super) fn flippers_active(&self) -> bool {
         self.phase == Phase::Live && !self.paused && !self.reading
+    }
+
+    pub(super) fn pace_controls(&self) -> bool {
+        self.paused && !self.reading
     }
 
     fn due(&self, coins: u16) -> u16 {
@@ -201,6 +208,10 @@ impl Game {
     fn tap(&mut self, side: usize) {
         if self.flippers[side] == 0 {
             self.flippers[side] = 1;
+        } else if field::returning(self.flippers[side]) {
+            // Accept a single early tap as the spring returns. It starts
+            // at rest, without skipping through the ball or adding a kick.
+            self.queued[side] = true;
         }
     }
 
@@ -238,6 +249,7 @@ impl Game {
 
     fn drain(&mut self) {
         self.flippers = [0; 2];
+        self.queued = [false; 2];
         self.flashes = [0; 8];
         self.cue = Some(Cue::Drain);
         self.phase = if self.number == BALLS {
@@ -266,6 +278,12 @@ impl Game {
             let next = self.flippers.map(field::advance);
             let contacts = self.ball.step(self.flippers, next, self.layout());
             self.flippers = next;
+            for (frame, queued) in self.flippers.iter_mut().zip(&mut self.queued) {
+                if *frame == 0 && *queued {
+                    *frame = 1;
+                    *queued = false;
+                }
+            }
             for i in 0..self.flashes.len() {
                 if contacts & (1 << i) != 0 {
                     self.hit(i);
@@ -302,7 +320,7 @@ impl Game {
         self.tick(ticks - 1)
     }
 
-    pub(super) fn lines(&self, coins: u16) -> String {
+    pub(super) fn lines(&self, coins: u16, pace: Pace) -> String {
         if self.reading {
             return self.book_lines();
         }
@@ -314,7 +332,7 @@ impl Game {
         if let Some(stage) = self.bonus {
             text.push_str(&format!(
                 "EVOLVED  FREE BONUS  {}S\n{}  {}/3\n",
-                stage.seconds(), stage.goal(), stage.targets.count_ones()
+                pace.pin_seconds(stage.time), stage.goal(), stage.targets.count_ones()
             ));
             for (i, (x, y)) in self.layout().bumpers().into_iter().enumerate() {
                 if stage.wanted(i) {
@@ -333,7 +351,10 @@ impl Game {
             }
         }
         if self.paused {
-            text.push_str("PAUSED  3 STARS = 2X\nMAX 200 COINS\n7500 CLUB JACKPOT\nA RESUME  B CASH OUT");
+            text.push_str(&format!(
+                "PAUSED  3 STARS = 2X\nL/R PACE  < {} >\nMAX 200 COINS\n7500 CLUB JACKPOT\nA RESUME  B CASH OUT",
+                pace.name()
+            ));
             return text;
         }
         match self.phase {
@@ -351,6 +372,7 @@ impl Game {
                     text.push_str("NEXT BALL\nA FIRE  B CASH OUT");
                 }
                 text.push_str(&format!("\nL/R POWER {}/3", self.power));
+                text.push_str(&format!("\nSTART PACE  {}", pace.name()));
             }
             Phase::Live => {
                 let p = self.ball.position();
@@ -358,7 +380,7 @@ impl Game {
                 let side = if p.x < 56.5 { "LEFT" } else { "RIGHT" };
                 if self.bonus.is_none() {
                     if self.aurora != 0 {
-                        text.push_str(&format!("2X {}S\n", self.aurora.div_ceil(60)));
+                        text.push_str(&format!("2X {}S\n", pace.pin_seconds(self.aurora)));
                     } else {
                         text.push_str(&format!("STARS {}/3\n", self.stars.count_ones()));
                     }

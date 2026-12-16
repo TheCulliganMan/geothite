@@ -254,7 +254,7 @@ impl Game {
                 Reels::Lake(_) => "WATCH THE CENTER LINE".into(),
                 Reels::Cascade(cascade) => cascade.status(self.frame),
             };
-            return (status, "A OR B SKIP".into());
+            return (status, "A OR B SKIP   START PACE".into());
         }
         match self.phase {
             Phase::Betting if coins == 0 => ("NEED 1 COIN".into(), "B GAMES".into()),
@@ -265,7 +265,7 @@ impl Game {
                 };
                 (
                     format!("UP/DOWN BET {}  {bonus}", self.bet),
-                    "A SPIN     B GAMES".into(),
+                    "A SPIN  B OUT  START PACE".into(),
                 )
             }
             Phase::Hold => {

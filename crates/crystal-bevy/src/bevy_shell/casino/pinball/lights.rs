@@ -6,7 +6,7 @@ use crate::bevy_shell::northstar_lcd::{CREAM, GOLD, Ink, MINT, Screen};
 
 use super::super::{label, rolling};
 use super::field::{self, Layout, Point, SLINGS};
-use super::{Game, Hunt, Phase, creatures};
+use super::{Game, Hunt, Pace, Phase, creatures};
 
 const BLACK: Ink = [10, 10, 32];
 const BLUE: Ink = [26, 29, 71];
@@ -399,7 +399,7 @@ fn hardware(lcd: &mut Screen, game: &Game) {
     }
 }
 
-fn panel(lcd: &mut Screen, game: &Game, coins: u16) {
+fn panel(lcd: &mut Screen, game: &Game, coins: u16, pace: Pace) {
     lcd.rect(124, 0, 36, 144, BLACK);
     lcd.rect(124, 0, 1, 144, OXIDE);
     lcd.rect(125, 0, 1, 144, BRASS);
@@ -428,14 +428,15 @@ fn panel(lcd: &mut Screen, game: &Game, coins: u16) {
     row(100, "COINS", SILVER);
     row(110, &coins.to_string(), CREAM);
     if let Some(stage) = game.bonus {
+        let seconds = pace.pin_seconds(stage.time);
         row(124, "TIME", GOLD);
-        row(134, &format!("{}S", stage.seconds()), if stage.seconds() < 6 { CORAL } else { CREAM });
+        row(134, &format!("{seconds}S"), if seconds < 6 { CORAL } else { CREAM });
     } else if game.phase == Phase::Launch && !game.paused {
-        row(124, "PINS", GOLD);
-        row(134, &format!("{}/6", game.book.caught.count_ones()), MINT);
+        row(124, "START", GOLD);
+        row(134, "PACE", MINT);
     } else if game.aurora > 0 {
         row(124, "×2", MINT);
-        row(134, &format!("{}S", game.aurora.div_ceil(60)), CREAM);
+        row(134, &format!("{}S", pace.pin_seconds(game.aurora)), CREAM);
     } else {
         row(124, "STARS", SILVER);
         for i in 0..3 {
@@ -483,7 +484,7 @@ fn banner(lcd: &mut Screen, top: usize, title: &str, rows: &[&str]) {
 }
 
 impl Game {
-    pub(in crate::bevy_shell::casino) fn render(&self, coins: u16) -> Vec<u8> {
+    pub(in crate::bevy_shell::casino) fn render(&self, coins: u16, pace: Pace) -> Vec<u8> {
         let mut lcd = Screen::new(true);
         if self.reading {
             signs::book(&mut lcd, self);
@@ -501,23 +502,23 @@ impl Game {
             target(&mut lcd, self);
         }
         hardware(&mut lcd, self);
-        panel(&mut lcd, self, coins);
+        panel(&mut lcd, self, coins, pace);
         let due = self.due(coins);
         let actions = if self.paused {
+            let remaining;
             let help = if let Some(bonus) = self.bonus {
-                if bonus.forge {
-                    ["3 POPS THEN STAR", "30S   ONE BALL", "CLEAR +2000"]
-                } else {
-                    ["FOLLOW GO LIGHTS", "30S   ONE BALL", "CLEAR +2000"]
-                }
+                remaining = format!("{}S   ONE BALL", pace.pin_seconds(bonus.time));
+                let target = if bonus.forge { "3 POPS THEN STAR" } else { "FOLLOW GO LIGHTS" };
+                [target, remaining.as_str(), "CLEAR +2000"]
             } else {
                 ["CATCH  3 POPS", "EVOLVE  2 POPS", "AND 1 STAR"]
             };
             banner(
                 &mut lcd,
-                19,
+                10,
                 "PAUSE",
                 &[
+                    &format!("L/R PACE {}", pace.name()),
                     help[0], help[1], help[2], "B LEFT  A RIGHT", "DOWN BOTH", "SELECT PIN BOOK",
                     "50 PER COIN", &format!("CASH OUT +{due}"),
                 ],
@@ -525,7 +526,7 @@ impl Game {
             "A RESUME  B CASH OUT"
         } else {
             match self.phase {
-                Phase::Launch => signs::launch(&mut lcd, self, coins),
+                Phase::Launch => signs::launch(&mut lcd, self, coins, pace),
                 Phase::Live => {
                     if self.bonus.is_some() {
                         "B< A>   START PAUSE"

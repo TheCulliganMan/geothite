@@ -201,7 +201,7 @@ impl Game {
             } else {
                 format!("BELLS {}/3   ALL 3 WIN +{BONUS}", lit.count_ones())
             };
-            return (status, "BALL IN PLAY   A/B SKIP");
+            return (status, "A/B SKIP   START PACE");
         }
         let status = self.shot.as_ref().map(Shot::result);
         if coins == 0 || coins >= GAME_CORNER_MAX_COINS {
@@ -214,7 +214,7 @@ impl Game {
         }
         (
             status.unwrap_or_else(|| "L/R AIM   UP/DOWN POWER".into()),
-            "A FIRE 1 COIN    B GAMES",
+            "A FIRE 1C B OUT START PACE",
         )
     }
 

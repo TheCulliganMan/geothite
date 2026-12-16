@@ -128,6 +128,7 @@ fn apply_keyboard_input(
     #[cfg(feature = "voxel-view")] battle_view: Option<Res<crystal_voxel_view::BattleViewStatus>>,
     #[cfg(feature = "voxel-view")] mut mouse_movement: mouse_movement::MouseMovement,
     time: Res<Time>,
+    wall_time: Option<Res<Time<Real>>>,
     #[cfg(feature = "location-tester")] capture_hold: Option<Res<render_capture::PairedCaptureHold>>,
     keys: Res<ButtonInput<KeyCode>>,
     #[cfg(not(target_arch = "wasm32"))] handheld: Option<Res<handheld_input::HandheldInput>>,
@@ -249,6 +250,15 @@ fn apply_keyboard_input(
         }
     }
     timer.tick(time.delta_secs_f64());
+    let field_rate = if runtime_shell.ring_toss.is_some() {
+        40
+    } else if runtime_shell.visible_slot_machine.is_some() && casino::in_corner(&runtime_shell) {
+        30
+    } else {
+        0
+    };
+    let wall = wall_time.map_or_else(|| time.delta(), |clock| clock.delta());
+    timer.stage_activity_time(wall, field_rate);
     let elapsed_vblanks = timer.take_vblanks();
     let elapsed_input_ticks = timer.take_ticks();
     timer.stage_presentation_ticks(elapsed_input_ticks);
@@ -401,8 +411,9 @@ fn apply_keyboard_input(
         return;
     }
     if let Some(game) = runtime_shell.ring_toss.as_mut() {
-        if elapsed_input_ticks > 0 {
-            game.tick(elapsed_input_ticks as usize);
+        let steps = std::mem::take(&mut timer.field_game_ticks);
+        if steps > 0 {
+            game.tick(steps as usize);
             mark_runtime_presentation_dirty(&mut runtime_shell);
         }
         return;
@@ -726,7 +737,12 @@ fn apply_keyboard_input(
             )
         })
     {
-        for _ in 0..elapsed_input_ticks {
+        let ticks = if casino::in_corner(&runtime_shell) {
+            std::mem::take(&mut timer.field_game_ticks)
+        } else {
+            elapsed_input_ticks
+        };
+        for _ in 0..ticks {
             let owns_frame = runtime_shell
                 .visible_slot_machine
                 .as_ref()
@@ -3908,14 +3924,20 @@ fn apply_runtime_hotkeys(
                 }
             });
         }
-        if outings::active(&runtime_shell)
-            && let Err(error) = outings::advance(&mut runtime_shell, elapsed_input_ticks as usize)
-        {
-            record_visible_runtime_error(&mut runtime_shell, &error);
-            runtime_shell.last_error = Some(error.to_string());
+        if outings::active(&runtime_shell) {
+            outings::held(
+                &mut runtime_shell,
+                keys.pressed(KeyCode::KeyZ),
+                keys.pressed(KeyCode::ArrowLeft),
+                keys.pressed(KeyCode::ArrowRight),
+            );
+            if let Err(error) = outings::advance(&mut runtime_shell, timer.outing_steps()) {
+                record_visible_runtime_error(&mut runtime_shell, &error);
+                runtime_shell.last_error = Some(error.to_string());
+            }
         }
         if runtime_shell.casino.is_some()
-            && let Err(error) = casino::advance(&mut runtime_shell, elapsed_input_ticks as usize)
+            && let Err(error) = casino::advance_realtime(&mut runtime_shell, timer.activity_delta)
         {
             record_visible_runtime_error(&mut runtime_shell, &error);
             runtime_shell.last_error = Some(error.to_string());

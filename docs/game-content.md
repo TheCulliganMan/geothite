@@ -4321,21 +4321,36 @@ the falls north of Grand Marais. It never takes the bait.
    catches to unlock Jig, Glow and Prism. Jig holds its depth in a current,
    Glow gets bites faster in deep or dark water, and Prism improves the
    chance of seeing a rare species on your rod’s own table.
-2. Press **A** to aim. Use **Up/Down** for depth. Watch the sweeping
-   marker and press **A** again to cast. In winter at a sheltered inland
-   spot, the marker drills a hole and limits you to vertical movement.
-3. Move the lure toward a shadow. Tap **A** to jig before a nibble.
-   Wait through the nibble, then press **A** at **Hook Now**.
-4. Tap **A** to reel in, **B** to ease the strain. Lean left or right
-   when prompted to counter a run. A slack line loses the hook and
-   excessive tension snaps the line. **Start** pauses the fight.
-   In a text client use **Select** to wait one decision at a time.
+2. Press **A** to aim. **Select** opens **Here Now**, a field guide for
+   this water, time of day and rod. Use **Left/Right** to compare species,
+   depth, preferred tackle, fighting style and personal records. **A** picks
+   a favorite lure if available. **B** returns to your aim. Every species
+   takes the basic Spoon, even if another lure attracts it faster.
+3. Use **Up/Down** for depth. Time the sweep or use **Left/Right** to stop
+   the marker and aim manually. Press **A** to cast. In winter on sheltered
+   lakes the drill opens a hole and the line moves vertically. Move the
+   lure near a swimmer. Tap **A** to jig, then wait through the nibble.
+   Press **A** at **Hook Now**. One early tap gives a warning and a second
+   pulls the lure away.
+4. Tap or hold **A** to reel, **B** to ease tension. Release **A** at
+   **Brace** and lean in the displayed direction during the run. **Up**
+   firms the drag for a faster retrieve. **Down** lightens it for powerful
+   swimmers. Keep tension out of the red. The small gold meter shows the
+   Pokémon’s remaining energy. Tired swimmers take shorter runs.
+   **Start** pauses the line. **Left/Right** changes between Calm, Steady
+   and Sport. **A** resumes. Steady gives about two seconds to hook,
+   or 2.75 seconds with the Spoon. Calm gives about three or four seconds.
+   In a text client use **Select** to wait one decision after casting.
 5. On landing choose **A** to enter the usual encounter or **B** to
    release the Pokémon. Both choices record the length and derby score.
    Only the battle or Safari encounter can produce a capture.
 
 From the tackle page **Select** opens personal bests by species. Press
-**A** there to read the rod guide. **Start** opens the weekly statewide
+**A** there to read the rod guide or **Select** for Here Now. The 36
+regional rod catches include six on the Old Rod, 20 on the Good Rod and
+34 on the Super Rod, with some appearing on several rods. Time slots
+include Reverloon at night on Route 7 and Dartduck by day on Route 15.
+**Start** on the tackle page opens the weekly statewide
 derby. There is one class per rod. Each Sunday brings three new local
 rival scores per class. Size relative to the species, accurate placement,
 a quick hook and keeping the tension in the green all count. Beat or tie

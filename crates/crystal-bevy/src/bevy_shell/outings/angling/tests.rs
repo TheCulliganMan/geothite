@@ -6,6 +6,63 @@ use super::derby;
 use super::line::{Event, Line, Stage, Tackle};
 use super::water::{Habitat, Slot, Water};
 
+/// Render the individual guide art from the live catalog, including time
+/// substitutions. The contact sheet uses an empty personal record book.
+pub(in crate::bevy_shell) fn field_guide(
+    shell: &super::BevyRuntimeShell,
+) -> Vec<(String, Vec<u8>)> {
+    use super::super::{Canvas, Visit};
+    let data = shell.runtime.data();
+    let mut names = std::collections::BTreeSet::<String>::new();
+    // Catalogs may retain a parent edition's unused rod tables. Only water
+    // referenced by a Minnesota map or its live swarm gets a guide portrait.
+    let mut sites = data
+        .maps
+        .iter()
+        .filter(|(id, _)| id.starts_with("Mn"))
+        .filter_map(|(_, map)| map.attributes.fishing_group.as_deref())
+        .collect::<std::collections::BTreeSet<_>>();
+    for rule in data.fishing.swarm_rules.values() {
+        if sites.contains(rule.base_group.as_str()) {
+            sites.insert(&rule.swarm_group);
+        }
+    }
+    for group in sites
+        .into_iter()
+        .filter_map(|id| data.fishing.groups.get(id))
+        .filter(|g| g.bite_threshold > 0)
+    {
+        for slot in group.rod_tables.values().flat_map(|r| &r.slots) {
+            if let Some(id) = &slot.species {
+                names.insert(id.clone());
+            } else if let Some(entry) = slot
+                .time_group
+                .as_ref()
+                .and_then(|token| data.fishing.time_groups.get(token))
+            {
+                names.insert(entry.day_species.clone());
+                names.insert(entry.night_species.clone());
+            }
+        }
+    }
+    let local = names
+        .into_iter()
+        .filter(|name| name != "KETTLURK" && data.minnesota_dex_members().any(|id| id == *name))
+        .collect::<Vec<_>>();
+    let mut v = Visit::new(shell);
+    let book = Angling::default();
+    local
+        .iter()
+        .enumerate()
+        .map(|(index, name)| {
+            v.art.load(&shell.asset_root, name, false);
+            let mut c = Canvas::new(true);
+            super::display::local(&mut c, &v, &local, index, &book);
+            (format!("guide-{name}"), c.0.pixels())
+        })
+        .collect()
+}
+
 /// Isolated 30 fps art strips. Use the pack's actual silhouettes, the same
 /// casting and tension simulation, and a private scorecard. No map, controller
 /// or trainer state is opened by these captures.
@@ -44,6 +101,17 @@ pub(in crate::bevy_shell) fn previews(
             visitor: None,
         };
         let mut site = water();
+        let roster = match habitat {
+            Habitat::Lake => ["PIKEMAN", "PIKELING"],
+            Habitat::Ice => ["RIMEFOIL", "CRAPPELLER"],
+            Habitat::Cavern => ["TRAPNACK", "CLINKLAW"],
+            Habitat::Superior => ["BARBELISK", "SCUTLET"],
+            Habitat::River => ["TORROUT", "RILLBOW"],
+            Habitat::Reeds => ["HATCHRUSH", "MAYQUIP"],
+        };
+        for (slot, id) in site.pool.iter_mut().zip(roster) {
+            slot.name = id.into();
+        }
         site.habitat = habitat;
         site.current = habitat == Habitat::Superior;
         for slot in &site.pool {
@@ -56,14 +124,22 @@ pub(in crate::bevy_shell) fn previews(
         let mut frames = Vec::new();
         let mut card = derby::ResultCard::default();
         let mut log = Angling::default();
-        for frame in 0..210 {
+        for frame in 0..570 {
             let event = match line.stage {
-                Stage::Aim if frame == 20 => line.rod(A),
-                Stage::Strike if line.age >= 12 => line.rod(A),
-                Stage::Fight if frame % 5 == 0 => {
-                    let button = if line.tension > 68 {
+                Stage::Aim if frame == 18 => {
+                    line.rod(if super::water::behavior(roster[0]).depth > 73 {
+                        crystal_core::input::GameButton::Down
+                    } else {
+                        crystal_core::input::GameButton::Up
+                    })
+                }
+                Stage::Aim if line.landing_x() >= line.reach / 2 && frame > 20 => line.rod(A),
+                Stage::Drift if frame % 14 == 0 => line.rod(A),
+                Stage::Strike if line.age >= 18 => line.rod(A),
+                Stage::Fight if frame % 11 == 0 => {
+                    let button = if line.tension > 65 {
                         B
-                    } else if line.counter > 0 {
+                    } else if line.counter > 0 && !line.surging() && !line.warning() {
                         A
                     } else if line.pull_left() {
                         Right
@@ -81,10 +157,30 @@ pub(in crate::bevy_shell) fn previews(
             let mut c = Canvas::new(true);
             display::lake(&mut c, &visit, &line, &card);
             frames.push(c.0.pixels());
-            line.tick(2);
+            if tag == "lake" && frame == 20 {
+                line.rod(Start);
+                let mut paused = Canvas::new(true);
+                display::lake(&mut paused, &visit, &line, &card);
+                clips.push(("fishing-pace", vec![paused.0.pixels()]));
+                line.rod(Start);
+            }
+            line.realtime(2);
             if matches!(line.stage, Stage::Lost(_) | Stage::Landed) && line.age >= 48 {
                 break;
             }
+        }
+        if let Some(frame) = frames.last() {
+            clips.push((
+                match tag {
+                    "lake" => "lake-result",
+                    "ice" => "ice-result",
+                    "superior" => "superior-result",
+                    "wetland" => "wetland-result",
+                    "river" => "river-result",
+                    _ => "cavern-result",
+                },
+                vec![frame.clone()],
+            ));
         }
         clips.push((tag, frames));
     }
@@ -133,6 +229,7 @@ fn same_rod_still_requires_the_original_species_and_slot() {
 fn an_early_hook_or_a_full_timeout_never_starts_a_fight() {
     let mut line = line();
     line.stage = Stage::Nibble;
+    assert_eq!(line.rod(A), Event::Nibble);
     assert_eq!(line.rod(A), Event::Spook("TOO SOON"));
     line.stage = Stage::Strike;
     assert_eq!(

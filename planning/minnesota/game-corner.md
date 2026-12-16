@@ -37,6 +37,31 @@ Starlight → Aurora → Midway → Starlight. **A** opens the highlighted
 game and **B** leaves the floor. You can browse with an empty Coin Case.
 The minimum bet appears beside your balance.
 
+## Choosing your pace
+
+After sitting down, press **Start** (Enter) to pause. Use **Left/Right**
+to choose **Relaxed**, **Steady** or **Classic**, then **A** to resume.
+On paused pinball **B** cashes out. On the other pace cards **B** resumes.
+You can change the speed during a shot. The setting lasts while you browse
+the floors and play their games. Leaving the floor for the aisle or entering
+the separate Slots or Card Flip machines ends that visit.
+
+**Steady** is the default. For a longer look at the ball before it reaches
+the flippers, try **Relaxed**. **Classic** restores the original table speed.
+All three choices keep the same physics, scoring, prizes and Cup standings.
+The table clock slows with the ball. The bonus and double-score counters
+show the seconds remaining at the selected pace.
+
+| Pace | Pinball double score | Bonus ball time |
+| --- | ---: | ---: |
+| Relaxed | 30 seconds | 90 seconds |
+| Steady | 20 seconds | 60 seconds |
+| Classic | 10 seconds | 30 seconds |
+
+The clock uses real time independently of field speed. It discards long
+gaps after a tab switch. Text controls continue to advance by decision.
+Slots and Card Flip keep their own controls.
+
 ## Prize Club
 
 Press **Start** on Starlight or Aurora. On Midway press **Start** for the
@@ -146,19 +171,22 @@ to choose your table. Each has its own bumper layout and Pokémon.
 
 Set launch power with **Left/Right**, then press **A** to fire. Tap
 **Left** or **B** for the left flipper and **Right** or **A** for the
-right. Tap both together or press **Down** to use both flippers. In text
-mode, each input advances the ball a short distance. **Up** waits without
-flipping.
+right. Tap both together or press **Down** to use both flippers. A tap
+just before a flipper returns to rest queues one more full stroke. In
+text mode, each input advances the ball a short distance. **Up** waits
+without flipping.
 
 **Catch and evolve.** Hit the bumpers three times to catch the table’s
 Pokémon for **500 points**. Repeat hits count. After the catch, hit **two
 different bumpers and any star** in any order to evolve it for **1,000
 points**. Both goals carry over across your three balls. Lighting all
-three stars also earns 250 points and ten seconds of double scoring.
+three stars also earns 250 points and double scoring for 20 seconds at
+the default [Steady pace](#choosing-your-pace).
 
 **Free bonus ball.** When your Pokémon evolves, the table holds your main
 ball. Use **Up/Down** to choose a challenge and **A** to launch. Finish
-within 30 seconds and before the bonus ball drains for **2,000 extra points**.
+before the bonus ball drains or its timer expires for **2,000 extra points**.
+You have 60 seconds at Steady pace.
 
 * **Rapids** — Hit the flashing bumpers in order.
 * **Forge** — Hit all three different bumpers, then hit any star.
@@ -184,7 +212,8 @@ pay **0, 2, 0, 1, 5, 1, 0, 2, 0** coins from left to right. Strike all
 three different bells for a nine-coin bonus. Lit bells carry over between
 shots at the machine and reset after the bonus.
 
-**A** or **B** skips the flight. Text mode goes straight to the result.
+**Start** pauses the flight to adjust pace. **A** resumes the same path.
+During flight, **A** or **B** skips to the end. Text mode goes straight to the result.
 Between shots, press **A** to shoot again or **B** to leave.
 
 ## Prizes

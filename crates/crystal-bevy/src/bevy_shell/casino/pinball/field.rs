@@ -100,6 +100,11 @@ pub(super) fn advance(frame: u8) -> u8 {
     }
 }
 
+/// Last four ticks before rest. The current swing must always finish.
+pub(super) fn returning(frame: u8) -> bool {
+    usize::from(frame) >= LIFT.len() - 4
+}
+
 pub(super) fn bat(side: usize, frame: u8) -> (Vec2, Vec2) {
     let sign = if side == 0 { 1.0 } else { -1.0 };
     let base = Vec2::new(56.5 - 31.5 * sign, 117.0);
@@ -160,7 +165,7 @@ impl Ball {
         let dt = 1.0 / SUBSTEPS as f32;
         let mut returned = false;
         // An unattended rally gradually loses pop and sling power over
-        // seconds 8–15. Gravity and the actual guide rails deliver the ball
+        // steps 480–900. Gravity and the actual guide rails deliver the ball
         // back to the bats. A successful stroke restores full power.
         let power = ((900.0 - f32::from(self.rally)) / 420.0).clamp(0.0, 1.0);
         let stars = layout.stars();

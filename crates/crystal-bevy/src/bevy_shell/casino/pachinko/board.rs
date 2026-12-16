@@ -1,5 +1,6 @@
 //! Geometry shared by the painted cabinet, aiming guide and ball simulation.
-//! Positions and velocities are in LCD pixels and 60 Hz frames.
+//! Positions and velocities use LCD pixels and fixed simulation steps.
+//! Playback speed never changes the contacts, path, landing or prize.
 
 use std::f32::consts::TAU;
 

@@ -1,11 +1,30 @@
 //! Minnesota schools are sampled from the actual rod table at the current
 //! water target, including time-dependent and swarm slots.
+mod behavior;
+
 use crystal_core::northstar::weather::{Region, Sky};
 use crystal_core::world::fishing::{
     FISHING_RODS, FishingError, resolve_fishing_slot, resolve_group_token,
 };
 
+use super::line::Tackle;
 use super::{BevyRuntimeShell, Visit};
+pub(super) use behavior::behavior;
+
+/// Fishing tendencies, independent of catch eligibility or encounter rolls.
+/// Speed is the half-period of the patrol. All durations use lake-clock ticks.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) struct Behavior {
+    pub(super) name: &'static str,
+    pub(super) depth: i32,
+    pub(super) lure: Tackle,
+    pub(super) speed: i32,
+    pub(super) power: i32,
+    pub(super) rest: i32,
+    pub(super) run: i32,
+    pub(super) leap: bool,
+    pub(super) tip: &'static str,
+}
 
 pub(super) const RODS: [&str; 3] = ["OLD ROD", "GOOD ROD", "SUPER ROD"];
 

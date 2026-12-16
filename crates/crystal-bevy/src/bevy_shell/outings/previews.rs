@@ -64,6 +64,18 @@ pub(in crate::bevy_shell) fn paint(shell: &mut BevyRuntimeShell) -> Result<()> {
             .into(),
     );
     std::fs::create_dir_all(&gallery.0)?;
+    if std::env::var_os("CRYSTAL_ROD_ART").is_some() {
+        for (name, frame) in angling::field_guide(shell) {
+            gallery.write(&name, vec![frame])?;
+        }
+        for (name, frames) in angling::previews(&shell.asset_root)
+            .into_iter()
+            .chain(casino::pace_previews())
+        {
+            gallery.write(name, frames)?;
+        }
+        return Ok(());
+    }
     let state = shell.shell.session_mut().state_mut();
     state.money = 12000;
     state.time.registers.hours = 19;
