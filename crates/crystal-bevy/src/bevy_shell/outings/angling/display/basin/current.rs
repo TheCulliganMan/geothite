@@ -169,12 +169,31 @@ fn stems(c: &mut Canvas, p: &Palette, t: i32) {
 }
 
 fn bed(c: &mut Canvas, p: &Palette, habitat: Habitat, t: i32) {
-    for i in 0..27 {
-        let x = i * 7 - 7;
-        let r = 4 + i * 23 % 6;
-        c.oval(x, BED - 5, r, 5, p.bottom);
-        c.oval(x, BED - 6, r - 2, 3, p.kelp);
-        c.rect(x - 2, BED - 9, 3, 1, mix(p.kelp, p.trim, 1, 3));
+    // A light gravel shelf catches the swimmers' shadows. Keep stones and
+    // stems anchored while the five refracted bands above drift over them.
+    let gravel = mix(p.kelp, p.foam, 1, 4);
+    let ridge = mix(gravel, p.trim, 1, 3);
+    for x in 0..160 {
+        let depth = 10 + wave(x + 5, 23, 2) + wave(x, 9, 1);
+        c.rect(x, BED - depth, 1, depth + 1, mix(p.bottom, gravel, 2, 3));
+        c.rect(x, BED - depth + 1, 1, 8, gravel);
+    }
+    for i in 0..28 {
+        let x = i * 6 - 4;
+        let y = BED - 3 - (i * 7 % 9);
+        c.rect(x, y, 2 + i % 5, 1, ridge);
+        c.dot(x + 3, y + 1, p.kelp);
+    }
+    for i in 0..5 {
+        let x = 8 + 39 * i - (BED - SURFACE) / 3 + wave(t / 4 + 23 * i, 56, 6);
+        c.rect(x + 2, BED - 9, 11, 1, mix(gravel, p.foam, 1, 5));
+        c.rect(x - 2, BED - 8, 6, 1, ridge);
+    }
+    for i in 0..18 {
+        let x = i * 10 - 4;
+        let r = 4 + i * 17 % 4;
+        c.oval(x, BED, r, 2, p.bottom);
+        c.rect(x - 2, BED - 2, r - 1, 1, p.kelp);
     }
     let leafy = matches!(habitat, Habitat::Lake | Habitat::River | Habitat::Reeds);
     for x in [1, 6, 12, 42, 48, 83, 128, 145, 151, 158] {

@@ -3490,22 +3490,78 @@ fn use_visible_fishing_rod(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     Ok(())
 }
 
+// The catch card can still release and log a fish without a Ball. Use the
+// real capture storage rule, which checks the party and the selected box.
+fn angler_capture_blocker(
+    shell: &BevyRuntimeShell,
+) -> Option<(&'static str, &'static str)> {
+    use crystal_core::battle::start::first_available_battle_party_index;
+    use crystal_core::systems::safari::{self, SafariPhase};
+
+    let state = shell.shell.session().state();
+    let data = shell.runtime.data();
+    if !state.storage.has_capture_space_in_box(state.current_pc_box).unwrap_or(false) {
+        return Some(("TEAM AND BOX FULL", "CHANGE BOX AT THE PC"));
+    }
+    match safari::session(state) {
+        Err(_) => Some(("CHECK SAFARI PERMIT", "ASK AT THE GATE")),
+        Ok(Some(permit)) => {
+            if permit.balls_remaining == 0 {
+                Some(("NO SAFARI BALLS", "RETURN TO THE GATE"))
+            } else if permit.phase != SafariPhase::Exploring {
+                Some(("SAFARI BUSY", "FINISH THE ENCOUNTER"))
+            } else {
+                None
+            }
+        }
+        Ok(None) => {
+            if first_available_battle_party_index(state).is_none() {
+                return Some(("NEED A FIT PARTNER", "HEAL YOUR PARTY"));
+            }
+            if data.nuzlocke_encounter_was_used(state, shell.shell.current_map_name()) {
+                return Some(("NUZLOCKE LIMIT", "FIRST ENCOUNTER USED"));
+            }
+            let packed = state.bag.balls.iter().any(|(id, &count)| {
+                count > 0 && data.capture_ball_item(id).is_ok()
+            });
+            (!packed).then_some(("NO BALLS IN THE PACK", "BRING A POKE BALL"))
+        }
+    }
+}
+
 // The outing has already shown the cast, bite and fight. Keep the usual
 // contact, origin, Safari handoff and player-owned field notice.
 fn land_visible_angler_catch(
     shell: &mut BevyRuntimeShell,
     item: &str,
     slot: u8,
+    species: &str,
+    level: u8,
+    group: &str,
+    time: crystal_core::world::encounters::TimeOfDay,
 ) -> Result<()> {
+    let landing = crystal_core::world::fishing::FishingLanding {
+        group: group.to_owned(),
+        time,
+        slot_roll: slot,
+        species: species.to_owned(),
+        level,
+    };
     let scene = shell.shell.snapshot()?;
     record_visible_runtime_action(shell, format!("field:item:{item}:landing:{slot}"))?;
-    let landed = shell.shell.resolve_bag_fishing_rod(item, Some(slot))?;
+    let landed = shell.shell.resolve_bag_fishing_rod(item, Some(landing))?;
     present_visible_fishing_cast(shell, &scene, &landed.cast)?;
     if let Some(animation) = &mut shell.visible_fishing_animation {
         animation.phase = VisibleFishingPhase::AwaitText;
         shell.pending_field_battle_entry = animation.starts_battle;
     }
-    shell.field_notice = Some("The line goes tight!\nHere it comes!".into());
+    let name = species.chars().take(10).collect::<String>();
+    let hint = if landed.cast.safari_encounter.is_some() {
+        "Safari Ball ready!"
+    } else {
+        "Use PACK to catch!"
+    };
+    shell.field_notice = Some(format!("{name} Lv.{level}\n{hint}"));
     Ok(())
 }
 

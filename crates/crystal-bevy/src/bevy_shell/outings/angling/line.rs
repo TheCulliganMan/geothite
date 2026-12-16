@@ -239,8 +239,28 @@ impl Line {
         &self.school[self.target].slot
     }
 
+    /// Use each swimmer's final roll for campaign scaling, not the start
+    /// of the weighted interval. All subsequent displays use this value.
+    pub(super) fn bind_levels(&mut self, scale: impl Fn(u8, u8) -> u8) {
+        for fish in &mut self.school {
+            fish.slot.level = scale(fish.slot.level, fish.slot.roll);
+        }
+    }
+
     pub(super) fn length(&self) -> u16 {
-        (u32::from(self.catch().base) * self.school[self.target].size as u32 / 100) as u16
+        self.length_of(self.target)
+    }
+
+    fn length_of(&self, i: usize) -> u16 {
+        let fish = &self.school[i];
+        (u32::from(fish.slot.base) * fish.size as u32 / 100) as u16
+    }
+
+    /// A compressed scale keeps small species legible while preserving
+    /// the same individual's relative size on the line and on the bottom.
+    pub(super) fn body_size(&self, i: usize) -> i32 {
+        let mm = i32::from(self.length_of(i));
+        14 + (mm.isqrt() / 8).clamp(1, 8)
     }
 
     pub(super) fn score(&self) -> u16 {
@@ -266,7 +286,16 @@ impl Line {
             x += (self.x - x) * follow / 100;
             y += (self.y - y) * follow / 100;
         }
-        (&fish.slot.name, x, y, (t / fish.pace) % 2 == 0)
+        let facing = if self.last_target == Some(i)
+            && self.interest > 0
+            && self.stage == Stage::Drift
+            && x != self.x
+        {
+            x < self.x
+        } else {
+            (t / fish.pace) % 2 == 0
+        };
+        (&fish.slot.name, x, y, facing)
     }
 
     pub(super) fn landing_x(&self) -> i32 {
@@ -536,6 +565,18 @@ impl Line {
     }
 
     fn nearest(&self) -> (i32, usize) {
+        // Once committed, the visible follower keeps the bite. A passing
+        // neighbor cannot steal its identity on the last approach frame.
+        if self.stage == Stage::Drift
+            && self.interest >= 40
+            && let Some(i) = self.last_target
+        {
+            let (_, x, y, _) = self.swimmer(i);
+            let d = (self.x - x).pow(2) + (self.y - y).pow(2);
+            if d <= 23 * 23 {
+                return (d, i);
+            }
+        }
         (0..3)
             .map(|i| {
                 let (_, x, y, _) = self.swimmer(i);

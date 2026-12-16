@@ -26,9 +26,15 @@ pub(super) fn draw(c: &mut Canvas, shell: &BevyRuntimeShell, v: &Visit, f: &Fish
         View::Local(index) => local(c, v, &f.local, index, records),
         View::Derby => derby(c, v, records, f.class),
         View::Guide(page) => guide(c, v, page),
-        View::Fishing => {
+        View::Fishing | View::Release => {
             let line = f.line.as_ref().expect("fishing page has a line");
             lake(c, v, line, &f.card);
+            if matches!(f.view, View::Release) {
+                c.frame(2, 94, 156, 36, RED, NIGHT);
+                c.center(100, &format!("RELEASE {}?", line.catch().name), GOLD);
+                c.center(114, "YOUR RECORD WILL STAY", PAPER);
+                c.footer("A RELEASE   B GO BACK");
+            }
         }
     }
 }
@@ -95,6 +101,34 @@ fn tackle(c: &mut Canvas, f: &Fishing, v: &Visit, records: &Angling, berries: u1
     c.footer("A FISH   B BACK");
 }
 
+/// Fold each occupied column of the actual portrait onto the display plinth.
+/// Transparent margins stay empty, even on very small or split tails.
+fn portrait_shadow(
+    c: &mut Canvas,
+    art: &image::RgbaImage,
+    x: i32,
+    y: i32,
+    size: i32,
+    ink: super::super::super::northstar_lcd::Ink,
+) {
+    if c.0.pixels.is_empty() {
+        return;
+    }
+    let w = art.width() as i32;
+    let h = art.height() as i32;
+    for i in 0..size {
+        let col = (2 * i + 1) * w / (size * 2);
+        let depth = (size / 5).clamp(5, 10);
+        for row in 0..depth {
+            if (h * row / depth..h * (row + 1) / depth)
+                .any(|v| art.get_pixel(col as u32, v as u32)[3] != 0)
+            {
+                c.dot(x + i - size / 2 + (row - depth / 2) / 3, y + row - depth / 2, ink);
+            }
+        }
+    }
+}
+
 pub(super) fn local(c: &mut Canvas, v: &Visit, pool: &[String], index: usize, records: &Angling) {
     let name = &pool[index];
     let p = super::water::behavior(name);
@@ -102,8 +136,8 @@ pub(super) fn local(c: &mut Canvas, v: &Visit, pool: &[String], index: usize, re
     scenery::shore(c, v.sky, t);
     c.header("HERE NOW", &format!("{} OF {}", index + 1, pool.len()));
     c.frame(1, 17, 64, 70, SKY, NAVY);
-    c.oval(33, 78, 24, 3, NIGHT);
     if let Some(art) = v.art.portrait(name, false, t / 24) {
+        portrait_shadow(c, art, 33, 79, art.width().min(56) as i32, NIGHT);
         c.portrait(art, 33, 78 - wave(t, 32, 2), art.width().min(56) as i32);
     } else {
         c.walker(v.art.get(name, false), 33, 72, 3, 0, t / 24);
@@ -132,8 +166,12 @@ fn log(c: &mut Canvas, v: &Visit, records: &Angling, selected: usize) {
     c.header("CATCH LOG", &format!("{} KINDS", records.longest.len()));
     c.frame(2, 17, 156, 55, GOLD, NAVY);
     if let Some((name, mm)) = records.longest.iter().nth(selected) {
-        c.oval(32, 60, 21, 4, NIGHT);
-        c.walker(v.art.get(name, false), 32, 60, 2, 0, v.time() / 14);
+        if let Some(art) = v.art.portrait(name, false, v.time() / 24) {
+            portrait_shadow(c, art, 32, 64, 42, NIGHT);
+            c.portrait(art, 32, 63, 42);
+        } else {
+            c.walker(v.art.get(name, false), 32, 60, 2, 0, v.time() / 14);
+        }
         c.middle(104, 24, name, GOLD);
         c.middle(104, 36, &format!("{mm} MM"), PAPER);
         c.middle(104, 48, "BEST LENGTH", SKY);
@@ -205,7 +243,7 @@ fn derby(c: &mut Canvas, v: &Visit, records: &Angling, class: usize) {
     c.footer("L/R CLASS A CLAIM B BACK");
 }
 
-pub(super) const HELP: [[&str; 7]; 5] = [
+pub(super) const HELP: [[&str; 7]; 6] = [
     [
         "FACE WATER ON FOOT",
         "OR FROM YOUR CANOE.",
@@ -243,6 +281,15 @@ pub(super) const HELP: [[&str; 7]; 5] = [
         "BUT ADDS TENSION.",
     ],
     [
+        "LANDED A POKEMON?",
+        "A STARTS THE ENCOUNTER.",
+        "USE A BALL TO CATCH IT.",
+        "B ASKS TO RELEASE IT.",
+        "THE GIANT IN THE DEEP",
+        "IS ONLY A SIGHTING.",
+        "IT NEVER BITES.",
+    ],
+    [
         "ALL LANDINGS COUNT.",
         "ONE CUP PER ROD.",
         "SCORE FOR SIZE, AIM,",
@@ -266,11 +313,17 @@ fn guide(c: &mut Canvas, v: &Visit, page: usize) {
 pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
     let t = if line.paused { line.total } else { v.time() };
     basin::water(c, v, line, t);
-    let mut status = line.water.name().to_string();
-    if line.shadow && (68..=190).contains(&line.total) {
-        status = "A GIANT BELOW".into();
+    if matches!(line.stage, Stage::Fight | Stage::Landed) {
+        let hooked = line.catch();
+        c.header(&hooked.name, &format!("LV {}", hooked.level));
+    } else {
+        let status = if line.shadow && (68..=190).contains(&line.total) {
+            "GIANT SIGHTING"
+        } else {
+            line.water.name()
+        };
+        c.header(RODS[line.class], status);
     }
-    c.header(RODS[line.class], &status);
     if !line.paused {
         match line.stage {
             Stage::Aim => {
@@ -405,7 +458,7 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
         Stage::Landed => {
             let name = &line.catch().name;
             c.frame(16, 17, 128, 83, GOLD, NIGHT);
-            c.center(21, name, GOLD);
+            c.center(21, "LANDED!", GOLD);
             for i in 0..9 {
                 let d = 27 + i * 3;
                 let y = 34 + 5 * i;
@@ -423,8 +476,8 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
                     if i % 2 == 0 { GOLD } else { MINT },
                 );
             }
-            c.oval(80, 81, 24, 2, SEA);
             if let Some(art) = v.art.portrait(name, false, t / 25) {
+                portrait_shadow(c, art, 80, 81, 48, SEA);
                 c.portrait(art, 80, 79 - wave(t, 32, 2), 48);
             } else {
                 c.walker(v.art.get(name, false), 80, 76, 2, 0, t / 15);
@@ -447,7 +500,7 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
                 format!("{} PRIZE AT DERBY", RANKS[i])
             });
             c.center(120, &medal, GOLD);
-            "A BATTLE   B RELEASE"
+            "A TRY TO CATCH  B RELEASE"
         }
     };
     c.footer(controls);
@@ -482,7 +535,7 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
             }
             _ => {}
         }
-        if v.text {
+        if v.text && !matches!(line.stage, Stage::Landed | Stage::Lost(_) | Stage::Aim) {
             c.0.labels.push("SELECT WAIT".into());
         }
     }

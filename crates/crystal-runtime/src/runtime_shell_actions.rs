@@ -2323,7 +2323,8 @@ impl RuntimeGameShell {
         self.resolve_bag_fishing_rod(item_id, None)
     }
 
-    /// Resolve a classic cast, or the rod-table slot landed through an outing.
+    /// Resolve a classic cast or a frozen rod-table entry landed through an
+    /// outing. An outing draws only the new opponent's individual traits.
     ///
     /// # Errors
     /// Rejects an invalid position, missing rod, unavailable slot or failure
@@ -2331,11 +2332,11 @@ impl RuntimeGameShell {
     pub fn resolve_bag_fishing_rod(
         &mut self,
         item_id: &str,
-        landed_slot: Option<u8>,
+        landing: Option<crystal_core::world::fishing::FishingLanding>,
     ) -> Result<RuntimeFishingRodItemUse> {
         let recorded = self
             .session
-            .stage_bag_fishing_rod_use(&self.runtime, item_id, landed_slot)?;
+            .stage_bag_fishing_rod_use(&self.runtime, item_id, landing)?;
         let mutation = self.apply_recorded_runtime_mutation(recorded)?;
         let RuntimeMutationResult::BagFishingRodUsed(outcome) = mutation.result else {
             anyhow::bail!("runtime mutation returned non-fishing-rod-item result");

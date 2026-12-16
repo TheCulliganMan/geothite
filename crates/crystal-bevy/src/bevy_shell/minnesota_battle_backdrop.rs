@@ -1,6 +1,7 @@
 //! Classic Minnesota battle scenery, in native LCD pixels. The two footholds
 //! line up with the bottom edges of the 48 px back and 56 px front pictures.
 mod atmosphere;
+mod baptism;
 mod duel;
 mod geology;
 mod halls;
@@ -11,7 +12,7 @@ mod stage;
 #[cfg(test)]
 mod preview;
 #[cfg(test)]
-pub(super) use preview::{capture, with_portraits};
+pub(super) use preview::{capture, ryan_portrait, with_portraits};
 
 pub(super) use stage::animate;
 use stage::{Setting, Stage};
@@ -40,7 +41,9 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) 
                 .or_else(|| map.metadata.as_ref().map(|m| m.environment.as_str()))
         })
         .unwrap_or_default();
-    let setting = if let Some(style) =
+    let setting = if baptism::venue(snapshot) {
+        Setting::Porch
+    } else if let Some(style) =
         map.and_then(|m| cave_pixels::Style::room(name, &m.attributes.tileset_name))
     {
         Setting::Cavern(style)

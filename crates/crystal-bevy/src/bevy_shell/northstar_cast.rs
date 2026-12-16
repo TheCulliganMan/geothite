@@ -18,6 +18,7 @@ use image::{RgbaImage, imageops};
 use super::{Palette, SOURCE_TILE_SIZE, SpriteArt, SpriteFrame, TILE_SIZE};
 
 pub(super) const TAMARACK: &str = "battle-trainer:mn_prof_tamarack";
+const CABIN_RYAN: &str = "battle-trainer:mn_cabin_ryan";
 
 pub(super) use dialogue::Illustration;
 
@@ -92,6 +93,12 @@ pub(super) fn portrait(
     asset_id: &str,
     images: &mut Assets<Image>,
 ) -> Result<Option<SpriteFrame>> {
+    if asset_id == CABIN_RYAN {
+        let pixels = crystal_assets::TrainerPortraitOverrides::cabin_ryan_portrait()?;
+        let rgba = RgbaImage::from_raw(56, 56, pixels.into_flattened())
+            .context("invalid Ryan portrait dimensions")?;
+        return Ok(Some(upload(rgba, 1., images)));
+    }
     if let Some(path) = portrait_path(root, asset_id) {
         let mut pixels = read(&path, (56, 56))?;
         if asset_id == TAMARACK {

@@ -76,7 +76,7 @@ fn setting(p: &mut Panel, snapshot: &RuntimeShellSnapshot) {
         "MnLeagueRoom1" => "PRAIRIE_FARM",
         "MnLeagueRoom2" => "IRON_RANGE",
         "MnLeagueRoom3" => "BORDER_PINES",
-        "MnLeagueRoom4" => "NORTH_SHORE",
+        "MnLeagueRoom4" | "MnRyansHouse" => "NORTH_SHORE",
         "MnLeagueChampion" => "WINONA",
         _ => visible_pokegear_player_landmark(snapshot)
             .map_or("", |place| place.constant.as_str()),

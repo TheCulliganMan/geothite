@@ -1,4 +1,4 @@
-//! Pack-owned battle artwork selected by trainer identity, independently of class.
+//! Battle artwork selected by trainer identity, independently of class.
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
@@ -29,6 +29,17 @@ struct Manifest {
 }
 
 impl TrainerPortraitOverrides {
+    /// Full-color pixels for the runtime-only cabin challenge, in 56×56 row order.
+    ///
+    /// # Errors
+    /// Returns an error if the embedded palette or portrait grid is malformed.
+    pub fn cabin_ryan_portrait() -> Result<Vec<[u8; 4]>> {
+        crate::cast_pixels::portrait(
+            "mn_cabin_ryan",
+            include_bytes!("../../../planning/minnesota/npcs/cabin/mn_cabin_ryan.json"),
+        )
+    }
+
     /// Read the optional manifest and validate exact trainer/class references and banks.
     ///
     /// # Errors
@@ -89,8 +100,8 @@ impl TrainerPortraitOverrides {
         })
     }
 
-    /// Load display bindings, using the dedicated Minneapolis rider portraits
-    /// in older packs that still assign the original Camper and Picnicker art.
+    /// Add the runtime cabin challenger and use dedicated Minneapolis rider
+    /// portraits in older packs with the original Camper and Picnicker art.
     /// Custom art and the pack's serialized bindings remain untouched.
     ///
     /// # Errors
@@ -100,6 +111,18 @@ impl TrainerPortraitOverrides {
         catalog: &TrainerCatalog,
     ) -> Result<Self> {
         let mut bindings = Self::from_runtime_files(files, catalog)?;
+        // Ryan joins the trainer catalog at load time, after pack publication.
+        if catalog.get("MN_RYAN_FINAL").is_some_and(|trainer| {
+            trainer.trainer_id == "MN_RYAN_FINAL" && trainer.trainer_class == "FISHER"
+        }) {
+            bindings
+                .trainers
+                .entry("MN_RYAN_FINAL".to_owned())
+                .or_insert_with(|| TrainerPortraitOverride {
+                    trainer_class: "FISHER".to_owned(),
+                    portrait: "mn_cabin_ryan".to_owned(),
+                });
+        }
         for (first, class, shared, rider, fingerprint) in [
             (
                 1,

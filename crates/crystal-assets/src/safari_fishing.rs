@@ -10,7 +10,8 @@ use crystal_core::systems::map_context::SpawnMemoryUpdate;
 use crystal_core::systems::safari::{
     self, SafariDisposition, SafariEncounter, SafariEncounterSource, SafariPhase,
 };
-use crystal_core::world::fishing::{FishingSession, resolve_fishing_slot};
+use crystal_core::world::encounters::TimeOfDay;
+use crystal_core::world::fishing::{FishingSession, fishing_group_belongs_to_map, resolve_fishing_slot};
 use crystal_core::world::map::TilePosition;
 use crystal_core::world::movement::{MovementMode, StepOptions, checked_move_by_stride};
 use crystal_core::world::session::OverworldSession;
@@ -24,6 +25,7 @@ impl GameDataSet {
         state: &mut GameState,
         overworld: &OverworldSession,
         cast: &FishingSession,
+        time_of_day: TimeOfDay,
         slot_roll: u8,
         water_tile: TilePosition,
         rng: &mut CrystalRandom<&mut S>,
@@ -73,7 +75,7 @@ impl GameDataSet {
                 water_tile,
                 rod: cast.rod.clone(),
                 group: cast.group.clone().context("native fishing group missing")?,
-                time_of_day: state.time.time_of_day,
+                time_of_day,
                 slot_roll,
             },
         };
@@ -131,12 +133,7 @@ impl GameDataSet {
             .map_fishing_group(&wild.origin_map_name)?
             .context("Safari map has no native fishing group")?;
         ensure!(
-            group == base_group
-                || self
-                    .fishing
-                    .swarm_rules
-                    .values()
-                    .any(|rule| rule.base_group == base_group && rule.swarm_group == *group),
+            fishing_group_belongs_to_map(&self.fishing, base_group, group),
             "Safari fishing group does not belong to its actual map"
         );
         let expected = resolve_fishing_slot(&self.fishing, group, rod, *time_of_day, *slot_roll)

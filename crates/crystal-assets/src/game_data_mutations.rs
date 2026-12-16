@@ -1949,7 +1949,7 @@ impl GameDataSet {
                     &mut next_state,
                     session,
                     &command.item_id,
-                    command.landed_slot,
+                    command.landing.as_ref(),
                     &mut divider,
                 )?;
                 require_consumed_divider_trace("use bag fishing rod", &divider)?;

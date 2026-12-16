@@ -87,7 +87,7 @@ impl Strike {
         })
     }
 
-    pub(super) fn paint(self, s: &mut Scene) {
+    pub(super) fn paint(self, s: &mut Scene, porch: bool) {
         let (source, target) = match self.lane {
             Lane::Player => ((40, 76), (124, 31)),
             Lane::Enemy => ((124, 31), (40, 76)),
@@ -108,6 +108,9 @@ impl Strike {
                 return;
             }
         };
+        if porch && let Some(hit) = self.impact {
+            super::baptism::impact(s, hit, target);
+        }
         if let Some(feature) = self.feature {
             feature.draw(s, source, target);
         }

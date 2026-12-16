@@ -15,6 +15,39 @@ fn at(c: &mut VisibleShellController, map: &str, tile: (i16, i16)) {
     assert_eq!(s.overworld.map_name, map);
     assert_eq!((s.overworld.tile.x, s.overworld.tile.y), tile);
 }
+
+/// Local art fixture. Start on the tile facing Ryan, check the welcome and
+/// both replies in isolation, then hold the actual encounter for rendering.
+pub(super) fn entrance(c: &mut VisibleShellController) -> anyhow::Result<()> {
+    use crystal_core::models::Dv;
+
+    let lead = c.shell.runtime.data().create_pokemon("VOYAGEAR", 86, Dv::default())?;
+    let state = c.shell.shell.session_mut().state_mut();
+    state.storage.party.pokemon[0] = Some(lead);
+    state.sync_party_from_storage();
+    let invitation = super::interior_life::talk(c, (6, 3));
+    anyhow::ensure!(invitation.contains("LEAGUE"), "missing Ryan's invitation");
+    c.shell.shell.session_mut().state_mut().hall_of_fame.count = 1;
+    super::super::mark_runtime_snapshot_dirty(&mut c.shell);
+    for yes in [false, true] {
+        press(c, GameButton::Right);
+        press(c, GameButton::A);
+        super::dialogue_overhaul::answer(c, yes);
+        if !yes {
+            finish(c);
+            at(c, "MnRyansHouse", (5, 3));
+            anyhow::ensure!(c.snapshot()?.battle.is_none(), "declined match began");
+        }
+    }
+    for _ in 0..32 {
+        if c.snapshot()?.battle.is_some() {
+            return Ok(());
+        }
+        press(c, GameButton::A);
+    }
+    anyhow::bail!("the accepted cabin battle did not start")
+}
+
 fn enter(c: &mut VisibleShellController) {
     for _ in 0..8 {
         if c.snapshot().expect("entrance").overworld.map_name == "MnRyansHouse" {

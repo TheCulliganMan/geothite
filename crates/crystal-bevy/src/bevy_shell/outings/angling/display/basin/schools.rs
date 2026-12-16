@@ -21,36 +21,96 @@ struct Subject<'a> {
     role: Role,
 }
 
+/// One alpha mask drives the visible body and its projection. This includes
+/// the transparent spaces between fins and the mirrored left/right poses.
+struct Pose<'a> {
+    sheet: &'a image::RgbaImage,
+    row: u32,
+    right: bool,
+    size: i32,
+}
+
+impl Pose<'_> {
+    fn pixel(&self, i: i32, j: i32) -> Option<Ink> {
+        let w = self.size;
+        if !(0..w).contains(&i) || !(0..w).contains(&j) {
+            return None;
+        }
+        let u = ((2 * i + 1) * 8 / w) as u32;
+        let a = if self.right { 15 - u } else { u };
+        let b = self.row * 16 + ((2 * j + 1) * 8 / w) as u32;
+        let [r, g, b, alpha] = self.sheet.get_pixel(a, b).0;
+        (alpha != 0).then_some([r, g, b])
+    }
+}
+
 impl Subject<'_> {
+    fn pose<'a>(&self, v: &'a Visit, t: i32) -> Option<Pose<'a>> {
+        let sheet = v
+            .art
+            .get(self.name, false)
+            .filter(|s| s.width() >= 16 && s.height() >= 16)?;
+        let row = [2, 5, 2, 8][(t / 17).rem_euclid(4) as usize] % (sheet.height() / 16);
+        Some(Pose {
+            sheet,
+            row,
+            right: self.right,
+            size: self.size,
+        })
+    }
+
+    fn cast(&self, c: &mut Canvas, v: &Visit, t: i32) {
+        let Some(pose) = self.pose(v, t) else { return };
+        let (x, y) = self.center;
+        let w = self.size;
+        let height = (w * 3 / 5).clamp(9, 12);
+        // The light shafts in current::depths slope left as they descend.
+        // Near the bed the umbra sits almost under the body. In open water
+        // it trails to the left and fades. Blend with the actual bed pixels.
+        let altitude = (BED - 6 - y - w / 3).max(0);
+        let top = BED - 6 - height / 2;
+        let opacity = if self.role == Role::Current {
+            33
+        } else {
+            (96 - altitude * 2 / 3).clamp(53, 90)
+        };
+        for j in 0..height {
+            let first = j * w / height;
+            let after = (j + 1) * w / height;
+            let h = top + j;
+            for i in 0..w {
+                let u = x - w / 2 + i - (altitude + (height - 1 - j) / 2) / 3;
+                if !(0..160).contains(&u) {
+                    continue;
+                }
+                let count = (first..after)
+                    .filter(|row| pose.pixel(i, *row).is_some())
+                    .count() as i32;
+                if count == 0 {
+                    continue;
+                }
+                let offset = ((h * 160 + u) * 4) as usize;
+                let pixel = &mut c.0.pixels[offset..offset + 3];
+                let bed = [pixel[0], pixel[1], pixel[2]];
+                let strength = opacity * count / (after - first);
+                pixel.copy_from_slice(&mix(bed, [4, 9, 24], strength, 100));
+            }
+        }
+    }
+
     fn paint(&self, c: &mut Canvas, v: &Visit, p: &Palette, t: i32) {
         let (x, y) = self.center;
         let w = self.size;
-        let Some(sheet) = v
-            .art
-            .get(self.name, false)
-            .filter(|s| s.width() >= 16 && s.height() >= 16)
-        else {
-            // If a sheet is unavailable, keep the precise point of interest
-            // visible without substituting an unrelated species.
+        let Some(pose) = self.pose(v, t) else {
             if self.role != Role::Current {
                 c.oval(x, y, 4, 4, NIGHT);
                 c.star(x, y, 3, MINT);
             }
             return;
         };
-        let row = [2, 5, 2, 8][(t / 17).rem_euclid(4) as usize] % (sheet.height() / 16);
         let top = y - w / 2;
         let left = x - w / 2;
-        let pixel = |i: i32, j: i32| -> Option<Ink> {
-            if i < 0 || j < 0 || i >= w || j >= w {
-                return None;
-            }
-            let u = ((i * 16 + 8) / w).min(15) as u32;
-            let a = if self.right { 15 - u } else { u };
-            let b = row * 16 + ((j * 16 + 8) / w).min(15) as u32;
-            let [r, g, b, alpha] = sheet.get_pixel(a, b).0;
-            (alpha != 0).then_some([r, g, b])
-        };
+        let pixel = |i, j| pose.pixel(i, j);
         let halo = match self.role {
             Role::Biting => WHITE,
             Role::Free => mix(p.foam, p.glass, 1, 3),
@@ -99,8 +159,19 @@ impl Subject<'_> {
     }
 }
 
+fn biting(line: &Line) -> Subject<'_> {
+    let (_, center, right) = position(line);
+    Subject {
+        name: &line.catch().name,
+        center,
+        right,
+        size: line.body_size(line.target) + if line.stage == Stage::Fight { 5 } else { 2 },
+        role: Role::Biting,
+    }
+}
+
 pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) {
-    if line.shadow && (32..=214).contains(&line.total) {
+    let giant = if line.shadow && (32..=214).contains(&line.total) {
         let x = if v.reduced {
             78
         } else {
@@ -111,34 +182,61 @@ pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) 
             let u = x + 26 + (i * 17 + t / 4) % 48;
             c.rect(u, y + i * 3 - 10, i + 3, 1, p.glass);
         }
-        Subject {
+        Some(Subject {
             name: "KETTLURK",
             center: (x, y),
             size: 62,
             right: false,
             role: Role::Current,
-        }
-        .paint(c, v, p, t);
-    }
+        })
+    } else {
+        None
+    };
     let busy = matches!(line.stage, Stage::Nibble | Stage::Strike | Stage::Fight);
-    for i in 0..3 {
+    let free: [Option<Subject>; 3] = std::array::from_fn(|i| {
         if (busy || line.stage == Stage::Landed) && line.target == i {
-            continue;
+            return None;
         }
         let (name, x, y, right) = line.swimmer(i);
-        let trail = if right { -1 } else { 1 };
-        for n in 0..3 {
-            let f = (t / 3 + n * 8 + i as i32 * 7) % 25;
-            bubble(c, p, x + trail * (8 + f / 2), y - f / 3 + n - 1, n == 0);
-        }
-        Subject {
+        Some(Subject {
             name,
             center: (x, y),
-            size: 16,
+            size: line.body_size(i),
             right,
             role: if busy { Role::Background } else { Role::Free },
+        })
+    });
+    // The bed receives all shadows first. Crossing fish never paint a
+    // bottom shadow over another swimmer, the rig or the strike signal.
+    if let Some(deep) = &giant {
+        deep.cast(c, v, t);
+    }
+    for (i, fish) in free.iter().enumerate() {
+        if let Some(fish) = fish {
+            fish.cast(c, v, t + 5 * i as i32);
         }
-        .paint(c, v, p, t + i as i32 * 5);
+    }
+    if busy {
+        biting(line).cast(c, v, t);
+    }
+    if let Some(deep) = giant {
+        deep.paint(c, v, p, t);
+    }
+    for (i, fish) in free.into_iter().enumerate() {
+        let Some(fish) = fish else { continue };
+        let (x, y) = fish.center;
+        let trail = if fish.right { -1 } else { 1 };
+        for n in 0..3 {
+            let f = (t / 3 + n * 8 + i as i32 * 7) % 25;
+            bubble(
+                c,
+                p,
+                x + trail * (fish.size / 2 + f / 2),
+                y - f / 3 + n - 1,
+                n == 0,
+            );
+        }
+        fish.paint(c, v, p, t + 5 * i as i32);
     }
 }
 
@@ -151,8 +249,9 @@ pub(super) fn position(line: &Line) -> ((i32, i32), (i32, i32), bool) {
         } else {
             line.surging() && !line.pull_left()
         };
+        let reach = (line.body_size(line.target) + 5) * 4 / 9;
         let mouth = (
-            (x + if right { 10 } else { -10 }).clamp(5, 154),
+            (x + if right { reach } else { -reach }).clamp(5, 154),
             (y + 1).min(98),
         );
         return (mouth, (x, y), right);
@@ -170,11 +269,12 @@ pub(super) fn position(line: &Line) -> ((i32, i32), (i32, i32), bool) {
 }
 
 pub(super) fn hooked(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) {
-    let (_, center, right) = position(line);
-    let (x, y) = center;
-    let fight = line.stage == Stage::Fight;
-    let size = if fight { 22 } else { 18 };
+    let fish = biting(line);
+    let (x, y) = fish.center;
+    let right = fish.right;
+    let size = fish.size;
     let wake = if right { -1 } else { 1 };
+    let fight = line.stage == Stage::Fight;
     let surge = fight && line.surging();
     let warning = fight && line.warning();
     for i in 0..if surge { 9 } else { 4 } {
@@ -197,14 +297,7 @@ pub(super) fn hooked(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32
             }
         }
     }
-    Subject {
-        name: &line.catch().name,
-        center,
-        size,
-        right,
-        role: Role::Biting,
-    }
-    .paint(c, v, p, t);
+    fish.paint(c, v, p, t);
     if line.stage == Stage::Strike {
         let u = (x + if right { -15 } else { 15 }).clamp(6, 153);
         let h = (y - 11).clamp(42, 89);

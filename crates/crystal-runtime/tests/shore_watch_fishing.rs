@@ -7,7 +7,7 @@ use crystal_core::random::{CrystalRandomState, ReplayDivider};
 use crystal_core::save::erase_save_game;
 use crystal_core::state::{BattleMemory, GameState};
 use crystal_core::world::encounters::TimeOfDay;
-use crystal_core::world::fishing::roll_fishing_encounter;
+use crystal_core::world::fishing::{FishingLanding, roll_fishing_encounter};
 use crystal_core::world::map::{Direction, TilePosition};
 use crystal_runtime::{CrystalRuntime, RuntimeWildEncounterOriginKey};
 
@@ -70,27 +70,36 @@ fn signed_piers_accept_the_good_rod_and_resume_a_lake_swarm_capture() -> Result<
     // Interactive fishing must recheck the exact same contact and the
     // carried item before committing the school selected in the outing.
     let mut landed = state.clone();
+    let group = data.map_fishing_group(MAP)?;
+    let roll = roll_fishing_encounter(
+        &landed, &data.fishing, group, "GOOD_ROD", landed.time.time_of_day, 0, 0,
+    )?;
+    let expected = roll.encounter.context("regional fishing slot")?;
+    let hook = FishingLanding {
+        group: roll.group.context("regional fishing group")?,
+        time: landed.time.time_of_day,
+        slot_roll: 0,
+        species: expected.species,
+        level: data.outing_fishing_level(&landed, MAP, expected.level, 0),
+    };
     ensure!(data.resolve_bag_rod_with_divider(
-        &mut landed, &pier, "GOOD_ROD", Some(0), &mut cast_trace(0, 0),
+        &mut landed, &pier, "GOOD_ROD", Some(&hook), &mut cast_trace(0, 0),
     ).is_err());
     ensure!(landed == state);
     let mut removed = state.clone();
     ensure!(removed.bag.remove_item(rod, 1).map_err(anyhow::Error::msg)?);
     let before = removed.clone();
     ensure!(data.resolve_bag_rod_with_divider(
-        &mut removed, &lower, "GOOD_ROD", Some(0), &mut cast_trace(0, 0),
+        &mut removed, &lower, "GOOD_ROD", Some(&hook), &mut cast_trace(0, 0),
     ).is_err());
     ensure!(removed == before);
-    let group = data.map_fishing_group(MAP)?;
-    let expected = roll_fishing_encounter(
-        &landed, &data.fishing, group, "GOOD_ROD", landed.time.time_of_day, 0, 0,
-    )?.encounter.context("regional fishing slot")?;
     let catch = data.resolve_bag_rod_with_divider(
-        &mut landed, &lower, "GOOD_ROD", Some(0), &mut cast_trace(0, 0),
+        &mut landed, &lower, "GOOD_ROD", Some(&hook), &mut cast_trace(0, 0),
     )?;
     let battle = catch.cast.wild_battle.context("landed fishing battle")?;
     ensure!(catch.cast.checked_water_target == TilePosition::new(19, 36));
-    ensure!(battle.enemy_pokemon.species.id == expected.species);
+    ensure!(battle.enemy_pokemon.species.id == hook.species);
+    ensure!(battle.enemy_pokemon.level == hook.level);
     ensure!(battle.battle_type == "BATTLETYPE_FISH");
     ensure!(landed.bag.quantity(rod) == 1);
     let mut ordinary = state.clone();

@@ -1,18 +1,13 @@
 //! Explicit native dialogue pages. Finished prose is never silently reflowed.
 use std::sync::OnceLock;
 
-use anyhow::{Context, Result, ensure};
-use serde::Deserialize;
+use anyhow::{Context, Result};
 use serde_json::Value;
 
 use crate::MapModule;
-use crate::grand_marais_modpack::authoring::command;
 
-#[derive(Debug, Deserialize)]
-#[serde(transparent)]
-pub(crate) struct AuthoredDialoguePage {
-    pub lines: Vec<String>,
-}
+mod pages;
+pub(crate) use pages::{AuthoredDialoguePage, compile};
 
 /// Installs a Minnesota conversation without reflowing its reviewed pages.
 pub(crate) fn install_canonical(map: &mut MapModule, label: &str) -> Result<()> {
@@ -37,38 +32,6 @@ pub(crate) fn install_canonical_trainer(map: &mut MapModule, trainer: &str) -> R
         }
     }
     Ok(())
-}
-
-pub(crate) fn compile(pages: &[AuthoredDialoguePage]) -> Result<Value> {
-    ensure!(!pages.is_empty(), "dialogue needs at least one page");
-    let mut commands = Vec::new();
-    for (page_index, page) in pages.iter().enumerate() {
-        ensure!(
-            (1..=2).contains(&page.lines.len()),
-            "native page needs one or two lines"
-        );
-        for (line_index, line) in page.lines.iter().enumerate() {
-            ensure!(
-                !line.is_empty()
-                    && line.is_ascii()
-                    && line.len() <= 18
-                    && !line
-                        .chars()
-                        .any(|c| c.is_control() || matches!(c, '"' | '<' | '>')),
-                "invalid native dialogue line: {line:?}"
-            );
-            let opcode = if line_index == 1 {
-                "line"
-            } else if page_index == 0 {
-                "text"
-            } else {
-                "para"
-            };
-            commands.push(command(opcode, &[&format!("\"{line}\"")]));
-        }
-    }
-    commands.push(command("done", &[]));
-    Ok(Value::Array(commands))
 }
 
 #[cfg(test)]
@@ -114,6 +77,7 @@ mod tests {
             &source["beacon_fair"],
             &source["beacon_places"],
             &source["beacon_trails"],
+            &source["cabin_challenge"],
         ] {
             for (map, labels) in dialogue.as_object().expect("authored dialogue maps") {
                 for (label, raw_pages) in labels.as_object().expect("dialogue labels") {

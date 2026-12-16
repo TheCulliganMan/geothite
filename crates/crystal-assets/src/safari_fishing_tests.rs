@@ -5,22 +5,31 @@ use std::collections::BTreeSet;
 use crystal_core::random::ReplayDivider;
 use crystal_core::state::BattleMemory;
 use crystal_core::systems::map_context::SpawnMemoryUpdate;
-use crystal_core::systems::safari::{self, SafariEncounterSource, SafariPhase};
+use crystal_core::systems::safari::{
+    self, SafariAction, SafariEncounterSource, SafariPhase, SafariResolution,
+};
 use crystal_core::world::encounters::TimeOfDay;
-use crystal_core::world::fishing::{FISHING_RODS, resolve_fishing_slot};
+use crystal_core::world::fishing::{
+    FISHING_RODS, FishingLanding, ROD_GOOD, resolve_fishing_slot, resolve_group_token,
+};
 use crystal_core::world::map::{Direction, TilePosition};
 
 use super::{configured, ranger_fixture};
+use crate::GameDataSet;
 use crate::safari_zone::collision;
 
-#[test]
-#[ignore = "requires CRYSTAL_SAFARI_TEST_PACK with expanded native preserve"]
-fn safari_native_rods_keep_real_bank_water_tables_and_capture_ownership() {
-    let data = configured();
+fn bank_fixture(
+    data: &GameDataSet,
+    preserve: bool,
+) -> (String, TilePosition, Direction, TilePosition) {
     let zone = data.safari_zone.as_ref().expect("config");
-    let (name, bank, facing, water) = zone
-        .maps
-        .keys()
+    let places = if preserve {
+        zone.maps.keys().map(String::as_str).collect::<Vec<_>>()
+    } else {
+        vec!["MnMilleLacs"]
+    };
+    places
+        .into_iter()
         .find_map(|name| {
             let map = &data.maps[name];
             (0..map.attributes.height as i16 * 2)
@@ -28,7 +37,7 @@ fn safari_native_rods_keep_real_bank_water_tables_and_capture_ownership() {
                     (0..map.attributes.width as i16 * 2).map(move |x| TilePosition::new(x, y))
                 })
                 .find_map(|bank| {
-                    if !collision(&data, name, bank).is_ok_and(|c| c == "FLOOR") {
+                    if !collision(data, name, bank).is_ok_and(|c| c == "FLOOR") {
                         return None;
                     }
                     [
@@ -40,15 +49,120 @@ fn safari_native_rods_keep_real_bank_water_tables_and_capture_ownership() {
                     .into_iter()
                     .find_map(|(facing, dx, dy)| {
                         let water = TilePosition::new(bank.x + dx, bank.y + dy);
-                        (collision(&data, name, water).is_ok_and(|c| c == "WATER")
-                            && zone
-                                .habitat_at(&data, name, water)
-                                .is_ok_and(|h| h.is_some()))
-                        .then(|| (name.clone(), bank, facing, water))
+                        (collision(data, name, water).is_ok_and(|c| c == "WATER")
+                            && (!preserve
+                                || zone.habitat_at(data, name, water).is_ok_and(|h| h.is_some())))
+                        .then(|| (name.to_owned(), bank, facing, water))
                     })
                 })
         })
-        .expect("native floor bank adjoining real preserve water");
+        .expect("native floor bank adjoining fishable water")
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_SAFARI_TEST_PACK with expanded Minnesota preserve"]
+fn landed_outing_stores_the_same_fish_in_both_capture_modes() -> anyhow::Result<()> {
+    let data = configured();
+    let rod_item = data.fishing.rod_items.iter()
+        .find_map(|(item, rod)| (rod == ROD_GOOD).then_some(item))
+        .expect("native Good Rod item");
+    for preserve in [false, true] {
+        let (name, bank, facing, water) = bank_fixture(&data, preserve);
+        let (mut state, mut map) = ranger_fixture(&data);
+        if preserve {
+            data.admit_safari(&mut state, &mut map, true, &BTreeSet::new())?;
+        } else {
+            assert!(state.bag.add_item(data.capture_ball_item("MASTER_BALL")?, 1).expect("Ball"));
+        }
+        data.transition_overworld_session(
+            &mut state,
+            &mut map,
+            &name,
+            bank,
+            SpawnMemoryUpdate::Preserve,
+            &BTreeSet::new(),
+        )?;
+        map.player.facing = facing;
+        data.commit_overworld_snapshot(&mut state, &map, SpawnMemoryUpdate::Preserve);
+        assert!(state.bag.add_item(data.item(rod_item)?, 1).expect("rod"));
+        let group = resolve_group_token(
+            data.map_fishing_group(&name)?,
+            Some(&state),
+            Some(&data.fishing),
+        ).expect("native fishing group");
+        let slots = &data.fishing.groups[&group].rod_tables[ROD_GOOD].slots;
+        let slot_roll = slots.last().expect("last slot").threshold;
+        let time = TimeOfDay::Day;
+        let fish = resolve_fishing_slot(&data.fishing, &group, ROD_GOOD, time, slot_roll)?;
+        let level = data.outing_fishing_level(&state, &name, fish.level, slot_roll);
+        let hook = FishingLanding { group, time, slot_roll, species: fish.species, level };
+
+        // The catch card can remain open past a time boundary. A forged
+        // level must fail atomically while a valid day catch remains valid.
+        state.time.time_of_day = TimeOfDay::Night;
+        let before = state.clone();
+        let mut divider = ReplayDivider::new([0; 512]);
+        let wrong = FishingLanding { level: 0, ..hook.clone() };
+        assert!(data.resolve_bag_rod_with_divider(
+            &mut state, &map, rod_item, Some(&wrong), &mut divider
+        ).is_err());
+        assert_eq!(state, before);
+        assert_eq!(divider.consumed(), 0);
+        let cast = data.resolve_bag_rod_with_divider(
+            &mut state, &map, rod_item, Some(&hook), &mut divider
+        )?.cast;
+        assert_eq!(cast.checked_water_target, water);
+        assert_eq!(state.time.time_of_day, TimeOfDay::Night);
+        assert_eq!(state.storage, before.storage);
+        let stored = if preserve {
+            assert!(cast.wild_battle.is_none());
+            let wild = cast.safari_encounter.expect("native Safari command");
+            assert_eq!(wild.source, SafariEncounterSource::Fishing {
+                water_tile: water,
+                rod: ROD_GOOD.to_owned(),
+                group: hook.group.clone(),
+                time_of_day: time,
+                slot_roll,
+            });
+            data.validate_saved_safari_references(&state)?;
+            // A zero capture roll exercises the real Safari Ball success path.
+            state.random_state = Default::default();
+            let result = data.resolve_safari_action(&mut state, SafariAction::Ball, &mut divider)?;
+            let SafariResolution::Caught(catch) = result.resolution else {
+                panic!("a zero Safari roll must catch the landed Pokémon");
+            };
+            assert_eq!(safari::session(&state)?.expect("permit").balls_remaining, 29);
+            *catch
+        } else {
+            assert!(cast.safari_encounter.is_none());
+            let battle = cast.wild_battle.expect("wild command");
+            assert_eq!(battle.battle_type, "BATTLETYPE_FISH");
+            assert_eq!(battle.encounter.slot_percent_roll, Some(slot_roll));
+            assert_eq!(battle.encounter.time, time);
+            let slot = battle.encounter.resolved.expect("resolved wild encounter").slot;
+            assert_eq!(slot, slots.iter().position(|s| slot_roll <= s.threshold).expect("slot"));
+            let outcome = data.throw_ball_at_active_battle_with_divider(
+                &mut state, "MASTER_BALL", &mut divider,
+            )?;
+            assert!(outcome.caught && !outcome.blocked);
+            data.complete_active_wild_capture(&mut state, &outcome, None, &mut divider)?
+                .stored.expect("real party storage")
+        };
+        assert_eq!(stored.pokemon.species.id, hook.species);
+        assert_eq!(stored.pokemon.level, hook.level);
+        assert!(state.pokedex.has_caught(&hook.species));
+        let partner = state.storage.party.pokemon[1].as_ref().expect("new partner");
+        assert_eq!(partner.species.id, hook.species);
+        assert_eq!(partner.level, hook.level);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_SAFARI_TEST_PACK with expanded native preserve"]
+fn safari_native_rods_keep_real_bank_water_tables_and_capture_ownership() {
+    let data = configured();
+    let (name, bank, facing, water) = bank_fixture(&data, true);
     for rod in FISHING_RODS {
         for time in [TimeOfDay::Day, TimeOfDay::Night] {
             let (mut state, mut map) = ranger_fixture(&data);

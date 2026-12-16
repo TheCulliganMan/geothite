@@ -4306,6 +4306,15 @@ inland winter map revisions, original cave-rock art and solid boundary checks.
 North Shore stays warm. The obsolete shore-gate and icy-coast descendants are
 retired and cannot be used for new publication.
 
+## Ryan's cabin
+
+Ryan lives just east of the Baptism River falls on Route 11. Visit before
+the League for his invitation. After your first Hall of Fame entry he offers
+an optional six-partner battle. His nonlegendary Minnesota team starts at
+levels 86–94. Beat him and the cabin guest remembers the match. You can
+challenge Ryan again by talking to him. See the
+[team and scaling rules](../planning/minnesota/playable/ryans-house.md).
+
 ## Minnesota fishing outings
 
 Bring a rod from a fishing guru, face water on foot or from a canoe,
@@ -4341,9 +4350,13 @@ the falls north of Grand Marais. It never takes the bait.
    and Sport. **A** resumes. Steady gives about two seconds to hook,
    or 2.75 seconds with the Spoon. Calm gives about three or four seconds.
    In a text client use **Select** to wait one decision after casting.
-5. On landing choose **A** to enter the usual encounter or **B** to
-   release the Pokémon. Both choices record the length and derby score.
-   Only the battle or Safari encounter can produce a capture.
+5. The hooked Pokémon’s species and level appear during the fight.
+   Its shadow follows the same pose and facing, with a longer offset
+   near the surface. **A** on the landing card starts an encounter with
+   that Pokémon even at a day or swarm change. Use a Ball to try to catch
+   it. **B** asks about releasing it, then **A** releases it or **B**
+   goes back. Both choices record length and derby score. The large
+   upstream silhouette is a story sighting and never takes the lure.
 
 From the tackle page **Select** opens personal bests by species. Press
 **A** there to read the rod guide or **Select** for Here Now. The 36

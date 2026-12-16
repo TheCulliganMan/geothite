@@ -467,6 +467,11 @@ mod interior_life;
 fn outings_art() -> anyhow::Result<()> {
     let (_, runtime, _) = interior_life::load();
     let root = runtime.materialize_runtime_files()?;
+    if std::env::var_os("CRYSTAL_CABIN_ART").is_some() {
+        let mut fixture = interior_life::fixture_at_tile(&root, &runtime, "MnRyansHouse", (5, 3));
+        ryans_house::entrance(&mut fixture)?;
+        return super::outings::previews::paint(&mut fixture.shell);
+    }
     let mut fixture = interior_life::fixture_at_tile(&root, &runtime, "MnMinneapolisCornerHome", (2, 8));
     super::outings::previews::paint(&mut fixture.shell)
 }

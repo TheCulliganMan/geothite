@@ -192,12 +192,18 @@ fn water() -> Water {
         pool: vec![
             Slot {
                 name: "KEYPOUT".into(),
+                level: 18,
+                group: "MN_TEST".into(),
+                time: crystal_core::world::encounters::TimeOfDay::Day,
                 roll: 0,
                 base: 520,
                 weight: 180,
             },
             Slot {
                 name: "CRAPPELLER".into(),
+                level: 23,
+                group: "MN_TEST".into(),
+                time: crystal_core::world::encounters::TimeOfDay::Day,
                 roll: 180,
                 base: 810,
                 weight: 76,
@@ -214,14 +220,20 @@ fn line() -> Line {
 }
 
 #[test]
-fn same_rod_still_requires_the_original_species_and_slot() {
+fn the_landed_swimmer_keeps_its_school_roll_and_adjusted_level() {
     let site = water();
-    let mut rng = fastrand::Rng::with_seed(30);
-    for _ in 0..90 {
-        let mut slot = site.choose(&mut rng, true);
-        assert!(site.still_here(&slot));
-        slot.name = "KETTLURK".into();
-        assert!(!site.still_here(&slot));
+    for seed in 0..90 {
+        let mut line = Line::new(&site, 1, Tackle::Prism, Weather::Snow, seed);
+        line.bind_levels(|level, roll| level + roll % 3);
+        for i in 0..3 {
+            line.target = i;
+            let slot = line.catch();
+            let expected = &site.pool[usize::from(slot.roll >= 180)];
+            assert_eq!(slot.name, expected.name);
+            assert_eq!(slot.name, line.swimmer(i).0);
+            assert_eq!(slot.level, expected.level + slot.roll % 3);
+            assert_eq!((&slot.group, slot.time), (&expected.group, expected.time));
+        }
     }
 }
 

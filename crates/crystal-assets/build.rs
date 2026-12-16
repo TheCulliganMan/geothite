@@ -1,4 +1,4 @@
-//! Identify original Minnesota trainer portraits without shipping the old drawings.
+//! Prepare Minnesota portrait identities and the cabin encounter for the runtime.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -7,6 +7,9 @@ use std::path::PathBuf;
 use anyhow::{Result, ensure};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+
+#[path = "src/authored_dialogue/pages.rs"]
+mod pages;
 
 #[path = "build/cast_sources.rs"]
 mod cast_sources;
@@ -55,6 +58,19 @@ fn main() -> Result<()> {
     println!("cargo:rerun-if-changed=src/cast_pixels.rs");
     let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?).join("../..");
     let out = PathBuf::from(std::env::var("OUT_DIR")?);
+    let story_path = root.join("planning/minnesota/story.json");
+    println!("cargo:rerun-if-changed={}", story_path.display());
+    println!("cargo:rerun-if-changed=src/authored_dialogue/pages.rs");
+    let story: serde_json::Value = serde_json::from_slice(&fs::read(story_path)?)?;
+    let mut cabin = story["cabin_challenge"]["MnRyansHouse"].clone();
+    cabin["MN_RYANText"] =
+        story["dialogue_overhaul"]["texts"]["MnRyansHouse"]["MN_RYANText"].clone();
+    let lines: BTreeMap<String, Vec<pages::AuthoredDialoguePage>> = serde_json::from_value(cabin)?;
+    let dialogue = lines
+        .into_iter()
+        .map(|(label, text)| Ok((label, pages::compile(&text)?)))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+    fs::write(out.join("ryan.json"), serde_json::to_vec(&dialogue)?)?;
     let npcs = root.join("planning/minnesota/npcs");
     let mut portraits = BTreeMap::new();
     for path in cast_sources::originals(&root)? {

@@ -586,6 +586,8 @@ pub use wild_challenge::{
 mod opening_battles;
 pub use opening_battles::OpeningLevels;
 mod trainer_rematches;
+#[path = "ryans_house/challenge.rs"]
+mod ryans_challenge;
 pub use modern_move_split_modpack::{
     MODERN_MOVE_SPLIT_MANIFEST_ID, build_modern_move_split_modpack,
 };

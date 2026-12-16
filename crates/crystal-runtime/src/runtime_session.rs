@@ -190,7 +190,7 @@ impl RuntimeOverworldSession {
         &mut self,
         runtime: &CrystalRuntime,
         item_id: &str,
-        landed_slot: Option<u8>,
+        landing: Option<crystal_core::world::fishing::FishingLanding>,
     ) -> Result<RecordedRuntimeMutation> {
         let mut state = self.state.clone();
         let overworld = self.overworld.clone();
@@ -200,7 +200,7 @@ impl RuntimeOverworldSession {
             &mut state,
             &overworld,
             item_id,
-            landed_slot,
+            landing.as_ref(),
             &mut recording,
         )?;
         let divider_trace = RuntimeDividerTrace::new(recording.samples().iter().copied());
@@ -212,7 +212,7 @@ impl RuntimeOverworldSession {
         Ok(RecordedRuntimeMutation {
             command: RuntimeMutationCommand::UseBagFishingRodInField(RuntimeFishingItemCommand {
                 item_id: item_id.to_string(),
-                landed_slot,
+                landing,
                 divider_trace,
             }),
             state,

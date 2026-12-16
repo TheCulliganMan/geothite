@@ -57,6 +57,37 @@ fn portrait(shell: &BevyRuntimeShell, species: &str, side: &str) -> Result<RgbaI
         .context("Battle portrait")
 }
 
+// Stage only the terrain and combatants. Read the roster through the same
+// scripted encounter as the room, without walking a save through the League.
+fn falls(gallery: &Gallery, shell: &BevyRuntimeShell) -> Result<()> {
+    let start = shell.shell.snapshot()?.battle.context("Ryan's entrance")?;
+    anyhow::ensure!(
+        start.trainer_portrait.as_deref() == Some("mn_cabin_ryan") && start.enemy_party.len() == 6,
+        "expected Ryan and the entire cabin team"
+    );
+    let back = portrait(shell, "voyagear", "back")?;
+    let ryan = duel::ryan_portrait(&shell.asset_root)?;
+    let show = |tag: &str, cue: &str, front: &RgbaImage, count: u32| {
+        gallery.write(
+            tag,
+            (0..count)
+                .map(|i| duel::with_portraits(cue, i * 2, &back, front).into_raw())
+                .collect(),
+        )
+    };
+    show("ryan-vs", "ryan-vs", &ryan, 78)?;
+    for mon in &start.enemy_party {
+        let id = mon.species.id.to_ascii_lowercase();
+        let front = portrait(shell, &id, "front")?;
+        let name = format!("ryan-{id}-{}", mon.level);
+        show(&name, "MnRyansHouse", &front, 56)?;
+    }
+    let ace = start.enemy_party.last().context("Ryan's ace")?;
+    let front = portrait(shell, &ace.species.id, "front")?;
+    show("ryan-strike", "ryan-strike", &front, 55)?;
+    show("ryan-result", "ryan-result", &ryan, 54)
+}
+
 pub(in crate::bevy_shell) fn paint(shell: &mut BevyRuntimeShell) -> Result<()> {
     let gallery = Gallery(
         std::env::var_os("CRYSTAL_OUTINGS_ART")
@@ -64,14 +95,20 @@ pub(in crate::bevy_shell) fn paint(shell: &mut BevyRuntimeShell) -> Result<()> {
             .into(),
     );
     std::fs::create_dir_all(&gallery.0)?;
+    if std::env::var_os("CRYSTAL_CABIN_ART").is_some() {
+        return falls(&gallery, shell);
+    }
     if std::env::var_os("CRYSTAL_ROD_ART").is_some() {
+        for (name, frames) in angling::previews(&shell.asset_root) {
+            gallery.write(name, frames)?;
+        }
+        if std::env::var_os("CRYSTAL_OUTINGS_SCHOOLS_ONLY").is_some() {
+            return Ok(());
+        }
         for (name, frame) in angling::field_guide(shell) {
             gallery.write(&name, vec![frame])?;
         }
-        for (name, frames) in angling::previews(&shell.asset_root)
-            .into_iter()
-            .chain(casino::pace_previews())
-        {
+        for (name, frames) in casino::pace_previews() {
             gallery.write(name, frames)?;
         }
         return Ok(());

@@ -20,6 +20,7 @@ fn face(name: &str) -> Option<Face> {
     // Eye centers and common eye line, mouth center, two registration
     // points, then complexion. Avrin's profile shows only one eye.
     let (eyes, mouth, cheek, outline, skin) = match name {
+        "RYAN" => ((21, 27, 15), (24, 19), (28, 17), (22, 19), [255, 190, 129]),
         "VAREL" => ((19, 25, 13), (21, 16), (20, 15), (21, 16), [255, 193, 141]),
         "TORVEN" => ((27, 33, 11), (31, 14), (29, 11), (29, 15), [255, 176, 122]),
         "AVRIN" => ((28, 28, 14), (27, 18), (26, 16), (25, 18), [212, 128, 74]),
@@ -65,7 +66,9 @@ fn smile_eyes(actor: &mut Panel, name: &str, face: &Face) {
             actor.rect(28, 13, 4, 3, face.skin);
         }
         "VAREL" => actor.rect(23, 13, 4, 3, face.skin),
-        "SIVREN" | "HALDEN" | "REED" | "CASEY" => actor.rect(b - 1, y, 4, 2, face.skin),
+        "SIVREN" | "HALDEN" | "REED" | "CASEY" | "RYAN" => {
+            actor.rect(b - 1, y, 4, 2, face.skin);
+        }
         _ => {}
     }
     for x in [a, b] {
@@ -83,6 +86,14 @@ fn expression(actor: &mut Panel, name: &str, face: &Face, reaction: Reaction) {
     let (x, y) = face.mouth;
     let (left, right, eye) = face.eyes;
     let base = face.beard.unwrap_or(face.skin);
+    if name == "RYAN" {
+        // The battle pose has an upturned smile and heavy angled eyebrows.
+        actor.rect(x + 3, y - 1, 1, 1, base);
+        if reaction != Reaction::Resolve {
+            actor.rect(left - 1, eye - 2, 3, 2, base);
+            actor.rect(right, eye - 2, 3, 2, base);
+        }
+    }
     let lips = match reaction {
         Reaction::Warm => {
             smile_eyes(actor, name, face);

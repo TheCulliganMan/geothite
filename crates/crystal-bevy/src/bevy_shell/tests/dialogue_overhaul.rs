@@ -40,7 +40,7 @@ fn enter(c: &mut VisibleShellController, button: GameButton, map: &str) {
     panic!("did not enter {map}");
 }
 
-fn answer(c: &mut VisibleShellController, yes: bool) {
+pub(super) fn answer(c: &mut VisibleShellController, yes: bool) {
     for _ in 0..48 {
         let snapshot = c.snapshot().expect("question");
         // The controller snapshot projects only the current text page. The
@@ -75,7 +75,7 @@ fn answer(c: &mut VisibleShellController, yes: bool) {
         }
         press(c, GameButton::A);
     }
-    panic!("no choice after starter picture");
+    panic!("dialogue never reached a yes/no prompt");
 }
 
 /// Begin directly beside each ball with an empty party. The partner's

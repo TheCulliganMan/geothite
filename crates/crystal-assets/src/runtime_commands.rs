@@ -1628,10 +1628,10 @@ pub struct RuntimeFishingCommand {
 #[serde(deny_unknown_fields)]
 pub struct RuntimeFishingItemCommand {
     pub item_id: String,
-    /// The rod-table roll hooked in the Minnesota outing, if played.
+    /// The frozen rod-table entry hooked in the Minnesota outing, if played.
     /// Classic casts keep the recorded divider-driven bite and slot draws.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub landed_slot: Option<u8>,
+    pub landing: Option<crystal_core::world::fishing::FishingLanding>,
     pub divider_trace: RuntimeDividerTrace,
 }
 

@@ -229,8 +229,19 @@ impl Illustration {
             .take(page + 1)
             .filter_map(|line| line.trim_start().split_once(':').map(|(who, _)| who))
             .last()?;
-        if let Some(&(speaker, id)) = portrait::CAST.iter().find(|(who, _)| who.eq_ignore_ascii_case(name.trim())) {
-            let current = pages.split('\u{1e}').nth(page).unwrap_or_default();
+        let current = pages.split('\u{1e}').nth(page).unwrap_or_default();
+        if map == "MnRyansHouse" && name.trim().eq_ignore_ascii_case("RYAN") {
+            let reaction = match (label, page) {
+                ("MnRyanChampionText", 0 | 4 | 5) => Reaction::Resolve,
+                ("MnRyanAfterText", 3) => Reaction::Warm,
+                _ => Reaction::for_page(current, label),
+            };
+            return Some(Self::Visitor("RYAN", super::CABIN_RYAN, reaction));
+        }
+        if let Some(&(speaker, id)) = portrait::CAST
+            .iter()
+            .find(|(who, _)| who.eq_ignore_ascii_case(name.trim()))
+        {
             let reaction = Reaction::for_page(current, label);
             return Some(Self::Visitor(speaker, id, reaction));
         }

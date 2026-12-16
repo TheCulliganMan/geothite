@@ -31,11 +31,11 @@ fn talk_script_label(map: &str, trainer: &str, original: &str) -> String {
     format!("{TALK_PREFIX}{map}_{trainer}_{original}")
 }
 
-fn win_key(map: &str, trainer: &str) -> String {
+pub(crate) fn win_key(map: &str, trainer: &str) -> String {
     format!("GEOTHITE_TRAINER_WON_{map}_{trainer}")
 }
 
-fn command(name: &str, args: &[&str]) -> Value {
+pub(crate) fn command(name: &str, args: &[&str]) -> Value {
     json!({"command": name, "args": args})
 }
 
@@ -224,7 +224,7 @@ impl GameDataSet {
         map: &str,
         trainer: &str,
     ) {
-        if self.trainer_rematches {
+        if self.trainer_rematches || trainer == crate::ryans_challenge::TRAINER {
             // Script memory is persisted in ordinary saves, like the PvE counters.
             state
                 .script_runtime
@@ -385,16 +385,18 @@ impl GameDataSet {
         if request.trainer_id.starts_with("MN_JOSIE_") {
             self.adapt_friend_team(&mut team, &state.storage.party)?;
         }
-        Ok(TrainerBattleStartStatus::Started(
-            trainer_battle_start_from_trainer(
-                &team,
-                &self.pokemon,
-                &self.learnsets,
-                &self.moves,
-                &self.growth_rates,
-                request,
-            )?,
-        ))
+        let mut start = trainer_battle_start_from_trainer(
+            &team,
+            &self.pokemon,
+            &self.learnsets,
+            &self.moves,
+            &self.growth_rates,
+            request,
+        )?;
+        if start.trainer_id == crate::ryans_challenge::TRAINER {
+            crate::ryans_challenge::apply_training(&mut start);
+        }
+        Ok(TrainerBattleStartStatus::Started(start))
     }
 
     fn scaled_trainer_level(&self, state: &GameState, trainer: &Trainer) -> Result<u8> {
@@ -447,6 +449,15 @@ impl GameDataSet {
             .max()
             .context("empty trainer team")?;
         ensure!((authored_ace..=100).contains(&ace), "invalid rematch level");
+        if trainer.trainer_id == crate::ryans_challenge::TRAINER {
+            // Learned level-up moves must never evict Ryan's coverage, support
+            // or priority moves, even against a collection with a level 100.
+            let mut team = trainer.clone();
+            for partner in &mut team.party {
+                partner.level += ace - authored_ace;
+            }
+            return Ok(team);
+        }
         let original = crate::materialize_trainer_party(
             trainer,
             &self.pokemon,

@@ -109,8 +109,10 @@ against a run as prompted and tap **B** to ease tension. **Down** loosens
 the drag and **Up** tightens it. **Start** pauses the fight. Use **Left/Right**
 to pick Calm, Steady or Sport and **A** to resume. In text mode **Select**
 waits after casting.
-Once landed, **A** starts the regular encounter and **B** releases the
-Pokémon. Both count for records. Catching still requires the encounter.
+Once landed, **A** starts a catch attempt with the species and level you
+reeled in, even if the time of day changes. Use a Ball in the encounter.
+**B** asks whether to release it. **A** confirms and **B** returns to the
+landing card. Both choices count for records.
 
 On the tackle page use **Select** for personal bests or **Start** for the
 weekly derby. Each rod has its own local rivals, refreshed on Sunday.

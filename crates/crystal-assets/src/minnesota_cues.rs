@@ -76,7 +76,9 @@ impl GameDataSet {
     ) -> Option<&'static str> {
         let theme = match class {
             "CHAMPION" | "RED" => "MUSIC_MN_NORTH_STAR",
-            _ if id == "MN_CHAMPION" => "MUSIC_MN_NORTH_STAR",
+            _ if matches!(id, "MN_CHAMPION" | crate::ryans_challenge::TRAINER) => {
+                "MUSIC_MN_NORTH_STAR"
+            }
             "MN_ELITE_FERN" | "MN_ELITE_FLINT" | "MN_ELITE_VEIL" | "MN_ELITE_HALDEN" => {
                 "MUSIC_MN_FOUR_FRONTS"
             }

@@ -3,6 +3,7 @@
 mod behavior;
 
 use crystal_core::northstar::weather::{Region, Sky};
+use crystal_core::world::encounters::TimeOfDay;
 use crystal_core::world::fishing::{
     FISHING_RODS, FishingError, resolve_fishing_slot, resolve_group_token,
 };
@@ -95,18 +96,21 @@ impl Rod {
             else {
                 continue;
             };
-            let name = encounter.species;
-            if name == "KETTLURK" || !data.minnesota_dex_members().any(|id| id == name) {
+            let species = encounter.species;
+            if species == "KETTLURK" || !data.minnesota_dex_members().any(|id| id == species) {
                 continue;
             }
             // Dex heights are packed feet and inches. Keep the authored size
             // as a species baseline so a tiny partner can still win a derby.
-            let base = data.pokedex_entries.get(&name).map_or(400, |p| {
+            let base = data.pokedex_entries.get(&species).map_or(400, |p| {
                 let digits = u32::from(p.height_digits);
                 ((digits / 100 * 12 + digits % 100) * 254 / 10).clamp(50, 20_000) as u16
             });
             pool.push(Slot {
-                name,
+                name: species,
+                group: name.clone(),
+                level: encounter.level,
+                time: state.time.time_of_day,
                 roll,
                 weight,
                 base,
@@ -135,6 +139,9 @@ impl Rod {
 #[derive(Clone)]
 pub(super) struct Slot {
     pub(super) name: String,
+    pub(super) group: String,
+    pub(super) time: TimeOfDay,
+    pub(super) level: u8,
     pub(super) roll: u8,
     pub(super) weight: u16,
     pub(super) base: u16,
@@ -216,13 +223,5 @@ impl Water {
             roll -= weight(slot);
         }
         unreachable!("nonempty weighted school")
-    }
-
-    pub(super) fn still_here(&self, slot: &Slot) -> bool {
-        self.pool.iter().any(|offered| {
-            offered.name == slot.name
-                && slot.roll >= offered.roll
-                && u16::from(slot.roll - offered.roll) < offered.weight
-        })
     }
 }

@@ -8,10 +8,10 @@ use crystal_core::northstar::weather::Sky;
 use crystal_core::world::encounters::TimeOfDay;
 use crystal_runtime::RuntimeShellSnapshot;
 
-use super::atmosphere;
 use super::duel::{Duel, Entrance};
 use super::spotlight::Strike;
 use super::{Landscape, Scene, Shore, cave_pixels, geology, halls};
+use super::{atmosphere, baptism};
 use crate::bevy_shell::{BattleScene, BevyRuntimeShell, double_motion, northstar_opening};
 
 pub(super) enum Setting {
@@ -25,6 +25,7 @@ pub(super) enum Setting {
         far: Shore,
     },
     Hall(String),
+    Porch,
     Cavern(cave_pixels::Style),
     Tunnel,
 }
@@ -34,6 +35,7 @@ impl Setting {
         let mut falling_snow = false;
         let mut shower = false;
         match self {
+            Self::Porch => baptism::paint(scene, doubles),
             Self::Cavern(style) => {
                 geology::draw(scene, *style, doubles);
                 atmosphere::underground(scene, geology::pool(*style));
@@ -208,7 +210,7 @@ impl Stage {
                     duel.paint(&mut s, cue);
                 }
             }
-            Cue::Move(strike) => strike.paint(&mut s),
+            Cue::Move(strike) => strike.paint(&mut s, matches!(self.setting, Setting::Porch)),
         }
         s.0.into_flattened()
     }

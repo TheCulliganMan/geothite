@@ -2,7 +2,9 @@
 //! Leave the roster strips at y=9..23 and y=73..87 and the portrait bounds
 //! uncovered. Every cue reads an existing transition or text fence.
 use super::{Ink, Scene, WIDTH};
-use crate::bevy_shell::{BevyRuntimeShell, RuntimeBattleKind, northstar_lcd, visible_trainer_result_frame};
+use crate::bevy_shell::{
+    BevyRuntimeShell, RuntimeBattleKind, northstar_lcd, visible_trainer_result_frame,
+};
 use crystal_runtime::RuntimeShellSnapshot;
 
 const NAVY: Ink = 0x12162d;
@@ -23,9 +25,21 @@ impl Entrance {
             return (!reduced).then_some(Self::Slide(frame));
         }
         if let Some(frame) = visible_trainer_result_frame(shell) {
-            let won = shell.shell.session().state().storage.party.pokemon.iter()
-                .flatten().any(|pokemon| pokemon.hp > 0 && !pokemon.is_egg && pokemon.species.id != "EGG");
-            return Some(Self::Return { frame, won, still: reduced });
+            let won = shell
+                .shell
+                .session()
+                .state()
+                .storage
+                .party
+                .pokemon
+                .iter()
+                .flatten()
+                .any(|pokemon| pokemon.hp > 0 && !pokemon.is_egg && pokemon.species.id != "EGG");
+            return Some(Self::Return {
+                frame,
+                won,
+                still: reduced,
+            });
         }
         (shell.battle_entry_messages_remaining >= 3
             && shell.visible_trainer_exit_animation.is_none()
@@ -41,43 +55,101 @@ pub(super) struct Duel {
     ink: Ink,
     crest: [u16; 11],
     featured: bool,
+    north_star: bool,
 }
 
-const STAR: [u16; 11] = [32,32,112,112,508,2047,508,112,112,32,32];
+const STAR: [u16; 11] = [32, 32, 112, 112, 508, 2047, 508, 112, 112, 32, 32];
 
 impl Duel {
     pub(super) fn from_snapshot(snapshot: &RuntimeShellSnapshot) -> Option<Self> {
-        let RuntimeBattleKind::Trainer { trainer_name, trainer_class, trainer_id, .. } =
-            &snapshot.battle.as_ref()?.kind else { return None };
-        Some(Self::new(trainer_class, trainer_id, trainer_name, &snapshot.trainer.player_name))
+        let RuntimeBattleKind::Trainer {
+            trainer_name,
+            trainer_class,
+            trainer_id,
+            ..
+        } = &snapshot.battle.as_ref()?.kind
+        else {
+            return None;
+        };
+        Some(Self::new(
+            trainer_class,
+            trainer_id,
+            trainer_name,
+            &snapshot.trainer.player_name,
+        ))
     }
 
     pub(super) fn new(class: &str, id: &str, name: &str, player: &str) -> Self {
         // Small enamel symbols echo the hall's own architecture. Their
         // silhouettes stay distinct even when the screen is desaturated.
         let gym = match class {
-            "MN_LEADER_VAREL" => Some((0xff706f, [0,396,990,2047,2047,1022,508,248,112,32,0])),
-            "MN_LEADER_TORVEN" => Some((0xf89747, [0,16,56,636,766,2047,1775,1022,508,0,0])),
-            "MN_LEADER_AVRIN" => Some((0xffcd3e, [8,24,56,112,224,1022,28,56,112,96,64])),
-            "MN_LEADER_BRANNIC" => Some((0x95c6ee, [32,112,248,508,1022,0,2047,682,682,682,2047])),
-            "MN_LEADER_SAVEN" => Some((0x83e9ea, [0,6,15,9,3,2046,0,1016,12,44,24])),
-            "MN_LEADER_SIVREN" => Some((0x5cd6ff, [32,112,248,248,508,1022,766,894,510,252,120])),
-            "MN_LEADER_ORLIS" => Some((0xb6e668, [32,112,248,112,248,508,248,508,1022,32,112])),
-            "MN_LEADER_NOREK" => Some((0x83f4f8, [32,682,372,248,112,2047,112,248,372,682,32])),
+            "MN_LEADER_VAREL" => Some((
+                0xff706f,
+                [0, 396, 990, 2047, 2047, 1022, 508, 248, 112, 32, 0],
+            )),
+            "MN_LEADER_TORVEN" => {
+                Some((0xf89747, [0, 16, 56, 636, 766, 2047, 1775, 1022, 508, 0, 0]))
+            }
+            "MN_LEADER_AVRIN" => Some((0xffcd3e, [8, 24, 56, 112, 224, 1022, 28, 56, 112, 96, 64])),
+            "MN_LEADER_BRANNIC" => Some((
+                0x95c6ee,
+                [32, 112, 248, 508, 1022, 0, 2047, 682, 682, 682, 2047],
+            )),
+            "MN_LEADER_SAVEN" => Some((0x83e9ea, [0, 6, 15, 9, 3, 2046, 0, 1016, 12, 44, 24])),
+            "MN_LEADER_SIVREN" => Some((
+                0x5cd6ff,
+                [32, 112, 248, 248, 508, 1022, 766, 894, 510, 252, 120],
+            )),
+            "MN_LEADER_ORLIS" => Some((
+                0xb6e668,
+                [32, 112, 248, 112, 248, 508, 248, 508, 1022, 32, 112],
+            )),
+            "MN_LEADER_NOREK" => Some((
+                0x83f4f8,
+                [32, 682, 372, 248, 112, 2047, 112, 248, 372, 682, 32],
+            )),
             _ => None,
         };
-        let (title, ink, crest, featured) = if let Some((ink, crest)) = gym {
+        let north_star = id == super::baptism::FINAL;
+        let (title, ink, crest, featured) = if north_star {
+            (
+                "NORTH STAR",
+                0x73ffdb,
+                [32, 546, 292, 168, 112, 2047, 112, 168, 292, 546, 32],
+                true,
+            )
+        } else if let Some((ink, crest)) = gym {
             ("GYM LEADER", ink, crest, true)
         } else if id == "MN_CHAMPION" || class == "CHAMPION" {
-            ("CHAMPION", BRASS, [0,32,1057,1651,2047,1022,942,1022,0,1022,0], true)
+            (
+                "CHAMPION",
+                BRASS,
+                [0, 32, 1057, 1651, 2047, 1022, 942, 1022, 0, 1022, 0],
+                true,
+            )
         } else if class.starts_with("MN_ELITE_") {
-            ("ELITE FOUR", 0xd6a5ff, [32,112,112,32,396,990,396,32,112,112,32], true)
+            (
+                "ELITE FOUR",
+                0xd6a5ff,
+                [32, 112, 112, 32, 396, 990, 396, 32, 112, 112, 32],
+                true,
+            )
         } else if id.starts_with("MN_JOSIE_") {
-            ("FRIEND", MINT, [0,112,248,2047,1823,1647,1647,1823,2047,0,0], true)
+            (
+                "FRIEND",
+                MINT,
+                [0, 112, 248, 2047, 1823, 1647, 1647, 1823, 2047, 0, 0],
+                true,
+            )
         } else if class.starts_with("MN_RIVAL_") || class.starts_with("RIVAL") {
             ("RIVAL", 0xf58268, STAR, true)
         } else {
-            ("TRAINER", 0x94d2ff, [0,248,508,1022,910,32,910,1022,508,248,0], false)
+            (
+                "TRAINER",
+                0x94d2ff,
+                [0, 248, 508, 1022, 910, 32, 910, 1022, 508, 248, 0],
+                false,
+            )
         };
         Self {
             name: caption(name),
@@ -86,6 +158,7 @@ impl Duel {
             ink,
             crest,
             featured,
+            north_star,
         }
     }
 
@@ -162,7 +235,16 @@ impl Duel {
         for i in 0..22 {
             let w = 89 - i / 3;
             s.span(x, y + i, w + 2, NAVY);
-            s.span(x, y + i, w, if i == 0 || i == 21 { self.ink } else { 0x202944 });
+            s.span(
+                x,
+                y + i,
+                w,
+                if i == 0 || i == 21 {
+                    self.ink
+                } else {
+                    0x202944
+                },
+            );
             s.span(x + w - 1, y + i, 2, self.ink);
         }
         for (r, color) in [(10, NAVY), (9, self.ink), (8, 0x614060), (7, NAVY)] {
@@ -171,7 +253,12 @@ impl Duel {
         for (dy, bits) in self.crest.iter().enumerate() {
             for dx in 0..11 {
                 if bits & (1 << dx) != 0 {
-                    s.span(x + 16 - dx, y + 5 + dy as i32, 1, if dy < 4 { PAPER } else { self.ink });
+                    s.span(
+                        x + 16 - dx,
+                        y + 5 + dy as i32,
+                        1,
+                        if dy < 4 { PAPER } else { self.ink },
+                    );
                 }
             }
         }
@@ -181,6 +268,25 @@ impl Duel {
 
     fn confetti(&self, s: &mut Scene, frame: i32) {
         let t = s.1;
+        if self.north_star {
+            // Reflected light rises from the pool through the falls as
+            // the opponent returns. The dialogue stays on its own layer.
+            for i in 0..26 {
+                let age = (i * 13 + t) % 51;
+                if age > frame {
+                    continue;
+                }
+                let x = 7 + i * 29 % 91 + s.drift(i);
+                let y = 83 - age;
+                let color = if i % 3 == 0 { BRASS } else { self.ink };
+                if (16..=22).contains(&age) {
+                    s.glint(x, y, 2 - (age - 19).abs() / 2, color);
+                } else {
+                    s.span(x, y, 1, color);
+                }
+            }
+            return;
+        }
         let count = if self.featured { 40 } else { 14 };
         for i in 0..count {
             let age = (i * 19 + t) % 72;

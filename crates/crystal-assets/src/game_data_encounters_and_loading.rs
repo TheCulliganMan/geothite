@@ -90,12 +90,28 @@ impl GameDataSet {
         Ok(target)
     }
 
+    /// Level shown for a hooked outing slot. The preserve keeps the native
+    /// level. Elsewhere this mirrors a successful rod cast with bite roll 0.
+    pub fn outing_fishing_level(
+        &self,
+        state: &GameState,
+        map: &str,
+        authored: u8,
+        slot_roll: u8,
+    ) -> u8 {
+        if matches!(crystal_core::systems::safari::session(state), Ok(Some(_))) {
+            authored
+        } else {
+            self.ordinary_challenge_level(state, map, authored, slot_roll, 0)
+        }
+    }
+
     fn resolve_rod_cast<S>(
         &self,
         state: &mut GameState,
         session: &OverworldSession,
         rod: &str,
-        landed_slot: Option<u8>,
+        landing: Option<&crystal_core::world::fishing::FishingLanding>,
         divider: &mut S,
     ) -> Result<FishingCastOutcome>
     where
@@ -107,24 +123,32 @@ impl GameDataSet {
         let mut next_state = state.clone();
         let map_name = session.map.name.clone();
         let group = self.map_fishing_group(&map_name)?;
-        let time_of_day = next_state.time.time_of_day;
+        let time_of_day = landing.map_or(next_state.time.time_of_day, |fish| fish.time);
         let mut rng = CrystalRandom::new(next_state.random_state, divider);
-        let rolled = if let Some(slot_roll) = landed_slot {
-            // The player earned a bite by landing the hook. Resolve only the
-            // slot from the current rod table. No species or level is accepted
-            // from the renderer, and battle generation still uses its own RNG.
-            use crystal_core::world::fishing::{ExactFishingSession, do_fishing};
+        let rolled = if let Some(fish) = landing {
             anyhow::ensure!(map_name.starts_with("Mn"), "the fishing outing is Minnesota only");
-            let session = do_fishing(
-                &mut next_state, &self.fishing, group, rod, time_of_day, 0, slot_roll,
+            let hooked = crystal_core::world::fishing::land_fishing_slot(
+                &mut next_state,
+                &self.fishing,
+                group.context("no fishing at this map")?,
+                rod,
+                fish,
             )?;
-            let catch = session.outcome.encounter.as_ref().context("no catch at this water")?;
+            let catch = hooked.session.outcome.encounter.as_ref().context("no catch at this water")?;
             anyhow::ensure!(
                 catch.species != "KETTLURK" && self.minnesota_dex_members()
                     .any(|id| id == catch.species),
                 "invalid outing catch"
             );
-            ExactFishingSession { session, bite_roll: 0, slot_roll: Some(slot_roll) }
+            anyhow::ensure!(
+                self.outing_fishing_level(state, &map_name, catch.level, fish.slot_roll) == fish.level,
+                "hooked level disagrees with the rod table and campaign"
+            );
+            anyhow::ensure!(
+                safari_active.is_some() || first_available_battle_party_index(state).is_some(),
+                "no healthy partner for a fishing battle"
+            );
+            hooked
         } else {
             core_do_fishing_exact(
                 &mut next_state, &self.fishing, group, rod, time_of_day, &mut rng,
@@ -138,7 +162,7 @@ impl GameDataSet {
             .saturating_add(fishing_session.bite_delay_frames);
         let bite = fishing_bite(&mut next_state, &mut fishing_session, bite_frame);
         let mut safari_encounter = None;
-        let wild_battle = if bite == Some(true) {
+        let mut wild_battle = if bite == Some(true) {
             fishing_battle_trigger(&mut next_state);
             if let Some(encounter) = fishing_session.outcome.encounter.clone() {
                 if safari_active.is_some() {
@@ -147,6 +171,7 @@ impl GameDataSet {
                             &mut next_state,
                             session,
                             &fishing_session,
+                            time_of_day,
                             rolled
                                 .slot_roll
                                 .context("Safari bite is missing its native slot roll")?,
@@ -177,6 +202,27 @@ impl GameDataSet {
         } else {
             None
         };
+        if let Some(fish) = landing {
+            // Validate the actual Pokémon before publishing the encounter.
+            // The battle roll also retains the precise rod-table index, even
+            // if two slots at different levels have the same species.
+            let caught = match (&mut wild_battle, &safari_encounter) {
+                (Some(battle), None) => {
+                    let slot = self.fishing.groups.get(&fish.group)
+                        .and_then(|group| group.rod_tables.get(rod))
+                        .and_then(|table| table.slots.iter().position(|s| fish.slot_roll <= s.threshold))
+                        .context("missing rod slot for the hooked fish")?;
+                    battle.encounter.resolved.as_mut().context("missing fishing battle slot")?.slot = slot;
+                    &battle.enemy_pokemon
+                }
+                (None, Some(wild)) => &wild.pokemon,
+                _ => anyhow::bail!("a landed fish must start exactly one encounter"),
+            };
+            anyhow::ensure!(
+                caught.species.id == fish.species && caught.level == fish.level,
+                "the encounter changed the hooked Pokémon"
+            );
+        }
         next_state.random_state = rng.state();
         *state = next_state;
         Ok(FishingCastOutcome {
@@ -212,7 +258,7 @@ impl GameDataSet {
         state: &mut GameState,
         session: &OverworldSession,
         item_id: &str,
-        landed_slot: Option<u8>,
+        landing: Option<&crystal_core::world::fishing::FishingLanding>,
         divider: &mut S,
     ) -> Result<FishingRodItemUseOutcome>
     where
@@ -222,7 +268,7 @@ impl GameDataSet {
         self.require_no_active_battle(state, "field fishing rod item")?;
         let rod = self.field_fishing_rod(state, item_id)?;
         let mut next_state = state.clone();
-        let cast = self.resolve_rod_cast(&mut next_state, session, &rod, landed_slot, divider)?;
+        let cast = self.resolve_rod_cast(&mut next_state, session, &rod, landing, divider)?;
         let cast_state_checksum =
             game_state_checksum(&next_state).context("checksum field fishing rod cast")?;
         let item_use = self.use_bag_item(&mut next_state, item_id, ItemUseContext::Field)?;
@@ -3325,7 +3371,13 @@ impl GameDataSet {
         state: &crystal_core::state::GameState,
         request: TrainerBattleRequest,
     ) -> Result<TrainerBattleStartStatus> {
+        if request.trainer_id == crate::ryans_challenge::TRAINER
+            && !crate::ryans_challenge::unlocked(state)
+        {
+            anyhow::bail!("Ryan only battles Hall of Fame trainers");
+        }
         if self.uses_scaled_trainer(&request.source_script, &request.trainer_id)
+            || request.trainer_id == crate::ryans_challenge::TRAINER
             || request.trainer_id.starts_with("MN_JOSIE_")
             || self.opening_battle(&request.trainer_id).is_some()
         {

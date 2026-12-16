@@ -18852,6 +18852,56 @@
       ]
     ]
   },
+  "cabin_challenge": {
+    "MnRyansHouse": {
+      "MnRyanChampionText": [
+        ["RYAN: CHAMPION."],
+        ["Try calling out a", "move over those"],
+        ["falls. Go on.", "Give it a shot."],
+        ["..."],
+        ["My six watch my", "boots instead."],
+        ["Even my lead is", "at least Lv. 86."],
+        ["Ready to battle?"]
+      ],
+      "MnRyanReturnText": [
+        ["RYAN: You again!"],
+        ["I had to teach", "them a new step."],
+        ["All six are here.", "Another round?"]
+      ],
+      "MnRyanHeelText": [
+        ["RYAN taps his", "heel twice."],
+        ["Six heads turn."]
+      ],
+      "MnRyanWaitText": [
+        ["RYAN: Take your", "time."],
+        ["I'll be fishing", "below the falls."],
+        ["Need a SUPER ROD?", "PINE COUNTRY RD,"],
+        ["south of BRAINERD.", "House above the"],
+        ["lake deck."]
+      ],
+      "MnRyanWonText": [
+        ["RYAN: ..."],
+        ["You moved before", "my heel hit."],
+        ["You beat all six."]
+      ],
+      "MnRyanLostText": [
+        ["RYAN: You nearly", "had the rhythm."],
+        ["Come back. We'll", "go again."]
+      ],
+      "MnRyanAfterText": [
+        ["RYAN: Hear that?"],
+        ["For a second I", "couldn't hear"],
+        ["the river at all."],
+        ["Come back when", "you want a fight."]
+      ],
+      "MnRyanWitnessText": [
+        ["For years I've", "watched RYAN fish"],
+        ["in those boots."],
+        ["That's the first", "time I've seen"],
+        ["him miss a step."]
+      ]
+    }
+  },
   "dialogue_overhaul": {
     "schema_version": 1,
     "id": "northstar-dialogue-overhaul-v1",
@@ -55021,8 +55071,16 @@
             "BAPTISM RIVER?"
           ],
           [
-            "I fish below",
-            "the falls."
+            "I train my six",
+            "below the falls."
+          ],
+          [
+            "Beat the POKEMON",
+            "LEAGUE. Come back."
+          ],
+          [
+            "I'll battle you",
+            "right here."
           ],
           [
             "Need a SUPER ROD?",

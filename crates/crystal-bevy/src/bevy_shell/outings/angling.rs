@@ -13,7 +13,7 @@ pub(in crate::bevy_shell) use tests::{field_guide, previews};
 use anyhow::Result;
 use crystal_core::input::GameButton;
 
-use super::super::{BevyRuntimeShell, land_visible_angler_catch};
+use super::super::{BevyRuntimeShell, angler_capture_blocker, land_visible_angler_catch};
 use super::{Action, Canvas, Page, Visit, cycle, notice};
 use derby::ResultCard;
 use line::{Event, Line, Pace, Stage, Tackle};
@@ -27,6 +27,7 @@ enum View {
     Derby,
     Log,
     Fishing,
+    Release,
 }
 
 pub(super) struct Fishing {
@@ -115,6 +116,14 @@ impl Fishing {
         water.load(shell, visit);
         self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1);
         let mut line = Line::new(&water, rod.class, tackle, visit.sky.weather, self.seed);
+        line.bind_levels(|level, roll| {
+            shell.runtime.data().outing_fishing_level(
+                state,
+                shell.shell.current_map_name(),
+                level,
+                roll,
+            )
+        });
         line.pace = self.pace;
         self.line = Some(line);
         self.class = rod.class;
@@ -206,15 +215,30 @@ impl Fishing {
             Stage::Landed if button == A => {
                 let rod = &self.rods[self.rod];
                 let slot = line.catch();
-                if !rod.water(shell).is_ok_and(|water| water.still_here(slot)) {
-                    self.line = None;
-                    self.view = View::Tackle;
-                    return Ok(notice("THE SCHOOL MOVED", "RECORD KEPT"));
+                if let Some((why, details)) = angler_capture_blocker(shell) {
+                    return Ok(notice(why, details));
                 }
-                land_visible_angler_catch(shell, &rod.item, slot.roll)?;
+                if let Err(error) = land_visible_angler_catch(
+                    shell,
+                    &rod.item,
+                    slot.roll,
+                    &slot.name,
+                    slot.level,
+                    &slot.group,
+                    slot.time,
+                ) {
+                    super::super::record_visible_runtime_error(shell, &error);
+                    return Ok(notice("CANNOT START ENCOUNTER", "CATCH HELD  A TO RETRY"));
+                }
                 return Ok(Action::Field);
             }
-            Stage::Landed | Stage::Lost(_) => {
+            Stage::Landed => {
+                if button == B {
+                    self.view = View::Release;
+                }
+                return Ok(Action::Stay);
+            }
+            Stage::Lost(_) => {
                 if matches!(button, A | B) {
                     self.line = None;
                     self.view = View::Tackle;
@@ -271,6 +295,14 @@ impl Page for Fishing {
 
         match self.view {
             View::Fishing => return self.handle_rod(shell, visit, button),
+            View::Release => match button {
+                A => {
+                    self.line = None;
+                    self.view = View::Tackle;
+                }
+                B | Start => self.view = View::Fishing,
+                _ => {}
+            },
             View::Tackle => match button {
                 B => return Ok(Action::Back),
                 A => return Ok(self.prepare(shell, visit)),

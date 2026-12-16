@@ -694,6 +694,10 @@ impl GameDataSet {
         let Some(mut dispatch) = self.resolve_overworld_interaction(state, interaction)? else {
             return Ok(None);
         };
+        if let Some(script) = self.cabin_conversation(state, &dispatch) {
+            dispatch.script = script.into();
+            return Ok(Some(dispatch));
+        }
         if let Some(script) = self.trainer_rematch_interaction(state, &dispatch)? {
             dispatch.script = script;
             return Ok(Some(dispatch));

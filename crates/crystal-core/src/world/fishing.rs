@@ -601,6 +601,19 @@ pub struct ExactFishingSession {
     pub slot_roll: Option<u8>,
 }
 
+/// A hooked rod-table entry carried by a Minnesota outing command.
+/// Species and displayed level are assertions against the native encounter,
+/// never a source of Pokémon data. Time and group belong to the original cast.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FishingLanding {
+    pub group: String,
+    pub time: TimeOfDay,
+    pub slot_roll: u8,
+    pub species: String,
+    pub level: u8,
+}
+
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum FishingError {
     #[error("cannot fish while using a surfing movement mode")]
@@ -852,12 +865,81 @@ pub fn do_fishing(
         bite_roll,
         slot_roll,
     )?;
+    begin_fishing(state, rod, outcome)
+}
+
+/// The map's own table and its designated swarm tables are valid historic
+/// sources, even if a daily reset happened while fighting a fish.
+pub fn fishing_group_belongs_to_map(
+    catalog: &FishingCatalog,
+    base: &str,
+    group: &str,
+) -> bool {
+    !base.is_empty()
+        && base != FISHGROUP_NONE
+        && (base == group
+            || catalog.swarm_rules.values().any(|rule| {
+                rule.base_group == base && rule.swarm_group == group
+            }))
+}
+
+/// Resolve a landed bite from its original rod, table, time and roll without
+/// any new random draws. The host validates the final battle level after
+/// applying campaign or preserve rules.
+///
+/// # Errors
+/// Rejects foreign groups, closed waters, bad rods and mismatched species
+/// before starting a fishing session.
+pub fn land_fishing_slot(
+    state: &mut GameState,
+    catalog: &FishingCatalog,
+    base: &str,
+    rod: &str,
+    landing: &FishingLanding,
+) -> Result<ExactFishingSession, FishingError> {
+    if !fishing_group_belongs_to_map(catalog, base, &landing.group)
+        || !catalog.groups.get(&landing.group).is_some_and(|group| group.bite_threshold > 0)
+    {
+        return Err(FishingError::InvalidGroup { group: landing.group.clone() });
+    }
+    let encounter = resolve_fishing_slot(
+        catalog,
+        &landing.group,
+        rod,
+        landing.time,
+        landing.slot_roll,
+    )?;
+    if encounter.species != landing.species {
+        return Err(FishingError::InvalidSpecies {
+            group: landing.group.clone(),
+            rod: rod.to_owned(),
+            species: landing.species.clone(),
+        });
+    }
+    let outcome = FishingOutcome {
+        bite: true,
+        encounter: Some(encounter),
+        group: Some(landing.group.clone()),
+        bite_roll: 0,
+    };
+    Ok(ExactFishingSession {
+        session: begin_fishing(state, rod, outcome)?,
+        bite_roll: 0,
+        slot_roll: Some(landing.slot_roll),
+    })
+}
+
+fn begin_fishing(
+    state: &mut GameState,
+    rod: &str,
+    outcome: FishingOutcome,
+) -> Result<FishingSession, FishingError> {
     let session = FishingSession {
         rod: rod.to_string(),
-        outcome: outcome.clone(),
         start_frame: state.frame_counter,
         bite_delay_frames: 0,
         group: outcome.group.clone(),
+        outcome,
         cast_frames: 40,
         bites_remaining: 1,
         resolved: false,
@@ -1945,6 +2027,45 @@ mod tests {
         drop(rng);
         assert_eq!(divider.consumed(), 2);
         assert_eq!(divider.remaining(), 0);
+    }
+
+    #[test]
+    fn landing_keeps_the_hooked_time_and_swarm_without_drawing_again() {
+        let mut catalog = catalog();
+        let timed = catalog.time_groups.get_mut("TIME_GROUP_0").expect("timed slot");
+        timed.day_species = "JIGLET".into();
+        timed.day_level = 14;
+        timed.night_species = "TROLLURE".into();
+        timed.night_level = 25;
+        catalog.swarm_rules.insert("SWARM_RULE_0".into(), FishingSwarmRule {
+            daily_flag_bit: 2,
+            swarm: 1,
+            base_group: "FISHGROUP_MILLE_LACS".into(),
+            swarm_group: "FISHGROUP_LAKE".into(),
+        });
+        let mut state = GameState::default();
+        state.time.time_of_day = TimeOfDay::Night;
+        let before = state.clone();
+        let fish = FishingLanding {
+            group: "FISHGROUP_LAKE".into(),
+            time: TimeOfDay::Day,
+            slot_roll: 210,
+            species: "JIGLET".into(),
+            level: 14,
+        };
+        let base = "FISHGROUP_MILLE_LACS";
+        assert!(land_fishing_slot(&mut state, &catalog, "FOREIGN", ROD_GOOD, &fish).is_err());
+        let wrong = FishingLanding { species: "TROLLURE".into(), ..fish.clone() };
+        assert!(land_fishing_slot(&mut state, &catalog, base, ROD_GOOD, &wrong).is_err());
+        assert_eq!(state, before);
+        let landed = land_fishing_slot(&mut state, &catalog, base, ROD_GOOD, &fish)
+            .expect("the day slot remains the same after nightfall");
+        assert_eq!(landed.slot_roll, Some(210));
+        assert_eq!(landed.session.group.as_deref(), Some("FISHGROUP_LAKE"));
+        let encounter = landed.session.outcome.encounter.expect("the hooked fish");
+        assert_eq!((encounter.species.as_str(), encounter.level), ("JIGLET", 14));
+        assert_eq!(state.time, before.time);
+        assert_eq!(state.random_state, before.random_state);
     }
 
     #[test]

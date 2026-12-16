@@ -1,21 +1,44 @@
 //! Offscreen art fixtures. These never install a gameplay session, consume
 //! RNG or touch party saves. The caller supplies the real pack portraits.
+use anyhow::{Context, Result};
+use bevy::prelude::{Assets, Image};
+use crystal_assets::AssetRoot;
 use crystal_core::battle::damage::Weather;
 use crystal_core::northstar::weather::{Region, Season, Sky, Weather as Front};
 use crystal_core::world::encounters::TimeOfDay;
 use image::{RgbaImage, imageops};
 
+use super::baptism;
 use super::duel::{Duel, Entrance};
 use super::spotlight::Strike;
 use super::stage::Setting;
 use super::{Landscape, Scene, Shore};
 use crate::bevy_shell::northstar_battle_motion::Element;
+use crate::bevy_shell::{RenderedTilesetArt, northstar_cast};
 use crate::bevy_shell::{SOURCE_TILE_SIZE, TILE_SIZE, battle_sliding_intro_offsets};
+
+/// Resolve Ryan's cabin portrait through the production battle renderer.
+/// The fixture supplies the player silhouette independently.
+pub(in crate::bevy_shell) fn ryan_portrait(root: &AssetRoot) -> Result<RgbaImage> {
+    let mut images = Assets::<Image>::default();
+    let frame = northstar_cast::battle_frame(
+        &mut RenderedTilesetArt::default(),
+        root,
+        "battle-trainer:mn_cabin_ryan",
+        &mut images,
+    )?;
+    let pixels = images
+        .get(&frame.handle)
+        .and_then(|i| i.data.as_ref())
+        .context("missing Ryan entry pixels")?;
+    RgbaImage::from_raw(56, 56, pixels.clone()).context("expected 56 by 56 Ryan entry")
+}
 
 /// The native 160×144 scenic layer. Frame numbers are in 60 Hz script ticks.
 pub(in crate::bevy_shell) fn capture(name: &str, frame: u32) -> Vec<u8> {
     let mut s = Scene::new(((u64::from(frame) * 5 / 24) % 72_000) as i32);
     let setting = match name {
+        baptism::HOUSE | "ryan-vs" | "ryan-strike" | "ryan-result" => Setting::Porch,
         "mill-vs" => Setting::Hall("MnMinneapolisGym".into()),
         "crown-result" => Setting::Hall("MnLeagueChampion".into()),
         map if map.starts_with("Mn") => Setting::Hall(map.into()),
@@ -59,8 +82,12 @@ pub(in crate::bevy_shell) fn capture(name: &str, frame: u32) -> Vec<u8> {
     };
     setting.draw(&mut s, false, weather);
     match name {
-        "mill-vs" => {
-            let duel = Duel::new("MN_LEADER_AVRIN", "MN_GYM_3_MASTER", "AVRIN", "NOVA");
+        "mill-vs" | "ryan-vs" => {
+            let duel = if name == "ryan-vs" {
+                Duel::new("FISHER", baptism::FINAL, "RYAN", "NOVA")
+            } else {
+                Duel::new("MN_LEADER_AVRIN", "MN_GYM_3_MASTER", "AVRIN", "NOVA")
+            };
             let cue = if frame < 73 {
                 Entrance::Slide(frame as u8)
             } else {
@@ -68,8 +95,12 @@ pub(in crate::bevy_shell) fn capture(name: &str, frame: u32) -> Vec<u8> {
             };
             duel.paint(&mut s, cue);
         }
-        "crown-result" => {
-            let duel = Duel::new("CHAMPION", "MN_CHAMPION", "CASEY", "NOVA");
+        "crown-result" | "ryan-result" => {
+            let duel = if name == "ryan-result" {
+                Duel::new("FISHER", baptism::FINAL, "RYAN", "NOVA")
+            } else {
+                Duel::new("CHAMPION", "MN_CHAMPION", "CASEY", "NOVA")
+            };
             duel.paint(
                 &mut s,
                 Entrance::Return {
@@ -79,15 +110,16 @@ pub(in crate::bevy_shell) fn capture(name: &str, frame: u32) -> Vec<u8> {
                 },
             );
         }
-        "pole-star" | "rimebrand" | "wave" => {
+        "pole-star" | "rimebrand" | "wave" | "ryan-strike" => {
             let (id, element, contact, length) = match name {
-                "pole-star" => ("POLE_STAR", Element::Electric, 36, 68),
+                "pole-star" | "ryan-strike" => ("POLE_STAR", Element::Electric, 36, 68),
                 "rimebrand" => ("RIMEBRAND", Element::Fire, 59, 83),
                 _ => ("PADDLE_SWEEP", Element::Water, 44, 76),
             };
             let cel = (frame % 120) as u16;
             if cel + 1 < length {
-                Strike::fixture(id, element, cel, contact, length).paint(&mut s);
+                Strike::fixture(id, element, cel, contact, length)
+                    .paint(&mut s, matches!(setting, Setting::Porch));
             }
         }
         _ => {}
@@ -104,7 +136,7 @@ pub(in crate::bevy_shell) fn with_portraits(
     front: &RgbaImage,
 ) -> RgbaImage {
     let mut out = RgbaImage::from_raw(160, 144, capture(name, frame)).expect("battle LCD size");
-    if name == "mill-vs" && frame < 73 {
+    if matches!(name, "mill-vs" | "ryan-vs") && frame < 73 {
         let (left, right) = battle_sliding_intro_offsets(frame as u8);
         let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
         for (pic, x, y) in [
@@ -118,7 +150,7 @@ pub(in crate::bevy_shell) fn with_portraits(
             imageops::overlay(&mut out, &silhouette, x.round() as i64, y);
         }
     } else {
-        let column = if name == "crown-result" {
+        let column = if matches!(name, "crown-result" | "ryan-result") {
             20 - frame.min(24) / 3
         } else {
             12
@@ -135,6 +167,10 @@ fn portrait_cues_reveal_the_field_and_leave_transparent_bank_pixels_intact() {
     let front = RgbaImage::new(56, 56);
     for name in [
         "mill-vs",
+        "ryan-vs",
+        "ryan-result",
+        "ryan-strike",
+        baptism::HOUSE,
         "crown-result",
         "rimebrand",
         "wave",

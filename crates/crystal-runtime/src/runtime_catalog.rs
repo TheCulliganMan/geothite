@@ -87,6 +87,7 @@ impl CrystalRuntime {
         }
         outdoor_mods::apply(&mut data);
         northstar_balls::apply(&mut data);
+        data.materialize_ryan_challenge()?;
         data.materialize_npc_walks()?;
         let audio_manifest = if audio_compression.is_none()
             && audio_manifest.music.is_empty()
