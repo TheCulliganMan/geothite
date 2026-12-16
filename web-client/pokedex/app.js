@@ -152,6 +152,7 @@ window.mountPokedex = function mountPokedex(root, signal) {
   function mountComparison(cards) {
     const dialog = $('#comparison');
     if (!dialog?.showModal) return;
+    on($('#compare-close'), 'click', () => dialog.close());
     const trigger = $('#compare-open');
     const selectors = $$('select', dialog);
     const profiles = $$('.compare-profile', dialog);
