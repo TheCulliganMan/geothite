@@ -1,53 +1,57 @@
-// Top of the Midway • Giant Wheel • A Lydian
+// Top of the Midway • Giant Wheel • A flat city pop
 @drive
 @master 3
-@mix 12 9 1 2
-// Motor on. The synth traces the rim and hangs on a bright raised fourth.
-E4:2 F#4:2 A4:4! D#5:4 E5:2 B4:2         | A3:4 C#4:4 F#4:4 G#4:4                 | A2:2 E3:2 A3:4 E3:2 A2:4 E3:2      | d.c.n...d.u.n.c.
-C#5:3 B4:3 G#4:4 F#4:2 E4:4              | B3:4 F#4:4 E4:4 D4:4                   | E2:4 B2:2 E3:2 D3:4 B2:2 G#2:2     | d.c.n.u.d...n.gg
+@pulse 2 1
+@mix 12 8 1 2
+
+// Three clicks along the skyline. Keep the highest note for the turn.
+- C5:2! - D#5:2! - F5:3! D#5:2 C5:2 A#4:2 | - G#4:2. - A#4:2. - C4:3. -:2 G#4:2. -:2 | C#3:2 G#3:2 C#3:2 F3:2 G#3:2 F3:2 D#3:2 C#3:2 | dt..kt..kt..n.c.
+G4:3 A#4 G4:2 F4:2 - D#4:2 F4 G4:2 -:2   | -:2 D#4:2. -:2 C#4:2. - G3:2 A#3 C#4:2 -:2 | D#3:2 A#2:2 G2:2 A#2:2 D#3:4 -:2 G2:2  | d.c.n..ud..kn.gg
+
 @loop
 @mix 12 9 1 2
+// A descending chain of ninths. Each new reach starts on the offbeat.
+- G#4:2! C5 A#4:2 G#4:2 F5:4! D#5 C5:2 - | -:3 F4:2. -:3 G#4:3. -:2 F4:2. -       | C#3:2 G#3 C#3 - C#3:2 G#3 F3:2 C#3:2 G#3:2 F3:2 | d.t.n.ctd.t.n.cu
+D#5:4! C5:2 A#4:2 G4:3~ A#4:2 G4:2 -     | -:2 G4:2. -:2 D#4:2. -:2 A#3:2. -:2 C4:2. | C3:2 G2 C3 - C3:2 G3 G2:2 C3:2 G3:2 A#2:2 | d.t.n.ucd.t.n..t
+- G#4:2! C5 A#4:2 G#4:2 F5:4! D#5 C5:2 - | -:3 F4:2. -:3 G#4:3. -:2 F4:2. -       | F2:2 F3 F2 - F2:2 C3 G#2:2 F2:2 F3:2 D#3:2 | d.t.n.ctd.t.n.cu
+C5:3! A#4:2 G4 - G#4:4! D#4:2 G#4:2 -    | -:2 F4:2. -:2 D#4:2. -:2 C4:2. -:2 G#3:2. | G#2:2 G#3 G#2 - G#2:2 D#3 C3:2 G#2:2 G#3:2 G2:2 | d.t.n.cud..kn.gc
+A#4:3! F4:2 G4 - G#4:3! A#4 C5:2 D#5:2 - | -:2 C#4:2. -:2 F4:2. -:2 G#4:2. -:2 F4:2. | A#2:2 A#3 A#2 - A#2:2 F3 C#3:2 A#2:2 A#3:2 G#3:2 | d.t.n.ctd.t.n.cu
+F4:3! D#5:2 C#5:3 - A#4:2 G4 A#4:2 -:2   | -:2 G#4:2. -:2 F4:2. -:2 C#4:2. -:2 A#3:2. | D#3:2 A#2 D#3 - D#3:2 G3 A#2:2 D#3:2 F3:2 G3:2 | d.t.n.ucd.t.n..t
+C5:4! G#4:2 D#4 - G4:5= G#4:2 -          | C4:3. D#4:3. -:2 B3:3. D#4:3. -:2      | G#2:2 G#3:2 D#3:2 G#2:2 G2:2 G3:2 D#3:2 G2:2 | d.t.n.ctd.t.n.cu
+A#4:3! C5 G4 A#4:2 - C5:4! -:4           | -:2 E4:2. -:2 C4:2. - F3:2 G3 G#4:2 C4:2 | C2:2 G2:2 C3 C2 G2 C3:2 G2:2 E3:2 C3:2 - | d..un.t.d.ucSg.g
 
-// Three shots per ride. Each flash answers the same wheel motif at the top.
-E4:2 F#4:2 A4:4! D#5:4 E5:2 B4:2         | A3:4 C#4:4 F#4:4 G#4:4                 | A2:2 E3:2 A3:4 E3:2 A2:4 E3:2      | d.c.n...d.u.n.c.
-F#4:6 B4:4 A4:2 F#4:4                    | B3:4 F#4:2 B4:2! -:4 D#4:4             | B2:4 F#3:2 D#3:4 B2:2 F#2:4        | d...n.c.d...n.u.
-C#4:2 E4:2 F#4:4! B4:4 C#5:2 A4:2        | A3:4 C#4:4 E4:4 F#4:4                  | F#2:2 C#3:2 F#3:4 C#3:2 F#2:4 C#3:2 | d.c.n...d.u.n.c.
-G#4:6 B4:4 A4:2 G#4:4                    | B3:4 G#4:2 C#5:2! -:4 E4:4             | E2:4 B2:2 E3:4 G#2:2 B2:4          | d...n.c.d...n.u.
-E4:2 F#4:2 A4:4! D#5:4 E5:2 B4:2         | A3:4 C#4:4 F#4:4 G#4:4                 | A2:2 E3:2 A3:4 E3:2 A2:4 E3:2      | d.c.n...d.u.n.c.
-F#4:6 B4:4 C#5:2 D#5:4                   | B3:4 A4:2 D#5:2! -:4 F#4:4             | B2:2 F#3:2 B3:4 F#3:2 B2:4 F#3:2   | d.c.n...d.u.n.c.
-E5:8 D#5:2 B4:2 G#4:4                    | B3:4 E4:4 G#4:4 B4:2 E4:2              | E2:4 B2:2 E3:4 G#2:2 B2:4          | d...n.c.d...n.u.
-A4:4 G#4:2 F#4:2 E4:4 B3:4               | B3:4 F#4:4 E4:4 D4:4                   | E2:4 B2:2 E3:2 D3:4 B2:2 G#2:2     | d.c.n.u.d...n.gg
-
-// Gold ride. The motor turns under a slower line and three lower flashes.
+// Freeze the frame. The melody stays on C while the lights pass behind it.
 @pulse 1 2
-@mix 12 10 1 3
-C#5:8 E5:4 C#5:4                         | C#4:2 E4:2 F#4:4 B4:4 C#5:2 A4:2       | F#2:4 C#3:4 F#3:4 E3:4             | d.c.n...d.u.n.c.
-B4:6 C#5:6 G#4:4                         | C#4:4 E4:2 G#4:2! -:4 E4:4             | C#3:4 G#2:2 C#3:4 E3:2 B2:4        | d...n.c.d...n.u.
-C#5:8 E5:4 B4:4                          | E4:2 F#4:2 A4:4 D#5:4 E5:2 B4:2        | A2:4 E3:4 A3:4 E3:4                | d.c.n...d.u.n.c.
-G#4:6 B4:6 E5:4                          | E4:4 G#4:2 B4:2! -:4 E4:4              | E2:4 B2:2 E3:4 G#2:2 B2:4          | d...n.c.d...n.u.
-D#5:8 F#5:4 C#5:4                        | F#4:2 G#4:2 B4:4 C#5:4 D#5:2 B4:2      | B2:4 F#3:4 B3:4 F#3:4              | d.c.n...d.u.n.c.
-A4:6 G#4:4 F#4:2 B4:4                    | D#4:4 F#4:2 C#5:2! -:4 F#4:4           | B2:4 F#3:2 D#3:4 B2:2 F#2:4        | d...n.c.d...n.u.
+@mix 11 10 1 3
+C5:8= -:4 C5:2. C5:2.                    | - G#3:2! C4 A#3:2 G#3:2 F4:4! D#4 C4:2 - | C#3:2 G#3 C#3 - C#3:2 G#3 F3:2 C#3:2 G#3:2 F3:2 | d..un.ctd.u.n..t
+C5:6! A#4:2 G4:4~ D#4:2 -:2              | - D#4:2. G4:2 A#4:3 G4:2 F4:2 D#4:2 -:2 | C3:2 G2 C3 - C3:2 G3 G2:2 C3:2 G3:2 A#2:2 | d.t.n.ctd.t.n.cu
+C5:8= -:4 C5:2. C5:2.                    | - G#3:2! C4 A#3:2 G#3:2 F4:4! D#4 C4:2 - | F2:2 F3 F2 - F2:2 C3 G#2:2 F2:2 F3:2 D#3:2 | d..un.ctd.u.n..t
+A#4:4~ G#4:2 G4:2 F4:2 D#4:4 -:2         | -:2 F4:2. D#4:2 C4:2 G#3:2 A#3:2 C4:2 -:2 | G#2:2 G#3 G#2 - G#2:2 D#3 C3:2 G#2:2 G#3:2 G2:2 | d.t.n.cud..kn.gc
+C5:6! C#5:2 F5:4! C#5:2 -:2              | - C#4:2. F4:2 G#4:3 F4:2 D#4:2 C#4:2 -:2 | A#2:2 A#3 A#2 - A#2:2 F3 C#3:2 A#2:2 A#3:2 G#3:2 | d..un.ctd.u.n..t
+A#4:4! G4:2 A#4 - C#5:4= A#4:2 -:2       | - A#3:2. D#4:2 G4:3 F4:2 D#4:2 C#4:2 -:2 | D#3:2 A#2 D#3 - D#3:2 G3 A#2:2 D#3:2 F3:2 G3:2 | d.t.n.ucd.t.n..t
+C5:2 A#4 G#4:2 G4:2 F4:2 D#4:2 G#4:3! -:2 | C4:2 G#3 F3:2 D#3:2 C3:2 G#3:2 C4:3. -:2 | G#2:2 G#3 G#2 - G#2:2 D#3 C3:2 G#2:2 G#3:2 G2:2 | d.t.n.ctd.t.n.cu
+A4:2 A#4 C5 A4:4! G4:2 F4:2 E4:2 -:2     | -:3 C4:2. -:2 A4:2. G4:2 F4:2 E4:2 -   | F3:2 F2:2 C3:2 A2:2 C3:2 F2:2 F3:2 A2:2 | d..un.t.d.ucSg.g
 
-// Down the far side. Push the bass ahead of each chord and race it to the low E.
+// Sunset. Start in the bright sixth and chase the top car through F minor.
 @pulse 2 2
-@mix 12 8 1 2
-E5:3 D#5 C#5:4 G#4:4 B4:4                | G#4:4 E4:4 C#4:4 E4:4                  | C#3:4 G#2:2 E3:4 C#3:2 B2:4        | d..un...d.c.n.u.
-D#5:3 C#5 B4:4 F#4:4 A4:4                | F#4:4 D#4:4 B3:4 D#4:4                 | B2:4 F#2:2 D#3:4 B2:2 A2:4         | d..un...d.c.n.u.
-C#5:3 B4 A4:4 E4:4 G#4:4                 | E4:4 C#4:4 A3:4 C#4:4                  | A2:4 E2:2 C#3:4 A2:2 G#2:4         | d..un...d.c.n.u.
-B4:3 G#4:3 F#4:2 E4:4 F#4:2 G#4:2        | E4:8 B3:8                              | G#2:4 E3:4 B2:4 G#2:4              | d.c.n.u.d...n.g.
-A4:6 C#5:4 E5:2 C#5:4                    | C#4:4 F#4:4 A4:4 F#4:4                 | F#2:2 C#3:2 F#3:4 C#3:2 F#2:4 C#3:2 | d.c.n...d.u.n.c.
-B4:6 D#5:4 F#5:2 D#5:4                   | F#4:4 B4:4 D#5:4 B4:4                  | B2:2 F#3:2 B3:4 F#3:2 B2:4 F#3:2   | d.c.n...d.u.n.c.
-E5:4 C#5:4 B4:2 A4:4 G#4:2               | A4:8 E4:8                              | A2:4 E3:2 A3:4 C#3:2 B2:4          | d...n.c.d...n.u.
-F#4:3 A4:3 B4:2 G#4:4 E4:4               | B3:4 F#4:4 E4:4 D4:4                   | E2:4 B2:2 E3:2 D3:4 B2:2 G#2:2     | d.c.n.u.d...n.gg
+@mix 13 9 1 2
+F5:5! D#5:2 C5 - A#4:2 G#4:2 F4:2 -      | -:3 G#4:3. -:2 F4:2. -:2 C4:2. -:2     | C#3:2 G#3 C#3 - C#3:2 G#3 F3:2 C#3:2 G#3:2 F3:2 | d.ctn.cud.ctn.cu
+G4:4~ D#5:4! C5:2 A#4:2 G4:2 D#4:2       | -:3 D#4:3. -:2 G4:2. -:2 D#4:2. -:2    | C3:2 G2 C3 - C3:2 G3 G2:2 C3:2 G3:2 A#2:2 | d.ctn.cud.ctn.cu
+F4:2 G4 G#5:4! F5:2 D#5:3 C5:2 A#4:2     | G#4:2 A#4 C4:4! G#4:2 F4:3 D#4:2 C4:2  | F2:2 F3 F2 - F2:2 C3 G#2:2 F2:2 F3:2 D#3:2 | d.t.n.ctd.t.n.cu
+G#4:5! F4:2 G#4 - A#4:3 C5:2 -:2         | -:2 C#4:2. -:2 F4:2. -:2 C#4:2. -:2 D#4:2. | A#2:2 A#3 A#2 - A#2:2 F3 C#3:2 A#2:2 A#3:2 G#3:2 | d.t.n.cud..kn.gc
+F5:5! D#5:2 C5 - A#4:2 G#4:2 F4:2 -      | F4:5! D#4:2 C4 - A#3:2 G#3:2 F3:2 -    | C#3:2 G#3 C#3 - C#3:2 G#3 F3:2 C#3:2 G#3:2 F3:2 | d.ctn.cud.ctn.cu
+G4:4~ D#5:4! C5:2 A#4:2 G4:2 D#4:2       | D#4:4 C4:4 G#4:2 F4:2 D#4:2 A#3:2      | C3:2 G2 C3 - C3:2 G3 G2:2 C3:2 G3:2 A#2:2 | d.ctn.cud.ctn.cu
+E4:2 G4 C5:4! A#4:2 G4:4 - E4:2          | C4:2 E4 G4:4 F4:2 E4:4 - C4:2          | C3:2 G2 C3 - C3:2 G3 G2:2 C3:2 E3:2 G3:2 | d.t.n.ctd.t.n.cu
+F4:5! G#4:2 A#4 - C5:3! D#4:2 -:2        | G#3:4 C4:2 D#4:2 F4:2. D#4:2. C4:2. -:2 | F2:2 F3 F2 - F2:2 C3 G#2:2 F2:2 F3:2 D#3:2 | d..un.t.d.ucSg.g
 
-// The entire midway lights up. Let the first two notes climb together this time.
+// One photograph at a time. Move the opening three clicks into the gaps.
 @pulse 2 1
 @mix 12 9 1 2
-E4:2 F#4:2 A4:4! D#5:4 E5:2 B4:2         | C#4:2 D#4:2 E4:4 F#4:4 G#4:4           | A2:2 E3:2 A3:4 E3:2 A2:4 E3:2      | d.c.n...d.u.n.c.
-F#4:6 B4:4 A4:2 F#4:4                    | B3:4 F#4:2 B4:2! -:4 D#4:4             | B2:4 F#3:2 D#3:4 B2:2 F#2:4        | d...n.c.d...n.u.
-C#4:2 E4:2 F#4:4! B4:4 C#5:2 A4:2        | A3:2 C#4:2 D#4:4 E4:4 F#4:4            | F#2:2 C#3:2 F#3:4 C#3:2 F#2:4 C#3:2 | d.c.n...d.u.n.c.
-G#4:6 B4:4 A4:2 G#4:4                    | B3:4 G#4:2 C#5:2! -:4 E4:4             | E2:4 B2:2 E3:4 G#2:2 B2:4          | d...n.c.d...n.u.
-E4:2 F#4:2 A4:4! D#5:4 E5:2 B4:2         | C#4:2 D#4:2 E4:4 F#4:4 G#4:4           | A2:2 E3:2 A3:4 E3:2 A2:4 E3:2      | d.c.n...d.u.n.c.
-F#4:6 B4:4 C#5:2 D#5:4                   | B3:4 A4:2 D#5:2! -:4 F#4:4             | B2:2 F#3:2 B3:4 F#3:2 B2:4 F#3:2   | d.c.n...d.u.n.c.
-E5:8 D#5:2 B4:2 G#4:4                    | B3:4 E4:4 G#4:4 B4:2 E4:2              | E2:4 B2:2 E3:4 G#2:2 B2:4          | d...n.c.d...n.u.
-A4:4 G#4:2 F#4:2 E4:4 B3:4               | B3:4 F#4:4 E4:4 D4:4                   | E2:4 B2:2 E3:2 D3:4 B2:2 G#2:2     | d.c.n.u.d...n.gg
+- G#4:2! C5 A#4:2 G#4:2 F5:4! D#5 C5:2 - | -:3 F4:2. -:3 G#4:3. -:2 F4:2. -       | C#3:2 G#3 C#3 - C#3:2 G#3 F3:2 C#3:2 G#3:2 F3:2 | d.t.n.ctd.t.n.cu
+D#5:4! C5:2 A#4:2 G4:3~ A#4:2 G4:2 -     | - C4:2. - D#4:2. - G4:3. -:2 D#4:2. -:2 | C3:2 G2 C3 - C3:2 G3 G2:2 C3:2 G3:2 A#2:2 | d.t.n.ucd.t.n..t
+- G#4:2! C5 A#4:2 G#4:2 F5:4! D#5 C5:2 - | -:3 F4:2. -:3 G#4:3. -:2 F4:2. -       | F2:2 F3 F2 - F2:2 C3 G#2:2 F2:2 F3:2 D#3:2 | d.t.n.ctd.t.n.cu
+C5:3! A#4:2 G4 - G#4:4! D#4:2 G#4:2 -    | - C4:2. - D#4:2. - F4:3. -:2 D#4:2. -:2 | G#2:2 G#3 G#2 - G#2:2 D#3 C3:2 G#2:2 G#3:2 G2:2 | d.t.n.cud..kn.gc
+C#5:4! C5:2 A#4 - F4:2 G#4:2 A#4:2 -:2   | F4:4 D#4:2 C#4 - A#3:2 C#4:2 F4:2 -:2  | A#2:2 A#3 A#2 - A#2:2 F3 C#3:2 A#2:2 A#3:2 G#3:2 | d.t.n.ctd.t.n.cu
+D#5:5! C#5:2 A#4 - G4:2 A#4 C#5:2 -:2    | G4:5 F4:2 D#4 - A#3:2 C#4 D#4:2 -:2    | D#3:2 A#2 D#3 - D#3:2 G3 A#2:2 D#3:2 F3:2 G3:2 | d.t.n.ucd.t.n..t
+- C5:2! - D#5:2! - F5:3! D#5:2 C5:2 A#4:2 | - G#4:2. - A#4:2. - C4:3. -:2 G#4:2. -:2 | G#2:2 G#3 G#2 - G#2:2 D#3 C3:2 G#2:2 G#3:2 G2:2 | d.t.n.ctd.t.n.cu
+G#4:4! G4:2 F4:2 E4:3! G4 C5:2 -:2       | C4:4 A#3:2 G#3:2 G3:3. - A#3:2 -:2     | C3:2 G2 C3 - C3:2 G3 G2:2 C3:2 E3:2 G3:2 | d..un.t.d.ucSg.g

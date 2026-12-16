@@ -1,54 +1,67 @@
-// Steady Hands • Dairy Tray • Funk rock in A Dorian
+// Steady Hands • Dairy Tray • Barrelhouse shuffle in C
 @drive
 @master 3
-@mix 12 9 1 3
-// Beat the heat. The bass makes a wide octave pop between the guitar's two curls.
-E4:2 A4:2 C5:4! B4:2 G4:2 A4:4           | C4:4 E4:4 D4:4 C4:4                    | A2:3 E3:3 G2:2 A2:3 A3:3 G3:2      | d..un...d..un.c.
-F#4:4 A4:4 D5:2 C5:2 A4:4                | F#4:4 -:3 C4:3 A3:3 -:3                | D3:4 A2:3 F#3:3 E3:2 D3:4          | d.c.n..d..c.n.u.
-E4:2 A4:2 C5:4! B4:2 G4:2 A4:4           | -:3 G4:3 E4:4 -:3 C4:3                 | A2:3 E3:3 G2:2 A2:3 A3:3 G3:2      | d..un...d..un.c.
-G#4:4 E4:3 B4:3 D5:2 C5:2 B4:2           | G#4:4 E4:4 D4:4 B3:4                   | E2:4 B2:3 E3:3 D3:2 B2:2 G#2:2     | d.c.n..du.c.n.g.
-@loop
-@mix 12 9 1 3
-
-// Buttermuse cuts a curl. The long top note hooks down past A before turning back.
-E4:2 A4:2 C5:4! B4:2 G4:2 A4:4           | -:3 G4:3 E4:4 -:3 C4:3                 | A2:3 E3:3 G2:2 A2:3 A3:3 G3:2      | d..un...d..un.c.
-F#4:4 D4:3 A4:3 C5:2 D5:4                | F#4:4 -:3 C4:3 A3:3 -:3                | D3:4 A2:3 F#3:3 E3:2 D3:4          | d.c.n..d..c.n.u.
-E4:2 A4:2 C5:4 B4:2 G4:2 A4:4            | -:3 G4:3 E4:4 -:3 C4:3                 | A2:3 E3:3 G2:2 A2:3 A3:3 G3:2      | d..un...d..un.c.
-C5:4 A4:3 G4:3 E4:2 C4:4                 | C4:4 -:3 E4:3 G4:3 -:3                 | A2:4 E3:3 A3:3 G3:2 C3:4           | d.c.n..d..c.n.u.
-A4:2 D5:2 F#5:4 E5:2 C5:2 D5:4           | -:3 C4:3 F#4:4 -:3 A3:3                | D3:3 A2:3 C3:2 D3:3 F#3:3 A2:2     | d..un...d..un.c.
-E5:4 C5:3 B4:3 G4:2 E4:4                 | E4:4 -:3 B3:3 G3:3 -:3                 | C3:4 G2:3 E3:3 D3:2 C3:4           | d.c.n..d..c.n.u.
-G4:3 A4:3 B4:2 D5:2 C5:2 A4:4            | D4:8 G4:8                              | G2:4 B2:4 D3:4 G2:4                | d..un...d..un.c.
-G#4:4 A4:2 B4:2 E5:4 B4:4                | G#4:4 E4:4 D4:4 B3:4                   | E2:4 B2:3 E3:3 D3:2 B2:2 G#2:2     | d.c.n..du.c.n.g.
-
-// Too hot. The bass walks down by semitones while the high B starts to fall.
-@pulse 2 1
-@mix 11 9 1 2
-B4:6 C5:4 B4:2 A4:4                      | E4:4 G4:4 E4:4 C4:4                    | A2:3 E3:3 A3:2 G3:4 E3:4           | d..un.c.d.u.n...
-B4:6 C5:4 B4:2 G#4:4                     | E4:4 F4:4 E4:4 D4:4                    | G#2:3 E3:3 G#3:2 B2:4 E3:4         | d..un.c.d.u.n...
-A#4:6 B4:4 A4:2 G4:4                     | D4:4 G4:4 D4:4 B3:4                    | G2:3 D3:3 G3:2 B2:4 D3:4           | d..un.c.d.u.n...
-A4:6 B4:4 A4:2 F#4:4                     | D4:4 E4:4 C4:4 A3:4                    | F#2:3 D3:3 F#3:2 A2:4 C3:4         | d..un.c.d.u.n...
-G#4:6 A4:4 G4:2 E4:4                     | E4:4 A4:4 E4:4 C4:4                    | F2:3 C3:3 F3:2 A2:4 C3:4           | d..un.c.d.u.n...
-G#4:4 B4:4 D5:4 C5:2 B4:2                | G#4:4 E4:4 D4:4 B3:4                   | E2:4 B2:3 E3:3 D3:2 B2:2 G#2:2     | d.c.n..du.c.n.g.
-
-// Chill the tray. The bass catches the falling curl in its own register.
 @pulse 1 2
-@mix 11 8 1 3
-E5:8 C5:4 A4:4                           | C5:8 G4:4 E4:4                         | E2:2 A2:2 C3:4 B2:2 G2:2 A2:4      | d..un...d..un.c.
-F#4:4 A4:4 C5:4 D5:4                     | A3:8 F#4:8                             | D3:4 A2:3 F#3:3 E3:2 D3:4          | d.c.n..d..c.n.u.
-E5:8 D5:4 C5:4                           | C5:8 B4:4 G4:4                         | E2:2 A2:2 C3:4 B2:2 G2:2 A2:4      | d..un...d..un.c.
-B4:4 A4:4 G4:4 E4:4                      | G4:8 C4:8                              | A2:4 E3:3 A3:3 G3:2 C3:4           | d.c.n..d..c.n.u.
-D5:8 C5:4 A4:4                           | F#4:8 A4:4 F#4:4                       | A2:2 D3:2 F#3:4 E3:2 C3:2 D3:4     | d..un...d..un.c.
-E5:4 C5:4 B4:4 D5:4                      | G4:8 E4:8                              | C3:4 G2:3 E3:3 D3:2 C3:4           | d.c.n..d..c.n.u.
-B4:8 D5:4 B4:4                           | D4:8 B3:4 G3:4                         | D2:2 G2:2 B2:4 A2:2 F#2:2 G2:4     | d..un...d..un.c.
-E5:4 B4:3 G#4:3 B4:2 D5:4                | G#4:4 E4:4 D4:4 B3:4                   | E2:4 B2:3 E3:3 D3:2 B2:2 G#2:2     | d.c.n..du.c.n.g.
+@mix 12 9 1 2
 
-// One cold curl stays intact. Thicken the answer on the offbeat and drive home.
-@mix 12 9 1 3
-E4:2 A4:2 C5:4! B4:2 G4:2 A4:4           | C4:4 E4:4 D4:4 C4:4                    | A2:3 E3:3 G2:2 A2:3 A3:3 G3:2      | d..un...d..un.c.
-F#4:4 D4:3 A4:3 C5:2 D5:4                | F#4:4 -:3 C4:3 A3:3 -:3                | D3:4 A2:3 F#3:3 E3:2 D3:4          | d.c.n..d..c.n.u.
-A4:2 D5:2 F#5:4 E5:2 C5:2 D5:4           | F#4:4 A4:4 G4:4 F#4:4                  | D3:3 A2:3 C3:2 D3:3 F#3:3 A2:2     | d..un...d..un.c.
-E5:4 C5:3 B4:3 G4:2 E4:4                 | E4:4 -:3 B3:3 G3:3 -:3                 | C3:4 G2:3 E3:3 D3:2 C3:4           | d.c.n..d..c.n.u.
-D4:2 G4:2 B4:4 A4:2 F#4:2 G4:4           | -:3 B3:3 D4:4 -:3 G4:3                 | G2:3 D3:3 F#2:2 G2:3 G3:3 D3:2     | d..un...d..un.c.
-A4:4 F#4:3 A4:3 C5:2 D5:4                | -:3 C4:3 F#4:4 -:3 A3:3                | D3:3 A2:3 C3:2 D3:3 F#3:3 A2:2     | d..un...d..un.c.
-E5:3 D5:3 C5:2 A4:4 E4:4                 | C5:8 G4:4 C4:4                         | A2:4 E3:3 A3:3 G3:2 C3:4           | d.c.n..d..c.n.u.
-G#4:4 E4:3 B4:3 D5:2 C5:2 B4:2           | G#4:4 E4:4 D4:4 B3:4                   | E2:4 B2:3 E3:3 D3:2 B2:2 G#2:2     | d.c.n..du.c.n.g.
+// Rock the tray left and right over a boogie bass.
+G4:4! D#4:2 E4:3~ - C4 G4                | -:3 A#3:2. - C4:2. - G3:2. -           | C2:2 E2 E2:2 G2 G2:2 A2 A2:2 A#2       | d..n.ud..n.t
+G#4:4! F4:2 G4:3! -:2 G4                 | -:3 C#4:2. - B3:2. - G3:2. -           | F2:2 G2 G#2:2 G2 F2:2 D2 G2:2 B2       | d..n..d.gn.g
+
+@loop
+@mix 13 8 1 2
+// A stubborn G. The short notes always come in pairs.
+G4:2. G4:2. G4:3! D#4~ E4 C4:2 -         | -:2 A#3:2. -:2 C4:2. -:2 G3:2.         | C2:2 E2 E2:2 G2 G2:2 A2 A2:2 A#2       | d..n.cd.un.c
+E4:2. D#4 E4:2. G4 - C5:3! -:2           | -:2 G3:2. - A#3:2. C4:3. -:2           | C3:2 A#2 A2:2 G2 G2:2 E2 D#2:2 D2      | d.cn.ud.cn.u
+C5:2. C5:2. C5:3! G#4~ A4 F4:2 -         | -:2 D#4:2. -:2 F4:2. -:2 C4:2.         | F2:2 A2 A2:2 C3 C3:2 D3 D3:2 D#3       | d..n.cd.un.c
+A4:3! G4:2 F4 E4:3~ - C4 D4              | -:3 C4:2. - A3:2. - G3:2. -            | C3:2 A#2 A2:2 G2 G2:2 E2 D#2:2 D2      | d..n.ud.gn.u
+G4:2. G4:2. G4:3! D#4~ E4 C4:2 -         | -:2 A#3:2. -:2 C4:2. -:2 G3:2.         | C2:2 E2 E2:2 G2 G2:2 A2 A2:2 A#2       | d..n.cd.un.c
+A#4:2. D5 C5:3! A4:2 G4:2 E4 -           | -:3 E4:2. - D4:2. - C4:2. -            | A2:2 C#3 C#3:2 E3 E3:2 F#3 F#3:2 G3    | d.cn.ud.cn.u
+F4:3! G#4:2 F4 - D4:2 F4 G4:2            | A3:3. C4:2 A3 - F3:2 A3 C4:2           | D2:2 F2 F2:2 A2 A2:2 C3 C3:2 C#3       | d..n.cd.un.c
+B4:3~ A4:2 G4 - D4:2 G4:2 B4             | -:3 F4:2. - D4:2. - B3:2. -            | G2:2 B2 B2:2 D3 D3:2 E3 E3:2 F3        | d..n.ud.gSgg
+
+// Trade hands. The bass spotlights the two short strikes, then walks out of them.
+@pulse 2 1
+@mix 11 10 1 2
+-:3 C5:3! G4:3~ -:3                      | G3:2. G3:2. G3:3! D#3~ E3 C3:2 -       | G2:2. G2:2. G2:2. G2:2. -:4            | d.d.n..ud.n.
+-:3 D#5:3! C5:2 G4:3~ -                  | G3:2. G3:2. G3:3~ D#3:2 C3:2 -         | C2:2 D#2 D2:2 F2 G2:2 A#2 A2:2 G2      | d.cn.ud.cn.u
+-:3 F5:3! C5:3~ -:3                      | C4:2. C4:2. C4:3! G#3~ A3 F3:2 -       | C3:2. C3:2. C3:2. C3:2. -:4            | d.d.n..ud.n.
+-:3 D#5:3! G4:2 D#4:3~ -                 | G#3:2. G#3:2. G#3:3~ F3:2 D#3:2 -      | F2:2 G#2 G2:2 A#2 C3:2 D#3 D3:2 C3     | d.cn.ud.cn.u
+D5:3! C5:2 G4 - A#4:2 G4:2 F4            | A#3:2 G3:2 F3 F3:2 D#3 C4:2 G3:2       | G3:2. E3:2 F3:2 G3:2 E3:2 -:2          | d.d.n..ud.n.
+E4:2 D#4 E4:2 G4 C5:3! -:2 G4            | -:3 A#3:2. - E4:2. C4:2. -:2           | C2:2 E2 E2:2 G2 G2:2 A2 A2:2 A#2       | d..n.ud.gn.u
+A4:2. F4:2. D4:3~ - D4 F4 G4 -           | F3:2. D3:2. A3:3~ - A3 B3 C3 -         | D2:2 F2 D2:2 F2 A3:2 F2 F3:2 D2        | d..n.cd.un.c
+G4:2! D#4:2 D4 - B4:2 G4:2 D4:2          | D4:2. B3:2. A3 - F3:2 D3:2 B3:2        | G3:2 F3 G3:2 D3 G2:2 B2 D3:2 F2        | d..n.ud.gSgg
+
+// Blue ribbon. Climb to E flat, then let the bass fall under it.
+@pulse 2 2
+@mix 13 9 1 3
+D#5:5! D5 - C5:2 A#4 G4:2                | G4:3. A#3:2 - G4:2 F4:2 D4:2           | D#3:2 G3 A#3:2 G3 D#3:2 A#2 G3:2 D3    | d..n.cd.un.c
+C5:4! A#4:2 G4:2 A#4:3~ -                | F4:3. G4:2 - D#4:2 F4:3. -             | D3:2 F3 A#3:2 F3 F3:2 D3 A#3:2 D3      | d.cn.ud.cn.u
+D#5:5! D5 - C5:2 A#4 G4:2                | G3:2. G3:2. G3:3! D#3~ E3 C3:2 -       | C3:2 D#3 G3:2 D#3 C3:2 G2 D#3:2 C3     | d..n.cd.un.c
+C5:2. D#5 D5:2. C5 A#4:3~ - G4:2         | F4:2. G4 F4:2. D#4 D4:3. - A#3:2       | A#2:2 D3 F3:2 D3 A#2:2 F2 D3:2 A#2     | d..n.ud.gn.u
+G#4:3! A#4:2 C5 D#5:4! -:2               | C4:3. D#4:2 F4 G4:4. -:2               | G#2:2 C3 D#3:2 C3 G#2:2 D#3 F3:2 G3    | d..n.cd.un.c
+G4:3! G#4:2 A#4 D5:4! -:2                | D#4:3. F4:2 G4 A#4:4. -:2              | G2:2 A#2 D3:2 A#2 G2:2 D3 F3:2 G3      | d.cn.ud.cn.u
+F4:2. G#4 C5:3! A#4:2 F4:2 G4 -          | C4:2. D#4 F4:3. D4:2 A3:2 B3 -         | F2:2 A#2 C3:2 A#2 F2:2 G#2 A#2:2 F2    | d..n.cd.un.c
+G4:4! F#4:2 G4:2 G#4:2 G4:2              | B3:4. A3:2 B3:2 C4:2 B3:2              | G2:2 D3 G2:2 F3 G3:2 F3 D3:2 B2        | d..n.ud.gSgg
+
+// Level it out. The right hand gets one beat longer on each pass.
+@pulse 1 2
+@mix 12 9 1 2
+G4:2. G4:2. -:2 E4:2 D#4:2 -:2           | -:3 A#3:2. - C4:2. - G3:2. -           | C2:2 E2 E2:2 G2 G2:2 A2 A2:2 A#2       | d.d.n..ud.n.
+G4:2. G4:5! -:2 E4:2 G4                  | -:3 C4:2. - E3:2. G3:2. -:2            | C3:2 A#2 A2:2 G2 G2:2 E2 D#2:2 D2      | d.cn.ud.cn.u
+A4:2. A4:8! -:2                          | -:2 C4:2. -:2 E4:2. - C4:2. -          | F2:2 A2 A2:2 C3 C3:2 D3 D3:2 D#3       | d.d.n..ud.n.
+G4:2. G4:5! E4:2 D#4:2 C4                | -:2 A#3:2. -:2 C4:2. - A#3:2. -        | C3:2 A#2 A2:2 G2 G2:2 E2 D#2:2 D2      | d..n.ud.gn.u
+F4:2. F4:2. -:2 D4:2 C4:2 -:2            | -:3 A3:2. - F4:2. - A3:2. -            | D2:2 F2 F2:2 A2 A2:2 C3 C3:2 C#3       | d.d.n..ud.n.
+D4:2. G4:5! -:2 B4:2 A4                  | -:3 B3:2. - F3:2. G3:2. -:2            | G2:2 B2 B2:2 D3 D3:2 E3 E3:2 F3        | d.cn.ud.cn.u
+C5:2. C5:8! -:2                          | -:2 E4:2. -:2 G4:2. - E4:2. -          | C2:2 E2 E2:2 G2 G2:2 A2 A2:2 A#2       | d.d.n..ud.n.
+G4:3! F4:2 D4 - E4:2 G4:2 A4             | -:2 B3:2. -:2 C4:2. - D4:2. -          | G2:2 B2 D3:2 F3 G3:2 F3 D3:2 B2        | d..n.ud.gSgg
+
+// A final wobble. Answer the piano with its own tune one octave down.
+G4:2. G4:2. G4:3! D#4~ E4 C4:2 -         | -:2 A#3:2. -:2 C4:2. -:2 G3:2.         | C2:2 E2 E2:2 G2 G2:2 A2 A2:2 A#2       | d..n.cd.un.c
+E4:2. D#4 E4:2. G4 - C5:3! -:2           | -:2 G3:2. - A#3:2. C4:3. -:2           | C3:2 A#2 A2:2 G2 G2:2 E2 D#2:2 D2      | d.cn.ud.cn.u
+C5:2. C5:2. C5:3! G#4~ A4 F4:2 -         | -:2 D#4:2. -:2 F4:2. -:2 C4:2.         | F2:2 A2 A2:2 C3 C3:2 D3 D3:2 D#3       | d..n.cd.un.c
+A4:3! G4:2 F4 E4:3~ - C4 D4              | -:3 C4:2. - A3:2. - G3:2. -            | C3:2 A#2 A2:2 G2 G2:2 E2 D#2:2 D2      | d..n.ud.gn.u
+G4:2. G4:2. G4:3! D#4~ E4 C4:2 -         | G3:2. G3:2. G3:3! D#3~ E3 C3:2 -       | C2:2 E2 E2:2 G2 G2:2 A2 A2:2 A#2       | d..n.cd.un.c
+A#4:2. D5 C5:3! A4:2 G4:2 E4 -           | E4:2. G4 E4:3. C4:2 A#3:2 G3 -         | A2:2 C#3 C#3:2 E3 E3:2 F#3 F#3:2 G3    | d.cn.ud.cn.u
+F4:3! G#4:2 F4 - D4:2 F4 G4:2            | A3:3. C4:2 A3 - F3:2 A3 C4:2           | D2:2 F2 F2:2 A2 A2:2 C3 C3:2 C#3       | d..n.cd.un.c
+B4:3! D4:2 G4 - G4:3! -:2                | B3:3. D3:2 G3 - G3:3. -:2              | G2:2 D3 G2:2 F3 G3:2 F3 D3:2 B2        | d..n.ud.gSgg

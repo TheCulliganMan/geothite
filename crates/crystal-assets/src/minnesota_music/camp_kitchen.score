@@ -1,42 +1,60 @@
-// Three Little Taps • Camp Kitchen • D dorian funk
+// Three Little Taps • Camp Kitchen • Timba in C
 @drive
 @master 3
-@pulse 1 2
-@mix 12 9 1 3
-D4:3! F4:3 A4:2 C5:4! B4:2 A4:2         | A3:3 C4:3 D4:2 F4:4 E4:4            | D3:3 A2:3 D3:2 C3:3 G2:3 A2:2       | d..tn..ud.g.n.gu
-@loop
-@mix 12 9 1 3
-
-// Three quick taps and a long arc over the next target.
-D4:3! F4:3 A4:6! G4:2 F4:2              | -:2 A3:4 -:4 C4:4 D4:2              | D3:3 A2:3 C3:2 D3:4 F3:2 A2:2       | d..tn.u.d.ctn..u
-E4:2 G4:4 B4:4 D5:4 C5:2                | C4:4 -:4 G4:6 E4:2                  | C3:4 G2:2 C3:4 E3:2 D3:2 C3:2       | d.c.n..u.d.tn.c.
-D4:3! G4:3 B4:6! A4:2 G4:2              | -:2 B3:4 -:4 D4:4 E4:2              | G2:3 D3:3 F3:2 G3:4 D3:2 B2:2       | d..tn.u.d.ctn..u
-F4:4 E4:2 D4:2 C#4:6! E4:2              | D4:4 A3:4 C#4:2 E4:2 G4:4           | A2:4 C3:2 D3:2 A2:4 E3:2 C#3:2      | d.t.n..ud.t.n.gu
-D4:3! F4:3 A4:6! C5:2 D5:2              | -:2 A3:4 -:4 F4:4 A4:2              | D3:3 A2:3 C3:2 D3:4 F3:2 A2:2       | d..tn.u.d.ctn..u
-C5:6 G4:2 E4:4 F4:2 G4:2                | G4:4 -:4 C4:6 B3:2                  | C3:4 G2:2 C3:4 E3:2 D3:2 C3:2       | d.c.n..u.d.tn.c.
-B4:3 A4:3 G4:2 F4:3 E4:3 D4:2           | D4:4 B3:4 A3:4 F3:4                 | G2:3 D3:3 G3:2 F3:4 D3:4            | d..gn.c.d..tn..u
-E4:2 F4:4 E4:2 C#4:4 A3:4               | C#4:6 D4:2 E4:2 A4:4 G4:2           | A2:3 E3:3 G3:2 A2:4 B2:2 C#3:2      | d..tn..ud.g.n.gu
-
-// The brass gets the spoons. Push the first tap an eighth past the kick.
 @pulse 2 1
-@mix 9 12 1 2
-D5:8= C5:6 A4:2                         | -:2 D4:3! F4:3 A4:6! F4:2           | A#2:4 F3:2 A#2:2 D3:3 F3:3 D3:2     | d.c.n.u.d..tn.c.
-C5:8= G4:4 E4:4                         | -:2 C4:3! E4:3 G4:6! E4:2           | A2:4 C3:2 A2:2 F3:3 E3:3 C3:2       | d.c.n.u.d..tn.c.
-B4:8= A4:6 G4:2                         | -:2 B3:3! D4:3 G4:6! F4:2           | G2:4 D3:2 G2:2 B2:3 D3:3 F3:2       | d.c.n.u.d..tn.c.
-A4:4 G4:2 F4:4 E4:4 G4:2                | D4:6 C4:2 A3:4 C#4:4                | D3:3 A2:3 D3:2 A2:3 E3:3 C#3:2      | d.t.n..ud.t.n.gu
-A4:6 C5:2 D5:4 C5:4                     | F4:3 E4:3 D4:2 A3:4 D4:4            | A#2:4 F3:2 A#2:2 D3:3 F3:3 D3:2     | d.c.n.u.d..tn.c.
-G4:6 B4:2 C5:4 D5:4                     | E4:3 D4:3 C4:2 G3:4 C4:4            | C3:4 G2:2 C3:2 E3:3 G3:3 E3:2       | d.c.n.u.d..tn.c.
-E5:4! D5:4 C5:2 B4:2 A4:4               | -:2 G4:4 -:4 E4:4 D4:2              | B2:3 F#3:3 B2:2 E3:4 B2:2 G#2:2     | d..gn.c.d..tn..u
-G4:8= E4:4 F4:2 G4:2                    | C#4:3! E4:3 A4:2 G4:4 E4:2 C#4:2    | A2:4 E3:2 A2:2 A3:4 G3:2 E3:2       | d..tn..ud.g.n.gu
+@mix 12 9 1 2
 
-// Serve the three plates. Move the offbeat into the bass under the last pair of hits.
+// Rim, rim, rim. Throw the last one across the beat.
+E4:2! - E4. - E4:2. - E4 F4 G4:2 A#4:2 -:2 | C4:2. -:2 C4:2. - C4:2. -:7             | C2:4 G2:3 C3:3 G2:2 G3:2 F2:2           | d...u..n..c.d..u
+A4:6! -:2 G4:2 E4 D4 C4:3. -            | F4:3 C4:3 A3:3~ - C3:2. E3:2. F#3:2.    | F2:4 C3:2 F3:4 F#2:2 G2:4               | d.t.n.du..n.g..g
+
+@loop
+@mix 13 9 1 2
+// Bass gets to the next pot two ticks ahead of the tune.
+E4:2! - E4. - E4:2. G4:4! E4 D4 C4:3.   | -:2 G3:2. - C4:2. -:3 E4:3. - G3:2      | C2:4 G2:2 C3:4 G2:2 F2:2 F3:2           | d..c..n.d.c.n..u
+-:2 D4 E4 F4:2 D4:2 A4:5 G4 F4 E4       | A3:3 - C4:3 - F4:3. -:3 C4:2.           | F2:4 C3:2 F3:4 C3:2 C2:2 C3:2           | d..gn.du..n.g..c
+E4:2! - E4. - E4:2. C5:4! A#4 A4 G4:3.  | -:2 G3:2. - C4:2. -:3 E4:3. - G3:2      | C2:4 G2:2 C3:4 G2:2 F2:2 F3:2           | d..c..n.d.c.n..u
+F#4:2 G4 A#4 A4:4 -:2 E4:2 G4:2 C5:2    | D4:3. - C3:3. - E4:4 C4:4               | D3:4 F#2:2 A2:4 C3:2 G2:2 G3:2          | d.c.n..ud..gn..g
+E4:2! - E4. - E4:2. G4:4! E4 D4 C4:3.   | -:2 G3:2. - C4:2. -:3 E4:3. - G3:2      | C2:4 G2:2 C3:4 G2:2 F2:2 F3:2           | d..c..n.d.c.n..u
+-:2 D4 E4 F4:2 D4:2 A4:3 G4 F4:4        | A3:3 - C4:3 - F4:3. -:3 C4:2.           | F2:4 C3:2 F3:4 C3:2 C2:2 C3:2           | d..gn.du..n.g..c
+D4:3! F4 A4:4 G4:3 B4 D5:3. -           | A3:4. -:2 D4:2 -:2 F4:2 -:2 G4:2.       | D2:4 A2:2 D3:4 D2:2 G2:2 G3:2           | d..c..n.d.c.n..u
+C5:4! -:2 C5:2. A#4:2 G4 E4 C4:2 -:2    | E4:4! - G4:2. - D4:3 C4:3 -:2           | C2:2 C3:2 C2:2 G3:2 A#2:2 G2:2 C2:4     | d.c.n..ud..gn..g
+
+// Turn the stove up. The lid rattles in the gaps under the long line.
 @pulse 1 2
-@mix 12 10 1 3
-D4:3! F4:3 A4:6! G4:2 F4:2              | A3:3 C4:3 D4:6! -:4                 | D3:3 A2:3 C3:2 D3:4 F3:2 A2:2       | d..tn.u.d.ctn..u
-E4:2 G4:4 B4:4 D5:4 C5:2                | C4:4 -:4 G4:6 E4:2                  | C3:4 G2:2 C3:4 E3:2 D3:2 C3:2       | d.c.n..u.d.tn.c.
-D4:3! G4:3 B4:6! A4:2 G4:2              | B3:3 D4:3 G4:6! -:4                 | G2:3 D3:3 F3:2 G3:4 D3:2 B2:2       | d..tn.u.d.ctn..u
-F4:4 E4:2 D4:2 C#4:6! E4:2              | D4:4 A3:4 C#4:2 E4:2 G4:4           | A2:4 C3:2 D3:2 A2:4 E3:2 C#3:2      | d.t.n..ud.t.n.gu
-F4:3! A4:3 D5:6! C5:2 A4:2              | D4:3 F4:3 A4:6! -:4                 | A#2:3 F3:3 A#2:2 D3:4 F3:2 D3:2     | d..tn.u.d.ctn..u
-G4:3! B4:3 E5:6! D5:2 B4:2              | E4:3 G4:3 C5:6! -:4                 | C3:3 G2:3 C3:2 E3:4 G3:2 E3:2       | d.c.n..u.d.tn.c.
-C5:4 A4:2 B4:4 G4:2 F4:2 D4:2           | G4:4 F4:2 D4:4 B3:4 A3:2            | -:2 G2:3 B2:3 D3:3 F3:3 G3:2        | d..gn.c.d..tn..u
-E4:3! G4:3 A4:2 C#5:4! B4:2 A4:2        | C#4:4 E4:4 G4:4 E4:4                | A2:3 E3:3 G3:2 A2:3 E3:3 C#3:2      | d..tn..ud.g.n.gu
+@mix 12 9 1 3
+E5:7= D5 C5:4 B4:2 C5:2                 | A3:2 E4 A3 C4:2 E4:2 - C4:2 A3:2 E4:3.  | A2:4 E3:4 A2:2 E3:2 A2:2 G3:2           | d..gn.du..n.g..c
+D5:6! B4:3 G4 A4:4 G4:2                 | G3:2 D4 G3 B3:2 D4:2 - B3:2 G3:2 D4:3.  | G2:4 D3:4 G2:2 D3:2 G2:2 F3:2           | d..c..n.d.c.n..u
+A4:5= G4 F4:4 D4:2 F4:2 A4:2            | F3:2 C4 F3 A3:2 C4:2 - A3:2 F3:2 C4:3.  | F2:4 C3:4 F2:2 C3:2 F2:2 E3:2           | d..gn.du..n.g..c
+G#4:3 B4 D5:4! C5:2 B4:2 G#4 E4 F4 G#4  | B4:3 - G#4:3 - E4:3. - B4:2. -:2        | E2:4 B2:2 E3:2 D2:4 E2:2 B2:2           | d.c.n..ud..gn..g
+E5:7= D5 C5:4 B4:2 C5:2                 | A3:2 E4 A3 C4:2 E4:2 - C4:2 A3:2 E4:3.  | A2:4 E3:4 A2:2 E3:2 A2:2 G3:2           | d..gn.du..n.g..c
+D5:4 B4:4 G4:4 A4:2 A#4:2               | G3:2 D4 G3 B3:2 D4:2 - B3:2 G3:2 D4:3.  | G2:4 D3:4 G2:2 D3:2 G2:2 F3:2           | d..c..n.d.c.n..u
+C5:3! A4 G4:2 -:2 F4:2 -:2 E4:2 D4:2    | A4:4 - C4:2. - D4:3. -:2 A3:2. -        | F3:2 C3:2 F2:2 E3:2 D3:4 A2:2 D3:2      | d..gn.du..n.g..c
+B3:3 C4 D4:2 F4:2 G4:5! -:3             | G3:4 D4:4 B3:2. -:2 B3:2. -:2           | G2:4 D3:2 G2:2 G3:3 F3 D3:2 B2:2        | d.c.n..ud..gn..g
+
+// The low cook has the spoon. Answer each set of taps with the burner.
+@pulse 2 1
+@mix 11 11 1 2
+-:8 C5:4! A#4 A4 G4:2                   | E3:2! - E3. - E3:2. G4:4 E4 D4 C4:3     | C3:4 C2:2 E3 G2 C3:2 G2:2 A#2:2 C3:2    | d..c..n.d.c.n..u
+A4:2 -:2 A4:2 C4 F4 A4 G4:4. -:2 -      | -:2 D4 E4 F4:2 D4:2 C4:4. -:2 A3:2      | F2:4 C3:2 F3:4 C3:2 C2:2 C3:2           | d..gn.du..n.g..c
+-:8 D5:4! C5 A#4 A4:2                   | F#3:2! - F#3. - F#3:2. A4:4 F4 E4 D4:3  | D3:4 D2:2 F3 A2 D3:2 A2:2 C3:2 D3:2     | d..c..n.d.c.n..u
+B4:4! D5:2 -:2 G4:2 F4 E4 D4:4          | G4:2. -:2 D4:4 -:2 B3:2. -:2 G3:2       | G3:2 D3:2 G2:2 G3:2 F3:4 D3:2 B2:2      | d.c.n..ud..gn..g
+
+@pulse 1 2
+@mix 12 9 1 2
+// A bigger fire with the three taps ringing in the high part.
+A4:2! - A4. - A4:2. C5:4! A4 G4 F4:3.   | -:3 C4:2. -:3 A4:3 G4:3 F4:2            | F2:2 F3:2 F2:2 C3:2 A2:2 C3:2 D3:2 G3:2 | d..c..n.d.c.n..u
+-:2 G4 A4 A#4:2 G4:2 D5:5 C5 A#4 A4     | D4:3 - F4:3 - A#4:3. -:3 F4:2.          | A#2:4 F3:2 A#3:4 A#2:2 F3:2 F2:2        | d..gn.du..n.g..c
+A4:2! - A4. - A4:2. F5:4! D#5 D5 C5:3.  | -:3 A4:2. -:3 C5:3 A4:3 G4:2            | F2:2 F3:2 F2:2 C3:2 A2:2 C3:2 D3:2 G3:2 | d..c..n.d.c.n..u
+B4:2 C5 D#5 D5:4 -:2 A4:2 C5:2 D5:2     | G4:3. - F4:3. - F4:4 B4:4               | G2:4 B2:2 D3:4 G2:2 C3:2 G3:2           | d.c.n..ud..gn..g
+E4:2! - E4. - E4:2. C5:4! A#4 A4 G4:3.  | -:2 G3:2. - C4:2. -:3 E4:3. - G3:2      | C2:4 G2:2 C3:4 G2:2 F2:2 F3:2           | d..c..n.d.c.n..u
+-:2 D4 E4 F4:2 D4:2 A4:3 G4 F4:4        | A3:3 - C4:3 - F4:3. -:3 C4:2.           | F2:4 C3:2 F3:4 C3:2 C2:2 C3:2           | d..gn.du..n.g..c
+D4:3! F4 A4:4 G4:3 B4 D5:3. -           | A3:4. -:2 D4:2 -:2 F4:2 -:2 G4:2.       | D2:4 A2:2 D3:4 D2:2 G2:2 G3:2           | d..c..n.d.c.n..u
+C5:6! - E5 D5:2 C5 A#4 A4 G4 E4 D4      | G4:4 E4:3. - D4:4 B3:4                  | C2:4 C3:2 G2:2 A#2:4 G2:2 B2:2          | d.c.n..ud..gn..g
+
+// Four bars on the chopping board. The taps land in the wave channel.
+@mix 12 8 1 4
+-:8 G4:5 A#4 A4 G4                      | E4:3. -:3 E4:2. -:2 C4:4 -:2            | C2:2 C3:2 C2:2 C3 C2:3 E2:2 G2:4        | d..c..n.d.c.n..u
+-:8 A4:5 C5 A#4 A4                      | F4:3. -:3 F4:2. -:2 C4:4 -:2            | F2:2 F3:2 F2:2 F3 F2:3 A2:2 C3:4        | d..c..n.d.c.n..u
+-:8 A#4:4! G4:2 D4:2                    | F4:3. -:3 D4:2. -:2 A#3:4 -:2           | A#2:2 A#3:2 A#2:2 A#3 A#2:3 C3:2 D3:4   | d..c..n.d.c.n..u
+G4:4! -:3 G4:2. B4 D4:2 F4:2 D4:2       | B3:4 -:3 D4:2. - G4:4 F4:2              | G2:4 D3:3 G2:3 G3:2 B2:4                | d.c.n..ud..gn..g

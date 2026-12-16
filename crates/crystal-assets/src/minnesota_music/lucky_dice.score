@@ -1,56 +1,63 @@
-// Come Up Seven • Lucky Dice • Minneapolis funk in A
+// Come Up Seven • Lucky Dice • D minor
 @drive
 @master 3
 @pulse 2 1
-@mix 12 9 1 3
-
-// Wind up over a pedal. Hit the last two accents with the bass.
-E4:3! - A4:6 C5:3 B4:3                 | C4:3 - E4:6 A4:3 G4:3               | A2:3 E3:3 A2:2 G2:3 A2:3 C3:2         | d.ctn..ud..cn.u.
-A4:5 G4:3 E4:3 D#4:2 E4:3!             | E4:5 C4:3 B3:3 A3:2 B3:3!           | A2:5 G2:3 E3:3 D#3:2 E3:3             | d..un...d..uS..g
-
+@mix 13 9 1 5
+// Shake twice, throw on the third beat.
+D4:2! - F4 D4:2! - F4 D5:4! C5:2 A4:2   | A3:2. -:3 D4:2. - A4:4 G4:2 E4:2      | D2:2 D3 - D2:2 D3 - D3:2 A2:2 C3:2 A2:2 | d..gd..ud...n.u.
+A#4:3 A4 G4:2 F4:2 E4 F4 G4 A4 C#4:2! -:2 | F4:3 E4 D4:2 A#3:2 A3:4 G3:2 -:2      | G2:4 A#2:2 D3:2 A2:2 E3:2 A2:2 C#2:2    | d...n.u.d.g.S...
+@speed 5
 @loop
-@mix 12 9 1 3
-// Seven. The second horn stays out of the way until the long A.
-A4:3! E4:2 G4:3 A4:4! C5:2 B4:2        | -:3 C4:2 -:3 E4:3 - C4:2 -:2        | A2:3 E3:3 A2:2 G2:3 A2:3 C3:2         | d.ctn..ud..cn.u.
-A4:8! -:2 E4:3 G4:3                    | -:2 F#4:3 D4:3 A3:2 -:6             | D3:3 A2:3 D3:2 F#3:3 E3:3 D3:2        | d..un.c.d.ucn..c
-A4:3! E4:2 G4:3 A4:4! C5:2 B4:2        | -:3 C4:2 -:3 E4:3 - C4:2 -:2        | A2:3 E3:3 A2:2 G2:3 A2:3 C3:2         | d.ctn..ud..cn.u.
-B4:4! - G#4:3 E4:6 D4:2                | -:2 D4:2 -:4 B3:3 D4:2 E4:3         | E2:3 B2:3 E3:2 D3:4 B2:4              | d.c.n.u.d..un.g.
-A4:3! E4:2 G4:3 A4:4! C5:2 B4:2        | -:5 C4:3 E4:4 -:4                   | A2:3 E3:3 A2:2 G2:3 A2:3 C3:2         | d.ctn..ud..cn.u.
-D5:6! C5:3 A4:5 G4:2                   | F#4:6 A4:3 F#4:5 D4:2               | D3:3 A2:3 D3:2 F#3:3 E3:3 D3:2        | d..un.c.d.ucn..c
-F4:4 A4:3 C5:5 B4:2 A4:2               | C4:4 -:3 F4:5 E4:2 D4:2             | F2:3 C3:3 F3:2 E3:3 C3:3 A2:2         | d.ctn..ud..cn.u.
-G#4:6! B4:2 G#4:3 E4:3 -:2             | E4:6 -:2 D4:3 B3:3 -:2              | E2:3 B2:3 E3:2 D3:3 B2:3 G#2:2        | d.c.n..ud.c.S.gg
-
-// Trade the figure across the table. The lower horn takes seven.
-@pulse 1 2
-@mix 11 10 1 3
--:3 D5:5! -:3 C5:5                     | D4:3! A3:2 C4:3 D4:4! F4:2 E4:2     | D3:3 A2:3 D3:2 F3:3 E3:3 D3:2         | d..un.c.d.ucn..c
-A4:4! -:3 F4:3 A4:3 C5:3               | D4:7 - F4:2 D4:3 C4:3               | A#2:3 F3:3 A#2:2 D3:4 C3:4            | d.ctn..ud..cn.u.
--:3 C5:5! -:3 A4:5                     | D4:3! A3:2 C4:3 D4:4! F4:2 E4:2     | A2:3 E3:3 A2:2 G2:3 A2:3 C3:2         | d..un.c.d.ucn..c
-G4:3! E4:5 -:2 E4:2 F#4:2 G4:2         | C4:3 - G3:4 A3:4 C4:4               | C3:3 G2:3 C3:2 E3:3 G3:3 C3:2         | d.c.n.u.d..un.g.
-A4:6! D5:4 C5:3 A4:3                   | F4:6 -:4 A4:3 F4:3                  | D3:3 A2:3 D3:2 F3:3 E3:3 D3:2         | d.ctn..ud..cn.u.
-B4:3 A4:3 G4:6 D5:4                    | D4:3 C4:3 B3:6 G4:4                 | G2:3 D3:3 G2:2 B2:3 D3:3 G3:2         | d..un.c.d.ucn..c
-C5:4! B4:2 A4:2 B4:3 F#4:5             | A4:4 -:4 D#4:3 B3:5                 | B2:3 F#3:3 B2:2 D#3:3 F#3:3 B2:2      | d.ctn..ud..cn.u.
-G#4:3! B4:3 D5:2 E5:6! -:2             | E4:3 G#4:3 B4:2 D5:6 -:2            | E2:3 B2:3 E3:2 D3:4 B2:4              | d.c.n..ud.c.S.gg
-
-// Open the hook out over a descending line. Hold through the backbeat.
-@pulse 2 1
+@pulse 2 2
 @mix 13 9 1 3
-E5:7! C5:3 B4:3 A4:3                   | -:3 A4:4 E4:3 D4:3 C4:3             | A2:3 E3:3 A2:2 G2:3 A2:3 C3:2         | d.c.n.cud.c.n.u.
-D5:6! B4:2 G4:6 B4:2                   | G4:6 -:2 D4:4 G4:4                  | G2:4 D3:3 G3:3 D3:2 B2:4              | d.c.n.cud.c.n.u.
-C5:7! A4:3 G4:3 F#4:3                  | -:3 F#4:4 D4:3 C4:3 A3:3            | F#2:4 A2:3 D3:3 A2:2 F#2:4            | d.c.n.cud.c.n.u.
-F4:4! A4:4 C5:4 B4:2 G#4:2             | C4:4 D4:4 E4:4 D4:2 B3:2            | F2:4 C3:4 E2:4 G#2:2 B2:2             | d.c.n.u.d..un.g.
-E5:7! C5:3 B4:3 A4:3                   | C5:7 A4:3 G4:3 E4:3                 | A2:3 E3:3 A2:2 G2:3 A2:3 C3:2         | d.c.n.cud.c.n.u.
-D5:6! E5:2 D5:4 A4:4                   | F#4:6 G4:2 F#4:4 D4:4               | D3:3 A2:3 D3:2 F#3:3 E3:3 D3:2        | d.c.n.cud.c.n.u.
-C5:5! A4:3 B4:2 A4:2 G4:4              | F4:5 -:3 E4:2 D4:2 C4:4             | F2:3 C3:3 F3:2 E3:3 C3:3 A2:2         | d..un.c.d.ucn..c
-G#4:8! -:3 E4:2 G#4:3                  | E4:4 B3:3 D4:4 E4:5                 | E2:3 B2:3 E3:2 D3:4 B2:4              | d.c.n..ud.c.S.gg
+// Short, short, reach. Keep the small notes on top of the backbeat.
+A4:2. - A4 A#4 A4 F4:2 D5:6! C5 A4      | D4:2. -:3 A3:2 - F4:4 E4:2 D4:2       | D2:2 D3:2 D2 A2 D2:2 D3:2 D2:2 A2:2 C3:2 | d..un.c.d.u.n..c
+A#4:3 G4 A#4:2 A4:2 G4:4. -:2 E4 F4     | D4:3 A#3 D4:2 C4:2 A#3:3 - C4:2 D4:2  | G2:2 D3:2 G2:2 A2:2 A#2:2 D3:2 C3:2 A#2:2 | d.c.n..ud...n.g.
+A4:2. - A4 A#4 A4 F4:2 D5:6! C5 A4      | D4:2. -:3 A3:2 - F4:4 E4:2 D4:2       | F2:2 F3:2 F2:2 C3:2 F2:2 A2:2 C3:2 F3:2 | d..un.c.d.u.n..c
+G4:4. E4:2 F4:2 G4 A4 A#4 G4 A4:3! -    | C4:4 A#3:2 A3:2 C4:4 E4:3! -          | C2:2 C3:2 C2:2 G2:2 A2:2 E3:2 A2:2 C#2:2 | d.c.n.u.d..un..g
+D4:2. - D4 F4 A4 D5:6! E4:2 G4:2        | A3:2. -:3 D4:2 - F4:4 A#3:2 C4:2      | D2:2 D3:2 D2 A2 D2:2 D3:2 D2:2 A2:2 C3:2 | d..un.c.d.u.n..c
+A#4:2 A4 G4 G4:4! E4:2 G4:2 C5:4        | D4:2 C4 A#3 A#3:4 G3:2 A#3:2 E4:4     | G2:2 D3:2 A#2:2 G2:2 C3:2 C2:2 G3:2 C3:2 | d.c.n..ud...n.g.
+A4:4. - A4 C#4:2 D4 E4 F4 A4 G4:2 E4:2  | F4:3 - E4:2 A3:2 A3:4 A#3:2 G3:2      | F2:2 C3:2 F2:2 E2:2 D2:4 G2:2 A#2:2     | d..un.c.d.u.n..c
+F4:3 E4 D4:6! -:2 A4:2 C#4:2            | D4:3 A3 G3:4 F3:2 E3 F3 G3:2 A3:2     | A2:2 E3 A2:2 E3 A2:2 D2:4 A2:4          | d...n.cud.g.S.gg
 
-// One last throw. Answer the seven with the bass, then turn on E.
-@mix 12 9 1 3
-A4:3! E4:2 G4:3 A4:4! C5:2 B4:2        | -:3 C4:2 -:3 E4:3 - C4:2 -:2        | A2:3 E3:3 A2:2 G2:3 A2:3 C3:2         | d.ctn..ud..cn.u.
-A4:6! -:6 C5:2 D5:2                    | F#4:6 -:2 A3:3 D4:3 F#4:2           | D3:3 A2:3 D3:2 F#3:3 E3:3 D3:2        | d..un.c.d.ucn..c
-E5:4! C5:3 A4:5 B4:2 C5:2              | A4:4 E4:3 C4:5 D4:2 E4:2            | A2:3 E3:3 A2:2 G2:3 A2:3 C3:2         | d.ctn..ud..cn.u.
-D5:6! B4:2 G#4:4 E4:4                  | -:3 B3:3 D4:2 E4:4 D4:4             | E2:3 B2:3 E3:2 D3:4 B2:4              | d.c.n.u.d..un.g.
-C5:6! -:2 A4:6 -:2                     | E4:6 -:2 C4:6 -:2                   | A2:3 E2:2 G2:3 A2:4 C3:2 B2:2         | d.ctn..ud..cn.u.
-D5:4 B4:2 A4:2 G4:4 F#4:4              | F#4:4 D4:4 B3:4 A3:4                | A2:6! D3:2 F#3:3 E3:3 D3:2            | d.c.n.cud.c.n.u.
-F4:3! A4:3 C5:2 B4:6 A4:2              | C4:3 F4:3 A4:2 F4:6 E4:2            | F2:3 C3:3 F3:2 E3:3 C3:3 A2:2         | d..un.c.d.ucn..c
-G#4:5 B4:3 E5:4! -:2 E4:2              | E4:5 D4:3 G#4:4 -:4                 | E2:3 E3:3 D3:2 B2:4 G#2:4             | d.c.n..ud.c.S.gg
+// Roll again. The second horn plays the hook an octave down.
+@pulse 1 2
+@mix 12 10 1 2
+D5:8! C5:4 A4:4                         | A3:2. - A3 A#3 A3 F3:2 D4:6 C4 A3     | D2:2 D3:2 D2 A2 D2:2 D3:2 D2:2 A2:2 C3:2 | d..un.c.d.u.n..c
+D#5:6! D5:2 C5:4 G4:4                   | A#3:3 G3 A#3:2 A3:2 G3:4. -:2 E3 F3   | D#2:2 A#2:2 D#3:2 G3:2 D#2:4 A#2:4      | d.c.n..ud...n.g.
+F5:6! E5:2 D5:4 C5:4                    | A3:2. - A3 A#3 A3 F3:2 D4:6 C4 A3     | F2:2 C3:2 F2:2 C3:2 F3:2 C3:2 A2:2 F2:2 | d..un.c.d.u.n..c
+C5:6! A4:4 G4:2 F4:2 E4:2               | G3:4. E3:2 F3:2 G3 A3 A#3 G3 A3:3! -  | C2:4 G2:2 C3:2 A2:2 E3:2 A2:2 C#2:2     | d.c.n.u.d..un..g
+D4:4! -:2 A4 B4 C5:4! B4:2 G4:2         | F3:2. -:2 A3:2 D4:2 E4:3 - D4:2 C4:2  | G2:2 D3:2 G2:2 B2:2 C3:2 E3:2 C3:2 G2:2 | d.c.n..ud...n.g.
+A4:4! -:2 F4 G4 A#4:4! A4:2 F4:2        | C4:3 - A3:2 C4:2 D4:3 - C4:2 A3:2     | F2:2 C3:2 F2:2 A2:2 A#2:2 D3:2 A#2:2 F3:2 | d..un.c.d.u.n..c
+E4:4! -:2 F4 G4 A4:2 A#4:2 C5:2 A#4:2   | A#3:3 - G3:4 C4:2 D4:2 E4:2 D4:2      | G2:4 D3:2 G2:2 C3:2 E3:2 G3:2 C3:2      | d.c.n..ud...n.g.
+A4:6! C#4:2 D4 E4 F4 G4 A4:2! -:2       | E4:4. -:2 A3:2 B3:2 C#4:2 E4:2 -:2    | A2:4 E3:4 A2:2 A#2:2 A2:2 G2:2          | d...n.cud.g.S.gg
+
+// Major answer. Leave the high A in place while the chord changes.
+@mix 13 9 1 3
+A4:5! G4 F4 G4 A4:2 C5:2 D5:4           | -:2 C4:3. - A3:2 C4:4 F4:4            | F2:4 C3:2 F3:2 A2:2 C3:2 F3:2 C3:2      | d.c.n.cud.c.n.c.
+C5:8! A4:4 F4:2 G4:2                    | F4:3 E4 D4:2 C4:2 D4:3 - A#3:2 C4:2   | A#2:2 F3:2 A#2:4 D3:4 F3:4              | d.c.n..ud...n.g.
+A4:5! G4 F4 G4 A4:2 C5:2 E5:4           | -:2 C4:3. - A3:2 C4:4 G4:4            | C2:4 G2:2 C3:2 E2:2 G2:2 C3:2 E3:2      | d.c.n.cud.c.n.c.
+D5:6! A4:2 F4:4 D4:2 E4:2               | F4:4 E4:2 D4:2 A3:2 G3:2 F3:2 E3:2    | D2:2 A2:2 D3:4 C3:2 A2:2 F2:2 D2:2      | d.c.n.u.d..un..g
+F4:5! E4 D4 E4 F4:2 A4:2 C5:4           | -:2 D4:3. - A#3:2 D4:4 F4:4           | A#2:2 F3:2 A#2:2 D3:2 F3:2 D3:2 A#2:2 F2:2 | d.c.n.cud.c.n.c.
+B4:6! G4:2 D4:4 G4:2 B4:2               | D4:4 B3:2 G3:2 B3:4 D4:2 F4:2         | G2:4 B2:4 D3:2 F3:2 D3:2 B2:2           | d.c.n..ud...n.g.
+C5:3 B4 C5:2 G4:2 A4:2 G4 F4 E4:2 D4:2  | E4:3 D4 E4:2 C4:2 F4:2 E4 D4 C4:2 B3:2 | C2:2 C3:2 C2:2 G2:2 F3:4 E3:2 D3:2      | d..un.c.d.u.n..c
+C#4:4! E4:4 A4:3 E5 D5:2 C#5:2          | A3:2. -:2 C#4:2. -:2 E4:2. - G3 A3:2 C#3:2 | A2:2 E3:2 A2:2 E3:2 A2:2 A#2:2 A2:2 G2:2 | d...n.cud.g.S.gg
+
+// Let the bass shake the cup below the brass. Open out to the whole band.
+@speed 4
+@pulse 2 1
+@mix 12 9 1 5
+D5:4! -:4 A4:4. -:4                     | F4:4. -:4 D4:4. -:4                   | A2:2 - A2 A#2 A2 F2:2 D3:6 C3 A2        | d..gd...n...d.c.
+A#4:2. -:2 G4:4! -:4 F4:2 E4:2          | D4:2. -:2 A#3:4. -:2 C4:2 A#3:2 G3:2  | A#2:3 G2 A#2:2 A2:2 G2:2 D3:2 G2:2 A2:2 | d...n.cud.c.n...
+D5:4! -:4 C5:4. A4:4                    | F4:4. -:4 E4:4. D4:4                  | A2:2 - A2 A#2 A2 F2:2 D3:6 C3 A2        | d..gd...n...d.c.
+G4:2 A4:2 A#4:2 C5:2 C#5:4! -:2 E4 F4   | A#3:2 C4:2 D4:2 E4:2 G4:4. -:4        | G2:2 D3:2 G2:2 E2:2 A2:2 E3:2 A2:4      | d...n.cud.g.S.gg
+@pulse 2 2
+@mix 13 10 1 3
+A4:2. - A4 A#4 A4 F4:2 D5:6! C5 A4      | D4:2. -:3 A3:2 - F4:4 E4:2 D4:2       | D2:2 D3:2 D2 A2 D2:2 D3:2 D2:2 A2:2 C3:2 | d..un.c.d.u.n..c
+A#4:3 G4 A#4:2 A4:2 G4:4. -:2 E4 F4     | D4:3 A#3 D4:2 C4:2 A#3:3 - C4:2 D4:2  | G2:2 D3:2 G2:2 A2:2 A#2:2 D3:2 C3:2 A#2:2 | d.c.n..ud...n.g.
+A4:2. - A4 A#4 A4 F4:2 D5:6! C5 A4      | D4:2. -:3 A3:2 - F4:4 E4:2 D4:2       | F2:2 F3:2 F2:2 C3:2 F2:2 A2:2 C3:2 F3:2 | d..un.c.d.u.n..c
+G4:4. E4:2 F4:2 G4 A4 A#4 G4 A4:3! -    | C4:4 A#3:2 A3:2 C4:4 E4:3! -          | C2:2 C3:2 C2:2 G2:2 A2:2 E3:2 A2:2 C#2:2 | d.c.n.u.d..un..g
+A4:2. - A4 A#4 A4 F4:2 D5:4! E5:2 F5:2  | F4:2. - F4 G4 F4 D4:2 A4:4 G4:2 A4:2  | D2:2 D3:2 D2 A2 D2:2 D3:2 D2:2 A2:2 C3:2 | d.c.n.cud.c.n.c.
+E5:3 D5 C5:2 G4:2 C5:4. A#4:2 G4:2      | G4:3 F4 E4:2 C4:2 E4:4 D4:2 C4:2      | C2:2 C3:2 C2:2 G2:2 E2:2 G2:2 C3:2 E3:2 | d.c.n..ud...n.g.
+A4:4. - A4 C#4:2 D4 E4 F4 A4 G4:2 E4:2  | F4:3 - E4:2 A3:2 A3:4 A#3:2 G3:2      | F2:2 C3:2 F2:2 E2:2 D2:4 G2:2 A#2:2     | d..un.c.d.u.n..c
+F4:3 E4 D4:4! A4:2 C#4:2 E4:2 G4:2      | D4:3 C4 A3:4 C#4:2 E4:2 G4:2 E4:2     | D2:4 A2:2 D3:2 A2:2 E3:2 C#2:2 A2:2     | d.c.n.u.d..un..g
