@@ -12,8 +12,7 @@ for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4; do
     test -s "$source_dir/$file" || { echo "Missing Northstar media $source_dir/$file" >&2; exit 1; }
 done
 mkdir -p "$out/northstar"
-cp web-client/northstar/*.js web-client/northstar/*.css "$out/northstar/"
-cp web-client/audio-unlock.js "$out/"
+node tools/stage-northstar-client.mjs "$out"
 for file in 0.webp 1.webp 2.webp 3.webp minnesota.mp4; do
     cp "$source_dir/$file" "$out/northstar/$file"
 done

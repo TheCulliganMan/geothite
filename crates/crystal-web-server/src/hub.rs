@@ -6,6 +6,7 @@ mod community;
 mod link_club;
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub use crystal_net::hosted::{
@@ -86,8 +87,24 @@ struct PendingInteraction {
     created: std::time::Instant,
 }
 
+/// Per-player contact settings. A block applies in both directions.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Privacy {
+    pub hidden: bool,
+    pub muted: HashSet<String>,
+    pub blocked: HashSet<String>,
+}
+
+impl Privacy {
+    fn blocks(&self, user: &str) -> bool {
+        self.blocked.contains(user)
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Hub {
+    privacy: HashMap<String, Privacy>,
     clients: HashMap<Uuid, ClientRecord>,
     users: HashMap<String, Uuid>,
     directory: HashMap<String, String>,
@@ -100,6 +117,23 @@ pub struct Hub {
 }
 
 impl Hub {
+    /// Replace the persisted contact policy and revoke pending invitations
+    /// that no longer have consent. Already active trades can still finish.
+    pub fn replace_privacy(&mut self, settings: HashMap<String, Privacy>) -> Vec<Delivery> {
+        self.privacy = settings;
+        self.expire_interactions()
+    }
+
+    fn blocked(&self, a: &str, b: &str) -> bool {
+        self.privacy.get(a).is_some_and(|p| p.blocks(b))
+            || self.privacy.get(b).is_some_and(|p| p.blocks(a))
+    }
+
+    fn listed(&self, viewer: &str, user: &str) -> bool {
+        viewer == user
+            || (!self.blocked(viewer, user) && !self.privacy.get(user).is_some_and(|p| p.hidden))
+    }
+
     pub fn connect(
         &mut self,
         connection_id: Uuid,
@@ -482,9 +516,15 @@ impl Hub {
         client.link_offer = None;
         let rating = *self.ratings.get(&client.identity.user_id).unwrap_or(&1000);
         let world = client.identity.world.clone();
+        let viewer = client.identity.user_id.clone();
+        let privacy = &self.privacy;
+        let clients = &self.clients;
         let queue = self.queues.entry(world).or_default();
         let compatible = queue.iter().position(|candidate| {
+            let user = &clients[&candidate.connection_id].identity.user_id;
             candidate.mode == mode
+                && !privacy.get(user).is_some_and(|p| p.blocks(&viewer))
+                && !privacy.get(&viewer).is_some_and(|p| p.blocks(user))
                 && rating.abs_diff(candidate.rating) <= rating_range.min(candidate.rating_range)
         });
         let Some(index) = compatible else {
@@ -625,6 +665,12 @@ impl Hub {
             .clients
             .get(&request.target)
             .ok_or("target is offline")?;
+        if self.blocked(&from.identity.user_id, &target.identity.user_id)
+            || (request.source == InvitationSource::Nearby
+                && !self.listed(&from.identity.user_id, &target.identity.user_id))
+        {
+            return Err("invitations unavailable");
+        }
         let from_presence = from
             .presence
             .as_ref()
@@ -994,9 +1040,11 @@ impl Hub {
             return Err("Search is too long".into());
         }
         let search = query.to_lowercase();
+        let viewer = &self.clients[&connection_id].identity.user_id;
         let mut users = self
             .directory
             .iter()
+            .filter(|(id, _)| self.listed(viewer, id))
             .filter(|(id, name)| {
                 name.to_lowercase().contains(&search) || id.to_lowercase().contains(&search)
             })

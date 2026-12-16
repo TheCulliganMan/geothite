@@ -16,7 +16,7 @@ PUBLIC = bytes.fromhex("930d10b22be07279833860323829f49ff79bd8100b18cc21f0919726
 PACK = "core-modular.crystalpack"
 # The raw archive selects the desktop save slot. Only promote a release after
 # checking the exact previous and new packs with the runtime migration test.
-RELEASE = json.loads(Path(__file__).with_name("northstar-release.json").read_text())
+RELEASE = json.loads(Path(__file__).with_name("northstar-release.json").read_text())["desktop"]
 SAVE_COMPATIBLE_PACK = RELEASE["raw"]
 FILES = {
     "windows": ["Northstar.exe", PACK],

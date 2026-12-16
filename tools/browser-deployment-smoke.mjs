@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { chromium, devices, webkit } from 'playwright';
+import { createHash } from 'node:crypto';
+import { chromium } from 'playwright';
 
 // These two probes run in different documents. An old standalone player at /
 // can have a working canvas and still be missing the entire North Star site.
@@ -83,80 +84,94 @@ async function readTitle(frame) {
 
 const unversioned = /\/crystal-bevy(?:-webgpu)?\.js(?:\?.*)?$/;
 
-async function check(page, base, result, oldGlue) {
+async function check(page, base, record, result) {
   const responses = new Set();
-  page.on('pageerror', error => result.errors.push(error.message));
+  const required = new Map();
+  const documents = new Map();
+  const errors = [];
+  const digests = [];
+  const binary = new URL(record.release.binary, base);
+  assert.equal(binary.origin, base.origin);
+  for (const path of [binary.pathname, binary.pathname.replace(/\.wasm$/, '.js')]) {
+    required.set(path, record.assets[path.slice(1)]);
+  }
+  required.set('/realtime-clock.browser.crystalpack', record.release.hosted);
+  for (const hash of required.values()) assert.match(hash, /^[0-9a-f]{64}$/);
+  page.on('pageerror', () => errors.push('uncaught browser error'));
+  page.on('websocket', () => errors.push('socket opened during local play'));
   page.on('request', request => {
-    if (unversioned.test(request.url())) result.staleRequests++;
+    const url = new URL(request.url());
+    if (unversioned.test(url.href) || /^\/v1\/(session|ws|safety|status)$/.test(url.pathname)) {
+      errors.push('unexpected request during local play');
+    }
   });
   page.on('response', response => {
-    if (response.ok()) responses.add(response.url());
-    else if (response.status() >= 400) result.errors.push(response.status() + ' ' + response.url());
+    const url = new URL(response.url());
+    if (url.origin !== base.origin) return;
+    if (!response.ok()) {
+      if (response.status() >= 400) errors.push('HTTP ' + response.status());
+      return;
+    }
+    responses.add(url.href);
+    if (response.request().resourceType() === 'document') documents.set(url.pathname, response.headers());
+    if (!required.has(url.pathname)) return;
+    const expected = required.get(url.pathname);
+    required.delete(url.pathname);
+    // Use the decoded response from this very load, never a second GET.
+    digests.push(response.body().then(body => {
+      const hash = createHash('sha256').update(body).digest('hex');
+      result.loaded[url.pathname] = { hash, bytes: body.length };
+      if (hash !== expected) errors.push('wrong digest for ' + url.pathname);
+    }).catch(() => errors.push('response unavailable for ' + url.pathname)));
   });
-  if (result.stale) {
-    await page.route(unversioned, route => route.fulfill({ contentType: 'text/javascript', body: oldGlue }));
-  }
-  const response = await page.goto(new URL(result.entry, base).href, { waitUntil: 'domcontentloaded' });
+  const start = Date.now();
+  const response = await page.goto(new URL('/#play', base).href, { waitUntil: 'domcontentloaded' });
   assert.ok(response?.ok(), 'North Star homepage failed to load');
   const frame = await waitForNorthstarPlayer(page, base, true);
-  result.shell = page.url();
-  result.player = frame.url();
-  result.startup = await frame.evaluate(() => ({
-    worker: typeof window.__crystalPollMidi, bundle: window.__crystalRendererBundle, view: document.body.dataset.view,
-  }));
-  assert.equal(result.startup.worker, 'function');
-  verifyBundle(result.startup.bundle, responses, base);
+  const bundle = await frame.evaluate(() => window.__crystalRendererBundle);
+  verifyBundle(bundle, responses, base);
+  assert.equal(new URL(bundle.binary, base).href, binary.href);
   result.state = await readTitle(frame);
+  result.elapsedMs = Date.now() - start;
   assert.equal(result.state.screen, 'title');
   assert.match(result.state.text, /^> NEW GAME$/m);
   assert.doesNotMatch(result.state.text, /CONTINUE/);
-  assert.equal(await frame.locator('#startup-error[open]').count(), 0);
-  assert.equal(result.staleRequests, 0, 'Player requested unversioned glue');
-  assert.deepEqual(result.errors, []);
+  await Promise.all(digests);
+  assert.deepEqual([...required.keys()], []);
+  for (const path of ['/', '/player.html']) {
+    const headers = documents.get(path);
+    const policy = headers?.['content-security-policy'] ?? '';
+    assert.match(policy, /default-src 'none'/);
+    assert.match(policy, /base-uri 'none'/);
+    assert.doesNotMatch(policy, /'unsafe-eval'|script-src[^;]*'unsafe-inline'/);
+    assert.ok(policy.includes(path === '/' ? "frame-ancestors 'none'" : "frame-ancestors 'self'"));
+    assert.equal(headers['x-content-type-options'], 'nosniff');
+    assert.equal(headers['referrer-policy'], 'no-referrer');
+    if (base.protocol === 'https:') assert.match(headers['strict-transport-security'] ?? '', /max-age=[1-9]\d*/i);
+  }
+  assert.deepEqual(errors, []);
 }
 
-async function main([url, ...files]) {
-  const output = files.pop();
-  assert.ok(url && output?.endsWith('.json') && files.length <= 1,
-    'usage: node tools/browser-deployment-smoke.mjs URL [OLD_GLUE_JS] REPORT.json');
+async function main([url, release, output]) {
+  assert.ok(url && release && output?.endsWith('.json'),
+    'usage: node tools/browser-deployment-smoke.mjs URL PRIVATE_RELEASE.json REPORT.json');
   const base = new URL('/', url);
-  const oldGlue = files.length ? await readFile(files[0], 'utf8') : 'throw Error("Stale unversioned game module")';
+  assert.ok(!base.username && !base.password && (base.protocol === 'https:' || base.hostname === '127.0.0.1'));
+  const record = JSON.parse(await readFile(release, 'utf8'));
+  assert.equal(record.schema, 1);
   await mkdir(dirname(output), { recursive: true });
-  const results = [];
+  const browser = await chromium.launch({
+    headless: true, channel: process.env.NORTHSTAR_CHROME || undefined,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'],
+  });
+  const result = { origin: base.origin, source: record.source, loaded: {}, passed: false };
   try {
-    for (const [engine, type, options, oldLink] of [
-      ['chromium', chromium, { viewport: { width: 1280, height: 900 } }, '/#play/3d'],
-      ['mobile-webkit', webkit, devices['iPhone 13'], '/#play/tui'],
-    ]) {
-      const browser = await type.launch(engine === 'chromium' ? {
-        headless: true, channel: process.env.NORTHSTAR_CHROME || undefined,
-        args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'],
-      } : { headless: true });
-      try {
-        for (const stale of [false, true]) {
-          const context = await browser.newContext(options);
-          const page = await context.newPage();
-          const screenshot = output.replace(/\.json$/, '-' + engine + (stale ? '-stale' : '-fresh') + '.png');
-          const result = { engine, entry: stale ? oldLink : '/#play', stale, staleRequests: 0, errors: [], screenshot };
-          results.push(result);
-          try {
-            await check(page, base, result, oldGlue);
-            await page.screenshot({ path: screenshot });
-            console.log(JSON.stringify(result));
-          } catch (error) {
-            result.errors.push(error.message);
-            await page.screenshot({ path: screenshot, timeout: 5000 }).catch(() => delete result.screenshot);
-            throw error;
-          } finally {
-            await context.close();
-          }
-        }
-      } finally {
-        await browser.close();
-      }
-    }
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await check(page, base, record, result);
+    result.passed = true;
   } finally {
-    await writeFile(output, JSON.stringify({ url: base.href, results }, null, 2) + '\n');
+    await browser.close();
+    await writeFile(output, JSON.stringify(result, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   }
 }
 

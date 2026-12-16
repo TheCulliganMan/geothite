@@ -1,7 +1,7 @@
 // Update a local copy of a Rust-exported Pokédex. Its catalog and media may
 // belong to a versioned release, so only redirect the presentation files.
-import { copyFileSync, cpSync, mkdirSync, readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, cpSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
 
 const [input, output] = process.argv.slice(2);
@@ -12,8 +12,14 @@ if (!output || process.argv.length !== 4) {
 const shell = readFileSync(join(output, '../index.html'), 'utf8');
 if (!shell.includes('id="pokedex"')) throw new Error('Stage the Northstar shell before the guide');
 mkdirSync(join(output, 'species'), { recursive: true });
-cpSync(input, output, { recursive: true, filter: file =>
-  statSync(file).isDirectory() || /(?:[/\\]pokedex\.json|\.(?:png|webp|gif|jpg|mp4))$/i.test(file) });
+const catalog = readFileSync(join(input, 'index.html'), 'utf8')
+  .match(/href="\/pokedex\/((?:releases\/[\w-]+\/)?pokedex\.json)"/)?.[1];
+if (!catalog) throw new Error('Missing local Pokédex catalog link');
+cpSync(input, output, { recursive: true, filter: file => {
+  const info = lstatSync(file);
+  if (info.isDirectory()) return true;
+  return info.isFile() && (resolve(file) === resolve(input, catalog) || /\.(?:png|webp|gif|jpg|mp4)$/i.test(file));
+} });
 const source = name => new URL(`../web-client/pokedex/${name}`, import.meta.url);
 const read = name => readFileSync(source(name), 'utf8');
 const entryTemplate = JSDOM.fragment(read('entry.html'));

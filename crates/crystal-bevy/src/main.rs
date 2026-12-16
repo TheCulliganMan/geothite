@@ -487,17 +487,11 @@ async fn run_browser() -> Result<()> {
         }
     }
     let multiplayer = browser_multiplayer_config()?;
-    let save_path = browser_save_path_for_identity(
-        runtime.modpack().id(),
-        multiplayer.as_ref().and_then(|config| match config {
-            BevyMultiplayerConfig::Hosted(config) => Some(config.player_id),
-            BevyMultiplayerConfig::Meshtastic(_) => None,
-        }),
-    );
     let player_id = multiplayer.as_ref().and_then(|config| match config {
         BevyMultiplayerConfig::Hosted(config) => Some(config.player_id),
         BevyMultiplayerConfig::Meshtastic(_) => None,
     });
+    let save_path = browser_save_path_for_identity(runtime.modpack().id(), player_id);
     let continue_save_path = select_browser_save(&runtime, &save_path, player_id)?;
     let config = BevyShellConfig {
         quick_save_path: Some(save_path),
@@ -734,6 +728,52 @@ fn browser_save_path_for_identity(modpack_id: &str, player_id: Option<u64>) -> P
 fn browser_multiplayer_config() -> Result<Option<BevyMultiplayerConfig>> {
     let window = web_sys::window().context("browser window is unavailable")?;
     let location = window.location();
+    // The public player hands over only the decimal ID confirmed by the
+    // session endpoint. The browser attaches its HttpOnly cookie on upgrade.
+    // Keep the save path, Web Lock and Hello bound to this same ID.
+    let identity = js_sys::Reflect::get(&js_sys::global(), &"__crystalHostedPlayerId".into())
+        .map_err(|_| anyhow::anyhow!("read hosted player identity"))?;
+    if !identity.is_undefined() {
+        let identity = identity.as_string().context("invalid hosted identity")?;
+        if identity == "local" {
+            return Ok(None);
+        }
+        let player_id = identity.parse::<u64>().context("invalid hosted player ID")?;
+        anyhow::ensure!(player_id > 0, "hosted player ID must be nonzero");
+        let protocol = location
+            .protocol()
+            .map_err(|_| anyhow::anyhow!("read hosted player protocol"))?;
+        let host = location
+            .host()
+            .map_err(|_| anyhow::anyhow!("read hosted player host"))?;
+        let scheme = match protocol.as_str() {
+            "https:" => "wss",
+            "http:" => {
+                let name = location
+                    .hostname()
+                    .map_err(|_| anyhow::anyhow!("read preview hostname"))?;
+                anyhow::ensure!(
+                    matches!(name.as_str(), "localhost" | "127.0.0.1" | "[::1]"),
+                    "online play requires HTTPS"
+                );
+                "ws"
+            }
+            _ => anyhow::bail!("unsupported online player protocol"),
+        };
+        return Ok(Some(BevyMultiplayerConfig::Hosted(
+            BevyHostedMultiplayerConfig {
+                server_url: format!("{scheme}://{host}/v1/ws"),
+                server_token: None,
+                world_id: "main".to_owned(),
+                player_id,
+                display_name: format!("PLAYER{:04}", player_id % 10_000),
+                rating: 1000,
+                rating_range: 200,
+            },
+        )));
+    }
+    // Standalone development pages can still use named fixture servers and
+    // the local radio bridge. These paths are independent of browser cookies.
     let params = web_sys::UrlSearchParams::new_with_str(&location.search().unwrap_or_default())
         .map_err(|error| anyhow::anyhow!("parse browser multiplayer query: {error:?}"))?;
     if params.get("multiplayer").as_deref() == Some("off") {

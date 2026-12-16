@@ -78,8 +78,12 @@ test('production requires external inputs and derives both packs from the same r
   assert.match(docker, /from=game_content,target=\/packs\b/);
   assert.match(docker, /from=northstar_content,target=\/content\b/);
   assert.match(docker, /northstar-release\.json"\)\.edition/);
-  assert.match(docker, /CRYSTAL_PACK="\/packs\/\$edition\.crystalpack"/);
+  assert.match(docker, /cp "\/packs\/\$edition\.crystalpack" "\$CRYSTAL_SOURCE_PACK"/);
   assert.match(docker, /CRYSTAL_HOSTED_PACK="\/packs\/\$edition\.hosted\.crystalpack"/);
-  assert.match(docker, /cp "\$CRYSTAL_PACK" \/out\/web\/core-modular\.browser\.crystalpack/);
+  assert.match(docker, /CRYSTAL_SOURCE_PACK=\/out\/input\/core-modular\.browser\.crystalpack/);
+  assert.match(docker, /CRYSTAL_SOURCE_PACK=\/srv\/crystal\/input\/core-modular\.browser\.crystalpack/);
+  assert.match(docker, /node tools\/northstar-policy\.mjs \/out\/web \/out\/input\/policy\.json/);
+  assert.match(docker, /--record \/out\/input\/release\.json \/out\/input\/policy\.json \/out\/crystal-web-server/);
+  assert.doesNotMatch(docker, /\/out\/web\/core-modular|web-client\/\*\.(js|css)/);
   assert.match(docker, /CRYSTAL_NORTHSTAR_UPDATES=\/content\/downloads\/updates/);
 });

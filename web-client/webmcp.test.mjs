@@ -46,7 +46,7 @@ test('press validates bounds, rejects hidden actions, and returns actual outcome
 test('WebMCP exposes player-visible context without guide or engine state', () => {
   const visible = playerVisibleObservation({
     frame: 90,
-    status: { screen: 'overworld', party: [{ nickname: 'CINDER', hp: 19, max_hp: 20 }] },
+    status: { screen: 'overworld', token: 'PRIVATE', party: [{ nickname: 'CINDER', hp: 19, max_hp: 20 }] },
     reward_state: { event_flags: ['SECRET_GOAL'], engine_flags: ['HIDDEN'], scenes: { Lab: 'DONE' } },
     observe: {
       text: 'internal script LabScene:12',
@@ -62,13 +62,16 @@ test('WebMCP exposes player-visible context without guide or engine state', () =
       players: [{ name: 'KRIS', user_id: 'player-17', x: 9, y: 8, facing: 'Left' }],
       terrain: { rows: [[{ permission: 119, terrain: 'Water' }]] },
     },
-    flow_state: { animating: false, buttons: ['a'] },
+    flow_state: { animating: false, buttons: ['a'], save: 'PRIVATE' },
+    multiplayer: { connected: true, whispers: ['PRIVATE'], pending_request: { kind: 'trade', token: 'PRIVATE' } },
     recent_events: { last_action: 'internal command', error: null },
   });
   assert.equal(visible.observe.visible_dialogue, 'Hello there!');
   assert.deepEqual(visible.map_info.visible_objects, [{ offset_x: 2, offset_y: -1 }]);
-  assert.deepEqual(visible.map_info.visible_players, [{ name: 'KRIS', user_id: 'player-17', offset_x: -1, offset_y: 1, facing: 'Left' }]);
+  assert.deepEqual(visible.map_info.visible_players, [{ name: 'KRIS', offset_x: -1, offset_y: 1, facing: 'Left' }]);
+  assert.deepEqual(visible.multiplayer, { connected: true, pending_request: { kind: 'trade' } });
   const serialized = JSON.stringify(visible);
+  assert.doesNotMatch(serialized, /PRIVATE|player-17/);
   for (const hidden of ['reward_state', 'event_flags', 'engine_flags', 'SECRET_GOAL', 'terrain', 'permission', 'dimensions', 'HIDDEN_SCRIPT_ID', 'internal script', 'recent_events']) {
     assert.equal(serialized.includes(hidden), false, `leaked ${hidden}`);
   }

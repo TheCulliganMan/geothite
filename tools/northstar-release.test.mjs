@@ -10,6 +10,7 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { installers, readUpdate, release, validateRelease } from './northstar-release.mjs';
+import { stageClient } from './stage-northstar-client.mjs';
 
 const sha = data => createHash('sha256').update(data).digest('hex');
 const root = join(import.meta.dirname, '..');
@@ -18,9 +19,12 @@ test('release plan requires a newer version, safe slugs and separate archive has
   validateRelease(release);
   for (const change of [
     { version: release.previousVersion }, { version: 123 }, { edition: '../other' },
-    { previousRelease: '../../old' }, { previousChecksums: 'bad' },
-    { content: 'A'.repeat(64) }, { hosted: release.raw }, { previousWindowsClient: undefined },
+    { content: 'A'.repeat(64) }, { hosted: release.raw }, { desktop: null },
   ]) assert.throws(() => validateRelease({ ...release, ...change }));
+  for (const change of [
+    { previousRelease: '../../old' }, { previousChecksums: 'bad' }, { checksums: undefined },
+    { version: release.desktop.previousVersion }, { raw: '' }, { previousWindowsClient: undefined },
+  ]) assert.throws(() => validateRelease({ ...release, desktop: { ...release.desktop, ...change } }));
 });
 
 async function writePackages(directory, edition) {
@@ -41,14 +45,15 @@ async function fixture(t) {
   const site = join(folder, 'web');
   const downloads = join(site, 'downloads');
   const updates = join(downloads, 'updates');
-  const archive = join(downloads, 'releases', release.previousRelease);
+  const archive = join(downloads, 'releases', release.desktop.previousRelease);
   const previousChecksums = await writePackages(archive, 'previous');
-  await writePackages(downloads, 'current');
+  const checksums = await writePackages(downloads, 'current');
   await mkdir(updates);
   const plan = {
-    ...release, raw: sha('raw'), hosted: sha('hosted'), previousPack: sha('previous'), previousChecksums,
+    ...release, raw: sha('source'), hosted: sha('hosted'),
+    desktop: { ...release.desktop, raw: sha('raw'), previousPack: sha('previous'), previousChecksums, checksums },
   };
-  await writeFile(join(updates, plan.previousPack), 'previous');
+  await writeFile(join(updates, plan.desktop.previousPack), 'previous');
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   const signed = item => {
     const body = Buffer.from(JSON.stringify(item));
@@ -60,7 +65,7 @@ async function fixture(t) {
     if (platform === 'macos') blobs.push('plist', 'icon', 'resources');
     for (const data of blobs) await writeFile(join(updates, sha(data)), data);
     items[platform] = {
-      platform, version: plan.version, files: blobs.map(sha), installer: sha('current ' + name),
+      platform, version: plan.desktop.version, files: blobs.map(sha), installer: sha('current ' + name),
     };
     await writeFile(join(updates, platform + '.signed'), signed(items[platform]));
   }
@@ -69,6 +74,7 @@ async function fixture(t) {
   // The production verifier remains pinned. Both perform real Ed25519 checks.
   const verifierPath = join(folder, 'northstar-release.mjs');
   await copyFile(join(import.meta.dirname, 'northstar-release.mjs'), verifierPath);
+  await copyFile(join(import.meta.dirname, 'stage-northstar-client.mjs'), join(folder, 'stage-northstar-client.mjs'));
   await writeFile(join(folder, 'northstar-release.json'), JSON.stringify(plan));
   const key = t.mock.method(crypto, 'createPublicKey', () => publicKey);
   let verifier;
@@ -92,8 +98,8 @@ test('signed updates bind platform, pack, version and installer to the release',
     assert.throws(() => verifier.readUpdate(bytes, item.platform), /Invalid signature/);
   }
   for (const change of [
-    { platform: 'windows' }, { version: release.previousVersion }, { installer: undefined },
-    { files: [sha('linux'), sha('wrong pack')] }, { files: items.macos.files },
+    { platform: 'windows' }, { version: release.desktop.previousVersion }, { installer: undefined },
+    { files: [sha('linux'), sha('source')] }, { files: items.macos.files },
     { files: ['bad', items.linux.files[1]] }, { padding: 'x'.repeat(4096) },
   ]) assert.throws(() => verifier.readUpdate(signed({ ...items.linux, ...change }), 'linux'));
 });
@@ -105,15 +111,7 @@ async function stageWeb({ folder, site }) {
     join(import.meta.dirname, 'stage-northstar-pages.mjs'), folder, site, join(client, 'index.html'),
   ], { env });
   for (const page of ['index.html', 'player.html']) await rename(join(site, page + '.next'), join(site, page));
-  // Match the production context. The optional CPU workers and TUI are absent.
-  for (const file of await readdir(client)) {
-    if (!/\.(js|css)$/.test(file) || /^(flygon|actor-worker|terrain-worker|cpu-worker-(lifecycle|pool))/.test(file)) continue;
-    const text = await readFile(join(client, file), 'utf8');
-    await writeFile(join(site, file), text.replaceAll('\r\n', '\n'));
-  }
-  for (const file of await readdir(join(client, 'northstar'))) {
-    if (/\.(js|css)$/.test(file)) await copyFile(join(client, 'northstar', file), join(site, 'northstar', file));
-  }
+  await stageClient(site, true);
   for (const name of ['crystal-bevy', 'crystal-audio']) {
     await writeFile(join(site, name + '.js'), "const path = '" + name + "_bg.wasm';\n");
     await writeFile(join(site, name + '_bg.wasm'), 'test bytes for ' + name);
@@ -129,16 +127,15 @@ async function stageWeb({ folder, site }) {
   }
   for (let i = 0; i < 4; i++) await writeFile(join(site, 'northstar', i + '.webp'), 'photo');
   for (const [file, data] of Object.entries({
-    'core-modular.browser.crystalpack': 'raw',
-    'realtime-clock.browser.crystalpack': 'hosted',
+    'northstar/index.html': 'redirect',
     'tui/index.html': '<meta content="0;url=/#play/2d">',
     'pokedex/index.html': '<template id="guide-page"><a href="/pokedex/releases/fixture-1/pokedex.json"></a></template>',
     'pokedex/moves.html': 'moves',
     'pokedex/releases/fixture-1/pokedex.json': '[]',
     'pokedex/state-fair.html': 'fair',
     'northstar/minnesota.mp4': 'movie',
-    'northstar/sounds/index.html': '<script data-file="Recordings/track.js"></script>',
-    'northstar/sounds/Recordings/track.js': 'track',
+    'northstar/sounds/index.html': '<script data-file="Recordings/track.wavz"></script>',
+    'northstar/sounds/Recordings/track.wavz': 'track',
   })) await writeFile(join(site, file), data);
 }
 
@@ -146,16 +143,48 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
   const setup = await fixture(t);
   const { site, updates, archive, signed, items, verifier } = setup;
   await stageWeb(setup);
-  const oldPack = process.env.CRYSTAL_HOSTED_PACK;
-  process.env.CRYSTAL_HOSTED_PACK = join(site, 'realtime-clock.browser.crystalpack');
-  t.after(() => {
-    if (oldPack === undefined) delete process.env.CRYSTAL_HOSTED_PACK;
-    else process.env.CRYSTAL_HOSTED_PACK = oldPack;
-  });
+  for (const [key, data] of [['CRYSTAL_SOURCE_PACK', 'source'], ['CRYSTAL_HOSTED_PACK', 'hosted']]) {
+    const old = process.env[key];
+    process.env[key] = join(setup.folder, data + '.crystalpack');
+    await writeFile(process.env[key], data);
+    t.after(() => {
+      if (old === undefined) delete process.env[key];
+      else process.env[key] = old;
+    });
+  }
   const check = () => verifier.checkSite(site);
   const result = await check();
   assert.equal(result.recordings, 1);
   assert.equal(result.installers.windows, items.windows.installer);
+  const record = {
+    output: join(setup.folder, 'release.json'),
+    policy: join(setup.folder, 'policy.json'),
+    server: join(setup.folder, 'server'),
+  };
+  const files = (await readdir(site, { recursive: true, withFileTypes: true }))
+    .filter(entry => entry.isFile() && !entry.name.endsWith('.gz'))
+    .map(entry => join(entry.parentPath, entry.name).slice(site.length).replaceAll('\\', '/')).sort();
+  const policy = JSON.stringify({ files });
+  await writeFile(record.policy, policy);
+  await writeFile(record.server, 'server bytes');
+  for (const [name, value] of [['CRYSTAL_SOURCE_COMMIT', 'a'.repeat(40)], ['CRYSTAL_SOURCE_TREE', 'b'.repeat(40)]]) {
+    const old = process.env[name];
+    process.env[name] = value;
+    t.after(() => {
+      if (old === undefined) delete process.env[name];
+      else process.env[name] = old;
+    });
+  }
+  await assert.rejects(verifier.checkSite(site, { ...record, output: join(site, 'release.json') }), /private path/);
+  await verifier.checkSite(site, record);
+  const evidence = JSON.parse(await readFile(record.output, 'utf8'));
+  assert.equal(evidence.source.tree, 'b'.repeat(40));
+  assert.equal(evidence.policySha256, sha(policy));
+  assert.equal(evidence.serverSha256, sha('server bytes'));
+  assert.equal(evidence.assetsSha256, sha(JSON.stringify(evidence.assets)));
+  assert.equal(evidence.assets['downloads/' + installers.windows], items.windows.installer);
+  assert.equal(evidence.assets['downloads/updates/windows.signed'], sha(await readFile(join(updates, 'windows.signed'))));
+  assert.equal(evidence.assets['index.html.gz'], sha(await readFile(join(site, 'index.html.gz'))));
   const replace = async (path, data, reason) => {
     const original = await readFile(path);
     await writeFile(path, data);
@@ -167,17 +196,26 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
   };
   await replace(join(site, result.binary), 'mixed game', /Bundle digest mismatch for crystal-bevy/);
   const homepage = await readFile(join(site, 'index.html'), 'utf8');
-  await replace(join(site, 'index.html'), homepage.replace('?v=' + release.version, ''), /versioned installer link/);
+  await replace(join(site, 'index.html'), homepage.replace('?v=' + release.desktop.version, ''), /versioned installer link/);
   await replace(join(site, result.audio), 'mixed synth', /Bundle digest mismatch for crystal-audio/);
-  await replace(join(site, 'core-modular.browser.crystalpack'), 'other', /Wrong desktop pack/);
-  await replace(join(site, 'realtime-clock.browser.crystalpack'), 'other', /Wrong hosted pack/);
+  await replace(process.env.CRYSTAL_SOURCE_PACK, 'other', /Wrong source pack/);
+  await replace(process.env.CRYSTAL_HOSTED_PACK, 'other', /Wrong hosted pack/);
+  await replace(join(site, 'downloads/SHA256SUMS.txt'), 'other', /Wrong desktop checksum list/);
+  for (const name of ['core-modular.browser.crystalpack', 'realtime-clock.browser.crystalpack',
+    'cpu-worker-policy.js', 'flygon.js', 'install.sh', 'pokedex/unknown.js', 'downloads/updates/notes.txt',
+    'northstar/unused.css.gz', 'policy.json', '.env', 'browser-session.test.js']) {
+    const path = join(site, name);
+    await writeFile(path, 'unexpected');
+    await assert.rejects(check, /Unexpected public asset/);
+    await rm(path);
+  }
   await replace(join(site, 'index.html.gz'), await readFile(join(site, 'player.html.gz')), /Stale compressed asset/);
   const nested = join(site, 'northstar/home.js.gz');
   await writeFile(nested, gzipSync(await readFile(join(site, 'northstar/home.js'))));
   await check();
   await replace(nested, gzipSync('stale navigation'), /Stale compressed asset/);
   for (const file of ['browser-session.js', 'server-clock.js', 'link-club.js', 'view-navigation.css',
-    'northstar/companion.css', 'pokedex/app.js', 'northstar/sounds/Recordings/track.js']) {
+    'northstar/companion.css', 'pokedex/app.js', 'northstar/sounds/Recordings/track.wavz']) {
     await replace(join(site, file), '', /Expected a nonempty file/);
   }
   const linked = join(site, 'northstar', 'linked');
@@ -188,7 +226,7 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
   await replace(join(updates, 'windows.signed'),
     signed({ ...items.windows, installer: sha('replacement') }), /Installer differs/);
   await replace(join(updates, items.linux.files[0]), 'stale client', /Bad update blob/);
-  await replace(join(updates, setup.plan.previousPack), 'stale pack', /Bad update blob/);
+  await replace(join(updates, setup.plan.desktop.previousPack), 'stale pack', /Bad update blob/);
   await replace(join(archive, 'SHA256SUMS.txt'), 'other', /Wrong previous installer archive/);
   await replace(join(archive, installers.macos), 'other', /Wrong checksum/);
   await writeFile(join(site, 'northstar/sounds/Recordings/unused.js'), 'old');

@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <base href="/">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <title>Northstar</title>
@@ -16,14 +15,22 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
     <script>
       // In a Northstar distribution only the shared navigation owns the player.
+      const publicPlayer = document.documentElement.hasAttribute('data-pixels-only');
       if (window === window.top && location.pathname === '/player.html') {
-        location.replace('/' + location.search + (location.hash || '#play'));
+        location.replace('/' + (publicPlayer ? '' : location.search) + (location.hash || '#play'));
+      } else if (publicPlayer) {
+        const online = self !== top && new URLSearchParams(location.search).get('multiplayer') === 'on';
+        if (window.frameElement && location.hash.startsWith('#geothite-save=')) {
+          window.frameElement.northstarSave = location.hash.length <= 64000 ? location.hash : '#geothite-save=invalid';
+        }
+        history.replaceState(null, '', location.pathname + '?multiplayer=' + (online ? 'on' : 'off') + '&view=2d');
+      } else if (new URLSearchParams(location.search).get('flygon') === '1') {
+        document.documentElement.classList.add('flygon-embedded');
       }
-      if (new URLSearchParams(location.search).get("flygon") === "1") document.documentElement.classList.add("flygon-embedded");
     </script>
     <link rel="modulepreload" href="./server-clock.js">
     <link rel="modulepreload" href="./renderer-bundle.js">
-    <link rel="stylesheet" href="./mobile-player.css?v=20261212-lcd">
+    <link rel="stylesheet" href="./mobile-player.css?v=20261216-session">
     <link rel="stylesheet" href="./player-display.css?v=20261212-2">
     <link rel="stylesheet" href="/view-navigation.css">
     <link rel="stylesheet" href="./social-chat.css?v=20261212-lcd">
@@ -307,6 +314,12 @@
           Personalization
         </button>
         <span id="personalization-notice" role="status"></span>
+        <button type="button" id="online-settings" hidden aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6zM9 12l2 2 4-4"/></svg>
+          Online identity
+        </button>
+        <button type="button" id="player-safety" hidden>Privacy &amp; blocking</button>
+        <button type="button" id="retry-chat" hidden>Reconnect chat</button>
         <button id="display" type="button" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M9 21h6m-3-4v4M7 10.5h4m-2-2v4m6-1h.1m2-2h.1"/></svg>
           Display &amp; controls
@@ -329,6 +342,75 @@
         </button>
       </nav>
     </details>
+    <dialog id="online-session" aria-labelledby="online-title">
+      <header class="menu-header"><h2 id="online-title">Online multiplayer</h2><button type="button" data-close hidden>Done</button></header>
+      <div class="menu-body">
+        <p role="status" aria-live="polite"></p>
+        <section data-entry>
+          <p>Online players can see your player ID, searchable handle and leaderboard scores. Nearby players can see your trainer and position. The server handles chat, including whispers, and keeps chat history in memory. Saves stay in your browser.</p>
+          <p>Choose Privacy &amp; blocking in Settings to hide from search, mute or block a player. Choose local play to stay out of multiplayer.</p>
+          <button type="button" data-agree class="primary">Continue online</button>
+          <section data-options hidden>
+            <button type="button" data-create class="primary" hidden>Create an online player</button>
+            <button type="button" data-migrate hidden>Keep my existing player</button>
+            <button type="button" data-retry>Try again</button>
+            <details data-recovery>
+              <summary>Recover an online player</summary>
+              <label>Player ID<input data-id inputmode="numeric" maxlength="20" autocomplete="off"></label>
+              <label>One-time recovery code<input type="password" data-code maxlength="43" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <button type="button" data-recover>Recover and replace code</button>
+            </details>
+          </section>
+          <details data-backups hidden>
+            <summary>Download a browser save</summary>
+            <p>These backups contain progress only. Keep them private. Restore a backup from Save games after starting local play or recovering your identity.</p>
+            <div data-files></div>
+          </details>
+          <a href="/?multiplayer=off#play" target="_top">Play locally instead</a>
+        </section>
+        <section data-account hidden>
+          <p data-player></p>
+          <p data-expiry></p>
+          <p>Keep your ID and one-time code somewhere private. Together they restore your online identity. Download a separate backup in Save games to keep your progress.</p>
+          <button type="button" data-issue>Generate a new recovery code</button>
+          <small>Generating a code invalidates the previous one.</small>
+          <label data-secret hidden>Copy this code now. You’ll only see it once.<input readonly autocomplete="off" spellcheck="false"></label>
+          <button type="button" data-continue class="primary" hidden>Continue to game</button>
+          <details data-exit>
+            <summary>Sign out</summary>
+            <p>Save your game first. Unsaved progress will be lost. You’ll need your player ID and a recovery code to sign in again.</p>
+            <button type="button" data-logout>Sign out and return home</button>
+          </details>
+        </section>
+      </div>
+    </dialog>
+    <dialog id="safety-dialog" aria-labelledby="safety-title">
+      <header class="menu-header"><h2 id="safety-title">Privacy &amp; blocking</h2><button type="button" data-done>Done</button></header>
+      <div class="menu-body">
+        <p role="status" aria-live="polite"></p>
+        <button type="button" data-retry>Retry</button>
+        <section data-controls hidden>
+          <button type="button" data-hide aria-pressed="false">Hide from search</button>
+          <small>Hiding removes you from the directory and limits unsolicited invitations and whispers. Listing yourself in Link Club still allows invitations.</small>
+          <label data-picker>Choose a player<select data-list></select></label>
+          <label>Player ID<input data-target maxlength="27" placeholder="Enter the ID or player-123" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <div class="safety-actions">
+            <button type="button" data-mute>Mute</button>
+            <button type="button" data-block>Block</button>
+          </div>
+          <details data-report hidden>
+            <summary>Report a player</summary>
+            <p>Only the site operator receives this report. It includes both player IDs, the category and time. It contains no message text and is kept for 30 days.</p>
+            <label>Reason<select data-reason>
+              <option value="spam">Spam</option>
+              <option value="harassment">Harassment</option>
+              <option value="other">Other</option>
+            </select></label>
+            <button type="button" data-submit>Send report</button>
+          </details>
+        </section>
+      </div>
+    </dialog>
     <dialog id="display-dialog" aria-labelledby="display-title">
       <form method="dialog">
         <header class="menu-header"><h2 id="display-title">Display &amp; controls</h2><button value="apply">Done</button></header>
@@ -495,20 +577,19 @@
       import { mountTouchControls } from './touch-controls.js?v=20261212-3';
       import { mountRendererViews, mountViewNavigation } from './view-navigation.js';
       import { mountViewToggle } from './view-toggle.js?v=20261212-3';
-      import { mountSaveManagement } from './save-management.js?v=4';
+      import { mountSaveManagement } from './save-management.js?v=5';
       import { mountGameKeyBindings, mountPlayerCustomization } from './player-customization.js?v=8';
       import { mountDisplaySettings } from './player-display.js?v=20261212-2';
-      import { mountSocialChat } from './social-chat.js?v=20261212-keys';
-      import { startOnlineSession, runWithPlayerLock } from './browser-session.js?v=20261215';
+      import { startOnlineSession, runWithPlayerLock } from './browser-session.js?v=20261216-session';
       import { createMidiPreparation } from './audio-worker-client.js';
-      import { prepareMeshtasticBridge } from './meshtastic.js';
 
       import { fetchAsset, loadWasm, mountAssetProgress } from './asset-progress.js?v=20261215';
       const pixelsOnly = document.documentElement.hasAttribute('data-pixels-only');
       const downloadOptions = { idleMs: pixelsOnly ? 60_000 : 0 };
       const reportAsset = mountAssetProgress(document.querySelector('#game-loading-assets'),
         ['Game engine', 'Game data', 'Audio engine'], document.querySelector('#loading-message'));
-      const meshtasticBridge = prepareMeshtasticBridge({ global: globalThis, navigator, document, location });
+      const meshtasticBridge = !pixelsOnly && new URLSearchParams(location.search).get('multiplayer') === 'meshtastic'
+        ? (await import('./meshtastic.js')).prepareMeshtasticBridge({ global: globalThis, navigator, document, location }) : null;
       const packRequests = new Map();
       globalThis.__crystalFetchPack = url => {
         const key = new URL(url, document.baseURI).href;
@@ -672,8 +753,13 @@
       try {
         const clockReady = import('./server-clock.js')
           .then(({ startServerClock }) => startServerClock({ fetch }));
-        const sessionReady = startOnlineSession({ url: location.href, localStorage, sessionStorage, crypto, fetch });
+        const sessionReady = startOnlineSession({
+          url: location.href, pixelsOnly, document, window, crypto, fetch,
+          get localStorage() { return window.localStorage; },
+          get sessionStorage() { return window.sessionStorage; },
+        });
         const [serverClock, session] = await Promise.all([clockReady, sessionReady]);
+        if (pixelsOnly || session.hosted) globalThis.__crystalHostedPlayerId = session.playerId;
         globalThis.__crystalServerClock = () => serverClock.sample();
         document.addEventListener('visibilitychange', () => {
           if (!document.hidden) serverClock.synchronize().catch(() => {});
@@ -746,13 +832,44 @@
           // Keep only progress counts after startup, not the download buffer.
           packRequests.clear();
           reportAsset({ label: 'Game data', loaded: gameDataBytes, total: gameDataBytes, phase: 'ready' });
-          if (!document.documentElement.classList.contains("flygon-embedded") && !meshtasticBridge) {
-            mountSocialChat(wasm, { document, window, playerId: session.playerId, onInput });
+          if ((!pixelsOnly || session.playerId !== 'local') && !document.documentElement.classList.contains('flygon-embedded') && !meshtasticBridge) {
+            const retry = document.querySelector('#retry-chat');
+            const keyBindings = new AbortController();
+            mountGameKeyBindings({ document, window, onInput, signal: keyBindings.signal });
+            const loadChat = async () => {
+              retry.hidden = true;
+              try {
+                const { mountSocialChat } = await import('./social-chat.js?v=20261212-keys');
+                mountSocialChat(wasm, { document, window, playerId: session.playerId, onInput });
+                keyBindings.abort();
+              } catch {
+                retry.hidden = false;
+              }
+            };
+            retry.addEventListener('click', loadChat);
+            void loadChat();
           } else {
+            document.querySelector('.chat-key').hidden = true;
+            document.querySelector('#crystal-canvas').setAttribute('aria-label', 'Game screen. Arrow keys or WASD move. X confirms. Z goes back or runs. Enter opens the game menu. Backspace is Select.');
             mountGameKeyBindings({ document, window, onInput });
           }
           mountPlayerCustomization(wasm, { document, window });
           mountSaveManagement(wasm, { document, window });
+          if (session.hosted) {
+            const safety = document.querySelector('#player-safety');
+            safety.hidden = false;
+            safety.onclick = async () => {
+              safety.disabled = true;
+              try {
+                const { openPlayerSafety } = await import('./player-safety.js?v=20261216-session');
+                closeSettings();
+                cancelAgentInput();
+                openPlayerSafety({ document, fetch, playerId: session.playerId });
+              } catch {
+                safety.textContent = 'Retry privacy & blocking';
+              } finally { safety.disabled = false; }
+            };
+          }
           viewControls = mountViewToggle(wasm, {
             button: document.querySelector('#view-toggle'), canvas, storage: localStorage,
             startIn2D: pixelsOnly || document.documentElement.classList.contains("flygon-embedded") || new URLSearchParams(location.search).get("view") === "2d",
@@ -763,7 +880,7 @@
           document.querySelector('#loading').hidden = true;
           document.querySelector('#touch-controls').disabled = false;
           const bridge = createGameBridge(wasm);
-          if (new URLSearchParams(location.search).get("flygon") === "1") {
+          if (!pixelsOnly && new URLSearchParams(location.search).get("flygon") === "1") {
             window.__flygonGameBridge = bridge;
             window.__flygonActivateAudio = resumeAudio;
           }

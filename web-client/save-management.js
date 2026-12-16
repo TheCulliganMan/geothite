@@ -195,7 +195,8 @@ export function mountSaveManagement(wasm, { document, window }) {
     if (result.reload) { status.textContent = 'Restarting…'; window.location.reload(); }
   }));
   window.addEventListener('pagehide', () => { clearSnapshot(); wasm.crystal_save_manager_close(); if (dialog.open) dialog.close(); });
-  const incoming = window.location.hash;
+  const incoming = window.frameElement?.northstarSave ?? window.location.hash;
+  if (window.frameElement) delete window.frameElement.northstarSave;
   if (incoming.startsWith('#geothite-save=')) {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
     open().then(() => run(async () => inspect(await readSaveLink(incoming))));

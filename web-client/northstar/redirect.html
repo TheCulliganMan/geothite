@@ -3,6 +3,6 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <title>Northstar</title>
-<script>location.replace('/' + location.search + location.hash);</script>
+<script>location.replace('/' + (location.hash || (location.search ? '#play' : '')));</script>
 <a href="/">Open Northstar</a>
 </html>

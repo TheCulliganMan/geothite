@@ -67,6 +67,9 @@ impl Hub {
             return Err("join that channel before speaking".into());
         }
         let whisper = if let Some(user) = &target {
+            if !self.listed(&sender.identity.user_id, user) {
+                return Err("whisper target is offline".into());
+            }
             let peer = self
                 .users
                 .get(user)
@@ -103,7 +106,15 @@ impl Hub {
             .into_iter()
             .filter(|peer_id| {
                 let peer = &self.clients[peer_id];
-                if peer.identity.world != sender.identity.world {
+                let peer_id = &peer.identity.user_id;
+                let from = &sender.identity.user_id;
+                if peer.identity.world != sender.identity.world
+                    || self.blocked(from, peer_id)
+                    || self
+                        .privacy
+                        .get(peer_id)
+                        .is_some_and(|p| p.muted.contains(from))
+                {
                     return false;
                 }
                 match channel.as_str() {
@@ -190,6 +201,41 @@ mod tests {
                 text: text.into(),
             },
         )
+    }
+
+    #[test]
+    fn block_revokes_pending_invitations_and_suppresses_contact_both_ways() {
+        let (mut hub, ids) = setup();
+        let invite = ClientMessage::InteractionRequest {
+            target_user_id: "player-1".into(),
+            kind: MatchMode::Battle,
+        };
+        let initial = hub.handle(ids[0], invite.clone());
+        assert!(matches!(
+            initial[0].message,
+            ServerMessage::InteractionRequest { .. }
+        ));
+        let privacy = Privacy {
+            blocked: HashSet::from(["player-0".to_string()]),
+            ..Privacy::default()
+        };
+        let cancellations = hub.replace_privacy(HashMap::from([("player-1".into(), privacy)]));
+        assert!(!cancellations.is_empty());
+        assert!(hub.interactions.is_empty());
+        assert!(matches!(
+            hub.handle(ids[0], invite)[0].message,
+            ServerMessage::Error { .. }
+        ));
+        for (sender, target) in [(0, 1), (1, 0)] {
+            let contact = format!("player-{target}");
+            let whisper = send(&mut hub, ids[sender], "whisper", Some(&contact), "Hello");
+            assert!(matches!(whisper[0].message, ServerMessage::Error { .. }));
+            assert!(
+                send(&mut hub, ids[sender], "general", None, "Hello")
+                    .iter()
+                    .all(|delivery| delivery.connection_id != ids[target])
+            );
+        }
     }
 
     #[test]

@@ -336,6 +336,19 @@ dialog:has(#meshtastic-title) form > div { display: flex; flex-wrap: wrap; gap: 
 dialog:has(#meshtastic-title) button { flex: 1 0 auto; }
 #startup-error button { width: 100%; }
 #startup-error #startup-error-message { margin: 14px 0 24px; }
+:is(#online-session, #safety-dialog) :is(.menu-body, section, [data-files]) {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+:is(#online-session, #safety-dialog) :is(p, small) { margin: 0; }
+:is(#online-session, #safety-dialog) :is(label, input, select) { display: block; width: 100%; margin-block: 8px; }
+:is(#online-session, #safety-dialog) :is(input, select) { font-size: 16px; padding: 10px; }
+:is(#online-session, #safety-dialog) button { min-height: 44px; white-space: normal; }
+#safety-dialog .safety-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#safety-dialog button[aria-pressed=true] { color: var(--accent); border-color: currentColor; }
+#online-session a { color: var(--accent); text-align: center; padding: 10px; }
+#online-session [data-secret] input { font-family: monospace; user-select: all; }
 .guide-link { display: flex; gap: 8px; align-items: center; min-height: 48px; color: var(--accent); border-top: 1px solid var(--line); text-decoration: none; font-weight: 600; }
 .guide-link:hover { text-decoration: underline; }
 .help-controls { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.35; }

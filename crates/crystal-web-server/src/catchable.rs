@@ -17,12 +17,10 @@ pub fn build(base: &crystal_assets::CompiledGamePack) -> Result<crystal_assets::
 
 /// Materialize into writable server data, preserving the source and audio storage.
 pub fn prepare(
-    web_root: &Path,
+    source_pack: &Path,
     data_dir: &Path,
 ) -> Result<(PathBuf, crystal_assets::CompiledGamePackIdentity)> {
-    let base = read_verified_compiled_game_pack(std::fs::canonicalize(
-        web_root.join(BROWSER_PACK_FILENAME),
-    )?)?;
+    let base = read_verified_compiled_game_pack(std::fs::canonicalize(source_pack)?)?;
     let pack = crystal_assets::build_player_customization_modpack(
         &crystal_assets::build_realtime_clock_modpack(&build(&base)?)?,
     )?;
@@ -153,7 +151,7 @@ mod tests {
 fn hosted_pack_composes_server_clock_and_encounters() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content-packs");
     let directory = std::env::temp_dir().join(format!("hosted-clock-{}", uuid::Uuid::new_v4()));
-    let (path, identity) = prepare(&source, &directory).unwrap();
+    let (path, identity) = prepare(&source.join(BROWSER_PACK_FILENAME), &directory).unwrap();
     let pack = read_verified_compiled_game_pack(path).unwrap();
     assert!(pack.data().server_clock);
     assert!(pack.data().player_customization);

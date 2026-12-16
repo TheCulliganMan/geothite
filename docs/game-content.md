@@ -81,22 +81,20 @@ and use `sh tools/new-bark-3d-web.sh` with separate output. Leave
 Build the 2D browser client with `--no-default-features --features fullscreen-scaling`
 to keep web chat and multiplayer. Each standalone desktop client uses the
 same game with `standalone,fullscreen-scaling`. Before compiling the desktop
-clients, set a strictly increasing ten-digit `version` in
+clients, set a strictly increasing ten-digit `desktop.version` in
 [the release plan](../tools/northstar-release.json). Use that number for
 all three builds and signing. Never reuse a number for a different file set.
 
 ```sh
-export NORTHSTAR_RELEASE="$(node -p 'require("./tools/northstar-release.json").version')"
+export NORTHSTAR_RELEASE="$(node -p 'require("./tools/northstar-release.json").desktop.version')"
 cargo build --locked --release -p crystal-bevy --bin crystal-bevy \
   --no-default-features --features standalone,fullscreen-scaling
 ```
 
-Run **Northstar native Mac and Linux build** with `version` and `raw` from
-[`tools/northstar-release.json`](../tools/northstar-release.json) as the
-release number and `pack_sha256`. Leave `staged_pack` off when
-`/core-modular.browser.crystalpack` already has that digest. Select it to use
-`/downloads/updates/<raw SHA-256>` for a pending release. Both paths check the Linux
-installation and certify the save transition before packaging.
+Run **Northstar native Mac and Linux build** with `desktop.version` and
+`desktop.raw` from [the release plan](../tools/northstar-release.json) as
+the release number and `pack_sha256`. Use the authenticated desktop update
+blob at `/downloads/updates/<desktop.raw>`. The raw web input stays private.
 
 For the gameplay update, the Linux job retrieves the previous Beacon v7
 desktop archive by its signed digest. It imports an isolated checkpoint
@@ -116,7 +114,7 @@ The native workflow also builds both Mac architectures and the x86-64 Linux
 client used on Steam Deck. Download the `x86_64-unknown-linux-gnu` artifact
 and restore its executable bit with `chmod +x "$INPUT/Northstar"`.
 Then run **Northstar Mac installer** with that run ID, the same pack digest
-and the same staged pack choice. It checks the universal executable and
+and the same desktop version. It checks the universal executable and
 installs the PKG on an isolated Mac.
 To test the published package, leave the run ID empty and supply its digest.
 
@@ -151,7 +149,8 @@ authenticates the update and installer digest. Platform trust is separate.
 The Mac packaging script signs the app ad hoc and does not notarize it.
 The Windows packaging step does not apply Authenticode.
 
-Before staging, copy the three previous installers and the original
+Use the `desktop` section for all installer references, including `checksums`
+for the current checksum file. Copy the three previous installers and the original
 `SHA256SUMS.txt` into `$DIST/releases/<previousRelease>/`. Preserve the
 checksum file exactly as verified by `previousChecksums`. When `previousPack`
 differs from `raw`, put the previous standard pack at
@@ -161,22 +160,27 @@ migration checks. Keep all archives outside Git.
 
 The [Docker build](deployment.md#build-a-candidate) handles release staging.
 For manual assembly, start with a clean `CRYSTAL_WEB_OUT` containing the
-2D game and audio worker with fresh wasm-bindgen output, the player's
-HTML, JS and CSS and the standard pack as `core-modular.browser.crystalpack`.
-Use Node with the locked dependencies. Stage the shell and downloads, version
-the assets once, then check the result before switching the web root.
+2D game and audio worker's fresh wasm-bindgen output. The stager includes
+approved HTML, JS and CSS. Keep both packs outside the web root. Set
+`CRYSTAL_WEB_POLICY` and `PRIVATE_RECORD` to fresh private outputs and
+`SERVER_BINARY` to the matching executable. Use the locked dependencies
+and a clean release checkout.
 
 ```sh
 export CRYSTAL_NORTHSTAR_RELEASE=1
 export CRYSTAL_NORTHSTAR_DOWNLOADS="$DIST" CRYSTAL_NORTHSTAR_UPDATES="$UPDATES"
 edition="$(node -p 'require("./tools/northstar-release.json").edition')"
+export CRYSTAL_SOURCE_PACK="$PWD/content-packs/$edition.crystalpack"
 export CRYSTAL_HOSTED_PACK="$PWD/content-packs/$edition.hosted.crystalpack"
 sh tools/stage-northstar.sh "$NORTHSTAR_CONTENT/northstar" "$CRYSTAL_WEB_OUT"
 sh tools/version-browser-bundle.sh "$CRYSTAL_WEB_OUT"
-node tools/northstar-release.mjs check "$CRYSTAL_WEB_OUT"
+export CRYSTAL_SOURCE_COMMIT="$(git rev-parse HEAD)"
+export CRYSTAL_SOURCE_TREE="$(git rev-parse 'HEAD^{tree}')"
+node tools/northstar-policy.mjs "$CRYSTAL_WEB_OUT" "$CRYSTAL_WEB_POLICY"
+node tools/northstar-release.mjs check "$CRYSTAL_WEB_OUT" --record "$PRIVATE_RECORD" "$CRYSTAL_WEB_POLICY" "$SERVER_BINARY"
 ```
 
-After publication, dispatch the [Linux / Steam Deck](../.github/workflows/northstar-linux.yml),
+Only for a desktop publication, dispatch the [Linux / Steam Deck](../.github/workflows/northstar-linux.yml),
 [Mac](../.github/workflows/northstar-mac.yml) and
 [Windows](../.github/workflows/northstar-windows.yml) installer workflows.
 Use the same release plan for all three jobs. Leave `native_run` empty

@@ -45,8 +45,12 @@ keyboard/touch, the visible social UI, and the same production joypad bridge.
 
 `hosted_overworld_fixture` generates test-only saves against the exact composed
 pack served by that server. Production does not load or manufacture them.
-Hosted chat and WebSocket messages have no time-based rate limits. Native tests
-cover rapid chat bursts and 320 real WebSocket messages within one second.
+Public hosting applies separate chat, invitation, directory, presence, byte
+and message budgets in the [socket transport](../crates/crystal-web-server/src/traffic.rs).
+Rapid-burst fixtures exercise the underlying hub and loopback development
+transport separately. Mutes suppress received chat. Blocks apply in both
+directions to messages, listings, invitations and matchmaking. Private
+players remain visible on the map and can explicitly list in Link Club.
 Meshtastic is outside this hosted regression's scope.
 
 A pack-backed mirrored-turn regression checks shared RNG advancement, identical

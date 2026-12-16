@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or $env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_KIND -cne 'github-hosted') {
     throw 'Requires the Northstar Windows installer workflow on a hosted Windows runner.'
 }
-$release = Get-Content -LiteralPath "$PSScriptRoot/northstar-release.json" -Raw | ConvertFrom-Json
+$release = (Get-Content -LiteralPath "$PSScriptRoot/northstar-release.json" -Raw | ConvertFrom-Json).desktop
 if ($env:EXPECTED -cnotmatch '^[0-9a-f]{64}$' -or $env:PREVIOUS -cnotmatch '^[0-9a-f]{64}$' -or
     $env:OLD -cnotmatch '^northstar-[a-z0-9-]+$' -or $env:OLD -cne $release.previousRelease -or
     $env:VERSION -cne [string]$release.version -or $release.version -le $release.previousVersion) {

@@ -24,7 +24,7 @@ const guide = home.replace('</body>', `
     <div class="dex-page" tabindex="-1" data-page="index">${index}</div>
   </template></body>`);
 
-function openHome(t, path, { inline = false, requests = [] } = {}) {
+function openHome(t, path, { inline = false, requests = [], pixelsOnly = false } = {}) {
   const { window } = new JSDOM(inline ? guide : home, {
     url: new URL(path, 'https://game.example'), runScripts: 'outside-only',
   });
@@ -35,6 +35,7 @@ function openHome(t, path, { inline = false, requests = [] } = {}) {
   };
   window.matchMedia = () => new window.EventTarget();
   window.HTMLMediaElement.prototype.pause = () => {};
+  if (pixelsOnly) window.document.documentElement.setAttribute('data-pixels-only', '');
   window.eval(source('../pokedex/app.js'));
   window.eval(source('home.js'));
   return window;
@@ -133,7 +134,7 @@ test('staging hides missing downloads and preserves a verified set on checksum f
   for (const platform of ['linux', 'macos', 'windows']) {
     writeFileSync(join(root, platform + '.signed'), 'untrusted');
   }
-  assert.throws(() => stageRelease(root), /Invalid signature/);
+  assert.throws(() => stageRelease(root), /Wrong desktop checksum list/);
   assert.equal(read('SHA256SUMS.txt'), manifest);
   const release = join(root, 'release');
   run('downloads', release, join(root, 'downloads'));
@@ -179,7 +180,7 @@ test('a production release always uses 2D and preserves the requested save slot'
     window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     const src = new URL(window.document.querySelector('iframe').src);
     assert.equal(src.searchParams.get('view'), '2d');
-    assert.equal(src.searchParams.get('multiplayer'), slot ? null : 'off');
+    assert.equal(src.searchParams.get('multiplayer'), slot ? 'on' : 'off');
   }
 });
 
@@ -354,7 +355,21 @@ test('switching views in the game updates both return links without replacing th
   }
 });
 
-test('old player links retain their save slot and expose only the section in the address bar', t => {
+test('public links never select an identity, transport or server', t => {
+  for (const path of ['/?view=tui&multiplayer=on', '/?view=3d&token=example&player_id=42',
+    '/?multiplayer_server=wss://other.test&preview=example', '/?multiplayer=meshtastic#play']) {
+    const window = openHome(t, path, { pixelsOnly: true });
+    assert.equal(window.document.querySelector('iframe').getAttribute('src'), '/player.html?multiplayer=off&view=2d');
+    assert.equal(window.location.href, 'https://game.example/#play/2d');
+  }
+  const window = openHome(t, '/?token=example#geothite-save=1.abc', { pixelsOnly: true });
+  const frame = window.document.querySelector('iframe');
+  assert.equal(frame.northstarSave, '#geothite-save=1.abc');
+  assert.equal(frame.getAttribute('src'), '/player.html?multiplayer=off&view=2d');
+  assert.equal(window.location.href, 'https://game.example/#play/2d');
+});
+
+test('standalone development links retain their fixture and expose only the section in the address bar', t => {
   for (const [link, section] of [
     ['?view=tui&multiplayer=off', '#play/tui'],
     ['?view=2d&player_id=17&token=example', '#play/multiplayer/2d'],

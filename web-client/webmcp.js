@@ -15,12 +15,24 @@ function validateInput(input, allowed) {
 // project that snapshot down to information visible on screen or inspectable
 // through ordinary in-game menus before returning it to a browser agent.
 export function playerVisibleObservation(observation) {
+  const fields = (value, names) => value == null ? value : Object.fromEntries(
+    names.filter(name => Object.hasOwn(value, name)).map(name => [name, value[name]]),
+  );
+  const status = fields(observation?.status, ['screen', 'player_name', 'money', 'badges']);
+  if (Array.isArray(observation?.status?.party)) {
+    status.party = observation.status.party.map(member => fields(member,
+      ['slot', 'nickname', 'level', 'hp', 'max_hp', 'status', 'item', 'moves', 'is_egg']));
+  }
+  const multiplayer = fields(observation?.multiplayer, ['connected', 'session_active']);
+  if (multiplayer) {
+    multiplayer.pending_request = fields(observation.multiplayer.pending_request,
+      ['player', 'kind', 'accept', 'decline']);
+  }
   const player = observation?.map_info?.player;
   const relative = (entity, includeName = false) => {
     if (!player || !Number.isFinite(entity?.x) || !Number.isFinite(entity?.y)) return null;
     return {
       ...(includeName && typeof entity.name === 'string' ? { name: entity.name } : {}),
-      ...(includeName && typeof entity.user_id === 'string' ? { user_id: entity.user_id } : {}),
       offset_x: entity.x - player.x,
       offset_y: entity.y - player.y,
       ...(typeof entity.facing === 'string' ? { facing: entity.facing } : {}),
@@ -29,11 +41,15 @@ export function playerVisibleObservation(observation) {
   const observe = observation?.observe ?? {};
   return {
     frame: observation?.frame,
-    status: observation?.status,
+    status,
     observe: {
       visible_dialogue: observe.visible_dialogue,
       rendered_text: observe.rendered_text ?? [],
-      menus: observe.menus ?? [],
+      menus: (observe.menus ?? []).map(menu => fields(menu, [
+        'kind', 'entries', 'options', 'label', 'value', 'max_length', 'keyboard', 'cursor_column', 'cursor_row',
+        'selected', 'surface', 'box_index', 'selected_box', 'selected_slot', 'selling', 'item', 'quantity',
+        'unit_price', 'total_price',
+      ])),
       pokemon_switch_open: Boolean(observe.pokemon_switch_open),
       battle_message: observe.battle_message,
       battle: observe.battle,
@@ -45,8 +61,8 @@ export function playerVisibleObservation(observation) {
       visible_players: (observation?.map_info?.players ?? []).map(entity => relative(entity, true)).filter(Boolean),
       note: 'Offsets are visible tile distances from the player; positive x is right and positive y is down.',
     },
-    flow_state: observation?.flow_state,
-    multiplayer: observation?.multiplayer,
+    flow_state: fields(observation?.flow_state, ['animating', 'buttons']),
+    multiplayer,
   };
 }
 
@@ -173,7 +189,15 @@ export async function registerGameTools(document, bridge, { signal } = {}) {
   const abort = () => { lifetime.abort(); bridge.cancel(); };
   signal?.throwIfAborted();
   signal?.addEventListener('abort', abort, { once: true });
-  const tools = gameTools(bridge);
+  const tools = gameTools({
+    execute(command, options) {
+      if (document.querySelector?.('#online-session[open], #safety-dialog[open]') ||
+          document.hidden || document.defaultView?.frameElement?.hidden) {
+        throw new Error('Return to the game before using a player tool.');
+      }
+      return bridge.execute(command, options);
+    },
+  });
   try {
     for (const tool of tools) {
       await document.modelContext.registerTool(tool, { signal: lifetime.signal });

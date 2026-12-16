@@ -83,8 +83,10 @@ byId('trailer').onclick = () => {
 };
 byId('movie').onclose = () => video.pause();
 
-// Old player bookmarks used the root query string and save links used a
-// fragment. Hand them to the same frame once, then keep secrets out of links.
+// The public shell accepts a mode, never a caller-supplied identity or host.
+// Hand an incoming save to the frame in memory once. In particular the
+// original fragment must not survive in iframe.src or shell history.
+let incomingSave;
 function initialPlayer() {
   if (location.pathname !== '/') return;
   const params = new URLSearchParams(location.search);
@@ -92,6 +94,14 @@ function initialPlayer() {
   const save = location.hash.startsWith('#geothite-save=');
   const direct = ['view', 'multiplayer', 'multiplayer_server', 'player_id', 'token',
     'preview', 'renderer'].some(key => params.has(key));
+  if (document.documentElement.hasAttribute('data-pixels-only')) {
+    if (save) incomingSave = location.hash.length <= 64000 ? location.hash : '#geothite-save=invalid';
+    if (location.search || save) {
+      const hash = save || (direct && !location.hash) ? '#play' : location.hash;
+      history.replaceState(null, '', '/' + hash);
+    }
+    return;
+  }
   if (!save && !direct) return;
   const url = '/player.html' + (params.size ? '?' + params : '') + (save ? location.hash : '');
   history.replaceState(null, '', '/#play');
@@ -101,10 +111,7 @@ const playerLink = initialPlayer();
 
 function gameUrl(choice, mode) {
   if (document.documentElement.hasAttribute('data-pixels-only')) {
-    const url = new URL(playerLink || '/player.html', location.href);
-    if (!playerLink && choice !== 'multiplayer') url.searchParams.set('multiplayer', 'off');
-    url.searchParams.set('view', '2d');
-    return url.pathname + url.search + url.hash;
+    return '/player.html?multiplayer=' + (choice === 'multiplayer' ? 'on' : 'off') + '&view=2d';
   }
   if (playerLink) return playerLink;
   const multiplayer = choice === 'multiplayer';
@@ -309,7 +316,13 @@ function openFrame(section, choice, mode, dexEffects) {
   }
   frame.title = section === 'play' ? gameName : 'Sound Explorer';
   frame.dataset.section = section;
-  if (section === 'play') frame.allow = 'fullscreen; gamepad';
+  if (section === 'play') {
+    frame.allow = 'fullscreen; gamepad';
+    if (incomingSave) {
+      frame.northstarSave = incomingSave;
+      incomingSave = undefined;
+    }
+  }
   frame.addEventListener('load', () => attach(frame));
   frame.src = section === 'play' ? gameUrl(choice, mode) : '/northstar/sounds/';
   byId('status').textContent = 'Opening ' + frame.title + '…';

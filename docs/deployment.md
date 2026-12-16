@@ -16,8 +16,8 @@ are unchanged. Keep the signed desktop downloads, update manifests and
 installer link version together until a desktop release is requested.
 Choosing `target=desktop` starts the Mac and Linux builds separately.
 
-Lake Country web release `2026121503` follows the Minnesota gameplay update
-at `3f90b5ec`. The [move gallery](https://geothite.ryanculligan.com/minnesota-moves.html)
+Web release `2026121601` retains the Minnesota Trails archives and adds
+cookie-based multiplayer sessions. The [move gallery](https://geothite.ryanculligan.com/minnesota-moves.html)
 uses silent player-side captures of all 100 regional moves. Desktop
 downloads continue to use the signed Beacon release `2026121501`.
 For a browser-only rollout, check the live 2D player once with its expected
@@ -28,13 +28,14 @@ when publishing new desktop downloads.
 
 Run from a checkout of the intended release with Docker BuildKit and Compose
 support for `additional_contexts`. The Dockerfile supplies Rust, WASM and Node.
-Use [the release plan](../tools/northstar-release.json) for the edition,
-archive digests, desktop version and previous release. Prepare both read-only
+Use [the release plan](../tools/northstar-release.json) for the web edition
+and archive digests. Its separate `desktop` section pins the signed installers,
+pack and previous desktop release. Prepare both read-only
 build inputs before starting.
 
 * **`game_content`** maps to the ignored `./content-packs` directory.
-  Build [Lake Country v02](game-content.md#lake-country-moves) from the
-  [Minnesota gameplay update](game-content.md#minnesota-gameplay-update).
+  Build [Minnesota Trails](game-content.md#minnesota-trails) from the
+  [Lake Country v02](game-content.md#lake-country-moves) archives.
   Compose expects `<edition>.crystalpack` and `<edition>.hosted.crystalpack`.
   The server uses the standard archive to generate the hosted response.
   The second file supplies the reference bytes for verification.
@@ -53,8 +54,9 @@ downloads/releases/<previousRelease>/SHA256SUMS.txt and the three previous insta
 downloads/releases/<previousRelease>/updates/<previousPack> when the pack changed
 ```
 
-Preserve the previous checksum file byte for byte. Its digest must match
-`previousChecksums`. Each current Ed25519 manifest must bind the installer
+Preserve both checksum files byte for byte. Their digests must match
+`desktop.checksums` and `desktop.previousChecksums`. Each current Ed25519
+manifest must bind the installer
 digest, version and update files for its platform. The homepage uses
 `?v=<version>` on installer links to avoid reusing old CDN responses.
 Verify those links and check the unversioned URLs separately. A legacy signed manifest
@@ -66,29 +68,30 @@ that digest even for releases that predate the printed version number.
 
 ## Configuration
 
-Set `NORTHSTAR_CONTENT` in the shell or ignored `.env` file for all Compose
-commands. Create `CRYSTAL_AUTH_SECRET` once for a new server. For an existing
-installation preserve the original value and any other settings. Replacing
-the secret invalidates browser identity tokens.
+Supply `NORTHSTAR_CONTENT` and the stable `CRYSTAL_AUTH_SECRET` in the
+protected Compose environment. Compose supplies the latter as a
+[secret file](https://docs.docker.com/reference/compose-file/secrets/).
+The bare server also supports a single direct environment value. Never supply
+both. Use a new random 32-byte or longer secret only for a fresh installation.
+Preserve the existing key through the transfer window.
 
-```sh
-export NORTHSTAR_CONTENT=/absolute/path/to/northstar-content
-# Only for a new installation with no .env file
-umask 077
-test -e .env || printf 'CRYSTAL_AUTH_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
-```
+| Setting | Default or required value |
+| --- | --- |
+| `CRYSTAL_PUBLIC_ORIGIN` | Exact HTTPS origin, no trailing slash. Defaults to the public Geothite host. Only an isolated candidate may use HTTP on 127.0.0.1. |
+| `CRYSTAL_SESSION_MIGRATION_DEADLINE` | Compose requires an absolute Unix timestamp. Use a fixed announced cutoff for existing players. Set 0 on a new installation or after compromise. Never advance the cutoff on each build. |
+| `CRYSTAL_TRUSTED_PROXY` | Exact IP of the immediate proxy as seen by the container. Only this peer can set one X-Real-IP. If omitted, the Rust limits apply to the peer itself and may be shared by all players. |
+| `POKECRYSTAL_PORT` | Loopback only, default 3003. The app listens on 8080 inside the container. |
+| `CRYSTAL_MAX_CLIENTS`, `CRYSTAL_MEMORY_LIMIT`, `CRYSTAL_CPU_LIMIT` | Initial ceilings of 256 sockets, 4 GiB and 2 CPUs. Size for pack generation and connection headroom on the actual host. |
+| `CRYSTAL_ONLINE`, `CRYSTAL_CHAT`, `CRYSTAL_INVITES` | Default true. Set false independently during maintenance. Online maintenance keeps the local 2D player, pack, guide and clock available. |
+| `CRYSTAL_REPORTS` | Default false. Enable only with an assigned moderator and private review process. |
+| `CRYSTAL_MODPACKS` | Optional additional exact pack identities. The generated pack is registered automatically. |
+| `RUST_LOG` | Use production info logs. Keep HTTP debug and payload tracing disabled. |
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `NORTHSTAR_CONTENT` | Required | Local build input directory. |
-| `CRYSTAL_AUTH_SECRET` | Required | Stable signing secret of at least 32 bytes. |
-| `POKECRYSTAL_PORT` | `3003` | Published host port. The container listens on 8080. |
-| `CRYSTAL_MAX_CLIENTS` | `20000` | Maximum concurrent client connections. |
-| `CRYSTAL_MODPACKS` | Empty | Optional additional accepted pack identities. |
-| `RUST_LOG` | Server and HTTP info logs | Runtime log filter. |
-
-The server adds its generated multiplayer pack identity automatically.
-Compose stores server data in a named volume at `/srv/crystal/data`.
+The runtime image sets `CRYSTAL_WEB_POLICY` and `CRYSTAL_SOURCE_PACK` to
+private inputs outside the served tree. Generate policy after final rewrites.
+Keep the private release record with the exact promoted image ID. Build
+identifiers are supplied by the builder. Retain trusted build provenance
+separately.
 
 ## Build a candidate
 
@@ -103,9 +106,15 @@ image creation. The release check validates files on disk. Also verify the
 hosted bytes generated at runtime.
 
 ```sh
-docker compose -f docker-compose.production.yml build
+docker compose -f docker-compose.production.yml build \
+  --build-arg CRYSTAL_SOURCE_COMMIT="$(git rev-parse HEAD)" \
+  --build-arg CRYSTAL_SOURCE_TREE="$(git rev-parse 'HEAD^{tree}')"
 docker run -d --rm --name northstar-candidate -p 127.0.0.1:3047:8080 \
+  -e CRYSTAL_PUBLIC_ORIGIN=http://127.0.0.1:3047 \
+  -e CRYSTAL_SESSION_MIGRATION_DEADLINE=0 \
   -e CRYSTAL_AUTH_SECRET="$(openssl rand -hex 32)" crystal-multiplayer:local
+mkdir -p target/deployment
+docker cp northstar-candidate:/srv/crystal/input/release.json target/deployment/release.json
 ```
 
 This disposable server has its own data and secret. Once it has generated
@@ -122,72 +131,71 @@ restore the executable bit. Verify the complete staged site separately.
 
 ## HTTPS and WebSockets
 
-Point a hostname at your reverse proxy and forward traffic to the published
-HTTP port. For example, Caddy running on the same host can use:
+Use the [NGINX example](../docker/northstar.nginx.conf) on the Docker host
+or apply equivalent rules to the existing proxy. Adapt the hostname, origin,
+certificate paths and loopback port together. Keep the direct app port off
+public and LAN interfaces on IPv4 and IPv6. Restrict access to the container
+network, isolate management services and deny unneeded outbound access.
+The example uses HTTP on the local proxy hop. Use authenticated TLS for a
+separate proxy host. Do not send cookies over an untrusted network.
 
-```caddyfile
-game.example.com {
-    encode gzip
-    reverse_proxy 127.0.0.1:3003
-}
-```
+Pass the original public host and Origin. Overwrite forwarding headers.
+Allow [WebSocket upgrades](https://nginx.org/en/docs/http/websocket.html)
+only on `/v1/ws` and keep the idle timeout above 45 seconds. Preserve range
+requests, CSP, gzip variants, no-store for API responses and cache keys for
+signed desktop versions. The example starts HSTS at five minutes. Extend
+it after validating certificate renewal and the scope of any child domains.
 
-Replace the example hostname with your own. The proxy must support WebSocket
-upgrades on `/v1/ws` and an idle timeout longer than 45 seconds. Caddy handles
-WebSocket upgrades automatically. Configure DNS and certificate issuance for
-your environment. Container-to-container proxies can instead use service
-`pokecrystal-multiplayer` on port 8080 when they share a Docker network.
+Use only the sanitized access format at each hop. Keep provider diagnostics,
+error logs and backups private. Remove queries, authorization, cookies,
+request bodies and chat from telemetry and support exports. Protect existing
+logs that might contain prior bearer URLs. Alert on failed renewals, stale
+backups, persistence errors, sustained 429 or 5xx responses, resource
+pressure and abnormal connection churn.
 
 ## Start or update the server
 
-Promote the exact candidate image after the local checks pass. Confirm its
-image ID still matches `crystal-multiplayer:local` before using Compose.
+Promote the exact approved candidate image under the existing build lock
+and connected-player guard. Preserve the running image ID, previous release,
+signing key, mounted volume and unchanged signed downloads. Apply only the
+game service transaction. The public client and server require the same
+cookie protocol. Switch them together. The guard still reads `clients` from
+`/v1/status`. The check at the public URL below uses an isolated browser.
 
-```sh
-docker inspect --format '{{.Image}}' northstar-candidate
-docker image inspect --format '{{.Id}}' crystal-multiplayer:local
-docker compose -f docker-compose.production.yml up -d --no-build --wait
-docker compose -f docker-compose.production.yml ps
-docker stop northstar-candidate
-```
-
-Open `http://localhost:3003` or the configured port. Remote browser play needs
-HTTPS for the per-player Web Lock. The browser obtains an identity from
-`POST /v1/session`. Repeat the [public checks](#validate-browser-releases-through-the-public-url)
-through the proxy. Run the [three desktop upgrade jobs](game-content.md#homepage-downloads)
-against the public files.
-
-For rollback, restore the retained image tag and its matching configuration
-with the same Compose project and data volume. Use `up -d --no-build --wait`
-and repeat the public checks for that revision. A server rollback cannot
-downgrade already updated desktop clients. Publish a higher signed version
-for desktop fixes.
+For rollback use the existing guarded transaction only while the failed
+candidate is active. Keep session creation and upgrades disabled at the
+proxy if an older image could reaccept revoked credentials. Preserve the
+current data volume for recovery. Restore into a separate location if
+required. A server rollback cannot downgrade signed desktop clients.
 
 ## Persistence and cleanup
 
-Multiplayer ratings persist in the `crystal_multiplayer_data` volume. Game saves
-remain in each player's browser. Live connections, chat history, queues, and
-in-progress matches are held in memory and do not survive a server restart.
-Returning players retain their browser credentials when the signing secret
-stays unchanged. The server loads persisted ratings at startup and writes
-ratings atomically to `ratings.json` in its data directory.
+Use the [private recovery procedure](northstar-recovery.md) before migrating
+an existing server. The volume at `/srv/crystal/data` holds ratings, user
+directory, leaderboards, safety preferences and session records. Server
+backups cannot recover browser saves. Active matches, chat and queues are
+temporary. Container logs rotate at 10 MB per file with three retained.
 
-Back up server data and preserve the signing
-secret before migrating. Routine Compose updates keep the data volume.
-Do not use `docker compose down -v` unless you intend to delete server data.
+Public sessions use an opaque Secure, HttpOnly host cookie. The idle limit
+is 30 days and the absolute limit is 180 days. Activity writes coalesce
+over 15 minutes. Players should keep a current recovery code privately.
+Existing signed credentials transfer once through a same-origin POST.
+Only a matching interrupted migration or recovery can retry within ten
+minutes before confirmation. The 65,536-record cap includes retired IDs.
+Do not delete retirement records while old credentials could be accepted.
 
-Container logs rotate at 10 MB per file with three files retained. Build cache
-can be cleaned manually or by your scheduler:
+To revoke a player, atomically replace `sessions/revoke` on the private
+volume via `sessions/revoke.new` with one numeric ID per line. The server
+reloads it every five seconds. **`all` permanently invalidates all current
+sessions and recovery codes** and pauses admission while present. For
+suspected key compromise, also close migration, isolate the affected
+service and rotate the compromised key before reopening. For temporary
+maintenance use the online switch instead.
 
-```sh
-docker image prune --force --filter until=168h
-docker buildx prune --force --filter until=168h --max-used-space 10GB
-```
-
-These commands affect the selected Docker daemon/builder, including cache from
-other projects. They prune dangling images and unused cache older than seven
-days without deleting volumes. Recent or active cache can exceed the 10 GB
-target. Keep useful cache to avoid recompiling the game on every update.
+When enabled, private `reports.json` stores reporter, target, category and
+time only. Reports expire after 30 days on the hourly sweep or at startup.
+Keep them out of backups. Review reports and deletion requests through a
+restricted operator channel. Never mount the data directory under the site.
 
 ## Diagnose startup problems
 
@@ -205,40 +213,24 @@ clock only. Neither exercises the public proxy or starts a browser.
 
 ### Validate browser releases through the public URL
 
-Run `npm ci --ignore-scripts`, `npm run test:browser` and
-`npx playwright install chromium webkit`. Check the candidate before rollout.
+Use the repository's locked browser tooling on the deployment workstation.
+Keep reports and the private record outside the web root. During a deployment,
+check the changed controls on the isolated candidate with disposable identities.
+Use `node tools/browser-online-smoke.mjs http://127.0.0.1:3047` only for
+candidate session changes. Keep player data and the live origin out of it.
+
+After guarded promotion run one check with the new image's private record
+and a fresh report filename.
 
 ```sh
-verify_northstar_origin() {
-  curl -fsS "$1/v1/status" || return 1
-  printf '\n'
-  curl -fsS --compressed "$1/realtime-clock.browser.crystalpack" | sha256sum
-  curl -fsS "$1/downloads/SHA256SUMS.txt" || return 1
-  node tools/browser-deployment-smoke.mjs "$1" "target/deployment/$2.json"
-}
-verify_northstar_origin http://127.0.0.1:3047 candidate
+node tools/browser-deployment-smoke.mjs https://geothite.ryanculligan.com \
+  target/deployment/release.json target/deployment/public-2d.json
 ```
 
-After publication, run `verify_northstar_origin https://geothite.ryanculligan.com public`
-in the same shell. For both origins, check the reported values against the
-release plan and verified candidate.
-
-Compare the Beacon entry's `content_hash` in `/v1/status` with `content`
-in the release plan. The SHA-256 of the served archive must match `hosted`.
-Compare the desktop checksums with the candidate's verified downloads.
-
-Each run opens `/#play` in headless Chromium and WebKit with an iPhone 13
-profile. It repeats with an old `/#play/3d` bookmark in Chromium and
-`/#play/tui` in WebKit. Those runs intercept unversioned game JavaScript
-with a failing module. To supply a previous release's glue instead, pass
-its path between the origin and the JSON output. Any request for that module
-fails the check.
-
-All four isolated contexts must load the North Star shell, its local 2D
-player iframe, the selected module and WASM pair, and the hosted pack. The
-check reads the renderer policy and title menu from the running WASM and
-stops at **New Game** without starting a campaign. Review the JSON and
-screenshots in `target/deployment/`. WebKit uses an emulated viewport.
+The check opens `/#play` once in Chromium and stops at **New Game**.
+It uses the same responses to compare decoded renderer and pack digests
+and read document policy. Local play must never request an online session
+or open a socket. Keep additional compatibility checks on isolated candidates.
 
 ### Check save upgrades on the local candidate
 

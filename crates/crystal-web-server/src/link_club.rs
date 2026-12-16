@@ -85,6 +85,7 @@ impl Hub {
             };
             if *id == player
                 || client.identity.world != viewer.identity.world
+                || self.blocked(&viewer.identity.user_id, &client.identity.user_id)
                 || pending.contains(id)
             {
                 continue;

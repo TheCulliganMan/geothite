@@ -1,4 +1,8 @@
 mod healthcheck;
+mod public_site;
+mod safety;
+mod session;
+mod traffic;
 
 use std::collections::HashMap;
 use std::env;
@@ -7,9 +11,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
+use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Query, Request, State};
+use axum::extract::{DefaultBodyLimit, Query, Request, State};
 use axum::http::header::CACHE_CONTROL;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
@@ -28,12 +33,11 @@ use sha2::Sha256;
 use tokio::sync::{Mutex, Notify, OwnedSemaphorePermit, Semaphore, mpsc, watch};
 use tokio::time::{Instant, timeout};
 use tower_http::services::{ServeDir, ServeFile};
-use tower_http::trace::TraceLayer;
 use tracing::{info, warn};
 use uuid::Uuid;
 
 const DEFAULT_PORT: u16 = 8080;
-const OUTBOUND_CAPACITY: usize = 256;
+const OUTBOUND_CAPACITY: usize = 64;
 const WRITE_TIMEOUT: Duration = Duration::from_secs(2);
 // Slow first-frame shader compilation must not evict an authenticated phone.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(60);
@@ -48,6 +52,7 @@ const IDLE_TIMEOUT: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Clone)]
 struct Config {
+    site: Option<Arc<public_site::PublicSite>>,
     root: PathBuf,
     pack_dir: PathBuf,
     data_dir: PathBuf,
@@ -99,31 +104,40 @@ impl Config {
         let auth_token = env::var("CRYSTAL_SERVER_TOKEN")
             .ok()
             .filter(|value| !value.is_empty());
-        let auth_secret = env::var("CRYSTAL_AUTH_SECRET")
+        let mut auth_secret = env::var("CRYSTAL_AUTH_SECRET")
             .ok()
             .filter(|value| !value.is_empty());
+        if let Some(path) = env::var_os("CRYSTAL_AUTH_SECRET_FILE") {
+            ensure!(auth_secret.is_none(), "use only one signing secret source");
+            auth_secret = Some(std::fs::read_to_string(path)?.trim_end().to_owned());
+        }
+        let site = env::var_os("CRYSTAL_PUBLIC_ORIGIN")
+            .map(|origin| {
+                let origin = origin
+                    .into_string()
+                    .map_err(|_| anyhow::anyhow!("invalid origin"))?;
+                public_site::PublicSite::open(origin).map(Arc::new)
+            })
+            .transpose()?;
         if auth_token.is_some() && auth_secret.is_some() {
             bail!("set only one of CRYSTAL_SERVER_TOKEN or CRYSTAL_AUTH_SECRET");
         }
         if auth_secret.as_ref().is_some_and(|secret| secret.len() < 32) {
             bail!("CRYSTAL_AUTH_SECRET must contain at least 32 bytes");
         }
-        validate_public_auth(
-            host,
-            auth_secret.as_deref(),
-            env::var("CRYSTAL_ALLOW_ANONYMOUS").as_deref() == Ok("true"),
-        )?;
+        validate_public_auth(host, auth_secret.as_deref(), site.is_some())?;
         let allowed_modpacks = parse_modpacks(&env::var("CRYSTAL_MODPACKS").unwrap_or_default())?;
         let max_clients = env::var("CRYSTAL_MAX_CLIENTS")
             .ok()
             .map(|value| value.parse())
             .transpose()
             .context("CRYSTAL_MAX_CLIENTS must be a positive integer")?
-            .unwrap_or(20_000);
+            .unwrap_or(256);
         if max_clients == 0 || max_clients > u32::MAX as usize {
             bail!("CRYSTAL_MAX_CLIENTS must be between 1 and 4294967295");
         }
         Ok(Self {
+            site,
             root,
             pack_dir,
             data_dir,
@@ -140,6 +154,8 @@ impl Config {
 
 #[derive(Clone)]
 struct AppState {
+    safety: Option<Arc<Mutex<safety::Safety>>>,
+    sessions: Option<session::Store>,
     hub: Arc<Mutex<Hub>>,
     senders: Arc<Mutex<HashMap<Uuid, ClientSender>>>,
     config: Arc<Config>,
@@ -167,13 +183,18 @@ struct SocketQuery {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StatusBody {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    session_mode: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    migration_deadline: Option<u64>,
     ok: bool,
     protocol_version: u16,
     clients: usize,
     queued: usize,
     sessions: usize,
     auth_required: bool,
-    max_clients: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    max_clients: Option<usize>,
     modpacks: Vec<ModpackIdentity>,
 }
 
@@ -223,10 +244,43 @@ async fn main() -> Result<()> {
         )
         .init();
     let mut config = Config::parse(args)?;
-    let web_root = config.root.clone();
+    let source_pack = match env::var_os("CRYSTAL_SOURCE_PACK") {
+        Some(path) => PathBuf::from(path),
+        None if config.site.is_none() => config
+            .root
+            .join(crystal_web_server::catchable::BROWSER_PACK_FILENAME),
+        None => bail!("missing private CRYSTAL_SOURCE_PACK"),
+    };
+    if config.site.is_some() {
+        std::fs::create_dir_all(&config.data_dir)?;
+        let root = config.root.canonicalize()?;
+        ensure!(
+            !source_pack.canonicalize()?.starts_with(&root)
+                && !config.data_dir.canonicalize()?.starts_with(&root),
+            "private input and data must be outside public root"
+        );
+    }
     let data_dir = config.data_dir.clone();
-    let (catchable_path, identity) = tokio::task::spawn_blocking(move || {
-        crystal_web_server::catchable::prepare(&web_root, &data_dir)
+    let site = config.site.clone();
+    let online = site.as_ref().is_none_or(|site| site.online);
+    let sessions = site
+        .as_ref()
+        .filter(|site| site.online)
+        .map(|site| session::Store::open(&data_dir, site.migration_deadline))
+        .transpose()?;
+    let (catchable_path, identity) = tokio::task::spawn_blocking(move || -> Result<_> {
+        if let Some(site) = &site {
+            public_site::verify_pack(&source_pack, &site.raw)?;
+        }
+        let (hosted, identity) = crystal_web_server::catchable::prepare(&source_pack, &data_dir)?;
+        if let Some(site) = &site {
+            public_site::verify_pack(&hosted, &site.hosted)?;
+            ensure!(
+                identity.content_hash == site.content,
+                "unexpected multiplayer pack identity"
+            );
+        }
+        Ok((hosted, identity))
     })
     .await
     .context("catchable pack builder panicked")??;
@@ -238,12 +292,20 @@ async fn main() -> Result<()> {
     info!(modpack=%identity.runtime_modpack_id, hash=%identity.content_hash, "All 251 catchable multiplayer pack with server clock ready");
     let config = Arc::new(config);
     let mut hub = Hub::default();
-    hub.replace_ratings(load_ratings(&config.data_dir).await?)
-        .map_err(anyhow::Error::msg)?;
-    hub.replace_directory(load_directory(&config.data_dir).await?)
-        .map_err(anyhow::Error::msg)?;
-    hub.replace_standings(load_standings(&config.data_dir).await?)
-        .map_err(anyhow::Error::msg)?;
+    if online {
+        hub.replace_ratings(load_ratings(&config.data_dir).await?)
+            .map_err(anyhow::Error::msg)?;
+        hub.replace_directory(load_directory(&config.data_dir).await?)
+            .map_err(anyhow::Error::msg)?;
+        hub.replace_standings(load_standings(&config.data_dir).await?)
+            .map_err(anyhow::Error::msg)?;
+    }
+    let safety = match &config.site {
+        Some(site) if online => {
+            Some(safety::Safety::open(&config.data_dir, &mut hub, site.reports).await?)
+        }
+        _ => None,
+    };
     let hub = Arc::new(Mutex::new(hub));
     let (ratings_dirty, ratings_rx) = mpsc::channel(1);
     let persistence_task = tokio::spawn(rating_persistence_task(
@@ -252,6 +314,8 @@ async fn main() -> Result<()> {
         ratings_rx,
     ));
     let state = AppState {
+        safety,
+        sessions,
         hub,
         senders: Arc::new(Mutex::new(HashMap::new())),
         config: Arc::clone(&config),
@@ -265,8 +329,6 @@ async fn main() -> Result<()> {
     let app = Router::new()
         .route_service("/tui", ServeFile::new(config.root.join("tui/index.html")))
         .route_service("/tui/", ServeFile::new(config.root.join("tui/index.html")))
-        .route_service("/flygon", ServeFile::new(config.root.join("flygon.html")))
-        .route_service("/flygon/", ServeFile::new(config.root.join("flygon.html")))
         .route_service(
             "/realtime-clock.browser.crystalpack",
             ServeFile::new(catchable_path).precompressed_gzip(),
@@ -274,11 +336,18 @@ async fn main() -> Result<()> {
         .route("/healthz", get(health))
         .route("/v1/clock", get(server_clock))
         .route("/v1/status", get(status))
-        .route("/v1/session", post(create_session))
-        .route("/v1/ws", get(websocket))
-        .nest_service("/packs", ServeDir::new(&config.pack_dir))
+        .route("/v1/session", post(browser_session))
+        .route("/v1/ws", get(websocket));
+    let app = if config.site.is_none() {
+        app.route_service("/flygon", ServeFile::new(config.root.join("flygon.html")))
+            .route_service("/flygon/", ServeFile::new(config.root.join("flygon.html")))
+            .nest_service("/packs", ServeDir::new(&config.pack_dir))
+    } else {
+        app.route("/v1/safety", post(safety::change))
+    };
+    let app = app
         .fallback_service(static_files)
-        .layer(TraceLayer::new_for_http())
+        .layer(DefaultBodyLimit::max(4096))
         .layer(middleware::from_fn_with_state(
             Arc::clone(&config),
             cache_policy_headers,
@@ -290,12 +359,15 @@ async fn main() -> Result<()> {
         .with_context(|| format!("bind http://{address}"))?;
     info!(%address, web_root=%config.root.display(), pack_dir=%config.pack_dir.display(), "Rust multiplayer server ready");
     let shutdown = state.shutdown.clone();
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            shutdown_signal().await;
-            shutdown.send_replace(true);
-        })
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(async move {
+        shutdown_signal().await;
+        shutdown.send_replace(true);
+    })
+    .await?;
     // Upgraded WebSockets outlive Axum's HTTP connection drain. Wait for their
     // cleanup (including pending rating notifications) before stopping persistence.
     let _drained = timeout(
@@ -328,7 +400,15 @@ async fn cache_policy_headers(
     let policy = cache_policy(request.uri().path());
     let page_request = !request.uri().path().starts_with("/v1/");
     let head = request.method() == axum::http::Method::HEAD;
-    let mut response = next.run(request).await;
+    // Never pass a raw request URI, cookie or body to access tracing.
+    let denied = config
+        .site
+        .as_ref()
+        .and_then(|site| site.check(&request).err());
+    let mut response = match denied {
+        Some(status) => status.into_response(),
+        None => next.run(request).await,
+    };
     if page_request && response.status() == StatusCode::NOT_FOUND {
         response = not_found_page(head);
     }
@@ -368,10 +448,14 @@ async fn cache_policy_headers(
             );
         }
     }
-    if response.status().is_success() {
+    if response.status().is_success() || response.status() == StatusCode::NOT_MODIFIED {
         response
             .headers_mut()
             .insert(CACHE_CONTROL, HeaderValue::from_static(policy));
+    } else {
+        response
+            .headers_mut()
+            .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
     response
         .headers_mut()
@@ -394,6 +478,14 @@ async fn cache_policy_headers(
         response
             .headers_mut()
             .insert(name, HeaderValue::from_static(value));
+    }
+    if let Some(site) = &config.site {
+        site.headers(&format!("/{asset_path}"), response.headers_mut());
+        if response.status() == StatusCode::TOO_MANY_REQUESTS {
+            response
+                .headers_mut()
+                .insert("retry-after", HeaderValue::from_static("60"));
+        }
     }
     response
 }
@@ -441,6 +533,28 @@ struct BrowserSession {
     token: String,
 }
 
+async fn browser_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if state.config.site.is_none() {
+        return create_session(State(state)).await.into_response();
+    }
+    let Some(store) = &state.sessions else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let Some(secret) = state.config.auth_secret.as_deref() else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let response = store.post(&headers, &body, secret).await;
+    info!(
+        status = response.status().as_u16(),
+        "browser session request"
+    );
+    response
+}
+
 async fn create_session(State(state): State<AppState>) -> Result<impl IntoResponse, StatusCode> {
     let secret = state
         .config
@@ -449,12 +563,8 @@ async fn create_session(State(state): State<AppState>) -> Result<impl IntoRespon
         .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     // The server chooses the identity; callers cannot claim another player's save.
     let player_id = (Uuid::new_v4().as_u128() as u64) | 1;
-    let token = issue_user_token(
-        secret,
-        &format!("player-{player_id}"),
-        10 * 365 * 24 * 60 * 60,
-    )
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let token = issue_user_token(secret, &format!("player-{player_id}"), 24 * 60 * 60)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok((
         [(CACHE_CONTROL, "no-store")],
         Json(BrowserSession { token }),
@@ -474,13 +584,23 @@ async fn status(State(state): State<AppState>) -> Json<StatusBody> {
         .collect::<Vec<_>>();
     modpacks.sort_by(|a, b| a.id.cmp(&b.id));
     Json(StatusBody {
+        session_mode: state.config.site.as_ref().map(|_| "cookie"),
+        migration_deadline: state
+            .config
+            .site
+            .as_ref()
+            .and_then(|site| site.migration_deadline),
         ok: true,
         protocol_version: PROTOCOL_VERSION,
         clients: hub.client_count(),
         queued: hub.queued_count(),
         sessions: hub.session_count(),
         auth_required: state.config.auth_token.is_some() || state.config.auth_secret.is_some(),
-        max_clients: state.config.max_clients,
+        max_clients: state
+            .config
+            .site
+            .is_none()
+            .then_some(state.config.max_clients),
         modpacks,
     })
 }
@@ -491,14 +611,17 @@ async fn websocket(
     Query(query): Query<SocketQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let principal = match authenticate(&state.config, query.token.as_deref(), &headers) {
-        Ok(principal) => principal,
-        Err(()) => {
-            return (
-                StatusCode::UNAUTHORIZED,
-                "invalid or expired server token\n",
-            )
-                .into_response();
+    let (principal, lease) = if let Some(store) = &state.sessions {
+        match store.authenticate(&headers).await {
+            Ok(lease) => (Some(lease.user_id().to_owned()), Some(lease)),
+            Err(status) => return status.into_response(),
+        }
+    } else if state.config.site.is_some() {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    } else {
+        match authenticate(&state.config, query.token.as_deref(), &headers) {
+            Ok(principal) => (principal, None),
+            Err(()) => return StatusCode::UNAUTHORIZED.into_response(),
         }
     };
     let permit = match Arc::clone(&state.connection_slots).try_acquire_owned() {
@@ -513,13 +636,21 @@ async fn websocket(
     };
     ws.max_message_size(MAX_RELAY_BYTES + 4096)
         .max_frame_size(MAX_RELAY_BYTES + 4096)
-        .on_upgrade(move |socket| handle_socket(socket, state, principal, permit))
+        .on_upgrade(move |socket| handle_socket(socket, state, principal, lease, permit))
+}
+
+async fn revoked(lease: Option<&session::Lease>) {
+    match lease {
+        Some(lease) => lease.revoked().await,
+        None => std::future::pending().await,
+    }
 }
 
 async fn handle_socket(
     socket: WebSocket,
     state: AppState,
     principal: Option<String>,
+    lease: Option<session::Lease>,
     _permit: OwnedSemaphorePermit,
 ) {
     let connection_id = Uuid::new_v4();
@@ -532,6 +663,7 @@ async fn handle_socket(
     let (tx, mut rx) = mpsc::channel(OUTBOUND_CAPACITY);
     let first_result = tokio::select! {
         _ = shutdown.changed() => return,
+        _ = revoked(lease.as_ref()) => return,
         first = timeout(HELLO_TIMEOUT, reader.next()) => first,
     };
     let first = match first_result {
@@ -572,7 +704,9 @@ async fn handle_socket(
         .await;
         return;
     }
-    if !modpack_allowed(&state.config, &hello.world.modpack) {
+    if !modpack_allowed(&state.config, &hello.world.modpack)
+        || (lease.is_some() && hello.world.world_id != "main")
+    {
         let _ = timeout(
             WRITE_TIMEOUT,
             writer.send(json_message(&ServerMessage::Error {
@@ -611,8 +745,10 @@ async fn handle_socket(
     let mut heartbeat = tokio::time::interval(HEARTBEAT_INTERVAL);
     heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut last_received = Instant::now();
+    let mut traffic = traffic::Traffic::new();
     loop {
         let result = tokio::select! {
+            _ = revoked(lease.as_ref()) => break,
             _ = shutdown.changed() => break,
             _ = disconnect.notified() => break,
             _ = tokio::time::sleep_until(last_received + IDLE_TIMEOUT) => break,
@@ -639,14 +775,30 @@ async fn handle_socket(
         last_received = Instant::now();
         let message = match result {
             Ok(value) => value,
-            Err(error) => {
-                warn!(%connection_id, %error, "websocket read failed");
+            Err(_) => {
+                warn!(%connection_id, "websocket read failed");
                 break;
             }
         };
+        let bytes = match &message {
+            Message::Text(text) => text.len(),
+            Message::Binary(data) | Message::Ping(data) | Message::Pong(data) => data.len(),
+            Message::Close(_) => 0,
+        };
+        if state.config.site.is_some() && !traffic.frame(bytes) {
+            warn!(%connection_id, "socket traffic limit exceeded");
+            break;
+        }
         match message {
             Message::Text(text) => match serde_json::from_str::<ClientMessage>(&text) {
                 Ok(message) => {
+                    if let Some(site) = &state.config.site
+                        && let Err(reason) = traffic.action(&message, site)
+                    {
+                        dispatch(&state, vec![protocol_error(connection_id, reason)]).await;
+                        continue;
+                    }
+                    let player_action = !matches!(&message, ClientMessage::Ping { .. });
                     let profile_changed = matches!(
                         &message,
                         ClientMessage::SetProfile { .. }
@@ -655,22 +807,32 @@ async fn handle_socket(
                     );
                     let may_change_ratings = matches!(&message, ClientMessage::Result { .. });
                     let deliveries = state.hub.lock().await.handle(connection_id, message);
+                    let accepted = !deliveries.iter().any(|delivery| {
+                        delivery.connection_id == connection_id
+                            && matches!(delivery.message, ServerMessage::Error { .. })
+                    });
+                    if accepted
+                        && player_action
+                        && let Some(lease) = &lease
+                    {
+                        lease.activity();
+                    }
                     let settled = deliveries.iter().any(|delivery| {
                         matches!(delivery.message, ServerMessage::ResultSettled { .. })
                     });
                     dispatch(&state, deliveries).await;
-                    if profile_changed || may_change_ratings && settled {
+                    if accepted && (profile_changed || may_change_ratings && settled) {
                         let _ = state.ratings_dirty.try_send(());
                     }
                 }
-                Err(error) => {
+                Err(_) => {
                     dispatch(
                         &state,
                         vec![Delivery {
                             connection_id,
                             message: ServerMessage::Error {
                                 code: "invalid_json".into(),
-                                message: error.to_string(),
+                                message: "Invalid message format.".into(),
                             },
                         }],
                     )
@@ -679,6 +841,11 @@ async fn handle_socket(
             },
             Message::Binary(envelope) => {
                 let deliveries = relay_binary(&state, connection_id, envelope.to_vec()).await;
+                if deliveries.is_empty()
+                    && let Some(lease) = &lease
+                {
+                    lease.activity();
+                }
                 dispatch(&state, deliveries).await;
             }
             Message::Close(_) => break,
@@ -751,7 +918,14 @@ async fn rating_persistence_task(
 }
 
 async fn persist_ratings(hub: &Arc<Mutex<Hub>>, data_dir: &PathBuf) -> Result<()> {
-    let ratings = hub.lock().await.ratings_snapshot();
+    let (ratings, directory, standings) = {
+        let snapshot = hub.lock().await;
+        (
+            snapshot.ratings_snapshot(),
+            snapshot.directory_snapshot(),
+            snapshot.standings_snapshot(),
+        )
+    };
     let file = RatingFile {
         version: 1,
         ratings,
@@ -767,11 +941,9 @@ async fn persist_ratings(hub: &Arc<Mutex<Hub>>, data_dir: &PathBuf) -> Result<()
     tokio::fs::rename(&temporary, &path)
         .await
         .with_context(|| format!("replace {}", path.display()))?;
-    let directory = hub.lock().await.directory_snapshot();
     let temporary = data_dir.join(format!("users.{}.tmp", Uuid::new_v4()));
     tokio::fs::write(&temporary, serde_json::to_vec_pretty(&directory)?).await?;
     tokio::fs::rename(&temporary, data_dir.join("users.json")).await?;
-    let standings = hub.lock().await.standings_snapshot();
     let temporary = data_dir.join(format!("leaderboards.{}.tmp", Uuid::new_v4()));
     tokio::fs::write(&temporary, serde_json::to_vec_pretty(&standings)?).await?;
     tokio::fs::rename(&temporary, data_dir.join("leaderboards.json")).await?;
@@ -903,12 +1075,15 @@ fn authenticate(
         .ok_or(())
 }
 
-fn validate_public_auth(host: IpAddr, secret: Option<&str>, allow_anonymous: bool) -> Result<()> {
-    if !host.is_loopback() && secret.is_none() && !allow_anonymous {
-        bail!(
-            "public listeners require CRYSTAL_AUTH_SECRET; use CRYSTAL_ALLOW_ANONYMOUS=true only for an explicitly unauthenticated test server"
-        );
-    }
+fn validate_public_auth(host: IpAddr, secret: Option<&str>, public_site: bool) -> Result<()> {
+    ensure!(
+        public_site || host.is_loopback(),
+        "non-loopback listeners require CRYSTAL_PUBLIC_ORIGIN"
+    );
+    ensure!(
+        !public_site || secret.is_some(),
+        "public listeners require CRYSTAL_AUTH_SECRET or CRYSTAL_AUTH_SECRET_FILE"
+    );
     Ok(())
 }
 
@@ -1127,9 +1302,12 @@ mod tests {
     fn test_state() -> AppState {
         let (ratings_dirty, _) = mpsc::channel(1);
         AppState {
+            safety: None,
+            sessions: None,
             hub: Arc::new(Mutex::new(Hub::default())),
             senders: Arc::new(Mutex::new(HashMap::new())),
             config: Arc::new(Config {
+                site: None,
                 root: PathBuf::new(),
                 pack_dir: PathBuf::new(),
                 data_dir: PathBuf::new(),
@@ -1872,10 +2050,10 @@ mod tests {
         let public = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
         assert!(validate_public_auth(public, None, false).is_err());
         assert!(
-            validate_public_auth(public, Some("0123456789abcdef0123456789abcdef"), false).is_ok()
+            validate_public_auth(public, Some("0123456789abcdef0123456789abcdef"), true).is_ok()
         );
         assert!(validate_public_auth(IpAddr::V4(Ipv4Addr::LOCALHOST), None, false).is_ok());
-        assert!(validate_public_auth(public, None, true).is_ok());
+        assert!(validate_public_auth(public, None, true).is_err());
     }
 
     #[test]

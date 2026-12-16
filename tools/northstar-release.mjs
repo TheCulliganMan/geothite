@@ -1,13 +1,15 @@
-// One approval for the campaign pair, the 2D web client and all three downloads.
+// Check the web release and the independently signed desktop downloads.
 // Work from a fresh private staging directory. Nothing here modifies a save.
 import assert from 'node:assert/strict';
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { lstat, readFile, readdir } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, posix, relative, sep } from 'node:path';
 import { createGunzip } from 'node:zlib';
+import { playerAssets, shellAssets } from './stage-northstar-client.mjs';
 
 export const release = JSON.parse(await readFile(new URL('./northstar-release.json', import.meta.url)));
+const { desktop } = release;
 export const installers = {
   linux: 'Northstar-Linux-x86_64.run',
   macos: 'Northstar-macOS.pkg',
@@ -38,15 +40,19 @@ export async function fileHash(path) {
 
 export function validateRelease(plan) {
   assert.match(plan.edition, /^minnesota-[a-z0-9-]+$/);
-  assert.match(plan.previousRelease, /^northstar-[a-z0-9-]+$/);
-  for (const field of ['version', 'previousVersion']) {
-    assert.ok(Number.isSafeInteger(plan[field]) && /^[1-9]\d{9}$/.test(String(plan[field])));
+  assert.match(plan.desktop.previousRelease, /^northstar-[a-z0-9-]+$/);
+  for (const channel of [plan, plan.desktop]) {
+    for (const field of ['version', 'previousVersion']) {
+      assert.ok(Number.isSafeInteger(channel[field]) && /^[1-9]\d{9}$/.test(String(channel[field])));
+    }
+    assert.ok(channel.version > channel.previousVersion, 'Release numbers must increase');
+    assert.match(channel.raw, digest);
   }
-  assert.ok(plan.version > plan.previousVersion, 'Release numbers must increase');
-  for (const field of ['raw', 'hosted', 'content', 'previousPack', 'previousChecksums', 'previousWindowsClient']) {
-    assert.match(plan[field], digest);
+  for (const field of ['hosted', 'content']) assert.match(plan[field], digest);
+  for (const field of ['checksums', 'previousPack', 'previousChecksums', 'previousWindowsClient']) {
+    assert.match(plan.desktop[field], digest);
   }
-  assert.notEqual(plan.raw, plan.hosted, 'Desktop and hosted archives must be distinct');
+  assert.notEqual(plan.raw, plan.hosted, 'Source and hosted archives must be distinct');
 }
 
 validateRelease(release);
@@ -59,17 +65,18 @@ export function readUpdate(bytes, platform) {
   }
   const update = JSON.parse(body);
   assert.equal(update.platform, platform, name);
-  assert.equal(update.version, release.version, 'Wrong desktop version in ' + name);
+  assert.equal(update.version, desktop.version, 'Wrong desktop version in ' + name);
   assert.ok(Array.isArray(update.files) && update.files.length === (platform === 'macos' ? 5 : 2), name);
   for (const hash of update.files) assert.match(hash, digest);
-  assert.equal(update.files[1], release.raw, 'Wrong game pack in ' + name);
+  assert.equal(update.files[1], desktop.raw, 'Wrong game pack in ' + name);
   assert.match(update.installer, digest);
   return update;
 }
 
 export async function checkInstallers(directory, archived = false) {
   const bytes = await readFile(join(directory, 'SHA256SUMS.txt'));
-  if (archived) assert.equal(sha(bytes), release.previousChecksums, 'Wrong previous installer archive');
+  if (archived) assert.equal(sha(bytes), desktop.previousChecksums, 'Wrong previous installer archive');
+  else assert.equal(sha(bytes), desktop.checksums, 'Wrong desktop checksum list');
   const sums = bytes.toString('utf8').trimEnd().split(/\r?\n/);
   assert.equal(sums.length, 3, 'Expected exactly three desktop checksums');
   const hashes = {};
@@ -83,47 +90,65 @@ export async function checkInstallers(directory, archived = false) {
 async function checkDesktop(directory) {
   const updates = join(directory, 'updates');
   const hashes = await checkInstallers(directory);
-  const blobs = new Set([release.previousPack]);
+  const archive = 'releases/' + desktop.previousRelease;
+  const previous = await checkInstallers(join(directory, archive), true);
+  // Retain verified digests so the release record can reuse them without
+  // streaming the installers or their update blobs a second time.
+  const downloads = new Map([
+    ['downloads/SHA256SUMS.txt', desktop.checksums],
+    ['downloads/' + archive + '/SHA256SUMS.txt', desktop.previousChecksums],
+  ]);
+  for (const [platform, name] of Object.entries(installers)) {
+    downloads.set('downloads/' + name, hashes[platform]);
+    downloads.set('downloads/' + archive + '/' + name, previous[platform]);
+  }
+  const blobs = new Set([desktop.previousPack]);
   for (const platform of Object.keys(installers)) {
-    const item = readUpdate(await readFile(join(updates, platform + '.signed')), platform);
+    const bytes = await readFile(join(updates, platform + '.signed'));
+    const item = readUpdate(bytes, platform);
+    downloads.set('downloads/updates/' + platform + '.signed', sha(bytes));
     assert.equal(hashes[platform], item.installer, 'Installer differs from signed update for ' + platform);
     for (const hash of item.files) blobs.add(hash);
   }
-  for (const hash of blobs) assert.equal(await fileHash(join(updates, hash)), hash, 'Bad update blob ' + hash);
-  await checkInstallers(join(directory, 'releases', release.previousRelease), true);
-  return hashes;
+  for (const hash of blobs) {
+    assert.equal(await fileHash(join(updates, hash)), hash, 'Bad update blob ' + hash);
+    downloads.set('downloads/updates/' + hash, hash);
+  }
+  return { hashes, downloads };
 }
 
 // ServeDir can substitute precompressed files at any depth. Check the entire
 // staged tree, rejecting links before reading their targets.
-async function collectSidecars(root) {
+async function publicFiles(root) {
   assert.ok((await lstat(root)).isDirectory(), 'Expected a local web directory');
-  const sidecars = [];
+  const files = [];
   async function visit(directory) {
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-      const path = join(directory, entry.name);
+    for (const entry of await readdir(join(root, directory), { withFileTypes: true })) {
+      const path = posix.join(directory, entry.name);
       if (entry.isDirectory()) await visit(path);
       else {
         assert.ok(entry.isFile(), 'Unexpected entry in web directory: ' + path);
-        assert.ok(directory === root || !entry.name.endsWith('.wasm'), 'Unexpected nested WASM: ' + path);
-        if (entry.name.endsWith('.gz')) sidecars.push(path);
+        files.push(path);
       }
     }
   }
-  await visit(root);
-  return sidecars;
+  await visit('');
+  return files;
 }
 
 async function checkBrowserAssets(root, home, player) {
-  // These modules and media load dynamically. Optional 3D and TUI imports
-  // are deliberately absent from the production image.
-  const assets = new Set([
-    'server-clock.js', 'cpu-worker-policy.js', 'gpu-shaders.js',
-    'northstar/minnesota.mp4', 'northstar/cry.js', 'northstar/sounds.js',
+  const allowed = new Set([
+    ...playerAssets, ...shellAssets,
+    'index.html', 'player.html', 'renderer-bundles.json', 'apple-touch-icon.png', 'favicon.ico',
+    'northstar/index.html', 'northstar/icon.svg', 'northstar/minnesota.mp4',
+    'northstar/sounds/index.html', 'tui/index.html', 'pokedex/index.html',
     'pokedex/style.css', 'pokedex/app.js', 'pokedex/moves.html',
     'pokedex/state-fair.html', 'pokedex/state-fair.js',
   ]);
-  for (let i = 0; i < 4; i++) assets.add('northstar/' + i + '.webp');
+  for (let i = 0; i < 4; i++) allowed.add('northstar/' + i + '.webp');
+  // Dependencies must be present, but a page reference cannot grant permission
+  // to publish arbitrary files.
+  const assets = new Set(allowed);
   // Follow the local page links and static ES module imports, ignoring
   // cache-busting query strings. Only accept names inside the staged site.
   function collect(text, directory) {
@@ -139,10 +164,44 @@ async function checkBrowserAssets(root, home, player) {
     await requireFile(path);
     if (name.endsWith('.js')) collect(await readFile(path, 'utf8'), posix.dirname(name));
   }
+  return allowed;
 }
 
-export async function checkSite(root) {
-  const sidecars = await collectSidecars(root);
+async function requirePrivatePath(root, path) {
+  const location = relative(await realpath(root), await realpath(path));
+  assert.ok(isAbsolute(location) || location === '..' || location.startsWith('..' + sep),
+    'Expected a private path outside the web root');
+}
+
+// The source identifiers come from the builder. All SHA-256 values describe
+// checked staging bytes. The record contains no host paths, credentials or keys.
+async function recordRelease(root, files, downloads, summary, { output, policy, server }) {
+  const { CRYSTAL_SOURCE_COMMIT: commit, CRYSTAL_SOURCE_TREE: tree } = process.env;
+  for (const id of [commit, tree]) assert.match(id, /^(?!0+$)[a-f0-9]{40}(?:[a-f0-9]{24})?$/, 'Expected a full Git object ID');
+  assert.equal(commit.length, tree.length, 'Mixed Git object formats');
+  for (const path of [dirname(output), policy, server]) await requirePrivatePath(root, path);
+  const policyBytes = await readFile(policy);
+  const served = files.filter(file => !file.endsWith('.gz')).map(file => '/' + file).sort();
+  assert.deepEqual(JSON.parse(policyBytes).files, served, 'Policy and staged files differ');
+  const assets = Object.create(null);
+  for (const name of files.sort()) {
+    assets[name] = downloads.get(name) ?? await fileHash(join(root, name));
+  }
+  const record = {
+    schema: 1,
+    source: { commit, tree },
+    release: summary,
+    desktopSignerSpkiSha256: sha(publicKey.export({ type: 'spki', format: 'der' })),
+    serverSha256: await fileHash(server),
+    policySha256: sha(policyBytes),
+    assetsSha256: sha(JSON.stringify(assets)),
+    assets,
+  };
+  await writeFile(output, JSON.stringify(record) + '\n', { flag: 'wx', mode: 0o600 });
+}
+
+export async function checkSite(root, record) {
+  const files = await publicFiles(root);
   const read = name => readFile(join(root, name), 'utf8');
   const home = await read('index.html');
   const player = await read('player.html');
@@ -150,16 +209,14 @@ export async function checkSite(root) {
   assert.match(home, /\/northstar\/home\.js/);
   assert.doesNotMatch(home, /href="#play\/(?:3d|tui)"|id="open-menu" hidden/);
   for (const name of Object.values(installers)) {
-    const link = 'href="/downloads/' + name + '?v=' + release.version + '"';
+    const link = 'href="/downloads/' + name + '?v=' + desktop.version + '"';
     assert.ok(home.includes(link), 'Missing versioned installer link for ' + name);
   }
   assert.match(player, /<html\b[^>]*\bdata-pixels-only\b/);
   assert.match(player, /id="game-client"/);
   assert.match(player, /id="view-navigation" hidden><\/nav>/);
-  await checkBrowserAssets(root, home, player);
+  const allowed = await checkBrowserAssets(root, home, player);
   assert.match(await read('tui/index.html'), /url=\/#play\/2d/);
-  const redirects = await readdir(join(root, 'tui'));
-  assert.ok(redirects.every(name => name === 'index.html' || name === 'index.html.gz'));
   const manifest = JSON.parse(await read('renderer-bundles.json'));
   assert.deepEqual(Object.keys(manifest), ['webgl']);
   const { module, binary } = manifest.webgl;
@@ -186,38 +243,53 @@ export async function checkSite(root) {
     }
     assert.equal(stem, './' + name + '-' + hash.digest('hex'), 'Bundle digest mismatch for ' + name);
   }
-  const files = await readdir(root);
-  assert.deepEqual(files.filter(name => name.endsWith('.wasm')).sort(),
-    [binary.slice(2), audio.slice(2) + '.wasm'].sort());
-  assert.ok(!files.some(name => /^(?:open-(models|people)\.json|install\.sh|flygon)/i.test(name)));
-  assert.ok(!(await readdir(join(root, 'downloads'))).includes('terminal'));
+  allowed.add(selector[1]);
+  for (const name of [module, binary, worker[0], audio + '.js', audio + '.wasm']) allowed.add(name.slice(2));
   const dex = await read('pokedex/index.html');
   assert.match(dex, /id="guide-page"/);
   // Existing exports can retain versioned media and catalog URLs.
   const catalog = dex.match(/href="\/(pokedex\/(?:releases\/[\w-]+\/)?pokedex\.json)"/);
   assert.ok(catalog, 'Missing local Pokédex catalog link');
   await requireFile(join(root, catalog[1]));
+  allowed.add(catalog[1]);
   const explorer = await read('northstar/sounds/index.html');
-  const recordings = new Set([...explorer.matchAll(/data-file="(Recordings\/[\w-]+\.js)"/g)].map(m => m[1]));
+  const recordings = new Set([...explorer.matchAll(/data-file="(Recordings\/[\w-]+\.wavz)"/g)].map(m => m[1]));
   assert.ok(recordings.size, 'Empty Sound Explorer');
   const available = await readdir(join(root, 'northstar/sounds/Recordings'));
   const tracks = available.filter(name => !name.endsWith('.gz')).map(name => 'Recordings/' + name);
   assert.deepEqual(new Set(tracks), recordings, 'Recording set mismatch');
-  for (const path of recordings) await requireFile(join(root, 'northstar/sounds', path));
-  const raw = 'core-modular.browser.crystalpack';
-  assert.equal(await fileHash(join(root, raw)), release.raw, 'Wrong desktop pack');
-  const hosted = process.env.CRYSTAL_HOSTED_PACK || join(root, 'realtime-clock.browser.crystalpack');
-  assert.equal(await fileHash(hosted), release.hosted, 'Wrong hosted pack');
-  const packages = await checkDesktop(join(root, 'downloads'));
-  for (const path of sidecars) {
+  for (const path of recordings) {
+    allowed.add('northstar/sounds/' + path);
+    await requireFile(join(root, 'northstar/sounds', path));
+  }
+  const { CRYSTAL_SOURCE_PACK, CRYSTAL_HOSTED_PACK } = process.env;
+  assert.ok(CRYSTAL_SOURCE_PACK && CRYSTAL_HOSTED_PACK, 'Set CRYSTAL_SOURCE_PACK and CRYSTAL_HOSTED_PACK outside the web root');
+  for (const path of [CRYSTAL_SOURCE_PACK, CRYSTAL_HOSTED_PACK]) {
+    await requirePrivatePath(root, path);
+  }
+  assert.equal(await fileHash(CRYSTAL_SOURCE_PACK), release.raw, 'Wrong source pack');
+  assert.equal(await fileHash(CRYSTAL_HOSTED_PACK), release.hosted, 'Wrong hosted pack');
+  const { hashes, downloads } = await checkDesktop(join(root, 'downloads'));
+  allowed.add('minnesota-moves.html');
+  const guideAsset = /^pokedex\/(?:species\/[\w-]+\.html|(?:[\w-]+\/)*[\w-]+\.(?:png|webp|gif|jpg|mp4))$/i;
+  for (const file of files) {
+    const name = file.replace(/\.gz$/, '');
+    assert.ok(allowed.has(name) || downloads.has(name) || guideAsset.test(name), 'Unexpected public asset: ' + file);
+    if (file === name) continue;
+    const path = join(root, file);
     const hash = await streamHash(createReadStream(path).pipe(createGunzip()));
     assert.equal(hash, await fileHash(path.slice(0, -3)), 'Stale compressed asset ' + path);
   }
-  return { ...release, binary, audio: audio + '.wasm', recordings: recordings.size, installers: packages };
+  const summary = { ...release, binary, audio: audio + '.wasm', recordings: recordings.size, installers: hashes };
+  if (record) await recordRelease(root, files, downloads, summary, record);
+  return summary;
 }
 
 if (import.meta.main) {
-  const [action, root] = process.argv.slice(2);
-  if (action !== 'check' || !root) throw new Error('Usage: node tools/northstar-release.mjs check WEB_ROOT');
-  console.log(JSON.stringify(await checkSite(root)));
+  const [action, root, flag, output, policy, server] = process.argv.slice(2);
+  const record = flag === '--record' && output && policy && server && process.argv.length === 8;
+  if (action !== 'check' || !root || (!record && process.argv.length !== 4)) {
+    throw new Error('Usage: node tools/northstar-release.mjs check WEB_ROOT [--record PRIVATE_JSON PRIVATE_POLICY SERVER_BINARY]');
+  }
+  console.log(JSON.stringify(await checkSite(root, record && { output, policy, server })));
 }

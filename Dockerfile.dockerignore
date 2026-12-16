@@ -26,6 +26,7 @@
 !tools/clean-northstar-web.mjs
 !tools/northstar-release.json
 !tools/northstar-release.mjs
+!tools/northstar-policy.mjs
 !tools/stage-northstar.sh
 !tools/stage-northstar-*.mjs
 !tools/version-browser-bundle.sh

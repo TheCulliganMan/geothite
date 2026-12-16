@@ -16,16 +16,28 @@ services:
     restart: unless-stopped
     init: true
     ports:
-      - "${POKECRYSTAL_PORT:-3003}:8080"
+      - "127.0.0.1:${POKECRYSTAL_PORT:-3003}:8080"
+    secrets:
+      - geothite_auth
     environment:
-      CRYSTAL_AUTH_SECRET: ${CRYSTAL_AUTH_SECRET:?Set a signing secret of at least 32 bytes}
+      CRYSTAL_AUTH_SECRET_FILE: /run/secrets/geothite_auth
+      CRYSTAL_PUBLIC_ORIGIN: ${CRYSTAL_PUBLIC_ORIGIN:-https://geothite.ryanculligan.com}
+      CRYSTAL_TRUSTED_PROXY: ${CRYSTAL_TRUSTED_PROXY:-}
+      CRYSTAL_SESSION_MIGRATION_DEADLINE: ${CRYSTAL_SESSION_MIGRATION_DEADLINE:?Set a fixed Unix cutoff for legacy identities or 0 to disable}
+      CRYSTAL_ONLINE: "${CRYSTAL_ONLINE:-true}"
+      CRYSTAL_CHAT: "${CRYSTAL_CHAT:-true}"
+      CRYSTAL_INVITES: "${CRYSTAL_INVITES:-true}"
+      CRYSTAL_REPORTS: "${CRYSTAL_REPORTS:-false}"
       CRYSTAL_MODPACKS: ${CRYSTAL_MODPACKS:-}
       CRYSTAL_DATA_DIR: /srv/crystal/data
-      CRYSTAL_MAX_CLIENTS: ${CRYSTAL_MAX_CLIENTS:-20000}
+      CRYSTAL_MAX_CLIENTS: ${CRYSTAL_MAX_CLIENTS:-256}
       RUST_LOG: ${RUST_LOG:-crystal_web_server=info,tower_http=info}
     volumes:
       - crystal_multiplayer_data:/srv/crystal/data
     read_only: true
+    cap_drop: [ALL]
+    mem_limit: ${CRYSTAL_MEMORY_LIMIT:-4g}
+    cpus: "${CRYSTAL_CPU_LIMIT:-2.0}"
     tmpfs:
       - /tmp:size=64m,mode=1777
     security_opt:
@@ -45,3 +57,7 @@ services:
 
 volumes:
   crystal_multiplayer_data:
+
+secrets:
+  geothite_auth:
+    environment: CRYSTAL_AUTH_SECRET

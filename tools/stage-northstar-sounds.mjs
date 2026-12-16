@@ -1,9 +1,10 @@
-// Repackage the supplied Explorer HTML in the exporter's existing --linked
-// format. Leave every Rust-produced recording, comparison and part unchanged.
+// Read offline exports as data. Only the original compressed WAV bytes enter
+// the public recordings directory, never executable wrappers from the export.
 import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { gunzipSync } from 'node:zlib';
 
 const [source, destination] = process.argv.slice(2);
 if (!destination || resolve(source) === resolve(destination, 'index.html')) {
@@ -20,9 +21,14 @@ for await (const line of lines) {
     panorama = line.match(/background-image:url\((data:image\/png;base64,[A-Za-z0-9+/]+=*)\)/)?.[1];
   }
   if (line.startsWith('<script type="application/json" id="catalog">')) {
-    catalog = line.replaceAll('"Minnesota Route ', '"Northstar Route ')
+    if (catalog || !line.endsWith('</script>')) throw new Error('Invalid Explorer catalog');
+    const entries = JSON.parse(line.slice(line.indexOf('>') + 1, -'</script>'.length));
+    if (!Array.isArray(entries) || !entries.length) throw new Error('Empty Explorer catalog');
+    const data = JSON.stringify(entries).replaceAll('<', '\\u003c')
+      .replaceAll('"Minnesota Route ', '"Northstar Route ')
       .replaceAll('"place":"Minnesota"', '"place":"Northstar"')
       .replaceAll(' · Minnesota River Valley', ' · Northstar River Valley');
+    catalog = '<script type="application/json" id="catalog">' + data + '</script>';
     continue;
   }
   if (!line.startsWith('<script type="application/octet-stream"')) continue;
@@ -30,15 +36,23 @@ for await (const line of lines) {
   if (!tag || !line.endsWith('</script>') || ids.has(tag[1])) throw new Error('Invalid Explorer recording tag');
   const [, id, linked] = tag;
   ids.add(id);
-  const path = `Recordings/${id}.js`;
-  const output = join(destination, path);
+  const path = `Recordings/${id}.wavz`;
+  let payload = line.slice(tag[0].length, -'</script>'.length);
   if (linked) {
-    await copyFile(join(dirname(source), linked), output);
-  } else {
-    const payload = line.slice(tag[0].length, -'</script>'.length);
-    if (!/^[A-Za-z0-9+/]+=*$/.test(payload)) throw new Error(`Invalid recording data for ${id}`);
-    await writeFile(output, `document.currentScript.wav='${payload}';\n`);
+    const file = join(dirname(source), linked);
+    if (payload || linked !== `Recordings/${id}.js` || !(await lstat(file)).isFile()) {
+      throw new Error(`Invalid recording link for ${id}`);
+    }
+    const wrapper = await readFile(file, 'utf8');
+    payload = /^document\.currentScript\.wav='([A-Za-z0-9+/]+=*)';(?:\r?\n)?$/.exec(wrapper)?.[1];
   }
+  const bytes = Buffer.from(payload || '', 'base64');
+  if (!bytes.length || bytes.toString('base64') !== payload) throw new Error(`Invalid recording data for ${id}`);
+  const wav = gunzipSync(bytes, { maxOutputLength: 64 * 1024 * 1024 });
+  if (wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') {
+    throw new Error(`Invalid WAV for ${id}`);
+  }
+  await writeFile(join(destination, path), bytes);
   tags.push(`<script type="application/octet-stream" id="wav-${id}" data-file="${path}"></script>`);
 }
 if (!ids.size || !catalog || !panorama) throw new Error('Missing Explorer recordings, catalog or panorama');

@@ -4,6 +4,7 @@ import { checkInstallers, fileHash, installers, readUpdate, release } from './no
 import { copyFile, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
+const { desktop } = release;
 const [site, linux, mac, windows] = process.argv.slice(2);
 const bundle = process.argv.length === 4 ? linux : null;
 if (!site || (!bundle && (!linux || !mac || !windows || process.argv.length !== 6))) {
@@ -36,7 +37,7 @@ async function stageUpdates(source, pending) {
     for (const digest of update.files) files.add(digest);
     await writeFile(join(output, name), bytes);
   }
-  if (process.env.NORTHSTAR_RELEASE && Number(process.env.NORTHSTAR_RELEASE) !== release.version) {
+  if (process.env.NORTHSTAR_RELEASE && Number(process.env.NORTHSTAR_RELEASE) !== desktop.version) {
     throw new Error('Signed updates do not match NORTHSTAR_RELEASE');
   }
   for (const digest of files) {
@@ -48,7 +49,7 @@ async function stageUpdates(source, pending) {
 }
 
 async function stageArchive(pending) {
-  const folder = join('releases', release.previousRelease);
+  const folder = join('releases', desktop.previousRelease);
   const source = process.env.CRYSTAL_NORTHSTAR_PREVIOUS || (bundle && join(bundle, folder));
   if (!source) throw new Error('Release staging requires the previous verified installer directory');
   const archive = join(pending, folder);
@@ -57,10 +58,10 @@ async function stageArchive(pending) {
   for (const name of files) await copyFile(join(source, name), join(archive, name));
   await checkInstallers(archive, true);
   const paths = files.map(name => join(folder, name));
-  if (release.previousPack !== release.raw) {
-    const blob = join('updates', release.previousPack);
+  if (desktop.previousPack !== desktop.raw) {
+    const blob = join('updates', desktop.previousPack);
     await copyFile(join(source, blob), join(pending, blob));
-    if (await fileHash(join(pending, blob)) !== release.previousPack) {
+    if (await fileHash(join(pending, blob)) !== desktop.previousPack) {
       throw new Error('Wrong previous save-migration pack');
     }
     paths.push(blob);
@@ -113,7 +114,9 @@ try {
     if (checksum !== digest + '  ' + basename(source)) throw new Error(`Checksum mismatch for ${name}`);
     sums.push(digest + '  ' + name + '\n');
   }
-  await writeFile(join(pending, 'SHA256SUMS.txt'), sums.join(''));
+  // The desktop checksum list is itself a pinned artifact, including line endings.
+  if (bundle) await copyFile(join(bundle, 'SHA256SUMS.txt'), join(pending, 'SHA256SUMS.txt'));
+  else await writeFile(join(pending, 'SHA256SUMS.txt'), sums.join(''));
   const names = [...packages.map(([, name]) => name), 'SHA256SUMS.txt'];
   if (updates) {
     const files = await stageUpdates(updates, pending);

@@ -15,10 +15,6 @@ on:
         description: SHA-256 of the raw pack in the release plan
         required: true
         type: string
-      staged_pack:
-        description: Check the Linux build against the staged hash-addressed pack
-        type: boolean
-        default: false
 permissions:
   contents: read
 env:
@@ -34,7 +30,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Check the release and prepare the pinned Rust target
@@ -44,7 +40,7 @@ jobs:
           jq -e --arg raw "$EXPECTED" --arg version "$NORTHSTAR_RELEASE" \
             '.raw == $raw and (.version | tostring) == $version and .version > .previousVersion' tools/northstar-release.json
           rustup target add wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Build only the 2D WebGL client and Rust synthesizer
         run: |
           df -h .
@@ -54,7 +50,7 @@ jobs:
             -p crystal-bevy --bin crystal-bevy --no-default-features --features fullscreen-scaling
           cargo rustc --locked --profile web-release --target wasm32-unknown-unknown \
             -p crystal-audio --lib --crate-type cdylib --features browser-synth
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: northstar-2d-wasm
           path: |
@@ -80,11 +76,16 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 115
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - run: |
-          [[ "$NORTHSTAR_RELEASE" =~ ^[1-9][0-9]{9}$ ]]
+      - name: Select the signed desktop release inputs
+        env:
+          EXPECTED: ${{ inputs.pack_sha256 }}
+        run: |
+          [[ "$NORTHSTAR_RELEASE" =~ ^[1-9][0-9]{9}$ && "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
+          jq -e --arg raw "$EXPECTED" --arg version "$NORTHSTAR_RELEASE" \
+            '.desktop | .raw == $raw and (.version | tostring) == $version and .version > .previousVersion' tools/northstar-release.json
           rustup target add ${{ matrix.target }}
       - name: Check user-local Linux installer and install build dependencies
         if: runner.os == 'Linux'
@@ -93,7 +94,7 @@ jobs:
           python3 -B tools/test_northstar_updates.py
           sudo apt-get update
           sudo apt-get install -y pkg-config libudev-dev libasound2-dev libx11-dev libxi-dev libxrandr-dev
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.cargo/registry
@@ -119,17 +120,13 @@ jobs:
             --no-default-features --features standalone,fullscreen-scaling \
             -- desktop_update:: desktop_settings:: handheld_input::tests
       - name: Verify the Linux artifact with an external pack
-        if: runner.os == 'Linux' && (inputs.pack_sha256 || inputs.staged_pack)
+        if: runner.os == 'Linux'
         env:
           EXPECTED: ${{ inputs.pack_sha256 }}
-          STAGED: ${{ inputs.staged_pack }}
         run: |
           set -euo pipefail
           [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
-          pack=/core-modular.browser.crystalpack
-          if [[ "$STAGED" == true ]]; then
-            pack="/downloads/updates/$EXPECTED"
-          fi
+          pack="/downloads/updates/$EXPECTED"
           cd "$RUNNER_TEMP"
           export HOME="$RUNNER_TEMP/build-home" XDG_DATA_HOME="$RUNNER_TEMP/build-data"
           mkdir -p "$HOME"
@@ -157,8 +154,8 @@ jobs:
           RUST_MIN_STACK: '67108864'
         run: |
           set -euo pipefail
-          PREVIOUS=$(jq -er .previousPack tools/northstar-release.json)
-          [[ "$PREVIOUS" =~ ^[0-9a-f]{64}$ && "$EXPECTED" == "$(jq -er .raw tools/northstar-release.json)" ]]
+          PREVIOUS=$(jq -er .desktop.previousPack tools/northstar-release.json)
+          [[ "$PREVIOUS" =~ ^[0-9a-f]{64}$ && "$EXPECTED" == "$(jq -er .desktop.raw tools/northstar-release.json)" ]]
           if [[ "$PREVIOUS" == "$EXPECTED" ]]; then
             check=desktop_code_update_keeps_the_existing_slot
           else
@@ -171,7 +168,7 @@ jobs:
           df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
           cargo test --locked -p crystal-runtime --test harbor_saves "$check" -- --ignored --exact
           test -s "$NORTHSTAR_UPGRADE_FIXTURES/current.crystalsave"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ matrix.target }}
           path: ${{ matrix.binary }}

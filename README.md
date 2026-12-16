@@ -1030,7 +1030,7 @@ credits, title return and the production Continue transaction to New Bark.
 
 ### Deploy North Star
 
-The production Docker build requires the [Beacon archive pair](docs/game-content.md#northstar-beacon)
+The production Docker build requires the [web edition's archive pair](docs/deployment.md#requirements)
 in `content-packs/` and an external `NORTHSTAR_CONTENT` directory containing
 the website media, guide, Sound Explorer, signed desktop updates and
 previous installers. The generic packs above are for local use. Follow the
@@ -1085,14 +1085,16 @@ also animates battle models and menu portraits. Dialogue, commands, health
 bars and other interface elements stay anchored to the screen. **Settings →
 Reset 3D camera** restores the initial angle and zoom and leaves first person.
 
-Browser identities are created automatically. Save in the game menu or open
+Local play requires no online identity. Choose **Multiplayer** to resume,
+transfer a previous identity or create one. Keep the latest recovery code
+private. It restores access to your player ID. Back up progress separately.
+Save in the game menu or open
 **Settings → Save games** to save and download a backup. Wide screens also
 have a save icon in the top bar. Saves stay in this browser. Clearing browser
 storage removes the local identity and saves.
 
-Multiplayer ratings, the user directory, and leaderboard totals persist in a named Docker volume across container rebuilds
-and restarts. Keep the signing secret in `.env` unchanged so returning players
-can reuse their identities. Active connections, chat history, and in-progress
+Multiplayer ratings, the user directory, leaderboard totals, privacy choices
+and session verifiers persist in a private volume. Active connections, chat history, and in-progress
 matches are temporary; players reconnect after a server restart. See
 [persistence and cleanup](docs/deployment.md#persistence-and-cleanup).
 
@@ -1113,7 +1115,10 @@ Trainers must be in the same world with compatible game packs.
 Chat supports nearby Say, map-wide General, Trade, Looking for Group,
 private whispers, and custom channels. Type `/help` for available commands.
 
-Use **Social** to search for trainers, including offline users. Choose an online
+Use **Privacy & blocking** in online settings to hide your directory entry,
+mute a player or block contact. Nearby players can still see your avatar.
+Whispers pass through the game server. Use **Social** to search for trainers,
+including offline users who allow discovery. Choose an online
 trainer and **Whisper**, or select a name in Link Club to message them directly.
 The recipient stays selected until you change it, even after closing chat.
 Select **×** next to their name to return to your public draft. A badge counts

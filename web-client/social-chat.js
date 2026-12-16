@@ -413,6 +413,8 @@ export function mountSocialChat(wasm, { document, window, playerId, onInput }) {
     setTab('chat', false);
     actions.replaceChildren();
     const title = document.createElement('span'); title.textContent = name;
+    actions.dataset.userId = id;
+    title.className = 'player-name';
     const person = directory.find(p => p.user_id === id) ?? rankings.find(p => p.user_id === id);
     const isNearby = players.some(p => p.user_id === id);
     const online = connected && (isNearby || person?.online === true || !person);

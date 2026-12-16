@@ -6,14 +6,30 @@ export function loadCry(url) {
 
 export async function loadRecording(id) {
   if (!/^(CRY_MN_\d{3}|SFX_[A-Z0-9_]+)$/.test(id)) throw new Error('Unknown recording');
-  const payload = await new Promise((resolve, reject) => {
-    const part = document.createElement('script');
-    part.src = '/northstar/sounds/Recordings/' + id + '.js';
-    part.onload = () => { resolve(part.wav); part.remove(); };
-    part.onerror = () => { reject(new Error('Missing recording')); part.remove(); };
-    document.head.append(part);
+  return new Blob([await recordingBytes(id)], { type: 'audio/wav' });
+}
+
+function byteLimit(max) {
+  let total = 0;
+  return new TransformStream({
+    transform(chunk, controller) {
+      total += chunk.byteLength;
+      if (total > max) throw new Error('Recording exceeds the size limit');
+      controller.enqueue(chunk);
+    },
   });
-  const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(payload) : Uint8Array.from(atob(payload), c => c.charCodeAt(0));
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Blob([await new Response(stream).arrayBuffer()], { type: 'audio/wav' });
+}
+
+export async function recordingBytes(id, checksum) {
+  if (!/^[\w-]+$/.test(id)) throw new Error('Unknown recording');
+  const path = '/northstar/sounds/Recordings/' + id + '.wavz';
+  const version = checksum ? '?v=' + encodeURIComponent(checksum) : '';
+  const response = await fetch(path + version, {
+    redirect: 'error', mode: 'same-origin', credentials: 'omit', signal: AbortSignal.timeout(60000),
+  });
+  if (!response.ok || !response.body) throw new Error('Missing recording');
+  // Match the exporter's decoded limit and allow for gzip overhead.
+  const stream = response.body.pipeThrough(byteLimit(65 * 1024 * 1024))
+    .pipeThrough(new DecompressionStream('gzip')).pipeThrough(byteLimit(64 * 1024 * 1024));
+  return new Response(stream).arrayBuffer();
 }

@@ -1,12 +1,21 @@
 const PLAYER_KEY = 'crystal.multiplayer.player_id';
 const TOKEN_KEY = 'crystal.multiplayer.token';
 const CREDENTIAL_KEY = 'crystal.multiplayer.credentials';
+const ATTEMPT_KEY = 'crystal.multiplayer.exchange';
+const codePattern = /^[A-Za-z0-9_-]{43}$/;
+
+function hostedSocket(url) {
+  const origin = new URL(url);
+  return (origin.protocol === 'https:' ? 'wss://' : 'ws://') + origin.host + '/v1/ws';
+}
 
 function validPlayerId(value) {
-  return typeof value === 'string' && /^[1-9][0-9]*$/.test(value)
+  return typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value)
     && BigInt(value) <= 18446744073709551615n;
 }
 
+// Standalone development tools still use signed fixtures and custom transports.
+// The public 2D player always takes the cookie path below, before reading them.
 export function prepareSession({ url, localStorage, sessionStorage, crypto, now = () => Date.now() / 1000 }) {
   url = new URL(url);
   if (url.searchParams.get('multiplayer') === 'meshtastic') {
@@ -82,11 +91,27 @@ export function prepareSession({ url, localStorage, sessionStorage, crypto, now 
 export async function startOnlineSession(context) {
   // Invoke fetch without the session object as its Web IDL receiver.
   const { fetch } = context;
-  let session = prepareSession(context);
-  if (session.playerId === 'local' || session.url.searchParams.has('multiplayer_server')) return session;
+  const url = new URL(context.url);
+  const mode = url.searchParams.get('multiplayer');
+  if (context.pixelsOnly) {
+    const online = mode === 'on';
+    url.search = online ? '?multiplayer=on&view=2d' : '?multiplayer=off&view=2d';
+    url.hash = '';
+    if (!online) return { playerId: 'local', url };
+    return openHostedSession(context, url);
+  }
+  if (mode === 'off' || mode === 'meshtastic' || url.searchParams.has('multiplayer_server')) {
+    return prepareSession(context);
+  }
   const response = await fetch('/v1/status', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error('The multiplayer server is unavailable. Please reload shortly.');
   const status = await response.json();
+  if (status.sessionMode === 'cookie') {
+    url.search = mode === 'on' ? '?multiplayer=on&view=2d' : '?multiplayer=off&view=2d';
+    if (mode !== 'on') return { playerId: 'local', url };
+    return openHostedSession(context, url);
+  }
+  let session = prepareSession(context);
   if (status.authRequired && !session.hasToken) {
     const registration = await fetch('/v1/session', {
       method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(15_000),
@@ -99,6 +124,127 @@ export async function startOnlineSession(context) {
     url.searchParams.set('token', token);
     session = prepareSession({ ...context, url });
   }
+  return session;
+}
+
+async function openHostedSession(context, url) {
+  const { openSessionControls } = await import('./session-controls.js?v=20261216-session');
+  const session = await openSessionControls(context);
+  return { ...session, url, hosted: true };
+}
+
+export async function postSession({ fetch }, body) {
+  const response = await fetch('/v1/session', {
+    method: 'POST', cache: 'no-store', credentials: 'same-origin', mode: 'same-origin', redirect: 'error',
+    headers: { 'Content-Type': 'application/json', 'X-Geothite-Session': '1' },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
+  });
+  if (response.status === 401 && body.action === 'resume') return null;
+  if (!response.ok) {
+    const message = {
+      401: 'That session or recovery code is no longer valid. Try recovery with the latest code.',
+      409: 'Another player is signed in. Return to that browser session before switching players.',
+      410: 'The transfer period has ended. Use a recovery code to restore your player.',
+      429: 'Too many requests. Please wait a few minutes before trying again.',
+      503: 'Multiplayer is under maintenance. Your saves are still on this device.',
+    }[response.status];
+    throw new SessionError(message ?? 'Unable to start multiplayer. Try again or play locally.');
+  }
+  if (body.action === 'logout') {
+    if (response.status !== 204) throw new SessionError('Could not confirm sign-out. Try again.');
+    return;
+  }
+  const { playerId, expiresAt, migrationDeadline, recoveryCode } = await response.json();
+  if (!validPlayerId(playerId) || !Number.isSafeInteger(expiresAt) ||
+      (body.playerId && body.playerId !== playerId)) {
+    throw new SessionError('Could not confirm the player ID. Your saves are unchanged.');
+  }
+  if (['recover', 'recoveryCode'].includes(body.action) && !codePattern.test(recoveryCode)) {
+    throw new SessionError('No recovery code received. Generate a new code before signing out.');
+  }
+  return { playerId, expiresAt, migrationDeadline, recoveryCode };
+}
+
+export class SessionError extends Error {}
+
+// Read only the credential pair bound to this server. A bare token lacks a
+// server binding. An ID by itself is a hint for recovery, never authorization.
+export function rememberedPlayer({ url, localStorage, sessionStorage }) {
+  const server = hostedSocket(url);
+  const ids = new Set();
+  const credentials = new Set();
+  let returning = false;
+  for (const storage of [sessionStorage, localStorage]) {
+    const id = storage.getItem(PLAYER_KEY);
+    const stored = storage.getItem(CREDENTIAL_KEY);
+    if (id || stored || storage.getItem(TOKEN_KEY)) returning = true;
+    if (validPlayerId(id)) ids.add(id);
+    if (!stored) continue;
+    let pair;
+    try { pair = JSON.parse(stored); } catch { continue; }
+    if (pair?.server === server && typeof pair.token === 'string' && pair.token.length > 0 && pair.token.length <= 4096) {
+      credentials.add(pair.token);
+    }
+  }
+  if (ids.size > 1 || credentials.size > 1) {
+    throw new SessionError('This tab and browser remember different players. Retry in a new tab or use recovery.');
+  }
+  const [playerId] = ids;
+  const [token] = credentials;
+  return { returning, playerId, canMigrate: Boolean(playerId && token), token };
+}
+
+// Save only the retry nonce. Never copy a recovery code or a bearer secret
+// into another storage location, a link, a diagnostic or a Web Lock name.
+function exchangeAttempt({ localStorage, crypto }, action, playerId) {
+  const now = Date.now();
+  let previous;
+  try { previous = JSON.parse(localStorage.getItem(ATTEMPT_KEY)); } catch { /* Damaged nonce. */ }
+  if (previous?.action === action && previous.playerId === playerId &&
+      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(previous.attempt)
+      && now >= previous.started && now - previous.started < 600_000) return previous.attempt;
+  const attempt = crypto.randomUUID();
+  localStorage.setItem(ATTEMPT_KEY, JSON.stringify({ action, playerId, attempt, started: now }));
+  return attempt;
+}
+
+export async function confirmSession(context, action, recovery = {}) {
+  let body = { action };
+  const remembered = action === 'recover' ? null : rememberedPlayer(context);
+  if (action === 'migrate') {
+    if (!remembered.canMigrate) throw new SessionError('No matching credential found. Use a recovery code.');
+    body = { action, playerId: remembered.playerId, token: remembered.token };
+  } else if (action === 'recover') {
+    if (!validPlayerId(recovery.playerId) || !codePattern.test(recovery.recoveryCode)) {
+      throw new SessionError('Enter your numeric player ID and the full 43-character recovery code.');
+    }
+    body = { action, playerId: recovery.playerId, recoveryCode: recovery.recoveryCode };
+  } else if (action === 'create' && remembered.returning) {
+    throw new SessionError('This browser remembers an online player. Use recovery to keep your identity.');
+  }
+  if (body.playerId) body.attempt = exchangeAttempt(context, action, body.playerId);
+  const session = await postSession(context, body);
+  if (!session) return null;
+  if (action === 'resume' && remembered.playerId && session.playerId !== remembered.playerId) {
+    throw new SessionError('The signed-in player differs from the saved player. Your saves are unchanged.');
+  }
+  if (action !== 'resume') {
+    const confirmed = await postSession(context, { action: 'resume' });
+    if (confirmed?.playerId !== session.playerId) {
+      throw new SessionError('Could not confirm your session. Allow first-party cookies and try again.');
+    }
+  }
+  const stores = [context.localStorage, context.sessionStorage];
+  const server = hostedSocket(context.url);
+  for (const storage of stores) storage.setItem(PLAYER_KEY, session.playerId);
+  for (const storage of stores) {
+    let existing;
+    try { existing = JSON.parse(storage.getItem(CREDENTIAL_KEY)); } catch { /* Obsolete damaged cache. */ }
+    if (existing?.server && existing.server !== server) continue;
+    storage.removeItem(CREDENTIAL_KEY);
+    storage.removeItem(TOKEN_KEY);
+  }
+  context.localStorage.removeItem(ATTEMPT_KEY);
   return session;
 }
 

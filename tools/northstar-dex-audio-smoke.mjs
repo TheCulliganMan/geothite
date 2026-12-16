@@ -96,7 +96,7 @@ async function checkDefaultLoop(sounds, press, track) {
   const seconds = Math.floor(track.loopStart / 22050);
   assert.equal(await caption.innerText(),
     'Game loop on · from ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0'));
-  const loaded = sounds.page().waitForResponse(r => new URL(r.url()).pathname.endsWith('/Recordings/' + track.id + '.js'));
+  const loaded = sounds.page().waitForResponse(r => new URL(r.url()).pathname.endsWith('/Recordings/' + track.id + '.wavz'));
   await press(sounds.locator('#play'));
   assert.equal(new URL((await loaded).url()).searchParams.get('v'), track.checksum);
   await sounds.waitForFunction(() => source?.buffer && position() > 0);
@@ -183,7 +183,7 @@ async function check(mobile) {
   async function preview(selector, id) {
     const button = dex.locator(selector).first();
     const previous = await dex.locator('audio[data-preview]').evaluate(player => player.currentSrc);
-    const response = page.waitForResponse(r => r.url().endsWith('/Recordings/' + id + '.js'));
+    const response = page.waitForResponse(r => r.url().endsWith('/Recordings/' + id + '.wavz'));
     await press(button);
     assert.ok((await response).ok());
     await page.waitForFunction(src => {

@@ -1,12 +1,18 @@
 {
-  "version": 2026121503,
-  "edition": "minnesota-lakecountry-v02",
-  "raw": "eebb8f35f5a56b86e2bb1d9cf2430908bb7b97b1711f2f7830b02845fbc32714",
-  "hosted": "85e706aee9206cf8fc1d59d9ed12925ec125139d111aa3fa30be4be940d7e39d",
-  "content": "a12852c42e58b22ae0c68c4f329aab90e7c3befc4719503234e2f02b7fa627cc",
-  "previousVersion": 2026121501,
-  "previousWindowsClient": "10666c3cf9939e16d4daccd499bf7c354b4f76a90149389dfce37c2b51e66a74",
-  "previousPack": "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",
-  "previousRelease": "northstar-beacon-2d-2026121501",
-  "previousChecksums": "a5893665beb40f7a762d8a9aa1a041c1aeb07171683070b8782c5913764a4a6f"
+  "version": 2026121601,
+  "edition": "minnesota-trails-v01",
+  "raw": "f610184222fe6a60a61600b30515e7f3c27ea344f0c6126715db1c9e0e1d24b4",
+  "hosted": "e7d93b100677ee0c3b2884f8267871cea319476fe138908e4acc2d69bd14fc74",
+  "content": "6353becd50c3e6469e8ca656da99bfa744f768bb71ff30f0232a02c07126a986",
+  "previousVersion": 2026121503,
+  "desktop": {
+    "version": 2026121501,
+    "raw": "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",
+    "checksums": "a5893665beb40f7a762d8a9aa1a041c1aeb07171683070b8782c5913764a4a6f",
+    "previousVersion": 2026121406,
+    "previousWindowsClient": "f47de7a7a1ac33ebe28f46b6bd788def8aaa39622ac84b617a4e756b5d7cd91f",
+    "previousPack": "985a403e8eb1d9b39dd7a6dcad6101525f07d7bfe01a5c60a9aeb2e00127d85b",
+    "previousRelease": "northstar-daybreak-desktop-20261214",
+    "previousChecksums": "5244fdb5894aac75bec63c29016e7a279642ba7109cac977571f5e8f60f914c5"
+  }
 }

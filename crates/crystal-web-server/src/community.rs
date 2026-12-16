@@ -51,9 +51,11 @@ impl Hub {
         if LeaderboardStats::default().score(&metric).is_none() {
             return Err("unknown leaderboard".into());
         }
+        let viewer = &self.clients[&connection].identity.user_id;
         let mut entries = self
             .standings
             .iter()
+            .filter(|(id, _)| self.listed(viewer, id))
             .filter_map(|(id, stats)| {
                 let name = self.directory.get(id)?;
                 let value = stats.score(&metric)?;

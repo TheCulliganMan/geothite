@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { JSDOM } from 'jsdom';
 
 const read = name => readFileSync(new URL('../crates/crystal-assets/examples/sound_explorer/' + name, import.meta.url), 'utf8');
@@ -73,24 +74,34 @@ test('staging pairs the current loop controls with recordings from an older expo
   const root = mkdtempSync(join(tmpdir(), 'northstar-sounds-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const source = join(root, 'old.html'), output = join(root, 'sounds');
+  const payload = gzipSync('RIFF....WAVE').toString('base64');
+  mkdirSync(join(root, 'Recordings'));
+  const linked = join(root, 'Recordings', 'theme.js');
+  const wrapper = "document.currentScript.wav='" + payload + "';\n";
+  writeFileSync(linked, wrapper);
   writeFileSync(source, [
     '<div class="cover" style="background-image:url(data:image/png;base64,AA==)"></div>',
     `<script type="application/json" id="catalog">${JSON.stringify([cry, ...album])}</script>`,
-    '<script type="application/octet-stream" id="wav-test">AA==</script>',
-    '<script type="application/octet-stream" id="wav-opening">AQ==</script>',
-    '<script type="application/octet-stream" id="wav-theme">Ag==</script>',
+    `<script type="application/octet-stream" id="wav-test">${payload}</script>`,
+    `<script type="application/octet-stream" id="wav-opening">${payload}</script>`,
+    '<script type="application/octet-stream" id="wav-theme" data-file="Recordings/theme.js"></script>',
   ].join('\n'));
-  execFileSync(process.execPath, [
+  const stage = () => execFileSync(process.execPath, [
     fileURLToPath(new URL('../tools/stage-northstar-sounds.mjs', import.meta.url)), source, output,
-  ]);
+  ], { stdio: 'pipe' });
+  stage();
   const html = readFileSync(join(output, 'index.html'), 'utf8');
   const { window } = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true });
   t.after(() => window.close());
   const { document } = window;
   window.eval(document.querySelector('script:not([type])').textContent);
   assert.equal(document.getElementById('loopStatus').textContent, 'Game loop on · from 0:01');
-  assert.equal(document.getElementById('wav-theme').dataset.file, 'Recordings/theme.js');
-  assert.equal(readFileSync(join(output, 'Recordings', 'theme.js'), 'utf8'), "document.currentScript.wav='Ag==';\n");
+  assert.equal(document.getElementById('wav-theme').dataset.file, 'Recordings/theme.wavz');
+  for (const id of ['test', 'theme', 'opening']) {
+    assert.equal(readFileSync(join(output, 'Recordings', id + '.wavz')).toString('base64'), payload);
+  }
+  writeFileSync(linked, wrapper + 'console.log("unexpected");');
+  assert.throws(stage, /Invalid recording data/);
 });
 
 test('Sounds starts on a game loop even when the album opens with a one-shot', async t => {

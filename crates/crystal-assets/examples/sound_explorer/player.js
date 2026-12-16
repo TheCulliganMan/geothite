@@ -24,7 +24,7 @@ const colors = {Grass:'#91df92', Water:'#88bcff', Fire:'#ff9977', Poison:'#dba1f
   Ice:'#8de8eb', Dark:'#c6b8cf', Ghost:'#c1a9ff', Rock:'#dec086', Steel:'#accbdb',
   Fighting:'#ff938e', Normal:'#c6c9d6', Ground:'#dca577', Fairy:'#f7b1ee', Minnesota:'#ffcc90'};
 const chips = values => values.map(v=>`<span class="chip" style="--type:${colors[v]||'#bdb4ef'}">${esc(v)}</span>`).join('');
-const image = t => `<img alt="" src="${t.image}">`;
+const image = t => `<img alt="" src="${esc(t.image)}">`;
 const favoriteKey = 'northstar.sound.favorites.v1';
 let favorites = new Set();
 try { favorites = new Set(JSON.parse(localStorage.getItem(favoriteKey) || '[]')); } catch {}
@@ -120,9 +120,9 @@ function list() {
     $('allCries').textContent='Show all '+cries.length+' cries';
   }
   const subtitle=t=>t.legendary?'Legendary':t.place;
-  $('list').innerHTML=shown.map((t,i)=>`<div class="track" role="listitem" id="row-${t.id}">
+  $('list').innerHTML=shown.map((t,i)=>`<div class="track" role="listitem" id="row-${esc(t.id)}">
     <button class="entry${t.kind==='sound_effect'?' effect':''}" data-index="${i}" aria-label="Play ${esc(t.name)}">
-      <span class="no">${t.number?'#':''}${dex(t)}</span>
+      <span class="no">${t.number?'#':''}${esc(dex(t))}</span>
       ${t.number? image(t):`<span class="album mn">${icon(tabOf(t))}</span>`}
       <span class="title">${esc(t.name)}${subtitle(t)?`<small>${esc(subtitle(t))}</small>`:''}</span>
       <span class="chips">${chips(t.types||[t.group])}</span>
@@ -156,7 +156,7 @@ function relatives(t) {
   const group=t.number?family:libraries[tabOf(t)].filter(e=>e.group===t.group);
   const title=t.number?'Evolution line':t.locations.length?'Heard in':t.kind==='sound_effect'?'Sound ID':'Collection';
   const action=t.number?'Play line':'Play category';
-  const links=family.map(e=>`<button aria-current="${e===t}" data-id="${e.id}">${image(e)}${esc(e.name)}</button>`).join(icon('arrow'));
+  const links=family.map(e=>`<button aria-current="${e===t}" data-id="${esc(e.id)}">${image(e)}${esc(e.name)}</button>`).join(icon('arrow'));
   $('related').innerHTML=`<div class="related-head">${title}
     ${group.length>1?`<button id="series">${icon('play')}${action}</button>`:''}</div>
     ${t.number?`<div class="line">${links}</div>`:`<div class="context">${esc(t.locations.join(' · ')||(t.kind==='sound_effect'?t.id:t.group+' · '+t.place))}</div>`}`;
@@ -208,7 +208,7 @@ function select(t,play=true,rest=[],inSeries=false) {
   $('types').innerHTML=t.types?chips(t.types):'';
   starState($('save'),t);
   $('note').textContent=t.note||[t.place,t.group].filter(Boolean).join(' · ');
-  $('wave').innerHTML=t.peaks.map(p=>`<i style="height:${p}%"></i>`).join('');
+  $('wave').innerHTML=t.peaks.map(p=>`<i style="height:${Number(p)}%"></i>`).join('');
   $('duration').textContent=time(current,seconds(t));
   $('seek').max=seconds(t);
   progress(0);
@@ -238,16 +238,26 @@ async function recording(t) {
     await new Promise(resolve=>setTimeout(resolve,50));
   }
   const tag=$(id);
-  const text=tag.dataset.file ? await new Promise((resolve,reject)=>{
-    const part=document.createElement('script');
-    // A revised score keeps its track ID. Avoid fetching an older recording
-    // from the browser cache with the new score's length and loop points.
-    const version=t.checksum && /^https?:$/.test(location.protocol) ? '?v='+encodeURIComponent(t.checksum) : '';
-    part.src=tag.dataset.file+version;
-    part.onload=()=>{resolve(part.wav);part.remove();};
-    part.onerror=()=>{reject(new Error('Missing recording '+t.id));part.remove();};
-    document.head.append(part);
-  }) : tag.textContent.trim();
+  if (!/^[\w-]+$/.test(t.id)) throw new Error('Invalid recording ID');
+  const file=tag.dataset.file;
+  if (file && location.protocol!=='file:') {
+    if (file!=='Recordings/'+t.id+'.wavz') throw new Error('Invalid recording path');
+    // Keep the score, length and loop points paired with this recording.
+    const {recordingBytes}=await import('/northstar/cry.js');
+    return recordingBytes(t.id,t.checksum);
+  }
+  // Only the offline Rust --linked export uses scripts for file: access.
+  let text=tag.textContent.trim();
+  if (file) {
+    if (file!=='Recordings/'+t.id+'.js') throw new Error('Invalid local recording path');
+    text=await new Promise((resolve,reject)=>{
+      const part=document.createElement('script');
+      part.src=file;
+      part.onload=()=>{resolve(part.wav);part.remove();};
+      part.onerror=()=>{reject(new Error('Missing recording '+t.id));part.remove();};
+      document.head.append(part);
+    });
+  }
   const bytes=Uint8Array.fromBase64 ? Uint8Array.fromBase64(text) : Uint8Array.from(atob(text),c=>c.charCodeAt(0));
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   return new Response(stream).arrayBuffer();
@@ -439,7 +449,7 @@ function followScore(s) {
     $('cueNote').textContent=current.note;
     const grid=ticks.slice(first,first+9).map(v=>'M'+(v-left)+' 0v260').join('');
     $('roll').setAttribute('viewBox','0 0 '+(right-left)+' 260');
-    $('roll').innerHTML='<path class="grid" d="'+grid+'"/>'+pages[first/8].map(d=>'<path d="'+d+'"/>').join('');
+    $('roll').innerHTML='<path class="grid" d="'+grid+'"/>'+pages[first/8].map(d=>'<path d="'+esc(d)+'"/>').join('');
     $('scrub').min=left;
     $('scrub').max=right;
     $('measures').replaceChildren();
