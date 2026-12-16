@@ -1,61 +1,68 @@
-// Higher or Lower • High Low • C Dorian
-// Electro breaks. Hit the low card, flip it up an octave, then let the snare cut it off.
+// Higher or Lower • Aurora Casino • D minor, lakeshore electro
 @drive
 @master 3
-@mix 11 7 1 2
-C4:3! C5:2! -:3 C4:2. C5:2. -:2 C4 C5    | -:6 G4. -:5 G4. -:3                    | C3:3 -:4 C3:3 -:2 G2:2 -:2         | d..un..ud...n.gg
-
-@loop
-@mix 11 7 1 2
-// Two questions. One jumps on the last sixteenth before the snare, one waits until after.
-C4:3! C5:2! -:2 A#4:3 G4:2 -:2 D#4:2     | -:5 G4. -:7 D#4. -:2                   | C3:3 -:3 C3:2 -:2 G2:3 -:2 A#2     | d..cn.ud..c.n.cu
-C4:4 -:2 G4:2. C5:3! -:3 G4:2            | -:2 D#4. -:7 G4. -:5                   | C3:3 -:4 G2:3 C3:2 -:2 G2:2        | d.c.n..du.c.n.u.
-A#4:3! A#3:2! -:2 D4:3 F4:2 -:2 A#4:2    | -:5 F4. -:7 D4. -:2                    | A#2:3 -:3 A#2:2 -:2 F2:3 -:2 A2    | d..cn.ud..c.n.cu
-D5:4 -:2 C5:2. A#4:5 -:3                 | -:5 F4. -:6 F4:2 D4:2                  | A#2:3 -:4 F2:3 A#2:2 -:2 D3:2      | d.c.n..du.c.n.u.
-F4:3! F5:2! -:2 D5:3 C5:2 -:2 A4:2       | -:5 C4. -:7 A3. -:2                    | F2:3 -:3 F3:2 -:2 C3:3 -:2 F2      | d..cn.ud..c.n.cu
-F4:4 -:2 A4:2. C5:3! -:3 F4:2            | -:2 A3. -:7 C4. -:5                    | F2:3 -:4 C3:3 F3:2 -:2 C3:2        | d.c.n..du.c.n.u.
-G4:3! G5:2! -:2 F5:3 D5:2 -:2 A#4:2      | -:5 D4. -:7 G4. -:2                    | G2:3 -:3 G2:2 -:2 D3:3 -:2 G2      | d..cn.ud..c.n.cu
-B4:4! -:6 G4:2. D4:2. B3:2.              | -:4 B3:2. - D4:2 -:3 -:4               | G2:3 -:4 D3:3 G2:2 -:2 B2:2        | d...n..dc.u.ng.g
-
-// Win streak on the lakeshore. The signs light up from bottom to top.
-// Each reflection on the water answers from top to bottom.
-@pulse 0 2
-@mix 10 9 1 3
-G4:2. - G5:5! -:8                        | -:9 G5:2. - G4:2. -:2                  | D#3:3 -:3 A#2:2 -:2 D#3:3 -:2 D3   | d..cn.ud..c.n.cu
-D#5:6 A#4:3 -:3 G4:2 A#4:2               | -:2 G4. -:7 A#4. -:5                   | D#3:3 -:4 A#2:3 D#3:2 -:2 G2:2     | d.c.n..du.c.n.u.
-A4:2. - A5:5! -:8                        | -:9 A5:2. - A4:2. -:2                  | F2:3 -:3 F3:2 -:2 C3:3 -:2 F2      | d..cn.ud..c.n.cu
-F5:6 C5:3 -:3 A4:2 C5:2                  | -:2 A3. -:7 C4. -:5                    | F2:3 -:4 C3:3 F3:2 -:2 C3:2        | d.c.n..du.c.n.u.
-A#4:2. - A#5:5! -:8                      | -:9 A#5:2. - A#4:2. -:2                | A#2:3 -:3 A#2:2 -:2 F2:3 -:2 A2    | d..cn.ud..c.n.cu
-F5:6 D5:3 -:3 A#4:2 F4:2                 | -:2 D4. -:7 F4. -:5                    | A#2:3 -:4 F2:3 A#2:2 -:2 D3:2      | d.c.n..du.c.n.u.
-D5:4! -:2 A#4:2! -:2 G4:2 -:2 D4:2       | -:4 G4:2 -:2 D4:2 -:2 A#3:2 -:2        | G2:3 -:3 D3:2 -:2 G2:3 -:3         | d..cn.u.d.c.n.u.
-G3:4! -:4 G4:2. -:2 B4:2. -:2            | -:4 B3:2! -:4 D4. -:3 G4:2.            | G2:4 -:3 D3:3 -:2 G2:3 B2          | d...n..d..c.n.gu
-
-// Reverse the controls. The wave takes the leap while the top holds, then tags the snare.
 @pulse 2 1
-@mix 10 7 1 2
-G5:8 -:4 D#5:2. -:2                      | -:6 G4. -:3 C4:2 -:4                   | C2:3 C3:2 -:2 A#2:3 G2:2 -:2 D#2:2 | d..cn.ud..c.n.cu
-C5:7 -:4 A#4:3 G4:2                      | -:4 D#4. -:4 G4. -:6                   | C2:4 -:2 G2:2 C3:3 -:3 G2:2        | d.c.n..du.c.n.u.
-F5:8 -:4 D5:2. -:2                       | -:6 F4. -:3 D4:2 -:4                   | A#3:3 A#2:2 -:2 D3:3 F3:2 -:2 A#2:2 | d..cn.ud..c.n.cu
-A#4:6 -:4 D5:2. F5:2. -:2                | -:4 F4:2 -:2 A#4. -:7                  | A#2:4 -:2 F2:2 A#2:4 -:2 D3:2      | d.c.n..du.c.n.u.
-A5:8 -:4 F5:2. -:2                       | -:6 C5. -:3 A4:2 -:4                   | F2:3 F3:2 -:2 D3:3 C3:2 -:2 A2:2   | d..cn.ud..c.n.cu
-C5:7 -:4 A4:3 F4:2                       | -:4 A3. -:4 C4. -:6                    | F2:4 -:2 A2:2 C3:3 -:3 F2:2        | d.c.n..du.c.n.u.
-A#4:2. -:2 D5:2. -:2 G5:4! -:4           | -:2 G4. -:3 A#4. -:5 D5:2. -:2         | G2:3 G3:2 -:2 F3:3 D3:2 -:2 A#2:2  | d..cn.ud..c.n.cu
-B4:4! -:3 G4:3 D5:2. -:2 B4:2.           | -:4 D4:3 -:3 G4:2. -:2 D4:2.           | G2:3 -:4 D3:3 G2:2 -:2 B2:2        | d.c.n..du.g.n.ng
+@mix 11 7 1 3
+D4:6 F4:2 A4:8=                        | -:8 D4:4 A3:4                       | D3:4 D3:4 A2:4 D3:4                   | d...n.c.d.c.n.c.
+G4:6 E4:2 C#4:4 E4:4                   | -:8 A3:4 C#4:4                      | A2:4 E3:4 A2:4 C#3:4                  | d...n..ud...n.g.
+@loop
 
-// Double or nothing. A second octave answers the riff in the gaps.
-@pulse 1 0
-@mix 11 8 1 2
-C4:3! C5:2! -:2 A#4:3 G4:2 -:2 D#4:2     | -:5 D#4. -:6 C4. C5. -:2               | C3:3 -:3 C3:2 -:2 G2:3 -:2 A#2     | d..cn.ud..c.n.cu
-C4:4 -:2 G4:2. C5:3! -:3 G4:2            | -:4 C4. C5. -:6 D#4:2 -:2              | C3:3 -:4 G2:3 C3:2 -:2 G2:2        | d.c.n..du.c.n.u.
-A#4:3! A#3:2! -:2 D4:3 F4:2 -:2 A#4:2    | -:5 F4. -:6 D4. D5. -:2                | A#2:3 -:3 A#2:2 -:2 F2:3 -:2 A2    | d..cn.ud..c.n.cu
-D5:4 -:2 C5:2. A#4:5 -:3                 | -:4 D4. D5. -:6 F4:2 D4:2              | A#2:3 -:4 F2:3 A#2:2 -:2 D3:2      | d.c.n..du.c.n.u.
-F4:3! F5:2! -:2 D5:3 C5:2 -:2 A4:2       | -:5 C4. -:7 A3. -:2                    | F2:3 -:3 F3:2 -:2 C3:3 -:2 F2      | d..cn.ud..c.n.cu
-F4:4 -:2 A4:2. F5:3! -:3 F4:2            | -:2 A3. -:7 C4. -:5                    | F2:3 -:4 C3:3 F3:2 -:2 C3:2        | d.c.n..du.c.n.u.
-G4:3! G5:2! -:2 F5:3 D5:2 -:2 A#4:2      | -:5 D4. -:7 G4. -:2                    | G2:3 -:3 G2:2 -:2 D3:3 -:2 G2      | d..cn.ud..c.n.cu
-B4:4 -:3 D5:3 G5:4! -:2                  | -:4 D4:2. -:4 B4:4! -:2                | G2:3 -:4 D3:3 G2:2 -:2 B2:2        | d...n..du.c.n.g.
+// The question climbs to A. Its reflection comes down to E.
+// Leave a pocket after each kick. Bring the low synth in just before beat three.
+@mix 11 7 1 3
+D4:6 F4:2 A4:4 G4:4                    | -:6 D4:4 -:2 A3:4                   | D3:4 A2:2 D3:6 A2:4                   | d...n.ud..c.n...
+A4:6 G4:2 E4:8=                        | -:6 C4:4 -:2 G3:4                   | C3:4 G2:2 C3:6 G2:4                   | d.c.n...d..un...
+F4:6 G4:2 A4:4 D5:4                    | -:6 D4:4 -:2 A#3:4                  | A#2:4 F3:2 A#2:6 F3:4                 | d...n.ud..c.n...
+C#5:6 B4:2 A4:6 -:2                    | -:6 E4:4 -:2 C#4:2 E4:2             | A2:4 E3:2 A2:6 C#3:4                  | d...n..ud...n.g.
+D4:6 F4:2 A4:4 G4:4                    | -:6 D4:4 -:2 A3:4                   | D3:4 A2:2 D3:6 A2:4                   | d...n.ud..c.n...
+A4:6 G4:2 E4:8=                        | -:6 C4:4 -:2 G3:4                   | C3:4 G2:2 C3:6 G2:4                   | d.c.n...d..un...
+D4:6 F4:2 G4:4 A4:4                    | -:6 A#3:4 -:2 D4:4                  | G2:4 D3:2 G2:6 D3:4                   | d...n.ud..c.n...
+F4:6 E4:2 D4:6 -:2                     | -:6 A3:4 -:2 F3:2 A3:2              | D3:4 A2:2 D3:6 F3:4                   | d...n..ud...n.g.
 
-// Collect. The last low G leaves room for the first C.
-C5:4! -:4 D#5:4! -:4                     | G4:4! -:4 C5:4! -:4                    | C3:4 -:4 D#3:4 -:4                 | d...n..ud...n...
-F5:4! -:4 A5:4! -:4                      | C5:4! -:4 F5:4! -:4                    | F2:4 -:4 A2:4 -:4                  | d...n..ud...n...
-G5:3! G4:2 -:2 D5:3. A#4:2 -:2 G4:2      | -:5 D4. -:7 G4. -:2                    | G2:3 -:3 G2:2 -:2 D3:3 -:2 G2      | d..cn.ud..c.n.cu
-B3:4! -:4 G4:2. G5:2. -:2 G3:2.          | -:4 D4:3 -:5 B4. -:3                   | G2:4 -:3 D3:3 -:2 G2:2 -:2         | d...n..du.c.ng.g
+// A run of higher cards. Let the top ring while the answer steps up underneath.
+@pulse 1 2
+@mix 11 8 1 3
+A4:4 C5:4 D5:8=                        | -:4 C4:4 F4:4 A4:4                  | F2:4 C3:2 F2:6 C3:4                   | d...n.c.d.c.n.c.
+C5:8= G4:6 E4:2                        | -:4 C4:4 E4:4 G4:4                  | C3:4 G2:2 C3:6 G2:4                   | d.c.n...d..un...
+F4:4 A4:4 C5:8=                        | -:4 D4:4 F4:4 A4:4                  | D3:4 A2:2 D3:6 A2:4                   | d...n.c.d.c.n.c.
+A#4:6 A4:2 F4:6 G4:2                   | D4:8= -:4 A#3:4                     | A#2:4 F3:2 A#2:6 F3:4                 | d...n..ud...n.g.
+A4:4 C5:4 D5:8=                        | -:4 C4:4 F4:4 A4:4                  | F2:4 C3:2 F2:6 C3:4                   | d...n.c.d.c.n.c.
+E5:6 D5:2 C5:6 G4:2                    | E4:8= -:4 G4:4                      | C3:4 G2:2 C3:6 G2:4                   | d.c.n...d..un...
+A#4:6 A4:2 G4:4 F4:4                   | D4:8= -:4 A#3:4                     | G2:4 D3:2 G2:6 D3:4                   | d...n.ud..c.n...
+E4:4 G4:4 A4:8=                        | C#4:8= E4:4 C#4:4                   | A2:4 A2:4 E3:4 C#3:4                  | d...n..ud...n.g.
+
+// The lake answers. The two voices exchange the same contour without crossing.
+@pulse 2 1
+@mix 8 11 1 3
+A4:8= -:8                              | D4:6 F4:2 A4:4 G4:4                 | D3:4 A2:2 D3:6 A2:4                   | d...n...d...n...
+-:8 G4:4 E4:4                          | A4:6 G4:2 E4:8=                     | C3:4 G2:2 C3:6 G2:4                   | d.c.n...d..un...
+A4:8= -:8                              | D4:6 F4:2 A4:4 A#4:4                | A#2:4 F3:2 A#2:6 F3:4                 | d...n...d...n...
+-:8 G4:4 A4:4                          | A4:6 E4:2 C#4:8=                    | A2:4 E3:2 A2:6 C#3:4                  | d...n..ud...n.g.
+F4:8= -:8                              | A3:6 C4:2 F4:4 E4:4                 | F2:4 C3:2 F2:6 C3:4                   | d...n.ud..c.n...
+-:8 C5:4 G4:4                          | F4:6 E4:2 C4:8=                     | C3:4 G2:2 C3:6 G2:4                   | d.c.n...d..un...
+G4:8= -:8                              | A#3:6 D4:2 G4:4 F4:4                | G2:4 D3:2 G2:6 D3:4                   | d...n.ud..c.n...
+A4:6 B4:2 C#5:8=                       | E4:8= A4:4 G4:4                     | A2:4 E3:2 A2:6 C#3:4                  | d...n..ud...n.g.
+
+// Turn the card. The F sharp brightens the entire run for eight bars.
+@pulse 1 2
+@mix 11 7 1 3
+D4:6 F#4:2 A4:4 B4:4                   | -:6 D4:4 -:2 F#4:4                  | D3:4 A2:2 D3:6 A2:4                   | d...n.c.d.c.n.c.
+A4:6 F#4:2 D4:8=                       | -:6 D4:4 -:2 B3:4                   | B2:4 F#3:2 B2:6 A2:4                  | d.c.n...d..un...
+G4:4 A4:4 B4:6 D5:2                    | -:6 D4:4 -:2 G4:4                   | G2:4 D3:2 G2:6 D3:4                   | d...n.c.d.c.n.c.
+C#5:6 B4:2 A4:6 -:2                    | -:6 E4:4 -:2 C#4:2 E4:2             | A2:4 E3:2 A2:6 C#3:4                  | d...n..ud...n.g.
+D5:6 E5:2 F#5:8=                       | F#4:4 A4:4 F#4:6 -:2                | D3:4 A2:2 D3:6 A2:4                   | d...n.ud..c.n...
+E5:6 D5:2 B4:8=                        | E4:4 G4:4 D4:6 -:2                  | G2:4 D3:2 G2:6 D3:4                   | d.c.n...d..un...
+A4:6 G4:2 E4:4 D4:4                    | E4:4 D4:4 C#4:4 A3:4                | A2:4 E3:2 A2:6 C#3:4                  | d...n.ud..c.n...
+F4:6 E4:2 D4:8=                        | D4:4 C4:4 A3:8=                     | D3:4 A2:2 D3:6 C3:4                   | d...n..ud...n.g.
+
+// Last call. The opening A returns over a different bass note.
+@pulse 2 1
+@mix 11 8 1 3
+D4:6 F4:2 A4:4 G4:4                    | -:6 D4:4 -:2 A#3:4                  | A#2:4 F3:2 A#2:6 F3:4                 | d...n.ud..c.n...
+A4:6 G4:2 E4:8=                        | -:6 C4:4 -:2 G3:4                   | C3:4 G2:2 C3:6 G2:4                   | d.c.n...d..un...
+F4:6 G4:2 A4:4 D5:4                    | -:6 D4:4 -:2 A3:4                   | D3:4 A2:2 D3:6 A2:4                   | d...n.ud..c.n...
+C5:6 A4:2 G4:6 -:2                     | -:6 E4:4 -:2 C4:2 E4:2              | C3:4 G2:2 C3:6 G2:4                   | d...n..ud...n.g.
+F4:4 A4:4 D5:8=                        | D4:4 F4:4 A4:8=                     | A#2:4 F3:2 A#2:6 F3:4                 | d...n.c.d.c.n.c.
+C5:4 G4:4 E4:8=                        | E4:4 C4:4 G3:8=                     | C3:4 G2:2 C3:6 G2:4                   | d.c.n...d..un...
+F4:6 G4:2 A4:4 F4:4                    | D4:6 E4:2 F4:4 D4:4                 | D3:4 A2:2 D3:6 A2:4                   | d...n.ud..c.n...
+E4:6 G4:2 A4:4 E4:4                    | C#4:8= -:4 A3:4                     | A2:4 E3:4 A2:4 C#3:4                  | d...n..ud...n.g.

@@ -59,11 +59,11 @@ quiz pavilion, outings and the museums.
 
 | Games | Listen for |
 | --- | --- |
-| Starlight Casino | Slots hits the jackpot over disco octaves. Blackjack deals in jump blues. Roulette sends a surf guitar around all thirteen pockets. Lucky Dice rolls a seven to Minneapolis funk. |
-| Aurora Casino | Card Flip turns a ska horn line upside down. Draw Poker deals five notes over a country rock train beat. Baccarat counts to nine over a salsa clave. High Low mirrors the lakeshore lights over electro breaks. |
-| Midway Arcade | Loobit Lock puts two taps over drum and bass. Party Rush chains a Eurodance hook from row to row. Pinball launches a pop-punk chorus. Pachinko drops three bells over a hip-hop breakbeat. |
+| Starlight Casino | The reels climb three notes over a disco beat. Blackjack deals in jump blues. Roulette sends a surf guitar around all thirteen pockets. In Lucky Dice, four notes roll and three land over a Minneapolis funk groove. |
+| Aurora Casino | Card Flip plays a ska horn line forwards and backwards. Draw Poker deals five notes over a country rock train beat. Baccarat counts to nine over a salsa clave. High Low turns from D minor to D major as the cards climb. |
+| Midway Arcade | Loobit Lock holds one note over a drum and bass break. Party Rush chains a Eurodance hook from row to row. Pinball launches a pop-punk chorus. Pachinko drops three bells over a hip-hop beat. |
 | Fair rides and games | Corn Roast has calypso pans, Hay Slide has dueling fiddles and the Giant Wheel has a calliope hook in **Top of the Midway**. A pep band cheers on Ring Toss. |
-| Fair stamps and shows | The Midway Quiz opens with game show buzzers. The barn has a bluegrass band and the dairy has a ragtime piano. The Grandstand crowd stomps along to the chorus. The 4-H quiz gets a bubblegum pop singalong. |
+| Fair stamps and shows | The Midway Quiz asks three questions in brass. The barn has a bluegrass band and the dairy has a ragtime piano. The Grandstand crowd stomps along to the chorus. The 4-H quiz gets a bubblegum pop singalong. |
 | Outings | Try the kitchen, Fetch, petting, the camera and the town stage. The ice hut has its own music. The derby keeps the fishing tune through the result. |
 | Museums | Compare the wheel moving against the beat in **Turning the Mill** with the two river levels in **Tracing the River**. |
 
