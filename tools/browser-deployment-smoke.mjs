@@ -97,6 +97,34 @@ async function check(page, base, record, result) {
   }
   required.set('/realtime-clock.browser.crystalpack', record.release.hosted);
   for (const hash of required.values()) assert.match(hash, /^[0-9a-f]{64}$/);
+  // The pack and renderer each exceed Chromium's default per-resource
+  // inspector cache. Reserve space for both before either request starts.
+  const session = await page.context().newCDPSession(page);
+  const pending = new Map();
+  await session.send('Network.enable', {
+    maxResourceBufferSize: 96 * 1024 * 1024,
+    maxTotalBufferSize: 224 * 1024 * 1024,
+  });
+  session.on('Network.responseReceived', ({ requestId, response }) => {
+    const url = new URL(response.url);
+    if (url.origin === base.origin && response.status === 200 && required.has(url.pathname)) {
+      pending.set(requestId, url.pathname);
+    }
+  });
+  session.on('Network.loadingFinished', ({ requestId }) => {
+    const path = pending.get(requestId);
+    if (!path) return;
+    pending.delete(requestId);
+    const expected = required.get(path);
+    required.delete(path);
+    // Use the decoded response from this very load, never a second GET.
+    digests.push(session.send('Network.getResponseBody', { requestId }).then(response => {
+      const body = Buffer.from(response.body, response.base64Encoded ? 'base64' : 'utf8');
+      const hash = createHash('sha256').update(body).digest('hex');
+      result.loaded[path] = { hash, bytes: body.length };
+      if (hash !== expected) errors.push('wrong digest for ' + path);
+    }).catch(() => errors.push('response unavailable for ' + path)));
+  });
   page.on('pageerror', () => errors.push('uncaught browser error'));
   page.on('websocket', () => errors.push('socket opened during local play'));
   page.on('request', request => {
@@ -114,15 +142,6 @@ async function check(page, base, record, result) {
     }
     responses.add(url.href);
     if (response.request().resourceType() === 'document') documents.set(url.pathname, response.headers());
-    if (!required.has(url.pathname)) return;
-    const expected = required.get(url.pathname);
-    required.delete(url.pathname);
-    // Use the decoded response from this very load, never a second GET.
-    digests.push(response.body().then(body => {
-      const hash = createHash('sha256').update(body).digest('hex');
-      result.loaded[url.pathname] = { hash, bytes: body.length };
-      if (hash !== expected) errors.push('wrong digest for ' + url.pathname);
-    }).catch(() => errors.push('response unavailable for ' + url.pathname)));
   });
   const start = Date.now();
   const response = await page.goto(new URL('/#play', base).href, { waitUntil: 'domcontentloaded' });
@@ -137,6 +156,7 @@ async function check(page, base, record, result) {
   assert.match(result.state.text, /^> NEW GAME$/m);
   assert.doesNotMatch(result.state.text, /CONTINUE/);
   await Promise.all(digests);
+  await session.detach();
   assert.deepEqual([...required.keys()], []);
   for (const path of ['/', '/player.html']) {
     const headers = documents.get(path);
