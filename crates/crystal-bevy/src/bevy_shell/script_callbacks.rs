@@ -269,7 +269,12 @@ fn sync_visible_player_sprite(
     runtime_shell: Res<BevyRuntimeShell>,
     mut rendered: ResMut<RenderedViewport>,
     mut players: Query<(&mut Sprite, &PlayerSpriteFrames), With<PlayerMarker>>,
+    mut idle: player_field::Idle,
 ) {
+    // The cast has its own pair of synchronized player and tackle frames.
+    if runtime_shell.visible_fishing_animation.is_some() {
+        return;
+    }
     let scripted_standing =
         runtime_shell
             .visible_script_movement
@@ -348,6 +353,7 @@ fn sync_visible_player_sprite(
         if sprite.flip_x != flip_x {
             sprite.flip_x = flip_x;
         }
+        let next = idle.pose(&runtime_shell, &rendered, frames).unwrap_or(next);
         if sprite.image.id() != next.id() {
             sprite.image = next.clone();
         }

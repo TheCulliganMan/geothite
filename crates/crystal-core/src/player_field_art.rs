@@ -24,6 +24,27 @@ impl PlayerAppearance {
         self.field_pose(facing, walking, Travel::Walk, false)
     }
 
+    /// A blink or a brief adjustment of the collar, in standing 16×16 RGBA8.
+    /// The eyes stay behind their rims and the feet stay planted.
+    pub fn resting_sprite(&self, facing: Direction, blink: bool, collar: bool) -> [u8; 1024] {
+        let (mut canvas, pose) = self.dressed(facing, false, Travel::Walk, false);
+        if blink && pose != Pose::Back && !matches!(self.glasses, 3 | 4) {
+            let clear = matches!(self.glasses, 1 | 2);
+            canvas.layer(5, 6, &[if clear { "ws" } else { "ls" }, "##", "ss"]);
+            if pose == Pose::Front {
+                canvas.layer(9, 6, &[if clear { "sw" } else { "sl" }, "##", "ss"]);
+            }
+        }
+        if collar {
+            match pose {
+                Pose::Front => canvas.layer(2, 10, &[".#ls#", "#vcC#", "#Cc#"]),
+                Pose::Back => canvas.layer(2, 9, &[".#s#", "#vc#", "#cC#"]),
+                Pose::Profile => canvas.layer(3, 10, &["#ls#", "#Ccv#", ".#CC#"]),
+            }
+        }
+        canvas.rgba(self, facing == Direction::Right)
+    }
+
     /// Seated 16×16 cycling pose, alternating legs on the pedals.
     pub fn bike_sprite(&self, facing: Direction, walking: bool) -> [u8; 1024] {
         self.field_pose(facing, walking, Travel::Cycle, false)
@@ -32,6 +53,44 @@ impl PlayerAppearance {
     /// 16×16 canoe pose. The paddle changes sides on each forward stroke.
     pub fn canoe_sprite(&self, facing: Direction, walking: bool) -> [u8; 1024] {
         self.field_pose(facing, walking, Travel::Paddle, false)
+    }
+
+    /// Fishing pose without the rod, line or paddle. The angler can lean back
+    /// to set the hook, lean into a cast or hold the rod steady at rest.
+    pub fn angler_sprite(&self, facing: Direction, seated: bool, lean: i8) -> [u8; 1024] {
+        let travel = if seated { Travel::Paddle } else { Travel::Walk };
+        let (mut canvas, pose) = self.dressed(facing, false, travel, false);
+        let lean = lean.signum();
+        // Anchor the boots and the entire gunwale. Move the head and coat
+        // together, so even asymmetric hair and glasses keep their registration.
+        if pose == Pose::Profile && lean != 0 {
+            for row in &mut canvas.0[..11] {
+                if lean > 0 && row[0] == b'.' {
+                    row.rotate_left(1);
+                } else if lean < 0 && row[15] == b'.' {
+                    row.rotate_right(1);
+                }
+            }
+        }
+        match pose {
+            Pose::Profile => {
+                let x = (2 - lean) as usize;
+                canvas.layer(x, 10, &["#vccC#", "ls#vcC#", "#S###"]);
+                if !seated {
+                    canvas.layer(4, 13, &["#ud#Dd#", "#or##Rr#", ".##..##"]);
+                }
+            }
+            Pose::Front => {
+                canvas.layer(2, 10, &["#vC......Cc#", "#ccls##lscc#", ".##########"]);
+                if !seated {
+                    canvas.layer(4, 13, &["#ud##Dd#", "#or##rR#", ".##..##"]);
+                }
+            }
+            Pose::Back => {
+                canvas.layer(1, 9, &[".#s#......#s#", "#vc#......#cC#", "#cC........C#"]);
+            }
+        }
+        canvas.rgba(self, facing == Direction::Right)
     }
 
     /// Opposite lead foot for vertical walking or cycling, in row-major RGBA8.
@@ -48,6 +107,20 @@ impl PlayerAppearance {
         travel: Travel,
         alternate: bool,
     ) -> [u8; 1024] {
+        let (mut canvas, _) = self.dressed(facing, step, travel, alternate);
+        if travel == Travel::Paddle {
+            canvas.paddle(step);
+        }
+        canvas.rgba(self, facing == Direction::Right)
+    }
+
+    fn dressed(
+        &self,
+        facing: Direction,
+        step: bool,
+        travel: Travel,
+        alternate: bool,
+    ) -> (Canvas<16, 16>, Pose) {
         let pose = match facing {
             Direction::Down => Pose::Front,
             Direction::Up => Pose::Back,
@@ -67,10 +140,7 @@ impl PlayerAppearance {
         canvas.jacket(self, pose, travel, 10);
         canvas.field_bag(self, pose, travel, 10);
         canvas.head(self, pose);
-        if travel == Travel::Paddle {
-            canvas.paddle(step);
-        }
-        canvas.rgba(self, facing == Direction::Right)
+        (canvas, pose)
     }
 }
 

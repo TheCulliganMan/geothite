@@ -1,6 +1,8 @@
 //! Classic Minnesota battle scenery, in native LCD pixels. The two footholds
 //! line up with the bottom edges of the 48 px back and 56 px front pictures.
+mod geology;
 mod halls;
+mod skyline;
 mod water;
 use water::Water;
 pub(super) use water::animate;
@@ -10,7 +12,7 @@ use crystal_core::world::movement::MovementMode;
 use crystal_runtime::RuntimeShellSnapshot;
 
 use super::battle_panel::Panel;
-use super::outdoor_weather_policy;
+use super::{cave_pixels, outdoor_weather_policy};
 
 const WIDTH: i32 = 160;
 const HEIGHT: i32 = 144;
@@ -34,7 +36,19 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Water>) 
         .battle
         .as_ref()
         .is_some_and(|battle| battle.is_double);
-    if matches!(environment, "INDOOR" | "GATE" | "DUNGEON") || name.ends_with("Gym") {
+    if let Some(style) =
+        map.and_then(|m| cave_pixels::Style::room(name, &m.attributes.tileset_name))
+    {
+        if geology::pool(style) {
+            motion = Some(Water::cavern(style, doubles));
+        } else {
+            geology::draw(&mut scene, style, doubles);
+        }
+    } else if matches!(environment, "INDOOR" | "GATE" | "DUNGEON")
+        || name.ends_with("Gym")
+        || name.starts_with("MnLeagueRoom")
+        || name == "MnLeagueChampion"
+    {
         if name == "MnBrainerdGym" {
             motion = Some(Water::boathouse(doubles));
         } else if !halls::paint(&mut scene, name, doubles) {
@@ -68,7 +82,14 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Water>) 
             Shore::Snow
         } else if landscape == Landscape::Prairie && !afloat && !fishing {
             Shore::Wheat
-        } else if matches!(landscape, Landscape::Kettle | Landscape::Superior) {
+        } else if matches!(
+            landscape,
+            Landscape::Kettle
+                | Landscape::Superior
+                | Landscape::Harbor
+                | Landscape::Marais
+                | Landscape::Bluff
+        ) {
             Shore::Rock
         } else {
             Shore::Grass
@@ -113,6 +134,12 @@ enum Shore {
 enum Landscape {
     Kettle,
     TwinCities,
+    Capitol,
+    Bluff,
+    Harbor,
+    Marais,
+    Mill,
+    Tower,
     Prairie,
     Pines,
     Superior,
@@ -125,12 +152,17 @@ impl Landscape {
         let route = name.split_once('C').map(|(prefix, _)| prefix);
         match (name, route) {
             ("MnDevilsKettle", _) => Self::Kettle,
-            ("MnMinneapolis" | "MnStPaul", _) | (_, Some("MnR04")) => Self::TwinCities,
+            ("MnMinneapolis", _) | (_, Some("MnR04")) => Self::TwinCities,
+            ("MnStPaul", _) => Self::Capitol,
+            ("MnWinona", _) => Self::Bluff,
+            ("MnDuluth", _) => Self::Harbor,
+            ("MnGrandMarais", _) => Self::Marais,
+            ("MnGrandRapids", _) => Self::Mill,
+            ("MnBrainerd", _) => Self::Tower,
             ("MnMoorhead" | "MnFieldMargin", _) | (_, Some("MnR02" | "MnR16" | "MnR19")) => {
                 Self::Prairie
             }
-            ("MnDuluth" | "MnGrandMarais" | "MnSplitRock" | "MnMaraisCedarApproach", _)
-            | (_, Some("MnR11")) => Self::Superior,
+            ("MnSplitRock" | "MnMaraisCedarApproach", _) | (_, Some("MnR11")) => Self::Superior,
             ("MnEly" | "MnPreservePineEntry" | "MnBemidjiNorthwoods" | "MnTallTaleTrail", _)
             | (_, Some("MnR06" | "MnR12" | "MnR17")) => Self::Pines,
             _ if name.contains("Woods") || name.contains("Forest") => Self::Pines,
@@ -172,6 +204,11 @@ pub(super) fn habitat(lcd: &mut [u8], kind: &str, time: TimeOfDay) {
 }
 
 impl Scene {
+    fn post(&mut self, x: i32, y: i32, w: i32, h: i32, ink: Ink) {
+        for row in y..y + h {
+            self.span(x, row, w, ink);
+        }
+    }
     fn new(phase: i32) -> Self {
         Self(vec![[0; 4]; (WIDTH * HEIGHT) as usize], phase)
     }
@@ -282,6 +319,12 @@ impl Scene {
             Landscape::Kettle => self.waterfall(),
             Landscape::TwinCities => self.riverfront(),
             Landscape::Superior => self.lighthouse(light),
+            Landscape::Capitol => skyline::capitol(self),
+            Landscape::Bluff => skyline::bluff(self),
+            Landscape::Harbor => skyline::harbor(self),
+            Landscape::Marais => skyline::marais(self),
+            Landscape::Mill => skyline::mill(self),
+            Landscape::Tower => skyline::tower(self),
             Landscape::Pines if !water => self.clearing(snowy),
             _ => {}
         }

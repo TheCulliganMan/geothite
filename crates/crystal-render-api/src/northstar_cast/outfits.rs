@@ -19,7 +19,8 @@ pub(super) fn draw(canvas: &mut Canvas, design: &Design, facing: Facing, stride:
     legs(canvas, design, facing, step, raise_right);
     garment(canvas, design.cut, facing);
     arms(canvas, design, facing, step, raise_right);
-    gear(canvas, design, facing);
+    gear(canvas, design, facing, step, raise_right);
+    signature(canvas, design, facing, step);
 }
 
 fn legs(canvas: &mut Canvas, design: &Design, facing: Facing, step: bool, raise_right: bool) {
@@ -27,17 +28,17 @@ fn legs(canvas: &mut Canvas, design: &Design, facing: Facing, step: bool, raise_
     // planted boot reaches the baseline on a contact frame.
     let rows = match (facing, step) {
         (Facing::Profile, true) if design.small_frame() => {
-            [".....#ud#rR#", "....#or###", ".....##"]
+            ["....#udD#ro#", "...#kr#..##", "....##"]
         }
         (Facing::Profile, false) if design.small_frame() => {
             [".....#udD#", ".....#or#", "......##"]
         }
-        (_, true) if design.small_frame() => [".....#r#ud#", "......##or#", "........##"],
+        (_, true) if design.small_frame() => [".....#r#ud#", "......##kr#", "........##"],
         (_, false) if design.small_frame() => [".....#uddD#", "....#or##or#", ".....##..##"],
-        (Facing::Profile, true) => ["....#udD#DrR#", "...#orR#..##", "....###"],
+        (Facing::Profile, true) => ["...#udD##DroR#", "..#koR#...###", "...###"],
         (Facing::Profile, false) => ["....#uddDD#", "....#orR##", ".....###"],
-        (Facing::Front, true) => ["....#rR#udD#", ".....###orR#", "........###"],
-        (Facing::Back, true) => ["....#rR#ddD#", ".....###rrR#", "........###"],
+        (Facing::Front, true) => ["....#rR#udD#", ".....###koR#", "........###"],
+        (Facing::Back, true) => ["....#oR#ddD#", ".....###roR#", "........###"],
         (Facing::Front, false) => ["....#udDDdd#", "...#orR##orR#", "....###..###"],
         (Facing::Back, false) => ["....#ddDDdd#", "...#rrR##rrR#", "....###..###"],
     };
@@ -58,15 +59,25 @@ fn legs(canvas: &mut Canvas, design: &Design, facing: Facing, step: bool, raise_
         }
     }
     if matches!(design.cut, Cut::Dress | Cut::Skirt | Cut::Robe) {
-        let hem = match (profile, design.small_frame()) {
-            (true, _) => "#uddudD#",
-            (false, true) => ".#ududD#",
-            (false, false) => "#ududuDdD#",
+        let hem = match (profile, step, raise_right) {
+            (true, true, _) => "#duuddDuD#",
+            (true, false, _) => "#uddudD#",
+            (false, true, true) => ".#uudduDD#",
+            (false, true, false) => "#DuudduD#",
+            (false, false, _) if design.small_frame() => ".#ududD#",
+            (false, false, _) => "#ududuDdD#",
         };
         canvas.layer(3, 13, &[hem]);
     }
     if matches!(design.cut, Cut::Coat | Cut::Peacoat) {
-        canvas.layer(3, 13, &[if profile { ".C..ccC#" } else { "#vC....cC#" }]);
+        let tails = match (profile, step, raise_right) {
+            (true, true, _) => ".C...vcCC#",
+            (true, false, _) => ".C..ccC#",
+            (false, true, true) => ".#vC...ccC#",
+            (false, true, false) => "#vcC....C#",
+            (false, false, _) => "#vC....cC#",
+        };
+        canvas.layer(3, 13, &[tails]);
     }
 }
 
@@ -155,11 +166,15 @@ fn arms(canvas: &mut Canvas, d: &Design, facing: Facing, step: bool, raise_right
         let y = if raised { 11 } else { 12 };
         canvas.layer(x, 10, &[if right { "cc#" } else { ".#vc" }]);
         canvas.layer(x, y - 1, &["#cc#", "#ss#", ".##"]);
-        canvas.layer(x + 1, y - 1, &[if raised { sleeve } else { cuff }, hand]);
+        let fist = if !raised || glove { hand } else if right { "sl" } else { "ls" };
+        canvas.layer(x + 1, y - 1, &[if raised { sleeve } else { cuff }, fist]);
+        if raised && !bare && !glove {
+            canvas.0[y - 1][x + if right { 2 } else { 1 }] = b'v';
+        }
     }
 }
 
-fn gear(canvas: &mut Canvas, d: &Design, facing: Facing) {
+fn gear(canvas: &mut Canvas, d: &Design, facing: Facing, step: bool, raise_right: bool) {
     let side = facing == Facing::Profile;
     let back = facing == Facing::Back;
     if d.source == "mn_trail_photographer" && facing == Facing::Front {
@@ -197,18 +212,38 @@ fn gear(canvas: &mut Canvas, d: &Design, facing: Facing) {
                 ],
             );
         }
-        Mark::Cape | Mark::Scarf => {
-            if back || d.mark == Mark::Cape {
-                canvas.layer(10, 9, &[".##", ".ta##", "..aat#", "..#aA#", "..###"]);
-                if back {
-                    canvas.layer(
-                        3,
-                        10,
-                        &["#taaaaaaA#", "#aaAaaaAA#", "#aAaaaAAA#", ".########"],
-                    );
-                }
+        Mark::Scarf => {
+            if back || side {
+                let tails = if step {
+                    [".##", ".ta###", "..aat#", "...#A#", "....#"]
+                } else {
+                    [".##", ".ta##", "..aat#", "..#aA#", "..###"]
+                };
+                canvas.layer(10, 9, &tails);
             }
-            canvas.layer(if side { 5 } else { 6 }, 10, &["taaA"]);
+            canvas.layer(if side { 4 } else { 5 }, 10, &["#ttaaA#"]);
+        }
+        Mark::Cape => {
+            let train: &[&str] = if step {
+                &["#Zz#", ".#zT##", "..#zZ#", "...#z#", "....#"]
+            } else {
+                &["#Zz#", ".#zT#", "..#zT#", "..#zT#", "..#T#", "..##"]
+            };
+            canvas.layer(10, 9, train);
+            if back {
+                canvas.layer(
+                    2,
+                    10,
+                    &["#ZZzzzzzzTT#", "#zzZzzTzzTT#", "#zZzzzzTzTT#", ".##########"],
+                );
+            } else if !side {
+                canvas.layer(
+                    1,
+                    10,
+                    &[".##ZzzggzzT#", "#zT#......#z#", "#z#........#T#", ".#..........#"],
+                );
+            }
+            canvas.layer(if side { 4 } else { 6 }, 10, &["zgaz"]);
         }
         Mark::Pack => match facing {
             Facing::Profile => canvas.layer(9, 10, &[".#tt#", "z#zaA#", ".#agA#", ".#AA#"]),
@@ -218,7 +253,7 @@ fn gear(canvas: &mut Canvas, d: &Design, facing: Facing) {
             Facing::Front => canvas.layer(5, 10, &["Z....z", "z....T", "A....A"]),
         },
         Mark::Satchel | Mark::Bag | Mark::Tackle | Mark::Basket | Mark::Case => {
-            carry(canvas, d.mark, facing);
+            carry(canvas, d.mark, facing, step && (side || raise_right == back));
         }
         Mark::Guitar => {
             canvas.layer(
@@ -272,7 +307,78 @@ fn gear(canvas: &mut Canvas, d: &Design, facing: Facing) {
     }
 }
 
-fn carry(canvas: &mut Canvas, mark: Mark, facing: Facing) {
+// Keep the identifying shapes from the trainer portraits at field scale.
+// The captain and Flint unfold their arms as soon as they take a step.
+fn signature(canvas: &mut Canvas, design: &Design, facing: Facing, step: bool) {
+    use Facing::{Back, Front, Profile};
+
+    match (design.source, facing) {
+        ("mn_leader_varel", Front) => {
+            canvas.layer(5, 10, &["zwccwz", "cZggZC", "Ccaacc", "udduDD"]);
+            if !step {
+                canvas.layer(4, 13, &[".z....z"]);
+            }
+        }
+        ("mn_leader_torven", Front) => {
+            canvas.layer(3, 10, &[".zy", ".CwZ..zz", ".CcyZ.zz", "....TT"]);
+            canvas.layer(10, 12, &[".s#zz#", "..#T#"]);
+        }
+        ("mn_leader_torven", Back) => canvas.layer(5, 10, &["...yZ", "..yZ", ".yZ"]),
+        ("mn_leader_avrin", Front) => {
+            canvas.layer(5, 10, &["vwzzwc", "vCwzCc", "zzzTzz"]);
+            if !step {
+                canvas.layer(2, 11, &["#nq#", "#nn#", ".##"]);
+            }
+        }
+        ("mn_leader_brannic", _) => {
+            // A broad knob and a narrow, silver-tipped cane.
+            let x = if facing == Back { 0 } else { 12 };
+            canvas.layer(x, 11, &["#tg#", "#sS#", ".e#", ".q#"]);
+            if facing == Front {
+                canvas.layer(4, 11, &["vZzw#zZC", "Cczw#zcC", "#C....C#"]);
+            }
+        }
+        ("mn_leader_sivren", Back) => {
+            canvas.layer(5, 10, &["#zppz#", "#zwwz#", "#pppp#", ".####"]);
+        }
+        ("mn_leader_sivren", Front) => {
+            canvas.layer(4, 10, &[".z.c.cz", ".vcacC", ".cTggC"]);
+            canvas.layer(1, 11, &[".#w#", "#wpw#", "#zpp#", ".###"]);
+        }
+        ("mn_leader_orlis", Front | Profile) => {
+            canvas.layer(5, 11, &["zggggz", "cCzzCc"]);
+            canvas.layer(11, 11, &["..g", ".sT#", "#vcc#", "#c#C#"]);
+        }
+        ("mn_leader_norek", Front) if !step => {
+            canvas.layer(2, 11, &["#vccssccvvC#", ".#vccCCccC#", "...g....g"]);
+        }
+        ("mn_elite_flint", Front) if !step => {
+            canvas.layer(2, 11, &["#llss#ssssl#", ".#qzsslzq#", "..##DD##"]);
+        }
+        ("mn_elite_veil", Front) => canvas.layer(5, 10, &["Zz..zZ", "cztgcC", ".CaaC"]),
+        ("mn_elite_halden", Front) => {
+            canvas.layer(4, 10, &["ZzZzzzTT", "vcztgzcC", "ccCzzCcC", "CC....CC"]);
+        }
+        ("mn_elite_halden", Back) => {
+            canvas.layer(4, 10, &["ZzzzzzzT", "cczzzzcC", "ccC..CcC", "CC....CC"]);
+        }
+        ("mn_rival_reed", Back) => canvas.layer(4, 10, &["#vccccC#", "Cvvccccc", "CccCCCcC"]),
+        ("mn_rival_reed", Profile) => canvas.layer(5, 10, &["zwv", "wwC", "zC"]),
+        ("mn_timekeeper", Front) => canvas.layer(6, 11, &["zwcz", "czzC", "d..d"]),
+        ("mn_resident_mom", Front) => canvas.layer(5, 10, &["tzssza", "ctgzac", "CaAAaC"]),
+        ("mn_resident_mom", Back) => canvas.layer(5, 11, &[".aTTa", "aattaa", ".a..A"]),
+        ("mn_resident_clerk" | "mn_resident_receptionist", Front) => {
+            canvas.layer(5, 10, &["czwwzc", "vcaCyy", "CcACcC"]);
+        }
+        ("mn_resident_nurse", Front) => canvas.layer(5, 10, &["zwwwwz", "cwggwC", "zwwwwz"]),
+        ("mn_portrait_ice_agent" | "mn_portrait_ice_operative" | "mn_portrait_ice_enforcer", Back) => {
+            canvas.layer(6, 10, &[".mq", "mwwm", ".qm"]);
+        }
+        _ => {}
+    }
+}
+
+fn carry(canvas: &mut Canvas, mark: Mark, facing: Facing, lifted: bool) {
     // Sling bags sit high against the back hip. The basket, briefcase
     // and tackle box hang from one hand, ahead of the profile.
     let sling = matches!(mark, Mark::Satchel | Mark::Bag);
@@ -298,7 +404,7 @@ fn carry(canvas: &mut Canvas, mark: Mark, facing: Facing) {
         Mark::Bag => [".#aA#", "#tatA#", "#aaAA#", ".###"],
         _ => return,
     };
-    canvas.layer(x, if sling { 10 } else { 11 }, &rows);
+    canvas.layer(x, if sling || lifted { 10 } else { 11 }, &rows);
 }
 
 fn rider(canvas: &mut Canvas, facing: Facing, stride: Stride) {

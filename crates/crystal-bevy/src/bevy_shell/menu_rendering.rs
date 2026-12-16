@@ -7104,7 +7104,10 @@ fn render_playfield(
             }
             let beacon = rendered.building_pixels.evening(&render_sources, data);
             let harbor = minnesota_field_ink::HarborView::new(map, start_x, start_y, effective_time_of_day);
-            rendered.water_motion.bind(&field_slots, &transition_tiles, beacon, harbor, data);
+            let surface = minnesota_field_ink::Surface::new(
+                map, tileset, [start_x, start_y], effective_time_of_day, &rendered.building_pixels,
+            );
+            rendered.water_motion.bind(&field_slots, &transition_tiles, beacon, harbor, surface, data);
         }
         base
     };
@@ -8206,12 +8209,31 @@ Transform::from_xyz(emote_x, emote_y, 3.2),),
         let strides = art.strides.cloned();
         #[cfg(feature = "voxel-view")]
         let directional_frames = art.views.player_directions();
-        // The rod and bite effects render over the actual player or canoe.
-        // The stock fishing pose includes the original trainer's face.
-        let fishing_frame = if runtime_shell.visible_fishing_animation.is_some()
+        let seated = matches!(player_sprite_id, "mn_canoe_chris" | "mn_canoe_kris");
+        let cast = runtime_shell.visible_fishing_animation
+            .filter(|_| minnesota)
+            .and_then(|animation| {
+                let look = snapshot.trainer.player_appearance.unwrap_or_else(|| {
+                    crystal_core::player_appearance::PlayerAppearance::field_lead(female)
+                });
+                let facing = snapshot.overworld.facing;
+                if seated {
+                    // Preserve an external canoe drawing with its own rider.
+                    let pixels = images.get(&standing_frame.handle)?.data.as_deref()?;
+                    if pixels != look.canoe_sprite(facing, false) {
+                        return None;
+                    }
+                } else if strides.is_none() {
+                    return None;
+                }
+                Some(tileset_art.angler.pose(look, facing, seated, animation, &mut images))
+            });
+        let fishing_frame = if let Some(cast) = &cast {
+            Some(cast.actor.clone())
+        } else if runtime_shell.visible_fishing_animation.is_some()
             && snapshot.trainer.player_appearance.is_none()
             && strides.is_none()
-            && !matches!(player_sprite_id, "mn_canoe_chris" | "mn_canoe_kris")
+            && !seated
         {
             match fishing_player_frame(
                 &mut tileset_art,
@@ -8257,7 +8279,7 @@ Transform::from_xyz(emote_x, emote_y, 3.2),),
         let fishing_bob = runtime_shell
             .visible_fishing_animation
             .filter(|animation| {
-                animation.phase == VisibleFishingPhase::Hook
+                cast.is_none() && animation.phase == VisibleFishingPhase::Hook
                     && animation.frame < 32
                     && animation.frame & 1 == 1
             })
@@ -8396,6 +8418,7 @@ Transform::from_xyz(
         if let Err(error) = spawn_visible_fishing_animation(
             &mut commands,
             &runtime_shell,
+            cast.as_ref().map(|c| &c.tackle),
             snapshot.overworld.facing,
             player_x,
             player_y,

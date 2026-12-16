@@ -180,6 +180,9 @@ impl Sprite {
     }
 
     pub(super) fn chimney(&mut self, x: i32) {
+        if self.night || self.snow {
+            self.fixtures.chimneys.push([x, 0]);
+        }
         self.rect(x - 4, 2, 8, 11, LINE);
         self.rect(x - 3, 3, 6, 9, BEAM);
         self.rect(x - 3, 3, 4, 8, 0xc16549);

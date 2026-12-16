@@ -268,6 +268,55 @@ fn ice(tile: &mut BattleTransitionTile, x: i32, y: i32, edges: Edges) {
     }
 }
 
+// Long pale fractures run under the reflective surface of the skating field.
+// Keep the darkest blue reserved for the actual edge and the raised ridges.
+pub(super) fn river_ice(tile: &mut BattleTransitionTile, x: i32, y: i32, edges: Edges) {
+    ice(tile, x, y, edges);
+    tile.palette = [
+        [241, 255, 253],
+        [157, 231, 243],
+        [98, 186, 224],
+        [49, 109, 165],
+    ];
+    for (i, ink) in tile.indices.iter_mut().enumerate() {
+        let (u, v) = (i % 8, i / 8);
+        if edges.distance(u, v, |s| s != Surface::Ice) <= 1 {
+            continue;
+        }
+        let px = x * 8 + u as i32;
+        let py = y * 8 + v as i32;
+        // A staggered lattice of glacial seams. The faint branch fades out
+        // before the next cell instead of surrounding a rectangular patch.
+        let row = py.div_euclid(83);
+        let across = px + row * 53;
+        let seed = landscape::variation(across.div_euclid(111), row);
+        let mut dx = across.rem_euclid(111) - 55;
+        if seed & 1 != 0 {
+            dx = -dx;
+        }
+        let length = 24 + (seed % 26) as i32;
+        if dx.abs() > length {
+            continue;
+        }
+        let dy = py.rem_euclid(83) - 35 - (seed % 12) as i32;
+        let line = match dx {
+            ..=-21 => (dx + 21) / 3 - 6,
+            -20..=-9 => -6 - (dx + 21) / 4,
+            -8..=9 => dx,
+            10..=22 => 9 + (dx - 9) / 4,
+            _ => 12 + (dx - 22) / 2,
+        };
+        let branch = -(dx * 5 / 4) - (dx / 6) % 2;
+        *ink = match dy - line {
+            0 if dx.abs() < length - 7 => 0,
+            -1 | 0 | 1 => 1,
+            _ if dx > 0 && dx < 20 && dy == branch => 1,
+            _ if (-9..=4).contains(&dx) && dy == 12 - dx / 2 => 1,
+            _ => *ink,
+        };
+    }
+}
+
 pub(super) fn draw(tile: &mut BattleTransitionTile, kind: Surface, x: i32, y: i32, edges: Edges) {
     let seed = landscape::variation(x, y);
     match kind {

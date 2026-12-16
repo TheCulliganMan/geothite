@@ -15,7 +15,7 @@ mod scenery;
 mod stone;
 mod style;
 use scenery::Surface;
-pub(super) use style::Style;
+pub(super) use style::{Motif, Style};
 
 type Color = [u8; 3];
 

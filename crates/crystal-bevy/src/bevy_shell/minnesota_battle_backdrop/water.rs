@@ -1,7 +1,7 @@
 //! Only the retained canvas owns this recipe. The battle, active combatants,
 //! menus and camera stay independent of the twelve-step wave cycle.
 use super::super::northstar_opening;
-use super::{Landscape, Scene, Shore, halls};
+use super::{Landscape, Scene, Shore, cave_pixels, geology, halls};
 use bevy::prelude::{Assets, Component, Image, Query, Res, ResMut, Sprite, Time};
 use crystal_core::world::encounters::TimeOfDay;
 
@@ -13,9 +13,15 @@ struct Banks {
     far: Shore,
 }
 
+enum Setting {
+    Shore(Banks),
+    Boathouse,
+    Cavern(cave_pixels::Style),
+}
+
 #[derive(Component)]
 pub(in crate::bevy_shell) struct Water {
-    banks: Option<Banks>,
+    setting: Setting,
     doubles: bool,
     tick: u64,
 }
@@ -23,7 +29,15 @@ pub(in crate::bevy_shell) struct Water {
 impl Water {
     pub(super) fn boathouse(doubles: bool) -> Self {
         Self {
-            banks: None,
+            setting: Setting::Boathouse,
+            doubles,
+            tick: 0,
+        }
+    }
+
+    pub(super) fn cavern(style: cave_pixels::Style, doubles: bool) -> Self {
+        Self {
+            setting: Setting::Cavern(style),
             doubles,
             tick: 0,
         }
@@ -39,7 +53,7 @@ impl Water {
         doubles: bool,
     ) -> Self {
         Self {
-            banks: Some(Banks {
+            setting: Setting::Shore(Banks {
                 terrain,
                 period,
                 snowy,
@@ -56,15 +70,17 @@ impl Water {
     }
 
     pub(super) fn visible(&self) -> bool {
-        self.banks
-            .as_ref()
-            .is_none_or(|b| b.far == Shore::Water || b.near != Shore::Wheat)
+        !matches!(&self.setting, Setting::Shore(b) if b.far != Shore::Water && b.near == Shore::Wheat)
     }
 
     pub(super) fn draw(&self, s: &mut Scene) {
-        let Some(b) = &self.banks else {
-            halls::paint(s, "MnBrainerdGym", self.doubles);
-            return;
+        let b = match &self.setting {
+            Setting::Cavern(style) => return geology::draw(s, *style, self.doubles),
+            Setting::Boathouse => {
+                halls::paint(s, "MnBrainerdGym", self.doubles);
+                return;
+            }
+            Setting::Shore(b) => b,
         };
         s.outdoors(b.terrain, b.period, b.snowy, b.far == Shore::Water);
         if self.doubles {

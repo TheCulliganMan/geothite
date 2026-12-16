@@ -8,7 +8,10 @@ use super::{
 mod art;
 mod breakwater;
 mod evening;
+mod nightlife;
 mod plots;
+
+pub(super) use nightlife::Nightlife;
 
 /// Borrow the current map's already-coloured terrain only while rasterizing a plot.
 pub(super) struct Street<'a> {
@@ -95,11 +98,13 @@ struct Building {
     source: usize,
     plot: plots::Plot,
     cells: Vec<Cell>,
+    fixtures: Option<std::sync::Arc<nightlife::Fixtures>>,
 }
 
 impl Building {
     fn draw(&mut self, time: &str, street: &Street<'_>) {
-        let pixels = art::on_street(self.plot, time, street);
+        let (pixels, fixtures) = art::on_street(self.plot, time, street);
+        self.fixtures = Some(std::sync::Arc::new(fixtures));
         let width = self.plot.width as usize;
         let height = self.plot.height as usize;
         self.cells.reserve(width * height);
@@ -125,6 +130,7 @@ impl Building {
 #[derive(Default)]
 pub(super) struct Cache {
     scene: Option<u64>,
+    fields: Vec<[i32; 2]>,
     buildings: Vec<Building>,
     breakwater: Option<(usize, plots::Plot)>,
     origin: Option<(i16, i16)>,
@@ -167,10 +173,14 @@ impl Cache {
             self.scene = Some(key);
             self.origin = None;
             self.buildings.clear();
+            self.fields.clear();
             self.breakwater = None;
             for (source, region) in sources.iter().enumerate() {
                 if !region.map.map_name.starts_with("Mn") {
                     continue;
+                }
+                if source == 0 {
+                    self.fields = nightlife::prairie_fields(region);
                 }
                 for plot in plots::build(region.map, region.tileset) {
                     if plot.has_breakwater_mural(region.map) {
@@ -181,6 +191,7 @@ impl Cache {
                         source,
                         plot,
                         cells: Vec::new(),
+                        fixtures: None,
                     });
                 }
             }

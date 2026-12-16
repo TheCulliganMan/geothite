@@ -1309,7 +1309,7 @@ fn spawn_visible_hall_of_fame_pc(
     };
     if minnesota_map_active(snapshot) {
         let index = runtime_shell.hall_of_fame_pc_index.context("Hall of Fame record missing")?;
-        let panel = northstar_pc::hall_of_fame(snapshot, index)?;
+        let panel = northstar_pc::hall_of_fame(snapshot, index, rendered_art, asset_root, images)?;
         return northstar_pc::fullscreen(panel, commands, rendered_art, images, 5.8);
     }
     commit_presented_fullscreen_solid(commands, rendered_art, [247, 247, 247, 255], 5.8, images)?;
@@ -4426,25 +4426,6 @@ fn spawn_field_fly_map_screen(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
-    if minnesota_map_active(snapshot) {
-        let frame = minnesota_map_frame(snapshot, rendered_art, asset_root, images, true)?;
-        commit_presented_fullscreen_frame(
-            commands,
-            rendered_art,
-            &frame,
-            PresentedFullscreenFrameSource::Cached,
-            3.4,
-            images,
-        )?;
-    } else {
-        commit_presented_fullscreen_solid(
-            commands,
-            rendered_art,
-            [173, 209, 148, 255],
-            3.4,
-            images,
-        )?;
-    }
     let destinations = active_fly_destinations(snapshot, &runtime_shell.shell)?;
     let selected = strict_readonly_cursor_index(
         &runtime_shell.fly_cursor,
@@ -4457,6 +4438,18 @@ fn spawn_field_fly_map_screen(
             destinations.len()
         )
     })?;
+    if minnesota_map_active(snapshot) {
+        return northstar_gear::flight::show(
+            commands, snapshot, runtime_shell, rendered_art, images, &destinations, selected,
+        );
+    }
+    commit_presented_fullscreen_solid(
+        commands,
+        rendered_art,
+        [173, 209, 148, 255],
+        3.4,
+        images,
+    )?;
     for (index, destination) in destinations.iter().enumerate() {
         let landmark = snapshot
             .presentation
@@ -4470,44 +4463,9 @@ fn spawn_field_fly_map_screen(
                     destination.label
                 )
             })?;
-        let landmark = projected_minnesota_landmark(snapshot, landmark);
         let x = (landmark.x as f32 - 8.0).clamp(0.0, 159.0);
         let y = (landmark.y as f32 - 16.0).clamp(0.0, 143.0);
         let is_selected = selected == index;
-        if minnesota_map_active(snapshot) {
-            if is_selected {
-                let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-                for rect in town_map_marker_rects(&landmark, &landmark) {
-                    commands.spawn((
-                        Sprite {
-                            color: Color::BLACK,
-                            custom_size: Some(rect.size * scale),
-                            ..default()
-                        },
-                        Transform::from_xyz(
-                            PLAYFIELD_LEFT + rect.center.x * scale,
-                            PLAYFIELD_TOP - rect.center.y * scale,
-                            3.7,
-                        ),
-                        FieldCommandMarker,
-                    ));
-                }
-                for (row, line) in town_map_label_lines(&landmark.name).iter().enumerate() {
-                    let (x, y) = battle_hud_tile_origin(9.0, row as f32);
-                    spawn_field_command_bitmap_text(
-                        commands,
-                        rendered_art,
-                        asset_root,
-                        images,
-                        line,
-                        x,
-                        y,
-                        3.8,
-                    );
-                }
-            }
-            continue;
-        }
         commands.spawn((
             (
                 Sprite {
@@ -4535,21 +4493,13 @@ fn spawn_field_fly_map_screen(
         .get(selected)
         .map(fly_destination_label)
         .context("selected FLY destination is missing")?;
-    let regional = minnesota_map_active(snapshot);
-    let (x, y) = battle_hud_tile_origin(
-        if regional { 2.0 } else { 1.0 },
-        if regional { 16.0 } else { 15.0 },
-    );
+    let (x, y) = battle_hud_tile_origin(1.0, 15.0);
     spawn_field_command_bitmap_text(
         commands,
         rendered_art,
         asset_root,
         images,
-        &if regional {
-            "FLY TO:".to_string()
-        } else {
-            format!(">{}", compact_scene_label(&label, 17))
-        },
+        &format!(">{}", compact_scene_label(&label, 17)),
         x,
         y,
         3.8,
@@ -9257,7 +9207,7 @@ fn spawn_scene_dialog_text_content(
 ) -> Result<()> {
     let entries = visible_scene_dialog_entries(snapshot, runtime_shell)?;
     if let Some(illustration) = northstar_cast::Illustration::visible(snapshot, runtime_shell) {
-        illustration.spawn(commands, runtime_shell, rendered_art, images);
+        illustration.spawn(commands, snapshot, runtime_shell, rendered_art, images);
     }
     let prompt_active = scene_dialog_yes_no_active(snapshot, runtime_shell);
     for (index, entry) in entries

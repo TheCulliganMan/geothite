@@ -8,6 +8,11 @@ use super::super::{
 
 impl Sprite {
     pub(super) fn flour_mill(&mut self) {
+        if self.night {
+            self.fixtures.chimneys.push([15, 3]);
+            self.fixtures.signs.push([48, 24]);
+        }
+        self.fixtures.eave = Some(38);
         // Offset flue, iron hoops and the copper seams of the long roof.
         self.depth = WALL;
         self.rect(9, 5, 13, 36, LINE);

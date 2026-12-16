@@ -64,6 +64,9 @@ pub(super) fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
         }
     }
     paint(b'j', mix(d.hair_color, 0xedf6ff, 67));
+    paint(b'k', mix(d.boots, 0xfff4d8, 62));
+    paint(b'f', mix(d.hair_color, 0x251332, 58));
+    paint(b'y', mix(d.trim, 0xfff8ea, 72));
     for (ink, color) in [
         (b'#', 0x130e2b),
         (b'w', 0xfffafa),

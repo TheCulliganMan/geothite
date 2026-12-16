@@ -1,10 +1,10 @@
-//! Retain only exposed wave strokes. The camera can move or pause without
+//! Retain exposed wave strokes and outdoor fixtures. The camera can pause without
 //! restarting their phases, and a cosmetic frame never calls the controller.
 use bevy::prelude::{Assets, Image, Res, ResMut, Time};
 
 use super::super::{
     BevyRuntimeShell, CLASSIC_SCROLL_TILES_Y, RenderedViewport, northstar_opening,
-    retained_field_fullscreen_active,
+    outdoor_precipitation, retained_field_fullscreen_active,
 };
 use super::{BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Fill, Paint, Palette, harbor, lake};
 
@@ -91,7 +91,8 @@ pub(in crate::bevy_shell) struct Motion {
     rows: Vec<Row>,
     beam: Option<Beam>,
     traffic: harbor::Traffic,
-    last: Option<usize>,
+    surface: super::Surface,
+    last: Option<(usize, u8)>,
 }
 
 impl Motion {
@@ -101,12 +102,14 @@ impl Motion {
         tiles: &[BattleTransitionTile],
         beacon: Option<[i32; 2]>,
         harbor: Option<harbor::HarborView>,
+        surface: super::Surface,
         data: &mut [u8],
     ) {
         self.rows.clear();
         self.last = None;
         self.beam = beacon.and_then(|lens| Beam::new(lens, data));
         self.traffic.bind(harbor, data);
+        self.surface = surface;
         for &Paint { slot, fill } in slots {
             let Fill::Lake(wave) = fill else { continue };
             let tile = &tiles[slot];
@@ -161,10 +164,10 @@ pub(in crate::bevy_shell) fn animate(
         || shell.visible_battle_transition.is_some()
         || shell.battle_lcd_animation_active
         || retained_field_fullscreen_active(&shell)
-        || (view.water_motion.rows.is_empty()
-            && view.water_motion.beam.is_none()
-            && !view.water_motion.traffic.active())
-        || view.water_motion.last == Some(tick)
+        || view
+            .water_motion
+            .last
+            .is_some_and(|(last, _)| last == tick && tick != 0)
         || !view
             .map_name
             .as_deref()
@@ -174,7 +177,24 @@ pub(in crate::bevy_shell) fn animate(
     }
     let still = northstar_opening::prefers_reduced_motion();
     let tick = if still { 0 } else { tick };
-    if view.water_motion.last == Some(tick) {
+    let motion = &view.water_motion;
+    let rain = if motion.surface.outdoors()
+        && let Some((revision, snapshot)) = &shell.cached_snapshot
+        && *revision == shell.snapshot_revision
+        && snapshot.battle.is_none()
+        && view.map_name.as_deref() == Some(&snapshot.overworld.map_name)
+    {
+        (outdoor_precipitation::scene_weather(snapshot, shell.shell.session().state()).rain * 255.0)
+            as u8
+    } else {
+        0
+    };
+    if motion.last == Some((tick, rain))
+        || (motion.rows.is_empty()
+            && motion.beam.is_none()
+            && !motion.traffic.active()
+            && !motion.surface.active(rain))
+    {
         return;
     }
     let Some(handle) = &view.map_texture else {
@@ -191,8 +211,9 @@ pub(in crate::bevy_shell) fn animate(
         return;
     };
     let motion = &mut view.water_motion;
-    motion.last = Some(tick);
+    motion.last = Some((tick, rain));
     motion.traffic.restore(data);
+    motion.surface.restore(data);
     if let Some(beam) = &motion.beam {
         beam.restore(data);
     }
@@ -208,5 +229,6 @@ pub(in crate::bevy_shell) fn animate(
     if let Some(beam) = &motion.beam {
         beam.paint(data, tick);
     }
+    motion.surface.paint(data, tick, rain);
     motion.traffic.paint(data, tick, still);
 }

@@ -1,5 +1,7 @@
 //! Minnesota cards. A save remembers a landmark constant or route number,
 //! never an atlas cursor whose meaning could change in a newer edition.
+#[path = "northstar_flight.rs"]
+pub(super) mod flight;
 #[path = "northstar_gear_screen.rs"]
 mod screen;
 

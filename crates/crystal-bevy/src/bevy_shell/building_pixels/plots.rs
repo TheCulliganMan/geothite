@@ -36,6 +36,15 @@ pub(super) enum Kind {
     WaterTower,
     LogSled,
     WindPump,
+    Tractor,
+    Paddock,
+    Granite,
+    Portage,
+    FallenCedar,
+    PressureRidge,
+    HeadwatersPost,
+    Crossing,
+    ParkGate,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -374,10 +383,11 @@ pub(super) fn build(
         if get(x, y) == Some(first)
             && get(x + w - 1, y + h - 1) == Some(last)
             && (y..y + h).all(|ty| {
-                let surface = if kind == Kind::LiftBridge && (1..=2).contains(&(ty - y)) {
-                    "FLOOR"
-                } else {
-                    "WALL"
+                let surface = match (kind, ty - y) {
+                    (Kind::LiftBridge, 1 | 2) | (Kind::HeadwatersPost, 0) => "FLOOR",
+                    (Kind::Crossing, 1 | 2) => "BRIDGE_NS_DECK",
+                    (Kind::Crossing, _) => "WATER",
+                    _ => "WALL",
                 };
                 (x..x + w).all(|tx| terrain(tx, ty) == Some(surface))
             })
@@ -401,7 +411,46 @@ pub(super) fn build(
         "MnMinneapolis" => add(42, 28, 6, 8, 5, 5, Kind::FlourMill, -1, 128),
         "MnBrainerd" => add(54, 32, 4, 6, 5, 5, Kind::WaterTower, -1, 96),
         "MnBemidji" => add(16, 30, 8, 6, 5, 5, Kind::LogSled, -1, 96),
-        "MnR02C00R00" => add(12, 36, 6, 6, 0x96, 0x85, Kind::WindPump, -1, 96),
+        "MnR02C00R00" => {
+            add(12, 36, 6, 6, 0x96, 0x85, Kind::WindPump, -1, 96);
+            add(0, 22, 6, 6, 0x85, 0x93, Kind::Paddock, -1, 96);
+            add(54, 22, 6, 6, 0x95, 0x93, Kind::Tractor, -1, 96);
+            add(12, 0, 8, 4, 0x95, 0x93, Kind::Tractor, -1, 64);
+        }
+        "MnR16C01R00" => add(12, 0, 8, 4, 0xeb, 0xea, Kind::Paddock, -1, 64),
+        "MnFieldMargin" => add(24, 2, 4, 6, 0xee, 0xee, Kind::Paddock, -1, 96),
+        "MnBoundaryWaters" => add(20, 20, 4, 4, 0xc7, 0x90, Kind::Portage, -1, 64),
+        "MnBoundarySafariC00R00" => {
+            add(34, 24, 4, 4, 0x91, 0x91, Kind::Granite, -1, 64);
+            add(30, 16, 6, 4, 0xd8, 0xd4, Kind::FallenCedar, -1, 64);
+            add(38, 44, 6, 2, 0xa8, 0xd8, Kind::Portage, -1, 32);
+        }
+        "MnBoundarySafariC00R01" => {
+            add(28, 34, 6, 4, 0x94, 0x95, Kind::Granite, -1, 64);
+            add(30, 40, 6, 4, 0x91, 0x91, Kind::FallenCedar, -1, 64);
+        }
+        "MnBoundarySafariC00R02" => add(34, 4, 4, 4, 0xb4, 0x90, Kind::Portage, -1, 64),
+        "MnBoundarySafariC01R00" => {
+            add(42, 18, 6, 4, 0xd7, 0xd4, Kind::Granite, -1, 64);
+            add(12, 28, 4, 4, 0xd5, 0xa8, Kind::Portage, -1, 64);
+            add(46, 44, 8, 2, 0x91, 0xd6, Kind::FallenCedar, -1, 32);
+        }
+        "MnBoundarySafariC01R01" => {
+            add(32, 12, 6, 6, 0xd7, 0xd4, Kind::Granite, -1, 96);
+            add(34, 18, 6, 4, 0xd9, 0x0a, Kind::Portage, -1, 64);
+            add(10, 2, 6, 2, 0x90, 0x96, Kind::FallenCedar, -1, 32);
+        }
+        "MnBoundarySafariC01R02" => {
+            add(0, 6, 6, 4, 0xd6, 0x90, Kind::Granite, -1, 64);
+            add(44, 8, 6, 2, 0xd8, 0xd7, Kind::FallenCedar, -1, 32);
+        }
+        "MnRainyRiverIcefields" => {
+            add(18, 12, 2, 2, 0x28, 0x28, Kind::PressureRidge, -1, 32);
+            add(30, 10, 6, 4, 0x57, 0x49, Kind::PressureRidge, -1, 64);
+            add(16, 24, 6, 4, 0x56, 0x59, Kind::PressureRidge, -1, 64);
+            add(28, 32, 6, 4, 0x4a, 0x56, Kind::PressureRidge, -1, 64);
+            add(44, 42, 8, 2, 0x49, 0x49, Kind::PressureRidge, -1, 32);
+        }
         "MnR11C00R01" => add(50, 42, 4, 6, 8, 0x0f, Kind::Beacon, 24, 160),
         "MnR17C00R00" => add(44, 44, 6, 4, 0x1d, 0x23, Kind::Lodge, 24, 96),
         "MnDuluth" => {
@@ -412,8 +461,12 @@ pub(super) fn build(
         }
         "MnWinona" => add(0, 10, 4, 8, 5, 0x89, Kind::SugarLoaf, -1, 128),
         "MnR09C00R00" => add(36, 8, 4, 6, 0xa8, 0x91, Kind::Headframe, -1, 96),
-        "MnLakeItasca" => add(44, 22, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
-        "MnR14C00R00" => add(0, 40, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
+        "MnLakeItasca" => {
+            add(44, 22, 4, 4, 8, 0x11, Kind::ParkGate, -1, 64);
+            add(19, 20, 1, 2, 0x78, 0x78, Kind::HeadwatersPost, -1, 32);
+            add(22, 24, 2, 4, 0x91, 0x92, Kind::Crossing, -1, 64);
+        }
+        "MnR14C00R00" => add(0, 40, 4, 4, 8, 0x11, Kind::ParkGate, -1, 64),
         "MnMaraisCedarApproach" => add(20, 12, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
         "MnR19C00R01" => add(24, 10, 4, 2, 8, 9, Kind::Pavilion, -1, 32),
         "MnStateFairgrounds" => {

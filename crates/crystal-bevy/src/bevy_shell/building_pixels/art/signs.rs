@@ -146,6 +146,9 @@ impl Sprite {
     }
 
     pub(super) fn trade_sign(&mut self, x: i32, y: i32) {
+        if self.night {
+            self.fixtures.signs.push([x, y]);
+        }
         let (icon, face, ink) = self.enamel();
         let w = if self.kind == Kind::Bakery { 21 } else { 17 };
         let left = x - w / 2;
@@ -167,6 +170,9 @@ impl Sprite {
     }
 
     pub(super) fn medal(&mut self, x: i32, y: i32) {
+        if self.night && self.kind != Kind::Lodge {
+            self.fixtures.signs.push([x, y]);
+        }
         let (icon, face, ink) = self.enamel();
         for dy in -9i32..=9 {
             let r = [9, 9, 9, 8, 8, 7, 6, 5, 4, 2][dy.unsigned_abs() as usize];

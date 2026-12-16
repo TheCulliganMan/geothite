@@ -7,6 +7,9 @@ mod midway;
 mod outcrops;
 mod river;
 mod windpump;
+mod farm;
+mod headwaters;
+mod northern;
 
 use super::super::Street;
 use super::{
@@ -35,7 +38,7 @@ pub(super) fn district(map: &str, plot: Plot, roof: &mut Ramp, wall: &mut Ramp) 
 }
 
 impl Sprite {
-    pub(super) fn scenery(&mut self, plot: Plot, street: Option<&Street<'_>>) {
+    pub(super) fn scenery(&mut self, plot: Plot, street: Option<&Street<'_>>, morning: bool) {
         // All the openings in a truss or between the spokes show the original
         // shaded trees and stone. A doorless structure has no paved forecourt.
         if let Some(street) = street {
@@ -65,7 +68,15 @@ impl Sprite {
             Kind::FlourMill => self.flour_mill(),
             Kind::WaterTower => self.water_tower(),
             Kind::LogSled => self.logging_exhibit(),
-            Kind::WindPump => self.wind_pump(),
+            Kind::WindPump => self.wind_pump(morning),
+            Kind::Paddock => self.paddock(),
+            Kind::Tractor => self.tractor(),
+            Kind::PressureRidge => self.pressure_ridge(plot.x),
+            Kind::Granite => self.granite(plot.x + plot.y),
+            Kind::Portage => self.portage(plot.x == 24 || plot.x == 68),
+            Kind::FallenCedar => self.fallen_cedar(),
+            Kind::HeadwatersPost => self.headwaters_post(),
+            Kind::Crossing => self.stepping_stones(),
             Kind::SugarLoaf => self.bluff(),
             Kind::GiantWheel => self.midway(),
             Kind::Headframe => self.hoist(),

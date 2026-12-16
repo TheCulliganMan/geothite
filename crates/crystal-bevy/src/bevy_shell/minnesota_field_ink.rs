@@ -2,7 +2,9 @@
 //! masks always come from the pack, including in the seasonal landscapes.
 
 mod cave_mouth;
+mod countryside;
 mod crossing;
+mod dockyard;
 mod grove;
 mod harbor;
 mod lake;
@@ -11,12 +13,14 @@ mod motion;
 mod pier;
 mod prairie;
 mod ship;
+mod surface;
 mod winter;
 
 use std::borrow::Cow;
 
 pub(super) use harbor::HarborView;
 pub(super) use motion::{Motion, animate};
+pub(super) use surface::Surface;
 
 use super::{
     BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Palette, ResolvedRenderSource, seasonal_palette,

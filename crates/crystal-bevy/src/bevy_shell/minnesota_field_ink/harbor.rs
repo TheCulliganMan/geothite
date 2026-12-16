@@ -4,7 +4,7 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use super::super::{CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X, CLASSIC_SCROLL_TILES_Y};
-use super::pier;
+use super::{dockyard, pier};
 use super::ship::{Ship, Vessel};
 use crate::RuntimeMapCatalogSnapshot;
 
@@ -89,7 +89,7 @@ fn voyage(vessel: Vessel, lift: bool, t: usize) -> Option<Passage> {
         })
     };
     if lift {
-        // Stop south of the truss. The operator backs the vessel down the
+        // Bring the bow beneath the lifting span, then back down the
         // same narrow channel before the next inbound call.
         let backwards = t > 192;
         let phase = if backwards {
@@ -99,7 +99,7 @@ fn voyage(vessel: Vessel, lift: bool, t: usize) -> Option<Passage> {
         };
         let d = (112 - phase) as f32;
         let remaining = if d < 24.0 { d * d / 48.0 } else { d - 12.0 };
-        let y = 59.0 + remaining * (MOUTH - 59.0) / 100.0;
+        let y = 54.5 + remaining * (MOUTH - 54.5) / 100.0;
         let s = ((70.0 - y) / 10.0).clamp(0.0, 1.0);
         let x = CHANNEL + 2.0 * s * s * (3.0 - 2.0 * s);
         let throttle = (d / 6.0).ceil().min(4.0) as i32;
@@ -205,9 +205,6 @@ impl Traffic {
             _ => (Vessel::Laker, true, elapsed - 1424),
         };
         let t = if still { 156 } else { t };
-        let Some(passage) = voyage(vessel, lift, t) else {
-            return;
-        };
         let mut put = |x: i32, y: i32, ink: u32, alpha: u8| {
             // The boundary buoys remain in front of incoming and departing
             // vessels. The camera can show space beyond this map.
@@ -232,6 +229,14 @@ impl Traffic {
                     / 255) as u8;
             }
         };
+        let pier_visible = view.left < 50 * 16 && view.left + WIDTH > 46 * 16 - 3
+            && view.top < 67 * 16 && view.top + HEIGHT > 62 * 16;
+        let Some(passage) = voyage(vessel, lift, t) else {
+            if pier_visible {
+                dockyard::pier(None, tick, put);
+            }
+            return;
+        };
         let x = (passage.x * 16.0).round() as i32;
         let y =
             (passage.y * 16.0).round() as i32 + [0, 0, 1, 1, 1, 0, 0, -1, -1, -1][tick / 2 % 10];
@@ -255,11 +260,19 @@ impl Traffic {
                 &mut self.pixels,
                 view.night,
                 tick,
-                |dx, dy, color, alpha| put(x + dx, y + dy, color, alpha),
+                |dx, dy, color, alpha| {
+                    if !lift || y + dy >= 54 * 16 {
+                        put(x + dx, y + dy, color, alpha);
+                    }
+                },
             );
+        }
+        if pier_visible {
+            dockyard::pier((!lift).then_some(t), tick, &mut put);
         }
         // Paired amber signals on the south truss announce channel traffic.
         if lift {
+            dockyard::bridge(t, tick, &mut put);
             for u in [64 * 16 + 9, 72 * 16 - 9] {
                 let v = 53 * 16 + 3;
                 for dy in -4_i32..=4 {

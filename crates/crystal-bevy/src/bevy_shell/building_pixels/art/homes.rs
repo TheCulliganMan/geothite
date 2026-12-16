@@ -249,8 +249,9 @@ impl Sprite {
             if w >= 96 {
                 self.dormer(21, y - 8);
             }
-        } else if self.is_site("MN_RAINY_RIVER_WARMING_HUT")
-            || self.is_site("MnR06NeedleCabin")
+        } else if self.is_site("MN_RAINY_RIVER_WARMING_HUT") {
+            self.warming_hut(c, y);
+        } else if self.is_site("MnR06NeedleCabin")
             || self.is_site("MN_BEMIDJI_NORTH_HOUSE")
         {
             self.slope(12, y);
@@ -279,6 +280,42 @@ impl Sprite {
             if self.h > 48 {
                 self.veranda();
             }
+        }
+    }
+
+    fn warming_hut(&mut self, c: i32, y: i32) {
+        self.roof = super::BERRY;
+        self.slope(8, y);
+        self.chimney(81);
+        self.timber_frame(c, y);
+        // A warm bank of glass over the wood stove and two striped snow poles
+        // distinguish the refuge from a private cabin even in the daylight.
+        self.rect(40, 37, 43, 30, LINE);
+        for i in 0..4 {
+            let x = 42 + i * 10;
+            self.rect(x, 39, 9, 25, BRASS | LIT);
+            self.rect(x + 1, 40, 7, 22, GOLD | LIT);
+            self.rect(x + 1, 43, 3, 14, IVORY[4] | LIT);
+            self.rect(x, 47, 9, 2, BEAM);
+            if self.night {
+                self.fixtures.pane(x, 39, 9, 25);
+            }
+        }
+        self.courses(38, 64, 47, &[LINE, SNOW, ICE, BEAM, LINE]);
+        self.rect(59, 47, 4, 11, LINE);
+        self.rect(54, 55, 14, 10, LINE);
+        self.motif(56, 56, &[
+            "    +     ", "    #     ", "  + ##    ", "  # ## #  ",
+            " ##+###=# ", " =#+##+=# ", " ==##=##= ", "  ======  ",
+        ], [LINE, BEAM, super::BERRY[2] | LIT, BRASS | LIT, IVORY[4] | LIT]);
+        self.fixtures.eave = Some(y + 2);
+        for x in [5, 90] {
+            self.rect(x - 2, 36, 5, 55, LINE);
+            for i in 0..9 {
+                self.rect(x - 1, 36 + 6 * i, 3, 6, if i % 2 == 0 { SNOW } else { super::BERRY[2] });
+            }
+            self.lantern(x, 29);
+            self.courses(x - 3, 88, 7, &[SNOW, ICE, BEAM]);
         }
     }
 

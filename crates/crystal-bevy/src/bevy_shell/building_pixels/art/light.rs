@@ -112,6 +112,7 @@ mod tests {
     #[test]
     fn overhang_casts_onto_recessed_wall_but_stops_at_matching_depth() {
         let mut model = Sprite {
+            fixtures: Default::default(),
             w: 16,
             h: 16,
             door: 8,
@@ -149,6 +150,7 @@ mod tests {
     #[test]
     fn night_lamps_light_nearby_siding_without_wrapping_around_a_corner() {
         let mut house = Sprite {
+            fixtures: Default::default(),
             depth: 0,
             w: 16,
             h: 16,

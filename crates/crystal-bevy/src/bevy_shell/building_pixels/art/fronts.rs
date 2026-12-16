@@ -7,6 +7,7 @@ use super::{BEAM, BRASS, GOLD, ICE, Kind, LIGHT, LINE, LIT, PINE, SNOW, STONE, S
 
 impl Sprite {
     pub(super) fn front(&mut self, top: i32) {
+        self.fixtures.eave = Some(top + 3);
         self.depth = super::WALL;
         let w = self.w;
         let h = self.h;
@@ -263,6 +264,9 @@ impl Sprite {
         let phase = self.seed.wrapping_add((x / 7 + y / 4) as usize);
         let warm = self.night && phase % 4 != 1
             || matches!(self.kind, Kind::Mothlight | Kind::Inn) && phase % 3 != 2;
+        if self.night && warm && w >= 9 && h >= 9 {
+            self.fixtures.pane(x + 1, y + 1, w - 2, h - 2);
+        }
         let [shade, mid, glow, flash] = if warm {
             [0xcc6036 | LIT, BRASS | LIT, GOLD | LIT, LIGHT | LIT]
         } else if matches!(

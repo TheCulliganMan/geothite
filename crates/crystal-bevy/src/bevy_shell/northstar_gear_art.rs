@@ -336,7 +336,7 @@ pub(super) fn stroke(lcd: &mut Screen, a: Point, b: Point, radius: i16, c: Ink) 
 }
 
 // The same diamond identifies the trainer on the map and in its legend.
-pub(super) fn player_marker(lcd: &mut Screen, (x, y): Point) {
+pub(in crate::bevy_shell) fn player_marker(lcd: &mut Screen, (x, y): Point) {
     if !(3..157).contains(&x) || !(3..141).contains(&y) {
         return;
     }

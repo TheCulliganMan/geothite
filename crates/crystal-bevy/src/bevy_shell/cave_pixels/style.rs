@@ -1,7 +1,7 @@
 use super::{Color, mix};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Motif {
+pub(in crate::bevy_shell) enum Motif {
     Calcite,
     Mushrooms,
     Lamps,
@@ -13,14 +13,14 @@ pub(super) enum Motif {
 
 #[derive(Clone, Copy)]
 pub(in crate::bevy_shell) struct Style {
-    pub(super) map: &'static str,
-    pub(super) shadow: Color,
-    pub(super) rock: Color,
-    pub(super) ground: Color,
-    pub(super) sun: Color,
-    pub(super) glow: Color,
-    pub(super) water: Color,
-    pub(super) motif: Motif,
+    pub(in crate::bevy_shell) map: &'static str,
+    pub(in crate::bevy_shell) shadow: Color,
+    pub(in crate::bevy_shell) rock: Color,
+    pub(in crate::bevy_shell) ground: Color,
+    pub(in crate::bevy_shell) sun: Color,
+    pub(in crate::bevy_shell) glow: Color,
+    pub(in crate::bevy_shell) water: Color,
+    pub(in crate::bevy_shell) motif: Motif,
 }
 
 impl Style {

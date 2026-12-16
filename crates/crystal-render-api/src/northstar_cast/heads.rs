@@ -16,8 +16,55 @@ pub(super) fn draw(canvas: &mut Canvas, design: &Design, facing: Facing) {
         fringe(canvas, hair);
     }
     headwear(canvas, design, facing);
+    signature(canvas, design, facing);
     if facing != Facing::Back {
         face(canvas, design, facing);
+    }
+}
+
+fn signature(canvas: &mut Canvas, design: &Design, facing: Facing) {
+    use Facing::{Back, Front, Profile};
+
+    match (design.source, facing) {
+        // Varel's swept bob and the lock that curls around her ear.
+        ("mn_leader_varel", Front) => {
+            canvas.layer(2, 1, &["...iij", ".ijjh", "ihhiH", "hiH", "iH", "hS", "H"]);
+            canvas.layer(11, 4, &["hih#", ".ih#", ".hH#", ".hH#", "#H#"]);
+        }
+        ("mn_leader_varel", Back) => canvas.layer(4, 4, &["iihhhHHh", "hhhiHHhi", "ihHHHhiH"]),
+        ("mn_leader_torven", Front | Back) => {
+            canvas.layer(4, 1, &["..qwwq", ".wqwwq", ".wqwwq", "wwwwwwqq"]);
+        }
+        ("mn_leader_avrin", Front) => canvas.layer(10, 0, &[".###", "#jih#", "#ihH#", ".#a#"]),
+        ("mn_leader_avrin", Profile | Back) => {
+            canvas.layer(3, 0, &[".###", "#jih#", "#ihH#", ".#a#"]);
+        }
+        ("mn_leader_brannic", Front) => {
+            canvas.layer(2, 3, &[".ij......ih", "#jh......ih#", "#h........H#"]);
+        }
+        ("mn_leader_sivren", Front | Profile) => {
+            canvas.layer(11, 2, &[".tA", "taA", ".A"]);
+        }
+        ("mn_leader_sivren", Back) => canvas.layer(6, 4, &["taAa", "A..A"]),
+        ("mn_leader_norek", Front) => {
+            canvas.layer(3, 3, &["qnnnggnnnq", "gggggggggg", "#nnnnnnnn#"]);
+        }
+        ("mn_elite_fern", Front) => canvas.layer(7, 1, &["iH", "iH", "hi", "ss"]),
+        ("mn_elite_halden", Front | Profile) => {
+            canvas.layer(4, 2, &["jjihhi", "ihHHhij", "HssHhi"]);
+        }
+        ("mn_rival_reed", Front | Profile) => {
+            canvas.layer(4, 1, &[".i...ih", "ijjhiihH", "ihihhhH", "hHHihH", "H..H"]);
+        }
+        ("mn_resident_mom", Front) => {
+            canvas.layer(10, 2, &[".ta", "tga", ".A"]);
+            canvas.layer(4, 3, &["ijhhhi", "hHihH", "H.H"]);
+        }
+        ("mn_resident_mom", Back | Profile) => canvas.layer(4, 2, &[".ta", "tga", ".A"]),
+        ("mn_resident_kimono_girl", Front | Profile) => {
+            canvas.layer(9, 1, &[".t.a", "atgtg", ".a.t", "...z"]);
+        }
+        _ => {}
     }
 }
 
@@ -658,7 +705,19 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
             ([".##..##.", "#......#", "bllwwllb"], [".##.", "#..s", "wslb"])
         }
         "mn_resident_mom" | "mn_resident_receptionist" | "mn_resident_clerk" => {
-            (["..#..#..", ".w#..#w.", "be.ww.eb"], [".#..", ".#w.", "w.eb"])
+            ([".ff..ff.", ".w#..#w.", "be#ww#eb"], [".ff.", ".#w.", "w#eb"])
+        }
+        "mn_leader_varel" | "mn_leader_sivren" | "mn_elite_fern" => {
+            ([".ff..ff.", ".w#ls#w.", "bm#ls#mb"], [".ff.", ".#w.", "l#mb"])
+        }
+        "mn_elite_halden" | "mn_leader_brannic" | "mn_leader_norek" => {
+            (["fff..fff", "Sw#ls#wS", ".n#ss#n."], ["fff.", ".#wS", "S#nS"])
+        }
+        "mn_elite_veil" => {
+            ([".TT..TT.", "qw#..#wq", ".z#ls#z."], [".TT.", ".#wq", ".#z."])
+        }
+        "mn_leader_torven" | "mn_leader_orlis" | "mn_resident_fishing_guru" => {
+            ([".hh..hh.", "Sw#ls#wS", ".e#ll#e."], [".hh.", ".#w.", "l#e."])
         }
         "mn_portrait_ice_agent"
         | "mn_portrait_ice_enforcer"
@@ -666,25 +725,31 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
         | "mn_portrait_executive_m"
         | "mn_elite_flint"
         | "mn_portrait_blackbelt_t" => {
-            (["##....##", ".w#..#w.", "Se#SS#eS"], ["##..", ".#ws", "S#eS"])
+            (["ff....ff", "Sw#..#wS", "Sn#SS#nS"], ["ff..", ".#ws", "S#nS"])
         }
         "mn_rival_reed" | "mn_casey" | "mn_leader_avrin" | "mn_trail_photographer" => {
-            (["###..##.", ".w#..#w.", ".e#ww#e."], [".###", ".#ws", "w#es"])
+            (["fff..ff.", ".w#ls#w.", ".e#ww#e."], [".fff", ".#ws", "w#es"])
         }
         _ if design.small_frame() => {
-            ([".##..##.", ".w#..#w.", "bm#Sl#mb"], [".##s", ".#ws", "S#mb"])
+            ([".ff..ff.", ".w#ls#w.", "bm#Sl#mb"], [".ffs", ".#ws", "S#mb"])
         }
         _ if matches!(design.mark, Mark::Whistle | Mark::Scarf | Mark::Watch) => {
             ([".##..##.", ".w#..#w.", ".m#ls#m."], [".##.", ".#w.", ".#m."])
         }
-        _ if design.female => (["##....##", ".w#..#w.", "be#ls#eb"], ["..##", ".#ws", "l#eb"]),
-        _ => ([".##..##.", ".w#..#w.", ".e#ls#e."], [".##.", ".#w.", ".#e."]),
+        _ if design.female => (["ff....ff", ".w#ls#w.", "be#ls#eb"], ["..ff", ".#ws", "l#eb"]),
+        _ => ([".ff..ff.", ".w#ls#w.", ".e#ls#e."], [".ff.", ".#w.", ".#e."]),
     };
     if side {
         canvas.layer(4, 6, &profile);
     } else {
         canvas.layer(4, 6, &front);
-        canvas.layer(5, 9, &["#SssS#"]);
+        let chin = match design.source {
+            "mn_rival_reed" | "mn_leader_avrin" => "#SlfS#",
+            "mn_resident_mom" | "mn_resident_nurse" | "mn_resident_receptionist" => "#SbbS#",
+            "mn_portrait_ice_agent" | "mn_portrait_ice_operative" | "mn_elite_flint" => "#SffS#",
+            _ => "#SssS#",
+        };
+        canvas.layer(5, 9, &[chin]);
         if design.hair == Hair::Fringe && design.hat == Hat::None {
             canvas.layer(5, 5, &["hh..hh"]);
         }

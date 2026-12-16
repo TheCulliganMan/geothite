@@ -45,6 +45,9 @@ impl Sprite {
         }
         self.front(roof);
         let (mid, center) = self.clinic_skyline(roof);
+        if self.night {
+            self.fixtures.signs.push([mid, center]);
+        }
         self.depth = PORCH;
         for dy in -11i32..=11 {
             let radius = [13, 13, 13, 13, 13, 12, 12, 11, 10, 9, 7, 5][dy.unsigned_abs() as usize];
@@ -356,6 +359,11 @@ impl Sprite {
     fn storefront_sign(&mut self) {
         let x = self.door;
         let bottom = self.h - 42;
+        if self.night {
+            for dy in [21, 33, 45, 57] {
+                self.fixtures.signs.push([x, bottom - dy]);
+            }
+        }
         for dx in -11i32..=11 {
             let y = bottom - dx.abs();
             self.rect(x + dx, y - 57, 1, 58, LINE);

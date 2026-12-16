@@ -3655,6 +3655,14 @@ fn spawn_battler_marker(
     // Remap pixels inside that unchanged slot before either sprite or scanline
     // rendering; both paths then share the source's bottom-center placement.
     // Small substitute/minimize art needs its own bank normalization first.
+    let full_art = !minimize
+        && !substitute
+        && clip_tiles.is_none()
+        && remove_clip.is_none()
+        && row_extraction.is_none()
+        && animation_frame == 0
+        && overlay.is_none()
+        && battler_scale == 1.0;
     let (frame, clip_tiles) = if !minimize && !substitute {
         if let Some(tiles) = clip_tiles {
             (battle_pic_resize_frame(rendered_art, images, &frame, side, tiles)?, None)
@@ -3697,7 +3705,7 @@ fn spawn_battler_marker(
         }
     }
     if base_visible {
-        spawn_battle_battler_texture(
+        let actor = spawn_battle_battler_texture(
             commands,
             &frame,
             display_size,
@@ -3709,10 +3717,17 @@ fn spawn_battler_marker(
             line_offsets,
             (!bgp_frames.is_empty()).then_some(&bgp_frames),
         );
+        if full_art && let Some(entity) = actor {
+            commands.entity(entity).insert(northstar_battle_motion::Battler::new(
+                species_id,
+                side,
+                &frame.handle,
+            ));
+        }
     }
     if base_visible && let Some((colour, alpha)) = overlay {
         let overlay_frame = battle_battler_overlay_frame(rendered_art, images, &frame, colour)?;
-        spawn_battle_battler_texture(
+        let _ = spawn_battle_battler_texture(
             commands,
             &overlay_frame,
             display_size,
@@ -3795,7 +3810,7 @@ fn spawn_battle_battler_texture(
     row_extraction: Option<VisibleBattlerRowExtraction>,
     line_offsets: Option<&VisibleBattleLineOffsets>,
     bgp_frames: Option<&HashMap<u8, SpriteFrame>>,
-) {
+) -> Option<Entity> {
     let Some(line_offsets) = line_offsets else {
         let (mut rect, mut visible_size) = if let Some(clip_tiles) = clip_tiles {
             let clip_source_pixels = f32::from(clip_tiles) * SOURCE_TILE_SIZE as f32;
@@ -3866,19 +3881,22 @@ fn spawn_battle_battler_texture(
             };
         }
         if visible_size.x <= 0.0 || visible_size.y <= 0.0 {
-            return;
+            return None;
         }
-        commands.spawn((
-            (Sprite { image: frame.handle.clone(),
+        let entity = commands
+            .spawn((
+                Sprite {
+                    image: frame.handle.clone(),
                     color: colour,
                     rect,
                     custom_size: Some(visible_size),
                     ..default()
                 },
-Transform::from_translation(position),),
-            BattleBattlerMarker,
-        ));
-        return;
+                Transform::from_translation(position),
+                BattleBattlerMarker,
+            ))
+            .id();
+        return Some(entity);
     };
     let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
     let horizontal_rect = remove_clip.map(|remove_clip| {
@@ -3891,7 +3909,7 @@ Transform::from_translation(position),),
     });
     let horizontal_width = horizontal_rect.map_or(frame.size.x, |rect| rect.width());
     if horizontal_width <= 0.0 {
-        return;
+        return None;
     }
     let display_height = display_size.y / scale;
     let center_line = (PLAYFIELD_TOP - position.y) / scale;
@@ -3967,6 +3985,7 @@ Transform::from_translation(position),),
             BattleBattlerMarker,
         ));
     }
+    None
 }
 
 fn visible_battler_extracted_row_rects(
@@ -6946,6 +6965,7 @@ fn spawn_visible_send_out_poof(
 fn spawn_visible_fishing_animation(
     commands: &mut Commands,
     runtime_shell: &BevyRuntimeShell,
+    tackle: Option<&SpriteFrame>,
     facing: Direction,
     player_x: f32,
     player_y: f32,
@@ -6956,13 +6976,18 @@ fn spawn_visible_fishing_animation(
     let Some(animation) = runtime_shell.visible_fishing_animation else {
         return Ok(());
     };
-    let rod = fishing_rod_frame(rendered_art, asset_root, facing, images)?;
-    // FacingFish* OAM positions, measured from the 16x16 player's top-left.
-    let (dx, dy) = match facing {
-        Direction::Down => (-TILE_SIZE * 0.5, -TILE_SIZE * 1.5),
-        Direction::Up => (-TILE_SIZE * 0.5, TILE_SIZE * 1.5),
-        Direction::Left => (-TILE_SIZE * 1.5, -TILE_SIZE * 0.125),
-        Direction::Right => (TILE_SIZE * 1.5, -TILE_SIZE * 0.125),
+    let (rod, dx, dy) = if let Some(rig) = tackle {
+        (rig, 0., 0.)
+    } else {
+        let rod = fishing_rod_frame(rendered_art, asset_root, facing, images)?;
+        // FacingFish* OAM positions, measured from the 16x16 player's top-left.
+        let (dx, dy) = match facing {
+            Direction::Down => (-TILE_SIZE * 0.5, -TILE_SIZE * 1.5),
+            Direction::Up => (-TILE_SIZE * 0.5, TILE_SIZE * 1.5),
+            Direction::Left => (-TILE_SIZE * 1.5, -TILE_SIZE * 0.125),
+            Direction::Right => (TILE_SIZE * 1.5, -TILE_SIZE * 0.125),
+        };
+        (rod, dx, dy)
     };
     commands.spawn((
         (Sprite { image: rod.handle.clone(),

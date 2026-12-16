@@ -1,8 +1,13 @@
-//! Source-pixel gestures shared by the native 2D battle and painted replay.
-//! Only explicit Northstar background cues opt in. No additional clock, object
-//! slots or screen-wide effects are used.
+//! Native-pixel gestures shared by the 2D battle and painted replay.
+//! The graphical client also animates intact Minnesota battler pictures.
+
+mod battler;
+mod eyes;
+mod poses;
 
 use bevy::prelude::Vec3;
+
+pub(super) use battler::{Battler, animate};
 
 use super::{
     SOURCE_TILE_SIZE, TILE_SIZE, VisibleMoveAnimation, VisibleMoveBgEvent,
@@ -119,23 +124,27 @@ pub(super) fn apply(animation: &VisibleMoveAnimation, player: &mut Vec3, enemy: 
     // strike restarts the recoil rather than accumulating displacement. Close
     // with a slight rebound, limited by the time left before anim_ret.
     const RECOIL: [i32; 9] = [1, 3, 3, 2, 1, 0, -1, -1, 0];
-    for event in animation.object_events.iter().rev() {
-        if event.frame > animation.frame {
-            continue;
-        }
-        let age = usize::from(animation.frame - event.frame);
-        if age >= RECOIL.len() || event.frame < cue.frame {
-            break;
-        }
-        if let VisibleMoveObjectCommand::Spawn { object_id, x, .. } = &event.command
-            && *x >= 96
-            && object_id.starts_with("BATTLE_ANIM_OBJ_HIT")
-        {
-            let recoil = RECOIL[age].min(i32::from(remaining));
-            target.x += recoil as f32 * facing * scale;
-            break;
-        }
+    if let Some(age) = hit_age(animation, cue.frame)
+        && let Some(&kick) = RECOIL.get(age)
+    {
+        target.x += kick.min(i32::from(remaining)) as f32 * facing * scale;
     }
+}
+
+fn hit_age(animation: &VisibleMoveAnimation, start: u16) -> Option<usize> {
+    animation.object_events.iter().rev().find_map(|event| {
+        if !(start..=animation.frame).contains(&event.frame) {
+            return None;
+        }
+        match &event.command {
+            VisibleMoveObjectCommand::Spawn { object_id, x, .. }
+                if *x >= 96 && object_id.starts_with("BATTLE_ANIM_OBJ_HIT") =>
+            {
+                Some(usize::from(animation.frame - event.frame))
+            }
+            _ => None,
+        }
+    })
 }
 
 fn facing_offset(x: i32, y: i32, player_move: bool, lakelight: bool) -> Vec3 {

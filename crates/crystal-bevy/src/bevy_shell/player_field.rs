@@ -1,5 +1,8 @@
 //! Keep player-specific images separate from the pack art used by other actors.
 
+mod idle;
+pub(super) use idle::Idle;
+
 use std::collections::HashMap;
 
 use bevy::prelude::{Assets, Handle, Image};

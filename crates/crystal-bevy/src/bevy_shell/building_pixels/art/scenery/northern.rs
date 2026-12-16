@@ -1,0 +1,209 @@
+//! The Boundary Waters carry routes and Rainy River's ice banks. The
+//! shore-facing lip stays inside each solid footprint, including the
+//! narrow peninsulas between two canoe passages.
+use super::super::{
+    BEAM, BERRY, BRASS, CEDAR, COPPER, EAVE, GOLD, ICE, IVORY, LINE, PINE, PORCH, SLATE, SNOW,
+    STONE, Sprite,
+};
+
+impl Sprite {
+    fn shelf(&mut self, x: i32, y: i32, r: i32, rise: i32, seed: i32) {
+        let granite = [0x28364a, 0x495c6c, 0x7c8291, 0xacaca8, 0xe3dac0];
+        for dx in -r..=r {
+            let edge = dx * dx / r;
+            let seam = (seed + dx).rem_euclid(16);
+            let top = y - rise + edge / 3 - seam / 6;
+            let bottom = y - edge / 5;
+            self.rect(x + dx, top, 1, bottom - top + 1, granite[0]);
+            for row in top + 1..bottom {
+                let v = row - top;
+                let tone = if v == 1 {
+                    4
+                } else if v < rise / 4 + 2 && seam != 0 {
+                    3
+                } else if dx > r / 2 || seam < 2 || row >= bottom - 2 {
+                    1
+                } else if (row + seam / 4) % 6 == 0 {
+                    3
+                } else {
+                    2
+                };
+                self.dot(x + dx, row, granite[tone]);
+            }
+            if seam < 5 && dx.abs() < r - 3 {
+                self.courses(x + dx, top + 1, 1, &[PINE[3], PINE[2], PINE[1]]);
+            }
+        }
+    }
+
+    pub(super) fn granite(&mut self, seed: i32) {
+        let (w, h) = (self.w, self.h);
+        let c = w / 2;
+        let pine = if seed % 3 == 0 { w / 3 } else { w * 2 / 3 };
+        self.shelf(c, h - 7, c - 2, h / 3 + 9, seed);
+        self.shelf(pine, h - 20, w / 4, h / 3, seed + 11);
+        self.depth = PORCH;
+        // A curved red pine with the longer boughs swept inland.
+        let base = h - 23;
+        for j in 0..base - 5 {
+            let x = pine - j / 7 + j * j / (base * 5);
+            self.rect(x - 2, base - j, 5, 1, LINE);
+            self.rect(x - 1, base - j, 3, 1, CEDAR[1]);
+            self.dot(x - 1, base - j, CEDAR[3]);
+        }
+        for i in 0..4 {
+            let x = pine + i * 2;
+            let y = 9 + i * (base - 17) / 4;
+            let span = 7 + i * 3;
+            self.girder((pine, y + 8), (x + span, y), BEAM);
+            for dx in -span..=span {
+                let v = y + dx * dx / (span * 3) - dx / 7;
+                self.courses(
+                    x + dx,
+                    v,
+                    1,
+                    &[PINE[0], PINE[3], PINE[2], PINE[2], PINE[1], PINE[0]],
+                );
+                if (dx + seed) % 4 == 0 {
+                    self.rect(x + dx, v + 3, 1, 4, PINE[1]);
+                }
+            }
+        }
+        self.shelf(w - pine, h - 4, w / 4, 14, seed + 6);
+        self.greenery(pine, h - 16, 1);
+        self.greenery(w - 12, h - 7, 1);
+    }
+
+    pub(super) fn fallen_cedar(&mut self) {
+        let (w, h) = (self.w, self.h);
+        let end = h - 11;
+        if h > 32 {
+            self.shelf(w / 2, end + 3, w / 2 - 3, 18, 5);
+            self.spruce(w - 14, end - 9);
+        }
+        for i in 0..5 {
+            let x = w - 17 - i * 5;
+            self.girder((w - 16, end - 10), (x + 13, end - 3 * i - 10), CEDAR[1]);
+            self.greenery(x + 7, end - 2 * i - 9, 1);
+        }
+        for (x, dy) in [(27, -7), (41, -11), (56, -4)] {
+            self.brace((x, end - x / 8), (x - 7, end - x / 8 + dy), CEDAR);
+        }
+        for x in 10..w - 10 {
+            let y = end - x * 11 / w;
+            self.courses(
+                x,
+                y - 5,
+                1,
+                &[
+                    LINE, CEDAR[4], CEDAR[3], CEDAR[2], CEDAR[1], CEDAR[2], CEDAR[2], CEDAR[1],
+                    BEAM, BEAM, LINE,
+                ],
+            );
+            if x % 14 < 8 {
+                self.courses(x, y - 5, 1, &[PINE[1], PINE[3], PINE[2]]);
+            }
+        }
+        self.motif(
+            3,
+            end - 7,
+            &[
+                "   oooooo   ",
+                "  o++++++o  ",
+                " o+#=====#o ",
+                " o+#=+++=#o ",
+                "o+#=+===+=#o",
+                "o+#=+=.==+#o",
+                "o##=+=..=+#o",
+                "o##=+===+=#o",
+                " o##=+++=#o ",
+                " o=##===#=o ",
+                "  o======o  ",
+                "   oooooo   ",
+            ],
+            CEDAR,
+        );
+        for x in [16, w / 3, w - 24] {
+            self.greenery(x, h - 2, 1);
+        }
+    }
+
+    pub(super) fn portage(&mut self, blue: bool) {
+        let (w, h) = (self.w, self.h);
+        if h > 32 {
+            self.spruce(9, 37);
+            self.spruce(w - 12, 33);
+            self.shelf(w / 2, h - 6, w / 2 - 1, 20, 3);
+        }
+        // A pair of timber A-frames carries an inverted canoe. A paddle
+        // hangs below the gunwale, leaving the portage lane unobstructed.
+        let y = h - 18;
+        for x in [w / 4, 3 * w / 4] {
+            self.brace((x, y - 4), (x - 5, h - 3), CEDAR);
+            self.brace((x, y - 4), (x + 5, h - 3), CEDAR);
+        }
+        let paint = if blue { COPPER } else { BERRY };
+        let r = w / 2 - 3;
+        for i in -r..=r {
+            let lift = i * i * 7 / (r * r);
+            let top = y - 9 + lift / 2;
+            let bottom = y + 4 - lift;
+            self.rect(i + w / 2, top, 1, bottom - top + 1, LINE);
+            self.rect(i + w / 2, top + 1, 1, bottom - top - 1, paint[2]);
+            self.courses(i + w / 2, top + 1, 1, &[paint[4], paint[3]]);
+            self.courses(i + w / 2, bottom - 3, 1, &[IVORY[4], paint[1], BEAM]);
+            if (i.abs() - w / 4).abs() <= 1 {
+                self.rect(i + w / 2, top, 1, bottom - top, STONE[1]);
+                self.dot(i + w / 2, top + 1, STONE[4]);
+            }
+        }
+        self.courses(8, y + 7, w - 20, &[LINE, GOLD, LINE]);
+        self.courses(
+            w - 24,
+            y + 5,
+            16,
+            &[LINE, IVORY[4], GOLD, GOLD, BRASS, BEAM, LINE],
+        );
+        self.greenery(8, h - 2, 1);
+        self.greenery(w - 7, h - 2, 1);
+    }
+
+    pub(super) fn pressure_ridge(&mut self, seed: i32) {
+        let (w, h) = (self.w, self.h);
+        self.depth = EAVE;
+        for rank in 0..2 {
+            for i in 0..=w / 18 {
+                let base = h - 8 + rank * 4;
+                let x = 9 + i * 18 + rank * 4;
+                let rise = (h / 2 + (i * 13 + seed) % (h / 3)) / (rank + 1);
+                let skew = (seed + i * 7) % 13 - 6;
+                // Asymmetric planes catch the low sun on their top edges.
+                for dy in 0..rise {
+                    let half = 1 + (rise - dy) * 11 / rise;
+                    let center = x + skew * dy / rise;
+                    let y = base - dy;
+                    self.rect(center - half, y, half * 2 + 1, 1, SLATE[1]);
+                    self.rect(center - half + 1, y, half, 1, ICE);
+                    self.rect(center + 1, y, half - 1, 1, 0x458fc6);
+                    self.rect(center - half + 1, y, 1 + half / 4, 1, SNOW);
+                    if half > 3 {
+                        self.dot(center, y, 0xd4f9ff);
+                        self.dot(center + half - 2, y, 0x2f6399);
+                    }
+                    if dy < 3 {
+                        self.rect(
+                            center - half,
+                            y,
+                            half * 2,
+                            1,
+                            [SLATE[2], ICE, SNOW][dy as usize],
+                        );
+                    }
+                }
+            }
+        }
+        for x in (1..w - 6).step_by(9) {
+            self.courses(x, h - 5 - x % 3, 6, &[SNOW, 0xd4f5ff, ICE]);
+        }
+    }
+}

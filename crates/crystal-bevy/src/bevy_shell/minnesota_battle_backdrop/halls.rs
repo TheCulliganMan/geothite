@@ -1,6 +1,8 @@
 //! The skyline sits behind the HUD. The venue's identifying detail crosses
 //! rows 32–44 where it remains visible between the two teams.
 
+mod league;
+
 use super::{HEIGHT, Ink, Scene, WIDTH};
 
 struct Court {
@@ -21,7 +23,10 @@ pub(super) fn paint(s: &mut Scene, map: &str, doubles: bool) -> bool {
         "MnBrainerdGym" => boathouse(s),
         "MnBemidjiGym" => conservatory(s),
         "MnDuluthGym" => rink(s),
-        _ => return false,
+        _ => {
+            let Some(court) = league::room(s, map) else { return false };
+            court
+        }
     };
     court.draw(s, doubles);
     true
@@ -58,9 +63,7 @@ impl Court {
 }
 
 fn post(s: &mut Scene, x: i32, y: i32, w: i32, h: i32, ink: Ink) {
-    for row in y..y + h {
-        s.span(x, row, w, ink);
-    }
+    s.post(x, y, w, h, ink);
 }
 
 fn clinic(s: &mut Scene) -> Court {

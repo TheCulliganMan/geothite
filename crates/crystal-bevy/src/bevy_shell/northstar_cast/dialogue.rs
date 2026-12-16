@@ -24,6 +24,35 @@ pub(in crate::bevy_shell) enum Reaction {
     Listening,
     Question,
     Emphasis,
+    Warm,
+    Concern,
+    Resolve,
+}
+
+impl Reaction {
+    fn for_page(text: &str, label: &str) -> Self {
+        let has = |words: &[&str]| {
+            text.split(|c: char| !c.is_alphabetic())
+                .any(|word| words.iter().any(|cue| word.eq_ignore_ascii_case(cue)))
+        };
+        if text.contains('?') {
+            Self::Question
+        } else if has(&["sorry", "hurt", "danger", "trapped", "worried", "shaking"]) {
+            Self::Concern
+        } else if has(&["thanks", "thank", "glad", "congratulations", "proud", "welcome"]) {
+            Self::Warm
+        } else if text.contains('!') {
+            Self::Emphasis
+        } else if label.ends_with("LostText") || text.contains("...") || text.contains('…') {
+            Self::Concern
+        } else if label.ends_with("WonText") || label.ends_with("GiftText") {
+            Self::Warm
+        } else if ["SeenText", "BeforeText", "RematchText"].iter().any(|end| label.ends_with(*end)) {
+            Self::Resolve
+        } else {
+            Self::Listening
+        }
+    }
 }
 
 // Bind the speaker to the authored cue. A mention of Tamarack by the aide
@@ -200,15 +229,9 @@ impl Illustration {
             .take(page + 1)
             .filter_map(|line| line.trim_start().split_once(':').map(|(who, _)| who))
             .last()?;
-        if let Some(&(speaker, id)) = portrait::CAST.iter().find(|(who, _)| *who == name) {
+        if let Some(&(speaker, id)) = portrait::CAST.iter().find(|(who, _)| who.eq_ignore_ascii_case(name.trim())) {
             let current = pages.split('\u{1e}').nth(page).unwrap_or_default();
-            let reaction = if current.contains('?') {
-                Reaction::Question
-            } else if current.contains('!') {
-                Reaction::Emphasis
-            } else {
-                Reaction::Listening
-            };
+            let reaction = Reaction::for_page(current, label);
             return Some(Self::Visitor(speaker, id, reaction));
         }
         match name {
@@ -226,6 +249,7 @@ impl Illustration {
     pub(in crate::bevy_shell) fn spawn(
         self,
         commands: &mut Commands,
+        snapshot: &RuntimeShellSnapshot,
         shell: &BevyRuntimeShell,
         art: &mut RenderedTilesetArt,
         images: &mut Assets<Image>,
@@ -269,16 +293,22 @@ impl Illustration {
                 species
             }
             Self::Visitor(name, id, reaction) => {
-                if let Ok(frame) = super::battle_frame(art, &shell.asset_root, id, images)
+                let map = &snapshot.overworld.map_name;
+                if let Some((place, actor, sprite, transform)) = &art.northstar_windows.visitor
+                    && actor == &self
+                    && place == map
+                    && images.contains(&sprite.image)
+                {
+                    commands.spawn(((sprite.clone(), *transform), SceneDialogMarker));
+                } else if let Ok(frame) = super::battle_frame(art, &shell.asset_root, id, images)
                     && let Some(source) = images.get(&frame.handle)
                     && let Some(pixels) = source.data.as_deref()
                     && pixels.len() == 56 * 56 * 4
                 {
-                    let card = portrait::card(name, reaction, pixels);
-                    commands.spawn((
-                        card.sprite(images, &mut None, 4., 20., 3.9),
-                        SceneDialogMarker,
-                    ));
+                    let card = portrait::card(snapshot, name, reaction, pixels);
+                    let (sprite, transform) = card.sprite(images, &mut None, 4., 20., 3.9);
+                    art.northstar_windows.visitor = Some((map.clone(), self, sprite.clone(), transform));
+                    commands.spawn(((sprite, transform), SceneDialogMarker));
                 }
                 name
             }

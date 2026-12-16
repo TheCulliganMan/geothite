@@ -29,6 +29,8 @@ impl Design {
             "mn_resident_clerk" | "mn_resident_receptionist" | "mn_resident_nurse" => Some(43),
             "mn_portrait_scientist" | "mn_resident_scientist" => Some(62),
             "mn_rival_reed" | "mn_trail_photographer" => Some(59),
+            "mn_resident_mom" | "mn_leader_sivren" if facing != Facing::Back => Some(74),
+            "mn_timekeeper" | "mn_resident_pokefan_m" if facing != Facing::Back => Some(58),
             _ => None,
         };
         if let Some(period) = period {
@@ -66,10 +68,12 @@ impl Design {
         match gesture {
             Gesture::Blink => {
                 let eyes = 6 + usize::from(self.small_frame());
+                let beard = matches!(self.mark, Mark::Beard | Mark::Mustache | Mark::Case);
                 if facing == Facing::Front {
-                    art.layer(4, eyes, &["lssssssS", "s##ss##s", "sss..sss"]);
+                    let cheeks = if beard { "..s..s.." } else { "sss..sss" };
+                    art.layer(4, eyes, &["lssssssS", "s##ss##s", cheeks]);
                 } else if facing == Facing::Profile {
-                    art.layer(5, eyes, &["ss", "##", "ss"]);
+                    art.layer(4, eyes, &["lsss", "s##s", ".ss"]);
                 }
             }
             Gesture::Reach | Gesture::Hold => {
@@ -201,6 +205,26 @@ fn activity(art: &mut Canvas, d: &Design, facing: Facing, high: bool) {
         }
     }
     match d.source {
+        "mn_resident_mom" | "mn_leader_sivren" => {
+            // Palm turns outward as it rises. The shoulders and chin stay put.
+            let x = if side { 0 } else { 12 };
+            if high {
+                art.layer(x, 7, &[".##", "#ll#", "#ss#", "#sS#", "#zc#", ".#C#"]);
+                if !side {
+                    art.layer(4, 6, &[".##..##.", "#ssllss#", "bsswwssb"]);
+                }
+            } else {
+                art.layer(x, 9, &[".##", "#ls#", "#sS#", "#zc#", ".##"]);
+            }
+        }
+        "mn_timekeeper" | "mn_resident_pokefan_m" => {
+            let x = if side { 2 } else { 4 };
+            let y = if high { 10 } else { 11 };
+            art.layer(x, y, &[".##a#", "#cswgls#", ".#CaCs#", "..###"]);
+            if high {
+                art.layer(x + 3, y, &["t", "m"]);
+            }
+        }
         "mn_resident_fisher" | "mn_portrait_fisher" | "mn_resident_fishing_guru" => {
             // The reel stays in the hand as the bamboo tip bends and lifts.
             if side {

@@ -21,6 +21,7 @@ pub(super) struct Windows {
     pub(super) active: bool,
     dialogue: Option<Handle<Image>>,
     speakers: std::collections::HashMap<&'static str, Handle<Image>>,
+    pub(super) visitor: Option<(String, super::northstar_cast::Illustration, Sprite, Transform)>,
     scenes: std::collections::HashMap<Scene, Handle<Image>>,
     advance: Option<Handle<Image>>,
     menu: Option<WindowFrameArt>,

@@ -81,6 +81,7 @@ impl Light {
 pub(super) struct Landscape<'a> {
     light: Light,
     farm: bool,
+    icefield: bool,
     width: usize,
     blocks: &'a [u16],
     layout: &'a [u8],
@@ -144,6 +145,10 @@ impl<'a> Landscape<'a> {
             stands,
             light,
             farm,
+            icefield: source.map.map_name == "MnRainyRiverIcefields"
+                && bank == "mn_winter_outdoor"
+                && tileset_collision_tokens(source.tileset, 0x3e)
+                    .is_some_and(|cells| cells.iter().all(|cell| cell == "ICE")),
             width: usize::from(source.map.attributes.width),
             blocks: &source.map.blocks,
             layout,
@@ -152,6 +157,9 @@ impl<'a> Landscape<'a> {
     }
 
     fn at(&self, block: u16, x: i32, y: i32) -> Surface {
+        if self.icefield && block == 0x3e {
+            return Surface::Ice;
+        }
         let offset = y.rem_euclid(4) * 4 + x.rem_euclid(4);
         self.layout
             .get(usize::from(block) * 16 + offset as usize)
@@ -182,6 +190,12 @@ impl<'a> Landscape<'a> {
         tile: &mut BattleTransitionTile,
     ) -> bool {
         let surface = self.surfaces[usize::from(glyph)];
+        if self.icefield && block == 0x3e {
+            let edges = Edges::around(|dx, dy| self.neighbour(x + dx, y + dy));
+            winter::river_ice(tile, x, y, edges);
+            tile.palette = self.light.illuminate(tile.palette);
+            return true;
+        }
         // Retain the exact phase and two-bit indices of water and flowers.
         if surface == Surface::Lake {
             tile.palette = self.light.illuminate(winter::WATER);

@@ -9,6 +9,7 @@ mod double_motion;
 mod boot_font;
 mod canoe_cast;
 mod canoe_motion;
+mod fishing_art;
 mod canoe_shore;
 mod capture_art;
 mod casino;
@@ -5124,6 +5125,7 @@ struct MagnetTrainPlayerFrames {
 
 #[derive(Resource, Default)]
 struct RenderedTilesetArt {
+    angler: fishing_art::Cache,
     battle_panels: battle_panel::BattlePanels,
     northstar_windows: northstar_window::Windows,
     portraits: menu_pokemon::Portraits,
@@ -6590,6 +6592,7 @@ pub fn run_bevy_shell(
             sync_visible_player_sprite.after(drain_unused_runtime_ticks),
         )
         .add_systems(Update, sync_visible_ledge_jump.after(render_playfield))
+        .add_systems(Update, northstar_gear::flight::animate.after(render_playfield))
         .add_systems(
             Update,
             (
@@ -6664,6 +6667,7 @@ pub fn run_bevy_shell(
             Update,
             apply_visible_battle_screen_offset.after(render_playfield),
         )
+        .add_systems(Update, northstar_battle_motion::animate.after(render_playfield))
         .add_systems(
             PostUpdate,
             (minnesota_field_ink::animate, canoe_motion::animate, minnesota_battle_backdrop::animate)

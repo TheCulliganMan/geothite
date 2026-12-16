@@ -2,6 +2,7 @@
 //! printer boundaries independent from the style of each graphical surface.
 
 mod art;
+mod champions;
 mod inventory;
 mod menus;
 mod storage;
@@ -13,7 +14,8 @@ use super::{
 
 pub(super) use art::{fullscreen, overlay};
 pub(super) use inventory::{connection, deposit, items, mailbox, notice};
-pub(super) use menus::{decorations, directory, hall_of_fame, player};
+pub(super) use champions::hall_of_fame;
+pub(super) use menus::{decorations, directory, player};
 pub(super) use storage::{Roster, boxes, roster};
 
 /// While the PC script is suspended its menu can stay in the snapshot. Its

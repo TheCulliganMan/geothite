@@ -14,7 +14,7 @@ const SPOKES: [(i32, i32); 16] = [
 ];
 
 impl Sprite {
-    pub(super) fn wind_pump(&mut self) {
+    pub(super) fn wind_pump(&mut self, morning: bool) {
         self.depth = TRIM;
         self.brace((14, 88), (36, 31), CEDAR);
         self.brace((57, 88), (36, 31), CEDAR);
@@ -41,8 +41,6 @@ impl Sprite {
                 self.dot(x, top + 1, paint[4]);
             }
         }
-        self.depth = EAVE;
-        self.vanes();
         self.depth = PORCH;
         for (x, y) in [(57, 71), (73, 71), (65, 55)] {
             self.straw_bale(x, y);
@@ -65,12 +63,36 @@ impl Sprite {
         for x in [3, 47, 62, 87, 94] {
             self.greenery(x, 94, 1);
         }
+        // Each sixteenth-turn repeats the same blade geometry. Keep only the
+        // pixels that change between the static drawing and a moving frame,
+        // including the trestle revealed behind the gaps between the sails.
+        self.depth = EAVE;
+        let bare = self.pixels.clone();
+        self.vanes(0);
+        let base = self.finish(morning, 0, bare.len());
+        for phase in 1..6 {
+            self.pixels.copy_from_slice(&bare);
+            self.vanes(phase);
+            let frame = self.finish(morning, 0, bare.len());
+            self.fixtures.rotor.push(
+                frame.into_iter().enumerate().filter_map(|(i, rgb)| {
+                    (rgb != base[i]).then_some((i as u16, rgb))
+                }).collect(),
+            );
+        }
+        self.pixels.copy_from_slice(&bare);
+        self.vanes(0);
     }
 
-    fn vanes(&mut self) {
+    fn vanes(&mut self, phase: i32) {
         let hub = (36, 31);
-        for (i, &(u, v)) in SPOKES.iter().enumerate() {
-            let (x, y) = SPOKES[(i + 1) % SPOKES.len()];
+        let (sin, cos) = (phase as f32 * std::f32::consts::TAU / 96.0).sin_cos();
+        let spokes = SPOKES.map(|(x, y)| {
+            let (x, y) = (x as f32, y as f32);
+            ((x * cos - y * sin).round() as i32, (x * sin + y * cos).round() as i32)
+        });
+        for (i, &(u, v)) in spokes.iter().enumerate() {
+            let (x, y) = spokes[(i + 1) % spokes.len()];
             let outer = (hub.0 + u, hub.1 + v);
             let next = (hub.0 + x, hub.1 + y);
             self.girder(hub, outer, LINE);
@@ -110,7 +132,7 @@ impl Sprite {
         );
     }
 
-    fn straw_bale(&mut self, x: i32, y: i32) {
+    pub(super) fn straw_bale(&mut self, x: i32, y: i32) {
         self.rect(x, y + 2, 19, 17, BEAM);
         self.rect(x + 2, y, 15, 20, BEAM);
         self.rect(x + 1, y + 3, 17, 14, BRASS);

@@ -1,6 +1,7 @@
 //! Northstar streets. Draw in building-local pixels, including the four-tile
 //! scroll margin. The same Sprite is sampled on either side of a connection.
 
+use super::nightlife::Fixtures;
 use super::plots::{Kind, Plot, facade_seed};
 
 mod backdrop;
@@ -73,21 +74,26 @@ struct Sprite {
     roof: Ramp,
     wall: Ramp,
     pixels: Vec<Ink>,
+    fixtures: Fixtures,
 }
 
 #[cfg(test)]
 pub(super) fn draw(plot: Plot, time: &str) -> Vec<[u8; 3]> {
-    render(plot, time, marais::front(plot), true, None)
+    render(plot, time, marais::front(plot), true, None).0
 }
 
-pub(super) fn on_street(plot: Plot, time: &str, street: &super::Street<'_>) -> Vec<[u8; 3]> {
+pub(super) fn on_street(
+    plot: Plot,
+    time: &str,
+    street: &super::Street<'_>,
+) -> (Vec<[u8; 3]>, Fixtures) {
     render(plot, time, marais::front(plot), true, Some(street))
 }
 
 #[cfg(feature = "voxel-view")]
 pub(super) fn waterfront(plot: Plot, time: &str) -> Option<Vec<[u8; 3]>> {
     let front = marais::front(plot)?;
-    Some(render(plot, time, Some(front), false, None))
+    Some(render(plot, time, Some(front), false, None).0)
 }
 
 fn render(
@@ -96,7 +102,7 @@ fn render(
     front: Option<marais::Front>,
     fixtures: bool,
     street: Option<&super::Street<'_>>,
-) -> Vec<[u8; 3]> {
+) -> (Vec<[u8; 3]>, Fixtures) {
     use Kind::*;
     let w = plot.width * 8;
     let h = plot.full_height;
@@ -107,6 +113,9 @@ fn render(
         SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight | WaterTower => (SLATE, STONE),
         FlourMill => (COPPER, BRICK),
         LogSled | WindPump => (BERRY, CEDAR),
+        Tractor | Paddock => (CLAY, IVORY),
+        PressureRidge | Crossing => (LAKE, STONE),
+        Granite | Portage | FallenCedar | ParkGate | HeadwatersPost => (PINE, CEDAR),
         Clinic => (BERRY, IVORY),
         Market => (LAKE, IVORY),
         Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
@@ -153,6 +162,7 @@ fn render(
         roof,
         wall,
         pixels: vec![CLEAR; (w * h) as usize],
+        fixtures: Fixtures::default(),
     };
     // Joined elevations and open vendor stalls carry their own background.
     // Every other classic facade leaves gaps for the surrounding ground.
@@ -166,9 +176,12 @@ fn render(
     if matches!(
         plot.kind,
         SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight | FlourMill
-            | WaterTower | LogSled | WindPump
+            | WaterTower | LogSled | WindPump | Tractor | Paddock | Granite | Portage
+            | FallenCedar | PressureRidge | Crossing | HeadwatersPost
     ) {
-        sprite.scenery(plot, street);
+        sprite.scenery(plot, street, morning);
+    } else if plot.kind == ParkGate {
+        sprite.park_gate(plot.x == 0);
     } else if let Some(front) = front {
         front.paint(&mut sprite, fixtures);
     } else if plot.kind == Stall {
@@ -185,11 +198,13 @@ fn render(
     if !edges.is_empty() {
         sprite.paving(&edges);
     }
-    sprite.finish(
+    sprite.fixtures.mask_glass(w, &sprite.pixels, LIT);
+    let pixels = sprite.finish(
         morning,
         (plot.crop * w) as usize,
         (plot.height * 8 * w) as usize,
-    )
+    );
+    (pixels, sprite.fixtures)
 }
 
 impl Sprite {
