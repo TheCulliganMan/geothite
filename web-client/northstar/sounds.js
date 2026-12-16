@@ -29,6 +29,7 @@ document.addEventListener('northstar-visibility', () => {
   delete frame.dataset.sound;
   document.querySelector('dialog[open]')?.close();
   if (target === 'routes') collection('music', 'MN · Routes');
+  else if (target === 'games') collection('music', 'MN · Minigames & Casino');
   else if (target === 'effects' && document.querySelector('[data-tab=effects]')) {
     collection('effects');
     const move = frame.dataset.move;

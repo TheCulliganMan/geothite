@@ -264,7 +264,15 @@ async function check(mobile) {
       await checkDefaultLoop(sounds, press, leader);
       if (!mobile) await checkGameMixes(sounds, press);
     }
-    assert.equal(songs.length, overture ? 90 : nightfall ? 84 : firstLight ? 83 : 80);
+    const games = songs.filter(t => t.group === 'MN · Minigames & Casino');
+    assert.equal(games.length, 30);
+    assert.equal(new Set(games.map(t => t.checksum)).size, games.length);
+    assert.ok(games.every(t => t.chart && t.loopStart > 0 && t.loopEnd === t.frames));
+    assert.equal(songs.length - games.length, overture ? 90 : nightfall ? 84 : firstLight ? 83 : 80);
+    await page.goto(new URL('/#sounds/games', base).href);
+    await sounds.locator('#row-MUSIC_MN_SLOTS').waitFor({ state: 'attached' });
+    await sounds.waitForFunction(() => document.querySelector('#filter').value === 'MN · Minigames & Casino');
+    assert.equal(await sounds.locator('.track').count(), games.length);
     assert.ok(songs.every(t => t.id.startsWith('MUSIC_MN_') &&
       (t.chart || (!overture && t.note === ''))));
     for (const [cue, name, loops] of [

@@ -1,6 +1,7 @@
 //! Handheld viewfinder, contact prints and assignments. A negative stores
 //! the exposure itself. Reopening an album cannot reroll a rare pose.
 use anyhow::Result;
+use crystal_assets::music_revisions::games;
 use crystal_core::input::GameButton;
 use crystal_core::northstar::weather::Region;
 use crystal_core::northstar::{Photo, day};
@@ -309,6 +310,11 @@ impl Camera {
 }
 
 impl Page for Camera {
+    fn music(&self) -> Option<&'static games::Game> {
+        matches!(self.view, View::Finder | View::Pan | View::Print(_))
+            .then_some(&games::VIEWFINDER)
+    }
+
     fn input(
         &mut self,
         shell: &mut BevyRuntimeShell,

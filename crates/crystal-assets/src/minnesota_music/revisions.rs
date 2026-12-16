@@ -1,4 +1,7 @@
-//! Update specific shipped recordings without changing the pack or its save identity.
+//! Play new and revised scores without changing the pack or its save identity.
+
+#[path = "games.rs"]
+pub mod games;
 
 use std::sync::OnceLock;
 
@@ -61,7 +64,7 @@ struct Revision {
 
 // Only compile a score when requested. The browser can poll the same request
 // for several frames while its worker renders and verifies the new PCM.
-static REVISIONS: [Revision; 4] = [
+static REVISIONS: [Revision; 5] = [
     Revision {
         tune: MinnesotaTune::HEADWATERS,
         shipped: Recording::new("1d12f7a1", 141_764, 1_417_639),
@@ -86,15 +89,22 @@ static REVISIONS: [Revision; 4] = [
         current: Recording::new("d3efece1", 94_509, 2_740_768),
         midi: OnceLock::new(),
     },
+    Revision {
+        tune: MinnesotaTune::LEGENDARY,
+        shipped: Recording::new("6ee3ddf9", 70_882, 1_151_832),
+        current: Recording::new("cd633625", 118_137, 2_480_868),
+        midi: OnceLock::new(),
+    },
 ];
 
-impl Revision {
-    fn encoded_score(&self) -> Result<&str> {
-        self.midi
-            .get_or_init(|| synth::encode_midi(&self.tune.program()?))
-            .as_deref()
-            .map_err(|error| anyhow!("compile revised {}: {error:#}", self.tune.id))
-    }
+fn encoded_score<'a>(
+    tune: &MinnesotaTune,
+    cache: &'a OnceLock<Result<String>>,
+) -> Result<&'a str> {
+    cache
+        .get_or_init(|| synth::encode_midi(&tune.program()?))
+        .as_deref()
+        .map_err(|error| anyhow!("compile {}: {error:#}", tune.id))
 }
 
 /// Select the score for playback, retaining the supplied program for custom recordings.
@@ -117,19 +127,19 @@ pub fn music_source(
     };
     Ok(revision
         .current
-        .source(revision.encoded_score()?.to_owned()))
+        .source(encoded_score(&revision.tune, &revision.midi)?.to_owned()))
 }
 
-/// Return the trainer battle replacements for a listening copy of an installed pack.
+/// Return new game music and battle replacements for Sound Explorer.
 /// Keep the original assets intact so their metadata still identifies the source edition.
 ///
 /// # Errors
 /// Returns an error if a selected score cannot be compiled or encoded.
 #[cfg(feature = "pack-authoring")]
-pub fn trainer_recordings(
+pub fn listening_recordings(
     assets: &[crate::ModpackAudioAsset],
 ) -> Result<Vec<crate::ModpackAudioAsset>> {
-    let mut result = Vec::new();
+    let mut result = games::additional_recordings(assets)?;
     for revision in &REVISIONS {
         if revision.tune.id == MinnesotaTune::HEADWATERS.id {
             continue;
@@ -156,7 +166,7 @@ pub fn trainer_recordings(
         let Some(program) = updated.midi_program.as_mut() else {
             continue;
         };
-        program.midi_base64 = revision.encoded_score()?.to_owned();
+        program.midi_base64 = encoded_score(&revision.tune, &revision.midi)?.to_owned();
         let current = revision.current;
         updated.payload_hash = Some(current.hash.to_owned());
         updated.pcm_frame_count = Some(current.frames);

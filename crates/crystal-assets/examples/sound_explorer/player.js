@@ -578,6 +578,8 @@ if(requested) {
   collection('effects');
 } else if(location.hash==='#routes' && music.some(t=>t.group==='MN · Routes')) {
   collection('music','MN · Routes');
+} else if(location.hash==='#games' && music.some(t=>t.group==='MN · Minigames & Casino')) {
+  collection('music','MN · Minigames & Casino');
 } else {
   collection(music[0]?.chart?'music':'cries');
 }

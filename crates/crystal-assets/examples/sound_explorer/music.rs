@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, ensure};
+use crystal_assets::music_revisions::games;
 use crystal_assets::{GameDataSet, MinnesotaTune, ModpackAudioKind, northstar_score};
 use serde_json::{Value, json};
 
@@ -127,7 +128,7 @@ const SCENES: &[catalog::Track] = &[
         title: "The River Runs Both Ways",
         place: "Legendary battle",
         section: "MN · Battles",
-        note: "The fiddle line tumbles down the falls, disappears into the bass, then surges back upstream in reverse.",
+        note: "Four notes drop from B to D. The second guitar takes them under a high, held note. Listen for the bass playing the drop before the whole band climbs back upstream.",
     },
     catalog::Track {
         cue: northstar_score::LONG_WAY_HOME,
@@ -265,6 +266,10 @@ pub(super) fn entries(data: &GameDataSet) -> Result<Vec<Value>> {
             continue;
         }
         ensure!(seen.insert(id), "duplicate music ID {id}");
+        if games::find(id).is_some() {
+            // A pack can supply its own performance. List it once in game order.
+            continue;
+        }
         let track = tracks().enumerate().find(|(_, t)| t.cue.id == id);
         if !in_northstar(
             id,
@@ -308,7 +313,19 @@ pub(super) fn entries(data: &GameDataSet) -> Result<Vec<Value>> {
     }
     ensure!(!music.is_empty(), "no Northstar music in this pack");
     music.sort_unstable_by_key(|(key, _)| *key);
-    Ok(music.into_iter().map(|(_, entry)| entry).collect())
+    let mut album: Vec<_> = music.into_iter().map(|(_, entry)| entry).collect();
+    album.extend(games::ALL.iter().map(|game| {
+        json!({
+            "id": game.tune.id,
+            "kind": "music",
+            "name": game.title,
+            "group": "MN · Minigames & Casino",
+            "place": game.place,
+            "note": game.note,
+            "locations": [],
+        })
+    }));
+    Ok(album)
 }
 
 // Story scenes, battles, travel and victories are selected at runtime, without map credits.

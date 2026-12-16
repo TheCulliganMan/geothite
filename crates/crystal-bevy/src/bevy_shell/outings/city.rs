@@ -5,6 +5,7 @@ mod stage;
 mod street;
 
 use anyhow::Result;
+use crystal_assets::music_revisions::games;
 use crystal_core::input::GameButton;
 use crystal_core::northstar::{day, weather::Sky};
 use crystal_core::state::GameState;
@@ -176,6 +177,10 @@ impl Town {
 }
 
 impl Page for Town {
+    fn music(&self) -> Option<&'static games::Game> {
+        matches!(self.mode, Mode::Stage(_)).then_some(&games::TOWN_STAGE)
+    }
+
     fn input(
         &mut self,
         shell: &mut BevyRuntimeShell,

@@ -44,6 +44,34 @@ film score once. Search for **Reed** to hear
 | Healing machine | Right as Rain |
 | Credits and final card | Long Way Home, then Leave the Porch Light On |
 
+In **The River Runs Both Ways**, listen for B, A, F sharp and D. The lower
+guitar picks up that fall under a sustained high line. When the bass gets
+the tune, the guitars leave space for it. On the way back up, the four
+notes run in reverse. The legendary theme stays in **MN · Battles**.
+
+## Minigames & Casino
+
+Choose **Music → MN · Minigames & Casino**, open `/#sounds/games` on the
+website or add `#games` to the offline player’s address. Search by game
+name to find a track. **Play category** follows the three Minneapolis
+floors, the State Fair, the quiz pavilion, outings and the museums.
+
+| Games | Listen for |
+| --- | --- |
+| Starlight Casino | Three reel stops in **Three in a Row**, the late entrance in **Soft Seventeen**, roulette in waltz time and the seven-note Lucky Dice phrase. |
+| Aurora Casino | The Card Flip figure turns upside down. Draw Poker swings, Baccarat counts to five and High Low gives its leap to the bass. |
+| Midway Arcade | The repeated notes in **Hold That Note**, cascading chords in **Chain Reaction**, a shot between flippers in **Bank Shot** and the falling **Three Bells**. |
+| State Fair and St. Paul | Corn Roast, Hay Slide, Giant Wheel, Ring Toss, the three stamp games, the Grandstand show and the 4-H quiz each have a tune. |
+| Outings | Try the kitchen, Fetch, petting, the camera and the town stage. The ice hut has its own music. The derby keeps the fishing tune through the result. |
+| Museums | Compare the wheel moving against the beat in **Turning the Mill** with the two river levels in **Tracing the River**. |
+
+The original room music plays in the casino lobby. Replay a game to stay
+in its loop. Leaving the game brings back the room or the station you had
+tuned on that map. These cues work with the existing Minnesota pack and
+leave its save identity intact.
+
+## Exploring the score
+
 Choose **MN · Routes** for all twenty roads in number order.
 Try **Up Past the Orchard** on Route 1, **Along the Fence Line** on Route 2
 and **Last Light on the Steps** on the League approach.
@@ -109,8 +137,8 @@ Older packs keep their original cue choices.
 The two horns trade the melody on Routes 1, 2, 6, 7, 9 and 15. The other
 new arrangements cover Winona, its river mouth, prairie towns, Lake Street,
 the fair, the grain elevator, homes, kitchens and clinics. The map assignments
-stay the same. The player and Explorer recognize the three shipped trainer
-recordings by their exact PCM and loop metadata and use the current scores
+stay the same. The player and Explorer recognize the three trainer battles
+and the legendary battle by their exact PCM and loop metadata and use the current scores
 without rewriting the pack. For other recordings that differ from the
 written score, the Explorer omits the chart, parts and listening notes.
 
@@ -123,7 +151,8 @@ target/debug/pack_northstar_harbor --overture "$HALLS" "$HOSTED_HALLS" "$RAW" "$
 target/debug/examples/sound_explorer --linked "$RAW" "$LISTEN/Music and Cry Explorer.html"
 ```
 
-The linked edition has 90 songs, 360 isolated parts, 225 cries and 176 effects.
+With the 30 game themes, the linked Overture edition has 120 songs,
+480 isolated parts, 225 cries and 176 effects.
 Keep the HTML and its Recordings directory together. Use a client built with
 the Overture trainer routing and save migration.
 

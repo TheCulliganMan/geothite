@@ -307,7 +307,7 @@ function openFrame(section, choice, mode, dexEffects) {
     frame.toggleAttribute('data-dex-effects', dexEffects);
     frame.toggleAttribute('data-from-guide', !!history.state?.fromGuide);
     frame.dataset.move = dexEffects && /^[A-Z0-9_]+$/.test(mode) ? mode : '';
-    frame.dataset.sound = /^(routes|effects|[A-Z0-9_]+)$/.test(choice) ? choice : '';
+    frame.dataset.sound = /^(routes|games|effects|[A-Z0-9_]+)$/.test(choice) ? choice : '';
   }
   if (loaded) {
     activate(frame, true);

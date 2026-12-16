@@ -197,6 +197,17 @@ impl Tune {
         wave: 3,
     };
 
+    /// The River Runs Both Ways • Legendary battles.
+    pub const LEGENDARY: Self = Self {
+        map: "",
+        id: "MUSIC_MN_LEGENDARY",
+        score: include_str!("legendary.score"),
+        frames_per_tick: 5,
+        lead_duty: 2,
+        answer_duty: 1,
+        wave: 3,
+    };
+
     /// Compile the four parts with their pickup, loop or timed release.
     ///
     /// # Errors

@@ -125,15 +125,7 @@ pub const NO_GROUND_GIVEN: MinnesotaTune = MinnesotaTune {
 };
 
 /// The River Runs Both Ways • Legendary battle.
-pub const LEGENDARY: MinnesotaTune = MinnesotaTune {
-    map: "",
-    id: "MUSIC_MN_LEGENDARY",
-    score: include_str!("legendary.score"),
-    frames_per_tick: 6,
-    lead_duty: 2,
-    answer_duty: 2,
-    wave: 3,
-};
+pub const LEGENDARY: MinnesotaTune = MinnesotaTune::LEGENDARY;
 
 /// Long Way Home • End credits.
 pub const LONG_WAY_HOME: MinnesotaTune = MinnesotaTune {

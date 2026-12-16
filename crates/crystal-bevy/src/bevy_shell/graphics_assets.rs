@@ -1103,6 +1103,12 @@ fn source_for_visible_audio_command(
     runtime: &CrystalRuntime,
     command: &BevyAudioCommand,
 ) -> Result<AudioProgramSource> {
+    if command.kind == ModpackAudioKind::Music
+        && let Some(game) = crystal_assets::music_revisions::games::find(&command.audio_id)
+        && runtime.audio().program(AudioKind::Music, &command.audio_id).is_none()
+    {
+        return game.source();
+    }
     let program=match command.kind {
         ModpackAudioKind::Music=>runtime.audio().require_music(&command.audio_id)?,
         ModpackAudioKind::SoundEffect=>runtime.audio().require_sound_effect(&command.audio_id)?,

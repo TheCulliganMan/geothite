@@ -3,6 +3,7 @@
 use std::fmt::Write;
 
 use anyhow::{Context, Result, ensure};
+use crystal_assets::music_revisions::games;
 use crystal_assets::{MinnesotaTune, ModpackAudioAsset};
 use crystal_audio::synth::{self, SynthContext};
 use serde_json::{Value, json};
@@ -12,6 +13,7 @@ use crate::{catalog, music};
 pub(super) fn matching(asset: &ModpackAudioAsset) -> Result<Option<MinnesotaTune>> {
     let Some(tune) = music::tracks()
         .map(|t| t.cue)
+        .chain(games::ALL.iter().map(|game| game.tune))
         .chain(catalog::other_themes())
         .find(|t| t.id == asset.id)
     else {
@@ -165,6 +167,7 @@ pub(super) fn chart(tune: &MinnesotaTune) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use anyhow::{Context, Result};
+    use crystal_assets::music_revisions::games;
     use crystal_assets::MinnesotaTune;
     use crystal_audio::synth;
 
@@ -263,6 +266,7 @@ mod tests {
     fn every_score_page_follows_the_four_channel_clock() -> Result<()> {
         for tune in music::tracks()
             .map(|track| track.cue)
+            .chain(games::ALL.iter().map(|game| game.tune))
             .chain(catalog::other_themes())
         {
             let program = tune.program()?;

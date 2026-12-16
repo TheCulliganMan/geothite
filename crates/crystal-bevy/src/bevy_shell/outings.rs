@@ -15,6 +15,7 @@ mod trailhead;
 pub(super) use city::street_shift;
 
 use anyhow::Result;
+use crystal_assets::music_revisions::games;
 use crystal_core::input::GameButton;
 use crystal_core::northstar::weather::Sky;
 
@@ -79,6 +80,10 @@ fn cycle(i: usize, n: usize, backwards: bool) -> usize {
 /// The page borrows the authoritative session for every operation. In
 /// particular the album, shop and camp never maintain separate wallets.
 trait Page: Send + Sync {
+    fn music(&self) -> Option<&'static games::Game> {
+        None
+    }
+
     fn input(
         &mut self,
         shell: &mut BevyRuntimeShell,
@@ -207,6 +212,10 @@ pub(super) fn open(shell: &mut BevyRuntimeShell) -> Result<()> {
 }
 
 impl Session {
+    pub(super) fn music(&self) -> Option<&'static games::Game> {
+        self.page.as_ref()?.music()
+    }
+
     fn show(&self, shell: &BevyRuntimeShell, paint: bool) -> Canvas {
         let mut c = Canvas::new(paint);
         if let Some(page) = &self.page {

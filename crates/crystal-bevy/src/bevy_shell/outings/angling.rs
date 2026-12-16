@@ -11,6 +11,7 @@ mod water;
 pub(in crate::bevy_shell) use tests::{field_guide, previews};
 
 use anyhow::Result;
+use crystal_assets::music_revisions::games;
 use crystal_core::input::GameButton;
 
 use super::super::{BevyRuntimeShell, angler_capture_blocker, land_visible_angler_catch};
@@ -285,6 +286,19 @@ impl Fishing {
 }
 
 impl Page for Fishing {
+    fn music(&self) -> Option<&'static games::Game> {
+        // Keep the cast, result card and derby on one continuous loop.
+        let water = self
+            .line
+            .as_ref()
+            .map(|line| line.water)
+            .or(self.site.as_ref().ok().copied());
+        Some(match water {
+            Some(water::Habitat::Ice) => &games::ICE_FISHING,
+            _ => &games::FISHING,
+        })
+    }
+
     fn input(
         &mut self,
         shell: &mut BevyRuntimeShell,

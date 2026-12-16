@@ -103,7 +103,7 @@ fn export(
     let mut ids = BTreeSet::new();
     let mut recordings = Vec::with_capacity(catalog.len());
     let mut charts = Vec::new();
-    let revised = crystal_assets::music_revisions::trainer_recordings(assets)?;
+    let revised = crystal_assets::music_revisions::listening_recordings(assets)?;
     for item in &mut *catalog {
         let id = item["id"].as_str().context("missing audio ID")?;
         ensure!(

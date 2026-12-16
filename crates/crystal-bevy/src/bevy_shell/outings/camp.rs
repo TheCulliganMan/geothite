@@ -5,6 +5,7 @@ pub(in crate::bevy_shell) mod habits;
 mod lakeside;
 
 use anyhow::Result;
+use crystal_assets::music_revisions::games as music;
 use crystal_core::input::GameButton;
 use crystal_core::models::pokemon::Pokemon;
 use crystal_core::northstar::{Memories, day, partner_id};
@@ -91,6 +92,15 @@ impl Camp {
 }
 
 impl Page for Camp {
+    fn music(&self) -> Option<&'static music::Game> {
+        match &self.mode {
+            Mode::Kitchen(_) => Some(&music::CAMP_KITCHEN),
+            Mode::Pet { .. } => Some(&music::PETTING),
+            Mode::Play(_) => Some(&music::FETCH),
+            Mode::Close | Mode::Shore => None,
+        }
+    }
+
     fn input(
         &mut self,
         shell: &mut BevyRuntimeShell,

@@ -708,6 +708,9 @@ fn harbor_preserves_wilds_and_matches_the_explorer() -> Result<()> {
     // Compare the complete program, PCM hash, frame count and loop points.
     let mut checked = BTreeSet::new();
     let mut originals = Vec::new();
+    // The historical pack stays intact. Compare its revised legendary
+    // performance with the same score that the player and Explorer hear.
+    let revisions = crystal_assets::music_revisions::listening_recordings(&data.audio)?;
     for asset in &data.audio {
         if asset.id.starts_with("MUSIC_MN_") || active.contains(asset.id.as_str()) {
             let scene = northstar_score::LOOPS
@@ -716,7 +719,8 @@ fn harbor_preserves_wilds_and_matches_the_explorer() -> Result<()> {
                 .find(|tune| tune.id == asset.id);
             if let Some(tune) = scene {
                 assert!(ice_out);
-                check_scene_audio(asset, tune)?;
+                let audible = revisions.iter().find(|a| a.id == asset.id).unwrap_or(asset);
+                check_scene_audio(audible, tune)?;
                 if tune.id == northstar_score::HEAL.id {
                     let old = parent
                         .data()

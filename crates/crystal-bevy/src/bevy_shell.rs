@@ -33,6 +33,7 @@ mod keepsakes_tactics;
 mod keyboard_bindings;
 mod menu_pokemon;
 mod minnesota_atlas_routes;
+mod minigame_music;
 mod minnesota_badges;
 mod minnesota_battle;
 mod minnesota_battle_backdrop;

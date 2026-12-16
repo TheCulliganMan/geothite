@@ -31,6 +31,7 @@ mod trim;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use crystal_assets::music_revisions::games;
 use crystal_core::input::GameButton;
 use crystal_core::northstar;
 use crystal_core::systems::special_routines::GAME_CORNER_MAX_COINS;
@@ -63,6 +64,33 @@ pub(super) fn active(shell: &BevyRuntimeShell) -> bool {
     shell.casino.is_some()
         || ((shell.visible_slot_machine.is_some() || shell.visible_card_flip.is_some())
             && in_corner(shell))
+}
+
+// Slots and Card Flip have their own legacy screens, including when entered
+// directly from a stool. The lobby, rules and prize desk keep the room music.
+pub(super) fn music(shell: &BevyRuntimeShell) -> Option<&'static games::Game> {
+    if !in_corner(shell) {
+        return None;
+    }
+    if shell.visible_slot_machine.is_some() {
+        return Some(&games::SLOTS);
+    }
+    if shell.visible_card_flip.is_some() {
+        return Some(&games::CARD_FLIP);
+    }
+    Some(match &shell.casino.as_ref()?.table {
+        Table::Lobby(_) => return None,
+        Table::Blackjack(_) => &games::BLACKJACK,
+        Table::Roulette(_) => &games::ROULETTE,
+        Table::Dice(_) => &games::LUCKY_DICE,
+        Table::Poker(_) => &games::DRAW_POKER,
+        Table::Baccarat(_) => &games::BACCARAT,
+        Table::HighLow(_) => &games::HIGH_LOW,
+        Table::LoobitLock(_) => &games::LOOBIT_LOCK,
+        Table::PartyRush(_) => &games::PARTY_RUSH,
+        Table::Pinball(_) => &games::PINBALL,
+        Table::Pachinko(_) => &games::PACHINKO,
+    })
 }
 
 pub(super) fn flippers_active(shell: &BevyRuntimeShell) -> bool {

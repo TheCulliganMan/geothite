@@ -2921,6 +2921,8 @@ fn scripted_character_music(shell: &BevyRuntimeShell) -> Option<&'static str> {
 }
 
 fn queue_visible_current_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    use crystal_assets::music_revisions::games;
+
     if runtime_shell.pokegear_menu_open && runtime_shell.pokegear_page == PokegearPage::Radio {
         return Ok(());
     }
@@ -2941,23 +2943,44 @@ fn queue_visible_current_music(runtime_shell: &mut BevyRuntimeShell) -> Result<(
     if runtime_shell.shell.has_active_battle() || runtime_shell.shell.has_pending_music_fade() {
         return Ok(());
     }
+    let game = minigame_music::current(runtime_shell);
+    let active = runtime_shell.active_music.as_deref();
+    if game.is_some_and(|game| active == Some(game.tune.id)) {
+        return Ok(());
+    }
     if let Some((origin_map, radio_music)) = runtime_shell.active_pokegear_radio.as_ref() {
-        let snapshot = runtime_shell.shell.snapshot()?;
-        if snapshot.overworld.map_name == *origin_map
-            && runtime_shell.active_music.as_deref() == Some(radio_music.as_str())
+        let leaving_game = active.and_then(games::find).is_some();
+        // A game can temporarily interrupt a tuned station on the same map.
+        if runtime_shell.shell.current_map_name() != origin_map.as_str()
+            || (!leaving_game && active != Some(radio_music.as_str()))
         {
+            runtime_shell.active_pokegear_radio = None;
+        } else if game.is_none() && !leaving_game {
             return Ok(());
         }
-        runtime_shell.active_pokegear_radio = None;
     }
-    let current =
-        scripted_character_music(runtime_shell).or_else(|| runtime_shell.shell.current_music_id());
-    if runtime_shell.active_music.as_deref() == current {
+    let current = game
+        .map(|game| game.tune.id)
+        .or_else(|| {
+            runtime_shell
+                .active_pokegear_radio
+                .as_ref()
+                .map(|(_, id)| id.as_str())
+        })
+        .or_else(|| scripted_character_music(runtime_shell))
+        .or_else(|| runtime_shell.shell.current_music_id());
+    if active == current {
         return Ok(());
     }
 
+    let current = current.map(str::to_owned);
     let state_checksum = runtime_shell.shell.state_checksum()?;
-    let Some(music_id) = current.map(str::to_owned) else {
+    // A fast exit can overtake an asynchronous decode. Discard just the
+    // superseded music, keeping the cabinet's final sound effect queued.
+    if game.is_some() || active.and_then(games::find).is_some() {
+        clear_pending_music_commands(&mut runtime_shell.pending_audio);
+    }
+    let Some(music_id) = current else {
         stop_visible_music_with_checksum(runtime_shell, "audio:music:stop", &state_checksum)?;
         return Ok(());
     };
@@ -2974,16 +2997,19 @@ fn queue_visible_current_music(runtime_shell: &mut BevyRuntimeShell) -> Result<(
         return Ok(());
     }
 
-    let playback = runtime_shell
-        .shell
-        .runtime()
-        .audio()
-        .require_playback_entry(AudioKind::Music, &music_id)?;
-    let mode = playback.mode;
-    let looped = matches!(
-        playback.loop_policy,
-        crate::assets::ModpackAudioLoopPolicy::Loop
-    );
+    let catalog = runtime_shell.shell.runtime().audio();
+    let (mode, looped) = if game.is_some()
+        && catalog.playback_entry(AudioKind::Music, &music_id).is_none()
+    {
+        (ModpackAudioPlaybackMode::RawPcm, true)
+    } else {
+        let playback = catalog.require_playback_entry(AudioKind::Music, &music_id)?;
+        let looped = matches!(
+            playback.loop_policy,
+            crate::assets::ModpackAudioLoopPolicy::Loop
+        );
+        (playback.mode, looped)
+    };
     enqueue_bevy_audio_command(
         &mut runtime_shell.pending_audio,
         BevyAudioCommand {

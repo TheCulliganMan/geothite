@@ -21,13 +21,29 @@ pub(super) fn install(
     loop_start: Option<usize>,
 ) -> Result<u32> {
     let hash = pcm_hash(pcm);
+    let asset = midi_asset(id, program, format!("{hash:08x}"), pcm.len() / 2, loop_start)?;
+    if let Some(existing) = pack.data.audio.iter_mut().find(|a| a.id == id) {
+        ensure!(existing.kind == asset.kind, "audio kind conflict for {id}");
+        *existing = asset;
+    } else {
+        pack.data.audio.push(asset);
+    }
+    Ok(hash)
+}
+
+pub(super) fn midi_asset(
+    id: &str,
+    program: &Program,
+    payload_hash: String,
+    frames: usize,
+    loop_start: Option<usize>,
+) -> Result<ModpackAudioAsset> {
     let (directory, kind) = if id.starts_with("MUSIC_MN_") {
         ("music", ModpackAudioKind::Music)
     } else {
         ensure!(loop_start.is_none(), "unexpected loop on {id}");
         ("cries", ModpackAudioKind::Cry)
     };
-    let frames = pcm.len() / 2;
     let asset = ModpackAudioAsset {
         id: id.into(),
         path: format!("audio/{directory}/{id}.mid"),
@@ -40,7 +56,7 @@ pub(super) fn install(
             bits_per_sample: 16,
         }),
         pcm_frame_count: Some(frames),
-        payload_hash: Some(format!("{hash:08x}")),
+        payload_hash: Some(payload_hash),
         loop_start_sample: loop_start,
         loop_end_sample: loop_start.map(|_| frames),
         midi_program: Some(ModpackMidiAudioProgram {
@@ -49,13 +65,7 @@ pub(super) fn install(
         }),
     };
     asset.validate()?;
-    if let Some(existing) = pack.data.audio.iter_mut().find(|a| a.id == id) {
-        ensure!(existing.kind == kind, "audio kind conflict for {id}");
-        *existing = asset;
-    } else {
-        pack.data.audio.push(asset);
-    }
-    Ok(hash)
+    Ok(asset)
 }
 
 pub(super) fn finish(mut pack: CompiledGamePack) -> Result<CompiledGamePack> {

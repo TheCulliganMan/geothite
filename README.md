@@ -61,6 +61,9 @@ The opening film, title, character editor and Professor Tamarack each have
 their own track. Find Reed under **Second Guess** and **Dare You Twice**.
 Open `/#sounds/routes` to hear all 20 routes in order. Choose **Score**
 to follow the melody, harmony, bass and percussion separately.
+Open `/#sounds/games` for **MN · Minigames & Casino**. The collection starts
+with all twelve games on the three Minneapolis floors. Search for a game by
+name or choose **Play category** to continue through the fair and outings.
 
 **Create a player** in Minnesota by choosing **New Game**. Use Up and Down
 to move through Body, Face, Wear and Gear. Use Left and Right to change a
