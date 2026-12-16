@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use super::design::{self, Ink, Motif};
 use super::{choreography, motifs};
-use crate::{GameDataSet, minnesota_signature_animations};
+use crate::{GameDataSet, ModpackAudioKind, minnesota_signature_animations};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Picture(pub(super) Motif, pub(super) Ink);
@@ -65,10 +65,17 @@ pub(crate) fn install(data: &mut GameDataSet, files: &mut BTreeMap<String, Vec<u
             design.motion.hits_foe() == (mov.power > 0),
             "incorrect contact target for {id}"
         );
-        for cue in [design.cast, design.impact] {
+        for (phase, cue) in [("cast", design.cast), ("impact", design.impact)] {
             ensure!(
-                data.audio.iter().any(|asset| asset.id == cue),
-                "missing cue {cue} for {id}"
+                data.audio.iter().any(|asset| {
+                    asset.id == cue
+                        && asset.kind == ModpackAudioKind::SoundEffect
+                        && asset.sfx_priority.is_some()
+                        && asset.pcm_frame_count.is_some_and(|frames| frames > 0)
+                        && asset.loop_start_sample.is_none()
+                        && asset.loop_end_sample.is_none()
+                }),
+                "{id} needs a playable one-shot {phase} sound effect {cue}"
             );
         }
         let program = choreography::program(&design, &mut bank);

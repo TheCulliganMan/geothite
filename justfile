@@ -1,9 +1,34 @@
 # Desktop commands select the current host. Products remain ignored.
 set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
+python := if os() == "windows" { "py -3" } else { "python3" }
 
 # Build fresh, pinned source content and publish only after verification.
 crystalpack:
     {{if os() == "windows" { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/build-crystalpack.ps1" } else { "bash tools/build-crystalpack.sh" }}}
+
+# Type-check game, 2d, core, runtime, net, assets, authoring, audio, voxel, tui or server.
+code component="game":
+    {{python}} -B tools/iterate.py check '{{component}}'
+
+# Compile a single component with the same features as the editor check.
+compile component="game":
+    {{python}} -B tools/iterate.py build '{{component}}'
+
+# Build raw 2D renderer, audio or browser (both) WASM for local iteration.
+web-build component="renderer":
+    {{python}} -B tools/web_build.py build '{{component}}'
+
+# Refresh just a JS/WASM pair in a prepared local 2D preview, keeping packs and server.
+web-refresh directory component="renderer":
+    {{python}} -B tools/web_build.py build '{{component}}' --preview '{{directory}}'
+
+# Build and package just the selected release component into target/web-dist.
+web-package component="renderer":
+    {{python}} -B tools/web_build.py package '{{component}}'
+
+# Package an extracted Northstar workflow artifact without running Cargo.
+web-repack artifact component="renderer":
+    {{python}} -B tools/web_build.py package '{{component}}' --from-artifact '{{artifact}}'
 
 # Build, validate and install the native desktop app. Preserves saves.
 desktop pack="content-packs/core-modular.crystalpack":
@@ -120,8 +145,8 @@ render-reuse map x y output binary="target/agent-iteration/debug/examples/render
 # Partial builds retain Cargo's freshness checks. Reuse the SAME agent cache,
 # profile and feature set across iterations; changing them can rebuild dependencies.
 # Cargo recompiles changed crates and affected dependents, not individual Rust files.
-# These recipes preserve the workspace profile (incremental=false) to avoid silently
-# invalidating existing caches. Opt in with CARGO_INCREMENTAL=1 for your own cache.
+# Dev and test profiles already retain incremental game-code caches. Use an
+# explicit target when concurrent agents need separate build directories.
 
 # Type-check only the selected library, without linking. Extra Cargo flags follow.
 [positional-arguments]

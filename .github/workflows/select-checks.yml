@@ -1,0 +1,44 @@
+name: Select regression checks
+on:
+  workflow_call:
+    outputs:
+      skip_builds:
+        value: ${{ jobs.changes.outputs.skip_builds }}
+      skip_browser:
+        value: ${{ jobs.changes.outputs.skip_browser }}
+permissions:
+  contents: read
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      skip_builds: ${{ steps.select.outputs.skip_builds }}
+      skip_browser: ${{ steps.select.outputs.skip_browser }}
+    steps:
+      # Compare the actual push or PR merge tree without checking out the artwork.
+      # Only a complete, unambiguous file list may suppress a job. This keeps
+      # full coverage on force pushes, renamed files, API failures and large diffs.
+      - id: select
+        if: ${{ !github.event.forced }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE" =~ ^[0-9a-f]{40}$ && ! "$BASE" =~ ^0+$ ]] || exit 0
+          gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$GITHUB_SHA" > changes.json || exit 0
+          # The comparison endpoint returns at most 300 file records.
+          jq -r --arg base "$BASE" '
+            def prose: . == "README.md" or (startswith("docs/") and endswith(".md"));
+            def browser:
+              . == "package.json" or . == "package-lock.json" or
+              (startswith("web-client/") and
+               (endswith(".html") or endswith(".css") or endswith(".js") or endswith(".mjs")));
+            if .merge_base_commit.sha != $base or .status != "ahead" or
+               (.files | type) != "array" or (.files | length) == 0 or (.files | length) >= 300 or
+               any(.files[]; .status != "added" and .status != "modified" and .status != "removed")
+            then empty
+            elif all(.files[].filename; prose) then "skip_builds=true", "skip_browser=true"
+            elif all(.files[].filename; prose or browser) then "skip_builds=true"
+            else empty end
+          ' changes.json >> "$GITHUB_OUTPUT" || exit 0

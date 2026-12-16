@@ -17,6 +17,9 @@ members = [
     "crates/crystal-web-server",
     "crates/offset-allocator",
 ]
+# A plain build is the local graphical game. Selecting every member also
+# unifies authoring features and links every pack tool and unrelated client.
+default-members = ["crates/crystal-bevy"]
 resolver = "3"
 
 [patch.crates-io]
@@ -80,17 +83,11 @@ opt-level = 3
 [profile.web-release.package.sha2]
 opt-level = 3
 
-# Bevy's default dev profile (opt-level 0) makes the renderer and ECS spend
-# most of their time in bounds checks and unoptimized scheduling code.  That
-# is useful for tiny crates, but it makes ordinary `cargo run` look like the
-# game is running at a few frames per second. Keep line-table symbols
-# while giving the playable shell a modest optimization
-# level; release still uses the fully optimized profile above.
+# Recompile edited game code with light optimization and source locations.
+# Leave the expensive engine dependencies at their playable settings below.
 [profile.dev]
-opt-level = 2
+opt-level = 1
 debug = 1
-# Reuse unchanged game code when iterating instead of optimizing the entire
-# renderer and asset catalog again after every source edit.
 incremental = true
 
 # Pack authoring and decoding do not run in the frame loop. Optimizing this
@@ -104,13 +101,11 @@ opt-level = 0
 opt-level = 2
 incremental = false
 
-# The shell is a real-time Bevy application.  Optimizing only workspace
-# crates leaves Bevy/ECS/render dependencies at opt-level 0, which can turn a
-# normal `cargo run` into a multi-second frame loop on an otherwise idle Mac.
-# Keep debug symbols, but optimize the dependency graph
-# that executes every frame as well.
+# Keep Bevy and other third-party code optimized. Omit their debug records
+# from every edit/link cycle. Game crates keep their own line information.
 [profile.dev.package."*"]
 opt-level = 2
+debug = 0
 
 # Tests need short edit/compile cycles, not optimized copies of every game
 # crate. Keep the engine dependency settings inherited from dev so tests and
@@ -122,7 +117,7 @@ incremental = true
 # Browser iteration should retain the responsive renderer settings from `dev`,
 # without paying the release profile's whole-program ThinLTO and single
 # codegen-unit cost. `debug = 0` also keeps the generated Wasm small enough
-# for quick local reloads; use `--release` for distributable builds.
+# for quick local reloads. Use web-release for browser distribution.
 [profile.wasm-dev]
 inherits = "dev"
 debug = 0
@@ -139,9 +134,12 @@ rust-version = "1.99"
 crystal-assets = { path = "crates/crystal-assets", default-features = false }
 crystal-audio = { path = "crates/crystal-audio" }
 crystal-tui-view = { path = "crates/crystal-tui-view" }
-crystal-bevy = { path = "crates/crystal-bevy" }
+# Terminal consumers use the visible controller without the 3D scene graph.
+# Selecting crystal-bevy itself still enables its graphical defaults.
+crystal-bevy = { path = "crates/crystal-bevy", default-features = false, features = ["fullscreen-scaling"] }
 crystal-core = { path = "crates/crystal-core" }
-crystal-net = { path = "crates/crystal-net" }
+# The server shares the wire protocol without compiling the client TLS stack.
+crystal-net = { path = "crates/crystal-net", default-features = false }
 crystal-render-api = { path = "crates/crystal-render-api" }
 crystal-runtime = { path = "crates/crystal-runtime" }
 crystal-voxel-view = { path = "crates/crystal-voxel-view" }

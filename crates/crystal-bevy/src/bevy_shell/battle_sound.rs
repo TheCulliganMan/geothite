@@ -201,6 +201,39 @@ mod battle_sound_tests {
     }
 
     #[test]
+    fn animation_cues_replace_clicks_and_long_casts_without_promoting_field_sounds() -> Result<()> {
+        let cast = surf_command(true, 0, 1);
+        let mut impact = cast.clone();
+        impact.audio_id = "SFX_WATER_GUN".into();
+        let mut click = cast.clone();
+        click.audio_id = "SFX_READ_TEXT_2".into();
+        click.battle_sound = None;
+        let priorities = BTreeMap::from([
+            (click.audio_id.clone(), 1),
+            (cast.audio_id.clone(), 40),
+            (impact.audio_id.clone(), 80),
+        ]);
+        let busy = Some(ModpackAudioKind::SoundEffect);
+        for batch in [
+            vec![cast.clone()],
+            vec![click.clone(), cast.clone()],
+            vec![cast.clone(), click],
+        ] {
+            assert_eq!(
+                source_ordered_pending_audio(batch, busy, 1, &priorities)?,
+                [cast.clone()]
+            );
+        }
+        assert_eq!(
+            source_ordered_pending_audio(vec![impact.clone()], busy, 40, &priorities)?,
+            [impact.clone()]
+        );
+        impact.battle_sound = None;
+        assert!(source_ordered_pending_audio(vec![impact], busy, 40, &priorities)?.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn surf_source_stereo_uses_actor_side_and_retains_canonical_pcm_and_cache_key() {
         let samples: Arc<[i16]> = Arc::from([120, 120, -90, -90, 300, 300]);
         let before = Arc::clone(&samples);

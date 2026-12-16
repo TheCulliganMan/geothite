@@ -20,6 +20,7 @@ The guide covers controls, schedules, prizes and saving your progress.
 
 The [Windows, macOS and Linux downloads](#play-from-a-download) run the
 standalone 2D game. For development, see [local setup](docs/game-content.md#northstar-website).
+For a code edit, start with [building one component](#building-one-component).
 
 **Local Minnesota 3D builds** use the pack's regional artwork for creature
 models in the field, on the water and in battles. Party and Pokédex portraits
@@ -1267,21 +1268,55 @@ through the normal input system, and a human keypress cancels agent input.
 
 ## Development
 
+### Building one component
+
+Run `just code core` for a fast type check while editing battle rules. Use
+`just compile game` when you need the local graphical executable. Both use
+the workspace cache and accept the component names below. They require
+Python 3.9+ and `just`. Neither command stages artwork, rebuilds a content
+pack, opens the game or makes an installer.
+
+| Component | What gets selected |
+| --- | --- |
+| `core`, `net`, `audio`, `runtime` | One Rust library and its dependencies |
+| `assets` | Runtime pack reader with authoring disabled |
+| `authoring` | Pack authoring library without linking the export tools |
+| `voxel` | 3D renderer library |
+| `game` (default), `2d` | Local graphical executable with 3D enabled or classic 2D only |
+| `server`, `tui` | Native server or terminal executable |
+
+Library checks stop at the library boundary. Choose the consuming executable
+after changing a public API. A check skips linking, so go directly to
+`just compile` if you need a binary on every iteration. With Cargo alone use
+`cargo game-check`, `cargo game`, `cargo game-check-2d` or `cargo game-2d`.
+Add `--timings` to a normal Cargo build to see where it spends time.
+
+For browser work, `just web-build renderer` compiles only the 2D WebGL client
+using `wasm-dev`. Choose `audio` for the Rust worker or `browser` for both.
+`just web-refresh target/dialogue-overhaul-2d-web renderer` regenerates the
+selected bindings in an existing, unversioned local preview. Reload the page
+after it finishes. Use the same `CARGO_TARGET_DIR` as the initial build.
+See [browser packaging](docs/deployment.md#package-a-browser-component)
+for release archives and reuse of CI output.
+
+### Cargo profiles and caches
+
 The game uses Bevy 0.20 and Rust 1.99.0, pinned in `rust-toolchain.toml`.
 Shared dependency versions and local crate paths live in the workspace
-`Cargo.toml`; each renderer selects its own Bevy features.
+`Cargo.toml`. At the root, plain `cargo build`, `check` and `test` now select
+`crystal-bevy`. Use `-p` to select a different member or `--workspace` when
+you explicitly need every member. The local graphical default still includes 3D.
 
-Cargo defaults to two build jobs to bound memory use. Development builds keep
-incremental game-crate caches, while tests compile game code without optimization
-and reuse the optimized engine dependencies. The local allocator patch keeps the
-same settings in both profiles so switching to tests does not rebuild Bevy.
-Release optimization is unchanged. Use `-j` or `CARGO_BUILD_JOBS` to override
-parallelism for the build machine; keep a stable target directory and feature
-set for each ongoing task instead of creating a fresh cache per command.
-Serialize memory-intensive Cargo builds on shared hosts: separate target
-directories do not isolate compiler memory or prevent swap thrashing.
-Use the default test profile for regressions: passing `--profile wasm-dev`
-selects the playable renderer's optimization settings instead.
+Cargo defaults to two jobs. Development builds use incremental compilation,
+level 1 optimization and source locations for game crates. The large asset
+catalog uses level 0. Third-party dependencies keep level 2 optimization
+and omit debug records. This reduces linker input and limits debugger detail
+inside dependencies. A profile change incurs a first rebuild. Tests reuse the
+engine settings and compile game code at level 0. Release settings are unchanged.
+Keep one target directory and feature set per ongoing task. Serialize heavy
+builds even when concurrent agents have separate caches. Use `-j` or
+`CARGO_BUILD_JOBS` to adjust parallelism for the machine. Use the default test
+profile for regressions and `wasm-dev` for playable browser iteration.
 Radio oracle replay cases are opt-in with `--ignored` and
 `CRYSTAL_RADIO_ORACLE_ROOT` pointing to the external source/capture workspace.
 Normal builds and self-contained radio tests require no oracle captures.
@@ -1313,9 +1348,9 @@ uses `F1` to cycle modes and `F2` to cycle opacity. Overlays start hidden.
 The feature also enables Bevy's development assertions. Compiled game packs
 require a restart after rebuilding. These tools are
 opt-in for the graphical client and work with both renderer modes. Normal
-desktop, browser, and terminal builds do not enable them. Use `cargo bevy-check`
-to check the production graphical client, or `cargo bevy-test` to run its library
-tests. These checks enable the 3D renderer without optional development overlays.
+desktop, browser, and terminal builds do not enable them. Use `cargo game-check`
+for the graphical client alone, `cargo bevy-check` for all its targets, or
+`cargo bevy-test` for library tests. These include the 3D renderer.
 Use `cargo bevy-tools-check` to also check the development tools and location
 capture examples.
 Existing `F3` view,

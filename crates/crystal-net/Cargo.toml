@@ -10,7 +10,7 @@ rust-version.workspace = true
 bincode.workspace = true
 crc32fast = { version = "1", optional = true }
 crystal-core.workspace = true
-ewebsock = { version = "0.8", features = ["tls"] }
+ewebsock = { version = "0.8", features = ["tls"], optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = { workspace = true, optional = true }
@@ -28,7 +28,8 @@ meshtastic = { version = "0.1.9", optional = true, default-features = false }
 wasm-bindgen = { workspace = true, optional = true }
 
 [features]
-default = []
+default = ["hosted-client"]
+hosted-client = ["dep:ewebsock"]
 meshtastic = ["dep:crc32fast", "dep:sha2", "dep:meshtastic", "dep:tokio", "dep:js-sys", "dep:wasm-bindgen"]
 meshtastic-protocol = ["dep:crc32fast", "dep:sha2"]
 

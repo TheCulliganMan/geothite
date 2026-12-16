@@ -11,6 +11,7 @@ use crystal_assets::{
 };
 use crystal_core::input::GameButton;
 use crystal_core::models::{Dv, LearnedMove};
+use crystal_core::world::map::Direction;
 use crystal_core::world::movement::MovementMode;
 use crystal_runtime::CrystalRuntime;
 
@@ -439,9 +440,10 @@ fn boundary_waters_controller_five_maps_single_outside_dorothy_and_both_cabin_re
     let grid = grid(&runtime, (51, 40));
     for carpet_x in [5, 6] {
         grid.walk(&mut controller, (51, 39));
-        let entered = controller.snapshot().expect("cabin passive arrival");
+        let entered = controller.snapshot().expect("cabin entrance");
         assert_eq!(entered.overworld.map_name, CABIN);
-        assert_eq!((entered.overworld.tile.x, entered.overworld.tile.y), (5, 6));
+        assert_eq!((entered.overworld.tile.x, entered.overworld.tile.y), (5, 7));
+        assert_eq!(entered.overworld.facing, Direction::Up);
         assert!(
             controller
                 .shell
@@ -471,7 +473,7 @@ fn boundary_waters_controller_five_maps_single_outside_dorothy_and_both_cabin_re
                 "geothite-boundary-cabin-{}-{nonce}.crystalsave",
                 std::process::id()
             ));
-            controller.save(&save).expect("save actual cabin arrival");
+            controller.save(&save).expect("save on the cabin floor");
             controller = VisibleShellController::load_save(
                 root.clone(),
                 runtime.clone(),

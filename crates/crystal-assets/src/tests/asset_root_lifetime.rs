@@ -1,4 +1,4 @@
-use crystal_assets::AssetRoot;
+use crate::AssetRoot;
 
 #[test]
 fn temporary_asset_root_survives_clones_and_removes_only_its_owned_path() {

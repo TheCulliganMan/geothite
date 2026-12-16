@@ -6,8 +6,22 @@ jobs = 2
 [target.wasm32-unknown-unknown]
 rustflags = ["--cfg", "getrandom_backend=\"wasm_js\""]
 
-# Opt-in graphical development tools; supply game arguments after `--`.
 [alias]
+# Local editor builds never request examples, test fixtures or dev tools.
+game = "build --locked -p crystal-bevy --bin crystal-bevy"
+game-2d = "build --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features fullscreen-scaling"
+game-check = "check --locked -p crystal-bevy --bin crystal-bevy"
+game-check-2d = "check --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features fullscreen-scaling"
+
+# Shared by local iteration, release jobs and the production image. Callers
+# choose the profile so local builds can reuse the same package/feature set.
+web-renderer = "build --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features fullscreen-scaling --target wasm32-unknown-unknown"
+web-audio = "rustc --locked -p crystal-audio --lib --crate-type cdylib --features browser-synth --target wasm32-unknown-unknown"
+web-server = "build --locked -p crystal-web-server --bin crystal-web-server"
+desktop-2d = "build --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features standalone,fullscreen-scaling"
+terminal = "build --locked -p geothite --bin geothite"
+
+# Opt-in graphical development tools; supply game arguments after `--`.
 bevy-dev = "run --locked -p crystal-bevy --features dev-tools,voxel-view"
 bevy-check = "check --locked -p crystal-bevy --all-targets --features voxel-view"
 bevy-test = "test --locked -p crystal-bevy --lib --features voxel-view"

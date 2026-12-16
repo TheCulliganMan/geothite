@@ -84,7 +84,7 @@ migrate into a modded game.
 Run the external-pack regression suite:
 
 ```sh
-cargo test --locked --profile wasm-dev -p crystal-assets --test wild_challenge
+cargo test --locked --profile wasm-dev -p crystal-assets --bin verify_crystalpack wild_challenge::
 ```
 
 `CRYSTAL_WILD_BASE_PACK` optionally chooses another verified base pack. The

@@ -16,7 +16,7 @@ anyhow.workspace = true
 crystal-assets.workspace = true
 crystal-audio.workspace = true
 crystal-core.workspace = true
-crystal-net.workspace = true
+crystal-net = { workspace = true, features = ["hosted-client"] }
 image.workspace = true
 serde.workspace = true
 serde_json.workspace = true

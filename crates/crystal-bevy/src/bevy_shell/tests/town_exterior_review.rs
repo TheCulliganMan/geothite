@@ -2,6 +2,7 @@
 //! Contracts and pack prerequisites are read at runtime, never embedded in builds.
 use super::*;
 use crystal_core::systems::script_flags::{BADGE_ENGINE_FLAGS, reconcile_saved_badge_flags};
+use crystal_core::world::map::Direction;
 use sha2::{Digest, Sha256};
 use std::sync::OnceLock;
 
@@ -379,12 +380,27 @@ fn native_town_exterior_all_facades_both_returns_and_continue() {
     let town = plan["map"].as_str().unwrap();
     for door in plan["doors"].as_array().unwrap() {
         let outside = point(&door["outside"]);
+        let room = door["room"].as_str().expect("interior name");
+        let carpets = door["carpets"].as_array().expect("return carpets");
+        let lane = point(&door["arrival"]).0;
+        let mat = carpets
+            .iter()
+            .map(point)
+            .find(|&(x, _)| x == lane)
+            .expect("return carpet in the authored arrival lane");
         let mut c = start(town, outside, false, None);
-        for carpet in door["carpets"].as_array().unwrap() {
-            let room = door["room"].as_str().unwrap();
-            travel(&mut c, GameButton::Up, room, point(&door["arrival"]));
-            c.wait_frames(120).expect("passive native arrival");
-            expect_at(&mut c, room, point(&door["arrival"]));
+        for carpet in carpets {
+            for _ in 0..6 {
+                press(&mut c, GameButton::Up);
+                if map(&mut c) != town {
+                    break;
+                }
+            }
+            expect_at(&mut c, room, mat);
+            let arrival = c.snapshot().expect("building entrance").overworld;
+            assert_eq!(arrival.facing, Direction::Up, "{room}");
+            c.wait_frames(120).expect("wait on the entrance mat");
+            expect_at(&mut c, room, mat);
             let carpet = point(carpet);
             walk(&mut c, runtime, (carpet.0, carpet.1 - 1));
             travel(&mut c, GameButton::Down, town, outside);

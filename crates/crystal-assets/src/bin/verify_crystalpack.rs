@@ -2,6 +2,21 @@ use anyhow::{Context, Result, ensure};
 use crystal_assets::{ModpackAudioKind, read_verified_compiled_game_pack};
 use crystal_audio::synth::{SynthContext, decode_midi, render};
 
+// Keep the pack publication gates together. Cargo builds every enabled CLI
+// for a package's integration tests, including unrelated authoring tools.
+#[cfg(test)]
+#[path = "verify_crystalpack/all_pokemon.rs"]
+mod all_pokemon;
+#[cfg(test)]
+#[path = "verify_crystalpack/competitive_battles.rs"]
+mod competitive_battles;
+#[cfg(test)]
+#[path = "verify_crystalpack/default_battles.rs"]
+mod default_battles;
+#[cfg(test)]
+#[path = "verify_crystalpack/wild_challenge.rs"]
+mod wild_challenge;
+
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let path = args

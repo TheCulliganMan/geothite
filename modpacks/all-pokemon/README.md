@@ -61,7 +61,7 @@ migrated automatically; hosted users need to reload after their server updates.
 Verification uses the real external pack:
 
 ```sh
-cargo test --locked -p crystal-assets --test all_pokemon
+cargo test --locked -p crystal-assets --bin verify_crystalpack all_pokemon::
 export CRYSTAL_RENDER_TEST_PACK="$PWD/content-packs/all-pokemon.text-tui.crystalpack"
 cargo test --locked -p crystal-bevy renderer_neutral_controller_uses_link_cable_through_production_pack
 ```

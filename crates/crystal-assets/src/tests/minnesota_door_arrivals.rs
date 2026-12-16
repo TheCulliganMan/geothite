@@ -6,13 +6,14 @@ use crystal_core::random::ReplayDivider;
 use crystal_core::state::GameState;
 use crystal_core::world::collision::{self, permissions};
 use crystal_core::world::map::{Direction, TilePosition};
-use crystal_core::world::session::{self, WarpTrigger};
+use crystal_core::world::session::{self, OverworldSession, WarpTrigger};
 
 use crate::GameDataSet;
 
-fn fixture() -> GameDataSet {
+fn fixture(anchor_y: u16) -> GameDataSet {
     let mut street = super::test_map_module("MnStreet", "MN_STREET", None);
     let mut room = super::test_map_module("MnRoom", "MN_ROOM", None);
+    street.attributes.map_events_label = Some("MnStreet_MapEvents".into());
     street.events.warps = vec![
         WarpEvent {
             index: 1,
@@ -42,7 +43,7 @@ fn fixture() -> GameDataSet {
         },
         WarpEvent {
             index: 2,
-            y: 1,
+            y: anchor_y,
             ..street.events.warps[0].clone()
         },
     ];
@@ -55,7 +56,10 @@ fn fixture() -> GameDataSet {
     let mut indoor = super::test_runtime_map_metadata("MN_ROOM", "MnRoom");
     indoor.environment = "INDOOR".into();
     GameDataSet {
-        map_attributes: BTreeMap::from([("MnRoom".into(), room.attributes.clone())]),
+        map_attributes: BTreeMap::from([
+            ("MnStreet".into(), street.attributes.clone()),
+            ("MnRoom".into(), room.attributes.clone()),
+        ]),
         maps: super::map_payload(vec![street, room]),
         runtime_map_metadata: BTreeMap::from([
             (
@@ -64,17 +68,30 @@ fn fixture() -> GameDataSet {
             ),
             ("MN_ROOM".into(), indoor),
         ]),
-        map_scripts: BTreeMap::from([(
-            "MnRoom_MapEvents".into(),
-            serde_json::json!([
-                {"command":"def_warp_events","args":[]},
-                {"command":"warp_event","args":["0","3","MN_STREET","2"]},
-                {"command":"warp_event","args":["0","1","MN_ROOM","2"]},
-                {"command":"def_coord_events","args":[]},
-                {"command":"def_bg_events","args":[]},
-                {"command":"def_object_events","args":[]}
-            ]),
-        )]),
+        map_scripts: BTreeMap::from([
+            (
+                "MnStreet_MapEvents".into(),
+                serde_json::json!([
+                    {"command":"def_warp_events","args":[]},
+                    {"command":"warp_event","args":["0","0","MN_ROOM","2"]},
+                    {"command":"warp_event","args":["0","1","MN_STREET","2"]},
+                    {"command":"def_coord_events","args":[]},
+                    {"command":"def_bg_events","args":[]},
+                    {"command":"def_object_events","args":[]}
+                ]),
+            ),
+            (
+                "MnRoom_MapEvents".into(),
+                serde_json::json!([
+                    {"command":"def_warp_events","args":[]},
+                    {"command":"warp_event","args":["0","3","MN_STREET","2"]},
+                    {"command":"warp_event","args":["0",anchor_y.to_string(),"MN_ROOM","2"]},
+                    {"command":"def_coord_events","args":[]},
+                    {"command":"def_bg_events","args":[]},
+                    {"command":"def_object_events","args":[]}
+                ]),
+            ),
+        ]),
         tilesets: BTreeMap::from([("johto".into(), tileset)]),
         pokegear_landmarks: super::map_name_sign_landmarks_for_tests(["MnStreet", "MnRoom"]),
         ..GameDataSet::default()
@@ -82,41 +99,113 @@ fn fixture() -> GameDataSet {
 }
 
 #[test]
-fn door_step_lands_inside_the_mat_without_changing_script_warps() {
-    let data = fixture();
-    let mut outside = data
-        .overworld_session("MnStreet", TilePosition::new(0, 1), 0)
-        .expect("street");
-    outside.player.facing = Direction::Up;
-    let frame = data
-        .apply_overworld_input(
-            &mut GameState::default(),
-            &mut outside,
-            [GameButton::Up],
-            &BTreeSet::new(),
-            &mut ReplayDivider::new([]),
-        )
-        .expect("walk through door");
-    let step = frame.warp.expect("door warp");
-    assert_eq!(step.destination.tile, TilePosition::new(0, 2));
-    assert_eq!(frame.snapshot.tile, step.destination.tile);
-    assert_eq!(outside.player.tile, step.destination.tile);
-    assert!(
-        outside
-            .check_warp_checked()
-            .expect("check landing")
-            .is_none()
-    );
-    let script = data
-        .resolve_warp_transition_with_state(&mut GameState::default(), &step.trigger)
-        .expect("script warp");
-    assert_eq!(script.destination.tile, TilePosition::new(0, 1));
-    assert_eq!(step.destination.warp, script.destination.warp);
+fn door_step_lands_on_the_mat_facing_in_without_changing_script_warps() -> anyhow::Result<()> {
+    for anchor_y in [1, 2] {
+        let data = fixture(anchor_y);
+        let mut state = GameState::default();
+        let street = TilePosition::new(0, 1);
+        let mat = TilePosition::new(0, 3);
+        let mut session = data.overworld_session("MnStreet", street, 0)?;
+        session.player.facing = Direction::Up;
+        let input = |state: &mut GameState, session: &mut OverworldSession, button| {
+            data.apply_overworld_input(
+                state,
+                session,
+                [button],
+                &BTreeSet::new(),
+                &mut ReplayDivider::new([]),
+            )
+        };
+        let frame = input(&mut state, &mut session, GameButton::Up)?;
+        let step = frame.warp.expect("door warp");
+        assert_eq!(step.destination.tile, mat);
+        assert_eq!(frame.snapshot.tile, mat);
+        assert_eq!(frame.snapshot.facing, Direction::Up);
+        assert_eq!(session.snapshot(), frame.snapshot);
+        assert!(session.check_warp_checked()?.is_none());
+        let (name, tile, facing, _) = state.overworld.snapshot_identity().expect("saved location");
+        assert_eq!((name, tile, facing), ("MnRoom", mat, Direction::Up));
+
+        let script =
+            data.resolve_warp_transition_with_state(&mut GameState::default(), &step.trigger)?;
+        assert_eq!(
+            script.destination.tile,
+            TilePosition::new(0, i16::try_from(anchor_y)?)
+        );
+        assert_eq!(step.destination.warp, script.destination.warp);
+
+        let turn = input(&mut state, &mut session, GameButton::Down)?;
+        assert!(turn.warp.is_none());
+        assert_eq!(turn.snapshot.tile, mat);
+        let exit = input(&mut state, &mut session, GameButton::Down)?;
+        assert_eq!(exit.snapshot.map_name, "MnStreet");
+        assert_eq!(exit.snapshot.tile, street);
+        assert_eq!(exit.snapshot.facing, Direction::Down);
+    }
+    Ok(())
+}
+
+#[test]
+fn direct_mat_entry_keeps_the_tile_and_turns_inward() -> anyhow::Result<()> {
+    let mut data = fixture(2);
+    data.maps.get_mut("MnStreet").expect("street").events.warps[0].target_warp_id = 1;
+    data.maps.get_mut("MnRoom").expect("room").events.warps[0].target_warp_id = 1;
+    for label in ["MnRoom_MapEvents", "MnStreet_MapEvents"] {
+        data.map_scripts.get_mut(label).expect("map events")[1]["args"][3] = serde_json::json!("1");
+    }
+    let mut session = data.overworld_session("MnStreet", TilePosition::new(0, 1), 0)?;
+    session.player.facing = Direction::Up;
+    let frame = data.apply_overworld_input(
+        &mut GameState::default(),
+        &mut session,
+        [GameButton::Up],
+        &BTreeSet::new(),
+        &mut ReplayDivider::new([]),
+    )?;
+    assert_eq!(frame.snapshot.tile, TilePosition::new(0, 3));
+    assert_eq!(frame.snapshot.facing, Direction::Up);
+    assert!(session.check_warp_checked()?.is_none());
+    Ok(())
+}
+
+#[test]
+fn side_gate_faces_inward_after_an_outbound_carpet_step() -> anyhow::Result<()> {
+    let mut data = fixture(2);
+    let tileset = data.tilesets.get_mut("johto").expect("tileset");
+    tileset.collision.get_mut("1").expect("street")[0] = "WARP_CARPET_UP".into();
+    let mat = tileset.collision.get_mut("2").expect("mat");
+    mat[1] = "WARP_CARPET_RIGHT".into();
+    mat[2] = "FLOOR".into();
+    let room = data.maps.get_mut("MnRoom").expect("room");
+    room.events.warps[0].x = 1;
+    room.events.warps[0].y = 2;
+    let events = data
+        .map_scripts
+        .get_mut("MnRoom_MapEvents")
+        .expect("room events");
+    events[1]["args"] = serde_json::json!(["1", "2", "MN_STREET", "2"]);
+    data.runtime_map_metadata
+        .get_mut("MN_ROOM")
+        .expect("room metadata")
+        .environment = "GATE".into();
+    let mut session = data.overworld_session("MnStreet", TilePosition::new(0, 0), 0)?;
+    session.player.facing = Direction::Up;
+    let frame = data.apply_overworld_input(
+        &mut GameState::default(),
+        &mut session,
+        [GameButton::Up],
+        &BTreeSet::new(),
+        &mut ReplayDivider::new([]),
+    )?;
+    assert_eq!(frame.snapshot.tile, TilePosition::new(1, 2));
+    assert_eq!(frame.snapshot.facing, Direction::Left);
+    assert!(session.check_warp_checked()?.is_none());
+    Ok(())
 }
 
 #[test]
 fn unrelated_or_unsafe_landings_stay_authored() {
-    let mut data = fixture();
+    let mut data = fixture(1);
     let mut trigger = WarpTrigger {
         map_name: "MnStreet".into(),
         tile: TilePosition::new(0, 0),
@@ -125,9 +214,11 @@ fn unrelated_or_unsafe_landings_stay_authored() {
     };
     let check = |data: &GameDataSet, trigger: &WarpTrigger, state: &mut GameState| {
         let step = data
-            .resolve_step_warp_transition(state, trigger)
+            .resolve_warp_transition(trigger)
             .expect("resolve entrance");
-        assert_eq!(step.destination.tile, TilePosition::new(0, 1));
+        let player = data.player_warp_arrival(state, &step).expect("arrival");
+        assert_eq!(player.tile, TilePosition::new(0, 1));
+        assert_eq!(player.facing, Direction::Down);
     };
     check(&data, &trigger, &mut GameState::default());
     trigger.permission = permissions::DOOR;
@@ -164,7 +255,7 @@ fn curtain_exterior_doors_land_at_their_mats() -> anyhow::Result<()> {
     let pack = crate::read_verified_compiled_game_pack(path)?;
     let data = pack.data();
     let mut checked = 0;
-    let mut corrected = BTreeSet::new();
+    let mut rooms = BTreeSet::new();
     for street in data.maps.values().filter(|map| map.id.starts_with("Mn")) {
         if !matches!(data.map_environment(&street.id)?, "TOWN" | "ROUTE") {
             continue;
@@ -183,43 +274,32 @@ fn curtain_exterior_doors_land_at_their_mats() -> anyhow::Result<()> {
                 permission: sample.permission,
                 warp: door.clone(),
             };
-            let original = data.resolve_warp_transition(&trigger)?.destination;
-            if !matches!(data.map_environment(&original.map_name)?, "INDOOR" | "GATE") {
+            let step = data.resolve_warp_transition(&trigger)?;
+            let name = &step.destination.map_name;
+            if !matches!(data.map_environment(name)?, "INDOOR" | "GATE") {
                 continue;
             }
-            let entry = data
-                .resolve_step_warp_transition(&mut GameState::default(), &trigger)?
-                .destination;
+            let player = data.player_warp_arrival(&GameState::default(), &step)?;
+            let mut room = data.overworld_session(name, player.tile, 0)?;
+            room.player = player;
+            assert!(room.check_warp_checked()?.is_none(), "{name}");
+            let sample = collision::sample_collision(&room.map, &room.tileset, player.tile)
+                .expect("landing collision");
+            let outward = collision::directional_warp_facing(sample.permission)
+                .unwrap_or_else(|| panic!("{name} did not land on a mat at {:?}", player.tile));
+            let (dx, dy) = outward.delta();
+            assert_eq!(player.facing.delta(), (-dx, -dy), "{name}");
+            room.player.facing = outward;
+            let exit = room.check_warp_checked()?.expect("active mat");
+            let back = data.resolve_warp_transition(&exit)?.destination;
+            assert_eq!(back.map_name, street.id, "{name}");
+            assert!(back.tile == tile || back.tile == tile.moved(Direction::Down), "{name}");
+            rooms.insert(name.clone());
             checked += 1;
-            assert_eq!(entry.warp, original.warp);
-            let room = data.map_module(&entry.map_name)?;
-            let rows = room.attributes.height * 2;
-            if room.attributes.environment.as_deref() == Some("INDOOR")
-                && original.warp.y + 3 == rows
-            {
-                assert_eq!(
-                    entry.tile,
-                    original.tile.moved(Direction::Down),
-                    "{}",
-                    room.id
-                );
-                let inside = data.overworld_session(&room.id, entry.tile, 0)?;
-                assert!(inside.check_warp_checked()?.is_none(), "{}", room.id);
-                let mat = entry.tile.moved(Direction::Down);
-                let mut exit = data.overworld_session(&room.id, mat, 0)?;
-                exit.player.facing = Direction::Down;
-                let return_trigger = exit.check_warp_checked()?.expect("active mat");
-                let back = data.resolve_warp_transition(&return_trigger)?.destination;
-                assert_eq!(back.map_name, street.id);
-                assert_eq!(back.tile, tile.moved(Direction::Down));
-                corrected.insert(room.id.as_str());
-            } else {
-                assert_eq!(entry, original, "{}", room.id);
-            }
         }
     }
     assert_eq!(checked, 193);
-    assert_eq!(corrected.len(), 36);
-    assert!(corrected.contains("MnRochesterPokecenter1F"));
+    assert!(rooms.contains("MnRochesterPokecenter1F"));
+    assert!(rooms.contains("MnWinonaMart"));
     Ok(())
 }

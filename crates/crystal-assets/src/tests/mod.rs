@@ -1,3 +1,4 @@
+mod asset_root_lifetime;
 #[path = "../deferred_evolution_tests.rs"]
 mod deferred_evolution_tests;
 

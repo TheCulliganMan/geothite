@@ -35,7 +35,7 @@ crystal-assets.workspace = true
 crystal-audio.workspace = true
 crystal-core.workspace = true
 crystal-runtime.workspace = true
-crystal-net.workspace = true
+crystal-net = { workspace = true, features = ["hosted-client"] }
 ratatui = { version = "0.30", default-features = false }
 crystal-tui-view.workspace = true
 crystal-render-api = { workspace = true, optional = true }

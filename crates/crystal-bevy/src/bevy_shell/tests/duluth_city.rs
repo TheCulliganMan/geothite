@@ -20,6 +20,7 @@ use super::super::{
     mark_runtime_snapshot_dirty,
 };
 use super::authored_route_fixture::{Point, indoor_walk};
+use super::minnesota_gyms;
 
 const CITY: &str = "MnDuluth";
 const CLINIC: &str = "MnDuluthPokecenter1F";
@@ -261,9 +262,12 @@ fn enter(controller: &mut VisibleShellController, room: &str, arrival: Point) {
         }
         press(controller, GameButton::Up);
     }
-    assert_at(controller, room, arrival);
+    assert_eq!(controller.snapshot().expect("entry").overworld.map_name, room);
+    let column = u16::try_from(arrival.0).expect("room entrance column");
+    minnesota_gyms::assert_entrance_mat(controller, column);
+    let mat = position(controller);
     press(controller, GameButton::A);
-    assert_at(controller, room, arrival); // Passive arrival never bounces out.
+    assert_at(controller, room, mat);
 }
 
 #[test]

@@ -10,11 +10,23 @@ switching to this image.
 
 ## Browser-only updates
 
-The [2D build workflow](../.github/workflows/northstar-native.yml) defaults to
-`target=browser`. Reuse the existing 2D client or server when its inputs
-are unchanged. Keep the signed desktop downloads, update manifests and
-installer link version together until a desktop release is requested.
-Choosing `target=desktop` starts the Mac and Linux builds separately.
+Use the smallest build that contains the changed code. The
+[2D workflow](../.github/workflows/northstar-native.yml) takes the web
+`version` and `raw` digest from the [release plan](../tools/northstar-release.json)
+for browser targets. Its default is `browser`.
+
+| Change | Workflow target | Raw artifact |
+| --- | --- | --- |
+| 2D renderer | `renderer` | `northstar-renderer-wasm` |
+| Rust synthesizer worker | `audio` | `northstar-audio-wasm` |
+| Both browser modules | `browser` | `northstar-2d-wasm` |
+| Server | [Production server](../.github/workflows/northstar-server.yml) | `northstar-server` |
+
+For changes to a shared library, rebuild each consumer that uses the changed
+code. For example, the game also links the audio library. A worker-only change
+can ship separately when it leaves the game's audio code and contract unchanged.
+Keep signed installers, update manifests and versioned links together until a
+[desktop release](game-content.md#homepage-downloads) is requested.
 
 Web release `2026121601` retains the Minnesota Trails archives and adds
 cookie-based multiplayer sessions. The [move gallery](https://geothite.ryanculligan.com/minnesota-moves.html)
@@ -23,6 +35,39 @@ downloads continue to use the signed Beacon release `2026121501`.
 For a browser-only rollout, check the live 2D player once with its expected
 WASM bundle and hosted pack. The installer procedures below apply only
 when publishing new desktop downloads.
+
+### Package a browser component
+
+From a clean checkout of the intended commit, choose one of the following.
+The first command runs Cargo with the locked `web-release` profile. The second
+consumes an extracted, trusted workflow artifact and never invokes Cargo.
+Use `audio` or `browser` in place of `renderer` to select the other targets.
+
+```sh
+just web-package renderer
+just web-repack target/northstar-renderer-wasm renderer
+```
+
+Local compilation needs the pinned Rust toolchain and the
+`wasm32-unknown-unknown` target. Packaging uses Python 3.9+ and
+`wasm-bindgen` matching `Cargo.lock`. Set `WASM_BINDGEN` to select an executable.
+Without `just`, use `python3 tools/web_build.py package renderer` with the
+optional `--from-artifact target/northstar-renderer-wasm`.
+
+The packager checks the selected WASM files, SHA-256 sums, full Git commit
+and tree, and the edition and three web digests. Use artifacts from
+a trusted run. Checksums detect corruption and do not authenticate the producer.
+It prints the output directory under `target/web-dist`, keyed by commit,
+component and raw WASM digests. Matching completed archives skip binding
+generation and compression. The four transfer files are `browser.tgz`,
+`source.json`, `identity.json` and `SHA256SUMS`. The archive contains only
+the selected JS and WASM pairs under `wasm2d/`. The pack identity comes from
+the release plan. The candidate still checks the actual external packs.
+
+Validate the transfer with `sha256sum -c SHA256SUMS` before staging. Reuse
+other components only when their source inputs and content identities match.
+These commands prepare files locally. Promotion still uses the guarded
+release procedure and the focused public 2D check.
 
 ## Requirements
 
@@ -104,6 +149,16 @@ and a separate audio WASM worker. It stages the site with
 `node tools/northstar-release.mjs check /out/web`. A failed check blocks
 image creation. The release check validates files on disk. Also verify the
 hosted bytes generated at runtime.
+
+The Docker build separates the server, WebGL renderer, audio worker and site.
+The Rust stages share a locked target cache. Per-file content stamps keep
+archived checkouts safe to reuse even when source timestamps go backwards.
+When adding a workspace dependency, include its sources in the corresponding
+Docker stage. Missing source sets fail compilation. The `browser` stage can
+export both generated pairs with BuildKit's local output. It needs no site
+media or packs. The runtime image keeps the large site files, browser modules,
+server, source pack and private release metadata in independent layers. The
+final release check sees the assembled tree before the image can ship.
 
 ```sh
 docker compose -f docker-compose.production.yml build \

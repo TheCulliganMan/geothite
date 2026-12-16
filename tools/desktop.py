@@ -192,15 +192,11 @@ def plist(version):
 
 
 def build(target, profile, jobs):
-    optimization = []
-    if profile != "release":
-        for crate in ["crystal-core", "crystal-assets", "crystal-runtime", "crystal-bevy", "crystal-voxel-view", "crystal-net"]:
-            optimization += ["--config", f"profile.{profile}.package.{crate}.opt-level=1",
-                             "--config", f"profile.{profile}.package.{crate}.incremental=true"]
     run("cargo", "build", "--locked", "--profile", profile, "--jobs", jobs,
-        *optimization,
         "-p", "crystal-bevy", "-p", "crystal-assets", "-p", "crystal-voxel-view",
-        "--features", "crystal-bevy/voxel-view,crystal-bevy/desktop-app",
+        # Selecting crystal-assets for its verifier must not pull in pack authoring.
+        "--no-default-features",
+        "--features", "crystal-bevy/fullscreen-scaling,crystal-bevy/voxel-view,crystal-bevy/desktop-app",
         "--bin", "crystal-bevy", "--bin", "verify_crystalpack",
         "--bin", "bundle_open_models", "--bin", "bundle_open_people",
         cwd=ROOT, env={**os.environ, "CARGO_TARGET_DIR": str(target)})
@@ -211,8 +207,10 @@ def validate(binary_dir, pack, art, scratch):
         if not (binary_dir / name).is_file():
             raise RuntimeError(f"Missing {binary_dir / name}. Run just desktop-build first.")
     run(binary_dir / "verify_crystalpack", pack, "--desktop")
-    run(binary_dir / "bundle_open_models", art, scratch / "scenery.json")
-    run(binary_dir / "bundle_open_people", art, scratch / "people.json")
+    # Older prebuilt validators still need writable output paths.
+    env = dict(os.environ, GEOTHITE_VALIDATE_ART_ONLY="1")
+    run(binary_dir / "bundle_open_models", art, scratch / "scenery.json", env=env)
+    run(binary_dir / "bundle_open_people", art, scratch / "people.json", env=env)
 
 
 def sign(app, identity):
@@ -415,13 +413,14 @@ def publish_package(staged, archive, output):
     return output / archive.name
 
 
-def replace_directory(source, destination, finish=None):
-    """Stage beside the destination, keeping the old app on copy failure."""
+def install_desktop(staged, distribution, destination, finish=None):
+    """Copy once to the install volume and promote the staged app by rename."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".geothite-", dir=destination.parent) as temporary:
         pending = Path(temporary) / destination.name
-        shutil.copytree(source, pending)
-        replace_outputs([(pending, destination)], finish)
+        shutil.copytree(staged, pending)
+        preserve_portable_saves(destination)
+        replace_outputs([(staged, distribution), (pending, destination)], finish)
 
 
 def installed_path(host):
@@ -452,14 +451,18 @@ def launch(host):
 def package_macos(app, version, identity, notary_profile, scratch):
     image_root = scratch / "image"
     image_root.mkdir()
-    shutil.copytree(app, image_root / app.name)
-    run("codesign", "--verify", "--deep", "--strict", image_root / app.name)
     (image_root / "Applications").symlink_to("/Applications")
     (image_root / "README.txt").write_bytes(MAC_README.encode())
     name = f"Geothite-{version}-macos-{platform.machine()}.dmg"
     pending = scratch / name
-    run("hdiutil", "create", "-quiet", "-volname", "Geothite", "-srcfolder", image_root,
-        "-format", "UDZO", "-ov", pending)
+    # Both folders are private to this invocation and on the same volume.
+    image_app = app.rename(image_root / app.name)
+    try:
+        run("codesign", "--verify", "--deep", "--strict", image_app)
+        run("hdiutil", "create", "-quiet", "-volname", "Geothite", "-srcfolder", image_root,
+            "-format", "UDZO", "-ov", pending)
+    finally:
+        image_app.rename(app)
     if notary_profile:
         if identity == "-":
             raise RuntimeError("Notarization requires GEOTHITE_SIGN_IDENTITY (Developer ID Application).")
@@ -515,13 +518,12 @@ def main(argv=None):
         if args.action == "install" or host == "macos":
             check_installation(executable)
         if args.action == "install":
-            replace_directory(staged, DIST / staged.name)
             installed = installed_path(host)
 
             def register_menu():
                 run("sh", installed / "install-menu.sh")
 
-            replace_directory(staged, installed, register_menu if host == "linux" else None)
+            install_desktop(staged, DIST / staged.name, installed, register_menu if host == "linux" else None)
             print(f"Installed {installed}. Launch with just desktop-run.")
         else:
             if host == "macos":

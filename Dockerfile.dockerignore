@@ -24,6 +24,7 @@
 !package.json
 !package-lock.json
 !tools/clean-northstar-web.mjs
+!tools/docker-cargo.sh
 !tools/northstar-release.json
 !tools/northstar-release.mjs
 !tools/northstar-policy.mjs

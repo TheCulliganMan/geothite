@@ -177,15 +177,22 @@ test -f "$(dirname "$0")/assets/open-models/people/kenney/human-male.glb"
             new = home / "stage"
             new.mkdir()
             (new / "Geothite").write_bytes(b"new fixture")
+            distribution = home / "Geothite"
+            distribution.mkdir()
+            (distribution / "Geothite").write_bytes(b"previous fixture")
 
             def fail():
                 raise OSError("cannot create menu")
 
             with patch.dict(os.environ, XDG_DATA_HOME=str(home / "data")):
                 with self.assertRaisesRegex(OSError, "cannot create menu"):
-                    desktop.replace_directory(new, old, fail)
+                    desktop.install_desktop(new, distribution, old, fail)
                 self.assertEqual(slot.read_bytes(), b"legacy fixture")
-                desktop.replace_directory(new, old)
+                self.assertEqual((distribution / "Geothite").read_bytes(), b"previous fixture")
+                self.assertEqual((new / "Geothite").read_bytes(), b"new fixture")
+                desktop.install_desktop(new, distribution, old)
+                self.assertEqual((distribution / "Geothite").read_bytes(), b"new fixture")
+                self.assertFalse(new.exists())
                 self.assertFalse((old / "saves").exists())
                 backup = next((home / "data/geothite").glob("portable-backup-*/saves/original.crystalsave"))
                 self.assertEqual(backup.read_bytes(), b"legacy fixture")
@@ -197,6 +204,8 @@ test -f "$(dirname "$0")/assets/open-models/people/kenney/human-male.glb"
             app.mkdir()
             with patch.object(Path, "symlink_to"), patch.object(desktop, "run") as run:
                 pending = desktop.package_macos(app, "1.2.3", "fixture identity", "fixture profile", root)
+            self.assertTrue(app.is_dir())
+            self.assertFalse((root / "image/Geothite.app").exists())
             self.assertEqual(pending.parent, root)
             self.assertIn("Application Support/Geothite/saves", (root / "image/README.txt").read_text())
             self.assertEqual([call.args[:2] for call in run.call_args_list], [
@@ -227,18 +236,21 @@ test -f "$(dirname "$0")/assets/open-models/people/kenney/human-male.glb"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source, destination = root / "source", root / "Geothite.app"
+            distribution = root / "distribution"
             source.mkdir()
             destination.mkdir()
             (destination / "old").write_text("last working app")
             with patch.object(desktop.shutil, "copytree", side_effect=OSError("disk full")):
                 with self.assertRaises(OSError):
-                    desktop.replace_directory(source, destination)
+                    desktop.install_desktop(source, distribution, destination)
             self.assertEqual((destination / "old").read_text(), "last working app")
+            self.assertFalse(distribution.exists())
             (source / "new").write_text("next app")
-            desktop.replace_directory(source, destination)
+            desktop.install_desktop(source, distribution, destination)
             self.assertEqual((destination / "new").read_text(), "next app")
+            self.assertEqual((distribution / "new").read_text(), "next app")
             self.assertFalse((destination / "old").exists())
-            self.assertEqual(sorted(path.name for path in root.iterdir()), ["Geothite.app", "source"])
+            self.assertEqual(sorted(path.name for path in root.iterdir()), ["Geothite.app", "distribution"])
 
     def test_mac_metadata_identifies_a_gui_app(self):
         metadata = plistlib.loads(plistlib.dumps(desktop.plist("0.1.0")))

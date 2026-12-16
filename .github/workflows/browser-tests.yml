@@ -5,8 +5,15 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  changes:
+    uses: ./.github/workflows/select-checks.yml
   production-runtime-checks:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip_builds != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,6 +27,8 @@ jobs:
       - run: cargo check --locked -p geothite --lib --target wasm32-unknown-unknown
       - run: cargo check --locked -p crystal-bevy --bin crystal-bevy --no-default-features --features bevy-shell,fullscreen-scaling --target wasm32-unknown-unknown
   native-model-tests:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip_builds != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,9 +37,13 @@ jobs:
           toolchain: '1.99.0'
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
+      # Own all voxel library and binary tests here so the runtime checks
+      # below can avoid building the 3D client a second time.
       - run: cargo test --locked -p crystal-voxel-view --lib --bins
       - run: cargo check --locked -p crystal-bevy --bin crystal-bevy --features fullscreen-scaling,voxel-view,location-tester,dev-tools --target wasm32-unknown-unknown
   model-source-assets:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip_builds != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -88,6 +101,8 @@ jobs:
       - run: python3 tools/test_export_model_stl.py
       - run: python3 tools/check-model-layout.py
   browser-tests:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip_browser != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -98,6 +113,8 @@ jobs:
       - run: npm ci
       - run: npm run test:browser
   voxel-regressions:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip_builds != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -105,14 +122,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.99.0 --profile minimal
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: voxel-${{ runner.os }}-1.99.0-${{ hashFiles('Cargo.lock') }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo +1.99.0 test --locked -p crystal-render-api --lib
-      - run: cargo +1.99.0 test --locked -p crystal-assets --test asset_root_lifetime
+      - run: cargo +1.99.0 test --locked -p crystal-assets --lib asset_root_lifetime
       - run: cargo +1.99.0 test --locked -p crystal-runtime --lib runtime_mount_
-      - run: cargo +1.99.0 test --locked -p crystal-voxel-view --lib

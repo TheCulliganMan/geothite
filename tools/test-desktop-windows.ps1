@@ -35,16 +35,30 @@ try {
     Write-TestFile "$source\nested\p.crystalsave" 'player data'
     Copy-DesktopArtwork $source $assets
     Assert-DesktopTest (@(Get-ChildItem -LiteralPath $assets -Recurse -File).Count -eq 1) 'Unexpected private file in artwork'
+    $probeAssets = Join-Path $root 'probe-artwork'
+    Write-TestFile "$source\people\kenney\human-male.glb" 'human fixture'
+    Write-TestFile "$source\people\kenney\human-female.glb" 'human fixture'
+    Copy-DesktopArtwork $source $probeAssets -ProbeOnly
+    Assert-DesktopTest (@(Get-ChildItem -LiteralPath $probeAssets -Recurse -File).Count -eq 2) 'Probe copied unnecessary artwork'
+    Assert-DesktopTest (Test-Path -LiteralPath "$probeAssets\people\kenney\human-male.glb") 'Probe missing male rig'
+    Assert-DesktopTest (Test-Path -LiteralPath "$probeAssets\people\kenney\human-female.glb") 'Probe missing female rig'
     Write-TestFile "$source\pointer.png" 'version https://git-lfs.github.com/spec/v1'
     $rejected = $false
     try { Copy-DesktopArtwork $source "$root\invalid" } catch { $rejected = $_.Exception.Message -like '*LFS pointer*' }
     Assert-DesktopTest $rejected 'Git LFS pointer was accepted'
+    $rejected = $false
+    try { Copy-DesktopArtwork $source "$root\invalid-probe" -ProbeOnly } catch { $rejected = $_.Exception.Message -like '*LFS pointer*' }
+    Assert-DesktopTest $rejected 'Probe accepted an LFS pointer in uncopied artwork'
 
     Write-TestFile "$game\Geothite.exe" 'fixture'
     Write-TestFile "$game\core-modular.crystalpack" 'test pack'
     $zip = Join-Path $root 'Geothite-test.zip'
     $script:rejectPackage = $false
-    New-DesktopZip $game $zip $root
+    $stamp = Join-Path $root 'cache.stamp'
+    $key = New-DesktopZip $game $zip $root
+    Assert-DesktopTest (!(Test-DesktopZipCache $game $zip $stamp)) 'An unrecorded ZIP was trusted'
+    Write-DesktopZipStamp $stamp $key
+    Assert-DesktopTest (Test-DesktopZipCache $game $zip $stamp) 'A verified ZIP could not be reused'
     $hash = Get-DesktopDigest $zip
     Assert-DesktopTest ((Get-DesktopDigest "$source\house.mesh.json") -ceq '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a') 'Incorrect SHA-256 of known input'
     Assert-DesktopTest ([IO.File]::ReadAllText("$zip.sha256") -ceq "$hash  Geothite-test.zip`n") 'Incorrect checksum'
@@ -53,9 +67,19 @@ try {
         Assert-DesktopTest ($contents.Entries.FullName -contains 'Geothite/assets/open-models/house.mesh.json') 'ZIP paths must use forward slashes'
     } finally { $contents.Dispose() }
     [IO.File]::SetLastWriteTimeUtc("$game\core-modular.crystalpack", [DateTime]::UtcNow.AddDays(-5))
-    New-DesktopZip $game "$root\repeat.zip" "$root\repeated"
+    Assert-DesktopTest (Test-DesktopZipCache $game $zip $stamp) 'An irrelevant timestamp invalidated the ZIP'
+    $repeat = New-DesktopZip $game "$root\repeat.zip" "$root\repeated"
+    Assert-DesktopTest ($repeat -ceq $key) 'Identical packages have different cache keys'
     Assert-DesktopTest ((Get-DesktopDigest "$root\repeat.zip") -eq $hash) 'Repacking changed the download bytes'
     $script:rejectPackage = $true
+    Write-TestFile "$game\core-modular.crystalpack" 'next pack'
+    Assert-DesktopTest (!(Test-DesktopZipCache $game $zip $stamp)) 'An equal-size content edit was missed'
+    Write-TestFile "$game\core-modular.crystalpack" 'test pack'
+    Write-TestFile "$zip.sha256" 'invalid checksum'
+    Assert-DesktopTest (!(Test-DesktopZipCache $game $zip $stamp)) 'Invalid checksum was accepted'
+    Write-TestFile $zip 'untrusted replacement'
+    Write-TestFile "$zip.sha256" "$(Get-DesktopDigest $zip)  Geothite-test.zip`n"
+    Assert-DesktopTest (!(Test-DesktopZipCache $game $zip $stamp)) 'A replaced ZIP and checksum passed the private stamp'
     $rejected = $false
     try { New-DesktopZip $game "$root\bad.zip" "$root\rejected" } catch { $rejected = $_.Exception.Message -eq 'fixture rejected' }
     Assert-DesktopTest ($rejected -and !(Test-Path -LiteralPath "$root\bad.zip.sha256")) 'An unchecked game was approved'

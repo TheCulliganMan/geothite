@@ -24,6 +24,31 @@ function New-DesktopIcon([string]$IconPath) {
     if ($LASTEXITCODE -ne 0) { throw 'Northstar icon generation failed.' }
 }
 
+function Update-DesktopResource([string]$Directory) {
+    $compiler = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/*/x64/rc.exe" -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending | Select-Object -First 1
+    if (-not $compiler) { throw 'Install the Windows SDK (Desktop development with C++ in Visual Studio) to embed the executable icon.' }
+    [void][IO.Directory]::CreateDirectory($Directory)
+    $resource = Join-Path $Directory 'geothite.res'
+    $pending = Join-Path $Directory ("geothite-" + [Guid]::NewGuid().ToString('N') + ".res")
+    Push-Location -LiteralPath $Directory
+    try {
+        New-DesktopIcon (Join-Path $Directory 'geothite.ico')
+        Set-Content -LiteralPath 'geothite.rc' -Encoding ascii -Value '1 ICON "geothite.ico"'
+        & $compiler.FullName /nologo /fo $pending geothite.rc
+        if ($LASTEXITCODE -ne 0) { throw 'Icon resource compilation failed.' }
+        # Cargo watches the resource. Keep its timestamp on a warm build.
+        if (-not [IO.File]::Exists($resource)) {
+            [IO.File]::Move($pending, $resource)
+        } elseif ((Get-DesktopDigest $pending) -ne (Get-DesktopDigest $resource)) {
+            [IO.File]::Replace($pending, $resource, [NullString]::Value)
+        }
+    } finally {
+        Pop-Location
+        [IO.File]::Delete($pending)
+    }
+}
+
 # App-data writes can be virtualized by packaged launchers. A user-owned Games
 # directory remains accessible when Explorer launches the desktop shortcut.
 if (-not $InstallDirectory) { $InstallDirectory = Join-Path $env:USERPROFILE 'Games/Geothite' }
@@ -42,12 +67,6 @@ $packPath = (Resolve-Path -LiteralPath $Pack).Path
 $buildDirectory = if ($env:CARGO_TARGET_DIR) { [IO.Path]::GetFullPath($env:CARGO_TARGET_DIR) } else { Join-Path $repo 'target/desktop-build' }
 $binaryProfile = if ($Profile -eq 'dev') { 'debug' } else { $Profile }
 $binaryDirectory = Join-Path $buildDirectory $binaryProfile
-$optimization = @()
-if ($Profile -ne 'release') {
-    foreach ($crate in @('crystal-core', 'crystal-assets', 'crystal-runtime', 'crystal-bevy', 'crystal-voxel-view', 'crystal-net')) {
-        $optimization += @('--config', "profile.$Profile.package.$crate.opt-level=1", '--config', "profile.$Profile.package.$crate.incremental=true")
-    }
-}
 $compile = -not $SkipBuild -and $Action -ne 'Check'
 if ($ValidatorDirectory -and $compile) { throw 'Use -ValidatorDirectory only with -SkipBuild or Check.' }
 if (-not $ValidatorDirectory) { $ValidatorDirectory = $binaryDirectory }
@@ -63,19 +82,16 @@ try {
     $env:CARGO_TARGET_DIR = $buildDirectory
     $iconPath = Join-Path $buildDirectory 'geothite.ico'
     if ($compile) {
-        & cargo build --locked --profile $Profile --jobs $Jobs @optimization -p crystal-assets -p crystal-voxel-view --bin verify_crystalpack --bin bundle_open_models --bin bundle_open_people
-        if ($LASTEXITCODE -ne 0) { throw 'Validator build failed.' }
-        New-DesktopIcon $iconPath
-        $resourceCompiler = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/*/x64/rc.exe" -ErrorAction SilentlyContinue |
-            Sort-Object FullName -Descending | Select-Object -First 1
-        if (-not $resourceCompiler) { throw 'Install the Windows SDK (Desktop development with C++ in Visual Studio) to embed the executable icon.' }
-        $resourcePath = Join-Path $buildDirectory 'geothite.res'
-        $rcPath = Join-Path $buildDirectory 'geothite.rc'
-        Set-Content -LiteralPath $rcPath -Encoding ascii -Value ('1 ICON "' + $iconPath.Replace('\','/') + '"')
-        & $resourceCompiler.FullName /nologo /fo $resourcePath $rcPath
-        if ($LASTEXITCODE -ne 0) { throw 'Icon resource compilation failed.' }
-        & cargo rustc --locked --profile $Profile --jobs $Jobs @optimization -p crystal-bevy --bin crystal-bevy --features voxel-view,desktop-app -- -C "link-arg=$resourcePath"
-        if ($LASTEXITCODE -ne 0) { throw 'Desktop executable build failed; installation was not changed.' }
+        Update-DesktopResource $buildDirectory
+        $oldResource = $env:GEOTHITE_DESKTOP_RESOURCE
+        try {
+            $env:GEOTHITE_DESKTOP_RESOURCE = Join-Path $buildDirectory 'geothite.res'
+            & cargo build --locked --profile $Profile --jobs $Jobs `
+                -p crystal-bevy -p crystal-assets -p crystal-voxel-view --no-default-features `
+                --features 'crystal-bevy/fullscreen-scaling,crystal-bevy/voxel-view,crystal-bevy/desktop-app' `
+                --bin crystal-bevy --bin verify_crystalpack --bin bundle_open_models --bin bundle_open_people
+            if ($LASTEXITCODE -ne 0) { throw 'Desktop build failed. Installation was not changed.' }
+        } finally { $env:GEOTHITE_DESKTOP_RESOURCE = $oldResource }
     }
     $binary = Join-Path $binaryDirectory 'crystal-bevy.exe'
     $verify = Join-Path $ValidatorDirectory 'verify_crystalpack.exe'
@@ -96,18 +112,34 @@ try {
     $stage = Join-Path $stageRoot ('.geothite-stage-' + [Guid]::NewGuid().ToString('N'))
     $game = Join-Path $stage 'Geothite'
     [void][IO.Directory]::CreateDirectory($game)
-    $stagedPack = Join-Path $game 'core-modular.crystalpack'
-    [IO.File]::Copy($packPath, $stagedPack)
-    & $verify $stagedPack --desktop
+    $probeOnly = $Action -in 'Build','Check'
+    $validationPack = $packPath
+    if (-not $probeOnly -or [IO.Path]::GetExtension($packPath) -cne '.crystalpack') {
+        # Published apps and packs with a nonstandard extension need the default name.
+        $validationPack = Join-Path $game 'core-modular.crystalpack'
+        [IO.File]::Copy($packPath, $validationPack)
+    }
+    & $verify $validationPack --desktop
     if ($LASTEXITCODE -ne 0) { throw 'Content validation failed. The previous installation and package are unchanged.' }
     $models = Join-Path $game 'assets/open-models'
-    Copy-DesktopArtwork $art $models
-    & $scenery $models (Join-Path $stage 'scenery.json')
-    if ($LASTEXITCODE -ne 0) { throw 'Scenery validation failed.' }
-    & $people $models (Join-Path $stage 'people.json')
-    if ($LASTEXITCODE -ne 0) { throw 'Character artwork validation failed.' }
+    Copy-DesktopArtwork $art $models -ProbeOnly:$probeOnly
+    if ($probeOnly) { $models = $art }
+    $oldValidation = $env:GEOTHITE_VALIDATE_ART_ONLY
+    try {
+        # Older prebuilt validators still need writable output paths.
+        $env:GEOTHITE_VALIDATE_ART_ONLY = '1'
+        & $scenery $models (Join-Path $stage 'scenery.json')
+        if ($LASTEXITCODE -ne 0) { throw 'Scenery validation failed.' }
+        & $people $models (Join-Path $stage 'people.json')
+        if ($LASTEXITCODE -ne 0) { throw 'Character artwork validation failed.' }
+    } finally { $env:GEOTHITE_VALIDATE_ART_ONLY = $oldValidation }
 
     [IO.File]::Copy($binary, (Join-Path $game 'Geothite.exe'))
+    if ($probeOnly) {
+        Test-DesktopInstallation $game $stage -SourcePack $validationPack
+        Write-Host "Desktop build verified: $binaryDirectory"
+        return
+    }
     [IO.File]::Copy((Join-Path $repo 'LICENSE'), (Join-Path $game 'LICENSE'))
     $gameIcon = Join-Path $game 'geothite.ico'
     if (Test-Path -LiteralPath $iconPath -PathType Leaf) { [IO.File]::Copy($iconPath, $gameIcon) }
@@ -138,17 +170,24 @@ old copy until you have confirmed that Continue works with your new version.
 "@
     [IO.File]::WriteAllText((Join-Path $game 'README.txt'), $instructions + [Environment]::NewLine)
     if ($Action -eq 'Package') {
+        $filename = "Geothite-$version-windows-$architecture.zip"
+        $archive = Join-Path $DistributionDirectory $filename
+        $stamp = Join-Path $buildDirectory "geothite-$binaryProfile-$architecture.zip.stamp"
+        if (Test-DesktopZipCache $game $archive $stamp) {
+            Write-Host "Reused verified archive and SHA-256: $archive"
+            return
+        }
         $publish = Join-Path $stage 'publish'
         [void][IO.Directory]::CreateDirectory($publish)
-        $filename = "Geothite-$version-windows-$architecture.zip"
-        New-DesktopZip $game (Join-Path $publish $filename) $stage
+        $digest = New-DesktopZip $game (Join-Path $publish $filename) $stage
         Publish-DesktopFiles $publish $DistributionDirectory $stage -Archive
         $published = $true
-        Write-Host "Verified archive and SHA-256: $(Join-Path $DistributionDirectory $filename)"
+        try { Write-DesktopZipStamp $stamp $digest }
+        catch { Write-Warning "Published package. Could not cache ZIP stamp. $_" }
+        Write-Host "Verified archive and SHA-256: $archive"
         return
     }
     Test-DesktopInstallation $game $stage
-    if ($Action -in 'Check','Build') { Write-Host "Desktop build verified: $binaryDirectory"; return }
 
     Publish-DesktopFiles $game $InstallDirectory $stage
     $published = $true

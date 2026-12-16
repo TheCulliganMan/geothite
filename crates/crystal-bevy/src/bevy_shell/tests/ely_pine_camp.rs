@@ -5,6 +5,7 @@ use crystal_assets::AssetRoot;
 use crystal_core::input::GameButton;
 use crystal_core::models::bag::ITEM_POCKET_CAPACITY;
 use crystal_core::models::item::ITEM_POCKET_ITEM;
+use crystal_core::world::map::Direction;
 use crystal_runtime::CrystalRuntime;
 
 use super::super::super::{VisibleShellController, mark_runtime_snapshot_dirty};
@@ -187,9 +188,16 @@ fn ely_pine_camp_controller_loop_residents_supply_real_use_services_and_continue
         walk(&mut c, &r, (exit.x as i16, exit.y as i16 - 1));
         travel(&mut c, GameButton::Down, TOWN, point);
     }
-    walk(&mut c, &r, (25, 14));
-    travel(&mut c, GameButton::Up, "MnLeagueLobby", (1, 4));
-    travel(&mut c, GameButton::Left, TOWN, (25, 14));
+    for (outside, mat) in [((25, 14), (0, 4)), ((26, 14), (0, 5))] {
+        walk(&mut c, &r, outside);
+        travel(&mut c, GameButton::Up, "MnLeagueLobby", mat);
+        assert_eq!(
+            c.snapshot().expect("League entrance").overworld.facing,
+            Direction::Right,
+            "facing into the lobby from {mat:?}"
+        );
+        travel(&mut c, GameButton::Left, TOWN, outside);
+    }
     walk(&mut c, &r, (34, 5));
     assert!(claimed(&c));
     assert_eq!(quantity(&c, &r), 0);

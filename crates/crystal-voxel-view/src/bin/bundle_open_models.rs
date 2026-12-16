@@ -37,6 +37,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let json = serde_json::to_string(&serde_json::json!({"version":1,"models":models}))?;
     crystal_voxel_view::install_open_model_bundle(&json)?;
+    // The desktop game reads the original artwork directly.
+    if std::env::var("GEOTHITE_VALIDATE_ART_ONLY").as_deref() == Ok("1") {
+        return Ok(());
+    }
     if let Some(parent) = output.parent() {
         std::fs::create_dir_all(parent)?;
     }

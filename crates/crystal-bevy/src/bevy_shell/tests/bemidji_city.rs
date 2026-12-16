@@ -11,6 +11,7 @@ use crystal_core::input::GameButton;
 use crystal_core::models::{Dv, LearnedMove};
 use crystal_core::state::EventFlagMemory;
 use crystal_core::systems::script_flags::reconcile_saved_badge_flags;
+use crystal_core::world::map::Direction;
 use crystal_runtime::{CrystalRuntime, RuntimeShellPhase};
 
 use super::super::{
@@ -239,16 +240,18 @@ fn talk(c: &mut VisibleShellController, facing: GameButton) {
     press(c, GameButton::A);
 }
 
-fn enter(c: &mut VisibleShellController, room: &str, arrival: Point) {
+fn enter(c: &mut VisibleShellController, room: &str, mat: Point) {
     for _ in 0..6 {
         press(c, GameButton::Up);
         if c.snapshot().expect("door transition").overworld.map_name == room {
             break;
         }
     }
-    assert_at(c, room, arrival);
-    c.wait_frames(120).expect("passive arrival settle");
-    assert_at(c, room, arrival);
+    assert_at(c, room, mat);
+    let arrival = c.snapshot().expect("door arrival").overworld;
+    assert_eq!(arrival.facing, Direction::Up, "{room}");
+    c.wait_frames(120).expect("wait on the entrance mat");
+    assert_at(c, room, mat);
 }
 
 fn exit(c: &mut VisibleShellController, runtime: &CrystalRuntime, carpet: Point, outside: Point) {
@@ -322,24 +325,19 @@ fn continue_save(
 
 #[test]
 #[ignore = "requires the published external three-city pack"]
-fn bemidji_city_controller_six_facades_both_carpets_and_safe_passive_arrivals() {
+fn bemidji_city_controller_six_facades_face_inward_and_both_carpets_return() {
     let (root, runtime) = load();
-    for (room, outside, arrival, carpets) in [
-        (GYM, (10, 10), (4, 17), [(4, 19), (5, 19)]),
-        ("MnBemidjiShelfHouse", (7, 16), (6, 5), [(6, 7), (7, 7)]),
-        (CLINIC, (31, 10), (10, 13), [(10, 15), (11, 15)]),
-        ("MnBemidjiNorthHouse", (33, 18), (6, 5), [(6, 7), (7, 7)]),
-        (MART, (41, 20), (6, 5), [(6, 7), (7, 7)]),
-        (
-            "MnBemidjiHeritageHouse",
-            (9, 38),
-            (8, 9),
-            [(8, 11), (9, 11)],
-        ),
+    for (room, outside, carpets) in [
+        (GYM, (10, 10), [(4, 19), (5, 19)]),
+        ("MnBemidjiShelfHouse", (7, 16), [(6, 7), (7, 7)]),
+        (CLINIC, (31, 10), [(10, 15), (11, 15)]),
+        ("MnBemidjiNorthHouse", (33, 18), [(6, 7), (7, 7)]),
+        (MART, (41, 20), [(6, 7), (7, 7)]),
+        ("MnBemidjiHeritageHouse", (9, 38), [(8, 11), (9, 11)]),
     ] {
         let mut c = fixture(&root, &runtime, TOWN, outside, Partners::Healthy);
         for carpet in carpets {
-            enter(&mut c, room, arrival);
+            enter(&mut c, room, carpets[0]);
             exit(&mut c, &runtime, carpet, outside);
         }
         let _loaded = continue_save(&mut c, &root, &runtime);
@@ -872,7 +870,7 @@ fn bemidji_city_controller_real_clinic_memory_battle_loss_recovery_and_continue(
                 .as_deref(),
             Some(TOWN_CONSTANT)
         );
-        enter(&mut c, CLINIC, (10, 13));
+        enter(&mut c, CLINIC, (10, 15));
         assert_eq!(
             c.shell
                 .shell
@@ -905,7 +903,7 @@ fn bemidji_city_controller_real_clinic_memory_battle_loss_recovery_and_continue(
         );
         exit(&mut c, &runtime, (10, 15), (31, 10));
         walk(&mut c, &runtime, (10, 10));
-        enter(&mut c, GYM, (4, 17));
+        enter(&mut c, GYM, (4, 19));
         walk(&mut c, &runtime, (6, 14));
         let before = c.shell.shell.session().state().clone();
         let partner = before.storage.party.pokemon[0]
@@ -958,7 +956,7 @@ fn bemidji_city_controller_real_clinic_memory_battle_loss_recovery_and_continue(
 fn bemidji_city_controller_party_menu_teleport_to_healed_clinic_recovery() {
     let (root, runtime) = load();
     let mut c = fixture(&root, &runtime, TOWN, (31, 10), Partners::Teleport);
-    enter(&mut c, CLINIC, (10, 13));
+    enter(&mut c, CLINIC, (10, 15));
     walk(&mut c, &runtime, (7, 5));
     talk(&mut c, GameButton::Up);
     finish_text(&mut c);

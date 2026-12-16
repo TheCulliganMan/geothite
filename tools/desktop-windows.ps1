@@ -17,7 +17,7 @@ function Get-DesktopArchitecture([string]$Executable) {
     } finally { $reader.Dispose() }
 }
 
-function Copy-DesktopArtwork([string]$Source, [string]$Destination) {
+function Copy-DesktopArtwork([string]$Source, [string]$Destination, [switch]$ProbeOnly) {
     # Match the other platforms. Never ship an export workspace or a second pack.
     foreach ($item in Get-ChildItem -LiteralPath $Source -Force) {
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
@@ -25,7 +25,7 @@ function Copy-DesktopArtwork([string]$Source, [string]$Destination) {
         }
         $output = Join-Path $Destination $item.Name
         if ($item.PSIsContainer) {
-            Copy-DesktopArtwork $item.FullName $output
+            Copy-DesktopArtwork $item.FullName $output -ProbeOnly:$ProbeOnly
         } elseif ($item.Extension -in '.glb','.png','.jpg','.jpeg','.json','.txt','.md') {
             $stream = $item.OpenRead()
             try {
@@ -35,13 +35,16 @@ function Copy-DesktopArtwork([string]$Source, [string]$Destination) {
                     throw "Git LFS pointer instead of artwork: $($item.FullName). Run git lfs pull."
                 }
             } finally { $stream.Dispose() }
+            # Build and Check run the artwork validators on the source tree.
+            # The isolated --check-installation probe reads only these two rigs.
+            if ($ProbeOnly -and $item.Name -notin 'human-male.glb','human-female.glb') { continue }
             [void][IO.Directory]::CreateDirectory($Destination)
             [IO.File]::Copy($item.FullName, $output)
         }
     }
 }
 
-function Test-DesktopInstallation([string]$Directory, [string]$Scratch) {
+function Test-DesktopInstallation([string]$Directory, [string]$Scratch, [string]$SourcePack) {
     # A Windows GUI executable may return control to PowerShell before it exits.
     # Use an empty working directory and isolated profile to test default discovery.
     $probe = Join-Path $Scratch 'probe'
@@ -52,7 +55,12 @@ function Test-DesktopInstallation([string]$Directory, [string]$Scratch) {
         $env:LOCALAPPDATA = $probe
         $env:CRYSTAL_OPEN_MODEL_ROOT = $null
         $stderr = Join-Path $probe 'stderr.txt'
-        $process = Start-Process -FilePath (Join-Path $Directory 'Geothite.exe') -ArgumentList '--check-installation' -WorkingDirectory $probe -WindowStyle Hidden -Wait -PassThru -RedirectStandardError $stderr
+        $arguments = '--check-installation'
+        if ($SourcePack) {
+            # Never look for legacy portable saves beside the original pack.
+            $arguments += ' --pack "{0}" --save-path "{1}"' -f $SourcePack, (Join-Path $probe 'probe.crystalsave')
+        }
+        $process = Start-Process -FilePath (Join-Path $Directory 'Geothite.exe') -ArgumentList $arguments -WorkingDirectory $probe -WindowStyle Hidden -Wait -PassThru -RedirectStandardError $stderr
         if ($process.ExitCode -ne 0) {
             throw "Installation check failed (exit $($process.ExitCode)). $([IO.File]::ReadAllText($stderr))"
         }
@@ -70,6 +78,59 @@ function Get-DesktopDigest([string]$Path) {
         try { return [BitConverter]::ToString($hash.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
         finally { $stream.Dispose() }
     } finally { $hash.Dispose() }
+}
+
+function Get-DesktopZipStamp([string]$Directory, [IO.FileInfo[]]$Files, [string]$Digest, [string]$Unpacked) {
+    # Bind the validated ZIP bytes to the packaging code, ZIP timestamp and
+    # every staged byte. Hash the extracted files in this same pass on a miss.
+    $inputs = @(
+        $Digest
+        Get-DesktopDigest (Join-Path $PSScriptRoot 'desktop-windows.ps1')
+        [IO.File]::GetLastWriteTimeUtc((Join-Path $Directory 'Geothite.exe')).Ticks
+        foreach ($file in $Files) {
+            $name = $file.FullName.Substring($Directory.Length + 1)
+            $hash = Get-DesktopDigest $file.FullName
+            if ($Unpacked -and (Get-DesktopDigest (Join-Path $Unpacked $name)) -cne $hash) {
+                throw "ZIP verification failed for $name"
+            }
+            "$hash $($file.Length) $name"
+        }
+    ) -join "`n"
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($inputs))).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+
+function Test-DesktopZipCache([string]$Directory, [string]$Archive, [string]$Stamp) {
+    # The downloadable ZIP and checksum are untrusted. Only read them as
+    # bytes. The independent stamp lives in the private Cargo build cache.
+    try {
+        foreach ($path in @($Stamp, "$Archive.sha256", $Archive)) {
+            $file = [IO.FileInfo]::new($path)
+            if (-not $file.Exists -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+        }
+        if ([IO.FileInfo]::new($Stamp).Length -ne 64) { return $false }
+        if ([IO.File]::GetLastWriteTimeUtc($Archive) -lt [IO.File]::GetLastWriteTimeUtc((Join-Path $Directory 'Geothite.exe'))) { return $false }
+        $digest = Get-DesktopDigest $Archive
+        $expected = "$digest  $([IO.Path]::GetFileName($Archive))`n"
+        if ([IO.FileInfo]::new("$Archive.sha256").Length -ne $expected.Length) { return $false }
+        if ([IO.File]::ReadAllText("$Archive.sha256") -cne $expected) { return $false }
+        $files = @(Get-ChildItem -LiteralPath $Directory -Recurse -Force -File | Sort-Object FullName)
+        return [IO.File]::ReadAllText($Stamp) -ceq (Get-DesktopZipStamp $Directory $files $digest)
+    } catch [IO.IOException], [UnauthorizedAccessException] { return $false }
+}
+
+function Write-DesktopZipStamp([string]$Stamp, [string]$Digest) {
+    $pending = "$Stamp.$([Guid]::NewGuid().ToString('N'))"
+    try {
+        [IO.File]::WriteAllText($pending, $Digest, [Text.Encoding]::ASCII)
+        if ([IO.File]::Exists($Stamp)) {
+            if ([IO.File]::GetAttributes($Stamp) -band [IO.FileAttributes]::ReparsePoint) { throw "Linked ZIP stamp: $Stamp" }
+            [IO.File]::Replace($pending, $Stamp, [NullString]::Value)
+        } else {
+            [IO.File]::Move($pending, $Stamp)
+        }
+    } finally { [IO.File]::Delete($pending) }
 }
 
 function New-DesktopZip([string]$Directory, [string]$Archive, [string]$Scratch) {
@@ -99,16 +160,11 @@ function New-DesktopZip([string]$Directory, [string]$Archive, [string]$Scratch) 
     if (@(Get-ChildItem -LiteralPath $extract -Recurse -Force -File).Count -ne $files.Count) {
         throw 'ZIP contents do not match the staged game.'
     }
-    foreach ($file in $files) {
-        $name = $file.FullName.Substring($Directory.Length + 1)
-        $copy = Join-Path $unpacked $name
-        if ((Get-DesktopDigest $copy) -ne (Get-DesktopDigest $file.FullName)) {
-            throw "ZIP verification failed for $name"
-        }
-    }
-    Test-DesktopInstallation $unpacked $Scratch
     $digest = Get-DesktopDigest $Archive
+    $stamp = Get-DesktopZipStamp $Directory $files $digest $unpacked
+    Test-DesktopInstallation $unpacked $Scratch
     [IO.File]::WriteAllText("$Archive.sha256", "$digest  $([IO.Path]::GetFileName($Archive))`n", [Text.Encoding]::ASCII)
+    return $stamp
 }
 
 function Publish-DesktopFiles([string]$Source, [string]$Destination, [string]$Scratch, [switch]$Archive) {

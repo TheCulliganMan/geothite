@@ -99,47 +99,63 @@ cp "$repo/crates/crystal-bevy/src/battle_anim_program/"{bank.bin,provenance.json
 export CARGO_TARGET_DIR="${CRYSTAL_PACK_BUILD_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/geothite/pack-builder}"
 export CARGO_BUILD_JOBS="$jobs"
 export CRYSTAL_EXPORT_WORKSPACE="$workspace"
-cargo run --profile "$profile" --locked -p crystal-assets --bin pack_core -- "$workspace" --prepare-source-workspace
+
+# Resolve freshness and link just the authoring tools used below in one pass.
+# Keep certification separate so its test fixtures stay out of the pack tools.
+cargo build --profile "$profile" --locked -p crystal-assets \
+  --bin pack_core --bin pack_source_checkpoint --bin verify_crystalpack \
+  --bin pack_all_pokemon --bin pack_default_battles --bin pack_text_tui
+bin_dir="$CARGO_TARGET_DIR/${CARGO_BUILD_TARGET:+$CARGO_BUILD_TARGET/}$profile"
+browser_base="$workspace/content-packs/core-modular.browser.crystalpack"
 diagnostic="$workspace/content-packs/intro-diagnostic.unvalidated.crystalpack"
 trace="$workspace/intro-trace.json"
-cargo run --profile "$profile" --locked -p crystal-assets --bin pack_core -- "$workspace" --export-intro-trace
-cargo run --profile "$profile" --locked -p crystal-assets --bin pack_source_checkpoint -- "$workspace" "$diagnostic" --title-unvalidated "$workspace/apps/web/assets/data/runtime_title_screen.unvalidated.json"
-cargo run --profile "$profile" --locked -p crystal-bevy --features intro-certification --bin certify_intro -- "$diagnostic" "$trace" "$workspace"
-cargo run --profile "$profile" --locked -p crystal-assets --bin pack_core -- "$workspace" --pack-prepared-workspace
-cargo run --profile "$profile" --locked -p crystal-assets --bin verify_crystalpack -- "$workspace/content-packs/core-modular.browser.crystalpack" --audio --desktop
-# Verify both candidate packs before replacing the local agent inputs.
+"$bin_dir/pack_core" "$workspace" --prepare-source-workspace
+"$bin_dir/pack_core" "$workspace" --export-intro-trace
+"$bin_dir/pack_source_checkpoint" "$workspace" "$diagnostic" --title-unvalidated \
+  "$workspace/apps/web/assets/data/runtime_title_screen.unvalidated.json"
+cargo run --profile "$profile" --locked -p crystal-bevy --no-default-features \
+  --features intro-certification,fullscreen-scaling --bin certify_intro -- "$diagnostic" "$trace" "$workspace"
+"$bin_dir/pack_core" "$workspace" --pack-prepared-workspace
+"$bin_dir/verify_crystalpack" "$browser_base" --audio --desktop
+
+# Verify all three candidates before replacing the local agent inputs.
 mkdir -p "$repo/content-packs"
 browser_candidate="$repo/content-packs/core-modular.browser.pending.crystalpack"
 native_candidate="$repo/content-packs/core-modular.pending.crystalpack"
 tui_candidate="$repo/content-packs/text-tui.pending.crystalpack"
 battle_candidate="$repo/content-packs/default-battles.pending.crystalpack"
 trap 'rm -f -- "$browser_candidate" "$native_candidate" "$tui_candidate" "$battle_candidate"' EXIT
-cargo run --profile "$profile" --locked -p crystal-assets --bin pack_all_pokemon -- "$workspace/content-packs/core-modular.crystalpack" "$native_candidate"
-cargo run --profile "$profile" --locked -p crystal-assets --bin pack_default_battles -- "$native_candidate" "$battle_candidate"
+"$bin_dir/pack_all_pokemon" "$workspace/content-packs/core-modular.crystalpack" "$native_candidate"
+"$bin_dir/pack_default_battles" "$native_candidate" "$battle_candidate"
 mv "$battle_candidate" "$native_candidate"
-cargo run --profile "$profile" --locked -p crystal-assets --bin verify_crystalpack -- "$native_candidate" --desktop
-cargo run --profile "$profile" --locked -p crystal-assets --bin pack_all_pokemon -- "$workspace/content-packs/core-modular.browser.crystalpack" "$browser_candidate"
-cargo run --profile "$profile" --locked -p crystal-assets --bin pack_default_battles -- "$browser_candidate" "$battle_candidate"
+"$bin_dir/verify_crystalpack" "$native_candidate" --desktop
+"$bin_dir/pack_all_pokemon" "$browser_base" "$browser_candidate"
+"$bin_dir/pack_default_battles" "$browser_candidate" "$battle_candidate"
 mv "$battle_candidate" "$browser_candidate"
-cargo run --profile "$profile" --locked -p crystal-assets --bin pack_text_tui -- . "$browser_candidate" "$tui_candidate"
-cargo run --profile "$profile" --locked -p crystal-assets --bin verify_crystalpack -- "$tui_candidate" --audio
+"$bin_dir/pack_text_tui" . "$browser_candidate" "$tui_candidate"
+"$bin_dir/verify_crystalpack" "$tui_candidate" --audio
 cargo run --profile "$profile" --locked -p geothite -- dump "$tui_candidate"
 export CRYSTAL_RENDER_TEST_PACK="$tui_candidate"
-CRYSTAL_MODPACK_TEST_BASE="$workspace/content-packs/core-modular.browser.crystalpack" cargo test --profile "$profile" --locked -p crystal-assets --test competitive_battles
-CRYSTAL_WILD_BASE_PACK="$workspace/content-packs/core-modular.browser.crystalpack" cargo test --profile "$profile" --locked -p crystal-assets --test wild_challenge
-CRYSTAL_DEFAULT_BATTLE_BASE="$workspace/content-packs/core-modular.browser.crystalpack" cargo test --profile "$profile" --locked -p crystal-assets --test default_battles
-CRYSTAL_MODPACK_TEST_BASE="$workspace/content-packs/core-modular.browser.crystalpack" cargo test --profile "$profile" --locked -p crystal-assets --test all_pokemon
-cargo test --profile "$profile" --locked -p crystal-bevy renderer_neutral_controller_uses_link_cable_through_production_pack
-cargo test --profile "$profile" --locked -p crystal-bevy renderer_neutral_controller_exposes_battle_commands_and_executes_a_turn
-cargo test --profile "$profile" --locked -p crystal-bevy renderer_neutral_controller_plays_mom_and_new_bark_gate
-cargo test --profile "$profile" --locked -p crystal-bevy renderer_neutral_controller_starts_research_center_with_scene_callback
+CRYSTAL_MODPACK_TEST_BASE="$browser_base" CRYSTAL_WILD_BASE_PACK="$browser_base" \
+  CRYSTAL_DEFAULT_BATTLE_BASE="$browser_base" \
+  cargo test --profile "$profile" --locked -p crystal-assets --bin verify_crystalpack -- --test-threads=1
+
+# Share one 2D test harness while keeping the native pack gate separate.
+controller_tests=(cargo test --profile "$profile" --locked -p crystal-bevy --lib
+  --no-default-features --features fullscreen-scaling)
+"${controller_tests[@]}" -- --test-threads=1 \
+  renderer_neutral_controller_uses_link_cable_through_production_pack \
+  renderer_neutral_controller_exposes_battle_commands_and_executes_a_turn \
+  renderer_neutral_controller_plays_mom_and_new_bark_gate \
+  renderer_neutral_controller_starts_research_center_with_scene_callback
 # Exercise the earned champion scene before publishing a native pack. A pack
 # can pass early-game controls while missing its credits presentation program.
-CRYSTAL_RENDER_TEST_PACK="$native_candidate" cargo test --profile "$profile" --locked -p crystal-bevy kanto_lance_controller_completes_earned_ceremony_and_continues_home -- --ignored
-cargo test --profile "$profile" --locked -p geothite mcp_drives_real_movement_and_production_start_menu
+CRYSTAL_RENDER_TEST_PACK="$native_candidate" "${controller_tests[@]}" \
+  kanto_lance_controller_completes_earned_ceremony_and_continues_home -- --ignored
+cargo test --profile "$profile" --locked -p geothite --bin geothite mcp_drives_real_movement_and_production_start_menu
 cargo test --profile "$profile" --locked -p geothite --test stdio_clean
-cargo build --profile "$profile" --locked -p geothite
+cargo build --profile "$profile" --locked -p geothite --bin geothite
 mv "$browser_candidate" "$repo/content-packs/core-modular.browser.crystalpack"
 mv "$native_candidate" "$repo/content-packs/core-modular.crystalpack"
 mv "$tui_candidate" "$repo/content-packs/text-tui.crystalpack"
-printf 'Verified pack: %s\nPlay: %s play %s\n' "$repo/content-packs/text-tui.crystalpack" "$CARGO_TARGET_DIR/$profile/geothite" "$repo/content-packs/text-tui.crystalpack"
+printf 'Verified pack: %s\nPlay: %s play %s\n' "$repo/content-packs/text-tui.crystalpack" "$bin_dir/geothite" "$repo/content-packs/text-tui.crystalpack"

@@ -3,6 +3,7 @@ use crystal_assets::AssetRoot;
 use crystal_core::input::GameButton;
 use crystal_core::models::{Dv, MAX_BOX_MONS, MAX_PC_BOXES, PcBox};
 use crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS;
+use crystal_core::world::map::Direction;
 use crystal_runtime::CrystalRuntime;
 
 use super::super::{VisibleShellController, mark_runtime_snapshot_dirty};
@@ -242,7 +243,11 @@ fn northwoods_discovery_controller_both_seam_lanes_and_continue() {
     for lane in [4, 5] {
         let (root, r, mut c) = setup(OUTSIDE, (13, 12));
         let before = c.shell.shell.session().state().clone();
-        travel(&mut c, GameButton::Up, GATE, (1, 4));
+        travel(&mut c, GameButton::Up, GATE, (0, 4));
+        assert_eq!(
+            c.snapshot().expect("west entry").overworld.facing,
+            Direction::Right
+        );
         walk(&mut c, &r, (8, lane));
         travel(&mut c, GameButton::Right, MAP, (3, 34));
         c = continued(
@@ -253,7 +258,11 @@ fn northwoods_discovery_controller_both_seam_lanes_and_continue() {
         );
         at(&mut c, MAP, (3, 34));
         assert!(!visible(&mut c, "BABEHEMOTH") && !visible(&mut c, "BUNJANT"));
-        travel(&mut c, GameButton::Up, GATE, (8, 4));
+        travel(&mut c, GameButton::Up, GATE, (9, 4));
+        assert_eq!(
+            c.snapshot().expect("east entry").overworld.facing,
+            Direction::Left
+        );
         walk(&mut c, &r, (1, lane));
         travel(&mut c, GameButton::Left, OUTSIDE, (13, 12));
         let after = c.shell.shell.session().state();
@@ -796,14 +805,14 @@ fn walk_northwoods(c: &mut VisibleShellController, r: &CrystalRuntime, target: (
 
 fn enter_trail(c: &mut VisibleShellController, r: &CrystalRuntime) {
     at(c, OUTSIDE, (13, 12));
-    travel(c, GameButton::Up, GATE, (1, 4));
+    travel(c, GameButton::Up, GATE, (0, 4));
     walk(c, r, (8, 4));
     travel(c, GameButton::Right, MAP, (3, 34));
 }
 
 fn leave_trail(c: &mut VisibleShellController, r: &CrystalRuntime) {
     walk(c, r, (3, 34));
-    travel(c, GameButton::Up, GATE, (8, 4));
+    travel(c, GameButton::Up, GATE, (9, 4));
     walk(c, r, (1, 4));
     travel(c, GameButton::Left, OUTSIDE, (13, 12));
 }

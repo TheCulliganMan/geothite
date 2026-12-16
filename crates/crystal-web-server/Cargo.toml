@@ -25,6 +25,10 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { workspace = true, features = ["v4", "serde"] }
 
+[dev-dependencies]
+# The server's handshake tests connect through the real game client.
+crystal-net = { workspace = true, features = ["hosted-client"] }
+
 [[bin]]
 name = "crystal-multiplayer-load"
 path = "src/bin/load.rs"

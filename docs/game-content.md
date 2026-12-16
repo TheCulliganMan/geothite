@@ -87,13 +87,13 @@ all three builds and signing. Never reuse a number for a different file set.
 
 ```sh
 export NORTHSTAR_RELEASE="$(node -p 'require("./tools/northstar-release.json").desktop.version')"
-cargo build --locked --release -p crystal-bevy --bin crystal-bevy \
-  --no-default-features --features standalone,fullscreen-scaling
+cargo desktop-2d --release
 ```
 
-Run **Northstar native Mac and Linux build** with `desktop.version` and
+Run **Northstar 2D build** with `target=desktop`, `desktop.version` and
 `desktop.raw` from [the release plan](../tools/northstar-release.json) as
-the release number and `pack_sha256`. Use the authenticated desktop update
+the release number and `pack_sha256`. Choose `linux` for just the Linux client
+or `macos` for both Mac architectures. Use the authenticated desktop update
 blob at `/downloads/updates/<desktop.raw>`. The raw web input stays private.
 
 For the gameplay update, the Linux job retrieves the previous Beacon v7
@@ -113,8 +113,10 @@ CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864 cargo test --locked -p crystal-runti
 The native workflow also builds both Mac architectures and the x86-64 Linux
 client used on Steam Deck. Download the `x86_64-unknown-linux-gnu` artifact
 and restore its executable bit with `chmod +x "$INPUT/Northstar"`.
-Then run **Northstar Mac installer** with that run ID, the same pack digest
-and the same desktop version. It checks the universal executable and
+Run **Northstar Mac installer** with a successful `desktop` or `macos` run ID
+from main, the same pack digest and the same desktop version. Packaging uses
+that run's source revision and requires the dispatch revision to have the same
+desktop release plan. It checks the universal executable and
 installs the PKG on an isolated Mac.
 To test the published package, leave the run ID empty and supply its digest.
 
@@ -847,6 +849,10 @@ cargo run --locked -p crystal-assets --bin pack_northstar_dialogue_revision -- \
 For local play use the standard `minnesota-lakecountry-v02.crystalpack`
 with a client from this checkout. The hosted archive is a separate output.
 The drawings use the existing object commands, palettes and audio bank.
+All 100 regional moves have a cast sound and a second cue at contact or
+when a support effect takes hold. In single and double battles the cast
+can interrupt the page click, and the second cue can interrupt a long cast.
+These playback changes work with existing packs.
 The second 30 moves cycle through four poses as they travel. All eleven
 support moves omit the hit star that triggers recoil. Talus Trap raises
 spikes on the opposing side, while Prairie Sun and Squall Line change
@@ -3284,12 +3290,21 @@ and `-Launch` options remain available, with `-Action` and `-SkipBuild` added.
 All commands build for the current host OS and architecture. Windows/Linux
 runners need native verification before claiming release support there.
 
+The client and its validators share one Cargo build with pack authoring
+disabled. The artwork validators parse the models without generating browser
+archives. Windows Build and Check read the source pack and artwork in place
+and stage the executable and two character rigs for the isolated client probe.
+Packaging and installation still stage the complete playable app.
+Windows can reuse an existing verified ZIP when the staged files, executable
+timestamp, packaging code, archive and checksum match the private stamp in the
+build cache. A cache miss follows the full packaging and extraction procedure.
+
 Both use persistent `target/desktop-build` and the `release` profile by default,
 so normal builds, installs and packages use full game and engine optimization.
 `CARGO_TARGET_DIR` selects another cache. For faster development builds, select
 `GEOTHITE_DESKTOP_PROFILE=wasm-dev` (or pass the existing profile option). That
-profile uses optimization level 1 for game crates and level 2 for engine
-dependencies; it trades runtime performance for shorter compilation. Non-release
+profile uses optimization level 1 for game crates, level 0 for the asset
+catalog and level 2 for engine dependencies. Non-release
 desktop builds keep an incremental cache in this dedicated target directory;
 set `CARGO_INCREMENTAL=0` to disable it when disk space matters more than update
 time. Keep the same profile when repackaging or installing with `--skip-build`.
@@ -3771,6 +3786,13 @@ The native/browser inputs use the same builder. Keep outputs ignored and use
 the overlay's own saves. See the mod guide for scaling rules and regressions.
 
 ## Share packs and isolate builds
+
+The initializer compiles the six required asset tools in one Cargo invocation
+and reuses those executables throughout export and composition. The intro
+and controller gates use the 2D client. The four modpack suites share the
+`verify_crystalpack` test binary to avoid linking unrelated authoring tools.
+For an ordinary Rust edit, keep the published packs and
+[build the affected component](../README.md#building-one-component).
 
 The initializer composes [competitive battles](../modpacks/competitive-battles/README.md)
 and [Wild Challenge](../modpacks/wild-challenge/README.md) into its native,

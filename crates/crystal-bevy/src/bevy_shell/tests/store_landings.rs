@@ -1,5 +1,6 @@
 //! Cross the public threshold in each storefront and leave by both carpet tiles.
 use crystal_core::input::GameButton::{A, B, Down, Right, Up};
+use crystal_core::world::map::Direction;
 
 use super::super::winona::travel;
 use super::{Point, at, collision, fixture, load, press, walk};
@@ -10,6 +11,7 @@ const ST_PAUL: &str = "MnStPaul";
 
 /// City, shop, outside doorstep and open floor immediately inside the door.
 const VISITS: &[(&str, &str, Point, Point)] = &[
+    ("MnWinona", "MnWinonaMart", (7, 24), (6, 6)),
     (DULUTH, "MnDuluthHillSupplies", (86, 10), (6, 10)),
     (DULUTH, "MnDuluthLakeOutfitter", (116, 22), (6, 10)),
     (DULUTH, "MnDuluthToolExchange", (24, 44), (6, 10)),
@@ -38,23 +40,37 @@ const VISITS: &[(&str, &str, Point, Point)] = &[
 
 #[test]
 #[ignore = "requires the Lakeside Stops edition in CRYSTAL_INTERIOR_PACK"]
-fn storefronts_arrive_on_open_floor_and_return_via_both_carpets() {
+fn storefronts_arrive_on_the_mat_facing_in_and_return_via_both_carpets() {
     let (root, runtime, _) = load();
-    for &(city, shop, doorstep, landing) in VISITS {
+    for &(city, shop, doorstep, floor) in VISITS {
         let room = &runtime.data().maps[shop];
         let mut visitor = fixture(&root, &runtime, city, doorstep);
-        assert_eq!(collision(&runtime, room, landing), Some("FLOOR"), "{shop}");
+        let door = (doorstep.0, doorstep.1 - 1);
+        let mat = (floor.0, floor.1 + 1);
+        assert_eq!(collision(&runtime, room, floor), Some("FLOOR"), "{shop}");
         let [left, right, ..] = room.events.warps.as_slice() else {
             panic!("missing exit pair in {shop}");
         };
         assert_eq!((left.x + 1, left.y), (right.x, right.y));
+        let lane = u16::try_from(mat.0).expect("entrance column");
+        assert!([left.x, right.x].contains(&lane), "{shop}");
         for exit in [left, right] {
             let x = i16::try_from(exit.x).expect("carpet column");
             let y = i16::try_from(exit.y).expect("carpet row");
-            assert_eq!(y, landing.1 + 1);
+            assert_eq!(y, mat.1);
             assert_eq!(collision(&runtime, room, (x, y)), Some("WARP_CARPET_DOWN"));
-            travel(&mut visitor, Up, shop, landing);
-            walk(&mut visitor, &runtime, (x, y - 1));
+
+            // Stop at the map change so another Up cannot mask the first position or facing.
+            walk(&mut visitor, &runtime, door);
+            let arrival = visitor.snapshot().expect("store entrance").overworld;
+            assert_eq!(arrival.map_name, shop);
+            assert_eq!((arrival.tile.x, arrival.tile.y), mat, "{shop}");
+            assert_eq!(arrival.facing, Direction::Up, "{shop}");
+            if x != mat.0 {
+                press(&mut visitor, Up);
+                assert_eq!(at(&mut visitor), floor, "{shop}");
+                walk(&mut visitor, &runtime, (x, y - 1));
+            }
             travel(&mut visitor, Down, city, doorstep);
         }
     }

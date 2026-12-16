@@ -17,8 +17,7 @@ bundle_hash=$(cat crystal-bevy.js crystal-bevy_bg.wasm | sha256sum | cut -d ' ' 
 bundle_name="crystal-bevy-$bundle_hash"
 sed "s/crystal-bevy_bg\.wasm/$bundle_name.wasm/g" crystal-bevy.js > "$bundle_name.js"
 mv crystal-bevy_bg.wasm "$bundle_name.wasm"
-gzip -9 -c "$bundle_name.wasm" > "$bundle_name.wasm.gz"
-gzip -9 -c "$bundle_name.js" > "$bundle_name.js.gz"
+gzip -n -9 -c "$bundle_name.wasm" > "$bundle_name.wasm.gz"
 sed "s|'./crystal-bevy.js'|'./$bundle_name.js'|g; s|./crystal-bevy_bg.wasm|./$bundle_name.wasm|g" "$player" > "$player.versioned"
 mv "$player.versioned" "$player"
 if test -f renderer-bundle.js; then
@@ -30,8 +29,7 @@ if test -f renderer-bundle.js; then
         gpu_name="crystal-bevy-webgpu-$gpu_hash"
         sed "s/crystal-bevy-webgpu_bg\\.wasm/$gpu_name.wasm/g" crystal-bevy-webgpu.js > "$gpu_name.js"
         mv crystal-bevy-webgpu_bg.wasm "$gpu_name.wasm"
-        gzip -9 -c "$gpu_name.wasm" > "$gpu_name.wasm.gz"
-        gzip -9 -c "$gpu_name.js" > "$gpu_name.js.gz"
+        gzip -n -9 -c "$gpu_name.wasm" > "$gpu_name.wasm.gz"
         printf ',"webgpu":{"module":"./%s.js","binary":"./%s.wasm"}' "$gpu_name" "$gpu_name" >> renderer-bundles.json
         rm -f crystal-bevy-webgpu.js crystal-bevy-webgpu_bg.wasm.gz
     fi
@@ -55,7 +53,7 @@ for role in terrain actor; do
     worker_name="$module-$worker_hash"
     sed "s/${module}_bg\\.wasm/$worker_name.wasm/g" "$module.js" > "$worker_name.js"
     mv "${module}_bg.wasm" "$worker_name.wasm"
-    gzip -9 -c "$worker_name.wasm" > "$worker_name.wasm.gz"
+    gzip -n -9 -c "$worker_name.wasm" > "$worker_name.wasm.gz"
     sed "s|./$module.js|./$worker_name.js|g; s|./${module}_bg.wasm|./$worker_name.wasm|g" "$role-worker.js" > "$role-worker-$worker_hash.js"
     for client in terrain-worker-client.js actor-worker-bridge.js; do
         sed "s|./$role-worker.js|./$role-worker-$worker_hash.js|g" "$client" > "$client.next"
@@ -83,8 +81,7 @@ audio_hash=$(cat crystal-audio.js crystal-audio_bg.wasm audio-worker.js | sha256
 audio_name="crystal-audio-$audio_hash"
 sed "s/crystal-audio_bg\.wasm/$audio_name.wasm/g" crystal-audio.js > "$audio_name.js"
 mv crystal-audio_bg.wasm "$audio_name.wasm"
-gzip -9 -c "$audio_name.wasm" > "$audio_name.wasm.gz"
-gzip -9 -c "$audio_name.js" > "$audio_name.js.gz"
+gzip -n -9 -c "$audio_name.wasm" > "$audio_name.wasm.gz"
 sed "s|'./crystal-audio.js'|'./$audio_name.js'|g; s|./crystal-audio_bg.wasm|./$audio_name.wasm|g" audio-worker.js > audio-worker.versioned.js
 mv audio-worker.versioned.js "audio-worker-$audio_hash.js"
 sed "s|'./audio-worker.js'|'./audio-worker-$audio_hash.js'|g; s|./crystal-audio_bg.wasm|./$audio_name.wasm|g" "$player" > "$player.versioned"
@@ -98,7 +95,7 @@ if test -s flygon/crystal_flygon_bg.wasm; then
     flygon_name="crystal_flygon-$flygon_hash"
     sed "s/crystal_flygon_bg\\.wasm/$flygon_name.wasm/g" flygon/crystal_flygon.js > "flygon/$flygon_name.js"
     mv flygon/crystal_flygon_bg.wasm "flygon/$flygon_name.wasm"
-    gzip -9 -c "flygon/$flygon_name.wasm" > "flygon/$flygon_name.wasm.gz"
+    gzip -n -9 -c "flygon/$flygon_name.wasm" > "flygon/$flygon_name.wasm.gz"
     for worker in flygon-worker flygon-view-worker; do
         sed "s|flygon/crystal_flygon.js|flygon/$flygon_name.js|g; s|flygon/crystal_flygon_bg.wasm|flygon/$flygon_name.wasm|g" "$worker.js" > "$worker.next"
         mv "$worker.next" "$worker.js"
@@ -124,5 +121,5 @@ fi
 # and browser asset written by this build so gzip requests get the same release.
 for asset in ./*.html ./*.js ./*.css; do
     test -f "$asset" || continue
-    gzip -9 -c "$asset" > "$asset.gz"
+    gzip -n -9 -c "$asset" > "$asset.gz"
 done

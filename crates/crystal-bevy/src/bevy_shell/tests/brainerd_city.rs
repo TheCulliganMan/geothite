@@ -21,6 +21,7 @@ use super::super::{
 use super::authored_route_fixture::{
     Point, cleanup_reached_save, indoor_walk, neighbors, reached_save_path,
 };
+use super::minnesota_gyms;
 
 #[path = "town_exterior_review.rs"]
 mod town_exterior_review;
@@ -243,18 +244,18 @@ fn brainerd_city_controller_all_facades_both_carpets_and_safe_arrivals() {
             .expect("native Gym warp");
         assert_eq!((warp.x as i16, warp.y as i16), expected);
     }
-    for (room, exterior, arrival, carpets) in [
+    for (room, exterior, entrance_column, carpets) in [
         (
             "MnBrainerdPokecenter1F",
             (9, 22),
-            (10, 13),
+            10,
             [(10, 15), (11, 15)],
         ),
-        ("MnBrainerdMart", (19, 22), (6, 5), [(6, 7), (7, 7)]),
+        ("MnBrainerdMart", (19, 22), 6, [(6, 7), (7, 7)]),
         (
             "MnBrainerdGym",
             (12, 36),
-            point(&gym["arrival_core"]),
+            u16::try_from(point(&gym["arrival_core"]).0).expect("gym entrance column"),
             [
                 point(&gym["exit_tiles_core"][0]),
                 point(&gym["exit_tiles_core"][1]),
@@ -263,10 +264,10 @@ fn brainerd_city_controller_all_facades_both_carpets_and_safe_arrivals() {
         (
             "MnBrainerdRangerStation",
             (23, 16),
-            (8, 9),
+            8,
             [(8, 11), (9, 11)],
         ),
-        ("MnBrainerdOutfitter", (47, 36), (6, 5), [(6, 7), (7, 7)]),
+        ("MnBrainerdOutfitter", (47, 36), 6, [(6, 7), (7, 7)]),
     ] {
         let mut c = fixture(&root, &runtime, TOWN, exterior);
         for carpet in carpets {
@@ -277,9 +278,10 @@ fn brainerd_city_controller_all_facades_both_carpets_and_safe_arrivals() {
                 }
             }
             assert_eq!(map(&mut c), room);
-            assert_eq!(at(&mut c), arrival, "passive native arrival");
+            minnesota_gyms::assert_entrance_mat(&mut c, entrance_column);
             c.wait_frames(120).expect("safe arrival settles");
-            assert_eq!(map(&mut c), room, "passive arrival bounced");
+            assert_eq!(map(&mut c), room, "entrance mat sent player back outside");
+            minnesota_gyms::assert_entrance_mat(&mut c, entrance_column);
             walk(&mut c, &runtime, (carpet.0, carpet.1 - 1));
             for _ in 0..6 {
                 press(&mut c, GameButton::Down);
@@ -789,7 +791,10 @@ fn brainerd_city_controller_earns_gym6_badge_tm_then_ranger_surf_once_and_contin
         }
     }
     assert_eq!(map(&mut c), "MnBrainerdGym");
-    assert_eq!(at(&mut c), point(&gym["arrival_core"]));
+    minnesota_gyms::assert_entrance_mat(
+        &mut c,
+        u16::try_from(point(&gym["arrival_core"]).0).expect("gym entrance column"),
+    );
     // The closed court must not have a floor route to MARA before the puzzle.
     let from = at(&mut c);
     let module = live_gym(&mut c, &runtime);

@@ -4727,6 +4727,10 @@ fn source_ordered_pending_audio(
     current_sfx_priority: u8,
     sfx_priorities: &BTreeMap<String, u8>,
 ) -> Result<Vec<BevyAudioCommand>> {
+    // A page advance and the first animation tick can share an update. Both
+    // backends have one transient voice, so even a click queued *after* the
+    // cast would immediately silence it. Keep scripted uses of the same IDs.
+    let battle_cue_due = pending.iter().any(|command| command.battle_sound.is_some());
     let mut accepted = Vec::with_capacity(pending.len());
     let mut transient_active = active_transient_kind.is_some();
     let mut sfx_priority_register = current_sfx_priority;
@@ -4741,6 +4745,12 @@ fn source_ordered_pending_audio(
                 accepted.push(command);
             }
             ModpackAudioKind::SoundEffect => {
+                if battle_cue_due
+                    && command.battle_sound.is_none()
+                    && matches!(command.audio_id.as_str(), "SFX_READ_TEXT_2" | "SFX_MENU")
+                {
+                    continue;
+                }
                 let priority = sfx_priorities
                     .get(&command.audio_id)
                     .copied()
@@ -4750,7 +4760,13 @@ fn source_ordered_pending_audio(
                             command.audio_id
                         )
                     })?;
-                if !transient_active || priority <= sfx_priority_register {
+                // anim_sound owns its frame. A previous click must yield to
+                // the cast, and a long cast must yield to the impact. Keep
+                // the actual pack priority for subsequent ordinary effects.
+                if command.battle_sound.is_some()
+                    || !transient_active
+                    || priority <= sfx_priority_register
+                {
                     transient_active = true;
                     sfx_priority_register = priority;
                     accepted.push(command);

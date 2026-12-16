@@ -248,7 +248,7 @@ fn regional_direction_boards_native_read_walk_and_follow_the_sign() {
         let mut c = read_board(&root, &runtime, &LEAGUE, label, words, flags, dir);
         if label == "MnWayLeagueReadyText" {
             walk(&mut c, &runtime, (25, 14));
-            travel(&mut c, Up, "MnLeagueLobby", (1, 4));
+            travel(&mut c, Up, "MnLeagueLobby", (0, 4));
         } else {
             travel(&mut c, Down, LEAGUE.map, (20, 4));
         }

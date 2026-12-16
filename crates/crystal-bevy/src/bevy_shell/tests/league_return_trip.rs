@@ -212,7 +212,7 @@ fn league_return_trip_loss_and_withdrawal_restart_at_fern() {
         walk_to(&mut c, &runtime, (3, 6));
         travel(&mut c, Down, "MnEly", (11, 22));
         walk_to(&mut c, &runtime, (25, 14));
-        travel(&mut c, Up, LOBBY, (1, 4));
+        travel(&mut c, Up, LOBBY, (0, 4));
         restart_at_fern(&mut c, &runtime, champion);
     }
 }

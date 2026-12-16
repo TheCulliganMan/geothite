@@ -40,6 +40,23 @@ fn main() -> anyhow::Result<()> {
         // bounded 16 MiB before the heap so those calls cannot overwrite it.
         println!("cargo:rustc-link-arg-bin=crystal-bevy=-zstack-size=16777216");
     }
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && std::env::var_os("CARGO_FEATURE_DESKTOP_APP").is_some()
+    {
+        // Link the icon only into the game so Cargo can build the validators
+        // and the desktop client together with one set of Bevy dependencies.
+        println!("cargo:rerun-if-env-changed=GEOTHITE_DESKTOP_RESOURCE");
+        if let Some(resource) = std::env::var_os("GEOTHITE_DESKTOP_RESOURCE") {
+            let resource = PathBuf::from(resource);
+            anyhow::ensure!(
+                resource.is_absolute() && resource.is_file(),
+                "invalid Windows icon resource {}",
+                resource.display()
+            );
+            println!("cargo:rerun-if-changed={}", resource.display());
+            println!("cargo:rustc-link-arg-bin=crystal-bevy={}", resource.display());
+        }
+    }
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
         && std::env::var("PROFILE").as_deref() == Ok("debug")
     {

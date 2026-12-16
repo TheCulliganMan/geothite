@@ -139,7 +139,6 @@ fn warp(c: &mut VisibleShellController, r: &CrystalRuntime, index: u16) {
     let destination_kind = &r.data().tilesets[&target_map.attributes.tileset_name].collision
         [&format!("{block:02x}")][usize::from(destination.y % 2 * 2 + destination.x % 2)];
     // Native CheckTile walks down after arriving on 7a stairs/doors/caves.
-    // Declared passive Floor destinations must still remain exactly in place.
     let settled = (
         destination.x,
         destination.y
@@ -153,6 +152,9 @@ fn warp(c: &mut VisibleShellController, r: &CrystalRuntime, index: u16) {
         [usize::from(source.y / 2) * usize::from(map.attributes.width) + usize::from(source.x / 2)];
     let token = &r.data().tilesets[&map.attributes.tileset_name].collision[&format!("{block:02x}")]
         [usize::from(source.y % 2 * 2 + source.x % 2)];
+    let street_door = matches!(token.as_str(), "DOOR" | "DOOR_79")
+        && matches!(map.attributes.environment.as_deref(), Some("TOWN" | "ROUTE"))
+        && target.environment == "INDOOR";
     let required = match token.as_str() {
         "WARP_CARPET_DOWN" => Some(GameButton::Down),
         "WARP_CARPET_UP" => Some(GameButton::Up),
@@ -184,6 +186,10 @@ fn warp(c: &mut VisibleShellController, r: &CrystalRuntime, index: u16) {
     for _ in 0..8 {
         press(c, button);
         let snapshot = c.snapshot().expect("warp input");
+        if street_door && snapshot.overworld.map_name == target.name {
+            super::assert_entrance_mat(c, destination.x);
+            return;
+        }
         if snapshot.overworld.map_name == target.name
             && snapshot.overworld.tile.x == settled.0 as i16
             && snapshot.overworld.tile.y == settled.1 as i16
@@ -438,25 +444,22 @@ fn city_expansion_controller_all_facades_stairs_and_distinct_priced_shops() {
     }
     for door in plan["doors"].as_array().expect("real facades") {
         navigate(&mut c, &r, city, &allowed);
-        warp(
-            &mut c,
-            &r,
-            door["warp_index"].as_u64().expect("door index") as u16,
+        let index = door["warp_index"].as_u64().expect("door index") as u16;
+        let entrance = r.data().maps[city]
+            .events
+            .warps
+            .iter()
+            .find(|warp| warp.index == index)
+            .expect("city entrance");
+        assert_eq!(
+            i64::from(entrance.target_warp_id),
+            door["target_warp"].as_i64().expect("room arrival index")
         );
+        warp(&mut c, &r, index);
         assert_eq!(
             c.snapshot().expect("entered real room").overworld.map_name,
             door["target"].as_str().expect("facade target")
         );
-        let entered = module(&mut c, &r);
-        let arrival = entered
-            .events
-            .warps
-            .iter()
-            .find(|warp| {
-                u64::from(warp.index) == door["target_warp"].as_u64().expect("room arrival index")
-            })
-            .expect("passive room arrival");
-        assert_eq!(at(&mut c), (arrival.x, arrival.y));
         navigate(&mut c, &r, city, &allowed);
         assert_eq!(at(&mut c), point(&door["return_tile"]));
     }

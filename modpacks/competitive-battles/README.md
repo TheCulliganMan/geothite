@@ -141,7 +141,7 @@ Run the pack-backed behavioral and preservation regressions:
 
 ```sh
 CRYSTAL_MODPACK_TEST_BASE="$PWD/content-packs/core-modular.browser.crystalpack" \
-  cargo test --locked -p crystal-assets --test competitive_battles
+  cargo test --locked -p crystal-assets --bin verify_crystalpack competitive_battles::
 ```
 
 They cover identity and content/audio preservation, category-aware decisions,

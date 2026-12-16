@@ -688,8 +688,10 @@ fn play_pending_audio(
             native_audio.stop_music();
             #[cfg(all(not(test), target_arch = "wasm32"))]
             browser_audio.stop_music();
-        }
-        if !matches!(command.kind, ModpackAudioKind::Music) {
+        } else if command.battle_sound.is_none() {
+            // For anim_sound, let the backend's play() replace the current
+            // voice when the new PCM is ready. Otherwise a cold impact cuts
+            // off the cast on the first poll and leaves a gap until synthesis.
             for entity in active_transient_entities.drain(..) {
                 commands.entity(entity).despawn();
             }
@@ -880,10 +882,10 @@ fn play_pending_audio(
                 runtime_shell.transient_audio_playing = true;
             }
         }
-        let previous_music_entities = if matches!(command.kind, ModpackAudioKind::Music) {
+        let previous_entities = if matches!(command.kind, ModpackAudioKind::Music) {
             std::mem::take(&mut active_music_entities)
         } else {
-            Vec::new()
+            std::mem::take(&mut active_transient_entities)
         };
         let mut entity_commands = if matches!(command.kind, ModpackAudioKind::Music) {
             commands.spawn(MusicAudioMarker)
@@ -899,7 +901,7 @@ fn play_pending_audio(
         // Queue the replacement before removing the old marker.  Bevy can
         // recycle entity IDs when commands are flushed; despawning first can
         // accidentally cancel the replacement spawn in the same update.
-        for entity in previous_music_entities {
+        for entity in previous_entities {
             commands.entity(entity).despawn();
         }
         if matches!(command.kind, ModpackAudioKind::Music) {

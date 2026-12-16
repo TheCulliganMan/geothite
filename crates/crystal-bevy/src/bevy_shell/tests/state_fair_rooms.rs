@@ -62,8 +62,16 @@ fn state_fair_controller_all_room_stories_every_carpet_and_continue() {
             .find(|door| door["target"] == name)
             .expect("paired exterior entrance");
         let outside = point(&door["return_tile"]);
+        let column = point(&room["passive_arrival"]["tile"]).0;
+        let exits = room["exits"].as_array().expect("all native carpets");
+        // The Dairy's arrival column lies between its two exits.
+        let mat = exits
+            .iter()
+            .map(|exit| point(&exit["tile"]))
+            .min_by_key(|&(x, _)| x.abs_diff(column))
+            .expect("entrance mat");
         enter(&mut c, &runtime, outside, name);
-        assert_eq!(at(&mut c), point(&room["passive_arrival"]["tile"]));
+        super::super::assert_entrance_mat(&mut c, mat.0);
         for actor in room["residents"].as_array().expect("local residents") {
             if actor["counter_tile"].is_array() {
                 counter(&mut c, &runtime, point(&actor["approach"]));
@@ -82,7 +90,7 @@ fn state_fair_controller_all_room_stories_every_carpet_and_continue() {
             assert!(story.contains(expected), "{name}: {story}");
             residents += 1;
         }
-        for exit in room["exits"].as_array().expect("all native carpets") {
+        for exit in exits {
             let carpet = point(&exit["tile"]);
             leave(&mut c, &runtime, (carpet.0, carpet.1 - 1));
             assert_eq!(at(&mut c), outside);
@@ -92,7 +100,7 @@ fn state_fair_controller_all_room_stories_every_carpet_and_continue() {
             );
             returns += 1;
             enter(&mut c, &runtime, outside, name);
-            assert_eq!(at(&mut c), point(&room["passive_arrival"]["tile"]));
+            super::super::assert_entrance_mat(&mut c, mat.0);
         }
         let carpet = point(&room["exits"][0]["tile"]);
         leave(&mut c, &runtime, (carpet.0, carpet.1 - 1));

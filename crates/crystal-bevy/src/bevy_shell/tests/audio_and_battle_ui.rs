@@ -131,6 +131,106 @@ fn victory_tracks_decode_against_pack_pcm_metadata() {
 }
 
 #[test]
+#[ignore = "requires a current regional pack in CRYSTAL_BATTLES_PACK"]
+fn regional_moves_play_cast_and_impact_over_busy_audio() -> Result<()> {
+    use crate::core::battle::turn::{BattleEvent, BattleSide};
+
+    let mut shell =
+        keepsakes_tactics::regional_fight(std::env::var("CRYSTAL_BATTLES_PACK")?.into())?.shell;
+    let snapshot = shell.shell.snapshot()?;
+    shell.battle_move_cursor = None;
+    shell.pending_audio.clear();
+    shell.audio_source_cache.clear();
+    let mut app = App::new();
+    app.insert_resource(shell)
+        .add_systems(Update, play_pending_audio);
+
+    let moves = snapshot.moves.iter().filter(|entry| entry.source_index > 251);
+    assert!(
+        moves.clone().count() >= 100,
+        "expected the full regional catalog"
+    );
+    for entry in moves {
+        let id = &entry.move_id;
+        for side in [BattleSide::Player, BattleSide::Enemy] {
+            let (duration, cues) = {
+                let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+                shell.active_transient_kind = None;
+                let event = BattleEvent::MoveUsed {
+                    side,
+                    move_name: id.clone(),
+                };
+                stage_visible_battle_messages(&mut shell, &snapshot, &[event]);
+                finish_current_battle_message_for_regression(&mut shell);
+                press_visible_a_button(&mut shell)?;
+                let animation = shell.visible_move_animations.front().expect("move animation");
+                assert!(animation.started, "{id}");
+                (animation.total_frames, animation.sound_events.clone())
+            };
+            assert_eq!(cues.len(), 2, "{id}");
+            assert_eq!(cues[0].0, 1, "{id}");
+            assert!(cues[0].0 < cues[1].0 && cues[1].0 < duration, "{id}");
+
+            // With no physical device the page click stays busy until the cast
+            // replaces it, and the cast stays busy until the impact replaces it.
+            app.update();
+            for frame in 1..=duration {
+                let command = {
+                    let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+                    advance_visible_move_animation(&mut shell)?;
+                    let Some((_, cue)) = cues.iter().find(|(tick, _)| *tick == frame) else {
+                        assert!(shell.pending_audio.is_empty(), "{id} frame {frame}");
+                        continue;
+                    };
+                    assert_eq!(
+                        shell.active_transient_kind,
+                        Some(ModpackAudioKind::SoundEffect)
+                    );
+                    shell.last_audio_events.clear();
+                    let [command] = shell.pending_audio.as_slice() else {
+                        panic!("{id} expected one sound on frame {frame}");
+                    };
+                    assert_eq!(command.audio_id, cue.id, "{id}");
+                    let routing = command.battle_sound.expect("authored battle sound");
+                    assert_eq!(routing.player_move, side == BattleSide::Player);
+                    command.clone()
+                };
+                app.update();
+                assert_played_move_sound(app.world().resource::<BevyRuntimeShell>(), id, &command);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn assert_played_move_sound(shell: &BevyRuntimeShell, id: &str, command: &BevyAudioCommand) {
+    let sound = &command.audio_id;
+    assert!(shell.last_error.is_none(), "{id}: {:?}", shell.last_error);
+    assert!(shell.pending_audio.is_empty());
+    let played = format!("played SoundEffect {sound} ");
+    assert!(
+        shell.last_audio_events.iter().any(|e| e.starts_with(&played)),
+        "{id} did not play {sound}"
+    );
+    let audio = &shell.audio_source_cache[&BevyAudioCacheKey::from_command(command)];
+    let metadata = &shell.shell.runtime().audio().manifest().sound_effects[sound];
+    assert_eq!(Some(shell.current_sfx_priority), metadata.sfx_priority);
+    assert_eq!(Some(audio.samples.len() / 2), metadata.pcm_frame_count);
+    assert_eq!(
+        format!("{:08x}", bevy_audio_fnv1a32(&audio.bytes)),
+        metadata.payload_hash
+    );
+    assert!(!command.looped && audio.loop_range.is_none());
+    for option in [Sound::Mono, Sound::Stereo] {
+        let samples = pcm_samples_for_audio_command(&audio.samples, option, command);
+        assert!(
+            samples.iter().any(|sample| sample.unsigned_abs() > 32),
+            "{id}: silent {sound} in {option:?}"
+        );
+    }
+}
+
+#[test]
 fn victory_music_waits_for_turn_messages_but_not_rewards() {
     let mut shell = route36_battle_shell_for_render_regression();
     let snapshot = shell.shell.snapshot().unwrap();

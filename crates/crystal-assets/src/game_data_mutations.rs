@@ -277,12 +277,11 @@ impl GameDataSet {
                 let spawn = self.runtime_spawn_point(spawn_identifier)?;
                 let mut next_state = state.clone();
                 let mut next_session = session.clone();
-                self.transition_overworld_session_with_mode(
+                self.transition_overworld_session_with_player(
                     &mut next_state,
                     &mut next_session,
                     &spawn.map_name,
-                    runtime_spawn_expected_tile(spawn),
-                    MovementMode::Normal,
+                    PlayerMovementState::new(runtime_spawn_expected_tile(spawn)),
                     &map_setup,
                     SpawnMemoryUpdate::Preserve,
                     music_ids,
@@ -4403,12 +4402,11 @@ impl GameDataSet {
                     let tile = raw_event_tile_to_runtime_tile_checked(0, 4)
                         .context("resolve Bug Contest blackout destination")?;
                     let mode = session.player.mode;
-                    self.transition_overworld_session_with_mode(
+                    self.transition_overworld_session_with_player(
                         state,
                         session,
                         &map_name,
-                        tile,
-                        mode,
+                        PlayerMovementState::new(tile).with_mode(mode),
                         "MAPSETUP_WARP",
                         SpawnMemoryUpdate::Preserve,
                         music_ids,

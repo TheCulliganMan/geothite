@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
 use crystal_core::input::GameButton;
+use crystal_core::world::map::Direction;
 use crystal_runtime::CrystalRuntime;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -285,7 +286,7 @@ fn slide(c: &mut VisibleShellController, r: &CrystalRuntime, key: &str) {
 }
 
 fn shelter_heal(c: &mut VisibleShellController, r: &CrystalRuntime) {
-    assert_at(c, HUT, (5, 6), "real passive arrival/service approach");
+    step(c, GameButton::Up, HUT, (5, 6), "approach the shelter keeper");
     let before = c.snapshot().expect("injured team before shelter").party;
     let mut expected = before.clone();
     for slot in &mut expected.slots {
@@ -436,8 +437,12 @@ fn winter_region_controller_both_seam_lanes_long_slides_grass_shelter_and_contin
         &mut c,
         GameButton::Up,
         HUT,
-        (5, 6),
-        "true facade door to passive Floor arrival",
+        (5, 7),
+        "arrive on the shelter mat",
+    );
+    assert_eq!(
+        c.snapshot().expect("shelter entrance").overworld.facing,
+        Direction::Up
     );
     shelter_heal(&mut c, &r);
     capture_save(&mut c, "hut-after-heal");
@@ -447,8 +452,7 @@ fn winter_region_controller_both_seam_lanes_long_slides_grass_shelter_and_contin
         "shelter awards no border/quest flags"
     );
     c = continue_save(root, r.clone(), &mut c);
-    // Native directional carpets do not warp on the landing step. Continue
-    // preserves the passive arrival; walk onto the carpet before exiting it.
+    // Continue preserves the keeper approach after healing.
     assert_at(&mut c, HUT, (5, 6), "Continue inside the real shelter");
     assert_eq!(collision(&r, &mut c, (5, 7)), "WARP_CARPET_DOWN");
     step(

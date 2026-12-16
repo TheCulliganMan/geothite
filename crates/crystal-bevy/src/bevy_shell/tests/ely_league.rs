@@ -282,7 +282,7 @@ pub(super) fn accept_first_match(
 
 pub(super) fn enter_lobby(c: &mut VisibleShellController, r: &crystal_runtime::CrystalRuntime) {
     walk_to(c, r, (25, 14));
-    travel(c, GameButton::Up, "MnLeagueLobby", (1, 4));
+    travel(c, GameButton::Up, "MnLeagueLobby", (0, 4));
 }
 pub(super) fn until_map(c: &mut VisibleShellController, button: GameButton, map: &str) {
     for _ in 0..16 {

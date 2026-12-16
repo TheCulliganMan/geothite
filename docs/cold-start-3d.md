@@ -84,9 +84,13 @@ Open `http://localhost:3003/?multiplayer=off` for normal play or
 `http://localhost:3003/?multiplayer=off&preview=new-bark` for a developer preview.
 `setup-web` installs the Wasm target and the wasm-bindgen CLI version selected
 by Cargo.lock under the ignored `target/cold-start-3d-tools/` directory,
-preserving any globally installed CLI version. `web` selects that local CLI,
-uses the existing Rust browser build pipeline, bundles
-validated artwork, and serves locally. Set `CRYSTAL_WEB_HOST=0.0.0.0` to listen
+preserving any globally installed CLI version. `web` selects that local CLI
+and builds only the native server, pack verifier and artwork bundlers before
+the browser modules. It validates and exports the artwork in one pass.
+The shell preview scripts reuse bindings when the compiler output, bindgen
+executable, staging helper and JS/WASM pair still match. They also skip
+unchanged pack copies. The pinned painter is reinstalled when its dependency
+inputs, adapter or license change. Set `CRYSTAL_WEB_HOST=0.0.0.0` to listen
 on the host's network interfaces and `CRYSTAL_WEB_PORT` to change the port.
 Server state stays ignored under `target/new-bark-3d-data`; preserve that
 directory separately if you later need its server-side saves.
@@ -97,8 +101,11 @@ from the calling directory. Builds use `target/` and default to two Cargo jobs;
 set `CARGO_BUILD_JOBS` for the destination's memory budget. Native builds accept
 `CRYSTAL_BUILD_PROFILE=dev` (default), `wasm-dev` (optimized without debug
 symbols), or `release`, and `CARGO_TARGET_DIR` for a different build cache.
-The browser helper uses the repository's `target/` directory. `check` performs
-pack/art validation without opening a window. A successful check or build does
+The browser helper honors the same `CARGO_TARGET_DIR` for compilation and
+keeps the preview and server state in the repository's `target/` directory.
+`check` builds only the pack and artwork validators. They use the verified
+pack loader and check the desktop title and intro without starting the TUI
+or writing disposable artwork archives. A successful check or build does
 not establish gameplay or rendering quality; run the controller and MCP
 regressions in AGENTS.md and inspect the 3D client on the destination GPU.
 

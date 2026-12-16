@@ -676,42 +676,65 @@ impl GameDataSet {
         spawn_update: SpawnMemoryUpdate,
         music_ids: &BTreeSet<String>,
     ) -> Result<()> {
-        self.transition_overworld_session_with_mode(
+        self.transition_overworld_session_with_player(
             state,
             session,
             destination_map,
-            destination_tile,
-            MovementMode::Normal,
+            PlayerMovementState::new(destination_tile),
             "MAPSETUP_WARP",
             spawn_update,
             music_ids,
         )
     }
 
-    fn transition_overworld_session_with_mode(
+    fn apply_player_warp(
+        &self,
+        state: &mut GameState,
+        session: &mut OverworldSession,
+        trigger: &WarpTrigger,
+        music_ids: &BTreeSet<String>,
+    ) -> Result<WarpTransition> {
+        let mut transition = self.resolve_warp_transition_with_state(state, trigger)?;
+        let player = self
+            .player_warp_arrival(state, &transition)?
+            .with_mode(session.player.mode);
+        transition.destination.tile = player.tile;
+        self.apply_dig_warp_memory_for_transition(state, &transition)?;
+        self.transition_overworld_session_with_player(
+            state,
+            session,
+            &transition.destination.map_name,
+            player,
+            player_event_warp_map_setup(trigger.permission),
+            SpawnMemoryUpdate::Preserve,
+            music_ids,
+        )?;
+        Ok(transition)
+    }
+
+    fn transition_overworld_session_with_player(
         &self,
         state: &mut GameState,
         session: &mut OverworldSession,
         destination_map: &str,
-        destination_tile: TilePosition,
-        mode: MovementMode,
+        player: PlayerMovementState,
         map_setup: &str,
         spawn_update: SpawnMemoryUpdate,
         music_ids: &BTreeSet<String>,
     ) -> Result<()> {
         let safari_departure = self.safari_departure_for_transition(
-            state, session, destination_map, destination_tile,
+            state, session, destination_map, player.tile,
         )?;
         let frame = session.frame;
         let connection_movement = (map_setup == "MAPSETUP_CONNECTION")
             .then_some((session.player.facing, session.last_step_direction));
         *session = self.overworld_session_for_traversal(
             destination_map,
-            destination_tile,
+            player.tile,
             frame,
-            mode.traversal_state(),
+            player.mode.traversal_state(),
         )?;
-        session.player.mode = mode;
+        session.player = player;
         begin_map_object_setup(session, state);
         if let Some((facing, last_step_direction)) = connection_movement {
             // ASM EnterMapConnection updates wMapGroup/wMapNumber, the
@@ -740,7 +763,7 @@ impl GameDataSet {
                 .map_err(|error| anyhow::anyhow!("reset FLASH on outdoor map entry: {error}"))?;
         }
         apply_state_block_overrides(session, state)?;
-        let mode = self.map_entry_movement_mode(state, session, mode)?;
+        let mode = self.map_entry_movement_mode(state, session, player.mode)?;
         session.player.mode = mode;
         self.sync_current_map_music(state, destination_map, mode, music_ids)?;
         self.sync_current_map_scene(state, destination_map)?;
@@ -1478,26 +1501,15 @@ impl GameDataSet {
                 }
                 .with_context(|| format!("check current warp on {}", staged_session.map.name))?;
             }
-            if !moved {
-                if let Some(trigger) = warp_trigger.take() {
-                    let map_setup = player_event_warp_map_setup(trigger.permission);
-                    let transition =
-                        self.resolve_warp_transition_with_state(&mut staged_state, &trigger)?;
-                    self.apply_dig_warp_memory_for_transition(&mut staged_state, &transition)?;
-                    let destination = &transition.destination;
-                    let mode = staged_session.player.mode;
-                    self.transition_overworld_session_with_mode(
-                        &mut staged_state,
-                        &mut staged_session,
-                        &destination.map_name,
-                        destination.tile,
-                        mode,
-                        map_setup,
-                        SpawnMemoryUpdate::Preserve,
-                        music_ids,
-                    )?;
-                    warp = Some(transition);
-                }
+            if !moved
+                && let Some(trigger) = warp_trigger.take()
+            {
+                warp = Some(self.apply_player_warp(
+                    &mut staged_state,
+                    &mut staged_session,
+                    &trigger,
+                    music_ids,
+                )?);
             }
             if moved {
                 // Safari counts the committed travel before trainer/connection/
@@ -1536,35 +1548,23 @@ impl GameDataSet {
                         let transition = self.resolve_connection_transition(&trigger)?;
                         let destination = &transition.destination;
                         let mode = staged_session.player.mode;
-                        self.transition_overworld_session_with_mode(
+                        self.transition_overworld_session_with_player(
                             &mut staged_state,
                             &mut staged_session,
                             &destination.map_name,
-                            destination.tile,
-                            mode,
+                            PlayerMovementState::new(destination.tile).with_mode(mode),
                             "MAPSETUP_CONNECTION",
                             SpawnMemoryUpdate::Preserve,
                             music_ids,
                         )?;
                         connection = Some(transition);
                     } else if let Some(trigger) = warp_trigger {
-                        let map_setup = player_event_warp_map_setup(trigger.permission);
-                        let transition =
-                            self.resolve_step_warp_transition(&mut staged_state, &trigger)?;
-                        self.apply_dig_warp_memory_for_transition(&mut staged_state, &transition)?;
-                        let destination = &transition.destination;
-                        let mode = staged_session.player.mode;
-                        self.transition_overworld_session_with_mode(
+                        warp = Some(self.apply_player_warp(
                             &mut staged_state,
                             &mut staged_session,
-                            &destination.map_name,
-                            destination.tile,
-                            mode,
-                            map_setup,
-                            SpawnMemoryUpdate::Preserve,
+                            &trigger,
                             music_ids,
-                        )?;
-                        warp = Some(transition);
+                        )?);
                     } else {
                         coord_event = self
                             .check_coord_event_after_step_checked(&staged_state, &staged_session)?;

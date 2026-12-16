@@ -74,12 +74,13 @@ use std::path::PathBuf;
 use crystal_assets::{AssetRoot, MapModule, read_loaded_verified_compiled_game_pack};
 use crystal_core::input::GameButton;
 use crystal_core::models::{Dv, LearnedMove};
-use crystal_core::world::collision::can_jump_ledge;
+use crystal_core::world::collision::{self, can_jump_ledge, permissions};
 use crystal_core::world::map::{Direction, OverworldMapData, TilePosition};
 use crystal_core::world::movement::{
     LedgeJumpOutcome, OccupiedTile, PlayerMovementState, StepOptions, StepOutcome,
     attempt_ledge_jump_with_occupied_tiles, attempt_step_with_occupied_tiles,
 };
+use crystal_core::world::session;
 use crystal_runtime::{CrystalRuntime, RuntimeShellPhase};
 use serde_json::Value;
 
@@ -130,6 +131,25 @@ fn at(c: &mut VisibleShellController) -> Point {
     let s = c.snapshot().expect("location");
     (s.overworld.tile.x as u16, s.overworld.tile.y as u16)
 }
+
+pub(super) fn assert_entrance_mat(c: &mut VisibleShellController, column: u16) {
+    let arrival = c.snapshot().expect("door arrival").overworld;
+    let room = c.shell.shell.session().overworld();
+    let mat = room
+        .map_events
+        .warps
+        .iter()
+        .filter(|warp| warp.x == column)
+        .filter_map(session::warp_tile_position_checked)
+        .find(|&tile| {
+            collision::sample_collision(&room.map, &room.tileset, tile)
+                .is_some_and(|sample| sample.permission == permissions::WARP_CARPET_DOWN)
+        })
+        .expect("exit mat in the authored entrance column");
+    assert_eq!(arrival.tile, mat, "entrance to {}", room.map.name);
+    assert_eq!(arrival.facing, Direction::Up, "facing into {}", room.map.name);
+}
+
 fn event(c: &VisibleShellController, name: &str) -> bool {
     c.shell
         .shell
@@ -1919,7 +1939,7 @@ fn northstar_gyms_controller_city_doors_and_both_carpets_persist() {
             ("MnBemidjiGym", 4, 17, 19),
             ("MnDuluthGym", 6, 17, 19),
         ] {
-            let gym = serde_json::json!({"id": map, "arrival_core": [x, carpet_y - 1]});
+            let gym = serde_json::json!({"id": map, "arrival_core": [x, y]});
             let mut c = super::interior_life::fixture(&root, &runtime, map, (x, y));
             if runtime.data().maps[map]
                 .scripts
@@ -2012,7 +2032,12 @@ fn exit_and_reenter(
         c.snapshot().expect("returned room").overworld.map_name,
         gym["id"].as_str().expect("map")
     );
-    assert_eq!(at(c), point(&gym["arrival_core"]));
+    let entrance = point(&gym["arrival_core"]);
+    if outside_name == "MnGymReviewHall" {
+        assert_eq!(at(c), entrance);
+    } else {
+        assert_entrance_mat(c, entrance.0);
+    }
 }
 
 fn step_on_pad(c: &mut VisibleShellController, runtime: &CrystalRuntime, pad: &Value) {
@@ -2445,7 +2470,7 @@ fn minneapolis_city_round_trip(
         c.snapshot().expect("canonical gym").overworld.map_name,
         "MnMinneapolisGym"
     );
-    assert_eq!(at(c), point(&gym["arrival_core"]));
+    assert_entrance_mat(c, point(&gym["arrival_core"]).0);
 }
 
 #[test]
@@ -2925,7 +2950,7 @@ fn minnesota_bemidji_city_controller_facade_guide_hm_pack_cut_battles_and_both_e
         c.snapshot().expect("real gym door").overworld.map_name,
         "MnBemidjiGym"
     );
-    assert_eq!(at(&mut c), point(&gym["arrival_core"]));
+    assert_entrance_mat(&mut c, point(&gym["arrival_core"]).0);
     learn_gym_cut_from_guide(&mut c, &runtime, gym);
     c = continue_save(&mut c, &root, &runtime);
     solve_puzzle(&mut c, &runtime, gym);
@@ -2963,7 +2988,7 @@ fn minnesota_bemidji_city_controller_facade_guide_hm_pack_cut_battles_and_both_e
                 break;
             }
         }
-        assert_eq!(at(&mut c), point(&gym["arrival_core"]));
+        assert_entrance_mat(&mut c, point(&gym["arrival_core"]).0);
         assert_eq!(gym_collision(&mut c, &runtime, (3, 12)), "FLOOR");
         assert_eq!(gym_collision(&mut c, &runtime, (7, 6)), "FLOOR");
     }
@@ -3189,7 +3214,7 @@ fn minnesota_duluth_city_controller_facade_all_three_trainers_badge_and_receiver
         c.snapshot().expect("gym entrance").overworld.map_name,
         "MnDuluthGym"
     );
-    assert_eq!(at(&mut c), point(&gym["arrival_core"]));
+    assert_entrance_mat(&mut c, point(&gym["arrival_core"]).0);
     assert!(!event(&c, "EVENT_MN_LIGHTHOUSE_SIGNAL"));
     assert!(!c.shell.shell.session().state().badges.johto[7]);
     solve_puzzle(&mut c, &runtime, gym);
@@ -3233,7 +3258,7 @@ fn minnesota_duluth_city_controller_facade_all_three_trainers_badge_and_receiver
                 break;
             }
         }
-        assert_eq!(at(&mut c), point(&gym["arrival_core"]));
+        assert_entrance_mat(&mut c, point(&gym["arrival_core"]).0);
         assert!(event(&c, "EVENT_MN_GYM_8_COURT_OPEN"));
     }
     walk_to(&mut c, &runtime, (6, 18));
@@ -3307,7 +3332,7 @@ fn minnesota_mankato_city_controller_facade_terrace_trainers_badge_and_both_retu
         c.snapshot().expect("real gym").overworld.map_name,
         "MnMankatoGym"
     );
-    assert_eq!(at(&mut c), point(&gym["arrival_core"]));
+    assert_entrance_mat(&mut c, point(&gym["arrival_core"]).0);
     assert!(!can_approach(
         &mut c,
         &runtime,
@@ -3345,7 +3370,7 @@ fn minnesota_mankato_city_controller_facade_terrace_trainers_badge_and_both_retu
                 break;
             }
         }
-        assert_eq!(at(&mut c), point(&gym["arrival_core"]));
+        assert_entrance_mat(&mut c, point(&gym["arrival_core"]).0);
         assert!(can_approach(&mut c, &runtime, point(&gym["leader_at"])));
     }
     interact(&mut c, &runtime, point(&gym["leader_at"]));
@@ -3368,7 +3393,7 @@ fn city_enter_from_north(
         }
     }
     assert_eq!(c.snapshot().expect("entered room").overworld.map_name, room);
-    assert_eq!(at(c), arrival);
+    assert_entrance_mat(c, arrival.0);
 }
 fn mankato_leave(c: &mut VisibleShellController, r: &CrystalRuntime, carpet: Point, safe: Point) {
     walk_to(c, r, (carpet.0, carpet.1 - 1));

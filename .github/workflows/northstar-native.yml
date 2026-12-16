@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Build the 2D browser client or explicitly request desktop binaries
+        description: Browser builds renderer and audio. Desktop builds Linux and both Mac architectures.
         type: choice
         default: browser
-        options: [browser, desktop]
+        options: [browser, renderer, audio, desktop, linux, macos]
       version:
         description: Monotonically increasing Northstar release number
         required: true
@@ -26,13 +26,29 @@ env:
   CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
 jobs:
   browser:
-    if: inputs.target == 'browser'
+    if: inputs.target == 'browser' || inputs.target == 'renderer' || inputs.target == 'audio'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          # Audio needs the Cargo workspace and release plan only. The renderer
+          # also uses the Minnesota build inputs, never the local 3D models.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitignore
+            /Cargo.toml
+            /Cargo.lock
+            /rust-toolchain.toml
+            /.cargo/
+            /crates/
+            /tools/northstar-release.json
+            /tools/web_build.py
+            ${{ inputs.target != 'audio' && '/modpacks/' || '' }}
+            ${{ inputs.target != 'audio' && '/planning/minnesota/**/*.json' || '' }}
+            ${{ inputs.target != 'audio' && '/planning/minnesota/**/*.txt' || '' }}
+            ${{ inputs.target != 'audio' && '/planning/minnesota/pokemon/overworld/**/*.png' || '' }}
       - name: Check the release and prepare the pinned Rust target
         env:
           EXPECTED: ${{ inputs.pack_sha256 }}
@@ -41,40 +57,39 @@ jobs:
             '.raw == $raw and (.version | tostring) == $version and .version > .previousVersion' tools/northstar-release.json
           rustup target add wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-      - name: Build only the 2D WebGL client and Rust synthesizer
+        with:
+          # Keep the small synth-only job from restoring the Bevy dependency graph.
+          key: ${{ inputs.target == 'audio' && 'synth' || 'renderer' }}
+      - name: Build and identify the selected 2D components
+        env:
+          COMPONENT: ${{ inputs.target }}
         run: |
+          set -euo pipefail
           df -h .
           if [[ -d target ]]; then du -sh target; fi
           df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
-          cargo build --locked --profile web-release --target wasm32-unknown-unknown \
-            -p crystal-bevy --bin crystal-bevy --no-default-features --features fullscreen-scaling
-          cargo rustc --locked --profile web-release --target wasm32-unknown-unknown \
-            -p crystal-audio --lib --crate-type cdylib --features browser-synth
+          python3 tools/web_build.py artifact "$COMPONENT" --output "$RUNNER_TEMP/wasm"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: northstar-2d-wasm
-          path: |
-            target/wasm32-unknown-unknown/web-release/crystal-bevy.wasm
-            target/wasm32-unknown-unknown/web-release/crystal_audio.wasm
+          name: northstar-${{ inputs.target == 'browser' && '2d' || inputs.target }}-wasm
+          path: ${{ runner.temp }}/wasm/
           if-no-files-found: error
           retention-days: 2
   native:
-    if: inputs.target == 'desktop'
+    if: inputs.target == 'desktop' || inputs.target == 'macos' || inputs.target == 'linux'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: aarch64-apple-darwin
-            runner: macos-15-intel
-            binary: aarch64-apple-darwin
-          - target: x86_64-apple-darwin
-            runner: macos-15-intel
-            binary: x86_64-apple-darwin
-          - target: x86_64-unknown-linux-gnu
-            runner: ubuntu-22.04
-            binary: Northstar
-    runs-on: ${{ matrix.runner }}
+        target: [aarch64-apple-darwin, x86_64-apple-darwin, x86_64-unknown-linux-gnu]
+        platform: ['${{ inputs.target }}']
+        exclude:
+          - {platform: linux, target: aarch64-apple-darwin}
+          - {platform: linux, target: x86_64-apple-darwin}
+          - {platform: macos, target: x86_64-unknown-linux-gnu}
+    runs-on: ${{ endsWith(matrix.target, '-apple-darwin') && 'macos-15-intel' || 'ubuntu-22.04' }}
     timeout-minutes: 115
+    env:
+      BINARY: ${{ endsWith(matrix.target, '-apple-darwin') && matrix.target || 'Northstar' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -94,20 +109,18 @@ jobs:
           python3 -B tools/test_northstar_updates.py
           sudo apt-get update
           sudo apt-get install -y pkg-config libudev-dev libasound2-dev libx11-dev libxi-dev libxrandr-dev
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      # Reuse dependencies across revisions without saving a full target tree
+      # and its release executables for each commit.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: northstar-native-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
-          restore-keys: northstar-native-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}-
+          key: ${{ matrix.target }}
       - name: Build 2D single-player client
         run: |
           df -h .
           if [[ -d target ]]; then du -sh target; fi
           df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
-          cargo build -j 4 --locked --release --target ${{ matrix.target }} -p crystal-bevy --bin crystal-bevy --no-default-features --features standalone,fullscreen-scaling --message-format short
-          cp target/${{ matrix.target }}/release/crystal-bevy ${{ matrix.binary }}
+          cargo desktop-2d --release -j 4 --target ${{ matrix.target }} --message-format short
+          cp target/${{ matrix.target }}/release/crystal-bevy "$BINARY"
       - name: Test the standalone updater and controller settings
         if: runner.os == 'Linux'
         env:
@@ -171,6 +184,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ matrix.target }}
-          path: ${{ matrix.binary }}
+          path: ${{ env.BINARY }}
           if-no-files-found: error
           retention-days: 2
