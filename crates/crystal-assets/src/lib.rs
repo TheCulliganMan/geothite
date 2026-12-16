@@ -630,6 +630,8 @@ mod trainer_random_selection;
 #[path = "minnesota_music/score.rs"]
 mod minnesota_score;
 pub use minnesota_score::Tune as MinnesotaTune;
+#[path = "minnesota_music/revisions.rs"]
+pub mod music_revisions;
 
 // Keep builder declarations at crate scope so existing private helper paths stay
 // stable. Runtime consumers disable this default feature in the workspace.

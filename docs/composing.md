@@ -1,0 +1,121 @@
+# Composing for four voices
+
+Write the moment a player should remember. A rival interrupts, a sleepy
+town wakes up, a ferry pulls away. Pick one musical gesture that could
+do that job on its own. A late entrance can sound cheeky. A repeated note
+can sound stubborn. The same repeated note can sound uneasy if the bass
+keeps moving under it.
+
+## Start with a phrase you can sing
+
+1. Tap two bars on the desk. Give the listener a way to recognize the
+   phrase from its rhythm alone. Try a short pickup, a note that holds
+   across a strong beat, or a second half that comes in early.
+2. Sing the rhythm on three or four pitches. Pick one distinctive move and
+   give it room. After a big leap, try a step back. After a scale, try a
+   repeated note. Play the phrase once and sing it back from memory.
+3. Write a reply. Keep the first few attacks and change the landing.
+   An open ending asks for another phrase. A landing on the home note
+   makes a good answer. Save the most settled answer for a place that
+   ought to feel complete.
+4. Put a bass under both phrases. Try holding the root, descending by
+   step, then moving against the melody. Listen for the version that
+   makes the important note mean the most.
+
+For example, hold G above C and E. Lower E to E flat while G stays put.
+The harmony turns from major to minor without moving the tune. Now keep
+the E flat and move the bass from C to A flat. That same G becomes the
+major seventh of an A flat chord. Let G fall to F as the bass goes to
+D, then bring the bass to G and the melody home to C. A single held
+note can carry most of the story.
+
+## Give each part a job
+
+| Part | Start here | When the tune holds a note |
+| --- | --- | --- |
+| First pulse | Sing the phrase in a clear register. | Hold through the beat or leave a measured rest. |
+| Second pulse | Mark the harmony with a few well-placed attacks. | Finish the phrase, imitate the pickup, or lead into the next chord. |
+| Wave | Establish the root and the direction of the bass. | Walk to the next root, anticipate it, or take the tune. |
+| Noise | Make the beat easy to find. | Mark the turn with a short fill, then recover the familiar beat. |
+
+Trade these jobs. A second melody works best when its accents answer the
+first. If the two parts fight for attention, sing each one separately.
+Keep the better line exposed. Try shortening the other part, moving it
+an octave, or letting it wait until the first line breathes. A short
+unison after independent parts can sound bigger than adding another note.
+
+Keep low notes well apart. A close minor second near the bottom can bury
+the bass. Put the dissonance higher, let it resolve, and keep the bottom
+clear enough to hear the chord change. Use thirds or sixths to make a
+phrase sing, and an octave or fifth for a harder attack. Switch textures
+at a phrase boundary so the change has a reason.
+
+## Control the sense of speed
+
+Tap the beat under the melody. A track with fast notes over a slow
+backbeat can feel like slow motion. Move the snare or shorten the bass
+pattern first. For more urgency, try a bass pickup just before a chord
+change. For more space, keep that pulse going and lengthen the tune.
+When one player runs, give the others a simpler rhythm.
+
+In the Minnesota scores, one row is a bar. The length of the noise staff
+sets its number of grid steps. A 16-step bar can carry four beats of four
+steps. A 12-step bar can carry four beats of three. In that second bar,
+play six evenly spaced notes against the four beats, then bring everyone
+back to the downbeat. The accents move while the bar stays the same length.
+
+For a town, put the quickest movement in the reply and let the bass walk.
+For a battle, let the bass and drums announce the threat immediately.
+For a scene with dialogue, leave room after each question so the next
+line of text can arrive at an unpredictable time.
+
+## Make a longer piece earn its return
+
+Sketch the form before filling in every bar. Here is one possible plan.
+
+| Section | Musical event |
+| --- | --- |
+| Pickup | Give the first interval or rhythm away once. Aim at the loop downbeat. |
+| First statement | Play the call and its reply twice. Change the second ending. |
+| Contrast | Keep the rhythm, change the chords, and write a longer line in a new register. |
+| Development | Give the call to the bass. Put the previous reply above it. |
+| Return | Restore the recognizable opening, now with the new counterline. |
+| Turnaround | Leave a question that the first bar of the loop answers. |
+
+Try removing a section. If the rest still tells the same story, give that
+section a new purpose or cut it. Repeating an idea helps people remember
+it. Changing a single detail makes it possible to hear what changed.
+Keep a first entrance special by putting it before `@loop`. Play the last
+two bars straight into the first two **after** the marker. Check where the
+bass resolves, which hand has the pickup, and whether the drums imply an
+extra beat. A clean sample boundary alone cannot fix a misplaced accent.
+
+## What to listen for
+
+Bar numbers below count music rows from one, including the pickup. The
+[written scores](../crates/crystal-assets/src/minnesota_music/) and the
+individual parts in Sound Explorer make the handoffs easy to follow.
+
+| Score | Listen for | Try it in a new tune |
+| --- | --- | --- |
+| [Polaris Unbound](../crates/crystal-assets/src/minnesota_music/north_star.score) | The first pulse in bar 5 becomes the second pulse in bar 9. A high line opens over it. | Move the original tune intact and write a slower phrase above it. |
+| [Four Fronts](../crates/crystal-assets/src/minnesota_music/four_fronts.score) | The pickup works in both 12 and 16 steps. The bass takes it around bar 21. | Keep the accents of the call while changing the length of the reply. |
+| [No Ground Given](../crates/crystal-assets/src/minnesota_music/no_ground_given.score) | Bar 5 reaches D, brushes E flat and falls back. The call later moves through horn harmony, a low riff and a bass answer. | Decide which interval must survive every variation. |
+| [Dare You Twice](../crates/crystal-assets/src/minnesota_music/dare_you_twice.score) | Bars 21 and 29 use the same rhythm and top D. B natural becomes B flat. | Change one chord tone and keep the timing identical. |
+| [Black Ice](../crates/crystal-assets/src/minnesota_music/black_ice.score) | In bar 19 one part runs through twelve notes while the others make three attacks each. | Give the fastest figure to one player at a time. |
+
+The original Crystal battles in the local pack offer another lesson in
+contrast. The Johto trainer opening races through chromatic figures before
+the higher voice settles on repeated longer notes. Kanto's trainer theme
+sets repeated high attacks against a moving lower line. The rival cue pairs
+a falling run with a much broader answer. The champion builds pressure
+with repeated attacks, octave changes and long held tones. Borrow the
+idea of contrasting parts and write a fresh rhythm and contour.
+
+In the new trainer scores, listen for the seventh after the late entrance
+in [Jackrabbit](../crates/crystal-assets/src/minnesota_music/jackrabbit.score),
+the held ninth over triplets in [Whitecaps](../crates/crystal-assets/src/minnesota_music/whitecaps.score),
+and the semitone turn moving to the bass in
+[Switchback](../crates/crystal-assets/src/minnesota_music/switchback.score).
+All three can sustain a fast battle. Each has a different answer to the
+question “What would I sing after hearing the opening once?”

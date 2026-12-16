@@ -103,14 +103,16 @@ fn export(
     let mut ids = BTreeSet::new();
     let mut recordings = Vec::with_capacity(catalog.len());
     let mut charts = Vec::new();
+    let revised = crystal_assets::music_revisions::trainer_recordings(assets)?;
     for item in &mut *catalog {
         let id = item["id"].as_str().context("missing audio ID")?;
         ensure!(
             id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_') && ids.insert(id.to_owned()),
             "invalid or duplicate ID {id}"
         );
-        let asset = assets
+        let asset = revised
             .iter()
+            .chain(assets)
             .find(|a| a.id == id)
             .with_context(|| format!("missing {id} in supplied pack"))?;
         ensure!(

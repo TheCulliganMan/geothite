@@ -1,5 +1,7 @@
 # Minnesota music, cries and sound effects
 
+For writing new music, see [Composing for four voices](composing.md).
+
 Open **Music and Cry Explorer.html** in a browser. The linked edition reads its
 **Recordings** folder on demand. Keep the two together when moving the player.
 No local server is needed.
@@ -99,16 +101,18 @@ cargo test --locked -p crystal-runtime --test harbor_saves -- --ignored daybreak
 
 Overture adds three trainer approaches and three battles to Halls. The
 approach has its own loop while the trainer walks or waits for dialogue.
-The battle starts with a new pickup. Listen for the same octave jump in
-**On Your Mark!** and **Jackrabbit**, the rolling whistle in **Tight Line!**
-and **Whitecaps**, and the falling notes in **Loose Rock!** and **Switchback**.
+The battle starts with a new pickup. Listen for the late entry and wide jump
+in **Jackrabbit**, the two horns over rolling triplets in **Whitecaps**, and
+the B–C–B turn in **Switchback**. The approach cues keep their own melodies.
 Older packs keep their original cue choices.
 
 The two horns trade the melody on Routes 1, 2, 6, 7, 9 and 15. The other
 new arrangements cover Winona, its river mouth, prairie towns, Lake Street,
 the fair, the grain elevator, homes, kitchens and clinics. The map assignments
-stay the same. When exporting an older recording whose score has changed,
-the Explorer omits the current arrangement's chart, parts and listening notes.
+stay the same. The player and Explorer recognize the three shipped trainer
+recordings by their exact PCM and loop metadata and use the current scores
+without rewriting the pack. For other recordings that differ from the
+written score, the Explorer omits the chart, parts and listening notes.
 
 Use matching standard and hosted Halls v01 packs. Choose two new ignored
 output paths and an empty listening directory outside the checkout.

@@ -31,7 +31,6 @@ mod keepsakes_score;
 mod keepsakes_sunset;
 mod keepsakes_tactics;
 mod keyboard_bindings;
-mod music_revisions;
 mod menu_pokemon;
 mod minnesota_atlas_routes;
 mod minnesota_badges;

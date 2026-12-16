@@ -92,7 +92,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Whitecaps",
         place: "Trainer battle · Fishers, sailors and swimmers",
         section: "MN · Battles",
-        note: "The whistle leaps up to F. Listen for six even strokes against four drum beats, first high and then on the lower guitar.",
+        note: "Two horns ride a rolling bass in G Dorian. Listen for the held A, then the same call a step higher in A minor.",
     },
     catalog::Track {
         cue: northstar_score::ON_YOUR_MARK,
@@ -106,7 +106,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Jackrabbit",
         place: "Trainer battle · Campers, bird keepers and bug catchers",
         section: "MN · Battles",
-        note: "Two heel taps and an octave leap in A minor. One guitar plays a quick riff and the other fires it back an octave lower.",
+        note: "The bass starts ahead of the guitars. A quick step down sets up a leap of a seventh. Later the bass makes the jump itself.",
     },
     catalog::Track {
         cue: northstar_score::LOOSE_ROCK,
@@ -120,7 +120,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Switchback",
         place: "Trainer battle · Hikers, boarders, skiers and black belts",
         section: "MN · Battles",
-        note: "Three high notes drop to B. Listen for the guitar picking out a low fifth between the peaks while the snare keeps driving the climb.",
+        note: "B, C, back to B. The bass takes the turn, the guitars close ranks on a low E, then a single G sharp opens the tune into E major.",
     },
     catalog::Track {
         cue: northstar_score::LEGENDARY,

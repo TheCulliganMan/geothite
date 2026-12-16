@@ -2,8 +2,8 @@
 
 use std::sync::OnceLock;
 
+use crate::MinnesotaTune;
 use anyhow::{Result, anyhow};
-use crystal_assets::MinnesotaTune;
 use crystal_audio::{AudioPcmFormat, AudioProgramSource, synth};
 
 const FORMAT: AudioPcmFormat = AudioPcmFormat {
@@ -71,24 +71,37 @@ static REVISIONS: [Revision; 4] = [
     Revision {
         tune: MinnesotaTune::JACKRABBIT,
         shipped: Recording::new("e32afce5", 118_137, 2_008_321),
-        current: Recording::new("31f7d925", 94_509, 2_740_768),
+        current: Recording::new("87f03ab9", 94_509, 2_740_768),
         midi: OnceLock::new(),
     },
     Revision {
         tune: MinnesotaTune::WHITECAPS,
         shipped: Recording::new("31cf139d", 124_043, 2_108_738),
-        current: Recording::new("ab6892c9", 106_323, 2_658_072),
+        current: Recording::new("0e597bad", 106_323, 2_870_718),
         midi: OnceLock::new(),
     },
     Revision {
         tune: MinnesotaTune::SWITCHBACK,
         shipped: Recording::new("85f2ef71", 141_764, 2_409_986),
-        current: Recording::new("08d72a15", 94_509, 3_118_805),
+        current: Recording::new("8905a6e1", 94_509, 2_740_768),
         midi: OnceLock::new(),
     },
 ];
 
-pub(super) fn music_source(
+impl Revision {
+    fn encoded_score(&self) -> Result<&str> {
+        self.midi
+            .get_or_init(|| synth::encode_midi(&self.tune.program()?))
+            .as_deref()
+            .map_err(|error| anyhow!("compile revised {}: {error:#}", self.tune.id))
+    }
+}
+
+/// Select the score for playback, retaining the supplied program for custom recordings.
+///
+/// # Errors
+/// Returns an error if the replacement score cannot be compiled or encoded.
+pub fn music_source(
     id: &str,
     title: Option<&str>,
     source: &AudioProgramSource,
@@ -102,18 +115,62 @@ pub(super) fn music_source(
     else {
         return Ok(source.clone());
     };
-    let midi = revision
-        .midi
-        .get_or_init(|| synth::encode_midi(&revision.tune.program()?))
-        .as_ref()
-        .map_err(|error| anyhow!("compile revised {id}: {error:#}"))?;
-    Ok(revision.current.source(midi.clone()))
+    Ok(revision
+        .current
+        .source(revision.encoded_score()?.to_owned()))
+}
+
+/// Return the trainer battle replacements for a listening copy of an installed pack.
+/// Keep the original assets intact so their metadata still identifies the source edition.
+///
+/// # Errors
+/// Returns an error if a selected score cannot be compiled or encoded.
+#[cfg(feature = "pack-authoring")]
+pub fn trainer_recordings(
+    assets: &[crate::ModpackAudioAsset],
+) -> Result<Vec<crate::ModpackAudioAsset>> {
+    let mut result = Vec::new();
+    for revision in &REVISIONS {
+        if revision.tune.id == MinnesotaTune::HEADWATERS.id {
+            continue;
+        }
+        let Some(asset) = assets.iter().find(|asset| asset.id == revision.tune.id) else {
+            continue;
+        };
+        let Some(format) = &asset.pcm_format else {
+            continue;
+        };
+        let old = revision.shipped;
+        if asset.kind != crate::ModpackAudioKind::Music
+            || format.sample_rate_hz != FORMAT.sample_rate_hz
+            || format.channels != FORMAT.channels
+            || format.bits_per_sample != FORMAT.bits_per_sample
+            || asset.payload_hash.as_deref() != Some(old.hash)
+            || asset.pcm_frame_count != Some(old.frames)
+            || asset.loop_start_sample != Some(old.loop_start)
+            || asset.loop_end_sample != Some(old.frames)
+        {
+            continue;
+        }
+        let mut updated = asset.clone();
+        let Some(program) = updated.midi_program.as_mut() else {
+            continue;
+        };
+        program.midi_base64 = revision.encoded_score()?.to_owned();
+        let current = revision.current;
+        updated.payload_hash = Some(current.hash.to_owned());
+        updated.pcm_frame_count = Some(current.frames);
+        updated.loop_start_sample = Some(current.loop_start);
+        updated.loop_end_sample = Some(current.frames);
+        result.push(updated);
+    }
+    Ok(result)
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::MinnesotaTune;
     use anyhow::Result;
-    use crystal_assets::MinnesotaTune;
     use crystal_audio::pcm;
 
     use super::{REVISIONS, music_source};
