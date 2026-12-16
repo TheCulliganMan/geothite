@@ -1,6 +1,6 @@
 //! These describe how a swimmer behaves after the real rod table picks it.
 //! A family can change both its feeding layer and fight rhythm as it grows.
-use super::{Behavior, Tackle};
+use super::{Behavior, SURFACE, Tackle};
 
 /// Returns the preferred tackle, patrol and fight pattern for a regional catch.
 pub(in crate::bevy_shell::outings::angling) fn behavior(species: &str) -> Behavior {
@@ -98,14 +98,14 @@ pub(in crate::bevy_shell::outings::angling) fn behavior(species: &str) -> Behavi
         ),
         "RAKEHORN" => (
             "FORAGER",
-            84,
+            SURFACE,
             Berry,
             147,
             5,
             153,
             63,
             false,
-            "BAIT LOW AND EASE OFF",
+            "BAIT THE WATERLINE",
         ),
 
         // Ambush hunters, the lure family and current riders.
@@ -188,7 +188,7 @@ pub(in crate::bevy_shell::outings::angling) fn behavior(species: &str) -> Behavi
         ),
         "RONDIVE" => (
             "WHIRLER",
-            57,
+            SURFACE,
             Glow,
             96,
             2,
@@ -201,18 +201,18 @@ pub(in crate::bevy_shell::outings::angling) fn behavior(species: &str) -> Behavi
         // Wetlands and quiet backwaters.
         "RICELING" => (
             "SEEDLING",
-            59,
+            SURFACE,
             Berry,
             151,
             1,
             168,
             36,
             false,
-            "BAIT JUST BELOW THE TOP",
+            "USE BAIT ON THE SURFACE",
         ),
         "REEDRAFT" => (
             "DRIFTER",
-            50,
+            SURFACE,
             Berry,
             145,
             3,
@@ -223,7 +223,7 @@ pub(in crate::bevy_shell::outings::angling) fn behavior(species: &str) -> Behavi
         ),
         "CHORIP" => (
             "HOPPER",
-            51,
+            SURFACE,
             Berry,
             107,
             1,
@@ -291,7 +291,7 @@ pub(in crate::bevy_shell::outings::angling) fn behavior(species: &str) -> Behavi
         // The lake surface, hatches and echo divers.
         "MAYQUIP" => (
             "SKIPPER",
-            46,
+            SURFACE,
             Berry,
             90,
             1,
@@ -302,7 +302,7 @@ pub(in crate::bevy_shell::outings::angling) fn behavior(species: &str) -> Behavi
         ),
         "HATCHRUSH" => (
             "FLUTTER",
-            48,
+            SURFACE,
             Prism,
             78,
             3,
@@ -313,7 +313,7 @@ pub(in crate::bevy_shell::outings::angling) fn behavior(species: &str) -> Behavi
         ),
         "TAPDUCK" => (
             "TAGGER",
-            49,
+            SURFACE,
             Berry,
             95,
             2,
@@ -324,7 +324,7 @@ pub(in crate::bevy_shell::outings::angling) fn behavior(species: &str) -> Behavi
         ),
         "DARTDUCK" => (
             "PIVOT",
-            54,
+            SURFACE,
             Spoon,
             79,
             3,
@@ -392,18 +392,18 @@ pub(in crate::bevy_shell::outings::angling) fn behavior(species: &str) -> Behavi
         ),
         "SKIMNYMPH" => (
             "SKATER",
-            47,
+            SURFACE,
             Spoon,
             87,
             2,
             119,
             35,
             false,
-            "CAST SHALLOW AND TWITCH",
+            "TWITCH ON THE SURFACE",
         ),
         "RIMEFOIL" => (
             "SAILWING",
-            49,
+            SURFACE,
             Prism,
             80,
             4,

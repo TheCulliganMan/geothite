@@ -4338,7 +4338,10 @@ the falls north of Grand Marais. It never takes the bait.
 3. Use **Up/Down** for depth. Time the sweep or use **Left/Right** to stop
    the marker and aim manually. Press **A** to cast. In winter on sheltered
    lakes the drill opens a hole and the line moves vertically. Move the
-   lure near a swimmer. Tap **A** to jig, then wait through the nibble.
+   lure near a silhouette. For mayflies, skaters and other surface feeders,
+   raise the lure with **Up** until **Surface** appears. They follow a
+   floating lure along the waterline or the edge of the ice hole and
+   ignore sinking tackle. Tap **A** to jig, then wait through the nibble.
    Press **A** at **Hook Now**. One early tap gives a warning and a second
    pulls the lure away.
 4. Tap or hold **A** to reel, **B** to ease tension. Release **A** at
@@ -4350,9 +4353,9 @@ the falls north of Grand Marais. It never takes the bait.
    and Sport. **A** resumes. Steady gives about two seconds to hook,
    or 2.75 seconds with the Spoon. Calm gives about three or four seconds.
    In a text client use **Select** to wait one decision after casting.
-5. The hooked Pokémon’s species and level appear during the fight.
-   Its shadow follows the same pose and facing, with a longer offset
-   near the surface. **A** on the landing card starts an encounter with
+5. The water shows only a silhouette. Its shadow follows the same pose
+   and facing, with a longer offset near the surface. Landing reveals the
+   Pokémon in full color, its species and level. **A** starts an encounter with
    that Pokémon even at a day or swarm change. Use a Ball to try to catch
    it. **B** asks about releasing it, then **A** releases it or **B**
    goes back. Both choices record length and derby score. The large

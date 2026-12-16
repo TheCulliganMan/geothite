@@ -2,6 +2,7 @@
 //! scale. The lure, fish and strike ring are at simulation coordinates.
 use super::super::super::super::northstar_lcd::Ink;
 use super::super::super::canvas::{mix, wave};
+use super::super::water::SURFACE;
 use super::{
     Canvas, GOLD, Habitat, Line, MINT, NAVY, NIGHT, PAPER, RED, SKY, Stage, Tackle, Visit, WHITE,
 };
@@ -77,7 +78,6 @@ mod rig;
 mod schools;
 mod skyline;
 
-const SURFACE: i32 = 34;
 const BED: i32 = 102;
 
 impl Palette {

@@ -1,8 +1,8 @@
-//! Draw only partners selected by the rod table, plus the existing rare
-//! current silhouette. Keep catchable sprites colored all the way to the bed.
+//! Water hides color and markings until landing. The real side pose still
+//! determines the silhouette, reflection and wake of each individual.
 use super::{
-    BED, Canvas, GOLD, Ink, Line, MINT, NIGHT, Palette, RED, SKY, SURFACE, Stage, Visit, WHITE,
-    bubble, mix, wave,
+    BED, Canvas, GOLD, Line, MINT, NIGHT, Palette, RED, SURFACE, Stage, Visit, WHITE,
+    bubble, mix, ripple, wave,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -19,6 +19,7 @@ struct Subject<'a> {
     size: i32,
     right: bool,
     role: Role,
+    surface: bool,
 }
 
 /// One alpha mask drives the visible body and its projection. This includes
@@ -31,16 +32,15 @@ struct Pose<'a> {
 }
 
 impl Pose<'_> {
-    fn pixel(&self, i: i32, j: i32) -> Option<Ink> {
+    fn opaque(&self, i: i32, j: i32) -> bool {
         let w = self.size;
         if !(0..w).contains(&i) || !(0..w).contains(&j) {
-            return None;
+            return false;
         }
         let u = ((2 * i + 1) * 8 / w) as u32;
         let a = if self.right { 15 - u } else { u };
         let b = self.row * 16 + ((2 * j + 1) * 8 / w) as u32;
-        let [r, g, b, alpha] = self.sheet.get_pixel(a, b).0;
-        (alpha != 0).then_some([r, g, b])
+        self.sheet.get_pixel(a, b)[3] != 0
     }
 }
 
@@ -63,6 +63,15 @@ impl Subject<'_> {
         let Some(pose) = self.pose(v, t) else { return };
         let (x, y) = self.center;
         let w = self.size;
+        if self.surface {
+            // The ice or waterline catches the contact shadow, not the bed.
+            for i in 0..w {
+                if (0..w).any(|j| pose.opaque(i, j)) {
+                    c.dot(x - w / 2 + i, SURFACE, NIGHT);
+                }
+            }
+            return;
+        }
         let height = (w * 3 / 5).clamp(9, 12);
         // The light shafts in current::depths slope left as they descend.
         // Near the bed the umbra sits almost under the body. In open water
@@ -84,7 +93,7 @@ impl Subject<'_> {
                     continue;
                 }
                 let count = (first..after)
-                    .filter(|row| pose.pixel(i, *row).is_some())
+                    .filter(|row| pose.opaque(i, *row))
                     .count() as i32;
                 if count == 0 {
                     continue;
@@ -110,50 +119,45 @@ impl Subject<'_> {
         };
         let top = y - w / 2;
         let left = x - w / 2;
-        let pixel = |i, j| pose.pixel(i, j);
-        let halo = match self.role {
-            Role::Biting => WHITE,
-            Role::Free => mix(p.foam, p.glass, 1, 3),
-            Role::Current | Role::Background => mix(p.glass, p.bottom, 1, 3),
+        let ink = match self.role {
+            Role::Current => mix(p.bottom, NIGHT, 2, 3),
+            Role::Background => mix(p.bottom, p.glass, 1, 6),
+            Role::Free | Role::Biting => [5, 12, 32],
         };
         for j in -1..=w {
             let row_y = top + j;
-            if !(37..=BED).contains(&row_y)
+            if self.surface {
+                if !(14..SURFACE).contains(&row_y) {
+                    continue;
+                }
+            } else if !(37..=BED).contains(&row_y)
                 && !(self.role == Role::Biting && (25..37).contains(&row_y))
             {
                 continue;
             }
-            let base = p.depth(row_y);
+            let base = if self.surface { p.glass } else { p.depth(row_y) };
             for i in -1..=w {
                 let u = left + i;
                 if !(0..160).contains(&u) {
                     continue;
                 }
-                let ink = match pixel(i, j) {
-                    Some(rgb) => match self.role {
-                        Role::Current => {
-                            let crest = rgb[0] > 186 && j < w / 2;
-                            if crest {
-                                mix(p.bottom, SKY, 1, 5)
-                            } else {
-                                mix(p.bottom, NIGHT, 2, 3)
-                            }
-                        }
-                        Role::Free => mix(rgb, base, 1, 9),
-                        Role::Background => mix(rgb, base, 3, 5),
-                        Role::Biting => rgb,
-                    },
-                    None if self.role != Role::Current
-                        && (pixel(i - 1, j).is_some()
-                            || pixel(i + 1, j).is_some()
-                            || pixel(i, j - 1).is_some()
-                            || pixel(i, j + 1).is_some()) =>
-                    {
-                        halo
-                    }
-                    _ => continue,
-                };
-                c.dot(u, row_y, ink);
+                if pose.opaque(i, j) {
+                    c.dot(u, row_y, ink);
+                } else if self.role != Role::Current
+                    && (pose.opaque(i, j + 1) || pose.opaque(i + 1, j)
+                        || pose.opaque(i - 1, j) || pose.opaque(i, j - 1))
+                {
+                    // A lit edge keeps the dark shape readable in cave pools
+                    // and against the night skyline. It never traces markings.
+                    let rim = match self.role {
+                        Role::Biting => 7,
+                        Role::Background => 1,
+                        _ if self.surface => 5,
+                        _ if pose.opaque(i, j + 1) => 3,
+                        _ => 1,
+                    };
+                    c.dot(u, row_y, mix(base, p.foam, rim, 10));
+                }
             }
         }
     }
@@ -165,8 +169,13 @@ fn biting(line: &Line) -> Subject<'_> {
         name: &line.catch().name,
         center,
         right,
-        size: line.body_size(line.target) + if line.stage == Stage::Fight { 5 } else { 2 },
+        size: if line.on_surface() {
+            16
+        } else {
+            line.body_size(line.target) + if line.stage == Stage::Fight { 5 } else { 2 }
+        },
         role: Role::Biting,
+        surface: line.on_surface(),
     }
 }
 
@@ -188,6 +197,7 @@ pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) 
             size: 62,
             right: false,
             role: Role::Current,
+            surface: false,
         })
     } else {
         None
@@ -198,12 +208,19 @@ pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) 
             return None;
         }
         let (name, x, y, right) = line.swimmer(i);
+        let surface = line.skims(i);
+        let size = if surface { 13 } else { line.body_size(i) };
         Some(Subject {
             name,
-            center: (x, y),
-            size: line.body_size(i),
+            center: if surface {
+                (x, SURFACE - 8 - wave(t / 2 + i as i32 * 7, 19, 2))
+            } else {
+                (x, y)
+            },
+            size,
             right,
             role: if busy { Role::Background } else { Role::Free },
+            surface,
         })
     });
     // The bed receives all shadows first. Crossing fish never paint a
@@ -225,6 +242,13 @@ pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) 
     for (i, fish) in free.into_iter().enumerate() {
         let Some(fish) = fish else { continue };
         let (x, y) = fish.center;
+        if fish.surface {
+            if line.water != super::Habitat::Ice {
+                ripple(c, x, 3 + (t / 4 + i as i32 * 5) % 10, p.foam);
+            }
+            fish.paint(c, v, p, t + 5 * i as i32);
+            continue;
+        }
         let trail = if fish.right { -1 } else { 1 };
         for n in 0..3 {
             let f = (t / 3 + n * 8 + i as i32 * 7) % 25;
@@ -242,6 +266,17 @@ pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) 
 
 // Mouth, then center. Keep the lure attached on the side facing the rod.
 pub(super) fn position(line: &Line) -> ((i32, i32), (i32, i32), bool) {
+    if line.on_surface() {
+        let x = if line.stage == Stage::Fight && line.water != super::Habitat::Ice {
+            line.fight_position().0
+        } else {
+            line.x
+        };
+        let right = x > 136 || (x > 20 && line.pull_left());
+        let lift = if line.jumping() { 2 } else { 0 };
+        let center = (x + if right { -8 } else { 8 }, SURFACE - 9 - lift);
+        return ((x, SURFACE), center, right);
+    }
     if line.stage == Stage::Fight {
         let (x, y) = line.fight_position();
         let right = if line.water == super::Habitat::Ice {
@@ -277,7 +312,12 @@ pub(super) fn hooked(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32
     let fight = line.stage == Stage::Fight;
     let surge = fight && line.surging();
     let warning = fight && line.warning();
-    for i in 0..if surge { 9 } else { 4 } {
+    let bubbles = match (fish.surface, surge) {
+        (true, _) => 0,
+        (_, true) => 9,
+        _ => 4,
+    };
+    for i in 0..bubbles {
         let f = (i * 13 + t / 2) % 30;
         let u = x + wake * (8 + f / 2);
         let h = y + i * 11 % 13 - 5 - f / 3;

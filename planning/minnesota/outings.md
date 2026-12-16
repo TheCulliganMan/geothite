@@ -103,7 +103,10 @@ and depths. Back at the marker, **Up/Down** sets depth, **Left/Right**
 switches to manual aim and **A** casts. In winter, sheltered inland spots
 open an ice hut with a vertical line.
 
-Guide the lure toward a shadow. Wait through the nibble and press **A** at
+Guide the lure toward a silhouette. Mayflies and skaters stay above water.
+Press **Up** until you see **Surface** to float your bait past them.
+The full-color reveal comes when you land the catch.
+Wait through the nibble and press **A** at
 **Hook Now**. Tap or hold **A** to reel. Release it at **Brace**. Lean
 against a run as prompted and tap **B** to ease tension. **Down** loosens
 the drag and **Up** tightens it. **Start** pauses the fight. Use **Left/Right**

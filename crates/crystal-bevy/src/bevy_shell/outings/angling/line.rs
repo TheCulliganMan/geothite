@@ -4,7 +4,7 @@ use crystal_core::input::GameButton;
 use crystal_core::northstar::weather::Weather;
 
 use super::super::canvas::wave;
-use super::water::{Habitat, Slot, Water, behavior};
+use super::water::{Habitat, SURFACE, Slot, Water, behavior};
 
 #[derive(Clone, Copy, Default, Eq, PartialEq)]
 pub(super) enum Pace {
@@ -178,11 +178,16 @@ impl Line {
             let p = behavior(&slot.name);
             let channel = [49, 68, 88][i];
             let drift = rng.i32(-4..=4);
+            let depth = match slot.name.as_str() {
+                "TESSLARV" => 90,
+                _ if p.depth == SURFACE => SURFACE,
+                _ => ((channel + p.depth * 2) / 3 + drift).clamp(47, 90),
+            };
             Swimmer {
                 slot,
                 phase: rng.i32(0..240),
                 center: 37 + i as i32 * (reach - 56) / 2,
-                depth: ((channel + p.depth * 2) / 3 + drift).clamp(47, 90),
+                depth,
                 pace: p.speed + rng.i32(-6..=6),
                 size: rng.i32(78..=122) + i as i32 * 3,
                 power: p.power,
@@ -201,7 +206,13 @@ impl Line {
             total: 0,
             paused: false,
             x: 24,
-            y: if tackle == Tackle::Jig { 91 } else { 69 },
+            y: if school.iter().all(|fish| fish.depth == SURFACE) {
+                SURFACE
+            } else if tackle == Tackle::Jig {
+                91
+            } else {
+                69
+            },
             reach,
             wind,
             target: 0,
@@ -237,6 +248,18 @@ impl Line {
 
     pub(super) fn catch(&self) -> &Slot {
         &self.school[self.target].slot
+    }
+
+    pub(super) fn skims(&self, index: usize) -> bool {
+        self.school[index].depth == SURFACE
+    }
+
+    pub(super) fn has_surface(&self) -> bool {
+        self.school.iter().any(|fish| fish.depth == SURFACE)
+    }
+
+    pub(super) fn on_surface(&self) -> bool {
+        self.y == SURFACE
     }
 
     /// Use each swimmer's final roll for campaign scaling, not the start
@@ -295,6 +318,11 @@ impl Line {
         } else {
             (t / fish.pace) % 2 == 0
         };
+        // A skimmer follows the float horizontally and cannot dive after
+        // the bait when the player lowers it.
+        if self.skims(i) {
+            y = SURFACE;
+        }
         (&fish.slot.name, x, y, facing)
     }
 
@@ -349,6 +377,9 @@ impl Line {
         let side = if self.pull_left() { -1 } else { 1 };
         let pull = side * wave(self.age, 28, amp) * (self.age.min(20)) / 20;
         let x = bank + (self.x - bank) * distance / self.initial_distance + pull;
+        if self.on_surface() {
+            return (x.clamp(12, 147), SURFACE);
+        }
         let swim = wave(self.age + fish.phase, 30, 6) - 3;
         let mut y = 44 + (self.y - 44) * distance / self.initial_distance + swim;
         if self.jumping() {
@@ -496,7 +527,7 @@ impl Line {
                 return Event::Cast;
             }
             Stage::Aim | Stage::Drift => match button {
-                Up => self.y = (self.y - 9).max(42),
+                Up => self.y = (self.y - 9).max(if self.has_surface() { SURFACE } else { 42 }),
                 Down => self.y = (self.y + 9).min(98),
                 Left | Right if self.stage == Stage::Aim || self.water != Habitat::Ice => {
                     self.manual = true;
@@ -570,6 +601,7 @@ impl Line {
         if self.stage == Stage::Drift
             && self.interest >= 40
             && let Some(i) = self.last_target
+            && self.skims(i) == self.on_surface()
         {
             let (_, x, y, _) = self.swimmer(i);
             let d = (self.x - x).pow(2) + (self.y - y).pow(2);
@@ -578,6 +610,7 @@ impl Line {
             }
         }
         (0..3)
+            .filter(|&i| self.skims(i) == self.on_surface())
             .map(|i| {
                 let (_, x, y, _) = self.swimmer(i);
                 let dx = self.x - x;
@@ -585,7 +618,8 @@ impl Line {
                 (dx * dx + dy * dy, i)
             })
             .min()
-            .expect("three swimmers")
+            // An all-surface school will never take a sinking lure.
+            .unwrap_or((160 * 160, 0))
     }
 
     fn drift(&mut self) -> Event {

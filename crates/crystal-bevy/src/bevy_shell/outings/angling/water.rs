@@ -12,6 +12,9 @@ use super::line::Tackle;
 use super::{BevyRuntimeShell, Visit};
 pub(super) use behavior::behavior;
 
+/// The shallowest lure setting rides on the waterline or the rim of the hole.
+pub(super) const SURFACE: i32 = 34;
+
 /// Fishing tendencies, independent of catch eligibility or encounter rolls.
 /// Speed is the half-period of the patrol. All durations use lake-clock ticks.
 #[derive(Clone, Copy, Eq, PartialEq)]

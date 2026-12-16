@@ -7,7 +7,7 @@ use super::super::canvas::{Canvas, GOLD, MINT, NAVY, NIGHT, PAPER, RED, SEA, SKY
 use super::super::{Visit, scenery};
 use super::derby::{Derby, RANKS, REWARDS, ResultCard};
 use super::line::{Line, Stage, Tackle};
-use super::water::{Habitat, RODS};
+use super::water::{Habitat, RODS, SURFACE};
 use super::{BevyRuntimeShell, Fishing, View};
 
 pub(super) fn draw(c: &mut Canvas, shell: &BevyRuntimeShell, v: &Visit, f: &Fishing) {
@@ -145,7 +145,11 @@ pub(super) fn local(c: &mut Canvas, v: &Visit, pool: &[String], index: usize, re
     c.frame(66, 17, 93, 70, SEA, NIGHT);
     c.middle(112, 22, name, GOLD);
     c.middle(112, 35, p.name, PAPER);
-    c.middle(112, 48, &format!("DEPTH {}", p.depth), SKY);
+    if p.depth == SURFACE {
+        c.middle(112, 48, "SURFACE ONLY", SKY);
+    } else {
+        c.middle(112, 48, &format!("DEPTH {}", p.depth), SKY);
+    }
     c.middle(112, 61, &format!("LIKES {}", p.lure.name()), MINT);
     c.text(73, 74, "PULL", SKY);
     for i in 0..5 {
@@ -254,8 +258,8 @@ pub(super) const HELP: [[&str; 7]; 6] = [
         "WINTER? DRILL THE ICE.",
     ],
     [
-        "MOVE THE LURE CLOSE",
-        "TO A SWIMMING SHADOW.",
+        "AIM NEAR A SILHOUETTE.",
+        "UP TO FISH THE SURFACE.",
         "A JIGS FOR ATTENTION.",
         "WAIT THROUGH NIBBLES.",
         "PRESS A AT HOOK NOW!",
@@ -313,9 +317,15 @@ fn guide(c: &mut Canvas, v: &Visit, page: usize) {
 pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
     let t = if line.paused { line.total } else { v.time() };
     basin::water(c, v, line, t);
-    if matches!(line.stage, Stage::Fight | Stage::Landed) {
+    if line.stage == Stage::Landed {
         let hooked = line.catch();
         c.header(&hooked.name, &format!("LV {}", hooked.level));
+    } else if line.stage == Stage::Fight && !line.paused {
+        // Keep the sky clear for skimmers. The fight cues take the top
+        // strip until the landing reveals the species and level.
+        c.rect(0, 0, 160, 14, NIGHT);
+    } else if line.stage == Stage::Aim && line.has_surface() {
+        c.header("SELECT LOCAL", if line.on_surface() { "SURFACE" } else { "UP TO SURFACE" });
     } else {
         let status = if line.shadow && (68..=190).contains(&line.total) {
             "GIANT SIGHTING"
@@ -326,7 +336,7 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
     }
     if !line.paused {
         match line.stage {
-            Stage::Aim => {
+            Stage::Aim if !line.has_surface() => {
                 c.frame(2, 15, 104, 12, SEA, NIGHT);
                 c.middle(54, 18, "SELECT LOCAL FISH", MINT);
             }
@@ -346,11 +356,11 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
                 } else {
                     ("REEL", MINT)
                 };
-                c.frame(2, 15, 51, 12, color, NIGHT);
-                c.middle(27, 18, label, color);
-                c.frame(80, 15, 78, 12, SEA, NIGHT);
-                c.middle(119, 18, &format!("DRAG {}", line.drag_name()), SKY);
-                c.meter(56, 18, 21, line.stamina, 100, GOLD);
+                c.frame(2, 1, 51, 12, color, NIGHT);
+                c.middle(27, 4, label, color);
+                c.frame(80, 1, 78, 12, SEA, NIGHT);
+                c.middle(119, 4, &format!("DRAG {}", line.drag_name()), SKY);
+                c.meter(56, 4, 21, line.stamina, 100, GOLD);
             }
             _ => {}
         }
@@ -360,7 +370,11 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
     let controls = match line.stage {
         Stage::Aim => {
             let x = line.landing_x();
-            c.text(4, 108, &format!("X{x:03}  DEPTH {:02}", line.y), PAPER);
+            if line.on_surface() {
+                c.text(4, 108, &format!("X{x:03}  SURFACE"), MINT);
+            } else {
+                c.text(4, 108, &format!("X{x:03}  DEPTH {:02}", line.y), PAPER);
+            }
             c.text(105, 108, &format!("WIND {:+}", line.wind), SKY);
             c.meter(4, 120, 152, line.x, line.reach, GOLD);
             if line.water == Habitat::Ice {
@@ -391,6 +405,10 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
                     "LURE DANCING"
                 } else if line.interest > 0 {
                     "FOLLOWING YOUR LURE"
+                } else if line.on_surface() {
+                    "AIM AT A SURFACE RIPPLE"
+                } else if line.has_surface() {
+                    "UP TO TARGET THE SURFACE"
                 } else {
                     "MOVE TOWARD A SHADOW"
                 },
@@ -410,7 +428,8 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
                 },
                 GOLD,
             );
-            c.center(120, "WATCH THE FLOAT", PAPER);
+            let cue = if line.on_surface() { "WATCH THE BAIT" } else { "WATCH THE FLOAT" };
+            c.center(120, cue, PAPER);
             "SELECT WAIT   START PAUSE"
         }
         Stage::Strike => {

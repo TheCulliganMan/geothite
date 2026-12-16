@@ -126,6 +126,9 @@ pub(in crate::bevy_shell) fn previews(
         let mut log = Angling::default();
         for frame in 0..570 {
             let event = match line.stage {
+                Stage::Aim if frame >= 15 && frame <= 18 && line.has_surface() => {
+                    line.rod(crystal_core::input::GameButton::Up)
+                }
                 Stage::Aim if frame == 18 => {
                     line.rod(if super::water::behavior(roster[0]).depth > 73 {
                         crystal_core::input::GameButton::Down
