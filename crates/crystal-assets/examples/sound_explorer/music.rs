@@ -106,7 +106,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Jackrabbit",
         place: "Trainer battle · Campers, bird keepers and bug catchers",
         section: "MN · Battles",
-        note: "The bass starts ahead of the guitars. A quick step down sets up a leap of a seventh. Later the bass makes the jump itself.",
+        note: "The lead waits half a beat, steps down, then jumps up a seventh. Listen for the bass taking that same leap between the guitar chords.",
     },
     catalog::Track {
         cue: northstar_score::LOOSE_ROCK,
@@ -120,7 +120,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Switchback",
         place: "Trainer battle · Hikers, boarders, skiers and black belts",
         section: "MN · Battles",
-        note: "B, C, back to B. The bass takes the turn, the guitars close ranks on a low E, then a single G sharp opens the tune into E major.",
+        note: "B, C, back to B. Listen for the bass playing that turn under a high answer. Halfway through, the same riff swings from E major back to E minor.",
     },
     catalog::Track {
         cue: northstar_score::LEGENDARY,

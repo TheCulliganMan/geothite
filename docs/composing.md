@@ -58,17 +58,23 @@ pattern first. For more urgency, try a bass pickup just before a chord
 change. For more space, keep that pulse going and lengthen the tune.
 When one player runs, give the others a simpler rhythm.
 
-If only a few seconds feel rushed, find the exact bars before changing the
-tempo. Start with the tune and drums. Bring the bass back, then the second
-pulse. Listen for the instant the tune gets hard to follow. Two parts
-playing the same quick subdivision can hide each other's attacks, especially
-when one keeps dipping into the other's register.
+Use a timestamp to work out why a phrase feels rushed. Start with the tune
+and drums. Bring the bass back, then the second pulse. Listen for the instant
+the tune gets hard to follow. Two parts playing the same quick subdivision
+can hide each other's attacks, especially when one keeps dipping into the
+other's register.
 
-In **Whitecaps**, listen at 0:17–0:23. The four descending notes in bar 17
-now sit above a steady G–D bass. The lower horn plays just two notes with
-a little air after each. In **Switchback**, the opening uses longer notes
-before the first quick turn. In **Jackrabbit**, the pickup itself needed
-more time throughout the tune, so the whole beat moves more slowly.
+Follow that idea through the whole score. Where does it come back in a new
+key or move to another instrument? Listen from the pickup through the loop
+and try to sing the main line across each handoff. Give the new voice a
+clear entrance by ending the old phrase a beat early. If the tune still
+feels rushed with the other parts out, try a slower beat.
+
+In **Whitecaps**, the descent in bar 17 sits above a steady G–D bass.
+Compare it with the same phrase in A minor at bar 65. In **Switchback**,
+the bass takes the B–C–B turn in bar 29. The high guitar waits a beat to
+answer. In **Jackrabbit**, a half-beat wait before a leap gives
+the refrain its bounce each time it returns.
 
 In the Minnesota scores, one row is a bar. The length of the noise staff
 sets its number of grid steps. A 16-step bar can carry four beats of four

@@ -71,19 +71,19 @@ static REVISIONS: [Revision; 4] = [
     Revision {
         tune: MinnesotaTune::JACKRABBIT,
         shipped: Recording::new("e32afce5", 118_137, 2_008_321),
-        current: Recording::new("d93600d9", 118_137, 3_425_960),
+        current: Recording::new("e0da0d61", 118_137, 3_425_960),
         midi: OnceLock::new(),
     },
     Revision {
         tune: MinnesotaTune::WHITECAPS,
         shipped: Recording::new("31cf139d", 124_043, 2_108_738),
-        current: Recording::new("5a89120d", 106_323, 2_870_718),
+        current: Recording::new("73d79c09", 106_323, 2_870_718),
         midi: OnceLock::new(),
     },
     Revision {
         tune: MinnesotaTune::SWITCHBACK,
         shipped: Recording::new("85f2ef71", 141_764, 2_409_986),
-        current: Recording::new("2651fea9", 94_509, 2_740_768),
+        current: Recording::new("d3efece1", 94_509, 2_740_768),
         midi: OnceLock::new(),
     },
 ];

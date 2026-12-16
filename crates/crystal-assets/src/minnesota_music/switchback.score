@@ -19,163 +19,163 @@ B4:3! C5 B4:6! F#4:2 G4:4                | E4:6 -:2 B3:4 D4:4                   
 A4:4. -:2 B4:2 C5:4 A4:2 F#4:2           | C4:6 -:2 E4:4 C4:4                     | C3:4 G2:4 A2:4 E3:4                    | d.c.n...d..un...
 G4:3! A4 B4:4 E5:6! D5:2                 | B3:4 D4:4 G4:6 F#4:2                   | G2:4 D3:2 G3:2 G2:4 D3:4               | d...n..ud.c.n...
 C5:4 A4:2 G4:2 F#4:4 D#4:2 F#4:2         | E4:4 C4:4 B3:6 -:2                     | A2:4 E3:4 B2:4 F#2:2 B2:2              | d.c.n.d.d...n..g
-B4:3! C5 B4:6! E5:2 F#5:4                | E4:6 -:2 B3:4 A4:4                     | E2:4 B2:2 E3:2 E2:4 B2:4               | d...n..ud.c.n..u
+B4:3! C5 B4:6! E5:2 F#5:4                | E4:6 -:2 B3:4 D4:4                     | E2:4 B2:2 E3:2 E2:4 B2:4               | d...n..ud.c.n..u
 G5:4! F#5:2 E5:2 B4:3 C5 D5:4            | B4:6 G4:2 D4:4 F#4:4                   | G2:4 D3:2 G3:2 G2:4 D3:4               | d.c.n.d.d...n...
-C5:3! B4 A4:4 F#4:3 G4 A4:2 E4:2         | E4:4 C4:4 D#4:4 F#4:4                  | A2:4 E3:4 F#2:4 C3:4                   | d...n..ud.c.n..u
-D#4:5! E4 F#4:2 B4:3 A4 G4:2 F#4:2       | B3:6 D#4:2 F#4:4 D#4:4                 | B2:4 F#2:2 B2:2 B2:4 D#3:2 F#3:2       | d.c.n.d.d..un..g
+C5:3! B4 A4:4 F#4:4 A4:2 E4:2            | E4:4 C4:4 D4:4 C4:4                    | A2:4 E3:4 F#2:4 A2:4                   | d...n..ud.c.n..u
+D#4:4! F#4:4 B4:3 A4 G4:2 F#4:2          | B3:6 -:2 F#4:4 D#4:4                   | B2:4 F#2:2 B2:2 B2:4 D#3:4             | d...n.d.d...n..g
 
-// The low E cuts in. Four bars later the second guitar takes it.
+// The low E cuts in. Pass its rhythm to the second guitar under the long C.
+@pulse 2 2
+@mix 12 9 1 3
+E4:2! E3:2 E4:4 G4:4 F#4:2 E4:2          | B3:2 -:2 B3:4 D4:4 B3:4                | E2:4 B2:4 E2:3 B2 E3:4                 | d...n.d.d..un...
+E4:2! E3:2 E4:4 B4:4 C5:2 B4:2           | B3:2 -:2 B3:4 G4:4 E4:4                | E2:4 B2:4 E2:3 B2 E3:4                 | d...n.d.d...n..u
+A4:4 G4:2 F#4:2 G4:4 E4:4                | F#4:4 D4:4 E4:4 C4:4                   | D3:4 A2:4 C3:4 G2:4                    | d.c.n...d..un...
+F#4:6! D#4:2 B3:4 -:4                    | B3:4 -:4 F#3:4 D#4:2 F#4:2             | B2:3 F#2 B2:4 B2:4 F#2:4               | d...n.d.d...n..g
+C5:8! G4:4 E4:2 G4:2                     | E4:2 C4:2 E4:4 C4:6 -:2                | C3:4 G2:4 C3:3 G2 C3:4                 | d...n.d.d..un...
+B4:8! F#4:4 D4:2 F#4:2                   | D4:2 B3:2 D4:4 A3:6 -:2                | B2:4 F#2:4 D3:3 A2 D3:4                | d...n.d.d...n..u
+A4:3! B4 C5:4 D5:4 C5:2 A4:2             | C4:4 E4:4 F#4:4 E4:4                   | A2:4 E3:4 D3:4 A2:4                    | d.c.n...d.c.n...
+B4:6! A4:2 F#4:4 D#4:2 F#4:2             | D#4:4 B3:4 A3:4 B3:4                   | B2:4 F#2:2 B2:2 B2:4 F#2:4             | d...n.d.d..un.g.
+
+// Open out into G. The bass walks up to the next chord while the melody holds.
+@pulse 1 2
+@mix 12 9 1 2
+D5:6! B4:2 G4:4 A4:2 B4:2                | G4:6 -:2 D4:6 -:2                      | G2:3 A2:3 B2:2 G2:4 B2:4               | d.c.n...d..un...
+E5:5 D5 C5:2 B4:4 G4:4                   | G4:6 -:2 E4:4 D4:4                     | C3:4 G2:4 C3:4 B2:2 C3:2               | d...n..ud.c.n...
+A4:6! F#4:2 D4:4 E4:2 F#4:2              | F#4:6 -:2 A3:6 -:2                     | D3:3 E3:3 F#3:2 D3:4 A2:4              | d.c.n...d..un...
+B4:5 A4 G4:2 F#4:4 D4:4                  | D4:6 -:2 B3:4 G3:4                     | G2:4 D3:4 B2:4 G2:2 B2:2               | d...n..ud...n..g
+E4:4! F#4:2 G4:2 A4:4 B4:2 C5:2          | G3:4 C4:4 E4:6 -:2                     | C3:4 G2:4 C3:4 E3:4                    | d.c.n...d..un...
+D5:6! E5:2 F#5:4! E5:2 D5:2              | G4:6 -:2 A4:4 F#4:4                    | B2:3 D3:3 G3:2 A2:4 D3:4               | d...n..ud.c.n...
+C5:4 A4:2 G4:2 F#4:4 E4:2 A4:2           | E4:4 C4:4 D4:6 -:2                     | A2:4 E3:4 D3:4 A2:4                    | d.c.n...d.c.n...
+B4:8! A4:2 G4:2 F#4:2 D#4:2              | D#4:3 E4 F#4:4 B3:8                    | B2:4 F#2:4 B2:4 F#2:4                  | d...n.d.d...n..g
+
+// The bass gets the whole turn. Answer its final note from above.
+@pulse 2 1
+@mix 12 9 1 4
+-:4 E5:6! D5:2 B4:4                      | G4:6 -:2 E4:6 -:2                      | B2:3 C3 B2:6 F#2:2 G2:4                | d...n..ud.c.n...
+A4:4. -:2 B4:2 C5:4 A4:4                 | E4:6 -:2 G4:4 E4:4                     | C3:4 G2:2 C3:2 A2:4 E3:4               | d.c.n...d..un...
+-:4 D5:4 G5:6! F#5:2                     | B3:4 G4:4 B4:6 -:2                     | G2:3 A2 B2:4 E3:6 D3:2                 | d...n..ud.c.n...
+C5:4 A4:2 G4:2 F#4:4 D#4:4               | E4:4 C4:4 B3:6 -:2                     | A2:4 E3:4 B2:4 F#2:2 B2:2              | d.c.n.d.d...n..g
+G5:6! E5:2 D5:4 C5:4                     | B4:3 C5 B4:6 G4:2 A4:4                 | E2:4 B2:4 E2:4 B2:4                    | d...n..ud.c.n...
+B4:4 A4:2 G4:2 F#4:4 A4:2 B4:2           | D4:6 -:2 A3:4 D4:4                     | D3:4 A2:4 D3:4 F#3:4                   | d.c.n...d..un...
+C5:3 B4 A4:4 F#4:4 E4:4                  | E4:4 C4:4 D4:4 C4:4                    | C3:4 G2:4 A2:4 E3:4                    | d...n..ud.c.n...
+D#4:4! F#4:4 B4:4 F#4:2 D#4:2            | B3:6 -:2 F#4:4 B3:4                    | B2:4 F#2:2 B2:2 B2:4 F#2:4             | d.c.n.d.d...n..g
+
+// Drop the turn down to the low strings. Let the upper guitar finish the climb.
 @pulse 2 2
 @mix 12 10 1 3
-E4:2! E3:2 E4:2 G4:2 F#4:3 E4 D#4:2 B3:2 | B3:2 -:2 B3:2 D4:2 C4:3 B3 A3:2 F#3:2  | E2:3 E2 B2:2 E3:2 E2:3 B2 D3:2 B2:2    | d..kn.dud.ckn.u.
-E4:2 E3:2 E4:2 B4:2 C5:4! B4:2 G4:2      | B3:2 -:2 B3:2 E4:2 E4:4 D4:2 B3:2      | E2:2 B2 E2 G2:2 B2:2 E3:2 E2:2 B2:2 E2:2 | d..un.c.d.d.n..u
-A4:3 G4 F#4:2 D4:2 G4:3 F#4 E4:2 C4:2    | D4:3 C4 A3:2 F#3:2 C4:3 B3 G3:2 E3:2   | D2:3 A2 D3:2 F#2:2 C2:3 G2 C3:2 E2:2   | d..kn.dud.ckn.u.
-F#4:4! D#4:2 B3:2 D#4:2 E4 F#4 A4:2 B4:2 | B3:2 A3 F#3 B3:2 -:2 B3:2 A3:2 C3:2 D#3:2 | B2:2 F#3 B2 D#3:2 F#3:2 B3:2 B2:2 F#3:2 B2:2 | d..un.d.d.ckn..g
-C5:5 B4 A4:2 G4:4! E4:2 G4:2             | E4:2 C3:2 E4:2 G4:2 B3:3 E4 D4:2 B3:2  | C2:3 C2 G2:2 C3:2 C2:3 G2 A#2:2 G2:2   | d.c.n..ud.c.n..u
-B4:5 A4 G4:2 F#4:4! D4:2 F#4:2           | D4:2 B3:2 D4:2 F#4:2 A3:3 D4 C4:2 A3:2 | B2:3 F#2 B3:2 F#2:2 D2:2 A2:2 D3:2 F#3:2 | d..un.dud..kn.gn
-A4:3! B4 C5:4 D5:3 C5 B4:2 A4:2          | C4:2 A3:2 C4:2 E4:2 F#4:3 E4 D4:2 C4:2 | A2:2 A3 A2 E3:2 A2:2 C3:2 E3:2 A3:2 G3:2 | d.cdn..ud.c.n.d.
-B4:6! A4:2 F#4:2 D#4 F#4 B4:2 C5:2       | D#4:3 B3 F#4:2 E4:2 D#4:2 B3:2 D#3:2 F#3:2 | B2:2 F#3 B2 D#3:2 F#3:2 B3:2 B2:2 F#3:2 B2:2 | d.udn.c.d..un.gg
+E3:3! F3 E3:4 B3:4 -:4                   | B3:4 -:4 E4:4 F#4:2 G4:2               | E2:3 F2 E2:4 B2:4 E2:4                 | d..un...d.c.n...
+C4:6! B3:2 A3:4 G3:4                     | E4:4 -:4 C4:4 B3:4                     | C2:4 G2:2 C3:2 A2:4 E2:4               | d...n.d.d...n..u
+F#3:3! G3 F#3:4 C#4:4 -:4                | C#4:4 -:4 F#4:4 G4:2 A4:2              | F#2:3 G2 F#2:4 C#3:4 F#2:4             | d..un...d.c.n...
+D4:6! C#4:2 B3:4 A3:4                    | F#4:4 -:4 D4:4 C#4:4                   | D2:4 A2:2 D3:2 B2:4 F#2:4              | d...n.d.d...n..g
+B4:6! C5:2 B4:4 G4:2 E4:2                | E4:3 F4 E4:4 B3:6 -:2                  | E2:4 B2:4 E3:4 B2:4                    | d.c.n..ud...n...
+A4:6! B4:2 A4:4 F#4:2 D4:2               | D4:3 E4 D4:4 A3:6 -:2                  | D2:4 A2:4 D3:4 A2:4                    | d.c.n..ud...n...
+G4:6! F#4:2 E4:5! F#4 D#4:2              | C4:4 E4:4 B3:6 -:2                     | C3:4 G2:4 B2:4 F#2:4                   | d.c.n...d.c.n...
+E4:4! G4:4 B4:4! C5:2 D5:2               | B3:4 D4:4 E4:4 G4:4                    | E2:4 B2:2 E3:2 E2:4 B2:2 D3:2          | d...n.d.d..un..g
 
-// G major. Sustain the high line above the climbing bass.
-@pulse 1 2
-@mix 12 10 1 2
-D5:6! B4:2 G4:4 A4:2 B4:2                | G4:3 D3 G4:2 B3:2 D4:3 C4 B3:2 D3:2    | G2:3 D3 G3:2 D3:2 G2:2 G2:2 D3:2 G3:2  | d.c.n..ud.c.n..u
-E5:5 D5 C5:2 B4:3 G4 E4:2 G4:2           | C4:3 G3 C4:2 E4:2 G4:3 E4 C4:2 G3:2    | C2:2 G2:2 C3:2 G2:2 C2:2 G2 C3 C2:2 G2:2 | d..un...d.u.n.c.
-A4:6! F#4:2 D4:4 E4:2 F#4:2              | D4:3 A3 D4:2 F#4:2 A4:3 G4 F#4:2 A3:2  | D2:3 A2 D3:2 A2:2 D2:2 D2:2 A2:2 D3:2  | d.c.n.du.d..n.u.
-B4:5 A4 G4:2 F#4:3 D4 B3:2 D4:2          | G4:3 D3 G4:2 B3:2 D4:3 B3 G4:2 D3:2    | B2:2 D3:2 G3:2 D3:2 B2:2 G2 A2 B2:2 D3:2 | d..un.c.d.d.n..u
-E4:4! F#4:2 G4:2 A4:4 B4:2 C5:2          | C4:3 G3 C4:2 E4:2 F#4:3 D4 G4:2 A4:2   | C2:2 C2:2 C3:2 G2:2 C2:3 G2 C2:2 G2:2  | d.c.n..ud.c.n..u
-D5:6! E5:2 F#5:4! E5:2 D5:2              | B4:4 A4:2 G4:2 D4:3 G4 B4:2 A4:2       | B2:2 D3:2 G3:2 D3:2 A2:2 D3:2 F#3:2 D3:2 | d..un.d.d.ckn..g
-C5:3 B4 A4:2 G4:2 F#4:3 E4 F#4:2 A4:2    | A4:3 G4 F#4:2 E4:2 D4:3 C4 D4:2 F#4:2  | A2:3 E3 A3:2 E3:2 A2:2 A2:2 E3:2 A3:2  | d.cdn..ud.c.n.d.
-B4:8! B4:2 A4 G4 F#4:2 D#4:2             | D#4:3 E4 F#4:2 A4:2 B4:4 F#4:2 B3:2    | B2:2 B2:2 B3:2 F#2:2 B2:2 C3 D#3 E3:2 D#3:2 | d.udn.c.d..un.gg
-
-// Let the bass take the semitone turn before the high answer.
-@pulse 2 1
-@mix 12 10 1 4
-B4:3! C5 B4:6! F#4:2 G4:4                | E4:3 F4 E4:4 B3:2 E4:2 D4:2 B3:2       | B2:3 C3 B2:6 F#2:2 G2:4                | d.c.n.du.d..n.u.
-A4:4. - A4 B4:2 C5:3 B4 A4:2 F#4:2       | C4:4 - C4 D4:2 E4:3 D4 C4:2 A3:2       | C2:2 G2 C3 C2:2 G2:2 C2:2 C3 G2 E2:2 G2:2 | d..kn.dud.ckn.u.
-G4:3! A4 B4:4 E5:6! D5:2                 | B3:3 C4 D4:4 G4:2 F#4:2 E4:2 D4:2      | G2:3 A2 B2:4 E3:6 D3:2                 | d..un.c.d.d.n..u
-C5:3 B4 A4:2 G4:2 F#4:4 D#4:2 F#4:2      | E4:3 D4 C4:2 B3:2 A3:4 B3:2 D#3:2      | B2:2 B3 B2 F#3:2 B2:2 D#3:2 F#3:2 B3:2 A3:2 | d..un.d.d.ckn..g
-G5:5! F#5 E5:2 D5:4 C5:4                 | B4:3 C5 B4:6 G4:2 A4:4                 | E2:3 F2 E2:2 B2:2 E2:2 E2 G2 A2:2 B2:2 | d.cdn..ud.c.n.d.
-B4:3 A4 G4:2 F#4:2 E4:2 F#4 G4 A4:2 B4:2 | D4:3 C4 B3:2 A3:2 G3:4 B3:2 D4:2       | D2:2 A2 D3 D2:2 A2:2 D2:2 D3 A2 F#2:2 A2:2 | d.c.n..ud.c.n..u
-C5:3 B4 A4:4 F#4:3 G4 A4:2 E4:2          | E4:3 D4 C4:4 D#4:3 E4 F#4:2 C4:2       | C2:2 C3 C2 G2:2 C2:2 E2:2 G2:2 C3:2 A#2:2 | d..kn.dud.ckn.u.
-D#4:5! E4 F#4:2 B4:3 A4 F#4:2 D#4:2      | B3:5 C4 D#4:2 F#4:3 E4 D#4:2 B3:2      | B2:2 F#3 B2 D#3:2 F#3:2 B3:2 B2:2 F#3:2 B2:2 | d.udn.c.d..un.gg
-
-// Three instruments in step, then leave the high notes ringing above the riff.
-@pulse 2 2
-@mix 12 11 1 5
-E3:3! F3 E3:2 B3:2 E3:2 E3 G3 A3:2 B3:2  | B3:3 C3 B3:2 E4:2 B3:2 B3 D4 E4:2 F#4:2 | E2:3 F2 E2:2 B2:2 E2:2 E2 G2 A2:2 B2:2 | d..kn.dud.ckn.u.
-C4:4. -:2 E3:2 C4:3 B3 A3:2 G3:2         | E4:4 -:2 B3:2 E4:3 D4 C4:2 B3:2        | C2:4 G2:2 E2:2 C3:3 B2 A2:2 G2:2       | d..un.d.d.ckn..g
-F#3:3! G3 F#3:2 C#4:2 F#3:2 F#3 A3 B3:2 C#4:2 | C#4:3 D4 C#4:2 F#4:2 C#4:2 C#4 E4 F#4:2 G4:2 | F#2:3 G2 F#2:2 C#3:2 F#2:2 F#2 A2 B2:2 C#3:2 | d..kn.dud.ckn.u.
-D4:4. -:2 A3:2 D4:3 C#4 B3:2 A3:2        | F#4:4 -:2 C#4:2 F#4:3 E4 D4:2 C#4:2    | D2:4 A2:2 F#2:2 D3:3 C#3 B2:2 A2:2     | d.udn.c.d..un.gg
-B4:6! C5:2 B4:4 G4:2 E4:2                | E4:2 E3 B3 E4:2 B3:2 E4:2 E3 B3 D4:2 G3:2 | E2:2 B2 E3 E2:2 B2:2 E2:2 E3 B2 G2:2 B2:2 | d.ckn.udduc.n..u
-A4:6! B4:2 A4:4 F#4:2 D4:2               | D4:2 D3 A3 D4:2 A3:2 D4:2 D3 A3 C4:2 F#3:2 | D2:2 A2 D3 D2:2 A2:2 D2:2 D3 A2 F#2:2 A2:2 | d.c.n.du.d..n.u.
-G4:5! A4 F#4:2 E4:5! F#4 D#4:2           | C4:3 B3 C4:2 D4:2 B3:3 C4 A3:2 B3:2    | C2:3 G2 C3:2 D3:2 B2:3 F#2 B2:2 D#3:2  | d.cdn..ud.c.n.d.
-E4:4! G4:4 B4:4! C5:2 D5:2               | B3:2 E3:2 B3:2 D4:2 E4:3 F#4 G4:2 A4:2 | B2:2 B3 F#3 B2:2 F#3:2 B2:2 B3 F#3 B2:2 D#3:2 | d..un.dud..kn.gn
-
-// Climb in contrary motion. The kick still marks the top of each beat.
+// Climb against the falling line, then sustain the peak over a short answer.
 @pulse 1 2
 @mix 12 9 1 3
-E5:6! D5:2 C5:4 B4:4                     | G4:3 A4 B4:2 C5:2 E4:4 G4:2 F#4:2      | E2:2 E2 B2 E3:2 B2:2 E2:2 E2 B2 E3:2 B2:2 | d.cdn..ud.c.n.d.
-B4:4 A4:2 G4:2 A4:6! B4:2                | D4:3 E4 F#4:2 G4:2 A4:2 A3:2 C4:2 D4:2 | D2:2 D3 A2 D2:2 A2:2 D2:2 D3 A2 D2:2 F#2:2 | d.c.n.du.d..n.u.
-C5:6! B4:2 A4:4 G4:4                     | E4:3 F#4 G4:2 A4:2 C4:4 E4:2 D4:2      | C2:2 C2 G2 C3:2 G2:2 C2:2 C2 G2 C3:2 G2:2 | d.cdn..ud.c.n.d.
-F#4:3 G4 A4:2 B4:2 D#5:4! E5:2 F#5:2     | B3:4 -:2 D#4:2 F#4:3 G4 A4:2 B4:2      | B2:2 B3 F#3 B2:2 F#3:2 B2:2 B3 F#3 B2:2 D#3:2 | d.udn.c.d..un.gg
-G5:7! F#5 E5:4 D5:2 B4:2                 | G4:4 B3:2 G4:2 E4:3 F#4 G4:2 B4:2      | E2:2 E2 B2 E3:2 B2:2 E2:2 E2 B2 E3:2 B2:2 | d.ckn.udduc.n..u
-E5:7! D5 C5:4 B4:2 A4:2                  | E4:4 G3:2 E4:2 C4:3 D4 E4:2 G4:2       | C2:2 C3 G2 C2:2 G2:2 C2:2 C3 G2 C2:2 E2:2 | d..un.c.d.d.n..u
-D5:3 C5 B4:4 A4:3 G4 F#4:2 E4:2          | F#4:3 E4 D4:4 C4:3 B3 A3:2 G3:2        | A2:2 E3:2 A3:2 E3:2 A2:2 E3 A3 A2:2 E3:2 | d..un.d.d.ckn..g
-F#4:4. -:2 A4:2 G4:3 F#4 E4:2 D#4:2      | D#4:3 E4 F#4:2 B3:2 E4:3 D#4 C4:2 B3:2 | B2:2 F#3 B2 D#3:2 F#3:2 B3:2 B2:2 F#3:2 B2:2 | d..un.dud..kn.gn
+E5:6! D5:2 C5:4 B4:4                     | G4:3 A4 B4:4 E4:4 G4:4                 | E2:4 B2:4 E3:4 B2:4                    | d.c.n..ud...n...
+B4:4 A4:2 G4:2 A4:6! B4:2                | D4:6 -:2 F#4:6 -:2                     | D3:4 A2:2 D3:2 D3:4 A2:4               | d...n...d.c.n..u
+C5:6! B4:2 A4:4 G4:4                     | E4:3 F#4 G4:4 C4:4 E4:4                | C3:4 G2:4 C3:4 G2:4                    | d.c.n..ud...n...
+F#4:4 A4:2 B4:2 D#5:4! E5:2 F#5:2        | B3:4 D#4:4 F#4:6 -:2                   | B2:4 F#2:4 B2:4 D#3:4                  | d...n.d.d...n..g
+G5:8! E5:4 D5:2 B4:2                     | G4:3 A4 B4:4 G4:6 -:2                  | E2:4 B2:4 E3:4 G2:2 B2:2               | d.c.n..ud...n...
+E5:8! C5:4 B4:2 A4:2                     | E4:3 F#4 G4:4 E4:6 -:2                 | C3:4 G2:4 C3:4 E3:2 G2:2               | d.c.n..ud...n...
+D5:3 C5 B4:4 A4:4 F#4:2 E4:2             | F#4:4 D4:4 C4:4 A3:4                   | D3:4 A2:4 A2:4 E3:4                    | d.c.n...d.c.n...
+F#4:4. -:2 A4:2 G4:4 F#4:2 D#4:2         | D#4:4 F#4:4 B3:4 A3:4                  | B2:4 F#2:4 B2:4 D#3:4                  | d...n.d.d..un..g
 
 // The third goes sharp for four bars. Let it fall back on the same B.
 @pulse 2 1
-@mix 12 10 1 4
-B4:3! C5 B4:6! F#4:2 G#4:4               | G#4:3 A4 G#4:4 E4:2 B3:2 D#4:2 E4:2    | E2:2 B2 E3 E2:2 B2:2 E2:2 E3 B2 G#2:2 B2:2 | d.ckn.udduc.n..u
-C#5:5 B4 G#4:2 E4:4 F#4:2 G#4:2          | E4:3 B3 C#4:2 E4:2 B3:4 C#3:2 D#3:2    | C#2:3 G#2 C#3:2 G#2:2 C#2:2 C#2:2 G#2:2 C#3:2 | d..un.c.d.d.n..u
-A4:6! C#5:2 E5:3 C#5 B4:2 A4:2           | C#4:3 E4 F#4:2 G#4:2 A4:3 F#4 G#4:2 F#4:2 | A2:2 E3:2 A3:2 E3:2 A2:2 E3 A3 A2:2 E3:2 | d.c.n..ud.c.n..u
-G#4:4! F#4:2 E4:2 D#4:3 E4 F#4:2 A4:2    | E4:4 D#4:2 C#4:2 B3:3 C#4 D#4:2 F#4:2  | B2:2 B3 F#3 B2:2 F#3:2 B2:2 B3 F#3 B2:2 D#3:2 | d.udn.c.d..un.gg
-B4:3! C5 B4:6! F#4:2 G4:4                | G4:3 A4 G4:4 E4:2 B3:2 D#4:2 E4:2      | E2:2 B2 E3 E2:2 B2:2 E2:2 E3 B2 G2:2 B2:2 | d.c.n.du.d..n.u.
-C5:5 B4 G4:2 E4:4 F#4:2 G4:2             | E4:3 B3 C4:2 E4:2 B3:4 C3:2 D3:2       | C2:3 G2 C3:2 G2:2 C2:2 C2:2 G2:2 C3:2  | d..un.c.d.d.n..u
-A4:4! G4:2 F#4:2 G4:4 E4:2 C4:2          | C4:3 D4 E4:2 D4:2 E4:4 C4:2 A3:2       | A2:2 E2:2 A3:2 G3:2 C3:2 E3:2 C3:2 G2:2 | d.cdn..ud.c.n.d.
-D#4:4 F#4:4! A4:4 B4:2 D#5:2             | B3:3 A3 B3:2 D#4:2 F#4:3 G4 A4:2 F#4:2 | B2:2 B3 F#3 B2:2 F#3:2 B2:2 B3 F#3 B2:2 D#3:2 | d..un.dud..kn.gn
+@mix 12 9 1 3
+B4:3! C5 B4:6! F#4:2 G#4:4               | G#4:6 -:2 E4:4 B3:4                    | E2:4 B2:2 E3:2 E2:4 B2:4               | d...n..ud.c.n...
+C#5:4 B4:2 G#4:2 E4:4 F#4:2 G#4:2        | E4:4 C#4:4 B3:6 -:2                    | C#3:4 G#2:4 C#3:4 G#2:4                | d.c.n...d..un...
+A4:6! C#5:2 E5:3 C#5 B4:2 A4:2           | C#4:4 E4:4 A4:4 E4:4                   | A2:4 E3:2 A2:2 A2:4 E3:4               | d...n..ud.c.n...
+G#4:4! F#4:2 E4:2 D#4:4 F#4:2 A4:2       | E4:4 C#4:4 B3:6 -:2                    | B2:4 F#2:4 B2:4 F#2:2 B2:2             | d...n.d.d...n..g
+B4:3! C5 B4:6! F#4:2 G4:4                | G4:6 -:2 E4:4 B3:4                     | E2:4 B2:2 E3:2 E2:4 B2:4               | d...n..ud.c.n...
+C5:4 B4:2 G4:2 E4:4 F#4:2 G4:2           | E4:4 C4:4 B3:6 -:2                     | C3:4 G2:4 C3:4 G2:4                    | d.c.n...d..un...
+A4:4! G4:2 F#4:2 G4:4 E4:2 C4:2          | C4:4 D4:4 E4:4 G3:4                    | A2:4 E3:4 C3:4 G2:4                    | d...n..ud.c.n...
+D#4:4 F#4:4! A4:4 B4:2 D#5:2             | B3:4 D#4:4 F#4:6 -:2                   | B2:4 F#2:4 B2:4 D#3:4                  | d...n.d.d..un..g
 
-// The rhythm guitar interrupts on the downbeat. Answer in a higher key.
+// Throw the low riff up a fourth. Keep the last answer on E.
 @pulse 2 2
-@mix 12 10 1 5
-A4:2! A3:2 A4:2 C5:2 B4:3 A4 G#4:2 E4:2  | E4:2 -:2 E4:2 G4:2 F4:3 E4 D4:2 B3:2   | A2:2 A3 E3 A2:2 E3:2 A2:2 A3 E3 A2:2 C3:2 | d.ckn.udduc.n..u
-A4:2 A3:2 A4:2 E5:2 F5:4! E5:2 C5:2      | E4:2 -:2 E4:2 A4:2 A4:4 G4:2 E4:2      | A2:2 A2 E3 A3:2 E3:2 A2:2 A2 E3 A3:2 E3:2 | d.cdn..ud.c.n.d.
-D5:3 C5 B4:2 G4:2 C5:3 B4 A4:2 F4:2      | G4:3 F4 D4:2 B3:2 F4:3 E4 C4:2 A3:2    | G2:2 D3:2 G3:2 B2:2 F2:2 C3:2 F3:2 A2:2 | d..un.d.d.ckn..g
-B4:4! G#4:2 E4:2 G#4:2 A4 B4 D5:2 E5:2   | E4:2 D4 B3 E4:2 -:2 E4:2 D4:2 F3:2 G#3:2 | E2:2 B2 E2 G#2:2 B2:2 E3:2 E2:2 B2:2 E2:2 | d..un.dud..kn.gn
-F5:5 E5 D5:2 C5:4! A4:2 C5:2             | A4:2 F3:2 A4:2 C5:2 E4:3 A4 G4:2 E4:2  | F2:2 C3 F3 F2:2 C3:2 F2:2 F3 C3 A2:2 C3:2 | d.c.n.du.d..n.u.
-E5:5 D5 C5:2 B4:4! G4:2 B4:2             | G4:2 E4:2 G4:2 B4:2 D4:3 G4 F4:2 D4:2  | E2:3 E2 B2:2 E3:2 E2:3 B2 D3:2 B2:2    | d.c.n..ud.c.n..u
-D5:3! E5 F5:4 G5:3 F5 E5:2 D5:2          | F4:2 D4:2 F4:2 A4:2 B4:3 A4 G4:2 F4:2  | D2:3 A2 D3:2 A2:2 D2:2 D2:2 A2:2 D3:2  | d..un.c.d.d.n..u
-E5:6! D5:2 B4:2 G#4 B4 E5:2 F5:2         | G#4:3 E4 B4:2 A4:2 G#4:2 E4:2 G#3:2 B3:2 | E2:2 E2 B2 E3:2 B2:2 E2:2 E2 B2 E3:2 B2:2 | d.udn.c.d..un.gg
+@mix 12 9 1 3
+A4:2! A3:2 A4:4 C5:4 B4:2 A4:2           | E4:2 -:2 E4:4 G4:4 E4:4                | A2:4 E3:4 A2:3 E3 A3:4                 | d...n.d.d..un...
+A4:2! A3:2 A4:4 E5:4 F5:2 E5:2           | E4:2 -:2 E4:4 C5:4 A4:4                | A2:4 E3:4 A2:3 E3 A3:4                 | d...n.d.d...n..u
+D5:4 C5:2 B4:2 C5:4 A4:4                 | B4:4 G4:4 A4:4 F4:4                    | G3:4 D3:4 F3:4 C3:4                    | d.c.n...d..un...
+B4:6! G#4:2 E4:4 -:4                     | E4:4 -:4 B3:4 G#4:2 B4:2               | E2:3 B2 E3:4 E2:4 B2:4                 | d...n.d.d...n..g
+F5:8! C5:4 A4:2 C5:2                     | A4:2 F4:2 A4:4 F4:6 -:2                | F2:4 C3:4 F2:3 C3 F2:4                 | d...n.d.d..un...
+E5:8! B4:4 G4:2 B4:2                     | G4:2 E4:2 G4:4 D4:6 -:2                | E2:4 B2:4 G2:3 D3 G2:4                 | d...n.d.d...n..u
+D5:3! E5 F5:4 G5:4 F5:2 D5:2             | F4:4 A4:4 B4:4 A4:4                    | D3:4 A2:4 G2:4 D3:4                    | d.c.n...d.c.n...
+E5:6! D5:2 B4:4 G#4:2 B4:2               | G#4:4 E4:4 D4:4 B3:4                   | E2:4 B2:2 E3:2 E2:4 B2:4               | d...n.d.d..un.g.
 
-// A long run back to E, then two descending sequences in thirds.
+// Turn the G sharp back to G. Give the long run to the lead alone.
 @pulse 1 2
-@mix 13 10 1 2
-B4:3! C5 B4:4 E5:4! D5:2 B4:2            | E4:4 G4:2 F#4:2 E4:3 F#4 G4:2 A4:2     | E2:2 E3 B2 E2:2 B2:2 E2:2 E3 B2 E2:2 G2:2 | d..kn.dud.ckn.u.
-C5:6! A4:2 E4:4 G4:2 A4:2                | E4:3 F4 E4:4 C4:4 B3:2 C4:2            | A2:3 A2 E3:2 A3:2 A2:3 E3 G3:2 E3:2    | d.c.n.du.d..n.u.
-B4:6! G4:2 D4:4 F#4:2 G4:2               | D4:3 E4 D4:4 B3:4 A3:2 B3:2            | G2:3 D3 G3:2 D3:2 G2:2 F#2:2 E2:2 D2:2 | d.c.n..ud.c.n..u
-A4:4 F#4:2 D4:2 D#4:4! F#4:2 B4:2        | C4:3 B3 A3:2 F#3:2 B3:2 C4 D#4 F#4:2 A4:2 | B2:2 F#3 B3 B2:2 F#3:2 B2:2 B3 F#3 D#3:2 F#3:2 | d.udn.c.d..un.gg
-E5:4! B4:4 C5:3 D5 E5:2 F#5:2            | G4:4 E4:4 G4:3 F#4 E4:2 A4:2           | E2:2 E3 E2 B2:2 E2:2 G2:2 B2:2 E3:2 D3:2 | d.cdn..ud.c.n.d.
-G5:6! F#5:2 E5:4 B4:2 G4:2               | B4:4 D5:2 B4:2 G4:3 A4 B4:2 E4:2       | C2:4 C3:2 C2:2 G2:2 C2 G2 E2:2 G2:2    | d..un.d.d.ckn..g
-A4:2 B4 C5 A4:2 F#4:2 G4:2 A4 B4 G4:2 E4:2 | E4:4 C4:4 D4:4 B3:4                    | A2:2 E3 A2 C3:2 E3:2 A3:2 A2:2 E3:2 A2:2 | d.ckn.udduc.n..u
-F#4:3 E4 D#4:2 C4:2 B3:3 D#4 F#4:2 A4:2  | D#4:3 C4 B3:2 A3:2 F#3:3 A3 B3:2 D#4:2 | B2:2 C3:2 B2:2 A2:2 F#2:3 A2 B2:2 D#3:2 | d..un.dud..kn.gn
+@mix 13 9 1 2
+B4:3! C5 B4:4 E5:4! D5:2 B4:2            | G4:6 -:2 B4:4 G4:4                     | E2:4 B2:4 E3:4 B2:4                    | d...n..ud.c.n...
+C5:6! A4:2 E4:4 G4:2 A4:2                | E4:3 F4 E4:4 C4:6 -:2                  | A2:4 E3:4 A2:4 C3:2 E3:2               | d.c.n...d..un...
+B4:6! G4:2 D4:4 F#4:2 G4:2               | D4:3 E4 D4:4 B3:6 -:2                  | G2:4 D3:4 G2:4 B2:2 D3:2               | d.c.n...d..un...
+A4:4 F#4:2 D4:2 D#4:4! F#4:2 B4:2        | C4:4 A3:4 B3:4 D#4:4                   | A2:4 E3:4 B2:4 F#2:4                   | d...n.d.d...n..g
+E5:4! B4:4 C5:3 D5 E5:2 F#5:2            | G4:4 E4:4 A4:6 -:2                     | E2:4 B2:2 E3:2 E2:4 B2:4               | d...n..ud.c.n...
+G5:6! F#5:2 E5:4 B4:2 G4:2               | B4:4 G4:4 C4:6 -:2                     | C3:4 G2:2 C3:2 C3:4 G2:4               | d.c.n...d..un...
+A4:2 B4 C5 A4:2 F#4:2 G4:2 A4 B4 G4:2 E4:2 | C4:6 -:2 B3:6 -:2                      | A2:4 E3:4 G2:4 D3:4                    | d...n...d...n...
+F#4:4 D#4:2 C4:2 B3:4 D#4:2 F#4:2        | B3:4 A3:4 F#3:6 -:2                    | B2:4 F#2:4 B2:4 D#3:4                  | d...n.d.d...n..g
 
-// G major over a walking bass. Give the high part to the narrow pulse.
+// The narrow pulse takes the G major tune. Clip the chords on the offbeats.
 @pulse 2 1
-@mix 12 11 1 3
-G4:3 D3 G4:2 B3:2 D4:3 C4 B3:2 D3:2      | D4:6! B3:2 G3:4 A3:2 B3:2              | G2:2 B2:2 D3:2 E3:2 F#3:2 G3:2 A3:2 B3:2 | d.c.n..ud.c.n..u
-C4:3 G3 C4:2 E4:2 G4:3 E4 C4:2 G3:2      | E4:5 D4 C4:2 B3:3 G3 E3:2 G3:2         | C3:2 G2:2 E2:2 G2:2 A2:2 B2:2 C3:2 E3:2 | d.ckn.udduc.n..u
-D4:3 A3 D4:2 F#4:2 A4:3 G4 F#4:2 A3:2    | A3:6! F#3:2 D3:4 E3:2 F#3:2            | D2:2 D2 A2 D3:2 A2:2 D2:2 D2 A2 D3:2 A2:2 | d.c.n.du.d..n.u.
-G4:3 D3 G4:2 B3:2 D4:3 B3 G4:2 D3:2      | B3:5 A3 G3:2 F#3:3 D3 B2:2 D3:2        | B2:2 D3:2 B2:2 G2:2 A2:2 B2:2 C3:2 D3:2 | d.udn.c.d..un.gg
-C4:3 G3 C4:2 E4:2 F#4:3 D4 G4:2 A4:2     | E3:4! F#3:2 G3:2 A3:4 B3:2 C4:2        | C2:2 C2 G2 C3:2 G2:2 C2:2 C2 G2 C3:2 G2:2 | d..kn.dud.ckn.u.
-B4:4 A4:2 G4:2 D4:3 G4 B4:2 A4:2         | D4:6! E4:2 F#4:4! E4:2 D4:2            | G2:3 G2 D3:2 G3:2 G2:3 D3 F3:2 D3:2    | d.cdn..ud.c.n.d.
-A4:3 G4 F#4:2 E4:2 D4:3 C4 D4:2 F#4:2    | C4:3 B3 A3:2 G3:2 F#3:3 E3 F#3:2 A3:2  | A2:2 E3 A3 A2:2 E3:2 A2:2 A3 E3 C3:2 E3:2 | d..un.d.d.ckn..g
-D#4:3 E4 F#4:2 A4:2 B4:4 F#4:2 B3:2      | B3:8! B3:2 A3 G3 F#3:2 D#3:2           | B2:2 B3 F#3 B2:2 F#3:2 B2:2 B3 F#3 B2:2 D#3:2 | d..un.dud..kn.gn
+@mix 9 12 1 3
+-:2 G4:4 -:2 D4:4 B3:4                   | D5:6! B4:2 G4:4 A4:2 B4:2              | G2:4 B2:4 D3:4 B2:4                    | d.c.n...d..un...
+-:2 G4:4 -:2 E4:4 D4:4                   | E5:5 D5 C5:2 B4:4 G4:4                 | C3:4 G2:4 E2:2 G2:2 C3:4               | d...n..ud.c.n...
+-:2 D4:4 -:2 A3:4 D4:4                   | A4:6! F#4:2 D4:4 E4:2 F#4:2            | D3:4 A2:4 F#2:4 A2:4                   | d.c.n...d..un...
+-:2 D4:4 -:2 B3:4 G3:4                   | B4:5 A4 G4:2 F#4:4 D4:4                | G2:4 D3:4 B2:2 A2:2 G2:4               | d...n..ud...n..g
+C4:6 -:2 E4:4 G4:4                       | E4:4! F#4:2 G4:2 A4:4 B4:2 C5:2        | C3:4 G2:4 C3:4 E3:4                    | d.c.n...d..un...
+G4:6 -:2 D4:4 F#4:4                      | D5:6! E5:2 F#5:4! E5:2 D5:2            | B2:4 G2:4 A2:4 D3:4                    | d...n..ud.c.n...
+E4:4 C4:4 D4:6 -:2                       | C5:4 A4:2 G4:2 F#4:4 D4:2 F#4:2        | A2:4 E3:4 D3:4 A2:4                    | d.c.n...d.c.n...
+D#4:3 E4 F#4:4 B3:4 F#3:4                | B4:8! A4:2 G4:2 F#4:2 D#4:2            | B2:4 F#2:4 B2:4 D#3:4                  | d...n.d.d...n..g
 
-// The first four blows move up an octave. The bass digs in below them.
+// The low riff returns an octave higher. The bass stays put.
 @pulse 2 1
-@mix 12 10 1 5
-E4:3! F4 E4:2 B4:2 E4:2 E4 G4 A4:2 B4:2  | B3:3 C3 B3:2 E4:2 B3:2 B3 D4 E4:2 F#4:2 | E2:3 F2 E2:2 B2:2 E2:2 E2 G2 A2:2 B2:2 | d.ckn.udduc.n..u
-C5:4. -:2 E4:2 C5:3 B4 A4:2 G4:2         | E4:4 -:2 B3:2 E4:3 D4 C4:2 B3:2        | C2:3 C2 G2:2 C3:2 C2:3 G2 A#2:2 G2:2   | d..un.d.d.ckn..g
-F#4:3! G4 F#4:2 C#5:2 F#4:2 F#4 A4 B4:2 C#5:2 | C#4:3 D4 C#4:2 F#4:2 C#4:2 C#4 E4 F#4:2 G4:2 | F#2:3 G2 F#2:2 C#3:2 F#2:2 F#2 A2 B2:2 C#3:2 | d..kn.dud.ckn.u.
-D5:4. -:2 A4:2 D5:3 C#5 B4:2 A4:2        | F#4:4 -:2 C#4:2 F#4:3 E4 D4:2 C#4:2    | D2:3 D2 A2:2 D3:2 D2:3 A2 C3:2 A2:2    | d.udn.c.d..un.gg
-C5:5 B4 A4:2 G4:4! E4:2 G4:2             | E4:2 C3:2 E4:2 G4:2 B3:3 E4 D4:2 B3:2  | E2:2 B2 E3 E2:2 B2:2 E2:2 E3 B2 G2:2 B2:2 | d.ckn.udduc.n..u
-B4:5 A4 G4:2 F#4:4! D4:2 F#4:2           | D4:2 B3:2 D4:2 F#4:2 A3:3 D4 C4:2 A3:2 | D2:2 A2 D3 D2:2 A2:2 D2:2 D3 A2 F#2:2 A2:2 | d.cdn..ud.c.n.d.
-A4:3! B4 C5:4 D5:3 C5 B4:2 A4:2          | C4:2 A3:2 C4:2 E4:2 F#4:3 E4 D4:2 C4:2 | C2:3 G2 C3:2 G2:2 C2:2 C2:2 G2:2 C3:2  | d..un.c.d.d.n..u
-B4:6! A4:2 F#4:2 D#4 F#4 B4:2 C5:2       | D#4:3 B3 F#4:2 E4:2 D#4:2 B3:2 D#3:2 F#3:2 | B2:2 B3 F#3 B2:2 F#3:2 B2:2 B3 F#3 B2:2 D#3:2 | d.udn.c.d..un.gg
+@mix 12 9 1 3
+E4:3! F4 E4:4 B4:4 -:4                   | B3:4 -:4 E4:4 F#4:2 G4:2               | E2:3 F2 E2:4 B2:4 E2:4                 | d..un...d.c.n...
+C5:6! B4:2 A4:4 G4:4                     | E4:4 -:4 C4:4 B3:4                     | C2:4 G2:2 C3:2 A2:4 E2:4               | d...n.d.d...n..u
+F#4:3! G4 F#4:4 C#5:4 -:4                | C#4:4 -:4 F#4:4 G4:2 A4:2              | F#2:3 G2 F#2:4 C#3:4 F#2:4             | d..un...d.c.n...
+D5:6! C#5:2 B4:4 A4:4                    | F#4:4 -:4 D4:4 C#4:4                   | D2:4 A2:2 D3:2 B2:4 F#2:4              | d...n.d.d...n..g
+C5:6! B4:2 G4:4 E4:2 G4:2                | E4:4 G4:4 B3:6 -:2                     | E2:4 B2:4 E3:4 B2:4                    | d...n.d.d..un...
+B4:6! A4:2 F#4:4 D4:2 F#4:2              | D4:4 F#4:4 A3:6 -:2                    | D2:4 A2:4 D3:4 A2:4                    | d...n.d.d...n..u
+A4:3! B4 C5:4 D5:4 E5:4                  | E4:4 G4:4 F#4:4 G4:4                   | C3:4 G2:4 D3:4 A2:4                    | d.c.n...d.c.n...
+F#5:6! D#5:2 B4:8                        | D#4:4 F#4:4 A4:4 F#4:4                 | B2:4 F#2:2 B2:2 B2:4 F#2:4             | d...n.d.d..un.g.
 
-// Let the answering voice play the entire challenge behind the high line.
+// The second guitar calls from below. Hold the high answer through the turn.
 @pulse 1 2
-@mix 12 11 1 2
-E5:8! D5:4 B4:4                          | B4:3 C5 B4:6 F#4:2 G4:4                | E2:2 E3 B2 E2:2 B2:2 E2:2 E3 B2 E2:2 G2:2 | d.cdn..ud.c.n.d.
-C5:5 E5 D5:2 B4:4 A4:2 G4:2              | A4:4 - A4 B4:2 C5:3 B4 A4:2 F#4:2      | C2:3 G2 C3:2 G2:2 C2:2 C2:2 G2:2 C3:2  | d.c.n..ud.c.n..u
-B4:4! E5:2 D5:2 C5:3 B4 G4:2 E4:2        | G4:3 A4 B4:4 E4:4 G4:2 A4:2            | G2:2 G2:2 G3:2 D3:2 G2:3 D3 G2:2 D3:2  | d.c.n.du.d..n.u.
-F#4:3 G4 A4:2 F#4:2 D#4:2 C4 B3 D#4:2 F#4:2 | B3:3 C4 D#4:2 C4:2 B3:4 A3:2 B3:2      | A2:2 E2:2 A2:2 C3:2 B2:2 B2:2 D#3:2 F#3:2 | d..un.c.d.d.n..u
-G5:5! F#5 E5:2 D5:4 C5:4                 | B4:3 C5 B4:6 G4:2 A4:4                 | E2:2 E3 B2 E2:2 B2:2 E2:2 E3 B2 E2:2 G2:2 | d..kn.dud.ckn.u.
-B4:3 A4 G4:2 F#4:2 E4:2 F#4 G4 A4:2 B4:2 | D4:3 C4 B3:2 A3:2 G3:4 B3:2 D4:2       | G2:3 D3 G3:2 D3:2 G2:2 G2:2 D3:2 G3:2  | d..un...d.u.n.c.
-C5:3 B4 A4:4 F#4:3 G4 A4:2 E4:2          | E4:3 D4 C4:4 D#4:3 E4 F#4:2 C4:2       | A2:2 A2:2 A3:2 E3:2 A2:3 E3 A2:2 E3:2  | d..un.d.d.ckn..g
-D#4:5! E4 F#4:2 B4:3 A4 F#4:2 D#4:2      | B3:5 C4 D#4:2 F#4:3 E4 D#4:2 B3:2      | B2:2 F#3 B2 D#3:2 F#3:2 B3:2 B2:2 F#3:2 B2:2 | d..un.dud..kn.gn
+@mix 10 12 1 2
+E5:8! D5:4 B4:4                          | B4:3! C5 B4:6! F#4:2 G4:4              | E2:4 B2:2 E3:2 E2:4 B2:4               | d...n..ud.c.n...
+E5:6 -:2 E5:4 C5:4                       | A4:4. -:2 B4:2 C5:4 A4:2 F#4:2         | C3:4 G2:4 A2:4 E3:4                    | d.c.n...d..un...
+D5:6 -:2 G5:6 F#5:2                      | G4:3! A4 B4:4 E5:6! D5:2               | G2:4 D3:2 G3:2 G2:4 D3:4               | d...n..ud.c.n...
+E5:4 C5:4 B4:6 -:2                       | C5:4 A4:2 G4:2 F#4:4 D#4:2 F#4:2       | A2:4 E3:4 B2:4 F#2:2 B2:2              | d.c.n.d.d...n..g
+G5:8! E5:4 D5:4                          | B4:3! C5 B4:6 G4:2 A4:4                | E2:4 B2:2 E3:2 E2:4 B2:4               | d...n..ud.c.n..u
+D5:6 -:2 B4:4 A4:4                       | B4:4 A4:2 G4:2 F#4:4 D4:4              | G2:4 D3:2 G3:2 G2:4 D3:4               | d.c.n.d.d...n...
+E5:4 C5:4 D5:6 -:2                       | C5:3 B4 A4:4 F#4:4 E4:4                | A2:4 E3:4 F#2:4 A2:4                   | d...n..ud.c.n..u
+B4:6 -:2 F#5:4 D#5:4                     | D#4:4 F#4:4 B4:4 A4:2 F#4:2            | B2:4 F#2:2 B2:2 B2:4 D#3:4             | d...n.d.d...n..g
 
-// Drive the long line up to G. The second half falls over the low string.
+// Push back up to G. Leave the last four beats for the dominant.
 @pulse 2 2
+@mix 13 9 1 3
+E5:6! D5:2 C5:4 B4:4                     | G4:3 A4 B4:4 E4:4 G4:4                 | E2:4 B2:4 E3:4 B2:4                    | d.c.n..ud...n...
+B4:4 A4:2 G4:2 A4:6! B4:2                | D4:6 -:2 F#4:6 -:2                     | D3:4 A2:2 D3:2 D3:4 A2:4               | d...n...d.c.n..u
+C5:6! B4:2 A4:4 G4:4                     | E4:3 F#4 G4:4 C4:4 E4:4                | C3:4 G2:4 C3:4 G2:4                    | d.c.n..ud...n...
+F#4:4 A4:2 B4:2 D#5:4! E5:2 F#5:2        | B3:4 D#4:4 F#4:6 -:2                   | B2:4 F#2:4 B2:4 D#3:4                  | d...n.d.d...n..g
+E5:4! B4:4 C5:3 D5 E5:2 F#5:2            | G4:4 E4:4 A4:6 -:2                     | E2:3 B2:3 E3:2 E2:4 B2:4               | d...n..ud.c.n...
+G5:6! F#5:2 E5:4 B4:2 G4:2               | B4:4 G4:4 C4:6 -:2                     | C3:3 G2:3 C3:2 C3:4 G2:4               | d.c.n...d..un...
+A4:3 B4 C5:4 A4:3 G4 F#4:2 E4:2          | E4:4 G4:4 D4:4 C4:4                    | A2:4 E3:4 D3:4 A2:4                    | d.c.n..ud...n...
+F#4:4 D#4:4 B3:4 -:4                     | B3:4 A3:4 F#3:4 D#4:2 F#4:2            | B2:4 F#2:4 B2:4 F#2:4                  | d...n.d.d...n..g
+
+// Bring the guitars together. Leave the last turn hanging above the low B.
+@pulse 2 1
 @mix 13 10 1 3
-E5:6! D5:2 C5:4 B4:4                     | G4:3 A4 B4:2 C5:2 E4:4 G4:2 F#4:2      | E2:2 E2 B2 E3:2 B2:2 E2:2 E2 B2 E3:2 B2:2 | d.ckn.udduc.n..u
-B4:4 A4:2 G4:2 A4:6! B4:2                | D4:3 E4 F#4:2 G4:2 A4:2 A3:2 C4:2 D4:2 | D2:2 D3 A2 D2:2 A2:2 D2:2 D3 A2 D2:2 F#2:2 | d..un.d.d.ckn..g
-C5:6! B4:2 A4:4 G4:4                     | E4:3 F#4 G4:2 A4:2 C4:4 E4:2 D4:2      | C2:2 C2 G2 C3:2 G2:2 C2:2 C2 G2 C3:2 G2:2 | d..kn.dud.ckn.u.
-F#4:3 G4 A4:2 B4:2 D#5:4! E5:2 F#5:2     | B3:4 -:2 D#4:2 F#4:3 G4 A4:2 B4:2      | B2:2 B3 F#3 B2:2 F#3:2 B2:2 B3 F#3 B2:2 D#3:2 | d.udn.c.d..un.gg
-E5:4! B4:4 C5:3 D5 E5:2 F#5:2            | G4:4 E4:4 G4:3 F#4 E4:2 A4:2           | E2:2 E2 B2 E3:2 B2:2 E2:2 E2 B2 E3:2 B2:2 | d.cdn..ud.c.n.d.
-G5:6! F#5:2 E5:4 B4:2 G4:2               | B4:4 D5:2 B4:2 G4:3 A4 B4:2 E4:2       | C2:2 C3 G2 C2:2 G2:2 C2:2 C3 G2 C2:2 E2:2 | d.c.n..ud.c.n..u
-A4:2 B4 C5 A4:2 F#4:2 G4:2 A4 B4 G4:2 E4:2 | E4:4 C4:4 D4:4 B3:4                    | A2:2 E3:2 A3:2 E3:2 A2:2 E3 A3 A2:2 E3:2 | d..un.c.d.d.n..u
-F#4:3 E4 D#4:2 C4:2 B3:3 D#4 F#4:2 A4:2  | D#4:3 C4 B3:2 A3:2 F#3:3 A3 B3:2 D#4:2 | B2:2 F#3 B2 D#3:2 F#3:2 B3:2 B2:2 F#3:2 B2:2 | d..un.dud..kn.gn
-
-// Both horns together. Cross on the last beat and leave the leading tone to the bass.
-@pulse 2 1
-@mix 13 10 1 5
-B4:3! C5 B4:6! F#4:2 G4:4                | E4:3 F4 E4:4 B3:2 E4:2 D4:2 B3:2       | E2:2 E3 B2 E2:2 B2:2 E2:2 E3 B2 E2:2 G2:2 | d..kn.dud.ckn.u.
-A4:4. - A4 B4:2 C5:3 B4 A4:2 F#4:2       | C4:4 - C4 D4:2 E4:3 D4 C4:2 A3:2       | C2:2 G2:2 E3:2 C3:2 A2:2 E2:2 F#2:2 A2:2 | d..un.d.d.ckn..g
-G4:3! A4 B4:4 E5:6! D5:2                 | B3:3 C4 D4:4 G4:2 F#4:2 E4:2 D4:2      | G2:2 G2:2 G3:2 D3:2 G2:3 D3 G2:2 D3:2  | d.cdn..ud.c.n.d.
-C5:3 B4 A4:2 G4:2 F#4:4 D#4:2 F#4:2      | E4:3 D4 C4:2 B3:2 A3:4 B3:2 D#3:2      | A2:2 E2 A2 A3:2 C3:2 B2:3 F#2 B2:2 D#3:2 | d.udn.c.d..un.gg
-B4:3! C5 B4:6! F#4:2 G4:4                | G4:3 A4 G4:4 E4:2 B3:2 D#4:2 E4:2      | E2:2 E3 B2 E2:2 B2:2 E2:2 E3 B2 E2:2 G2:2 | d.ckn.udduc.n..u
-C5:5 B4 G4:2 E4:4 F#4:2 G4:2             | E4:3 B3 C4:2 E4:2 B3:4 C3:2 D3:2       | C2:2 C3:2 G2:2 C2:2 C3:2 G2:2 E2:2 C2:2 | d..un.c.d.d.n..u
-C5:3 B4 A4:4 F#4:3 G4 A4:2 E4:2          | E4:3 D4 C4:4 D#4:3 E4 F#4:2 C4:2       | A2:2 A2:2 A3:2 E3:2 A2:3 E3 A2:2 E3:2  | d..kn.dud.ckn.u.
-B4:3! C5 B4:2 A4:2 F#4:3 E4 D#4:2 A4:2   | D#4:3 E4 D#4:2 C4:2 B3:3 A3 F#3:2 C4:2 | B2:3 C3 B2:2 A2:2 F#2:3 E2 D#2:2 B2:2  | d..un.dud..kn.gn
+B4:3! C5 B4:6! F#4:2 G4:4                | G4:3 A4 G4:6 D4:2 E4:4                 | E2:4 B2:4 E3:4 B2:4                    | d...n..ud.c.n...
+A4:4. -:2 B4:2 C5:4 A4:2 F#4:2           | E4:4. -:2 G4:2 A4:4 E4:2 D4:2          | C3:4 G2:4 A2:4 E3:4                    | d.c.n...d..un...
+G4:3! A4 B4:4 E5:6! D5:2                 | D4:3 E4 G4:4 B4:6 A4:2                 | G2:4 D3:4 G3:4 D3:4                    | d...n..ud.c.n...
+C5:4 A4:2 G4:2 F#4:4 D#4:2 F#4:2         | A4:4 E4:2 D4:2 D#4:4 B3:4              | A2:4 E3:4 B2:4 F#2:2 B2:2              | d.c.n.d.d...n..g
+B4:3! C5 B4:6! F#4:2 G4:4                | G4:6 -:2 E4:4 B3:4                     | E2:4 B2:2 E3:2 E2:4 B2:4               | d...n..ud.c.n...
+C5:4 B4:2 G4:2 E4:4 F#4:2 G4:2           | E4:4 C4:4 B3:6 -:2                     | C3:4 G2:4 C3:4 G2:4                    | d.c.n...d..un...
+C5:3 B4 A4:4 F#4:4 E4:4                  | E4:4 C4:4 D4:4 C4:4                    | A2:4 E3:4 D3:4 A2:4                    | d...n..ud.c.n...
+B4:3! C5 B4:2 A4:2 F#4:4 D#4:4           | D#4:4 F#4:4 B3:4 A3:4                  | B2:4 F#2:4 B2:4 D#2:2 B2:2             | d...n.d.d..un..g
