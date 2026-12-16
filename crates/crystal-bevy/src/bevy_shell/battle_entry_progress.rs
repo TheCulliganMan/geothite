@@ -4070,7 +4070,7 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
         // The setup hold and visible window use the same label. Include the
         // show boundary so retained-world rendering cannot swallow it, but
         // exclude countdown frames that leave the window's pixels unchanged.
-        .map(|sign| (&sign.landmark, &sign.label, sign.frames_remaining <= 58))
+        .map(|sign| (&sign.landmark, &sign.label, &sign.postcard, sign.is_visible()))
         .hash(&mut hasher);
     runtime_shell.pending_delete_save.hash(&mut hasher);
     runtime_shell.pending_clock_reset.hash(&mut hasher);
@@ -5030,6 +5030,7 @@ fn update_overworld_sprite_positions(
         let Some(size) = sprite.custom_size else {
             return false;
         };
+        let footprint = northstar_field::footprint(&snapshot.overworld.map_name, object, size);
         let (x, y) = if let Some(from) = walking_from {
             let remaining = if trainer_is_walking {
                 object_walk_frame_ticks
@@ -5065,19 +5066,19 @@ fn update_overworld_sprite_positions(
                 walking_object_sprite_position(
                     from,
                     target,
-                    size,
+                    footprint,
                     remaining,
                     total_ticks,
                     movement_subframe,
                 )
             } else {
-                overworld_sprite_position(view_x, view_y, size)
+                overworld_sprite_position(view_x, view_y, footprint)
             }
         } else {
-            overworld_sprite_position(view_x, view_y, size)
+            overworld_sprite_position(view_x, view_y, footprint)
         };
         transform.translation.x = x + camera_offset.x;
-        transform.translation.y = y + camera_offset.y;
+        transform.translation.y = y + camera_offset.y + (size.y - footprint.y) * 0.5;
         let Some(source_object_slot) = snapshot.visible_object_slots.get(object_index).copied()
         else {
             return false;

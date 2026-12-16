@@ -9,14 +9,10 @@ use serde::{Deserialize, Serialize};
 
 use super::minnesota_pokemon_pixel_art::{bitplanes, colored, png_rgb};
 
-/// An opaque, noninterlaced RGB/RGBA8 PNG decoded without external image tools.
-#[derive(Debug)]
-pub struct MinnesotaSheet {
-    pub width: usize,
-    pub height: usize,
-    pixels: Vec<[u8; 3]>,
-    alpha: Vec<u8>,
-}
+#[path = "minnesota_sheet_pixels.rs"]
+mod sheet_pixels;
+
+pub use sheet_pixels::MinnesotaSheet;
 
 /// A reviewed sheet cell and its maximum native silhouette size.
 #[derive(Debug, Clone, Copy)]
@@ -230,47 +226,7 @@ impl MinnesotaSheet {
                 raw[index] = row[x + 1].wrapping_add(predictor);
             }
         }
-        let alpha = raw
-            .chunks_exact(channels)
-            .map(|pixel| if channels == 4 { pixel[3] } else { 255 })
-            .collect();
-        let pixels = raw
-            .chunks_exact(channels)
-            .map(|pixel| {
-                let alpha = if channels == 4 {
-                    u32::from(pixel[3])
-                } else {
-                    255
-                };
-                std::array::from_fn(|i| {
-                    ((u32::from(pixel[i]) * alpha + 255 * (255 - alpha) + 127) / 255) as u8
-                })
-            })
-            .collect();
-        Ok(Self {
-            width,
-            height,
-            pixels,
-            alpha,
-        })
-    }
-
-    /// Read an in-bounds RGB pixel; out-of-image positions return `None`.
-    pub fn pixel(&self, x: usize, y: usize) -> Option<[u8; 3]> {
-        if x < self.width && y < self.height {
-            Some(self.pixels[y * self.width + x])
-        } else {
-            None
-        }
-    }
-
-    /// Read original source alpha; out-of-image positions return `None`.
-    pub fn alpha(&self, x: usize, y: usize) -> Option<u8> {
-        if x < self.width && y < self.height {
-            Some(self.alpha[y * self.width + x])
-        } else {
-            None
-        }
+        Ok(Self::from_pixels(width, height, channels, &raw))
     }
 
     /// Save an unchanged source-resolution cell before palette conversion.

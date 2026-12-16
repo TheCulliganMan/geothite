@@ -2490,9 +2490,7 @@ fn advance_visible_map_name_sign(
     // PlaceMapNameSign hides old timer values 60 and 59. The old-59 pass
     // decrements to 58, initializes the name, and exposes WY=$70; timer zero
     // remains visible until the following pass takes the disappear branch.
-    let was_visible = sign
-        .as_ref()
-        .is_some_and(|sign| sign.frames_remaining <= 58);
+    let was_visible = sign.as_ref().is_some_and(VisibleMapNameSign::is_visible);
     let mut clear = false;
     if let Some(sign) = sign.as_mut() {
         for _ in 0..elapsed_input_ticks {
@@ -2506,9 +2504,7 @@ fn advance_visible_map_name_sign(
     if clear {
         *sign = None;
     }
-    let is_visible = sign
-        .as_ref()
-        .is_some_and(|sign| sign.frames_remaining <= 58);
+    let is_visible = sign.as_ref().is_some_and(VisibleMapNameSign::is_visible);
     was_visible != is_visible
 }
 

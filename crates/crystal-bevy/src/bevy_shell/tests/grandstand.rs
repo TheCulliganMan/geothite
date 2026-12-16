@@ -576,15 +576,15 @@ fn grandstand_both_gate_lanes_offer_the_passport_without_stopping_walkers() {
 
 #[test]
 fn fair_passport_arrival_ticket_fits_the_map_sign() {
-    let ticket = super::super::northstar_journal::fair_ticket();
-    assert_eq!(ticket.len(), 160 * 32 * 4);
+    let ticket = super::super::northstar_postcard::arrival(GROUNDS, "STATE FAIR", true);
+    assert_eq!(ticket.len(), 160 * 72 * 4);
     assert!(ticket.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
     if let Some(dir) = std::env::var_os("CRYSTAL_GRANDSTAND_CAPTURE") {
         image::save_buffer(
             PathBuf::from(dir).join("ticket.png"),
             &ticket,
             160,
-            32,
+            72,
             image::ColorType::Rgba8,
         )
         .expect("save native ticket");

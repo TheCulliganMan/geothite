@@ -20,6 +20,7 @@ pub(in crate::bevy_shell) struct HarborView {
     left: i32,
     top: i32,
     night: bool,
+    floating: bool,
 }
 
 impl HarborView {
@@ -39,8 +40,16 @@ impl HarborView {
         // Require the actual lift span, the T pier and both fishing platforms.
         // Reject a rerouted channel rather than sailing across replacement land.
         let at = |x: usize, y: usize| map.blocks[y * 64 + x];
+        // Lake Country has water-backed pontoons. The original raised
+        // decks still exist in earlier packs, with a wider fenced pier.
+        let floating = at(23, 30) == 0x91;
         let deck = |x, y| {
-            [[0x40, 0x41, 0x42], [1, 1, 0x46], [0x48, 0x49, 0x4a]]
+            let footprint = if floating {
+                [[0x9d, 0x98, 0x99], [0x92, 0x9a, 0x95], [0x93, 0x9c, 0x96]]
+            } else {
+                [[0x40, 0x41, 0x42], [1, 1, 0x46], [0x48, 0x49, 0x4a]]
+            };
+            footprint
                 .into_iter()
                 .enumerate()
                 .all(|(dy, row)| {
@@ -49,10 +58,16 @@ impl HarborView {
                         .all(|(dx, block)| at(x + dx, y + dy) == block)
                 })
         };
-        if at(32, 25) != 0x41
-            || !(30..32).all(|y| at(23, y) == 0x44 && at(24, y) == 0x46)
-            || at(23, 32) != 0x0a
-            || at(24, 32) != 0x0a
+        let pier = if floating {
+            [[0x91, 0x94], [0x92, 0x95], [0x93, 0x96]]
+        } else {
+            [[0x44, 0x46], [0x44, 0x46], [0x0a, 0x0a]]
+        };
+        if !(32..36).all(|x| {
+            at(x, 24) == 0x35 && at(x, 25) == 0x41 && at(x, 26) == 0x49
+        }) || !pier.into_iter().enumerate().all(|(i, row)| {
+            [at(23, 30 + i), at(24, 30 + i)] == row
+        })
             || !deck(26, 36)
             || !deck(34, 39)
             || !(27..45).all(|y| at(32, y) == 0x35 && at(33, y) == 0x35)
@@ -66,6 +81,7 @@ impl HarborView {
             left: offset(start_x),
             top: offset(start_y),
             night: matches!(time, "nite" | "night"),
+            floating,
         })
     }
 }
@@ -99,7 +115,10 @@ fn voyage(vessel: Vessel, lift: bool, t: usize) -> Option<Passage> {
         };
         let d = (112 - phase) as f32;
         let remaining = if d < 24.0 { d * d / 48.0 } else { d - 12.0 };
-        let y = 54.5 + remaining * (MOUTH - 54.5) / 100.0;
+        // The head of the channel ends at the stone quay. Bring the bow
+        // through the opening into its two-square pocket, then back out.
+        let berth = if vessel == Vessel::Tug { 50.75 } else { 51.75 };
+        let y = berth + remaining * (MOUTH - berth) / 100.0;
         let s = ((70.0 - y) / 10.0).clamp(0.0, 1.0);
         let x = CHANNEL + 2.0 * s * s * (3.0 - 2.0 * s);
         let throttle = (d / 6.0).ceil().min(4.0) as i32;
@@ -168,7 +187,7 @@ impl Traffic {
         self.underlay.clear();
         self.view = view;
         if let Some(view) = view {
-            pier::draw(view.left, view.top, view.night, data);
+            pier::draw(view.left, view.top, view.night, view.floating, data);
         } else {
             self.visit = None;
         }
@@ -192,7 +211,7 @@ impl Traffic {
         if self.visit.is_none() && (26 * 16..90 * 16).contains(&center_x) && center_y >= 47 * 16 {
             // A visitor coming down from the hill gets a nearby first arrival.
             // Keep that same sailing when a step rebinds the terrain texture.
-            self.visit = Some((tick, if center_x >= 57 * 16 { 448 } else { 0 }));
+            self.visit = Some((tick, if center_x >= 57 * 16 { 504 } else { 0 }));
         }
         let Some((start, offset)) = self.visit else {
             return;
@@ -231,15 +250,29 @@ impl Traffic {
         };
         let pier_visible = view.left < 50 * 16 && view.left + WIDTH > 46 * 16 - 3
             && view.top < 67 * 16 && view.top + HEIGHT > 62 * 16;
+        let span_visible = view.left < 72 * 16 && view.left + WIDTH > 64 * 16
+            && view.top < 54 * 16 && view.top + HEIGHT > 48 * 16;
         let Some(passage) = voyage(vessel, lift, t) else {
+            if span_visible {
+                dockyard::bridge(0, tick, &mut put);
+            }
             if pier_visible {
-                dockyard::pier(None, tick, put);
+                dockyard::pier(None, tick, view.floating, put);
             }
             return;
         };
         let x = (passage.x * 16.0).round() as i32;
         let y =
             (passage.y * 16.0).round() as i32 + [0, 0, 1, 1, 1, 0, 0, -1, -1, -1][tick / 2 % 10];
+        // Use the projected bow, not an independent animation cycle. The
+        // longer ore carrier needs clearance earlier than the short tug.
+        let bow = passage.y * 16.0 - passage.ship.bow_reach();
+        let range = bow - 54.0 * 16.0;
+        let travel = if lift { ((154.0 - range) / 112.0).clamp(0.0, 1.0) } else { 0.0 };
+        let rise = (23.0 * travel * travel * (3.0 - 2.0 * travel)).round() as i32;
+        if span_visible && rise > 0 {
+            dockyard::channel(rise, tick, &mut put);
+        }
         if (view.left - 96..view.left + WIDTH + 96).contains(&x)
             && (view.top - 96..view.top + HEIGHT + 96).contains(&y)
         {
@@ -247,7 +280,8 @@ impl Traffic {
                 // Breast lines sag between the quay bollards and the rail.
                 for side in [-1, 1] {
                     for step in 0..=21 {
-                        let u = x + side * (24 + step / 3);
+                        let width = if view.floating { 12 } else { 24 };
+                        let u = x + side * (width + step / 3);
                         let v = 65 * 16 - 2
                             + (y - 17 - (65 * 16 - 2)) * step / 21
                             + step * (21 - step) / 38;
@@ -261,18 +295,26 @@ impl Traffic {
                 view.night,
                 tick,
                 |dx, dy, color, alpha| {
-                    if !lift || y + dy >= 54 * 16 {
+                    let v = y + dy;
+                    // The fixed pedestrian gallery stays in front. Only
+                    // show the bow again on the far side of its deck.
+                    let opening = rise == 23 && (65 * 16 + 2..71 * 16 - 2).contains(&(x + dx))
+                        && ((48 * 16..51 * 16).contains(&v) || v >= 53 * 16);
+                    if !lift || v >= 54 * 16 || opening {
                         put(x + dx, y + dy, color, alpha);
                     }
                 },
             );
         }
         if pier_visible {
-            dockyard::pier((!lift).then_some(t), tick, &mut put);
+            dockyard::pier((!lift).then_some(t), tick, view.floating, &mut put);
         }
+        if !span_visible {
+            return;
+        }
+        dockyard::bridge(rise, tick, &mut put);
         // Paired amber signals on the south truss announce channel traffic.
-        if lift {
-            dockyard::bridge(t, tick, &mut put);
+        if lift && range < 194.0 {
             for u in [64 * 16 + 9, 72 * 16 - 9] {
                 let v = 53 * 16 + 3;
                 for dy in -4_i32..=4 {
@@ -284,7 +326,7 @@ impl Traffic {
                             put(
                                 u + dx,
                                 v + dy,
-                                if lit { 0xffe388 } else { 0xb44529 },
+                                if rise == 23 { 0x63ffba } else if lit { 0xffe388 } else { 0xb44529 },
                                 alpha as u8,
                             );
                         }

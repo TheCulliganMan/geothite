@@ -246,11 +246,12 @@ fn gear(canvas: &mut Canvas, d: &Design, facing: Facing, step: bool, raise_right
             canvas.layer(if side { 4 } else { 6 }, 10, &["zgaz"]);
         }
         Mark::Pack => match facing {
-            Facing::Profile => canvas.layer(9, 10, &[".#tt#", "z#zaA#", ".#agA#", ".#AA#"]),
+            Facing::Profile => canvas.layer(8, 10, &["z.#yZz#", ".T#taA#", "..#agAn#", "..#AAT#"]),
             Facing::Back => {
-                canvas.layer(4, 10, &[".#ZZzz#.", "#taaaaA#", "#AaggaA#", ".######"]);
+                let flap = if d.small_frame() { "#taagaaA#" } else { "#tAataAa#" };
+                canvas.layer(3, 10, &[".#yZzZzT#", flap, "n#ggAgg#n", ".#AAAAA#"]);
             }
-            Facing::Front => canvas.layer(5, 10, &["Z....z", "z....T", "A....A"]),
+            Facing::Front => canvas.layer(4, 10, &[".Z....z", ".a....A", ".g....g", "A......A"]),
         },
         Mark::Satchel | Mark::Bag | Mark::Tackle | Mark::Basket | Mark::Case => {
             carry(canvas, d.mark, facing, step && (side || raise_right == back));

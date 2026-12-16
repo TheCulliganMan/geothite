@@ -110,15 +110,6 @@ fn patch_name(map: &str, route: Option<usize>, id: &str) -> String {
         .collect()
 }
 
-// MnR03C00R00 and the three Mississippi reaches use west-to-east columns
-// and north-to-south rows. Measure the whole map, even where a species is
-// absent, so the same patch has the same bearing in every Dex entry.
-fn chunk(map: &str) -> Option<(&str, u8, u8)> {
-    let (base, position) = map.rsplit_once('C')?;
-    let (column, row) = position.split_once('R')?;
-    Some((base, column.parse().ok()?, row.parse().ok()?))
-}
-
 fn bearing(column: u8, row: u8, last: (u8, u8)) -> String {
     let axis = |n, end, first, final_side| match (n, end) {
         (_, 0) | (1, 2) => "",
@@ -142,27 +133,14 @@ fn bearing(column: u8, row: u8, last: (u8, u8)) -> String {
 // Branches borrow a nearby atlas stop. Keep their own names on AREA instead
 // of assigning their grass and water tables to the nearby town.
 fn site_name(map: &str, stop: &minnesota_atlas_routes::Stop) -> String {
+    if let Some(name) = minnesota_atlas_routes::branch_name(map) {
+        return name.to_owned();
+    }
     let name = match map {
-        "MnMississippiWinonaMouth" => "WINONA RIVER MOUTH",
-        "MnMississippiLowerWoods" => "LOWER WOODS",
-        "MnMississippiConfluence" => "CONFLUENCE",
-        "MnMississippiUpstreamWoods" => "UPSTREAM WOODS",
-        "MnBemidjiNorthwoods" => "BEMIDJI NORTHWOODS",
         "MnBoundaryIntake" => "BOUNDARY INTAKE",
-        "MnDetroitLakesApproach" => "DETROIT LAKES APPROACH",
-        "MnDevilsKettle" => "DEVIL'S KETTLE",
         "MnDriftlessLampGallery" => "DRIFTLESS LAMP GALLERY",
-        "MnElyShorePass" => "ELY SHORE PASS",
-        "MnFieldMargin" => "PRAIRIE FIELD MARGIN",
-        "MnFormerShores" => "FORMER SHORES",
         "MnIronDrillApproach" => "IRON DRILL APPROACH",
         "MnIronSump" => "IRON SUMP",
-        "MnLayeredFen" => "BEMIDJI LAYERED FEN",
-        "MnMaraisCedarApproach" => "MARAIS CEDAR APPROACH",
-        "MnPreservePineEntry" => "PRESERVE PINE ENTRY",
-        "MnRainyRiverIcefields" => "RAINY RIVER ICEFIELDS",
-        "MnStateFairgrounds" => "STATE FAIRGROUNDS",
-        "MnTallTaleTrail" => "BEMIDJI TALL TALE TRAIL",
         "MnVoyageursIce1F" => "VOYAGEURS ICE 1F",
         "MnVoyageursIceB1F" => "VOYAGEURS ICE B1F",
         _ => {
@@ -286,7 +264,13 @@ pub(super) fn collect(
 ) -> Result<Vec<Area>> {
     let stops = minnesota_atlas_routes::stops(&data.pokegear_landmarks);
     let mut bounds = BTreeMap::<&str, (u8, u8)>::new();
-    for (base, column, row) in data.maps.keys().filter_map(|map| chunk(map)) {
+    // Measure each whole road so the same patch has the same bearing
+    // regardless of which chunks contain the selected species.
+    for (base, column, row) in data
+        .maps
+        .keys()
+        .filter_map(|map| minnesota_atlas_routes::chunk(map))
+    {
         let last = bounds.entry(base).or_default();
         last.0 = last.0.max(column);
         last.1 = last.1.max(row);
@@ -328,7 +312,7 @@ pub(super) fn collect(
             .iter()
             .find(|s| s.cursor == cursor)
             .context("Minnesota atlas stop")?;
-        let position = chunk(map_id);
+        let position = minnesota_atlas_routes::chunk(map_id);
         let name = site_name(position.map_or(map_id.as_str(), |(base, ..)| base), stop);
         let tiles = match collisions.entry(&map.attributes.tileset_name) {
             std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),

@@ -515,11 +515,12 @@ fn mother_matches_the_saved_trainer_across_portraits_and_steps() -> Result<()> {
             &mut cache,
             &game.asset_root,
             &bitmap,
-            Some(northstar_field::Look::for_actor(
-                design,
+            northstar_field::Look::for_actor(
+                Some(design),
+                mom,
                 map,
                 &snapshot.trainer,
-            )),
+            ),
             0,
             "day",
             &mut images,
@@ -784,9 +785,7 @@ fn tamarack_welcome_station_and_field_match_the_color_cast() -> Result<()> {
             &mut field_cache,
             &shell.asset_root,
             stem,
-            field
-                .design
-                .map(|design| shell::northstar_field::Look::for_actor(design, map, &trainer)),
+            shell::northstar_field::Look::for_actor(field.design, professor, map, &trainer),
             0,
             "day",
             &mut images,

@@ -76,19 +76,21 @@ pub(super) fn spawn_hud(
         } else {
             messages >= if tutorial { 1 } else { 2 }
         };
-    let mut spawn = |side: usize, panel: Panel, x, y, _readout: Option<Readout<'_>>| {
+    let mut spawn = |side: usize, panel: Panel, x, y, _readout: Option<Readout<'_>>| -> Result<()> {
         let (sprite, transform) =
             panel.sprite(images, &mut art.battle_panels.sides[side], x, y, 3.7);
         #[cfg(feature = "voxel-view")]
-        let wide = _readout.map(|data| {
-            let card = wide::card(&data, snapshot, battle, art, _root, images);
-            wide::Adaptive::new(
+        let wide = if let Some(data) = _readout {
+            let card = wide::card(&data, snapshot, battle, art, _root, images)?;
+            Some(wide::Adaptive::new(
                 &sprite,
                 card,
                 images,
                 &mut art.battle_panels.wide_sides[side],
-            )
-        });
+            ))
+        } else {
+            None
+        };
         let _entity = commands
             .spawn((
                 sprite,
@@ -102,6 +104,7 @@ pub(super) fn spawn_hud(
         if let Some(wide) = wide {
             commands.entity(_entity).insert(wide);
         }
+        Ok(())
     };
     if party {
         spawn(
@@ -110,9 +113,9 @@ pub(super) fn spawn_hud(
             84.,
             73.,
             None,
-        );
+        )?;
         if trainer {
-            spawn(1, roster(battle.enemy_party.iter()), 14., 9., None);
+            spawn(1, roster(battle.enemy_party.iter()), 14., 9., None)?;
             return Ok(());
         }
     }
@@ -137,7 +140,7 @@ pub(super) fn spawn_hud(
             8.,
             2.,
             Some(data),
-        );
+        )?;
     }
     if enemy_pending || (!party && !player_pending && !tutorial && messages == 0) {
         let player = &snapshot
@@ -163,7 +166,7 @@ pub(super) fn spawn_hud(
             ),
         };
         let panel = nameplate(&data, PLAYER_WIDTH, 38, MINT);
-        spawn(0, panel, 73., 57., Some(data));
+        spawn(0, panel, 73., 57., Some(data))?;
     }
     Ok(())
 }

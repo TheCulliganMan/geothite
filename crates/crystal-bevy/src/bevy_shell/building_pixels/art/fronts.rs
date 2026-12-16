@@ -262,12 +262,23 @@ impl Sprite {
         let depth = self.depth;
         self.depth = depth.max(super::TRIM);
         let phase = self.seed.wrapping_add((x / 7 + y / 4) as usize);
-        let warm = self.night && phase % 4 != 1
+        let home = matches!(self.kind, Kind::House | Kind::Inn | Kind::Lodge);
+        let first_home_light = home && self.fixtures.low_windows(self.h).next().is_none();
+        let warm = self.night && (phase % 4 != 1 || first_home_light)
             || matches!(self.kind, Kind::Mothlight | Kind::Inn) && phase % 3 != 2;
-        if self.night && warm && w >= 9 && h >= 9 {
+        if self.night && warm && w >= 7 && h >= 7 {
             self.fixtures.pane(x + 1, y + 1, w - 2, h - 2);
         }
-        let [shade, mid, glow, flash] = if warm {
+        let [shade, mid, glow, flash] = if warm && home && self.night {
+            // Late supper, a reading light and a low hearth. Adjacent rooms
+            // need not share a single light source or curtain color.
+            match (phase / 2).wrapping_add((x / 10) as usize) % 3 {
+                0 => [0xbd4631, 0xf18445, 0xffcc70, 0xfff5ae],
+                1 => [0xbd7641, 0xe6b35a, 0xffdf90, 0xfffbd4],
+                _ => [0xaa3940, 0xe56138, 0xffad48, 0xffe996],
+            }
+            .map(|ink| ink | LIT)
+        } else if warm {
             [0xcc6036 | LIT, BRASS | LIT, GOLD | LIT, LIGHT | LIT]
         } else if matches!(
             self.kind,
@@ -310,6 +321,31 @@ impl Sprite {
                     mid
                 };
                 self.dot(x + dx, y + dy, color);
+            }
+        }
+        if warm && home && self.night && w >= 10 && h >= 9 {
+            // Tiny objects stay behind the curtains and bars. Their dark
+            // pixels are excluded from the moving glass highlight mask.
+            let left = if phase % 2 == 0 { x + 2 } else { x + w - 6 };
+            let base = y + h - 2;
+            match phase % 3 {
+                0 => {
+                    self.rect(left, base, 4, 1, BEAM);
+                    self.rect(left + 1, base - 3, 1, 3, LINE);
+                    self.rect(left, base - 5, 3, 2, mid);
+                    self.rect(left - 1, base - 3, 5, 1, flash);
+                }
+                1 => {
+                    self.rect(left, base - 1, 3, 2, BEAM);
+                    self.rect(left + 1, base - 4, 1, 3, LINE);
+                    self.rect(left - 1, base - 4, 2, 1, BEAM);
+                    self.rect(left + 2, base - 5, 2, 2, BEAM);
+                }
+                _ => {
+                    for (i, rise) in [2, 4, 3, 2].into_iter().enumerate() {
+                        self.rect(left + i as i32, base - rise + 1, 1, rise, BEAM);
+                    }
+                }
             }
         }
         // Gathered curtains leave the center clear even on a ten-pixel bay.

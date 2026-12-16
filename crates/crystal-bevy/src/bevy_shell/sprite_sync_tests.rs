@@ -102,6 +102,7 @@ fn idle_sprite_sync_preserves_change_detection_and_effect_transitions() {
                 object_index: 0,
                 object_identifier: Some("SPRITE_SYNC_TEST".to_string()),
                 source_id: Arc::from("npc"),
+                field_design: None,
                 model_palette: None,
                 above_priority: false,
                 standing: standing.clone(),

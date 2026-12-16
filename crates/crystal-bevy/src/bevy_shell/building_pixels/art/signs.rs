@@ -1,6 +1,65 @@
 //! Enamel trade signs and landmark silhouettes.
 
-use super::{BRASS, GOLD, IVORY, Kind, LIGHT, LINE, LIT, SNOW, Sprite};
+use super::{BERRY, BRASS, GOLD, IVORY, Kind, LIGHT, LINE, LIT, SNOW, Sprite, TRIM};
+
+// Two blocks of type from the print shop. Narrow panes take a folded sheet.
+const ICE_TYPE: [&str; 5] = [
+    "###  ## ###",
+    " #  #   #  ",
+    " #  #   ## ",
+    " #  #   #  ",
+    "###  ## ###",
+];
+const OUT_TYPE: [&str; 5] = [
+    "+++ + + +++",
+    "+ + + +  + ",
+    "+ + + +  + ",
+    "+ + + +  + ",
+    "+++ +++  + ",
+];
+
+impl Sprite {
+    // Place paper over the glass before the night light mask is captured.
+    // Keep the doorway, street lamps and the shop's own trade sign clear.
+    pub(super) fn neighborhood_posters(&mut self) {
+        let bottom = self.h - 8;
+        if self.is_site("MN_MINNEAPOLIS_DISPATCH_OFFICE") {
+            self.ice_out(72, bottom, false, LIGHT);
+        } else if self.is_site("MN_MINNEAPOLIS_GYM") {
+            self.ice_out(10, bottom, false, GOLD);
+            self.ice_out(55, bottom, true, SNOW);
+        } else if self.is_site("MN_MINNEAPOLIS_PRINT_SHOP") {
+            self.ice_out(18, bottom, false, SNOW);
+        } else if self.is_site("MN_MINNEAPOLIS_COMMUNITY_KITCHEN") {
+            self.ice_out(28, bottom, true, LIGHT);
+        } else if self.is_site("MN_MINNEAPOLIS_MART") {
+            self.ice_out(40, bottom + 1, false, SNOW);
+        } else if self.is_site("MN_MINNEAPOLIS_SOUTH_MARKET") {
+            self.ice_out(16, bottom, true, GOLD);
+        }
+    }
+
+    fn ice_out(&mut self, x: i32, bottom: i32, wide: bool, paper: super::Ink) {
+        let (w, h) = if wide { (29, 9) } else { (15, 15) };
+        let y = bottom - h;
+        if x < 4 || x + w > self.w - 4 || (x < self.door + 12 && x + w > self.door - 12) {
+            return;
+        }
+        self.depth = TRIM;
+        self.rect(x - 1, y - 1, w + 2, h + 2, LINE);
+        self.rect(x, y, w, h, paper);
+        let ink = [LINE, LINE, LINE, LINE, BERRY[1]];
+        self.motif(x + 2, y + 2, &ICE_TYPE, ink);
+        let (dx, dy) = if wide { (14, 0) } else { (0, 6) };
+        self.motif(x + 2 + dx, y + 2 + dy, &OUT_TYPE, ink);
+        // A strip of tape at each corner and one loose, folded edge.
+        for edge in [x + 1, x + w - 5] {
+            self.courses(edge, y - 1, 4, &[IVORY[2], IVORY[3]]);
+        }
+        self.dot(x + w - 1, bottom - 1, LINE);
+        self.rect(x + w - 2, bottom - 2, 2, 1, IVORY[2]);
+    }
+}
 
 // Nine-pixel pictograms stay legible on a single 160×144 LCD.
 const HEART: [&str; 9] = [

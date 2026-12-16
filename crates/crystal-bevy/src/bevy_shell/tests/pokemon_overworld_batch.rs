@@ -62,8 +62,7 @@ fn species_overworld_batch_renders_normal_poses_and_verifies_shiny_banks() {
     );
     let mut tokens = std::collections::BTreeSet::new();
     let mut sources = Vec::new();
-    let mut banks = Vec::new();
-    let mut palettes = Vec::new();
+    let mut sheets = Vec::new();
     for item in &input.species {
         assert!(
             tokens.insert(item.token.clone()),
@@ -98,16 +97,16 @@ fn species_overworld_batch_renders_normal_poses_and_verifies_shiny_banks() {
             hashes.insert(name, format!("{:x}", Sha256::digest(&bytes)));
             std::fs::write(destination.join(name), bytes).expect("private fixture asset copy");
         }
-        let bank = std::fs::read(source.join("overworld.2bpp")).expect("native bank");
-        assert_eq!(bank.len(), 384);
-        banks.push(bank);
-        let normal = pokemon_overworld_batch_palette(
-            &std::fs::read(source.join("overworld.gbcpal")).expect("normal palette"),
-        );
-        let shiny = pokemon_overworld_batch_palette(
-            &std::fs::read(source.join("overworld-shiny.gbcpal")).expect("shiny palette"),
-        );
-        palettes.push((normal, shiny));
+        // The prepared sheet includes the regional shading and both contacts.
+        // Custom packs retain the original six authored poses in the same order.
+        let pair = ["normal", "shiny"].map(|variant| {
+            let key = format!("pokemon_overworld:{}:{variant}", item.token);
+            pokemon_overworld_art::read_source(&shell.asset_root, &key)
+                .expect("decode installed walking bank")
+                .expect("species-specific walking art")
+        });
+        assert_ne!(pair[0], pair[1], "{} shiny palette", item.token);
+        sheets.push(pair);
         sources.push(serde_json::json!({"token":item.token,"runtime_dir":item.runtime_dir,"assets_sha256":hashes}));
     }
 
@@ -323,15 +322,11 @@ fn species_overworld_batch_renders_normal_poses_and_verifies_shiny_banks() {
                 let texture = images.get(handle).expect("actual selected map texture");
                 assert_eq!((texture.width(), texture.height()), (16, 16));
                 let rgba = texture.data.as_ref().expect("native actor pixels");
-                assert_eq!(
-                    *rgba,
-                    pokemon_overworld_batch_expected(
-                        &banks[index],
-                        &palettes[index].0,
-                        frame_index,
-                        direction == Direction::Right
-                    ),
-                    "selected pixels must exactly equal authored bank and species palette"
+                assert_walking_pose(
+                    rgba,
+                    &sheets[index][0],
+                    frame_index,
+                    direction == Direction::Right,
                 );
                 let actor =
                     image::RgbaImage::from_raw(16, 16, rgba.clone()).expect("native actor crop");
@@ -396,16 +391,7 @@ fn species_overworld_batch_renders_normal_poses_and_verifies_shiny_banks() {
         for (frame_index, frame) in frames.into_iter().enumerate() {
             let texture = images.get(&frame.handle).expect("shiny native texture");
             let rgba = texture.data.as_ref().expect("shiny pixels");
-            assert_eq!(
-                *rgba,
-                pokemon_overworld_batch_expected(
-                    &banks[index],
-                    &palettes[index].1,
-                    frame_index,
-                    false
-                ),
-                "all six shiny poses preserve exact indexed art and own palette"
-            );
+            assert_walking_pose(rgba, &sheets[index][1], frame_index, false);
             let crop = image::RgbaImage::from_raw(16, 16, rgba.clone()).expect("shiny pose");
             image::imageops::overlay(&mut shiny_bank, &crop, 0, (frame_index * 16) as i64);
         }
@@ -465,36 +451,32 @@ fn species_overworld_batch_renders_normal_poses_and_verifies_shiny_banks() {
     std::fs::write(output.join("verification.json"),serde_json::to_vec_pretty(&serde_json::json!({"map":"Route36","player_tile":[player.x,player.y],"scene_count":8,"species_count":input.species.len(),"species":sources,"rendered_actor_frames":rendered_hashes,"shiny_bank_frames_checked":input.species.len()*6,"test_fixture_only":true})).expect("serialize evidence")).expect("batch provenance");
 }
 
-fn pokemon_overworld_batch_palette(bytes: &[u8]) -> [[u8; 3]; 4] {
-    assert_eq!(bytes.len(), 8);
-    std::array::from_fn(|index| {
-        let word = u16::from_le_bytes([bytes[index * 2], bytes[index * 2 + 1]]);
-        assert!(word <= 0x7fff);
-        gbc_color_to_rgb(word)
-    })
+fn assert_walking_pose(rgba: &[u8], sheet: &image::RgbaImage, frame: usize, mirrored: bool) {
+    assert_eq!(sheet.dimensions(), (16, 144));
+    walking_ink_bounds(rgba);
+    for (i, pixel) in rgba.chunks_exact(4).enumerate() {
+        let x = if mirrored { 15 - i % 16 } else { i % 16 };
+        let y = frame * 16 + i / 16;
+        assert_eq!(
+            pixel,
+            &sheet.get_pixel(x as u32, y as u32).0,
+            "pose {frame}, pixel {i}"
+        );
+    }
 }
 
-fn pokemon_overworld_batch_expected(
-    bank: &[u8],
-    palette: &[[u8; 3]; 4],
-    frame: usize,
-    mirrored: bool,
-) -> Vec<u8> {
-    let mut pixels = vec![0; 16 * 16 * 4];
-    for y in 0..16 {
-        for x in 0..16 {
-            let source_x = if mirrored { 15 - x } else { x };
-            let offset = (frame * 4 + (y / 8) * 2 + source_x / 8) * 16 + (y % 8) * 2;
-            let shift = 7 - source_x % 8;
-            let index = usize::from(
-                ((bank[offset] >> shift) & 1) | (((bank[offset + 1] >> shift) & 1) << 1),
-            );
-            let target = (y * 16 + x) * 4;
-            if index != 0 {
-                pixels[target..target + 3].copy_from_slice(&palette[index]);
-                pixels[target + 3] = 255;
-            }
+fn walking_ink_bounds(rgba: &[u8]) -> [usize; 4] {
+    assert_eq!(rgba.len(), 16 * 16 * 4);
+    let [mut left, mut top, mut right, mut bottom] = [16, 16, 0, 0];
+    for (i, pixel) in rgba.chunks_exact(4).enumerate() {
+        assert!(matches!(pixel[3], 0 | 255), "partial opacity at {i}");
+        if pixel[3] != 0 {
+            left = left.min(i % 16);
+            top = top.min(i / 16);
+            right = right.max(i % 16 + 1);
+            bottom = bottom.max(i / 16 + 1);
         }
     }
-    pixels
+    assert!(left < right && top < bottom, "empty walking sprite");
+    [left, top, right, bottom]
 }

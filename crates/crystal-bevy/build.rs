@@ -2,6 +2,9 @@
 
 use std::path::PathBuf;
 
+#[path = "build/party_walkers.rs"]
+mod party_walkers;
+
 #[path = "build/trainer_portraits.rs"]
 mod trainer_portraits;
 
@@ -23,10 +26,12 @@ fn main() -> anyhow::Result<()> {
         }
     }
     if std::env::var_os("CARGO_FEATURE_BEVY_SHELL").is_some() {
+        println!("cargo:rerun-if-changed=build/party_walkers.rs");
         println!("cargo:rerun-if-changed=build/trainer_portraits.rs");
         let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?).join("../..");
         let out = PathBuf::from(std::env::var("OUT_DIR")?);
         trainer_portraits::compile(&root, &out)?;
+        party_walkers::compile(&root, &out)?;
         compile_creator_welcome(&root, &out)?;
     }
     if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32") {

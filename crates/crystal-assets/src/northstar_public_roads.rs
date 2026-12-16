@@ -13,10 +13,10 @@ const MARKER: &str = "northstar-open-public-roads-v1";
 const STORY: &str = "northstar-current-v27-consolidation-v1";
 const SERVICE: &str = "EVENT_MN_COURIER_DEFEATED";
 
-struct Gate {
-    map: &'static str,
-    root: &'static str,
-    actors: [&'static str; 2],
+pub(crate) struct Gate {
+    pub(crate) map: &'static str,
+    pub(crate) root: &'static str,
+    pub(crate) actors: [&'static str; 2],
     badges: &'static [usize],
     events: &'static [&'static str],
     direction: [&'static str; 2],
@@ -24,7 +24,7 @@ struct Gate {
 
 // Exact authored checkpoint identities. The partner safeguard is deliberately
 // absent. Native field abilities and real League registration are separate.
-const GATES: &[Gate] = &[
+pub(crate) const GATES: &[Gate] = &[
     Gate {
         map: "MnBemidji",
         root: "MnBemidjiItascaCheck",

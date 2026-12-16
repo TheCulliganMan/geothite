@@ -40,6 +40,9 @@ mod northstar_current_save_migration;
 #[path = "northstar_treasure_save_migration.rs"]
 mod northstar_treasure_save_migration;
 
+#[path = "northstar_shift_save_migration.rs"]
+mod northstar_shift_save_migration;
+
 #[path = "road_trainer_save_migration.rs"]
 mod road_trainer_save_migration;
 
@@ -107,7 +110,7 @@ fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
         schema_version: u8,
     }
     let header: Header = serde_json::from_slice(bytes).context("save compatibility version")?;
-    if matches!(header.schema_version, 13..=36) {
+    if matches!(header.schema_version, 13..=37) {
         return northstar_journey_save_migration::parse(bytes, target_id);
     }
     if header.schema_version == 12 {
@@ -562,6 +565,13 @@ fn read_prior_checkpoint(
     {
         northstar_current_save_migration::check_landing(runtime.data(), &mut upgraded)?;
     }
+    let trails = |id: &str| {
+        id.split('+')
+            .any(|part| part == crystal_assets::northstar_friend::TRAILS)
+    };
+    if trails(runtime.modpack().id()) && !trails(&source.modpack_id) {
+        northstar_shift_save_migration::reconcile(runtime.data(), &mut upgraded)?;
+    }
     runtime.validate_save_state_for_runtime_pack(&upgraded)?;
     Ok(upgraded)
 }
@@ -597,6 +607,7 @@ fn upgrade_source_checkpoint(
             || crystal_assets::northstar_friend::BEACON_V7_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::POLISH_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::LAKECOUNTRY_V1_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::LAKECOUNTRY_V2_PAIR.contains(&identity)
         {
             return normalize_checkpoint(state, data, true);
         }

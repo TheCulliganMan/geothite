@@ -1,4 +1,12 @@
-//! Compile the trail and cavern drawings before assigning new scenery addresses.
+//! Compile trail and cavern drawings against the installed native terrain.
+
+mod gates;
+mod mazes;
+mod revision;
+mod rumors;
+mod shifts;
+
+pub use revision::build_northstar_trails;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -21,6 +29,16 @@ struct Stroke(u16, u16, u16, Vec<u16>);
 
 type Point = [u16; 2];
 
+#[derive(Clone, Copy)]
+enum Access {
+    Land,
+    Ponds,
+    // The original path connects these two entrances on an adjacent map.
+    Detour([Point; 2]),
+    // A side maze may only meet the old road at this one metatile.
+    Mouth(Point),
+}
+
 pub(super) struct Trails(BTreeMap<String, Vec<u16>>);
 
 impl Trails {
@@ -34,7 +52,8 @@ impl Trails {
                     name.starts_with("Mn") && !layouts.contains_key(&name),
                     "bad trail map {name}"
                 );
-                let blocks = layout(pack, map, &strokes, source == TRAILS)
+                let access = if source == TRAILS { Access::Ponds } else { Access::Land };
+                let blocks = layout(pack, map, &strokes, access)
                     .with_context(|| format!("trail in {name}"))?;
                 layouts.insert(name, blocks);
             }
@@ -75,7 +94,7 @@ fn layout(
     pack: &CompiledGamePack,
     map: &MapModule,
     strokes: &[Stroke],
-    allow_ponds: bool,
+    access: Access,
 ) -> Result<Vec<u16>> {
     let protected = protected_blocks(map);
     let width = map.attributes.width;
@@ -119,6 +138,9 @@ fn layout(
             for (q, (from, to)) in surface(*old)?.iter().zip(surface(new)?).enumerate() {
                 let q = u16::try_from(q)?;
                 let point = [2 * x + q % 2, 2 * y + q / 2];
+                if matches!(access, Access::Mouth(_)) {
+                    ensure!(from == "WALL", "maze overlaps the old trail at {point:?}");
+                }
                 ensure!(
                     map.id != "MnGrandMarais" || from == to,
                     "harbor painting changed {from} to {to} at {point:?}"
@@ -130,7 +152,7 @@ fn layout(
                             && *old == 5
                             && (1..=13).contains(&x)
                             && (1..=11).contains(y) => {}
-                    ("WALL", "WATER") if allow_ponds => {
+                    ("WALL", "WATER") if matches!(access, Access::Ponds) => {
                         pools.insert(point);
                     }
                     ("WALL", "FLOOR" | "TALL_GRASS") => {
@@ -146,10 +168,10 @@ fn layout(
     if !pools.is_empty() {
         // Walking alone must reach every bank. With Surf, each pond must
         // still be isolated from existing waterways and other route gates.
-        check_openings(pack, map, openings.clone())?;
+        check_openings(pack, map, openings.clone(), access)?;
         openings.extend(pools);
     }
-    check_openings(pack, map, openings)?;
+    check_openings(pack, map, openings, access)?;
     Ok(result)
 }
 
@@ -160,6 +182,7 @@ fn check_openings(
     pack: &CompiledGamePack,
     map: &MapModule,
     mut openings: BTreeSet<Point>,
+    access: Access,
 ) -> Result<()> {
     let occupied: BTreeSet<_> = map
         .objects
@@ -181,6 +204,9 @@ fn check_openings(
                     match ground(p)? {
                         "WALL" => {}
                         "FLOOR" | "TALL_GRASS" => {
+                            if let Access::Mouth(block) = access {
+                                ensure!(p.map(|v| v / 2) == block, "extra maze entrance at {p:?}");
+                            }
                             if !occupied.contains(&p) {
                                 contacts.insert(p);
                             }
@@ -199,12 +225,22 @@ fn check_openings(
             if contacts.is_empty() {
                 break;
             }
+            // A verified trail in the neighboring chunk may connect two
+            // otherwise separate entrances along this map's edge.
+            let across = match access {
+                Access::Detour([a, b]) if [x, y] == a => Some(b),
+                Access::Detour([a, b]) if [x, y] == b => Some(a),
+                _ => None,
+            };
             for p in [
                 [x.wrapping_sub(1), y],
                 [x + 1, y],
                 [x, y.wrapping_sub(1)],
                 [x, y + 1],
-            ] {
+            ]
+            .into_iter()
+            .chain(across)
+            {
                 if p[0] < map.attributes.width * 2
                     && p[1] < map.attributes.height * 2
                     && seen.insert(p)

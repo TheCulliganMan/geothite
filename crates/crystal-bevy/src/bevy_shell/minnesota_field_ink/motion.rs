@@ -4,9 +4,9 @@ use bevy::prelude::{Assets, Image, Res, ResMut, Time};
 
 use super::super::{
     BevyRuntimeShell, CLASSIC_SCROLL_TILES_Y, RenderedViewport, northstar_opening,
-    outdoor_precipitation, retained_field_fullscreen_active,
+    outdoor_precipitation, place_pixels::legends, retained_field_fullscreen_active,
 };
-use super::{BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Fill, Paint, Palette, harbor, lake};
+use super::{BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Fill, Paint, Palette, harbor, lake, wildlife};
 
 const WIDTH: usize = CLASSIC_SCROLL_TILES_X as usize * 8;
 const HEIGHT: usize = CLASSIC_SCROLL_TILES_Y as usize * 8;
@@ -92,10 +92,15 @@ pub(in crate::bevy_shell) struct Motion {
     beam: Option<Beam>,
     traffic: harbor::Traffic,
     surface: super::Surface,
+    album: wildlife::Album,
     last: Option<(usize, u8)>,
 }
 
 impl Motion {
+    pub(in crate::bevy_shell) fn landmarks(&self) -> &legends::Coverage {
+        &self.surface.scenery.landmarks
+    }
+
     pub(in crate::bevy_shell) fn bind(
         &mut self,
         slots: &[Paint<'_>],
@@ -134,6 +139,7 @@ impl Motion {
                         }
                     }
                 }
+                wet &= !self.landmarks().row(slot, y);
                 if wet != 0 {
                     self.rows.push(Row {
                         line,
@@ -229,6 +235,6 @@ pub(in crate::bevy_shell) fn animate(
     if let Some(beam) = &motion.beam {
         beam.paint(data, tick);
     }
-    motion.surface.paint(data, tick, rain);
+    motion.surface.paint(data, tick, rain, &mut motion.album, &shell);
     motion.traffic.paint(data, tick, still);
 }

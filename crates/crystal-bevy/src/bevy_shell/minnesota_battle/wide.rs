@@ -1,5 +1,6 @@
 //! Extra room at the edges of the immersive camera. Each pair of images
 //! represents one sprite at one point on the visible battle timeline.
+use anyhow::{Context, Result};
 use bevy::prelude::{Assets, Component, Handle, Image, Rect, Sprite, Vec2};
 use crystal_core::battle::damage::Weather;
 use crystal_core::models::Pokemon;
@@ -105,7 +106,7 @@ pub(super) fn card(
     art: &mut RenderedTilesetArt,
     root: &AssetRoot,
     images: &mut Assets<Image>,
-) -> Panel {
+) -> Result<Panel> {
     let mon = data.mon;
     let accent = if data.player.is_some() { MINT } else { CORAL };
     let mut panel = plate(WIDTH, HEIGHT, accent);
@@ -118,15 +119,12 @@ pub(super) fn card(
             panel.rect(5 + inset, 3 + row, 20 - 2 * inset, 1, LAKE);
         }
     }
-    if let Ok(frames) = battle_party_icon_frames(snapshot, mon, art, root, images)
-        && let Some(pixels) = images
-            .get(&frames[0].handle)
-            .and_then(|image| image.data.as_deref())
-    {
-        draw_icon(&mut panel, pixels);
-    } else {
-        ball(&mut panel, 11, 9, accent);
-    }
+    let frames = battle_party_icon_frames(snapshot, mon, art, root, images)?;
+    let pixels = images
+        .get(&frames[0].handle)
+        .and_then(|image| image.data.as_deref())
+        .context("missing battle card walking sprite")?;
+    draw_icon(&mut panel, pixels);
     if visible_pokemon_is_shiny(mon) {
         northstar_window::star(&mut panel, 6, 6, GOLD);
     }
@@ -193,7 +191,7 @@ pub(super) fn card(
             }
         }
     }
-    panel
+    Ok(panel)
 }
 
 fn team<'a>(panel: &mut Panel, members: impl Iterator<Item = &'a Pokemon>, active: Option<usize>) {

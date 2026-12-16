@@ -62,6 +62,10 @@ fn sync_visible_map_name_sign(
     runtime_shell: &mut BevyRuntimeShell,
     snapshot: &RuntimeShellSnapshot,
 ) {
+    if minnesota_map_active(snapshot) {
+        runtime_shell.visible_map_name_sign = northstar_postcard::sign(snapshot);
+        return;
+    }
     let landmarks = &snapshot.presentation.pokegear_landmarks;
     runtime_shell.visible_map_name_sign = None;
     if snapshot.map_name_sign.timer != 60 {
@@ -76,69 +80,94 @@ fn sync_visible_map_name_sign(
     };
     runtime_shell.visible_map_name_sign = Some(VisibleMapNameSign {
         landmark: entry.constant.clone(),
-        label: if northstar_journal::at_fair_gate(snapshot) {
-            "STATE FAIR".into()
-        } else {
-            entry.name.clone()
-        },
+        label: entry.name.clone(),
+        postcard: None,
         frames_remaining: snapshot.map_name_sign.timer,
     });
+}
+
+fn field_arrival_sign(
+    rendered: &mut RenderedViewport,
+    shell: &mut BevyRuntimeShell,
+    snapshot: &RuntimeShellSnapshot,
+) -> Option<MapNameSignMarker> {
+    let map = &snapshot.overworld.map_name;
+    let changed = rendered.map_name.as_ref() != Some(map);
+    if minnesota_map_active(snapshot) {
+        if changed {
+            rendered.arrivals.enter(
+                map,
+                rendered.map_name.is_none(),
+                &mut shell.visible_map_name_sign,
+            );
+        }
+        if !rendered.arrivals.pending && shell.visible_map_name_sign.is_none() {
+            return None;
+        }
+        // A pending arrival waits behind its own travel sequence. Opening
+        // a menu or a battle after it appears retires the print immediately.
+        if snapshot.battle.is_some()
+            || shell.visible_battle_transition.is_some()
+            || shell.visible_blackout_phase.is_some()
+            || shell.screen_fade.is_some()
+            || shell.visible_fly_animation.is_some()
+            || shell.visible_field_travel_animation.is_some()
+            || shell.start_menu_cursor.is_some()
+            || shell.field_notice.is_some()
+            || retained_field_fullscreen_active(shell)
+            || scene_dialog_surface_active(snapshot, shell)
+        {
+            shell.visible_map_name_sign = None;
+            return None;
+        }
+        if std::mem::take(&mut rendered.arrivals.pending) {
+            sync_visible_map_name_sign(shell, snapshot);
+        }
+    } else if changed {
+        rendered.arrivals = northstar_postcard::Arrivals::default();
+        if rendered.map_name.is_some() {
+            sync_visible_map_name_sign(shell, snapshot);
+        }
+    }
+    let sign = shell.visible_map_name_sign.as_ref()?;
+    if snapshot.battle.is_some() || !sign.is_visible() {
+        return None;
+    }
+    Some(MapNameSignMarker {
+        map: sign.postcard.as_ref().unwrap_or(map).clone(),
+        landmark: sign.landmark.clone(),
+        label: sign.label.clone(),
+        palette: normalize_tileset_time_of_day(snapshot.progression.time.time_of_day.as_key()),
+    })
 }
 
 fn spawn_visible_map_name_sign(
     commands: &mut Commands,
     snapshot: &RuntimeShellSnapshot,
-    runtime_shell: &BevyRuntimeShell,
+    marker: MapNameSignMarker,
+    player_y: f32,
     rendered_art: &mut RenderedTilesetArt,
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
-    if snapshot.battle.is_some() {
-        return Ok(());
-    }
-    let Some(sign) = runtime_shell.visible_map_name_sign.as_ref() else {
-        return Ok(());
-    };
-    // PlaceMapNameSign pre-decrements the timer. Old values 60 and 59 own
-    // the setup/initialization holds; the window becomes visible at 58.
-    if sign.frames_remaining >= 59 {
-        return Ok(());
-    }
-    let marker = MapNameSignMarker {
-        map: snapshot.overworld.map_name.clone(),
-        landmark: sign.landmark.clone(),
-        label: sign.label.clone(),
-        palette: normalize_tileset_time_of_day(snapshot.progression.time.time_of_day.as_key()),
-    };
     if minnesota_map_active(snapshot) {
-        let pixels = if northstar_journal::at_fair_gate(snapshot) {
-            northstar_journal::fair_ticket()
-        } else {
-            northstar_postcard::arrival(&marker.map, &marker.landmark, &marker.label)
-        };
-        let mut image = Image::new(
-            Extent3d {
-                width: 160,
-                height: 32,
-                depth_or_array_layers: 1,
-            },
-            TextureDimension::D2,
-            pixels,
-            TextureFormat::Rgba8UnormSrgb,
-            RenderAssetUsages::default(),
+        let pixels = northstar_postcard::arrival(
+            &marker.map,
+            &marker.label,
+            northstar_journal::at_fair_gate(snapshot),
         );
-        image.sampler = ImageSampler::nearest();
-        let (x, y) = field_window_center(0., 14., 20., 4.);
-        commands.spawn((
-            Sprite {
-                image: images.add(image),
-                custom_size: Some(Vec2::new(20. * TILE_SIZE, 4. * TILE_SIZE)),
-                ..default()
-            },
-            Transform::from_xyz(x, y, 3.2),
+        // Pick the unoccupied half once. A walk must not make the print
+        // jump between the two edges as the camera catches up.
+        let top = if player_y > TILE_SIZE * 0.5 { 72. } else { 0. };
+        let panel = battle_panel::Panel { width: 160, pixels };
+        let mut print = commands.spawn((
+            panel.sprite(images, &mut None, 0., top, 3.2),
             marker,
             FieldCommandMarker,
         ));
+        if !northstar_opening::prefers_reduced_motion() {
+            print.insert(northstar_postcard::Fade);
+        }
         return Ok(());
     }
     require_bitmap_font_art(rendered_art, asset_root, images)?;
@@ -214,7 +243,7 @@ Transform::from_xyz(x, y, 3.2),),
             ));
         }
     }
-    let glyphs = bitmap_text_frames(rendered_art, asset_root, images, &sign.label);
+    let glyphs = bitmap_text_frames(rendered_art, asset_root, images, &marker.label);
     let start_tile = ((20_usize.saturating_sub(glyphs.len())) / 2) as f32;
     for (index, frame) in glyphs.into_iter().enumerate() {
         let (x, y) = battle_hud_tile_origin(start_tile + index as f32, 16.0);
@@ -8462,6 +8491,7 @@ fn visible_pc_pokemon_info(pokemon: &crate::core::models::pokemon::Pokemon) -> V
     };
     VisiblePcPokemonInfo {
         species_id: pokemon.species.id.clone(),
+        nickname: if pokemon.is_egg { "EGG".into() } else { pokemon.nickname.clone() },
         frontpic_asset_id: if pokemon.is_egg {
             "egg".into()
         } else if pokemon.species.id == "UNOWN" {
@@ -9743,18 +9773,16 @@ fn visible_name_entry_pokemon_art(runtime_shell: &BevyRuntimeShell, input: &Pend
         ratio if gender_dv <= ratio => Some('♀'),
         _ => Some('♂'),
     };
-    let icon_id = if northstar {
-        pokemon_overworld_art::party_icon_id_if_present(&runtime_shell.asset_root, pokemon)
-    } else {
-        None
-    };
-    let icon_id = icon_id.or_else(|| snapshot.presentation.menu_icons.get(&pokemon.species.id).cloned());
     Ok(Some(NameEntryPokemonArt {
-        icon_id: icon_id.context("nickname species has no menu icon")?,
-        gender,
+        icon_id: party_icon_id(&snapshot, pokemon, &runtime_shell.asset_root)?,
+        gender: if pokemon.is_egg { None } else { gender },
         // The original eight-count frame includes its zero-count call, and
         // NamingScreenJoypadLoop waits two VBlanks per animation call.
-        frame: ((runtime_shell.lcd_animation_frame / 18) & 1) as usize,
+        frame: if northstar_opening::prefers_reduced_motion() {
+            0
+        } else {
+            ((runtime_shell.lcd_animation_frame / 18) & 1) as usize
+        },
     }))
 }
 

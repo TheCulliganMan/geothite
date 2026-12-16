@@ -350,8 +350,7 @@ pub(super) fn append(
                 art,
                 &runtime.asset_root,
                 &sprite_id,
-                design
-                    .map(|d| northstar_field::Look::for_actor(d, &map.map_name, &snapshot.trainer)),
+                northstar_field::Look::for_actor(design, object, &map.map_name, &snapshot.trainer),
                 palette,
                 period,
                 images,
@@ -372,13 +371,15 @@ pub(super) fn append(
                 + (local.as_vec2() - window.grid_size.as_vec2() * 0.5)
                     * window.tile_size
                     * Vec2::new(1., -1.);
+            let footprint = northstar_field::footprint(&map.map_name, object, picture.size);
+            let foot = corner + footprint * Vec2::new(0.5, -1.);
             let actor = VisualActor {
                 id: identifier(map_index, index)?,
                 source_id: source.into(),
                 model_palette,
                 texture: picture.handle,
                 size: picture.size,
-                center: corner + picture.size * Vec2::new(0.5, -0.5),
+                center: foot + Vec2::Y * (picture.size.y * 0.5),
                 flip_x: false,
                 above_priority: false,
                 facing: Some(visual_facing(direction)),

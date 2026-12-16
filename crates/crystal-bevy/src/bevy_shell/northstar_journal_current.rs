@@ -8,7 +8,7 @@ use crystal_assets::northstar_friend::{
 };
 
 use super::Landscape::{City, Farm, Harbor, Pines, Rail, Stars};
-use super::{Entry, Road, TRIPS, Town, Trip, dispatch, first_steps, note_at, trail};
+use super::{Entry, Road, TRIPS, Town, Trip, dispatch, first_steps, legends, note_at, trail};
 
 const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
 const TITLE: &str = "EVENT_MN_LEAGUE_CHAMPION";
@@ -322,6 +322,8 @@ const NEIGHBORHOODS: [([&str; 3], TripPage); 3] = [
         canoe,
     ),
 ];
+const FIRST_LEGEND: usize = FIRST_NEIGHBORHOOD + NEIGHBORHOODS.len();
+const LEGENDS: [TripPage; 2] = [legends::mire, legends::intake];
 
 fn beacon(pack: &str) -> bool {
     beacon_midway_or_later(pack) || pack.split('+').any(|id| id == BEACON_V1)
@@ -337,8 +339,10 @@ pub(super) fn beacon_midway_or_later(pack: &str) -> bool {
 }
 
 pub(super) fn trip_count(pack: &str) -> usize {
-    if pack.split('+').any(|id| id == BEACON) {
-        FIRST_NEIGHBORHOOD + NEIGHBORHOODS.len()
+    if legends::enabled(pack) {
+        FIRST_LEGEND + LEGENDS.len()
+    } else if pack.split('+').any(|id| id == BEACON) {
+        FIRST_LEGEND
     } else if beacon(pack) {
         FIRST_NEIGHBORHOOD
     } else if enabled(pack) {
@@ -353,6 +357,8 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>, pack: &str) -> Trip {
         trip(flags, pack)
     } else if let Some(trip) = TRIPS_BEACON.get(i - TRIPS_CURRENT.len()) {
         trip(flags, pack)
+    } else if i + TRIPS.len() >= FIRST_LEGEND {
+        LEGENDS[i + TRIPS.len() - FIRST_LEGEND](flags, pack)
     } else {
         let (_, page) = NEIGHBORHOODS[i + TRIPS.len() - FIRST_NEIGHBORHOOD];
         page(flags, pack)
@@ -362,6 +368,12 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>, pack: &str) -> Trip {
 // Entering the second workshop first sets no flags. Point back to the first
 // from either end of the trip, including the streets between the two rooms.
 pub(super) fn nearby_trip(pack: &str, map: &str, flags: &BTreeSet<String>) -> Option<usize> {
+    if legends::enabled(pack)
+        && let Some(flag) = legends::nearby_flag(map)
+        && !flags.contains(flag)
+    {
+        return (0..trip_count(pack)).find(|&i| Trip::at(i, flags, pack).flag == Some(flag));
+    }
     if !pack.split('+').any(|id| id == BEACON) {
         return None;
     }

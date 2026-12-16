@@ -1,0 +1,189 @@
+//! Local rumors turn into directions as the player uncovers the story.
+
+use std::collections::BTreeSet;
+
+use crystal_assets::northstar_friend::TRAILS;
+
+use super::Landscape::{Mine, Pines};
+use super::{Road, Town, Trip};
+
+const TRACKS: &str = "EVENT_MN_ANCIENT_MIRE_TRACKS_READ";
+const CONTAINED: &str = "EVENT_MN_VERDIGRIM_CONTAINED";
+pub(super) const PAIR: &str = "EVENT_MN_TALL_TALE_OX_REVEALED";
+pub(super) const KETTLE: &str = "EVENT_MN_DEVILS_KETTLE_CAUGHT";
+
+pub(super) fn enabled(pack: &str) -> bool {
+    pack.split('+').any(|id| id == TRAILS)
+}
+
+pub(super) fn nearby_flag(map: &str) -> Option<&'static str> {
+    match map {
+        "MnR08C00R01" | "MnR08C00R00" => Some(TRACKS),
+        "MnBemidjiHeritageHouse" | "MnBemidjiNorthwoods" | "MnTallTaleForestGate"
+        | "MnTallTaleTrail" => Some(PAIR),
+        "MnBoundaryWaters" | "MnBoundaryWatersSurveyShelter" | "MnBoundaryIntake" => {
+            Some(CONTAINED)
+        }
+        "MnMaraisCedarApproach" | "MnDevilsKettle" => Some(KETTLE),
+        _ => None,
+    }
+}
+
+pub(super) fn mire(flags: &BTreeSet<String>, _pack: &str) -> Trip {
+    let clues = if flags.contains("EVENT_MN_ANCIENT_MIRE_VERGLOOM_CAUGHT") {
+        [
+            "YOU CAUGHT VERGLOOM.",
+            "THE WARDEN CAN COUNT",
+            "THE BIRCHES ON THE WAY",
+            "HOME AGAIN.",
+        ]
+    } else if flags.contains(TRACKS) {
+        [
+            "VERGLOOM WALKS WITHOUT",
+            "A RIPPLE. LOOK BY THE",
+            "POOLS NORTHEAST OF THE",
+            "WALKER ON ROUTE 8.",
+        ]
+    } else {
+        [
+            "A BIRCH WALKS ON ROUTE 8.",
+            "ASK THE WALKER SOUTH OF",
+            "BEMIDJI OR LOOK FOR A",
+            "PRINT BY THE PEAT POOLS.",
+        ]
+    };
+    Trip {
+        destination: Road(8),
+        view: Pines,
+        title: "THE WALKING BIRCH",
+        flag: Some(TRACKS),
+        clues,
+    }
+}
+
+pub(super) fn intake(flags: &BTreeSet<String>, _pack: &str) -> Trip {
+    let clues = if flags.contains("EVENT_MN_VERDIGRIM_CAUGHT") {
+        [
+            "YOU CAUGHT VERDIGRIM.",
+            "THE COPPER WOLF HELD",
+            "BACK THE GREEN WATER.",
+            "NOW THE VALVE HOLDS.",
+        ]
+    } else if flags.contains(CONTAINED) {
+        [
+            "THE CREW IS SAFE. LOOK",
+            "FOR VERDIGRIM IN THE",
+            "NORTHEAST CUT INSIDE",
+            "THE BOUNDARY INTAKE.",
+        ]
+    } else if flags.contains("EVENT_MN_VERDIGRIM_EXPOSED") {
+        [
+            "THE HOWL WAS VERDIGRIM!",
+            "GET THE CREW TO SAFETY",
+            "FIRST. YOU CAN LET THE",
+            "WOLF STAY WILD.",
+        ]
+    } else {
+        [
+            "AT THE BOUNDARY WATERS,",
+            "ASK THE DOCKHAND ABOUT",
+            "A HOWL THAT CAME UP",
+            "THROUGH A CANOE.",
+        ]
+    };
+    Trip {
+        destination: Town("BOUNDARY WATERS"),
+        view: Mine,
+        title: "A HOWL BELOW",
+        flag: Some(CONTAINED),
+        clues,
+    }
+}
+
+pub(super) fn tall_tales(flags: &BTreeSet<String>) -> [&'static str; 4] {
+    let has = |flag: &str| flags.contains(flag);
+    if has(PAIR) {
+        let ox = has("EVENT_MN_TALL_TALE_BABEHEMOTH_CAUGHT");
+        let keeper = has("EVENT_MN_TALL_TALE_BUNJANT_CAUGHT");
+        return [
+            "TWO BUILDERS, ONE DAM.",
+            if ox {
+                "BABEHEMOTH CAUGHT."
+            } else {
+                "BABEHEMOTH BY THE POOL."
+            },
+            if keeper {
+                "BUNJANT CAUGHT."
+            } else {
+                "BUNJANT AT THE OLD CAMP."
+            },
+            "THE HOUSE STAYED DRY.",
+        ];
+    }
+    if has("EVENT_MN_TALL_TALE_LOG_ACCOUNT_READ") {
+        [
+            "THREE CUTS AND A CURVE",
+            "OF BLUE CLAY. TELL THE",
+            "ROAD WORKER NEAR THE",
+            "GATE WHAT YOU FOUND.",
+        ]
+    } else if has("EVENT_MN_TALL_TALE_CAMP_PATH_ACKNOWLEDGED") {
+        [
+            "A HAND SAVED THE PINE.",
+            "FOLLOW THE OPEN PATH",
+            "NORTH TO CAMP. CHECK THE",
+            "CUT END OF THE LOG.",
+        ]
+    } else if has("EVENT_MN_TALL_TALE_CAMP_DIRECTIONS") {
+        [
+            "LEAVE THE PILE IN PLACE.",
+            "WALK NORTH FROM IT.",
+            "ROLL THE LOOSE LOG OFF",
+            "THE OLD CAMP PATH.",
+        ]
+    } else if has("EVENT_MN_TALL_TALE_CULVERT_READ")
+        && has("EVENT_MN_TALL_TALE_PRINTS_READ")
+        && has("EVENT_MN_TALL_TALE_STACK_READ")
+    {
+        [
+            "WATER RUNS OVER THE ROAD",
+            "BUT THE HOUSE IS DRY.",
+            "TELL THE ROAD WORKER",
+            "BEFORE THE LOGS GO.",
+        ]
+    } else {
+        [
+            "A POND IN A HOOFPRINT?",
+            "FIND THE ROAD WORKER IN",
+            "BEMIDJI'S NORTHWOODS.",
+            "CHECK PIPE, PRINT, LOGS.",
+        ]
+    }
+}
+
+pub(super) fn falls(flags: &BTreeSet<String>) -> [&'static str; 4] {
+    if flags.contains(KETTLE) {
+        [
+            "YOU CAUGHT KETTLURK.",
+            "AT DEVIL'S KETTLE, THE",
+            "LEAVES STILL RACE BACK",
+            "TO THE BANK.",
+        ]
+    } else if flags.contains("EVENT_MN_KETTLURK_RELEASED")
+        && flags.contains("EVENT_MN_SURVEY_RESTORED")
+    {
+        [
+            "NORTH OF GRAND MARAIS,",
+            "TAKE THE NORTHWEST STEPS",
+            "TO THE TWIN FALLS.",
+            "KETTLURK CAN STAY WILD.",
+        ]
+    } else {
+        [
+            "KIDS RACE LEAVES AT THE",
+            "FALLS NORTH OF GRAND",
+            "MARAIS. FIRST ONE BACK",
+            "WINS. VISIT AFTER RESCUE.",
+        ]
+    }
+}

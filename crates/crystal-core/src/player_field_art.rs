@@ -4,6 +4,10 @@
 use super::{Canvas, PlayerAppearance};
 use crate::world::map::Direction;
 
+#[path = "player_field_gestures.rs"]
+mod gestures;
+pub use gestures::FieldGesture;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Pose {
     Front,
@@ -71,6 +75,11 @@ impl PlayerAppearance {
                     row.rotate_right(1);
                 }
             }
+        } else if lean > 0 {
+            // Drop a shoulder into the cast. Never shift the canoe or the
+            // soles of the boots along with the upper body.
+            canvas.0.copy_within(..10, 1);
+            canvas.0[0].fill(b'.');
         }
         match pose {
             Pose::Profile => {
@@ -81,13 +90,21 @@ impl PlayerAppearance {
                 }
             }
             Pose::Front => {
-                canvas.layer(2, 10, &["#vC......Cc#", "#ccls##lscc#", ".##########"]);
+                match lean {
+                    -1 => canvas.layer(1, 9, &[".##ls##", "#vcaasS#..Cc#", "#ccC##lsavc#", ".####.#####"]),
+                    1 => canvas.layer(1, 11, &["#vC.......Cc#", "#caals##lscc#", ".##########"]),
+                    _ => canvas.layer(2, 10, &["#vC......Cc#", "#ccls##lscc#", ".##########"]),
+                }
                 if !seated {
                     canvas.layer(4, 13, &["#ud##Dd#", "#or##rR#", ".##..##"]);
                 }
             }
             Pose::Back => {
-                canvas.layer(1, 9, &[".#s#......#s#", "#vc#......#cC#", "#cC........C#"]);
+                match lean {
+                    -1 => canvas.layer(0, 7, &[".##", "#ls#", "#aa#.......#s#", ".#vc#......#cC#", "..#C........C#"]),
+                    1 => canvas.layer(0, 10, &["#ls#.......#s#", "#avc#......#cC#", ".#cC........C#"]),
+                    _ => canvas.layer(1, 9, &[".#s#......#s#", "#vc#......#cC#", "#cC........C#"]),
+                }
             }
         }
         canvas.rgba(self, facing == Direction::Right)
@@ -437,10 +454,10 @@ impl Canvas<16, 16> {
                 0,
                 &[
                     ".....####.......",
-                    "....#ttaa###....",
-                    "...#taaaaaaA#...",
-                    "..#vvcccccCcC#..",
-                    "..#CcCcCcCcwC#..",
+                    "....#wwqa###....",
+                    "...#ttaaawAA#...",
+                    "..#vvccawgwAC#..",
+                    "..#vCccCqwCCC#..",
                 ],
             ),
             _ => {
@@ -453,9 +470,9 @@ impl Canvas<16, 16> {
                     ],
                     1 => [
                         "....###.###.....",
-                        "..##ihh#ijh##...",
-                        ".#ijhhhiihhih#..",
-                        ".#hhhihiihhhH#..",
+                        "..##iih#ijh##...",
+                        ".#jhhHhihHhih#..",
+                        ".#hiHijiHhhHH#..",
                     ],
                     2 => [
                         ".....######.....",
@@ -478,8 +495,8 @@ impl Canvas<16, 16> {
                     5 => [
                         ".....######.....",
                         "....#ihhHhh#....",
-                        "...#iihhHihh#...",
-                        "..#ijhhHhhihH#..",
+                        "...#ijhhHihh#...",
+                        "..#ihHihHihHh#..",
                     ],
                     _ => [
                         ".....###...#....",
@@ -697,7 +714,11 @@ impl Canvas<16, 16> {
         }
         match (pose, p.bag) {
             (Pose::Back, 0) => {
-                self.layer(5, y, &["BbkbbB", "BbbbbB", "BBBBBB"]);
+                if travel == Travel::Walk {
+                    self.layer(4, y, &["#kbBBBb#", "nbBBBbBn", "#BgbBgb#", ".######"]);
+                } else {
+                    self.layer(5, y, &["BbkbbB", "BbbbbB", "BBBBBB"]);
+                }
                 let patch = match p.emblem {
                     0 => [".g.", "ggg", ".g."],
                     1 => ["w.w", "www", ".w."],
@@ -713,9 +734,12 @@ impl Canvas<16, 16> {
                 self.layer(9, y + 1, &["bgb", "BBB"]);
             }
             (Pose::Profile, 0) if travel == Travel::Walk => {
-                self.layer(10, y - 1, &[".##", "#kb#", "#bb#", "#BB#"]);
+                self.layer(10, y - 1, &[".###", "#kkb#", "#BgB#", "#bbBn", ".###"]);
             }
+            (Pose::Profile, 1) if travel == Travel::Walk => self.layer(9, y, &["B.#bb#", ".B#gb#", "..#BB#"]),
+            (Pose::Profile, 2) if travel == Travel::Walk => self.layer(9, y + 1, &["#bgb#", ".BBB"]),
             (Pose::Profile, _) => self.layer(10, 9, &[".##", "#bb#", "#BB#"]),
+            (Pose::Front, 0) if travel == Travel::Walk => self.layer(5, y, &["k....b", "b....B", "g....g"]),
             (Pose::Front, 0) => self.layer(5, y, &["b....b", "B....B"]),
             _ => {}
         }

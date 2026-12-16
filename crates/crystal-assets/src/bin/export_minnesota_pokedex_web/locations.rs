@@ -60,7 +60,6 @@ fn place(pack: &CompiledGamePack, map: &str) -> String {
         "MnDevilsKettle" => return "Devil's Kettle".into(),
         "MnTallTaleTrail" => return "Bemidji · Tall Tale Trail".into(),
         "MnFieldMargin" => return "Prairie Field Margin".into(),
-        "MnIcemythServicePassage" => return "State Fair Exhibition · Service Passage".into(),
         "MnInnerBasin" => return "Former Shores · Inner Basin".into(),
         "MnLayeredFen" => return "Bemidji · Layered Fen".into(),
         "MnVoyageursIce1F" => return "Voyageurs Ice Cavern · 1F".into(),
@@ -117,6 +116,64 @@ fn wild_note(map: &str, method: &str) -> &'static str {
         }
         _ => "",
     }
+}
+
+// Two independent discoveries on Route 16 feature the same species.
+fn discovery_note(species: &str, map: &str) -> String {
+    let lead = match (species, map) {
+        ("CASTOROCK", "MnR03Cave1F") => {
+            "Listen for the mill in River Pocket Cave on Route 3. Bring Strength and follow the \
+             paired grooves from the pool to the pillar and the branch on the dry bank."
+        }
+        ("VERGLOOM", "MnR08C00R00") => {
+            "Which birch walks? On Route 8 south of Bemidji, talk to the walker or inspect the \
+             fallen timber, footprint or moss. Any one clue reveals Vergloom by the peat pools."
+        }
+        ("BABEHEMOTH" | "BUNJANT", "MnTallTaleTrail") => {
+            let spot = if species == "BABEHEMOTH" {
+                "pool"
+            } else {
+                "old camp"
+            };
+            return format!(
+                "Ask the road crew on Tall Tale Trail in the Bemidji Northwoods about the flooded \
+                 road. Check the pipe, hoofprint and log pile. Report back, move the loose log and \
+                 tell the worker about the marks at camp. Look by the {spot}. Either encounter can \
+                 come first. Leave the trail and return if it retreats."
+            );
+        }
+        ("BARBELISK", "MnMississippiLowerWoodsC01R00") => {
+            "One boat left two wakes in the Lower Mississippi Woods. Check the artist's sketch \
+             and the foam. Look under the low pines from a canoe or while surfing, then tell the \
+             skipper and follow the bend to the wooded bay."
+        }
+        ("KENSIGARD", "MnFieldMargin") => {
+            "Who spared the seedlings? At the seed plots on eastern Route 16, inspect the bare \
+             soil, two stones and moving grooves. Tell the caretaker, then look north of the bare \
+             patch."
+        }
+        ("KENSIGARD", "MnInnerBasin") => {
+            "On western Route 16, take the south path to Former Shores. Compare all three shell \
+             rows with the surveyor. Turn each dial at least once to match the old waterlines, \
+             then pull the outlet lever."
+        }
+        ("MITWIST", "MnLayeredFen") => {
+            "Follow a lost mitten west from the Bemidji Northwoods into Layered Fen. Check the \
+             root, pool edge and low fir branch in any order, then look in the northern hollow."
+        }
+        ("KETTLURK", "MnDevilsKettle") => {
+            "After Kettlurk is free and the survey is restored, take the stairs on the cedar \
+             approach north of Grand Marais. Ask the ranger at Devil's Kettle about the returning \
+             leaves. Look in the pool by the twin falls."
+        }
+        ("VERDIGRIM", "MnBoundaryIntake") => {
+            "Ask the Boundary Waters dockhand about the howl. At the intake, stop the drill, \
+             close the sump outlet and open the clean bypass. Once the crew is clear, look for \
+             Verdigrim in the northeast cut."
+        }
+        _ => return "Requires the local discovery conditions.".into(),
+    };
+    format!("{lead} Leave the area and return if it retreats.")
 }
 
 fn add(
@@ -389,19 +446,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
                     species,
                     Location {
                         method: "Discovery".into(),
-                        note: match species {
-                            "CASTOROCK" => "Use Strength to enter the incisor gallery. Examine the old waterline grooves, worn pillar and fresh toothmarks. If it retreats after RUN or defeat, leave and reenter the cave to try again.",
-                            "VERGLOOM" => "Inspect the petrified timber, peat footprint and moss scrape in the ancient mire. Acknowledge all three observations to reveal Vergloom. Leave and return for another attempt after RUN or defeat.",
-                            "BABEHEMOTH" | "BUNJANT" => "Enter Tall Tale Trail through the Bemidji northwoods gate. Read the culvert, crescent hoofprints and windthrow stack, then compare them with the trail worker. Inspect the camp path and marked log, and report back to reveal both creatures. Each encounter is optional and independent; leave and reenter for another uncaught attempt.",
-                            "PEPIVERN" => "Investigate the lower Mississippi dock sketch and shoreline eddy, then observe the reed opening while using Surf. Compare all three observations with the dock operator and approach the sheltered inlet. Leave and reenter if the uncaught creature retreats.",
-                            "ICEMYTH" => "At the State Fair Exhibition Hall, speak to the attendant, delivery worker and visitor, and inspect the latch and meltwater tray. Return to the attendant, then inspect the empty case in the service passage. Leave and reenter for another uncaught attempt.",
-                            "KENSIGARD" => "Follow the prairie field margin and compare the marker soil, buried edge and shifting grooves. Locate the displaced marker and return to the caretaker. Revisit the margin for the optional encounter; leave and reenter to retry if uncaught.",
-                            "FLARKINDLE" => "Enter the layered fen from the Bemidji northwoods. Read the peat rib, pool and buried root observations, then compare them at the shelter. Follow the inner markers in order: old root, pool edge, living rib. The optional encounter remains retryable after leaving and reentering.",
-                            "STRANDRAK" => "Explore the three former-shore terraces off Route 16 and compare their marks with the surveyor. In the inner basin, operate all three dials: upper high, center middle, lower low. Use the outlet lever, then approach the creature. Leaving and reentering permits another uncaught attempt.",
-                            "KETTLURK" => "Follow the Devil's Kettle stairs from the Marais cedar approach after the intake release and acknowledged Boundary Waters restoration. The optional encounter remains available after refusal; leave and reenter after an uncaught retreat.",
-                            "VERDIGRIM" => "Investigate the Boundary Intake excavation and complete the separate drill, outlet and clean-bypass controls. Acknowledge the crew's clearance before approaching Verdigrim. Capture is optional and never required to restore the water; an uncaught encounter can be retried.",
-                            _ => "Requires the local discovery conditions.",
-                        }.into(),
+                        note: discovery_note(species, map),
                         ..base.clone()
                     },
                     u8::try_from(level)?,

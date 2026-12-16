@@ -9,11 +9,15 @@ mod current;
 mod friend;
 #[path = "northstar_journal_guidance.rs"]
 mod guidance;
+#[path = "northstar_journal_legends.rs"]
+mod legends;
 #[path = "northstar_journal_local.rs"]
 mod local;
+#[path = "northstar_journal_trails.rs"]
+mod trails;
 #[path = "northstar_journal_waters.rs"]
 mod waters;
-pub(super) use art::{fair_ticket, glyph, panorama};
+pub(super) use art::{glyph, panorama};
 
 use std::collections::BTreeSet;
 
@@ -30,6 +34,7 @@ pub(super) enum Section {
     Passport,
     Midway(afterglow::Game),
     Trail,
+    Trails(usize),
     Hint(usize),
     Evidence(usize),
     Photos(usize),
@@ -144,6 +149,10 @@ impl Entry {
         if let Section::Photos(index) = self.section {
             lines.push(format!("UP/DOWN PHOTOS  {}", self.photo_status(index)));
         }
+        if let Section::Trails(index) = self.section {
+            lines.push(format!("UP/DOWN LEAF {}/{}", index + 1, trails::PAGES));
+            lines.push(trails::tally(&self.marks));
+        }
         if matches!(self.section, Section::Waters(_)) {
             waters::append_camps(self, &mut lines);
         }
@@ -251,8 +260,11 @@ impl Section {
         match self {
             Self::Passport | Self::Waters(_) => Self::Trail,
             Self::Midway(_) => Self::Passport,
-            Self::Trail | Self::Hint(_) if friend::enabled(modpack) => Self::Photos(0),
-            Self::Trail | Self::Hint(_) | Self::Photos(_) => Self::Gyms,
+            Self::Trail | Self::Hint(_) if trails::enabled(modpack) => Self::Trails(0),
+            Self::Trail | Self::Hint(_) | Self::Trails(_) if friend::enabled(modpack) => {
+                Self::Photos(0)
+            }
+            Self::Trail | Self::Hint(_) | Self::Trails(_) | Self::Photos(_) => Self::Gyms,
             Self::Gyms => Self::Mail,
             Self::Mail if guidance::enabled(modpack) => Self::Evidence(0),
             Self::Mail | Self::Evidence(_) => Self::Detours(0),
@@ -282,6 +294,7 @@ impl Section {
         match self {
             Self::Evidence(index) => Some(Self::Evidence(wrap(index, guidance::CLUES.len()))),
             Self::Photos(index) => Some(Self::Photos(wrap(index, 7))),
+            Self::Trails(index) => Some(Self::Trails(wrap(index, trails::PAGES))),
             Self::Detours(offset) => {
                 Some(Self::Detours(wrap(offset, current::trip_count(modpack))))
             }
@@ -306,7 +319,8 @@ impl Section {
             }
             Self::Trail | Self::Hint(_) => Self::Detours(0),
             Self::Gyms if friend::enabled(modpack) => Self::Photos(0),
-            Self::Gyms | Self::Photos(_) => Self::Trail,
+            Self::Gyms | Self::Photos(_) if trails::enabled(modpack) => Self::Trails(0),
+            Self::Gyms | Self::Photos(_) | Self::Trails(_) => Self::Trail,
             Self::Mail => Self::Gyms,
             Self::Detours(_) if guidance::enabled(modpack) => Self::Evidence(0),
             Self::Detours(_) | Self::Evidence(_) => Self::Mail,
@@ -320,6 +334,7 @@ impl Section {
             Self::Waters(_) => "BOUNDARY WATERS",
             Self::Midway(_) => "MIDWAY GAMES",
             Self::Trail | Self::Hint(_) => "FIELD NOTES",
+            Self::Trails(_) => "TRAILS",
             Self::Evidence(_) => "ICE EVIDENCE",
             Self::Photos(_) => "JOSIE",
             Self::Gyms => "GYM CIRCUIT",
@@ -377,6 +392,7 @@ impl Section {
             Self::Trail | Self::Hint(_) => local::entry(snapshot)
                 .unwrap_or_else(|| field_notes(flags, badges, &snapshot.boot.modpack_id)),
             Self::Photos(index) => friend::page(flags, index),
+            Self::Trails(index) => trails::page(flags, index),
             Self::Waters(index) => waters::entry(snapshot, index),
             Self::Gyms => gym_circuit(flags, badges, &snapshot.boot.modpack_id),
             Self::Mail => mail(flags),
@@ -1558,7 +1574,7 @@ const TRIPS: &[Trip] = &[
         destination: Town("BEMIDJI"),
         view: Pines,
         title: "TALL TALES",
-        flag: Some("EVENT_MN_TALL_TALE_OX_REVEALED"),
+        flag: Some(legends::PAIR),
         clues: [
             "IN BEMIDJI'S NORTHWOODS",
             "FIND THE ROAD WORKER.",
@@ -1594,7 +1610,7 @@ const TRIPS: &[Trip] = &[
         destination: Town("GRAND MARAIS"),
         view: Harbor,
         title: "DEVIL'S KETTLE",
-        flag: Some("EVENT_MN_DEVILS_KETTLE_CAUGHT"),
+        flag: Some(legends::KETTLE),
         clues: [
             "AFTER THE RESCUE, GO",
             "NORTH OF GRAND MARAIS.",
@@ -1610,6 +1626,12 @@ impl Trip {
             return current::trip(index - TRIPS.len(), flags, pack);
         };
         match trip.flag {
+            Some(legends::PAIR) if legends::enabled(pack) => {
+                trip.clues = legends::tall_tales(flags);
+            }
+            Some(legends::KETTLE) if legends::enabled(pack) => {
+                trip.clues = legends::falls(flags);
+            }
             Some("EVENT_MN_MOTHLIGHT_CAKE_REWARD") if trip.completed(flags, pack) => {
                 trip.clues = [
                     "MARNIE HAS HER CAKE.",
@@ -1628,7 +1650,7 @@ impl Trip {
                     "MOTHLIGHT LODGE.",
                 ];
             }
-            Some("EVENT_MN_DEVILS_KETTLE_CAUGHT") if trip.completed(flags, pack) => {
+            Some(legends::KETTLE) if trip.completed(flags, pack) => {
                 trip.clues = [
                     "YOU CAUGHT KETTLURK AT",
                     "DEVIL'S KETTLE. THE POOL",
@@ -1801,7 +1823,8 @@ mod tests {
             "EVENT_MN_BICYCLE_RECEIVED".to_owned(),
         ]);
         let beacon = format!("{CURRENT}+{BEACON}");
-        for pack in ["", CURRENT, beacon.as_str()] {
+        let trails = format!("{beacon}+{}", crystal_assets::northstar_friend::TRAILS);
+        for pack in ["", CURRENT, beacon.as_str(), trails.as_str()] {
             let total = current::trip_count(pack);
             let pages = total.div_ceil(TRIPS_PER_PAGE);
             let mut index = Section::TripIndex {
@@ -1837,6 +1860,60 @@ mod tests {
             }
             assert_eq!(names.len(), total);
         }
+    }
+
+    #[test]
+    fn trail_rumors_follow_discoveries_and_independent_catches() {
+        let pack = format!(
+            "{CURRENT}+{BEACON}+{}",
+            crystal_assets::northstar_friend::TRAILS
+        );
+        let mut flags = BTreeSet::new();
+        let card = |map: &str, flags: &BTreeSet<String>| {
+            // Reopen the same card from the index even after it is marked done.
+            let index = current::nearby_trip(&pack, map, &BTreeSet::new()).expect("local rumor");
+            let total = current::trip_count(&pack);
+            let start = super::recommended_trip(flags, &[false; 8], &pack);
+            let offset = (index + total - start) % total;
+            let page = detours(flags, &[false; 8], offset, &pack);
+            native(&page);
+            page.body.join(" ")
+        };
+        let trail = "MnTallTaleTrail";
+        assert!(!card(trail, &flags).contains("BUNJANT"));
+        flags.insert("EVENT_MN_TALL_TALE_LOG_ACCOUNT_READ".into());
+        assert!(card(trail, &flags).contains("ROAD WORKER"));
+        flags.insert(super::legends::PAIR.into());
+        assert!(card(trail, &flags).contains("BY THE POOL"));
+        assert!(card(trail, &flags).contains("OLD CAMP"));
+        for (caught, remaining) in [("BUNJANT", "BY THE POOL"), ("BABEHEMOTH", "OLD CAMP")] {
+            let mut visit = flags.clone();
+            visit.insert(format!("EVENT_MN_TALL_TALE_{caught}_CAUGHT"));
+            let text = card(trail, &visit);
+            assert!(text.contains(&format!("{caught} CAUGHT")));
+            assert!(text.contains(remaining));
+        }
+
+        let mire = "MnR08C00R00";
+        assert!(!card(mire, &flags).contains("VERGLOOM"));
+        flags.insert("EVENT_MN_ANCIENT_MIRE_TRACKS_READ".into());
+        assert!(card(mire, &flags).contains("VERGLOOM"));
+        let intake = "MnBoundaryIntake";
+        assert!(!card(intake, &flags).contains("VERDIGRIM"));
+        flags.insert("EVENT_MN_VERDIGRIM_EXPOSED".into());
+        assert!(card(intake, &flags).contains("CREW"));
+        flags.insert("EVENT_MN_VERDIGRIM_CONTAINED".into());
+        assert!(card(intake, &flags).contains("NORTHEAST CUT"));
+
+        let falls = "MnDevilsKettle";
+        let rescue = ["EVENT_MN_KETTLURK_RELEASED", "EVENT_MN_SURVEY_RESTORED"];
+        for flag in rescue {
+            let mut partial = flags.clone();
+            partial.insert(flag.into());
+            assert!(!card(falls, &partial).contains("KETTLURK"));
+        }
+        flags.extend(rescue.map(str::to_owned));
+        assert!(card(falls, &flags).contains("STAY WILD"));
     }
 
     #[test]

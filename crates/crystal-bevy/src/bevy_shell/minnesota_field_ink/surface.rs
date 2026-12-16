@@ -3,7 +3,8 @@ use super::super::{
     CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X, CLASSIC_SCROLL_TILES_Y, building_pixels,
     tileset_collision_tokens,
 };
-use super::{countryside, landscape::variation};
+use super::landscape::variation;
+use super::{countryside, scenery, wildlife};
 use crate::{RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot};
 
 const WIDTH: i32 = CLASSIC_SCROLL_TILES_X as i32 * 8;
@@ -22,6 +23,7 @@ pub(in crate::bevy_shell) struct Surface {
     night: bool,
     map: String,
     town: building_pixels::Nightlife,
+    pub(in crate::bevy_shell) scenery: scenery::Scenery,
     drops: Vec<Drop>,
     underlay: Vec<(usize, [u8; 3])>,
 }
@@ -42,7 +44,7 @@ impl Surface {
         let stride = usize::from(map.attributes.width);
         if stride == 0
             || !map.map_name.starts_with("Mn")
-            || !matches!(environment, Some("TOWN" | "ROUTE"))
+            || !matches!(environment, Some("TOWN" | "ROUTE" | "FOREST" | "WATER"))
         {
             return Self::default();
         }
@@ -81,18 +83,20 @@ impl Surface {
             origin: [left, top],
             night,
             map: map.map_name.clone(),
+            scenery: scenery::Scenery::default(),
             town: buildings.nightlife(night),
             drops,
             underlay: Vec::new(),
         }
     }
 
-    pub(super) fn outdoors(&self) -> bool {
+    pub(in crate::bevy_shell) fn outdoors(&self) -> bool {
         !self.map.is_empty()
     }
 
     pub(super) fn active(&self, rain: u8) -> bool {
         self.town.active()
+            || self.scenery.active()
             || countryside::active(&self.map, self.night)
             || !self.underlay.is_empty()
             || self.outdoors() && rain != 0
@@ -104,7 +108,14 @@ impl Surface {
         }
     }
 
-    pub(super) fn paint(&mut self, data: &mut [u8], tick: usize, rain: u8) {
+    pub(super) fn paint(
+        &mut self,
+        data: &mut [u8],
+        tick: usize,
+        rain: u8,
+        album: &mut wildlife::Album,
+        shell: &super::super::BevyRuntimeShell,
+    ) {
         let [left, top] = self.origin;
         let mut put = |x: i32, y: i32, ink: u32, alpha: u8| {
             let (x, y) = (x - left, y - top);
@@ -125,6 +136,7 @@ impl Surface {
         };
         self.town.paint(self.origin, tick, &mut put);
         countryside::paint(&self.map, self.origin, self.night, tick, &mut put);
+        self.scenery.paint(tick, rain, album, shell, &mut put);
         if rain == 0 {
             return;
         }

@@ -1,10 +1,14 @@
 //! Minnesota's classic outdoor artwork. Animated frames and clipped priority
 //! masks always come from the pack, including in the seasonal landscapes.
 
+mod bridges;
+mod canopy;
+mod cascade;
 mod cave_mouth;
 mod countryside;
 mod crossing;
 mod dockyard;
+mod fishing;
 mod grove;
 mod harbor;
 mod lake;
@@ -12,13 +16,18 @@ mod landscape;
 mod motion;
 mod pier;
 mod prairie;
+mod scenery;
 mod ship;
 mod surface;
+mod understory;
+mod wildlife;
 mod winter;
 
 use std::borrow::Cow;
 
 pub(super) use harbor::HarborView;
+pub(super) use bridges::Crossings;
+pub(super) use canopy::Canopy;
 pub(super) use motion::{Motion, animate};
 pub(super) use surface::Surface;
 
@@ -214,6 +223,35 @@ fn winter_palette(pattern: Pattern, source: Palette) -> Option<Palette> {
         GREEN => Some([[165, 222, 173], [99, 181, 132], [41, 115, 99], [24, 66, 74]]),
         _ => None,
     }
+}
+
+/// Use the same authored glyphs and winter/thaw boundary as the ground art.
+/// The actor layer caches this table while the player stays on the map.
+pub(super) fn track_surfaces(
+    bank: &str,
+    time: &str,
+    tiles: &[BattleTransitionTile],
+) -> Vec<Option<super::field_life::ground::Track>> {
+    use super::field_life::ground::Track;
+    use landscape::Surface;
+
+    if seasonal_palette::is_winter(bank) {
+        return winter::surfaces(bank, time, tiles)
+            .into_iter()
+            .map(|kind| matches!(kind, Surface::Snow | Surface::Trail).then_some(Track::Snow))
+            .collect();
+    }
+    tiles.iter().enumerate().map(|(glyph, tile)| {
+        if bank == "mn_prairie_kanto" {
+            match prairie::surface(glyph, tile) {
+                Surface::Soil => return Some(Track::Mud),
+                Surface::Road => return Some(Track::Sand),
+                _ => {}
+            }
+        }
+        matches!(pattern(bank, &[], glyph, tile), Pattern::Trail | Pattern::Gravel)
+            .then_some(Track::Sand)
+    }).collect()
 }
 
 fn outdoors(map: &str, environment: Option<&str>) -> bool {

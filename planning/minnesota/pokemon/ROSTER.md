@@ -1,11 +1,19 @@
-# Minnesota 313 source roster
+# Minnesota source roster
 
-Current authoring: **201 active species**. See the [corrected recount](RECOUNT-20261102.md) and [revision queue](REVISION-TASKS.md) (27 open tasks). Earlier counts below are historical.
+The [curated roster](roster-curation.json) contains **225 active species in
+99 families**. The five [legendary encounters](acquisition-v01/legendary-completion.md)
+feature Babehemoth, Kettlurk, Verdigrim, Bunjant and Vergloom. No mythical
+families are active. The mosquito line is a separate pseudo-legendary family.
+
+## Historical source catalog
 
 
 Historical Fairy baseline `20261027-northwoods-10` is published and verified: thirteen regional Fairies, all 220 active species, five Fairy attacks plus Poison Jab, and all 1,926 public exact-byte checks passed. [The verified rules and build](../../../docs/northwoods-fairy.md) describe the local v2 pack and completed battle/animation checks.
 
-The current curated roster has **223 active species across 101 families: 40 three-stage families, 42 two-stage families and 19 single-stage species**. It retains six legendaries, two mythicals and the three-stage mosquito pseudo-legendary at the end. The source catalog below also retains retired families and proposals; source IDs are stable and differ from the densely repacked active Pokédex numbers. `roster-curation.json` determines what is active.
+The source catalog below retains retired families and proposals. Stable source
+IDs differ from the densely repacked active Pokédex numbers. See the earlier
+[recount](RECOUNT-20261102.md) and [revision queue](REVISION-TASKS.md) for the
+history of the selection.
 
 LINE087 is restored in current authoring as pure-Psychic Jotlet → Memofold → Recallisk, a one → three → seven sticky-note keeper. Stable source IDs 186–188 and app LINE087 remain; no other family is cut. Its six native views, final 474-species/270-move pack and candidate 13 web integration are verified; all three production tests pass and release 13 is published, with 2,038 exact public-byte plus six status checks passing. Published release12 retains the prior 220-species snapshot.
 

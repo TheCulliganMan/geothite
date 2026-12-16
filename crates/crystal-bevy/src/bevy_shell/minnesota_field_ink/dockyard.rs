@@ -118,15 +118,16 @@ impl<F: FnMut(i32, i32, u32, u8)> Yard<F> {
     }
 }
 
-pub(super) fn pier(t: Option<usize>, tick: usize, put: impl FnMut(i32, i32, u32, u8)) {
+pub(super) fn pier(t: Option<usize>, tick: usize, floating: bool, put: impl FnMut(i32, i32, u32, u8)) {
+    let inset = if floating { 16 } else { 0 };
     let mut p = Yard {
-        x: 46 * 16,
-        y: 64 * 16,
+        x: 46 * 16 + inset,
+        y: 64 * 16 - inset,
         pen: put,
     };
     let time = t.unwrap_or(0);
     let unloading = (144..224).contains(&time);
-    // The concrete crane pad sits on the non-walkable western tip.
+    // Keep the pad inside the western tip of either pier footprint.
     p.block(0, 19, 16, 6, LINE);
     p.block(1, 20, 14, 3, STEEL);
     for dx in [1, 10] {
@@ -158,7 +159,7 @@ pub(super) fn pier(t: Option<usize>, tick: usize, put: impl FnMut(i32, i32, u32,
     p.block(6, -28, 2, 2, if tick % 16 < 4 { LIGHT } else { RED });
 
     let crew = (95..259).contains(&time);
-    p.worker(21, 22, crew && !unloading, tick, false);
+    p.worker(if floating { 7 } else { 21 }, 22, crew && !unloading, tick, false);
     // The foreman steps outside the path of the sling before it moves.
     let walk = if (122..246).contains(&time) {
         (time - 122).min(246 - time).min(20) as i32 / 2
@@ -166,14 +167,15 @@ pub(super) fn pier(t: Option<usize>, tick: usize, put: impl FnMut(i32, i32, u32,
         0
     };
     let step = i32::from((1..10).contains(&walk) && tick % 4 < 2);
-    p.worker(47 + walk, 26 - step, unloading, tick + 11, true);
+    let foreman = if floating { 24 + walk / 4 } else { 47 + walk };
+    p.worker(foreman, 26 - step, unloading, tick + 11, true);
 
     // Sling picks a crate, raises it to clear the rail, travels across
     // the hatch, lowers the load and returns empty on the same cable.
     let s = time.clamp(144, 224) as i32 - 144;
-    let x = 33 + (s - 12).clamp(0, 10) - (s - 60).clamp(0, 10);
-    let y = 24 - 19 * s.min(12) / 12 + 39 * (s - 22).clamp(0, 16) / 16
-        - 39 * (s - 44).clamp(0, 16) / 16
+    let x = 33 - inset + (s - 12).clamp(0, 10) - (s - 60).clamp(0, 10);
+    let y = 24 - 19 * s.min(12) / 12 + (39 + inset) * (s - 22).clamp(0, 16) / 16
+        - (39 + inset) * (s - 44).clamp(0, 16) / 16
         + 19 * (s - 70).clamp(0, 10) / 10;
     for dx in [-2, 2] {
         p.block(x + dx, -13, 1, y + 3, LINE);
@@ -187,18 +189,31 @@ pub(super) fn pier(t: Option<usize>, tick: usize, put: impl FnMut(i32, i32, u32,
         p.crate_at(x, y);
     }
     if (43..80).contains(&s) {
-        p.crate_at(43, 44);
+        p.crate_at(43 - inset, 44 + inset);
     }
     if s >= 62 {
-        p.crate_at(33, 24);
+        p.crate_at(33 - inset, 24);
     }
 }
 
-pub(super) fn bridge(t: usize, tick: usize, put: impl FnMut(i32, i32, u32, u8)) {
-    let phase = t.min(304usize.saturating_sub(t));
-    if phase < 47 {
-        return;
+// The water exposed by the rising truss belongs behind the vessel. Roll
+// away the near beam under the fixed pedestrian gallery without recoloring it.
+pub(super) fn channel(h: i32, tick: usize, mut put: impl FnMut(i32, i32, u32, u8)) {
+    for u in 18..110 {
+        for v in 0..h.min(16) {
+            let phase = (u + v / 2 + (tick % 21) as i32) % 21;
+            let ink = match (v, phase) {
+                (2 | 7 | 12, 0..=6) => 0x5ca5bb,
+                (0..=4, _) => 0x173657,
+                _ => 0x256089,
+            };
+            put(64 * 16 + u, 51 * 16 - v - 1, ink, 255);
+            put(64 * 16 + u, 54 * 16 - v - 1, ink, 255);
+        }
     }
+}
+
+pub(super) fn bridge(h: i32, tick: usize, put: impl FnMut(i32, i32, u32, u8)) {
     let mut p = Yard {
         x: 64 * 16,
         y: 50 * 16,
@@ -206,8 +221,9 @@ pub(super) fn bridge(t: usize, tick: usize, put: impl FnMut(i32, i32, u32, u8)) 
     };
     // Raise the channel-side truss and operator's house as a unit. The
     // two walkable courses and their pedestrian rail remain unobscured.
-    let h = ((phase as i32 - 47) * 23 / 36).min(23);
-    p.block(18, 0, 92, 16, 0x285573);
+    if h < 16 {
+        p.block(18, 0, 92, 16 - h, 0x285573);
+    }
     for x in [8, 118] {
         p.block(x - 4, -29, 10, 31, LINE);
         p.block(x - 3, -28, 8, 29, STEEL);
@@ -225,6 +241,23 @@ pub(super) fn bridge(t: usize, tick: usize, put: impl FnMut(i32, i32, u32, u8)) 
         p.block(x - 4, -25 + h, 10, 4, RED);
         p.block(x - 4, -24 + h, 10, 1, GOLD);
         p.block(x, -32, 2, 2, if tick % 8 < 4 { LIGHT } else { RED });
+        // Counterweight rope and sheave move in opposite directions.
+        p.block(x, -28, 1, 2 + h, LINE);
+        for dy in -3_i32..=3 {
+            for dx in -3_i32..=3 {
+                let r = dx * dx + dy * dy;
+                if r <= 10 {
+                    let spoke = match h / 2 % 4 {
+                        0 => dx == 0,
+                        1 => dy == dx,
+                        2 => dy == 0,
+                        _ => dy == -dx,
+                    };
+                    let ink = if r >= 7 { LINE } else if spoke { GOLD } else { STEEL };
+                    p.block(x + dx, -27 + dy, 1, 1, ink);
+                }
+            }
+        }
     }
     for x in (16..112).step_by(16) {
         for dx in 0..16 {

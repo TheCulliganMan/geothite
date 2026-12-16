@@ -1,7 +1,10 @@
 //! Layers for the regional 16×16 cast. All poses keep the eyes, feet and
 //! carried gear registered to the same anchors as the original walking art.
 
-use super::{Canvas, Design, Facing, Hair, Hat, Mark, walking};
+mod chores;
+mod locals;
+
+use super::{Canvas, Design, Facing, Hair, Hat, Mark, duty, walking};
 
 /// Additional outerwear for the current outdoor conditions.
 #[derive(Clone, Copy, Default, Eq, Hash, PartialEq)]
@@ -19,13 +22,53 @@ pub enum Gesture {
     Blink,
     Reach,
     Hold,
+    /// Move a straw broom from the hip to the outside of the foot.
+    Sweep(u8),
+    /// Raise the can, tip the spout, and let the last drops fall.
+    Water(u8),
+    /// Lift, flex and lower the rod.
+    Reel(u8),
+    /// Raise, use or lower a piece of the uniformed worker's equipment.
+    Duty(u8),
+    /// Handle an object specific to a resident's occupation.
+    Local(u8),
+}
+
+// One short action with a longer rest between repeats. The prop reaches
+// the hands before the moving detail (steam, page turn, glint) appears.
+fn work_phase(tick: u64) -> Option<u8> {
+    match tick {
+        0..=2 | 16..=18 => Some(0),
+        3..=6 | 12..=15 => Some(1),
+        7..=11 => Some(2),
+        _ => None,
+    }
 }
 
 impl Design {
     /// Select an idle drawing for this actor at a staggered tenth of a second.
     pub fn gesture(&self, facing: Facing, tick: u64) -> Gesture {
+        if self.source.starts_with("mn_duty_") {
+            let period = if self.source.ends_with("_b") { 91 } else { 79 };
+            if let Some(phase) = work_phase(tick % period) {
+                return Gesture::Duty(phase);
+            }
+        } else if locals::active(self)
+            && let Some(phase) = work_phase(tick % 71)
+        {
+            return Gesture::Local(phase);
+        }
         let period = match self.source {
-            "mn_resident_fisher" | "mn_portrait_fisher" | "mn_resident_fishing_guru" => Some(51),
+            "mn_resident_fisher" | "mn_portrait_fisher" | "mn_resident_fishing_guru"
+            | "mn_local_angler" | "mn_local_fly_fisher" => {
+                match tick % 51 {
+                    0..=2 | 17..=19 => return Gesture::Reel(0),
+                    3..=5 | 14..=16 => return Gesture::Reel(1),
+                    6..=8 | 11..=13 => return Gesture::Reel(2),
+                    9..=10 => return Gesture::Reel(3),
+                    _ => None,
+                }
+            }
             "mn_resident_clerk" | "mn_resident_receptionist" | "mn_resident_nurse" => Some(43),
             "mn_portrait_scientist" | "mn_resident_scientist" => Some(62),
             "mn_rival_reed" | "mn_trail_photographer" => Some(59),
@@ -40,9 +83,8 @@ impl Design {
                 _ => {}
             }
         }
-        if tick % 39 == 31
+        if matches!(tick % 133, 31 | 74 | 77 | 117)
             && facing != Facing::Back
-            && self.mark != Mark::Spectacles
             && !matches!(
                 self.source,
                 "mn_resident_nurse" | "mn_resident_twin" | "mn_portrait_juggler"
@@ -69,7 +111,13 @@ impl Design {
             Gesture::Blink => {
                 let eyes = 6 + usize::from(self.small_frame());
                 let beard = matches!(self.mark, Mark::Beard | Mark::Mustache | Mark::Case);
-                if facing == Facing::Front {
+                if self.mark == Mark::Spectacles {
+                    if facing == Facing::Front {
+                        art.layer(5, eyes, &["wm..mw", "nn..nn"]);
+                    } else if facing == Facing::Profile {
+                        art.layer(5, eyes, &["wm", "nn"]);
+                    }
+                } else if facing == Facing::Front {
                     let cheeks = if beard { "..s..s.." } else { "sss..sss" };
                     art.layer(4, eyes, &["lssssssS", "s##ss##s", cheeks]);
                 } else if facing == Facing::Profile {
@@ -79,6 +127,11 @@ impl Design {
             Gesture::Reach | Gesture::Hold => {
                 activity(&mut art, self, facing, gesture == Gesture::Hold);
             }
+            Gesture::Sweep(stroke) => chores::sweep(&mut art, facing, stroke),
+            Gesture::Water(tilt) => chores::water(&mut art, facing, tilt),
+            Gesture::Reel(lift) => chores::fish(&mut art, facing, lift),
+            Gesture::Duty(phase) => duty::gesture(&mut art, self, facing, phase),
+            Gesture::Local(phase) => locals::gesture(&mut art, self, facing, phase),
             Gesture::Rest => {}
         }
         let inks = walking::palette(self, skin);
@@ -157,6 +210,16 @@ fn clothing(art: &mut Canvas, d: &Design, facing: Facing, outerwear: Outerwear) 
             }
         }
         Outerwear::Snow => {
+            // Quilted shoulder seams, a shearling collar and insulated
+            // cuffs. Leave the centre of the back free for carried gear.
+            if side {
+                art.layer(4, 10, &["#wvvcC", "#vcCc#", "#CCvC#", ".#aA#"]);
+            } else {
+                art.layer(1, 10, &[".#wv......vq#.", "#vvc......ccC#", "#cCC......CcC#", ".#aA......aA#"]);
+                if !back {
+                    art.layer(6, 11, &["vggC", "cCCc", "CggC"]);
+                }
+            }
             if hood {
                 if side {
                     art.layer(7, 3 + y, &["..a", "..a", ".##", "#ta#", "#aA#", ".##"]);
@@ -223,29 +286,6 @@ fn activity(art: &mut Canvas, d: &Design, facing: Facing, high: bool) {
             art.layer(x, y, &[".##a#", "#cswgls#", ".#CaCs#", "..###"]);
             if high {
                 art.layer(x + 3, y, &["t", "m"]);
-            }
-        }
-        "mn_resident_fisher" | "mn_portrait_fisher" | "mn_resident_fishing_guru" => {
-            // The reel stays in the hand as the bamboo tip bends and lifts.
-            if side {
-                let rod = if high {
-                    ["g", "e", ".e", ".e", "..e", "..e", "...e", "...e"]
-                } else {
-                    [".", ".", ".", ".", "g", ".e", "..e", "...e"]
-                };
-                art.layer(0, 3, &rod);
-                art.layer(2, 11, &["#gs#", ".#ss#"]);
-            } else {
-                let rod: &[usize] = if high {
-                    &[0, 1, 1, 2, 2, 2, 2, 1]
-                } else {
-                    &[0, 1, 2, 2, 2]
-                };
-                for (rise, &offset) in rod.iter().enumerate() {
-                    let x = if back { 2 - offset } else { 13 + offset };
-                    art.0[10 - rise][x] = if rise + 1 == rod.len() { b'g' } else { b'e' };
-                }
-                art.layer(if back { 1 } else { 11 }, 11, &["#gs#", "#ls#"]);
             }
         }
         "mn_resident_clerk" | "mn_resident_receptionist" => {

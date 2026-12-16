@@ -12,6 +12,11 @@ use flate2::write::ZlibEncoder;
 use flate2::{Compression, Crc};
 use serde::Deserialize;
 
+#[path = "minnesota_bitplanes.rs"]
+mod tiles;
+
+pub(crate) use tiles::bitplanes;
+
 #[derive(Debug, Deserialize)]
 pub struct MinnesotaPixelSource {
     pub schema_version: u16,
@@ -262,25 +267,6 @@ impl MinnesotaPixelFrame {
         );
         Ok(pixels)
     }
-}
-
-pub(crate) fn bitplanes(pixels: &[u8], width: usize, height: usize) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(width * height / 4);
-    for tile_y in 0..height / 8 {
-        for tile_x in 0..width / 8 {
-            for y in 0..8 {
-                let mut lo = 0;
-                let mut hi = 0;
-                for x in 0..8 {
-                    let value = pixels[(tile_y * 8 + y) * width + tile_x * 8 + x];
-                    lo |= (value & 1) << (7 - x);
-                    hi |= ((value >> 1) & 1) << (7 - x);
-                }
-                bytes.extend([lo, hi]);
-            }
-        }
-    }
-    bytes
 }
 
 pub(crate) fn colored(indices: &[u8], palette: [u16; 4]) -> Vec<[u8; 3]> {

@@ -238,6 +238,12 @@ passenger service is published. Rail grants no badge, adjacent-city visit or
 quest completion. See the [transit records](transit/README.md) for versioned
 implementation details.
 
+The Journal's Side Trips index follows [all five legends](pokemon/acquisition-v01/legendary-completion.md).
+Start with the Route 8 warden, the Bemidji Heritage House logger, the Boundary
+Waters dockhand and the walker on the cedar approach north of Grand Marais.
+These conversations are optional. On Route 8, speaking to the birch walker
+or inspecting a single track reveals Vergloom.
+
 In the Bemidji Northwoods the Tall Tale gate leads to the road worker. Inspect the pipe, the pool print and the fallen wood in any order, then report back. The separate trunk across the camp path can be shifted from either end. Bringing the marked-log account to the worker reveals Babehemoth and Bunjant independently. Choosing to battle either is optional. [Tall Tale Trail](revisions/trail-discoveries-v01/tall-tale.md)
 
 In Duluth, the Ore Warehouse tally keeper and the Union Hall host can be visited in either order. The upstairs recorder enters Alma Lind and her coworkers in the open crew book as soon as the list is delivered. The player can read the names immediately and return for the Ether if their Pack is full. [Union Hall, the clinic and the Harbor Gym](revisions/return-visits-v01/README.md)

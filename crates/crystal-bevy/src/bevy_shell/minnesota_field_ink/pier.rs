@@ -140,7 +140,7 @@ impl Pier<'_> {
     }
 }
 
-pub(super) fn draw(left: i32, top: i32, night: bool, data: &mut [u8]) {
+pub(super) fn draw(left: i32, top: i32, night: bool, floating: bool, data: &mut [u8]) {
     for (x, y) in [(46, 60), (52, 72), (68, 78)] {
         let u = x * 16 - left;
         let v = y * 16 - top;
@@ -157,7 +157,23 @@ pub(super) fn draw(left: i32, top: i32, night: bool, data: &mut [u8]) {
             night,
             data,
         };
-        if y == 60 {
+        if floating {
+            // On the water-backed pontoons the outer ring is Surf water.
+            // Preserve those native banks and keep all boarding faces clear.
+            if y == 60 {
+                pier.boards(16, 16, 32, 64);
+                for x in [20, 44] {
+                    pier.post(x, 73);
+                }
+            } else {
+                pier.boards(16, 16, 64, 64);
+                for x in [21, 74] {
+                    pier.post(x, 22);
+                    pier.post(x, 73);
+                }
+                pier.ring(31, 22);
+            }
+        } else if y == 60 {
             pier.head();
         } else {
             pier.deck(x == 68);

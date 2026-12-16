@@ -7,12 +7,108 @@ use std::collections::HashMap;
 
 use anyhow::{Context, Result};
 use bevy::asset::{AssetId, Assets};
-use bevy::prelude::{Component, Image, Local, Query, Res, ResMut, Sprite, Time, With};
+use bevy::prelude::{
+    Commands, Component, Handle, Image, Local, Query, Res, ResMut, Sprite, Time, Transform, With,
+};
 use crystal_assets::AssetRoot;
+use crystal_core::models::Pokemon;
 use image::RgbaImage;
 
 use super::northstar_volume::Model;
-use super::{PokemonSpriteSide, RenderedTilesetArt, SpriteFrame, VisiblePcPokemonInfo};
+use super::{
+    BevyRuntimeShell, FieldCommandMarker, PLAYFIELD_LEFT, PLAYFIELD_TOP, PokemonSpriteSide,
+    RenderedTilesetArt, SOURCE_TILE_SIZE, SpriteFrame, TILE_SIZE, VisiblePcPokemonInfo,
+    northstar_opening, stats_mon_uses_menu_animation,
+};
+
+/// LCD frame duration and selected-row lift for a party member.
+pub(super) fn cadence(mon: &Pokemon) -> (u64, f32) {
+    let max_hp = u32::from(mon.max_hp.max(1));
+    let hp = u32::from(mon.hp);
+    if hp * 2 >= max_hp {
+        (8, 2.)
+    } else if hp * 100 >= max_hp * 21 {
+        (72, 1.)
+    } else {
+        (136, 0.)
+    }
+}
+
+/// A small, independently animated sprite over a retained menu page.
+#[derive(Component)]
+pub(super) struct Walker {
+    poses: [Handle<Image>; 2],
+    duration: u64,
+}
+
+impl Walker {
+    pub(super) fn new(mon: &Pokemon, frames: &[SpriteFrame; 2]) -> Option<Self> {
+        if !stats_mon_uses_menu_animation(mon) {
+            return None;
+        }
+        let hp = u32::from(mon.hp);
+        let max = u32::from(mon.max_hp.max(1));
+        // Slow tired partners down without making the list look frozen.
+        let duration = if hp * 2 >= max {
+            8
+        } else if hp * 100 >= max * 21 {
+            12
+        } else {
+            16
+        };
+        Some(Self {
+            poses: frames.each_ref().map(|frame| frame.handle.clone()),
+            duration,
+        })
+    }
+
+    pub(super) fn phase(&self, tick: u64) -> usize {
+        ((tick / self.duration) & 1) as usize
+    }
+}
+
+pub(super) fn spawn_walker(
+    commands: &mut Commands,
+    mon: &Pokemon,
+    frames: &[SpriteFrame; 2],
+    [left, top]: [usize; 2],
+    z: f32,
+) {
+    let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
+    let mut entity = commands.spawn((
+        Sprite {
+            image: frames[0].handle.clone(),
+            custom_size: Some(frames[0].size),
+            ..Default::default()
+        },
+        Transform::from_xyz(
+            PLAYFIELD_LEFT + (left + 8) as f32 * scale,
+            PLAYFIELD_TOP - (top + 8) as f32 * scale,
+            z,
+        ),
+        FieldCommandMarker,
+    ));
+    if let Some(walker) = Walker::new(mon, frames) {
+        entity.insert(walker);
+    }
+}
+
+pub(super) fn walk(shell: Res<BevyRuntimeShell>, mut walkers: Query<(&Walker, &mut Sprite)>) {
+    if walkers.is_empty() {
+        return;
+    }
+    let tick = if northstar_opening::prefers_reduced_motion() {
+        0
+    } else {
+        shell.lcd_animation_frame
+    };
+    for (walker, mut sprite) in &mut walkers {
+        let pose = &walker.poses[walker.phase(tick)];
+        if sprite.image != *pose {
+            sprite.image.clone_from(pose);
+        }
+    }
+}
 
 /// A full-size portrait that is independent of a scripted animation.
 #[derive(Component)]

@@ -1,4 +1,4 @@
-//! Floor details on the final native background, below sprites and overhangs.
+//! Local details on the final native background, below sprites and overhangs.
 
 use crystal_render_api::minnesota_places;
 
@@ -10,11 +10,13 @@ use super::{
 
 #[cfg(test)]
 mod coverage;
+pub(super) mod legends;
+mod residences;
 
 const COLUMNS: usize = CLASSIC_SCROLL_TILES_X as usize;
 const ROWS: usize = CLASSIC_SCROLL_TILES_Y as usize;
 
-fn pigment(rgb: [u8; 3], time: &str) -> [u8; 3] {
+pub(super) fn pigment(rgb: [u8; 3], time: &str) -> [u8; 3] {
     let gain: [u16; 3] = match time {
         "nite" => [119, 146, 195],
         "morn" => [250, 229, 203],
@@ -23,7 +25,7 @@ fn pigment(rgb: [u8; 3], time: &str) -> [u8; 3] {
     std::array::from_fn(|i| ((u16::from(rgb[i]) * gain[i] + 127) / 255) as u8)
 }
 
-fn paint_tile(
+pub(super) fn paint_tile(
     data: &mut [u8],
     slot: usize,
     tile: &mut BattleTransitionTile,
@@ -80,6 +82,7 @@ pub(super) fn paint(
         {
             continue;
         }
+        residences::paint(source, col, row, data, tiles);
         let cave =
             cave_pixels::Style::room(&source.map.map_name, &source.map.attributes.tileset_name);
         minnesota_places::draw(&source.map.map_name, &mut |print| {

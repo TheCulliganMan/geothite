@@ -1,6 +1,1793 @@
 {
   "schema_version": 1,
   "title": "The Northstar Survey",
+  "trail_shifts": {
+    "MN_BEMIDJI_WEST_WARDEN_NORTH": {
+      "at": [4, 22],
+      "face": "DOWN",
+      "pages": [
+        ["See the tracks", "by my boots?"],
+        ["A kid followed", "me all the way"],
+        ["from ITASCA,", "step for step."]
+      ]
+    },
+    "MN_BEMIDJI_WEST_WARDEN_SOUTH": {
+      "at": [6, 27],
+      "face": "RIGHT",
+      "pages": [
+        ["My daughter", "wants my job."],
+        ["I had to cut two", "little badges"],
+        ["out of a cereal", "box. One per hat."]
+      ]
+    },
+    "MN_BEMIDJI_EAST_WARDEN_NORTH": {
+      "at": [40, 22],
+      "face": "DOWN",
+      "pages": [
+        ["I put a fresh", "coat of white"],
+        ["on the mileposts", "out east."],
+        ["Then it snowed."]
+      ]
+    },
+    "MN_BEMIDJI_EAST_WARDEN_SOUTH": {
+      "at": [43, 27],
+      "face": "LEFT",
+      "pages": [
+        ["See this roll", "of orange tape?"],
+        ["I'm off to mark", "the tops of the"],
+        ["posts all the way", "to GRAND RAPIDS."]
+      ]
+    },
+    "MNCOHESIONBEMIDJINORTH_A": {
+      "at": [28, 2],
+      "face": "DOWN",
+      "pages": [
+        ["Going up to", "INTERNATIONAL"],
+        ["FALLS? That's", "where I grew up."],
+        ["We played hockey", "in the driveway."]
+      ]
+    },
+    "MNCOHESIONBEMIDJINORTH_B": {
+      "at": [35, 4],
+      "face": "LEFT",
+      "pages": [
+        ["Hang on. I've got", "a call coming in."],
+        ["...Mom, I packed", "a lunch. I swear."]
+      ]
+    },
+    "MN_BOUNDARY_GUNFLINT_GUARD_NORTH": {
+      "at": [59, 22],
+      "face": "DOWN",
+      "pages": [
+        ["I drew a map of", "the GUNFLINT"],
+        ["for my nephew.", "He drew me in"],
+        ["beside this rock.", "About actual size."]
+      ]
+    },
+    "MN_BOUNDARY_GUNFLINT_GUARD_SOUTH": {
+      "at": [59, 27],
+      "face": "RIGHT",
+      "pages": [
+        ["Every time I pass", "that boulder"],
+        ["I tip my hat.", "On my first night"],
+        ["I thought it was", "the boss."]
+      ]
+    },
+    "MN_BOUNDARY_LEAGUE_GUARD_WEST": {
+      "at": [30, 43],
+      "face": "RIGHT",
+      "pages": [
+        ["A trainer headed", "south to ELY"],
+        ["asked me to hold", "her flowers."],
+        ["She wanted both", "hands to wave."]
+      ]
+    },
+    "MN_BOUNDARY_LEAGUE_GUARD_EAST": {
+      "at": [37, 39],
+      "face": "LEFT",
+      "pages": [
+        ["You've got that", "look. Practicing"],
+        ["what you'll say", "at the LEAGUE?"],
+        ["Go on. I'll be", "the crowd."]
+      ]
+    },
+    "MN_BOUNDARY_VOYAGEURS_GUARD_NORTH": {
+      "at": [4, 22],
+      "face": "RIGHT",
+      "pages": [
+        ["I've got a list", "of every canoe"],
+        ["we sent out to", "VOYAGEURS."],
+        ["Three of them", "are named Dot."]
+      ]
+    },
+    "MN_BOUNDARY_VOYAGEURS_GUARD_SOUTH": {
+      "at": [19, 26],
+      "face": "LEFT",
+      "pages": [
+        ["Hear that hollow", "knocking sound?"],
+        ["Two canoes tied", "up side by side."],
+        ["Keeps me company."]
+      ]
+    },
+    "MN_BRAINERD_NORTH_WARDEN_WEST": {
+      "at": [30, 8],
+      "face": "DOWN",
+      "pages": [
+        ["First day on", "lake patrol!"],
+        ["I practiced my", "wave in the"],
+        ["mirror. How's", "this one?"]
+      ]
+    },
+    "MN_BRAINERD_NORTH_WARDEN_EAST": {
+      "at": [37, 10],
+      "face": "LEFT",
+      "pages": [
+        ["A boat out of", "LEECH LAKE sent"],
+        ["a note for our", "new recruit."],
+        ["'All six of us", "waved back.'"]
+      ]
+    },
+    "MNCOHESIONBRAINERDWEST_A": {
+      "at": [6, 18],
+      "face": "DOWN",
+      "pages": [
+        ["I walk ROUTE 15", "with a sack for"],
+        ["litter. You know", "what I find?"],
+        ["Left gloves.", "Always the left."]
+      ]
+    },
+    "MNCOHESIONBRAINERDWEST_B": {
+      "at": [4, 26],
+      "face": "RIGHT",
+      "pages": [
+        ["I hang lost gloves", "on the fence till"],
+        ["their owners come", "back for them."],
+        ["Looks like a row", "of tiny fans."]
+      ]
+    },
+    "MNCOHESIONBRAINERDEAST_A": {
+      "at": [59, 20],
+      "face": "DOWN",
+      "pages": [
+        ["MILLE LACS? Take", "ROUTE 18 east."],
+        ["My folks took me", "that way in a"],
+        ["bike trailer.", "Slept through it."]
+      ]
+    },
+    "MNCOHESIONBRAINERDEAST_B": {
+      "at": [59, 27],
+      "face": "LEFT",
+      "pages": [
+        ["Somebody put a", "flower behind"],
+        ["my ear at the", "end of roll call."],
+        ["Still there?"]
+      ]
+    },
+    "MN_DULUTH_RANGE_GUARD_NORTH": {
+      "at": [6, 42],
+      "face": "DOWN",
+      "pages": [
+        ["See the red dust", "in my cuffs?"],
+        ["A week on the", "road crew out"],
+        ["by GRAND RAPIDS", "will do that."]
+      ]
+    },
+    "MN_DULUTH_RANGE_GUARD_SOUTH": {
+      "at": [10, 47],
+      "face": "LEFT",
+      "pages": [
+        ["I shake out our", "work coats here"],
+        ["before I go home.", "Got a white rug."],
+        ["Well, I used to."]
+      ]
+    },
+    "MN_DULUTH_SHORE_GUARD_WEST": {
+      "at": [62, 6],
+      "face": "DOWN",
+      "pages": [
+        ["Watch the harbor", "for a while."],
+        ["When a freighter", "comes in, even"],
+        ["the folks who", "live here stop."]
+      ]
+    },
+    "MN_DULUTH_SHORE_GUARD_EAST": {
+      "at": [67, 8],
+      "face": "LEFT",
+      "pages": [
+        ["My dad used to", "wake me up when"],
+        ["a ship came in.", "Now I call him"],
+        ["from up here."]
+      ]
+    },
+    "MNCOHESIONMARAISWEST_A": {
+      "at": [3, 6],
+      "face": "DOWN",
+      "pages": [
+        ["People ask me", "which way the"],
+        ["big ships go.", "Half the time"],
+        ["they mean how to", "get to DULUTH."]
+      ]
+    },
+    "MNCOHESIONMARAISWEST_B": {
+      "at": [3, 15],
+      "face": "UP",
+      "pages": [
+        ["I can tell whose", "boat is coming"],
+        ["in by the motor.", "Hear that cough?"],
+        ["That's Uncle Ray."]
+      ]
+    },
+    "MNCOHESIONMARAISEAST_A": {
+      "at": [16, 5],
+      "face": "RIGHT",
+      "pages": [
+        ["The GUNFLINT", "starts up north."],
+        ["If you smell", "cinnamon, you're"],
+        ["still in town.", "That's my lunch."]
+      ]
+    },
+    "MNCOHESIONMARAISEAST_B": {
+      "at": [25, 4],
+      "face": "LEFT",
+      "pages": [
+        ["We take turns", "packing snacks."],
+        ["I keep finding", "little notes in"],
+        ["the bag telling", "me to eat slower."]
+      ]
+    },
+    "MN_GRAND_RAPIDS_WEST_GUARD_NORTH": {
+      "at": [4, 22],
+      "face": "RIGHT",
+      "pages": [
+        ["We had a footrace", "on ROUTE 09."],
+        ["I came in last.", "I was carrying"],
+        ["the finish line."]
+      ]
+    },
+    "MN_GRAND_RAPIDS_WEST_GUARD_SOUTH": {
+      "at": [7, 27],
+      "face": "UP",
+      "pages": [
+        ["Ever walk home", "in fresh snow?"],
+        ["I like to look", "back and see"],
+        ["where I stopped", "to hear the train."]
+      ]
+    },
+    "MN_GRAND_RAPIDS_EAST_GUARD_NORTH": {
+      "at": [43, 21],
+      "face": "LEFT",
+      "pages": [
+        ["My first job was", "painting arrows"],
+        ["for the road to", "DULUTH."],
+        ["I came home with", "a yellow elbow."]
+      ]
+    },
+    "MN_GRAND_RAPIDS_EAST_GUARD_SOUTH": {
+      "at": [43, 28],
+      "face": "UP",
+      "pages": [
+        ["Stand where I am", "for a second."],
+        ["See how the sign", "catches the light?"],
+        ["That's my paint."]
+      ]
+    },
+    "MNCOHESIONITASCAWEST_A": {
+      "at": [6, 22],
+      "face": "DOWN",
+      "pages": [
+        ["The kids on my", "walk each picked"],
+        ["a tree to draw.", "Sixteen kids."],
+        ["Guess how many", "trees I got?"],
+        ["One. From every", "possible angle."]
+      ]
+    },
+    "MNCOHESIONITASCAWEST_B": {
+      "at": [9, 27],
+      "face": "UP",
+      "pages": [
+        ["I found a small", "pencil down here."],
+        ["A tooth mark on", "each end."],
+        ["That narrows it", "down to my class."]
+      ]
+    },
+    "MN_LEECH_NORTH_WARDEN_WEST": {
+      "at": [29, 16],
+      "face": "LEFT",
+      "pages": [
+        ["Shh. I'm trying", "to learn that"],
+        ["call across the", "water."],
+        ["All I can do so", "far is whistle."]
+      ]
+    },
+    "MN_LEECH_NORTH_WARDEN_EAST": {
+      "at": [34, 18],
+      "face": "DOWN",
+      "pages": [
+        ["You can hear my", "partner whistle"],
+        ["all the way out", "at the dock."],
+        ["It's getting", "pretty good."]
+      ]
+    },
+    "MN_MK_RIVER_WARDEN_WEST": {
+      "at": [18, 6],
+      "face": "DOWN",
+      "pages": [
+        ["My grandpa took", "me up the river"],
+        ["to MINNEAPOLIS.", "I got to steer"],
+        ["whenever we were", "tied up."]
+      ]
+    },
+    "MN_MK_RIVER_WARDEN_EAST": {
+      "at": [29, 8],
+      "face": "DOWN",
+      "pages": [
+        ["It's quiet now.", "At daybreak the"],
+        ["whole river crew", "comes up here"],
+        ["to see who made", "the coffee."]
+      ]
+    },
+    "MN_MP_EAST_WARDEN_NORTH": {
+      "at": [73, 34],
+      "face": "DOWN",
+      "pages": [
+        ["See the rider in", "yellow socks?"],
+        ["First lap, just", "one ICE OUT sign."],
+        ["I count fourteen", "now."]
+      ]
+    },
+    "MN_MP_EAST_WARDEN_SOUTH": {
+      "at": [70, 34],
+      "face": "DOWN",
+      "pages": [
+        ["I ride ROUTE 04", "home to ST PAUL."],
+        ["Tonight I'm", "walking my bike."],
+        ["The night crew", "asked me to walk"],
+        ["with them. ICE", "took two of them"],
+        ["last Friday."]
+      ]
+    },
+    "MN_MP_NORTH_WARDEN_WEST": {
+      "at": [38, 12],
+      "face": "RIGHT",
+      "pages": [
+        ["WHAT?"],
+        ["Sorry! I spend", "the day talking"],
+        ["over the falls."]
+      ]
+    },
+    "MN_MP_NORTH_WARDEN_EAST": {
+      "at": [43, 16],
+      "face": "LEFT",
+      "pages": [
+        ["The garden shop", "gave me a mint"],
+        ["plant for our", "break room."],
+        ["It went home in", "a dozen mugs."]
+      ]
+    },
+    "MN_RC_PRAIRIE_WARDEN_NORTH": {
+      "at": [4, 12],
+      "face": "RIGHT",
+      "pages": [
+        ["ROUTE 02 goes", "west to MANKATO."],
+        ["I walked it once", "in new boots."],
+        ["I can tell you", "where every bench"],
+        ["is along the way."]
+      ]
+    },
+    "MN_RC_PRAIRIE_WARDEN_SOUTH": {
+      "at": [9, 21],
+      "face": "LEFT",
+      "pages": [
+        ["A little kid in", "that house waves"],
+        ["a flashlight at", "me at bedtime."],
+        ["I blink mine back", "twice."]
+      ]
+    },
+    "MN_SC_NORTH_WARDEN_WEST": {
+      "at": [21, 6],
+      "face": "DOWN",
+      "pages": [
+        ["The wind took", "my hat halfway"],
+        ["to BRAINERD.", "I put my name"],
+        ["inside this one."]
+      ]
+    },
+    "MN_SC_NORTH_WARDEN_EAST": {
+      "at": [27, 10],
+      "face": "DOWN",
+      "pages": [
+        ["A fellow brought", "in a hat he found"],
+        ["on PINE ROAD.", "I knew whose it"],
+        ["was by the size", "of the hairpin."]
+      ]
+    }
+  },
+  "trail_rumors": {
+    "MnR01C00R00": {
+      "MN_R01_BLUFF_WALKER": [
+        ["See that red dot", "past the sapling"],
+        ["in the orchard?", "I took it for an"],
+        ["apple till I saw", "the little latch."]
+      ]
+    },
+    "MnR02C00R00": {
+      "MN_R02_NURSERY_HAND": [
+        ["My trowel hit a", "tin in the west"],
+        ["hedge. Right where", "the path hooks"],
+        ["back to the lip", "of the bank."]
+      ]
+    },
+    "MnR03C00R00": {
+      "MN_R03_BIRDWATCHER": [
+        ["By the cottage I", "saw a bird tuck"],
+        ["a shiny cap under", "a pine. Roll that"],
+        ["boulder east and", "look north."]
+      ]
+    },
+    "MnR04C00R00": {
+      "MN_R04_GARDENER": [
+        ["Lost a bottle in", "the rose bed."],
+        ["At the last bend", "by the river."],
+        ["The rock fell in", "the next day."]
+      ]
+    },
+    "MnR05C00R00": {
+      "MN_R05_LOOKOUT": [
+        ["There's a glint", "in the brush up"],
+        ["on the bluff. See", "where that little"],
+        ["path doubles back?"]
+      ]
+    },
+    "MnR06C00R00": {
+      "MN_R06_PINE_WATCHER": [
+        ["Up northeast, the", "low boughs hide"],
+        ["a patch of grass.", "OWLETCH likes it."],
+        ["Something red is", "farther east."]
+      ]
+    },
+    "MnR07C00R01": {
+      "MN_R07_WARDEN": [
+        ["This year I saw", "a gold stripe in"],
+        ["the mud east of", "the cracked rock."],
+        ["Wrong color for", "my sock."]
+      ]
+    },
+    "MnR08C00R01": {
+      "MN_R08_TRAIL_WARDEN": [
+        ["In the west grove", "I duck under the"],
+        ["boughs for lunch.", "Go the other way"],
+        ["at the fork. See", "that yellow tip?"]
+      ]
+    },
+    "MnR09C00R00": {
+      "MN_R09_ORE_GEOLOGIST": [
+        ["On the high shelf", "I kicked up gold"],
+        ["dust. Shove that", "boulder east and"],
+        ["take the high", "turn."]
+      ]
+    },
+    "MnR10C00R00": {
+      "MN_R10_SURVEY_WALKER": [
+        ["We left first aid", "east of the mine."],
+        ["It's up past the", "loose rock, near"],
+        ["the drop."]
+      ]
+    },
+    "MnR11C00R02": {
+      "MN_R11_N04": [
+        ["The gap under the", "cedars is soft"],
+        ["grass, though.", "And past the next"],
+        ["bend I saw a bit", "of gold and black."]
+      ]
+    },
+    "MnR12C00R00": {
+      "MN_R12_N02": [
+        ["My pack popped", "open on the ice."],
+        ["One bottle slid", "clear to the far"],
+        ["end of the east", "snowbank."]
+      ]
+    },
+    "MnR13C00R01": {
+      "MN_R13_GEOLOGIST": [
+        ["We rolled a rock", "south to get in."],
+        ["One kid spotted a", "blue wrapper past"],
+        ["the ice, right by", "the drop."]
+      ]
+    },
+    "MnR14C00R00": {
+      "MN_R14_POND_WATCHER": [
+        ["I can see a tin", "on the far lip of"],
+        ["the oxbow. I used", "to row right over"],
+        ["that spot."]
+      ]
+    },
+    "MnR15C00R00": {
+      "MN_R15_PIER_WATCHER": [
+        ["I stashed some bug", "spray past the"],
+        ["sapling south of", "the narrows."],
+        ["Help yourself."]
+      ]
+    },
+    "MnR16C00R00": {
+      "MN_R16_SEED_GROWER": [
+        ["One brought back", "a fleck of gold"],
+        ["from the low bank.", "I saw it fly out"],
+        ["of the bend by", "the broken rock."]
+      ]
+    },
+    "MnR17C00R00": {
+      "MN_R17_OLD_PINES_WATCHER": [
+        ["One set of prints", "goes under a low"],
+        ["branch. The other", "skids east to a"],
+        ["bottle in the", "snow."]
+      ]
+    },
+    "MnR18C00R00": {
+      "MN_R18_WATCH_MEADOW": [
+        ["A wave tossed a", "yellow shard way"],
+        ["up into the west", "grove, too. Past"],
+        ["that split rock."]
+      ]
+    },
+    "MnR19C00R00": {
+      "MN_R19_PRAIRIE_WALKER": [
+        ["PATCHEBEE slips", "under the low"],
+        ["limbs to the west.", "Look by the ledge"],
+        ["for a bottle with", "a pink cap."]
+      ]
+    },
+    "MnR20C00R00": {
+      "MN_R20_FALLS_WARDEN": [
+        ["A paddler left a", "spare bottle on"],
+        ["the portage. Past", "the rock, at the"],
+        ["east end."]
+      ]
+    }
+  },
+  "trail_ice_dialogue": {
+    "MnMinneapolis": {
+      "MN_MP_ARRIVAL_GUIDEText": [
+        ["Hear that chant?"],
+        ["'ICE OUT OF", "MINNEAPOLIS!'"],
+        ["That's my block.", "Clinic's northeast"],
+        ["of here, one block", "north of the GYM."],
+        ["For RAIL DISPATCH,", "cross the river"],
+        ["to the northwest.", "JO lives just"],
+        ["south of DISPATCH."]
+      ],
+      "MN_MP_ARRIVAL_GUIDEVisit0Text": [
+        ["We walked ELLIS", "home. Every porch"],
+        ["on the block had", "a light on."],
+        ["We're leaving them", "on for the others."],
+        ["Clinic? Northeast,", "north of the GYM."]
+      ],
+      "MN_MP_DISPATCH_SIGNText": [
+        ["RAIL DISPATCH", "CITY OFFICE"],
+        ["A poster covers", "the office hours."],
+        ["ICE OUT OF", "MINNEAPOLIS!"],
+        ["Below it, someone", "has written..."],
+        ["WHERE IS MY DAD?"]
+      ],
+      "MN_MP_PARK_WITNESSText": [
+        ["VOSS dragged", "ELLIS inside RAIL"],
+        ["DISPATCH. We all", "started yelling."],
+        ["'LET HIM GO!'"],
+        ["I sent CACHEEK in.", "VOSS's PUCKLET"],
+        ["used ICE SHARD.", "It hit us before"],
+        ["we could move."],
+        ["I'd try a FIRE or", "ROCK move."],
+        ["JO lives just", "south of DISPATCH."]
+      ],
+      "MnWayEllisPowerText": [
+        ["I can hear that", "hum even over the"],
+        ["chant. ELLIS said", "the power comes"],
+        ["from under the", "office."]
+      ],
+      "MnWayEllisLatchText": [
+        ["The hum stopped!", "Hear us knocking?"],
+        ["ELLIS knocks back.", "Try the latch on"],
+        ["the west side of", "his cell!"]
+      ],
+      "MnWayEllisHomeText": [
+        ["I took his bike", "key over to JO."],
+        ["ELLIS was singing", "in the kitchen."],
+        ["I stayed on the", "step till he got"],
+        ["to the end."]
+      ],
+      "MnWayEllisOutText": [
+        ["ELLIS brought me", "a chair. We sit"],
+        ["out here with our", "signs on our laps."],
+        ["People still come", "to look for kin."]
+      ],
+      "MN_MP_LAKE_FISHERText": [
+        ["I was talking to", "my brother in"],
+        ["Somali. ICE made", "us show papers."],
+        ["Born right here.", "Both of us."],
+        ["Then they wanted", "names of the men"],
+        ["who fish with us.", "They got NOTHING."]
+      ],
+      "MN_MP_LAKE_FISHERJourneyAftermathText": [
+        ["ELLIS waved from", "the shore. I waved"],
+        ["back with both", "hands."],
+        ["My brother had to", "dive for my rod."]
+      ],
+      "MN_MP_UPPER_BRIDGE_GUIDEText": [
+        ["I hate TEAM ICE.", "Told 'em so all"],
+        ["the way across", "this bridge."],
+        ["By the mill hall", "on the west bank,"],
+        ["I had a crowd."],
+        ["Library's on the", "northeast side."]
+      ],
+      "MN_MP_UPPER_BRIDGE_GUIDEVisit0Text": [
+        ["You can hear the", "mill model again."],
+        ["From the hall on", "the west bank, we"],
+        ["can hear the east", "bank shout back."],
+        ["ICE OUT!"]
+      ],
+      "MN_MP_MARKET_BERRYText": [
+        ["ICE took our", "grower on market"],
+        ["day. His girls", "picked the crop."],
+        ["BERRIES for sale!", "Every coin goes"],
+        ["home with them."]
+      ],
+      "MN_MP_NORTH_LOOP_VENDORText": [
+        ["The co-op west of", "here gave us the"],
+        ["paper. The PRINT", "SHOP did the rest."],
+        ["ICE OUT!"],
+        ["Need a street map?", "GRAIN EXCHANGE is"],
+        ["east of here."]
+      ],
+      "MN_MP_NORTH_LOOP_VENDORVisit0Text": [
+        ["The new map says", "Door Two. I've got"],
+        ["one in my window."],
+        ["The ICE OUT sign", "gets the big pane."]
+      ],
+      "MN_EXTRA_MPLS_CYCLE_03Seen": [
+        ["My kid painted", "ICE OUT on a sign"],
+        ["for my bike."],
+        ["She counts a lap", "each time it goes"],
+        ["by. Quick battle?"]
+      ],
+      "MN_EXTRA_MPLS_CYCLE_03Won": [
+        ["I lost count.", "She's holding up"],
+        ["six fingers!"]
+      ],
+      "MN_EXTRA_MPLS_CYCLE_03Lost": [
+        ["One win! My kid", "says it still only"],
+        ["counts as one lap."]
+      ],
+      "MN_EXTRA_MPLS_CYCLE_03ReturnText": [
+        ["She put the sign", "on my back."],
+        ["That way ICE gets", "to read it twice."]
+      ]
+    },
+    "MnMinneapolisCommunityKitchen": {
+      "MN_MP_COMMUNITYKITCHEN_HOSTText": [
+        ["ICE came asking", "who eats here."],
+        ["I told them to get", "out of my kitchen."],
+        ["Soup's hot. I'll", "heal your team"],
+        ["while you eat."]
+      ],
+      "MN_MP_KITCHEN_DINERText": [
+        ["They took my dad", "on his way here."],
+        ["I bring his usual", "bowl. She fills"],
+        ["it up every day.", "I take it to Mom."]
+      ],
+      "MN_MP_KITCHEN_DINERVisit0Text": [
+        ["Dad called! The", "whole kitchen went"],
+        ["quiet so Mom could", "hear him."],
+        ["Even the cook put", "her spoon down."]
+      ]
+    },
+    "MnMinneapolisCedarHome": {
+      "MN_MP_CEDARHOME_HOSTText": [
+        ["I came here from", "Somalia when I"],
+        ["was nine."],
+        ["My son was nine", "when ICE asked him"],
+        ["where I sleep."],
+        ["He still climbs", "into my bed."]
+      ],
+      "MN_MP_CEDARHOME_HOSTVisit0Text": [
+        ["My boy carried a", "squash to the"],
+        ["community kitchen", "all by himself."],
+        ["He made me walk", "ten steps behind."]
+      ],
+      "MN_MP_INTERIOR_CEDAR_NEIGHBORInteriorText": [
+        ["I walk the kids", "to school now."],
+        ["ICE took a mother", "at the bus stop."],
+        ["Her little girl", "got on the bus"],
+        ["holding both their", "lunches."]
+      ],
+      "MN_MP_INTERIOR_CEDAR_NEIGHBORVisit0Text": [
+        ["We had seventeen", "adults at the bus"],
+        ["stop today."],
+        ["One kid. He made", "us line up."]
+      ]
+    },
+    "MnMinneapolisMart": {
+      "MN_MP_MART_CLERKText": [
+        ["ICE OUT! My mom", "did that sign."],
+        ["Hers says FUERA", "ICE! on the back."],
+        ["What do you need?"]
+      ]
+    },
+    "MnMinneapolisPrintShop": {
+      "MN_MP_INTERIOR_PRINT_APPRENTICEInteriorText": [
+        ["ICE OUT OF", "MINNEAPOLIS!"],
+        ["I set it in the", "biggest type we"],
+        ["had. We ran out of", "paper at noon."]
+      ],
+      "MN_MP_INTERIOR_PRINT_APPRENTICEVisit0Text": [
+        ["We printed Door", "Two on the maps."],
+        ["I did another run", "of ICE OUT signs"],
+        ["on the backs of", "the old ones."]
+      ]
+    },
+    "MnMinneapolisCooperativeFlat": {
+      "MN_MP_COOPERATIVEFLAT_HOSTText": [
+        ["A man from ICE", "asked which of us"],
+        ["was born here."],
+        ["I shut the door", "in his face."],
+        ["Sit with us. I'll", "heal your team."]
+      ]
+    },
+    "MnMinneapolisPokecenter1F": {
+      "MN_MP_CLINIC_PATIENTText": [
+        ["ICE made me hold", "my bag over my"],
+        ["head. My papers", "were in it."],
+        ["I asked him to", "look. He just"],
+        ["watched my hands", "shake."]
+      ],
+      "MN_MP_CLINIC_VISITORText": [
+        ["ICE came in to ask", "who got treated."],
+        ["The nurse said,", "'Get out.'"],
+        ["First time I've", "heard her raise"],
+        ["her voice. My pal", "hid under a chair."]
+      ]
+    },
+    "MnMinneapolisGym": {
+      "MnBadgeAvrinDispatchText": [
+        ["AVRIN: TEAM ICE", "took ELLIS. He"],
+        ["calls me every", "time the lights"],
+        ["go out. Today I", "got VOSS."],
+        ["I want that man", "out of my city."],
+        ["Find ELLIS at", "RAIL DISPATCH,"],
+        ["west of here."]
+      ],
+      "MnFlowAvrinAfterRingText": [
+        ["AVRIN: We've got", "an ICE OUT sign"],
+        ["in every window."],
+        ["ELLIS called to", "ask why we missed"],
+        ["one. That one's", "a door."]
+      ]
+    },
+    "MnRochesterPokecenter1F": {
+      "MnLifeCutText": [
+        ["IVER: Count us", "again!"],
+        ["ELLIS: All here!", "IVER's out!"],
+        ["VOSS: You were", "told to leave him"],
+        ["off the count."],
+        ["ELLIS: TEAM ICE!", "IVY, get JO..."],
+        ["Click."],
+        ["IVY: VOSS runs", "TEAM ICE. Please"],
+        ["find JO, ELLIS's", "partner."],
+        ["Take ROUTE 2 west", "to MANKATO. Then"],
+        ["ROUTE 3 north to", "MINNEAPOLIS."],
+        ["JO lives south of", "RAIL DISPATCH."]
+      ],
+      "MnArcRCWaitingText": [
+        ["REED: CROOKIT's", "here for his leg."],
+        ["VOSS from TEAM ICE", "says we can ride"],
+        ["in the van. Pay", "for every person"],
+        ["we bring in."],
+        ["How's that paw,", "pal?"]
+      ],
+      "MnArcRCPathsText": [
+        ["REED: VOSS, the", "TEAM ICE captain,"],
+        ["is paying me to", "haul a LODE pump"],
+        ["to MINNEAPOLIS."],
+        ["On the way back,", "he wants the van"],
+        ["full of people.", "Double pay."]
+      ],
+      "MnArcRCChallengeText": [
+        ["REED: VOSS wants", "to see how fast"],
+        ["I can put a team", "down."],
+        ["Want to give him", "a show?"]
+      ]
+    },
+    "MnMinneapolisDispatcherHouse": {
+      "MN_MP_DISPATCHER_PARTNERText": [
+        ["JO: I'm ELLIS's", "partner. TEAM ICE"],
+        ["took him in for", "an 'interview.'"],
+        ["I brought him a", "coat. VOSS tried"],
+        ["to get me to sign", "a paper saying"],
+        ["he'd gone home."],
+        ["He's still inside", "RAIL DISPATCH,"],
+        ["north of here.", "Please help him."]
+      ],
+      "MN_MP_DISPATCHER_PARTNERAfterText": [
+        ["JO: ELLIS came", "home in his shirt"],
+        ["sleeves."],
+        ["The man at the", "desk was wearing"],
+        ["his coat."]
+      ],
+      "MnJoRecordsText": [
+        ["JO: They cut out", "the address?"],
+        ["That's ADA's", "handwriting."],
+        ["I'll walk her", "home tonight."]
+      ],
+      "MnJoTransferText": [
+        ["JO: TESS went to", "ask about ELLIS."],
+        ["I told her to use", "my name."],
+        ["They put her in a", "cell for it."]
+      ],
+      "MnJoRelayText": [
+        ["JO: ELLIS said", "the medic must've"],
+        ["had a worse call."],
+        ["He kept saying it.", "I let him."],
+        ["How do I tell him", "VOSS never even"],
+        ["sent for one?"]
+      ],
+      "MnJoCallsText": [
+        ["JO spreads your", "six notes across"],
+        ["the kitchen table.", "She dials."],
+        ["JO: I have your", "son's name."],
+        ["Yes, I'll stay on.", "Take your time."],
+        ["ELLIS pulls up a", "chair. He starts"],
+        ["calling the other", "families."]
+      ]
+    },
+    "MnMinneapolisDispatchOffice": {
+      "MnNICECaptainOfferText": [
+        ["VOSS: One shift", "for TEAM ICE."],
+        ["Keep ELLIS in his", "cell till HALE's"],
+        ["pump ships."],
+        ["Do that and you're", "on DIRECTOR HALE's"],
+        ["drill crew."]
+      ],
+      "MnNICEReedQuestionText": [
+        ["REED: What's he", "in for? I want to"],
+        ["know what to put", "on the form."]
+      ],
+      "MnNICEEllisObjectsText": [
+        ["ELLIS: I put IVY", "through to the"],
+        ["mine. A man asked", "for a recount."],
+        ["VOSS cut the line", "and locked me up."],
+        ["Ask him where he", "got that badge."]
+      ],
+      "MnSurveyEarlyLineText": [
+        ["ELLIS: A miner", "wanted a recount."],
+        ["I called IVY.", "VOSS cut the line."],
+        ["Ask who gave him", "that police badge."]
+      ],
+      "MnNICECaptainAnswerText": [
+        ["VOSS: I printed", "it. Yours is dry."],
+        ["Write 'refused to", "show papers.'"],
+        ["ELLIS: I handed", "them to you!"],
+        ["VOSS: You want", "the job, REED?"]
+      ],
+      "MnNICEReedAcceptText": [
+        ["REED writes it", "down."],
+        ["REED: If JO comes", "for him, do I get"],
+        ["paid for her too?"],
+        ["VOSS: Per head."]
+      ],
+      "MnNICECaptainBadgeText": [
+        ["VOSS pins a fake", "police badge on"],
+        ["REED. VOSS signs", "a blue pay slip."],
+        ["VOSS: Guard the", "CELL LOCK switch."],
+        ["Nobody calls home."]
+      ],
+      "MnNICEReedPlayerText": [
+        ["REED: Number", "twelve, pal."],
+        ["See that crowd", "outside?"],
+        ["By payday I'll", "have a team you"],
+        ["can't touch."]
+      ],
+      "MnSurveyLatePostText": [
+        ["VOSS: Back on", "shift, REED."],
+        ["HALE pays double", "till his pump"],
+        ["ships. Keep ELLIS", "locked up."]
+      ],
+      "MnSurveyLateReedText": [
+        ["REED: They put me", "back on CELL LOCK"],
+        ["while they fix", "the drill."],
+        ["Double for ELLIS.", "Extra for you."]
+      ],
+      "MnMPICEBadgeDeniedText": [
+        ["VOSS: Papers."],
+        ["A trainer card?", "Where's your"],
+        ["PRAIRIE BADGE", "from MANKATO?"],
+        ["Out."]
+      ],
+      "MnMPICESeenText": [
+        ["VOSS: Federal", "immigration raid."],
+        ["Show your papers."],
+        ["Outside, a crowd", "starts chanting."],
+        ["ICE OUT OF", "MINNEAPOLIS!"],
+        ["VOSS: Hear them?", "HALE wants copper."],
+        ["I want those lake", "towns empty."],
+        ["ELLIS stays till", "the pump ships."],
+        ["There's room in", "his cell for you."]
+      ],
+      "MnMPICEWonText": [
+        ["VOSS: Listen."],
+        ["A fist pounds on", "the cell door."],
+        ["VOSS: You won.", "He's still in."]
+      ],
+      "MnMPICELostText": [
+        ["VOSS: Tell JO he", "refused to see"],
+        ["her. Use those", "exact words."]
+      ],
+      "MnMPICEAfterText": [
+        ["VOSS opens the", "jail book."],
+        ["VOSS: Sign here.", "Say you saw ELLIS"],
+        ["leave on his own."]
+      ],
+      "MnMPICEAfterVisit0Text": [
+        ["VOSS: I heard the", "rescue tape."],
+        ["He rewinds it.", "A chair creaks."],
+        ["VOSS: Who else", "was in the room?"]
+      ],
+      "MnMPICEAfterVisit1Text": [
+        ["VOSS crosses out", "ELLIS's name."],
+        ["VOSS: No one by", "that name was"],
+        ["ever held here."]
+      ],
+      "MnMPCellReleaseText": [
+        ["ELLIS takes one", "step. His knees"],
+        ["give way."],
+        ["ELLIS: He made me", "stand every time"],
+        ["JO called."],
+        ["Let me sit at my", "desk. I'll draw"],
+        ["you the pump", "stamp."]
+      ]
+    },
+    "MnIceCargoBasement": {
+      "MN_ICE_CARGO_GUARDSeenText": [
+        ["A phone rings in", "a crate."],
+        ["ICE: His mother.", "He'd stopped"],
+        ["crying till she", "called."],
+        ["I made him listen", "to it ring."]
+      ],
+      "MN_ICE_CARGO_GUARDWonText": [
+        ["ICE: Go on.", "Answer it."],
+        ["Which of our vans", "will you tell her"],
+        ["to follow?"]
+      ],
+      "MN_ICE_CARGO_GUARDLostText": [
+        ["ICE: Hand over", "your GEAR."],
+        ["Who's going to", "call you first?"]
+      ],
+      "MN_ICE_CARGO_GUARDAfterText": [
+        ["ICE: Eighteen", "calls."],
+        ["She'll keep that", "number for years."]
+      ],
+      "MN_ICE_HQ_CARGO_MANIFESTSeenText": [
+        ["ICE: See what he", "signed?"],
+        ["I LEFT BY CHOICE."],
+        ["He was asleep in", "the van when I"],
+        ["filled it out."]
+      ],
+      "MN_ICE_HQ_CARGO_MANIFESTWonText": [
+        ["ICE: You can have", "the form."],
+        ["His wife already", "got her copy."]
+      ],
+      "MN_ICE_HQ_CARGO_MANIFESTLostText": [
+        ["ICE: Hold still.", "I'll sign for you."]
+      ],
+      "MN_ICE_HQ_CARGO_MANIFESTReturnText": [
+        ["ICE: ELLIS said", "he'd never sign."],
+        ["I traced his name", "off his time card."]
+      ],
+      "MN_ICE_HQ_CARGO_MANIFESTAfterVisit0Text": [
+        ["ICE: ELLIS filed", "a complaint."],
+        ["I sent it to the", "man who took him."]
+      ],
+      "MN_ICE_HQ_CARGO_SEARCHSeenText": [
+        ["ICE: Open your", "PACK. Letters on"],
+        ["the counter."],
+        ["I want the names", "of the people who"],
+        ["write to you."]
+      ],
+      "MN_ICE_HQ_CARGO_SEARCHWonText": [
+        ["ICE: Keep the", "letters. I got a"],
+        ["good look at your", "face."]
+      ],
+      "MN_ICE_HQ_CARGO_SEARCHLostText": [
+        ["ICE: Turn out", "your pockets. Now"],
+        ["the lining."]
+      ],
+      "MN_ICE_HQ_CARGO_SEARCHReturnText": [
+        ["ICE: The kids", "write their home"],
+        ["addresses on the", "lids of their"],
+        ["lunch boxes."]
+      ],
+      "MN_ICE_HQ_CARGO_SEARCHAfterVisit0Text": [
+        ["ICE: The families", "came together to"],
+        ["ask for names."],
+        ["I took theirs."]
+      ]
+    },
+    "MnIceOperations": {
+      "MN_ICE_HQ_OPERATIONS_GUARDSeenText": [
+        ["ICE: ELLIS asked", "for his partner."],
+        ["I told him JO was", "here."],
+        ["I let him get up", "and wash his face."]
+      ],
+      "MN_ICE_HQ_OPERATIONS_GUARDWonText": [
+        ["ICE: He still", "thinks she's out"],
+        ["in the hall."]
+      ],
+      "MN_ICE_HQ_OPERATIONS_GUARDLostText": [
+        ["ICE: I'll tell", "him you got tired"],
+        ["of waiting, too."]
+      ],
+      "MN_ICE_HQ_OPERATIONS_GUARDAfterVisit0Text": [
+        ["ICE: They told", "ELLIS how many of"],
+        ["you came for him."],
+        ["Next time I'll", "keep them apart."]
+      ],
+      "MN_ICE_HQ_OPERATIONS_PATROLWonText": [
+        ["ICE: He still", "gets up when I"],
+        ["rattle them."]
+      ],
+      "MN_ICE_HQ_OPERATIONS_PATROLLostText": [
+        ["ICE: Hear that?", "He thinks I'm"],
+        ["letting him out."]
+      ],
+      "MN_ICE_HQ_DISPATCHSeenText": [
+        ["ICE: She calls", "every morning."],
+        ["I tell her he", "took the train."],
+        ["I can see JO from", "here, running to"],
+        ["the station."]
+      ],
+      "MN_ICE_HQ_DISPATCHWonText": [
+        ["ICE: ADA saw me.", "She works the"],
+        ["desk in RECORDS."],
+        ["If she talks, she", "goes in the van."]
+      ],
+      "MN_ICE_HQ_DISPATCHLostText": [
+        ["ICE: I'll tell JO", "you went home."],
+        ["That'll be the", "truth for once."]
+      ],
+      "MN_ICE_HQ_DISPATCHReturnText": [
+        ["ICE: I know the", "last train's gone."],
+        ["I told her there", "was one more."]
+      ],
+      "MN_ICE_HQ_DISPATCHAfterVisit0Text": [
+        ["ICE: JO played my", "voice back to me."],
+        ["I asked if she'd", "like a recording"],
+        ["of him begging."]
+      ],
+      "MN_ICE_HQ_OPERATIONS_GUARDReturnText": [
+        ["ICE: I told him", "she took one look"],
+        ["through the glass", "and walked away."]
+      ]
+    },
+    "MnIceRecords": {
+      "MN_ICE_HQ_RECORDS_GUARDWonText": [
+        ["ICE: VOSS keeps", "the drawer locked."],
+        ["Every name in it", "comes from a"],
+        ["complaint."]
+      ],
+      "MN_ICE_HQ_RECORDS_GUARDLostText": [
+        ["ICE: Full name.", "Home address."],
+        ["Who else lives", "there?"]
+      ],
+      "MN_ICE_HQ_RECORDS_GUARDAfterVisit0Text": [
+        ["ICE: I'm driving", "tomorrow."],
+        ["I put the loudest", "one on top."]
+      ],
+      "MN_ICE_HQ_ARCHIVESeenText": [
+        ["ICE: Where were", "you born?"],
+        ["And your parents?"],
+        ["That's two more", "names for the van."]
+      ],
+      "MN_ICE_HQ_ARCHIVEWonText": [
+        ["ICE: ADA at the", "desk in RECORDS"],
+        ["kept a second", "list."],
+        ["I'll put her on", "the first one."]
+      ],
+      "MN_ICE_HQ_ARCHIVELostText": [
+        ["ICE: Face the", "wall. I'll need a"],
+        ["picture of each", "of you."]
+      ],
+      "MN_ICE_HQ_ARCHIVEReturnText": [
+        ["ICE: His papers", "were good."],
+        ["I put them in the", "shredder myself."]
+      ],
+      "MN_ICE_HQ_ARCHIVEAfterVisit0Text": [
+        ["ICE: ADA read the", "names out loud."],
+        ["People answered", "from the hall."],
+        ["I marked them all", "absent."]
+      ],
+      "MnIceHQRestText": [
+        ["NORA: ICE wants", "the names of my"],
+        ["patients who need", "an interpreter."],
+        ["They can ask me", "in all three"],
+        ["languages I speak.", "The answer's NO."],
+        ["Heal your team?"]
+      ]
+    },
+    "MnIceMaintenance": {
+      "MN_ICE_HQ_MAINTENANCE_GUARDLostText": [
+        ["ICE: Back away.", "He can smell your"],
+        ["coffee."]
+      ],
+      "MN_ICE_HQ_MAINTENANCE_GUARDWonText": [
+        ["ICE: I told him", "to knock again if"],
+        ["it got bad."],
+        ["He did."]
+      ],
+      "MN_ICE_HQ_WORKSHOPWonText": [
+        ["ICE: You want a", "handle put back?"],
+        ["You'll have to", "ask from inside."]
+      ],
+      "MN_ICE_HQ_WORKSHOPLostText": [
+        ["ICE: Out of the", "bay. We've got"],
+        ["school pickup in", "ten minutes."]
+      ],
+      "MN_ICE_HQ_WORKSHOPAfterVisit0Text": [
+        ["ICE: OLLIE put", "the handles back."],
+        ["I gave VOSS his", "name. He asked"],
+        ["for his wife's.", "I had that too."]
+      ]
+    },
+    "MnIceTransfer": {
+      "MN_ICE_HQ_TRANSFER_GUARDWonText": [
+        ["ICE: One woman", "sang her kid to"],
+        ["sleep over a dead", "line."],
+        ["I let her finish."]
+      ],
+      "MN_ICE_HQ_TRANSFER_GUARDLostText": [
+        ["ICE: Your call's", "over. Who'd you"],
+        ["think you were", "talking to?"]
+      ],
+      "MN_ICE_HQ_TRANSFER_GUARDAfterVisit0Text": [
+        ["ICE: TESS got the", "phone working."],
+        ["She read six names", "to JO before I"],
+        ["got it back."],
+        ["I want the name", "of whoever helped."]
+      ],
+      "MN_ICE_HQ_ESCORTSeenText": [
+        ["ICE: His little", "girl wanted to"],
+        ["go with him."],
+        ["I told her to", "stand on the curb"],
+        ["and count to ten."],
+        ["Then I told the", "driver to go."]
+      ],
+      "MN_ICE_HQ_ESCORTWonText": [
+        ["ICE: We were two", "blocks away when"],
+        ["she got to ten."]
+      ],
+      "MN_ICE_HQ_ESCORTLostText": [
+        ["ICE: One seat", "left. Get in."]
+      ],
+      "MN_ICE_HQ_ESCORTReturnText": [
+        ["ICE: He kept", "asking who'd pick"],
+        ["her up."],
+        ["That's a different", "department."]
+      ],
+      "MN_ICE_HQ_ESCORTAfterVisit0Text": [
+        ["ICE: She knew my", "face. Pointed me"],
+        ["out to the crowd."],
+        ["I put her name", "beside her dad's."]
+      ],
+      "MnIceHQTessText": [
+        ["TESS: JO sent me", "to find ELLIS."],
+        ["ICE locked me up", "for asking where"],
+        ["he was."],
+        ["I heard him ask", "for a phone."],
+        ["Tell him JO's", "still looking."]
+      ],
+      "MnIceHQTessAfterText": [
+        ["TESS: They use", "numbers here."],
+        ["I call out my", "name. The others"],
+        ["call back with", "theirs."],
+        ["I know six now."]
+      ]
+    },
+    "MnIceRelayFloor": {
+      "MN_ICE_HQ_RELAY_PATROLSeenText": [
+        ["ICE: That light", "means a cell is"],
+        ["full."],
+        ["VOSS pays by the", "hour. Every time"],
+        ["it goes dark, I", "lose money."]
+      ],
+      "MN_ICE_HQ_RELAY_PATROLWonText": [
+        ["ICE: ELLIS gets", "out, I want JO"],
+        ["in there."],
+        ["Keep the light on."]
+      ],
+      "MN_ICE_HQ_RELAY_PATROLLostText": [
+        ["ICE: One more", "hour. Thank you."]
+      ],
+      "MN_ICE_HQ_RELAY_PATROLReturnText": [
+        ["ICE: I heard him", "ask for a medic."],
+        ["I asked VOSS if", "the clock stops"],
+        ["while he's gone."]
+      ],
+      "MN_ICE_HQ_RELAY_PATROLAfterVisit0Text": [
+        ["ICE: ELLIS called", "from home. Asked"],
+        ["if anyone else", "was still here."],
+        ["I held the phone", "up to the cells."]
+      ],
+      "MN_ICE_RELAY_GUARDWonText": [
+        ["ICE: REED's got", "the switch."],
+        ["VOSS pays him for", "every hour ELLIS"],
+        ["stays in there."]
+      ],
+      "MN_ICE_RELAY_GUARDAfterText": [
+        ["ICE: We could", "hear him just"],
+        ["fine. VOSS turned", "the radio up."]
+      ],
+      "MnNICEReedSeenText": [
+        ["REED: Hear that?", "ELLIS wants me"],
+        ["to call JO."],
+        ["VOSS pays extra", "if I bring her in."],
+        ["TAMARACK picked", "you. VOSS picked"],
+        ["me. Try taking", "this job from me."]
+      ],
+      "MnNICEReedWonText": [
+        ["REED: The pay", "slip! Get your"],
+        ["paw off it, pal!"]
+      ],
+      "MnNICEReedLostText": [
+        ["REED: Listen,", "ELLIS! That's the"],
+        ["last one who came", "to get you out."]
+      ],
+      "MnNICEReedAfterText": [
+        ["REED: You cost me", "my job."],
+        ["Hear the CELL LOCK", "hum? He's still"],
+        ["in there."]
+      ],
+      "MnSurveyReedAgainText": [
+        ["REED: HALE put me", "back on the lock."],
+        ["I get paid to", "listen to ELLIS"],
+        ["ask for a phone.", "Easy money."]
+      ]
+    },
+    "MnBoundaryIntake": {
+      "MN_ICE_ARC_INTAKE_RECORDSSeenText": [
+        ["ICE: The crew", "came up one short."],
+        ["I put my thumb", "over the last"],
+        ["name. Now we're", "even."]
+      ],
+      "MN_ICE_ARC_INTAKE_RECORDSWonText": [
+        ["ICE: You saw", "that name?"],
+        ["Tell VOSS. He's", "the one who taught"],
+        ["me to do it."]
+      ],
+      "MN_ICE_ARC_INTAKE_RECORDSLostText": [
+        ["ICE: That settles", "it. Everyone's"],
+        ["out."],
+        ["Somebody knocks", "under the stairs."]
+      ],
+      "MN_ICE_ARC_INTAKE_RECORDSReturnText": [
+        ["ICE: HALE asked", "for a head count."],
+        ["VOSS wanted the", "lake towns empty."],
+        ["Guess whose name", "is on my check."]
+      ],
+      "MN_ICE_ARC_INTAKE_RECORDSAfterVisit0Text": [
+        ["ICE: IVER came", "back to put his"],
+        ["name on the list."],
+        ["I made him spell", "it for me."],
+        ["I knew how."]
+      ],
+      "MN_ICE_ARC_INTAKE_WESTSeenText": [
+        ["A voice calls up", "through the steps."],
+        ["ICE: He asked me", "to get FINN."],
+        ["I said I'd be", "right back."],
+        ["That was an hour", "ago."]
+      ],
+      "MN_ICE_ARC_INTAKE_WESTWonText": [
+        ["ICE: He heard us", "fighting."],
+        ["Now he knows how", "close I was."]
+      ],
+      "MN_ICE_ARC_INTAKE_WESTLostText": [
+        ["ICE: You can both", "yell. Nobody gets"],
+        ["past me."]
+      ],
+      "MN_ICE_ARC_INTAKE_WESTReturnText": [
+        ["ICE: I could see", "his hand under"],
+        ["the step."],
+        ["He could see the", "toes of my boots."]
+      ],
+      "MN_ICE_ARC_INTAKE_WESTAfterVisit0Text": [
+        ["ICE: IVER knew me", "by my boots."],
+        ["Asked if I could", "hear him down"],
+        ["there."],
+        ["I told him every", "word."]
+      ]
+    }
+  },
+  "trail_discovery_dialogue": {
+    "MnBemidji": {
+      "MN_BEMIDJI_HERITAGE_HOSTText": [
+        ["Uncle says BABE", "hauled a bunkhouse"],
+        ["up TALL TALE TRAIL", "in one trip."],
+        ["Auntie says one", "trip per plank."],
+        ["She won't explain", "the hoofprint big"],
+        ["enough to fish in."]
+      ],
+      "MN_BEMIDJI_HERITAGE_HOSTJourneyAftermathText": [
+        ["We marked how low", "the lake fell."],
+        ["My niece wants a", "mark up on TALL"],
+        ["TALE TRAIL too.", "On that pond."],
+        ["She calls it", "BABE's footprint."]
+      ]
+    },
+    "MnBemidjiHeritageHouse": {
+      "MN_BEMIDJI_LOGGERText": [
+        ["Three cuts in the", "bark meant leave"],
+        ["this tree alone."],
+        ["Dad said BUNJANT", "taught our crew"],
+        ["that mark. I asked", "who taught Dad."],
+        ["He held up three", "crooked fingers."]
+      ],
+      "MN_BEMIDJI_LOGGERVisit0Text": [
+        ["They left a whole", "stack by the bend?"],
+        ["Good. My grandson", "and I live just"],
+        ["downhill of it."]
+      ],
+      "MN_BEMIDJI_ARCHIVISTVisit0Text": [
+        ["Three cuts and a", "crescent? Here,"],
+        ["look under the", "bunkhouse in"],
+        ["Grandpa's sketch."],
+        ["I always took that", "for his signature."]
+      ],
+      "MN_BEMIDJI_FOLKLORE_EXHIBITText": [
+        ["BABE hauls a whole", "bunkhouse. Inside,"],
+        ["a cook stirs soup."],
+        ["BUNJANT lifts a", "pine branch so"],
+        ["the chimney just", "clears it."]
+      ]
+    },
+    "MnTallTaleForestGate": {
+      "MnTaleGateHint": [
+        ["Dad camped in a", "dry hoofprint up"],
+        ["TALL TALE TRAIL.", "So he says."],
+        ["It rained. He woke", "up on an island."],
+        ["Water's over the", "road today. Talk"],
+        ["to the road crew", "before you go up."]
+      ]
+    },
+    "MnTallTaleTrail": {
+      "MnTaleText_worker_introduction": [
+        ["ROAD CREW: Water's", "over the road."],
+        ["They want me to", "haul the logs out."],
+        ["But my folks live", "below that bend."],
+        ["Check the pipe", "east of here, the"],
+        ["print by the pool", "up north and the"],
+        ["logs east of it."],
+        ["Come tell me where", "the water went."]
+      ],
+      "MnTaleText_hoofprint": [
+        ["Blue clay rims a", "hoofprint big"],
+        ["enough to float", "a canoe."],
+        ["A groove leads to", "the fallen logs."]
+      ],
+      "MnTaleText_windthrow": [
+        ["Water hits the", "logs and turns."],
+        ["On the house side,", "a paper wasp nest"],
+        ["hangs low and dry."]
+      ],
+      "MnTaleText_worker_comparison": [
+        ["A dry wasp nest?", "Then the pile's"],
+        ["keeping the water", "out of our house!"],
+        ["Leave it there.", "Go north from the"],
+        ["pile. Roll the", "loose log off the"],
+        ["camp path. Look at", "the cut end of the"],
+        ["log up at camp."]
+      ],
+      "MnTaleText_path_cleared": [
+        ["The log rolls at", "a little pine."],
+        ["A huge hand stops", "it. Three fingers"],
+        ["uncurl, one at a", "time."],
+        ["The pine springs", "back up."]
+      ],
+      "MnTaleText_marked_log": [
+        ["Three fresh cuts.", "A crescent curves"],
+        ["under all three."],
+        ["Blue clay clings", "to the curve."],
+        ["The road worker", "should hear this."]
+      ],
+      "MnTaleText_worker_log_account": [
+        ["Three cuts mean", "leave it standing."],
+        ["BUNJANT's mark!", "And the crescent"],
+        ["is a hoof. That's", "BABEHEMOTH!"],
+        ["Those two built us", "a dam."],
+        ["Look by the pool", "for the blue ox."],
+        ["BUNJANT should be", "up at camp."]
+      ],
+      "MnTaleText_worker_after": [
+        ["Dad sent me a pie", "for keeping his"],
+        ["floor dry."],
+        ["Two huge slices", "are missing."],
+        ["He knows who did", "the work."]
+      ],
+      "MnTaleText_ox_reveal": [
+        ["Two pale crescents", "rise above the"],
+        ["bank. Horns!"],
+        ["BABEHEMOTH lifts", "one blue hoof."],
+        ["A tiny fish swims", "out of the print."]
+      ],
+      "MnTaleText_ox_ask": [
+        ["The blue ox waits", "for it to pass."],
+        ["Battle BABEHEMOTH?"]
+      ],
+      "MnTaleText_keeper_reveal": [
+        ["BUNJANT sets three", "fingers in the"],
+        ["cuts. A perfect", "fit."],
+        ["A pine twig pokes", "out of its beard."]
+      ],
+      "MnTaleText_keeper_ask": [
+        ["It plants the twig", "by your feet."],
+        ["Battle BUNJANT?"]
+      ],
+      "MnTaleText_retry": [
+        ["The trees close", "behind it."],
+        ["Leave the trail", "and come back to"],
+        ["try again."]
+      ],
+      "MnTaleText_camp_record": [
+        ["Three cuts and a", "crescent, dark"],
+        ["with age."],
+        ["The whole post", "leans downhill."]
+      ]
+    },
+    "MnR08C00R01": {
+      "MN_R08_TRAIL_WARDENText": [
+        ["BEMIDJI's north.", "Take the bridge"],
+        ["or the shore path.", "They meet past"],
+        ["the inlet."],
+        ["They say a birch", "walks by the pools"],
+        ["up there. I count", "one more on the"],
+        ["way home."]
+      ]
+    },
+    "MnR08C00R00": {
+      "MnDiscoveryR08ClueText": [
+        ["I left a seed as", "big as my thumb"],
+        ["among the cones", "in the pines south"],
+        ["of here. Take the", "steps."],
+        ["See the pools to", "the northeast?"],
+        ["A birch passed me", "there. Left deep"],
+        ["prints. Bare feet!"]
+      ],
+      "MN_R08_BIRCH_WALKERText": [
+        ["Take the steps.", "The slope came"],
+        ["down with me once."],
+        ["Up at the pools to", "the northeast I"],
+        ["saw a birch step", "over a puddle."],
+        ["Why would a tree", "mind wet feet?"]
+      ],
+      "MnAncientTimberText": [
+        ["A fallen trunk.", "On the far side,"],
+        ["five long toes", "pressed deep into"],
+        ["a bed of moss."]
+      ],
+      "MnAncientFootprintText": [
+        ["A print as long as", "your stride!"],
+        ["It stops just shy", "of the water."],
+        ["Even the film of", "pollen is whole."]
+      ],
+      "MnAncientMossText": [
+        ["Wet moss trails", "from a scrape on"],
+        ["the stone."],
+        ["Someone braided", "the loose ends."]
+      ],
+      "MnAncientRevealedText": [
+        ["By the northeast", "pools, a birch"],
+        ["takes a step."],
+        ["A hand parts the", "braids of moss."],
+        ["VERGLOOM blinks.", "Not one ripple."]
+      ],
+      "MnAncientOfferText": [
+        ["VERGLOOM lifts one", "foot. Its shadow"],
+        ["falls across the", "pool."],
+        ["Battle VERGLOOM?"]
+      ],
+      "MnAncientDeclinedText": [
+        ["You step back.", "VERGLOOM does the"],
+        ["same. For a moment", "you both balance"],
+        ["on one foot."]
+      ],
+      "MnAncientCaughtText": [
+        ["The BALL clicks."],
+        ["You count the", "birches twice."],
+        ["Same both times."]
+      ],
+      "MnAncientRetreatText": [
+        ["VERGLOOM slips", "into the reeds."],
+        ["One ripple."],
+        ["Leave the mire and", "come back to try"],
+        ["again."]
+      ]
+    },
+    "MnMaraisCedarApproach": {
+      "MN_COHESION_MARAIS_SIGNText": [
+        ["CEDAR APPROACH", "GRAND MARAIS south"],
+        ["GUNFLINT west."],
+        ["DEVIL'S KETTLE", "Steps northeast"],
+        ["of this sign."]
+      ],
+      "MN_COHESION_MARAIS_WALKERSeen": [
+        ["My sisters race", "leaves at DEVIL'S"],
+        ["KETTLE. First one", "back wins."],
+        ["You heard me.", "BACK."],
+        ["Race you to the", "first hit!"]
+      ],
+      "MN_COHESION_MARAIS_WALKERReturnText": [
+        ["My sister picks a", "leaf with a hole."],
+        ["That's how she can", "tell it's hers"],
+        ["when it comes back", "at DEVIL'S KETTLE."]
+      ]
+    },
+    "MnDevilsKettle": {
+      "MnKettleRangerBeforeText": [
+        ["Kids used to race", "leaves here. First"],
+        ["one around that", "rock and back."],
+        ["Ten went over the", "falls today. None"],
+        ["came back."],
+        ["I miss that little", "game."]
+      ],
+      "MnDevilsKettleRangerText": [
+        ["See that leaf with", "the hole in it?"],
+        ["I watched it slip", "behind the rock at"],
+        ["the twin falls."],
+        ["Came right back!", "Look in the pool"],
+        ["up to the left."]
+      ],
+      "MnKettleAskText": [
+        ["A leaf slips right", "through the hollow"],
+        ["in KETTLURK's", "chest."],
+        ["The fin that hung", "limp at the cage"],
+        ["opens wide."],
+        ["Tap. Tap.", "This time on rock."],
+        ["Battle KETTLURK?"]
+      ],
+      "MnKettleCaughtText": [
+        ["Two soft taps from", "inside the BALL."],
+        ["The leaf drifts", "back to your feet."]
+      ],
+      "MnKettleRetryText": [
+        ["KETTLURK slips", "behind the falls."],
+        ["Two taps echo off", "the rock."],
+        ["Leave the falls", "and come back to"],
+        ["try again."]
+      ]
+    },
+    "MnBoundaryWaters": {
+      "MN_BOUNDARY_DOCKHANDText": [
+        ["My kid heard the", "copper wolf."],
+        ["Miners say it", "howls underground"],
+        ["when you cut too", "deep."],
+        ["I laughed. Then I", "put my ear to the"],
+        ["canoe. I could", "hear it through"],
+        ["the hull."]
+      ],
+      "MN_BOUNDARY_DOCKHANDJourneyAftermathText": [
+        ["My kid put an ear", "to the canoe."],
+        ["I laid my paddle", "down and listened"],
+        ["too."],
+        ["Just water washing", "over the rocks."],
+        ["We sat like that", "a long time."]
+      ]
+    },
+    "MnBoundaryIntake": {
+      "MnVerdigrimWarningText": [
+        ["FINN: Back up!", "Hear that howl?"],
+        ["It's coming up", "through the pipe!"],
+        ["Every hit opens", "that joint a bit."],
+        ["If it splits, the", "drain runs right"],
+        ["into the lake!"]
+      ],
+      "MnVerdigrimExposedText": [
+        ["Two white eyes", "open in the seam."],
+        ["The copper howls!"],
+        ["VERDIGRIM plants", "a paw on the pipe."],
+        ["The joint tears."]
+      ],
+      "MnVerdigrimCounterText": [
+        ["FINN: Look where", "VERDIGRIM put its"],
+        ["tail. Right over", "the drain!"],
+        ["It's holding back", "the green water."],
+        ["If it moves, that", "goes in the lake!"],
+        ["Beat REED at the", "DRILL DRIVE so we"],
+        ["can shut it off!"]
+      ],
+      "MnVerdigrimRetreatText": [
+        ["VERDIGRIM lifts", "its tail an inch."],
+        ["The valve holds."],
+        ["It climbs back up", "to the northeast"],
+        ["cut. One ear stays", "cocked toward you."]
+      ],
+      "MnVerdigrimEncounterText": [
+        ["You rest a hand on", "the stone. A low"],
+        ["note hums in your", "palm."],
+        ["VERDIGRIM sets one", "great copper paw"],
+        ["beside your hand."],
+        ["Battle VERDIGRIM?"]
+      ],
+      "MnVerdigrimCaughtText": [
+        ["The BALL settles", "beside the print"],
+        ["of a copper paw."],
+        ["You pick it up.", "That same low note"],
+        ["hums in your palm."]
+      ],
+      "MnVerdigrimRetryText": [
+        ["A low howl fades", "into the copper."],
+        ["Leave the intake", "and come back to"],
+        ["try again."]
+      ],
+      "MnArcIntakeEscapeText": [
+        ["KETTLURK swims out", "of the cage. One"],
+        ["fin hangs limp."],
+        ["IVY: Come on. You", "can do it!"],
+        ["One wide turn.", "Both fins beat the"],
+        ["water. KETTLURK", "is free!"],
+        ["IVY: Dad saw a fin", "like that once at"],
+        ["DEVIL'S KETTLE.", "Will it go home?"]
+      ]
+    },
+    "MnR03C00R00": {
+      "MN_R03_BIRDWATCHERText": [
+        ["The birds all rise", "at the same sound."],
+        ["Two knocks from", "RIVER POCKET CAVE."],
+        ["Folks say there's", "a mill in there."],
+        ["Funny. I never", "hear a saw."]
+      ]
+    },
+    "MnR03Cave1F": {
+      "MnJawGuidePoolText": [
+        ["Hear the mill?", "Two knocks, then"],
+        ["a long scrape."],
+        ["Check the pair of", "grooves at the"],
+        ["pool northwest of", "me."]
+      ],
+      "MnJawRevealText": [
+        ["Knock. Knock."],
+        ["Two stone teeth", "tap the bank."],
+        ["CASTOROCK lifts a", "branch. Both ends"],
+        ["slide along the", "grooves."]
+      ],
+      "MnJawGuideCaughtText": [
+        ["All these years we", "called it a mill."],
+        ["One CASTOROCK and", "a forked stick!"]
+      ]
+    },
+    "MnLayeredFen": {
+      "MnFenText_observer_intro": [
+        ["Ever hear of a", "lost mitten that"],
+        ["waves back? I did", "what any fool"],
+        ["would do. I waved."],
+        ["A root tipped me", "in! Go west"],
+        ["between the pools.", "Try the root by"],
+        ["the northwest", "sapling."]
+      ],
+      "MnFenText_rib": [
+        ["Wool curls around", "a low fir branch."],
+        ["You lift it. A", "long root pulls"],
+        ["tight underfoot."]
+      ],
+      "MnFenText_layers_settle": [
+        ["The root dips.", "The pool ripples."],
+        ["A woolly thumb", "pokes out of the"],
+        ["little fir."]
+      ],
+      "MnFenText_hollow_open": [
+        ["The pines part at", "the north end."],
+        ["Something waves", "from the hollow."]
+      ],
+      "MnFenText_reveal": [
+        ["One mitten floats", "above the root."],
+        ["You wave. MITWIST", "waves back."]
+      ],
+      "MnFenText_ask": [
+        ["The root dips", "under your boots."],
+        ["Battle MITWIST?"]
+      ],
+      "MnFenText_decline": [
+        ["You wave goodbye.", "MITWIST keeps on"],
+        ["waving."]
+      ],
+      "MnFenText_caught": [
+        ["The BALL rocks", "gently in your"],
+        ["hand. Your fingers", "feel warm."]
+      ]
+    },
+    "MnMississippiLowerWoodsC00R01": {
+      "MnPepinText_dock_intro": [
+        ["My grandpa called", "it the second"],
+        ["boat. Said it ran", "without a crew."],
+        ["I was sketching", "the skipper when"],
+        ["I saw it."],
+        ["Count the boats.", "Count the wakes."]
+      ],
+      "MnPepinText_dock_complete": [
+        ["Upstream! I drew", "it right, then."],
+        ["Grandpa never did", "tell me what the"],
+        ["second boat looked", "like."]
+      ]
+    },
+    "MnMississippiLowerWoodsC01R00": {
+      "MnPepinText_reveal": [
+        ["A narrow V heads", "upstream. Five"],
+        ["ridges break the", "water."],
+        ["BARBELISK sweeps", "its whiskers over"],
+        ["the sand. There's", "your second boat!"]
+      ],
+      "MnPepinText_retreat": [
+        ["The wake turns and", "heads upriver."],
+        ["Leave the bay and", "come back to try"],
+        ["again."]
+      ]
+    },
+    "MnR16C01R00": {
+      "MN_R16_TRAIL_GUIDEText": [
+        ["Stay above the", "cottonwoods. That"],
+        ["dry path is leaves", "over water."],
+        ["Up by the seed", "plots they say the"],
+        ["stones can walk."],
+        ["Wish they'd walk", "down here. I could"],
+        ["use a dry step."]
+      ],
+      "MnKensigardText_caretaker_after": [
+        ["Dad used to tip", "his hat at that"],
+        ["stone when he", "turned the plow."],
+        ["I'll do it too.", "Look just north"],
+        ["of the bare dirt."]
+      ]
+    },
+    "MnFieldMargin": {
+      "MnKensigardText_reveal": [
+        ["The stone rises on", "two broad feet."],
+        ["KENSIGARD steps", "over the sprout."],
+        ["Then it dips its", "carved brow."]
+      ]
+    },
+    "MnR16C00R00": {
+      "MN_R16_RIVER_WARDENText": [
+        ["MOORHEAD's west.", "East, take the"],
+        ["road bridge."],
+        ["On the old shores", "south of here,"],
+        ["they say a stone", "remembers how"],
+        ["deep the lake was."]
+      ]
+    },
+    "MnFormerShores": {
+      "MnBasinText_surveyor_after": [
+        ["Three rows on my", "chart. I could've"],
+        ["sworn I saw four", "when the water"],
+        ["dropped."],
+        ["I put a question", "mark on the ledge."]
+      ]
+    },
+    "MnInnerBasin": {
+      "MnBasinText_open_inner": [
+        ["The lever drops.", "Water drains off"],
+        ["the upper sill."],
+        ["A fourth row of", "shells rises."]
+      ],
+      "MnBasinText_reveal": [
+        ["The fourth row", "blinks."],
+        ["Those shells sit", "on the carved brow"],
+        ["of KENSIGARD!"]
+      ],
+      "MnBasinText_ask": [
+        ["KENSIGARD bows.", "Shells patter on"],
+        ["the stone."],
+        ["Battle KENSIGARD?"]
+      ],
+      "MnBasinText_retreat": [
+        ["KENSIGARD settles", "into the silt."],
+        ["Leave the basin", "and come back to"],
+        ["try again."]
+      ]
+    }
+  },
   "polish_battle_dialogue": {
     "MnR01C00R00": {
       "MN_R01_T03Seen": [
@@ -16698,7 +18485,7 @@
       {
         "actor": "MN_ICE_ENFORCER",
         "name": "VOSS",
-        "role": "Team ICE captain in Minneapolis. Recruits Reed with a wage and a counterfeit badge and holds Ellis on suspicion alone. Terse and coercive; no puns and no reform."
+        "role": "Team ICE captain in Minneapolis. Voss recruits Reed with a wage and a counterfeit badge. He orders immigration raids, takes Ellis for getting a miner counted, and threatens to detain anyone who asks for him. His orders stay short. Defeat changes none of his convictions."
       }
     ],
     "ending": "The chief battle and acknowledged radio link open the intake approach. The player defeats Reed, stops the drill drive, closes the sump outlet and opens the clean bypass. Kettlurk escapes and Ivy and Finn lead the crew clear before restoration is acknowledged. Reed and Hale remain unrepentant. The operation stops; habitat recovery takes time. Legendary capture is optional.",
@@ -16720,7 +18507,8 @@
       "name": "Team ICE",
       "base": "MINNEAPOLIS",
       "relationship": "Team ICE is Team Lode's willing ally in draining the Boundary Waters. Lode wants the exposed minerals; ICE wants the destruction, displacement and control the operation enables. Lode finances the pumps and enforcement work and knowingly shields ICE's kidnappings; ICE supplies intimidation, seized records and fraudulent police authority.",
-      "direction": "Openly cruel bullies impersonating police. They use counterfeit badges and invented inspection powers to seize survey records, threaten residents and keep witnesses away from Lode's workings. Their claimed authority is fraudulent; losing does not reform them. Keep their language terse and abusive, with no ice puns or comic incompetence. Their leadership knows the drainage objective and protects it deliberately; they are accountable partners in the scheme.",
+      "direction": "Team ICE impersonates immigration officers with counterfeit police badges. Show them singling people out by accent, ignoring valid papers, separating families and lying about where they took people. Voss rewards the agents who fill his vans. They know which workers are still in danger and deliberately silence the people looking for them. Keep them terse and unrepentant.",
+      "minneapolis": "ICE OUT OF MINNEAPOLIS is printed in the neighborhood, taped up at Rail Dispatch and shouted across the river. Give the people ICE targets the first word about their own lives. Neighbors refuse to hand over names, walk each other home, keep a place at supper and help families find each other. After Ellis comes home the city keeps demanding everyone back.",
       "native_status": "Native Minneapolis battle, separate rescue/reading, return home and canonical Avrin gym are verified on the integrated 515-map city-story candidate. Regional arrival and the full earned journey remain open. See playable/minneapolis.md.",
       "motive": "ICE actively wants the destruction the drainage would cause: emptied lakes, displaced residents and broken resistance. Its leaders treat destroying a place people defend as a demonstration of power. They kidnap anybody they suspect of opposing them; evidence of actual resistance is unnecessary. Express this through grounded threats, seizures, disappearances and coercion, with restrained dialogue rather than gleeful cartoon speeches.",
       "kidnapping_contract": "ICE abducts people based on suspicion alone, including residents, workers, witnesses and trainers. Show the consequences in missing-person accounts, frightened witnesses and recoverable captives. The Minneapolis dispatcher is held at the rail dispatch site; an actual enforcer win opens a separate release interaction before the recovered dispatch copy is read. A loss cannot release the captive; repeats and Continue cannot duplicate the rescue or rewards. Native placement, battle win/loss, custody/release, physical departure, separate reading, repeat and Continue are verified on the integrated candidate. Regional progression remains incomplete."

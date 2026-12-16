@@ -3177,6 +3177,7 @@ fn map_name_sign_survives_field_redraw_and_disappears_on_expiry() {
         shell.visible_map_name_sign = Some(VisibleMapNameSign {
             landmark: "TEST".into(),
             label: "TEST".into(),
+            postcard: None,
             frames_remaining: 58,
         });
         mark_runtime_snapshot_dirty(&mut shell);

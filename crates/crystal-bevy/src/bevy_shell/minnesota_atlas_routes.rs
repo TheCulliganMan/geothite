@@ -27,6 +27,43 @@ const TOWN_MAPS: [&str; minnesota_town_map::TOWNS.len()] = [
     "MnMilleLacs",
 ];
 
+pub(super) fn town_name(map: &str) -> Option<&'static str> {
+    let index = TOWN_MAPS.iter().position(|&town| town == map)?;
+    Some(minnesota_town_map::TOWNS[index].0)
+}
+
+// Roads, the Mississippi reaches and the preserve share this suffix.
+// Require both coordinates so MnR01Cave1F stays a separate room.
+pub(super) fn chunk(map: &str) -> Option<(&str, u8, u8)> {
+    let (base, position) = map.rsplit_once('C')?;
+    let (column, row) = position.split_once('R')?;
+    Some((base, column.parse().ok()?, row.parse().ok()?))
+}
+
+// These outdoor branches borrow a nearby atlas stop. Keep their own names
+// on arrival and on the Dex habitat page.
+pub(super) fn branch_name(map: &str) -> Option<&'static str> {
+    Some(match map {
+        "MnMississippiWinonaMouth" => "WINONA RIVER MOUTH",
+        "MnMississippiLowerWoods" => "LOWER WOODS",
+        "MnMississippiConfluence" => "CONFLUENCE",
+        "MnMississippiUpstreamWoods" => "UPSTREAM WOODS",
+        "MnBemidjiNorthwoods" => "BEMIDJI NORTHWOODS",
+        "MnDetroitLakesApproach" => "DETROIT LAKES APPROACH",
+        "MnDevilsKettle" => "DEVIL'S KETTLE",
+        "MnElyShorePass" => "ELY SHORE PASS",
+        "MnFieldMargin" => "PRAIRIE FIELD MARGIN",
+        "MnFormerShores" => "FORMER SHORES",
+        "MnLayeredFen" => "BEMIDJI LAYERED FEN",
+        "MnMaraisCedarApproach" => "MARAIS CEDAR APPROACH",
+        "MnPreservePineEntry" => "PRESERVE PINE ENTRY",
+        "MnRainyRiverIcefields" => "RAINY RIVER ICEFIELDS",
+        "MnStateFairgrounds" => "STATE FAIRGROUNDS",
+        "MnTallTaleTrail" => "BEMIDJI TALL TALE TRAIL",
+        _ => return None,
+    })
+}
+
 // Walking endpoints, in Route 1–20 order. The North Shore uses the coastal curve.
 pub(super) const CONNECTIONS: [(usize, usize); 20] = [
     (0, 1),

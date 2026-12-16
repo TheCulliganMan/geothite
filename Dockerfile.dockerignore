@@ -11,6 +11,14 @@
 !modpacks/modern-move-split/data.json
 !modpacks/all-pokemon/encounters.json
 !planning/minnesota/**/*.json
+!planning/minnesota/pokemon/sprites/northstar-v01/party-icons.txt
+!planning/minnesota/pokemon/overworld/20261027-v1/sources/mn_f013/*.overworld.imagegen-20261104-v[34].png
+!planning/minnesota/pokemon/overworld/20261027-v1/sources/mn_f035/*.overworld.imagegen-20261104-v1.png
+!planning/minnesota/pokemon/overworld/20261027-v1/sources/mn_f08[08]/*.overworld.imagegen-20261104-v3.png
+!planning/minnesota/pokemon/overworld/20261027-v1/sources/mn_f132/*.overworld.imagegen-20261104-v3.png
+!planning/minnesota/pokemon/overworld/20261027-v1/sources/mn_f14[6-9]/*.overworld.imagegen-20261104-v1.png
+!planning/minnesota/pokemon/overworld/20261027-v1/sources/mn_f15?/*.overworld.imagegen-20261104-v1.png
+!planning/minnesota/pokemon/overworld/20261027-v1/sources/mn_f156/tactunnel.overworld.imagegen-v1.png
 !docker/runtime-data/.keep
 
 !package.json

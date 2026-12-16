@@ -7863,6 +7863,23 @@ Transform::from_xyz(0.0, 0.0, 3.4),),
     Ok(())
 }
 
+fn party_icon_id(
+    snapshot: &RuntimeShellSnapshot,
+    pokemon: &crate::core::models::Pokemon,
+    asset_root: &AssetRoot,
+) -> Result<String> {
+    if let Some(id) = pokemon_overworld_art::party_icon_id_if_present(asset_root, pokemon) {
+        return Ok(id);
+    }
+    let species_id = if pokemon.is_egg {
+        "EGG"
+    } else {
+        pokemon.species.id.as_str()
+    };
+    snapshot.presentation.menu_icons.get(species_id).cloned()
+        .with_context(|| format!("party icon mapping missing species {species_id}"))
+}
+
 fn battle_party_icon_frames<'a>(
     snapshot: &RuntimeShellSnapshot,
     pokemon: &crate::core::models::Pokemon,
@@ -7870,14 +7887,7 @@ fn battle_party_icon_frames<'a>(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<&'a [SpriteFrame; 2]> {
-    let species_id = if pokemon.is_egg {
-        "EGG"
-    } else {
-        pokemon.species.id.as_str()
-    };
-    let icon_id = pokemon_overworld_art::party_icon_id_if_present(asset_root, pokemon)
-        .or_else(|| snapshot.presentation.menu_icons.get(species_id).cloned())
-        .with_context(|| format!("party icon mapping missing species {species_id}"))?;
+    let icon_id = party_icon_id(snapshot, pokemon, asset_root)?;
     if !rendered_art.party_icon_cache.contains_key(&icon_id)
         && !rendered_art.party_icon_errors.contains_key(&icon_id)
     {
@@ -7919,33 +7929,36 @@ fn spawn_battle_party_icon(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     let frames = battle_party_icon_frames(snapshot, &slot.pokemon, rendered_art, asset_root, images)?;
-    let max_hp = slot.pokemon.max_hp.max(1);
-    let hp = slot.pokemon.hp.min(max_hp);
-    let (duration, bob_amplitude) = if u32::from(hp) * 2 >= u32::from(max_hp) {
-        (8_u64, 2.0_f32)
-    } else if u32::from(hp) * 100 >= u32::from(max_hp) * 21 {
-        (72_u64, 1.0_f32)
+    let regional = minnesota_map_active(snapshot);
+    let frame_counter = if northstar_opening::prefers_reduced_motion() { 0 } else { frame_counter };
+    let (phase, bob_pixels, walker) = if regional {
+        let walker = menu_pokemon::Walker::new(&slot.pokemon, frames);
+        let phase = walker.as_ref().map_or(0, |walk| walk.phase(frame_counter));
+        (phase, 0., walker)
     } else {
-        (136_u64, 0.0_f32)
+        let (duration, lift) = menu_pokemon::cadence(&slot.pokemon);
+        let bob = if selected && (frame_counter / 16) & 1 != 0 { lift } else { 0. };
+        (((frame_counter / duration) & 1) as usize, bob, None)
     };
-    let frame = &frames[((frame_counter / duration) & 1) as usize];
-    let bob_pixels = if selected && bob_amplitude > 0.0 && (frame_counter / 16) & 1 != 0 {
-        bob_amplitude
-    } else {
-        0.0
-    };
+    let frame = &frames[phase];
     // ASM OAM starts the first 16x16 icon at LCD pixel (8,4), then advances
     // exactly 16 pixels per party slot.
     let (x, y) = battle_hud_tile_origin(1.5, 1.0 + row_index as f32 * 2.0);
-    let mut icon = commands.spawn((Sprite { image: frame.handle.clone(),
+    let mut icon = commands.spawn((
+        Sprite {
+            image: frame.handle.clone(),
             custom_size: Some(frame.size),
             ..default()
         },
-Transform::from_xyz(
+        Transform::from_xyz(
             x,
             y + bob_pixels * (TILE_SIZE / SOURCE_TILE_SIZE as f32),
             3.85,
-        ),));
+        ),
+    ));
+    if let Some(walker) = walker {
+        icon.insert(walker);
+    }
     if field_surface {
         icon.insert(FieldCommandMarker);
     } else {
@@ -7961,6 +7974,7 @@ Transform::from_xyz(
             commands,
             overlay_id,
             row_index,
+            regional,
             bob_pixels,
             field_surface,
             rendered_art,
@@ -7975,6 +7989,7 @@ fn spawn_battle_party_icon_overlay(
     commands: &mut Commands,
     overlay_id: &str,
     row_index: usize,
+    regional: bool,
     bob_pixels: f32,
     field_surface: bool,
     rendered_art: &mut RenderedTilesetArt,
@@ -8011,7 +8026,8 @@ fn spawn_battle_party_icon_overlay(
                 .cloned()
                 .unwrap_or_else(|| format!("party icon overlay {overlay_id} is unavailable"))
         })?;
-    let (x, y) = battle_hud_tile_origin(1.0, 1.5 + row_index as f32 * 2.0);
+    let column = if regional { 0. } else { 1. };
+    let (x, y) = battle_hud_tile_origin(column, 1.5 + row_index as f32 * 2.0);
     let mut overlay = commands.spawn((Sprite { image: frame.handle.clone(),
             custom_size: Some(frame.size),
             ..default()

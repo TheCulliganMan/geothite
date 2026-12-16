@@ -2,6 +2,10 @@
 //! The staging is fixed. Seeds place brush marks, never game objects.
 #[path = "keepsakes_illustrations/afterglow.rs"]
 mod afterglow;
+#[path = "keepsakes_illustrations/arrival.rs"]
+mod arrival;
+#[path = "keepsakes_illustrations/branches.rs"]
+mod branches;
 #[path = "keepsakes_illustrations/evidence.rs"]
 mod evidence;
 #[path = "keepsakes_illustrations/fair.rs"]
@@ -12,11 +16,17 @@ mod guardian;
 mod home;
 #[path = "keepsakes_illustrations/partners.rs"]
 mod partners;
+#[path = "keepsakes_illustrations/roads.rs"]
+mod roads;
 #[path = "keepsakes_illustrations/shoreline.rs"]
 mod shoreline;
 
 #[path = "keepsakes_illustrations/speakers.rs"]
 mod speakers;
+#[path = "keepsakes_illustrations/towns.rs"]
+mod towns;
+
+pub(super) use arrival::arrival;
 
 pub(super) fn mother(skin: [u32; 3]) -> Vec<u8> {
     let mut frame = Canvas(vec![0; 160 * 96 * 4]);
@@ -302,6 +312,39 @@ impl Canvas {
                 );
             }
         }
+    }
+
+    fn aurora(&mut self) {
+        // A folded curtain. Keep the stars and the crescent visible through it.
+        for x in 0..160 {
+            let t = f64::from(x);
+            let y = 14 + (6.0 * (t / 21.).sin() + 3.0 * (t / 9.).sin()) as i32;
+            let height = 7 + grain(x / 2, 7, 8);
+            for dy in 0..height {
+                let row = y - dy;
+                if row < 0 || self.0[((row * 160 + x) * 4) as usize] > 130 {
+                    continue;
+                }
+                let colors = [ICE, 0x4bcbb5, WAVE, 0x288a9b, TEAL, 0x344981];
+                self.dot(x, row, colors[((dy * 6 + x % 2) / height) as usize]);
+            }
+        }
+    }
+
+    fn canoe(&mut self, x: i32, y: i32) {
+        self.oval(x, y + 2, 10, 1, INK);
+        self.rect(x - 9, y - 2, 19, 3, RED);
+        self.rect(x - 12, y - 3, 25, 2, CORAL);
+        for tip in [x - 13, x + 11] {
+            self.rect(tip, y - 5, 3, 3, CORAL);
+            self.rect(tip, y - 5, 3, 1, LIGHT);
+        }
+        self.rect(x - 2, y - 7, 5, 5, NIGHT);
+        self.oval(x, y - 9, 2, 2, NIGHT);
+        self.rect(x - 1, y - 11, 4, 1, RED);
+        self.path(&[(x + 1, y - 8), (x + 9, y + 1)], LEMON);
+        self.rect(x + 7, y - 1, 2, 3, GOLD);
+        self.rect(x + 8, y + 2, 5, 1, ICE);
     }
 
     fn reeds(&mut self, x: i32, y: i32, c: u32) {

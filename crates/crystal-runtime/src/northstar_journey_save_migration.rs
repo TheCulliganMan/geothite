@@ -74,6 +74,7 @@ const BEACON_V6: &str = "+northstar-beacon-v6";
 const POLISH: &str = "+northstar-polish-v1";
 const LAKECOUNTRY_V1: &str = "+lakecountry-moves-v1";
 const LAKECOUNTRY: &str = "+lakecountry-moves-v2";
+const TRAILS: &str = "+northstar-trails-v1";
 const BEACON_V7: &str = "+northstar-beacon-v7";
 const NIGHTFALL: &str = "+northstar-nightfall-v1";
 const LAKELIGHT: &str = "+northstar-lakelight-v1";
@@ -296,6 +297,12 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        37 => (
+            TRAILS,
+            LAKECOUNTRY,
+            northstar_friend::LAKECOUNTRY_V2_PAIR.map(|p| p.0),
+            northstar_friend::LAKECOUNTRY_V2_PAIR.map(|p| p.1),
+        ),
         36 => (
             if target_base.ends_with(LAKECOUNTRY_V1) {
                 LAKECOUNTRY_V1
@@ -478,6 +485,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | POLISH
             | LAKECOUNTRY_V1
             | LAKECOUNTRY
+            | TRAILS
             | LAKELIGHT
     ) && target_base != target
     {
@@ -536,6 +544,7 @@ fn split_beacon(base: &str) -> Option<(&str, &'static str)> {
 }
 
 fn beacon_base(base: &str) -> &str {
+    let base = base.strip_suffix(TRAILS).unwrap_or(base);
     let polish = base
         .strip_suffix(LAKECOUNTRY)
         .or_else(|| base.strip_suffix(LAKECOUNTRY_V1))
@@ -543,17 +552,18 @@ fn beacon_base(base: &str) -> &str {
     polish.strip_suffix(POLISH).unwrap_or(polish)
 }
 
-// Both Lake Country editions build directly on Polish. Prefer an existing
-// first-edition checkpoint, then fall back to the ordinary Polish ancestry.
+// Both Lake Country editions build directly on Polish. Insert v1 just
+// ahead of Polish, leaving Trails' direct v2 parent pair first.
 pub(super) fn include_lakecountry_saves(policy: &mut Compatibility, target: &str) {
     let base = target.strip_suffix(HOSTED_SUFFIX).unwrap_or(target);
-    if let Some(polish) = base.strip_suffix(LAKECOUNTRY) {
+    let lake = base.strip_suffix(TRAILS).unwrap_or(base);
+    if let Some(polish) = lake.strip_suffix(LAKECOUNTRY) {
         include_pair(
             policy,
             &format!("{polish}{LAKECOUNTRY_V1}"),
             northstar_friend::LAKECOUNTRY_V1_PAIR,
             base != target,
-            0,
+            if base == lake { 0 } else { 2 },
         );
     }
 }
@@ -746,6 +756,7 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         .chain(&northstar_friend::BEACON_V7_PAIR)
         .chain(&northstar_friend::POLISH_PAIR)
         .chain(&northstar_friend::LAKECOUNTRY_V1_PAIR)
+        .chain(&northstar_friend::LAKECOUNTRY_V2_PAIR)
         .chain(&northstar_friend::ROUTE_ONE)
         .any(|(hash, _)| source.modpack_hash == *hash)
         || WILDS_ARCHIVES.contains(&source.modpack_hash.as_str())

@@ -333,6 +333,14 @@ impl Drawing<'_> {
 }
 
 impl Ship {
+    fn half_length(&self) -> i32 {
+        if self.vessel == Vessel::Tug { 23 } else { 50 }
+    }
+
+    pub(super) fn bow_reach(&self) -> f32 {
+        self.half_length() as f32 * 0.66 * (-self.bearing.sin()).max(0.0)
+    }
+
     pub(super) fn paint(
         &self,
         pixels: &mut Vec<u32>,
@@ -350,7 +358,7 @@ impl Ship {
             night,
             tick,
         };
-        let half = if self.vessel == Vessel::Tug { 23 } else { 50 };
+        let half = self.half_length();
         d.draw(self.vessel, half, self.throttle);
 
         // A feather of displaced water runs back along each side. The two

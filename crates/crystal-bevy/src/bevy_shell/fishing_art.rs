@@ -142,8 +142,8 @@ fn draw(facing: Direction, phase: Phase) -> RgbaImage {
     let (grip, axis, water) = match facing {
         Direction::Left => ((-6 - lean, 3), (-1, 0), (-18, 4)),
         Direction::Right => ((5 + lean, 3), (1, 0), (17, 4)),
-        Direction::Up => ((-6, 1), (0, -1), (0, -14)),
-        Direction::Down => ((-2, 4), (0, 1), (1, 20)),
+        Direction::Up => ((-6, 1 + lean), (0, -1), (0, -14)),
+        Direction::Down => ((-2, 3 + 2 * lean), (0, 1), (1, 20)),
     };
     // The first ten drawings carry the cork up and forward. Only the Hook
     // phase can reveal a shadow. Nothing predicts a bite during the cast.
@@ -186,7 +186,12 @@ fn draw(facing: Direction, phase: Phase) -> RgbaImage {
         Phase::Landed => (8, 12, 4, water),
     };
     if let Phase::Wait(i) = phase {
-        r.ring(water, 3 + i);
+        r.ring(water, 3 + i % 8);
+        // The flash at the eye of the float migrates along the first
+        // little wave. A second, smaller ring appears as the cork settles.
+        if i % 8 >= 4 {
+            r.ring(bob, 1 + i % 4);
+        }
     }
     let sideways = match facing {
         Direction::Up => -5,
@@ -208,7 +213,23 @@ fn draw(facing: Direction, phase: Phase) -> RgbaImage {
         }
         last = (x, y);
     }
-    r.line(tip, bob, BRAID);
+    // The line bows under the moving float, goes slack as it settles,
+    // then straightens immediately when the player sets the hook.
+    let slack = match phase {
+        Phase::Cast(i) => (6 - (i - 4).abs()).max(1),
+        Phase::Wait(_) => 2,
+        Phase::Hook(_) | Phase::Landed => 0,
+    };
+    let mut previous = tip;
+    for j in 1..=12 {
+        let curve = slack * j * (12 - j) / 36;
+        let next = (
+            tip.0 + (bob.0 - tip.0) * j / 12 + curve * axis.1,
+            tip.1 + (bob.1 - tip.1) * j / 12 + curve * axis.0.abs(),
+        );
+        r.line(previous, next, BRAID);
+        previous = next;
+    }
     for (dx, dy, c) in [
         (0, 1, DARK),
         (-1, 0, DARK),
@@ -223,5 +244,9 @@ fn draw(facing: Direction, phase: Phase) -> RgbaImage {
     }
     r.dot(grip, DARK, 255);
     r.dot((grip.0, grip.1 + 1), BRASS, 255);
+    if let Phase::Hook(i) = phase {
+        let (dx, dy) = [(0, 1), (-1, 0), (0, -1), (1, 0)][i as usize % 4];
+        r.dot((grip.0 + dx, grip.1 + 1 + dy), GLINT, 255);
+    }
     r.0
 }

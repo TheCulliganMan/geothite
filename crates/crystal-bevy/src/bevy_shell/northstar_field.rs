@@ -1,10 +1,15 @@
 //! Minnesota walking art. Several different trainers can share a pack sheet,
 //! so the selected regional design and the source bitmap have separate caches.
 
+mod legends;
+mod neighbors;
+mod posts;
+
 use std::collections::HashMap;
 
-use bevy::prelude::{Assets, Image};
+use bevy::prelude::{Assets, Image, Vec2};
 use crystal_assets::AssetRoot;
+use crystal_core::map::ObjectEvent;
 use crystal_core::player_appearance::PlayerAppearance;
 use crystal_render_api::northstar_cast::Design;
 use crystal_runtime::RuntimeTrainerSnapshot;
@@ -12,7 +17,7 @@ use image::{RgbaImage, imageops};
 use sha2::{Digest, Sha256};
 
 use super::player_field::{Art, VerticalStrides};
-use super::{RenderedTilesetArt, SOURCE_TILE_SIZE, SpriteArt, TILE_SIZE, northstar_cast};
+use super::{RenderedTilesetArt, SOURCE_TILE_SIZE, SpriteArt, TILE_SIZE, field_pickups, northstar_cast};
 
 pub(super) type Skin = [u32; 3];
 
@@ -26,20 +31,50 @@ pub(super) fn family_skin(trainer: &RuntimeTrainerSnapshot) -> Skin {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Look<'a> {
-    design: &'a Design,
-    skin: Option<Skin>,
+pub(super) enum Look<'a> {
+    Person { design: &'a Design, skin: Option<Skin> },
+    Pickup,
+    Legend(legends::Sheet),
 }
 
 impl<'a> Look<'a> {
     pub(super) fn for_actor(
-        design: &'a Design,
+        design: Option<&'a Design>,
+        object: &ObjectEvent,
         map: &str,
         trainer: &RuntimeTrainerSnapshot,
-    ) -> Self {
+    ) -> Option<Self> {
+        if let Some(sheet) = legends::Sheet::for_actor(map, object) {
+            return Some(Self::Legend(sheet));
+        }
+        // Scripted choices and decorations also use the ball sheet.
+        if map.starts_with("Mn")
+            && object.object_type == "OBJECTTYPE_ITEMBALL"
+            && object.sprite == "SPRITE_POKE_BALL"
+        {
+            return Some(Self::Pickup);
+        }
+        let design = design?;
+        let design = if map.starts_with("Mn") {
+            posts::look(map, object)
+                .or_else(|| neighbors::look(design, map, object))
+                .unwrap_or(design)
+        } else {
+            design
+        };
         let skin = (map == "MnWinonaHome1F" && design.source == "mn_resident_mom")
             .then(|| family_skin(trainer));
-        Self { design, skin }
+        Some(Self::Person { design, skin })
+    }
+}
+
+// The extra pixels extend above and to both sides of a single walking
+// square. Other large OAM sheets still use their original top-left origin.
+pub(super) fn footprint(map: &str, object: &ObjectEvent, size: Vec2) -> Vec2 {
+    if size == Vec2::splat(4. * TILE_SIZE) && legends::Sheet::for_actor(map, object).is_some() {
+        Vec2::splat(2. * TILE_SIZE)
+    } else {
+        size
     }
 }
 
@@ -53,6 +88,8 @@ pub(super) struct Cache {
     original: HashMap<String, bool>,
     portraits: HashMap<(bool, Portrait), bool>,
     characters: HashMap<(&'static str, Option<Skin>), Character>,
+    pickups: HashMap<String, SpriteArt>,
+    legends: HashMap<legends::Sheet, SpriteArt>,
 }
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
@@ -143,8 +180,12 @@ impl Cache {
         original
     }
 
-    fn character(&mut self, look: Look<'_>, images: &mut Assets<Image>) -> &Character {
-        let Look { design, skin } = look;
+    fn character(
+        &mut self,
+        design: &Design,
+        skin: Option<Skin>,
+        images: &mut Assets<Image>,
+    ) -> &Character {
         self.characters
             .entry((design.source, skin))
             .or_insert_with(|| {
@@ -178,12 +219,38 @@ pub(super) fn art<'a>(
     time: &str,
     images: &mut Assets<Image>,
 ) -> Option<Art<'a>> {
+    if let Some(Look::Legend(sheet)) = look
+        && sheet.matches(bitmap)
+        && *tileset
+            .northstar_field
+            .original
+            .entry(bitmap.to_owned())
+            .or_insert_with(|| sheet.original(root))
+    {
+        let views = tileset
+            .northstar_field
+            .legends
+            .entry(sheet)
+            .or_insert_with(|| sheet.upload(images));
+        return Some(Art { views, strides: None });
+    }
     // Custom sheets and Tamarack's new hand-drawn poses at both field
     // stations go through the pack loader with their own palettes.
-    if let Some(look) = look
+    if let Some(Look::Pickup) = look
+        && bitmap == "poke_ball"
         && tileset.northstar_field.original(root, bitmap)
     {
-        let character = tileset.northstar_field.character(look, images);
+        let views = tileset
+            .northstar_field
+            .pickups
+            .entry(time.to_owned())
+            .or_insert_with(|| field_pickups::loose(time, images));
+        return Some(Art { views, strides: None });
+    }
+    if let Some(Look::Person { design, skin }) = look
+        && tileset.northstar_field.original(root, bitmap)
+    {
+        let character = tileset.northstar_field.character(design, skin, images);
         return Some(Art {
             views: &character.views,
             strides: Some(&character.strides),
@@ -328,6 +395,7 @@ fn shared_sheet(bitmap: &str) -> Option<u64> {
         "mom" => 0x0799a8388a7fc91e,
         "nurse" => 0x0924a8b724f5f80e,
         "officer" => 0xca8b2a8fbdabc82a,
+        "poke_ball" => 0xa1abdf936eefd9df,
         "pokefan_f" => 0x8060106346b28566,
         "pokefan_m" => 0x352c435d724b0805,
         "receptionist" => 0xa0a4711b626fa316,
@@ -395,7 +463,7 @@ mod tests {
                 );
             }
             let expected = design.walking_sheet(None);
-            let character = cache.character(super::Look { design, skin: None }, &mut images);
+            let character = cache.character(design, None, &mut images);
             let frames = &character.views;
             for (handle, pixels) in [&character.strides.down, &character.strides.up]
                 .into_iter()
@@ -445,7 +513,8 @@ mod tests {
             &mut tileset,
             &root,
             "mn_rival_reed",
-            northstar_cast::find("mn_rival_reed").map(|design| super::Look { design, skin: None }),
+            northstar_cast::find("mn_rival_reed")
+                .map(|design| super::Look::Person { design, skin: None }),
             0,
             "day",
             &mut images,

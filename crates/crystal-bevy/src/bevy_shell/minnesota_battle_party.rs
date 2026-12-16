@@ -334,11 +334,12 @@ fn row(panel: &mut Panel, y: usize, slot: &RuntimePartySlotSnapshot, selected: b
         (LAKE, PAPER, MINT, CORAL)
     };
     panel.rect(1, y, 158, 15, face);
-    // The original animated party sprite is centered at x=16. Light backing
-    // keeps the one-pixel outlines legible through the two-pixel jump.
-    panel.rect(7, y, 18, 16, PAPER);
+    // Center the full 16px walk on paper. Keep the cursor and held badge
+    // in their own 8px column, clear of the creature on either step.
+    panel.rect(7, y, 18, 16, if selected { PAPER } else { [218, 234, 230] });
     if selected {
-        panel.label(2, y + 4, ">", NIGHT);
+        let offset = if mon.item.is_some() { 0 } else { 4 };
+        panel.label(1, y + offset, ">", NIGHT);
     }
     panel.label(28, y, &nickname(slot), text);
     panel.label(121, y, label, accent);

@@ -10,6 +10,7 @@ mod breakwater;
 mod evening;
 mod nightlife;
 mod plots;
+mod shadows;
 
 pub(super) use nightlife::Nightlife;
 

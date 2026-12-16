@@ -36,6 +36,21 @@ pub const LAKECOUNTRY_V1: &str = "lakecountry-moves-v1";
 /// Campaign marker for the sixty Lake Country lessons.
 pub const LAKECOUNTRY: &str = "lakecountry-moves-v2";
 
+/// Campaign marker for the revised Minnesota trails and their discoveries.
+pub const TRAILS: &str = "northstar-trails-v1";
+
+/// Second Lake Country archive and content hashes, standard followed by hosted.
+pub const LAKECOUNTRY_V2_PAIR: [(&str, &str); 2] = [
+    (
+        "eebb8f35f5a56b86e2bb1d9cf2430908bb7b97b1711f2f7830b02845fbc32714",
+        "419e0e0475a77f70b2919f8a91c033b63528da6885ae5cc9768cf5e86e03dff5",
+    ),
+    (
+        "85e706aee9206cf8fc1d59d9ed12925ec125139d111aa3fa30be4be940d7e39d",
+        "a12852c42e58b22ae0c68c4f329aab90e7c3befc4719503234e2f02b7fa627cc",
+    ),
+];
+
 /// First Lake Country archive and content hashes, standard followed by hosted.
 pub const LAKECOUNTRY_V1_PAIR: [(&str, &str); 2] = [
     (

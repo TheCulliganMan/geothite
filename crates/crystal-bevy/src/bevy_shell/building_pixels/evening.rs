@@ -153,6 +153,7 @@ impl Cache {
         let (x, y) = self.origin?;
         let west = i32::from(x) - i32::from(CLASSIC_SCROLL_HALO_TILES);
         let north = i32::from(y) - i32::from(CLASSIC_SCROLL_HALO_TILES);
+        self.pavement(sources, west, north, data);
         let mut street = Street(data);
         let mut beam = None;
         for (id, p) in self

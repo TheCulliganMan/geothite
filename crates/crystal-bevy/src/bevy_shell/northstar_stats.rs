@@ -1,5 +1,5 @@
-//! The field guide view of a party member or boxed partner. Only the
-//! portrait is a separate sprite, so the selected view can animate it.
+//! The field guide view of a party member or boxed partner. Leave room for
+//! the portrait on the bank and its player-sized walking sprite beside it.
 use anyhow::{Result, ensure};
 use crystal_core::models::Pokemon;
 use crystal_runtime::RuntimeShellSnapshot;
@@ -7,6 +7,8 @@ use crystal_runtime::RuntimeShellSnapshot;
 use super::northstar_dex_art::{self as art, PAPER};
 use super::northstar_lcd::{CINNAMON, CREAM, GOLD, Ink, LAKE, MINT, NIGHT, Screen};
 use super::{BevyRuntimeShell, VisiblePcPokemonInfo, VisiblePcPokemonLocation, capture_art};
+
+pub(super) const WALKER: [usize; 2] = [80, 51];
 
 pub(super) fn render(
     snapshot: &RuntimeShellSnapshot,
@@ -40,6 +42,9 @@ pub(super) fn render(
             _ => stats(&mut lcd, mon, snapshot)?,
         }
     }
+    let [x, y] = WALKER;
+    lcd.rect(x - 1, y - 1, 18, 18, CREAM);
+    lcd.rect(x - 1, y + 17, 18, 1, MINT);
     let browse = if in_box { "^v BOX" } else { "^v PARTY" };
     lcd.footer(browse, "B BACK")?;
     let action = if mon.is_egg || page == 3 {
@@ -94,7 +99,7 @@ fn identity(
         }
     }
     if let Some(ball) = &mon.capture_ball_id {
-        capture_art::icon(&mut lcd.pixels, ball, 80, 52, 14);
+        capture_art::icon(&mut lcd.pixels, ball, 70, 59, 9);
     }
     Ok(())
 }

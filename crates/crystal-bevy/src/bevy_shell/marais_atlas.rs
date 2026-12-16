@@ -1,5 +1,5 @@
-//! Share the five illustrated waterfront fronts with the live and preloaded
-//! 3D atlases. Preserve the source handles, geometry donors and ground tiles.
+//! Share waterfront fronts and legendary landmarks with the live and
+//! preloaded 3D atlases. Preserve source handles and geometry donors.
 
 use bevy::asset::{Assets, Handle};
 use bevy::image::Image;
@@ -7,7 +7,7 @@ use bevy::math::IVec2;
 
 use super::{
     ResolvedRenderSource, VisualWorldWindow, building_pixels, compose_visual_world_tiles,
-    resolved_visual_render_source_at,
+    place_pixels, resolved_visual_render_source_at,
 };
 
 pub(super) fn compose(
@@ -20,13 +20,14 @@ pub(super) fn compose(
     let width = window.size.x as usize;
     let height = window.size.y as usize;
     let texture = compose_visual_world_tiles(tiles, width, height, existing, images);
+    let Some(mut image) = images.get_mut(&texture) else {
+        return texture;
+    };
+    let Some(rgba) = image.data.as_deref_mut() else {
+        return texture;
+    };
+    place_pixels::legends::paint(sources, window.origin.to_array(), [width, height], rgba, None);
     for source in sources.iter().filter(|s| s.map.map_name == "MnGrandMarais") {
-        let Some(mut image) = images.get_mut(&texture) else {
-            continue;
-        };
-        let Some(rgba) = image.data.as_deref_mut() else {
-            continue;
-        };
         for (x, y, w, h, rgb) in
             building_pixels::waterfront(source.map, source.tileset, &source.art_key.time_of_day)
         {

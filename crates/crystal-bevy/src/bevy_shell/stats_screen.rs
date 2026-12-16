@@ -514,6 +514,10 @@ fn spawn_source_stats_screen(
         images,
     )?;
     if regional {
+        let frames = battle_party_icon_frames(
+            snapshot, pokemon, rendered_art, &runtime_shell.asset_root, images,
+        )?;
+        menu_pokemon::spawn_walker(commands, pokemon, frames, northstar_stats::WALKER, z + 0.1);
         let front = pokemon_frame_for_art(
             rendered_art,
             &runtime_shell.asset_root,

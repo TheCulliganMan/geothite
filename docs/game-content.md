@@ -853,6 +853,37 @@ For a browser release set `CRYSTAL_NORTHSTAR_MOVE_GALLERY` to the external
 publishes it at `/minnesota-moves.html` and links it from the Pokédex Moves
 page. Keep the generated gallery and frame captures out of Git.
 
+## Minnesota Trails
+
+The [route changes](../planning/minnesota/ROUTES.md#trails-revision),
+[20 single-file paths](../planning/minnesota/ROUTES.md#single-file-paths)
+and [five wider mazes](../planning/minnesota/ROUTES.md#side-mazes) use
+the standard and hosted Lake Country v02 archives as parents. The
+builder writes a new pair with save policy 37. Use fresh ignored paths
+and keep the parents for players with older saves.
+
+The Trails pair supplies the [clearings, shortcuts and local rumors](../planning/minnesota/ROUTES.md#hidden-clearings-and-shortcuts).
+The 2D client uses its encounter zones for the overhanging branches and
+its collection flags for the Trails journal. Older packs keep their
+existing terrain and journal sections.
+
+The first healthy, non-egg Minnesota Pokémon marked LEAD in the PKMN
+menu follows one square behind the trainer on foot. Use SWITCH to change
+the leader. The partner yields to scripted scenes and occupied squares
+and never changes collision or the save. The party list, status tabs and
+storage use the same 16-pixel artwork, including the shiny palette.
+Both menu poses share a single crop so the face stays centered as the
+feet move. Reduced motion holds the resting pose in menus.
+
+```sh
+cargo run --locked -p crystal-assets --bin pack_northstar_dialogue_revision -- \
+  --trails \
+  content-packs/minnesota-lakecountry-v02.crystalpack \
+  content-packs/minnesota-lakecountry-v02.hosted.crystalpack \
+  content-packs/minnesota-trails-v01.crystalpack \
+  content-packs/minnesota-trails-v01.hosted.crystalpack
+```
+
 ## Lakelight signatures
 
 The [twelve signature moves](../planning/minnesota/pokemon/BALANCE.md#lakelight-signatures)

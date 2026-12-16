@@ -14,7 +14,7 @@ mod photos;
 #[path = "afterglow_sky.rs"]
 mod sky;
 
-use super::{Entry, Landscape, Section, TRIPS_PER_PAGE};
+use super::{Entry, Landscape, Section, TRIPS_PER_PAGE, trails};
 
 type Ink = [u8; 3];
 const NAVY: Ink = [24, 39, 67];
@@ -27,7 +27,7 @@ const MINT: Ink = [121, 218, 191];
 
 struct Canvas(Vec<u8>);
 
-/// The field menus use the full 160 × 41 strip. A narrow sign centers on
+/// Field menus use the full 160 × 41 strip. The Fly thumbnail centers on
 /// the subject, keeping both the roof of a tower and a low canoe in frame.
 pub(in crate::bevy_shell) struct Panorama {
     pub(in crate::bevy_shell) pixels: Vec<u8>,
@@ -75,23 +75,6 @@ pub(in crate::bevy_shell) fn panorama(landmark: &str) -> Panorama {
     }
 }
 
-// Keep the ordinary four-row map sign footprint. The wheel and balloon
-// are cropped from the same drawing players will see in their journal.
-pub(in crate::bevy_shell) fn fair_ticket() -> Vec<u8> {
-    let mut lcd = Canvas(vec![0; 160 * 144 * 4]);
-    lcd.landscape(Landscape::Midway { encore: false });
-    lcd.rect(49, 18, 83, 32, NAVY);
-    lcd.rect(0, 18, 160, 1, OCHRE);
-    lcd.rect(0, 49, 160, 1, OCHRE);
-    for x in (51..132).step_by(4) {
-        lcd.rect(x, 20, 2, 1, PAPER);
-        lcd.rect(x, 47, 2, 1, PAPER);
-    }
-    lcd.label(61, 24, "STATE FAIR", OCHRE);
-    lcd.label(52, 36, "START>JOURNAL", PAPER);
-    lcd.0[18 * 640..50 * 640].to_vec()
-}
-
 pub(super) fn render(entry: &Entry) -> Vec<u8> {
     let mut lcd = Canvas(vec![0; 160 * 144 * 4]);
     if let Section::Midway(game) = entry.section {
@@ -119,6 +102,12 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
             lcd.rect(0, 74, 160, 2, NAVY);
         }
         Section::Passport => lcd.stamp_strip(entry),
+        Section::Trails(index) => {
+            let counter = format!("^v LEAF {:02}/{}", index + 1, trails::PAGES);
+            lcd.label(80, 4, &counter, MINT);
+            lcd.trail_stamps(entry, index);
+            lcd.subtitle(&entry.heading);
+        }
         Section::Midway(_) => unreachable!("midway games use the entire page"),
         Section::Evidence(index) => {
             lcd.label(90, 4, &format!("^v CLUE {}/6", index + 1), MINT);
@@ -166,7 +155,17 @@ pub(super) fn render(entry: &Entry) -> Vec<u8> {
         } else {
             (6, 80 + 11 * i as i32)
         };
-        lcd.label(x, y, text, if accent { RUST } else { NAVY });
+        let ink = match entry.section {
+            Section::Trails(index) => match trails::results(&entry.marks, index) {
+                Some(results) if results[i] => [19, 100, 84],
+                Some(_) => BLUE,
+                None if i == 1 => RUST,
+                None => NAVY,
+            },
+            _ if accent => RUST,
+            _ => NAVY,
+        };
+        lcd.label(x, y, text, ink);
     }
     lcd.rect(0, 128, 160, 16, NAVY);
     lcd.label(6, 133, "< >", OCHRE);
@@ -301,6 +300,42 @@ impl Canvas {
                 }
             }
         }
+    }
+
+    fn trail_stamps(&mut self, entry: &Entry, selected: usize) {
+        // Two rows of brass-rimmed route shields. A punched point and an
+        // inverted numeral distinguish earned stamps even without color.
+        if selected < trails::PATHS {
+            self.rect(0, 16, 160, 30, BLUE);
+            for (i, &won) in entry.marks[..trails::PATHS].iter().enumerate() {
+                let x = 5 + (i % 10) as i32 * 15;
+                let y = 18 + (i / 10) as i32 * 14;
+                let rim = if i == selected {
+                    OCHRE
+                } else if won {
+                    MINT
+                } else {
+                    [93, 121, 136]
+                };
+                self.rect(x, y, 14, 11, rim);
+                if won {
+                    self.rect(x + 3, y + 11, 8, 1, rim);
+                    self.rect(x + 5, y + 12, 4, 1, rim);
+                } else {
+                    self.rect(x + 1, y + 1, 12, 9, NAVY);
+                }
+                let ink = if won { NAVY } else { PAPER };
+                self.label(x + 1, y + 2, &format!("{:02}", i + 1), ink);
+                if i == selected {
+                    self.rect(x, y - 1, 14, 2, OCHRE);
+                    self.rect(x, y + 10, 14, 2, OCHRE);
+                    self.rect(x + 4, y + 12, 6, 1, OCHRE);
+                }
+            }
+        }
+        self.rect(0, 46, 160, 11, NAVY);
+        let status = trails::tally(&entry.marks);
+        self.label(80 - 3 * status.len() as i32, 48, &status, OCHRE);
     }
 
     fn subtitle(&mut self, heading: &str) {

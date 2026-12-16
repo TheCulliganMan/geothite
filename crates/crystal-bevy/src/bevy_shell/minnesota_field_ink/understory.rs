@@ -1,0 +1,277 @@
+//! Short cast shadows, snag wood, wetland edges and wildflowers.
+//! Match the atlas as well as collision. A wall alone could be a sign,
+//! an invisible boundary, an occupied plot or a carved trail.
+use super::landscape::variation;
+use super::scenery::{Field, Pen, Point};
+use super::{BattleTransitionTile, PINE};
+
+pub(super) struct Plants {
+    trees: Vec<bool>,
+    ground: Vec<bool>,
+    meadow: Vec<bool>,
+    snow: bool,
+    morning: bool,
+    flowers: [u32; 3],
+}
+
+impl Plants {
+    pub(super) fn new(
+        field: &Field<'_>,
+        layout: &[u8],
+        tiles: &[BattleTransitionTile],
+        snow: bool,
+        morning: bool,
+    ) -> Self {
+        let mut trees = Vec::new();
+        let mut ground = Vec::new();
+        let mut meadow = Vec::new();
+        let bank = field.tileset.tileset_id.as_str();
+        let kanto = matches!(bank, "mn_shiner_narrows" | "mn_prairie_kanto" | "kanto_glacier_rail");
+        for glyphs in layout.as_chunks::<16>().0 {
+            // Full forest variants have staggered upper rows but share
+            // the same doubled lower boughs or dedicated three-ink ramps.
+            let tree = glyphs == &[
+                0x1e, 0x1f, 0x1e, 0x1f, 0x2e, 0x2f, 0x2e, 0x2f,
+                0x2e, 0x2f, 0x2e, 0x2f, 0x3e, 0x3f, 0x3e, 0x3f,
+            ] || glyphs.iter().all(|&g| {
+                tiles.get(usize::from(g)).is_some_and(|t| t.palette[1..] == PINE)
+            }) || matches!((bank, &glyphs[8..]),
+                ("mn_itasca_thaw", [0x7b, 0x7c, 0x7b, 0x7c, 0x7d, 0x7e, 0x7d, 0x7e])
+                | ("mn_north_shore", [0xf3, 0xf2, 0xf3, 0xf2, 0xf1, 0xf0, 0xf1, 0xf0])
+                | ("mn_outdoor_johto_stairs", [0xc8, 0x9f, 0xc8, 0x9f, 0x9e, 0x9d, 0x9e, 0x9d])
+                | ("mn_outdoor_headwaters_stairs", [0xfb, 0xfa, 0xfb, 0xfa, 0xf9, 0xf8, 0xf9, 0xf8])
+            );
+            trees.push(tree);
+            meadow.push(glyphs.iter().all(|&g| if kanto { g == 0x23 } else { g == 5 }));
+            ground.push(glyphs.iter().all(|&g| if kanto {
+                matches!(g, 0x23 | 0x39)
+            } else {
+                matches!(g, 3..=6)
+            }));
+        }
+        let flowers = match field.map.map_name.as_str() {
+            // Prairie coneflowers, lake-country lady's slippers, bluebells.
+            name if name.starts_with("MnR02") || name.starts_with("MnR03")
+                || name.starts_with("MnR04") => [0xffcf3d, 0xed6e28, 0x814032],
+            "MnLeechLake" | "MnLakeItasca" | "MnMilleLacs" | "MnBoundaryWaters"
+                | "MnBrainerd" | "MnDetroitLakes" => [0xfffbe5, 0xff8ba5, 0xb54071],
+            name if name.starts_with("MnR11") || name.starts_with("MnR07")
+                || name == "MnGrandMarais" => [0xceeeff, 0x7785ec, 0x5b509e],
+            _ => [0xfff6cb, 0xffbb45, 0xc35838],
+        };
+        Self { trees, ground, meadow, snow, morning, flowers }
+    }
+
+    pub(super) fn draw(
+        &self, field: &Field<'_>, [x, y]: Point, cell: &str, seed: usize, put: &mut Pen<'_>,
+    ) -> Option<Flight> {
+        let id = field.block(x, y)? as usize;
+        let on = |mask: &[bool], x, y| field.block(x, y)
+            .and_then(|b| mask.get(usize::from(b))).copied().unwrap_or(false);
+        let forest = |x, y| on(&self.trees, x, y) && field.cell(x, y) == Some("WALL");
+        let bank = |x, y| on(&self.ground, x, y)
+            && matches!(field.cell(x, y), Some("FLOOR" | "TALL_GRASS"));
+        let (u, v) = (x * 16, y * 16);
+        let mut flight = false;
+        match cell {
+            "WALL" if forest(x, y) && bank(x, y + 1) => {
+                if x % 2 == 0 && forest(x + 1, y) && !field.reserved(x + 1, y) && seed % 6 == 0 {
+                    snag(u + 2, v + 15, self.snow, put);
+                } else if x % 2 == 0 && !self.snow && seed % 3 == 1 {
+                    mushrooms(u + 4, v + 15, put);
+                }
+            }
+            "WATER" if !self.snow && seed % 3 != 2 && matches!(id, 0x35 | 0x54 | 0x58 | 0x59 | 0x76 | 0x97) => {
+                let side = if bank(x - 1, y) { 4 } else if bank(x + 1, y) { 11 }
+                    else if bank(x, y - 1) { 8 } else { return None };
+                cattails(u + side, v + if side == 8 { 8 } else { 13 }, seed, put);
+                flight = seed % 5 == 0;
+            }
+            "FLOOR" | "TALL_GRASS" => {
+                let grass = cell == "TALL_GRASS";
+                if !grass && !on(&self.ground, x, y) {
+                    return None;
+                }
+                let north = forest(x, y - 1);
+                let west = forest(x - 1, y);
+                if north || west {
+                    shade([u, v], seed, north, west, self.morning, put);
+                }
+                if self.snow {
+                    return None;
+                }
+                if !grass && on(&self.meadow, x, y)
+                    && (seed % 13 == 1 || (west || north) && seed % 4 == 0)
+                {
+                    let flower = |x, y, h, put: &mut Pen<'_>| {
+                        for i in 0..h {
+                            put(x, y - i, 0x286044, 235);
+                        }
+                        put(x - 2, y - 2, 0x336942, 255);
+                        put(x - 1, y - 1, 0x568e42, 255);
+                        put(x + 1, y - 2, 0x3c7846, 255);
+                        put(x + 2, y - 3, 0x9ad950, 255);
+                        let [pale, petal, heart] = self.flowers;
+                        for (dx, dy, c) in [(-1, -1, pale), (0, -2, pale), (1, -1, pale),
+                            (-1, 0, petal), (0, -1, petal), (1, 0, petal), (0, 0, heart)] {
+                            put(x + dx, y - h + dy, c, 255);
+                        }
+                    };
+                    flower(u + 4, v + 11, 4, put);
+                    flower(u + 8, v + 13, 6, put);
+                    if seed & 2 == 0 {
+                        flower(u + 12, v + 10, 5, put);
+                    }
+                    flight = seed % 3 != 0;
+                } else if grass {
+                    flight = seed % 39 == 0;
+                } else if id == 4 && seed % 6 == 0 {
+                    flight = true;
+                }
+            }
+            _ => {}
+        }
+        flight.then_some(Flight { x: u + 8, y: v + 8, seed })
+    }
+}
+
+fn shade([x, y]: Point, seed: usize, north: bool, west: bool, morning: bool, put: &mut Pen<'_>) {
+    // The low sun casts a longer shadow, with a broken fringe and flecks
+    // of direct light between successive lobes of the canopy.
+    for v in 0..16 {
+        for u in 0..16 {
+            let fringe = |i: i32| {
+                let center = 7 + (seed % 4) as i32;
+                let delta = (i - center).abs();
+                6 + i32::from(morning) * 3 - delta * delta / 13 + (i / 2) % 2
+            };
+            let n = if north { fringe(u - v / 4) - v } else { -1 };
+            let w = if west { fringe(v - u / 4) - u } else { -1 };
+            let d = n.max(w);
+            if d >= 0 {
+                let alpha = if d == 0 { 29 } else if variation(x + u / 2, y + v) % 13 == 0 { 17 }
+                    else { (45 + d * 5).min(90) };
+                put(x + u, y + v, 0x173552, alpha as u8);
+            }
+        }
+    }
+}
+
+fn snag(x: i32, y: i32, snow: bool, put: &mut Pen<'_>) {
+    for (v, row) in [
+        "               k   k       ",
+        "                kkk        ",
+        "     k       kkkbkkkkkkkk  ",
+        "      k  kkkksssbssbbbhhhk ",
+        "    kkbbbsbbooobbbbbokhbhhk",
+        "   khhsbbboobboobbbbokhbhhk",
+        "  khbhhboobbbbbkkkookkhhhk ",
+        "  khbhhoookkkkkttkkkkkkk   ",
+        "   khhkkkkttttt            ",
+        "    kk                     ",
+    ].iter().enumerate() {
+        for (u, mark) in row.bytes().enumerate() {
+            let c = match mark {
+                b'k' => 0x403337,
+                b'b' => 0x9c5b35,
+                b'o' => 0x694334,
+                b'h' => 0xf3bb72,
+                b't' => 0x274536,
+                b's' if snow => 0xe1f9fd,
+                b's' => 0x9ab951,
+                _ => continue,
+            };
+            put(x + u as i32, y - 9 + v as i32, c, 255);
+        }
+    }
+}
+
+fn mushrooms(x: i32, y: i32, put: &mut Pen<'_>) {
+    for (dx, h) in [(0, 2), (5, 4), (9, 2)] {
+        for i in 0..h {
+            put(x + dx, y - i, 0x764435, 255);
+            put(x + dx + 1, y - i, 0xffda94, 255);
+        }
+        for i in -1..=2 {
+            put(x + dx + i, y - h, 0x89362b, 255);
+            put(x + dx + i, y - h - 1, 0xff7533, 255);
+        }
+        put(x + dx, y - h - 2, 0xffdf89, 255);
+        put(x + dx + 1, y - h - 2, 0xf05629, 255);
+    }
+}
+
+fn cattails(x: i32, y: i32, seed: usize, put: &mut Pen<'_>) {
+    for dx in -4..=4 {
+        put(x + dx, y + 2, 0x1f6573, 168);
+        put(x + dx, y + 3, 0xb2eed7, 135);
+    }
+    for dir in [-1, 1] {
+        let h = if dir == -1 { 8 } else { 5 + (seed % 3) as i32 };
+        for i in 0..h {
+            put(x + dir * (1 + i / 6), y - i, 0x295b41, 255);
+            if i <= 5 {
+                put(x + dir * (1 + i / 2), y - i + 1, 0x62983c, 255);
+            }
+        }
+        for i in 0..4 {
+            put(x + dir * 2, y - h - i, 0x6d412d, 255);
+            put(x + dir * 2 - 1, y - h - i, 0xbd7132, 255);
+        }
+        put(x + dir * 2, y - h - 4, 0xffdc83, 255);
+    }
+}
+
+pub(super) struct Flight {
+    x: i32,
+    y: i32,
+    seed: usize,
+}
+
+impl Flight {
+    pub(super) fn paint(&self, tick: usize, night: bool, put: &mut Pen<'_>) {
+        let t = tick + self.seed;
+        let phase = (t % 96) as f32 * std::f32::consts::TAU / 96.0;
+        if night {
+            // Tiny paired points fan out above the reeds. Their flash
+            // intervals differ so neighbouring lights never pulse in unison.
+            for i in 0..3 {
+                let cycle = 33 + i * 7;
+                let age = (t + i * 19) % cycle;
+                if age >= 20 {
+                    continue;
+                }
+                let f = phase + i as f32 * 2.1;
+                let x = self.x + (13.0 * f.sin()).round() as i32;
+                let y = self.y - 7 + (7.0 * (f * 2.0).cos()).round() as i32;
+                let power = 10 - (age as i32 - 10).abs();
+                for v in -3..=3 {
+                    for u in -3..=3 {
+                        let r = u * u + v * v;
+                        if r < 11 {
+                            put(x + u, y + v, 0xb0ff67, ((11 - r) * power) as u8);
+                        }
+                    }
+                }
+                put(x, y, 0xfdffb7, (power * 25) as u8);
+            }
+        } else {
+            // Arrowhead marks and grass-gold wings of the Dakota skipper.
+            let x = self.x + (12.0 * phase.sin()).round() as i32;
+            let y = self.y - 6 + (6.0 * (phase * 2.0).sin() + (phase * 5.0).cos()).round() as i32;
+            let span = [1, 2, 3, 2, 3, 2][t % 6];
+            for sign in [-1, 1] {
+                for i in 1..=span {
+                    put(x + i * sign, y - i, 0x573741, 253);
+                    put(x + i * sign, y - i + 1, if i == 2 { 0xfffaca } else { 0xffb62c }, 255);
+                    put(x + i * sign, y - i + 2, 0xf1772b, 255);
+                    put(x + i * sign, y - i + 3, 0x6d4240, 255);
+                }
+                put(x + sign, y + 2, 0xf79836, 245);
+            }
+            for dy in -1..=2 {
+                put(x, y + dy, 0x302f3d, 247);
+            }
+        }
+    }
+}

@@ -112,36 +112,7 @@ pub(crate) fn install(pack: &mut CompiledGamePack, source: &str) -> Result<()> {
             .clone();
         validate_placement(pack, &map, cache)
             .with_context(|| format!("hidden discovery {}", cache.id))?;
-        let label = format!("MN_HIDDEN_{}", cache.id);
-        let flag = format!("EVENT_{label}");
-        ensure!(
-            !pack.data.map_scripts.contains_key(&label),
-            "occupied hidden-item script: {label}"
-        );
-        crate::authored_city_expansion_events::flags(pack, std::slice::from_ref(&flag))?;
-        map.scripts.insert(
-            label.clone(),
-            json!([authoring::command("hiddenitem", &[&cache.item, &flag])]),
-        );
-        map.events.bg_events.push(BackgroundEvent {
-            x: cache.tile[0],
-            y: cache.tile[1],
-            event_type: "BGEVENT_ITEM".into(),
-            script: label.clone(),
-        });
-        map.script_field_pickups =
-            crate::parse_script_field_pickups(&map.id, &map.scripts, &map.objects)?;
-        ensure!(
-            map.script_field_pickups
-                .iter()
-                .any(|pickup| pickup.source_script == label
-                    && pickup.command == "hiddenitem"
-                    && pickup.item_id.as_deref() == Some(cache.item.as_str())
-                    && pickup.event_flag.as_deref() == Some(flag.as_str())
-                    && pickup.quantity == 1),
-            "native pickup and Itemfinder metadata missing for {label}"
-        );
-        authoring::refresh_event_section(&mut map);
+        place(pack, &mut map, &cache.id, cache.tile, &cache.item)?;
         crate::authored_town_publication::replace(pack, map)?;
     }
     for route in 1..=20 {
@@ -151,6 +122,47 @@ pub(crate) fn install(pack: &mut CompiledGamePack, source: &str) -> Result<()> {
         );
     }
     pack.report.manifests.push(MANIFEST.into());
+    Ok(())
+}
+
+/// Adds the script, its collection flag and Itemfinder metadata after validating access.
+pub(super) fn place(
+    pack: &mut CompiledGamePack,
+    map: &mut MapModule,
+    id: &str,
+    tile: [u16; 2],
+    item: &str,
+) -> Result<()> {
+    let label = format!("MN_HIDDEN_{id}");
+    let flag = format!("EVENT_{label}");
+    ensure!(
+        !pack.data.map_scripts.contains_key(&label),
+        "occupied hidden-item script: {label}"
+    );
+    crate::authored_city_expansion_events::flags(pack, std::slice::from_ref(&flag))?;
+    map.scripts.insert(
+        label.clone(),
+        json!([authoring::command("hiddenitem", &[item, &flag])]),
+    );
+    map.events.bg_events.push(BackgroundEvent {
+        x: tile[0],
+        y: tile[1],
+        event_type: "BGEVENT_ITEM".into(),
+        script: label.clone(),
+    });
+    map.script_field_pickups =
+        crate::parse_script_field_pickups(&map.id, &map.scripts, &map.objects)?;
+    ensure!(
+        map.script_field_pickups
+            .iter()
+            .any(|pickup| pickup.source_script == label
+                && pickup.command == "hiddenitem"
+                && pickup.item_id.as_deref() == Some(item)
+                && pickup.event_flag.as_deref() == Some(flag.as_str())
+                && pickup.quantity == 1),
+        "native pickup and Itemfinder metadata missing for {label}"
+    );
+    authoring::refresh_event_section(map);
     Ok(())
 }
 

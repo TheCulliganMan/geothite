@@ -1,0 +1,138 @@
+{
+  "MnR01C00R00": {
+    "name": "Driftless farm orchard",
+    "entry": [61, 20], "steps": "NNNNNNWWNNNW", "fork": 3, "branch": "WW",
+    "floor": [1, 0], "wall": [5, 0],
+    "gate": {"Cut": [91, 1]}, "item": "GREAT_BALL"
+  },
+  "MnR02C00R00": {
+    "name": "West farm hedgerow",
+    "entry": [2, 30], "steps": "NNNNNNEESEEN", "fork": 3, "branch": "EE",
+    "ledges": [[9, "HOP_LEFT", [88, 1]], [12, "HOP_LEFT", [88, 1]]],
+    "floor": [128, 0], "wall": [15, 0],
+    "gate": {"Cut": [50, 1]}, "item": "FULL_HEAL"
+  },
+  "MnR03C00R00": {
+    "name": "Fishing cottage pines",
+    "entry": [33, 30], "steps": "EEEENNNEEENN", "fork": 4, "branch": "EEE",
+    "strength": true,
+    "floor": [2, 0], "wall": [5, 0],
+    "gate": {"Cut": [91, 1]}, "item": "SUPER_POTION"
+  },
+  "MnR04C00R00": {
+    "name": "Riverside rose walk",
+    "entry": [38, 29], "steps": "WWWSSWWWWSS", "fork": 8, "branch": "NNW",
+    "floor": [1, 0], "wall": [37, 2],
+    "gate": "RockSmash", "item": "PP_UP"
+  },
+  "MnR05C00R00": {
+    "name": "Upper bluff switchback",
+    "entry": [6, 19], "steps": "SSSWWWSSSEE", "fork": 6, "branch": "NN",
+    "floor": [1, 0], "wall": [5, 0],
+    "gate": {"Cut": [91, 1]}, "item": "REPEL"
+  },
+  "MnR06C00R00": {
+    "name": "Pine Country northeast thicket",
+    "entry": [52, 8], "steps": "NNNEEEEENNEE", "fork": 5, "branch": "NN",
+    "glade": {"corner": [52, 2], "grass": [3, 0]},
+    "floor": [2, 0], "wall": [5, 0],
+    "gate": {"Cut": [91, 1]}, "item": "GREAT_BALL"
+  },
+  "MnR07C00R01": {
+    "name": "Leech Lake south bank",
+    "entry": [33, 41], "steps": "EEESSEEEENNE", "fork": 7, "branch": "SS",
+    "floor": [1, 0], "wall": [5, 0],
+    "gate": "RockSmash", "item": "ULTRA_BALL"
+  },
+  "MnR08C00R01": {
+    "name": "Northern Lakes west grove",
+    "entry": [8, 13], "steps": "SSSSWWWWSSSEE", "fork": 4, "branch": "EEE",
+    "glade": {"corner": [12, 16], "grass": [136, 0]},
+    "floor": [134, 0], "wall": [138, 0],
+    "gate": {"Cut": [91, 1]}, "item": "REVIVE"
+  },
+  "MnR09C00R00": {
+    "name": "Iron Range north shelf",
+    "entry": [27, 6], "steps": "EEENNNEEEESS", "fork": 3, "branch": "EE",
+    "strength": true,
+    "floor": [2, 0], "wall": [5, 0],
+    "gate": "RockSmash", "item": "NUGGET"
+  },
+  "MnR10C00R00": {
+    "name": "East of the mine entrance",
+    "entry": [44, 16], "steps": "NNNEEENNNNWWW", "fork": 3, "branch": "NN",
+    "ledges": [[13, "HOP_DOWN", [75, 0]]],
+    "floor": [134, 0], "wall": [138, 0],
+    "gate": "RockSmash", "item": "HYPER_POTION"
+  },
+  "MnR11C00R02": {
+    "name": "North Shore cedar shelf",
+    "entry": [14, 35], "steps": "SSSSEEEESSSS", "fork": 6, "branch": "SS",
+    "glade": {"corner": [15, 42], "grass": [3, 0]},
+    "floor": [1, 0], "wall": [5, 0],
+    "gate": {"Cut": [91, 1]}, "item": "ULTRA_BALL"
+  },
+  "MnR12C00R00": {
+    "name": "Gunflint snowbank",
+    "entry": [25, 42], "steps": "EEEENNEEEEEE", "fork": 4, "branch": "SSW",
+    "ice": [[62, 0], [2, 3, 7, 8, 9, 10]],
+    "floor": [60, 0], "wall": [64, 0],
+    "gate": {"Cut": [15, 2]}, "item": "MAX_ETHER"
+  },
+  "MnR13C00R01": {
+    "name": "League ridge switchback",
+    "entry": [30, 7], "steps": "SSSSWWSSSSEE", "fork": 4, "branch": "SS",
+    "strength": true,
+    "ice": [[133, 0], [7, 8, 9]],
+    "ledges": [[12, "HOP_RIGHT", [77, 0]]],
+    "floor": [131, 0], "wall": [134, 0],
+    "gate": "RockSmash", "item": "RARE_CANDY"
+  },
+  "MnR14C00R00": {
+    "name": "Itasca oxbow",
+    "entry": [31, 32], "steps": "EEEENNNNEESS", "fork": 4, "branch": "SSS",
+    "ledges": [[12, "HOP_LEFT", [76, 1]]],
+    "floor": [2, 0], "wall": [5, 0],
+    "gate": "RockSmash", "item": "FULL_HEAL"
+  },
+  "MnR15C00R00": {
+    "name": "Shiner Narrows thicket",
+    "entry": [20, 24], "steps": "NNNNWWNNNEE", "fork": 6, "branch": "SSW",
+    "floor": [10, 0], "wall": [15, 0],
+    "gate": {"Cut": [50, 1]}, "item": "SUPER_REPEL"
+  },
+  "MnR16C00R00": {
+    "name": "Low bank south bend",
+    "entry": [10, 44], "steps": "WWWNWWWNWNN", "fork": 6, "branch": "SSWW",
+    "floor": [131, 0], "wall": [5, 0],
+    "gate": "RockSmash", "item": "NUGGET"
+  },
+  "MnR17C00R00": {
+    "name": "Pine thicket south of the Falls",
+    "entry": [45, 8], "steps": "NNNEEENNEEES", "fork": 5, "branch": "SSE",
+    "ice": [[62, 0], [2, 7, 9, 10]],
+    "glade": {"corner": [49, 7], "grass": [61, 0]},
+    "floor": [60, 0], "wall": [64, 0],
+    "gate": {"Cut": [15, 2]}, "item": "ELIXER"
+  },
+  "MnR18C00R00": {
+    "name": "Mille Lacs west grove",
+    "entry": [8, 7], "steps": "WWNNWWNNWW", "fork": 6, "branch": "SSS",
+    "floor": [1, 0], "wall": [5, 0],
+    "gate": "RockSmash", "item": "REVIVE"
+  },
+  "MnR19C00R00": {
+    "name": "Northern prairie shelterbelt",
+    "entry": [14, 10], "steps": "NNNNEENNWWW", "fork": 4, "branch": "WWW",
+    "ledges": [[10, "HOP_DOWN", [75, 0]]],
+    "glade": {"corner": [9, 5], "grass": [3, 0]},
+    "floor": [2, 0], "wall": [5, 0],
+    "gate": {"Cut": [91, 1]}, "item": "HYPER_POTION"
+  },
+  "MnR20C00R00": {
+    "name": "Tamarack portage",
+    "entry": [19, 32], "steps": "EEENEEE", "fork": 3, "branch": "SS",
+    "floor": [2, 0], "wall": [5, 0],
+    "gate": "RockSmash", "item": "MAX_ETHER"
+  }
+}

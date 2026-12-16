@@ -1,7 +1,6 @@
 //! Preserve small enclosed source marks during native field-art resampling.
-use crate::minnesota_sprite_sheet::MinnesotaSheet;
 
-use super::{OverworldFrameSource, OverworldSpeciesSource, PIXELS, SIZE, Transform};
+use super::{MinnesotaSheet, OverworldFrameSource, OverworldSpeciesSource, PIXELS, SIZE, Transform};
 
 pub(super) fn enclosed_black_coverage(
     sheet: &MinnesotaSheet,

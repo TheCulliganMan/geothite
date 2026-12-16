@@ -17,6 +17,17 @@ pub(super) fn install(
     room: &mut MapModule,
     edits: &[Placement],
 ) -> Result<()> {
+    install_with_spares(pack, room, edits, &mut std::iter::empty())
+}
+
+/// Uses unreferenced addresses supplied by the atlas owner only after
+/// exhausting identical recipes and the remaining native byte addresses.
+pub(super) fn install_with_spares(
+    pack: &mut CompiledGamePack,
+    room: &mut MapModule,
+    edits: &[Placement],
+    spares: &mut impl Iterator<Item = u16>,
+) -> Result<()> {
     let name = &room.attributes.tileset_name;
     let atlas = format!("data/tilesets/{name}_metatiles.bin");
     let layout = pack
@@ -70,6 +81,17 @@ pub(super) fn install(
             .find(|(n, b)| **b == art && collisions.get(&format!("{n:02x}")) == Some(&collision));
         let block = if let Some((n, _)) = existing {
             n
+        } else if layout.len() == 256 * 16 {
+            let spare = spares
+                .find(|id| !room.blocks.contains(id))
+                .with_context(|| format!("no free maze blocks on {name}"))?;
+            let first = usize::from(spare) * 16;
+            layout
+                .get_mut(first..first + 16)
+                .context("maze spare outside native atlas")?
+                .copy_from_slice(&art);
+            collisions.insert(format!("{spare:02x}"), collision);
+            usize::from(spare)
         } else {
             let n = layout.len() / 16;
             ensure!(

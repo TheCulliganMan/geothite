@@ -61,6 +61,25 @@ fn signature(canvas: &mut Canvas, design: &Design, facing: Facing) {
             canvas.layer(4, 3, &["ijhhhi", "hHihH", "H.H"]);
         }
         ("mn_resident_mom", Back | Profile) => canvas.layer(4, 2, &[".ta", "tga", ".A"]),
+        ("mn_resident_teacher", Front | Profile) => {
+            // A pair of gilt pins through a high bun.
+            canvas.layer(8, 0, &["...#g", "..gh", ".ghH", "iH"]);
+            canvas.layer(3, 3, &["ijhh", "iHH", "h"]);
+        }
+        ("mn_resident_clerk", Front | Profile) => {
+            canvas.layer(3, 1, &["..ihH", ".ijhhH", "ihhHiih", "hHH...H"]);
+        }
+        ("mn_resident_cooltrainer_m", Front | Profile) => {
+            canvas.layer(4, 1, &["..hiH..ij#", ".hjhH.iih#", "ijhhHihH", "hH.hHH"]);
+        }
+        ("mn_resident_youngster", Front) => canvas.layer(6, 1, &[".ww", "wggw", ".zz"]),
+        ("mn_resident_youngster", Profile) => canvas.layer(3, 2, &[".ww", "wgg"]),
+        ("mn_resident_lass", Back | Front) => {
+            canvas.layer(1, 5, &[".ti........it", "#ag........ga#", ".A..........A"]);
+        }
+        ("mn_resident_granny", Back | Profile) => {
+            canvas.layer(5, 1, &["..ji", ".iHih", "hhHhhH", ".aatta"]);
+        }
         ("mn_resident_kimono_girl", Front | Profile) => {
             canvas.layer(9, 1, &[".t.a", "atgtg", ".a.t", "...z"]);
         }
@@ -472,10 +491,10 @@ fn headwear(canvas: &mut Canvas, design: &Design, facing: Facing) {
         }
         Hat::Straw => Some([
             ".....######.....",
-            "...##wggggg##...",
-            "..#tggggggggg#..",
-            ".#nnnnnnnnnnnn#.",
-            "#ttgggggggggggg#",
+            "...##wkgkgk##...",
+            "..#kgkgkgkgge#..",
+            ".#nnnnnnnnnnnp#.",
+            "#ykkggkggkgggee#",
         ]),
         Hat::Cap | Hat::Backcap => {
             baseball_cap(canvas, facing, design.hat == Hat::Backcap);
@@ -490,10 +509,10 @@ fn headwear(canvas: &mut Canvas, design: &Design, facing: Facing) {
         ]),
         Hat::Bucket => Some([
             ".....######.....",
-            "...##ZZzzzz##...",
-            "...#ZzzzzzzT#...",
-            "..#nnnnnnnnnn#..",
-            ".#ZZzzzzzzzzTT#.",
+            "...##yZzZzz##...",
+            "...#ZzZzzTzT#...",
+            "..#nnnnnngppn#..",
+            ".#yZZzzzzzzTTT#.",
         ]),
         Hat::Swim => Some([
             ".....######.....",
@@ -510,11 +529,11 @@ fn headwear(canvas: &mut Canvas, design: &Design, facing: Facing) {
             ".#vvccccccccCC#.",
         ]),
         Hat::Knit => Some([
-            "......#ta#......",
-            "....##vaac##....",
-            "...#vvcccccC#...",
-            "..#aaaaaaaAAa#..",
-            "..#ZzZzZzZzTT#..",
+            "......#wt#......",
+            "....##vaaA##....",
+            "...#vcvccCcC#...",
+            "..#taawawaaAA#..",
+            "..#yZzZzZzTTT#..",
         ]),
         Hat::Cycle if side => Some([
             ".....#######....",
@@ -701,6 +720,18 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
     // Keep the gaze towards the left edge on every profile. The opposing
     // diagonals on the front view distinguish a grin from a lowered brow.
     let (front, profile) = match design.source {
+        "mn_duty_lake_a" | "mn_local_runner" | "mn_local_fairgoer" | "mn_local_baker" => {
+            ([".ff..ff.", ".w#ll#w.", "bm#ww#mb"], [".ff.", ".#wl", "w#mb"])
+        }
+        "mn_duty_city_b" | "mn_duty_rail_a" | "mn_local_painter" | "mn_local_innkeeper" => {
+            ([".f....f.", "fw#ls#wf", "be#ll#eb"], [".f..", "f#w.", "l#eb"])
+        }
+        "mn_duty_patrol_b" | "mn_duty_ice_c" | "mn_local_millwright" => {
+            (["fff..fff", "Sw#..#wS", ".n#ll#n."], ["fff.", ".#ws", "l#nS"])
+        }
+        "mn_duty_trail_b" | "mn_local_gardener" | "mn_local_camper" | "mn_local_nature_kid" => {
+            ([".ff..ff.", ".w#..#w.", "bS#ll#Sb"], [".ff.", ".#w.", "l#Sb"])
+        }
         "mn_resident_nurse" | "mn_resident_twin" | "mn_portrait_juggler" => {
             ([".##..##.", "#......#", "bllwwllb"], [".##.", "#..s", "wslb"])
         }
@@ -719,7 +750,9 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
         "mn_leader_torven" | "mn_leader_orlis" | "mn_resident_fishing_guru" => {
             ([".hh..hh.", "Sw#ls#wS", ".e#ll#e."], [".hh.", ".#w.", "l#e."])
         }
-        "mn_portrait_ice_agent"
+        "mn_duty_ice_a"
+        | "mn_duty_ice_b"
+        | "mn_portrait_ice_agent"
         | "mn_portrait_ice_enforcer"
         | "mn_portrait_ice_operative"
         | "mn_portrait_executive_m"
@@ -746,7 +779,8 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
         let chin = match design.source {
             "mn_rival_reed" | "mn_leader_avrin" => "#SlfS#",
             "mn_resident_mom" | "mn_resident_nurse" | "mn_resident_receptionist" => "#SbbS#",
-            "mn_portrait_ice_agent" | "mn_portrait_ice_operative" | "mn_elite_flint" => "#SffS#",
+            "mn_portrait_ice_agent" | "mn_portrait_ice_operative" | "mn_elite_flint"
+            | "mn_duty_ice_a" | "mn_duty_ice_b" | "mn_duty_ice_c" => "#SffS#",
             _ => "#SssS#",
         };
         canvas.layer(5, 9, &[chin]);

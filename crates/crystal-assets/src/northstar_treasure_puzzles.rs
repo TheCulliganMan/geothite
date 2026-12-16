@@ -39,6 +39,27 @@ enum Gate {
     RockSmash,
 }
 
+pub(crate) fn add_strength_boulder(
+    pack: &CompiledGamePack,
+    map: &mut MapModule,
+    id: &str,
+    at: Tile,
+) -> Result<()> {
+    ensure!(kind(pack, map, at)? == "FLOOR", "invalid boulder floor");
+    northstar_lair_authoring::actor(pack, map, id, "SPRITE_BOULDER", at)?;
+    map.objects
+        .last_mut()
+        .context("new boulder")?
+        .spritemovedata = "SPRITEMOVEDATA_STRENGTH_BOULDER".into();
+    ensure!(
+        map.scripts
+            .insert(id.into(), json!([command("jumpstd", &["StrengthBoulderScript"])]))
+            .is_none(),
+        "occupied boulder label"
+    );
+    Ok(())
+}
+
 impl Puzzle {
     pub(super) fn build(&self, pack: &CompiledGamePack, map: &mut MapModule) -> Result<()> {
         ensure!(
@@ -87,23 +108,7 @@ impl Puzzle {
                 Gate::RockSmash => {
                     northstar_maze_passages::add_breakable_rock(pack, map, &id, step.at)?
                 }
-                Gate::Strength => {
-                    ensure!(
-                        kind(pack, map, step.at)? == "FLOOR",
-                        "invalid boulder floor"
-                    );
-                    northstar_lair_authoring::actor(pack, map, &id, "SPRITE_BOULDER", step.at)?;
-                    map.objects
-                        .last_mut()
-                        .context("new boulder")?
-                        .spritemovedata = "SPRITEMOVEDATA_STRENGTH_BOULDER".into();
-                    ensure!(
-                        map.scripts
-                            .insert(id, json!([command("jumpstd", &["StrengthBoulderScript"])]))
-                            .is_none(),
-                        "occupied boulder label"
-                    );
-                }
+                Gate::Strength => add_strength_boulder(pack, map, &id, step.at)?,
             }
         }
         Ok(())

@@ -520,30 +520,120 @@ fn northstar_battles_party_icons_show_both_poses_and_palettes() -> anyhow::Resul
     let data = shell.runtime.data();
     let mut images = Assets::<Image>::default();
     let mut count = 0;
-    let mut dedicated = 0;
     for id in data.minnesota_dex_members() {
         let mut normal = None;
         for attack in [9, 2] {
             let pokemon = data.create_pokemon(id, 50, Dv::from_non_hp(attack, 10, 10, 10))?;
             let key = pokemon_overworld_art::party_icon_id_if_present(&shell.asset_root, &pokemon)
                 .unwrap_or_else(|| panic!("no icon for {id}"));
-            assert_eq!(key.ends_with(":shiny"), attack == 2, "{id}");
+            let variant = if attack == 2 { "shiny" } else { "normal" };
+            assert_eq!(
+                key,
+                format!("pokemon_overworld:{}:{variant}", id.to_ascii_lowercase())
+            );
+            let sheet = pokemon_overworld_art::read_source(&shell.asset_root, &key)?
+                .expect("regional walking sheet");
+            assert_eq!(sheet.dimensions(), (16, 144), "{id}");
+            for pose in sheet.as_raw().chunks_exact(16 * 16 * 4) {
+                walking_ink_bounds(pose);
+            }
             let frames = load_party_icon_frame(&shell.asset_root, &key, &mut images)?;
             let [idle, step] = frames.each_ref().map(|frame| {
+                assert_eq!(frame.size, Vec2::splat(TILE_SIZE * 2.));
                 let image = images.get(&frame.handle).expect("party texture");
                 assert_eq!((image.width(), image.height()), (16, 16));
                 image.data.as_deref().expect("readable icon")
             });
-            assert_ne!(idle, step, "static {id}");
+            assert_party_walker(&sheet, idle, step, false);
             if let Some(original) = &normal {
                 assert_ne!(original, idle, "shiny {id}");
             } else {
-                dedicated += usize::from(key.starts_with("pokemon_party:"));
                 normal = Some(idle.to_vec());
             }
         }
         count += 1;
     }
-    assert_eq!((count, dedicated), (225, 43));
+    assert_eq!(count, 225);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_BATTLES_PACK"]
+fn northstar_party_steps_keep_rows_and_badges_registered() -> anyhow::Result<()> {
+    let shell =
+        keepsakes_tactics::regional_fight(std::env::var("CRYSTAL_BATTLES_PACK")?.into())?.shell;
+    let snapshot = shell.shell.snapshot()?;
+    assert!(minnesota_map_active(&snapshot));
+    let mut art = RenderedTilesetArt::default();
+    let mut images = Assets::<Image>::default();
+    let mut app = App::new();
+    let mut queue = bevy::ecs::world::CommandQueue::default();
+    let mut commands = Commands::new(&mut queue, app.world());
+    let mut keys = Vec::new();
+    for row in 0..6 {
+        let mut slot = snapshot.party.slots[0].clone();
+        let item = if row == 1 { "FLOWER_MAIL" } else { "POTION" };
+        slot.pokemon.is_egg = row == 4;
+        slot.pokemon.item = (!slot.pokemon.is_egg).then(|| item.into());
+        if row == 5 {
+            slot.pokemon.hp = 0;
+        }
+        let key = party_icon_id(&snapshot, &slot.pokemon, &shell.asset_root)?;
+        if slot.pokemon.is_egg {
+            assert_eq!(key, snapshot.presentation.menu_icons["EGG"]);
+        }
+        keys.push(key);
+        spawn_battle_party_icon(
+            &mut commands,
+            &snapshot,
+            &slot,
+            row + 1,
+            0,
+            true,
+            row % 2 == 0,
+            &mut art,
+            &shell.asset_root,
+            &mut images,
+        )?;
+    }
+    queue.apply(app.world_mut());
+    app.insert_resource(shell)
+        .add_systems(Update, menu_pokemon::walk);
+    let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
+    for tick in [0, 8, 16] {
+        app.world_mut()
+            .resource_mut::<BevyRuntimeShell>()
+            .lcd_animation_frame = tick;
+        app.update();
+        let world = app.world_mut();
+        let mut sprites = world.query::<(&Sprite, &Transform, Option<&menu_pokemon::Walker>)>();
+        for (row, key) in keys.iter().enumerate() {
+            let center = |x: f32, y: f32| {
+                Vec2::new(
+                    PLAYFIELD_LEFT + x * scale,
+                    PLAYFIELD_TOP - (y + row as f32 * 16.) * scale,
+                )
+            };
+            let (icon, _, walker) = sprites
+                .iter(world)
+                .find(|(_, t, _)| t.translation.truncate() == center(16., 28.))
+                .expect("stationary party icon center");
+            assert_eq!(walker.is_some(), row < 4);
+            let moving = row < 4 && tick == 8 && !northstar_opening::prefers_reduced_motion();
+            assert_eq!(
+                icon.image,
+                art.party_icon_cache[key][usize::from(moving)].handle
+            );
+            if row == 4 {
+                continue;
+            }
+            let (badge, _, _) = sprites
+                .iter(world)
+                .find(|(_, t, _)| t.translation.truncate() == center(4., 32.))
+                .expect("separate badge column");
+            let overlay = if row == 1 { "mail" } else { "item" };
+            assert_eq!(badge.image, art.party_icon_overlay_cache[overlay].handle);
+        }
+    }
     Ok(())
 }

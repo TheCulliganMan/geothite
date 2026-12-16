@@ -2,6 +2,7 @@
 //! image and the controller's actor, facing and movement phase stay intact.
 
 mod creatures;
+pub(super) mod ground;
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -9,8 +10,11 @@ use std::collections::hash_map::Entry;
 use bevy::asset::AssetId;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::{Assets, Handle, Image, Local, Res, ResMut, Time};
-use crystal_core::world::map::Direction;
-use crystal_render_api::northstar_cast::{self, Facing, Gesture, Outerwear};
+use crystal_core::map::ObjectEvent;
+use crystal_core::world::collision::{permissions, sample_collision};
+use crystal_core::world::map::{Direction, TilePosition};
+use crystal_core::world::session::OverworldSession;
+use crystal_render_api::northstar_cast::{Facing, Gesture, Outerwear};
 
 use super::{
     BevyRuntimeShell, RenderedViewport, VisibleObjectSprite, northstar_field, northstar_opening,
@@ -18,15 +22,17 @@ use super::{
 };
 
 #[derive(Default)]
-pub(super) struct Scene {
+pub(super) struct Scene<'a> {
     outerwear: Outerwear,
     idle_tick: Option<u64>,
     family: Option<northstar_field::Skin>,
+    objects: &'a [ObjectEvent],
+    world: Option<&'a OverworldSession>,
 }
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 enum Layer {
-    Person(Outerwear, Gesture),
+    Person(Outerwear, Gesture, bool),
     Creature(creatures::Accent),
 }
 
@@ -56,7 +62,11 @@ pub(super) fn creature(source: &str) -> Option<&str> {
 }
 
 impl Presentation<'_, '_> {
-    pub(super) fn scene(&mut self, shell: &BevyRuntimeShell, rendered: &RenderedViewport) -> Scene {
+    pub(super) fn scene<'a>(
+        &mut self,
+        shell: &'a BevyRuntimeShell,
+        rendered: &RenderedViewport,
+    ) -> Scene<'a> {
         let map = rendered.map_name.as_deref().unwrap_or_default();
         if self.cache.map != map {
             self.cache.variants.clear();
@@ -101,12 +111,14 @@ impl Presentation<'_, '_> {
             },
             idle_tick: idle.then_some((now.as_millis() / 100) as u64),
             family: (map == "MnWinonaHome1F").then(|| northstar_field::family_skin(&snapshot.trainer)),
+            objects: &snapshot.visible_objects,
+            world: Some(shell.shell.session().overworld()),
         }
     }
 
     pub(super) fn image<'a>(
         &'a mut self,
-        scene: &Scene,
+        scene: &Scene<'_>,
         actor: &'a VisibleObjectSprite,
         source: &'a Handle<Image>,
         moving: bool,
@@ -121,21 +133,40 @@ impl Presentation<'_, '_> {
         let direction = actor.world_facing;
         // Only the fingerprint-matched regional cast has alternate strides.
         // A same-name private field sheet must keep its own costume.
-        if actor.strides.is_some() {
-            let Some(design) = northstar_cast::find(&actor.source_id) else {
-                return source;
-            };
+        if let Some(design) = actor.field_design {
             let facing = match direction {
                 Direction::Left | Direction::Right => Facing::Profile,
                 Direction::Up => Facing::Back,
                 Direction::Down => Facing::Front,
             };
-            let gesture = tick.map_or(Gesture::Rest, |t| design.gesture(facing, t));
-            if scene.outerwear == Outerwear::Fair && gesture == Gesture::Rest {
+            let gesture = tick.map_or(Gesture::Rest, |t| {
+                let local = design.gesture(facing, t);
+                let Some(object) = scene.objects.get(actor.object_index) else {
+                    return local;
+                };
+                if matches!(local, Gesture::Reel(_))
+                    && !scene.world.is_some_and(|world| {
+                        facing_water(world, actor.object_index, object, direction)
+                    })
+                {
+                    return Gesture::Rest;
+                }
+                // A porter rests between lifts. Falling through to the generic
+                // station script would hand them a broom between parcels.
+                if design.source.starts_with("mn_duty_") || design.source.starts_with("mn_local_") {
+                    return job(design.source, t).unwrap_or(local);
+                }
+                job(&object.script, t)
+                    .or_else(|| job(object.object_identifier.as_deref()?, t))
+                    .unwrap_or(local)
+            });
+            let settle = matches!(gesture, Gesture::Rest | Gesture::Blink)
+                && tick.is_some_and(|t| t % (34 + actor.object_index as u64 % 9) < 9);
+            if scene.outerwear == Outerwear::Fair && gesture == Gesture::Rest && !settle {
                 return source;
             }
             let skin = if design.source == "mn_resident_mom" { scene.family } else { None };
-            return self.detail(source, Layer::Person(scene.outerwear, gesture), |pixels| {
+            return self.detail(source, Layer::Person(scene.outerwear, gesture, settle), |pixels| {
                 let ink = design.field_details(facing, scene.outerwear, gesture, skin);
                 for (i, color) in ink.as_chunks::<4>().0.iter().enumerate() {
                     if color[3] != 0 {
@@ -143,12 +174,42 @@ impl Presentation<'_, '_> {
                         pixels[at] = *color;
                     }
                 }
+                if settle {
+                    // Let the exhale compress one row of the waist. Hair,
+                    // eyes, scarf and shoulders stay registered to each other.
+                    pixels.copy_within(..16 * 12, 16);
+                    pixels[..16].fill([0; 4]);
+                }
             });
         }
         if let Some(tick) = tick
             && let Some(species) = creature(&actor.source_id)
-            && let Some(pose) = creatures::pose(species, tick)
         {
+            // The large encounter poses include their own motion details.
+            // Let the creature shift its weight without overlaying 16px ink.
+            if self
+                .images
+                .as_ref()
+                .and_then(|images| images.get(source))
+                .is_some_and(|image| image.width() == 32 && image.height() == 32)
+            {
+                let (period, hold) = match species {
+                    "KETTLURK" => (15, 3),
+                    "VERDIGRIM" => (32, 4),
+                    "BUNJANT" => (43, 5),
+                    "BABEHEMOTH" => (58, 6),
+                    "VERGLOOM" => (72, 4),
+                    _ => return source,
+                };
+                return if tick % period < hold {
+                    actor.walking.as_ref().unwrap_or(source)
+                } else {
+                    source
+                };
+            }
+            let Some(pose) = creatures::pose(species, tick) else {
+                return source;
+            };
             let base = if pose.alternate {
                 actor.walking.as_ref().unwrap_or(source)
             } else {
@@ -187,4 +248,60 @@ impl Presentation<'_, '_> {
             }
         }
     }
+}
+
+// Only cast out over water. An angler can turn to face the player, walk away
+// from the pier, or appear indoors. Use the live tile for moving residents.
+fn facing_water(
+    world: &OverworldSession,
+    index: usize,
+    object: &ObjectEvent,
+    direction: Direction,
+) -> bool {
+    let Ok(tile) = world.object_runtime_tile_checked(index, object) else {
+        return false;
+    };
+    let (dx, dy) = direction.delta();
+    for distance in 1..=2 {
+        let target = TilePosition::new(tile.x + dx * distance, tile.y + dy * distance);
+        match sample_collision(&world.map, &world.tileset, target).map(|s| s.permission) {
+            Some(permissions::WATER) => return true,
+            Some(permissions::FLOOR) => {}
+            _ => return false,
+        }
+    }
+    false
+}
+
+// The same resident can play several roles. Follow the authored job, including
+// anonymous actors whose script is their only identity.
+fn job(name: &str, tick: u64) -> Option<Gesture> {
+    if matches!(name, "mn_local_gardener" | "mn_local_grower")
+        || ["GARDENER", "GARDEN_GROWER", "NURSERY_HAND", "GARDEN_HOST"]
+        .iter()
+        .any(|role| name.contains(role))
+    {
+        let pose = match tick % 54 {
+            0..=3 | 20..=22 => 0,
+            4..=6 | 17..=19 => 1,
+            7..=16 => 2 + ((tick / 2) % 2) as u8,
+            _ => return None,
+        };
+        return Some(Gesture::Water(pose));
+    }
+    if matches!(name, "mn_local_deckhand" | "mn_local_millwright")
+        || ["DRAIN_KEEPER", "WAREHOUSE_WORKER", "HARBOR_WORKER", "WORKSHOP_KEEPER",
+            "WARMING_KEEPER", "DOCKHAND"]
+            .iter()
+            .any(|role| name.contains(role))
+    {
+        let pose = match tick % 48 {
+            0..=2 | 10..=13 | 21..=23 => 0,
+            3..=4 | 8..=9 | 14..=15 | 19..=20 => 1,
+            5..=7 | 16..=18 => 2,
+            _ => return None,
+        };
+        return Some(Gesture::Sweep(pose));
+    }
+    None
 }

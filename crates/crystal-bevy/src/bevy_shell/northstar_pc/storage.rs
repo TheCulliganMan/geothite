@@ -10,7 +10,7 @@ use crate::bevy_shell::battle_panel::{CORAL, GOLD, Ink, LAKE, MINT, NIGHT, PAPER
 use crate::bevy_shell::{
     self as ui, BevyRuntimeShell, FieldCommandMarker, PLAYFIELD_LEFT, PLAYFIELD_TOP,
     PokemonSpriteSide, RenderedTilesetArt, SOURCE_TILE_SIZE, TILE_SIZE, VisiblePcPokemonInfo,
-    menu_pokemon, northstar_shop, northstar_window,
+    VisiblePcPokemonLocation, menu_pokemon, northstar_shop, northstar_window,
 };
 
 pub(in crate::bevy_shell) struct Roster<'a> {
@@ -118,16 +118,38 @@ pub(in crate::bevy_shell) fn roster(
                 (75 + i / rows * 20, 18 + i % rows * 18)
             };
             let selected = i == list.selected && i < count;
+            cell(&mut p, x, y, trim, selected, i < count);
+            if i >= count {
+                continue;
+            }
+            let summary;
             let mon = if list.party {
-                s.party.slots.get(i).map(|slot| &slot.pokemon)
+                &s.party.slots.get(i).context("missing PC party member")?.pokemon
             } else {
-                pc_box.slots.get(i).map(|slot| &slot.pokemon)
+                let slot = pc_box.slots.get(i).context("missing boxed Pokémon")?;
+                if selected {
+                    // Box data omits live HP. Use the same temporary stats as
+                    // the summary screen to decide whether this partner walks.
+                    let location = VisiblePcPokemonLocation::Box {
+                        box_index: pc_box.index,
+                        box_slot: slot.index,
+                    };
+                    summary = ui::visible_pc_summary_pokemon(s, location)?;
+                    &summary
+                } else {
+                    &slot.pokemon
+                }
             };
-            let icon = mon
-                .and_then(|mon| ui::battle_party_icon_frames(s, mon, art, root, images).ok())
-                .and_then(|frames| images.get(&frames[0].handle))
-                .and_then(|image| image.data.as_deref());
-            cell(&mut p, x, y, trim, selected, icon, i < count);
+            let frames = ui::battle_party_icon_frames(s, mon, art, root, images)?;
+            if selected {
+                // Leave the backing clear when the selected partner steps.
+                menu_pokemon::spawn_walker(commands, mon, frames, [x + 2, y + 1], 4.1);
+            } else {
+                let icon = images
+                    .get(&frames[0].handle)
+                    .context("missing PC walking sprite")?;
+                ui::blit_sprite_frame_image(icon, x + 2, y + 1, 160, 144, &mut p.pixels);
+            }
         }
     }
 
@@ -138,10 +160,12 @@ pub(in crate::bevy_shell) fn roster(
             ui::canonical_species_display_name(&info.species_id)
         };
         art::card(&mut p, 2, 77, 68, 32, tray);
+        // During MOVE the portrait belongs to the carried partner, even
+        // when the cursor is over a different box or party member.
         let name = if list.selected == count {
             if moving { "AT END" } else { "CANCEL" }
         } else {
-            list.names[list.selected]
+            &info.nickname
         };
         p.label(6, 80, &art::name(name, 10), GOLD);
         p.label(6, 89, &art::name(&species, 10), PAPER);
@@ -239,7 +263,6 @@ fn cell(
     y: usize,
     trim: Ink,
     selected: bool,
-    icon: Option<&[u8]>,
     occupied: bool,
 ) {
     let rim = if selected { GOLD } else { NIGHT };
@@ -250,15 +273,6 @@ fn cell(
         return;
     }
     panel.rect(x + 1, y + 1, 17, 16, if selected { PAPER } else { trim });
-    if let Some(rgba) = icon {
-        for (i, &[r, g, b, a]) in rgba.as_chunks::<4>().0.iter().take(256).enumerate() {
-            if a != 0 {
-                panel.rect(x + 2 + i % 16, y + 1 + i / 16, 1, 1, [r, g, b]);
-            }
-        }
-    } else {
-        panel.label(x + 7, y + 5, "?", NIGHT);
-    }
     if selected {
         for corner in [x, x + 15] {
             panel.rect(corner, y, 4, 2, GOLD);

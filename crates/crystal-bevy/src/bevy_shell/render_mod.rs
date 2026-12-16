@@ -3,6 +3,7 @@ type ConnectedActorParams<'world, 'state> = (
     Option<ResMut<'world, RenderedTilesetArt>>,
     Option<ResMut<'world, Assets<Image>>>,
     Local<'state, connected_actors::History>,
+    Query<'world, 'state, &'static party_follower::Companion>,
 );
 
 #[cfg(feature = "voxel-view")]
@@ -11,6 +12,7 @@ fn install_world_actor_publication(app: &mut App) {
         Update,
         publish_visual_world_frame
             .after(render_playfield)
+            .after(party_follower::draw)
             .after(sync_visible_player_sprite)
             .after(sync_multiplayer_ghosts)
             .after(sync_visible_object_sprites)
@@ -516,6 +518,11 @@ fn publish_visual_world_frame(
         }
     }
 
+    #[cfg(feature = "voxel-view")]
+    if let Ok(companion) = connected_assets.3.single() {
+        actors.push(companion.actor.clone());
+    }
+
     let mut rustle_iter = grass_rustles.iter();
     if let Some((sprite, transform)) = rustle_iter.next() {
         let texture = &sprite.image;
@@ -614,7 +621,7 @@ fn publish_visual_world_frame(
             .cloned(),
     );
     #[cfg(feature = "voxel-view")]
-    if let (Some(mut art), Some(mut images), mut history) = connected_assets {
+    if let (Some(mut art), Some(mut images), mut history, _) = connected_assets {
         let new_window;
         let window = if terrain_unchanged && published.center == center {
             &*published

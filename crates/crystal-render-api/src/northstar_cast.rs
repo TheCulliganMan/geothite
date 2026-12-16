@@ -1,5 +1,6 @@
 //! Northstar character designs for field sprites and articulated models.
 mod designs;
+mod duty;
 mod field_details;
 mod heads;
 mod outfits;
@@ -8,7 +9,7 @@ mod walking;
 #[cfg(test)]
 mod tests;
 
-pub use designs::{CAST, Cut, Design, Hair, Hat, Mark};
+pub use designs::{CAST, Cut, Design, Hair, Hat, Mark, look as field_design};
 pub use field_details::{Gesture, Outerwear};
 use walking::Canvas;
 pub use walking::Facing;

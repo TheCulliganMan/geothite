@@ -61,6 +61,7 @@ mod northstar_rescue;
 mod northstar_shop;
 mod northstar_stats;
 mod northstar_window;
+mod party_follower;
 mod player_creator;
 mod player_field;
 #[cfg(not(target_arch = "wasm32"))]
@@ -81,6 +82,7 @@ mod dev_tools;
 mod elevator_menu;
 mod field_fly;
 mod field_life;
+mod field_pickups;
 mod field_move_prompt_projection;
 mod field_notice_effects;
 mod field_waterfall;
@@ -1730,6 +1732,7 @@ struct VisiblePcTransferSuccess {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct VisiblePcPokemonInfo {
     species_id: String,
+    nickname: String,
     frontpic_asset_id: String,
     level: u8,
     is_egg: bool,
@@ -1800,7 +1803,15 @@ struct VisibleBillPcMoveSave {
 struct VisibleMapNameSign {
     landmark: String,
     label: String,
+    postcard: Option<String>,
     frames_remaining: u8,
+}
+
+impl VisibleMapNameSign {
+    fn is_visible(&self) -> bool {
+        // Classic signs have two setup ticks. A postcard is ready on entry.
+        self.postcard.is_some() || self.frames_remaining <= 58
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -4967,6 +4978,7 @@ impl VisibleSequenceTickClock {
 #[derive(Resource, Default)]
 struct RenderedViewport {
     map_name: Option<String>,
+    arrivals: northstar_postcard::Arrivals,
     building_pixels: building_pixels::Cache,
     water_motion: minnesota_field_ink::Motion,
     cave_pixels: cave_pixels::Cache,
@@ -6029,6 +6041,9 @@ struct VisibleObjectSprite {
     object_index: usize,
     object_identifier: Option<String>,
     source_id: Arc<str>,
+    /// Retain the actual 2D costume across idle frames. A model can serve
+    /// several people with different jobs, palettes and equipment.
+    field_design: Option<&'static crystal_render_api::northstar_cast::Design>,
     model_palette: Option<crystal_render_api::VisualPokemonModelPalette>,
     above_priority: bool,
     standing: Handle<Image>,
@@ -6589,7 +6604,9 @@ pub fn run_bevy_shell(
         )
         .add_systems(
             Update,
-            sync_visible_player_sprite.after(drain_unused_runtime_ticks),
+            sync_visible_player_sprite
+                .after(drain_unused_runtime_ticks)
+                .after(render_playfield),
         )
         .add_systems(Update, sync_visible_ledge_jump.after(render_playfield))
         .add_systems(Update, northstar_gear::flight::animate.after(render_playfield))
@@ -6668,6 +6685,7 @@ pub fn run_bevy_shell(
             apply_visible_battle_screen_offset.after(render_playfield),
         )
         .add_systems(Update, northstar_battle_motion::animate.after(render_playfield))
+        .add_systems(Update, menu_pokemon::walk.after(render_playfield))
         .add_systems(
             PostUpdate,
             (minnesota_field_ink::animate, canoe_motion::animate, minnesota_battle_backdrop::animate)
@@ -6691,7 +6709,28 @@ pub fn run_bevy_shell(
                 .after(sync_visible_player_sprite)
                 .after(render_playfield),
         )
+        .add_systems(
+            Update,
+            party_follower::draw
+                .after(sync_visible_player_sprite)
+                .after(sync_visible_object_sprites)
+                .after(sync_visible_ledge_jump)
+                .after(sync_visible_script_jump)
+                .after(sync_visible_stationary_movement_effect),
+        )
+        .add_systems(
+            Update,
+            field_life::ground::draw
+                .after(party_follower::draw)
+                .after(wading_waterline::draw)
+                .after(sync_visible_object_sprites)
+                .after(sync_visible_ledge_jump)
+                .after(sync_visible_script_jump)
+                .after(sync_visible_script_tree_shake)
+                .after(sync_visible_stationary_movement_effect),
+        )
         .add_systems(Update, render_screen_fade_overlay.after(render_playfield))
+        .add_systems(Update, northstar_postcard::fade.after(render_playfield))
         .add_systems(
             Update,
             sync_multiplayer_ghosts

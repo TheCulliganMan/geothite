@@ -193,17 +193,30 @@ fn render(
         if !sprite.service() && !sprite.landmark() {
             sprite.neighborhood();
         }
+        if street.is_some_and(|street| street.map.map_name == "MnMinneapolis") {
+            sprite.neighborhood_posters();
+        }
         sprite.forecourt();
     }
     if !edges.is_empty() {
         sprite.paving(&edges);
     }
     sprite.fixtures.mask_glass(w, &sprite.pixels, LIT);
-    let pixels = sprite.finish(
+    let mut pixels = sprite.finish(
         morning,
         (plot.crop * w) as usize,
         (plot.height * 8 * w) as usize,
     );
+    if street.is_some() && plot.door >= 0 && plot.height * 8 == h {
+        sprite.fixtures.pavement = super::shadows::project(
+            plot,
+            &sprite.pixels,
+            &mut pixels,
+            &sprite.fixtures,
+            night,
+            morning,
+        );
+    }
     (pixels, sprite.fixtures)
 }
 

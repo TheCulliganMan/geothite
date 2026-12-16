@@ -5501,25 +5501,8 @@ fn render_playfield(
     let shiny_partner_index = northstar_rescue::stage(&mut snapshot, &runtime_shell);
     tileset_art.selected_window_frame_id = textbox_frame_id(snapshot.trainer.options.frame);
     tileset_art.northstar_windows.active = minnesota_map_active(&snapshot);
-    if rendered
-        .map_name
-        .as_ref()
-        .is_some_and(|map_name| map_name != &snapshot.overworld.map_name)
-    {
-        sync_visible_map_name_sign(&mut runtime_shell, &snapshot);
-    }
-    // The sign is a screen-space window. Keep its entities through ordinary
-    // field redraws so map movement does not repeatedly replace its sprites.
-    let desired_sign = runtime_shell
-        .visible_map_name_sign
-        .as_ref()
-        .filter(|sign| sign.frames_remaining <= 58 && snapshot.battle.is_none())
-        .map(|sign| MapNameSignMarker {
-            map: snapshot.overworld.map_name.clone(),
-            landmark: sign.landmark.clone(),
-            label: sign.label.clone(),
-            palette: normalize_tileset_time_of_day(snapshot.progression.time.time_of_day.as_key()),
-        });
+    // Follow the actually displayed field, including retained warp scenes.
+    let desired_sign = field_arrival_sign(&mut rendered, &mut runtime_shell, &snapshot);
     let retain_map_name_sign = desired_sign.as_ref().is_some_and(|desired| {
         let mut signs = map_name_signs.iter();
         signs.next().is_some_and(|(_, marker)| marker == desired)
@@ -6259,6 +6242,11 @@ fn render_playfield(
             return;
         }
     };
+    let buried = if visual_world_enabled {
+        Vec::new()
+    } else {
+        field_pickups::nearby(&runtime_shell, &snapshot, effective_time_of_day)
+    };
     let map_visual_key =
         {
             let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -6267,6 +6255,10 @@ fn render_playfield(
             // them at runtime. Hash every map that can contribute viewport pixels
             // so the retained 2D surface is recomposed after such a write.
             map.map_name.hash(&mut hasher);
+            // A pickup can disappear while the player and camera stay still.
+            if !buried.is_empty() {
+                buried.hash(&mut hasher);
+            }
             map_block_identity.hash(&mut hasher);
             map.attributes.tileset_name.hash(&mut hasher);
             tileset_art_key.time_of_day.hash(&mut hasher);
@@ -6374,7 +6366,7 @@ fn render_playfield(
                 runtime_shell.lcd_animation_frame >= *offset
                     && (runtime_shell.lcd_animation_frame - *offset) % (*period).max(1) == 0
             });
-    let facing_only_update = !rendered.title_active
+    let facing_only_update = sign_reconciled && !rendered.title_active
         && visual_world_mode_unchanged
         && rendered.map_name.as_ref() == Some(&snapshot.overworld.map_name)
         && rendered.tile == Some(snapshot.overworld.tile)
@@ -7069,6 +7061,10 @@ fn render_playfield(
     // active handle and then mutated it for later camera positions, so every
     // cached entry silently aliased and returned whichever viewport was drawn
     // last. Recompose into the sole active image instead of caching aliases.
+    let crossings = minnesota_field_ink::Crossings::new(
+        map, tileset, [start_x, start_y], effective_time_of_day,
+    );
+    let mut landmark_foreground = place_pixels::legends::Foreground::default();
     let viewport_texture = if facing_only_redraw || retained_texture_content {
         rendered
             .map_texture
@@ -7095,8 +7091,25 @@ fn render_playfield(
                 &render_sources, &rendered.building_pixels, start_x, start_y, data,
                 &mut transition_tiles,
             );
+            let mut surface = minnesota_field_ink::Surface::new(
+                map, tileset, [start_x, start_y], effective_time_of_day, &rendered.building_pixels,
+            );
             if minnesota {
                 place_pixels::paint(&render_sources, start_x, start_y, data, &mut transition_tiles);
+                if surface.outdoors()
+                    && let Some((art, _)) = source_art_by_map.get(map.map_name.as_str())
+                {
+                    surface.scenery.bind(
+                        map, tileset, [start_x, start_y], effective_time_of_day,
+                        &art.metatile_layout, &art.transition_tiles, data,
+                    );
+                }
+                surface.scenery.landmarks.draw(&render_sources, [start_x, start_y], data);
+                if !buried.is_empty() {
+                    field_pickups::paint(
+                        &buried, [start_x, start_y], effective_time_of_day, data, &mut transition_tiles,
+                    );
+                }
             }
             // Water reflections and road markings lie below the girders.
             if let Some(track) = &railway {
@@ -7104,10 +7117,8 @@ fn render_playfield(
             }
             let beacon = rendered.building_pixels.evening(&render_sources, data);
             let harbor = minnesota_field_ink::HarborView::new(map, start_x, start_y, effective_time_of_day);
-            let surface = minnesota_field_ink::Surface::new(
-                map, tileset, [start_x, start_y], effective_time_of_day, &rendered.building_pixels,
-            );
             rendered.water_motion.bind(&field_slots, &transition_tiles, beacon, harbor, surface, data);
+            landmark_foreground = rendered.water_motion.landmarks().finish(data, &mut transition_tiles);
         }
         base
     };
@@ -7124,9 +7135,15 @@ fn render_playfield(
             rendered.map_priority_texture.clone(),
             &mut images,
         );
+        let canopy = minnesota_field_ink::Canopy::new(
+            &snapshot, map, tileset, [start_x, start_y], effective_time_of_day,
+        );
         if (rendered.building_pixels.has_eaves
+            || canopy.is_some()
+            || !landmark_foreground.is_empty()
             || cave_overhang
             || railway.is_some()
+            || crossings.covered()
             || !field_priority.is_empty())
             && let Some(mut image) = images.get_mut(&priority)
             && let Some(data) = image.data.as_mut()
@@ -7138,9 +7155,14 @@ fn render_playfield(
                 rendered.cave_pixels.blit(CLASSIC_SCROLL_TILES_X as usize, data);
             }
             rendered.building_pixels.blit(data, true);
+            landmark_foreground.paint(data);
+            if let Some(canopy) = canopy {
+                canopy.paint(data);
+            }
             if let Some(track) = &railway {
                 track.paint_overhead(data, effective_time_of_day);
             }
+            crossings.overhead(data);
         }
         priority
     };
@@ -7169,6 +7191,13 @@ fn render_playfield(
     } else {
         None
     };
+    if !facing_only_redraw && !retained_texture_content && crossings.active()
+        && let Some(handle) = &bridge_viewport_texture
+        && let Some(mut image) = images.get_mut(handle)
+        && let Some(data) = image.data.as_mut()
+    {
+        crossings.deck(data);
+    }
     rendered.map_bridge_texture.clone_from(&bridge_viewport_texture);
     // Retain the background's transition copy with its lighting and artwork.
     if !transition_tiles.is_empty() && !facing_only_redraw && !retained_texture_content {
@@ -7574,11 +7603,14 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                 );
                 return;
             };
+            let look = northstar_field::Look::for_actor(
+                design, object, &snapshot.overworld.map_name, &snapshot.trainer,
+            );
             let sprite_art = northstar_field::art(
                 &mut tileset_art,
                 &runtime_shell.asset_root,
                 &sprite_id,
-                design.map(|d| northstar_field::Look::for_actor(d, &snapshot.overworld.map_name, &snapshot.trainer)),
+                look,
                 palette_id,
                 effective_time_of_day,
                 &mut images,
@@ -7633,6 +7665,9 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                 } else {
                     &frame
                 };
+                let footprint = northstar_field::footprint(
+                    &snapshot.overworld.map_name, object, display_frame.size,
+                );
                 let (object_x, object_y) = if let Some(from) = walking_from {
                     let trainer_is_walking =
                         object.object_identifier.as_ref().is_some_and(|object_id| {
@@ -7715,13 +7750,13 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                     walking_object_sprite_position(
                         from,
                         target,
-                        display_frame.size,
+                        footprint,
                         remaining,
                         total_ticks,
                         movement_subframe,
                     )
                 } else {
-                    overworld_sprite_position(view_x, view_y, display_frame.size)
+                    overworld_sprite_position(view_x, view_y, footprint)
                 };
                 let (image, flip_x) = player_field::stride(
                     &display_frame.handle,
@@ -7744,7 +7779,7 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                 // nearer the camera and must draw over objects above them.
                 let next_transform = Transform::from_xyz(
                     object_x + camera_offset.x,
-                    object_y + camera_offset.y,
+                    object_y + camera_offset.y + (display_frame.size.y - footprint.y) * 0.5,
                     if objects_above_priority.contains(&index) {
                         2.41
                     } else {
@@ -7797,8 +7832,8 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                             &mut commands,
                             shadow,
                             next_transform.translation.x,
-                            next_transform.translation.y,
-                            display_frame.size.y,
+                            object_y + camera_offset.y,
+                            footprint.y,
                             direction,
                             object_id,
                             next_transform.translation.z,
@@ -7812,6 +7847,12 @@ Transform::from_xyz(0.0, 0.0, 2.4),),
                     object_index: index,
                     object_identifier: object.object_identifier.clone(),
                     source_id: Arc::from(model_source_id.as_str()),
+                    field_design: match look {
+                        Some(northstar_field::Look::Person { design, .. }) if strides.is_some() => {
+                            Some(design)
+                        }
+                        _ => None,
+                    },
                     model_palette,
                     above_priority: objects_above_priority.contains(&index),
                     standing: frame.handle.clone(),
@@ -8898,14 +8939,18 @@ Transform::from_xyz(0.0, 0.0, z),),
             return;
         }
     }
-    if !retain_map_name_sign && let Err(error) = spawn_visible_map_name_sign(
-        &mut commands,
-        &snapshot,
-        &runtime_shell,
-        &mut tileset_art,
-        &runtime_shell.asset_root,
-        &mut images,
-    ) {
+    if !retain_map_name_sign
+        && let Some(marker) = desired_sign
+        && let Err(error) = spawn_visible_map_name_sign(
+            &mut commands,
+            &snapshot,
+            marker,
+            player_y_base,
+            &mut tileset_art,
+            &runtime_shell.asset_root,
+            &mut images,
+        )
+    {
         record_visible_render_error(&mut commands, &mut runtime_shell, error);
         return;
     }
@@ -9057,25 +9102,10 @@ fn spawn_visible_fly_animation(
                 animation.actor_party_index
             )
         })?;
-    let icon_id = snapshot
-        .presentation
-        .menu_icons
-        .get(&actor.pokemon.species.id)
-        .with_context(|| {
-            format!(
-                "FLY actor species {} has no menu icon mapping",
-                actor.pokemon.species.id
-            )
-        })?;
-    let icon_frames = if let Some(frames) = rendered_art.party_icon_cache.get(icon_id) {
-        frames.clone()
-    } else {
-        let frames = load_party_icon_frame(&runtime_shell.asset_root, icon_id, images)?;
-        rendered_art
-            .party_icon_cache
-            .insert(icon_id.clone(), frames.clone());
-        frames
-    };
+    let icon_frames = battle_party_icon_frames(
+        &snapshot, &actor.pokemon, rendered_art, &runtime_shell.asset_root, images,
+    )
+    .context("missing FLY party sprite")?;
     // SPRITE_ANIM_OBJ_RED_WALK runs Frameset_RedWalk over the two 16x16 icon
     // frames: 0, 1, 0, then horizontally flipped 1, eight ticks apiece.
     let icon_cycle = (animation.frame / 8) & 3;

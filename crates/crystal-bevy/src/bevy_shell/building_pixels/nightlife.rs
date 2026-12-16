@@ -9,6 +9,7 @@ use super::{CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X, CLASSIC_SCROLL_TI
 
 #[derive(Default)]
 pub(super) struct Fixtures {
+    pub(super) pavement: Vec<super::shadows::Patch>,
     pub(super) eave: Option<i32>,
     pub(super) chimneys: Vec<[i32; 2]>,
     pub(super) signs: Vec<[i32; 2]>,
@@ -24,6 +25,14 @@ struct Pane {
 }
 
 impl Fixtures {
+    // Only a ground-floor bay throws a visible patch of light on the walk.
+    pub(super) fn low_windows(&self, height: i32) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.windows.iter().filter_map(move |p| {
+            let sill = p.y + p.rows.len() as i32;
+            (height - sill <= 21).then_some((p.x + p.width / 2, p.width))
+        })
+    }
+
     pub(super) fn pane(&mut self, x: i32, y: i32, w: i32, h: i32) {
         self.windows.push(Pane {
             x,
@@ -52,7 +61,7 @@ impl Fixtures {
                     }
                 }
             }
-            count >= 30
+            count >= 12
         });
     }
 }
@@ -227,23 +236,8 @@ impl Nightlife {
                     }
                 }
             }
-            for &[x, y] in &f.chimneys {
-                // Three curls drift apart as they rise above the chimney cap.
-                for age in [time % 24, (time + 8) % 24, (time + 16) % 24] {
-                    let t = age as i32;
-                    let r = 1 + t / 6;
-                    let cx = x + t * t / 39 + [0, 1, 1, 0, -1, -1][age / 2 % 6];
-                    let cy = y - t - 2;
-                    for dy in -r..=r {
-                        for dx in -r..=r + 1 {
-                            let d = dx * dx + dy * dy;
-                            if d <= r * r && (dx < 1 || dy != 0 || age < 8) {
-                                let a = (24 - t) * if d + 2 > r * r { 3 } else { 5 };
-                                pixel(cx + dx, cy + dy, 0xe0ebf4, a as u8);
-                            }
-                        }
-                    }
-                }
+            for (i, &[x, y]) in f.chimneys.iter().enumerate() {
+                smoke(x, y, time + i * 13, self.night, &mut pixel);
             }
             for &[x, y] in &f.signs {
                 // A warm rim and traveling glint leave the service symbol readable.
@@ -271,15 +265,83 @@ impl Nightlife {
                     }
                 }
             }
-            if !f.windows.is_empty() {
+            if self.night && !f.windows.is_empty() {
+                for (i, pane) in f.windows.iter().enumerate() {
+                    pane.lamplight(time + i * 19, &mut pixel);
+                }
                 let pane = &f.windows[(time / 69) % f.windows.len()];
-                pane.visitor(time, &mut pixel);
+                if pane.width >= 7 && pane.rows.len() >= 7 {
+                    pane.visitor(time, &mut pixel);
+                }
+            }
+        }
+    }
+}
+
+// A narrow warm column rolls into a silver curl, unravels and blows away.
+// The youngest puff stays attached to the flue as the preceding one lifts.
+fn smoke(
+    x: i32,
+    y: i32,
+    time: usize,
+    night: bool,
+    put: &mut impl FnMut(i32, i32, u32, u8),
+) {
+    const WISPS: [&[&str]; 5] = [
+        &[".++.", "+##+", ".##+", ".o#.", ".+o.", ".o+."],
+        &["..++.", ".+##+", "+###o", "+#oo.", ".o#+.", "..o+.", "..o.."],
+        &["..++...", ".+###+.", "+###o#+", "+#oo.o+", ".oo+oo.", "..o##+.", "...oo.."],
+        &[
+            "....+++..", "..++###+.", ".+##oo##+", "+##o..o#+", "+#o..o#o.",
+            ".o#ooo...", "..o##++..", "....oo...",
+        ],
+        &[
+            "....+++....", "...+##+++..", "..+#oo.##+.", ".+#o...o#+.", ".+o..o.oo..",
+            ".oo...o....", "..o##++..+.", "....oo+....", "..........o",
+        ],
+    ];
+    for delay in [24, 18, 12, 6, 0] {
+        let age = (time + delay) % 30;
+        let puff = WISPS[age / 6];
+        let t = age as i32;
+        let wind = [0, 1, 1, 2, 1, 0, -1, -1, 0, 1][age / 3];
+        let left = x + t * t / 49 + wind - puff[0].len() as i32 / 2;
+        let top = y - t - 3 - puff.len() as i32 / 2;
+        let fade = (30 - t).min(22);
+        for (j, row) in puff.iter().enumerate() {
+            for (i, mark) in row.bytes().enumerate() {
+                let (ink, alpha) = match mark {
+                    b'+' => (0xeff7ff, 6),
+                    b'#' => (0xcbd6eb, 7),
+                    b'o' if night && age < 8 => (0xffc789, 5),
+                    b'o' => (0xa090be, 4),
+                    _ => continue,
+                };
+                put(left + i as i32, top + j as i32, ink, (fade * alpha) as u8);
             }
         }
     }
 }
 
 impl Pane {
+    fn lamplight(&self, time: usize, put: &mut impl FnMut(i32, i32, u32, u8)) {
+        // Diffuse changes in the lower corners keep reflected light on the
+        // sill separate from the cooler, steady top pane.
+        let beat = (time % 58) as i32;
+        let glow = (beat - 29).abs() * 2;
+        let center = self.width / 3 + (self.x & 1) * self.width / 3;
+        for (j, &bits) in self.rows.iter().enumerate() {
+            let dy = (j as i32 - self.rows.len() as i32 * 2 / 3).abs();
+            for x in 0..self.width {
+                let distance = (x - center).abs() + dy;
+                if bits & (1 << x) != 0 && distance < 8 {
+                    let alpha = (8 - distance) * (glow + 14) / 8;
+                    put(self.x + x, self.y + j as i32, 0xffefae, alpha as u8);
+                }
+            }
+        }
+    }
+
     fn visitor(&self, time: usize, put: &mut impl FnMut(i32, i32, u32, u8)) {
         let age = (time % 69) as i32;
         if age > 29 {

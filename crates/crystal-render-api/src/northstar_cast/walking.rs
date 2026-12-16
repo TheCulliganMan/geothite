@@ -1,6 +1,6 @@
 //! Indexed 16×16 art. A palette is shared by all six poses of one actor.
 use super::outfits::Stride;
-use super::{Design, heads, outfits};
+use super::{Design, duty, heads, outfits};
 
 /// The three drawings in a walking bank. Right-facing profiles mirror left.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -116,6 +116,9 @@ impl Design {
         let mut canvas = Canvas([[b'.'; 16]; 16]);
         outfits::draw(&mut canvas, self, facing, stride);
         heads::draw(&mut canvas, self, facing);
+        if self.source.starts_with("mn_duty_") {
+            duty::uniform(&mut canvas, self, facing);
+        }
         if self.small_frame() {
             // Let the chin cover the collar. Keep the same shoe line and
             // the full width of hats and pigtails.

@@ -322,6 +322,7 @@ const TRIM: [Ramp; 8] = [
 mod player_battle_art;
 #[path = "player_field_art.rs"]
 mod player_field_art;
+pub use player_field_art::FieldGesture;
 #[path = "player_trainer_art.rs"]
 mod player_trainer_art;
 

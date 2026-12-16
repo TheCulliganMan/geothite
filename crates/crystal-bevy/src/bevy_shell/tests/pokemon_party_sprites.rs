@@ -177,7 +177,12 @@ fn party_menus_use_native_species_sprites_and_preserve_shiny_eggs_and_overlays()
                 6,
                 "cache keeps species and shiny identities separate"
             );
-            let expected_handles = keys.map(|key| cached[key][phase].handle.clone());
+            let shown = if northstar_opening::prefers_reduced_motion() {
+                0
+            } else {
+                phase
+            };
+            let expected_handles = keys.map(|key| cached[key][shown].handle.clone());
             let mut icons = world
                 .query::<(
                     &Sprite,
@@ -201,40 +206,41 @@ fn party_menus_use_native_species_sprites_and_preserve_shiny_eggs_and_overlays()
             let images = world
                 .remove_resource::<Assets<Image>>()
                 .expect("menu textures");
-            for (row, (sprite, _)) in icons.iter().enumerate() {
+            for (row, (sprite, transform)) in icons.iter().enumerate() {
                 assert_eq!(
                     sprite.image, expected_handles[row],
                     "row {row} phase {phase}"
                 );
                 assert_eq!(sprite.custom_size, Some(Vec2::splat(TILE_SIZE * 2.0)));
+                let (x, y) = battle_hud_tile_origin(1.5, 1.0 + row as f32 * 2.0);
+                assert_eq!(transform.translation.truncate(), Vec2::new(x, y));
                 let texture = images.get(&sprite.image).expect("party texture");
                 assert_eq!((texture.width(), texture.height()), (16, 16));
-                if !keys[row].starts_with("pokemon_overworld:") {
+                if phase != 0 || !keys[row].starts_with("pokemon_overworld:") {
                     continue;
                 }
-                let slot = &snapshot.party.slots[row];
-                let folder = input
-                    .join("gfx/pokemon")
-                    .join(slot.pokemon.species.id.to_ascii_lowercase());
-                let bank = std::fs::read(folder.join("overworld.2bpp")).expect("reference bank");
-                let palette = pokemon_overworld_batch_palette(
-                    &std::fs::read(folder.join(if visible_pokemon_is_shiny(&slot.pokemon) {
-                        "overworld-shiny.gbcpal"
-                    } else {
-                        "overworld.gbcpal"
-                    }))
-                    .expect("reference palette"),
-                );
-                assert_eq!(
-                    texture.data.as_deref().expect("native RGBA"),
-                    pokemon_overworld_batch_expected(
-                        &bank,
-                        &palette,
-                        if phase == 0 { 0 } else { 3 },
-                        false
-                    )
-                );
+                let sheet = pokemon_overworld_art::read_source(
+                    &world.resource::<BevyRuntimeShell>().asset_root,
+                    keys[row],
+                )
+                .expect("read fixture bank")
+                .expect("species art");
+                let pair = &world.resource::<RenderedTilesetArt>().party_icon_cache[keys[row]];
+                let [idle, step] = pair.each_ref().map(|pose| {
+                    images
+                        .get(&pose.handle)
+                        .expect("party pose")
+                        .data
+                        .as_deref()
+                        .expect("RGBA")
+                });
+                assert_party_walker(&sheet, idle, step, true);
             }
+            assert_ne!(
+                images.get(&icons[1].0.image).expect("normal").data,
+                images.get(&icons[3].0.image).expect("shiny").data,
+                "POUCHID palettes must have different visible colors"
+            );
             assert_eq!(
                 world
                     .query::<(
@@ -277,7 +283,54 @@ fn party_menus_use_native_species_sprites_and_preserve_shiny_eggs_and_overlays()
             world.insert_resource(images);
         }
         for row in 0..6 {
-            assert_ne!(handles[0][row], handles[1][row], "two authored menu poses");
+            assert_eq!(
+                handles[0][row] == handles[1][row],
+                northstar_opening::prefers_reduced_motion(),
+                "legacy row {row} should advance only when motion is enabled"
+            );
+        }
+    }
+}
+
+fn assert_party_walker(sheet: &image::RgbaImage, idle: &[u8], step: &[u8], allow_custom: bool) {
+    const FRAME: usize = 16 * 16 * 4;
+    let pose = |index: usize| &sheet.as_raw()[index * FRAME..(index + 1) * FRAME];
+    let [a, b] = [idle, step].map(walking_ink_bounds);
+    assert_ne!(idle, step, "standing and stepping must be distinct");
+    if allow_custom && idle == pose(0) && step == pose(3) {
+        // User banks retain the exact margins, palette and front contact.
+        return;
+    }
+    let left = a[0].min(b[0]);
+    let top = a[1].min(b[1]);
+    let width = a[2].max(b[2]) - left;
+    let height = a[3].max(b[3]) - top;
+    assert_eq!(width.max(height), 16, "shared front crop must fill the cell");
+    assert_eq!((left, top), ((16 - width) / 2, (16 - height) / 2));
+
+    let change = |frame: usize| {
+        pose(0)
+            .chunks_exact(4)
+            .zip(pose(frame).chunks_exact(4))
+            .filter(|(a, b)| a != b)
+            .count()
+    };
+    let contact = if change(6) > change(3) { 6 } else { 3 };
+    let [a, b] = [pose(0), pose(contact)].map(walking_ink_bounds);
+    let x = a[0].min(b[0]);
+    let y = a[1].min(b[1]);
+    let w = a[2].max(b[2]) - x;
+    let h = a[3].max(b[3]) - y;
+    // Both poses must sample the same rectangle. A separate crop of each
+    // frame can erase a lifted foot or make the head jump between steps.
+    for (pixels, source) in [(idle, pose(0)), (step, pose(contact))] {
+        for row in 0..height {
+            let v = y + (row * 2 + 1) * h / (2 * height);
+            for col in 0..width {
+                let u = x + (col * 2 + 1) * w / (2 * width);
+                let offset = ((top + row) * 16 + left + col) * 4;
+                assert_eq!(&pixels[offset..][..4], &source[(v * 16 + u) * 4..][..4]);
+            }
         }
     }
 }

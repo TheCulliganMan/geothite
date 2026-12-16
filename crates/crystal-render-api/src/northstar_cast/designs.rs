@@ -132,7 +132,10 @@ pub struct Design {
     pub mark: Mark,
 }
 
-const fn look(
+/// Defines walking art with a stable source ID, height and width, and RGB
+/// swatches for skin, hair, top, bottom, trim, accent and boots, in that order.
+/// Field-only designs need no entry in the indexed model catalog.
+pub const fn look(
     source: &'static str,
     female: bool,
     [height, width]: [f32; 2],
