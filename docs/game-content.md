@@ -2338,13 +2338,21 @@ while preserving the full v02 revision and every exposed boundary buoy.
 
 ## Minneapolis Game Corner
 
-The machines in southern Minneapolis open two casinos. Starlight offers
+The machines in southern Minneapolis open three floors. Starlight offers
 Slots, Blackjack, Roulette and Lucky Dice. Aurora offers Card Flip, Draw
-Poker, Baccarat and High Low. Press **Select** on the floor to switch
-casinos. All eight games use your Coin Case.
+Poker, Baccarat and High Low. Midway Arcade adds Loobit Lock,
+Party Rush, North Star Pinball and Lake Superior Pachinko. Press **Select**
+on the floor to cycle through them. All twelve games use your Coin Case.
 The [Game Corner guide](../planning/minnesota/game-corner.md)
 covers the free case and starting coins, controls, payouts and six repeatable
 prizes. These games work with existing Game Corner packs.
+
+North Star Pinball offers Lake, Foundry and Garden. Each table has its own
+Pokémon to catch and evolve over three balls. Evolution opens a free bonus
+round in Rapids or Forge while the main table holds your ball. The arcade
+keeps stamps and per-table best scores between games for the current visit
+only. Pinball catches never change your campaign save or Pokédex. In both
+pinball and pachinko, the graphical client rotates the ball as it travels.
 
 The Rust `pack_minnesota_game_corner`
 publisher consumes the selected current Minnesota pack and

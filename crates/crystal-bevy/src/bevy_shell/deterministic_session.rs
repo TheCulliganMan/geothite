@@ -395,10 +395,9 @@ fn apply_keyboard_input(
     // Modal profile editing blocks gameplay input, while the presentation clock
     // keeps input release, browser observation, and real-time clock updates live.
     if customization_is_open() || save_manager_is_open() { return; }
-    if let Some(table) = runtime_shell.casino.as_mut() {
-        if table.tick(elapsed_input_ticks as usize) {
-            mark_runtime_presentation_dirty(&mut runtime_shell);
-        }
+    if runtime_shell.casino.is_some() {
+        // The modal handler consumes this frame's ticks after sampling the
+        // flippers. A drain must not turn a tap into a launch or cash-out.
         return;
     }
     if let Some(game) = runtime_shell.ring_toss.as_mut() {
@@ -3878,12 +3877,19 @@ fn apply_runtime_hotkeys(
         if customization_is_open() || save_manager_is_open() {
             return;
         }
-        let button = if keys.just_pressed(KeyCode::KeyX) {
+        let both_flippers = casino::flippers_active(&runtime_shell)
+            && (keys.just_pressed(KeyCode::KeyX) || keys.just_pressed(KeyCode::ArrowLeft))
+            && (keys.just_pressed(KeyCode::KeyZ) || keys.just_pressed(KeyCode::ArrowRight));
+        let button = if both_flippers {
+            Some(GameButton::Down)
+        } else if keys.just_pressed(KeyCode::KeyX) {
             Some(GameButton::B)
         } else if keys.just_pressed(KeyCode::KeyZ) {
             Some(GameButton::A)
         } else if runtime_shell.casino.is_some() && keys.just_pressed(KeyCode::ShiftRight) {
             Some(GameButton::Select)
+        } else if runtime_shell.casino.is_some() && keys.just_pressed(KeyCode::Enter) {
+            Some(GameButton::Start)
         } else {
             #[cfg(target_arch = "wasm32")]
             let keys = &keys;
@@ -3897,6 +3903,12 @@ fn apply_runtime_hotkeys(
                     ring_toss::press(shell, button)
                 }
             });
+        }
+        if runtime_shell.casino.is_some()
+            && let Err(error) = casino::advance(&mut runtime_shell, elapsed_input_ticks as usize)
+        {
+            record_visible_runtime_error(&mut runtime_shell, &error);
+            runtime_shell.last_error = Some(error.to_string());
         }
         return;
     }

@@ -134,20 +134,31 @@ impl View<'_> {
             NAVY,
             [62, 49, 101],
             DUSK,
-            [194, 93, 133],
-            [239, 120, 123],
-            PEACH,
-            OCHRE,
-            LEMON,
+            [149, 68, 146],
+            [190, 71, 135],
+            [242, 88, 115],
+            [255, 137, 83],
+            [255, 204, 98],
             PAPER,
         ];
-        for (i, color) in bands.into_iter().enumerate() {
-            let y = i as i32 * 10;
-            self.fill(0, y, 384, 10, color);
-            for x in (0..384).step_by(2) {
-                self.dot(x, y - 1, color);
-                self.dot(x + 1, y - 2, color);
+        for y in 0..86 {
+            let i = y as usize / 11;
+            let t = y % 11;
+            let color = std::array::from_fn(|j| {
+                let a = i32::from(bands[i][j]);
+                let b = i32::from(bands[i + 1][j]);
+                ((a * (11 - t) + b * t) / 11) as u8
+            });
+            self.fill(0, y, 384, 1, color);
+        }
+        for (x, y) in [(24, 65), (76, 53), (101, 69), (149, 55), (201, 63), (338, 58)] {
+            for (dx, dy, r) in [(-7, 1, 6), (0, 0, 8), (8, 1, 5)] {
+                self.oval(x + dx, y + dy, r, r / 2, [246, 117, 131]);
+                self.oval(x + dx, y + dy + 1, r, r / 2, [255, 157, 123]);
             }
+            self.fill(x - 17, y + 3, 35, 1, PEACH);
+            self.fill(x - 11, y + 4, 27, 1, OCHRE);
+            self.fill(x + 6, y + 5, 16, 1, LEMON);
         }
         self.oval(242, 48, 22, 22, PEACH);
         self.oval(242, 48, 19, 19, OCHRE);
@@ -182,17 +193,18 @@ impl View<'_> {
             self.fill(x + w / 3, y - 3, w / 5, 1, hue);
             self.fill(x + w - 8, y + 2, 14, 1, hue);
         }
-        for (x, y) in [
-            (123, 23),
-            (132, 20),
-            (140, 24),
-            (264, 29),
-            (270, 26),
-            (327, 18),
-            (337, 15),
-        ] {
-            self.line((x - 2, y), (x, y + 1), PLUM);
-            self.line((x, y + 1), (x + 2, y), PLUM);
+        // Sunset picks out a few high ribbons of cloud above the rides.
+        for (x, y, width) in [(119, 24, 18), (259, 29, 12)] {
+            self.fill(x, y, width, 1, PEACH);
+            self.fill(x + 4, y - 1, width - 7, 1, PEACH);
+            self.fill(x + width - 2, y - 2, 7, 1, PINK);
+            self.fill(x + 2, y + 1, width - 3, 1, LEMON);
+        }
+        for (x, y) in [(131, 12), (274, 17), (331, 15)] {
+            self.fill(x - 1, y, 3, 1, PAPER);
+            self.fill(x, y - 2, 1, 5, PAPER);
+            self.dot(x, y, WHITE);
+            self.dot(x + 6, y + 2, MINT);
         }
         for i in 0..68 {
             self.dot(
@@ -201,6 +213,25 @@ impl View<'_> {
                 if i % 4 == 0 { PAPER } else { MINT },
             );
         }
+        for (x, y, r) in [(130, 55, 10), (68, 44, 8), (217, 28, 9), (316, 43, 11)] {
+            for j in 0..14 {
+                let (s, c) = (f64::from(j) * std::f64::consts::TAU / 14.).sin_cos();
+                let ray = |d| {
+                    (x + (f64::from(d) * c).round() as i32, y + (f64::from(d) * s).round() as i32)
+                };
+                let hue = if j % 2 == 0 { LEMON } else { [255, 178, 192] };
+                self.line(ray(r / 3), ray(r - 3), hue);
+                let (u, v) = ray(r - j % 3);
+                self.dot(u, v, WHITE);
+            }
+            self.bulb(x, y, LEMON);
+        }
+    }
+
+    fn bulb(&mut self, x: i32, y: i32, tint: Ink) {
+        self.fill(x - 1, y, 3, 1, tint);
+        self.fill(x, y - 1, 1, 3, tint);
+        self.dot(x, y, WHITE);
     }
 
     fn skyline(&mut self) {
@@ -232,16 +263,15 @@ impl View<'_> {
             (364, 20, 13),
         ] {
             self.fill(x, 89 - h, w, h, DUSK);
-            self.fill(x + w - 3, 89 - h, 3, h, PLUM);
-            self.fill(x + 1, 88 - h, w - 4, 1, BERRY);
+            self.fill(x + w - 2, 89 - h, 2, h, PLUM);
+            self.fill(x + 1, 87 - h, w - 3, 2, DUSK);
+            self.fill(x, 89 - h, w - 1, 1, PEACH);
+            self.fill(x, 90 - h, 1, h - 1, [214, 93, 114]);
             for y in (91 - h..85).step_by(3) {
-                self.fill(
-                    x + 1,
-                    y,
-                    w - 4,
-                    1,
-                    if (x + y) % 2 == 0 { PEACH } else { BERRY },
-                );
+                for u in (x + 1..x + w - 2).step_by(2) {
+                    let hue = [PEACH, PLUM, LEMON, BERRY, OCHRE][((u * 3 + y) % 5) as usize];
+                    self.fill(u, y, 1, 2, hue);
+                }
             }
         }
         self.line((94, 54), (94, 63), PLUM);
@@ -256,8 +286,14 @@ impl View<'_> {
         self.fill(0, 86, 384, 74, BLUE);
         for i in 0..96 {
             let x = 4 * i;
-            self.oval(x, 86, 6, 3 + (31 * i) % 7, BLUE);
-            self.oval(x + 1, 89, 5, 3 + (17 * i) % 6, NAVY);
+            let y = 86 - (31 * i) % 7;
+            self.oval(x, y, 6, 4, BERRY);
+            self.oval(x - 1, y, 4, 3, [218, 92, 113]);
+            self.oval(x, y + 2, 6, 4, PLUM);
+            self.oval(x - 2, y + 3, 4, 3, BLUE);
+            self.oval(x + 1, y + 6, 6, 5, NAVY);
+            self.fill(x - 2, y - 2, 2, 1, PEACH);
+            self.fill(x - 3, y + 2, 2, 1, DUSK);
         }
     }
 
@@ -275,17 +311,27 @@ impl View<'_> {
                 self.line(point(i, 34), point(i + 2, 23), BERRY);
                 self.line(point(i + 2, 23), point(i + 4, 34), BERRY);
             }
-            for r in [29, 34] {
+            for r in [17, 29, 34] {
                 self.line(point(i, r), point(i + 1, r), NAVY);
             }
         }
         for i in 0..48 {
+            let (u, v) = point(i, 17);
+            self.dot(u, v, if i % 2 == 0 { PAPER } else { PINK });
+            let (u, v) = point(i, 29);
+            self.dot(u, v, MINT);
+            let (u, v) = point(i, 34);
+            self.dot(u, v, OCHRE);
             let (x, y) = point(i, 32);
-            self.fill(x, y, 2, 2, if i % 2 == 0 { PAPER } else { OCHRE });
+            self.bulb(x, y, if i % 2 == 0 { OCHRE } else { PINK });
             if i % 4 == 0 {
-                self.fill(x - 3, y + 2, 7, 5, NAVY);
-                self.fill(x - 2, y + 3, 5, 2, if i % 8 == 0 { CORAL } else { MINT });
-                self.fill(x - 1, y + 2, 3, 1, PAPER);
+                let hue = if i % 8 == 0 { CORAL } else { MINT };
+                self.fill(x - 3, y + 2, 7, 6, NAVY);
+                self.fill(x - 2, y + 3, 5, 2, LEMON);
+                self.fill(x, y + 3, 1, 2, PLUM);
+                self.fill(x - 2, y + 6, 5, 1, hue);
+                self.fill(x - 2, y + 2, 5, 1, hue);
+                self.dot(x - 2, y + 3, WHITE);
             }
         }
         for side in [-1, 1] {
@@ -298,8 +344,14 @@ impl View<'_> {
             }
         }
         self.oval(43, 58, 6, 6, NAVY);
+        self.oval(43, 58, 5, 5, CORAL);
         self.oval(43, 58, 4, 4, OCHRE);
-        self.oval(43, 58, 2, 2, BERRY);
+        self.oval(43, 58, 3, 3, BERRY);
+        self.bulb(43, 58, LEMON);
+        for i in (0..48).step_by(6) {
+            let (x, y) = point(i, 5);
+            self.dot(x, y, WHITE);
+        }
     }
 
     fn coaster(&mut self) {
@@ -331,6 +383,13 @@ impl View<'_> {
         self.fill(78, 55, 9, 3, NAVY);
         self.fill(179, 49, 3, 44, NAVY);
         self.fill(176, 48, 9, 3, NAVY);
+        for (x, y) in [(81, 56), (179, 49)] {
+            self.fill(x, y + 2, 1, 40, DUSK);
+            self.fill(x - 3, y - 1, 8, 1, PEACH);
+            self.line((x - 3, y + 1), (x, y + 6), PLUM);
+            self.line((x + 5, y + 1), (x + 2, y + 6), PLUM);
+            self.bulb(x + 1, y - 3, PINK);
+        }
         for x in 0..=180 {
             let y = if x < 82 {
                 72 - x / 5
@@ -343,9 +402,12 @@ impl View<'_> {
         // One enclosed blue skyride car.
         self.fill(150, 57, 5, 3, NAVY);
         self.fill(151, 60, 3, 7, NAVY);
+        self.fill(151, 60, 1, 5, DUSK);
+        self.dot(152, 58, LEMON);
         self.fill(141, 65, 23, 14, NAVY);
         self.fill(143, 64, 19, 16, NAVY);
         self.fill(143, 64, 19, 2, [68, 176, 255]);
+        self.fill(145, 64, 13, 1, WHITE);
         self.fill(142, 74, 21, 4, [42, 111, 236]);
         self.fill(144, 74, 17, 1, [94, 190, 255]);
         self.fill(144, 78, 17, 1, [33, 60, 174]);
@@ -354,8 +416,9 @@ impl View<'_> {
             self.fill(x, 67, 5, 3, MINT);
             self.line((x, 70), (x + 3, 67), WHITE);
         }
-        self.dot(144, 76, PAPER);
-        self.dot(160, 76, PAPER);
+        self.fill(149, 76, 7, 1, MINT);
+        self.bulb(144, 76, OCHRE);
+        self.bulb(160, 76, OCHRE);
     }
 
     fn clock(&mut self) {
@@ -437,6 +500,17 @@ impl View<'_> {
     }
 
     fn avenue(&mut self) {
+        // Sagging festoons pass in front of the trees, behind the shop roofs.
+        for x in 0..384 {
+            let v = (x + 27) % 54;
+            let y = 80 + v * (54 - v) / 86;
+            self.dot(x, y, NAVY);
+            if v % 6 == 0 {
+                self.fill(x, y + 1, 1, 2, PLUM);
+                let hue = [PINK, OCHRE, MINT][(v / 6 % 3) as usize];
+                self.bulb(x, y + 3, hue);
+            }
+        }
         self.fill(0, 96, 384, 64, PLUM);
         self.fill(0, 120, 384, 40, [137, 73, 98]);
         for i in 0..185 {
@@ -449,9 +523,11 @@ impl View<'_> {
             );
         }
         for x in (0..384).step_by(8) {
-            self.fill(x, 93, 7, 4, if x % 16 == 0 { TEAL } else { BERRY });
-            self.fill(x + 1, 94, 4, 1, OCHRE);
-            self.dot(x + 4, 94, PAPER);
+            self.fill(x, 94, 7, 6, if x % 16 == 0 { TEAL } else { BERRY });
+            self.fill(x + 1, 94, 5, 1, if x % 16 == 0 { MINT } else { PINK });
+            self.fill(x + 2, 96, 3, 3, OCHRE);
+            self.fill(x + 2, 96, 2, 2, PAPER);
+            self.fill(x, 100, 7, 1, NAVY);
         }
         for (x, y, w, hue) in [
             (1, 103, 54, CORAL),
@@ -462,18 +538,13 @@ impl View<'_> {
             (301, 110, 37, CORAL),
             (340, 101, 41, TEAL),
         ] {
-            self.fill(x, y, w, 24, NAVY);
-            self.fill(x + 2, y + 5, w - 4, 10, OCHRE);
-            self.fill(x + 2, y + 5, w - 4, 4, LEMON);
-            self.fill(x, y, w, 4, hue);
-            self.fill(x, y + 16, w, 2, hue);
-            for a in (x + 2..x + w - 2).step_by(5) {
-                self.fill(a, y - 1, 2, 2, PAPER);
-                self.fill(a, y + 12, 2, 3, RUST);
-            }
-            for a in (x + 3..x + w - 2).step_by(12) {
-                self.fill(a, y + 4, 2, 13, NAVY);
-            }
+            self.stall(x, y, w, hue);
+        }
+        self.awning(58, 101, 74, TEAL);
+        self.fill(59, 106, 73, 10, NAVY);
+        self.fill(61, 107, 69, 8, PLUM);
+        for x in (62..130).step_by(4) {
+            self.fill(x, 107, 2, 8, BERRY);
         }
         self.attractions();
         self.gold_star();
@@ -511,6 +582,59 @@ impl View<'_> {
         }
     }
 
+    fn awning(&mut self, x: i32, y: i32, w: i32, hue: Ink) {
+        let trim = if hue == TEAL { MINT } else { PEACH };
+        self.fill(x, y - 4, w, 9, NAVY);
+        self.fill(x + 2, y - 4, w - 4, 1, OCHRE);
+        // A pitched striped roof with a scalloped fringe.
+        for i in 0..w {
+            let stripe = i % 10 < 5;
+            let cloth = if stripe { hue } else { LEMON };
+            let edge = if stripe { trim } else { PAPER };
+            let shade = if stripe { PLUM } else { RUST };
+            let top = (4 - i.min(w - 1 - i)).max(0);
+            self.fill(x + i, y - 3 + top, 1, 5 - top, cloth);
+            self.dot(x + i, y - 3 + top, edge);
+            if i % 5 == 1 {
+                self.fill(x + i, y - 2 + top, 1, 4 - top, edge);
+            }
+            self.dot(x + i, y + 2, shade);
+            let scallop = (i % 5 - 2).abs();
+            self.fill(x + i, y + 3, 1, 3 - scallop, shade);
+            self.fill(x + i, y + 2, 1, 3 - scallop, cloth);
+            if scallop == 0 {
+                self.dot(x + i, y + 4, WHITE);
+            }
+        }
+    }
+
+    fn stall(&mut self, x: i32, y: i32, w: i32, hue: Ink) {
+        self.fill(x, y, w, 24, NAVY);
+        self.fill(x + 2, y + 4, w - 4, 11, RUST);
+        self.fill(x + 3, y + 6, w - 6, 8, PEACH);
+        self.fill(x + 4, y + 7, w - 8, 5, OCHRE);
+        self.fill(x + 4, y + 7, w - 8, 2, LEMON);
+        for a in (x + 5..x + w - 3).step_by(5) {
+            let dy = (a % 3) + 10;
+            self.fill(a - 1, y + dy, 3, 15 - dy, BERRY);
+            self.fill(a - 1, y + dy, 2, 14 - dy, CORAL);
+            self.fill(a - 1, y + dy, 2, 1, PAPER);
+        }
+        for a in (x + 2..x + w - 3).step_by(12) {
+            self.fill(a, y + 4, 2, 11, NAVY);
+            self.fill(a, y + 5, 1, 9, RUST);
+            self.bulb(a + 3, y + 7, LEMON);
+        }
+        self.fill(x + 1, y + 16, w - 2, 6, hue);
+        for a in (x + 3..x + w - 4).step_by(6) {
+            self.fill(a, y + 18, 4, 4, PLUM);
+            self.fill(a, y + 18, 4, 1, PEACH);
+        }
+        self.fill(x, y + 15, w, 1, LEMON);
+        self.fill(x, y + 16, w, 1, RUST);
+        self.awning(x, y, w, hue);
+    }
+
     fn attractions(&mut self) {
         // An ear of corn with its husk folded back over the left eave.
         for i in 0..24 {
@@ -527,16 +651,18 @@ impl View<'_> {
         self.line((8, 93), (17, 98), MINT);
         self.line((7, 101), (17, 98), TEAL);
 
-        // Prizes hanging by the gold star.
-        for x in [65, 74, 117, 125] {
-            self.fill(x, 105, 1, 11, NAVY);
-            self.fill(x - 2, 109, 5, 6, NAVY);
-            self.oval(x - 2, 107, 1, 1, CORAL);
-            self.oval(x + 2, 107, 1, 1, CORAL);
-            self.oval(x, 110, 3, 2, OCHRE);
-            self.dot(x - 1, 109, NAVY);
-            self.dot(x + 1, 109, NAVY);
-            self.dot(x, 111, PAPER);
+        // Ball charms hanging from the prize counter's gold star.
+        for (x, enamel) in [(65, CORAL), (74, TEAL), (117, TEAL), (125, CORAL)] {
+            self.fill(x, 105, 1, 4, NAVY);
+            self.oval(x, 111, 4, 4, NAVY);
+            self.oval(x, 111, 3, 3, PAPER);
+            self.fill(x - 2, 109, 5, 2, enamel);
+            self.fill(x - 3, 110, 7, 1, enamel);
+            self.fill(x - 1, 108, 3, 1, enamel);
+            self.dot(x - 1, 109, WHITE);
+            self.fill(x - 3, 111, 7, 1, NAVY);
+            self.fill(x - 1, 110, 3, 3, NAVY);
+            self.dot(x, 111, WHITE);
         }
         self.fill(61, 104, 69, 2, NAVY);
         self.fill(61, 104, 69, 1, CORAL);
@@ -608,7 +734,19 @@ impl View<'_> {
     fn gold_star(&mut self) {
         self.oval(96, 112, 16, 16, NAVY);
         self.oval(96, 112, 15, 15, TEAL);
-        self.oval(96, 112, 14, 14, PLUM);
+        self.oval(96, 112, 14, 14, NAVY);
+        self.oval(96, 112, 13, 13, PLUM);
+        self.oval(96, 112, 11, 11, BERRY);
+        for i in 0..24 {
+            let (s, c) = (f64::from(i) * std::f64::consts::TAU / 24.).sin_cos();
+            let x = 96 + (14. * c).round() as i32;
+            let y = 112 + (14. * s).round() as i32;
+            if i % 3 == 0 {
+                self.bulb(x, y, OCHRE);
+            } else {
+                self.dot(x, y, MINT);
+            }
+        }
         for y in -12..=10 {
             let half = match y {
                 ..=-5 => (y + 12) / 2,
@@ -631,6 +769,11 @@ impl View<'_> {
         }
         self.line((86, 109), (93, 109), WHITE);
         self.line((93, 109), (96, 101), WHITE);
+        self.line((96, 112), (108, 108), LEMON);
+        self.line((96, 112), (96, 104), PAPER);
+        self.line((96, 112), (89, 121), PAPER);
+        self.line((96, 112), (103, 121), PEACH);
+        self.bulb(93, 109, WHITE);
     }
 
     fn tent(&mut self) {

@@ -64,7 +64,7 @@ impl Plants {
 
     pub(super) fn draw(
         &self, field: &Field<'_>, [x, y]: Point, cell: &str, seed: usize, put: &mut Pen<'_>,
-    ) -> Option<Flight> {
+    ) -> Option<Drift> {
         let id = field.block(x, y)? as usize;
         let on = |mask: &[bool], x, y| field.block(x, y)
             .and_then(|b| mask.get(usize::from(b))).copied().unwrap_or(false);
@@ -72,7 +72,7 @@ impl Plants {
         let bank = |x, y| on(&self.ground, x, y)
             && matches!(field.cell(x, y), Some("FLOOR" | "TALL_GRASS"));
         let (u, v) = (x * 16, y * 16);
-        let mut flight = false;
+        let mut drift = false;
         match cell {
             "WALL" if forest(x, y) && bank(x, y + 1) => {
                 if x % 2 == 0 && forest(x + 1, y) && !field.reserved(x + 1, y) && seed % 6 == 0 {
@@ -85,7 +85,7 @@ impl Plants {
                 let side = if bank(x - 1, y) { 4 } else if bank(x + 1, y) { 11 }
                     else if bank(x, y - 1) { 8 } else { return None };
                 cattails(u + side, v + if side == 8 { 8 } else { 13 }, seed, put);
-                flight = seed % 5 == 0;
+                drift = seed % 5 == 0;
             }
             "FLOOR" | "TALL_GRASS" => {
                 let grass = cell == "TALL_GRASS";
@@ -122,16 +122,16 @@ impl Plants {
                     if seed & 2 == 0 {
                         flower(u + 12, v + 10, 5, put);
                     }
-                    flight = seed % 3 != 0;
+                    drift = seed % 3 != 0;
                 } else if grass {
-                    flight = seed % 39 == 0;
+                    drift = seed % 39 == 0;
                 } else if id == 4 && seed % 6 == 0 {
-                    flight = true;
+                    drift = true;
                 }
             }
             _ => {}
         }
-        flight.then_some(Flight { x: u + 8, y: v + 8, seed })
+        drift.then_some(Drift { x: u + 8, y: v + 8, seed })
     }
 }
 
@@ -222,56 +222,46 @@ fn cattails(x: i32, y: i32, seed: usize, put: &mut Pen<'_>) {
     }
 }
 
-pub(super) struct Flight {
+pub(super) struct Drift {
     x: i32,
     y: i32,
     seed: usize,
 }
 
-impl Flight {
+impl Drift {
     pub(super) fn paint(&self, tick: usize, night: bool, put: &mut Pen<'_>) {
         let t = tick + self.seed;
         let phase = (t % 96) as f32 * std::f32::consts::TAU / 96.0;
         if night {
-            // Tiny paired points fan out above the reeds. Their flash
-            // intervals differ so neighbouring lights never pulse in unison.
+            // Stagger the starlight on the reeds and flowers.
             for i in 0..3 {
                 let cycle = 33 + i * 7;
                 let age = (t + i * 19) % cycle;
                 if age >= 20 {
                     continue;
                 }
-                let f = phase + i as f32 * 2.1;
-                let x = self.x + (13.0 * f.sin()).round() as i32;
-                let y = self.y - 7 + (7.0 * (f * 2.0).cos()).round() as i32;
+                let x = self.x + [-7, 4, 8][i];
+                let y = self.y - [3, 10, 1][i];
                 let power = 10 - (age as i32 - 10).abs();
-                for v in -3..=3 {
-                    for u in -3..=3 {
-                        let r = u * u + v * v;
-                        if r < 11 {
-                            put(x + u, y + v, 0xb0ff67, ((11 - r) * power) as u8);
-                        }
-                    }
+                for offset in [-1, 1] {
+                    put(x + offset, y, 0x79efda, (power * 15) as u8);
+                    put(x, y + offset, 0x79efda, (power * 15) as u8);
                 }
                 put(x, y, 0xfdffb7, (power * 25) as u8);
             }
         } else {
-            // Arrowhead marks and grass-gold wings of the Dakota skipper.
-            let x = self.x + (12.0 * phase.sin()).round() as i32;
-            let y = self.y - 6 + (6.0 * (phase * 2.0).sin() + (phase * 5.0).cos()).round() as i32;
-            let span = [1, 2, 3, 2, 3, 2][t % 6];
-            for sign in [-1, 1] {
-                for i in 1..=span {
-                    put(x + i * sign, y - i, 0x573741, 253);
-                    put(x + i * sign, y - i + 1, if i == 2 { 0xfffaca } else { 0xffb62c }, 255);
-                    put(x + i * sign, y - i + 2, 0xf1772b, 255);
-                    put(x + i * sign, y - i + 3, 0x6d4240, 255);
-                }
-                put(x + sign, y + 2, 0xf79836, 245);
+            // A sunlit tuft of seed fluff drifts up from the flower heads.
+            let age = (t % 96) as i32;
+            let x = self.x - 12 + age / 4;
+            let y = self.y - age / 8 + (2.0 * (phase * 2.0).sin()).round() as i32;
+            let alpha = (age.min(96 - age).min(10) * 24) as u8;
+            let tilt = phase.cos().round() as i32;
+            for dx in -2i32..=2 {
+                put(x + dx, y - 2 - dx.abs() / 2, 0xfffada, alpha);
             }
-            for dy in -1..=2 {
-                put(x, y + dy, 0x302f3d, 247);
-            }
+            put(x, y - 3, 0xffffff, alpha);
+            put(x, y - 1, 0xffdf85, alpha);
+            put(x + tilt, y, 0xaa5837, alpha);
         }
     }
 }

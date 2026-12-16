@@ -85,12 +85,12 @@ fn minnesota_game_corner_controller_blackjack_switches_and_saves_one_return() {
     press(&mut c, B);
     assert!(read(&mut c, "game_corner").1.contains("> BLACKJACK"));
 
-    // Visit the other casino before leaving the original machine's map event.
+    // Cycle through both other floors before leaving the original map event.
     for button in [Up, Select, A] {
         press(&mut c, button);
     }
     assert_eq!(read(&mut c, "card_flip").0, balance);
-    for button in [Select, Select, A] {
+    for button in [Select, Select, Select, A] {
         press(&mut c, button);
     }
     assert_eq!(read(&mut c, "slots").0, balance);

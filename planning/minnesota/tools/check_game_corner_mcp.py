@@ -233,7 +233,9 @@ class Review:
                 ("down", "BLACKJACK"), ("right", "LUCKY DICE"),
                 ("up", "ROULETTE"), ("right", "CARD FLIP"),
                 ("down", "DRAW POKER"), ("right", "HIGH LOW"),
-                ("up", "BACCARAT"), ("right", "SLOTS"),
+                ("up", "BACCARAT"), ("right", "LOOBIT LOCK"),
+                ("down", "PINBALL"), ("right", "PACHINKO"),
+                ("up", "PARTY RUSH"), ("right", "SLOTS"),
             ):
                 c.press(direction)
                 assert f"> {table}" in "\n".join(display())

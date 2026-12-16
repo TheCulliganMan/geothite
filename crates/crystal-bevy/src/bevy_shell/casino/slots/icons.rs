@@ -24,7 +24,7 @@ pub(super) fn symbol(name: &str) -> SlotSymbol {
 pub(super) fn name(symbol: SlotSymbol) -> &'static str {
     match symbol {
         SlotSymbol::Seven => "SEVEN",
-        SlotSymbol::Pokeball => "GEM",
+        SlotSymbol::Pokeball => "BALL",
         SlotSymbol::Staryu => "STAR",
         SlotSymbol::Squirtle => "BELL",
         SlotSymbol::Pikachu => "PLUM",
@@ -48,18 +48,18 @@ const SEVEN: Stamp = [
     b"...#####...",
 ];
 
-const GEM: Stamp = [
-    b"...........",
-    b"..#######..",
-    b".#lwblwbb#.",
-    b"#lwbblblbd#",
-    b"#wwwllllld#",
-    b".#lblblbd#.",
-    b"..#blbbd#..",
-    b"...#lbd#...",
-    b"....#d#....",
-    b".....#.....",
-    b"...........",
+const BALL: Stamp = [
+    b"...#####...",
+    b"..#hrrrr#..",
+    b".#wwhrrrs#.",
+    b"#hwr###rss#",
+    b"#rr#lwl#ss#",
+    b"####www####",
+    b"#ww#lwb#lb#",
+    b"#www###wlb#",
+    b".#wwwwwlb#.",
+    b"..#llbbb#..",
+    b"...#####...",
 ];
 
 const STAR: Stamp = [
@@ -121,7 +121,7 @@ const CHERRY: Stamp = [
 pub(super) fn stamp(lcd: &mut Screen, symbol: SlotSymbol, x: usize, y: usize, scale: usize) {
     let rows = match symbol {
         SlotSymbol::Seven => SEVEN,
-        SlotSymbol::Pokeball => GEM,
+        SlotSymbol::Pokeball => BALL,
         SlotSymbol::Staryu => STAR,
         SlotSymbol::Squirtle => BELL,
         SlotSymbol::Pikachu => PLUM,
@@ -135,9 +135,9 @@ pub(super) fn stamp(lcd: &mut Screen, symbol: SlotSymbol, x: usize, y: usize, sc
                 b'w' => [255, 255, 237],
                 b'r' => [255, 47, 66],
                 b's' => [178, 14, 59],
-                b'l' => [123, 235, 255],
-                b'b' => [36, 142, 249],
-                b'd' => [49, 62, 181],
+                b'h' => [255, 137, 126],
+                b'l' => [199, 229, 253],
+                b'b' => [122, 151, 205],
                 b'm' => [152, 255, 183],
                 b'v' => [28, 201, 120],
                 b'g' => [7, 117, 91],

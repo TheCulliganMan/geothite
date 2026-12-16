@@ -1,5 +1,5 @@
-//! Miniature gaming tables and their placards on both casino floors.
-use super::{CREAM, Cabinet, GOLD, INK, Ink, MINT, NIGHT, RUBY, Screen, label};
+//! Miniature gaming tables and their placards.
+use super::{CREAM, Cabinet, Floor, GOLD, INK, Ink, MINT, NIGHT, RUBY, Screen, label, midway};
 use crate::bevy_shell::casino::cards;
 
 const BRASS: Ink = [208, 125, 50];
@@ -8,9 +8,25 @@ const FELT: Ink = [15, 117, 94];
 const BAIZE: Ink = [30, 86, 125];
 const IVORY: Ink = [255, 252, 223];
 
-pub(super) fn draw(lcd: &mut Screen, x: usize, y: usize, game: Cabinet, active: bool, accent: Ink) {
+pub(super) fn draw(
+    lcd: &mut Screen,
+    x: usize,
+    y: usize,
+    game: Cabinet,
+    active: bool,
+    accent: Ink,
+    phase: usize,
+) {
     let trim = if active { accent } else { BRASS };
-    let cloth = if game.aurora() { BAIZE } else { FELT };
+    match game.floor() {
+        Floor::Midway => return midway::cabinet(lcd, x, y, game, active, phase),
+        Floor::Starlight => table(lcd, x, y, game, trim, FELT),
+        Floor::Aurora => table(lcd, x, y, game, trim, BAIZE),
+    }
+    placard(lcd, x, y, game.name(), active, trim);
+}
+
+fn table(lcd: &mut Screen, x: usize, y: usize, game: Cabinet, trim: Ink, cloth: Ink) {
     // Rounded corners, wooden lip, padded rim and recessed felt.
     for (i, ink) in [INK, trim, WOOD, cloth].into_iter().enumerate() {
         let left = x + i;
@@ -65,11 +81,16 @@ pub(super) fn draw(lcd: &mut Screen, x: usize, y: usize, game: Cabinet, active: 
             lcd.rect(x + 20, y + 9, 3, 6, MINT);
             lcd.rect(x + 47, y + 6, 3, 6, GOLD);
         }
+        Cabinet::LoobitLock | Cabinet::PartyRush | Cabinet::Pinball | Cabinet::Pachinko => {
+            unreachable!("Midway machines have a cabinet instead of a felt table")
+        }
     }
-    let name = game.name();
+}
+
+fn placard(lcd: &mut Screen, x: usize, y: usize, name: &str, active: bool, trim: Ink) {
     lcd.rect(x, y + 20, 69, 14, INK);
     lcd.rect(x + 1, y + 21, 67, 12, trim);
-    lcd.rect(x + 2, y + 22, 65, 10, if active { accent } else { NIGHT });
+    lcd.rect(x + 2, y + 22, 65, 10, if active { trim } else { NIGHT });
     label(
         lcd,
         x + 35 - 3 * name.len(),

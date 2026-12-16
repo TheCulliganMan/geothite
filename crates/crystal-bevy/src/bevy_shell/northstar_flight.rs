@@ -1,5 +1,5 @@
 //! The Fly selector shares the walking atlas. Only unlocked stops get
-//! landing lights. The moving bird is a separate, presentation-only sprite.
+//! landing lights. The moving marker is a separate, presentation-only sprite.
 use anyhow::{Context, Result};
 use bevy::prelude::{
     Assets, Commands, Component, Handle, Image, Query, Res, Sprite, Transform, Vec2, default,
@@ -9,7 +9,7 @@ use crystal_runtime::{RuntimeFlyDestinationKey, RuntimeShellSnapshot};
 use super::screen::art::{map, player_marker, point};
 use super::stop_name;
 use crate::bevy_shell::battle_panel::Panel;
-use crate::bevy_shell::northstar_lcd::{CREAM, GOLD, LAKE, MINT, NIGHT, Screen};
+use crate::bevy_shell::northstar_lcd::{CREAM, GOLD, MINT, NIGHT, Screen, comet};
 use crate::bevy_shell::{
     self as ui, BevyRuntimeShell, FieldCommandMarker, PLAYFIELD_LEFT, PLAYFIELD_TOP,
     PresentedFullscreenFrameSource, RenderedTilesetArt, SOURCE_TILE_SIZE, TILE_SIZE,
@@ -27,7 +27,7 @@ impl Arc {
         let distance = self.launch.distance(self.landing);
         let mut p = self.launch.lerp(self.landing, t);
         // Bow east on north-south runs, where a purely vertical parabola
-        // would send the bird back over its own trail.
+        // would send the marker back over its own trail.
         let bend = 4. * t * (1. - t);
         if (self.launch.x - self.landing.x).abs() < 9. {
             p.x += bend * (distance * 0.38).clamp(5., 18.);
@@ -56,27 +56,11 @@ pub(in crate::bevy_shell) struct Flight {
     poses: [Handle<Image>; 3],
 }
 
-fn wings(pose: usize) -> Panel {
-    let mut bird = Panel::new(13, 9);
-    for i in 0..5 {
-        let y = match pose {
-            0 => 1 + i / 2,
-            1 => 3,
-            _ => 7 - i / 2,
-        };
-        bird.rect(1 + i, y - 1, 2, 3, NIGHT);
-        bird.rect(1 + i, y, 2, 1, MINT);
-    }
-    bird.rect(0, 3, 4, 3, NIGHT);
-    bird.rect(1, 4, 4, 1, CREAM);
-    bird.rect(3, 3, 8, 4, NIGHT);
-    bird.rect(4, 4, 6, 2, CREAM);
-    bird.rect(8, 1, 4, 4, NIGHT);
-    bird.rect(9, 2, 2, 1, CREAM);
-    bird.rect(9, 3, 1, 1, CREAM);
-    bird.rect(11, 3, 2, 1, GOLD);
-    bird.rect(4, 4, 2, 1, LAKE);
-    bird
+fn marker(pose: usize) -> Panel {
+    // Render the small in-flight marker at double density within its 13×9 footprint.
+    let mut panel = Panel::new(26, 18);
+    comet(pose, |x, y, ink| panel.rect(x, y, 1, 1, ink));
+    panel
 }
 
 pub(in crate::bevy_shell) fn animate(
@@ -190,7 +174,7 @@ pub(in crate::bevy_shell) fn show(
         images,
     )?;
     if path.launch != path.landing && !northstar_opening::prefers_reduced_motion() {
-        let poses = std::array::from_fn(|i| wings(i).texture(images, &mut None));
+        let poses = std::array::from_fn(|i| marker(i).texture(images, &mut None));
         let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
         commands.spawn((
             Sprite {

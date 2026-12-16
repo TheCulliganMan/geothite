@@ -710,43 +710,175 @@ impl Canvas {
     }
 
     fn mille_lacs(&mut self) {
-        self.town_sky(MORNING, 118, 14, 10);
-        self.town_pines(28, 6, TEAL);
-        self.town_water(28, 118, [0x186880, WAVE, LEMON]);
-        self.reeds(4, 53, INK);
-        self.reeds(159, 57, NIGHT);
-        // A low-swimming loon, checkered back and a white collar.
-        self.oval(64, 41, 43, 3, BLUE);
+        self.mille_lacs_sunrise();
+        for (i, hue) in [
+            0x695887, 0x876794, 0x7978a3, 0x6380a9, 0x518bb0, 0x408bb0,
+            0x3185ad, 0x2b7caa, 0x2672a1, 0x256798, 0x275f91, 0x305380,
+        ].into_iter().enumerate() {
+            self.rect(0, 28 + 2 * i as i32, 160, 2, hue);
+        }
+        for y in 28..49 {
+            let depth = y - 28;
+            for i in 0..10 {
+                let x = 17 * i + grain(i, y, 10) - 4;
+                let ink = match grain(x, y, 5) {
+                    0 if depth < 7 => 0xffaea0,
+                    0 | 1 => WAVE,
+                    2 => 0x443f79,
+                    _ => 0x42639a,
+                };
+                self.rect(x, y, 2 + grain(x, y, 4 + depth / 3), 1, ink);
+            }
+            // The sun's broken column spreads toward the viewer.
+            let x = 118 + grain(y, 11, 7) - 3;
+            let w = 4 + depth / 4 + grain(y, 12, 6);
+            self.rect(x - w, y, 2 * w, 1, if y % 3 == 0 { CORAL } else { GOLD });
+            if y % 4 != 1 {
+                self.rect(x - w / 2, y, w, 1, if y < 36 { LIGHT } else { LEMON });
+            }
+            self.rect(x + w + 2, y, grain(y, 5, 5), 1, LEMON);
+            self.rect(x - w - 5, y, 3, 1, GOLD);
+        }
+        for (x, y, r) in [(118, 33, 2), (131, 39, 1), (109, 43, 1), (21, 32, 1)] {
+            self.shine(x, y, r, LIGHT);
+        }
+        for (x, y) in [(2, 52), (158, 54)] {
+            self.reeds(x, y - 1, CORAL);
+            self.reeds(x, y, INK);
+        }
+        // Loobit has just surfaced. The ripples part around its throat pouch.
+        self.oval(66, 39, 42, 5, ICE);
+        self.oval(66, 39, 39, 4, TEAL);
+        self.oval(66, 39, 33, 3, BLUE);
+        self.oval(66, 39, 24, 2, NIGHT);
+        for side in [-1, 1] {
+            let x = |d| 66 + side * d;
+            self.path(&[(x(14), 38), (x(23), 36), (x(27), 33), (x(29), 33)], SNOW);
+            self.path(&[(x(21), 38), (x(26), 36), (x(33), 36)], ICE);
+            self.oval(x(31), 31, 1, 1, SNOW);
+            self.dot(x(27), 30, ICE);
+        }
+        self.loobit();
+        for (x, y, w) in [(19, 39, 11), (33, 36, 15), (48, 40, 9), (81, 38, 12), (93, 43, 7)] {
+            self.rect(x, y, w, 1, SNOW);
+        }
+        self.path(&[(43, 38), (49, 40), (59, 41), (73, 41), (84, 39), (89, 39)], ICE);
+        self.rect(61, 41, 9, 1, SNOW);
+        self.rect(39, 44, 13, 1, WAVE);
+        self.rect(85, 45, 11, 1, ICE);
+        self.rect(62, 43, 12, 1, WAVE);
+        self.shine(34, 37, 2, SNOW);
+        self.shine(105, 37, 2, SNOW);
+    }
+
+    fn mille_lacs_sunrise(&mut self) {
+        for (i, ink) in [
+            0x56509c, 0x6864af, 0x917ac2, 0xbd88bc, 0xe492a6, 0xff9c8a,
+            0xffac80, 0xffbd7d, 0xffcf83, 0xffd990, 0xffe4a1,
+        ].into_iter().enumerate() {
+            self.rect(0, 3 * i as i32, 160, 3, ink);
+        }
+        for (r, hue) in [(14, 0xffad79), (12, GOLD), (10, LEMON), (9, LIGHT)] {
+            self.oval(118, 20, r, r, hue);
+        }
+        for (x, y, w) in [(6, 10, 27), (30, 15, 21), (82, 9, 19), (100, 16, 13), (124, 13, 29)] {
+            self.oval(x + w / 2, y - 1, w / 3, 2, 0xffaf9b);
+            self.rect(x, y, w, 1, 0xffcf99);
+            self.rect(x + w / 3, y + 1, w, 1, LEMON);
+            self.rect(x - 2, y + 2, w / 3, 1, GOLD);
+        }
+        self.shine(40, 7, 1, LIGHT);
+        self.shine(131, 5, 1, LIGHT);
+        for x in 0_i32..160 {
+            let d = (118 - x).abs().min(38);
+            let h = 2 + d / 7 + grain(x / 4, 20, 3);
+            self.rect(x, 28 - h, 1, h, 0xc07389);
+            let ridge = (h - 2 + grain(x, 7, 3)).max(1);
+            self.rect(x, 28 - ridge, 1, ridge, 0x775382);
+        }
+        // Two headlands frame a narrow sunlit passage.
+        for (x, h) in [(4, 20), (10, 14), (15, 17), (20, 10), (24, 8), (28, 10),
+            (34, 6), (38, 5), (97, 7), (101, 5), (132, 6), (136, 9), (141, 7),
+            (145, 13), (151, 19), (156, 15)] {
+            let hue = if h < 10 { BLUE } else { INK };
+            self.rect(x, 28 - h, 1, h, hue);
+            for j in 2..h {
+                let w = (j + 1) / 4 + i32::from(j % 3 == 1);
+                self.rect(x - w, 28 - h + j, 2 * w + 1, 1, hue);
+                if j % 3 == 1 {
+                    self.dot(x + (118 - x).signum() * w, 28 - h + j, CORAL);
+                }
+            }
+            self.rect(x - 3, 27, 7, 1, hue);
+        }
+    }
+
+    fn loobit(&mut self) {
+        const SLATE: u32 = 0x315273;
+        const PALE: u32 = 0x94c6de;
+        // Raised wings carry the broad pale bars from the front step pose.
+        for side in [-1, 1] {
+            let x = |distance| 66 + side * distance;
+            self.shape(
+                &[
+                    (x(12), 22), (x(20), 22), (x(24), 18), (x(26), 20),
+                    (x(26), 26), (x(20), 32), (x(12), 33),
+                ],
+                NIGHT,
+            );
+            self.shape(
+                &[(x(15), 24), (x(21), 24), (x(24), 21), (x(24), 26), (x(17), 31)],
+                SLATE,
+            );
+            self.shape(
+                &[(x(17), 26), (x(21), 26), (x(24), 23), (x(24), 26), (x(18), 30)],
+                PALE,
+            );
+            self.path(&[(x(19), 24), (x(22), 23), (x(24), 21)], 0x749fc6);
+            self.path(&[(x(18), 26), (x(21), 26), (x(24), 23)], SNOW);
+            self.path(&[(x(20), 21), (x(24), 17), (x(26), 19)], LEMON);
+            self.oval(x(30), 22, 1, 2, SNOW);
+            self.dot(x(30), 23, WAVE);
+            self.dot(x(32), 26, ICE);
+        }
+        self.oval(66, 27, 18, 14, NIGHT);
+        self.oval(66, 27, 16, 12, 0x5c81ad);
+        self.oval(67, 27, 15, 11, PALE);
+        self.oval(68, 29, 12, 7, 0xbbe0e6);
+        self.path(&[(77, 34), (80, 31), (81, 26)], LIGHT);
+        self.path(&[(75, 30), (77, 28), (77, 26)], SNOW);
+        self.rect(71, 32, 3, 1, SNOW);
+        self.path(&[(54, 34), (59, 37), (69, 38), (75, 36)], ICE);
+
+        // Small crest, low slate cap and one connected pale cheek plate.
+        self.oval(66, 16, 16, 11, NIGHT);
+        self.shape(&[(61, 8), (63, 4), (68, 4), (71, 8)], NIGHT);
+        self.oval(66, 16, 14, 9, SLATE);
+        self.rect(64, 5, 3, 4, SLATE);
+        self.path(&[(66, 5), (68, 8), (73, 9), (77, 12)], 0x729dc0);
+        self.path(&[(69, 5), (75, 7), (80, 11)], LEMON);
+        self.rect(71, 10, 3, 1, ICE);
         self.shape(
             &[
-                (21, 34),
-                (35, 35),
-                (67, 30),
-                (86, 25),
-                (92, 33),
-                (86, 40),
-                (44, 40),
+                (52, 15), (55, 13), (61, 13), (63, 15), (69, 15), (71, 13),
+                (77, 13), (80, 15), (79, 19), (73, 22), (59, 22), (53, 19),
             ],
-            NIGHT,
+            PALE,
         );
-        self.oval(62, 35, 28, 6, NIGHT);
-        self.oval(85, 29, 8, 11, NIGHT);
-        self.oval(84, 20, 10, 8, NIGHT);
-        self.shape(&[(90, 19), (113, 17), (91, 24)], NIGHT);
-        self.path(&[(76, 18), (80, 15), (88, 14)], TEAL);
-        self.oval(88, 19, 2, 2, RED);
-        self.dot(89, 18, LIGHT);
-        for i in 0..5 {
-            self.rect(78 + i * 2, 25 + i / 2, 1, 4, SNOW);
+        for x in [57, 71] {
+            self.rect(x - 2, 14, 8, 5, 0xc8eced);
+            self.rect(x + 1, 15, 4, 6, NIGHT);
+            self.rect(x, 16, 6, 4, NIGHT);
+            self.rect(x + 1, 16, 2, 2, SNOW);
+            self.rect(x + 3, 19, 2, 1, 0x4674a0);
         }
-        for row in 0..2 {
-            for i in 0..8 {
-                self.rect(42 + i * 4 + row * 2, 33 - i / 4 + row * 3, 2, 2, ICE);
-            }
-        }
-        self.path(&[(51, 40), (80, 38), (92, 35)], SNOW);
-        self.rect(32, 40, 63, 1, ICE);
-        self.shine(105, 37, 2, SNOW);
+        self.rect(54, 19, 3, 1, 0xff9c90);
+        self.rect(77, 19, 2, 1, 0xff9c90);
+        self.path(&[(61, 25), (66, 30), (71, 25)], 0x749fc6);
+        self.shape(&[(61, 20), (71, 20), (71, 23), (66, 28), (61, 23)], NIGHT);
+        self.shape(&[(63, 21), (69, 21), (66, 25)], SLATE);
+        self.path(&[(66, 21), (69, 21), (66, 24)], 0x5985a6);
+        self.rect(66, 21, 2, 1, ICE);
     }
 
     fn staples(&mut self) {

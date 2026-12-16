@@ -32,6 +32,7 @@ fn casino_runners_mark_one_walkable_seat_per_machine() {
     assert_eq!(machines.len(), 30);
     let mut star = None;
     let mut diamond = None;
+    let mut midway = None;
     crystal_render_api::minnesota_places::draw(ROOM, &mut |print| {
         let at = (print.x as i16, print.y as i16);
         assert_eq!(collision(&runtime, map, at), Some("FLOOR"), "{at:?}");
@@ -41,7 +42,10 @@ fn casino_runners_mark_one_walkable_seat_per_machine() {
                 i32::from(event.y) == print.y && (i32::from(event.x) - print.x).abs() == 1
             })
             .expect("a machine alongside this runner");
-        let bank = if machines.swap_remove(index).script == "MnCornerSlots" {
+        let script = &machines.swap_remove(index).script;
+        let bank = if print.y >= 10 {
+            &mut midway
+        } else if script == "MnCornerSlots" {
             &mut star
         } else {
             &mut diamond
@@ -50,6 +54,59 @@ fn casino_runners_mark_one_walkable_seat_per_machine() {
     });
     assert!(machines.is_empty());
     assert_ne!(star, diamond);
+    assert!(midway.is_some());
+    assert_ne!(midway, star);
+    assert_ne!(midway, diamond);
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK with the Minnesota Game Corner"]
+fn violet_seats_open_the_matching_midway_cabinet_without_betting() {
+    for (at, face, title, label) in [
+        ((5, 10), Right, "LOOBIT LOCK", "loobit_lock"),
+        ((14, 10), Left, "PARTY RUSH", "party_rush"),
+        ((5, 11), Right, "PINBALL", "pinball"),
+        ((14, 11), Left, "PACHINKO", "pachinko"),
+    ] {
+        let mut c = ready(at);
+        c.press(face).expect("face machine");
+        c.press(A).expect("open floor");
+        let (coins, floor) = read(&mut c, "game_corner");
+        assert_eq!(coins, 20);
+        assert!(floor.contains("MIDWAY ARCADE") && floor.contains(&format!("> {title}")));
+        c.press(Start).expect("read rules");
+        let (balance, rules) = read(&mut c, "game_corner");
+        assert_eq!(balance, 20);
+        assert!(rules.starts_with(&format!("{title} RULES")));
+        c.press(A).expect("dismiss rules");
+        assert_eq!(read(&mut c, "game_corner"), (coins, floor.clone()));
+        c.press(A).expect("sit at machine");
+        assert_eq!(read(&mut c, label).0, 20);
+        c.press(B).expect("back to the same seat");
+        assert_eq!(read(&mut c, "game_corner"), (coins, floor));
+        c.press(B).expect("leave machine");
+        assert!(!c.has_pending_script_work());
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK with the Minnesota Game Corner"]
+fn pinball_pause_stops_the_ball_and_cash_out_closes_the_wager() {
+    let mut c = ready((5, 11));
+    for key in [Right, A, A, A, Start] {
+        c.press(key).expect("launch and pause");
+    }
+    let (balance, paused) = read(&mut c, "pinball");
+    assert_eq!(balance, 19);
+    assert!(paused.contains("PAUSED") && paused.contains("PRIZE +0"));
+    c.wait_frames(120).expect("paused clock");
+    assert_eq!(read(&mut c, "pinball"), (balance, paused));
+    c.press(B).expect("cash out");
+    assert_eq!(read(&mut c, "game_corner").0, 19);
+    c.press(A).expect("ready a new game");
+    let (balance, fresh) = read(&mut c, "pinball");
+    assert_eq!(balance, 19);
+    assert!(fresh.contains("BALL 1/3  SCORE 0") && fresh.contains("A FIRE"));
 }
 
 #[test]
@@ -103,6 +160,8 @@ fn minnesota_casino_floor_seats_and_all_three_card_games_use_one_case() {
     let (after_call, flip) = read(&mut c, "high_low");
     assert!(!flip.contains("hidden") && after_call >= before_call - 1);
     act(&mut c, &[B, B, Select]);
+    assert!(read(&mut c, "game_corner").1.contains("> PACHINKO"));
+    act(&mut c, &[Select]);
     let (balance, floor) = read(&mut c, "game_corner");
     assert_eq!(balance, after_call);
     assert!(floor.contains("STARLIGHT CASINO") && floor.contains("> LUCKY DICE"));
@@ -193,6 +252,18 @@ fn minnesota_game_corner_keys_update_the_retained_lcd_on_both_banks() {
         (KeyX, "game_corner"),
         (ArrowUp, "game_corner"),
         (KeyZ, "baccarat"),
+        (KeyX, "game_corner"),
+        (ArrowRight, "game_corner"),
+        (KeyZ, "loobit_lock"),
+        (KeyX, "game_corner"),
+        (ArrowDown, "game_corner"),
+        (KeyZ, "pinball"),
+        (KeyX, "game_corner"),
+        (ArrowRight, "game_corner"),
+        (KeyZ, "pachinko"),
+        (KeyX, "game_corner"),
+        (ArrowUp, "game_corner"),
+        (KeyZ, "party_rush"),
         (KeyX, "game_corner"),
         (ArrowRight, "game_corner"),
         (ShiftRight, "game_corner"),

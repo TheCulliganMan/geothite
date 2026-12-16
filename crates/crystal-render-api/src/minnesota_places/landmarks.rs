@@ -7,8 +7,8 @@ mod inlays;
 use super::Print;
 use inlays::{
     ANCHOR, Art, BOOK, BORDER, COMPASS, CROWN, DOME, DRAIN, FAN, FROST, HELIX, KNOT, LAMP, LOAF,
-    MOTH, PINE, POST, PRAIRIE, PULSE, QUILT_STAR, RAIL, RIPPLE, RIVET, SHALE, SPAR, STITCH, STRIPE,
-    TREAD, TRILOBITE, TWIN, WAKE, WAVE, WIND, WING,
+    MOTHOSAIC, PINE, POST, PRAIRIE, PULSE, QUILT_STAR, RAIL, RIPPLE, RIVET, SHALE, SPAR, STITCH, STRIPE,
+    TREAD, TRILUME, TWIN, WAKE, WAVE, WIND, WING,
 };
 
 type Inks = [[u8; 3]; 4];
@@ -63,6 +63,17 @@ const HONEY: Inks = [
     [94, 72, 74],
 ];
 const RUST: Inks = [[251, 215, 151], [196, 125, 79], [117, 86, 77], [69, 59, 69]];
+
+// Glazed species tiles keep their colors even when the surrounding trim changes.
+fn glaze(art: Art, trim: Inks) -> Inks {
+    if art == MOTHOSAIC {
+        [[255, 230, 255], [206, 144, 255], [103, 86, 189], [47, 29, 78]]
+    } else if art == TRILUME {
+        [[255, 245, 153], [248, 166, 58], [39, 132, 143], [20, 48, 69]]
+    } else {
+        trim
+    }
+}
 
 pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
     let (inks, details): (Inks, &[Strip]) = match map {
@@ -524,7 +535,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         "MnLeagueRoom1" => (
             BALSAM,
             &[
-                (MOTH, &[(3, 9), (6, 9)]),
+                (MOTHOSAIC, &[(3, 9), (6, 9)]),
                 (STITCH, &[(4, 9), (5, 9)]),
                 (WING, &[(4, 12), (5, 13), (4, 14)]),
             ],
@@ -596,7 +607,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         "MnMothlightLodge" => (
             HONEY,
             &[
-                (MOTH, &[(5, 10), (20, 10), (5, 18), (20, 18)]),
+                (MOTHOSAIC, &[(5, 10), (20, 10), (5, 18), (20, 18)]),
                 (
                     WING,
                     &[
@@ -628,7 +639,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         "MnMothlightLoft" => (
             ROSE,
             &[
-                (MOTH, &[(4, 5), (8, 5), (12, 5)]),
+                (MOTHOSAIC, &[(4, 5), (8, 5), (12, 5)]),
                 (STITCH, &[(5, 5), (9, 5), (13, 5)]),
             ],
         ),
@@ -640,7 +651,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
             HONEY,
             &[
                 (SPAR, &[(15, 16), (38, 9)]),
-                (TRILOBITE, &[(20, 7), (40, 17)]),
+                (TRILUME, &[(20, 7), (40, 17)]),
             ],
         ),
         "MnR01Farmhouse" => (
@@ -687,7 +698,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                     ],
                 ),
                 (SPAR, &[(7, 26), (8, 19), (16, 10)]),
-                (TRILOBITE, &[(11, 19), (12, 9)]),
+                (TRILUME, &[(11, 19), (12, 9)]),
             ],
         ),
         "MnR09Cave1F" => (
@@ -709,7 +720,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                     SHALE,
                     &[(4, 16), (11, 11), (9, 4), (16, 8), (19, 10), (24, 12)],
                 ),
-                (TRILOBITE, &[(12, 8), (22, 6)]),
+                (TRILUME, &[(12, 8), (22, 6)]),
             ],
         ),
         "MnR10Cave1F" => (
@@ -744,7 +755,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                         (25, 5),
                     ],
                 ),
-                (TRILOBITE, &[(11, 21), (23, 12)]),
+                (TRILUME, &[(11, 21), (23, 12)]),
             ],
         ),
         "MnR11SplitRockLighthouse" => (
@@ -841,7 +852,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         "MnRochesterFossilLab" => (
             HONEY,
             &[
-                (TRILOBITE, &[(4, 5)]),
+                (TRILUME, &[(4, 5)]),
                 (HELIX, &[(5, 5)]),
                 (STITCH, &[(3, 5), (6, 5)]),
             ],
@@ -959,6 +970,7 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         _ => return,
     };
     for &(art, sites) in details {
+        let inks = glaze(art, inks);
         for &(x, y) in sites {
             put(Print { x, y, art, inks });
         }

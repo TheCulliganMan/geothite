@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
-use crystal_core::input::GameButton::{A, Down, Left, Right, Select, Up};
+use crystal_core::input::GameButton::{A, B, Down, Left, Right, Select, Start, Up};
 
 use super::{
-    Cabinet, Lobby, Session, Table, Wallet, baccarat, blackjack, cards, dice, high_low, poker,
-    roulette, slots,
+    Cabinet, Lobby, Session, Table, Wallet, baccarat, blackjack, cards, dice, high_low, pachinko,
+    pinball, poker, reels, roulette, slots,
 };
 use crate::bevy_shell::ring_toss;
 
@@ -25,17 +25,17 @@ fn wallet_rejects_unfunded_bets_and_caps_actual_credits() {
 
 #[test]
 fn every_cabinet_is_selectable_from_both_banks() {
-    for origin in [Cabinet::Slots, Cabinet::CardFlip] {
+    for origin in [Cabinet::Slots, Cabinet::CardFlip, Cabinet::LoobitLock] {
         let mut lobby = Lobby::new(origin);
         let mut visited = std::collections::HashSet::new();
-        for _ in 0..4 {
+        for _ in 0..6 {
             for _ in 0..2 {
                 assert!(visited.insert(lobby.choice));
                 assert!(lobby.lines(0).contains("NEED MORE COINS"));
                 assert!(lobby.lines(3).contains("A PLAY"));
                 assert_eq!(lobby.render(9999).len(), 160 * 144 * 4);
                 let before = lobby.choice;
-                for key in [Left, Right, Up, Down, Select, Select] {
+                for key in [Left, Right, Up, Down, Select, Select, Select] {
                     lobby.navigate(key);
                 }
                 assert_eq!(lobby.choice, before);
@@ -43,15 +43,32 @@ fn every_cabinet_is_selectable_from_both_banks() {
             }
             lobby.navigate(Right);
         }
-        assert_eq!(visited.len(), 8);
+        assert_eq!(visited.len(), 12);
         assert_eq!(lobby.choice, origin);
+    }
+}
+
+#[test]
+fn midway_rule_cards_work_with_an_empty_case_and_preserve_the_seat() {
+    for choice in [Cabinet::LoobitLock, Cabinet::PartyRush, Cabinet::Pinball, Cabinet::Pachinko] {
+        let mut lobby = Lobby::new(choice);
+        let before = lobby.render(0);
+        assert!(lobby.lines(0).contains("START RULES"));
+        lobby.navigate(Start);
+        assert!(lobby.showing_rules());
+        assert!(!lobby.tick(90));
+        assert_ne!(lobby.render(0), before);
+        lobby.navigate(Select);
+        lobby.navigate(B);
+        assert_eq!(lobby.render(0), before);
+        assert_eq!(lobby.choice, choice);
     }
 }
 
 #[test]
 fn opening_lights_stop_without_changing_the_selected_game() {
     let mut lobby = Lobby::new(Cabinet::Slots);
-    for _ in 0..2 {
+    for _ in 0..3 {
         let text = lobby.lines(7);
         let initial = lobby.render(7);
         assert!(lobby.tick(8));
@@ -73,23 +90,18 @@ fn only_moving_tables_request_idle_redraws() {
         Table::Poker(poker::Game::new()),
         Table::Baccarat(baccarat::Game::new()),
         Table::HighLow(high_low::Game::new()),
+        Table::LoobitLock(reels::Game::hold()),
+        Table::PartyRush(reels::Game::cascade()),
+        Table::Pachinko(pachinko::Game::new()),
     ] {
-        let mut session = Session { table, random: 42 };
+        let mut session = Session { table, random: 42, pin_book: pinball::Book::default() };
         assert!(!session.tick(1));
         let mut coins = 20;
         let mut wallet = Wallet::new(&mut coins, &mut session.random);
-        match &mut session.table {
-            Table::Lobby(_) => unreachable!("table under test"),
-            Table::Blackjack(game) => game.input(A, &mut wallet),
-            Table::Roulette(game) => game.input(A, &mut wallet),
-            Table::Dice(game) => game.input(A, &mut wallet),
-            Table::Poker(game) => game.input(A, &mut wallet),
-            Table::Baccarat(game) => game.input(A, &mut wallet),
-            Table::HighLow(game) => {
-                game.input(A, &mut wallet);
-                game.input(A, &mut wallet)
-            }
-        };
+        if matches!(session.table, Table::HighLow(_)) {
+            assert_eq!(session.table.play(A, &mut wallet), None);
+        }
+        assert_eq!(session.table.play(A, &mut wallet), None);
         assert!(!session.tick(0));
         assert!(session.tick(1));
         assert!(session.tick(usize::MAX));
@@ -104,6 +116,7 @@ fn illustrated_tables_fill_the_lcd() -> anyhow::Result<()> {
     let mut frames = vec![
         ("floor", Lobby::new(Cabinet::Roulette).render(20)),
         ("aurora", Lobby::new(Cabinet::Poker).render(20)),
+        ("midway", Lobby::new(Cabinet::Pinball).render(20)),
         ("roulette", game.render(20)),
     ];
     let mut coins = 20;
@@ -122,6 +135,9 @@ fn illustrated_tables_fill_the_lcd() -> anyhow::Result<()> {
     frames.extend(poker::previews());
     frames.extend(baccarat::previews());
     frames.extend(high_low::previews());
+    frames.extend(reels::previews());
+    frames.extend(pinball::previews());
+    frames.extend(pachinko::previews());
     frames.extend(ring_toss::previews());
     for (name, pixels) in frames {
         assert_eq!(pixels.len(), 160 * 144 * 4, "{name}");

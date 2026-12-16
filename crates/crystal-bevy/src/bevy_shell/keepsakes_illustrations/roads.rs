@@ -80,18 +80,23 @@ impl Canvas {
         }
     }
 
-    fn road_flock(&mut self, x: i32, y: i32, color: u32) {
-        for (a, b, r) in [(x, y, 5), (x + 13, y - 4, 3), (x + 22, y - 2, 2)] {
-            self.path(
-                &[
-                    (a - r, b - r / 2),
-                    (a - 2, b - 1),
-                    (a, b),
-                    (a + r, b - r / 2),
-                ],
-                color,
-            );
-        }
+    fn road_wisp(&mut self, x: i32, y: i32, shade: u32, rim: u32) {
+        let w = 12 + grain(x, y, 8);
+        self.rect(x - 3, y, w, 1, shade);
+        self.rect(x + 1, y - 1, w - 6, 1, shade);
+        self.rect(x + 4, y - 2, w / 3, 1, shade);
+        self.rect(x + w - 6, y - 2, 9, 1, rim);
+        self.rect(x - 2, y + 1, w + 2, 1, rim);
+        self.rect(x + w + 2, y + 1, 3, 1, rim);
+    }
+
+    fn road_glints(&mut self, x: i32, y: i32) {
+        self.rect(x - 1, y, 3, 1, LEMON);
+        self.rect(x, y - 2, 1, 5, LEMON);
+        self.dot(x, y, LIGHT);
+        self.dot(x + 5, y - 4, ICE);
+        self.dot(x + 11, y + 1, LIGHT);
+        self.dot(x + 18, y - 2, LEMON);
     }
 
     fn road_flowers(&mut self, x: i32, width: i32, color: u32) {
@@ -155,7 +160,7 @@ impl Canvas {
             WAVE,
         );
         self.path(&[(104, 35), (46, 42), (99, 47)], SNOW);
-        self.road_flock(58, 12, BLUE);
+        self.road_wisp(52, 12, ICE, LIGHT);
         self.road_flowers(0, 39, GOLD);
         self.road_flowers(119, 41, RED);
     }
@@ -236,8 +241,8 @@ impl Canvas {
         }
         self.rect(54, 35, 76, 2, INK);
         self.rect(54, 33, 76, 1, RUST);
-        self.road_flock(52, 14, BLUE);
-        self.road_flock(27, 8, INK);
+        self.road_wisp(52, 14, ICE, LIGHT);
+        self.road_wisp(27, 8, 0x54bfc2, ICE);
         self.reeds(7, 54, SPRUCE);
         self.reeds(150, 51, NIGHT);
         self.road_flowers(113, 47, CORAL);
@@ -325,7 +330,7 @@ impl Canvas {
         for (x, h) in [(122, 10), (130, 6), (138, 8), (146, 14), (154, 11)] {
             self.pine(x, 15, h, INK);
         }
-        self.road_flock(47, 12, PLUM);
+        self.road_wisp(51, 12, CORAL, LEMON);
         self.pine(6, 50, 43, NIGHT);
         self.road_flowers(87, 73, GOLD);
     }
@@ -380,7 +385,7 @@ impl Canvas {
         self.path(&[(77, 35), (89, 20), (97, 17), (103, 18), (105, 38)], INK);
         self.rect(104, 37, 3, 3, RED);
         self.shine(118, 35, 2, SNOW);
-        self.road_flock(84, 11, TEAL);
+        self.road_wisp(79, 10, ICE, SNOW);
         self.reeds(151, 54, SPRUCE);
     }
 
@@ -391,7 +396,7 @@ impl Canvas {
             self.oval(x, y, w, 2, SPRUCE);
             self.rect(x - w / 2, y - 2, w, 1, WAVE);
         }
-        // Old roots arch over the blackwater, catching fireflies underneath.
+        // Old roots arch over pools of reflected moonlight.
         self.shape(
             &[
                 (8, 0),
@@ -421,16 +426,11 @@ impl Canvas {
         }
         self.reeds(149, 50, NIGHT);
         self.reeds(7, 55, INK);
-        for (x, y) in [
-            (47, 35),
-            (74, 28),
-            (113, 37),
-            (29, 32),
-            (102, 24),
-            (129, 30),
-        ] {
-            self.oval(x, y, 2, 2, WAVE);
-            self.dot(x, y, LEMON);
+        for (x, y) in [(47, 40), (74, 38), (113, 37), (29, 42), (99, 40), (121, 46)] {
+            self.rect(x - 4, y, 9, 1, WAVE);
+            self.rect(x + 1, y + 2, 5, 1, TEAL);
+            self.rect(x - 1, y, 3, 1, SNOW);
+            self.rect(x, y - 1, 1, 3, ICE);
         }
     }
 
@@ -517,7 +517,7 @@ impl Canvas {
         for (x, h) in [(0, 26), (14, 19), (30, 14), (131, 24), (144, 34), (157, 44)] {
             self.pine(x, 51, h, NIGHT);
         }
-        self.road_flock(85, 12, BLUE);
+        self.road_wisp(85, 12, ICE, SNOW);
     }
 
     fn road_north_shore(&mut self) {
@@ -538,7 +538,7 @@ impl Canvas {
         self.rect(40, 8, 7, 3, LIGHT);
         self.shape(&[(38, 7), (43, 4), (48, 7)], NIGHT);
         self.shine(46, 9, 2, LIGHT);
-        self.road_flock(83, 19, NIGHT);
+        self.road_glints(83, 10);
         self.path(&[(51, 42), (59, 40), (65, 41), (74, 38), (89, 41)], SNOW);
         for x in [4, 12, 21, 30, 154] {
             self.pine(x, 51, 14 + grain(x, 2, 33), NIGHT);
@@ -607,7 +607,7 @@ impl Canvas {
             self.shape(&[(x + 1, y - 13), (x + 15, y - 11), (x + 1, y - 8)], RED);
             self.dot(x, y - 14, LIGHT);
         }
-        self.road_flock(115, 13, LEMON);
+        self.road_glints(115, 13);
         for x in (0..160).step_by(6) {
             self.pine(x, 53, (x - 84).abs() / 3 + grain(x, 7, 15), NIGHT);
         }
@@ -718,7 +718,7 @@ impl Canvas {
             self.oval(x - 2, y - 1, 2, 2, 0xdd7938);
         }
         self.road_oak(132, 39, PLUM, RUST);
-        self.road_flock(81, 12, INK);
+        self.road_wisp(81, 12, CORAL, LEMON);
         self.road_flowers(0, 56, LEMON);
         self.road_flowers(110, 50, GOLD);
     }
@@ -770,7 +770,7 @@ impl Canvas {
             self.rect(x - w, y - 3, w * 2, 1, GOLD);
             self.rect(x - w / 2, y + 1, w, 1, ICE);
         }
-        self.road_flock(119, 11, TEAL);
+        self.road_wisp(119, 11, ICE, LIGHT);
         self.rect(0, 38, 47, 4, INK);
         for x in [9, 24, 40] {
             self.rect(x, 30, 3, 17, NIGHT);
@@ -791,7 +791,7 @@ impl Canvas {
             self.pine(x, 35, (x - 103) / 2 + grain(x, 9, 16), SPRUCE);
         }
         self.road_oak(35, 41, SPRUCE, MOSS);
-        self.road_flock(62, 13, TEAL);
+        self.road_wisp(57, 13, ICE, LIGHT);
         for i in 0..78 {
             let x = grain(i, 1, 160);
             let y = 33 + grain(i, 4, 17);

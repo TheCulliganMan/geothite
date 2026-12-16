@@ -14,23 +14,26 @@ Open **Pack → Key Items → Coin Case → Use** to see your current balance.
 The back-left counter sells 50 coins for 1,000 money or 500 for 10,000. Purchases
 require the case, sufficient money and room below the 9,999-coin limit.
 
-## Two casinos, one Coin Case
+## Three floors, one Coin Case
 
 Face a machine and press **A**. Each seat opens the floor with a game
 highlighted. The northernmost seats go straight to Slots or Card Flip.
 Press **Select** at those machines before betting or at the replay prompt
 to open their floor.
 
-| Seat from the north | Gold stars on the left · Starlight | Teal diamonds on the right · Aurora |
+| Seat from the north | Left bank | Right bank |
 | --- | --- | --- |
 | First | Slots, quick play | Card Flip, quick play |
 | Second | Blackjack | Draw Poker |
 | Third | Roulette | Baccarat |
 | Fourth | Lucky Dice | High Low |
-| Fifth and sixth | Slots | Card Flip |
+| Fifth | Loobit Lock | Party Rush |
+| Sixth | North Star Pinball | Lake Superior Pachinko |
 
-Use the D-pad to pick a table. **Select** (Right Shift on the default
-keyboard) switches casinos at the same seat. **A** opens the highlighted
+Gold stars mark Starlight, teal diamonds mark Aurora, and violet runners
+mark Midway on both banks. Use the D-pad to pick a table. **Select**
+(Right Shift on the default keyboard) keeps the same seat and cycles through
+Starlight → Aurora → Midway → Starlight. **A** opens the highlighted
 game and **B** leaves the floor. You can browse with an empty Coin Case.
 The minimum bet appears beside your balance.
 
@@ -38,7 +41,7 @@ The minimum bet appears beside your balance.
 
 | Game | How to play | Return including the stake |
 | --- | --- | --- |
-| Slots | Up/Down bets 1–3 coins. A spins, then stops one reel at a time. One coin activates the middle line, two activate all rows and three add diagonals. | Three matching symbols pay 6 for cherries, 8 for plums, 10 for bells, 15 for stars, 50 for gems or 300 for sevens. |
+| Slots | Up/Down bets 1–3 coins. A spins, then stops one reel at a time. One coin activates the middle line, two activate all rows and three add diagonals. | Three matching symbols pay 6 for cherries, 8 for plums, 10 for bells, 15 for stars, 50 for Poké Balls or 300 for sevens. |
 | Blackjack | Left/Right bets 2–10 coins in pairs. A deals or hits. B stands. Up doubles the opening bet for one last card. Aces count as 1 or 11. The dealer stands on 17, including soft 17. | A win returns 2×. A two-card natural returns 2.5× unless the dealer also has one. Ties return the stake. |
 | Roulette | Left/Right picks red, black, 1–6, 7–12 or one number. Up/Down bets 1–5. A spins. Green zero only wins on a direct bet on zero. | Groups return 2× and a single number returns 12×. |
 | Lucky Dice | Left/Right picks under, over or exactly seven. Up/Down bets 1–5. A rolls. After a win, B banks the return or A risks it again, up to three rolls. | Under or over returns 2×. Seven returns 6×. |
@@ -57,6 +60,83 @@ the betting screen to return to the floor. Slots and Card Flip settle each
 prize before offering another round and let you leave the machine directly.
 The graphical client and text controllers share the
 wagers, choices and outcomes. Other regions keep their native machines.
+
+### Midway Arcade
+
+Highlight a game and press **Start** (Enter) to read its rules before
+betting. **A** or **B** returns to the same seat.
+
+#### Loobit Lock and Party Rush
+
+Press **Up/Down** to bet 1–5 coins and **A** to spin. **A** or **B** skips
+the current animation. At the result, **A** returns to betting and **B**
+returns to the floor. Payouts include the stake.
+
+* **Loobit Lock** features Loobit and Jiglet on three reels. Only the center
+  line pays. Three Loobit pay 18×, two pay 2× and any other triple pays 6×.
+  A triple pays immediately.
+  Otherwise, move with **Left/Right** and press **A** to hold or release
+  up to two reels. Press **Down** for one free spin of the remaining reels,
+  or **B** to bank the current line.
+* **Party Rush** features Crispip, Riceling, Berryboo, Trilume, Mothosaic and
+  Bitterry on five reels. Match identical Pokémon side by side in any of the
+  three rows. Runs of three, four or five pay 3×, 6× or 20× respectively.
+  Winning Pokémon clear and the next ones drop into place. Each additional
+  wave pays double the listed rate, up to four waves total.
+
+#### North Star Pinball
+
+**One coin buys three balls.** Before the first launch, use **Up/Down**
+to choose your table. Each has its own bumper layout and Pokémon.
+
+| Table | Catch | Evolve into |
+| --- | --- | --- |
+| Lake | Loobit | Yodeloon |
+| Foundry | Cindore | Pelletor |
+| Garden | Pouchid | Slipperina |
+
+Set launch power with **Left/Right**, then press **A** to fire. Tap
+**Left** or **B** for the left flipper and **Right** or **A** for the
+right. Tap both together or press **Down** to use both flippers. In text
+mode, each input advances the ball a short distance. **Up** waits without
+flipping.
+
+**Catch and evolve.** Hit the bumpers three times to catch the table’s
+Pokémon for **500 points**. Repeat hits count. After the catch, hit **two
+different bumpers and any star** in any order to evolve it for **1,000
+points**. Both goals carry over across your three balls. Lighting all
+three stars also earns 250 points and ten seconds of double scoring.
+
+**Free bonus ball.** When your Pokémon evolves, the table holds your main
+ball. Use **Up/Down** to choose a challenge and **A** to launch. Finish
+within 30 seconds and before the bonus ball drains for **2,000 extra points**.
+
+* **Rapids** — Hit the flashing bumpers in order.
+* **Forge** — Hit all three different bumpers, then hit any star.
+
+Press **A** after the challenge to resume with your held ball. Even if
+the bonus ball drains, you keep your main ball.
+
+**Select** opens the arcade stamp book and shows your best score on each
+table. Stamps and scores stay with you between games until you leave the
+arcade floor. They never enter your save, and pinball catches leave your
+party and Pokédex unchanged.
+
+Every 500 points earns one coin, up to 20. Press **Start** to pause, then
+**A** to resume or **B** to cash out early. You can also cash out between
+balls. After ball three, **A** collects and readies a new game, while **B**
+collects and returns to the floor.
+
+#### Lake Superior Pachinko
+
+Use **Left/Right** to aim across nine positions and **Up/Down** to choose
+power from 1 to 5. **A** launches one ball for one coin. The nine gates
+pay **0, 1, 0, 1, 3, 1, 0, 1, 0** coins from left to right. Strike all
+three different bells for a three-coin bonus. Lit bells carry over between
+shots at the machine and reset after the bonus.
+
+**A** or **B** skips the flight. Text mode goes straight to the result.
+Between shots, press **A** to shoot again or **B** to leave.
 
 ## Prizes
 
@@ -134,5 +214,5 @@ For a separate stdio check on a system with selectable pipes, run the
 [MCP harness](tools/check_game_corner_mcp.py) with `--case games`. Supply
 `--pack`, `--client`, `--fixture-tool` and `--output` for the external pack,
 matching native `geothite` client, `game_corner_fixture` Rust example and a
-fresh scratch directory. It checks all eight seats, three stops, a color
+fresh scratch directory. It checks all twelve games in the picker, three stops, a color
 bet and the balance after leaving each machine.

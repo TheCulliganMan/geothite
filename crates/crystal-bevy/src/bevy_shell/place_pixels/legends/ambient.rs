@@ -7,7 +7,6 @@ enum Kind {
     Falls,
     Glint(u32),
     Leaves,
-    Firefly,
 }
 
 pub(super) struct Effect {
@@ -60,7 +59,7 @@ impl Coverage {
                 add(Kind::Leaves, &[(488, 144)]);
             }
             "MnR08C00R00" => add(
-                Kind::Firefly,
+                Kind::Glint(0x38ffca),
                 &[(910, 344), (921, 373), (961, 404), (994, 383), (865, 383), (952, 320)],
             ),
             "MnBoundaryIntake" => add(
@@ -105,16 +104,6 @@ impl Coverage {
                         let a = (age + 1).min(32 - age).min(5) as u8 * 42;
                         put(u, v, 0xffed85, a);
                         put(u + 1, v + i32::from(age % 12 < 6), 0xed962b, a);
-                    }
-                }
-                Kind::Firefly => {
-                    // Six staggered sites, four lit at a time.
-                    let age = (tick + 4 * phase) % 24;
-                    if age < 16 {
-                        let v = y + age.abs_diff(8) as i32 / 3 - 1;
-                        let a = (age + 1).min(16 - age).min(6) as u8 * 40;
-                        put(x, v, 0xcaffdd, a);
-                        put(x, v + 1, 0x38ffca, a / 2);
                     }
                 }
                 Kind::Glint(ink) => {

@@ -934,12 +934,22 @@ impl VisibleShellController {
             // Departure and arrival own input until the shared Fly clock ends.
             buttons.clear();
         }
-        // A modal B dismissal owns the chord; do not move after closing it.
-        if buttons.contains(&GameButton::B) && has_visible_shell_b_action(&mut self.shell) {
+        // The two flippers can fire together. Outside a live ball, a modal B
+        // dismissal owns the chord and cannot move the player after closing.
+        if casino::flippers_active(&self.shell)
+            && buttons.iter().any(|b| matches!(b, GameButton::Left | GameButton::B))
+            && buttons.iter().any(|b| matches!(b, GameButton::Right | GameButton::A))
+        {
+            buttons.clear();
+            buttons.push(GameButton::Down);
+        } else if buttons.contains(&GameButton::B) && has_visible_shell_b_action(&mut self.shell) {
             buttons.retain(|button| *button == GameButton::B);
             buttons.truncate(1);
         }
         let outcome = apply_visible_shell_smoke_frame(&mut self.shell, &buttons)?;
+        if !buttons.is_empty() && self.shell.casino.is_some() {
+            casino::text_turn(&mut self.shell);
+        }
         self.complete_overworld_outcome(outcome)?;
         field_fly::advance(&mut self.shell, 1)?;
         // Text/MCP hosts have no Bevy update schedule. Advance the same native
@@ -8208,11 +8218,13 @@ fn apply_visible_shell_smoke_frame(
     runtime_shell: &mut BevyRuntimeShell,
     buttons: &[GameButton],
 ) -> Result<VisibleShellSmokeFrameOutcome> {
-    if let Some(table) = runtime_shell.casino.as_mut() {
-        table.tick(1);
+    if runtime_shell.casino.is_some() {
+        // A last-frame flipper tap must reach the ball before a drain can
+        // turn the same button into a cash-out or another launch.
         if let Some(&button) = buttons.first() {
             casino::press(runtime_shell, button)?;
         }
+        casino::advance(runtime_shell, 1)?;
         return Ok(VisibleShellSmokeFrameOutcome {
             frame: None,
             interaction: false,

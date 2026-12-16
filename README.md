@@ -247,8 +247,16 @@ At the [Minneapolis Game Corner](planning/minnesota/game-corner.md), collect
 a free Coin Case and 20 starter coins from the attendant. Follow the gold
 stars to **Starlight Casino** for Slots, Blackjack, Roulette and Lucky Dice.
 The teal diamonds lead to **Aurora Casino** for Card Flip, Draw Poker,
-Baccarat and High Low. Press **Select** on the floor to change casinos.
-Both share the same six item and TM prizes.
+Baccarat and High Low. The violet runners at the last two rows lead to
+**Midway Arcade** for Loobit Lock and Party Rush slots, North Star Pinball
+and Lake Superior Pachinko. Press **Select** on the floor to cycle through
+the three floors. All twelve games share the same six item and TM prizes.
+
+In [North Star Pinball](planning/minnesota/game-corner.md#north-star-pinball),
+one coin buys three balls. Before the first launch, press **Up/Down** to
+choose Lake, Foundry or Garden. Catch and evolve the table’s Pokémon to
+earn a free bonus ball in Rapids or Forge. **Select** opens the stamp book
+and shows your best score on each table for this arcade visit.
 
 The [Cedar Shelter revision](planning/minnesota/caves/r13-cedar-basin-v01/README.md)
 fits the care stair and opens a sheltered fishing bank while preserving Harper's

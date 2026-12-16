@@ -11,6 +11,62 @@ pub(super) const MINT: Ink = [130, 231, 203];
 pub(super) const GOLD: Ink = [255, 195, 90];
 pub(super) const CINNAMON: Ink = [136, 46, 40];
 
+/// Paint the 26×18 shooting star shared by the flight map and arcade sign.
+pub(super) fn comet(pose: usize, mut pixel: impl FnMut(usize, usize, Ink)) {
+    const BALL: [&str; 18] = [
+        "......######......",
+        "....##yhhhrr##....",
+        "...#yyhhhhrrrs#...",
+        "..#ywwwrrrrrrrs#..",
+        ".#ywwwrrrrrrrsss#.",
+        ".#hwwrrrrrrrssss#.",
+        "#yhhrrrrrrr#####s#",
+        "#hrrrrrrss##aww###",
+        "#rrrrsss###awwwwa#",
+        "#ssss######awwwba#",
+        "########bw##abb###",
+        "####bbwwwwb#####a#",
+        ".#wwwwwwwwwwbbaa#.",
+        ".#bwwwwwwwwbbbaa#.",
+        "..#bwwwwwwbbbaa#..",
+        "...#bbbbbbbbaa#...",
+        "....##aaaaaa##....",
+        "......######......",
+    ];
+    let (cx, cy) = [(6, 3), (3, 9), (6, 14)][pose];
+    for (y, left, ink) in [
+        (5, 4, [67, 164, 239]), (6, 7, MINT), (8, 2, MINT), (9, 0, CREAM),
+        (10, 4, [67, 164, 239]), (12, 5, MINT), (13, 8, [67, 164, 239]),
+    ] {
+        for x in left..12 {
+            pixel(x, y, ink);
+        }
+    }
+    for i in 0..5 {
+        pixel(cx + i - 2, cy, GOLD);
+        pixel(cx, cy + i - 2, GOLD);
+    }
+    pixel(cx, cy, [255; 3]);
+    pixel(2, 4, CREAM);
+    pixel(1, 13, MINT);
+    for (y, row) in BALL.iter().enumerate() {
+        for (x, spot) in row.bytes().enumerate() {
+            let ink = match spot {
+                b'#' => [23, 17, 49],
+                b'y' => [255, 192, 116],
+                b'h' => [255, 108, 90],
+                b'r' => [247, 45, 67],
+                b's' => [175, 22, 62],
+                b'w' => [255, 255, 241],
+                b'b' => [159, 224, 251],
+                b'a' => [82, 115, 179],
+                _ => continue,
+            };
+            pixel(8 + x, y, ink);
+        }
+    }
+}
+
 /// The same five-pixel glyphs appear on battle panels and field guide pages.
 pub(super) fn letter(c: char) -> [u8; 7] {
     match c {

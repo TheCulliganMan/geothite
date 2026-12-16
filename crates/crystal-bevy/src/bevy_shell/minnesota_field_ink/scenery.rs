@@ -91,7 +91,7 @@ pub(in crate::bevy_shell) struct Scenery {
     morning: bool,
     falls: Vec<cascade::Falls>,
     docks: Vec<fishing::Dock>,
-    insects: Vec<understory::Flight>,
+    drifts: Vec<understory::Drift>,
     visitors: Vec<wildlife::Range>,
 }
 
@@ -133,9 +133,9 @@ impl Scenery {
                     self.visitors.push(home);
                 }
                 if !field.reserved(x, y)
-                    && let Some(flight) = plants.draw(&field, [x, y], cell, seed, &mut put)
+                    && let Some(drift) = plants.draw(&field, [x, y], cell, seed, &mut put)
                 {
-                    self.insects.push(flight);
+                    self.drifts.push(drift);
                 }
             }
         }
@@ -145,7 +145,7 @@ impl Scenery {
         self.landmarks.active()
             || !self.falls.is_empty()
             || !self.docks.is_empty()
-            || !self.insects.is_empty()
+            || !self.drifts.is_empty()
             || !self.visitors.is_empty()
     }
 
@@ -180,8 +180,8 @@ impl Scenery {
             home.paint(shell, album, self.morning, window, tick, put);
         }
         if rain < 128 {
-            for flight in &self.insects {
-                flight.paint(tick, window.night, put);
+            for drift in &self.drifts {
+                drift.paint(tick, window.night, put);
             }
         }
     }
