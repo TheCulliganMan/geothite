@@ -76,6 +76,8 @@ mod current;
 mod ice;
 mod rig;
 mod schools;
+#[cfg(test)]
+pub(in crate::bevy_shell::outings::angling) use schools::comparison;
 mod skyline;
 
 const BED: i32 = 102;
@@ -109,8 +111,8 @@ pub(super) fn water(c: &mut Canvas, v: &Visit, line: &Line, t: i32) {
         current::surface(c, line, &p, air);
         skyline::dock(c);
     }
-    schools::draw(c, v, line, &p, water);
-    rig::draw(c, v, line, &p, water);
+    let hooked = schools::draw(c, v, line, &p, water);
+    rig::draw(c, v, line, &p, water, hooked.as_ref());
 }
 
 pub(super) fn lure(c: &mut Canvas, x: i32, y: i32, kind: Tackle, size: i32) {

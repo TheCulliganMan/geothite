@@ -1,5 +1,7 @@
 //! Lake glass and the angler's field journal. LCD and text clients share labels.
 mod basin;
+#[cfg(test)]
+pub(super) use basin::comparison;
 
 use crystal_core::northstar::Angling;
 

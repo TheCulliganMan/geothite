@@ -5,7 +5,14 @@ use super::{
     Stage, Tackle, Visit, WHITE, bubble, mix, ripple, schools, wave,
 };
 
-pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) {
+pub(super) fn draw(
+    c: &mut Canvas,
+    v: &Visit,
+    line: &Line,
+    p: &Palette,
+    t: i32,
+    hooked: Option<&schools::Subject>,
+) {
     if matches!(line.stage, Stage::Landed | Stage::Lost(_)) {
         return;
     }
@@ -13,7 +20,7 @@ pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) 
     let aim = line.stage == Stage::Aim;
     let flight = line.stage == Stage::Flight;
     let fight = line.stage == Stage::Fight;
-    let attached = matches!(line.stage, Stage::Fight | Stage::Strike | Stage::Nibble);
+    let attached = hooked.is_some();
     let topwater = if attached { line.on_surface() } else { line.y == SURFACE };
     let target = if aim { line.landing_x() } else { line.x };
     if flight && ice && line.age < 29 {
@@ -46,8 +53,8 @@ pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) 
         return;
     }
     let mut anchor = (target, line.y);
-    if attached {
-        anchor = schools::position(line).0;
+    if let Some(fish) = hooked {
+        anchor = fish.anchor(line);
     }
     if flight {
         let f = line.age;
@@ -139,8 +146,8 @@ pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) 
     arc(c, tip, surface, slack, taut, false);
     if topwater {
         skimming(c, line, p, x, t);
-        if attached {
-            schools::hooked(c, v, line, p, t);
+        if let Some(fish) = hooked {
+            schools::hooked(c, fish, line, p, t);
         }
         // A floating bait is its own indicator. Never hang a second float
         // over the feeder, or send the hook down into the water column.
@@ -195,8 +202,8 @@ pub(super) fn draw(c: &mut Canvas, v: &Visit, line: &Line, p: &Palette, t: i32) 
             }
         }
     }
-    if attached {
-        schools::hooked(c, v, line, p, t);
+    if let Some(fish) = hooked {
+        schools::hooked(c, fish, line, p, t);
     }
     lure(c, x, y, line.tackle, 1);
 }

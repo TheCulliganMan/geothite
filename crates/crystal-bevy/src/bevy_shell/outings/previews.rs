@@ -102,11 +102,11 @@ pub(in crate::bevy_shell) fn paint(shell: &mut BevyRuntimeShell) -> Result<()> {
         for (name, frames) in angling::previews(&shell.asset_root) {
             gallery.write(name, frames)?;
         }
-        if std::env::var_os("CRYSTAL_OUTINGS_SCHOOLS_ONLY").is_some() {
-            return Ok(());
-        }
         for (name, frame) in angling::field_guide(shell) {
             gallery.write(&name, vec![frame])?;
+        }
+        if std::env::var_os("CRYSTAL_OUTINGS_SCHOOLS_ONLY").is_some() {
+            return Ok(());
         }
         for (name, frames) in casino::pace_previews() {
             gallery.write(name, frames)?;

@@ -54,11 +54,16 @@ pub(in crate::bevy_shell) fn field_guide(
     local
         .iter()
         .enumerate()
-        .map(|(index, name)| {
+        .flat_map(|(index, name)| {
             v.art.load(&shell.asset_root, name, false);
             let mut c = Canvas::new(true);
             super::display::local(&mut c, &v, &local, index, &book);
-            (format!("guide-{name}"), c.0.pixels())
+            let mut pair = Canvas::new(true);
+            super::display::comparison(&mut pair, &v, name);
+            [
+                (format!("guide-{name}"), c.0.pixels()),
+                (format!("shape-{name}"), pair.0.pixels()),
+            ]
         })
         .collect()
 }
