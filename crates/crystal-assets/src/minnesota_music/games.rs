@@ -82,7 +82,7 @@ pub(super) fn additional_recordings(
             &game.tune.program()?,
             recording.hash.to_owned(),
             recording.frames,
-            Some(recording.loop_start),
+            recording.loop_start,
         )?);
     }
     Ok(additions)
@@ -558,7 +558,8 @@ mod tests {
             let expected = game.recording;
             assert!(ids.insert(id) && hashes.insert(expected.hash), "{id}");
             let song = pcm::decode_program_source(game.source()?)?;
-            assert_eq!(song.loop_range, Some((expected.loop_start, expected.frames)), "{id}");
+            let start = expected.loop_start.expect("all game tracks loop");
+            assert_eq!(song.loop_range, Some((start, expected.frames)), "{id}");
             assert_eq!(song.samples.len(), expected.frames * 2, "{id}");
         }
         Ok(())

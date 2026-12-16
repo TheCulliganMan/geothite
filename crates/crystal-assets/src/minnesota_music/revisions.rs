@@ -18,7 +18,7 @@ const FORMAT: AudioPcmFormat = AudioPcmFormat {
 #[derive(Clone, Copy)]
 struct Recording {
     hash: &'static str,
-    loop_start: usize,
+    loop_start: Option<usize>,
     frames: usize,
 }
 
@@ -26,9 +26,21 @@ impl Recording {
     const fn new(hash: &'static str, loop_start: usize, frames: usize) -> Self {
         Self {
             hash,
-            loop_start,
+            loop_start: Some(loop_start),
             frames,
         }
+    }
+
+    const fn one_shot(hash: &'static str, frames: usize) -> Self {
+        Self {
+            hash,
+            loop_start: None,
+            frames,
+        }
+    }
+
+    fn loop_end(self) -> Option<usize> {
+        self.loop_start.map(|_| self.frames)
     }
 
     fn matches(self, source: &AudioProgramSource) -> bool {
@@ -36,11 +48,11 @@ impl Recording {
             format,
             byte_len,
             payload_hash,
-            loop_start_sample: Some(start),
-            loop_end_sample: Some(end),
+            loop_start_sample: start,
+            loop_end_sample: end,
             ..
         } if *format == FORMAT && *byte_len == self.frames * 4
-            && payload_hash == self.hash && *start == self.loop_start && *end == self.frames)
+            && payload_hash == self.hash && *start == self.loop_start && *end == self.loop_end())
     }
 
     fn source(self, midi_base64: String) -> AudioProgramSource {
@@ -49,49 +61,58 @@ impl Recording {
             format: FORMAT,
             byte_len: self.frames * 4,
             payload_hash: self.hash.into(),
-            loop_start_sample: Some(self.loop_start),
-            loop_end_sample: Some(self.frames),
+            loop_start_sample: self.loop_start,
+            loop_end_sample: self.loop_end(),
         }
     }
 }
 
 struct Revision {
     tune: MinnesotaTune,
-    shipped: Recording,
+    shipped: &'static [Recording],
     current: Recording,
     midi: OnceLock<Result<String>>,
 }
 
 // Only compile a score when requested. The browser can poll the same request
 // for several frames while its worker renders and verifies the new PCM.
-static REVISIONS: [Revision; 5] = [
+static REVISIONS: [Revision; 6] = [
+    Revision {
+        tune: MinnesotaTune::ICE_OUT,
+        shipped: &[Recording::one_shot("01631bd1", 823_264)],
+        current: Recording::one_shot("feb2710c", 823_264),
+        midi: OnceLock::new(),
+    },
     Revision {
         tune: MinnesotaTune::HEADWATERS,
-        shipped: Recording::new("1d12f7a1", 141_764, 1_417_639),
-        current: Recording::new("79dfcbf8", 141_764, 1_417_639),
+        shipped: &[
+            Recording::new("1d12f7a1", 141_764, 1_417_639),
+            Recording::new("79dfcbf8", 141_764, 1_417_639),
+        ],
+        current: Recording::new("f9daa064", 141_764, 1_417_639),
         midi: OnceLock::new(),
     },
     Revision {
         tune: MinnesotaTune::JACKRABBIT,
-        shipped: Recording::new("e32afce5", 118_137, 2_008_321),
+        shipped: &[Recording::new("e32afce5", 118_137, 2_008_321)],
         current: Recording::new("e0da0d61", 118_137, 3_425_960),
         midi: OnceLock::new(),
     },
     Revision {
         tune: MinnesotaTune::WHITECAPS,
-        shipped: Recording::new("31cf139d", 124_043, 2_108_738),
+        shipped: &[Recording::new("31cf139d", 124_043, 2_108_738)],
         current: Recording::new("73d79c09", 106_323, 2_870_718),
         midi: OnceLock::new(),
     },
     Revision {
         tune: MinnesotaTune::SWITCHBACK,
-        shipped: Recording::new("85f2ef71", 141_764, 2_409_986),
+        shipped: &[Recording::new("85f2ef71", 141_764, 2_409_986)],
         current: Recording::new("d3efece1", 94_509, 2_740_768),
         midi: OnceLock::new(),
     },
     Revision {
         tune: MinnesotaTune::LEGENDARY,
-        shipped: Recording::new("6ee3ddf9", 70_882, 1_151_832),
+        shipped: &[Recording::new("6ee3ddf9", 70_882, 1_151_832)],
         current: Recording::new("cd633625", 118_137, 2_480_868),
         midi: OnceLock::new(),
     },
@@ -121,7 +142,7 @@ pub fn music_source(
     }
     let Some(revision) = REVISIONS
         .iter()
-        .find(|r| r.tune.id == id && r.shipped.matches(source))
+        .find(|r| r.tune.id == id && r.shipped.iter().any(|old| old.matches(source)))
     else {
         return Ok(source.clone());
     };
@@ -130,7 +151,7 @@ pub fn music_source(
         .source(encoded_score(&revision.tune, &revision.midi)?.to_owned()))
 }
 
-/// Return new game music and battle replacements for Sound Explorer.
+/// Return new game music and revised opening, title and battle tracks for Sound Explorer.
 /// Keep the original assets intact so their metadata still identifies the source edition.
 ///
 /// # Errors
@@ -141,24 +162,22 @@ pub fn listening_recordings(
 ) -> Result<Vec<crate::ModpackAudioAsset>> {
     let mut result = games::additional_recordings(assets)?;
     for revision in &REVISIONS {
-        if revision.tune.id == MinnesotaTune::HEADWATERS.id {
-            continue;
-        }
         let Some(asset) = assets.iter().find(|asset| asset.id == revision.tune.id) else {
             continue;
         };
         let Some(format) = &asset.pcm_format else {
             continue;
         };
-        let old = revision.shipped;
         if asset.kind != crate::ModpackAudioKind::Music
             || format.sample_rate_hz != FORMAT.sample_rate_hz
             || format.channels != FORMAT.channels
             || format.bits_per_sample != FORMAT.bits_per_sample
-            || asset.payload_hash.as_deref() != Some(old.hash)
-            || asset.pcm_frame_count != Some(old.frames)
-            || asset.loop_start_sample != Some(old.loop_start)
-            || asset.loop_end_sample != Some(old.frames)
+            || !revision.shipped.iter().any(|old| {
+                asset.payload_hash.as_deref() == Some(old.hash)
+                    && asset.pcm_frame_count == Some(old.frames)
+                    && asset.loop_start_sample == old.loop_start
+                    && asset.loop_end_sample == old.loop_end()
+            })
         {
             continue;
         }
@@ -170,8 +189,8 @@ pub fn listening_recordings(
         let current = revision.current;
         updated.payload_hash = Some(current.hash.to_owned());
         updated.pcm_frame_count = Some(current.frames);
-        updated.loop_start_sample = Some(current.loop_start);
-        updated.loop_end_sample = Some(current.frames);
+        updated.loop_start_sample = current.loop_start;
+        updated.loop_end_sample = current.loop_end();
         result.push(updated);
     }
     Ok(result)
@@ -188,19 +207,18 @@ mod tests {
     #[test]
     fn shipped_recordings_use_the_verified_scores() -> Result<()> {
         for revision in &REVISIONS {
-            let original = revision.shipped.source("pack-provided program".into());
-            let source = music_source(
-                revision.tune.id,
-                Some(MinnesotaTune::HEADWATERS.id),
-                &original,
-            )?;
-            let song = pcm::decode_program_source(source)?;
             let expected = revision.current;
-            assert_eq!(
-                song.loop_range,
-                Some((expected.loop_start, expected.frames))
-            );
-            assert_eq!(song.samples.len(), expected.frames * 2);
+            for old in revision.shipped {
+                let original = old.source("pack-provided program".into());
+                let source = music_source(
+                    revision.tune.id,
+                    Some(MinnesotaTune::HEADWATERS.id),
+                    &original,
+                )?;
+                let song = pcm::decode_program_source(source)?;
+                assert_eq!(song.loop_range, expected.loop_start.zip(expected.loop_end()));
+                assert_eq!(song.samples.len(), expected.frames * 2);
+            }
         }
         Ok(())
     }
@@ -211,19 +229,21 @@ mod tests {
         let other = "MUSIC_MN_NORTH_STAR";
         for revision in &REVISIONS {
             let id = revision.tune.id;
-            let mut custom_hash = revision.shipped;
+            let mut custom_hash = revision.shipped[0];
             custom_hash.hash = "12345678";
-            let mut custom_loop = revision.shipped;
-            custom_loop.loop_start = 0;
+            let mut custom_loop = revision.shipped[0];
+            custom_loop.loop_start = Some(0);
             for recording in [custom_hash, custom_loop, revision.current] {
                 let source = recording.source("custom".into());
                 assert_eq!(music_source(id, Some(title), &source)?, source);
             }
-            let source = revision.shipped.source("original".into());
-            assert_eq!(music_source(other, Some(other), &source)?, source);
-            if id == title {
-                assert_eq!(music_source(id, Some(other), &source)?, source);
-                assert_eq!(music_source(id, None, &source)?, source);
+            for old in revision.shipped {
+                let source = old.source("original".into());
+                assert_eq!(music_source(other, Some(other), &source)?, source);
+                if id == title {
+                    assert_eq!(music_source(id, Some(other), &source)?, source);
+                    assert_eq!(music_source(id, None, &source)?, source);
+                }
             }
         }
         Ok(())

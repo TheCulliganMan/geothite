@@ -22,15 +22,19 @@ Birchit takes a bite, Pouchid raises its cone with a folded leaf and
 Kindlit licks the soft serve. Kindlit’s ear flames grow in the cold
 on the two accents at ticks 1,280 and 1,300. Pouchid jumps in surprise.
 
-*Ice-Out* opens with a leap from G to D over a low G. The drums drop
-out on the ice and return on the bridge. At the fair, the melody turns
-to major over a walking bass. The opening call returns underwater before
-Kettlurk surfaces. The flag appears at tick 2,060. The film ends on a
-sustained A in the bass. After ten silent ticks the chime
-and *Headwaters* start together at tick 2,240. The title opens with
-A–F–G–D over a low D. The melody answers an octave lower before the
-half-time backbeat enters. Near the end of the loop, the second pulse
-echoes the call on the left and then the right. The bass stays centered.
+*Ice-Out* opens with the lighthouse call, G to D. Two quick steps in
+Winona turn into a leap on the bridge. On the frozen lake the title
+melody glides by in G minor, D–B♭–C–G. After the fair the bass takes
+those four notes two octaves lower. Kettlurk breaks the surface at
+tick 1,760 and the lead hits its highest G on the flash at 1,840.
+The lighthouse calls again as the flag appears at tick 2,060.
+
+The film leaves an A major chord hanging. After ten silent ticks the
+chime and *Headwaters* start together at tick 2,240. The title answers
+in D minor with A–F–G–D. The melody repeats an octave lower before the
+half-time backbeat enters. A high phrase in F stretches over a falling
+bass line. When the refrain returns, the second pulse plays the opening
+four notes underneath it. The lighthouse calls again just before the loop.
 
 `MinnesotaTune::ICE_OUT` reads `minnesota_music/ice_out.score` with the
 same four-channel score format and cartridge mixer as *Spark Plug*, the
@@ -46,12 +50,12 @@ attack and release. The first 6.43 seconds play once, then the theme
 repeats every 57.86 seconds. The 480-tick visual cycle never restarts
 the music, and the title waits for input.
 
-The pack publisher and graphical client share `MinnesotaTune::HEADWATERS`.
-For an existing title with the original MIDI recording (`1d12f7a1`) and
-loop points, the client plays the revised score (`79dfcbf8`) from memory.
-Custom cues, the on-disk pack and its save identity stay intact. After
-editing `minnesota_music/headwaters.score`, check the rendered loop and
-update the playback hash in `bevy_shell/headwaters.rs`.
+The film plays the authored score directly. For pack playback and Sound
+Explorer, `minnesota_music/revisions.rs` recognizes the shipped *Ice-Out*
+(`01631bd1`) and *Headwaters* (`1d12f7a1` or `79dfcbf8`) recordings by PCM
+hash, format, frame count and loop points. Their new hashes are `feb2710c`
+and `f9daa064` respectively. Custom cues, the on-disk pack and its save
+identity stay intact.
 
 Press Enter, X or Z to skip to the title. Press Enter or X again to open
 the menu. Set `GEOTHITE_REDUCED_MOTION=1` for a still title on desktop.

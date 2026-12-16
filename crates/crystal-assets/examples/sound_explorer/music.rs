@@ -16,7 +16,7 @@ const SCENES: &[catalog::Track] = &[
         title: "Ice-Out",
         place: "Opening film",
         section: "MN · Story",
-        note: "Follow the lighthouse call across the bridge and under the ice. The last chord waits for Headwaters.",
+        note: "Two quick steps carry the starters across the bridge. Listen for the title melody on the frozen lake, then two octaves lower under the ice.",
     },
     catalog::Track {
         cue: northstar_score::FIRST_PAGE,

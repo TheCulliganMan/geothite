@@ -1233,12 +1233,12 @@ the State Fair before the light of the Ferris wheel gives way to Kettlurk's
 silhouette in the deep. The 160 × 144 film runs for 2,060 ticks before the
 three-second title reveal. The game synthesizes *Ice-Out* once, using
 the four-channel instruments of the Minnesota trainer battle theme.
-The chase ends as the flag appears. A held bass note and a short pause
-lead into the separate title theme. *Headwaters* opens with
-four notes over a low D. The melody answers an octave lower. After four
-bars, the main theme loops until you press a button. The graphical client
-plays the new arrangement with the original Stillwater, Compass and Harbor
-packs.
+The title melody first appears on the frozen lake, then returns in the
+bass underwater. The lighthouse call and a suspended moment on A major
+lead into *Headwaters*. Its four opening notes, A–F–G–D, come back under
+a higher refrain. The first four bars play once and the rest loops until
+you press a button. The graphical client plays the new arrangement with
+the original Stillwater, Compass and Harbor packs.
 
 Press Enter, X or Z to skip to the title. Press Enter or X again to open
 the menu. Set `GEOTHITE_REDUCED_MOTION=1` for a still title on desktop.

@@ -20,7 +20,7 @@ pub(super) const TRACKS: &[Track] = &[
         title: "Headwaters",
         place: "Title screen",
         section: "MN · Title",
-        note: "Four notes carry across the lake. Listen for the answer an octave below, then for the echoes on either shore.",
+        note: "A, F, G, D. The lake answers an octave lower. Listen for those four notes under the high refrain, then for the lighthouse call from Ice-Out.",
     },
     Track {
         cue: MinnesotaTune {
