@@ -13,6 +13,8 @@ mod fishing_art;
 mod canoe_shore;
 mod capture_art;
 mod casino;
+mod northstar_frontier;
+mod outings;
 mod evolution_dex_finalization;
 mod glacier_classic;
 mod glacier_coach;
@@ -946,6 +948,7 @@ impl VisibleShellController {
             buttons.retain(|button| *button == GameButton::B);
             buttons.truncate(1);
         }
+        outings::text_turn(&mut self.shell);
         let outcome = apply_visible_shell_smoke_frame(&mut self.shell, &buttons)?;
         if !buttons.is_empty() && self.shell.casino.is_some() {
             casino::text_turn(&mut self.shell);
@@ -1417,6 +1420,8 @@ struct BevyRuntimeShell {
     visible_card_flip: Option<VisibleCardFlip>,
     ring_toss: Option<ring_toss::Game>,
     casino: Option<casino::Session>,
+    outings: Option<outings::Session>,
+    frontier: Option<northstar_frontier::Session>,
     visible_heal_machine: Option<VisibleHealMachine>,
     visible_magnet_train: Option<VisibleMagnetTrain>,
     visible_unown_words: Option<String>,
@@ -4464,6 +4469,7 @@ const VISIBLE_POKEGEAR_RADIO_STATIONS: [(u8, &str); 9] = [
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StartMenuOption {
     Journal,
+    Outings,
     Personalization,
     Pokedex,
     Pokemon,
@@ -8218,6 +8224,13 @@ fn apply_visible_shell_smoke_frame(
     runtime_shell: &mut BevyRuntimeShell,
     buttons: &[GameButton],
 ) -> Result<VisibleShellSmokeFrameOutcome> {
+    if outings::active(runtime_shell) {
+        if let Some(&button) = buttons.first() {
+            outings::press(runtime_shell, button)?;
+        }
+        outings::advance(runtime_shell, 1)?;
+        return Ok(VisibleShellSmokeFrameOutcome { frame: None, interaction: false });
+    }
     if runtime_shell.casino.is_some() {
         // A last-frame flipper tap must reach the ball before a drain can
         // turn the same button into a cash-out or another launch.
@@ -8356,7 +8369,7 @@ fn apply_visible_shell_smoke_frame(
             }
             button => overworld_buttons.push(button),
         }
-        if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+        if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() || outings::active(&runtime_shell) {
             // The invitation consumed this chord. Wait for a fresh press.
             return Ok(VisibleShellSmokeFrameOutcome {
                 frame: None,
@@ -8425,7 +8438,7 @@ fn settle_visible_shell_controller(
     const MAX_IDLE_SETTLE_STEPS: usize = 1024;
     let mut radio_call_completed = false;
     for _ in 0..MAX_IDLE_SETTLE_STEPS {
-        if runtime_shell.ring_toss.is_some() {
+        if runtime_shell.ring_toss.is_some() || outings::active(runtime_shell) {
             return Ok(());
         }
         field_text_timing::settle_sound(runtime_shell);
@@ -9548,6 +9561,8 @@ fn initialize_bevy_runtime_shell(
         visible_card_flip: None,
         ring_toss: None,
         casino: None,
+        outings: None,
+        frontier: None,
         visible_heal_machine: None,
         visible_magnet_train: None,
         visible_unown_words: None,
@@ -10047,6 +10062,7 @@ fn visible_controller_snapshot(
         .as_ref()
         .map(|game| ("ring-toss", game.lines()))
         .or_else(|| casino::lines(runtime_shell))
+        .or_else(|| outings::lines(runtime_shell))
     {
         snapshot.phase = RuntimeShellPhase::Text;
         snapshot.ui.menu = None;

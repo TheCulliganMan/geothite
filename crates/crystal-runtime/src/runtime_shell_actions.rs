@@ -2320,9 +2320,22 @@ impl RuntimeGameShell {
         &mut self,
         item_id: &str,
     ) -> Result<RuntimeFishingRodItemUse> {
+        self.resolve_bag_fishing_rod(item_id, None)
+    }
+
+    /// Resolve a classic cast, or the rod-table slot landed through an outing.
+    ///
+    /// # Errors
+    /// Rejects an invalid position, missing rod, unavailable slot or failure
+    /// to construct and record the authoritative encounter.
+    pub fn resolve_bag_fishing_rod(
+        &mut self,
+        item_id: &str,
+        landed_slot: Option<u8>,
+    ) -> Result<RuntimeFishingRodItemUse> {
         let recorded = self
             .session
-            .stage_bag_fishing_rod_use(&self.runtime, item_id)?;
+            .stage_bag_fishing_rod_use(&self.runtime, item_id, landed_slot)?;
         let mutation = self.apply_recorded_runtime_mutation(recorded)?;
         let RuntimeMutationResult::BagFishingRodUsed(outcome) = mutation.result else {
             anyhow::bail!("runtime mutation returned non-fishing-rod-item result");

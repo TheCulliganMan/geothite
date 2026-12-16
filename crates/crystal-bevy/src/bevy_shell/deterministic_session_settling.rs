@@ -3632,7 +3632,7 @@ fn press_visible_start_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()
 }
 
 fn has_visible_shell_b_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
-    if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+    if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() || outings::active(&runtime_shell) {
         return true;
     }
     if safari_visible::owns(runtime_shell) { return true; }
@@ -3997,7 +3997,7 @@ fn visible_script_or_dialogue_owns_start_input(
 }
 
 fn has_visible_shell_direction_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
-    if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+    if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() || outings::active(&runtime_shell) {
         return true;
     }
     if safari_visible::owns(runtime_shell) { return true; }
@@ -5079,7 +5079,7 @@ fn close_visible_diploma(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
 fn continue_visible_script_after_prompt(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     const MAX_CONTINUE_STEPS: usize = 2048;
     for _ in 0..MAX_CONTINUE_STEPS {
-        if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+        if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() || outings::active(&runtime_shell) {
             return Ok(());
         }
         // The gift handler retains the next source cursor while naming owns
@@ -5719,6 +5719,10 @@ fn select_visible_start_menu_option(runtime_shell: &mut BevyRuntimeShell) -> Res
             runtime_shell.trainer_card_page =
                 VisibleTrainerCardPage::Journal(first_journal_section(runtime_shell));
             set_shell_action_status(runtime_shell, "JOURNAL");
+        }
+        StartMenuOption::Outings => {
+            close_visible_start_menu(runtime_shell);
+            outings::open(runtime_shell)?;
         }
         StartMenuOption::TrainerCard => {
             open_visible_trainer_card(runtime_shell)?;

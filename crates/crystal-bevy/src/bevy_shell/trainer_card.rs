@@ -243,6 +243,9 @@ fn visible_start_menu_options(
         && snapshot.boot.modpack_id.split('+').any(|part| part == "northstar-echoes-v1")
     {
         options.push(StartMenuOption::Journal);
+        if !snapshot.party.slots.is_empty() && keepsakes_phone::uses_pause_screen(snapshot) {
+            options.push(StartMenuOption::Outings);
+        }
     }
     options.push(StartMenuOption::TrainerCard);
     if contest_active {

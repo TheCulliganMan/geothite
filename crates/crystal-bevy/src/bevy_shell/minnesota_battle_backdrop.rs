@@ -1,12 +1,22 @@
 //! Classic Minnesota battle scenery, in native LCD pixels. The two footholds
 //! line up with the bottom edges of the 48 px back and 56 px front pictures.
+mod atmosphere;
+mod duel;
 mod geology;
 mod halls;
 mod skyline;
-mod water;
-use water::Water;
-pub(super) use water::animate;
+mod spotlight;
+mod stage;
 
+#[cfg(test)]
+mod preview;
+#[cfg(test)]
+pub(super) use preview::{capture, with_portraits};
+
+pub(super) use stage::animate;
+use stage::{Setting, Stage};
+
+use crystal_core::northstar::weather::Sky;
 use crystal_core::world::encounters::TimeOfDay;
 use crystal_core::world::movement::MovementMode;
 use crystal_runtime::RuntimeShellSnapshot;
@@ -18,7 +28,7 @@ const WIDTH: i32 = 160;
 const HEIGHT: i32 = 144;
 type Ink = u32;
 
-pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Water>) {
+pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) {
     let world = &snapshot.overworld;
     let name = &world.map_name;
     let map = snapshot.maps.iter().find(|map| map.map_name == *name);
@@ -30,47 +40,33 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Water>) 
                 .or_else(|| map.metadata.as_ref().map(|m| m.environment.as_str()))
         })
         .unwrap_or_default();
-    let mut scene = Scene::new(0);
-    let mut motion = None;
-    let doubles = snapshot
-        .battle
-        .as_ref()
-        .is_some_and(|battle| battle.is_double);
-    if let Some(style) =
+    let setting = if let Some(style) =
         map.and_then(|m| cave_pixels::Style::room(name, &m.attributes.tileset_name))
     {
-        if geology::pool(style) {
-            motion = Some(Water::cavern(style, doubles));
-        } else {
-            geology::draw(&mut scene, style, doubles);
-        }
+        Setting::Cavern(style)
     } else if matches!(environment, "INDOOR" | "GATE" | "DUNGEON")
         || name.ends_with("Gym")
         || name.starts_with("MnLeagueRoom")
         || name == "MnLeagueChampion"
     {
-        if name == "MnBrainerdGym" {
-            motion = Some(Water::boathouse(doubles));
-        } else if !halls::paint(&mut scene, name, doubles) {
-            scene.gym();
-        }
+        Setting::Hall(name.clone())
     } else if environment == "CAVE" || name.contains("Tunnel") {
-        scene.cavern();
+        Setting::Tunnel
     } else {
         let time = &snapshot.progression.time;
+        let weather = map.map(|map| {
+            outdoor_weather_policy::sample(
+                name,
+                &map.attributes.tileset_name,
+                environment,
+                world.tile.x,
+                world.tile.y,
+                time,
+            )
+        }).unwrap_or_default();
         let snowy = name.starts_with("MnVoyageursIce")
             || name.contains("Icefields")
-            || map.is_some_and(|map| {
-                let weather = outdoor_weather_policy::sample(
-                    name,
-                    &map.attributes.tileset_name,
-                    environment,
-                    world.tile.x,
-                    world.tile.y,
-                    time,
-                );
-                weather.snow >= 0.5
-            });
+            || weather.snow >= 0.5;
         let afloat = environment == "WATER"
             || matches!(world.mode, MovementMode::Surf | MovementMode::SurfPika);
         let fishing = snapshot
@@ -94,31 +90,22 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Water>) 
         } else {
             Shore::Grass
         };
-        let setting = Water::outdoor(
+        Setting::Outdoor {
             landscape,
-            time.time_of_day,
+            period: time.time_of_day,
+            sky: Sky::at(time, name),
             snowy,
-            afloat,
-            fishing,
-            shore,
-            doubles,
-        );
-        if setting.visible() {
-            motion = Some(setting);
-        } else {
-            setting.draw(&mut scene);
+            rain: weather.rain >= 0.5,
+            near: if afloat { Shore::Water } else { shore },
+            far: if afloat || fishing { Shore::Water } else { shore },
         }
-    }
-    if let Some(water) = &motion {
-        water.draw(&mut scene);
-    }
-    (
-        Panel {
-            width: WIDTH as usize,
-            pixels: scene.0.into_flattened(),
-        },
-        motion,
-    )
+    };
+    let stage = Stage::new(snapshot, setting);
+    let panel = Panel {
+        width: WIDTH as usize,
+        pixels: stage.still(),
+    };
+    (panel, snapshot.battle.as_ref().map(|_| stage))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -215,7 +202,7 @@ impl Scene {
 
     fn drift(&self, row: i32) -> i32 {
         const CREST: [i32; 12] = [0, 1, 2, 3, 3, 2, 1, 0, -1, -2, -2, -1];
-        CREST[(row + self.1).rem_euclid(12) as usize]
+        CREST[(row + self.1 / 2).rem_euclid(12) as usize]
     }
     fn span(&mut self, x: i32, y: i32, width: i32, ink: Ink) {
         if !(0..HEIGHT).contains(&y) || width <= 0 {
@@ -282,7 +269,7 @@ impl Scene {
         self.band(24, 16, low);
         if snowy && period == TimeOfDay::Night {
             for x in 0..WIDTH {
-                let y = 2 + (x % 49 - 24).abs() / 2;
+                let y = 2 + (x % 49 - 24).abs() / 2 + self.drift(x / 11);
                 for row in y..y + 8 {
                     let glow = if row < y + 4 { 0x607cba } else { 0x81eed6 };
                     self.span(x, row + x % 3, 1, glow);
@@ -297,6 +284,7 @@ impl Scene {
             }
         }
         for (x, y) in [(0, 17), (67, 10), (111, 19), (139, 9), (158, 24)] {
+            let x = (x + 20 + self.1 / 6) % 200 - 20;
             self.oval(x, y, 8, 2, cloud);
             self.oval(x + 4, y - 2, 5, 3, cloud);
             self.span(x - 12, y + 1, 28, cloud);
@@ -415,7 +403,7 @@ impl Scene {
                 self.span(x - drift, y, w + drift * 2, 0x5eb4c8);
                 self.span(x + 1 + drift, y, w - 4, 0xbbeef0);
                 self.span(x + 2 + drift, y, 3, 0xf3fff7);
-                let fall = (y - self.1 * 2).rem_euclid(8);
+                let fall = (y - self.1).rem_euclid(8);
                 self.span(x + w - 4, y, if fall < 5 { 2 } else { 1 }, 0x81d8df);
                 if fall < 3 {
                     self.span(x + w / 2 + drift, y, 2, 0xf3fff7);
@@ -426,7 +414,7 @@ impl Scene {
             }
             for i in 0..7 {
                 let cx = x - 2 + (w + 4) * i / 6;
-                let cy = bottom - 1 - (i * 5 + self.1 / 2) % 3;
+                let cy = bottom - 1 - (i * 5 + self.1 / 4) % 3;
                 self.oval(cx, cy, 3, 2, 0xc6f5ef);
                 self.span(cx - 1, cy - 2, 2, 0xffffff);
                 self.span(cx + 1, cy - 5 - i % 4, 1, 0xffffff);
@@ -747,7 +735,7 @@ impl Scene {
 
 #[cfg(test)]
 mod tests {
-    use super::{HEIGHT, Landscape, Scene, Shore, TimeOfDay, WIDTH};
+    use super::{Landscape, Scene, Shore, TimeOfDay, WIDTH};
 
     #[test]
     fn regional_landmarks_differ_in_the_visible_gap_between_hud_and_battlers() {

@@ -9,11 +9,12 @@ mod tests;
 use crystal_core::input::GameButton;
 use crystal_core::systems::special_routines::GAME_CORNER_MAX_COINS;
 
+use super::club::Combo;
 use super::{Cue, Wallet};
 #[cfg(test)]
 pub(super) use tests::previews;
 
-const BONUS: u16 = 3;
+const BONUS: u16 = 9;
 const LIGHTS: usize = 24;
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -129,6 +130,9 @@ impl Game {
                 .expect("the launch always has a frame")
                 .lit;
             bonus = lit == board::ALL;
+            if bonus {
+                wallet.receipt.combo = Some(if gate == 4 { Combo::CenterBells } else { Combo::Bells });
+            }
             self.bells = if bonus { 0 } else { lit };
             board::GATES[gate] + if bonus { BONUS } else { 0 }
         } else {
@@ -235,7 +239,7 @@ impl Game {
         let power = self.power;
         format!(
             "PACHINKO  {balance}\nLake Superior\nAim {aim}   Power {power}/5\n\
-             Gates  X 1 X 1 3 1 X 1 X\nX drains. Numbers pay coins.\n\
+             Gates  X 2 X 1 5 1 X 2 X\nX drains. Numbers pay coins.\n\
              Light all 3 bells for +{BONUS}.\nBells stay lit until the bonus.\n\
              Lit bells  {lights}\n{status}\n{buttons}"
         )

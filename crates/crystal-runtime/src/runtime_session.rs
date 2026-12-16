@@ -190,15 +190,17 @@ impl RuntimeOverworldSession {
         &mut self,
         runtime: &CrystalRuntime,
         item_id: &str,
+        landed_slot: Option<u8>,
     ) -> Result<RecordedRuntimeMutation> {
         let mut state = self.state.clone();
         let overworld = self.overworld.clone();
         let mut divider_after = self.divider.clone();
         let mut recording = RecordingDivider::new(&mut divider_after);
-        let result = runtime.data.use_bag_fishing_rod_in_field_with_divider(
+        let result = runtime.data.resolve_bag_rod_with_divider(
             &mut state,
             &overworld,
             item_id,
+            landed_slot,
             &mut recording,
         )?;
         let divider_trace = RuntimeDividerTrace::new(recording.samples().iter().copied());
@@ -210,6 +212,7 @@ impl RuntimeOverworldSession {
         Ok(RecordedRuntimeMutation {
             command: RuntimeMutationCommand::UseBagFishingRodInField(RuntimeFishingItemCommand {
                 item_id: item_id.to_string(),
+                landed_slot,
                 divider_trace,
             }),
             state,
@@ -3166,7 +3169,7 @@ impl RuntimeOverworldSession {
         runtime: &CrystalRuntime,
         item_id: &str,
     ) -> Result<RuntimeFishingRodItemUse> {
-        let recorded = self.stage_bag_fishing_rod_use(runtime, item_id)?;
+        let recorded = self.stage_bag_fishing_rod_use(runtime, item_id, None)?;
         let mutation = self.commit_recorded_mutation(recorded);
         let RuntimeMutationResult::BagFishingRodUsed(outcome) = mutation.result else {
             anyhow::bail!("runtime mutation returned non-fishing-rod-item result");

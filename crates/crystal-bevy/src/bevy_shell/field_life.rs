@@ -3,6 +3,7 @@
 
 mod creatures;
 pub(super) mod ground;
+pub(super) mod street;
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -25,6 +26,7 @@ use super::{
 pub(super) struct Scene<'a> {
     outerwear: Outerwear,
     idle_tick: Option<u64>,
+    street: Option<street::Street>,
     family: Option<northstar_field::Skin>,
     objects: &'a [ObjectEvent],
     world: Option<&'a OverworldSession>,
@@ -32,7 +34,7 @@ pub(super) struct Scene<'a> {
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
 enum Layer {
-    Person(Outerwear, Gesture, bool),
+    Person(Outerwear, Gesture, street::Prop, bool, bool),
     Creature(creatures::Accent),
 }
 
@@ -93,8 +95,7 @@ impl Presentation<'_, '_> {
             self.cache.motion_sample = Some(now.as_secs());
             self.cache.still = northstar_opening::prefers_reduced_motion();
         }
-        let idle = !self.cache.still
-            && !snapshot.ui.text_window_open
+        let idle = !snapshot.ui.text_window_open
             && snapshot.ui.menu.is_none()
             && shell.start_menu_cursor.is_none()
             && shell.visible_script_movement.is_none()
@@ -109,7 +110,8 @@ impl Presentation<'_, '_> {
             } else {
                 Outerwear::Fair
             },
-            idle_tick: idle.then_some((now.as_millis() / 100) as u64),
+            idle_tick: (idle && !self.cache.still).then_some((now.as_millis() / 100) as u64),
+            street: idle.then(|| street::Street::at(map, shell.shell.session().state())).flatten(),
             family: (map == "MnWinonaHome1F").then(|| northstar_field::family_skin(&snapshot.trainer)),
             objects: &snapshot.visible_objects,
             world: Some(shell.shell.session().overworld()),
@@ -127,7 +129,8 @@ impl Presentation<'_, '_> {
             .idle_tick
             .filter(|_| !moving)
             .map(|t| t + actor.object_index as u64 * 17);
-        if tick.is_none() && scene.outerwear == Outerwear::Fair {
+        let street = scene.street.filter(|_| !moving);
+        if tick.is_none() && street.is_none() && scene.outerwear == Outerwear::Fair {
             return source;
         }
         let direction = actor.world_facing;
@@ -139,7 +142,12 @@ impl Presentation<'_, '_> {
                 Direction::Up => Facing::Back,
                 Direction::Down => Facing::Front,
             };
-            let gesture = tick.map_or(Gesture::Rest, |t| {
+            let i = actor.object_index;
+            // A static representative pose still marks shift changes when
+            // ambient animation is disabled. Avoid changing species poses.
+            let pose_time = tick.or_else(|| street.map(|_| 9 + (i as u64 % 5)));
+            let gesture = pose_time.map_or(Gesture::Rest, |t| {
+                let t = street.map_or(t, |s| s.work_time(t));
                 let local = design.gesture(facing, t);
                 let Some(object) = scene.objects.get(actor.object_index) else {
                     return local;
@@ -160,20 +168,27 @@ impl Presentation<'_, '_> {
                     .or_else(|| job(object.object_identifier.as_deref()?, t))
                     .unwrap_or(local)
             });
-            let settle = matches!(gesture, Gesture::Rest | Gesture::Blink)
+            let (gesture, prop) = if let (Some(street), Some(t)) = (street, pose_time) {
+                street.routine(design.source, i, t, gesture, scene.outerwear)
+            } else {
+                (gesture, street::Prop::None)
+            };
+            let settle = prop == street::Prop::None && matches!(gesture, Gesture::Rest | Gesture::Blink)
                 && tick.is_some_and(|t| t % (34 + actor.object_index as u64 % 9) < 9);
-            if scene.outerwear == Outerwear::Fair && gesture == Gesture::Rest && !settle {
+            if scene.outerwear == Outerwear::Fair && gesture == Gesture::Rest && !settle && prop == street::Prop::None {
                 return source;
             }
             let skin = if design.source == "mn_resident_mom" { scene.family } else { None };
-            return self.detail(source, Layer::Person(scene.outerwear, gesture, settle), |pixels| {
+            let mirror = direction == Direction::Right;
+            return self.detail(source, Layer::Person(scene.outerwear, gesture, prop, settle, mirror), |pixels| {
                 let ink = design.field_details(facing, scene.outerwear, gesture, skin);
                 for (i, color) in ink.as_chunks::<4>().0.iter().enumerate() {
                     if color[3] != 0 {
-                        let at = if direction == Direction::Right { i ^ 15 } else { i };
+                        let at = if mirror { i ^ 15 } else { i };
                         pixels[at] = *color;
                     }
                 }
+                prop.paint(pixels, facing, mirror, design.skin);
                 if settle {
                     // Let the exhale compress one row of the waist. Hair,
                     // eyes, scarf and shoulders stay registered to each other.

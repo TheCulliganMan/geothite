@@ -10134,6 +10134,9 @@ where
             reason: Some("party_full".to_string()),
         });
     }
+    if let Some(site) = state.current_day_care_id() {
+        state.northstar.collect_family(site);
+    }
     state.sync_party_from_storage();
     state.current_day_care_mut().egg = None;
     state.current_day_care_mut().egg_present = false;
@@ -13288,6 +13291,11 @@ where
     })
 }
 
+/// Total price for a stay, including the base fee when no levels were gained.
+pub fn day_care_fee(previous_level: u8, current_level: u8) -> u32 {
+    (1 + u32::from(current_level.saturating_sub(previous_level))) * 100
+}
+
 fn day_care_withdraw<S>(
     state: &mut GameState,
     context: SpecialRoutineContext<'_>,
@@ -13398,8 +13406,7 @@ where
     pokemon.special_defense = stats.special_defense;
     heal_pokemon(&mut pokemon, context.move_catalog);
     pokemon.sleep_turns = 0;
-    let gained_levels = level.saturating_sub(previous_level);
-    let fee = 100u32.saturating_add(u32::from(gained_levels) * 100);
+    let fee = day_care_fee(previous_level, level);
     if state.money < fee {
         return Ok(crate::state::DayCareInteractionState {
             caretaker: caretaker.to_string(),
@@ -13521,36 +13528,12 @@ fn initialize_day_care_egg<S>(
 where
     S: DividerSource,
 {
-    let parents = (
-        state.current_day_care().man.pokemon.as_ref(),
-        state.current_day_care().lady.pokemon.as_ref(),
-    );
-    let parent = match parents {
-        (Some(man), Some(lady)) if man.species.id == "DITTO" => lady,
-        (Some(man), Some(lady)) if lady.species.id == "DITTO" => man,
-        (Some(man), Some(_)) if pokemon_gender_code(man) == Some(true) => man,
-        (Some(_), Some(lady)) => lady,
-        _ => unreachable!("compatible Day Care residents must identify an egg parent"),
+    let site = state.current_day_care();
+    let parents = (site.man.pokemon.as_ref(), site.lady.pokemon.as_ref());
+    let (Some(first), Some(second)) = parents else {
+        unreachable!("compatible Day Care residents must identify both parents")
     };
-    let move_donor = match parents {
-        (Some(man), Some(lady)) if man.species.id == "DITTO" => {
-            if pokemon_gender_code(lady) != Some(true) {
-                lady
-            } else {
-                man
-            }
-        }
-        (Some(man), Some(lady)) if lady.species.id == "DITTO" => {
-            if pokemon_gender_code(man) != Some(true) {
-                man
-            } else {
-                lady
-            }
-        }
-        (Some(man), Some(_)) if pokemon_gender_code(man) == Some(false) => man,
-        (Some(_), Some(lady)) => lady,
-        _ => parent,
-    };
+    let (parent, move_donor) = day_care_donors(first, second);
     let mut egg_species_id = parent.species.id.clone();
     // The source performs two pre-evolution lookups before its Nidoran
     // special case, so every stage of the female line consumes this roll.
@@ -13662,8 +13645,12 @@ where
     S: DividerSource,
 {
     advance_day_care_site_step(&mut state.day_care, rng)?;
-    for site in state.day_care_locations.values_mut() {
+    for (id, site) in &mut state.day_care_locations {
+        let ready = site.egg_present;
         advance_day_care_site_step(site, rng)?;
+        if !ready && site.egg_present {
+            state.northstar.record_family(id, site);
+        }
     }
     Ok(())
 }
@@ -13694,13 +13681,7 @@ where
         .map_err(DayCareStepError::Divider)?
         .value;
     let compatibility = day_care.compatibility_score;
-    let egg_threshold = match compatibility {
-        255 | 0 => 0,
-        230..=254 => 80,
-        170..=229 => 40,
-        110..=169 => 30,
-        _ => 10,
-    };
+    let egg_threshold = day_care_threshold(compatibility);
     // The final compatibility `cp` before `.okay` carries only for the
     // lowest compatibility tier.
     let produces_egg = egg_threshold > 0
@@ -13746,7 +13727,34 @@ fn advance_day_care_resident_step(resident: &mut crate::state::DayCareResidentSt
     carry
 }
 
-fn day_care_compatibility_score(first: Option<&Pokemon>, second: Option<&Pokemon>) -> u8 {
+/// Number of successful rolls in a 256-value egg check at this compatibility.
+pub fn day_care_threshold(compatibility: u8) -> u8 {
+    match compatibility {
+        255 | 0 => 0,
+        230..=254 => 80,
+        170..=229 => 40,
+        110..=169 => 30,
+        _ => 10,
+    }
+}
+
+/// Resolve the species and move donors of a compatible pair without rolling
+/// the egg's DVs or advancing the breeding timer. The pair is in desk order.
+pub fn day_care_donors<'a>(first: &'a Pokemon, second: &'a Pokemon) -> (&'a Pokemon, &'a Pokemon) {
+    if first.species.id == "DITTO" {
+        (second, if pokemon_gender_code(second) == Some(true) { first } else { second })
+    } else if second.species.id == "DITTO" {
+        (first, if pokemon_gender_code(first) == Some(true) { second } else { first })
+    } else {
+        let parent = if pokemon_gender_code(first) == Some(true) { first } else { second };
+        let donor = if pokemon_gender_code(first) == Some(false) { first } else { second };
+        (parent, donor)
+    }
+}
+
+/// Breeding compatibility. Both zero and 255 prevent egg checks. This can
+/// also be called on candidate parents before custody changes.
+pub fn day_care_compatibility_score(first: Option<&Pokemon>, second: Option<&Pokemon>) -> u8 {
     let (Some(first), Some(second)) = (first, second) else {
         return 0;
     };
@@ -13796,7 +13804,9 @@ fn day_care_compatibility_score(first: Option<&Pokemon>, second: Option<&Pokemon
     score
 }
 
-fn pokemon_gender_code(pokemon: &Pokemon) -> Option<bool> {
+/// Gender used by the breeding routine. Female is true, male is false,
+/// and genderless species yield no value.
+pub fn pokemon_gender_code(pokemon: &Pokemon) -> Option<bool> {
     pokemon_gender_from_ratio(pokemon.species.gender_ratio, pokemon.dvs)
 }
 

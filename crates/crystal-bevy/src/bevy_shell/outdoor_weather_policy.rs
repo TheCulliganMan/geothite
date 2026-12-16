@@ -1,4 +1,4 @@
-//! Stable Minnesota outdoor weather, shared across connected map boundaries.
+//! Moving regional fronts and shared local showers along Minnesota's snowlines.
 use crystal_core::systems::time::{DEFAULT_RTC_ANCHOR, TimeState, compute_day_count};
 
 use super::inland_winter_render;
@@ -107,9 +107,43 @@ pub(super) fn sample(
     if !map.starts_with("Mn") || !matches!(environment, "TOWN" | "ROUTE") {
         return Weather::default();
     }
-    let snow = snow(map, tileset, tile_x, tile_y);
+    use crystal_core::northstar::weather::{Region, Sky, Weather as Front};
+    // Use the green end's front along an authored pass. The snowy end is
+    // already completely covered, so the regional delay changes invisibly.
+    let zone = match (map, tileset) {
+        ("MnR10C00R00" | "MnR10C01R00", "mn_iron_descent_thaw") => "MnDuluth",
+        ("MnElyShorePass" | "MnMaraisCedarApproach", _) => "MnGrandMarais",
+        ("MnR20C01R00" | "MnR20C01R01", "mn_tamarack_thaw")
+        | ("MnPreservePineEntry", _) => "MnBoundaryWaters",
+        _ => map,
+    };
+    let sky = Sky::at(time, zone);
+    let cover = snow(map, tileset, tile_x, tile_y);
+    let preserve = zone.starts_with("MnBoundarySafari") || zone == "MnBoundaryWaters";
+    let coastal = sky.region == Region::Superior;
+    let seasonal = if preserve || coastal {
+        0.0
+    } else {
+        match sky.weather {
+            Front::Snow => 1.0,
+            Front::Flurries => 0.6,
+            _ => 0.0,
+        }
+    };
+    // On the headwaters and Itasca trails a winter front can bring fresh
+    // snow to the green end, too. Blend only over the exposed fraction.
+    let snow = cover + (1.0 - cover) * seasonal;
+    let shower = rain(time);
+    let rain = match sky.weather {
+        Front::Storm => 1.0,
+        Front::Rain => 0.52 + 0.48 * shower,
+        Front::Mist => 0.16 + 0.12 * shower,
+        Front::Snow | Front::Flurries if preserve || coastal => 0.42 + 0.58 * shower,
+        Front::Aurora => 0.0,
+        _ => shower,
+    };
     Weather {
-        rain: rain(time) * (1.0 - snow),
+        rain: rain * (1.0 - snow),
         snow,
     }
 }
@@ -117,7 +151,14 @@ pub(super) fn sample(
 #[cfg(test)]
 mod tests {
     use super::{FADE_SECONDS, WINDOW_SECONDS, WINDOWS_PER_CYCLE, rain, sample, wet_window};
+    use crystal_core::northstar::weather::{Sky, Weather as Front};
     use crystal_core::systems::time::{GameDate, TimeState};
+
+    fn summer() -> TimeState {
+        let mut time = TimeState::default();
+        time.current_date = GameDate::new(2026, 7, 12);
+        time
+    }
 
     #[test]
     fn showers_have_a_dry_break_and_fade_in_both_directions() {
@@ -168,35 +209,44 @@ mod tests {
     }
 
     #[test]
-    fn rain_is_occasional_and_identical_across_warm_map_seams() {
-        let mut time = TimeState::default();
-        let mut wet = 0;
-        let mut dry = 0;
-        for hour in 0..24 {
-            time.registers.hours = hour;
-            for minute in [1, 21, 41] {
-                time.registers.minutes = minute;
-                let city = sample("MnMinneapolis", "mn_minneapolis_city", "TOWN", 20, 0, &time);
-                let road = sample("MnR05C00R00", "mn_headwaters", "ROUTE", 1, 0, &time);
-                assert_eq!(city, road);
-                assert_eq!(
-                    city,
-                    sample("MnGrandMarais", "mn_marais_shore", "TOWN", 4, 0, &time)
-                );
-                wet += usize::from(city.rain == 1.0);
-                dry += usize::from(city.rain == 0.0);
-                assert_eq!(city.snow, 0.0);
+    fn summer_fronts_reach_the_cities_and_then_superior() {
+        let mut time = summer();
+        let mut changed = false;
+        let mut dry = false;
+        let mut wet = false;
+        for day in 1..=28 {
+            time.current_date = GameDate::new(2026, 7, day);
+            // Sample in daylight to keep night auroras and dawn mist out of
+            // the comparison. Brief showers still follow their own clock.
+            time.registers.hours = 12;
+            let west = Sky::at(&time, "MnMankato").weather;
+            changed |= west != Sky::at(&time, "MnGrandMarais").weather;
+            for (map, hour) in [("MnMankato", 12), ("MnMinneapolis", 14), ("MnGrandMarais", 16)] {
+                time.registers.hours = hour;
+                assert_eq!(Sky::at(&time, map).weather, west, "{map} on July {day}");
+                for minute in 0..10 {
+                    time.registers.minutes = minute;
+                    let weather = sample(map, "mn_city", "TOWN", 20, 0, &time);
+                    assert_eq!(weather.snow, 0.0);
+                    match west {
+                        Front::Storm => assert_eq!(weather.rain, 1.0),
+                        Front::Rain => assert!((0.52..=1.0).contains(&weather.rain)),
+                        _ => assert_eq!(weather.rain, rain(&time)),
+                    }
+                    wet |= west.wet() && weather.rain > 0.5;
+                    dry |= weather.rain == 0.0;
+                    if map == "MnMinneapolis" {
+                        assert_eq!(weather, sample("MnR05C00R00", "mn_headwaters", "ROUTE", 1, 0, &time));
+                    }
+                }
             }
         }
-        assert!(
-            wet >= 5 && dry > wet,
-            "weather needs both showers and longer clear intervals"
-        );
+        assert!(changed && wet && dry);
     }
 
     #[test]
     fn indoors_original_regions_and_coastal_snow_are_excluded() {
-        let time = TimeState::default();
+        let time = summer();
         for (map, tileset, environment) in [
             ("MnElyPokecenter1F", "mn_ely_snow", "INDOOR"),
             ("MnR12Cave1F", "cave", "CAVE"),
@@ -246,12 +296,16 @@ mod tests {
     #[test]
     fn boundary_waters_and_safari_keep_rain_without_snow() {
         let mut time = TimeState::default();
-        let mut showers = 0;
-        for hour in 0..24 {
-            time.registers.hours = hour;
-            time.registers.minutes = 1;
-            let warm = sample("MnGrandMarais", "mn_marais_shore", "TOWN", 0, 0, &time);
-            showers += usize::from(warm.rain > 0.0);
+        let mut converted = false;
+        for day in 1..=28 {
+            time.current_date = GameDate::new(2026, 1, day);
+            time.registers.hours = 14;
+            let warm = sample("MnBoundaryWaters", "mn_boundary_waters", "TOWN", 0, 0, &time);
+            assert_eq!(warm.snow, 0.0);
+            if Sky::at(&time, "MnBoundaryWaters").weather.snowing() {
+                assert!(warm.rain >= 0.42);
+                converted = true;
+            }
             for map in [
                 "MnBoundaryWaters",
                 "MnBoundarySafariC00R00",
@@ -267,19 +321,15 @@ mod tests {
                 }
             }
         }
-        assert!(
-            showers > 0,
-            "the snow exclusion must retain occasional rain"
-        );
+        assert!(converted, "the preserve must turn winter snow fronts into rain");
     }
 
     #[test]
     fn inland_belt_snow_replaces_showers_without_freezing_preserve_or_coast() {
-        let mut time = TimeState::default();
+        let mut time = summer();
         for hour in 0..24 {
             time.registers.hours = hour;
             time.registers.minutes = 1;
-            let coast = sample("MnGrandMarais", "mn_marais_shore", "TOWN", 0, 0, &time);
             for (map, tileset) in [
                 ("MnBemidji", "mn_winter_bemidji"),
                 ("MnBemidjiNorthwoods", "mn_winter_bemidji_northwoods"),
@@ -303,19 +353,49 @@ mod tests {
                     "MnGrandMarais",
                     "MnMaraisCedarApproach",
                 ] {
-                    assert_eq!(sample(green, tileset, "ROUTE", 4, 0, &time), coast);
+                    let local = sample(green, "mn_outdoor", "ROUTE", 4, 0, &time);
+                    assert_eq!(local.snow, 0.0);
+                    assert_eq!(sample(green, tileset, "ROUTE", 4, 0, &time), local);
                 }
             }
             assert_eq!(
                 sample("MnBemidji", "mn_winter_bemidji_extra", "TOWN", 0, 0, &time),
-                coast
+                sample("MnBemidji", "mn_outdoor", "TOWN", 0, 0, &time)
             );
         }
     }
 
     #[test]
-    fn tamarack_thaws_within_both_eastern_chunks_and_matches_the_real_seams() {
+    fn winter_fronts_blend_down_to_each_pass_destination() {
         let mut time = TimeState::default();
+        let mut winter = false;
+        for day in 1..=28 {
+            time.current_date = GameDate::new(2026, 1, day);
+            time.registers.hours = 14;
+            for (map, alias, middle, end, destination) in [
+                ("MnR08C00R01", "mn_headwaters_thaw", [0, 19], [0, 47], "MnLeechLake"),
+                ("MnR14C00R00", "mn_itasca_thaw", [46, 0], [0, 0], "MnLakeItasca"),
+                ("MnR20C01R00", "mn_tamarack_thaw", [26, 0], [63, 0], "MnBoundaryWaters"),
+                ("MnElyShorePass", "mn_winter_north_shore", [6, 0], [12, 0], "MnGrandMarais"),
+            ] {
+                let town = sample(destination, "mn_outdoor", "TOWN", 0, 0, &time);
+                let pass = |[x, y]: [i16; 2]| sample(map, alias, "ROUTE", x, y, &time);
+                assert_eq!(pass(end), town, "{destination} in January");
+                let half = pass(middle);
+                assert!((half.snow - (0.5 + 0.5 * town.snow)).abs() < f32::EPSILON);
+                assert!((half.rain - 0.5 * town.rain).abs() < f32::EPSILON);
+                winter |= town.snow > 0.0;
+                if matches!(destination, "MnGrandMarais" | "MnBoundaryWaters") {
+                    assert_eq!(town.snow, 0.0);
+                }
+            }
+        }
+        assert!(winter, "seasonal snow must reach the inland trails");
+    }
+
+    #[test]
+    fn tamarack_thaws_within_both_eastern_chunks_and_matches_the_real_seams() {
+        let mut time = summer();
         for hour in 0..24 {
             time.registers.hours = hour;
             time.registers.minutes = 1;
@@ -360,7 +440,7 @@ mod tests {
 
     #[test]
     fn iron_descent_thaws_before_its_green_superior_chunk() {
-        let mut time = TimeState::default();
+        let mut time = summer();
         for hour in 0..24 {
             time.registers.hours = hour;
             time.registers.minutes = 1;
@@ -410,7 +490,7 @@ mod tests {
             ] {
                 assert_eq!(
                     sample(map, "mn_iron_descent_thaw", "ROUTE", 0, 0, &time),
-                    coast
+                    sample(map, "mn_outdoor", "ROUTE", 0, 0, &time)
                 );
             }
         }
@@ -418,7 +498,7 @@ mod tests {
 
     #[test]
     fn headwaters_thaws_southward_across_both_lake_portages() {
-        let mut time = TimeState::default();
+        let mut time = summer();
         for hour in 0..24 {
             time.registers.hours = hour;
             time.registers.minutes = 7;
@@ -478,7 +558,7 @@ mod tests {
             ] {
                 assert_eq!(
                     sample(map, "mn_winter_headwaters", "ROUTE", 0, 0, &time),
-                    warm
+                    sample(map, "mn_outdoor", "ROUTE", 0, 0, &time)
                 );
             }
         }
@@ -486,7 +566,7 @@ mod tests {
 
     #[test]
     fn itasca_thaws_westward_without_a_weather_jump_at_the_eastern_chunk_seam() {
-        let mut time = TimeState::default();
+        let mut time = summer();
         for hour in 0..24 {
             time.registers.hours = hour;
             time.registers.minutes = 7;
@@ -527,7 +607,7 @@ mod tests {
             ] {
                 assert_eq!(
                     sample(map, "mn_winter_itasca_trail", "ROUTE", 63, 0, &time),
-                    warm
+                    sample(map, "mn_outdoor", "ROUTE", 63, 0, &time)
                 );
             }
         }

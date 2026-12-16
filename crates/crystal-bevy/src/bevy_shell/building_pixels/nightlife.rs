@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use super::super::{ResolvedRenderSource, tileset_collision_tokens};
+use super::super::field_life::street::{Counter, Street};
 use super::plots::Kind;
 use super::{CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X, CLASSIC_SCROLL_TILES_Y, Cache};
 
@@ -70,6 +71,10 @@ struct Site {
     left: i32,
     top: i32,
     width: i32,
+    height: i32,
+    door: i32,
+    double: bool,
+    counter: Option<Counter>,
     phase: usize,
     color: u32,
     fixtures: Arc<Fixtures>,
@@ -158,7 +163,19 @@ impl Cache {
                     .gutters
                     .extend([[x + 2, y + eave], [x + w - 3, y + eave]]);
             }
-            if f.rotor.is_empty()
+            let counter = match p.kind {
+                Kind::Market => Some(Counter::Market),
+                Kind::Shop => Some(Counter::Supply),
+                Kind::Bakery | Kind::Inn => Some(Counter::Kitchen),
+                Kind::Glasshouse => Some(Counter::Garden),
+                Kind::Arena | Kind::Civic | Kind::Hall => Some(Counter::Stage),
+                Kind::Books => Some(Counter::Library),
+                Kind::Harbor => Some(Counter::Landing),
+                Kind::Station => Some(Counter::Station),
+                Kind::Clinic => Some(Counter::Clinic),
+                _ => None,
+            };
+            if counter.is_none() && f.rotor.is_empty()
                 && f.chimneys.is_empty()
                 && (!night || f.windows.is_empty() && f.signs.is_empty())
             {
@@ -173,6 +190,10 @@ impl Cache {
                 left: x,
                 top: y,
                 width: w,
+                height: p.full_height,
+                door: p.door,
+                double: p.double,
+                counter,
                 phase: p.seed % 191 + (x + y) as usize,
                 color,
                 fixtures: Arc::clone(f),
@@ -193,7 +214,7 @@ impl Nightlife {
 
     pub(in crate::bevy_shell) fn paint(
         &self,
-        _origin: [i32; 2],
+        street: Option<Street>,
         tick: usize,
         mut put: impl FnMut(i32, i32, u32, u8),
     ) {
@@ -273,6 +294,9 @@ impl Nightlife {
                 if pane.width >= 7 && pane.rows.len() >= 7 {
                     pane.visitor(time, &mut pixel);
                 }
+            }
+            if let (Some(counter), Some(shift)) = (site.counter, street) {
+                counter.draw(shift, [site.width, site.height, site.door], site.double, time, &mut pixel);
             }
         }
     }

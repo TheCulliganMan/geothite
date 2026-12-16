@@ -4496,6 +4496,12 @@ impl CrystalRuntime {
     }
 
     pub fn save_game(&self, path: impl AsRef<Path>, state: GameState) -> Result<()> {
+        anyhow::ensure!(
+            !matches!(&state.battle, crystal_core::state::BattleMemory::Trainer {
+                source_script, ..
+            } if source_script == crystal_core::northstar::frontier::MATCH_SCRIPT),
+            "Save between Frontier matches to keep your registered team and field party separate"
+        );
         self.validate_save_state_for_runtime_pack(&state)?;
         write_save_game_for_modpack(path, state, &self.modpack, &self.pack_identity.content_hash)
             .context("write Crystal runtime save")

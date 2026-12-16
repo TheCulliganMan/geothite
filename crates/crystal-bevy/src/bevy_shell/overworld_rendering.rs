@@ -579,6 +579,7 @@ fn retained_field_fullscreen_active(runtime_shell: &BevyRuntimeShell) -> bool {
         || runtime_shell.visible_card_flip.is_some()
         || runtime_shell.ring_toss.is_some()
         || runtime_shell.casino.is_some()
+        || outings::active(runtime_shell)
         || runtime_shell.visible_unown_puzzle.is_some()
         || runtime_shell.visible_unown_printer.is_some()
         || runtime_shell.visible_diploma.is_some()
@@ -635,6 +636,7 @@ fn spawn_field_command_menu(
         .as_ref()
         .map(ring_toss::Game::render)
         .or_else(|| casino::render(runtime_shell))
+        .or_else(|| outings::render(runtime_shell))
     {
         let frame = trainer_card_sprite_frame(pixels, images);
         if let Err(error) = commit_presented_fullscreen_frame(
@@ -5949,7 +5951,7 @@ fn spawn_scene_dialog(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     if runtime_shell.kurt_apricorn_cursor.is_some() || runtime_shell.ring_toss.is_some()
-        || casino::active(runtime_shell)
+        || casino::active(runtime_shell) || outings::active(runtime_shell)
     {
         return Ok(());
     }
@@ -13025,7 +13027,7 @@ fn scene_dialog_surface_active(
 ) -> bool {
     // These surfaces replace the dialogue while retaining its script cursor.
     if runtime_shell.kurt_apricorn_cursor.is_some() || runtime_shell.ring_toss.is_some()
-        || casino::active(runtime_shell)
+        || casino::active(runtime_shell) || outings::active(runtime_shell)
     {
         return false;
     }

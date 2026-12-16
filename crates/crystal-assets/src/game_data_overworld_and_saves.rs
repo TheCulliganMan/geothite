@@ -1587,6 +1587,13 @@ impl GameDataSet {
                                             && events.poison_result.is_none()
                                     });
                                 if count_step_completed {
+                                    if staged_session.map.name.starts_with("Mn")
+                                        && staged_session.player.mode == crystal_core::world::movement::MovementMode::Normal
+                                        && staged_state.step_events.step_count % 64 == 0
+                                        && matches!(self.runtime_map_metadata_for_name(&staged_session.map.name)?.environment.as_str(), "TOWN" | "ROUTE" | "FOREST")
+                                    {
+                                        crystal_core::northstar::Northstar::walk(&mut staged_state,&staged_session.map.name);
+                                    }
                                     self.start_safari_encounter_after_step(
                                         &mut staged_state,
                                         &staged_session,

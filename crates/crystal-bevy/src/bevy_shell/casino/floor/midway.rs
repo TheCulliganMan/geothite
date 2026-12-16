@@ -13,7 +13,7 @@ const BLUE: Ink = [54, 106, 197];
 const PURPLE: Ink = [96, 53, 153];
 const NIGHT: Ink = [22, 14, 54];
 
-pub(super) const BACK: &str = "A OR B   BACK TO GAMES";
+pub(super) const BACK: &str = "A/B BACK   RIGHT PRIZES";
 
 pub(super) fn rules(game: Cabinet) -> [&'static str; 8] {
     match game {
@@ -44,7 +44,7 @@ pub(super) fn rules(game: Cabinet) -> [&'static str; 8] {
             "HIT 3 BUMPERS TO CATCH",
             "EVOLVE TO OPEN A BONUS",
             "SELECT BOOK  START PAUSE",
-            "500 PTS/COIN  MAX 20",
+            "50 PTS/COIN  MAX 200",
             "3 STARS   10S AT 2×",
         ],
         Cabinet::Pachinko => [
@@ -52,9 +52,9 @@ pub(super) fn rules(game: Cabinet) -> [&'static str; 8] {
             "L/R AIM   UP/DOWN POWER",
             "A LAUNCH   B LEAVE",
             "GATE PAYOUTS",
-            "0  1  0  1  3  1  0  1  0",
+            "0  2  0  1  5  1  0  2  0",
             "LIGHT ALL THREE BELLS",
-            "FOR 3 EXTRA COINS",
+            "FOR 9 EXTRA COINS",
             "LIGHTS LAST BETWEEN SHOTS",
         ],
         _ => unreachable!("only Midway cabinets have rule cards"),
@@ -249,8 +249,7 @@ pub(super) fn controls(lcd: &mut Screen, coins: u16, min: u16, prompt: &str) {
     legend(lcd, 123, prompt, CREAM);
     lcd.rect(0, 132, 160, 12, [36, 23, 71]);
     lcd.rect(0, 132, 160, 1, PURPLE);
-    label(lcd, 5, 135, "START", NEON);
-    label(lcd, 41, 135, "RULES", CREAM);
-    label(lcd, 89, 135, "SELECT", SKY);
-    label(lcd, 131, 135, "NEXT", CREAM);
+    label(lcd, 3, 135, "START", NEON);
+    label(lcd, 38, 135, "RULES+CLUB", CREAM);
+    label(lcd, 106, 135, "SEL NEXT", SKY);
 }

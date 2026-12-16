@@ -2349,10 +2349,20 @@ prizes. These games work with existing Game Corner packs.
 
 North Star Pinball offers Lake, Foundry and Garden. Each table has its own
 Pokémon to catch and evolve over three balls. Evolution opens a free bonus
-round in Rapids or Forge while the main table holds your ball. The arcade
-keeps stamps and per-table best scores between games for the current visit
-only. Pinball catches never change your campaign save or Pokédex. In both
-pinball and pachinko, the graphical client rotates the ball as it travels.
+round in Rapids or Forge while the main table holds your ball. Bank a run
+to record its stamps, high score and bonus clears in the regular save.
+Pinball catches leave your party and Pokédex alone. Each 50 points pays
+one coin up to 200. In Pachinko, lighting all three bells adds nine coins
+to the gate prize. In both games the ball rotates as it travels.
+
+Open the [Prize Club](../planning/minnesota/game-corner.md#prize-club)
+with **Start** on Starlight or Aurora, or **Start → Right** on Midway.
+The pot begins at 75 coins and grows by three per accepted stake at the
+ten club games, up to 999. Each of the three weekly pinball cups pays
+for improvements in rank. **A** on the first page moves as much of your
+unclaimed awards into the Coin Case as fits. Collect eight medals to
+unlock the full Prize Booth. Each named partner joins once. A full team,
+a full item pocket or a cancelled trade costs nothing.
 
 The Rust `pack_minnesota_game_corner`
 publisher consumes the selected current Minnesota pack and
@@ -4295,6 +4305,43 @@ and pairs with the production daily fruit reset in `crystal-core`. Apply
 inland winter map revisions, original cave-rock art and solid boundary checks.
 North Shore stays warm. The obsolete shore-gate and icy-coast descendants are
 retired and cannot be used for new publication.
+
+## Minnesota fishing outings
+
+Bring a rod from a fishing guru, face water on foot or from a canoe,
+and open **Start → Outings → Fishing**. The Pack and registered rod
+shortcut still make a classic cast. Both paths share water, equipment
+and encounter checks. A local swarm or a change from day to night can
+change the school. A huge shadow moving against the current hints at
+the falls north of Grand Marais. It never takes the bait.
+
+1. Use **Left/Right** to choose a carried rod and **Up/Down** to pick a
+   lure. Spoon allows extra time to set the hook. Berry spends one Berry
+   on launch and attracts Pokémon from farther away. Land 2, 5 and 10
+   catches to unlock Jig, Glow and Prism. Jig holds its depth in a current,
+   Glow gets bites faster in deep or dark water, and Prism improves the
+   chance of seeing a rare species on your rod’s own table.
+2. Press **A** to aim. Use **Up/Down** for depth. Watch the sweeping
+   marker and press **A** again to cast. In winter at a sheltered inland
+   spot, the marker drills a hole and limits you to vertical movement.
+3. Move the lure toward a shadow. Tap **A** to jig before a nibble.
+   Wait through the nibble, then press **A** at **Hook Now**.
+4. Tap **A** to reel in, **B** to ease the strain. Lean left or right
+   when prompted to counter a run. A slack line loses the hook and
+   excessive tension snaps the line. **Start** pauses the fight.
+   In a text client use **Select** to wait one decision at a time.
+5. On landing choose **A** to enter the usual encounter or **B** to
+   release the Pokémon. Both choices record the length and derby score.
+   Only the battle or Safari encounter can produce a capture.
+
+From the tackle page **Select** opens personal bests by species. Press
+**A** there to read the rod guide. **Start** opens the weekly statewide
+derby. There is one class per rod. Each Sunday brings three new local
+rival scores per class. Size relative to the species, accurate placement,
+a quick hook and keeping the tension in the green all count. Beat or tie
+each rival once per week to earn a Great Ball, Lure Ball and Rare Candy
+in order. Press **A** in the derby to collect. Unclaimed items carry
+over if the Pack is full. Use the usual Save command after leaving.
 
 ## Minnesota fishing guru houses
 

@@ -7,7 +7,7 @@ use bevy::prelude::Vec2;
 
 pub(super) const LEFT: u8 = 6;
 pub(super) const WIDTH: u8 = 12;
-pub(super) const GATES: [u16; 9] = [0, 1, 0, 1, 3, 1, 0, 1, 0];
+pub(super) const GATES: [u16; 9] = [0, 2, 0, 1, 5, 1, 0, 2, 0];
 pub(super) const RIGHT: u8 = LEFT + GATES.len() as u8 * WIDTH;
 pub(super) const MOUTH: u8 = 96;
 pub(super) const LANDING: u8 = 102;

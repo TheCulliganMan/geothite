@@ -124,7 +124,7 @@ fn complete_bank_pays_once_on_launch_and_unlights_after_the_bonus() {
     assert_eq!(game, skipped);
     assert_eq!(game.take_cue(), Some(Cue::Bonus));
     assert_eq!(game.visible_bells(), 0);
-    assert!(game.lines(expected).contains("3 BELLS +3"));
+    assert!(game.lines(expected).contains("3 BELLS +9"));
     assert!(game.input(B, &mut wallet));
     assert_eq!(wallet.coins(), expected);
 }

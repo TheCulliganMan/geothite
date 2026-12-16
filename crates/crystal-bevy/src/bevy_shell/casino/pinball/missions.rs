@@ -1,4 +1,4 @@
-//! The three tables share a stamp book during one visit to the arcade.
+//! The three tables share a permanent stamp book, committed on cash out.
 //! Bonus play suspends the exact shot that earned it, including its momentum.
 use super::field::{Ball, Layout};
 use super::{Cue, Game, Phase, creatures};
@@ -11,6 +11,20 @@ pub(in crate::bevy_shell::casino) struct Book {
     pub(super) caught: u8,
     pub(super) best: [u32; 3],
     pub(super) cleared: u8,
+}
+
+impl Book {
+    pub(in crate::bevy_shell::casino) fn from_records(
+        caught: u8,
+        best: [u32; 3],
+        cleared: u8,
+    ) -> Self {
+        Self { caught, best, cleared }
+    }
+
+    pub(in crate::bevy_shell::casino) fn records(self) -> (u8, [u32; 3], u8) {
+        (self.caught, self.best, self.cleared)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -174,7 +188,7 @@ impl Game {
     }
 
     pub(super) fn book_lines(&self) -> String {
-        let mut text = format!("PIN BOOK {}/6   THIS VISIT\n", self.book.caught.count_ones());
+        let mut text = format!("PIN BOOK {}/6   ALL TIME\n", self.book.caught.count_ones());
         for (i, table) in ["LAKE", "FOUNDRY", "GARDEN"].into_iter().enumerate() {
             let name = |id: usize| {
                 if self.book.caught & (1u8 << id) != 0 {

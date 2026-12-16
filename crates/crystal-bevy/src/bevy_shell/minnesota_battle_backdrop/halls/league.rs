@@ -30,7 +30,7 @@ fn meadow(s: &mut Scene) -> [u32; 5] {
         let horizon = 18 + (x % 74 - 36).abs() / 5;
         post(s, x, horizon, 1, 44 - horizon, 0xdba448);
         post(s, x, horizon, 1, 3, 0xffeb8b);
-        let y = 30 + (x % 38 - 19).abs() / 3;
+        let y = 30 + (x % 38 - 19).abs() / 3 + s.drift(x / 9) / 2;
         post(s, x, y, 1, 44 - y, 0x518456);
         if x % 4 == 0 {
             post(s, x, y - 3, 1, 6, 0xf9c35d);
@@ -54,6 +54,10 @@ fn meadow(s: &mut Scene) -> [u32; 5] {
         }
         post(s, x + 17, 31, 1, 7, BEAM);
         post(s, x + 17, 32, 1, 3, IVORY);
+        let q = (s.1 + x / 2) % 46;
+        if q < 11 {
+            s.glint(x + 14, 32 + q / 4, q.min(10 - q) / 2, IVORY);
+        }
     }
     s.band(41, 3, 0x204a40);
     s.band(42, 1, 0xa1cc76);
@@ -64,6 +68,10 @@ fn timber(s: &mut Scene) -> [u32; 5] {
     s.band(0, 44, 0xefa965);
     for x in (0..WIDTH).step_by(6) {
         s.pine(x, 37, 16 + x % 17, 0x88504d);
+        let p = (s.1 + x) % 44;
+        if p < 20 {
+            s.petal(x + s.drift(x), 30 - p, p % 4 < 2, 0xcf6738, IVORY);
+        }
     }
     s.band(34, 10, 0x522a3b);
     for x in (0..WIDTH).step_by(40) {
@@ -100,7 +108,7 @@ fn timber(s: &mut Scene) -> [u32; 5] {
 fn search(s: &mut Scene) -> [u32; 5] {
     s.band(0, 44, 0x1d3158);
     for x in 0..WIDTH {
-        let y = 7 + (x % 45 - 22).abs() / 3;
+        let y = 7 + (x % 45 - 22).abs() / 3 + s.drift(x / 7);
         for (dy, c) in [0x325886, 0x377d98, 0x48beb7, 0x97ffe6]
             .into_iter()
             .enumerate()
@@ -116,7 +124,7 @@ fn search(s: &mut Scene) -> [u32; 5] {
     }
     // The search party's two lanterns cast intersecting fans over the snow.
     for dx in 0..35 {
-        let y = 36 - dx / 4;
+        let y = 36 - dx / 4 + dx * s.drift(0) / 19;
         for x in [42 + dx, 101 - dx] {
             post(s, x, y, 1, 2 + dx / 9, 0xaadfea);
             s.span(x, y, 1, 0xeaffff);
@@ -140,12 +148,12 @@ fn portage(s: &mut Scene) -> [u32; 5] {
     }
     s.band(32, 12, 0x465886);
     for x in (0..WIDTH).step_by(11) {
-        s.span(x, 34 + x % 9, 8, 0x9584ad);
+        s.span(x + s.drift(x), 34 + x % 9, 8, 0x9584ad);
     }
     for x in [2, 56, 110] {
         for i in 0..51 {
             let r = (i - 25_i32).abs();
-            let y = 35 - r * r / 124;
+            let y = 35 - r * r / 124 + s.drift(x / 11) / 2;
             post(s, x + i, y, 1, 4, 0x492636);
             post(s, x + i, y, 1, 2, 0xef613e);
             s.span(x + i, y - 1, 1, IVORY);
@@ -154,9 +162,10 @@ fn portage(s: &mut Scene) -> [u32; 5] {
             }
         }
         for i in 0..17 {
-            s.span(x + 16 + i, 40 - i, 2, BRASS);
+            let y = 40 - i + s.drift(x / 11) / 2;
+            s.span(x + 16 + i, y, 2, BRASS);
             if i < 6 {
-                s.span(x + 15 + i, 40 - i, 4, 0xfed696);
+                s.span(x + 15 + i, y, 4, 0xfed696);
             }
         }
     }
@@ -207,6 +216,15 @@ fn crown(s: &mut Scene) -> [u32; 5] {
     }
     s.oval(80, 25, 5, 5, 0xfff3ac);
     s.oval(80, 25, 3, 3, 0x53e1cf);
+    for i in 0..8 {
+        let (dx, dy) = Scene::orbit(i * 4 + s.1 / 3, 21);
+        s.glint(
+            80 + dx,
+            25 + dy * 3 / 4,
+            1 + i32::from((i + s.1) % 16 < 3),
+            IVORY,
+        );
+    }
     for i in 0..3 {
         let w = 16 + i * 8;
         post(s, 80 - w, 35 + 3 * i, 2 * w, 3, 0x924446);

@@ -52,10 +52,10 @@ fn one_wager_three_balls_then_exactly_one_acknowledged_payment() {
     assert!(!game.tick(usize::MAX));
     assert_eq!(wallet.coins(), 0);
     assert!(!game.input(A, &mut wallet));
-    assert_eq!(wallet.coins(), 5);
+    assert_eq!(wallet.coins(), 59);
     assert_eq!(game.take_cue(), Some(Cue::Win));
     assert!(game.input(B, &mut wallet));
-    assert_eq!(wallet.coins(), 5);
+    assert_eq!(wallet.coins(), 59);
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn bonus_preserves_the_main_shot_and_the_book_survives_cash_out() {
     assert_eq!(wallet.coins(), 0);
     let book = game.book;
     assert!(game.input(B, &mut wallet));
-    assert_eq!(wallet.coins(), 7);
+    assert_eq!(wallet.coins(), 70);
     assert_eq!(game.book, book);
 }
 
@@ -101,7 +101,7 @@ fn pause_preserves_the_shot_and_early_exit_honors_both_caps() {
     let mut game = Game::new();
     game.input(A, &mut wallet);
     game.score = 80_000;
-    assert_eq!(game.due(0), 20);
+    assert_eq!(game.due(0), 200);
     game.input(Start, &mut wallet);
     let paused = game.clone();
     assert!(!game.tick(999));

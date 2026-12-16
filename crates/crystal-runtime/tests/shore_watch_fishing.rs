@@ -67,6 +67,32 @@ fn signed_piers_accept_the_good_rod_and_resume_a_lake_swarm_capture() -> Result<
 
     let mut lower = data.overworld_session(MAP, TilePosition::new(19, 35), 0)?;
     lower.player.facing = Direction::Down;
+    // Interactive fishing must recheck the exact same contact and the
+    // carried item before committing the school selected in the outing.
+    let mut landed = state.clone();
+    ensure!(data.resolve_bag_rod_with_divider(
+        &mut landed, &pier, "GOOD_ROD", Some(0), &mut cast_trace(0, 0),
+    ).is_err());
+    ensure!(landed == state);
+    let mut removed = state.clone();
+    ensure!(removed.bag.remove_item(rod, 1).map_err(anyhow::Error::msg)?);
+    let before = removed.clone();
+    ensure!(data.resolve_bag_rod_with_divider(
+        &mut removed, &lower, "GOOD_ROD", Some(0), &mut cast_trace(0, 0),
+    ).is_err());
+    ensure!(removed == before);
+    let group = data.map_fishing_group(MAP)?;
+    let expected = roll_fishing_encounter(
+        &landed, &data.fishing, group, "GOOD_ROD", landed.time.time_of_day, 0, 0,
+    )?.encounter.context("regional fishing slot")?;
+    let catch = data.resolve_bag_rod_with_divider(
+        &mut landed, &lower, "GOOD_ROD", Some(0), &mut cast_trace(0, 0),
+    )?;
+    let battle = catch.cast.wild_battle.context("landed fishing battle")?;
+    ensure!(catch.cast.checked_water_target == TilePosition::new(19, 36));
+    ensure!(battle.enemy_pokemon.species.id == expected.species);
+    ensure!(battle.battle_type == "BATTLETYPE_FISH");
+    ensure!(landed.bag.quantity(rod) == 1);
     let mut ordinary = state.clone();
     ordinary.time.registers.hours = 12;
     ordinary.time.time_of_day = TimeOfDay::Day;

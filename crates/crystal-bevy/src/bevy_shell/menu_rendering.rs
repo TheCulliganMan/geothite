@@ -6602,6 +6602,7 @@ fn render_playfield(
             let art = tileset_art.cache.get(&source.art_key)?;
             let classic = minnesota_field_ink::sheet(
                 source, &art.transition_tiles, &art.metatile_layout,
+                &runtime_shell.shell.session().state().time,
             );
             Some((source.map.map_name.as_str(), (art, classic)))
         })

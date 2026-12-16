@@ -460,6 +460,16 @@ mod held_picnic;
 mod interior_layouts;
 #[path = "tests/interior_life.rs"]
 mod interior_life;
+
+/// Offscreen art only. No movement, conversations, save files or campaign input.
+#[test]
+#[ignore = "needs CRYSTAL_INTERIOR_PACK and CRYSTAL_OUTINGS_ART"]
+fn outings_art() -> anyhow::Result<()> {
+    let (_, runtime, _) = interior_life::load();
+    let root = runtime.materialize_runtime_files()?;
+    let mut fixture = interior_life::fixture_at_tile(&root, &runtime, "MnMinneapolisCornerHome", (2, 8));
+    super::outings::previews::paint(&mut fixture.shell)
+}
 #[path = "tests/international_falls.rs"]
 mod international_falls;
 #[path = "tests/international_falls_windbreak.rs"]

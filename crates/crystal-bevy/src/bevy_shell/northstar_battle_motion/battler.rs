@@ -8,7 +8,7 @@ use bevy::prelude::{Assets, Component, Handle, Image, Local, Query, Res, ResMut,
 
 use super::eyes::{self, Eye};
 use super::poses::{Motion, Pose};
-use super::{gesture, hit_age};
+use super::Impact;
 use crate::bevy_shell::{BevyRuntimeShell, PokemonSpriteSide, northstar_opening};
 
 #[derive(Component)]
@@ -48,12 +48,10 @@ impl Battler {
             // Contact closes the eyes and compresses the stance, including on
             // repeated strikes. The authored displacement runs independently.
             if animation.player_move != self.back
-                && animation.frame.saturating_add(1) < animation.total_frames
+                && let Some((_, snapshot)) = shell.cached_snapshot.as_ref()
+                && let Some(hit) = Impact::sample(snapshot, animation)
             {
-                let start = gesture(animation).map_or(0, |(cue, _)| cue.frame);
-                if let Some(age) = hit_age(animation, start) {
-                    return self.motion.flinch(age, self.back);
-                }
+                return self.motion.flinch(hit, self.back);
             }
             return Pose::default();
         }

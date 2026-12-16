@@ -1,0 +1,307 @@
+//! North Star's rod outing. Casting from the Pack remains the classic shortcut.
+//! All hooks come from a carried rod and its active regional fishing table.
+mod derby;
+mod display;
+mod line;
+#[cfg(test)]
+mod tests;
+mod water;
+
+#[cfg(test)]
+pub(in crate::bevy_shell) use tests::previews;
+
+use anyhow::Result;
+use crystal_core::input::GameButton;
+
+use super::super::{BevyRuntimeShell, land_visible_angler_catch};
+use super::{Action, Canvas, Page, Visit, cycle, notice};
+use derby::ResultCard;
+use line::{Event, Line, Stage, Tackle};
+use water::Rod;
+
+#[derive(Clone, Copy)]
+enum View {
+    Tackle,
+    Guide(usize),
+    Derby,
+    Log,
+    Fishing,
+}
+
+pub(super) struct Fishing {
+    rods: Vec<Rod>,
+    rod: usize,
+    tackle: usize,
+    record: usize,
+    class: usize,
+    view: View,
+    line: Option<Line>,
+    card: ResultCard,
+    site: Result<water::Habitat, &'static str>,
+    seed: u64,
+}
+
+impl Fishing {
+    pub(super) fn new(shell: &mut BevyRuntimeShell, visit: &mut Visit) -> Self {
+        derby::enter(shell.shell.session_mut().state_mut());
+        let rods = Rod::bag(shell);
+        let rod = rods.len().saturating_sub(1);
+        let class = rods.get(rod).map_or(0, |r| r.class);
+        let site = rods
+            .get(rod)
+            .ok_or("FIND A ROD FIRST")
+            .and_then(|r| r.water(shell))
+            .map(|w| w.habitat);
+        let state = shell.shell.session().state();
+        let seed = getrandom::u64().unwrap_or(state.frame_counter ^ u64::from(state.player_id));
+        for id in state.northstar.fishing.longest.keys() {
+            if shell
+                .runtime
+                .data()
+                .minnesota_dex_members()
+                .any(|name| name == id)
+            {
+                visit.art.load(&shell.asset_root, id, false);
+            }
+        }
+        Self {
+            rods,
+            rod,
+            class,
+            view: View::Tackle,
+            line: None,
+            card: ResultCard::default(),
+            tackle: 0,
+            record: 0,
+            site,
+            seed,
+        }
+    }
+
+    fn prepare(&mut self, shell: &BevyRuntimeShell, visit: &mut Visit) -> Action {
+        let Some(rod) = self.rods.get(self.rod) else {
+            return notice("NO ROD IN THE PACK", "VISIT A FISHING GURU");
+        };
+        let water = match rod.water(shell) {
+            Ok(water) => water,
+            Err(reason) => return notice(reason, "TRY A FISHING PIER"),
+        };
+        let tackle = Tackle::ALL[self.tackle];
+        let state = shell.shell.session().state();
+        if state.northstar.fishing.landed < tackle.needed() {
+            return notice(
+                "TACKLE LOCKED",
+                format!("LAND {} TO UNLOCK", tackle.needed()),
+            );
+        }
+        if tackle == Tackle::Berry
+            && !shell
+                .runtime
+                .data()
+                .item("BERRY")
+                .is_ok_and(|item| state.bag.has_item(item))
+        {
+            return notice("NEED ONE BERRY", "TRY THE SPOON");
+        }
+        water.load(shell, visit);
+        self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+        self.line = Some(Line::new(
+            &water,
+            rod.class,
+            tackle,
+            visit.sky.weather,
+            self.seed,
+        ));
+        self.class = rod.class;
+        self.view = View::Fishing;
+        Action::Cue("SFX_ENTER_MENU")
+    }
+
+    fn resolve(&mut self, shell: &mut BevyRuntimeShell, event: Event) -> Action {
+        let state = shell.shell.session_mut().state_mut();
+        match event {
+            Event::Quiet => Action::Stay,
+            Event::Cast => Action::Cue("SFX_JUMP_OVER_LEDGE"),
+            Event::Splash => Action::Cue("SFX_BUBBLEBEAM"),
+            Event::Nibble => Action::Cue("SFX_READ_TEXT_2"),
+            Event::Strike => Action::Cue("SFX_HIT_END_OF_EXP_BAR"),
+            Event::Hook | Event::Pull => Action::Cue("SFX_POKEBALLS_PLACED_ON_TABLE"),
+            Event::Spook(_) => {
+                let fishing = &mut state.northstar.fishing;
+                fishing.missed = fishing.missed.saturating_add(1);
+                Action::Cue("SFX_QUIT_SLOTS")
+            }
+            Event::Land => {
+                derby::enter(state);
+                let line = self.line.as_ref().expect("landed line");
+                self.card = derby::register(&mut state.northstar.fishing, line);
+                self.record = state
+                    .northstar
+                    .fishing
+                    .longest
+                    .keys()
+                    .position(|name| name == &line.catch().name)
+                    .unwrap_or(0);
+                Action::Cue("SFX_GET_COIN_FROM_SLOTS")
+            }
+        }
+    }
+
+    fn step(&mut self, shell: &mut BevyRuntimeShell, ticks: usize) -> Action {
+        let Some(line) = &mut self.line else {
+            return Action::Stay;
+        };
+        let event = line.tick(ticks);
+        if line.shadow && line.total >= 68 {
+            shell
+                .shell
+                .session_mut()
+                .state_mut()
+                .northstar
+                .fishing
+                .saw_current = true;
+        }
+        self.resolve(shell, event)
+    }
+
+    fn handle_rod(
+        &mut self,
+        shell: &mut BevyRuntimeShell,
+        visit: &mut Visit,
+        button: GameButton,
+    ) -> Result<Action> {
+        use GameButton::{A, B, Start};
+
+        let line = self.line.as_mut().expect("rod control requires an outing");
+        match line.stage {
+            Stage::Landed if button == A => {
+                let rod = &self.rods[self.rod];
+                let slot = line.catch();
+                if !rod.water(shell).is_ok_and(|water| water.still_here(slot)) {
+                    self.line = None;
+                    self.view = View::Tackle;
+                    return Ok(notice("THE SCHOOL MOVED", "RECORD KEPT"));
+                }
+                land_visible_angler_catch(shell, &rod.item, slot.roll)?;
+                return Ok(Action::Field);
+            }
+            Stage::Landed | Stage::Lost(_) => {
+                if matches!(button, A | B) {
+                    self.line = None;
+                    self.view = View::Tackle;
+                    if button == A {
+                        return Ok(self.prepare(shell, visit));
+                    }
+                }
+                return Ok(Action::Stay);
+            }
+            Stage::Aim if button == B => {
+                self.line = None;
+                self.view = View::Tackle;
+                return Ok(Action::Stay);
+            }
+            Stage::Aim if button == A && !line.paused && line.tackle == Tackle::Berry => {
+                let item = shell.runtime.data().item("BERRY")?;
+                let state = shell.shell.session_mut().state_mut();
+                if !state.bag.remove_item(item, 1).map_err(anyhow::Error::msg)? {
+                    self.line = None;
+                    self.view = View::Tackle;
+                    return Ok(notice("NEED ONE BERRY", "TRY THE SPOON"));
+                }
+            }
+            _ => {}
+        }
+        let event = line.rod(button);
+        if event != Event::Quiet
+            && !(visit.text && matches!(event, Event::Pull | Event::Hook | Event::Cast))
+        {
+            return Ok(self.resolve(shell, event));
+        }
+        // Select waits exactly one decision. A draw or a browser refresh cannot
+        // advance a text player's line, and strike windows stop at their edge.
+        if visit.text && button != Start && !line.paused {
+            let resulting = self.step(shell, 10);
+            if matches!(resulting, Action::Stay) && event != Event::Quiet {
+                return Ok(self.resolve(shell, event));
+            }
+            return Ok(resulting);
+        }
+        Ok(Action::Stay)
+    }
+}
+
+impl Page for Fishing {
+    fn input(
+        &mut self,
+        shell: &mut BevyRuntimeShell,
+        visit: &mut Visit,
+        button: GameButton,
+    ) -> Result<Action> {
+        use GameButton::{A, B, Down, Left, Right, Select, Start, Up};
+
+        match self.view {
+            View::Fishing => return self.handle_rod(shell, visit, button),
+            View::Tackle => match button {
+                B => return Ok(Action::Back),
+                A => return Ok(self.prepare(shell, visit)),
+                Start => self.view = View::Derby,
+                Select => self.view = View::Log,
+                Left | Right => {
+                    self.rod = cycle(self.rod, self.rods.len(), button == Left);
+                    if let Some(rod) = self.rods.get(self.rod) {
+                        self.class = rod.class;
+                        self.site = rod.water(shell).map(|w| w.habitat);
+                    }
+                }
+                Up | Down => self.tackle = cycle(self.tackle, Tackle::ALL.len(), button == Up),
+            },
+            View::Log => match button {
+                B => self.view = View::Tackle,
+                A | Select => self.view = View::Guide(0),
+                Start => self.view = View::Derby,
+                _ => {
+                    let count = shell
+                        .shell
+                        .session()
+                        .state()
+                        .northstar
+                        .fishing
+                        .longest
+                        .len();
+                    self.record = cycle(self.record, count, matches!(button, Left | Up));
+                }
+            },
+            View::Guide(page) => match button {
+                B | Select => self.view = View::Tackle,
+                _ => self.view = View::Guide(cycle(page, 4, matches!(button, Up | Left))),
+            },
+            View::Derby => match button {
+                B | Start => self.view = View::Tackle,
+                Select => self.view = View::Log,
+                A => {
+                    let state = shell.shell.session_mut().state_mut();
+                    let (top, bottom) = derby::claim(shell.runtime.data(), state);
+                    return Ok(notice(top, bottom));
+                }
+                _ => self.class = cycle(self.class, 3, matches!(button, Left | Up)),
+            },
+        }
+        Ok(Action::Stay)
+    }
+
+    fn tick(
+        &mut self,
+        shell: &mut BevyRuntimeShell,
+        visit: &mut Visit,
+        ticks: usize,
+    ) -> Result<Action> {
+        if visit.text || !matches!(self.view, View::Fishing) {
+            return Ok(Action::Stay);
+        }
+        Ok(self.step(shell, ticks))
+    }
+
+    fn draw(&self, c: &mut Canvas, shell: &BevyRuntimeShell, visit: &Visit) {
+        display::draw(c, shell, visit, self);
+    }
+}

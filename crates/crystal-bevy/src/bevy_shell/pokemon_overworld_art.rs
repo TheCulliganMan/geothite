@@ -153,6 +153,13 @@ pub(super) fn read_source(assets: &AssetRoot, sprite_id: &str) -> Result<Option<
     Ok(read_bank(assets, sprite_id)?.map(|(source, _)| source))
 }
 
+/// Full walk sheet for off-map scenes. Load once when the scene opens.
+pub(super) fn walker(assets: &AssetRoot, species: &str, shiny: bool) -> Option<RgbaImage> {
+    let normal = sprite_id_if_present(assets, species)?;
+    let id = if shiny { shiny_variant(&normal)? } else { normal };
+    read_source(assets, &id).ok().flatten()
+}
+
 // Only the original regional artwork can be reframed. Custom packs own
 // their transparent margins and animation registration.
 fn read_bank(assets: &AssetRoot, sprite_id: &str) -> Result<Option<(RgbaImage, bool)>> {

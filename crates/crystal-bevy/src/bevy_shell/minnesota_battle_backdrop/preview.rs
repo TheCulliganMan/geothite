@@ -1,0 +1,151 @@
+//! Offscreen art fixtures. These never install a gameplay session, consume
+//! RNG or touch party saves. The caller supplies the real pack portraits.
+use crystal_core::battle::damage::Weather;
+use crystal_core::northstar::weather::{Region, Season, Sky, Weather as Front};
+use crystal_core::world::encounters::TimeOfDay;
+use image::{RgbaImage, imageops};
+
+use super::duel::{Duel, Entrance};
+use super::spotlight::Strike;
+use super::stage::Setting;
+use super::{Landscape, Scene, Shore};
+use crate::bevy_shell::northstar_battle_motion::Element;
+use crate::bevy_shell::{SOURCE_TILE_SIZE, TILE_SIZE, battle_sliding_intro_offsets};
+
+/// The native 160×144 scenic layer. Frame numbers are in 60 Hz script ticks.
+pub(in crate::bevy_shell) fn capture(name: &str, frame: u32) -> Vec<u8> {
+    let mut s = Scene::new(((u64::from(frame) * 5 / 24) % 72_000) as i32);
+    let setting = match name {
+        "mill-vs" => Setting::Hall("MnMinneapolisGym".into()),
+        "crown-result" => Setting::Hall("MnLeagueChampion".into()),
+        map if map.starts_with("Mn") => Setting::Hall(map.into()),
+        _ => {
+            let (landscape, period, near) = match name {
+                "shower" => (Landscape::Harbor, TimeOfDay::Day, Shore::Rock),
+                "dusk" => (Landscape::Superior, TimeOfDay::Night, Shore::Rock),
+                "kettle" => (Landscape::Kettle, TimeOfDay::Morning, Shore::Rock),
+                "rimebrand" => (Landscape::Pines, TimeOfDay::Night, Shore::Snow),
+                _ => (Landscape::Marais, TimeOfDay::Morning, Shore::Grass),
+            };
+            Setting::Outdoor {
+                landscape,
+                period,
+                sky: Sky {
+                    region: Region::Superior,
+                    season: if near == Shore::Snow {
+                        Season::Winter
+                    } else {
+                        Season::Summer
+                    },
+                    weather: if name == "dusk" {
+                        Front::Aurora
+                    } else {
+                        Front::Fair
+                    },
+                    hour: if period == TimeOfDay::Night { 22 } else { 8 },
+                    depth: u8::from(near == Shore::Snow),
+                },
+                snowy: near == Shore::Snow,
+                rain: false,
+                near,
+                far: near,
+            }
+        }
+    };
+    let weather = if name == "shower" {
+        Weather::Rain
+    } else {
+        Weather::None
+    };
+    setting.draw(&mut s, false, weather);
+    match name {
+        "mill-vs" => {
+            let duel = Duel::new("MN_LEADER_AVRIN", "MN_GYM_3_MASTER", "AVRIN", "NOVA");
+            let cue = if frame < 73 {
+                Entrance::Slide(frame as u8)
+            } else {
+                Entrance::FaceOff
+            };
+            duel.paint(&mut s, cue);
+        }
+        "crown-result" => {
+            let duel = Duel::new("CHAMPION", "MN_CHAMPION", "CASEY", "NOVA");
+            duel.paint(
+                &mut s,
+                Entrance::Return {
+                    frame: frame.min(64) as u8,
+                    won: true,
+                    still: false,
+                },
+            );
+        }
+        "pole-star" | "rimebrand" | "wave" => {
+            let (id, element, contact, length) = match name {
+                "pole-star" => ("POLE_STAR", Element::Electric, 36, 68),
+                "rimebrand" => ("RIMEBRAND", Element::Fire, 59, 83),
+                _ => ("PADDLE_SWEEP", Element::Water, 44, 76),
+            };
+            let cel = (frame % 120) as u16;
+            if cel + 1 < length {
+                Strike::fixture(id, element, cel, contact, length).paint(&mut s);
+            }
+        }
+        _ => {}
+    }
+    s.0.into_flattened()
+}
+
+/// Layer the two supplied portrait banks in their production positions. This
+/// shows the portrait and scenery pass only, without VM objects or text.
+pub(in crate::bevy_shell) fn with_portraits(
+    name: &str,
+    frame: u32,
+    back: &RgbaImage,
+    front: &RgbaImage,
+) -> RgbaImage {
+    let mut out = RgbaImage::from_raw(160, 144, capture(name, frame)).expect("battle LCD size");
+    if name == "mill-vs" && frame < 73 {
+        let (left, right) = battle_sliding_intro_offsets(frame as u8);
+        let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
+        for (pic, x, y) in [
+            (back, 16.0 + left / scale, 48),
+            (front, 96.0 + right / scale, 0),
+        ] {
+            let mut silhouette = pic.clone();
+            for pixel in silhouette.pixels_mut() {
+                pixel.0[..3].fill(0);
+            }
+            imageops::overlay(&mut out, &silhouette, x.round() as i64, y);
+        }
+    } else {
+        let column = if name == "crown-result" {
+            20 - frame.min(24) / 3
+        } else {
+            12
+        };
+        imageops::overlay(&mut out, front, i64::from(column) * 8, 0);
+        imageops::overlay(&mut out, back, 16, 48);
+    }
+    out
+}
+
+#[test]
+fn portrait_cues_reveal_the_field_and_leave_transparent_bank_pixels_intact() {
+    let back = RgbaImage::new(48, 48);
+    let front = RgbaImage::new(56, 56);
+    for name in [
+        "mill-vs",
+        "crown-result",
+        "rimebrand",
+        "wave",
+        "pole-star",
+        "kettle",
+        "shower",
+    ] {
+        for t in [0, 14, 38, 61, 72, 100] {
+            let image = super::with_portraits(name, t, &back, &front);
+            assert_eq!(image.as_raw(), &super::capture(name, t));
+            assert!(image.pixels().all(|p| p.0[3] == 255));
+        }
+    }
+}

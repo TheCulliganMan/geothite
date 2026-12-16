@@ -91,6 +91,47 @@ fn violet_seats_open_the_matching_midway_cabinet_without_betting() {
 
 #[test]
 #[ignore = "requires CRYSTAL_INTERIOR_PACK with the Minnesota Game Corner"]
+fn prize_desk_claims_once_and_respects_cancellation_and_party_capacity() {
+    let mut c = ready((5, 11));
+    let state = c.shell.shell.session_mut().state_mut();
+    state.northstar.arcade.medals = 3;
+    state.northstar.arcade.reserve = 100;
+    for button in [Right, A, Start, Right, A, A] {
+        c.press(button).expect("enter and claim");
+    }
+    assert_eq!(read(&mut c, "game_corner").0, 120);
+    for button in [Right, Right, Right, A, B] {
+        c.press(button).expect("cancel Crispip");
+    }
+    assert_eq!(read(&mut c, "game_corner").0, 120);
+    let state = c.shell.shell.session_mut().state_mut();
+    let old_party = state.storage.party.clone();
+    state.storage.party.pokemon.fill(Some(
+        c.shell.runtime.data().create_pokemon("BIRCHIT", 20, Default::default()).expect("fixture"),
+    ));
+    state.sync_party_from_storage();
+    for button in [A, A] {
+        c.press(button).expect("try a full team");
+    }
+    let (coins, screen) = read(&mut c, "game_corner");
+    assert_eq!(coins, 120);
+    assert!(screen.contains("PARTY FULL"));
+    let state = c.shell.shell.session_mut().state_mut();
+    state.storage.party = old_party;
+    state.sync_party_from_storage();
+    for button in [A, A, A] {
+        c.press(button).expect("redeem once");
+    }
+    let (coins, screen) = read(&mut c, "game_corner");
+    assert_eq!(coins, 55);
+    assert!(screen.contains("ALREADY JOINED"));
+    let state = c.shell.shell.session().state();
+    assert_eq!(state.northstar.arcade.redeemed, 1);
+    assert!(state.storage.party.pokemon.iter().flatten().any(|p| p.nickname == "POPCORN"));
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK with the Minnesota Game Corner"]
 fn pinball_pause_stops_the_ball_and_cash_out_closes_the_wager() {
     let mut c = ready((5, 11));
     for key in [Right, A, A, A, Start] {

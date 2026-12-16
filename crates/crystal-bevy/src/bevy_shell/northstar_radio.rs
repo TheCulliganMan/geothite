@@ -2,6 +2,7 @@
 //! never advances the clock, consumes randomness or changes a quest.
 #[path = "northstar_radio_sightings.rs"]
 mod sightings;
+pub(super) use sightings::local_road;
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;

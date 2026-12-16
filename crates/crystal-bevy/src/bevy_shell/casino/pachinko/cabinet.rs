@@ -130,7 +130,7 @@ fn meters(lcd: &mut Screen, game: &Game, lit: u8, time: usize, jackpot: bool) {
         lcd.rect(x, 44, 8, 1, COPPER);
         lcd.rect(x + 2, 44, 4, 1, GOLD);
     }
-    label(lcd, 135, 41, "+3", if jackpot { WHITE } else { GOLD });
+    label(lcd, 135, 41, &format!("+{}", super::BONUS), if jackpot { WHITE } else { GOLD });
     let aim = game.aim_label();
     label(lcd, 141 - aim.len() * 3, 66, &aim, WHITE);
     for row in 0..3 {
@@ -168,7 +168,8 @@ fn gates(lcd: &mut Screen, landed: Option<usize>, time: usize) {
         let (name, ink, field) = match amount {
             0 => ("X", [232, 118, 140], BLACK),
             1 => ("1", MINT, TEAL),
-            _ => ("3", GOLD, WINE),
+            2 => ("2", MINT, ENAMEL),
+            _ => ("5", GOLD, WINE),
         };
         let winner = landed == Some(i) && (time / 4).is_multiple_of(2);
         lcd.rect(x, 99, 12, 17, BLACK);

@@ -1,0 +1,340 @@
+//! Minnesota field activities share the native pause menu, input dispatch,
+//! light, weather and artwork. A page owns input until it explicitly returns.
+pub(super) mod angling;
+mod cabin;
+mod camera;
+pub(super) mod camp;
+mod canvas;
+mod city;
+mod nursery;
+#[cfg(test)]
+pub(super) mod previews;
+mod scenery;
+mod trailhead;
+
+pub(super) use city::street_shift;
+
+use anyhow::Result;
+use crystal_core::input::GameButton;
+use crystal_core::northstar::weather::Sky;
+
+use super::{
+    BevyRuntimeShell, mark_runtime_presentation_dirty, mark_runtime_snapshot_dirty,
+    northstar_field_audio, northstar_frontier, northstar_opening, trim_event_log,
+};
+use canvas::{Art, Canvas, GOLD, NIGHT, PAPER};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Destination {
+    Camp,
+    Partners,
+    Angling,
+    Camera,
+    Cabin,
+    Nursery,
+    City,
+    Frontier,
+    Forecast,
+}
+
+impl Destination {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Camp => "Camp",
+            Self::Partners => "Partners",
+            Self::Angling => "Fishing",
+            Self::Camera => "Camera",
+            Self::Cabin => "Cabin",
+            Self::Nursery => "Nursery",
+            Self::City => "Towns",
+            Self::Frontier => "Frontier",
+            Self::Forecast => "Forecast",
+        }
+    }
+}
+
+enum Action {
+    Stay,
+    Cue(&'static str),
+    Notice(String, String),
+    Go(Destination),
+    Back,
+    Field,
+}
+
+fn notice(top: impl Into<String>, bottom: impl Into<String>) -> Action {
+    Action::Notice(top.into(), bottom.into())
+}
+
+fn cycle(i: usize, n: usize, backwards: bool) -> usize {
+    if n == 0 {
+        0
+    } else if backwards {
+        (i + n - 1) % n
+    } else {
+        (i + 1) % n
+    }
+}
+
+/// The page borrows the authoritative session for every operation. In
+/// particular the album, shop and camp never maintain separate wallets.
+trait Page: Send + Sync {
+    fn input(
+        &mut self,
+        shell: &mut BevyRuntimeShell,
+        visit: &mut Visit,
+        button: GameButton,
+    ) -> Result<Action>;
+    fn draw(&self, c: &mut Canvas, shell: &BevyRuntimeShell, visit: &Visit);
+    fn tick(
+        &mut self,
+        _shell: &mut BevyRuntimeShell,
+        _visit: &mut Visit,
+        _ticks: usize,
+    ) -> Result<Action> {
+        Ok(Action::Stay)
+    }
+}
+
+struct Visit {
+    art: Art,
+    sky: Sky,
+    map: String,
+    clock: u32,
+    reduced: bool,
+    text: bool,
+    partner: usize,
+    visitor: Option<String>,
+}
+
+impl Visit {
+    fn new(shell: &BevyRuntimeShell) -> Self {
+        let state = shell.shell.session().state();
+        let mut art = Art::default();
+        for mon in state.storage.party.pokemon.iter().flatten() {
+            art.load_mon(&shell.asset_root, mon);
+        }
+        let map = shell.shell.current_map_name().to_string();
+        let sky = Sky::at(&state.time, &map);
+        let partner = state
+            .storage
+            .party
+            .pokemon
+            .iter()
+            .position(|m| m.as_ref().is_some_and(|m| !m.is_egg))
+            .unwrap_or(0);
+        let visitor = local_visitor(shell, &map, sky);
+        if let Some(species) = &visitor {
+            art.load(&shell.asset_root, species, false);
+        }
+        Self {
+            art,
+            sky,
+            map,
+            clock: 0,
+            reduced: northstar_opening::prefers_reduced_motion(),
+            text: false,
+            partner,
+            visitor,
+        }
+    }
+
+    fn time(&self) -> i32 {
+        if self.reduced {
+            0
+        } else {
+            (self.clock % 65536) as i32
+        }
+    }
+}
+
+// Only ordinary local encounters are eligible to wander into camp. This
+// never reveals a static encounter, registers a sighting, or advances RNG.
+fn local_visitor(shell: &BevyRuntimeShell, map: &str, sky: Sky) -> Option<String> {
+    let s = shell.shell.snapshot().ok()?;
+    let road = super::northstar_radio::local_road(map)?;
+    let wild = s
+        .encounters
+        .wild
+        .get(map)
+        .filter(|w| w.grass.is_some())
+        .or_else(|| s.encounters.wild.get(&format!("MnR{road:02}C00R00")))?;
+    let slots = wild.grass.as_ref()?.slots(s.progression.time.time_of_day);
+    let candidates = slots
+        .iter()
+        .filter(|slot| {
+            s.pokemon
+                .iter()
+                .any(|p| p.species_id == slot.species && p.minnesota_dex_number.is_some())
+        })
+        .collect::<Vec<_>>();
+    let index = crystal_core::northstar::day(&s.progression.time) as usize
+        + sky.weather as usize
+        + usize::from(sky.hour / 3);
+    candidates
+        .get(index % candidates.len().max(1))
+        .map(|slot| slot.species.clone())
+}
+
+pub(super) struct Session {
+    visit: Visit,
+    chosen: Destination,
+    page: Option<Box<dyn Page>>,
+    message: Option<(String, String)>,
+}
+
+pub(super) fn active(shell: &BevyRuntimeShell) -> bool {
+    shell.outings.is_some() || northstar_frontier::active(shell)
+}
+
+pub(super) fn text_turn(shell: &mut BevyRuntimeShell) {
+    if let Some(s) = &mut shell.outings {
+        s.visit.text = true;
+    }
+}
+
+pub(super) fn open(shell: &mut BevyRuntimeShell) -> Result<()> {
+    shell.shell.session_mut().state_mut().apply_joypad_mask(0)?;
+    shell.outings = Some(Session {
+        visit: Visit::new(shell),
+        chosen: Destination::Camp,
+        page: None,
+        message: None,
+    });
+    mark_runtime_snapshot_dirty(shell);
+    Ok(())
+}
+
+impl Session {
+    fn show(&self, shell: &BevyRuntimeShell, paint: bool) -> Canvas {
+        let mut c = Canvas::new(paint);
+        if let Some(page) = &self.page {
+            page.draw(&mut c, shell, &self.visit);
+        } else {
+            trailhead::draw(&mut c, self.chosen, &self.visit);
+        }
+        if let Some((a, b)) = &self.message {
+            c.frame(1, 101, 158, 29, GOLD, NIGHT);
+            c.center(107, a, GOLD);
+            c.center(118, b, PAPER);
+            c.footer("A OR B   CONTINUE");
+        }
+        c
+    }
+
+    fn enter(&mut self, shell: &mut BevyRuntimeShell, dest: Destination) -> Result<()> {
+        self.chosen = dest;
+        self.page = Some(match dest {
+            Destination::Camp | Destination::Partners => Box::new(camp::Camp::new(
+                shell,
+                &mut self.visit,
+                dest == Destination::Partners,
+            )),
+            Destination::Camera => Box::new(camera::Camera::new(shell, &mut self.visit)),
+            Destination::Angling => Box::new(angling::Fishing::new(shell, &mut self.visit)),
+            Destination::Cabin => Box::new(cabin::Cabin::new(shell, &mut self.visit)),
+            Destination::Nursery => Box::new(nursery::Nursery::new(shell, &mut self.visit)),
+            Destination::City => Box::new(city::Town::new(shell, &mut self.visit)),
+            Destination::Forecast => Box::new(trailhead::Forecast::default()),
+            Destination::Frontier => return northstar_frontier::open(shell),
+        });
+        Ok(())
+    }
+
+    fn finish(mut self, shell: &mut BevyRuntimeShell, action: Action, button: bool) -> Result<()> {
+        let mut keep = true;
+        let cue = match action {
+            Action::Field => {
+                keep = false;
+                None
+            }
+            Action::Back => {
+                keep = self.page.take().is_some();
+                Some("SFX_READ_TEXT_2")
+            }
+            Action::Stay => button.then_some("SFX_SWITCH_POCKETS"),
+            Action::Cue(id) => Some(id),
+            Action::Go(dest) => {
+                self.enter(shell, dest)?;
+                keep = dest != Destination::Frontier;
+                Some("SFX_ENTER_MENU")
+            }
+            Action::Notice(a, b) => {
+                self.message = Some((a, b));
+                Some("SFX_READ_TEXT")
+            }
+        };
+        if keep {
+            shell.outings = Some(self);
+        }
+        if button || cue.is_some() || !keep {
+            mark_runtime_snapshot_dirty(shell);
+        }
+        if let Some(id) = cue {
+            northstar_field_audio::play(shell, id)?;
+            trim_event_log(&mut shell.last_audio_events);
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn press(shell: &mut BevyRuntimeShell, button: GameButton) -> Result<()> {
+    let Some(mut s) = shell.outings.take() else {
+        return northstar_frontier::press(shell, button);
+    };
+    let action = if s.message.is_some() {
+        if matches!(button, GameButton::A | GameButton::B | GameButton::Start) {
+            s.message = None;
+        }
+        Action::Stay
+    } else if let Some(page) = &mut s.page {
+        page.input(shell, &mut s.visit, button)?
+    } else {
+        trailhead::input(&mut s.chosen, button)
+    };
+    s.finish(shell, action, true)
+}
+
+pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: usize) -> Result<()> {
+    if ticks == 0 {
+        return Ok(());
+    }
+    let Some(mut s) = shell.outings.take() else {
+        if northstar_frontier::active(shell) && !northstar_opening::prefers_reduced_motion() {
+            mark_runtime_presentation_dirty(shell);
+        }
+        return Ok(());
+    };
+    if s.message.is_some() {
+        shell.outings = Some(s);
+        return Ok(());
+    }
+    let before = s.visit.clock;
+    let dt = ticks.min(15);
+    s.visit.clock = s.visit.clock.wrapping_add(dt as u32);
+    let action = if let Some(page) = &mut s.page {
+        page.tick(shell, &mut s.visit, dt)?
+    } else {
+        Action::Stay
+    };
+    if before / 3 != s.visit.clock / 3 && (!s.visit.reduced || s.page.is_some()) {
+        mark_runtime_presentation_dirty(shell);
+    }
+    s.finish(shell, action, false)
+}
+
+pub(super) fn render(shell: &BevyRuntimeShell) -> Option<Vec<u8>> {
+    if let Some(s) = &shell.outings {
+        Some(s.show(shell, true).0.pixels())
+    } else {
+        northstar_frontier::render(shell)
+    }
+}
+
+pub(super) fn lines(shell: &BevyRuntimeShell) -> Option<(&'static str, String)> {
+    if let Some(s) = &shell.outings {
+        Some(("outings", s.show(shell, false).0.labels.join("\n")))
+    } else {
+        northstar_frontier::lines(shell)
+    }
+}

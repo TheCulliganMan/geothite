@@ -1945,10 +1945,11 @@ impl GameDataSet {
             RuntimeMutationCommand::UseBagFishingRodInField(command) => {
                 let mut next_state = state.clone();
                 let mut divider = ReplayDivider::new(command.divider_trace.samples.iter().copied());
-                let outcome = self.use_bag_fishing_rod_in_field_with_divider(
+                let outcome = self.resolve_bag_rod_with_divider(
                     &mut next_state,
                     session,
                     &command.item_id,
+                    command.landed_slot,
                     &mut divider,
                 )?;
                 require_consumed_divider_trace("use bag fishing rod", &divider)?;

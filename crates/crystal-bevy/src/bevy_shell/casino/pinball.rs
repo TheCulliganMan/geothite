@@ -1,7 +1,7 @@
 //! North Star Pinball. A single wager covers all three balls. Only a button
 //! that ends the game can transfer the score into the Coin Case.
 
-mod creatures;
+pub(super) mod creatures;
 mod field;
 mod lights;
 mod missions;
@@ -11,7 +11,7 @@ mod tests;
 use crystal_core::input::GameButton;
 use crystal_core::systems::special_routines::GAME_CORNER_MAX_COINS;
 
-use super::{Cue, Wallet};
+use super::{Cue, Wallet, club};
 use field::Ball;
 pub(super) use missions::Book;
 use missions::{Bonus, Hunt};
@@ -19,8 +19,8 @@ use missions::{Bonus, Hunt};
 pub(super) use tests::previews;
 
 const BALLS: u8 = 3;
-const POINTS_PER_COIN: u32 = 500;
-const PRIZE_LIMIT: u16 = 20;
+const POINTS_PER_COIN: u32 = 50;
+const PRIZE_LIMIT: u16 = 200;
 const AURORA: u16 = 600;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -79,8 +79,8 @@ impl Game {
         }
     }
 
-    pub(super) fn with_book(book: Book) -> Self {
-        Self { book, ..Self::new() }
+    pub(super) fn with_book(book: Book, table: usize) -> Self {
+        Self { book, table, ..Self::new() }
     }
 
     fn add_points(&mut self, points: u32) {
@@ -103,7 +103,14 @@ impl Game {
 
     fn collect(&mut self, wallet: &mut Wallet<'_>) {
         let paid = wallet.pay(self.due(wallet.coins()));
-        *self = Self { table: self.table, ..Self::with_book(self.book) };
+        if self.score != 0 {
+            wallet.receipt.pin = Some(club::Run {
+                book: self.book,
+                table: self.table,
+                score: self.score,
+            });
+        }
+        *self = Self::with_book(self.book, self.table);
         self.paid = Some(paid);
         self.cue = Some(if paid == 0 { Cue::Stop } else { Cue::Win });
     }
@@ -301,7 +308,7 @@ impl Game {
         }
         let due = self.due(coins);
         let mut text = format!(
-            "PINBALL  COINS {coins}\nBALL {}/3  SCORE {}\nPRIZE +{due}  500 PTS/COIN\n{}  {}\n",
+            "PINBALL  COINS {coins}\nBALL {}/3  SCORE {}\nPRIZE +{due}  50 PTS/COIN\n{}  {}\n",
             self.number, self.score, self.title(), creatures::NAMES[self.species()]
         );
         if let Some(stage) = self.bonus {
@@ -326,7 +333,7 @@ impl Game {
             }
         }
         if self.paused {
-            text.push_str("PAUSED  3 STARS = 2X\nMAX 20 COINS\nA RESUME  B CASH OUT");
+            text.push_str("PAUSED  3 STARS = 2X\nMAX 200 COINS\n7500 CLUB JACKPOT\nA RESUME  B CASH OUT");
             return text;
         }
         match self.phase {

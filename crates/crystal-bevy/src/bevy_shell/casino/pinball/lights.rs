@@ -519,7 +519,7 @@ impl Game {
                 "PAUSE",
                 &[
                     help[0], help[1], help[2], "B LEFT  A RIGHT", "DOWN BOTH", "SELECT PIN BOOK",
-                    "500 PER COIN", &format!("CASH OUT +{due}"),
+                    "50 PER COIN", &format!("CASH OUT +{due}"),
                 ],
             );
             "A RESUME  B CASH OUT"

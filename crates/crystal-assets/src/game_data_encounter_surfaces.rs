@@ -25,6 +25,35 @@ pub(crate) fn for_surface(
     (!absent).then_some(data)
 }
 
+/// A favorable forecast moves one of the middle grass slots up to the second
+/// most common slot. Never alter the species pool, its levels, the rare tail,
+/// the water table, the encounter roll, or the number of random draws.
+pub(crate) fn seasonal(
+    data: &WildEncounterData,
+    map: &str,
+    time: &crystal_core::systems::time::TimeState,
+    species: &std::collections::BTreeMap<String,crystal_core::models::pokemon::PokemonSpecies>,
+) -> Option<WildEncounterData> {
+    use crystal_core::northstar::weather::Sky;
+    use crystal_core::world::encounters::TimeOfDay;
+    let types = Sky::at(time,map).active_types();
+    let slots=data.grass.as_ref()?.slots(time.time_of_day);
+    let active=|index:usize| slots.get(index)
+        .and_then(|s|species.get(&s.species))
+        .is_some_and(|p| types.contains(&p.type1.as_str()) || types.contains(&p.type2.as_str()));
+    if slots.len()<5 || active(1) {return None;}
+    let source=(2..5).find(|&i|active(i))?;
+    let mut adjusted=data.clone();
+    let grass=adjusted.grass.as_mut()?;
+    let table=match time.time_of_day {
+        TimeOfDay::Morning=>&mut grass.morning,
+        TimeOfDay::Day=>&mut grass.day,
+        TimeOfDay::Night=>&mut grass.night,
+    };
+    table.swap(1,source);
+    Some(adjusted)
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;

@@ -7,9 +7,10 @@ mod tables;
 use std::fmt::Write as _;
 
 use crystal_core::input::GameButton;
+use crystal_core::northstar::arcade::ArcadeRecords;
 
 use super::super::northstar_lcd::{CREAM, GOLD, MINT, NIGHT};
-use super::{Ink, Screen, center, label};
+use super::{Ink, Screen, center, club, label};
 
 const INK: Ink = [24, 16, 42];
 const RUBY: Ink = [199, 44, 68];
@@ -84,7 +85,7 @@ impl Cabinet {
         Floor::ALL[self.position().0 / 2]
     }
 
-    fn name(self) -> &'static str {
+    pub(super) fn name(self) -> &'static str {
         match self {
             Self::Slots => "SLOTS",
             Self::Blackjack => "BLACKJACK",
@@ -159,6 +160,14 @@ impl Lobby {
         self.rules
     }
 
+    pub(super) fn opens_club(&self, button: GameButton) -> bool {
+        if self.rules {
+            button == GameButton::Right
+        } else {
+            button == GameButton::Start && self.choice.floor() != Floor::Midway
+        }
+    }
+
     pub(super) fn navigate(&mut self, button: GameButton) {
         use GameButton::{Down, Left, Right, Select, Up};
 
@@ -204,7 +213,12 @@ impl Lobby {
         }
     }
 
-    pub(super) fn lines(&self, coins: u16) -> String {
+    pub(super) fn lines(
+        &self,
+        coins: u16,
+        records: &ArcadeRecords,
+        notice: Option<club::Notice>,
+    ) -> String {
         if self.rules {
             return format!(
                 "{} RULES\n{}\n{}",
@@ -223,8 +237,20 @@ impl Lobby {
             }
         }
         if self.choice.floor() == Floor::Midway {
-            text.push_str("START RULES\n");
+            text.push_str("START RULES  RIGHT PRIZES\n");
+        } else {
+            text.push_str("START PRIZE CLUB\n");
         }
+        if let Some(news) = notice {
+            writeln!(text, "{} +{}", news.headline(), news.award).expect("writing to String");
+        }
+        writeln!(
+            text,
+            "JACKPOT {}  CLAIM {}",
+            club::pot(records),
+            records.reserve
+        )
+        .expect("writing to String");
         format!(
             "{text}{}\nSELECT TO {}\n{}",
             self.choice.guide(),
@@ -233,7 +259,12 @@ impl Lobby {
         )
     }
 
-    pub(super) fn render(&self, coins: u16) -> Vec<u8> {
+    pub(super) fn render(
+        &self,
+        coins: u16,
+        records: &ArcadeRecords,
+        notice: Option<club::Notice>,
+    ) -> Vec<u8> {
         let mut lcd = Screen::new(true);
         let floor = self.choice.floor();
         let phase = self.frame / 4;
@@ -259,8 +290,15 @@ impl Lobby {
             }
         }
         let min = self.choice.minimum();
+        let prompt = if let Some(news) = notice {
+            format!("{} +{} START CLUB", news.headline(), news.award)
+        } else if records.reserve > 0 {
+            format!("START CLUB  CLAIM {}", records.reserve.min(999_999))
+        } else {
+            self.prompt(coins).to_string()
+        };
         if floor == Floor::Midway {
-            midway::controls(&mut lcd, coins, min, self.prompt(coins));
+            midway::controls(&mut lcd, coins, min, &prompt);
             return lcd.pixels();
         }
         lcd.rect(0, 108, 160, 36, INK);
@@ -273,10 +311,9 @@ impl Lobby {
             &format!("MIN BET {min}"),
             if coins < min { RUBY } else { CREAM },
         );
-        center(&mut lcd, 123, self.prompt(coins), CREAM);
+        center(&mut lcd, 123, &prompt, CREAM);
         lcd.rect(0, 132, 160, 12, NIGHT);
-        let footer = format!("SELECT → {}", self.next_floor().title());
-        center(&mut lcd, 134, &footer, accent);
+        center(&mut lcd, 134, "START PRIZES   SELECT NEXT", accent);
         lcd.pixels()
     }
 }

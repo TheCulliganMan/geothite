@@ -10,6 +10,7 @@ mod tests;
 use crystal_core::input::GameButton;
 use crystal_core::systems::special_routines::GAME_CORNER_MAX_COINS;
 
+use super::club::Combo;
 use super::trim::Finish;
 use super::{Cue, Wallet, center, label};
 use crate::bevy_shell::northstar_lcd::{CREAM, GOLD, Ink, MINT, NIGHT, Screen};
@@ -151,10 +152,18 @@ impl Game {
                     return;
                 }
                 self.end += GLOW;
+                if prize == 18 {
+                    wallet.receipt.combo = Some(Combo::ThreeLoobit);
+                }
                 prize
             }
             Reels::Cascade(cascade) => {
                 cascade.spin(wallet);
+                if cascade.matched(5) {
+                    wallet.receipt.combo = Some(Combo::PartyFive);
+                } else if cascade.matched(4) {
+                    wallet.receipt.combo = Some(Combo::PartyFour);
+                }
                 self.end = cascade.duration();
                 cascade.multiplier()
             }

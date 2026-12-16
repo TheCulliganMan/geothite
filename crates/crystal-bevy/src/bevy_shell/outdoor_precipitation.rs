@@ -5,6 +5,7 @@ use bevy::prelude::{
     Visibility, With, Without,
 };
 use crystal_core::battle::damage::Weather as BattleWeather;
+use crystal_core::northstar::weather::{Season, Sky, Weather as Front};
 use crystal_core::state::GameState;
 use crystal_runtime::RuntimeShellSnapshot;
 
@@ -197,6 +198,7 @@ pub(super) fn animate(
     // RTC updates retain the map snapshot. Read the live clock even while
     // standing still, without taking another snapshot or ticking the game.
     let mut weather = Weather::default();
+    let mut field_sky = None;
     if !view.rendered.title_active
         && shell.visible_battle_transition.is_none()
         && !super::retained_field_fullscreen_active(&shell)
@@ -207,6 +209,11 @@ pub(super) fn animate(
         && view.rendered.map_name.as_deref() == Some(&snapshot.overworld.map_name)
     {
         weather = scene_weather(snapshot, shell.shell.session().state());
+        if native && !battle && snapshot.overworld.map_name.starts_with("Mn")
+            && snapshot.maps.iter().find(|m|m.map_name==snapshot.overworld.map_name)
+                .is_some_and(|m|matches!(m.attributes.environment.as_deref(),Some("ROUTE" | "TOWN" | "FOREST"))) {
+            field_sky=Some(Sky::at(&shell.shell.session().state().time,&snapshot.overworld.map_name));
+        }
         if !native && !battle {
             // The modeled field already has world-space snow emitters.
             weather.snow = 0.0;
@@ -257,7 +264,36 @@ pub(super) fn animate(
         .and(view.rendered.map_name.as_deref());
     let world_motion = previous_scroll.downward_world_motion(map, camera_y, world_scale);
     *scroll_fall = (*scroll_fall + world_motion).rem_euclid(extent.y);
+    let still=super::northstar_opening::prefers_reduced_motion();
+    let seconds=if still {0.0}else{view.time.elapsed_secs()};
+    let aurora=field_sky.is_some_and(|s|s.weather==Front::Aurora);
+    let leaves=field_sky.is_some_and(|s|s.season==Season::Autumn);
     for (particle, mut transform, mut visibility, mut sprite) in &mut particles {
+        // Reuse the tops of the two particle pools. Set size and rotation on
+        // every change of role, including when the battle HUD takes over.
+        if aurora && particle.rain && particle.index<60 {
+            let u=particle.index as f32/59.0;
+            let crest=(u*10.+seconds*0.55).sin()+0.45*(u*18.-seconds*0.29).cos();
+            let h=extent.y*(0.14+0.05*crest);
+            let x=center.x+extent.x*(u-0.5);
+            *transform=Transform::from_xyz(x,center.y+extent.y*0.5-h*0.5,depth-0.1);
+            *visibility=Visibility::Visible;
+            sprite.custom_size=Some(Vec2::new(extent.x/58.0,h));
+            sprite.color=Color::srgba(0.31+0.12*crest,0.86,0.93,0.16+0.06*crest);
+            continue;
+        }
+        if leaves && !particle.rain && particle.index<16 && weather.snow==0.0 {
+            let phase=particle.index as f32*4.3+seconds*1.6;
+            let bounds=Vec2::new(extent.x,extent.y);
+            let at=center+position(particle.index,seconds*0.65,bounds,false,*scroll_fall)
+                + Vec2::new(phase.sin()*12.0,phase.cos()*3.0);
+            *transform=Transform::from_xyz(at.x,at.y,depth).with_rotation(Quat::from_rotation_z(phase.sin()));
+            *visibility=Visibility::Visible;
+            sprite.custom_size=Some(Vec2::new(7.,4.));
+            sprite.color=Color::srgba(0.97,if particle.index%2==0 {0.48}else{0.76},0.16,0.85);
+            continue;
+        }
+        sprite.custom_size=Some(if particle.rain {Vec2::new(3.,16.)}else{Vec2::splat(if particle.index%3==0 {8.}else{4.})});
         let strength = if particle.rain {
             weather.rain
         } else {
@@ -279,7 +315,7 @@ pub(super) fn animate(
             let at = center
                 + position(
                     particle.index,
-                    view.time.elapsed_secs(),
+                    seconds,
                     bounds,
                     particle.rain,
                     if battle { 0.0 } else { *scroll_fall },
@@ -295,13 +331,20 @@ pub(super) fn animate(
         }
     }
     if let Ok((mut sprite, mut transform, mut visibility)) = shade.single_mut() {
-        *visibility = if weather.rain > 0.0 {
+        let front=field_sky.map(|s|s.weather);
+        *visibility = if weather.rain > 0.0 || front==Some(Front::Mist) {
             Visibility::Visible
         } else {
             Visibility::Hidden
         };
         sprite.custom_size = Some(extent);
-        sprite.color = Color::srgba(0.04, 0.07, 0.12, weather.rain * 0.13);
+        sprite.color = if front==Some(Front::Mist) {
+            Color::srgba(0.75,0.85,0.94,0.19+0.03*(seconds*0.32).sin())
+        }else if front==Some(Front::Storm) && !still && seconds.rem_euclid(8.7)<0.36 {
+            Color::srgba(0.72,0.83,1.,0.23*(1.0-seconds.rem_euclid(8.7)/0.36))
+        }else{
+            Color::srgba(0.04, 0.07, 0.12, weather.rain * 0.13)
+        };
         *transform = Transform::from_xyz(center.x, center.y, depth - 0.05);
     }
 }

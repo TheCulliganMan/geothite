@@ -113,6 +113,7 @@ impl Surface {
         data: &mut [u8],
         tick: usize,
         rain: u8,
+        street: Option<super::super::field_life::street::Street>,
         album: &mut wildlife::Album,
         shell: &super::super::BevyRuntimeShell,
     ) {
@@ -134,7 +135,7 @@ impl Surface {
                     / 255) as u8;
             }
         };
-        self.town.paint(self.origin, tick, &mut put);
+        self.town.paint(street, tick, &mut put);
         countryside::paint(&self.map, self.origin, self.night, tick, &mut put);
         self.scenery.paint(tick, rain, album, shell, &mut put);
         if rain == 0 {

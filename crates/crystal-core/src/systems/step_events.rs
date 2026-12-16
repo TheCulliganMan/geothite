@@ -293,6 +293,7 @@ where
             let pokemon = state.storage.party.pokemon[hatch.party_index]
                 .as_mut()
                 .expect("egg hatch result points at occupied party slot");
+            state.northstar.hatch_family(pokemon, caught_location as u8);
             pokemon.caught_data = Some(CaughtData {
                 level: 1,
                 time_of_day: Some(state.time.time_of_day),

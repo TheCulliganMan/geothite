@@ -2,6 +2,7 @@
 //! picture bank so feet cannot drift off the platform or into the HUD.
 
 use super::eyes::{Eye, Lid};
+use super::{Element, Impact};
 
 #[derive(Clone, Copy)]
 pub(super) enum Motion {
@@ -21,6 +22,7 @@ pub(super) struct Pose {
     lean: i8,
     airborne: bool,
     lid: Lid,
+    light: Option<u32>,
 }
 
 impl Motion {
@@ -97,11 +99,12 @@ impl Motion {
             lean: if back { lean } else { -lean },
             airborne: rise > 0 && !back && matches!(self, Self::Hover | Self::Float | Self::Spring),
             lid,
+            light: None,
         }
     }
 
-    pub(super) fn flinch(self, age: usize, back: bool) -> Pose {
-        let (rise, recoil, lid): (i8, i8, Lid) = match age {
+    pub(super) fn flinch(self, hit: Impact, back: bool) -> Pose {
+        let (mut rise, mut recoil, lid): (i8, i8, Lid) = match hit.age {
             0 => (-1, 1, Lid::Lowered),
             1..=3 => (-3, 2, Lid::Closed),
             4..=5 => (-2, 1, Lid::Closed),
@@ -109,6 +112,19 @@ impl Motion {
             8..=10 => (1, -1, Lid::Open),
             _ => return Pose::default(),
         };
+        if hit.age < 6 {
+            match hit.element {
+                Element::Electric if hit.age % 3 == 2 => recoil = -recoil,
+                Element::Ice if hit.age > 1 => (rise, recoil) = (-1, 1),
+                Element::Flying | Element::Water => (rise, recoil) = (rise / 2, recoil + 1),
+                Element::Fighting | Element::Rock | Element::Ground => rise -= 1,
+                Element::Ghost | Element::Psychic => rise = -rise,
+                _ => {}
+            }
+            if hit.strong && hit.age < 4 {
+                recoil += recoil.signum();
+            }
+        }
         let heavy = matches!(self, Self::Heavy);
         let lean = if heavy { recoil.clamp(0, 1) } else { recoil };
         Pose {
@@ -116,15 +132,39 @@ impl Motion {
             lean: if back { -lean } else { lean },
             airborne: false,
             lid,
+            light: (hit.age < 5).then(|| hit.element.colors()[if hit.age < 2 { 2 } else { 1 }]),
         }
     }
 }
 
 impl Pose {
     pub(super) fn draw(self, pixels: &mut [[u8; 4]], width: usize, eyes: &[Eye]) {
+        // Eyelid masks verify the original ink count before the rim light
+        // changes any outlines along a cheek.
         if self.lid != Lid::Open {
             for eye in eyes {
                 eye.close(pixels, width, self.lid);
+            }
+        }
+        if let Some(light) = self.light {
+            // Light only the contour and the adjacent two pixels. Eyes and
+            // identity colors survive even on a very pale partner.
+            let [_, r, g, b] = light.to_be_bytes();
+            for i in 0..pixels.len() {
+                if pixels[i][3] == 0 {
+                    continue;
+                }
+                let x = i % width;
+                let edge = (1..=3).find(|&d| {
+                    x < d || x + d >= width || i < d * width
+                        || pixels[i - d][3] == 0 || pixels[i + d][3] == 0
+                        || pixels[i - d * width][3] == 0
+                });
+                if let Some(d) = edge {
+                    for (channel, target) in pixels[i].iter_mut().zip([r, g, b]) {
+                        *channel = ((usize::from(*channel) * d + usize::from(target) * (4 - d)) / 4) as u8;
+                    }
+                }
             }
         }
         let Some(first) = pixels.iter().position(|p| p[3] != 0) else {

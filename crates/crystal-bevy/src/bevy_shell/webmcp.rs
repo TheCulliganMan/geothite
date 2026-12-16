@@ -171,6 +171,8 @@ fn webmcp_observation(
         ("ring_toss", game.lines())
     } else if let Some(table) = casino::lines(runtime) {
         table
+    } else if let Some(activity) = outings::lines(runtime) {
+        activity
     } else if runtime.pending_name_input.is_some() && startup_policy::is_minnesota(&runtime.runtime) {
         push_visible_name_input_entries(&mut name_lines, runtime)?;
         ("naming", name_lines.join("\n"))

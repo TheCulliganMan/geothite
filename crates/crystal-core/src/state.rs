@@ -167,6 +167,9 @@ pub struct GameState {
     /// Independent regional sites, keyed by stable daycare identity.
     #[serde(skip_serializing_if = "crate::day_care::omit_locations_for_legacy_save")]
     pub day_care_locations: BTreeMap<String, DayCareState>,
+    /// Personal records travel with this trainer across Minnesota pack upgrades.
+    #[serde(skip_serializing_if = "crate::save::omit_legacy_outings")]
+    pub northstar: crate::northstar::Northstar,
     pub bug_contest: BugContestState,
     pub link_session: LinkSessionState,
     pub battle_tower: BattleTowerState,
@@ -275,6 +278,8 @@ impl<'de> Deserialize<'de> for GameState {
             day_care: DayCareState,
             #[serde(default, deserialize_with = "crate::day_care::deserialize_locations")]
             day_care_locations: BTreeMap<String, DayCareState>,
+            #[serde(default, deserialize_with = "crate::save::deserialize_outings")]
+            northstar: crate::northstar::Northstar,
             bug_contest: BugContestState,
             link_session: LinkSessionState,
             battle_tower: BattleTowerState,
@@ -366,6 +371,7 @@ impl<'de> Deserialize<'de> for GameState {
             magikarp_record: raw.magikarp_record,
             day_care: raw.day_care,
             day_care_locations: raw.day_care_locations,
+            northstar: raw.northstar,
             bug_contest: raw.bug_contest,
             link_session: raw.link_session,
             battle_tower: raw.battle_tower,
@@ -518,6 +524,7 @@ impl GameState {
             },
             day_care: DayCareState::default(),
             day_care_locations: BTreeMap::new(),
+            northstar: crate::northstar::Northstar::default(),
             bug_contest: BugContestState::default(),
             link_session: LinkSessionState::default(),
             battle_tower: BattleTowerState::default(),
@@ -9410,6 +9417,7 @@ impl GameState {
         self.bug_contest.validate_saved_state()?;
         self.mystery_gift.validate_saved_state()?;
         self.day_care.validate_saved_state()?;
+        self.northstar.validate()?;
         for (id, site) in &self.day_care_locations {
             if !matches!(
                 id.as_str(),

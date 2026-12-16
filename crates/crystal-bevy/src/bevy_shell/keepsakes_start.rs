@@ -39,7 +39,7 @@ pub(in crate::bevy_shell) fn pause_label(option: StartMenuOption) -> &'static st
 
 fn menu_item(option: StartMenuOption) -> (&'static str, [u8; 7]) {
     use StartMenuOption::{
-        Exit, Journal, Options, Pack, Personalization, Pokedex, Pokegear, Pokemon, QuitContest,
+        Exit, Journal, Options, Outings, Pack, Personalization, Pokedex, Pokegear, Pokemon, QuitContest,
         Save, TrainerCard,
     };
     match option {
@@ -48,6 +48,7 @@ fn menu_item(option: StartMenuOption) -> (&'static str, [u8; 7]) {
         Pack => ("PACK", [28, 34, 127, 65, 127, 93, 127]),
         Pokegear => ("POKEGEAR", PHONE),
         Journal => ("JOURNAL", [54, 73, 73, 73, 73, 73, 54]),
+        Outings => ("OUTINGS", [8, 28, 42, 42, 73, 93, 127]),
         TrainerCard => ("TRAINER", [127, 65, 85, 117, 65, 125, 127]),
         Save => ("SAVE", [126, 74, 74, 65, 93, 93, 127]),
         QuitContest => ("QUIT", [65, 34, 20, 8, 20, 34, 65]),
@@ -100,7 +101,7 @@ fn choices(
     incoming: bool,
 ) -> Result<()> {
     // Early saves have fewer rows. With every unlock the browser also
-    // needs room for Profile, giving it ten rows to the desktop's nine.
+    // needs room for Profile, giving it eleven rows to the desktop's ten.
     let spacing = (102 / options.len()).min(17);
     let top = 15 + (102 - options.len() * spacing) / 2;
     lcd.rect(80, 15, 80, 102, NIGHT);
@@ -306,6 +307,11 @@ fn preview(
             stat(lcd, 105, "OWNED", &owned.to_string())
         }
         StartMenuOption::Pokemon => party(lcd, s),
+        StartMenuOption::Outings => {
+            lcd.text(4, 81, "CAMP  CAMERA", GOLD)?;
+            lcd.text(4, 93, "FISH  CABIN", CREAM)?;
+            lcd.text(4, 105, "AND MORE...", MINT)
+        }
         StartMenuOption::Pack => {
             let items: u32 = s
                 .bag
@@ -486,7 +492,7 @@ pub(in crate::bevy_shell) fn pause(
     selected: usize,
 ) -> Result<Vec<u8>> {
     let option = *options.get(selected).context("invalid Start row")?;
-    ensure!(options.len() <= 10, "too many Start rows");
+    ensure!(options.len() <= 11, "too many Start rows");
     let mut lcd = Screen::new(true);
     lcd.rect(0, 0, 160, 144, NIGHT);
     lcd.rect(0, 15, 80, 102, LAKE);

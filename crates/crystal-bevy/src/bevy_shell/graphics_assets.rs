@@ -3053,6 +3053,7 @@ fn start_menu_option_label(option: StartMenuOption) -> &'static str {
         StartMenuOption::Pokegear => "<POKE>GEAR",
         StartMenuOption::TrainerCard => "STATUS",
         StartMenuOption::Journal => "JOURNAL",
+        StartMenuOption::Outings => "OUTINGS",
         StartMenuOption::Personalization => "PROFILE",
         StartMenuOption::Options => "OPTION",
         StartMenuOption::Exit => "EXIT",

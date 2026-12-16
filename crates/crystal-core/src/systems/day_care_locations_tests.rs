@@ -67,6 +67,41 @@ fn denied(effect: SpecialRoutineEffect, expected: &str) {
 }
 
 #[test]
+fn a_new_generation_links_to_the_right_hatched_partner_across_both_nurseries() {
+    use crate::northstar::Nest;
+    use crate::state::DayCareState;
+
+    let mut state = GameState::default();
+    let mut mother = pokemon("KINDLIT");
+    mother.dvs = Dv::from_non_hp(0, 4, 6, 2);
+    let mut father = pokemon("KINDLIT");
+    father.dvs = Dv::from_non_hp(15, 8, 0, 0);
+    let mut child = father.clone();
+    child.dvs = Dv::from_non_hp(12, 4, 4, 10);
+    child.is_egg = true;
+    let mut care = DayCareState::default();
+    care.man.pokemon = Some(mother);
+    care.lady.pokemon = Some(father);
+    care.egg = Some(child.clone());
+    care.egg_present = true;
+    let book = &mut state.northstar;
+    book.record_family(MANKATO_DAY_CARE, &care);
+    book.collect_family(BEMIDJI_DAY_CARE);
+    assert_eq!(book.families[0].nest, Nest::Waiting);
+    assert_eq!(book.families[0].stats_from, Some(0));
+    book.collect_family(MANKATO_DAY_CARE);
+    assert!(book.families[0].tracks_egg(&child));
+    child.is_egg = false;
+    book.hatch_family(&child, 6);
+    assert_eq!(book.families[0].nest, Nest::Hatched { location: 6 });
+    care.lady.pokemon = Some(child);
+    care.egg.as_mut().expect("next egg").dvs = Dv::from_non_hp(1, 4, 2, 10);
+    book.record_family(BEMIDJI_DAY_CARE, &care);
+    assert_eq!(book.families[1].links, [None, Some(0)]);
+    assert_eq!(book.families[1].site, 1);
+}
+
+#[test]
 fn day_care_sites_keep_original_custody_and_fees_after_reload() {
     let mut state = GameState::default();
     party(&mut state, &["CHIKORITA", "CYNDAQUIL", "TOTODILE"]);

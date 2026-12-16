@@ -22,6 +22,7 @@ mod surface;
 mod understory;
 mod wildlife;
 mod winter;
+mod seasons;
 
 use std::borrow::Cow;
 
@@ -287,6 +288,7 @@ pub(super) fn sheet<'a>(
     source: &ResolvedRenderSource<'a>,
     tiles: &'a [BattleTransitionTile],
     layout: &'a [u8],
+    time: &crystal_core::systems::time::TimeState,
 ) -> Sheet<'a> {
     if source.map.map_name.starts_with("Mn")
         && source.map.attributes.environment.as_deref() == Some("WATER")
@@ -318,6 +320,9 @@ pub(super) fn sheet<'a>(
             .and_then(landscape::Landscape::meadow)
     {
         classic.tiles.to_mut()[meadow].palette = colors;
+    }
+    if source.art_key.time_of_day != "dark" && !seasonal_palette::is_winter(&source.tileset.tileset_id) {
+        seasons::leaf_and_snow(&mut classic, tiles, &source.map.map_name, time);
     }
     classic
 }

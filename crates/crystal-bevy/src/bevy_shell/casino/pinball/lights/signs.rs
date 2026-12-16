@@ -90,5 +90,5 @@ pub(super) fn book(lcd: &mut Screen, game: &Game) {
         star(lcd, (x as i32, 124), 4, if filled { GOLD } else { OXIDE });
         label(lcd, x + 8, 121, stage, if filled { GOLD } else { SILVER });
     }
-    centered(lcd, 80, 134, "THIS VISIT   A/B BACK", MINT);
+    centered(lcd, 80, 134, "ALL TIME   A/B BACK", MINT);
 }

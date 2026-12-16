@@ -3,11 +3,13 @@
 
 mod battler;
 mod eyes;
+mod impact;
 mod poses;
 
 use bevy::prelude::Vec3;
 
 pub(super) use battler::{Battler, animate};
+pub(super) use impact::{Element, Impact};
 
 use super::{
     SOURCE_TILE_SIZE, TILE_SIZE, VisibleMoveAnimation, VisibleMoveBgEvent,

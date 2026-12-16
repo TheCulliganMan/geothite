@@ -3490,6 +3490,25 @@ fn use_visible_fishing_rod(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     Ok(())
 }
 
+// The outing has already shown the cast, bite and fight. Keep the usual
+// contact, origin, Safari handoff and player-owned field notice.
+fn land_visible_angler_catch(
+    shell: &mut BevyRuntimeShell,
+    item: &str,
+    slot: u8,
+) -> Result<()> {
+    let scene = shell.shell.snapshot()?;
+    record_visible_runtime_action(shell, format!("field:item:{item}:landing:{slot}"))?;
+    let landed = shell.shell.resolve_bag_fishing_rod(item, Some(slot))?;
+    present_visible_fishing_cast(shell, &scene, &landed.cast)?;
+    if let Some(animation) = &mut shell.visible_fishing_animation {
+        animation.phase = VisibleFishingPhase::AwaitText;
+        shell.pending_field_battle_entry = animation.starts_battle;
+    }
+    shell.field_notice = Some("The line goes tight!\nHere it comes!".into());
+    Ok(())
+}
+
 fn fishing_error_is_cant_fish_here(error: &anyhow::Error) -> bool {
     matches!(
         error.downcast_ref::<FishingError>(),
@@ -5541,6 +5560,9 @@ fn handle_visible_player_fainted_battle_boundary(
     match battle.commands.switch_party_indices.as_slice() {
         [] => {
             reset_visible_battle_action_cursors(runtime_shell);
+            if northstar_frontier::in_match(runtime_shell) {
+                return northstar_frontier::finish(runtime_shell, false);
+            }
             if battle.battle_type == "BATTLETYPE_CANLOSE" {
                 let RuntimeBattleKind::Trainer {
                     source_script,
@@ -6707,6 +6729,9 @@ fn advance_visible_trainer_battle(runtime_shell: &mut BevyRuntimeShell) -> Resul
     );
     trim_event_log(&mut runtime_shell.last_audio_events);
     if advance.trainer_defeated {
+        if northstar_frontier::in_match(runtime_shell) {
+            return northstar_frontier::finish(runtime_shell, true);
+        }
         queue_visible_victory_music(runtime_shell, &snapshot)?;
         queue_visible_trainer_result_text(runtime_shell, &snapshot, &win_text)?;
         reset_visible_battle_exit_state(runtime_shell);

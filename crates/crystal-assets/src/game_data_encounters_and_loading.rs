@@ -45,6 +45,18 @@ impl GameDataSet {
         S: DividerSource + ?Sized,
         S::Error: std::fmt::Display,
     {
+        self.resolve_rod_cast(state, session, rod, None, divider)
+    }
+
+    /// Return the tile in front of a legal fishing position, including a canoe.
+    ///
+    /// # Errors
+    /// Rejects an active encounter, surfing without a canoe and non-water tiles.
+    pub fn checked_fishing_water_target(
+        &self,
+        state: &GameState,
+        session: &OverworldSession,
+    ) -> Result<TilePosition> {
         self.require_no_active_battle(state, "fishing rod")?;
         self.validate_saved_safari_references(state)?;
         let safari_active = crystal_core::systems::safari::session(state)?;
@@ -75,21 +87,50 @@ impl GameDataSet {
         if describe_collision(sample.permission).terrain != Terrain::Water {
             anyhow::bail!(crystal_core::world::fishing::FishingError::FacingTileIsNotWater);
         }
+        Ok(target)
+    }
 
+    fn resolve_rod_cast<S>(
+        &self,
+        state: &mut GameState,
+        session: &OverworldSession,
+        rod: &str,
+        landed_slot: Option<u8>,
+        divider: &mut S,
+    ) -> Result<FishingCastOutcome>
+    where
+        S: DividerSource + ?Sized,
+        S::Error: std::fmt::Display,
+    {
+        let target = self.checked_fishing_water_target(state, session)?;
+        let safari_active = crystal_core::systems::safari::session(state)?;
         let mut next_state = state.clone();
         let map_name = session.map.name.clone();
         let group = self.map_fishing_group(&map_name)?;
         let time_of_day = next_state.time.time_of_day;
         let mut rng = CrystalRandom::new(next_state.random_state, divider);
-        let rolled = core_do_fishing_exact(
-            &mut next_state,
-            &self.fishing,
-            group,
-            rod,
-            time_of_day,
-            &mut rng,
-        )
-        .map_err(|error| anyhow::anyhow!("cast fishing rod {rod} on {map_name}: {error}"))?;
+        let rolled = if let Some(slot_roll) = landed_slot {
+            // The player earned a bite by landing the hook. Resolve only the
+            // slot from the current rod table. No species or level is accepted
+            // from the renderer, and battle generation still uses its own RNG.
+            use crystal_core::world::fishing::{ExactFishingSession, do_fishing};
+            anyhow::ensure!(map_name.starts_with("Mn"), "the fishing outing is Minnesota only");
+            let session = do_fishing(
+                &mut next_state, &self.fishing, group, rod, time_of_day, 0, slot_roll,
+            )?;
+            let catch = session.outcome.encounter.as_ref().context("no catch at this water")?;
+            anyhow::ensure!(
+                catch.species != "KETTLURK" && self.minnesota_dex_members()
+                    .any(|id| id == catch.species),
+                "invalid outing catch"
+            );
+            ExactFishingSession { session, bite_roll: 0, slot_roll: Some(slot_roll) }
+        } else {
+            core_do_fishing_exact(
+                &mut next_state, &self.fishing, group, rod, time_of_day, &mut rng,
+            )
+            .map_err(|error| anyhow::anyhow!("cast fishing rod {rod} on {map_name}: {error}"))?
+        };
         let mut fishing_session = rolled.session;
         let bite_frame = fishing_session
             .start_frame
@@ -158,11 +199,30 @@ impl GameDataSet {
         S: DividerSource + ?Sized,
         S::Error: std::fmt::Display,
     {
+        self.resolve_bag_rod_with_divider(state, session, item_id, None, divider)
+    }
+
+    /// Commit an ordinary bag cast or an interactive Minnesota landing.
+    ///
+    /// # Errors
+    /// Returns an error with no commit for an invalid rod, fishing tile,
+    /// encounter, item transaction or missing battle data.
+    pub fn resolve_bag_rod_with_divider<S>(
+        &self,
+        state: &mut GameState,
+        session: &OverworldSession,
+        item_id: &str,
+        landed_slot: Option<u8>,
+        divider: &mut S,
+    ) -> Result<FishingRodItemUseOutcome>
+    where
+        S: DividerSource + ?Sized,
+        S::Error: std::fmt::Display,
+    {
         self.require_no_active_battle(state, "field fishing rod item")?;
         let rod = self.field_fishing_rod(state, item_id)?;
         let mut next_state = state.clone();
-        let cast =
-            self.cast_fishing_rod_in_session_with_divider(&mut next_state, session, &rod, divider)?;
+        let cast = self.resolve_rod_cast(&mut next_state, session, &rod, landed_slot, divider)?;
         let cast_state_checksum =
             game_state_checksum(&next_state).context("checksum field fishing rod cast")?;
         let item_use = self.use_bag_item(&mut next_state, item_id, ItemUseContext::Field)?;
@@ -1061,6 +1121,17 @@ impl GameDataSet {
             .current_encounter_surface_checked_with_land_encounters(land_encounters_on_any_land)
             .map_err(|error| anyhow::anyhow!("resolve native encounter surface: {error}"))?;
         let encounters = crate::game_data_encounter_surfaces::for_surface(encounters, surface);
+        let seasonal = if !contest_mode && swarm_encounters.is_none()
+            && session.map.name.starts_with("Mn")
+            && matches!(environment.as_str(), "ROUTE" | "TOWN")
+        {
+            encounters.and_then(|data| crate::game_data_encounter_surfaces::seasonal(
+                data, &session.map.name, &state.time, &self.pokemon,
+            ))
+        } else {
+            None
+        };
+        let encounters = seasonal.as_ref().or(encounters);
         if contest_mode || encounters.is_some() {
             self.preflight_exact_wild_encounter_transaction(
                 state,

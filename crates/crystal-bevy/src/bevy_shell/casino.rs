@@ -4,6 +4,11 @@
 mod baccarat;
 mod blackjack;
 pub(super) mod cards;
+mod club;
+#[cfg(test)]
+pub(super) fn prize_previews() -> Vec<(&'static str, Vec<u8>)> {
+    club::previews()
+}
 mod deck;
 mod dice;
 mod floor;
@@ -22,6 +27,7 @@ mod trim;
 
 use anyhow::{Context, Result};
 use crystal_core::input::GameButton;
+use crystal_core::northstar;
 use crystal_core::systems::special_routines::GAME_CORNER_MAX_COINS;
 
 use super::northstar_lcd::{Ink, Screen};
@@ -65,7 +71,8 @@ pub(super) fn flippers_active(shell: &BevyRuntimeShell) -> bool {
 pub(super) struct Session {
     table: Table,
     random: u64,
-    pin_book: pinball::Book,
+    desk: Option<club::Desk>,
+    notice: Option<club::Notice>,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -127,19 +134,19 @@ impl Table {
 
     // A paid game decides when a return to the lobby is safe. The caller
     // must collect the final cue before it drops that game's state.
-    fn play(&mut self, button: GameButton, wallet: &mut Wallet<'_>) -> Option<Cabinet> {
+    fn play(&mut self, button: GameButton, wallet: &mut Wallet<'_>) -> (Cabinet, bool) {
         match self {
-            Self::Lobby(_) => None,
-            Self::Blackjack(game) => game.input(button, wallet).then_some(Cabinet::Blackjack),
-            Self::Roulette(game) => game.input(button, wallet).then_some(Cabinet::Roulette),
-            Self::Dice(game) => game.input(button, wallet).then_some(Cabinet::Dice),
-            Self::Poker(game) => game.input(button, wallet).then_some(Cabinet::Poker),
-            Self::Baccarat(game) => game.input(button, wallet).then_some(Cabinet::Baccarat),
-            Self::HighLow(game) => game.input(button, wallet).then_some(Cabinet::HighLow),
-            Self::LoobitLock(game) => game.input(button, wallet).then_some(Cabinet::LoobitLock),
-            Self::PartyRush(game) => game.input(button, wallet).then_some(Cabinet::PartyRush),
-            Self::Pinball(game) => game.input(button, wallet).then_some(Cabinet::Pinball),
-            Self::Pachinko(game) => game.input(button, wallet).then_some(Cabinet::Pachinko),
+            Self::Lobby(_) => unreachable!("floor inputs are not wagers"),
+            Self::Blackjack(game) => (Cabinet::Blackjack, game.input(button, wallet)),
+            Self::Roulette(game) => (Cabinet::Roulette, game.input(button, wallet)),
+            Self::Dice(game) => (Cabinet::Dice, game.input(button, wallet)),
+            Self::Poker(game) => (Cabinet::Poker, game.input(button, wallet)),
+            Self::Baccarat(game) => (Cabinet::Baccarat, game.input(button, wallet)),
+            Self::HighLow(game) => (Cabinet::HighLow, game.input(button, wallet)),
+            Self::LoobitLock(game) => (Cabinet::LoobitLock, game.input(button, wallet)),
+            Self::PartyRush(game) => (Cabinet::PartyRush, game.input(button, wallet)),
+            Self::Pinball(game) => (Cabinet::Pinball, game.input(button, wallet)),
+            Self::Pachinko(game) => (Cabinet::Pachinko, game.input(button, wallet)),
         }
     }
 }
@@ -149,6 +156,9 @@ impl Session {
     pub(super) fn tick(&mut self, ticks: usize) -> bool {
         if ticks == 0 {
             return false;
+        }
+        if let Some(desk) = &mut self.desk {
+            return desk.tick(ticks);
         }
         match &mut self.table {
             Table::Lobby(lobby) => lobby.tick(ticks),
@@ -202,11 +212,16 @@ pub(super) fn text_turn(shell: &mut BevyRuntimeShell) {
 struct Wallet<'a> {
     coins: &'a mut u16,
     random: &'a mut u64,
+    receipt: club::Receipt,
 }
 
 impl<'a> Wallet<'a> {
     fn new(coins: &'a mut u16, random: &'a mut u64) -> Self {
-        Self { coins, random }
+        Self {
+            coins,
+            random,
+            receipt: club::Receipt::default(),
+        }
     }
 
     fn coins(&self) -> u16 {
@@ -218,12 +233,14 @@ impl<'a> Wallet<'a> {
             return false;
         }
         *self.coins -= amount;
+        self.receipt.stake = true;
         true
     }
 
     fn pay(&mut self, amount: u16) -> u16 {
         let credit = amount.min(GAME_CORNER_MAX_COINS.saturating_sub(self.coins()));
         *self.coins += credit;
+        self.receipt.paid = credit;
         credit
     }
 
@@ -262,7 +279,8 @@ impl Session {
         Ok(Self {
             table: Table::Lobby(Lobby::new(choice)),
             random,
-            pin_book: pinball::Book::default(),
+            desk: None,
+            notice: None,
         })
     }
 }
@@ -309,59 +327,89 @@ pub(super) fn press(shell: &mut BevyRuntimeShell, button: GameButton) -> Result<
 
     let session = shell.casino.as_mut().context("closed Game Corner table")?;
     let state = shell.shell.session_mut().state_mut();
-    let mut wallet = Wallet::new(&mut state.coins, &mut session.random);
-    let before = wallet.coins();
+    let before = state.coins;
+    club::begin_week(&mut state.northstar.arcade, northstar::week(&state.time));
     let mut cue = None;
-    match &mut session.table {
-        Table::Lobby(lobby) => match button {
-            _ if lobby.showing_rules() || button == Start => {
-                let open = lobby.showing_rules();
-                lobby.navigate(button);
-                if lobby.showing_rules() != open {
+    if let Some(desk) = &mut session.desk {
+        cue = Some(match desk.press(button, state, shell.runtime.data()) {
+            club::Action::Stay(sound) => sound,
+            club::Action::Back => {
+                session.desk = None;
+                session.notice = None;
+                Cue::Select
+            }
+            club::Action::Play(table) => {
+                session.desk = None;
+                session.notice = None;
+                let book = club::book(&state.northstar.arcade);
+                session.table = Table::Pinball(pinball::Game::with_book(book, table));
+                Cue::Select
+            }
+        });
+    } else {
+        match &mut session.table {
+            Table::Lobby(lobby) => match button {
+                _ if lobby.opens_club(button) => {
+                    if lobby.showing_rules() {
+                        lobby.navigate(B);
+                    }
+                    session.desk = Some(club::Desk::open(session.notice));
                     cue = Some(Cue::Select);
                 }
-            }
-            B => {
-                shell.casino = None;
-                mark_runtime_snapshot_dirty(shell);
-                return continue_visible_script_after_prompt(shell);
-            }
-            Up | Down | Left | Right | Select => {
-                lobby.navigate(button);
-                cue = Some(Cue::Select);
-            }
-            A if before >= lobby.choice.minimum() => match lobby.choice {
-                Cabinet::Slots => {
-                    enter_visible_slot_machine(shell, before)?;
+                _ if lobby.showing_rules() || button == Start => {
+                    let open = lobby.showing_rules();
+                    lobby.navigate(button);
+                    if lobby.showing_rules() != open {
+                        cue = Some(Cue::Select);
+                    }
+                }
+                B => {
                     shell.casino = None;
+                    mark_runtime_snapshot_dirty(shell);
+                    return continue_visible_script_after_prompt(shell);
                 }
-                Cabinet::CardFlip => {
-                    enter_visible_card_flip(shell, before);
-                    shell.casino = None;
+                Up | Down | Left | Right | Select => {
+                    lobby.navigate(button);
+                    cue = Some(Cue::Select);
                 }
-                Cabinet::Blackjack => session.table = Table::Blackjack(blackjack::Game::new()),
-                Cabinet::Roulette => session.table = Table::Roulette(roulette::Game::new()),
-                Cabinet::Dice => session.table = Table::Dice(dice::Game::new()),
-                Cabinet::Poker => session.table = Table::Poker(poker::Game::new()),
-                Cabinet::Baccarat => session.table = Table::Baccarat(baccarat::Game::new()),
-                Cabinet::HighLow => session.table = Table::HighLow(high_low::Game::new()),
-                Cabinet::LoobitLock => session.table = Table::LoobitLock(reels::Game::hold()),
-                Cabinet::PartyRush => session.table = Table::PartyRush(reels::Game::cascade()),
-                Cabinet::Pinball => {
-                    session.table = Table::Pinball(pinball::Game::with_book(session.pin_book));
-                }
-                Cabinet::Pachinko => session.table = Table::Pachinko(pachinko::Game::new()),
+                A if before >= lobby.choice.minimum() => match lobby.choice {
+                    Cabinet::Slots => {
+                        enter_visible_slot_machine(shell, before)?;
+                        shell.casino = None;
+                    }
+                    Cabinet::CardFlip => {
+                        enter_visible_card_flip(shell, before);
+                        shell.casino = None;
+                    }
+                    Cabinet::Blackjack => session.table = Table::Blackjack(blackjack::Game::new()),
+                    Cabinet::Roulette => session.table = Table::Roulette(roulette::Game::new()),
+                    Cabinet::Dice => session.table = Table::Dice(dice::Game::new()),
+                    Cabinet::Poker => session.table = Table::Poker(poker::Game::new()),
+                    Cabinet::Baccarat => session.table = Table::Baccarat(baccarat::Game::new()),
+                    Cabinet::HighLow => session.table = Table::HighLow(high_low::Game::new()),
+                    Cabinet::LoobitLock => session.table = Table::LoobitLock(reels::Game::hold()),
+                    Cabinet::PartyRush => session.table = Table::PartyRush(reels::Game::cascade()),
+                    Cabinet::Pinball => {
+                        let book = club::book(&state.northstar.arcade);
+                        session.table = Table::Pinball(pinball::Game::with_book(book, 0));
+                    }
+                    Cabinet::Pachinko => session.table = Table::Pachinko(pachinko::Game::new()),
+                },
+                _ => {}
             },
-            _ => {}
-        },
-        table => {
-            let exit = table.play(button, &mut wallet);
-            cue = table.take_cue();
-            if let Some(cabinet) = exit {
-                if let Table::Pinball(game) = table {
-                    session.pin_book = game.book;
+            table => {
+                let mut wallet = Wallet::new(&mut state.coins, &mut session.random);
+                let (cabinet, exit) = table.play(button, &mut wallet);
+                cue = table.take_cue();
+                if let Some(notice) = wallet.receipt.settle(cabinet, &mut state.northstar.arcade) {
+                    session.notice = Some(notice);
+                    if exit {
+                        cue = Some(Cue::Bonus);
+                    }
                 }
-                *table = Table::Lobby(Lobby::new(cabinet));
+                if exit {
+                    *table = Table::Lobby(Lobby::new(cabinet));
+                }
             }
         }
     }
@@ -418,9 +466,14 @@ pub(super) fn render(shell: &BevyRuntimeShell) -> Option<Vec<u8>> {
     if let Some(game) = &shell.visible_card_flip {
         return Some(cards::render(game));
     }
-    let coins = shell.shell.session().state().coins;
-    Some(match &shell.casino.as_ref()?.table {
-        Table::Lobby(choice) => choice.render(coins),
+    let state = shell.shell.session().state();
+    let coins = state.coins;
+    let session = shell.casino.as_ref()?;
+    if let Some(desk) = session.desk {
+        return Some(desk.render(coins, &state.northstar.arcade));
+    }
+    Some(match &session.table {
+        Table::Lobby(choice) => choice.render(coins, &state.northstar.arcade, session.notice),
         Table::Blackjack(game) => game.render(coins),
         Table::Roulette(game) => game.render(coins),
         Table::Dice(game) => game.render(coins),
@@ -443,9 +496,17 @@ pub(super) fn lines(shell: &BevyRuntimeShell) -> Option<(&'static str, String)> 
     if let Some(game) = &shell.visible_card_flip {
         return Some(("card_flip", cards::lines(game)));
     }
-    let coins = shell.shell.session().state().coins;
-    Some(match &shell.casino.as_ref()?.table {
-        Table::Lobby(choice) => ("game_corner", choice.lines(coins)),
+    let state = shell.shell.session().state();
+    let coins = state.coins;
+    let session = shell.casino.as_ref()?;
+    if let Some(desk) = session.desk {
+        return Some(("game_corner", desk.lines(coins, &state.northstar.arcade)));
+    }
+    Some(match &session.table {
+        Table::Lobby(choice) => (
+            "game_corner",
+            choice.lines(coins, &state.northstar.arcade, session.notice),
+        ),
         Table::Blackjack(game) => ("blackjack", game.lines(coins)),
         Table::Roulette(game) => ("roulette", game.lines(coins)),
         Table::Dice(game) => ("dice", game.lines(coins)),

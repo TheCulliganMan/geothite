@@ -9,7 +9,7 @@ use super::RuntimeShellSnapshot;
 
 // Towns, their interiors and nearby branches share a local correspondent.
 // Numbered roads take precedence over these listening areas.
-fn local_road(map: &str) -> Option<u8> {
+pub(in crate::bevy_shell) fn local_road(map: &str) -> Option<u8> {
     if let Some(number) = map
         .strip_prefix("MnR")
         .and_then(|suffix| suffix.get(..2))

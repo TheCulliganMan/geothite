@@ -7,6 +7,12 @@ fn finish_visible_inactive_battle_after_turn(
     if runtime_shell.shell.snapshot()?.battle.is_some() {
         return Ok(());
     }
+    if northstar_frontier::in_match(runtime_shell) {
+        let state = runtime_shell.shell.session().state();
+        let won = state.battle_result & 0x3f == 0
+            && state.storage.party.pokemon.iter().flatten().any(|mon| mon.hp > 0);
+        return northstar_frontier::finish(runtime_shell, won);
+    }
     if battle_before_turn.battle_type == "BATTLETYPE_BATTLE_TOWER" {
         return complete_visible_battle_tower_battle(runtime_shell);
     }
@@ -5756,6 +5762,10 @@ fn quick_save_with_policy(
     allow_save_menu: bool,
     allow_bill_pc: bool,
 ) -> Result<bool> {
+    if northstar_frontier::in_match(runtime_shell) {
+        set_shell_action_status(runtime_shell, "SAVE BETWEEN MATCHES");
+        return Ok(false);
+    }
     let Some(path) = runtime_shell.quick_save_path.clone() else {
         anyhow::bail!("quick-save has no configured .crystalsave path");
     };
@@ -5972,6 +5982,8 @@ fn load_visible_runtime_save(
     runtime_shell.shell.load(path)?;
     runtime_shell.ring_toss = None;
     runtime_shell.casino = None;
+    runtime_shell.outings = None;
+    runtime_shell.frontier = None;
     runtime_shell.visible_slot_machine = None;
     runtime_shell.visible_card_flip = None;
     if startup_policy::is_minnesota(&runtime_shell.runtime)

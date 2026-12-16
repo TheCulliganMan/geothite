@@ -174,7 +174,7 @@ fn color(mark: u8) -> Option<Ink> {
     })
 }
 
-pub(super) fn paint(lcd: &mut Screen, species: usize, cx: usize, cy: usize, pose: bool) {
+pub(in crate::bevy_shell::casino) fn paint(lcd: &mut Screen, species: usize, cx: usize, cy: usize, pose: bool) {
     const CAST: [&Portrait; 6] = [&LOOBIT, &YODELOON, &CINDORE, &PELLETOR, &POUCHID, &SLIPPERINA];
     let Some(portrait) = CAST.get(species) else {
         return;

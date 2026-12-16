@@ -1366,7 +1366,8 @@ pub fn activate_trainer_battle_start_status(
         state.pokedex.record_seen_pokemon(&started.enemy_pokemon);
         reset_active_battle_slots(state, items);
         if state.link_session.link_mode == 0
-            && started.battle_type != "BATTLETYPE_BATTLE_TOWER"
+            && (started.battle_type != "BATTLETYPE_BATTLE_TOWER"
+                || started.source_script == crate::northstar::frontier::MATCH_SCRIPT)
             && super::double_trainers::is_double_trainer(&started.trainer_class, &started.trainer_id)
             && let Ok(mut combat) = active_battle_combat_state(state)
             && combat.enable_doubles()

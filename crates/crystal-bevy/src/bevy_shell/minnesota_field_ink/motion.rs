@@ -93,7 +93,7 @@ pub(in crate::bevy_shell) struct Motion {
     traffic: harbor::Traffic,
     surface: super::Surface,
     album: wildlife::Album,
-    last: Option<(usize, u8)>,
+    last: Option<(usize, u8, Option<super::super::field_life::street::Street>)>,
 }
 
 impl Motion {
@@ -173,7 +173,7 @@ pub(in crate::bevy_shell) fn animate(
         || view
             .water_motion
             .last
-            .is_some_and(|(last, _)| last == tick && tick != 0)
+            .is_some_and(|(last, ..)| last == tick && tick != 0)
         || !view
             .map_name
             .as_deref()
@@ -195,7 +195,12 @@ pub(in crate::bevy_shell) fn animate(
     } else {
         0
     };
-    if motion.last == Some((tick, rain))
+    // Even at a fixed motion frame, a new shift, a purchase or a stamp
+    // changes the shopfront. Preserve these updates for reduced motion.
+    let street = view.map_name.as_deref().and_then(|map| {
+        super::super::field_life::street::Street::at(map, shell.shell.session().state())
+    });
+    if motion.last == Some((tick, rain, street))
         || (motion.rows.is_empty()
             && motion.beam.is_none()
             && !motion.traffic.active()
@@ -217,7 +222,7 @@ pub(in crate::bevy_shell) fn animate(
         return;
     };
     let motion = &mut view.water_motion;
-    motion.last = Some((tick, rain));
+    motion.last = Some((tick, rain, street));
     motion.traffic.restore(data);
     motion.surface.restore(data);
     if let Some(beam) = &motion.beam {
@@ -235,6 +240,6 @@ pub(in crate::bevy_shell) fn animate(
     if let Some(beam) = &motion.beam {
         beam.paint(data, tick);
     }
-    motion.surface.paint(data, tick, rain, &mut motion.album, &shell);
+    motion.surface.paint(data, tick, rain, street, &mut motion.album, &shell);
     motion.traffic.paint(data, tick, still);
 }

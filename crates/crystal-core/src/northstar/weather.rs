@@ -1,0 +1,247 @@
+//! A regional forecast shared by the field, camera and fishing. Fronts move
+//! from the prairie toward Superior over a six-hour block of the trainer's RTC.
+use crate::systems::time::TimeState;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Season {
+    Spring,
+    Summer,
+    Autumn,
+    Winter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Weather {
+    Fair,
+    Rain,
+    Storm,
+    Snow,
+    Mist,
+    Aurora,
+    Wind,
+    Flurries,
+}
+
+impl Weather {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Fair => "CLEAR",
+            Self::Rain => "RAIN",
+            Self::Storm => "THUNDER",
+            Self::Snow => "SNOW",
+            Self::Mist => "FOG",
+            Self::Aurora => "AURORA",
+            Self::Wind => "BREEZY",
+            Self::Flurries => "FLURRIES",
+        }
+    }
+
+    pub fn wet(self) -> bool {
+        matches!(self, Self::Rain | Self::Storm)
+    }
+    pub fn snowing(self) -> bool {
+        matches!(self, Self::Snow | Self::Flurries)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Region {
+    River,
+    Prairie,
+    Cities,
+    Lakes,
+    Pines,
+    Superior,
+    Range,
+    Boundary,
+}
+
+impl Region {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::River => "RIVER BLUFFS",
+            Self::Prairie => "PRAIRIE",
+            Self::Cities => "TWIN CITIES",
+            Self::Lakes => "LAKE COUNTRY",
+            Self::Pines => "NORTHWOODS",
+            Self::Superior => "SUPERIOR",
+            Self::Range => "IRON RANGE",
+            Self::Boundary => "BOUNDARY",
+        }
+    }
+
+    pub fn of(map: &str) -> Self {
+        let contains = |names: &[&str]| names.iter().any(|s| map.contains(s));
+        let route = map
+            .strip_prefix("MnRoute")
+            .or_else(|| map.strip_prefix("MnR"))
+            .and_then(|s| s.get(..2))
+            .and_then(|n| n.parse::<u8>().ok())
+            .unwrap_or(0);
+        if contains(&["Boundary", "Ely", "League", "Quetico", "InternationalFalls"])
+            || matches!(route, 13 | 17 | 19 | 20)
+        {
+            Self::Boundary
+        } else if contains(&[
+            "Duluth",
+            "Superior",
+            "GrandMarais",
+            "Harbor",
+            "SplitRock",
+            "NorthShore",
+            "Mothlight",
+        ]) || matches!(route, 11 | 12)
+        {
+            Self::Superior
+        } else if contains(&[
+            "Iron",
+            "Hibbing",
+            "Range",
+            "Virginia",
+            "Mesabi",
+            "GrandRapids",
+        ]) || matches!(route, 9 | 10)
+        {
+            Self::Range
+        } else if contains(&["Bemidji", "Itasca", "Forest", "Pine"]) || route == 14 {
+            Self::Pines
+        } else if contains(&[
+            "StCloud",
+            "Brainerd",
+            "Detroit",
+            "Lake",
+            "Alexandria",
+            "Staples",
+            "MilleLacs",
+        ]) || matches!(route, 6..=8 | 15 | 18)
+        {
+            Self::Lakes
+        } else if contains(&["Minneapolis", "StPaul", "Fair", "Twin"]) || (4..=5).contains(&route) {
+            Self::Cities
+        } else if contains(&[
+            "Mankato",
+            "Prairie",
+            "Pipestone",
+            "NewUlm",
+            "Moorhead",
+            "FormerShores",
+        ]) || matches!(route, 2..=3 | 16)
+        {
+            Self::Prairie
+        } else {
+            Self::River
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sky {
+    pub region: Region,
+    pub season: Season,
+    pub weather: Weather,
+    pub hour: u8,
+    /// Snow cover persists between flurries and begins to melt in March.
+    pub depth: u8,
+}
+
+impl Sky {
+    pub fn at(time: &TimeState, map: &str) -> Self {
+        let region = Region::of(map);
+        let season = match time.current_date.month {
+            3..=5 => Season::Spring,
+            6..=8 => Season::Summer,
+            9..=11 => Season::Autumn,
+            _ => Season::Winter,
+        };
+        let hour = time.registers.hours;
+        let northern = matches!(
+            region,
+            Region::Pines | Region::Range | Region::Boundary | Region::Superior
+        );
+        let delay = match region {
+            Region::Prairie => 0,
+            Region::Superior | Region::Boundary => 4,
+            _ => 2,
+        };
+        let front = (super::day(time) * 24 + u32::from(hour) - delay) / 6;
+        let roll = |n: u32| {
+            let mut x = n.wrapping_mul(0x9e37_79b9);
+            x ^= x >> 16;
+            x = x.wrapping_mul(0x85eb_ca6b);
+            (x ^ (x >> 13)) % 100
+        };
+        let chance = roll(front);
+        let winter = season == Season::Winter;
+        let night = !(5..20).contains(&hour);
+        let weather = match chance {
+            0..=16 if winter => Weather::Snow,
+            17..=34 if winter => Weather::Flurries,
+            0..=6 if season != Season::Autumn => Weather::Storm,
+            0..=23 => Weather::Rain,
+            24..=47 if hour < 9 => Weather::Mist,
+            35..=57 if night && northern => Weather::Aurora,
+            58..=72 => Weather::Wind,
+            _ => Weather::Fair,
+        };
+        let depth = if winter {
+            1 + (0..4)
+                .filter(|n| roll(front.saturating_sub(*n)) < 35)
+                .count() as u8
+        } else if northern && time.current_date.month == 3 && time.current_date.day < 15 {
+            1
+        } else {
+            0
+        };
+        Self {
+            region,
+            season,
+            weather,
+            hour,
+            depth,
+        }
+    }
+
+    pub fn night(self) -> bool {
+        !(5..20).contains(&self.hour)
+    }
+
+    /// Types especially active under this sky. The local slot table always
+    /// decides eligibility, including the time of day.
+    pub fn active_types(self) -> [&'static str; 2] {
+        match self.weather {
+            Weather::Rain => ["WATER", "GRASS"],
+            Weather::Storm => ["ELECTRIC", "WATER"],
+            Weather::Mist => ["GHOST", "PSYCHIC"],
+            Weather::Aurora => ["FAIRY", "PSYCHIC"],
+            Weather::Wind => ["FLYING", "BUG"],
+            Weather::Snow | Weather::Flurries => ["ICE", "STEEL"],
+            Weather::Fair => match self.season {
+                Season::Spring => ["GRASS", "BUG"],
+                Season::Summer => ["FIRE", "FIGHTING"],
+                Season::Autumn => ["GROUND", "ROCK"],
+                Season::Winter => ["ICE", "DARK"],
+            },
+        }
+    }
+
+    /// Only sheltered inland water is eligible for the through-ice activity.
+    pub fn frozen(self) -> bool {
+        self.season == Season::Winter
+            && !matches!(
+                self.region,
+                Region::Superior | Region::River | Region::Cities
+            )
+    }
+
+    pub fn season_name(self) -> &'static str {
+        match self.season {
+            Season::Spring => "SPRING",
+            Season::Summer => "SUMMER",
+            Season::Autumn => "FALL",
+            Season::Winter => "WINTER",
+        }
+    }
+}

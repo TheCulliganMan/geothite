@@ -395,7 +395,7 @@ fn apply_keyboard_input(
     // Modal profile editing blocks gameplay input, while the presentation clock
     // keeps input release, browser observation, and real-time clock updates live.
     if customization_is_open() || save_manager_is_open() { return; }
-    if runtime_shell.casino.is_some() {
+    if runtime_shell.casino.is_some() || outings::active(&runtime_shell) {
         // The modal handler consumes this frame's ticks after sampling the
         // flippers. A drain must not turn a tap into a launch or cash-out.
         return;
@@ -3870,7 +3870,7 @@ fn apply_runtime_hotkeys(
         return;
     }
     let elapsed_input_ticks = timer.take_presentation_ticks();
-    if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+    if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() || outings::active(&runtime_shell) {
         // Never replay a booth input as a field interaction on the way out.
         runtime_shell.pending_ui_button_presses.clear();
         runtime_shell.pending_overworld_direction_press = None;
@@ -3886,9 +3886,11 @@ fn apply_runtime_hotkeys(
             Some(GameButton::B)
         } else if keys.just_pressed(KeyCode::KeyZ) {
             Some(GameButton::A)
-        } else if runtime_shell.casino.is_some() && keys.just_pressed(KeyCode::ShiftRight) {
+        } else if (runtime_shell.casino.is_some() || outings::active(&runtime_shell))
+            && keys.just_pressed(KeyCode::ShiftRight) {
             Some(GameButton::Select)
-        } else if runtime_shell.casino.is_some() && keys.just_pressed(KeyCode::Enter) {
+        } else if (runtime_shell.casino.is_some() || outings::active(&runtime_shell))
+            && keys.just_pressed(KeyCode::Enter) {
             Some(GameButton::Start)
         } else {
             #[cfg(target_arch = "wasm32")]
@@ -3899,10 +3901,18 @@ fn apply_runtime_hotkeys(
             run_bevy_nonadvancing_action(&mut runtime_shell, |shell| {
                 if shell.casino.is_some() {
                     casino::press(shell, button)
+                } else if outings::active(shell) {
+                    outings::press(shell, button)
                 } else {
                     ring_toss::press(shell, button)
                 }
             });
+        }
+        if outings::active(&runtime_shell)
+            && let Err(error) = outings::advance(&mut runtime_shell, elapsed_input_ticks as usize)
+        {
+            record_visible_runtime_error(&mut runtime_shell, &error);
+            runtime_shell.last_error = Some(error.to_string());
         }
         if runtime_shell.casino.is_some()
             && let Err(error) = casino::advance(&mut runtime_shell, elapsed_input_ticks as usize)
@@ -4627,7 +4637,7 @@ fn apply_visible_runtime_controls(
             Ok(true) => {
                 let pokegear_was_open = runtime_shell.pokegear_menu_open;
                 run_bevy_action(runtime_shell, press_visible_a_button);
-                if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() {
+                if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() || outings::active(&runtime_shell) {
                     return;
                 }
                 if runtime_shell.mailbox_cursor.is_some() {
@@ -5059,7 +5069,7 @@ fn visible_non_text_player_boundary(
         || runtime_shell.visible_magnet_train.is_some()
         || runtime_shell.visible_card_flip.is_some()
         || runtime_shell.ring_toss.is_some()
-        || runtime_shell.casino.is_some()
+        || runtime_shell.casino.is_some() || outings::active(runtime_shell)
         || runtime_shell.visible_slot_machine.is_some()
         || runtime_shell.visible_unown_puzzle.is_some()
         || runtime_shell.visible_unown_printer.is_some()

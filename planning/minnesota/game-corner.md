@@ -37,6 +37,55 @@ Starlight → Aurora → Midway → Starlight. **A** opens the highlighted
 game and **B** leaves the floor. You can browse with an empty Coin Case.
 The minimum bet appears beside your balance.
 
+## Prize Club
+
+Press **Start** on Starlight or Aurora. On Midway press **Start** for the
+rules, then **Right** for the club. Use Left and Right to turn pages,
+Up and Down to choose a row, and B to return to the same seat. You can
+claim awards even when your Coin Case is empty.
+
+* **Jackpot.** The shared pot starts at 75 coins. Each accepted bet at
+  the ten club games adds three, up to 999. Slots and Card Flip keep
+  their native payouts. Free respins and bonus balls cost nothing.
+  Line up three Loobit in Loobit Lock, match five in Party Rush, complete
+  all three bells on a center-gate landing in Pachinko, or bank a pinball
+  score of 7,500 or more. Each of these wins the pot and resets it to 75.
+* **Weekly Cup.** Lake, Foundry and Garden each have a local field of
+  three rivals with new scores every Sunday. Press A to visit the selected
+  table. Every banked game enters its own table’s cup. Ties favor you.
+  Bronze, silver and gold pay 30, 100 and 250 coins per table. Moving
+  from bronze to silver pays the 70-coin difference. Your all-time
+  records and outstanding awards carry over to the next week.
+* **Medals.** Eight one-time awards track the first payout, four different
+  games, a bell trio, a Party Rush match of at least four, a jackpot,
+  both bonus stages, the complete Pin Book and a gold cup.
+* **Prize Booth.** Earn medals to unlock the offers below. Press A to
+  review, then A to confirm or B to cancel. Each named partner can
+  join your team once per save. Bring an open party slot. Items are
+  repeatable. A full party or Pack, a locked offer or insufficient
+  funds leaves your balance intact.
+* **Records.** Check the best ordinary payment on each club game and
+  lifetime stats. A dash means you have yet to place a stake there.
+
+Base payouts go directly to the Coin Case up to its limit. The club holds
+jackpots, medal awards and weekly prizes separately. Press **A** on the
+first page to transfer as much as fits. The balance waits for your next visit.
+Use the regular Save command after leaving the floor.
+
+| Medals | Prize | Coins |
+| --- | --- | ---: |
+| 1 | Popcorn, Lv. 12 Crispip | 65 |
+| 2 | Echo, Lv. 14 Loobit | 95 |
+| 3 | Rivet, Lv. 16 Cindore | 135 |
+| 4 | Satin, Lv. 18 Pouchid | 175 |
+| 5 | Marquee, Lv. 20 Trilume | 280 |
+| 6 | Encore, Lv. 22 Mothosaic | 400 |
+| 2 | Max Revive | 50 |
+| 5 | Leftovers | 300 |
+| 8 | Lucky Egg | 550 |
+
+## Table guide
+
 ### Starlight Casino
 
 | Game | How to play | Return including the stake |
@@ -117,12 +166,12 @@ within 30 seconds and before the bonus ball drains for **2,000 extra points**.
 Press **A** after the challenge to resume with your held ball. Even if
 the bonus ball drains, you keep your main ball.
 
-**Select** opens the arcade stamp book and shows your best score on each
-table. Stamps and scores stay with you between games until you leave the
-arcade floor. They never enter your save, and pinball catches leave your
-party and Pokédex unchanged.
+**Select** opens the stamp book and shows each table’s all-time best.
+Cash out to record new stamps, bonus clears and scores. These records
+persist with the normal save. Pinball catches leave your party and Pokédex
+unchanged. The Prize Booth offers real partners.
 
-Every 500 points earns one coin, up to 20. Press **Start** to pause, then
+Every 50 points earns one coin, up to 200. Press **Start** to pause, then
 **A** to resume or **B** to cash out early. You can also cash out between
 balls. After ball three, **A** collects and readies a new game, while **B**
 collects and returns to the floor.
@@ -131,8 +180,8 @@ collects and returns to the floor.
 
 Use **Left/Right** to aim across nine positions and **Up/Down** to choose
 power from 1 to 5. **A** launches one ball for one coin. The nine gates
-pay **0, 1, 0, 1, 3, 1, 0, 1, 0** coins from left to right. Strike all
-three different bells for a three-coin bonus. Lit bells carry over between
+pay **0, 2, 0, 1, 5, 1, 0, 2, 0** coins from left to right. Strike all
+three different bells for a nine-coin bonus. Lit bells carry over between
 shots at the machine and reset after the bonus.
 
 **A** or **B** skips the flight. Text mode goes straight to the result.

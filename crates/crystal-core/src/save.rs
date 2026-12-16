@@ -23,7 +23,8 @@ pub use recovery::{
 
 const SAVE_MAGIC: &[u8; 12] = b"CRYSTALSAVE\0";
 pub const SAVE_EXTENSION: &str = "crystalsave";
-pub const SAVE_FORMAT_VERSION: u16 = 30;
+pub const SAVE_FORMAT_VERSION: u16 = 31;
+const PRE_OUTINGS_SAVE_VERSION: u16 = 30;
 const PRE_DOUBLES_SAVE_VERSION: u16 = 29;
 const PRE_CAPTURE_BALL_SAVE_VERSION: u16 = 28;
 const SIX_CHOICE_APPEARANCE_SAVE_VERSION: u16 = 27;
@@ -76,6 +77,24 @@ pub(crate) fn omit_legacy_capture_ball(_: &Option<String>) -> bool {
 
 pub(crate) fn omit_legacy_doubles<T>(_: &T) -> bool {
     SAVE_WIRE_VERSION.get() <= PRE_DOUBLES_SAVE_VERSION
+}
+
+pub(crate) fn omit_legacy_outings(_: &crate::northstar::Northstar) -> bool {
+    SAVE_WIRE_VERSION.get() <= PRE_OUTINGS_SAVE_VERSION
+}
+
+pub(crate) fn deserialize_outings<'de, D>(
+    deserializer: D,
+) -> Result<crate::northstar::Northstar, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    // Legacy Bincode states have no byte for this field. Leave the reader
+    // positioned at the next field until the old checksum has been verified.
+    if !deserializer.is_human_readable() && SAVE_WIRE_VERSION.get() <= PRE_OUTINGS_SAVE_VERSION {
+        return Ok(crate::northstar::Northstar::default());
+    }
+    Deserialize::deserialize(deserializer)
 }
 
 pub(crate) fn deserialize_doubles<'de, D>(
@@ -1208,6 +1227,7 @@ fn read_save_game_bytes(
             | SIX_CHOICE_APPEARANCE_SAVE_VERSION
             | PRE_CAPTURE_BALL_SAVE_VERSION
             | PRE_DOUBLES_SAVE_VERSION
+            | PRE_OUTINGS_SAVE_VERSION
     ) {
         return Err(SaveError::UnsupportedVersion(version));
     }
@@ -1571,6 +1591,35 @@ mod tests {
             Err(SaveError::Decode(_))
         ));
         assert!(!pre_regional_day_care_wire());
+    }
+
+    #[test]
+    fn v30_trainer_keeps_the_original_checksum_then_saves_outings() {
+        let state = GameState {
+            player_name: "ELM".into(),
+            money: 3_456,
+            coins: 237,
+            ..GameState::default()
+        };
+        let identity = SaveModpackIdentity::new("core", pack_content_hash()).expect("identity");
+        let mut old = test_save(state, identity);
+        let version = PRE_OUTINGS_SAVE_VERSION;
+        old.format_version = version;
+        old.metadata.saved_state_hash = with_save_wire(version, || game_state_checksum(&old.state))
+            .expect("v30 state hash")
+            .hash();
+        let mut bytes = with_save_wire(version, || encode_save_game_bytes(&old)).expect("old layout");
+        bytes[SAVE_VERSION_OFFSET..SAVE_VERSION_OFFSET + 2].copy_from_slice(&version.to_be_bytes());
+        let loaded = read_save_game_bytes(&bytes, "pre-outings").expect("load v30");
+        assert_eq!(loaded.state, old.state);
+        let mut state = loaded.state;
+        state.northstar.arcade.best[1] = 9_500;
+        state.northstar.festival_stamps = 1 << 18;
+        state.northstar.mail_route = Some((0, 1));
+        let new = test_save(state, old.metadata.modpack);
+        let bytes = encode_save_game_bytes(&new).expect("v31 layout");
+        let restored = read_save_game_bytes(&bytes, "outings").expect("reload v31");
+        assert_eq!(restored, new);
     }
 
     #[test]

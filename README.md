@@ -11,6 +11,13 @@ The browser game, Northwoods Pokédex, Sound Explorer and
 Switching tools keeps the game open. Use `/#play/multiplayer` for online
 play. Old 3D and terminal links open the 2D game.
 
+**[North Star outings](planning/minnesota/outings.md)** expand the Minnesota
+journey. Once you have a partner, open **Start → Outings** to camp with your
+team, photograph a wild visitor or check the forecast before an ice fishing
+derby. Visit two nurseries, furnish a cabin, collect festival stamps across
+19 towns and take on six Battle Frontier courses after the Hall of Fame.
+The guide covers controls, schedules, prizes and saving your progress.
+
 The [Windows, macOS and Linux downloads](#play-from-a-download) run the
 standalone 2D game. For development, see [local setup](docs/game-content.md#northstar-website).
 
@@ -256,7 +263,20 @@ In [North Star Pinball](planning/minnesota/game-corner.md#north-star-pinball),
 one coin buys three balls. Before the first launch, press **Up/Down** to
 choose Lake, Foundry or Garden. Catch and evolve the table’s Pokémon to
 earn a free bonus ball in Rapids or Forge. **Select** opens the stamp book
-and shows your best score on each table for this arcade visit.
+and shows your all-time best on each table. Cash out at 50 points per coin,
+up to 200 coins. Use the normal Save command to keep stamps and scores.
+
+Open the [Prize Club](planning/minnesota/game-corner.md#prize-club) with
+**Start** on Starlight or Aurora. On Midway press **Start** then **Right**.
+Claim the progressive jackpot, weekly pinball winnings and medal awards.
+Six named Minnesota partners can join your team at the Prize Booth.
+
+For [interactive fishing](docs/game-content.md#minnesota-fishing-outings),
+face water with a rod in the Pack and open **Start → Outings → Fishing**.
+Pick a lure, place your cast near a moving shadow and wait for **Hook Now**.
+Land a Pokémon to enter your rod’s weekly derby, then choose to battle
+or release it. Sheltered inland water offers ice fishing in winter.
+**Select** opens the catch log and **Start** opens the derby booth.
 
 The [Cedar Shelter revision](planning/minnesota/caves/r13-cedar-basin-v01/README.md)
 fits the care stair and opens a sheltered fishing bank while preserving Harper's

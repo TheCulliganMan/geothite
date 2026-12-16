@@ -234,6 +234,37 @@ type Ground = (
     Without<Companion>,
 );
 
+// A stationary partner can look around, turn toward a nearby resident or
+// hop. The path point, travel direction and blocked tiles remain authoritative.
+fn idle(pose:&mut Pose,mon:&Pokemon,shell:&BevyRuntimeShell,map:&str,ms:u64)->f32 {
+    use crystal_core::northstar::{day,partner_id,weather::Sky};
+    use super::outings::camp::habits::{Habit,signature,temperament};
+    let state=shell.shell.session().state();
+    let habit=signature(&mon.species.id).0;
+    let sky=Sky::at(&state.time,map);
+    let temperament=temperament(mon);
+    let m=state.northstar.partners.get(&partner_id(mon));
+    let favorite=m.is_some_and(|m|m.last_game==day(&state.time) || m.last_walk==day(&state.time));
+    let interval=if favorite{42}else{53+temperament as u64*4};
+    let tick=(ms/110+mon.species.int_id as u64*7)%interval;
+    let nearby=shell.shell.session().overworld().player.tile;
+    if tick>=17{return 0.0;}
+    let partner=position(nearby)-pose.point;
+    let happy=mon.happiness>175 || favorite;
+    let lively=matches!(habit,Habit::Dance|Habit::Play) || happy
+        || sky.weather.wet() && habit==Habit::Swim || sky.night() && habit==Habit::Glow;
+    if tick<6 && happy {
+        pose.facing=direction(partner);
+    }else if matches!(habit,Habit::Sing|Habit::Glow) && sky.night() {
+        pose.facing=Direction::Up;
+    }else if tick<12 {
+        pose.facing=if temperament%2==0 {Direction::Left}else{Direction::Right};
+    }
+    if matches!(tick,3|4|9|10|13|14){pose.frame=1+usize::from(tick>=9);}
+    let hop=if lively {0.11}else if habit==Habit::Dig{-0.04}else{0.0};
+    match tick {3|6|9|12=>hop*0.5,4|5|10|11=>hop,_=>0.0}
+}
+
 fn interrupted(shell: &BevyRuntimeShell, view: &RenderedViewport) -> bool {
     let world = shell.shell.session().overworld();
     !world.map.name.starts_with("Mn")
@@ -256,6 +287,7 @@ fn interrupted(shell: &BevyRuntimeShell, view: &RenderedViewport) -> bool {
 #[derive(SystemParam)]
 pub(super) struct Scene<'w, 's> {
     shell: Res<'w, BevyRuntimeShell>,
+    time: Res<'w, bevy::prelude::Time>,
     view: Res<'w, RenderedViewport>,
     ground: Query<'w, 's, (&'static Transform, &'static Visibility), Ground>,
     players: Query<
@@ -325,7 +357,7 @@ impl Scene<'_, '_> {
         let from = shell.player_walk_from.filter(|_| {
             !shell.natural_movement.enabled && shell.player_walk_frame_ticks > 0
         });
-        let pose = state.trail.follow(map, here, from)?;
+        let mut pose = state.trail.follow(map, here, from)?;
         let tile = TilePosition::new(pose.point.x.round() as i16, -pose.point.y.round() as i16);
         let traversal = MovementMode::Normal.traversal_state();
         let permission = sample_collision(&world.map, &world.tileset, tile)?.permission;
@@ -351,6 +383,11 @@ impl Scene<'_, '_> {
             state.lead = Some(Lead::load(shell, mon, images));
         }
         let lead = state.lead.as_ref()?;
+        let lift=if from.is_none() && offset.length_squared()<0.001 && pose.frame==0
+            && !super::northstar_opening::prefers_reduced_motion() {
+            idle(&mut pose,mon,shell,map,self.time.elapsed().as_millis() as u64)
+        }else{0.0};
+        let center=center+Vec2::Y*(lift*STEP);
         #[cfg(feature = "voxel-view")]
         let orbit = self.settings.as_ref().filter(|s| s.enabled).map_or(0, |s| {
             (s.camera.rotation_step / 2.).round().rem_euclid(4.) as usize
