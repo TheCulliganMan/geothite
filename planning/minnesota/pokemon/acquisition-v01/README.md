@@ -1,18 +1,14 @@
 # Minnesota habitats and Minneapolis cycling
 
-The selected [complete encounter progression](encounter-progression-v01/README.md)
-covers all 111 regional encounter maps and all 225 active species, follows the
-actual badge gates, corrects 112 local trainer teams and retains free early
-partners and both fossil choices. The current pack also preserves the reviewed
-Northstar opening and all accepted geography. Web release
-`20261031-progression-32` uses its actual levels, conditions and evolution paths.
-The older counts below describe their named historical stages.
+[Headwaters](../../PROGRESSION.md#starter-families) reserves the two other
+starter families for the return from Ely. The [research aide](early-research.md)
+still offers each partner for free. Both fossils remain available during
+the main journey.
 
-The [early research revision](early-research.md) removes the Champion gates for
-the unchosen starters and second fossil. Its three native cases include an
-earned first-delivery return before any badge and both complete fossil paths.
-The larger full-roster candidate and biome integration remain separate work;
-historical stage counts below retain their original pack bindings.
+The [complete encounter progression](encounter-progression-v01/README.md)
+covers 111 regional encounter maps and 225 active species. Web release
+`20261031-progression-32` uses that edition's levels, conditions and evolution
+paths. Older counts below describe their named historical stages.
 
 ## Earlier habitat and campaign review stages
 

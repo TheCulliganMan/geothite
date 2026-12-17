@@ -12,7 +12,7 @@ use super::super::minnesota_fossils::finish;
 use super::super::northstar_ice_lair::choice;
 use super::super::r10_gallery::continue_save;
 use super::super::winona::{load, press, travel};
-use super::{event, lab_fixture};
+use super::{CHAMPION, event, lab_fixture, offer_stage, postgame_starters};
 use crate::bevy_shell::{VisibleShellController, selected_vertical_menu};
 
 const SPECIES: [&str; 3] = ["POUCHID", "KINDLIT", "BIRCHIT"];
@@ -135,6 +135,12 @@ fn direct_page(c: &mut VisibleShellController, label: &str) {
 fn answer(c: &mut VisibleShellController, species: &str, yes: bool) {
     direct_page(c, &format!("MnEarlyPartner{species}Text"));
     choice(c, yes);
+}
+
+pub(super) fn wait_for_title(c: &mut VisibleShellController) {
+    start(c);
+    direct_page(c, "MnResearchAwaitTitleText");
+    finish(c);
 }
 
 pub(super) fn confirm(c: &mut VisibleShellController, species: &str, yes: bool) {
@@ -317,15 +323,23 @@ pub(super) fn review_visit(
             .all(|species| state.pokedex.has_caught(species))
     );
     assert_eq!(state.money, money);
-    assert!(!event(&c, "EVENT_MN_LEAGUE_CHAMPION"));
+    assert_eq!(event(&c, CHAMPION), postgame_starters(runtime));
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with early research access"]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with research partner choices"]
 fn early_research_starters_existing_claims_survive_return_without_party_member() {
     let (root, runtime) = load();
     for (claimed, available) in [("KINDLIT", "POUCHID"), ("POUCHID", "KINDLIT")] {
-        let mut c = lab_fixture(&root, &runtime, "BIRCHIT", "TOTODILE", 1, true, &[claimed]);
+        let mut c = lab_fixture(
+            &root,
+            &runtime,
+            "BIRCHIT",
+            "TOTODILE",
+            1,
+            offer_stage(&runtime),
+            &[claimed],
+        );
         c = continue_save(root.clone(), runtime.clone(), &mut c);
         start(&mut c);
         confirm(&mut c, available, false);

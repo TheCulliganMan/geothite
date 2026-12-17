@@ -8,6 +8,7 @@ use crystal_runtime::CrystalRuntime;
 
 use super::super::super::{FieldPackPocket, VisibleShellController};
 use super::super::brainerd_guide::capture;
+use super::super::minnesota_research_access::{CHAMPION, postgame_starters};
 use super::super::northstar_ice_lair::{choice, event, page};
 use super::super::northstar_progression_rewards::native_toss_first_pocket_item;
 use super::{
@@ -39,6 +40,12 @@ fn before_visit(
 ) -> VisibleShellController {
     let mut c = fixture(root, runtime, STATION, (5, 4));
     let state = c.shell.shell.session_mut().state_mut();
+    if postgame_starters(runtime) {
+        state
+            .flags
+            .set_event_flag(CHAMPION, true)
+            .expect("eligible for Gale's Birchit");
+    }
     let lead = runtime
         .data()
         .create_pokemon("POUCHID", 10, Dv::default())
@@ -225,6 +232,94 @@ fn free_one(c: &mut VisibleShellController, pocket: FieldPackPocket) {
     for _ in 0..8 {
         press(c, B);
     }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with Headwaters"]
+fn postgame_starters_marais_checks_original_choice_without_delaying_the_part() {
+    let (root, runtime) = load();
+    assert!(postgame_starters(&runtime));
+    for (initial, champion, eligible) in [
+        ("CHIKORITA", false, false),
+        ("CYNDAQUIL", false, false),
+        ("TOTODILE", false, true),
+        ("CHIKORITA", true, true),
+    ] {
+        for repaired in [false, true] {
+            let mut c = fixture(&root, &runtime, STATION, (5, 4));
+            // The original partner can be boxed. The same lead visits Gale in every case.
+            let state = c.shell.shell.session_mut().state_mut();
+            let lead = runtime
+                .data()
+                .create_pokemon("CROOKIT", 40, Dv::default())
+                .expect("local escort");
+            assert!(state.storage.party.add_pokemon(lead));
+            state.sync_party_from_storage();
+            let original = format!("EVENT_MN_WINONA_{initial}");
+            for (flag, value) in [
+                ("EVENT_MN_STARTER_RECEIVED", true),
+                (original.as_str(), true),
+                (CHAMPION, champion),
+                (SIGNAL, repaired),
+            ] {
+                state
+                    .flags
+                    .set_event_flag(flag, value)
+                    .expect("declared Grand Marais visit");
+            }
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            if !repaired {
+                talk(&mut c, Up, &[]);
+                assert_eq!(quantity(&c, "MACHINE_PART"), 1);
+                assert!(!event(&c, WELCOME));
+            }
+            if eligible {
+                c = invitation(c, repaired, true, None);
+                c = finish_claim(c, (true, true), (true, true), None);
+            } else {
+                let label = if repaired {
+                    "MnMaraisWatchText"
+                } else {
+                    "MnGrandMaraisReminderText"
+                };
+                speak(&mut c);
+                page(&mut c, label);
+                super::super::minnesota_fossils::finish(&mut c);
+                let state = c.shell.shell.session().state();
+                assert_eq!(state.storage.party.filled_slots(), 1);
+                assert!(!state.pokedex.has_caught("BIRCHIT"));
+                assert!(!event(&c, WELCOME) && !event(&c, OPEN));
+                assert!(!event(&c, BALLS) && !event(&c, POTIONS));
+            }
+            assert_eq!(quantity(&c, "MACHINE_PART"), u16::from(!repaired));
+            assert_eq!(event(&c, SIGNAL), repaired);
+            assert_eq!(event(&c, CHAMPION), champion);
+            assert!(event(&c, &original));
+            assert!(!event(&c, "EVENT_MN_BIRCHIT_RESEARCH_RECEIVED"));
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with Headwaters"]
+fn postgame_starters_marais_keeps_older_supply_receipts_before_the_title() {
+    let (root, runtime) = load();
+    assert!(postgame_starters(&runtime));
+    let mut c = fixture(&root, &runtime, STATION, (5, 4));
+    let state = c.shell.shell.session_mut().state_mut();
+    // An earlier adoption succeeded but the Items pocket was full.
+    for flag in [SIGNAL, WELCOME, OPEN, BALLS] {
+        state
+            .flags
+            .set_event_flag(flag, true)
+            .expect("older partner and Ball receipts");
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    talk(&mut c, Up, &[]);
+    assert!(!event(&c, CHAMPION) && !event(&c, OPEN));
+    assert!(event(&c, WELCOME) && event(&c, BALLS) && event(&c, POTIONS));
+    assert_eq!(quantity(&c, "POKE_BALL"), 0);
+    assert_eq!(quantity(&c, "POTION"), 3);
 }
 
 #[test]

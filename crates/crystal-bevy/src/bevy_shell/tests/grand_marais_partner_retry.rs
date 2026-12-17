@@ -8,6 +8,7 @@ use crystal_core::models::{Dv, MAX_BOX_MONS, PcBox};
 use super::super::mark_runtime_snapshot_dirty;
 use super::interior_life::fixture;
 use super::minnesota_fossils::talk;
+use super::minnesota_research_access::{CHAMPION, postgame_starters};
 use super::r10_gallery::continue_save;
 use super::winona::{load, press};
 
@@ -25,6 +26,12 @@ fn marais_partner_controller_full_party_retains_offer_and_success_survives_conti
         let mut c = fixture(&root, &runtime, "MnGrandMaraisFieldStation", (5, 4));
         {
             let state = c.shell.shell.session_mut().state_mut();
+            if postgame_starters(&runtime) {
+                state
+                    .flags
+                    .set_event_flag(CHAMPION, true)
+                    .expect("eligible for Gale's Birchit");
+            }
             for slot in 0..count {
                 state.storage.party.pokemon[slot] = Some(
                     runtime

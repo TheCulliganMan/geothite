@@ -1,10 +1,10 @@
 {
-  "version": 2026121603,
-  "edition": "minnesota-voucher-v01",
-  "raw": "c127222b0e30badb2f234368c68481c5f1673345da8f3192e84a01e93021090a",
-  "hosted": "9b81d02037fa1867df4ab200096c8aca4542a375621f533cb849857a1d21c0ed",
-  "content": "4070888f5940fdd77cdf3cc7d0f1d6a20ca7d4ed558e81e109645fa75a892b9e",
-  "previousVersion": 2026121601,
+  "version": 2026121701,
+  "edition": "minnesota-headwaters-v01",
+  "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
+  "hosted": "600859633945d5a621d46ada30f6f5d1e75d579b1c8defb020d0b838ba0882d0",
+  "content": "af9706d942b7d7c281abf8b14fdb8d34862c7cdc00f8f79821badd96faf36489",
+  "previousVersion": 2026121603,
   "desktop": {
     "version": 2026121602,
     "raw": "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",

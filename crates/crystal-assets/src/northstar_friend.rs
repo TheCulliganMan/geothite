@@ -42,6 +42,21 @@ pub const TRAILS: &str = "northstar-trails-v1";
 /// Editions where the stamped bluff photograph serves as the Gym voucher.
 pub const VOUCHER: &str = "northstar-voucher-v1";
 
+/// Headwaters reserves the unchosen starters for the return from Ely.
+pub const HEADWATERS: &str = "northstar-headwaters-v1";
+
+/// Voucher archive and content hashes, standard followed by hosted.
+pub const VOUCHER_PAIR: [(&str, &str); 2] = [
+    (
+        "c127222b0e30badb2f234368c68481c5f1673345da8f3192e84a01e93021090a",
+        "87cb2e2337a092aa2b6b2032623186bd78dfe325899e62ffb8d0e38b273b6d89",
+    ),
+    (
+        "9b81d02037fa1867df4ab200096c8aca4542a375621f533cb849857a1d21c0ed",
+        "4070888f5940fdd77cdf3cc7d0f1d6a20ca7d4ed558e81e109645fa75a892b9e",
+    ),
+];
+
 /// Trails archive and content hashes, standard followed by hosted.
 pub const TRAILS_PAIR: [(&str, &str); 2] = [
     (

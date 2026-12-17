@@ -165,7 +165,8 @@ fn local_visitor(shell: &BevyRuntimeShell, map: &str, sky: Sky) -> Option<String
         .get(map)
         .filter(|w| w.grass.is_some())
         .or_else(|| s.encounters.wild.get(&format!("MnR{road:02}C00R00")))?;
-    let slots = wild.grass.as_ref()?.slots(s.progression.time.time_of_day);
+    let access = super::regional_dex_areas::starter_habitats(&s);
+    let slots = access.slots(wild.grass.as_ref()?.slots(s.progression.time.time_of_day));
     let candidates = slots
         .iter()
         .filter(|slot| {

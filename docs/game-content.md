@@ -861,6 +861,27 @@ For a browser release set `CRYSTAL_NORTHSTAR_MOVE_GALLERY` to the external
 publishes it at `/minnesota-moves.html` and links it from the Pokédex Moves
 page. Keep the generated gallery and frame captures out of Git.
 
+## Northstar Headwaters
+
+Headwaters pairs [seven updated outdoor maps](../planning/minnesota/ROUTES.md#headwaters)
+with [postgame starter access](../planning/minnesota/PROGRESSION.md#starter-families).
+Use the matching client and both [Voucher](#rochester-gym-voucher) parents.
+Choose fresh ignored output paths for the two editions.
+
+```sh
+cargo run --locked -p crystal-assets --bin pack_northstar_dialogue_revision -- \
+  --headwaters \
+  content-packs/minnesota-voucher-v01.crystalpack \
+  content-packs/minnesota-voucher-v01.hosted.crystalpack \
+  content-packs/minnesota-headwaters-v01.crystalpack \
+  content-packs/minnesota-headwaters-v01.hosted.crystalpack
+```
+
+Save policy 39 accepts the two Voucher identities. The player's original
+choice, party, storage and existing research claims carry over. The new
+pack's `MN_POSTGAME_STARTERS` marker enables the wild encounter rule.
+The matching client supplies the new landmarks and location hints.
+
 ## Rochester Gym voucher
 
 The browser campaign uses the [Minnesota Trails](#minnesota-trails)
@@ -2038,10 +2059,11 @@ retain their authored startup.
 ## Early research partners and both fossils (2026-10-31)
 
 The [early research runbook](../planning/minnesota/pokemon/acquisition-v01/early-research.md)
-records the Rust publisher and verified child of the mainland pack. The two
-unchosen starters are free after the first Rochester parcel delivery. Restoring
+records the Rust publisher and verified child of the mainland pack. That
+edition offered both partners after the first Rochester parcel delivery.
+[Headwaters](#northstar-headwaters) moves them to the postgame. Restoring
 either fossil unlocks the other free specimen from the lab assistant or original
-bluff researcher, sharing one saved claim. No Champion victory is required.
+bluff researcher, sharing one saved claim. Fossils require no Champion victory.
 Native checks cover every starter choice, refusal/full party, actual New Game
 delivery/return before any badge, both complete fossil paths and Continue.
 Production stdio continues the earned three-starter save with 36 clean calls.

@@ -1,8 +1,8 @@
 # Kindlit research partner
 
-The [early research successor](early-research.md) replaces this historical
-Champion gate with free access to both unchosen starters after the first parcel
-delivery. The implementation and evidence below describe the earlier stage.
+[Headwaters](../../PROGRESSION.md#starter-families) offers both unchosen
+partners after the Hall of Fame. The record below describes the original
+Kindlit-only offer.
 
 The Winona field-station aide offers a level-5 KINDLIT after the regional
 Champion victory. The existing research dialogue and rewards run first.

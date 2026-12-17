@@ -99143,6 +99143,36 @@
       ]
     }
   },
+  "postgame_starter_dialogue": {
+    "MnWinonaFieldStation": {
+      "MnEarlyPartnerWaitText": [
+        ["AIDE: Head west on", "ROUTE 1. Give IVY"],
+        ["the envelope at", "ROCHESTER clinic."]
+      ],
+      "MnResearchAwaitTitleText": [
+        ["AIDE: I take the", "little ones a bit"],
+        ["farther down the", "trail each day."],
+        ["Come back when", "you're CHAMPION."],
+        ["We'll see who's", "ready to join you."]
+      ],
+      "MnResearchChoiceText": [
+        ["AIDE: CHAMPION!"],
+        ["They both ran to", "the door when they"],
+        ["heard your steps."],
+        ["You can take both,", "one at a time."],
+        ["Who goes first?"]
+      ]
+    },
+    "MnGrandMaraisFieldStation": {
+      "MnMaraisWatchText": [
+        ["GALE: BIRCHIT and", "I count the boats"],
+        ["coming home."],
+        ["It knows each one", "by the horn."],
+        ["Come back when", "you're CHAMPION."],
+        ["It might be ready", "for a trip then."]
+      ]
+    }
+  },
   "voucher_dialogue": {
     "MnR01C00R00": {
       "MnJosieTrailPlanText": [

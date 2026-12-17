@@ -34,6 +34,8 @@ pub(super) enum Kind {
     Counterweight,
     FlourMill,
     WaterTower,
+    ClockTower,
+    NelsonFarm,
     LogSled,
     WindPump,
     Tractor,
@@ -408,6 +410,8 @@ pub(super) fn build(
         }
     };
     match id {
+        "MnRochester" => add(10, 20, 4, 6, 5, 5, Kind::ClockTower, -1, 96),
+        "MnR01C00R00" => add(44, 4, 6, 8, 0xb5, 0x8e, Kind::NelsonFarm, -1, 128),
         "MnMinneapolis" => add(42, 28, 6, 8, 5, 5, Kind::FlourMill, -1, 128),
         "MnBrainerd" => add(54, 32, 4, 6, 5, 5, Kind::WaterTower, -1, 96),
         "MnBemidji" => add(16, 30, 8, 6, 5, 5, Kind::LogSled, -1, 96),

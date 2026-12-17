@@ -459,6 +459,8 @@ mod minnesota_clinic_recovery;
 mod minnesota_cues;
 mod minnesota_door_arrivals;
 mod minnesota_runtime_policy;
+mod starter_habitats;
+pub use starter_habitats::StarterHabitats;
 pub mod northstar_friend;
 mod northstar_friend_matchup;
 mod northstar_friend_reserves;

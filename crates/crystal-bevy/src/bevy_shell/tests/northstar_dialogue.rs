@@ -104,6 +104,9 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
     // Match the installed revision before looking up earlier lines that
     // reuse the same native text labels.
     let installed = |id: &str| runtime.modpack().id().split('+').any(|part| part == id);
+    let starters = installed(crystal_assets::northstar_friend::HEADWATERS)
+        .then(|| pages_in(&story["postgame_starter_dialogue"], label))
+        .flatten();
     let polish = installed(crystal_assets::northstar_friend::POLISH)
         .then(|| {
             pages_in(&story["polish_world_dialogue"], label)
@@ -116,7 +119,8 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
     let investigation = installed(crystal_assets::northstar_friend::CURRENT)
         .then(|| pages_in(&story["current_investigation"]["dialogue"], label))
         .flatten();
-    let reviewed = polish
+    let reviewed = starters
+        .or(polish)
         .or(beacon)
         .or(investigation)
         .or(halls)

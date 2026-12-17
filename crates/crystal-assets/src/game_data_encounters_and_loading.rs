@@ -956,10 +956,12 @@ impl GameDataSet {
                     can_encounter_on_any_non_ice_land(&metadata.environment) || zone.is_some(),
                 )
                 .map_err(|error| anyhow::anyhow!("resolve Sweet Scent surface: {error}"))?;
-            crate::game_data_encounter_surfaces::for_surface(encounters, surface)
+            let active = crate::game_data_encounter_surfaces::for_surface(encounters, surface);
+            self.playable_habitat(state, active, surface)
         } else {
             None
         };
+        let encounters = encounters.as_deref();
         if !contest_mode && encounters.is_none() {
             state.random_state = rng.state();
             state
@@ -1177,7 +1179,8 @@ impl GameDataSet {
         } else {
             None
         };
-        let encounters = seasonal.as_ref().or(encounters);
+        let habitat = self.playable_habitat(state, seasonal.as_ref().or(encounters), surface);
+        let encounters = habitat.as_deref();
         if contest_mode || encounters.is_some() {
             self.preflight_exact_wild_encounter_transaction(
                 state,

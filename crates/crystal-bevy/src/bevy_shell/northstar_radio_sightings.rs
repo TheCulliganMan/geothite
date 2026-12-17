@@ -70,15 +70,17 @@ pub(super) fn report(s: &RuntimeShellSnapshot) -> Option<String> {
     let caught = flags
         .contains("ENGINE_POKEDEX")
         .then_some(&s.progression.pokedex_caught_species);
+    let access = super::super::regional_dex_areas::starter_habitats(s);
     sighting(
         road,
         wild,
         s.progression.time.time_of_day,
         caught,
         |species| {
-            s.pokemon
-                .iter()
-                .any(|p| p.species_id == species && p.minnesota_dex_number.is_some())
+            !access.locked(species)
+                && s.pokemon
+                    .iter()
+                    .any(|p| p.species_id == species && p.minnesota_dex_number.is_some())
         },
     )
 }

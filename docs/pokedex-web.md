@@ -74,6 +74,14 @@ python3 planning/minnesota/tools/revise_pokedex_typing.py \
   target/minnesota-pokedex-web/pokedex/releases/20261104-typing-38
 ```
 
+## Headwaters starter locations
+
+Export the guide from the [Headwaters pack](game-content.md#northstar-headwaters)
+to include the Hall of Fame requirement on the Winona and Grand Marais gifts
+and the starter families' wild locations. Each family keeps its existing wild
+sites for players who chose it in Winona. Use `POKEDEX_EXPECT_HEADWATERS=1`
+for the location cases with this edition.
+
 ## Early research locations (2026-10-31)
 
 Release `20261031-early-research-29` follows

@@ -53,11 +53,34 @@ for (const name of ['TRILUME', 'SIPHLET']) {
   assert.ok(sources.some(source => source.note.includes('Care Badge') && source.note.includes('free party slot')));
   assert.ok(sources.some(source => source.map === 'MnRochesterFossilLab' && source.place === 'Rochester Fossil Lab'));
 }
-if (process.env.POKEDEX_EXPECT_EARLY_RESEARCH === '1') {
+const headwaters = process.env.POKEDEX_EXPECT_HEADWATERS === '1';
+if (headwaters || process.env.POKEDEX_EXPECT_EARLY_RESEARCH === '1') {
   for (const name of ['POUCHID', 'KINDLIT', 'BIRCHIT']) {
-    const note = byName.get(name).acquisition.direct_sources.find(source => source.note.startsWith('Free level-5 starter partner'))?.note;
-    assert.ok(note?.includes('first parcel') && note.includes('two starters you did not choose'));
-    assert.ok(!note.includes('Champion'));
+    const sources = byName.get(name).acquisition.direct_sources;
+    const partner = sources.find(source => source.map === 'MnWinonaFieldStation' && source.note.includes('two starters you did not choose'));
+    assert.deepEqual(partner?.levels, [5]);
+    if (headwaters) {
+      assert.match(partner.note, /after becoming Champion at Ely/i);
+      assert.equal(partner.minimum_badges, 8);
+      assert.ok(!sources.some(source => source.note.includes('first parcel')));
+      assert.ok(sources.some(source => source.map === 'MnWinonaFieldStation' && source.minimum_badges === 0));
+    } else {
+      assert.ok(partner.note.includes('first parcel') && !partner.note.includes('Champion'));
+    }
+  }
+  if (headwaters) {
+    const marais = byName.get('BIRCHIT').acquisition.direct_sources.find(source => source.map === 'MnGrandMaraisFieldStation');
+    assert.deepEqual(marais?.levels, [8]);
+    assert.match(marais.note, /chose Birchit in Winona/);
+    assert.match(marais.note, /after becoming Champion at Ely/);
+    for (const [name, starter] of [['POUCHID', 'Pouchid'], ['SLIPPERINA', 'Pouchid'], ['RIMEPELT', 'Kindlit']]) {
+      const wild = byName.get(name).acquisition.direct_sources.filter(source => ['Grass', 'Cave'].includes(source.method));
+      assert.ok(wild.length > 0, `${name} still has wild sites`);
+      for (const source of wild) {
+        assert.ok(source.note.includes(`chose ${starter} in Winona`));
+        assert.match(source.note, /after becoming Champion at Ely/);
+      }
+    }
   }
   for (const name of ['TRILUME', 'SIPHLET']) {
     const note = byName.get(name).acquisition.direct_sources.find(source => source.map === 'MnRochesterFossilLab')?.note;

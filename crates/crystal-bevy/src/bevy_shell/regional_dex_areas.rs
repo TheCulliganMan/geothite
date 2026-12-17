@@ -2,7 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result};
-use crystal_assets::{GameDataSet, MapModule, SafariZone};
+use crystal_assets::{GameDataSet, MapModule, SafariZone, StarterHabitats};
 use crystal_core::state::RoamingPokemonState;
 use crystal_core::world::collision::{
     Terrain, TilesetCollision, describe_collision, is_grass_encounter_permission, permissions,
@@ -13,7 +13,14 @@ use crystal_core::world::encounters::{
 use crystal_core::world::fishing::{FISHING_RODS, FishingCatalog, RodTable};
 use crystal_core::world::map::TilePosition;
 
-use super::minnesota_atlas_routes;
+use super::{RuntimeShellSnapshot, minnesota_atlas_routes};
+
+pub(super) fn starter_habitats(snapshot: &RuntimeShellSnapshot) -> StarterHabitats {
+    StarterHabitats::for_journey(
+        &snapshot.boot.modpack_id,
+        &snapshot.progression.active_event_flags,
+    )
+}
 
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(super) struct Area {
@@ -62,6 +69,7 @@ fn add_table(
     table: &WildEncounterTable,
     weights: &[EncounterSlotChance],
     species: &str,
+    access: StarterHabitats,
     rate: impl Fn(&str) -> u8,
 ) {
     let (name, cursor, method) = site;
@@ -71,12 +79,9 @@ fn add_table(
         }
         let mut previous = 0;
         let mut chance = 0;
+        let slots = access.slots(table.slots(time));
         for weight in weights {
-            if table
-                .slots(time)
-                .get(weight.slot)
-                .is_some_and(|s| s.species == species)
-            {
+            if slots.get(weight.slot).is_some_and(|s| s.species == species) {
                 chance += weight.threshold - previous;
             }
             previous = weight.threshold;
@@ -256,11 +261,21 @@ fn safari_tiles<'a>(
     Ok(sites)
 }
 
-// Combine repeated slots at each site, keeping the encounter method.
+#[cfg(test)]
 pub(super) fn collect(
     data: &GameDataSet,
     species: &str,
     roaming: &[RoamingPokemonState],
+) -> Result<Vec<Area>> {
+    collect_with_access(data, species, roaming, StarterHabitats::default())
+}
+
+// Combine repeated slots at each site, keeping the encounter method.
+pub(super) fn collect_with_access(
+    data: &GameDataSet,
+    species: &str,
+    roaming: &[RoamingPokemonState],
+    access: StarterHabitats,
 ) -> Result<Vec<Area>> {
     let stops = minnesota_atlas_routes::stops(&data.pokegear_landmarks);
     let mut bounds = BTreeMap::<&str, (u8, u8)>::new();
@@ -389,6 +404,7 @@ pub(super) fn collect(
                         table,
                         grass,
                         species,
+                        access,
                         |t| {
                             wild.grass_rates
                                 .as_ref()
@@ -405,6 +421,7 @@ pub(super) fn collect(
                         &swarm.grass,
                         grass,
                         species,
+                        access,
                         |t| swarm.grass_rates.get(t).copied().unwrap_or(0),
                     );
                 }
@@ -421,6 +438,7 @@ pub(super) fn collect(
                     &zone.grass,
                     grass,
                     species,
+                    access,
                     |t| zone.grass_rates.get(t).copied().unwrap_or(0),
                 );
             }
@@ -433,6 +451,7 @@ pub(super) fn collect(
                     table,
                     water,
                     species,
+                    StarterHabitats::default(),
                     |_| wild.water_rate.unwrap_or(0),
                 );
             }

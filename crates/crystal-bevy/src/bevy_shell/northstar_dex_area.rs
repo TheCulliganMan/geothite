@@ -45,10 +45,21 @@ fn no_site(
     shell: &BevyRuntimeShell,
     species: &RuntimePokemonCatalogSnapshot,
 ) -> [String; 2] {
+    let locked = super::regional_dex_areas::starter_habitats(s).locked(&species.species_id);
     if let Some((source, level)) = level_evolution(s, shell, species) {
         [
-            "NO KNOWN WILD SITES".into(),
+            if locked {
+                "WIN AT ELY FOR STARTERS"
+            } else {
+                "NO KNOWN WILD SITES"
+            }
+            .into(),
             format!("RAISE {source} TO LV{level}"),
+        ]
+    } else if locked && s.progression.pokedex_seen_species.contains(&species.species_id) {
+        [
+            "BECOME CHAMPION AT ELY".into(),
+            "VISIT THE WINONA AIDE".into(),
         ]
     } else {
         ["AREA UNKNOWN".into(), "NO KNOWN WILD SITES".into()]

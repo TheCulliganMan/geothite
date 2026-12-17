@@ -52,6 +52,7 @@ mod tests {
             &source["trail_discovery_dialogue"],
             &source["trail_ice_dialogue"],
             &source["voucher_dialogue"],
+            &source["postgame_starter_dialogue"],
             &source["field_notes_dialogue"],
             &source["friend_dialogue"],
             &source["boundary_calls_dialogue"],

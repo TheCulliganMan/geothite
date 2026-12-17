@@ -16,6 +16,7 @@ pub(crate) const EXPEDITION_TRAINING: &str = "MN_EXPEDITION_TRAINING";
 pub(crate) const FIELD_TRAINING: &str = "MN_FIELD_TRAINING";
 pub(crate) const CYCLE_TRAINING: &str = "MN_MINNEAPOLIS_CYCLE_TRAINING";
 pub(crate) const CUT_MANUAL: &str = "MN_FIELD_CUT_MANUAL";
+pub(crate) const POSTGAME_STARTERS: &str = "MN_POSTGAME_STARTERS";
 
 impl GameDataSet {
     pub(crate) fn cut_manual(&self, map: &str) -> Option<&Item> {

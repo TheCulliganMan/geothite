@@ -333,12 +333,12 @@ Otta's rest and the original Max Ether remain accessible on foot; an optional
 Surf-only pillar holds a native Revive discovery. Five gameplay cases and a
 663-call production replay verify the selected local successor.
 
-The [early research revision](planning/minnesota/pokemon/acquisition-v01/early-research.md)
-offers the two unchosen starters free after the first Rochester parcel delivery.
-Restoring either fossil lets the lab assistant provide the other free specimen
-in the same room. Native checks include an earned New Game return before any
-badge, both fossil choices through both restorations, Continue and clean stdio.
-The web guide follows these conditions; full-roster integration remains active.
+In [Headwaters](docs/game-content.md#northstar-headwaters), your choice in
+Winona determines which starter family you can find during the main journey.
+After entering the Hall of Fame at Ely, visit the Winona field-station aide
+with an open party slot to adopt either remaining partner. Return for the
+other whenever you're ready. Restoring either fossil still lets the lab
+assistant provide the second specimen free in the same room.
 
 The [Minnesota canoe](planning/minnesota/canoe/README.md) adds a reusable key
 item, a St. Paul canoe-shop handoff after the Capitol Badge, and native Chris/Kris

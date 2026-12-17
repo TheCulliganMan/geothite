@@ -1,11 +1,11 @@
-# Early starters and complete fossil access
+# Starter partners and fossil access
 
-This stage removes two unnecessary Champion gates. After delivering Tamarack's
-first parcel to the Rochester clinic, return to the Winona field-station aide.
-The two starters you did not choose are free level-5 research partners, one per
-conversation. The original choice and previous Kindlit research claims are
-respected. Declining or arriving with a full party preserves the offer. Leave
-one party slot and return. The original caught-species rewards still run first.
+In [Headwaters](../../PROGRESSION.md#starter-families), return to the Winona
+field-station aide after entering the Hall of Fame at Ely. The two starters
+you did not choose are free level-5 research partners, one per conversation.
+The aide honors earlier claims and gives caught-species rewards first.
+Declining or arriving with a full party preserves the offer. Leave one
+party slot and return.
 
 Choose either free specimen from the Route 1 bluff researcher. Earn the Care
 Badge and bring it to the signed Fossil Lab beside Rochester's clinic. After
@@ -20,7 +20,11 @@ Use Strength to enter its incisor gallery and acknowledge the three jaw and
 waterline observations. Refusal, RUN or defeat does not permanently remove an
 uncaught Castorock; leave and reenter to retry. Castoroar evolves at level 32.
 
-## Pack and verification
+## Historical early research edition
+
+The following record belongs to the earlier pack that opened adoptions
+after the Rochester parcel. For the postgame version, use the
+[Headwaters recipe](../../../../docs/game-content.md#northstar-headwaters).
 
 Pack: `content-packs/minnesota-early-research-v01.crystalpack`.
 Parent: `content-packs/minnesota-leech-mainland-v01.crystalpack`.
@@ -30,12 +34,9 @@ Pack SHA-256:
 `1fd1bfe59ad965809741259f88a7c251e59e2add5317bfc5eacd17da7b9b7548`.
 Resolve `world.json` for the current selection; later stages may inherit it.
 
-Three production-controller cases pass both fossil choices, actual Route 1 to
-lab travel, both restorations, all three starter choices, refusal, full party,
-once-only claims and Continue. The earned case starts at New Game, completes
-the actual first parcel delivery, and returns for all three starters before
-any badge. Production stdio then continues that unchanged reached save through
-the aide's completed dialogue, movement and Start menu: 36 calls, empty stderr.
+The original production-controller cases covered both fossil choices, Route 1
+to lab travel, both restorations, all three starter choices, refusal, full
+party, once-only claims and Continue.
 
 The Rust preservation regression retains all 732 other complete maps, every
 terrain/warp/actor, existing rewards and encounters, and exact native files,

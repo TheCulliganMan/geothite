@@ -28,8 +28,12 @@ can ship separately when it leaves the game's audio code and contract unchanged.
 Keep signed installers, update manifests and versioned links together until a
 [desktop release](game-content.md#homepage-downloads) is requested.
 
-Web release `2026121603` pairs the Rochester Gym voucher archives with
-the updated Journal, calls and radio. The [move gallery](https://geothite.ryanculligan.com/minnesota-moves.html)
+Web release `2026121701` pairs the [Headwaters archives](game-content.md#northstar-headwaters)
+with the updated 2D landmarks. Its parent is Voucher `2026121603` at
+`87847c4495036056a65ace5c01e4ec3324b9ad0e`. Save policy 39 adds the exact
+[Voucher archive and content pairs](../crates/crystal-assets/src/northstar_friend.rs)
+ahead of the inherited policy 38. The Rochester Gym voucher still works
+as before. The [move gallery](https://geothite.ryanculligan.com/minnesota-moves.html)
 uses silent player-side captures of all 100 regional moves. Desktop
 downloads use signed release `2026121602`. This code update retains
 the desktop pack and save slot from Beacon `2026121501`.

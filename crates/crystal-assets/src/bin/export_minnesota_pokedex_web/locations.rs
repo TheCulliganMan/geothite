@@ -4,7 +4,9 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
-use crystal_assets::CompiledGamePack;
+use crystal_assets::northstar_friend::HEADWATERS;
+use crystal_assets::{CompiledGamePack, StarterHabitats};
+use crystal_core::systems::gift_pokemon::GiftPokemonScript;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -196,28 +198,46 @@ fn add(
     }
 }
 
-fn gift_note(pack: &CompiledGamePack, species: &str, map: &str, script: &str) -> String {
-    let early = pack
-        .report()
-        .manifests
+fn gift_location(pack: &CompiledGamePack, base: &Location, gift: &GiftPokemonScript) -> Location {
+    let species = gift.species_id.as_str();
+    let map = base.map.as_str();
+    let script = gift.source_script.as_str();
+    let manifests = &pack.report().manifests;
+    let headwaters = manifests.iter().any(|id| id == HEADWATERS);
+    let early = manifests
         .iter()
         .any(|id| id == "minnesota-early-research-access-v1");
-    if early {
-        if map == "MnWinonaFieldStation" && script.starts_with("MnEarlyPartner") {
-            return "Free level-5 starter partner from the Winona research aide after delivering Tamarack's first parcel to the Rochester clinic. Return for each of the two starters you did not choose. Leave one party slot; declined or full-party offers wait for you.".into();
+    let mut row = Location {
+        method: if gift.egg { "Egg" } else { "Gift / research" }.into(),
+        ..base.clone()
+    };
+    if (headwaters || early)
+        && map == "MnWinonaFieldStation"
+        && script.starts_with("MnEarlyPartner")
+    {
+        if headwaters {
+            row.minimum_badges = Some(8);
+            row.note = "After becoming Champion at Ely, visit the Winona research aide for \
+                        the two starters you did not choose. Both are free. Leave a party slot \
+                        open and talk to the aide once for each partner. You can come back later."
+                .into();
+        } else {
+            row.note = "Free level-5 starter partner from the Winona research aide after delivering Tamarack's first parcel to the Rochester clinic. Return for each of the two starters you did not choose. Leave one party slot; declined or full-party offers wait for you.".into();
         }
-        if map == "MnRochesterFossilLab" && matches!(species, "TRILUME" | "SIPHLET") {
-            let fossil = if species == "TRILUME" {
-                "LENS FOSSIL"
-            } else {
-                "SPIRE FOSSIL"
-            };
-            return format!(
-                "Choose a free specimen from the Route 1 bluff researcher. Bring the {fossil} to the Fossil Lab beside Rochester's clinic with the Care Badge and one free party slot. After restoring either fossil, the lab assistant gives you the other specimen for free. Both fossil lines are available in the same journey."
-            );
-        }
+        return row;
     }
-    match (species, map, script) {
+    if early && map == "MnRochesterFossilLab" && matches!(species, "TRILUME" | "SIPHLET") {
+        let fossil = if species == "TRILUME" {
+            "LENS FOSSIL"
+        } else {
+            "SPIRE FOSSIL"
+        };
+        row.note = format!(
+            "Choose a free specimen from the Route 1 bluff researcher. Bring the {fossil} to the Fossil Lab beside Rochester's clinic with the Care Badge and one free party slot. After restoring either fossil, the lab assistant gives you the other specimen for free. Both fossil lines are available in the same journey."
+        );
+        return row;
+    }
+    row.note = match (species, map, script) {
         ("PIPULSE", "MnRochesterPatientHouse", "MN_SMALL_INTERIOR_ROCHESTER_PATIENT_FRIEND") => "Free level-8 companion from the friend at Rochester's resting house after delivering the first parcel to the clinic. Leave one party slot. Refusal or a full party preserves the offer; no badge or payment is required.".into(),
         ("TRILUME", "MnRochesterFossilLab", _) => "Bring the LENS FOSSIL from the Route 1 bluff researcher to the Fossil Lab beside Rochester's clinic. Requires the Care Badge and a free party slot. The other fossil is offered after becoming Champion.".into(),
         ("SIPHLET", "MnRochesterFossilLab", _) => "Bring the SPIRE FOSSIL from the Route 1 bluff researcher to the Fossil Lab beside Rochester's clinic. Requires the Care Badge and a free party slot. The other fossil is offered after becoming Champion.".into(),
@@ -225,10 +245,17 @@ fn gift_note(pack: &CompiledGamePack, species: &str, map: &str, script: &str) ->
         ("SIPHLET", "MnRochester", _) => "Bring the SPIRE FOSSIL from the Route 1 bluff researcher to the scientist in Rochester's clinic courtyard. Requires the Care Badge and a free party slot. The other fossil is offered after becoming Champion.".into(),
         (_, "MnWinonaFieldStation", "MN_W_CHIKORITA" | "MN_W_CYNDAQUIL" | "MN_W_TOTODILE") => "Choose one of the three starter partners at the field station.".into(),
         (_, _, "MnKindlitResearchAide") => "Research partner offered after becoming the regional Champion. Delivery requires space in your party or PC.".into(),
+        ("BIRCHIT", "MnGrandMaraisFieldStation", _) if headwaters => {
+            "Gale offers this partner before the League if you chose Birchit in Winona. \
+             Otherwise, return after becoming Champion at Ely. Leave space in your party or the \
+             selected PC box."
+                .into()
+        }
         ("BIRCHIT", "MnGrandMaraisFieldStation", _) => "A partner offered by the Grand Marais Field Station. Leave space in your party or the selected PC box.".into(),
         ("GILLPUP", "MnWinonaFieldStation", _) => "Receive the research egg at the Winona Field Station. Carry it in your party and walk to hatch it.".into(),
         _ => "Requires the local story or research conditions. Speak to the residents for the handoff.".into(),
-    }
+    };
+    row
 }
 
 fn terrain<'a>(pack: &'a CompiledGamePack, map: &str, x: usize, y: usize) -> Option<&'a str> {
@@ -425,11 +452,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
             add(
                 &mut rows,
                 &gift.species_id,
-                Location {
-                    method: if gift.egg { "Egg" } else { "Gift / research" }.into(),
-                    note: gift_note(pack, &gift.species_id, map, &gift.source_script),
-                    ..base.clone()
-                },
+                gift_location(pack, &base, gift),
                 gift.level,
                 "story conditions",
             );
@@ -452,6 +475,24 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
                     u8::try_from(level)?,
                     "story conditions",
                 );
+            }
+        }
+    }
+    if pack.report().manifests.iter().any(|id| id == HEADWATERS) {
+        for (species, sources) in &mut rows {
+            let Some(starter) = StarterHabitats::starter(species) else {
+                continue;
+            };
+            for source in sources {
+                if matches!(source.method.as_str(), "Grass" | "Cave") {
+                    source.note = format!(
+                        "If you chose {starter} in Winona, look here during your journey. \
+                         Otherwise, return after becoming Champion at Ely. {}",
+                        source.note
+                    )
+                    .trim_end()
+                    .to_owned();
+                }
             }
         }
     }
@@ -484,16 +525,15 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
             }
         }
         for source in rows.values_mut().flatten() {
-            source.minimum_badges =
-                badges
-                    .get(source.map.as_str())
-                    .copied()
-                    .or(match source.map.as_str() {
-                        "MnWinonaFieldStation" | "MnRochesterPatientHouse" => Some(0),
-                        "MnRochesterFossilLab" => Some(1),
-                        "MnGrandMaraisFieldStation" => Some(8),
-                        _ => None,
-                    });
+            source.minimum_badges = source
+                .minimum_badges
+                .or_else(|| badges.get(source.map.as_str()).copied())
+                .or(match source.map.as_str() {
+                    "MnWinonaFieldStation" | "MnRochesterPatientHouse" => Some(0),
+                    "MnRochesterFossilLab" => Some(1),
+                    "MnGrandMaraisFieldStation" => Some(8),
+                    _ => None,
+                });
             if source.method == "Surf" {
                 source.minimum_badges = source.minimum_badges.map(|n| n.max(4));
             }
@@ -668,9 +708,17 @@ fn evolution_locations(
                         .join(", ");
                     for row in rows {
                         let mut row = row.clone();
+                        let action = if row.method == "Gift / research" {
+                            "Receive"
+                        } else {
+                            "Catch"
+                        };
                         row.method = format!("Raise {}", words(parent));
-                        row.note =
-                            format!("Catch {} here. {instructions}. {}", words(parent), row.note);
+                        row.note = format!(
+                            "{action} {} here. {instructions}. {}",
+                            words(parent),
+                            row.note
+                        );
                         locations.push(row);
                     }
                 } else {

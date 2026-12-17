@@ -1,7 +1,8 @@
 //! Farmyard silhouettes sit on the blocked side of each field boundary.
 
 use super::super::{
-    BEAM, BERRY, BRASS, CEDAR, COPPER, GOLD, ICE, IVORY, LINE, LIT, PINE, PORCH, SLATE, Sprite,
+    BEAM, BERRY, BRASS, CEDAR, COPPER, EAVE, GOLD, ICE, IVORY, LIGHT, LINE, LIT, PINE, PORCH,
+    SLATE, STONE, Sprite, TRIM, WALL,
 };
 
 impl Sprite {
@@ -39,6 +40,121 @@ impl Sprite {
             for y in [base - 12, base - 6] {
                 self.dot(x, y, LINE);
             }
+        }
+    }
+
+    // The fenced side of Nelson Farm sits behind the farmhouse. Its only
+    // opening is a high hayloft, keeping the playable front door distinct.
+    pub(super) fn nelson_farm(&mut self) {
+        self.depth = WALL;
+        self.yard(94);
+        self.grain_silo();
+        self.depth = TRIM;
+        // A slate gambrel with a shallow ridge and two steep lower pitches.
+        for dx in -35i32..=35 {
+            let x = 36 + dx;
+            let rise = dx.abs();
+            let y = 34 + rise.min(21) / 2 + (rise - 21).max(0) * 2;
+            if rise <= 32 {
+                let shade = match dx {
+                    -32 | 32 => LINE,
+                    _ if x % 5 == 0 => BERRY[1],
+                    _ if x % 5 == 1 && dx < 14 => BERRY[3],
+                    _ => BERRY[2],
+                };
+                self.rect(x, y + 5, 1, 108 - y, shade);
+            }
+            self.courses(
+                x,
+                y,
+                1,
+                &[
+                    LINE,
+                    if dx < 0 { ICE } else { SLATE[3] },
+                    SLATE[2],
+                    SLATE[1],
+                    LINE,
+                    IVORY[4],
+                    IVORY[3],
+                    BEAM,
+                ],
+            );
+        }
+        for x in [5, 64] {
+            self.rect(x, 72, 3, 40, IVORY[3]);
+            self.rect(x, 72, 1, 40, LIGHT);
+        }
+        self.courses(3, 77, 67, &[LINE, LIGHT, IVORY[3], BEAM, LINE]);
+        self.courses(3, 109, 67, &[BEAM, STONE[4], STONE[2], STONE[1], LINE]);
+        for x in [12, 30, 48] {
+            self.window(x, 86, 13, 12, false);
+            self.courses(x - 1, 84, 15, &[LINE, LIGHT]);
+        }
+
+        // Open shutters, white diagonal braces and loose straw over the sill.
+        self.depth = EAVE;
+        self.rect(24, 52, 25, 24, LINE);
+        self.rect(25, 53, 23, 22, LIGHT);
+        self.rect(27, 55, 19, 19, BEAM);
+        for x in [13, 49] {
+            self.rect(x, 56, 11, 18, LINE);
+            self.rect(x + 1, 57, 9, 16, BERRY[1]);
+            for d in 0..9 {
+                self.rect(x + 1 + d, 57 + d * 14 / 8, 1, 2, IVORY[3]);
+                self.rect(x + 1 + d, 71 - d * 14 / 8, 1, 2, LIGHT);
+            }
+        }
+        for x in 27..46 {
+            let y = 62 + (x - 36i32).abs() / 2 + x * 7 % 5;
+            self.rect(x, y, 1, 76 - y, BRASS);
+            self.rect(x, y, 1, 4, GOLD);
+            self.dot(x, y, LIGHT);
+        }
+        self.courses(23, 74, 27, &[LINE, CEDAR[4], CEDAR[1]]);
+        self.lantern(36, 43);
+        self.depth = PORCH;
+        self.straw_bale(55, 98);
+        self.straw_bale(73, 98);
+        self.straw_bale(64, 83);
+        self.fence(123);
+        for x in [4, 18, 39, 77, 89] {
+            self.greenery(x, 126, 1);
+        }
+    }
+
+    fn grain_silo(&mut self) {
+        // Bands bow down across the cylinder. The ladder stays on the
+        // shaded right edge, visible beside the projecting barn roof.
+        for dx in -18i32..=18 {
+            let x = 74 + dx;
+            let crown = (18 * 18 - dx * dx).isqrt();
+            let top = 24 - crown;
+            let bow = 4 - dx * dx / 81;
+            let shade = match dx {
+                -18 | 18 => 0,
+                -17..=-13 | 6..=10 => 2,
+                -12..=-7 => 4,
+                -6..=5 => 3,
+                _ => 1,
+            };
+            self.rect(x, top, 1, 103 + bow - top, LINE);
+            if shade == 0 {
+                continue;
+            }
+            self.rect(x, top + 1, 1, 25 + bow - top, SLATE[shade]);
+            self.rect(x, 26 + bow, 1, 75, STONE[shade]);
+            self.courses(x, 24 + bow, 1, &[LINE, ICE, SLATE[2], LINE]);
+            for y in (34..99).step_by(10) {
+                self.courses(x, y + bow, 1, &[STONE[1], STONE[shade.max(3)]]);
+            }
+        }
+        self.courses(69, 3, 11, &[LINE, ICE, SLATE[3], SLATE[1], LINE]);
+        for x in [84, 91] {
+            self.rect(x, 21, 2, 79, LINE);
+            self.rect(x, 22, 1, 77, SLATE[3]);
+        }
+        for y in (23..100).step_by(6) {
+            self.courses(85, y, 6, &[SLATE[4], LINE]);
         }
     }
 

@@ -1,9 +1,11 @@
-//! Declared gate/capacity cases plus an earned first-delivery return.
+//! Isolated research partner, party capacity and fossil fixtures.
 #[path = "winona_research_choices.rs"]
 pub(super) mod choices;
 
+use crystal_assets::AssetRoot;
 use crystal_core::input::GameButton;
 use crystal_core::models::Dv;
+use crystal_runtime::CrystalRuntime;
 
 use super::authored_route_fixture::indoor_walk;
 use super::interior_life::fixture;
@@ -13,6 +15,30 @@ use super::winona::{at, load, press, travel};
 use crate::bevy_shell::{VisibleShellController, mark_runtime_snapshot_dirty};
 
 const DELIVERED: &str = "EVENT_MN_DELIVERED_ROCHESTER_PARCEL";
+pub(super) const CHAMPION: &str = "EVENT_MN_LEAGUE_CHAMPION";
+
+pub(super) fn postgame_starters(runtime: &CrystalRuntime) -> bool {
+    runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|id| id == crystal_assets::northstar_friend::HEADWATERS)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Visit {
+    BeforeDelivery,
+    Delivered,
+    Champion,
+}
+
+fn offer_stage(runtime: &CrystalRuntime) -> Visit {
+    if postgame_starters(runtime) {
+        Visit::Champion
+    } else {
+        Visit::Delivered
+    }
+}
 
 #[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Route 1 connecting passage"]
@@ -44,12 +70,12 @@ fn quantity(c: &VisibleShellController, item: &str) -> u16 {
 }
 
 fn lab_fixture(
-    root: &crystal_assets::AssetRoot,
-    runtime: &crystal_runtime::CrystalRuntime,
+    root: &AssetRoot,
+    runtime: &CrystalRuntime,
     chosen: &str,
     initial: &str,
     count: usize,
-    delivered: bool,
+    visit: Visit,
     claims: &[&str],
 ) -> VisibleShellController {
     let mut c = fixture(root, runtime, "MnWinonaFieldStation", (3, 9));
@@ -64,10 +90,16 @@ fn lab_fixture(
             .set_event_flag(name, true)
             .expect("declared opening choice");
     }
-    state
-        .flags
-        .set_event_flag(DELIVERED, delivered)
-        .expect("declared first parcel");
+    for (flag, value) in [
+        ("EVENT_MN_R01_PARCEL_RECEIVED", true),
+        (DELIVERED, visit != Visit::BeforeDelivery),
+        (CHAMPION, visit == Visit::Champion),
+    ] {
+        state
+            .flags
+            .set_event_flag(flag, value)
+            .expect("declared research milestone");
+    }
     state
         .flags
         .set_engine_flag("ENGINE_POKEDEX", true)
@@ -99,7 +131,7 @@ fn lab_fixture(
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with early research access"]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with research partner choices"]
 fn early_research_starters_all_choices_decline_full_party_and_continue() {
     let (root, runtime) = load();
     for (chosen, initial) in [
@@ -107,15 +139,17 @@ fn early_research_starters_all_choices_decline_full_party_and_continue() {
         ("KINDLIT", "CYNDAQUIL"),
         ("BIRCHIT", "TOTODILE"),
     ] {
-        for (delivered, count) in [(false, 1), (true, 6), (true, 1)] {
-            let mut c = lab_fixture(&root, &runtime, chosen, initial, count, delivered, &[]);
+        let ready = offer_stage(&runtime);
+        for (visit, count) in [(Visit::BeforeDelivery, 1), (ready, 6), (ready, 1)] {
+            let mut c = lab_fixture(&root, &runtime, chosen, initial, count, visit, &[]);
             let money = c.shell.shell.session().state().money;
-            if delivered && choices::installed(&runtime) {
+            let eligible = visit == ready;
+            if eligible && choices::installed(&runtime) {
                 choices::review_visit(&root, &runtime, c, chosen, count);
                 continue;
             }
             // No progress, position, party, resources or RNG writes after setup.
-            if delivered {
+            if eligible {
                 talk(&mut c, GameButton::Left, &[false]);
                 assert_eq!(c.snapshot().expect("refused gift").party.slots.len(), count);
             }
@@ -127,15 +161,15 @@ fn early_research_starters_all_choices_decline_full_party_and_continue() {
                 talk(
                     &mut c,
                     GameButton::Left,
-                    if delivered { &[true] } else { &[] },
+                    if eligible { &[true] } else { &[] },
                 );
-                let accepted = delivered && count < 6;
+                let accepted = eligible && count < 6;
                 assert_eq!(
                     event(&c, &format!("EVENT_MN_{species}_RESEARCH_RECEIVED")),
                     accepted
                 );
                 if accepted {
-                    let s = c.snapshot().expect("real early gift");
+                    let s = c.snapshot().expect("research gift");
                     assert_eq!(s.party.slots[count + index].pokemon.species.id, *species);
                     assert_eq!(s.party.slots[count + index].pokemon.level, 5);
                     assert!(c.shell.shell.session().state().pokedex.has_caught(species));
@@ -150,8 +184,8 @@ fn early_research_starters_all_choices_decline_full_party_and_continue() {
                 money,
                 "all starter partners are free"
             );
-            assert!(!event(&c, "EVENT_MN_LEAGUE_CHAMPION"));
-            if delivered && count < 6 {
+            assert_eq!(event(&c, CHAMPION), visit == Visit::Champion);
+            if eligible && count < 6 {
                 talk(&mut c, GameButton::Left, &[]);
                 assert_eq!(c.snapshot().expect("once-only gifts").party.slots.len(), 3);
                 assert!(
@@ -164,100 +198,51 @@ fn early_research_starters_all_choices_decline_full_party_and_continue() {
 }
 
 #[test]
-#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with early research access"]
-fn early_research_starters_earned_first_delivery_returns_before_any_badge() {
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with Headwaters"]
+fn postgame_starters_winona_requires_the_title_for_new_and_remaining_offers() {
     let (root, runtime) = load();
-    let mut c = if runtime.data().maps["MnWinonaFieldStation"]
-        .scripts
-        .contains_key("MnOverhaulLabEntry")
-    {
-        // This production journey starts at home, chooses KINDLIT in Winona,
-        // walks Route 1 and hands the original readings to IVY in person.
-        super::dialogue_overhaul::delivery(1).2
-    } else {
-        let (_, _, mut c) = super::winona::opening(1, "CYNDAQUIL");
-        indoor_walk(&mut c, &runtime, (6, 6));
-        travel(&mut c, GameButton::Down, "MnWinona", (7, 8));
-        indoor_walk(&mut c, &runtime, (4, 18));
-        travel(&mut c, GameButton::Left, "MnR01C00R00", (63, 24));
-        super::rochester::trail(&mut c, &runtime, (0, 24));
-        travel(&mut c, GameButton::Left, "MnRochester", (39, 18));
-        indoor_walk(&mut c, &runtime, (15, 8));
-        travel(
-            &mut c,
-            GameButton::Up,
-            "MnRochesterPokecenter1F",
-            super::rochester_earned::clinic_arrival(&runtime),
-        );
-        indoor_walk(&mut c, &runtime, (11, 9));
-        press(&mut c, GameButton::Up);
-        press(&mut c, GameButton::A);
-        assert!(!event(&c, DELIVERED));
-        super::winona::finish(&mut c);
-        c
-    };
-    assert!(event(&c, DELIVERED));
-    assert!(
-        !c.shell
-            .shell
-            .session()
-            .state()
-            .badges
-            .johto
-            .iter()
-            .any(|b| *b)
-    );
-    super::rochester_earned::clinic_exit(&mut c, &runtime);
-    indoor_walk(&mut c, &runtime, (38, 18));
-    travel(&mut c, GameButton::Right, "MnR01C00R00", (0, 24));
-    super::rochester::trail(&mut c, &runtime, (63, 24));
-    travel(&mut c, GameButton::Right, "MnWinona", (0, 18));
-    travel(&mut c, GameButton::Right, "MnWinona", (4, 18));
-    indoor_walk(&mut c, &runtime, (18, 20));
-    travel(&mut c, GameButton::Up, "MnWinonaFieldStation", (4, 10));
-    indoor_walk(&mut c, &runtime, (3, 9));
-    let money = c.shell.shell.session().state().money;
-    if choices::installed(&runtime) {
-        choices::open(&mut c, ["POUCHID", "BIRCHIT"]);
-        choices::select(&mut c, Some("BIRCHIT"));
-        choices::confirm(&mut c, "BIRCHIT", true);
-        choices::start(&mut c);
-        choices::confirm(&mut c, "POUCHID", true);
-    } else {
-        talk(&mut c, GameButton::Left, &[true]);
-        talk(&mut c, GameButton::Left, &[true]);
+    assert!(postgame_starters(&runtime));
+    for (chosen, initial, first, second) in [
+        ("POUCHID", "CHIKORITA", "KINDLIT", "BIRCHIT"),
+        ("KINDLIT", "CYNDAQUIL", "POUCHID", "BIRCHIT"),
+        ("BIRCHIT", "TOTODILE", "POUCHID", "KINDLIT"),
+    ] {
+        let original = format!("EVENT_MN_WINONA_{initial}");
+        for visit in [Visit::Delivered, Visit::Champion] {
+            // An imported receipt still counts when its partner is no longer in the party.
+            for prior in [None, Some(first)] {
+                let mut c =
+                    lab_fixture(&root, &runtime, chosen, initial, 1, visit, prior.as_slice());
+                if visit == Visit::Delivered {
+                    choices::wait_for_title(&mut c);
+                } else {
+                    if prior.is_none() {
+                        choices::open(&mut c, [first, second]);
+                        choices::select(&mut c, Some(second));
+                    } else {
+                        choices::start(&mut c);
+                    }
+                    choices::confirm(&mut c, second, true);
+                }
+                c = continue_save(root.clone(), runtime.clone(), &mut c);
+                let joined = visit == Visit::Champion;
+                assert_eq!(event(&c, CHAMPION), joined);
+                assert!(event(&c, &original));
+                assert!(!event(&c, &format!("EVENT_MN_{chosen}_RESEARCH_RECEIVED")));
+                assert_eq!(
+                    event(&c, &format!("EVENT_MN_{first}_RESEARCH_RECEIVED")),
+                    prior.is_some()
+                );
+                assert_eq!(
+                    event(&c, &format!("EVENT_MN_{second}_RESEARCH_RECEIVED")),
+                    joined
+                );
+                let state = c.shell.shell.session().state();
+                assert_eq!(state.storage.party.filled_slots(), 1 + usize::from(joined));
+                assert_eq!(state.pokedex.has_caught(second), joined);
+            }
+        }
     }
-    let mut species = c
-        .snapshot()
-        .expect("earned early team")
-        .party
-        .slots
-        .iter()
-        .map(|p| p.pokemon.species.id.clone())
-        .collect::<Vec<_>>();
-    species.sort();
-    assert_eq!(species, ["BIRCHIT", "KINDLIT", "POUCHID"]);
-    assert_eq!(c.shell.shell.session().state().money, money);
-    assert!(
-        !c.shell
-            .shell
-            .session()
-            .state()
-            .badges
-            .johto
-            .iter()
-            .any(|b| *b)
-    );
-    c = continue_save(root, runtime, &mut c);
-    talk(&mut c, GameButton::Left, &[]);
-    assert_eq!(
-        c.snapshot()
-            .expect("continued earned trio")
-            .party
-            .slots
-            .len(),
-        3
-    );
 }
 
 #[test]

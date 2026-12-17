@@ -111,7 +111,7 @@ fn render(
     let morning = time.eq_ignore_ascii_case("morn") || time.eq_ignore_ascii_case("morning");
     let (mut roof, mut wall) = match plot.kind {
         SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight | WaterTower => (SLATE, STONE),
-        FlourMill => (COPPER, BRICK),
+        FlourMill | ClockTower => (COPPER, BRICK),
         LogSled | WindPump => (BERRY, CEDAR),
         Tractor | Paddock => (CLAY, IVORY),
         PressureRidge | Crossing => (LAKE, STONE),
@@ -126,7 +126,7 @@ fn render(
         Stall => ([PINE, BERRY, PLUM, LAKE, CLAY][seed % 5], CEDAR),
         Mothlight => (SLATE, CEDAR),
         Beacon => (BERRY, STONE),
-        Barn => (SLATE, BERRY),
+        Barn | NelsonFarm => (SLATE, BERRY),
         Lodge => ([PINE, CLAY, SLATE][seed % 3], CEDAR),
         Harbor => (LAKE, [IVORY, CEDAR][seed % 2]),
         Books => (PINE, BRICK),
@@ -176,8 +176,8 @@ fn render(
     if matches!(
         plot.kind,
         SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight | FlourMill
-            | WaterTower | LogSled | WindPump | Tractor | Paddock | Granite | Portage
-            | FallenCedar | PressureRidge | Crossing | HeadwatersPost
+            | WaterTower | ClockTower | NelsonFarm | LogSled | WindPump | Tractor | Paddock
+            | Granite | Portage | FallenCedar | PressureRidge | Crossing | HeadwatersPost
     ) {
         sprite.scenery(plot, street, morning);
     } else if plot.kind == ParkGate {

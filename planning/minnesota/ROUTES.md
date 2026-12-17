@@ -6,6 +6,23 @@ can change the footprint, exits and placement of actors.
 [STATUS.md](STATUS.md) and each linked runbook distinguish current native checks
 from superseded captures and unfinished regional progression.
 
+## Headwaters
+
+The [Headwaters drawing](routes/headwaters-v01.json) uses the same block
+coordinates as Trails and starts from the Voucher maps. The
+[paired pack recipe](../../docs/game-content.md#northstar-headwaters)
+includes two discoveries on the new walks.
+
+* Winona has stepping stones in the garden and a clearer river path.
+* Route 1 has paths below the bluff and through the farmyard. Nelson Farm's
+  barn and silo mark the turn. Route 2 carries the track to the tool shed.
+* In Rochester, pink brick outlines a heart garden. Walk around the clock
+  tower for a hidden Potion or follow the path east to the pond.
+* Mankato's path follows the foot of the ledge toward the prairie lab.
+  A second path skirts the eastern pond.
+* St. Cloud uses brick and planting beds to distinguish the station and Gym.
+* Ely's snowy loop behind the clinic leads to a pool with a hidden Revive.
+
 ## Trails revision
 
 The [Trails drawing](routes/trails-v01.json) applies to the Lake Country v02

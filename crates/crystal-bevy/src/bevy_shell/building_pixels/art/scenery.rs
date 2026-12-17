@@ -1,6 +1,7 @@
 //! Large outdoor details use the same clock, edge clipping and battle copy as
 //! occupied buildings. Their footprints are checked in the street plan.
 
+mod clock_tower;
 mod harbor;
 mod logging;
 mod midway;
@@ -67,6 +68,8 @@ impl Sprite {
         match plot.kind {
             Kind::FlourMill => self.flour_mill(),
             Kind::WaterTower => self.water_tower(),
+            Kind::ClockTower => self.clock_tower(),
+            Kind::NelsonFarm => self.nelson_farm(),
             Kind::LogSled => self.logging_exhibit(),
             Kind::WindPump => self.wind_pump(morning),
             Kind::Paddock => self.paddock(),

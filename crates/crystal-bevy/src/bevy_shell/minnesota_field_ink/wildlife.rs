@@ -121,7 +121,11 @@ impl Range {
         let choices = if self.water { SWIMMERS } else { FORAGERS };
         let offset = self.seed.wrapping_add(local / cycle) % choices.len();
         let Some(&species) = choices.iter().cycle().skip(offset)
-            .take(choices.len()).find(|&&id| slots.iter().any(|slot| slot.species == id))
+            .take(choices.len()).find(|&&id| {
+                slots.iter().any(|slot| slot.species == id)
+                    && (crystal_assets::StarterHabitats::starter(id).is_none()
+                        || !super::super::regional_dex_areas::starter_habitats(snapshot).locked(id))
+            })
         else {
             return;
         };

@@ -1,5 +1,20 @@
 # Minnesota progression
 
+## Starter families
+
+In Headwaters, choosing Pouchid, Kindlit or Birchit in Winona opens that
+family's existing habitats. The other two families become available after
+the first Hall of Fame entry at Ely. The original choice still counts if
+the partner evolves or goes into storage.
+
+Return to the Winona field-station aide as Champion with one free party slot.
+Choose either remaining level-5 partner and come back for the other.
+Gale in Grand Marais can offer Birchit during the journey only to trainers
+who chose Birchit. Everyone can still complete the lighthouse errand.
+Existing adoptions count, and bringing a full party leaves the offer open.
+
+## Main journey
+
 The main journey starts in Winona, follows eight gyms to Duluth, stops Lode's
 operation in Boundary Waters and ends at the Ely League. This profile describes
 the authored journey. [STORY.md](STORY.md) identifies the current narrative

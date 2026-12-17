@@ -5,7 +5,7 @@ use crystal_runtime::RuntimeShellPhase;
 
 use super::super::brainerd_guide::capture;
 use super::super::interior_life::fixture;
-use super::super::minnesota_research_access::choices;
+use super::super::minnesota_research_access::{choices, postgame_starters};
 use super::super::northstar_ice_lair::{choice, event};
 use super::super::winona::{load, press};
 use super::mark_runtime_snapshot_dirty;
@@ -20,11 +20,14 @@ fn winona_aide_uses_the_players_actual_stage_of_ivys_errand() {
     let (root, runtime) = load();
     let frames = std::env::var_os("MN_MARAIS_PARTNER_FRAMES").map(std::path::PathBuf::from);
     let modern_choices = choices::installed(&runtime);
+    let needs_title = postgame_starters(&runtime);
     for (index, expected) in [
         "MnWinonaAideMeetText",
         "MnWinonaAideReadingsText",
         "MnEarlyPartnerWaitText",
-        if modern_choices {
+        if needs_title {
+            "MnResearchAwaitTitleText"
+        } else if modern_choices {
             "MnEarlyPartnerBIRCHITText"
         } else {
             "MnEarlyPartnerPOUCHIDText"
@@ -81,14 +84,13 @@ fn winona_aide_uses_the_players_actual_stage_of_ivys_errand() {
                     c = capture(c, frames.as_deref(), "winona-research-aide.png");
                 }
             }
-            if index == 3
-                && modern_choices
-                && c.shell.menu_cursor.is_some()
+            if c.shell.menu_cursor.is_some()
                 && snap.ui.menu.as_ref().is_some_and(|menu| menu.window_open)
             {
+                assert!(index == 3 && modern_choices && !needs_title);
                 choices::select(&mut c, Some("BIRCHIT"));
             } else if snap.ui.pending_yes_no.is_some() {
-                assert_eq!(index, 3);
+                assert!(index == 3 && !needs_title);
                 choice(&mut c, false);
             } else if snap.phase == RuntimeShellPhase::Overworld && !c.has_pending_script_work() {
                 break;
