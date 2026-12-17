@@ -37,7 +37,7 @@
       {
         "when": "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
         "title": "First night",
-        "hello": "I know you made it to Ivy's. I keep switching the hall light on anyway.",
+        "hello": "Ivy called. You got there safe. I keep switching the hall light on anyway.",
         "topics": [
           [
             "Leave it on.",
@@ -209,7 +209,7 @@
       {
         "when": "EVENT_MN_SAT_WITH_CROOKIT",
         "title": "Space on the bench",
-        "hello": "I drew you and Crookit on that bench. There's so much blank paper.",
+        "hello": "Ivy told me about the bench. I drew you and Crookit. So much blank paper.",
         "topics": [
           [
             "That's the quiet.",
@@ -239,7 +239,7 @@
       {
         "when": "EVENT_MN_SURVEY_RESTORED",
         "title": "An open page",
-        "hello": "I drew Kettlurk going through the gate. All I've got left is the tail.",
+        "hello": "Ivy described Kettlurk to me. I've drawn it all except the tail.",
         "topics": [
           [
             "Let it go.",
@@ -369,7 +369,7 @@
       {
         "when": "EVENT_MN_HEADWATERS_REPORT",
         "title": "The signature",
-        "hello": "The field officer signed your report! That took courage.",
+        "hello": "The field officer sent me a copy. She signed it! That took courage.",
         "topics": [
           [
             "Why hesitate?",
@@ -437,11 +437,11 @@
       {
         "when": "EVENT_MN_ICE_CAPTIVE_RESCUED",
         "title": "The long walk",
-        "hello": "I told Ellis to take ten steps. He tried to walk all the way to Jo's.",
+        "hello": "Jo called. I told Ellis to try ten steps. He tried to walk all the way home.",
         "topics": [
           [
             "How many did he get?",
-            "Nine. Jo met him on the tenth. I counted it."
+            "Nine. Jo met him on the tenth. She counted that one."
           ],
           [
             "Does he need anything?",
@@ -596,7 +596,7 @@
           "EVENT_MN_SLIP_RETURNED"
         ],
         "title": "A folded corner",
-        "hello": "You kept Reed's slip? Look at that corner. Folded up like a little sail.",
+        "hello": "A blue pay slip, you said? Is one corner folded up like a little sail?",
         "topics": [
           [
             "Will it prove anything?",
@@ -611,7 +611,7 @@
       {
         "when": "EVENT_MN_SLIP_RETURNED",
         "title": "His own copy",
-        "hello": "You gave Reed his slip back. He'll need it if they short him.",
+        "hello": "You gave Reed his slip back? He'll need it if they short him.",
         "topics": [
           [
             "You're worried for him?",
@@ -786,7 +786,7 @@
         ],
         "current": true,
         "title": "Find Sera",
-        "hello": "I sent the roll call. Sera saw the lift jam. She needs help in St. Cloud.",
+        "hello": "The St. Cloud clerk spotted Sera outside. She saw the lift jam.",
         "topics": [
           [
             "Where's Sera?",
@@ -954,11 +954,11 @@
       {
         "when": "EVENT_MN_DRILL_STOPPED",
         "title": "No hum",
-        "hello": "The drill went quiet. Then somebody coughed. I nearly bent the railing.",
+        "hello": "Nell held the line open. The drill went quiet. Then somebody coughed.",
         "topics": [
           [
             "Is it Finn?",
-            "I'd know that cough anywhere. Try the east aisle of the Drill Core."
+            "I'd know that cough anywhere. Nell says he's in the east aisle of the Drill Core."
           ],
           [
             "Easy there.",
@@ -1021,7 +1021,7 @@
       {
         "when": "EVENT_MN_DEPOT_CLEARED",
         "title": "Both times",
-        "hello": "Every time the clock ticks I hear those two pump times again.",
+        "hello": "The depot phoned in both pump times. I hear them in every tick of the clock."
         "topics": [
           [
             "Who can check them?",

@@ -21,6 +21,26 @@ pack identities and recorded checks belong in the
 That record covers a particular publication. It does not certify later source
 edits or an uninterrupted, ordinary-party campaign.
 
+## Who knows what
+
+The [Voucher edition](../../docs/game-content.md#rochester-gym-voucher)
+applies `voucher_dialogue` in [story.json](story.json) to the Trails maps.
+The Gym sign, guide and radio know the public Route 1 test. Josie knows
+the meeting places. When the player turns up early, the Journal supplies
+the next stop. Varel recognizes the paw on the back of the second print
+because she made the stamp from Crookit's first muddy footprint.
+
+At Rail Dispatch, Reed reads Jo's name on the form. At Union Depot, the
+courier can compare the sketch with the pump. Mina has the date of the
+flood. The ranger in Brainerd has the date the lake fell. The player brings
+those accounts together.
+
+The choice of names or numbers for the roll call and the decision to air
+the rescue tape are separate. The cousin draws the version the player
+describes. On the numbers path the book says 12A and 12B. On the private
+tape path Hale hears the regular evening broadcast. When the tape airs,
+Finn calls Reed and Ivy calls Iver.
+
 ## Beacon
 
 When Reed asks which law Ellis broke, Voss admits there wasn't one.

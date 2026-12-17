@@ -104,24 +104,24 @@ fn river_wire(r: &Report<'_>) -> Program {
     let lead = if has("EVENT_MN_LEAGUE_CHAMPION") {
         "ELY HAS A NEW CHAMPION! WINONA, THAT'S YOUR KID. TURN THE RADIO UP!"
     } else if has("EVENT_MN_SURVEY_RESTORED") {
-        "WORD FROM THE INTAKE. EVERYONE MADE IT OUT. YES, THAT INCLUDES THE KID."
+        "THE SHELTER REPORTS THE LAST CREW IS SAFE. KEEP THE LANDING CLEAR."
     } else if has("EVENT_MN_LIGHTHOUSE_SIGNAL") {
-        "THE HARBOR HAS A SIGNAL. IVY NEEDS HELP AT THE BOUNDARY WATERS. TAKE 11, THEN 12."
+        "DULUTH HARBOR REPORTS A CALL FOR A RESCUE BOAT AT THE BOUNDARY WATERS."
     } else if has("EVENT_MN_DRILL_STOPPED") {
-        "THE IRON RANGE DRILL HAS GONE QUIET. WE CAN HEAR THE DRIP IN THE SHAFT AGAIN."
+        "ON THE RANGE, THE DRILL IS QUIET. A CALLER SAYS HER WINDOWS FINALLY STOPPED RATTLING."
     } else if has("EVENT_MN_BRAINERD_REPORT") {
-        "BRAINERD'S READING IS IN. UP AT ITASCA, THE NEXT GAUGE IS ON THE FOOTBRIDGE."
+        "BRAINERD LAKE PATROL REPORTS LOW WATER. WATCH FOR ROCKS OFF THE PIER."
     } else if has("EVENT_MN_ICE_CAPTIVE_RESCUED") {
-        "ELLIS IS OUT! TO THE CREW AT DISPATCH, WE'RE PLAYING YOUR REQUEST TWICE."
+        "A REQUEST FROM MINNEAPOLIS. ELLIS IS HOME! JO WANTS THIS SONG PLAYED TWICE."
     } else if has("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") {
-        "THE ORIGINALS REACHED IVY IN ROCHESTER. TO OUR RUNNER FROM WINONA, THANK YOU."
+        "IVY AT ROCHESTER CLINIC ASKS RIVER TOWNS TO CHECK FOR NESTS LEFT ON DRY LAND."
     } else if has("EVENT_MN_R01_PARCEL_RECEIVED") {
-        "A NOTE FOR THE RUNNER ON ROUTE 1. IVY IS WAITING AT THE ROCHESTER CLINIC."
+        "WINONA FIELD STATION REPORTS A SHARP DROP IN THE RIVER. WATCH YOUR STEP ON THE BANK."
     } else {
         "WINONA CALLING. TAMARACK IS DOWN BY THE RIVER AT THE FIELD STATION."
     };
     let voices = if has("EVENT_MN_TAPE_AIRED") {
-        "NUMBER TWELVE, TWO VOICES. AFTER THE BROADCAST, IVER GOT HIS OWN PAY ENVELOPE."
+        "ON THE RESCUE TAPE ELLIS SHARED, A CHAIR CREAKS. THEN SOMEONE WHISTLES."
     } else if has("EVENT_MN_FAIR_ENCORE") {
         "THE FIDDLER HAS A REQUEST FOR THE GRANDSTAND CROWD. TWO HEEL TAPS. ON THREE!"
     } else if r.echoes {
@@ -172,7 +172,7 @@ fn lake_report(r: &Report<'_>) -> Program {
 // In badge order, matching planning/minnesota/GYMS.md.
 const COURTS: [Program; 8] = [
     [
-        "ROCHESTER. GET THE CHART TO IVY. PASS JOSIE'S FIELD TEST ON ROUTE 1.",
+        "ROCHESTER GYM BULLETIN. THE CARE BADGE FIELD TEST STARTS ON ROUTE 1 NEAR WINONA.",
         "BEAT TAVEL BY THE GATE AND ELVIK ON THE EAST STAIRS TO FACE VAREL.",
         "VAREL CAN LAND QUICK ATTACK BEFORE YOU MOVE. WATCH YOUR HP IN A CLOSE FINISH.",
     ],
@@ -222,7 +222,7 @@ fn gym_desk(r: &Report<'_>) -> Program {
     let lead = if r.gyms && r.events.contains("EVENT_MN_LEAGUE_CHAMPION") {
         "CHAMPION REMATCHES ARE OPEN! ALL EIGHT LEADERS HAVE FIVE PARTNERS EACH."
     } else if r.badges.iter().all(|won| *won) {
-        "ALL EIGHT BADGES! BEFORE YOUR NEXT CHALLENGE CHECK YOUR TEAM'S HP AND PP."
+        "LEAGUE TIP. BEFORE YOUR NEXT CHALLENGE CHECK YOUR TEAM'S HP AND PP."
     } else {
         "A TIP FROM THE BENCH. CHECK MOVE TYPES AND PP BEFORE CHALLENGING A LEADER."
     };
@@ -245,27 +245,27 @@ fn glacier(r: &Report<'_>) -> Program {
     let service = if has("EVENT_MN_COURIER_DEFEATED") {
         "GLACIER LINE IS RUNNING. FREE FARES TO STATIONS YOU'VE VISITED. STEP INSIDE EACH HALL."
     } else {
-        "TRAINS ON HOLD. SERVICE STARTS AFTER THE COURIER MATCH AT ST. PAUL UNION DEPOT."
+        "TRAINS ON HOLD. UNION DEPOT IN ST. PAUL REPORTS A FREIGHT DELAY."
     };
     let post = if has("EVENT_MN_LAST_POST_DELIVERED") {
         "A LETTER FOR OUR LISTENERS. MA GOT ALL FIVE CARDS. THANK YOU FOR THE MILES. ELSIE."
     } else if !has("EVENT_MN_LAST_POST_WINONA") {
-        "ELSIE STILL NEEDS WINONA. READ THE REGISTER NEXT TO THE RED BOX FOR A CLUE."
+        "AT WINONA STATION, ELSIE LEFT A CARD BY THE MAIL LOG. LOOK FOR THE RED BOX."
     } else if !has("EVENT_MN_LAST_POST_ST_PAUL") {
-        "LOOK FOR THE RED BOX IN ST. PAUL UNION DEPOT. ANY ORDER COUNTS."
+        "MAIL CALL AT ST. PAUL UNION DEPOT. THE RED BOX HOLDS A CARD FOR ELSIE'S MOM."
     } else if !has("EVENT_MN_LAST_POST_ST_CLOUD") {
         "THERE'S A STAMP WAITING IN ST. CLOUD. LOOK AROUND THE STATION HALL FOR A CLUE."
     } else if !has("EVENT_MN_LAST_POST_STAPLES") {
         "MAIL CALL AT STAPLES. LOOK FOR THE RED BOX IN THE STATION."
     } else if !has("EVENT_MN_LAST_POST_DETROIT_LAKES") {
-        "DETROIT LAKES STILL OWES YOU A STAMP. TRY THE RED BOX IN THE STATION."
+        "THE DETROIT LAKES STAMP HAS A PADDLE ON IT. TRY THE RED BOX IN THE STATION."
     } else {
-        "FIVE STAMPS! FREE UP AN ITEM SLOT AND RETURN TO ANY RED BOX FOR MA'S REPLY."
+        "FIVE STAMPS? CHECK ANY RED BOX FOR A REPLY. LEAVE ROOM IN YOUR PACK."
     };
     let porter = if has("EVENT_MN_WINONA_DEPOT_DRY_KIT_GIVEN") {
         "THE WINONA PORTER KEEPS A BLANKET BY THE DOOR NOW. NEXT WET CARRIER GETS IT."
     } else {
-        "ICE ON THE STEP AT WINONA. READ THE LOG, HEAR MASON OUT AND SPEAK TO THE PORTER."
+        "ICE ON THE STEPS AT WINONA. THE PORTER HAS SPARE ICE HEALS BY THE DOOR."
     };
     [service, post, porter]
 }
@@ -331,13 +331,37 @@ mod tests {
     fn private_tape_stays_off_the_air() {
         let mut events = BTreeSet::from([
             "EVENT_MN_TAPE_DECIDED".to_owned(),
+            "EVENT_MN_SURVEY_RESTORED".to_owned(),
             "EVENT_MN_LEAGUE_CHAMPION".to_owned(),
         ]);
         let private = river_wire(&report(&events));
         assert!(private[0].contains("CHAMPION"));
-        assert!(!private.join(" ").contains("IVER GOT"));
+        let broadcast = private.join(" ");
+        for detail in ["TAPE", "CREAK", "TWELVE", "WHISTLE"] {
+            assert!(!broadcast.contains(detail), "{broadcast}");
+        }
         events.insert("EVENT_MN_TAPE_AIRED".to_owned());
-        assert!(river_wire(&report(&events))[1].contains("IVER GOT"));
+        assert!(river_wire(&report(&events))[1].contains("A CHAIR CREAKS"));
+    }
+
+    #[test]
+    fn the_field_test_is_public_but_the_runner_and_the_chart_are_private() {
+        let mut events = BTreeSet::from(["EVENT_MN_R01_PARCEL_RECEIVED".to_owned()]);
+        let desk = gym_desk(&report(&events)).join(" ");
+        assert!(desk.contains("FIELD TEST STARTS ON ROUTE 1"));
+        for detail in ["JOSIE", "IVY", "CHART"] {
+            assert!(!desk.contains(detail), "{desk}");
+        }
+        let news = river_wire(&report(&events));
+        assert!(news[0].contains("WINONA FIELD STATION"));
+        events.insert("EVENT_MN_DELIVERED_ROCHESTER_PARCEL".to_owned());
+        let warning = river_wire(&report(&events));
+        assert!(warning[0].contains("CHECK FOR NESTS"));
+        for item in [news[0], warning[0]] {
+            for detail in ["RUNNER", "ORIGINALS", "CHART"] {
+                assert!(!item.contains(detail), "{item}");
+            }
+        }
     }
 
     #[test]
@@ -345,6 +369,7 @@ mod tests {
         let mut events = BTreeSet::new();
         let start = glacier(&report(&events));
         assert!(start[0].contains("HOLD"));
+        assert!(!start[0].contains("MATCH"));
         assert!(start[1].contains("WINONA"));
         events.insert("EVENT_MN_LAST_POST_WINONA".into());
         let stamped = glacier(&report(&events));

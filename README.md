@@ -45,10 +45,11 @@ Nelson Farm heals the whole team for free.
 
 **Josie's field test** starts on Route 1. Your childhood friend picks the
 starter with an advantage over yours. Meet her at Nelson Farm, beat any two
-of Brook, Lena and Pat, then climb the steps west of the farm. Beat Josie
-on the bluff and deliver the envelope to Ivy in Rochester before challenging
-Varel. Open **Start → Journal** and page right to **Josie** to find her next
-stop. Her team grows with yours through the League and a
+of Brook, Lena and Pat, then climb the steps west of the farm. In the browser
+game, beating Josie on the bluff earns a paw stamp on photo 02. That's your
+Rochester Gym voucher. Entry is automatic. Deliver the envelope to Ivy at
+the clinic before challenging Varel. Open **Start → Journal → Josie** to
+find her next stop or browse the photos. Her team grows with yours through the League and a
 rematch back home. See [the Friend edition](docs/game-content.md#josies-field-test).
 
 **Northstar Sounds** has a [listening guide and offline pack instructions](docs/minnesota-score.md).

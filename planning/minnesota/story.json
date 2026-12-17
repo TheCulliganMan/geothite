@@ -15230,7 +15230,7 @@
   "friend_arc": {
     "name": "Josie",
     "goal": "Fill the last six frames of a roll of film the two friends buried in their old fort. The photos catch what falling water means for the people and Pokemon along the way.",
-    "progression": "Josie runs Varel's field test. After the Care Badge, her invitations are optional. She keeps the starter that challenges the player's first choice and the duck that kept spoiling her pictures."
+    "progression": "Varel lends Josie a stamp made from Crookit's paw print. After two Route 1 wins and the bluff match, Josie stamps the back of photo 02 in the player's Journal. The Rochester Gym accepts the stamped photo as a voucher. The guide knows the entry rule. Only the two friends know where they agreed to meet. After the Care Badge, Josie's invitations are optional. She keeps the starter that challenges the player's first choice and the duck that kept spoiling her pictures."
   },
   "friend_dialogue": {
     "MnR01C00R00": {
@@ -99140,6 +99140,541 @@
         ["and came right", "back to me."],
         ["The current has", "returned to"],
         ["the pool!"]
+      ]
+    }
+  },
+  "voucher_dialogue": {
+    "MnR01C00R00": {
+      "MnJosieTrailPlanText": [
+        ["JOSIE: Look what", "VAREL lent me!"],
+        ["A little paw stamp", "for the GYM."],
+        ["I'm running the", "ROUTE 1 test!"],
+        ["Want a shot at the", "CARE BADGE?"],
+        ["Meet me inside", "NELSON FARM."],
+        ["West through the", "grass, then north."]
+      ],
+      "MnJosieNextTrailText": [
+        ["JOSIE: I'll print", "that boot photo"],
+        ["at NELSON FARM.", "Come see it!"],
+        ["Go west through", "the grass, then"],
+        ["north to the", "farmhouse."]
+      ],
+      "MN_R01_T01Seen": [
+        ["BROOK here! Time", "for lunch."],
+        ["NIBBIN! That's MY", "sandwich!"],
+        ["Quick, give us a", "match!"]
+      ],
+      "MnJosieFarmPracticeText": [
+        ["JOSIE: Two wins on", "ROUTE 1 first."],
+        ["They go in your", "JOURNAL."],
+        ["BROOK takes lunch", "south of the farm."],
+        ["LENA's down by the", "creek. PAT's just"],
+        ["east of us on this", "bluff."],
+        ["Earlier wins count", "too!"]
+      ],
+      "MnJosieFarmOfferText": [
+        ["JOSIE: Let me see.", "Two wins!"],
+        ["Ready to battle", "for that stamp?"]
+      ],
+      "MnJosieFarmAfterText": [
+        ["JOSIE: All healed!", "Here's print two."],
+        ["TAPDUCK got the", "whole front!"],
+        ["I'll stamp the", "back. Thump!"],
+        ["That's your GYM", "VOUCHER. Keep it"],
+        ["in your JOURNAL", "for ROCHESTER."],
+        ["After you win the", "CARE BADGE,"],
+        ["meet me by the", "ROUTE 2 bridge!"]
+      ],
+      "MnJosieNextBluffText": [
+        ["JOSIE: Turn the", "second print over."],
+        ["See the paw?", "That's your pass"],
+        ["to the GYM in", "ROCHESTER."],
+        ["See you by the", "ROUTE 2 bridge"],
+        ["after you win the", "CARE BADGE!"]
+      ]
+    },
+    "MnR01Farmhouse": {
+      "MnJosieNelsonVisitText": [
+        ["JOSIE: Your boot.", "Perfect focus!"],
+        ["See those shells", "in the mud?"],
+        ["We used to swim", "over that spot."],
+        ["Here's the test.", "Beat any two"],
+        ["ROUTE 1 trainers.", "Old wins count!"],
+        ["Beat me on the", "bluff to earn"],
+        ["your GYM VOUCHER."],
+        ["Steps by the cave,", "west of here."],
+        ["NELSON heals for", "free. Take breaks!"]
+      ],
+      "MnJosieNextNelsonText": [
+        ["JOSIE: Beat any", "two on ROUTE 1."],
+        ["Check the wins in", "your JOURNAL."],
+        ["Then climb the", "bluff to the west."],
+        ["Take the steps by", "the cave."],
+        ["I'll be up there", "with the stamp!"]
+      ]
+    },
+    "MnRochester": {
+      "MnJosieSignText": [
+        ["ROCHESTER GYM", "HEARTBEAT TRACK"],
+        ["VAREL / NORMAL", "CARE BADGE"],
+        ["Ace Lv. 12"],
+        ["GYM VOUCHER needed", "for entry."],
+        ["Field test on", "ROUTE 1, east."]
+      ],
+      "MnWayCareCourtText": [
+        ["My first try, I", "ran up the stairs"],
+        ["and had to wait", "for my team."],
+        ["Got your ROUTE 1", "GYM VOUCHER?"],
+        ["Start with TAVEL.", "Then take the"],
+        ["right stairs to", "ELVIK."],
+        ["Save some breath", "for VAREL!"]
+      ],
+      "MnWayClinicParcelText": [
+        ["IVY's name on that", "envelope?"],
+        ["I just left her at", "the clinic."],
+        ["She's warming a", "nest in her hands."]
+      ]
+    },
+    "MnRochesterGym": {
+      "MnJosieGymTrailText": [
+        ["GUIDE: Your GYM", "VOUCHER, please."],
+        ["Two races here,", "then the final."],
+        ["VAREL wants you to", "learn to pace"],
+        ["your team first."],
+        ["The field test", "starts on ROUTE 1."],
+        ["Go east from here", "to the WINONA end."]
+      ],
+      "MnJosieGymNelsonText": [
+        ["GUIDE: Two heats", "on these stairs."],
+        ["We need a GYM", "VOUCHER to know"],
+        ["your team's ready.", "Try ROUTE 1 east."],
+        ["You check your", "JOURNAL."],
+        ["Meet inside", "NELSON FARM,"],
+        ["north of the road."]
+      ],
+      "MnJosieGymBluffText": [
+        ["GUIDE: A picture", "of a boot?"],
+        ["Cute! I need the", "one with a paw"],
+        ["stamped on it.", "Your GYM VOUCHER."],
+        ["You check your", "JOURNAL."],
+        ["Two ROUTE 1 wins.", "Then the match"],
+        ["on the bluff west", "of NELSON FARM."],
+        ["Steps by the cave."]
+      ],
+      "MnRochesterGymGuideText": [
+        ["GUIDE: Paw stamp!", "You're in."],
+        ["Beat TAVEL to open", "both stairs."],
+        ["Take the right", "stairs and beat"],
+        ["ELVIK. Win both to", "face VAREL!"]
+      ],
+      "MnJosieGymPassedText": [
+        ["VAREL: Let's see", "your GYM VOUCHER."],
+        ["A beak up front,", "a paw on the back!"],
+        ["See that tiny toe?", "That's CROOKIT's."],
+        ["I made this stamp", "from the first"],
+        ["muddy print he", "left on my floor."]
+      ],
+      "MnRochesterGymLeaderAfterText": [
+        ["VAREL: My first", "race photo?"],
+        ["Just the back of", "my head."],
+        ["I turned to check", "on CROOKIT."],
+        ["We still run west", "from here."],
+        ["PRAIRIE FARM ROAD", "takes you right"],
+        ["into MANKATO."]
+      ]
+    },
+    "MnMinneapolisDispatchOffice": {
+      "MnNICEReedAcceptText": [
+        ["REED runs a finger", "down the form."],
+        ["REED: Emergency", "contact. JO."],
+        ["If she comes for", "him, do I get"],
+        ["paid for her too?"],
+        ["VOSS: Per head."]
+      ],
+      "MnMPICEBadgeDeniedText": [
+        ["VOSS: New rule."],
+        ["PRAIRIE BADGE", "or out."],
+        ["ELLIS: He just", "made that up!"],
+        ["Try MANKATO GYM.", "South on ROUTE 3."]
+      ],
+      "MnNICEEllisCallText": [
+        ["ELLIS: I wired", "this place."],
+        ["Beat VOSS. Take", "the northwest"],
+        ["stairs to CARGO."],
+        ["Cut the southeast", "breaker to open"],
+        ["the stairs in the", "northeast."],
+        ["Find IRA in", "OPERATIONS."],
+        ["Ask how to get the", "CARD KEY."],
+        ["Beat REED on the", "relay floor."],
+        ["Switch off CELL", "LOCK up in the"],
+        ["northeast corner."],
+        ["Come back here and", "lift the latch"],
+        ["on the west side", "of my cell!"]
+      ]
+    },
+    "MnIceTransfer": {
+      "MnIceHQTessText": [
+        ["TESS: JO sent me", "to find ELLIS."],
+        ["All I did was ask", "where he was."],
+        ["Then I heard the", "lock click."],
+        ["If you see JO or", "ELLIS, tell them"],
+        ["I'm in TRANSFER. I", "can still hear"],
+        ["the trains."]
+      ]
+    },
+    "MnMinneapolis": {
+      "MnWayEllisWitnessText": [
+        ["ELLIS showed me", "that stamp too."],
+        ["At UNION DEPOT in", "ST PAUL, find"],
+        ["the courier by the", "pump."],
+        ["Once he agrees to", "hold it, talk to"],
+        ["MINA beside him."]
+      ]
+    },
+    "MnMinneapolisGym": {
+      "MnSurveyAvrinSketchText": [
+        ["AVRIN: ELLIS rang."],
+        ["First time he's", "called me with"],
+        ["the lights on!"],
+        ["Ask him about the", "broken ring."],
+        ["He's home with JO", "just south of"],
+        ["RAIL DISPATCH."]
+      ],
+      "MnBadgeAvrinMinaText": [
+        ["AVRIN: May I see", "that sketch?"],
+        ["I know that mark.", "UNION DEPOT in"],
+        ["ST PAUL has a pump", "just like it."],
+        ["If the courier's", "still loading it,"],
+        ["show him. Then see", "MINA beside him."]
+      ]
+    },
+    "MnStPaul": {
+      "MnWayDepotMinaText": [
+        ["That mark on your", "sketch..."],
+        ["I saw it on a pump", "in UNION DEPOT!"],
+        ["MINA's arguing", "with the courier."],
+        ["Show him that", "drawing."]
+      ],
+      "MnWayDepotDateText": [
+        ["A flood date? My", "sister takes"],
+        ["lake readings in", "BRAINERD."],
+        ["Ask the ranger on", "the fishing pier"],
+        ["when the lake", "fell."],
+        ["West through", "MINNEAPOLIS,"],
+        ["then north past ST", "CLOUD."]
+      ]
+    },
+    "MnStPaulUnionDepot": {
+      "MnBlueRollGiveText": [
+        ["MINA: REED waved", "his pay slip"],
+        ["under my nose.", "Worker twelve."],
+        ["Look at IVER's.", "Twelve again!"],
+        ["He's the one who", "oils the lift."]
+      ],
+      "MnSurveyDepotWaitingText": [
+        ["REED: HALE hired", "me. That pump goes"],
+        ["north on my watch."],
+        ["MINA: I need proof", "for the courier."],
+        ["Got a sketch of", "the broken ring"],
+        ["from ELLIS? Show", "him first."],
+        ["Then talk to me."]
+      ],
+      "MnSurveyMinaSeraText": [
+        ["MINA: FINN was on", "the lift when"],
+        ["our mine flooded.", "His sister SERA"],
+        ["saw it jam."],
+        ["The ST CLOUD clerk", "saw her west of"],
+        ["the station with", "FINN's lamp."],
+        ["Take ROUTE 4 back", "to MINNEAPOLIS,"],
+        ["then ROUTE 5 north", "to ST CLOUD."],
+        ["Help her reach the", "station radio."]
+      ]
+    },
+    "MnStPaulGym": {
+      "MnSurveyBrannicLostText": [
+        ["BRANNIC: MINA", "asked me to check"],
+        ["a pump at UNION", "DEPOT."],
+        ["I need a sketch of", "the broken ring"],
+        ["to compare."],
+        ["Ask for ELLIS at", "RAIL DISPATCH"],
+        ["in MINNEAPOLIS."]
+      ],
+      "MnBadgeBrannicMinaText": [
+        ["BRANNIC: Let me", "see that sketch."],
+        ["A split like that", "could stop a pump."],
+        ["Show the courier", "at UNION DEPOT"],
+        ["if he's loading", "it. Then ask MINA"],
+        ["for the date of", "the flood."]
+      ],
+      "MnSurveyBrannicSeraText": [
+        ["BRANNIC: MINA left", "word for you."],
+        ["Look for SERA west", "of the station"],
+        ["in ST CLOUD."],
+        ["ROUTE 4 back to", "MINNEAPOLIS,"],
+        ["then ROUTE 5", "north."]
+      ]
+    },
+    "MnStCloudGym": {
+      "MnSurveySavenEllisText": [
+        ["SAVEN: The station", "crew needs a"],
+        ["sketch of a broken", "pump ring."],
+        ["Ask for ELLIS at", "RAIL DISPATCH in"],
+        ["MINNEAPOLIS."],
+        ["If he's gone home,", "try JO's house"],
+        ["just south of it."]
+      ],
+      "MnSurveySavenMinaText": [
+        ["SAVEN: A message", "from UNION DEPOT"],
+        ["in ST PAUL."],
+        ["If the courier's", "still loading that"],
+        ["pump, show him the", "sketch."],
+        ["Then see MINA for", "the flood date."]
+      ]
+    },
+    "MnRochesterPokecenter1F": {
+      "MnOverhaulIvyNorthText": [
+        ["IVY: May I see", "MINA's note?"],
+        ["So that's when the", "mine flooded."],
+        ["She mentioned a", "witness. SERA saw"],
+        ["the lift jam."],
+        ["Try the road west", "of the ST CLOUD"],
+        ["station. Ask what", "she saw."]
+      ],
+      "MnIvyRangerText": [
+        ["IVY: A flooded", "mine. A falling"],
+        ["lake. Was it the", "same day?"],
+        ["Take ROUTE 6 north", "from ST CLOUD to"],
+        ["BRAINERD. Earn the", "LAKE BADGE."],
+        ["Then ask the pier", "ranger when the"],
+        ["water dropped."]
+      ]
+    },
+    "MnStCloud": {
+      "MnSurveySeraNorthText": [
+        ["SERA: I remember", "the day our mine"],
+        ["flooded."],
+        ["If the lake fell", "that day too..."],
+        ["Take ROUTE 6 north", "to BRAINERD."],
+        ["Earn the LAKE", "BADGE. Ask the"],
+        ["pier ranger for", "the date."]
+      ],
+      "MnBlueSeraNamesText": [
+        ["SERA: FINN told me", "each person got"],
+        ["a turn to answer."],
+        ["Even REED."],
+        ["I wonder how long", "my brother waited"],
+        ["for him to speak."]
+      ],
+      "MnBlueSeraNamesVisit0Text": [
+        ["SERA: They played", "the rescue tape."],
+        ["Did you hear FINN", "call for REED?"]
+      ],
+      "MnBlueSeraNamesVisit0NoText": [
+        ["SERA rewinds the", "tape."],
+        ["FINN: REED?"],
+        ["SERA: That's my", "little brother."]
+      ],
+      "MnBlueSeraNamesVisit0YesText": [
+        ["SERA: His voice", "shook."],
+        ["That's how he used", "to ask me to"],
+        ["leave the light", "on."]
+      ]
+    },
+    "MnBrainerdGym": {
+      "MnBrainerdGymGuideAfterBadgeText": [
+        ["GUIDE: The ranger", "asked me to send"],
+        ["LAKE BADGE winners", "to the fishing"],
+        ["pier in northeast", "BRAINERD."],
+        ["Ask her when the", "lake fell."],
+        ["She marked it on a", "post."]
+      ],
+      "MnBrainerdGymGuideAfterReportText": [
+        ["GUIDE: The ranger", "left a note for"],
+        ["anyone checking", "the waterline."],
+        ["LEECH LAKE TRAIL", "north to BEMIDJI."],
+        ["ROUTE 14 west to", "LAKE ITASCA."],
+        ["Read the gauge by", "the footbridge."],
+        ["The field officer", "in BEMIDJI takes"],
+        ["the readings."]
+      ]
+    },
+    "MnMilleLacs": {
+      "MnLakeLowText": [
+        ["DOT: See all those", "rocks up north?"],
+        ["We used to count", "from a boat."],
+        ["No night count", "till there's water"],
+        ["in the cove again."]
+      ]
+    },
+    "MnGrandRapids": {
+      "MnWayMineFinnText": [
+        ["Hear that? No", "drill."],
+        ["NELL just called.", "FINN's on the"],
+        ["east side of the", "DRILL CORE."],
+        ["Ask him for the", "meter. We can"],
+        ["read it at the", "survey depot."]
+      ]
+    },
+    "MnR10C00R00": {
+      "MN_R10_SURVEY_WALKERText": [
+        ["I carry charts", "east to DULUTH."],
+        ["HARBOR WORKSHOP is", "across the canal."],
+        ["I used to get a", "ride across."],
+        ["These days I walk."]
+      ],
+      "MnR10TrailRumorText": [
+        ["I carry charts", "east to DULUTH."],
+        ["HARBOR WORKSHOP is", "just across"],
+        ["the canal."],
+        ["We left first aid", "east of the mine."],
+        ["It's up past the", "loose rock, near"],
+        ["the drop."]
+      ]
+    },
+    "MnGrandMarais": {
+      "MnCaseyAnswerText": [
+        ["You whistle twice", "with the kid."],
+        ["The skipper waves", "both arms!"],
+        ["KID: He heard me!", "He really did!"],
+        ["CASEY: I'll help", "him tie up, then"],
+        ["I'm off to ELY."],
+        ["When the LEAGUE", "opens, bring eight"],
+        ["BADGES and try for", "my title."],
+        ["Bring that whistle", "too!"]
+      ],
+      "MnWayTowardShelterText": [
+        ["I heard IVY on the", "dock radio."],
+        ["She's asking for a", "boat!"],
+        ["I cleared the", "trail north. Turn"],
+        ["west at CEDAR", "APPROACH."],
+        ["Take GUNFLINT,", "ROUTE 12, to"],
+        ["BOUNDARY WATERS."],
+        ["Stay outside the", "SAFARI fence."],
+        ["The trail to the", "shelter is free."]
+      ]
+    },
+    "MnBoundaryWatersSurveyShelter": {
+      "MN_BOUNDARY_SURVEY_ASSISTANTText": [
+        ["ASSISTANT: HALE", "took the rescue"],
+        ["radio. I can't", "reach a single"],
+        ["boat from here."],
+        ["Did DULUTH confirm", "the pump times?"],
+        ["Then challenge him", "for the radio!"]
+      ],
+      "MnBoundarySurveyChiefSignalDeniedText": [
+        ["HALE: Prove the", "lake fell when"],
+        ["my pumps ran."],
+        ["ASSISTANT: We need", "the pump times"],
+        ["from the depot in", "GRAND RAPIDS."],
+        ["Have the engineer", "at HARBOR WORKSHOP"],
+        ["in DULUTH check", "them."],
+        ["Then come back for", "the radio."]
+      ],
+      "MnOverhaulChiefStoppedVisit1Text": [
+        ["HALE: I tuned in", "at eight."],
+        ["Weather. Then a", "fiddle tune."],
+        ["He slides the map", "over the receiver."],
+        ["HALE: The seam", "runs another mile."]
+      ]
+    },
+    "MnBoundaryIntake": {
+      "MnArcIntakeDoneText": [
+        ["IVY: All here."],
+        ["IVER: Count us", "again."],
+        ["IVY takes his hand", "and starts at one."],
+        ["FINN: Meet me at", "the mill bell in"],
+        ["GRAND RAPIDS, by", "the west trail."],
+        ["Head north past", "the CENTER."],
+        ["IVY: I'll stay.", "Take ROUTE 13"],
+        ["south to ELY.", "You'll need eight"],
+        ["BADGES to enter."]
+      ]
+    },
+    "MnLeagueLobby": {
+      "MnElyTakeReadingText": [
+        ["REGISTRAR: The", "survey line is"],
+        ["busy. Matches are", "on hold."],
+        ["Are those the", "ITASCA marks?"],
+        ["Our field officer", "can check HALE's"],
+        ["numbers. Find her", "in BEMIDJI, just"],
+        ["north of the sign."]
+      ],
+      "MnElyFindShelterText": [
+        ["REGISTRAR: DULUTH", "called for a boat."],
+        ["HALE won't give up", "the radio."],
+        ["ROUTE 13 north to", "BOUNDARY WATERS."],
+        ["Battle him in the", "survey shelter."]
+      ],
+      "MnElyGoToIntakeText": [
+        ["REGISTRAR: The", "skipper called."],
+        ["No boat can reach", "IVY. Matches are"],
+        ["on hold till the", "crew is safe."],
+        ["Take ROUTE 13", "north to BOUNDARY"],
+        ["WATERS. Inside the", "survey shelter,"],
+        ["take the southeast", "hatch down to IVY."]
+      ]
+    },
+    "MnLeagueHallOfFame": {
+      "MnBlueHallVisit0Text": [
+        ["My dad's IVER! I", "heard the tape."],
+        ["When IVY called", "his name, I yelled"],
+        ["HERE right back at", "the radio."],
+        ["Want to hear what", "Dad said?"]
+      ]
+    },
+    "MnWinonaHome2F": {
+      "MnWinonaCousinRochesterText": [
+        ["You trace both", "rivers with your"],
+        ["finger."],
+        ["COUSIN: They BOTH", "went down?"],
+        ["Can you hold the", "page flat while"],
+        ["I rub out all that", "blue?"]
+      ],
+      "MnWinonaCousinMinneapolisVisit0Text": [
+        ["You tell the story", "of CROOKIT's paw."],
+        ["COUSIN: Show me", "how you held it."],
+        ["Wait! Stay still."],
+        ["There. On the next", "page he holds"],
+        ["YOUR hand!"]
+      ],
+      "MnWinonaCousinStPaulVisit0Text": [
+        ["You tell the story", "of two men with"],
+        ["the same number."],
+        ["COUSIN: Did they", "get a seat each?"],
+        ["Here's REED's car.", "Here's IVER's."],
+        ["I put their names", "on the doors."]
+      ],
+      "MnWinonaCousinStPaulVisit1Text": [
+        ["You write 12A and", "12B in the book."],
+        ["COUSIN: Oh! Two", "pages for one"],
+        ["train!"],
+        ["Page 12A. Turn it.", "Page 12B!"],
+        ["Now they each get", "a whole car."]
+      ],
+      "MnWinonaCousinIronRangeText": [
+        ["You describe the", "mine by lamplight."],
+        ["COUSIN: I did it", "all in black."],
+        ["Now watch me draw", "the light with"],
+        ["my eraser."]
+      ],
+      "MnWinonaCousinIronRangeVisit0Text": [
+        ["You tell the story", "of the call."],
+        ["COUSIN: NELL's on", "this page."],
+        ["Follow the wire.", "Keep going..."],
+        ["There's SERA!"]
+      ],
+      "MnWinonaCousinRestoredText": [
+        ["You sketch the", "empty cage."],
+        ["COUSIN: Leave the", "gate open!"],
+        ["That way KETTLURK", "can swim right"],
+        ["off the page."]
+      ],
+      "MnEchoesRipplesText": [
+        ["You tap twice on", "the table and"],
+        ["tell the story."],
+        ["COUSIN: One ring", "for you."],
+        ["One for KETTLURK", "tapping back."],
+        ["See where they", "meet?"]
       ]
     }
   }

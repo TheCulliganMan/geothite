@@ -1,6 +1,6 @@
 # Minnesota gym guide
 
-Minnesota has eight badge challenges. All 18 gym trainers can spot you when you cross their line of sight. You can qualify by beating every trainer. St. Paul, Brainerd and Bemidji each let you substitute a field test for one fight. Face the leader and press A when the court opens. You can leave to heal between fights. Your wins and completed tests carry over. Varel checks that Ivy has the chart and that you passed Josie’s field test on Route 1. Each later leader checks the preceding badge. A win lights the badge crest in the room.
+Minnesota has eight badge challenges. All 18 gym trainers can spot you when you cross their line of sight. You can qualify by beating every trainer. St. Paul, Brainerd and Bemidji each let you substitute a field test for one fight. Face the leader and press A when the court opens. You can leave to heal between fights. Your wins and completed tests carry over. Varel checks that Ivy has the chart. Each later leader checks the preceding badge. A win lights the badge crest in the room.
 
 Open **Gym Circuit** in the journal for your next step and any unclaimed TM. Read the eight banners from left to right in badge order. Each mint light marks a trainer you beat. A gold star above a banner means you won that leader’s Champion rematch. After the last badge, the journal points you to unfinished challenges.
 
@@ -20,6 +20,8 @@ Each leader uses the move on their prize TM. If your Pack cannot take the TM, th
 Read the Sun, Moon and Star on each gym wall. The first two light up for the two lead trainers, and the Star lights for the badge. Their inscriptions tell stories about the people who train here.
 
 ## Rochester
+
+Varel wants teams to learn to pace themselves before the two heats and the final. Meet Josie at Nelson Farm on Route 1. Beat any two of Brook, Lena and Pat, then beat Josie on the bluff west of the farm. She stamps the back of photo 02 in **Journal → Josie**. The Gym accepts this voucher automatically. The guide can explain the stamp. Your Journal keeps track of where you agreed to meet.
 
 Cross the red lane in front of Tavel. Beat him to open the gate. Follow the heartbeat stripe to the east stairs for Elvik. Varel waits on the raised green track. After the badge, walk down the middle where Varel lowers the rail.
 

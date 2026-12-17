@@ -1,10 +1,10 @@
 {
-  "version": 2026121601,
-  "edition": "minnesota-trails-v01",
-  "raw": "f610184222fe6a60a61600b30515e7f3c27ea344f0c6126715db1c9e0e1d24b4",
-  "hosted": "e7d93b100677ee0c3b2884f8267871cea319476fe138908e4acc2d69bd14fc74",
-  "content": "6353becd50c3e6469e8ca656da99bfa744f768bb71ff30f0232a02c07126a986",
-  "previousVersion": 2026121503,
+  "version": 2026121603,
+  "edition": "minnesota-voucher-v01",
+  "raw": "c127222b0e30badb2f234368c68481c5f1673345da8f3192e84a01e93021090a",
+  "hosted": "9b81d02037fa1867df4ab200096c8aca4542a375621f533cb849857a1d21c0ed",
+  "content": "4070888f5940fdd77cdf3cc7d0f1d6a20ca7d4ed558e81e109645fa75a892b9e",
+  "previousVersion": 2026121601,
   "desktop": {
     "version": 2026121602,
     "raw": "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",

@@ -28,8 +28,8 @@ can ship separately when it leaves the game's audio code and contract unchanged.
 Keep signed installers, update manifests and versioned links together until a
 [desktop release](game-content.md#homepage-downloads) is requested.
 
-Web release `2026121601` retains the Minnesota Trails archives and adds
-cookie-based multiplayer sessions. The [move gallery](https://geothite.ryanculligan.com/minnesota-moves.html)
+Web release `2026121603` pairs the Rochester Gym voucher archives with
+the updated Journal, calls and radio. The [move gallery](https://geothite.ryanculligan.com/minnesota-moves.html)
 uses silent player-side captures of all 100 regional moves. Desktop
 downloads use signed release `2026121602`. This code update retains
 the desktop pack and save slot from Beacon `2026121501`.
@@ -80,8 +80,8 @@ pack and previous desktop release. Prepare both read-only
 build inputs before starting.
 
 * **`game_content`** maps to the ignored `./content-packs` directory.
-  Build [Minnesota Trails](game-content.md#minnesota-trails) from the
-  [Lake Country v02](game-content.md#lake-country-moves) archives.
+  Build [Rochester Gym voucher](game-content.md#rochester-gym-voucher) from the
+  [Minnesota Trails](game-content.md#minnesota-trails) archives.
   Compose expects `<edition>.crystalpack` and `<edition>.hosted.crystalpack`.
   The server uses the standard archive to generate the hosted response.
   The second file supplies the reference bytes for verification.

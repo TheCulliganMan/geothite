@@ -39,6 +39,21 @@ pub const LAKECOUNTRY: &str = "lakecountry-moves-v2";
 /// Campaign marker for the revised Minnesota trails and their discoveries.
 pub const TRAILS: &str = "northstar-trails-v1";
 
+/// Editions where the stamped bluff photograph serves as the Gym voucher.
+pub const VOUCHER: &str = "northstar-voucher-v1";
+
+/// Trails archive and content hashes, standard followed by hosted.
+pub const TRAILS_PAIR: [(&str, &str); 2] = [
+    (
+        "f610184222fe6a60a61600b30515e7f3c27ea344f0c6126715db1c9e0e1d24b4",
+        "b0b65071b1dc2b0a1d412f32b681ac0b6f92fe537bf55f28a63a5d48261c52b5",
+    ),
+    (
+        "e7d93b100677ee0c3b2884f8267871cea319476fe138908e4acc2d69bd14fc74",
+        "6353becd50c3e6469e8ca656da99bfa744f768bb71ff30f0232a02c07126a986",
+    ),
+];
+
 /// Second Lake Country archive and content hashes, standard followed by hosted.
 pub const LAKECOUNTRY_V2_PAIR: [(&str, &str); 2] = [
     (

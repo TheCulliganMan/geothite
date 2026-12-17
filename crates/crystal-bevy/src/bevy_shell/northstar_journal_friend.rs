@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use crystal_assets::northstar_friend::{MANIFEST, PRACTICE, STOPS, current_stop};
+use crystal_assets::northstar_friend::{MANIFEST, PRACTICE, STOPS, VOUCHER, current_stop};
 
 use super::Landscape::{Bluffs, Farm, Harbor, Pines, Stars};
 use super::{Entry, Road, Section, Town, note, note_at};
@@ -167,10 +167,22 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
     entry
 }
 
-pub(super) fn page(flags: &BTreeSet<String>, index: usize) -> Entry {
+pub(super) fn page(flags: &BTreeSet<String>, index: usize, pack: &str) -> Entry {
     // The boot print opens at the farmhouse. Each win up to Ely adds one.
     let marks: Vec<_> = STOPS[1..7].iter().map(|s| flags.contains(s.done)).collect();
+    let stamped = marks[1] && pack.split('+').any(|part| part == VOUCHER);
     let mut entry = match index {
+        0 if stamped && !flags.contains("EVENT_MN_GYM_1_DEFEATED") => note_at(
+            Town("ROCHESTER"),
+            Bluffs,
+            "THE STAMPED PRINT",
+            [
+                "GO WEST TO ROCHESTER.",
+                "YOUR GYM VOUCHER IS ON",
+                "THE BACK OF PHOTO 02.",
+                "UP OR DOWN TO BROWSE.",
+            ],
+        ),
         0 => assignment(flags),
         n if !marks[n - 1] => note(
             Stars,
@@ -190,6 +202,16 @@ pub(super) fn page(flags: &BTreeSet<String>, index: usize) -> Entry {
                 "TURNED OUT TO BE SHELLS.",
                 "I USED TO SWIM HERE.",
                 "- JOSIE",
+            ],
+        ),
+        2 if stamped => note(
+            Bluffs,
+            "02 / GYM VOUCHER",
+            [
+                "ROCHESTER / TEST PASSED",
+                "TAPDUCK'S BEAK FILLED",
+                "THE FRONT. I STAMPED THE",
+                "BACK. - JOSIE",
             ],
         ),
         2 => note(
@@ -253,6 +275,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_bluff_print_keeps_its_stamp_after_the_gym() {
+        let pack = format!("{MANIFEST}+{VOUCHER}");
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_STARTER_RECEIVED".to_owned(),
+            STOPS[0].done.to_owned(),
+            STOPS[1].done.to_owned(),
+        ]);
+        assert_eq!(page(&flags, 2, &pack).heading, "UNDEVELOPED");
+        flags.insert(STOPS[2].done.to_owned());
+        assert_eq!(page(&flags, 2, MANIFEST).heading, "02 / THE OLD FORT");
+        assert!(page(&flags, 0, &pack).body[1].contains("VOUCHER"));
+        let print = page(&flags, 2, &pack);
+        assert_eq!(print.heading, "02 / GYM VOUCHER");
+        assert!(print.body.iter().all(|line| line.len() <= 25));
+        flags.insert("EVENT_MN_GYM_1_DEFEATED".into());
+        assert_eq!(page(&flags, 2, &pack).body, print.body);
+        assert_eq!(page(&flags, 0, &pack).heading, "PRAIRIE BRIDGE");
+    }
+
+    #[test]
     fn friend_album_tracks_real_wins_and_only_appears_in_the_new_edition() {
         let (trail, photos, gyms) = (Section::Trail, Section::Photos(0), Section::Gyms);
         assert_eq!(trail.next(trail, "northstar-ice-out-v1"), gyms);
@@ -267,7 +309,7 @@ mod tests {
         ]);
         for stop in STOPS {
             for (index, visit) in STOPS.iter().enumerate().take(7) {
-                let entry = page(&flags, index);
+                let entry = page(&flags, index, MANIFEST);
                 assert!(
                     entry.heading.len() <= 25 && entry.body.iter().all(|line| line.len() <= 25),
                     "{entry:?}"
@@ -290,6 +332,6 @@ mod tests {
             }
             flags.insert(stop.done.into());
         }
-        assert!(page(&flags, 0).body[2].starts_with("REMATCH"));
+        assert!(page(&flags, 0, MANIFEST).body[2].starts_with("REMATCH"));
     }
 }

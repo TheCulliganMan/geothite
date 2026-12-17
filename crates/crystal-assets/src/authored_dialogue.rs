@@ -51,6 +51,7 @@ mod tests {
             &source["dialogue_overhaul"]["texts"],
             &source["trail_discovery_dialogue"],
             &source["trail_ice_dialogue"],
+            &source["voucher_dialogue"],
             &source["field_notes_dialogue"],
             &source["friend_dialogue"],
             &source["boundary_calls_dialogue"],
@@ -107,6 +108,35 @@ mod tests {
                 compile(&pages).unwrap_or_else(|error| panic!("{map}/{resident}: {error}"));
             }
         }
+    }
+
+    #[test]
+    fn voucher_conversations_keep_private_names_out_of_public_directions() {
+        let story: serde_json::Value =
+            serde_json::from_str(include_str!("../../../planning/minnesota/story.json"))
+                .expect("canonical Minnesota story");
+        let speech = |map: &str, label: &str| {
+            let pages: Vec<Vec<String>> =
+                serde_json::from_value(story["voucher_dialogue"][map][label].clone())
+                    .unwrap_or_else(|error| panic!("{map}/{label}: {error}"));
+            pages.concat().join(" ").to_ascii_uppercase()
+        };
+        for label in [
+            "MnJosieGymTrailText",
+            "MnJosieGymNelsonText",
+            "MnJosieGymBluffText",
+            "MnJosieGymPassedText",
+        ] {
+            let text = speech("MnRochesterGym", label);
+            assert!(text.contains("GYM VOUCHER"), "{label}");
+            assert!(!text.contains("JOSIE"), "{label}");
+        }
+        for label in ["MnJosieSignText", "MnWayCareCourtText"] {
+            assert!(!speech("MnRochester", label).contains("JOSIE"), "{label}");
+        }
+        let book = speech("MnWinonaHome2F", "MnWinonaCousinStPaulVisit1Text");
+        assert!(book.contains("12A") && book.contains("12B"));
+        assert!(!book.contains("IVER") && !book.contains("REED"));
     }
 
     #[test]

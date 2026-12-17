@@ -861,6 +861,28 @@ For a browser release set `CRYSTAL_NORTHSTAR_MOVE_GALLERY` to the external
 publishes it at `/minnesota-moves.html` and links it from the Pokédex Moves
 page. Keep the generated gallery and frame captures out of Git.
 
+## Rochester Gym voucher
+
+The browser campaign uses the [Minnesota Trails](#minnesota-trails)
+archives as parents. Use a fresh pair of ignored output paths.
+
+```sh
+cargo run --locked -p crystal-assets --bin pack_northstar_dialogue_revision -- \
+  --voucher \
+  content-packs/minnesota-trails-v01.crystalpack \
+  content-packs/minnesota-trails-v01.hosted.crystalpack \
+  content-packs/minnesota-voucher-v01.crystalpack \
+  content-packs/minnesota-voucher-v01.hosted.crystalpack
+```
+
+The publisher installs the [revised conversations](../planning/minnesota/STORY.md#who-knows-what)
+and adds both Trails identities to save policy 38. The browser client
+supplies the matching Journal, phone calls and radio bulletins.
+The existing bluff victory unlocks the stamp on **Journal → Josie → 02**
+and admits the trainer to Rochester Gym. There's no Pack slot to clear or
+item to use. Trainers who already passed keep the stamp, and the Care Badge
+still grants entry independently. Ivy's delivery is checked at Varel's court.
+
 ## Minnesota Trails
 
 The [route changes](../planning/minnesota/ROUTES.md#trails-revision),

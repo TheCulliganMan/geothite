@@ -391,7 +391,7 @@ impl Section {
             Self::Evidence(index) => guidance::evidence(flags, index),
             Self::Trail | Self::Hint(_) => local::entry(snapshot)
                 .unwrap_or_else(|| field_notes(flags, badges, &snapshot.boot.modpack_id)),
-            Self::Photos(index) => friend::page(flags, index),
+            Self::Photos(index) => friend::page(flags, index, &snapshot.boot.modpack_id),
             Self::Trails(index) => trails::page(flags, index),
             Self::Waters(index) => waters::entry(snapshot, index),
             Self::Gyms => gym_circuit(flags, badges, &snapshot.boot.modpack_id),
@@ -2494,7 +2494,7 @@ mod tests {
                     .contains("DID HER RIVER DROP AT DAWN TOO?")
             );
             assert!(task.body.join(" ").contains("ROCHESTER CLINIC"));
-            let test = super::friend::page(&flags, 0);
+            let test = super::friend::page(&flags, 0, pack);
             native(&test);
             assert_ne!(task.heading, test.heading);
             flags.insert("EVENT_MN_DELIVERED_ROCHESTER_PARCEL".into());

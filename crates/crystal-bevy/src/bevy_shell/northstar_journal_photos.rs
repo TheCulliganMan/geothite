@@ -225,7 +225,7 @@ mod tests {
     use std::collections::BTreeSet;
     use std::path::PathBuf;
 
-    use crystal_assets::northstar_friend::STOPS;
+    use crystal_assets::northstar_friend::{STOPS, VOUCHER};
 
     use super::super::super::friend;
 
@@ -234,7 +234,7 @@ mod tests {
         let flags: BTreeSet<_> = STOPS.iter().map(|stop| stop.done.to_owned()).collect();
         let mut photos = BTreeSet::new();
         for index in 1..=6 {
-            let mut entry = friend::page(&flags, index);
+            let mut entry = friend::page(&flags, index, VOUCHER);
             let print = entry.render();
             entry.marks[index - 1] = false;
             let blank = entry.render();
@@ -256,7 +256,7 @@ mod tests {
         std::fs::create_dir_all(&path).expect("create photo directory");
         let flags = STOPS.iter().map(|stop| stop.done.to_owned()).collect();
         for index in 1..=6 {
-            let page = friend::page(&flags, index).render();
+            let page = friend::page(&flags, index, VOUCHER).render();
             image::RgbaImage::from_raw(160, 144, page)
                 .expect("journal page dimensions")
                 .save(path.join(format!("josie-{index}.png")))

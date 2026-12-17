@@ -7,8 +7,10 @@ description: Write and revise the Northstar (Minnesota) main story, villains, ri
 
 The canonical story and every revised line live in
 `planning/minnesota/story.json`. `narrative`, `allied_antagonists`, `bosses`
-and `rival_arc` describe intent; `dialogue_overhaul.texts[MAP][LABEL]` holds the
-shipped pages. Change writing there rather than in Rust whenever possible.
+and `rival_arc` describe intent. Trace each live label through the release
+builder. The Voucher edition installs `voucher_dialogue[MAP][LABEL]` over
+the Trails archives. Editing `dialogue_overhaul.texts` alone cannot update
+an already compiled parent. Keep the pages in the story source.
 
 ## Fixed character decisions
 
@@ -39,6 +41,10 @@ shipped pages. Change writing there rather than in Rust whenever possible.
   "records", "copies" and "logs" to Tamarack, Bemidji and the depot evidence.
 - People are not omnipotent trail guides. Nobody blocks a road just to give
   directions; NPCs only know what they could plausibly know.
+- The Rochester guide checks a paw stamp on photo 02. Josie and the player's
+  Journal know the meeting places. Keep names out of the numbers-only roll
+  call and keep the private tape off the air. Check phone and radio lines
+  when changing who learns something.
 - Keep the progression order, flags, maps, battles and parties unless the
   user asks for gameplay changes.
 - Keep Minnesota creature names to the active roster (see `AGENTS.md`).

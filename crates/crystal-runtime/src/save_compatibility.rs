@@ -110,7 +110,7 @@ fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
         schema_version: u8,
     }
     let header: Header = serde_json::from_slice(bytes).context("save compatibility version")?;
-    if matches!(header.schema_version, 13..=37) {
+    if matches!(header.schema_version, 13..=38) {
         return northstar_journey_save_migration::parse(bytes, target_id);
     }
     if header.schema_version == 12 {
@@ -608,6 +608,7 @@ fn upgrade_source_checkpoint(
             || crystal_assets::northstar_friend::POLISH_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::LAKECOUNTRY_V1_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::LAKECOUNTRY_V2_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::TRAILS_PAIR.contains(&identity)
         {
             return normalize_checkpoint(state, data, true);
         }

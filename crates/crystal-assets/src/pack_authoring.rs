@@ -1275,8 +1275,10 @@ mod northstar_mothlight_revision;
 mod northstar_service_art;
 mod northstar_town_art;
 mod northstar_trails;
+mod northstar_voucher;
 pub use northstar_mothlight_revision::build_northstar_mothlight_revision;
 pub use northstar_trails::build_northstar_trails;
+pub use northstar_voucher::build_northstar_voucher;
 
 mod mothlight_battle_cafe;
 pub use mothlight_battle_cafe::build_mothlight_battle_cafe;
