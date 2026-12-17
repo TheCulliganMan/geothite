@@ -6,13 +6,13 @@
   "content": "6353becd50c3e6469e8ca656da99bfa744f768bb71ff30f0232a02c07126a986",
   "previousVersion": 2026121503,
   "desktop": {
-    "version": 2026121501,
+    "version": 2026121602,
     "raw": "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",
     "checksums": "a5893665beb40f7a762d8a9aa1a041c1aeb07171683070b8782c5913764a4a6f",
-    "previousVersion": 2026121406,
-    "previousWindowsClient": "f47de7a7a1ac33ebe28f46b6bd788def8aaa39622ac84b617a4e756b5d7cd91f",
-    "previousPack": "985a403e8eb1d9b39dd7a6dcad6101525f07d7bfe01a5c60a9aeb2e00127d85b",
-    "previousRelease": "northstar-daybreak-desktop-20261214",
-    "previousChecksums": "5244fdb5894aac75bec63c29016e7a279642ba7109cac977571f5e8f60f914c5"
+    "previousVersion": 2026121501,
+    "previousWindowsClient": "10666c3cf9939e16d4daccd499bf7c354b4f76a90149389dfce37c2b51e66a74",
+    "previousPack": "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",
+    "previousRelease": "northstar-beacon-2d-2026121501",
+    "previousChecksums": "a5893665beb40f7a762d8a9aa1a041c1aeb07171683070b8782c5913764a4a6f"
   }
 }
