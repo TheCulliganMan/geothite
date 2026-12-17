@@ -149,7 +149,14 @@ jobs:
           launch download
           for i in {1..360}; do
             test ! -f "$next/release.signed" || break
+            if [[ -s "$HOME/Library/Logs/Geothite/startup-error.log" ]]; then
+              cat "$HOME/Library/Logs/Geothite/startup-error.log"
+              exit 1
+            fi
             kill -0 "$pid" || { tail -20 download.log; exit 1; }
+            if (( i % 60 == 0 )); then
+              du -sh "$root/northstar-updates" || true
+            fi
             sleep 1
           done
           test -f "$next/release.signed" || { tail -20 download.log; exit 1; }

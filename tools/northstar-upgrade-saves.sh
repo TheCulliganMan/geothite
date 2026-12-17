@@ -32,6 +32,26 @@ export RUST_MIN_STACK=67108864 CARGO_INCREMENTAL=0
 check=polish_imports_desktop_checkpoint
 if [[ "$previous" = "$current" ]]; then
     cmp "$NORTHSTAR_PREVIOUS_PACK" "$CRYSTAL_POLISH_TARGET"
+    # Beacon reads saves through v29. A checkpoint written by the v31
+    # runtime blocks Beacon before it can start its update worker. Use the
+    # shipped runtime's own fixture writer and the verified installed pack.
+    if grep -Fxq 'Northstar release: 2026121501' "$old"; then
+        revision=619bdeb5d23732b11599d944e20ccc317511ad1f
+        repo=$(cd "$(dirname "$0")/.." && pwd)
+        export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}"
+        fixture=$(mktemp -d "${expected}.writer.XXXXXXXX")
+        if ! git -C "$repo" cat-file -e "$revision^{commit}" 2>/dev/null; then
+            # Release runners have only the triggering revision.
+            git init -q "$fixture"
+            git -C "$fixture" fetch -q --no-tags --depth=1 \
+                https://github.com/TheCulliganMan/geothite.git "$revision"
+            repo=$fixture
+        fi
+        git -C "$repo" archive "$revision" -- .cargo Cargo.toml Cargo.lock \
+            rust-toolchain.toml crates modpacks planning/minnesota \
+            tools/northstar-upgrade-saves.sh | tar -xf - -C "$fixture"
+        exec bash "$fixture/tools/northstar-upgrade-saves.sh" "$@"
+    fi
     check=desktop_code_update_keeps_the_existing_slot
 fi
 cd "$(dirname "$0")/.."
