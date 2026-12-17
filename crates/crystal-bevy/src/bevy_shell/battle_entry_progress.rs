@@ -4584,6 +4584,27 @@ mod visible_map_block_identity_tests {
     use super::*;
 
     #[test]
+    fn route_collision_uses_the_edge_quadrant_without_wrapping_to_the_next_row() {
+        let mut map = map_snapshot("MnEdge", vec![1, 2], vec![]);
+        map.attributes.width = 1;
+        map.attributes.height = 2;
+        let tileset = crate::RuntimeTilesetCatalogSnapshot {
+            tileset_id: "test".into(),
+            collision: BTreeMap::from([
+                ("01".into(), ["WALL", "FLOOR", "WALL", "WALL"].map(String::from).to_vec()),
+                ("02".into(), vec!["WATER".into(); 4]),
+            ]),
+            palette_map: vec![],
+        };
+        let token = |x, y| map_tile_collision_token(&map, &tileset, TilePosition::new(x, y));
+        assert_eq!(token(1, 0), Some("FLOOR"));
+        assert_eq!(token(1, 1), Some("WALL"));
+        assert_eq!(token(0, 2), Some("WATER"));
+        assert_eq!(token(2, 0), None);
+        assert_eq!(token(-1, 0), None);
+    }
+
+    #[test]
     fn minnesota_border_scenery_keeps_the_same_owner_across_a_connection() {
         let north = map_snapshot("MnNorth", vec![1], vec![]);
         let south = map_snapshot("MnSouth", vec![2], vec![]);
@@ -5355,6 +5376,26 @@ fn object_uses_item_ball_priority(object: &crate::core::map::ObjectEvent) -> boo
     object.object_type == "OBJECTTYPE_ITEMBALL" || object.sprite == "SPRITE_POKE_BALL"
 }
 
+fn map_tile_collision_token<'a>(
+    map: &crate::RuntimeMapCatalogSnapshot,
+    tileset: &'a crate::RuntimeTilesetCatalogSnapshot,
+    tile: TilePosition,
+) -> Option<&'a str> {
+    use crystal_core::world::map::{METATILE_WIDTH, determine_quadrant_index};
+
+    let quadrant = determine_quadrant_index(tile.x, tile.y)?;
+    let column = usize::try_from(tile.x / METATILE_WIDTH).ok()?;
+    let row = usize::try_from(tile.y / METATILE_WIDTH).ok()?;
+    let width = usize::from(map.attributes.width);
+    if column >= width || row >= usize::from(map.attributes.height) {
+        return None;
+    }
+    let block = *map.blocks.get(row * width + column)?;
+    tileset_collision_tokens(tileset, block)?
+        .get(quadrant)
+        .map(String::as_str)
+}
+
 fn visible_object_indices_above_priority(
     snapshot: &RuntimeShellSnapshot,
     map: &crate::RuntimeMapCatalogSnapshot,
@@ -5376,19 +5417,7 @@ fn visible_object_indices_above_priority(
                         .copied()
                 })
                 .or_else(|| object_tile_position_checked(object))?;
-            let stride = crate::core::world::map::METATILE_WIDTH;
-            let block_x = usize::try_from(tile.x.div_euclid(stride)).ok()?;
-            let block_y = usize::try_from(tile.y.div_euclid(stride)).ok()?;
-            let block_index = block_y
-                .checked_mul(usize::from(map.attributes.width))?
-                .checked_add(block_x)?;
-            let block = *map.blocks.get(block_index)?;
-            let collision = tileset_collision_tokens(tileset, block)?;
-            let quadrant = usize::try_from(tile.y.rem_euclid(stride))
-                .ok()?
-                .checked_mul(2)?
-                .checked_add(usize::try_from(tile.x.rem_euclid(stride)).ok()?)?;
-            let token = collision.get(quadrant)?;
+            let token = map_tile_collision_token(map, tileset, tile)?;
             (!grass_collision_token(token)).then_some(index)
         })
         .collect()
