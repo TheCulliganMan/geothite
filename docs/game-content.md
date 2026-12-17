@@ -96,18 +96,16 @@ the release number and `pack_sha256`. Choose `linux` for just the Linux client
 or `macos` for both Mac architectures. Use the authenticated desktop update
 blob at `/downloads/updates/<desktop.raw>`. The raw web input stays private.
 
-For the gameplay update, the Linux job retrieves the previous Beacon v7
-desktop archive by its signed digest. It imports an isolated checkpoint
-with a party, badge and pending sound and checks the complete saved state,
-recovery copies and resume position. A code-only update instead checks
-that the existing slot survives. To verify the desktop transition locally,
-use the standard archives.
+Desktop release `2026121602` keeps the pack from `2026121501`. The Linux
+job checks that a checkpoint with a party, badge and pending sound resumes
+from its existing slot with its backup intact. Use the signed desktop pack
+and a fresh fixture directory for a local release check.
 
 ```sh
-export NORTHSTAR_PREVIOUS_PACK="$PWD/content-packs/minnesota-beacon-fieldwork-v07.crystalpack"
-export CRYSTAL_POLISH_TARGET="$PWD/content-packs/minnesota-polish-v01.crystalpack"
+export CRYSTAL_POLISH_TARGET="$INPUT/core-modular.crystalpack"
+export NORTHSTAR_UPGRADE_FIXTURES="$(mktemp -d)/checkpoint"
 CARGO_INCREMENTAL=0 RUST_MIN_STACK=67108864 cargo test --locked -p crystal-runtime \
-  --test harbor_saves polish_imports_desktop_checkpoint -- --ignored --exact
+  --test harbor_saves desktop_code_update_keeps_the_existing_slot -- --ignored --exact
 ```
 
 The native workflow also builds both Mac architectures and the x86-64 Linux

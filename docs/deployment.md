@@ -31,7 +31,8 @@ Keep signed installers, update manifests and versioned links together until a
 Web release `2026121601` retains the Minnesota Trails archives and adds
 cookie-based multiplayer sessions. The [move gallery](https://geothite.ryanculligan.com/minnesota-moves.html)
 uses silent player-side captures of all 100 regional moves. Desktop
-downloads continue to use the signed Beacon release `2026121501`.
+downloads use signed release `2026121602`. This code update retains
+the desktop pack and save slot from Beacon `2026121501`.
 For a browser-only rollout, check the live 2D player once with its expected
 WASM bundle and hosted pack. The installer procedures below apply only
 when publishing new desktop downloads.
