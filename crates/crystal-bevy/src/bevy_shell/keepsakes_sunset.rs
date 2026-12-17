@@ -31,7 +31,7 @@ pub(super) fn draw(out: &mut RgbaImage, tick: u32) {
     let t = tick.min(600) as i32;
     let mut scene = Riverbank(out);
     scene.sky(t);
-    scene.bluffs(0);
+    scene.sawtooth_ridge();
     scene.forest(0);
     scene.channel(t);
     scene.trail(t);
@@ -126,92 +126,25 @@ impl Riverbank<'_> {
         self.rect(96 - drift, 44, 17, 1, APRICOT);
     }
 
-    fn bluffs(&mut self, t: i32) {
-        let x0 = t / 24;
+    fn sawtooth_ridge(&mut self) {
+        // A single North Shore silhouette: long shoulders and short bedrock
+        // drops. Keep it on the horizon while the trail moves underneath.
+        const RIDGE: [i32; 21] = [
+            48, 46, 43, 41, 35, 34, 40, 45, 43, 40, 37, 29, 28, 34, 45, 43, 41, 37, 39, 47,
+            49,
+        ];
         for x in 0..160 {
-            let u = x + x0;
-            let top = profile(
-                u,
-                &[
-                    38, 39, 39, 42, 46, 46, 43, 41, 42, 45, 47, 45, 46, 48, 48, 48, 47, 42, 39, 38,
-                    40, 42, 42, 43,
-                ],
-            );
-            self.rect(x, top, 1, 65 - top, CORAL);
-            let ridge = profile(
-                u,
-                &[
-                    43, 44, 45, 46, 49, 49, 47, 45, 48, 49, 51, 48, 50, 53, 54, 54, 50, 46, 43, 44,
-                    46, 47, 48, 48,
-                ],
-            )
-            .max(48);
-            self.rect(x, ridge, 1, 65 - ridge, ROSE);
-        }
-        // Sugar Loaf and its broken crown above the tree line.
-        let dx = t / 12;
-        for x in 0..160 {
-            let u = x + dx;
-            let top = profile(
-                u,
-                &[
-                    48, 47, 46, 47, 48, 46, 45, 45, 42, 44, 49, 54, 57, 57, 58, 59, 60, 59, 57, 55,
-                    52, 50, 47, 46, 48, 49, 50, 50,
-                ],
-            )
-            .min(56);
-            self.rect(x, top, 1, 66 - top, MESA);
-            let lip = (top + 2 + fleck(u / 5, 4, 4)).max(48);
-            self.rect(x, lip, 1, 72 - lip, PLUM);
-            if u % 13 < 5 {
-                self.rect(x, top + 2, 1, 2, MESA);
+            let top = profile(x, &RIDGE);
+            self.rect(x, top, 1, 72 - top, PLUM);
+
+            // Broken rock catches the sunset on the steeper faces.
+            if profile(x + 1, &RIDGE) > top {
+                self.rect(x, top + 1, 1, 3 + fleck(x, top, 4), MESA);
             }
-            if u % 23 < 3 {
-                self.rect(x, lip, 1, 4, MESA);
+            // Low, uneven treetops on the shoulders, not another ridge.
+            if x % 5 == 2 && fleck(x, top, 5) < 3 {
+                self.rect(x, top - 1, 1, 2, PLUM);
             }
-        }
-        let rock = 61 - dx;
-        for (y, left, w) in [
-            (26, 3, 4),
-            (27, 2, 7),
-            (28, 1, 9),
-            (29, 0, 10),
-            (30, 0, 10),
-            (31, 0, 9),
-            (32, 1, 8),
-            (33, 1, 8),
-            (34, 1, 8),
-            (35, 1, 9),
-            (36, 0, 10),
-            (37, 0, 10),
-            (38, -1, 12),
-            (39, -1, 13),
-            (40, -3, 17),
-            (41, -5, 22),
-            (42, -6, 25),
-            (43, -7, 26),
-            (44, -9, 29),
-            (45, -10, 32),
-            (46, -11, 35),
-            (47, -12, 37),
-            (48, -14, 40),
-        ] {
-            self.rect(rock + left, y, w, 1, PLUM);
-            self.rect(rock + left + w - 3, y, 3, 1, MESA);
-        }
-        for (x, y, w, h, c) in [
-            (8, 28, 2, 3, CORAL),
-            (6, 30, 2, 5, MESA),
-            (7, 33, 2, 3, CORAL),
-            (4, 36, 5, 1, MESA),
-            (8, 38, 2, 4, CORAL),
-            (7, 41, 5, 3, MESA),
-            (2, 42, 3, 1, MESA),
-            (-3, 44, 6, 2, MESA),
-            (-6, 46, 4, 2, MESA),
-            (6, 45, 2, 2, MESA),
-        ] {
-            self.rect(rock + x, y, w, h, c);
         }
     }
 
