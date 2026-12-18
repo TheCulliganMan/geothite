@@ -79,8 +79,15 @@ leave its save identity intact.
 ## Exploring the score
 
 Choose **MN · Routes** for all twenty roads in number order.
-Try **Up Past the Orchard** on Route 1, **Along the Fence Line** on Route 2
-and **Last Light on the Steps** on the League approach.
+On Route 1, listen for the gap after the high horn's call in **Up Past the
+Orchard**. The lower horn fills it, then takes the lead. On Route 9,
+**Rust Red Rails** passes the paired wheel taps to the bass when the tune
+turns to E major.
+
+Routes 1 and 15 use nine frames per sixteenth note (about 100 BPM).
+Routes 2, 7 and 9 use eight (about 112 BPM). Route 6 keeps its opening
+fanfare at ten frames per step and settles into nine for the walk.
+
 Try **Lake Street Saturday** in **MN · Towns**
 and **Tuck In** in **MN · Interiors**. **Play category** continues through
 the other tracks in the selected group. Listen for the opening of
@@ -143,9 +150,10 @@ Older packs keep their original cue choices.
 The two horns trade the melody on Routes 1, 2, 6, 7, 9 and 15. The other
 new arrangements cover Winona, its river mouth, prairie towns, Lake Street,
 the fair, the grain elevator, homes, kitchens and clinics. The map assignments
-stay the same. The player and Explorer recognize the three trainer battles
-and the legendary battle by their exact PCM and loop metadata and use the current scores
-without rewriting the pack. For other recordings that differ from the
+stay the same. The player and Explorer recognize the six route themes,
+the three trainer battles and the legendary battle by their exact PCM and
+loop metadata and use the current scores without rewriting the pack.
+For other recordings that differ from the
 written score, the Explorer omits the chart, parts and listening notes.
 
 Use matching standard and hosted Halls v01 packs. Choose two new ignored
@@ -319,9 +327,12 @@ to leave room for a full-volume bass and a louder drum part. The drum grid
 uses `d` and `u` for strong and soft kicks, `n` and `g` for snare accents
 and ghost notes, `c` for closed hat and `a` for cymbal.
 
-Keep road titles, credits and clocks in `examples/prairie_score/routes.rs`
-in route-number order. Route 2 uses the shared Grass Stains slot and its clock
-in `src/minnesota_music/score.rs`. Other cue descriptions live in
+Keep road titles and credits in `examples/prairie_score/routes.rs` in
+route-number order. Routes 1, 2, 6, 7, 9 and 15 share their clocks and
+instruments with the player through `src/minnesota_music/score.rs`.
+When changing these scores, update the corresponding recording hashes,
+frame counts and loop points in `src/minnesota_music/revisions.rs`.
+Other cue descriptions live in
 `examples/prairie_score/catalog.rs` and map assignments in
 `examples/prairie_score/placement.rs`. Ice-Out's event cues and durations
 live in `src/minnesota_music/scenes.rs` with listening notes in

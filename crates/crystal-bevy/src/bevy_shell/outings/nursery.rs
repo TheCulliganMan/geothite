@@ -85,10 +85,55 @@ fn steps(counter: u8) -> u16 {
     }
 }
 
+pub(super) fn waiting(state: &GameState) -> Option<usize> {
+    KEYS.iter().position(|&site| {
+        state
+            .day_care_locations
+            .get(site)
+            .is_some_and(|care| care.egg_present)
+    })
+}
+
+pub(super) fn report(state: &GameState) -> [String; 2] {
+    let party = &state.storage.party.pokemon;
+    let carried = party.iter().flatten().filter(|m| m.is_egg).count();
+    if let Some(i) = waiting(state) {
+        let both = state
+            .day_care_locations
+            .get(KEYS[i ^ 1])
+            .is_some_and(|c| c.egg_present);
+        let place = if both {
+            "BOTH SITES".into()
+        } else {
+            ROOMS[i].to_owned()
+        };
+        let hint = if party.iter().all(Option::is_some) {
+            "FREE A PARTY SLOT"
+        } else {
+            "PICK UP AT DAY CARE"
+        };
+        [format!("EGG READY  {place}"), hint.into()]
+    } else {
+        let title = if carried > 0 {
+            format!("{carried} IN THE INCUBATOR")
+        } else {
+            "TRY THE PAIR PLANNER".into()
+        };
+        [
+            title,
+            format!("FAMILY RECORDS  {}", state.northstar.families.len()),
+        ]
+    }
+}
+
 impl Nursery {
     pub(super) fn new(shell: &BevyRuntimeShell, visit: &mut Visit) -> Self {
         let state = shell.shell.session().state();
-        let preferred = usize::from(visit.map.starts_with("MnBemidji"));
+        let preferred = KEYS
+            .iter()
+            .position(|&site| state.current_day_care_id() == Some(site))
+            .or_else(|| waiting(state))
+            .unwrap_or_else(|| usize::from(visit.map.starts_with("MnBemidji")));
         let screen = Self {
             view: View::Window,
             site: preferred,
@@ -138,6 +183,16 @@ impl Nursery {
         }
     }
 
+    pub(super) fn pair(&mut self, state: &GameState) {
+        self.tab = 1;
+        self.show_tab(state);
+    }
+
+    pub(super) fn eggs(&mut self, state: &GameState) {
+        self.tab = 2;
+        self.show_tab(state);
+    }
+
     fn show_tab(&mut self, state: &GameState) {
         self.focus = 0;
         self.return_to_egg = false;
@@ -148,7 +203,7 @@ impl Nursery {
                 View::Desk
             }
             1 => {
-                self.candidates = [0, 1];
+                self.candidates = self.matches(state).first().copied().unwrap_or([0, 1]);
                 View::Planner
             }
             2 => View::Incubator,
@@ -186,7 +241,7 @@ pub(super) fn draw_window(
     let standing = match (&care.man.pokemon, &care.lady.pokemon) {
         _ if care.egg_present => "EGG READY AT THE DESK".to_owned(),
         (None, None) => "TWO OPEN SPACES".to_owned(),
-        (Some(mon), None) | (None, Some(mon)) => format!("{}  ONE OPEN SPACE", label(mon)),
+        (Some(mon), None) | (None, Some(mon)) => format!("{}  ONE SPACE", label(mon)),
         _ if special_routines::day_care_threshold(care.compatibility_score) == 0 => {
             "NO EGGS WITH THIS PAIR".to_owned()
         }
@@ -209,7 +264,7 @@ pub(super) fn draw_window(
     let hint = match tab {
         0 if !here => "VISIT TO LEAVE OR PICK UP",
         0 => "LEAVE OR PICK UP HERE",
-        1 => "SEE INHERITED MOVES",
+        1 => "COMPARE COMPATIBLE PAIRS",
         2 => "CHECK CARRIED EGGS",
         _ => "FOLLOW YOUR FAMILY TREE",
     };

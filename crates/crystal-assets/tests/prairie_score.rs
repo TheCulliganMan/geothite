@@ -24,6 +24,7 @@ fn overture_only_changes_the_selected_music() -> Result<()> {
     let read = |key| crystal_assets::read_verified_compiled_game_pack(std::env::var(key)?);
     let parent = read("CRYSTAL_OVERTURE_PARENT")?;
     let target = read("CRYSTAL_OVERTURE_TARGET")?;
+    let revisions = crystal_assets::music_revisions::listening_recordings(&target.data().audio)?;
     let mut restored = target.data().clone();
     let added = restored.audio.split_off(parent.data().audio.len());
     let mut hashes = BTreeSet::new();
@@ -42,7 +43,18 @@ fn overture_only_changes_the_selected_music() -> Result<()> {
         let asset = &mut restored.audio[index];
         assert_eq!(asset.id, id);
         assert_ne!(asset.payload_hash, original.payload_hash, "unchanged {id}");
-        check_scene_audio(asset, scores[id])?;
+        // Older Overture packs still contain the faster route recordings.
+        // Keep their integrity checks and compare the audible version to the score.
+        if let Some(current) = revisions.iter().find(|a| a.id == id) {
+            let midi = asset
+                .midi_program
+                .as_ref()
+                .context("missing Overture program")?;
+            check_music_program(asset, &synth::decode_midi(&midi.midi_base64)?)?;
+            check_scene_audio(current, scores[id])?;
+        } else {
+            check_scene_audio(asset, scores[id])?;
+        }
         assert!(hashes.insert(asset.payload_hash.clone()), "repeated {id}");
         asset.clone_from(original);
     }

@@ -13,8 +13,8 @@ use super::super::{
     BevyRuntimeShell, casino, minnesota_battle_backdrop as duel, northstar_frontier,
 };
 use super::{
-    Canvas, Destination, Page, Visit, angling, cabin, camera, camp, city, nursery, scenery,
-    trailhead,
+    Canvas, Destination, Page, Visit, angling, cabin, camera, camp, city, daybook::Shortcut,
+    forecast, nursery, scenery, trailhead,
 };
 
 struct Gallery(PathBuf);
@@ -157,8 +157,28 @@ pub(in crate::bevy_shell) fn paint(shell: &mut BevyRuntimeShell) -> Result<()> {
     };
     visit.visitor = Some("PUCKLET".into());
     let mut index = Canvas::new(true);
-    trailhead::draw(&mut index, Destination::Camp, &visit);
+    trailhead::draw(
+        &mut index,
+        Destination::Camp,
+        shell,
+        &visit,
+        angling::Spot::here(shell),
+    );
     gallery.write("outings", vec![index.0.pixels()])?;
+    let spot = angling::Spot::here(shell);
+    for (name, shortcut) in [
+        ("daybook", Shortcut::Book(Destination::Camera)),
+        ("finds", Shortcut::Finds),
+        ("trophy-case", Shortcut::Trophies),
+        ("schedule", Shortcut::Schedule),
+        ("pair", Shortcut::Pair),
+        ("outlook", Shortcut::Later),
+    ] {
+        let page = shortcut.open(shell, &mut visit, spot);
+        let mut canvas = Canvas::new(true);
+        page.draw(&mut canvas, shell, &visit);
+        gallery.write(name, vec![canvas.0.pixels()])?;
+    }
     for (name, pixels) in casino::prize_previews()
         .into_iter()
         .chain(northstar_frontier::previews())
@@ -180,7 +200,7 @@ pub(in crate::bevy_shell) fn paint(shell: &mut BevyRuntimeShell) -> Result<()> {
     pages.push(("kitchen", Box::new(kitchen)));
     pages.push(("camera", Box::new(camera::Camera::new(shell, &mut visit))));
     pages.push(("district", Box::new(city::Town::new(shell, &mut visit))));
-    pages.push(("forecast", Box::new(trailhead::Forecast::default())));
+    pages.push(("forecast", Box::new(forecast::Forecast::default())));
     for (name, mut page) in pages {
         let mut frames = Vec::new();
         for i in 0..108 {

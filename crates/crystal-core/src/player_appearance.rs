@@ -263,9 +263,36 @@ impl PlayerAppearance {
 
     /// Battle introduction, facing the opponent, as 48×48 RGBA8.
     pub fn back_portrait(&self) -> [u8; 48 * 48 * 4] {
+        self.back_pose(BackPose::Ready, |_, _| None)
+    }
+
+    /// One frame of the battle introduction in row-major 48×48 RGBA8.
+    /// The lid sampler receives coordinates on a 16×16 ball. Returning
+    /// `None` keeps the corresponding pixel of the standard red lid.
+    pub fn back_pose(
+        &self,
+        pose: BackPose,
+        lid: impl Fn(usize, usize) -> Option<[u8; 4]>,
+    ) -> [u8; 48 * 48 * 4] {
         let mut canvas = Canvas::<48, 48>::new();
-        canvas.draw_back(self);
-        canvas.rgba(self, false)
+        canvas.draw_back(self, pose);
+        let mut pixels = canvas.rgba(self, false);
+        if let Some((left, top)) = pose.grip() {
+            // Only the enamel inks change. Keep the fingers, glint and
+            // angled latch in front, including when the wrist dips.
+            for (dy, v) in [(1, 1), (2, 2), (3, 4), (4, 5)] {
+                for dx in 1..=6 {
+                    let (x, y) = (left + dx, top + dy);
+                    if matches!(canvas.0[y][x], b'p' | b'f' | b'B')
+                        && let Some(color) = lid(dx * 2 + 1, v)
+                    {
+                        let i = (y * 48 + x) * 4;
+                        pixels[i..i + 4].copy_from_slice(&color);
+                    }
+                }
+            }
+        }
+        pixels
     }
 
     /// Centered, full-figure 48×56 card illustration in row-major RGBA8.
@@ -320,6 +347,7 @@ const TRIM: [Ramp; 8] = [
 
 #[path = "player_battle_art.rs"]
 mod player_battle_art;
+pub use player_battle_art::BackPose;
 #[path = "player_field_art.rs"]
 mod player_field_art;
 pub use player_field_art::FieldGesture;
@@ -516,7 +544,7 @@ mod tests {
             for _ in PlayerAppearance::CHOICES[3] {
                 for _ in PlayerAppearance::CHOICES[16] {
                     let mut back = super::Canvas::new();
-                    back.draw_back(&look);
+                    back.draw_back(&look, super::BackPose::Ready);
                     assert_eq!(back.0[0], [b'.'; 48], "cropped crown {look:?}");
                     let plain = PlayerAppearance { emblem: 5, ..look };
                     assert_ne!(look.back_portrait(), plain.back_portrait(), "{look:?}");

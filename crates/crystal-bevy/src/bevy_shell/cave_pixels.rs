@@ -13,6 +13,7 @@ mod ice;
 mod industry;
 mod scenery;
 mod stone;
+mod strata;
 mod style;
 use scenery::Surface;
 pub(super) use style::{Motif, Style};
@@ -30,6 +31,8 @@ pub(super) struct Site {
     rock: [bool; 4],
     // Neighbouring 8px glyphs that stop the current surface.
     bank: [bool; 8],
+    // The front face of a cliff reaches higher than one 8px glyph.
+    south: [bool; 3],
     outside: bool,
 }
 
@@ -56,17 +59,7 @@ impl Site {
         let solid = |id| surface(id).solid(style, id);
         let rock = [(0, -1), (1, 0), (0, 1), (-1, 0)]
             .map(|(dx, dy)| at(col + dx, row + dy).is_none_or(solid));
-        let bank = [
-            (0, -1),
-            (1, 0),
-            (0, 1),
-            (-1, 0),
-            (-1, -1),
-            (1, -1),
-            (1, 1),
-            (-1, 1),
-        ]
-        .map(|(dx, dy)| {
+        let bank_at = |(dx, dy): (i32, i32)| {
             let (u, v) = (x + dx, y + dy);
             let Some(block) = at(u.div_euclid(4), v.div_euclid(4)) else {
                 return true;
@@ -81,9 +74,20 @@ impl Site {
             if tile == 0x14 {
                 id != 0x14
             } else {
-                matches!(id, 0x0c | 0x0d | 0x15 | 0x17 | 0x1c | 0x1d | 0x24..=0x27)
+                strata::wall_glyph(style, block, id, u, v)
             }
-        });
+        };
+        let bank = [
+            (0, -1),
+            (1, 0),
+            (0, 1),
+            (-1, 0),
+            (-1, -1),
+            (1, -1),
+            (1, 1),
+            (-1, 1),
+        ]
+        .map(bank_at);
         Self {
             x,
             y,
@@ -92,6 +96,7 @@ impl Site {
             surface: surface(block),
             rock,
             bank,
+            south: [(-1, 2), (0, 2), (1, 2)].map(bank_at),
             outside: at(col, row).is_none(),
         }
     }
@@ -151,6 +156,7 @@ impl Cache {
             site.y = site.y.rem_euclid(16) - 16;
             site.rock = [true; 4];
             site.bank = [true; 8];
+            site.south = [true; 3];
         }
         let key = (site.x, site.y);
         self.window.push((index, key));
@@ -295,12 +301,27 @@ mod tests {
                 let pos = (col, row);
                 let floor = draw(2, 1, pos);
                 assert_eq!(draw(0x70, 0x7d, pos), floor);
-                if col >= 6 {
-                    assert_eq!(floor, [style.ground; 64], "clear path away from the bank");
-                }
+                let clear = Site::new(style, &[2; 9], 3, pos, (2, 1), &[], &surfaces);
+                assert_eq!(floor == stone::draw(style, clear, &source()), col > 4);
                 assert_eq!(draw(0x24, 1, pos) != floor, col >= 6 && row >= 6);
             }
         }
+    }
+
+    #[test]
+    fn only_walls_cast_a_continuous_shadow_on_adjacent_dust() {
+        let style = Style::room("MnR01Cave1F", "cave").expect("limestone");
+        let cells = [2; 9];
+        let draw = |neighbor| {
+            let mut layout = [1; 48];
+            layout[32 + 1] = neighbor;
+            let site = Site::new(style, &cells, 3, (6, 4), (2, 1), &layout, &[]);
+            stone::draw(style, site, &source())
+        };
+        let plain = draw(1);
+        assert_eq!(draw(0x0d), plain, "boulder");
+        assert_eq!(draw(0x24), plain, "lateral path along a lip");
+        assert_ne!(draw(0x15), plain, "side wall");
     }
 
     #[test]

@@ -173,8 +173,8 @@ impl Canvas {
 
     pub(super) fn text(&mut self, x: i32, y: i32, s: &str, ink: Ink) {
         let line = s.to_uppercase();
-        self.0.labels.push(line.clone());
         if self.0.pixels.is_empty() {
+            self.0.labels.push(line);
             return;
         }
         for (i, c) in line.chars().enumerate() {
@@ -193,14 +193,28 @@ impl Canvas {
     }
 
     pub(super) fn center(&mut self, y: i32, s: &str, ink: Ink) {
-        self.middle(80, y, s, ink);
+        if self.0.pixels.is_empty() || s.chars().count() <= 26 {
+            self.middle(80, y, s, ink);
+            return;
+        }
+        // Preserve the complete label for assistive clients. Fit variable
+        // nicknames and totals inside the glass without slicing a glyph.
+        let compact = s.split_whitespace().collect::<Vec<_>>().join(" ");
+        self.middle(80, y, &fit(&compact, 26), ink);
     }
 
     pub(super) fn header(&mut self, title: &str, status: &str) {
         self.rect(0, 0, 160, 14, NIGHT);
         self.rect(0, 13, 160, 1, SEA);
-        self.text(5, 3, title, GOLD);
-        self.text(156 - 6 * status.chars().count() as i32, 3, status, MINT);
+        let n = status.chars().count();
+        if self.0.pixels.is_empty() || title.chars().count() + n <= 25 {
+            self.text(5, 3, title, GOLD);
+            self.text(156 - 6 * n as i32, 3, status, MINT);
+        } else {
+            let width = n.min(24 - title.chars().count().min(10));
+            self.text(5, 3, &fit(title, 24 - width), GOLD);
+            self.text(156 - 6 * width as i32, 3, &fit(status, width), MINT);
+        }
     }
 
     pub(super) fn footer(&mut self, text: &str) {
@@ -281,4 +295,14 @@ impl Canvas {
             }
         }
     }
+}
+
+fn fit(s: &str, width: usize) -> String {
+    if s.chars().count() <= width {
+        return s.to_owned();
+    }
+    s.chars()
+        .take(width.saturating_sub(1))
+        .chain(['…'])
+        .collect()
 }

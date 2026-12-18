@@ -1,7 +1,9 @@
-//! One retained LCD surface. Scenery runs at 12.5 Hz. The two character
+//! One retained LCD surface. Scenery runs at 6.25 Hz. The two character
 //! pictures, the object VM, and text stay entirely in their existing layers.
 //! A move or trainer entrance can repaint the lighting at the script's pace
 //! without replaying the scenery, allocating Bevy entities or ticking the VM.
+use std::time::Duration;
+
 use bevy::prelude::{Assets, Component, Image, Query, Res, ResMut, Sprite, Time};
 use crystal_core::battle::damage::Weather;
 use crystal_core::northstar::weather::Sky;
@@ -13,6 +15,11 @@ use super::spotlight::Strike;
 use super::{Landscape, Scene, Shore, cave_pixels, geology, halls};
 use super::{atmosphere, baptism};
 use crate::bevy_shell::{BattleScene, BevyRuntimeShell, double_motion, northstar_opening};
+
+pub(super) fn scenery_phase(elapsed_ms: u128) -> i32 {
+    const STEP_MS: u128 = 160;
+    ((elapsed_ms / STEP_MS) % 72_000) as i32
+}
 
 pub(super) enum Setting {
     Outdoor {
@@ -65,7 +72,6 @@ impl Setting {
                     scene.foothold(124, 54, 36, *far);
                 }
                 scene.foothold(40, 93, 54, *near);
-                scene.foreground(*near);
                 scene.light(*period);
                 atmosphere::outdoor(scene, *landscape, *period, *near);
                 if weather == Weather::None {
@@ -95,7 +101,7 @@ pub(in crate::bevy_shell) struct Stage {
     doubles: bool,
     scripted: bool,
     reduced: bool,
-    sample: Option<u64>,
+    motion_probe_second: Option<u64>,
     weather: Weather,
     background: Scene,
     last: Cue,
@@ -119,7 +125,7 @@ impl Stage {
             doubles,
             scripted: snapshot.trainer.options.battle_scene == BattleScene::On,
             reduced: false,
-            sample: None,
+            motion_probe_second: None,
             weather,
             background,
             last: Cue::Quiet,
@@ -137,7 +143,7 @@ impl Stage {
         // Keep static match cards legible even with motion disabled.
         if self.duel.is_some()
             && (!self.doubles || shell.visible_battle_sliding_intro.is_some())
-            && let Some(cue) = Entrance::sample(shell, self.reduced)
+            && let Some(cue) = Entrance::sample(shell, self.reduced || !self.scripted)
         {
             return Cue::Portrait(cue);
         }
@@ -161,17 +167,17 @@ impl Stage {
         Cue::Quiet
     }
 
-    fn redraw(&mut self, shell: &BevyRuntimeShell, tick: u64) -> bool {
+    fn redraw(&mut self, shell: &BevyRuntimeShell, elapsed: Duration) -> bool {
         let snapshot = shell.battle_message_scene.as_deref().or_else(|| {
             shell
                 .cached_snapshot
                 .as_ref()
                 .map(|(_, scene)| scene.as_ref())
         });
-        if self.sample.is_none_or(|last| last / 12 != tick / 12) {
+        if self.motion_probe_second != Some(elapsed.as_secs()) {
             self.reduced = northstar_opening::prefers_reduced_motion();
+            self.motion_probe_second = Some(elapsed.as_secs());
         }
-        self.sample = Some(tick);
         // A move can change the weather without displaying a competitive HUD.
         let weather = shell
             .shell
@@ -186,7 +192,7 @@ impl Stage {
         let phase = if self.reduced {
             0
         } else {
-            (tick % 72_000) as i32
+            scenery_phase(elapsed.as_millis())
         };
         let change = self.background.1 != phase || weather != self.weather;
         if change {
@@ -227,9 +233,8 @@ pub(in crate::bevy_shell) fn animate(
     if settings.is_some_and(|s| s.enabled) {
         return;
     }
-    let tick = (time.elapsed().as_millis() / 80) as u64;
     for (sprite, mut stage) in &mut canvases {
-        if stage.redraw(&shell, tick)
+        if stage.redraw(&shell, time.elapsed())
             && let Some(mut image) = images.get_mut(&sprite.image)
         {
             image.data = Some(stage.compose());

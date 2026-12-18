@@ -69,6 +69,10 @@ impl Tackle {
             Self::Prism => "DRAWS RARER SCHOOLS",
         }
     }
+
+    fn hook_window(self) -> i32 {
+        if self == Self::Spoon { 124 } else { 92 }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -217,7 +221,7 @@ impl Line {
             wind,
             target: 0,
             interest: 0,
-            window: if tackle == Tackle::Spoon { 124 } else { 92 },
+            window: tackle.hook_window(),
             tension: 44,
             distance: 100,
             clean: true,
@@ -244,6 +248,20 @@ impl Line {
             initial_distance: 100,
             strain: 0,
         }
+    }
+
+    pub(super) fn aim_at_depth(&mut self, depth: i32) {
+        if self.school.iter().all(|fish| fish.depth == SURFACE) {
+            self.y = SURFACE;
+        } else if depth != SURFACE || self.has_surface() {
+            self.y = depth;
+        }
+    }
+
+    pub(super) fn rig(&mut self, tackle: Tackle, depth: i32) {
+        self.tackle = tackle;
+        self.window = tackle.hook_window();
+        self.aim_at_depth(depth);
     }
 
     pub(super) fn catch(&self) -> &Slot {

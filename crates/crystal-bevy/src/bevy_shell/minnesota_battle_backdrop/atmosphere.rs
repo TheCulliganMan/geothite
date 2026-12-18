@@ -136,17 +136,11 @@ pub(super) fn outdoor(s: &mut Scene, place: Landscape, period: TimeOfDay, near: 
         _ => {}
     }
     if period == TimeOfDay::Night {
-        for i in 0..13 {
-            let beat = (t + i * 13) % 44;
-            if beat < 12 {
-                let y = 34 + i * 23 % 36 + s.drift(i);
-                s.glint(
-                    5 + i * 47 % WIDTH,
-                    y,
-                    i32::from((4..8).contains(&beat)),
-                    0xf5dc88,
-                );
-            }
+        // Fireflies glow beside the banks without flashing over the portraits.
+        for (x, y) in [(6, 61), (15, 54), (61, 38), (68, 46), (73, 73), (155, 35)] {
+            let light = (Scene::orbit(t + x, 18).1 + 4).max(0);
+            s.wash(y, x - 1, 3, 0xffda80, light / 4);
+            s.wash(y, x, 1, 0xffefae, light);
         }
     }
 }
@@ -215,7 +209,7 @@ pub(super) fn forecast(s: &mut Scene, sky: Sky, near: Shore) {
 
 pub(super) fn underground(s: &mut Scene, pool: bool) {
     let t = s.1;
-    for i in 0..16 {
+    for i in 0..10 {
         let n = (t + i * 17) % 48;
         let x = (i * 41 + 4) % WIDTH;
         if pool && i % 3 == 0 {
@@ -229,7 +223,8 @@ pub(super) fn underground(s: &mut Scene, pool: bool) {
             }
         } else if n < 24 {
             let y = 23 + i * 29 % 45 - n / 2;
-            s.glint(x + s.drift(i), y, i32::from((9..12).contains(&n)), 0xffc874);
+            let gleam = (12 - (12 - n).abs()) * 2;
+            s.wash(y, x + s.drift(i), 1, 0xffdb9a, gleam);
         }
     }
 }

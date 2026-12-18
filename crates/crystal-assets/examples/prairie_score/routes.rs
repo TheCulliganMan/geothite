@@ -1,26 +1,18 @@
 //! Road themes in route-number order. Each outdoor tile uses its road’s cue.
-use crystal_assets::{MinnesotaTune, WILD_RICE_TUNES};
+use crystal_assets::MinnesotaTune;
 
 use super::Track;
 
 pub(crate) const ROUTES: [Track; 20] = [
     Track {
-        cue: MinnesotaTune {
-            map: "",
-            id: "MUSIC_MN_KITE_STRING",
-            score: include_str!("../../src/minnesota_music/kite_string.score"),
-            frames_per_tick: 6,
-            lead_duty: 3,
-            answer_duty: 2,
-            wave: 2,
-        },
+        cue: MinnesotaTune::KITE_STRING,
         title: "Up Past the Orchard",
         place: "Route 1 · Driftless Trail",
         section: "MN · Routes",
-        note: "A horn drops a fifth and races back up the hill. Under the trees the lower horn goes first, with the echo just one beat behind.",
+        note: "A horn drops a fifth. Listen for the lower horn to answer in the gap, then take the lead with its echo one beat behind.",
     },
     Track {
-        cue: WILD_RICE_TUNES[1],
+        cue: MinnesotaTune::GRASS_STAINS,
         title: "Along the Fence Line",
         place: "Route 2 · Prairie Farm Road",
         section: "MN · Routes",
@@ -72,30 +64,14 @@ pub(crate) const ROUTES: [Track; 20] = [
         note: "A climbing waltz in G minor slips into two against three on the ridge.",
     },
     Track {
-        cue: MinnesotaTune {
-            map: "",
-            id: "MUSIC_MN_ROUTE_06",
-            score: include_str!("../../src/minnesota_music/road06.score"),
-            frames_per_tick: 10,
-            lead_duty: 2,
-            answer_duty: 0,
-            wave: 0,
-        },
+        cue: MinnesotaTune::ROUTE_06,
         title: "Needle Lake",
         place: "Route 6 · Pine Country Road",
         section: "MN · Routes",
-        note: "A long call breaks into quick sixteenths. Count five beats when the two horns trade places under the pines.",
+        note: "A short pickup answers the opening fanfare. Count five beats when the two horns trade places under the pines.",
     },
     Track {
-        cue: MinnesotaTune {
-            map: "",
-            id: "MUSIC_MN_ROUTE_07",
-            score: include_str!("../../src/minnesota_music/road07.score"),
-            frames_per_tick: 7,
-            lead_duty: 1,
-            answer_duty: 2,
-            wave: 0,
-        },
+        cue: MinnesotaTune::ROUTE_07,
         title: "Casting Off",
         place: "Route 7 · Leech Lake Approach",
         section: "MN · Routes",
@@ -117,19 +93,11 @@ pub(crate) const ROUTES: [Track; 20] = [
         note: "A reed and its echo count five slow steps across the blackwater.",
     },
     Track {
-        cue: MinnesotaTune {
-            map: "",
-            id: "MUSIC_MN_ROUTE_09",
-            score: include_str!("../../src/minnesota_music/road09.score"),
-            frames_per_tick: 6,
-            lead_duty: 1,
-            answer_duty: 2,
-            wave: 2,
-        },
+        cue: MinnesotaTune::ROUTE_09,
         title: "Rust Red Rails",
         place: "Route 9 · Iron Range West",
         section: "MN · Routes",
-        note: "Two short calls mark the rhythm of the wheels. The trains meet in sixths as the horns break into E major.",
+        note: "Two wheel taps answer each other across the trestle. When the horns turn to E major, listen for the bass to pick up that rhythm.",
     },
     Track {
         cue: MinnesotaTune {
@@ -207,15 +175,7 @@ pub(crate) const ROUTES: [Track; 20] = [
         note: "A reed calls across the survey pond. Three falling notes trickle into the river.",
     },
     Track {
-        cue: MinnesotaTune {
-            map: "",
-            id: "MUSIC_MN_ROUTE_15",
-            score: include_str!("../../src/minnesota_music/road15.score"),
-            frames_per_tick: 7,
-            lead_duty: 2,
-            answer_duty: 3,
-            wave: 2,
-        },
+        cue: MinnesotaTune::ROUTE_15,
         title: "Cabin Weekend",
         place: "Route 15 · Central Lakes West",
         section: "MN · Routes",

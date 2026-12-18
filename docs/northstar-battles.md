@@ -30,12 +30,18 @@ The scene follows the encounter in this order.
 
 | Encounter | Scene |
 | --- | --- |
-| Trainer | Blue and scarlet streaks meet behind a gold compass and VS lettering. |
+| Trainer | Four VS scenes rotate throughout the session. |
 | Static wild | A solar eclipse forms over the pines. |
 | Fishing or surfing | A lighthouse beam sweeps across the lake. |
 | Cave or dungeon | Amethyst and quartz grow in from the ceiling and floor. |
 | Other wild opponent at least four levels above your lead | The eclipse returns. |
 | Other wild encounters | A comet crosses the northern lights. |
+
+In trainer battles the VS letters bounce onto a moonlit lake, skid across
+center ice on a hockey puck, rise with the Duluth lift bridge, or meet over
+the original gold compass and racing stripes. Each set of four trainer
+battles shows all four scenes, with no back-to-back repeats. Wild encounters
+leave that rotation alone.
 
 Set `GEOTHITE_REDUCED_MOTION=1` on desktop or enable reduced motion in
 the browser to fade through a still illustration. All versions use the
@@ -43,6 +49,29 @@ same battle timing. These effects ship with the graphical client and
 work with existing Minnesota packs and saves.
 
 ## Art and movement
+
+In classic 2D, the 48×48 trainer backsprite carries the character creator's
+hairstyle, outfit, expression and glasses into battle. The trainer turns
+at the waist, pulls the ball across the chest and pitches it overhand.
+The shoulder follows through as the ball arcs toward the send-out ring.
+Both trainers settle into place on the existing intro clock.
+
+Each of the 225 regional species has a front and a back
+entrance. Pouchid opens its hood, Kindlit flares its ear tufts and Birchit
+flicks its tail. Each partner in a double battle starts on its own release.
+Wild opponents begin after the slide and any shiny stars. The animation
+can finish while you read the encounter text.
+
+The client assembles a 20-frame sprite sheet from the installed portrait,
+the [joint positions and travel](../planning/minnesota/pokemon/sprites/northstar-v01/entry.txt)
+and pixel drawings for expressions and accents. Seven entrance poses return
+to the original drawing. Idle poses shift weight around planted feet.
+Wings, fins and other moving parts follow the rhythm of each partner.
+Attacks move through anticipation,
+contact and recovery. Each successive hit can trigger a fresh flinch.
+Fainting sprites buckle and drop behind the platform. The sheet respects
+reduced motion and the battle scene setting. Existing packs and saves work
+without conversion.
 
 All 225 active species have updated front and back portraits. Normal and
 shiny forms use the same drawing with their original four-color palettes.

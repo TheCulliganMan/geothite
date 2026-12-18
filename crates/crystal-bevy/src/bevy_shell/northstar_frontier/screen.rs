@@ -139,7 +139,7 @@ pub(super) fn draw(ui: &Session, desk: &FrontierRecords, frame: u64, paint: bool
                 };
                 center(s, 112, &status, CREAM);
                 center(s, 122, "START CASE   SELECT SHOP", GOLD);
-                footer(s, "ARROWS MOVE  A IN  B EXIT");
+                footer(s, "ARROWS MOVE  A IN  B BACK");
             } else {
                 center(
                     s,

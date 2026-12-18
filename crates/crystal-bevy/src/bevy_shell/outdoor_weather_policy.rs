@@ -10,7 +10,7 @@ pub(super) struct Weather {
 }
 
 const WINDOW_SECONDS: u32 = 90;
-const WINDOWS_PER_CYCLE: u32 = 5;
+const WINDOWS_PER_CYCLE: u32 = 15 * 60 / WINDOW_SECONDS;
 const FADE_SECONDS: u32 = 12;
 
 fn wet_window(window: u32) -> bool {
@@ -137,8 +137,9 @@ pub(super) fn sample(
     let rain = match sky.weather {
         Front::Storm => 1.0,
         Front::Rain => 0.52 + 0.48 * shower,
-        Front::Mist => 0.16 + 0.12 * shower,
-        Front::Snow | Front::Flurries if preserve || coastal => 0.42 + 0.58 * shower,
+        Front::Mist => 0.28 * shower,
+        // Only full snow fronts bring steady rain to the warmer shorelines.
+        Front::Snow if preserve || coastal => 0.42 + 0.58 * shower,
         Front::Aurora => 0.0,
         _ => shower,
     };
@@ -302,9 +303,13 @@ mod tests {
             time.registers.hours = 14;
             let warm = sample("MnBoundaryWaters", "mn_boundary_waters", "TOWN", 0, 0, &time);
             assert_eq!(warm.snow, 0.0);
-            if Sky::at(&time, "MnBoundaryWaters").weather.snowing() {
-                assert!(warm.rain >= 0.42);
-                converted = true;
+            match Sky::at(&time, "MnBoundaryWaters").weather {
+                Front::Snow => {
+                    assert!(warm.rain >= 0.42);
+                    converted = true;
+                }
+                Front::Flurries => assert_eq!(warm.rain, rain(&time)),
+                _ => {}
             }
             for map in [
                 "MnBoundaryWaters",

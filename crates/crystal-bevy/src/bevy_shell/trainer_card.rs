@@ -3936,6 +3936,11 @@ fn party_move_reorder_surface_id(party_index: usize) -> String {
     format!("party:reorder-moves:{party_index}")
 }
 
+fn can_view_party_moves(slot: &crate::RuntimePartySlotSnapshot) -> bool {
+    let mon = &slot.pokemon;
+    !mon.is_egg && mon.species.id != "EGG" && !mon.moves.is_empty()
+}
+
 fn open_visible_party_move_reorder(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     let snapshot = runtime_shell.shell.snapshot()?;
     let party_index = selected_party_index(runtime_shell)?;
@@ -3948,7 +3953,7 @@ fn open_visible_party_move_reorder(runtime_shell: &mut BevyRuntimeShell) -> Resu
         &party_move_reorder_surface_id(party_index),
         slot.pokemon.moves.len(),
     );
-    set_shell_action_status(runtime_shell, "MOVE WHERE?");
+    set_shell_action_status(runtime_shell, "MOVES");
     trim_event_log(&mut runtime_shell.last_audio_events);
     Ok(())
 }
@@ -3969,12 +3974,18 @@ fn confirm_visible_party_move_reorder(runtime_shell: &mut BevyRuntimeShell) -> R
         slot.pokemon.moves.len(),
     )
     .context("party move reorder requires a valid cursor")?;
+    // A partner with one move can still show its details, but there is no
+    // second slot to pick. Keep left/right available for browsing the team.
+    if slot.pokemon.moves.len() == 1 {
+        return Ok(());
+    }
     let Some(origin) = runtime_shell.party_move_reorder_origin else {
         runtime_shell.party_move_reorder_origin = Some(selected);
         set_shell_action_status(runtime_shell, "MOVE WHERE?");
         return Ok(());
     };
     runtime_shell.party_move_reorder_origin = None;
+    set_shell_action_status(runtime_shell, "MOVES");
     if origin == selected {
         return Ok(());
     }
@@ -4031,18 +4042,18 @@ fn cycle_visible_party_move_reorder_pokemon(
         runtime_shell.party_cursor
     );
     let mut next = runtime_shell.party_cursor;
-    for _ in 0..party_len {
+    for _ in 1..party_len {
         next = wrapped_index(next, party_len, delta);
-        let pokemon = &snapshot.party.slots[next].pokemon;
-        if !pokemon.is_egg && pokemon.species.id != "EGG" {
+        let slot = &snapshot.party.slots[next];
+        if can_view_party_moves(slot) {
             runtime_shell.party_cursor = next;
             runtime_shell.party_move_cursor = None;
             visible_cursor_index(
                 &mut runtime_shell.party_move_cursor,
-                &party_move_reorder_surface_id(next),
-                pokemon.moves.len(),
+                &party_move_reorder_surface_id(slot.index),
+                slot.pokemon.moves.len(),
             );
-            set_shell_action_status(runtime_shell, "MOVE WHERE?");
+            set_shell_action_status(runtime_shell, "MOVES");
             return Ok(());
         }
     }
@@ -4193,7 +4204,7 @@ fn visible_party_actions(
     if actions.len() < MAX_SUBMENU_ACTIONS {
         actions.push(PartyAction::Switch);
     }
-    if actions.len() < MAX_SUBMENU_ACTIONS && !is_egg {
+    if actions.len() < MAX_SUBMENU_ACTIONS && can_view_party_moves(selected) {
         actions.push(PartyAction::Move);
     }
     if actions.len() < MAX_SUBMENU_ACTIONS && !is_egg && !link_mode {

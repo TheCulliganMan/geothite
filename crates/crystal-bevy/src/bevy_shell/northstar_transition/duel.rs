@@ -1,13 +1,36 @@
-//! Opposing racing stripes, a struck compass rose and hand-cut display lettering.
+//! Trainer scenes share the same hand-cut display lettering.
 
 use super::art::{self, Canvas};
+use super::{faceoff, lift_bridge, moonrise};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Intro {
+    Moonrise,
+    Faceoff,
+    LiftBridge,
+    Compass,
+}
+
+impl Intro {
+    pub(super) const ALL: [Self; 4] =
+        [Self::Moonrise, Self::Faceoff, Self::LiftBridge, Self::Compass];
+
+    pub(super) fn draw(self, canvas: &mut Canvas, t: f32) {
+        match self {
+            Self::Moonrise => moonrise::draw(canvas, t),
+            Self::Faceoff => faceoff::draw(canvas, t),
+            Self::LiftBridge => lift_bridge::draw(canvas, t),
+            Self::Compass => racing_stripes(canvas, t),
+        }
+    }
+}
 
 const INK: u32 = 0x101331;
 const BLUE: [u32; 6] = [0x112052, 0x123470, 0x14549a, 0x087ab4, 0x12b9c9, 0x85fff2];
 const RED: [u32; 6] = [0x4b1038, 0x751439, 0xaa1739, 0xdb2734, 0xff5538, 0xffbb63];
 
 /// Draws the two sides converging, then lets the impact settle before the reveal.
-pub(super) fn draw(canvas: &mut Canvas, t: f32) {
+fn racing_stripes(canvas: &mut Canvas, t: f32) {
     let (cx, cy) = (canvas.width / 2, canvas.height / 2);
     let travel = (t * 338.0) as i32;
     for y in -cy..canvas.height - cy {
@@ -65,7 +88,7 @@ pub(super) fn draw(canvas: &mut Canvas, t: f32) {
         }
     }
     let gap = ((1.0 - impact).powi(2) * (cx + 48) as f32) as i32;
-    lettering(canvas, cx, cy, gap, t);
+    split_lettering(canvas, (cx - gap, cy), (cx + gap, cy), t);
 }
 
 fn compass(canvas: &mut Canvas, cx: i32, cy: i32, radius: i32) {
@@ -89,12 +112,18 @@ fn compass(canvas: &mut Canvas, cx: i32, cy: i32, radius: i32) {
     }
 }
 
-fn lettering(canvas: &mut Canvas, cx: i32, cy: i32, gap: i32, t: f32) {
+pub(super) fn lettering(canvas: &mut Canvas, cx: i32, cy: i32, t: f32) {
+    split_lettering(canvas, (cx, cy), (cx, cy), t);
+}
+
+// Both halves use the center of the finished sign as their registration point.
+pub(super) fn split_lettering(canvas: &mut Canvas, v: (i32, i32), s: (i32, i32), t: f32) {
     let glint = ((t - 0.65) * 360.0) as i32;
     for (pad, drop, ink) in [(3, 4, INK), (3, 0, INK), (1, 3, 0xf98236), (0, 0, 0)] {
         for row in 0..35 {
             let mut stroke = |left: i32, right: i32| {
-                let x = left + (17 - row) / 5 + if left < 0 { -gap } else { gap };
+                let (cx, cy) = if left < 0 { v } else { s };
+                let x = left + (17 - row) / 5;
                 let y = cy - 18 + row + drop;
                 let width = right - left;
                 for dy in -pad..=pad {

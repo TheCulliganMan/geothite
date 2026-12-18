@@ -11,14 +11,16 @@ continuation now has a [verified combined candidate](../../revisions/reviewed-ma
 including the snowlines and Ely, now selected for local map review. The older
 verification epochs below describe this weather effect's original introduction.
 
-`plan.json` records scope and honest implementation status. Native policy lives
-in `crates/crystal-bevy/src/bevy_shell/outdoor_weather_policy.rs` and the bounded
-2D presentation in `outdoor_precipitation.rs`. One saved/synchronized clock
-schedule controls twenty-minute shower windows across map boundaries, with a
-twelve-second fade. Rain adds narrow drops and subtle blue-gray outdoor shade;
-snow uses its own small flake pool. The effects hide in interiors, battles and
-the title surface, and sit below dialogue/menu layers. They change no collision,
-encounters, battle weather, progression RNG, save schema or pack assets.
+The field, camera and fishing share the six-hour regional forecast in
+`crates/crystal-core/src/northstar/weather.rs`. From spring through fall, 12% of
+forecast rolls bring rain, including thunderstorms in spring and summer.
+
+`crates/crystal-bevy/src/bevy_shell/outdoor_weather_policy.rs` schedules one
+90-second local shower per 15 minutes of game time, with 12-second fades.
+The schedule follows the saved or synchronized clock across map boundaries.
+Morning fog brings drizzle only during a shower. On the coast and in the
+preserve, full snow fronts bring steady rain while flurries leave the local
+shower schedule in place. Battle moves can override the outdoor weather.
 
 Four actual Bevy policy tests passed in `.local/weather-policy-v995.log`,
 including Boundary Waters snow exclusion with warm-area rain retained. The

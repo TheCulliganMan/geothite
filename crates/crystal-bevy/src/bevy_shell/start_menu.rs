@@ -3047,7 +3047,18 @@ fn spawn_battle_battler_markers(
             visible_move_battler_row_extractions(move_animation)
         };
     let (move_player_bgp, move_enemy_bgp) = visible_move_battler_bgps(move_animation);
-    let (move_player_art, move_enemy_art) = visible_move_battler_art_overrides(move_animation);
+    let (mut move_player_art, mut move_enemy_art) = visible_move_battler_art_overrides(move_animation);
+    if let Some(faint) = move_animation.filter(|a| a.started && a.move_id == "FAINT_MON")
+        && minnesota_map_active(snapshot)
+    {
+        let art = if faint.player_move { &mut move_player_art } else { &mut move_enemy_art };
+        let tick = if matches!(BattlePortraitTravel::for_scene(snapshot), BattlePortraitTravel::Still) {
+            faint.total_frames
+        } else {
+            faint.frame
+        };
+        *art = VisibleBattlerArtOverride::Falling(tick);
+    }
     let (move_player_species, move_enemy_species) =
         visible_move_battler_species_overrides(move_animation);
     let (move_player_shiny, move_enemy_shiny) =
@@ -3213,6 +3224,11 @@ fn spawn_battle_battler_markers(
             enemy_line_offsets.as_ref(),
         )?;
         let player_id = player_creator::battle_id(rendered_art, asset_root, images, snapshot);
+        if player_id == player_creator::BACK
+            && matches!(BattlePortraitTravel::for_scene(snapshot), BattlePortraitTravel::Northstar)
+        {
+            northstar_battle_motion::pitch(commands, snapshot, rendered_art, images, exit);
+        }
         spawn_battle_trainer_marker(
             commands,
             rendered_art,
@@ -3220,7 +3236,8 @@ fn spawn_battle_battler_markers(
             images,
             player_id,
             Vec3::new(
-                PLAYFIELD_LEFT + TILE_SIZE * 2.0 + exit.x_offset(),
+                PLAYFIELD_LEFT + TILE_SIZE * 2.0
+                    + BattlePortraitTravel::for_scene(snapshot).exit_offset(exit),
                 PLAYFIELD_TOP - TILE_SIZE * 6.0,
                 3.0,
             ),
@@ -3364,7 +3381,8 @@ fn spawn_battle_battler_markers(
                         battle_trainer_portrait(battle, trainer_class)
                     ),
                     Vec3::new(
-                        PLAYFIELD_LEFT + TILE_SIZE * 12.0 + exit.x_offset(),
+                        PLAYFIELD_LEFT + TILE_SIZE * 12.0
+                            + BattlePortraitTravel::for_scene(snapshot).exit_offset(exit),
                         PLAYFIELD_TOP,
                         3.0,
                     ),
@@ -3379,9 +3397,8 @@ fn spawn_battle_battler_markers(
         // Land on the same seven-tile picture slot as the enemy frontpic.
         // Clip only at the viewport edge during entry; the final portrait
         // must include every column and retain the slot's center.
-        let left_column = 20 - frame.min(24) / 3;
-        let columns = (20 - left_column).min(7);
-        if columns > 0 {
+        let left = BattlePortraitTravel::for_scene(snapshot).result_x(frame);
+        if left < 160 {
             spawn_battle_trainer_marker_columns(
                 commands,
                 rendered_art,
@@ -3392,11 +3409,11 @@ fn spawn_battle_battler_markers(
                     battle_trainer_portrait(battle, trainer_class)
                 ),
                 Vec3::new(
-                    PLAYFIELD_LEFT + TILE_SIZE * f32::from(left_column),
+                    PLAYFIELD_LEFT + left as f32 * (TILE_SIZE / SOURCE_TILE_SIZE as f32),
                     PLAYFIELD_TOP,
                     3.0,
                 ),
-                Some(columns),
+                Some(7),
             )?;
         }
     }
@@ -3580,10 +3597,15 @@ fn spawn_battle_trainer_marker_columns(
         .with_context(|| format!("load required battle trainer art {asset_id}"))?;
     let source_scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
     let origin = Vec2::new(top_left.x - PLAYFIELD_LEFT, PLAYFIELD_TOP - top_left.y) / source_scale;
-    if let Some(entity) = spawn_battle_portrait(commands, &frame, origin, top_left.z, columns)
-        && rendered_art.cast_portraits.contains(asset_id)
-    {
-        commands.entity(entity).insert(northstar_cast::Opponent);
+    if let Some(entity) = spawn_battle_portrait(commands, &frame, origin, top_left.z, columns) {
+        if asset_id == player_creator::BACK && let Some(look) = rendered_art.player_portrait_design {
+            commands.entity(entity).insert(northstar_battle_motion::Trainer {
+                look,
+                source: frame.handle,
+            });
+        } else if rendered_art.cast_portraits.contains(asset_id) {
+            commands.entity(entity).insert(northstar_cast::Opponent);
+        }
     }
     Ok(())
 }
@@ -3688,6 +3710,15 @@ fn spawn_battler_marker(
     };
     // The resized raster already contains the bottom-anchored tile placement.
     // Keep the full native slot's transform fixed.
+    if let VisibleBattlerArtOverride::Falling(tick) = art_override {
+        // Replace the paired tile offset and row removal together. The
+        // platform stays fixed while the exposed part of the cel shrinks.
+        northstar_battle_motion::fall(
+            commands, species_id, side, &frame.handle, Vec2::new(anchor_x, anchor_y),
+            native_size, tick,
+        );
+        return Ok(());
+    }
     let position = Vec3::new(
         anchor_x + native_size.x * 0.5,
         anchor_y - native_size.y * 0.5,
@@ -3717,12 +3748,12 @@ fn spawn_battler_marker(
             line_offsets,
             (!bgp_frames.is_empty()).then_some(&bgp_frames),
         );
-        if full_art && let Some(entity) = actor {
-            commands.entity(entity).insert(northstar_battle_motion::Battler::new(
-                species_id,
-                side,
-                &frame.handle,
-            ));
+        if full_art
+            && let Some(entity) = actor
+            && let Some(battler) =
+                northstar_battle_motion::Battler::new(species_id, side, &frame.handle)
+        {
+            commands.entity(entity).insert(battler);
         }
     }
     if base_visible && let Some((colour, alpha)) = overlay {
@@ -6378,11 +6409,10 @@ fn spawn_battle_command_menu(
     if runtime_shell.move_learn_result.is_some() {
         return Ok(());
     }
-    // The opening portraits and wild entrance own the whole scene. The
-    // encounter message is already queued but the printer has not started.
-    if runtime_shell.visible_battle_sliding_intro.is_some()
-        || visible_wild_entrance_animation_active(runtime_shell)
-    {
+    // Minnesota shows live narration during entry. Keep both the prompt
+    // and the command cursor hidden until the animation releases input.
+    let entering = visible_battle_entrance_animation_active(runtime_shell);
+    if entering && (!minnesota_map_active(snapshot) || runtime_shell.battle_messages.is_empty()) {
         return Ok(());
     }
     require_bitmap_font_art(rendered_art, asset_root, images)?;
@@ -6399,7 +6429,7 @@ fn spawn_battle_command_menu(
                 .unwrap_or_else(|| "battle window frame art is unavailable".to_string())
         );
     }
-    if visible_battle_command_animation_active(runtime_shell) {
+    if !entering && visible_battle_command_animation_active(runtime_shell) {
         spawn_battle_narration_window(commands, snapshot, battle, rendered_art, asset_root, images);
         for (index, line) in runtime_shell.battle_retained_text.iter().enumerate() {
             let (x, y) = battle_hud_tile_origin(1.0, 14.0 + index as f32 * 2.0);
@@ -6450,7 +6480,8 @@ fn spawn_battle_command_menu(
                 3.8,
             );
         }
-        if visible_battle_message_is_complete(runtime_shell, message)
+        if !entering
+            && visible_battle_message_is_complete(runtime_shell, message)
             && visible_vblank_counter_bit4(runtime_shell)
         {
             let (x, y) = battle_hud_tile_origin(18.0, 16.0);
@@ -6915,6 +6946,21 @@ fn send_out_poof_center(side: crate::core::battle::turn::BattleSide) -> Vec2 {
     oam - Vec2::new(8.0, 16.0)
 }
 
+// Land the ball at the center of the full ring, clear of either text panel.
+fn classic_send_out_center(side: crate::core::battle::turn::BattleSide) -> Vec2 {
+    use crate::core::battle::turn::BattleSide;
+
+    let mut center = send_out_poof_center(side);
+    let bottom_tile = match side {
+        BattleSide::Player => BATTLE_TEXT_BOX_TOP_TILE,
+        BattleSide::Enemy => 7.0,
+    };
+    center.y = center
+        .y
+        .min(bottom_tile * SOURCE_TILE_SIZE as f32 - SEND_OUT_POOF_SIZE * 0.5);
+    center
+}
+
 fn spawn_visible_send_out_poof(
     commands: &mut Commands,
     snapshot: &RuntimeShellSnapshot,
@@ -6933,16 +6979,7 @@ fn spawn_visible_send_out_poof(
     let ball = capture_art::send_out_ball(snapshot, animation.side);
     let frames = battle_send_out_poof_frames(rendered_art, asset_root, images, ball)?;
     let frame = &frames[frame_index];
-    let mut center = send_out_poof_center(animation.side);
-    // Reserve the entire expanding ring from the first frame. The opponent
-    // stands above the player's name and the player above the text box.
-    let bottom_tile = match animation.side {
-        crate::core::battle::turn::BattleSide::Player => BATTLE_TEXT_BOX_TOP_TILE,
-        crate::core::battle::turn::BattleSide::Enemy => 7.0,
-    };
-    center.y = center
-        .y
-        .min(bottom_tile * SOURCE_TILE_SIZE as f32 - frame.size.y * 0.5);
+    let center = classic_send_out_center(animation.side);
     let source_scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
     let x = PLAYFIELD_LEFT + center.x * source_scale;
     let y = PLAYFIELD_TOP - center.y * source_scale;

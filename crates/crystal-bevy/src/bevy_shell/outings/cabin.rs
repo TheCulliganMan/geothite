@@ -4,14 +4,17 @@ mod invitation;
 mod pieces;
 mod screens;
 mod social;
+mod trophies;
 mod workshop;
+pub(super) use trophies::Trophies;
 
 use anyhow::Result;
 use crystal_core::input::GameButton;
 use crystal_core::northstar::{Cabin as Home, Furniture, day};
 use crystal_core::state::GameState;
 
-use super::{Action, BevyRuntimeShell, Canvas, Page, Visit, cycle, notice};
+use super::daybook::Shortcut;
+use super::{Action, BevyRuntimeShell, Canvas, Destination, Page, Visit, cycle, notice};
 use invitation::VisitCard;
 use workshop::{GOODS, ROOMS, SITES};
 
@@ -30,6 +33,7 @@ enum Mode {
     Read,
     Notes,
     Friends,
+    Forget,
     Thank,
 }
 
@@ -91,6 +95,7 @@ pub(super) struct Cabin {
     cursor: Tile,
     moving: Option<usize>,
     held: Option<Furniture>,
+    placement_error: Option<&'static str>,
     selection: usize,
     kind: usize,
     wall: u8,
@@ -105,6 +110,14 @@ pub(super) struct Cabin {
 }
 
 impl Cabin {
+    pub(super) fn home_name(home: &Home) -> &'static str {
+        SITES[home.plot as usize].0
+    }
+
+    pub(super) fn visits(&mut self) {
+        self.friends();
+    }
+
     pub(super) fn new(shell: &mut BevyRuntimeShell, _visit: &mut Visit) -> Self {
         let state = shell.shell.session_mut().state_mut();
         workshop::award(state);
@@ -124,6 +137,7 @@ impl Cabin {
             cursor: DOOR,
             moving: None,
             held: None,
+            placement_error: None,
             selection: 0,
             kind: 0,
             wall: 0,
@@ -196,6 +210,7 @@ impl Cabin {
     }
 
     fn move_to(&mut self, state: &GameState, dir: u8) -> Action {
+        let turning = self.dir != dir;
         self.dir = dir;
         let rooms = self.home(state).rooms;
         if self.player.y == 3 && rooms > 1 && matches!((self.player.x, dir), (0, 2) | (8, 3)) {
@@ -207,6 +222,10 @@ impl Cabin {
             && next.piece(self.home(state), self.room).is_none()
         {
             if let Some(pet) = self.pets.iter_mut().find(|pet| pet.at == next) {
+                // Turn to greet a partner. A second step still lets you pass.
+                if turning {
+                    return Action::Stay;
+                }
                 pet.from = pet.at;
                 pet.at = self.player;
                 pet.facing = dir ^ 1;
@@ -219,13 +238,17 @@ impl Cabin {
         Action::Stay
     }
 
-    fn inspect(&mut self, state: &mut GameState, v: &Visit) -> Action {
+    fn inspect(&mut self, state: &mut GameState, v: &mut Visit) -> Action {
         let Some(tile) = self.player.offset(self.dir) else {
             return notice(ROOMS[self.room as usize], "START OPENS THE DESK");
         };
         if let Some(pet) = self.pets.iter().find(|pet| pet.at == tile)
             && let Some(mon) = &state.storage.party.pokemon[pet.slot]
         {
+            if self.guest.is_none() {
+                v.partner = pet.slot;
+                return Action::Go(Destination::Partners);
+            }
             return notice(
                 mon.nickname.clone(),
                 match pet.facing {
@@ -241,6 +264,16 @@ impl Cabin {
         };
         let kind = home.floor[i].kind;
         let (name, _, hint) = GOODS[kind as usize];
+        if self.guest.is_none() {
+            match kind {
+                4 | 16..=23 => return Action::Shortcut(Shortcut::Trophies),
+                9 => return Action::Go(Destination::Forecast),
+                10 => return Action::Shortcut(Shortcut::Album),
+                11 => return Action::Shortcut(Shortcut::Cook),
+                13 => return Action::Shortcut(Shortcut::Log),
+                _ => {}
+            }
+        }
         let log = &state.northstar;
         let note = match kind {
             0 if self.guest.is_some() => "THE QUILT IS HANDMADE".into(),
@@ -300,12 +333,22 @@ impl Cabin {
         notice(name, note)
     }
 
-    fn edit(&mut self) -> Action {
+    fn edit(&mut self, state: &mut GameState) -> Action {
+        workshop::award(state);
         self.mode = Mode::Edit;
         self.held = None;
+        self.placement_error = None;
         self.moving = None;
         self.cursor = self.player;
         Action::Stay
+    }
+
+    fn preview(&self) -> Option<Furniture> {
+        self.held.map(|item| Furniture {
+            x: self.cursor.x,
+            y: self.cursor.y,
+            ..item
+        })
     }
 
     fn decorate(&mut self, state: &mut GameState, b: GameButton) -> Action {
@@ -353,23 +396,17 @@ impl Cabin {
                 }
                 B if self.held.take().is_some() => self.moving = None,
                 B => self.arrive(state, self.room),
-                A if self.held.is_some() => {
-                    let item = Furniture {
-                        x: self.cursor.x,
-                        y: self.cursor.y,
-                        ..self.held.expect("holding furniture")
-                    };
-                    if let Err(reason) =
-                        workshop::install(home, &mut state.money, item, self.moving)
-                    {
-                        return notice(reason, "MOVE OR B TO CANCEL");
-                    }
-                    self.held = None;
-                    self.moving = None;
-                    return Action::Cue("SFX_POKEBALLS_PLACED_ON_TABLE");
-                }
                 A => {
-                    if let Some(i) = self.cursor.piece(home, self.room) {
+                    if let Some(item) = self.preview() {
+                        if let Err(reason) =
+                            workshop::install(home, &mut state.money, item, self.moving)
+                        {
+                            return notice(reason, "MOVE OR B TO CANCEL");
+                        }
+                        self.held = None;
+                        self.moving = None;
+                        return Action::Cue("SFX_POKEBALLS_PLACED_ON_TABLE");
+                    } else if let Some(i) = self.cursor.piece(home, self.room) {
                         self.moving = Some(i);
                         self.held = Some(home.floor[i]);
                     } else {
@@ -441,9 +478,9 @@ impl Cabin {
                 Up | Left => self.selection = cycle(self.selection, DESK.len(), true),
                 Right | Down => self.selection = cycle(self.selection, DESK.len(), false),
                 B | Start => self.mode = Mode::Walk,
-                Select => return self.edit(),
+                Select => return self.edit(state),
                 A => match self.selection {
-                    0 => return self.edit(),
+                    0 => return self.edit(state),
                     1 => {
                         self.mode = Mode::Finish;
                         self.wall = home.walls[r];
@@ -528,7 +565,7 @@ pub(super) fn tour(shell: &BevyRuntimeShell, visit: &mut Visit) -> Vec<Vec<u8>> 
                 ui.move_to(&mut state, direction(key));
             }
             if i == 68 {
-                ui.edit();
+                ui.edit(&mut state);
             }
             let mut canvas = Canvas::new(true);
             ui.screen(&mut canvas, &state, visit);
@@ -588,7 +625,7 @@ impl Page for Cabin {
                     self.arrive(state, (self.room + 1) % self.home(state).rooms);
                     Action::Stay
                 }
-                Select => self.edit(),
+                Select => self.edit(state),
                 Start => {
                     self.mode = Mode::Desk;
                     self.selection = 0;
@@ -603,9 +640,24 @@ impl Page for Cabin {
             Mode::Porch | Mode::Desk | Mode::AddRoom | Mode::Finish | Mode::Deed => {
                 self.host(state, button)
             }
-            Mode::Edit | Mode::Catalog | Mode::Price => self.decorate(state, button),
+            Mode::Edit | Mode::Catalog | Mode::Price => {
+                let result = self.decorate(state, button);
+                // Run the full walkway check on cursor changes, never on
+                // animation frames. Committing still rechecks the live plan.
+                self.placement_error = self.preview().and_then(|item| {
+                    workshop::placement(&state.northstar.cabin, state.money, item, self.moving)
+                        .err()
+                });
+                result
+            }
             _ => self.social(state, button),
         };
+        if visit.reduced || visit.text {
+            self.stride = 0;
+            for pet in &mut self.pets {
+                pet.stride = 0;
+            }
+        }
         Ok(action)
     }
 
@@ -619,15 +671,9 @@ impl Page for Cabin {
         visit: &mut Visit,
         ticks: usize,
     ) -> Result<Action> {
-        if self.mode == Mode::Walk {
-            self.stride = if visit.reduced {
-                0
-            } else {
-                self.stride.saturating_sub(ticks as u8)
-            };
-            if !visit.reduced {
-                self.advance_pets(shell.shell.session().state(), ticks as u8);
-            }
+        if self.mode == Mode::Walk && !visit.reduced && !visit.text {
+            self.stride = self.stride.saturating_sub(ticks as u8);
+            self.advance_pets(shell.shell.session().state(), ticks as u8);
         }
         Ok(Action::Stay)
     }

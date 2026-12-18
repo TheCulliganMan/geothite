@@ -118,7 +118,16 @@ impl Cabin {
                         c.header(room, &format!("AT {}", card.host));
                         c.footer("A USE START NOTE B LEAVE");
                     } else {
-                        c.header(room, SITES[home.plot as usize].0);
+                        let facing = self.player.offset(self.dir);
+                        let focus = facing.and_then(|tile| {
+                            if let Some(pet) = self.pets.iter().find(|pet| pet.at == tile) {
+                                let mon = state.storage.party.pokemon[pet.slot].as_ref()?;
+                                return Some(mon.nickname.as_str());
+                            }
+                            let piece = tile.piece(home, self.room)?;
+                            Some(GOODS[home.floor[piece].kind as usize].0)
+                        });
+                        c.header(room, focus.unwrap_or(SITES[home.plot as usize].0));
                         c.footer("A USE SEL EDIT START DESK");
                     }
                     if c.0.pixels.is_empty() {
@@ -150,7 +159,13 @@ impl Cabin {
                         title,
                         &format!("{} {},{}", angle, self.cursor.x + 1, self.cursor.y + 1),
                     );
-                    c.footer(if self.held.is_some() {
+                    if let Some(reason) = self.placement_error {
+                        c.frame(5, 18, 150, 15, RED, NIGHT);
+                        c.center(22, reason, RED);
+                    }
+                    c.footer(if self.placement_error.is_some() {
+                        "MOVE PIECE       B CANCEL"
+                    } else if self.held.is_some() {
                         "A SET  SEL TURN  B CANCEL"
                     } else if piece.is_some() {
                         "A MOVE SEL TURN START BOX"

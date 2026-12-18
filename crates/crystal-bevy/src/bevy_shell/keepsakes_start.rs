@@ -1,5 +1,6 @@
 //! Northstar pause screen, drawn from the same active options and snapshot as Start.
 use anyhow::{Context, Result, ensure};
+use crystal_core::northstar::weather::Sky;
 use crystal_core::player_appearance::PlayerAppearance;
 use crystal_core::world::encounters::TimeOfDay;
 
@@ -7,7 +8,7 @@ use super::super::super::northstar_journal::{Entry, Section};
 use super::super::super::northstar_lcd::{CINNAMON, CREAM, GOLD, Ink, LAKE, MINT, NIGHT, Screen};
 use super::super::super::{
     OptionsMenuItem, PLAYER_GENDER_FEMALE, StartMenuOption, keepsakes_illustrations,
-    minnesota_atlas_routes, northstar_gear, northstar_postcard, option_value_for_item,
+    minnesota_atlas_routes, northstar_gear, northstar_postcard, option_value_for_item, outings,
     party_status_token, town_map_label_lines, visible_pokedex_counts,
     visible_pokegear_player_landmark, wrap_scene_dialog_line,
 };
@@ -308,9 +309,11 @@ fn preview(
         }
         StartMenuOption::Pokemon => party(lcd, s),
         StartMenuOption::Outings => {
-            lcd.text(4, 81, "CAMP  CAMERA", GOLD)?;
-            lcd.text(4, 93, "FISH  CABIN", CREAM)?;
-            lcd.text(4, 105, "AND MORE...", MINT)
+            let state = shell.shell.session().state();
+            let sky = Sky::at(&state.time, shell.shell.current_map_name());
+            lcd.text(4, 81, sky.region.name(), GOLD)?;
+            lcd.text(4, 93, sky.weather.name(), CREAM)?;
+            lcd.text(4, 105, outings::reminder(state), MINT)
         }
         StartMenuOption::Pack => {
             let items: u32 = s

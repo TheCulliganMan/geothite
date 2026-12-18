@@ -16,16 +16,16 @@ pub(super) const GOODS: [(&str, u32, &str); 24] = [
     ("READING CHAIR", 260, "SIT WITH YOUR TEAM"),
     ("OAK TABLE", 360, "A PLACE FOR TEA"),
     ("LANTERN", 150, "SWITCH THE LIGHTS"),
-    ("BIRCH SHELF", 420, "YOUR FIELD RECORDS"),
+    ("BIRCH SHELF", 420, "BROWSE TROPHIES"),
     ("STONE HEARTH", 850, "GLOWING EMBERS"),
     ("RADIO", 475, "HEAR THE STATION"),
     ("WALL CLOCK", 190, "CHECK LOCAL TIME"),
     ("CABIN ARCADE", 1250, "CHECK YOUR BEST"),
-    ("TELESCOPE", 500, "WEATHER STATION"),
-    ("PORTRAIT STAND", 260, "YOUR LATEST SHOT"),
-    ("TINY OVEN", 600, "RECIPE LOG"),
+    ("TELESCOPE", 500, "24 HOUR FORECAST"),
+    ("PORTRAIT STAND", 260, "OPEN YOUR ALBUM"),
+    ("TINY OVEN", 600, "COOK A TEAM MEAL"),
     ("POTTED FERN", 135, "NORTHWOODS GREEN"),
-    ("MODEL CANOE", 310, "CHECK YOUR CATCHES"),
+    ("MODEL CANOE", 310, "OPEN THE CATCH LOG"),
     ("BALL CUSHION", 180, "A SOFT LANDING"),
     ("SAILBOAT", 250, "A CANVAS SAIL"),
     ("CHAMPION CUP", 0, "ENTER HALL OF FAME"),
@@ -38,26 +38,34 @@ pub(super) const GOODS: [(&str, u32, &str); 24] = [
     ("NURSERY BELL", 0, "HATCH A NURSERY EGG"),
 ];
 
+/// The display case and the workshop use the same milestones. A trainer
+/// can meet a goal long before buying a home.
+pub(super) fn milestones(state: &GameState) -> [(u32, u32); 8] {
+    let log = &state.northstar;
+    let champion = state.hall_of_fame.count > 0 || !state.hall_of_fame.entries.is_empty();
+    let hatched = log
+        .families
+        .iter()
+        .any(|f| matches!(f.nest, Nest::Hatched { .. }));
+    [
+        (u32::from(champion), 1),
+        (log.frontier.medals() as u32, 6),
+        (u32::from(log.fishing.medals[2]), 1),
+        (log.arcade.stamps.count_ones(), 6),
+        (log.challenges.count_ones(), 8),
+        (log.recipes.count_ones(), 4),
+        (log.festival_stamps.count_ones(), 4),
+        (u32::from(hatched), 1),
+    ]
+}
+
 pub(super) fn award(state: &mut GameState) {
-    let log = &mut state.northstar;
-    if !log.cabin.owned {
+    if !state.northstar.cabin.owned {
         return;
     }
-    let awards = [
-        state.hall_of_fame.count > 0 || !state.hall_of_fame.entries.is_empty(),
-        log.frontier.medals() == 6,
-        log.fishing.medals[2] > 0,
-        log.arcade.stamps == 63,
-        log.challenges.count_ones() >= 8,
-        log.recipes.count_ones() >= 4,
-        log.festival_stamps.count_ones() >= 4,
-        log.families
-            .iter()
-            .any(|f| matches!(f.nest, Nest::Hatched { .. })),
-    ];
-    for (i, earned) in awards.into_iter().enumerate() {
-        if earned {
-            log.cabin.goods[16 + i] = 1;
+    for (i, (progress, goal)) in milestones(state).into_iter().enumerate() {
+        if progress >= goal {
+            state.northstar.cabin.goods[16 + i] = 1;
         }
     }
 }
@@ -99,6 +107,18 @@ pub(super) fn install(
     item: Furniture,
     from: Option<usize>,
 ) -> Result<(), &'static str> {
+    let (plan, price) = placement(home, *money, item, from)?;
+    *money -= price;
+    *home = plan;
+    Ok(())
+}
+
+pub(super) fn placement(
+    home: &Cabin,
+    money: u32,
+    item: Furniture,
+    from: Option<usize>,
+) -> Result<(Cabin, u32), &'static str> {
     let mut plan = home.clone();
     if let Some(i) = from {
         if i >= plan.floor.len() {
@@ -115,7 +135,7 @@ pub(super) fn install(
     } else {
         0
     };
-    if *money < price {
+    if money < price {
         return Err("NOT ENOUGH MONEY");
     }
     if Cabin::doorway(item.x, item.y) {
@@ -129,9 +149,7 @@ pub(super) fn install(
     }
     plan.floor.push(item);
     plan.validate().map_err(|_| "KEEP A CLEAR PATH")?;
-    *money -= price;
-    *home = plan;
-    Ok(())
+    Ok((plan, price))
 }
 
 #[cfg(test)]

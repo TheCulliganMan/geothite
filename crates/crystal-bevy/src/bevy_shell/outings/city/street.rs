@@ -1,9 +1,12 @@
+use crystal_core::northstar::weather::{Region, Sky};
+use crystal_core::state::GameState;
+
 use super::super::canvas::{
     Canvas, GOLD, MINT, NAVY, NIGHT, PAPER, RED, SEA, SKY, WHITE, mix, wave,
 };
 use super::super::{Visit, scenery};
-use super::districts::PLACES;
-use crystal_core::northstar::weather::{Region, Sky};
+use super::districts::{PLACES, shift};
+use super::{market, stage};
 
 const COLORS: [[u8; 3]; 8] = [
     [192, 69, 68],
@@ -52,10 +55,12 @@ pub(super) fn panorama(
     sky: Sky,
     i: usize,
     door: usize,
-    shift: usize,
-    show: bool,
+    state: &GameState,
 ) {
     let t = v.time();
+    let shift = shift(sky.hour);
+    let show = stage::live(state, i);
+    let sold = market::sold(state, i);
     scenery::shore(c, sky, t);
     let night = sky.night();
     let masonry = if night { [58, 53, 80] } else { [154, 102, 87] };
@@ -109,15 +114,9 @@ pub(super) fn panorama(
             c.rect(xx - 1, y + 12, 11, 1, PAPER);
         }
         c.rect(x + 4, 57, 30, 17, NIGHT);
-        if shift != 0 || j == 0 {
+        if !(j == 0 && shift == 5 || j == 1 && sold) {
             for k in 0..3 {
-                c.rect(
-                    x + 6 + 10 * k,
-                    59,
-                    7,
-                    9,
-                    if j == 0 && shift == 5 { SEA } else { window },
-                );
+                c.rect(x + 6 + 10 * k, 59, 7, 9, window);
                 c.rect(x + 6 + 10 * k, 60, 2, 4, if night { PAPER } else { SKY });
             }
             c.rect(x + 15, 61, 9, 13, roof);
@@ -182,31 +181,117 @@ pub(super) fn panorama(
         citizen(c, x, 86 + (j % 3) * 3, i + j as usize + 2, time);
     }
     scenery::air(c, sky, t);
-    let x = 20 + 40 * door as i32;
-    let y = 39 - wave(t, 19, 2);
-    c.frame(x - 7, y - 8, 15, 12, GOLD, NIGHT);
-    c.star(x, y - 3, 3, GOLD);
-    for j in 0..5 {
-        c.rect(x - 4 + j, y + 4 + j, 9 - 2 * j, 1, GOLD);
+    let recipient = state
+        .northstar
+        .mail_route
+        .is_some_and(|(_, to)| usize::from(to) == i);
+    for j in 0..4 {
+        let x = 20 + 40 * j;
+        let active = j as usize == door;
+        let y = if active { 37 - wave(t, 19, 2) } else { 40 };
+        let edge = if active { GOLD } else { SEA };
+        c.frame(x - 8, y - 7, 17, 14, edge, NIGHT);
+        if active {
+            for k in 0..5 {
+                c.rect(x - 4 + k, y + 7 + k, 9 - 2 * k, 1, GOLD);
+            }
+        }
+        match j {
+            0 => {
+                let ink = if shift == 5 { SEA } else { PAPER };
+                c.frame(x + 1, y - 2, 5, 5, ink, NIGHT);
+                c.rect(x - 5, y - 2, 8, 5, ink);
+                c.rect(x - 4, y - 2, 6, 1, [154, 79, 67]);
+                c.rect(x - 6, y + 3, 11, 1, ink);
+                if shift != 5 {
+                    c.dot(x - 3, y - 4, SKY);
+                    c.dot(x, y - 5, SKY);
+                }
+            }
+            1 => {
+                let ink = if sold { SEA } else { MINT };
+                c.frame(x - 3, y - 5, 7, 6, ink, NIGHT);
+                c.rect(x - 5, y - 2, 11, 6, ink);
+                c.rect(x - 4, y, 9, 1, NAVY);
+                c.rect(x - 4, y + 2, 9, 1, NAVY);
+            }
+            2 => {
+                c.rect(x - 5, y - 3, 11, 7, if recipient { GOLD } else { PAPER });
+                c.line(x - 5, y - 3, x, y + 1, SEA);
+                c.line(x + 5, y - 3, x, y + 1, SEA);
+                if recipient {
+                    c.star(x + 5, y - 4, 2, RED);
+                }
+            }
+            _ => c.star(x, y, 5, if show { GOLD } else { SKY }),
+        }
     }
 }
 
-pub(super) fn plate(c: &mut Canvas, i: usize) {
+pub(super) fn plate(c: &mut Canvas, i: usize, t: i32) {
     c.oval(80, 84, 27, 9, NIGHT);
     c.oval(80, 82, 26, 9, SKY);
     c.oval(80, 81, 24, 8, PAPER);
-    for j in 0..4 {
-        let x = 65 + 10 * j;
-        let y = 80 + (i as i32 + 3 * j) % 4;
-        c.oval(x, y, 5, 4, [150, 65, 42]);
-        c.oval(x, y - 2, 5, 3, GOLD);
-        c.rect(x - 3, y - 3, 3, 1, PAPER);
-        c.oval(
-            x + 1,
-            y - 3,
-            2,
-            1,
-            if i % 3 == 0 { RED } else { [89, 152, 89] },
-        );
+    let crust = [150, 65, 42];
+    let leaf = [67, 141, 81];
+    match i {
+        // Orchard bowl, market pot, harbor stew and portage oats.
+        1 | 4 | 10 | 12 => {
+            let broth = match i {
+                1 => RED,
+                4 => [186, 108, 56],
+                10 => [229, 141, 63],
+                _ => [215, 175, 129],
+            };
+            c.oval(80, 80, 20, 8, SEA);
+            c.oval(80, 77, 21, 7, PAPER);
+            c.oval(80, 77, 19, 5, broth);
+            for j in 0..5 {
+                let x = 68 + 6 * j;
+                let y = 76 + (i as i32 + j * 2) % 3;
+                c.oval(x, y, 2, 1, if j % 2 == 0 { GOLD } else { leaf });
+            }
+            c.line(92, 76, 104, 68, NIGHT);
+            c.line(92, 75, 104, 67, SKY);
+        }
+        // Stacked bluff cakes, griddle cakes and reed cakes.
+        0 | 5 | 7 => {
+            for layer in 0..3 {
+                let y = 83 - 4 * layer;
+                c.oval(80, y + 1, 15, 5, crust);
+                c.oval(80, y, 15, 4, GOLD);
+            }
+            c.rect(77, 73, 6, 3, PAPER);
+            c.oval(67, 82, 2, 2, RED);
+            c.oval(70, 84, 2, 2, RED);
+        }
+        // Toast, roast, pie, bars and loaves.
+        3 | 9 | 13 | 16 | 18 => {
+            for j in 0..3 {
+                let x = 64 + 10 * j;
+                let y = 77 - (j % 2) * 3;
+                c.frame(x, y, 13, 11, crust, GOLD);
+                c.rect(x + 2, y + 2, 9, 2, if i == 13 { RED } else { PAPER });
+                c.line(x + 3, y + 5, x + 8, y + 7, crust);
+            }
+        }
+        _ => {
+            for j in 0..4 {
+                let x = 65 + 10 * j;
+                let y = 80 + (i as i32 + 3 * j) % 4;
+                c.oval(x, y, 5, 4, crust);
+                c.oval(x, y - 2, 5, 3, GOLD);
+                c.rect(x - 3, y - 3, 3, 1, PAPER);
+                c.oval(x + 1, y - 3, 2, 1, if i % 3 == 0 { RED } else { leaf });
+            }
+        }
+    }
+    if !matches!(i, 1 | 15 | 16) {
+        for j in 0..3 {
+            let x = 70 + j * 9 + wave(t + j * 12, 24, 3);
+            let y = 68 - wave(t + j * 8, 22, 3);
+            c.line(x, y + 2, x + 2, y, SKY);
+            c.dot(x + 1, y - 1, SKY);
+        }
     }
 }

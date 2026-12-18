@@ -3,6 +3,7 @@
 //! both effects on the exact same frame. No new battle clock or sound queue.
 use crystal_runtime::RuntimeShellSnapshot;
 
+use super::choreography::Cel;
 use super::{VisibleMoveAnimation, gesture, hit_age};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -93,14 +94,32 @@ impl Impact {
         if age > 11 || animation.frame.saturating_add(1) >= animation.total_frames {
             return None;
         }
-        let data = snapshot
-            .moves
-            .iter()
-            .find(|m| m.move_id == animation.move_id)?;
+        Self::for_move(snapshot, &animation.move_id, age as u8)
+    }
+
+    pub(super) fn for_move(
+        snapshot: &RuntimeShellSnapshot,
+        move_id: &str,
+        age: u8,
+    ) -> Option<Self> {
+        let data = snapshot.moves.iter().find(|m| m.move_id == move_id)?;
         Some(Self {
-            age: age as u8,
+            age,
             element: Element::from_type(&data.move_type),
             strong: data.power >= 80,
         })
+    }
+
+    pub(super) fn reaction(self) -> Cel {
+        match self.age {
+            0 => Cel::Brace,
+            2 if self.element == Element::Electric => Cel::Alert,
+            1..=5 if self.element == Element::Ice => Cel::Brace,
+            1..=5 => Cel::Flinch,
+            6..=7 if self.strong => Cel::Flinch,
+            6..=8 => Cel::Recover,
+            9..=10 => Cel::Relax,
+            _ => Cel::Rest,
+        }
     }
 }

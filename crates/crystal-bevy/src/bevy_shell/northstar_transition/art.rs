@@ -1,13 +1,14 @@
 //! Pixel drawing, entrance mattes and the shared eight-point reveal.
 
-use super::{duel, landscape};
+use super::duel::Intro;
+use super::{landscape, lift_bridge, moonrise};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Style {
     Aurora,
     Beacon,
     Geode,
-    Duel,
+    Duel(Intro),
     Eclipse,
 }
 
@@ -37,6 +38,13 @@ impl Canvas {
         if x >= 0 && y >= 0 && x < self.width && y < self.height {
             self.pixels[(y * self.width + x) as usize] = color(ink);
         }
+    }
+
+    pub(super) fn sample(&self, x: i32, y: i32) -> u32 {
+        let x = x.clamp(0, self.width - 1);
+        let y = y.clamp(0, self.height - 1);
+        let [r, g, b, _] = self.pixels[(y * self.width + x) as usize];
+        u32::from_be_bytes([0, r, g, b])
     }
 
     pub(super) fn disc(&mut self, x: i32, y: i32, radius: i32, ink: u32) {
@@ -79,13 +87,13 @@ pub(super) fn paint(
         width / 2,
         height / 2
             - match style {
-                Style::Duel | Style::Geode => 0,
+                Style::Duel(_) | Style::Geode => 0,
                 Style::Beacon => 21,
                 Style::Aurora | Style::Eclipse => 15,
             },
     );
-    if style == Style::Duel {
-        duel::draw(&mut canvas, t);
+    if let Style::Duel(intro) = style {
+        intro.draw(&mut canvas, t);
     } else {
         landscape::draw(&mut canvas, style, center, t);
         north_star(&mut canvas, center, t);
@@ -161,16 +169,15 @@ fn north_star(canvas: &mut Canvas, (cx, cy): (i32, i32), t: f32) {
 fn enter(canvas: &mut Canvas, style: Style, t: f32) {
     let (w, h) = (canvas.width, canvas.height);
     let (cx, cy) = (w / 2, h / 2);
-    let rim = match style {
-        Style::Aurora => 0x66ffca,
-        Style::Geode => 0xf294ff,
-        Style::Beacon => 0x57e3ff,
-        Style::Eclipse | Style::Duel => 0xffae48,
-    };
-    let reach = match style {
-        Style::Duel => cx + cy * 2 / 3,
-        Style::Eclipse => (cx * cx + cy * cy).isqrt(),
-        _ => h,
+    let (reach, rim) = match style {
+        Style::Aurora => (h, 0x66ffca),
+        Style::Geode => (h, 0xf294ff),
+        Style::Beacon => (h, 0x57e3ff),
+        Style::Eclipse => ((cx * cx + cy * cy).isqrt(), 0xffae48),
+        Style::Duel(Intro::Compass) => (cx + cy * 2 / 3, 0xffae48),
+        Style::Duel(Intro::Faceoff) => (w, 0x57cbff),
+        Style::Duel(Intro::LiftBridge) => (h, 0xff865d),
+        Style::Duel(Intro::Moonrise) => (cy + moonrise::WATERLINE, 0x7cffe2),
     };
     let edge = (t * (reach + 40) as f32) as i32 - 20;
     for x in 0..w {
@@ -179,6 +186,10 @@ fn enter(canvas: &mut Canvas, style: Style, t: f32) {
             Style::Aurora => ((x as f32 * 0.071 + t * 3.0).sin() * 9.0) as i32 + (x / 3 * 11) % 4,
             Style::Beacon => ((x as f32 * 0.067 - t * 6.0).cos() * 11.0) as i32,
             Style::Geode => (x % 18 - 9).abs() * 3 - 14,
+            Style::Duel(Intro::Moonrise) => ((dx as f32 * 0.09 + t * 5.0).sin() * 5.0) as i32,
+            Style::Duel(Intro::LiftBridge) => {
+                (16 - (dx.abs() - lift_bridge::TOWER_OFFSET).abs()).max(0)
+            }
             _ => 0,
         };
         for y in 0..h {
@@ -186,7 +197,12 @@ fn enter(canvas: &mut Canvas, style: Style, t: f32) {
             let distance = match style {
                 Style::Aurora | Style::Beacon => h - y + crest,
                 Style::Geode => h - 2 * dy.abs() + crest,
-                Style::Duel => reach - (dx + dy * 2 / 3).abs() + (y / 4 * 13) % 6,
+                Style::Duel(Intro::Compass) => {
+                    reach - (dx + dy * 2 / 3).abs() + (y / 4 * 13) % 6
+                }
+                Style::Duel(Intro::Faceoff) => x + dy.abs() * 14 / h + (y / 3 * 7) % 4,
+                Style::Duel(Intro::LiftBridge) => h - y - crest,
+                Style::Duel(Intro::Moonrise) => (dy - moonrise::WATERLINE).abs() + crest,
                 Style::Eclipse => (dx * dx + dy * dy).isqrt(),
             };
             let pixel = &mut canvas.pixels[(y * w + x) as usize];
@@ -223,20 +239,18 @@ fn open(canvas: &mut Canvas, (cx, cy): (i32, i32), t: f32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Style, paint};
+    use super::{Intro, Style, paint};
 
-    const STYLES: [Style; 5] = [
-        Style::Aurora,
-        Style::Beacon,
-        Style::Geode,
-        Style::Duel,
-        Style::Eclipse,
-    ];
+    fn styles() -> impl Iterator<Item = Style> {
+        [Style::Aurora, Style::Beacon, Style::Geode, Style::Eclipse]
+            .into_iter()
+            .chain(Intro::ALL.map(Style::Duel))
+    }
 
     #[test]
     fn every_wipe_starts_clear_covers_the_switch_and_reveals_the_battle() {
         for (width, height) in [(160, 144), (256, 144), (144, 312), (344, 144)] {
-            for style in STYLES {
+            for style in styles() {
                 let coverage = |t, reveal| {
                     paint(width, height, style, t, reveal, false)
                         .as_chunks::<4>()
@@ -260,7 +274,7 @@ mod tests {
 
     #[test]
     fn reduced_motion_only_changes_opacity() {
-        for style in STYLES {
+        for style in styles() {
             let still = paint(160, 144, style, 0.5, 0.0, true);
             assert_eq!(still, paint(160, 144, style, 1.0, 0.0, true));
             for (t, reveal) in [(0.15, 0.0), (1.0, 0.5)] {

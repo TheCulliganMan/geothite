@@ -5504,6 +5504,9 @@ fn settle_visible_overworld_arrival(
     runtime_shell: &mut BevyRuntimeShell,
     reason: &str,
 ) -> Result<()> {
+    if reason != "map_connection" {
+        runtime_shell.party_crossing = None;
+    }
     if reason == "new_game" {
         runtime_shell.shell.set_game_timer_counting(true)?;
     }

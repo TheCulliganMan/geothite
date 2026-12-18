@@ -1,7 +1,27 @@
+use crystal_core::state::GameState;
+
 use super::super::canvas::{Canvas, GOLD, MINT, NIGHT, PAPER, RED, SKY, mix, wave};
 use super::super::{Visit, scenery};
 use super::habits::{Habit, signature, temperament};
-use crystal_core::state::GameState;
+
+// Two rows of teammates fit between the water and the campfire. Keep the
+// back row and tent on boards instead of standing knee-deep in the lake.
+fn landing(c: &mut Canvas) {
+    c.rect(4, 77, 119, 19, NIGHT);
+    for i in 0..4 {
+        let y = 78 + i * 4;
+        c.rect(5, y, 117, 3, [134, 77, 60]);
+        c.rect(5, y, 117, 1, [203, 138, 84]);
+        for x in [8, 45, 83, 119] {
+            c.dot(x, y + 1, NIGHT);
+        }
+    }
+    for x in [6, 82, 122] {
+        c.rect(x - 2, 72, 5, 9, NIGHT);
+        c.rect(x - 1, 73, 3, 8, [134, 77, 60]);
+        c.oval(x, 72, 2, 1, GOLD);
+    }
+}
 
 fn tent(c: &mut Canvas, x: i32, y: i32) {
     c.oval(x, y, 25, 4, NIGHT);
@@ -51,12 +71,13 @@ pub(super) fn fire(c: &mut Canvas, x: i32, y: i32, t: i32, boost: bool) {
 pub(super) fn draw(c: &mut Canvas, state: &GameState, v: &Visit) {
     let t = v.time();
     scenery::shore(c, v.sky, t);
+    landing(c);
     tent(c, 30, 83);
     let crew = &state.storage.party.pokemon;
     let warmth = crew
         .iter()
         .flatten()
-        .any(|p| !p.is_egg && signature(&p.species.id).0 == Habit::Heat);
+        .any(|p| !p.is_egg && p.hp > 0 && signature(&p.species.id).0 == Habit::Heat);
     let lit = warmth || !v.sky.weather.wet();
     if lit {
         fire(c, 80, 100, t, warmth);
@@ -67,12 +88,13 @@ pub(super) fn draw(c: &mut Canvas, state: &GameState, v: &Visit) {
     let visitor = v
         .visitor
         .as_ref()
-        .filter(|_| v.reduced || t % 650 > 260 || state.northstar.meals > 0);
+        .filter(|_| v.text || v.reduced || t % 650 > 260 || state.northstar.meals > 0);
     if let Some(species) = visitor {
-        let x = 120 + wave(t, 82, 17);
-        c.oval(x, 63, 8, 1, NIGHT);
-        c.walker(v.art.get(species, false), x, 63, 1, 2, t / 11);
-        c.star(x + 7, 45, 2, MINT);
+        let x = 16 + wave(t, 82, 19);
+        c.oval(x, 58, 8, 1, NIGHT);
+        let facing = if t % 164 < 82 { 3 } else { 2 };
+        c.walker(v.art.get(species, false), x, 58, 1, facing, t / 11);
+        c.star(x + 7, 40, 2, MINT);
     }
     let mut actors = Vec::new();
     for (i, mon) in crew.iter().enumerate() {
@@ -80,12 +102,12 @@ pub(super) fn draw(c: &mut Canvas, state: &GameState, v: &Visit) {
         let habit = signature(&mon.species.id).0;
         let time = t + temperament(mon) as i32 * 37;
         let (anchor, base) = [
-            (48, 105),
-            (111, 105),
-            (19, 111),
-            (139, 111),
-            (60, 80),
-            (103, 79),
+            (48, 110),
+            (110, 110),
+            (18, 110),
+            (140, 110),
+            (63, 88),
+            (103, 88),
         ][i];
         let moving = !mon.is_egg && mon.hp > 0;
         let stride = time % 260;
@@ -108,8 +130,8 @@ pub(super) fn draw(c: &mut Canvas, state: &GameState, v: &Visit) {
             match habit {
                 Habit::Heat if i < 2 => x = if i == 0 { 58 } else { 102 },
                 Habit::Swim if !v.sky.frozen() => {
-                    y = 70 + wave(time, 65, 8);
-                    x = 56 + i as i32 * 16 + shift / 2;
+                    y = 65 + wave(time, 65, 4);
+                    x = 52 + i as i32 * 18 + shift / 4;
                     c.oval(x, y, 10, 2, SKY);
                     c.oval(x, y, 8, 1, [47, 94, 137]);
                 }
@@ -136,28 +158,33 @@ pub(super) fn draw(c: &mut Canvas, state: &GameState, v: &Visit) {
         actors.push((y, x, i, mon, facing, if wandering { time / 9 } else { 0 }));
     }
     actors.sort_by_key(|row| row.0);
+    let mut cursor = None;
     for (y, x, i, mon, facing, step) in actors {
-        c.oval(x, y, 8, 1, NIGHT);
+        c.oval(x, y, 9, 2, if i == v.partner { GOLD } else { NIGHT });
         c.walker(v.art.partner(mon), x, y, 1, facing, step);
         if i == v.partner {
-            let top = y - 24 - wave(t, 22, 2);
-            for j in 0..4 {
-                c.rect(x - 3 + j, top + j, 7 - 2 * j, 1, GOLD);
-            }
+            cursor = Some((x, y));
         }
     }
     scenery::air(c, v.sky, t);
+    if let Some((x, y)) = cursor {
+        let top = y - 22 - wave(t, 22, 2);
+        for j in 0..4 {
+            c.rect(x - 4 + j, top + j, 9 - 2 * j, 2, NIGHT);
+            c.rect(x - 3 + j, top + j, 7 - 2 * j, 1, GOLD);
+        }
+    }
     c.header("LAKE CAMP", v.sky.weather.name());
-    c.rect(0, 115, 160, 15, NIGHT);
-    let name = crew[v.partner].as_ref().map_or("", |p| p.nickname.as_str());
-    if let Some(guest) = visitor.filter(|_| (t / 170) % 3 == 2) {
-        c.center(119, &format!("{} IS VISITING", guest), MINT);
-    } else {
-        c.center(
-            119,
-            &format!("< {} >  A HELLO", name.chars().take(11).collect::<String>()),
-            GOLD,
-        );
+    if let Some(guest) = visitor {
+        let guest = guest.chars().take(12).collect::<String>();
+        let label = format!("{guest} IS VISITING");
+        c.frame(3, 17, 8 + label.len() as i32 * 6, 13, MINT, NIGHT);
+        c.text(7, 20, &label, MINT);
+    }
+    c.rect(0, 116, 160, 14, NIGHT);
+    if let Some(p) = &crew[v.partner] {
+        let name = p.nickname.chars().take(11).collect::<String>();
+        c.center(119, &format!("< {name} >  A HELLO"), GOLD);
     }
     c.footer("START COOK SEL PHOTO B OUT");
 }

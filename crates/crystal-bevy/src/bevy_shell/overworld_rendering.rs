@@ -5168,15 +5168,35 @@ fn spawn_field_move_reorder_screen(
             slot.pokemon.moves.len()
         );
     }
-    commands.spawn((
-        (Sprite {
-                color: Color::srgb(1.0, 1.0, 1.0),
-                custom_size: Some(Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)),
-                ..default()
-            },
-Transform::from_xyz(0.0, 0.0, 3.4),),
-        FieldCommandMarker,
-    ));
+    // The party LCD outlives its separate icon sprites. Replace that same
+    // surface when opening MOVE so a stale, empty roster cannot cover it.
+    if minnesota_map_active(snapshot) {
+        let panel = minnesota_battle_party::field::moves(
+            snapshot,
+            slot,
+            selected,
+            runtime_shell.party_move_reorder_origin,
+        )?;
+        let frame = trainer_card_sprite_frame(panel.pixels, images);
+        commit_presented_fullscreen_frame(
+            commands,
+            rendered_art,
+            &frame,
+            PresentedFullscreenFrameSource::Transient,
+            3.4,
+            images,
+        )?;
+        let frames = battle_party_icon_frames(snapshot, &slot.pokemon, rendered_art, asset_root, images)?;
+        menu_pokemon::spawn_walker(
+            commands,
+            &slot.pokemon,
+            frames,
+            minnesota_battle_party::field::WALKER,
+            3.85,
+        );
+        return Ok(());
+    }
+    commit_presented_fullscreen_solid(commands, rendered_art, BOOT_UI_WHITE, 3.4, images)?;
     let (x, y) = battle_hud_tile_origin(1.0, 1.0);
     spawn_field_command_bitmap_text(
         commands,

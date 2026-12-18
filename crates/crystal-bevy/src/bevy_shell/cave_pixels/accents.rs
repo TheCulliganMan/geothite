@@ -173,8 +173,8 @@ pub(super) struct Accent {
 }
 
 impl Accent {
-    pub(super) fn machine(&self) -> bool {
-        self.machine
+    pub(super) fn covers_inlay(&self) -> bool {
+        self.machine || self.sprite == SHELL
     }
 
     pub(super) fn at(style: Style, gx: i32, gy: i32, block: u16, open_south: bool) -> Option<Self> {
@@ -188,10 +188,13 @@ impl Accent {
             _ if style.motif == Motif::Frost => block == 0x49,
             _ => matches!(block, 0x5f..=0x62),
         };
-        let landmark = matches!(
-            (style.map, gx, gy),
-            ("MnInnerBasin", 7 | 13, 5) | ("MnDriftlessLampGallery", 8, 0) | ("MnR01Cave1F", 9, 1)
-        );
+        let landmark = (style.map == "MnR01Cave1F" && block == 0x68)
+            || matches!(
+                (style.map, gx, gy),
+                ("MnInnerBasin", 7 | 13, 5)
+                    | ("MnDriftlessLampGallery", 8, 0)
+                    | ("MnR01Cave1F", 9, 1)
+            );
         if !machine && !mounted && !landmark && (!open_south || seed(gx, gy) % 4 != 0) {
             return None;
         }

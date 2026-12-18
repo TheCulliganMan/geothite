@@ -1,17 +1,67 @@
 //! Project the selected battle snapshot onto the shared doubles board.
 use anyhow::{Context, Result};
-use bevy::prelude::{Assets, Commands, Image};
+use bevy::prelude::{Assets, Commands, Component, Handle, Image};
 use crystal_core::battle::doubles::{self, DoubleTarget, MoveTargets};
 use crystal_runtime::{RuntimeBattleSnapshot, RuntimeDoublePicture, RuntimeShellSnapshot};
 
 use super::super::double_motion::DoubleClip;
+use super::super::northstar_battle_motion::IdlePartner;
 use super::super::{
     AssetRoot, BattleBattlerMarker, BevyRuntimeShell, PokemonSpriteSide, RenderedTilesetArt,
-    battle_move_display_name, battle_substitute_frames, pokemon_asset_id_for_dvs,
-    pokemon_frame_for_art, visible_dvs_are_shiny,
+    battle_move_display_name, battle_substitute_frames, northstar_battle_motion, northstar_opening,
+    pokemon_asset_id_for_dvs, pokemon_frame_for_art, visible_dvs_are_shiny,
 };
 use super::double_board::{self, Focus, Readout};
 use super::{BattlePanels, Panel, battle_status_token, bottom};
+
+// The board is a single texture. Keep the gauges and substitutes on a
+// clean underlay so a moving wing never erases a neighbouring partner.
+#[derive(Component)]
+pub(in crate::bevy_shell) struct IdleBoard {
+    image: Handle<Image>,
+    underlay: Panel,
+    partners: Vec<(usize, Focus, IdlePartner)>,
+}
+
+impl IdleBoard {
+    pub(in crate::bevy_shell) fn draw(&mut self, millis: Option<u64>, images: &mut Assets<Image>) {
+        let mut changed = false;
+        for (_, _, partner) in &mut self.partners {
+            changed |= partner.sample(millis);
+        }
+        if !changed {
+            return;
+        }
+        let mut panel = Panel {
+            width: self.underlay.width,
+            pixels: self.underlay.pixels.clone(),
+        };
+        draw_partners(&mut panel, &self.partners, images);
+        if let Some(image) = images.get_mut(&self.image) {
+            image.data = Some(panel.pixels);
+        }
+    }
+}
+
+fn draw_partners(
+    panel: &mut Panel,
+    partners: &[(usize, Focus, IdlePartner)],
+    images: &Assets<Image>,
+) {
+    for (slot, focus, partner) in partners {
+        if let Some((original, cel)) = partner.pixels(images) {
+            double_board::portrait(
+                panel,
+                *slot,
+                *focus,
+                original,
+                Some(cel),
+                if *slot < 2 { 56 } else { 48 },
+                Default::default(),
+            );
+        }
+    }
+}
 
 pub(in crate::bevy_shell) fn spawn_field(
     commands: &mut Commands,
@@ -24,8 +74,12 @@ pub(in crate::bevy_shell) fn spawn_field(
     images: &mut Assets<Image>,
 ) -> Result<()> {
     let mut panel = Panel::new(160, 96);
+    let mut partners = Vec::new();
     let actor = battle.double_actor_position();
     let target = battle.double_target_position();
+    let reduced = snapshot.trainer.options.battle_scene == crystal_core::state::BattleScene::Off
+        || northstar_opening::prefers_reduced_motion();
+    let animated_clip = clip.filter(|_| !reduced);
     for (position, mon) in battle
         .double_formation(&snapshot.party)
         .into_iter()
@@ -68,6 +122,16 @@ pub(in crate::bevy_shell) fn spawn_field(
         } else {
             PokemonSpriteSide::Front
         };
+        let mut pose = clip.map(|c| c.pose(position)).unwrap_or_default();
+        if reduced {
+            // Keep the handoff and script visibility cuts, but show each
+            // occupant at rest. HP and narration still follow the live clip.
+            if pose.scale < 0.5 || clip.is_some_and(|c| c.fainted[position] && c.progress() >= 0.5) {
+                continue;
+            }
+            pose = Default::default();
+        }
+        let mut drawing = None;
         let frame = match battle.double_picture(position, mon) {
             RuntimeDoublePicture::Hidden => continue,
             RuntimeDoublePicture::Substitute => {
@@ -75,8 +139,31 @@ pub(in crate::bevy_shell) fn spawn_field(
             }
             RuntimeDoublePicture::Pokemon { species, dvs } => {
                 let id = pokemon_asset_id_for_dvs(species, dvs);
-                pokemon_frame_for_art(art, root, &id, side, visible_dvs_are_shiny(dvs), images)
-                    .with_context(|| format!("missing doubles portrait {id} {side:?}"))?
+                let frame = pokemon_frame_for_art(
+                    art, root, &id, side, visible_dvs_are_shiny(dvs), images,
+                ).with_context(|| format!("missing doubles portrait {id} {side:?}"))?;
+                if let Some(clip) = animated_clip {
+                    drawing = northstar_battle_motion::Sheet::partner(
+                        &mut art.battle_panels.partner_sheets[position],
+                        &frame.handle,
+                        &id,
+                        position,
+                        clip,
+                        images,
+                    );
+                } else if clip.is_none() && !reduced && mon.hp > 0
+                    && let Some(partner) = IdlePartner::new(
+                        &mut art.battle_panels.partner_sheets[position],
+                        &frame.handle,
+                        &id,
+                        position,
+                        images,
+                    )
+                {
+                    partners.push((position, focus, partner));
+                    continue;
+                }
+                frame
             }
         };
         let image = images
@@ -86,23 +173,35 @@ pub(in crate::bevy_shell) fn spawn_field(
             .data
             .as_deref()
             .context("missing doubles portrait pixels")?;
-        let pose = clip.map(|c| c.pose(position)).unwrap_or_default();
+        let cel = drawing.and_then(|(sheet, range)| images.get(&sheet)?.data.as_deref()?.get(range));
         double_board::portrait(
             &mut panel,
             position,
             if clip.is_some() { Focus::Idle } else { focus },
             pixels,
+            cel,
             image.texture_descriptor.size.width as usize,
             pose,
         );
     }
-    if let Some(clip) = clip {
+    if let Some(clip) = animated_clip {
         double_board::sparks(&mut panel, clip.particles());
     }
-    commands.spawn((
-        panel.sprite(images, &mut art.battle_panels.doubles, 0., 0., 3.0),
-        BattleBattlerMarker,
-    ));
+    let underlay = (!partners.is_empty()).then(|| Panel {
+        width: panel.width,
+        pixels: panel.pixels.clone(),
+    });
+    draw_partners(&mut panel, &partners, images);
+    let (sprite, transform) = panel.sprite(images, &mut art.battle_panels.doubles, 0., 0., 3.0);
+    let mut entity = commands.spawn((transform, BattleBattlerMarker));
+    if let Some(underlay) = underlay {
+        entity.insert(IdleBoard {
+            image: sprite.image.clone(),
+            underlay,
+            partners,
+        });
+    }
+    entity.insert(sprite);
     Ok(())
 }
 

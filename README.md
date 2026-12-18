@@ -16,7 +16,9 @@ journey. Once you have a partner, open **Start → Outings** to camp with your
 team, photograph a wild visitor or check the forecast before an ice fishing
 derby. Visit two nurseries, furnish a cabin, collect festival stamps across
 19 towns and take on six Battle Frontier courses after the Hall of Fame.
-The guide covers controls, schedules, prizes and saving your progress.
+On the Outings grid, **Start** opens the Daybook with shortcuts to each
+activity. Press **Select** there to see your cabin trophies and the next
+goal for each one.
 
 The [Windows, macOS and Linux downloads](#play-from-a-download) run the
 standalone 2D game. For development, see [local setup](docs/game-content.md#northstar-website).

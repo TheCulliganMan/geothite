@@ -4400,8 +4400,10 @@ the falls north of Grand Marais. It never takes the bait.
    chance of seeing a rare species on your rod’s own table.
 2. Press **A** to aim. **Select** opens **Here Now**, a field guide for
    this water, time of day and rod. Use **Left/Right** to compare species,
-   depth, preferred tackle, fighting style and personal records. **A** picks
-   a favorite lure if available. **B** returns to your aim. Every species
+   depth, preferred tackle, fighting style and personal records. **A** fits
+   a favorite lure if available and sets the preferred depth when possible.
+   The visible school and your manual aim stay in place. **B** returns
+   without changing tackle. Every species
    takes the basic Spoon, even if another lure attracts it faster.
 3. Use **Up/Down** for depth. Time the sweep or use **Left/Right** to stop
    the marker and aim manually. Press **A** to cast. In winter on sheltered

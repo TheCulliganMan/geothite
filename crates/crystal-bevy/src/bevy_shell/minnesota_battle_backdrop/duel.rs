@@ -3,7 +3,8 @@
 //! uncovered. Every cue reads an existing transition or text fence.
 use super::{Ink, Scene, WIDTH};
 use crate::bevy_shell::{
-    BevyRuntimeShell, RuntimeBattleKind, northstar_lcd, visible_trainer_result_frame,
+    BattlePortraitTravel, BevyRuntimeShell, RuntimeBattleKind, northstar_lcd,
+    visible_trainer_result_frame,
 };
 use crystal_runtime::RuntimeShellSnapshot;
 
@@ -167,11 +168,11 @@ impl Duel {
             Entrance::Slide(frame) => {
                 let t = i32::from(frame);
                 let fade = (72 - t).clamp(0, 16);
-                // The portraits cross in silhouette. Their backlights track
-                // both native two-pixel slides, then the stage comes back.
+                // Track each portrait's center through the crossing and settle.
+                let (player, enemy) = BattlePortraitTravel::Northstar.intro(frame);
                 for y in 0i32..96 {
                     let upper = y < 52;
-                    let center = if upper { -20 + 2 * t } else { 182 - 2 * t };
+                    let center = if upper { enemy + 28 } else { player + 24 };
                     let ink = if upper { self.ink } else { MINT };
                     let w = 14 + (y % 48 - 24).abs() * 2;
                     scene.wash(y, 0, WIDTH, NAVY, fade + fade / 3);

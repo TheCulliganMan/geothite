@@ -1282,6 +1282,7 @@ struct BevyRuntimeShell {
     // tile so presentation can cross that boundary over real LCD frames.
     natural_movement: natural_movement::NaturalMovement,
     player_walk_from: Option<TilePosition>,
+    party_crossing: Option<party_follower::Crossing>,
     player_canoe_shore_step: Option<canoe_shore::CanoeShoreStep>,
     player_walk_frame_ticks: u8,
     player_walk_total_ticks: u8,
@@ -3983,6 +3984,7 @@ enum VisibleBattlerArtOverride {
     Transform,
     Substitute,
     Minimize,
+    Falling(u16),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -9485,6 +9487,7 @@ fn initialize_bevy_runtime_shell(
         field_text_consumed_b: false,
         natural_movement: Default::default(),
         player_walk_from: None,
+        party_crossing: None,
         player_canoe_shore_step: None,
         player_walk_frame_ticks: 0,
         player_walk_total_ticks: WALK_FRAME_HOLD_TICKS,

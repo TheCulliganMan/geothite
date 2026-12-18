@@ -1,6 +1,6 @@
 //! A regional forecast shared by the field, camera and fishing. Fronts move
 //! from the prairie toward Superior over a six-hour block of the trainer's RTC.
-use crate::systems::time::TimeState;
+use crate::systems::time::{GameDate, TimeState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -60,6 +60,18 @@ pub enum Region {
 }
 
 impl Region {
+    /// Regions in the order used by photo landscapes and keepsake bits.
+    pub const ALL: [Self; 8] = [
+        Self::River,
+        Self::Prairie,
+        Self::Cities,
+        Self::Lakes,
+        Self::Pines,
+        Self::Superior,
+        Self::Range,
+        Self::Boundary,
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Self::River => "RIVER BLUFFS",
@@ -149,14 +161,28 @@ pub struct Sky {
 
 impl Sky {
     pub fn at(time: &TimeState, map: &str) -> Self {
-        let region = Region::of(map);
-        let season = match time.current_date.month {
+        Self::hours_ahead(time, Region::of(map), 0)
+    }
+
+    /// Predict regional conditions at the trainer's current minute, without
+    /// advancing the RTC or running field events. Zero hours means right now.
+    pub fn hours_ahead(time: &TimeState, region: Region, hours: u8) -> Self {
+        let hour = u16::from(time.registers.hours) + u16::from(hours);
+        let date = if hour < 24 {
+            time.current_date
+        } else {
+            time.current_date.days_later(hour / 24)
+        };
+        Self::regional(date, (hour % 24) as u8, region)
+    }
+
+    fn regional(date: GameDate, hour: u8, region: Region) -> Self {
+        let season = match date.month {
             3..=5 => Season::Spring,
             6..=8 => Season::Summer,
             9..=11 => Season::Autumn,
             _ => Season::Winter,
         };
-        let hour = time.registers.hours;
         let northern = matches!(
             region,
             Region::Pines | Region::Range | Region::Boundary | Region::Superior
@@ -166,7 +192,7 @@ impl Sky {
             Region::Superior | Region::Boundary => 4,
             _ => 2,
         };
-        let front = (super::day(time) * 24 + u32::from(hour) - delay) / 6;
+        let front = (super::day_index(date) * 24 + u32::from(hour) - delay) / 6;
         let roll = |n: u32| {
             let mut x = n.wrapping_mul(0x9e37_79b9);
             x ^= x >> 16;
@@ -179,8 +205,8 @@ impl Sky {
         let weather = match chance {
             0..=16 if winter => Weather::Snow,
             17..=34 if winter => Weather::Flurries,
-            0..=6 if season != Season::Autumn => Weather::Storm,
-            0..=23 => Weather::Rain,
+            0..=2 if season != Season::Autumn => Weather::Storm,
+            0..=11 => Weather::Rain,
             24..=47 if hour < 9 => Weather::Mist,
             35..=57 if night && northern => Weather::Aurora,
             58..=72 => Weather::Wind,
@@ -190,7 +216,7 @@ impl Sky {
             1 + (0..4)
                 .filter(|n| roll(front.saturating_sub(*n)) < 35)
                 .count() as u8
-        } else if northern && time.current_date.month == 3 && time.current_date.day < 15 {
+        } else if northern && date.month == 3 && date.day < 15 {
             1
         } else {
             0

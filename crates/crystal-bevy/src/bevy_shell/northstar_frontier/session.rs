@@ -12,6 +12,7 @@ use crystal_runtime::RuntimeOverworldSession;
 use image::RgbaImage;
 
 use super::super::{pokemon_overworld_art, visible_pokemon_is_shiny};
+use super::Entrance;
 use super::league::{self, Round};
 
 pub(super) struct Prize {
@@ -125,6 +126,7 @@ pub(super) struct ResultCard {
 }
 
 pub(in crate::bevy_shell) struct Session {
+    pub(in crate::bevy_shell) return_to: Option<super::super::outings::Session>,
     pub(super) page: Page,
     pub(super) venue: Venue,
     pub(super) cursor: usize,
@@ -142,20 +144,28 @@ pub(in crate::bevy_shell) struct Session {
 }
 
 impl Session {
-    pub(super) fn open(state: &GameState) -> Self {
-        let ready = (state.hall_of_fame.count > 0 || !state.hall_of_fame.entries.is_empty())
-            && state.link_session.link_mode == 0;
+    pub(super) fn open(state: &GameState, entrance: Entrance) -> Self {
+        let ready = super::available(state);
         let venue = state
             .northstar
             .frontier
             .tour
             .as_ref()
             .map_or(Venue::Lodge, |t| t.venue);
-        Self::desk(ready, venue)
+        let mut session = Self::desk(ready, venue);
+        if ready {
+            session.page = match entrance {
+                Entrance::Map => Page::Map,
+                Entrance::Medals => Page::Case,
+                Entrance::Exchange => Page::Shop,
+            };
+        }
+        session
     }
 
     pub(super) fn desk(ready: bool, venue: Venue) -> Self {
         Self {
+            return_to: None,
             page: if ready { Page::Map } else { Page::Closed },
             venue,
             cursor: 0,

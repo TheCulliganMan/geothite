@@ -2,7 +2,6 @@
 //! history belongs to the renderer, outside map objects and scripted escorts.
 
 use std::collections::VecDeque;
-#[cfg(feature = "voxel-view")]
 use std::sync::Arc;
 
 use bevy::ecs::system::SystemParam;
@@ -17,14 +16,16 @@ use crystal_core::world::movement::MovementMode;
 use crystal_core::world::session::ConnectionTransition;
 #[cfg(feature = "voxel-view")]
 use crystal_render_api::{VisualActor, VisualActorId, VisualPokemonModelPalette};
-use crystal_runtime::RuntimeShellSnapshot;
+use crystal_runtime::{
+    RuntimeMapCatalogSnapshot, RuntimeShellSnapshot, RuntimeTilesetCatalogSnapshot,
+};
 
 use super::{
-    BevyRuntimeShell, PLAYFIELD_LEFT, PLAYFIELD_TOP, PlayerMarker, PlayfieldBridgeTile,
-    PlayfieldPriorityTile, PlayfieldTile, RENDER_TILES_PER_RUNTIME_TILE, RenderedViewport,
-    SpriteFrame, TILE_SIZE, VisibleObjectSprite, bridge_source_overlay, overworld_entity_depth,
-    pokemon_overworld_art, retained_field_fullscreen_active, visible_non_overworld_screen_active,
-    visible_pokemon_is_shiny,
+    BevyRuntimeShell, PlayerMarker, PlayfieldBridgeTile, PlayfieldPriorityTile, PlayfieldTile,
+    RENDER_TILES_PER_RUNTIME_TILE, RenderedViewport, RuntimeTickTimer, SpriteFrame, TILE_SIZE,
+    VisibleObjectSprite, bridge_source_overlay, overworld_entity_depth, pokemon_overworld_art,
+    retained_field_fullscreen_active, visible_movement_progress_with_subframe,
+    visible_non_overworld_screen_active, visible_pokemon_is_shiny,
 };
 
 const STEP: f32 = TILE_SIZE * RENDER_TILES_PER_RUNTIME_TILE as f32;
@@ -112,6 +113,44 @@ struct Trail {
     stride: f32,
 }
 
+// A connection can outlive both its input frame and the presentation cache.
+// Keep only the departing map's live blocks and the shared tileset catalog.
+pub(super) struct Crossing {
+    step: ConnectionTransition,
+    grid_departure: Option<TilePosition>,
+    source: Arc<RuntimeMapCatalogSnapshot>,
+    sheets: Arc<Vec<RuntimeTilesetCatalogSnapshot>>,
+}
+
+impl Crossing {
+    pub(super) fn capture(
+        step: &ConnectionTransition,
+        before: &RuntimeShellSnapshot,
+        continuous: bool,
+    ) -> Option<Self> {
+        if !step.destination.map_name.starts_with("Mn")
+            || before.overworld.map_name != step.trigger.map_name
+            || before.overworld.mode != MovementMode::Normal
+        {
+            return None;
+        }
+        let source = before
+            .maps
+            .iter()
+            .find(|map| map.map_name == step.trigger.map_name)?;
+        Some(Self {
+            step: step.clone(),
+            grid_departure: (!continuous).then_some(before.overworld.tile),
+            source: Arc::clone(source),
+            sheets: Arc::clone(&before.tilesets),
+        })
+    }
+
+    pub(super) fn at_landing(&self, tile: TilePosition) -> bool {
+        self.step.destination.tile == tile
+    }
+}
+
 struct PreviousRoute {
     name: String,
     origin: Vec2,
@@ -122,10 +161,13 @@ impl PreviousRoute {
         tile_at(position(tile) - self.origin)
     }
 
-    fn permission(&self, snapshot: &RuntimeShellSnapshot, tile: TilePosition) -> Option<u8> {
-        let map = snapshot.maps.iter().find(|map| map.map_name == self.name)?;
-        let tileset = snapshot
-            .tilesets
+    fn permission(&self, crossing: &Crossing, tile: TilePosition) -> Option<u8> {
+        let map = &crossing.source;
+        if map.map_name != self.name {
+            return None;
+        }
+        let tileset = crossing
+            .sheets
             .iter()
             .find(|tileset| tileset.tileset_id == map.attributes.tileset_name)?;
         let token = super::map_tile_collision_token(map, tileset, self.local_tile(tile))?;
@@ -184,13 +226,24 @@ impl Trail {
         self.stride = 0.;
     }
 
-    fn enter_map(&mut self, map: &str, connection: Option<&ConnectionTransition>) {
+    fn enter_map(
+        &mut self,
+        map: &str,
+        connection: Option<&ConnectionTransition>,
+        grid_departure: Option<TilePosition>,
+    ) {
         if self.map == map {
             return;
         }
         if let Some(connection) = connection.filter(|step| {
             step.trigger.map_name == self.map && step.destination.map_name == map
         }) {
+            // The last displayed frame may still be short of the edge and
+            // arrival callbacks can finish before the next draw. Preserve the
+            // exact corner for grid movement without snapping fractional walks.
+            if let Some(from) = grid_departure {
+                self.record(position(from));
+            }
             // The trigger and destination name the same square. Move the entire
             // path into the new coordinates, including turns and fractional steps.
             let origin = position(connection.destination.tile) - position(connection.trigger.tile);
@@ -321,8 +374,10 @@ fn interrupted(shell: &BevyRuntimeShell, view: &RenderedViewport) -> bool {
         || view.title_active
         || world.player.mode != MovementMode::Normal
         || world.following.is_some()
-        || shell.visible_script_movement.is_some()
-        || shell.visible_script_movement_scene.is_some()
+        || shell
+            .visible_script_movement
+            .as_ref()
+            .is_some_and(|step| step.object_id == "PLAYER")
         || shell.visible_player_sprite_y_offset != 0
         || shell.pending_overworld_warp_scene.is_some()
         || shell.player_canoe_shore_step.is_some()
@@ -337,8 +392,9 @@ fn interrupted(shell: &BevyRuntimeShell, view: &RenderedViewport) -> bool {
 pub(super) struct Scene<'w, 's> {
     shell: Res<'w, BevyRuntimeShell>,
     time: Res<'w, bevy::prelude::Time>,
+    timer: Option<Res<'w, RuntimeTickTimer>>,
     view: Res<'w, RenderedViewport>,
-    ground: Query<'w, 's, (&'static Transform, &'static Visibility), Ground>,
+    ground: Query<'w, 's, &'static Visibility, Ground>,
     players: Query<
         'w,
         's,
@@ -371,13 +427,16 @@ impl Scene<'_, '_> {
         }
         let world = shell.shell.session().overworld();
         let map = &world.map.name;
-        // The connection is only present on the crossing frame, even if the
-        // viewport or an arrival callback delays drawing the partner.
-        let connection = shell
-            .shell
-            .last_frame()
-            .and_then(|frame| frame.connection.as_ref());
-        state.trail.enter_map(map, connection);
+        let crossing = shell
+            .party_crossing
+            .as_ref()
+            .filter(|crossing| crossing.step.destination.map_name == *map);
+        let arriving = crossing.is_some_and(|crossing| crossing.at_landing(world.player.tile));
+        state.trail.enter_map(
+            map,
+            crossing.map(|crossing| &crossing.step),
+            crossing.and_then(|crossing| crossing.grid_departure),
+        );
         // Preserve the trail through party reordering and ordinary dialogue.
         // Scripted rescues can stage their own volunteer while the text is up.
         if view.map_name.as_deref() != Some(map.as_str())
@@ -387,8 +446,10 @@ impl Scene<'_, '_> {
             || shell.visible_battle_transition.is_some()
             || shell.screen_fade.is_some()
             || shell.field_text_reveal.is_some()
-            || shell.active_script_cursor.is_some()
-            || shell.pending_scene_script.is_some()
+            || shell.visible_script_movement.is_some()
+            || shell.visible_script_movement_scene.is_some()
+            || (!arriving
+                && (shell.active_script_cursor.is_some() || shell.pending_scene_script.is_some()))
             || shell.pending_trainer_sight.is_some()
             || shell.pending_trainer_intro.is_some()
             || shell.visible_fishing_animation.is_some()
@@ -399,33 +460,36 @@ impl Scene<'_, '_> {
             return None;
         }
         let (left, top) = view.viewport_origin?;
-        let (ground, ground_visibility) = self.ground.single().ok()?;
+        let ground_visibility = self.ground.single().ok()?;
         let (trainer, sprite, visibility) = self.players.single().ok()?;
         if *visibility == Visibility::Hidden || *ground_visibility == Visibility::Hidden {
             return None;
         }
-        let origin = ground.translation.truncate()
-            + Vec2::new(
-                PLAYFIELD_LEFT + (1. - f32::from(left)) * TILE_SIZE,
-                PLAYFIELD_TOP - (1. - f32::from(top)) * TILE_SIZE,
-            );
+        // Follow the same interpolated step as the trainer. A newly composed
+        // viewport can change its origin and scroll transform independently.
+        // Neither should ever add a segment to the walking trail.
         let offset = shell.natural_movement.displacement(map, world.player.tile);
-        let here = (trainer.translation.truncate() + offset - origin) / STEP;
-        let from = shell.player_walk_from.filter(|_| {
-            !shell.natural_movement.enabled && shell.player_walk_frame_ticks > 0
-        });
+        let from = shell.player_walk_from.filter(|_| shell.player_walk_frame_ticks > 0);
+        let target = position(world.player.tile);
+        let here = from.map_or(target, |start| {
+            let progress = visible_movement_progress_with_subframe(
+                shell.player_walk_frame_ticks,
+                shell.player_walk_total_ticks,
+                self.timer
+                    .as_ref()
+                    .map_or(0., |timer| timer.presentation_subframe()),
+            );
+            position(start).lerp(target, progress)
+        }) + offset / STEP;
         let mut pose = state.trail.follow(here, from)?;
         let tile = tile_at(pose.point);
         let traversal = MovementMode::Normal.traversal_state();
         // A trainer can stop at the boundary with the partner still on the
-        // previous route. Use that route's saved blocks and its own tileset.
+        // previous route. Use the exact live blocks from before the step.
         let permission = sample_collision(&world.map, &world.tileset, tile)
             .map(|cell| cell.permission)
-            .or_else(|| {
-                let (_, snapshot) = shell.cached_snapshot.as_ref()?;
-                state.trail.previous.as_ref()?.permission(snapshot, tile)
-            })?;
-        let center = origin + pose.point * STEP;
+            .or_else(|| state.trail.previous.as_ref()?.permission(crossing?, tile))?;
+        let center = trainer.translation.truncate() + offset + (pose.point - here) * STEP;
         if is_warp_permission(permission)
             || !is_permission_passable(permission, pose.facing, traversal)
             || self.objects.iter().any(|(actor, visibility)| {
@@ -555,17 +619,17 @@ mod tests {
     fn grid_turn_and_stop_keep_the_partner_on_the_departure_route() {
         let east = crossing("east", TilePosition::new(8, 6), TilePosition::new(0, 2));
         let mut trail = Trail::default();
-        trail.enter_map("MnA", None);
+        trail.enter_map("MnA", None, None);
         // The last frame before the turn was a quarter square short of landing.
         let _ = trail.follow(Vec2::new(7., -5.75), Some(TilePosition::new(7, 5)));
-        trail.enter_map("MnB", Some(&east));
+        trail.enter_map("MnB", Some(&east), Some(TilePosition::new(7, 6)));
         let pose = trail
             .follow(Vec2::new(-0.75, -2.), Some(TilePosition::new(-1, 2)))
             .expect("partner follows the turn");
         assert_eq!(pose.point, Vec2::new(-1., -1.25));
         assert_eq!(pose.facing, Direction::Down);
 
-        trail.enter_map("MnB", None);
+        trail.enter_map("MnB", None, None);
         let stopped = trail
             .follow(Vec2::new(0., -2.), None)
             .expect("partner at edge");
@@ -582,20 +646,34 @@ mod tests {
     }
 
     #[test]
+    fn delayed_grid_draw_keeps_the_last_square_even_without_a_walk_origin() {
+        let east = crossing("east", TilePosition::new(8, 6), TilePosition::new(0, 2));
+        let mut trail = Trail::default();
+        trail.enter_map("MnA", None, None);
+        let _ = trail.follow(Vec2::new(6.75, -6.), Some(TilePosition::new(6, 6)));
+        trail.enter_map("MnB", Some(&east), Some(TilePosition::new(7, 6)));
+        let pose = trail
+            .follow(Vec2::new(0., -2.), None)
+            .expect("partner after arrival");
+        assert_eq!(pose.point, Vec2::new(-1., -2.));
+        assert_eq!(pose.facing, Direction::Right);
+    }
+
+    #[test]
     fn continuous_crossing_preserves_fractional_motion_but_a_warp_clears_it() {
         let north = crossing("north", TilePosition::new(6, -1), TilePosition::new(2, 7));
         let mut trail = Trail::default();
-        trail.enter_map("MnA", None);
+        trail.enter_map("MnA", None, None);
         trail.record(Vec2::new(6.125, -0.5));
         trail.record(Vec2::new(6.125, 0.5));
-        trail.enter_map("MnB", Some(&north));
+        trail.enter_map("MnB", Some(&north), None);
         let pose = trail
             .follow(Vec2::new(2.125, -7.375), None)
             .expect("continuous step");
         assert_eq!(pose.point, Vec2::new(2.125, -8.375));
         assert_eq!(pose.facing, Direction::Up);
 
-        trail.enter_map("MnC", None);
+        trail.enter_map("MnC", None, None);
         assert!(trail.previous.is_none());
         assert!(trail.follow(Vec2::new(2.125, -7.), None).is_none());
     }

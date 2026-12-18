@@ -304,12 +304,8 @@ impl Cabin {
         }
         if self.mode == Mode::Edit {
             let (x, y) = self.cursor.pixels();
-            let blocked = Home::doorway(self.cursor.x, self.cursor.y)
-                || self.held.is_some()
-                    && self
-                        .cursor
-                        .piece(plan, self.room)
-                        .is_some_and(|i| self.moving != Some(i));
+            let blocked =
+                Home::doorway(self.cursor.x, self.cursor.y) || self.placement_error.is_some();
             let ink = if blocked { RED } else { MINT };
             if let Some(item) = self.held {
                 pieces::paint(c, x, y, item.kind, item.rotation, 1, t);

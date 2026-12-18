@@ -9,6 +9,7 @@ mod session;
 
 use anyhow::{Context, Result};
 use crystal_core::input::GameButton;
+use crystal_core::state::GameState;
 
 use super::{BevyRuntimeShell, mark_runtime_snapshot_dirty, northstar_field_audio, trim_event_log};
 pub(super) use exhibition::{finish, in_match};
@@ -19,14 +20,21 @@ pub(super) fn active(shell: &BevyRuntimeShell) -> bool {
     shell.frontier.is_some() && !in_match(shell) && shell.battle_messages.is_empty()
 }
 
-pub(super) fn open(shell: &mut BevyRuntimeShell) -> Result<()> {
-    if shell.frontier.is_some() {
-        return Ok(());
-    }
-    let session = Session::open(shell.shell.session().state());
+pub(super) fn available(state: &GameState) -> bool {
+    (state.hall_of_fame.count > 0 || !state.hall_of_fame.entries.is_empty())
+        && state.link_session.link_mode == 0
+}
+
+pub(super) enum Entrance {
+    Map,
+    Medals,
+    Exchange,
+}
+
+pub(super) fn open(shell: &mut BevyRuntimeShell, entrance: Entrance) {
+    let session = Session::open(shell.shell.session().state(), entrance);
     shell.frontier = Some(session);
     mark_runtime_snapshot_dirty(shell);
-    Ok(())
 }
 
 fn sound(shell: &mut BevyRuntimeShell, cue: &str) -> Result<()> {
@@ -49,7 +57,7 @@ pub(super) fn press(shell: &mut BevyRuntimeShell, button: GameButton) -> Result<
     mark_runtime_snapshot_dirty(shell);
     match action {
         Action::Close => {
-            shell.frontier = None;
+            shell.outings = shell.frontier.take().and_then(|ui| ui.return_to);
             sound(shell, "SFX_QUIT_SLOTS")
         }
         Action::Launch => exhibition::launch(shell),

@@ -360,7 +360,7 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     if keepsakes_tactics::close_field(runtime_shell) {
         return Ok(());
     }
-    if runtime_shell.visible_battle_sliding_intro.is_some() {
+    if visible_battle_entrance_animation_active(runtime_shell) {
         return Ok(());
     }
     if runtime_shell.mailbox_confirmation_response.is_some() {
@@ -1991,7 +1991,7 @@ fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
         }
     }
     if runtime_shell.pokedex_menu_open && runtime_shell.pokedex_controls.option_cursor.take().is_some() { return Ok(()); }
-    if runtime_shell.visible_battle_sliding_intro.is_some() {
+    if visible_battle_entrance_animation_active(runtime_shell) {
         return Ok(());
     }
     if runtime_shell.mailbox_confirmation_response.is_some() {
@@ -2680,7 +2680,7 @@ fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
                     surface_id: party_move_reorder_surface_id(party_index),
                     option_index: origin,
                 });
-                set_shell_action_status(runtime_shell, "MOVE WHERE?");
+                set_shell_action_status(runtime_shell, "MOVES");
             } else {
                 record_visible_runtime_action(runtime_shell, "party:move_reorder:close")?;
                 close_visible_party_move_reorder(runtime_shell);

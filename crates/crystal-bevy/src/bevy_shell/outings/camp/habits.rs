@@ -272,16 +272,14 @@ pub(super) fn mood(mon: &Pokemon, m: &Memories, sky: Sky, t: i32) -> &'static st
     }
     let n = temperament(mon);
     match (t / 195 + n as i32) % 5 {
-        4 if m.keepsakes != 0 => [
-            "FOUND A SHELL",
-            "FOUND A GRASS BRAID",
-            "FOUND A TRAM TOKEN",
-            "FOUND A SMOOTH STONE",
-            "FOUND A PINE CONE",
-            "FOUND A LAKE AGATE",
-            "FOUND A MAGNET",
-            "FOUND A BIRCH CURL",
-        ][m.keepsakes.trailing_zeros() as usize],
+        4 if m.keepsakes != 0 => {
+            let n = (t / 975) as u32 % m.keepsakes.count_ones();
+            super::finds::PLACES
+                .iter()
+                .filter(|(place, _, _)| m.keepsakes & (1 << *place as u8) != 0)
+                .nth(n as usize)
+                .map_or(signature, |(_, found, _)| *found)
+        }
         0 => match (h, sky.weather) {
             (Heat, Weather::Rain | Weather::Storm) => "SHELTERS UNDER THE FLY",
             (Swim, Weather::Rain | Weather::Storm) => "CHASES THE RAINDROPS",

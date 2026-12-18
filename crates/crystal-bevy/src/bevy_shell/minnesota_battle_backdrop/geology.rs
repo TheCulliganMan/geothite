@@ -11,6 +11,54 @@ pub(super) fn pool(style: Style) -> bool {
         || matches!(style.map, "MnIronSump" | "MnIronPumpGallery")
 }
 
+// Layered light around the opening, with a low reflection on the floor.
+fn chamber(s: &mut Scene, dark: Ink, rock: Ink, glow: Ink, floor: Ink) {
+    s.band(0, 47, dark);
+    s.band(47, HEIGHT - 47, floor);
+    for y in 0..47 {
+        s.wash(y, 0, WIDTH, rock, 5 + y / 2);
+        for (radius, strength) in [(54, 3), (37, 4), (24, 5), (14, 6)] {
+            let span = radius * radius - (43 - y) * (43 - y);
+            if span > 0 {
+                let r = span.isqrt();
+                s.wash(y, 67 - r, 2 * r, glow, strength);
+            }
+        }
+    }
+    for y in 47..HEIGHT {
+        let spread = (y - 47) / 2;
+        s.wash(y, 0, WIDTH, dark, (spread / 2).min(18));
+        let drift = Scene::orbit(y * 3, 3).0;
+        for radius in [5, 12, 22] {
+            let r = radius + spread / 2;
+            s.wash(y, 67 - r + drift, 2 * r, glow, 5 - spread / 4);
+        }
+    }
+    // Distant pillars sit behind the sharp, near edge of the ceiling.
+    for (x, tip, r) in [
+        (17, 39, 17),
+        (32, 32, 12),
+        (44, 28, 5),
+        (51, 18, 6),
+        (77, 22, 5),
+        (89, 31, 9),
+        (110, 37, 18),
+        (145, 42, 24),
+    ] {
+        for y in 0..tip {
+            let half = (tip - y) * r / tip + 1;
+            s.wash(y, x - half, half * 2, dark, 14);
+            s.wash(y, x - half, half, dark, 5);
+        }
+    }
+    for x in 0..WIDTH {
+        let rise = (x - 67).abs() / 7 + Scene::orbit(x / 2, 3).1 + Scene::orbit(x, 2).0;
+        for y in 42 - rise..47 {
+            s.wash(y, x, 1, dark, if y < 45 - rise { 14 } else { 21 });
+        }
+    }
+}
+
 pub(super) fn draw(s: &mut Scene, style: Style, doubles: bool) {
     let [dark, rock, dust, rim, glow, water] = [
         style.shadow,
@@ -23,45 +71,69 @@ pub(super) fn draw(s: &mut Scene, style: Style, doubles: bool) {
     .map(rgb);
     let ice = style.motif == Motif::Frost;
     let pool = pool(style);
-    s.band(0, HEIGHT, dark);
-    for x in 0..WIDTH {
-        let ridge = 21 + (x % 22 - 10).abs() / 2 + (x % 35 - 16).abs() / 2;
-        for y in ridge..HEIGHT {
-            let floor = if pool && y > 47 { water } else { rock };
-            s.span(x, y, 1, if y < ridge + 2 { dust } else { floor });
-        }
-        let tip = 6 + (x % 17 - 8).abs() + ((x / 17) * 7) % 11;
-        for y in 0..tip {
-            s.span(
-                x,
+    chamber(s, dark, rock, glow, if pool { water } else { rock });
+    // Hanging columns and long broken facets. The widest opening sits
+    // over the crystals, cart or mushrooms in the gap between portraits.
+    for (x, height, width) in [
+        (0, 35, 15),
+        (12, 25, 6),
+        (20, 31, 8),
+        (28, 20, 5),
+        (34, 24, 8),
+        (47, 16, 10),
+        (55, 8, 6),
+        (62, 11, 3),
+        (74, 6, 9),
+        (85, 12, 6),
+        (96, 19, 11),
+        (110, 13, 6),
+        (119, 22, 8),
+        (130, 15, 8),
+        (141, 27, 10),
+        (149, 19, 5),
+        (158, 36, 12),
+    ] {
+        for y in 0..height {
+            let pointed = width * (height - y) / height;
+            let flat = (pointed + width / 4).min(width);
+            s.span(x - flat, y, flat + pointed + 1, dark);
+            let side = if x < 67 { pointed } else { -flat };
+            s.wash(y, x.min(x + side), side.abs(), rock, 14);
+            let edge = x + side;
+            s.wash(
                 y,
+                edge,
                 1,
-                if x % 17 < 5 {
-                    rock
-                } else if ice {
-                    water
-                } else {
-                    dark
-                },
+                if ice { glow } else { dust },
+                5 + 12 * y / height,
             );
         }
-        if ice {
-            s.span(x, tip, 1, glow);
-        }
     }
-    for i in 0..68 {
-        let y = 46 + i * 13 % 54;
-        let x = (i * 47) % WIDTH;
-        if pool {
-            let off = s.drift(y);
-            s.span(x + off, y, 4 + i % 9, rock);
-            s.span(x + off, y - 1, 2 + i % 5, dust);
-            if i % 4 == 0 {
-                s.span(x + off + 1, y - 1, 2, glow);
-            }
+    for (x, y, width) in [
+        (0, 42, 24),
+        (20, 40, 15),
+        (42, 43, 28),
+        (15, 46, 19),
+        (60, 45, 23),
+        (8, 53, 11),
+        (43, 58, 18),
+        (61, 51, 7),
+        (76, 62, 14),
+        (0, 66, 18),
+        (52, 72, 8),
+        (87, 76, 17),
+        (125, 71, 12),
+        (143, 46, 18),
+        (135, 94, 23),
+    ] {
+        if pool && y >= 47 {
+            let gleam = 9 + Scene::orbit(s.1 + y, 3).0;
+            s.wash(y, x, width, glow, gleam);
+            s.wash(y + 2, x - 3, width / 2, rim, 14 - gleam);
         } else {
-            s.span(x, y, 2 + i % 5, dark);
-            s.span(x, y - 1, 2, dust);
+            s.wash(y, x + 2, width, dark, 21);
+            s.wash(y - 1, x, width - 2, dust, 8);
+            s.wash(y - 2, x + 2, width / 2, dust, 7);
         }
     }
     match style.motif {
@@ -141,26 +213,33 @@ pub(super) fn draw(s: &mut Scene, style: Style, doubles: bool) {
             }
         }
         Motif::Basin | Motif::Frost | Motif::Calcite => {
-            for (x, h) in [
-                (6, 20),
-                (14, 13),
-                (40, 8),
-                (57, 14),
-                (67, 22),
-                (74, 11),
-                (84, 7),
-                (148, 17),
-                (155, 11),
+            for (x, h, lean) in [
+                (6, 20, 2),
+                (14, 13, 6),
+                (40, 8, -2),
+                (57, 14, -6),
+                (67, 22, 1),
+                (74, 14, 5),
+                (62, 9, -1),
+                (84, 7, 2),
+                (148, 17, -2),
+                (155, 11, 5),
             ] {
                 for row in 0..h {
-                    let w = (row / 2).min(4);
-                    let u = x + row / 6;
+                    let w = row.min(4).min(1 + h / 6);
+                    let u = x + lean * (h - row) / h;
                     let v = 46 - h + row;
                     s.span(u - w, v, w * 2 + 1, dark);
+                    s.span(u - w, v, w * 2, dust);
                     s.span(u - w, v, w, glow);
-                    s.span(u - w, v, 1, rim);
-                    s.span(u, v, w / 2, dust);
+                    s.span(u - w, v, if row < 4 { w + 1 } else { 1 }, rim);
+                    if row >= 5 {
+                        s.wash(v, u, w, rock, row * 2);
+                    }
                 }
+                s.span(x - 6, 46, 12, dark);
+                s.span(x - 4, 45, 4, rock);
+                s.span(x - 3, 44, 2, dust);
             }
         }
     }
@@ -169,12 +248,8 @@ pub(super) fn draw(s: &mut Scene, style: Style, doubles: bool) {
     } else {
         (124, 54, 36)
     };
-    for (x, y, r) in [far, (40, 94, 54)] {
-        s.oval(x, y + 3, r, r / 4, dark);
-        s.oval(x, y + 1, r, r / 4, glow);
-        s.oval(x, y, r, r / 4, rim);
-        s.oval(x, y, r - 3, r / 4 - 1, dust);
-        s.oval(x, y + 1, r / 2, r / 8, rock);
+    let shore = if ice { Shore::Snow } else { Shore::Rock };
+    for (x, y, r) in [far, (40, 93, 54)] {
+        s.bank(x, y, r, shore, [dark, rock, dust, rim]);
     }
-    s.foreground(if ice { Shore::Snow } else { Shore::Rock });
 }

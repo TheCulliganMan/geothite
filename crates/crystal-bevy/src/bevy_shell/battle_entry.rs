@@ -153,6 +153,7 @@ fn advance_visible_battle_transition(runtime_shell: &mut BevyRuntimeShell) {
     if transition.frame >= visible_battle_transition_total_frames(transition) {
         runtime_shell.visible_battle_transition = None;
         runtime_shell.visible_battle_sliding_intro = Some(0);
+        advance_minnesota_entrance_text(runtime_shell);
     }
     mark_runtime_presentation_dirty(runtime_shell);
 }

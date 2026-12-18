@@ -87,6 +87,23 @@ For a battle, let the bass and drums announce the threat immediately.
 For a scene with dialogue, leave room after each question so the next
 line of text can arrive at an unpredictable time.
 
+### Leave room for a walk
+
+Crystal's [Route 1](https://github.com/pret/pokecrystal/blob/3bc8daa4173e96a7f4011dad3922eb6fa5dad5c6/audio/music/route1.asm)
+uses just three voices. The bass leaves a rest between low and high notes,
+so the beat stays easy to hear without a drum. On
+[Route 29](https://github.com/pret/pokecrystal/blob/3bc8daa4173e96a7f4011dad3922eb6fa5dad5c6/audio/music/route29.asm),
+one drum sound repeats a short pattern while the other voices change
+phrases. Try singing the tune over just those footsteps.
+
+Crystal's [audio engine](https://github.com/pret/pokecrystal/blob/3bc8daa4173e96a7f4011dad3922eb6fa5dad5c6/audio/engine.asm#L2111-L2148)
+averages `tempo × note length / 256` frames per step. With four steps per
+beat, Route 1's 184 and 12 give about 104 BPM. In Minnesota,
+`frames_per_tick` gives the step length directly. Compare the nine-frame
+walk in [Up Past the Orchard](../crates/crystal-assets/src/minnesota_music/kite_string.score)
+with the eight-frame train rhythm in [Rust Red Rails](../crates/crystal-assets/src/minnesota_music/road09.score).
+Let one part handle the quick notes and give the others a longer stride.
+
 ## Write a minigame like a playful battle
 
 Score the round. The barn tells you what a brush stroke might sound

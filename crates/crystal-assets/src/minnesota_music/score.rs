@@ -6,7 +6,7 @@ use crystal_audio::{AudioCommand, AudioSource};
 /// An authored four-channel cue. A bar is a row of the embedded score.
 #[derive(Clone, Copy)]
 pub struct Tune {
-    /// Primary location, or an empty string for cues selected by events.
+    /// Primary location, or empty when the regional map table or an event selects the cue.
     pub map: &'static str,
     /// Pack audio identifier.
     pub id: &'static str,
@@ -34,13 +34,9 @@ pub(super) const TUNES: [Tune; 12] = [
         wave: 0,
     },
     Tune {
+        // Wild Rice used this tune on the first road, before the regional album.
         map: "MnR01C00R00",
-        id: "MUSIC_MN_GRASS_STAINS",
-        score: include_str!("grass_stains.score"),
-        frames_per_tick: 7,
-        lead_duty: 1,
-        answer_duty: 2,
-        wave: 2,
+        ..Tune::GRASS_STAINS
     },
     Tune {
         map: "MnRochester",
@@ -142,6 +138,72 @@ fn command(name: &str, args: &[&str]) -> AudioCommand {
 }
 
 impl Tune {
+    /// Up Past the Orchard • Route 1, Driftless Trail.
+    pub const KITE_STRING: Self = Self {
+        map: "",
+        id: "MUSIC_MN_KITE_STRING",
+        score: include_str!("kite_string.score"),
+        frames_per_tick: 9,
+        lead_duty: 3,
+        answer_duty: 2,
+        wave: 2,
+    };
+
+    /// Along the Fence Line • Route 2, Prairie Farm Road.
+    pub const GRASS_STAINS: Self = Self {
+        map: "",
+        id: "MUSIC_MN_GRASS_STAINS",
+        score: include_str!("grass_stains.score"),
+        frames_per_tick: 8,
+        lead_duty: 1,
+        answer_duty: 2,
+        wave: 2,
+    };
+
+    /// Needle Lake • Route 6, Pine Country Road. The fanfare precedes the faster walk.
+    pub const ROUTE_06: Self = Self {
+        map: "",
+        id: "MUSIC_MN_ROUTE_06",
+        score: include_str!("road06.score"),
+        frames_per_tick: 10,
+        lead_duty: 2,
+        answer_duty: 0,
+        wave: 0,
+    };
+
+    /// Casting Off • Route 7, Leech Lake Approach.
+    pub const ROUTE_07: Self = Self {
+        map: "",
+        id: "MUSIC_MN_ROUTE_07",
+        score: include_str!("road07.score"),
+        frames_per_tick: 8,
+        lead_duty: 1,
+        answer_duty: 2,
+        wave: 0,
+    };
+
+    /// Rust Red Rails • Route 9, Iron Range West.
+    pub const ROUTE_09: Self = Self {
+        map: "",
+        id: "MUSIC_MN_ROUTE_09",
+        score: include_str!("road09.score"),
+        frames_per_tick: 8,
+        lead_duty: 1,
+        answer_duty: 2,
+        wave: 2,
+    };
+
+    /// Cabin Weekend • Route 15, Central Lakes West.
+    pub const ROUTE_15: Self = Self {
+        map: "",
+        id: "MUSIC_MN_ROUTE_15",
+        score: include_str!("road15.score"),
+        frames_per_tick: 9,
+        lead_duty: 2,
+        answer_duty: 3,
+        wave: 2,
+    };
+
     /// The opening movie and the flag, ending just before the title chime.
     pub const ICE_OUT: Self = Self {
         map: "",

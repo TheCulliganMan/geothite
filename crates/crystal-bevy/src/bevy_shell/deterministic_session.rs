@@ -2169,6 +2169,11 @@ fn apply_keyboard_input(
                     _ => unreachable!("player_moved requires a moved outcome"),
                 };
                 if let Some(connection) = frame.connection.as_ref() {
+                    runtime_shell.party_crossing = movement_scene_before_final_tick
+                        .as_ref()
+                        .and_then(|before| {
+                            party_follower::Crossing::capture(connection, before, natural_step)
+                        });
                     let opposite = match frame.snapshot.facing {
                         Direction::Up => Direction::Down,
                         Direction::Down => Direction::Up,
@@ -2188,6 +2193,12 @@ fn apply_keyboard_input(
                         // unrelated numeric coordinate in the source map.
                         from = connection_from;
                     }
+                } else if runtime_shell.party_crossing.as_ref().is_some_and(|crossing| {
+                    !crossing.at_landing(from)
+                }) {
+                    // The companion finishes crossing during the first stride
+                    // away from the landing. Later steps use only this map.
+                    runtime_shell.party_crossing = None;
                 }
                 runtime_shell.player_canoe_shore_step = movement_scene_before_final_tick
                     .as_ref()
@@ -2875,6 +2886,9 @@ fn visible_battle_animation_owns_frame(runtime_shell: &BevyRuntimeShell) -> bool
 }
 
 fn advance_visible_battle_animation_frame(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if visible_wild_entrance_animation_active(runtime_shell) {
+        advance_minnesota_entrance_text(runtime_shell);
+    }
     if double_motion::active(runtime_shell).is_some() {
         double_motion::advance(runtime_shell);
         return Ok(());

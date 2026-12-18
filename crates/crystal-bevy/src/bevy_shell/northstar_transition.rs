@@ -3,13 +3,16 @@
 
 mod art;
 mod duel;
+mod faceoff;
 mod landscape;
+mod lift_bridge;
+mod moonrise;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::image::ImageSampler;
 use bevy::prelude::{
-    Assets, Commands, Component, Entity, Image, Projection, Query, Res, ResMut, Sprite, Transform,
-    UVec2, Vec2, With,
+    Assets, Commands, Component, Entity, Image, Local, Projection, Query, Res, ResMut, Sprite,
+    Transform, UVec2, Vec2, With,
 };
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crystal_core::world::encounters::EncounterSurface;
@@ -22,6 +25,7 @@ use super::{
     VisibleBattleTransition, northstar_opening, visible_battle_transition_total_frames,
 };
 use art::Style;
+use duel::Intro;
 
 /// Suppress the LCD replacement, its opaque surround and the modeled field flashes together.
 pub(super) fn uses_field(shell: &BevyRuntimeShell) -> bool {
@@ -33,9 +37,47 @@ pub(super) fn uses_field(shell: &BevyRuntimeShell) -> bool {
             .is_some_and(|origin| origin.source.map_name.starts_with("Mn"))
 }
 
-fn style(origin: &BattlePresentationOrigin, transition: VisibleBattleTransition) -> Style {
+/// Only trainer encounters draw from this rotation. Keep the choice through
+/// resizes, preparation holds and repeated presentation of the same battle.
+#[derive(Default)]
+pub(super) struct TrainerIntros {
+    last: Option<(u64, Intro)>,
+    remaining: Vec<Intro>,
+}
+
+impl TrainerIntros {
+    fn choose(&mut self, origin: &BattlePresentationOrigin) -> Intro {
+        if let Some((generation, intro)) = self.last
+            && generation == origin.generation
+        {
+            return intro;
+        }
+        if self.remaining.is_empty() {
+            self.remaining.extend(Intro::ALL);
+        }
+        // The encounter frame is frozen with the origin. It varies the order
+        // without consuming game randomness or depending on render speed.
+        let mut index = (origin.source.frame % self.remaining.len() as u64) as usize;
+        if self
+            .last
+            .is_some_and(|(_, last)| last == self.remaining[index])
+        {
+            // The previous choice is available again only after a refill.
+            index = (index + 1) % self.remaining.len();
+        }
+        let intro = self.remaining.swap_remove(index);
+        self.last = Some((origin.generation, intro));
+        intro
+    }
+}
+
+fn style(
+    origin: &BattlePresentationOrigin,
+    transition: VisibleBattleTransition,
+    intros: &mut TrainerIntros,
+) -> Style {
     if transition.trainer_battle {
-        Style::Duel
+        Style::Duel(intros.choose(origin))
     } else if origin.kind == BattleOriginKind::StaticWild {
         Style::Eclipse
     } else if matches!(
@@ -109,6 +151,7 @@ fn next_cel(
     previous: Option<Cel>,
     size: UVec2,
     reduced: bool,
+    intros: &mut TrainerIntros,
 ) -> Option<Cel> {
     let origin = shell.battle_origin.active.as_deref()?;
     let previous = previous.filter(|cel| cel.generation == origin.generation);
@@ -133,7 +176,7 @@ fn next_cel(
         };
         return Some(Cel {
             generation: origin.generation,
-            style: style(origin, transition),
+            style: style(origin, transition, intros),
             size,
             frame,
             duration,
@@ -164,6 +207,7 @@ pub(super) fn sync(
     flashes: Option<Res<BattleFlashMode>>,
     mut images: ResMut<Assets<Image>>,
     mut overlay: Query<(Entity, &mut Cel, &mut Sprite)>,
+    mut intros: Local<TrainerIntros>,
 ) {
     let current = overlay.single_mut().ok();
     if current.is_none() && !uses_field(&shell) {
@@ -184,6 +228,7 @@ pub(super) fn sync(
         current.as_ref().map(|(_, cel, _)| **cel),
         size,
         reduced,
+        &mut intros,
     ) else {
         if let Some((entity, _, _)) = current {
             commands.entity(entity).despawn();
@@ -220,13 +265,12 @@ mod tests {
 
     use super::super::BattleOriginVisualStep;
     use super::{
-        BattleOriginContact, BattleOriginKind, BattlePresentationOrigin, MovementMode, Style,
-        VisibleBattleTransition, style,
+        BattleOriginContact, BattleOriginKind, BattlePresentationOrigin, Intro, MovementMode, Style,
+        TrainerIntros, VisibleBattleTransition, style,
     };
 
-    #[test]
-    fn encounter_context_selects_the_illustration() {
-        let mut origin = BattlePresentationOrigin {
+    fn encounter() -> BattlePresentationOrigin {
+        BattlePresentationOrigin {
             generation: 1,
             source: OverworldSnapshot {
                 map_name: "MnEly".into(),
@@ -245,31 +289,65 @@ mod tests {
                 walk_total_ticks: 0,
                 ledge_jump: None,
             },
-        };
+        }
+    }
+
+    #[test]
+    fn trainer_intros_hold_for_one_battle_and_vary_across_rematches() {
+        let mut intros = TrainerIntros::default();
+        let mut origin = encounter();
+        origin.kind = BattleOriginKind::Trainer;
+        let mut previous = None;
+        for frame in 0..4 {
+            origin.source.frame = frame;
+            let mut seen = Vec::new();
+            for _ in Intro::ALL {
+                let intro = intros.choose(&origin);
+                assert_eq!(intros.choose(&origin), intro, "same encounter");
+                assert_ne!(Some(intro), previous, "repeat across rotations");
+                assert!(!seen.contains(&intro), "repeat within a rotation");
+                seen.push(intro);
+                previous = Some(intro);
+                origin.generation += 1;
+            }
+        }
+    }
+
+    #[test]
+    fn encounter_context_selects_the_illustration() {
+        let mut origin = encounter();
+        let mut intros = TrainerIntros::default();
         let mut transition = VisibleBattleTransition {
             frame: 0,
             stronger_enemy: false,
             cave_environment: false,
             trainer_battle: false,
         };
-        assert_eq!(style(&origin, transition), Style::Aurora);
+        assert_eq!(style(&origin, transition, &mut intros), Style::Aurora);
         transition.stronger_enemy = true;
-        assert_eq!(style(&origin, transition), Style::Eclipse);
+        assert_eq!(style(&origin, transition, &mut intros), Style::Eclipse);
         transition.cave_environment = true;
-        assert_eq!(style(&origin, transition), Style::Geode);
+        assert_eq!(style(&origin, transition, &mut intros), Style::Geode);
         origin.source.mode = MovementMode::Surf;
-        assert_eq!(style(&origin, transition), Style::Beacon);
+        assert_eq!(style(&origin, transition, &mut intros), Style::Beacon);
         origin.source.mode = MovementMode::Normal;
         origin.contact = Some(BattleOriginContact::FishingWaterTarget {
             map_id: origin.source.map_name.clone(),
             tile: origin.source.tile.moved(origin.source.facing),
         });
-        assert_eq!(style(&origin, transition), Style::Beacon);
+        assert_eq!(style(&origin, transition, &mut intros), Style::Beacon);
         origin.contact = None;
         origin.kind = BattleOriginKind::StaticWild;
-        assert_eq!(style(&origin, transition), Style::Eclipse);
+        assert_eq!(style(&origin, transition, &mut intros), Style::Eclipse);
+        assert!(
+            intros.last.is_none(),
+            "wild battles leave the rotation alone"
+        );
         origin.kind = BattleOriginKind::Trainer;
         transition.trainer_battle = true;
-        assert_eq!(style(&origin, transition), Style::Duel);
+        assert!(matches!(
+            style(&origin, transition, &mut intros),
+            Style::Duel(_)
+        ));
     }
 }

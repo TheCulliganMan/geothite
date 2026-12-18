@@ -126,7 +126,7 @@ pub(super) fn spawn(
     Ok(())
 }
 
-fn metadata<'a>(
+pub(super) fn metadata<'a>(
     snapshot: &'a RuntimeShellSnapshot,
     learned: &LearnedMove,
 ) -> Result<&'a RuntimeMoveCatalogSnapshot> {
@@ -201,7 +201,7 @@ fn attributes(panel: &mut Panel, data: &RuntimeMoveCatalogSnapshot) {
     panel.label(140, y, &format!("{:>2}", data.pp), PAPER);
 }
 
-fn power(data: &RuntimeMoveCatalogSnapshot) -> String {
+pub(super) fn power(data: &RuntimeMoveCatalogSnapshot) -> String {
     if data.power <= 1 {
         " --".into()
     } else {
@@ -268,17 +268,23 @@ fn button(panel: &mut Panel, x: usize, key: &str, action: &str) {
     panel.label(x + 15, 132, action, PAPER);
 }
 
-fn move_list(
+/// The party editor and the forget prompt share the same move rows. Only
+/// the editor can have a move picked up while the cursor points elsewhere.
+pub(super) fn move_rows(
     panel: &mut Panel,
     snapshot: &RuntimeShellSnapshot,
     moves: &[LearnedMove],
     selected: usize,
+    origin: Option<usize>,
+    top: usize,
 ) -> Result<()> {
     for (index, learned) in moves.iter().enumerate() {
         let data = metadata(snapshot, learned)?;
-        let y = 77 + 13 * index;
+        let y = top + 13 * index;
         let (fill, ink) = if selected == index {
             (GOLD, NIGHT)
+        } else if origin == Some(index) {
+            (MINT, NIGHT)
         } else {
             (LAKE, PAPER)
         };
@@ -299,6 +305,16 @@ fn move_list(
         panel.label(21, y + 2, &name.chars().take(17).collect::<String>(), ink);
         panel.label(155 - pp.len() * 6, y + 2, pp, ink);
     }
+    Ok(())
+}
+
+fn move_list(
+    panel: &mut Panel,
+    snapshot: &RuntimeShellSnapshot,
+    moves: &[LearnedMove],
+    selected: usize,
+) -> Result<()> {
+    move_rows(panel, snapshot, moves, selected, None, 77)?;
     if let Some(learned) = moves.get(selected) {
         let data = metadata(snapshot, learned)?;
         panel.label(6, 133, "CANCEL", SKY);

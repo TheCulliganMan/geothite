@@ -11,11 +11,10 @@ use image::{RgbaImage, imageops};
 use super::baptism;
 use super::duel::{Duel, Entrance};
 use super::spotlight::Strike;
-use super::stage::Setting;
+use super::stage::{self, Setting};
 use super::{Landscape, Scene, Shore};
 use crate::bevy_shell::northstar_battle_motion::Element;
-use crate::bevy_shell::{RenderedTilesetArt, northstar_cast};
-use crate::bevy_shell::{SOURCE_TILE_SIZE, TILE_SIZE, battle_sliding_intro_offsets};
+use crate::bevy_shell::{BattlePortraitTravel, RenderedTilesetArt, northstar_cast};
 
 /// Resolve Ryan's cabin portrait through the production battle renderer.
 /// The fixture supplies the player silhouette independently.
@@ -36,7 +35,7 @@ pub(in crate::bevy_shell) fn ryan_portrait(root: &AssetRoot) -> Result<RgbaImage
 
 /// The native 160×144 scenic layer. Frame numbers are in 60 Hz script ticks.
 pub(in crate::bevy_shell) fn capture(name: &str, frame: u32) -> Vec<u8> {
-    let mut s = Scene::new(((u64::from(frame) * 5 / 24) % 72_000) as i32);
+    let mut s = Scene::new(stage::scenery_phase(u128::from(frame) * 1_000 / 60));
     let setting = match name {
         baptism::HOUSE | "ryan-vs" | "ryan-strike" | "ryan-result" => Setting::Porch,
         "mill-vs" => Setting::Hall("MnMinneapolisGym".into()),
@@ -137,25 +136,21 @@ pub(in crate::bevy_shell) fn with_portraits(
 ) -> RgbaImage {
     let mut out = RgbaImage::from_raw(160, 144, capture(name, frame)).expect("battle LCD size");
     if matches!(name, "mill-vs" | "ryan-vs") && frame < 73 {
-        let (left, right) = battle_sliding_intro_offsets(frame as u8);
-        let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-        for (pic, x, y) in [
-            (back, 16.0 + left / scale, 48),
-            (front, 96.0 + right / scale, 0),
-        ] {
+        let (player, enemy) = BattlePortraitTravel::Northstar.intro(frame as u8);
+        for (pic, x, y) in [(back, player, 48), (front, enemy, 0)] {
             let mut silhouette = pic.clone();
             for pixel in silhouette.pixels_mut() {
                 pixel.0[..3].fill(0);
             }
-            imageops::overlay(&mut out, &silhouette, x.round() as i64, y);
+            imageops::overlay(&mut out, &silhouette, i64::from(x), y);
         }
     } else {
-        let column = if matches!(name, "crown-result" | "ryan-result") {
-            20 - frame.min(24) / 3
+        let x = if matches!(name, "crown-result" | "ryan-result") {
+            BattlePortraitTravel::Northstar.result_x(frame.min(24) as u8)
         } else {
-            12
+            96
         };
-        imageops::overlay(&mut out, front, i64::from(column) * 8, 0);
+        imageops::overlay(&mut out, front, i64::from(x), 0);
         imageops::overlay(&mut out, back, 16, 48);
     }
     out

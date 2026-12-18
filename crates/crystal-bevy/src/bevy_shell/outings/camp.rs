@@ -1,8 +1,11 @@
 //! Six real party members share the shore. Play, affection and cooking earn
 //! separate daily friendship bonuses, so changing screens cannot farm them.
-mod games;
+mod fetch;
+mod finds;
 pub(in crate::bevy_shell) mod habits;
+mod kitchen;
 mod lakeside;
+mod partner;
 
 use anyhow::Result;
 use crystal_assets::music_revisions::games as music;
@@ -11,23 +14,29 @@ use crystal_core::models::pokemon::Pokemon;
 use crystal_core::northstar::{Memories, day, partner_id};
 use crystal_core::state::GameState;
 
-use super::canvas::{Canvas, GOLD, MINT, NAVY, NIGHT, PAPER, RED, SKY, wave};
-use super::{Action, BevyRuntimeShell, Destination, Page, Visit, cycle, scenery};
-use games::{Kitchen, Play, RECIPES};
+use super::canvas::{Canvas, PAPER};
+use super::{Action, BevyRuntimeShell, Destination, Page, Visit, cycle};
+use fetch::Fetch;
+use kitchen::Kitchen;
+use partner::Reaction;
+
+const ACTIVITIES: [&str; 5] = ["PET", "PLAY", "COOK", "PHOTO", "FINDS"];
 
 enum Mode {
     Shore,
     Close,
     Pet { hand: i32, strokes: u8 },
     Kitchen(Kitchen),
-    Play(Play),
+    Play(Fetch),
+    Finds { region: usize },
 }
 
 pub(super) struct Camp {
     mode: Mode,
     direct: bool,
     choice: usize,
-    reaction: u32,
+    reaction: Option<Reaction>,
+    from_shore: bool,
 }
 
 pub(super) fn member(state: &GameState, i: usize) -> Option<&Pokemon> {
@@ -41,12 +50,18 @@ pub(super) fn member(state: &GameState, i: usize) -> Option<&Pokemon> {
 }
 
 pub(super) fn select_partner(state: &GameState, visit: &mut Visit, back: bool) {
-    for _ in 0..6 {
-        visit.partner = cycle(visit.partner, 6, back);
-        if member(state, visit.partner).is_some() {
+    visit.partner = next_member(state, visit.partner, back);
+}
+
+fn next_member(state: &GameState, mut i: usize, back: bool) -> usize {
+    let count = state.storage.party.pokemon.len();
+    for _ in 0..count {
+        i = cycle(i, count, back);
+        if member(state, i).is_some() {
             break;
         }
     }
+    i
 }
 
 fn memory(state: &GameState, m: &Pokemon) -> Memories {
@@ -58,14 +73,40 @@ fn memory(state: &GameState, m: &Pokemon) -> Memories {
         .unwrap_or_default()
 }
 
+/// Current favorite, including learned preferences after three meals.
+pub(super) fn favorite_dish(state: &GameState, mon: &Pokemon) -> &'static str {
+    kitchen::RECIPES[habits::favorite(mon, &memory(state, mon))]
+}
+
 impl Camp {
-    pub(super) fn new(_shell: &BevyRuntimeShell, _v: &mut Visit, direct: bool) -> Self {
+    pub(super) fn new(shell: &BevyRuntimeShell, v: &mut Visit, direct: bool) -> Self {
+        // A nursery transfer can remove the teammate last seen at camp.
+        let state = shell.shell.session().state();
+        if member(state, v.partner).is_none() {
+            select_partner(state, v, false);
+        }
         Self {
             mode: if direct { Mode::Close } else { Mode::Shore },
             direct,
             choice: 0,
-            reaction: 0,
+            reaction: None,
+            from_shore: false,
         }
+    }
+
+    pub(super) fn cook(&mut self) {
+        self.from_shore = matches!(self.mode, Mode::Shore);
+        self.mode = Mode::Kitchen(Kitchen::default());
+    }
+
+    pub(super) fn finds(&mut self) {
+        self.choice = ACTIVITIES.len() - 1;
+        self.mode = Mode::Finds { region: 0 };
+    }
+
+    pub(super) fn fetch(&mut self) {
+        self.choice = 1;
+        self.mode = Mode::Play(Fetch::default());
     }
 
     fn close(&mut self) -> Action {
@@ -80,24 +121,32 @@ impl Camp {
         };
         let id = partner_id(mon);
         let m = state.northstar.partners.entry(id).or_default();
+        let before = mon.happiness;
         if m.last_pet != today {
             mon.happiness = mon.happiness.saturating_add(3);
             m.last_pet = today;
         }
         m.affection = m.affection.saturating_add(1);
-        self.reaction = v.clock.wrapping_add(130);
+        self.reaction = Some(Reaction {
+            since: v.clock,
+            gain: mon.happiness - before,
+        });
         self.mode = Mode::Close;
         Action::Cue("SFX_CAUGHT_MON")
     }
 }
 
 impl Page for Camp {
+    fn animated(&self, visit: &Visit) -> bool {
+        !visit.reduced && !matches!(self.mode, Mode::Finds { .. })
+    }
+
     fn music(&self) -> Option<&'static music::Game> {
         match &self.mode {
             Mode::Kitchen(_) => Some(&music::CAMP_KITCHEN),
             Mode::Pet { .. } => Some(&music::PETTING),
             Mode::Play(_) => Some(&music::FETCH),
-            Mode::Close | Mode::Shore => None,
+            Mode::Close | Mode::Shore | Mode::Finds { .. } => None,
         }
     }
 
@@ -112,13 +161,14 @@ impl Page for Camp {
         if member(state, v.partner).is_none() {
             return Ok(Action::Back);
         }
+        self.reaction = None;
         let action = match &mut self.mode {
             Mode::Shore => match b {
                 B => Action::Back,
                 A => self.close(),
                 Select => Action::Go(Destination::Camera),
                 Start => {
-                    self.mode = Mode::Kitchen(Kitchen::default());
+                    self.cook();
                     Action::Stay
                 }
                 _ => {
@@ -134,11 +184,10 @@ impl Page for Camp {
                 }
                 Left | Right => {
                     select_partner(state, v, b == Left);
-                    self.reaction = 0;
                     Action::Stay
                 }
                 Up | Down => {
-                    self.choice = cycle(self.choice, 4, b == Up);
+                    self.choice = cycle(self.choice, ACTIVITIES.len(), b == Up);
                     Action::Stay
                 }
                 Select => Action::Go(Destination::Camera),
@@ -150,9 +199,10 @@ impl Page for Camp {
                                 strokes: 0,
                             }
                         }
-                        1 => self.mode = Mode::Play(Play::new(v)),
-                        2 => self.mode = Mode::Kitchen(Kitchen::default()),
-                        _ => return Ok(Action::Go(Destination::Camera)),
+                        1 => self.fetch(),
+                        2 => self.cook(),
+                        3 => return Ok(Action::Go(Destination::Camera)),
+                        _ => self.finds(),
                     }
                     Action::Stay
                 }
@@ -186,11 +236,31 @@ impl Page for Camp {
             }
             Mode::Kitchen(k) => {
                 if b == B && !k.cooking() {
-                    self.close()
+                    self.mode = if self.from_shore {
+                        Mode::Shore
+                    } else {
+                        Mode::Close
+                    };
+                    Action::Stay
                 } else {
                     k.input(state, v, b)
                 }
             }
+            Mode::Finds { region } => match b {
+                B => self.close(),
+                Left | Right => {
+                    *region = cycle(*region, finds::PLACES.len(), b == Left);
+                    Action::Stay
+                }
+                Up | Down => {
+                    select_partner(state, v, b == Up);
+                    Action::Stay
+                }
+                A | Start | Select => {
+                    *region = 0;
+                    Action::Stay
+                }
+            },
         };
         Ok(action)
     }
@@ -214,94 +284,13 @@ impl Page for Camp {
             c.footer("B BACK");
             return;
         };
-        let m = memory(state, mon);
-        let t = v.time();
-        let name = mon.nickname.chars().take(12).collect::<String>();
-        let sheet = v.art.partner(mon);
         match &self.mode {
             Mode::Shore => lakeside::draw(c, state, v),
             Mode::Play(game) => game.draw(c, mon, v),
-            Mode::Kitchen(k) => k.draw(c, state, mon, v),
-            Mode::Pet { .. } | Mode::Close => {
-                scenery::shore(c, v.sky, t);
-                scenery::air(c, v.sky, t);
-                let pet = matches!(self.mode, Mode::Pet { .. });
-                let x = if pet { 80 } else { 43 };
-                c.oval(x, 89, 30, 4, NIGHT);
-                let feet = 90 - wave(t, 25, 2);
-                if let Some(frame) = v.art.portrait(
-                    &mon.species.id,
-                    super::super::visible_pokemon_is_shiny(mon),
-                    t / 22,
-                ) {
-                    c.portrait(frame, x, feet, frame.width().min(64) as i32);
-                } else {
-                    c.walker(sheet, x, feet, 4, 0, t / 24);
-                }
-                c.header(&name, habits::trait_name(mon));
-                if let Mode::Pet { hand, strokes } = self.mode {
-                    c.oval(x + hand * 17, 41, 6, 4, NIGHT);
-                    c.oval(x + hand * 17, 40, 5, 3, PAPER);
-                    for i in 0..3 {
-                        c.rect(
-                            x + hand * 17 - 3 + i * 3,
-                            34 + (i - 1i32).abs(),
-                            2,
-                            6,
-                            PAPER,
-                        );
-                    }
-                    c.rect(0, 99, 160, 31, NAVY);
-                    for i in 0..5 {
-                        heart(c, 40 + i * 20, 108, i < i32::from(strokes));
-                    }
-                    c.center(118, "STROKE SIDE TO SIDE", MINT);
-                    c.footer("L/R OR A   PET    B BACK");
-                } else {
-                    c.frame(84, 20, 73, 71, NIGHT, NAVY);
-                    for (i, label) in ["PET", "PLAY", "COOK", "PHOTO"].iter().enumerate() {
-                        let y = 26 + i as i32 * 16;
-                        if i == self.choice {
-                            c.rect(88, y - 3, 65, 13, GOLD);
-                        }
-                        c.middle(120, y, label, if i == self.choice { NIGHT } else { PAPER });
-                    }
-                    if v.clock < self.reaction {
-                        for i in -1..=1 {
-                            heart(c, x + 17 * i, 25 - wave(t + i * 8, 20, 7), true);
-                        }
-                    }
-                    c.rect(0, 95, 160, 35, NAVY);
-                    c.center(
-                        98,
-                        if v.clock < self.reaction {
-                            "NUZZLES INTO YOUR HAND"
-                        } else {
-                            habits::mood(mon, &m, v.sky, t)
-                        },
-                        GOLD,
-                    );
-                    c.text(5, 109, "BOND", MINT);
-                    c.meter(36, 110, 59, i32::from(mon.happiness), 255, RED);
-                    let fav = habits::favorite(mon, &m);
-                    c.center(120, &format!("LOVES {}", RECIPES[fav]), PAPER);
-                    c.text(101, 109, &format!("PLAY {}", m.games.min(999)), SKY);
-                    c.footer("L/R TEAM  UP/DN  A PICK");
-                }
-            }
+            Mode::Kitchen(k) => k.draw(c, state, v),
+            Mode::Finds { region } => finds::draw(c, state, mon, v, *region),
+            Mode::Pet { hand, strokes } => partner::pet(c, mon, v, *hand, *strokes),
+            Mode::Close => partner::draw(c, state, mon, v, self.choice, self.reaction.as_ref()),
         }
     }
-}
-
-fn heart(c: &mut Canvas, x: i32, y: i32, filled: bool) {
-    let color = if filled { RED } else { SKY };
-    c.oval(x - 2, y - 2, 2, 2, color);
-    c.oval(x + 2, y - 2, 2, 2, color);
-    for i in 0..4 {
-        c.rect(x - 3 + i, y + i, 7 - 2 * i, 1, color);
-    }
-    if !filled {
-        c.rect(x - 2, y - 2, 5, 3, NAVY);
-    }
-    c.dot(x - 2, y - 3, PAPER);
 }

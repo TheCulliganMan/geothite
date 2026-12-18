@@ -18,10 +18,11 @@ pub use family::{Family, Nest};
 
 /// Index of a calendar day, with a Sunday origin, independent of RTC wraps.
 pub fn day(time: &TimeState) -> u32 {
-    u32::from(compute_day_count(
-        GameDate::new(1970, 1, 4),
-        time.current_date,
-    )) + 1
+    day_index(time.current_date)
+}
+
+fn day_index(date: GameDate) -> u32 {
+    u32::from(compute_day_count(GameDate::new(1970, 1, 4), date)) + 1
 }
 
 /// Challenge week. Zero is reserved for a trainer who has never entered.

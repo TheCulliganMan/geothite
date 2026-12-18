@@ -14,7 +14,7 @@ use crystal_runtime::RuntimeShellSnapshot;
 
 use super::{
     BevyRuntimeShell, SOURCE_TILE_SIZE, TILE_SIZE, VisibleMoveAnimation,
-    mark_runtime_presentation_dirty, queue_visible_battle_sound_effect,
+    mark_runtime_presentation_dirty, northstar_battle_motion, queue_visible_battle_sound_effect,
     queue_visible_pokemon_animation_cry, queue_visible_pokemon_cry,
     queue_visible_shell_sound_effect, queue_visible_slow_cry, render_double_battle_replay,
     visible_move_animation_definition_with_substitute, visible_move_battler_offsets,
@@ -46,6 +46,8 @@ pub(super) struct DoubleClip {
     pub opening: bool,
     initial_hp: [u16; 4],
     final_hp: [u16; 4],
+    contacts: Vec<u16>,
+    scripted_gesture: bool,
 }
 
 // Core orders the player side first. All three painters use screen order.
@@ -132,6 +134,23 @@ impl DoubleClip {
             }
         }
         let animation = source_animation(scene, &before);
+        // Keep the object program's hit times even during the recovery frames
+        // after it returns. Several stars on one tick are a single contact.
+        let mut contacts = Vec::new();
+        let mut scripted_gesture = false;
+        if let Some(program) = &animation {
+            scripted_gesture = program
+                .bg_events
+                .iter()
+                .any(|event| event.effect_id.starts_with(northstar_battle_motion::PREFIX));
+            for event in &program.object_events {
+                if northstar_battle_motion::is_hit(&event.command)
+                    && contacts.last() != Some(&event.frame)
+                {
+                    contacts.push(event.frame);
+                }
+            }
+        }
         let recall = std::array::from_fn(|position| {
             let i = position ^ 2;
             scene.send_out.contains(&i)
@@ -167,6 +186,8 @@ impl DoubleClip {
             opening: false,
             initial_hp: std::array::from_fn(|i| scene.before_hp[i ^ 2]),
             final_hp: std::array::from_fn(|i| scene.hp[i ^ 2]),
+            contacts,
+            scripted_gesture,
         }
     }
 
@@ -203,12 +224,34 @@ impl DoubleClip {
         self.scene_arc()
     }
 
-    fn impact(&self) -> f32 {
-        if self.move_id.is_none() {
+    /// First contact as a fraction of the whole clip, including recovery.
+    pub fn impact(&self) -> f32 {
+        if let Some(&first) = self.contacts.first() {
+            f32::from(first) / self.total as f32
+        } else if self.move_id.is_none() {
             0.15
         } else {
             (1. - 22. / self.total as f32).clamp(0.46, 0.72)
         }
+    }
+
+    fn contact_age(&self) -> Option<u32> {
+        if self.contacts.is_empty() {
+            let tick = (self.impact() * self.total as f32).round() as u32;
+            return self.frame.checked_sub(tick);
+        }
+        self.contacts
+            .iter()
+            .rev()
+            .find_map(|&tick| self.frame.checked_sub(u32::from(tick)))
+    }
+
+    /// Ticks since the most recent damaging contact at this position.
+    pub fn hit_age(&self, slot: usize) -> Option<u32> {
+        if self.send_out[slot] || self.final_hp[slot] >= self.initial_hp[slot] {
+            return None;
+        }
+        self.contact_age()
     }
 
     pub fn hp(&self, position: usize) -> u16 {
@@ -217,7 +260,13 @@ impl DoubleClip {
         if self.send_out[position] {
             return if self.after_cut() { new } else { old };
         }
-        let fraction = ((self.progress() - self.impact()) / (0.98 - self.impact())).clamp(0., 1.);
+        let start = self.impact();
+        // Spread a multi-hit change over the contacts without inventing
+        // damage per hit. Unscripted changes keep their original timing.
+        let end = self.contacts.last().map_or(0.98, |&last| {
+            ((f32::from(last) + 15.) / self.total as f32).min(1.)
+        });
+        let fraction = ((self.progress() - start) / (end - start)).clamp(0., 1.);
         (f32::from(old) + (f32::from(new) - f32::from(old)) * fraction).round() as u16
     }
 
@@ -232,6 +281,7 @@ impl DoubleClip {
             progress: self.progress(),
             damage: std::array::from_fn(|i| self.final_hp[i] < self.initial_hp[i]),
             impact: self.impact(),
+            contact_age: self.contact_age(),
             has_objects: self
                 .animation
                 .as_ref()
@@ -239,25 +289,52 @@ impl DoubleClip {
         }
     }
 
+    pub fn entry_progress(&self, slot: usize) -> Option<f32> {
+        self.motion().entry_progress(slot)
+    }
+
     pub fn pose(&self, slot: usize) -> Pose {
         let mut pose = self.motion().pose(slot);
+        let user = self.actor == Some(slot);
+        if !user && !self.targets[slot] {
+            return pose;
+        }
+        // An authored gesture owns the entire approach and recovery, even
+        // when its offset passes through zero. A target without a hit star
+        // keeps the board's damage reaction.
+        if self.scripted_gesture && (user || !self.contacts.is_empty()) {
+            pose.offset = [0.; 2];
+        }
         let Some(animation) = self.program() else {
             return pose;
         };
-        let user = self.actor == Some(slot);
-        if user || self.targets[slot] {
-            let player = user == animation.player_move;
-            let (a, b) = visible_move_battler_offsets(Some(animation));
-            let offset = if player { a } else { b };
-            let (show_player, show_enemy) = visible_move_battler_visibility(Some(animation));
-            if !(if player { show_player } else { show_enemy }) {
-                pose.scale = 0.;
-            }
-            let drift = offset + visible_move_screen_offset(Some(animation));
-            let scale = SOURCE_TILE_SIZE as f32 / TILE_SIZE;
-            pose.offset[0] += (drift.x * scale).clamp(-16., 16.);
-            pose.offset[1] -= (drift.y * scale).clamp(-18., 18.);
+        let player = user == animation.player_move;
+        let (a, b) = visible_move_battler_offsets(Some(animation));
+        let offset = if player { a } else { b };
+        let (show_player, show_enemy) = visible_move_battler_visibility(Some(animation));
+        if !(if player { show_player } else { show_enemy }) {
+            pose.scale = 0.;
         }
+        let scale = SOURCE_TILE_SIZE as f32 / TILE_SIZE;
+        if offset.x != 0. || offset.y != 0. {
+            // A teammate can be behind the actor. Mirror that branch of
+            // the animation without reversing a simultaneous enemy hit.
+            let mut x = offset.x;
+            if let Some(actor) = self.actor
+                && self.targets[actor ^ 1]
+                && (slot == (actor ^ 1)
+                    || user && !self.targets[actor ^ 2] && !self.targets[actor ^ 3])
+            {
+                let right = CENTERS[actor ^ 1][0] > CENTERS[actor][0];
+                if right != animation.player_move {
+                    x = -x;
+                }
+            }
+            pose.offset = [x * scale, -offset.y * scale];
+        }
+        let screen = visible_move_screen_offset(Some(animation));
+        pose.offset[0] = (pose.offset[0] + screen.x * scale).clamp(-16., 16.);
+        pose.offset[1] = (pose.offset[1] - screen.y * scale).clamp(-18., 18.);
         pose
     }
 

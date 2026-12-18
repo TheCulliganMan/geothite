@@ -10,12 +10,12 @@ use crate::{
 /// Reorchestrated Halls cues, in listening order. Map assignments stay intact.
 pub const OVERTURE_ARRANGEMENTS: &[&str] = &[
     "MUSIC_MN_PORCH_LIGHT",
-    "MUSIC_MN_KITE_STRING",
-    "MUSIC_MN_GRASS_STAINS",
-    "MUSIC_MN_ROUTE_06",
-    "MUSIC_MN_ROUTE_07",
-    "MUSIC_MN_ROUTE_09",
-    "MUSIC_MN_ROUTE_15",
+    MinnesotaTune::KITE_STRING.id,
+    MinnesotaTune::GRASS_STAINS.id,
+    MinnesotaTune::ROUTE_06.id,
+    MinnesotaTune::ROUTE_07.id,
+    MinnesotaTune::ROUTE_09.id,
+    MinnesotaTune::ROUTE_15.id,
     "MUSIC_MN_POSTCARDS",
     "MUSIC_MN_COTTONWOOD",
     "MUSIC_MN_LAKE_STREET",

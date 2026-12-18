@@ -1,7 +1,7 @@
 //! Orthographic tiles for the exposed stone, paths and underground rivers.
 use super::accents::Accent;
 use super::style::Motif;
-use super::{BattleTransitionTile, Color, Site, Style, Surface, daylight, ice, mix, seed};
+use super::{BattleTransitionTile, Color, Site, Style, Surface, daylight, ice, mix, seed, strata};
 
 pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Color; 64] {
     let solid = site.outside || site.surface.solid(style, site.block);
@@ -16,14 +16,15 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
     } else {
         None
     };
-    let inlay = site.surface == Surface::Inlay && !accent.as_ref().is_some_and(Accent::machine);
+    let inlay = site.surface == Surface::Inlay && !accent.as_ref().is_some_and(Accent::covers_inlay);
+    let ledge = strata::wall_glyph(style, site.block, site.tile, site.x, site.y);
     let shaft = mine_shaft(style.map, site);
     std::array::from_fn(|i| {
         let x = site.x * 8 + (i % 8) as i32;
         let y = site.y * 8 + (i / 8) as i32;
         let source = tile.palette[tile.indices[i] as usize];
         if solid {
-            let color = bedrock(style, site, x, y);
+            let color = strata::wall(style, site, x, y);
             if inlay {
                 // Preserve the authored silhouette of each fossil, lamp
                 // and crystal. Let its stone backing join the surrounding
@@ -40,7 +41,7 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
             });
         }
         if site.surface == Surface::Floor {
-            return floor(style, site, x, y);
+            return strata::floor(style, site, x, y);
         }
         if style.motif == Motif::Frost {
             return ice::pixel(style.map, site.block, u16::from(site.tile), x, y, source)
@@ -51,49 +52,35 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
         if shaft {
             return hatch(style, u, v, false);
         }
+        if ledge {
+            return strata::wall(style, site, x, y);
+        }
         match site.tile {
             0x01 if site.block == 0x24 && x.rem_euclid(32) >= 16 && y.rem_euclid(32) >= 16 => {
-                daylight::descent(style, u, v, floor(style, site, x, y))
+                daylight::descent(style, u, v, strata::floor(style, site, x, y))
             }
             0x1a | 0x1b if matches!(site.block, 0x4c | 0x63) => {
                 daylight::descent(style, u, v + 16, style.rock)
             }
-            0x01 | 0x16 => floor(style, site, x, y),
+            0x01 | 0x16 => strata::floor(style, site, x, y),
             0x14 => pool(style, site, x, y, source),
-            0x0c | 0x0d | 0x1c | 0x1d => boulder(style, x, y),
+            0x0c | 0x0d | 0x1c | 0x1d => boulder(style, site, x, y),
             // This corner has a solid 16px foot below the left bank. The
             // same numbers in the industrial sheets are machinery instead.
-            0x50..=0x53 if site.block == 0x4d && !special(style, site.block) => {
-                boulder(style, x, y)
+            0x50..=0x53 if site.block == 0x4d && !style.industrial_sheet(site.block) => {
+                boulder(style, site, x, y)
             }
             0x2a | 0x2b | 0x3a | 0x3b if site.block == 7 => hatch(style, u, v, false),
             0x22 | 0x23 | 0x32 | 0x33 if site.block == 0x0b => hatch(style, u, v, true),
-            0x05 | 0x07 | 0x0a | 0x0b => {
-                let a = if matches!(site.tile, 5 | 10) {
-                    x.rem_euclid(8)
-                } else {
-                    7 - x.rem_euclid(8)
-                };
-                let b = if matches!(site.tile, 5 | 7) {
-                    y.rem_euclid(8)
-                } else {
-                    7 - y.rem_euclid(8)
-                };
-                match a + b {
-                    0..=3 => style.shadow,
-                    4..=6 => mix(style.rock, style.shadow, 14),
-                    7..=8 => style.rock,
-                    9 => mix(style.ground, style.sun, 8),
-                    _ => mix(style.ground, style.rock, 13),
-                }
-            }
-            // Mixed mine blocks still use the standard bank and ledge
-            // glyphs alongside their own grilles and machinery.
-            // The top edge blocks northward movement only. Carry the path
-            // right up to the lip so a lateral route still reads as open.
-            0x24 if v >= 4 => floor(style, site, x, y),
-            0x15 | 0x17 | 0x24..=0x27 => ledge(style, site.tile, x, y),
-            0x36 | 0x37 if !special(style, site.block) => {
+            // A north-facing lip blocks only upward travel. Leave the lateral
+            // route open, even where the neighboring glyph is another lip.
+            0x24 if !site.bank[0] && v % 8 < 3 => match v % 8 {
+                0 => style.shadow,
+                1 => mix(style.rock, style.ground, 10),
+                _ => mix(style.ground, style.rock, 12),
+            },
+            0x24 => strata::floor(style, site, x, y),
+            0x36 | 0x37 if !style.industrial_sheet(site.block) => {
                 if u == 0 || u == 15 || v % 4 == 3 {
                     style.shadow
                 } else if u == 1 || u == 14 {
@@ -126,7 +113,7 @@ fn mine_shaft(map: &str, site: Site) -> bool {
 
 // The four boulder quadrants belong to one movement square. A broken
 // upper face and scalloped cast shadow separate them from long ledges.
-fn boulder(s: Style, x: i32, y: i32) -> Color {
+fn boulder(s: Style, site: Site, x: i32, y: i32) -> Color {
     const STONE: [&[u8; 16]; 16] = [
         b"     ######     ",
         b"   ##++++oo##   ",
@@ -145,6 +132,42 @@ fn boulder(s: Style, x: i32, y: i32) -> Color {
         b"     .......    ",
         b"                ",
     ];
+    const SLAB: [&[u8; 16]; 16] = [
+        b"                ",
+        b"      ######    ",
+        b"    ##++++oo#   ",
+        b"  ##+***++ooo#  ",
+        b" #++++++ooxoo#  ",
+        b" #+ooooooxxxox# ",
+        b"#oooooxxx##xxx# ",
+        b"#ooxxxxoooxxxxx#",
+        b"#xxxooooxxxx#xx#",
+        b" #oooooxxxx###x#",
+        b" #xxooxxxx####. ",
+        b"  #xxxxx####... ",
+        b"  ########....  ",
+        b"   .........    ",
+        b"      ....      ",
+        b"                ",
+    ];
+    const SPLIT: [&[u8; 16]; 16] = [
+        b"     ####       ",
+        b"    #+++o#      ",
+        b"  ##+**+oo###   ",
+        b" #++++oox#++o#  ",
+        b" #+o+oox#++oox# ",
+        b"#+oo+ox#oooxxx# ",
+        b"#ooooxxooxxxxo# ",
+        b"#oooxoxxxxxxoxx#",
+        b" #oxxxx##xxooxx#",
+        b" #oxx##xxooxxx#.",
+        b" #xx##oxxxxxx##.",
+        b"  ##xoxxxxx###..",
+        b"  #xx#####..... ",
+        b"   ###.......   ",
+        b"    ......      ",
+        b"                ",
+    ];
     let h = seed(x.div_euclid(16), y.div_euclid(16));
     let u = x.rem_euclid(16) as usize;
     let v = y.rem_euclid(16) as usize;
@@ -153,14 +176,19 @@ fn boulder(s: Style, x: i32, y: i32) -> Color {
     } else {
         s.sun
     };
-    match STONE[v][if h % 3 == 0 { 15 - u } else { u }] {
+    let shape = match h % 3 {
+        0 => SLAB,
+        1 => SPLIT,
+        _ => STONE,
+    };
+    match shape[v][u] {
         b'#' => mix(s.shadow, [0; 3], 7),
-        b'.' => mix(s.ground, s.shadow, 13),
+        b'.' => mix(strata::floor(s, site, x, y), s.shadow, 14),
         b'x' => mix(s.rock, s.shadow, 7),
         b'o' => mix(s.rock, s.ground, 10 + h % 6),
         b'+' => mix(s.ground, top, 6),
         b'*' => top,
-        _ => s.ground,
+        _ => strata::floor(s, site, x, y),
     }
 }
 
@@ -183,8 +211,7 @@ fn margin(site: Site, x: i32, y: i32) -> i32 {
     let u = x.rem_euclid(8);
     let v = y.rem_euclid(8);
     let mut d = 8;
-    // Include the four diagonal cells. Without their contribution each
-    // boulder casts a square cross and banks end in a bright right angle.
+    // Round the waterline around corners of the bank.
     let corner = |a: i32, b: i32| a.max(b) + a.min(b) / 2 + 1;
     for (gap, bank) in [
         v,
@@ -204,140 +231,6 @@ fn margin(site: Site, x: i32, y: i32) -> i32 {
         }
     }
     d
-}
-
-fn special(style: Style, block: u16) -> bool {
-    block >= 0x40
-        && matches!(
-            style.map,
-            "MnIronHaulage"
-                | "MnIronPumpGallery"
-                | "MnIronDrillCore"
-                | "MnIronVentilation"
-                | "MnIronSump"
-        )
-}
-
-// The fracture lines of a shelf run across several blocks. Fold their
-// ends back on themselves so that the strata break into separate crags.
-fn outcrop(s: Style, x: i32, y: i32, base: Color) -> Color {
-    let fold = |t: i32, n: i32| (t.rem_euclid(2 * n) - n).abs();
-    let level = y + fold(x, 69) / 3 - fold(x + 29, 25) / 3 + fold(x, 11) / 4;
-    let layer = level.div_euclid(28);
-    let along = x + layer * 39;
-    let split = seed(along.div_euclid(83), layer);
-    let u = along.rem_euclid(83) - 41;
-    let h = level.rem_euclid(28) - 5;
-    let span = 23 + split % 17;
-    let lip = (u.abs() - span + 11).max(0) / 2;
-    let ridge = h - lip;
-    if u.abs() >= span || ridge < 0 || ridge > (span - u.abs()).min(16) {
-        return base;
-    }
-    let cut = (u + split + h / 3).rem_euclid(17);
-    let tint = match (ridge, cut) {
-        (0, 3..=13) if split % 3 == 0 => return mix(s.rock, s.ground, 5),
-        (0, 2..=15) => 24,
-        (1..=3, 2..=13) => 16,
-        (4, 4..=12) | (8, 7..=11) => 12,
-        (2.., 0..=1) | (5..=7, _) => return mix(s.shadow, [0; 3], 5),
-        (9.., _) => 4,
-        _ => 8,
-    };
-    mix(base, s.rock, tint)
-}
-
-// A narrow light-catching lip surrounds the exposed edges of the rock.
-fn bedrock(s: Style, site: Site, x: i32, y: i32) -> Color {
-    let u = x.rem_euclid(32);
-    let v = y.rem_euclid(32);
-    let band = y + (x.div_euclid(6) + x.div_euclid(17)).rem_euclid(5);
-    let row = band.div_euclid(12);
-    let slab = x + row * 11 + band.rem_euclid(12) / 4;
-    let hash = seed(slab.div_euclid(27), row);
-    let a = slab.rem_euclid(27);
-    let b = band.rem_euclid(12);
-    let seam = a == 0 || b == 0 || (a < 4 && b + a == 4);
-    let base = if seam {
-        0
-    } else if b == 1 && a < 18 {
-        10
-    } else if a < 4 {
-        8
-    } else {
-        2 + hash % 5
-    };
-    let mut depth = 32;
-    for (d, wall) in [v, 31 - u, 31 - v, u].into_iter().zip(site.rock) {
-        if !wall {
-            depth = depth.min(d);
-        }
-    }
-    let dark = mix(s.shadow, s.rock, base + (15 - depth).max(0) / 2);
-    if site.outside {
-        return mix(s.shadow, dark, 19);
-    }
-    let dark = mix(dark, outcrop(s, x, y, dark), 16);
-    if depth > 9 {
-        return dark;
-    }
-    let edge = if !site.rock[2] && depth == 31 - v || !site.rock[0] && depth == v {
-        x
-    } else {
-        y
-    };
-    let p = edge.rem_euclid(17);
-    let bevel = (p - 8).abs() / 3 + seed(edge.div_euclid(17), 7) % 3;
-    let h = depth + bevel;
-    match h {
-        0..=2 => mix(s.shadow, [0; 3], 8),
-        3..=5 if p < 2 => s.shadow,
-        3..=5 => mix(s.shadow, s.rock, 17),
-        6 if p > 2 => mix(s.rock, s.ground, 14),
-        7 if p > 2 => mix(s.rock, s.ground, 4),
-        _ => dark,
-    }
-}
-
-fn ledge(s: Style, id: u8, x: i32, y: i32) -> Color {
-    let (along, high) = match id {
-        0x15 => (y, x.rem_euclid(16)),
-        0x17 => (y, 15 - x.rem_euclid(16)),
-        0x24 => (x, y.rem_euclid(8)),
-        _ => (x, 15 - y.rem_euclid(16)),
-    };
-    let seam = (along + high.div_euclid(6) * 5).rem_euclid(13);
-    let slope = (seam - 6).abs() / 3;
-    let edge = high - slope;
-    let face = mix(s.shadow, s.rock, 16 + seed(along.div_euclid(13), 4) % 16);
-    match edge {
-        ..=0 => s.shadow,
-        1 if seam > 4 => mix(s.rock, s.ground, 13),
-        2..=4 if seam > 1 => face,
-        5 if seam > 1 => mix(s.rock, s.ground, 24),
-        6 if seam > 1 => mix(s.ground, s.sun, 11),
-        7..=12 if seam > 1 => mix(s.rock, s.ground, 8),
-        13.. => mix(s.rock, s.ground, 21),
-        _ => mix(s.shadow, s.rock, 6),
-    }
-}
-
-// Keep the centre of each walking lane clear. Only the surrounding bank
-// casts shade here. The placed fossils and mineral seams supply the detail.
-fn floor(s: Style, site: Site, x: i32, y: i32) -> Color {
-    let u = x.rem_euclid(32);
-    let v = y.rem_euclid(32);
-    let mut edge = 32;
-    for (d, rock) in [v, 31 - u, 31 - v, u].into_iter().zip(site.rock) {
-        if rock {
-            edge = edge.min(d);
-        }
-    }
-    mix(
-        s.ground,
-        s.rock,
-        ((10 - edge).max(0) * 2).max((6 - margin(site, x, y)).max(0) * 3),
-    )
 }
 
 fn pool(s: Style, site: Site, x: i32, y: i32, source: Color) -> Color {

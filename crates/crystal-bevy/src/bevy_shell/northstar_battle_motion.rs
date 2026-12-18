@@ -1,36 +1,44 @@
 //! Native-pixel gestures shared by the 2D battle and painted replay.
-//! The graphical client also animates intact Minnesota battler pictures.
+//! Intact Minnesota pictures use a separate sheet for each side and palette.
 
 mod battler;
+mod bills;
+mod choreography;
+mod crests;
 mod eyes;
+mod expressions;
 mod impact;
-mod poses;
+mod sheet;
+mod strokes;
+mod trainer;
 
 use bevy::prelude::Vec3;
 
-pub(super) use battler::{Battler, animate};
+pub(super) use battler::{Battler, animate, fall};
 pub(super) use impact::{Element, Impact};
+pub(super) use sheet::{IdlePartner, Sheet};
+pub(super) use trainer::{Trainer, pitch, throw_offset};
 
 use super::{
     SOURCE_TILE_SIZE, TILE_SIZE, VisibleMoveAnimation, VisibleMoveBgEvent,
     VisibleMoveObjectCommand, target_player_for_effect, visible_battle_anim_sine,
 };
 
-const PREFIX: &str = "BATTLE_BG_EFFECT_NORTHSTAR_";
+pub(super) const PREFIX: &str = "BATTLE_BG_EFFECT_NORTHSTAR_";
 
-// Equally spaced poses from rest through anticipation, release and recovery.
+// Keys from rest through anticipation, release and recovery.
 // Positive X and Y move toward the opponent from the player's side.
 fn poses(gesture: &str) -> Option<[(i32, i32); 7]> {
     Some(match gesture {
-        "STRIKE" => [(0, 0), (-2, 0), (-2, -1), (4, 2), (5, 2), (2, 0), (0, 0)],
-        "CAST" => [(0, 0), (0, 2), (1, 3), (2, 3), (-2, 1), (-1, 0), (0, 0)],
-        "PUSH" => [(0, 0), (0, -1), (0, 1), (0, 3), (0, 2), (0, 1), (0, 0)],
-        "ARC" => [(0, 0), (-1, -1), (0, 3), (3, 6), (5, 4), (2, 1), (0, 0)],
-        "STAMP" => [(0, 0), (-1, 2), (0, 5), (1, 5), (2, -1), (1, 1), (0, 0)],
-        "BRACE" => [(0, 0), (-2, 1), (-2, 1), (1, -1), (1, -1), (0, 0), (0, 0)],
+        "STRIKE" => [(0, 0), (-2, 0), (-3, -1), (3, 2), (5, 2), (1, 0), (0, 0)],
+        "CAST" => [(0, 0), (-1, 1), (-1, 3), (3, 3), (-2, 2), (-1, 0), (0, 0)],
+        "PUSH" => [(0, 0), (0, -1), (0, 1), (0, 3), (0, 2), (0, 0), (0, 0)],
+        "ARC" => [(0, 0), (-2, -1), (0, 3), (3, 6), (5, 4), (3, 0), (0, 0)],
+        "STAMP" => [(0, 0), (-1, -1), (0, 4), (1, 5), (2, -1), (1, 1), (0, 0)],
+        "BRACE" => [(0, 0), (-2, 1), (-3, 1), (1, -1), (1, -1), (-1, 0), (0, 0)],
         "CALL" => [(0, 0), (-1, 1), (3, 2), (0, 0), (2, 1), (1, 0), (0, 0)],
         "RISE" => [(0, 0), (0, -1), (0, 2), (0, 4), (0, 4), (0, 2), (0, 0)],
-        "DRAW" => [(0, 0), (2, 1), (3, 1), (1, 2), (-2, 2), (-1, 1), (0, 0)],
+        "DRAW" => [(0, 0), (2, 1), (3, 1), (2, 2), (-3, 2), (-1, 1), (0, 0)],
         "SWAY" => [(0, 0), (-2, 1), (-2, 2), (0, 3), (2, 2), (1, 1), (0, 0)],
         _ => return None,
     })
@@ -43,13 +51,31 @@ fn sample(gesture: &str, age: u16, duration: u16, strength: u8) -> (i32, i32) {
     let Some(track) = poses(gesture) else {
         return (0, 0);
     };
-    let at = usize::from(age) * (track.len() - 1);
-    let segment = at / usize::from(duration);
-    let fraction = (at % usize::from(duration)) as f32 / f32::from(duration);
+    // A quick plant after the apex makes the stamp feel heavy. The lunge
+    // keeps its extended pose for a beat before the longer recovery.
+    let keys: [u32; 7] = match gesture {
+        "STAMP" => [0, 16, 35, 50, 60, 76, 100],
+        "STRIKE" | "PUSH" => [0, 15, 29, 46, 56, 84, 100],
+        "CAST" | "CALL" => [0, 14, 32, 46, 61, 81, 100],
+        _ => [0, 16, 33, 50, 67, 83, 100],
+    };
+    let tick = u32::from(age) * 100;
+    let duration = u32::from(duration);
+    let segment = keys.partition_point(|&key| key * duration <= tick) - 1;
+    let elapsed = tick - keys[segment] * duration;
+    let span = (keys[segment + 1] - keys[segment]) * duration;
+    let fraction = elapsed as f32 / span as f32;
     let (x, y) = track[segment];
     let (next_x, next_y) = track[segment + 1];
     let interpolate = |a: i32, b: i32| {
-        let position = a as f32 + (b - a) as f32 * fraction;
+        // Ease out of rest and back into it, without braking between
+        // successive in-flight keys. Quantize only the final displacement.
+        let t = match segment {
+            0 => fraction * fraction,
+            5 => 1. - (1. - fraction).powi(2),
+            _ => fraction,
+        };
+        let position = a as f32 + (b - a) as f32 * t;
         (position * f32::from(strength.min(4)) / 3.0).round() as i32
     };
     (interpolate(x, next_x), interpolate(y, next_y))
@@ -104,7 +130,7 @@ pub(super) fn apply(animation: &VisibleMoveAnimation, player: &mut Vec3, enemy: 
     };
     let end = animation.total_frames.saturating_sub(1);
     let remaining = end.saturating_sub(animation.frame);
-    if remaining == 0 {
+    if remaining == 0 || super::northstar_opening::prefers_reduced_motion() {
         return;
     }
     let (user, target, facing) = if animation.player_move {
@@ -125,12 +151,21 @@ pub(super) fn apply(animation: &VisibleMoveAnimation, player: &mut Vec3, enemy: 
     // Respond only to the original script's actual far-side hit stars. A second
     // strike restarts the recoil rather than accumulating displacement. Close
     // with a slight rebound, limited by the time left before anim_ret.
-    const RECOIL: [i32; 9] = [1, 3, 3, 2, 1, 0, -1, -1, 0];
+    let recoil: &[i32] = match cue.param {
+        0..=2 => &[1, 2, 2, 1, 0, -1, 0],
+        3 => &[1, 3, 3, 2, 1, 0, -1, -1, 0],
+        _ => &[2, 4, 5, 5, 4, 2, 1, -1, -2, -1, 0],
+    };
     if let Some(age) = hit_age(animation, cue.frame)
-        && let Some(&kick) = RECOIL.get(age)
+        && let Some(&kick) = recoil.get(age)
     {
         target.x += kick.min(i32::from(remaining)) as f32 * facing * scale;
     }
+}
+
+pub(super) fn is_hit(command: &VisibleMoveObjectCommand) -> bool {
+    matches!(command, VisibleMoveObjectCommand::Spawn { object_id, x, .. }
+        if *x >= 96 && object_id.starts_with("BATTLE_ANIM_OBJ_HIT"))
 }
 
 fn hit_age(animation: &VisibleMoveAnimation, start: u16) -> Option<usize> {
@@ -138,14 +173,7 @@ fn hit_age(animation: &VisibleMoveAnimation, start: u16) -> Option<usize> {
         if !(start..=animation.frame).contains(&event.frame) {
             return None;
         }
-        match &event.command {
-            VisibleMoveObjectCommand::Spawn { object_id, x, .. }
-                if *x >= 96 && object_id.starts_with("BATTLE_ANIM_OBJ_HIT") =>
-            {
-                Some(usize::from(animation.frame - event.frame))
-            }
-            _ => None,
-        }
+        is_hit(&event.command).then_some(usize::from(animation.frame - event.frame))
     })
 }
 

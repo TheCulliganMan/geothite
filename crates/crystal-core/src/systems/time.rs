@@ -53,6 +53,11 @@ impl GameDate {
         Self { year, month, day }
     }
 
+    pub(crate) fn days_later(self, days: u16) -> Self {
+        let start = days_from_civil(self.year, self.month, self.day);
+        game_date_from_days(start + i64::from(days))
+    }
+
     fn validate(&self) -> Result<(), String> {
         if !(1..=12).contains(&self.month) {
             return Err(format!("game date month {} is outside 1..=12", self.month));

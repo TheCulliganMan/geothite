@@ -76,7 +76,7 @@ struct Revision {
 
 // Only compile a score when requested. The browser can poll the same request
 // for several frames while its worker renders and verifies the new PCM.
-static REVISIONS: [Revision; 6] = [
+static REVISIONS: [Revision; 12] = [
     Revision {
         tune: MinnesotaTune::ICE_OUT,
         shipped: &[Recording::one_shot("01631bd1", 823_264)],
@@ -90,6 +90,42 @@ static REVISIONS: [Revision; 6] = [
             Recording::new("79dfcbf8", 141_764, 1_417_639),
         ],
         current: Recording::new("f9daa064", 141_764, 1_417_639),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::KITE_STRING,
+        shipped: &[Recording::new("63683999", 35_441, 1_169_552)],
+        current: Recording::new("16709949", 53_161, 1_754_328),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::GRASS_STAINS,
+        shipped: &[Recording::new("b4b8d759", 41_348, 1_033_695)],
+        current: Recording::new("2ca55e4d", 47_255, 1_181_366),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::ROUTE_06,
+        shipped: &[Recording::new("972b05fd", 85_649, 1_284_735)],
+        current: Recording::new("c98055f5", 97_463, 1_639_145),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::ROUTE_07,
+        shipped: &[Recording::new("c33e68a5", 82_696, 1_405_825)],
+        current: Recording::new("efd7b86d", 94_509, 1_606_657),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::ROUTE_09,
+        shipped: &[Recording::new("26147c11", 70_882, 1_204_993)],
+        current: Recording::new("e9355df5", 94_509, 1_606_657),
+        midi: OnceLock::new(),
+    },
+    Revision {
+        tune: MinnesotaTune::ROUTE_15,
+        shipped: &[Recording::new("d52044f5", 41_348, 1_199_086)],
+        current: Recording::new("0819d465", 53_161, 1_541_682),
         midi: OnceLock::new(),
     },
     Revision {
@@ -151,7 +187,7 @@ pub fn music_source(
         .source(encoded_score(&revision.tune, &revision.midi)?.to_owned()))
 }
 
-/// Return new game music and revised opening, title and battle tracks for Sound Explorer.
+/// Return new game music and revised opening, title, route and battle tracks for Sound Explorer.
 /// Keep the original assets intact so their metadata still identifies the source edition.
 ///
 /// # Errors

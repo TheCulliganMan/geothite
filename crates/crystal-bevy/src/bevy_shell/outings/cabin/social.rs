@@ -126,13 +126,21 @@ impl Cabin {
                         return self.accept(state);
                     }
                     A => self.keyboard(),
-                    Select if !list.is_empty() => {
-                        list.remove(self.offset);
-                        self.offset = 0;
-                    }
+                    Select if !list.is_empty() => self.mode = Mode::Forget,
                     _ => {}
                 }
             }
+            Mode::Forget => match b {
+                A => {
+                    let list = &mut state.northstar.cabin.bookmarks;
+                    list.remove(self.offset);
+                    self.offset = self.offset.min(list.len().saturating_sub(1));
+                    self.mode = Mode::Friends;
+                    return notice("BOOKMARK REMOVED", "THE CABIN IS UNCHANGED");
+                }
+                B | Select => self.mode = Mode::Friends,
+                _ => {}
+            },
             Mode::Thank => match b {
                 B => self.mode = Mode::Walk,
                 Up | Left => self.note = cycle(self.note, NOTES.len(), true),
@@ -258,13 +266,25 @@ impl Cabin {
                 }
                 c.footer("A ENTER REPLY     B BACK");
             }
+            Mode::Forget => {
+                let code = &state.northstar.cabin.bookmarks[self.offset];
+                c.header("SAVED VISITS", "REMOVE?");
+                c.center(37, "FORGET THIS VISIT?", GOLD);
+                if let Some(Mail::Visit(card)) = invitation::decode(code) {
+                    c.center(55, &card.host, PAPER);
+                    c.center(67, super::SITES[usize::from(card.cabin.plot)].0, MINT);
+                }
+                c.center(92, "YOU WILL NEED THE CARD", SKY);
+                c.center(104, "TO VISIT AGAIN.", SKY);
+                c.footer("A FORGET    B KEEP");
+            }
             Mode::Friends => {
                 let list = &state.northstar.cabin.bookmarks;
                 c.header("SAVED VISITS", &format!("{} / 6", list.len()));
                 if list.is_empty() {
                     c.center(50, "NO BOOKMARKS", GOLD);
                     c.center(66, "ENTER AN INVITATION", PAPER);
-                    c.center(80, "START TO SAVE A VISIT", SKY);
+                    c.center(80, "A TO ENTER A CARD", SKY);
                 }
                 for (i, code) in list.iter().enumerate() {
                     let y = 19 + i as i32 * 18;
@@ -278,10 +298,17 @@ impl Cabin {
                     };
                     if i == self.offset {
                         c.frame(4, y - 2, 152, 14, GOLD, NAVY);
+                        if c.0.pixels.is_empty() {
+                            c.0.labels.push("SELECTED".into());
+                        }
                     }
                     c.text(9, y + 1, &line, if i == self.offset { GOLD } else { PAPER });
                 }
-                c.footer("A GO SELECT FORGET B OUT");
+                c.footer(if list.is_empty() {
+                    "A INVITE CODE   B BACK"
+                } else {
+                    "A GO SELECT FORGET B OUT"
+                });
             }
             Mode::Thank => {
                 c.header("SEND A NOTE", "GUEST");

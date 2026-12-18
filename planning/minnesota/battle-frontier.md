@@ -2,7 +2,9 @@
 
 Enter the Hall of Fame, then open **Start → Outings → Frontier** in solo play.
 On the waterfront use the arrows to choose a landmark. **A** opens the rules,
-**Start** opens your medal case, **Select** visits the exchange and **B** leaves.
+**Start** opens your medal case, **Select** visits the exchange and **B**
+returns to Outings. The Frontier page in the Daybook has shortcuts to
+both the medal case and the exchange.
 A course in progress has a **!** marker. A **★** marks a medal already earned.
 
 ## Registering and resuming

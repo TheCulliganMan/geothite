@@ -28,7 +28,7 @@ fn themes_loop_in_time_and_only_replace_their_map_cues() -> Result<()> {
     let mut remaining = &album[44..];
     for (name, id, bars, subdivisions, speed) in [
         ("MnWinona", "MUSIC_MN_SCREEN_DOOR", 32, 16, 6),
-        ("MnR01C00R00", "MUSIC_MN_GRASS_STAINS", 24, 16, 7),
+        ("MnR01C00R00", "MUSIC_MN_GRASS_STAINS", 24, 16, 8),
         ("MnRochester", "MUSIC_MN_WINDOWS_AT_DAWN", 32, 12, 11),
         ("MnStPaul", "MUSIC_MN_CAPITOL_STEPS", 40, 16, 7),
         ("MnIronHaulage", "MUSIC_MN_THIRD_SHIFT", 40, 12, 6),

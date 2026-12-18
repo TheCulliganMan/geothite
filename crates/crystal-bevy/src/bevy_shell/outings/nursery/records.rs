@@ -65,6 +65,24 @@ fn inherited_moves<'a>(c: &mut Canvas, names: impl Iterator<Item = &'a str>, don
 }
 
 impl Nursery {
+    // At most six party members and two residents. Keep ties in desk/party
+    // order so selecting the next match is stable between redraws.
+    pub(super) fn matches(&self, state: &GameState) -> Vec<[usize; 2]> {
+        let list = self.pool(state);
+        let mut matches = Vec::new();
+        for (i, &(a, _)) in list.iter().enumerate() {
+            for (j, &(b, _)) in list.iter().enumerate().skip(i + 1) {
+                let score = special_routines::day_care_compatibility_score(Some(a), Some(b));
+                let chance = special_routines::day_care_threshold(score);
+                if chance > 0 {
+                    matches.push((chance, [i, j]));
+                }
+            }
+        }
+        matches.sort_by_key(|&(chance, _)| std::cmp::Reverse(chance));
+        matches.into_iter().map(|(_, pair)| pair).collect()
+    }
+
     fn pool<'a>(&'a self, state: &'a GameState) -> Vec<(&'a Pokemon, &'static str)> {
         let care = self.care(state);
         let residents = (0..2).filter_map(|i| resident(care, i).map(|m| (m, "HERE")));
@@ -94,6 +112,20 @@ impl Nursery {
                     B | Start => self.view = View::Window,
                     _ if n < 2 => return notice("BRING TWO PARTNERS", "EGGS CANNOT BE PARENTS"),
                     Up | Down => self.focus ^= 1,
+                    Select => {
+                        let pairs = self.matches(state);
+                        if pairs.is_empty() {
+                            return notice("NO COMPATIBLE PAIRS", "TRY ANOTHER TEAM OR SITE");
+                        }
+                        let mut chosen = self.candidates;
+                        chosen.sort_unstable();
+                        let next = pairs
+                            .iter()
+                            .position(|p| *p == chosen)
+                            .map_or(0, |i| cycle(i, pairs.len(), false));
+                        self.candidates = pairs[next];
+                        self.focus = 0;
+                    }
                     Left | Right => {
                         let next = cycle(self.candidates[self.focus], n, button == Left);
                         if next == self.candidates[self.focus ^ 1] {
@@ -119,7 +151,6 @@ impl Nursery {
                         }
                         self.view = View::Traits;
                     }
-                    _ => {}
                 }
             }
             View::Traits => {
@@ -230,6 +261,9 @@ impl Nursery {
             .enumerate()
         {
             let on = self.focus == index;
+            if on && c.0.pixels.is_empty() {
+                c.0.labels.push("SELECTED".into());
+            }
             let x = 3 + 79 * index as i32;
             c.frame(
                 x,
@@ -284,7 +318,7 @@ impl Nursery {
             c.center(104, "TRY OTHER PARTNERS", SKY);
         }
         c.center(120, "U/D SIDE  L/R PARTNER", SKY);
-        c.footer("A INHERITANCE    B BACK");
+        c.footer("SEL MATCH  A TRAITS B BACK");
     }
 
     pub(super) fn draw_incubator(&self, c: &mut Canvas, shell: &BevyRuntimeShell, visit: &Visit) {

@@ -131,6 +131,7 @@ pub(super) fn portrait(
     position: usize,
     focus: Focus,
     pixels: &[u8],
+    cel: Option<&[u8]>,
     stride: usize,
     pose: Pose,
 ) {
@@ -155,21 +156,50 @@ pub(super) fn portrait(
     let side = w.max(h).max(39);
     let scaled = |extent| (((extent * 39 / side) as f32 * pose.scale).round() as usize).max(1);
     let (width, height) = (scaled(w), scaled(h));
+    let x_offset = pose.offset[0].round() as i32;
+    let mut y_offset = pose.offset[1].round() as i32;
     if position < 2 {
+        // Follow the horizontal path along the ground. A departing or
+        // airborne portrait casts a smaller shadow, clear of both gauges.
+        let lift = (-pose.offset[1] / 42.).clamp(0., 0.3);
+        let shadow = pose.scale * (1. - lift);
         for (dy, radius) in [12, 17, 18, 15, 10].into_iter().enumerate() {
-            field.rect(cx - radius, base - 4 + dy, radius * 2, 1, [42, 62, 72]);
+            let radius = (radius as f32 * shadow).round() as i32;
+            let center = cx as i32 + x_offset;
+            let left = (center - radius).clamp(80, 160) as usize;
+            let right = (center + radius).clamp(80, 160) as usize;
+            if right > left {
+                field.rect(left, base - 4 + dy, right - left, 1, [42, 62, 72]);
+            }
         }
+    } else if pose.scale == 1. && bottom == pixels.len() / stride {
+        // A cropped shoulder must meet the narration strip even when the
+        // original move lifts its user. Whole figures may leave the ground.
+        y_offset = y_offset.max(0);
     }
-    for y in 0..height {
-        let py = base as i32 - height as i32 + y as i32 + pose.offset[1].round() as i32;
+    // Register every cel to the resting feet and center. Fitting each
+    // drawing separately would erase jumps and resize the body on a wingbeat.
+    let margin = |padding: usize| if cel.is_some() { padding as i32 } else { 0 };
+    let pixels = cel.map_or(pixels, |data| data.as_chunks::<4>().0);
+    let sample = |offset: i32, start: usize, extent: usize, size: usize| {
+        start as i32 + ((2 * offset + 1) * extent as i32).div_euclid(2 * size as i32)
+    };
+    for y in -margin(top)..height as i32 + margin(pixels.len() / stride - bottom) {
+        let py = base as i32 - height as i32 + y + y_offset;
         if !(0..base as i32).contains(&py) {
             continue;
         }
-        let row = top + ((2 * y + 1) * h) / (2 * height);
-        for x in 0..width {
-            let column = left + ((2 * x + 1) * w) / (2 * width);
+        let row = sample(y, top, h, height) as usize;
+        if row >= pixels.len() / stride {
+            continue;
+        }
+        for x in -margin(left)..width as i32 + margin(stride - right) {
+            let column = sample(x, left, w, width) as usize;
+            if column >= stride {
+                continue;
+            }
             let [r, g, b, a] = pixels[row * stride + column];
-            let px = cx as i32 - (width / 2) as i32 + x as i32 + pose.offset[0].round() as i32;
+            let px = cx as i32 - (width / 2) as i32 + x + x_offset;
             if a != 0 && on_field(px, py) {
                 let ink = [r, g, b].map(|v| (f32::from(v) + pose.flash * f32::from(255 - v)) as u8);
                 field.rect(px as usize, py as usize, 1, 1, ink);

@@ -9,9 +9,9 @@
   },
   "rain": {
     "scope": "Minnesota TOWN/ROUTE maps only",
-    "schedule": "Saved or synchronized game-clock date and twenty-minute windows, approximately20percent wet; one shared warm-weather schedule across maps.",
-    "transitions": "Twelve-second intensity crossfade; same schedule across midnight and Continue.",
-    "presentation": "Bounded pool of80 narrow pale-blue drops,13percent maximum blue-gray world shade. Below UI, absent in interiors/battles/title. Snow uses a separate48-particle pool.",
+    "schedule": "Rain or thunder on 12% of six-hour regional forecast rolls outside winter. One shared 90-second local shower window per 15 minutes of game time.",
+    "transitions": "Local showers fade over 12 seconds and follow the saved or synchronized clock across midnight and Continue.",
+    "presentation": "Up to 80 narrow pale-blue drops and 13% blue-gray shade below the UI. Battle weather can override field rain. Snow uses a separate pool of 48 particles.",
     "gameplay": "No battle-weather, collision, progression, RNG or save-format mutation."
   },
   "snow": {
@@ -43,6 +43,7 @@
   ],
   "scope_limit": "Policy tests alone do not establish native rendering or completed winter geography. Broad regional quality goal stays active.",
   "implementation": [
+    "crates/crystal-core/src/northstar/weather.rs",
     "crates/crystal-bevy/src/bevy_shell/outdoor_weather_policy.rs",
     "crates/crystal-bevy/src/bevy_shell/outdoor_precipitation.rs"
   ],

@@ -32,6 +32,7 @@ pub(super) fn draw(c: &mut Canvas, shell: &BevyRuntimeShell, v: &Visit, f: &Fish
             let line = f.line.as_ref().expect("fishing page has a line");
             lake(c, v, line, &f.card);
             if matches!(f.view, View::Release) {
+                c.0.labels.clear();
                 c.frame(2, 94, 156, 36, RED, NIGHT);
                 c.center(100, &format!("RELEASE {}?", line.catch().name), GOLD);
                 c.center(114, "YOUR RECORD WILL STAY", PAPER);
@@ -165,7 +166,7 @@ pub(super) fn local(c: &mut Canvas, v: &Visit, pool: &[String], index: usize, re
         c.center(105, "NO LANDING YET", SKY);
     }
     c.center(117, "L/R BROWSE LOCAL CATCHES", PAPER);
-    c.footer("A PICK LURE    B BACK");
+    c.footer("A SET LURE + DEPTH B BACK");
 }
 
 fn log(c: &mut Canvas, v: &Visit, records: &Angling, selected: usize) {
@@ -313,7 +314,7 @@ fn guide(c: &mut Canvas, v: &Visit, page: usize) {
     for (i, line) in HELP[page].iter().enumerate() {
         c.center(33 + i as i32 * 11, line, if i == 0 { GOLD } else { PAPER });
     }
-    c.footer("L/R TURN   B TACKLE");
+    c.footer("L/R TURN   B LOG");
 }
 
 pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
@@ -526,13 +527,19 @@ pub(super) fn lake(c: &mut Canvas, v: &Visit, line: &Line, card: &ResultCard) {
     };
     c.footer(controls);
     if line.paused {
+        c.0.labels.clear();
         c.frame(5, 28, 150, 72, GOLD, NIGHT);
         c.center(34, "LINE PAUSED", GOLD);
         c.center(47, &format!("< PACE  {} >", line.pace.name()), MINT);
         c.center(60, "L/R CHANGE SPEED", SKY);
         c.center(73, "RELEASE A BEFORE RUNS", PAPER);
         c.center(85, "UP/DOWN ADJUST DRAG", PAPER);
-        c.footer("A RESUME   B CUT LINE");
+        c.footer(if line.stage == Stage::Aim {
+            "A RESUME    B TACKLE"
+        } else {
+            "A RESUME   B CUT LINE"
+        });
+        return;
     }
     if c.0.pixels.is_empty() {
         match line.stage {

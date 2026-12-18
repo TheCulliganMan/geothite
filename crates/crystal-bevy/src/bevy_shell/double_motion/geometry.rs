@@ -36,6 +36,7 @@ pub(super) struct Motion<'a> {
     pub element: Option<&'a str>,
     pub progress: f32,
     pub impact: f32,
+    pub contact_age: Option<u32>,
     pub has_objects: bool,
 }
 
@@ -45,6 +46,11 @@ fn ramp(value: f32, from: f32, to: f32) -> f32 {
 
 fn pulse(phase: f32) -> f32 {
     4. * phase * (1. - phase)
+}
+
+fn ease(value: f32, from: f32, to: f32) -> f32 {
+    let t = ramp(value, from, to);
+    t * t * (3. - 2. * t)
 }
 
 impl Motion<'_> {
@@ -59,48 +65,83 @@ impl Motion<'_> {
         ramp(self.progress, delay, delay + if paired { 0.75 } else { 1. })
     }
 
+    pub(super) fn entry_progress(&self, slot: usize) -> Option<f32> {
+        if !self.send_out[slot] {
+            return None;
+        }
+        let release = self.release(slot);
+        // Start gathering while the ball flash fades. A withdrawing
+        // partner and a partner still waiting in its ball both have zero.
+        (release >= 0.38).then(|| ramp(release, 0.38, 1.))
+    }
+
     pub fn pose(&self, slot: usize) -> Pose {
         let mut pose = Pose::default();
         let p = self.progress;
+        let facing = if slot < 2 { -1. } else { 1. };
         if self.fainted[slot] {
-            pose.offset[1] = 42. * p * p;
-            pose.offset[0] = 2. * (p * 15.).sin() * (1. - p);
-            pose.scale = 1. - 0.52 * p * p;
-            pose.flash = 0.55 * pulse(ramp(p, 0., 0.34));
+            // Knees give way first, then the silhouette falls below the
+            // platform. Keep it down through the snapshot handoff.
+            let buckle = pulse(ramp(p, 0., 0.32));
+            let fall = ramp(p, 0.22, 0.94);
+            pose.offset[0] = facing * (2. * buckle - 3. * fall);
+            pose.offset[1] = 3. * buckle + 41. * fall * fall;
+            pose.scale = (1. - 0.2 * fall) * (1. - ease(fall, 0.65, 1.));
+            pose.flash = 0.45 * pulse(ramp(p, 0., 0.24));
             return pose;
         }
         if self.recall[slot] && p < 0.5 {
-            let shrink = ramp(p, 0.04, 0.42);
-            pose.scale = 1. - shrink * shrink;
-            pose.flash = ramp(p, 0., 0.22);
-            pose.offset[1] = -12. * shrink;
+            let shrink = ease(p, 0.07, 0.37);
+            pose.scale = 1. - shrink;
+            pose.flash = ease(p, 0., 0.23);
+            pose.offset = [-2. * facing * pulse(shrink), -14. * shrink];
             return pose;
         }
         if self.send_out[slot] {
             let phase = self.release(slot);
-            let emerge = ramp(phase, 0.23, 0.68);
-            pose.scale = 1. - (1. - emerge).powi(2);
-            pose.flash = 1. - ramp(phase, 0.27, 0.65);
-            pose.offset[1] =
-                -10. * pulse(ramp(phase, 0.23, 0.84)) - 2. * pulse(ramp(phase, 0.84, 1.));
+            // The ball meets the field 14 pixels above the feet. Finish the
+            // arc as the species' own landing drawings take over.
+            let emerge = ease(phase, 0.25, 0.54);
+            let arc = pulse(emerge);
+            pose.scale = emerge;
+            pose.flash = 1. - ease(phase, 0.28, 0.51);
+            pose.offset = [facing * 3. * arc, -14. * (1. - emerge) - 3. * arc];
             return pose;
         }
         if self.actor == Some(slot) && self.element.is_some() {
-            let wind_up = pulse(ramp(p, 0., 0.23));
-            let strike = pulse(ramp(p, 0.21, 0.61));
-            let toward = self
-                .targets
-                .iter()
-                .position(|&hit| hit)
-                .map_or(if slot < 2 { -1. } else { 1. }, |i| {
-                    (CENTERS[i][0] - CENTERS[slot][0]).signum()
-                });
-            pose.offset = [toward * (5. * strike - 3. * wind_up), -3. * strike];
+            // Aim a spread move downfield, a partner move across the row,
+            // and a self move in place. Casts release before contact.
+            let toward = if self.targets[slot ^ 2] || self.targets[slot ^ 3] {
+                facing
+            } else if self.targets[slot ^ 1] {
+                (CENTERS[slot ^ 1][0] - CENTERS[slot][0]).signum()
+            } else {
+                0.
+            };
+            let peak = (self.impact * if self.has_objects { 0.45 } else { 1. }).max(0.04);
+            let load = ease(p, 0., peak * 0.52);
+            let snap = ease(p, peak * 0.62, peak);
+            let settle = ease(p, peak, (peak + 0.28).min(1.));
+            let reach = if self.has_objects { 2. } else { 5. };
+            let brace = load - snap;
+            let strike = snap - settle;
+            pose.offset[0] = toward * (reach * strike - 2. * brace);
+            pose.offset[1] = 2. * brace - if slot < 2 { 2. * strike } else { 0. };
         }
-        if self.damage[slot] {
-            let hit = ramp(p, self.impact, self.impact + 0.23);
-            pose.offset[0] += (hit * 15.).sin() * 4. * (1. - hit);
-            pose.flash = 0.8 * pulse(ramp(hit, 0., 0.65));
+        if self.damage[slot]
+            && let Some(age) = self.contact_age
+        {
+            // Fixed-length recoil, restarted by each hit. A long source
+            // animation must not turn a short flinch into a long shake.
+            let age = age as f32;
+            let away = self.actor.filter(|&i| i != slot).map_or(-facing, |i| {
+                (CENTERS[slot][0] - CENTERS[i][0]).signum()
+            });
+            let kick = ease(age, 0., 2.) - ease(age, 2., 7.);
+            let rebound = pulse(ramp(age, 6., 11.));
+            pose.offset[0] += away * (4. * kick - rebound);
+            pose.offset[1] += facing * 2. * kick;
+            pose.flash = 0.7 * (1. - ease(age, 0., 5.));
         }
         pose
     }
@@ -212,12 +253,15 @@ impl Motion<'_> {
                     7,
                 );
             } else if self.damage[slot] || self.targets[slot] && self.element.is_some() {
-                let phase = ramp(p, self.impact - 0.09, self.impact + 0.28);
+                let phase = self
+                    .contact_age
+                    .map_or(0., |age| ramp(age as f32 + 1., 0., 13.));
                 burst(&mut out, [x, y], phase, tint, 10);
                 if let Some(actor) = self.actor
                     && actor != slot
                     && self.damage[slot]
                     && self.element.is_some()
+                    && self.impact > 0.
                     && (!self.has_objects || matches!(self.element, Some("ICE" | "FIRE")))
                 {
                     let [sx, sy] = CENTERS[actor];
@@ -226,7 +270,7 @@ impl Motion<'_> {
                         for n in 0..12 {
                             let t = ramp(
                                 p - n as f32 * 0.009 - trail as f32 * 0.042,
-                                0.14,
+                                self.impact * 0.3,
                                 self.impact,
                             );
                             if t <= 0. || t >= 1. {
@@ -309,6 +353,7 @@ mod tests {
             element: Some("ICE"),
             progress: 0.55,
             impact: 0.5,
+            contact_age: Some(2),
             has_objects: true,
         }
     }
@@ -332,6 +377,23 @@ mod tests {
             assert_eq!(cast.project([120., 32.]), [CENTERS[1]]);
             assert_eq!(cast.project([40., 80.]), [CENTERS[slot]]);
         }
+    }
+
+    #[test]
+    fn sheets_start_on_the_individual_release_and_never_on_recall() {
+        let mut release = motion();
+        release.send_out = [true, true, false, false];
+        release.progress = 0.4;
+        assert!(release.entry_progress(0).is_some());
+        assert_eq!(release.entry_progress(1), None);
+        assert_eq!(release.entry_progress(2), None);
+        release.progress = 0.65;
+        assert!(release.entry_progress(1).is_some());
+        release.recall[0] = true;
+        release.progress = 0.45;
+        assert_eq!(release.entry_progress(0), None);
+        release.progress = 0.75;
+        assert!(release.entry_progress(0).is_some());
     }
 
     #[test]

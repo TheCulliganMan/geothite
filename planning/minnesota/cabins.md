@@ -26,8 +26,13 @@ saved visits and **B** returns to Outings.
 Walk with the arrows. Face a piece of furniture or a partner and press
 **A** to interact. The quilt bed gives each non-egg party member two
 friendship points once per game day at home. The lantern toggles room
-lighting. Other pieces show your field records, recent photo, time and
-weather. Your team can walk around the room and yields as you pass.
+lighting. Your team walks around the room and yields as you pass.
+
+At home, face a partner and press **A** for its close-up. The birch
+shelf and displayed trophies open the trophy case. Try the tiny oven
+to cook, the portrait stand for your album, the telescope for the
+forecast and the model canoe for the catch log. Back out of the
+activity to return to the same spot in the room.
 
 **Start** opens the cabin desk. **Select** from the room goes straight
 to decorating. **B** leaves the cabin for Outings.
@@ -48,7 +53,9 @@ workshop. Up/down cycles pieces, left/right changes pages. A star
 marks furniture you already have in the box. Pick a piece with **A**.
 If none is in storage, the workshop shows the price before you accept
 the preview. **Select** rotates the preview. **A** places it and only
-then charges you. **B** cancels placement without spending anything.
+then charges you. A red frame explains blocked paths, reserved doors
+and other placement problems before you commit. **B** cancels placement
+without spending anything.
 
 On a placed piece, **A** picks it up to move, **Select** rotates and
 **Start** returns it to the box. To transfer a piece between rooms,
@@ -57,7 +64,9 @@ ends the editing session when your hands are empty. The entrance and
 side doors must remain clear, with a path to every furnishing.
 
 Open your owned cabin after the following accomplishments to add each
-unique display piece to your box.
+unique display piece to your box. You can check your progress before
+buying a home with **Start** on the Outings grid, then **Select** in
+the Daybook.
 
 | Piece | Requirement |
 | --- | --- |
@@ -92,7 +101,8 @@ own partners. To show changes, make a new invitation after decorating.
 4. While visiting, **A** inspects furnishings, **Select** cycles rooms
    and **B** leaves. **Start** opens thank-you cards. There, **Select**
    bookmarks the home for later. Six saved homes fit under **Visit
-   friend**. **Select** on that list forgets the highlighted visit.
+   friend**. To forget a visit, press **Select** on that list and
+   **A** to confirm or **B** to keep it.
 5. In the thank-you menu choose a note with the arrows and press **A**
    to make a return card. Share it with the host the same way. The
    host uses **Guestbook → A** or **Enter card** to file it. The book

@@ -6,6 +6,8 @@ mod camera;
 pub(super) mod camp;
 mod canvas;
 mod city;
+mod daybook;
+mod forecast;
 mod nursery;
 #[cfg(test)]
 pub(super) mod previews;
@@ -13,6 +15,7 @@ mod scenery;
 mod trailhead;
 
 pub(super) use city::street_shift;
+pub(super) use trailhead::reminder;
 
 use anyhow::Result;
 use crystal_assets::music_revisions::games;
@@ -24,6 +27,7 @@ use super::{
     northstar_field_audio, northstar_frontier, northstar_opening, trim_event_log,
 };
 use canvas::{Art, Canvas, GOLD, NIGHT, PAPER};
+use daybook::Shortcut;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Destination {
@@ -59,6 +63,8 @@ enum Action {
     Cue(&'static str),
     Notice(String, String),
     Go(Destination),
+    Frontier(northstar_frontier::Entrance),
+    Shortcut(Shortcut),
     Back,
     Field,
 }
@@ -80,6 +86,14 @@ fn cycle(i: usize, n: usize, backwards: bool) -> usize {
 /// The page borrows the authoritative session for every operation. In
 /// particular the album, shop and camp never maintain separate wallets.
 trait Page: Send + Sync {
+    fn animated(&self, visit: &Visit) -> bool {
+        !visit.reduced
+    }
+
+    fn frame_interval(&self) -> u32 {
+        3
+    }
+
     fn music(&self) -> Option<&'static games::Game> {
         None
     }
@@ -186,7 +200,10 @@ fn local_visitor(shell: &BevyRuntimeShell, map: &str, sky: Sky) -> Option<String
 pub(super) struct Session {
     visit: Visit,
     chosen: Destination,
-    page: Option<Box<dyn Page>>,
+    // Only the top page owns input, held controls, music and time. A camera
+    // opened from camp can return to the same partner and activity.
+    pages: Vec<Box<dyn Page>>,
+    fishing: angling::Spot,
     message: Option<(String, String)>,
 }
 
@@ -205,7 +222,8 @@ pub(super) fn open(shell: &mut BevyRuntimeShell) -> Result<()> {
     shell.outings = Some(Session {
         visit: Visit::new(shell),
         chosen: Destination::Camp,
-        page: None,
+        pages: Vec::new(),
+        fishing: angling::Spot::here(shell),
         message: None,
     });
     mark_runtime_snapshot_dirty(shell);
@@ -214,17 +232,19 @@ pub(super) fn open(shell: &mut BevyRuntimeShell) -> Result<()> {
 
 impl Session {
     pub(super) fn music(&self) -> Option<&'static games::Game> {
-        self.page.as_ref()?.music()
+        self.pages.last()?.music()
     }
 
     fn show(&self, shell: &BevyRuntimeShell, paint: bool) -> Canvas {
         let mut c = Canvas::new(paint);
-        if let Some(page) = &self.page {
+        if let Some(page) = self.pages.last() {
             page.draw(&mut c, shell, &self.visit);
         } else {
-            trailhead::draw(&mut c, self.chosen, &self.visit);
+            trailhead::draw(&mut c, self.chosen, shell, &self.visit, self.fishing);
         }
         if let Some((a, b)) = &self.message {
+            // Hidden actions underneath a modal are not available to text players.
+            c.0.labels.clear();
             c.frame(1, 101, 158, 29, GOLD, NIGHT);
             c.center(107, a, GOLD);
             c.center(118, b, PAPER);
@@ -233,9 +253,8 @@ impl Session {
         c
     }
 
-    fn enter(&mut self, shell: &mut BevyRuntimeShell, dest: Destination) -> Result<()> {
-        self.chosen = dest;
-        self.page = Some(match dest {
+    fn enter(&mut self, shell: &mut BevyRuntimeShell, dest: Destination) {
+        let page: Box<dyn Page> = match dest {
             Destination::Camp | Destination::Partners => Box::new(camp::Camp::new(
                 shell,
                 &mut self.visit,
@@ -246,10 +265,13 @@ impl Session {
             Destination::Cabin => Box::new(cabin::Cabin::new(shell, &mut self.visit)),
             Destination::Nursery => Box::new(nursery::Nursery::new(shell, &mut self.visit)),
             Destination::City => Box::new(city::Town::new(shell, &mut self.visit)),
-            Destination::Forecast => Box::new(trailhead::Forecast::default()),
-            Destination::Frontier => return northstar_frontier::open(shell),
-        });
-        Ok(())
+            Destination::Forecast => Box::new(forecast::Forecast::default()),
+            Destination::Frontier => {
+                northstar_frontier::open(shell, northstar_frontier::Entrance::Map);
+                return;
+            }
+        };
+        self.pages.push(page);
     }
 
     fn finish(mut self, shell: &mut BevyRuntimeShell, action: Action, button: bool) -> Result<()> {
@@ -260,14 +282,22 @@ impl Session {
                 None
             }
             Action::Back => {
-                keep = self.page.take().is_some();
+                keep = self.pages.pop().is_some();
                 Some("SFX_READ_TEXT_2")
             }
             Action::Stay => button.then_some("SFX_SWITCH_POCKETS"),
             Action::Cue(id) => Some(id),
             Action::Go(dest) => {
-                self.enter(shell, dest)?;
-                keep = dest != Destination::Frontier;
+                self.enter(shell, dest);
+                Some("SFX_ENTER_MENU")
+            }
+            Action::Frontier(entrance) => {
+                northstar_frontier::open(shell, entrance);
+                Some("SFX_ENTER_MENU")
+            }
+            Action::Shortcut(shortcut) => {
+                let page = shortcut.open(shell, &mut self.visit, self.fishing);
+                self.pages.push(page);
                 Some("SFX_ENTER_MENU")
             }
             Action::Notice(a, b) => {
@@ -275,7 +305,9 @@ impl Session {
                 Some("SFX_READ_TEXT")
             }
         };
-        if keep {
+        if keep && let Some(frontier) = &mut shell.frontier {
+            frontier.return_to = Some(self);
+        } else if keep {
             shell.outings = Some(self);
         }
         if button || cue.is_some() || !keep {
@@ -298,7 +330,7 @@ pub(super) fn press(shell: &mut BevyRuntimeShell, button: GameButton) -> Result<
             s.message = None;
         }
         Action::Stay
-    } else if let Some(page) = &mut s.page {
+    } else if let Some(page) = s.pages.last_mut() {
         page.input(shell, &mut s.visit, button)?
     } else {
         trailhead::input(&mut s.chosen, button)
@@ -310,7 +342,7 @@ pub(super) fn held(shell: &mut BevyRuntimeShell, action: bool, left: bool, right
     if let Some(s) = &mut shell.outings
         && !s.visit.text
         && s.message.is_none()
-        && let Some(page) = &mut s.page
+        && let Some(page) = s.pages.last_mut()
     {
         page.held(action, left, right);
     }
@@ -333,17 +365,16 @@ pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: usize) -> Result<()> 
     let before = s.visit.clock;
     let dt = ticks.min(15);
     s.visit.clock = s.visit.clock.wrapping_add(dt as u32);
-    let action = if let Some(page) = &mut s.page {
+    let action = if let Some(page) = s.pages.last_mut() {
         page.tick(shell, &mut s.visit, dt)?
     } else {
         Action::Stay
     };
-    let frames = if s.chosen == Destination::Angling && s.page.is_some() {
-        2
-    } else {
-        3
-    };
-    if before / frames != s.visit.clock / frames && (!s.visit.reduced || s.page.is_some()) {
+    let page = s.pages.last();
+    let frames = page.map_or(3, |p| p.frame_interval());
+    if before / frames != s.visit.clock / frames
+        && page.map_or(!s.visit.reduced, |p| p.animated(&s.visit))
+    {
         mark_runtime_presentation_dirty(shell);
     }
     s.finish(shell, action, false)

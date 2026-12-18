@@ -6727,6 +6727,15 @@ fn render_playfield(
                     return;
                 }
             };
+            // Cave shelves have no eaves. Leave the upper floor under boots
+            // and the rock face behind a partner hopping on the lower path.
+            // Keep explicit foreground objects on mixed blocks.
+            let cave_shelf = foreground_bottom
+                && cave_style.is_some()
+                && source.map.map_name == map.map_name
+                && (sub_y < 2
+                    || tileset_collision_tokens(source.tileset, block)
+                        .is_some_and(|row| row[2 + sub_x / 2] == "WALL"));
             let mut room_overhang = None;
             if inside_scroll_surface {
                 let (source_tile_index, mut tile_handle) = source_art
@@ -6798,7 +6807,7 @@ fn render_playfield(
                         && (!priority || foreground_bottom)
                         && (!animated || source_tile_index == 0x14)
                     {
-                        cave_overhang |= priority;
+                        cave_overhang |= priority && !cave_shelf;
                         let site = cave_pixels::Site::new(
                             style, &source.map.blocks, usize::from(source.map.attributes.width),
                             (source_x, source_y), (block, source_tile_index), &art.metatile_layout,
@@ -6910,7 +6919,7 @@ fn render_playfield(
                 });
             let priority_spec = if room_overhang.is_some() {
                 room_overhang
-            } else if priority && !cleared && !short_grass {
+            } else if priority && !cleared && !short_grass && !cave_shelf {
                 let Some(handle) = source_art.and_then(|art| {
                     art.rooms
                         .drawing(source, source_x, source_y)
@@ -8664,7 +8673,7 @@ Transform::from_xyz(0.0, 0.0, z),),
             battle,
             frame,
             &mut tileset_art,
-            &runtime_shell.asset_root,
+            &runtime_shell,
             &mut images,
         ) {
             record_visible_render_error(&mut commands, &mut runtime_shell, error);

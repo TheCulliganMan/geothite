@@ -7,14 +7,11 @@ use super::super::northstar_lcd::Ink;
 use super::canvas::{Canvas, GOLD, MINT, NIGHT, PAPER, SKY, WHITE, mix, wave};
 
 pub(super) fn from_photo(p: &Photo) -> Sky {
-    use Region::*;
     use Weather::*;
-    let region = [
-        River, Prairie, Cities, Lakes, Pines, Superior, Range, Boundary,
-    ]
-    .get(p.landscape as usize)
-    .copied()
-    .unwrap_or(River);
+    let region = Region::ALL
+        .get(p.landscape as usize)
+        .copied()
+        .unwrap_or(Region::River);
     let weather = [Fair, Rain, Storm, Snow, Mist, Aurora, Wind, Flurries][p.weather as usize];
     let season = [
         Season::Spring,

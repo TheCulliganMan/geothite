@@ -20,6 +20,51 @@ use derby::ResultCard;
 use line::{Event, Line, Pace, Stage, Tackle};
 use water::Rod;
 
+/// Resolve the bank once on entry, without spending bait, rolling a school
+/// or enrolling the trainer in the weekly derby. The rod page rechecks it.
+#[derive(Clone, Copy)]
+pub(super) struct Spot {
+    class: Option<usize>,
+    site: Result<water::Habitat, &'static str>,
+}
+
+impl Spot {
+    pub(super) fn here(shell: &BevyRuntimeShell) -> Self {
+        Self::best(shell, &Rod::bag(shell))
+    }
+
+    fn best(shell: &BevyRuntimeShell, rods: &[Rod]) -> Self {
+        let mut spot = Self {
+            class: None,
+            site: Err("FIND A ROD FIRST"),
+        };
+        for rod in rods.iter().rev() {
+            spot.class = Some(rod.class);
+            spot.site = rod.water(shell).map(|w| w.habitat);
+            if spot.site != Err("TRY A DIFFERENT ROD") {
+                break;
+            }
+        }
+        spot
+    }
+
+    pub(super) fn report(self) -> String {
+        match (self.class, self.site) {
+            (Some(class), Ok(site)) => format!("{}  {}", water::RODS[class], site.name()),
+            (_, Err(reason)) => reason.into(),
+            (None, _) => "FIND A ROD FIRST".into(),
+        }
+    }
+}
+
+pub(super) fn next_goal(landed: u32) -> String {
+    if let Some(next) = Tackle::ALL.into_iter().find(|lure| landed < lure.needed()) {
+        format!("{} MORE FOR {}", next.needed() - landed, next.name())
+    } else {
+        format!("{landed} LANDED  ALL LURES")
+    }
+}
+
 #[derive(Clone, Copy)]
 enum View {
     Tackle,
@@ -35,6 +80,7 @@ pub(super) struct Fishing {
     rods: Vec<Rod>,
     rod: usize,
     tackle: usize,
+    preferred_depth: Option<i32>,
     record: usize,
     class: usize,
     view: View,
@@ -50,13 +96,13 @@ impl Fishing {
     pub(super) fn new(shell: &mut BevyRuntimeShell, visit: &mut Visit) -> Self {
         derby::enter(shell.shell.session_mut().state_mut());
         let rods = Rod::bag(shell);
-        let rod = rods.len().saturating_sub(1);
+        let spot = Spot::best(shell, &rods);
+        let rod = rods
+            .iter()
+            .position(|r| Some(r.class) == spot.class)
+            .unwrap_or(0);
         let class = rods.get(rod).map_or(0, |r| r.class);
-        let site = rods
-            .get(rod)
-            .ok_or("FIND A ROD FIRST")
-            .and_then(|r| r.water(shell))
-            .map(|w| w.habitat);
+        let site = spot.site;
         let state = shell.shell.session().state();
         let seed = getrandom::u64().unwrap_or(state.frame_counter ^ u64::from(state.player_id));
         for id in state.northstar.fishing.longest.keys() {
@@ -83,10 +129,19 @@ impl Fishing {
             line: None,
             card: ResultCard::default(),
             tackle: 0,
+            preferred_depth: None,
             record: 0,
             site,
             seed,
         }
+    }
+
+    pub(super) fn open_log(&mut self) {
+        self.view = View::Log;
+    }
+
+    pub(super) fn open_derby(&mut self) {
+        self.view = View::Derby;
     }
 
     fn prepare(&mut self, shell: &BevyRuntimeShell, visit: &mut Visit) -> Action {
@@ -126,6 +181,9 @@ impl Fishing {
             )
         });
         line.pace = self.pace;
+        if let Some(depth) = self.preferred_depth {
+            line.aim_at_depth(depth);
+        }
         self.line = Some(line);
         self.class = rod.class;
         self.view = View::Fishing;
@@ -249,7 +307,7 @@ impl Fishing {
                 }
                 return Ok(Action::Stay);
             }
-            Stage::Aim if button == B && !line.paused => {
+            Stage::Aim if button == B => {
                 self.line = None;
                 self.view = View::Tackle;
                 return Ok(Action::Stay);
@@ -286,6 +344,18 @@ impl Fishing {
 }
 
 impl Page for Fishing {
+    fn animated(&self, visit: &Visit) -> bool {
+        match self.view {
+            View::Fishing => self.line.as_ref().is_some_and(|line| !line.paused),
+            View::Release => false,
+            _ => !visit.reduced,
+        }
+    }
+
+    fn frame_interval(&self) -> u32 {
+        2
+    }
+
     fn music(&self) -> Option<&'static games::Game> {
         // Keep the cast, result card and derby on one continuous loop.
         let water = self
@@ -323,13 +393,17 @@ impl Page for Fishing {
                 Start => self.view = View::Derby,
                 Select => self.view = View::Log,
                 Left | Right => {
+                    self.preferred_depth = None;
                     self.rod = cycle(self.rod, self.rods.len(), button == Left);
                     if let Some(rod) = self.rods.get(self.rod) {
                         self.class = rod.class;
                         self.site = rod.water(shell).map(|w| w.habitat);
                     }
                 }
-                Up | Down => self.tackle = cycle(self.tackle, Tackle::ALL.len(), button == Up),
+                Up | Down => {
+                    self.preferred_depth = None;
+                    self.tackle = cycle(self.tackle, Tackle::ALL.len(), button == Up);
+                }
             },
             View::Log => match button {
                 B => self.view = View::Tackle,
@@ -357,7 +431,8 @@ impl Page for Fishing {
                     }
                 }
                 A => {
-                    let preferred = water::behavior(&self.local[index]).lure;
+                    let fish = water::behavior(&self.local[index]);
+                    let preferred = fish.lure;
                     let state = shell.shell.session().state();
                     if state.northstar.fishing.landed < preferred.needed() {
                         return Ok(notice(
@@ -378,8 +453,15 @@ impl Page for Fishing {
                         .iter()
                         .position(|lure| *lure == preferred)
                         .unwrap_or(0);
-                    self.line = None;
-                    self.view = View::Tackle;
+                    self.preferred_depth = Some(fish.depth);
+                    if let Some(line) = &mut self.line {
+                        // Returning from a scouting page must not reroll the
+                        // visible school or lose a carefully aimed cast.
+                        line.rig(preferred, fish.depth);
+                        self.view = View::Fishing;
+                    } else {
+                        self.view = View::Tackle;
+                    }
                 }
                 _ => {
                     self.view =
@@ -387,7 +469,7 @@ impl Page for Fishing {
                 }
             },
             View::Guide(page) => match button {
-                B | Select => self.view = View::Tackle,
+                B | Select => self.view = View::Log,
                 _ => {
                     self.view = View::Guide(cycle(
                         page,

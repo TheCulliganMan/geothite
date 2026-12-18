@@ -5,6 +5,8 @@ mod baptism;
 mod duel;
 mod geology;
 mod halls;
+mod lake;
+mod shore;
 mod skyline;
 mod spotlight;
 mod stage;
@@ -262,37 +264,7 @@ impl Scene {
     }
 
     fn outdoors(&mut self, landscape: Landscape, period: TimeOfDay, snowy: bool, water: bool) {
-        let (high, middle, low, cloud, light) = match period {
-            TimeOfDay::Morning => (0xa2bce2, 0xf0bdbe, 0xffdaaa, 0xffe7bf, 0xfff7db),
-            TimeOfDay::Day => (0x75c9e0, 0xa0dfe8, 0xe6f3db, 0xe4f8f2, 0xfff5be),
-            TimeOfDay::Night => (0x192e62, 0x395582, 0x759cac, 0x6989ae, 0xfbffff),
-        };
-        self.band(0, 14, high);
-        self.band(14, 10, middle);
-        self.band(24, 16, low);
-        if snowy && period == TimeOfDay::Night {
-            for x in 0..WIDTH {
-                let y = 2 + (x % 49 - 24).abs() / 2 + self.drift(x / 11);
-                for row in y..y + 8 {
-                    let glow = if row < y + 4 { 0x607cba } else { 0x81eed6 };
-                    self.span(x, row + x % 3, 1, glow);
-                }
-            }
-        }
-        self.oval(96, 19, 8, 8, low);
-        self.oval(96, 19, 6, 6, light);
-        if period == TimeOfDay::Night {
-            for (x, y) in [(4, 7), (94, 6), (103, 10), (116, 3), (134, 12), (151, 7)] {
-                self.span(x, y, 1, light);
-            }
-        }
-        for (x, y) in [(0, 17), (67, 10), (111, 19), (139, 9), (158, 24)] {
-            let x = (x + 20 + self.1 / 6) % 200 - 20;
-            self.oval(x, y, 8, 2, cloud);
-            self.oval(x + 4, y - 2, 5, 3, cloud);
-            self.span(x - 12, y + 1, 28, cloud);
-            self.span(x + 10, y + 4, 9, cloud);
-        }
+        let light = self.sky(period, snowy);
 
         if landscape == Landscape::Prairie && !water && !snowy {
             self.prairie();
@@ -318,63 +290,6 @@ impl Scene {
             Landscape::Tower => skyline::tower(self),
             Landscape::Pines if !water => self.clearing(snowy),
             _ => {}
-        }
-    }
-
-    fn lake(&mut self, light: Ink) {
-        // Two low ridges framing a narrow sunlit inlet. The tall pines stand
-        // near the edges so the opponent's silhouette reads against the sky.
-        let ridge = |x: i32| (x - 94).abs() / 6 + (x % 17 - 8).abs() / 4;
-        for x in 0..WIDTH {
-            for y in 33 - ridge(x)..40 {
-                self.span(x, y, 1, 0x96c5c4);
-            }
-        }
-        for x in (0..WIDTH).step_by(3) {
-            self.pine(x, 40, ridge(x) + 4 + (x * 7 % 5), 0x6da9a5);
-        }
-        for (x, h) in [
-            (0, 31),
-            (7, 17),
-            (13, 23),
-            (20, 13),
-            (27, 19),
-            (33, 12),
-            (39, 11),
-            (45, 15),
-            (52, 9),
-            (57, 10),
-            (64, 6),
-            (135, 6),
-            (143, 9),
-            (147, 17),
-            (154, 15),
-            (158, 27),
-        ] {
-            self.pine(x, 40, h, 0x438888);
-        }
-        self.band(39, 1, 0x639d98);
-        self.band(40, 9, 0x9ddedb);
-        self.band(49, 14, 0x7fced4);
-        self.band(63, 16, 0x60b7c6);
-        self.band(79, 26, 0x4597af);
-        self.band(105, 21, 0x347b9b);
-        self.band(126, HEIGHT - 126, 0x285f87);
-        for y in 40..HEIGHT {
-            // Break up the reflection with irregular strips of blue water.
-            let edge = (70 - (y - 40) * 3 + y * 17 % 13).max(0);
-            self.span(0, y, edge, if y % 3 == 1 { 0x78bec0 } else { 0x529a9c });
-            self.span(96 - y * 7 % 10 + self.drift(y), y, 3 + y * 13 % 11, light);
-            for i in 0..3 {
-                let x = (y * y + i * 57 + y * i * 13) % WIDTH + self.drift(3 * i + y / 2);
-                self.span(x, y, 2 + x % 9, if i == 0 { 0xd0f2e3 } else { 0x89d5d3 });
-            }
-        }
-        for (x, y) in [(12, 46), (70, 51), (78, 42), (57, 65), (8, 74)] {
-            let x = x + self.drift(y);
-            self.span(x - 1, y, 3, light);
-            self.span(x, y - 1, 1, light);
-            self.span(x, y + 1, 1, light);
         }
     }
 
@@ -547,99 +462,6 @@ impl Scene {
         }
     }
 
-    fn foothold(&mut self, x: i32, y: i32, radius: i32, shore: Shore) {
-        let (shadow, edge, top, highlight) = match shore {
-            Shore::Grass => (0x387e70, 0x82bb68, 0xc9df83, 0xffed99),
-            Shore::Snow => (0x649cb7, 0x9bcfe4, 0xe1f6ff, 0xffffff),
-            Shore::Water => (0x508fae, 0xd4f7e6, 0x87d6d7, 0xeaffff),
-            Shore::Rock => (0x42566c, 0x797780, 0xb6a6a0, 0xe2ccaf),
-            Shore::Wheat => (0xa76c43, 0xd99a45, 0xf8d571, 0xffef9b),
-        };
-        let depth = radius / 5;
-        self.oval(x, y + 3, radius, depth + 1, shadow);
-        self.oval(x, y + 1, radius, depth + 1, edge);
-        self.oval(x, y, radius - 2, depth, top);
-        self.oval(
-            x,
-            y + 1,
-            radius / 2,
-            depth / 2,
-            if shore == Shore::Water { shadow } else { edge },
-        );
-        for i in -10_i32..=10 {
-            let px = x
-                + (radius - 7) * i / 10
-                + if shore == Shore::Water {
-                    self.drift(i)
-                } else {
-                    0
-                };
-            let py = y - depth + i * i * depth / 150;
-            if shore == Shore::Rock {
-                if i.abs() >= 6 {
-                    let chip = py + i.abs() % 3;
-                    self.span(px - 1, chip, 5, edge);
-                    self.span(px, chip - 1, 3, highlight);
-                    self.span(px + 1, chip + 1, 4, shadow);
-                }
-                continue;
-            }
-            self.span(px, py + i.abs() % 3 + 1, 3, highlight);
-            if matches!(shore, Shore::Grass | Shore::Wheat) && i.abs() >= 6 {
-                self.span(px, py, 3, edge);
-                self.span(px - 1, py - 1, 2, edge);
-                self.span(px + 2, py - 1, 1, shadow);
-                self.span(px + 3, py - 2, 1, shadow);
-                if i % 3 == 0 {
-                    self.span(px, py - 3, 2, 0xff9b64);
-                    self.span(px, py - 4, 1, 0xfff6be);
-                }
-            }
-        }
-        if shore == Shore::Grass && x == 40 {
-            // Cattails frame the nearer bank, clear of the back picture.
-            for (px, py) in [(3, 77), (7, 71), (13, 79)] {
-                for row in py..92 {
-                    self.span(px, row, 1, shadow);
-                    self.span(px + (91 - row) / 3, row, 1, edge);
-                }
-                self.oval(px, py, 1, 4, 0x9d5b48);
-                self.span(px, py - 3, 1, 0xffbf69);
-            }
-        }
-    }
-
-    // The trainer back picture ends at the shoulders on row 95. A close
-    // bank at that edge keeps the silhouette grounded throughout its slide.
-    fn foreground(&mut self, shore: Shore) {
-        let (rim, face, shade, glint) = match shore {
-            Shore::Grass => (0xc7df85, 0x509075, 0x24596a, 0xffd279),
-            Shore::Snow => (0xf3ffff, 0x9bcee4, 0x507aab, 0xc5f0fd),
-            Shore::Water => (0xd6ffed, 0x63c3cd, 0x347b9b, 0xb1eeec),
-            Shore::Rock => (0xacabb0, 0x787b90, 0x454964, 0xe5c199),
-            Shore::Wheat => (0xffe098, 0xdc9849, 0x9d5546, 0xffeba2),
-        };
-        for x in 0..WIDTH {
-            let depth = (x - 116).abs() / 5 + (x % 29 - 14).abs() / 4;
-            let bottom = 101 + depth;
-            for y in 96..bottom {
-                let color = if y < 98 + x % 7 / 4 {
-                    rim
-                } else if y < bottom - 3 {
-                    face
-                } else {
-                    shade
-                };
-                self.span(x, y, 1, color);
-            }
-        }
-        for x in (0..WIDTH).step_by(7) {
-            let y = 99 + x * 11 % 5;
-            self.span(x, y, 4, glint);
-            self.span(x + 3, y + 1, 2, shade);
-        }
-    }
-
     fn gym(&mut self) {
         self.band(0, 39, 0x353a58);
         for y in 3..36 {
@@ -712,12 +534,9 @@ impl Scene {
                 }
             }
         }
-        for (x, y, r) in [(124, 54, 36), (40, 94, 54)] {
-            self.oval(x, y + 2, r, r / 4, 0x465c74);
-            self.oval(x, y, r, r / 4, 0x93aaba);
-            self.oval(x, y + 1, r / 2, r / 8, 0x697b93);
+        for (x, y, r) in [(124, 54, 36), (40, 93, 54)] {
+            self.bank(x, y, r, Shore::Rock, [0x263856, 0x526685, 0x93aaba, 0xdffcef]);
         }
-        self.foreground(Shore::Rock);
         for (x, y, h) in [
             (5, 56, 21),
             (12, 55, 10),

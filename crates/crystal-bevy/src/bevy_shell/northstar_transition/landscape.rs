@@ -10,7 +10,7 @@ pub(super) fn draw(canvas: &mut Canvas, style: Style, (cx, cy): (i32, i32), t: f
         Style::Beacon => [0x0b1138, 0x20245e, 0x4452a3, 0xee7984, 0xffce7d],
         Style::Geode => [0x150e34, 0x311657, 0x542589, 0x271e5a, 0x120d31],
         Style::Eclipse => [0x240f35, 0x571841, 0xb13b46, 0xfa7341, 0xffd77c],
-        Style::Duel => return,
+        Style::Duel(_) => return,
     };
     let bottom = if style == Style::Geode {
         canvas.height
@@ -29,7 +29,7 @@ pub(super) fn draw(canvas: &mut Canvas, style: Style, (cx, cy): (i32, i32), t: f
         Style::Beacon => lighthouse(canvas, horizon, t),
         Style::Geode => crystals(canvas, t),
         Style::Eclipse => eclipse(canvas, cx, cy, t),
-        Style::Duel => return,
+        Style::Duel(_) => return,
     }
     let limit = if style == Style::Beacon {
         horizon - 44
@@ -54,7 +54,7 @@ pub(super) fn draw(canvas: &mut Canvas, style: Style, (cx, cy): (i32, i32), t: f
     }
 }
 
-fn mix(a: u32, b: u32, step: i32, total: i32) -> u32 {
+pub(super) fn mix(a: u32, b: u32, step: i32, total: i32) -> u32 {
     let channel = |shift: i32| {
         let from = (a >> shift) & 255;
         let to = (b >> shift) & 255;
@@ -137,7 +137,7 @@ fn pines(canvas: &mut Canvas, horizon: i32, t: f32, warm: bool) {
     }
 }
 
-fn pine(canvas: &mut Canvas, x: i32, base: i32, height: i32, ink: u32) {
+pub(super) fn pine(canvas: &mut Canvas, x: i32, base: i32, height: i32, ink: u32) {
     canvas.line(x, base - height, x, base, ink);
     let branch = (height / 6).max(2);
     for i in 2..height - 2 {

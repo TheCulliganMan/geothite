@@ -31,7 +31,7 @@ impl Style {
             "MnR01Cave1F" => (
                 "MnR01Cave1F",
                 Calcite,
-                [0x261e39, 0x604862, 0xc79a88, 0xffdba5, 0xffbe66, 0x394783],
+                [0x211e38, 0x674d6c, 0xc99478, 0xffdda5, 0xffb94e, 0x394783],
             ),
             "MnDriftlessLampGallery" => (
                 "MnDriftlessLampGallery",
@@ -160,6 +160,18 @@ impl Style {
             mix(self.ground, self.rock, 8),
             mix(self.ground, self.rock, 16),
         ]
+    }
+
+    pub(super) fn industrial_sheet(self, block: u16) -> bool {
+        block >= 0x40
+            && matches!(
+                self.map,
+                "MnIronHaulage"
+                    | "MnIronPumpGallery"
+                    | "MnIronDrillCore"
+                    | "MnIronVentilation"
+                    | "MnIronSump"
+            )
     }
 
     pub(super) fn rock(self, id: u16) -> bool {

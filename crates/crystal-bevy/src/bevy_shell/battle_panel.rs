@@ -20,6 +20,7 @@ pub(super) const CORAL: Ink = [255, 129, 111];
 pub(super) struct BattlePanels {
     pub(super) canvas: Option<Handle<Image>>,
     pub(super) doubles: Option<Handle<Image>>,
+    pub(super) partner_sheets: [Option<super::northstar_battle_motion::Sheet>; 4],
     pub(super) sides: [Option<Handle<Image>>; 2],
     pub(super) command: Option<Handle<Image>>,
     pub(super) party: Option<Handle<Image>>,

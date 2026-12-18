@@ -4687,15 +4687,10 @@ fn battle_screen_hides_field_and_weather_through_capture_rewards() {
 fn rain_is_hidden_until_retained_battle_presentation_finishes() {
     use crystal_core::battle::damage::Weather;
     use crystal_core::battle::turn::active_battle_combat_state;
-    use crystal_core::systems::time::DEFAULT_RTC_ANCHOR;
+    use crystal_core::systems::time::{GameDate, TimeState};
 
-    fn set_hour(shell: &mut BevyRuntimeShell, hour: u8) {
-        shell
-            .shell
-            .session_mut()
-            .state_mut()
-            .time
-            .update_server_datetime(DEFAULT_RTC_ANCHOR, hour, 0, 0);
+    fn set_time(shell: &mut BevyRuntimeShell, time: &TimeState) {
+        shell.shell.session_mut().state_mut().time.clone_from(time);
         mark_runtime_presentation_dirty(shell);
     }
 
@@ -4714,13 +4709,36 @@ fn rain_is_hidden_until_retained_battle_presentation_finishes() {
     map.map_name = field.overworld.map_name.clone();
     map.attributes.tileset_name = "johto".into();
     map.attributes.environment = Some("ROUTE".into());
-    // A stationary player can retain this dry snapshot for the whole shower.
-    field
-        .progression
-        .time
-        .update_server_datetime(DEFAULT_RTC_ANCHOR, 12, 0, 0);
+    // Find a local shower and a dry break without pinning the renderer to a
+    // particular shower schedule. The cached field stays dry throughout.
+    let field_at = |date, minute| {
+        let mut time = TimeState::default();
+        time.update_server_datetime(date, 12, minute, 0);
+        let weather = outdoor_weather_policy::sample(
+            &field.overworld.map_name,
+            "johto",
+            "ROUTE",
+            0,
+            0,
+            &time,
+        );
+        (time, weather.rain)
+    };
+    let dry = (1..=28)
+        .find_map(|day| {
+            let (time, rain) = field_at(GameDate::new(2026, 7, day), 0);
+            (rain == 0.0).then_some(time)
+        })
+        .expect("a dry summer noon");
+    let wet = (1..60)
+        .find_map(|minute| {
+            let (time, rain) = field_at(dry.current_date, minute);
+            (rain == 1.0).then_some(time)
+        })
+        .expect("a passing shower in the same hour");
+    field.progression.time.clone_from(&dry);
     shell.cached_snapshot = Some((shell.snapshot_revision, Arc::new(field)));
-    set_hour(&mut shell, 16);
+    set_time(&mut shell, &wet);
     let mut app = App::new();
     app.insert_resource(shell)
         .insert_resource(RenderedViewport {
@@ -4743,7 +4761,7 @@ fn rain_is_hidden_until_retained_battle_presentation_finishes() {
         rain_visible(app.world_mut()),
         "rain must be visible on the field"
     );
-    set_hour(&mut app.world_mut().resource_mut::<BevyRuntimeShell>(), 12);
+    set_time(&mut app.world_mut().resource_mut::<BevyRuntimeShell>(), &dry);
     app.update();
     assert!(
         !rain_visible(app.world_mut()),
@@ -4751,7 +4769,7 @@ fn rain_is_hidden_until_retained_battle_presentation_finishes() {
     );
     {
         let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
-        set_hour(&mut shell, 16);
+        set_time(&mut shell, &wet);
         let (_, cached) = shell.cached_snapshot.as_mut().expect("regional map");
         Arc::make_mut(cached)
             .battle
@@ -4776,16 +4794,16 @@ fn rain_is_hidden_until_retained_battle_presentation_finishes() {
             assert!(transform.translation.y - half_height >= -PLAYFIELD_HEIGHT / 6.0);
         }
     }
-    for (hour, weather, visible) in [
-        (16, Weather::Sun, false),
-        (16, Weather::Sandstorm, false),
-        (12, Weather::Rain, true),
-        (12, Weather::None, false),
-        (16, Weather::None, true),
+    for (time, weather, visible) in [
+        (&wet, Weather::Sun, false),
+        (&wet, Weather::Sandstorm, false),
+        (&dry, Weather::Rain, true),
+        (&dry, Weather::None, false),
+        (&wet, Weather::None, true),
     ] {
         {
             let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
-            set_hour(&mut shell, hour);
+            set_time(&mut shell, time);
             let state = shell.shell.session_mut().state_mut();
             let mut combat = active_battle_combat_state(state).expect("active battle");
             combat.weather = weather;
@@ -4795,7 +4813,7 @@ fn rain_is_hidden_until_retained_battle_presentation_finishes() {
         assert_eq!(
             rain_visible(app.world_mut()),
             visible,
-            "{weather:?} at {hour}"
+            "{weather:?} at {time:?}"
         );
     }
     {
