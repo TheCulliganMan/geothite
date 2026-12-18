@@ -6,13 +6,13 @@
   "content": "af9706d942b7d7c281abf8b14fdb8d34862c7cdc00f8f79821badd96faf36489",
   "previousVersion": 2026121701,
   "desktop": {
-    "version": 2026121602,
-    "raw": "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",
-    "checksums": "aca0452e21719a5cd7242ca243d6bd63aaa18ea7dc5fcf5d7232cc370627aec1",
-    "previousVersion": 2026121501,
-    "previousWindowsClient": "10666c3cf9939e16d4daccd499bf7c354b4f76a90149389dfce37c2b51e66a74",
+    "version": 2026121704,
+    "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
+    "checksums": "39e05da3871465c8d6bc9028b8bda5eb7c0ffd3b94d13ed0cd6a2c4078306196",
+    "previousVersion": 2026121602,
+    "previousWindowsClient": "846c590d0078df4f8e5b27df4932199963b2f1bf0253caf0f21db4eeac946b79",
     "previousPack": "f4ca4a9041e978ac862ddfae33a5976aae3ed82f2d496758c878607b1d1f237b",
-    "previousRelease": "northstar-beacon-2d-2026121501",
-    "previousChecksums": "a5893665beb40f7a762d8a9aa1a041c1aeb07171683070b8782c5913764a4a6f"
+    "previousRelease": "northstar-streamline-desktop-2026121602",
+    "previousChecksums": "aca0452e21719a5cd7242ca243d6bd63aaa18ea7dc5fcf5d7232cc370627aec1"
   }
 }
