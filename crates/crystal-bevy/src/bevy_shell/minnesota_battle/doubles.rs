@@ -37,7 +37,7 @@ impl IdleBoard {
             pixels: self.underlay.pixels.clone(),
         };
         draw_partners(&mut panel, &self.partners, images);
-        if let Some(image) = images.get_mut(&self.image) {
+        if let Some(mut image) = images.get_mut(&self.image) {
             image.data = Some(panel.pixels);
         }
     }

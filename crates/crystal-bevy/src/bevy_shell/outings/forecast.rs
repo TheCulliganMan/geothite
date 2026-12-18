@@ -92,7 +92,7 @@ impl Page for Forecast {
         v: &mut Visit,
         button: GameButton,
     ) -> Result<Action> {
-        use GameButton::{A, B, Down, Left, Right, Select, Start, Up};
+        use GameButton::{A, B, Down, Left, Select, Start, Up};
         match button {
             A | B if self.overview => self.overview = false,
             B | Start => return Ok(Action::Back),

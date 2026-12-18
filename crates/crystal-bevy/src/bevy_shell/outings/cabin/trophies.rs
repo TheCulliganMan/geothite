@@ -3,7 +3,7 @@
 use anyhow::Result;
 use crystal_core::input::GameButton;
 
-use super::super::canvas::{Canvas, GOLD, MINT, NAVY, NIGHT, PAPER, SEA, SKY, wave};
+use super::super::canvas::{Canvas, GOLD, MINT, NAVY, PAPER, SEA, SKY, wave};
 use super::super::{Action, BevyRuntimeShell, Page, Visit, cycle};
 use super::{GOODS, ROOMS, pieces, workshop};
 
