@@ -1,4 +1,5 @@
 //! Moving regional fronts and shared local showers along Minnesota's snowlines.
+use crystal_core::northstar::weather::{Region, Season, Sky, Weather as Front};
 use crystal_core::systems::time::{DEFAULT_RTC_ANCHOR, TimeState, compute_day_count};
 
 use super::inland_winter_render;
@@ -10,7 +11,7 @@ pub(super) struct Weather {
 }
 
 const WINDOW_SECONDS: u32 = 90;
-const WINDOWS_PER_CYCLE: u32 = 15 * 60 / WINDOW_SECONDS;
+const WINDOWS_PER_CYCLE: u32 = 3600 / WINDOW_SECONDS;
 const FADE_SECONDS: u32 = 12;
 
 fn wet_window(window: u32) -> bool {
@@ -39,7 +40,7 @@ fn rain(time: &TimeState) -> f32 {
     previous + (current - previous) * blend
 }
 
-fn snow(map: &str, tileset: &str, tile_x: i16, tile_y: i16) -> f32 {
+fn snow_cover(map: &str, tileset: &str, tile_x: i16, tile_y: i16) -> f32 {
     // The lake preserve stays green even beside snowy inland routes. Keep this
     // explicit so a shared winter art alias cannot enable snowfall here.
     if map.starts_with("MnBoundarySafari")
@@ -96,6 +97,41 @@ fn snow(map: &str, tileset: &str, tile_x: i16, tile_y: i16) -> f32 {
     }
 }
 
+enum Exposure {
+    Inland,
+    Shore,
+    Snowbelt,
+}
+
+fn precipitation(sky: Sky, shower: f32, exposure: Exposure) -> Weather {
+    let snow = match exposure {
+        Exposure::Inland => sky.weather.snowing(),
+        Exposure::Shore => false,
+        Exposure::Snowbelt => sky.season == Season::Winter,
+    };
+    let intensity = match sky.weather {
+        Front::Storm => 1.0,
+        Front::Rain => 0.52 + 0.48 * shower,
+        Front::Mist => 0.28 * shower,
+        Front::Snow if snow => 1.0,
+        Front::Flurries if snow => 0.6,
+        Front::Snow => 0.42 + 0.58 * shower,
+        Front::Aurora => 0.0,
+        _ => shower,
+    };
+    if snow {
+        Weather {
+            rain: 0.0,
+            snow: intensity,
+        }
+    } else {
+        Weather {
+            rain: intensity,
+            snow: 0.0,
+        }
+    }
+}
+
 pub(super) fn sample(
     map: &str,
     tileset: &str,
@@ -107,9 +143,7 @@ pub(super) fn sample(
     if !map.starts_with("Mn") || !matches!(environment, "TOWN" | "ROUTE") {
         return Weather::default();
     }
-    use crystal_core::northstar::weather::{Region, Sky, Weather as Front};
-    // Use the green end's front along an authored pass. The snowy end is
-    // already completely covered, so the regional delay changes invisibly.
+    // The two ends of a pass can see the same front at different hours.
     let zone = match (map, tileset) {
         ("MnR10C00R00" | "MnR10C01R00", "mn_iron_descent_thaw") => "MnDuluth",
         ("MnElyShorePass" | "MnMaraisCedarApproach", _) => "MnGrandMarais",
@@ -117,41 +151,40 @@ pub(super) fn sample(
         | ("MnPreservePineEntry", _) => "MnBoundaryWaters",
         _ => map,
     };
-    let sky = Sky::at(time, zone);
-    let cover = snow(map, tileset, tile_x, tile_y);
-    let preserve = zone.starts_with("MnBoundarySafari") || zone == "MnBoundaryWaters";
-    let coastal = sky.region == Region::Superior;
-    let seasonal = if preserve || coastal {
-        0.0
-    } else {
-        match sky.weather {
-            Front::Snow => 1.0,
-            Front::Flurries => 0.6,
-            _ => 0.0,
-        }
-    };
-    // On the headwaters and Itasca trails a winter front can bring fresh
-    // snow to the green end, too. Blend only over the exposed fraction.
-    let snow = cover + (1.0 - cover) * seasonal;
     let shower = rain(time);
-    let rain = match sky.weather {
-        Front::Storm => 1.0,
-        Front::Rain => 0.52 + 0.48 * shower,
-        Front::Mist => 0.28 * shower,
-        // Only full snow fronts bring steady rain to the warmer shorelines.
-        Front::Snow if preserve || coastal => 0.42 + 0.58 * shower,
-        Front::Aurora => 0.0,
-        _ => shower,
+    let sky = Sky::at(time, zone);
+    let exposure = if zone.starts_with("MnBoundarySafari")
+        || zone == "MnBoundaryWaters"
+        || sky.region == Region::Superior
+    {
+        Exposure::Shore
+    } else {
+        Exposure::Inland
     };
+    let lowland = precipitation(sky, shower, exposure);
+    let cover = snow_cover(map, tileset, tile_x, tile_y);
+    if cover == 0.0 {
+        return lowland;
+    }
+    // Snow on the ground only changes the kind of precipitation. Clear
+    // weather stays clear all the way across the snowline.
+    let inland_sky = if map.starts_with("MnR08C") {
+        Sky::at(time, "MnBemidji")
+    } else if map != zone {
+        Sky::at(time, map)
+    } else {
+        sky
+    };
+    let inland = precipitation(inland_sky, shower, Exposure::Snowbelt);
     Weather {
-        rain: rain * (1.0 - snow),
-        snow,
+        rain: inland.rain * cover + lowland.rain * (1.0 - cover),
+        snow: inland.snow * cover + lowland.snow * (1.0 - cover),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{FADE_SECONDS, WINDOW_SECONDS, WINDOWS_PER_CYCLE, rain, sample, wet_window};
+    use super::{FADE_SECONDS, WINDOW_SECONDS, WINDOWS_PER_CYCLE, Weather, rain, sample, wet_window};
     use crystal_core::northstar::weather::{Sky, Weather as Front};
     use crystal_core::systems::time::{GameDate, TimeState};
 
@@ -159,6 +192,25 @@ mod tests {
         let mut time = TimeState::default();
         time.current_date = GameDate::new(2026, 7, 12);
         time
+    }
+
+    fn winter_fronts() -> impl Iterator<Item = TimeState> {
+        [12, 1, 2].into_iter().flat_map(|month| {
+            (1..=28).flat_map(move |day| {
+                [4, 10, 16, 22].into_iter().map(move |hour| {
+                    let mut time = TimeState::default();
+                    time.current_date = GameDate::new(2026, month, day);
+                    time.registers.hours = hour;
+                    time
+                })
+            })
+        })
+    }
+
+    fn assert_blend(at: Weather, inland: Weather, town: Weather, fraction: f32) {
+        let blend = |a: f32, b: f32| a * fraction + b * (1.0 - fraction);
+        assert!((at.snow - blend(inland.snow, town.snow)).abs() <= f32::EPSILON);
+        assert!((at.rain - blend(inland.rain, town.rain)).abs() <= f32::EPSILON);
     }
 
     #[test]
@@ -188,7 +240,8 @@ mod tests {
             (WINDOW_SECONDS + FADE_SECONDS, 0.0),
         ] {
             let second = start + offset;
-            time.registers.minutes = (second / 60) as u8;
+            time.registers.hours = (second / 3600) as u8;
+            time.registers.minutes = (second / 60 % 60) as u8;
             time.registers.seconds = (second % 60) as u8;
             assert_eq!(rain(&time), expected, "{offset}s after shower onset");
         }
@@ -215,8 +268,8 @@ mod tests {
         let mut changed = false;
         let mut dry = false;
         let mut wet = false;
-        for day in 1..=28 {
-            time.current_date = GameDate::new(2026, 7, day);
+        for (month, day) in (4..=10).flat_map(|month| (1..=28).map(move |day| (month, day))) {
+            time.current_date = GameDate::new(2026, month, day);
             // Sample in daylight to keep night auroras and dawn mist out of
             // the comparison. Brief showers still follow their own clock.
             time.registers.hours = 12;
@@ -224,7 +277,7 @@ mod tests {
             changed |= west != Sky::at(&time, "MnGrandMarais").weather;
             for (map, hour) in [("MnMankato", 12), ("MnMinneapolis", 14), ("MnGrandMarais", 16)] {
                 time.registers.hours = hour;
-                assert_eq!(Sky::at(&time, map).weather, west, "{map} on July {day}");
+                assert_eq!(Sky::at(&time, map).weather, west, "{map} on {month}/{day}");
                 for minute in 0..10 {
                     time.registers.minutes = minute;
                     let weather = sample(map, "mn_city", "TOWN", 20, 0, &time);
@@ -266,7 +319,7 @@ mod tests {
         }
         assert_eq!(
             sample("MnEly", "mn_ely_snow", "TOWN", 10, 0, &time).snow,
-            1.0
+            0.0
         );
         assert_eq!(
             sample(
@@ -278,7 +331,7 @@ mod tests {
                 &time
             )
             .snow,
-            1.0
+            0.0
         );
         assert_eq!(
             sample(
@@ -296,11 +349,8 @@ mod tests {
 
     #[test]
     fn boundary_waters_and_safari_keep_rain_without_snow() {
-        let mut time = TimeState::default();
         let mut converted = false;
-        for day in 1..=28 {
-            time.current_date = GameDate::new(2026, 1, day);
-            time.registers.hours = 14;
+        for time in winter_fronts() {
             let warm = sample("MnBoundaryWaters", "mn_boundary_waters", "TOWN", 0, 0, &time);
             assert_eq!(warm.snow, 0.0);
             match Sky::at(&time, "MnBoundaryWaters").weather {
@@ -330,7 +380,7 @@ mod tests {
     }
 
     #[test]
-    fn inland_belt_snow_replaces_showers_without_freezing_preserve_or_coast() {
+    fn inland_belt_stays_dry_between_fronts_and_showers() {
         let mut time = summer();
         for hour in 0..24 {
             time.registers.hours = hour;
@@ -344,8 +394,8 @@ mod tests {
                 ("MnR17C00R02", "mn_winter_border_pines_south"),
             ] {
                 let inland = sample(map, tileset, "ROUTE", 4, 0, &time);
-                assert_eq!(inland.snow, 1.0, "{map}");
-                assert_eq!(inland.rain, 0.0, "{map}");
+                assert_eq!(inland.snow, 0.0, "{map}");
+                assert_eq!(inland, sample(map, "mn_outdoor", "ROUTE", 4, 0, &time));
                 assert_eq!(
                     sample(map, tileset, "INDOOR", 4, 0, &time),
                     Default::default()
@@ -372,23 +422,18 @@ mod tests {
 
     #[test]
     fn winter_fronts_blend_down_to_each_pass_destination() {
-        let mut time = TimeState::default();
         let mut winter = false;
-        for day in 1..=28 {
-            time.current_date = GameDate::new(2026, 1, day);
-            time.registers.hours = 14;
-            for (map, alias, middle, end, destination) in [
-                ("MnR08C00R01", "mn_headwaters_thaw", [0, 19], [0, 47], "MnLeechLake"),
-                ("MnR14C00R00", "mn_itasca_thaw", [46, 0], [0, 0], "MnLakeItasca"),
-                ("MnR20C01R00", "mn_tamarack_thaw", [26, 0], [63, 0], "MnBoundaryWaters"),
-                ("MnElyShorePass", "mn_winter_north_shore", [6, 0], [12, 0], "MnGrandMarais"),
+        for time in winter_fronts() {
+            for (map, alias, start, middle, end, destination) in [
+                ("MnR08C00R01", "mn_headwaters_thaw", [0, 0], [0, 19], [0, 47], "MnLeechLake"),
+                ("MnR14C00R00", "mn_itasca_thaw", [63, 0], [46, 0], [0, 0], "MnLakeItasca"),
+                ("MnR20C01R00", "mn_tamarack_thaw", [0, 0], [26, 0], [63, 0], "MnBoundaryWaters"),
+                ("MnElyShorePass", "mn_winter_north_shore", [0, 0], [6, 0], [12, 0], "MnGrandMarais"),
             ] {
                 let town = sample(destination, "mn_outdoor", "TOWN", 0, 0, &time);
                 let pass = |[x, y]: [i16; 2]| sample(map, alias, "ROUTE", x, y, &time);
-                assert_eq!(pass(end), town, "{destination} in January");
-                let half = pass(middle);
-                assert!((half.snow - (0.5 + 0.5 * town.snow)).abs() < f32::EPSILON);
-                assert!((half.rain - 0.5 * town.rain).abs() < f32::EPSILON);
+                assert_eq!(pass(end), town, "{destination} in winter");
+                assert_blend(pass(middle), pass(start), town, 0.5);
                 winter |= town.snow > 0.0;
                 if matches!(destination, "MnGrandMarais" | "MnBoundaryWaters") {
                     assert_eq!(town.snow, 0.0);
@@ -413,8 +458,7 @@ mod tests {
                 &time,
             );
             let west = sample("MnR20C00R00", "mn_winter_tamarack", "ROUTE", 63, 0, &time);
-            assert_eq!(west.snow, 1.0);
-            assert_eq!(west.rain, 0.0);
+            assert_eq!(west.snow, 0.0);
             for x in 0..64 {
                 let north = sample("MnR20C01R00", "mn_tamarack_thaw", "ROUTE", x, 0, &time);
                 let south = sample("MnR20C01R01", "mn_tamarack_thaw", "ROUTE", x, 0, &time);
@@ -422,13 +466,10 @@ mod tests {
                 if x <= 14 {
                     assert_eq!(north, west);
                 }
-                if x == 26 {
-                    assert_eq!(north.snow, 0.5);
-                }
                 if x >= 38 {
                     assert_eq!(north, preserve);
                 }
-                assert!((north.rain - preserve.rain * (1.0 - north.snow)).abs() < f32::EPSILON);
+                assert_blend(north, west, preserve, ((38.0 - f32::from(x)) / 24.0).clamp(0.0, 1.0));
             }
             for alias in ["mn_winter_tamarack", "mn_tamarack_thaw"] {
                 assert_eq!(
@@ -475,13 +516,10 @@ mod tests {
                 if x <= 30 {
                     assert_eq!(weather, cold);
                 }
-                if x == 47 {
-                    assert_eq!(weather.snow, 0.5);
-                }
                 if x >= 64 {
                     assert_eq!(weather, coast);
                 }
-                assert!((weather.rain - coast.rain * (1.0 - weather.snow)).abs() < f32::EPSILON);
+                assert_blend(weather, cold, coast, ((64.0 - f32::from(x)) / 34.0).clamp(0.0, 1.0));
                 assert_eq!(
                     sample(map, "mn_iron_descent_thaw", "CAVE", local_x, 0, &time),
                     Default::default()
@@ -536,13 +574,10 @@ mod tests {
                 if local_y <= 6 {
                     assert_eq!(west, bemidji);
                 }
-                if local_y == 19 {
-                    assert_eq!(west.snow, 0.5);
-                }
                 if local_y >= 32 {
                     assert_eq!(west, warm);
                 }
-                assert!((west.rain - warm.rain * (1.0 - west.snow)).abs() < f32::EPSILON);
+                assert_blend(west, bemidji, warm, ((32.0 - f32::from(local_y)) / 26.0).clamp(0.0, 1.0));
                 assert_eq!(
                     sample(
                         "MnR08C00R01",
@@ -585,13 +620,10 @@ mod tests {
                     if x <= 34 {
                         assert_eq!(north, warm);
                     }
-                    if x == 46 {
-                        assert_eq!(north.snow, 0.5);
-                    }
                     if x >= 58 {
                         assert_eq!(north, snowy);
                     }
-                    assert!((north.rain - warm.rain * (1.0 - north.snow)).abs() < f32::EPSILON);
+                    assert_blend(north, snowy, warm, ((f32::from(x) - 34.0) / 24.0).clamp(0.0, 1.0));
                 }
                 for map in ["MnR14C01R00", "MnR14C01R01"] {
                     assert_eq!(

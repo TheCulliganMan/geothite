@@ -1021,7 +1021,7 @@
       {
         "when": "EVENT_MN_DEPOT_CLEARED",
         "title": "Both times",
-        "hello": "The depot phoned in both pump times. I hear them in every tick of the clock."
+        "hello": "The depot phoned in both pump times. I hear them in every tick of the clock.",
         "topics": [
           [
             "Who can check them?",

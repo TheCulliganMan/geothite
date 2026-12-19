@@ -1,18 +1,17 @@
 {
-  "version": 2026121801,
+  "version": 2026121803,
   "edition": "minnesota-headwaters-v01",
   "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
   "hosted": "600859633945d5a621d46ada30f6f5d1e75d579b1c8defb020d0b838ba0882d0",
   "content": "af9706d942b7d7c281abf8b14fdb8d34862c7cdc00f8f79821badd96faf36489",
-  "previousVersion": 2026121703,
+  "previousVersion": 2026121801,
   "desktop": {
-    "version": 2026121802,
+    "version": 2026121804,
     "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
-    "checksums": "4cb92681bf16ecf5d4a2a2de11b43061d1c814fd01021836f8011d3ffd2c169c",
-    "previousVersion": 2026121704,
-    "previousWindowsClient": "c92a2c7a21241655de657815ec612919a129997f46d3d0e388575d4352e216b1",
+    "previousVersion": 2026121802,
+    "previousWindowsClient": "c3e25cdb88340fed0a08dcddb0281a3b621fb9e153561e19742caa01189d383d",
     "previousPack": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
-    "previousRelease": "northstar-sawtooth-desktop-2026121704-19b73843",
-    "previousChecksums": "39e05da3871465c8d6bc9028b8bda5eb7c0ffd3b94d13ed0cd6a2c4078306196"
+    "previousRelease": "northstar-rally-2d-2026121802-b036ac26",
+    "previousChecksums": "4cb92681bf16ecf5d4a2a2de11b43061d1c814fd01021836f8011d3ffd2c169c"
   }
 }

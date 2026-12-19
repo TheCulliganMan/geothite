@@ -4,7 +4,6 @@ use std::sync::LazyLock;
 
 use anyhow::{Context, Result};
 use crystal_assets::northstar_friend::CURRENT;
-use serde::Deserialize;
 
 use super::{
     BevyRuntimeShell, PokegearPage, RuntimeShellSnapshot, keepsakes_album, keepsakes_enabled,
@@ -22,34 +21,19 @@ pub(super) fn uses_pause_screen(snapshot: &RuntimeShellSnapshot) -> bool {
         && !start_menu_contest_active(snapshot)
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Contact<'a> {
-    name: &'a str,
-    place: &'a str,
-    scene: usize,
-    #[serde(borrow)]
-    updates: Vec<Exchange<'a>>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Exchange<'a> {
-    when: &'a str,
-    requires: Option<&'a str>,
-    #[serde(default, borrow)]
-    unless: Vec<&'a str>,
-    current: Option<bool>,
-    title: &'a str,
-    hello: &'a str,
-    topics: [[&'a str; 2]; 2],
-}
+#[path = "keepsakes_call_book.rs"]
+mod call_book;
+use call_book::{Contact, Exchange};
 
 static BOOK: LazyLock<Vec<Contact<'static>>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!(
+    call_book::parse(include_str!(
         "../../../../planning/minnesota/revisions/keepsakes-v01/calls.json"
     ))
-    .expect("validated Keepsakes call book")
+    .unwrap_or_else(|error| {
+        // The pause screen must remain usable even without an incoming call indicator.
+        bevy::log::error!("Could not read the Keepsakes call book: {error}");
+        Vec::new()
+    })
 });
 
 impl Contact<'_> {

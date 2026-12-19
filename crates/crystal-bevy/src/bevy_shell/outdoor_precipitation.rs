@@ -1,9 +1,12 @@
 //! A bounded precipitation layer below the field and battle interface.
+use bevy::asset::RenderAssetUsages;
 use bevy::ecs::system::SystemParam;
+use bevy::image::ImageSampler;
 use bevy::prelude::{
-    Color, Commands, Component, Local, Projection, Quat, Query, Res, Sprite, Time, Transform, Vec2,
-    Visibility, With, Without,
+    Assets, Color, Commands, Component, Handle, Image, Local, Projection, Quat, Query, Res, ResMut,
+    Sprite, Time, Transform, Vec2, Visibility, With, Without,
 };
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crystal_core::battle::damage::Weather as BattleWeather;
 use crystal_core::northstar::weather::{Season, Sky, Weather as Front};
 use crystal_core::state::GameState;
@@ -18,6 +21,51 @@ use super::{
 const SNOWFLAKES: usize = 48;
 const RAINDROPS: usize = 80;
 const CLASSIC_BATTLE_PARTICLES: usize = 24;
+
+// All flakes share a six-armed crystal. Keep white in transparent texels
+// so small rotating flakes have a soft white edge against dark scenery.
+fn snowflake() -> Image {
+    let mask = [
+        "    +    ",
+        " . +#+ . ",
+        "+#  #  #+",
+        " ++###++ ",
+        "   ###   ",
+        " ++###++ ",
+        "+#  #  #+",
+        " . +#+ . ",
+        "    +    ",
+    ];
+    let mut pixels = Vec::with_capacity(9 * 9 * 4);
+    for row in mask {
+        for mark in row.bytes() {
+            let alpha = match mark {
+                b'#' => 255,
+                b'+' => 192,
+                b'.' => 85,
+                _ => 0,
+            };
+            pixels.extend_from_slice(&[245, 252, 255, alpha]);
+        }
+    }
+    let mut image = Image::new(
+        Extent3d {
+            width: 9,
+            height: 9,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        pixels,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    image.sampler = ImageSampler::linear();
+    image
+}
+
+fn flake_depth(index: usize) -> f32 {
+    (index * 17 % 31) as f32 / 30.0
+}
 
 #[derive(Component)]
 pub(super) struct Particle {
@@ -104,17 +152,28 @@ pub(super) fn scene_weather(snapshot: &RuntimeShellSnapshot, state: &GameState) 
 
 fn position(index: usize, seconds: f32, extent: Vec2, rain: bool, scroll_fall: f32) -> Vec2 {
     let phase = index as f32 * 2.399_963;
-    let (drift, speed) = if rain {
-        (22.0, 180.0 + (index % 5) as f32 * 7.0)
+    let (drift, fall) = if rain {
+        (
+            seconds * 22.0 + phase.sin() * 4.0,
+            seconds * (180.0 + (index % 5) as f32 * 7.0) + scroll_fall,
+        )
     } else {
-        (3.0 + phase.sin(), 13.0 + (index % 5) as f32)
+        // A broad gust carries nearby flakes together. Each flake then
+        // tumbles at its own rate, with faster motion in the foreground.
+        let depth = flake_depth(index);
+        let gust = (seconds * 0.68 + phase.sin() * 0.4).sin();
+        let flutter = seconds * (1.4 + depth * 0.9) + phase;
+        (
+            seconds * (6.0 + depth * 8.0) + gust * 18.0 + flutter.sin() * (5.0 + depth * 6.0),
+            seconds * (34.0 + depth * 38.0) + flutter.cos() * 2.0,
+        )
     };
-    let x = ((index * 73 % 257) as f32 / 257.0 * extent.x + seconds * drift + phase.sin() * 4.0)
-        .rem_euclid(extent.x);
-    let y = ((index * 47 % 251) as f32 / 251.0 * extent.y
-        + seconds * speed
-        + if rain { scroll_fall } else { 0.0 })
-    .rem_euclid(extent.y);
+    wrap(index, drift, fall, extent)
+}
+
+fn wrap(index: usize, drift: f32, fall: f32, extent: Vec2) -> Vec2 {
+    let x = ((index * 73 % 257) as f32 / 257.0 * extent.x + drift).rem_euclid(extent.x);
+    let y = ((index * 47 % 251) as f32 / 251.0 * extent.y + fall).rem_euclid(extent.y);
     Vec2::new(x - extent.x * 0.5, extent.y * 0.5 - y)
 }
 
@@ -147,7 +206,8 @@ pub(super) fn animate(
     mut commands: Commands,
     shell: Res<BevyRuntimeShell>,
     view: WeatherView,
-    mut initialized: Local<bool>,
+    images: Option<ResMut<Assets<Image>>>,
+    mut flake: Local<Option<Handle<Image>>>,
     mut scroll_fall: Local<f32>,
     mut previous_scroll: Local<ScrollSample>,
     mut particles: Query<
@@ -156,19 +216,12 @@ pub(super) fn animate(
     >,
     mut shade: ShadeSprites,
 ) {
-    if !*initialized {
+    let crystal = flake.get_or_insert_with(|| {
         for (rain, count) in [(false, SNOWFLAKES), (true, RAINDROPS)] {
             for index in 0..count {
                 commands.spawn((
                     Particle { index, rain },
-                    Sprite {
-                        custom_size: Some(if rain {
-                            Vec2::new(3.0, 16.0)
-                        } else {
-                            Vec2::splat(if index % 3 == 0 { 8.0 } else { 4.0 })
-                        }),
-                        ..Default::default()
-                    },
+                    Sprite::default(),
                     Transform::default(),
                     Visibility::Hidden,
                 ));
@@ -180,8 +233,10 @@ pub(super) fn animate(
             Transform::default(),
             Visibility::Hidden,
         ));
-        *initialized = true;
-    }
+        images
+            .map(|mut images| images.add(snowflake()))
+            .unwrap_or_default()
+    });
     #[cfg(feature = "voxel-view")]
     let native = view.settings.is_none_or(|s| !s.enabled);
     #[cfg(not(feature = "voxel-view"))]
@@ -284,16 +339,18 @@ pub(super) fn animate(
         }
         if leaves && !particle.rain && particle.index<16 && weather.snow==0.0 {
             let phase=particle.index as f32*4.3+seconds*1.6;
-            let bounds=Vec2::new(extent.x,extent.y);
-            let at=center+position(particle.index,seconds*0.65,bounds,false,*scroll_fall)
+            let sway = (particle.index as f32 * 2.399_963).sin();
+            let drift = seconds * 0.65 * (3.0 + sway) + sway * 4.0;
+            let fall = seconds * 0.65 * (13.0 + (particle.index % 5) as f32);
+            let at = center + wrap(particle.index, drift, fall, extent)
                 + Vec2::new(phase.sin()*12.0,phase.cos()*3.0);
             *transform=Transform::from_xyz(at.x,at.y,depth).with_rotation(Quat::from_rotation_z(phase.sin()));
             *visibility=Visibility::Visible;
+            sprite.image = Handle::default();
             sprite.custom_size=Some(Vec2::new(7.,4.));
             sprite.color=Color::srgba(0.97,if particle.index%2==0 {0.48}else{0.76},0.16,0.85);
             continue;
         }
-        sprite.custom_size=Some(if particle.rain {Vec2::new(3.,16.)}else{Vec2::splat(if particle.index%3==0 {8.}else{4.})});
         let strength = if particle.rain {
             weather.rain
         } else {
@@ -307,8 +364,20 @@ pub(super) fn animate(
             Visibility::Hidden
         };
         if visible {
+            let (size, angle, opacity) = if particle.rain {
+                (Vec2::new(3.0, 16.0), -0.15, 0.72)
+            } else {
+                if sprite.image.id() != crystal.id() {
+                    sprite.image.clone_from(crystal);
+                }
+                let layer = flake_depth(particle.index);
+                let phase = particle.index as f32 * 2.399_963;
+                let tilt = phase + (seconds * (0.9 + layer) + phase).sin() * 0.7;
+                (Vec2::splat(5.0 + 8.0 * layer), tilt, 0.52 + 0.46 * layer)
+            };
+            sprite.custom_size = Some(size);
             let bounds = if classic_battle {
-                (extent - sprite.custom_size.unwrap_or_default()).max(Vec2::ONE)
+                (extent - Vec2::splat(size.length())).max(Vec2::ONE)
             } else {
                 extent
             };
@@ -320,13 +389,12 @@ pub(super) fn animate(
                     particle.rain,
                     if battle { 0.0 } else { *scroll_fall },
                 );
-            *transform = Transform::from_xyz(at.x, at.y, depth).with_rotation(
-                Quat::from_rotation_z(if particle.rain { -0.15 } else { 0.0 }),
-            );
+            *transform = Transform::from_xyz(at.x, at.y, depth)
+                .with_rotation(Quat::from_rotation_z(angle));
             sprite.color = if particle.rain {
-                Color::srgba(0.66, 0.80, 0.94, strength * 0.72)
+                Color::srgba(0.66, 0.80, 0.94, strength * opacity)
             } else {
-                Color::srgba(0.95, 0.98, 1.0, strength)
+                Color::srgba(1.0, 1.0, 1.0, strength * opacity)
             };
         }
     }

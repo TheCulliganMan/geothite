@@ -2,6 +2,10 @@
 
 use std::path::PathBuf;
 
+#[path = "src/bevy_shell/keepsakes_call_book.rs"]
+#[allow(dead_code, reason = "Only the game reads individual fields after deserialization")]
+mod keepsakes_call_book;
+
 #[path = "build/party_walkers.rs"]
 mod party_walkers;
 
@@ -30,6 +34,10 @@ fn main() -> anyhow::Result<()> {
         println!("cargo:rerun-if-changed=build/trainer_portraits.rs");
         let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?).join("../..");
         let out = PathBuf::from(std::env::var("OUT_DIR")?);
+        let calls = root.join("planning/minnesota/revisions/keepsakes-v01/calls.json");
+        println!("cargo:rerun-if-changed={}", calls.display());
+        keepsakes_call_book::parse(&std::fs::read_to_string(&calls)?)
+            .map_err(|error| anyhow::anyhow!("{}: {error}", calls.display()))?;
         trainer_portraits::compile(&root, &out)?;
         party_walkers::compile(&root, &out)?;
         compile_creator_welcome(&root, &out)?;

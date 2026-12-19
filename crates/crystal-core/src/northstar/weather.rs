@@ -2,6 +2,9 @@
 //! from the prairie toward Superior over a six-hour block of the trainer's RTC.
 use crate::systems::time::{GameDate, TimeState};
 
+// Percent of six-hour fronts with fresh snow, including light flurries.
+const WINTER_PRECIPITATION: u32 = 5;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Season {
@@ -203,18 +206,18 @@ impl Sky {
         let winter = season == Season::Winter;
         let night = !(5..20).contains(&hour);
         let weather = match chance {
-            0..=16 if winter => Weather::Snow,
-            17..=34 if winter => Weather::Flurries,
-            0..=2 if season != Season::Autumn => Weather::Storm,
-            0..=11 => Weather::Rain,
-            24..=47 if hour < 9 => Weather::Mist,
-            35..=57 if night && northern => Weather::Aurora,
-            58..=72 => Weather::Wind,
+            0..=1 if winter => Weather::Snow,
+            _ if winter && chance < WINTER_PRECIPITATION => Weather::Flurries,
+            0 if season != Season::Autumn => Weather::Storm,
+            0..=2 => Weather::Rain,
+            24..=28 if hour < 9 => Weather::Mist,
+            35..=39 if night && northern => Weather::Aurora,
+            58..=61 => Weather::Wind,
             _ => Weather::Fair,
         };
         let depth = if winter {
             1 + (0..4)
-                .filter(|n| roll(front.saturating_sub(*n)) < 35)
+                .filter(|n| roll(front.saturating_sub(*n)) < WINTER_PRECIPITATION)
                 .count() as u8
         } else if northern && date.month == 3 && date.day < 15 {
             1
