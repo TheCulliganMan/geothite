@@ -22,12 +22,14 @@ Birchit takes a bite, Pouchid raises its cone with a folded leaf and
 Kindlit licks the soft serve. Kindlit’s ear flames grow in the cold
 on the two accents at ticks 1,280 and 1,300. Pouchid jumps in surprise.
 
-*Ice-Out* opens with the lighthouse call, G to D. Two quick steps in
-Winona turn into a leap on the bridge. On the frozen lake the title
-melody glides by in G minor, D–B♭–C–G. After the fair the bass takes
-those four notes two octaves lower. Kettlurk breaks the surface at
-tick 1,760 and the lead hits its highest G on the flash at 1,840.
-The lighthouse calls again as the flag appears at tick 2,060.
+*Ice-Out* opens with the lighthouse call, G to D. The runners take up
+that fifth at tick 140, one beat before they appear. Each new phrase
+starts a beat ahead of the next cut. The same lead carries the melody
+across the ice and up the bridge, where the leap rises to B♭ and F.
+The drums soften as the camera dives. A long G and the running bass
+carry us underwater. Kettlurk breaks the surface at tick 1,760 and the
+lead hits its highest G on the flash at 1,840. The last phrase begins
+before the flag appears at 2,060 and finishes over the lettering.
 
 The film leaves an A major chord hanging. After ten silent ticks the
 chime and *Headwaters* start together at tick 2,240. The title answers
@@ -52,10 +54,10 @@ the music, and the title waits for input.
 
 The film plays the authored score directly. For pack playback and Sound
 Explorer, `minnesota_music/revisions.rs` recognizes the shipped *Ice-Out*
-(`01631bd1`) and *Headwaters* (`1d12f7a1` or `79dfcbf8`) recordings by PCM
-hash, format, frame count and loop points. Their new hashes are `feb2710c`
-and `f9daa064` respectively. Custom cues, the on-disk pack and its save
-identity stay intact.
+(`01631bd1` or `feb2710c`) and *Headwaters* (`1d12f7a1` or `79dfcbf8`)
+recordings by PCM hash, format, frame count and loop points. Their
+current hashes are `e4dca185` and `f9daa064` respectively. Custom cues,
+the on-disk pack and its save identity stay intact.
 
 Press Enter, X or Z to skip to the title. Press Enter or X again to open
 the menu. Set `GEOTHITE_REDUCED_MOTION=1` for a still title on desktop.

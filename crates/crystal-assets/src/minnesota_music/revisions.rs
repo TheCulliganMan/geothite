@@ -79,8 +79,11 @@ struct Revision {
 static REVISIONS: [Revision; 12] = [
     Revision {
         tune: MinnesotaTune::ICE_OUT,
-        shipped: &[Recording::one_shot("01631bd1", 823_264)],
-        current: Recording::one_shot("feb2710c", 823_264),
+        shipped: &[
+            Recording::one_shot("01631bd1", 823_264),
+            Recording::one_shot("feb2710c", 823_264),
+        ],
+        current: Recording::one_shot("e4dca185", 823_264),
         midi: OnceLock::new(),
     },
     Revision {

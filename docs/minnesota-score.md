@@ -20,8 +20,8 @@ Cries, effects, **Ice-Out** and **Right as Rain** play once by default.
 
 **Music** opens on **Headwaters**, the looping title theme. The label under
 the waveform shows the return time. Choose **Ice-Out** to hear the opening
-film score once. Listen for the four notes of **Headwaters** on the frozen
-lake and again in the bass as the camera dives. Search for **Reed** to hear
+film score once. The starters pick up the lighthouse call a beat before
+they appear and carry it across the lake. Search for **Reed** to hear
 **Second Guess**, then **Dare You Twice** to hear the four notes return in battle.
 
 | Scene | Music |
