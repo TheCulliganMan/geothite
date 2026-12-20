@@ -167,24 +167,31 @@ fn encoded_score<'a>(
         .map_err(|error| anyhow!("compile {}: {error:#}", tune.id))
 }
 
-/// Playback markers in stereo frames, with an exclusive end. Keep the pack's
-/// original bounds for validating the recording and its individual stems.
-pub fn playback_loop(
-    id: &str,
-    checksum: &str,
-    frames: usize,
-    start: Option<usize>,
-    end: Option<usize>,
-) -> (Option<usize>, Option<usize>) {
-    match (id, checksum, frames, start, end) {
-        ("MUSIC_MN_SPARK_PLUG", "bf81eb65", 1_535_775, Some(118_137), Some(1_535_775)) => {
-            // Join the two rests where the filter tails meet, before the pick
-            // attack. Equal offsets keep the downbeat and loop period intact.
-            const PICKUP: usize = 1_842;
-            (Some(118_137 - PICKUP), Some(1_535_775 - PICKUP))
-        }
-        _ => (start, end),
+#[path = "playback_loop.rs"]
+mod loops;
+pub use loops::playback_loop;
+
+fn playback_source(id: &str, mut source: AudioProgramSource) -> AudioProgramSource {
+    if let AudioProgramSource::Midi {
+        format,
+        byte_len,
+        payload_hash,
+        loop_start_sample,
+        loop_end_sample,
+        ..
+    } = &mut source
+        && *format == FORMAT
+        && *byte_len % 4 == 0
+    {
+        (*loop_start_sample, *loop_end_sample) = playback_loop(
+            id,
+            payload_hash,
+            *byte_len / 4,
+            *loop_start_sample,
+            *loop_end_sample,
+        );
     }
+    source
 }
 
 /// Select the score for playback, retaining the supplied program for custom recordings.
@@ -199,35 +206,16 @@ pub fn music_source(
     if id == MinnesotaTune::HEADWATERS.id && title != Some(id) {
         return Ok(source.clone());
     }
-    let Some(revision) = REVISIONS
+    let playback = match REVISIONS
         .iter()
         .find(|r| r.tune.id == id && r.shipped.iter().any(|old| old.matches(source)))
-    else {
-        let mut playback = source.clone();
-        if let AudioProgramSource::Midi {
-            format,
-            byte_len,
-            payload_hash,
-            loop_start_sample,
-            loop_end_sample,
-            ..
-        } = &mut playback
-            && *format == FORMAT
-            && *byte_len % 4 == 0
-        {
-            (*loop_start_sample, *loop_end_sample) = playback_loop(
-                id,
-                payload_hash,
-                *byte_len / 4,
-                *loop_start_sample,
-                *loop_end_sample,
-            );
-        }
-        return Ok(playback);
+    {
+        Some(revision) => revision
+            .current
+            .source(encoded_score(&revision.tune, &revision.midi)?.to_owned()),
+        None => source.clone(),
     };
-    Ok(revision
-        .current
-        .source(encoded_score(&revision.tune, &revision.midi)?.to_owned()))
+    Ok(playback_source(id, playback))
 }
 
 /// Return new game music and revised opening, title, route and battle tracks for Sound Explorer.
@@ -295,7 +283,13 @@ mod tests {
                     &original,
                 )?;
                 let song = pcm::decode_program_source(source)?;
-                assert_eq!(song.loop_range, expected.loop_start.zip(expected.loop_end()));
+                if let Some(start) = expected.loop_start {
+                    let (begin, end) = song.loop_range.expect("missing music loop");
+                    assert_eq!(end - begin, expected.frames - start);
+                    assert!(expected.frames - end <= 256);
+                } else {
+                    assert!(song.loop_range.is_none());
+                }
                 assert_eq!(song.samples.len(), expected.frames * 2);
             }
         }
@@ -312,7 +306,11 @@ mod tests {
             custom_hash.hash = "12345678";
             let mut custom_loop = revision.shipped[0];
             custom_loop.loop_start = Some(0);
-            for recording in [custom_hash, custom_loop, revision.current] {
+            // Current programs can acquire corrected playback markers once.
+            let current = revision.current.source("custom".into());
+            let adjusted = music_source(id, Some(title), &current)?;
+            assert_eq!(music_source(id, Some(title), &adjusted)?, adjusted);
+            for recording in [custom_hash, custom_loop] {
                 let source = recording.source("custom".into());
                 assert_eq!(music_source(id, Some(title), &source)?, source);
             }

@@ -57,7 +57,10 @@ impl Game {
     /// Returns the score compilation or MIDI encoding error.
     pub fn source(&self) -> Result<AudioProgramSource> {
         let midi = encoded_score(&self.tune, &self.midi)?;
-        Ok(self.recording.source(midi.to_owned()))
+        Ok(super::playback_source(
+            self.tune.id,
+            self.recording.source(midi.to_owned()),
+        ))
     }
 }
 
@@ -559,7 +562,9 @@ mod tests {
             assert!(ids.insert(id) && hashes.insert(expected.hash), "{id}");
             let song = pcm::decode_program_source(game.source()?)?;
             let start = expected.loop_start.expect("all game tracks loop");
-            assert_eq!(song.loop_range, Some((start, expected.frames)), "{id}");
+            let (begin, end) = song.loop_range.expect("game music loops");
+            assert_eq!(end - begin, expected.frames - start, "{id}");
+            assert!(expected.frames - end <= 256, "{id}");
             assert_eq!(song.samples.len(), expected.frames * 2, "{id}");
         }
         Ok(())

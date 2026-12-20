@@ -267,7 +267,8 @@ async function check(mobile) {
     const games = songs.filter(t => t.group === 'MN · Minigames & Casino');
     assert.equal(games.length, 30);
     assert.equal(new Set(games.map(t => t.checksum)).size, games.length);
-    assert.ok(games.every(t => t.chart && t.loopStart > 0 && t.loopEnd === t.frames));
+    assert.ok(games.every(t => t.chart && t.loopStart > 0 && t.loopStart < t.loopEnd &&
+      t.loopEnd <= t.frames && t.frames - t.loopEnd <= 256));
     assert.equal(songs.length - games.length, overture ? 90 : nightfall ? 84 : firstLight ? 83 : 80);
     await page.goto(new URL('/#sounds/games', base).href);
     await sounds.locator('#row-MUSIC_MN_SLOTS').waitFor({ state: 'attached' });
