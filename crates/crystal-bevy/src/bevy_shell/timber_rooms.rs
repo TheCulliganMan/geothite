@@ -1,5 +1,9 @@
 //! Keep the illustrated room in the same source texture stream as ordinary
-//! metatiles. Door preloads, the LCD, battle wipes and 3D see the same tiles.
+//! metatiles. Door preloads, the LCD and battle wipes see the same tiles.
+//! Where supplied, 3D also gets an alternate fixture sheet.
+
+#[path = "mankato_quarry_ink.rs"]
+mod mankato_quarry_ink;
 
 use std::collections::HashMap;
 #[cfg(any(test, feature = "voxel-view"))]
@@ -133,6 +137,62 @@ impl Drawing {
 }
 
 impl Room {
+    fn mankato_quarry(
+        source: &ResolvedRenderSource<'_>,
+        art: &TilesetArt,
+        images: &mut Assets<Image>,
+    ) -> Option<Self> {
+        let map = source.map;
+        let width = usize::from(map.attributes.width);
+        let height = usize::from(map.attributes.height);
+        if map.map_name != mankato_quarry_ink::MAP
+            || map.attributes.tileset_name != mankato_quarry_ink::BANK
+            || !mankato_quarry_ink::matches(width, height, &map.blocks)
+        {
+            return None;
+        }
+        let mut drawings = Vec::new();
+        let mut ids = HashMap::new();
+        let cells = (0..width * height * 4)
+            .map(|index| {
+                let (x, y) = (index % (width * 2), index / (width * 2));
+                let original = map.blocks[y / 2 * width + x / 2];
+                let start = usize::from(original) * 16 + y % 2 * 8 + x % 2 * 2;
+                let mut slots = [0; 4];
+                for (slot, offset) in slots.iter_mut().zip([0, 1, 4, 5]) {
+                    *slot = usize::from(*art.metatile_layout.get(start + offset)?);
+                    if art.animated_tiles.contains_key(slot) {
+                        return None;
+                    }
+                }
+                let glyphs = mankato_quarry_ink::cell(x, y)?;
+                let mapped = std::array::from_fn(|q| {
+                    let (colors, indices) = glyphs[q];
+                    let glyph = Glyph { colors, indices };
+                    *ids.entry(glyph).or_insert_with(|| {
+                        drawings.push(Drawing::new(glyph, None, art, slots[q], images));
+                        drawings.len() - 1
+                    })
+                });
+                Some(Cell {
+                    original,
+                    drawings: mapped,
+                    overhang: None,
+                    #[cfg(any(test, feature = "voxel-view"))]
+                    base: original,
+                    #[cfg(any(test, feature = "voxel-view"))]
+                    fixture: None,
+                })
+            })
+            .collect();
+        Some(Self {
+            cells,
+            drawings,
+            #[cfg(any(test, feature = "voxel-view"))]
+            sheet: None,
+        })
+    }
+
     fn load(
         interior: Interior,
         source: &ResolvedRenderSource<'_>,
@@ -236,6 +296,10 @@ pub(super) fn prepare(
             continue;
         };
         if art.rooms.0.contains_key(&map.map_name) {
+            continue;
+        }
+        if let Some(room) = Room::mankato_quarry(source, art, images) {
+            art.rooms.0.insert(map.map_name.clone(), Some(room));
             continue;
         }
         let room = timber_interiors::resolve(
