@@ -114,6 +114,9 @@ pub(super) fn paint(
         intro.draw(&mut canvas, t, loobit);
     } else {
         landscape::draw(&mut canvas, style, center, t);
+        if !still {
+            super::wild::draw(&mut canvas, style, t);
+        }
         north_star(&mut canvas, center, t);
     }
     if still {

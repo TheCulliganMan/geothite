@@ -8,6 +8,7 @@ mod gym_vs;
 mod landscape;
 mod lift_bridge;
 mod moonrise;
+mod wild;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::{
