@@ -4254,7 +4254,8 @@ fn visible_credits_screen_lines(credits: &VisibleCreditsScreen) -> Vec<String> {
 #[derive(SystemParam)]
 struct RenderEntityQueries<'w, 's> {
     tiles: Query<'w, 's, Entity, With<PlayfieldTile>>,
-    map_base_surfaces: Query<'w, 's, (), (With<PlayfieldTile>, Without<PlayfieldPriorityTile>, Without<PlayfieldBridgeTile>)>,
+    map_base_surfaces: Query<'w, 's, Entity, (With<PlayfieldTile>, Without<PlayfieldPriorityTile>, Without<PlayfieldBridgeTile>)>,
+    classic_seam_actors: Query<'w, 's, Entity, With<classic_seam_actors::Projected>>,
     bridge_surfaces: Query<'w, 's, Entity, With<PlayfieldBridgeTile>>,
     map_priority_surfaces: Query<'w, 's, (), (With<PlayfieldTile>, With<PlayfieldPriorityTile>)>,
     map_sprites: Query<
@@ -4668,6 +4669,7 @@ fn render_playfield(
     let RenderEntityQueries {
         tiles,
         map_base_surfaces,
+        classic_seam_actors,
         map_priority_surfaces,
         bridge_surfaces,
         mut map_sprites,
@@ -7463,6 +7465,18 @@ fn render_playfield(
         for entity in tiles.iter() {
             commands.entity(entity).insert(map_visibility);
         }
+        // Neighbors are children of the scroll surface, so the cheap
+        // retained path above moves them without touching the active roster.
+        // Reproject on a new viewport origin before the late early return.
+        for entity in classic_seam_actors.iter() {
+            commands.entity(entity).try_despawn();
+        }
+        if !visual_world_enabled && let Some(parent) = map_base_surfaces.iter().next() {
+            classic_seam_actors::spawn(
+                &mut commands, parent, &runtime_shell, &snapshot, &render_sources,
+                (start_x, start_y), &mut tileset_art, &mut images,
+            );
+        }
         if can_update_positions_in_place
             && tiles.iter().count() == 2 + usize::from(rendered.map_bridge_texture.is_some())
             && update_overworld_sprite_positions(
@@ -7496,7 +7510,7 @@ fn render_playfield(
             return;
         }
         if tiles.iter().next().is_none() {
-            commands.spawn((
+            let base = commands.spawn((
 
     // Image pixel (0, 0) is already the playfield's top-left;
     // center the complete 640x576 composite on the camera.
@@ -7507,7 +7521,13 @@ fn render_playfield(
     map_visibility,
     Transform::from_xyz(0.0, 0.0, 0.0),),
                 PlayfieldTile,
-            ));
+            )).id();
+            if !visual_world_enabled {
+                classic_seam_actors::spawn(
+                    &mut commands, base, &runtime_shell, &snapshot, &render_sources,
+                    (start_x, start_y), &mut tileset_art, &mut images,
+                );
+            }
             commands.spawn((
                 (Sprite { image: priority_viewport_texture,
                         custom_size: Some(Vec2::new(CLASSIC_SCROLL_WIDTH, CLASSIC_SCROLL_HEIGHT)),

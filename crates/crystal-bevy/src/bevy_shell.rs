@@ -7383,6 +7383,7 @@ fn sync_manual_world_view_layers(
             With<JumpShadowMarker>,
             With<GrassRustleMarker>,
             With<minnesota_grass_priority::ForegroundPiece>,
+            With<classic_seam_actors::Projected>,
         )>,
     >,
     added_classic_world: Query<
@@ -7395,6 +7396,7 @@ fn sync_manual_world_view_layers(
             Added<JumpShadowMarker>,
             Added<GrassRustleMarker>,
             Added<minnesota_grass_priority::ForegroundPiece>,
+            Added<classic_seam_actors::Projected>,
         )>,
     >,
 ) {
@@ -10097,6 +10099,8 @@ mod authored_visual_sources;
 #[cfg(feature = "voxel-view")]
 #[path = "bevy_shell/connected_actors.rs"]
 mod connected_actors;
+#[path = "bevy_shell/classic_seam_actors.rs"]
+mod classic_seam_actors;
 #[cfg(feature = "voxel-view")]
 include!("bevy_shell/surf_mount.rs");
 #[cfg(feature = "voxel-view")]
