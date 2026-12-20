@@ -259,6 +259,9 @@ pub(super) fn draw(
     let interior = [(0, 0), (-1, 0), (0, -1), (-1, -1)]
         .iter()
         .all(|(dx, dy)| tree_at(cx + dx, cy + dy));
+    if !snowy && !interior {
+        tile.palette[0] = super::prairie::STRAW;
+    }
     tile.indices.fill(if interior { 2 } else { 0 });
     if snowy && !interior && !tree_at(gx, gy + 1) {
         for (i, ink) in tile.indices.iter_mut().enumerate() {

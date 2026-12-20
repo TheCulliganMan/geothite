@@ -4,7 +4,7 @@
 use super::landscape::{self, Edges, Surface};
 use super::{BattleTransitionTile, DAWN, DAY, GREEN, NIGHT_GREEN, PINE, Palette};
 
-const STRAW: [u8; 3] = [243, 211, 136];
+pub(super) const STRAW: [u8; 3] = [243, 211, 136];
 pub(super) const MEADOW: Palette = [STRAW, [239, 206, 128], [218, 175, 91], [85, 107, 61]];
 const DUST: [u8; 3] = [252, 229, 177];
 
@@ -75,8 +75,30 @@ fn wheat(tile: &mut BattleTransitionTile, seed: usize) {
 // Small groups of cut stems share a baseline, leaving most straw quiet.
 const CUT: [&[u8; 8]; 4] = [b"01001000", b"02012010", b"00222020", b"00000000"];
 
+fn field_edge(s: Surface) -> bool {
+    s.tree() || matches!(s, Surface::Stubble | Surface::Wildflower | Surface::Wheat)
+}
+
+// Scallop the ends of the furrows. Adjacent sides overlap at a corner,
+// leaving a wider tongue of straw than along the middle of a bed.
+fn margin(edges: Edges, u: usize, v: usize, seed: usize) -> i32 {
+    let profile = [2, 2, 3, 3, 4, 3, 2, 1, 1, 2, 2, 3, 3, 2, 1, 1];
+    let inset = |a, b, d: usize, along: usize| {
+        let near = if field_edge(a) { d } else { 8 };
+        let far = if field_edge(b) { 7 - d } else { 8 };
+        near.min(far) as i32 - profile[(along + seed) % 16]
+    };
+    let dx = inset(edges.west, edges.east, u, v);
+    let dy = inset(edges.north, edges.south, v, u);
+    dx.min(dy) - i32::from(dx.max(dy) <= 1)
+}
+
 pub(super) fn draw(tile: &mut BattleTransitionTile, kind: Surface, x: i32, y: i32, edges: Edges) {
     let seed = landscape::variation(x, y);
+    let border = kind == Surface::Soil
+        && [edges.north, edges.south, edges.east, edges.west]
+            .into_iter()
+            .any(field_edge);
     tile.palette = match kind {
         Surface::Wheat => return wheat(tile, seed),
         Surface::Wildflower => {
@@ -89,7 +111,7 @@ pub(super) fn draw(tile: &mut BattleTransitionTile, kind: Surface, x: i32, y: i3
             [229, 171, 105],
             [217, 152, 87],
             [198, 132, 76],
-            [174, 110, 65],
+            if border { STRAW } else { [174, 110, 65] },
         ],
         Surface::Road => [DUST, [236, 207, 152], [209, 165, 108], STRAW],
         _ => return,
@@ -99,11 +121,18 @@ pub(super) fn draw(tile: &mut BattleTransitionTile, kind: Surface, x: i32, y: i3
         let n = (seed + 13 * u + 7 * v) % 47;
         *ink = match kind {
             Surface::Soil => {
+                if border {
+                    let depth = margin(edges, u, v, seed);
+                    if depth <= 0 {
+                        *ink = if depth < 0 || n < 8 { 3 } else { 0 };
+                        continue;
+                    }
+                }
                 // Raised beds run across block seams, broken by occasional
                 // glints of turned earth along the crests.
                 match v {
                     0 if n > 4 => 2,
-                    1 if n < 7 => 3,
+                    1 if !border && n < 7 => 3,
                     1 => 2,
                     2 if n > 8 => 0,
                     3..=6 if n == 1 => 0,
@@ -112,7 +141,8 @@ pub(super) fn draw(tile: &mut BattleTransitionTile, kind: Surface, x: i32, y: i3
                 }
             }
             Surface::Stubble => {
-                if edges.distance(u, v, Surface::tree) < 2 && n > 8 {
+                let shade = [0, 1, 1, 2, 2, 1, 0, 0][(seed + u + v) % 8];
+                if edges.distance(u, v, Surface::tree) < shade && n > 8 {
                     2
                 } else if seed.is_multiple_of(5) && (2..6).contains(&v) {
                     CUT[v - 2][u] - b'0'

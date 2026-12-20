@@ -315,6 +315,10 @@ pub(super) fn sheet<'a>(
     classic.landscape = landscape::Landscape::new(source, tiles, layout);
     classic.woods = grove::northwoods(source);
     classic.mouths = cave_mouth::entrances(source);
+    if source.art_key.time_of_day != "dark" && !seasonal_palette::is_winter(&source.tileset.tileset_id) {
+        seasons::leaf_and_snow(&mut classic, tiles, &source.map.map_name, time);
+    }
+    // The farm's flower underlay shares its ground with the hand-drawn straw.
     if let Some(meadow) = classic.meadow
         && let Some(colors) = classic
             .landscape
@@ -322,9 +326,6 @@ pub(super) fn sheet<'a>(
             .and_then(landscape::Landscape::meadow)
     {
         classic.tiles.to_mut()[meadow].palette = colors;
-    }
-    if source.art_key.time_of_day != "dark" && !seasonal_palette::is_winter(&source.tileset.tileset_id) {
-        seasons::leaf_and_snow(&mut classic, tiles, &source.map.map_name, time);
     }
     classic
 }
