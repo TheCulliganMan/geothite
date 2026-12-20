@@ -57,9 +57,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/contents/tools/northstar-release.json?ref=$GITHUB_SHA" |
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/tools/northstar-release.json?ref=$GITHUB_SHA" |
             jq -e --slurpfile native tools/northstar-release.json \
-              '(.content | @base64d | fromjson | .desktop) == $native[0].desktop'
+              '.desktop == $native[0].desktop'
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: inputs.upgrade_from && !inputs.native_run
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
