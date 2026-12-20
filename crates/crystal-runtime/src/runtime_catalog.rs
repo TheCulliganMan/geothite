@@ -121,11 +121,11 @@ impl CrystalRuntime {
         let runtime = Self {
             modpack,
             pack_identity,
-            data,
-            runtime_files,
+            data: Arc::new(data),
+            runtime_files: Arc::new(runtime_files),
             trainer_portraits,
             runtime_asset_mount: Arc::new(RuntimeAssetMountCache::default()),
-            audio,
+            audio: Arc::new(audio),
             viewport: GameViewport::default(),
             map_catalog,
             catalog_cache: Arc::new(OnceLock::new()),
@@ -166,7 +166,7 @@ impl CrystalRuntime {
     #[cfg(target_arch = "wasm32")]
     pub fn install_browser_runtime_files(&self) -> Result<()> {
         BROWSER_RUNTIME_FILES
-            .set(self.runtime_files.clone())
+            .set(Arc::clone(&self.runtime_files))
             .map_err(|_| anyhow::anyhow!("browser runtime files were already installed"))
     }
 
@@ -188,7 +188,7 @@ impl CrystalRuntime {
         // directory; errors clean partial extraction without touching a source
         // root, the original pack, or another runtime's files.
         let root = AssetRoot::new_temporary_in(temporary_parent)?;
-        for (relative, bytes) in &self.runtime_files {
+        for (relative, bytes) in self.runtime_files.iter() {
             let path = if relative.starts_with("vendor/") {
                 root.repository_root.join(relative)
             } else {

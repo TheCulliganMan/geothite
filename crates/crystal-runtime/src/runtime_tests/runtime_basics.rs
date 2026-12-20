@@ -4122,7 +4122,8 @@ fn runtime_file_materialization_rejects_path_aliases_before_writing() {
 
     for (key, expected) in cases {
         let mut invalid_runtime = runtime.clone();
-        invalid_runtime.runtime_files = BTreeMap::from([(key.clone(), b"must-not-write".to_vec())]);
+        invalid_runtime.runtime_files =
+            Arc::new(BTreeMap::from([(key.clone(), b"must-not-write".to_vec())]));
         let parent = AssetRoot::new_temporary_in(&root).expect("isolated mount parent");
 
         let error = invalid_runtime
@@ -9400,16 +9401,42 @@ fn synthetic_runtime_mount_fixture(name: &str) -> (PathBuf, AssetRoot, CrystalRu
         )
         .unwrap(),
         pack_identity,
-        data,
-        runtime_files,
+        data: Arc::new(data),
+        runtime_files: Arc::new(runtime_files),
         runtime_asset_mount: Arc::new(RuntimeAssetMountCache::default()),
         trainer_portraits: crystal_assets::TrainerPortraitOverrides::default(),
-        audio,
+        audio: Arc::new(audio),
         viewport: GameViewport::default(),
         map_catalog: Vec::new(),
         catalog_cache: Arc::new(OnceLock::new()),
     };
     (root, source, runtime)
+}
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn runtime_clones_share_pack_and_read_scoped_assets_without_extraction() {
+    let (source_path, source, runtime) = synthetic_runtime_mount_fixture("presentation-mount");
+    let retained = runtime.clone();
+    assert!(Arc::ptr_eq(&runtime.data, &retained.data));
+    assert!(Arc::ptr_eq(&runtime.audio, &retained.audio));
+    assert!(Arc::ptr_eq(&runtime.runtime_files, &retained.runtime_files));
+    let root = runtime.mount_presentation_assets().expect("reserve root");
+    drop(runtime);
+    for (key, bytes) in retained.runtime_files.iter() {
+        let path = if key.starts_with("vendor/") {
+            root.repository_root.join(key)
+        } else {
+            root.runtime_assets().join(key)
+        };
+        assert!(!path.exists());
+        assert!(runtime_asset_exists(&path));
+        assert_eq!(&read_runtime_asset(&path).expect("embedded asset"), bytes);
+    }
+    assert!(!runtime_asset_exists(root.runtime_assets().join("missing")));
+    drop(root);
+    drop(source);
+    std::fs::remove_dir_all(source_path).expect("remove synthetic fixture");
 }
 
 #[test]
@@ -9480,7 +9507,7 @@ fn runtime_mount_concurrent_calls_publish_one_complete_owned_directory() {
         std::fs::read_dir(&parent.repository_root).unwrap().count(),
         1
     );
-    for (key, expected) in &runtime.runtime_files {
+    for (key, expected) in runtime.runtime_files.iter() {
         let path = if key.starts_with("vendor/") {
             roots[0].repository_root.join(key)
         } else {
@@ -9559,11 +9586,9 @@ fn runtime_mount_write_failure_cleans_partial_files_and_allows_retry() {
     let parent = AssetRoot::new_temporary_in(&source_path).unwrap();
     // Individually valid keys whose file/directory collision fails only after
     // extraction has started. No permissions assumptions or global TMPDIR edit.
-    runtime
-        .runtime_files
+    Arc::make_mut(&mut runtime.runtime_files)
         .insert("data/mount-collision".into(), b"file".to_vec());
-    runtime
-        .runtime_files
+    Arc::make_mut(&mut runtime.runtime_files)
         .insert("data/mount-collision/child".into(), b"child".to_vec());
     let error = runtime
         .materialize_runtime_files_in(&parent.repository_root)
@@ -9578,7 +9603,7 @@ fn runtime_mount_write_failure_cleans_partial_files_and_allows_retry() {
         0
     );
     assert!(runtime.runtime_asset_mount.root.get().is_none());
-    runtime.runtime_files.remove("data/mount-collision");
+    Arc::make_mut(&mut runtime.runtime_files).remove("data/mount-collision");
     let mounted = runtime
         .materialize_runtime_files_in(&parent.repository_root)
         .unwrap();

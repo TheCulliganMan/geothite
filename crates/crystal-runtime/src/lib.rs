@@ -9,6 +9,8 @@ mod double_formation;
 pub use double_formation::RuntimeDoublePicture;
 mod map_catalog;
 mod music_catalog;
+#[cfg(not(target_arch = "wasm32"))]
+mod native_assets;
 mod northstar_balls;
 mod northstar_save_migration;
 pub use northstar_save_migration::migrate_northstar_reviewed_save;
@@ -233,11 +235,15 @@ pub use crystal_core as core;
 pub use crystal_net as net;
 
 #[cfg(target_arch = "wasm32")]
-static BROWSER_RUNTIME_FILES: OnceLock<BTreeMap<String, Vec<u8>>> = OnceLock::new();
+static BROWSER_RUNTIME_FILES: OnceLock<Arc<BTreeMap<String, Vec<u8>>>> = OnceLock::new();
 
 /// Read a pack asset through the native or installed browser asset store.
 pub fn read_runtime_asset(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
     let path = path.as_ref();
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(bytes) = native_assets::lookup(path, |entry| entry.map(<[u8]>::to_vec)) {
+        return bytes.ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound));
+    }
     #[cfg(target_arch = "wasm32")]
     if let Some(files) = BROWSER_RUNTIME_FILES.get() {
         let key = browser_runtime_asset_key(path);
@@ -254,6 +260,10 @@ pub fn read_runtime_asset(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
 /// Check whether a presentation asset exists in the current host store.
 pub fn runtime_asset_exists(path: impl AsRef<Path>) -> bool {
     let path = path.as_ref();
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(found) = native_assets::lookup(path, |entry| entry.is_some()) {
+        return found;
+    }
     #[cfg(target_arch = "wasm32")]
     if let Some(files) = BROWSER_RUNTIME_FILES.get() {
         return files.contains_key(&browser_runtime_asset_key(path));
@@ -290,7 +300,14 @@ pub fn open_runtime_image(path: impl AsRef<Path>) -> image::ImageResult<image::D
         return image::load_from_memory(&bytes);
     }
     #[cfg(not(target_arch = "wasm32"))]
-    image::open(path)
+    {
+        if let Some(image) = native_assets::lookup(path, |entry| entry.map(image::load_from_memory)) {
+            return image.unwrap_or_else(|| {
+                Err(image::ImageError::IoError(std::io::ErrorKind::NotFound.into()))
+            });
+        }
+        image::open(path)
+    }
 }
 
 const BATTLE_MOVE_SLOTS: usize = 4;
@@ -372,11 +389,13 @@ impl RuntimeAudioCatalog {
 pub struct CrystalRuntime {
     modpack: SaveModpackIdentity,
     pack_identity: CompiledGamePackIdentity,
-    data: GameDataSet,
-    runtime_files: BTreeMap<String, Vec<u8>>,
+    // The renderer, session and rollback checkpoints all own runtime handles.
+    // Only session state changes after pack initialization.
+    data: Arc<GameDataSet>,
+    runtime_files: Arc<BTreeMap<String, Vec<u8>>>,
     trainer_portraits: crystal_assets::TrainerPortraitOverrides,
     runtime_asset_mount: Arc<RuntimeAssetMountCache>,
-    audio: RuntimeAudioCatalog,
+    audio: Arc<RuntimeAudioCatalog>,
     viewport: GameViewport,
     /// Immutable pack map catalogs shared by presentation snapshots. Runtime
     /// snapshots clone maps with live block writes instead of deep-cloning

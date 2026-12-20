@@ -9983,7 +9983,7 @@ fn load_mail_read_frame(
     images: &mut Assets<Image>,
 ) -> Result<SpriteFrame> {
     let palette_source =
-        std::fs::read_to_string(asset_root.runtime_assets().join("gfx/mail/mail.pal"))
+        crate::read_runtime_asset_to_string(asset_root.runtime_assets().join("gfx/mail/mail.pal"))
             .context("read Mail palette bank")?;
     let palettes = parse_palette_file(&palette_source, None)?;
     let mail_index = crate::core::models::item::MAIL_ITEM_IDS
@@ -10062,7 +10062,7 @@ fn load_mail_1bpp_tiles(asset_root: &AssetRoot, name: &str) -> Result<Vec<[bool;
         .runtime_assets()
         .join("gfx/mail")
         .join(format!("{name}.1bpp"));
-    let source = std::fs::read(&path)
+    let source = crate::read_runtime_asset(&path)
         .with_context(|| format!("read canonical Mail art {}", path.display()))?;
     anyhow::ensure!(
         source.len() % 8 == 0,

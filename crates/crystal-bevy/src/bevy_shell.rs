@@ -9237,7 +9237,11 @@ fn initialize_bevy_runtime_shell(
     #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
     native_profile::stage("mount", true);
     let asset_root = if cfg!(not(target_arch = "wasm32")) && runtime.has_runtime_files() {
-        runtime.materialize_runtime_files()?
+        #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+        let root = runtime.mount_presentation_assets()?;
+        #[cfg(not(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))))]
+        let root = runtime.materialize_runtime_files()?;
+        root
     } else {
         asset_root
     };
