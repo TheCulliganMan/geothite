@@ -198,9 +198,9 @@
     "MN_ICE_HQ_CARGO_SEARCHSeenText": ["6be7d610e34180c52ceb4b8c344b21c7a0d2dcfcbecb1162e4824c8260b682cc", [["ICE: Open that", "PACK!"], ["VOSS wants names", "off your letters."]]]
   },
   "MnIceMaintenance": {
-    "MN_ICE_HQ_MAINTENANCE_GUARDAfterVisit0NoText": ["610c5732d20b42562bccf37e11f94590c91a3ccf4c608fba57f2cb83bba64a41", [["ICE: ELLIS knew", "my voice!"]]],
-    "MN_ICE_HQ_MAINTENANCE_GUARDAfterVisit0Text": ["97baec99660f34ed1b8e598941ff29918a2850343f894a061c850b0fef242872", [["ICE: ELLIS heard", "the knocking in"], ["the van!"]]],
-    "MN_ICE_HQ_MAINTENANCE_GUARDAfterVisit0YesText": ["babcc1771216cf73b4104b3824bcbd618bb250818e2f12a87c3d935e2e794b39", [["ICE: I drank my", "water by the door."], ["ELLIS saw me!"]]],
+    "MN_ICE_HQ_MAINTENANCE_GUARDAfterVisit0NoText": ["610c5732d20b42562bccf37e11f94590c91a3ccf4c608fba57f2cb83bba64a41", [["ICE: Then ELLIS", "knew my voice!"], ["All I said was", "'Water.'"]]],
+    "MN_ICE_HQ_MAINTENANCE_GUARDAfterVisit0Text": ["97baec99660f34ed1b8e598941ff29918a2850343f894a061c850b0fef242872", [["ICE: Did you tell", "ELLIS about the"], ["knocking in the", "van?"]]],
+    "MN_ICE_HQ_MAINTENANCE_GUARDAfterVisit0YesText": ["babcc1771216cf73b4104b3824bcbd618bb250818e2f12a87c3d935e2e794b39", [["ICE: Did you say I", "drank my water"], ["right by the door?"]]],
     "MN_ICE_HQ_MAINTENANCE_GUARDLostText": ["2515a0fae20337838b3f5d673b3223034be09ed0ac5064eee0c0d49da130b06c", [["ICE: Keep that", "coffee away from"], ["the van!"]]],
     "MN_ICE_HQ_MAINTENANCE_GUARDReturnText": ["6a9c8c107aeec7b9e363b096db22cfe39b80044a0324dac6420eefd62525df67", [["ICE: I knocked", "back."], ["Now the guy in", "the van wants a"], ["drink!"]]],
     "MN_ICE_HQ_MAINTENANCE_GUARDSeenText": ["ce093af62285aa4312f6a3105acfe7b48f0ee6e8a5e460d3bdec8f55c2eb484e", [["ICE: One knock", "means water."], ["Knock! Knock!"], ["ICE: I'm busy!"]]],
