@@ -4,6 +4,7 @@
 mod art;
 mod duel;
 mod faceoff;
+mod gym_vs;
 mod landscape;
 mod lift_bridge;
 mod moonrise;
@@ -43,6 +44,7 @@ pub(super) struct TrainerIntros {
     last: Option<(u64, Intro)>,
     remaining: Vec<Intro>,
     loobit: Option<image::RgbaImage>,
+    matchup: Option<(u64, Option<gym_vs::Matchup>)>,
 }
 
 impl TrainerIntros {
@@ -106,11 +108,76 @@ fn style(
 }
 
 const REVEAL_FRAMES: u8 = 20;
+const GYM_ENTRY_FRAMES: u16 = 8;
+
+fn entry_gym(shell: &BevyRuntimeShell) -> Option<gym_vs::Gym> {
+    let origin = shell.battle_origin.active.as_deref()?;
+    let battle = shell.battle_message_scene.as_deref()?.battle.as_ref()?;
+    let crate::RuntimeBattleKind::Trainer { trainer_id, .. } = &battle.kind else {
+        return None;
+    };
+    gym_vs::Gym::for_battle(trainer_id, &origin.source.map_name)
+}
+
+/// Confirm/cancel may end only a challenge card, never the battle or its text.
+pub(super) fn can_skip_gym(shell: &BevyRuntimeShell) -> bool {
+    shell
+        .visible_battle_transition
+        .is_some_and(|transition| transition.trainer_battle && transition.frame >= GYM_ENTRY_FRAMES)
+        && entry_gym(shell).is_some()
+}
+
+fn load_matchup(
+    shell: &BevyRuntimeShell,
+    art: &mut super::RenderedTilesetArt,
+    images: &mut Assets<Image>,
+) -> Option<gym_vs::Matchup> {
+    let snapshot = shell.battle_message_scene.as_deref()?;
+    let battle = snapshot.battle.as_ref()?;
+    let crate::RuntimeBattleKind::Trainer { trainer_class, .. } = &battle.kind else {
+        return None;
+    };
+    let root = &shell.asset_root;
+    let player_id = super::player_creator::battle_id(art, root, images, snapshot);
+    let opponent_id = format!(
+        "battle-trainer:{}",
+        super::battle_trainer_portrait(battle, trainer_class)
+    );
+    let player = super::northstar_cast::battle_frame(art, root, player_id, images).ok()?;
+    let leader = super::northstar_cast::battle_frame(art, root, &opponent_id, images).ok()?;
+    let portrait = |frame: super::SpriteFrame| {
+        let image = images.get(&frame.handle)?;
+        let size = image.texture_descriptor.size;
+        let rgba = image.data.as_ref()?;
+        if size.width == 0
+            || size.height == 0
+            || rgba.len() != (size.width * size.height * 4) as usize
+        {
+            return None;
+        }
+        Some(gym_vs::Portrait {
+            width: size.width as i32,
+            height: size.height as i32,
+            rgba: rgba.clone(),
+        })
+    };
+    let name: String = snapshot.trainer.player_name.chars().take(7).collect();
+    Some(gym_vs::Matchup {
+        name: if name.trim().is_empty() {
+            "PLAYER".into()
+        } else {
+            name
+        },
+        player: portrait(player)?,
+        leader: portrait(leader)?,
+    })
+}
 
 #[derive(Component, PartialEq, Clone, Copy)]
 pub(super) struct Cel {
     generation: u64,
     style: Style,
+    gym: Option<gym_vs::Gym>,
     size: UVec2,
     frame: u16,
     duration: u16,
@@ -119,18 +186,30 @@ pub(super) struct Cel {
 }
 
 impl Cel {
-    fn image(self, loobit: Option<&image::RgbaImage>) -> Image {
+    fn image(self, intros: &TrainerIntros) -> Image {
         let progress = f32::from(self.frame) / f32::from(self.duration);
         let reveal = f32::from(self.reveal) / f32::from(REVEAL_FRAMES);
-        let pixels = art::paint(
-            self.size.x as i32,
-            self.size.y as i32,
-            self.style,
-            progress,
-            reveal,
-            self.still,
-            loobit,
-        );
+        let pixels = if let (Some(gym), Some((_, Some(matchup)))) = (self.gym, &intros.matchup) {
+            art::paint_gym(
+                self.size.x as i32,
+                self.size.y as i32,
+                gym,
+                matchup,
+                self.frame,
+                reveal,
+                self.still,
+            )
+        } else {
+            art::paint(
+                self.size.x as i32,
+                self.size.y as i32,
+                self.style,
+                progress,
+                reveal,
+                self.still,
+                intros.loobit.as_ref(),
+            )
+        };
         let mut image = Image::new(
             Extent3d {
                 width: self.size.x,
@@ -175,11 +254,26 @@ fn next_cel(
         } else {
             transition.frame
         };
+        let gym = entry_gym(shell).filter(|_| {
+            intros
+                .matchup
+                .as_ref()
+                .is_some_and(|(generation, art)| *generation == origin.generation && art.is_some())
+        });
         return Some(Cel {
             generation: origin.generation,
-            style: style(origin, transition, intros),
+            style: if gym.is_some() {
+                Style::Geode
+            } else {
+                style(origin, transition, intros)
+            },
+            gym,
             size,
-            frame,
+            frame: if gym.is_some() {
+                frame.min(GYM_ENTRY_FRAMES)
+            } else {
+                frame
+            },
             duration,
             reveal: 0,
             still,
@@ -192,7 +286,11 @@ fn next_cel(
         .visible_battle_sliding_intro
         .filter(|frame| *frame < REVEAL_FRAMES)?;
     Some(Cel {
-        frame: cel.duration,
+        frame: if cel.gym.is_some() {
+            GYM_ENTRY_FRAMES
+        } else {
+            cel.duration
+        },
         size,
         reveal,
         ..cel
@@ -207,12 +305,26 @@ pub(super) fn sync(
     cameras: Query<&Projection, With<MainCameraMarker>>,
     flashes: Option<Res<BattleFlashMode>>,
     mut images: ResMut<Assets<Image>>,
+    mut art: ResMut<super::RenderedTilesetArt>,
     mut overlay: Query<(Entity, &mut Cel, &mut Sprite)>,
     mut intros: Local<TrainerIntros>,
 ) {
     let current = overlay.single_mut().ok();
     if current.is_none() && !uses_field(&shell) {
         return;
+    }
+    if shell.visible_battle_transition.is_some()
+        && entry_gym(&shell).is_some()
+        && let Some(origin) = &shell.battle_origin.active
+        && intros
+            .matchup
+            .as_ref()
+            .is_none_or(|(generation, _)| *generation != origin.generation)
+    {
+        intros.matchup = Some((
+            origin.generation,
+            load_matchup(&shell, &mut art, &mut images),
+        ));
     }
     let extent = match cameras.single() {
         Ok(Projection::Orthographic(camera)) if camera.area.size().min_element() > 0.0 => {
@@ -250,7 +362,7 @@ pub(super) fn sync(
         }
         if *cel != next {
             if let Some(mut image) = images.get_mut(&sprite.image) {
-                *image = next.image(intros.loobit.as_ref());
+                *image = next.image(&intros);
             }
             *cel = next;
         }
@@ -258,7 +370,7 @@ pub(super) fn sync(
         commands.spawn((
             next,
             Sprite {
-                image: images.add(next.image(intros.loobit.as_ref())),
+                image: images.add(next.image(&intros)),
                 custom_size: Some(extent),
                 ..Default::default()
             },
@@ -274,8 +386,8 @@ mod tests {
 
     use super::super::BattleOriginVisualStep;
     use super::{
-        BattleOriginContact, BattleOriginKind, BattlePresentationOrigin, Intro, MovementMode, Style,
-        TrainerIntros, VisibleBattleTransition, style,
+        BattleOriginContact, BattleOriginKind, BattlePresentationOrigin, Intro, MovementMode,
+        Style, TrainerIntros, VisibleBattleTransition, style,
     };
 
     fn encounter() -> BattlePresentationOrigin {

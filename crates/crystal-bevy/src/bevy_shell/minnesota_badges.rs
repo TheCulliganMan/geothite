@@ -377,6 +377,17 @@ const fn compile_tiles() -> [[[Tile; 9]; 8]; 8] {
     frames
 }
 
+/// Use the same authored badge on challenge artwork, without changing ownership.
+pub(super) fn challenge_pixel(slot: usize, x: i32, y: i32) -> Option<u32> {
+    let rgb = match frame_color(slot, 0, x, y) {
+        1 => INK,
+        2 => COLORS[slot][1],
+        3 => COLORS[slot][2],
+        _ => return None,
+    };
+    Some(u32::from_be_bytes([0, rgb[0], rgb[1], rgb[2]]))
+}
+
 fn draw_badge(pixels: &mut [u8], slot: usize, earned: bool, frame: u8, x: usize, y: usize) {
     let palette = if earned {
         [PAPER, INK, COLORS[slot][1], COLORS[slot][2]]
