@@ -108,7 +108,6 @@ fn style(
 }
 
 const REVEAL_FRAMES: u8 = 20;
-const GYM_ENTRY_FRAMES: u16 = 8;
 
 fn entry_gym(shell: &BevyRuntimeShell) -> Option<gym_vs::Gym> {
     let origin = shell.battle_origin.active.as_deref()?;
@@ -119,12 +118,20 @@ fn entry_gym(shell: &BevyRuntimeShell) -> Option<gym_vs::Gym> {
     gym_vs::Gym::for_battle(trainer_id, &origin.source.map_name)
 }
 
-/// Confirm/cancel may end only a challenge card, never the battle or its text.
-pub(super) fn can_skip_gym(shell: &BevyRuntimeShell) -> bool {
-    shell
-        .visible_battle_transition
-        .is_some_and(|transition| transition.trainer_battle && transition.frame >= GYM_ENTRY_FRAMES)
-        && entry_gym(shell).is_some()
+/// End the short gym splash at its authored beat, or early on a fresh A/B
+/// press after the strike lands. The caller uses the normal trainer handoff.
+pub(super) fn gym_cut_requested(shell: &BevyRuntimeShell, confirm: bool) -> bool {
+    shell.visible_battle_transition.is_some_and(|transition| {
+        transition.trainer_battle && gym_cut_due(transition.frame, confirm)
+    }) && entry_gym(shell).is_some()
+}
+
+fn gym_cut_due(frame: u16, confirm: bool) -> bool {
+    if confirm {
+        frame >= gym_vs::SETTLED
+    } else {
+        frame.saturating_add(1) >= gym_vs::CUT_AT
+    }
 }
 
 fn load_matchup(
@@ -196,7 +203,6 @@ impl Cel {
                 gym,
                 matchup,
                 self.frame,
-                reveal,
                 self.still,
             )
         } else {
@@ -270,7 +276,11 @@ fn next_cel(
             gym,
             size,
             frame: if gym.is_some() {
-                frame.min(GYM_ENTRY_FRAMES)
+                if still {
+                    gym_vs::SETTLED
+                } else {
+                    frame.min(gym_vs::SETTLED)
+                }
             } else {
                 frame
             },
@@ -282,15 +292,16 @@ fn next_cel(
     // Only reveal a scene we actually painted. A restored battle or a skipped
     // entry must never acquire a new overlay during its slide.
     let cel = previous?;
+    if cel.gym.is_some() {
+        // A gym card cuts cleanly to tick zero of the ordinary trainer entry.
+        // Do not obscure that first beat with the standard star reveal.
+        return None;
+    }
     let reveal = shell
         .visible_battle_sliding_intro
         .filter(|frame| *frame < REVEAL_FRAMES)?;
     Some(Cel {
-        frame: if cel.gym.is_some() {
-            GYM_ENTRY_FRAMES
-        } else {
-            cel.duration
-        },
+        frame: cel.duration,
         size,
         reveal,
         ..cel
@@ -389,6 +400,19 @@ mod tests {
         BattleOriginContact, BattleOriginKind, BattlePresentationOrigin, Intro, MovementMode,
         Style, TrainerIntros, VisibleBattleTransition, style,
     };
+
+    #[test]
+    fn gym_card_cuts_after_the_strike_or_at_the_fixed_deadline() {
+        use super::{
+            gym_cut_due,
+            gym_vs::{CUT_AT, SETTLED},
+        };
+        assert!(!gym_cut_due(SETTLED - 1, true));
+        assert!(!gym_cut_due(SETTLED, false));
+        assert!(gym_cut_due(SETTLED, true));
+        assert!(!gym_cut_due(CUT_AT - 2, false));
+        assert!(gym_cut_due(CUT_AT - 1, false));
+    }
 
     fn encounter() -> BattlePresentationOrigin {
         BattlePresentationOrigin {

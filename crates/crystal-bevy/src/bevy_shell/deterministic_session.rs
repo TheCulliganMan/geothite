@@ -891,10 +891,10 @@ fn apply_keyboard_input(
                     .is_some_and(|status| status.preparation_pending);
             #[cfg(not(feature = "voxel-view"))]
             let waiting_for_scene = false;
-            if !waiting_for_scene
+            let confirm = !waiting_for_scene
                 && (keys.just_pressed(KeyCode::KeyZ) || keys.just_pressed(KeyCode::KeyX))
-                && northstar_transition::can_skip_gym(&runtime_shell)
-            {
+                && northstar_transition::gym_cut_requested(&runtime_shell, true);
+            if confirm {
                 if let Some(transition) = runtime_shell.visible_battle_transition.as_mut() {
                     transition.frame = visible_battle_transition_total_frames(transition) - 1;
                 }
@@ -921,6 +921,12 @@ fn apply_keyboard_input(
                     // target is ready, then play the wipe once. This avoids
                     // both a long black loading hold and a classic canvas.
                     break;
+                }
+                if !waiting_for_scene
+                    && northstar_transition::gym_cut_requested(&runtime_shell, false)
+                    && let Some(transition) = runtime_shell.visible_battle_transition.as_mut()
+                {
+                    transition.frame = visible_battle_transition_total_frames(transition) - 1;
                 }
                 advance_visible_battle_transition(&mut runtime_shell);
                 if runtime_shell
