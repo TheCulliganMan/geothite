@@ -5916,6 +5916,7 @@ struct SpriteArt {
 struct OverworldDirectionArt {
     standing: SpriteFrame,
     walking: Option<SpriteFrame>,
+    alternate_walking: Option<SpriteFrame>,
 }
 
 impl OverworldDirectionArt {
@@ -6068,6 +6069,7 @@ struct PlayerSpriteFrames {
     directional_frames: Vec<(Handle<Image>, Handle<Image>)>,
     standing: Handle<Image>,
     walking: Option<Handle<Image>>,
+    alternate_walking: Option<Handle<Image>>,
     strides: Option<player_field::VerticalStrides>,
     mirror_walking: bool,
 }
@@ -6103,7 +6105,7 @@ struct ObjectMarker;
 #[derive(Component)]
 struct VisibleObjectSprite {
     #[cfg(feature = "voxel-view")]
-    directional_frames: Vec<(Handle<Image>, Option<Handle<Image>>)>,
+    directional_frames: Vec<(Handle<Image>, Option<Handle<Image>>, Option<Handle<Image>>)>,
     world_facing: Direction,
     /// Original visible-object index, stable even when ASM leaves the object
     /// identifier blank.  Identifiers are useful for runtime lookups, but
@@ -6118,6 +6120,7 @@ struct VisibleObjectSprite {
     above_priority: bool,
     standing: Handle<Image>,
     walking: Option<Handle<Image>>,
+    alternate_walking: Option<Handle<Image>>,
     strides: Option<player_field::VerticalStrides>,
     mirror_walking: bool,
     animated: bool,

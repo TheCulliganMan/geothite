@@ -234,6 +234,7 @@ fn build(design: PlayerAppearance, pose: Pose, images: &mut Assets<Image>) -> Fr
     let mut facing = |direction| OverworldDirectionArt {
         standing: frame(direction, false),
         walking: Some(frame(direction, true)),
+        alternate_walking: None,
     };
     Frames {
         design,

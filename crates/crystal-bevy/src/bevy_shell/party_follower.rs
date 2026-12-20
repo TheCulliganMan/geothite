@@ -9,6 +9,7 @@ use bevy::prelude::{
     Assets, Commands, Component, Entity, Image, Local, Query, Res, ResMut, Sprite, Transform, Vec2,
     Visibility, With, Without,
 };
+use crystal_assets::minnesota_small_sprite::FieldPose;
 use crystal_core::models::pokemon::Pokemon;
 use crystal_core::world::collision::{is_permission_passable, is_warp_permission, sample_collision};
 use crystal_core::world::map::{Direction, TilePosition};
@@ -56,18 +57,11 @@ impl Lead {
     fn load(shell: &BevyRuntimeShell, mon: &Pokemon, images: &mut Assets<Image>) -> Self {
         let species = &mon.species.id;
         let shiny = visible_pokemon_is_shiny(mon);
-        let regional = shell
-            .runtime
-            .data()
-            .minnesota_dex_members()
-            .any(|id| id == species.as_str());
-        let frames = if regional {
-            pokemon_overworld_art::follower_frames(&shell.asset_root, mon, images)
-                .ok()
-                .flatten()
-        } else {
-            None
-        };
+        // Region is already gated by the trail. The installed species bank,
+        // not membership in the curated Dex, decides whether this partner walks.
+        let frames = pokemon_overworld_art::follower_frames(&shell.asset_root, mon, images)
+            .ok()
+            .flatten();
         #[cfg(feature = "voxel-view")]
         let token = species.to_ascii_lowercase();
         #[cfg(feature = "voxel-view")]
@@ -183,7 +177,7 @@ struct Pose {
 
 impl Pose {
     fn picture<'a>(&self, lead: &'a Lead, orbit: usize) -> Option<&'a SpriteFrame> {
-        // The camera turns in Down, Left, Up, Right order. The six-pose
+        // The camera turns in Down, Left, Up, Right order. Native
         // field banks store Down, Up, Left, Right.
         let facing = match self.facing {
             Direction::Down => 0,
@@ -315,11 +309,11 @@ impl Trail {
             }
             let point = self.points[end] - delta * (behind / length).min(1.);
             self.points.drain(..end - 1);
-            let frame = if moving && (0.16..0.78).contains(&self.stride.fract()) {
-                1 + self.stride as usize
+            let frame = if moving {
+                FieldPose::travel(self.stride.fract(), self.stride >= 1.0)
             } else {
-                0
-            };
+                FieldPose::Rest
+            }.index();
             return Some(Pose {
                 point,
                 facing: direction(delta),
@@ -363,7 +357,6 @@ fn idle(pose:&mut Pose,mon:&Pokemon,shell:&BevyRuntimeShell,map:&str,ms:u64)->f3
     }else if tick<12 {
         pose.facing=if temperament%2==0 {Direction::Left}else{Direction::Right};
     }
-    if matches!(tick,3|4|9|10|13|14){pose.frame=1+usize::from(tick>=9);}
     let hop=if lively {0.11}else if habit==Habit::Dig{-0.04}else{0.0};
     match tick {3|6|9|12=>hop*0.5,4|5|10|11=>hop,_=>0.0}
 }

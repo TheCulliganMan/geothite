@@ -62,6 +62,7 @@ pub(super) fn loose(time: &str, images: &mut Assets<Image>) -> SpriteArt {
     let pose = OverworldDirectionArt {
         standing: northstar_cast::upload(pixels, TILE_SIZE / SOURCE_TILE_SIZE as f32, images),
         walking: None,
+        alternate_walking: None,
     };
     SpriteArt {
         down: pose.clone(),

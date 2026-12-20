@@ -582,8 +582,42 @@ fn scripted_actor_uses_standing_frame(
             && movement.follower_active_uses_standing_frame)
 }
 
+/// Use the same tile-contact window as the walking partner. Preserve the
+/// existing object timer/facing and refuse gait frames for fixed/script holds.
+fn visible_pokemon_actor_pose(
+    shell: &BevyRuntimeShell,
+    object_id: Option<&str>,
+    has_native_gait: bool,
+    subframe: f32,
+) -> crystal_assets::minnesota_small_sprite::FieldPose {
+    use crystal_assets::minnesota_small_sprite::FieldPose;
+    let Some(id) = object_id.filter(|_| has_native_gait) else {
+        return FieldPose::Rest;
+    };
+    if scripted_actor_uses_standing_frame(shell.visible_script_movement.as_ref(), Some(id)) {
+        return FieldPose::Rest;
+    }
+    let (remaining, total) = if shell.trainer_walk_from.as_ref().is_some_and(|(actor, _)| actor == id) {
+        (shell.object_walk_frame_ticks, shell.object_walk_total_ticks)
+    } else if shell.object_walk_from.contains_key(id) {
+        (
+            shell.object_walk_frame_ticks_by_id.get(id).copied().unwrap_or(0),
+            shell.object_walk_total_ticks_by_id.get(id).copied().unwrap_or(0),
+        )
+    } else {
+        return FieldPose::Rest;
+    };
+    if total == 0 {
+        return FieldPose::Rest;
+    }
+    // Phase 1 is the initial step. Each subsequent tile swaps contacts.
+    let second = shell.object_walk_phases.get(id).is_some_and(|phase| phase & 1 == 0);
+    FieldPose::travel(visible_movement_progress_with_subframe(remaining, total, subframe), second)
+}
+
 fn sync_visible_object_sprites(
     runtime_shell: Res<BevyRuntimeShell>,
+    timer: Option<Res<RuntimeTickTimer>>,
     mut rendered: ResMut<RenderedViewport>,
     mut objects: Query<(&VisibleObjectSprite, &mut Sprite)>,
     mut life: field_life::Presentation,
@@ -610,7 +644,27 @@ fn sync_visible_object_sprites(
             });
     rendered.object_sprite_walking = Some(walking_phase);
     let scene = life.scene(&runtime_shell, &rendered);
+    let subframe = timer.as_ref().map_or(0.0, |timer| timer.presentation_subframe());
     for (frames, mut sprite) in &mut objects {
+        if let Some(second) = &frames.alternate_walking {
+            use crystal_assets::minnesota_small_sprite::FieldPose;
+            let pose = visible_pokemon_actor_pose(
+                &runtime_shell, frames.object_identifier.as_deref(), frames.animated, subframe,
+            );
+            let next = match pose {
+                FieldPose::Rest => &frames.standing,
+                FieldPose::First => frames.walking.as_ref().unwrap_or(&frames.standing),
+                FieldPose::Second => second,
+            };
+            if sprite.flip_x {
+                // Its facing is already baked into the selected directional texture.
+                sprite.flip_x = false;
+            }
+            if sprite.image.id() != next.id() {
+                sprite.image = next.clone();
+            }
+            continue;
+        }
         if !frames.animated && frames.strides.is_none() && frames.walking.is_none() {
             continue;
         }

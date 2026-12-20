@@ -71,7 +71,9 @@ impl LakeBirds {
             if (margin..margin + width).contains(&x) && y < height {
                 let col = (x - margin) * 16 / width;
                 let row = y * 14 / height;
-                let [r, g, b, a] = sheet.get_pixel(15 - col as u32, 32 + row as u32).0;
+                use crystal_assets::minnesota_small_sprite::FieldPose;
+                let profile = FieldPose::Rest.frame(2) as u32 * 16;
+                let [r, g, b, a] = sheet.get_pixel(15 - col as u32, profile + row as u32).0;
                 if a != 0 {
                     return light.illuminate([[r, g, b]; 4])[0];
                 }

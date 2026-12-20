@@ -165,7 +165,47 @@ fn shaded(pose: &Pose, i: usize, colors: &[Color; 8]) -> [u8; 4] {
 }
 
 /// Down-facing idle and step used in map, party and web Pokédex.
-pub const FRONT_STEPS: [usize; 2] = [0, 3];
+pub const FRONT_STEPS: [usize; 2] = [FieldPose::Rest.frame(0), FieldPose::First.frame(0)];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldPose {
+    Rest,
+    First,
+    Second,
+}
+
+impl FieldPose {
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Rest => 0,
+            Self::First => 1,
+            Self::Second => 2,
+        }
+    }
+
+    /// Down, up and profile. Right mirrors the profile at the consumer.
+    pub const fn frame(self, direction: usize) -> usize {
+        direction + 3 * self.index()
+    }
+
+    /// An explicit scene animation clock: rest, first, rest, second.
+    pub fn cycle(tick: i32) -> Self {
+        [Self::Rest, Self::First, Self::Rest, Self::Second][tick.rem_euclid(4) as usize]
+    }
+
+    /// Keep the planted pose at both ends of every tile. A walk's translation
+    /// advances independently, so turns and scene cuts never move the anchor.
+    pub fn travel(progress: f32, second_contact: bool) -> Self {
+        if !(0.16..0.78).contains(&progress) {
+            Self::Rest
+        } else if second_contact {
+            Self::Second
+        } else {
+            Self::First
+        }
+    }
+}
+
 /// Runtime adds a second contact pose in each direction (right is mirrored).
 pub const SHEET_HEIGHT: u32 = 9 * 16;
 

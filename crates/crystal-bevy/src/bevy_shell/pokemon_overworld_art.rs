@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, ensure};
 use bevy::prelude::{Assets, Image};
 use crystal_assets::AssetRoot;
-use crystal_assets::minnesota_small_sprite::{FRONT_STEPS, SHEET_HEIGHT, walking_rgba};
+use crystal_assets::minnesota_small_sprite::{FieldPose, FRONT_STEPS, SHEET_HEIGHT, walking_rgba};
 use image::{Rgba, RgbaImage, imageops};
 use sha2::{Digest, Sha256};
 
@@ -89,9 +89,17 @@ pub(super) fn load(
     let Some(source) = read_source(assets, sprite_id)? else {
         return Ok(None);
     };
-    Ok(Some(super::moving_sprite_art(|frame, mirror| {
-        native_pose(&source, frame, mirror, images)
-    })))
+    let mut direction = |index, mirror| super::OverworldDirectionArt {
+        standing: native_pose(&source, FieldPose::Rest.frame(index), mirror, images),
+        walking: Some(native_pose(&source, FieldPose::First.frame(index), mirror, images)),
+        alternate_walking: Some(native_pose(&source, FieldPose::Second.frame(index), mirror, images)),
+    };
+    Ok(Some(SpriteArt {
+        down: direction(0, false),
+        up: direction(1, false),
+        left: direction(2, false),
+        right: direction(2, true),
+    }))
 }
 
 /// Down, up, left and right, with rest and two contact poses per direction.
@@ -110,7 +118,8 @@ pub(super) fn follower_frames(
     };
     Ok(Some(std::array::from_fn(|direction| {
         let index = direction.min(2);
-        std::array::from_fn(|pose| native_pose(&source, index + 3 * pose, direction == 3, images))
+        [FieldPose::Rest, FieldPose::First, FieldPose::Second]
+            .map(|pose| native_pose(&source, pose.frame(index), direction == 3, images))
     })))
 }
 

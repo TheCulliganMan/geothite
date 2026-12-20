@@ -454,7 +454,7 @@ fn publish_visual_world_frame(
                 .as_ref()
                 .map_or(0.0, |settings| settings.camera.rotation_step);
             let side = (facing + (orbit / 2.0).round().rem_euclid(4.0) as usize) % 4;
-            let Some((standing, walking)) = object.directional_frames.get(side) else {
+            let Some((standing, walking, second)) = object.directional_frames.get(side) else {
                 clear_published_visual_world(&mut published);
                 return;
             };
@@ -479,14 +479,18 @@ fn publish_visual_world_frame(
                         .unwrap_or(1)
                 })
             });
-            let flip_x = action
+            let native_gait = object.alternate_walking.is_some();
+            let native_second = object.alternate_walking.as_ref().is_some_and(|frame| frame == texture);
+            let flip_x = !native_gait && action
                 && side.is_multiple_of(2)
                 && phase.map_or(
                     !runtime_shell.object_walk_stride,
                     object_walk_uses_mirrored_action_frame,
                 );
             player_field::stride(
-                if action {
+                if native_second {
+                    second.as_ref().unwrap_or(standing)
+                } else if action {
                     walking.as_ref().unwrap_or(standing)
                 } else {
                     standing

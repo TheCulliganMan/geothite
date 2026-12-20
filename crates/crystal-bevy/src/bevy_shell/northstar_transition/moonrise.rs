@@ -120,7 +120,8 @@ fn splash(canvas: &mut Canvas, x: i32, y: i32, age: f32) {
 
 fn paddle(canvas: &mut Canvas, sheet: &image::RgbaImage, x: i32, y: i32, t: f32) {
     // Match the field swimmers' eastward side frames and submerged feet.
-    let frame = if (t * 8.0) as u32 % 2 == 0 { 2 } else { 5 };
+    let pose = crystal_assets::minnesota_small_sprite::FieldPose::cycle((t * 8.0) as i32);
+    let frame = pose.frame(2) as u32;
     let water = y + (t * 11.0).sin().round() as i32;
     canvas.span(x - 23, water + 1, 35, 0x77dcda);
     canvas.span(x - 29, water + 3, 18, 0x498cb6);

@@ -143,7 +143,7 @@ impl Range {
         let y = self.y * 16 + if self.water {
             [0, 1, 2, 2, 1, 0, -1, -2, -2, -1][(phase / 3 % 10) as usize]
         } else {
-            -i32::from(moving && t % 4 == 1)
+            0
         };
         let player = &snapshot.overworld.tile;
         let near = (i32::from(player.x) * 16 - x).abs().max((i32::from(player.y) * 16 - y).abs());
@@ -172,8 +172,14 @@ impl Range {
             return;
         }
         let glance = !moving && t >= stride + 6;
-        let step = (moving && t % 4 < 2) || !moving && t == stride + 10;
-        let frame = if glance { 0 } else { 2 } + if step { 3 } else { 0 };
+        use crystal_assets::minnesota_small_sprite::FieldPose;
+        let pose = if moving {
+            let distance = (t * pace).max(0) as f32 / 16.0;
+            FieldPose::travel(distance.fract(), distance as i32 % 2 == 1)
+        } else {
+            FieldPose::Rest
+        };
+        let frame = pose.frame(if glance { 0 } else { 2 });
         for row in 0..16 {
             let v = row + depth - if self.water { 0 } else { 2 };
             // Use a ragged grass silhouette over the feet, or a level
