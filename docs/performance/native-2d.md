@@ -167,3 +167,36 @@ appeared at 36.85 s. Battle repeated at 557 / 510 MiB with intervals of
 and 0.720 / 1.229 / 1.954 ms. The memory reduction held across repeats.
 Battle p99 increased in both comparisons. This pass does not establish
 a general speedup or a reduction in CPU load.
+
+## Standalone battle rendering (ae7d01f1)
+
+Once the opaque battle canvas owns the LCD, the standalone 2D renderer
+skips field composition and disables ambient tile refreshes. The battle
+clock, animated backdrop, actors and overlays keep their own timing.
+Previously staged field surfaces stay available through the transition.
+The renderer invalidates field keys so the next visible field reconciles
+even if the player stayed on the same tile.
+
+The same 20-second battle fixture ran in order A, B, B, A with A at
+dcc0e966 and B at ae7d01f1. Memory values are in MiB. Timing columns
+measure Bevy update intervals over the last five seconds.
+
+| Run | Private working set peak / steady | Private commit peak / steady | First update (s) | p50 / p95 / p99 (ms) | Busy CPU cores |
+|---|---:|---:|---:|---:|---:|
+| A | 578 / 529 | 745 / 697 | 3.09 | 0.720 / 1.237 / 2.644 | 2.42 |
+| B | 558 / 510 | 724 / 681 | 2.35 | 0.714 / 0.915 / 1.419 | 2.48 |
+| B repeat | 538 / 490 | 682 / 629 | 1.92 | 0.719 / 0.939 / 1.469 | 2.38 |
+| A repeat | 539 / 510 | 703 / 651 | 1.95 | 0.716 / 1.174 / 1.691 | 2.23 |
+
+Both pairs ended with 3,806 → 136 Bevy images. Steady private working
+set fell by 19–20 MiB. Dedicated and shared GPU medians stayed at
+117 and 56 MiB. The first pair's battle window captures matched byte
+for byte. These runs load directly into battle. They do not measure
+battle exit or how much memory an already loaded field retains.
+
+The B control runs reached title at 36.67 s and the house 223 ms after
+the seeded Up input. Title and warp respectively reached first update
+in 2.17 and 1.93 s. Private working set peaked at 484 and 557 MiB and
+settled at 465 and 526 MiB. Private commit peaked at 596 and 702 MiB
+and settled at 577 and 666 MiB. Update p50 / p95 / p99 measured
+0.710 / 0.878 / 1.051 ms and 0.707 / 0.791 / 0.876 ms.
