@@ -15,13 +15,31 @@ pub(super) fn install(app: &mut App) {
 // scripted input write shell buttons directly and must not be swapped.
 fn map_keyboard_buttons(mut events: MessageMutator<KeyboardInput>) {
     for event in events.read() {
-        event.key_code = match event.key_code {
-            KeyCode::KeyX => KeyCode::KeyZ,
-            KeyCode::KeyZ => KeyCode::KeyX,
-            KeyCode::Backspace => KeyCode::ShiftRight,
-            code => code,
-        };
+        event.key_code = KEYBOARD_ALIASES
+            .iter()
+            .find(|(physical, _, _)| *physical == event.key_code)
+            .map_or(event.key_code, |(_, logical, _)| *logical);
     }
+}
+
+// Bindings list uses the same physical-to-logical aliases as the adapter.
+const KEYBOARD_ALIASES: [(KeyCode, KeyCode, &str); 3] = [
+    (KeyCode::KeyX, KeyCode::KeyZ, "X"),
+    (KeyCode::KeyZ, KeyCode::KeyX, "Z"),
+    (KeyCode::Backspace, KeyCode::ShiftRight, "BACKSPACE"),
+];
+
+pub(super) fn physical_label(logical: KeyCode) -> &'static str {
+    KEYBOARD_ALIASES
+        .iter()
+        .find(|(_, key, _)| *key == logical)
+        .map_or_else(
+            || match logical {
+                KeyCode::Enter => "ENTER",
+                _ => unreachable!("unlisted control {logical:?}"),
+            },
+            |(_, _, label)| *label,
+        )
 }
 
 #[cfg(test)]

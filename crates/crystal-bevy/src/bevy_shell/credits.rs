@@ -2418,6 +2418,9 @@ fn move_visible_start_menu_cursor(
     runtime_shell: &mut BevyRuntimeShell,
     delta: isize,
 ) -> Result<()> {
+    if northstar_controls::active(runtime_shell) {
+        return Ok(());
+    }
     let snapshot = runtime_shell.shell.snapshot()?;
     let options = visible_start_menu_options(runtime_shell, &snapshot);
     move_visible_cursor_slot(

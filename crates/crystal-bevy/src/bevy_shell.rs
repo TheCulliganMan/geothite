@@ -43,6 +43,7 @@ mod minnesota_grass_priority;
 mod minnesota_town_map;
 mod name_entry_text;
 mod northstar_cast;
+mod northstar_controls;
 mod northstar_dex;
 mod northstar_dex_area;
 mod northstar_dex_art;
@@ -1350,6 +1351,7 @@ struct BevyRuntimeShell {
     deferred_script_warp_arrival_scripts: bool,
     script_command_cursor: usize,
     start_menu_cursor: Option<MenuCursor>,
+    keybindings_open: bool,
     menu_cursor: Option<MenuCursor>,
     sell_cursor: Option<MenuCursor>,
     shop_top_cursor: Option<MenuCursor>,
@@ -4510,6 +4512,7 @@ enum StartMenuOption {
     Save,
     QuitContest,
     Options,
+    Controls,
     Exit,
 }
 
@@ -9633,6 +9636,7 @@ fn initialize_bevy_runtime_shell(
         deferred_script_warp_arrival_scripts: false,
         script_command_cursor: 0,
         start_menu_cursor: None,
+        keybindings_open: false,
         menu_cursor: None,
         sell_cursor: None,
         shop_top_cursor: Some(MenuCursor {

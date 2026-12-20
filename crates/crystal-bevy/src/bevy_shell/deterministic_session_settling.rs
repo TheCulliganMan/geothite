@@ -1949,6 +1949,9 @@ fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     if runtime_shell.visible_evolution.is_some() {
         return northstar_evolution::advance(runtime_shell, 0, true);
     }
+    if northstar_controls::close(runtime_shell) {
+        return Ok(());
+    }
     if safari_visible::press(runtime_shell, GameButton::B)? { return Ok(()); }
     if keepsakes_tactics::close_field(runtime_shell) {
         return Ok(());
@@ -3256,6 +3259,9 @@ fn move_visible_mom_bank(runtime_shell: &mut BevyRuntimeShell, delta: isize, hor
 }
 
 fn press_visible_select_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if northstar_controls::active(runtime_shell) {
+        return Ok(());
+    }
     if runtime_shell.trainer_card_open
         && let VisibleTrainerCardPage::Journal(section) = runtime_shell.trainer_card_page
     {
@@ -3533,6 +3539,9 @@ fn switch_visible_pack_item(runtime_shell: &mut BevyRuntimeShell) -> Result<()> 
 }
 
 fn press_visible_start_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if northstar_controls::close(runtime_shell) {
+        return Ok(());
+    }
     if safari_visible::press(runtime_shell, GameButton::Start)? { return Ok(()); }
     if runtime_shell.battle_move_cursor.is_some() {
         let snapshot = cached_runtime_snapshot(runtime_shell)?;
@@ -4014,6 +4023,9 @@ fn visible_script_or_dialogue_owns_start_input(
 }
 
 fn has_visible_shell_direction_action(runtime_shell: &mut BevyRuntimeShell) -> bool {
+    if northstar_controls::active(runtime_shell) {
+        return false;
+    }
     if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() || outings::active(&runtime_shell) {
         return true;
     }
@@ -5445,6 +5457,7 @@ fn toggle_visible_start_menu(runtime_shell: &mut BevyRuntimeShell) -> Result<()>
         trim_event_log(&mut runtime_shell.last_audio_events);
         return Ok(());
     }
+    runtime_shell.keybindings_open = false;
     record_visible_runtime_action(runtime_shell, "start_menu:open")?;
     close_visible_field_pack_without_log(runtime_shell);
     close_visible_party_detail_state(runtime_shell);
@@ -5687,6 +5700,7 @@ fn has_visible_save_blocking_script_work(snapshot: &RuntimeShellSnapshot) -> boo
 }
 
 fn close_visible_start_menu(runtime_shell: &mut BevyRuntimeShell) {
+    runtime_shell.keybindings_open = false;
     runtime_shell.start_menu_cursor = None;
     runtime_shell
         .last_audio_events
@@ -5695,6 +5709,9 @@ fn close_visible_start_menu(runtime_shell: &mut BevyRuntimeShell) {
 }
 
 fn select_visible_start_menu_option(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if northstar_controls::close(runtime_shell) {
+        return Ok(());
+    }
     let selected = selected_visible_start_menu_option(runtime_shell)?;
     let selected_label = start_menu_option_label(selected).to_string();
     record_visible_runtime_action(
@@ -5742,6 +5759,10 @@ fn select_visible_start_menu_option(runtime_shell: &mut BevyRuntimeShell) -> Res
         }
         StartMenuOption::Options => {
             open_visible_options_menu(runtime_shell)?;
+        }
+        StartMenuOption::Controls => {
+            northstar_controls::open(runtime_shell);
+            return Ok(());
         }
         StartMenuOption::Exit => {
             close_visible_start_menu(runtime_shell);

@@ -3076,6 +3076,7 @@ fn start_menu_option_label(option: StartMenuOption) -> &'static str {
         StartMenuOption::Outings => "OUTINGS",
         StartMenuOption::Personalization => "PROFILE",
         StartMenuOption::Options => "OPTION",
+        StartMenuOption::Controls => "CONTROLS",
         StartMenuOption::Exit => "EXIT",
     }
 }

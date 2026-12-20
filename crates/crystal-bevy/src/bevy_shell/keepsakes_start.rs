@@ -40,7 +40,7 @@ pub(in crate::bevy_shell) fn pause_label(option: StartMenuOption) -> &'static st
 
 fn menu_item(option: StartMenuOption) -> (&'static str, [u8; 7]) {
     use StartMenuOption::{
-        Exit, Journal, Options, Outings, Pack, Personalization, Pokedex, Pokegear, Pokemon, QuitContest,
+        Controls, Exit, Journal, Options, Outings, Pack, Personalization, Pokedex, Pokegear, Pokemon, QuitContest,
         Save, TrainerCard,
     };
     match option {
@@ -55,6 +55,7 @@ fn menu_item(option: StartMenuOption) -> (&'static str, [u8; 7]) {
         QuitContest => ("QUIT", [65, 34, 20, 8, 20, 34, 65]),
         Personalization => ("PROFILE", [28, 34, 34, 28, 62, 93, 93]),
         Options => ("OPTIONS", [8, 42, 28, 119, 28, 42, 8]),
+        Controls => ("CONTROLS", [0, 127, 65, 93, 107, 127, 0]),
         Exit => ("EXIT", [8, 4, 2, 127, 2, 4, 8]),
     }
 }
@@ -101,8 +102,8 @@ fn choices(
     selected: usize,
     incoming: bool,
 ) -> Result<()> {
-    // Early saves have fewer rows. With every unlock the browser also
-    // needs room for Profile, giving it eleven rows to the desktop's ten.
+    // Reserve at least one pixel between the seven-pixel glyph rows.
+    // The browser also reserves one row for Profile.
     let spacing = (102 / options.len()).min(17);
     let top = 15 + (102 - options.len() * spacing) / 2;
     lcd.rect(80, 15, 80, 102, NIGHT);
@@ -372,6 +373,15 @@ fn preview(
             stat(lcd, 93, "TEXT", text.trim())?;
             stat(lcd, 105, "SOUND", sound.trim())
         }
+        StartMenuOption::Controls => {
+            lcd.text(4, 81, "KEYBINDINGS", GOLD)?;
+            lcd.text(4, 93, "KEYBOARD", CREAM)?;
+            if cfg!(not(target_arch = "wasm32")) {
+                lcd.text(4, 105, "AND GAMEPAD", CREAM)
+            } else {
+                lcd.text(4, 105, "QUICK HELP", CREAM)
+            }
+        }
         StartMenuOption::Personalization => {
             lcd.text(4, 81, "YOUR PROFILE", GOLD)?;
             lcd.text(4, 93, "EDIT NAME", CREAM)?;
@@ -494,8 +504,11 @@ pub(in crate::bevy_shell) fn pause(
     options: &[StartMenuOption],
     selected: usize,
 ) -> Result<Vec<u8>> {
+    if crate::bevy_shell::northstar_controls::active(shell) {
+        return crate::bevy_shell::northstar_controls::render(shell);
+    }
     let option = *options.get(selected).context("invalid Start row")?;
-    ensure!(options.len() <= 11, "too many Start rows");
+    ensure!(options.len() <= 12, "too many Start rows");
     let mut lcd = Screen::new(true);
     lcd.rect(0, 0, 160, 144, NIGHT);
     lcd.rect(0, 15, 80, 102, LAKE);

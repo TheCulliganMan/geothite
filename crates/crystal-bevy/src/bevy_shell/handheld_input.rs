@@ -105,14 +105,31 @@ fn stick_direction(x: f32, y: f32, previous: Option<KeyCode>) -> Option<KeyCode>
     })
 }
 
+// Face buttons are described by position so Xbox, PlayStation and Nintendo
+// pads with different letters all read correctly.
+const PAD_CORE: [(GamepadButton, KeyCode, &str); 4] = [
+    (GamepadButton::South, KeyCode::KeyZ, "SOUTH"),
+    (GamepadButton::East, KeyCode::KeyX, "EAST"),
+    (GamepadButton::Start, KeyCode::Enter, "START"),
+    (GamepadButton::Select, KeyCode::ShiftRight, "SELECT"),
+];
+
+pub(super) fn button_label(logical: KeyCode) -> &'static str {
+    PAD_CORE.iter()
+        .find(|(_, code, _)| *code == logical)
+        .map(|(_, _, label)| *label)
+        .expect("listed in native controller bindings")
+}
+
 fn sample_pad(pad: &Gamepad, previous: Option<KeyCode>) -> Vec<KeyCode> {
     let down = |button| pad.pressed(button) || pad.just_pressed(button);
     let mut result = Vec::new();
+    for (button, key, _) in PAD_CORE {
+        if down(button) {
+            result.push(key);
+        }
+    }
     for (button, key) in [
-        (GamepadButton::South, KeyCode::KeyZ),
-        (GamepadButton::East, KeyCode::KeyX),
-        (GamepadButton::Start, KeyCode::Enter),
-        (GamepadButton::Select, KeyCode::ShiftRight),
         #[cfg(feature = "standalone")]
         (GamepadButton::RightThumb, KeyCode::F2),
         (GamepadButton::West, KeyCode::F11),
