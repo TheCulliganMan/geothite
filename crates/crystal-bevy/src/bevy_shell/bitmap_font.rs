@@ -529,6 +529,16 @@ fn compose_priority_tile_grid(
     images.add(image)
 }
 
+// Native 2D composes tiles into viewport surfaces on the CPU. Upload only
+// those surfaces and the one source tile used directly by HEADBUTT sprites.
+fn source_tile_usage() -> RenderAssetUsages {
+    if cfg!(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))) {
+        RenderAssetUsages::MAIN_WORLD
+    } else {
+        RenderAssetUsages::default()
+    }
+}
+
 fn load_tileset_art(
     asset_root: &AssetRoot,
     tileset_id: &str,
@@ -646,7 +656,7 @@ fn load_tileset_art(
             TextureDimension::D2,
             data,
             TextureFormat::Rgba8UnormSrgb,
-            RenderAssetUsages::default(),
+            if tile_index == 5 { RenderAssetUsages::default() } else { source_tile_usage() },
         );
         image.sampler = ImageSampler::nearest();
         tile_handles.push(images.add(image));
@@ -659,7 +669,7 @@ fn load_tileset_art(
             TextureDimension::D2,
             priority_data,
             TextureFormat::Rgba8UnormSrgb,
-            RenderAssetUsages::default(),
+            source_tile_usage(),
         );
         priority_image.sampler = ImageSampler::nearest();
         priority_tile_handles.push(images.add(priority_image));
@@ -1127,7 +1137,7 @@ fn shifted_tileset_tile_handle(
         TextureDimension::D2,
         shifted,
         TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::default(),
+        source_tile_usage(),
     );
     image.sampler = ImageSampler::nearest();
     Ok(images.add(image))
@@ -1216,7 +1226,7 @@ fn decode_2bpp_animation_frames(
             TextureDimension::D2,
             rgba,
             TextureFormat::Rgba8UnormSrgb,
-            RenderAssetUsages::default(),
+            source_tile_usage(),
         );
         image.sampler = ImageSampler::nearest();
         frames.push(images.add(image));
