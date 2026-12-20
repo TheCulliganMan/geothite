@@ -271,3 +271,34 @@ with 10.04 and 11.63 ms inside playfield rendering. This remains the
 clearest transition cost. Five settled house captures matched the original
 house PNG byte for byte after an initial black window capture. The battle
 captures show moving water and were taken at different animation phases.
+
+### Combined 2D changes and revised Kindlit portrait
+
+The `nextwf` capture at 2a8f0364 includes the native room preload, one source tile
+decode with shared handles for identical opaque layers, idle input and
+root change detection, and the new Kindlit shading. It uses the same
+Headwaters pack, camera and seeds as `basewf`. The timings below compare
+those two executables. Median time between input exit and playfield entry
+fell from 0.066 to 0.006 ms in battle and 0.039 to 0.005 ms in the house.
+
+| Scene | Base p50 / p95 / p99 (ms) | Combined p50 / p95 / p99 (ms) | Private working set peak / steady (MiB) | Private commit peak / steady (MiB) |
+|---|---:|---:|---:|---:|
+| Title | 0.722 / 0.986 / 1.147 | 0.633 / 0.761 / 0.983 | 479 / 465 | 594 / 579 |
+| Duluth | 0.721 / 0.878 / 0.999 | 0.499 / 0.737 / 0.781 | 578 / 547 | 743 / 717 |
+| Duluth repeat | 0.711 / 0.801 / 0.889 | 0.541 / 0.757 / 0.852 | 553 / 525 | 703 / 665 |
+| Battle | 0.719 / 0.951 / 1.453 | 0.510 / 0.747 / 0.820 | 527 / 490 | 683 / 630 |
+| Battle repeat | 0.754 / 1.293 / 1.792 | 0.643 / 0.770 / 0.905 | 528 / 491 | 682 / 629 |
+
+The slowest updates near the doorway fell from 12.68 and 11.98 ms to
+7.54 and 7.61 ms. Playfield composition took 5.80 and 6.02 ms of those
+updates. The transition itself took 218 and 216 ms from the seeded input.
+The house retained 3,992 images versus 4,451. Field memory varied across
+runs and increased in the first comparison. Preloading moves the shared
+room catalog into memory before the first door. It remains cached.
+Initial first updates took 2.23 s for title, 2.41 s for field and 1.93 s
+for battle. The repeated field and battle runs took 2.01 and 1.96 s.
+
+The final house capture matched the original PNG byte for byte. The
+Windows PrintWindow API returned black for the final DX12 battle window.
+The portrait was inspected with a separate Vulkan capture. All timing
+comparisons above use DX12. No audio device was available for playback.
