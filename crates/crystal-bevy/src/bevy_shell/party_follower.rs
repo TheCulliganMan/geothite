@@ -368,6 +368,21 @@ fn idle(pose:&mut Pose,mon:&Pokemon,shell:&BevyRuntimeShell,map:&str,ms:u64)->f3
     match tick {3|6|9|12=>hop*0.5,4|5|10|11=>hop,_=>0.0}
 }
 
+// A resident can retain a script cursor between pages. Only let the
+// interaction in front of the trainer keep its walking partner on screen.
+fn talking_to_resident(shell: &BevyRuntimeShell) -> bool {
+    use crystal_core::world::session::OverworldInteractionTarget;
+
+    let Ok(Some(interaction)) = shell.shell.current_overworld_interaction_checked() else {
+        return false;
+    };
+    matches!(interaction.target, OverworldInteractionTarget::Object { .. })
+        && shell.active_script_cursor.as_ref().is_none_or(|cursor| {
+            cursor.origin_map_name == interaction.map_name
+                && cursor.source_script == interaction.script
+        })
+}
+
 fn interrupted(shell: &BevyRuntimeShell, view: &RenderedViewport) -> bool {
     let world = shell.shell.session().overworld();
     !world.map.name.starts_with("Mn")
@@ -437,6 +452,9 @@ impl Scene<'_, '_> {
             crossing.map(|crossing| &crossing.step),
             crossing.and_then(|crossing| crossing.grid_departure),
         );
+        let snapshot = shell.cached_snapshot.as_ref().map(|(_, snapshot)| snapshot);
+        let dialogue = shell.field_text_reveal.is_some()
+            || snapshot.is_some_and(|view| view.ui.text_window_open);
         // Preserve the trail through party reordering and ordinary dialogue.
         // Scripted rescues can stage their own volunteer while the text is up.
         if view.map_name.as_deref() != Some(map.as_str())
@@ -445,16 +463,16 @@ impl Scene<'_, '_> {
             || shell.shell.has_active_battle()
             || shell.visible_battle_transition.is_some()
             || shell.screen_fade.is_some()
-            || shell.field_text_reveal.is_some()
             || shell.visible_script_movement.is_some()
             || shell.visible_script_movement_scene.is_some()
-            || (!arriving
-                && (shell.active_script_cursor.is_some() || shell.pending_scene_script.is_some()))
+            || (!arriving && shell.pending_scene_script.is_some())
+            || ((dialogue || (!arriving && shell.active_script_cursor.is_some()))
+                && !talking_to_resident(shell))
             || shell.pending_trainer_sight.is_some()
             || shell.pending_trainer_intro.is_some()
             || shell.visible_fishing_animation.is_some()
-            || shell.cached_snapshot.as_ref().is_some_and(|(_, snapshot)| {
-                snapshot.overworld_player_hidden || snapshot.ui.text_window_open
+            || snapshot.is_some_and(|view| {
+                view.overworld_player_hidden || super::northstar_rescue::stages_partner(view)
             })
         {
             return None;

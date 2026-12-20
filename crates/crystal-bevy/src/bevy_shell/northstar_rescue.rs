@@ -22,6 +22,10 @@ struct Pose {
 
 const IVER: &str = "MN_RESCUE_IVER";
 
+pub(super) fn stages_partner(snapshot: &RuntimeShellSnapshot) -> bool {
+    snapshot.ui.text_window_open && pose(snapshot).is_some()
+}
+
 fn pose(snapshot: &RuntimeShellSnapshot) -> Option<Pose> {
     let text = snapshot.ui.text.as_ref()?.label.as_str();
     let helping = |prefix: &str| {
