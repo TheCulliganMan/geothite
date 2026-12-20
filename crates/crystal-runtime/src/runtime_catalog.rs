@@ -90,6 +90,7 @@ impl CrystalRuntime {
         northstar_balls::apply(&mut data);
         data.materialize_clinic_rescue()?;
         if modpack.id().split('+').any(|part| part == "northstar-echoes-v1") {
+            data.materialize_minnesota_talk()?;
             data.materialize_field_invitations()?;
         }
         data.materialize_ryan_challenge()?;

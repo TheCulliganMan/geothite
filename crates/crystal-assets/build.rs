@@ -83,6 +83,20 @@ fn main() -> Result<()> {
         clinic("clinic_rescue_dialogue")?,
     ];
     fs::write(out.join("clinic.json"), serde_json::to_vec(&rescue)?)?;
+    // Lines are authored as native pages. Validate them at build time.
+    let talk = root.join("planning/minnesota/talk.json");
+    println!("cargo:rerun-if-changed={}", talk.display());
+    type Edits = BTreeMap<String, (String, Vec<pages::AuthoredDialoguePage>)>;
+    let rooms: BTreeMap<String, Edits> = serde_json::from_slice(&fs::read(talk)?)?;
+    let mut compiled = BTreeMap::new();
+    for (map, changes) in rooms {
+        let mut scripts = BTreeMap::new();
+        for (label, (original, pages)) in changes {
+            scripts.insert(label, (original, pages::compile(&pages)?));
+        }
+        compiled.insert(map, scripts);
+    }
+    fs::write(out.join("talk.json"), serde_json::to_vec(&compiled)?)?;
     let npcs = root.join("planning/minnesota/npcs");
     let mut portraits = BTreeMap::new();
     for path in cast_sources::originals(&root)? {

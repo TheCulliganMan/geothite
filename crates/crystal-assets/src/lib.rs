@@ -454,6 +454,7 @@ pub mod trainer_portraits;
 pub use authored_tile_animation::AuthoredTileAnimation;
 mod canoe_travel;
 mod clinic_rescue;
+mod minnesota_talk;
 pub mod lakelight;
 pub mod lakecountry_lessons;
 pub use lakelight::LAKELIGHT_MOVES;

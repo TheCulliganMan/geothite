@@ -1,0 +1,9 @@
+{
+  "MnR02C00R00": {
+    "MN_R02_T03AfterVisit0Text": ["d3c33665c542eef136c6add59661edc0a47da4936972551109b2f2d2562a20cd", [["TAPDUCK found a", "new hiding spot."], ["Her tail still", "sticks out!"]]],
+    "MN_R02_T03Lost": ["e25d2234ae4ce9cffddfedddc81e495059f963d4f811db1cfd89bc9521a54bc8", [["TAPDUCK, let's", "go home!"]]],
+    "MN_R02_T03ReturnText": ["3907b5b99517b1be32c43c76dc1ae0da118142af0c2d1dc037fe830f14273b72", [["TAPDUCK hides in", "the corn."], ["I can still see", "her tail!"]]],
+    "MN_R02_T03Seen": ["df156b888333e0043bf3ef1c01ba8085cbb75e7343de751345da4d8c15d7921d", [["TAPDUCK, come out", "of the corn!"], ["It's battle time!"]]],
+    "MN_R02_T03Won": ["04b8b4b19e3c906c91e3af9a16c6c6d5331fd013a364f4e3ec88d1673eb1d466", [["Oops! I got in", "your way!"]]]
+  }
+}
