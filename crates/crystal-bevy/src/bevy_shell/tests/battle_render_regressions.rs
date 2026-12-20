@@ -3755,7 +3755,16 @@ fn accepted_visible_evolution_registers_only_after_the_evolved_text() {
         });
 
     finish_current_battle_message_for_regression(&mut runtime_shell);
-    press_visible_a_button(&mut runtime_shell).expect("accept evolution");
+    press_visible_a_button(&mut runtime_shell).expect("start evolution");
+    if startup_policy::is_minnesota(&runtime_shell.runtime) {
+        assert!(runtime_shell.visible_evolution.is_some());
+        assert!(!runtime_shell.battle_evolution_cancellations[0].accepted);
+        for _ in 0..44 {
+            northstar_evolution::advance(&mut runtime_shell, 4, false)
+                .expect("advance the evolution through its reveal");
+        }
+        assert!(runtime_shell.visible_evolution.is_none());
+    }
 
     assert!(runtime_shell.battle_evolution_cancellations[0].accepted);
     assert!(
