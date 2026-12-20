@@ -6704,9 +6704,39 @@ fn render_playfield(
         {
             rendered.terrain_scan_count = rendered.terrain_scan_count.saturating_add(1);
         }
+        // Static, isolated interiors have no independent frame inputs. The
+        // visual key covers map identity, block writes, palette and pickups.
+        // Include the source asset generation in case a pack was reloaded.
+        let room_key = if cfg!(all(
+            feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"),
+            not(test)
+        )) && map.map_name.starts_with("Mn")
+            && map.attributes.environment.as_deref() == Some("INDOOR")
+            && render_sources.len() == 1
+            && !rendered.bridge_scene
+            && !building_window
+            && breakwater.is_none()
+            && railway.is_none()
+            && cave_style.is_none()
+            && let Some((art, _)) = source_art_by_map.get(map.map_name.as_str())
+            && art.animated_tiles.is_empty()
+        {
+            art.tile_handles.first().map(|handle| room_surfaces::Key {
+                map_visual: map_visual_key,
+                origin: (start_x, start_y),
+                art: handle.id(),
+            })
+        } else {
+            None
+        };
+        let restored_room = room_key.and_then(|key| {
+            room_surfaces::restore(&mut rendered, key, &mut images)
+        });
         // Retained outdoor source art stays anchored while the LCD scrolls. Only
         // scan the classic surface here; it must keep exact source animation/OAM.
-        let (scan_min, scan_max) = if retain_visual_world {
+        let (scan_min, scan_max) = if restored_room.is_some() {
+            (IVec2::ZERO, IVec2::ZERO)
+        } else if retain_visual_world {
             let min = IVec2::new(visual_padding_x, visual_padding_y)
                 - IVec2::splat(i32::from(CLASSIC_SCROLL_HALO_TILES));
             (
@@ -7027,7 +7057,9 @@ fn render_playfield(
             });
         let previous_viewport_origin = connection_viewport_origin.or(rendered.viewport_origin);
         let minnesota = map.map_name.starts_with("Mn");
-        let tile_frame_key = {
+        let tile_frame_key = if let Some(frame) = restored_room {
+            frame
+        } else {
             let mut hasher = std::collections::hash_map::DefaultHasher::new();
             if cave_style.is_some() {
                 // Repeated atlas handles can refer to different parts of the same
@@ -7065,9 +7097,10 @@ fn render_playfield(
             && rendered.player_sprite_mode == Some(snapshot.overworld.mode)
             && rendered.player_sprite_facing != Some(snapshot.overworld.facing)
             && !ambient_tile_frame_due;
-        let retained_texture_content = rendered.map_texture.is_some()
-            && rendered.map_priority_texture.is_some()
-            && rendered.tile_frame_key == Some(tile_frame_key);
+        let retained_texture_content = restored_room.is_some()
+            || (rendered.map_texture.is_some()
+                && rendered.map_priority_texture.is_some()
+                && rendered.tile_frame_key == Some(tile_frame_key));
         let active_camera_walk = (same_map || connection_viewport_origin.is_some()) && player_walking;
         let next_walk_viewport_origin = next_walk_viewport_origin(
             previous_viewport_origin,
@@ -7083,7 +7116,7 @@ fn render_playfield(
         // the replacement upload is ready. A former origin cache stored this same
         // active handle and then mutated it for later camera positions, so every
         // cached entry silently aliased and returned whichever viewport was drawn
-        // last. Recompose into the sole active image instead of caching aliases.
+        // last. A room hit copies independent pixels into the active images.
         let crossings = minnesota_field_ink::Crossings::new(
             map, tileset, [start_x, start_y], effective_time_of_day,
         );
@@ -7224,6 +7257,19 @@ fn render_playfield(
         rendered.map_bridge_texture.clone_from(&bridge_viewport_texture);
         // Retain the background's transition copy with its lighting and artwork.
         if !transition_tiles.is_empty() && !facing_only_redraw && !retained_texture_content {
+            if let Some(key) = room_key
+                && !crossings.active()
+                && rendered.water_motion.static_room()
+            {
+                let _ = rendered.rooms.remember(
+                    key,
+                    tile_frame_key,
+                    &images,
+                    &viewport_texture,
+                    &priority_viewport_texture,
+                    &transition_tiles,
+                );
+            }
             rendered.transition_tiles = transition_tiles;
             rendered.transition_bridge_mask = bridge_viewport_tiles.iter().map(Option::is_some).collect();
         }

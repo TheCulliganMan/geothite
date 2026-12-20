@@ -1,7 +1,7 @@
 //! Select a cel only for intact classic battlers. The move script keeps
 //! control of the anchor, clipping, palette effects and split scanlines.
 
-use bevy::asset::AssetId;
+use bevy::asset::{AssetId, RenderAssetUsages};
 use bevy::prelude::{
     Assets, Commands, Component, Handle, Image, Local, Query, Rect, Res, ResMut, Sprite, Time,
     Transform, Vec2, Without,
@@ -203,6 +203,7 @@ impl Pictures {
             actor.species,
             actor.back,
             actor.chart,
+            RenderAssetUsages::default(),
             images,
         )?;
         let Some(light) = drawing.light else {

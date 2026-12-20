@@ -1,6 +1,5 @@
 //! A staged reveal and native pixel animation of Northstar's installed artwork.
 use anyhow::Result;
-use bevy::asset::RenderAssetUsages;
 use bevy::image::ImageSampler;
 use bevy::prelude::{Assets, Image, Vec2};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
@@ -78,7 +77,9 @@ impl Art {
                 TextureDimension::D2,
                 pixels,
                 TextureFormat::Rgba8UnormSrgb,
-                RenderAssetUsages::default(),
+                // Only the retained presenter draws this scene. The animated
+                // staging surface supplies CPU pixels for each LCD commit.
+                super::composition_source_usage(),
             );
             image.sampler = ImageSampler::nearest();
             self.surface = Some(SpriteFrame {

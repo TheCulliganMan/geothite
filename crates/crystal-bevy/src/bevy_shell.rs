@@ -5067,6 +5067,7 @@ impl VisibleSequenceTickClock {
 
 #[derive(Resource, Default)]
 struct RenderedViewport {
+    rooms: room_surfaces::Cache,
     map_name: Option<String>,
     arrivals: northstar_postcard::Arrivals,
     building_pixels: building_pixels::Cache,
@@ -5659,7 +5660,7 @@ enum PokemonSpriteSide {
     Back,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 struct BattleTransitionTile {
     priority_from_row: Option<u8>,
     indices: [u8; 64],
@@ -5704,6 +5705,16 @@ enum PresentedFullscreenFrameSource {
 }
 
 const PRESENTED_FULLSCREEN_BASE_Z: f32 = 0.9;
+
+/// Reuse the render world's texture and upload only changed pixels on native
+/// 2D. The CPU surface stays readable for transitions and sprite composition.
+fn prepare_lcd_texture(image: &mut Image) {
+    if cfg!(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))) {
+        crystal_render_api::stream_composed_image(image);
+    } else {
+        image.sampler = ImageSampler::nearest();
+    }
+}
 
 /// Commit one complete native LCD image into the stable title/full-screen
 /// texture. All supported screens are exactly 160x144 RGBA, so replacing the
@@ -5760,9 +5771,16 @@ fn present_fullscreen_frame(
             next_image.data.as_ref().expect("CPU image pixels").len(),
         );
     }
-    next_image.sampler = ImageSampler::nearest();
+    prepare_lcd_texture(&mut next_image);
 
     if let Some(surface) = rendered_art.intro_presented_surface.as_ref() {
+        if images.get(&surface.handle).is_some_and(|image| {
+            crystal_render_api::is_streamed_image(image)
+                && image.texture_descriptor.size == size
+                && image.data == next_image.data
+        }) {
+            return Ok(surface.clone());
+        }
         if let Some(mut image) = images.get_mut(&surface.handle) {
             *image = next_image;
         } else {
@@ -6558,6 +6576,10 @@ pub fn run_bevy_shell(
     };
     #[cfg(not(all(feature = "location-tester", not(target_arch = "wasm32"))))]
     let headless_capture = false;
+    #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+    let cpu_profile = native_profile::cpu_only();
+    #[cfg(not(all(feature = "native-2d-profile", not(target_arch = "wasm32"))))]
+    let cpu_profile = false;
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     anyhow::ensure!(
         !headless_capture
@@ -6577,6 +6599,13 @@ pub fn run_bevy_shell(
         "headless measurement requires CRYSTAL_MEASURE_3D_VALIDATION=on"
     );
     let plugins = DefaultPlugins.build();
+    #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+    let plugins = if cpu_profile {
+        plugins.disable::<bevy::winit::WinitPlugin>()
+            .disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>()
+    } else {
+        plugins
+    };
     #[cfg(all(feature = "location-tester", not(target_arch = "wasm32")))]
     let plugins = if headless_capture {
         plugins.disable::<bevy::winit::WinitPlugin>()
@@ -6641,6 +6670,16 @@ pub fn run_bevy_shell(
             synchronous_pipeline_compilation: true,
             ..default()
         })
+    } else {
+        plugins
+    };
+    #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+    let plugins = if cpu_profile {
+        plugins
+            .disable::<bevy::render::RenderPlugin>()
+            .disable::<bevy::core_pipeline::CorePipelinePlugin>()
+            .disable::<bevy::sprite_render::SpriteRenderPlugin>()
+            .disable::<bevy::ui_render::UiRenderPlugin>()
     } else {
         plugins
     };
@@ -6843,7 +6882,9 @@ pub fn run_bevy_shell(
         .add_systems(Update, refresh_shell_panels.after(refresh_battle_text));
     #[cfg(feature = "dev-tools")]
     dev_tools::install(&mut app);
-    source_sprite_renderer::install(&mut app);
+    if !cpu_profile {
+        source_sprite_renderer::install(&mut app);
+    }
     northstar_rescue::ascent::install(&mut app);
     #[cfg(feature = "voxel-view")]
     gym_alert::install(&mut app);
@@ -7109,7 +7150,7 @@ pub fn run_bevy_shell(
         performance_audit::install(&mut app, request)?;
     }
     #[cfg(all(not(target_arch = "wasm32"), feature = "desktop-app"))]
-    if !headless_capture {
+    if !headless_capture && !cpu_profile {
         desktop_settings::install(&mut app);
     }
     #[cfg(target_os = "macos")]
@@ -10093,6 +10134,7 @@ mod scenery_bindings;
 mod seasonal_palette;
 mod tile_foreground;
 mod timber_rooms;
+mod room_surfaces;
 mod winona_riverbank;
 mod winter_render_behavior;
 include!("bevy_shell/text_battle_replay.rs");

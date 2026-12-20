@@ -97,6 +97,14 @@ pub(in crate::bevy_shell) struct Motion {
 }
 
 impl Motion {
+    pub(in crate::bevy_shell) fn static_room(&self) -> bool {
+        self.rows.is_empty()
+            && self.beam.is_none()
+            && !self.traffic.active()
+            && !self.surface.outdoors()
+            && !self.surface.active(0)
+    }
+
     pub(in crate::bevy_shell) fn landmarks(&self) -> &legends::Coverage {
         &self.surface.scenery.landmarks
     }

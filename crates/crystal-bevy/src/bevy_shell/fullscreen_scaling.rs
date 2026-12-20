@@ -71,11 +71,12 @@ fn sync_fullscreen_scaling(
     #[cfg(feature = "voxel-view")]
     let clip = clip && !battle_view.is_some_and(|status| status.active);
     if let Ok((mut projection, mut camera)) = cameras.single_mut()
-        && let Projection::Orthographic(ortho) = &mut *projection
+        && let Projection::Orthographic(ortho) = &*projection
     {
         if single_lcd(window) {
-            if !matches!(ortho.scaling_mode, bevy::camera::ScalingMode::Fixed { width, height }
-                if width == size.x && height == size.y) || ortho.scale != 1.0
+            if (!matches!(ortho.scaling_mode, bevy::camera::ScalingMode::Fixed { width, height }
+                if width == size.x && height == size.y) || ortho.scale != 1.0)
+                && let Projection::Orthographic(ortho) = &mut *projection
             {
                 ortho.scaling_mode = bevy::camera::ScalingMode::Fixed {
                     width: size.x,
@@ -83,8 +84,9 @@ fn sync_fullscreen_scaling(
                 };
                 ortho.scale = 1.0;
             }
-        } else if !matches!(ortho.scaling_mode, bevy::camera::ScalingMode::WindowSize)
-            || ortho.scale != 1.0 / pixel_scale
+        } else if (!matches!(ortho.scaling_mode, bevy::camera::ScalingMode::WindowSize)
+            || ortho.scale != 1.0 / pixel_scale)
+            && let Projection::Orthographic(ortho) = &mut *projection
         {
             ortho.scaling_mode = bevy::camera::ScalingMode::WindowSize;
             ortho.scale = 1.0 / pixel_scale;
@@ -95,9 +97,17 @@ fn sync_fullscreen_scaling(
                 output: camera.output_mode,
             });
             let units = if DESKTOP_LCD { 1.0 } else { pixels_per_unit };
-            camera.viewport = Some(fullscreen_battle_viewport(physical_size, units));
-            if let bevy::camera::CameraOutputMode::Write { clear_color, .. } =
-                &mut camera.output_mode
+            let viewport = fullscreen_battle_viewport(physical_size, units);
+            if camera.viewport.as_ref().is_none_or(|current| {
+                current.physical_position != viewport.physical_position
+                    || current.physical_size != viewport.physical_size
+                    || current.depth != viewport.depth
+            }) {
+                camera.viewport = Some(viewport);
+            }
+            if let bevy::camera::CameraOutputMode::Write { clear_color, .. } = camera.output_mode
+                && !matches!(clear_color, bevy::camera::ClearColorConfig::Custom(c) if c == Color::BLACK)
+                && let bevy::camera::CameraOutputMode::Write { clear_color, .. } = &mut camera.output_mode
             {
                 *clear_color = bevy::camera::ClearColorConfig::Custom(Color::BLACK);
             }
@@ -502,10 +512,15 @@ fn sync_fullscreen_scene_layout(
     {
         let mut presenters = pieces.p0();
         if let Ok((mut sprite, mut transform)) = presenters.single_mut() {
-            sprite.rect = None;
-            sprite.custom_size = Some(Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT));
-            transform.translation.x = 0.0;
-            transform.translation.y = 0.0;
+            let lcd_size = Some(Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT));
+            if sprite.rect.is_some() || sprite.custom_size != lcd_size {
+                sprite.rect = None;
+                sprite.custom_size = lcd_size;
+            }
+            if transform.translation.x != 0.0 || transform.translation.y != 0.0 {
+                transform.translation.x = 0.0;
+                transform.translation.y = 0.0;
+            }
             // The original LCD already contains the art, dialogue and menu.
             if rendered.title_active && !single_lcd(window) {
                 // Keep the frame independent of the first pixel of the current LCD.
@@ -608,11 +623,11 @@ fn sync_fullscreen_scene_layout(
         transform.translation.y = center.y;
     }
     for (mut sprite, mut transform, mut visibility) in &mut pieces.p3() {
-        *visibility = if boot_dialogue.is_some() {
+        visibility.set_if_neq(if boot_dialogue.is_some() {
             Visibility::Inherited
         } else {
             Visibility::Hidden
-        };
+        });
         if let Some(handle) = boot_dialogue.as_ref() {
             sprite.image = handle.clone();
             sprite.rect = Some(Rect::from_corners(
@@ -624,12 +639,14 @@ fn sync_fullscreen_scene_layout(
         }
     }
     for (mut sprite, mut visibility) in &mut pieces.p2() {
-        *visibility = if background.is_some() {
+        visibility.set_if_neq(if background.is_some() {
             Visibility::Inherited
         } else {
             Visibility::Hidden
-        };
-        if let Some(color) = background {
+        });
+        if let Some(color) = background
+            && (sprite.color != color || sprite.custom_size != Some(view))
+        {
             sprite.color = color;
             sprite.custom_size = Some(view);
         }

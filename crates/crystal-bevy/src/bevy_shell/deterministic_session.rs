@@ -4364,8 +4364,10 @@ fn sync_visible_earthquake_camera(
         earthquake_offset.0 + battle_offset.0,
         earthquake_offset.1 + battle_offset.1,
     );
-    transform.translation.x = x;
-    transform.translation.y = y;
+    if transform.translation.x != x || transform.translation.y != y {
+        transform.translation.x = x;
+        transform.translation.y = y;
+    }
 }
 
 fn visible_earthquake_camera_offset(

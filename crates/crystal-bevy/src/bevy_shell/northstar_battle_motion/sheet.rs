@@ -2,13 +2,14 @@
 //! own palette. The cropped back and the full front have independent joints.
 //! A cel always starts from the original inks, never the preceding drawing.
 
-use bevy::asset::AssetId;
+use bevy::asset::{AssetId, RenderAssetUsages};
 use bevy::prelude::{Assets, Handle, Image, Rect, Vec2};
 
 use super::choreography::{self, Action, Cel, Chart};
 use super::eyes::Lid;
 use super::{Element, Impact, bills, crests, expressions, eyes, strokes};
 use crate::bevy_shell::double_motion::DoubleClip;
+use crate::bevy_shell::composition_source_usage;
 
 type Pixel = [u8; 4];
 
@@ -26,6 +27,7 @@ impl Sheet {
         species: &str,
         back: bool,
         chart: &Chart,
+        usage: RenderAssetUsages,
         images: &mut Assets<Image>,
     ) -> Option<&'a Self> {
         if slot.as_ref().is_none_or(|bank| bank.source != source.id()) {
@@ -40,7 +42,10 @@ impl Sheet {
             }
             let original = original.as_chunks::<4>().0;
             let stance = Stance::new(original, width, back)?;
+            // Only the doubles board is drawn. Its four partner strips are
+            // sampled on the CPU, while singles draw the sheet directly.
             let mut strip = image.clone();
+            strip.asset_usage = usage;
             let bytes = width * width * 4;
             let mut data = vec![0; bytes * Cel::STRIP.len()];
             data[..bytes].copy_from_slice(original.as_flattened());
@@ -153,7 +158,9 @@ impl Sheet {
         if cel == Cel::Rest {
             return None;
         }
-        let sheet = Self::get(slot, source, species, position >= 2, chart, images)?;
+        let sheet = Self::get(
+            slot, source, species, position >= 2, chart, composition_source_usage(), images,
+        )?;
         Some((sheet.handle.clone(), sheet.range(cel)))
     }
 }
@@ -178,7 +185,9 @@ impl IdlePartner {
     ) -> Option<Self> {
         let (_, chart) = choreography::lookup(species)?;
         let back = position >= 2;
-        let sheet = Sheet::get(slot, source, species, back, chart, images)?;
+        let sheet = Sheet::get(
+            slot, source, species, back, chart, composition_source_usage(), images,
+        )?;
         Some(Self {
             sheet: sheet.clone(),
             action: chart.action,

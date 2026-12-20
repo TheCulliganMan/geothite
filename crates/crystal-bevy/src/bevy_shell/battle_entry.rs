@@ -309,7 +309,7 @@ fn prepare_battle_transition_texture(
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::default(),
     );
-    image.sampler = ImageSampler::nearest();
+    prepare_lcd_texture(&mut image);
     if let Some(handle) = existing {
         if let Some(mut target) = images.get_mut(&handle) {
             *target = image;

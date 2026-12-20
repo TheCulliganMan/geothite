@@ -1,6 +1,5 @@
 //! Nearest-sampled pixel panels shared by the Minnesota battle views.
 use bevy::asset::RenderAssetUsages;
-use bevy::image::ImageSampler;
 use bevy::prelude::{Assets, Handle, Image, Sprite, Transform, Vec2, default};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
@@ -113,7 +112,7 @@ impl Panel {
             TextureFormat::Rgba8UnormSrgb,
             RenderAssetUsages::default(),
         );
-        image.sampler = ImageSampler::nearest();
+        super::prepare_lcd_texture(&mut image);
         if let Some(handle) = slot.as_ref()
             && let Some(mut old) = images.get_mut(handle)
         {

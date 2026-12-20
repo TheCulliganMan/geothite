@@ -57,6 +57,43 @@ pub(super) fn enabled() -> bool {
     TRACE.get().is_some()
 }
 
+pub(super) fn cpu_only() -> bool {
+    enabled() && std::env::var_os("GEOTHITE_2D_CPU_ONLY").is_some()
+}
+
+// Only the disposable profile fixture uses these inputs. Keep them upstream
+// of the normal routing, timer and command systems.
+fn fixture_input(
+    mut keys: bevy::prelude::ResMut<bevy::input::ButtonInput<bevy::prelude::KeyCode>>,
+    viewport: Res<RenderedViewport>,
+    mut step: Local<usize>,
+    mut since: Local<Option<Instant>>,
+    mut held: Local<bool>,
+) {
+    use bevy::prelude::KeyCode;
+    let route = [
+        ("MnDuluth", KeyCode::ArrowUp),
+        ("MnDuluthHillHouse", KeyCode::ArrowDown),
+        ("MnDuluth", KeyCode::ArrowUp),
+    ];
+    let Some(&(area, key)) = route.get(*step) else { return };
+    if *held {
+        if since.is_some_and(|start| start.elapsed().as_millis() >= 400) {
+            keys.release(key);
+            *held = false;
+            *since = None;
+            *step += 1;
+        }
+    } else if viewport.map_name.as_deref() != Some(area) {
+        *since = None;
+    } else if since.get_or_insert_with(Instant::now).elapsed().as_secs() >= 1 {
+        stage("fixture.press", true);
+        keys.press(key);
+        *held = true;
+        *since = Some(Instant::now());
+    }
+}
+
 // Workers can change between systems. The schedule orders each timestamp
 // before its reader. The two worlds have separate slots and share one clock.
 static FIRST: AtomicU64 = AtomicU64::new(0);
@@ -105,6 +142,18 @@ fn render_end() {
 
 pub(super) fn install(app: &mut App) {
     if enabled() {
+        if cpu_only() {
+            stage("cpu.only", true);
+            app.add_plugins(bevy::app::ScheduleRunnerPlugin::run_loop(
+                std::time::Duration::from_millis(1),
+            ));
+            if std::env::var("GEOTHITE_2D_CPU_ONLY").as_deref() == Ok("revisit") {
+                app.add_systems(
+                    bevy::app::PreUpdate,
+                    fixture_input.after(bevy::input::InputSystems),
+                );
+            }
+        }
         app.add_systems(First, || stamp(&FIRST))
             .add_systems(PostUpdate, || stamp(&POST))
             .add_systems(Last, frame);

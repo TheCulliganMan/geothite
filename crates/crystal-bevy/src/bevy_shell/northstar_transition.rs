@@ -9,7 +9,6 @@ mod lift_bridge;
 mod moonrise;
 
 use bevy::asset::RenderAssetUsages;
-use bevy::image::ImageSampler;
 use bevy::prelude::{
     Assets, Commands, Component, Entity, Image, Local, Projection, Query, Res, ResMut, Sprite,
     Transform, UVec2, Vec2, With,
@@ -143,7 +142,7 @@ impl Cel {
             TextureFormat::Rgba8UnormSrgb,
             RenderAssetUsages::default(),
         );
-        image.sampler = ImageSampler::nearest();
+        super::prepare_lcd_texture(&mut image);
         image
     }
 }
