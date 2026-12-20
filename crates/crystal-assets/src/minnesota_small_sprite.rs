@@ -186,11 +186,13 @@ pub fn walking_rgba(
                 .map_or(palettes, |pair| pair[usize::from(shiny)]),
         )
     });
+    let authored_motion = art.is_some();
+    let frame_count = if authored_motion { 9 } else { FRAME_COUNT };
     // Retain existing lite shading for the older, registered stock art only.
     let regional = original && art.is_none();
     anyhow::ensure!(
-        bank.len() == FRAME_COUNT * 64,
-        "walking bank must contain six 16x16 frames"
+        bank.len() == frame_count * 64,
+        "walking bank must contain {frame_count} complete 16x16 frames"
     );
     anyhow::ensure!(
         bank.chunks_exact(64)
@@ -207,13 +209,20 @@ pub fn walking_rgba(
             (val << 3) | (val >> 2)
         })
     });
-    let mut poses: [Pose; FRAME_COUNT] = std::array::from_fn(|frame| {
+    let decode = |frame| {
         std::array::from_fn(|i| {
             let (x, y) = (i % 16, i / 16);
             let offset = (frame * 4 + (y / 8) * 2 + x / 8) * 16 + (y % 8) * 2;
             let shift = 7 - x % 8;
             ((bank[offset] >> shift) & 1) | (((bank[offset + 1] >> shift) & 1) << 1)
         })
+    };
+    let mut poses: [Pose; FRAME_COUNT] = std::array::from_fn(|frame| {
+        if authored_motion {
+            [0; 256]
+        } else {
+            decode(frame)
+        }
     });
     if regional {
         fit(&mut poses);
@@ -223,7 +232,9 @@ pub fn walking_rgba(
     let mut output = Vec::with_capacity(16 * SHEET_HEIGHT as usize * 4);
     for frame in 0..9 {
         let index = if frame < 6 { frame } else { frame - 3 };
-        let pose = if frame >= 6 || (regional && frame >= 3) {
+        let pose = if authored_motion {
+            decode(frame)
+        } else if frame >= 6 || (regional && frame >= 3) {
             contact(&poses[index], gait, index % 3 == 2, frame >= 6)
         } else {
             poses[index]
