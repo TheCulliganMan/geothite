@@ -1,6 +1,9 @@
 include!("battle_pic_resize.rs");
 
 fn visible_start_menu_entries(runtime_shell: &BevyRuntimeShell) -> Result<Vec<String>> {
+    if northstar_controls::active(runtime_shell) {
+        return Ok(northstar_controls::entries(runtime_shell));
+    }
     let snapshot = runtime_shell.shell.snapshot()?;
     let options = visible_start_menu_options(runtime_shell, &snapshot);
     let selected = strict_readonly_cursor_index(

@@ -259,7 +259,11 @@ fn visible_start_menu_options(
     if cfg!(target_arch = "wasm32") && _runtime_shell.shell.runtime().data().player_customization && !link_mode && !contest_active {
         options.push(StartMenuOption::Personalization);
     }
-    options.extend([StartMenuOption::Options, StartMenuOption::Exit]);
+    options.push(StartMenuOption::Options);
+    if keepsakes_phone::uses_pause_screen(snapshot) {
+        options.push(StartMenuOption::Controls);
+    }
+    options.push(StartMenuOption::Exit);
     options
 }
 
