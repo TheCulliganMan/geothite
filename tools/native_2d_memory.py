@@ -129,7 +129,7 @@ def timing(trace, launch_ns, seconds):
     }
 
 
-def door_key(pid, down):
+def door_key(pid, direction, pressed):
     """Send an isolated arrow message only to this capture's Northstar window."""
     user = ct.WinDLL("user32", use_last_error=True)
     user.FindWindowExW.restype = ct.c_void_p
@@ -141,13 +141,26 @@ def door_key(pid, down):
         owner = ct.c_uint32()
         user.GetWindowThreadProcessId(ct.c_void_p(window), ct.byref(owner))
         if owner.value == pid:
-            flags = 0x01480001 if down else 0xC1480001
-            if not user.PostMessageW(ct.c_void_p(window), 0x100 if down else 0x101, 0x26, flags):
+            key, scan = {"up": (0x26, 0x48), "down": (0x28, 0x50)}[direction]
+            flags = (0x01000001 if pressed else 0xC1000001) | (scan << 16)
+            if not user.PostMessageW(ct.c_void_p(window), 0x100 if pressed else 0x101, key, flags):
                 raise ct.WinError(ct.get_last_error())
             return
 
 
-def sample(command, output, seconds, scratch, warp):
+def latest_scene(trace):
+    """Read a bounded tail, ignoring incomplete lines and timing markers."""
+    if not trace.exists():
+        return None
+    with trace.open("rb") as stream:
+        stream.seek(max(0, stream.seek(0, 2) - 8192))
+        for line in reversed(stream.read().split(b"\n")[:-1]):
+            if line.startswith(b"frame,"):
+                return line.split(b",", 4)[2:4]
+    return None
+
+
+def sample(command, output, seconds, scratch, warp, revisit, gpu_counters, cpu_only):
     kernel = ct.WinDLL("kernel32", use_last_error=True)
     read = kernel.K32GetProcessMemoryInfo
     read.argtypes = [ct.c_void_p, ct.POINTER(Memory), ct.c_uint32]
@@ -161,59 +174,85 @@ def sample(command, output, seconds, scratch, warp):
     env = dict(os.environ, GEOTHITE_2D_TRACE=str(trace.resolve()), TEMP=scratch, TMP=scratch)
     env.pop("GEOTHITE_2D_FIXTURES", None)
     env.pop("GEOTHITE_2D_WARP", None)  # The instrumented baseline had an internal driver.
+    env.pop("GEOTHITE_2D_CPU_ONLY", None)
+    if cpu_only:
+        env["GEOTHITE_2D_CPU_ONLY"] = "revisit" if revisit else "idle"
     door_at = None
-    pressed_at = None
-    released = False
+    route = [(b"MnDuluth", "up")] if warp else []
+    if cpu_only:
+        route.clear()
+    elif revisit:
+        route.extend([(b"MnDuluthHillHouse", "down"), (b"MnDuluth", "up")])
+    presses = []
+    held = None
     rows = []
     with output.open("x", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(["elapsed_s", "private_bytes", "private_ws_bytes", "ws_bytes", "cpu_s",
                          "gpu_dedicated_bytes", "gpu_shared_bytes"])
-        gpu = GpuMemory()
+        gpu = GpuMemory() if gpu_counters else None
         next_gpu = 0
         launch_ns = time.time_ns()
         start = time.perf_counter()
-        with subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL) as client:
-            try:
-                while (elapsed := time.perf_counter() - start) < seconds:
-                    if client.poll() is not None:
-                        raise RuntimeError(f"early exit {client.returncode}")
-                    if warp and door_at is None and trace.exists():
-                        if ",field,MnDuluth," in trace.read_text(encoding="utf-8"):
-                            door_at = elapsed + 1
-                    if door_at is not None and elapsed >= door_at and pressed_at is None:
-                        pressed_at = time.perf_counter() - start
-                        door_key(client.pid, True)
-                    if pressed_at is not None and elapsed >= pressed_at + 0.4 and not released:
-                        door_key(client.pid, False)
-                        released = True
-                    if not read(int(client._handle), ct.byref(counters), ct.sizeof(counters)):
-                        raise ct.WinError(ct.get_last_error())
-                    if not times(int(client._handle), *clocks):
-                        raise ct.WinError(ct.get_last_error())
-                    cpu = (clocks[2].value + clocks[3].value) / 1e7
-                    usage = (None, None)
-                    if elapsed >= next_gpu:
-                        usage = gpu.read(client.pid)
-                        next_gpu = elapsed + 0.5
-                    row = elapsed, counters.private, counters.private_ws, counters.ws, cpu, *usage
-                    rows.append(row)
-                    writer.writerow(row)
-                    time.sleep(0.02)
-            finally:
-                if client.poll() is None:
-                    client.terminate()
+        client = subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL)
+        try:
+            while (elapsed := time.perf_counter() - start) < seconds:
+                if client.poll() is not None:
+                    raise RuntimeError(f"early exit {client.returncode}")
+                if held is not None and elapsed >= presses[-1] + 0.4:
+                    door_key(client.pid, held, False)
+                    held = None
+                if held is None and route and (door_at is None or elapsed >= door_at):
+                    expected, direction = route[0]
+                    if latest_scene(trace) != [b"field", expected]:
+                        door_at = None
+                    elif door_at is None:
+                        door_at = elapsed + 1
+                    else:
+                        presses.append(time.perf_counter() - start)
+                        door_key(client.pid, direction, True)
+                        held = direction
+                        route.pop(0)
+                        door_at = None
+                if not read(int(client._handle), ct.byref(counters), ct.sizeof(counters)):
+                    raise ct.WinError(ct.get_last_error())
+                if not times(int(client._handle), *clocks):
+                    raise ct.WinError(ct.get_last_error())
+                cpu = (clocks[2].value + clocks[3].value) / 1e7
+                usage = (None, None)
+                if gpu is not None and elapsed >= next_gpu:
+                    usage = gpu.read(client.pid)
+                    next_gpu = elapsed + 0.5
+                row = elapsed, counters.private, counters.private_ws, counters.ws, cpu, *usage
+                rows.append(row)
+                writer.writerow(row)
+                time.sleep(0.02)
+        finally:
+            if client.poll() is None:
+                client.terminate()
+            if gpu is not None:
                 gpu.close()
+            # Popen's context manager waits indefinitely when a driver
+            # stalls during process teardown. Keep failed captures bounded.
+            client.wait(timeout=5)
     if not rows or not rows[-1][2]:
         raise RuntimeError("private working set unavailable, requires EX2 support")
     tail = [row for row in rows if row[0] >= seconds - 5]
+    trace_data = timing(trace, launch_ns, seconds)
+    if cpu_only:
+        edges = trace_data.get("stage_edges_ms", [])
+        if not any(name == "cpu.only" for _, _, name in edges):
+            raise ValueError("missing CPU-only marker")
+        presses = [ms / 1000 for ms, _, name in edges if name == "fixture.press"]
     result = {
+        "cpu_only": cpu_only,
         "pid": client.pid,
         "samples": len(rows),
-        "door_input_s": pressed_at,
+        "door_input_s": presses[0] if presses else None,
+        "door_inputs_s": presses,
         "cpu_s": rows[-1][4],
         "last_5s_cpu_cores": (tail[-1][4] - tail[0][4]) / (tail[-1][0] - tail[0][0]),
-        **timing(trace, launch_ns, seconds),
+        **trace_data,
     }
     for index, name in enumerate(("private", "private_ws", "ws"), 1):
         result[name + "_sampled_peak_mib"] = max(r[index] for r in rows) / 2**20
@@ -233,22 +272,43 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--fixture", type=Path)
     parser.add_argument("--warp", action="store_true", help="enter the Duluth fixture door")
+    parser.add_argument("--no-gpu-counters", action="store_true",
+                        help="omit optional GPU counters on hosts with unavailable WDDM sampling")
+    parser.add_argument("--revisit", action="store_true", help="exit and reenter the same fixture door once")
     parser.add_argument("--seconds", type=int, default=30, choices=range(10, 121), metavar="10..120")
+    parser.add_argument("--cpu-only", action="store_true",
+                        help="drive main-world composition without a window or GPU")
     args = parser.parse_args()
+    if args.cpu_only and args.warp and not args.revisit:
+        parser.error("CPU-only door capture requires --warp --revisit")
     if args.warp and not args.fixture:
         parser.error("--warp requires a fixture")
+    if args.revisit and (not args.warp or args.seconds < 15):
+        parser.error("--revisit requires --warp, its disposable fixture and at least 15 seconds")
     with tempfile.TemporaryDirectory() as scratch:
         slot = Path(scratch) / "profile.crystalsave"
         command = [args.exe.resolve(), "--pack", args.pack.resolve(), "--save-path", slot]
         if args.fixture:
             shutil.copyfile(args.fixture, slot)
             command.extend(["--load-save", slot])
-        result = sample(command, args.output, args.seconds, scratch, args.warp)
+        result = sample(command, args.output, args.seconds, scratch, args.warp, args.revisit,
+                        not (args.no_gpu_counters or args.cpu_only), args.cpu_only)
     changes = result.get("scene_changes_ms", [])
     if args.warp:
         if not changes or changes[-1][2] != "MnDuluthHillHouse" or result["door_input_s"] is None:
             raise ValueError(f"expected Duluth Hill House arrival, observed {changes}")
-        result["door_to_house_ms"] = changes[-1][0] - 1000 * result["door_input_s"]
+        first_house = next(ms for ms, _, area in changes if area == "MnDuluthHillHouse")
+        result["door_to_house_ms"] = first_house - 1000 * result["door_input_s"]
+    if args.revisit:
+        presses = result["door_inputs_s"]
+        expected = ["MnDuluth", "MnDuluthHillHouse"] * 2
+        if len(presses) != 3 or [area for _, _, area in changes] != expected:
+            raise ValueError(f"expected exactly one Duluth house revisit, observed {changes}")
+        result["revisit_to_house_ms"] = changes[-1][0] - 1000 * presses[-1]
+        hits = [ms for ms, edge, name in result["stage_edges_ms"]
+                if name == "room.restore" and edge == "end"
+                and presses[-1] * 1000 <= ms <= changes[-1][0]]
+        result["revisit_cache_hit"] = bool(hits)
     # Hash after sampling to avoid warming the filesystem before launch.
     for key in ("exe", "pack", "fixture"):
         path = getattr(args, key)

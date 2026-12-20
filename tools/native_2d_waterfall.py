@@ -15,13 +15,16 @@ COLORS = ["#64748b", "#0369a1", "#047857", "#687bb4", "#be4a14", "#95632b",
 def read_trace(path):
     main, render, changes = [], [], []
     last = scene = None
+    cpu_only = False
     with path.open(encoding="utf-8") as stream:
         for line in stream:
             if not line.endswith("\n"):
                 break
             kind, stamp, *values = line.strip().split(",")
             end = int(stamp)
-            if kind == "main":
+            if kind == "begin" and values == ["cpu.only"]:
+                cpu_only = True
+            elif kind == "main":
                 if last is not None:
                     main.append([last, *map(int, values), end])
                 last = end
@@ -30,7 +33,9 @@ def read_trace(path):
             elif kind == "frame" and values[:-3] != scene:
                 scene = values[:-3]
                 changes.append((end, " ".join(scene)))
-    if not main or not render:
+    if cpu_only and not render:
+        main = [row[1:] for row in main]
+    if not main or (not render and not cpu_only):
         raise ValueError(f"{path} needs both main and render markers")
     for rows in (main, render):
         if any(r != sorted(r) for r in rows):
@@ -54,7 +59,7 @@ def waterfall(label, selected, render):
     scale = 100 / (max([end] + [r[-1] for r in overlapping]) - start)
     html = [f"<h3>{escape(label)} · {duration(selected):.3f} ms</h3>",
             f"<small>Window starts at {start / 1e6:.3f} ms · width {100 / scale / 1e6:.3f} ms</small>"]
-    for row, labels, offset in [(selected, MAIN, 0)] + [(r, RENDER, len(MAIN)) for r in overlapping]:
+    for row, labels, offset in [(selected, MAIN if render else MAIN[1:], 0)] + [(r, RENDER, len(MAIN)) for r in overlapping]:
         html.append('<div class="track">')
         for i, (name, a, b) in enumerate(zip(labels, row, row[1:])):
             title = f"{name} · {(a-start)/1e6:.4f}–{(b-start)/1e6:.4f} ms · {(b-a)/1e3:.1f} µs"
@@ -87,13 +92,17 @@ def section(path, index, summary):
     cutoff = main[-1][-1] - 5_000_000_000
     html = [f'<section id="run{index}"><h2>{escape(path.stem)}</h2>']
     steady = [r for r in main if r[0] >= cutoff]
+    mode = "Last to Last with render worker" if render else "CPU only, First to Last excluding runner sleep"
+    html.append(f"<p>{mode}</p>")
     html.append(overview(steady))
-    summary.append(f'<tr><td><a href="#run{index}">{escape(path.stem)}</a></td>'
+    summary.append(f'<tr><td><a href="#run{index}">{escape(path.stem)}</a> · {mode}</td>'
                    + "".join(f"<td>{percentile([duration(r) for r in steady], p):.4f}</td>"
                              for p in (50, 95, 99, 100)) + "</tr>")
     tail = percentile([duration(r) for r in steady], 99)
-    for rows, labels, offset in [(steady, MAIN, 0), (render, RENDER, len(MAIN))]:
+    for rows, labels, offset in [(steady, MAIN if render else MAIN[1:], 0), (render, RENDER, len(MAIN))]:
         rows = [r for r in rows if r[0] >= cutoff]
+        if not rows:
+            continue
         group = "Main" if offset == 0 else "Render"
         html.append(f"<table><tr><th>{group} · {len(rows):,} samples</th>"
                     "<th>p50</th><th>p95</th><th>p99</th><th>Max</th><th>Tail mean</th></tr>")
@@ -110,6 +119,11 @@ def section(path, index, summary):
     for p in (50, 95, 99, 100):
         html.append(waterfall(f"p{p}" if p < 100 else "Slowest", ordered[ceil(p*len(steady)/100)-1], render))
     for stamp, name in changes[1:]:
+        arrival = next((row for row in main if row[-1] == stamp), None)
+        if arrival:
+            print(path.stem, name, "arrival", duration(arrival),
+                  [(b-a)/1e6 for a, b in zip(arrival, arrival[1:])])
+            html.append(waterfall(f"First update in {name}", arrival, render))
         transition = [r for r in main if stamp - 300_000_000 <= r[-1] <= stamp + 300_000_000]
         if transition:
             worst = max(transition, key=duration)
@@ -139,7 +153,7 @@ across the slowest 1% of main updates. Percentiles are independent.</p>
 <p>Each example shows one real main update above overlapping render work.
 Hover for timing. The gray gap includes scheduling, extraction and waits.
 Tracks overlap in time. GPU execution and display latency are unmeasured.
-Transition examples cover ±300 ms around a scene change.</p>"""
+Each arrival shows the first update in that scene and the slowest update within ±300 ms.</p>"""
     summary = ["<table><tr><th>Jump to capture</th><th>p50</th><th>p95</th><th>p99</th><th>Max</th></tr>"]
     sections = "".join(section(path, i, summary) for i, path in enumerate(args.traces))
     args.output.write_text(html + "".join(summary) + "</table>" + sections, encoding="utf-8")

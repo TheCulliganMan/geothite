@@ -302,3 +302,74 @@ The final house capture matched the original PNG byte for byte. The
 Windows PrintWindow API returned black for the final DX12 battle window.
 The portrait was inspected with a separate Vulkan capture. All timing
 comparisons above use DX12. No audio device was available for playback.
+
+### Streaming, compact scripts and room reuse
+
+Standalone play still decodes and validates the existing CBOR archive. After
+validation the native client matches canonical file entries against the
+open pack and indexes their byte ranges. It reads and checks each requested
+file once, retaining the bytes for borrowed readers. A valid pack with a
+different encoding keeps its decoded files. The index saves retained memory
+after load. It does not eliminate the peak during validation.
+
+The runtime drops redundant map dimensions only when the surviving fields
+agree, trims spare capacity and packs canonical script bodies separately by
+label. First access loads typed command and operand records. Editing and
+source-level consumers can still request the original JSON representation.
+Unusual records keep their source form. Static indoor compositions can reuse
+two cached sets of color, priority and transition rows with a 1 MiB payload
+limit each. Animated or oversized rooms follow the normal composition path.
+CPU-only staging sheets avoid GPU copies. Mutable display surfaces share the
+incremental upload path, and unchanged camera and transform values skip writes.
+
+Use the same fixtures and profile build as above. The CPU-only option runs
+the main schedule with a 1 ms runner interval and no presentation device.
+The waterfall measures First through Last and excludes the runner gap.
+Use separate reports for wall-clock frame intervals from windowed runs.
+For a windowed return trip omit --cpu-only and use a fresh output stem.
+
+```powershell
+py -3.12 tools/native_2d_memory.py $client $pack target/perf/cpu-title.csv --cpu-only --seconds 50 > target/perf/cpu-title.json
+py -3.12 tools/native_2d_memory.py $client $pack target/perf/cpu-warp.csv --cpu-only --fixture target/perf/fixtures/warp.crystalsave --warp --revisit --seconds 20 > target/perf/cpu-warp.json
+py -3.12 tools/native_2d_memory.py $client $pack target/perf/cpu-battle.csv --cpu-only --fixture target/perf/fixtures/battle.crystalsave --seconds 20 > target/perf/cpu-battle.json
+py -3.12 tools/native_2d_waterfall.py target/perf/cpu.html target/perf/cpu-title.frames target/perf/cpu-warp.frames target/perf/cpu-battle.frames
+```
+
+On Windows the old and revised Headwaters field traces reached the shell
+after 1,566 and 1,653 ms from trace origin. File indexing added 50 ms and
+compaction rose from 50 to 78 ms. The nearest process samples around shell
+entry were approximately 343 to 283 MiB private working set and 359 to
+296 MiB private bytes. Sampling was roughly every 20 ms, aligned to the
+first process sample. Both runs still reached about 414–415 MiB private
+working set during pack processing. These estimates precede presentation.
+The revised DX12 trace stalled after a few frames and the previous binary
+stalled during Vulkan initialization. Neither run establishes a new
+windowed frame rate or a GPU memory delta.
+
+#### Headwaters CPU-only receipts
+
+These Windows captures used the same paired fixtures and profile executable
+(SHA256 prefix 4b432f9834ca31c7). The final script runner edits that avoid
+cloning commands for counts and prompt boundaries, and the switch to
+label-only enumeration, came after this profiling build. Startup measures
+process launch through the first update with an uncontrolled OS file cache.
+The title state began at 36.52 s after the intro.
+
+| Scene | First update (s) | Main CPU p50 / p95 / p99 (ms) | Private working set peak / steady (MiB) | Private bytes peak / steady (MiB) |
+|---|---:|---:|---:|---:|
+| Title | 2.01 | 0.152 / 0.415 / 0.638 | 415 / 320 | 431 / 338 |
+| Duluth house | 2.14 | 0.153 / 0.283 / 0.353 | 416 / 346 | 432 / 362 |
+| Duluth house repeat | 1.71 | 0.150 / 0.260 / 0.322 | 415 / 347 | 431 / 362 |
+| Battle | 1.74 | 0.159 / 0.299 / 0.442 | 415 / 309 | 431 / 324 |
+
+Both runs reported a room restore. The first house update took 4.95 and
+4.57 ms on first entry and 1.30 and 1.11 ms on reentry. Playfield work
+fell from 4.29 and 4.05 ms to 0.85 and 0.74 ms. These are different
+crossings within each run. Input to arrival took 208 ms on entry and
+343–345 ms on reentry, including movement and transition timing. Returning
+outdoors cost 28.22 and 26.08 ms in the arrival update, including 20.05
+and 17.90 ms in input and ticks. This remains a reproducible hitch.
+
+CPU-only samples omit the GPU, presentation and windowing. These figures
+cannot establish ARM64 memory usage or Pi Zero 2 W compatibility. The
+Windows process already exceeds the 256 MiB stretch budget before graphics.
