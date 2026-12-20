@@ -4,33 +4,49 @@ Use 64-bit CPython 3.11+ on Windows with EX2 process counters. Use an
 existing release client built with the Cargo desktop-2d alias and its exact
 external pack. Record revision, profile, features, adapter, window dimensions,
 refresh rate and power mode. Keep receipts under ignored target/. Never supply
-a player save. The sampler terminates its own client after 30 seconds.
+a player save. The sampler terminates its own client after the requested duration.
 
 An existing uninstrumented client supports the process counters. For paired
-frame captures, once build space permits, use the same release environment
-and `cargo desktop-2d --release --features native-2d-profile` on both revisions.
-Carry the instrumentation alone onto the baseline. The existing performance-audit
+frame captures use the same release environment on both revisions.
+Commit `5cf781f4` adds instrumentation to `e3a3b0a3`. Keep the current
+sampler outside the checkout when switching revisions. Generate fixtures with
+the revised client once and use the same two files for both runs. The existing performance-audit
 feature pulls in voxel-view through location-tester, so exclude it here.
 
 ```powershell
 New-Item -ItemType Directory -Force target/perf | Out-Null
-$client = 'target/release/crystal-bevy.exe'
+$env:CARGO_INCREMENTAL = '0'
+cargo desktop-2d --release --features native-2d-profile -j 6 --config profile.release.package.crystal-bevy.codegen-units=16 --config profile.release.package.crystal-runtime.codegen-units=16
+$target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
+$client = (Resolve-Path "$target/release/crystal-bevy.exe").Path
 $pack = 'content-packs/headwaters.crystalpack'
-python tools/native_2d_memory.py $client $pack target/perf/title.csv > target/perf/title.txt
-python tools/native_2d_memory.py $client $pack target/perf/battle.csv --fixture target/perf/battle.crystalsave > target/perf/battle.txt
-python tools/native_2d_memory.py $client $pack target/perf/warp.csv --fixture target/perf/warp.crystalsave > target/perf/warp.txt
+if (!(Test-Path target/perf/fixtures)) {
+    $env:GEOTHITE_2D_FIXTURES = "$PWD/target/perf/fixtures"
+    $env:GEOTHITE_2D_TRACE = "$PWD/target/perf/fixture.frames"
+    try { & $client --pack $pack | Out-Null }
+    finally { Remove-Item Env:GEOTHITE_2D_FIXTURES, Env:GEOTHITE_2D_TRACE }
+}
+$variant = 'after'
+py -3.12 tools/native_2d_memory.py $client $pack "target/perf/$variant-title.csv" --seconds 50 > "target/perf/$variant-title.json"
+py -3.12 tools/native_2d_memory.py $client $pack "target/perf/$variant-battle.csv" --fixture target/perf/fixtures/battle.crystalsave --seconds 20 > "target/perf/$variant-battle.json"
+py -3.12 tools/native_2d_memory.py $client $pack "target/perf/$variant-warp.csv" --fixture target/perf/fixtures/warp.crystalsave --warp --seconds 20 > "target/perf/$variant-warp.json"
 ```
 
-Substitute actual paths. Use separately authored, matching seeded fixtures
-at the battle command menu and one step before a warp. The sampler sends no
-inputs. For the warp, record the single directional input and arrival times
-in the trace. Reject runs with an unexpected scene or an unsettled final
+Substitute the external pack path and use the existing Cargo target directory
+(default `target`). For the first capture, create a fresh fixture directory.
+The fixture generator starts a seeded link battle and also writes a separate
+field save one step south of the Duluth Hill House entrance. The warp run
+sends Up only to the client PID's Northstar window. The title and battle runs
+send no input. Reject runs with an unexpected scene or an unsettled final
 five seconds. Use fresh filenames per run. Separate filesystem-cold trials
 from subsequent process launches. Hashing after exit warms file caches.
 
 Private bytes measure private commit. Private working set counts resident
 private pages. Total working set also includes shared pages. Do not add these
-figures. Samples taken about every 20 ms can miss transient peaks. The last
+figures. The WDDM counters sum dedicated and shared usage separately across
+adapters for the child PID at half-second intervals. Missing GPU counters
+remain null. Shared GPU memory can overlap process and system accounting.
+Samples taken about every 20 ms can miss transient peaks. The last
 five seconds give a retention estimate. Compare only the client PID, separately
 recording launcher, GPU dedicated/shared usage and system memory pressure.
 Keep development, voxel-enabled and debug builds separate.
@@ -52,19 +68,63 @@ to first visible title and p50/p95/p99 intervals between presents per scene.
 Keep the transition window separate from idle frames. Memory samples cannot
 measure frame pacing or identify a visible title.
 
-## Allocation boundaries
+When Windows returns NoDevice, traced profiling builds retain synthesis,
+decode, source queues and deadlines using idle Rodio sinks. This excludes
+device output and mixing costs. Ordinary builds keep the device requirement.
 
-* crystal-assets/src/mutation_protocol.rs reads the file into a vector and
-  decodes CBOR while that vector is live. Existing pack load observer spans
-  separate frame hashing, decoding, identity and validation.
-* crystal-runtime/src/runtime_catalog.rs computes save identity before
-  destructuring the loaded wrapper. The discarded byte vector ends there.
-  Measure live allocations before and after this point separately from OS
-  allocator retention.
-* Runtime construction moves compiled audio and runtime files into long-lived
-  storage and builds map snapshots and a shared static catalog. Attribute
-  retained heap by allocation stack before changing ownership. Compare CPU
-  image backing, atlas handles and GPU resources separately. Count changed
-  image uploads during idle and transition frames before changing redraw logic.
+## Windows results, 2026-12-20
 
-These are source observations. No Windows baseline or ARM64 result is recorded.
+One fresh process per scene and revision, 1280×800, release optimizations,
+Headwaters desktop pack (66,908,374 bytes, SHA256
+`0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0`).
+The client was launched directly. Launcher, debug and voxel processes were
+excluded. Windows reported NoDevice for both builds. The filesystem cache
+was left intact. This measures process cold start with a warm pack cache.
+The uninstrumented shipping binary stopped at audio initialization and its
+error dialog is excluded. The PC had Radeon RX 7900 XTX and integrated
+Radeon adapters. Measurements include the graphics driver's process costs.
+
+The tables compare `5cf781f4` with `986966fd`. Memory entries give sampled
+peak / final five-second median in MiB. The field run starts outdoors, enters
+MnDuluthHillHouse and ends indoors. The battle uses Birchit and Kindlit.
+
+| Scene | Private working set before | After | Private commit before | After |
+|---|---:|---:|---:|---:|
+| Title | 951 / 939 | 598 / 591 | 1193 / 1192 | 809 / 804 |
+| Duluth | 1297 / 1070 | 670 / 646 | 1779 / 1552 | 911 / 889 |
+| Battle | 1297 / 1060 | 654 / 619 | 1779 / 1543 | 879 / 834 |
+
+| Scene | First update, seconds before → after | p50 / p95 / p99 ms before | After | Mean busy cores before → after |
+|---|---:|---:|---:|---:|
+| Title launch | 6.95 → 2.63 | 0.738 / 1.110 / 1.318 | 0.710 / 0.882 / 1.046 | 2.24 → 2.23 |
+| Duluth | 5.99 → 2.36 | 0.717 / 0.853 / 1.000 | 0.715 / 0.837 / 0.968 | 2.48 → 2.33 |
+| Battle | 6.08 → 1.97 | 0.740 / 1.334 / 4.012 | 0.726 / 1.274 / 3.750 | 2.26 → 2.18 |
+
+The intro still ran for 34.5 seconds. First title state arrived at 41.46 s
+and 37.13 s. Up to the first indoor viewport took 222 ms and 217 ms.
+The two house window captures matched byte for byte. Small interval changes
+are subject to scheduling and driver noise. The window ran over 1,000 Bevy
+updates per second on this host despite AutoVsync. These intervals cannot
+establish display FPS or input-to-photon latency.
+
+### Where the memory went
+
+1. CBOR decoding raised baseline title private commit from about 67 to 426
+   MiB. The original archive is discarded after save identity calculation.
+   The renderer and session used to deep-copy game data, audio and files
+   when cloning the runtime. Sharing these immutable fields and serving the
+   verified files from memory in standalone 2D reduced title mount time from
+   3,908 to 0.84 ms and shell initialization from 212 to 0.37 ms. At the
+   intermediate revision `0c5e6b7b`, battle peak private working set was
+   963 MiB. The live session, saves and mutable battle state remain separate.
+2. The intermediate battle retained 3,806 Bevy images with only 8.37 MB
+   of CPU pixels, yet WDDM reported 448 MiB dedicated and 177 MiB shared
+   GPU usage. Keeping source tiles and animation frames in the main world
+   avoids separate GPU textures for CPU compositor inputs. The viewport and
+   the directly drawn Headbutt tile still upload. The same image count and
+   pixel lengths now cost 190 MiB dedicated and 105 MiB shared in battle.
+   Duluth fell from 449 / 177 to 190 / 104 MiB. Title stayed near 190 / 105.
+3. The decoded dataset, map snapshots, static catalogs and driver allocations
+   remain substantial. The next useful measurement is allocation stacks
+   during CBOR decoding and catalog creation. Windows figures exceed the
+   256 MiB stretch target. No ARM64 or physical Pi result is implied.
