@@ -154,13 +154,17 @@ impl Canvas<48, 48> {
                 ],
             );
         }
-        art.origin = stance.head;
+        // Leave room above the brow for the cap crown. All facial details,
+        // including eyewear and hair ties, move with the same head landmark.
+        let capped = matches!(look.headwear, 1 | 2);
+        let head = (stance.head.0, stance.head.1 + if capped { 3 } else { 0 });
+        art.origin = head;
         art.profile();
         art.origin = stance.body;
         art.collar(hood);
-        art.origin = stance.head;
+        art.origin = head;
         art.hair(look.hair_style);
-        if matches!(look.headwear, 1 | 2) {
+        if capped {
             art.tuck_hair();
         }
         art.face(look, pose);
@@ -1231,7 +1235,23 @@ impl BackArt<'_> {
             4 => self.paint(28, 12, &["ss##s#", "s#ll##", "sssss#"]),
             _ => (),
         }
-        self.paint(28, 15, &["slllll#", "slSll#", "sslS#", "Sssl#", "S##"]);
+        if matches!(look.headwear, 1 | 2) {
+            self.paint(
+                25,
+                15,
+                &[
+                    "sssssllll#",
+                    "ssssslll#",
+                    "SsssssSl#",
+                    "SSssssll#",
+                    "SSSsssl#",
+                    ".#SSss#",
+                    "..####",
+                ],
+            );
+        } else {
+            self.paint(28, 15, &["slllll#", "slSll#", "sslS#", "Sssl#", "S##"]);
+        }
         match look.expression {
             1 => self.paint(29, 16, &["S##w#", "slww#", "ssl#"]),
             2 => self.paint(30, 17, &["SS#"]),
@@ -1282,22 +1302,25 @@ impl BackArt<'_> {
     fn hat(&mut self, style: u8) {
         match style {
             1 => self.paint(
-                8,
-                1,
+                9,
+                -3,
                 &[
-                    "..........######",
-                    "........##tttaaa###",
-                    "......##ttaaaaaaAaa##",
-                    ".....#ttaaaaaaaAaaaaa#",
-                    "....#taaaaaaaaAaaaaaag#",
-                    "...#taaaaaaaaAaaaaaaawg#",
-                    "..#taaaaaaaaAaaaaaaaawg#",
-                    ".#aaaaaaaaaAaaaaaaaaagg#..#####",
-                    ".#aaaaaaaAAaaaaaaaaaaAA###tttaa#",
-                    "#aaaAAAAAAAAAAAAAaaaaaaaaaaaA##",
-                    "#aaA#####Aaaaaaaa###########",
-                    "#aA#HHhhh#Aaa####",
-                    "#AA#HHHHH####",
+                    ".........######",
+                    ".......##tttaaa##",
+                    ".....##ttaaaaaAaa##",
+                    "....#ttaaaaaaAaaaaa#",
+                    "...#ttaaaaaaaAaaaaaa#",
+                    "..#taaaaaaaaAaaaaaaag#",
+                    "..#taaaaaaaaAaaaaaawwg#",
+                    ".#taaaaaaaaAaaaaaaawgg#",
+                    ".#aaaaaaaaaAaaaaaaaaag#",
+                    "#aaaaaaaaaAaaaaaaaaaaa#...###",
+                    "#aaaaaaaaaAaaaaaaaaaaa####tta#",
+                    "#aaaaaaaaAaaaaaaaaaAAAtttaaA#",
+                    "#aaaaaaAAAAAAAaaaaaaaAAAA###",
+                    "#aaA#####Aaaaa############",
+                    "#aA#HHhhh#Aaaa#",
+                    "#AA#HHHHH#####",
                     "#taaaaaaagA#",
                     ".#AAAAA####",
                     "..#####",
@@ -1305,21 +1328,25 @@ impl BackArt<'_> {
             ),
             2 => self.paint(
                 10,
-                1,
+                -3,
                 &[
-                    ".........#######",
-                    ".....####tttaaaa###",
-                    "....#twtaaaaaAaaaaa##",
-                    "...#ttaaaaaaAaaaaaaAa#",
-                    "..#taaaaaaaAaaAAAA####",
-                    ".#taaaaaaaAA##tttaaaaa#",
-                    ".#aaaaaaA##taaaAaaqwga#",
-                    "#aaaaA##taaaAaaAaaqwga#",
-                    "#aa###aAaaaAaaaAA######",
-                    "###taaaAaaaAA####",
-                    "#taaaAaAAA###",
-                    "#aaaAAA###",
-                    ".#AA###",
+                    ".........######",
+                    ".......##tttaaa##",
+                    ".....##ttaaaaaAaa##",
+                    "....#ttaaaaaaAaaaaa#",
+                    "...#twtaaaaaaAaaaaaa#",
+                    "..#ttaaaaaaaAaaaaaaaa#",
+                    "..#taaaaaaaaAaaaaaaaa#",
+                    ".#taaaaaaaaAaaaaAAAAA#",
+                    ".#aaaaaaaAAA####ttttt##",
+                    "#aaaaaaaA###ttaaaAaaaag#",
+                    "#aaaaaA##ttaaaaaAaaqwga#",
+                    "#aaaA##taaaaaaaAaaawgga#",
+                    "#aA##taaaaaaAAAA#######",
+                    "###taaaaaAAA####",
+                    "#taaaaAAA###",
+                    "#aaaAA###",
+                    ".#AA##",
                     "..##",
                 ],
             ),
