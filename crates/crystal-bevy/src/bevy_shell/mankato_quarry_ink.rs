@@ -14,8 +14,8 @@ const PLAN: [[u16; 10]; 10] = [
     [0x05, 0x2a, 0x2a, 0x12, 0x2a, 0x2a, 0x2a, 0x2a, 0x2a, 0x06],
     [0, 0, 0x21, 0x0f, 0, 0, 0, 0, 0, 0],
 ];
-// Location and open/lit block. Leave all of these on the native art path,
-// even when the current map is loaded already in its open/lit state.
+// Location and exact open/lit block. Native faces remain alive inside
+// the authored surround, even when a save loads with gates already open.
 const SIGNALS: [(usize, usize, u16); 8] = [
     (0, 7, 0x1a),
     (0, 2, 0x24),
@@ -35,9 +35,7 @@ pub(super) fn matches(width: usize, height: usize, blocks: &[u16]) -> bool {
             .iter()
             .zip(PLAN.iter().flatten())
             .enumerate()
-            .all(|(i, (live, original))| {
-                live == original || SIGNALS.contains(&(i % 10, i / 10, *live))
-            })
+            .all(|(i, (live, original))| live == original || valid_variant(i % 10, i / 10, *live))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -74,18 +72,30 @@ fn surface(x: i32, y: i32) -> Surface {
     }
 }
 
-/// Returns native 5-bit RGB palettes and indexed 8x8 texels. An absent
-/// movement cell uses the mounted art, including all stairs and signals.
+pub(super) fn valid_variant(block_x: usize, block_y: usize, live: u16) -> bool {
+    PLAN.get(block_y).and_then(|row| row.get(block_x)) == Some(&live)
+        || SIGNALS.contains(&(block_x, block_y, live))
+}
+
+/// Returns native 5-bit RGB palettes and indexed 8x8 texels. Leave the
+/// lamps, crests, gates, stairs and bottom exit arrows to their packed art,
+/// but join the neighboring stone and flooring flush around each fixture.
 pub(super) fn cell(x: usize, y: usize) -> Option<[(Palette, [u8; 64]); 4]> {
     let (bx, by) = (x / 2, y / 2);
-    let block = *PLAN.get(by)?.get(bx)?;
-    if SIGNALS.iter().any(|&(sx, sy, _)| (sx, sy) == (bx, by))
-        || matches!((bx, by), (1, 3) | (1, 5))
-        || block == 0x0f
-    {
-        return None;
-    }
-    Some(std::array::from_fn(|i| glyph(x, y, i % 2, i / 2)))
+    PLAN.get(by)?.get(bx)?;
+    let (qx, qy) = (x % 2, y % 2);
+    let native_face = match (bx, by) {
+        (0, 7) => qx == 1,
+        (2, 9) => qx == 1 && qy == 0,
+        (0, 2) => qx == 0 && qy == 0,
+        (5, 0) => qx == 1 && qy == 0,
+        (7, 3) => qx == 0,
+        (7, 4) => qx == 1 && qy == 1,
+        (3, 9) => qy == 1,
+        (1, 7) | (6, 3) | (1, 3) | (1, 5) => true,
+        _ => false,
+    };
+    (!native_face).then(|| std::array::from_fn(|i| glyph(x, y, i % 2, i / 2)))
 }
 
 fn glyph(x: usize, y: usize, tx: usize, ty: usize) -> (Palette, [u8; 64]) {
@@ -179,13 +189,20 @@ mod tests {
         assert!(matches(10, 10, &blocks));
         for (x, y, replacement) in SIGNALS {
             blocks[y * 10 + x] = replacement;
-            for dy in 0..2 {
-                for dx in 0..2 {
-                    assert!(cell(x * 2 + dx, y * 2 + dy).is_none());
-                }
-            }
+            assert!(valid_variant(x, y, replacement));
         }
         assert!(matches(10, 10, &blocks));
+        // The crest stays native over the now-continuous stone surround.
+        assert!(cell(0, 4).is_none());
+        assert!(cell(0, 5).is_some());
+        assert!(cell(1, 4).is_some());
+        assert!(cell(11, 0).is_none());
+        assert!(cell(10, 0).is_some());
+        assert!(cell(7, 19).is_none());
+        assert!(cell(7, 18).is_some());
+        for q in [(2, 14), (3, 15), (12, 6), (13, 7)] {
+            assert!(cell(q.0, q.1).is_none());
+        }
         blocks[4] = 0xff;
         assert!(!matches(10, 10, &blocks));
     }

@@ -26,6 +26,7 @@ use super::{
 pub(super) struct Cache(HashMap<String, Option<Room>>);
 
 struct Room {
+    quarry: bool,
     cells: Vec<Option<Cell>>,
     drawings: Vec<Drawing>,
     #[cfg(any(test, feature = "voxel-view"))]
@@ -186,6 +187,7 @@ impl Room {
             })
             .collect();
         Some(Self {
+            quarry: true,
             cells,
             drawings,
             #[cfg(any(test, feature = "voxel-view"))]
@@ -248,6 +250,7 @@ impl Room {
             })
             .collect();
         Self {
+            quarry: false,
             cells,
             drawings,
             #[cfg(any(test, feature = "voxel-view"))]
@@ -335,9 +338,12 @@ impl Cache {
         let width = usize::from(source.map.attributes.width);
         let (x, y) = (x as usize / 2, y as usize / 2);
         let cell = room.cells.get(y * width * 2 + x)?.as_ref()?;
-        // A scripted block replacement always wins over the room drawing.
+        // A scripted block replacement wins except for the explicitly
+        // authored static surround of a native Mankato fixture.
         let live = source.map.blocks.get(y / 2 * width + x / 2)?;
-        (*live == cell.original).then_some((room, cell))
+        (*live == cell.original
+            || (room.quarry && mankato_quarry_ink::valid_variant(x / 2, y / 2, *live)))
+        .then_some((room, cell))
     }
 
     pub(super) fn drawing(
