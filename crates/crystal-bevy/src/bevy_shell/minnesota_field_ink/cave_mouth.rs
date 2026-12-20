@@ -6,18 +6,18 @@ use super::super::{cave_pixels, tileset_collision_tokens};
 use super::landscape::Light;
 use super::{BattleTransitionTile, Color, Palette, ResolvedRenderSource, seasonal_palette};
 
-// The upper eight rows are a silhouette against the walkable plateau.
-// The lowest row ends flush with the bank, above the landing square.
+// The crown projects onto the blocked square above the entrance.
+// Feather the shoulders into the native cliff and keep the landing clear.
 const BLUFF: [&[u8; 48]; 24] = [
-    b"                   #########                    ",
-    b"              #####GGGGggooo###                 ",
-    b"           ###GGggg**++ooooxooog##              ",
-    b"         ##GGg***+o++++oooxxoooggG##            ",
-    b"       ##gGg++++oxxoooxxxxx#xo+oooox###         ",
-    b"     ##gg++oooxx##xxxxx#######xxoooxoox#        ",
-    b"   ##G*++ooox#xx########dddddd##xx#xooxx##      ",
-    b"  #GG++oooxxx#xx###dddddddddd###x##xxxxoxx#     ",
-    b"##g++ooxx##xx###x#ddd::::::ddd#xxx###xoo++g##   ",
+    b"                 ##############                 ",
+    b"            #####GggGGgggGgoooo####             ",
+    b"          ##gG*++++oo++**+oooxxooog##           ",
+    b"        ##Gg++oooxx**++ooox#xxooxooog##         ",
+    b"     ###gg++oxxxx##+++oooxx#xxxx##xooog###      ",
+    b"  ###gG*+ooox#**+oxxxxx#######xoo##xooxxog###   ",
+    b"##gGG++oooxx#x++ox####dddddd##xxoxo#xxxxoooGg###",
+    b"gg*++ooxxx##xxoo###dddddddddd###x##xoooxxxoo++gg",
+    b"++ooooxx##xx####x#ddd::::::ddd#xxx###xoo++ooooxx",
     b"g++oooxx#o++ooo##dd:::....:::dd##x##xoooxoogG###",
     b"ooooxxx#**++oox#dd::........::dd#x#xxoxx#xoo++go",
     b"xx#xxxx#+++ooxx#d::..........::d#x#xooxxx#xxoooo",
@@ -121,7 +121,7 @@ pub(super) fn entrances(source: &ResolvedRenderSource<'_>) -> Vec<Mouth> {
             )
         } else {
             (
-                [[64, 41, 54], [120, 76, 77], [180, 120, 91], [228, 176, 118]],
+                [[82, 57, 57], [152, 91, 60], [200, 137, 73], [244, 190, 104]],
                 [
                     [67, 118, 78],
                     [154, 189, 87],

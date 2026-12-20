@@ -543,9 +543,27 @@ pub fn can_enter_tile(
     facing: Direction,
     traversal_state: PlayerTraversalState,
 ) -> bool {
-    sample_collision(map, tileset, tile)
-        .map(|sample| is_permission_passable(sample.permission, facing, traversal_state))
-        .unwrap_or(false)
+    let Some(sample) = sample_collision(map, tileset, tile) else {
+        return false;
+    };
+    // Northstar's outdoor cave blocks have a projecting stone arch over
+    // the lower-left warp. The pack still calls the top of that arch floor.
+    // Keep the adjacent plateau open and let old saves on the crown step
+    // back out, but never down through the roof into the cave.
+    if map.name.starts_with("Mn")
+        && matches!(sample.quadrant, 0 | 2)
+        && tileset.metatiles[usize::from(sample.metatile_id)].collision
+            == [
+                permissions::FLOOR,
+                permissions::FLOOR,
+                permissions::CAVE,
+                permissions::WALL,
+            ]
+        && (sample.quadrant == 0 || facing == Direction::Down)
+    {
+        return false;
+    }
+    is_permission_passable(sample.permission, facing, traversal_state)
 }
 
 #[cfg(test)]
@@ -791,6 +809,31 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn minnesota_cave_roof_blocks_the_drop_but_keeps_the_landing_open() {
+        use permissions::{CAVE, FLOOR, WALL};
+        let mut map = test_map();
+        let mut tileset = test_tileset();
+        tileset.metatiles[0].collision = [FLOOR, FLOOR, CAVE, WALL];
+        let enter = |map: &OverworldMapData, x, y, facing| {
+            can_enter_tile(
+                map,
+                &tileset,
+                TilePosition::new(x, y),
+                facing,
+                PlayerTraversalState::Walk,
+            )
+        };
+        assert!(enter(&map, 0, 0, Direction::Down));
+        assert!(enter(&map, 0, 1, Direction::Down));
+        map.name = "MnR01C00R00".into();
+        assert!(!enter(&map, 0, 0, Direction::Down));
+        assert!(!enter(&map, 0, 0, Direction::Left));
+        assert!(!enter(&map, 0, 1, Direction::Down));
+        assert!(enter(&map, 0, 1, Direction::Up));
+        assert!(enter(&map, 1, 0, Direction::Right));
     }
 
     #[test]
