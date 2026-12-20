@@ -10,6 +10,27 @@ use anyhow::Result;
 fn any_single_answer_gets_iver_out_and_keeps_the_right_memory() -> Result<()> {
     let mut shell = shell()?;
     let clinic = "MnRochesterPokecenter1F";
+    // The earlier Current archives have their own ending. Trails and its
+    // descendants share the revised interruption on all four input paths.
+    let runtime = shell.runtime();
+    if runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|id| id == crystal_assets::northstar_friend::TRAILS)
+    {
+        let ending = &runtime.data().maps[clinic].script_text_bodies["MnLifeCutText"];
+        let lines = ending
+            .commands
+            .iter()
+            .filter_map(|op| op.args.first())
+            .map(|line| line.trim_matches('"'))
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(lines.contains("ELLIS: IVER's out!"));
+        assert!(lines.contains("VOSS: ELLIS! Don't count IVER!"));
+        assert!(lines.contains("Find JO, ELLIS's partner. Ask if ELLIS made it home."));
+    }
     for (answer, end) in [
         (Menu(0, "SHOUT IVER!"), "MnLifeFoundText"),
         (Menu(1, "WHISTLE TWICE"), "MnLifeEchoText"),

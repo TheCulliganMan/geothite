@@ -544,6 +544,25 @@
       ]
     }
   },
+  "clinic_rescue_dialogue": {
+    "MnRochesterPokecenter1F": {
+      "MnLifeCutText": [
+        ["IVER: Count us", "again!"],
+        ["ELLIS: IVER's out!", "All miners safe!"],
+        ["ELLIS: VOSS! How", "did you get in?"],
+        ["VOSS: ELLIS! Don't", "count IVER!"],
+        ["ELLIS: IVY, get", "JO! Hurry!"],
+        ["Click.", "IVY calls back."],
+        ["IVY: No answer.", "That was VOSS."],
+        ["He runs TEAM ICE."],
+        ["IVY: Find JO,", "ELLIS's partner."],
+        ["Ask if ELLIS", "made it home."],
+        ["Take ROUTE 2 west", "to MANKATO. Then"],
+        ["ROUTE 3 north to", "MINNEAPOLIS."],
+        ["JO lives south of", "RAIL DISPATCH."]
+      ]
+    }
+  },
   "trail_ice_dialogue": {
     "MnMinneapolis": {
       "MN_MP_ARRIVAL_GUIDEText": [

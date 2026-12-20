@@ -1,4 +1,4 @@
-//! Prepare Minnesota portrait identities and the cabin encounter for the runtime.
+//! Prepare Minnesota portrait identities and dialogue for the runtime.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -71,6 +71,18 @@ fn main() -> Result<()> {
         .map(|(label, text)| Ok((label, pages::compile(&text)?)))
         .collect::<Result<BTreeMap<_, _>>>()?;
     fs::write(out.join("ryan.json"), serde_json::to_vec(&dialogue)?)?;
+    // Only replace the exact telephone script inherited from Trails. A newer
+    // edition or a custom pack can supply its own ending to the rescue.
+    let clinic = |section: &str| {
+        let text = story[section]["MnRochesterPokecenter1F"]["MnLifeCutText"].clone();
+        let pages: Vec<pages::AuthoredDialoguePage> = serde_json::from_value(text)?;
+        pages::compile(&pages)
+    };
+    let rescue = [
+        clinic("trail_ice_dialogue")?,
+        clinic("clinic_rescue_dialogue")?,
+    ];
+    fs::write(out.join("clinic.json"), serde_json::to_vec(&rescue)?)?;
     let npcs = root.join("planning/minnesota/npcs");
     let mut portraits = BTreeMap::new();
     for path in cast_sources::originals(&root)? {
