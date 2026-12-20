@@ -7690,7 +7690,8 @@ fn render_playfield(
                     let frame = poses.standing.clone();
                     let walking_frame = object_walking_frame(poses, &object.spritemovedata);
                     let animated = walking_frame.is_some();
-                    let native_gait = poses.alternate_walking.is_some();
+                    let alternate_walking = poses.alternate_walking.as_ref().map(|frame| frame.handle.clone());
+                    let native_gait = alternate_walking.is_some();
                     // Keep the existing alternate for legacy encounter costumes
                     // without giving their scripted slides a walking cycle.
                     let alternate = if !animated
@@ -7940,7 +7941,7 @@ fn render_playfield(
                         above_priority: objects_above_priority.contains(&index),
                         standing: frame.handle.clone(),
                         walking: walking_frame.or(alternate).map(|frame| frame.handle),
-                        alternate_walking: poses.alternate_walking.as_ref().map(|frame| frame.handle.clone()),
+                        alternate_walking,
                         strides,
                         mirror_walking: matches!(direction, Direction::Up | Direction::Down),
                         animated,
