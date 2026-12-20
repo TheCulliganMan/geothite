@@ -398,6 +398,7 @@ impl GameDataSet {
         if request.trainer_id.starts_with("MN_JOSIE_") {
             self.adapt_friend_team(&mut team, &state.storage.party)?;
         }
+        crate::gym_specialties::prepare(self, &mut team)?;
         let mut start = trainer_battle_start_from_trainer(
             &team,
             &self.pokemon,

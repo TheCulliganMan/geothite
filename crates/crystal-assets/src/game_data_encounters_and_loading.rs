@@ -3382,6 +3382,7 @@ impl GameDataSet {
         if self.uses_scaled_trainer(&request.source_script, &request.trainer_id)
             || request.trainer_id == crate::ryans_challenge::TRAINER
             || request.trainer_id.starts_with("MN_JOSIE_")
+            || crate::gym_specialties::applies(self, &request.trainer_id)
             || self.journey_team(&request.trainer_id).is_some()
             || self.campaign_battle(&request.trainer_id).is_some()
         {

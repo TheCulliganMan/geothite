@@ -3506,6 +3506,14 @@ impl GameDataSet {
         if trainer.trainer_id.starts_with("MN_JOSIE_") {
             self.adapt_friend_team(trainer.to_mut(), party)?;
         }
+        // Old saves keep the entire original roster. A species change selects
+        // the revised roster, still subject to the same full identity check.
+        if crate::gym_specialties::applies(self, &trainer.trainer_id)
+            && enemy_party.iter().map(|p| &p.species.id)
+                .ne(trainer.party.iter().map(|p| &p.species))
+        {
+            crate::gym_specialties::prepare(self, trainer.to_mut())?;
+        }
         let expected_party = materialize_trainer_party(
             &trainer,
             &self.pokemon,

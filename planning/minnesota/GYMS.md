@@ -15,6 +15,8 @@ Open **Gym Circuit** in the journal for your next step and any unclaimed TM. Rea
 | Bemidji | Orlis | Grass | Pine | Giga Drain |
 | Duluth | Norek | Ice | Harbor | Icy Wind |
 
+Every partner on a leader’s team shares the gym type and knows a damaging move of that type. This includes the St. Paul workshop team and Champion rematches. Dual types and coverage moves still matter.
+
 Each leader uses the move on their prize TM. If your Pack cannot take the TM, the badge is still yours. Make room and talk to that leader again to collect the prize. Return after becoming Champion to challenge all eight leaders to five-partner rematches.
 
 Read the Sun, Moon and Star on each gym wall. The first two light up for the two lead trainers, and the Star lights for the badge. Their inscriptions tell stories about the people who train here.

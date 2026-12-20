@@ -11,12 +11,12 @@ use crate::northstar_regional_roster::RegionalRoster;
 use crate::{GameDataSet, read_verified_compiled_game_pack};
 
 const MATCHES: [(&str, &str, &str, u8, u8); 9] = [
-    ("MnRochesterGym", "MN_GYM_1_REMATCH", "CROOKVEIL", 55, 57),
+    ("MnRochesterGym", "MN_GYM_1_REMATCH", "CASTANAKE", 55, 57),
     ("MnMankatoGym", "MN_GYM_2_REMATCH", "THUNDRAZE", 55, 57),
     ("MnMinneapolisGym", "MN_GYM_3_REMATCH", "BEETYNAMO", 55, 57),
     ("MnStPaulGym", "MN_GYM_4_REMATCH", "LATCHQUILL", 55, 57),
     ("MnStCloudGym", "MN_GYM_5_REMATCH", "SILOHAWK", 56, 58),
-    ("MnBrainerdGym", "MN_GYM_6_REMATCH", "PADDARRAY", 56, 58),
+    ("MnBrainerdGym", "MN_GYM_6_REMATCH", "REVERLOON", 56, 58),
     ("MnBemidjiGym", "MN_GYM_7_REMATCH", "CYPRIELLE", 56, 58),
     ("MnDuluthGym", "MN_GYM_8_REMATCH", "VERNACAPE", 58, 60),
     (
@@ -150,7 +150,8 @@ fn postgame_rematches_field_the_announced_parties_and_finish_all_nine_battles() 
             "{map}: {words}"
         );
 
-        let trainer = &data.trainers.trainers[id];
+        let mut trainer = data.trainers.trainers[id].clone();
+        crate::gym_specialties::prepare(data, &mut trainer).expect("leader roster");
         let mut state = champion.clone();
         let mut divider = TrialDivider(1701);
         let mut seen = false;
