@@ -200,3 +200,74 @@ in 2.17 and 1.93 s. Private working set peaked at 484 and 557 MiB and
 settled at 465 and 526 MiB. Private commit peaked at 596 and 702 MiB
 and settled at 577 and 666 MiB. Update p50 / p95 / p99 measured
 0.710 / 0.878 / 1.051 ms and 0.707 / 0.791 / 0.876 ms.
+
+## CPU frame waterfall
+
+The same opt-in feature now records main and render timestamps in the
+private .frames file. Start with the capture commands above, with separate
+variant names for each executable. Generate one offline report for any
+combination of those captures.
+
+```powershell
+$traces = Get-ChildItem target/perf/*wf-*.frames | Sort-Object Name
+py -3.12 tools/native_2d_waterfall.py target/perf/waterfall.html $traces.FullName
+```
+
+Each main row spans consecutive Last markers. The first segment includes
+the previous trace write, window loop, scheduling and any wait for the
+render thread. First, input entry/exit, playfield entry/exit and a
+PostUpdate marker divide the rest. System spans include early returns.
+The render track starts at an ExtractSchedule marker, splits at entry to
+the Render schedule and before the Render system set, and ends after that
+set. The two tracks share a monotonic clock. The report aligns work by
+timestamp because rendering can overlap the next update. Adding the
+tracks would double count time. Neither track measures GPU execution or
+present-to-display latency.
+
+The report uses the last five seconds ending at the final complete main
+record. The sampler JSON instead anchors the window to the requested
+process duration, so the endpoints may differ slightly. The 25 ms chart
+bins retain maxima. Percentile examples select actual updates in duration
+order. Each transition example picks the slowest update within 300 ms
+either side of the scene marker. The first update has no preceding Last
+marker and is measured separately by the sampler.
+
+### What changed
+
+* `basewf` at 39c05503 adds profiling to fd2beaae.
+* `fastwf` at de76baa9 keeps the separate render thread and runs the
+  standalone 2D Render schedule on it without dispatching each system to
+  workers. The interactive timer also stops cloning its mutation command
+  and building unused sound and cry ID sets on every VBlank.
+* `labelwf` at dfd8563d additionally checks the live text label, window and yes/no
+  state before asking for a full validated snapshot. It skips the
+  completion snapshot when there is no reveal. Pending control events
+  were enough to enter this dialogue code on every battle tick. The
+  existing validation and prompt checks still run for eligible labels.
+
+The sampler JSON gives these Last-to-Last update intervals in milliseconds.
+The initial runs used title for 50 seconds and the two fixtures for 20
+seconds each. Repeat rows are fresh processes. These measurements precede
+the later Kindlit front portrait edit.
+
+| Scene | Base p50 / p95 / p99 | Final p50 / p95 / p99 | Final private working set peak / steady (MiB) | Final private commit peak / steady (MiB) |
+|---|---:|---:|---:|---:|
+| Title | 0.722 / 0.986 / 1.147 | 0.529 / 0.756 / 0.987 | 481 / 465 | 597 / 579 |
+| Duluth | 0.721 / 0.878 / 0.999 | 0.688 / 0.830 / 1.041 | 539 / 526 | 699 / 668 |
+| Duluth repeat | 0.711 / 0.801 / 0.889 | 0.656 / 0.751 / 0.833 | 558 / 527 | 700 / 665 |
+| Battle | 0.719 / 0.951 / 1.453 | 0.670 / 0.755 / 0.856 | 536 / 506 | 716 / 673 |
+| Battle repeat | 0.754 / 1.293 / 1.792 | 0.688 / 0.789 / 0.945 | 538 / 491 | 683 / 632 |
+
+Render preparation medians dropped from 0.201–0.229 ms to 0.121–0.132 ms.
+Battle input system p99 went from 0.743 and 0.957 ms to 0.083 and 0.086 ms.
+Battle CPU averages went from 2.37 and 2.36 to 2.28 and 2.23 busy cores.
+The intermediate build alone gave battle p99 of 1.616 and 1.387 ms.
+Memory stayed in the previous range. The final first updates took 2.26 s
+for title, 1.94 s for field and 2.38 s for battle on the initial runs.
+
+Field p99 moved in both directions. The final house transition took 215
+and 218 ms from the input. The slowest nearby updates took 11.75 and 13.31 ms,
+with 10.04 and 11.63 ms inside playfield rendering. This remains the
+clearest transition cost. Five settled house captures matched the original
+house PNG byte for byte after an initial black window capture. The battle
+captures show moving water and were taken at different animation phases.
