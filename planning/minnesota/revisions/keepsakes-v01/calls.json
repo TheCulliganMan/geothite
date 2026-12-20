@@ -37,30 +37,30 @@
       {
         "when": "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
         "title": "First night",
-        "hello": "Ivy called. You got there safe. I keep switching the hall light on anyway.",
+        "hello": "Ivy called! Glad you made it to Rochester. I left the hall light on.",
         "topics": [
           [
             "Leave it on.",
-            "I will. Look across the river when you get close. Ours is the little square of yellow."
+            "All right! Look for our yellow light across the river."
           ],
           [
             "I'm all right.",
-            "I know. Stay on a bit. I want to hear what it sounds like where you are."
+            "Good! Can you hear the kettle?"
           ]
         ]
       },
       {
         "when": "EVENT_MN_ICE_CAPTIVE_RESCUED",
         "title": "On hold",
-        "hello": "Jo rang. We sat there at either end of the line listening to Ellis eat.",
+        "hello": "Jo just called. Ellis is home for supper!",
         "topics": [
           [
             "What did he have?",
-            "Tomato soup. One hand round the mug, the other holding Jo's."
+            "Tomato soup. He had two bowls!"
           ],
           [
             "Were you crying?",
-            "Onions. Jo was cutting them in Minneapolis. They're awfully strong this year."
+            "Must be those onions Jo's cutting in Minneapolis!"
           ]
         ]
       },
@@ -82,22 +82,22 @@
       {
         "when": "EVENT_MN_MINE_INSTRUMENT_RECOVERED",
         "title": "The quiet end",
-        "hello": "You don't have to tell me about it. Want to hear what I did today?",
+        "hello": "Back from the mine? Want to hear what I did today?",
         "topics": [
           [
             "Tell me everything.",
             "I cut lilacs. Ran out of vases. You'll smell them three houses down."
           ],
           [
-            "Just stay there.",
-            "I'm here. Hear my chair? You used to fall asleep about the third creak."
+            "Can I hear the chair?",
+            "Creak! Creak! Did I put you to sleep?"
           ]
         ]
       },
       {
         "when": "EVENT_MN_SURVEY_RESTORED",
         "title": "The waterline",
-        "hello": "The back step got its feet wet this morning.",
+        "hello": "The river's up to the back step again!",
         "topics": [
           [
             "Get a picture!",
@@ -105,7 +105,7 @@
           ],
           [
             "Is the house safe?",
-            "Plenty of room yet. You can stop being in charge of the whole river now."
+            "It's fine. My boots are soaked, though!"
           ]
         ]
       },
@@ -149,11 +149,11 @@
       {
         "when": "EVENT_MN_HOME_INTRO",
         "title": "Hold still",
-        "hello": "I'm drawing your back. I know the front. It's the leaving part I keep getting wrong.",
+        "hello": "I drew you walking away. How do I get your face in the picture?",
         "topics": [
           [
-            "Give me a wave!",
-            "Oh! Now you're coming home. I'm keeping this one."
+            "I'll turn and wave!",
+            "Got it! Hey, hold still!"
           ],
           [
             "Draw the road too.",
@@ -209,15 +209,15 @@
       {
         "when": "EVENT_MN_SAT_WITH_CROOKIT",
         "title": "Space on the bench",
-        "hello": "Ivy told me about the bench. I drew you and Crookit. So much blank paper.",
+        "hello": "Ivy says you sat with Crookit. I drew you both on the bench.",
         "topics": [
           [
-            "That's the quiet.",
-            "Oh. Then I'm done. Wait till I show you."
+            "That's a big bench!",
+            "Good! Now I can fit myself in the picture."
           ],
           [
             "Draw one more thing.",
-            "A leaf by your boot. Now you can tell how long you sat there."
+            "A leaf on your boot. Wait! Crookit's trying to catch it!"
           ]
         ]
       },
@@ -242,8 +242,8 @@
         "hello": "Ivy described Kettlurk to me. I've drawn it all except the tail.",
         "topics": [
           [
-            "Let it go.",
-            "There. You can still see the water where I rubbed it out."
+            "Leave it out.",
+            "I'll draw a splash where the tail went in!"
           ],
           [
             "Turn the page.",
@@ -258,7 +258,7 @@
         "topics": [
           [
             "Tap tap.",
-            "It worked! Mom, it worked! I can tell them goodnight from here!"
+            "It worked! I can say goodnight from here!"
           ],
           [
             "What does that mean?",
@@ -310,11 +310,11 @@
         "topics": [
           [
             "Looks back.",
-            "Stay still a little longer. Let your partner pick the way for once."
+            "Try waiting a bit. Which way does your pal go?"
           ],
           [
             "Stops too.",
-            "Put that on the first page. In ten years, you'll be glad you did."
+            "Try it again. I bet your pal stops every time!"
           ]
         ]
       },
@@ -369,11 +369,11 @@
       {
         "when": "EVENT_MN_HEADWATERS_REPORT",
         "title": "The signature",
-        "hello": "The field officer sent me a copy. She signed it! That took courage.",
+        "hello": "The field officer signed your report! I just got a copy.",
         "topics": [
           [
-            "Why hesitate?",
-            "That signature says the director lied. That's quite a thing to put in writing."
+            "What's in it?",
+            "Proof that Hale lied about the water level."
           ],
           [
             "Where do I go?",
@@ -385,11 +385,11 @@
         "when": "EVENT_MN_LIGHTHOUSE_SIGNAL",
         "unless": ["EVENT_MN_SURVEY_CHIEF_DEFEATED"],
         "title": "The shelter route",
-        "hello": "At the intake, keep listening when the tapping stops.",
+        "hello": "At the intake, listen for taps between the pump strokes.",
         "topics": [
           [
             "What am I listening for?",
-            "A pump keeps time. A living thing waits to hear what you do next."
+            "The pump ticks at a steady pace. Try tapping twice. Listen for an answer!"
           ],
           [
             "Remind me how to get in.",
@@ -596,11 +596,11 @@
           "EVENT_MN_SLIP_RETURNED"
         ],
         "title": "A folded corner",
-        "hello": "A blue pay slip, you said? Is one corner folded up like a little sail?",
+        "hello": "Is one corner of Reed's blue pay slip folded up?",
         "topics": [
           [
             "Will it prove anything?",
-            "It's what Voss promised him. Show Mina at Union Depot. She can check who got paid."
+            "It shows what Voss promised Reed. Show Mina at Union Depot. She can check the payroll."
           ],
           [
             "What about Reed?",
@@ -750,7 +750,7 @@
           "EVENT_MN_ROLL_NAMES"
         ],
         "title": "Twelve A and B",
-        "hello": "Twelve A. One answer. Twelve B. Another. Two men on one pay envelope.",
+        "hello": "Reed answered to 12A and Iver to 12B. They still got just one pay envelope!",
         "topics": [
           [
             "Did Iver mind being B?",
@@ -765,11 +765,11 @@
       {
         "when": "EVENT_MN_ROLL_NAMES",
         "title": "Names on the air",
-        "hello": "I called Iver's name. Long pause. Then a voice asked me to spell it.",
+        "hello": "I called Iver's name. Someone asked me to spell it.",
         "topics": [
           [
             "Who was it?",
-            "Payroll. I went one letter at a time. I could hear the pencil."
+            "Payroll! I made them read it back to me."
           ],
           [
             "What about Reed?",
@@ -786,7 +786,7 @@
         ],
         "current": true,
         "title": "Find Sera",
-        "hello": "The St. Cloud clerk spotted Sera outside. She saw the lift jam.",
+        "hello": "The clerk spotted Sera outside St. Cloud station. Sera saw the lift jam.",
         "topics": [
           [
             "Where's Sera?",
@@ -801,7 +801,7 @@
       {
         "when": "EVENT_MN_TAPE_AIRED",
         "title": "The second wage",
-        "hello": "A second pay envelope came through for twelve. I walked it over myself.",
+        "hello": "A second pay envelope came for worker twelve! I took it over myself.",
         "topics": [
           [
             "All the way to his door?",
@@ -823,11 +823,11 @@
       {
         "when": "EVENT_MN_REED_WORKER_RELEASED",
         "title": "Brass handle",
-        "hello": "There's an F on the brass handle. I can feel it through my glove.",
+        "hello": "Finn scratched an F on this lamp handle. I can feel it through my glove.",
         "topics": [
           [
-            "For Finn?",
-            "He scratched it in with a nail when we were kids. I said it stood for firefly."
+            "F for Finn?",
+            "That's what he says. I say it's for firefly!"
           ],
           [
             "Does it still work?",
@@ -984,11 +984,11 @@
       {
         "when": "EVENT_MN_SURVEY_RESTORED",
         "title": "Thin walls",
-        "hello": "Almost asleep and there it was. Two taps through the wall.",
+        "hello": "Finn just knocked twice on my wall. I was almost asleep!",
         "topics": [
           [
             "Did you answer?",
-            "Two back, with my heel. Then he started snoring. I lay there grinning."
+            "I tapped twice with my heel. Now he's snoring!"
           ],
           [
             "Tell Finn hello.",
@@ -1014,14 +1014,14 @@
           ],
           [
             "What's a six worth?",
-            "A day's pay. For a while that was the biggest number I could imagine."
+            "A day's pay. We needed every penny."
           ]
         ]
       },
       {
         "when": "EVENT_MN_DEPOT_CLEARED",
         "title": "Both times",
-        "hello": "The depot phoned in both pump times. I hear them in every tick of the clock.",
+        "hello": "The depot called in both pump times. Now I can't sleep. This clock's too loud!",
         "topics": [
           [
             "Who can check them?",
@@ -1043,7 +1043,7 @@
         "topics": [
           [
             "What did you hear?",
-            "Everybody talking at once. And one boot on that bottom step. I'd know that sound anywhere."
+            "The whole crew talking at once. I could even hear a boot hit the bottom step!"
           ],
           [
             "Did you stay?",
