@@ -187,6 +187,11 @@ fn read_bank(assets: &AssetRoot, sprite_id: &str) -> Result<Option<(RgbaImage, b
         && crate::runtime_asset_exists(root.join("front.png"))
     {
         let words = if appearance == "shiny" { shiny } else { normal };
+        if let Some(sheet) =
+            refined_sheet(token, bytes, words.map(super::gbc_color_to_rgb), appearance)?
+        {
+            return Ok(Some((sheet, false)));
+        }
         let source = decode_bank(bytes, count)?;
         let sheet = walk::sheet(token, &source, words.map(super::gbc_color_to_rgb), true);
         return Ok(Some((sheet, true)));
@@ -196,6 +201,11 @@ fn read_bank(assets: &AssetRoot, sprite_id: &str) -> Result<Option<(RgbaImage, b
     let palette_bytes = crate::read_runtime_asset(root.join(&palette_file))
         .with_context(|| format!("read species overworld palette {token}/{palette_file}"))?;
     let palette = decode_palette(&palette_bytes)?;
+    if count == FRAME_COUNT
+        && let Some(sheet) = refined_sheet(token, &bytes, palette, appearance)?
+    {
+        return Ok(Some((sheet, false)));
+    }
     let mut source = decode_bank(&bytes, count)?;
     if count == FRAME_COUNT {
         let original = standard_bank(token)
@@ -208,6 +218,23 @@ fn read_bank(assets: &AssetRoot, sprite_id: &str) -> Result<Option<(RgbaImage, b
         *pixel = Rgba([r, g, b, 255]);
     }
     Ok(Some((source, false)))
+}
+
+fn refined_sheet(
+    token: &str,
+    original: &[u8],
+    palette: Palette,
+    appearance: &str,
+) -> Result<Option<RgbaImage>> {
+    let Some(art) = crystal_assets::minnesota_mini_art::refinement(token, original) else {
+        return Ok(None);
+    };
+    let palette = art.palette_override.map_or(palette, |both| {
+        both[usize::from(appearance == "shiny")].map(super::gbc_color_to_rgb)
+    });
+    let source = decode_bank(art.bank, FRAME_COUNT)?;
+    // The authored three-ink clusters and registration must remain literal.
+    Ok(Some(walk::sheet(token, &source, palette, false)))
 }
 
 fn decode_palette(bytes: &[u8]) -> Result<Palette> {

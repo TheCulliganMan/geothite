@@ -448,6 +448,7 @@ pub mod radio_catalog;
 pub mod radio_host;
 pub mod radio_text_memory;
 pub mod sprite_mask;
+pub mod minnesota_mini_art;
 pub mod tamarack_art;
 pub mod timber_interiors;
 pub mod trainer_portraits;

@@ -48,6 +48,7 @@ impl MediaCatalog {
             );
             let folder = overworld.join("native/gfx/pokemon").join(&token);
             let bank = checked_file(&folder, "overworld.2bpp", entry)?;
+            let refined = crystal_assets::minnesota_mini_art::refinement(&token, &bank);
             let stem = id.to_ascii_lowercase().replace('_', "-");
             for (suffix, file) in [
                 ("normal", "overworld.gbcpal"),
@@ -61,7 +62,14 @@ impl MediaCatalog {
                     output
                         .join("thumbnails")
                         .join(format!("{stem}-{suffix}.png")),
-                    walking_thumbnail(&bank, palette)?,
+                    match refined {
+                        Some(art) => walking_thumbnail(
+                            art.bank,
+                            art.palette_override
+                                .map_or(palette, |both| both[usize::from(suffix == "shiny")]),
+                        )?,
+                        None => walking_thumbnail(&bank, palette)?,
+                    },
                 )?;
             }
             ensure!(
