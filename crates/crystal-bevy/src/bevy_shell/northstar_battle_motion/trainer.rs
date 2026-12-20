@@ -20,7 +20,7 @@ const RELEASE: u8 = 12;
 // forward as the trainer leaves the field under the descending ball.
 pub(in crate::bevy_shell) fn throw_offset(tick: u8) -> i8 {
     const STEPS: [i8; 27] = [
-        0, 0, 1, 2, 3, 5, 6, 6, 6, 6, 5, 4, 3, 4, 6, 9, 13, 18, 23, 28, 33, 38, 43, 48, 54,
+        0, 0, 1, 2, 3, 5, 6, 6, 6, 6, 5, 4, 3, 3, 4, 6, 10, 15, 21, 27, 33, 38, 43, 48, 54,
         59, 64,
     ];
     STEPS.get(usize::from(tick)).copied().unwrap_or(64)
@@ -43,11 +43,13 @@ impl Trainer {
                 2 => BackPose::Fold,
                 3..=4 => BackPose::Cross,
                 5 => BackPose::Windup,
-                6..=9 => BackPose::Load,
-                10 => BackPose::Lift,
+                6..=8 => BackPose::Load,
+                9 => BackPose::Lift,
+                10 => BackPose::Drive,
                 11 => BackPose::Whip,
-                RELEASE..=13 => BackPose::Release,
-                14..=15 => BackPose::Reach,
+                RELEASE => BackPose::Release,
+                13 => BackPose::Reach,
+                14..=15 => BackPose::Sweep,
                 16..=18 => BackPose::Follow,
                 _ => BackPose::Drop,
             };
@@ -119,10 +121,11 @@ pub(in crate::bevy_shell) fn pitch(
     let t = f32::from(age) / f32::from(exit.total_frames() - RELEASE - 1);
     let arc = 4. * t * (1. - t);
     let end = classic_send_out_center(BattleSide::Player);
-    // Track the open fingertips at the top of the trainer's 48-pixel slot.
+    // The bottom rim meets the open fingers at (40, 10) in the 48px portrait.
+    // Freeze that origin on release so the retreat cannot pull the ball back.
     let left = 16. - f32::from(throw_offset(RELEASE));
-    let start = Vec2::new(left + 37., 48.);
-    let center = start.lerp(end, t) + Vec2::new(16., -24.) * arc;
+    let start = Vec2::new(left + 42., 55.);
+    let center = start.lerp(end, t) + Vec2::new(26., -24.) * arc;
     let ball = capture_art::send_out_ball(snapshot, BattleSide::Player);
     let turn = (age / 2) % 4;
     let size = if age < 6 { 8 } else { 6 };
