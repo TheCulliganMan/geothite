@@ -1,7 +1,7 @@
 //! Gym matchup card drawn on the same native canvas as the field transition.
 
 use super::art::Canvas;
-use crate::bevy_shell::{minnesota_badges, northstar_journal_art::glyph};
+use crate::bevy_shell::{minnesota_badges, northstar_journal::glyph};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Gym(u8);
