@@ -106,7 +106,7 @@ pub(super) fn draw(c: &mut Canvas, gym: Gym, frame: u16) {
                 }
                 c.line(x - 28, y - 32, x - 28, y - 24, WHITE);
             }
-            for v in 0..24 {
+            for v in 0i32..24 {
                 let r = if forge { 12 + (v - 13).abs() } else { 15 + v };
                 c.span(x - r, y + 5 + v, 2 * r, INK);
                 c.span(x - r, y + 5 + v, r + 5, if v < 3 { lit } else { dark });
