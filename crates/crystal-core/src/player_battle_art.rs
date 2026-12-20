@@ -45,37 +45,31 @@ type Point = (i16, i16);
 struct Stance {
     body: Point,
     head: Point,
-    patch: Point,
     ball: Option<(usize, usize)>,
 }
 
 impl BackPose {
     fn stance(self) -> Stance {
         // Keep the head over the waist at rest. The shoulder leads
-        // the forward shift after release. Patch and ball are top lefts.
-        let (body, head, patch, ball) = match self {
-            Self::Ready | Self::Blink => ((0, 0), (-3, 1), (23, 32), Some((37, 22))),
-            Self::Breathe => ((0, 1), (-3, 1), (23, 33), Some((37, 23))),
-            Self::Set => ((0, 1), (-3, 2), (22, 33), Some((36, 23))),
-            Self::Fold => ((0, 2), (-3, 3), (21, 33), Some((28, 24))),
-            Self::Cross => ((-1, 2), (-3, 3), (21, 30), Some((16, 22))),
-            Self::Windup => ((-2, 1), (-2, 2), (16, 26), Some((4, 14))),
-            Self::Load => ((-2, 1), (-2, 1), (15, 25), Some((2, 9))),
-            Self::Lift => ((-1, 0), (-2, 1), (17, 25), Some((7, 7))),
-            Self::Drive => ((0, 0), (-2, 1), (19, 25), Some((16, 7))),
-            Self::Whip => ((0, 0), (-1, 1), (21, 25), Some((30, 7))),
-            Self::Release => ((1, 0), (1, 2), (23, 25), None),
-            Self::Reach => ((2, 1), (2, 3), (22, 27), None),
-            Self::Sweep => ((2, 1), (2, 3), (23, 28), None),
-            Self::Follow => ((2, 1), (1, 2), (23, 30), None),
-            Self::Drop => ((1, 0), (-2, 1), (23, 32), None),
+        // the forward shift after release. The ball uses its top left.
+        let (body, head, ball) = match self {
+            Self::Ready | Self::Blink => ((0, 0), (-3, 1), Some((37, 22))),
+            Self::Breathe => ((0, 1), (-3, 1), Some((37, 23))),
+            Self::Set => ((0, 1), (-3, 2), Some((36, 23))),
+            Self::Fold => ((0, 2), (-3, 3), Some((28, 24))),
+            Self::Cross => ((-1, 2), (-3, 3), Some((16, 22))),
+            Self::Windup => ((-2, 1), (-2, 2), Some((4, 14))),
+            Self::Load => ((-2, 1), (-2, 1), Some((2, 9))),
+            Self::Lift => ((-1, 0), (-2, 1), Some((7, 7))),
+            Self::Drive => ((0, 0), (-2, 1), Some((16, 7))),
+            Self::Whip => ((0, 0), (-1, 1), Some((30, 7))),
+            Self::Release => ((1, 0), (1, 2), None),
+            Self::Reach => ((2, 1), (2, 3), None),
+            Self::Sweep => ((2, 1), (2, 3), None),
+            Self::Follow => ((2, 1), (1, 2), None),
+            Self::Drop => ((1, 0), (-2, 1), None),
         };
-        Stance {
-            body,
-            head,
-            patch,
-            ball,
-        }
+        Stance { body, head, ball }
     }
 
     pub(super) fn grip(self) -> Option<(usize, usize)> {
@@ -181,15 +175,11 @@ impl Canvas<48, 48> {
         let vest = look.jacket == 2;
         if vest {
             art.origin = (stance.body.0 + 13, stance.body.1 + 29);
-            art.patch(look.emblem);
+            art.paint(0, 0, BackArt::patch(look.emblem));
         }
         art.bare_arm = vest;
-        art.arm(pose, stance.patch);
+        art.arm(pose, look.emblem);
         art.bare_arm = false;
-        if !vest {
-            art.origin = stance.patch;
-            art.patch(look.emblem);
-        }
         if let Some((x, y)) = stance.ball {
             art.origin = (x as i16, y as i16);
             art.grip();
@@ -207,6 +197,16 @@ impl BackArt<'_> {
     // Off-screen scarf ends, elbows and coat hems are clipped at the
     // portrait boundary. Keep the original pixels throughout the throw.
     fn paint(&mut self, x: i16, y: i16, rows: &[&str]) {
+        self.paint_with(x, y, rows, |_, _, ink| ink);
+    }
+
+    fn paint_with(
+        &mut self,
+        x: i16,
+        y: i16,
+        rows: &[&str],
+        color: impl Fn(usize, usize, u8) -> u8,
+    ) {
         let left = self.origin.0 + x;
         let top = self.origin.1 + y;
         for (dy, row) in rows.iter().enumerate() {
@@ -228,13 +228,60 @@ impl BackArt<'_> {
                         _ => ink,
                     }
                 } else {
-                    ink
+                    color(dx, dy, ink)
                 };
             }
         }
     }
 
-    fn arm(&mut self, pose: BackPose, patch: Point) {
+    // Sample the embroidery in the sleeve's own coordinates. The first row
+    // follows the shoulder seam. The cloth rolls out of sight during the load
+    // and is mostly covered by the crossing forearm during the drive.
+    fn sleeve(&mut self, pose: BackPose, emblem: u8, x: i16, y: i16, cloth: &[&str]) {
+        let patch = Self::patch(emblem);
+        if self.bare_arm || patch.is_empty() {
+            return self.paint(x, y, cloth);
+        }
+        use BackPose::*;
+        let full: &[usize] = &[0, 1, 2, 3, 4, 5, 6];
+        let narrow: &[usize] = &[0, 2, 3, 4, 6];
+        let reversed: &[usize] = &[6, 5, 4, 3, 2, 1, 0];
+        let rolled: &[usize] = &[0, 2, 3, 5];
+        let (left, top, across, down): (usize, usize, &[usize], &[usize]) = match pose {
+            Ready | Breathe | Blink | Set => (1, 2, full, full),
+            Fold => (1, 2, narrow, full),
+            Cross => (8, 2, narrow, narrow),
+            Windup => (13, 2, reversed, narrow),
+            Load => (14, 4, reversed, rolled),
+            Lift => (10, 6, reversed, rolled),
+            Drive => (4, 8, narrow, &[3, 4]),
+            Whip => (3, 9, narrow, &[5, 3, 2, 1]),
+            Release => (2, 14, full, &[6, 4, 3, 2, 0]),
+            Reach => (2, 16, full, &[6, 4, 3, 2, 0]),
+            Sweep => (3, 8, full, reversed),
+            Follow => (3, 1, full, reversed),
+            Drop => (2, 1, full, reversed),
+        };
+        let upright = matches!(pose, Ready | Breathe | Blink | Set | Fold | Cross);
+        // Only the lit sleeve fabric receives thread. Outline, shadow seam,
+        // cuff and any subsequent forearm or hand layers retain their own ink.
+        self.paint_with(x, y, cloth, |dx, dy, ink| {
+            if !matches!(ink, b'c' | b'v') || dx < left || dy < top {
+                return ink;
+            }
+            let (Some(&u), Some(&v)) = (across.get(dx - left), down.get(dy - top)) else {
+                return ink;
+            };
+            let (i, j) = if upright { (u, v) } else { (v, u) };
+            patch.get(j)
+                .and_then(|line| line.as_bytes().get(i))
+                .copied()
+                .filter(|&thread| thread != b'.')
+                .unwrap_or(ink)
+        });
+    }
+
+    fn arm(&mut self, pose: BackPose, emblem: u8) {
         self.origin = (0, 0);
         match pose {
             BackPose::Ready
@@ -242,8 +289,15 @@ impl BackArt<'_> {
             | BackPose::Blink
             | BackPose::Set
             | BackPose::Fold => {
-                self.origin = patch;
-                self.paint(
+                self.origin = match pose {
+                    BackPose::Breathe => (23, 33),
+                    BackPose::Set => (22, 33),
+                    BackPose::Fold => (21, 33),
+                    _ => (23, 32),
+                };
+                self.sleeve(
+                    pose,
+                    emblem,
                     -1,
                     -3,
                     &[
@@ -311,7 +365,9 @@ impl BackArt<'_> {
                     );
                 }
             }
-            BackPose::Cross => self.paint(
+            BackPose::Cross => self.sleeve(
+                pose,
+                emblem,
                 15,
                 27,
                 &[
@@ -333,45 +389,51 @@ impl BackArt<'_> {
                     ".....####",
                 ],
             ),
-            BackPose::Windup => self.paint(
-    3,
-    24,
-    &[
-        "#atmmnn#......#####",
-        "#ttaaaa#....##vvvcc##",
-        "#avvcca#..##vvccccccc#",
-        "#vccccC###vcccccccccc#",
-        "#vccccC#ccccccccccccc#",
-        ".#vccccCccccccccccccC#",
-        ".#vccccccccccccccccCC#",
-        "..#ccccccccCccccccCC#",
-        "..#ccccccCCCCCcccCC#",
-        "...#ccccCCCCCCCCC##",
-        "....#CCCCCC######",
-        ".....######",
-    ],
-),
-            BackPose::Load => self.paint(
-    1,
-    19,
-    &[
-        "#ttmmnn#",
-        "#ataaaa#",
-        "#avvccA#.......#####",
-        "#vccccC#.....##vvvcc##",
-        "#vccccC#...##vcccccccc#",
-        ".#vcccC#..#vcccccccccc#",
-        ".#vcccc###vccccccccccc#",
-        "..#vcccCcccccccccccccC#",
-        "..#vccccccccccccccccCC#",
-        "...#cccccccccccCcccCC#",
-        "...#cccccccCCCCCCCC##",
-        "....#ccCCCCCCCC####",
-        ".....#CCCC#####",
-        "......####",
-    ],
-),
-            BackPose::Lift => self.paint(
+            BackPose::Windup => self.sleeve(
+                pose,
+                emblem,
+                3,
+                24,
+                &[
+                    "#atmmnn#......#####",
+                    "#ttaaaa#....##vvvcc##",
+                    "#avvcca#..##vvccccccc#",
+                    "#vccccC###vcccccccccc#",
+                    "#vccccC#ccccccccccccc#",
+                    ".#vccccCccccccccccccC#",
+                    ".#vccccccccccccccccCC#",
+                    "..#ccccccccCccccccCC#",
+                    "..#ccccccCCCCCcccCC#",
+                    "...#ccccCCCCCCCCC##",
+                    "....#CCCCCC######",
+                    ".....######",
+                ],
+            ),
+            BackPose::Load => self.sleeve(
+                pose,
+                emblem,
+                1,
+                19,
+                &[
+                    "#ttmmnn#",
+                    "#ataaaa#",
+                    "#avvccA#.......#####",
+                    "#vccccC#.....##vvvcc##",
+                    "#vccccC#...##vcccccccc#",
+                    ".#vcccC#..#vcccccccccc#",
+                    ".#vcccc###vccccccccccc#",
+                    "..#vcccCcccccccccccccC#",
+                    "..#vccccccccccccccccCC#",
+                    "...#cccccccccccCcccCC#",
+                    "...#cccccccCCCCCCCC##",
+                    "....#ccCCCCCCCC####",
+                    ".....#CCCC#####",
+                    "......####",
+                ],
+            ),
+            BackPose::Lift => self.sleeve(
+                pose,
+                emblem,
                 6,
                 17,
                 &[
@@ -393,7 +455,9 @@ impl BackArt<'_> {
                     "..........######",
                 ],
             ),
-            BackPose::Drive => self.paint(
+            BackPose::Drive => self.sleeve(
+                pose,
+                emblem,
                 15,
                 17,
                 &[
@@ -416,7 +480,9 @@ impl BackArt<'_> {
                     ".....####",
                 ],
             ),
-            BackPose::Whip => self.paint(
+            BackPose::Whip => self.sleeve(
+                pose,
+                emblem,
                 19,
                 17,
                 &[
@@ -439,7 +505,9 @@ impl BackArt<'_> {
                     "...####",
                 ],
             ),
-            BackPose::Release => self.paint(
+            BackPose::Release => self.sleeve(
+                pose,
+                emblem,
                 21,
                 10,
                 &[
@@ -467,7 +535,9 @@ impl BackArt<'_> {
                     "..####",
                 ],
             ),
-            BackPose::Reach => self.paint(
+            BackPose::Reach => self.sleeve(
+                pose,
+                emblem,
                 21,
                 12,
                 &[
@@ -499,7 +569,9 @@ impl BackArt<'_> {
                     "..###",
                 ],
             ),
-            BackPose::Sweep => self.paint(
+            BackPose::Sweep => self.sleeve(
+                pose,
+                emblem,
                 21,
                 20,
                 &[
@@ -522,7 +594,9 @@ impl BackArt<'_> {
                     "...###",
                 ],
             ),
-            BackPose::Follow => self.paint(
+            BackPose::Follow => self.sleeve(
+                pose,
+                emblem,
                 22,
                 27,
                 &[
@@ -540,7 +614,9 @@ impl BackArt<'_> {
                     "..####",
                 ],
             ),
-            BackPose::Drop => self.paint(
+            BackPose::Drop => self.sleeve(
+                pose,
+                emblem,
                 21,
                 30,
                 &[
@@ -946,14 +1022,14 @@ impl BackArt<'_> {
         }
     }
 
-    fn patch(&mut self, style: u8) {
+    fn patch(style: u8) -> &'static [&'static str] {
         match style {
-            0 => self.paint(0, 0, &["...g", "..gwg", "ggwwwgg", ".gwwwg", "..gwg", ".g...g"]),
-            1 => self.paint(0, 1, &[".ff.ff", "fpffpff", "fwwffpf", ".fffff", "..fff", "...f"]),
-            2 => self.paint(1, 1, &["..w", ".wwq", "wwwwq", ".wwq", "wwwwq", "..q"]),
-            3 => self.paint(0, 1, &["..www", ".ww", "ww", "ww", ".ww..q", "..wwq"]),
-            4 => self.paint(0, 1, &["...wwg", "..wwg", ".wwg", "ggwwwgg", "...wg", "..wg", ".g"]),
-            _ => (),
+            0 => &["...g", "..gwg", "ggwwwgg", ".gwwwg", "..gwg", ".g...g"],
+            1 => &["", ".ff.ff", "fpffpff", "fwwffpf", ".fffff", "..fff", "...f"],
+            2 => &["", "...w", "..wwq", ".wwwwq", ".wwwwq", "..wwq", "...q"],
+            3 => &["", "..www", ".ww", "ww", "ww", ".ww..q", "..wwq"],
+            4 => &["", "...wwg", "..wwg", ".wwg", "ggwwwgg", "...wg", "..wg", ".g"],
+            _ => &[],
         }
     }
 
