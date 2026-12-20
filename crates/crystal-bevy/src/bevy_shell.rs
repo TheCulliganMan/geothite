@@ -6107,7 +6107,6 @@ struct PlayerSpriteFrames {
     directional_frames: Vec<(Handle<Image>, Handle<Image>)>,
     standing: Handle<Image>,
     walking: Option<Handle<Image>>,
-    alternate_walking: Option<Handle<Image>>,
     strides: Option<player_field::VerticalStrides>,
     mirror_walking: bool,
 }

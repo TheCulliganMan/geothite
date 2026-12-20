@@ -190,7 +190,7 @@ impl Range {
                     continue;
                 }
                 let src_x = if east && !glance { 15 - col } else { col };
-                let pixel = art.get_pixel(src_x as u32, (frame * 16 + row) as u32);
+                let pixel = art.get_pixel(src_x as u32, (frame * 16 + row as usize) as u32);
                 if pixel[3] == 0 {
                     continue;
                 }
