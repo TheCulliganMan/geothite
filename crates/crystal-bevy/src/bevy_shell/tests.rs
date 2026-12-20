@@ -87,6 +87,8 @@ mod minnesota_store_dialogue;
 mod move_learning_evolution;
 #[path = "tests/move_learning_exit.rs"]
 mod move_learning_exit;
+#[path = "tests/northstar_evolution_scene.rs"]
+mod northstar_evolution_scene;
 #[path = "tests/native_city_ports.rs"]
 mod native_city_ports;
 #[path = "tests/northstar_dex.rs"]

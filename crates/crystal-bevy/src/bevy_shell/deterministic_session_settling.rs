@@ -357,6 +357,9 @@ fn visible_pc_printer_status(runtime_shell: &BevyRuntimeShell) -> bool {
 }
 
 fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if runtime_shell.visible_evolution.is_some() {
+        return Ok(());
+    }
     if safari_visible::press(runtime_shell, GameButton::A)? { return Ok(()); }
     if keepsakes_tactics::close_field(runtime_shell) {
         return Ok(());
@@ -543,6 +546,9 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
         }
         let staged_scenes_aligned =
             runtime_shell.battle_message_scenes.len() == runtime_shell.battle_messages.len();
+        if northstar_evolution::begin(runtime_shell, true)? {
+            return Ok(());
+        }
         runtime_shell.battle_retained_text = visible_battle_message_lines(runtime_shell, runtime_shell.battle_messages.front().unwrap());
         let dismissed_battle_message = runtime_shell.battle_messages.pop_front();
         runtime_shell.battle_text_reveal = None;
@@ -1099,7 +1105,11 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     {
         queue_visible_shell_sound_effect(runtime_shell, "SFX_READ_TEXT_2")?;
     }
+    if northstar_evolution::begin(runtime_shell, false)? {
+        return Ok(());
+    }
     if let Some(cancellation) = runtime_shell.field_evolution_cancellation.as_mut()
+        && !cancellation.accepted
         && runtime_shell.field_notice.as_deref() == Some(cancellation.trigger_message.as_str())
     {
         cancellation.accepted = true;
@@ -1936,6 +1946,9 @@ fn press_visible_pokedex_a_button(runtime_shell: &mut BevyRuntimeShell) -> Resul
 }
 
 fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if runtime_shell.visible_evolution.is_some() {
+        return northstar_evolution::advance(runtime_shell, 0, true);
+    }
     if safari_visible::press(runtime_shell, GameButton::B)? { return Ok(()); }
     if keepsakes_tactics::close_field(runtime_shell) {
         return Ok(());
@@ -5594,6 +5607,9 @@ fn visible_quick_save_blockers(
         .collect::<Vec<_>>();
     if has_visible_save_blocking_script_work(snapshot) {
         blockers.push("auto_script");
+    }
+    if northstar_evolution::blocks_save(runtime_shell) {
+        blockers.push("evolution");
     }
     if runtime_shell.intro_screen.is_some() {
         blockers.push("intro");

@@ -407,6 +407,15 @@ fn apply_keyboard_input(
     // Modal profile editing blocks gameplay input, while the presentation clock
     // keeps input release, browser observation, and real-time clock updates live.
     if customization_is_open() || save_manager_is_open() { return; }
+    if runtime_shell.visible_evolution.is_some() {
+        if let Err(error) = northstar_evolution::advance(
+            &mut runtime_shell, elapsed_input_ticks, keys.just_pressed(KeyCode::KeyX),
+        ) {
+            record_visible_runtime_error(&mut runtime_shell, &error);
+            runtime_shell.last_error = Some(format!("{error:#}"));
+        }
+        return;
+    }
     if runtime_shell.casino.is_some() || outings::active(&runtime_shell) {
         // The modal handler consumes this frame's ticks after sampling the
         // flippers. A drain must not turn a tap into a launch or cash-out.

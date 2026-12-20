@@ -2934,6 +2934,7 @@ fn queue_visible_current_music(runtime_shell: &mut BevyRuntimeShell) -> Result<(
         || runtime_shell.visible_magnet_train.is_some()
         || runtime_shell.visible_unown_words.is_some()
         || runtime_shell.visible_diploma.is_some()
+        || runtime_shell.visible_evolution.is_some()
         || runtime_shell.visible_egg_hatch.is_some()
         || runtime_shell.pending_egg_hatch_nickname.is_some()
         || runtime_shell.heal_music_active
@@ -3066,7 +3067,8 @@ fn visible_non_overworld_screen_active(runtime_shell: &BevyRuntimeShell) -> bool
 }
 
 fn sync_runtime_battle_music(mut runtime_shell: ResMut<BevyRuntimeShell>) {
-    if visible_non_overworld_screen_active(&runtime_shell)
+    if runtime_shell.visible_evolution.is_some()
+        || visible_non_overworld_screen_active(&runtime_shell)
         || (runtime_shell.battle_message_scene.is_some()
             && matches!(
                 runtime_shell.active_music.as_deref(),
@@ -3985,6 +3987,7 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
     runtime_shell.visible_frontpic_animation.hash(&mut hasher);
     runtime_shell.visible_fishing_animation.hash(&mut hasher);
     runtime_shell.visible_egg_hatch.hash(&mut hasher);
+    runtime_shell.visible_evolution.hash(&mut hasher);
     runtime_shell.visible_blackout_phase.hash(&mut hasher);
     runtime_shell.pending_poison_blackout.hash(&mut hasher);
     runtime_shell.poison_blackout_recovery.hash(&mut hasher);
@@ -5850,6 +5853,7 @@ fn reset_visible_battle_presentation(runtime_shell: &mut BevyRuntimeShell) {
     runtime_shell.battle_evolution_cries.clear();
     runtime_shell.battle_evolution_cancellations.clear();
     runtime_shell.field_evolution_cancellation = None;
+    runtime_shell.visible_evolution = None;
     runtime_shell.battle_sounds_after_messages.clear();
     runtime_shell.battle_message_scenes.clear();
     runtime_shell.battle_entry_messages_remaining = 0;

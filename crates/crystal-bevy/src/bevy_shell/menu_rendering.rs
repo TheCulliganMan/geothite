@@ -5666,7 +5666,13 @@ fn render_playfield(
     // layer when the world itself is unchanged.
     let stale_healing_effects=runtime_shell.visible_heal_machine.is_none()
         &&healing_effects.iter().next().is_some();
-    let dialog_only_update = sign_reconciled && !stale_healing_effects && rendered.title_active == false
+    let evolution_canvas = runtime_shell.visible_evolution.as_ref().map(northstar_evolution::Scene::visual_phase);
+    if evolution_canvas.is_some() && evolution_canvas == rendered.evolution_canvas {
+        return;
+    }
+    let dialog_only_update = evolution_canvas.is_none()
+        && rendered.evolution_canvas.is_none()
+        && sign_reconciled && !stale_healing_effects && rendered.title_active == false
         // Capture notices belong to the Safari canvas above the field dialog.
         // Its retained command box must be rebuilt when that notice changes.
         && snapshot.safari_prompt.is_none()
@@ -5844,7 +5850,9 @@ fn render_playfield(
     // changing any pixels in the overworld. Retain the existing map, player,
     // and object entities in that case; rebuilding them here was the other
     // major source of frame stalls after the tile layer was composited.
-    let world_only_update = sign_reconciled && !stale_healing_effects && !rendered.title_active
+    let world_only_update = rendered.evolution_canvas.is_none()
+        && runtime_shell.visible_evolution.is_none()
+        && sign_reconciled && !stale_healing_effects && !rendered.title_active
         && !safari_surface_owned
         && battle_commands.iter().next().is_none()
         && visual_world_mode_unchanged
@@ -6074,6 +6082,17 @@ fn render_playfield(
             queue_existing_entity_despawn(&mut commands, &mut queued_despawns, entity);
         }
     }
+    if runtime_shell.visible_evolution.is_some() {
+        if let Err(error) = northstar_evolution::render(
+            &mut commands, &runtime_shell, &mut tileset_art, &mut images,
+        ) {
+            record_visible_render_error(&mut commands, &mut runtime_shell, error);
+        }
+        rendered.dialog_key = None;
+        rendered.evolution_canvas = evolution_canvas;
+        return;
+    }
+    rendered.evolution_canvas = None;
     if battle_canvas_active && retained_fixed_battle_canvas.is_none() {
         let mut canvas = Sprite {
             custom_size: Some(Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT)),

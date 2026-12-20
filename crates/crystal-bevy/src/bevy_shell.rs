@@ -48,6 +48,8 @@ mod northstar_dex_area;
 mod northstar_dex_art;
 mod northstar_dex_matchups;
 mod northstar_directions;
+mod northstar_evolution;
+mod northstar_evolution_cue;
 mod northstar_field;
 mod northstar_field_audio;
 mod northstar_gear;
@@ -884,6 +886,7 @@ impl VisibleShellController {
     /// # Errors
     /// Returns checkpoint encoding, native validation or filesystem errors.
     pub fn save(&mut self, path: impl AsRef<Path>) -> Result<()> {
+        anyhow::ensure!(!northstar_evolution::blocks_save(&self.shell), "finish the evolution before saving");
         field_dialogue_resume::save(&mut self.shell, path.as_ref())
     }
 
@@ -893,7 +896,8 @@ impl VisibleShellController {
     /// Explicit production SAVE remains unchanged.
     pub fn autosave(&mut self, path: impl AsRef<Path>) -> Result<bool> {
         let snapshot = self.snapshot()?;
-        if snapshot.phase != RuntimeShellPhase::Overworld
+        if northstar_evolution::blocks_save(&self.shell)
+            || snapshot.phase != RuntimeShellPhase::Overworld
             || snapshot.battle.is_some()
             || snapshot.ui.menu.is_some()
             || snapshot.ui.text_window_open
@@ -919,6 +923,10 @@ impl VisibleShellController {
             return Ok(());
         }
         let mut buttons: Vec<_> = buttons.into_iter().collect();
+        if self.shell.visible_evolution.is_some() {
+            northstar_evolution::advance(&mut self.shell, 1, buttons.contains(&GameButton::B))?;
+            return Ok(());
+        }
         if !buttons.is_empty()
             && let Some(replays) = self.shell.text_battle_replays.as_mut()
         {
@@ -1549,6 +1557,7 @@ struct BevyRuntimeShell {
     battle_evolution_cries: VecDeque<(String, String)>,
     battle_evolution_cancellations: VecDeque<VisibleEvolutionCancellation>,
     field_evolution_cancellation: Option<VisibleEvolutionCancellation>,
+    visible_evolution: Option<northstar_evolution::Scene>,
     battle_sounds_after_messages: VecDeque<(String, String)>,
     battle_entry_messages_remaining: usize,
     battle_trainer_result: Option<(String, u8)>,
@@ -5158,6 +5167,7 @@ struct RenderedViewport {
     /// on those bookkeeping-only frames.
     dialog_key: Option<u64>,
     shell_render_key: Option<u64>,
+    evolution_canvas: Option<u8>,
     snapshot_revision: Option<u64>,
     title_active: bool,
     /// Direction used to construct the currently retained player frames.
@@ -9828,6 +9838,7 @@ fn initialize_bevy_runtime_shell(
         battle_evolution_cries: VecDeque::new(),
         battle_evolution_cancellations: VecDeque::new(),
         field_evolution_cancellation: None,
+        visible_evolution: None,
         battle_sounds_after_messages: VecDeque::new(),
         battle_entry_messages_remaining: 0,
         battle_trainer_result: None,
