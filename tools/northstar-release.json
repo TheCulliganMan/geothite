@@ -1,18 +1,18 @@
 {
-  "version": 2026121803,
+  "version": 2026122001,
   "edition": "minnesota-headwaters-v01",
   "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
   "hosted": "600859633945d5a621d46ada30f6f5d1e75d579b1c8defb020d0b838ba0882d0",
   "content": "af9706d942b7d7c281abf8b14fdb8d34862c7cdc00f8f79821badd96faf36489",
-  "previousVersion": 2026121801,
+  "previousVersion": 2026121803,
   "desktop": {
-    "version": 2026121804,
+    "version": 2026122002,
     "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
     "checksums": "6a894bded65aa594c68ab4f15cde7320d5253dec43c7acd9560156d55bad1026",
-    "previousVersion": 2026121802,
-    "previousWindowsClient": "c3e25cdb88340fed0a08dcddb0281a3b621fb9e153561e19742caa01189d383d",
+    "previousVersion": 2026121804,
+    "previousWindowsClient": "97d1b1967a9f5aeb5ecf53212a85bd69d7f1cb3e8249301e8d1b21ab33288bf6",
     "previousPack": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
-    "previousRelease": "northstar-rally-2d-2026121802-b036ac26",
-    "previousChecksums": "4cb92681bf16ecf5d4a2a2de11b43061d1c814fd01021836f8011d3ffd2c169c"
+    "previousRelease": "northstar-flurry-2d-2026121804-0f6f53c7",
+    "previousChecksums": "6a894bded65aa594c68ab4f15cde7320d5253dec43c7acd9560156d55bad1026"
   }
 }
