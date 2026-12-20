@@ -980,18 +980,20 @@ fn sync_fullscreen_world_layout(
     if field_panel_active {
         world_transform = modal_transform;
     }
+    // Unchanged roots should not trigger propagation through their sprite trees.
     for (mut transform, mut visibility, world, modal) in &mut roots {
-        *transform = if modal.is_some() {
+        transform.set_if_neq(if modal.is_some() {
             modal_transform
         } else if world.is_some() {
             world_transform
         } else {
             dialog_transform
-        };
-        *visibility = if modal.is_some() == modal_active || (world.is_some() && field_panel_active) {
+        });
+        let visible = modal.is_some() == modal_active || (world.is_some() && field_panel_active);
+        visibility.set_if_neq(if visible {
             Visibility::Inherited
         } else {
             Visibility::Hidden
-        };
+        });
     }
 }

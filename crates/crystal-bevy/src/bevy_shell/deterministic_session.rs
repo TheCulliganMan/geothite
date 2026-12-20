@@ -4613,11 +4613,17 @@ fn apply_visible_runtime_controls(
         runtime_shell.ui_held_direction = None;
         runtime_shell.ui_direction_repeat_ticks = 0;
     }
-    if plain_input && has_visible_shell_direction_action(runtime_shell) {
-        let direction_order = [
-            (KeyCode::ArrowUp, GameButton::Up), (KeyCode::ArrowDown, GameButton::Down),
-            (KeyCode::ArrowLeft, GameButton::Left), (KeyCode::ArrowRight, GameButton::Right),
-        ];
+    let direction_order = [
+        (KeyCode::ArrowUp, GameButton::Up),
+        (KeyCode::ArrowDown, GameButton::Down),
+        (KeyCode::ArrowLeft, GameButton::Left),
+        (KeyCode::ArrowRight, GameButton::Right),
+    ];
+    // Ownership requires a fresh snapshot only when a direction needs routing.
+    if plain_input
+        && direction_order.iter().any(|(key, _)| keys.pressed(*key))
+        && has_visible_shell_direction_action(runtime_shell)
+    {
         let held_directions = direction_order.into_iter()
             .filter_map(|(key, direction)| keys.pressed(key).then_some((key, direction)))
             .collect::<Vec<_>>();
@@ -4651,9 +4657,6 @@ fn apply_visible_runtime_controls(
             runtime_shell.ui_held_direction = Some(direction);
             runtime_shell.ui_direction_repeat_ticks =
                 visible_ui_initial_repeat_ticks(runtime_shell);
-        } else {
-            runtime_shell.ui_held_direction = None;
-            runtime_shell.ui_direction_repeat_ticks = 0;
         }
     } else {
         runtime_shell.ui_held_direction = None;
