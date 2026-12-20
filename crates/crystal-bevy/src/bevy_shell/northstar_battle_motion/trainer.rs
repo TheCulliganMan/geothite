@@ -20,8 +20,8 @@ const RELEASE: u8 = 12;
 // forward as the trainer leaves the field under the descending ball.
 pub(in crate::bevy_shell) fn throw_offset(tick: u8) -> i8 {
     const STEPS: [i8; 27] = [
-        0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 21, 24, 27, 31, 35, 39, 43, 47, 51,
-        56, 61, 64,
+        0, 0, 1, 2, 3, 5, 6, 6, 6, 6, 5, 4, 3, 4, 6, 9, 13, 18, 23, 28, 33, 38, 43, 48, 54,
+        59, 64,
     ];
     STEPS.get(usize::from(tick)).copied().unwrap_or(64)
 }
@@ -46,9 +46,9 @@ impl Trainer {
                 6..=9 => BackPose::Load,
                 10 => BackPose::Lift,
                 11 => BackPose::Whip,
-                RELEASE => BackPose::Release,
-                13..=14 => BackPose::Reach,
-                15..=17 => BackPose::Follow,
+                RELEASE..=13 => BackPose::Release,
+                14..=15 => BackPose::Reach,
+                16..=18 => BackPose::Follow,
                 _ => BackPose::Drop,
             };
         }
@@ -119,10 +119,10 @@ pub(in crate::bevy_shell) fn pitch(
     let t = f32::from(age) / f32::from(exit.total_frames() - RELEASE - 1);
     let arc = 4. * t * (1. - t);
     let end = classic_send_out_center(BattleSide::Player);
-    // Track the open fingertips just above the trainer's 48-pixel slot.
+    // Track the open fingertips at the top of the trainer's 48-pixel slot.
     let left = 16. - f32::from(throw_offset(RELEASE));
-    let start = Vec2::new(left + 38., 46.);
-    let center = start.lerp(end, t) + Vec2::new(5., -22.) * arc;
+    let start = Vec2::new(left + 37., 48.);
+    let center = start.lerp(end, t) + Vec2::new(16., -24.) * arc;
     let ball = capture_art::send_out_ball(snapshot, BattleSide::Player);
     let turn = (age / 2) % 4;
     let size = if age < 6 { 8 } else { 6 };
@@ -136,6 +136,17 @@ pub(in crate::bevy_shell) fn pitch(
             _ => capture_art::Shell::Closed,
         };
         let pixels = image::RgbaImage::from_fn(size, size, |x, y| {
+            // Keep a continuous one-pixel rim as the enamel rotates. Sampling
+            // the 16px outline directly loses alternate edges at this scale.
+            let dx = x.min(size - 1 - x);
+            let dy = y.min(size - 1 - y);
+            let bevel = size / 2 - 2;
+            if dx + dy < bevel {
+                return image::Rgba([0; 4]);
+            }
+            if dx.min(dy) == 0 || dx + dy == bevel {
+                return image::Rgba(ball_art::shell_pixel(ball, 5, 0));
+            }
             let sample = |v: u32| ((v * 16 + 8) / size) as i32 - 8;
             image::Rgba(shell.pixel(ball, sample(x), sample(y)))
         });
