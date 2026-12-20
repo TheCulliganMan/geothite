@@ -69,6 +69,33 @@ impl Canvas {
     }
 }
 
+pub(super) fn paint_gym(
+    width: i32,
+    height: i32,
+    gym: super::gym_vs::Gym,
+    matchup: &super::gym_vs::Matchup,
+    entry: u16,
+    reveal: f32,
+    still: bool,
+) -> Vec<u8> {
+    let mut canvas = Canvas {
+        width,
+        height,
+        pixels: vec![[0; 4]; (width * height) as usize],
+    };
+    super::gym_vs::draw(&mut canvas, gym, matchup);
+    if still || entry < super::GYM_ENTRY_FRAMES {
+        let alpha = (f32::from(entry) / f32::from(super::GYM_ENTRY_FRAMES))
+            * if still { 1.0 - reveal } else { 1.0 };
+        for pixel in &mut canvas.pixels {
+            pixel[3] = (255.0 * alpha.clamp(0.0, 1.0)) as u8;
+        }
+    } else if reveal > 0.0 {
+        open(&mut canvas, (width / 2, height / 2), reveal);
+    }
+    canvas.pixels.into_flattened()
+}
+
 pub(super) fn paint(
     width: i32,
     height: i32,
