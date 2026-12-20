@@ -763,5 +763,111 @@
   "MnR20C01R01": {
     "MN_R20_T07AfterVisit0Text": ["5cb16b2736d1c7a9dffb1a694053a4556b0649366345b037f07e8ee0f4a212e3", [["Come back at dusk."], ["GLOAMOWL wakes up", "when the grass"], ["starts to rustle."]]],
     "MN_R20_T07ReturnText": ["e868ad19e8e7cae02a6aff69f45ffe2d044f844a58c849640f7d04890bdadc19", [["Want to hear", "GLOAMOWL?"], ["Try coming back", "at dusk!"]]]
+  },
+  "MnRainyRiverIcefields": {
+    "MN_ICE_BOARDER_NILSReturnText": ["0b6efe3069d8d1ca557eee3ed83e643d106dbe4405bda7a1b3fdcc28da09fd11", [["NILS: My partner", "drags my board"], ["uphill. Now if I", "could get a ride!"]]],
+    "MN_ICE_RANGER_MARAVisit0Text": ["0b2e66d2086a87e7479c8cc767c015693110f56964174fa136dc55b0f4290196", [["Aim for dry ground", "or a rock."], ["You'll slide", "straight ahead."], ["I aimed at a tree", "once. Ouch!"]]]
+  },
+  "MnRochester": {
+    "MN_RC_CITY_GUIDEText": ["3542fa1e071f921467b41e9beda84c2826712443b269142051fd1f37151a2f6a", [["VAREL held the GYM", "door for me."], ["I turned around", "and went back in!"]]],
+    "MnShiftRCPrairieDayTalkText": ["020a2bc086ac52a69a142bf701a2d1bbcff3d7c3fd8d216ccc96989fd244d106", [["ROUTE 2 goes west", "to MANKATO."], ["New boots? I know", "every bench!"]]]
+  },
+  "MnRochesterGym": {
+    "MN_GYM_1_TRAINER_1AfterVisit0Text": ["493541b16dc4c6d1e4ea2f30f1b8724a1283c1275e86288d225067725869f14a", [["TAVEL: On three!"], ["CURDLET's still", "waiting."], ["Did I say three?"]]],
+    "MN_GYM_1_TRAINER_2Seen": ["09b4c664ed944192a7c40ba07a796adb34d08e2ac817da5e6207879fad3e19e6", [["ELVIK: PIPBOOM", "runs with me."], ["Hear those feet?", "Show 'em STOMP!"]]],
+    "MnJosieGymPassedText": ["cc05100d9c8adcf10251936532157350d636c817364e72972cebdd75a82e6131", [["VAREL: Let's see", "your GYM VOUCHER."], ["See that paw? I", "made the stamp"], ["from CROOKIT's", "muddy footprint!"]]],
+    "MnRochesterGymLeaderLostText": ["c3d25570dc98890367afad7308410d013336ac881dd1c3d1e32351d18f1cb64e", [["VAREL: Let's walk", "a lap."], ["Want to try that", "race again?"]]],
+    "MnRochesterGymRematchAfterVisit0YesText": ["971dd4d051443ddc7ecf9292dc4a0fec76c5708519de9796d30eb29742bcdc09", [["VAREL: CROOKIT and", "I finish together."], ["Even if we have to", "walk!"]]],
+    "MnRochesterGymRematchWonText": ["25438ba77cc15534311458e0d5cde3fedb2624fd3e629e6be050691ca8c68ab7", [["VAREL: CROOKIT! My", "whole shoe?!"]]]
+  },
+  "MnRochesterPatientHouse": {
+    "MN_RC_RESTING_TRAINERVisit1Text": ["695bc450ddb7de7b92df46333aec5ade0ba8259821e7e6e898f2fd4d1bb9acbf", [["You beat VAREL?"], ["VAREL cheered my", "friend on up"], ["these very steps!"]]],
+    "MnClinicCompanionAfterText": ["b3bb588652ff76bd8c03b24e3399ab2c1d61562e2f22b8310acdd1dd862695e3", [["I made it up the", "stairs on my own!"], ["Bring PIPULSE by.", "I'll show her!"]]]
+  },
+  "MnRochesterPokecenter1F": {
+    "MN_RC_PATIENTText": ["9ce8b05ac4b0ad6404a5ba1ec2747c8559ddabf4b9a19a23f544fd350b69f329", [["The nurse asked", "which of us limps."], ["We both stood up!"]]],
+    "MnArcHabitatText": ["28798b631ebb2b52cb300451ef44eee44f656f20038b6faa508f6262d00366b5", [["AIDE: We put lake", "water on LOOBIT's"], ["bill. It blinked!"]]],
+    "MnBlueSeatYesText": ["00586d7428560205ef9163f99f74ffbe74029a762d3225a34e9cf400efc89adf", [["CROOKIT dozes off", "on your hand."], ["REED: He likes", "you!"]]],
+    "MnIvyRangerText": ["c9330bd875caffe03c2c2fb10c01dc13c8e233ddcd359011db0ee437f2a35532", [["IVY: Did the lake", "drop the day the"], ["mine flooded?"], ["Take ROUTE 6 north", "from ST CLOUD"], ["to BRAINERD. Win", "the LAKE BADGE."], ["Ask the ranger at", "the pier."]]]
+  },
+  "MnRyansHouse": {
+    "MN_SMALL_INTERIOR_RYAN_CABIN_GUESTVisit0Text": ["a98e5b3d9b405d284e781a3fa798cc0aeac5c76c68b449d6de2f5d8bed52c65a", [["Rain sounds like", "the BAPTISM RIVER."], ["Except for the", "rolling stones!"]]]
+  },
+  "MnSplitRockPokecenter1F": {
+    "MN_SPLIT_ROCK_SHORE_GRANDPAVisit0Text": ["87c53cb4b58f52ba0f9dfbc0ab2029d427f52bb7052f4c26c4a3db780c377dac", [["My granddaughter", "sent her mittens"], ["back to mend."], ["She left me a", "pebble in one!"]]]
+  },
+  "MnStCloud": {
+    "MN_ST_CLOUD_OVERLOOK_ARTISTText": ["214a6580b4829938691689fe88e52e7372553b2c64775a03ed7a8ff1e620d491", [["I painted both", "banks at the dock."], ["Oops! No room for", "the river!"]]],
+    "MN_ST_CLOUD_OVERLOOK_ARTISTVisit0Text": ["babc3490bbe0a6b927609984ac273b83ee60e54c0a90a20742fc5210f4b6740a", [["I cut a hole in my", "painting."], ["Now you can see", "the real river!"]]],
+    "MnBlueSeraNamesText": ["06bdccc66354e5b8711b3d620d9dcc68dc56c7f41ca61dbd71c70aed791736dd", [["SERA: FINN waited", "for REED to"], ["answer, too."], ["That's my brother!"]]],
+    "MnBlueSeraNamesVisit0YesText": ["61cf4d60a746b6b21ab43aafe6325eff7e15ad8b66943779feaf79cf7e4c6b3e", [["SERA: FINN sounded", "scared."], ["I know that voice."]]],
+    "MnRefineSeraMineSafeText": ["15135ee8f3ce90d34ea45b18bc68561f853196887611c66bff713492770e1467", [["You tell SERA her", "brother is safe."], ["SERA: FINN's out?", "Thank you!"]]],
+    "MnRefineSeraWaitingText": ["3c66a4ec8f44b6a72a81c1035462ff6535a81694066222965fc7c6e7724c6357", [["SERA: Stop the", "drill. Listen by"], ["the ladder."], ["The pump ticks.", "FINN knocks twice."], ["Knock twice back!"]]]
+  },
+  "MnStCloudGym": {
+    "MN_GYM_5_TRAINER_1LostText": ["17bf3af6f1527156dc61a58f2a8a0617eabb3c1add3db408b8126350dc63a5b2", [["WYREL: DEEPULSE", "can hear me"], ["whisper over all", "these fans!"]]],
+    "MN_GYM_5_TRAINER_2AfterVisit0Text": ["929eace7a6259f68ccb517f29dfc0d50b847c50ff7e7644e4331fa35989600a5", [["HALLEN: You left a", "scuff mark!"], ["How'd you jump", "that far?"]]],
+    "MnStCloudGymLeaderLostText": ["002eee5384a8bda972a50d16ab83555db3a869ad140c42a3ccc66ac5c19bdcd5", [["SAVEN: Take a", "breather."], ["Then try again!"]]],
+    "MnStCloudGymRematchAfterVisit0Text": ["40cfa9a5a46c6d16073f10280e8f17d0872038d1c0c43cabb2b57ad260cbaff1", [["SAVEN: All eight?", "Wow!"], ["Your tracks are", "still on my floor!"]]]
+  },
+  "MnStCloudPokecenter1F": {
+    "MN_ST_CLOUD_CLINIC_WALKERVisit1Text": ["64839cec235305e6b6227e93b50be3030a4a2e66b9dcd9c7fea8a8cd807f0374", [["SAVEN said to let", "my hat go."], ["A bird's using it", "for a nest!"]]]
+  },
+  "MnStCloudStation": {
+    "MnBluePillowText": ["002f32b52abbc61cf6b125b33bd4993f02782013dcc4706aaee7d5953faa975b", [["CROOKVEIL puts a", "paw in your hand."], ["REED: One minute.", "Our train's due!"]]],
+    "MnBluePillowVisit0Text": ["1f35092ab0a05a613f692dd0bc5117085bad5e399ba5fd9c15c6d3e5928ac7be", [["CROOKVEIL offers a", "paw."], ["REED: He likes", "you! You gave me"], ["my pay slip back."], ["One minute. I'm", "hiring today!"]]],
+    "MnBluePillowVisit1Text": ["bde293aaa08da0ea1af91ce6bec86e648bc97bdab16cd085398d577d2cc01e3c", [["CROOKVEIL leans on", "your hand."], ["REED: That's the", "kid who kept our"], ["pay slip, pal."], ["One minute. Then", "back to work!"]]],
+    "MnBluePlatformPrivateVisit0Text": ["1ca38bdb1a8ed1b91966d6fd000a43c55594eadd6bb258cee988df883a0b4b00", [["REED: JO saved us", "a seat to hear"], ["the tape."], ["I took a night", "shift. Better pay!"]]],
+    "MnRefineRadioClerkOrdinaryVisit0Text": ["297692344ed4dbbab1fcfa1e6c6b30ea3a9cb7b5916249b9234cd894a883ce39", [["CLERK: NELL said", "the crew's safe!"], ["SERA cried. So did", "I!"]]],
+    "MnRefineReedAfterVisit0Text": ["7c1126818ba0bfa46621d8bd8c0190cb2646ce87eb5bbedf00f5c5d2e473251f", [["REED: HALE wants", "me on a LODE ad."], ["How's this? Full", "shift! Full pay!"]]],
+    "MnRefineReedAfterVisit1Text": ["75ede871b777ce40dce5a0f4f022457c3136ae3a87c5b7bd40693a2ed6bd47ce", [["REED: You won."], ["Whose face is on", "that LODE ad?"], ["Mine! HALE likes a", "guy who keeps"], ["his mouth shut."]]]
+  },
+  "MnStPaul": {
+    "MN_SPX_MIDWAY_VISITORVisit0Text": ["5028d579da5c556553ae523ad62928316e75c38977d869c6231408bc50310afd", [["My neighbor put my", "name on her"], ["prize ribbon!"], ["I watered those", "flowers ONCE!"]]],
+    "MN_ST_PAUL_STREET_READERVisit1Text": ["c2a2eeba68638a89cda918cff1b33f8f85bb0722089d80bf4c0d5c662e2a5e9a", [["I let my new pal", "lead the team."], ["Off she went!", "BRANNIC saw it!"]]]
+  },
+  "MnStPaulCapitolLibrary": {
+    "MN_SPX_CAPITOLLIBRARY_HOSTVisit0Text": ["9456507ffcb0663756988b881e913eeb9bfc8a8cd5d38a373b3990da930acaf2", [["See the dog on the", "river chart?"], ["The artist added a", "path for him!"]]]
+  },
+  "MnStPaulCivicMuseum": {
+    "MN_SPX_RIVERDoneText": ["8873716941464ffbf64056075aba583451eefedb6123f3847c2bf0d3aadc17ca", [["A girl marked her", "aunt's house."], ["Her aunt said to", "bring the dog!"]]]
+  },
+  "MnStPaulEastWorkshop": {
+    "MN_SPX_TRAINER_3ReturnText": ["851cf37a110573a33075f35bf2df24f1affb218cf289bfcad64580ecdff1a016", [["I bent the hinge", "pin again!"], ["Time to get some", "help."]]]
+  },
+  "MnStPaulFairBreederBarn": {
+    "MN_SPX_FAIRBREEDERBARN_HOSTVisit0Text": ["dfa67b419a8442eaffffbbdba48e2537421f5d35346e24cd517922a0ca51c477", [["JUNE's partner is", "scared of brushes."], ["They're taking a", "break."]]],
+    "MN_SPX_TRAINER_2AfterVisit0Text": ["1358c8de466f6dddd361eb37f2483d4601c002369668c7ba5730e9b4d90bb771", [["My partner won't", "go past the gate."], ["Want to sit with", "us?"]]]
+  },
+  "MnStPaulFairExhibitionHall": {
+    "MN_SPX_FAIREXHIBITIONHALL_HOSTText": ["b3335039c6f7b86160e5c517318e5074368364f37b98a7370bc6d1d01e2adadb", [["Dad and I fixed", "that crack."], ["The judges liked", "it!"]]]
+  },
+  "MnStPaulGym": {
+    "MN_GYM_4_TRAINER_1AfterText": ["6b3b4761e7f2a3a8a0091421381b46200a368c8d792879e6e827a6512b2655b3", [["BELVA: You won my", "vote!"], ["If I voted first,", "BRANNIC leads"], ["with his bee."], ["FIRE hits both BUG", "and STEEL hard!"]]],
+    "MN_GYM_4_TRAINER_2AfterText": ["7df3204dcf1ea2a6ba3d5fe32bac64f6081a4cec516bae8d1490683457ef8082", [["ORVEN: My vote's", "yours!"], ["If I voted first,", "BRANNIC leads"], ["with his skater."], ["FIGHTING hits ICE", "and STEEL hard!"]]],
+    "MnMoonPassText": ["35668925953985d9b8add2510e6e4a3cf2c0f8cf8d437b3f177fbb81270f0f4f", [["Four lifts, eight", "rails!"], ["The MOON votes", "yes."], ["The center gates", "rise."]]],
+    "MnStPaulGymRematchOfferText": ["6dcb1d26becdcd37571f718bca8d25e36307f9e701ddd60dd48ca577efba1a78", [["BRANNIC: Five new", "partners!"], ["All LV 55-57. Care", "for a rematch?"]]]
+  },
+  "MnStPaulPokecenter1F": {
+    "MN_ST_PAUL_CLINIC_GENTLEMANVisit0Text": ["76f03ff1ca218727981c48c82366ef1103d9f6f024d6fbf22ad3d24b9ee9299c", [["We made it to the", "top!"], ["My partner still", "has to sniff"], ["every last weed."]]]
+  },
+  "MnStPaulRiversideSupplies": {
+    "MN_SP_INTERIOR_RIVER_CUSTOMERVisit0Text": ["40bb02bf7841fabd67dd2197e188a79706714c17328209cdb6d6bd69fd1af189", [["My partner spots", "bites before I do!"], ["I watch her tail", "instead."]]]
+  },
+  "MnStPaulSouthLandingSurvey": {
+    "MN_SP_INTERIOR_SURVEY_VOLUNTEERVisit0Text": ["cd8d131be26b60a968a97737b37584cb423fbc67ee8ea301770d18edcda8ac3d", [["I walked the dog", "uphill to my"], ["aunt's house."], ["Now he leads me", "there!"]]]
+  },
+  "MnStPaulUnionDepot": {
+    "MnBlueMinaAirVisit0NoText": ["3a6b4127a5c0be19bafaeeb7ca236593d917af4718387346913b7ecd06971f50", [["MINA: HALE didn't", "pay everyone on"], ["the crew list!"]]],
+    "MnBlueMinaPrivateText": ["01d1bfdd485d9a1aef24e3177b7db382c1a3b617734fa10d9f56c3a12fb1793a", [["MINA: JO made tea", "for every worker"], ["on the tape."], ["We ran out of", "cups!"]]],
+    "MnBlueMinaPrivateVisit0YesText": ["a334dca1290dd46cfccde3f134d53f1c98816b9d1eb981051b6c3f0f833ff6f6", [["MINA: One cup per", "worker!"], ["JO poured IVER a", "second one"], ["when he laughed."]]],
+    "MnCentralMinaCompareGivenText": ["a59c1d66276151d9bb40713b325b006b50a1b00b6410eb44847f8d566a67c728", [["MINA: Same day!"], ["The ranger hit mud", "when our mine"], ["flooded."], ["Keep my note. Now", "we have two"], ["witnesses if HALE", "blames the gauge."]]],
+    "MnSurveyMinaSeraText": ["ba5087b37525475f7b2bcb076407e9c7e91586363129c741f3ec10809bfa31c3", [["MINA: FINN's lift", "jammed in the"], ["flood. His sister", "SERA saw it."], ["Help SERA use the", "station radio."], ["She's west of the", "ST CLOUD station."], ["Take ROUTE 4 to", "MINNEAPOLIS, then"], ["ROUTE 5 north."]]]
+  },
+  "MnStPaulWestSeventhBakery": {
+    "MN_SP_INTERIOR_BAKERY_REGULARInteriorText": ["05e8fb303874b87f4ec267c7c13190c4ca6dde2bb3b9ef3c96b047e509e5368f", [["Which bun has more", "cardamom?"], ["I bought both to", "find out!"]]]
+  },
+  "MnStPaulWestsideArena": {
+    "MN_SPX_TRAINER_7Lost": ["28611fc85d7f2336cb5fa919411783f9852ca92f975067bcf319c656956fefde", [["We won! My brother", "knows which BALL"], ["I keep in each", "pocket."]]]
   }
 }
