@@ -119,7 +119,13 @@ pub(super) fn compile(root: &Path, out: &Path) -> Result<()> {
     let npcs = root.join("planning/minnesota/npcs");
     let mut sheets = BTreeMap::new();
     for path in cast_sources::originals(root)? {
-        let old: Drawing = cast_sources::read(&path)?;
+        let mut old: Drawing = cast_sources::read(&path)?;
+        // Current ships Casey's original walking poses separately from
+        // the champion portrait that supplies their palette.
+        if old.id == "mn_portrait_champion" {
+            old.overworld_frames =
+                cast_sources::read(&path.with_file_name("field-pixels-v1.json"))?;
+        }
         let id = old
             .id
             .replace("mn_city_cyclist_", "mn_portrait_city_cyclist_");
