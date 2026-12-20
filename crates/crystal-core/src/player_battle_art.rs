@@ -93,7 +93,8 @@ impl Canvas<48, 48> {
         };
         let hood = matches!(look.jacket, 1 | 5);
         let collar = (stance.body.0, stance.body.1 + 4);
-        if !hood {
+        let turned = matches!((look.headwear, look.hair_style), (1, 0) | (2, 4));
+        if !hood && !turned {
             art.origin = collar;
             art.scarf(pose);
             art.origin = stance.body;
@@ -135,7 +136,11 @@ impl Canvas<48, 48> {
             );
             art.bare_arm = false;
         }
-        art.jacket(look.jacket);
+        if turned && matches!(look.jacket, 0 | 3) {
+            art.back_jacket(look.jacket);
+        } else {
+            art.jacket(look.jacket);
+        }
         // The pack swings around the rib cage opposite the throwing shoulder.
         let swing: i16 = match pose {
             BackPose::Fold | BackPose::Lift => -1,
@@ -146,25 +151,32 @@ impl Canvas<48, 48> {
         };
         art.origin = (stance.body.0 + swing, stance.body.1 + swing.abs());
         art.bag(look.bag);
-        // Leave room above the brow for the cap crown. All facial details,
-        // including eyewear and hair ties, move with the same head landmark.
-        let capped = matches!(look.headwear, 1 | 2);
-        let head = (stance.head.0, stance.head.1 + if capped { 1 } else { 0 });
-        art.origin = head;
-        art.profile();
-        art.origin = collar;
-        art.collar(hood);
-        art.origin = head;
-        art.hair(look.hair_style);
-        if capped {
-            art.tuck_hair();
+        if turned {
+            art.origin = stance.body;
+            art.turned_shoulders(look);
+            art.origin = stance.head;
+            art.turned_head(look);
+        } else {
+            // Leave room above the brow for the cap crown. All facial details,
+            // including eyewear and hair ties, move with the same head landmark.
+            let capped = matches!(look.headwear, 1 | 2);
+            let head = (stance.head.0, stance.head.1 + if capped { 1 } else { 0 });
+            art.origin = head;
+            art.profile();
+            art.origin = collar;
+            art.collar(hood);
+            art.origin = head;
+            art.hair(look.hair_style);
+            if capped {
+                art.tuck_hair();
+            }
+            art.face(look, pose);
+            art.hat(look.headwear);
+            art.glasses(look.glasses);
+            // The trailing locks flex toward the tie at the edge of the frame.
+            art.origin.0 = art.origin.0.max(0);
+            art.tails(look.hair_style);
         }
-        art.face(look, pose);
-        art.hat(look.headwear);
-        art.glasses(look.glasses);
-        // The trailing locks flex toward the tie at the edge of the frame.
-        art.origin.0 = art.origin.0.max(0);
-        art.tails(look.hair_style);
 
         let vest = look.jacket == 2;
         if vest {
@@ -941,6 +953,184 @@ impl BackArt<'_> {
             2 => self.paint(1, 1, &["..w", ".wwq", "wwwwq", ".wwq", "wwwwq", "..q"]),
             3 => self.paint(0, 1, &["..www", ".ww", "ww", "ww", ".ww..q", "..wwq"]),
             4 => self.paint(0, 1, &["...wwg", "..wwg", ".wwg", "ggwwwgg", "...wg", "..wg", ".g"]),
+            _ => (),
+        }
+    }
+
+    fn back_jacket(&mut self, style: u8) {
+        self.paint(
+            7,
+            25,
+            &[
+                "..........########",
+                ".......###vvvvcccc###",
+                ".....##vvcccccccccccc##",
+                "....#vvcccccccccccccccc#",
+                "...#vcccccccccCCCCccccc#",
+                "..#vccccccccCCccccccccC#",
+                ".#vcccccccccccccccccccC#",
+                ".#vccccccccccccccccccC#",
+                "#vccccccccccccccccccC#",
+                "#vccccCccccccccccccCC#",
+                "#vcccC#cccccccccCCCC#",
+                "#cccCC#ccccccccccccC#",
+                "#cccC#cccccccccccccC#",
+                "#cccC#cccccccccccccC#",
+                "#ccC#ccccccccccccccC#",
+                "#ccC#cccccccccccccCC#",
+                "#ccC#cccccccccccCCC#",
+                "#ccC#cccccccccCCCcC#",
+                "#ccC#ccccccCCCccccC#",
+                "#ccC#cccccccccccccC#",
+                "#ccC#ccccccccccccCC#",
+                "#ccC#qqwwwwwwwwwwwqq#",
+                "#CC#AaaaaaaaaaaaaaaA#",
+            ],
+        );
+        if style == 3 {
+            self.paint(
+                8,
+                29,
+                &[
+                    "...ttaaA",
+                    "..ttaaA",
+                    ".taaAA",
+                    ".aaA",
+                    "taaA",
+                    "aaA",
+                    "aaA",
+                    "aaA",
+                    "aaA",
+                    "aaA",
+                    "aaA",
+                ],
+            );
+        }
+    }
+
+    fn turned_shoulders(&mut self, look: &PlayerAppearance) {
+        self.paint(
+            13,
+            20,
+            &[
+                "....#SSSSSs#",
+                "....#SSSSss#",
+                "....#SSSsss#",
+                "....#SSsssl#",
+                "...#SSssssl#",
+                "..#SSsssssll#",
+                "..###########",
+            ],
+        );
+        if matches!(look.jacket, 1 | 5) {
+            self.collar(true);
+        } else {
+            self.paint(
+                8,
+                23,
+                &[
+                    ".....####",
+                    ".....#ttt###....####",
+                    "....#taaaaaa####ttta#",
+                    "...#taaaaaaaaaaaaaA#",
+                    "..#taAAAAaaaaaaaaA#",
+                    ".#taA####AAAAAAA##",
+                    "#taA#....#######",
+                    "#aA#",
+                    "#A#",
+                ],
+            );
+        }
+    }
+
+    fn turned_head(&mut self, look: &PlayerAppearance) {
+        if look.headwear == 1 {
+            self.paint(
+                12,
+                3,
+                &[
+                    ".......#######",
+                    ".....##ttaaaaa##",
+                    "....#ttaaaaaaaaa#",
+                    "...#taaaaaaaaaaaa#",
+                    "..#taaaaaaaaaaaaaa#",
+                    ".#taaaaaaAaaaaaaaaa#",
+                    ".#aaaaaaaAaaaaaaawg#",
+                    "#aaaaaaaaAaaaaaaawg#",
+                    "#aaaaaaaAaaaaaaaaaa####",
+                    "#aaaAAAAAAAAAAAAAAaatta#",
+                    "#aaA#####AaaaaaaaAA####",
+                    "#aA#hhhhh#AAAAAAAHHH#",
+                    "#aaaagaaaaHhhhhHHHss#",
+                    ".#AAAAAAHHhhHHHHH#sl#",
+                    "..#hhhhhHHHHHH#sSHsl#",
+                    ".#hhHHHHHhhHH#Slsssl#",
+                    "#HHHHHhhHHHHH#SssSsl#",
+                    "...#HHHHHHHHHH#SSss#",
+                    "..#HHHHHHH#HHH#Sss#",
+                    "....#HHH##.#######",
+                    ".....##",
+                ],
+            );
+        } else {
+            self.paint(
+                13,
+                3,
+                &[
+                    ".......######",
+                    ".....##tttaaa##",
+                    "...##ttaaaaaaaa##",
+                    "..#ttaaaaaAaaaaaa#",
+                    ".#ttaaaaaAaaaaaaaa#",
+                    ".#taaaaaAaaaaaAAAA#",
+                    "#taaaaaaAAA###ttta##",
+                    "#aaaaAAA##taaaaaaawg#",
+                    "#aaAA##ttaaaaaaaawgg#",
+                    "#aa#ttaaaaaaaAAAAA##",
+                    "#ttaaaaaAAAAAHhhhHH#",
+                    "#aaaAAAAhhhhhHHHHHs#",
+                    ".#AAHhhhhhhHHHHHHsl#",
+                    ".#hhhhhhHHHHH#sSHsl#",
+                    "..#hhHHHHHHH#SlsSsl#",
+                    "..#HHHHHHHHH#Sssss#",
+                    "...#HHHHHHHHH#Sss#",
+                    "....#HHHHHHH#####",
+                    "......#####",
+                ],
+            );
+            self.paint(
+                6,
+                16,
+                &[
+                    "........###",
+                    "......##ggg#",
+                    "....##ih#gb#",
+                    "...#ihhhh#B#",
+                    "..#hhhhHHH#",
+                    ".#hhhHHHHH#",
+                    ".#hhHHHHHH#",
+                    "#hhHHHHHH#",
+                    "#HHHHHHH#",
+                    "#HHH#HH#",
+                    "#H##.##",
+                    ".#",
+                ],
+            );
+        }
+
+        // Only the temple and outer lens are visible from behind.
+        match look.glasses {
+            1 => self.paint(28, 14, &["...##", "###wq#", "...q#"]),
+            2 => self.paint(28, 14, &["...###", "###qw#", "...#q#"]),
+            3 => self.paint(28, 14, &["...###", "###tn#", "...nA#"]),
+            4 => self.paint(28, 14, &["..####", "#Amwm#", "..Att#"]),
+            _ => (),
+        }
+        match look.marks {
+            1 => self.paint(30, 18, &["S", ".S"]),
+            2 => self.paint(30, 18, &["pp", "S"]),
+            3 => self.paint(30, 18, &["aa", "a"]),
+            4 => self.paint(30, 18, &["gw", "g"]),
             _ => (),
         }
     }
