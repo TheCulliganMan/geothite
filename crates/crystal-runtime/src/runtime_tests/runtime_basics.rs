@@ -9414,6 +9414,32 @@ fn synthetic_runtime_mount_fixture(name: &str) -> (PathBuf, AssetRoot, CrystalRu
 }
 
 #[test]
+fn standalone_compaction_keeps_playable_and_unique_scripts() {
+    let (root, _, mut runtime) = load_minimal_compiled_runtime("compact-player");
+    let data = Arc::get_mut(&mut runtime.data).expect("fresh runtime");
+    let local = serde_json::json!([{"command":"end","args":[]}]);
+    let different = serde_json::json!([{"command":"return","args":[]}]);
+    let map = data.maps.values_mut().next().expect("fixture map");
+    map.scripts.insert("Duplicate".into(), local.clone());
+    map.scripts.insert("Conflicting".into(), local.clone());
+    data.map_scripts.insert("Duplicate".into(), local.clone());
+    data.map_scripts.insert("Conflicting".into(), different.clone());
+    data.map_scripts.insert("SourceOnly".into(), different.clone());
+
+    let shared = runtime.clone().compact_for_standalone_play();
+    assert!(Arc::ptr_eq(&shared.data, &runtime.data));
+    drop(shared);
+    let compact = runtime.compact_for_standalone_play();
+    let data = compact.data();
+    assert!(!data.map_scripts.contains_key("Duplicate"));
+    assert_eq!(data.compiled_script_body("Duplicate"), Some(&local));
+    assert_eq!(data.compiled_script_body("Conflicting"), Some(&local));
+    assert_eq!(data.map_scripts["Conflicting"], different);
+    assert_eq!(data.map_scripts["SourceOnly"], different);
+    std::fs::remove_dir_all(root).expect("remove compact player fixture");
+}
+
+#[test]
 #[cfg(not(target_arch = "wasm32"))]
 fn runtime_clones_share_pack_and_read_scoped_assets_without_extraction() {
     let (source_path, source, runtime) = synthetic_runtime_mount_fixture("presentation-mount");

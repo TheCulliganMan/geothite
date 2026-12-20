@@ -146,6 +146,30 @@ impl CrystalRuntime {
         &self.data
     }
 
+    /// Discard redundant compiler inputs in a freshly loaded standalone player.
+    ///
+    /// Call only after pack verification, save identity and regional patches.
+    /// Gameplay reads the compiled maps. The global source index exposed by
+    /// `data()` will contain only scripts without an identical local copy.
+    /// Shared runtimes are left intact to avoid a copy of the entire dataset.
+    pub fn compact_for_standalone_play(mut self) -> Self {
+        if let Some(data) = Arc::get_mut(&mut self.data) {
+            for map in data.maps.values() {
+                for (label, body) in &map.scripts {
+                    if data.map_scripts.get(label) == Some(body) {
+                        data.map_scripts.remove(label);
+                    }
+                }
+            }
+            for asset in &mut data.audio {
+                if let Some(program) = &mut asset.midi_program {
+                    program.midi_base64.shrink_to_fit();
+                }
+            }
+        }
+        self
+    }
+
     /// Resolve a trainer's validated portrait binding, falling back to the class art.
     pub fn trainer_portrait(&self, trainer_id: &str, trainer_class: &str) -> String {
         self.trainer_portraits.resolve(trainer_id, trainer_class)

@@ -141,6 +141,15 @@ fn run_client() -> Result<()> {
             Path::new(&directory),
         );
     }
+    #[cfg(all(feature = "standalone", not(feature = "voxel-view")))]
+    let runtime = {
+        #[cfg(feature = "native-2d-profile")]
+        crystal_bevy::bevy_shell::native_profile::stage("compact", true);
+        let runtime = runtime.compact_for_standalone_play();
+        #[cfg(feature = "native-2d-profile")]
+        crystal_bevy::bevy_shell::native_profile::stage("compact", false);
+        runtime
+    };
     let automatic_save_slot = args.save_path.is_none() && args.load_save.is_none();
     let default_save_path = match args.save_path {
         Some(path) => path,

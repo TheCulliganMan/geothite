@@ -6592,14 +6592,23 @@ pub fn run_bevy_shell(
     };
     #[cfg(not(target_arch = "wasm32"))]
     let plugins = plugins.set(native_tasks::plugin());
-    #[cfg(all(target_os = "windows", feature = "desktop-app"))]
+    #[cfg(any(
+        all(target_os = "windows", feature = "desktop-app"),
+        all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))
+    ))]
     let plugins = {
-        use bevy::render::settings::{Backends, WgpuSettings};
+        #[cfg(target_os = "windows")]
+        use bevy::render::settings::Backends;
+        use bevy::render::settings::WgpuSettings;
 
         // Some Windows Vulkan drivers select an adapter but report no usable
         // present modes when the window opens. Keep WGPU_BACKEND selectable.
         let settings = WgpuSettings {
+            #[cfg(target_os = "windows")]
             backends: Some(Backends::from_env().unwrap_or(Backends::DX12)),
+            // Small 2D surfaces don't need performance-mode GPU heap blocks.
+            #[cfg(all(feature = "standalone", not(feature = "voxel-view")))]
+            memory_hints: bevy::render::settings::MemoryHints::MemoryUsage,
             ..default()
         };
         plugins.set(bevy::render::RenderPlugin {
