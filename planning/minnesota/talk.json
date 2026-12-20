@@ -470,7 +470,6 @@
     "MnJosieNelsonVisitText": ["342eccb5e0bd97a4b6841eff7b03fc891d934349da0469551c70ea5c08c66298", [["JOSIE: Nice boot!"], ["See those shells?", "We swam there!"], ["Beat two trainers", "on ROUTE 1."], ["Old wins count!"], ["Then beat me for", "a GYM VOUCHER!"], ["I'm on the bluff.", "Take the steps"], ["by the cave west", "of here."], ["NELSON heals your", "team for free!"]]]
   },
   "MnR02C00R00": {
-    "MN_R02_DRAIN_KEEPERText": ["0b4d69fb8ee34dec59c3499b8167039f2bda38be72c9ab726cfafcfc9a9dff04", [["My rake's stuck in", "the creek!"], ["On foot? Use the", "bridge."], ["Know SURF? Try the", "gaps in the fence"], ["by the crops or", "the tool shed."]]],
     "MN_R02_T01ReturnText": ["6ce92baebb4780c60e29592307460ecd788058c20c9b401dc7af5a5e5f311c96", [["I watched my hand", "and lost the BALL."], ["No wonder I hit", "the barn!"]]],
     "MN_R02_T02AfterVisit0Text": ["104c5e780c639ba322ef01d1d123f2cab7621d3c572d94fd9ddc380854a009ce", [["My brother saved", "our fence post!"], ["It still has my", "name on it."]]],
     "MN_R02_T02ReturnText": ["3164b776e07edfa597fa245657843900acac0e7ff238fed3e650df2ef8008d5f", [["Dad gave me a", "shovel."], ["Guess who gets to", "dig the new hole!"]]],
