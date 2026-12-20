@@ -2754,7 +2754,7 @@ impl GameDataSet {
         };
         if !self.competitive_battles
             || battle_type == "BATTLETYPE_LINK"
-            || self.opening_battle(trainer_id).is_some()
+            || self.holds_battle_order(trainer_id)
             || enemy_pokemon.hp > 0
             || !enemy_party
                 .iter()

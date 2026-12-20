@@ -120,7 +120,10 @@ impl GameDataSet {
         ai_flags: u32,
         rng: &mut dyn BattleRandomSource,
     ) -> Result<EnemyMoveSelection> {
-        if !combat.link_battle && self.opening_battle(trainer_id).is_some() {
+        if !combat.link_battle
+            && (self.opening_battle(trainer_id).is_some()
+                || self.journey_team(trainer_id).is_some_and(|team| !team.plans(rng)))
+        {
             return Ok(self.practice_move(combat, rng));
         }
         self.select_trainer_enemy_move_for_class(combat, trainer_class, ai_flags, rng)
@@ -338,7 +341,7 @@ impl GameDataSet {
         selected_move_slot: usize,
         profile: TrainerBattleProfile,
     ) -> Result<BattleAction> {
-        if self.opening_battle(trainer_id).is_some() {
+        if self.holds_battle_order(trainer_id) {
             return Ok(BattleAction::Move {
                 slot: selected_move_slot,
             });

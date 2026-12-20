@@ -1,0 +1,573 @@
+//! Independent budget checkpoints. No walking, save I/O or synthetic XP.
+use super::super::mark_runtime_snapshot_dirty;
+use super::{
+    battle_render_regression_app, held_picnic, interior_life, render_live_battle_canvas_for_test,
+    winona,
+};
+use anyhow::{Context, Result, ensure};
+use crystal_assets::GameDataSet;
+use crystal_core::battle::damage::{DamageContext, calculate_damage};
+use crystal_core::battle::start::{
+    TrainerBattleRequest, TrainerBattleStartStatus, activate_trainer_battle_start_status,
+    trainer_battle_start_from_trainer,
+};
+use crystal_core::input::GameButton;
+use crystal_core::models::{Dv, Pokemon};
+use crystal_core::state::GameState;
+use crystal_core::systems::battle_rewards::{
+    TrainerExperience, trainer_experience_award, wild_experience_award,
+};
+use crystal_core::systems::experience::calculate_experience;
+use std::{env, fs, path::PathBuf};
+
+// The bluff accepts any two wins. The Capitol and beach each allow one student
+// plus a puzzle. The sun puzzle replaces the third garden student.
+// Relay powers the cell, the depot supplies the manifest, Reed
+// blocks drill shutdown and the intake bypass. Ely checks all eight badges
+// and survey restoration. No guard sightline or optional Josie award assumed.
+const ROUTE: &[&str] = &[
+    "REED_WINONA",
+    "first",
+    "second",
+    "farm",
+    "GYM_1_TRAINER_1",
+    "GYM_1_TRAINER_2",
+    "GYM_1",
+    "GYM_2_TRAINER_1",
+    "GYM_2_TRAINER_2",
+    "GYM_2",
+    "REED_RELAY",
+    "ICE_ENFORCER",
+    "GYM_3_TRAINER_1",
+    "GYM_3_TRAINER_2",
+    "GYM_3",
+    "LODE_COURIER",
+    "REED_STPAUL",
+    "capitol",
+    "GYM_4",
+    "GYM_5_TRAINER_1",
+    "GYM_5_TRAINER_2",
+    "GYM_5",
+    "beach",
+    "GYM_6",
+    "GYM_7_TRAINER_1",
+    "GYM_7_TRAINER_2",
+    "GYM_7",
+    "LODE_FOREMAN",
+    "REED_MINE",
+    "GYM_8_TRAINER_1",
+    "GYM_8_TRAINER_2",
+    "GYM_8_TRAINER_3",
+    "GYM_8",
+    "LODE_CHIEF",
+    "REED_BOUNDARY",
+    "LEAGUE_1",
+    "LEAGUE_2",
+    "LEAGUE_3",
+    "HALDEN_FIRST",
+    "CHAMPION",
+];
+
+fn extras(step: &str) -> &'static [&'static str] {
+    match step {
+        "first" => &["@01"],
+        "GYM_1_TRAINER_1" => &["REED_ROCHESTER"],
+        "GYM_2_TRAINER_1" => &["@02", "prairie", "R02_T01"],
+        "REED_RELAY" => &["@03", "R03_T01", "ICE_CARGO_GUARD"],
+        "LODE_COURIER" => &["R04_T01"],
+        "GYM_5_TRAINER_1" => &["R05_T01"],
+        "beach" => &["@06", "R06_T01"],
+        "GYM_7_TRAINER_1" => &["R07_T01"],
+        "REED_MINE" => &["LODE_ARC_ACCESS"],
+        "LODE_CHIEF" => &["@11", "R11_T01"],
+        _ => &[],
+    }
+}
+
+// Recreate recorded enemy identities from the preceding local release.
+// The production save validator must accept both these teams and new ones.
+fn opponent(
+    data: &GameDataSet,
+    state: &GameState,
+    id: &str,
+    prior: bool,
+) -> Result<TrainerBattleStartStatus> {
+    let t = data.trainers.get(id).context("unknown checkpoint")?;
+    let req = if let Some((map, _)) = location(id) {
+        data.maps[map]
+            .scripted_trainer_battles
+            .iter()
+            .find(|b| b.request.trainer_id == id)
+            .context("missing authored encounter")?
+            .request
+            .clone()
+    } else {
+        TrainerBattleRequest::new(&t.trainer_class, id, "")
+    };
+    if !prior {
+        return data.trainer_battle_start(state, req);
+    }
+    let ace = match id {
+        "MN_GYM_3_TRAINER_1" => 16,
+        "MN_GYM_3_TRAINER_2" => 17,
+        "MN_REED_RELAY" => 20,
+        "MN_GYM_4" | "MN_GYM_4_WORKSHOP" => 24,
+        "MN_REED_STPAUL" => 25,
+        "MN_GYM_6" => 33,
+        "MN_GYM_7" => 39,
+        "MN_REED_MINE" => 39,
+        "MN_GYM_8" => 43,
+        "MN_REED_BOUNDARY" => 45,
+        "MN_LEAGUE_1" => 46,
+        "MN_LEAGUE_2" => 47,
+        "MN_LEAGUE_3" => 48,
+        "MN_HALDEN_FIRST" => 49,
+        "MN_CHAMPION" => 50,
+        _ if id.starts_with("MN_JOSIE_")
+            || matches!(
+                id,
+                "MN_R01_T01" | "MN_R01_T02" | "MN_R01_T03" | "MN_R02_T01" | "MN_R03_T01"
+            )
+            || id.starts_with("MN_GYM_1")
+            || id.starts_with("MN_GYM_2")
+            || matches!(
+                id,
+                "MN_REED_ROCHESTER"
+                    | "MN_CAVE_DRIFTLESS_ROOKIE"
+                    | "MN_R02_T02"
+                    | "MN_R02_T03"
+                    | "MN_R03_T02"
+                    | "MN_R03_T03"
+                    | "MN_R03_T04"
+            ) =>
+        {
+            return data.trainer_battle_start(state, req);
+        }
+        _ => 100,
+    };
+    let mut old = t.clone();
+    let drop = t
+        .party
+        .iter()
+        .map(|m| m.level)
+        .max()
+        .context("empty team")?
+        .saturating_sub(ace);
+    for m in &mut old.party {
+        m.level -= drop;
+        if id == "MN_GYM_7" && m.species == "ZIZALITH" {
+            m.level = 38;
+        }
+    }
+    Ok(TrainerBattleStartStatus::Started(
+        trainer_battle_start_from_trainer(
+            &old,
+            &data.pokemon,
+            &data.learnsets,
+            &data.moves,
+            &data.growth_rates,
+            req,
+        )?,
+    ))
+}
+
+fn raise(data: &GameDataSet, mon: &mut Pokemon, xp: i32) -> Result<()> {
+    let total = mon.experience + xp;
+    let mut lv = mon.level;
+    while lv < 100
+        && total >= calculate_experience(&data.growth_rates, &mon.species.growth_rate, lv + 1)?
+    {
+        lv += 1;
+    }
+    if lv != mon.level {
+        let source = &mon.species.id;
+        let next = data
+            .evolutions
+            .0
+            .get(source)
+            .and_then(|ev| {
+                ev.iter()
+                    .find(|e| e.method == "LEVEL" && e.level.is_some_and(|n| n <= lv))
+            })
+            .map_or(source, |e| &e.species);
+        let mut grown = data.create_pokemon(next, lv, mon.dvs)?;
+        // Retain prior lessons, accepting new ones in order (no TMs or tutors).
+        grown.moves.clone_from(&mon.moves);
+        for entry in &data.learnsets[source] {
+            let (level, name) = (&entry.0, &entry.1);
+            if *level > mon.level && *level <= lv && !grown.moves.iter().any(|m| m.name == *name) {
+                if grown.moves.len() == 4 {
+                    grown.moves.remove(0);
+                }
+                grown.moves.push(crystal_core::models::LearnedMove {
+                    name: name.clone(),
+                    current_pp: data.moves[name].pp,
+                    pp_ups: 0,
+                });
+            }
+        }
+        *mon = grown;
+    }
+    mon.experience = total;
+    Ok(())
+}
+
+fn pressure(data: &GameDataSet, lead: &Pokemon, foes: &[Pokemon]) -> u32 {
+    foes.iter()
+        .flat_map(|foe| {
+            foe.moves.iter().filter_map(move |m| {
+                let attack = &data.moves[&m.name];
+                if attack.power <= 1 {
+                    return None;
+                }
+                let hit = calculate_damage(
+                    foe,
+                    lead,
+                    attack,
+                    &data.battle_stat_multipliers,
+                    &data.type_categories,
+                    &data.type_effectiveness,
+                    &data.weather_modifiers,
+                    DamageContext {
+                        random_roll: 236,
+                        ..Default::default()
+                    },
+                )
+                .ok()?;
+                Some(u32::from(hit.damage) * 100 / u32::from(lead.max_hp))
+            })
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+fn location(id: &str) -> Option<(&'static str, (i16, i16))> {
+    Some(match id {
+        "MN_REED_RELAY" => ("MnIceRelayFloor", (21, 5)),
+        "MN_GYM_5" => ("MnStCloudGym", (4, 3)),
+        "MN_LODE_CHIEF" => ("MnBoundaryWatersSurveyShelter", (9, 6)),
+        "MN_CHAMPION" => ("MnLeagueChampion", (5, 8)),
+        _ => return None,
+    })
+}
+
+fn capture(
+    id: &str,
+    state: &GameState,
+    battle: &TrainerBattleStartStatus,
+    prior: bool,
+    dir: &std::path::Path,
+) -> Result<()> {
+    let Some((map, at)) = location(id) else {
+        return Ok(());
+    };
+    let (root, r) = winona::load();
+    let mut c = interior_life::fixture_at_tile(&root, &r, map, at);
+    let local = c.shell.shell.session_mut().state_mut();
+    local.storage.party.clone_from(&state.storage.party);
+    local.sync_party_from_storage();
+    activate_trainer_battle_start_status(local, battle, &r.data().items)?;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    c.wait_frames(128)
+        .with_context(|| format!("opening {id}"))?;
+    for _ in 0..32 {
+        if held_picnic::at_battle_menu(&c) {
+            break;
+        }
+        winona::press(&mut c, GameButton::A);
+    }
+    ensure!(held_picnic::at_battle_menu(&c), "menu {id}");
+    let mut app = battle_render_regression_app(c.shell);
+    app.update();
+    app.update();
+    let phase = if prior { "before" } else { "after" };
+    render_live_battle_canvas_for_test(app.world_mut(), id)
+        .save(dir.join(format!("{id}-{phase}.png")))?;
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK, optionally NORTHSTAR_BUDGET_DIR for receipts"]
+fn first_credits_route_budget() -> Result<()> {
+    let (_, r) = winona::load();
+    let data = r.data();
+    check_lineups(data)?;
+    let out = env::var_os("NORTHSTAR_BUDGET_DIR").map(PathBuf::from);
+    let mut csv = String::from(
+        "starter,pair,workshop,east,extras,prior,step,trainer,party,enemy,max_hit_pct,lead_xp\n",
+    );
+    for (starter, counter) in [
+        ("KINDLIT", "BIRCHIT"),
+        ("POUCHID", "KINDLIT"),
+        ("BIRCHIT", "POUCHID"),
+    ] {
+        for pair in [[1, 3], [1, 2], [2, 3]] {
+            for (workshop, east) in [(false, false), (false, true), (true, false), (true, true)] {
+                for extra in [false, true] {
+                    for prior in [true, false] {
+                        let route = Route {
+                            starter,
+                            counter,
+                            pair,
+                            workshop,
+                            east,
+                            extra,
+                            prior,
+                        };
+                        route.record(data, &mut csv, None)?;
+                    }
+                }
+            }
+        }
+    }
+    if let Some(dir) = out {
+        fs::write(dir.join("budget.csv"), csv)?;
+        // Only these two series need a painted frame.
+        for prior in [true, false] {
+            let route = Route {
+                starter: "KINDLIT",
+                counter: "BIRCHIT",
+                pair: [1, 3],
+                workshop: false,
+                east: false,
+                extra: true,
+                prior,
+            };
+            route.record(data, &mut String::new(), Some(&dir))?;
+        }
+    }
+    Ok(())
+}
+
+struct Route {
+    starter: &'static str,
+    counter: &'static str,
+    pair: [u8; 2],
+    workshop: bool,
+    east: bool,
+    extra: bool,
+    prior: bool,
+}
+impl Route {
+    fn record(
+        self,
+        data: &GameDataSet,
+        csv: &mut String,
+        out: Option<&std::path::Path>,
+    ) -> Result<()> {
+        let Self {
+            starter,
+            counter,
+            pair,
+            workshop,
+            east,
+            extra,
+            prior,
+        } = self;
+        let mut state = GameState::reset_wram_for_new_game();
+        let dvs = Dv::from_non_hp(8, 9, 8, 9);
+        state
+            .storage
+            .party
+            .add_pokemon(data.create_pokemon(starter, 5, dvs)?);
+        let mut ko = 0;
+        for (i, &step) in ROUTE.iter().enumerate() {
+            let optional = if extra { extras(step) } else { &[] };
+            for &token in optional.iter().chain(std::iter::once(&step)) {
+                if let Some(route) = token.strip_prefix('@') {
+                    let wild = &data.wild_encounters[&format!("MnR{route}C00R00")]
+                        .grass
+                        .as_ref()
+                        .context("no grass")?
+                        .day[0];
+                    let catch = data.create_pokemon(&wild.species, wild.level, dvs)?;
+                    let xp = wild_experience_award(&data.battle_reward_rules, &catch)?;
+                    for (j, mon) in state.storage.party.pokemon.iter_mut().flatten().enumerate() {
+                        raise(data, mon, if j == 0 { xp } else { xp / 2 })?;
+                    }
+                    assert!(state.storage.party.add_pokemon(catch));
+                    continue;
+                }
+                let id = match token {
+                    "first" => format!("MN_R01_T0{}", pair[0]),
+                    "second" => format!("MN_R01_T0{}", pair[1]),
+                    "farm" => format!("MN_JOSIE_FARM_{counter}"),
+                    "prairie" => format!("MN_JOSIE_PRAIRIE_{counter}"),
+                    "capitol" => format!("MN_GYM_4_TRAINER_{}", if workshop { 2 } else { 1 }),
+                    "beach" => format!("MN_GYM_6_TRAINER_{}", if east { 2 } else { 1 }),
+                    "GYM_4" if workshop => "MN_GYM_4_WORKSHOP".into(),
+                    _ => format!("MN_{token}"),
+                };
+                state.sync_party_from_storage();
+                let battle = opponent(data, &state, &id, prior)?;
+                let TrainerBattleStartStatus::Started(b) = &battle else {
+                    anyhow::bail!("not started {id}")
+                };
+                let party = &state.storage.party;
+                let lead = party.pokemon[0].as_ref().context("starter")?;
+                let team = &b.enemy_party;
+                data.validate_saved_trainer_enemy_party_for_player(
+                    data.trainers.get(&id).context("missing trainer")?,
+                    team,
+                    &team[0],
+                    "",
+                    party,
+                )
+                .with_context(|| id.clone())?;
+                for mon in team {
+                    ensure!(
+                        mon.moves
+                            .iter()
+                            .any(|m| data.moves[&m.name].power > 1 && m.current_pp > 0),
+                        "no attack {id}"
+                    );
+                }
+                let describe = |p: &Pokemon| format!("{} {}", p.species.id, p.level);
+                let friends = party
+                    .pokemon
+                    .iter()
+                    .flatten()
+                    .map(describe)
+                    .collect::<Vec<_>>()
+                    .join(" / ");
+                let opponents = team.iter().map(describe).collect::<Vec<_>>().join(" / ");
+                if !prior && token == step {
+                    let peak = team.iter().map(|m| m.level).max().context("empty team")?;
+                    // Gym evolution floors can exceed the solo budget. Other newly
+                    // balanced story encounters should stay within three levels.
+                    if matches!(
+                        step,
+                        "REED_RELAY"
+                            | "ICE_ENFORCER"
+                            | "LODE_COURIER"
+                            | "REED_STPAUL"
+                            | "REED_MINE"
+                            | "REED_BOUNDARY"
+                            | "LODE_CHIEF"
+                    ) {
+                        ensure!(peak <= lead.level + 3, "{id} outpaces {}", lead.level);
+                    }
+                }
+                let hit = pressure(data, lead, team);
+                let index = if token == step { i + 1 } else { 0 };
+                csv.push_str(&format!("{starter},{}{},{},{east},{extra},{prior},{index},{id},{friends},{opponents},{hit},{}\n",pair[0],pair[1],workshop,lead.experience));
+                if let Some(dir) = out {
+                    capture(&id, &state, &battle, prior, dir)?;
+                }
+                for foe in team {
+                    let xp = trainer_experience_award(&data.battle_reward_rules, foe)?;
+                    let rate = match token {
+                        "ICE_CARGO_GUARD" | "LODE_ARC_ACCESS" | "R11_T01" => {
+                            TrainerExperience::Diminishing
+                        }
+                        _ => TrainerExperience::Standard,
+                    };
+                    let count = state.storage.party.pokemon.iter().flatten().count();
+                    let active = if count > 1 && ko % 4 == 3 {
+                        1 + (ko / 4) % (count - 1)
+                    } else {
+                        0
+                    };
+                    for (j, mon) in state.storage.party.pokemon.iter_mut().flatten().enumerate() {
+                        let gain =
+                            rate.award(if j == active { xp } else { xp / 2 }, mon.level, foe.level);
+                        raise(data, mon, gain)?;
+                    }
+                    ko += 1;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+// Also check the bypassed gym students, every guard and road trainer,
+// and untouched rematches against their original pack identities.
+fn check_lineups(data: &GameDataSet) -> Result<()> {
+    let mut state = GameState::reset_wram_for_new_game();
+    state.storage.party.add_pokemon(data.create_pokemon(
+        "KINDLIT",
+        5,
+        Dv::from_non_hp(8, 9, 8, 9),
+    )?);
+    state.sync_party_from_storage();
+    let mut changed = 0;
+    for (id, t) in &data.trainers.trainers {
+        if !id.starts_with("MN_") || id.starts_with("MN_JOSIE_") || id.starts_with("MN_RYAN") {
+            continue;
+        }
+        let req = TrainerBattleRequest::new(&t.trainer_class, id, "");
+        let TrainerBattleStartStatus::Started(current) = data.trainer_battle_start(&state, req)?
+        else {
+            continue;
+        };
+        if current
+            .enemy_party
+            .iter()
+            .map(|m| m.level)
+            .eq(t.party.iter().map(|m| m.level))
+        {
+            continue;
+        }
+        ensure!(
+            !id.contains("REMATCH") && id != "MN_LEAGUE_4" && id != "MN_REED_REFINEMENT",
+            "changed postgame {id}"
+        );
+        let TrainerBattleStartStatus::Started(old) = opponent(data, &state, id, true)? else {
+            anyhow::bail!("missing old team {id}")
+        };
+        for battle in [&current, &old] {
+            data.validate_saved_trainer_enemy_party_for_player(
+                t,
+                &battle.enemy_party,
+                &battle.enemy_pokemon,
+                "",
+                &state.storage.party,
+            )
+            .with_context(|| format!("resume {id}"))?;
+        }
+        if current.enemy_party == old.enemy_party {
+            continue;
+        }
+        changed += 1;
+        ensure!(current.enemy_party.len() == t.party.len(), "{id} team size");
+        for (mon, authored) in current.enemy_party.iter().zip(&t.party) {
+            ensure!(
+                mon.species.id == authored.species
+                    && mon.item == authored.item
+                    && mon.level <= authored.level,
+                "identity {id}"
+            );
+            ensure!(
+                mon.moves.iter().any(|m| data.moves[&m.name].power > 1),
+                "{id} no attack"
+            );
+            for m in &mon.moves {
+                if !authored.moves.iter().any(|old| old.name == m.name) {
+                    ensure!(
+                        data.learnsets[&mon.species.id]
+                            .iter()
+                            .any(|entry| entry.0 <= mon.level && entry.1 == m.name),
+                        "{id} illegal replacement {}",
+                        m.name
+                    );
+                }
+            }
+            for e in data
+                .evolutions
+                .0
+                .values()
+                .flatten()
+                .filter(|e| e.method == "LEVEL" && e.species == mon.species.id)
+            {
+                ensure!(
+                    e.level.is_none_or(|lv| lv <= mon.level),
+                    "{id} early evolution"
+                );
+            }
+        }
+    }
+    println!("Checked {changed} changed lineups and prior saved teams");
+    ensure!(changed >= 100, "missing campaign changes");
+    Ok(())
+}

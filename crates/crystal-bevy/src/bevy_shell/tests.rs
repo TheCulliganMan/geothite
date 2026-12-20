@@ -602,6 +602,8 @@ mod northstar_earned_gyms;
 mod northstar_field_audio;
 #[path = "tests/northstar_friend.rs"]
 mod northstar_friend;
+#[path = "tests/northstar_route_budget.rs"]
+mod northstar_route_budget;
 #[path = "tests/northstar_ice_balance.rs"]
 mod northstar_ice_balance;
 #[path = "tests/northstar_ice_headquarters.rs"]

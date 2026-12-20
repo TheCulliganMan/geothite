@@ -166,8 +166,8 @@ fn campaign_teams_resume_both_recorded_curves() -> Result<()> {
         ("MN_JOSIE_LAKE_BIRCHIT", "RIMEPELT", 24, 24),
         ("MN_JOSIE_HARBOR_BIRCHIT", "BOREALYNX", 38, 36),
         ("MN_JOSIE_LEAGUE_BIRCHIT", "BOREALYNX", 43, 43),
-        ("MN_HALDEN_FIRST", "BOREALYNX", 48, 49),
-        ("MN_CHAMPION", "BOREALYNX", 49, 50),
+        ("MN_HALDEN_FIRST", "BOREALYNX", 48, 44),
+        ("MN_CHAMPION", "BOREALYNX", 49, 48),
     ] {
         let trainer = data.trainers.get(id).context("campaign trainer")?;
         let mut solo = None;

@@ -3493,6 +3493,12 @@ impl GameDataSet {
                 .max()
                 .context("empty saved rematch team")?;
             Cow::Owned(self.rematch_trainer_at_ace(trainer, ace)?)
+        } else if let Some(journey) = self.journey_team(&trainer.trainer_id)
+            && enemy_party.iter().map(|p| p.level).eq(journey.levels.iter().copied())
+        {
+            // Some aces already sit at their evolution floor. Check the whole
+            // level sequence to distinguish their previous supporting teams.
+            Cow::Owned(journey.prepare(self, trainer)?)
         } else if let Some(lesson) = self.campaign_battle(&trainer.trainer_id) {
             let ace = enemy_party.iter().map(|p| p.level).max().context("empty saved team")?;
             // Battles saved before the patch retain their complete authored

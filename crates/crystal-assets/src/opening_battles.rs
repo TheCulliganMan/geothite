@@ -42,8 +42,8 @@ impl GameDataSet {
         })
     }
 
-    // Only the opening stretch uses practice AI. Keep the full planner,
-    // including switches and trainer bags, for later milestones.
+    // Opening lessons, optional Josie matches and the previous fixed aces.
+    // The latter reconstruct in-progress battles saved before journey_teams.
     pub(crate) fn campaign_battle(&self, id: &str) -> Option<CampaignBattle> {
         if !self.competitive_battles || self.minnesota_trainer_scaling || self.trainer_rematches {
             return None;
