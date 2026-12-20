@@ -2,7 +2,10 @@
 
 use crystal_assets::GameDataSet;
 
+mod approach_trainers;
+
 pub(super) fn apply(data: &mut GameDataSet) {
+    approach_trainers::apply(data);
     for name in ["CherrygroveCity", "Route30"] {
         if let Some(map) = data.maps.get_mut(name) {
             replace_center_lake(
