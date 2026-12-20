@@ -639,18 +639,14 @@ impl RuntimeGameShell {
     ) -> Result<RuntimeMutationOutcome> {
         self.require_valid_script_modal_state("apply runtime mutation command")?;
         if !self.retain_runtime_journal {
-            if let RuntimeMutationCommand::AdvanceGameTimerVBlanks(command) = command.clone() {
+            if let RuntimeMutationCommand::AdvanceGameTimerVBlanks(command) = &command {
                 let outcome = self
                     .runtime
                     .data
                     .advance_game_timer_vblanks_fast(
                         &mut self.session.state,
-                        &mut self.session.overworld,
                         command.vblanks,
                         &command.normal_divider_trace,
-                        self.runtime.borrowed_music_ids(),
-                        &self.runtime.audio.sound_effect_ids(),
-                        &self.runtime.audio.cry_ids(),
                     )
                     .context("advance runtime game timer VBlank")?;
                 self.record_runtime_mutation_outcome(&outcome);

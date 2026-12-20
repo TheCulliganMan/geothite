@@ -45,12 +45,8 @@ impl GameDataSet {
     pub fn advance_game_timer_vblanks_fast(
         &self,
         state: &mut GameState,
-        _session: &mut OverworldSession,
         vblanks: u32,
         normal_divider_trace: &RuntimeDividerTrace,
-        _music_ids: &BTreeSet<String>,
-        _sound_effect_ids: &BTreeSet<String>,
-        _cry_ids: &BTreeSet<String>,
     ) -> Result<RuntimeMutationOutcome> {
         if vblanks == 0 {
             anyhow::bail!("game timer advance requires a nonzero VBlank count");

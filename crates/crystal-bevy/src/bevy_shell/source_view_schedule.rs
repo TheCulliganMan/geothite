@@ -9,6 +9,14 @@ use bevy::ecs::world::World;
 
 /// Update execution policy between frames, after the affected schedules finish.
 pub(super) fn install(app: &mut App) {
+    // Keep the pipelined render thread. Its small 2D systems cost more to
+    // dispatch to workers than to run in order on that thread.
+    #[cfg(all(feature = "standalone", not(feature = "voxel-view")))]
+    if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
+        render.edit_schedule(bevy::render::Render, |schedule| {
+            schedule.set_executor(SingleThreadedExecutor::new());
+        });
+    }
     app.init_schedule(Update)
         .init_schedule(PostUpdate)
         .add_systems(Last, synchronize);
