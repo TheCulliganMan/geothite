@@ -260,5 +260,5 @@ pub(crate) fn refresh_event_section(module: &mut MapModule) {
 }
 
 pub(super) fn scripts(module: &mut MapModule, entries: impl IntoIterator<Item = (String, Value)>) {
-    module.scripts = entries.into_iter().collect::<BTreeMap<_, _>>();
+    module.scripts = entries.into_iter().collect::<BTreeMap<_, _>>().into();
 }

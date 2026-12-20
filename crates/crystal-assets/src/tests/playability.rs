@@ -1393,7 +1393,7 @@
         hallway.script_runtime_commands =
             parse_script_runtime_commands("BattleTowerHallway", &hallway_scripts)
                 .expect("materialize exact hallway callasm");
-        hallway.scripts = hallway_scripts;
+        hallway.scripts = hallway_scripts.into();
         let mut data = GameDataSet {
             maps: [("BattleTowerHallway".to_string(), hallway)]
                 .into_iter()
@@ -1506,7 +1506,7 @@
             parse_script_runtime_commands("Start", &scripts).expect("parse runtime commands");
         module.script_control_commands =
             parse_script_control_commands("Start", &scripts).expect("parse control commands");
-        module.scripts = scripts;
+        module.scripts = scripts.into();
         let data = GameDataSet {
             maps: [("Start".to_string(), module)].into_iter().collect(),
             ..GameDataSet::default()
@@ -1535,7 +1535,7 @@
                     "InjectedBattleScript".to_string(),
                     serde_json::json!([{"command": "startbattle", "args": []}]),
                 ),
-            ]),
+            ]).into(),
             ..GlobalScriptModule::default()
         };
         let positions = global_runtime_executable_script_command_positions(&global);
@@ -1612,7 +1612,7 @@
                     {"command": "ret", "args": []}
                 ]),
             ),
-        ]);
+        ]).into();
         module.script_runtime_commands = (0..6)
             .map(|command_index| ScriptRuntimeCommand {
                 command: "callasm".to_string(),
@@ -3621,7 +3621,7 @@
     #[test]
     fn verifier_rejects_malformed_map_section_commands_without_coercion() {
         let mut module = test_map_module("Start", "START_MAP", None);
-        module.scripts = BTreeMap::from([("KnownScript".to_string(), Value::Array(Vec::new()))]);
+        module.scripts = BTreeMap::from([("KnownScript".to_string(), Value::Array(Vec::new()))]).into();
         module.map_script_section_commands = vec![
             MapScriptSectionCommand {
                 command: "scene_script".to_string(),
@@ -3815,7 +3815,7 @@
                 command_index: 12,
             },
         ];
-        module.scripts = BTreeMap::from([("AsmScript".to_string(), Value::Array(Vec::new()))]);
+        module.scripts = BTreeMap::from([("AsmScript".to_string(), Value::Array(Vec::new()))]).into();
         let data = GameDataSet {
             maps: [("Start".to_string(), module)].into_iter().collect(),
             phone_contacts: PhoneContactCatalog(BTreeMap::from([(
@@ -4048,7 +4048,7 @@
         let global_scripts = GlobalScriptModule {
             script_runtime_commands: parse_script_runtime_commands("GlobalScripts", &scripts)
                 .expect("parse dynamic phone roots"),
-            scripts,
+            scripts: scripts.into(),
             ..GlobalScriptModule::default()
         };
         let data = GameDataSet {

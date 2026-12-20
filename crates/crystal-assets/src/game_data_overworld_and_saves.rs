@@ -244,14 +244,13 @@ impl GameDataSet {
                     })
             })
             .collect();
-        let callback_bodies: Vec<(String, String, Vec<Value>)> = callback_names
+        let callback_bodies: Vec<(String, String, ScriptCommands<'_>)> = callback_names
             .into_iter()
             .filter_map(|(kind, name)| {
                 module
                     .scripts
-                    .get(&name)
-                    .and_then(Value::as_array)
-                    .map(|body| (kind, name, body.clone()))
+                    .commands(&name)
+                    .map(|body| (kind, name, body))
             })
             .collect();
         for callback_kind in callback_kinds {
@@ -264,7 +263,7 @@ impl GameDataSet {
             }
             for (kind, callback_name, body) in &callback_bodies {
                 if kind == callback_kind {
-                    self.execute_map_callback_script(state, session, map_name, callback_name, body)?;
+                    self.execute_map_callback_script(state, session, map_name, callback_name, *body)?;
                 }
             }
         }
@@ -291,7 +290,7 @@ impl GameDataSet {
         session: &mut OverworldSession,
         map_name: &str,
         callback_name: &str,
-        body: &[Value],
+        body: ScriptCommands<'_>,
     ) -> Result<()> {
         let outer_call_stack_depth = state.script_runtime.call_stack.len();
         let outer_next_script = state.script_runtime.next_script.clone();
@@ -319,17 +318,16 @@ impl GameDataSet {
         session: &mut OverworldSession,
         map_name: &str,
         callback_name: &str,
-        body: &[Value],
+        body: ScriptCommands<'_>,
         outer_call_stack_depth: usize,
     ) -> Result<()> {
         let mut script_name = callback_name.to_string();
         let mut command_index = 0usize;
         for _ in 0..1024 {
-            let script_body: &[Value] = if script_name == callback_name {
+            let script_body = if script_name == callback_name {
                 body
             } else if let Some(target) = self
-                .compiled_script_body(&script_name)
-                .and_then(Value::as_array)
+                .script_commands(&script_name)
             {
                 target
             } else {
@@ -337,12 +335,10 @@ impl GameDataSet {
                     "callback {callback_name} targets missing compiled script {script_name}"
                 );
             };
-            let Some(entry) = script_body.get(command_index) else {
+            if command_index >= script_body.len() {
                 return Ok(());
-            };
-            let command = entry
-                .get("command")
-                .and_then(Value::as_str)
+            }
+            let command = script_body.name(command_index)
                 .with_context(|| {
                     format!("callback {callback_name} command {command_index} has no command")
                 })?;
@@ -432,11 +428,7 @@ impl GameDataSet {
                     command_index += 1;
                 }
                 "special" => {
-                    let routine = entry
-                        .get("args")
-                        .and_then(Value::as_array)
-                        .and_then(|args| args.first())
-                        .and_then(Value::as_str)
+                    let routine = script_body.argument(command_index, 0)
                         .with_context(|| {
                             format!("callback {callback_name} special has no routine")
                         })?;
@@ -2853,7 +2845,7 @@ impl GameDataSet {
             .maps
             .values()
             .find(|module| module.scripts.contains_key(&entry.source_script))
-            .map(|module| &module.scripts)
+            .map(|module| &*module.scripts)
             .or_else(|| {
                 self.global_scripts.as_ref().and_then(|module| {
                     module
@@ -3611,6 +3603,19 @@ impl GameDataSet {
         })
     }
 
+    /// Find the first definition in canonical map order, then the global bank.
+    /// A non-array definition shadows later labels just as it does in the pack.
+    pub fn script_definitions(&self, label: &str) -> Option<&MapScripts> {
+        self.maps.values().map(|map| &map.scripts)
+            .chain(self.global_scripts.iter().map(|bank| &bank.scripts))
+            .find(|scripts| scripts.contains_key(label))
+    }
+
+    /// Borrow the executable command sequence without building a JSON tree.
+    pub fn script_commands(&self, label: &str) -> Option<ScriptCommands<'_>> {
+        self.script_definitions(label)?.commands(label)
+    }
+
     pub fn compiled_script_body(&self, script_label: &str) -> Option<&serde_json::Value> {
         self.maps
             .values()
@@ -3842,7 +3847,7 @@ impl GameDataSet {
             script_phone_commands: parse_script_phone_commands(map_name, &scripts)?,
             script_runtime_commands: parse_script_runtime_commands(map_name, &scripts)?,
             script_swarm_commands: parse_script_swarm_commands(map_name, &scripts)?,
-            scripts,
+            scripts: scripts.into(),
             definitions,
         });
         Ok(())

@@ -3539,7 +3539,7 @@ impl GameDataSet {
         Ok(MapModule {
             id: map_name.to_string(),
             attributes,
-            scripts,
+            scripts: scripts.into(),
             trainer_scripts,
             scripted_trainer_battles,
             scripted_wild_battles,

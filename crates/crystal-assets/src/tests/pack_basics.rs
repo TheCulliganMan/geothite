@@ -7713,7 +7713,7 @@ fn test_map_module(id: &str, map_constant: &str, connection_target: Option<&str>
             map_events_label: None,
             connection_flags: None,
         },
-        scripts: BTreeMap::new(),
+        scripts: Default::default(),
         trainer_scripts: BTreeMap::new(),
         scripted_trainer_battles: Vec::new(),
         scripted_wild_battles: Vec::new(),

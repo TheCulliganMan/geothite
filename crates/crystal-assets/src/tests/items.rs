@@ -2197,7 +2197,7 @@ fn scripted_trainer_battle_follows_exact_post_battle_jump_for_object_event_train
         parse_script_flag_commands("Start", &scripts).expect("script flag commands parse");
     module.script_control_commands =
         parse_script_control_commands("Start", &scripts).expect("script control commands parse");
-    module.scripts = scripts;
+    module.scripts = scripts.into();
     module.scripted_trainer_battles = battles;
     let mut rival = test_object("START_RIVAL", "EVENT_RIVAL_BATTLE", 1, 1);
     rival.object_type = "OBJECTTYPE_TRAINER".to_string();
@@ -5994,7 +5994,7 @@ fn callasm_conditional_return_uses_preserved_cpu_flags() {
                 {"command": "ret", "args": []}
             ]),
         ),
-    ]);
+    ]).into();
     module.script_runtime_commands = vec![ScriptRuntimeCommand {
         command: "callasm".to_string(),
         args: vec!["CheckCanDeletePhoneNumber".to_string()],
@@ -6104,7 +6104,7 @@ fn synthetic_phone_callasms_cannot_bypass_certified_typed_dispatch() {
     );
 
     let mut module = test_map_module("PhoneRuntime", "PHONE_RUNTIME", None);
-    module.scripts = scripts;
+    module.scripts = scripts.into();
     module.script_runtime_commands = callasms.clone();
     let events = module.events.clone();
     let data = GameDataSet {

@@ -154,12 +154,17 @@ impl CrystalRuntime {
     /// Shared runtimes are left intact to avoid a copy of the entire dataset.
     pub fn compact_for_standalone_play(mut self) -> Self {
         if let Some(data) = Arc::get_mut(&mut self.data) {
-            for map in data.maps.values() {
+            data.compact_maps();
+            for map in data.maps.values_mut() {
                 for (label, body) in &map.scripts {
                     if data.map_scripts.get(label) == Some(body) {
                         data.map_scripts.remove(label);
                     }
                 }
+                map.scripts.compact();
+            }
+            if let Some(bank) = &mut data.global_scripts {
+                bank.scripts.compact();
             }
             for asset in &mut data.audio {
                 if let Some(program) = &mut asset.midi_program {
@@ -180,10 +185,21 @@ impl CrystalRuntime {
     }
 
     pub fn runtime_file(&self, relative_path: &str) -> Option<&[u8]> {
-        self.runtime_files.get(relative_path).map(Vec::as_slice)
+        self.try_runtime_file(relative_path).ok().flatten()
+    }
+
+    fn try_runtime_file(&self, relative_path: &str) -> std::io::Result<Option<&[u8]>> {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.runtime_asset_mount.read_file(&self.runtime_files, relative_path);
+        #[cfg(target_arch = "wasm32")]
+        Ok(self.runtime_files.get(relative_path).map(Vec::as_slice))
     }
 
     pub fn has_runtime_files(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.runtime_asset_mount.packed.is_some() {
+            return true;
+        }
         !self.runtime_files.is_empty()
     }
 
@@ -212,7 +228,12 @@ impl CrystalRuntime {
         // directory; errors clean partial extraction without touching a source
         // root, the original pack, or another runtime's files.
         let root = AssetRoot::new_temporary_in(temporary_parent)?;
-        for (relative, bytes) in self.runtime_files.iter() {
+        let names = self.runtime_files.keys();
+        #[cfg(not(target_arch = "wasm32"))]
+        let names = names.chain(self.runtime_asset_mount.packed.iter().flat_map(|pack| pack.names()));
+        for relative in names {
+            let bytes = self.try_runtime_file(relative)?
+                .with_context(|| format!("missing verified asset {relative}"))?;
             let path = if relative.starts_with("vendor/") {
                 root.repository_root.join(relative)
             } else {
@@ -913,7 +934,7 @@ impl CrystalRuntime {
         self.data
             .maps
             .values()
-            .flat_map(|module| module.scripts.keys().cloned())
+            .flat_map(|module| module.scripts.labels().cloned())
             .collect()
     }
 
@@ -2426,7 +2447,7 @@ impl CrystalRuntime {
     }
 
     pub fn has_script_label(&self, script_label: &str) -> bool {
-        self.data.compiled_script_body(script_label).is_some()
+        self.data.script_definitions(script_label).is_some()
     }
 
     pub fn script_owner_map(&self, script_label: &str) -> Result<String> {
@@ -2443,19 +2464,12 @@ impl CrystalRuntime {
         script_label: &str,
         command_index: usize,
     ) -> Result<String> {
-        let body = self
-            .data
-            .compiled_script_body(script_label)
+        let definitions = self.data.script_definitions(script_label)
             .with_context(|| format!("compiled game pack missing script label {script_label}"))?;
-        let command = body
-            .as_array()
-            .and_then(|commands| commands.get(command_index))
-            .with_context(|| {
-                format!("compiled script {script_label} missing command {command_index}")
-            })?;
-        command
-            .get("command")
-            .and_then(serde_json::Value::as_str)
+        let commands = definitions.commands(script_label)
+            .filter(|commands| command_index < commands.len())
+            .with_context(|| format!("compiled script {script_label} missing command {command_index}"))?;
+        commands.name(command_index)
             .map(str::to_string)
             .with_context(|| {
                 format!(
@@ -2476,8 +2490,7 @@ impl CrystalRuntime {
 
     pub fn has_script_command(&self, key: &RuntimeScriptCommandKey) -> bool {
         self.data
-            .compiled_script_body(&key.script_label)
-            .and_then(|body| body.as_array())
+            .script_commands(&key.script_label)
             .is_some_and(|commands| key.command_index < commands.len())
     }
 

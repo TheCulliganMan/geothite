@@ -143,7 +143,7 @@ mod tests {
                 ]),
             "victory must open lane before a full TM pocket can defer the gift"
         );
-        let body = room.scripts[refresh].as_array().context("gate refresh")?;
+        let body = room.scripts.commands(refresh).context("gate refresh")?;
         let (mut state, mut session) =
             data.start_overworld_session_at_runtime_tile(GYM, TilePosition::new(7, 3), &music)?;
         for flag in [

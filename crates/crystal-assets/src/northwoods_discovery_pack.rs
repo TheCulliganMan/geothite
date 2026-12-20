@@ -140,7 +140,7 @@ pub fn build_northwoods_discovery_pack(
     room.attributes.connections.clear();
     room.attributes.connection_flags = None;
     let gate = gatehouse::bind(&pack, &mut outside, &mut room, &source["gatehouse"])?;
-    room.scripts = programs.scripts;
+    room.scripts = programs.scripts.into();
     for (id, sprite, key) in [
         ("MnTaleWorker", "SPRITE_FISHER", "worker_candidate"),
         (

@@ -558,6 +558,8 @@ pub use trainer_portrait_overrides::{
     TRAINER_PORTRAIT_OVERRIDES_PATH, TrainerPortraitOverrides, trainer_class_portrait,
 };
 mod cbor_identity_hash;
+mod map_scripts;
+pub use map_scripts::{Commands as ScriptCommands, MapScripts};
 include!("map_modules.rs");
 include!("runtime_pack.rs");
 include!("verification.rs");
@@ -566,6 +568,8 @@ mod game_data_encounter_surfaces;
 mod game_data_move_reminder;
 include!("game_data.rs");
 mod pack_load_trace;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod packed_files;
 pub use pack_load_trace::with_compiled_pack_load_observer;
 include!("mutation_protocol.rs");
 include!("merge.rs");

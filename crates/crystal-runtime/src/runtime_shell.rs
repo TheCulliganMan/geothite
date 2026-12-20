@@ -1088,7 +1088,9 @@ impl RuntimeGameShell {
         let command = self
             .runtime
             .compiled_script_command_name(source_script, command_index)?;
-        let command_count = self.runtime.compiled_script_commands(source_script)?.len();
+        let command_count = self.runtime.data().script_commands(source_script)
+            .with_context(|| format!("missing compiled commands for {source_script}"))?
+            .len();
         let mutation = self.apply_compiled_script_command(
             origin_map_name,
             source_script,
@@ -1320,14 +1322,12 @@ impl RuntimeGameShell {
             if steps.len() >= max_steps {
                 anyhow::bail!("compiled script runner exceeded max_steps {max_steps}");
             }
-            let commands = self.runtime.compiled_script_commands(&current.source_script)?;
-            let command = commands.get(current.command_index);
+            let commands = self.runtime.data().script_commands(&current.source_script)
+                .with_context(|| format!("missing compiled commands for {}", current.source_script))?;
+            let command = commands.name(current.command_index);
             // These opcodes need a fresh player choice even when a background
             // interaction or a script jump reaches them inside a composed run.
-            let input_boundary = match command
-                .and_then(|command| command.get("command"))
-                .and_then(serde_json::Value::as_str)
-            {
+            let input_boundary = match command {
                 Some("givepoke" | "giveegg") => Some(RuntimeCompiledScriptBoundary::GiftPokemon),
                 Some("elevator") => Some(RuntimeCompiledScriptBoundary::ElevatorPrompt),
                 _ => None,
@@ -1343,14 +1343,8 @@ impl RuntimeGameShell {
             // A text acknowledgement may resume directly into a trade. Leave
             // that opcode to the production controller so it asks for YES/NO
             // and a fresh party selection, just as direct interaction does.
-            let pending_trade = command
-                .filter(|command| {
-                    command.get("command").and_then(serde_json::Value::as_str) == Some("trade")
-                })
-                .and_then(|command| command.get("args"))
-                .and_then(serde_json::Value::as_array)
-                .and_then(|args| args.first())
-                .and_then(serde_json::Value::as_str)
+            let pending_trade = command == Some("trade") && commands
+                .argument(current.command_index, 0)
                 .is_some_and(|id| {
                     !self
                         .session
@@ -1372,8 +1366,7 @@ impl RuntimeGameShell {
             // through a jump or a returned common script. Leave the opcode
             // unexecuted until the frontend supplies the player's response.
             if phone_inputs.accepted.is_none()
-                && command.and_then(|command| command.get("command"))
-                    .and_then(serde_json::Value::as_str) == Some("askforphonenumber")
+                && command == Some("askforphonenumber")
             {
                 return Ok(RuntimeCompiledScriptRun {
                     steps,
@@ -1382,12 +1375,11 @@ impl RuntimeGameShell {
                     ended: false,
                 });
             }
-            let modal_special = command.filter(|command|
-                command.get("command").and_then(serde_json::Value::as_str) == Some("special"))
-                .and_then(|command| command.get("args"))
-                .and_then(serde_json::Value::as_array)
-                .and_then(|args| args.first())
-                .and_then(serde_json::Value::as_str);
+            let modal_special = if command == Some("special") {
+                commands.argument(current.command_index, 0)
+            } else {
+                None
+            };
             let prompt = match modal_special {
                 Some("SetDayOfWeek") => Some(RuntimeCompiledScriptBoundary::DayOfWeekPrompt),
                 // NameRater contains its own introduction, YES/NO and party

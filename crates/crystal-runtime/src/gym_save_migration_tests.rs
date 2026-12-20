@@ -534,7 +534,7 @@ pub(super) fn map(name: &str) -> MapModule {
             map_events_label: None,
             connection_flags: None,
         },
-        scripts: BTreeMap::new(),
+        scripts: Default::default(),
         trainer_scripts: BTreeMap::new(),
         scripted_trainer_battles: Vec::new(),
         scripted_wild_battles: Vec::new(),

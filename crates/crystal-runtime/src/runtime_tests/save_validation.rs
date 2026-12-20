@@ -455,12 +455,12 @@ fn runtime_stone_table_save_fixture(
     if global {
         data.global_scripts = Some(crystal_assets::GlobalScriptModule {
             definitions: scripts.clone(),
-            scripts,
+            scripts: scripts.into(),
             ..Default::default()
         });
     } else {
         let mut map = runtime_map();
-        map.scripts = scripts;
+        map.scripts = scripts.into();
         data.maps.insert("RuntimeMap".to_string(), map);
     }
     let mut state = GameState::default();

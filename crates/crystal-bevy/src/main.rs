@@ -121,15 +121,22 @@ fn run_client() -> Result<()> {
     let loaded = {
         #[cfg(feature = "operation-trace")]
         let _span = bevy::log::info_span!("crystal_pack_read_verify").entered();
-        crystal_assets::read_loaded_verified_compiled_game_pack(&pack_path)
-            .with_context(|| format!("load compiled game pack {}", pack_path.display()))?
+        #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+        let result = crystal_runtime::StreamingPack::open(&pack_path);
+        #[cfg(not(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))))]
+        let result = crystal_assets::read_loaded_verified_compiled_game_pack(&pack_path);
+        result.with_context(|| format!("load compiled game pack {}", pack_path.display()))?
     };
     let runtime = {
         #[cfg(feature = "native-2d-profile")]
         crystal_bevy::bevy_shell::native_profile::stage("runtime", true);
         #[cfg(feature = "operation-trace")]
         let _span = bevy::log::info_span!("crystal_runtime_load").entered();
-        CrystalRuntime::from_loaded_compiled_pack(&asset_root, loaded)?
+        #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+        let game = loaded.into_runtime(&asset_root)?;
+        #[cfg(not(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))))]
+        let game = CrystalRuntime::from_loaded_compiled_pack(&asset_root, loaded)?;
+        game
     };
     #[cfg(feature = "native-2d-profile")]
     crystal_bevy::bevy_shell::native_profile::stage("runtime", false);

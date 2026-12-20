@@ -1127,7 +1127,7 @@ fn runtime_map() -> MapModule {
             map_events_label: Some("RuntimeMap_MapEvents".to_string()),
             connection_flags: None,
         },
-        scripts: BTreeMap::new(),
+        scripts: Default::default(),
         trainer_scripts: BTreeMap::new(),
         scripted_trainer_battles: Vec::new(),
         scripted_wild_battles: Vec::new(),

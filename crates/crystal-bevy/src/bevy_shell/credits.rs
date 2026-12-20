@@ -4134,22 +4134,15 @@ fn compiled_special_routine_at(
     // Read the canonical compiled command body. Derived per-map runtime
     // indexes can omit a shared ASM script label, while the script runner and
     // its cursor always address this body directly.
-    let command = runtime_shell
-        .shell
-        .runtime()
-        .compiled_script_commands(source_script)?
-        .into_iter()
-        .nth(command_index);
-    Ok(command
-        .filter(|command| command.get("command").and_then(serde_json::Value::as_str) == Some("special"))
-        .and_then(|command| {
-            command
-                .get("args")
-                .and_then(serde_json::Value::as_array)
-                .and_then(|args| args.first())
-                .and_then(serde_json::Value::as_str)
-                .map(str::to_string)
-        }))
+    let data = runtime_shell.shell.runtime().data();
+    let definitions = data.script_definitions(source_script)
+        .with_context(|| format!("compiled game pack missing script label {source_script}"))?;
+    let commands = definitions.commands(source_script)
+        .with_context(|| format!("compiled script {source_script} is not a command array"))?;
+    if commands.name(command_index) != Some("special") {
+        return Ok(None);
+    }
+    Ok(commands.argument(command_index, 0).map(str::to_owned))
 }
 
 fn visible_runtime_menu_disables_b(

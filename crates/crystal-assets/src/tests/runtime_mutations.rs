@@ -2868,7 +2868,7 @@ fn temp_test_path(name: &str) -> PathBuf {
 #[test]
 fn verifier_rejects_unknown_object_movement_data_without_direction_fallback() {
     let mut module = test_map_module("Start", "START_MAP", None);
-    module.scripts = BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]);
+    module.scripts = BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]).into();
     let mut object = test_object("START_OBJECT", "EVENT_START_OBJECT", 0, 0);
     object.spritemovedata = "spritemovedata_standing_down".to_string();
     let mut malformed = test_object("START_MALFORMED_OBJECT", "EVENT_START_MALFORMED", 1, 0);
@@ -2907,7 +2907,7 @@ fn verifier_rejects_unknown_object_movement_data_without_direction_fallback() {
 #[test]
 fn verifier_rejects_object_movement_radii_that_do_not_fit_the_asm_nibbles() {
     let mut module = test_map_module("Start", "START_MAP", None);
-    module.scripts = BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]);
+    module.scripts = BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]).into();
     let mut invalid_x = test_object("INVALID_X_RADIUS", "EVENT_INVALID_X_RADIUS", 0, 0);
     invalid_x.move_range_x = 16;
     let mut invalid_y = test_object("INVALID_Y_RADIUS", "EVENT_INVALID_Y_RADIUS", 1, 0);
@@ -2941,7 +2941,7 @@ fn verifier_rejects_map_object_and_event_records_that_do_not_fit_asm_storage() {
     let mut too_many = test_map_module("TooMany", "TOO_MANY", None);
     too_many.attributes.width = 8;
     too_many.blocks = vec![1; 8];
-    too_many.scripts = BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]);
+    too_many.scripts = BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]).into();
     too_many.objects = (0..256)
         .map(|index| {
             test_object(
@@ -2957,7 +2957,7 @@ fn verifier_rejects_map_object_and_event_records_that_do_not_fit_asm_storage() {
     bad_object_coordinate.attributes.width = 127;
     bad_object_coordinate.blocks = vec![1; 127];
     bad_object_coordinate.scripts =
-        BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]);
+        BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]).into();
     bad_object_coordinate.objects = vec![test_object(
         "UNSTORABLE_OBJECT",
         "EVENT_UNSTORABLE_OBJECT",
@@ -2972,7 +2972,7 @@ fn verifier_rejects_map_object_and_event_records_that_do_not_fit_asm_storage() {
         ("ObjectScript".to_string(), Value::Array(Vec::new())),
         ("CoordScript".to_string(), Value::Array(Vec::new())),
         ("BackgroundScript".to_string(), Value::Array(Vec::new())),
-    ]);
+    ]).into();
     bad_event_coordinate.events.warps = vec![WarpEvent {
         index: 1,
         x: 256,
@@ -3033,7 +3033,7 @@ fn verifier_rejects_map_object_and_event_records_that_do_not_fit_asm_storage() {
 #[test]
 fn verifier_rejects_object_schedules_outside_the_two_asm_byte_forms() {
     let mut module = test_map_module("Start", "START_MAP", None);
-    module.scripts = BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]);
+    module.scripts = BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]).into();
     let mut invalid_first_hour =
         test_object("INVALID_FIRST_HOUR", "EVENT_INVALID_FIRST_HOUR", 0, 0);
     invalid_first_hour.hram_x = -2;
@@ -3083,7 +3083,7 @@ fn verifier_rejects_object_schedules_outside_the_two_asm_byte_forms() {
 #[test]
 fn verifier_rejects_object_types_not_implemented_by_rust_runtime() {
     let mut module = test_map_module("Start", "START_MAP", None);
-    module.scripts = BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]);
+    module.scripts = BTreeMap::from([("ObjectScript".to_string(), Value::Array(Vec::new()))]).into();
     let exact = test_object("START_OBJECT", "EVENT_START_OBJECT", 0, 0);
     let mut malformed = test_object("START_MALFORMED_OBJECT", "EVENT_START_MALFORMED", 1, 0);
     malformed.object_type = "OBJECTTYPE SCRIPT".to_string();
@@ -6308,7 +6308,7 @@ fn modpack_manifest_supports_typed_pokemon_and_map_additions() {
                     map_events_label: None,
                     connection_flags: None,
                 },
-                scripts: BTreeMap::new(),
+                scripts: Default::default(),
                 trainer_scripts: BTreeMap::new(),
                 scripted_trainer_battles: Vec::new(),
                 scripted_wild_battles: Vec::new(),

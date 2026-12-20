@@ -93,7 +93,7 @@ pub fn compatible_save_sources(runtime: &CrystalRuntime) -> Result<Vec<Compatibl
 }
 
 fn runtime_compatibility(runtime: &CrystalRuntime) -> Result<Option<Compatibility>> {
-    let Some(bytes) = runtime.runtime_file(SAVE_COMPATIBILITY_FILE) else {
+    let Some(bytes) = runtime.try_runtime_file(SAVE_COMPATIBILITY_FILE)? else {
         return Ok(None);
     };
     let target = runtime.modpack().id();

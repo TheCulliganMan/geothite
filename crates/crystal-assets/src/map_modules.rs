@@ -3,7 +3,7 @@
 pub struct MapModule {
     pub id: String,
     pub attributes: MapAttributes,
-    pub scripts: BTreeMap<String, Value>,
+    pub scripts: MapScripts,
     pub trainer_scripts: BTreeMap<String, TrainerBattleRequest>,
     pub scripted_trainer_battles: Vec<ScriptedTrainerBattle>,
     pub scripted_wild_battles: Vec<ScriptedWildBattle>,
@@ -39,6 +39,90 @@ pub struct MapModule {
     pub blocks: Vec<u16>,
 }
 
+impl GameDataSet {
+    /// Compact assembled maps for standalone play after verification and patching.
+    ///
+    /// Removes split dimension records only when the module already contains
+    /// both values and the record carries no other information. Do not use the
+    /// resulting dataset to rebuild or rehash a content pack.
+    pub fn compact_maps(&mut self) {
+        for map in self.maps.values_mut() {
+            let attributes = &map.attributes;
+            if let Some(constant) = attributes.map_constant.as_deref()
+                && let Some(Value::Object(size)) = self.map_dimensions.get(constant)
+                && size.len() == 2
+                && size.get("width").and_then(Value::as_u64) == Some(u64::from(attributes.width))
+                && size.get("height").and_then(Value::as_u64) == Some(u64::from(attributes.height))
+            {
+                self.map_dimensions.remove(constant);
+            }
+            map.trim_storage();
+        }
+        // Connection and warp resolution still consult the split attributes.
+        // changemapblocks can also request an alternate block payload by label.
+        for attributes in self.map_attributes.values_mut() {
+            attributes.connections.shrink_to_fit();
+        }
+        for encoded in self.map_blocks.values_mut() {
+            encoded.shrink_to_fit();
+        }
+    }
+}
+
+impl MapModule {
+    fn trim_storage(&mut self) {
+        self.blocks.shrink_to_fit();
+        self.attributes.connections.shrink_to_fit();
+        self.objects.shrink_to_fit();
+        self.events.warps.shrink_to_fit();
+        self.events.coord_events.shrink_to_fit();
+        self.events.bg_events.shrink_to_fit();
+        self.scenes.scenes.shrink_to_fit();
+
+        // Small maps can carry dozens of short typed command lists. Retain
+        // their exact order and contents without the builder's growth space.
+        self.scripted_trainer_battles.shrink_to_fit();
+        self.scripted_wild_battles.shrink_to_fit();
+        self.script_item_grants.shrink_to_fit();
+        self.script_item_checks.shrink_to_fit();
+        self.script_item_takes.shrink_to_fit();
+        self.script_economy_commands.shrink_to_fit();
+        self.gift_pokemon_scripts.shrink_to_fit();
+        self.script_flag_commands.shrink_to_fit();
+        self.script_scene_commands.shrink_to_fit();
+        self.script_audio_commands.shrink_to_fit();
+        self.script_block_changes.shrink_to_fit();
+        self.script_object_commands.shrink_to_fit();
+        self.script_movements.shrink_to_fit();
+        self.script_map_commands.shrink_to_fit();
+        self.script_text_commands.shrink_to_fit();
+        self.script_variable_commands.shrink_to_fit();
+        self.script_control_commands.shrink_to_fit();
+        self.script_field_pickups.shrink_to_fit();
+        self.script_shop_commands.shrink_to_fit();
+        self.script_phone_commands.shrink_to_fit();
+        self.script_runtime_commands.shrink_to_fit();
+        self.script_swarm_commands.shrink_to_fit();
+        self.map_script_section_commands.shrink_to_fit();
+        self.map_event_section_commands.shrink_to_fit();
+        for movement in &mut self.script_movements {
+            movement.steps.shrink_to_fit();
+        }
+        for body in self.script_text_bodies.values_mut() {
+            body.commands.shrink_to_fit();
+            for command in &mut body.commands {
+                command.args.shrink_to_fit();
+            }
+        }
+        for command in &mut self.map_script_section_commands {
+            command.args.shrink_to_fit();
+        }
+        for command in &mut self.map_event_section_commands {
+            command.args.shrink_to_fit();
+        }
+    }
+}
+
 /// Typed command indexes for ASM scripts shared by every map. Standard and
 /// phone scripts are exported as bank-level objects rather than map modules,
 /// but execute through the same script engine and therefore need the same
@@ -48,7 +132,7 @@ pub struct MapModule {
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GlobalScriptModule {
-    pub scripts: BTreeMap<String, Value>,
+    pub scripts: MapScripts,
     pub definitions: BTreeMap<String, Value>,
     pub script_item_grants: Vec<ScriptItemGrant>,
     pub script_item_checks: Vec<ScriptItemAccess>,

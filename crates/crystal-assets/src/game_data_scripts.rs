@@ -1113,11 +1113,11 @@ impl GameDataSet {
         let mut labels = self
             .map_module(map_name)?
             .scripts
-            .keys()
+            .labels()
             .cloned()
             .collect::<BTreeSet<_>>();
         if let Some(module) = &self.global_scripts {
-            labels.extend(module.scripts.keys().cloned());
+            labels.extend(module.scripts.labels().cloned());
         }
         Ok(labels)
     }
@@ -1384,11 +1384,8 @@ impl GameDataSet {
         };
         let is_trainer_table = module
             .scripts
-            .get(source_script)
-            .and_then(Value::as_array)
-            .and_then(|commands| commands.get(command_index))
-            .and_then(|command| command.get("command"))
-            .and_then(Value::as_str)
+            .commands(source_script)
+            .and_then(|commands| commands.name(command_index))
             == Some("trainer");
         Ok(is_trainer_table.then_some(request))
     }

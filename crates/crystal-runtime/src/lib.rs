@@ -11,6 +11,8 @@ mod map_catalog;
 mod music_catalog;
 #[cfg(not(target_arch = "wasm32"))]
 mod native_assets;
+#[cfg(not(target_arch = "wasm32"))]
+pub use native_assets::StreamingPack;
 mod northstar_balls;
 mod northstar_save_migration;
 pub use northstar_save_migration::migrate_northstar_reviewed_save;
@@ -241,8 +243,8 @@ static BROWSER_RUNTIME_FILES: OnceLock<Arc<BTreeMap<String, Vec<u8>>>> = OnceLoc
 pub fn read_runtime_asset(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
     let path = path.as_ref();
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(bytes) = native_assets::lookup(path, |entry| entry.map(<[u8]>::to_vec)) {
-        return bytes.ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound));
+    if let Some(bytes) = native_assets::lookup(path, |entry| entry.read().map(<[u8]>::to_vec)) {
+        return bytes;
     }
     #[cfg(target_arch = "wasm32")]
     if let Some(files) = BROWSER_RUNTIME_FILES.get() {
@@ -261,7 +263,7 @@ pub fn read_runtime_asset(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
 pub fn runtime_asset_exists(path: impl AsRef<Path>) -> bool {
     let path = path.as_ref();
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(found) = native_assets::lookup(path, |entry| entry.is_some()) {
+    if let Some(found) = native_assets::lookup(path, |entry| entry.exists()) {
         return found;
     }
     #[cfg(target_arch = "wasm32")]
@@ -301,10 +303,10 @@ pub fn open_runtime_image(path: impl AsRef<Path>) -> image::ImageResult<image::D
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if let Some(image) = native_assets::lookup(path, |entry| entry.map(image::load_from_memory)) {
-            return image.unwrap_or_else(|| {
-                Err(image::ImageError::IoError(std::io::ErrorKind::NotFound.into()))
-            });
+        if let Some(image) = native_assets::lookup(path, |entry| {
+            image::load_from_memory(entry.read().map_err(image::ImageError::IoError)?)
+        }) {
+            return image;
         }
         image::open(path)
     }
@@ -409,6 +411,8 @@ pub struct CrystalRuntime {
 #[derive(Debug, Default)]
 struct RuntimeAssetMountCache {
     root: OnceLock<AssetRoot>,
+    #[cfg(not(target_arch = "wasm32"))]
+    packed: Option<crystal_assets::packed_files::PackedFiles>,
 }
 
 impl PartialEq for RuntimeAssetMountCache {
