@@ -40,6 +40,11 @@ fn main() -> Result<()> {
         feature = "desktop-app"
     ))]
     if let Err(error) = &result {
+        #[cfg(feature = "native-2d-profile")]
+        if env::var_os("GEOTHITE_2D_TRACE").is_some() {
+            eprintln!("{error:#}");
+            return result;
+        }
         if !env::args().any(|argument| argument == "--check-installation") {
             let message = format!("Geothite could not start.\n\n{error:#}");
             #[cfg(target_os = "windows")]
@@ -72,6 +77,18 @@ fn show_desktop_startup_error(message: &str) {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn run_native() -> Result<()> {
+    #[cfg(feature = "native-2d-profile")]
+    if let Some(path) = env::var_os("GEOTHITE_2D_TRACE") {
+        use crystal_bevy::bevy_shell::native_profile;
+
+        native_profile::start(path)?;
+        return crystal_assets::with_compiled_pack_load_observer(native_profile::stage, run_client);
+    }
+    run_client()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn run_client() -> Result<()> {
     #[cfg(feature = "operation-trace")]
     let _trace = crystal_bevy::operation_trace::start();
     let args = parse_args_from(env::args().skip(1))?;
@@ -108,10 +125,22 @@ fn run_native() -> Result<()> {
             .with_context(|| format!("load compiled game pack {}", pack_path.display()))?
     };
     let runtime = {
+        #[cfg(feature = "native-2d-profile")]
+        crystal_bevy::bevy_shell::native_profile::stage("runtime", true);
         #[cfg(feature = "operation-trace")]
         let _span = bevy::log::info_span!("crystal_runtime_load").entered();
         CrystalRuntime::from_loaded_compiled_pack(&asset_root, loaded)?
     };
+    #[cfg(feature = "native-2d-profile")]
+    crystal_bevy::bevy_shell::native_profile::stage("runtime", false);
+    #[cfg(feature = "native-2d-profile")]
+    if let Some(directory) = env::var_os("GEOTHITE_2D_FIXTURES") {
+        return crystal_bevy::bevy_shell::native_profile::fixtures(
+            &asset_root,
+            runtime,
+            Path::new(&directory),
+        );
+    }
     let automatic_save_slot = args.save_path.is_none() && args.load_save.is_none();
     let default_save_path = match args.save_path {
         Some(path) => path,

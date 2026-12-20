@@ -97,6 +97,7 @@ voxel-view = ["bevy-shell", "dep:crystal-voxel-view"]
 browser-webgpu = ["bevy-shell", "bevy/webgpu", "dep:naga"]
 location-tester = ["crystal-runtime/location-tester", "crystal-runtime/test-fixtures", "voxel-view", "crystal-assets/test-fixtures"]
 performance-audit = ["location-tester", "dep:wgpu"]
+native-2d-profile = ["bevy-shell"]
 # Normal previews use System directly; allocation diagnostics are explicit.
 allocation-tester = ["location-tester"]
 # Opt-in same-binary runtime tree entity benchmark controls.

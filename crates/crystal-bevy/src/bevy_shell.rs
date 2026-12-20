@@ -143,6 +143,8 @@ mod pokemon_overworld_art;
 mod source_sprite_renderer;
 #[cfg(not(target_arch = "wasm32"))]
 mod source_view_schedule;
+#[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+pub mod native_profile;
 #[cfg(test)]
 mod sprite_sync_tests;
 #[cfg(not(target_arch = "wasm32"))]
@@ -1903,9 +1905,13 @@ struct NativeAudioPreparation {
 }
 
 #[cfg(all(not(test), not(target_arch = "wasm32")))]
-struct NativeAudioOutput {
-    _stream: rodio::OutputStream,
-    handle: rodio::OutputStreamHandle,
+enum NativeAudioOutput {
+    Device {
+        _stream: rodio::OutputStream,
+        handle: rodio::OutputStreamHandle,
+    },
+    #[cfg(feature = "native-2d-profile")]
+    NoDevice,
 }
 
 #[cfg(all(not(test), not(target_arch = "wasm32")))]
@@ -1923,13 +1929,20 @@ impl NativeAudioBackend {
         // CoreAudio/device enumeration can block for hundreds of milliseconds.
         // Open the stream before app.run(), so first music playback cannot
         // freeze a presented game frame. Keep the stream on its owning thread.
-        let (stream, handle) =
-            rodio::OutputStream::try_default().context("open native audio output stream")?;
-        Ok(Self {
-            output: NativeAudioOutput {
+        let output = match rodio::OutputStream::try_default() {
+            Ok((stream, handle)) => NativeAudioOutput::Device {
                 _stream: stream,
                 handle,
             },
+            #[cfg(feature = "native-2d-profile")]
+            Err(rodio::StreamError::NoDevice) if native_profile::enabled() => {
+                native_profile::stage("audio.no_device", true);
+                NativeAudioOutput::NoDevice
+            }
+            Err(error) => return Err(error).context("open native audio output stream"),
+        };
+        Ok(Self {
+            output,
             // Ordinary native gameplay plays sound in development and shipped
             // builds. Capture tools and an explicit preview mute stay silent.
             preview_muted: preview_audio_policy::muted(
@@ -2100,7 +2113,14 @@ impl NativeAudioBackend {
             self.stop_transient();
         }
         self.transient_sinks.retain(|sink| !sink.empty());
-        let sink = rodio::Sink::try_new(&self.output.handle).context("create native audio sink")?;
+        let sink = match &self.output {
+            NativeAudioOutput::Device { handle, .. } => {
+                rodio::Sink::try_new(handle).context("create native audio sink")?
+            }
+            // Retain the real decoded sources and one-shot deadlines without a device.
+            #[cfg(feature = "native-2d-profile")]
+            NativeAudioOutput::NoDevice => rodio::Sink::new_idle().0,
+        };
         if matches!(command.kind, ModpackAudioKind::Music) {
             sink.set_volume(music_volume_during_transient(
                 self.music_volume * self.output_volume(),
@@ -7095,6 +7115,8 @@ pub fn run_bevy_shell(
     app.insert_resource(verified_pc_lcd.clone());
     #[cfg(not(target_arch = "wasm32"))]
     source_view_schedule::install(&mut app);
+    #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+    native_profile::install(&mut app);
     let app_exit = app.run();
     #[cfg(target_os = "macos")]
     // The runner has now returned/dropped its render world. Release the final
@@ -9212,11 +9234,15 @@ fn initialize_bevy_runtime_shell(
     runtime.install_browser_runtime_files()?;
     #[cfg(any(test, feature = "location-tester"))]
     let runtime_tile_start = matches!(&start, BevyShellStart::NewGameAtRuntimeTile { .. });
+    #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+    native_profile::stage("mount", true);
     let asset_root = if cfg!(not(target_arch = "wasm32")) && runtime.has_runtime_files() {
         runtime.materialize_runtime_files()?
     } else {
         asset_root
     };
+    #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+    native_profile::stage("mount", false);
     let initial_arrival_reason = match &start {
         BevyShellStart::NewGame { .. } => Some("new_game"),
         #[cfg(any(test, feature = "location-tester"))]
@@ -9280,6 +9306,8 @@ fn initialize_bevy_runtime_shell(
         .as_ref()
         .map(|_| load_intro_sprite_anim_bundle(runtime.data().sprite_anim_bundle.as_str()))
         .transpose()?;
+    #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+    native_profile::stage("shell", true);
     let mut shell = match start {
         BevyShellStart::NewGame { spawn_identifier } => {
             RuntimeGameShell::new_game(asset_root.clone(), runtime.clone(), spawn_identifier)?
@@ -9306,6 +9334,8 @@ fn initialize_bevy_runtime_shell(
             save_path: _,
         } => RuntimeGameShell::new_game(asset_root.clone(), runtime.clone(), spawn_identifier)?,
     };
+    #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+    native_profile::stage("shell", false);
     // Restore civil time before loaded-map callbacks can inspect it. Text
     // frontends do not have a Bevy update before those callbacks run.
     if restore_loaded_visible_state && startup_policy::is_minnesota(&runtime) {
