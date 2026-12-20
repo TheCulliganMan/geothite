@@ -1,12 +1,12 @@
 {
-  "version": 2026122001,
+  "version": 2026122003,
   "edition": "minnesota-headwaters-v01",
   "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
   "hosted": "600859633945d5a621d46ada30f6f5d1e75d579b1c8defb020d0b838ba0882d0",
   "content": "af9706d942b7d7c281abf8b14fdb8d34862c7cdc00f8f79821badd96faf36489",
-  "previousVersion": 2026121803,
+  "previousVersion": 2026122001,
   "desktop": {
-    "version": 2026122003,
+    "version": 2026122004,
     "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
     "checksums": "2c4c5d6c08cacbd4533649dce69781c837e2122fccb55fffd1fef0281181cf78",
     "previousVersion": 2026122002,
