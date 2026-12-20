@@ -36,7 +36,7 @@
       "introduced_generation": null,
       "canonical_number": null,
       "category": "physical",
-      "description": "The winter lynx springs from cover, raking the target with ember-bright paws. Has a 20% chance to burn.",
+      "description": "Rakes the foe with fiery claws. 20% chance to burn.",
       "animation_donor": "FLAME_WHEEL",
       "battle": {
         "source_index": 271,
@@ -65,7 +65,7 @@
       "introduced_generation": null,
       "canonical_number": null,
       "category": "physical",
-      "description": "A broad paddle-tail stroke drives a crescent of water through the target’s guard. Has a 30% chance to lower Attack by one stage.",
+      "description": "Sweeps a paddle tail through water. 30% chance to lower the foe's Attack.",
       "animation_donor": "WATERFALL",
       "battle": {
         "source_index": 272,

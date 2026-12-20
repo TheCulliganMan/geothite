@@ -68,7 +68,7 @@ pub(super) fn design(id: &str) -> Option<Design> {
         "STORM_HOOF" => (Storm, Motif::Bolt, Gold, Blue, "STAMP", "SFX_RAGE", "SFX_HORN_ATTACK"),
         "BUR_BURST" => (Bur, Motif::Leaf, Green, Brown, "DRAW", "SFX_VINE_WHIP", "SFX_POISON_STING"),
         "HATCH_CLOUD" => (Hatch, Motif::Wings, Gold, Green, "RISE", "SFX_RAZOR_WIND", "SFX_BIND"),
-        "CURD_CRUNCH" => (Curd, Motif::Star, Gold, Red, "ARC", "SFX_COMET_PUNCH", "SFX_BITE"),
+        "CURD_CRUNCH" => (Curd, Motif::Star, Gold, Red, "ARC", "SFX_METRONOME", "SFX_METRONOME"),
         "ORE_FANG" => (Ore, Motif::Agate, Gray, Red, "BRACE", "SFX_SHARPEN", "SFX_BITE"),
         "RAIL_SPIKE" => (Spike, Motif::Rail, Gray, Gold, "PUSH", "SFX_SWORDS_DANCE", "SFX_HORN_ATTACK"),
         "RINK_CHECK" => (Rink, Motif::Shard, Blue, Gray, "PUSH", "SFX_RAZOR_WIND", "SFX_HEADBUTT"),

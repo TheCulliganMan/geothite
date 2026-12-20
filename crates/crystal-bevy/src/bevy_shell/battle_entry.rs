@@ -3508,6 +3508,15 @@ fn install_visible_move_learn_result_sequence(
     Ok(())
 }
 
+// ASM prompts use uppercase tokens and may include an empty buffer. Only
+// the regional aliases need a separate label instead of the raw move ID.
+fn move_learning_label(snapshot: &RuntimeShellSnapshot, id: &str) -> String {
+    if snapshot.moves.iter().any(|m| m.move_id == id && (292..=351).contains(&m.source_index)) {
+        return battle_move_display_name(snapshot, id).to_uppercase();
+    }
+    id.replace('_', " ")
+}
+
 fn visible_move_learning_text_pages(
     runtime_shell: &BevyRuntimeShell,
     text_target: &str,
@@ -3520,14 +3529,13 @@ fn visible_move_learning_text_pages(
     named_buffers.insert("wMonOrItemNameBuffer".to_string(), nickname.to_string());
     named_buffers.insert(
         "STRING_BUFFER_1".to_string(),
-        string_buffer_1.replace('_', " "),
+        if text_target == "_MoveForgotText" {
+            move_learning_label(&snapshot, string_buffer_1)
+        } else {
+            string_buffer_1.replace('_', " ")
+        },
     );
-    let move_name = snapshot
-        .moves
-        .iter()
-        .find(|move_data| move_data.move_id == move_id)
-        .map(|move_data| move_data.name.replace('_', " "))
-        .unwrap_or_else(|| move_id.replace('_', " "));
+    let move_name = move_learning_label(&snapshot, move_id);
     named_buffers.insert("STRING_BUFFER_2".to_string(), move_name);
     let text = runtime_shell.shell.text_snapshot(text_target)?;
     let asm_text = text

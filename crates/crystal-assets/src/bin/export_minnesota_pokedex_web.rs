@@ -243,6 +243,9 @@ fn swatches(words: &[u16]) -> String {
         .collect()
 }
 fn move_name(id: &str) -> String {
+    if let Some(name) = crystal_assets::lakecountry_lessons::display_name(id) {
+        return name.to_owned();
+    }
     match id {
         "PSYCHIC_M" => "Psychic".into(),
         "SOLARBEAM" => "Solar Beam".into(),
@@ -465,7 +468,10 @@ fn main() -> Result<()> {
                 .with_context(|| format!("TM/HM learnset for {runtime_name}"))?;
             }
             if let Some(learnset) = pack.data().learnsets.get(&runtime_name) {
-                profile["level_moves"] = serde_json::to_value(learnset)?;
+                let rows: Vec<_> = learnset.iter().map(|row| {
+                    (row.0, crystal_assets::lakecountry_lessons::lesson_at(&runtime_name, row.0, &row.1))
+                }).collect();
+                profile["level_moves"] = serde_json::to_value(rows)?;
             }
         }
     }

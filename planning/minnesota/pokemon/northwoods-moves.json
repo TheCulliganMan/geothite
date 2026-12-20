@@ -687,7 +687,7 @@
       "introduced_generation": null,
       "canonical_number": null,
       "category": "physical",
-      "description": "Magnetic armor plates align into an iron rail and ram the target. Has a 30% chance to lower Defense by one stage.",
+      "description": "Slams iron plates together. 30% chance to lower the foe's Defense.",
       "animation_donor": "IRON_TAIL",
       "battle": {
         "source_index": 260,
@@ -716,7 +716,7 @@
       "introduced_generation": null,
       "canonical_number": null,
       "category": "physical",
-      "description": "A marsh-pressure proboscis drains the target. Restores half the actual damage dealt, rounded down, with a one-HP minimum.",
+      "description": "Drains the foe with a sting and heals half the damage dealt.",
       "animation_donor": "LEECH_LIFE",
       "battle": {
         "source_index": 261,
@@ -745,7 +745,7 @@
       "introduced_generation": null,
       "canonical_number": null,
       "category": "physical",
-      "description": "The hinged frost flag snaps upright and fires an ice-fishing ambush with +1 priority.",
+      "description": "An ice fishing flag snaps up for a priority hit.",
       "animation_donor": "ICE_BEAM",
       "battle": {
         "source_index": 262,
@@ -774,7 +774,7 @@
       "introduced_generation": null,
       "canonical_number": null,
       "category": "special",
-      "description": "Two slipper steps spiral into petals. Has a 20% chance to confuse the target; the user is not locked into the dance.",
+      "description": "Swirls petals in a dance. 20% chance to confuse the foe.",
       "animation_donor": "PETAL_DANCE",
       "battle": {
         "source_index": 263,
@@ -803,7 +803,7 @@
       "introduced_generation": null,
       "canonical_number": null,
       "category": "physical",
-      "description": "Pressure-chamber gills propel a spinning muzzle-first charge. Has a 30% chance to lower Defense by one stage.",
+      "description": "Spins nose first through water. 30% chance to lower the foe's Defense.",
       "animation_donor": "WATERFALL",
       "battle": {
         "source_index": 264,

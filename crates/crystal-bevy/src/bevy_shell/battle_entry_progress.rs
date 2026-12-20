@@ -1203,7 +1203,7 @@ fn resolve_visible_script_party_selection(
                     close_party_menu = false;
                     resume_immediately = false;
                 } else {
-                    let learned_move = move_id.replace('_', " ");
+                    let learned_move = move_id.clone();
                     let used = if reminder {
                         runtime_shell
                             .shell
@@ -1299,7 +1299,7 @@ fn resolve_visible_script_party_selection(
                 return Ok(());
             }
             runtime_shell.pc_notice = None;
-            let learned_move = move_id.replace('_', " ");
+            let learned_move = move_id.clone();
             let used = if reminder {
                 runtime_shell.shell.relearn_party_move_special(
                     party_index,

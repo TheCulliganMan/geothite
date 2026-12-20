@@ -6978,7 +6978,9 @@ fn move_tutor(
     let (species, learned) = {
         let pokemon = required_party_pokemon_mut(state, routine, party_slot)?;
         let species = pokemon.species.id.clone();
-        let learned = if pokemon.moves.iter().any(|known| known.name == move_name) {
+        let learned = if !crate::models::move_data::allows_signature(&species, &move_name)
+            || pokemon.moves.iter().any(|known| known.name == move_name)
+        {
             false
         } else {
             pokemon.moves.push(LearnedMove {

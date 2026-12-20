@@ -78,6 +78,7 @@ impl CrystalRuntime {
             _,
             pack_identity,
         ) = pack.into_parts();
+        crystal_assets::lakecountry_lessons::apply(&mut data);
         if data.compiled_script_body("UsedSurfScript").is_none()
             && data.story_events.iter().any(|payload|
                 payload.get("OverworldEvents")

@@ -14,17 +14,23 @@ use crystal_core::random::Random;
 use crystal_core::state::GameState;
 use crystal_core::systems::move_reminder;
 
-use super::{Lesson, RegionalRoster, lessons};
+use super::{Lesson, RegionalRoster, catalog};
 use crate::GameDataSet;
 
 #[test]
 fn regional_lessons_cover_the_active_families_and_all_types() -> Result<()> {
     let roster = RegionalRoster::current()?;
-    let catalog = lessons()?;
+    let catalog = catalog()?;
     let mut slots = BTreeSet::new();
     let mut learners = BTreeSet::new();
     let mut types = BTreeSet::new();
-    for entry in &catalog {
+    for row in &catalog.training {
+        let learner = &row.learner;
+        assert!(roster.allowed.contains(&learner.runtime_name));
+        assert!(slots.insert((&learner.runtime_name, learner.level)));
+        learners.insert(learner.runtime_name.as_str());
+    }
+    for entry in &catalog.moves {
         types.insert(&entry.battle.move_type);
         for learner in &entry.learners {
             assert!(roster.allowed.contains(&learner.runtime_name));
@@ -92,9 +98,24 @@ fn lakecountry_preserves_crystal_and_updates_every_regional_script() -> Result<(
 #[ignore = "requires CRYSTAL_LAKECOUNTRY_PACK"]
 fn lakecountry_lessons_reminder_trainers_and_effects() -> Result<()> {
     let pack = crate::read_verified_compiled_game_pack(env::var("CRYSTAL_LAKECOUNTRY_PACK")?)?;
-    let data = pack.data();
+    let mut current = pack.data().clone();
+    crate::lakecountry_lessons::apply(&mut current);
+    let data = &current;
+    for row in catalog()?.training {
+        let name = &row.learner.runtime_name;
+        let mon = data.create_pokemon(name, row.learner.level, Dv::default())?;
+        assert_eq!(mon.moves.last().map(|m| &m.name), Some(&row.move_id));
+        assert!(!data.learnsets[name].iter().any(|m| m.1 == "CURD_CRUNCH"));
+    }
     let state = GameState::reset_wram_for_new_game();
-    for lesson in lessons()? {
+    assert_eq!(data.move_names[327], "Curd Squeak");
+    assert_eq!(data.move_names[340], "Line Snare");
+    for (species, lessons) in &data.learnsets {
+        for row in lessons {
+            assert!(crystal_core::models::move_data::allows_signature(species, &row.1));
+        }
+    }
+    for lesson in catalog()?.moves {
         let id = &lesson.id;
         assert_eq!(data.moves[id], lesson.battle);
         assert_eq!(data.type_categories.moves[id], lesson.category);

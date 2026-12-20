@@ -774,8 +774,28 @@ pub fn evolve_pokemon(
             species_id: entry.species.clone(),
         }
     })?;
+    // A fresh curd's squeak belongs to Curdlet alone. Use an earlier
+    // Squeakurd lesson so its normal evolution-level offer still happens.
+    // Prepare a copy before any mutation so cancellation restores PP as well.
+    let mut inherited = std::borrow::Cow::Borrowed(&pokemon.moves);
+    if pokemon.species.id == "CURDLET" && target_species.id == "SQUEAKURD"
+        && let Some(slot) = inherited.iter().position(|m| m.name == "CURD_CRUNCH")
+        && let Some(rows) = context.learnsets.get(&target_species.id)
+    {
+        let replacement = rows.iter()
+            .filter(|row| row.0 < pokemon.level && row.1 != "CURD_CRUNCH")
+            .filter(|row| !inherited.iter().any(|m| m.name == row.1))
+            .filter_map(|row| context.moves.get(&row.1))
+            .max_by_key(|mov| mov.power > 0);
+        if let Some(mov) = replacement {
+            let learned = &mut inherited.to_mut()[slot];
+            learned.name.clone_from(&mov.name);
+            let max = crate::models::max_move_pp(mov.pp, learned.pp_ups);
+            learned.current_pp = learned.current_pp.min(max);
+        }
+    }
     let move_learns =
-        evolution_moves_for(&target_species.id, pokemon.level, &pokemon.moves, context)?;
+        evolution_moves_for(&target_species.id, pokemon.level, &inherited, context)?;
     let cancel_snapshot =
         (include_intro && !context.force_evolution && context.link_mode == LinkMode::None)
             .then(|| Box::new(pokemon.clone()));
@@ -790,6 +810,9 @@ pub fn evolve_pokemon(
     let old_hp = pokemon.hp;
     if pokemon.nickname == pokemon_species_display_name(&old_species_id) {
         pokemon.nickname = pokemon_species_display_name(&target_species.id);
+    }
+    if let std::borrow::Cow::Owned(slots) = inherited {
+        pokemon.moves = slots;
     }
     pokemon.species = target_species.clone();
     refresh_evolved_stats(pokemon, old_max_hp, old_hp);
