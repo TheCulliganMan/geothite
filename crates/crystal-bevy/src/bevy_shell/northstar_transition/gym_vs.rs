@@ -1,5 +1,7 @@
 //! Gym matchup card drawn on the same native canvas as the field transition.
 
+mod vignette;
+
 use super::art::Canvas;
 use crate::bevy_shell::{minnesota_badges, northstar_journal::glyph};
 
@@ -122,10 +124,16 @@ const LEFT: u32 = 0x254e65;
 
 /// Full-speed slides last ten LCD ticks. Still mode goes straight to the final
 /// pose; the battle controller owns the exact cut, not the compositor.
+pub(super) const PRELUDE: u16 = 36;
 pub(super) const SETTLED: u16 = 10;
 pub(super) const CUT_AT: u16 = 34;
 
 pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, still: bool) {
+    if !still && frame < PRELUDE {
+        vignette::draw(canvas, gym, frame);
+        return;
+    }
+    let frame = frame.saturating_sub(PRELUDE);
     let d = gym.design();
     let center = canvas.width / 2;
     let middle = canvas.height / 2;
@@ -371,8 +379,10 @@ mod tests {
                 let normal = |frame| art::paint_gym(w, h, gym, &matchup, frame, false);
                 let still = |frame| art::paint_gym(w, h, gym, &matchup, frame, true);
                 assert_ne!(normal(0), normal(6));
-                let settled = normal(SETTLED);
-                assert_eq!(normal(CUT_AT - 1), settled);
+                assert_ne!(normal(0), normal(super::PRELUDE - 1));
+                let settled = normal(super::PRELUDE + SETTLED);
+                assert_ne!(normal(super::PRELUDE - 1), settled);
+                assert_eq!(normal(super::PRELUDE + CUT_AT - 1), settled);
                 assert_eq!(still(0), settled);
                 assert_eq!(still(6), settled);
                 assert_eq!(still(CUT_AT - 1), settled);

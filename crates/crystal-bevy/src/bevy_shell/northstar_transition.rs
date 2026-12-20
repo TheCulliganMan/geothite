@@ -120,9 +120,19 @@ fn entry_gym(shell: &BevyRuntimeShell) -> Option<gym_vs::Gym> {
 
 /// End the short gym splash at its authored beat, or early on a fresh A/B
 /// press after the strike lands. The caller uses the normal trainer handoff.
-pub(super) fn gym_cut_requested(shell: &BevyRuntimeShell, confirm: bool) -> bool {
+pub(super) fn gym_cut_requested(
+    shell: &BevyRuntimeShell,
+    confirm: bool,
+    cel: Option<&Cel>,
+) -> bool {
+    // Keep the original skip window. Only an animated matchup needs extra ticks.
+    let offset = if !confirm && cel.is_some_and(|c| c.gym.is_some() && !c.still) {
+        gym_vs::PRELUDE
+    } else {
+        0
+    };
     shell.visible_battle_transition.is_some_and(|transition| {
-        transition.trainer_battle && gym_cut_due(transition.frame, confirm)
+        transition.trainer_battle && gym_cut_due(transition.frame.saturating_sub(offset), confirm)
     }) && entry_gym(shell).is_some()
 }
 
@@ -279,7 +289,7 @@ fn next_cel(
                 if still {
                     gym_vs::SETTLED
                 } else {
-                    frame.min(gym_vs::SETTLED)
+                    frame.min(gym_vs::PRELUDE + gym_vs::SETTLED)
                 }
             } else {
                 frame

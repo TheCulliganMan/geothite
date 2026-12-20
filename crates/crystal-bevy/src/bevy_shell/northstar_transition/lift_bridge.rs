@@ -9,6 +9,11 @@ const LAMP: u32 = 0xffdc87;
 pub(super) const TOWER_OFFSET: i32 = 55;
 
 pub(super) fn draw(canvas: &mut Canvas, t: f32) {
+    let road = crossing(canvas, t);
+    duel::lettering(canvas, canvas.width / 2, road - 22, t);
+}
+
+pub(super) fn crossing(canvas: &mut Canvas, t: f32) -> i32 {
     let (cx, cy) = (canvas.width / 2, canvas.height / 2);
     let water = cy + 45;
     harbor(canvas, cx, water, t);
@@ -26,7 +31,7 @@ pub(super) fn draw(canvas: &mut Canvas, t: f32) {
     }
     truss(canvas, cx, cy - 48);
     truss(canvas, cx, road);
-    duel::lettering(canvas, cx, road - 22, t);
+    road
 }
 
 fn harbor(canvas: &mut Canvas, cx: i32, water: i32, t: f32) {

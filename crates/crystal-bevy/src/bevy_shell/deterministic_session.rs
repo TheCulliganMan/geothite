@@ -122,6 +122,7 @@ Transform::from_xyz(165.0, 216.0, 4.0),),
 const SERVER_CLOCK_UNAVAILABLE: &str = "Server clock unavailable. Restore the connection to resume.";
 
 fn apply_keyboard_input(
+    transition_cels: Query<&northstar_transition::Cel>,
     #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
     desktop: Option<Res<desktop_settings::DesktopSettings>>,
     #[cfg(feature = "voxel-view")] voxel: Option<Res<crystal_voxel_view::VoxelViewSettings>>,
@@ -900,9 +901,10 @@ fn apply_keyboard_input(
                     .is_some_and(|status| status.preparation_pending);
             #[cfg(not(feature = "voxel-view"))]
             let waiting_for_scene = false;
+            let cel = transition_cels.single().ok();
             let confirm = !waiting_for_scene
                 && (keys.just_pressed(KeyCode::KeyZ) || keys.just_pressed(KeyCode::KeyX))
-                && northstar_transition::gym_cut_requested(&runtime_shell, true);
+                && northstar_transition::gym_cut_requested(&runtime_shell, true, cel);
             if confirm {
                 if let Some(transition) = runtime_shell.visible_battle_transition.as_mut() {
                     transition.frame = visible_battle_transition_total_frames(transition) - 1;
@@ -932,7 +934,7 @@ fn apply_keyboard_input(
                     break;
                 }
                 if !waiting_for_scene
-                    && northstar_transition::gym_cut_requested(&runtime_shell, false)
+                    && northstar_transition::gym_cut_requested(&runtime_shell, false, cel)
                     && let Some(transition) = runtime_shell.visible_battle_transition.as_mut()
                 {
                     transition.frame = visible_battle_transition_total_frames(transition) - 1;
