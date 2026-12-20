@@ -318,7 +318,7 @@ fn capture_presented_battle(
                 enemy_visible
             })
             && (!semi_invulnerable
-                || visible_move_controls_battler_visibility(animation, is_player))
+                || visible_move_reveals_hidden_user(animation, is_player))
             && !send_out_pending
             && !exiting
             && send_out.is_none_or(|animation| animation.battler_scale() > 0.0)

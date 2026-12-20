@@ -1580,30 +1580,25 @@ fn target_player_for_effect(animation: &VisibleMoveAnimation, effect: &VisibleMo
     }
 }
 
-fn visible_move_controls_battler_visibility(
+// A move can restore the target's background rows even for a self buff.
+// Only the returning user's own reveal may override a hidden battle scene.
+fn visible_move_reveals_hidden_user(
     animation: Option<&VisibleMoveAnimation>,
     player: bool,
 ) -> bool {
-    let Some(animation) = animation.filter(|animation| animation.started) else {
-        return false;
-    };
-    animation.bg_events.iter().any(|effect| {
-        if !matches!(
-            effect.effect_id.as_str(),
-            "BATTLE_BG_EFFECT_HIDE_MON"
-                | "BATTLE_BG_EFFECT_SHOW_MON"
-                | "BATTLE_BG_EFFECT_REMOVE_MON"
-                | "BATTLE_BG_EFFECT_ENTER_MON"
-                | "BATTLE_BG_EFFECT_RETURN_MON"
-        ) {
-            return false;
-        }
-        let targets_player = match effect.target.as_str() {
-            "BG_EFFECT_USER" => animation.player_move,
-            "BG_EFFECT_TARGET" => !animation.player_move,
-            _ => false,
-        };
-        targets_player == player
+    animation.is_some_and(|animation| {
+        animation.started
+            && animation.player_move == player
+            && matches!(animation.move_id.as_str(), "DIG" | "FLY")
+            && animation.bg_events.iter().any(|effect| {
+                !effect.incremented
+                    && effect.frame <= animation.frame
+                    && effect.target == "BG_EFFECT_USER"
+                    && matches!(
+                        effect.effect_id.as_str(),
+                        "BATTLE_BG_EFFECT_SHOW_MON" | "BATTLE_BG_EFFECT_ENTER_MON"
+                    )
+            })
     })
 }
 
@@ -3017,12 +3012,6 @@ fn spawn_battle_battler_markers(
     }
     let (player_move_offset, enemy_move_offset) = visible_move_battler_offsets(move_animation);
     let (move_player_visible, move_enemy_visible) = visible_move_battler_visibility(move_animation);
-    let move_player_visible = move_player_visible
-        && (!battle.player_semi_invulnerable
-            || visible_move_controls_battler_visibility(move_animation, true));
-    let move_enemy_visible = move_enemy_visible
-        && (!battle.enemy_semi_invulnerable
-            || visible_move_controls_battler_visibility(move_animation, false));
     let (move_player_clip_tiles, move_enemy_clip_tiles) =
         visible_move_battler_clip_tiles(move_animation);
     let (move_player_remove_clip, move_enemy_remove_clip) =
@@ -3421,6 +3410,8 @@ fn spawn_battle_battler_markers(
         send_out_reveal(crate::core::battle::turn::BattleSide::Enemy);
     if trainer_result_frame.is_none()
         && !capture_enemy_hidden
+        && (!battle.enemy_semi_invulnerable
+            || visible_move_reveals_hidden_user(move_animation, false))
         && (move_enemy_visible || move_enemy_row_extraction.is_some())
         && enemy_scale > 0.0
     {
@@ -3487,6 +3478,8 @@ fn spawn_battle_battler_markers(
         return Ok(());
     }
     let player_pokemon_visible = entry_messages_remaining == 0
+        && (!battle.player_semi_invulnerable
+            || visible_move_reveals_hidden_user(move_animation, true))
         && (move_player_visible || move_player_row_extraction.is_some());
     if player_pokemon_visible {
         let (player_scale, reveal_tiles, lift, trim) =

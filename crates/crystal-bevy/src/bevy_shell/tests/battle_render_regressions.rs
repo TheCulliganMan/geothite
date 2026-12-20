@@ -2669,6 +2669,150 @@ fn flail_combines_the_two_asm_sines_on_target_scanlines() {
 }
 
 #[test]
+#[ignore = "requires a Northstar pack in CRYSTAL_KEEPSAKES_PACK"]
+fn dig_stays_hidden_through_harden_and_only_reveals_its_user() -> anyhow::Result<()> {
+    use crate::core::battle::turn::{BattleEvent, BattleSide};
+    use crate::core::models::Stat;
+
+    let pack = std::env::var("CRYSTAL_KEEPSAKES_PACK")?;
+    let mut shell = keepsakes_tactics::regional_fight(pack.into())?.shell;
+    reset_visible_battle_presentation(&mut shell);
+    let snapshot = shell.shell.snapshot().expect("active battle");
+    stage_visible_battle_messages(
+        &mut shell,
+        &snapshot,
+        &[
+            BattleEvent::MoveUsed {
+                side: BattleSide::Enemy,
+                move_name: "DIG".into(),
+            },
+            BattleEvent::AirborneStarted {
+                side: BattleSide::Enemy,
+                move_name: "DIG".into(),
+            },
+            BattleEvent::MoveUsed {
+                side: BattleSide::Player,
+                move_name: "HARDEN".into(),
+            },
+            BattleEvent::StatStageChanged {
+                side: BattleSide::Player,
+                move_name: "HARDEN".into(),
+                target: BattleSide::Player,
+                stat: Stat::Defense,
+                amount: 1,
+                stage_before: 0,
+                stage_after: 1,
+            },
+        ],
+    );
+    let hidden: Vec<_> = shell
+        .battle_message_scenes
+        .iter()
+        .map(|scene| {
+            scene
+                .battle
+                .as_ref()
+                .expect("battle page")
+                .enemy_semi_invulnerable
+        })
+        .collect();
+    assert_eq!(hidden, [false, true, true, true]);
+    let mut harden = shell
+        .visible_move_animations
+        .iter()
+        .find(|animation| animation.move_id == "HARDEN")
+        .expect("Harden animation")
+        .clone();
+    harden.started = true;
+    for frame in 0..harden.total_frames {
+        harden.frame = frame;
+        assert!(!visible_move_reveals_hidden_user(Some(&harden), false));
+    }
+
+    // Harden can also precede the return strike on the following turn.
+    let next = Arc::clone(shell.battle_message_scenes.back().expect("underground"));
+    reset_visible_battle_presentation(&mut shell);
+    stage_visible_battle_messages(
+        &mut shell,
+        &next,
+        &[
+            BattleEvent::MoveUsed {
+                side: BattleSide::Player,
+                move_name: "HARDEN".into(),
+            },
+            BattleEvent::MoveUsed {
+                side: BattleSide::Enemy,
+                move_name: "DIG".into(),
+            },
+            BattleEvent::AirborneEnded {
+                side: BattleSide::Enemy,
+                move_name: "DIG".into(),
+            },
+            BattleEvent::Missed {
+                side: BattleSide::Enemy,
+                move_name: "DIG".into(),
+                accuracy: 200,
+                roll: 230,
+            },
+        ],
+    );
+    assert!(shell.battle_message_scenes.iter().all(|scene| {
+        scene.battle.as_ref().expect("battle page").enemy_semi_invulnerable
+    }));
+    let (trigger, after) = shell
+        .pending_battle_scenes_after_message
+        .back()
+        .expect("miss");
+    assert_eq!(Some(trigger), shell.battle_messages.back());
+    assert!(!after.battle.as_ref().expect("after miss").enemy_semi_invulnerable);
+
+    // The underlying snapshot already shows the opponent. Even with the
+    // printer empty, the staged animation must draw only the player's side.
+    reset_visible_battle_presentation(&mut shell);
+    shell.battle_message_scene = Some(next);
+    shell.visible_move_animations.push_back(harden);
+    mark_runtime_snapshot_dirty(&mut shell);
+    let mut app = battle_render_regression_app(shell);
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(world.resource::<BevyRuntimeShell>().last_error, None);
+    let mut battlers = world.query_filtered::<&Transform, With<BattleBattlerMarker>>();
+    assert!(battlers.iter(world).any(|t| t.translation.x < 0.0));
+    assert!(!battlers.iter(world).any(|t| t.translation.x > 0.0));
+    Ok(())
+}
+
+#[test]
+fn only_active_dig_or_fly_reveal_commands_can_restore_a_hidden_user() {
+    // A target redraw is not a release, even when both battlers are hidden.
+    let mut animation = battle_anim_regression_timeline(Vec::new(), 0);
+    animation.move_id = "HARDEN".into();
+    animation.bg_events.push(VisibleMoveBgEvent {
+        frame: 2,
+        effect_id: "BATTLE_BG_EFFECT_SHOW_MON".into(),
+        duration: 0,
+        target: "BG_EFFECT_TARGET".into(),
+        param: 0,
+        incremented: false,
+    });
+    animation.frame = 2;
+    assert!(!visible_move_reveals_hidden_user(Some(&animation), false));
+    animation.bg_events[0].target = "BG_EFFECT_USER".into();
+    assert!(!visible_move_reveals_hidden_user(Some(&animation), true));
+    for move_id in ["DIG", "FLY"] {
+        animation.move_id = move_id.into();
+        for player in [true, false] {
+            animation.player_move = player;
+            animation.frame = 1;
+            assert!(!visible_move_reveals_hidden_user(Some(&animation), player));
+            animation.frame = 2;
+            assert!(visible_move_reveals_hidden_user(Some(&animation), player));
+            assert!(!visible_move_reveals_hidden_user(Some(&animation), !player));
+        }
+    }
+}
+
+#[test]
 fn dig_expands_its_vertical_displacement_in_four_step_bursts() {
     assert_eq!(
         [0_u16, 1, 2, 3, 4, 5, 20, 21, 22, 23, 24, 25, 40, 41].map(visible_dig_displacement),
