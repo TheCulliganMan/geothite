@@ -2,6 +2,7 @@
 //! Only the small framed copy receives page-specific expression pixels.
 
 mod faces;
+mod ivy;
 
 use crystal_runtime::RuntimeShellSnapshot;
 
@@ -12,6 +13,20 @@ use crate::bevy_shell::{
 };
 
 pub(super) const CAST: &[(&str, &str)] = &[
+    ("IVY", "battle-trainer:mn_portrait_teacher"),
+    ("VOSS", "battle-trainer:mn_portrait_ice_enforcer"),
+    ("HALE", "battle-trainer:mn_portrait_executive_m"),
+    ("FINN", "battle-trainer:mn_portrait_pokefan_m"),
+    ("COURIER", "battle-trainer:mn_portrait_lode"),
+    ("FOREMAN", "battle-trainer:mn_portrait_lode"),
+    ("ELLIS", "battle-trainer:mn_portrait_fisher"),
+    ("GALE", "battle-trainer:mn_portrait_scientist"),
+    ("JO", "battle-trainer:mn_portrait_teacher"),
+    ("MINA", "battle-trainer:mn_portrait_pokefan_f"),
+    ("SERA", "battle-trainer:mn_portrait_pokefan_f"),
+    ("NELL", "battle-trainer:mn_portrait_pokefan_f"),
+    ("IVER", "battle-trainer:mn_portrait_hiker"),
+    ("COUSIN", "battle-trainer:mn_portrait_schoolboy"),
     ("JOSIE", "battle-trainer:mn_trail_photographer"),
     ("OFFICER", "battle-trainer:mn_portrait_officer"),
     ("REED", "battle-trainer:mn_rival_reed"),

@@ -153,6 +153,7 @@ impl Illustration {
         );
         // Earlier editions sometimes used a different northern researcher.
         if selected == Some(Self::Tamarack)
+            && map == "MnGrandMaraisFieldStation"
             && !shell.runtime.data().maps.get(map).is_some_and(|room| {
                 room.objects
                     .iter()
@@ -216,21 +217,26 @@ impl Illustration {
         if memory.is_some() {
             return memory;
         }
-        if professor(map, label, page) {
-            return Some(Self::Tamarack);
-        }
         if !map.starts_with("Mn") {
             return None;
         }
-        // Only an explicit speaker prefix establishes a new voice. Don't
-        // infer one from a name mentioned in the body or on a town sign.
-        let name = pages
+        // An explicit voice takes precedence over legacy station labels.
+        // Gale now staffs Grand Marais in the current edition.
+        let speaker = pages
             .split('\u{1e}')
             .take(page + 1)
-            .filter_map(|line| line.trim_start().split_once(':').map(|(who, _)| who))
-            .last()?;
+            .flat_map(str::lines)
+            .filter_map(|line| line.trim_start().split_once(':').map(|(who, _)| who.trim()))
+            .last();
+        if speaker.is_none() && professor(map, label, page) {
+            return Some(Self::Tamarack);
+        }
+        let name = speaker?;
+        if name.eq_ignore_ascii_case("TAMARACK") {
+            return Some(Self::Tamarack);
+        }
         let current = pages.split('\u{1e}').nth(page).unwrap_or_default();
-        if map == "MnRyansHouse" && name.trim().eq_ignore_ascii_case("RYAN") {
+        if map == "MnRyansHouse" && name.eq_ignore_ascii_case("RYAN") {
             let reaction = match (label, page) {
                 ("MnRyanChampionText", 0 | 4 | 5) => Reaction::Resolve,
                 ("MnRyanAfterText", 3) => Reaction::Warm,
@@ -240,20 +246,17 @@ impl Illustration {
         }
         if let Some(&(speaker, id)) = portrait::CAST
             .iter()
-            .find(|(who, _)| who.eq_ignore_ascii_case(name.trim()))
+            .find(|(who, _)| who.eq_ignore_ascii_case(name))
         {
             let reaction = Reaction::for_page(current, label);
             return Some(Self::Visitor(speaker, id, reaction));
         }
         match name {
             "MOM" if map == "MnWinonaHome1F" => Some(Self::Mom(skin)),
-            _ => [
-                "IVY", "MOM", "COUSIN", "AIDE", "WARDEN", "MINA", "NURSE", "CLERK",
-                "GUIDE", "FINN", "VOSS", "ELLIS", "SERA", "IVER",
-            ]
-            .into_iter()
-            .find(|who| *who == name)
-            .map(Self::Speaker),
+            _ => ["MOM", "AIDE", "WARDEN", "NURSE", "CLERK", "GUIDE"]
+                .into_iter()
+                .find(|who| *who == name)
+                .map(Self::Speaker),
         }
     }
 
@@ -363,6 +366,29 @@ impl Illustration {
 #[cfg(test)]
 mod tests {
     use super::Illustration;
+
+    #[test]
+    fn explicit_dialogue_cues_switch_on_either_line() {
+        let clinic = "MnRochesterPokecenter1F";
+        let call = "ELLIS: TEAM ICE!\u{1e}Click.\nIVY: VOSS!\u{1e}He runs TEAM ICE.";
+        for (page, expected) in ["ELLIS", "IVY", "IVY"].into_iter().enumerate() {
+            assert!(matches!(
+                Illustration::select(clinic, "MnLifeCutText", page, None, call, [0; 3]),
+                Some(Illustration::Visitor(name, _, _)) if name == expected
+            ));
+        }
+        assert!(matches!(
+            Illustration::select(
+                "MnGrandMaraisFieldStation",
+                "MnGrandMaraisWelcomeText",
+                0,
+                None,
+                "GALE: BIRCHIT sits",
+                [0; 3],
+            ),
+            Some(Illustration::Visitor("GALE", _, _))
+        ));
+    }
 
     #[test]
     fn tamarack_portrait_follows_station_speech_and_yields_to_other_speakers() {
