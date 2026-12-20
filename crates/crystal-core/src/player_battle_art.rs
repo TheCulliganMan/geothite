@@ -50,19 +50,19 @@ impl BackPose {
         // Keep the head over the waist at rest. The shoulder leads
         // the forward shift after release. Patch and ball are top lefts.
         let (body, head, patch, ball) = match self {
-            Self::Ready | Self::Blink => ((0, 0), (0, 1), (22, 29), Some((36, 20))),
-            Self::Breathe => ((0, 1), (0, 1), (22, 30), Some((36, 21))),
-            Self::Set => ((0, 1), (0, 2), (21, 30), Some((35, 22))),
-            Self::Fold => ((0, 2), (0, 3), (20, 30), Some((28, 23))),
-            Self::Cross => ((-1, 2), (0, 3), (21, 30), Some((16, 22))),
-            Self::Windup => ((-2, 1), (0, 2), (16, 26), Some((4, 14))),
-            Self::Load => ((-2, 1), (0, 2), (15, 25), Some((2, 9))),
-            Self::Lift => ((-1, 0), (0, 1), (17, 23), Some((8, 3))),
-            Self::Whip => ((0, 0), (0, 1), (20, 22), Some((21, 0))),
-            Self::Release => ((1, 0), (2, 1), (22, 21), None),
-            Self::Reach => ((2, 1), (4, 2), (22, 28), None),
-            Self::Follow => ((3, 3), (5, 5), (23, 28), None),
-            Self::Drop => ((3, 4), (5, 6), (23, 31), None),
+            Self::Ready | Self::Blink => ((0, 0), (-3, 1), (23, 32), Some((37, 22))),
+            Self::Breathe => ((0, 1), (-3, 1), (23, 33), Some((37, 23))),
+            Self::Set => ((0, 1), (-3, 2), (22, 33), Some((36, 23))),
+            Self::Fold => ((0, 2), (-3, 3), (21, 33), Some((28, 24))),
+            Self::Cross => ((-1, 2), (-3, 3), (21, 30), Some((16, 22))),
+            Self::Windup => ((-2, 1), (-2, 2), (16, 26), Some((4, 14))),
+            Self::Load => ((-2, 1), (-2, 1), (15, 25), Some((2, 9))),
+            Self::Lift => ((-1, 0), (-2, 1), (17, 23), Some((8, 3))),
+            Self::Whip => ((0, 0), (-1, 1), (20, 22), Some((21, 0))),
+            Self::Release => ((1, 0), (1, 2), (22, 21), None),
+            Self::Reach => ((2, 1), (2, 3), (22, 28), None),
+            Self::Follow => ((2, 1), (1, 2), (23, 30), None),
+            Self::Drop => ((1, 0), (-2, 1), (23, 32), None),
         };
         Stance {
             body,
@@ -86,8 +86,11 @@ impl Canvas<48, 48> {
             bare_arm: false,
         };
         let hood = matches!(look.jacket, 1 | 5);
+        let collar = (stance.body.0, stance.body.1 + 4);
         if !hood {
+            art.origin = collar;
             art.scarf(pose);
+            art.origin = stance.body;
         }
         art.origin.0 += match look.build {
             1 => 1,
@@ -132,35 +135,18 @@ impl Canvas<48, 48> {
             BackPose::Fold | BackPose::Lift => -1,
             BackPose::Cross | BackPose::Windup | BackPose::Load => -2,
             BackPose::Release => 1,
-            BackPose::Reach | BackPose::Follow | BackPose::Drop => 2,
+            BackPose::Reach | BackPose::Follow => 2,
             _ => 0,
         };
         art.origin = (stance.body.0 + swing, stance.body.1 + swing.abs());
         art.bag(look.bag);
-        if look.bag == 0 {
-            // The strap stays on the far shoulder as the bag swings out.
-            art.origin = stance.body;
-            art.paint(
-                9,
-                26,
-                &[
-                    ".....####",
-                    "...##gggb#",
-                    "..#gggbB#",
-                    ".#ggbbB#",
-                    "#ggbbB#",
-                    "#gbBB#",
-                    "#bB##",
-                ],
-            );
-        }
         // Leave room above the brow for the cap crown. All facial details,
         // including eyewear and hair ties, move with the same head landmark.
         let capped = matches!(look.headwear, 1 | 2);
-        let head = (stance.head.0, stance.head.1 + if capped { 3 } else { 0 });
+        let head = (stance.head.0, stance.head.1 + if capped { 1 } else { 0 });
         art.origin = head;
         art.profile();
-        art.origin = stance.body;
+        art.origin = collar;
         art.collar(hood);
         art.origin = head;
         art.hair(look.hair_style);
@@ -240,70 +226,69 @@ impl BackArt<'_> {
             | BackPose::Fold => {
                 self.origin = patch;
                 self.paint(
-                    -2,
+                    -1,
                     -3,
                     &[
-                        "....#####",
-                        "...#vvvvv#",
-                        "..#vvccccv#",
-                        ".#vcccccccv#",
-                        ".#vcccccccv#",
-                        "#vccccccccC#",
-                        "#cccccccccC#",
-                        "#ccccccccC#",
-                        "#CccccccCc#",
-                        "#CcccccccC#",
-                        "#CcccccccC#",
-                        "#CCccccccC#",
-                        ".#CCccccccC#",
-                        "..#CCCccccC#",
-                        "..#CCccccCC#",
-                        "...#CCcccCCC#",
-                        "....#CCCCccC#",
-                        ".....#CCCCCC#",
-                        "......######",
+                        "...####",
+                        "..#vvcc##",
+                        ".#vcccccc#",
+                        "#vccccccc#",
+                        "#cccccccc#",
+                        "#cccccccc#",
+                        "#cccccccC#",
+                        "#CccccccC#",
+                        "#CccccccC#",
+                        ".#CcccccC#",
+                        ".#CcccccC#",
+                        "..#CccccC#",
+                        "..#CCccccC#",
+                        "...#CCcccC#",
+                        "....#CCccc#",
+                        ".....#CCCC#",
+                        "......####",
                     ],
                 );
                 if pose == BackPose::Fold {
                     self.origin = (0, 0);
                     self.paint(
                         24,
-                        32,
+                        34,
                         &[
                             "...#mnnnn#",
-                            "...#tatmn#",
-                            "..#tttaaa#",
-                            "..#vccaaA#",
-                            "..#vcCcaA#",
-                            ".#vcccCC#",
+                            "...#ttaaA#",
+                            "...#vccaA#",
+                            "..#vcccC#",
+                            "..#vcccC#",
+                            "..#vcccC#",
+                            ".#vcccC#",
                             ".#ccccC#",
-                            "#vcCccC#",
-                            "#vcCccC#",
                             "#cccccC#",
-                            "#CcccCC#",
-                            ".#CCCC#",
-                            "..####",
+                            "#ccccC#",
+                            "#CcccC#",
+                            ".#CCC#",
+                            "..###",
                         ],
                     );
                 } else {
                     self.paint(
                         5,
-                        2,
+                        0,
                         &[
-                            ".......#atmmnn#",
-                            "......#tttaaa#",
-                            ".....#vccaaa#",
-                            ".....#vcCaa#",
-                            "....#vcCCC#",
-                            "...#vcccC#",
-                            "..#vcCccC#",
-                            ".#vcCccC#",
-                            "#vccccC#",
-                            "#cccCC#",
-                            "cccCCC#",
-                            "CCCCC#",
-                            "CC###",
-                            "##",
+                            "........#tmnnn#",
+                            ".......#ttaaa#",
+                            ".......#vaaaA#",
+                            "......#vvccC#",
+                            ".....#vcccCC#",
+                            ".....#vcccC#",
+                            "....#vcccC#",
+                            "...#vcccCC#",
+                            "..#vcccCC#",
+                            ".#vcccCC#",
+                            "#vcccCC#",
+                            "ccccCC#",
+                            "cccCC#",
+                            "CCCC#",
+                            "###",
                         ],
                     );
                 }
@@ -485,7 +470,7 @@ impl BackArt<'_> {
             ),
             BackPose::Follow => self.paint(
                 22,
-                25,
+                27,
                 &[
                     ".....####.............##",
                     "...##vvvw##.......####sl#",
@@ -503,7 +488,7 @@ impl BackArt<'_> {
             ),
             BackPose::Drop => self.paint(
                 21,
-                29,
+                30,
                 &[
                     "....#####",
                     "..##vvvww##",
@@ -545,7 +530,7 @@ impl BackArt<'_> {
 
     fn scarf(&mut self, pose: BackPose) {
         match pose {
-            BackPose::Release | BackPose::Reach | BackPose::Follow | BackPose::Drop => self.paint(
+            BackPose::Release | BackPose::Reach | BackPose::Follow => self.paint(
                 0,
                 16,
                 &[
@@ -645,17 +630,16 @@ impl BackArt<'_> {
             );
         } else {
             self.paint(
-                11,
+                14,
                 21,
                 &[
-                    ".#####",
-                    "#tttaa##",
-                    "#taaaaaa###...#####",
-                    ".#taAAaaaaat##tttt#",
-                    ".#aaAAAaaaaaattaaA#",
-                    "..##aaaAAAAaaaAA##",
-                    "....##aaaaAAAAA#",
-                    "......#########",
+                    "..####",
+                    ".#ttta##....###",
+                    "#taaaaat####taA#",
+                    "#taAaaaaaattaA#",
+                    ".#aAAAaaaaaAA#",
+                    "..##aaAAAAA##",
+                    "....#######",
                 ],
             );
         }
@@ -663,32 +647,29 @@ impl BackArt<'_> {
 
     fn jacket(&mut self, style: u8) {
         self.paint(
-            6,
-            25,
+            10,
+            28,
             &[
-                "........###########",
-                "......##vvvvccccccc###",
-                "....##vcccccccccccccvc#",
-                "...#vvccccccccccccccccc#",
-                "..#vvcccccccccccccccccC#",
-                "..#vccccCcccccccccccCCC#",
-                ".#vcccCccccccccccccCCC#",
-                ".#vcccCccccccccccccCCC#",
-                ".#cccCCcccccccccccCCC#",
-                "#vcccC#ccccccccccccCC#",
-                "#vccCC#CccccccccccCCC#",
-                "#cccCC#CccccccccCCCcC#",
-                "#ccCC#CcccccccCCCccC#",
-                "#ccCC#CCcCcccccccccC#",
-                "#cCCc#CCccCCccccccCC#",
-                "#ccCC#CcccccCCCCcccC#",
-                "#cCCC#CcccccccccccCC#",
-                ".#ccC#CCcccccccccCCC#",
-                ".#ccC#CcCcccccCCCccC#",
-                ".#cCC#CCCccCCCcccccC#",
-                ".#cC##CccccccccccCCC#",
-                ".#CC#Cqqwwwwwwwwwqqq#",
-                "..###AaaaaaaaaaaaaaA#",
+                "......##########",
+                "....##vvcccccccc##",
+                "...#vvcccccccccccC#",
+                "..#vcccccccccccccC#",
+                ".#vccccccccccccccC#",
+                ".#vcccccccccccccCC#",
+                "#vccC#ccccccccccCC#",
+                "#cccC#ccccccccccC#",
+                "#cccC#cccccccccCC#",
+                "#ccCC#cccccccccCC#",
+                "#ccC#CccccccccCC#",
+                "#ccC#CccccccccCC#",
+                "#ccC#CccccccccCC#",
+                "#ccC#CccccccccCC#",
+                "#ccC#CCcccccccCC#",
+                "#ccC#CCcccccccCC#",
+                "#ccC#CCCCccccccC#",
+                "#ccC#ccccCCCCCCC#",
+                "#cCC#qqwwwwwwwwq#",
+                "#CC#AaaaaaaaaaaA#",
             ],
         );
         match style {
@@ -749,32 +730,29 @@ impl BackArt<'_> {
                 ],
             ),
             3 => self.paint(
-                6,
-                25,
+                10,
+                28,
                 &[
-                    "........###########",
-                    "......##ttaaaaaaAAA#",
-                    "....##ttaaAAAAAAAAAA#",
-                    "...#taaaAAAAAAccccccC#",
-                    "..#taAAAccccccccccccC#",
-                    "..#aACccccccccccccccC#",
-                    ".#aaCcccccccccccccccC#",
-                    ".#aACcccccccccccccccC#",
-                    ".#aACccccCcccccccccCC#",
-                    "#aACcC#ccccCcccccccCC#",
-                    "#aACcC#ccccccCCcccCCC#",
-                    "#aACCC#CcccccccCCCCcC#",
-                    "#aACc#CccccccccccccC#",
-                    "#aACc#CccccccccccccC#",
-                    "#aACC#CccccccccccccC#",
-                    "#aACC#CcccccccccccCC#",
-                    "#aACC#CccccccccccCCC#",
-                    ".#aaC#CccccccCCCCCCC#",
-                    ".#aAC#CcccCCCcccccCC#",
-                    ".#aAC#CCCCcccccccccC#",
-                    ".#aC##CcccccccccccCC#",
-                    ".#AC#Cwwwwwwwwwwwwwq#",
-                    "..###AaaaaaaaaaaaaaA#",
+                    "......##########",
+                    "....##ttaaaaAAAA##",
+                    "...#ttaAAAAAcccccC#",
+                    "..#taAAccccccccccC#",
+                    ".#taAccccccccccccC#",
+                    ".#taAcccccccccccCC#",
+                    "#taAC#ccccccccccCC#",
+                    "#aaAC#ccccccccccC#",
+                    "#aaAC#cccccccccCC#",
+                    "#aaAC#cccccccccCC#",
+                    "#aaA#CccccccccCC#",
+                    "#aaA#CccccccccCC#",
+                    "#aaA#CccccccccCC#",
+                    "#aaA#CccccccccCC#",
+                    "#aaA#CCcccccccCC#",
+                    "#aaA#CCcccccccCC#",
+                    "#aaA#CCCCccccccC#",
+                    "#aaA#ccccCCCCCCC#",
+                    "#aAA#qqwwwwwwwwq#",
+                    "#AA#AaaaaaaaaaaA#",
                 ],
             ),
             4 => self.paint(
@@ -838,32 +816,28 @@ impl BackArt<'_> {
     fn bag(&mut self, style: u8) {
         match style {
             0 => self.paint(
-                5,
-                25,
+                9,
+                29,
                 &[
-                    ".............####",
-                    "...........##gggb#",
-                    "..........#ggbbB#",
-                    ".........#ggbbB#",
-                    ".....####gbbbB#",
-                    "...##ggggggbB##",
-                    "..#gggbbbbbbbBb#",
-                    ".#ggbbbbbbbbbbB#",
-                    ".#gbbBBBBBBBBbbB#",
-                    "#gbBBgggggggbBbB#",
-                    "#bBggbbbbbbbbBbB#",
-                    "#bBbbbbbbbbbbBbB#",
-                    "#bBbbbbbbbbbbBBB#",
-                    "#bBBBBBggBBBBBBB#",
-                    "#bBbbb#gg#bbbBBB#",
-                    "#bBbbb#bb#bbbBBB#",
-                    "#bBbbbb##bbbBBBB#",
-                    "#BBbbbbbbbbBBBBB#",
-                    "#BBBbbbbbbBBBBBB#",
-                    ".#BBBBBBBBBBBBB#",
-                    ".#BBBBBBBBBBBBB#",
-                    "..#BBBBBBBBBBB#",
-                    "...###########",
+                    "..........###",
+                    ".........#ggb#",
+                    "........#ggB#",
+                    ".......#gbB#",
+                    "......#gbB#",
+                    "...###gbB##",
+                    "..#gggggbbB#",
+                    ".#gbbbbbbbB#",
+                    "#gbBBBBBBBbB#",
+                    "#bBggggggbBB#",
+                    "#bBbbbbbbbBB#",
+                    "#bBbbbggbbBB#",
+                    "#bBBBBggBBBB#",
+                    "#bBbbb##bbBB#",
+                    "#bBbbbbbbbBB#",
+                    "#BBbbbbbbBBB#",
+                    "#BBBbbbbBBBB#",
+                    ".#BBBBBBBBB#",
+                    ".#BBBBBBBBB#",
                 ],
             ),
             1 => self.paint(
@@ -955,9 +929,11 @@ impl BackArt<'_> {
                 "......#SSSSSSs#",
                 "......#SSSSssl#",
                 ".....#SSSssssl#",
-                ".....#SSsssssll#",
-                "....#Sssssslll#",
-                "....##########",
+                "......#SSssssl#",
+                "......#SSssssl#",
+                "......#SSssssl#",
+                "......#SSssssl#",
+                "......#########",
             ],
         );
     }
@@ -1245,8 +1221,8 @@ impl BackArt<'_> {
                     "SsssssSl#",
                     "SSssssll#",
                     "SSSsssl#",
-                    ".#SSss#",
-                    "..####",
+                    ".#SSs#",
+                    "..###",
                 ],
             );
         } else {
@@ -1303,7 +1279,7 @@ impl BackArt<'_> {
         match style {
             1 => self.paint(
                 9,
-                -3,
+                -1,
                 &[
                     ".........######",
                     ".......##tttaaa##",
@@ -1328,7 +1304,7 @@ impl BackArt<'_> {
             ),
             2 => self.paint(
                 10,
-                -3,
+                -1,
                 &[
                     ".........######",
                     ".......##tttaaa##",
