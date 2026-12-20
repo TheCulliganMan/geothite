@@ -85,14 +85,6 @@ impl Canvas<48, 48> {
             origin: stance.body,
             bare_arm: false,
         };
-        let hood = matches!(look.jacket, 1 | 5);
-        let collar = (stance.body.0, stance.body.1 + 4);
-        let turned = matches!((look.headwear, look.hair_style), (1, 0) | (2, 4));
-        if !hood && !turned {
-            art.origin = collar;
-            art.scarf(pose);
-            art.origin = stance.body;
-        }
         art.origin.0 += match look.build {
             1 => 1,
             2 => -1,
@@ -130,7 +122,7 @@ impl Canvas<48, 48> {
             );
             art.bare_arm = false;
         }
-        if turned && matches!(look.jacket, 0 | 3) {
+        if matches!(look.jacket, 0 | 3) {
             art.back_jacket(look.jacket);
         } else {
             art.jacket(look.jacket);
@@ -145,32 +137,10 @@ impl Canvas<48, 48> {
         };
         art.origin = (stance.body.0 + swing, stance.body.1 + swing.abs());
         art.bag(look.bag);
-        if turned {
-            art.origin = stance.body;
-            art.turned_shoulders(look);
-            art.origin = stance.head;
-            art.turned_head(look);
-        } else {
-            // Leave room above the brow for the cap crown. All facial details,
-            // including eyewear and hair ties, move with the same head landmark.
-            let capped = matches!(look.headwear, 1 | 2);
-            let head = (stance.head.0, stance.head.1 + if capped { 1 } else { 0 });
-            art.origin = head;
-            art.profile();
-            art.origin = collar;
-            art.collar(hood);
-            art.origin = head;
-            art.hair(look.hair_style);
-            if capped {
-                art.tuck_hair();
-            }
-            art.face(look, pose);
-            art.hat(look.headwear);
-            art.glasses(look.glasses);
-            // The trailing locks flex toward the tie at the edge of the frame.
-            art.origin.0 = art.origin.0.max(0);
-            art.tails(look.hair_style);
-        }
+        art.origin = stance.body;
+        art.turned_shoulders(look);
+        art.origin = stance.head;
+        art.turned_head(look, pose);
 
         let vest = look.jacket == 2;
         if vest {
@@ -658,121 +628,23 @@ impl BackArt<'_> {
         );
     }
 
-    fn scarf(&mut self, pose: BackPose) {
-        match pose {
-            BackPose::Release | BackPose::Reach | BackPose::Sweep | BackPose::Follow => self.paint(
-                0,
-                16,
-                &[
-                    "##......##",
-                    ".#tt####ta###",
-                    "..#ttaaaaaata##",
-                    "...##aaaaaAAaaa##",
-                    ".....###AAAAAAaaa#",
-                    "........##tAAaaaaa#",
-                    "..........#ttaaaaaa#",
-                    "...........#taaaAaA#",
-                    "............#aaAAaA#",
-                    ".........###aaaaAaA#",
-                    "......###tttaaaaAAA#",
-                    "..####taaaaaaAAAA##",
-                    ".#taaaaaAAAA#####",
-                    "#tAAA#######",
-                    "###",
-                ],
-            ),
-            BackPose::Windup | BackPose::Load | BackPose::Lift => self.paint(
-                0,
-                23,
-                &[
-                    ".............#######",
-                    "..........###tttttaa#",
-                    ".........#ttaaaaaaAA#",
-                    ".......##taaaaAAAA###",
-                    "......#aaaaAAA####",
-                    ".....#taaaAA##",
-                    "....#taaaAA#",
-                    "...#taaaAA#",
-                    "..#aaAAA#",
-                    ".#aaaA##",
-                    ".#aAA#",
-                    ".#A##",
-                    "##",
-                ],
-            ),
-            BackPose::Breathe => self.paint(
-                1,
-                21,
-                &[
-                    ".............####",
-                    ".##........##ttaa#",
-                    ".#t##..####taaaaA#",
-                    "..#tt##taaaaaaAA##",
-                    "...#taaaaaAAAA##",
-                    "....##AAAA#ttaa#",
-                    "......####aaaA#",
-                    "......##taaA##",
-                    "....##ttaAA#",
-                    "...#taaaA##",
-                    "..#aaA###",
-                    ".#aA##",
-                    "###",
-                ],
-            ),
-            _ => self.paint(
-                0,
-                21,
-                &[
-                    "............###",
-                    "##........##ttta#",
-                    ".#t######ttaaaaA#",
-                    "..#ttaaaaaaaAA##",
-                    "...##aaAAAAA###",
-                    ".....###AA#ttaA#",
-                    ".......##taaAA#",
-                    ".....##taaaAA#",
-                    "...##ttaAA###",
-                    "..#taaA###",
-                    ".#aaA##",
-                    "####",
-                ],
-            ),
-        }
-    }
-
-    fn collar(&mut self, hood: bool) {
-        if hood {
-            self.paint(
-                8,
-                21,
-                &[
-                    "...#######",
-                    ".##vvvvccc##.....###",
-                    "#vvcccccCCcc#####at#",
-                    "#vccCCCCcccccccaatA#",
-                    "#ccCcccccCCcvvvaaA#",
-                    ".#ccccCccccccvvvC#",
-                    ".##CCCcccccCCCcC#",
-                    "...#ccCCCCCCCC##",
-                    "....###cccC###",
-                    ".......####",
-                ],
-            );
-        } else {
-            self.paint(
-                14,
-                21,
-                &[
-                    "..####",
-                    ".#ttta##....###",
-                    "#taaaaat####taA#",
-                    "#taAaaaaaattaA#",
-                    ".#aAAAaaaaaAA#",
-                    "..##aaAAAAA##",
-                    "....#######",
-                ],
-            );
-        }
+    fn hood(&mut self) {
+        self.paint(
+            8,
+            21,
+            &[
+                "...#######",
+                ".##vvvvccc##.....###",
+                "#vvcccccCCcc#####at#",
+                "#vccCCCCcccccccaatA#",
+                "#ccCcccccCCcvvvaaA#",
+                ".#ccccCccccccvvvC#",
+                ".##CCCcccccCCCcC#",
+                "...#ccCCCCCCCC##",
+                "....###cccC###",
+                ".......####",
+            ],
+        );
     }
 
     fn jacket(&mut self, style: u8) {
@@ -1099,7 +971,7 @@ impl BackArt<'_> {
             ],
         );
         if matches!(look.jacket, 1 | 5) {
-            self.collar(true);
+            self.hood();
         } else {
             self.paint(
                 8,
@@ -1119,9 +991,134 @@ impl BackArt<'_> {
         }
     }
 
-    fn turned_head(&mut self, look: &PlayerAppearance) {
-        if look.headwear == 1 {
-            self.paint(
+    fn turned_head(&mut self, look: &PlayerAppearance, pose: BackPose) {
+        // All headwear shares the same nape and temple. Only the far edge
+        // of the eye clears the hairline in this three-quarter view.
+        let scalp = |_: usize, _: usize, ink: u8| {
+            if look.hair_style == 6 {
+                Self::scalp(ink)
+            } else {
+                ink
+            }
+        };
+        if !matches!(look.headwear, 1 | 2) {
+            self.paint_with(
+                13,
+                4,
+                &[
+                    "......#######",
+                    "....##iiihhhh##",
+                    "...#iihhhhhhhhh##",
+                    "..#ihhhhhhhhhhhhh#",
+                    ".#ihhhhhhhiihhhhh#",
+                    ".#hhhhhhhhhhhhhHHH#",
+                    "#hhhhhhhhhhhhhHHhh#",
+                    "#hhhhhhhhhhHHHHhhh#",
+                    "#hhhhhhhhHHHhhhHHHH#",
+                    "#hhhhhhHHHHhhHHHHHH#",
+                ],
+                scalp,
+            );
+        }
+        // The length of the fringe determines how much of the temple shows.
+        match look.hair_style {
+            0 => self.paint(
+                12,
+                14,
+                &[
+                    ".#hhhhhhhHHhhhhHHHss#",
+                    ".#hhhhhhhHHhhhhHHHss#",
+                    ".#hhhhhhHHhhHHHHH#sl#",
+                    "..#hhhhhHHHHHH#sSHsl#",
+                    ".#hhHHHHHhhHH#Slsssl#",
+                    "#HHHHHhhHHHHH#SssSsl#",
+                    "...#HHHHHHHHHH#SSss#",
+                    "..#HHHHHHH#HHH#Sss#",
+                    "....#HHH##.#######",
+                    ".....##",
+                ],
+            ),
+            4 => self.paint(
+                13,
+                14,
+                &[
+                    "#hhhhhhhHHhhhHHHHHs#",
+                    ".#hhHhhhhhhHHHHHHsl#",
+                    ".#hhhhhhHHHHH#sSHsl#",
+                    "..#hhHHHHHHH#SlsSsl#",
+                    "..#HHHHHHHHH#Sssss#",
+                    "...#HHHHHHHHH#Sss#",
+                    "....#HHHHHHH#####",
+                    "......#####",
+                ],
+            ),
+            _ => self.paint_with(
+                13,
+                14,
+                &[
+                    "#hhhhhhhHHhhhhHHHss#",
+                    "#hhhhhHHHhhhHHHH#Ss#",
+                    ".#hhHHHHhhHHHHH#Hsl#",
+                    ".#HHHhhhHHHH#sSHssl#",
+                    "..#HhhHHHHH#Slssssl#",
+                    "..#HHHHHHHH#SssSss#",
+                    "...#HHHHHHHH#SSss#",
+                    ".....#HHHHHH####",
+                    "......#####",
+                ],
+                scalp,
+            ),
+        }
+        match look.hair_style {
+            1 => self.paint(
+                11,
+                14,
+                &[
+                    "..#hhhHHhhh",
+                    "#ihhHHHhhHHH",
+                    "#hhHHhHHHhhH",
+                    ".#HHhhhHHHHH",
+                    "#hhHHHHhhHHH",
+                    "#HHHHhhHHHHHH",
+                    ".##HhhhHHHhhH#",
+                    "...#HHHH#HHHH#",
+                    "....###..###",
+                ],
+            ),
+            2 => self.paint(
+                12,
+                14,
+                &[
+                    ".#hhhhhhhhhhHHH",
+                    ".#hhihhhihhHHH",
+                    "#hhhhhhhhHHHHH",
+                    "#hhhhhhHHHHHH",
+                    "#hhhhhHHHHHHH",
+                    "#hhhHHHHHHHHH",
+                    "#hhHHHHHHHHHHH",
+                    "#HHHHHHHHHHHHH#",
+                    "#HHHHHHHHHHHH#",
+                    "#HHHH#HHHH###",
+                    "#####.####",
+                ],
+            ),
+            3 => self.paint(
+                14,
+                15,
+                &[
+                    "#hhHHHHHHHH",
+                    "#HHHHHHHHHH",
+                    ".#HHHHHHHHH",
+                    "..##HHHHHHHH",
+                    "...###SSSSSSS",
+                    ".....#SSSSSSS",
+                    ".......#####",
+                ],
+            ),
+            _ => (),
+        }
+        match look.headwear {
+            1 => self.paint_with(
                 12,
                 3,
                 &[
@@ -1137,19 +1134,12 @@ impl BackArt<'_> {
                     "#aaaAAAAAAAAAAAAAAaatta#",
                     "#aaA#####AaaaaaaaAA####",
                     "#aA#hhhhh#AAAAAAAHHH#",
-                    "#aaaagaaaaHhhhhHHHss#",
-                    ".#AAAAAAHHhhHHHHH#sl#",
-                    "..#hhhhhHHHHHH#sSHsl#",
-                    ".#hhHHHHHhhHH#Slsssl#",
-                    "#HHHHHhhHHHHH#SssSsl#",
-                    "...#HHHHHHHHHH#SSss#",
-                    "..#HHHHHHH#HHH#Sss#",
-                    "....#HHH##.#######",
-                    ".....##",
+                    "#aaaagaaaaH",
+                    ".#AAAAAA",
                 ],
-            );
-        } else {
-            self.paint(
+                scalp,
+            ),
+            2 => self.paint_with(
                 13,
                 3,
                 &[
@@ -1165,16 +1155,30 @@ impl BackArt<'_> {
                     "#aa#ttaaaaaaaAAAAA##",
                     "#ttaaaaaAAAAAHhhhHH#",
                     "#aaaAAAAhhhhhHHHHHs#",
-                    ".#AAHhhhhhhHHHHHHsl#",
-                    ".#hhhhhhHHHHH#sSHsl#",
-                    "..#hhHHHHHHH#SlsSsl#",
-                    "..#HHHHHHHHH#Sssss#",
-                    "...#HHHHHHHHH#Sss#",
-                    "....#HHHHHHH#####",
-                    "......#####",
+                    ".#AA",
                 ],
-            );
-            self.paint(
+                scalp,
+            ),
+            3 => self.paint(
+                10,
+                9,
+                &[
+                    "................#######",
+                    "...........#####ttttawg#",
+                    "......#####ttaaaaaaAAA#",
+                    "...###ttaaaaaaAAAAA###",
+                    "..#taaaaaAAAAA#####",
+                    ".#aaa####",
+                    ".#AA#",
+                    "#aaA#",
+                    "#AA#",
+                    "##",
+                ],
+            ),
+            _ => (),
+        }
+        match look.hair_style {
+            4 => self.paint(
                 6,
                 16,
                 &[
@@ -1191,9 +1195,73 @@ impl BackArt<'_> {
                     "#H##.##",
                     ".#",
                 ],
-            );
+            ),
+            5 => self.paint(
+                9,
+                16,
+                &[
+                    "....##...##",
+                    "...#hh#.#hh#",
+                    "..#ihH##ihH#",
+                    "..#hhH##hhH#",
+                    "..#HHH##HHH#",
+                    ".#hhH#.#hhH#",
+                    ".#hHH#.#hHH#",
+                    ".#HHH#.#HHH#",
+                    ".#gg#..#gg#",
+                    "#hhH#..#hhH#",
+                    "#HH#...#HHH#",
+                    "#H#.....#HH#",
+                    ".#.......##",
+                ],
+            ),
+            7 => self.paint(
+                4,
+                6,
+                &[
+                    ".....#####",
+                    "...##iihhh#g#",
+                    "..#ihhhhhHHgb#",
+                    ".#hhHHHHHHHb#",
+                    "#hhHH#..###",
+                    "#hhHH#",
+                    "#hhhHH#",
+                    "#HhhhHH#",
+                    ".#HhhhHH#",
+                    ".#HHhhhHH#",
+                    "..#HHhhHH#",
+                    "..#HHhhhHH#",
+                    "..#HHHhhHH#",
+                    "...#HHHHHH#",
+                    "...#HH##HH#",
+                    "....#H#.#H#",
+                    ".....#...#",
+                ],
+            ),
+            _ => (),
         }
 
+        // The two original fringes sit low enough to hide the eye.
+        if !matches!((look.headwear, look.hair_style), (1, 0) | (2, 4)) {
+            match if pose == BackPose::Blink {
+                3
+            } else {
+                look.eyes
+            } {
+                1 => self.paint(30, 15, &["Hs", "wE"]),
+                2 => self.paint(30, 15, &["##", "wI", "sE"]),
+                3 => self.paint(30, 16, &["##"]),
+                4 => self.paint(30, 15, &["s#", "#s"]),
+                _ => self.paint(30, 15, &["wI", "sE"]),
+            }
+            match look.expression {
+                1 => self.paint(30, 18, &["w#"]),
+                2 => self.paint(30, 18, &["S"]),
+                3 => self.paint(30, 14, &["H#"]),
+                4 => self.paint(30, 18, &["#"]),
+                _ => (),
+            }
+        }
         // Only the temple and outer lens are visible from behind.
         match look.glasses {
             1 => self.paint(28, 14, &["...##", "###wq#", "...q#"]),
@@ -1211,500 +1279,12 @@ impl BackArt<'_> {
         }
     }
 
-    fn profile(&mut self) {
-        self.paint(
-            13,
-            2,
-            &[
-                "......#########",
-                "....##lllllllll##",
-                "...#llllssssssssl#",
-                "..#lllsssssssssssl#",
-                ".#lsssssssssssssssl#",
-                ".#sssssssssssssssssl#",
-                "#ssssssssssssssssssl#",
-                "#ssssssssssssssssssl#",
-                "#ssssssssssssssssssl#",
-                "#Ssssssssssssssssssl#",
-                ".#Sssssssssssssssssl#",
-                ".#SSsssssSslssssssss#",
-                "..#SSsssSSs#ssssssss#",
-                "...#SSsssSlsllssssss#",
-                "....##SSSSSsslssssss#",
-                "......#SSSSSSSsssss#",
-                ".....#SSSSSSSSSsss#",
-                "......#SSSSSSSS#s#",
-                "......#SSSSSSs#",
-                "......#SSSSssl#",
-                ".....#SSSssssl#",
-                "......#SSssssl#",
-                "......#SSssssl#",
-                "......#SSssssl#",
-                "......#SSssssl#",
-                "......#########",
-            ],
-        );
-    }
-
-    fn tuck_hair(&mut self) {
-        let (x, y) = self.origin;
-        for (row, pixels) in self.canvas.0.iter_mut().enumerate() {
-            match row as i16 - y {
-                ..=9 => pixels.fill(b'.'),
-                10..=11 => {
-                    pixels[..(x + 10) as usize].fill(b'.');
-                    pixels[(x + 32) as usize..].fill(b'.');
-                }
-                _ => break,
-            }
-        }
-    }
-
-    fn hair(&mut self, style: u8) {
-        match style {
-            0 => self.paint(
-                5,
-                1,
-                &[
-                    ".............###.....#",
-                    "...........##ihh#####h##",
-                    "........###iiihhhhhihhh#..#",
-                    "......##iihihhhhhhihhhh###h#",
-                    "....##hhhihhhHhhhihhhihhhH#",
-                    "...#HhhihhhhHhhhhhhhhhHHhh#",
-                    "......#hhhHHhhihhhhhHHhhhhh#",
-                    ".....#ihhHHhhhihhhHHhhhHhhHh#",
-                    "...##hhHHhhhihhhHHhhHH#Hhh#H#",
-                    "..#HHHhhhhhihhhHHhHhH#s#Hh#.#",
-                    "....#HhhhhhHHHHHh#HhH#S.#H#",
-                    "...#HhhhhHHHHHHH#s#Hh#...#",
-                    ".##hhhhhHHhhHHH#ssS#hH#",
-                    "#HHHHHhhhHHHHH#Ss#ss#H#",
-                    "....#hhHHHHHHH#SlSls#H#",
-                    "..##hhHHhhhHHH#Sslls#.#",
-                    ".#HhhhHHhhHHHHH#SssS#",
-                    "...#HHhhhHHH#HHH###H#",
-                    "..#HHhhHHH##.##H#..##",
-                    ".#HHHH###.....##",
-                ],
-            ),
-            1 => self.paint(
-                9,
-                1,
-                &[
-                    ".........###.###",
-                    ".......##ihh#iih##",
-                    "....###hihiihiihhh##.##",
-                    "...#hiiihhhHhhHhh#hh#ih#",
-                    "..#hihhHhHHhHhhHiihhHhh#",
-                    "..#HhhHhhiihhhHhHhhh#HH#",
-                    ".#hiHHhhiihhhHhhHhhHh#H#",
-                    "#hihhHihhhhHhHHhhHHhHh#",
-                    "#hHHhhhhhHHhHHHhhH#HHhh#",
-                    ".#hhihhHHHhHHHhhH#.####",
-                    "#hhihhHhhHhhhHHH#",
-                    "#HhhHHhhhHHH#H##",
-                    ".#HhhHhHhhH#H#",
-                    "#hHhhHHhhHH##",
-                    "#HHHHhhHHHHH#",
-                    ".#hHhHHHhhHH#",
-                    ".#HhhhhhHHHHH##",
-                    "..##hhhHHH#HHH#",
-                    "....#HHHH###H#",
-                    ".....####",
-                ],
-            ),
-            2 => self.paint(
-                8,
-                1,
-                &[
-                    "...........######",
-                    "........###iiihhh###",
-                    "......##iihhhhhhhhhh##",
-                    ".....#iihhhhhhhhhHHhhh#",
-                    "....#iihhhhhhhhHHHhhhH#",
-                    "...#ihhhiihhHHHHHhhHhhh#",
-                    "...#hhhhjihiHHhhHhHHhhHh#",
-                    "..#hhihhhHhHHhhHHh#HhhhH#",
-                    "..#hiihhHhhHHhHHhH##HHhhH#",
-                    "..#ihhhhHhHHhhHhhH#.###H#",
-                    ".#ihhhhHhhHHhhHhh#",
-                    ".#hhhhHHhhHHhhHhh#",
-                    ".#hhhhHhhHHhhH#hH#",
-                    ".#hhhHHhhHhhHH#HH#",
-                    ".#hhHHhhHHhHHH#HH#",
-                    "#hhHHhhHHHHHHH#.H#",
-                    "#hHHHhhHHHHHHHH##H#",
-                    "HHHHhhHHHHHHHHHHH##",
-                    "#HHhhHHHHHHHHHHH##",
-                    "##hHHHHHHHHHHHHH#",
-                    "##HHHHHHHHHHH###",
-                    "..###########",
-                ],
-            ),
-            3 => self.paint(
-                11,
-                2,
-                &[
-                    "........##..##",
-                    ".....###ih##hh###",
-                    "....#hiiihhhihihh##.#",
-                    "...#hhihhihiihhhhh##h#",
-                    "..#iihhihhhhHhhhHhhh#",
-                    ".#hhihhhhHhhhiHhhhhhh#",
-                    "#hhhhhHHhiihhhHHhhHHH#",
-                    ".#HhhhhhHHhhhHHhhhH###",
-                    "#hhHHhhhhhHHhhHhhH#",
-                    "#HhhhHHhHHhhHHHh#",
-                    "#hhHHHHHHHHHHHHH#",
-                    ".#HHHHHHHHHH##H#",
-                    ".#HHHHHHHHH#.##",
-                    "..#HHHHHHH#",
-                    "...#HHHHHH#",
-                    "....##HHHH#",
-                    "......##HHH#",
-                    "........###",
-                ],
-            ),
-            4 | 5 => self.paint(
-                11,
-                1,
-                &[
-                    ".........######",
-                    "......###iiihhh###",
-                    "....##iihhhhhhhhhh##",
-                    "...#jiiihhhhhhhHHhhh#",
-                    "..#iihhhhiihhHHHhhhH#",
-                    ".#ihhhiihhhhHHHhhHhhh#",
-                    ".#hhhihhhhhHhhHhHHhhH#",
-                    "#hhihhhHHHHhhHHh#HhhH#",
-                    "#iiihhHHHHHhHHhH##HHhH#",
-                    "#hhhHHHHHHhhHhhH#.##H#",
-                    "#HHHHHHHHhhhHhh#",
-                    "#hhhhhHhhhhHHhH#",
-                    ".#HHHhhhhhHH#HH#",
-                    ".#HHHHhhHHHH##H#",
-                    "..#hhHHHHHHH#.##",
-                    "...#HHHHHHHH#",
-                    "....##HHHHHH#",
-                    "......##HHHHH#",
-                    "........####",
-                ],
-            ),
-            7 => self.paint(
-                12,
-                2,
-                &[
-                    "........########",
-                    ".....###iihhhhhh##",
-                    "....#hihhhhhihhhhh#",
-                    "...#hiihhhihhhhiihh#",
-                    "..#iihhHhihhhihhhhhH#",
-                    ".#hihhHhhhhhihhhHHHh#",
-                    ".#hhHHhhhhHhhhHHHHhh#",
-                    "#iHHhhihHhhhhHHHHHh#",
-                    "#HHhhihHhhhHhhHHH#",
-                    "#hhihHhhhhHHHHH#",
-                    ".#hhHHhhHHHHHH#",
-                    ".#HHhhHHHHHH#",
-                    ".#HHHHHHHHH#",
-                    "..#HHHHHHH#",
-                    "...#HHHHH#",
-                    "....#HHHH#",
-                    ".....#HHHH#",
-                    "......##HHH#",
-                    "........###",
-                ],
-            ),
-            _ => (),
-        }
-    }
-
-    fn tails(&mut self, style: u8) {
-        match style {
-            4 => self.paint(
-                0,
-                12,
-                &[
-                    "...........###",
-                    ".........##ggg#",
-                    ".......##hh#bg#",
-                    ".....##iiihh#b#",
-                    "....#iihhHHhH#",
-                    "..##hhHHHhhHH#",
-                    ".#hhHHhhhhhHHH#",
-                    ".#HHH#hhhhhHHHH#",
-                    ".#H##hhHHHhhHHH#",
-                    "#H#.#hHHHHHhhHHH#",
-                    ".#..#HHHH#HHhhhhH#",
-                    "....#H##H#HHHhihhH#",
-                    "....##..###HHHhihhH#",
-                    "...........#HHHhhhhH#",
-                    "............#HHHhhhH#",
-                    ".............#HH#HhH#",
-                    "..............#H##HH#",
-                    "...............#H.#H#",
-                    "................#..#",
-                ],
-            ),
-            5 => self.paint(
-                7,
-                14,
-                &[
-                    ".....####..###",
-                    "....#hhHH##hhH#",
-                    "...#hihH##hihHH#",
-                    "...#HHHH##hhhhH#",
-                    "..#ihhHH#hHHHH#",
-                    "..#hhhH##hihHH#",
-                    "..#HHHH##hhHH#",
-                    ".#hhhHH#HhHHH#",
-                    ".#HHHH##ihhHH#",
-                    ".#ggg#.#hhHHH#",
-                    ".#HhH#.#HHHH#",
-                    "#HhhH#.#aggA#",
-                    "#HhHH#..#hhH#",
-                    "#HH#H#..#ihhH#",
-                    ".#..#...#hhhH#",
-                    "........#HHHH#",
-                    "........#H##H#",
-                    ".........#..#",
-                ],
-            ),
-            7 => self.paint(
-                0,
-                1,
-                &[
-                    ".....#######",
-                    "....#iiihhhh###.##",
-                    "...#jhhhhhhiihh#gg#",
-                    "..#ihhHHHHhhhhhHgb#",
-                    ".#ihhH####HHHHHHb#",
-                    ".#hhHH#...####HHH#",
-                    "#ihhHH#.......###",
-                    "#hhHH#",
-                    "#hhHH#",
-                    "#hhHHH#",
-                    "#HhhHHH#",
-                    "#HhhhhHH#",
-                    ".#HhihhHH#",
-                    ".#HHhiihhH#",
-                    "..#HhhiihhH#",
-                    "..#HHhhihhhH#",
-                    "...#HHhhhHhhH#",
-                    "...#HHHhhhHhhH#",
-                    "....#HHHhhhHHhH#",
-                    "....#HHHHhhhH#H#",
-                    ".....#H#HHhhHH##",
-                    ".....#H#HHHhhH#",
-                    "......#.#HHHhH#",
-                    "........#HHHHH#",
-                    ".........#HHHH#",
-                    "..........#HH#",
-                    "...........#H#",
-                    "............#",
-                ],
-            ),
-            _ => (),
-        }
-    }
-
-    fn face(&mut self, look: &PlayerAppearance, pose: BackPose) {
-        self.paint(27, 10, &["SsSSs#", "sHssS##", "ss###E#", "slww#I#", "slwwEe#"]);
-        let eyes = if pose == BackPose::Blink { 3 } else { look.eyes };
-        match eyes {
-            1 => self.paint(28, 12, &["s#####", "slw#I#", "slweE#"]),
-            2 => self.paint(28, 11, &["HHssS#", "S#####", "sw##I#", "sw#eE#"]),
-            3 => self.paint(28, 12, &["ssssl#", "s#####", "sSssl#"]),
-            4 => self.paint(28, 12, &["ss##s#", "s#ll##", "sssss#"]),
-            _ => (),
-        }
-        if matches!(look.headwear, 1 | 2) {
-            self.paint(
-                25,
-                15,
-                &[
-                    "sssssllll#",
-                    "ssssslll#",
-                    "SsssssSl#",
-                    "SSssssll#",
-                    "SSSsssl#",
-                    ".#SSs#",
-                    "..###",
-                ],
-            );
-        } else {
-            self.paint(28, 15, &["slllll#", "slSll#", "sslS#", "Sssl#", "S##"]);
-        }
-        match look.expression {
-            1 => self.paint(29, 16, &["S##w#", "slww#", "ssl#"]),
-            2 => self.paint(30, 17, &["SS#"]),
-            3 => self.paint(
-                28,
-                11,
-                &[
-                    "#Hsss#",
-                    ".S###E",
-                    "...",
-                    "...",
-                    "...",
-                    "slSll#",
-                    "sSll#",
-                    "Sll#",
-                ],
-            ),
-            4 => self.paint(30, 16, &["Sll#", "l##", "s##"]),
-            _ => (),
-        }
-        self.paint(20, 12, &[".#ssS#", "#SllsS", "#Sl#ss", ".#Slss", ".#SlsS", "..#SS#"]);
-        if matches!(look.hair_style, 0..=2 | 4 | 5) {
-            self.paint(
-                23,
-                8,
-                &[
-                    "...HHHh#H#",
-                    "..HHHh#H#",
-                    ".HH#Hh#",
-                    "HhH#HhH",
-                    "#Hh#Hh#",
-                    ".#hh#H#",
-                    "..#h#.",
-                    "..#H#",
-                    "...#",
-                ],
-            );
-        }
-        match look.marks {
-            1 => self.paint(27, 15, &["S.S", ".S"]),
-            2 => self.paint(27, 15, &["ppp", "Sp"]),
-            3 => self.paint(27, 15, &["aa", ".aa", "..a"]),
-            4 => self.paint(27, 14, &[".g", "gwg", ".g"]),
-            _ => (),
-        }
-    }
-
-    fn hat(&mut self, style: u8) {
-        match style {
-            1 => self.paint(
-                9,
-                -1,
-                &[
-                    ".........######",
-                    ".......##tttaaa##",
-                    ".....##ttaaaaaAaa##",
-                    "....#ttaaaaaaAaaaaa#",
-                    "...#ttaaaaaaaAaaaaaa#",
-                    "..#taaaaaaaaAaaaaaaag#",
-                    "..#taaaaaaaaAaaaaaawwg#",
-                    ".#taaaaaaaaAaaaaaaawgg#",
-                    ".#aaaaaaaaaAaaaaaaaaag#",
-                    "#aaaaaaaaaAaaaaaaaaaaa#...###",
-                    "#aaaaaaaaaAaaaaaaaaaaa####tta#",
-                    "#aaaaaaaaAaaaaaaaaaAAAtttaaA#",
-                    "#aaaaaaAAAAAAAaaaaaaaAAAA###",
-                    "#aaA#####Aaaaa############",
-                    "#aA#HHhhh#Aaaa#",
-                    "#AA#HHHHH#####",
-                    "#taaaaaaagA#",
-                    ".#AAAAA####",
-                    "..#####",
-                ],
-            ),
-            2 => self.paint(
-                10,
-                -1,
-                &[
-                    ".........######",
-                    ".......##tttaaa##",
-                    ".....##ttaaaaaAaa##",
-                    "....#ttaaaaaaAaaaaa#",
-                    "...#twtaaaaaaAaaaaaa#",
-                    "..#ttaaaaaaaAaaaaaaaa#",
-                    "..#taaaaaaaaAaaaaaaaa#",
-                    ".#taaaaaaaaAaaaaAAAAA#",
-                    ".#aaaaaaaAAA####ttttt##",
-                    "#aaaaaaaA###ttaaaAaaaag#",
-                    "#aaaaaA##ttaaaaaAaaqwga#",
-                    "#aaaA##taaaaaaaAaaawgga#",
-                    "#aA##taaaaaaAAAA#######",
-                    "###taaaaaAAA####",
-                    "#taaaaAAA###",
-                    "#aaaAA###",
-                    ".#AA##",
-                    "..##",
-                ],
-            ),
-            3 => self.paint(
-                8,
-                8,
-                &[
-                    "..................#######",
-                    ".............#####tttttaa#",
-                    ".........####ttttaaaaagwg#",
-                    "......###aaaaaaaAAAA#####",
-                    ".....#aaAaaA####",
-                    ".....#aAA###",
-                    "...###AA#",
-                    ".##ttaaA#",
-                    "#taaAAAA#",
-                    ".###A#ta#",
-                    "..#aA#taA#",
-                    ".#aA#.#aA#",
-                    "#AA#..#AA#",
-                    "###....##",
-                ],
-            ),
-            _ => (),
-        }
-    }
-
-    fn glasses(&mut self, style: u8) {
-        match style {
-            1 => self.paint(
-                23,
-                11,
-                &[
-                    "......####",
-                    ".....#wllq#",
-                    "#####qw..q#",
-                    ".....#...q#",
-                    "......####",
-                ],
-            ),
-            2 => self.paint(
-                23,
-                11,
-                &[
-                    ".....######",
-                    ".....#w..q#",
-                    "#####q...q#",
-                    ".....#...q#",
-                    ".....######",
-                ],
-            ),
-            3 => self.paint(
-                23,
-                11,
-                &[
-                    "....########",
-                    "....#ntwnn#",
-                    "#####nntnA#",
-                    ".....#nnAA#",
-                    "......####",
-                ],
-            ),
-            4 => self.paint(
-                23,
-                11,
-                &[
-                    "...#########",
-                    "...#tmwmmmm#",
-                    "###AmttwmmA#",
-                    "....AattwtA#",
-                    ".....######",
-                ],
-            ),
-            _ => (),
+    fn scalp(ink: u8) -> u8 {
+        match ink {
+            b'i' => b'l',
+            b'h' => b's',
+            b'H' => b'S',
+            _ => ink,
         }
     }
 }
