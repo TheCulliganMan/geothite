@@ -167,6 +167,26 @@ fn encoded_score<'a>(
         .map_err(|error| anyhow!("compile {}: {error:#}", tune.id))
 }
 
+/// Playback markers in stereo frames, with an exclusive end. Keep the pack's
+/// original bounds for validating the recording and its individual stems.
+pub fn playback_loop(
+    id: &str,
+    checksum: &str,
+    frames: usize,
+    start: Option<usize>,
+    end: Option<usize>,
+) -> (Option<usize>, Option<usize>) {
+    match (id, checksum, frames, start, end) {
+        ("MUSIC_MN_SPARK_PLUG", "bf81eb65", 1_535_775, Some(118_137), Some(1_535_775)) => {
+            // Join the two rests where the filter tails meet, before the pick
+            // attack. Equal offsets keep the downbeat and loop period intact.
+            const PICKUP: usize = 1_842;
+            (Some(118_137 - PICKUP), Some(1_535_775 - PICKUP))
+        }
+        _ => (start, end),
+    }
+}
+
 /// Select the score for playback, retaining the supplied program for custom recordings.
 ///
 /// # Errors
@@ -183,7 +203,27 @@ pub fn music_source(
         .iter()
         .find(|r| r.tune.id == id && r.shipped.iter().any(|old| old.matches(source)))
     else {
-        return Ok(source.clone());
+        let mut playback = source.clone();
+        if let AudioProgramSource::Midi {
+            format,
+            byte_len,
+            payload_hash,
+            loop_start_sample,
+            loop_end_sample,
+            ..
+        } = &mut playback
+            && *format == FORMAT
+            && *byte_len % 4 == 0
+        {
+            (*loop_start_sample, *loop_end_sample) = playback_loop(
+                id,
+                payload_hash,
+                *byte_len / 4,
+                *loop_start_sample,
+                *loop_end_sample,
+            );
+        }
+        return Ok(playback);
     };
     Ok(revision
         .current

@@ -208,8 +208,15 @@ fn render_recording(asset: &ModpackAudioAsset, item: &mut Value) -> Result<Vec<u
     )?;
     item["frames"] = json!(frames);
     item["checksum"] = json!(checksum);
-    item["loopStart"] = json!(asset.loop_start_sample);
-    item["loopEnd"] = json!(asset.loop_end_sample);
+    let (start, end) = crystal_assets::music_revisions::playback_loop(
+        &asset.id,
+        checksum,
+        frames,
+        asset.loop_start_sample,
+        asset.loop_end_sample,
+    );
+    item["loopStart"] = json!(start);
+    item["loopEnd"] = json!(end);
     item["peaks"] = json!(waveform(&pcm.samples));
 
     compress(&pcm.samples)
