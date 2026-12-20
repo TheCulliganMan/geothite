@@ -570,6 +570,7 @@ include!("verification.rs");
 include!("runtime_commands.rs");
 mod game_data_encounter_surfaces;
 mod game_data_move_reminder;
+mod fair_recovery;
 include!("game_data.rs");
 mod pack_load_trace;
 #[cfg(not(target_arch = "wasm32"))]

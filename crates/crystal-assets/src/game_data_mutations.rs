@@ -1,4 +1,22 @@
 impl GameDataSet {
+    fn full_heal_party(&self, state: &mut GameState) -> Result<Vec<PartyRecoveryOutcome>> {
+        let mut recovered = Vec::new();
+        for party_index in 0..state.storage.party.pokemon.len() {
+            if state.storage.party.pokemon[party_index]
+                .as_ref()
+                .is_some_and(|pokemon| !pokemon.is_egg)
+            {
+                recovered.push(full_heal_party_slot(
+                    state,
+                    &self.moves,
+                    party_index,
+                    self.nuzlocke_rules,
+                )?);
+            }
+        }
+        Ok(recovered)
+    }
+
     pub fn apply_runtime_mutation_command(
         &self,
         state: &mut GameState,
@@ -4301,20 +4319,7 @@ impl GameDataSet {
                 RuntimeMutationResult::PartyPokemonFullHealed(recovered)
             }
             RuntimeMutationCommand::FullHealWholeParty => {
-                let mut recovered = Vec::new();
-                for party_index in 0..state.storage.party.pokemon.len() {
-                    if state.storage.party.pokemon[party_index]
-                        .as_ref()
-                        .is_some_and(|pokemon| !pokemon.is_egg)
-                    {
-                        recovered.push(full_heal_party_slot(
-                            state,
-                            &self.moves,
-                            party_index,
-                            self.nuzlocke_rules,
-                        )?);
-                    }
-                }
+                let recovered = self.full_heal_party(state)?;
                 RuntimeMutationResult::WholePartyFullHealed(recovered)
             }
             RuntimeMutationCommand::CompleteBattleLoss => {
@@ -4373,22 +4378,7 @@ impl GameDataSet {
                         pending.battle_result
                     );
                 }
-                let heal_indexes = (0..state.storage.party.pokemon.len())
-                    .filter(|party_index| {
-                        state.storage.party.pokemon[*party_index]
-                            .as_ref()
-                            .is_some_and(|pokemon| !pokemon.is_egg)
-                    })
-                    .collect::<Vec<_>>();
-                let mut healed = Vec::new();
-                for party_index in heal_indexes {
-                    healed.push(full_heal_party_slot(
-                        state,
-                        &self.moves,
-                        party_index,
-                        self.nuzlocke_rules,
-                    )?);
-                }
+                let healed = self.full_heal_party(state)?;
                 let bug_contest_active = state
                     .flags
                     .is_engine_flag_set("ENGINE_BUG_CONTEST_TIMER")
@@ -4411,25 +4401,31 @@ impl GameDataSet {
                     (None, map_name, tile)
                 } else {
                     self.apply_special_routine(state, "WarpToSpawnPoint", music_ids)?;
-                    let saved_spawn_identifier = match state.last_spawn_map_constant.as_deref() {
-                        Some(map_constant) => {
-                            self.optional_runtime_spawn_identifier_for_map_constant(map_constant)?
-                        }
-                        None => None,
-                    };
-                    let (spawn_identifier, map_name, tile) = if let Some(identifier) = saved_spawn_identifier {
-                        let spawn = self.runtime_spawn_point(identifier)?;
-                        (Some(identifier), spawn.map_name.clone(), runtime_spawn_expected_tile(spawn))
-                    } else if let Some((map_name, tile)) = state.last_spawn_map_constant.as_deref()
-                        .map(|constant| self.minnesota_clinic_arrival(constant))
-                        .transpose()?
-                        .flatten()
+                    let (spawn_identifier, map_name, tile) = if let Some((map_name, tile)) =
+                        fair_recovery::entrance(self, &session.map.name)
                     {
                         (None, map_name, tile)
                     } else {
-                        let identifier = self.home_spawn_identifier()?;
-                        let spawn = self.runtime_spawn_point(identifier)?;
-                        (Some(identifier), spawn.map_name.clone(), runtime_spawn_expected_tile(spawn))
+                        let saved_spawn_identifier = match state.last_spawn_map_constant.as_deref() {
+                            Some(map_constant) => {
+                                self.optional_runtime_spawn_identifier_for_map_constant(map_constant)?
+                            }
+                            None => None,
+                        };
+                        if let Some(identifier) = saved_spawn_identifier {
+                            let spawn = self.runtime_spawn_point(identifier)?;
+                            (Some(identifier), spawn.map_name.clone(), runtime_spawn_expected_tile(spawn))
+                        } else if let Some((map_name, tile)) = state.last_spawn_map_constant.as_deref()
+                            .map(|constant| self.minnesota_clinic_arrival(constant))
+                            .transpose()?
+                            .flatten()
+                        {
+                            (None, map_name, tile)
+                        } else {
+                            let identifier = self.home_spawn_identifier()?;
+                            let spawn = self.runtime_spawn_point(identifier)?;
+                            (Some(identifier), spawn.map_name.clone(), runtime_spawn_expected_tile(spawn))
+                        }
                     };
                     state.money /= 2;
                     self.transition_overworld_session(

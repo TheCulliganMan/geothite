@@ -717,6 +717,7 @@ impl GameDataSet {
         let safari_departure = self.safari_departure_for_transition(
             state, session, destination_map, player.tile,
         )?;
+        let entering_fair = fair_recovery::entering(&session.map.name, destination_map);
         let frame = session.frame;
         let connection_movement = (map_setup == "MAPSETUP_CONNECTION")
             .then_some((session.player.facing, session.last_step_direction));
@@ -774,6 +775,9 @@ impl GameDataSet {
         self.sync_safari_gate(state, session)?;
         if safari_departure {
             self.finish_safari_departure(state, session)?;
+        }
+        if entering_fair {
+            self.full_heal_party(state)?;
         }
         Ok(())
     }
