@@ -42,7 +42,7 @@ they appear and carry it across the lake. Search for **Reed** to hear
 | Campers, bird keepers and bug catchers | On Your Mark! → Jackrabbit |
 | Picnickers and other regular trainers | Eyes Up or Across the Tracks → Spark Plug |
 | Legendary battles | The River Runs Both Ways |
-| Healing machine | Right as Rain |
+| Pokémon Center healing machine | Crystal healing jingle when present in the pack, otherwise Right as Rain |
 | Credits and final card | Long Way Home, then Leave the Porch Light On |
 
 In **The River Runs Both Ways**, listen for B, A, F sharp and D. The lower

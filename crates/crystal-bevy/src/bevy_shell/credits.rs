@@ -4182,7 +4182,11 @@ fn close_active_runtime_surface(runtime_shell: &mut BevyRuntimeShell) -> Result<
         }
         let close = runtime_shell.shell.close_active_menu()?;
         mark_runtime_snapshot_dirty(runtime_shell);
+        // Closing the animation marker starts the nurse's pause. The jingle
+        // still owns the music channel until the script restarts map music.
+        let keep_heal_music = close.menu == "HealMachineAnim" && runtime_shell.heal_music_active;
         reset_visible_selection_cursors(runtime_shell);
+        runtime_shell.heal_music_active = keep_heal_music;
         runtime_shell.last_audio_events.push(format!(
             "closed menu {} {:?}",
             close.menu, close.state_checksum

@@ -234,3 +234,70 @@ fn potion_and_held_item_transfers_follow_successful_mutations() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn clinic_machine_timing() -> Result<()> {
+    use super::super::queue_battle_intro_cry;
+    use bevy::prelude::{IntoScheduleConfigs, KeyCode, Res, ResMut, Resource};
+
+    #[derive(Default, Resource)]
+    struct MachineCues(Vec<(u16, String)>);
+
+    fn record(shell: Res<BevyRuntimeShell>, mut cues: ResMut<MachineCues>) {
+        if let Some(machine) = &shell.visible_heal_machine {
+            for cue in &shell.pending_audio {
+                assert!(!cue.looped);
+                cues.0.push((machine.frame, cue.audio_id.clone()));
+            }
+        }
+    }
+
+    let mut shell = fixture("MnRochesterPokecenter1F", (3, 3));
+    wounded_party(&mut shell)?;
+    let music = shell
+        .shell
+        .current_music_id()
+        .context("clinic music")?
+        .to_owned();
+    let mut app = super::integrated_shell_test_app(shell);
+    app.init_resource::<MachineCues>().add_systems(
+        Update,
+        record
+            .after(queue_battle_intro_cry)
+            .before(play_pending_audio),
+    );
+    let mut started = None;
+    for tick in 0..900 {
+        if tick == 2 {
+            super::press_key_for_runtime_hotkey_app(&mut app, KeyCode::ArrowUp);
+        } else if started.is_none() && tick % 12 == 6 {
+            super::press_key_for_runtime_hotkey_app(&mut app, KeyCode::KeyZ);
+        } else {
+            app.update();
+        }
+        let shell = app.world().resource::<BevyRuntimeShell>();
+        assert!(shell.last_error.is_none(), "{:?}", shell.last_error);
+        if shell.visible_heal_machine.is_some() {
+            started.get_or_insert(tick);
+        }
+        let Some(start) = started else { continue };
+        match tick - start {
+            0..=59 => assert_eq!(shell.active_music.as_deref(), Some("MUSIC_NONE")),
+            // The jingle must survive closing the machine and the following
+            // pause 30 (60 display frames), until RestartMapMusic.
+            60..=200 => assert_eq!(shell.active_music.as_deref(), Some("MUSIC_HEAL")),
+            _ => {
+                assert!(!shell.heal_music_active);
+                assert_eq!(shell.active_music.as_deref(), Some(music.as_str()));
+                let ball = "SFX_SECOND_PART_OF_ITEMFINDER".to_owned();
+                assert_eq!(
+                    app.world().resource::<MachineCues>().0,
+                    [(0, ball.clone()), (30, ball), (60, "MUSIC_HEAL".to_owned())]
+                );
+                return Ok(());
+            }
+        }
+    }
+    anyhow::bail!("nurse did not complete the healing sequence")
+}

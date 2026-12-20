@@ -4831,21 +4831,13 @@ fn advance_visible_heal_machine(runtime_shell: &mut BevyRuntimeShell) -> Result<
         .map(|animation| (animation.kind, animation.party_count, animation.frame))
         .context("HealMachineAnim disappeared during its retained frame")?;
     let ball_frames = u16::from(party_count) * 30;
-    if frame < ball_frames && frame % 30 == 0 {
-        let BevyRuntimeShell {
-            shell,
-            pending_audio,
-            last_audio_events,
-            ..
-        } = runtime_shell;
-        queue_visible_sound_effect(
-            shell.runtime().audio(),
-            pending_audio,
-            last_audio_events,
-            "SFX_SECOND_PART_OF_ITEMFINDER",
-        )?;
+    // The renderer sees the incremented frame. Match each Center placement
+    // and the first flash on that frame, including on a multi-tick update.
+    let cue_frame = frame + u16::from(kind == 0);
+    if cue_frame < ball_frames && cue_frame % 30 == 0 {
+        queue_visible_shell_sound_effect(runtime_shell, "SFX_SECOND_PART_OF_ITEMFINDER")?;
     }
-    if frame == ball_frames {
+    if cue_frame == ball_frames {
         if kind == 2 {
             let cue = runtime_shell.runtime.title_presentation_program().host_effects.iter()
                 .find(|effect| effect["id"] == "field_animation_audio")
@@ -4864,7 +4856,7 @@ fn advance_visible_heal_machine(runtime_shell: &mut BevyRuntimeShell) -> Result<
                 &cue,
             )?;
         } else {
-            queue_visible_heal_music(runtime_shell)?;
+            queue_visible_heal_music(runtime_shell, kind)?;
         }
     }
     let total_frames = ball_frames + 80;
@@ -4896,13 +4888,14 @@ fn visible_heal_machine_is_terminal(animation: &VisibleHealMachine) -> bool {
     animation.frame >= u16::from(animation.party_count) * 30 + 80
 }
 
-fn queue_visible_heal_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
-    let music_id = visible_minnesota_cue(runtime_shell, "MUSIC_MN_HEAL").unwrap_or("MUSIC_HEAL");
-    let playback = runtime_shell
-        .shell
-        .runtime()
-        .audio()
-        .require_playback_entry(AudioKind::Music, music_id)?;
+fn queue_visible_heal_music(runtime_shell: &mut BevyRuntimeShell, kind: u8) -> Result<()> {
+    let audio = runtime_shell.shell.runtime().audio();
+    let music_id = if kind == 0 && audio.playback_entry(AudioKind::Music, "MUSIC_HEAL").is_some() {
+        "MUSIC_HEAL"
+    } else {
+        visible_minnesota_cue(runtime_shell, "MUSIC_MN_HEAL").unwrap_or("MUSIC_HEAL")
+    };
+    let playback = audio.require_playback_entry(AudioKind::Music, music_id)?;
     enqueue_bevy_audio_command(
         &mut runtime_shell.pending_audio,
         BevyAudioCommand {
@@ -4911,10 +4904,7 @@ fn queue_visible_heal_music(runtime_shell: &mut BevyRuntimeShell) -> Result<()> 
             audio_id: music_id.to_owned(),
             kind: ModpackAudioKind::Music,
             mode: playback.mode,
-            looped: matches!(
-                playback.loop_policy,
-                crate::assets::ModpackAudioLoopPolicy::Loop
-            ),
+            looped: false,
         },
     );
     runtime_shell.pending_music_stop = true;

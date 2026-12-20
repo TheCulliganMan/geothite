@@ -2791,6 +2791,10 @@ fn activate_visible_special_routine_boundary(
                 drain_visible_non_audio_script_events_without_record(runtime_shell)?;
                 return Ok(false);
             }
+            if kind == 0 {
+                // The first ball is already visible on frame zero.
+                queue_visible_shell_sound_effect(runtime_shell, "SFX_SECOND_PART_OF_ITEMFINDER")?;
+            }
             runtime_shell.visible_heal_machine = Some(VisibleHealMachine {
                 kind,
                 party_count,
