@@ -362,3 +362,422 @@ fn keepsakes_real_home_dialogue_owns_art_only_while_open() -> Result<()> {
     assert_eq!(visible_scene(&c.snapshot()?, &c.shell), None);
     Ok(())
 }
+
+// Focused production controls, no campaign, no account or player save.
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK and a fresh GEAR_PROOF directory"]
+fn gear_field_proof() -> Result<()> {
+    use super::super::outings;
+    use GameButton::*;
+    use crystal_core::models::Dv;
+    let dir = PathBuf::from(std::env::var("GEAR_PROOF")?);
+    std::fs::create_dir_all(&dir)?;
+    let frame = |c: &VisibleShellController, name: &str| -> Result<()> {
+        let bytes = outings::render(&c.shell).context("outing")?;
+        image::save_buffer(
+            dir.join(format!("{name}.png")),
+            &bytes,
+            160,
+            144,
+            image::ColorType::Rgba8,
+        )?;
+        eprintln!("{name}: {}", outings::lines(&c.shell).unwrap().1);
+        Ok(())
+    };
+    let phone = |c: &mut VisibleShellController, target: &str| -> Result<()> {
+        press(c, Start);
+        let snap = c.snapshot()?;
+        let n = visible_start_menu_options(&c.shell, &snap)
+            .iter()
+            .position(|o| *o == StartMenuOption::Pokegear)
+            .context("gear row")?;
+        for _ in 0..n {
+            press(c, Down)
+        }
+        press(c, A);
+        for _ in 0..18 {
+            let snap = c.snapshot()?;
+            let labels = visible_pokegear_menu_entries(&snap, &c.shell)?.join(" ");
+            if labels.contains(&format!(">{target}")) {
+                let bytes = keepsakes_phone::active(&c.shell)
+                    .context("line")?
+                    .render(&snap)?;
+                image::save_buffer(
+                    dir.join(format!("phone-{target}.png")),
+                    &bytes,
+                    160,
+                    144,
+                    image::ColorType::Rgba8,
+                )?;
+                press(c, A);
+                return Ok(());
+            }
+            press(c, Down);
+        }
+        anyhow::bail!("no {target}")
+    };
+    let mut c = setup()?;
+    let mut home = fixture(
+        &c.shell.asset_root,
+        &c.shell.runtime,
+        "MnWinonaHome1F",
+        (6, 5),
+    );
+    press(&mut home, Down);
+    for label in ["MnWHomeIntroText", "MnWHomeGearReceivedText"] {
+        super::northstar_ice_lair::page(&mut home, label);
+    }
+    super::winona::finish(&mut home);
+    phone(&mut home, "OUTINGS")?;
+    frame(&home, "first-use")?;
+    press(&mut home, A);
+    frame(&home, "fresh")?;
+    assert!(!home.shell.shell.session().state().northstar.cabin.owned);
+    use super::super::northstar_frontier as frontier;
+    frontier::open(&mut home.shell, frontier::Entrance::Map);
+    assert!(!frontier::active(&home.shell));
+    // Enter the unlocked forecast's Daybook and browse up to the two
+    // Frontier actions. Neither Medals nor Exchange can open from here.
+    for button in [Start, Up, A, B, Right, A] {
+        press(&mut home, button);
+    }
+    assert!(!frontier::active(&home.shell));
+    assert!(
+        outings::lines(&home.shell)
+            .unwrap()
+            .1
+            .contains("HALL OF FAME")
+    );
+    press(&mut home, B);
+    press(&mut home, B);
+    press(&mut home, Left);
+    press(&mut home, A);
+    frame(&home, "frontier-locked")?;
+    assert!(
+        outings::lines(&home.shell)
+            .unwrap()
+            .1
+            .contains("HALL OF FAME")
+    );
+    press(&mut home, B);
+    press(&mut home, Start);
+    assert!(
+        outings::lines(&home.shell)
+            .unwrap()
+            .1
+            .contains("HALL OF FAME")
+    );
+    press(&mut home, B);
+    home.shell
+        .shell
+        .session_mut()
+        .state_mut()
+        .hall_of_fame
+        .count = 1;
+    press(&mut home, A);
+    assert!(frontier::active(&home.shell));
+    frame(&home, "frontier")?;
+    drop(home);
+    c.shell
+        .shell
+        .add_party_pokemon("KINDLIT", 8, None, None, "CHRIS", 1, Dv::default())?;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    phone(&mut c, "REMATCHES")?;
+    frame(&c, "empty")?;
+    press(&mut c, B);
+    phone(&mut c, "OUTINGS")?;
+    frame(&c, "welcome")?;
+    press(&mut c, A);
+    frame(&c, "local")?;
+    press(&mut c, A);
+    frame(&c, "partner")?;
+    press(&mut c, Down);
+    press(&mut c, Down);
+    press(&mut c, A);
+    frame(&c, "cook-locked")?;
+    assert!(outings::lines(&c.shell).unwrap().1.contains("LOCKED"));
+    press(&mut c, B);
+    press(&mut c, B);
+    for _ in 0..3 {
+        press(&mut c, Right)
+    }
+    press(&mut c, A);
+    frame(&c, "locked")?;
+    assert!(outings::lines(&c.shell).unwrap().1.contains("LOCKED"));
+    press(&mut c, B);
+    press(&mut c, Start);
+    assert!(outings::lines(&c.shell).unwrap().1.contains("LOCKED"));
+    assert_eq!(c.shell.shell.current_map_name(), "MnWinonaStation");
+    assert!(!c.shell.shell.session().state().northstar.cabin.owned);
+    let r = c.shell.runtime.clone();
+    let root = c.shell.asset_root.clone();
+    let map = "MnR01C00R00";
+    let id = "MN_R01_T01";
+    let win = "EVENT_MN_R01_TRAINER_01";
+    let room = &r.data().maps[map];
+    let npc = room.objects.iter().find(|o| o.script == id).unwrap();
+    use crystal_core::world::{map::Direction, session::object_tile_position_checked};
+    let tile = object_tile_position_checked(npc).unwrap();
+    let facing = match npc
+        .sightline_direction_override
+        .as_deref()
+        .unwrap()
+        .to_ascii_uppercase()
+        .as_str()
+    {
+        "LEFT" => Direction::Right,
+        "RIGHT" => Direction::Left,
+        "DOWN" => Direction::Up,
+        "UP" => Direction::Down,
+        other => panic!("{other}"),
+    };
+    let (dx, dy) = facing.delta();
+    let mut c = super::interior_life::fixture_at_tile(&root, &r, map, (tile.x - dx, tile.y - dy));
+    let (s, w) = c.shell.shell.session_mut().state_and_overworld_mut();
+    w.set_player_facing(facing);
+    s.overworld = crystal_core::state::OverworldMemory::from_snapshot(&w.snapshot());
+    let state = c.shell.shell.session_mut().state_mut();
+    for name in ["ENGINE_POKEGEAR", "ENGINE_PHONE_CARD", "ENGINE_MAP_CARD"] {
+        state.flags.set_engine_flag(name, true)?;
+    }
+    state
+        .flags
+        .set_event_flag("EVENT_MN_STARTER_RECEIVED", true)?;
+    c.shell
+        .shell
+        .add_party_pokemon("BOREALYNX", 48, None, None, "CHRIS", 1, Dv::default())?;
+    c.shell
+        .shell
+        .add_party_pokemon("KINDLIT", 48, None, None, "CHRIS", 1, Dv::default())?;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    press(&mut c, A);
+    for _ in 0..60 {
+        if c.snapshot()?.battle.is_some() {
+            break;
+        }
+        press(&mut c, A)
+    }
+    assert!(super::rochester_earned::try_battle(&mut c, &r, id, win));
+    super::winona::finish(&mut c);
+    let talk = c
+        .shell
+        .shell
+        .current_overworld_interaction_checked()?
+        .context("Brook")?;
+    let state = c.shell.shell.session_mut().state_mut();
+    let now = state.pve_wins();
+    assert_eq!(
+        r.data()
+            .resolve_overworld_interaction_dispatch(state, &talk)?
+            .unwrap()
+            .script,
+        id
+    );
+    assert!(
+        state
+            .script_runtime
+            .memory
+            .contains_key("MN_FIELD_LINE_WIN_MN_R01_T01")
+    );
+    let req = r
+        .data()
+        .scripted_trainer_battle_request(map, "MnFieldReturn_MN_R01_T01", 3)?;
+    assert!(r.data().trainer_battle_start(state, req.clone()).is_err());
+    assert!(!r.data().book_field_invitation(state, id));
+    let mut stale = state.clone();
+    stale
+        .script_runtime
+        .memory
+        .insert("MN_FIELD_LINE_BOOKED".into(), id.into());
+    assert!(r.data().trainer_battle_start(&stale, req.clone()).is_err());
+    assert_eq!(
+        r.data()
+            .resolve_overworld_interaction_dispatch(&stale, &talk)?
+            .unwrap()
+            .script,
+        id
+    );
+    let mut legacy = state.clone();
+    legacy
+        .script_runtime
+        .memory
+        .remove("MN_FIELD_LINE_WIN_MN_R01_T01");
+    assert_eq!(r.data().field_invitations(&mut legacy)[0].wins_left, 3);
+    legacy
+        .script_runtime
+        .memory
+        .insert("GEOTHITE_PVE_WINS".into(), (now + 2).to_string());
+    assert!(!r.data().book_field_invitation(&mut legacy, id));
+    legacy
+        .script_runtime
+        .memory
+        .insert("GEOTHITE_PVE_WINS".into(), (now + 3).to_string());
+    assert!(r.data().book_field_invitation(&mut legacy, id));
+    let path = dir.join("gear-test.crystalsave");
+    assert!(!path.exists());
+    c.save(&path)?;
+    c = VisibleShellController::load_save(root.clone(), r.clone(), path.clone(), None)?;
+    std::fs::remove_file(&path)?;
+    assert_eq!(
+        r.data()
+            .field_invitations(c.shell.shell.session_mut().state_mut())[0]
+            .wins_left,
+        3
+    );
+    phone(&mut c, "REMATCHES")?;
+    frame(&c, "cooldown")?;
+    press(&mut c, A);
+    frame(&c, "too-soon")?;
+    press(&mut c, B);
+    press(&mut c, B);
+    // Simulate a healed team and intervening victories. All Brook fights run live.
+    for mon in c
+        .shell
+        .shell
+        .session_mut()
+        .state_mut()
+        .storage
+        .party
+        .pokemon
+        .iter_mut()
+        .flatten()
+    {
+        mon.hp = mon.max_hp;
+    }
+    for (badges, name, ace) in [
+        (2, "scout", 24),
+        (4, "mid", 36),
+        (6, "expert", 48),
+        (8, "late", 50),
+        (9, "master", 52),
+        (0, "early", 12),
+    ] {
+        let s = c.shell.shell.session_mut().state_mut();
+        s.script_runtime
+            .memory
+            .insert("GEOTHITE_PVE_WINS".into(), (now + 3).to_string());
+        s.script_runtime
+            .memory
+            .insert("GEOTHITE_PVE_BATTLES".into(), (now + 3).to_string());
+        for (i, b) in s.badges.johto.iter_mut().enumerate() {
+            *b = i < badges
+        }
+        s.hall_of_fame.count = if badges == 9 { 1 } else { 0 };
+        for (event, trainer) in [
+            ("EVENT_MN_R01_TRAINER_02", "MN_R01_T02"),
+            ("EVENT_MN_R02_TRAINER_01", "MN_R02_T01"),
+        ] {
+            s.flags.set_event_flag(event, badges > 0)?;
+            let key = format!("MN_FIELD_LINE_WIN_{trainer}");
+            if badges == 0 {
+                s.script_runtime.memory.remove(&key);
+            } else if trainer == "MN_R01_T02" {
+                s.script_runtime.memory.insert(key, now.to_string());
+            }
+        }
+        let invites = r.data().field_invitations(s);
+        assert_eq!(invites[0].level, ace);
+        assert!(invites[0].ready());
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        phone(&mut c, "REMATCHES")?;
+        frame(&c, name)?;
+        if badges == 0 {
+            press(&mut c, A);
+            frame(&c, "booked")?;
+            press(&mut c, A)
+        }
+        press(&mut c, B);
+    }
+    press(&mut c, A);
+    for _ in 0..50 {
+        if super::held_picnic::at_battle_menu(&c) {
+            break;
+        }
+        press(&mut c, A)
+    }
+    let enemy = c.snapshot()?.battle.context("real rematch")?.enemy_pokemon;
+    assert!(enemy.level <= 12);
+    c = super::brainerd_guide::capture(c, Some(&dir), "battle.png");
+    assert!(super::rochester_earned::try_battle(&mut c, &r, id, win));
+    super::winona::finish(&mut c);
+    let s = c.shell.shell.session_mut().state_mut();
+    assert_eq!(s.pve_wins(), now + 4);
+    assert!(!r.data().book_field_invitation(s, id));
+    assert!(r.data().trainer_battle_start(s, req.clone()).is_err());
+    c.save(&path)?;
+    c = VisibleShellController::load_save(root, r.clone(), path.clone(), None)?;
+    std::fs::remove_file(&path)?;
+    let s = c.shell.shell.session_mut().state_mut();
+    assert_eq!(r.data().field_invitations(s)[0].wins_left, 3);
+    assert!(!r.data().book_field_invitation(s, id));
+    assert!(r.data().trainer_battle_start(s, req).is_err());
+    phone(&mut c, "REMATCHES")?;
+    frame(&c, "again")?;
+    press(&mut c, B);
+    // A second interval unlocks a veteran challenge. Check the real enemy level.
+    let s = c.shell.shell.session_mut().state_mut();
+    s.script_runtime
+        .memory
+        .insert("GEOTHITE_PVE_WINS".into(), (now + 7).to_string());
+    s.script_runtime
+        .memory
+        .insert("GEOTHITE_PVE_BATTLES".into(), (now + 7).to_string());
+    s.badges.johto.fill(true);
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    phone(&mut c, "REMATCHES")?;
+    press(&mut c, A);
+    press(&mut c, A);
+    press(&mut c, B);
+    press(&mut c, A);
+    for _ in 0..50 {
+        if super::held_picnic::at_battle_menu(&c) {
+            break;
+        }
+        press(&mut c, A)
+    }
+    let foe = c
+        .snapshot()?
+        .battle
+        .context("veteran rematch")?
+        .enemy_pokemon;
+    assert!((43..=56).contains(&foe.level));
+    let c = super::brainerd_guide::capture(c, Some(&dir), "veteran-battle.png");
+    // A local deed cannot be cycled to another town. The established deed
+    // remains usable on an older save with no guide or visit markers.
+    let mut town = fixture(&c.shell.asset_root, &r, "MnDuluthHillGardenHouse", (8, 4));
+    let state = town.shell.shell.session_mut().state_mut();
+    state.flags.set_engine_flag("ENGINE_POKEGEAR", true)?;
+    state
+        .flags
+        .set_event_flag("EVENT_MN_DELIVERED_ROCHESTER_PARCEL", true)?;
+    state.money = 8000;
+    town.shell
+        .shell
+        .add_party_pokemon("KINDLIT", 8, None, None, "CHRIS", 1, Dv::default())?;
+    outings::open(&mut town.shell)?;
+    for button in [A, Down, Right, A] {
+        press(&mut town, button);
+    }
+    frame(&town, "deed")?;
+    assert!(outings::lines(&town.shell).unwrap().1.contains("DULUTH"));
+    for button in [Right, B, A, A] {
+        press(&mut town, button);
+    }
+    let state = town.shell.shell.session().state();
+    assert_eq!(state.money, 3800);
+    assert!(state.northstar.cabin.owned);
+    assert_eq!(state.northstar.cabin.plot, 1);
+    let mut old = fixture(&c.shell.asset_root, &r, "MnWinonaStation", (6, 11));
+    let before = old.shell.shell.session_mut().state_mut();
+    before.flags.set_engine_flag("ENGINE_POKEGEAR", true)?;
+    before.northstar.cabin = state.northstar.cabin.clone();
+    outings::open(&mut old.shell)?;
+    // The forecast is selected without a partner. Move back to the cabin.
+    for button in [A, Up, Left, A] {
+        press(&mut old, button);
+    }
+    frame(&old, "owned")?;
+    assert!(!outings::lines(&old.shell).unwrap().1.contains("LOCKED"));
+    assert_eq!(old.shell.shell.current_map_name(), "MnWinonaStation");
+    Ok(())
+}

@@ -42,7 +42,7 @@ pub(in crate::bevy_shell) fn reminder(state: &GameState) -> &'static str {
     STOPS
         .into_iter()
         .find_map(|stop| pending(stop, state))
-        .unwrap_or("CAMP + MORE")
+        .unwrap_or("LOCAL ACTIVITIES")
 }
 
 pub(super) fn neighbor(chosen: Destination, back: bool) -> Destination {
@@ -89,7 +89,9 @@ pub(super) fn draw(
         let y = 15 + 30 * (i as i32 / 3);
         let border = if on { GOLD } else { SEA };
         c.frame(x - 25, y, 50, 29, border, if on { GOLD } else { NAVY });
-        if !c.0.pixels.is_empty() {
+        if stop.locked(shell, visit, spot).is_some() {
+            c.middle(x, y + 6, "LOCKED", if on { NIGHT } else { SEA });
+        } else if !c.0.pixels.is_empty() {
             let t = if on { visit.time() } else { 0 };
             postcards::paint(c, x, y + 2, stop, state, visit, t);
             if on {
@@ -112,8 +114,72 @@ pub(super) fn draw(
         }
     }
     c.rect(0, 105, 160, 25, NAVY);
-    let [title, detail] = daybook::notes(chosen, state, visit, spot);
+    let [title, detail] = if let Some(reason) = chosen.locked(shell, visit, spot) {
+        [format!("{}  LOCKED", chosen.name()), reason.into()]
+    } else {
+        daybook::notes(chosen, state, visit, spot)
+    };
     c.center(108, &title, MINT);
     c.center(119, &detail, PAPER);
-    c.footer("A GO   START DAYBOOK B OUT");
+    c.footer(if chosen.locked(shell, visit, spot).is_some() {
+        "ARROWS BROWSE   B OUT"
+    } else {
+        "A GO   START DAYBOOK B OUT"
+    });
+}
+
+pub(super) struct Welcome;
+
+impl super::Page for Welcome {
+    fn input(
+        &mut self,
+        shell: &mut BevyRuntimeShell,
+        _: &mut Visit,
+        b: GameButton,
+    ) -> anyhow::Result<Action> {
+        Ok(match b {
+            GameButton::A | GameButton::Start => {
+                shell
+                    .shell
+                    .session_mut()
+                    .state_mut()
+                    .script_runtime
+                    .memory
+                    .insert(super::access::GUIDE.into(), "1".into());
+                Action::Back
+            }
+            GameButton::B => Action::Field,
+            _ => Action::Stay,
+        })
+    }
+
+    fn draw(&self, c: &mut Canvas, shell: &BevyRuntimeShell, _: &Visit) {
+        c.rect(0, 0, 160, 144, NIGHT);
+        c.header("OUTINGS", "FIELD GUIDE");
+        c.frame(3, 18, 154, 52, SEA, NAVY);
+        if shell
+            .shell
+            .session()
+            .state()
+            .storage
+            .party
+            .pokemon
+            .iter()
+            .flatten()
+            .any(|p| !p.is_egg)
+        {
+            c.center(24, "PLAY WITH YOUR PARTNER", GOLD);
+            c.center(36, "OR CAMP ON ROUTE 1.", PAPER);
+        } else {
+            c.center(24, "CHECK THE FORECAST!", GOLD);
+            c.center(36, "MEET A PARTNER TO PLAY.", PAPER);
+        }
+        c.center(48, "VISIT PLACES TO OPEN", PAPER);
+        c.center(59, "MORE LOCAL ACTIVITIES.", PAPER);
+        c.center(79, "PHONE  /  REMATCHES", MINT);
+        c.center(92, "BEAT A ROUTE TRAINER.", PAPER);
+        c.center(103, "WIN 3 OTHER BATTLES,", PAPER);
+        c.center(114, "THEN CALL TO MEET UP.", PAPER);
+        c.footer("A SEE OUTINGS  B EXIT");
+    }
 }

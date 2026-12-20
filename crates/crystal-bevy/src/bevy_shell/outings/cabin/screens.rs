@@ -101,7 +101,7 @@ impl Cabin {
                 c.header("CABINS", &money);
                 c.rect(0, 100, 160, 30, NIGHT);
                 if self.mode == Mode::Porch {
-                    c.center(103, &format!("< {title}  ¥{price} >"), GOLD);
+                    c.center(103, &format!("{title}  ¥{price}"), GOLD);
                     c.center(114, &format!("{town}   FURNISHED"), MINT);
                     c.footer("A BUY SEL VISIT START LOG");
                 } else {

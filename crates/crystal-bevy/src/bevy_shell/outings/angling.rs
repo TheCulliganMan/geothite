@@ -48,6 +48,10 @@ impl Spot {
         spot
     }
 
+    pub(super) fn local(self) -> bool {
+        self.site.is_ok()
+    }
+
     pub(super) fn report(self) -> String {
         match (self.class, self.site) {
             (Some(class), Ok(site)) => format!("{}  {}", water::RODS[class], site.name()),

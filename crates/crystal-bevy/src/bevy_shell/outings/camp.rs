@@ -200,6 +200,7 @@ impl Page for Camp {
                             }
                         }
                         1 => self.fetch(),
+                        2 if self.direct => return Ok(Action::Shortcut(super::Shortcut::Cook)),
                         2 => self.cook(),
                         3 => return Ok(Action::Go(Destination::Camera)),
                         _ => self.finds(),

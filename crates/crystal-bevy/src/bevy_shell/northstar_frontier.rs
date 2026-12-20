@@ -32,6 +32,9 @@ pub(super) enum Entrance {
 }
 
 pub(super) fn open(shell: &mut BevyRuntimeShell, entrance: Entrance) {
+    if !available(shell.shell.session().state()) {
+        return;
+    }
     let session = Session::open(shell.shell.session().state(), entrance);
     shell.frontier = Some(session);
     mark_runtime_snapshot_dirty(shell);

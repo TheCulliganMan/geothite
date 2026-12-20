@@ -243,7 +243,10 @@ fn visible_start_menu_options(
         && snapshot.boot.modpack_id.split('+').any(|part| part == "northstar-echoes-v1")
     {
         options.push(StartMenuOption::Journal);
-        if !snapshot.party.slots.is_empty() && keepsakes_phone::uses_pause_screen(snapshot) {
+        if !snapshot.party.slots.is_empty()
+            && snapshot.progression.active_engine_flags.contains(ENGINE_POKEGEAR_FLAG)
+            && keepsakes_phone::uses_pause_screen(snapshot)
+        {
             options.push(StartMenuOption::Outings);
         }
     }

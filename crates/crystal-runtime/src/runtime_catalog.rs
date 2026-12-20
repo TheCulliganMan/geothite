@@ -88,6 +88,9 @@ impl CrystalRuntime {
         outdoor_mods::apply(&mut data);
         northstar_balls::apply(&mut data);
         data.materialize_clinic_rescue()?;
+        if modpack.id().split('+').any(|part| part == "northstar-echoes-v1") {
+            data.materialize_field_invitations()?;
+        }
         data.materialize_ryan_challenge()?;
         data.materialize_npc_walks()?;
         let audio_manifest = if audio_compression.is_none()

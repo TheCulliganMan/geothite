@@ -590,6 +590,8 @@ mod journey_teams;
 mod opening_battles;
 pub use opening_battles::OpeningLevels;
 mod trainer_rematches;
+mod gear_rematches;
+pub use gear_rematches::FieldInvitation;
 #[path = "ryans_house/challenge.rs"]
 mod ryans_challenge;
 pub use modern_move_split_modpack::{

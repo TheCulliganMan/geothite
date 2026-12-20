@@ -210,7 +210,8 @@ pub fn build_trainer_rematches_modpack(base: &CompiledGamePack) -> Result<Compil
 
 impl GameDataSet {
     pub fn is_trainer_rematch_script(&self, source: &str) -> bool {
-        self.trainer_rematches && source.starts_with(SCRIPT_PREFIX)
+        crate::gear_rematches::script(source)
+            || (self.trainer_rematches && source.starts_with(SCRIPT_PREFIX))
     }
 
     pub(crate) fn uses_scaled_trainer(&self, source: &str, trainer: &str) -> bool {
@@ -224,6 +225,7 @@ impl GameDataSet {
         map: &str,
         trainer: &str,
     ) {
+        self.field_win(state, map, trainer);
         if self.trainer_rematches || trainer == crate::ryans_challenge::TRAINER {
             // Script memory is persisted in ordinary saves, like the PvE counters.
             state
@@ -240,6 +242,11 @@ impl GameDataSet {
         state: &GameState,
         interaction: &OverworldInteraction,
     ) -> Result<Option<String>> {
+        if self.maps.get(&interaction.map_name).is_some_and(|room| {
+            room.scripts.contains_key(&format!("MnFieldReturn_{}", interaction.script))
+        }) {
+            return Ok(self.field_talk(state, interaction));
+        }
         if !self.trainer_rematches
             || !matches!(
                 &interaction.target,
@@ -373,7 +380,11 @@ impl GameDataSet {
             .get(&request.trainer_id)
             .context("custom trainer missing")?;
         let mut team = if self.uses_scaled_trainer(&request.source_script, &request.trainer_id) {
-            let ace = self.scaled_trainer_level(state, trainer)?;
+            let ace = if crate::gear_rematches::script(&request.source_script) {
+                self.field_ace(state, &request)?
+            } else {
+                self.scaled_trainer_level(state, trainer)?
+            };
             self.rematch_trainer_at_ace(trainer, ace)?
         } else if let Some(journey) = self.journey_team(&request.trainer_id) {
             journey.prepare(self, trainer)?

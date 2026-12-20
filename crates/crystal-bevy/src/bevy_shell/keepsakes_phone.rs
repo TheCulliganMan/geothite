@@ -68,6 +68,8 @@ enum Row {
     Person(&'static Contact<'static>),
     Prints,
     Numbers,
+    Rematches,
+    Outings,
 }
 
 fn directory(s: &RuntimeShellSnapshot) -> Vec<Row> {
@@ -86,6 +88,10 @@ fn directory(s: &RuntimeShellSnapshot) -> Vec<Row> {
             .any(Option::is_some)
     {
         rows.push(Row::Numbers);
+    }
+    if s.boot.modpack_id.split('+').any(|part| part == "northstar-echoes-v1") {
+        rows.push(Row::Rematches);
+        rows.push(Row::Outings);
     }
     rows
 }
@@ -242,6 +248,15 @@ pub(super) fn input(shell: &mut BevyRuntimeShell, input: Input) -> Result<bool> 
         }
         (View::Book, Input::Step(delta)) => line.cursor = wrap(line.cursor, delta, rows.len()),
         (View::Book, Input::Choose) => match selected {
+            Row::Rematches | Row::Outings => {
+                super::close_visible_pokegear_menu(shell)?;
+                shell.start_menu_cursor = None;
+                super::outings::open(shell)?;
+                if matches!(selected, Row::Rematches) {
+                    super::outings::invitations(shell);
+                }
+                return Ok(true);
+            }
             Row::Prints => {
                 line.view =
                     View::Album(keepsakes_album::unlocked(&snapshot).len().saturating_sub(1))

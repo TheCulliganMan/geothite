@@ -219,7 +219,7 @@ pub(super) fn notes(
                 ]
             } else {
                 [
-                    "FURNISHED FROM ¥2500".into(),
+                    cabin::Cabin::listing(&v.map),
                     format!("WALLET ¥{}  OR VISIT", state.money),
                 ]
             }
@@ -303,18 +303,15 @@ impl Page for Daybook {
             MINT,
         );
         c.rect(0, 65, 160, 65, NIGHT);
-        let [title, detail] = notes(self.stop, state, v, self.spot);
+        if let Some(reason) = self.stop.locked(shell, v, self.spot) {
+            c.center(76, "LOCKED", GOLD);
+            c.center(92, reason, PAPER);
+            c.footer("U/D BROWSE   B GRID");
+            return;
+        }
+        let [title, _] = notes(self.stop, state, v, self.spot);
         c.center(69, &title, GOLD);
-        let locked = self.stop == Destination::Frontier && !northstar_frontier::available(state);
-        c.center(
-            80,
-            if locked {
-                &detail
-            } else {
-                tip(self.stop, self.second)
-            },
-            PAPER,
-        );
+        c.center(80, tip(self.stop, self.second), PAPER);
         for (i, (label, _)) in links(self.stop).into_iter().enumerate() {
             let x = 3 + 78 * i as i32;
             let on = self.second == (i == 1);

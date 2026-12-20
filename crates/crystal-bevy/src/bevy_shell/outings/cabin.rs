@@ -110,6 +110,14 @@ pub(super) struct Cabin {
 }
 
 impl Cabin {
+    pub(super) fn listing(map: &str) -> String {
+        let Some(plot) = super::access::deed(map) else {
+            return "VISIT A CABIN TOWN".into();
+        };
+        let (name, price, _) = SITES[plot];
+        format!("{name}  ¥{price}")
+    }
+
     pub(super) fn home_name(home: &Home) -> &'static str {
         SITES[home.plot as usize].0
     }
@@ -118,10 +126,12 @@ impl Cabin {
         self.friends();
     }
 
-    pub(super) fn new(shell: &mut BevyRuntimeShell, _visit: &mut Visit) -> Self {
+    pub(super) fn new(shell: &mut BevyRuntimeShell, visit: &mut Visit) -> Self {
         let state = shell.shell.session_mut().state_mut();
         workshop::award(state);
-        Self::open(state)
+        let mut cabin = Self::open(state);
+        cabin.plot = super::access::deed(&visit.map).unwrap_or(0);
+        cabin
     }
 
     fn open(state: &GameState) -> Self {
@@ -450,8 +460,9 @@ impl Cabin {
         let r = self.room as usize;
         match self.mode {
             Mode::Porch => match b {
-                Left | Up => self.plot = cycle(self.plot, SITES.len(), true),
-                Right | Down => self.plot = cycle(self.plot, SITES.len(), false),
+                Left | Up | Right | Down => {
+                    return notice("LOCAL DEEDS ONLY", "VISIT THE TOWN TO BUY");
+                }
                 B => return Action::Back,
                 A => self.mode = Mode::Deed,
                 Select => self.keyboard(),
@@ -460,9 +471,21 @@ impl Cabin {
             Mode::Deed => match b {
                 B => self.mode = Mode::Porch,
                 A => {
+                    if state
+                        .overworld
+                        .snapshot_identity()
+                        .and_then(|(map, ..)| super::access::deed(map))
+                        != Some(self.plot)
+                        || !state
+                            .flags
+                            .is_event_flag_set("EVENT_MN_DELIVERED_ROCHESTER_PARCEL")
+                            .unwrap_or(false)
+                    {
+                        return notice("VISIT IN PERSON", "DELIVER IVY'S MAIL FIRST");
+                    }
                     let price = SITES[self.plot].1;
                     if state.money < price {
-                        return notice("NOT ENOUGH MONEY", "B TO SEE OTHER HOMES");
+                        return notice("NOT ENOUGH MONEY", "B TO GO BACK");
                     }
                     state.money -= price;
                     let mut deed = workshop::furnished(self.plot);

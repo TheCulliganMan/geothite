@@ -43,7 +43,7 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
             let (scene, action) = match rows[cursor] {
                 Row::Person(c) => (c.scene, "CALL"),
                 Row::Prints => (memories.last().context("album cover")?.scene, "VIEW"),
-                Row::Numbers => (13, "OPEN"),
+                Row::Numbers | Row::Rematches | Row::Outings => (13, "OPEN"),
             };
             northstar_gear::tabs(&mut lcd, s, PokegearPage::Phone)?;
             let divider = 53 + 14 * 5_usize.saturating_sub(rows.len());
@@ -73,6 +73,8 @@ fn compose(line: Line, s: &RuntimeShellSnapshot, paint: bool) -> Result<Screen> 
                         format!("{:02}/{:02}", memories.len(), keepsakes_album::total(s)),
                     ),
                     Row::Numbers => ("OTHER NUMBERS".into(), "GEAR".into()),
+                    Row::Rematches => ("REMATCHES".into(), "ROUTES".into()),
+                    Row::Outings => ("OUTINGS".into(), "LOCAL".into()),
                 };
                 let y = divider + 3 + (i - top) * 14;
                 let picked = i == cursor;

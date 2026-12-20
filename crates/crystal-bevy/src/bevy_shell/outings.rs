@@ -1,5 +1,6 @@
 //! Minnesota field activities share the native pause menu, input dispatch,
 //! light, weather and artwork. A page owns input until it explicitly returns.
+mod access;
 pub(super) mod angling;
 mod cabin;
 mod camera;
@@ -8,6 +9,7 @@ mod canvas;
 mod city;
 mod daybook;
 mod forecast;
+mod invitations;
 mod nursery;
 #[cfg(test)]
 pub(super) mod previews;
@@ -217,15 +219,46 @@ pub(super) fn text_turn(shell: &mut BevyRuntimeShell) {
     }
 }
 
+pub(super) fn invitations(shell: &mut BevyRuntimeShell) {
+    if shell.outings.is_none() {
+        return;
+    }
+    let book = invitations::Book::new(shell);
+    if let Some(session) = shell.outings.as_mut() {
+        session.pages.push(Box::new(book));
+    }
+    mark_runtime_snapshot_dirty(shell);
+}
+
 pub(super) fn open(shell: &mut BevyRuntimeShell) -> Result<()> {
+    let state = shell.shell.session().state();
+    if !access::gear(state) || !shell.shell.current_map_name().starts_with("Mn") {
+        return Ok(());
+    }
+    let welcome = !state.script_runtime.memory.contains_key(access::GUIDE);
     shell.shell.session_mut().state_mut().apply_joypad_mask(0)?;
-    shell.outings = Some(Session {
+    let mut s = Session {
         visit: Visit::new(shell),
         chosen: Destination::Camp,
-        pages: Vec::new(),
+        pages: if welcome {
+            vec![Box::new(trailhead::Welcome)]
+        } else {
+            Vec::new()
+        },
         fishing: angling::Spot::here(shell),
         message: None,
-    });
+    };
+    if s.chosen.locked(shell, &s.visit, s.fishing).is_some() {
+        s.chosen = if Destination::Partners
+            .locked(shell, &s.visit, s.fishing)
+            .is_none()
+        {
+            Destination::Partners
+        } else {
+            Destination::Forecast
+        };
+    }
+    shell.outings = Some(s);
     mark_runtime_snapshot_dirty(shell);
     Ok(())
 }
@@ -276,6 +309,19 @@ impl Session {
 
     fn finish(mut self, shell: &mut BevyRuntimeShell, action: Action, button: bool) -> Result<()> {
         let mut keep = true;
+        let target = match &action {
+            Action::Go(d) => Some(*d),
+            Action::Frontier(_) => Some(Destination::Frontier),
+            Action::Shortcut(link) => link.stop(),
+            _ => None,
+        };
+        let action = if let Some(stop) = target
+            && let Some(reason) = stop.locked(shell, &self.visit, self.fishing)
+        {
+            notice(format!("{}  LOCKED", stop.name()), reason)
+        } else {
+            action
+        };
         let cue = match action {
             Action::Field => {
                 keep = false;

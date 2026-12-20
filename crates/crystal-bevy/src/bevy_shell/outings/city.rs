@@ -27,7 +27,7 @@ pub(in crate::bevy_shell) fn street_shift(map: &str, hour: u8) -> Option<(usize,
         .map(|town| (town, shift(hour)))
 }
 
-fn district(map: &str) -> Option<usize> {
+pub(super) fn district(map: &str) -> Option<usize> {
     PLACES.iter().position(|d| map.starts_with(d.map))
 }
 
