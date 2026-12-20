@@ -23,6 +23,7 @@ pub(super) struct BattlePanels {
     pub(super) partner_sheets: [Option<super::northstar_battle_motion::Sheet>; 4],
     pub(super) sides: [Option<Handle<Image>>; 2],
     pub(super) command: Option<Handle<Image>>,
+    pub(super) narration: Option<Handle<Image>>,
     pub(super) party: Option<Handle<Image>>,
     pub(super) pack: Option<Handle<Image>>,
     pub(super) restore: Option<Handle<Image>>,

@@ -140,7 +140,7 @@ fn northstar_battle_intro_prints_one_continuous_encounter_page() -> anyhow::Resu
         let entering = visible_battle_entrance_animation_active(shell);
         let mut sprites = world.query_filtered::<&Sprite, With<BattleCommandMarker>>();
         let art = world.resource::<RenderedTilesetArt>();
-        let panel = art.battle_panels.command.as_ref().expect("narration window");
+        let panel = art.battle_panels.narration.as_ref().expect("narration window");
         let glyphs = &art.font_cache.as_ref().expect("battle font").glyphs;
         assert!(sprites.iter(world).any(|sprite| &sprite.image == panel));
         assert!(sprites.iter(world).any(|sprite| sprite.image == glyphs[&'W'].handle));

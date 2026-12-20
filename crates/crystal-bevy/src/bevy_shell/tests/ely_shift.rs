@@ -1,12 +1,13 @@
 //! Check the player-facing promise at Casey's replacement boundary.
 use crystal_assets::AssetRoot;
-use crystal_core::input::GameButton::{A, B, Down};
+use crystal_core::input::GameButton::{A, Down};
 use crystal_core::models::Dv;
 use crystal_core::state::BattleMemory;
 use crystal_runtime::CrystalRuntime;
 
 use super::super::{
     VisibleShellController, claim_visible_battle_rewards, mark_runtime_snapshot_dirty,
+    press_visible_a_button, run_bevy_action, visible_battle_message_text,
 };
 use super::badge_trails::load;
 use super::interior_life::fixture;
@@ -113,7 +114,19 @@ fn decide(mut c: VisibleShellController, change: bool) -> String {
         );
         press(&mut c, A);
     } else {
-        press(&mut c, B);
+        press(&mut c, Down);
+        assert_eq!(
+            c.shell
+                .battle_shift_prompt_cursor
+                .as_ref()
+                .expect("No")
+                .option_index,
+            1
+        );
+        // Inspect the host frame before the controller settles the printer.
+        run_bevy_action(&mut c.shell, press_visible_a_button);
+        let announcement = c.shell.battle_messages.front().expect("replacement");
+        assert_eq!(visible_battle_message_text(&c.shell, announcement), "CASEY");
     }
     for _ in 0..48 {
         let s = c.snapshot().expect("trainer battle after Shift");
@@ -127,6 +140,11 @@ fn decide(mut c: VisibleShellController, change: bool) -> String {
                 "the announced opponent must actually appear"
             );
             assert_eq!(b.active_player_party_index, Some(usize::from(change)));
+            press(&mut c, A);
+            assert!(
+                c.shell.battle_move_cursor.is_some(),
+                "FIGHT must open moves"
+            );
             return named;
         }
         assert!(

@@ -6821,6 +6821,20 @@ fn advance_visible_trainer_battle(runtime_shell: &mut BevyRuntimeShell) -> Resul
         ) {
             runtime_shell.battle_messages.push_back(message);
         }
+        // The Shift menu closes before the next printer tick. Put the trainer
+        // on screen immediately, then let the normal printer and page turns
+        // own the announcement. Never advance past a queued reward or hazard.
+        if minnesota_map_active(&replacement)
+            && runtime_shell.battle_messages.front() == Some(&send_out_message)
+        {
+            let page = battle_message_page(&send_out_message, 0);
+            runtime_shell.battle_text_reveal = Some(VisibleBattleTextReveal {
+                text: send_out_message.clone(),
+                page_index: 0,
+                visible_chars: page.lines().next().unwrap_or_default().chars().count(),
+                frames_until_next_char: 0,
+            });
+        }
         runtime_shell.battle_enemy_send_out_pending = true;
         defer_visible_battle_cry_after_message(
             runtime_shell,

@@ -16,7 +16,11 @@ pub(in crate::bevy_shell) fn spawn_narration(
         RuntimeBattleKind::Trainer { trainer_name, .. } => format!("VS {trainer_name}"),
         _ => format!("WILD {}", battle.enemy_pokemon.nickname),
     };
-    super::bottom(commands, narration(&caption), panels, images);
+    // Keep the paper resident while the Shift choices or party replace it.
+    commands.spawn((
+        narration(&caption).sprite(images, &mut panels.narration, 0., 96., 3.5),
+        super::BattleCommandMarker,
+    ));
 }
 
 fn captioned_paper(title: &str, right: usize) -> Panel {

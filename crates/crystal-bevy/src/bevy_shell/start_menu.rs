@@ -6455,7 +6455,28 @@ fn spawn_battle_command_menu(
         return Ok(());
     }
     if let Some(message) = runtime_shell.battle_messages.front() {
-        let lines = visible_battle_message_lines(runtime_shell, message);
+        let mut lines = visible_battle_message_lines(runtime_shell, message);
+        // A page turn or a completed recall can precede the next printer
+        // tick. Leave the last readable page up until the first new glyph.
+        if minnesota_map_active(snapshot)
+            && runtime_shell.battle_entry_messages_remaining == 0
+            && !runtime_shell.pending_battle_cries_after_messages.is_empty()
+            && lines.iter().all(String::is_empty)
+        {
+            if let Some(previous) = runtime_shell
+                .battle_text_reveal
+                .as_ref()
+                .filter(|reveal| reveal.text == *message)
+                .and_then(|reveal| reveal.page_index.checked_sub(1))
+            {
+                lines = battle_message_page(message, previous)
+                    .lines()
+                    .map(str::to_owned)
+                    .collect();
+            } else {
+                lines.clone_from(&runtime_shell.battle_retained_text);
+            }
+        }
         // The final entrance tick and the first printed glyph can be on
         // different frames. Keep the landscape up for that handoff.
         if runtime_shell.battle_entry_messages_remaining > 0
@@ -6601,6 +6622,12 @@ fn spawn_battle_command_menu(
     }
     let entries = visible_battle_command_menu_entries(snapshot, runtime_shell, battle)?;
     if entries.is_empty() {
+        // A faint can leave neither a command nor a page during replacement.
+        if minnesota_map_active(snapshot) && battle.enemy_pokemon.hp == 0 {
+            spawn_battle_narration_window(
+                commands, snapshot, battle, rendered_art, asset_root, images,
+            );
+        }
         return Ok(());
     }
     if runtime_shell.battle_faint_prompt_cursor.is_some()
