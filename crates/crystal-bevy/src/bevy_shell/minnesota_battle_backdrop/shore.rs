@@ -86,7 +86,9 @@ impl Scene {
 
     fn cattails(&mut self) {
         for (x, y, lean) in [(2, 76, -1), (7, 69, 1), (12, 73, -2)] {
-            self.ray((x + lean, 90), (x, y), 0x275c57);
+            let root = x + lean;
+            let x = x + Self::orbit(self.1 + lean, 1).1;
+            self.ray((root, 90), (x, y), 0x275c57);
             self.post(x, y, 2, 6, 0x784344);
             self.post(x, y, 1, 4, 0xd28455);
             self.span(x, y - 1, 1, 0xe9c46d);
@@ -98,6 +100,7 @@ impl Scene {
             (12, 77, 4),
             (13, 82, 6),
         ] {
+            let bend = bend + Self::orbit(self.1 + x / 5, 1).1;
             self.ray((x, 90), (x + bend, top), 0x22645a);
             self.ray((x + 1, 90), (x + bend, top + 2), 0x619949);
         }

@@ -44,7 +44,7 @@ impl Scene {
         }
         for (cx, y, width) in [(5, 9, 19), (47, 18, 25), (100, 21, 22), (145, 11, 14)] {
             // Keep both ends clear of the LCD when the wisps wrap around.
-            let x = (cx + 40 + self.1 / 12) % 240 - 40;
+            let x = (cx + 40 + self.1 / if y > 15 { 8 } else { 12 }) % 240 - 40;
             self.wash(y - 2, x - 4, 7, cloud, 9);
             self.wash(y - 1, x - 9, 16, cloud, 14);
             self.wash(y, x - width / 2, width, cloud, 18);
@@ -154,7 +154,8 @@ impl Scene {
             (88, 6, 7),
         ] {
             let gleam = (20 - (y - HORIZON) / 3) + Self::orbit(self.1 + y / 2, 4).1;
-            self.wash(y, INLET + dx, width, light, gleam);
+            let drift = Self::orbit(self.1 + y % 3 - 1, 2).1;
+            self.wash(y, INLET + dx + drift, width, light, gleam);
         }
         // Small groups of wavelets, with open water between them. Keep the
         // upper edge of each ripple darker than the face catching skylight.
@@ -180,6 +181,7 @@ impl Scene {
             (15, 135, 16),
         ] {
             let swell = Self::orbit(self.1 + x / 4, 3).1;
+            let x = x + Self::orbit(self.1 + y % 3 - 1, 2).1;
             self.wash(y, x, width, 0x194965, 4);
             self.wash(y + 1, x + 2, width - 2, 0xdaf5e9, 7 + swell);
             self.wash(y + 2, x - 3, width / 3, 0xdaf5e9, 6 - swell);

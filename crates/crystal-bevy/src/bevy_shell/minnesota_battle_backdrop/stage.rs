@@ -237,7 +237,15 @@ pub(in crate::bevy_shell) fn animate(
         if stage.redraw(&shell, time.elapsed())
             && let Some(mut image) = images.get_mut(&sprite.image)
         {
-            image.data = Some(stage.compose());
+            // Idle scenery needs no portrait or attack scratch canvas.
+            if matches!(stage.last, Cue::Quiet)
+                && let Some(data) = image.data.as_deref_mut()
+                && data.len() == stage.background.0.as_flattened().len()
+            {
+                data.copy_from_slice(stage.background.0.as_flattened());
+            } else {
+                image.data = Some(stage.compose());
+            }
         }
     }
 }
