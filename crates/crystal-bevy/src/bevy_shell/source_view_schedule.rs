@@ -9,9 +9,10 @@ use bevy::ecs::world::World;
 
 /// Update execution policy between frames, after the affected schedules finish.
 pub(super) fn install(app: &mut App) {
-    // Keep the pipelined render thread. Its small 2D systems cost more to
-    // dispatch to workers than to run in order on that thread.
-    #[cfg(all(feature = "standalone", not(feature = "voxel-view")))]
+    // Metal creates its surface through NSView. Keep Bevy's default
+    // executor on macOS so main-thread systems reach the main thread
+    // even when the rest of Render runs on the pipelined render thread.
+    #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_os = "macos")))]
     if let Some(render) = app.get_sub_app_mut(bevy::render::RenderApp) {
         render.edit_schedule(bevy::render::Render, |schedule| {
             schedule.set_executor(SingleThreadedExecutor::new());
