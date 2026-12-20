@@ -8,6 +8,9 @@ use sha2::{Digest, Sha256};
 
 use crate::GameDataSet;
 
+#[path = "city_challenges.rs"]
+mod city_challenges;
+
 impl GameDataSet {
     pub fn materialize_minnesota_talk(&mut self) -> Result<()> {
         let changes: BTreeMap<String, BTreeMap<String, (String, Value)>> =
@@ -48,6 +51,6 @@ impl GameDataSet {
                 room.scripts.extend(scripts);
             }
         }
-        Ok(())
+        self.materialize_city_challenges()
     }
 }

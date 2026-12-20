@@ -27,7 +27,7 @@ fn script_label(map: &str, trainer: &str) -> String {
     format!("{SCRIPT_PREFIX}{map}_{trainer}")
 }
 
-fn talk_script_label(map: &str, trainer: &str, original: &str) -> String {
+pub(crate) fn talk_script_label(map: &str, trainer: &str, original: &str) -> String {
     format!("{TALK_PREFIX}{map}_{trainer}_{original}")
 }
 

@@ -701,7 +701,8 @@ impl GameDataSet {
             dispatch.script = script.into();
             return Ok(Some(dispatch));
         }
-        if let Some(script) = self.trainer_rematch_interaction(state, &dispatch)? {
+        let rematch = self.trainer_rematch_interaction(state, &dispatch)?;
+        if let Some(script) = self.city_challenge(state, &dispatch, rematch.as_deref()).or(rematch) {
             dispatch.script = script;
             return Ok(Some(dispatch));
         }
