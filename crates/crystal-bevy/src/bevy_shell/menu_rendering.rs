@@ -4617,6 +4617,8 @@ fn render_playfield(
     #[cfg(feature = "voxel-view")] world_status: Option<Res<crystal_voxel_view::VoxelViewStatus>>,
     #[cfg(feature = "voxel-view")] policy: Option<Res<renderer_policy::RendererPolicy>>,
 ) {
+    #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+    let _profile_span = native_profile::playfield();
     if let Err(error) = safari_catch_visible::restore(&mut runtime_shell) {
         record_visible_render_error(&mut commands, &mut runtime_shell, error);
         return;

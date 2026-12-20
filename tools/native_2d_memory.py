@@ -88,6 +88,8 @@ def timing(trace, launch_ns, seconds):
                 break  # Termination may interrupt the last write.
             kind, ns, payload = line.rstrip().split(",", 2)
             ms = (origin + int(ns)) / 1e6
+            if kind in ("main", "render"):
+                continue
             if kind != "frame":
                 stages.append([ms, kind, payload])
                 continue

@@ -2,11 +2,14 @@
 use std::fs::File;
 use std::io::{LineWriter, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Instant, SystemTime};
 
 use anyhow::{Context, Result};
-use bevy::app::{App, Last};
+use bevy::app::{App, First, Last, PostUpdate};
+use bevy::ecs::schedule::IntoScheduleConfigs;
+use bevy::render::{ExtractSchedule, Render, RenderApp, RenderSystems};
 use bevy::asset::Assets;
 use bevy::ecs::system::{Local, Res};
 use bevy::image::Image;
@@ -54,9 +57,65 @@ pub(super) fn enabled() -> bool {
     TRACE.get().is_some()
 }
 
+// Workers can change between systems. The schedule orders each timestamp
+// before its reader. The two worlds have separate slots and share one clock.
+static FIRST: AtomicU64 = AtomicU64::new(0);
+static POST: AtomicU64 = AtomicU64::new(0);
+static INPUT: AtomicU64 = AtomicU64::new(0);
+static INPUT_END: AtomicU64 = AtomicU64::new(0);
+static FIELD: AtomicU64 = AtomicU64::new(0);
+static FIELD_END: AtomicU64 = AtomicU64::new(0);
+static EXTRACT: AtomicU64 = AtomicU64::new(0);
+static PREPARE: AtomicU64 = AtomicU64::new(0);
+static SUBMIT: AtomicU64 = AtomicU64::new(0);
+
+fn stamp(slot: &AtomicU64) {
+    if let Some(trace) = TRACE.get() {
+        slot.store(trace.origin.elapsed().as_nanos() as u64, Ordering::Relaxed);
+    }
+}
+
+pub(super) struct Span(&'static AtomicU64);
+
+impl Drop for Span {
+    fn drop(&mut self) {
+        stamp(self.0);
+    }
+}
+
+pub(super) fn input() -> Span {
+    stamp(&INPUT);
+    Span(&INPUT_END)
+}
+
+pub(super) fn playfield() -> Span {
+    stamp(&FIELD);
+    Span(&FIELD_END)
+}
+
+fn render_end() {
+    let Some(trace) = TRACE.get() else { return };
+    let end = trace.origin.elapsed().as_nanos();
+    let [extract, prepare, submit] =
+        [&EXTRACT, &PREPARE, &SUBMIT].map(|slot| slot.load(Ordering::Relaxed));
+    if let Ok(mut output) = trace.output.lock() {
+        let _ = writeln!(output, "render,{end},{extract},{prepare},{submit}");
+    }
+}
+
 pub(super) fn install(app: &mut App) {
     if enabled() {
-        app.add_systems(Last, frame);
+        app.add_systems(First, || stamp(&FIRST))
+            .add_systems(PostUpdate, || stamp(&POST))
+            .add_systems(Last, frame);
+        if let Some(render) = app.get_sub_app_mut(RenderApp) {
+            render.add_systems(ExtractSchedule, || stamp(&EXTRACT));
+            render.add_systems(Render, (
+                (|| stamp(&PREPARE)).before(RenderSystems::ExtractCommands),
+                (|| stamp(&SUBMIT)).after(RenderSystems::Prepare).before(RenderSystems::Render),
+                render_end.after(RenderSystems::Render).before(RenderSystems::Cleanup),
+            ));
+        }
     }
 }
 
@@ -141,7 +200,14 @@ fn frame(
     } else {
         0
     };
+    let [first, input, input_end, field, field_end, post] =
+        [&FIRST, &INPUT, &INPUT_END, &FIELD, &FIELD_END, &POST]
+            .map(|slot| slot.load(Ordering::Relaxed));
     if let Ok(mut output) = trace.output.lock() {
+        let _ = writeln!(
+            output,
+            "main,{elapsed},{first},{input},{input_end},{field},{field_end},{post}"
+        );
         let _ = writeln!(
             output,
             "frame,{elapsed},{scene},{map},{},{pixels},{}",

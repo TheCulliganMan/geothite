@@ -136,6 +136,8 @@ fn apply_keyboard_input(
     mut runtime_shell: ResMut<BevyRuntimeShell>,
     mut timer: ResMut<RuntimeTickTimer>,
 ) {
+    #[cfg(all(feature = "native-2d-profile", not(target_arch = "wasm32")))]
+    let _profile_span = native_profile::input();
     #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
     if desktop.is_some_and(|prefs| prefs.block_game) {
         timer.stage_presentation_ticks(0);
