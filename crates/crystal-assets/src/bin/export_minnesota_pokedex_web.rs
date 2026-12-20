@@ -490,7 +490,7 @@ fn main() -> Result<()> {
             .flat_map(|family| array(&family["members"]))
             .map(|member| string(&member["id"]).to_owned())
             .collect();
-        web_media::MediaCatalog::export(Path::new(&args[7]), output, base, &args[8], &active)?
+        web_media::MediaCatalog::export(Path::new(&args[7]), output, base, &args[8], &active, &pack)?
     } else {
         web_media::MediaCatalog::default()
     };

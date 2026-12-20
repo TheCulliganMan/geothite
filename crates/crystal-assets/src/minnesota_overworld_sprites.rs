@@ -364,42 +364,26 @@ pub fn decode_overworld_bitplanes(bytes: &[u8]) -> Result<Vec<u8>> {
     Ok(pixels)
 }
 
-/// Decode a four-cell, transparent front walking strip for a web thumbnail.
-///
-/// Cells use idle, step, idle and mirrored step from the authored six-pose bank.
-/// Returns an error for an invalid bank, palette, opaque border or static gait.
-pub fn walking_thumbnail(bank: &[u8], palette: [u16; 4]) -> Result<Vec<u8>> {
-    let indices = decode_overworld_bitplanes(bank)?;
-    ensure!(
-        palette.iter().all(|word| *word < 0x8000)
-            && palette[3] == 0
-            && palette[1..].iter().collect::<BTreeSet<_>>().len() == 3,
-        "thumbnail requires three distinct RGB555 inks ending in black"
-    );
-    for frame in indices.as_chunks::<PIXELS>().0 {
-        ensure!(
-            (0..SIZE).all(|i| frame[i] == 0
-                && frame[(SIZE - 1) * SIZE + i] == 0
-                && frame[i * SIZE] == 0
-                && frame[i * SIZE + SIZE - 1] == 0),
-            "thumbnail bank has an opaque border"
-        );
-    }
-    ensure!(
-        indices[..PIXELS] != indices[3 * PIXELS..4 * PIXELS],
-        "static front gait"
-    );
-    let mut strip = vec![0; SIZE * 4 * SIZE];
-    for (cell, source) in [0, 3, 0, 3].into_iter().enumerate() {
+/// Export the same native front idle and step that the party uses.
+pub fn walking_thumbnail(
+    species: &str,
+    bank: &[u8],
+    palette: [u16; 4],
+    shiny: bool,
+    original: bool,
+) -> Result<Vec<u8>> {
+    use crate::minnesota_small_sprite::{FRONT_STEPS, walking_rgba};
+
+    let sheet = walking_rgba(species, bank, palette, shiny, original)?;
+    let mut strip = vec![0; SIZE * 4 * SIZE * 4];
+    for (cell, source) in FRONT_STEPS.into_iter().cycle().take(4).enumerate() {
         for y in 0..SIZE {
-            for x in 0..SIZE {
-                let source_x = if cell == 3 { SIZE - 1 - x } else { x };
-                strip[y * SIZE * 4 + cell * SIZE + x] =
-                    indices[source * PIXELS + y * SIZE + source_x];
-            }
+            let src = (source * PIXELS + y * SIZE) * 4;
+            let dst = (y * SIZE * 4 + cell * SIZE) * 4;
+            strip[dst..dst + SIZE * 4].copy_from_slice(&sheet[src..src + SIZE * 4]);
         }
     }
-    png_rgba(SIZE * 4, SIZE, &rgba_pixels(&strip, &palette.map(rgb555)))
+    png_rgba(SIZE * 4, SIZE, &strip)
 }
 
 fn rgba_pixels(indices: &[u8], palette: &[[u8; 3]; 4]) -> Vec<u8> {

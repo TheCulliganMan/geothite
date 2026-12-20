@@ -1,8 +1,7 @@
 //! Native 16px poses. Lift feet independently of heads and markings so an
 //! asymmetrical tail, antler or carried object doesn't swap sides every step.
-use image::{Rgba, RgbaImage, imageops};
-
-use super::{FRAME_COUNT, Palette};
+const FRAME_COUNT: usize = 6;
+type Palette = [[u8; 3]; 4];
 
 type Pose = [u8; 256];
 
@@ -16,28 +15,24 @@ enum Gait {
 
 fn gait(token: &str) -> Gait {
     match token {
-        "silksod" | "dakotaskip" | "rustlebee" | "patchebee" | "rivetqueen"
-        | "mayquip" | "hatchrush" | "mothosaic" | "tesslarv" | "flossail"
-        | "parafloss" | "vanechick" | "silohawk" | "crowscare" | "pipcorn"
-        | "hushbat" | "deepulse" | "noctector" | "bankwing" | "rimefoil"
-        | "skimnymph" | "rondive" | "midgebit" | "skeeterex" | "gloamowl"
-        | "squallfin" | "whitewhirl" | "mosquitan" | "inverveil" | "sparkveil"
+        "silksod" | "dakotaskip" | "rustlebee" | "patchebee" | "rivetqueen" | "mayquip"
+        | "hatchrush" | "mothosaic" | "tesslarv" | "flossail" | "parafloss" | "vanechick"
+        | "silohawk" | "crowscare" | "pipcorn" | "hushbat" | "deepulse" | "noctector"
+        | "bankwing" | "rimefoil" | "skimnymph" | "rondive" | "midgebit" | "skeeterex"
+        | "gloamowl" | "squallfin" | "whitewhirl" | "mosquitan" | "inverveil" | "sparkveil"
         | "aurorill" | "polarisma" => Gait::Wing,
-        "hushiss" | "castanake" | "rillbow" | "torrout" | "siphlet"
-        | "obelurk" | "pinglet" | "paddarray" | "mudnip" | "bankmaw"
-        | "loobit" | "yodeloon" | "reverloon" | "leechimp" | "leechurge"
-        | "clinklaw" | "trapnack" | "jiglet" | "trollure" | "crappeller"
-        | "pikeling" | "pikeman" | "musketunge" | "keypout" | "latchusk"
-        | "tugget" | "lakernaut" | "cinderfin" | "brinebraze" | "scutlet"
-        | "barbelisk" | "wreckquiem" | "lutebrisk" | "knotlet" | "lasserp"
-        | "knotitan" | "snugslug" | "mantlsnail" | "cloisterra" | "wrigglet"
-        | "pupump" => Gait::Swim,
-        "pinit" | "crispip" | "driptip" | "sinknook" | "trilume"
-        | "panoplite" | "tussnip" | "podlet" | "pothollow" | "oatlet"
-        | "flourgeist" | "berryboo" | "totlit" | "curdlet" | "squeakurd"
-        | "chislet" | "jotlet" | "memofold" | "kensigard" | "riceling"
-        | "burrbud" | "agatot" | "bandrake" | "mitwist" | "mispair"
-        | "loomlet" | "cartick" | "haulgeist" | "pucklet" | "fencicle" => Gait::Bounce,
+        "hushiss" | "castanake" | "rillbow" | "torrout" | "siphlet" | "obelurk" | "pinglet"
+        | "paddarray" | "mudnip" | "bankmaw" | "loobit" | "yodeloon" | "reverloon" | "leechimp"
+        | "leechurge" | "clinklaw" | "trapnack" | "jiglet" | "trollure" | "crappeller"
+        | "pikeling" | "pikeman" | "musketunge" | "keypout" | "latchusk" | "tugget"
+        | "lakernaut" | "cinderfin" | "brinebraze" | "scutlet" | "barbelisk" | "wreckquiem"
+        | "lutebrisk" | "knotlet" | "lasserp" | "knotitan" | "snugslug" | "mantlsnail"
+        | "cloisterra" | "wrigglet" | "pupump" => Gait::Swim,
+        "pinit" | "crispip" | "driptip" | "sinknook" | "trilume" | "panoplite" | "tussnip"
+        | "podlet" | "pothollow" | "oatlet" | "flourgeist" | "berryboo" | "totlit" | "curdlet"
+        | "squeakurd" | "chislet" | "jotlet" | "memofold" | "kensigard" | "riceling"
+        | "burrbud" | "agatot" | "bandrake" | "mitwist" | "mispair" | "loomlet" | "cartick"
+        | "haulgeist" | "pucklet" | "fencicle" => Gait::Bounce,
         _ => Gait::Stride,
     }
 }
@@ -127,7 +122,11 @@ fn inks(palette: Palette) -> [Color; 8] {
     for (ramp, &original) in colors[2..].chunks_exact_mut(3).zip(&palette[1..3]) {
         let [r, g, b] = original.map(u16::from);
         let light = (3 * r + 6 * g + b) / 10;
-        let base = mix(original, [217, 219, 255], 80u16.saturating_sub(light) * 2 / 3);
+        let base = mix(
+            original,
+            [217, 219, 255],
+            80u16.saturating_sub(light) * 2 / 3,
+        );
         ramp[0] = mix(base, outline, 79);
         ramp[1] = base;
         ramp[2] = mix(base, [255, 255, 238], 98);
@@ -135,7 +134,7 @@ fn inks(palette: Palette) -> [Color; 8] {
     colors
 }
 
-fn shaded(pose: &Pose, i: usize, colors: &[Color; 8]) -> Rgba<u8> {
+fn shaded(pose: &Pose, i: usize, colors: &[Color; 8]) -> [u8; 4] {
     let ink = pose[i];
     // All original regional frames have an empty one-pixel margin.
     let top = if i >= 16 { pose[i - 16] } else { 0 };
@@ -144,77 +143,76 @@ fn shaded(pose: &Pose, i: usize, colors: &[Color; 8]) -> Rgba<u8> {
     let right = if i % 16 != 15 { pose[i + 1] } else { 0 };
     let index = match ink {
         0 if ![top, left, right, bottom].iter().any(|&v| v == 1 || v == 2) => {
-            return Rgba([0; 4]);
+            return [0; 4];
         }
         0 | 3 => 1,
         _ => {
-            let highlight = (top != ink && (left != ink || bottom == ink))
-                || (left == 0 && bottom == ink);
+            let highlight =
+                (top != ink && (left != ink || bottom == ink)) || (left == 0 && bottom == ink);
             let shadow = bottom != ink || (right != ink && top == ink);
-            let value = if highlight { 2 } else if shadow { 0 } else { 1 };
+            let value = if highlight {
+                2
+            } else if shadow {
+                0
+            } else {
+                1
+            };
             2 + 3 * usize::from(ink - 1) + value
         }
     };
     let [r, g, b] = colors[index];
-    Rgba([r, g, b, 255])
+    [r, g, b, 255]
 }
 
-/// Use the clearer of the two steps and one shared crop for both poses.
-/// A wide tail in profile shouldn't shrink the face in the party list.
-pub(super) fn menu_pair(sheet: &RgbaImage) -> RgbaImage {
-    let front = |y| imageops::crop_imm(sheet, 0, y, 16, 16).to_image();
-    let rest = front(0);
-    let mut step = front(48);
-    let other = front(96);
-    let changed = |pose: &RgbaImage| {
-        rest.pixels().zip(pose.pixels()).filter(|(a, b)| a != b).count()
-    };
-    if changed(&other) > changed(&step) {
-        step = other;
-    }
-    let mut left = 15;
-    let mut top = 15;
-    let mut right = 0;
-    let mut bottom = 0;
-    for (x, y, pixel) in rest.enumerate_pixels().chain(step.enumerate_pixels()) {
-        if pixel[3] != 0 {
-            left = left.min(x);
-            top = top.min(y);
-            right = right.max(x);
-            bottom = bottom.max(y);
-        }
-    }
-    let width = right + 1 - left;
-    let height = bottom + 1 - top;
-    let span = width.max(height);
-    let w = ((16 * width + span / 2) / span).max(1);
-    let h = ((16 * height + span / 2) / span).max(1);
-    let mut pair = RgbaImage::new(16, 32);
-    for (offset, pose) in [(0, rest), (16, step)] {
-        for y in 0..h {
-            for x in 0..w {
-                let sx = left + (2 * x + 1) * width / (2 * w);
-                let sy = top + (2 * y + 1) * height / (2 * h);
-                let pixel = *pose.get_pixel(sx, sy);
-                pair.put_pixel((16 - w) / 2 + x, offset + (16 - h) / 2 + y, pixel);
-            }
-        }
-    }
-    pair
-}
+/// Down-facing idle and step used in map, party and web Pokédex.
+pub const FRONT_STEPS: [usize; 2] = [0, 3];
+/// Runtime adds a second contact pose in each direction (right is mirrored).
+pub const SHEET_HEIGHT: u32 = 9 * 16;
 
-/// The first six poses retain native ordering. The third row of three is
-/// the other footfall. Right-facing art is mirrored only at upload time.
-pub(super) fn sheet(
+/// Render the shared 16×16 minisprite bank. Original regional banks use the
+/// established fit/shading pass; redrawn and custom banks keep literal ink.
+pub fn walking_rgba(
     token: &str,
-    source: &RgbaImage,
-    palette: Palette,
-    regional: bool,
-) -> RgbaImage {
+    bank: &[u8],
+    palettes: [u16; 4],
+    shiny: bool,
+    original: bool,
+) -> anyhow::Result<Vec<u8>> {
+    let art = crate::minnesota_mini_art::refinement(token, bank);
+    let (bank, words) = art.map_or((bank, palettes), |art| {
+        (
+            art.bank.as_slice(),
+            art.palette_override
+                .map_or(palettes, |pair| pair[usize::from(shiny)]),
+        )
+    });
+    // Retain existing lite shading for the older, registered stock art only.
+    let regional = original && art.is_none();
+    anyhow::ensure!(
+        bank.len() == FRAME_COUNT * 64,
+        "walking bank must contain six 16x16 frames"
+    );
+    anyhow::ensure!(
+        bank.chunks_exact(64)
+            .all(|frame| frame.iter().any(|&byte| byte != 0)),
+        "blank frame in walking bank"
+    );
+    anyhow::ensure!(
+        words.iter().all(|&word| word <= 0x7fff),
+        "walking palette is not RGB555"
+    );
+    let palette: Palette = words.map(|word| {
+        std::array::from_fn(|channel| {
+            let val = ((word >> (channel * 5)) & 31) as u8;
+            (val << 3) | (val >> 2)
+        })
+    });
     let mut poses: [Pose; FRAME_COUNT] = std::array::from_fn(|frame| {
         std::array::from_fn(|i| {
-            let pixel = source.get_pixel(i as u32 % 16, (16 * frame + i / 16) as u32);
-            3 - pixel[0] / 85
+            let (x, y) = (i % 16, i / 16);
+            let offset = (frame * 4 + (y / 8) * 2 + x / 8) * 16 + (y % 8) * 2;
+            let shift = 7 - x % 8;
+            ((bank[offset] >> shift) & 1) | (((bank[offset + 1] >> shift) & 1) << 1)
         })
     });
     if regional {
@@ -222,7 +220,7 @@ pub(super) fn sheet(
     }
     let colors = inks(palette);
     let gait = gait(token);
-    let mut output = RgbaImage::new(16, 9 * 16);
+    let mut output = Vec::with_capacity(16 * SHEET_HEIGHT as usize * 4);
     for frame in 0..9 {
         let index = if frame < 6 { frame } else { frame - 3 };
         let pose = if frame >= 6 || (regional && frame >= 3) {
@@ -235,10 +233,10 @@ pub(super) fn sheet(
                 shaded(&pose, i, &colors)
             } else {
                 let [r, g, b] = palette[usize::from(ink)];
-                Rgba([r, g, b, if ink == 0 { 0 } else { 255 }])
+                [r, g, b, if ink == 0 { 0 } else { 255 }]
             };
-            output.put_pixel(i as u32 % 16, (frame * 16 + i / 16) as u32, pixel);
+            output.extend_from_slice(&pixel);
         }
     }
-    output
+    Ok(output)
 }

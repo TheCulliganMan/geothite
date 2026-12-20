@@ -1,18 +1,18 @@
 //! One source of player-scale artwork for map actors, walking partners and menus.
-#[path = "pokemon_overworld_art/walk.rs"]
-mod walk;
-
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, ensure};
 use bevy::prelude::{Assets, Image};
 use crystal_assets::AssetRoot;
+use crystal_assets::minnesota_small_sprite::{FRONT_STEPS, SHEET_HEIGHT, walking_rgba};
 use image::{Rgba, RgbaImage, imageops};
 use sha2::{Digest, Sha256};
 
 use crate::core::models::pokemon::Pokemon;
 
-use super::{Palette, SOURCE_TILE_SIZE, SpriteArt, SpriteFrame, TILE_SIZE, northstar_cast};
+use super::{SOURCE_TILE_SIZE, SpriteArt, SpriteFrame, TILE_SIZE, northstar_cast};
+#[cfg(test)]
+use super::Palette;
 
 include!(concat!(env!("OUT_DIR"), "/party_walkers.rs"));
 
@@ -134,35 +134,20 @@ pub(super) fn load_party_frames(
     sprite_id: &str,
     images: &mut Assets<Image>,
 ) -> Result<Option<[SpriteFrame; 2]>> {
-    let Some((source, regional)) = read_bank(assets, sprite_id)? else {
+    let Some(source) = read_source(assets, sprite_id)? else {
         return Ok(None);
     };
-    let (source, step) = if regional {
-        (walk::menu_pair(&source), 1)
-    } else if sprite_id.starts_with(PARTY_PREFIX) {
-        (source, 1)
+    let frames = if sprite_id.starts_with(PARTY_PREFIX) {
+        [0, 1]
     } else {
-        (source, 3)
+        FRONT_STEPS
     };
-    Ok(Some([0, step].map(|frame| {
+    Ok(Some(frames.map(|frame| {
         native_pose(&source, frame, false, images)
     })))
 }
 
 pub(super) fn read_source(assets: &AssetRoot, sprite_id: &str) -> Result<Option<RgbaImage>> {
-    Ok(read_bank(assets, sprite_id)?.map(|(source, _)| source))
-}
-
-/// Full walk sheet for off-map scenes. Load once when the scene opens.
-pub(super) fn walker(assets: &AssetRoot, species: &str, shiny: bool) -> Option<RgbaImage> {
-    let normal = sprite_id_if_present(assets, species)?;
-    let id = if shiny { shiny_variant(&normal)? } else { normal };
-    read_source(assets, &id).ok().flatten()
-}
-
-// Only the original regional artwork can be reframed. Custom packs own
-// their transparent margins and animation registration.
-fn read_bank(assets: &AssetRoot, sprite_id: &str) -> Result<Option<(RgbaImage, bool)>> {
     let (key, stem, count) = if let Some(key) = sprite_id.strip_prefix(PREFIX) {
         (key, "overworld", FRAME_COUNT)
     } else if let Some(key) = sprite_id.strip_prefix(PARTY_PREFIX) {
@@ -181,78 +166,66 @@ fn read_bank(assets: &AssetRoot, sprite_id: &str) -> Result<Option<(RgbaImage, b
     };
     let root = root_for(assets, token);
     let bank = root.join(format!("{stem}.2bpp"));
+    let shiny = appearance == "shiny";
     if count == FRAME_COUNT
         && !crate::runtime_asset_exists(&bank)
-        && let Some((bytes, normal, shiny)) = extra_bank(token)
+        && let Some((bytes, normal, alternate)) = extra_bank(token)
         && crate::runtime_asset_exists(root.join("front.png"))
     {
-        let words = if appearance == "shiny" { shiny } else { normal };
-        if let Some(sheet) =
-            refined_sheet(token, bytes, words.map(super::gbc_color_to_rgb), appearance)?
-        {
-            return Ok(Some((sheet, false)));
-        }
-        let source = decode_bank(bytes, count)?;
-        let sheet = walk::sheet(token, &source, words.map(super::gbc_color_to_rgb), true);
-        return Ok(Some((sheet, true)));
+        let words = if shiny { alternate } else { normal };
+        return render_walk(token, bytes, words, shiny, true).map(Some);
     }
     let bytes = crate::read_runtime_asset(bank)
         .with_context(|| format!("read species {stem} bank {token}"))?;
     let palette_bytes = crate::read_runtime_asset(root.join(&palette_file))
         .with_context(|| format!("read species overworld palette {token}/{palette_file}"))?;
-    let palette = decode_palette(&palette_bytes)?;
-    if count == FRAME_COUNT
-        && let Some(sheet) = refined_sheet(token, &bytes, palette, appearance)?
-    {
-        return Ok(Some((sheet, false)));
-    }
-    let mut source = decode_bank(&bytes, count)?;
+    let palette = palette_words(&palette_bytes)?;
     if count == FRAME_COUNT {
         let original = standard_bank(token)
             .is_some_and(|hash| Sha256::digest(&bytes)[..8] == hash.to_be_bytes());
-        return Ok(Some((walk::sheet(token, &source, palette, original), original)));
+        return render_walk(token, &bytes, palette, shiny, original).map(Some);
     }
+    let mut source = decode_bank(&bytes, count)?;
+    let palette = palette.map(super::gbc_color_to_rgb);
     // Preserve user-supplied two-pose icons and literal transparent holes.
     for pixel in source.pixels_mut().filter(|pixel| pixel[3] != 0) {
         let [r, g, b] = palette[super::palette_index_from_gray(pixel[0])];
         *pixel = Rgba([r, g, b, 255]);
     }
-    Ok(Some((source, false)))
+    Ok(Some(source))
 }
 
-fn refined_sheet(
+/// Full walk sheet for off-map scenes. Load once when the scene opens.
+pub(super) fn walker(assets: &AssetRoot, species: &str, shiny: bool) -> Option<RgbaImage> {
+    let normal = sprite_id_if_present(assets, species)?;
+    let id = if shiny { shiny_variant(&normal)? } else { normal };
+    read_source(assets, &id).ok().flatten()
+}
+
+fn render_walk(
     token: &str,
-    original: &[u8],
-    palette: Palette,
-    appearance: &str,
-) -> Result<Option<RgbaImage>> {
-    let Some(art) = crystal_assets::minnesota_mini_art::refinement(token, original) else {
-        return Ok(None);
-    };
-    let palette = art.palette_override.map_or(palette, |both| {
-        both[usize::from(appearance == "shiny")].map(super::gbc_color_to_rgb)
-    });
-    let source = decode_bank(art.bank, FRAME_COUNT)?;
-    // The authored three-ink clusters and registration must remain literal.
-    Ok(Some(walk::sheet(token, &source, palette, false)))
+    bank: &[u8],
+    words: [u16; 4],
+    shiny: bool,
+    original: bool,
+) -> Result<RgbaImage> {
+    RgbaImage::from_raw(FRAME_SIZE, SHEET_HEIGHT, walking_rgba(token, bank, words, shiny, original)?)
+        .context("native walking sheet dimensions")
 }
 
-fn decode_palette(bytes: &[u8]) -> Result<Palette> {
+fn palette_words(bytes: &[u8]) -> Result<[u16; 4]> {
+    ensure!(bytes.len() == 8, "species overworld palette must be eight bytes");
+    let words = std::array::from_fn(|i| u16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]));
     ensure!(
-        bytes.len() == 8,
-        "species overworld palette must be eight bytes"
+        words.iter().all(|&word| word <= 0x7fff),
+        "species overworld palette must use RGB555 words"
     );
-    let mut palette = [[0; 3]; 4];
-    for (index, color) in palette.iter_mut().enumerate() {
-        let offset = index * 2;
-        let word = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
-        ensure!(
-            word <= 0x7fff,
-            "species overworld palette must use RGB555 words"
-        );
-        *color = super::gbc_color_to_rgb(word);
-    }
-    Ok(palette)
+    Ok(words)
+}
+
+#[cfg(test)]
+fn decode_palette(bytes: &[u8]) -> Result<Palette> {
+    Ok(palette_words(bytes)?.map(super::gbc_color_to_rgb))
 }
 
 fn decode_bank(bytes: &[u8], count: usize) -> Result<RgbaImage> {
