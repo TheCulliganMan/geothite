@@ -1316,17 +1316,12 @@ fn apply_keyboard_input(
         if text_changed {
             mark_runtime_presentation_dirty(&mut runtime_shell);
         }
-        let completed_text_identity =
-            runtime_shell
-                .shell
-                .presentation_snapshot()
-                .ok()
-                .and_then(|snapshot| {
-                    visible_field_dialog_pages(&snapshot, &runtime_shell)?;
-                    let reveal = runtime_shell.field_text_reveal.as_ref()?;
-                    visible_field_dialogue_is_entirely_consumed(&runtime_shell, &snapshot)
-                        .then(|| (reveal.text.clone(), reveal.page_index))
-                });
+        let completed_text_identity = runtime_shell.field_text_reveal.as_ref().and_then(|reveal| {
+            let snapshot = runtime_shell.shell.presentation_snapshot().ok()?;
+            visible_field_dialog_pages(&snapshot, &runtime_shell)?;
+            visible_field_dialogue_is_entirely_consumed(&runtime_shell, &snapshot)
+                .then(|| (reveal.text.clone(), reveal.page_index))
+        });
         let completed_text_was_presented =
             completed_text_identity.as_ref().is_none_or(|identity| {
                 runtime_shell.rendered_field_text_identity.as_ref() == Some(identity)

@@ -4476,14 +4476,19 @@ fn select_visible_linked_menu_option(
 }
 
 fn visible_text_label_can_auto_continue(runtime_shell: &BevyRuntimeShell) -> Result<bool> {
-    if visible_pending_text_wait_closes_window(runtime_shell) {
+    // Control events alone can keep script work pending through a battle.
+    // Only a live text label can advance here. Check its source fields before
+    // validating and checksumming the whole state for a dialogue snapshot.
+    let script = &runtime_shell.shell.session().state().script_runtime;
+    if script.pending_text_label.is_none()
+        || !script.text_window_open
+        || script.pending_yes_no.is_some()
+        || visible_pending_text_wait_closes_window(runtime_shell)
+    {
         return Ok(false);
     }
     let snapshot = runtime_shell.shell.snapshot()?;
-    Ok(snapshot.ui.text_window_open
-        && snapshot.ui.text.is_some()
-        && snapshot.ui.pending_yes_no.is_none()
-        && snapshot.script_events.pending_text_label.is_some()
+    Ok(snapshot.ui.text.is_some()
         && visible_field_dialogue_is_entirely_consumed(runtime_shell, &snapshot)
         && !visible_field_text_ends_with_prompt(&snapshot, runtime_shell)?)
 }
