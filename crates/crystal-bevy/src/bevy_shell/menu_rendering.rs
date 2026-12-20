@@ -5452,10 +5452,22 @@ fn render_playfield(
         })
         .cloned()
         .unwrap_or(arrival_snapshot);
+    // The last "used" page can close before its animation starts drawing.
+    // The resolved turn may already have brought a Dig/Fly user back.
+    let animating_hidden_battler = runtime_shell
+        .visible_move_animations
+        .front()
+        .is_some_and(|animation| animation.started)
+        && runtime_shell
+            .battle_message_scene
+            .as_ref()
+            .and_then(|scene| scene.battle.as_ref())
+            .is_some_and(|battle| battle.player_semi_invulnerable || battle.enemy_semi_invulnerable);
     // Deferred evolutions may already have narration queued behind the
     // learner's result. Keep its portrait and moves on the current party.
     let retained_battle_presentation = runtime_shell.move_learn_result.is_none()
         && (!runtime_shell.battle_messages.is_empty()
+        || animating_hidden_battler
         || runtime_shell
             .battle_exp_tween
             .as_ref()

@@ -2429,10 +2429,12 @@ fn stage_visible_battle_messages(
                 && let Some(revealed_scene) =
                     deferred_airborne_end_scenes.remove(&(*side, move_name.as_str()))
             {
-                let trigger = format!("{}'s attack missed!", name(*side));
-                runtime_shell
-                    .pending_battle_scenes_after_message
-                    .push_back((trigger, Arc::new(revealed_scene.clone())));
+                // Use the exact printed page, including its line break.
+                if let Some(trigger) = runtime_shell.battle_messages.get(event_message_count_before) {
+                    runtime_shell
+                        .pending_battle_scenes_after_message
+                        .push_back((trigger.clone(), Arc::new(revealed_scene.clone())));
+                }
                 event_scene = revealed_scene;
             }
             if let BattleEvent::LeechSeedDrain { side, target, .. } = event
@@ -3156,6 +3158,7 @@ fn apply_visible_battle_event_to_scene(
         match side {
             BattleSide::Player => {
                 battle.active_player_party_index = Some(*party_index);
+                battle.player_semi_invulnerable = false;
                 battle.player_transformed_species = None;
                 if !baton_pass_switch {
                     battle.player_substitute_hp = 0;
@@ -3163,6 +3166,7 @@ fn apply_visible_battle_event_to_scene(
             }
             BattleSide::Enemy => {
                 battle.active_enemy_party_index = Some(*party_index);
+                battle.enemy_semi_invulnerable = false;
                 battle.enemy_transformed_species = None;
                 if !baton_pass_switch {
                     battle.enemy_substitute_hp = 0;
