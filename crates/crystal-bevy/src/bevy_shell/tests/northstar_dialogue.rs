@@ -119,7 +119,19 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
     let investigation = installed(crystal_assets::northstar_friend::CURRENT)
         .then(|| pages_in(&story["current_investigation"]["dialogue"], label))
         .flatten();
-    let reviewed = starters
+    // The external archive still carries the earlier scripts. Match the
+    // reviewed runtime revision before falling back to pack authoring data.
+    let edits: Value = if installed("northstar-echoes-v1") {
+        serde_json::from_str(include_str!("../../../../../planning/minnesota/talk.json"))
+            .expect("Minnesota dialogue edits")
+    } else {
+        Value::Null
+    };
+    let revised = edits.as_object().and_then(|rooms| {
+        rooms.values().find_map(|room| room.get(label)?.get(1)?.as_array())
+    });
+    let reviewed = revised
+        .or(starters)
         .or(polish)
         .or(beacon)
         .or(investigation)

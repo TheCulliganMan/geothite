@@ -181,7 +181,7 @@
       "display_name": "Gale Arc",
       "kind": "signature",
       "category": "special",
-      "description": "A crescent of crosswind sweeps the target off balance. It has a 20% chance to lower Speed by one stage.",
+      "description": "Blasts the foe with a crosswind. 20% chance to lower Speed.",
       "animation_donor": "GUST",
       "battle": {
         "source_index": 273,
@@ -238,7 +238,7 @@
       "display_name": "Reed Lash",
       "kind": "signature",
       "category": "physical",
-      "description": "The user bends like a reed and snaps forward. The blow has a 20% chance to lower Defense by one stage.",
+      "description": "Whips the foe with a reed. 20% chance to lower Defense.",
       "animation_donor": "VINE_WHIP",
       "battle": {
         "source_index": 274,
@@ -280,7 +280,7 @@
       "display_name": "Wraith Hook",
       "kind": "signature",
       "category": "physical",
-      "description": "A hooked shadow tugs at the target. It has a 20% chance to lower Attack by one stage.",
+      "description": "Tugs the foe with a ghostly hook. 20% chance to lower Attack.",
       "animation_donor": "SHADOW_BALL",
       "battle": {
         "source_index": 275,
@@ -317,7 +317,7 @@
       "display_name": "Floe Ram",
       "kind": "signature",
       "category": "physical",
-      "description": "The user charges through a floe, scattering ice. The target has a 20% chance to flinch.",
+      "description": "Rams an ice floe into the foe. 20% chance to make it flinch.",
       "animation_donor": "ICE_PUNCH",
       "battle": {
         "source_index": 276,
@@ -354,7 +354,7 @@
       "display_name": "Ore Glint",
       "kind": "signature",
       "category": "special",
-      "description": "A flash from polished ore dazzles the target. It has a 10% chance to lower Special Defense by one stage.",
+      "description": "Flashes polished ore. 10% chance to lower the foe's Sp. Def.",
       "animation_donor": "STEEL_WING",
       "battle": {
         "source_index": 277,
@@ -391,7 +391,7 @@
       "display_name": "Wake Split",
       "kind": "signature",
       "category": "physical",
-      "description": "The user drives a forked wake into the target. It has a 20% chance to lower Speed by one stage.",
+      "description": "Cuts through water. 20% chance to lower the foe's Speed.",
       "animation_donor": "WATERFALL",
       "battle": {
         "source_index": 278,
@@ -433,7 +433,7 @@
       "display_name": "Ridge Coil",
       "kind": "signature",
       "category": "physical",
-      "description": "The user coils its body tight and springs at the target in a single strike.",
+      "description": "Coils tight and springs at the foe for one hard hit.",
       "animation_donor": "DRAGONBREATH",
       "battle": {
         "source_index": 279,

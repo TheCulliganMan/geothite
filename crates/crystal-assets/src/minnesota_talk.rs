@@ -1,0 +1,53 @@
+//! Dialogue edits for existing external packs. Preserve a custom or newer
+//! script unless its map, label and original native text all match.
+use std::collections::BTreeMap;
+
+use anyhow::{Context, Result};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+use crate::GameDataSet;
+
+impl GameDataSet {
+    pub fn materialize_minnesota_talk(&mut self) -> Result<()> {
+        let changes: BTreeMap<String, BTreeMap<String, (String, Value)>> =
+            serde_json::from_slice(include_bytes!(concat!(env!("OUT_DIR"), "/talk.json")))?;
+        for (map, entries) in changes {
+            let Some(room) = self.maps.get_mut(&map) else {
+                continue;
+            };
+            let mut scripts = BTreeMap::new();
+            for (label, (expected, revised)) in entries {
+                let Some(original) = room.scripts.get(&label) else {
+                    continue;
+                };
+                let Some(body) = room.script_text_bodies.get(&label) else {
+                    continue;
+                };
+                let mut hash = Sha256::new();
+                for command in &body.commands {
+                    hash.update(&command.command);
+                    for arg in &command.args {
+                        hash.update(arg);
+                    }
+                    hash.update([0]);
+                }
+                if format!("{:x}", hash.finalize()) != expected {
+                    continue;
+                }
+                if self.map_scripts.get(&label) == Some(original) {
+                    self.map_scripts.insert(label.clone(), revised.clone());
+                }
+                scripts.insert(label, revised);
+            }
+            if !scripts.is_empty() {
+                room.script_text_bodies.extend(
+                    crate::parse_script_text_bodies(&map, &scripts)
+                        .with_context(|| format!("Minnesota dialogue in {map}"))?,
+                );
+                room.scripts.extend(scripts);
+            }
+        }
+        Ok(())
+    }
+}

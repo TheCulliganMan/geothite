@@ -444,10 +444,7 @@ pub fn read_runtime_save_import(runtime: &CrystalRuntime, bytes: &[u8]) -> Resul
         runtime.modpack(),
         &runtime.pack_identity().content_hash,
     ) {
-        Ok(saved) => {
-            runtime.validate_save_state_for_runtime_pack(saved.state())?;
-            Ok(saved.into_state())
-        }
+        Ok(saved) => runtime.restore_validated_partners(saved.into_state()),
         Err(save::SaveError::ModpackIdMismatch { actual, .. }) => {
             // Only an earlier ID can select a migration. Its archive and content
             // hashes must still match the exact authorized pair.
@@ -498,8 +495,7 @@ fn read_prior_checkpoint(
     // Consecutive score updates can preserve the original script state.
     // Earlier gameplay revisions still require their own migrations.
     if northstar_journey_save_migration::is_audio_only_parent(runtime.modpack().id(), source) {
-        runtime.validate_save_state_for_runtime_pack(saved.state())?;
-        return Ok(saved.into_state());
+        return runtime.restore_validated_partners(saved.into_state());
     }
     let mut upgraded =
         upgrade_source_checkpoint(saved.into_state(), metadata, source, runtime.data())?;
@@ -572,8 +568,7 @@ fn read_prior_checkpoint(
     if trails(runtime.modpack().id()) && !trails(&source.modpack_id) {
         northstar_shift_save_migration::reconcile(runtime.data(), &mut upgraded)?;
     }
-    runtime.validate_save_state_for_runtime_pack(&upgraded)?;
-    Ok(upgraded)
+    runtime.restore_validated_partners(upgraded)
 }
 
 fn upgrade_source_checkpoint(

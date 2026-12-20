@@ -277,8 +277,9 @@ impl Canvas {
         if self.0.pixels.is_empty() {
             return;
         }
-        let row = (u32::from(facing.min(2)) + [0, 3, 0, 6][step.rem_euclid(4) as usize])
-            % (sheet.height() / 16).max(1);
+        let pose = crystal_assets::minnesota_small_sprite::FieldPose::cycle(step);
+        let frame = pose.frame(usize::from(facing.min(2))) as u32;
+        let row = if (frame + 1) * 16 <= sheet.height() { frame } else { 0 };
         for j in 0..16 {
             for i in 0..16 {
                 let sx = if facing == 3 { 15 - i } else { i };

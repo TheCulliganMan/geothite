@@ -78,6 +78,7 @@ impl CrystalRuntime {
             _,
             pack_identity,
         ) = pack.into_parts();
+        crystal_assets::lakecountry_lessons::apply(&mut data);
         if data.compiled_script_body("UsedSurfScript").is_none()
             && data.story_events.iter().any(|payload|
                 payload.get("OverworldEvents")
@@ -89,6 +90,7 @@ impl CrystalRuntime {
         northstar_balls::apply(&mut data);
         data.materialize_clinic_rescue()?;
         if modpack.id().split('+').any(|part| part == "northstar-echoes-v1") {
+            data.materialize_minnesota_talk()?;
             data.materialize_field_invitations()?;
         }
         data.materialize_ryan_challenge()?;
@@ -4553,9 +4555,16 @@ impl CrystalRuntime {
         let save =
             read_save_game_for_modpack(path, &self.modpack, &self.pack_identity.content_hash)
                 .context("read Crystal runtime save for compiled modpack identity")?;
-        let mut state = save.into_state();
-        self.validate_save_state_for_runtime_pack(&state)?;
+        let mut state = self.restore_validated_partners(save.into_state())?;
         crystal_core::systems::script_flags::reconcile_saved_badge_flags(&mut state);
+        Ok(state)
+    }
+
+    pub(crate) fn restore_validated_partners(&self, mut state: GameState) -> Result<GameState> {
+        self.validate_save_state_for_runtime_pack(&state)?;
+        if crystal_assets::lakecountry_lessons::restore_owned_moves(self.data(), &mut state) {
+            self.validate_save_state_for_runtime_pack(&state)?;
+        }
         Ok(state)
     }
 

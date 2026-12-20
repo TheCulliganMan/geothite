@@ -13193,9 +13193,10 @@ fn apply_mirror_move_effect(
         });
         return Ok(());
     };
-    if battle_moves(state, side)
-        .iter()
-        .any(|learned| learned.name == copied_move)
+    if !crate::models::move_data::allows_signature(&state.pokemon(side).species.id, &copied_move)
+        || battle_moves(state, side)
+            .iter()
+            .any(|learned| learned.name == copied_move)
     {
         events.push(BattleEvent::MirrorMoveFailed {
             side,
@@ -13382,6 +13383,7 @@ fn apply_mimic_effect(
         return;
     };
     if copied_move == "STRUGGLE"
+        || !crate::models::move_data::allows_signature(&state.pokemon(side).species.id, &copied_move)
         || battle_moves(state, side)
             .iter()
             .any(|learned| learned.name == copied_move)
@@ -13557,6 +13559,7 @@ fn apply_sketch_effect(
         return Ok(());
     };
     if copied_move == "STRUGGLE"
+        || !crate::models::move_data::allows_signature(&state.pokemon(side).species.id, &copied_move)
         || battle_moves(state, side)
             .iter()
             .any(|learned| learned.name == copied_move)

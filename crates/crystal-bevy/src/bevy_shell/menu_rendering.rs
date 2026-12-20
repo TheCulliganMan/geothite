@@ -7690,7 +7690,8 @@ fn render_playfield(
                     let frame = poses.standing.clone();
                     let walking_frame = object_walking_frame(poses, &object.spritemovedata);
                     let animated = walking_frame.is_some();
-                    // Keep the second authored pose for fixed creature actors
+                    let native_gait = poses.alternate_walking.is_some();
+                    // Keep the existing alternate for legacy encounter costumes
                     // without giving their scripted slides a walking cycle.
                     let alternate = if !animated
                         && snapshot.overworld.map_name.starts_with("Mn")
@@ -7712,7 +7713,8 @@ fn render_playfield(
                         let view = art.views.direction(view_direction);
                         let walking = object_walking_frame(view, &object.spritemovedata)
                             .map(|frame| frame.handle);
-                        (view.standing.handle.clone(), walking)
+                        let second = view.alternate_walking.as_ref().map(|frame| frame.handle.clone());
+                        (view.standing.handle.clone(), walking, second)
                     })
                     .collect();
                     let walk_phase = object
@@ -7729,7 +7731,19 @@ fn render_playfield(
                             !runtime_shell.object_walk_stride,
                             object_walk_uses_action_frame,
                         );
-                    let display_frame = if uses_action_frame {
+                    let display_frame = if native_gait {
+                        use crystal_assets::minnesota_small_sprite::FieldPose;
+                        match visible_pokemon_actor_pose(
+                            &runtime_shell,
+                            object.object_identifier.as_deref(),
+                            animated,
+                            movement_subframe,
+                        ) {
+                            FieldPose::Rest => &frame,
+                            FieldPose::First => walking_frame.as_ref().unwrap_or(&frame),
+                            FieldPose::Second => poses.alternate_walking.as_ref().unwrap_or(&frame),
+                        }
+                    } else if uses_action_frame {
                         walking_frame.as_ref().unwrap_or(&frame)
                     } else {
                         &frame
@@ -7829,7 +7843,7 @@ fn render_playfield(
                     };
                     let (image, flip_x) = player_field::stride(
                         &display_frame.handle,
-                        uses_action_frame
+                        !native_gait && uses_action_frame
                             && matches!(direction, Direction::Up | Direction::Down)
                             && walk_phase.map_or(
                                 !runtime_shell.object_walk_stride,
@@ -7926,6 +7940,7 @@ fn render_playfield(
                         above_priority: objects_above_priority.contains(&index),
                         standing: frame.handle.clone(),
                         walking: walking_frame.or(alternate).map(|frame| frame.handle),
+                        alternate_walking: poses.alternate_walking.as_ref().map(|frame| frame.handle.clone()),
                         strides,
                         mirror_walking: matches!(direction, Direction::Up | Direction::Down),
                         animated,

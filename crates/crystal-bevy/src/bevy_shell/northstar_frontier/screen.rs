@@ -364,7 +364,8 @@ fn sprite(s: &mut Screen, ui: &Session, mon: &Pokemon, x: usize, y: usize, frame
         s.rect(x + 3, y + 8, 10, 1, INK);
         return;
     };
-    let offset = [0, 3, 0, 6][(frame / 12 % 4) as usize] * 16;
+    let pose = crystal_assets::minnesota_small_sprite::FieldPose::cycle((frame / 12 % 4) as i32);
+    let offset = (pose.frame(0) * 16) as u32;
     let offset = if offset + 16 <= sheet.height() {
         offset
     } else {

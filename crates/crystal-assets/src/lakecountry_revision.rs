@@ -12,7 +12,8 @@ use crate::northstar_move_balance::{self, Learner};
 use crate::northstar_regional_roster::RegionalRoster;
 use crate::{CompiledGamePack, LoadedCompiledGamePack, lakecountry_animations, northstar_friend};
 
-const SOURCE: &str = include_str!("../../../planning/minnesota/pokemon/lakecountry-moves.json");
+use crate::lakecountry_lessons::SOURCE;
+
 const PREVIOUS_MOVES: usize = 291;
 
 #[derive(Deserialize)]
@@ -20,6 +21,14 @@ struct Catalog {
     schema_version: u16,
     id: String,
     moves: Vec<Lesson>,
+    training: Vec<Training>,
+}
+
+#[derive(Deserialize)]
+struct Training {
+    move_id: String,
+    #[serde(flatten)]
+    learner: Learner,
 }
 
 #[derive(Deserialize)]
@@ -41,7 +50,7 @@ struct TrainerLesson {
     replaces: String,
 }
 
-fn lessons() -> Result<Vec<Lesson>> {
+fn catalog() -> Result<Catalog> {
     let catalog: Catalog = serde_json::from_str(SOURCE)?;
     ensure!(
         catalog.schema_version == 1
@@ -54,12 +63,17 @@ fn lessons() -> Result<Vec<Lesson>> {
         "expected all sixty Lake Country lessons in animation order"
     );
     let mut trainers = BTreeSet::new();
+    let mut names = BTreeSet::new();
     for (index, entry) in catalog.moves.iter().enumerate() {
         let battle = &entry.battle;
         ensure!(
             entry.kind == "regional"
-                && entry.display_name.to_ascii_uppercase().replace(' ', "_") == entry.id
+                && !entry.display_name.trim().is_empty()
+                && names.insert(entry.display_name.as_str())
                 && entry.display_name.len() <= 12
+                && entry.learners.iter().all(|learner| {
+                    crystal_core::models::move_data::allows_signature(&learner.runtime_name, &entry.id)
+                })
                 && !entry.description.trim().is_empty()
                 && battle.name == entry.id
                 && usize::from(battle.source_index) == PREVIOUS_MOVES + index + 1
@@ -79,7 +93,7 @@ fn lessons() -> Result<Vec<Lesson>> {
             entry.id
         );
     }
-    Ok(catalog.moves)
+    Ok(catalog)
 }
 
 /// Add Lake Country moves to the standard and hosted Polish editions.
@@ -114,7 +128,11 @@ fn install(pack: &mut CompiledGamePack) -> Result<()> {
         "incomplete Polish move tables"
     );
     let roster = RegionalRoster::current()?;
-    for entry in lessons()? {
+    let catalog = catalog()?;
+    for row in catalog.training {
+        northstar_move_balance::teach(pack, &roster, &row.learner, &row.move_id, None)?;
+    }
+    for entry in catalog.moves {
         let id = entry.id;
         let data = &mut pack.data;
         let priority = turn::move_priority(&entry.battle, &data.move_priorities)

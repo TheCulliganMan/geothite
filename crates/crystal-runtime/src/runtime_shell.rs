@@ -703,11 +703,29 @@ impl RuntimeGameShell {
         Ok(outcome)
     }
 
+    /// Cancellation restores a pre-evolution snapshot, possibly including an
+    /// obsolete lesson from a battle resumed on an earlier edition.
+    pub fn reconcile_restored_partner_moves(&mut self) {
+        crystal_assets::lakecountry_lessons::restore_owned_moves(
+            self.runtime.data(),
+            &mut self.session.state,
+        );
+    }
+
     fn apply_recorded_runtime_mutation(
         &mut self,
-        recorded: RecordedRuntimeMutation,
+        mut recorded: RecordedRuntimeMutation,
     ) -> Result<RuntimeMutationOutcome> {
         self.require_valid_script_modal_state("apply recorded runtime mutation")?;
+        // Live turns and escapes are staged directly. Keep them equivalent
+        // to replaying the recorded command through GameDataSet.
+        if crystal_assets::lakecountry_lessons::slots_in_use(&self.session.state)
+            && crystal_assets::lakecountry_lessons::restore_owned_moves(
+                self.runtime.data(), &mut recorded.state,
+            )
+        {
+            recorded.outcome.state_checksum = game_state_checksum(&recorded.state)?;
+        }
         if !self.retain_runtime_journal {
             let outcome = self.session.commit_recorded_mutation(recorded);
             self.record_runtime_mutation_outcome(&outcome);

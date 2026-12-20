@@ -7,7 +7,15 @@ navigation and Sound Explorer. Stage and release the complete web root together.
 A separate mount at `/pokedex/` would hide the pages and assets in that build.
 
 Use `export_minnesota_pokedex_web` from `crystal-assets` to prepare the guide
-from a verified pack and the reviewed artwork. Set `CRYSTAL_NORTHSTAR_POKEDEX`
+from the same verified content pack selected for the game release and the reviewed
+artwork. The walking thumbnails prefer that pack's installed species banks. When
+an older pack lacks a walking bank, the exporter uses the checksum-verified
+authoring input that supplies the game's fallback. Party icons and web thumbnails
+reuse the down-facing idle and step pixels from the native walking renderer. The
+website remains the curated 225-species guide; in-game extras do not gain pages
+from this media export.
+
+Set `CRYSTAL_NORTHSTAR_POKEDEX`
 to the external input directory containing `index.html`, `moves.html`,
 `state-fair.html` and `species/`. Include the catalog, sprites, animations and
 State Fair media at their referenced paths. For example, an asset URL under

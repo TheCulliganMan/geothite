@@ -20,6 +20,11 @@ pub(in crate::bevy_shell) fn text(
 
 /// Intrinsic effects can be shown on a machine without assuming an attacker.
 pub(in crate::bevy_shell) fn effect_note(data: &RuntimeMoveCatalogSnapshot) -> Option<String> {
+    match data.move_id.as_str() {
+        "CURD_CRUNCH" => return Some("HITS TWICE. POWER IS PER HIT.".into()),
+        "ROD_BEND" => return Some("TRAPS AND HURTS FOR 2 TO 5 TURNS.".into()),
+        _ => {}
+    }
     let chance = data.effect_chance;
     let effect = data.effect.as_str();
     let secondary = match effect {

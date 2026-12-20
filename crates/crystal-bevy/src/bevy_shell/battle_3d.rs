@@ -1535,7 +1535,7 @@ fn install_move_study(app: &mut App, move_id: String) -> Result<()> {
     let lead = snapshot.party.slots.first().context("move study lead")?;
     let caption = vec![
         format!("{} used", lead.pokemon.species.id),
-        format!("{}!", move_id.replace('_', " ")),
+        format!("{}!", move_learning_label(&snapshot, &move_id)),
     ];
     let mut program = Some(VisibleMoveAnimation {
         trigger_message: String::new(),

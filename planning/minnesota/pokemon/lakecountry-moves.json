@@ -1,15 +1,40 @@
 {
   "schema_version": 1,
   "id": "lakecountry-moves-v2",
-  "rules": "Every active Minnesota species has a level-up lesson in its normal evolution window. Each starter learns a new move at level 12, 22 and 42. The modern split determines which attacking stat each move uses.",
-  "training": [],
+  "rules": "Every active Minnesota species has a level-up lesson in its normal evolution window. Only Curdlet learns Curd Squeak. The training rows supply ordinary attacks at the four former shared lesson levels. Each starter learns a new move at level 12, 22 and 42. The modern split determines which attacking stat each move uses.",
+  "training": [
+    {
+      "species_id": "MN_113",
+      "runtime_name": "PIPBOOM",
+      "level": 11,
+      "move_id": "FURY_ATTACK"
+    },
+    {
+      "species_id": "MN_110",
+      "runtime_name": "NIBBIN",
+      "level": 12,
+      "move_id": "FURY_SWIPES"
+    },
+    {
+      "species_id": "MN_045",
+      "runtime_name": "FLAPIP",
+      "level": 15,
+      "move_id": "DOUBLESLAP"
+    },
+    {
+      "species_id": "MN_267",
+      "runtime_name": "TAPDUCK",
+      "level": 12,
+      "move_id": "DOUBLE_KICK"
+    }
+  ],
   "moves": [
     {
       "id": "AGATE_PRISM",
       "display_name": "Agate Prism",
       "kind": "regional",
       "category": "special",
-      "description": "Bands of lake agate split a beam into rings of color. The glare has a 30% chance to lower Special Defense by one stage.",
+      "description": "Splits light through an agate. 30% chance to lower the foe's Sp. Def.",
       "battle": {
         "source_index": 292,
         "name": "AGATE_PRISM",
@@ -60,7 +85,7 @@
       "display_name": "Rice Ripple",
       "kind": "regional",
       "category": "special",
-      "description": "Ripples draw wild rice stems into a ring around the foe. Their roots restore HP equal to half the damage dealt.",
+      "description": "Wild rice roots drain the foe and heal half the damage dealt.",
       "battle": {
         "source_index": 293,
         "name": "RICE_RIPPLE",
@@ -103,10 +128,10 @@
     },
     {
       "id": "PORTAGE",
-      "display_name": "Portage",
+      "display_name": "Canoe Rush",
       "kind": "regional",
       "category": "physical",
-      "description": "The user hoists a canoe of water and drives one shoulder forward. The lift has a 20% chance to raise its Attack by one stage.",
+      "description": "Charges with a canoe on one shoulder. 20% chance to raise the user's Attack.",
       "battle": {
         "source_index": 294,
         "name": "PORTAGE",
@@ -152,7 +177,7 @@
       "display_name": "Mill Rush",
       "kind": "regional",
       "category": "special",
-      "description": "A spinning millstone whips up flour. A hit frees the user from binding moves and Leech Seed and clears Spikes from its side.",
+      "description": "Spins like a mill to clear binding, Leech Seed and spikes on the user's side.",
       "battle": {
         "source_index": 295,
         "name": "MILL_RUSH",
@@ -195,10 +220,10 @@
     },
     {
       "id": "MIDWAY_POP",
-      "display_name": "Midway Pop",
+      "display_name": "Popcorn Pop",
       "kind": "regional",
       "category": "physical",
-      "description": "Hot kernels burst against the foe like popcorn on the fair midway. The sudden noise has a 30% chance to make the foe flinch.",
+      "description": "Pops hot kernels at the foe. 30% chance to make it flinch.",
       "battle": {
         "source_index": 296,
         "name": "MIDWAY_POP",
@@ -244,7 +269,7 @@
       "display_name": "Skate Stop",
       "kind": "regional",
       "category": "physical",
-      "description": "The user skids sideways, spraying a fan of ice shavings. The spray has a 50% chance to lower Speed by one stage.",
+      "description": "Sprays ice with a sharp stop. 50% chance to lower the foe's Speed.",
       "battle": {
         "source_index": 297,
         "name": "SKATE_STOP",
@@ -290,7 +315,7 @@
       "display_name": "Wreck Bell",
       "kind": "regional",
       "category": "physical",
-      "description": "A sunken freighter’s bell strikes the hull. Its shock wave has a 30% chance to lower Special Attack by one stage.",
+      "description": "Rings a sunken ship's bell. 30% chance to lower the foe's Sp. Atk.",
       "battle": {
         "source_index": 298,
         "name": "WRECK_BELL",
@@ -333,10 +358,10 @@
     },
     {
       "id": "FALLS_VOLT",
-      "display_name": "Falls Volt",
+      "display_name": "Volt Falls",
       "kind": "regional",
       "category": "special",
-      "description": "Falling water spins a turbine and sends a charge through the spray. It has a 20% chance to paralyze the foe.",
+      "description": "Sends a shock through a waterfall. 20% chance to paralyze the foe.",
       "battle": {
         "source_index": 299,
         "name": "FALLS_VOLT",
@@ -379,10 +404,10 @@
     },
     {
       "id": "IRON_RANGE",
-      "display_name": "Iron Range",
+      "display_name": "Ore Armor",
       "kind": "regional",
       "category": "physical",
-      "description": "Taconite pellets crash together into a ridge of ore. A coating of iron has a 20% chance to raise the user’s Defense by one stage.",
+      "description": "Strikes with iron ore. 20% chance to raise the user's Defense.",
       "battle": {
         "source_index": 300,
         "name": "IRON_RANGE",
@@ -428,7 +453,7 @@
       "display_name": "Prairie Beat",
       "kind": "regional",
       "category": "physical",
-      "description": "A stamping rhythm travels through the prairie sod. The foe takes one hit on each of two beats.",
+      "description": "Stomps the ground twice, hitting once per stomp.",
       "battle": {
         "source_index": 301,
         "name": "PRAIRIE_BEAT",
@@ -479,7 +504,7 @@
       "display_name": "Silk Stitch",
       "kind": "regional",
       "category": "special",
-      "description": "A strand of silk stitches blades of grass around the foe. The tangle has a 50% chance to lower Speed by one stage.",
+      "description": "Stitches silk around the foe's feet. 50% chance to lower Speed.",
       "battle": {
         "source_index": 302,
         "name": "SILK_STITCH",
@@ -522,10 +547,10 @@
     },
     {
       "id": "SKY_FERRY",
-      "display_name": "Sky Ferry",
+      "display_name": "Jet Swoop",
       "kind": "regional",
       "category": "physical",
-      "description": "The user slips into a flock of migrating birds and surges ahead of the V. The attack has increased priority.",
+      "description": "Swoops out of the sky for a priority hit.",
       "battle": {
         "source_index": 303,
         "name": "SKY_FERRY",
@@ -568,10 +593,10 @@
     },
     {
       "id": "SEICHE",
-      "display_name": "Seiche",
+      "display_name": "Twin Waves",
       "kind": "regional",
       "category": "special",
-      "description": "The whole lake rocks from shore to shore. One wave hits the foe on the way out and a second hits on the way back.",
+      "description": "Sends a wave across the lake and back, hitting twice.",
       "battle": {
         "source_index": 304,
         "name": "SEICHE",
@@ -627,7 +652,7 @@
       "display_name": "Peat Light",
       "kind": "regional",
       "category": "special",
-      "description": "Green flames creep through buried peat and flare beneath the foe. The fire has a 30% chance to burn.",
+      "description": "Lights a peat fire under the foe. 30% chance to burn.",
       "battle": {
         "source_index": 305,
         "name": "PEAT_LIGHT",
@@ -673,7 +698,7 @@
       "display_name": "Whiteout",
       "kind": "regional",
       "category": "special",
-      "description": "A wall of blowing snow erases the horizon. It has a 20% chance to lower accuracy by one stage.",
+      "description": "Blows snow into the foe's face. 20% chance to lower accuracy.",
       "battle": {
         "source_index": 306,
         "name": "WHITEOUT",
@@ -719,7 +744,7 @@
       "display_name": "Twine Toss",
       "kind": "regional",
       "category": "physical",
-      "description": "A ball of twine unspools around the foe. Tightening loops trap it and deal damage over several turns.",
+      "description": "Wraps the foe in twine, trapping and hurting it for 2 to 5 turns.",
       "battle": {
         "source_index": 307,
         "name": "TWINE_TOSS",
@@ -765,7 +790,7 @@
       "display_name": "Sour Press",
       "kind": "regional",
       "category": "special",
-      "description": "The user presses fermented fruit into a jet of sour juice. It has a 40% chance to poison the foe.",
+      "description": "Squirts sour juice at the foe. 40% chance to poison it.",
       "battle": {
         "source_index": 308,
         "name": "SOUR_PRESS",
@@ -811,7 +836,7 @@
       "display_name": "Sugar Surge",
       "kind": "regional",
       "category": "special",
-      "description": "A sugar beet draws an electric charge through its roots. The user regains HP equal to half the damage dealt.",
+      "description": "Drains energy through charged roots and heals half the damage dealt.",
       "battle": {
         "source_index": 309,
         "name": "SUGAR_SURGE",
@@ -854,10 +879,10 @@
     },
     {
       "id": "NOTE_FOLD",
-      "display_name": "Note Fold",
+      "display_name": "Mind Fold",
       "kind": "regional",
       "category": "special",
-      "description": "A chain of sticky notes folds the foe’s thoughts out of order. It has a 30% chance to confuse the foe.",
+      "description": "Folds a paper note into a dizzy spiral. 30% chance to confuse the foe.",
       "battle": {
         "source_index": 310,
         "name": "NOTE_FOLD",
@@ -895,10 +920,10 @@
     },
     {
       "id": "NIGHT_CACHE",
-      "display_name": "Night Cache",
+      "display_name": "Night Swipe",
       "kind": "regional",
       "category": "physical",
-      "description": "The user slips a prize into a hidden cache. If empty-handed, it can steal the foe’s held item, except Mail.",
+      "description": "Hits in the dark and steals the foe's item if the user has none.",
       "battle": {
         "source_index": 311,
         "name": "NIGHT_CACHE",
@@ -949,7 +974,7 @@
       "display_name": "Bog Lantern",
       "kind": "regional",
       "category": "special",
-      "description": "Marsh lights drift along the foe’s trail. Their glow guides this attack past changes to accuracy and evasion.",
+      "description": "Marsh lights track the foe, skipping the accuracy check.",
       "battle": {
         "source_index": 312,
         "name": "BOG_LANTERN",
@@ -997,10 +1022,10 @@
     },
     {
       "id": "DRIFTLESS",
-      "display_name": "Driftless",
+      "display_name": "Cliff Drop",
       "kind": "regional",
       "category": "physical",
-      "description": "A limestone shelf gives way beneath the foe. The collapse has a 20% chance to lower Defense by one stage.",
+      "description": "Drops a limestone ledge. 20% chance to lower the foe's Defense.",
       "battle": {
         "source_index": 313,
         "name": "DRIFTLESS",
@@ -1056,7 +1081,7 @@
       "display_name": "Cold Snap",
       "kind": "regional",
       "category": "special",
-      "description": "Frost streaks across a window and cracks the instant it reaches the foe. The attack has increased priority.",
+      "description": "Strikes with a burst of frost that has priority.",
       "battle": {
         "source_index": 314,
         "name": "COLD_SNAP",
@@ -1099,10 +1124,10 @@
     },
     {
       "id": "PINECONE",
-      "display_name": "Pinecone",
+      "display_name": "Cone Volley",
       "kind": "regional",
       "category": "physical",
-      "description": "A red pine cone bursts open. Scales fly off in a spiral and strike two to five times.",
+      "description": "Fires pine cone scales at the foe for 2 to 5 hits.",
       "battle": {
         "source_index": 315,
         "name": "PINECONE",
@@ -1153,7 +1178,7 @@
       "display_name": "Fair Ribbon",
       "kind": "regional",
       "category": "special",
-      "description": "A blue ribbon curls around the foe and opens into a prize rosette. It has a 30% chance to lower Attack by one stage.",
+      "description": "Ties a prize ribbon around the foe. 30% chance to lower Attack.",
       "battle": {
         "source_index": 316,
         "name": "FAIR_RIBBON",
@@ -1199,7 +1224,7 @@
       "display_name": "Aurora Dome",
       "kind": "regional",
       "category": "status",
-      "description": "Curtains of northern light close over the user, raising its Special Defense by two stages.",
+      "description": "Wraps the user in northern lights to raise Sp. Def by two stages.",
       "battle": {
         "source_index": 317,
         "name": "AURORA_DOME",
@@ -1245,7 +1270,7 @@
       "display_name": "Hive Patch",
       "kind": "regional",
       "category": "status",
-      "description": "The user seals its wounds with a patch of warm honeycomb. It restores half its maximum HP.",
+      "description": "Patches wounds with honeycomb to restore half the user's max HP.",
       "battle": {
         "source_index": 318,
         "name": "HIVE_PATCH",
@@ -1291,7 +1316,7 @@
       "display_name": "Ice Road",
       "kind": "regional",
       "category": "status",
-      "description": "A path freezes across the lake. Gliding over the smooth ice raises the user’s Speed by two stages.",
+      "description": "Slides on fresh ice to raise the user's Speed by two stages.",
       "battle": {
         "source_index": 319,
         "name": "ICE_ROAD",
@@ -1337,7 +1362,7 @@
       "display_name": "Log Jam",
       "kind": "regional",
       "category": "status",
-      "description": "The user wedges fallen timber into a dam and braces against it, raising its Defense by two stages.",
+      "description": "Builds a log wall to raise the user's Defense by two stages.",
       "battle": {
         "source_index": 320,
         "name": "LOG_JAM",
@@ -1383,7 +1408,7 @@
       "display_name": "Thaw Song",
       "kind": "regional",
       "category": "status",
-      "description": "Melting icicles chime in time with the user’s song. The sound cures status ailments across the party.",
+      "description": "Sings to cure status problems across the user's party.",
       "battle": {
         "source_index": 321,
         "name": "THAW_SONG",
@@ -1429,7 +1454,7 @@
       "display_name": "Minnow Run",
       "kind": "regional",
       "category": "special",
-      "description": "A school of minnows races for the shallows. Two to five silver flashes strike the foe.",
+      "description": "A school of minnows rushes the foe for 2 to 5 hits.",
       "battle": {
         "source_index": 322,
         "name": "MINNOW_RUN",
@@ -1472,10 +1497,10 @@
     },
     {
       "id": "SHORE_SKIP",
-      "display_name": "Shore Skip",
+      "display_name": "Stone Skip",
       "kind": "regional",
       "category": "physical",
-      "description": "A flat stone skips across the lake and jumps up under the foe. It has a 30% chance to make the foe flinch.",
+      "description": "Skips a stone into the foe. 30% chance to make it flinch.",
       "battle": {
         "source_index": 323,
         "name": "SHORE_SKIP",
@@ -1526,7 +1551,7 @@
       "display_name": "Kiln Kick",
       "kind": "regional",
       "category": "physical",
-      "description": "A bright kick scatters hot cinders from an ore kiln. The heat has a 20% chance to raise the user’s Attack by one stage.",
+      "description": "Kicks up hot coals. 20% chance to raise the user's Attack.",
       "battle": {
         "source_index": 324,
         "name": "KILN_KICK",
@@ -1574,10 +1599,10 @@
     },
     {
       "id": "STORM_HOOF",
-      "display_name": "Storm Hoof",
+      "display_name": "Storm Stomp",
       "kind": "regional",
       "category": "physical",
-      "description": "The user stamps down as lightning touches the prairie. A jolt through the turf has a 30% chance to paralyze the foe.",
+      "description": "Stamps down with a jolt. 20% chance to paralyze the foe.",
       "battle": {
         "source_index": 325,
         "name": "STORM_HOOF",
@@ -1620,10 +1645,10 @@
     },
     {
       "id": "BUR_BURST",
-      "display_name": "Bur Burst",
+      "display_name": "Burr Burst",
       "kind": "regional",
       "category": "physical",
-      "description": "Prickly acorn cups scatter beneath the foe. The burrs have a 50% chance to lower Speed by one stage.",
+      "description": "Scatters prickly burrs. 50% chance to lower the foe's Speed.",
       "battle": {
         "source_index": 326,
         "name": "BUR_BURST",
@@ -1674,7 +1699,7 @@
       "display_name": "Hatch Cloud",
       "kind": "regional",
       "category": "special",
-      "description": "Newly hatched mayflies fill the air over the river. The swarm has a 20% chance to lower accuracy by one stage.",
+      "description": "Swarms the foe with mayflies. 20% chance to lower accuracy.",
       "battle": {
         "source_index": 327,
         "name": "HATCH_CLOUD",
@@ -1722,10 +1747,10 @@
     },
     {
       "id": "CURD_CRUNCH",
-      "display_name": "Curd Crunch",
+      "display_name": "Curd Squeak",
       "kind": "regional",
       "category": "physical",
-      "description": "Two fried cheese curds bounce off the foe. The first squeaks and the second lands with a crunch.",
+      "description": "Curdlet bounces two fresh curds off the foe. Each hit squeaks.",
       "battle": {
         "source_index": 328,
         "name": "CURD_CRUNCH",
@@ -1743,26 +1768,6 @@
           "species_id": "MN_079",
           "runtime_name": "CURDLET",
           "level": 15
-        },
-        {
-          "species_id": "MN_113",
-          "runtime_name": "PIPBOOM",
-          "level": 11
-        },
-        {
-          "species_id": "MN_110",
-          "runtime_name": "NIBBIN",
-          "level": 12
-        },
-        {
-          "species_id": "MN_045",
-          "runtime_name": "FLAPIP",
-          "level": 15
-        },
-        {
-          "species_id": "MN_267",
-          "runtime_name": "TAPDUCK",
-          "level": 12
         }
       ],
       "trainer": {
@@ -1776,7 +1781,7 @@
       "display_name": "Ore Fang",
       "kind": "regional",
       "category": "physical",
-      "description": "Jagged bands of iron ore close like dragon jaws. The bite has a 30% chance to lower Defense by one stage.",
+      "description": "Bites with jagged ore fangs. 30% chance to lower the foe's Defense.",
       "battle": {
         "source_index": 329,
         "name": "ORE_FANG",
@@ -1822,7 +1827,7 @@
       "display_name": "Rail Spike",
       "kind": "regional",
       "category": "physical",
-      "description": "A loose rail spike darts along a magnetic line. The attack has increased priority.",
+      "description": "Launches a rail spike for a priority hit.",
       "battle": {
         "source_index": 330,
         "name": "RAIL_SPIKE",
@@ -1873,7 +1878,7 @@
       "display_name": "Rink Check",
       "kind": "regional",
       "category": "physical",
-      "description": "The user drives the foe into the boards and takes recoil damage on the rebound.",
+      "description": "Checks the foe into the boards. The user takes recoil damage.",
       "battle": {
         "source_index": 331,
         "name": "RINK_CHECK",
@@ -1921,10 +1926,10 @@
     },
     {
       "id": "OWL_HUSH",
-      "display_name": "Owl Hush",
+      "display_name": "Ghost Hush",
       "kind": "regional",
       "category": "special",
-      "description": "An owl’s wings swallow the noise of the woods. The sudden silence has a 30% chance to lower Special Attack by one stage.",
+      "description": "Smothers sound with a ghostly hush. 30% chance to lower the foe's Sp. Atk.",
       "battle": {
         "source_index": 332,
         "name": "OWL_HUSH",
@@ -1975,7 +1980,7 @@
       "display_name": "Decoy Dash",
       "kind": "regional",
       "category": "physical",
-      "description": "A false silhouette draws the foe out of cover. The real strike slips past changes to accuracy and evasion.",
+      "description": "Darts past a decoy to hit without an accuracy check.",
       "battle": {
         "source_index": 333,
         "name": "DECOY_DASH",
@@ -2026,7 +2031,7 @@
       "display_name": "Sod Break",
       "kind": "regional",
       "category": "physical",
-      "description": "The user rolls back a strip of prairie sod. The shifting ground has a 30% chance to lower Defense by one stage.",
+      "description": "Tears up the turf. 30% chance to lower the foe's Defense.",
       "battle": {
         "source_index": 334,
         "name": "SOD_BREAK",
@@ -2082,7 +2087,7 @@
       "display_name": "Tail Gust",
       "kind": "regional",
       "category": "special",
-      "description": "A feathered funnel spins in the user’s wake. The gust has a 30% chance to lower Speed by one stage.",
+      "description": "Whips up a gust. 30% chance to lower the foe's Speed.",
       "battle": {
         "source_index": 335,
         "name": "TAIL_GUST",
@@ -2133,7 +2138,7 @@
       "display_name": "Cave Sonar",
       "kind": "regional",
       "category": "special",
-      "description": "A pulse bounces between cave walls until it finds a weak spot. The echo has a 30% chance to lower Special Defense by one stage.",
+      "description": "Bounces sound off cave walls. 30% chance to lower the foe's Sp. Def.",
       "battle": {
         "source_index": 336,
         "name": "CAVE_SONAR",
@@ -2179,7 +2184,7 @@
       "display_name": "Dew Chime",
       "kind": "regional",
       "category": "special",
-      "description": "Drops of dew ring like bells inside a flower. Their overlapping notes have a 20% chance to confuse the foe.",
+      "description": "Rings tiny bells of dew. 20% chance to confuse the foe.",
       "battle": {
         "source_index": 337,
         "name": "DEW_CHIME",
@@ -2235,7 +2240,7 @@
       "display_name": "Sap Sting",
       "kind": "regional",
       "category": "physical",
-      "description": "Amber drops harden into barbs as they fly. A sting has a 30% chance to poison the foe.",
+      "description": "Fires sharp drops of sap. 30% chance to poison the foe.",
       "battle": {
         "source_index": 338,
         "name": "SAP_STING",
@@ -2288,10 +2293,10 @@
     },
     {
       "id": "TAG_TEAM",
-      "display_name": "Tag Team",
+      "display_name": "Double Tag",
       "kind": "regional",
       "category": "physical",
-      "description": "The user tags the foe, circles the ring and doubles back for a second hit.",
+      "description": "Tags the foe once, then circles back for a second hit.",
       "battle": {
         "source_index": 339,
         "name": "TAG_TEAM",
@@ -2349,10 +2354,10 @@
     },
     {
       "id": "SNACK_STACK",
-      "display_name": "Snack Stack",
+      "display_name": "Snack Drain",
       "kind": "regional",
       "category": "special",
-      "description": "A pancake stack soaks up the foe’s energy like maple syrup. The user recovers HP equal to half the damage dealt.",
+      "description": "Soaks up the foe's energy like syrup and heals half the damage dealt.",
       "battle": {
         "source_index": 340,
         "name": "SNACK_STACK",
@@ -2400,10 +2405,10 @@
     },
     {
       "id": "ROD_BEND",
-      "display_name": "Rod Bend",
+      "display_name": "Line Snare",
       "kind": "regional",
       "category": "physical",
-      "description": "The user plays out a fishing line and reels it tight. The foe stays trapped and takes damage for two to five turns.",
+      "description": "Snags the foe in fishing line, trapping and hurting it for 2 to 5 turns.",
       "battle": {
         "source_index": 341,
         "name": "ROD_BEND",
@@ -2456,10 +2461,10 @@
     },
     {
       "id": "COLD_SMOKE",
-      "display_name": "Cold Smoke",
+      "display_name": "Ember Puff",
       "kind": "regional",
       "category": "special",
-      "description": "A cool smokehouse draft hides a pocket of red embers. They have a 20% chance to burn the foe.",
+      "description": "Blows hot embers through smoke. 20% chance to burn the foe.",
       "battle": {
         "source_index": 342,
         "name": "COLD_SMOKE",
@@ -2515,7 +2520,7 @@
       "display_name": "Buoy Beam",
       "kind": "regional",
       "category": "special",
-      "description": "A buoy flashes through the lake fog and marks the foe. This attack ignores changes to accuracy and evasion.",
+      "description": "A flashing buoy guides the beam past accuracy checks.",
       "battle": {
         "source_index": 343,
         "name": "BUOY_BEAM",
@@ -2563,10 +2568,10 @@
     },
     {
       "id": "NEEDLE_SIP",
-      "display_name": "Needle Sip",
+      "display_name": "Needle Drain",
       "kind": "regional",
       "category": "physical",
-      "description": "A fine mosquito proboscis draws energy from the foe. The user recovers HP equal to half the damage dealt.",
+      "description": "Drains the foe with a needle prick and heals half the damage dealt.",
       "battle": {
         "source_index": 344,
         "name": "NEEDLE_SIP",
@@ -2617,7 +2622,7 @@
       "display_name": "Sky Serpent",
       "kind": "regional",
       "category": "special",
-      "description": "An aurora curls into a winding dragon above the lake. Its shifting coils have a 20% chance to confuse the foe.",
+      "description": "Calls a dragon of northern lights. 20% chance to confuse the foe.",
       "battle": {
         "source_index": 345,
         "name": "SKY_SERPENT",
@@ -2663,7 +2668,7 @@
       "display_name": "Snow Fence",
       "kind": "regional",
       "category": "status",
-      "description": "Drifting snow packs into a fence that weakens physical attacks against the user’s side for five turns.",
+      "description": "Builds a snow wall that weakens physical hits for five turns.",
       "battle": {
         "source_index": 346,
         "name": "SNOW_FENCE",
@@ -2714,7 +2719,7 @@
       "display_name": "Prairie Sun",
       "kind": "regional",
       "category": "status",
-      "description": "The prairie flowers turn toward the sun. Bright sunlight strengthens Fire attacks and weakens Water attacks for five turns.",
+      "description": "Calls five turns of sun to boost Fire moves and weaken Water moves.",
       "battle": {
         "source_index": 347,
         "name": "PRAIRIE_SUN",
@@ -2762,10 +2767,10 @@
     },
     {
       "id": "SQUALL_LINE",
-      "display_name": "Squall Line",
+      "display_name": "Rain Squall",
       "kind": "regional",
       "category": "status",
-      "description": "A dark front races across the lake. Five turns of rain strengthen Water attacks and weaken Fire attacks.",
+      "description": "Calls five turns of rain to boost Water moves and weaken Fire moves.",
       "battle": {
         "source_index": 348,
         "name": "SQUALL_LINE",
@@ -2806,7 +2811,7 @@
       "display_name": "Flashback",
       "kind": "regional",
       "category": "status",
-      "description": "A flurry of notes rewinds a vivid memory. Remembering a past victory raises the user’s Special Attack by one stage.",
+      "description": "Recalls a bright memory to raise the user's Sp. Atk by one stage.",
       "battle": {
         "source_index": 349,
         "name": "FLASHBACK",
@@ -2859,10 +2864,10 @@
     },
     {
       "id": "TALUS_TRAP",
-      "display_name": "Talus Trap",
+      "display_name": "Rock Spikes",
       "kind": "regional",
       "category": "status",
-      "description": "Loose stone splinters across the far side of the field. Grounded foes take damage when they switch in.",
+      "description": "Scatters sharp rocks that hurt grounded foes when they switch in.",
       "battle": {
         "source_index": 350,
         "name": "TALUS_TRAP",
@@ -2913,7 +2918,7 @@
       "display_name": "Dusk Chorus",
       "kind": "regional",
       "category": "status",
-      "description": "The evening chorus echoes across the marsh. It guards the user’s side against status ailments for five turns.",
+      "description": "A chorus guards the user's team against new status problems for five turns.",
       "battle": {
         "source_index": 351,
         "name": "DUSK_CHORUS",

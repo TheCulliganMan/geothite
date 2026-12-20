@@ -692,7 +692,7 @@ fn move_menu_entry(
     Ok(compact_scene_label(
         &format!(
             "{marker}{} {}/{} {} P{} A{}",
-            move_data.name.replace('_', " "),
+            move_learning_label(snapshot, &learned.name),
             learned.current_pp,
             crate::core::models::max_move_pp(move_data.pp, learned.pp_ups),
             source_type_display_name(&move_data.move_type)?,

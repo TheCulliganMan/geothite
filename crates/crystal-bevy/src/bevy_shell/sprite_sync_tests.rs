@@ -107,6 +107,7 @@ fn idle_sprite_sync_preserves_change_detection_and_effect_transitions() {
                 above_priority: false,
                 standing: standing.clone(),
                 walking: Some(walking.clone()),
+                alternate_walking: None,
                 strides: None,
                 mirror_walking: true,
                 animated: true,
@@ -222,4 +223,30 @@ fn idle_sprite_sync_preserves_change_detection_and_effect_transitions() {
     let sprite = app.world().get::<Sprite>(object).expect("second footfall");
     assert_eq!(sprite.image, down);
     assert!(!sprite.flip_x);
+
+    // Native creatures use actual second-contact textures. The same texture
+    // selection runs for retained actors as for their initial reconciliation.
+    let second = app.world_mut().resource_mut::<Assets<Image>>().add(Image::default());
+    {
+        let mut frames = app.world_mut()
+            .get_mut::<VisibleObjectSprite>(object)
+            .expect("retained field creature");
+        frames.alternate_walking = Some(second.clone());
+        frames.strides = None;
+    }
+    for (phase, remaining, expected) in [
+        (1, 8, &standing), (1, 4, &walking), (1, 1, &standing),
+        (2, 8, &standing), (2, 4, &second), (2, 0, &standing),
+    ] {
+        {
+            let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+            shell.object_walk_frame_ticks_by_id.insert("SPRITE_SYNC_TEST".into(), remaining);
+            shell.object_walk_total_ticks_by_id.insert("SPRITE_SYNC_TEST".into(), 8);
+            shell.object_walk_phases.insert("SPRITE_SYNC_TEST".into(), phase);
+        }
+        app.update();
+        let sprite = app.world().get::<Sprite>(object).expect("native field gait");
+        assert_eq!(&sprite.image, expected);
+        assert!(!sprite.flip_x);
+    }
 }

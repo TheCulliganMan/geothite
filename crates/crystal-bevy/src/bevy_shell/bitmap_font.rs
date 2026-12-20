@@ -5204,6 +5204,7 @@ fn moving_sprite_art(mut frame: impl FnMut(usize, bool) -> SpriteFrame) -> Sprit
     let mut direction = |index, mirror| OverworldDirectionArt {
         standing: frame(index, mirror),
         walking: Some(frame(index + 3, mirror)),
+        alternate_walking: None,
     };
     SpriteArt {
         down: direction(0, false),
@@ -5224,6 +5225,7 @@ fn static_overworld_direction(
     OverworldDirectionArt {
         standing: create_sprite_frame(source, frame_size, frame_index, palette, mirror_x, images),
         walking: None,
+        alternate_walking: None,
     }
 }
 

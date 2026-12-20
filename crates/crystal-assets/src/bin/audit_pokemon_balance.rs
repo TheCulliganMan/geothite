@@ -72,6 +72,8 @@ struct RetiredFamily {
 
 #[derive(Deserialize)]
 struct Extensions {
+    #[serde(default)]
+    training: Vec<Training>,
     moves: Vec<Extension>,
 }
 
@@ -262,7 +264,9 @@ fn main() -> Result<()> {
         "unknown option"
     );
     let pack = crystal_assets::read_verified_compiled_game_pack(&args[0])?;
-    let data = pack.data();
+    let mut current = pack.data().clone();
+    crystal_assets::lakecountry_lessons::apply(&mut current);
+    let data = &current;
     if args.get(2).is_some_and(|arg| arg == "--mechanics") {
         for mov in data.moves.values().filter(|mov| {
             [
@@ -463,6 +467,11 @@ fn main() -> Result<()> {
             supplement.moves.truncate(30);
             321
         } else {
+            for row in supplement.training {
+                let profile = profiles.get_mut(&row.species_id).context("Lake Country learner")?;
+                profile.level_moves.push((row.level, row.move_id));
+                profile.level_moves.sort_by_key(|row| row.0);
+            }
             351
         };
         ensure!(
@@ -550,6 +559,8 @@ fn main() -> Result<()> {
                 );
             }
             let mut moves = inherited.clone();
+            let species = member.name.to_ascii_uppercase();
+            moves.retain(|id, _| crystal_core::models::move_data::allows_signature(&species, id));
             for (level, name) in &profile.level_moves {
                 // Evolution cannot retroactively learn a level-one reminder move.
                 record_earned(&mut moves, name, *level, arrival, stage == 0);

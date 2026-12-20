@@ -107,6 +107,7 @@ fn restore_visible_cancelled_evolution(
         state.sync_party_from_storage();
         crate::core::systems::battle_rewards::sync_active_combat_player_party_from_storage(state);
     }
+    runtime_shell.shell.reconcile_restored_partner_moves();
     Ok(source_name)
 }
 

@@ -61,6 +61,8 @@ mod gym_walk_wading_art;
 mod incisor_gallery_traces;
 #[path = "tests/keepsakes_phone.rs"]
 mod keepsakes_phone;
+#[path = "tests/talk_receipts.rs"]
+mod talk_receipts;
 #[path = "tests/keepsakes_story.rs"]
 mod keepsakes_story;
 #[path = "tests/keepsakes_tactics.rs"]

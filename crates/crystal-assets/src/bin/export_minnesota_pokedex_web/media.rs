@@ -22,6 +22,7 @@ impl MediaCatalog {
         base: &str,
         cry_base: &str,
         active: &BTreeSet<String>,
+        pack: &crystal_assets::CompiledGamePack,
     ) -> Result<Self> {
         ensure!(
             cry_base.starts_with("/pokedex/")
@@ -47,13 +48,36 @@ impl MediaCatalog {
                 "unsafe thumbnail species token"
             );
             let folder = overworld.join("native/gfx/pokemon").join(&token);
-            let bank = checked_file(&folder, "overworld.2bpp", entry)?;
+            let runtime_path = format!("gfx/pokemon/{token}/overworld.2bpp");
+            let runtime = pack.runtime_files();
+            let accepted;
+            let (bank, standard) = if let Some(installed) = runtime.get(&runtime_path) {
+                (
+                    installed.as_slice(),
+                    format!("{:x}", Sha256::digest(installed))
+                        == approved_hash("overworld.2bpp", entry)?,
+                )
+            } else {
+                // Older packs omit known walkers. Their checked authoring bank
+                // is the same one supplied by the client's generated fallback.
+                accepted = checked_file(&folder, "overworld.2bpp", entry)?;
+                (accepted.as_slice(), true)
+            };
+
             let stem = id.to_ascii_lowercase().replace('_', "-");
             for (suffix, file) in [
                 ("normal", "overworld.gbcpal"),
                 ("shiny", "overworld-shiny.gbcpal"),
             ] {
-                let bytes = checked_file(&folder, file, entry)?;
+                let accepted_palette;
+                let bytes = if runtime.contains_key(&runtime_path) {
+                    runtime.get(&format!("gfx/pokemon/{token}/{file}"))
+                        .with_context(|| format!("installed walking palette {token}/{file}"))?
+                        .as_slice()
+                } else {
+                    accepted_palette = checked_file(&folder, file, entry)?;
+                    accepted_palette.as_slice()
+                };
                 ensure!(bytes.len() == 8, "invalid thumbnail palette {id}");
                 let palette =
                     std::array::from_fn(|i| u16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]));
@@ -61,7 +85,7 @@ impl MediaCatalog {
                     output
                         .join("thumbnails")
                         .join(format!("{stem}-{suffix}.png")),
-                    walking_thumbnail(&bank, palette)?,
+                    walking_thumbnail(&token, bank, palette, suffix == "shiny", standard)?,
                 )?;
             }
             ensure!(
@@ -111,14 +135,18 @@ impl MediaCatalog {
     }
 }
 
-fn checked_file(folder: &Path, name: &str, entry: &Value) -> Result<Vec<u8>> {
-    let bytes = fs::read(folder.join(name))?;
-    let expected = super::array(&entry["runtime_files"])
+fn approved_hash<'a>(name: &str, entry: &'a Value) -> Result<&'a str> {
+    let record = super::array(&entry["runtime_files"])
         .iter()
         .find(|file| super::string(&file["path"]).ends_with(&format!("/{name}")))
         .context("accepted runtime file hash missing")?;
+    Ok(super::string(&record["sha256"]))
+}
+
+fn checked_file(folder: &Path, name: &str, entry: &Value) -> Result<Vec<u8>> {
+    let bytes = fs::read(folder.join(name))?;
     ensure!(
-        format!("{:x}", Sha256::digest(&bytes)) == super::string(&expected["sha256"]),
+        format!("{:x}", Sha256::digest(&bytes)) == approved_hash(name, entry)?,
         "thumbnail source changed since native review: {}",
         folder.join(name).display()
     );
@@ -137,40 +165,39 @@ mod tests {
     #[test]
     fn walking_thumbnail_preserves_native_colors_holes_and_alternating_feet() {
         let mut pixels = vec![0; PIXELS * FRAMES];
-        // An asymmetric footprint distinguishes a real mirrored step from a repeat.
-        for (frame, x, ink) in [(0, 4, 1), (3, 5, 2)] {
+        // An asymmetric footprint catches an accidental mirror on the Web.
+        for frame in 0..FRAMES {
+            let (x, ink) = if frame == 3 { (5, 2) } else { (4, 1) };
             pixels[frame * PIXELS + 8 * 16 + x] = ink;
             pixels[frame * PIXELS + 8 * 16 + 7] = 3;
         }
         let palette = [32767, 31, 992, 0];
         let bank = bitplanes(&pixels, 16, 96);
-        let png = walking_thumbnail(&bank, palette).expect("native walking strip");
+        let png = walking_thumbnail("fixture", &bank, palette, false, false).expect("native walking strip");
         let sheet = MinnesotaSheet::from_png(&png).expect("decode browser image independently");
         assert_eq!((sheet.width, sheet.height), (64, 16));
         for (x, color) in [
             (4, [255, 0, 0]),
             (21, [0, 255, 0]),
             (36, [255, 0, 0]),
-            (58, [0, 255, 0]),
+            (53, [0, 255, 0]),
         ] {
             assert_eq!(sheet.pixel(x, 8), Some(color));
             assert_eq!(sheet.alpha(x, 8), Some(255));
         }
-        for x in [7, 23, 39, 56] {
+        for x in [7, 23, 39, 55] {
             assert_eq!(sheet.pixel(x, 8), Some([0, 0, 0]));
             assert_eq!(sheet.alpha(x, 8), Some(255));
         }
-        for x in [0, 6, 16, 22, 32, 38, 48, 57, 63] {
+        for x in [0, 6, 16, 22, 32, 38, 48, 54, 63] {
             assert_eq!(
                 sheet.alpha(x, 8),
                 Some(0),
                 "preserve empty pixels and holes"
             );
         }
-        assert!(walking_thumbnail(&bank[..383], palette).is_err());
-        pixels[0] = 1;
-        assert!(walking_thumbnail(&bitplanes(&pixels, 16, 96), palette).is_err());
-        assert!(walking_thumbnail(&bank, [32767, 31, 31, 0]).is_err());
-        assert!(walking_thumbnail(&vec![0; 384], palette).is_err());
+        assert!(walking_thumbnail("fixture", &bank[..383], palette, false, false).is_err());
+        assert!(walking_thumbnail("fixture", &bank, [32767, 32768, 31, 0], false, false).is_err());
+        assert!(walking_thumbnail("fixture", &vec![0; 384], palette, false, false).is_err());
     }
 }
