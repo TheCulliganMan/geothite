@@ -281,12 +281,10 @@ fn separate_wardens(pack: &mut CompiledGamePack) -> Result<()> {
             "south warden label already exists: {label}"
         );
     }
-    map.scripts
-        .insert(SOUTH_TEXT.into(), map.scripts["MnWTrailWardenText"].clone());
-    map.scripts.insert(
-        SOUTH_CLEAR_TEXT.into(),
-        map.scripts["MnWTrailWardenClearedText"].clone(),
-    );
+    let greeting = map.scripts["MnWTrailWardenText"].clone();
+    let cleared = map.scripts["MnWTrailWardenClearedText"].clone();
+    map.scripts.insert(SOUTH_TEXT.into(), greeting);
+    map.scripts.insert(SOUTH_CLEAR_TEXT.into(), cleared);
     map.scripts.insert(
         SOUTH_TALK.into(),
         json!([

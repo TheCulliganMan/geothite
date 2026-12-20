@@ -1,5 +1,5 @@
 //! Additive, explicitly placed residents and native once-only city trades.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
@@ -7,7 +7,7 @@ use serde_json::json;
 
 use crate::authored_town_geometry::{kind, reachable};
 use crate::grand_marais_modpack::authoring;
-use crate::{CompiledGamePack, MapModule, NpcTradeRule};
+use crate::{CompiledGamePack, MapModule, MapScripts, NpcTradeRule};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -288,10 +288,7 @@ pub fn build_minnesota_city_life_modpack(
     Ok(pack)
 }
 
-fn append_programs(
-    map: &mut MapModule,
-    scripts: BTreeMap<String, serde_json::Value>,
-) -> Result<()> {
+fn append_programs(map: &mut MapModule, scripts: MapScripts) -> Result<()> {
     map.script_text_bodies
         .extend(crate::parse_script_text_bodies(&map.id, &scripts)?);
     map.script_text_commands
