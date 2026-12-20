@@ -470,6 +470,7 @@
     "MnJosieNelsonVisitText": ["342eccb5e0bd97a4b6841eff7b03fc891d934349da0469551c70ea5c08c66298", [["JOSIE: Nice boot!"], ["See those shells?", "We swam there!"], ["Beat two trainers", "on ROUTE 1."], ["Old wins count!"], ["Then beat me for", "a GYM VOUCHER!"], ["I'm on the bluff.", "Take the steps"], ["by the cave west", "of here."], ["NELSON heals your", "team for free!"]]]
   },
   "MnR02C00R00": {
+    "MN_R02_DRAIN_KEEPERText": ["0b4d69fb8ee34dec59c3499b8167039f2bda38be72c9ab726cfafcfc9a9dff04", [["My rake's stuck in", "the creek!"], ["On foot? Use the", "bridge."], ["Know SURF? Try the", "gaps in the fence"], ["by the crops or", "the tool shed."]]],
     "MN_R02_T01ReturnText": ["6ce92baebb4780c60e29592307460ecd788058c20c9b401dc7af5a5e5f311c96", [["I watched my hand", "and lost the BALL."], ["No wonder I hit", "the barn!"]]],
     "MN_R02_T02AfterVisit0Text": ["104c5e780c639ba322ef01d1d123f2cab7621d3c572d94fd9ddc380854a009ce", [["My brother saved", "our fence post!"], ["It still has my", "name on it."]]],
     "MN_R02_T02ReturnText": ["3164b776e07edfa597fa245657843900acac0e7ff238fed3e650df2ef8008d5f", [["Dad gave me a", "shovel."], ["Guess who gets to", "dig the new hole!"]]],
@@ -479,7 +480,8 @@
     "MN_R02_T03Seen": ["df156b888333e0043bf3ef1c01ba8085cbb75e7343de751345da4d8c15d7921d", [["TAPDUCK, come out", "of the corn!"], ["It's battle time!"]]],
     "MN_R02_T03Won": ["04b8b4b19e3c906c91e3af9a16c6c6d5331fd013a364f4e3ec88d1673eb1d466", [["Oops! I got in", "your way!"]]],
     "MnJosiePrairieAfterText": ["09aa9313a12b8831162315ddc3569a9224dfa2ff3f23c9708fc0bdf67612ffb0", [["JOSIE: You always", "gave me a hint!"], ["All healed up!"], ["One print for you,", "one for the kids."], ["Beat the ST PAUL", "GYM and meet me"], ["at the BRAINERD", "fishing pier!"]]],
-    "MnJosiePrairieSeenText": ["4d03f74f99e1c11b2d7b78b15b3466e99aaddfff3149d40ee3751f2917527612", [["JOSIE: I promised", "the kids a photo"], ["of this bridge."], ["BURROWBILL dug up", "my tripod!"], ["I got the bridge", "from underneath!"], ["See those marks?", "That's how high"], ["the creek used", "to be!"]]]
+    "MnJosiePrairieSeenText": ["4d03f74f99e1c11b2d7b78b15b3466e99aaddfff3149d40ee3751f2917527612", [["JOSIE: I promised", "the kids a photo"], ["of this bridge."], ["BURROWBILL dug up", "my tripod!"], ["I got the bridge", "from underneath!"], ["See those marks?", "That's how high"], ["the creek used", "to be!"]]],
+    "MnR02GardenOfferText": ["ab7c9e3b227c10aa6f4ee23bac11c14eeaf16551b21ffe67d02a81dcf94349e5", [["This BERRY's ripe!"], ["One twist and..."], ["Here! Give it to a", "tired partner."]]]
   },
   "MnR03C00R00": {
     "MN_R03_T02AfterVisit0Text": ["c1dc0a45d013c21ba2ed2b6e3aa46d8a108169f5f982fe34192b7ad8931035fb", [["That brown leaf", "just fed a worm"], ["to another leaf!"], ["Oh! Baby birds!"]]],
@@ -933,7 +935,7 @@
     "MnWGuardianSurveyReturnVisit0Text": ["173d4e26f4aaa68ad7f2f14836fc70138f14c2fff4b55daea579d94b59f9ec8d", [["MOM: Two knocks!", "Just like you used"], ["to do at my door."], ["Can I sit with", "you?"]]],
     "MnWGuardianSurveyReturnVisit0YesText": ["108d932a0bb7007822fb0213464a52f25960c8d4ab18ab0ec948b8392c10d95e", [["MOM pulls up a", "chair beside you."]]],
     "MnWGuardianSurveyReturnVisit1Text": ["43169146b42b632bdbfd872769008149f394a122ff80757660507c1e8957d89a", [["MOM: I heard the", "crew asking about"], ["you on the radio."], ["I'm glad you're", "safe!"]]],
-    "MnWHomeIntroText": ["f596519c4b13ddc9731e7015b385f84bb788f7eb40316627b3e98161a00b87cf", [["MOM: DR TAMARACK", "called."], ["The river fell", "overnight."], ["Some baby POKEMON", "need help!"], ["Head to the FIELD", "STATION by the"], ["river. DR TAMARACK", "has a POKEMON"], ["for you!"]]],
+    "MnWHomeIntroText": ["f596519c4b13ddc9731e7015b385f84bb788f7eb40316627b3e98161a00b87cf", [["MOM: DR TAMARACK", "called."], ["The river fell", "overnight."], ["Some baby POKEMON", "need help!"], ["Go to the FIELD", "STATION by the"], ["river. DR TAMARACK", "has a POKEMON"], ["for you!"], ["Here, let me tie", "that boot."]]],
     "MnWinonaReturnForSupperVisit0Text": ["1f199e472e26309099d68ab8eaac6d175c1d9b0213b842ef6030476aeae160db", [["MOM: JO played the", "tape for us."], ["Now I'm glad to", "have you home!"], ["More bread?"]]],
     "MnWinonaSupperVisit1Text": ["6b1a731cd952adbf8cbdd5c68ea07a790af929e5dd23cc15107c14fe237fc4be", [["MOM: A toast to", "our CHAMPION!"], ["And to KINDLIT!"], ["Those paw prints", "are still there!"]]]
   },
