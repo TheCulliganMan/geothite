@@ -31,9 +31,53 @@ class Memory(ct.Structure):
     ]
 
 
+class CounterItem(ct.Structure):
+    # PDH_FMT_COUNTERVALUE_ITEM_W with the PDH_FMT_LARGE union member.
+    _fields_ = [("name", ct.c_wchar_p), ("status", ct.c_uint32), ("value", ct.c_int64)]
+
+
+class GpuMemory:
+    """Sample per-adapter WDDM process counters. Missing counters stay blank."""
+
+    def __init__(self):
+        self.pdh = ct.WinDLL("pdh")
+        self.query = ct.c_void_p()
+        self.counters = []
+        if self.pdh.PdhOpenQueryW(None, 0, ct.byref(self.query)):
+            return
+        for kind in ("Dedicated", "Shared"):
+            counter = ct.c_void_p()
+            path = rf"\GPU Process Memory(*)\{kind} Usage"
+            if self.pdh.PdhAddEnglishCounterW(self.query, path, 0, ct.byref(counter)):
+                return
+            self.counters.append(counter)
+
+    def read(self, pid):
+        if len(self.counters) != 2 or self.pdh.PdhCollectQueryData(self.query):
+            return None, None
+        return tuple(self.total(counter, f"pid_{pid}_") for counter in self.counters)
+
+    def total(self, counter, prefix):
+        size, count = ct.c_uint32(), ct.c_uint32()
+        args = counter, 0x400, ct.byref(size), ct.byref(count)
+        self.pdh.PdhGetFormattedCounterArrayW(*args, None)
+        if not size.value:
+            return None
+        buffer = ct.create_string_buffer(size.value)
+        if self.pdh.PdhGetFormattedCounterArrayW(*args, buffer):
+            return None
+        items = (CounterItem * count.value).from_buffer(buffer)
+        values = [i.value for i in items if i.status in (0, 1) and i.name.startswith(prefix)]
+        return sum(values) if values else None
+
+    def close(self):
+        if self.query:
+            self.pdh.PdhCloseQuery(self.query)
+
+
 def timing(trace, launch_ns, seconds):
     if not trace.exists():
-        return {"frame_trace": "unavailable"}
+        return {"frame_trace": "unavailable, verify startup independently"}
     frames = []
     stages = []
     images = []
@@ -68,9 +112,12 @@ def timing(trace, launch_ns, seconds):
     intervals.sort()
     if not intervals or changes[-1][0] > (seconds - 5) * 1000:
         raise ValueError("no stable final five-second scene")
+    first_title = next((ms for ms, scene, _ in changes if scene == "title"), None)
     return {
         "stage_edges_ms": stages,
         "scene_changes_ms": changes,
+        "first_update_ms": frames[0][0],
+        "first_title_state_ms": first_title,
         "image_samples_ms_count_cpu_bytes": images,
         "last_5s_intervals": len(intervals),
         "last_5s_frame_ms": {
@@ -78,6 +125,24 @@ def timing(trace, launch_ns, seconds):
             for p in (50, 95, 99)
         },
     }
+
+
+def door_key(pid, down):
+    """Send an isolated arrow message only to this capture's Northstar window."""
+    user = ct.WinDLL("user32", use_last_error=True)
+    user.FindWindowExW.restype = ct.c_void_p
+    window = None
+    while True:
+        window = user.FindWindowExW(None, ct.c_void_p(window), None, "Northstar")
+        if not window:
+            raise RuntimeError("missing fixture window")
+        owner = ct.c_uint32()
+        user.GetWindowThreadProcessId(ct.c_void_p(window), ct.byref(owner))
+        if owner.value == pid:
+            flags = 0x01480001 if down else 0xC1480001
+            if not user.PostMessageW(ct.c_void_p(window), 0x100 if down else 0x101, 0x26, flags):
+                raise ct.WinError(ct.get_last_error())
+            return
 
 
 def sample(command, output, seconds, scratch, warp):
@@ -93,13 +158,17 @@ def sample(command, output, seconds, scratch, warp):
         raise FileExistsError(trace)
     env = dict(os.environ, GEOTHITE_2D_TRACE=str(trace.resolve()), TEMP=scratch, TMP=scratch)
     env.pop("GEOTHITE_2D_FIXTURES", None)
-    env.pop("GEOTHITE_2D_WARP", None)
-    if warp:
-        env["GEOTHITE_2D_WARP"] = "1"
+    env.pop("GEOTHITE_2D_WARP", None)  # The instrumented baseline had an internal driver.
+    door_at = None
+    pressed_at = None
+    released = False
     rows = []
     with output.open("x", newline="") as stream:
         writer = csv.writer(stream)
-        writer.writerow(["elapsed_s", "private_bytes", "private_ws_bytes", "ws_bytes", "cpu_s"])
+        writer.writerow(["elapsed_s", "private_bytes", "private_ws_bytes", "ws_bytes", "cpu_s",
+                         "gpu_dedicated_bytes", "gpu_shared_bytes"])
+        gpu = GpuMemory()
+        next_gpu = 0
         launch_ns = time.time_ns()
         start = time.perf_counter()
         with subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL) as client:
@@ -107,24 +176,39 @@ def sample(command, output, seconds, scratch, warp):
                 while (elapsed := time.perf_counter() - start) < seconds:
                     if client.poll() is not None:
                         raise RuntimeError(f"early exit {client.returncode}")
+                    if warp and door_at is None and trace.exists():
+                        if ",field,MnDuluth," in trace.read_text(encoding="utf-8"):
+                            door_at = elapsed + 1
+                    if door_at is not None and elapsed >= door_at and pressed_at is None:
+                        pressed_at = time.perf_counter() - start
+                        door_key(client.pid, True)
+                    if pressed_at is not None and elapsed >= pressed_at + 0.4 and not released:
+                        door_key(client.pid, False)
+                        released = True
                     if not read(int(client._handle), ct.byref(counters), ct.sizeof(counters)):
                         raise ct.WinError(ct.get_last_error())
                     if not times(int(client._handle), *clocks):
                         raise ct.WinError(ct.get_last_error())
                     cpu = (clocks[2].value + clocks[3].value) / 1e7
-                    row = elapsed, counters.private, counters.private_ws, counters.ws, cpu
+                    usage = (None, None)
+                    if elapsed >= next_gpu:
+                        usage = gpu.read(client.pid)
+                        next_gpu = elapsed + 0.5
+                    row = elapsed, counters.private, counters.private_ws, counters.ws, cpu, *usage
                     rows.append(row)
                     writer.writerow(row)
                     time.sleep(0.02)
             finally:
                 if client.poll() is None:
                     client.terminate()
+                gpu.close()
     if not rows or not rows[-1][2]:
         raise RuntimeError("private working set unavailable, requires EX2 support")
     tail = [row for row in rows if row[0] >= seconds - 5]
     result = {
         "pid": client.pid,
         "samples": len(rows),
+        "door_input_s": pressed_at,
         "cpu_s": rows[-1][4],
         "last_5s_cpu_cores": (tail[-1][4] - tail[0][4]) / (tail[-1][0] - tail[0][0]),
         **timing(trace, launch_ns, seconds),
@@ -132,6 +216,11 @@ def sample(command, output, seconds, scratch, warp):
     for index, name in enumerate(("private", "private_ws", "ws"), 1):
         result[name + "_sampled_peak_mib"] = max(r[index] for r in rows) / 2**20
         result[name + "_last_5s_median_mib"] = statistics.median(r[index] for r in tail) / 2**20
+    for index, name in enumerate(("gpu_dedicated", "gpu_shared"), 5):
+        values = [r[index] for r in rows if r[index] is not None]
+        steady = [r[index] for r in tail if r[index] is not None]
+        result[name + "_sampled_peak_mib"] = max(values) / 2**20 if values else None
+        result[name + "_last_5s_median_mib"] = statistics.median(steady) / 2**20 if steady else None
     return result
 
 
@@ -154,8 +243,10 @@ def main():
             command.extend(["--load-save", slot])
         result = sample(command, args.output, args.seconds, scratch, args.warp)
     changes = result.get("scene_changes_ms", [])
-    if args.warp and not any(row[2] == "MnDuluthHillHouse" for row in changes):
-        raise ValueError(f"expected Duluth Hill House arrival, observed {changes}")
+    if args.warp:
+        if not changes or changes[-1][2] != "MnDuluthHillHouse" or result["door_input_s"] is None:
+            raise ValueError(f"expected Duluth Hill House arrival, observed {changes}")
+        result["door_to_house_ms"] = changes[-1][0] - 1000 * result["door_input_s"]
     # Hash after sampling to avoid warming the filesystem before launch.
     for key in ("exe", "pack", "fixture"):
         path = getattr(args, key)

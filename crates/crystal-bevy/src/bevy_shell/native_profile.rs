@@ -6,12 +6,10 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Instant, SystemTime};
 
 use anyhow::{Context, Result};
-use bevy::app::{App, Last, Update};
+use bevy::app::{App, Last};
 use bevy::asset::Assets;
-use bevy::ecs::schedule::IntoScheduleConfigs;
-use bevy::ecs::system::{Local, Res, ResMut};
+use bevy::ecs::system::{Local, Res};
 use bevy::image::Image;
-use bevy::input::keyboard::KeyCode;
 use crystal_assets::AssetRoot;
 use crystal_core::battle::start::LinkBattleStart;
 use crystal_core::models::Dv;
@@ -59,36 +57,6 @@ pub(super) fn enabled() -> bool {
 pub(super) fn install(app: &mut App) {
     if enabled() {
         app.add_systems(Last, frame);
-        if std::env::var_os("GEOTHITE_2D_WARP").is_some() {
-            app.add_systems(
-                Update,
-                enter_house
-                    .after(super::handheld_input::gather_input)
-                    .before(super::apply_keyboard_input),
-            );
-        }
-    }
-}
-
-fn enter_house(
-    runtime: Res<BevyRuntimeShell>,
-    mut input: ResMut<super::handheld_input::HandheldInput>,
-    mut index: Local<u32>,
-) {
-    *index += 1;
-    if *index == 120 {
-        stage("warp", true);
-    }
-    if (120..180).contains(&*index) {
-        if runtime.shell.current_map_name() == "MnDuluth" {
-            input.keys.press(KeyCode::ArrowUp);
-        } else {
-            stage("warp", false);
-            *index = 180;
-        }
-    }
-    if *index == 180 {
-        input.keys.release(KeyCode::ArrowUp);
     }
 }
 
@@ -101,6 +69,12 @@ pub fn fixtures(root: &AssetRoot, runtime: CrystalRuntime, directory: &Path) -> 
     let city = data.runtime_map_metadata.values()
         .find(|map| map.name == "MnDuluth")
         .context("missing Duluth")?;
+    let house = data.runtime_map_metadata.values()
+        .find(|map| map.name == "MnDuluthHillHouse")
+        .context("missing Duluth Hill House")?;
+    let warp = data.maps[&city.name].events.warps.iter()
+        .find(|warp| warp.target_map_constant == house.constant)
+        .context("missing Duluth Hill House entrance")?;
     let door = special_routines::runtime_spawn_point_from_runtime_tile(
         spawn,
         city.constant.clone(),
@@ -108,7 +82,7 @@ pub fn fixtures(root: &AssetRoot, runtime: CrystalRuntime, directory: &Path) -> 
         city.group_id.try_into()?,
         city.map_id.try_into()?,
         city.group_name.clone(),
-        TilePosition::new(9, 12),
+        TilePosition::new(warp.x.try_into()?, i16::try_from(warp.y)? + 1),
     ).context("invalid Duluth approach")?;
     let (mut state, _) = data.start_overworld_session_from_spawn(&door, &runtime.music_ids())?;
     state.last_spawn_map_constant = Some(data.runtime_spawn_point(spawn)?.map_constant.clone());
@@ -117,6 +91,7 @@ pub fn fixtures(root: &AssetRoot, runtime: CrystalRuntime, directory: &Path) -> 
     let mut shell = RuntimeGameShell::new_game(root.clone(), runtime, spawn)?;
     *shell.session_mut() = session;
     let dvs = Dv::from_non_hp(8, 9, 10, 11);
+    shell.set_trainer_identity("PROFILE", 1)?;
     shell.add_party_pokemon("BIRCHIT", 30, None, None, "PROFILE", 1, dvs)?;
     shell.save(directory.join("warp.crystalsave"))?;
     let enemy = shell.runtime().data().create_pokemon("KINDLIT", 30, dvs)?;
