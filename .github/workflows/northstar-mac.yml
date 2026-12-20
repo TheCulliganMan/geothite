@@ -108,6 +108,43 @@ jobs:
           if [[ -n "$BUILD" ]]; then grep -Fx "Northstar release: $release" installed.log; fi
           if "$app/Contents/MacOS/Northstar" --check-installation --multiplayer-server ws://127.0.0.1:1 --multiplayer-player-id 1 --multiplayer-player-name test; then exit 1; fi
           if [[ -n "$BUILD" ]]; then diff -qr dist/Northstar.app "$app"; fi
+      - name: Launch the installed game in a disposable home
+        if: inputs.upgrade_from == ''
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          export HOME="$RUNNER_TEMP/startup-home" RUST_BACKTRACE=1
+          mkdir -p "$HOME"
+          cat > window.swift <<'SWIFT'
+          import CoreGraphics
+          import Foundation
+          let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+          let pid = Int(CommandLine.arguments[1])!
+          exit(windows.contains {
+              ($0[kCGWindowOwnerPID as String] as? Int) == pid &&
+              ($0[kCGWindowLayer as String] as? Int) == 0
+          } ? 0 : 1)
+          SWIFT
+          swiftc window.swift -o window
+          /Applications/Northstar.app/Contents/MacOS/Northstar > launch.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          error="$HOME/Library/Logs/Geothite/startup-error.log"
+          for i in {1..45}; do
+            sleep 1
+            if [[ -s "$error" ]] || ! kill -0 "$pid" 2>/dev/null; then break; fi
+            if ./window "$pid"; then
+              sleep 8
+              if [[ ! -s "$error" ]] && ./window "$pid"; then
+                echo "Northstar window stayed open on $(uname -m)"
+                exit 0
+              fi
+              break
+            fi
+          done
+          tail -80 launch.log
+          if [[ -s "$error" ]]; then cat "$error"; fi
+          exit 1
       - name: Verify automatic update and relaunch from an older Mac app
         if: inputs.upgrade_from && !inputs.native_run
         env:
