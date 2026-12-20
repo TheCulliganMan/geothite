@@ -361,15 +361,23 @@ fn idle(pose:&mut Pose,mon:&Pokemon,shell:&BevyRuntimeShell,map:&str,ms:u64)->f3
     match tick {3|6|9|12=>hop*0.5,4|5|10|11=>hop,_=>0.0}
 }
 
-// A resident can retain a script cursor between pages. Only let the
+// Signs and residents can retain a script cursor between pages. Only let the
 // interaction in front of the trainer keep its walking partner on screen.
-fn talking_to_resident(shell: &BevyRuntimeShell) -> bool {
+fn reading_or_talking(shell: &BevyRuntimeShell) -> bool {
     use crystal_core::world::session::OverworldInteractionTarget;
 
     let Ok(Some(interaction)) = shell.shell.current_overworld_interaction_checked() else {
         return false;
     };
-    matches!(interaction.target, OverworldInteractionTarget::Object { .. })
+    let ordinary = match interaction.target {
+        OverworldInteractionTarget::Object { .. } => true,
+        OverworldInteractionTarget::Background { event_type } => matches!(
+            event_type.as_str(),
+            "BGEVENT_READ" | "BGEVENT_UP" | "BGEVENT_DOWN" | "BGEVENT_LEFT" | "BGEVENT_RIGHT"
+        ),
+        OverworldInteractionTarget::Collision { .. } => false,
+    };
+    ordinary
         && shell.active_script_cursor.as_ref().is_none_or(|cursor| {
             cursor.origin_map_name == interaction.map_name
                 && cursor.source_script == interaction.script
@@ -460,7 +468,7 @@ impl Scene<'_, '_> {
             || shell.visible_script_movement_scene.is_some()
             || (!arriving && shell.pending_scene_script.is_some())
             || ((dialogue || (!arriving && shell.active_script_cursor.is_some()))
-                && !talking_to_resident(shell))
+                && !reading_or_talking(shell))
             || shell.pending_trainer_sight.is_some()
             || shell.pending_trainer_intro.is_some()
             || shell.visible_fishing_animation.is_some()
