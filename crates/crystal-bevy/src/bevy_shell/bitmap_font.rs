@@ -578,6 +578,7 @@ fn load_tileset_art(
     let renderable_tile_count = source_tile_count.max(palette_map.len()).max(1);
     let mut tile_handles = Vec::with_capacity(renderable_tile_count);
     let mut priority_tile_handles = Vec::with_capacity(renderable_tile_count);
+    let lake_birds = minnesota_field_ink::LakeBirds::default();
     let mut transition_tiles = Vec::with_capacity(renderable_tile_count);
     for tile_index in 0..renderable_tile_count {
         let palette_value = palette_map.get(tile_index).copied().unwrap_or(0);
@@ -618,13 +619,17 @@ fn load_tileset_art(
                 };
             }
         }
-        transition_tiles.push(BattleTransitionTile {
+        let mut tile = BattleTransitionTile {
             priority_from_row: None,
             indices,
             palette: palette
                 .copied()
                 .unwrap_or([[255; 3], [170; 3], [85; 3], [0; 3]]),
-        });
+        };
+        if tileset_id.starts_with("mn_") {
+            lake_birds.paint(asset_root, tileset_id, time_of_day, &mut tile, &mut data);
+        }
+        transition_tiles.push(tile);
         let mut priority_data = data.clone();
         clear_source_tile_palette_zero_alpha(
             &source,

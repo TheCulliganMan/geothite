@@ -15,9 +15,9 @@ impl Intro {
     pub(super) const ALL: [Self; 4] =
         [Self::Moonrise, Self::Faceoff, Self::LiftBridge, Self::Compass];
 
-    pub(super) fn draw(self, canvas: &mut Canvas, t: f32) {
+    pub(super) fn draw(self, canvas: &mut Canvas, t: f32, loobit: Option<&image::RgbaImage>) {
         match self {
-            Self::Moonrise => moonrise::draw(canvas, t),
+            Self::Moonrise => moonrise::draw(canvas, t, loobit),
             Self::Faceoff => faceoff::draw(canvas, t),
             Self::LiftBridge => lift_bridge::draw(canvas, t),
             Self::Compass => racing_stripes(canvas, t),

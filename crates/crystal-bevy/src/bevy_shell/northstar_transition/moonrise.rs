@@ -6,7 +6,7 @@ use super::{duel, landscape};
 pub(super) const WATERLINE: i32 = 16;
 const INK: u32 = 0x080e29;
 
-pub(super) fn draw(canvas: &mut Canvas, t: f32) {
+pub(super) fn draw(canvas: &mut Canvas, t: f32, loobit: Option<&image::RgbaImage>) {
     let cx = canvas.width / 2;
     let lake = canvas.height / 2 + WATERLINE;
     shoreline(canvas, cx, lake, t);
@@ -23,7 +23,9 @@ pub(super) fn draw(canvas: &mut Canvas, t: f32) {
     reflection(canvas, lake, t);
     splash(canvas, cx - 19, lake, v);
     splash(canvas, cx + 19, lake, s);
-    loon(canvas, cx - 55 + (t * 28.0) as i32, lake + 39, t);
+    if let Some(sheet) = loobit {
+        paddle(canvas, sheet, cx - 55 + (t * 28.0) as i32, lake + 39, t);
+    }
 }
 
 // Time zero is water contact. The letters accelerate down from above the
@@ -116,23 +118,23 @@ fn splash(canvas: &mut Canvas, x: i32, y: i32, age: f32) {
     }
 }
 
-fn loon(canvas: &mut Canvas, x: i32, y: i32, t: f32) {
-    let bob = (t * 11.0).sin().round() as i32;
-    canvas.span(x - 23, y + 1, 35, 0x77dcda);
-    canvas.span(x - 29, y + 3, 18, 0x498cb6);
-    for d in 0..6 {
-        canvas.span(x - 14 + 2 * d, y - d, 25 - 3 * d, INK);
+fn paddle(canvas: &mut Canvas, sheet: &image::RgbaImage, x: i32, y: i32, t: f32) {
+    // Match the field swimmers' eastward side frames and submerged feet.
+    let frame = if (t * 8.0) as u32 % 2 == 0 { 2 } else { 5 };
+    let water = y + (t * 11.0).sin().round() as i32;
+    canvas.span(x - 23, water + 1, 35, 0x77dcda);
+    canvas.span(x - 29, water + 3, 18, 0x498cb6);
+    for row in 0..14 {
+        for col in 0..16 {
+            let [r, g, b, alpha] = sheet.get_pixel(15 - col, frame * 16 + row).0;
+            if alpha == 0 {
+                continue;
+            }
+            let ink = u32::from_be_bytes([0, r, g, b]);
+            let left = x - 16 + 2 * col as i32;
+            let top = water - 27 + 2 * row as i32;
+            canvas.span(left, top, 2, ink);
+            canvas.span(left, top + 1, 2, ink);
+        }
     }
-    for dx in [-7, -3, 1] {
-        canvas.span(x + dx, y - 2, 2, 0xcaf5ee);
-        canvas.dot(x + dx + 2, y - 4, 0xcaf5ee);
-    }
-    for dx in 5..=10 {
-        canvas.line(x + dx, y, x + dx + 1, y - 9 + bob, INK);
-    }
-    canvas.disc(x + 9, y - 10 + bob, 4, INK);
-    canvas.span(x + 6, y - 6 + bob, 5, 0xe8fff2);
-    canvas.dot(x + 10, y - 11 + bob, 0xff6349);
-    canvas.line(x + 12, y - 10 + bob, x + 19, y - 11 + bob, INK);
-    canvas.span(x + 11, y - 9 + bob, 5, INK);
 }

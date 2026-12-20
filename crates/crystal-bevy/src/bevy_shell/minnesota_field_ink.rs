@@ -12,6 +12,7 @@ mod fishing;
 mod grove;
 mod harbor;
 mod lake;
+mod lake_birds;
 mod landscape;
 mod motion;
 mod pier;
@@ -29,6 +30,7 @@ use std::borrow::Cow;
 pub(super) use harbor::HarborView;
 pub(super) use bridges::Crossings;
 pub(super) use canopy::Canopy;
+pub(super) use lake_birds::LakeBirds;
 pub(super) use motion::{Motion, animate};
 pub(super) use surface::Surface;
 

@@ -76,6 +76,7 @@ pub(super) fn paint(
     progress: f32,
     reveal: f32,
     still: bool,
+    loobit: Option<&image::RgbaImage>,
 ) -> Vec<u8> {
     let mut canvas = Canvas {
         width,
@@ -93,7 +94,7 @@ pub(super) fn paint(
             },
     );
     if let Style::Duel(intro) = style {
-        intro.draw(&mut canvas, t);
+        intro.draw(&mut canvas, t, loobit);
     } else {
         landscape::draw(&mut canvas, style, center, t);
         north_star(&mut canvas, center, t);
@@ -252,7 +253,7 @@ mod tests {
         for (width, height) in [(160, 144), (256, 144), (144, 312), (344, 144)] {
             for style in styles() {
                 let coverage = |t, reveal| {
-                    paint(width, height, style, t, reveal, false)
+                    paint(width, height, style, t, reveal, false, None)
                         .as_chunks::<4>()
                         .0
                         .iter()
@@ -275,10 +276,10 @@ mod tests {
     #[test]
     fn reduced_motion_only_changes_opacity() {
         for style in styles() {
-            let still = paint(160, 144, style, 0.5, 0.0, true);
-            assert_eq!(still, paint(160, 144, style, 1.0, 0.0, true));
+            let still = paint(160, 144, style, 0.5, 0.0, true, None);
+            assert_eq!(still, paint(160, 144, style, 1.0, 0.0, true, None));
             for (t, reveal) in [(0.15, 0.0), (1.0, 0.5)] {
-                let fade = paint(160, 144, style, t, reveal, true);
+                let fade = paint(160, 144, style, t, reveal, true, None);
                 for (a, b) in still.as_chunks::<4>().0.iter().zip(fade.as_chunks::<4>().0) {
                     assert_eq!(&a[..3], &b[..3]);
                     assert!(b[3] > 0 && b[3] < a[3]);

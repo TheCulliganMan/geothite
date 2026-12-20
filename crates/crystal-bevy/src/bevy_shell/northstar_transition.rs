@@ -43,6 +43,7 @@ pub(super) fn uses_field(shell: &BevyRuntimeShell) -> bool {
 pub(super) struct TrainerIntros {
     last: Option<(u64, Intro)>,
     remaining: Vec<Intro>,
+    loobit: Option<image::RgbaImage>,
 }
 
 impl TrainerIntros {
@@ -119,7 +120,7 @@ pub(super) struct Cel {
 }
 
 impl Cel {
-    fn image(self) -> Image {
+    fn image(self, loobit: Option<&image::RgbaImage>) -> Image {
         let progress = f32::from(self.frame) / f32::from(self.duration);
         let reveal = f32::from(self.reveal) / f32::from(REVEAL_FRAMES);
         let pixels = art::paint(
@@ -129,6 +130,7 @@ impl Cel {
             progress,
             reveal,
             self.still,
+            loobit,
         );
         let mut image = Image::new(
             Extent3d {
@@ -235,13 +237,21 @@ pub(super) fn sync(
         }
         return;
     };
+    // Decode the installed walker once per scene, including across resizes.
+    if next.style == Style::Duel(Intro::Moonrise)
+        && current
+            .as_ref()
+            .is_none_or(|(_, cel, _)| cel.generation != next.generation)
+    {
+        intros.loobit = super::pokemon_overworld_art::walker(&shell.asset_root, "LOOBIT", false);
+    }
     if let Some((_, mut cel, mut sprite)) = current {
         if sprite.custom_size != Some(extent) {
             sprite.custom_size = Some(extent);
         }
         if *cel != next {
             if let Some(mut image) = images.get_mut(&sprite.image) {
-                *image = next.image();
+                *image = next.image(intros.loobit.as_ref());
             }
             *cel = next;
         }
@@ -249,7 +259,7 @@ pub(super) fn sync(
         commands.spawn((
             next,
             Sprite {
-                image: images.add(next.image()),
+                image: images.add(next.image(intros.loobit.as_ref())),
                 custom_size: Some(extent),
                 ..Default::default()
             },
