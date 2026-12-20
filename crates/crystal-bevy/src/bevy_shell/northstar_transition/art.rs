@@ -75,7 +75,6 @@ pub(super) fn paint_gym(
     gym: super::gym_vs::Gym,
     matchup: &super::gym_vs::Matchup,
     entry: u16,
-    reveal: f32,
     still: bool,
 ) -> Vec<u8> {
     let mut canvas = Canvas {
@@ -83,16 +82,7 @@ pub(super) fn paint_gym(
         height,
         pixels: vec![[0; 4]; (width * height) as usize],
     };
-    super::gym_vs::draw(&mut canvas, gym, matchup);
-    if still || entry < super::GYM_ENTRY_FRAMES {
-        let alpha = (f32::from(entry) / f32::from(super::GYM_ENTRY_FRAMES))
-            * if still { 1.0 - reveal } else { 1.0 };
-        for pixel in &mut canvas.pixels {
-            pixel[3] = (255.0 * alpha.clamp(0.0, 1.0)) as u8;
-        }
-    } else if reveal > 0.0 {
-        open(&mut canvas, (width / 2, height / 2), reveal);
-    }
+    super::gym_vs::draw(&mut canvas, gym, matchup, entry, still);
     canvas.pixels.into_flattened()
 }
 
@@ -225,9 +215,7 @@ fn enter(canvas: &mut Canvas, style: Style, t: f32) {
             let distance = match style {
                 Style::Aurora | Style::Beacon => h - y + crest,
                 Style::Geode => h - 2 * dy.abs() + crest,
-                Style::Duel(Intro::Compass) => {
-                    reach - (dx + dy * 2 / 3).abs() + (y / 4 * 13) % 6
-                }
+                Style::Duel(Intro::Compass) => reach - (dx + dy * 2 / 3).abs() + (y / 4 * 13) % 6,
                 Style::Duel(Intro::Faceoff) => x + dy.abs() * 14 / h + (y / 3 * 7) % 4,
                 Style::Duel(Intro::LiftBridge) => h - y - crest,
                 Style::Duel(Intro::Moonrise) => (dy - moonrise::WATERLINE).abs() + crest,

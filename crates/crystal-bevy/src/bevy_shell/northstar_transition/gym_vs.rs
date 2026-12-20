@@ -116,88 +116,175 @@ pub(super) struct Matchup {
     pub(super) leader: Portrait,
 }
 
-const INK: u32 = 0x141b30;
+const INK: u32 = 0x100f21;
 const CREAM: u32 = 0xfff1cd;
-const LEFT: u32 = 0x2e5165;
+const LEFT: u32 = 0x254e65;
 
-pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup) {
+/// Full-speed slides last ten LCD ticks. Still mode goes straight to the final
+/// pose; the battle controller owns the exact cut, not the compositor.
+pub(super) const SETTLED: u16 = 10;
+pub(super) const CUT_AT: u16 = 34;
+
+pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, still: bool) {
     let d = gym.design();
     let center = canvas.width / 2;
     let middle = canvas.height / 2;
-    let half = ((canvas.width - 8) / 2).min(78);
-    let top = middle - 56;
-    let bottom = middle + 55;
-    let portrait_offset = (half * 3 / 5).max(36);
-    let (player_x, leader_x) = (center - portrait_offset, center + portrait_offset);
-    // Center the 160px composition in every viewport; the extra space is just matte.
+    let half = (canvas.width / 2).min(89);
+    let top = middle - 66;
+    let bottom = middle + 65;
+    let offset = (half * 9 / 16).max(38);
+    let f = if still { SETTLED } else { frame.min(SETTLED) };
+    let remaining = i32::from(SETTLED - f);
+    let shove = remaining * remaining * 4 / 5;
+    let (player_x, leader_x) = (center - offset - shove, center + offset + shove);
+    let impact = if still {
+        0
+    } else {
+        match f {
+            6 => 5,
+            7 => 3,
+            8 => 1,
+            _ => 0,
+        }
+    };
     for y in 0..canvas.height {
         canvas.span(0, y, canvas.width, INK);
     }
     for y in top..=bottom {
-        canvas.span(center - half, y, 2 * half, d.dark);
-    }
-    for y in (top + 27)..(bottom - 17) {
-        for x in (center - half + 3)..(center + half - 3) {
+        let sy = y - middle;
+        let split = -sy / 2;
+        for x in center - half..center + half {
             let sx = x - center;
-            let sy = y - middle;
-            let split = -sy / 3;
-            let right = sx >= split;
-            let base = if right { d.middle } else { LEFT };
-            let textured = if right {
-                motif(gym.0, sx, sy)
-            } else {
-                (sx + sy * 2).rem_euclid(14) == 0 && sy.rem_euclid(3) == 0
-            };
-            let ink = if (sx - split).abs() <= 2 {
+            let seam = sx - split;
+            let right = seam >= 0;
+            let ink = if seam.abs() <= 3 + impact {
                 d.light
-            } else if textured {
-                if right { d.dark } else { 0x3a6172 }
+            } else if seam.abs() <= 6 {
+                INK
+            } else if right {
+                if motif(gym.0, sx, sy) {
+                    d.middle
+                } else {
+                    d.dark
+                }
+            } else if (sx * 2 + sy * 3).rem_euclid(39) < 6 {
+                LEFT
             } else {
-                base
+                0x18263e
             };
             canvas.dot(x, y, ink);
         }
     }
-    for y in [top, top + 25, bottom - 16, bottom] {
-        canvas.span(center - half, y, 2 * half, d.light);
+    // Throw a few long shards along the break, never a full-screen flash.
+    if f < SETTLED {
+        let reach = 18 + remaining * 3;
+        for n in 0..6i32 {
+            let sx = center + (n * 23).rem_euclid(47) - 23;
+            let sy = middle + (n * 31).rem_euclid(93) - 46;
+            canvas.line(sx - reach, sy + 9, sx, sy - 4, d.light);
+        }
     }
-    let header = format!("{} GYM", d.city);
-    label(canvas, center - 8, top + 9, &header, 1, CREAM);
-    let bx = center + (header.len() as i32 * 6) / 2 - 3;
-    for y in -1..=20 {
-        for x in -1..=20 {
+    for y in top..top + 20 {
+        canvas.span(center - half, y, 2 * half, INK);
+    }
+    canvas.span(center - half, top + 20, 2 * half, d.light);
+    label(
+        canvas,
+        center + 6,
+        top + 7,
+        &format!("{} GYM", d.city),
+        1,
+        CREAM,
+    );
+    badge(canvas, gym, center + offset, top + 23, 2, Some(d.light));
+    portrait(canvas, &art.player, player_x, bottom - 18, 65, 0x75c2db);
+    portrait(canvas, &art.leader, leader_x, bottom - 18, 74, d.light);
+
+    for dy in -19i32..=19 {
+        // Asymmetric splash rather than a flat mid-screen panel.
+        let lean = -dy / 3;
+        let taper = dy.abs() / 3;
+        let left = center + lean - 24 + taper;
+        let right = center + lean + 24 - taper;
+        canvas.span(left, middle + dy, right - left, d.light);
+        if dy.abs() < 17 {
+            canvas.span(left + 2, middle + dy, right - left - 4, INK);
+        }
+    }
+    let vs_scale = if f < 4 { 2 } else { 3 };
+    let vs_top = middle - vs_scale * 7 / 2;
+    label(canvas, center + 2, vs_top + 2, "VS", vs_scale, d.middle);
+    label(canvas, center, vs_top, "VS", vs_scale, CREAM);
+
+    for y in bottom - 18..=bottom {
+        canvas.span(center - half, y, half, INK);
+        canvas.span(center, y, half, d.dark);
+    }
+    canvas.span(center - half, bottom - 18, 2 * half, d.light);
+    canvas.span(center - half, bottom, 2 * half, d.light);
+    label(canvas, center - offset, bottom - 12, &art.name, 1, CREAM);
+    let scale = if d.name.len() as i32 * 12 <= half - 4 {
+        2
+    } else {
+        1
+    };
+    label(
+        canvas,
+        center + half / 2,
+        bottom - 9 - 3 * scale,
+        d.name,
+        scale,
+        CREAM,
+    );
+    // Keep the minted badge itself in color on the near side of the header;
+    // the much larger ghost above distinguishes the leader side by silhouette.
+    badge(canvas, gym, center - half + 16, top, 1, None);
+}
+
+fn badge(canvas: &mut Canvas, gym: Gym, center: i32, top: i32, scale: i32, tint: Option<u32>) {
+    for y in 0..20 {
+        for x in 0..20 {
             if let Some(ink) = minnesota_badges::challenge_pixel(usize::from(gym.0), x, y) {
-                canvas.dot(bx + x, top + 3 + y, ink);
+                for dy in 0..scale {
+                    canvas.span(
+                        center + (x - 10) * scale,
+                        top + y * scale + dy,
+                        scale,
+                        tint.unwrap_or(ink),
+                    );
+                }
             }
         }
     }
-    portrait(canvas, &art.player, player_x, bottom - 17);
-    portrait(canvas, &art.leader, leader_x, bottom - 17);
-    // The dark seam supports the lettering without covering faces.
-    for dy in -15i32..=15 {
-        let reach = 18 - dy.abs() / 2;
-        canvas.span(
-            center - reach,
-            middle + dy,
-            reach * 2 + 1,
-            if dy.abs() == 15 { d.light } else { INK },
-        );
-    }
-    label(canvas, center, middle - 7, "VS", 2, CREAM);
-    label(canvas, player_x, bottom - 11, &art.name, 1, CREAM);
-    label(canvas, leader_x, bottom - 11, d.name, 1, CREAM);
 }
 
 fn motif(slot: u8, x: i32, y: i32) -> bool {
     match slot {
-        0 => y.rem_euclid(13) == 0 && x.rem_euclid(25) > 5, // pulse trace
-        1 => (y + (x.rem_euclid(19) - 9).abs() / 3).rem_euclid(8) == 0, // quarry strata
-        2 => (x - (y.rem_euclid(16) - 8).abs()).rem_euclid(20) == 0, // current
-        3 => x.rem_euclid(14) <= 1 || (y.rem_euclid(11) == 0 && x.rem_euclid(14) == 4),
-        4 => y.rem_euclid(9) <= 1 && (x + y).rem_euclid(26) > 9, // wind
-        5 => (y + (x.rem_euclid(24) - 12).abs() / 3).rem_euclid(8) == 0, // waves
-        6 => (y + (x.rem_euclid(18) - 9).abs()).rem_euclid(12) == 0, // pines
-        _ => ((x + 2 * y).rem_euclid(22) == 0) || (x - 2 * y).rem_euclid(27) == 0,
+        // ECG: a narrow rising trace, then a large downward pulse and recovery.
+        0 => {
+            let t = (x + 5).rem_euclid(39);
+            let beat = match t {
+                6..=11 => (t - 6) * 2,
+                12..=17 => (16 - t) * 4,
+                18..=23 => (t - 23) * 2,
+                _ => 0,
+            };
+            (y - beat).rem_euclid(31) <= 3
+        }
+        // Prairie strata / terraces.
+        1 => (y + (x.div_euclid(7) % 4) * 3).rem_euclid(19) <= 7,
+        // Charging forks.
+        2 => (x + (y.rem_euclid(29) - 14).abs() * 2).rem_euclid(32) < 8,
+        // Capitol colonnade and roofline.
+        3 => x.rem_euclid(18) <= 4 || y.rem_euclid(31) <= 4,
+        // Long slashed gusts.
+        4 => (y * 3 + x).rem_euclid(37) <= 7 && (x * 2 - y).rem_euclid(57) > 11,
+        // Bands of wakes spreading in opposite directions.
+        5 => (y + (x.rem_euclid(38) - 19).abs() / 2).rem_euclid(17) <= 6,
+        // Full pine chevrons rather than crosshatch.
+        6 => (y + (x.rem_euclid(30) - 15).abs() * 2).rem_euclid(27) <= 8,
+        // Interlocking ice faces.
+        _ => (x + 2 * y).rem_euclid(35) <= 3 || (x - 2 * y).rem_euclid(43) <= 5,
     }
 }
 
@@ -227,22 +314,28 @@ fn label(canvas: &mut Canvas, center: i32, y: i32, value: &str, scale: i32, ink:
     }
 }
 
-fn portrait(canvas: &mut Canvas, source: &Portrait, cx: i32, bottom: i32) {
-    let height = source.height.min(55);
+fn portrait(canvas: &mut Canvas, source: &Portrait, cx: i32, bottom: i32, height: i32, edge: u32) {
     let width = (source.width * height / source.height).max(1);
     let left = cx - width / 2;
     let top = bottom - height;
-    for y in 0..height {
-        for x in 0..width {
-            let pos = ((y * source.height / height * source.width + x * source.width / width) * 4)
-                as usize;
-            if source.rgba[pos + 3] >= 128 {
-                let rgb = &source.rgba[pos..pos + 3];
-                canvas.dot(
-                    left + x,
-                    top + y,
-                    u32::from_be_bytes([0, rgb[0], rgb[1], rgb[2]]),
-                );
+    let sample = |x: i32, y: i32| -> Option<u32> {
+        if x < 0 || x >= width || y < 0 || y >= height {
+            return None;
+        }
+        let pos =
+            ((y * source.height / height * source.width + x * source.width / width) * 4) as usize;
+        let rgb = &source.rgba[pos..pos + 4];
+        (rgb[3] >= 128).then(|| u32::from_be_bytes([0, rgb[0], rgb[1], rgb[2]]))
+    };
+    for y in -1..=height {
+        for x in -1..=width {
+            if let Some(ink) = sample(x, y) {
+                canvas.dot(left + x, top + y, ink);
+            } else if [(-1, 0), (1, 0), (0, -1), (0, 1)]
+                .iter()
+                .any(|(dx, dy)| sample(x + dx, y + dy).is_some())
+            {
+                canvas.dot(left + x, top + y, edge);
             }
         }
     }
@@ -250,20 +343,20 @@ fn portrait(canvas: &mut Canvas, source: &Portrait, cx: i32, bottom: i32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{DESIGNS, Gym, Matchup, Portrait};
-    use crate::bevy_shell::northstar_transition::{GYM_ENTRY_FRAMES, art};
+    use super::{CUT_AT, DESIGNS, Gym, Matchup, Portrait, SETTLED};
+    use crate::bevy_shell::northstar_transition::art;
 
     #[test]
     fn only_the_eight_matching_gym_challenges_get_cards() {
-        let neutral_portrait = || Portrait {
+        let portrait = || Portrait {
             width: 1,
             height: 1,
             rgba: vec![0; 4],
         };
         let matchup = Matchup {
             name: "PLAYER".into(),
-            player: neutral_portrait(),
-            leader: neutral_portrait(),
+            player: portrait(),
+            leader: portrait(),
         };
         for (i, design) in DESIGNS.iter().enumerate() {
             let gym = Gym::for_battle(design.battle, design.map).unwrap();
@@ -275,16 +368,15 @@ mod tests {
                 None
             );
             for (w, h) in [(160, 144), (144, 312), (256, 144)] {
-                for (still, reveal, expected_alpha) in [
-                    (false, 0.0, 255),
-                    (false, 1.0, 0),
-                    (true, 0.5, 127),
-                    (true, 1.0, 0),
-                ] {
-                    let pixels =
-                        art::paint_gym(w, h, gym, &matchup, GYM_ENTRY_FRAMES, reveal, still);
-                    assert!(pixels.chunks_exact(4).all(|p| p[3] == expected_alpha));
-                }
+                let normal = |frame| art::paint_gym(w, h, gym, &matchup, frame, false);
+                let still = |frame| art::paint_gym(w, h, gym, &matchup, frame, true);
+                assert_ne!(normal(0), normal(6));
+                let settled = normal(SETTLED);
+                assert_eq!(normal(CUT_AT - 1), settled);
+                assert_eq!(still(0), settled);
+                assert_eq!(still(6), settled);
+                assert_eq!(still(CUT_AT - 1), settled);
+                assert!(settled.chunks_exact(4).all(|p| p[3] == 255));
             }
         }
     }
