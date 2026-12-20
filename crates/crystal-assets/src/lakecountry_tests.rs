@@ -107,6 +107,7 @@ fn lakecountry_lessons_reminder_trainers_and_effects() -> Result<()> {
         assert_eq!(mon.moves.last().map(|m| &m.name), Some(&row.move_id));
         assert!(!data.learnsets[name].iter().any(|m| m.1 == "CURD_CRUNCH"));
     }
+    check_legacy_curds(data)?;
     let state = GameState::reset_wram_for_new_game();
     assert_eq!(data.move_names[327], "Curd Squeak");
     assert_eq!(data.move_names[340], "Line Snare");
@@ -156,6 +157,56 @@ fn lakecountry_lessons_reminder_trainers_and_effects() -> Result<()> {
         );
         check_effect(data, &lesson).with_context(|| format!("checking {id}"))?;
     }
+    Ok(())
+}
+
+fn check_legacy_curds(data: &GameDataSet) -> Result<()> {
+    use crate::lakecountry_lessons::restore_owned_moves;
+    use crystal_core::state::PendingMoveLearn;
+
+    let mut state = GameState::reset_wram_for_new_game();
+    let original = data.create_pokemon("CURDLET", 15, Dv::default())?;
+    assert!(state.storage.party.add_pokemon(original.clone()));
+    for row in catalog()?.training {
+        let mut mon = data.create_pokemon(&row.learner.runtime_name, row.learner.level, Dv::default())?;
+        let slot = mon.moves.last_mut().context("missing lesson")?;
+        slot.name = "CURD_CRUNCH".into();
+        slot.pp_ups = 1;
+        slot.current_pp = 30;
+        assert!(state.storage.party.add_pokemon(mon));
+    }
+    state.sync_party_from_storage();
+    let mut duplicate = data.create_pokemon("PIPBOOM", 11, Dv::default())?;
+    duplicate.moves[0].name = "CURD_CRUNCH".into();
+    duplicate.moves[0].current_pp = 0;
+    assert!(state.storage.pc_boxes[0].add_pokemon(duplicate));
+    state.pending_move_learn = Some(PendingMoveLearn {
+        party_index: 0,
+        species_id: "CURDLET".into(),
+        level: 15,
+        learned_move: LearnedMove { name: "POUND".into(), current_pp: 1, pp_ups: 0 },
+        defer_level_evolution: false,
+    });
+    let before = state.clone();
+    assert!(!restore_owned_moves(data, &mut state));
+    assert_eq!(state, before);
+    state.pending_move_learn = None;
+    assert!(restore_owned_moves(data, &mut state));
+    assert_eq!(state.storage.party.pokemon[0].as_ref(), Some(&original));
+    for (index, row) in catalog()?.training.iter().enumerate() {
+        let partner = state.storage.party.pokemon[index + 1].as_ref().context("missing partner")?;
+        let previous = before.storage.party.pokemon[index + 1].as_ref().context("old partner")?;
+        let (last, rest) = partner.moves.split_last().context("lost moves")?;
+        assert_eq!(rest, &previous.moves[..previous.moves.len() - 1]);
+        assert_eq!(last.name, row.move_id);
+        assert_eq!(last.pp_ups, 1);
+        assert_eq!(last.current_pp, 30.min(crystal_core::models::max_move_pp(data.moves[&row.move_id].pp, 1)));
+    }
+    let boxed = state.storage.pc_boxes[0].pokemon[0].as_ref().context("lost boxed partner")?;
+    assert_eq!(boxed.moves[0].current_pp, 0);
+    assert_eq!(boxed.moves.iter().filter(|m| m.name == "FURY_ATTACK").count(), 1);
+    assert!(!boxed.moves.iter().any(|m| m.name == "CURD_CRUNCH"));
+    assert!(!restore_owned_moves(data, &mut state));
     Ok(())
 }
 

@@ -86,6 +86,7 @@ impl GameDataSet {
         compute_checksum: bool,
     ) -> Result<RuntimeMutationOutcome> {
         self.require_safari_input_ownership(state, &command)?;
+        let held_slots = crate::lakecountry_lessons::slots_in_use(state);
         let result = match command {
             RuntimeMutationCommand::Safari(command) => RuntimeMutationResult::SafariUpdated(
                 self.apply_safari_command(state, session, command, music_ids)?,
@@ -4488,6 +4489,10 @@ impl GameDataSet {
                 )
             }
         };
+        // Resolve deferred legacy lessons once, before hashing the transition.
+        if held_slots && !crate::lakecountry_lessons::slots_in_use(state) {
+            crate::lakecountry_lessons::restore_owned_moves(self, state);
+        }
         session.set_time(state.time.registers.hours, state.time.time_of_day);
         session.sync_event_flag_memory(&state.flags);
         let result_tag = result.result_tag();

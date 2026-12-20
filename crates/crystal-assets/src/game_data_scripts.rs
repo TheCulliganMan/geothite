@@ -265,6 +265,9 @@ impl GameDataSet {
         if next.current_day_care().egg != egg_before {
             self.normalize_day_care_egg_species(&mut next)?;
         }
+        if result.egg_hatched {
+            crate::lakecountry_lessons::restore_owned_moves(self, &mut next);
+        }
         *state = next;
         Ok(result)
     }

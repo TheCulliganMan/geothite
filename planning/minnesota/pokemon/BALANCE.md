@@ -90,10 +90,13 @@ Curd Squeak is exclusive to Curdlet. Pipboom learns Fury Attack at 11, Nibbin le
 On evolution, Squeakurd takes its latest unused earlier attack, falling back to
 an unused support lesson if necessary. The slot keeps its PP Ups and remaining
 PP up to the new maximum. Cancelling restores the original Curdlet.
-Existing saves keep learned slots, including earlier off-spec copies. This
-preserves battle state, pending offers and checksums. Once forgotten, an
-off-spec copy cannot be recovered at the Move Reminder. A transformed copy
-of Curdlet uses its battle form temporarily without learning the move.
+Continue and import correct old copies on Minnesota partners in memory after
+validation. Party, PC and nursery residents keep their slot order and PP Ups.
+Remaining PP is capped at the new maximum. If the replacement is known, the
+latest unused legal attack takes precedence over support moves. If all legal
+choices are known, only the obsolete slot closes. Battles, pending choices
+and links wait until their slots are released. Eggs wait for the hatch record.
+Transform copies Curdlet temporarily without learning the move.
 
 ## Lakelight signatures
 

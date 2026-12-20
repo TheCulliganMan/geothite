@@ -4517,9 +4517,16 @@ impl CrystalRuntime {
         let save =
             read_save_game_for_modpack(path, &self.modpack, &self.pack_identity.content_hash)
                 .context("read Crystal runtime save for compiled modpack identity")?;
-        let mut state = save.into_state();
-        self.validate_save_state_for_runtime_pack(&state)?;
+        let mut state = self.restore_validated_partners(save.into_state())?;
         crystal_core::systems::script_flags::reconcile_saved_badge_flags(&mut state);
+        Ok(state)
+    }
+
+    pub(crate) fn restore_validated_partners(&self, mut state: GameState) -> Result<GameState> {
+        self.validate_save_state_for_runtime_pack(&state)?;
+        if crystal_assets::lakecountry_lessons::restore_owned_moves(self.data(), &mut state) {
+            self.validate_save_state_for_runtime_pack(&state)?;
+        }
         Ok(state)
     }
 
