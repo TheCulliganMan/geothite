@@ -264,12 +264,7 @@ fn accept(c: &mut VisibleShellController, stop: usize, counter: &str, ace: &str)
     assert!(matches!(&battle.kind, RuntimeBattleKind::Trainer {
         trainer_class, trainer_id, trainer_name, ..
     } if trainer_class == "MN_TRAIL_PHOTOGRAPHER" && trainer_id == &id && trainer_name == "JOSIE"));
-    let companions = c.snapshot().expect("player team").party.slots.len() > 1;
-    let expected = if stop == 2 && companions {
-        3
-    } else {
-        stop.min(6)
-    };
+    let expected = if stop <= 3 { 2 } else { stop.min(6) };
     assert_eq!(battle.enemy_party.len(), expected);
     assert_eq!(battle.enemy_party.last().expect("ace").species.id, ace);
     assert_eq!(event(c, STOPS[stop].done), completed);
@@ -324,9 +319,9 @@ fn bluff_whiteout_keeps_the_route_wins_and_leaves_the_test_unfinished() {
 
 #[test]
 #[ignore = "requires the external friend edition in CRYSTAL_WINONA_TEST_PACK"]
-fn later_stops_respect_local_milestones_and_bring_the_evolved_partner() {
+fn later_stops_respect_local_milestones_and_evolution_timing() {
     for (stop, ace) in [
-        (3, "PORTABEAU"),
+        (3, "BIRCHIT"),
         (4, "PORTABEAU"),
         (5, "VOYAGEAR"),
         (6, "VOYAGEAR"),

@@ -1,4 +1,4 @@
-//! First lessons between Winona and the far side of Rochester.
+//! Campaign pacing from Winona through the first League challenge.
 //!
 //! The campaign pack also supplies the competitive planner. These opponents
 //! teach one mechanic at a time before trainers start predicting replies.
@@ -7,7 +7,7 @@ use crystal_core::models::{Party, Trainer};
 
 use crate::GameDataSet;
 
-pub(crate) struct OpeningBattle {
+pub(crate) struct CampaignBattle {
     floor: u8,
     ceiling: u8,
     lead: u8,
@@ -42,7 +42,43 @@ impl GameDataSet {
         })
     }
 
-    pub(crate) fn opening_battle(&self, id: &str) -> Option<OpeningBattle> {
+    // Only the opening stretch uses practice AI. Keep the full planner,
+    // including switches and trainer bags, for later milestones.
+    pub(crate) fn campaign_battle(&self, id: &str) -> Option<CampaignBattle> {
+        if !self.competitive_battles || self.minnesota_trainer_scaling || self.trainer_rematches {
+            return None;
+        }
+        // Tapacitor and Silohawk already sit at their evolution thresholds.
+        // Ease the approach and offset larger teams at later stops.
+        let level = match id {
+            "MN_GYM_3_TRAINER_1" => 16,
+            "MN_GYM_3_TRAINER_2" => 17,
+            "MN_REED_RELAY" => 20,
+            "MN_GYM_4" | "MN_GYM_4_WORKSHOP" => 24,
+            "MN_REED_STPAUL" => 25,
+            "MN_GYM_6" => 33,
+            "MN_GYM_7" => 39,
+            "MN_REED_MINE" => 39,
+            "MN_GYM_8" => 43,
+            "MN_REED_BOUNDARY" => 45,
+            "MN_LEAGUE_1" => 46,
+            "MN_LEAGUE_2" => 47,
+            "MN_LEAGUE_3" => 48,
+            "MN_HALDEN_FIRST" => 49,
+            "MN_CHAMPION" => 50,
+            _ if id.starts_with("MN_JOSIE_LAKE_") => 24,
+            _ if id.starts_with("MN_JOSIE_HARBOR_") => 36,
+            _ if id.starts_with("MN_JOSIE_LEAGUE_") => 43,
+            _ => return self.opening_battle(id),
+        };
+        Some(CampaignBattle {
+            floor: level,
+            ceiling: level,
+            lead: 0,
+        })
+    }
+
+    pub(crate) fn opening_battle(&self, id: &str) -> Option<CampaignBattle> {
         // The optional collection-scaling mod has its own level and evolution
         // contract. Neither it nor a rematch should become a practice fight.
         if !self.competitive_battles || self.minnesota_trainer_scaling || self.trainer_rematches {
@@ -57,10 +93,15 @@ impl GameDataSet {
             "MN_GYM_1_TRAINER_2" => (5, 7, 0),
             "MN_GYM_1" => (6, 10, 1),
             "MN_R02_T01" | "MN_R02_T02" | "MN_R02_T03" => (6, 9, 1),
+            _ if id.starts_with("MN_JOSIE_PRAIRIE_") => (5, 7, 0),
+            "MN_GYM_2_TRAINER_1" => (8, 11, 0),
+            "MN_GYM_2_TRAINER_2" => (9, 12, 0),
+            "MN_GYM_2" => (10, 14, 1),
+            "MN_R03_T01" | "MN_R03_T02" | "MN_R03_T03" | "MN_R03_T04" => (10, 12, 1),
             _ if id.starts_with("MN_JOSIE_FARM_") => (5, 7, 0),
             _ => return None,
         };
-        Some(OpeningBattle {
+        Some(CampaignBattle {
             floor,
             ceiling,
             lead,
@@ -68,7 +109,7 @@ impl GameDataSet {
     }
 }
 
-impl OpeningBattle {
+impl CampaignBattle {
     pub(crate) fn ace(&self, party: &Party) -> u8 {
         party
             .pokemon
@@ -87,7 +128,7 @@ impl OpeningBattle {
     pub(crate) fn prepare(&self, data: &GameDataSet, trainer: &mut Trainer, ace: u8) -> Result<()> {
         anyhow::ensure!(
             (self.floor..=self.ceiling).contains(&ace),
-            "invalid opening battle level"
+            "invalid campaign battle level"
         );
         let original = trainer
             .party
@@ -100,8 +141,25 @@ impl OpeningBattle {
             return Ok(());
         }
         let id = trainer.trainer_id.as_str();
+        // The bridge follows Varel immediately. Keep the original pair
+        // and their basic attacks until the player can evolve at level 16.
+        if let Some(choice) = id.strip_prefix("MN_JOSIE_PRAIRIE_") {
+            let farm = data
+                .trainers
+                .get(&format!("MN_JOSIE_FARM_{choice}"))
+                .context("missing bluff team")?;
+            trainer.party.clone_from(&farm.party);
+            anyhow::ensure!(trainer.party.len() == 2, "invalid bluff team");
+            trainer.party[0].level = ace - 2;
+            trainer.party[0].moves.retain(|m| m.name != "QUICK_ATTACK");
+            trainer.party[1].level = ace;
+            return Ok(());
+        }
         for slot in &mut trainer.party {
             slot.level = slot.level.saturating_sub(reduction).max(2);
+            if id == "MN_GYM_7" && slot.species == "ZIZALITH" {
+                slot.level = slot.level.max(38);
+            }
             if id == "MN_R01_T02" && slot.species == "DEWDANT" {
                 // Its only starting attack poisons a new trainer far from
                 // the clinic. Teach its next, low-power native attack early.

@@ -3382,7 +3382,7 @@ impl GameDataSet {
         if self.uses_scaled_trainer(&request.source_script, &request.trainer_id)
             || request.trainer_id == crate::ryans_challenge::TRAINER
             || request.trainer_id.starts_with("MN_JOSIE_")
-            || self.opening_battle(&request.trainer_id).is_some()
+            || self.campaign_battle(&request.trainer_id).is_some()
         {
             if !request.event_flag.is_empty()
                 && state.flags.is_event_flag_set(&request.event_flag)?

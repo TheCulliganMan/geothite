@@ -3493,7 +3493,7 @@ impl GameDataSet {
                 .max()
                 .context("empty saved rematch team")?;
             Cow::Owned(self.rematch_trainer_at_ace(trainer, ace)?)
-        } else if let Some(lesson) = self.opening_battle(&trainer.trainer_id) {
+        } else if let Some(lesson) = self.campaign_battle(&trainer.trainer_id) {
             let ace = enemy_party.iter().map(|p| p.level).max().context("empty saved team")?;
             // Battles saved before the patch retain their complete authored
             // party. Do not change a pending opponent or re-roll the team.

@@ -16,9 +16,15 @@ impl GameDataSet {
     pub(crate) fn adapt_friend_team(&self, trainer: &mut Trainer, party: &Party) -> Result<()> {
         let team = &mut trainer.party;
         let (ace, others) = team.split_last_mut().context("missing Josie's starter")?;
-        // The field lesson sticks to the original pair. Reconstruct the
-        // previous level 8 team with its counters when loading older saves.
-        if trainer.trainer_id.starts_with("MN_JOSIE_FARM_") && ace.level < 8 {
+        // Adjusted campaign teams have a distinct recorded ace. Keep their
+        // travelling partners fixed even if a weak catch adds a weakness.
+        // Authored saves, postgame and collection scaling still use counters.
+        if self.campaign_battle(&trainer.trainer_id).is_some()
+            && self
+                .trainers
+                .get(&trainer.trainer_id)
+                .is_some_and(|original| original.party.last().is_some_and(|p| ace.level < p.level))
+        {
             return Ok(());
         }
         ensure_starter_attack(self, ace)?;

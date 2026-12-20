@@ -103,7 +103,8 @@ fn opening_battles_scale_at_five_and_resume_prior_teams() -> Result<()> {
             .is_err()
         );
     }
-    assert!(data.opening_battle("MN_GYM_2").is_none());
+    assert!(data.opening_battle("MN_GYM_2").is_some());
+    assert!(data.opening_battle("MN_GYM_3").is_none());
     assert!(data.opening_battle("MN_REED_BOUNDARY").is_none());
     check_move_choices(data)?;
     Ok(())
@@ -146,5 +147,74 @@ fn check_move_choices(data: &GameDataSet) -> Result<()> {
     }
     combat.enemy.moves[0].current_pp = 0;
     assert_eq!(data.practice_move(&combat, &mut Draw(0)).slot, 1);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires MN_FRIEND_PACK with the Headwaters campaign"]
+fn campaign_teams_resume_both_recorded_curves() -> Result<()> {
+    let path = std::env::var_os("MN_FRIEND_PACK").context("external campaign pack")?;
+    let pack = crate::read_verified_compiled_game_pack(path)?;
+    let data = pack.data();
+    let mut state = GameState::reset_wram_for_new_game();
+    for (id, species, level, ace) in [
+        ("MN_JOSIE_PRAIRIE_BIRCHIT", "KINDLIT", 9, 7),
+        ("MN_JOSIE_PRAIRIE_KINDLIT", "POUCHID", 7, 7),
+        ("MN_JOSIE_PRAIRIE_POUCHID", "BIRCHIT", 5, 5),
+        ("MN_GYM_2", "KINDLIT", 11, 12),
+        ("MN_GYM_4_WORKSHOP", "RIMEPELT", 23, 24),
+        ("MN_JOSIE_LAKE_BIRCHIT", "RIMEPELT", 24, 24),
+        ("MN_JOSIE_HARBOR_BIRCHIT", "BOREALYNX", 38, 36),
+        ("MN_JOSIE_LEAGUE_BIRCHIT", "BOREALYNX", 43, 43),
+        ("MN_HALDEN_FIRST", "BOREALYNX", 48, 49),
+        ("MN_CHAMPION", "BOREALYNX", 49, 50),
+    ] {
+        let trainer = data.trainers.get(id).context("campaign trainer")?;
+        let mut solo = None;
+        for extra in [false, true] {
+            state.storage.party.pokemon[0] =
+                Some(data.create_pokemon(species, level, Dv::default())?);
+            state.storage.party.pokemon[1] = extra
+                .then(|| data.create_pokemon("NIBBIN", 3, Dv::default()))
+                .transpose()?;
+            state.sync_party_from_storage();
+            let request = TrainerBattleRequest::new(&trainer.trainer_class, id, "");
+            let TrainerBattleStartStatus::Started(battle) =
+                data.trainer_battle_start(&state, request)?
+            else {
+                anyhow::bail!("unexpected defeat flag for {id}");
+            };
+            let team = battle.enemy_party;
+            assert_eq!(team.iter().map(|p| p.level).max(), Some(ace), "{id}");
+            if let Some(starter) = id.strip_prefix("MN_JOSIE_PRAIRIE_") {
+                assert_eq!(team.len(), 2);
+                assert_eq!(team[0].species.id, "TAPDUCK");
+                assert_eq!(team[1].species.id, starter);
+            }
+            if let Some(first) = &solo {
+                assert_eq!(first, &team, "weak catch changed {id}");
+            }
+
+            let party = &mut state.storage.party;
+            let mut previous = trainer.clone();
+            if id.starts_with("MN_JOSIE_") {
+                data.adapt_friend_team(&mut previous, party)?;
+            }
+            let prior = materialize_trainer_party(
+                &previous,
+                &data.pokemon,
+                &data.learnsets,
+                &data.moves,
+                &data.growth_rates,
+            )?;
+            party.pokemon[0].as_mut().context("starter")?.level += 1;
+            for saved in [&team, &prior] {
+                data.validate_saved_trainer_enemy_party_for_player(
+                    trainer, saved, &saved[0], "", party,
+                )?;
+            }
+            solo = Some(team);
+        }
+    }
     Ok(())
 }
