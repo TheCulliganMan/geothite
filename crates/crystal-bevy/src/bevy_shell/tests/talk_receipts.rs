@@ -29,13 +29,6 @@ fn revised_talk_in_current_pack() {
             "MnR02GardenOfferText",
             "garden.png",
         ),
-        (
-            (33, 25),
-            Direction::Up,
-            "EVENT_MN_JOSIE_BLUFF_WON",
-            "MnJosiePrairieWaitText",
-            "josie.png",
-        ),
     ] {
         let mut c = fixture_at_tile(&root, &r, "MnR02C00R00", at);
         let (s, w) = c.shell.shell.session_mut().state_and_overworld_mut();
@@ -46,10 +39,38 @@ fn revised_talk_in_current_pack() {
         press(&mut c, GameButton::A);
         page(&mut c, label);
         c = capture(c, dir.as_deref(), name);
-        if name == "amy.png" || name == "josie.png" {
+        if name == "amy.png" {
             press(&mut c, GameButton::A);
             c.wait_frames(128).unwrap();
             let _ = capture(c, dir.as_deref(), &format!("next-{name}"));
+        }
+    }
+    // Walk through the station door with the opening at home complete.
+    let mut c = fixture_at_tile(&root, &r, "MnWinona", (18, 20));
+    c.shell
+        .shell
+        .session_mut()
+        .state_mut()
+        .flags
+        .set_event_flag("EVENT_MN_HOME_INTRO", true)
+        .unwrap();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    for _ in 0..16 {
+        if c.snapshot().unwrap().overworld.map_name == "MnWinonaFieldStation" {
+            break;
+        }
+        press(&mut c, GameButton::Up);
+    }
+    c.wait_frames(256).unwrap();
+    page(&mut c, "MnOverhaulTamarackIntroText");
+    for i in 0..5 {
+        if i > 0 {
+            press(&mut c, GameButton::A);
+            c.wait_frames(128).unwrap();
+        }
+        if i == 4 {
+            let _ = capture(c, dir.as_deref(), "tamarack.png");
+            break;
         }
     }
     let changes: BTreeMap<String, BTreeMap<String, (String, Vec<Vec<String>>)>> =
