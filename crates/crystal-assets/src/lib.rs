@@ -594,6 +594,7 @@ mod wild_challenge;
 pub use wild_challenge::{
     WILD_CHALLENGE_MANIFEST_ID, WildChallengeRules, build_wild_challenge_modpack,
 };
+mod gym_specialties;
 mod journey_teams;
 mod opening_battles;
 pub use opening_battles::OpeningLevels;
