@@ -125,6 +125,45 @@ establish display FPS or input-to-photon latency.
    pixel lengths now cost 190 MiB dedicated and 105 MiB shared in battle.
    Duluth fell from 449 / 177 to 190 / 104 MiB. Title stayed near 190 / 105.
 3. The decoded dataset, map snapshots, static catalogs and driver allocations
-   remain substantial. The next useful measurement is allocation stacks
-   during CBOR decoding and catalog creation. Windows figures exceed the
-   256 MiB stretch target. No ARM64 or physical Pi result is implied.
+   remain substantial. Windows figures exceed the 256 MiB stretch target.
+   No ARM64 or physical Pi result is implied.
+
+## Second pass, revision a687fe5e
+
+A one-off Rust allocation probe counted live requested bytes in the verified
+Headwaters pack after dropping the archive. Dropping each field separately
+attributed 98.74 MiB to the global source script index and 92.48 MiB to
+per-map scripts out of 314.10 MiB total. The probe found 20,561 matching
+label/body pairs. Allocator overhead and retained pages are excluded.
+
+Standalone 2D removes exact duplicates from the source index after identity
+verification and regional patches. The compiled maps remain authoritative.
+It also trims excess capacity in MIDI strings and requests wgpu's
+`MemoryUsage` allocation strategy. On this DX12 version that reduces
+minimum device and host block sizes from 128/64 to 8/4 MiB. Compaction
+took about 55 ms. It does not shrink the initial CBOR decode peak.
+
+The same pack, saved fixtures, profiling flags and audio fallback were used
+as above. The table compares 986966fd with a687fe5e in MiB. GPU columns
+show final five-second medians.
+
+| Scene | Private working set peak / steady | Private commit peak / steady | Dedicated / shared GPU |
+|---|---:|---:|---:|
+| Title | 598 / 591 → 483 / 474 | 809 / 804 → 602 / 591 | 192 / 110 → 87 / 50 |
+| Duluth | 670 / 646 → 573 / 547 | 911 / 889 → 741 / 718 | 190 / 104 → 117 / 65 |
+| Battle | 654 / 619 → 549 / 510 | 879 / 834 → 701 / 648 | 190 / 105 → 117 / 56 |
+
+| Scene | First Bevy update (s) | p50 / p95 / p99 (ms) |
+|---|---:|---:|
+| Title | 2.35 | 0.724 / 0.915 / 1.110 |
+| Duluth | 4.85 | 0.706 / 0.787 / 0.869 |
+| Battle | 1.93 | 0.814 / 1.473 / 4.301 |
+
+The first Duluth launch spent 2.75 s before pack decoding. Repeating it
+gave 1.95 s to first update and 558 / 526 MiB peak / steady private working
+set. The house window PNG matched the original byte for byte. Title state
+appeared at 36.85 s. Battle repeated at 557 / 510 MiB with intervals of
+0.725 / 1.269 / 3.749 ms. The previous build repeated at 651 / 618 MiB
+and 0.720 / 1.229 / 1.954 ms. The memory reduction held across repeats.
+Battle p99 increased in both comparisons. This pass does not establish
+a general speedup or a reduction in CPU load.
