@@ -68,13 +68,14 @@ pub(super) fn draw(c: &mut Canvas, gym: Gym, frame: u16) {
                 ((1, 19), (10, 0)),
                 ((10, 0), (80, 0)),
             ] {
-                for u in a.0..b.0 {
-                    if u > f * 6 - 80 {
-                        break;
-                    }
-                    let v = y + a.1 + (b.1 - a.1) * (u - a.0) / (b.0 - a.0);
-                    c.disc(x + u, v, 2, INK);
-                    c.disc(x + u, v, 1, lit);
+                let u = b.0.min(f * 6 - 80);
+                if u < a.0 {
+                    break;
+                }
+                let v = y + a.1 + (b.1 - a.1) * (u - a.0) / (b.0 - a.0);
+                for offset in [-1, 1, 0] {
+                    let ink = if offset == 0 { WHITE } else { lit };
+                    c.line(x + a.0 + offset, y + a.1, x + u + offset, v, ink);
                 }
             }
             if f >= 16 {

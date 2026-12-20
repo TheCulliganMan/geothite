@@ -45,6 +45,7 @@ pub(super) fn draw(c: &mut Canvas, style: Style, t: f32) {
                     for side in [-1, 1] {
                         for j in 1..10 {
                             let tip = by + j * flap / 9 - j * (9 - j) / 6;
+                            c.dot(bx + side * j, tip - 1, 0xbe89e4);
                             c.line(
                                 bx + side * j,
                                 tip,
