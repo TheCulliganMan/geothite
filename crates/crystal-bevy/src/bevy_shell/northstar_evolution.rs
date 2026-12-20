@@ -10,7 +10,6 @@ pub(super) struct Scene {
     in_battle: bool,
     source: String,
     target: String,
-    name: String,
     shiny: bool,
     reduced_motion: bool,
     previous_music: Option<String>,
@@ -78,7 +77,6 @@ pub(super) fn begin(shell: &mut BevyRuntimeShell, in_battle: bool) -> Result<boo
         in_battle,
         source: source.species.id.clone(),
         target: target.clone(),
-        name: source.nickname.clone(),
         shiny: visible_pokemon_is_shiny(source),
         reduced_motion: northstar_opening::prefers_reduced_motion(),
         previous_music: shell.active_music.clone(),
@@ -367,40 +365,30 @@ pub(super) fn render(
         FieldCommandMarker,
     ));
     spawn_scene_dialog_text_box(commands, art, &shell.asset_root, images, 7.2);
-    let (x, y) =
-        battle_hud_tile_origin(FIELD_TEXT_BOX_TEXT_LEFT_TILE, FIELD_TEXT_BOX_TEXT_TOP_TILE);
-    let heading = if scene.frame >= REVEAL {
-        "Evolution complete!".to_owned()
-    } else {
-        format!("Go, {}!", scene.name)
-    };
-    spawn_scene_dialog_bitmap_text(
-        commands,
-        art,
-        &shell.asset_root,
-        images,
-        &heading,
-        x,
-        y,
-        7.4,
-    );
-    if scene.frame < REVEAL {
+    for (row, text) in evolution_copy(scene.frame >= REVEAL)
+        .into_iter()
+        .enumerate()
+    {
+        if text.is_empty() {
+            continue;
+        }
         let (x, y) = battle_hud_tile_origin(
             FIELD_TEXT_BOX_TEXT_LEFT_TILE,
-            FIELD_TEXT_BOX_TEXT_TOP_TILE + FIELD_TEXT_BOX_ROW_SPACING_TILES,
+            FIELD_TEXT_BOX_TEXT_TOP_TILE + row as f32 * FIELD_TEXT_BOX_ROW_SPACING_TILES,
         );
-        spawn_scene_dialog_bitmap_text(
-            commands,
-            art,
-            &shell.asset_root,
-            images,
-            "Press B to stop",
-            x,
-            y,
-            7.4,
-        );
+        spawn_scene_dialog_bitmap_text(commands, art, &shell.asset_root, images, text, x, y, 7.4);
     }
     Ok(())
+}
+
+// An evolution scene never reads the retained battle/field dialogue queue.
+// The second row remains dedicated to the cancel affordance until reveal.
+fn evolution_copy(revealed: bool) -> [&'static str; 2] {
+    if revealed {
+        ["Complete!", ""]
+    } else {
+        ["Evolution", "Press B to stop"]
+    }
 }
 
 fn rectangle(commands: &mut Commands, x: f32, y: f32, w: f32, h: f32, rgb: [u8; 3], z: f32) {
@@ -416,13 +404,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn modal_copy_is_independent_and_fits_the_lcd() {
+        assert_eq!(evolution_copy(false), ["Evolution", "Press B to stop"]);
+        assert_eq!(evolution_copy(true), ["Complete!", ""]);
+        let inner_cells = FIELD_TEXT_BOX_WIDTH_TILES as usize - 2;
+        for line in evolution_copy(false)
+            .into_iter()
+            .chain(evolution_copy(true))
+        {
+            assert!(line.chars().count() <= inner_cells);
+        }
+    }
+
+    #[test]
     fn phase_boundaries_show_original_both_silhouettes_and_reveal() {
         let mut scene = Scene {
             frame: 0,
             in_battle: true,
             source: "BIRCHIT".into(),
             target: "PORTABEAU".into(),
-            name: "Pierre".into(),
             shiny: false,
             reduced_motion: false,
             previous_music: None,
