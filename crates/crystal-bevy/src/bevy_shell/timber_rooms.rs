@@ -203,6 +203,27 @@ pub(super) fn prepare(
     cache: &mut RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) -> Result<()> {
+    // Parse the shared room drawings while the player is outside. Resolution
+    // still uses the same LazyLock if the player arrives before the worker.
+    #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+    {
+        static PRELOAD: std::sync::Once = std::sync::Once::new();
+        if !PRELOAD.is_completed()
+            && sources.iter().any(|source| {
+                let map = source.map;
+                map.map_name.starts_with("Mn")
+                    && !map.events.warps.is_empty()
+                    && map.attributes.environment.as_deref().is_some_and(|env| {
+                        env.eq_ignore_ascii_case("town") || env.eq_ignore_ascii_case("route")
+                    })
+            })
+            && let Some(pool) = bevy::tasks::AsyncComputeTaskPool::try_get()
+        {
+            PRELOAD.call_once(|| {
+                pool.spawn(async { timber_interiors::preload_drawings() }).detach();
+            });
+        }
+    }
     for source in sources {
         let map = source.map;
         if !map.map_name.starts_with("Mn")

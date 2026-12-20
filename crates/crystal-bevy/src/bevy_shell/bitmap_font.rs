@@ -605,30 +605,13 @@ fn load_tileset_art(
         );
         let palette = resolved_palette.as_ref();
         let mut data = vec![0_u8; SOURCE_TILE_SIZE * SOURCE_TILE_SIZE * 4];
-        copy_source_tile_rgba(
+        let indices = copy_source_tile_rgba(
             &source,
             width as usize,
             source_tile_index,
             palette,
             &mut data,
         );
-        // Keep the original two-bit indices: reconstructing them from RGB
-        // loses information whenever two palette entries share a colour.
-        let mut indices = [0; 64];
-        let columns = width as usize / SOURCE_TILE_SIZE;
-        for y in 0..8 {
-            for x in 0..8 {
-                let pixel = source.get_pixel(
-                    ((source_tile_index % columns) * 8 + x) as u32,
-                    ((source_tile_index / columns) * 8 + y) as u32,
-                );
-                indices[y * 8 + x] = if pixel[3] == 0 {
-                    0
-                } else {
-                    palette_index_from_gray(pixel[0]) as u8
-                };
-            }
-        }
         let mut tile = BattleTransitionTile {
             priority_from_row: None,
             indices,
@@ -640,39 +623,40 @@ fn load_tileset_art(
             lake_birds.paint(asset_root, tileset_id, time_of_day, &mut tile, &mut data);
         }
         transition_tiles.push(tile);
-        let mut priority_data = data.clone();
-        clear_source_tile_palette_zero_alpha(
-            &source,
-            width as usize,
-            source_tile_index,
-            &mut priority_data,
-        );
-        let mut image = Image::new(
-            Extent3d {
-                width: SOURCE_TILE_SIZE as u32,
-                height: SOURCE_TILE_SIZE as u32,
-                depth_or_array_layers: 1,
-            },
-            TextureDimension::D2,
-            data,
-            TextureFormat::Rgba8UnormSrgb,
-            if tile_index == 5 { RenderAssetUsages::default() } else { source_tile_usage() },
-        );
-        image.sampler = ImageSampler::nearest();
-        tile_handles.push(images.add(image));
-        let mut priority_image = Image::new(
-            Extent3d {
-                width: SOURCE_TILE_SIZE as u32,
-                height: SOURCE_TILE_SIZE as u32,
-                depth_or_array_layers: 1,
-            },
-            TextureDimension::D2,
-            priority_data,
-            TextureFormat::Rgba8UnormSrgb,
-            source_tile_usage(),
-        );
-        priority_image.sampler = ImageSampler::nearest();
-        priority_tile_handles.push(images.add(priority_image));
+        // Use the original indices for priority, even if lake birds changed
+        // the transition drawing. Without colour zero both layers are identical.
+        let priority_data = indices.contains(&0).then(|| {
+            let mut masked = data.clone();
+            clear_source_tile_palette_zero_alpha(&indices, &mut masked);
+            masked
+        });
+        let mut add_tile = |pixels, usage| {
+            let mut image = Image::new(
+                Extent3d {
+                    width: SOURCE_TILE_SIZE as u32,
+                    height: SOURCE_TILE_SIZE as u32,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                pixels,
+                TextureFormat::Rgba8UnormSrgb,
+                usage,
+            );
+            image.sampler = ImageSampler::nearest();
+            images.add(image)
+        };
+        let usage = if tile_index == 5 {
+            RenderAssetUsages::default()
+        } else {
+            source_tile_usage()
+        };
+        let base = add_tile(data, usage);
+        let priority = match priority_data {
+            Some(masked) => add_tile(masked, source_tile_usage()),
+            None => base.clone(),
+        };
+        tile_handles.push(base);
+        priority_tile_handles.push(priority);
     }
     let mut animated_tiles = load_common_tileset_animations(
         asset_root,
@@ -1240,25 +1224,29 @@ fn copy_source_tile_rgba(
     tile_index: usize,
     palette: Option<&Palette>,
     target: &mut [u8],
-) {
+) -> [u8; 64] {
+    // Retain the original indices for transitions and priority. Distinct
+    // source inks can resolve to identical RGB values.
+    let mut indices = [0; 64];
     let tiles_per_row = (source_width / SOURCE_TILE_SIZE).max(1);
     let source_x = (tile_index % tiles_per_row) * SOURCE_TILE_SIZE;
     let source_y = (tile_index / tiles_per_row) * SOURCE_TILE_SIZE;
     for row in 0..SOURCE_TILE_SIZE {
         for col in 0..SOURCE_TILE_SIZE {
             let source_pixel = source.get_pixel((source_x + col) as u32, (source_y + row) as u32);
-            let offset = (row * SOURCE_TILE_SIZE + col) * 4;
-            let alpha = source_pixel[3];
+            let i = row * SOURCE_TILE_SIZE + col;
+            let offset = i * 4;
+            let palette_index = if source_pixel[3] == 0 {
+                0
+            } else {
+                palette_index_from_gray(source_pixel[0])
+            };
+            indices[i] = palette_index as u8;
             if let Some(palette) = palette {
                 // Exported PNG alpha represents Game Boy colour zero. BG
                 // pixels are never transparent on hardware, so the base map
                 // layer must paint palette[0]; only the separately composed
                 // priority/OBJ layer clears colour zero below.
-                let palette_index = if alpha == 0 {
-                    0
-                } else {
-                    palette_index_from_gray(source_pixel[0])
-                };
                 let [red, green, blue] = palette[palette_index];
                 target[offset] = red;
                 target[offset + 1] = green;
@@ -1277,23 +1265,13 @@ fn copy_source_tile_rgba(
             }
         }
     }
+    indices
 }
 
-fn clear_source_tile_palette_zero_alpha(
-    source: &image::RgbaImage,
-    source_width: usize,
-    tile_index: usize,
-    target: &mut [u8],
-) {
-    let tiles_per_row = (source_width / SOURCE_TILE_SIZE).max(1);
-    let source_x = (tile_index % tiles_per_row) * SOURCE_TILE_SIZE;
-    let source_y = (tile_index / tiles_per_row) * SOURCE_TILE_SIZE;
-    for row in 0..SOURCE_TILE_SIZE {
-        for col in 0..SOURCE_TILE_SIZE {
-            let source_pixel = source.get_pixel((source_x + col) as u32, (source_y + row) as u32);
-            if source_pixel[3] == 0 || palette_index_from_gray(source_pixel[0]) == 0 {
-                target[(row * SOURCE_TILE_SIZE + col) * 4 + 3] = 0;
-            }
+fn clear_source_tile_palette_zero_alpha(indices: &[u8; 64], target: &mut [u8]) {
+    for (pixel, &index) in target.chunks_exact_mut(4).zip(indices) {
+        if index == 0 {
+            pixel[3] = 0;
         }
     }
 }

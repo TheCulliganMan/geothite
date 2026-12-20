@@ -1632,7 +1632,7 @@ fn transparent_tileset_color_zero_is_opaque_on_base_and_clear_on_priority() {
         [170, 187, 204],
     ];
     let mut base = vec![0_u8; SOURCE_TILE_SIZE * SOURCE_TILE_SIZE * 4];
-    copy_source_tile_rgba(&source, SOURCE_TILE_SIZE, 0, Some(&palette), &mut base);
+    let indices = copy_source_tile_rgba(&source, SOURCE_TILE_SIZE, 0, Some(&palette), &mut base);
     assert!(
         base.chunks_exact(4).all(|pixel| pixel == [17, 34, 51, 255]),
         "exported alpha-zero BG pixels are hardware color zero, not holes to ClearColor"
@@ -1648,7 +1648,7 @@ fn transparent_tileset_color_zero_is_opaque_on_base_and_clear_on_priority() {
     );
 
     let mut priority = base.clone();
-    clear_source_tile_palette_zero_alpha(&source, SOURCE_TILE_SIZE, 0, &mut priority);
+    clear_source_tile_palette_zero_alpha(&indices, &mut priority);
     assert!(
         priority.chunks_exact(4).all(|pixel| pixel[3] == 0),
         "the separately composed priority layer must still clear color-zero pixels"

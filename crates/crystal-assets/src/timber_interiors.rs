@@ -239,6 +239,12 @@ impl Collection {
     }
 }
 
+/// Initialize the shared room catalog ahead of a doorway transition.
+/// Any load failure remains cached and is reported by [`resolve`].
+pub fn preload_drawings() {
+    let _ = drawings();
+}
+
 pub(crate) fn drawings() -> Result<&'static Collection> {
     static ART: LazyLock<Result<Collection>> = LazyLock::new(Collection::load);
     ART.as_ref().map_err(|error| anyhow::anyhow!("{error:#}"))
