@@ -1,10 +1,12 @@
 {
   "MnBemidji": {
     "MN_BEMIDJI_LAKE_WALKERText": ["e0f05892105ee8796c7c6ec2e9d15c5718b17acace8b925e2f9333666b8116c5", [["The lake's so low", "my partner ran"], ["past the dock and", "stayed dry!"]]],
+    "MnBemidjiNotebookMatchText": ["7f17103301d59bd227fb6bf9688bdf4fc8550900cd72d8f84dc1f285b2427461", [["You lay your copy", "on HALE's reports."], ["The ink blots line", "up on both pages!"], ["The ink is darker", "on your tracing."]]],
     "MnCanoeLensText": ["4e4a0dae35aa30f7fd964dd29ebc165e86a3e1c90342561dbf98d3f845eba7f5", [["I was six when Dad", "took me out."], ["At nine I steered", "us home!"], ["Dad only pretended", "to be lost."], ["Take my spare", "SCOPE LENS!"], ["Have a partner", "hold it for more"], ["critical hits."], ["Dad left a note", "on both rocks."], ["Look under each", "canoe's bow!"]]],
     "MnSurveyCompareText": ["bda1f1706a7429d739006f0b1eb8b008db6326e0711a355c754df126f98f3813", [["How can you tell", "it's a copy?"]]],
     "MnSurveyEllisText": ["fcf4ab6598ef6f4109109d28aa7e8f362768c281de09caa01fc3f3025808e1b9", [["OFFICER: We need", "a pump witness."], ["ELLIS called from", "RAIL DISPATCH in"], ["MINNEAPOLIS."], ["Go check on him.", "I'll hold this."]]],
     "MnSurveyHelpText": ["7954304229953bfa9e84f6554a5414e8dd1e779cc3d2e2e860a521022588a109", [["OFFICER: Fold the", "pages at the SIX."], ["See how both ink", "blots line up?"], ["One report was", "copied!"], ["Under that loop,", "there's a SEVEN!"]]],
+    "MnSurveyInkText": ["723ba2c1b9e8024be2363169744b07d86ed37f08eeff7b4469deae0502182207", [["You line up the", "two reports."], ["OFFICER: Even the", "ink blots match!"], ["HALE made a copy!"]]],
     "MnSurveySevenText": ["ed702fc94c4920e5e0a8e631df32d7f8150501fca611ae602200459f50932edc", [["You trace a SEVEN.", "The officer checks"], ["it against the", "page. It fits!"]]]
   },
   "MnBemidjiGym": {
@@ -316,16 +318,28 @@
     "MN_SMALL_INTERIOR_LEECH_DIARY_READERVisit1Text": ["523b7922063cb57a5d7005e22636ddfee4e70cd6644448f4c7f12a12640b6a17", [["Dad got two drops", "of lake water on"], ["the rope!"], ["He made me hold", "out my hand."]]]
   },
   "MnMankato": {
-    "MnCaseyRaceEndText": ["8b50eb1252ca7424fcd71c3ebdd652c0ad83a4098332a68da3bf7aae4607addb", [["CASEY: GREYTAG ran", "back for me!"], ["He always does", "when I come in"], ["last."], ["After BADGE four,", "meet us on the"], ["fishing pier in", "BRAINERD!"]]]
+    "MN_MK_GARDENERJourneyAftermathText": ["9a01cd34735ce6482666ac94ec064f14b8e226b409c60c1d3f27325c576cf042", [["I can put my pots", "back outside!"], ["The notebook's", "still on the left."]]],
+    "MN_MK_GARDENERText": ["7d712d719581223da54a132548688d9ff73b1dc48d70918dbebfb51a8edd0d59", [["See that notebook", "on the left?"], ["Those 6s used to", "be 7s!"]]],
+    "MnCaseyRaceEndText": ["8b50eb1252ca7424fcd71c3ebdd652c0ad83a4098332a68da3bf7aae4607addb", [["CASEY: GREYTAG ran", "back for me!"], ["He always does", "when I come in"], ["last."], ["After BADGE four,", "meet us on the"], ["fishing pier in", "BRAINERD!"]]],
+    "MnMKNotebookAfterText": ["9eddfe69e51dafeb11857f7b47cae9d2478e17b354442b644cfde3c0ccc53605", [["Your tracing fits!"], ["Both ink blots", "curl to the left."]]],
+    "MnMKNotebookText": ["efb17956ea4d0d65fbe7a8faf7abe36b74d0a5661b08f43c5bd8cd8bbc2c13e1", [["LAKE LEVELS", "Both lakes read 6."], ["Someone wrote a 6", "over each 7!"], ["Both ink blots", "curl to the left."], ["You trace the page", "on scrap paper."]]],
+    "MnPrairieWaitText": ["c551eb9acd10a86901fd22037eae937dccaaea93dc0a570edb54a18782aaa0d5", [["KIT left a note."], ["Stop the pumps in", "BOUNDARY WATERS."], ["Then come back to", "plant the flowers."]]],
+    "MnWayGardenCoachText": ["bb04e7bdc1f016c31a5eea8ebc8d75521976d156e278b740cb74b962d889db8a", [["TORVEN's GYM is", "up the hill!"], ["Check the notebook", "east of the lab."]]]
   },
   "MnMankatoGym": {
     "MN_GYM_2_TRAINER_1AfterVisit0Text": ["05eff83577654693facc2e9738bcd02040e9bbad4416ef11f7cff4b98d11d2a5", [["CALDREN: Look at", "the dirt under"], ["SODCALF's hoof!"], ["It's moving!"]]],
     "MN_GYM_2_TRAINER_2LostText": ["bec6624d1736f8b7a2b9e317171bc864c730519e8afcbdf2b46f35c58f319f72", [["JOREL: That's", "MUDNIP's victory"], ["knock!"], ["He'll keep it up", "till supper!"]]],
+    "MnMankatoGymLeaderAfterText": ["9f24e8c865dd6cc2f3d48ddfd1648ac0fd1220bd10ede3a40340773393ee26be", [["TORVEN: I dug up a", "MUDNIP!"], ["It was stuck under", "a broken tile."], ["Going north to", "MINNEAPOLIS?"], ["Check the river", "for me!"]]],
     "MnMankatoGymLeaderLostText": ["e9da642283f1c25dec4be0962ddb801c72a3b98c19c93bd61ea5aaa66226be00", [["TORVEN: Switch to", "a flier as soon as"], ["MUDNIP digs!"]]],
     "MnMankatoGymLeaderSeenText": ["ec59dbc7acf19061248dd09a071d7e23bd4399a9e1cb4bcf930363c5a03ebb24", [["TORVEN: See those", "ripples in the"], ["rock?"], ["An old river made", "those."], ["The ones moving?", "That's MUDNIP!"]]],
     "MnMankatoGymLeaderWonText": ["fc4a2a53f8e98c133bc1115622381f97b4edecb79e3705406facb485aa49129c", [["TORVEN: Ha!"], ["I'm keeping that", "boot print!"]]],
     "MnMankatoGymRematchAfterVisit0Text": ["43930eb85f5be62b280a45c54248fab51691b4465dad209e9bc5d19548837066", [["TORVEN: All eight!"], ["See the dirt on", "your boots?"], ["BEMIDJI, right?"]]],
+    "MnMankatoGymRematchBeforeChampionVisit0Text": ["9b702de389fe61e027ac26acaf90aa69489e6840e6c126a0f925634f2e7431da", [["TORVEN: Hear that", "bird in the corn?"], ["I can't see it", "anywhere!"]]],
     "MnMankatoGymRematchWonText": ["1d1074f64d462a645363175f5e8ead1b9caff79806faad88e0b3fd73852916a9", [["TORVEN: You shook", "a tooth loose!"], ["A fossil tooth!"]]]
+  },
+  "MnMankatoPrairieLab": {
+    "MnPrairieReadyText": ["e33c839132f41b6b2dfa38cb990274c0c389bd0453df7bd289d3c1ffc2dd8400", [["KIT: Let's plant!"], ["The two pots are", "southeast of here."], ["Check the trays if", "you need a hint."]]],
+    "MnPrairieReturnText": ["16d3f68c814764a7b1c6c914c70cec3388e8c9cc7ad1f40529e3da296491a3d2", [["KIT: The soil's", "too dry."], ["Stop the pumps in", "BOUNDARY WATERS."], ["Then head back to", "the garden."], ["Check the pots", "southeast of here."]]]
   },
   "MnMinneapolis": {
     "MN_EXTRA_MPLS_CYCLE_03ReturnText": ["babe8f6304765b7cfca1c9c22c6544013aa19fbba6530d74ca26b69a41576cf5", [["My kid put ICE OUT", "on my back too!"], ["You can read it", "as I ride away!"]]],
