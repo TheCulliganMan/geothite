@@ -87,7 +87,17 @@ fn main() -> Result<()> {
     let talk = root.join("planning/minnesota/talk.json");
     println!("cargo:rerun-if-changed={}", talk.display());
     type Edits = BTreeMap<String, (String, Vec<pages::AuthoredDialoguePage>)>;
-    let rooms: BTreeMap<String, Edits> = serde_json::from_slice(&fs::read(talk)?)?;
+    let mut rooms: BTreeMap<String, Edits> = serde_json::from_slice(&fs::read(talk)?)?;
+    let dispatch: BTreeMap<String, Edits> =
+        serde_json::from_value(story["dispatch_dialogue"].clone())?;
+    for (map, edits) in dispatch {
+        for (label, edit) in edits {
+            ensure!(
+                rooms.entry(map.clone()).or_default().insert(label, edit).is_none(),
+                "duplicate dispatch dialogue in {map}"
+            );
+        }
+    }
     let mut compiled = BTreeMap::new();
     for (map, changes) in rooms {
         let mut scripts = BTreeMap::new();

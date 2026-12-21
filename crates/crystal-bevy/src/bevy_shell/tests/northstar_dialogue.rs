@@ -128,7 +128,9 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
         Value::Null
     };
     let revised = edits.as_object().and_then(|rooms| {
-        rooms.values().find_map(|room| room.get(label)?.get(1)?.as_array())
+        rooms.values()
+            .chain(story["dispatch_dialogue"].as_object()?.values())
+            .find_map(|room| room.get(label)?.get(1)?.as_array())
     });
     let reviewed = revised
         .or(starters)

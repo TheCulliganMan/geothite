@@ -390,9 +390,7 @@
     "MnFlowEllisAtDeskText": ["26c3cfefd87092a14f49d5f60c029c2bcddc5bf4b5baf3f72d8fef88115d1128", [["ELLIS: This ring", "split and flooded"], ["MINA's mine!"], ["LODE's shipping", "a pump with the"], ["same flaw."], ["Here's a sketch", "of its DEEP BORE"], ["stamp."], ["Take ROUTE 4 east", "to ST PAUL."], ["Show the courier", "at UNION DEPOT."], ["Then talk to MINA", "just west of him."], ["I'm going home", "to JO."]]],
     "MnMPCellReleaseText": ["d0da1c0d458df1cfe92ca2f0c2528d0b987e3b2cf51dd9da644ba7ad55a11c4e", [["ELLIS: VOSS made", "me stand whenever"], ["JO called."], ["Let me sit down.", "I'll draw you the"], ["pump stamp."]]],
     "MnMPICELostText": ["1932cbebc1e9f77083b1d0c251a7ec6c954238701134b7d5922df10b3259c12e", [["VOSS: Tell JO that", "ELLIS refused to"], ["see her!"]]],
-    "MnMPICEWonText": ["c3288e5f601a594b8c5a6a53c2358ac7df3e6f8fdbc11c1579f9c386fd1083e3", [["VOSS: You beat me."], ["ELLIS is still", "locked up!"]]],
-    "MnNICECopyFlavorText": ["bcb6f4155eb9e98289f6e68d3dff209b40db473a4301ed28379b7853ade212a4", [["A ring left a", "clean circle in"], ["the dust."], ["The date stamp's", "still wet."]]],
-    "MnNICEEllisCallText": ["36c3262c6c7c653ed02558af3ab8c61f91ce25d671b8d57540d6b66070f5fcc7", [["ELLIS: I wired", "this place!"], ["Beat VOSS and take", "the northwest"], ["stairs to CARGO."], ["Cut the southeast", "breaker."], ["The stairs in the", "northeast lead to"], ["OPERATIONS."], ["Ask IRA about", "the CARD KEY."], ["Beat REED on", "the relay floor."], ["Turn off CELL LOCK", "in the northeast"], ["corner."], ["Come back and lift", "the latch on the"], ["west of my cell!"]]]
+    "MnNICECopyFlavorText": ["bcb6f4155eb9e98289f6e68d3dff209b40db473a4301ed28379b7853ade212a4", [["A ring left a", "clean circle in"], ["the dust."], ["The date stamp's", "still wet."]]]
   },
   "MnMinneapolisDispatcherHouse": {
     "MN_MP_DISPATCHER_PARTNERAfterText": ["22d8ce6f6793ba013a116465b32fba6361520d88917e4d0791ed7199415fbb55", [["JO: ELLIS came", "home in his shirt."], ["The man at the", "desk had his coat!"]]],
