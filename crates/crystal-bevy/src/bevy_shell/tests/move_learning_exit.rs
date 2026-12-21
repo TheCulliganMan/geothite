@@ -486,11 +486,11 @@ fn inez_turn() -> Result<VisibleShellController> {
         if species == "PINIT" {
             mon.experience =
                 calculate_experience(runtime.growth_rates(), &mon.species.growth_rate, 13)? - 1;
-            mon.moves = ["TACKLE", "LEER", "GROWL", "QUICK_ATTACK"]
+            mon.moves = ["TACKLE", "GROWTH", "ABSORB", "EMBER"]
                 .map(learned)
                 .to_vec();
         } else {
-            mon.moves = vec![learned("QUICK_ATTACK")];
+            mon.moves = vec![learned("AQUA_JET"), learned("BITE")];
         }
         assert!(state.storage.party.add_pokemon(mon));
     }
