@@ -3172,7 +3172,7 @@ fn use_selected_party_item_on(
         northstar_field_audio::play(runtime_shell, "SFX_FULL_HEAL")?;
         format!("{pokemon_name} was revived!")
     } else if used.item_effect.hp_after > used.item_effect.hp_before {
-        northstar_field_audio::play(runtime_shell, "SFX_POTION")?;
+        northstar_field_audio::play_item_recovery(runtime_shell, &snapshot, &item_id)?;
         if snapshot
             .items
             .iter()
@@ -3199,7 +3199,7 @@ fn use_selected_party_item_on(
         .iter()
         .any(|change| change.pp_after > change.pp_before)
     {
-        northstar_field_audio::play(runtime_shell, "SFX_POTION")?;
+        northstar_field_audio::play_item_recovery(runtime_shell, &snapshot, &item_id)?;
         "PP was restored.".to_string()
     } else {
         format!("{pokemon_name}'s stats rose!")
@@ -3299,7 +3299,7 @@ fn use_selected_pp_item_on(runtime_shell: &mut BevyRuntimeShell, party_index: us
         ),
     );
     close_visible_field_pack_without_log(runtime_shell);
-    northstar_field_audio::play(runtime_shell, "SFX_POTION")?;
+    northstar_field_audio::play_item_recovery(runtime_shell, &snapshot, &item_id)?;
     runtime_shell.field_notice = Some(format!("{move_name}'s PP was restored."));
     mark_runtime_snapshot_dirty(runtime_shell);
     continue_visible_script_after_prompt(runtime_shell)?;

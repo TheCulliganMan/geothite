@@ -73,7 +73,25 @@ fn sounds(shell: &BevyRuntimeShell) -> Vec<&str> {
         .collect()
 }
 
-fn assert_playback(shell: BevyRuntimeShell, ids: &[&str]) {
+fn capture_heal(shell: &BevyRuntimeShell, label: &str) {
+    let (key, audio) = shell
+        .audio_source_cache
+        .iter()
+        .find(|(key, _)| key.audio_id == "MUSIC_HEAL" && !key.looped)
+        .expect("missing one-shot Center PCM");
+    let frames = audio.samples.len() / usize::from(audio.format.channels);
+    let hash = super::super::bevy_audio_fnv1a32(audio.bytes.as_ref());
+    assert!(audio.loop_range.is_none());
+    println!("{label} -> {} {frames} frames, no loop, fnv1a {hash:08x}", key.audio_id);
+    if let Some(dir) = std::env::var_os("MN_HEAL_DIR") {
+        let path = std::path::PathBuf::from(dir).join(format!("{label}.wav"));
+        crystal_audio::wav::write_canonical_wav(&path, &audio.samples)
+            .expect("write healing receipt");
+        assert_eq!((frames, hash), (49_839, 0x9a74_62f5));
+    }
+}
+
+fn assert_playback(shell: BevyRuntimeShell, label: &str, ids: &[&str]) {
     let mut app = App::new();
     app.insert_resource(shell)
         .add_systems(Update, play_pending_audio);
@@ -81,13 +99,17 @@ fn assert_playback(shell: BevyRuntimeShell, ids: &[&str]) {
         app.update();
         let shell = app.world().resource::<BevyRuntimeShell>();
         assert_eq!(sounds(shell), ids[i + 1..]);
-        assert!(
-            shell
-                .audio_source_cache
-                .keys()
-                .any(|key| key.audio_id == *id && !key.looped),
-            "no one-shot PCM for {id}"
-        );
+        if *id == "SFX_FULL_HEAL" {
+            capture_heal(shell, label);
+        } else {
+            assert!(
+                shell
+                    .audio_source_cache
+                    .keys()
+                    .any(|key| key.audio_id == *id && !key.looped),
+                "no one-shot PCM for {id}"
+            );
+        }
         // No device clock runs in this test. The following sound must stay
         // pending until playback has actually finished.
         if i + 1 < ids.len() {
@@ -124,7 +146,7 @@ fn rival_heal_sounds_once_for_the_whole_party_and_leaves_music_alone() -> Result
     step(&mut shell, "MnNSEReedEncounter", "special")?;
     assert_eq!(sounds(&shell), ["SFX_FULL_HEAL"], "no new recovery");
     queue_visible_shell_sound_effect(&mut shell, "SFX_ITEM")?;
-    assert_playback(shell, &["SFX_FULL_HEAL", "SFX_ITEM"]);
+    assert_playback(shell, "Reed", &["SFX_FULL_HEAL", "SFX_ITEM"]);
     Ok(())
 }
 
@@ -161,6 +183,7 @@ fn northstar_josie_heal_music() -> Result<()> {
         app.insert_resource(shell).add_systems(Update, play_pending_audio);
         app.update();
         let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        capture_heal(&shell, &label);
         let (_, audio) = shell.audio_source_cache.iter()
             .find(|(key, _)| key.audio_id == "MUSIC_HEAL")
             .context("missing Center jingle")?;
@@ -220,7 +243,7 @@ fn plain_gifts_only_sound_on_success_and_preserve_authored_receipts() -> Result<
         .runtime()
         .audio()
         .require_sound_effect_priority("SFX_READ_TEXT_2")?;
-    assert_playback(shell, &["SFX_ITEM"]);
+    assert_playback(shell, "Item", &["SFX_ITEM"]);
     for (map, tile, label) in [
         (STATION, (2, 8), "MnWSupplies"),
         ("MnRochesterFossilLab", (3, 5), "MnLabSecondLens"),
@@ -245,7 +268,7 @@ fn tm_reward_survives_the_dialogue_click() -> Result<()> {
         if !click_first {
             queue_visible_shell_sound_effect(&mut shell, "SFX_READ_TEXT_2")?;
         }
-        assert_playback(shell, &["SFX_READ_TEXT_2", "SFX_GET_TM"]);
+        assert_playback(shell, "TM", &["SFX_READ_TEXT_2", "SFX_GET_TM"]);
     }
     Ok(())
 }
@@ -257,7 +280,7 @@ fn gift_partner_gets_one_fanfare_even_with_a_nickname_prompt() -> Result<()> {
     step(&mut shell, "MnMaraisPartnerGift", "givepoke")?;
     assert_eq!(sounds(&shell), ["SFX_CAUGHT_MON"]);
     assert!(shell.pending_name_choice.is_some());
-    assert_playback(shell, &["SFX_CAUGHT_MON"]);
+    assert_playback(shell, "Pokemon", &["SFX_CAUGHT_MON"]);
     let mut shell = fixture(STATION, (2, 8));
     step(&mut shell, "MN_W_CHIKORITA", "givepoke")?;
     assert!(shell.pending_name_choice.is_some());
@@ -273,18 +296,19 @@ fn potion_and_held_item_transfers_follow_successful_mutations() -> Result<()> {
     shell.shell.add_bag_item("POTION", 1)?;
     open_visible_field_pack_pocket(&mut shell, FieldPackPocket::Items)?;
     use_selected_party_item_on(&mut shell, 0)?;
-    assert_eq!(sounds(&shell), ["SFX_POTION"]);
+    assert_eq!(sounds(&shell), ["SFX_FULL_HEAL"]);
     shell.field_notice = None;
     shell.shell.add_bag_item("BERRY", 1)?;
     open_visible_field_pack_pocket(&mut shell, FieldPackPocket::Items)?;
     shell.party_held_item_give_target = Some(0);
     give_selected_held_item(&mut shell)?;
-    assert_eq!(sounds(&shell), ["SFX_POTION", "SFX_SWITCH_POCKETS"]);
+    assert_eq!(sounds(&shell), ["SFX_FULL_HEAL", "SFX_SWITCH_POCKETS"]);
     shell.field_notice = None;
     take_selected_held_item(&mut shell)?;
     assert_playback(
         shell,
-        &["SFX_POTION", "SFX_SWITCH_POCKETS", "SFX_SWITCH_POCKETS"],
+        "Potion",
+        &["SFX_FULL_HEAL", "SFX_SWITCH_POCKETS", "SFX_SWITCH_POCKETS"],
     );
     Ok(())
 }
@@ -342,6 +366,7 @@ fn clinic_machine_timing() -> Result<()> {
             // pause 30 (60 display frames), until RestartMapMusic.
             60..=200 => assert_eq!(shell.active_music.as_deref(), Some("MUSIC_HEAL")),
             _ => {
+                capture_heal(shell, "Center");
                 assert!(!shell.heal_music_active);
                 assert_eq!(shell.active_music.as_deref(), Some(music.as_str()));
                 let ball = "SFX_SECOND_PART_OF_ITEMFINDER".to_owned();
@@ -354,4 +379,24 @@ fn clinic_machine_timing() -> Result<()> {
         }
     }
     anyhow::bail!("nurse did not complete the healing sequence")
+}
+
+#[test]
+#[ignore = "requires a Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn battle_recovery_uses_one_center_jingle() -> Result<()> {
+    use super::super::{queue_visible_battle_sound_effect, queue_visible_item_recovery_animation};
+    use crystal_core::battle::turn::BattleSide;
+
+    let mut shell = fixture(STATION, (2, 8));
+    let snapshot = shell.shell.snapshot()?;
+    queue_visible_item_recovery_animation(&mut shell, &snapshot, "Recovered!", BattleSide::Player);
+    let animation = shell.visible_move_animations.pop_back().context("missing RECOVER animation")?;
+    assert_eq!(animation.sound_events.len(), 1);
+    let (frame, sound) = &animation.sound_events[0];
+    println!("{} {frame}/{} {}", animation.animation_label, animation.total_frames, sound.id);
+    queue_visible_battle_sound_effect(&mut shell, sound, animation.player_move)?;
+    assert_eq!(sounds(&shell), ["SFX_FULL_HEAL"]);
+    assert!(shell.pending_audio[0].battle_sound.is_some());
+    assert_playback(shell, "Battle", &["SFX_FULL_HEAL"]);
+    Ok(())
 }

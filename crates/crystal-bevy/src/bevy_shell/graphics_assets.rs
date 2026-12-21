@@ -702,11 +702,13 @@ fn play_pending_audio(
             runtime_shell.transient_audio_playing = false;
             runtime_shell.active_transient_kind = None;
         }
-        let cache_key = BevyAudioCacheKey::from_command(&command);
+        let healing = northstar_field_audio::healing_source(&runtime_shell, &command);
+        let source_command = healing.as_ref().unwrap_or(&command);
+        let cache_key = BevyAudioCacheKey::from_command(source_command);
         let mut audio = if let Some(audio) = runtime_shell.audio_source_cache.get(&cache_key) {
             audio.clone()
         } else {
-            let source = match source_for_visible_audio_command(runtime_shell.shell.runtime(),&command) {
+            let source = match source_for_visible_audio_command(runtime_shell.shell.runtime(), source_command) {
                 Ok(source) => source,
                 Err(error) => {
                     clear_failed_music_playback_state(&mut runtime_shell, &command);
@@ -723,7 +725,7 @@ fn play_pending_audio(
             };
             #[cfg(all(not(test), not(target_arch = "wasm32")))]
             let decoded_pcm =
-                match native_audio.poll_preparation(cache_key.clone(), command.clone(), source) {
+                match native_audio.poll_preparation(cache_key.clone(), source_command.clone(), source) {
                     Ok(Some(audio)) => Ok(audio),
                     Ok(None) => {
                         if !matches!(command.kind, ModpackAudioKind::Music) {
@@ -742,7 +744,7 @@ fn play_pending_audio(
                     format,
                     loop_start_sample,
                     loop_end_sample,
-                } => decoded_pcm_audio(&command, bytes, format, loop_start_sample, loop_end_sample),
+                } => decoded_pcm_audio(source_command, bytes, format, loop_start_sample, loop_end_sample),
                 AudioProgramSource::PcmGzip {
                     bytes,
                     format,
@@ -751,7 +753,7 @@ fn play_pending_audio(
                     loop_start_sample,
                     loop_end_sample,
                 } => decoded_gzip_pcm_audio(
-                    &command,
+                    source_command,
                     &bytes,
                     format,
                     byte_len,
@@ -770,7 +772,7 @@ fn play_pending_audio(
                     #[cfg(all(not(test), target_arch = "wasm32"))]
                     {
                         match decoded_browser_midi_audio(
-                            &command,
+                            source_command,
                             &midi_base64,
                             format,
                             byte_len,
@@ -793,7 +795,7 @@ fn play_pending_audio(
                     #[cfg(any(test, not(target_arch = "wasm32")))]
                     {
                         decoded_native_midi_audio(
-                            &command,
+                            source_command,
                             &midi_base64,
                             format,
                             byte_len,

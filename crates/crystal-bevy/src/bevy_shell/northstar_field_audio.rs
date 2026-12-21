@@ -83,6 +83,51 @@ pub(super) fn play(shell: &mut BevyRuntimeShell, id: &str) -> Result<()> {
     Ok(())
 }
 
+// Max HP and PP can also increase from vitamins and PP Up. Preserve their
+// original confirmation even when the item's numeric result looks like healing.
+pub(super) fn play_item_recovery(
+    shell: &mut BevyRuntimeShell,
+    snapshot: &super::RuntimeShellSnapshot,
+    item_id: &str,
+) -> Result<()> {
+    use crystal_core::systems::battle_items::{
+        ITEM_EFFECT_BEHAVIOR_FULL_RESTORE, ITEM_EFFECT_BEHAVIOR_RESTORE_HP,
+        ITEM_EFFECT_BEHAVIOR_RESTORE_HP_CONFUSE, ITEM_EFFECT_BEHAVIOR_RESTORE_PP,
+    };
+
+    let restores = snapshot.item_effect_plans.iter().any(|plan| {
+        plan.item_id == item_id
+            && matches!(
+                plan.behavior_id.as_str(),
+                ITEM_EFFECT_BEHAVIOR_FULL_RESTORE
+                    | ITEM_EFFECT_BEHAVIOR_RESTORE_HP
+                    | ITEM_EFFECT_BEHAVIOR_RESTORE_HP_CONFUSE
+                    | ITEM_EFFECT_BEHAVIOR_RESTORE_PP
+            )
+    });
+    play(shell, if restores { "SFX_FULL_HEAL" } else { "SFX_POTION" })
+}
+
+// Share the nurse's one-shot PCM, while the original effect retains the
+// transient channel, battle operands and priority. Never restart map music.
+pub(super) fn healing_source(
+    shell: &BevyRuntimeShell,
+    command: &BevyAudioCommand,
+) -> Option<BevyAudioCommand> {
+    if command.kind != ModpackAudioKind::SoundEffect
+        || command.audio_id != "SFX_FULL_HEAL"
+        || command.looped
+    {
+        return None;
+    }
+    regional_map(shell)?;
+    let mut cue =
+        super::visible_audio_command(shell.shell.runtime().audio(), AudioKind::Music, "MUSIC_HEAL")
+            .ok()?;
+    cue.looped = false;
+    Some(cue)
+}
+
 pub(super) fn scripted(
     shell: &mut BevyRuntimeShell,
     script: &str,
