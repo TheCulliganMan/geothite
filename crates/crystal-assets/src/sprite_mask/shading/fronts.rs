@@ -44,31 +44,12 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "..1..............1..............",
             ],
         },
-        // #005  Keep the eye on the pale cheek distinct from the ear.
-        "rimepelt" => Layer {
-            source: 0x6ec4_3dee,
-            left: 13,
-            top: 28,
-            rows: &[
-                "0.3..1",
-                "...00.",
-                "0303..",
-                "03.3..",
-                "033..0",
-            ],
-        },
-        // #006  Define the narrowed gaze and the corner of the mouth.
+        // #006  Define the corner of the mouth.
         "borealynx" => Layer {
             source: 0x3d3b_3bd8,
             left: 11,
-            top: 25,
+            top: 31,
             rows: &[
-                "1.33.",
-                "33...",
-                "303..",
-                "3....",
-                ".....",
-                ".....",
                 "....3",
                 "..33.",
                 ".3..0",
@@ -136,65 +117,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "....3.....3.......................3.3.3..",
                 "...3.......3.............................",
                 "..3...3.3.......................3.3.3.3.3",
-            ],
-        },
-        // #011  Cut a dark pupil into the white stripe.
-        "cacheek" => Layer {
-            source: 0x7b9a_f525,
-            left: 17,
-            top: 30,
-            rows: &[
-                ".3..",
-                ".3..",
-                "....",
-                "3..1",
-            ],
-        },
-        // #012  Distinguish the eye from the cheek stripe.
-        "furrowbank" => Layer {
-            source: 0x96df_734b,
-            left: 14,
-            top: 25,
-            rows: &[
-                ".3",
-                "33",
-                ".0",
-            ],
-        },
-        // #015  Set the pupil below the angled brow beside the bill.
-        "greytag" => Layer {
-            source: 0x3d39_bd88,
-            left: 13,
-            top: 26,
-            rows: &[
-                "03.0",
-                ".3..",
-                "0...",
-            ],
-        },
-        // #019  Center a dark vertical pupil in the round face.
-        "rustlebee" => Layer {
-            source: 0xffd9_5e58,
-            left: 21,
-            top: 34,
-            rows: &[
-                "...0",
-                "03..",
-                "0...",
-                "0...",
-                "0..0",
-            ],
-        },
-        // #020  Anchor the eye within the dark head plates.
-        "patchebee" => Layer {
-            source: 0x0127_7830,
-            left: 22,
-            top: 27,
-            rows: &[
-                "..0",
-                "3.0",
-                "3.0",
-                "..0",
             ],
         },
         // #021  Dither the steel curves and the lower edges of the plates.
@@ -326,18 +248,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 ".................2...2.2.......3.....",
                 ".................222.22...........3.3",
                 "...................................3.",
-            ],
-        },
-        // #027  Keep the pupil inside the spiky cheek.
-        "bristub" => Layer {
-            source: 0x7e73_57ee,
-            left: 21,
-            top: 41,
-            rows: &[
-                "0.",
-                "03",
-                "0.",
-                "00",
             ],
         },
         // #031  Separate the dark eye from the faceted shell.
@@ -733,30 +643,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "03.",
             ],
         },
-        // #057  Darken the gaze below the antennae.
-        "clickit" => Layer {
-            source: 0x2708_c330,
-            left: 20,
-            top: 39,
-            rows: &[
-                "0..",
-                "03.",
-                "030",
-                "00.",
-            ],
-        },
-        // #058  Anchor the eye ahead of the wing fan.
-        "windhopper" => Layer {
-            source: 0xb1ae_627d,
-            left: 13,
-            top: 32,
-            rows: &[
-                "000",
-                "03.",
-                ".3.",
-                "..0",
-            ],
-        },
         // #062  Keep both pupils apart inside the small mask.
         "dewdant" => Layer {
             source: 0xd7ba_f8bf,
@@ -1079,18 +965,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "..............2.....",
             ],
         },
-        // #083  Center the near pupil above the smile.
-        "totlit" => Layer {
-            source: 0x0084_dfc0,
-            left: 25,
-            top: 27,
-            rows: &[
-                "0..0",
-                "03.0",
-                "0300",
-                "0000",
-            ],
-        },
         // #084  Join scattered glints across the brow, shoulder and fists with a shadow under the jaw.
         "casserogre" => Layer {
             source: 0x7098_f99d,
@@ -1249,30 +1123,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 ".3..",
             ],
         },
-        // #093  Inset the eye beside the large bill.
-        "chislet" => Layer {
-            source: 0x5574_7351,
-            left: 29,
-            top: 33,
-            rows: &[
-                "00",
-                "0.",
-                "0.",
-                "00",
-            ],
-        },
-        // #094  Keep the pupil clear of the beak.
-        "buttermuse" => Layer {
-            source: 0x5142_5cea,
-            left: 25,
-            top: 18,
-            rows: &[
-                "00",
-                "..",
-                "0.",
-                "0.",
-            ],
-        },
         // #097  Keep a compact dark pupil on the light facial plane beneath the crest.
         "valorythm" => Layer {
             source: 0xd8f8_53a0,
@@ -1287,30 +1137,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "0....2....",
                 "003.......",
                 "3.........",
-            ],
-        },
-        // #098  Align both pupils above the small smile.
-        "jotlet" => Layer {
-            source: 0x1cbd_13a6,
-            left: 18,
-            top: 35,
-            rows: &[
-                "0.........00",
-                "030.......03",
-                "0.0.......03",
-                "00........00",
-            ],
-        },
-        // #099  Place both pupils beneath the paper folds.
-        "memofold" => Layer {
-            source: 0x1a6e_450e,
-            left: 21,
-            top: 34,
-            rows: &[
-                "0......00",
-                ".0.......",
-                ".0......0",
-                "00.....00",
             ],
         },
         // #102  Keep the eye between the crest and the white jaw.
@@ -1470,18 +1296,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 ".........2.2.2.2.2.2.",
             ],
         },
-        // #111  Set a pupil behind the circular mouth.
-        "leechimp" => Layer {
-            source: 0x3ecd_4050,
-            left: 27,
-            top: 24,
-            rows: &[
-                "0..0",
-                "03.0",
-                "03.0",
-                "0..0",
-            ],
-        },
         // #114  Recess the gaze just behind the proboscis.
         "skeeterex" => Layer {
             source: 0x6fc3_bcd3,
@@ -1599,16 +1413,12 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "...3.........",
             ],
         },
-        // #130  Darken the pupil behind the spout.
+        // #130  Overlap of the neck, shell and foreleg.
         "hissip" => Layer {
             source: 0x2ff6_97d4,
             left: 17,
-            top: 32,
+            top: 36,
             rows: &[
-                "......00.0...........",
-                "......0..0...........",
-                "......03.0...........",
-                "......0000...........",
                 "...................2.",
                 ".....................",
                 "...................2.",
@@ -1852,7 +1662,7 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "......00...................................",
             ],
         },
-        // #140  Inset both eyes and shade the far side of the neck.
+        // #140  Light the ear and shade the far side of the neck.
         "velvawn" => Layer {
             source: 0x0636_2e42,
             left: 16,
@@ -1870,11 +1680,11 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 ".....3.....3.............",
                 ".........................",
                 ".........................",
-                "...........0.0...........",
-                ".....0.....030...........",
-                "....0.....2030...........",
-                "...........20............",
-                "..........2.222..........",
+                ".........................",
+                ".........................",
+                ".........................",
+                ".........................",
+                "..........2.2.2..........",
                 ".............2...........",
                 "............2............",
                 "...........2.............",
@@ -1926,16 +1736,12 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 ".....22......2.222......222..........",
             ],
         },
-        // #142  Anchor the two pupils and shade the lower curve below the stripe.
+        // #142  Shade the lower curve below the stripe.
         "agatot" => Layer {
             source: 0x2bda_c816,
             left: 18,
-            top: 33,
+            top: 37,
             rows: &[
-                "........0...........",
-                ".3.......33.........",
-                "03......033.........",
-                "0.......0...........",
                 "..................22",
                 ".................2..",
                 "................2...",
@@ -1999,17 +1805,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "..........................222...............",
                 ".........................222................",
                 "........................222.................",
-            ],
-        },
-        // #147  Darken the near eye beneath the upper stack.
-        "tugget" => Layer {
-            source: 0xedc4_ad81,
-            left: 26,
-            top: 32,
-            rows: &[
-                "00",
-                "03",
-                ".0",
             ],
         },
         // #148  Recess the eye above the orange rim and shade the base.
@@ -2624,18 +2419,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "...3",
             ],
         },
-        // #198  Keep the pupil visible in the white blaze.
-        "trailpup" => Layer {
-            source: 0x8187_dffb,
-            left: 18,
-            top: 36,
-            rows: &[
-                ".1...",
-                "13...",
-                "13300",
-                "1300.",
-            ],
-        },
         // #199  Separate the near eye from the muzzle.
         "pathfang" => Layer {
             source: 0x06c0_d42c,
@@ -2799,10 +2582,10 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "..00.....................",
                 "..0......................",
                 ".........................",
-                ".......000...............",
-                ".......030...............",
-                ".......03................",
-                ".......0.................",
+                ".........................",
+                ".........................",
+                ".........................",
+                ".........................",
                 "2........................",
                 "2........................",
                 ".2.......................",
@@ -3048,10 +2831,10 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
             left: 6,
             top: 27,
             rows: &[
-                ".........00................................",
-                "........030................................",
-                "........03............................22...",
-                "........0............................22....",
+                "...........................................",
+                "...........................................",
+                "......................................22...",
+                ".....................................22....",
                 "....................................22.....",
                 "...................................22......",
                 "..................................22.......",
@@ -3083,11 +2866,11 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
             rows: &[
                 "..00.........11..........",
                 ".000.........111.........",
-                "00....0.......111........",
+                "00............111........",
                 ".........................",
                 ".........................",
                 ".........................",
-                ".....0...................",
+                ".........................",
                 "........................1",
                 ".........................",
                 ".........................",
@@ -3105,23 +2888,12 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "..........2..............",
             ],
         },
-        // Catch the brow and drop a shadow beneath the resting haunch.
+        // Drop a shadow beneath the resting haunch.
         "dozebear" => Layer {
             source: 0x0652_e2a4,
             left: 12,
-            top: 28,
+            top: 39,
             rows: &[
-                "..000..............................",
-                ".00................................",
-                "00.................................",
-                "..000..............................",
-                "..0.0..............................",
-                "..0................................",
-                "...................................",
-                "...................................",
-                "...................................",
-                "...................................",
-                "...................................",
                 "......................33...........",
                 ".......................33..........",
                 "...................................",
@@ -3289,17 +3061,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "..........................22.......",
             ],
         },
-        // Distinguish the pupils from the antenna stalks.
-        "stripillar" => Layer {
-            source: 0x0a6e_478a,
-            left: 13,
-            top: 33,
-            rows: &[
-                ".30....0",
-                ".30....0",
-                "0......0",
-            ],
-        },
         // Darken the center of the recessed eye.
         "knothuck" => Layer {
             source: 0x2233_518a,
@@ -3320,17 +3081,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "03.",
                 "03.",
                 "0..",
-            ],
-        },
-        // Place the pupil ahead of the gill branches.
-        "mudmender" => Layer {
-            source: 0x8a89_cc35,
-            left: 15,
-            top: 35,
-            rows: &[
-                ".3",
-                "0.",
-                "00",
             ],
         },
         // Keep both pupils below the curl.
