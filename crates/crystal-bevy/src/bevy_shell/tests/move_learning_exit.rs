@@ -453,3 +453,257 @@ fn save_field(world: &mut World, name: &str) -> Result<()> {
     }
     Ok(())
 }
+
+// Reconstruct the reported pre-balance encounter directly. Only this fixture
+// keeps the old levels, independent of the current Club challenge settings.
+fn inez_turn() -> Result<VisibleShellController> {
+    use crystal_core::battle::start::{
+        TrainerBattleStartStatus, activate_trainer_battle_start_status,
+        trainer_battle_start_from_trainer,
+    };
+    use crystal_core::battle::turn::BattleAction;
+    use crystal_core::models::{Dv, LearnedMove};
+
+    const CLUB: &str = "MnMinneapolisBattleClub";
+    const COACH: &str = "MN_MP_CLUB_COACH_INEZ";
+    let (root, runtime) = winona::load();
+    let data = runtime.data();
+    let mut c = super::interior_life::fixture_at_tile(&root, &runtime, CLUB, (4, 5));
+    let state = c.shell.shell.session_mut().state_mut();
+    let learned = |id: &str| LearnedMove {
+        name: id.into(),
+        current_pp: data.moves[id].pp,
+        pp_ups: 0,
+    };
+    for (species, level, nickname) in [
+        ("PORTABEAU", 20, "PIERRE"),
+        ("BIRCHIT", 17, "DRIPPY"),
+        ("PINIT", 12, "PINIT"),
+    ] {
+        let mut mon = data.create_pokemon(species, level, Dv::default())?;
+        mon.original_trainer_id = state.player_id;
+        mon.nickname = nickname.into();
+        if species == "PINIT" {
+            mon.experience =
+                calculate_experience(runtime.growth_rates(), &mon.species.growth_rate, 13)? - 1;
+            mon.moves = ["TACKLE", "LEER", "GROWL", "QUICK_ATTACK"]
+                .map(learned)
+                .to_vec();
+        } else {
+            mon.moves = vec![learned("QUICK_ATTACK")];
+        }
+        assert!(state.storage.party.add_pokemon(mon));
+    }
+    state.sync_party_from_storage();
+    let request = data.scripted_trainer_battle_request(CLUB, COACH, 0)?;
+    let mut trainer = data.trainers.get(COACH).expect("Inez").clone();
+    for member in &mut trainer.party {
+        member.level = 23;
+    }
+    let mut start = trainer_battle_start_from_trainer(
+        &trainer,
+        &data.pokemon,
+        &data.learnsets,
+        &data.moves,
+        &data.growth_rates,
+        request,
+    )?;
+    assert_eq!(start.enemy_party[0].species.id, "SODCALF");
+    assert_eq!(start.enemy_party[1].species.id, "VANECHICK");
+    start.enemy_party[0].hp = 1;
+    start.enemy_pokemon.hp = 1;
+    activate_trainer_battle_start_status(
+        state,
+        &TrainerBattleStartStatus::Started(start),
+        &data.items,
+    )?;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    // Both players pick the first move and confirm its target. The real
+    // doubles resolver owns the faint, shared award and pending choice.
+    for _ in 0..4 {
+        super::super::double_battle::choose(&mut c.shell, BattleAction::Move { slot: 0 })?;
+    }
+    let mut stats = 0;
+    for _ in 0..64 {
+        if c.shell.battle_messages.is_empty() && c.shell.battle_level_stats.is_empty() {
+            break;
+        }
+        if let Some(page) = c
+            .shell
+            .battle_level_stats
+            .front()
+            .filter(|page| page.active)
+        {
+            assert_eq!(page.nickname, "PINIT");
+            stats += 1;
+        }
+        c.press(GameButton::A)?;
+    }
+    let snapshot = c.snapshot()?;
+    let pending = snapshot.pending_move_learn.expect("bench learner");
+    assert_eq!(pending.party_index, 2);
+    assert_eq!(pending.learned_move.name, "PIN_MISSILE");
+    assert_eq!(stats, 1);
+    assert_eq!(snapshot.party.slots[2].pokemon.level, 13);
+    assert!(
+        c.shell
+            .shell
+            .session()
+            .state()
+            .pending_move_learn_queue
+            .is_empty()
+    );
+    Ok(c)
+}
+
+fn inez_click(app: &mut App, x: f32, y: f32) {
+    use bevy::prelude::{MouseButton, Vec2, Window};
+    use bevy::window::{PrimaryWindow, WindowResolution};
+
+    let mut window = Window {
+        focused: true,
+        resolution: WindowResolution::new(160, 144).with_scale_factor_override(1.0),
+        ..Default::default()
+    };
+    window.set_cursor_position(Some(Vec2::new(x, y)));
+    let id = app.world_mut().spawn((window, PrimaryWindow)).id();
+    app.init_resource::<ButtonInput<MouseButton>>();
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .press(MouseButton::Left);
+    app.update();
+    app.world_mut()
+        .resource_mut::<ButtonInput<MouseButton>>()
+        .reset(MouseButton::Left);
+    app.world_mut().despawn(id);
+}
+
+fn inez_text(app: &mut App, name: &str) {
+    let pixels = move_frame(app, name);
+    // Exclude the paper border, the footer buttons and the Yes/No column.
+    let glyphs = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|(i, pixel)| {
+            (10..108).contains(&(i % 160))
+                && (83..119).contains(&(i / 160))
+                && pixel[..3] == super::super::battle_panel::NIGHT
+        })
+        .count();
+    assert!(glyphs > 15, "blank move-learning textbox at {name}");
+}
+
+#[test]
+#[ignore = "requires an external Northstar pack in CRYSTAL_WINONA_TEST_PACK"]
+fn inez_shared_exp() -> Result<()> {
+    for (path, replacement) in [
+        ("replace", Some(0)),
+        ("decline", None),
+        #[cfg(all(
+            feature = "standalone",
+            not(feature = "voxel-view"),
+            not(target_arch = "wasm32")
+        ))]
+        ("mouse", Some(1)),
+    ] {
+        let c = inez_turn()?;
+        let before = c.shell.shell.snapshot()?;
+        let mut app = super::menu_render_test_app(c.shell);
+        app.update();
+        app.update();
+        inez_text(&mut app, &format!("inez-{path}-intro"));
+        press(&mut app, KeyCode::KeyZ);
+        inez_text(&mut app, &format!("inez-{path}-prompt"));
+        if path == "mouse" {
+            inez_click(&mut app, 137., 90.);
+        } else {
+            press(
+                &mut app,
+                if replacement.is_some() {
+                    KeyCode::KeyZ
+                } else {
+                    KeyCode::KeyX
+                },
+            );
+        }
+        if replacement.is_some() {
+            assert!(shell(&app).move_learn_forget_menu_open);
+            move_frame(&mut app, &format!("inez-{path}-list"));
+        } else {
+            inez_text(&mut app, "inez-stop");
+        }
+        if path == "mouse" {
+            inez_click(&mut app, 55., 95.);
+        } else {
+            press(&mut app, KeyCode::KeyZ);
+        }
+        let mut outcome = false;
+        for _ in 0..600 {
+            let s = shell(&app);
+            assert_eq!(s.last_error, None);
+            assert!(!s.pending_plain_battle_map_reload);
+            if let Some(page) = &s.special_boundary {
+                let label = page.label.clone();
+                assert!(!page.details.join(" ").trim().is_empty());
+                if s.visible_special_text_pause_frames.is_some() {
+                    app.update();
+                    continue;
+                }
+                outcome |= label == "LearnedMoveText";
+                inez_text(&mut app, &format!("inez-{path}-{label}"));
+            } else if let Some(message) = s.battle_messages.front() {
+                assert!(!message.trim().is_empty());
+                if !visible_battle_message_is_complete(s, message) {
+                    app.update();
+                    continue;
+                }
+                outcome |= message.contains("did not learn");
+                super::save_live_battle_canvas_for_test(app.world_mut(), "inez-declined.png");
+            } else if s.battle_action_cursor.is_some() && s.move_learn_result.is_none() {
+                break;
+            } else {
+                app.update();
+                continue;
+            }
+            press(&mut app, KeyCode::KeyZ);
+        }
+        let s = shell(&app);
+        assert!(
+            outcome && s.battle_action_cursor.is_some(),
+            "missing result or command"
+        );
+        let after = s.shell.snapshot()?;
+        let battle = after.battle.expect("battle continues");
+        assert!(battle.is_double && battle.enemy_pokemon.hp > 0);
+        assert_eq!(battle.enemy_pokemon.species.id, "VANECHICK");
+        assert_eq!(battle.enemy_party[0].hp, 0);
+        assert!(after.pending_move_learn.is_none() && s.move_learn_result.is_none());
+        let state = s.shell.session().state();
+        assert!(state.pending_move_learn_queue.is_empty());
+        assert_eq!(
+            state.battle_rewarded_enemy_party_indices,
+            std::collections::BTreeSet::from([0])
+        );
+        for (start, end) in before.party.slots.iter().zip(&after.party.slots) {
+            assert_eq!(start.pokemon.experience, end.pokemon.experience);
+        }
+        let learner = &after.party.slots[2].pokemon;
+        assert_eq!(
+            learner.moves.iter().position(|m| m.name == "PIN_MISSILE"),
+            replacement
+        );
+        eprintln!(
+            "Inez {path}: Pinit L13 EXP {}, Vanechick HP {}",
+            learner.experience, battle.enemy_pokemon.hp
+        );
+        super::save_live_battle_canvas_for_test(
+            app.world_mut(),
+            &format!("inez-{path}-resumed.png"),
+        );
+        press(&mut app, KeyCode::KeyZ);
+        assert!(shell(&app).battle_move_cursor.is_some(), "FIGHT must work");
+    }
+    Ok(())
+}
