@@ -104,6 +104,7 @@ struct Trail {
     // Positions in walking squares with +Y north, independent of scrolling.
     points: VecDeque<Vec2>,
     last_origin: Option<TilePosition>,
+    resting: Option<Pose>,
     stride: f32,
 }
 
@@ -169,6 +170,7 @@ impl PreviousRoute {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Pose {
     point: Vec2,
     facing: Direction,
@@ -214,6 +216,7 @@ fn direction(delta: Vec2) -> Direction {
 
 impl Trail {
     fn reset(&mut self) {
+        self.resting = None;
         self.previous = None;
         self.points.clear();
         self.last_origin = None;
@@ -229,6 +232,7 @@ impl Trail {
         if self.map == map {
             return;
         }
+        self.resting = None;
         if let Some(connection) = connection.filter(|step| {
             step.trigger.map_name == self.map && step.destination.map_name == map
         }) {
@@ -286,6 +290,17 @@ impl Trail {
     }
 
     fn follow(&mut self, point: Vec2, from: Option<TilePosition>) -> Option<Pose> {
+        // No new player step means no new partner placement. In particular,
+        // removing a pickup, paging through its receipt and turning in place
+        // do not move the partner. Still recheck live terrain and actors below.
+        if from.is_none()
+            && self.points.back() == Some(&point)
+            && let Some(pose) = self.resting
+        {
+            self.last_origin = None;
+            return Some(pose);
+        }
+        self.resting = None;
         // Include the exact committed corner when the display skipped the
         // landing frame between two consecutive grid steps.
         if from != self.last_origin
@@ -314,11 +329,9 @@ impl Trail {
             } else {
                 FieldPose::Rest
             }.index();
-            return Some(Pose {
-                point,
-                facing: direction(delta),
-                frame,
-            });
+            let facing = direction(delta);
+            self.resting = Some(Pose { point, facing, frame: FieldPose::Rest.index() });
+            return Some(Pose { point, facing, frame });
         }
         None
     }
@@ -361,55 +374,58 @@ fn idle(pose:&mut Pose,mon:&Pokemon,shell:&BevyRuntimeShell,map:&str,ms:u64)->f3
     match tick {3|6|9|12=>hop*0.5,4|5|10|11=>hop,_=>0.0}
 }
 
-fn reading_or_talking(shell: &BevyRuntimeShell) -> bool {
-    use crystal_core::world::session::OverworldInteractionTarget;
-
-    // A sight challenge owns the alert and walk before the player even
-    // turns. Its seen text has a dedicated intro, not a field script cursor.
-    let map = &shell.shell.session().overworld().map.name;
-    if let Some(sight) = &shell.pending_trainer_sight {
-        return sight.interaction.map_name == *map && shell.active_script_cursor.is_none();
-    }
-    if let Some(intro) = &shell.pending_trainer_intro {
-        return intro.origin_map_name == *map && shell.active_script_cursor.is_none();
-    }
-    // Signs and residents can retain a script cursor between pages.
-    let Ok(Some(interaction)) = shell.shell.current_overworld_interaction_checked() else {
-        return false;
-    };
-    let ordinary = match interaction.target {
-        OverworldInteractionTarget::Object { .. } => true,
-        OverworldInteractionTarget::Background { event_type } => matches!(
-            event_type.as_str(),
-            "BGEVENT_READ" | "BGEVENT_UP" | "BGEVENT_DOWN" | "BGEVENT_LEFT" | "BGEVENT_RIGHT"
-        ),
-        OverworldInteractionTarget::Collision { .. } => false,
-    };
-    ordinary
-        && shell.active_script_cursor.as_ref().is_none_or(|cursor| {
-            cursor.origin_map_name == interaction.map_name
-                && cursor.source_script == interaction.script
-        })
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Presence {
+    Walk,
+    Hidden,
+    Reset,
 }
 
-fn interrupted(shell: &BevyRuntimeShell, view: &RenderedViewport) -> bool {
+// Only ownership of the visible field matters. A script, text window or
+// interaction record says nothing about whether the player is still on foot.
+fn presence(on_foot: bool, field_visible: bool, exclusive: bool) -> Presence {
+    if !on_foot {
+        Presence::Reset
+    } else if !field_visible || exclusive {
+        Presence::Hidden
+    } else {
+        Presence::Walk
+    }
+}
+
+fn field_presence(shell: &BevyRuntimeShell, view: &RenderedViewport, arriving: bool) -> Presence {
     let world = shell.shell.session().overworld();
-    !world.map.name.starts_with("Mn")
-        || view.title_active
-        || world.player.mode != MovementMode::Normal
-        || world.following.is_some()
-        || shell
-            .visible_script_movement
-            .as_ref()
-            .is_some_and(|step| step.object_id == "PLAYER")
-        || shell.visible_player_sprite_y_offset != 0
-        || shell.pending_overworld_warp_scene.is_some()
-        || shell.player_canoe_shore_step.is_some()
-        || shell.visible_ledge_jump.is_some()
-        || shell.visible_fly_animation.is_some()
-        || shell.visible_blackout_phase.is_some()
-        || shell.visible_continue_screen.is_some()
-        || shell.new_game_pre_overworld
+    let snapshot = shell.cached_snapshot.as_ref().map(|(_, snapshot)| snapshot);
+    let on_foot = world.map.name.starts_with("Mn")
+        && !view.title_active
+        && world.player.mode == MovementMode::Normal
+        && world.following.is_none()
+        && shell.visible_player_sprite_y_offset == 0
+        && shell.pending_overworld_warp_scene.is_none()
+        && shell.player_canoe_shore_step.is_none()
+        && shell.visible_ledge_jump.is_none()
+        && shell.visible_fly_animation.is_none()
+        && shell.visible_blackout_phase.is_none()
+        && shell.visible_continue_screen.is_none()
+        && !shell.new_game_pre_overworld;
+    let field_visible = view.map_name.as_deref() == Some(world.map.name.as_str())
+        && !visible_non_overworld_screen_active(shell)
+        && !retained_field_fullscreen_active(shell)
+        && !shell.shell.has_active_battle()
+        && shell.visible_battle_transition.is_none()
+        && shell.visible_evolution.is_none()
+        && shell.visible_walk_warp_phase.is_none()
+        && shell.screen_fade.is_none();
+    let exclusive = shell.visible_script_movement_scene.is_some()
+        || (!arriving && shell.pending_scene_script.is_some())
+        || shell.visible_fishing_animation.is_some()
+        || snapshot.is_some_and(|view| {
+            view.overworld_player_hidden || super::northstar_rescue::stages_partner(view)
+        });
+    match shell.visible_script_movement.as_ref() {
+        Some(step) if step.object_id == "PLAYER" => Presence::Reset,
+        step => presence(on_foot, field_visible, exclusive || step.is_some()),
+    }
 }
 
 #[derive(SystemParam)]
@@ -445,10 +461,6 @@ impl Scene<'_, '_> {
     fn drawing(&self, state: &mut State, images: &mut Assets<Image>) -> Option<Drawing> {
         let shell = &*self.shell;
         let view = &*self.view;
-        if interrupted(shell, view) {
-            state.trail.reset();
-            return None;
-        }
         let world = shell.shell.session().overworld();
         let map = &world.map.name;
         let crossing = shell
@@ -456,35 +468,17 @@ impl Scene<'_, '_> {
             .as_ref()
             .filter(|crossing| crossing.step.destination.map_name == *map);
         let arriving = crossing.is_some_and(|crossing| crossing.at_landing(world.player.tile));
+        let policy = field_presence(shell, view, arriving);
+        if policy == Presence::Reset {
+            state.trail.reset();
+            return None;
+        }
         state.trail.enter_map(
             map,
             crossing.map(|crossing| &crossing.step),
             crossing.and_then(|crossing| crossing.grid_departure),
         );
-        let snapshot = shell.cached_snapshot.as_ref().map(|(_, snapshot)| snapshot);
-        let dialogue = shell.field_text_reveal.is_some()
-            || snapshot.is_some_and(|view| view.ui.text_window_open);
-        // Preserve the trail through party reordering and ordinary dialogue.
-        // Scripted rescues can stage their own volunteer while the text is up.
-        if view.map_name.as_deref() != Some(map.as_str())
-            || visible_non_overworld_screen_active(shell)
-            || retained_field_fullscreen_active(shell)
-            || shell.shell.has_active_battle()
-            || shell.visible_battle_transition.is_some()
-            || shell.screen_fade.is_some()
-            || shell.visible_script_movement.is_some()
-            || shell.visible_script_movement_scene.is_some()
-            || (!arriving && shell.pending_scene_script.is_some())
-            || ((dialogue
-                || shell.pending_trainer_sight.is_some()
-                || shell.pending_trainer_intro.is_some()
-                || (!arriving && shell.active_script_cursor.is_some()))
-                && !reading_or_talking(shell))
-            || shell.visible_fishing_animation.is_some()
-            || snapshot.is_some_and(|view| {
-                view.overworld_player_hidden || super::northstar_rescue::stages_partner(view)
-            })
-        {
+        if policy == Presence::Hidden {
             return None;
         }
         let (left, top) = view.viewport_origin?;
@@ -619,7 +613,36 @@ mod tests {
         ConnectionDestination, ConnectionTransition, ConnectionTrigger,
     };
 
-    use super::{Trail, tile_at};
+    use super::{Presence, Trail, presence, tile_at};
+
+    #[test]
+    fn field_visibility_owns_the_partner() {
+        for visible in [false, true] {
+            for exclusive in [false, true] {
+                assert_eq!(presence(false, visible, exclusive), Presence::Reset);
+            }
+        }
+        assert_eq!(presence(true, false, true), Presence::Hidden);
+        assert_eq!(presence(true, false, false), Presence::Hidden);
+        assert_eq!(presence(true, true, true), Presence::Hidden);
+        assert_eq!(presence(true, true, false), Presence::Walk);
+    }
+
+    #[test]
+    fn stationary_receipt_keeps_the_corner_until_the_next_step() {
+        let mut trail = Trail::default();
+        let here = Vec2::new(8., -5.);
+        let before = trail.follow(here, Some(TilePosition::new(7, 5))).expect("approach");
+        for _ in 0..8 {
+            let waiting = trail.follow(here, None).expect("field still visible");
+            assert_eq!(waiting.point, before.point);
+            assert_eq!(waiting.facing, before.facing);
+        }
+        let next = trail.follow(Vec2::new(8., -6.), None).expect("leave on foot");
+        assert_eq!(next.point, here);
+        trail.reset();
+        assert!(trail.follow(here, None).is_none());
+    }
 
     fn crossing(
         direction: &str,
