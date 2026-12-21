@@ -1,18 +1,18 @@
 {
-  "version": 2026122005,
+  "version": 2026122007,
   "edition": "minnesota-headwaters-v01",
   "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
   "hosted": "600859633945d5a621d46ada30f6f5d1e75d579b1c8defb020d0b838ba0882d0",
   "content": "af9706d942b7d7c281abf8b14fdb8d34862c7cdc00f8f79821badd96faf36489",
-  "previousVersion": 2026122001,
+  "previousVersion": 2026122005,
   "desktop": {
-    "version": 2026122006,
+    "version": 2026122008,
     "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
     "checksums": "817947a2dc727def741045c8f1bb22dcb61b453c6080ede18ec33debf1f49926",
-    "previousVersion": 2026122002,
-    "previousWindowsClient": "4bcfe0d9bb2f0957d25a4f9b5eb23da2d621b76821e7c67974f36fc7f628aa60",
+    "previousVersion": 2026122006,
+    "previousWindowsClient": "eb58f38a7b38c4816152d4c3bdfb5c5c22ad59aceedbe27813c6bde3d24375ae",
     "previousPack": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
-    "previousRelease": "northstar-lakes-2d-2026122002-d92f5a76",
-    "previousChecksums": "2c4c5d6c08cacbd4533649dce69781c837e2122fccb55fffd1fef0281181cf78"
+    "previousRelease": "northstar-metal-2d-2026122006-f4033897",
+    "previousChecksums": "817947a2dc727def741045c8f1bb22dcb61b453c6080ede18ec33debf1f49926"
   }
 }
