@@ -3,6 +3,7 @@
 
 mod faces;
 mod ivy;
+mod voss;
 
 use crystal_runtime::RuntimeShellSnapshot;
 

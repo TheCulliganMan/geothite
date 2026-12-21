@@ -418,6 +418,8 @@ pub(super) fn paint(card: &mut Panel, name: &str, reaction: Reaction, pixels: &[
     if let Some((center, eye)) = story_crop(name, pixels) {
         if name == "IVY" {
             super::ivy::paint(card, reaction);
+        } else if name == "VOSS" {
+            super::voss::paint(card, reaction);
         } else {
             closeup(card, name, pixels, center - 14, eye.saturating_sub(11));
             headgear(card, name);

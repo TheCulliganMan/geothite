@@ -6,6 +6,9 @@ use bevy::prelude::{Assets, Image};
 use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack, trainer_portraits};
 use crystal_runtime::CrystalRuntime;
 
+#[path = "dispatch_portrait.rs"]
+mod dispatch_portrait;
+
 use super::super::{
     PokemonSpriteSide, RenderedTilesetArt, SpriteFrame, battle_sliding_intro_art,
     load_gbcpal_palette, load_named_predef_palette, load_oak_intro_frame,
