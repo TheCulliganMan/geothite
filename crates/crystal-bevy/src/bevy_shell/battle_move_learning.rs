@@ -17,7 +17,12 @@ use super::{
 const SKY: Ink = [145, 208, 255];
 const DEEP: Ink = [10, 20, 42];
 
-#[cfg(any(feature = "voxel-view", feature = "fullscreen-scaling"))]
+#[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+mod pointer;
+#[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+pub(super) use pointer::Pointer;
+
+#[cfg(any(feature = "standalone", feature = "voxel-view", feature = "fullscreen-scaling"))]
 pub(super) fn active(shell: &BevyRuntimeShell) -> bool {
     shell.move_learn_result.is_some()
         || (shell.shell.session().state().pending_move_learn.is_some()

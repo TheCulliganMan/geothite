@@ -3108,6 +3108,14 @@ fn close_visible_special_boundary(runtime_shell: &mut BevyRuntimeShell) -> Resul
         {
             return Ok(());
         }
+        // A live opponent still owns the turn after a mid-round lesson.
+        // Release the knockout frame without resuming the map trainer script.
+        if let Some(battle) = runtime_shell.shell.presentation_snapshot()?.battle
+            && battle.enemy_pokemon.hp > 0
+        {
+            runtime_shell.battle_message_scene = None;
+            return settle_visible_battle_after_action(runtime_shell);
+        }
     }
     if boundary.label == "MoveReminderNoMoves"
         && matches!(

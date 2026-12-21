@@ -122,6 +122,8 @@ Transform::from_xyz(165.0, 216.0, 4.0),),
 const SERVER_CLOCK_UNAVAILABLE: &str = "Server clock unavailable. Restore the connection to resume.";
 
 fn apply_keyboard_input(
+    #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+    pointer: battle_move_learning::Pointer,
     transition_cels: Query<&northstar_transition::Cel>,
     #[cfg(all(feature = "standalone", not(target_arch = "wasm32")))]
     desktop: Option<Res<desktop_settings::DesktopSettings>>,
@@ -151,6 +153,10 @@ fn apply_keyboard_input(
     }
     #[cfg(not(target_arch = "wasm32"))]
     let keys = handheld.as_ref().map(|input| &input.keys).unwrap_or(&keys);
+    #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+    let click = pointer.input(&mut runtime_shell, keys);
+    #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+    let keys = click.as_ref().unwrap_or(keys);
     let Some(rtc_sample) = (*rtc_source).try_sample() else {
         if runtime_shell.last_error.as_deref() != Some(SERVER_CLOCK_UNAVAILABLE) {
             runtime_shell.last_error = Some(SERVER_CLOCK_UNAVAILABLE.to_string());
