@@ -769,16 +769,16 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "..00",
             ],
         },
-        // #064  Keep the pupil above the pale breast.
+        // #064  Round the eye around the original pupil and its single glint.
         "vanechick" => Layer {
             source: 0xafe9_7818,
             left: 17,
             top: 36,
             rows: &[
-                "00..",
+                "2..3",
                 "....",
-                "0...",
-                "...0",
+                "....",
+                "1...",
             ],
         },
         // #065  Separate the beak and the downward gaze.
