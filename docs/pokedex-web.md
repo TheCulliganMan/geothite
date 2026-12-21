@@ -21,6 +21,27 @@ to the external input directory containing `index.html`, `moves.html`,
 State Fair media at their referenced paths. For example, an asset URL under
 `/pokedex/releases/<id>/` needs a matching `releases/<id>/` inside this directory.
 
+To reconcile a staged guide with a specific Northstar game, set
+`CRYSTAL_NORTHSTAR_DEX_RECORDS` to the ignored `POKEDEX_RENDER_DIR` from
+the native `northstar_effective_dex_records_and_water_starter` fixture run
+against that game's `CRYSTAL_KEEPSAKES_PACK`. Keep its `records.json`,
+`moves.json`, `areas.json` and `provenance.json` together. Staging applies
+the effective game data after the move gallery, preserves media URLs and
+records the source media hash separately from the new game data hash.
+Locations use the in-game AREA list with default starter access. They do
+not guarantee access during a specific event or include scripted gifts.
+
+For a local guide update without staging the rest of the site, pass a
+separate output directory. Overlay its files on the original staged guide.
+Keep the original referenced artwork, sounds and other pages. The optional
+report records the old and new fields. Use `--check` on the combined guide
+at release time to reject drift without writing any pages.
+
+```sh
+node tools/sync-northstar-dex.mjs "$CRYSTAL_NORTHSTAR_DEX_RECORDS" "$CRYSTAL_WEB_OUT/pokedex" target/dex-delta target/dex-changes.json
+node tools/sync-northstar-dex.mjs "$CRYSTAL_NORTHSTAR_DEX_RECORDS" "$CRYSTAL_WEB_OUT/pokedex" --check
+```
+
 Follow [local staging](game-content.md#local-staging) for dependencies, media and
 the linked Sound Explorer export. Use a separate, ignored `CRYSTAL_WEB_OUT`
 with the game client already built. From the repository root, run

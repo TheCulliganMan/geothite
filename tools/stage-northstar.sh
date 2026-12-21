@@ -45,6 +45,9 @@ node tools/stage-northstar-dex.mjs "$dex" "$out/pokedex"
 if [ -n "${CRYSTAL_NORTHSTAR_MOVE_GALLERY:-}" ]; then
     node tools/stage-northstar-move-gallery.mjs "$out" "$CRYSTAL_NORTHSTAR_MOVE_GALLERY"
 fi
+if [ -n "${CRYSTAL_NORTHSTAR_DEX_RECORDS:-}" ]; then
+    node tools/sync-northstar-dex.mjs "$CRYSTAL_NORTHSTAR_DEX_RECORDS" "$out/pokedex" "$out/pokedex"
+fi
 cp web-client/northstar/redirect.html "$out/northstar/index.html"
 if [ "${CRYSTAL_NORTHSTAR_RELEASE:-0}" = 1 ]; then
     mkdir -p "$out/tui"
