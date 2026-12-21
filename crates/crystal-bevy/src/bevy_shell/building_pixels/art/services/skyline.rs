@@ -43,6 +43,9 @@ impl Sprite {
             for x in [8, self.w - 9] {
                 self.pilaster(x, 14, 35);
             }
+        } else if self.is_site("MN_MINNEAPOLIS_MILL_POKECENTER_1F") {
+            self.sawtooth();
+            return (c, 18);
         } else if self.is_site("MN_MINNEAPOLIS_POKECENTER_1F") {
             self.deco();
             return (c, 18);

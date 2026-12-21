@@ -266,6 +266,7 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
             (22, 27) | (48, 23) | (66, 11) | (38, 23) | (46, 39) | (60, 39) | (30, 61) | (60, 61),
         ) => (2, 8, 6),
         ("MnDuluth", (102, 37) | (6, 51)) => (2, 8, 4),
+        ("MnMinneapolis", (50, 43)) => (2, 4, 4),
         ("MnDuluth", (6, 29)) | ("MnStPaul", (18, 9) | (60, 31) | (18, 61)) => (2, 10, 6),
         ("MnDuluth", (18, 37)) | ("MnStPaul", (6, 23)) => (2, 12, 6),
         ("MnDuluth", (106, 57)) => (2, 12, 12),
@@ -414,8 +415,8 @@ pub(super) fn build(
         "MnR01C00R00" => add(44, 4, 6, 8, 0xb5, 0x8e, Kind::NelsonFarm, -1, 128),
         "MnMinneapolis" => {
             add(42, 28, 6, 8, 5, 5, Kind::FlourMill, -1, 128);
-            // Three sealed elevations south of the mill. Check all four
-            // blocks as well as collision before covering an installed wall.
+            // The center plot has a clinic entrance in the current city.
+            // Retain a sealed elevation only on a matching, doorless bank.
             for x in [42, 48, 54] {
                 if get(x + 2, 40) == Some(0x95) && get(x, 42) == Some(0x96) {
                     add(x, 40, 4, 4, 0x93, 0x98, Kind::House, -1, 64);

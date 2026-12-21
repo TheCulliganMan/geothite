@@ -4,8 +4,8 @@ use super::{
 };
 
 impl Sprite {
-    // The loading court has no public entrances. Use uninterrupted sills,
-    // railings and planters across the sidewalk edge, never a door or mat.
+    // Only the sealed walls in the loading court use uninterrupted sills
+    // and railings. The clinic entrance goes through the service painter.
     pub(super) fn mill_row(&mut self, west: i32) {
         let w = self.w;
         self.depth = EAVE;

@@ -33,7 +33,9 @@ impl Sprite {
             || self.is_site("MN_LEECH_LAKE_CARE_CABIN")
         {
             self.wall = CEDAR;
-        } else if self.is_site("MN_WINONA_POKECENTER_1F") || self.is_site("MN_SPX_EAST_AID_CLINIC")
+        } else if self.is_site("MN_WINONA_POKECENTER_1F")
+            || self.is_site("MN_MINNEAPOLIS_MILL_POKECENTER_1F")
+            || self.is_site("MN_SPX_EAST_AID_CLINIC")
         {
             self.wall = BRICK;
         } else if self.is_site("MN_MINNEAPOLIS_POKECENTER_1F")
