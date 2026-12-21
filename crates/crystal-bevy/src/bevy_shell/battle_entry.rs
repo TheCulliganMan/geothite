@@ -2111,7 +2111,7 @@ fn advance_visible_pc_transfer_sequence(
         }
         VisiblePcTransferKind::BoxPrint => {}
     }
-    set_shell_action_status(runtime_shell, "BILL'S PC");
+    northstar_pc::names::storage_status(runtime_shell);
     mark_runtime_presentation_dirty(runtime_shell);
     Ok(())
 }
@@ -2679,7 +2679,7 @@ fn advance_visible_pc_release_sequence(
                 runtime_shell.bill_pc_pokemon_action_cursor = None;
                 runtime_shell.pc_notice = None;
                 runtime_shell.field_text_reveal = None;
-                set_shell_action_status(runtime_shell, "BILL'S PC");
+                northstar_pc::names::storage_status(runtime_shell);
                 mark_runtime_presentation_dirty(runtime_shell);
             }
         }
@@ -3399,8 +3399,9 @@ fn visible_exported_special_text_boundaries_with_named_buffers(
         .asm_text
         .as_deref()
         .with_context(|| format!("special text {text_target} has no exported ASM body"))?;
+    let asm_text = northstar_pc::names::text(&snapshot.overworld.map_name, text_target, asm_text);
     let pages = render_visible_asm_text_pages(
-        asm_text,
+        &asm_text,
         named_buffers,
         &snapshot.trainer.player_name,
         visible_rival_name(&snapshot),

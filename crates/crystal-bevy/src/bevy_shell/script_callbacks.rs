@@ -2693,10 +2693,15 @@ fn open_visible_gift_pokemon_pc_notice(
         .asm_text
         .get("_WasSentToBillsPCText")
         .context("ASM text _WasSentToBillsPCText is missing")?;
+    let asm_text = northstar_pc::names::text(
+        &snapshot.overworld.map_name,
+        "_WasSentToBillsPCText",
+        asm_text,
+    );
     let mut named_buffers = snapshot.script_events.named_buffers.clone();
     named_buffers.insert("STRING_BUFFER_1".to_string(), pokemon_name.to_string());
     let pages = render_visible_asm_text_pages(
-        asm_text,
+        &asm_text,
         &named_buffers,
         &snapshot.trainer.player_name,
         visible_rival_name(&snapshot),
@@ -2709,7 +2714,8 @@ fn open_visible_gift_pokemon_pc_notice(
     );
     runtime_shell.field_notice = pages.into_iter().next();
     runtime_shell.pending_gift_pokemon_pc_notice = true;
-    set_shell_action_status(runtime_shell, "GIFT SENT TO BILL'S PC");
+    let storage = northstar_pc::names::storage(&snapshot.overworld.map_name).to_ascii_uppercase();
+    set_shell_action_status(runtime_shell, format!("GIFT SENT TO {storage}"));
     mark_runtime_snapshot_dirty(runtime_shell);
     Ok(())
 }

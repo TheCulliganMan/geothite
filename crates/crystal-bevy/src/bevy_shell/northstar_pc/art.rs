@@ -174,7 +174,7 @@ mod tests {
     #[test]
     fn northstar_pc_longest_titles_keep_a_gutter() {
         for (title, status) in [
-            ("PROF.OAK'S PC", "POKÉDEX"),
+            ("PROF. TAMARACK", "POKÉDEX"),
             ("WITHDRAW", "LONGBOX1 20/20"),
             ("WITHDRAW ITEM", "50/50"),
             ("DEPOSIT", "< KEY ITEMS >"),
@@ -184,7 +184,7 @@ mod tests {
             let right = 155 - status.chars().count() * 6;
             let mut reference = Panel::new(160, 14);
             reference.rect(0, 0, 160, 14, NIGHT);
-            if title == "WITHDRAW" {
+            if matches!(title, "WITHDRAW" | "PROF. TAMARACK") {
                 reference.label(16, 4, title, PAPER);
             } else {
                 reference.title(16, 4, title, PAPER);

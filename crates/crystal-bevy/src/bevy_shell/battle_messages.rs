@@ -6219,8 +6219,9 @@ fn complete_visible_standard_capture(
             stored.location,
             crate::core::models::CaptureStorageLocation::Pc { .. }
         ) {
+            let storage = northstar_pc::names::storage(runtime_shell.shell.current_map_name());
             battle_reward_dialogue::messages(runtime_shell).push_back(format!(
-                "{} was\nsent to BILL's PC.",
+                "{} was\nsent to {storage}.",
                 stored.pokemon.nickname
             ));
             runtime_shell.battle_message_scene = Some(Arc::new(battle_before_completion.clone()));
@@ -7330,7 +7331,7 @@ fn close_visible_pc_surface(runtime_shell: &mut BevyRuntimeShell) -> Result<()> 
             surface_id: "pc:bill-actions".to_string(),
             option_index: 0,
         });
-        set_shell_action_status(runtime_shell, "BILL'S PC");
+        northstar_pc::names::storage_status(runtime_shell);
         trim_event_log(&mut runtime_shell.last_audio_events);
         return Ok(());
     }
@@ -7359,8 +7360,9 @@ fn visible_pc_source_text_pages(
 ) -> Result<Vec<String>> {
     let text = shell.shell.text_snapshot(label)?;
     let source = text.asm_text.as_deref().with_context(|| format!("PC text {label} has no exported ASM text"))?;
+    let source = northstar_pc::names::text(&snapshot.overworld.map_name, label, source);
     let pages = render_visible_asm_text_pages(
-        source, &snapshot.script_events.named_buffers, &snapshot.trainer.player_name,
+        &source, &snapshot.script_events.named_buffers, &snapshot.trainer.player_name,
         visible_rival_name(snapshot), snapshot.progression.time.day_of_week,
     );
     anyhow::ensure!(!pages.is_empty(), "PC text {label} has no source pages");
@@ -7438,8 +7440,14 @@ fn visible_pc_hub_action_label(
     action: VisiblePcHubAction,
 ) -> String {
     match action {
-        VisiblePcHubAction::BillsPc => "BILL's PC".to_string(),
+        VisiblePcHubAction::BillsPc => northstar_pc::names::storage(&snapshot.overworld.map_name).into(),
+        VisiblePcHubAction::PlayerPc if minnesota_map_active(snapshot) => {
+            northstar_pc::names::personal(&snapshot.trainer.player_name)
+        }
         VisiblePcHubAction::PlayerPc => format!("{}'s PC", snapshot.trainer.player_name),
+        VisiblePcHubAction::OakPc if minnesota_map_active(snapshot) => {
+            northstar_pc::names::PROFESSOR.into()
+        }
         VisiblePcHubAction::OakPc => "PROF.OAK's PC".to_string(),
         VisiblePcHubAction::HallOfFame => "HALL OF FAME".to_string(),
         VisiblePcHubAction::TurnOff => "TURN OFF".to_string(),
@@ -7672,7 +7680,7 @@ fn close_visible_bill_pc_move_list(runtime_shell: &mut BevyRuntimeShell) -> Resu
     runtime_shell.bill_pc_action_cursor = Some(MenuCursor {
         surface_id: "pc:bill-actions".to_string(), option_index: 3,
     });
-    set_shell_action_status(runtime_shell, "BILL'S PC");
+    northstar_pc::names::storage_status(runtime_shell);
     Ok(())
 }
 
@@ -7962,7 +7970,7 @@ fn confirm_visible_pc_hub(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
                 label: "PokecenterBillsPCText".to_string(),
                 details: visible_pc_source_text_pages(runtime_shell, &snapshot, "_PokecenterBillsPCText")?,
             });
-            set_shell_action_status(runtime_shell, "BILL'S PC");
+            northstar_pc::names::storage_status(runtime_shell);
         }
         VisiblePcHubAction::PlayerPc => {
             runtime_shell.bill_pc_session_open = false;
@@ -8106,7 +8114,12 @@ fn open_visible_prof_oak_rating(
     runtime_shell.pending_special_sound = Some(fanfare);
     runtime_shell.special_boundary = pages.pop_front();
     runtime_shell.special_boundary_queue = pages;
-    set_shell_action_status(runtime_shell, "PROF.OAK'S RATING");
+    let status = if runtime_shell.shell.current_map_name().starts_with("Mn") {
+        "PROF. TAMARACK'S RATING"
+    } else {
+        "PROF.OAK'S RATING"
+    };
+    set_shell_action_status(runtime_shell, status);
     mark_runtime_snapshot_dirty(runtime_shell);
     Ok(())
 }

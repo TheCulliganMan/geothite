@@ -606,6 +606,8 @@ mod northstar_drill_lair;
 mod northstar_earned_gyms;
 #[path = "tests/northstar_field_audio.rs"]
 mod northstar_field_audio;
+#[path = "tests/northstar_pc_directory.rs"]
+mod northstar_pc_directory;
 #[path = "tests/northstar_friend.rs"]
 mod northstar_friend;
 #[path = "tests/northstar_route_budget.rs"]

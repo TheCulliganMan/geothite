@@ -2728,7 +2728,7 @@ fn finish_visible_save_flow(
                 surface_id: "pc:bill-actions".to_string(),
                 option_index: 3,
             });
-            set_shell_action_status(runtime_shell, "BILL'S PC");
+            northstar_pc::names::storage_status(runtime_shell);
             Ok(())
         }
         VisibleSaveFlowOrigin::BillsPcChangeBox { box_index } => {

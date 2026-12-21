@@ -12838,7 +12838,7 @@ fn visible_scene_dialog_entries(
         return Ok(entries);
     }
     if runtime_shell.bill_pc_action_cursor.is_some() {
-        entries.push("BILL'S PC".to_string());
+        entries.push(northstar_pc::names::storage(&snapshot.overworld.map_name).to_ascii_uppercase());
         entries.extend(visible_bill_pc_action_entries(runtime_shell)?);
         entries.truncate(SCENE_MENU_VISIBLE_ROWS);
         return Ok(entries);

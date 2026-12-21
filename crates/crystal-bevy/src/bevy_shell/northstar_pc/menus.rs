@@ -3,7 +3,7 @@ use anyhow::{Context, Result};
 use crystal_core::models::{MAX_BOX_MONS, PARTY_SIZE, PC_ITEM_CAPACITY};
 use crystal_runtime::RuntimeShellSnapshot;
 
-use super::art;
+use super::{art, names};
 use crate::bevy_shell::battle_panel::{GOLD, MINT, NIGHT, PAPER, Panel};
 use crate::bevy_shell::{
     self as ui, BevyRuntimeShell, VISIBLE_BILL_PC_ACTIONS, VisibleBillPcAction,
@@ -32,7 +32,7 @@ pub(super) fn connection(s: &RuntimeShellSnapshot, shell: &BevyRuntimeShell) -> 
     );
     let (title, status, glyph, rows) = if oak {
         (
-            "PROF.OAK'S PC",
+            names::PROFESSOR,
             "POKÉDEX",
             DEX,
             [
@@ -59,7 +59,7 @@ pub(super) fn connection(s: &RuntimeShellSnapshot, shell: &BevyRuntimeShell) -> 
     } else {
         let pc_box = ui::visible_storage_box(s, shell)?;
         let (title, status, glyph) = if shell.bill_pc_session_open {
-            ("BILL'S PC", "STORAGE", BOX)
+            (names::STORAGE, "STORAGE", BOX)
         } else {
             ("PC NETWORK", "NORTHSTAR", POWER)
         };
@@ -167,7 +167,7 @@ pub(in crate::bevy_shell) fn directory(
             _ => ui::visible_bill_pc_action_label(*action).replace(" <PK><MN>", ""),
         })
         .collect::<Vec<_>>();
-    let mut p = menu("BILL'S PC", &status, icon, &labels, selected, hint);
+    let mut p = menu(names::STORAGE, &status, icon, &labels, selected, hint);
     art::card(&mut p, 2, 79, 48, 26, NIGHT);
     p.label(5, 83, &art::name(&pc_box.name, 7), MINT);
     p.label(
@@ -200,7 +200,7 @@ pub(in crate::bevy_shell) fn player(
     let name = art::name(&s.trainer.player_name, 7);
     let status = format!("{}/{PC_ITEM_CAPACITY}", s.bag.pc_items.len());
     let mut p = menu(
-        &format!("{name}'S PC"),
+        &names::personal(&name).to_uppercase(),
         &status,
         icon,
         &labels,

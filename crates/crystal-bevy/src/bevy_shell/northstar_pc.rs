@@ -5,6 +5,7 @@ mod art;
 mod champions;
 mod inventory;
 mod menus;
+pub(super) mod names;
 mod storage;
 
 use super::{

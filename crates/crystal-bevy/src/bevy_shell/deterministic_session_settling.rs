@@ -2584,7 +2584,7 @@ fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
             surface_id: "pc:bill-actions".to_string(),
             option_index: 2,
         });
-        set_shell_action_status(runtime_shell, "BILL'S PC");
+        northstar_pc::names::storage_status(runtime_shell);
         return Ok(());
     }
     if runtime_shell.bill_pc_move_open && runtime_shell.bill_pc_move_source.is_some() {
@@ -2899,7 +2899,7 @@ fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
             surface_id: "pc:bill-actions".to_string(),
             option_index: 2,
         });
-        set_shell_action_status(runtime_shell, "BILL'S PC");
+        northstar_pc::names::storage_status(runtime_shell);
         return Ok(());
     }
     if runtime_shell.pc_hub_cursor.is_some() {
