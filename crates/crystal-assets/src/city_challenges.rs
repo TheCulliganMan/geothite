@@ -1,7 +1,7 @@
 //! Minneapolis street and club challenges, and the Fair's east gate.
 use std::collections::BTreeMap;
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use crystal_core::state::GameState;
 use crystal_core::world::session::{OverworldInteraction, OverworldInteractionTarget};
 use serde_json::json;
@@ -11,6 +11,8 @@ use crate::{GameDataSet, MapModule};
 
 const CITY: &str = "MnMinneapolis";
 const CLUB: &str = "MnMinneapolisBattleClub";
+const COACH: &str = "MN_MP_CLUB_COACH_INEZ";
+const PAIR: &str = "MnInezNeedsPair";
 const FAIR: &str = "MnStateFairgrounds";
 const DAIRY: &str = "MN_FAIR_DAIRY_KID_TRAINER";
 const RING: &str = "MN_FAIR_RING_FAN_TRAINER";
@@ -24,6 +26,7 @@ impl GameDataSet {
         let mut questions: BTreeMap<String, serde_json::Value> = serde_json::from_slice(
             include_bytes!(concat!(env!("OUT_DIR"), "/city_invitations.json")),
         )?;
+        let practice = self.journey_team(COACH).is_some();
         for (name, prefix) in [(CITY, "MN_EXTRA_MPLS_CYCLE_"), (CLUB, "MN_MP_CLUB_")] {
             let Some(room) = self.maps.get_mut(name) else { continue };
             let decline = format!("{name}SkipChallenge");
@@ -42,6 +45,19 @@ impl GameDataSet {
                 // Keep the actor's identity, patrol and native table intact.
                 // The core only extends regional sight for positive radii.
                 actor.radius = 0;
+                if name == CLUB && id == COACH {
+                    for label in ["MnInezPair", "MnInezExpert"] {
+                        additions.insert(label.into(), questions.remove(label).context("Inez prompt")?);
+                    }
+                    additions.insert(PAIR.into(), json!([
+                        c("faceplayer", &[]),
+                        c("opentext", &[]),
+                        c("writetext", &["MnInezPair"]),
+                        c("waitbutton", &[]),
+                        c("closetext", &[]),
+                        c("end", &[]),
+                    ]));
+                }
                 let prompt = if let Some(question) = questions.remove(id) {
                     let label = format!("{id}ChallengeText");
                     additions.insert(label.clone(), question);
@@ -56,10 +72,15 @@ impl GameDataSet {
                 };
                 for target in [id.clone(), talk_script_label(name, &request.trainer_id, id)] {
                     let Some(original) = room.scripts.get(&target) else { continue };
+                    let prompt = if name == CLUB && id == COACH && (!practice || target != *id) {
+                        "MnInezExpert"
+                    } else {
+                        prompt.as_str()
+                    };
                     additions.insert(invitation(&target), json!([
                         c("faceplayer", &[]),
                         c("opentext", &[]),
-                        c("writetext", &[&prompt]),
+                        c("writetext", &[prompt]),
                         c("yesorno", &[]),
                         c("iffalse", &[&decline]),
                         c("closetext", &[]),
@@ -115,6 +136,11 @@ impl GameDataSet {
         let request = room.trainer_scripts.get(&talk.script)?;
         if rematch.is_none() && state.flags.is_event_flag_set(&request.event_flag).ok()? {
             return None;
+        }
+        if talk.map_name == CLUB && talk.script == COACH && !state.can_start_double_battle()
+            && room.scripts.contains_key(PAIR)
+        {
+            return Some(PAIR.into());
         }
         let ask = invitation(rematch.unwrap_or(&talk.script));
         room.scripts.contains_key(&ask).then_some(ask)

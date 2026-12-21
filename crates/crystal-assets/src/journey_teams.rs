@@ -27,6 +27,13 @@ impl GameDataSet {
         // Route 1 requires only two wins. No optional road or expedition
         // opponents are included in the EXP budget for these teams.
         let (tactics, levels): (Tactics, &[u8]) = match id {
+            // Both opposing slots act every round. Teach targeting before
+            // introducing spread Ground attacks or electric coverage.
+            "MN_MP_CLUB_COACH_INEZ" if matches!(
+                self.trainers.get(id)?.party.as_slice(),
+                [a, b] if a.species == "SODCALF" && b.species == "VANECHICK"
+                    && a.level == 23 && b.level == 23
+            ) => (Practice, &[12, 12]),
             "MN_REED_RELAY" => (Practice, &[12, 13, 14]),
             "MN_ICE_CARGO_GUARD"
             | "MN_ICE_HQ_CARGO_MANIFEST"
@@ -164,6 +171,11 @@ impl JourneyTeam {
         let mut team = trainer.clone();
         for (partner, &level) in team.party.iter_mut().zip(self.levels) {
             partner.level = level;
+            if trainer.trainer_id == "MN_MP_CLUB_COACH_INEZ" {
+                // Take each partner's first lessons, as for a local catch.
+                partner.moves.clear();
+                continue;
+            }
             // At evolution floors, trade early coverage or repeat healing
             // for a move the same species has already learned. Keep the
             // leader's prize TM and the story's Dig and sunshine cues.

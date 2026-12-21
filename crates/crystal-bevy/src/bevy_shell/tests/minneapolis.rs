@@ -1,4 +1,7 @@
 //! Explicit local setup, then production input for ICE battle/rescue/evidence.
+#[path = "inez.rs"]
+mod inez;
+
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::OnceLock;

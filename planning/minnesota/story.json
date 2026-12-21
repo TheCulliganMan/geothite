@@ -564,6 +564,9 @@
     }
   },
   "city_invitations": {
+    "MN_MP_CLUB_COACH_INEZ": [["We each send out", "two at once."], ["Try doubles?", "I teach at Lv.12."]],
+    "MnInezExpert": [["Tougher doubles.", "Ready for a match?"]],
+    "MnInezPair": [["Bring two healthy", "pals for doubles."]],
     "MN_EXTRA_MPLS_CYCLE_01": [["Clock in at six.", "One quick battle?"]],
     "MN_EXTRA_MPLS_CYCLE_02": [["Bus in five.", "Time for a match?"]],
     "MN_EXTRA_MPLS_CYCLE_03": [["One battle for", "my kid to watch?"]],

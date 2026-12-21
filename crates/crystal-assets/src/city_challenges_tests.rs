@@ -40,6 +40,16 @@ fn city_consent_and_fair_lanes() -> Result<()> {
                 },
             };
             let mut state = GameState::reset_wram_for_new_game();
+            if id == super::COACH {
+                let needs_pair = data.resolve_overworld_interaction_dispatch(&state, &hit)?
+                    .context("coach requires two partners")?;
+                assert_eq!(needs_pair.script, super::PAIR);
+                for species in ["BIRCHIT", "PINIT"] {
+                    let partner = data.create_pokemon(species, 12, crystal_core::models::Dv::default())?;
+                    assert!(state.storage.party.add_pokemon(partner));
+                }
+                state.sync_party_from_storage();
+            }
             let ask = data.resolve_overworld_interaction_dispatch(&state, &hit)?
                 .context("trainer conversation")?.script;
             assert_eq!(ask, invitation(id));
