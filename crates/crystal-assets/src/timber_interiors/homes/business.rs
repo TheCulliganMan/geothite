@@ -20,6 +20,26 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
                     "mplsMill",
                 ],
             );
+            // Two price boards over the samples and a stone trading floor.
+            // The wheat seal, book ledgers and both exit carpets stay put.
+            wall(p, 8, &["mplsQuoteUp", "mplsQuoteDown"]);
+            for y in 1..7 {
+                for x in 0..p.width {
+                    let tile = p.tile(x, y);
+                    if tile.starts_with("ash") || tile.starts_with("pine")
+                        || tile.starts_with("hallmorning") || tile.starts_with("galleryWest")
+                        || tile.starts_with("galleryEast")
+                    {
+                        let slab = match (x, y) {
+                            (0, _) => "paversWest",
+                            (9, _) => "paversEast",
+                            (_, 1) => "paversShade",
+                            _ => "pavers",
+                        };
+                        p.paint(x, y, slab);
+                    }
+                }
+            }
             p.paint(8, 2, "mplsFlour");
             p.paint(9, 2, "displaywheat");
             "mplsMill"
