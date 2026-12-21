@@ -769,18 +769,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "..00",
             ],
         },
-        // #064  Round the eye around the original pupil and its single glint.
-        "vanechick" => Layer {
-            source: 0xafe9_7818,
-            left: 17,
-            top: 36,
-            rows: &[
-                "2..3",
-                "....",
-                "....",
-                "1...",
-            ],
-        },
         // #065  Separate the beak and the downward gaze.
         "silohawk" => Layer {
             source: 0x7238_e2d9,
@@ -1480,18 +1468,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "03.0",
                 "03.0",
                 "0..0",
-            ],
-        },
-        // #113  Clarify the profile eye at the wing base.
-        "midgebit" => Layer {
-            source: 0xb667_7b15,
-            left: 23,
-            top: 32,
-            rows: &[
-                "0.",
-                ".3",
-                "..",
-                "00",
             ],
         },
         // #114  Recess the gaze just behind the proboscis.
