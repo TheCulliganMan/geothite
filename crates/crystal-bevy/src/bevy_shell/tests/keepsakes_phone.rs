@@ -85,7 +85,8 @@ fn northstar_pause_readout_uses_the_drawn_labels_only_on_the_regional_screen() -
 
 #[test]
 #[ignore = "requires CRYSTAL_KEEPSAKES_PACK"]
-fn northstar_pause_previews_follow_the_snapshot_and_fit_all_ten_rows() -> Result<()> {
+fn northstar_pause_previews_follow_the_snapshot_and_fit_all_rows() -> Result<()> {
+    use super::super::northstar_lcd::{GOLD, LAKE, MINT, NIGHT};
     use crystal_core::models::Dv;
 
     let mut c = setup()?;
@@ -132,6 +133,12 @@ fn northstar_pause_previews_follow_the_snapshot_and_fit_all_ten_rows() -> Result
         }
         Ok(frame)
     };
+    let outings = render(&s, &options, StartMenuOption::Outings, "outings")?;
+    if let Some(path) = std::env::var_os("CRYSTAL_KEEPSAKES_CAPTURE") {
+        let native = image::RgbaImage::from_raw(160, 144, outings).context("pause raster")?;
+        image::imageops::resize(&native, 960, 864, image::imageops::FilterType::Nearest)
+            .save(PathBuf::from(path).join("pause-outings-6x.png"))?;
+    }
     let party = render(&s, &options, StartMenuOption::Pokemon, "healthy")?;
     s.party.slots[0].pokemon.hp = 1;
     let low = render(&s, &options, StartMenuOption::Pokemon, "low")?;
@@ -149,17 +156,32 @@ fn northstar_pause_previews_follow_the_snapshot_and_fit_all_ten_rows() -> Result
             .context("Options")?;
         options.insert(i, StartMenuOption::Personalization);
     }
-    assert_eq!(options.len(), 10);
+    assert_eq!(options.len(), 12);
     s.trainer.player_name = "LONG-NAME!".to_owned();
     s.trainer.money = 999_999;
+    let spacing = 102 / options.len();
+    let top = 15 + (102 - options.len() * spacing) / 2;
+    let mut spills = Vec::new();
     for (i, &option) in options.iter().enumerate() {
         let frame = render(&s, &options, option, &format!("row-{i}"))?;
         // A single gold strip spanning the menu column must follow focus.
         for row in 0..options.len() {
-            let offset = ((20 + row * 10) * 160 + 84) * 4;
-            assert_eq!(frame[offset..offset + 3] == [255, 195, 90], row == i);
+            let offset = ((top + row * spacing + 2) * 160 + 97) * 4;
+            assert_eq!(frame[offset..offset + 3] == GOLD, row == i);
+        }
+        // The hint has four pixels of padding before the rule. Mint ink
+        // belongs to the preview and footer, never the menu column.
+        for y in 80..117 {
+            let pixel = |x: usize| &frame[(y * 160 + x) * 4..][..3];
+            if (76..80).any(|x| pixel(x) != LAKE)
+                || pixel(80) != NIGHT
+                || (81..160).any(|x| pixel(x) == MINT)
+            {
+                spills.push((option, y));
+            }
         }
     }
+    assert!(spills.is_empty(), "preview outside the left panel: {spills:?}");
     s.boot.modpack_id.push_str("+northstar-grandstand-v1");
     s.overworld.map_name = "MnStateFairgrounds".to_owned();
     let passport = render(&s, &options, StartMenuOption::Journal, "passport")?;
