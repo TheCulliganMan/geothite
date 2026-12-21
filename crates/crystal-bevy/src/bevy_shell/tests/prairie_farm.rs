@@ -1,4 +1,7 @@
 //! Explicit empty-party geometry fixture; earned Q02 progression is separate.
+#[path = "prairie_light.rs"]
+mod prairie_light;
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 

@@ -50,6 +50,18 @@ const PINE: [Color; 3] = [[148, 196, 108], [54, 127, 82], [25, 69, 58]];
 const WATER: Palette = [[255; 3], [66, 99, 255], [8, 33, 255], [57; 3]];
 const NIGHT_GREEN: Palette = [[123, 115, 198], [66, 107, 156], [0, 90, 107], [0; 3]];
 
+// The tractor cutout samples static atlas art outside the landscape pass.
+// Ink zero already carries the clock palette. Only the authored foliage
+// inks need the same moonlight as the surrounding grove.
+pub(super) fn tractor_night_palette(glyph: u8, tile: &BattleTransitionTile) -> Palette {
+    if !(0xef..=0xfe).contains(&glyph) || !prairie::surface(usize::from(glyph), tile).tree() {
+        return tile.palette;
+    }
+    let mut colors = landscape::Light::Night.illuminate(tile.palette);
+    colors[0] = tile.palette[0];
+    colors
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pattern {
     Meadow,

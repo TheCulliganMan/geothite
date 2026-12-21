@@ -17,6 +17,7 @@ use super::{
     BERRY, BRICK, CEDAR, CLAY, COPPER, IVORY, Ink, Kind, LAKE, LINE, PAVING, PINE, PLUM, Plot,
     Ramp, SLATE, STONE, Sprite,
 };
+use crate::bevy_shell::minnesota_field_ink::tractor_night_palette;
 
 // Keep the roof colors of clinics, markets and other service signs uniform.
 // Houses echo the building materials of their own part of town.
@@ -44,17 +45,29 @@ impl Sprite {
         // shaded trees and stone. A doorless structure has no paved forecourt.
         if let Some(street) = street {
             let stride = usize::from(street.map.attributes.width);
+            let night_orchard = self.night
+                && plot.kind == Kind::Tractor
+                && street.map.map_name == "MnR02C00R00"
+                && street.tileset.tileset_id == "mn_prairie_kanto";
             for y in 0..plot.height {
                 for x in 0..plot.width {
                     let u = (x + plot.x) as usize;
                     let v = (y + plot.y) as usize;
                     let block = street.map.blocks[v / 4 * stride + u / 4];
                     let index = usize::from(block) * 16 + v % 4 * 4 + u % 4;
-                    let Some(tile) = street.layout.get(index).and_then(|&g| street.tiles.get(usize::from(g))) else {
+                    let Some(&glyph) = street.layout.get(index) else {
                         continue;
                     };
+                    let Some(tile) = street.tiles.get(usize::from(glyph)) else {
+                        continue;
+                    };
+                    let palette = if night_orchard {
+                        tractor_night_palette(glyph, tile)
+                    } else {
+                        tile.palette
+                    };
                     for (i, &ink) in tile.indices.iter().enumerate() {
-                        let [r, g, b] = tile.palette[usize::from(ink)];
+                        let [r, g, b] = palette[usize::from(ink)];
                         self.dot(
                             x * 8 + i as i32 % 8,
                             y * 8 + i as i32 / 8,
