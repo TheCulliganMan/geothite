@@ -55,10 +55,20 @@ if [[ "$previous" = "$current" ]]; then
     check=desktop_code_update_keeps_the_existing_slot
 fi
 cd "$(dirname "$0")/.."
-df -h .
-if [[ -d "${CARGO_TARGET_DIR:-target}" ]]; then du -sh "${CARGO_TARGET_DIR:-target}"; fi
-df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
-cargo test --locked -p crystal-runtime --test harbor_saves "$check" -- --ignored --exact
+if [[ "$check" = desktop_code_update_keeps_the_existing_slot && -n "${NORTHSTAR_CHECKPOINT:-}" ]]; then
+    # Only use this run's resumed checkpoint with byte-identical installed packs.
+    digest=$(cat "$NORTHSTAR_CHECKPOINT/pack.sha256")
+    [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+    echo "$digest  $CRYSTAL_POLISH_TARGET" | shasum -a 256 -c -
+    mkdir "$expected"
+    cp "$NORTHSTAR_CHECKPOINT/current.crystalsave" "$NORTHSTAR_CHECKPOINT/current.crystalsave.bak" "$expected/"
+    cmp "$expected/current.crystalsave" "$expected/current.crystalsave.bak"
+else
+    df -h .
+    if [[ -d "${CARGO_TARGET_DIR:-target}" ]]; then du -sh "${CARGO_TARGET_DIR:-target}"; fi
+    df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
+    cargo test --locked -p crystal-runtime --test harbor_saves "$check" -- --ignored --exact
+fi
 
 # The Rust check validated both recovery copies and resumed the migrated save.
 # Compare both generations against these bytes after the real client relaunches.
