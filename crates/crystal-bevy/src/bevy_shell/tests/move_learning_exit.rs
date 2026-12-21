@@ -470,6 +470,8 @@ fn inez_turn() -> Result<VisibleShellController> {
     let data = runtime.data();
     let mut c = super::interior_life::fixture_at_tile(&root, &runtime, CLUB, (4, 5));
     let state = c.shell.shell.session_mut().state_mut();
+    // The isolated spawn skips the map-entry callback used by automatic sharing.
+    state.scenes.current_map_name = CLUB.into();
     let learned = |id: &str| LearnedMove {
         name: id.into(),
         current_pp: data.moves[id].pp,
@@ -484,6 +486,7 @@ fn inez_turn() -> Result<VisibleShellController> {
         mon.original_trainer_id = state.player_id;
         mon.nickname = nickname.into();
         if species == "PINIT" {
+            mon.item = Some("EXP_SHARE".into());
             mon.experience =
                 calculate_experience(runtime.growth_rates(), &mon.species.growth_rate, 13)? - 1;
             mon.moves = ["TACKLE", "GROWTH", "ABSORB", "EMBER"]
@@ -523,6 +526,24 @@ fn inez_turn() -> Result<VisibleShellController> {
     for _ in 0..4 {
         super::super::double_battle::choose(&mut c.shell, BattleAction::Move { slot: 0 })?;
     }
+    let state = c.shell.shell.session().state();
+    let learner = state.storage.party.pokemon[2].as_ref().expect("Pinit");
+    let BattleMemory::Trainer { enemy_party, .. } = &state.battle else {
+        panic!("expected an active battle with Inez");
+    };
+    eprintln!(
+        "Inez HP {:?}, credited {:?}, Pinit L{} EXP {}. Messages {:?}",
+        enemy_party.iter().map(|p| p.hp).collect::<Vec<_>>(),
+        state.battle_rewarded_enemy_party_indices,
+        learner.level,
+        learner.experience,
+        c.shell.battle_messages
+    );
+    assert_eq!(enemy_party[0].hp, 0);
+    assert!(enemy_party[1].hp > 0);
+    assert!(state.battle_rewarded_enemy_party_indices.contains(&0));
+    assert!(state.pending_move_learn.is_some(), "no shared award at knockout");
+    c.wait_frames(1)?;
     let mut stats = 0;
     for _ in 0..64 {
         if c.shell.battle_messages.is_empty() && c.shell.battle_level_stats.is_empty() {
@@ -539,7 +560,7 @@ fn inez_turn() -> Result<VisibleShellController> {
         }
         c.press(GameButton::A)?;
     }
-    let snapshot = c.snapshot()?;
+    let snapshot = c.shell.shell.snapshot()?;
     let pending = snapshot.pending_move_learn.expect("bench learner");
     assert_eq!(pending.party_index, 2);
     assert_eq!(pending.learned_move.name, "PIN_MISSILE");
