@@ -152,7 +152,7 @@ fn mill(s: &mut Scene) -> Court {
         s.oval(x, 28, 13, 13, 0xd68644);
         s.oval(x, 28, 10, 10, 0x44394a);
         for i in 0..8 {
-            let (dx, dy) = Scene::orbit(s.1 / 2 + i * 4, 13);
+            let (dx, dy) = Scene::orbit(i * 4 - s.1 / 2, 13);
             s.ray((x, 28), (x + dx, 28 + dy), 0xffc058);
             s.ray((x + 1, 29), (x + dx + 1, 29 + dy), 0xe49250);
             s.span(x + dx - 1, 28 + dy, 3, 0xffdd85);
