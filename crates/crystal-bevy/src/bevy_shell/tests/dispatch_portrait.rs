@@ -99,6 +99,9 @@ fn dispatch_street_cast_and_lake_fisher() -> Result<()> {
     let map = "MnMinneapolis";
     let room = &runtime.data().maps[map];
     let mut shell = interior_life::fixture(&root, &runtime, map, (13, 36)).shell;
+    // The pack parent is only the bootstrap path. Use the same verified
+    // sprite bank as the field renderer after shell initialization.
+    let root = shell.asset_root.clone();
     let mut s = shell.shell.presentation_snapshot()?;
     let mut images = Assets::<Image>::default();
     let mut cache = RenderedTilesetArt::default();
