@@ -248,7 +248,8 @@ fn expanded_floor(p: &mut Plan<'_>) {
                 || !(tile.starts_with("woven")
                     || tile.starts_with("ash")
                     || tile.starts_with("pine")
-                    || tile.starts_with("herringbone"))
+                    || tile.starts_with("herringbone")
+                    || matches!(tile, "joistsSW" | "joistsSE" | "hallRail" | "oakWest" | "oakEast"))
             {
                 continue;
             }
