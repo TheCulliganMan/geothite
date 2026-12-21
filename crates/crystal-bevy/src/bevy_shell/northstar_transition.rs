@@ -279,7 +279,7 @@ fn next_cel(
         });
         return Some(Cel {
             generation: origin.generation,
-            style: if gym.is_some() {
+            style: if gym.is_some() || entry_gym(shell).is_some_and(gym_vs::Gym::faction) {
                 Style::Geode
             } else {
                 style(origin, transition, intros)

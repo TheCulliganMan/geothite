@@ -1,5 +1,6 @@
 //! Gym matchup card drawn on the same native canvas as the field transition.
 
+mod relay;
 mod vignette;
 
 use super::art::Canvas;
@@ -93,8 +94,41 @@ const DESIGNS: [Design; 8] = [
     },
 ];
 
+// Faction battles share the card clock and portrait slide, never a badge
+// or a location opener. A role is bound to a battle, not its map or class.
+const ICE: [Design; 3] = [ice("AGENT"), ice("VOSS"), ice("REED")];
+
+const fn ice(name: &'static str) -> Design {
+    Design {
+        name,
+        battle: "",
+        map: "",
+        city: "TEAM ICE",
+        dark: 0x15273c,
+        middle: 0x28536c,
+        light: 0x9ce7ed,
+    }
+}
+
 impl Gym {
+    pub(super) fn faction(self) -> bool {
+        usize::from(self.0) >= DESIGNS.len()
+    }
+
     pub(super) fn for_battle(battle: &str, map: &str) -> Option<Self> {
+        let role = match battle {
+            "MN_ICE_ENFORCER" => Some(1),
+            "MN_REED_RELAY" => Some(2),
+            "MN_ICE_CARGO_GUARD"
+            | "MN_ICE_RELAY_GUARD"
+            | "MN_ICE_ARC_INTAKE_WEST"
+            | "MN_ICE_ARC_INTAKE_RECORDS" => Some(0),
+            id if id.starts_with("MN_ICE_HQ_") => Some(0),
+            _ => None,
+        };
+        if let Some(role) = role {
+            return Some(Self(DESIGNS.len() as u8 + role));
+        }
         DESIGNS
             .iter()
             .position(|d| d.battle == battle && d.map == map)
@@ -102,7 +136,12 @@ impl Gym {
     }
 
     fn design(self) -> &'static Design {
-        &DESIGNS[usize::from(self.0)]
+        let slot = usize::from(self.0);
+        if self.faction() {
+            &ICE[slot - DESIGNS.len()]
+        } else {
+            &DESIGNS[slot]
+        }
     }
 }
 
@@ -130,7 +169,11 @@ pub(super) const CUT_AT: u16 = 34;
 
 pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, still: bool) {
     if !still && frame < PRELUDE {
-        vignette::draw(canvas, gym, frame);
+        if gym.faction() {
+            relay::draw(canvas, frame);
+        } else {
+            vignette::draw(canvas, gym, frame);
+        }
         return;
     }
     let frame = frame.saturating_sub(PRELUDE);
@@ -196,15 +239,22 @@ pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, sti
         canvas.span(center - half, y, 2 * half, INK);
     }
     canvas.span(center - half, top + 20, 2 * half, d.light);
-    label(
-        canvas,
-        center + 6,
-        top + 7,
-        &format!("{} GYM", d.city),
-        1,
-        CREAM,
-    );
-    badge(canvas, gym, center + offset, top + 23, 2, Some(d.light));
+    if gym.faction() {
+        label(canvas, center, top + 7, d.city, 1, d.light);
+        for side in [-1, 1] {
+            relay::meter(canvas, center + side * (half - 16), top + 14, 4);
+        }
+    } else {
+        label(
+            canvas,
+            center + 6,
+            top + 7,
+            &format!("{} GYM", d.city),
+            1,
+            CREAM,
+        );
+        badge(canvas, gym, center + offset, top + 23, 2, Some(d.light));
+    }
     portrait(canvas, &art.player, player_x, bottom - 18, 65, 0x75c2db);
     portrait(canvas, &art.leader, leader_x, bottom - 18, 74, d.light);
 
@@ -246,7 +296,9 @@ pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, sti
     );
     // Keep the minted badge itself in color on the near side of the header;
     // the much larger ghost above distinguishes the leader side by silhouette.
-    badge(canvas, gym, center - half + 16, top, 1, None);
+    if !gym.faction() {
+        badge(canvas, gym, center - half + 16, top, 1, None);
+    }
 }
 
 fn badge(canvas: &mut Canvas, gym: Gym, center: i32, top: i32, scale: i32, tint: Option<u32>) {
@@ -389,5 +441,98 @@ mod tests {
                 assert!(settled.chunks_exact(4).all(|p| p[3] == 255));
             }
         }
+    }
+
+    #[test]
+    #[ignore = "requires MN_BADGE_TRAILS_PACK and NORTHSTAR_ICE_DIR"]
+    fn ice_relay_cards() -> anyhow::Result<()> {
+        use super::super::{Intro, Style};
+        use crate::bevy_shell::{RenderedTilesetArt, northstar_cast};
+        use bevy::prelude::{Assets, Image};
+        use std::path::PathBuf;
+        let path = PathBuf::from(std::env::var_os("MN_BADGE_TRAILS_PACK").expect("pack"));
+        let root = crystal_assets::AssetRoot::new(path.parent().expect("pack directory"));
+        let runtime = crystal_runtime::CrystalRuntime::from_loaded_compiled_pack(
+            &root,
+            crystal_assets::read_loaded_verified_compiled_game_pack(&path)?,
+        )?;
+        let root = runtime.materialize_runtime_files()?;
+        let dir = PathBuf::from(std::env::var_os("NORTHSTAR_ICE_DIR").expect("receipt folder"));
+        std::fs::create_dir_all(&dir)?;
+        let mut images = Assets::<Image>::default();
+        let mut tiles = RenderedTilesetArt::default();
+        let mut portrait = |key: &str| -> anyhow::Result<Portrait> {
+            let frame = northstar_cast::battle_frame(&mut tiles, &root, key, &mut images)?;
+            let image = images.get(&frame.handle).expect("portrait");
+            Ok(Portrait {
+                width: image.width() as i32,
+                height: image.height() as i32,
+                rgba: image.data.clone().expect("CPU pixels"),
+            })
+        };
+        for (id, map) in [
+            ("MN_ICE_CARGO_GUARD", "MnIceCargoBasement"),
+            ("MN_ICE_ENFORCER", "MnIceRelayFloor"),
+            ("MN_REED_RELAY", "MnIceRelayFloor"),
+            ("MN_GYM_8", "MnDuluthGym"),
+        ] {
+            let trainer = &runtime.data().trainers.trainers[id];
+            let asset = runtime.trainer_portrait(id, &trainer.trainer_class);
+            let entry = Gym::for_battle(id, map).expect("card");
+            assert_eq!(entry.faction(), id != "MN_GYM_8");
+            eprintln!(
+                "{id} {} {asset} {}",
+                trainer.trainer_class,
+                entry.design().name
+            );
+            let matchup = Matchup {
+                name: "CHRIS".into(),
+                player: portrait("battle-player:chris_back")?,
+                leader: portrait(&format!("battle-trainer:{asset}"))?,
+            };
+            let render = |f| art::paint_gym(160, 144, entry, &matchup, f, false);
+            assert_eq!(
+                render(super::PRELUDE + SETTLED),
+                art::paint_gym(160, 144, entry, &matchup, 0, true)
+            );
+            for frame in [0, 9, 18, 29, 35, 36, 42, 46] {
+                image::save_buffer(
+                    dir.join(format!("{id}-{frame}.png")),
+                    &render(frame),
+                    160,
+                    144,
+                    image::ColorType::Rgba8,
+                )?;
+            }
+            image::save_buffer(
+                dir.join(format!("{asset}.png")),
+                &matchup.leader.rgba,
+                matchup.leader.width as u32,
+                matchup.leader.height as u32,
+                image::ColorType::Rgba8,
+            )?;
+        }
+        for id in [
+            "MN_ICE_BOARDER_NILS",
+            "MN_ICE_SKIER_ELSA",
+            "MN_REED_MINE",
+            "MN_R02_T01",
+        ] {
+            assert!(Gym::for_battle(id, "MnIceRelayFloor").is_none());
+        }
+        for (file, style) in [
+            ("rotation-bridge", Style::Duel(Intro::LiftBridge)),
+            ("wild", Style::Aurora),
+        ] {
+            let frame = art::paint(160, 144, style, 0.75, 0.0, false, None);
+            image::save_buffer(
+                dir.join(format!("{file}.png")),
+                &frame,
+                160,
+                144,
+                image::ColorType::Rgba8,
+            )?;
+        }
+        Ok(())
     }
 }
