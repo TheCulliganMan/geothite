@@ -22,6 +22,15 @@ pub(super) fn wild_move_reward(
     level: u8,
     shared: bool,
 ) -> Result<VisibleShellController> {
+    named_wild_move_reward(species, level, shared, None)
+}
+
+pub(super) fn named_wild_move_reward(
+    species: &str,
+    level: u8,
+    shared: bool,
+    nickname: Option<&str>,
+) -> Result<VisibleShellController> {
     let (root, runtime) = winona::load();
     let moves = ["TACKLE", "LEER", "GROWL", "QUICK_ATTACK"];
     // Use the pack's early encounter table, including its experience award.
@@ -48,6 +57,9 @@ pub(super) fn wild_move_reward(
     let lead = state.storage.party.pokemon[0].as_mut().expect("learner");
     lead.experience =
         calculate_experience(runtime.growth_rates(), &lead.species.growth_rate, level)? - 1;
+    if let Some(name) = nickname {
+        name.clone_into(&mut lead.nickname);
+    }
     if shared {
         // The same move at the same level must still prompt separately for each slot.
         lead.nickname = "PINE".into();

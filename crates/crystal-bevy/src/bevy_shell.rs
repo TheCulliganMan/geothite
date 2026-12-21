@@ -50,7 +50,6 @@ mod northstar_dex_art;
 mod northstar_dex_matchups;
 mod northstar_directions;
 mod northstar_evolution;
-mod northstar_evolution_cue;
 mod northstar_field;
 mod northstar_field_audio;
 mod northstar_gear;
@@ -5171,7 +5170,7 @@ struct RenderedViewport {
     /// on those bookkeeping-only frames.
     dialog_key: Option<u64>,
     shell_render_key: Option<u64>,
-    evolution_canvas: Option<u8>,
+    evolution_canvas: Option<u16>,
     snapshot_revision: Option<u64>,
     title_active: bool,
     /// Direction used to construct the currently retained player frames.
@@ -5246,6 +5245,7 @@ struct RenderedTilesetArt {
     battle_panels: battle_panel::BattlePanels,
     northstar_windows: northstar_window::Windows,
     portraits: menu_pokemon::Portraits,
+    evolution_stage: Option<northstar_evolution::Stage>,
     northstar_portrait: Option<northstar_portrait::Portrait>,
     northstar_opening_art: Option<northstar_opening_art::Art>,
     keepsakes_movie: Option<keepsakes_movie::Movie>,

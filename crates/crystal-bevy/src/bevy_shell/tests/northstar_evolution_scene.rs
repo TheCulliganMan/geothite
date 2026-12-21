@@ -1,8 +1,9 @@
+use super::super::northstar_evolution::{BUILD, END, REVEAL, SUCCESS};
 use super::super::*;
-use super::move_learning_exit::wild_move_reward;
+use super::move_learning_exit::named_wild_move_reward;
 
 fn at_evolution() -> Result<VisibleShellController> {
-    let mut c = wild_move_reward("BIRCHIT", 16, false)?;
+    let mut c = named_wild_move_reward("BIRCHIT", 16, false, Some("Pierre"))?;
     for _ in 0..100 {
         if c.shell.visible_evolution.is_some() {
             return Ok(c);
@@ -15,7 +16,9 @@ fn at_evolution() -> Result<VisibleShellController> {
             GameButton::A
         };
         c.press(button)?;
-        c.wait_frames(1)?;
+        if c.shell.visible_evolution.is_none() {
+            c.wait_frames(1)?;
+        }
     }
     anyhow::bail!("missing level-16 BIRCHIT evolution");
 }
@@ -24,10 +27,7 @@ fn at_evolution() -> Result<VisibleShellController> {
 #[ignore = "requires isolated Northstar pack in CRYSTAL_WINONA_TEST_PACK"]
 fn northstar_evolution_portabeau_can_finish_or_cancel_without_a_real_save() -> Result<()> {
     let mut c = at_evolution()?;
-    assert_eq!(
-        c.shell.active_music.as_deref(),
-        Some(northstar_evolution_cue::ID)
-    );
+    assert!(c.shell.active_music.is_none());
     assert!(
         !c.shell
             .shell
@@ -42,10 +42,9 @@ fn northstar_evolution_portabeau_can_finish_or_cancel_without_a_real_save() -> R
         .cancel_snapshot
         .clone()
         .unwrap();
-    capture(&c.shell, "01-birchit")?;
-    c.wait_frames(60)?;
-    capture(&c.shell, "02-building")?;
-    assert!(c.shell.visible_evolution.is_some());
+    assert_eq!(source.nickname, "Pierre");
+    c.wait_frames(usize::from(REVEAL - 1))?;
+    assert_eq!(c.shell.active_music.as_deref(), Some("MUSIC_EVOLUTION"));
     c.press(GameButton::B)?;
     assert!(c.shell.visible_evolution.is_none());
     assert_eq!(c.snapshot()?.party.slots[0].pokemon, *source);
@@ -57,10 +56,7 @@ fn northstar_evolution_portabeau_can_finish_or_cancel_without_a_real_save() -> R
             .pokedex
             .has_caught("PORTABEAU")
     );
-    assert_ne!(
-        c.shell.active_music.as_deref(),
-        Some(northstar_evolution_cue::ID)
-    );
+    assert_ne!(c.shell.active_music.as_deref(), Some("MUSIC_EVOLUTION"));
     assert!(c.shell.battle_messages[0].contains("stopped evolving"));
 
     let mut c = at_evolution()?;
@@ -68,15 +64,45 @@ fn northstar_evolution_portabeau_can_finish_or_cancel_without_a_real_save() -> R
         c.shell.visible_evolution.as_ref().unwrap().picture(),
         ("BIRCHIT", false)
     );
-    c.wait_frames(138)?;
-    capture(&c.shell, "03-portabeau")?;
-    assert_eq!(
-        c.shell.visible_evolution.as_ref().unwrap().picture(),
-        ("PORTABEAU", false)
-    );
-    c.press(GameButton::B)?; // Too late to cancel: the new form has been revealed.
-    assert!(c.shell.battle_evolution_cancellations[0].accepted);
-    c.wait_frames(44)?;
+    let mut art = RenderedTilesetArt::default();
+    let mut images = Assets::<Image>::default();
+    let snapshot = c.snapshot()?;
+    art.northstar_windows.active = minnesota_map_active(&snapshot);
+    art.selected_window_frame_id = textbox_frame_id(snapshot.trainer.options.frame);
+    let mut previous = None;
+    let mut manifest = String::from("tick,file,species,silhouette\n");
+    let dir = std::env::var_os("CRYSTAL_EVOLUTION_RECEIPTS").map(std::path::PathBuf::from);
+    if let Some(dir) = &dir {
+        std::fs::create_dir_all(dir)?;
+    }
+    for tick in 0..END {
+        let scene = c
+            .shell
+            .visible_evolution
+            .as_ref()
+            .context("scene ended early")?;
+        if previous != Some(scene.visual_phase()) {
+            previous = Some(scene.visual_phase());
+            if dir.is_some() || matches!(tick, 0 | BUILD | REVEAL | SUCCESS) {
+                let (species, silhouette) = scene.picture();
+                let file = format!("frame-{tick:04}.png");
+                manifest.push_str(&format!("{tick},{file},{species},{silhouette}\n"));
+                let path = dir.as_ref().map(|d| d.join(&file));
+                capture(&c.shell, &mut art, &mut images, path)?;
+            }
+        }
+        if tick == REVEAL {
+            assert_eq!(scene.picture(), ("PORTABEAU", false));
+            c.press(GameButton::B)?;
+            assert!(c.shell.battle_evolution_cancellations[0].accepted);
+        } else {
+            c.wait_frames(1)?;
+        }
+    }
+    if let Some(dir) = &dir {
+        manifest.push_str(&format!("{END},,return,false\n"));
+        std::fs::write(dir.join("frames.csv"), manifest)?;
+    }
     assert!(c.shell.visible_evolution.is_none());
     assert!(
         c.shell.battle_messages[0]
@@ -96,7 +122,11 @@ fn northstar_evolution_portabeau_can_finish_or_cancel_without_a_real_save() -> R
         };
         c.press(button)?;
     }
-    assert_eq!(c.snapshot()?.party.slots[0].pokemon.species.id, "PORTABEAU");
+    let party = c.snapshot()?.party;
+    let evolved = &party.slots[0].pokemon;
+    assert_eq!(evolved.species.id, "PORTABEAU");
+    assert_eq!(evolved.nickname, "Pierre");
+    assert_eq!(evolved.moves, source.moves);
     assert!(
         c.shell
             .shell
@@ -111,69 +141,27 @@ fn northstar_evolution_portabeau_can_finish_or_cancel_without_a_real_save() -> R
 
 // Composite the actual Bevy drawing commands in a sandboxed ECS world; this
 // captures the 2D LCD without opening a native window or using anyone's save.
-fn capture(shell: &BevyRuntimeShell, name: &str) -> Result<()> {
+fn capture(
+    shell: &BevyRuntimeShell,
+    art: &mut RenderedTilesetArt,
+    images: &mut Assets<Image>,
+    path: Option<std::path::PathBuf>,
+) -> Result<()> {
     use bevy::ecs::world::CommandQueue;
+
     let mut world = World::new();
     let mut queue = CommandQueue::default();
-    let mut images = Assets::<Image>::default();
-    northstar_evolution::render(
-        &mut Commands::new(&mut queue, &world),
-        shell,
-        &mut RenderedTilesetArt::default(),
-        &mut images,
-    )?;
+    northstar_evolution::render(&mut Commands::new(&mut queue, &world), shell, art, images)?;
     queue.apply(&mut world);
     let mut query = world.query::<(&Sprite, &Transform)>();
-    let mut sprites = query.iter(&world).collect::<Vec<_>>();
-    sprites.sort_by(|a, b| a.1.translation.z.total_cmp(&b.1.translation.z));
     assert!(
-        sprites.iter().any(
-            |(sprite, xform)| xform.translation.z == 7.1 && images.get(&sprite.image).is_some()
-        ),
-        "evolution uses actual species artwork"
+        query.iter(&world).any(|(sprite, t)| t.translation.z == 7.1
+            && t.translation.x == 0.
+            && images.get(&sprite.image).is_some()),
+        "evolution uses centered species artwork"
     );
-    let Some(dir) = std::env::var_os("CRYSTAL_EVOLUTION_RECEIPTS") else {
-        return Ok(());
-    };
-    let dir = std::path::PathBuf::from(dir);
-    std::fs::create_dir_all(&dir)?;
-    let mut frame = image::RgbaImage::new(PLAYFIELD_WIDTH as u32, PLAYFIELD_HEIGHT as u32);
-    for (sprite, transform) in sprites {
-        let tint = sprite.color.to_srgba();
-        let texture = images.get(&sprite.image);
-        let size = sprite
-            .custom_size
-            .or_else(|| texture.map(|i| i.size().as_vec2()))
-            .unwrap_or_default();
-        let w = size.x.round() as u32;
-        let h = size.y.round() as u32;
-        if w == 0 || h == 0 {
-            continue;
-        }
-        let pixels = texture.and_then(|image| {
-            let size = image.size();
-            image::RgbaImage::from_raw(size.x, size.y, image.data.as_ref()?.clone())
-        });
-        let mut rect = pixels.as_ref().map_or_else(
-            || image::RgbaImage::from_pixel(w, h, image::Rgba([255; 4])),
-            |pixels| image::imageops::resize(pixels, w, h, image::imageops::FilterType::Nearest),
-        );
-        for pixel in rect.pixels_mut() {
-            for (channel, gain) in pixel
-                .0
-                .iter_mut()
-                .zip([tint.red, tint.green, tint.blue, tint.alpha])
-            {
-                *channel = (*channel as f32 * gain).round() as u8;
-            }
-        }
-        image::imageops::overlay(
-            &mut frame,
-            &rect,
-            (PLAYFIELD_WIDTH * 0.5 + transform.translation.x - size.x * 0.5).round() as i64,
-            (PLAYFIELD_HEIGHT * 0.5 - transform.translation.y - size.y * 0.5).round() as i64,
-        );
+    if let Some(path) = path {
+        super::render_pc_audit_canvas_at_scale(&mut world, images, "evolution", 0.25).save(path)?;
     }
-    frame.save(dir.join(format!("{name}.png")))?;
     Ok(())
 }

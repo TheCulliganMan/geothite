@@ -1,14 +1,26 @@
 use super::*;
 
-const LEAD: u16 = 32;
-const REVEAL: u16 = 136;
-const END: u16 = 176;
+mod audio;
+mod stage;
+
+pub(super) use stage::Stage;
+
+// GB frames. The old cry and the music lead-in have their own space before
+// seven increasingly quick pairs. Keep the background steady throughout.
+pub(super) const BUILD: u16 = 50;
+pub(super) const LEAD: u16 = BUILD + 80;
+const PAIRS: [u16; 7] = [30, 26, 22, 18, 14, 10, 8];
+pub(super) const REVEAL: u16 = LEAD + 256;
+pub(super) const CRY: u16 = REVEAL + 48;
+pub(super) const SUCCESS: u16 = CRY + 52;
+pub(super) const END: u16 = SUCCESS + 210;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) struct Scene {
     frame: u16,
     in_battle: bool,
     source: String,
+    nickname: String,
     target: String,
     shiny: bool,
     reduced_motion: bool,
@@ -16,26 +28,46 @@ pub(super) struct Scene {
 }
 
 impl Scene {
-    pub(super) fn visual_phase(&self) -> u8 {
-        match self.picture() {
-            (species, false) if species == self.source => 0,
-            (species, true) if species == self.source => 1,
-            (_, true) => 2,
-            (_, false) => 3,
+    // Retain the native scene between animation cels, including while
+    // waiting for the final fanfare. Never round through a form change.
+    pub(super) fn visual_phase(&self) -> u16 {
+        let frame = self.frame;
+        if self.reduced_motion {
+            return [SUCCESS, REVEAL, LEAD, 0]
+                .into_iter()
+                .find(|&t| frame >= t)
+                .unwrap_or(0);
+        }
+        match frame {
+            0..BUILD => 0,
+            BUILD..REVEAL => frame - (frame - BUILD) % 2,
+            REVEAL..SUCCESS => frame - (frame - REVEAL) % 4,
+            _ => SUCCESS,
         }
     }
 
     pub(super) fn picture(&self) -> (&str, bool) {
         if self.frame >= REVEAL {
-            (&self.target, false)
-        } else if self.frame < LEAD || self.reduced_motion {
-            (&self.source, false)
-        } else {
-            // First deliberate, then closer together. Keep the background
-            // stable (only the creature changes) and never strobe the screen.
-            let target = matches!(self.frame, 49..=70 | 90..=106 | 121..=135);
-            (if target { &self.target } else { &self.source }, true)
+            return (&self.target, false);
         }
+        if self.frame < LEAD || self.reduced_motion {
+            return (&self.source, false);
+        }
+        let mut elapsed = self.frame - LEAD;
+        for hold in PAIRS {
+            if elapsed < 2 * hold {
+                return (
+                    if elapsed < hold {
+                        &self.source
+                    } else {
+                        &self.target
+                    },
+                    true,
+                );
+            }
+            elapsed -= 2 * hold;
+        }
+        (&self.target, true)
     }
 }
 
@@ -76,85 +108,16 @@ pub(super) fn begin(shell: &mut BevyRuntimeShell, in_battle: bool) -> Result<boo
         frame: 0,
         in_battle,
         source: source.species.id.clone(),
+        nickname: source.nickname.clone(),
         target: target.clone(),
         shiny: visible_pokemon_is_shiny(source),
         reduced_motion: northstar_opening::prefers_reduced_motion(),
         previous_music: shell.active_music.clone(),
     };
-    play_music(shell, northstar_evolution_cue::ID)?;
-    let cry = queue_visible_pokemon_cry(shell, &scene.source, "evolution_before");
-    record_cue_problem(shell, cry);
+    audio::cue(shell, &scene, audio::Cue::Start);
     shell.visible_evolution = Some(scene);
     mark_runtime_snapshot_dirty(shell);
     Ok(true)
-}
-
-fn play_music(shell: &mut BevyRuntimeShell, music: &str) -> Result<()> {
-    let (mode, looped) = if music == northstar_evolution_cue::ID {
-        (crate::assets::ModpackAudioPlaybackMode::RawPcm, false)
-    } else {
-        let playback = shell
-            .shell
-            .runtime()
-            .audio()
-            .require_playback_entry(AudioKind::Music, music)?;
-        (
-            playback.mode,
-            matches!(
-                playback.loop_policy,
-                crate::assets::ModpackAudioLoopPolicy::Loop
-            ),
-        )
-    };
-    clear_pending_music_commands(&mut shell.pending_audio);
-    enqueue_bevy_audio_command(
-        &mut shell.pending_audio,
-        BevyAudioCommand {
-            battle_sound: None,
-            cry_parameters: None,
-            audio_id: music.to_owned(),
-            kind: ModpackAudioKind::Music,
-            mode,
-            looped,
-        },
-    );
-    shell.pending_music_stop = true;
-    shell.active_music = Some(music.to_owned());
-    shell.faded_music = None;
-    shell
-        .last_audio_events
-        .push(format!("evolution music {music}"));
-    Ok(())
-}
-
-fn stop_scene_music(shell: &mut BevyRuntimeShell) {
-    shell
-        .pending_audio
-        .retain(|cmd| !matches!(cmd.kind, ModpackAudioKind::Music));
-    shell.pending_music_stop = true;
-    shell.active_music = None;
-    shell.faded_music = None;
-}
-
-fn record_cue_problem(shell: &mut BevyRuntimeShell, cue: Result<()>) {
-    if let Err(error) = cue {
-        shell
-            .last_audio_events
-            .push(format!("evolution audio unavailable: {error:#}"));
-        trim_event_log(&mut shell.last_audio_events);
-    }
-}
-
-fn restore_music(shell: &mut BevyRuntimeShell, scene: &Scene) {
-    stop_scene_music(shell);
-    if let Some(id) = scene
-        .previous_music
-        .as_deref()
-        .filter(|id| !is_silent_music_id(id))
-    {
-        let restored = play_music(shell, id);
-        record_cue_problem(shell, restored);
-    }
 }
 
 pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: u32, cancel: bool) -> Result<()> {
@@ -168,7 +131,7 @@ pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: u32, cancel: bool) ->
             cancel_visible_field_evolution(shell)?
         };
         if restored {
-            restore_music(shell, &scene);
+            audio::cue(shell, &scene, audio::Cue::Cancel);
             mark_runtime_snapshot_dirty(shell);
             return Ok(());
         }
@@ -176,10 +139,17 @@ pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: u32, cancel: bool) ->
     let previous = scene.frame;
     let previous_phase = scene.visual_phase();
     scene.frame = scene.frame.saturating_add(ticks.min(4) as u16);
+    for (frame, cue) in [
+        (BUILD, audio::Cue::Build),
+        (REVEAL, audio::Cue::Reveal),
+        (CRY, audio::Cue::Cry),
+        (SUCCESS, audio::Cue::Success),
+    ] {
+        if previous < frame && frame <= scene.frame {
+            audio::cue(shell, &scene, cue);
+        }
+    }
     if previous < REVEAL && scene.frame >= REVEAL {
-        stop_scene_music(shell);
-        let cry = queue_visible_pokemon_cry(shell, &scene.target, "evolution_after");
-        record_cue_problem(shell, cry);
         // The existing settlement path owns subsequent text and move-learning.
         // Its generic cue is keyed by this same trigger, so discharge exactly
         // this pair here, not the next Pokémon's reward.
@@ -207,12 +177,8 @@ pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: u32, cancel: bool) ->
             record.accepted = true;
         }
     }
-    if previous < REVEAL + 16 && scene.frame >= REVEAL + 16 {
-        let fanfare = queue_visible_shell_sound_effect(shell, "SFX_CAUGHT_MON");
-        record_cue_problem(shell, fanfare);
-    }
     if scene.frame >= END {
-        restore_music(shell, &scene);
+        audio::cue(shell, &scene, audio::Cue::Return);
         if scene.in_battle {
             refresh_reward_battler(shell, &scene);
         }
@@ -293,63 +259,18 @@ pub(super) fn render(
         images,
     )
     .with_context(|| format!("evolution front sprite {species}"))?;
-    let picture = art.portraits.present(picture, images);
-
-    // Northstar night palette, low lake horizon, and a single four-point star.
-    // No full-screen flashes; space around the Pokémon preserves its outline.
-    rectangle(
-        commands,
-        0.0,
-        0.0,
-        PLAYFIELD_WIDTH,
-        PLAYFIELD_HEIGHT,
-        [20, 33, 51],
-        7.0,
-    );
-    rectangle(
-        commands,
-        0.0,
-        -36.0,
-        PLAYFIELD_WIDTH,
-        72.0,
-        [26, 57, 74],
-        7.02,
-    );
-    rectangle(
-        commands,
-        0.0,
-        -15.0,
-        PLAYFIELD_WIDTH,
-        3.0,
-        [43, 83, 91],
-        7.04,
-    );
-    for (x, y, length) in [
-        (-171.0, 128.0, 4.0),
-        (-112.0, 152.0, 8.0),
-        (77.0, 166.0, 4.0),
-        (144.0, 124.0, 16.0),
-        (184.0, 155.0, 4.0),
-    ] {
-        rectangle(commands, x, y, length, 3.0, [183, 213, 191], 7.05);
-        rectangle(commands, x, y, 3.0, length, [183, 213, 191], 7.05);
-    }
-    // A stationary, stepped aurora halo backs both silhouettes. It does not
-    // switch on or off with them; the LCD never flashes.
-    for row in -23_i16..=23 {
-        let level = 1.0 - (f32::from(row) / 24.0).powi(2);
-        let width = (level.sqrt() * 67.0).round() * 4.0;
-        let inset = (level * 28.0) as u8;
-        rectangle(
-            commands,
-            0.0,
-            52.0 + f32::from(row) * 4.0,
-            width,
-            4.0,
-            [46 + inset, 75 + inset, 80 + inset / 2],
-            7.07,
-        );
-    }
+    stage::draw(commands, scene, &mut art.evolution_stage, images);
+    // The frame is the pack's original square at 1:1 LCD pixels. A short
+    // two-pixel rise accompanies the new cry without resampling the art.
+    let lift = if scene.reduced_motion {
+        0.0
+    } else {
+        match scene.frame.saturating_sub(CRY) {
+            4..=7 | 20..=23 => 4.0,
+            8..=19 => 8.0,
+            _ => 0.0,
+        }
+    };
     commands.spawn((
         Sprite {
             image: picture.handle,
@@ -361,14 +282,29 @@ pub(super) fn render(
             },
             ..default()
         },
-        Transform::from_xyz(0.0, 52.0, 7.1),
+        Transform::from_xyz(0.0, 96.0 + lift, 7.1),
         FieldCommandMarker,
     ));
     spawn_scene_dialog_text_box(commands, art, &shell.asset_root, images, 7.2);
-    for (row, text) in evolution_copy(scene.frame >= REVEAL)
-        .into_iter()
-        .enumerate()
-    {
+    let species = crystal_core::models::pokemon_species_display_name(&scene.target);
+    let name = if scene.nickname.is_empty() {
+        &scene.source
+    } else {
+        &scene.nickname
+    };
+    let first;
+    let lines = if scene.frame < LEAD {
+        first = format!("What? {name}");
+        [first.as_str(), "is evolving!"]
+    } else if scene.frame < REVEAL {
+        [name.as_str(), "Press B to stop"]
+    } else if scene.frame < SUCCESS {
+        ["", ""]
+    } else {
+        first = format!("{species}!");
+        ["It's a", first.as_str()]
+    };
+    for (row, text) in lines.into_iter().enumerate() {
         if text.is_empty() {
             continue;
         }
@@ -381,74 +317,8 @@ pub(super) fn render(
     Ok(())
 }
 
-// An evolution scene never reads the retained battle/field dialogue queue.
-// The second row remains dedicated to the cancel affordance until reveal.
-fn evolution_copy(revealed: bool) -> [&'static str; 2] {
-    if revealed {
-        ["Complete!", ""]
-    } else {
-        ["Evolution", "Press B to stop"]
-    }
-}
-
-fn rectangle(commands: &mut Commands, x: f32, y: f32, w: f32, h: f32, rgb: [u8; 3], z: f32) {
-    commands.spawn((
-        Sprite::from_color(Color::srgb_u8(rgb[0], rgb[1], rgb[2]), Vec2::new(w, h)),
-        Transform::from_xyz(x, y, z),
-        FieldCommandMarker,
-    ));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn modal_copy_is_independent_and_fits_the_lcd() {
-        assert_eq!(evolution_copy(false), ["Evolution", "Press B to stop"]);
-        assert_eq!(evolution_copy(true), ["Complete!", ""]);
-        let inner_cells = FIELD_TEXT_BOX_WIDTH_TILES as usize - 2;
-        for line in evolution_copy(false)
-            .into_iter()
-            .chain(evolution_copy(true))
-        {
-            assert!(line.chars().count() <= inner_cells);
-        }
-    }
-
-    #[test]
-    fn phase_boundaries_show_original_both_silhouettes_and_reveal() {
-        let mut scene = Scene {
-            frame: 0,
-            in_battle: true,
-            source: "BIRCHIT".into(),
-            target: "PORTABEAU".into(),
-            shiny: false,
-            reduced_motion: false,
-            previous_music: None,
-        };
-        for (frame, expected) in [
-            (0, 0),
-            (31, 0),
-            (32, 1),
-            (49, 2),
-            (71, 1),
-            (90, 2),
-            (107, 1),
-            (121, 2),
-            (135, 2),
-            (136, 3),
-            (175, 3),
-        ] {
-            scene.frame = frame;
-            assert_eq!(scene.visual_phase(), expected, "frame {frame}");
-        }
-        scene.reduced_motion = true;
-        for frame in 0..REVEAL {
-            scene.frame = frame;
-            assert_eq!(scene.picture(), ("BIRCHIT", false));
-        }
-        scene.frame = REVEAL;
-        assert_eq!(scene.picture(), ("PORTABEAU", false));
-    }
+#[test]
+fn silhouette_pairs_land_exactly_at_reveal() {
+    assert_eq!(LEAD + 2 * PAIRS.iter().sum::<u16>(), REVEAL);
+    assert!(PAIRS.windows(2).all(|pair| pair[0] > pair[1]));
 }

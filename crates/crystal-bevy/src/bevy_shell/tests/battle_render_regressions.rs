@@ -3759,7 +3759,7 @@ fn accepted_visible_evolution_registers_only_after_the_evolved_text() {
     if startup_policy::is_minnesota(&runtime_shell.runtime) {
         assert!(runtime_shell.visible_evolution.is_some());
         assert!(!runtime_shell.battle_evolution_cancellations[0].accepted);
-        for _ in 0..44 {
+        for _ in 0..northstar_evolution::END.div_ceil(4) {
             northstar_evolution::advance(&mut runtime_shell, 4, false)
                 .expect("advance the evolution through its reveal");
         }
