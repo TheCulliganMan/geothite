@@ -106,6 +106,7 @@ fn dispatch_street_cast_and_lake_fisher() -> Result<()> {
     let mut inventory = String::from("script,x,y,sprite,palette,source,field,skin,coat\n");
     let mut prompts = std::collections::BTreeSet::new();
     let mut fisher = RgbaImage::new(64, 32);
+    let mut night = RgbaImage::new(64, 32);
     for actor in &room.objects {
         let id = actor.script.as_str();
         let bitmap = resolve_visible_object_sprite_asset_id(
@@ -125,10 +126,9 @@ fn dispatch_street_cast_and_lake_fisher() -> Result<()> {
         );
         let look = northstar_field::Look::for_actor(field.design, actor, map, &s.trainer);
         let detail = match look {
-            Some(northstar_field::Look::Person { design, .. }) => format!(
-                "{},{:06x},{:06x}",
-                design.source, design.skin, design.top
-            ),
+            Some(northstar_field::Look::Person { design, .. }) => {
+                format!("{},{:06x},{:06x}", design.source, design.skin, design.top)
+            }
             Some(northstar_field::Look::Pickup) => "pickup,,".into(),
             _ => "pack,,".into(),
         };
@@ -151,34 +151,41 @@ fn dispatch_street_cast_and_lake_fisher() -> Result<()> {
         if id != "MN_MP_LAKE_FISHER" {
             continue;
         }
-        let art = northstar_field::art(
-            &mut cache,
-            &root,
-            &bitmap,
-            look,
-            actor.pal,
-            "day",
-            &mut images,
-        )
-        .context("lake fisher art")?;
-        for (index, direction) in [
-            &art.views.down,
-            &art.views.up,
-            &art.views.left,
-            &art.views.right,
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            for (row, step) in [false, true].into_iter().enumerate() {
-                let pixels = super::pixels(&images, &direction.frame(step));
-                imageops::replace(&mut fisher, &pixels, 16 * index as i64, 16 * row as i64);
+        for (time, sheet) in [("day", &mut fisher), ("night", &mut night)] {
+            let art = northstar_field::art(
+                &mut cache,
+                &root,
+                &bitmap,
+                look,
+                actor.pal,
+                time,
+                &mut images,
+            )
+            .context("lake fisher art")?;
+            for (index, direction) in [
+                &art.views.down,
+                &art.views.up,
+                &art.views.left,
+                &art.views.right,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                for (row, step) in [false, true].into_iter().enumerate() {
+                    let pixels = super::pixels(&images, &direction.frame(step));
+                    imageops::replace(sheet, &pixels, 16 * index as i64, 16 * row as i64);
+                }
             }
         }
     }
     std::fs::write(out.join("street-cast.csv"), inventory)?;
     assert_eq!(prompts.len(), 18);
     fisher.save(out.join("fisher.png"))?;
+    night.save(out.join("fisher-night.png"))?;
+    assert_eq!(
+        night, fisher,
+        "same field kit before environmental lighting"
+    );
     imageops::resize(&fisher, 512, 256, imageops::FilterType::Nearest)
         .save(out.join("fisher-8x.png"))?;
     for label in [
