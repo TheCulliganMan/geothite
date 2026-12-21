@@ -597,6 +597,7 @@ pub use wild_challenge::{
 };
 mod gym_specialties;
 mod journey_teams;
+mod journey_lessons;
 mod opening_battles;
 pub use opening_battles::OpeningLevels;
 mod trainer_rematches;

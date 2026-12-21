@@ -3494,7 +3494,9 @@ impl GameDataSet {
         {
             // Some aces already sit at their evolution floor. Check the whole
             // level sequence to distinguish their previous supporting teams.
-            Cow::Owned(journey.prepare(self, trainer)?)
+            let mut team = journey.prepare(self, trainer)?;
+            crate::journey_lessons::resume(self, trainer, &mut team, enemy_party);
+            Cow::Owned(team)
         } else if let Some(lesson) = self.campaign_battle(&trainer.trainer_id) {
             let ace = enemy_party.iter().map(|p| p.level).max().context("empty saved team")?;
             // Battles saved before the patch retain their complete authored
@@ -3502,6 +3504,7 @@ impl GameDataSet {
             let mut team = trainer.clone();
             if trainer.party.iter().map(|p| p.level).max() != Some(ace) {
                 lesson.prepare(self, &mut team, ace)?;
+                crate::journey_lessons::resume(self, trainer, &mut team, enemy_party);
             }
             Cow::Owned(team)
         } else {

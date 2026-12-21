@@ -387,10 +387,13 @@ impl GameDataSet {
             };
             self.rematch_trainer_at_ace(trainer, ace)?
         } else if let Some(journey) = self.journey_team(&request.trainer_id) {
-            journey.prepare(self, trainer)?
+            let mut team = journey.prepare(self, trainer)?;
+            crate::journey_lessons::adjust(self, trainer, &mut team);
+            team
         } else if let Some(lesson) = self.campaign_battle(&request.trainer_id) {
             let mut team = trainer.clone();
             lesson.prepare(self, &mut team, lesson.ace(&state.storage.party))?;
+            crate::journey_lessons::adjust(self, trainer, &mut team);
             team
         } else {
             trainer.clone()
