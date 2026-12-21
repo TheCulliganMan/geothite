@@ -587,6 +587,15 @@
     "MN_EXTRA_MPLS_CYCLE_18": [["Last lap. Up for", "a battle?"]]
   },
   "regional_talk": {
+    "MnMankato": {
+      "MnWayGardenCoachText": ["bb04e7bdc1f016c31a5eea8ebc8d75521976d156e278b740cb74b962d889db8a", [["Win up the hill!", "You get MUD-SLAP"], ["and the PRAIRIE", "BADGE."], ["The LEADER leaves", "a SUPER POTION"], ["for you on the", "north road, too!"], ["The notebook's", "east of the lab."]]],
+      "MnWayPrairieCoachText": ["d1f95a582242169bb34ef53a293e8299cf108a22050e1f0f4f16218d451fc886", [["Off to the GYM in", "MINNEAPOLIS?"], ["TORVEN left you a", "SUPER POTION on"], ["the north road!"]]]
+    },
+    "MnMankatoGym": {
+      "MnMankatoGymGuideText": ["1f1b8c58364b19957c7f1f6c026d6c46befb7d3f2e7573a41ac6f6b0ac798da6", [["GUIDE: Win here", "for MUD-SLAP!"], ["Our LEADER leaves", "a SUPER POTION"], ["on the north road", "for winners, too."], ["Win by the west", "steps. Hop down."], ["Win in the pit for", "the east stairs."], ["Hop south to exit."]]],
+      "MnMankatoGymLeaderGiftText": ["b26c056698dc832db3c7d59ad1248aecc1cfbcd03e7af60f3b706754654763e1", [["TORVEN: Here's the", "PRAIRIE BADGE!"], ["Take my MUD-SLAP", "TM too."], ["Heading north to", "MINNEAPOLIS?"], ["I'll leave a SUPER", "POTION for you"], ["on the north road."]]],
+      "MnMankatoGymLeaderFullText": ["02d92821a1ec2b56ec1de4b492c42de2309b04467bbb654ba7da5e0709116ec2", [["TORVEN: You won", "the PRAIRIE BADGE!"], ["Clear a TM slot", "for MUD-SLAP."], ["I'll leave a SUPER", "POTION for you"], ["on the north road."]]]
+    },
     "MnMinneapolisGym": {
       "MnMinneapolisGymGuideText": ["2a095033ce2d8e1967dd5efb5a606a6a07817a25d8eb5598e5b472edd491bc39", [["GUIDE: ELECTRIC", "types run the GYM!"], ["Beat the trainer", "by the WEST panel."], ["Face the switch", "and press it."]]],
       "MnMinneapolisGymProgressWestText": ["6db859cf6f2220d4d25aae6a07d4074754e533deb84873c3af5d14ebe4c2d5f4", [["GUIDE: See the", "WEST switch?"], ["Face it and turn", "it ON."]]],

@@ -323,8 +323,7 @@
     "MnCaseyRaceEndText": ["8b50eb1252ca7424fcd71c3ebdd652c0ad83a4098332a68da3bf7aae4607addb", [["CASEY: GREYTAG ran", "back for me!"], ["He always does", "when I come in"], ["last."], ["After BADGE four,", "meet us on the"], ["fishing pier in", "BRAINERD!"]]],
     "MnMKNotebookAfterText": ["9eddfe69e51dafeb11857f7b47cae9d2478e17b354442b644cfde3c0ccc53605", [["Your tracing fits!"], ["Both ink blots", "curl to the left."]]],
     "MnMKNotebookText": ["efb17956ea4d0d65fbe7a8faf7abe36b74d0a5661b08f43c5bd8cd8bbc2c13e1", [["LAKE LEVELS", "Both lakes read 6."], ["Someone wrote a 6", "over each 7!"], ["Both ink blots", "curl to the left."], ["You trace the page", "on scrap paper."]]],
-    "MnPrairieWaitText": ["c551eb9acd10a86901fd22037eae937dccaaea93dc0a570edb54a18782aaa0d5", [["KIT left a note."], ["Stop the pumps in", "BOUNDARY WATERS."], ["Then come back to", "plant the flowers."]]],
-    "MnWayGardenCoachText": ["bb04e7bdc1f016c31a5eea8ebc8d75521976d156e278b740cb74b962d889db8a", [["TORVEN's GYM is", "up the hill!"], ["Check the notebook", "east of the lab."]]]
+    "MnPrairieWaitText": ["c551eb9acd10a86901fd22037eae937dccaaea93dc0a570edb54a18782aaa0d5", [["KIT left a note."], ["Stop the pumps in", "BOUNDARY WATERS."], ["Then come back to", "plant the flowers."]]]
   },
   "MnMankatoGym": {
     "MN_GYM_2_TRAINER_1AfterVisit0Text": ["05eff83577654693facc2e9738bcd02040e9bbad4416ef11f7cff4b98d11d2a5", [["CALDREN: Look at", "the dirt under"], ["SODCALF's hoof!"], ["It's moving!"]]],
