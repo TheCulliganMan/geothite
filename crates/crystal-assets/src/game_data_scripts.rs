@@ -1,3 +1,6 @@
+#[path = "minneapolis_gym_access.rs"]
+mod minneapolis_gym_access;
+
 impl GameDataSet {
     /// Whether the pack contains the Minnesota region.
     pub fn is_minnesota(&self) -> bool {
@@ -554,6 +557,9 @@ impl GameDataSet {
             .with_context(|| format!("missing map module for {}", session.map.name))?;
         let mut eligible_scripts = BTreeSet::new();
         for (source_script, request) in &module.trainer_scripts {
+            if minneapolis_gym_access::locked(state, &session.map.name, source_script)? {
+                continue;
+            }
             if crystal_core::battle::double_trainers::is_double_trainer(
                 &request.trainer_class, &request.trainer_id,
             ) && !state.can_start_double_battle() {
@@ -697,6 +703,10 @@ impl GameDataSet {
         let Some(mut dispatch) = self.resolve_overworld_interaction(state, interaction)? else {
             return Ok(None);
         };
+        if minneapolis_gym_access::locked(state, &dispatch.map_name, &dispatch.script)? {
+            dispatch.script = minneapolis_gym_access::REQUIREMENTS.into();
+            return Ok(Some(dispatch));
+        }
         if let Some(script) = self.cabin_conversation(state, &dispatch) {
             dispatch.script = script.into();
             return Ok(Some(dispatch));
