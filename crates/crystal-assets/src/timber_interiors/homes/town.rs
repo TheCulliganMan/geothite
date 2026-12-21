@@ -63,7 +63,6 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
             // The rug was still using the original table's solid apron.
             p.open(1, 4, "runnerWestNE");
             p.open(2, 4, "runnerEastNW");
-            p.paint(2, 5, "runnerEastSW");
         }
         "MnBoundaryRootBeerCabin" => {
             // Dorothy serves across the four existing counter cells. Keep

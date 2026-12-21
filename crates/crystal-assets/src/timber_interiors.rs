@@ -9,7 +9,9 @@ use std::sync::LazyLock;
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
+mod homes;
 mod projection;
+pub use homes::open_residential_aisles;
 pub use projection::{Cell, Glyph, Interior, resolve};
 
 type Palette = [[u8; 12]; 8];

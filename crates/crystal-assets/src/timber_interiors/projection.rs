@@ -22,7 +22,7 @@ pub struct Cell {
     pub name: &'static str,
     /// Original metatile before a room-specific drawing split.
     pub block: u16,
-    tile: &'static Tile,
+    pub(super) tile: &'static Tile,
     palette: &'static Palette,
     overhang: Option<Overhang>,
 }
@@ -77,7 +77,7 @@ impl Cell {
 }
 
 impl Collection {
-    fn cell(&'static self, name: &str, block: u16, palette: &str) -> Option<Cell> {
+    pub(super) fn cell(&'static self, name: &str, block: u16, palette: &str) -> Option<Cell> {
         let (name, tile) = self.tiles.get_key_value(name)?;
         Some(Cell {
             name,
@@ -198,7 +198,7 @@ fn is_plank(name: &str) -> bool {
 }
 
 impl Room {
-    fn project(
+    pub(super) fn project(
         &self,
         art: &'static Collection,
         map: &str,
@@ -339,9 +339,13 @@ pub fn resolve(
     }
     let art = drawings()?;
     let mut interior = if let Some(room) = art.rooms.get(map) {
-        room.project(art, map, tileset, width, blocks)
+        super::homes::project(art, room, map, tileset, width, blocks)?.map(|(room, _)| room)
     } else if let Some(room) = art.public.get(map) {
-        room.project(art, tileset, width, blocks, layout)
+        let mut interior = room.project(art, tileset, width, blocks, layout);
+        if map == "MnR01Farmhouse" && let Some(farm) = &mut interior {
+            super::homes::furnish(art, farm, map, width, blocks)?;
+        }
+        interior
     } else {
         None
     };
