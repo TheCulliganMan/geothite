@@ -1,4 +1,7 @@
 //! Explicit room/party fixtures; all traversal and interaction use production input.
+#[path = "residential_rooms.rs"]
+mod residential_rooms;
+
 use std::path::PathBuf;
 
 use bevy::prelude::{Assets, Image, Mut};
