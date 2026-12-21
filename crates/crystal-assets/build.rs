@@ -88,16 +88,24 @@ fn main() -> Result<()> {
     println!("cargo:rerun-if-changed={}", talk.display());
     type Edits = BTreeMap<String, (String, Vec<pages::AuthoredDialoguePage>)>;
     let mut rooms: BTreeMap<String, Edits> = serde_json::from_slice(&fs::read(talk)?)?;
-    let dispatch: BTreeMap<String, Edits> =
-        serde_json::from_value(story["dispatch_dialogue"].clone())?;
-    for (map, edits) in dispatch {
+    let regional: BTreeMap<String, Edits> =
+        serde_json::from_value(story["regional_talk"].clone())?;
+    for (map, edits) in regional {
+        let room = rooms.entry(map.clone()).or_default();
         for (label, edit) in edits {
             ensure!(
-                rooms.entry(map.clone()).or_default().insert(label, edit).is_none(),
-                "duplicate dispatch dialogue in {map}"
+                room.insert(label, edit).is_none(),
+                "duplicate regional dialogue in {map}"
             );
         }
     }
+    let invitations: BTreeMap<String, Vec<pages::AuthoredDialoguePage>> =
+        serde_json::from_value(story["city_invitations"].clone())?;
+    let questions = invitations
+        .into_iter()
+        .map(|(id, pages)| Ok((id, pages::compile(&pages)?)))
+        .collect::<Result<BTreeMap<_, _>>>()?;
+    fs::write(out.join("city_invitations.json"), serde_json::to_vec(&questions)?)?;
     let mut compiled = BTreeMap::new();
     for (map, changes) in rooms {
         let mut scripts = BTreeMap::new();

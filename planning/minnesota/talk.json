@@ -356,7 +356,6 @@
     "MN_EXTRA_MPLS_CYCLE_18Lost": ["c5b1aa715ce46f337393a369d224521d353e63cfb2c1dbd8c25fb8f704677ce2", [["The kid at the", "shop saw me win!"]]],
     "MN_EXTRA_MPLS_CYCLE_18ReturnText": ["2d7ef6c12735b580d46765c16ae4b931f0142c233352432ef4d2a319251dc95c", [["The kid at the", "shop spotted my"], ["move a mile away!"]]],
     "MN_EXTRA_MPLS_CYCLE_18Won": ["b0ac13c2fa61d09257f89db92effcbe3f463d0b52846dd6b1f4e036898189f19", [["The kid's cheering", "for YOU?"]]],
-    "MN_MP_LAKE_FISHERText": ["3d6e281f93071c8e0dfa52d37220edd0ed424080df1f60f38c1526d34252161f", [["My brother and I", "were speaking"], ["Somali."], ["ICE demanded our", "papers!"], ["We were both born", "here!"], ["I won't give them", "our pals' names."]]],
     "MN_MP_MILL_WORKERS_PLAQUEText": ["a0f4048c972387ce251263679b12aaae8af2d3a7e659478bc6eaf60b8737c8bb", [["MILL WORKERS", "Grain to flour"]]],
     "MN_MP_NORTH_ARTISTVisit0Text": ["bf4e8aa61b731aed358a7023e65df1ac1ae99288bb70f762fda59cd1c5802379", [["The printer's dad", "showed me where"], ["the lever goes."], ["He could draw it", "blindfolded!"]]],
     "MN_MP_NORTH_LOOP_VENDORVisit0Text": ["2d9ac0d67232fabad70e09cd0905764fdffb0b7158b369c967ab51d813585537", [["The new map shows", "Mill Door Two!"], ["It's up beside my", "ICE OUT sign."]]],

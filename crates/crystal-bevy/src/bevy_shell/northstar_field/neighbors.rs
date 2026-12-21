@@ -59,6 +59,7 @@ fn occupation(script: &str) -> Option<&'static str> {
         | "MnGrandMaraisPainter"
         | "MnGrandMaraisArtistHouseArtist"
         | "MN_ST_CLOUD_OVERLOOK_ARTIST"
+        | "MN_MP_NORTH_ARTIST"
         | "MN_MP_ARTSSTUDIO_HOST" => "mn_local_painter",
         "MN_DULUTH_X_POTTERYHOUSE_F1_HOST" => "mn_local_potter",
         "MN_MP_PRINTSHOP_HOST" | "MN_DL_INTERIOR_SAIL_MENDER" | "MnFairCraftVendor" => {
@@ -192,9 +193,9 @@ fn occupation(script: &str) -> Option<&'static str> {
         | "MN_ML_PARK_ANGLER"
         | "MN_R06_LAKE_ANGLER"
         | "MN_R08_FISHER" => "mn_local_angler",
+        "MN_MP_LAKE_FISHER" => "mn_local_lake_fisher",
         "MnDuluthFloatingFisher2"
         | "MN_BEMIDJI_PIER_FISHER"
-        | "MN_MP_LAKE_FISHER"
         | "MN_R03_ANGLER"
         | "MN_R05_FISHER"
         | "MN_ST_PAUL_RIVER_FISHER" => "mn_local_fly_fisher",
@@ -274,6 +275,10 @@ fn occupation(script: &str) -> Option<&'static str> {
         | "MN_WINONA_STATION_PADDLER"
         | "MN_ST_PAUL_DEPOT_PASSENGER"
         | "MN_DETROIT_STATION_TRAVELER" => "mn_local_daytripper",
+        "MN_MP_MUSEUM_VISITOR" => "mn_local_daytripper",
+        "MN_MP_BATTLE_CLUB_FAN" => "mn_local_spectator",
+        "MN_MP_PARK_WITNESS" => "mn_local_traveler",
+        "MN_MP_SOUTH_PARK_GUIDE" => "mn_local_runner",
         "MN_R01_HOLLOW_GUIDE"
         | "MN_R03_CAVE_WALKER"
         | "MN_R05_CUT_WALKER"
@@ -569,6 +574,15 @@ const NEIGHBORS: &[Design] = &[
         (Hair::Crop, Hat::Knit, Cut::Work, Mark::Radio),
     ),
     // Harbor, Boundary Waters and the riverbanks.
+    field_design(
+        "mn_local_lake_fisher",
+        false,
+        [1.39, 1.03],
+        [
+            0xf9ba8e, 0x893b32, 0xc05a26, 0x204751, 0xffde84, 0x62d5cf, 0x503340,
+        ],
+        (Hair::Windswept, Hat::Bucket, Cut::Vest, Mark::Tackle),
+    ),
     field_design(
         "mn_local_angler",
         false,

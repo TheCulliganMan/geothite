@@ -21,9 +21,11 @@ fn invitation(label: &str) -> String {
 
 impl GameDataSet {
     pub(super) fn materialize_city_challenges(&mut self) -> Result<()> {
+        let mut questions: BTreeMap<String, serde_json::Value> = serde_json::from_slice(
+            include_bytes!(concat!(env!("OUT_DIR"), "/city_invitations.json")),
+        )?;
         for (name, prefix) in [(CITY, "MN_EXTRA_MPLS_CYCLE_"), (CLUB, "MN_MP_CLUB_")] {
             let Some(room) = self.maps.get_mut(name) else { continue };
-            let prompt = format!("{name}ChallengeText");
             let decline = format!("{name}SkipChallenge");
             let mut additions = BTreeMap::new();
             let mut targets = BTreeMap::new();
@@ -40,6 +42,18 @@ impl GameDataSet {
                 // Keep the actor's identity, patrol and native table intact.
                 // The core only extends regional sight for positive radii.
                 actor.radius = 0;
+                let prompt = if let Some(question) = questions.remove(id) {
+                    let label = format!("{id}ChallengeText");
+                    additions.insert(label.clone(), question);
+                    label
+                } else {
+                    let label = format!("{name}ChallengeText");
+                    additions.entry(label.clone()).or_insert_with(|| json!([
+                        c("text", &["\"Up for a battle?\""]),
+                        c("done", &[]),
+                    ]));
+                    label
+                };
                 for target in [id.clone(), talk_script_label(name, &request.trainer_id, id)] {
                     let Some(original) = room.scripts.get(&target) else { continue };
                     additions.insert(invitation(&target), json!([
@@ -57,10 +71,6 @@ impl GameDataSet {
             if additions.is_empty() {
                 continue;
             }
-            additions.insert(prompt, json!([
-                c("text", &["\"Up for a battle?\""]),
-                c("done", &[]),
-            ]));
             additions.insert(decline, json!([c("closetext", &[]), c("end", &[])]));
             ensure!(
                 additions.keys().all(|key| !room.scripts.contains_key(key)),

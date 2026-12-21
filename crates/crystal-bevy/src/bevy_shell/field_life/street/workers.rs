@@ -46,6 +46,7 @@ impl Street {
         let on_water = matches!(
             source,
             "mn_local_angler"
+                | "mn_local_lake_fisher"
                 | "mn_local_fly_fisher"
                 | "mn_resident_fisher"
                 | "mn_resident_fishing_guru"
