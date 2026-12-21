@@ -278,7 +278,7 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
             (9, 11) | (47, 9) | (19, 21) | (47, 17) | (7, 45) | (63, 51) | (71, 59),
         ) => (3, 6, 4),
         ("MnMinneapolis", (22, 9) | (66, 9) | (70, 45)) => (4, 10, 8),
-        ("MnMinneapolis", (10, 21)) => (4, 10, 6),
+        ("MnMinneapolis", (10, 21)) => (4, 10, 8),
         ("MnMinneapolis", (57, 9) | (9, 29) | (73, 53) | (17, 51) | (53, 59)) => (5, 8, 6),
         ("MnMinneapolis", (74, 9) | (76, 59) | (74, 17) | (44, 51) | (60, 17) | (60, 45)) => {
             (2, 4, 4)
@@ -412,7 +412,16 @@ pub(super) fn build(
     match id {
         "MnRochester" => add(10, 20, 4, 6, 5, 5, Kind::ClockTower, -1, 96),
         "MnR01C00R00" => add(44, 4, 6, 8, 0xb5, 0x8e, Kind::NelsonFarm, -1, 128),
-        "MnMinneapolis" => add(42, 28, 6, 8, 5, 5, Kind::FlourMill, -1, 128),
+        "MnMinneapolis" => {
+            add(42, 28, 6, 8, 5, 5, Kind::FlourMill, -1, 128);
+            // Three sealed elevations south of the mill. Check all four
+            // blocks as well as collision before covering an installed wall.
+            for x in [42, 48, 54] {
+                if get(x + 2, 40) == Some(0x95) && get(x, 42) == Some(0x96) {
+                    add(x, 40, 4, 4, 0x93, 0x98, Kind::House, -1, 64);
+                }
+            }
+        }
         "MnBrainerd" => add(54, 32, 4, 6, 5, 5, Kind::WaterTower, -1, 96),
         "MnBemidji" => add(16, 30, 8, 6, 5, 5, Kind::LogSled, -1, 96),
         "MnR02C00R00" => {

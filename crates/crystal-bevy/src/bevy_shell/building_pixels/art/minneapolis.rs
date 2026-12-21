@@ -4,6 +4,98 @@ use super::{
 };
 
 impl Sprite {
+    // The loading court has no public entrances. Use uninterrupted sills,
+    // railings and planters across the sidewalk edge, never a door or mat.
+    pub(super) fn mill_row(&mut self, west: i32) {
+        let w = self.w;
+        self.depth = EAVE;
+        match west {
+            42 => {
+                self.wall = BRICK;
+                self.roof = PINE;
+                self.front(10);
+                // Stepped limestone cap, recessed attic vents and paired
+                // shop shades along the ground-floor window bays.
+                for (x, y) in [(2, 7), (10, 4), (21, 1)] {
+                    self.rect(x, y, w - 2 * x, 12 - y, LINE);
+                    self.rect(x + 1, y + 1, w - 2 * x - 2, 11 - y, BRICK[2]);
+                    self.courses(x, y, w - 2 * x, &[LINE, STONE[4], STONE[2]]);
+                }
+                for x in (24..42).step_by(5) {
+                    self.rect(x, 5, 3, 5, BRICK[0]);
+                    self.rect(x, 5, 2, 1, BRICK[4]);
+                }
+                for left in [7, 32] {
+                    self.courses(
+                        left,
+                        36,
+                        25,
+                        &[LINE, PINE[4], PINE[2], PINE[2], PINE[1], LINE],
+                    );
+                    for x in (left + 1..left + 24).step_by(6) {
+                        self.courses(x, 37, 3, &[STONE[4], STONE[3], STONE[2], STONE[1], LINE]);
+                    }
+                }
+                for x in [6, 57] {
+                    self.planter(x, 63);
+                }
+            }
+            48 => {
+                self.wall = STONE;
+                self.roof = LAKE;
+                self.front(25);
+                self.chimney(32);
+                self.slope(9, 25);
+                for center in [17, 46] {
+                    self.cross_gable(center, 1, 25, 14);
+                }
+                // A continuous raised porch with two bays and no gap for steps.
+                for x in [4, 30, 56] {
+                    self.rect(x, 34, 4, 26, LINE);
+                    self.rect(x + 1, 34, 2, 24, STONE[3]);
+                    self.rect(x, 35, 4, 3, LAKE[1]);
+                }
+                self.courses(2, 31, 60, &[LINE, LAKE[4], LAKE[2], LAKE[1], LINE]);
+                for x in (7..57).step_by(4) {
+                    self.rect(x, 54, 2, 6, LAKE[0]);
+                    self.rect(x, 54, 1, 5, LAKE[3]);
+                }
+                self.courses(4, 53, 56, &[STONE[4], LINE]);
+                self.courses(3, 59, 58, &[LINE, STONE[3], STONE[1], LINE]);
+            }
+            _ => {
+                self.wall = BRICK;
+                self.roof = COPPER;
+                self.front(21);
+                // North-facing sawtooth lights repeat the foundry's glazing.
+                for x in 1..w - 1 {
+                    let pane = (x - 1) % 21;
+                    let y = 1 + pane / 2;
+                    self.rect(x, y, 1, 19 - y, LINE);
+                    self.courses(x, y, 1, &[LINE, COPPER[4], COPPER[2], LINE]);
+                    if pane % 7 > 1 {
+                        self.rect(x, y + 4, 1, 14 - y, COPPER[1]);
+                        self.rect(x, y + 4, 1, 1, COPPER[3]);
+                        if self.night {
+                            self.rect(x, 15, 1, 2, GOLD | super::LIT);
+                        }
+                    }
+                }
+                self.courses(1, 18, 62, &[LINE, COPPER[3], COPPER[1], LINE]);
+                for x in [3, 29, 56] {
+                    self.rect(x, 22, 5, 37, LINE);
+                    self.rect(x + 1, 22, 3, 36, BRICK[2]);
+                    self.rect(x + 1, 22, 1, 36, BRICK[4]);
+                    self.courses(x, 54, 5, &[STONE[4], STONE[2], STONE[1], LINE]);
+                }
+                for x in [10, 36] {
+                    self.window(x, 25, 17, 9, false);
+                    self.courses(x - 1, 35, 19, &[LINE, STONE[3], STONE[1]]);
+                }
+            }
+        }
+    }
+
     pub(super) fn city_block(&mut self) -> bool {
         // Pair a street-level use with its upstairs silhouette. The entrance,
         // illuminated windows and shadows still belong to the street painter.

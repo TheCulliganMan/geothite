@@ -181,6 +181,11 @@ fn render(
             | Granite | Portage | FallenCedar | PressureRidge | Crossing | HeadwatersPost
     ) {
         sprite.scenery(plot, street, morning);
+    } else if plot.kind == House
+        && plot.door < 0
+        && street.is_some_and(|s| s.map.map_name == "MnMinneapolis")
+    {
+        sprite.mill_row(plot.x / 2);
     } else if plot.kind == ParkGate {
         sprite.park_gate(plot.x == 0);
     } else if let Some(front) = front {
