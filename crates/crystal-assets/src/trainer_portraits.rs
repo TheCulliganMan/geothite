@@ -41,6 +41,9 @@ fn original_color(id: &str, hash: &sha2::digest::Output<Sha256>) -> bool {
         "mn_portrait_city_cyclist_m" => {
             "c5740c7dbef5c0c8c818f401b3f9d1464e2674a490bc67a3ff6e77d7a3d4880d"
         }
+        "mn_portrait_cooltrainer_f" => {
+            "b7583f611f39b302097859a2f76db364b452ee543aeb9514e4d6216a12e0d370"
+        }
         "mn_portrait_cooltrainer_m" => {
             "4f93ddccabe4219b605685fb1ab08d8aec5d538e17a0f82792b069aa2acd7806"
         }

@@ -27,6 +27,37 @@ fn pixels(images: &Assets<Image>, frame: &SpriteFrame) -> image::RgbaImage {
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK and prior before.png in MN_LEAGUE_RENDER_DIR"]
+fn club_coach_native_head() -> Result<()> {
+    use super::super::{minnesota_battle_backdrop, northstar_cast};
+
+    let dir = PathBuf::from(std::env::var("MN_LEAGUE_RENDER_DIR")?);
+    let before = image::open(dir.join("before.png"))?.into_rgba8();
+    let (_, game) = super::winona::load();
+    let root = game.materialize_runtime_files()?;
+    let mut images = Assets::default();
+    let frame = northstar_cast::battle_frame(
+        &mut RenderedTilesetArt::default(),
+        &root,
+        "battle-trainer:mn_portrait_cooltrainer_f",
+        &mut images,
+    )?;
+    let after = pixels(&images, &frame);
+    let mut expected = before.clone();
+    ensure!(trainer_portraits::refresh("mn_portrait_cooltrainer_f", &mut expected, None));
+    assert_eq!(expected, after);
+    let player = load_oak_intro_frame(&root, "battle-player:chris_back", &mut images)?;
+    let back = pixels(&images, &player);
+    for (name, front) in [("prior", before), ("current", after)] {
+        let scene = minnesota_battle_backdrop::with_portraits(
+            "MnMinneapolisBattleClub", 73, &back, &front,
+        );
+        scene.save(dir.join(format!("club-{name}.png")))?;
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "requires the Minnesota CRYSTAL_RENDER_TEST_PACK"]
 fn battle_back_tail_ink_survives_the_crop_in_both_palettes() -> Result<()> {
     let root = super::battle_portrait_test_assets();
