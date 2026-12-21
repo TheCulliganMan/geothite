@@ -42,7 +42,7 @@ pub(in crate::bevy_shell) fn reminder(state: &GameState) -> &'static str {
     STOPS
         .into_iter()
         .find_map(|stop| pending(stop, state))
-        .unwrap_or("LOCAL ACTIVITIES")
+        .unwrap_or("THINGS TO DO")
 }
 
 pub(super) fn neighbor(chosen: Destination, back: bool) -> Destination {
