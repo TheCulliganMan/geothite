@@ -361,11 +361,19 @@ fn idle(pose:&mut Pose,mon:&Pokemon,shell:&BevyRuntimeShell,map:&str,ms:u64)->f3
     match tick {3|6|9|12=>hop*0.5,4|5|10|11=>hop,_=>0.0}
 }
 
-// Signs and residents can retain a script cursor between pages. Only let the
-// interaction in front of the trainer keep its walking partner on screen.
 fn reading_or_talking(shell: &BevyRuntimeShell) -> bool {
     use crystal_core::world::session::OverworldInteractionTarget;
 
+    // A sight challenge owns the alert and walk before the player even
+    // turns. Its seen text has a dedicated intro, not a field script cursor.
+    let map = &shell.shell.session().overworld().map.name;
+    if let Some(sight) = &shell.pending_trainer_sight {
+        return sight.interaction.map_name == *map && shell.active_script_cursor.is_none();
+    }
+    if let Some(intro) = &shell.pending_trainer_intro {
+        return intro.origin_map_name == *map && shell.active_script_cursor.is_none();
+    }
+    // Signs and residents can retain a script cursor between pages.
     let Ok(Some(interaction)) = shell.shell.current_overworld_interaction_checked() else {
         return false;
     };
@@ -467,10 +475,11 @@ impl Scene<'_, '_> {
             || shell.visible_script_movement.is_some()
             || shell.visible_script_movement_scene.is_some()
             || (!arriving && shell.pending_scene_script.is_some())
-            || ((dialogue || (!arriving && shell.active_script_cursor.is_some()))
+            || ((dialogue
+                || shell.pending_trainer_sight.is_some()
+                || shell.pending_trainer_intro.is_some()
+                || (!arriving && shell.active_script_cursor.is_some()))
                 && !reading_or_talking(shell))
-            || shell.pending_trainer_sight.is_some()
-            || shell.pending_trainer_intro.is_some()
             || shell.visible_fishing_animation.is_some()
             || snapshot.is_some_and(|view| {
                 view.overworld_player_hidden || super::northstar_rescue::stages_partner(view)
